@@ -90,6 +90,8 @@ export interface Together {
   /** the button at the foot, and what it does; it answers what can't be had after all, for the cart to be put right */
   put?: { label: string; go: (cart: Cart) => Promise<{ items: { id: string; left: number }[]; text: string } | null>; keep: (cart: Cart) => void };
   order?: NonNullable<OrderInput["party"]>;
+  /** it has been ordered */
+  done?: () => void;
   /** back to its own page, with a word on why where there's one */
   leave: (why?: string) => void;
 }
@@ -528,6 +530,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         }}
         onDone={(order) => {
           rememberOrder(order, order.order.tail);
+          together?.done?.();
           // (拼单: the friend's link has done its part)
           if (!changeCode && !together) {
             removeOrdered(offerId, order.order.lines);

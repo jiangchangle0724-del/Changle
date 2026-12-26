@@ -64,6 +64,11 @@ export async function moveParty(token: string, move: PartyMove, body: { id?: str
 }
 /** What its host orders it with. */
 export const partyKey = (token: string): string => held(token)?.key ?? "";
+/** …and has: the phone's own note of it, so nothing here says it's still open (its page says the rest). */
+export function partyOrdered(token: string): void {
+  const one = held(token);
+  if (one) keep({ ...one, state: "ordered" });
+}
 
 /** What's picked and not put in yet, so a page reloaded has it still: of the one picked for last. */
 export const picked = {

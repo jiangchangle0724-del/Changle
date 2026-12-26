@@ -56,6 +56,7 @@ export const PARTY_STRINGS = {
   ptLimit: { zh: "一单只能有这么多，别人已经点了一些，帮你改成放得下的。", en: "One order can only have so many, and others have some. Changed to what still fits." },
   // its host's checkout
   ptOf: { zh: "{names} 点的，一起结", en: "For {names}, together" },
+  ptOfMany: { zh: "{names} 等 {n} 个人点的，一起结", en: "For {names} and others, {n} people together" },
   // ordered
   ptDone: { zh: "下单了", en: "Ordered" },
   ptDoneBy: { zh: "{name}下单了", en: "{name} placed the order" },
@@ -65,7 +66,7 @@ export const PARTY_STRINGS = {
   ptBill: { zh: "每人多少", en: "Who owes what" },
   ptBillYou: { zh: "你自己的", en: "Yours" },
   ptGot: { zh: "收到了", en: "Got it" },
-  ptGotFrom: { zh: "收到{name}的钱了", en: "Got {name}'s money" },
+  ptGotFrom: { zh: "收到了，{name}的钱", en: "Got it, {name}'s money" },
   ptSplit: { zh: "运费大家平分，优惠、税和小费按各人点的算。", en: "Delivery is split evenly. Discounts, tax and tip go by what each person had." },
   ptAbout: { zh: "有称重的东西，称好以后会再算一次。", en: "Some items are weighed. This is worked out again after that." },
   ptOff: { zh: "优惠", en: "Discounts" },

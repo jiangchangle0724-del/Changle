@@ -18562,16 +18562,20 @@ div:has(> .gift-stage) + .gift-hint {
   gap: var(--space-2);
   margin: 0;
 }
+.party-place .hint {
+  display: block;
+}
 .party-place > svg {
   flex: none;
   margin-top: 0.3em;
 }
 .party-bill > li {
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: flex-start;
 }
+/* (where a name and its button haven't room for each other, the button goes under) */
 .party-bill details {
-  flex: 1 1 auto;
+  flex: 1 1 14rem;
   min-width: 0;
 }
 .party-bill summary {
@@ -18595,6 +18599,7 @@ div:has(> .gift-stage) + .gift-hint {
 }
 /* …and for whoever did: whose money they have */
 .party-got {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -18642,6 +18647,10 @@ div:has(> .gift-stage) + .gift-hint {
 }
 .together-order {
   border-radius: var(--r-panel);
+}
+/* …and on its shop's card of that order: whose bag each thing goes in */
+.bags-order {
+  background: color-mix(in oklab, var(--type-tool) 18%, var(--color-paper));
 }
 
 /* ---------- a buyer's pages on a computer (T99) ----------

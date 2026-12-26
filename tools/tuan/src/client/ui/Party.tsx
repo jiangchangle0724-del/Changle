@@ -9,6 +9,7 @@ import type { OfferPage, PartView, PartyOrder, PartyPage } from "../../api";
 import { BASE } from "../../base";
 import { COLORS, type Color } from "../../engine/look";
 import { plainDollars } from "../../engine/money";
+import { PARTY_NAME, PARTY_PEOPLE } from "../../engine/party";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, type Cart, getOffer, getShop, photoUrl, saveCart, savedCart } from "../api";
@@ -17,7 +18,7 @@ import { came } from "../came";
 import { said, slotDayWords, t, whenText, type Key } from "../i18n";
 import { go, replaceAddress } from "../nav";
 import { myParties } from "../going";
-import { calledHere, getParty, inParty, lookParty, moveParty, partyKey, picked, putPart, startParty } from "../parties";
+import { calledHere, getParty, inParty, lookParty, moveParty, partyKey, partyOrdered, picked, putPart, startParty } from "../parties";
 import { DemoBanner } from "./ShopParts";
 import { brandStyle, CopyButton, EmptyArt, Ghosts, IconCheck, IconClock, IconDown, IconNext, IconPin, IconPlus, IconShare, Lines, money, qtyText, Roll, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { SpendNudge } from "./Deals";
@@ -133,7 +134,9 @@ function Table({ page, children }: { page: PartyPage; children?: ComponentChildr
               )}
               <Face page={page} part={part} />
             </span>
-            <span class="party-who">{part.id === page.me?.id ? t("ptYou") : <Name of={part.name} />}</span>
+            <span class="party-who" translate={false}>
+              {part.id === page.me?.id ? t("ptYou") : part.name}
+            </span>
           </li>
         );
       })}
@@ -177,7 +180,7 @@ export function StartView({ offerId }: { offerId: string }) {
   useTitle(t("ptTitle"));
   const [offer, setOffer] = useState<OfferPage | null>(() => getOffer.kept(offerId));
   const [gone, setGone] = useState(false);
-  const [name, setName] = useState(() => [...calledHere()].slice(0, 16).join(""));
+  const [name, setName] = useState(() => [...calledHere()].slice(0, PARTY_NAME).join(""));
   const [problem, setProblem] = useState<Key | null>(null);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -236,7 +239,7 @@ export function StartView({ offerId }: { offerId: string }) {
       <section class="panel stack">
         <label class="field">
           <span class="field-label">{t("ptName")}</span>
-          <input ref={field} type="text" name="nickname" maxLength={16} autocomplete="nickname" enterkeyhint="go" placeholder={t("namePlaceholder")} value={name} aria-invalid={named ? "true" : undefined} onInput={(event) => (setName(event.currentTarget.value), named && setProblem(null))} />
+          <input ref={field} type="text" name="nickname" maxLength={PARTY_NAME} autocomplete="nickname" enterkeyhint="go" placeholder={t("namePlaceholder")} value={name} aria-invalid={named ? "true" : undefined} onInput={(event) => (setName(event.currentTarget.value), named && setProblem(null))} />
           {named ? (
             <span class="problem" role="alert">
               {t("ptNameNeed")}
@@ -310,6 +313,9 @@ const many = (page: PartyPage): string => {
   const people = page.parts.filter((part) => part.goods.length).length;
   return [people > 1 ? t("ptPeople", { n: people }) : people && page.me?.host && page.parts.length === 1 ? t("ptAlone") : "", page.pieces > 0 && t("cartCount", { n: page.pieces })].filter(Boolean).join(" · ");
 };
+
+/** One's own at the top, where it's looked for. */
+const mineFirst = ({ parts, me }: PartyPage): PartView[] => [...parts].sort((a, b) => Number(b.id === me?.id) - Number(a.id === me?.id));
 
 /** What changed since it was last looked at, in somebody else's part; or nothing. */
 function news(before: readonly PartView[], page: PartyPage): string | null {
@@ -410,15 +416,17 @@ function Open({ page, onPage, onAgain, fresh }: { page: PartyPage; onPage: (page
         )}
       >
         <Table page={page}>
-          <li class="party-seat">
-            <Call page={page} open={fresh} class="party-plate party-plate-free">
-              <IconPlus size={24} />
-              <span class="hidden-words">{t("ptCallThem")}</span>
-            </Call>
-            <span class="party-who" aria-hidden="true">
-              {t("ptCall")}
-            </span>
-          </li>
+          {parts.length < PARTY_PEOPLE && (
+            <li class="party-seat">
+              <Call page={page} open={fresh} class="party-plate party-plate-free">
+                <IconPlus size={24} />
+                <span class="hidden-words">{t("ptCallThem")}</span>
+              </Call>
+              <span class="party-who" aria-hidden="true">
+                {t("ptCall")}
+              </span>
+            </li>
+          )}
         </Table>
         {!me && <p class="party-lead">{t("ptLead", { name: host.name })}</p>}
         {me && !me.host && <p class="party-lead">{t("ptWait", { name: host.name })}</p>}
@@ -449,13 +457,13 @@ function Open({ page, onPage, onAgain, fresh }: { page: PartyPage; onPage: (page
           </span>
         </div>
         <ul class="party-parts">
-          {parts.map((part, n) => (
+          {mineFirst(page).map((part) => (
             <li key={part.id}>
               <div class="party-part-top">
                 <Face page={page} part={part} />
                 <h3 class="party-name">
                   {part.id === me?.id ? t("ptYou") : <Name of={part.name} />}
-                  {!n && !me?.host && <span class="item-tag">{t("ptHost")}</span>}
+                  {part === host && !me?.host && <span class="item-tag">{t("ptHost")}</span>}
                 </h3>
                 {part.goods.length > 0 ? <strong>{money(part.sum)}</strong> : <span class="hint">{t("ptNone")}</span>}
               </div>
@@ -465,7 +473,7 @@ function Open({ page, onPage, onAgain, fresh }: { page: PartyPage; onPage: (page
                   <a class="btn btn-quiet btn-sm" href={`${at(token)}/pick`}>
                     {t(part.goods.length ? "ptChange" : "ptPick")}
                   </a>
-                  {n > 0 && (
+                  {part !== host && (
                     <button type="button" class="link-btn" disabled={busy} onClick={() => void act(() => putPart(token, part.name, {}))}>
                       {t("ptLeave")}
                     </button>
@@ -620,7 +628,7 @@ function Ordered({ page, order, onPage }: { page: PartyPage; order: PartyOrder; 
   const host = parts[0];
   const mine = parts.find((part) => part.id === me?.id && part.goods.length > 0);
   const gone = order.status === "cancelled";
-  const eating = parts.filter((part) => part.goods.length);
+  const eating = mineFirst(page).filter((part) => part.goods.length);
   const day = order.slot && slotDayWords(vancouverDay(order.slot.at), vancouverDay(page.now));
   const tick = async (part: PartView) => {
     setBusy(part.id);
@@ -677,7 +685,7 @@ function Ordered({ page, order, onPage }: { page: PartyPage; order: PartyOrder; 
           </>
         ))}
       </Head>
-      <section class="panel party-stands">
+      <section class="panel">
         <div class="fact">
           <h2>{t(standing(order))}</h2>
           {order.slot && day && (
@@ -764,10 +772,12 @@ function Ordered({ page, order, onPage }: { page: PartyPage; order: PartyOrder; 
 // ---------- picking one's own, and its host's checkout ----------
 
 const NO_QUERY = new URLSearchParams();
+/** So many of them by name, at checkout. */
+const NAMED = 4;
 
 /** Their name, where this phone isn't in it yet. */
 function NameSheet({ onName, onClose }: { onName: (name: string) => void; onClose: () => void }) {
-  const [name, setName] = useState(() => [...calledHere()].slice(0, 16).join(""));
+  const [name, setName] = useState(() => [...calledHere()].slice(0, PARTY_NAME).join(""));
   const [wrong, setWrong] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const done = (event: Event) => {
@@ -781,7 +791,7 @@ function NameSheet({ onName, onClose }: { onName: (name: string) => void; onClos
       <form class="stack" onSubmit={done} noValidate>
         <label class="field">
           <span class="hidden-words">{t("ptName")}</span>
-          <input ref={field} type="text" name="nickname" maxLength={16} autocomplete="nickname" enterkeyhint="done" placeholder={t("namePlaceholder")} value={name} aria-invalid={wrong ? "true" : undefined} onInput={(event) => (setName(event.currentTarget.value), setWrong(false))} />
+          <input ref={field} type="text" name="nickname" maxLength={PARTY_NAME} autocomplete="nickname" enterkeyhint="done" placeholder={t("namePlaceholder")} value={name} aria-invalid={wrong ? "true" : undefined} onInput={(event) => (setName(event.currentTarget.value), setWrong(false))} />
           {wrong ? (
             <span class="problem" role="alert">
               {t("ptNameNeed")}
@@ -804,6 +814,8 @@ export function PickView({ token }: { token: string }) {
   const [naming, setNaming] = useState<{ done: (name: string | null) => void } | null>(null);
   // (what's picked is this page's from here on, whatever its page says later)
   const start = useRef<Cart | null>(null);
+  // (said once: not asked again as it goes in a second time, less what there wasn't enough of)
+  const said = useRef<string | null>(null);
   const over = page && page.state !== "open";
   useEffect(() => {
     if (over) back(token, t(page.state === "ordered" ? "ptLate" : "ptOver"));
@@ -813,9 +825,10 @@ export function PickView({ token }: { token: string }) {
   const mine = page.parts.find((part) => part.id === page.me?.id);
   start.current ??= picked.of(token) ?? (mine ? cartOf(mine) : {});
   const put: NonNullable<Together["put"]>["go"] = async (cart) => {
-    const name = mine?.name ?? (await new Promise<string | null>((done) => setNaming({ done })));
+    const name = mine?.name ?? said.current ?? (await new Promise<string | null>((done) => setNaming({ done })));
     setNaming(null);
     if (!name) return null;
+    said.current = name;
     try {
       await putPart(token, name, cart);
       felt();
@@ -828,6 +841,7 @@ export function PickView({ token }: { token: string }) {
         back(token, t(code === "taken" ? "ptLate" : "ptOver"));
         return null;
       }
+      if (code === "name") said.current = null;
       const words: Key = code === "perbuyer" ? "ptLimit" : code === "soldout" ? "errSoldout" : code === "crowd" ? "ptCrowd" : code === "closed" ? "ptShut" : code === "name" ? "ptNameNeed" : code === "network" ? "netDown" : code === "limit" ? "limit" : code === "item" || code === "qty" ? "errGone" : "failed";
       return { items: detail.items ?? [], text: t(words) };
     }
@@ -869,10 +883,11 @@ export function PayView({ token }: { token: string }) {
     cart,
     said: (
       <p class="hint" translate={false}>
-        {t("ptOf", { names: eating.map((part) => (part.id === page.me?.id ? t("ptYou") : part.name)).join(t("homeAnd")) })}
+        {t(eating.length > NAMED ? "ptOfMany" : "ptOf", { n: eating.length, names: eating.slice(0, NAMED).map((part) => (part.id === page.me?.id ? t("ptYou") : part.name)).join(t("homeAnd")) })}
       </p>
     ),
     order: { token, key },
+    done: () => partyOrdered(token),
     leave: (word) => back(token, word),
   };
   return <OfferView offerId={page.offer.id} changeCode={null} query={NO_QUERY} together={together} />;

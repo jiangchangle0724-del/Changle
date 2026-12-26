@@ -1281,6 +1281,11 @@ export const MY_STRINGS = {
   editSlotsTo: { zh: "到", en: "Until" },
   editSlotsLength: { zh: "每段多长", en: "Each time" },
   // ---------- 送礼物 (T158): an order for somebody else ----------
+  // (一起点, T169: an order several people filled, to pack by person)
+  pyOrder: { zh: "{n} 个人一起点的，分开装", en: "{n} people ordered together. Pack it by person" },
+  pyDesk: { zh: "{n} 个人一起点：{names}", en: "{n} people together: {names}" },
+  pyNth: { zh: "第 {n} 位", en: "Person {n}" },
+  pyHad: { zh: "{name}：{goods}", en: "{name}: {goods}" },
   giftFor: { zh: "礼物，送给{name}", en: "A gift for {name}" },
   giftHid: { zh: "礼物", en: "A gift" },
   giftBy: { zh: "{name}送的", en: "from {name}" },

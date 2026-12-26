@@ -142,6 +142,12 @@ export function hadOf(lines: readonly OrderLine[], parts: readonly Had[]): HadLi
   return out;
 }
 
+/** What goes in each one's bag, for whoever packs an order several people filled; none for any other. (`name`: "" for whoever may not see it.) */
+export function bagsOf({ lines, party }: Pick<Order, "lines" | "party">): { name: string; lines: HadLine[] }[] {
+  if (!party) return [];
+  return hadOf(lines, party.parts).flatMap((theirs, n) => (theirs.length ? [{ name: party.parts[n].name, lines: theirs }] : []));
+}
+
 /** What one's part of an order comes to, in cents: they add up to `total`. */
 export interface Share {
   goods: number;
