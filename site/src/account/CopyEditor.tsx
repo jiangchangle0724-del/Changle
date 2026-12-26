@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { setCopy } from "../lib/copy";
 import { setCopyEditOn, useCopyEditOn } from "../lib/copyEdit";
-import { originalOf, pageLang } from "../lib/copyPatch";
+import { originalOf, pageLang, sayingOf } from "../lib/copyPatch";
 import { COPY_MAX, type CopyMap } from "../shared/copy";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
@@ -49,7 +49,7 @@ export function CopyEditor() {
       if (!node) return;
       swallowClick();
       navigator.vibrate?.(12);
-      const now = (node.nodeValue ?? "").trim();
+      const now = sayingOf(node);
       setEdit({ node, lang: pageLang(), orig: originalOf(node), now });
       setText(now);
       setFailed(false);

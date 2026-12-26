@@ -883,11 +883,6 @@ html[data-turned="cw"] .ui-game-menu {
   line-height: var(--leading);
   text-wrap: balance;
 }
-/* (between its clauses, 手机问的时 / 候 is a stumble: home/wish/Clauses.tsx) */
-.lb-note:lang(zh) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
 
 /* whose turn it is: what to do, in one breath */
 .lb-turn {

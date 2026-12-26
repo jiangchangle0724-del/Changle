@@ -421,6 +421,7 @@
   font-size: 26px;
   font-weight: 600;
   line-height: 1.45;
+  text-wrap: balance;
 }
 .tvd-wait {
   margin: 0;

@@ -11,6 +11,7 @@ import { RuleStrip } from "../games/rules/RuleStrip";
 import { usePenaltyText, useStore } from "../store";
 import { Guide } from "../ui/Guide";
 import type { ModeProps } from "./GameSheet";
+import { Clauses } from "./wish/Clauses";
 import { Ways } from "./Ways";
 
 const words = {
@@ -84,7 +85,7 @@ export function Modes({
           <RadioTower size={22} />
           <span>
             <strong>{zh ? "用手机玩" : "Play on phones"}</strong>
-            <small>{tr(g.stage.phone.note)}</small>
+            <small><Clauses>{tr(g.stage.phone.note)}</Clauses></small>
           </span>
         </button>
       )}
@@ -92,7 +93,7 @@ export function Modes({
         <Tv size={22} />
         <span>
           <strong>{g.stage.mirror ? (zh ? "这台手机/电脑投屏电视" : "Mirror this phone or computer to the TV") : zh ? "电视或电脑当舞台" : "A TV or computer is the stage"}</strong>
-          {g.stage.note && <small>{tr(g.stage.note)}</small>}
+          {g.stage.note && <small><Clauses>{tr(g.stage.note)}</Clauses></small>}
         </span>
       </button>
       {tvHelp && (
@@ -115,7 +116,7 @@ export function Modes({
         <Smartphone size={22} />
         <span>
           <strong>{zh ? "用手机加入" : "Join from your phone"}</strong>
-          <small>{zh ? "舞台已经开了：扫码，或者输大屏上的 4 位房间码" : "The stage is up: scan in, or type the 4-character code on it"}</small>
+          <small><Clauses>{zh ? "舞台已经开了：扫码，或者输大屏上的 4 位房间码" : "The stage is up: scan in, or type the 4-character code on it"}</Clauses></small>
         </span>
       </button>
     </div>
@@ -128,13 +129,15 @@ export function Modes({
         <span>
           <strong>{phoneHere ? (zh ? "公用手机（投屏电视）" : "A shared phone (on the TV)") : zh ? "这台电脑当音箱" : "This computer is the speaker"}</strong>
           <small>
-            {phoneHere
-              ? zh
-                ? "横过来投到电视上，拿它放歌、点歌"
-                : "Sideways, mirrored to the TV: the music starts, and songs are picked on it"
-              : zh
-                ? "接上电视或音响，音乐马上开始"
-                : "Hook it up to the TV: the music starts at once"}
+            <Clauses>
+              {phoneHere
+                ? zh
+                  ? "横过来投到电视上，拿它放歌、点歌"
+                  : "Sideways, mirrored to the TV: the music starts, and songs are picked on it"
+                : zh
+                  ? "接上电视或音响，音乐马上开始"
+                  : "Hook it up to the TV: the music starts at once"}
+            </Clauses>
           </small>
         </span>
       </button>
@@ -142,7 +145,7 @@ export function Modes({
         <RadioTower size={22} />
         <span>
           <strong>{tr(words.everyonePhone)}</strong>
-          <small>{tr(words.everyonePhoneHint)}</small>
+          <small><Clauses>{tr(words.everyonePhoneHint)}</Clauses></small>
         </span>
       </button>
     </div>
@@ -159,14 +162,14 @@ export function Modes({
               <strong>
                 {zh ? "画给团子猜" : "For Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
               </strong>
-              <small>{zh ? "一个人玩，它边看边猜" : "Play solo: it guesses as you draw"}</small>
+              <small><Clauses>{zh ? "一个人玩，它边看边猜" : "Play solo: it guesses as you draw"}</Clauses></small>
             </span>
           </button>
           <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", guess: true }))}>
             <Send size={22} />
             <span>
               <strong>{zh ? "画给朋友猜" : "For a friend"}</strong>
-              <small>{zh ? "画一幅，发个链接过去" : "Draw one and send it as a link"}</small>
+              <small><Clauses>{zh ? "画一幅，发个链接过去" : "Draw one and send it as a link"}</Clauses></small>
             </span>
           </button>
         </div>
@@ -177,7 +180,7 @@ export function Modes({
           <Gavel size={22} />
           <span>
             <strong>{zh ? "一个人：你当裁判" : "Solo: be the judge"}</strong>
-            <small>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</small>
+            <small><Clauses>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</Clauses></small>
           </span>
         </button>
       )}
@@ -186,7 +189,7 @@ export function Modes({
           <Tv size={22} />
           <span>
             <strong>{zh ? "电视当大屏幕" : "On a big screen"}</strong>
-            <small>{zh ? "电视或电脑放整场演出，大家用手机写和投票" : "A TV or computer runs the show. Phones write and vote."}</small>
+            <small><Clauses>{zh ? "电视或电脑放整场演出，大家用手机写和投票" : "A TV or computer runs the show. Phones write and vote."}</Clauses></small>
           </span>
         </button>
       )}
@@ -196,7 +199,7 @@ export function Modes({
           <Tv size={22} />
           <span>
             <strong>{zh ? "这台手机投屏到电视" : "Cast this phone to the TV"}</strong>
-            <small>{zh ? "横过来投屏，电视放整场戏和配乐，这台手机不参加" : "Turn it sideways and cast it: the TV shows the whole show with its music. This phone doesn't play."}</small>
+            <small><Clauses>{zh ? "横过来投屏，电视放整场戏和配乐，这台手机不参加" : "Turn it sideways and cast it: the TV shows the whole show with its music. This phone doesn't play."}</Clauses></small>
           </span>
         </button>
       )}
@@ -206,7 +209,7 @@ export function Modes({
           <Tv size={22} />
           <span>
             <strong>{zh ? "这块屏幕当大屏" : "Use this as the big screen"}</strong>
-            <small>{zh ? "接上电视更好，大家扫码入座，用手机玩" : "Better on a TV. Everyone scans to sit down and plays on their phone"}</small>
+            <small><Clauses>{zh ? "接上电视更好，大家扫码入座，用手机玩" : "Better on a TV. Everyone scans to sit down and plays on their phone"}</Clauses></small>
           </span>
         </button>
       )}
