@@ -56,7 +56,7 @@ export interface Gift {
 // (the page says who it's from and what they wrote: nobody is to be sent somewhere else from it)
 const LINK_RE = /(?:https?:|www\.|:\/\/|[a-z0-9-]\.(?:com|ca|cn|net|org|co|io|me|cc|xyz|top|shop|app|link|ly)(?![a-z]))/i;
 
-const linked = (...texts: string[]): boolean => texts.some((text) => LINK_RE.test(text));
+export const linked = (...texts: string[]): boolean => texts.some((text) => LINK_RE.test(text));
 
 export type PresentRefusal = "to" | "cardlink" | "tophone";
 /** What's wrong with one as it's being filled in, or null: what readTo would turn down, said before it's sent. */

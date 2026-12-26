@@ -106,6 +106,10 @@ const OVER_AFTER = 5 * 3600_000;
 const HOST_GRACE = 25_000;
 /** A seat left by 回大厅 is kept this long, as if its phone had only dropped: sometimes it was a slip (Steve, 2026-12-24). */
 const LEAVE_GRACE = 30_000;
+/** What the host has a hand on, or has only just put at the front, stays there this long before somebody's 想玩 turns the table. */
+const HANDS_OFF = 4000;
+/** And one person's 想玩 turns it this often at most, however quickly they change their mind. */
+const WISH_EVERY = 1500;
 /** Coordinates (two per point) kept for one drawing: about 240 KB of JSON at most. */
 const MAX_INK = 40_000;
 const REUSE_AFTER = 10 * 60_000;
@@ -179,6 +183,9 @@ export class RoomEngine {
   private lastReact = new Map<string, number>();
   private lastLady = 0;
   private lastPoke = new Map<string, number>();
+  private lastWish = new Map<string, number>();
+  /** until then the table is the host's: a hand of theirs is on it, or they have only just turned it (in memory only) */
+  private theirs = 0;
   /** phones with 叫人 open, and since when */
   private calling = new Map<string, number>();
   private lastSpark = new Map<string, number>();
@@ -514,6 +521,7 @@ export class RoomEngine {
           const delta = num(a.delta, -4000, 4000);
           if (index === null || duration === null || delta === null) return;
           d.front = index;
+          this.theirs = this.h.now() + duration * 1000 + HANDS_OFF;
           this.event({ k: "spin", scope: "lobby", by: pid, index, delta, duration });
           this.out.changed = true;
           return;
@@ -612,6 +620,7 @@ export class RoomEngine {
         if (game) seat.want = game;
         else delete seat.want;
         this.out.changed = true;
+        if (game && !host) this.wished(pid, game);
         return;
       }
       case "poke": {
@@ -668,6 +677,7 @@ export class RoomEngine {
         const now = this.h.now();
         if (!host || d.game || !ONLINE_GAMES.includes(a.g) || f === null || v === null || now - this.lastTurn < 40) return;
         this.lastTurn = now;
+        this.theirs = now + HANDS_OFF;
         this.event({ k: "turn", by: pid, g: a.g, f: Math.round(f * 1000) / 1000, v: Math.round(v * 100) / 100 });
         return;
       }
@@ -753,10 +763,30 @@ export class RoomEngine {
     return !!g && !!(GAMES[g.id] as GameDef<unknown> | undefined)?.auto;
   }
 
+  /**
+   * Somebody said 想玩: the table turns to that game by itself, on every phone and the TV, and all the host has left to do
+   * is start it (Steve, 2026-12-25: 「别的玩家点了想玩后，转盘会自动转到那个游戏，并且显示是谁想玩，我主持人这边可以开始」).
+   * Not from under the host's hand, nor off what they have only just picked: it waits for that. Of several meanwhile, the last.
+   */
+  private wished(pid: string, game: GameId) {
+    const { d } = this;
+    // (a game is on, or they have changed their mind or left while it waited)
+    if (d.game || !d.seats.some((s) => s.id === pid && s.want === game)) return;
+    const now = this.h.now();
+    const at = Math.max(this.theirs, (this.lastWish.get(pid) ?? 0) + WISH_EVERY);
+    if (at > now) return this.setTimer("wish", at, { pid, game });
+    this.clearTimer("wish");
+    this.lastWish.set(pid, now);
+    d.front = ONLINE_GAMES.indexOf(game);
+    this.event({ k: "spin", scope: "lobby", by: pid, index: d.front, delta: 0, duration: 0.2 });
+    this.out.changed = true;
+  }
+
   private startGame(id: GameId) {
     const d = this.d;
     const def = GAMES[id] as GameDef<unknown>;
     this.clearGameTimers();
+    this.clearTimer("wish");
     this.finishPlay();
     d.strokes = [];
     this.out.strokesReset = true;
@@ -867,6 +897,11 @@ export class RoomEngine {
           this.d.host = next.id;
           this.event({ k: "host", pid: next.id });
         }
+        continue;
+      }
+      if (ready.key === "wish") {
+        const w = ready.data as { pid: string; game: GameId };
+        this.wished(w.pid, w.game);
         continue;
       }
       if (ready.key.startsWith("leave:")) {

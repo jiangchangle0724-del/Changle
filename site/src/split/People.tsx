@@ -9,6 +9,7 @@ import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
 import type { Ledger, Member } from "./core";
+import { canCover, CoverButton, useCovering } from "./Cover";
 import { localDay, money } from "./format";
 import { useDay } from "./Late";
 import { calledOf, dayLabel, nameFor, paysLine, personLine, personStands, spentOn } from "./lines";
@@ -97,14 +98,20 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
   const counted = (n: number) => (n === 1 ? say(lang, "personCountOne") : say(lang, "personCount", { n }));
   const sides = useMemo(() => (shown && mayChange ? sidesFor(ledger, shown, me) : null), [ledger, shown, me, mayChange]);
   const adjusting = useAdjusting({ ledger, sides, me, lang, now: useDay(), keyboard: useKeyboardUp(!!who), onSaved: onClose });
+  // 替别人付 (Cover.tsx): they pay for others, or somebody else pays all of theirs
+  const whose = useMemo(() => (shown && mayChange && canCover(ledger, { who: shown }) ? { who: shown } : null), [ledger, shown, mayChange]);
+  const covering = useCovering({ ledger, whose, me, lang, now: useDay(), onSaved: onClose });
   // (closed in the middle of a change, it comes up as itself again)
   useLayoutEffect(() => {
-    if (who) adjusting.stop();
+    if (!who) return;
+    adjusting.stop();
+    covering.stop();
   }, [who]);
   return (
-    <Sheet open={!!who} onClose={onClose} lang={lang} category="tool" title={shown ? nameFor(ledger, shown, me, lang) : ""} footer={adjusting.ends}>
+    <Sheet open={!!who} onClose={onClose} lang={lang} category="tool" title={shown ? nameFor(ledger, shown, me, lang) : ""} footer={adjusting.ends ?? covering.ends}>
       {adjusting.body}
-      {person && statement && !adjusting.on && (
+      {covering.body}
+      {person && statement && !adjusting.on && !covering.on && (
         <div className="split-statement">
           <dl className="split-summary">
             <div>
@@ -145,15 +152,22 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
                 <dd>{sum(Math.abs(person.offset))}</dd>
               </div>
             )}
+            {person.covers !== 0 && (
+              <div>
+                <dt>{say(lang, person.covers > 0 ? "personCoverGets" : "personCoverOwes")}</dt>
+                <dd>{sum(Math.abs(person.covers))}</dd>
+              </div>
+            )}
             <div className="is-total">
               <dt>{say(lang, personStands(person).word)}</dt>
               <dd>{sum(Math.abs(person.net))}</dd>
             </div>
           </dl>
-          <p className="split-note">{say(lang, person.offset ? "personHowOffset" : "personHow")}</p>
-          {sides && (
+          <p className="split-note">{say(lang, person.offset || person.covers ? "personHowOffset" : "personHow")}</p>
+          {(sides || whose) && (
             <div className="split-statement-change">
-              <AdjustButton lang={lang} onClick={adjusting.begin} />
+              {sides && <AdjustButton lang={lang} onClick={adjusting.begin} />}
+              {whose && <CoverButton lang={lang} onClick={covering.begin} />}
               <Changed ledger={ledger} told={changedFor(ledger, person.id)} amount={Math.abs(person.net)} me={me} lang={lang} mayChange />
             </div>
           )}

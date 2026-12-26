@@ -116,7 +116,7 @@ export type Expense = {
    * be settled in this one: whoever was owed there paid it, whoever owed bears it. That ledger's id, and its name when it
    * was. It counts in what everyone owes, and never in what was spent (ledger.ts, boughtOf).
    */
-  carried?: { from: string; name: string };
+  carried?: { from: string; name: string; /** the transfers it stands for, as that ledger had them; one from before they were kept has none (carry.ts, movesOf) */ moves?: CarriedMove[] };
   /**
    * 改金额 (Steve, 2026-12-25: 我之前在别的事情上欠了 20 刀，那我可以在这边抵消; offset.ts): nothing bought here. Two people agreed
    * that one of them transfers less, or more, than their share comes to, for something else between them, and the other
@@ -125,9 +125,18 @@ export type Expense = {
    * it changes the transfer between them, not the others' (ledger.ts, settlement).
    */
   offset?: true;
+  /**
+   * 替别人付 (Steve, 2026-12-25: 他愿意把别人的一起付了; cover.ts): an `offset` that is somebody paying for somebody else, on top of
+   * their own: whoever makes it up makes `payer`'s transfers in their place, to whoever they were to (settle.ts, takeOver).
+   * Only on an offset.
+   */
+  covers?: true;
   /** when it was taken out, if it was: any number here means taken out (0 too), and it counts for nothing */
   gone?: number;
 };
+
+/** One of the transfers that something brought from another ledger stands for (Expense.carried): between whom, and how much of this ledger's money, interest and all; `tick` is the one it was given there (Transfer.moved). */
+export type CarriedMove = { tick: string; from: string; to: string; amount: number };
 
 /** One member paying another back (已转). */
 export type Transfer = {
@@ -142,6 +151,12 @@ export type Transfer = {
    * when it did, and the entry it is part of there. It counts here as paid does: nobody owes it here any more.
    */
   moved?: { to: string; name: string; as: string };
+  /**
+   * 上一本的单独转了 (Steve, 2026-12-25: 我导入了上一份账单，这个人临时给我转了上一份的钱; carry.ts): it pays one of the transfers that
+   * something brought here from another ledger stands for: that entry's id. It is none of this ledger's plan's own: whoever
+   * paid it has that much less to make (ledger.ts, settlement). It counts while that entry does.
+   */
+  part?: string;
   /**
    * 利息 paid with it (2026-12-24; late.ts), in smallest units, on top of `amount` and no more than it: `amount` alone is what
    * it squares. One paid in time, or let off, has none.

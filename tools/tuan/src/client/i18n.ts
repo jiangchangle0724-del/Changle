@@ -20,6 +20,7 @@ import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
 import type { PRESENT_STRINGS } from "./i18n-present";
+import type { PARTY_STRINGS } from "./i18n-party";
 import type { MAKE_STRINGS } from "./i18n-make";
 import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
@@ -65,6 +66,7 @@ const STRINGS = {
   privacyDoor: { zh: "有的店只写大概位置。它的具体门牌只给确认过的客人看，写在他自己的票上，取完货或结束后就不再显示。门牌不翻译，不进搜索，也不会交给 AI。", en: "Some shops show only a rough area. Their exact address appears on the ticket of someone they've said yes to, until it's picked up or over. It's never translated, searched or sent to an AI." },
   privacyRun: { zh: "商家送货时，路线的顺序只按邮编前三位排，地址不会为此交给地图公司；司机自己点「导航」才会打开他手机上的地图。你能看到前面还有几家，看不到是谁家。每趟的记录 60 天后删掉。", en: "When a shop delivers, stops are put in order by the first three characters of each postal code; no address goes to a map company for that. Only when the driver taps Directions does their own phone's map open it. You see how many stops are before yours, never whose. A run's record is deleted after 60 days." },
   privacyPresent: { zh: "送礼物时，拿到链接的人看得到你的称呼、卡片和里面有什么，看不到价钱。收礼的人留的电话、地址和留言只给店家看，你看不到。卡片不翻译，也不会交给 AI。没人收的礼物最多放 14 天，过后 30 天删掉。", en: "When you send a gift, anyone with its link sees your name, the card and what's inside, but not what it cost. The number, address and note left by whoever accepts it are for the shop alone; you don't see them. The card isn't translated and never goes to an AI. A gift nobody accepts is held for 14 days at most and deleted 30 days after that." },
+  privacyParty: { zh: "一起点的时候，拿到链接的人看得到每个人写的称呼、点了什么、要付多少；店家看得到称呼和各人点的东西，好分开装。结账的人的电话和地址只给店家看。称呼不翻译，也不会交给 AI。没下单的 30 天后删掉，下了单的 60 天后连称呼一起删掉。", en: "When people order together, anyone with the link sees the name each of them gave, what they picked and what they owe. The shop sees the names and who picked what, to pack it by person. The phone number and address of whoever checks out go to the shop alone. The names aren't translated and never go to an AI. One that's never ordered is deleted after 30 days, and after an order the names are deleted after 60." },
   privacyWait: { zh: "点了「到货告诉我」，我们只记这台手机的通知地址和是哪样商品，不记你是谁。商家只看到有几个人在等。通知过、你取消了，或者满 90 天，就删掉。预约时点「有位告诉我」也一样，只记你等的是哪家店、哪个时间，过后一天之内删掉。", en: "When you ask to hear that an item is back, we keep only where this phone can be told and which item, not who you are. The shop sees how many are waiting. It's deleted once you're told, if you change your mind, or after 90 days. The same goes for asking to hear when a booking time opens up: only which shop and what time, deleted within a day after it." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
   privacyWords: { zh: "店铺资料、商品，还有公开的评价和问答，会交给 Claude 翻译，让用另一种语言的人也看得懂。交出去的只有这些文字，不含你的姓名、电话、地址和订单。", en: "We send what shops write, and public reviews and questions, to Claude to translate, so people can read them in the other language. Only those words go. Your name, number, address and order never do." },
@@ -1049,6 +1051,19 @@ const STRINGS = {
   seatStop: { zh: "不等了", en: "Stop waiting" },
   pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
 
+  // ---------- 一起点 (T169): in the cart, on the order several people filled and in 我的 (its own words: i18n-party.ts) ----------
+  togDoor: { zh: "叫朋友一起点", en: "Order together with friends" },
+  togDoorLine: { zh: "一份运费，一个人取，每人多少自动算好", en: "One delivery, one pickup, and each share worked out" },
+  togOpen: { zh: "你喊的一起点还开着", en: "Your shared order is still open" },
+  togOpenLine: { zh: "看看谁放了什么", en: "See who added what" },
+  togShare: { zh: "想合成一单？叫朋友一起点", en: "One order for all of you? Order together" },
+  togMine: { zh: "一起点", en: "Ordering together" },
+  togYours: { zh: "你喊的", en: "You started it" },
+  togTheirs: { zh: "{name}喊的", en: "{name} started it" },
+  togFilling: { zh: "还在点", en: "Still open" },
+  togOrdered: { zh: "下单了", en: "Ordered" },
+  togOrder: { zh: "{n} 个人一起点的", en: "{n} of you ordered this together" },
+  togOrderLine: { zh: "每人多少，已经算好了", en: "Each share is worked out" },
   // ---------- 送礼物 (T158): at checkout, on the giver's order and in 我的 (its own words: i18n-present.ts) ----------
   presentToggle: { zh: "送给别人", en: "It's a gift" },
   presentYou: { zh: "你的联系方式", en: "Your details" },
@@ -1103,7 +1118,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts), 送礼物's (src/client/i18n-present.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */

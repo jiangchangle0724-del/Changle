@@ -11,6 +11,7 @@ import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
 import type { MealLine } from "./engine/meal";
 import type { PresentRefusal, PresentState, Wrap } from "./engine/present";
+import type { PartyState, Share } from "./engine/party";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
 import type { Away } from "./engine/away";
@@ -115,6 +116,7 @@ export type ApiErrorCode =
   | "late" // 订单有问题: in its buyer's hands too long for a problem to be raised now (src/engine/issue.ts)
   | "issued" // 订单有问题: this order has its problem raised already
   | PresentRefusal // 送礼物: who it's for, or its card, that doesn't hold (src/engine/present.ts)
+  | "crowd" // 一起点: as many people in it as one takes (src/engine/party.ts)
   | "photo" // not a picture this keeps: a JPEG or WebP, its two copies no bigger than allowed (src/server/photos.ts)
   | "down" // the accounts can't be reached just now
   | "failed"; // something went wrong on the server
@@ -1331,6 +1333,8 @@ export interface OrderInput {
   top?: string[];
   /** 送礼物 (T158): it's for somebody else, and the card that goes with it */
   to?: ToInput;
+  /** 一起点 (T169): everybody's goods are ordered, as that one has them now, by the phone that started it (`key`); `lines` are what this page showed of them */
+  party?: { token: string; key: string };
 }
 
 /**
@@ -1385,6 +1389,67 @@ export interface PresentTicket extends Pick<BuyerOrder, "code" | "seq" | "status
   arrived: Arrived | null;
   door?: string;
   run?: OrderPage["run"];
+}
+
+/**
+ * 一起点 (T169, src/engine/party.ts): one order several people fill. POST /tuan/api/offers/<id>/parties starts one, with the part of
+ * whoever does; POST /tuan/api/parties/<token> puts one's part in (none of anything: takes it out). The key each phone made for it
+ * (x-key) says whose it is.
+ */
+export interface PartInput {
+  name: string;
+  lines: { itemId: string; qty: number }[];
+}
+/** What whoever started it does (POST /tuan/api/parties/<token>/<move>): calls it off, takes somebody's part out, or says they've had somebody's money (or not after all). */
+export type PartyMove = "end" | "out" | "paid";
+/** One by its link, as anybody who has it may see it. */
+export interface PartyPage {
+  token: string;
+  /** which state of it this is: asked with it (x-since), there's nothing to read while it hasn't changed */
+  rev: string;
+  state: PartyState;
+  /** until when parts can be put in */
+  until: number;
+  shop: Pick<ShopCard, "slug" | "name" | "demo"> & { color: Color; logo: string | null };
+  offer: { id: string; kind: OfferKind; title: string; photo: string | null };
+  /** whose phone this is: which part is theirs, and whether they started it; `missed`: it was ordered a moment before theirs came. null: nobody's in it */
+  me: { id: string; host: boolean; missed?: true } | null;
+  /** the first is whoever started it */
+  parts: PartView[];
+  /** everybody's goods, in cents, what comes off them, and how many things that is; an estimate where something is weighed */
+  goods: number;
+  off: number;
+  pieces: number;
+  estimate: boolean;
+  /** while it's being filled: what a little more would take off, from what's counted for that now */
+  more?: { deals: SpendDeal[]; left: number };
+  /** …and why it can't be ordered as it is: something in it has run out, no day has all of it (哪几天有, T155), or nothing is ordered there just now */
+  trouble?: "soldout" | "days" | "closed";
+  order?: PartyOrder;
+  now: number;
+}
+export interface PartView {
+  id: string;
+  name: string;
+  /** `short`: not so much of it is left as everybody wants */
+  goods: { itemId: string; name: string; unit: Unit; qty: number; amount: number; photo: string | null; short?: true }[];
+  /** cents: their goods, before what comes off */
+  sum: number;
+  /** once it's an order: what their part of it comes to; and whether they've paid whoever paid (said to those two) */
+  share?: Share;
+  paid?: boolean;
+}
+/** …and the order it became: how it stands, and nothing of its buyer's but to them (`mine`). */
+export interface PartyOrder extends Pick<BuyerOrder, "seq" | "status" | "how" | "slot" | "track" | "picked"> {
+  post: boolean;
+  /** where it's picked up (or the area it's brought to), its address for a pickup, and the shop's hours */
+  place: string;
+  address: string;
+  hours: string;
+  arrived: Arrived | null;
+  /** cents, what it all comes to */
+  total: number;
+  mine?: { code: string; tail: string };
 }
 
 /** An order as its buyer sees it. */
@@ -1474,6 +1539,8 @@ export interface OrderPage {
   issue?: Issue | null;
   mayIssue?: boolean;
   joined?: string | null;
+  /** 一起点 (T169): several people filled it: its link, and how many they were */
+  party?: { token: string; people: number };
   now: number;
 }
 

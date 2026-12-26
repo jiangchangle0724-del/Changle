@@ -19,7 +19,7 @@ import { applyChange, type Change } from "./changes";
 import { nextRot, spent, toMinor, type Expense, type Ledger } from "./core";
 import { abroad, blankDraft, newExpense, saying, withSaid, type Draft } from "./draft";
 import { decimalsOf, localDay, money } from "./format";
-import { dayLabel, offsetSaid, saidParts } from "./lines";
+import { dayLabel, offsetLine, saidParts } from "./lines";
 import { owedLine } from "./offset";
 import { TodaysRates, useKeyboardUp } from "./parts";
 import { ExpenseRow } from "./Row";
@@ -169,7 +169,7 @@ export function SayItSheet({ open, onClose, ledger, me, lang, field, onSaved, on
         {alone && (
           <ul className="split-sentence-parts">
             {owed ? (
-              <li>{offsetSaid(alone.draft.among[0], alone.draft.payer, ledger, me, lang)}</li>
+              <li>{offsetLine({ payer: alone.draft.payer, split: { how: "equal", among: alone.draft.among.slice(0, 1) } }, ledger, me, lang)}</li>
             ) : (
               saidParts(blankDraft(ledger, me, now), alone.said, ledger, me, lang, fx?.rates, now).map((p) => <li key={p.part}>{p.text}</li>)
             )}

@@ -27,6 +27,9 @@ export const GIVE_RE = /^[2-9a-hjkmnp-z]{24}$/;
 /** 送礼物 (T158, src/engine/present.ts): what the link of a gift ends in, as long as nobody comes upon one. */
 export const PRESENT_LENGTH = 20;
 export const PRESENT_RE = /^[2-9a-hjkmnp-z]{20}$/;
+/** 一起点 (T169, src/engine/party.ts): what the link of an order friends fill together ends in, as long as nobody comes upon one. */
+export const PARTY_LENGTH = 16;
+export const PARTY_RE = /^[2-9a-hjkmnp-z]{16}$/;
 /** A picture of the goods: the first 128 bits of its SHA-256, in hex (src/server/photos.ts). */
 export const PHOTO_RE = /^[0-9a-f]{32}$/;
 

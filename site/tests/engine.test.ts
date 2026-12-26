@@ -58,7 +58,7 @@ import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
-import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
+import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, LISTED as PROMPT_LISTED, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
@@ -295,6 +295,73 @@ test("lobby: wishes, pokes, the host's hand on the table", () => {
   clock += 1000;
   ok(!t.act("p1", { a: "turn", g: "king", f: 0, v: 0 }).events.length, "only the host's hand");
   ok(!t.act("p0", { a: "turn", g: "king", f: NaN, v: 0 }).events.length, "only numbers");
+});
+
+test("lobby: somebody's 想玩 turns the table by itself, but not out of the host's hand", () => {
+  const t = setup(4);
+  const front = () => ONLINE_GAMES[t.eng.view("p0").front];
+  const turned = (o: { events: RoomEvent[] }) => o.events.flatMap((e) => (e.k === "spin" ? [[e.by, ONLINE_GAMES[e.index], e.scope]] : []));
+  /** so much later: what happened by itself */
+  const later = (ms: number) => {
+    const from = t.events.length;
+    t.advance(ms);
+    return { events: t.events.slice(from) };
+  };
+  clock += 60_000;
+  let o = t.act("p1", { a: "want", game: "undercover" });
+  ok(front() === "undercover" && JSON.stringify(turned(o)) === '[["p1","undercover","lobby"]]' && o.changed, "said, and it is at the front for everybody, with whose wish it is");
+  ok(t.eng.view("p0").seats[1].want === "undercover", "still over their head");
+  clock += 5000;
+  o = t.act("p2", { a: "want", game: "wheel" });
+  ok(front() === "wheel" && turned(o).length === 1, "the next one's turns it again");
+  ok(!turned(t.act("p2", { a: "want", game: null })).length && front() === "wheel", "taken back, it stays where it is");
+
+  // the host has only just picked something: a moment to start it
+  clock += 5000;
+  t.act("p0", { a: "spin", scope: "lobby", index: ONLINE_GAMES.indexOf("king"), delta: 0, duration: 0.2 });
+  clock += 1000;
+  ok(!turned(t.act("p2", { a: "want", game: "wheel" })).length && front() === "king", "not off what the host has only just picked");
+  t.act("p3", { a: "want", game: "dice" });
+  later(2900);
+  ok(front() === "king", "a few seconds of it");
+  o = later(700);
+  ok(front() === "dice" && JSON.stringify(turned(o)) === '[["p3","dice","lobby"]]', "then it turns, to the last one said meanwhile");
+
+  // nor from under their hand, however long that is on it
+  clock += 5000;
+  for (let i = 0; i < 4; i++) {
+    t.act("p0", { a: "turn", g: "king", f: 0.1, v: 1 });
+    if (!i) t.act("p1", { a: "want", game: "truth" });
+    later(2000);
+  }
+  ok(front() === "dice", "a hand on the table keeps it");
+  later(4100);
+  ok(front() === "truth", "let go, and it turns");
+
+  // a wish that waits is gone with whoever takes it back, leaves, or once a game is on
+  clock += 5000;
+  t.act("p0", { a: "spin", scope: "lobby", index: ONLINE_GAMES.indexOf("king"), delta: 0, duration: 0.2 });
+  t.act("p1", { a: "want", game: "wheel" });
+  t.act("p1", { a: "want", game: null });
+  later(6000);
+  ok(front() === "king", "taken back before its turn came: nothing turns");
+  t.act("p0", { a: "spin", scope: "lobby", index: ONLINE_GAMES.indexOf("king"), delta: 0, duration: 0.2 });
+  t.act("p1", { a: "want", game: "wheel" });
+  t.act("p0", { a: "start", game: "king" });
+  ok(!turned(later(6000)).length && front() === "king" && t.eng.view("p0").playing === "king", "a game has begun: it plays");
+  t.act("p2", { a: "want", game: "dice" });
+  ok(front() === "king", "and nothing said during it turns anything");
+  t.act("p0", { a: "end" });
+  later(6000);
+
+  // on and off, on and off: the table isn't a toy
+  let spins = 0;
+  for (let i = 0; i < 20; i++) {
+    spins += turned(t.act("p3", { a: "want", game: i % 2 ? "truth" : "wheel" })).length;
+    spins += turned(later(150)).length;
+  }
+  ok(spins > 0 && spins <= 3, `twenty in three seconds turn it ${spins} times`);
+  ok(!turned(t.act("p0", { a: "want", game: "dice" })).length, "the host has a hand for that");
 });
 
 test("fireworks: anyone, for anyone, between games; everyone's finger goes round", () => {
@@ -1834,12 +1901,12 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
     return t.view<V>(id).myWord!;
   };
 
-  // the blank never speaks first, round after round and game after game
+  // the blank never speaks first, round after round and game after game (one after another: in a quick game everyone writes at once)
   let firsts = 0;
   for (let game = 0; game < 12; game++) {
     const t = setup(8);
     t.act("p0", { a: "start", game: "undercover" });
-    t.g("p0", "config", { uc: 1, blank: true });
+    t.g("p0", "config", { uc: 1, blank: true, pace: "full" });
     t.g("p0", "deal");
     for (const id of t.ids) t.g(id, "ready");
     const v = t.view<V>("p0");
@@ -2951,8 +3018,9 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
   ok(!f.up.twist && !f.next.twist, "none while counting fingers");
 
   // 越玩越深: mild at first, deeper later; nothing put away is ever dealt; 点名卡 need three
-  ok(depthAt(0) === 1 && depthAt(30) === 4 && depthAt(3) === 1.5 && depthAt(1, true) > depthAt(1), "depth: from 1 to 4, every fourth card comes up for air");
-  const deep = { life: 1, abroad: 1, work: 1, party: 2, awk: 2, love: 3, spicy: 4 };
+  ok(depthAt(0) === 1 && depthAt(30) === 4 && depthAt(3) === 1.5 && depthAt(1, 1) > depthAt(1), "depth: from 1 to 4, every fourth card comes up for air");
+  ok(depthAt(1, 2) > depthAt(1, 1) && depthAt(30, 1) === 4 && depthAt(30, 2) === 5, "特辣 starts deeper still, and goes to 5");
+  const deep = { life: 1, abroad: 1, work: 1, party: 2, awk: 2, love: 3, spicy: 4, extreme: 5 };
   const every: House = { ...house, packs: PROMPT_CATS.map((k) => k.id) };
   let early = 0;
   let late = 0;
@@ -3207,6 +3275,20 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "it deals a mild card");
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
   ok(v().result?.yes?.join() === "p1" && v().result?.out?.length === 0 && v().tally?.p1?.y === 1, "and plays as before");
+
+  // one laid before the cards of 12-25: they join its pile, so 特辣 comes when it's asked for beside everything else
+  const lists = { never: PROMPT_LISTED.never, likely: PROMPT_LISTED.likely };
+  delete st.listed;
+  Object.assign(st, { piles: { never: PROMPT_CARDS.never.map((_, i) => i).slice(0, lists.never) }, n: 12 });
+  t.g("p0", "packs", { packs: PROMPT_CATS.map((k) => k.id) });
+  ok(v().packs?.join() === PROMPT_CATS.map((k) => k.id).join() && v().packs?.[1] === "extreme", "the host picks 特辣 too");
+  const met = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    t.g(v().next!, "draw");
+    met.add(v().card?.cat ?? "");
+    t.g("p0", "force");
+  }
+  ok(met.has("extreme") && (st.piles as { never: number[] }).never.length === PROMPT_CARDS.never.length - 12, `a room from before gets the new cards (${[...met].join(" ")})`);
 });
 ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
