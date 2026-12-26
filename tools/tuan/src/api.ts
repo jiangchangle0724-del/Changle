@@ -376,6 +376,17 @@ export interface TopPut {
   full: string[];
 }
 
+/** 今天's word on 推广 (T183; GET /tuan/api/my/shops/<slug>/promoted): what came of what the shop has there, a day at a time. */
+export interface PromoNews {
+  /** what was there yesterday, with that whole day's numbers; or what's there since today, with today's so far. `until`: its last day there */
+  goods: { place: AdPlace; offerId: string; itemId: string; name: string; photo: string | null; whole: boolean; until: string; seen: number; opened: number; sold: number }[];
+  /** nothing there for a while, and something to put there: how many places home has left today */
+  left: number | null;
+  today: string;
+  /** an example shop's: made up */
+  sample?: true;
+}
+
 /** 站长's 推广 (T179): what every shop has at the top of home or under goods like its own, from today on (its days, the soonest first), and what came of it in thirty days. */
 export interface PromosPage {
   today: string;

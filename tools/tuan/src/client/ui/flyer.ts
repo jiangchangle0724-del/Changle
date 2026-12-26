@@ -1,7 +1,7 @@
 // What's sent on as a picture: one good, a group buy, a shop (flyers.ts says what's on each). A ticket on the shop's own
 // colour: what there is to have on the part that's kept, and on the stub whose it is and a code that opens its page (or, for
 // 小红书, its address as words). Drawn on the phone, from the page's own colours and fonts.
-import { codeOn, deepen, dotted, fill, fit, inRound, lines, look, picture, rounded, through } from "./brush";
+import { type Box, boxes, codeOn, deepen, dotted, fill, fit, inRound, lines, look, picture, rounded, through } from "./brush";
 import { signOf } from "./standin";
 
 export interface FlyerItem {
@@ -107,18 +107,6 @@ function shownOf({ items, alone }: FlyerParts): { looks: Looks; shown: FlyerItem
 export function photosOf(parts: FlyerParts): string[] {
   const { looks, shown } = shownOf(parts);
   return [...new Set([...shown.map((item) => item.photo), parts.logo, looks === "list" || looks === "cover" ? parts.cover : null].filter((id) => id != null))];
-}
-
-type Box = readonly [x: number, y: number, w: number, h: number];
-const GAP = 8;
-/** Room for so many photos: one, two beside each other, a large one and two, or two by two. */
-function boxes(many: number, [x, y, w, h]: Box): Box[] {
-  const [half, mid] = [(w - GAP) / 2, (h - GAP) / 2];
-  if (many < 3) return many < 2 ? [[x, y, w, h]] : [[x, y, half, h], [x + half + GAP, y, half, h]];
-  const big = many === 3 ? Math.round((w - GAP) * 0.58) : half;
-  const [beyond, rest] = [x + big + GAP, w - big - GAP];
-  const right: Box[] = [[beyond, y, rest, mid], [beyond, y + mid + GAP, rest, mid]];
-  return many === 3 ? [[x, y, big, h], ...right] : [[x, y, big, mid], right[0], [x, y + mid + GAP, big, mid], right[1]];
 }
 
 /** The picture, as a JPEG: a photo with words on it, a tenth of what a PNG of it weighs, so it goes out at once. */

@@ -4332,6 +4332,14 @@ button.choice .choice-what {
   object-fit: cover;
   background: var(--color-surface);
 }
+/* 套餐's photo, just made of what's in it (T182) */
+.meal-photo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
 .photo-empty {
   display: grid;
   place-items: center;
@@ -16430,6 +16438,11 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 .wb-list-words strong:first-child {
   line-height: 1.35;
+}
+/* 推广战报 (T183): the numbers of a day */
+.promo-numbers {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 /* (words that stay together: they go to the next line whole. A box of its own: kept on a line by nowrap, Safari lets them out by a pixel or two) */
 .whole {

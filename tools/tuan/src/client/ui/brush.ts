@@ -113,6 +113,17 @@ export function fill(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: nu
   ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
 }
 
+export type Box = readonly [x: number, y: number, w: number, h: number];
+/** Room for so many photos, four at the most, `gap` between them: one, two beside each other, a large one and two, or two by two. */
+export function boxes(many: number, [x, y, w, h]: Box, gap = 8): Box[] {
+  const [half, mid] = [(w - gap) / 2, (h - gap) / 2];
+  if (many < 3) return many < 2 ? [[x, y, w, h]] : [[x, y, half, h], [x + half + gap, y, half, h]];
+  const big = many === 3 ? Math.round((w - gap) * 0.58) : half;
+  const [beyond, rest] = [x + big + gap, w - big - gap];
+  const right: Box[] = [[beyond, y, rest, mid], [beyond, y + mid + gap, rest, mid]];
+  return many === 3 ? [[x, y, big, h], ...right] : [[x, y, big, mid], right[0], [x, y + mid + gap, big, mid], right[1]];
+}
+
 /** A picture cut to a round, `r` its radius: a shop's logo. */
 export function inRound(ctx: CanvasRenderingContext2D, img: HTMLImageElement, cx: number, cy: number, r: number) {
   ctx.save();

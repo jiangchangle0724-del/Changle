@@ -7,9 +7,8 @@ import { said, t } from "../i18n";
 import type { FlyerParts } from "./flyer";
 import { IconNine } from "./icons-my";
 import type { Posted } from "./Moments";
-import { shopLink, shopParts } from "./ShopPoster";
+import { closesWords, shopLink, shopParts } from "./ShopPoster";
 import { useSoon } from "./soon";
-import { closesWords } from "./XhsSheet";
 
 /** A group buy's. */
 export const buyPost = (page: MyOfferPage, parts: FlyerParts, link: string): Posted => ({ parts, by: said(page.shop.name), when: closesWords(page.offer, page.now), link, color: page.shop.look.color });
