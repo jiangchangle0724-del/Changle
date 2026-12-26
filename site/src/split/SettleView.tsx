@@ -574,7 +574,7 @@ export function SettleView({
 }
 
 /** The thank-you on its way for a payment just marked: to whom; and at which address, when that is only by their name, from another ledger. */
-const soonLine = (soon: Soon, lang: Lang) => (soon.borrowed ? say(lang, "receivedThanksTo", { who: soon.who, to: soon.email }) : say(lang, "receivedThanks", { who: soon.who }));
+export const soonLine = (soon: Soon, lang: Lang) => (soon.borrowed ? say(lang, "receivedThanksTo", { who: soon.who, to: soon.email }) : say(lang, "receivedThanks", { who: soon.who }));
 
 /** 总结: what the ledger came to, a line each (lines.ts, summaryLines): its name, the sum, and what it is over; then the way into 账本回顾. */
 function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | undefined; lang: Lang; onReview?: () => void }) {

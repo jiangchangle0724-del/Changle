@@ -430,7 +430,8 @@ export default function TvDj({ v }: { v: DjView }) {
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
   const scene = relay ? "relay" : live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
-  const roomy = scene === "idle" && v.phase !== "end";
+  // (before it starts the words beside the record take that room: a hat stood over 「自动锁定」, Dec 25)
+  const roomy = scene === "idle" && v.phase !== "end" && live;
   const tools = useTools();
   // (a video whose own sound this browser wouldn't play: PhoneVideo.tsx)
   const [mutedFilm, setMutedFilm] = useState<string | null>(null);

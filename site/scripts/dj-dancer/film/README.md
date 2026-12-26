@@ -43,6 +43,7 @@ npx tsx tests/dancer-film.test.ts    # 会说 FILMS_MADE 该写什么
 - 礼服颜色：`films.json` 的 `look.dress`。浅金色在电视上远看和皮肤一个颜色，别用。
 - 短裙：腿抬得快，大腿会从裙子里戳出来一小块。`her.py` 的 `off_her` 画之前把那一处裙子往外顶（只在真戳出来的那几张）。
 - 动作大的舞，礼服的开衩会一直敞到胯：`look` 里写 `"shorts": true`，里面那条同色的短裤就画出来（她一直盖着的地方文件里没有皮肤，不画短裤，那里就空一截）。画完看一遍开衩那边和背后。
+- 放不了片子的屏幕用的小动图（`film/loop/`，三种风格各一张）：换了 `silk-ballet`、`party-rumba`、`club-wave` 这三部，跑一遍 `python3 loop.py`。
 - 加一部：`films.json` 加一项，`src/party/dj/film/films.ts` 的 `FILMS` 加一行。衣服用页面已有的（`outfit`：party、club、cloud……）不用落布，写了 `gown` 的才落。
 - 灯：`her.py` 的 `light`。脸对着的那盏（`key`）太亮脸会发白。想找灯的比例：`look` 里写 `"split": 1`，每盏灯单独存一张，自己调着加。
 - 只要一支舞里的一段：`take` 里写 `from`、`beats`（桑巴就是第 2 拍起的 12 拍：前后姿势差得最少，头不会猛地一晃）。

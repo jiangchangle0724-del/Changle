@@ -510,7 +510,7 @@ const StepDone = ({ name, fresh = false }: { name: Key; fresh?: boolean }) => (
 );
 
 /** It says how it's paid and how it's reached. */
-const tellsAll = ({ tells }: MyShop): boolean => !tells || (tells.pay && tells.reach);
+const tellsAll = ({ tells, role }: MyShop): boolean => !tells || role !== "full" || (tells.pay && tells.reach);
 /** What each way to sell asks of a new shop: what it opened, and what comes of it. */
 const FIRST = {
   goods: { open: "firstSell", came: "firstOrder" },

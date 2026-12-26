@@ -10,7 +10,6 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
-import { useOwnScroll } from "../lib/ownScroll";
 import { back, go, mark } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
@@ -41,7 +40,6 @@ import { say } from "./words";
 
 export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   // (an iPhone stuck where its keyboard had it: these pages then scroll by themselves)
-  useOwnScroll();
   // a tool's light is amber: the room takes it on the list; a ledger's page takes its world's (World.tsx)
   useEffect(() => {
     if (!id) toolLight();

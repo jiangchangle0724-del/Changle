@@ -5,11 +5,11 @@
  * stays where she is, at the left. What's said and heard at each turn is here too.
  */
 import { Lock } from "lucide-react";
-import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { Sitter } from "../../../online/table/Sitter";
 import type { Mood } from "../../../online/table/Guest";
-import { other, type RelayView, type Side } from "../../../shared/dj/relay";
+import { other, RELAY, type RelayView, type Side } from "../../../shared/dj/relay";
 import { SFX } from "../../../shared/dj/sfx";
 import { sayLine } from "../announce";
 import { Sign } from "../relay/Sign";
@@ -64,6 +64,18 @@ export function RelayScene({ r, zh, nameOf, speaker, sfx, voice }: { r: RelayVie
   const low = (s: number) => {
     if (speaker) tick(speaker.ctx, s);
   };
+
+  /** a hint listened to: why the clock has more on it */
+  const heardAt = r.at === "sing" ? r.help?.at : undefined;
+  const [hearing, setHearing] = useState(false);
+  useEffect(() => {
+    const left = heardAt ? 8000 - (now() - heardAt) : 0;
+    setHearing(left > 0);
+    if (left <= 0) return;
+    const t = window.setTimeout(() => setHearing(false), left);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heardAt]);
 
   const team = (side: Side) => {
     const all = r.teams[side];
@@ -166,7 +178,11 @@ export function RelayScene({ r, zh, nameOf, speaker, sfx, voice }: { r: RelayVie
                   </strong>
                   <span>{askOf(r, zh)}</span>
                   {r.at === "ready" && r.round === 1 && <em>{L(zh, "唱到自己队的禁词、或者接不上，整队受罚", "Sing your own forbidden word, or run out, and your whole team pays")}</em>}
-                  {r.at === "sing" && r.chain > 0 && <em className="tabular">{L(zh, `已经接了 ${r.chain} 句`, `${r.chain} ${r.chain === 1 ? "line" : "lines"} so far`)}</em>}
+                  {hearing && r.help?.by ? (
+                    <em role="status">{L(zh, `${nameOf(r.help.by)} 听了一首提示，多 ${RELAY.hearMs / 1000} 秒`, `${nameOf(r.help.by)} is hearing a hint: ${RELAY.hearMs / 1000} more seconds`)}</em>
+                  ) : (
+                    r.at === "sing" && r.chain > 0 && <em className="tabular">{L(zh, `已经接了 ${r.chain} 句`, `${r.chain} ${r.chain === 1 ? "line" : "lines"} so far`)}</em>
+                  )}
                 </span>
               </div>
             )}

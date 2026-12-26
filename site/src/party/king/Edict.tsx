@@ -86,7 +86,7 @@ const bulk = (s: string) => [...s].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 
  * slammed on it. On the phone it was written on (`still`) it's open already: it glides from under the
  * king's hands to where it's read, and the seal comes straight down.
  */
-export function Edict({ lang, sealed = false, slam = false, still = false, children, foot, say, from }: { lang: Lang; sealed?: boolean; /** the seal lands now, not already there */ slam?: boolean; still?: boolean; children: ReactNode; foot?: ReactNode; say?: string; from?: KingFrom }) {
+export function Edict({ lang, sealed = false, slam = false, still = false, children, foot, say, from, over, size }: { lang: Lang; sealed?: boolean; /** the seal lands now, not already there */ slam?: boolean; still?: boolean; children: ReactNode; foot?: ReactNode; say?: string; from?: KingFrom; /** a line over the words (天意's) */ over?: ReactNode; /** what its letters are sized for, when it isn't what's said now */ size?: string }) {
   const zh = lang === "zh";
   // (as it came: what happens later doesn't roll it up again)
   const [open] = useState(still);
@@ -98,7 +98,7 @@ export function Edict({ lang, sealed = false, slam = false, still = false, child
   return (
     <motion.section
       className={`kg-edict${sealed ? " is-sealed" : ""}${slam ? " is-slam" : ""}${open ? " is-still" : ""}`}
-      data-long={say && bulk(say) > 64 ? true : undefined}
+      data-long={bulk(size ?? say ?? "") > 64 ? true : undefined}
       aria-label={say && from ? `${from.place[lang]}${zh ? "，" : ", "}${from.name[lang]}${zh ? "。" : ". "}${say}` : say}
       layoutId={glide ? "king-edict" : undefined}
       layout={glide ? "position" : undefined}
@@ -111,6 +111,7 @@ export function Edict({ lang, sealed = false, slam = false, still = false, child
             {zh ? "奉天承运，国王诏曰" : "By order of the king"}
           </p>
           {from && <Origin from={from} lang={lang} />}
+          {over}
           <p className="kg-order" lang={zh ? "zh-CN" : "en"} aria-hidden={say ? true : undefined}>
             {children}
           </p>

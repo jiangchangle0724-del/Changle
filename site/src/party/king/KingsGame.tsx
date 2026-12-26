@@ -2,7 +2,7 @@ import { ArrowRight, Drum, Eye, Flag, GlassWater, Minus, Plus, RefreshCw, Thumbs
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { COMMANDS, commandText, offerThree, ownText, seasonOf, type Heat } from "../../data/king";
+import { COMMANDS, commandText, fateText, offerThree, ownText, seasonOf, type Heat } from "../../data/king";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GAME_BY_ID } from "../../games/registry";
 import { seatArt, warm } from "../../games/rogueArt";
@@ -21,8 +21,10 @@ import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
 import { Rules } from "./Rules";
 import { Say } from "./Say";
+import { FateMark, FateWords, useTold } from "./Fate";
 import { bodyOf, colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
+import { meet, metBefore } from "./met";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
 import { byHat, dress, letters, unnamed } from "./who";
@@ -43,7 +45,8 @@ type Kept = {
   offer: string[];
   used: string[];
   seen: string[];
-  order: { id?: string; own?: string; nums: number[] } | null;
+  /** `fate`: where the reels stop, for an order left to them */
+  order: { id?: string; own?: string; nums: number[]; fate?: number[] } | null;
   /** who's done with this order without doing it */
   settled: string[];
   revolt: { id: string; wins: boolean } | null;
@@ -195,22 +198,28 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
     });
 
   /* ——— the order ——— */
-  const give = (o: Given) =>
+  const give = (o: Given) => {
+    if ("id" in o) meet(o.id);
+    const reels = "id" in o ? byId.get(o.id)?.fate?.reels : undefined;
+    const fate = reels?.map((reel) => Math.floor(Math.random() * reel.length));
     patch((g) => {
       const calls = { ...g.calls };
       for (const x of o.nums) {
         const id = holderOf(g.hand, x);
         if (id) calls[id] = (calls[id] ?? 0) + 1;
       }
-      return { phase: "call", order: o, calls, settled: [], revolt: null, used: "id" in o ? [...g.used, o.id].slice(-120) : g.used };
+      return { phase: "call", order: { ...o, ...(fate ? { fate } : {}) }, calls, settled: [], revolt: null, used: "id" in o ? [...g.used, o.id].slice(-120) : g.used };
     });
+  };
   const cmd = g.order?.id ? byId.get(g.order.id) : undefined;
-  const words: T | null = g.order ? (cmd ? commandText(cmd, pen.isCustom) : ownText(g.order.own ?? "", g.order.nums.length)) : null;
+  const words: T | null = g.order ? (cmd ? (cmd.fate ? fateText(cmd.fate, g.order.fate ?? []) : commandText(cmd, pen.isCustom)) : ownText(g.order.own ?? "", g.order.nums.length)) : null;
   const seconds = words ? durationOf(words) : null;
   const called = (g.order?.nums ?? []).map((x) => ({ n: x, id: holderOf(g.hand, x)! })).filter((c) => c.id);
   const people: Named[] = called.map((c) => ({ n: c.n, name: nameOf(c.id), color: colors[c.id] }));
   const [found, setFound] = useState(false);
   const [camera, keepsake] = useKeep(court);
+  const fate = useMemo(() => (cmd?.fate ? { tease: { zh: cmd.zh, en: cmd.en }, reels: cmd.fate.reels, at: cmd.fate.reels.map((_, i) => g.order?.fate?.[i] ?? 0) } : undefined), [cmd, g.order]);
+  const [told, tell] = useTold(`${g.deal}`, fate, found, false);
   useEffect(() => {
     if (g.phase === "order" || g.phase === "draw") setFound(false);
   }, [g.phase]);
@@ -370,7 +379,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
               ))}
             </p>
           )}
-          {camera(g.phase === "call" && found && words && king ? { words, from: cmd?.from, people, king: { id: king, name: nameOf(king) }, guests, called } : null)}
+          {camera(g.phase === "call" && told && words && king ? { words, from: cmd?.from, people, king: { id: king, name: nameOf(king) }, guests, called } : null)}
         </div>
 
         <Court
@@ -395,7 +404,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
 
         {g.phase === "order" && (
           <Choose
-            offer={g.offer.map((id) => byId.get(id)!).filter(Boolean).map((c) => ({ id: c.id, text: commandText(c, pen.isCustom), people: c.people, heat: c.heat, toy: c.toy, from: c.from }))}
+            offer={g.offer.map((id) => byId.get(id)!).filter(Boolean).map((c) => ({ id: c.id, text: commandText(c, pen.isCustom), people: c.people, heat: c.heat, toy: c.toy, from: c.from, fate: !!c.fate }))}
             count={n}
             heat={heat}
             lang={lang}
@@ -407,8 +416,8 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
           />
         )}
         {(g.phase === "call" || g.phase === "cheer") && words && (
-          <Edict lang={lang} sealed slam={!found} still={!found} say={plainWords(words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && found ? <OrderClock seconds={seconds} lang={lang} /> : undefined} from={cmd?.from}>
-            <OrderWords text={words} lang={lang} nums={g.order!.nums} who={found ? people : []} />
+          <Edict lang={lang} sealed slam={!found} still={!found} say={plainWords(fate && !told ? fate.tease : words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && told ? <OrderClock seconds={seconds} lang={lang} /> : undefined} from={cmd?.from} over={fate && <FateMark lang={lang} />} size={fate && plainWords(words, lang, g.order!.nums)}>
+            {fate ? <FateWords fate={fate} words={words} lang={lang} nums={g.order!.nums} who={found ? people : []} found={found} told={told} quiet={!sound} onTold={tell} /> : <OrderWords text={words} lang={lang} nums={g.order!.nums} who={found ? people : []} />}
           </Edict>
         )}
         {g.phase === "judge" && (
@@ -472,12 +481,12 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
         inDock(
           <>
             {left.length > 0 && (
-              <button key="no" type="button" className="btn btn-quiet btn-lg" onClick={() => patch({ phase: "judge" })} disabled={!found || g.phase === "cheer"}>
+              <button key="no" type="button" className="btn btn-quiet btn-lg" onClick={() => patch({ phase: "judge" })} disabled={!told || g.phase === "cheer"}>
                 <ThumbsDown size={19} aria-hidden="true" />
                 {zh ? "有人不做" : "Refused"}
               </button>
             )}
-            <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => (left.length ? patch({ phase: "cheer" }) : nextRound())} disabled={!found || g.phase === "cheer"}>
+            <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => (left.length ? patch({ phase: "cheer" }) : nextRound())} disabled={!told || g.phase === "cheer"}>
               {left.length ? (zh ? "做到了，下一轮" : "Done. Next round") : zh ? "下一轮" : "Next round"}
             </button>
           </>,
@@ -516,7 +525,7 @@ function Headcount({ n, zh, more, fewer }: Heads & { n: number; zh: boolean }) {
 
 /** Three new orders for this table, and the ones just seen remembered. */
 function offers(g: Pick<Kept, "heat" | "used" | "seen">, n: number) {
-  const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random, seasonOf(Date.now())).map((c) => c.id);
+  const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random, seasonOf(Date.now()), metBefore()).map((c) => c.id);
   // (a night's worth: what a king passed over doesn't come back a few rounds later)
   return { offer, seen: [...g.seen, ...offer].slice(-240) };
 }

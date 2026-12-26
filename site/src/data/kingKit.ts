@@ -20,11 +20,13 @@ export const HEAT_NAMES: Record<Heat, T> = {
 export type Season = "xmas" | "nye" | "cny";
 /** Where an order comes from: its place, what it's called there, and the place's flag (public/art/flags/<flag>.svg). */
 export type From = { flag: string; place: T; name: T };
+/** 天意 (kingFate.ts): what the order turns out to be, with {x} {y} {z} in it, and the reels they come off. */
+export type Fate = { order: T; reels: readonly (readonly T[])[] };
 /**
  * `toy`: the site's 3D toy that stands for it (public/art/v1/thumb). `custom`: the order when the table plays
- * for its own penalty instead of drinks. `season`: only on those nights.
+ * for its own penalty instead of drinks. `season`: only on those nights. `fate`: its own words only tease.
  */
-export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: string; custom?: T; season?: Season; from?: From };
+export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: string; custom?: T; season?: Season; from?: From; fate?: Fate };
 
 /**
  * One order as it's written down in kingHot.ts: id, picture, Chinese, English, and both again for a table with
@@ -35,6 +37,12 @@ export type Row = readonly [id: string, toy: string, zh: string, en: string, zhO
 /** An order in the words of the table's penalty: drinking, or the host's own. */
 export function commandText(c: Pick<Command, "zh" | "en" | "custom">, custom: boolean): T {
   return custom && c.custom ? c.custom : { zh: c.zh, en: c.en };
+}
+
+/** What the reels made of a 天意 order: `at`, where each of them stopped. */
+export function fateText(f: Fate, at: readonly number[]): T {
+  const say = (lang: "zh" | "en") => f.reels.reduce((s, reel, i) => s.replace(["{x}", "{y}", "{z}"][i], reel[at[i] ?? 0]?.[lang] ?? reel[0][lang]), f.order[lang]);
+  return { zh: say("zh"), en: say("en") };
 }
 
 /** The king's own words, at most (nothing typed: he says it out loud). */

@@ -1,4 +1,5 @@
 import type { T } from "../i18n";
+import type { Twist } from "../shared/prompts";
 
 export type Mode = "never" | "likely";
 /** ...and 谁干的, the third way to play, which reads out what the table hands in (shared/whodid.ts) and has no list of its own. */
@@ -1497,7 +1498,7 @@ export const LIKELY: Prompt[] = [
   c("收到过{who}的暧昧消息", "have gotten a flirty text from {who}", "extreme"),
   c("约{who}玩脱衣扑克", "ask {who} to play strip poker", "extreme"),
   c("爸妈来的时候，帮{who}藏玩具", "hide {who}'s sex toys when their parents visit", "extreme"),
-  c("只剩一张床，抢着跟{who}睡", "hope there's only one bed left and share it with {who}", "extreme"),
+  c("只剩一张床，抢着跟{who}一起睡", "hope there's only one bed left and share it with {who}", "extreme"),
   c("对{who}的泳装照点赞最快", "be the fastest to like {who}'s swimsuit photos", "extreme"),
   c("跟{who}当炮友，还能当朋友", "be friends with benefits with {who} and still stay friends", "extreme"),
   c("被{who}一句话撩到腿软", "go weak in the knees from one line by {who}", "extreme"),
@@ -1659,7 +1660,7 @@ export const LIKELY: Prompt[] = [
   c("被{who}喝趴下", "get out-drunk by {who}", "party"),
   c("只要跟{who}一队就输", "lose every game when they're on {who}'s team", "party", "home"),
   c("第二天替{who}收拾烂摊子", "clean up {who}'s mess the next morning", "party"),
-  c("跟{who}抢麦，抢到打起来", "fight {who} over the microphone", "party", "feast"),
+  c("跟{who}抢麦克风", "fight {who} over the microphone", "party", "feast"),
   c("大家还在喝，TA 已经开始收拾桌子", "start cleaning up while everyone is still drinking", "party"),
   c("一首歌一晚上唱三遍", "sing the same song three times in one night", "party", "feast"),
   c("跟隔壁桌拼成一桌", "join tables with strangers and make ten new friends", "party", "out"),
@@ -1772,6 +1773,106 @@ export const LIKELY: Prompt[] = [
 export const CARDS: Record<Mode, readonly Prompt[]> = { never: NEVER, likely: LIKELY };
 /** How long the lists were on 2026-12-25: a table laid by then doesn't know of the cards since (shared/prompts.ts, `joinIn`). */
 export const LISTED: Record<Mode, number> = { never: 456, likely: 358 };
+
+/**
+ * 追问, one of the 加料卡 (shared/prompts.ts): what whoever the card lands on is asked, out loud; on a 辣 or 特辣 card
+ * from the hot ones. Each has to fit any card there is: something they did, or, in 谁最有可能, what the table says
+ * they're like.
+ */
+export const ASKS: Record<Mode, Record<"mild" | "hot", readonly T[]>> = {
+  never: {
+    mild: [
+      { zh: "上一次是什么时候？", en: "When was the last time?" },
+      { zh: "一共干过几次？", en: "How many times altogether?" },
+      { zh: "当时谁在旁边？", en: "Who was there with you?" },
+      { zh: "后来怎么收场的？", en: "How did it end?" },
+      { zh: "那一秒心里在想什么？", en: "What went through your head?" },
+      { zh: "还会再来一次吗？", en: "Would you do it again?" },
+      { zh: "谁到现在还不知道这件事？", en: "Who still doesn't know about it?" },
+      { zh: "从一到十，有多后悔？", en: "From one to ten, how sorry are you?" },
+      { zh: "在座还有谁看着也像干过？", en: "Who else here looks like they've done it?" },
+      { zh: "这件事怪谁？", en: "Whose fault was it?" },
+      { zh: "要是拍成电影，叫什么名字？", en: "If it were a movie, what's the title?" },
+      { zh: "第一个告诉了谁？", en: "Who was the first person you told?" },
+      { zh: "爸妈知道了会说什么？", en: "What would your parents say?" },
+      { zh: "学一下当时的表情", en: "Show us the face you made" },
+      { zh: "现在想起来，想笑还是想躲？", en: "Does it make you laugh now, or hide?" },
+    ],
+    hot: [
+      { zh: "在哪儿？说清楚一点", en: "Where was it, exactly?" },
+      { zh: "上一次是什么时候？", en: "When was the last time?" },
+      { zh: "一共几次？", en: "How many times altogether?" },
+      { zh: "从一到十，打几分？", en: "Out of ten, how was it?" },
+      { zh: "差一点被谁发现？", en: "Who almost caught you?" },
+      { zh: "还想再来一次吗？", en: "Do you want to do it again?" },
+      { zh: "当时身上穿着什么？", en: "What were you wearing?" },
+      { zh: "学一下当时的表情", en: "Show us the face you made" },
+      { zh: "学一下当时的声音", en: "Make the sound you made" },
+      { zh: "最推荐在座的谁也试试？", en: "Who here should try it next?" },
+      { zh: "在座还有谁看着也像干过？", en: "Who else here looks like they've done it?" },
+      { zh: "拿一种动物形容当时的自己", en: "Which animal were you?" },
+      { zh: "最难忘的是哪一秒？", en: "Which second do you remember best?" },
+      { zh: "第一个告诉了谁？", en: "Who was the first person you told?" },
+      { zh: "要是拍成电影，叫什么名字？", en: "If it were a movie, what's the title?" },
+      { zh: "后来再想起来，是得意还是后悔？", en: "Proud of it, or sorry?" },
+    ],
+  },
+  likely: {
+    mild: [
+      { zh: "服不服？说说理由", en: "Fair or not? Make your case" },
+      { zh: "上一次差点这么干，是什么时候？", en: "When did you last come close?" },
+      { zh: "你觉得本来该指谁？", en: "Who should it have been?" },
+      { zh: "说一件事，证明大家没指错", en: "Tell us one thing that proves them right" },
+      { zh: "要是真的发生了，第一个告诉谁？", en: "If it happened, who would you tell first?" },
+      { zh: "在座谁会拦着你？", en: "Who here would stop you?" },
+      { zh: "在座谁会陪你一起？", en: "Who here would do it with you?" },
+      { zh: "给多少钱，现在就干？", en: "How much would it take to do it right now?" },
+      { zh: "大家是从哪儿看出来的？", en: "What gave you away?" },
+      { zh: "十年以后，还会是你吗？", en: "Will it still be you in ten years?" },
+    ],
+    hot: [
+      { zh: "上一次是什么时候？", en: "When was the last time?" },
+      { zh: "说一件事，证明大家没指错", en: "Tell us one thing that proves them right" },
+      { zh: "在座谁比你还像？", en: "Who here is even worse?" },
+      { zh: "在座谁会陪你一起？", en: "Who here would do it with you?" },
+      { zh: "给多少钱，现在就干？", en: "How much would it take to do it right now?" },
+      { zh: "学一下那时候的表情", en: "Show us the face you make" },
+      { zh: "真的假的？只能点头或者摇头", en: "True or not? Only nod or shake your head" },
+      { zh: "大家是从哪儿看出来的？", en: "What gave you away?" },
+      { zh: "最想让在座的谁知道？", en: "Who here did you most want to hear that?" },
+      { zh: "下一次打算什么时候？", en: "When's the next time?" },
+    ],
+  },
+};
+/**
+ * What a 加料卡 has whoever it lands on do besides drinking (`custom`: a table with a penalty of its own), said to them;
+ * null for the ones that only change who drinks and how much.
+ */
+export function toDo(twist: Twist | null | undefined, mode: Mode, ask?: T, custom = false): T | null {
+  switch (twist) {
+    case "one":
+      return custom ? { zh: "替大家受罚", en: "The penalty, for everyone" } : { zh: "替大家喝两口", en: "Two sips, for everyone" };
+    case "ask":
+      return ask ?? null;
+    case "words":
+      return mode === "never" ? { zh: "只用三个词讲完", en: "Tell it in three words" } : { zh: "指你的人，用三个词说理由", en: "Whoever picked you says why in three words" };
+    case "eyes":
+      return custom ? { zh: "挑个人对视十秒，先笑的再罚", en: "Pick someone. Ten seconds, first to laugh pays" } : { zh: "挑个人对视十秒，先笑的再喝", en: "Pick someone. Ten seconds, first to laugh drinks" };
+    case "arms":
+      return { zh: "挑个人喝交杯", en: "Pick someone, link arms and drink" };
+    case "seat":
+      return { zh: "挑个人换座位", en: "Swap seats with someone" };
+    default:
+      return null;
+  }
+}
+/** One of them that hasn't come yet tonight (`asked`: what has, in Chinese), as long as there is one. */
+export function askFor(mode: Mode, cat: Cat | undefined, asked: readonly string[], random: () => number): T {
+  const all = ASKS[mode][cat && HOT.includes(cat) ? "hot" : "mild"];
+  const fresh = all.filter((q) => !asked.includes(q.zh));
+  const pool = fresh.length ? fresh : all;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+}
 
 /**
  * 小节目: what whoever folds their last finger does at a family table, one drawn each time: something a
