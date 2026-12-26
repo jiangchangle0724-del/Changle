@@ -57,6 +57,10 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
     setN(2);
   }, [calling]);
   useEffect(() => setAim(null), [v.step]);
+  // the words are in the language of whoever opened the game, until they pick one
+  useEffect(() => {
+    if (isHost && v.fresh) g("how", { lang });
+  }, [isHost, v.fresh, lang, g]);
   const paper = useRef<HTMLCanvasElement>(null);
   const won = over && (v.coop ? v.winner === "red" : !both && v.winner === mine);
   useEffect(() => {

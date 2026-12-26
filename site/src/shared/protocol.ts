@@ -338,6 +338,8 @@ export type ShotView = {
 export type SaynextView = {
   id: "saynext";
   lang: "zh" | "en";
+  /** nobody has said which language yet: the host's phone says its own */
+  fresh?: true;
   kind: SaynextKind | "mix";
   /** 同音也行 */
   sound: boolean;
@@ -412,6 +414,8 @@ export type PassphraseView = {
   id: "passphrase";
   phase: "setup" | "call" | "rule" | "pick" | "cover" | "end";
   lang: WordLang;
+  /** nobody has said which language yet: the host's phone says its own */
+  fresh?: true;
   /** some of 温哥华's words among them */
   van: boolean;
   timer: boolean;

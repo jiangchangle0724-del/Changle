@@ -72,13 +72,10 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [phase === "ready", phase === "end", t?.round]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the first game speaks the language of whoever opened it
-  const told = useRef(false);
+  // the first game speaks the language of whoever opened it, until they pick one
   useEffect(() => {
-    if (told.current || !isHost || t || v.lang === lang) return;
-    told.current = true;
-    g("set", { lang });
-  }, [isHost, t, v.lang, lang, g]);
+    if (isHost && v.fresh) g("set", { lang });
+  }, [isHost, v.fresh, lang, g]);
 
   const side = SIDES.find((s) => v.teams[s].includes(me)) ?? null;
   const mine = !!t && !!side && !watching && t.turn === side;
