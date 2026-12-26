@@ -835,7 +835,7 @@ checkout say it) and what of it can't be had.
   the privacy page says so), so the strip is there from the first drawing and nothing moves. An order from before this is
   asked for once, for the next time. The server knows nothing of it.
 * The bar under a shop's page takes the 满减 off its sum as well (`priceCart`, as the cart and checkout do). Until T187 it
-  said 已减 $5 under a sum that hadn't.
+  said 已减 $5 under a sum that hadn't. A group buy's bar says 再买 $12 减 $5 too now, as a shop's has.
 
 ## 为你推荐
 

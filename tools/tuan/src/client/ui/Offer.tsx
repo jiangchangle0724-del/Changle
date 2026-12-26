@@ -35,7 +35,7 @@ import { amountOf, clockSpan, getLang, leftText, said, slotDayWords, slotWords, 
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines, TogetherDoor } from "./CartLines";
-import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
+import { CodeField, codeTrouble, DealLines, DockGoal, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { Apart, dayAsked, dayless, daysOf, LeftOut, SomeDays } from "./Days";
 import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
@@ -974,6 +974,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
             <span class="dock-total">
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} />
             </span>
+            {/* (at a table of friends, one's own part isn't the order) */}
+            {!together && <DockGoal deals={page.deals} goods={left} />}
           </button>
           <button type="button" class="btn btn-primary" disabled={checking} onClick={() => (together ? void putIn() : setCheckout(true))}>
             {together?.put?.label ?? t("checkout")}
