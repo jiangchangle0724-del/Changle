@@ -9,6 +9,7 @@ import { BASE } from "../../base";
 import { labelOf, type BookingPlan } from "../../engine/booking";
 import { plainDollars } from "../../engine/money";
 import { MENU_MAX, spotRef, tablesOf, type MenuItem, type TableCodes } from "../../engine/table";
+import { fetched } from "../again";
 import { ApiFail } from "../api";
 import { getCodes, saveCodes } from "../api-book";
 import { cents, centsText } from "../cents";
@@ -256,7 +257,7 @@ function Codes({ slug, page, plan, codes, onRenewed }: { slug: string; page: Cod
   const link = (one: (typeof tables)[number]) => `${location.origin}${BASE}/s/${slug}/${spotRef(codes.mark, one)}`;
   const printed = `${codes.mark}/${plan.kinds.map((kind) => `${kind.name}${kind.count}${kind.labels?.join()}`).join()}`;
   const draw = async (n: number, fine = false) =>
-    (await import("./poster")).drawCodes(
+    (await fetched(() => import("./poster"))).drawCodes(
       {
         name: page.name,
         logo: page.look.logo,

@@ -9,6 +9,7 @@ import type { MineCard, OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { mapUrl, whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
+import { fetched } from "../again";
 import { photoUrl } from "../api";
 import { orderGoing } from "../going";
 import { clockSpan, dayText, inWeChat, type Key, pickupStage, slotDayWords, t } from "../i18n";
@@ -268,7 +269,7 @@ export function QrCode({ text, label }: { text: string; label: string }) {
   const [drawn, setDrawn] = useState<{ size: number; path: string } | null>(null);
   useEffect(() => {
     let live = true;
-    void import("uqr").then(({ encode }) => {
+    void fetched(() => import("uqr")).then(({ encode }) => {
       if (!live) return;
       const qr = encode(text, QR_OPTIONS);
       setDrawn({ size: qr.size, path: qrPath(qr.data) });

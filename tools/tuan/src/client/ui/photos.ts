@@ -28,13 +28,24 @@ export function canvasOf(picture: ImageBitmap | HTMLImageElement | HTMLCanvasEle
   return canvas;
 }
 
+/** On white: a JPEG can't be seen through, and what could be would come out black (a logo, a good cut out of its picture, sent from an iPhone). */
+function onWhite(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const flat = document.createElement("canvas");
+  [flat.width, flat.height] = [canvas.width, canvas.height];
+  const pen = flat.getContext("2d")!;
+  pen.fillStyle = "white";
+  pen.fillRect(0, 0, flat.width, flat.height);
+  pen.drawImage(canvas, 0, 0);
+  return flat;
+}
+
 const blobOf = (canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> => new Promise((done) => canvas.toBlob(done, type, quality));
 
 /** The canvas as a file no bigger than `max`: WebP if this phone writes it, else JPEG, less finely each time it's too big. */
 async function fileOf(canvas: HTMLCanvasElement, max: number): Promise<Blob> {
   for (const quality of [0.82, 0.7, 0.55, 0.4]) {
     for (const type of ["image/webp", "image/jpeg"]) {
-      const blob = await blobOf(canvas, type, quality);
+      const blob = await blobOf(type === "image/jpeg" ? onWhite(canvas) : canvas, type, quality);
       // (a phone that can't write WebP hands back a PNG instead: try JPEG)
       if (blob && blob.type === type) {
         if (blob.size <= max) return blob;
@@ -69,6 +80,33 @@ export async function mediumOf(large: Blob): Promise<Blob> {
     return await fileOf(canvasOf(picture, MEDIUM, false), Math.min(MEDIUM_MAX, large.size - 1));
   } finally {
     picture.close();
+  }
+}
+
+/** A small square of a picture just picked, to show while it's sent. */
+export async function glance(file: Blob): Promise<string | null> {
+  try {
+    const picture = await createImageBitmap(file);
+    const side = Math.min(picture.width, picture.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 144;
+    canvas.getContext("2d")!.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 144, 144);
+    picture.close();
+    return canvas.toDataURL("image/jpeg", 0.7);
+  } catch {
+    return null;
+  }
+}
+
+/** How long a picture's shorter side is; 0 for one that can't be drawn. */
+export async function sideOf(file: Blob): Promise<number> {
+  try {
+    const picture = await createImageBitmap(file);
+    const side = Math.min(picture.width, picture.height);
+    picture.close();
+    return side;
+  } catch {
+    return 0;
   }
 }
 

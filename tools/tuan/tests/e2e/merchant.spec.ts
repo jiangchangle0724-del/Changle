@@ -1744,10 +1744,12 @@ test("the merchant's pages come in a script of their own: a buyer never download
   await expect(page.locator(".wb-name")).toHaveText("大米团（测试）");
   expect(theirs("my")).toBe(true);
   // when it can't be fetched: said so, and trying again brings it
-  await page.route(/\/tuan\/assets\/my-[A-Z0-9]+\.js$/, (route) => route.abort());
+  // (nor by the address it's asked for a second time: src/client/again.ts)
+  const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js/;
+  await page.route(script, (route) => route.abort());
   await page.reload();
   await expect(page.locator(".empty p")).toHaveText("连不上，看看网络再试一次");
-  await page.unroute(/\/tuan\/assets\/my-[A-Z0-9]+\.js$/);
+  await page.unroute(script);
   await page.getByRole("button", { name: "再试一次" }).click();
   await expect(page.locator(".wb-name")).toHaveText("大米团（测试）");
 });

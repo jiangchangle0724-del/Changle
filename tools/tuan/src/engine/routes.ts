@@ -31,7 +31,7 @@ export const BUYER_PAGES = {
 export type BuyerPage = keyof typeof BUYER_PAGES;
 
 /** The scripts of the pages people open all the time: they wear one stylesheet between them (src/client/ui/lazy.tsx). */
-export const USUAL_PAGES: readonly string[] = ["home", "shops", "shop", "offer", "good", "order", "me", "privacy"];
+export const USUAL_PAGES: readonly string[] = ["home", "shops", "shop", "offer", "checkout", "good", "order", "me", "privacy"];
 
 /** Which of a buyer's pages an address is (`parts`: after /tuan, split at "/"), or null: one list for the app and for the server, which sends the page with its script. */
 export function buyerPage(parts: readonly string[]): BuyerPage | null {
@@ -58,6 +58,12 @@ export function buyerPage(parts: readonly string[]): BuyerPage | null {
     if (parts.length === 3 && ITEM_RE.test(item)) return "good";
   }
   return null;
+}
+
+/** The script an address comes with. A group buy opened at its checkout (去结算, 再来一单, an order being changed) comes with that, which has the group buy's in it (T189). */
+export function buyerScript(parts: readonly string[], query: URLSearchParams): (typeof BUYER_PAGES)[BuyerPage] | "checkout" | null {
+  const page = buyerPage(parts);
+  return page === "offer" && (query.has("change") || query.get("go") === "checkout" || query.get("go") === "again") ? "checkout" : page && BUYER_PAGES[page];
 }
 
 export const MERCHANT_ROUTES = {

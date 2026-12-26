@@ -1,3 +1,4 @@
+import { fetched } from "../again";
 import { track } from "../track";
 // A good's own page (/tuan/t/<group buy>/<good>), as a shop's product page is on Shopify or Taobao:
 // its pictures edge to edge, what it is and costs, its options, how it gets to the buyer, what
@@ -377,7 +378,7 @@ function NearSoon({ offerId, itemId }: { offerId: string; itemId: string }) {
   const foot = useRef<HTMLParagraphElement>(null);
   const [part, setPart] = useState<typeof import("./Near") | null>(null);
   useEffect(() => {
-    const get = () => void import("./Near").then(setPart, () => undefined);
+    const get = () => void fetched(() => import("./Near")).then(setPart, () => undefined);
     if (!foot.current || typeof IntersectionObserver === "undefined") return get();
     const watch = new IntersectionObserver(([{ isIntersecting }]) => {
       if (!isIntersecting) return;

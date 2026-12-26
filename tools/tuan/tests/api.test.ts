@@ -3463,7 +3463,7 @@ describe("the pages", () => {
 
   it("brings the opened page's own script and styles, and no other page's (T93)", async () => {
     const at = await start();
-    const opened = { "/tuan/": "home", "/tuan/shops": "shops", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
+    const opened = { "/tuan/": "home", "/tuan/shops": "shops", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "checkout", [`/tuan/t/${at.id}?go=again`]: "checkout", [`/tuan/t/${at.id}?change=K7M2PQ`]: "checkout", [`/tuan/t/${at.id}?item=nothing`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
     for (const [path, name] of Object.entries(opened)) {
       const { html } = await open(path);
       const marked = [...html.matchAll(/<(link|script)[^>]* data-for="([^"]*)"[^>]*>/g)];
@@ -6612,7 +6612,7 @@ describe("勋章 (T75)", () => {
     const mine = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug)!;
     expect(mine.badges?.find((badge) => badge.id === "orders")).toEqual({ id: "orders", level: 1, top: 4, next: { need: 50, have: 1 } });
     expect(mine.badges?.find((badge) => badge.id === "sales")).toEqual({ id: "sales", level: 0, top: 4, next: { need: 100_000, have: 3800 } });
-    expect(mine.badges?.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "regulars", "years"]);
+    expect(mine.badges?.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "quick", "regulars", "years"]);
   });
 
   it("home puts the shops with more badges first (examples still last)", async () => {

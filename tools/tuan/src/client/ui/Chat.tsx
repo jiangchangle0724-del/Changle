@@ -4,6 +4,7 @@
 import "../i18n-talk";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { fetched } from "../again";
 import { ApiFail } from "../api";
 import { saidAt, t } from "../i18n";
 import { IconClose, IconPhoto, svg } from "./common";
@@ -22,7 +23,7 @@ export interface Ready {
 let picked = 0;
 /** Pictures off the phone made ready, one after another (a phone hasn't the memory for six at once); the ones that won't open are left out, and counted. */
 export async function readyAll(files: readonly File[], each: (one: Ready) => void): Promise<number> {
-  const { readyPhoto } = await import("./photos");
+  const { readyPhoto } = await fetched(() => import("./photos"));
   let bad = 0;
   for (const file of files) {
     try {

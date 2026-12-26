@@ -1,6 +1,7 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import { dueOf, taxesNow } from "../engine/summary";
+import { ANSWERS_CHARS, ANSWERS_KEPT, keptAs, usualOf } from "../engine/answers";
 import { badgeScore, healthOf, shopBadges, type BuyerFacts, type ShopFacts } from "../engine/badges";
 import type { Permits } from "../engine/permits";
 import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, NewcomersPage, OwnerTask, OwnerTasks } from "../api";
@@ -118,6 +119,7 @@ const shopOf = (r: Row): Shop => ({
   away: awayIn(r.away_from, r.away_until, r.away_say),
   ...(r.created_at !== undefined ? { createdAt: num(r.created_at) } : {}),
   ...(r.permit_checked_at !== undefined ? { checkedAt: numOrNull(r.permit_checked_at) } : {}),
+  ...(r.answers ? { answers: text(r.answers) } : {}),
 });
 /** The merchant's word that the goods are in, as a group buy's row keeps it. */
 const arrivedOf = (r: Row): Arrived | null => (r.arrived_at === null || r.arrived_at === undefined ? null : { at: num(r.arrived_at), note: text(r.arrived_note) });
@@ -165,7 +167,7 @@ const itemOf = (r: Row): Item & { pack?: string } => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, away_from, away_until, away_say, demo, created_at, permit_checked_at FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, away_from, away_until, away_say, demo, answers, created_at, permit_checked_at FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -180,7 +182,7 @@ export async function loadBook(db: D1Database, of: string | { order: string }): 
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, f.weekly, f.series, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.away_from, s.away_until, s.away_say, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ${which}`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, f.weekly, f.series, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.away_from, s.away_until, s.away_say, s.demo, s.answers, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ${which}`,
       )
       .bind(id),
     db.prepare(`SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal, taxed, daily, days FROM items WHERE offer_id = ${which} ORDER BY pos`).bind(id),
@@ -1444,6 +1446,11 @@ export async function markOrder(db: D1Database, order: Order, mark: { status?: "
   return done.meta.changes > 0;
 }
 
+/** 一般多久确认 (T188): how long these waited for the shop's word, put before the ones it's known by already. */
+export async function noteAnswers(db: D1Database, shopId: string, waits: readonly number[]): Promise<void> {
+  if (waits.length) await db.prepare("UPDATE shops SET answers = substr(?2 || answers, 1, ?3) WHERE id = ?1").bind(shopId, keptAs(waits.slice(0, ANSWERS_KEPT)), ANSWERS_CHARS).run();
+}
+
 /** An old notification must not acknowledge a later arrival. */
 export async function seeHere(db: D1Database, code: string, here: number, now: number): Promise<void> {
   await db.prepare("UPDATE orders SET here_seen_at = ? WHERE code = ? AND here_at = ? AND here_seen_at IS NULL AND picked_at IS NULL AND status != 'cancelled'").bind(now, code, here).run();
@@ -1783,7 +1790,7 @@ const SHOPS_SHOWN = 60;
 const shownShops = (db: D1Database, now: number, narrow?: Availability, weekly = false): D1PreparedStatement => {
   const shopsIn = matching(narrow, "id", true);
   return db
-    .prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at, permit, permits, permit_checked_at, away_from, away_until,
+    .prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, answers, created_at, permit, permits, permit_checked_at, away_from, away_until,
       (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open' AND ${HAD(now, "shops")}) AS store_id
       FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT ${SHOPS_SHOWN}`)
     .bind(...shopsIn.args);
@@ -2204,7 +2211,7 @@ export async function changeHelper(db: D1Database, shopId: string, email: string
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
-const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo, s.permit_checked_at, s.away_from, s.away_until, s.away_say,
+const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo, s.answers, s.permit_checked_at, s.away_from, s.away_until, s.away_say,
     a.email AS a_email, a.note AS a_note, a.state AS a_state, a.reply AS a_reply, a.sent_at AS a_sent_at
   FROM shops s LEFT JOIN applications a ON a.shop_id = s.id`;
 
@@ -3144,12 +3151,12 @@ const EARLY_DAYS = 30;
 const SAMPLE_PAST = { visits: 236, took: 684_000, again: 19, buyers: 58 };
 
 /** What a shop's row says for its badges (its permits, when it came, the owner's check). */
-export const badgeInput = (row: Row) => ({ id: text(row.id), createdAt: num(row.created_at), permits: shopFacts(row).permits, permit: text(row.permit), checkedAt: numOrNull(row.permit_checked_at) });
+export const badgeInput = (row: Row) => ({ id: text(row.id), createdAt: num(row.created_at), permits: shopFacts(row).permits, permit: text(row.permit), checkedAt: numOrNull(row.permit_checked_at), answers: text(row.answers ?? "") });
 
 /** What each of these shops has done, for its badges: from what's kept of its orders, visits and custom orders (offer_tally, came_tally, src/server/past.ts), not from the orders themselves. */
 export async function shopFactsOf(
   db: D1Database,
-  shops: readonly { id: string; createdAt: number; permits?: Permits; permit: string; checkedAt: number | null }[],
+  shops: readonly { id: string; createdAt: number; permits?: Permits; permit: string; checkedAt: number | null; answers?: string }[],
   now: number,
   said?: ReturnType<typeof reviewSums>,
 ): Promise<Map<string, ShopFacts>> {
@@ -3186,6 +3193,7 @@ export async function shopFactsOf(
       pictured: num(l.get(shop.id)?.pictured ?? 0),
       stars: said.stars,
       reviews: said.reviews,
+      ...usualOf(shop.answers ?? ""),
       regulars: (pasts.get(shop.id)?.again ?? 0) + sample.again,
       days: Math.max(0, Math.floor((now - shop.createdAt) / DAY_MS)),
     } satisfies ShopFacts];

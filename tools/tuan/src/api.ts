@@ -14,6 +14,7 @@ import type { PresentRefusal, PresentState, Wrap } from "./engine/present";
 import type { PartyState, Share } from "./engine/party";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
+import type { Pace } from "./engine/answers";
 import type { Away } from "./engine/away";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
@@ -165,6 +166,8 @@ export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
   away?: Away | null;
   /** 卫生许可 (src/engine/badges.ts): Van Finds checked its health permit as it stands; every page that shows its permits says so */
   permitChecked?: true;
+  /** 一般多久确认 (T188, src/engine/answers.ts): it usually answers within so many waking minutes; absent: too few to say, or slower than a day */
+  pace?: Pace;
 }
 
 export interface PublicItem {
@@ -502,7 +505,7 @@ export interface BookingNow {
 }
 /** The page someone books on (GET /tuan/api/shops/<slug>/booking). */
 export interface BookPage extends BookingNow {
-  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo" | "away">;
+  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo" | "away" | "pace">;
   now: number;
 }
 /** 店里的大屏 (T87, src/engine/screen.ts; GET /tuan/api/shops/<slug>/screen), for everyone in the room: the page people book on, the numbers called (the last one first) and those that wait. Nobody's name. */
@@ -552,7 +555,7 @@ export interface MyBooking {
 }
 export interface BookingPage extends VisitSaid {
   booking: MyBooking;
-  shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo" | "pace"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
   /** where to come, how long the place is kept for someone late (minutes), and what people should know */
   address: string;
   /** 门牌 (T111): where exactly, once it's confirmed and until it's over; "": there's one, told then; absent: none given, or it's over */
@@ -1556,7 +1559,7 @@ export interface OrderPage {
   amountChanged?: boolean;
   order: BuyerOrder;
   offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
-  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite"> & {
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite" | "pace"> & {
     permit?: string;
     /** 示例店 (T72): the order is only a demo */
     demo?: boolean;

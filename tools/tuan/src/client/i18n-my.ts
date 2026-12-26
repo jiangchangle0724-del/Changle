@@ -732,7 +732,7 @@ export const MY_STRINGS = {
   gdMeal: { zh: "套餐", en: "Set" },
   // 把接龙搬过来 (T120): the way to it, in the editor (its own words are in i18n-paste.ts)
   pasteOpen: { zh: "群里有现成的接龙？贴进来", en: "Got a list already? Paste it" },
-  pasteOpenLine: { zh: "接龙、菜单、表格整段贴，一次加好所有商品。菜单是图片也行", en: "A group-chat list, a menu or a spreadsheet, all at once. A menu that's a picture works too" },
+  pasteOpenLine: { zh: "接龙、菜单整段贴，或者选个 Excel、PDF，一次加好所有商品。菜单是图片也行", en: "A group-chat list, a menu, an Excel or a PDF file, all at once. A menu that's a picture works too" },
   pasteGroupLine: { zh: "商品、截单时间、自提点、运费，一次填好。菜单是图片也行", en: "Goods, closing time, pickup and fees, filled in at once. A menu that's a picture works too" },
   pasteWays: { zh: "你贴过的接龙记着呢，选一种卖法，商品直接放好", en: "Your list is here: pick how to sell, and the goods go in" },
   pasteMore: { zh: "贴一段接龙，一次加好几样", en: "Paste a list to add several" },
@@ -1875,6 +1875,7 @@ export const MY_STRINGS = {
   shopHowGoods: { zh: "正在接单的商品，同名的算一件。", en: "Goods taking orders now; one per name." },
   shopHowPhotos: { zh: "正在接单的每件商品都有图片。", en: "Every good taking orders has a picture." },
   shopHowStars: { zh: "平均 {stars} 星以上，评价够数就升级。", en: "An average of {stars} stars or more, from enough reviews." },
+  shopHowQuick: { zh: "看最近 20 单和预约：三个里有两个在这个时间里确认，就算。只算早上 9 点到晚上 9 点，夜里来的不急。买家下单前看得到「一般多久确认」。", en: "From your latest 20 orders and bookings: two in three confirmed within this time. Only 9 am to 9 pm counts, so what comes at night can wait. Buyers see how soon you usually confirm before they order." },
   shopHowRegulars: { zh: "来过两次以上的顾客：下单、预约、定制都算，看手机号。", en: "Customers who came back: two or more orders, visits or custom orders with the same number." },
   shopHowYears: { zh: "从开店那天算起。", en: "Counted from the day the shop opened." },
   ownerPermitsTitle: { zh: "卫生许可核实", en: "Health permit checks" },

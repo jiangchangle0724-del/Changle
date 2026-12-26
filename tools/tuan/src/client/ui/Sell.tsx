@@ -1,3 +1,4 @@
+import { fetched } from "../again";
 import { came } from "../came";
 import { track } from "../track";
 // 开店 (/tuan/sell): for whoever might open a shop here, what it is and why, the tool at work in three
@@ -26,7 +27,7 @@ import openZh from "../media/open-zh.mp4";
 import openZhStill from "../media/open-zh.jpg";
 import postEn from "../media/post-en.jpg";
 import postZh from "../media/post-zh.jpg";
-import { keepList } from "../list";
+import { keepList, keepPictures, TABLE_FILES } from "../list";
 import { brandStyle, IconCalendar, IconCheck, IconCopy, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
 import { SellFriend, SellShare } from "./SellShare";
 
@@ -286,12 +287,28 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
   const [mod, setMod] = useState<typeof import("./TryList") | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const shown = useRef<HTMLDivElement>(null);
-  const load = () => void import("./TryList").then(setMod, () => undefined);
+  const [reading, setReading] = useState(false);
+  const [pictures, setPictures] = useState<readonly Blob[]>([]);
+  /** why the file chosen can't be read, in words */
+  const [unread, setUnread] = useState("");
+  const load = () => void fetched(() => import("./TryList")).then(setMod, () => undefined);
   const n = mod && text.trim() ? mod.tried(text) : 0;
   const write = (next: string) => {
     load();
     setText(next);
+    setUnread("");
   };
+  /** 价目表文件 (T190): a file's rows as text, read here and sent nowhere (table-text.ts). */
+  async function take(file: File | undefined) {
+    if (!file || reading) return;
+    setReading(true);
+    const got = await fetched(() => import("./table-text")).then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
+    setReading(false);
+    if ("wrong" in got) return setUnread(got.wrong);
+    setPictures(got.pictures);
+    void keepPictures(got.pictures);
+    write(got.text);
+  }
   // (what it makes comes into view, where it's below the screen)
   const seen = n > 0;
   const open = useRef<HTMLAnchorElement>(null);
@@ -330,6 +347,20 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
           <IconCopy size={16} />
           {t("sellTryPaste")}
         </button>
+        <label class="btn btn-quiet btn-sm photo-pick" aria-busy={reading ? "true" : undefined}>
+          <input
+            type="file"
+            name="try-file"
+            accept={TABLE_FILES}
+            disabled={reading}
+            onChange={(event) => {
+              void take(event.currentTarget.files?.[0]);
+              // (the same one again, once it's been put right)
+              event.currentTarget.value = "";
+            }}
+          />
+          {t(reading ? "sellTryReading" : "sellTryFile")}
+        </label>
         {!text.trim() && (
           <button type="button" class="btn btn-quiet btn-sm" onClick={() => write(t("sellTryExample"))}>
             {t("sellTryShow")}
@@ -337,15 +368,21 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
         )}
         {text.trim() && mod && !n ? <span class="hint" role="status">{t("sellTryNone")}</span> : null}
       </div>
-      {!text.trim() && <p class="hint">{t("sellTryPicture")}</p>}
+      {unread ? (
+        <p class="problem" role="alert">
+          {unread}
+        </p>
+      ) : (
+        !text.trim() && <p class="hint">{t("sellTryPicture")}</p>
+      )}
       {seen && mod && (
         <div ref={shown} class="try-made">
-          <mod.TryList text={text} />
+          <mod.TryList text={text} pictures={pictures} />
           <a ref={open} class="btn btn-primary btn-lg btn-block" href={APPLY} onClick={() => keepList(text)}>
             {t("sellTryOpen", { n })}
             <IconNext />
           </a>
-          <p class="hint">{t("sellTryKept")}</p>
+          <p class="hint">{t(pictures.length > 0 && /〔\d+〕/.test(text) ? "sellTryKeptPics" : "sellTryKept")}</p>
         </div>
       )}
     </section>

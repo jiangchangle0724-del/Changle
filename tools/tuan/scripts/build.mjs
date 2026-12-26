@@ -107,7 +107,7 @@ async function page(js, cssName, { preload = [], file = "index.html", parts = []
 const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "StockSheet", "PictureSheet", "PhotoCells", "PhotoLight", "Retouch", "Moments", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "Faults", "Promos", "PromoNews", "MyTop", "Run", "LabelSheet", "PasteSheet", "MyOrders", "ShopTalk", "WriteDoor", "WriteOrder", "ChainSheet", "OwedDoor", "OwedSheet", "Earned", "CostSheet", "PrepDoor", "PrepSheet", "EveryWeek", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved", "Give", "TakeShop"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
   ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Waits.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/StockBar.tsx", "src/client/ui/photos-my.ts", "src/client/ui/Daily.tsx", "src/client/ui/Frame.tsx",
-  "src/client/nav-my.ts", "src/client/waiting.ts", "src/client/api-run.ts", "src/client/i18n-run.ts", "src/client/i18n-paste.ts", "src/client/i18n-labels.ts", "src/client/i18n-write.ts", "src/client/i18n-chain.ts", "src/engine/chain-read.ts", "src/client/i18n-owe.ts", "src/client/i18n-moments.ts", "src/engine/moments.ts", "src/client/ui/squares.ts", "src/client/i18n-cost.ts", "src/engine/cost.ts", "src/client/i18n-prep.ts", "src/engine/prep.ts", "src/client/i18n-week.ts", "src/client/ui/owing.ts", "src/client/ui/labels.ts", "src/engine/labels.ts", "src/client/api-give.ts", "src/engine/paste.ts", "src/engine/terms.ts", "src/client/ui/arrange.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
+  "src/client/nav-my.ts", "src/client/waiting.ts", "src/client/api-run.ts", "src/client/i18n-run.ts", "src/client/i18n-paste.ts", "src/client/i18n-file.ts", "src/client/ui/table-text.ts", "src/engine/table-file.ts", "src/client/i18n-labels.ts", "src/client/i18n-write.ts", "src/client/i18n-chain.ts", "src/engine/chain-read.ts", "src/client/i18n-owe.ts", "src/client/i18n-moments.ts", "src/engine/moments.ts", "src/client/ui/squares.ts", "src/client/i18n-cost.ts", "src/engine/cost.ts", "src/client/i18n-prep.ts", "src/engine/prep.ts", "src/client/i18n-week.ts", "src/client/ui/owing.ts", "src/client/ui/labels.ts", "src/engine/labels.ts", "src/client/api-give.ts", "src/engine/paste.ts", "src/engine/terms.ts", "src/client/ui/arrange.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
   "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx", "src/client/ui/MomentsDoor.tsx", "src/client/ui/mosaic.ts",
   "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx", "src/client/ui/Gifts.tsx", "src/client/ui/MyBadges.tsx",
 ];
@@ -118,6 +118,7 @@ const PAGES = [
   { name: "shops", from: "Shops" },
   { name: "shop", from: "Shop" },
   { name: "offer", from: "Offer" },
+  { name: "checkout", from: "Checkout" },
   { name: "good", from: "GoodPage" },
   { name: "order", from: "Order" },
   { name: "me", from: "Me" },
@@ -143,7 +144,7 @@ const MERCHANT_PAGES = {
 // group brings in all of it.
 const GROUPS = [
   // what every page has
-  { of: ["nav.ts", "pictures.ts", "api.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "ui/Near.tsx", "ui/ShareSheet.tsx", "ui/flyer.ts", "ui/flyers.ts", "i18n-my.ts"] },
+  { of: ["nav.ts", "pictures.ts", "api.ts", "again.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts", "ui/lazy.tsx", "ui/pace.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "ui/Near.tsx", "ui/ShareSheet.tsx", "ui/flyer.ts", "ui/flyers.ts", "i18n-my.ts", "ui/arrows.ts", "ui/table-text.ts", "../engine/pdf-rows.ts"] },
   // goods: how they're shown, sold and spoken of
   { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx", "ui/Near.tsx", "ui/flyers.ts"] },
   // what buyers said of them, and the pictures sent with it (not on a group buy's own page, T167)
@@ -168,13 +169,14 @@ const theirPages = {
 const together = (moved = new Map()) => ({
   name: "together",
   setup(build) {
-    build.onLoad({ filter: /[\\/]src[\\/]client[\\/].*\.tsx?$/ }, async ({ path }) => {
-      const file = path.replaceAll("\\", "/").split("/src/client/")[1];
+    build.onLoad({ filter: /[\\/]src[\\/](?:client|engine)[\\/].*\.tsx?$/ }, async ({ path }) => {
+      // (as src/client/ has it: a rule's own script, asked for later, is ../engine/…)
+      const file = path.replaceAll("\\", "/").split("/src/")[1].replace(/^client\//, "").replace(/^engine\//, "../engine/");
       const asks = GROUPS.filter((group) => group.into.includes(file)).flatMap((group) => group.of).filter((one) => one !== file);
       const lines = moved.get(file) ?? [];
       const gone = file === "i18n.ts" ? new Set([...moved.values()].flat()) : null;
       if (!asks.length && !lines.length && !gone?.size) return undefined;
-      const up = "../".repeat(file.split("/").length - 1) || "./";
+      const up = file.startsWith("../") ? "../client/" : "../".repeat(file.split("/").length - 1) || "./";
       let text = await readFile(path, "utf8");
       if (gone) text = text.split("\n").filter((line) => !gone.has(line)).join("\n");
       const brought = lines.length ? `import { addStrings as bringWords } from "${up}i18n";\nbringWords({\n${lines.join("\n")}\n});\n` : "";

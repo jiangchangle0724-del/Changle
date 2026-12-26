@@ -419,10 +419,11 @@ test.describe("T66 #14 merchant startup", () => {
     const page = await phone(browser, { session: SESSION.owner });
     await page.goto("/tuan/my/owner");
     await expect(page.locator(".panel-title").first()).toBeVisible();
-    await page.route("**/assets/*.js", route => route.abort());
+    const scripts = /\/tuan\/assets\/[^/]+\.js/;
+    await page.route(scripts, route => route.abort());
     await page.locator('a[href="/tuan/my/owner/weekly"]').first().click();
     await expect(page.getByRole("button", { name: "再试一次" })).toBeVisible();
-    await page.unroute("**/assets/*.js");
+    await page.unroute(scripts);
     await page.getByRole("button", { name: "再试一次" }).click();
     await expect(page.locator(".xhs-body")).toBeEditable();
     for (const [suffix, label] of [["", "正在读订单"], ["/edit", "正在打开商品"]]) {
@@ -486,7 +487,8 @@ test.describe("T66 #14 merchant entry failure", () => {
   test("a blocked first merchant script shows the network error and retries the same address", async ({ browser, request }) => {
     const shop = await shopOnly(request);
     const page = await phone(browser, { session: SESSION.leader });
-    const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js$/;
+    // (by the address it's asked for a second time, too: src/client/again.ts)
+    const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js/;
     let blocked = 0;
     await page.route(script, route => {
       blocked++;

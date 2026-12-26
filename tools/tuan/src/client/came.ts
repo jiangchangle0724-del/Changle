@@ -5,7 +5,8 @@ export interface PageScripts {
   home: typeof import("./ui/Home");
   shops: typeof import("./ui/Shops");
   shop: typeof import("./ui/Shop");
-  offer: typeof import("./ui/Offer");
+  offer: Pick<typeof import("./ui/Offer"), "OfferView">;
+  checkout: Pick<typeof import("./ui/Checkout"), "Checkout">;
   good: typeof import("./ui/GoodPage");
   order: typeof import("./ui/Order");
   me: typeof import("./ui/Me");
