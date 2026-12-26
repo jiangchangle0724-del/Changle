@@ -337,6 +337,10 @@ const local = (process.env.VITE_ROOMS_URL ?? "").trim().replace(/\/$/, "");
 write("_headers", headers.replace("{{csp}}", csp(inline, local ? `${local.replace(/^ws/, "http")} ${local.replace(/^http/, "ws")}` : undefined)));
 const long = readFileSync(join(dist, "_headers"), "utf8").split("\n").find((line) => line.length > 2000);
 if (long) throw new Error(`dist/_headers: a line of ${long.length} characters (Cloudflare Pages drops one over 2,000): ${long.slice(0, 80)}…`);
+const rules = headers.split("\n").filter((line) => /^(?:\/|https:)/.test(line));
+const twice = rules.find((rule, i) => rules.indexOf(rule) !== i);
+if (twice) throw new Error(`public/_headers has ${twice} twice: Cloudflare keeps what the second says, in the place of the first`);
+if (rules.indexOf("/assets/*") < rules.indexOf("/*")) throw new Error("public/_headers: /assets/* has to come after /*, to take a page's own headers off the files again");
 
 // 戏精大赏's book, a page a scene: a phone at the table fetches the one that's on (src/party/drama/book.ts)
 for (const s of SCENES) write(pagePath(s.id), JSON.stringify(pageOf(s.id)));

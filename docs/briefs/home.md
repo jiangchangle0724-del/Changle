@@ -85,6 +85,7 @@
 
 ## 最近的改动
 
+- 2026-12-26（流程 · muse 每日建议）：每个文件（样式、程序、图、声音）不再带着整页的安全规矩一起下来（`public/_headers`，放在 `/*` 后面的那几条；每个文件少 1.3 KB，首页一百来个文件，一共少一成）。页面自己的一条没少。`scripts/postbuild.ts` 看着顺序。
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
 - 2026-11-01 feat(games): a countdown under dares and king's commands that name a time (#108)

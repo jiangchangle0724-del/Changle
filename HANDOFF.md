@@ -267,6 +267,8 @@ and `node site/scripts/csp_check.mjs` opens every page and lists what was turned
 site writes its own in its build, with `site/scripts/headers.mjs` (`games/*/scripts`, `tools/suibian/scripts/build.mjs`);
 约时间, 温村好物, 玩什么 and MoneyLens set theirs in the Worker. Never load a script from another address without
 adding it there first.
+The site's own files (`/assets/`, `/art/`, sounds, models) don't carry that policy or a page's other headers: they are nobody's
+page, and over HTTP/3 it came along in full with every one of them (`site/public/_headers`, the rules after `/*`).
 
 Every server has the same guard at its door, `site/worker/guard.ts`: how often one network may ask, before
 a room is woken (`mayPass` with the `ratelimits` in its `wrangler.jsonc`; each `namespace_id` is used once
