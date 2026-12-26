@@ -8,7 +8,7 @@ import { places } from "./places";
 import "./stand.css";
 
 /** What the newer games put on people (docs/ART.md, stand): the pictures of site/scripts/art/stand.py. */
-export type Wear = "glass" | "glass-over" | "bowl" | "bowl-over" | "bomb" | "camera" | "hat-red" | "hat-blue" | "cap-red" | "cap-blue";
+export type Wear = "glass" | "glass-over" | "bowl" | "bowl-over" | "bowl-gold" | "bomb" | "camera" | "hat-red" | "hat-blue" | "cap-red" | "cap-blue";
 export type Look = "face-stone" | "face-hold" | "face-burst";
 export const worn = (name: Wear | Look | "bang") => `/art/v1/stand/${name}.webp`;
 
@@ -68,7 +68,7 @@ export function Stand({ people, color, name, wear, look, mood, me, tag, onPerson
         <Drum />
         <ul>
           {people.map((p, i) => {
-            const { x, y, s, w, back } = at[i];
+            const { x, y, s, w, back, off } = at[i];
             const says = onPerson && label?.(p);
             const is = tag?.(p.id);
             const inside = (
@@ -83,7 +83,7 @@ export function Stand({ people, color, name, wear, look, mood, me, tag, onPerson
               </>
             );
             return (
-              <li key={p.id} data-back={back || undefined} data-me={(me && p.id === me.id) || undefined} style={{ ["--x" as string]: x.toFixed(3), ["--y" as string]: y, ["--s" as string]: s.toFixed(3), ["--w" as string]: w.toFixed(3), ["--i" as string]: i, zIndex: back ? 1 : 2 } as CSSProperties}>
+              <li key={p.id} data-back={back || undefined} data-off={off || undefined} data-me={(me && p.id === me.id) || undefined} style={{ ["--x" as string]: x.toFixed(3), ["--y" as string]: y, ["--s" as string]: s.toFixed(3), ["--w" as string]: w.toFixed(3), ["--i" as string]: i, zIndex: back ? 1 : 2 } as CSSProperties}>
                 {says ? (
                   <button type="button" aria-label={says} onClick={() => onPerson!(p.id)}>
                     {inside}

@@ -133,6 +133,16 @@
   top: auto;
   bottom: 88%;
 }
+/* (a long row: every other name a step further off, and all of them get twice the room) */
+.stand ul:has([data-off]) .stand-tag {
+  max-width: calc(40cqi * var(--w));
+}
+.stand li[data-off] .stand-tag {
+  translate: 0 104%;
+}
+.stand li[data-back][data-off] .stand-tag {
+  translate: 0 -104%;
+}
 .stand li[data-me] .stand-tag {
   background: var(--color-text);
   color: var(--color-bg);

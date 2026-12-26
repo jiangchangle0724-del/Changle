@@ -59,9 +59,11 @@ def glass():
     group(c.objs, (0.0, -0.02, T - 0.03), (-3, 4, 0))
 
 
-def bowl():
-    """端稳了: a full bowl held up over the head by both arms (Guest's `cheer` puts them up)"""
-    b = mat("bowl", "#7a6bff", rough=0.2, coat=1, sss=0.08); rim = mat("rim", "pink", rough=0.2, coat=1); s = mat("soup", "#ff9a3d", rough=0.12, coat=1, sss=0.15, emit=0.08)
+def bowl(gold=False):
+    """端稳了: a full bowl held up over the head by both arms (Guest's `cheer` puts them up); `gold`: the one you win"""
+    b = mat("bowl", "#7a6bff", rough=0.2, coat=1, sss=0.08); rim = mat("rim", "pink", rough=0.2, coat=1)
+    if gold: b = rim = mat("gold", "gold", rough=0.14, metal=0.94, coat=0.6, sss=0)
+    s = mat("soup", "#ff9a3d", rough=0.12, coat=1, sss=0.15, emit=0.08)
     with Collect() as c:
         lathe(round_profile([(0, 0.0), (0.20, 0.0), (0.24, 0.05), (0.44, 0.17), (0.56, 0.36), (0.53, 0.38), (0.42, 0.20), (0, 0.10)], 0.02), b)
         torus(0.548, 0.028, (0, 0, 0.372), m=rim); cyl(0.50, 0.03, (0, 0, 0.315), b=0.012, m=s)
@@ -176,7 +178,7 @@ def look_(kind):
     ball(0.078, (0, -0.505, 0.935), (1, 0.35, 1), mat("pip", "#ffffff", rough=0.3, coat=1))
 
 
-WORN = {"glass": glass, "glass-over": glass_over, "bowl": bowl, "bowl-over": bowl_over, "bomb": bomb, "bang": bang, "camera": camera_, "hat-red": lambda: fedora("#ffffff", "#e8404c"), "hat-blue": lambda: fedora("#ffffff", "#2b7bff"),
+WORN = {"glass": glass, "glass-over": glass_over, "bowl": bowl, "bowl-over": bowl_over, "bowl-gold": lambda: bowl(True), "bomb": bomb, "bang": bang, "camera": camera_, "hat-red": lambda: fedora("#ffffff", "#e8404c"), "hat-blue": lambda: fedora("#ffffff", "#2b7bff"),
         "cap-red": lambda: (fedora("#ffffff", "#e8404c"), shades()), "cap-blue": lambda: (fedora("#ffffff", "#2b7bff"), shades()),
         "face-stone": lambda: look_("stone"), "face-hold": lambda: look_("hold"), "face-burst": lambda: look_("burst")}
 

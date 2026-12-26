@@ -19,7 +19,7 @@ export const seated = (players: readonly SeatView[], ids: readonly string[]): St
  * The foot of a game's first screen at a table: for the host, how it goes in a line (as before every other game) and the
  * button that starts it; for everyone else, whom they wait for.
  */
-export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, onStart, waiting, children }: {
+export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, quiet, onStart, waiting, children }: {
   zh: boolean;
   /** how it goes now, a few words each */
   says?: (string | false | undefined)[];
@@ -29,6 +29,8 @@ export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, onSt
   onMix?: () => void;
   start: ReactNode;
   ready?: boolean;
+  /** something else on this phone comes first: the start stands back */
+  quiet?: boolean;
   onStart: () => void;
   waiting: ReactNode;
   /** above it all, for everybody */
@@ -58,7 +60,7 @@ export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, onSt
               )}
             </div>
           )}
-          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!ready} onClick={onStart}>
+          <button type="button" className={`btn btn-lg btn-block ${quiet ? "btn-ghost" : "btn-primary"}`} disabled={!ready} onClick={onStart}>
             {start}
           </button>
           {settings && (
