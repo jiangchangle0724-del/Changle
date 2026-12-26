@@ -8,6 +8,7 @@ import { reminderOf } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
 import { txns } from "../../../src/app/ledger";
 import { tellingOf } from "../../../src/app/onemoney";
+import { storyYear } from "../../../src/app/storyyear";
 import { reviewDue } from "../../../src/app/reviewDue";
 import type { StatementDue } from "../../../src/app/statements";
 import { unsorted } from "../../../src/app/unsorted";
@@ -16,7 +17,7 @@ import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../first-words";
 import { Accounts, type Lifted } from "./Accounts";
 import { Ahead } from "./Ahead";
-import { WalletArt } from "./art";
+import { DoorArt } from "./art";
 import { Spend, monthName } from "./charts";
 import { todayHere, useLang } from "./common";
 import { Chevron, MARK, Sign, Swatch } from "./glyphs";
@@ -77,6 +78,7 @@ const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, n
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
 const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
+export const Year = screen(() => import("./Year"), "Year", (m) => m.Year, "reportTitle");
 
 /**
  * What a button that opens a sheet needs. The sheet's code comes the first time it is asked for, from the moment the
@@ -129,9 +131,11 @@ export function HomeWays({ store, vault, spent, changed }: { store: Store; vault
 /** The month the person last chose on the home, for coming back to it from a screen laid over it. No amounts. */
 let chosen: { vault: string; currency?: string; month?: string } | null = null;
 
-export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, invite }: {
+export function Dashboard({ store, coming, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, invite }: {
   store: Store | null; vault: OpenVault; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
+  /** A new device is still fetching the vault: nothing in it yet says nothing about it. */
+  coming?: boolean;
   /** C77: the month's calendar of pay and bills */
   calendar?: () => void;
   /** What we would like to ask the person, now and then: under all there is of their own money. It comes late, too: last, it moves nothing. */
@@ -157,7 +161,10 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   const unfiled = useMemo(() => store && sort ? unsorted(store).length : 0, [store, store?.changes]);
   const root = useRef<HTMLDivElement>(null);
   useSpendBars(root);
+  const [told, tell] = useState(false), yearly = useSheetButton(Year, () => tell(true));
   const [, redraw] = useState(0);
+  // (a line of where the money went, under the mouse: its petals come forward)
+  const [pointed, point] = useState<string | null>(null);
   useRates(store);
   if (!store || !home) return <div class="dashboard" />;
 
@@ -180,6 +187,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     return s.missing.length > 1 ? t("todoSince", { name, day, n: s.missing.length }) : t("todoOne", { name, day });
   };
   const due = review ? reviewDue(store, today) : null;
+  // (around the turn of the year, once there is enough of it to tell)
+  const year = storyYear(today), tale = year && of && of.months.filter((m) => m.month.startsWith(year) && m.lines > 9).length > 1 ? year : null;
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = home.lines > 0 && !isDemo() ? reminderOf(store) : null;
   const todo = [
@@ -187,11 +196,12 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     unfiled > 0 && sort && { key: "sort", said: t("sortPrompt", { n: unfiled }), why: t("sortPromptWhy"), go: sort },
     due && review && { key: "review", sign: MARK.month, said: t("reviewPrompt", { month: monthName(due) }), why: t("reviewPromptWhy"), go: () => review(due) },
     reminder && { key: "export", sign: MARK.lock, said: t("todoExport"), why: reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days }), go: privacy },
+    tale && { key: "year", sign: MARK.year, said: t("yearReady", { year: tale }), why: t("yearReadyWhy"), go: yearly.onClick },
   ].filter((x) => !!x);
   return <div ref={root} class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {standalone() && <PullSync store={store} refresh={() => redraw((n) => n + 1)} />}
     {/* (an empty vault: how to begin, and what it comes to) */}
-    {home.lines === 0 && <section class="start" aria-labelledby="start-title">
+    {home.lines === 0 && (coming ? <div class="skeleton" aria-hidden="true" /> : <section class="start" aria-labelledby="start-title">
       <div class="panel">
         <h2 class="sub" id="start-title">{t("startTitle")}</h2>
         <ol class="points">
@@ -201,11 +211,11 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
         {/* (what it looks like with statements in it, before bringing one: the demo, made-up figures, in this tab) */}
         {!isDemo() && <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>}
       </div>
-      <WalletArt />
-    </section>}
+      <DoorArt />
+    </section>)}
     <div class="dash-main">
-      {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview}
- note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
+      {of && month && <MonthCard of={vault.id} months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))} asked={pointed === null ? undefined : pointed || null}
+        note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
         pick={many && <div class="currency-pick" role="group" aria-label={t("currencyPick")}>
           {home.months.map((m) => <button type="button" key={m.currency} aria-pressed={m.currency === currency} onClick={() => choose({ currency: m.currency })}>{m.currency}</button>)}
         </div>} />}
@@ -222,7 +232,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           <span class="sub" id="dash-where">{t("whereTitle", { month: monthName(month) })}{many ? ` · ${currency}` : ""}</span>
           <span class="panel-more">{t("whereAll")}</span><Chevron />
         </button></h2>
-        <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
+        <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} onAt={point} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
       </section>}
       {home.lines > 0 && <Plans budgets={home.budgets} goals={home.goals} goalReady={home.goalReady} categoryText={categoryText} toBudgets={budgets} toGoals={goals} />}
       {/* (last of what is theirs: they come once the home has painted, and grow when all of them are asked for) */}
@@ -231,5 +241,6 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           open={(i) => i.kind === "copies" || !spent ? ledger(null) : spent(i.pick)} />}
       {invite}
     </div>
+    {told && tale && <Year store={store} year={tale} back={() => tell(false)} />}
   </div>;
 }
