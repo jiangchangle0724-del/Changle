@@ -7,6 +7,7 @@ import { OTPInput } from "../ui/OTPInput";
 import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
 import { useAccount, type SelfUser } from "./AccountContext";
+import { AdminTraps } from "./AdminTraps";
 import { addKey, canUseKeys, keyTrouble, refusal, useKey } from "./passkey";
 
 /**
@@ -275,6 +276,7 @@ export function AdminSecurity() {
               )}
             </>
           )}
+          <AdminTraps />
         </>
       )}
     </section>
@@ -302,6 +304,7 @@ const SAID: Record<string, [string, string]> = {
   "email/cancel": ["取消了换邮箱", "Cancelled an email change"],
   "email/revert": ["把邮箱改了回去", "Put an email back"],
   "stripe/setup": ["设置了 Stripe", "Set up Stripe"],
+  "traps/in": ["放行了一个网络", "Let a network back in"],
 };
 /** One line of the list: what, to whom, and the few words that go with it. */
 export function sayLine(l: Pick<Line, "what" | "who" | "email" | "gone" | "detail">, zh: boolean): string {

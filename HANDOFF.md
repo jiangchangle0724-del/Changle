@@ -118,6 +118,7 @@ npx tsx tests/draw.test.ts
 npx tsx tests/mail.test.ts      # the Mail entrypoint's checks on a notice and the mail it makes (worker/notice.ts)
 npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts   # the Tool entrypoint: what a tool on its own address may ask Claude, what it costs, the free ones, what is counted (worker/tool.ts, aiFree.ts)
 npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts   # the guard at the rooms server's door: how fast a network may ask, signing in, a seat's key (worker/guard.ts, worker/signGates.ts)
+npx tsx --import ./tests/support/cloudflare.mjs tests/traps.test.ts   # the addresses and the boxes nobody is led to: who is written down, who is shut out, and who never is (worker/traps.ts, worker/shut.ts)
 npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame by frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
@@ -272,6 +273,12 @@ a room is woken (`mayPass` with the `ratelimits` in its `wrangler.jsonc`; each `
 across changle.ca: 7301-7302 MoneyLens, 7401-7403 the rooms server, 7501-7516 the others), how fast a live
 line may talk (`Pace`), the keys to a room's seats (`SeatKeys`), how long a body may be (`smallBody`), and
 what an answer says of itself (`sealed`). A new Worker starts with it: copy how `games/hide-crowd` does.
+
+A few addresses of changle.ca lead nowhere, and a form or two has a box nobody sees (`site/worker/traps.ts`):
+whoever goes there is written down in the back office (安全 → 陷阱), and their network is shut out of the
+servers for a while. A new page never takes one of those addresses (the test looks); a new form that writes
+to a server may have the box (`site/src/ui/BlankBox.tsx`). Somebody who can't sign in and shouldn't be shut
+out: 放行, in that list.
 
 The back office can be locked with a passkey (`site/worker/passkeys.ts`; the owner adds one in 后台 →
 安全): from then on a sign-in alone opens none of it, on any phone, till his face or fingerprint has,
