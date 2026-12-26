@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { usePenaltyText, useStore } from "../store";
 import { pick, shuffle } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
+import { track } from "../lib/track";
 import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
 import { useWakeLock } from "../party/sensors";
@@ -28,13 +29,14 @@ import { useTruthAi, type AiCard } from "./truthAi";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "./TruthCard";
 import { Dumpling, type Face } from "./TruthDumpling";
 import { amongThem, FeastPill, tonight, useFeast } from "./TruthFest";
+import { TruthFinale } from "./TruthFinale";
 import { readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
 import { TruthPeople } from "./TruthPeople";
 import { TruthRecap } from "./TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
-import { HeatBar, heatName, heatNote, TruthSetup, useGrownUps, useTurned } from "./TruthSetup";
+import { EndButton, EndChoice, HeatBar, heatName, heatNote, TruthSetup, useGrownUps, useTurned } from "./TruthSetup";
 import { useShot, type Kept as ShotCard } from "./TruthShot";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
@@ -151,6 +153,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     if (family) setHeatTo(1);
   }, [family]);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "spin");
+  /** 结算 (TruthFinale): the film, then the scoreboard in the table's place. Nothing of it is kept: after a reload the table is back */
+  const [over, setOver] = useState(false);
+  const [board, setBoard] = useState(false);
   const [kind, setKind] = useState<Kind>(saved?.kind ?? "truth");
   const ai = useTruthAi(family);
   const [prompt, setPrompt] = useState<Card | AiCard | null>(saved?.prompt ?? null);
@@ -301,7 +306,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     count: players.length,
     friction: 1.1,
     pointer: true,
-    disabled: phase !== "spin" || arranging,
+    disabled: phase !== "spin" || arranging || over,
     allow: (i) => fair.has(players[i]?.id ?? ""),
     onPlan: (p) => {
       travel.current = Math.abs(p.delta);
@@ -344,7 +349,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   // while it crawls toward its last seat, a heartbeat; the soundtrack sits back while it spins
   const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(heat));
   useTruthBed(music && sound, heat, phase === "spin" && spinMood !== "still");
-  const canSpin = phase === "spin" && !arranging && !table.spinning && players.length > 1;
+  const canSpin = phase === "spin" && !arranging && !over && !table.spinning && players.length > 1;
   useEffect(() => {
     if (!wantSeats || phase !== "spin" || table.spinning) return;
     setWantSeats(false);
@@ -377,7 +382,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const stage = useRef<HTMLDivElement>(null);
   const seatEl = (id: string) => stage.current?.querySelectorAll<HTMLElement>(".td-seat")[players.findIndex((p) => p.id === id)];
   // the second tap of a double tap does nothing (答完了 twice would spin the bottle)
-  const { early, guard } = useNoDoubleTap(`${phase}-${drawn}-${asked}-${named}-${flipping}-${arranging}`);
+  const { early, guard } = useNoDoubleTap(`${phase}-${drawn}-${asked}-${named}-${flipping}-${arranging}-${board}`);
   // a tap on the bottle spins it, a tap on someone pokes them
   const start = useRef({ x: 0, y: 0, early: false });
   const hands = {
@@ -509,6 +514,22 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     deal(fate, slots.current[fate] ?? null);
   };
 
+  /** from the scoreboard: on with this game, or everyone at nought again (the cards to come, the heat and the seats stay) */
+  const goOn = (again = false) => {
+    setOver(false);
+    setBoard(false);
+    if (!again) return;
+    track("again", "truth", "one");
+    setPicked({});
+    setHead(Object.fromEntries(players.map((p) => [p.id, 0])));
+    setTally({});
+    setSwapped([]);
+    setWarm(0);
+    setCheer(null);
+    setPlayed(false);
+    shot.over(null);
+  };
+
   /** the card as a picture, now or once its round is over (TruthShot.tsx); a whisper is nobody else's business */
   const shot = useShot();
   const cardNow = (how?: "done" | "paid"): ShotCard | null =>
@@ -589,7 +610,12 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   /** everyone has a seat they were put in tonight (with two there's nothing to put right) */
   const realSeats = players.length === 2 || (seatedNow && players.every((p) => seating?.includes(p.id)));
   const hotter = phase === "spin" && !table.spinning && !family && heat < 3 && warm >= WARM && warm < WARM + 2 ? ((heat + 1) as Heat) : null;
-  const seats = useMemo(() => players.map((p) => ({ id: p.id, name: p.name, color: AV_COLORS[hue[p.id]], wear: { hat: p.h }, dots: tally[p.id]?.p })), [players, hue, tally]);
+  // (the seat's count goes up as the cork lands on them)
+  const flying = phase === "choose" && !up ? last : null;
+  const seats = useMemo(
+    () => players.map((p) => ({ id: p.id, name: p.name, color: AV_COLORS[hue[p.id]], wear: { hat: p.h }, dots: tally[p.id]?.p, times: (picked[p.id] ?? 0) - (p.id === flying ? 1 : 0) })),
+    [players, hue, tally, picked, flying],
+  );
   const showing = phase !== "spin" && up && !!who;
   const faceOf = (id: string | null | undefined) => (id ? seatEl(id)?.querySelector<HTMLElement>(".td-seat-face") : null);
   const carry = useCarry(
@@ -605,7 +631,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     },
   );
   const whole = useRef<HTMLDivElement>(null);
-  useKeyFocus(whole, `${phase}-${showing}-${drawn}-${asked}-${flipping}-${table.spinning}`);
+  useKeyFocus(whole, `${phase}-${showing}-${drawn}-${asked}-${flipping}-${table.spinning}-${board}`);
   const doneWord = kind === "truth" ? (zh ? "答完了" : "I answered") : zh ? "做到了" : "I did it";
   const picture = phase === "card" ? cardNow() : null;
   /** 左边的人, 对面的人…: who that is */
@@ -613,7 +639,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
 
   // each moment's buttons, always at the bottom by the thumb (the main one on the right)
   const buttons =
-    arranging ? (
+    over ? (
+      board && <EndChoice onBack={() => goOn()} onAgain={() => goOn(true)} />
+    ) : arranging ? (
       <>
         <Button tone="quiet" size="lg" icon={Plus} onClick={() => setPeopleOpen(true)}>
           {zh ? "加人" : "Add"}
@@ -703,38 +731,41 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
       figure={payer ? <Drinkers colors={[bodyOf(payer)]} mood={custom ? "wow" : "drink"} /> : undefined}
-      status={landings > 0 ? { kind: "round", current: phase === "spin" ? landings + 1 : landings } : undefined}
+      status={landings > 0 && !board ? { kind: "round", current: phase === "spin" ? landings + 1 : landings } : undefined}
       right={{ icon: UsersRound, label: zh ? "这桌的人" : "People", onClick: () => setPeopleOpen(true) }}
+      counts={Object.fromEntries(players.filter((p) => tally[p.id]?.p).map((p) => [p.name, tally[p.id].p!]))}
       recap={<TruthRecap lang={lang} people={players.map((p) => ({ ...p, face: <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} face="phew" /> }))} picked={picked} tally={tally} />}
     >
       <TruthRoom heat={heat} mood={roomMood} flash={pop} />
       <div ref={whole} onClickCapture={guard} className="td" data-phase={phase} data-up={showing ? "" : undefined} data-heat={heat}>
-        {!family && <HeatBar heat={heat} away={phase !== "spin" || table.spinning} onPick={pickHeat} />}
-        <div ref={stage} className="td-stage" inert={phase !== "spin" || undefined}>
-          <TruthTable
-            seats={seats}
-            slots={players.length}
-            rotation={table.rotation}
-            heat={heat}
-            dry={family || custom}
-            lang={lang}
-            picked={phase !== "spin" ? (who?.id ?? null) : null}
-            pop={pop}
-            onBonk={() => {
-              if (sound) truthSfx.bonk();
-              haptic(18);
-              rise();
-            }}
-            behind={showing}
-            grab={canSpin}
-            handlers={hands}
-            finger={novice && canSpin}
-            cheer={cheer}
-            moves={moves}
-          />
-        </div>
+        {!family && !board && <HeatBar heat={heat} away={phase !== "spin" || table.spinning} onPick={pickHeat} />}
+        {!board && (
+          <div ref={stage} className="td-stage" inert={phase !== "spin" || over || undefined}>
+            <TruthTable
+              seats={seats}
+              slots={players.length}
+              rotation={table.rotation}
+              heat={heat}
+              dry={family || custom}
+              lang={lang}
+              picked={phase !== "spin" ? (who?.id ?? null) : null}
+              pop={pop}
+              onBonk={() => {
+                if (sound) truthSfx.bonk();
+                haptic(18);
+                rise();
+              }}
+              behind={showing}
+              grab={canSpin}
+              handlers={hands}
+              finger={novice && canSpin}
+              cheer={cheer}
+              moves={moves}
+            />
+          </div>
+        )}
         <div className="td-hint" aria-live="polite">
-          {phase !== "spin" ? null : arranging ? (
+          {phase !== "spin" || over ? null : arranging ? (
             zh ? "手机放中间，瓶子就真的指着那个人" : "Put the phone in the middle. The bottle points at the real person"
           ) : newHeat ? (
             heatNote(heat, zh)
@@ -758,7 +789,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           <p className="td-seat-says" role="status">
             {zh ? "按住小人，拖到 TA 真实坐的位置" : "Drag everyone to their real seat"}
           </p>
-        ) : (
+        ) : board ? null : (
           <TruthSetup
             away={phase !== "spin" || table.spinning}
             says={[family && heatName(1, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
@@ -769,7 +800,22 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             </div>
           </TruthSetup>
         )}
-        {!arranging && shot.onTable}
+        {!arranging && !over && landings > 0 && <EndButton away={phase !== "spin" || table.spinning} onEnd={() => setOver(true)} />}
+        {!arranging && !over && shot.onTable}
+        {over && (
+          <TruthFinale
+            guests={players.map((p) => ({ id: p.id, name: p.name, color: colorOf(p.id), face: <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} face="idle" /> }))}
+            picked={picked}
+            tally={tally}
+            heat={heat}
+            dry={family || custom}
+            lang={lang}
+            since={0}
+            sound={sound}
+            table={stage}
+            onBoard={() => setBoard(true)}
+          />
+        )}
 
         <div ref={scene} className="td-scene" aria-live="polite" data-kind={phase === "card" ? kind : undefined}>
           {showing && who && (

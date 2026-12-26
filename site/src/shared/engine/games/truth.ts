@@ -16,7 +16,9 @@ export const FLIP_MS = TRUTH_FLIP_MS;
 
 type S = {
   heat: Heat;
-  phase: "spin" | "choose" | "card";
+  phase: "spin" | "choose" | "card" | "end";
+  /** 结算: when the host ended it, the same moment on every screen */
+  endAt?: number;
   spinner: string;
   chosen: string | null;
   revealAt: number;
@@ -278,8 +280,30 @@ export const truth: GameDef<S> = {
         s.decks[`dare${s.heat}`] ??= deckFor("dare", s.heat, api);
         return;
       }
+      case "end": {
+        // 结算: how it went, on every phone and the big screen at once. The game is kept: 接着玩 goes on with it
+        if (!host || s.phase === "end") return;
+        backToSpin(s, s.spinner);
+        s.phase = "end";
+        s.endAt = api.now;
+        return;
+      }
+      case "back": {
+        if (host && s.phase === "end") backToSpin(s, s.spinner);
+        return;
+      }
+      case "again": {
+        // 再来一局: the count starts over; the piles go on, so nobody gets a card they've had tonight
+        if (!host || s.phase !== "end") return;
+        s.picked = {};
+        s.head = Object.fromEntries(api.ids().map((id) => [id, 0]));
+        s.swapped = [];
+        s.tally = {};
+        backToSpin(s, s.spinner);
+        return;
+      }
       case "skip": {
-        if (!host || (g.at !== undefined && g.at !== `${s.phase}:${s.phase === "spin" ? s.spinner : s.chosen}`)) return;
+        if (!host || s.phase === "end" || (g.at !== undefined && g.at !== `${s.phase}:${s.phase === "spin" ? s.spinner : s.chosen}`)) return;
         backToSpin(s, s.phase === "spin" ? api.next(s.spinner) : (s.chosen ?? s.spinner));
         return;
       }
@@ -311,6 +335,7 @@ export const truth: GameDef<S> = {
       id: "truth",
       heat: s.heat,
       phase: s.phase,
+      ...(s.phase === "end" ? { endAt: s.endAt } : {}),
       spinner: s.spinner,
       chosen: s.chosen,
       revealAt: s.revealAt,

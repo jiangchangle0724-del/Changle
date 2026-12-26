@@ -1,0 +1,560 @@
+/*
+ * 真心话大冒险 · 结算 (TruthFinale.tsx): the film's two sheets with the people between them, the words over it, and
+ * the scoreboard it leaves behind. On a phone the film lies over the whole page, header and all, until the board is
+ * there; then what's left of the pool goes behind the page, where this game's room light is (TruthRoom). On the big
+ * screen it all stays inside its 1600 x 900 stage (`data-tv`).
+ */
+
+.tf {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+}
+.tf-under {
+  z-index: 47;
+}
+.tf-over {
+  z-index: 48;
+  color: var(--moon);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the scoreboard is under it now: the page's own buttons work again */
+.tf-over[data-board] {
+  pointer-events: none;
+}
+.tf-under[data-board] {
+  z-index: 0;
+}
+.tf {
+  /* its own height, for what rides on the tide */
+  --tide: 100dvh;
+}
+.tf[data-tv] {
+  position: absolute;
+  --tide: 900px;
+}
+.tf > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tf-under,
+.tf-over > canvas {
+  pointer-events: none;
+}
+
+/* everyone in the pool, each in a ring: the film says where, how large and which way up */
+.tf-pool {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+.tf-doll,
+.tf-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+.tf-doll {
+  width: var(--doll, 120px);
+  height: var(--doll, 120px);
+  margin: calc(var(--doll, 120px) / -2) 0 0 calc(var(--doll, 120px) / -2);
+}
+.tf-ring {
+  width: calc(var(--w) * 1px);
+  height: calc(var(--h) * 1px);
+  margin: calc(var(--h) * -0.5px) 0 0 calc(var(--w) * -0.5px);
+}
+:is(.tf-doll, .tf-face) > .avatar {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ---------- the words ---------- */
+.tf-words {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-align: center;
+  font-family: var(--font-display);
+}
+.tf-words > * {
+  margin: 0;
+}
+.tf-open {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top) + 9%) 0 auto;
+  font-size: clamp(1.75rem, calc(var(--side) * 0.095), 5.5rem);
+  font-weight: 900;
+  text-shadow: 0 0 0.6em color-mix(in oklab, var(--gel-honey) 60%, transparent);
+  animation:
+    tf-in 380ms var(--ease-pop) calc(160ms + var(--late)) both,
+    tf-out 220ms ease-in calc(1290ms + var(--late)) forwards;
+}
+
+/* how often it went round: on a label like the bottle's, riding up on the tide and down with it */
+.tf-spins {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.1em;
+  box-sizing: border-box;
+  width: calc(var(--side) * 0.62);
+  padding: calc(var(--side) * 0.115) var(--space-3) calc(var(--side) * 0.105);
+  border-radius: calc(var(--side) * 0.022);
+  background:
+    linear-gradient(var(--gel), var(--gel)) 0 calc(var(--side) * 0.035) / 100% calc(var(--side) * 0.036) no-repeat,
+    linear-gradient(var(--gel), var(--gel)) 0 calc(100% - var(--side) * 0.035) / 100% calc(var(--side) * 0.036) no-repeat,
+    linear-gradient(105deg, color-mix(in oklab, var(--moon) 86%, var(--night)), var(--moon) 30%, var(--moon) 62%, color-mix(in oklab, var(--moon) 80%, var(--night)));
+  box-shadow: 0 calc(var(--side) * 0.03) calc(var(--side) * 0.09) color-mix(in oklab, var(--night) 55%, transparent);
+  color: var(--night);
+  font-size: calc(var(--side) * 0.052);
+  font-weight: 800;
+  line-height: 1.25;
+  animation: tf-tide 2950ms linear var(--late) both;
+}
+.tf-spins::before {
+  /* (the label's star, the one the bottle has) */
+  content: "";
+  width: calc(var(--side) * 0.1);
+  aspect-ratio: 1;
+  background: var(--gel);
+  clip-path: polygon(50% 0, 63% 33%, 98% 36%, 71% 58%, 80% 93%, 50% 74%, 20% 93%, 29% 58%, 2% 36%, 37% 33%);
+}
+.tf-big {
+  font-size: calc(var(--side) * 0.26);
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* a title, and whose it is */
+.tf-won {
+  position: absolute;
+  inset: 0;
+  animation: tf-out 240ms ease-in calc(2230ms + var(--late)) forwards;
+}
+.tf-icon {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 9%);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--side) * 0.135);
+  aspect-ratio: 1;
+  margin-left: calc(var(--side) * -0.0675);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, color-mix(in oklab, var(--gel-honey) 40%, var(--moon)), var(--gel-honey) 46%, var(--gel-amber));
+  box-shadow:
+    inset 0 -0.2em 0.4em color-mix(in oklab, var(--stop) 45%, transparent),
+    0 0 1.6em color-mix(in oklab, var(--gel-honey) 65%, transparent);
+  color: var(--night);
+  animation: tf-stamp 460ms var(--ease-pop) calc(1010ms + var(--late)) both;
+}
+.tf-icon svg {
+  width: 56%;
+  height: 56%;
+}
+.tf-title {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top) + 9% + var(--side) * 0.165) var(--space-3) auto;
+  margin: 0;
+  font-size: clamp(2rem, calc(var(--side) * 0.142), 8rem);
+  font-weight: 900;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+:root:lang(en) .tf-title {
+  font-size: clamp(1.625rem, calc(var(--side) * 0.094), 5.5rem);
+}
+.tf-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.tf-word > i {
+  display: inline-block;
+  font-style: normal;
+  /* gold leaf, lit from above */
+  background: linear-gradient(180deg, var(--moon) 22%, var(--gel-honey) 58%, var(--gel-amber) 84%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.04em 0 color-mix(in oklab, var(--stop) 60%, var(--night))) drop-shadow(0 0.08em 0.22em color-mix(in oklab, var(--night) 80%, transparent));
+  animation: tf-letter 420ms var(--ease-pop) calc(1050ms + var(--k) * 42ms + var(--late)) both;
+}
+.tf-who {
+  position: absolute;
+  inset: var(--low) var(--space-4) auto;
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  animation: tf-in 360ms var(--ease-out) calc(1330ms + var(--late)) both;
+}
+.tf-who strong {
+  overflow: hidden;
+  font-size: clamp(1.25rem, calc(var(--side) * 0.066), 3.75rem);
+  font-weight: 900;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tf-says {
+  color: var(--gel-honey);
+  font: 800 clamp(1rem, calc(var(--side) * 0.046), 2.5rem) / 1.35 var(--font-text);
+}
+/* a wide stage: the words on the left, the leap on the right */
+.tf-words[data-wide] .tf-icon {
+  top: 22%;
+  left: 27%;
+}
+.tf-words[data-wide] .tf-title {
+  inset: calc(22% + var(--side) * 0.175) 50% auto 4%;
+}
+.tf-words[data-wide] .tf-who {
+  inset: calc(22% + var(--side) * 0.36) 50% auto 4%;
+}
+.tf-words[data-wide] .tf-spins {
+  top: 26%;
+}
+
+/* on to the board: over everything, out of the way of the clock */
+.tf-skip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--space-2));
+  right: calc(env(safe-area-inset-right) + var(--space-3));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 62%, transparent);
+  color: var(--moon);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+}
+.tf-skip svg {
+  width: var(--text-md);
+  height: var(--text-md);
+}
+.tf-dots {
+  position: absolute;
+  inset: auto 0 calc(env(safe-area-inset-bottom) + var(--space-6));
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.tf-dots i {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--night) 42%, transparent);
+  transition: background-color var(--dur-enter);
+}
+.tf-dots i[data-on] {
+  background: var(--moon);
+}
+
+/* ---------- the scoreboard ---------- */
+.tf-board {
+  grid-area: 1 / 1 / 5 / 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: 0 var(--gutter);
+}
+.tf-head {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+.tf-head h2 {
+  margin: 0;
+  color: var(--moon);
+  font: 900 var(--text-2xl) / 1.2 var(--font-display);
+}
+.tf-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  /* (five of them in one line on most phones) */
+  gap: var(--space-1) clamp(var(--space-2), 2.4vw, var(--space-4));
+  margin: 0;
+  padding: 0;
+  color: var(--haze);
+  font-size: clamp(var(--text-xs), 3.35vw, var(--text-sm));
+  font-weight: 700;
+  list-style: none;
+}
+.tf-sum li {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.tf-sum svg {
+  width: 1.15em;
+  height: 1.15em;
+  color: var(--gel-honey);
+}
+.tf-sum strong {
+  color: var(--moon);
+}
+.tf-rows {
+  flex: 0 1 auto;
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: 0;
+  /* (room for the arms, and for the last one over the buttons) */
+  padding: var(--space-1) 0 var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.tf-rows::-webkit-scrollbar {
+  display: none;
+}
+.tf-rows li {
+  display: grid;
+  grid-template: "face name pills" auto "face facts facts" auto / auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--dusk) 82%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  animation: tf-row 460ms var(--ease-out) calc(var(--i) * 55ms + 260ms) both;
+}
+/* whoever earned something is in the light */
+.tf-rows li[data-won] {
+  background: linear-gradient(100deg, color-mix(in oklab, var(--gel-honey) 24%, var(--dusk)), color-mix(in oklab, var(--dusk) 88%, transparent) 62%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gel-honey) 42%, transparent);
+}
+.tf-face {
+  grid-area: face;
+  width: 40px;
+  height: 40px;
+  margin-inline: var(--space-1);
+}
+.tf-name {
+  grid-area: name;
+  overflow: hidden;
+  color: var(--moon);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tf-rows li[data-me] .tf-name {
+  color: var(--gel);
+}
+.tf-pills {
+  grid-area: pills;
+  display: flex;
+  gap: var(--space-1);
+}
+.tf-pills em {
+  padding: 3px var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--moon) 12%, transparent);
+  color: var(--haze);
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.tf-rows li[data-won] .tf-pills em {
+  background: var(--gel-honey);
+  color: var(--night);
+}
+.tf-facts {
+  grid-area: facts;
+  display: flex;
+  gap: var(--space-4);
+  color: var(--moon);
+  font-size: var(--text-sm);
+}
+.tf-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.tf-facts svg {
+  width: var(--text-md);
+  height: var(--text-md);
+  color: var(--haze);
+}
+.tf-facts [data-key="picked"] svg {
+  color: var(--gel-honey);
+}
+.tf-facts [data-key="t"] svg {
+  color: var(--gel-cyan);
+}
+.tf-facts [data-key="d"] svg {
+  color: var(--gel-amber);
+}
+.tf-facts [data-key="p"] svg {
+  color: var(--stop);
+}
+.tf-facts [data-none] {
+  opacity: 0.42;
+}
+/* on its side, or a big table on a wide phone: two beside each other */
+@media (min-width: 600px) {
+  .tf-board:not([data-tv]) .tf-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 430px) {
+  .tf-board:not([data-tv]) .tf-head {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+  }
+}
+
+/* ---------- on the big screen ---------- */
+.tf-board[data-tv] {
+  position: absolute;
+  inset: 104px 60px 150px;
+  gap: 26px;
+  padding: 0;
+}
+.tf-board[data-tv] .tf-head {
+  gap: 10px;
+}
+.tf-board[data-tv] .tf-head h2 {
+  font-size: 64px;
+}
+.tf-board[data-tv] .tf-sum {
+  gap: 34px;
+  font-size: 28px;
+}
+.tf-board[data-tv] .tf-sum svg {
+  width: 32px;
+  height: 32px;
+}
+.tf-board[data-tv] .tf-rows {
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  align-content: center;
+  flex: 1;
+  gap: 16px 22px;
+  overflow: visible;
+}
+.tf-board[data-tv] .tf-rows li {
+  gap: 6px 22px;
+  padding: 14px 24px;
+  border-radius: 26px;
+}
+.tf-board[data-tv] .tf-face {
+  width: 76px;
+  height: 76px;
+  margin-inline: 14px;
+}
+.tf-board[data-tv] .tf-name {
+  font-size: 32px;
+}
+.tf-board[data-tv] .tf-pills em {
+  padding: 5px 16px;
+  font-size: 22px;
+}
+.tf-board[data-tv] .tf-facts {
+  gap: 30px;
+  font-size: 28px;
+}
+.tf-board[data-tv] .tf-facts svg {
+  width: 28px;
+  height: 28px;
+}
+.tf-board[data-tv][data-many] .tf-rows li {
+  padding: 9px 20px;
+}
+.tf-board[data-tv][data-many] .tf-face {
+  width: 58px;
+  height: 58px;
+}
+.tf-board[data-tv][data-many] .tf-name {
+  font-size: 27px;
+}
+
+/* ---------- moving ---------- */
+@keyframes tf-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em) scale(0.94);
+  }
+}
+@keyframes tf-out {
+  to {
+    opacity: 0;
+    transform: translateY(-0.4em);
+  }
+}
+@keyframes tf-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-24deg);
+  }
+}
+@keyframes tf-letter {
+  from {
+    opacity: 0;
+    transform: translateY(-0.9em) rotate(-14deg) scale(1.5);
+  }
+}
+/* up from below with the tide, rocking while the room is full, and down again with it */
+@keyframes tf-tide {
+  0%,
+  9% {
+    opacity: 0;
+    transform: translate(-50%, calc(var(--tide) * 0.78)) rotate(9deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  46% {
+    transform: translate(-50%, 0) rotate(-3deg);
+    animation-timing-function: ease-in-out;
+  }
+  62% {
+    transform: translate(-50%, calc(var(--tide) * -0.012)) rotate(2.4deg);
+    animation-timing-function: ease-in-out;
+  }
+  74% {
+    transform: translate(-50%, calc(var(--tide) * 0.006)) rotate(-1deg);
+    animation-timing-function: ease-in;
+  }
+  93% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(var(--tide) * 0.58)) rotate(-8deg);
+  }
+}
+@keyframes tf-row {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-6));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-rows li {
+    animation: none;
+  }
+}
+.tf-board[data-still] .tf-rows li {
+  animation: none;
+}
