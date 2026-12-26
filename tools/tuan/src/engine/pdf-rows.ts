@@ -2,7 +2,7 @@
 // is one line, which lines go down a column of the page, where a table's own columns are, and which good a photo is of.
 // Whether it's a table or a menu isn't known, so it's tried both ways, and the one that src/engine/paste.ts makes more goods
 // of is the text.
-import { readList } from "./paste";
+import { picturesOf, readList, remarked } from "./paste";
 import { pagesOf, type Page, type Shot, type Word } from "./pdf";
 import { PdfFile, type Stream } from "./pdf-file";
 import { pictureOf } from "./pdf-pictures";
@@ -361,12 +361,10 @@ export async function pdfList(bytes: Uint8Array<ArrayBuffer>): Promise<{ text: s
   const read = ways.map(readList);
   const worth = read.map(({ goods, left, headed }) => (headed && goods.length > 1 ? 1_000 : 0) + new Set(goods.map((good) => good.name)).size * 4 - left.length);
   const best = worth.indexOf(Math.max(...worth));
-  // the pictures that are of a good; what's left of the marks goes
-  const pictures: Blob[] = [];
-  const now = new Map<number, string>();
-  for (const n of [...new Set(read[best].goods.map((good) => good.picture ?? 0))].sort((a, b) => a - b)) {
-    const picture = n > 0 && pictures.length < PICTURES_MOST ? await pictureOf(file, shown[n - 1]).catch(() => null) : null;
-    if (picture) now.set(n, `〔${pictures.push(picture)}〕`);
+  const own = new Map<number, Blob>();
+  for (const n of picturesOf(read[best].goods).slice(0, PICTURES_MOST)) {
+    const picture = await pictureOf(file, shown[n - 1]).catch(() => null);
+    if (picture) own.set(n, picture);
   }
-  return { text: ways[best].replace(/〔(\d{1,3})〕/g, (_, n: string) => now.get(Number(n)) ?? ""), pictures };
+  return { text: remarked(ways[best], [...own.keys()]), pictures: [...own.values()] };
 }

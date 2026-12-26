@@ -16,7 +16,7 @@ export const SELL_STRINGS = {
 
   // 先试试 (T121): a list pasted here is a shop to look at (ui/TryList.tsx)
   sellTry: { zh: "先试试：贴一段接龙", en: "Try it: paste your list" },
-  sellTryLine: { zh: "群里的接龙或菜单整段贴进来，或者选一个 Excel 文件，马上看到你的店长什么样。不用注册。", en: "Paste a whole group-chat list or a menu, or choose an Excel file, and see your shop at once. No sign-up." },
+  sellTryLine: { zh: "群里的接龙或菜单整段贴进来，或者选一个 Excel、PDF 文件，马上看到你的店长什么样。不用注册。", en: "Paste a whole group-chat list or a menu, or choose an Excel or PDF file, and see your shop at once. No sign-up." },
   sellTryBox: { zh: "你的接龙或菜单", en: "Your list or menu" },
   sellTryHint: { zh: "1. 手工水饺 50个/袋 $22\n2. 梅菜扣肉 $18/份\n3. 芝士蛋糕 6寸$36 8寸$48", en: "1. Pork dumplings (50 pcs) $22\n2. Braised pork $18\n3. Cheesecake 6\" $36 / 8\" $48" },
   sellTryPaste: { zh: "粘贴", en: "Paste" },

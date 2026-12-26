@@ -1609,6 +1609,15 @@ function readLines(text: string): Pasted {
 
 /** A file's text without the marks of its pictures. */
 export const unmarked = (text: string): string => text.replace(PICTURE, "");
+/** Which of a file's pictures some good has; a shop's logo and the like are nobody's. */
+export const picturesOf = (goods: readonly PastedGood[]): number[] => [...new Set(goods.flatMap((good) => good.picture ?? []))].sort((a, b) => a - b);
+/** A file's text with the marks of these pictures alone, numbered from 1 again. */
+export const remarked = (text: string, kept: readonly number[]): string =>
+  text
+    .replace(PICTURE, (_, n: string) => (kept.includes(Number(n)) ? `〔${kept.indexOf(Number(n)) + 1}〕` : ""))
+    .split("\n")
+    .filter((line) => line.trim())
+    .join("\n");
 
 /** What a list calls the shop it's from ("【阿婆私房菜】本周六自提"), or itself; "" for neither. */
 export function listName(text: string): string {

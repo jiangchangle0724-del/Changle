@@ -2,7 +2,7 @@
 // they are. No library: a browser can unfold what's in a zip, and as much XML as a price list needs is a few patterns.
 // For src/engine/table-file.ts and table-pictures.ts.
 
-/** Why a file can't be read: Excel's or Word's from before 2007; one with a password; Apple's Numbers; a PDF; a picture; another kind; too large; nothing in it; a browser too old to open one. */
+/** Why a file can't be read: Excel's or Word's from before 2007; one with a password; Apple's Numbers; a PDF that's pictures of pages, with nothing written in it; a picture; another kind; too large; nothing in it; a browser too old to open one. */
 export type TableTrouble = "old" | "locked" | "numbers" | "pdf" | "picture" | "kind" | "large" | "empty" | "browser";
 export class TableError extends Error {
   constructor(readonly why: TableTrouble) {

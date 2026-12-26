@@ -1,10 +1,11 @@
-// 价目表文件 (T190): a merchant's price list as the file it is (Excel's .xlsx, Word's .docx, a .csv), read on their own phone
-// into the text its rows would be if they were copied and pasted: a line a row, tabs between the cells (src/engine/paste.ts
-// reads those). Nothing is sent anywhere. What's hidden in the sheet stays hidden: a column of what things cost the shop
-// must not turn up as a price. No library: both kinds are a few XML files in a zip, and a browser can open one.
+// 价目表文件 (T190): a merchant's price list as the file it is (Excel's .xlsx, Word's .docx, a .csv, a PDF), read on their own
+// phone into the text its rows would be if they were copied and pasted: a line a row, tabs between the cells
+// (src/engine/paste.ts reads those). Nothing is sent anywhere. What's hidden in the sheet stays hidden: a column of what
+// things cost the shop must not turn up as a price. No library: both of Office's are a few XML files in a zip, and a browser
+// can open one; a PDF has a reader of its own (pdf-rows.ts, T192), which comes when one is chosen.
 
 import { every, first, on, opened, said, TableError, unescaped, words, type Office } from "./office";
-import { bareRows } from "./paste";
+import { bareRows, picturesOf, readList, remarked } from "./paste";
 import { floating, inCells, Pictures, type Placed } from "./table-pictures";
 
 export { TableError, type TableTrouble } from "./office";
@@ -21,7 +22,13 @@ export async function tableOf(file: ArrayBuffer): Promise<{ text: string; pictur
   const starts = (...head: number[]) => head.every((byte, at) => bytes[at] === byte);
   // (a new one with a password is kept inside an old one)
   if (starts(0xd0, 0xcf, 0x11, 0xe0)) throw new TableError(new TextDecoder("utf-16le").decode(bytes).includes("EncryptedPackage") ? "locked" : "old");
-  if (starts(0x25, 0x50, 0x44, 0x46)) throw new TableError("pdf");
+  // (a PDF: "%PDF" at its start, or a little after it)
+  if (new TextDecoder("latin1").decode(bytes.subarray(0, 1_024)).includes("%PDF-")) {
+    const list = await (await import("./pdf-rows")).pdfList(bytes);
+    // (nothing written in it: pages that are pictures)
+    if (!list.text) throw new TableError("pdf");
+    return { ...list, text: list.text.split("\n").slice(0, ROWS_MAX).join("\n") };
+  }
   if (starts(0xff, 0xd8, 0xff) || starts(0x89, 0x50, 0x4e, 0x47) || starts(0x47, 0x49, 0x46) || new TextDecoder("latin1").decode(bytes.subarray(4, 12)).startsWith("ftyp") || (starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57)) throw new TableError("picture");
   const { rows, pictures } = starts(0x50, 0x4b, 3, 4) ? await inZip(bytes) : { rows: bareRows(inText(bytes)), pictures: [] };
   const text = rows
@@ -30,7 +37,8 @@ export async function tableOf(file: ArrayBuffer): Promise<{ text: string; pictur
     .filter((line) => line.trim())
     .join("\n");
   if (!text) throw new TableError("empty");
-  return { text, pictures };
+  const own = pictures.length > 0 ? picturesOf(readList(text).goods) : [];
+  return own.length ? { text: remarked(text, own), pictures: own.map((n) => pictures[n - 1]) } : { text, pictures };
 }
 /** A cell on one line; a description that's a piece of a web page (Shopify's, Square's) as its words. */
 const plainly = (cell: string): string => {
@@ -214,20 +222,21 @@ async function inSheet(xml: string, strings: readonly string[], shown: readonly 
 
 // ---------- Word ----------
 
-/** A document's lines, a table's rows with tabs between their cells, and the pictures in those. (A table in a cell is read as that cell's words.) */
+/** A document's lines, a table's rows with tabs between their cells, and the pictures in either. (A table in a cell is read as that cell's words.) */
 async function inDocument(office: Office, pictures: Pictures): Promise<string[][]> {
   const path = "word/document.xml";
   const [xml, links] = await Promise.all([office.text(path), office.links(path)]);
   const marks = new Map<string, string>();
-  for (const { inside } of every(xml, "tbl")) for (const { tag } of every(inside, "blip")) marks.set(said(tag, "embed") ?? "", await pictures.mark(links.get(said(tag, "embed") ?? "")));
+  for (const { tag } of every(xml, "blip")) marks.set(said(tag, "embed") ?? "", await pictures.mark(links.get(said(tag, "embed") ?? "")));
   const rows: string[][] = [];
   const line = (part: string) => words(part.replace(/<(?:\w+:)?(?:tab|br)\b[^>]*\/>/g, "<w:t> </w:t>"));
-  /** (a picture is somewhere in a run of its own: its mark goes before that cell's words) */
-  const cell = (part: string) => [...every(part, "blip")].map(({ tag }) => marks.get(said(tag, "embed") ?? "") ?? "").join("") + [...every(part, "p")].map((one) => line(one.inside)).filter(Boolean).join(" ");
+  /** (a picture is somewhere in a run of its own: its mark goes before the words it stands with) */
+  const seen = (part: string) => [...every(part, "blip")].map(({ tag }) => marks.get(said(tag, "embed") ?? "") ?? "").join("");
+  const cell = (part: string) => seen(part) + [...every(part, "p")].map((one) => line(one.inside)).filter(Boolean).join(" ");
   const find = /<(?:\w+:)?tr[\s>][\s\S]*?<\/(?:\w+:)?tr>|<(?:\w+:)?p(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?p>/g;
   for (let m = find.exec(xml); m; m = find.exec(xml)) {
     if (/^<(?:\w+:)?tr/.test(m[0])) rows.push([...every(m[0], "tc")].map(({ inside }) => cell(inside)));
-    else rows.push([line(m[0])]);
+    else rows.push([seen(m[0]) + line(m[0])]);
   }
   return rows;
 }

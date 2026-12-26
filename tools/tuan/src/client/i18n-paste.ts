@@ -5,13 +5,13 @@ import { addStrings } from "./i18n";
 export const PASTE_STRINGS = {
   // ---------- the list, as it is ----------
   psTitle: { zh: "把接龙搬过来", en: "Bring your list over" },
-  psLead: { zh: "群里的接龙、菜单整段贴进来，或者选一个 Excel 文件。名字、价钱、规格自动分好，你看一眼就能放进店里。", en: "Paste a whole group-chat list or a menu, or choose an Excel file. Names, prices and sizes are sorted out for you to look over." },
+  psLead: { zh: "群里的接龙、菜单整段贴进来，或者选一个 Excel、PDF 文件。名字、价钱、规格自动分好，你看一眼就能放进店里。", en: "Paste a whole group-chat list or a menu, or choose an Excel or PDF file. Names, prices and sizes are sorted out for you to look over." },
   psList: { zh: "接龙或菜单", en: "Your list" },
   psHint: { zh: "1. 手工水饺 50个/袋 $22\n2. 梅菜扣肉 $18/份\n3. 芝士蛋糕 6寸$36 8寸$48", en: "1. Pork dumplings (50 pcs) $22\n2. Braised pork $18\n3. Cheesecake 6\" $36 / 8\" $48" },
   psPaste: { zh: "粘贴", en: "Paste" },
   // …or a price list that's a file (T190)
   psFile: { zh: "选文件", en: "Choose a file" },
-  psFileLine: { zh: "Excel、Word、CSV 都行，Shopify 和 Square 导出的也行。文件只在这里读，不会传出去。", en: "Excel, Word or CSV, and what Shopify and Square export. The file is read right here and sent nowhere." },
+  psFileLine: { zh: "Excel、Word、PDF、CSV 都行，Shopify 和 Square 导出的也行。文件只在这里读，不会传出去。", en: "Excel, Word, PDF or CSV, and what Shopify and Square export. The file is read right here and sent nowhere." },
   psReading: { zh: "正在读…", en: "Reading…" },
   psNoPaste: { zh: "长按上面的框，选「粘贴」", en: "Press and hold the box above, then choose Paste." },
   psShow: { zh: "看个例子", en: "Show me an example" },

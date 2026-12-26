@@ -161,7 +161,7 @@ describe("the pictures in it: each good comes with its own (src/engine/table-pic
     expect(await shown(file)).toEqual([["Bagel", "", 250, ["image/png", 1]], ["Rye", "", 900, ["image/png", 2]]]);
   });
 
-  it("in a Word menu's table; and the marks are nowhere in what's read", async () => {
+  it("in a Word menu's table, or between its lines, over the good or under it; the shop's own at the top is nobody's", async () => {
     const cell = (text: string) => `<w:tc><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
     const image = (n: number) => `<w:tc><w:p><w:r><w:drawing><wp:inline><a:graphic><pic:pic><pic:blipFill><a:blip r:embed="rId${n}"/></pic:blipFill></pic:pic></a:graphic></wp:inline></w:drawing></w:r></w:p></w:tc>`;
     const file = await zip({
@@ -170,8 +170,14 @@ describe("the pictures in it: each good comes with its own (src/engine/table-pic
       "word/media/image1.png": png(1), "word/media/image2.png": png(2),
     });
     expect(await shown(file)).toEqual([["红烧肉", "", 1800, ["image/png", 2]], ["排骨", "", 1600, ["image/png", 1]]]);
-    // (a list that's no table keeps none of them)
-    expect(readList("〔1〕水饺 $22\n〔2〕扣肉 $18").goods.map(({ name, price, picture }) => [name, price, picture])).toEqual([["水饺", 2200, undefined], ["扣肉", 1800, undefined]]);
+    const said = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+    const own = (n: number) => image(n).replace(/^<w:tc>|<\/w:tc>$/g, "");
+    const menu = (...lines: string[]) => zip({ "word/document.xml": `<w:document><w:body>${lines.join("")}</w:body></w:document>`, "word/_rels/document.xml.rels": rels("media/image1.png", "media/image2.png", "media/image3.png"), "word/media/image1.png": png(1), "word/media/image2.png": png(2), "word/media/image3.png": png(3) });
+    const [pork, ribs] = [["红烧肉", "", 1800, ["image/png", 2]], ["排骨", "", 1600, ["image/png", 3]]];
+    const over = await menu(own(1), said("阿婆私房菜"), own(2), said("红烧肉 $18"), said("小火慢炖"), own(3), said("排骨 $16"));
+    expect(await shown(over)).toEqual([pork, ribs]);
+    expect((await tableOf(over)).text).toBe("阿婆私房菜\n〔1〕\n红烧肉 $18\n小火慢炖\n〔2〕\n排骨 $16");
+    expect(await shown(await menu(said("阿婆私房菜"), said("红烧肉 $18"), own(2), said("排骨 $16"), own(3)))).toEqual([pork, ribs]);
   });
 
   it("in a column that's hidden, it's hidden", async () => {
