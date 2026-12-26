@@ -269,9 +269,8 @@ export function LedgerPage({ id }: { id: string }) {
     const keep = () => {
       left.current[view] = pageY();
     };
-    // (on its way down: the page may be scrolling in a box of its own, lib/ownScroll.ts)
-    window.addEventListener("scroll", keep, { passive: true, capture: true });
-    return () => window.removeEventListener("scroll", keep, { capture: true });
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
   }, [covered, choosing, view]);
   useLayoutEffect(() => {
     if (choosing) {
