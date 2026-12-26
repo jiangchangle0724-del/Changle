@@ -16,7 +16,8 @@ const cart = (page: Page, id: string) => page.evaluate(key => JSON.parse(localSt
 const weighs = (page: Page) =>
   page.evaluate(() => {
     const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    const files = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(e => e.startTime < visit.loadEventStart && !e.name.includes("/tuan/img/"));
+    // (not the pictures; nor the letters of the numbers, which on one run are asked for just before the page says it's loaded and on the next just after)
+    const files = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(e => e.startTime < visit.loadEventStart && !/\/tuan\/(?:img|assets\/fonts)\//.test(e.name));
     return [visit, ...files].reduce((sum, e) => sum + e.transferSize, 0);
   });
 

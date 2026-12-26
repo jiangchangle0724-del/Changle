@@ -19,6 +19,7 @@ import { PayCodeSet } from "./PaymentCode";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { ExportSheet } from "./ExportSheet";
 import { toGuide } from "./FirstTime";
+import { FriendsToInvite } from "./Friends";
 import { HistorySheet } from "./HistorySheet";
 import { freshNames } from "./familiar";
 import { InviteSheet } from "./Join";
@@ -389,7 +390,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
       <ExportSheet open={exporting} onClose={() => setExporting(false)} ledger={ledger} lang={lang} />
       <StorageSheet open={storage} onClose={() => setStorage(false)} ledger={ledger.id} lang={lang} />
       <Sheet open={!!people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
-        <People ledger={ledger} me={me} lang={lang} start={typeof people === "string" ? people : undefined} />
+        <People ledger={ledger} me={me} lang={lang} start={typeof people === "string" ? people : undefined} open={!!people} made={made} />
         {onMails && (
           <MailRow
             ledger={ledger}
@@ -424,7 +425,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
  * In a locked ledger the people are as they are. A line is still there to tap, for "this is me":
  * that is this phone's own business, and changes nothing in the ledger.
  */
-function People({ ledger, me, lang, start }: { ledger: Ledger; me: string | undefined; lang: Lang; /** whose line it comes up with, open */ start?: string }) {
+function People({ ledger, me, lang, start, open: up, made }: { ledger: Ledger; me: string | undefined; lang: Lang; /** whose line it comes up with, open */ start?: string; /** the sheet it stands in is open */ open: boolean; /** the server has the ledger: friends can be invited */ made: boolean }) {
   const [next, setNext] = useState("");
   /** whose line is open, and their name and 收款方式 as they are being typed */
   const [open, setOpen] = useState<{ id: string; name: string; pay: string } | null>(null);
@@ -441,6 +442,14 @@ function People({ ledger, me, lang, start }: { ledger: Ledger; me: string | unde
   const add = (names: string[]) => {
     for (const name of names) record(ledger.id, { do: "member", member: { id: newId(), name } });
     if (names.length) setNext("");
+  };
+  /** A friend from the site, put in the ledger as they're invited to it. */
+  const addFriend = (name: string) => {
+    const known = tidy(name, NAME_MAX);
+    if (full || !known) return undefined;
+    const id = newId();
+    record(ledger.id, { do: "member", member: { id, name: known } });
+    return id;
   };
   const locked = ledger.locked !== undefined;
   if (locked)
@@ -593,6 +602,7 @@ function People({ ledger, me, lang, start }: { ledger: Ledger; me: string | unde
           {taken ? say(lang, "nameTaken") : full ? say(lang, "full", { n: MAX_MEMBERS }) : ""}
         </p>
       </form>
+      <FriendsToInvite ledger={ledger} lang={lang} open={up} ready={made} add={addFriend} />
     </div>
   );
 }

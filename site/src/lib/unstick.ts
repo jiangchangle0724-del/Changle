@@ -93,7 +93,7 @@ export function startUnstick(tell?: (what: string) => void) {
   const pin = document.createElement("i");
   pin.className = "screen-top";
   pin.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none";
-  document.body.append(pin);
+  document.body.appendChild(pin);
   const say = () => {
     const now = offBy(v, window.innerHeight, typing(), () => root.scrollHeight - window.innerHeight, () => pin.getBoundingClientRect().top);
     if (now === off) return;

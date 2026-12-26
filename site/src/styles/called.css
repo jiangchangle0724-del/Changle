@@ -34,6 +34,14 @@
 .called strong {
   overflow-wrap: anywhere;
 }
+/* (several who ask to be friends at once, their faces over one another: account/Asked.tsx) */
+.called-faces {
+  display: flex;
+  flex: none;
+}
+.called-faces > * + * {
+  margin-left: calc(var(--space-3) * -1);
+}
 .called small {
   color: var(--color-text-2);
   font-size: var(--text-xs);
