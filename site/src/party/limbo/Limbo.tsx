@@ -7,6 +7,7 @@ import { personHue } from "../../lib/people";
 import { holdBackground } from "../../lib/music";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
+import { Clauses } from "../../home/wish/Clauses";
 import { BLIND_TARGETS, angleFor, atFloor, barFor, barTo, barWindowMs, blindError, classicBar, easedAngle, kindFor, limboAngle, shortOf } from "../../shared/engine/games/limbo";
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
@@ -567,7 +568,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (!realBar && sensorStatus() !== "on" && !(await enableSensors())) {
       setNote(
         sensorStatus() === "denied"
-          ? zh ? "要先允许动作感应才能玩：手机问的时候选允许，拒绝了的话刷新页面再点开始。有杆子或绳子，就选「真杆子」。" : "Motion sensing has to be allowed first: choose Allow when the phone asks, or reload and tap start again if you said no. With a stick or a rope, pick Real bar."
+          ? zh ? "要先允许动作感应才能玩：刷新页面，再点开始，选「允许」。有杆子或绳子，就选「真杆子」。" : "Motion sensing has to be allowed: reload the page, tap start again and choose Allow. With a stick or a rope, pick Real bar."
           : zh ? "这部手机测不了角度，玩不了这些玩法。有根杆子或绳子的话，选「真杆子」。" : "This phone can't measure angles, so it can't judge these. With a stick or a rope, pick Real bar.",
       );
       return;
@@ -725,7 +726,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const word: Word = (() => {
     switch (phase.k) {
       case "setup":
-        return { text: "LIMBO", id: "limbo", over: best0 && (seen || Math.floor(waver / 2) % 2) ? (zh ? `这部手机的纪录 ${best0.deg}° · ${best0.name}` : `Record on this phone: ${best0.deg}° · ${best0.name}`) : seen ? undefined : eases ? (zh ? "点小人：换造型、调横杆" : "Tap someone: new look, bar height") : zh ? "点一下小人，换个造型" : "Tap someone to change their look" };
+        // (no sign over it while a warning needs the room: on a small phone it lay on the bar at the top)
+        return { text: "LIMBO", id: "limbo", over: note ? undefined : best0 && (seen || Math.floor(waver / 2) % 2) ? (zh ? `这部手机的纪录 ${best0.deg}° · ${best0.name}` : `Record on this phone: ${best0.deg}° · ${best0.name}`) : seen ? undefined : eases ? (zh ? "点小人：换造型、调横杆" : "Tap someone: new look, bar height") : zh ? "点一下小人，换个造型" : "Tap someone to change their look" };
       case "ready":
         if (intro) return { text: `${angle}°`, id: `bar${level}`, fit: "88°", tone: "gel", over: <>{intro > 1 ? (zh ? "全过了，降两格" : "Everyone's under: down two") : barNo}{tag && ` · ${tag}`}</>, enter: "slam" };
         return { text: solo && !players.length ? barNo : (cur?.name ?? ""), id: `turn${level}-${phase.i}`, over: solo ? `${angle}°` : (zh ? "轮到" : "Up next") + (cur && ease.includes(cur.id) ? (zh ? " · 横杆高两格" : " · bar two notches up") : ""), className: "lb-turn-name" };
@@ -952,7 +954,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               </ModeLine>
               {note && (
                 <p className="lb-note" role="alert">
-                  {note}
+                  <Clauses>{note}</Clauses>
                 </p>
               )}
             </>
@@ -964,7 +966,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               <p className="lb-ask">{blind ? (zh ? `凭感觉仰到 ${angle}°，停住就锁定。看不到自己的角度` : `Lean to what feels like ${angle}° and hold still. You won't see your angle`) : barAsk(mine, angle, zh)}</p>
               {!realBar && (sensors === "none" || sensors === "denied") && (
                 <p className="lb-note" role="alert">
-                  {zh ? "这部手机测不了角度，玩不了这局。刷新页面再允许一次动作感应，或者退出换真杆子。" : "This phone can't measure angles, so it can't judge this game. Reload and allow motion sensing again, or leave and pick Real bar."}
+                  <Clauses>{zh ? "这部手机测不了角度，玩不了这局。刷新页面再允许一次动作感应，或者退出换真杆子。" : "This phone can't measure angles, so it can't judge this game. Reload and allow motion sensing again, or leave and pick Real bar."}</Clauses>
                 </p>
               )}
             </div>
