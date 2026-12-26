@@ -15,11 +15,11 @@ test("开店: the films one at a time in the reader's language, the questions, a
 
   // the first film picked, its first picture shown, nothing of it downloaded before it's played
   const video = page.locator(".sell-video");
-  await expect(page.getByRole("button", { name: "开团三步", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "一分钟开团", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(video).toHaveAttribute("src", /^\/tuan\/assets\/media\/open-zh-[A-Z0-9]+\.mp4$/);
   await expect(video).toHaveAttribute("poster", /^\/tuan\/assets\/media\/open-zh-[A-Z0-9]+\.jpg$/);
   await expect(video).toHaveAttribute("preload", "none");
-  await expect(page.getByRole("button", { name: "播放「开团三步」" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "播放「一分钟开团」" })).toBeVisible();
   await fits(page, "开店");
 
   // another picked: its film, its words
@@ -36,6 +36,15 @@ test("开店: the films one at a time in the reader's language, the questions, a
   expect((await piece.body()).length).toBe(2);
   const picture = await page.request.get((await video.getAttribute("poster"))!);
   expect(picture.headers()["content-type"]).toBe("image/jpeg");
+
+  // a post as it comes out, its pictures fetched once it's near; what else comes with a shop folded away
+  const post = page.locator(".sell-post img");
+  await expect(post).toHaveAttribute("loading", "lazy");
+  await post.scrollIntoViewIfNeeded();
+  await expect.poll(() => post.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1000);
+  await expect(page.getByText("店员账号、取货码、送货和邮寄")).toBeHidden();
+  await page.getByText("还有 6 样").click();
+  await expect(page.getByText("店员账号、取货码、送货和邮寄")).toBeVisible();
 
   // a question opened
   await page.getByText("开店要交钱吗？").click();

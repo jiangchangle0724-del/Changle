@@ -11,13 +11,12 @@ import { TAIL_RE, phoneDigits } from "../../engine/phone";
 import { mapUrl, whereTo } from "../../engine/place";
 import { cardIn } from "../../engine/present";
 import { POSTCODE_RE } from "../../engine/order";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import type { How } from "../../engine/types";
 import { ApiFail, booted, photoUrl, savedMe, saveMe } from "../api";
 import { useLookAgain } from "../back";
 import { came } from "../came";
-import { getLang, inWeChat, slotDayWords, t, whenText, type Key } from "../i18n";
+import { clockSpan, getLang, inWeChat, type Key, slotDayWords, t, whenText } from "../i18n";
 import { getPresent, justWrapped, myPresents, noteUnwrapped, openPresent, presentOrdered, seeMyPresent, setPresentPush, takeBackPresent, takePresent, unwrapped } from "../presents";
 import { brandStyle, CopyButton, Ghosts, IconCheck, IconCopy, IconNext, IconShare, initial, Lines, money, qtyText, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
@@ -350,7 +349,7 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
       )}
       <div class="dock">
         <p class="dock-when">
-          {picked && <strong>{`${slotDayWords(vancouverDay(picked.at), vancouverDay(page.now)).top} ${clockOf(picked.from ?? picked.at)}–${clockOf(picked.end)}`}</strong>}
+          {picked && <strong>{`${slotDayWords(vancouverDay(picked.at), vancouverDay(page.now)).top} ${clockSpan(picked.from ?? picked.at, picked.end)}`}</strong>}
           <span>{t("gfFree", { name: page.from })}</span>
         </p>
         <button type="submit" class="btn btn-primary btn-block" disabled={busy}>

@@ -169,7 +169,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
 
 /** The page with its opening in it, and the room lit as the app lights it (or the light would glide there in front of everyone). */
 export function withOpening(page: string, opening: Opening, light = gel): string {
-  const lit = page.replace('<html lang="zh-CN">', `<html lang="zh-CN" style="--light: ${light}">`).replace('<div id="root"></div>', () => opening.root);
+  const lit = page.replace(/<html lang="(zh-CN|en)"/, `$& style="--light: ${light}"`).replace('<div id="root"></div>', () => opening.root);
   if (!lit.includes("--light") || !lit.includes('id="shell"')) throw new Error("no first picture in the page: did index.html change?");
   return lit;
 }

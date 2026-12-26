@@ -2,13 +2,13 @@
 // in the sheet the pickup slip opens (Slip.tsx); and home's choice of a day, an area and a way.
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
 
-import { getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
+import { clockText, getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
 import { Good } from "./Good";
 import { onBody } from "./onbody";
 import { areas, isArea, pickupMatch, type PickupWindow, type PickupFilter, type PickupMatch } from "../../engine/areas";
-import { clockOf, momentText, pickupDays } from "../../engine/slots";
+import { momentText, pickupDays } from "../../engine/slots";
 import { STORE_CLOSES } from "../../engine/offer";
 import { IconCheck, IconDown, Lines, money, Sheet } from "./common";
 import { tick } from "./haptic";
@@ -272,7 +272,7 @@ function capacity(n: number) {
 }
 
 export function pickupText({ closesAt, slot }: PickupMatch, cutoff = true, compact = false) {
-  const when = slot && (compact ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.from ?? slot.at)}` : slotWords(slot));
+  const when = slot && (compact ? `${shortWeekday(vancouverDay(slot.at))} ${clockText(slot.from ?? slot.at)}` : slotWords(slot));
   return (
     <>
       {cutoff && closesAt < STORE_CLOSES && `${t("orderBefore", { when: momentText(closesAt, getLang()) })} · `}
@@ -311,8 +311,8 @@ export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good
   // (its first time free, in a few words; where the shop sets none, nothing: the good's own page says to ask. One that's had
   // on some days only says which, T155)
   const when = [
-    pickup.slot && !props.good.days && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.from ?? pickup.slot.at)}` }),
-    soon && t("orderBefore", { when: `${day} ${clockOf(closesAt)}` }),
+    pickup.slot && !props.good.days && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockText(pickup.slot.from ?? pickup.slot.at)}` }),
+    soon && t("orderBefore", { when: `${day} ${clockText(closesAt)}` }),
   ].filter((line): line is string => !!line);
   return Good({ ...props, when });
 }

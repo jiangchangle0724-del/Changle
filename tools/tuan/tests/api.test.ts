@@ -1731,7 +1731,7 @@ describe("T36 · agreed price and appointment", () => {
     const at = Date.parse(iso);
     expect(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short" }).format(at)).toBe("Sun");
     const slot = { at, end: at + 1800000 };
-    expect(slotText(slot, "en")).toBe(`${day}, 23:30–00:00`);
+    expect(slotText(slot, "en")).toBe(`${day}, 11:30 pm–12 am`);
     const shop = await start({ items });
     const placed = await place(shop, [["Maple test bag", 1000]], { name: "Test Cedar", phone: "6045550139" });
     const { code } = placed.data.order;
@@ -4857,7 +4857,7 @@ describe("手机推送", () => {
     // more than an hour before: nothing yet
     expect(await look(slot.at - 2 * 3_600_000)).toEqual([]);
     // within the hour: said once, with the hours and where
-    expect(await look(slot.at - 50 * 60_000)).toEqual([{ t: "快到你约的取货时间了", b: `温哥华西区 · ${clockOf(slot.at)}–${clockOf(slot.end)}`, u: `/tuan/o/${told}`, g: `order-${told}` }]);
+    expect(await look(slot.at - 50 * 60_000)).toEqual([{ t: "快到你约的取货时间了", b: `温哥华西区 · ${clockOf(slot.at, "zh")}–${clockOf(slot.end, "zh")}`, u: `/tuan/o/${told}`, g: `order-${told}` }]);
     expect(await look(slot.at - 40 * 60_000)).toEqual([]);
     const tells = await env.DB.prepare("SELECT code, slot_told FROM orders WHERE offer_id = ? ORDER BY seq").bind(at.id).all<{ code: string; slot_told: number | null }>();
     expect(tells.results.map((row) => [row.code, row.slot_told])).toEqual([
@@ -5188,8 +5188,8 @@ describe("手机推送", () => {
     expect(to(all, gone.endpoint)).toEqual([]);
     const [first] = to(all, zh.endpoint);
     expect(first.headers).toMatchObject({ urgency: "high" });
-    expect(await zh.read(first)).toEqual({ t: `${clockOf(opensAt)} 开团：周六草莓团`, b: `大米团（测试） · 截单 ${momentText((await page(at)).offer.closesAt, "zh")}`, u: `/tuan/t/${at.id}`, g: `opens-${at.id}` });
-    expect((await en.read(to(all, en.endpoint)[0])).t).toBe(`Opens at ${clockOf(opensAt)}: 周六草莓团`);
+    expect(await zh.read(first)).toEqual({ t: `${clockOf(opensAt, "zh")} 开团：周六草莓团`, b: `大米团（测试） · 截单 ${momentText((await page(at)).offer.closesAt, "zh")}`, u: `/tuan/t/${at.id}`, g: `opens-${at.id}` });
+    expect((await en.read(to(all, en.endpoint)[0])).t).toBe(`Opens at ${clockOf(opensAt, "en")}: 周六草莓团`);
     // once: the phones are let go and the group buy marked told
     expect(await remindOpens(env, opensAt + 60_000)).toBe(0);
     expect(await pushed()).toEqual([]);
@@ -5292,7 +5292,7 @@ describe("手机推送", () => {
     await pushed();
     // (three minutes off: the run now tells, with the time)
     expect(await remindOpens(env, Date.now())).toBe(1);
-    expect(await heard()).toEqual([`${clockOf(opensAt)} 开团：周六草莓团`]);
+    expect(await heard()).toEqual([`${clockOf(opensAt, "zh")} 开团：周六草莓团`]);
     expect(await toldOf(at)).toBe(1);
     // saved as it is: still told
     expect(said(await send({}))).toBe("ok");

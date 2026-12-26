@@ -34,7 +34,7 @@ import { leftText, nowOf, readLeft, totalOf } from "../../engine/stock";
 import { fullName, priceUnit, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
-import { amountOf, getLang, slotWords, t, unitName, whenText, type Key } from "../i18n";
+import { amountOf, getLang, minuteText, slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
 import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
@@ -259,8 +259,8 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const LEADS = [0, 30, 60, 120, 240, 720, 1440, 2880];
 const AHEADS = [1, 2, 3, 7, 14];
 const CAPS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50];
-/** "11:00" from minutes into the day (the day's end, 24:00, is shown as 00:00); and back, to the quarter hour (00:00 as an end is midnight). */
-const clockText = (minutes: number): string => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+/** What a field takes, "11:00", from minutes into the day (the day's end, 24:00, is shown as 00:00); and back, to the quarter hour (00:00 as an end is midnight). */
+const fieldTime = (minutes: number): string => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 function minutesOf(text: string, end: boolean): number | null {
   const m = /^(\d{1,2}):(\d{2})/.exec(text);
   if (!m) return null;
@@ -280,7 +280,7 @@ const weekName = (day: number) => t("editSlotsWeek").split(" ")[day];
 function slotsLine(on: boolean, plan: SlotPlan): string {
   if (!on) return t("fdSlotsOff");
   const days = WEEK.filter((day) => plan.days.includes(day));
-  return `${days.length === 7 ? t("fdEveryDay") : days.map(weekName).join(" ")} · ${clockText(plan.from)}–${clockText(plan.to)}`;
+  return `${days.length === 7 ? t("fdEveryDay") : days.map(weekName).join(" ")} · ${minuteText(plan.from)}–${minuteText(plan.to)}`;
 }
 function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChange: (on: boolean, plan: SlotPlan) => void }) {
   // 只选哪天 (T157): one time a day, as long as the hours are, however they're changed
@@ -318,10 +318,10 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
             </fieldset>
             <div class="fields-two">
               <Field label={t("editSlotsFrom")}>
-                <input type="time" name="slots-from" step={900} value={clockText(plan.from)} onChange={(event) => set({ from: minutesOf(event.currentTarget.value, false) ?? plan.from })} />
+                <input type="time" name="slots-from" step={900} value={fieldTime(plan.from)} onChange={(event) => set({ from: minutesOf(event.currentTarget.value, false) ?? plan.from })} />
               </Field>
               <Field label={t("editSlotsTo")}>
-                <input type="time" name="slots-to" step={900} value={clockText(plan.to)} onChange={(event) => set({ to: minutesOf(event.currentTarget.value, true) ?? plan.to })} />
+                <input type="time" name="slots-to" step={900} value={fieldTime(plan.to)} onChange={(event) => set({ to: minutesOf(event.currentTarget.value, true) ?? plan.to })} />
               </Field>
             </div>
             <div class="fields-two">
@@ -377,7 +377,7 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
               <p class="problem">{t("editErrSlots")}</p>
             ) : (
               <p class="hint">
-                {single ? t("editSlotsWholeSays", { from: clockText(plan.from), to: clockText(plan.to) }) : t("editSlotsPerDay", { n: perDay })}
+                {single ? t("editSlotsWholeSays", { from: minuteText(plan.from), to: minuteText(plan.to) }) : t("editSlotsPerDay", { n: perDay })}
                 {" · "}
                 {soon ? t("editSlotsSoonest", { when: slotWords(soon) }) : t("editSlotsNoneSoon")}
               </p>
@@ -1703,6 +1703,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     }
     setStep(to);
     setSaid(null);
+    // (what was said of the step before would sit over this one)
+    setToast(null);
     scrollTo(0, 0);
   }
 
@@ -2331,7 +2333,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     <button type="button" class="row-btn" onClick={() => go(2)}>
                       <span class="mine-what">
                         <strong>{[draft.opens && fromField(draft.opens) !== null ? t("wizOpens", { when: whenText(fromField(draft.opens)!) }) : "", fromField(draft.closes) !== null ? t("wizCloses", { when: whenText(fromField(draft.closes)!) }) : t("wizNoCloses"), draft.weekly ? t("weeklyTag") : ""].filter(Boolean).join(" · ")}</strong>
-                        <span class="hint">{t("wizWays", { p: draft.points.length, r: draft.rules.length })}</span>
+                        <span class="hint">{[draft.points.length && t("wizPoints", { n: draft.points.length }), draft.rules.length && t("wizAreas", { n: draft.rules.length })].filter(Boolean).join(" · ")}</span>
                       </span>
                       <IconNext />
                     </button>

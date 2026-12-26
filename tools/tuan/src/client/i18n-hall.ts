@@ -15,7 +15,7 @@ export const HALL_STRINGS = {
   hlBookT: { zh: "在家就看得到空几张", en: "They see what's free from home" },
   hlBookL: { zh: "你的店页写着现在空几张台。小林挑了七点，约好了，前台手机响一声。", en: "Your page says how many tables are free right now. Lin picks seven o'clock, and your phone rings." },
   hlFree: { zh: "现在空 2 张台", en: "2 tables free now" },
-  hlBooked: { zh: "今天 19:00，约好了", en: "Today 19:00, booked" },
+  hlBooked: { zh: "今天 19:00，约好了", en: "Today 7 pm, booked" },
   hlOpenT: { zh: "人到了，点一下开台", en: "They're here. One tap opens the table" },
   hlOpenL: { zh: "台面图上 3 号台变黑，开始计时。没预约的也一样，点一张空台就行。", en: "Table 3 goes dark on your board and its clock starts. Walk-ins are the same: tap a free one." },
   hlTileFree: { zh: "空", en: "Free" },

@@ -9,9 +9,8 @@ import type { ScreenPage } from "../../api";
 import { BASE } from "../../base";
 import { labelOf, openAt, priceAt, spareNow } from "../../engine/booking";
 import { newCalls, tilesOf, type ScreenCall } from "../../engine/screen";
-import { clockOf } from "../../engine/slots";
 import { ApiFail, lookAgain, photoUrl, session } from "../api";
-import { getLang, t } from "../i18n";
+import { clockText, getLang, t } from "../i18n";
 import { useAwake } from "./awake";
 import { aboutText, priceLine, unitCount, useClock, whenIn } from "./BookCard";
 import { brandStyle, CopyButton, initial, LangSwitch, Sheet, Skeleton, useLang, useTitle } from "./common";
@@ -161,7 +160,7 @@ export function Screen({ slug, query }: { slug: string; query: URLSearchParams }
         <h1>{shop.name}</h1>
         {shop.demo && <span class="screen-note">{t("demoChip")}</span>}
         {trouble === "lost" ? <span class="screen-note">{t("scLost")}</span> : !touched && plan.line && <span class="screen-note">{t("scTap")}</span>}
-        <time class="screen-clock">{clockOf(clock)}</time>
+        <time class="screen-clock">{clockText(clock, true)}</time>
       </header>
       <section class="screen-side">
         {calls.length > 0 && <Called calls={calls} hold={plan.hold} />}
@@ -187,7 +186,7 @@ function Called({ calls: [last, ...others], hold }: { calls: ScreenCall[]; hold:
       </p>
       <p class="screen-what">
         <strong>{last.what}</strong>
-        {hold > 0 && <span>{t("scKept", { time: clockOf(last.at + hold * MINUTE) })}</span>}
+        {hold > 0 && <span>{t("scKept", { time: clockText(last.at + hold * MINUTE) })}</span>}
       </p>
       {others.length > 0 && (
         <p class="screen-others">

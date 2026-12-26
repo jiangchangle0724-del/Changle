@@ -7,7 +7,7 @@
 // These are the words a buyer's pages use (the merchant's pages use some too); the ones only the
 // merchant's pages use come with those pages (src/client/i18n-my.ts), so a buyer never downloads
 // them.
-import { slotText, weekdayOf } from "../engine/slots";
+import { clockOf, slotText, spanOf, timeText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
 import { amountIn, unitNames } from "../engine/label";
 import { weighed, type OrderStatus, type Unit } from "../engine/types";
@@ -1268,8 +1268,16 @@ export function packPrice(unit: Unit, written: string, from = false): string {
 }
 /** 已售: a count as a shop window rounds it (87, 300+, 1万+). */
 export const soldWords = (n: number): string => roundedCount(n, lang);
-/** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30"). */
-export const slotWords = (slot: { at: number; end: number }): string => slotText(slot, lang);
+// Times of day, in the reader's language (T186): "20:00", "8 pm", and never cut between the two.
+const oneLine = (time: string): string => time.replace(/ (?=[ap]m\b)/g, "\u00a0");
+/** A moment's time. `whole`: on a clock's own face, "8:00 pm". */
+export const clockText = (ms: number, whole = false): string => oneLine(clockOf(ms, lang, whole));
+/** From one to the other: "14:00–16:30", "2–4:30 pm". */
+export const clockSpan = (from: number, to: number): string => oneLine(spanOf(from, to, lang));
+/** So many minutes into a day; past its end, the next day's. */
+export const minuteText = (minutes: number, whole = false): string => oneLine(timeText(Math.floor(minutes / 60) % 24, minutes % 60, lang, whole));
+/** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30", "Sat Dec 5, 11–11:30 am"). */
+export const slotWords = (slot: { at: number; end: number }): string => oneLine(slotText(slot, lang));
 /** 预约时间, a day to pick at checkout: 今天 / 明天 / its weekday, and its date ("12月5日", "Dec 5"). */
 export function slotDayWords(day: string, today: string): { top: string; date: string } {
   const [, month, date] = day.split("-").map(Number);
@@ -1295,14 +1303,11 @@ export function dayText(ms: number): string {
   const d = new Date(ms - 7 * 3_600_000);
   return lang === "zh" ? `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${WEEKDAYS.zh[d.getUTCDay()]}` : `${WEEKDAYS.en[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
-/** A moment, the same way: "11月18日 周三 20:00", "Wed, Nov 18, 20:00". */
-export function whenText(ms: number): string {
-  const d = new Date(ms - 7 * 3_600_000);
-  const time = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-  return lang === "zh" ? `${dayText(ms)} ${time}` : `${dayText(ms)}, ${time}`;
-}
-/** When somebody wrote: the hour alone today ("23:43"), else the day with it. */
-export const saidAt = (ms: number, now = Date.now()): string => (dayText(ms) === dayText(now) ? whenText(ms).slice(-5) : whenText(ms));
+const hourText = (ms: number): string => minuteText(Math.floor((ms - 7 * 3_600_000) / 60_000) % 1440);
+/** A moment, the same way: "11月18日 周三 20:00", "Wed, Nov 18, 8 pm". */
+export const whenText = (ms: number): string => (lang === "zh" ? `${dayText(ms)} ${hourText(ms)}` : `${dayText(ms)}, ${hourText(ms)}`);
+/** When somebody wrote: the hour alone today ("23:43", "11:43 pm"), else the day with it. */
+export const saidAt = (ms: number, now = Date.now()): string => (dayText(ms) === dayText(now) ? hourText(ms) : whenText(ms));
 /** How long is left: "2 天 3 小时", "45 分钟". */
 export function leftText(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));

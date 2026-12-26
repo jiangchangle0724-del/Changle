@@ -14,11 +14,10 @@ import { phoneDigits, tailOf } from "../../engine/phone";
 import { wayUrl } from "../../engine/place";
 import { placeOf, routeOf, sketchOf, type Place, type Spot } from "../../engine/route";
 import { moveRun, RUN_MAX, runOver, sampleDrops, startRun, toGo, type Run as Round, type RunMove, type Stop } from "../../engine/run";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail } from "../api";
 import { getRun, keepWaiting, moveOn, runPath, setOff, waitingOf, type Waiting } from "../api-run";
-import { said, slotDayWords, t } from "../i18n";
+import { clockSpan, clockText, said, slotDayWords, t } from "../i18n";
 import { lookingAt } from "../look";
 import { useArrange } from "./arrange";
 import { useAwake } from "./awake";
@@ -47,7 +46,7 @@ const whoOf = (order: RunOrder): string => order.name || (order.phone ? `···�
 const owes = (order: RunOrder): boolean => !order.gift && order.paidAt === null && !order.weigh && order.due > 0;
 /** The day it's wanted: its time's, or the one something made to order was promised for (T118); "" for no day in particular. */
 const dayOf = (order: RunOrder): string => order.made?.day ?? (order.slotAt === null ? "" : vancouverDay(order.slotAt));
-const span = (order: RunOrder): string => (order.slotAt === null ? "" : `${clockOf(order.slotAt)}–${clockOf(order.slotEnd ?? order.slotAt)}`);
+const span = (order: RunOrder): string => (order.slotAt === null ? "" : clockSpan(order.slotAt, order.slotEnd ?? order.slotAt));
 
 /** A postal code stays in one piece where its line turns. */
 const whole = (address: string): string => address.replace(/\b([A-Z]\d[A-Z]) (\d[A-Z]\d)\b/gi, "$1\u00a0$2");
@@ -697,7 +696,7 @@ function Went({ stops, orders, onUndo }: { stops: readonly Stop[]; orders: Reado
               <li key={stop.code} class="row-between">
                 <span>
                   <strong>{whoOf(order)}</strong>
-                  <span class="hint">{stop.state === "done" ? t("rnDoneAt", { at: stop.at === null ? "" : clockOf(stop.at) }) : t("rnMissed")}</span>
+                  <span class="hint">{stop.state === "done" ? t("rnDoneAt", { at: stop.at === null ? "" : clockText(stop.at) }) : t("rnMissed")}</span>
                 </span>
                 <button type="button" class="btn btn-quiet btn-sm" onClick={() => onUndo(stop.code)}>
                   {t("undoButton")}

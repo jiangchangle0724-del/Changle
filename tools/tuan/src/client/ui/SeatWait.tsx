@@ -6,9 +6,8 @@ import { useState } from "preact/hooks";
 import type { BookPage } from "../../api";
 import { startTimes, usualLength, lengthsOf, type BookingKind, type Held, type StartTime } from "../../engine/booking";
 import { nearestFree, type SeatWanted } from "../../engine/seats";
-import { clockOf } from "../../engine/slots";
 import { ApiFail, askSeat, leaveSeats, noteSeat, seatsHere } from "../api";
-import { getLang, t } from "../i18n";
+import { clockText, getLang, t } from "../i18n";
 import { longText } from "./clock";
 import { IconBell, IconCheck } from "./common";
 import { tick as felt } from "./haptic";
@@ -89,16 +88,16 @@ export function FullTime({ page, kind, day, at, minutes, times, held, now, onPic
   const short = lengthsOf(plan, kind).reverse().find((long) => long < minutes && freeFor(kind, long));
   const others = plan.kinds.filter((one) => one.id !== kind.id && freeFor(one, longFor(one))).slice(0, 2);
   return (
-    <div class="book-full" role="group" aria-label={t("seatFull", { time: clockOf(at) })}>
+    <div class="book-full" role="group" aria-label={t("seatFull", { time: clockText(at) })}>
       <p>
-        <strong>{t("seatFull", { time: clockOf(at) })}</strong>
+        <strong>{t("seatFull", { time: clockText(at) })}</strong>
       </p>
       {(near.length > 0 || short !== undefined || others.length > 0) && (
         <div class="book-near">
           <span class="hint">{t("seatNear")}</span>
           {near.map((time) => (
             <button type="button" class="slot book-time" key={time.at} onClick={() => onPick({ at: time.at })}>
-              {clockOf(time.at)}
+              {clockText(time.at)}
             </button>
           ))}
           {short !== undefined && (
