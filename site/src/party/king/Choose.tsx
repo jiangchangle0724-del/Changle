@@ -9,6 +9,7 @@ import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
 import { Edict, Numbers, OrderWords, Origin, plainWords } from "./Edict";
+import { FateMark } from "./Fate";
 import { playCoin } from "./sound";
 
 export type Offer = KingOffer;
@@ -145,6 +146,7 @@ export function Choose({
                     <Art name={o.toy} eager />
                     <span>
                       {o.from && <Origin from={o.from} lang={lang} />}
+                      {o.fate && <FateMark lang={lang} />}
                       <OrderWords text={o.text} lang={lang} />
                     </span>
                     <Tick />
@@ -159,7 +161,7 @@ export function Choose({
               <ChevronLeft size={18} aria-hidden="true" />
               {zh ? "换一道" : "Pick another"}
             </button>
-            <Edict lang={lang} say={words ? plainWords(words, lang, nums) : undefined} from={isOwn ? undefined : (pick as Offer).from}>
+            <Edict lang={lang} say={words ? plainWords(words, lang, nums) : undefined} from={isOwn ? undefined : (pick as Offer).from} over={!isOwn && (pick as Offer).fate ? <FateMark lang={lang} /> : undefined}>
               <OrderWords text={words!} lang={lang} nums={nums} at={nums.length < want ? nums.length : undefined} />
             </Edict>
             {isOwn && (

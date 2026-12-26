@@ -702,8 +702,21 @@ describe("the tool's home", () => {
 
     const orders = (await get<MyOfferPage>(`/my/offers/${demo.id}`, look(demo.slug))).data.orders;
     const seen = (code: string) => orders.find((one) => one.code === code)!;
-    expect(seen(visitor.code)).toMatchObject({ name: "李**", phone: "••••••0142", wechat: "", note: "" });
+    expect(seen(visitor.code)).toMatchObject({ name: "李**", phone: "••••••••••", wechat: "", note: "" });
     expect(seen(sample.code)).toMatchObject({ name: "王小明", phone: "6045550177", note: "少放点葱" });
+    // not a digit of a visitor's number, on any page of it, nor a word they wrote
+    expect(said(await post(`/orders/${visitor.code}/here`, { note: "门口红色的车" }, { tail: "0142" }))).toBe("ok");
+    const pages = [`/my`, `/my/offers/${demo.id}`, `/my/shops/${demo.slug}/orders`, `/my/shops/${demo.slug}/payments`, `/my/shops/${demo.slug}/run`, `/my/orders/${visitor.code}/steps`, `/my/orders/${visitor.code}/talk`];
+    for (const path of pages) {
+      const page = await get<unknown>(path, look(demo.slug));
+      expect(`${path} ${said(page)}`).toBe(`${path} ok`);
+      const strings: string[] = [];
+      JSON.stringify(page.data, (_, value) => (typeof value === "string" ? strings.push(value) && value : value));
+      expect(strings.filter((one) => /0142|李小龙|放门口|红色的车/.test(one)), path).toEqual([]);
+    }
+    const desk = (await get<DeskPage>(`/my/shops/${demo.slug}/orders`, look(demo.slug))).data.orders;
+    expect(desk.find((one) => one.code === visitor.code)).toMatchObject({ name: "李**", tail: "••••" });
+    expect(desk.find((one) => one.code === sample.code)).toMatchObject({ name: "王小明", tail: "0177" });
     // (who in the shop did what isn't said)
     const steps = (await get<StepsPage>(`/my/orders/${sample.code}/steps`, look(demo.slug))).data.steps;
     expect(steps.length).toBeGreaterThan(0);
@@ -1324,6 +1337,11 @@ describe("满减 and codes", () => {
     expect(said(await check("NEW10"))).toBe("429 limit");
     expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137", code: "NEW10" }))).toBe("429 limit");
     expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137" }))).toBe("ok");
+    await env.DB.prepare("DELETE FROM gates WHERE key LIKE 'code:%'").run();
+    // (the right ones take none of them, nor one asked of a group buy that isn't there)
+    for (let n = 0; n < 31; n++) expect(said(await check("NEW10"))).toBe("ok");
+    expect(said(await post("/offers/zzzzzzzz/code", { code: "NEW10" }))).toBe("404 notfound");
+    expect((await env.DB.prepare("SELECT SUM(used) AS n FROM gates WHERE key LIKE 'code:%'").first<number>("n")) ?? 0).toBe(0);
     await env.DB.prepare("DELETE FROM gates WHERE key LIKE 'code:%'").run();
   });
 
@@ -5409,7 +5427,7 @@ describe("店员账号 (a shop's helpers)", () => {
     const at = await start();
     const shop = `/my/shops/${at.slug}`;
     const home = async () => (await get<MyHome>("/my", help)).data.shops.find((mine) => mine.slug === at.slug);
-    const rename = () => post<MyShopPage>(shop, { name: "大米新店", kind: "leader", about: "", contact: "", pay: "", permit: "" }, help);
+    const rename = () => post<MyShopPage>(shop, { changed: ["name"], name: "大米新店" }, help);
     const startBuy = () => post<Made>(`${shop}/offers`, offerDoc(Date.now() + DAY), help);
     const { code } = (await place(at, [["五常大米", 1000]])).data.order;
 

@@ -1,16 +1,19 @@
 import { canDraw3d, setWorld3d, world3dWanted } from "./want3d";
 import { useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
+import { getAlone } from "../alone";
 import { BUZZ, allowShake, buzz, canBuzz, canShake } from "../controls";
-import { BASE, backToTable, onChangle, tableFrom } from "../base";
+import { BASE, backToTable, joinUrl, onChangle, served, tableFrom } from "../base";
 import { toggleFullscreen } from "../fullscreen";
 import { getLang, setLang, t, type Key } from "../i18n";
+import { sendLink } from "../invite";
 import { MAP_SIZES, prefs } from "../prefs";
 import { setMuted } from "../sound";
 import { getState, send, update } from "../store";
 import { setMapSize } from "./Board";
 import { HowTo } from "./HowTo";
-import { FullIcon, HelpIcon, HouseIcon, PauseIcon, PlayIcon, TvIcon } from "./icons";
+import { AgainIcon, FullIcon, HelpIcon, HouseIcon, PauseIcon, PlayIcon, ShareIcon, TvIcon } from "./icons";
+import { InviteButton } from "./Lobby";
 import { Switch } from "./Switch";
 import { Btn, Sheet, useShakeState } from "./common";
 import { Credits } from "./Credits";
@@ -108,6 +111,7 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
   const [guide, setGuide] = useState(false);
   const [watch, setWatch] = useState(false);
   const [how, setHow] = useState(false);
+  const [invite, setInvite] = useState(false);
   const fs = useFullscreen();
   const shake = useShakeState();
   const table = v && !v.settings.hotseat ? tableFrom(v) : null;
@@ -125,6 +129,16 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
       </Sheet>
     );
   const playing = g && !g.s.over;
+  const alone = v?.settings.hotseat ? getAlone() : null;
+  if (invite && v)
+    return (
+      <Sheet title={t("inviteFriends")} onClose={() => setInvite(false)} half>
+        <div class="invite-new">
+          <p>{t("inviteNew")}</p>
+          <InviteButton v={v} big />
+        </div>
+      </Sheet>
+    );
   return (
     <Sheet title={t("menu")} onClose={onClose}>
       <div class="settings">
@@ -140,6 +154,19 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
             <button type="button" class="set-tile" aria-pressed={g.paused} onClick={() => send({ t: "pause", on: !g.paused })}>
               {g.paused ? <PlayIcon /> : <PauseIcon />}
               {g.paused ? t("resume") : t("pause")}
+            </button>
+          )}
+          {/* (a friend who comes in now takes over a computer team; from one phone's game, to a room of their own) */}
+          {v && (alone ? served : !v.settings.hotseat) && (
+            <button type="button" class="set-tile" onClick={() => (alone ? setInvite(true) : void sendLink(joinUrl(v.code, table, "friend")))}>
+              <ShareIcon />
+              {t("inviteFriends")}
+            </button>
+          )}
+          {alone && (
+            <button type="button" class="set-tile" onClick={() => (onClose(), alone.anew())}>
+              <AgainIcon />
+              {t("restart")}
             </button>
           )}
           <button type="button" class="set-tile" onClick={() => setHow(true)}>

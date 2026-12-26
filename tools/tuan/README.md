@@ -2192,6 +2192,26 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
 
+- **How the shop is paid is its owners' to say** (T171, 2026-12-25): 店铺设置 gives a helper what the shop says and how it
+  looks; its ways to be paid, the words with them and its taxes stay with those who run it (`payown`; a helper sees them as a
+  buyer does). Each change of them is told to everyone who runs the shop, at once on their phones and by mail with what
+  buyers see now and whose account made it (`tellPaid`, `paidNotice`), six times a day at most: money sent to somebody
+  else's account doesn't come back.
+
+## 店认人，不认邮箱
+
+(T170, 2026-12-25: `src/server/whose.ts`, `0102_whose.sql`.) A shop's people are given by the email of their changle.ca
+account, and an account can move to another email. Each row of `shop_members` and `applications` also says whose account it
+is (`uid`), from when that account is first here:
+
+- an account that has moved keeps its shops, its helpers' places, its application and its phones' notices: they come along
+  the next time it opens the tool;
+- whoever signs up with the address it left finds nothing of its. What was there is put aside (`was <email> <uid>`), told
+  nothing and shown nowhere but in its shop's list of helpers, till the account it belongs to is back.
+- An account that's deleted leaves its shop put aside: the site's owner gives it to somebody, as any shop.
+
+One small question for each account every five minutes, and nothing written unless something has changed.
+
 ## 新店
 
 A shop's first 30 days (Steve's "继续", 2026-12-12; Codex from cards T6 and T8):

@@ -16,7 +16,7 @@
  * The sums and the choosing only: recording it in both is carrying.ts (tests/split-carry.test.ts).
  */
 import type { Change } from "./changes";
-import { expensesOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
+import { boughtOf, expensesOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
 import { addMember, fingerprint, nameTaken, paidId } from "./ops";
 
 /** Who this phone's owner is in each of the two, as far as they have said. */
@@ -55,18 +55,25 @@ export type Carry = {
   /** what is owed in all of what goes; and whether some of it is interest */
   amount: number;
   late: boolean;
+  /** what is owed in all that is still to be paid there */
+  left: number;
+  /**
+   * What could go at most, if everybody asked about is who they might be: among whom, by their id in the old ledger, and
+   * how much. Nobody, when nothing could without somebody coming along.
+   */
+  may: { who: string[]; amount: number };
 };
 
 /** A transfer of the old ledger's, by the two it is between. */
 export const stepKey = (s: Pick<Step, "from" | "to">) => `${s.from}>${s.to}`;
 
 /** A name, as two ledgers are matched by it. */
-const called = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+export const called = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
 /** From this much alike on, two names are asked about. */
 export const ALIKE = 0.6;
 
-/** Who of the old ledger is who in the new one: nobody is two of them. By who the phone's owner is, then by name, then by what was said. */
+/** Who of the old ledger is who in the new one: nobody is two of them. By who the phone's owner is, then by name, then by what was said now, then by what was said of two names before. */
 function whoIs(old: Ledger, into: Ledger, me: Mes, how: How): { who: Map<string, string>; join: Member[]; free: Member[] } {
   const who = new Map<string, string>();
   const taken = new Set<string>();
@@ -75,11 +82,10 @@ function whoIs(old: Ledger, into: Ledger, me: Mes, how: How): { who: Map<string,
     taken.add(b);
   };
   if (me.old && me.into && old.members.some((m) => m.id === me.old) && into.members.some((m) => m.id === me.into)) is(me.old, me.into);
-  for (const alike of [(a: string, b: string) => called(a) === called(b), how.same ?? (() => false)])
-    for (const m of old.members) {
-      const same = who.has(m.id) ? undefined : into.members.find((x) => !taken.has(x.id) && alike(x.name, m.name));
-      if (same) is(m.id, same.id);
-    }
+  for (const m of old.members) {
+    const same = who.has(m.id) ? undefined : into.members.find((x) => !taken.has(x.id) && called(x.name) === called(m.name));
+    if (same) is(m.id, same.id);
+  }
   const join: Member[] = [];
   for (const m of old.members) {
     const said = who.has(m.id) ? undefined : how.told?.get(m.id);
@@ -88,6 +94,10 @@ function whoIs(old: Ledger, into: Ledger, me: Mes, how: How): { who: Map<string,
       is(m.id, said.join);
       join.push({ id: said.join, name: m.name });
     }
+  }
+  for (const m of old.members) {
+    const same = who.has(m.id) || how.told?.has(m.id) ? undefined : into.members.find((x) => !taken.has(x.id) && how.same?.(x.name, m.name));
+    if (same) is(m.id, same.id);
   }
   return { who, join, free: into.members.filter((m) => !taken.has(m.id) && m.id !== me.into) };
 }
@@ -106,29 +116,30 @@ function guesses(asked: Member[], free: Member[], how: How): Map<string, string>
   return maybe;
 }
 
+/** The transfers still to be made in a ledger: asked again of a dozen ledgers whenever one of them changes, so each is worked out once for as long as it stays as it is. */
+const dueOnce = new WeakMap<Ledger, Step[]>();
+function dueIn(l: Ledger): Step[] {
+  let due = dueOnce.get(l);
+  if (!due) dueOnce.set(l, (due = settlement(l).steps.filter((s) => !s.paid)));
+  return due;
+}
+
 /** What is still to be paid in `old`, and what of it can go to `into` at this moment; null when nothing is left there, or one of the two is locked. */
 export function lookOver(old: Ledger, into: Ledger, me: Mes, now = Date.now(), how: How = {}): Carry | null {
   if (old.id === into.id || old.locked !== undefined || into.locked !== undefined) return null;
   // (what a late one has grown by goes with it, and stops growing there)
-  const all = settlement(old)
-    .steps.filter((s) => !s.paid)
-    .map((s) => {
-      const late = lateOn(old, s, now);
-      return late ? { ...s, late } : s;
-    });
+  const all = dueIn(old).map((s) => {
+    const late = lateOn(old, s, now);
+    return late ? { ...s, late } : s;
+  });
   if (!all.length) return null;
   const { who, join, free } = whoIs(old, into, me, how);
   const goes = (s: Step) => who.has(s.from) && who.has(s.to) && !how.leave?.has(stepKey(s));
   const steps = all.filter(goes);
-  const nets: Record<string, number> = {};
-  for (const s of steps) {
-    const owed = s.amount + (s.late ?? 0);
-    nets[who.get(s.to)!] = (nets[who.get(s.to)!] ?? 0) + owed;
-    nets[who.get(s.from)!] = (nets[who.get(s.from)!] ?? 0) - owed;
-  }
-  for (const [id, n] of Object.entries(nets)) if (!n) delete nets[id];
+  const nets = netsOf(steps, (id) => who.get(id)!);
   const asked = old.members.filter((m) => !who.has(m.id) && all.some((s) => s.from === m.id || s.to === m.id));
   const maybe = guesses(asked, free, how);
+  const could = all.filter((s) => [s.from, s.to].every((id) => who.has(id) || maybe.has(id)));
   return {
     from: old,
     who,
@@ -138,10 +149,25 @@ export function lookOver(old: Ledger, into: Ledger, me: Mes, now = Date.now(), h
     all,
     ask: asked.map((m) => ({ id: m.id, name: m.name, ...(maybe.has(m.id) ? { maybe: maybe.get(m.id)! } : {}) })),
     nets,
-    amount: Object.values(nets).reduce((a, n) => a + Math.max(0, n), 0),
+    amount: owedIn(nets),
     late: steps.some((s) => s.late),
+    left: owedIn(netsOf(all)),
+    may: { who: [...new Set(could.flatMap((s) => [s.from, s.to]))], amount: owedIn(netsOf(could)) },
   };
 }
+
+/** What each of them is owed (above zero) or owes in some transfers, the interest with it, by `as`; whoever comes to nothing isn't in it. */
+function netsOf(steps: Step[], as: (id: string) => string = (id) => id): Record<string, number> {
+  const nets: Record<string, number> = {};
+  for (const s of steps) {
+    const owed = s.amount + (s.late ?? 0);
+    nets[as(s.to)] = (nets[as(s.to)] ?? 0) + owed;
+    nets[as(s.from)] = (nets[as(s.from)] ?? 0) - owed;
+  }
+  for (const [id, n] of Object.entries(nets)) if (!n) delete nets[id];
+  return nets;
+}
+const owedIn = (nets: Record<string, number>) => Object.values(nets).reduce((a, n) => a + Math.max(0, n), 0);
 
 /** What can go from `old` to `into` at this moment, or null when there is nothing. */
 export function carryOf(old: Ledger, into: Ledger, me: Mes, now = Date.now(), how: How = {}): Carry | null {
@@ -155,17 +181,25 @@ const firstAt = (l: Ledger) => Math.min(Infinity, ...l.entries.filter((e) => e.g
 
 type Other = { ledger: Ledger; me?: string };
 
-/** The phone's other ledgers with something still to be paid in them, the one last used first. `before`: only those that were there before this one (everything bought there was, before anything was recorded here). */
-export function leftIn(into: Ledger, others: Other[], me: string | undefined, before = false, how: How = {}): Carry[] {
-  const began = firstAt(into);
-  return others
-    .filter(({ ledger }) => !before || lastAt({ ...ledger, entries: expensesOf(ledger).filter((e) => !e.offset) }) < began)
-    .flatMap(({ ledger, me: old }) => lookOver(ledger, into, { old, into: me }, Date.now(), how) ?? [])
-    .sort((a, b) => lastAt(b.from) - lastAt(a.from));
-}
+/** The phone's other ledgers with something still to be paid in them, the one last used first. */
+export const leftIn = (into: Ledger, others: Other[], me: string | undefined, how: How = {}): Carry[] =>
+  others.flatMap(({ ledger, me: old }) => lookOver(ledger, into, { old, into: me }, Date.now(), how) ?? []).sort((a, b) => lastAt(b.from) - lastAt(a.from));
 
-/** Of those, the ones from which something can go to `into` as the names are. */
-export const carriesTo = (into: Ledger, others: Other[], me: string | undefined, before = false): Carry[] => leftIn(into, others, me, before).filter((c) => c.amount);
+/** Was that ledger there before this one: everything bought there was, before anything was recorded here? */
+const wasBefore = (old: Ledger, into: Ledger): boolean => lastAt({ ...old, entries: expensesOf(old).filter((e) => !e.offset) }) < firstAt(into);
+
+/** Of those, the ones that were there before this ledger and from which something could go to it as its people are, or may be: what its page speaks of by itself. */
+export const fromBefore = (into: Ledger, left: Carry[]): Carry[] => left.filter((c) => c.may.amount && wasBefore(c.from, into));
+
+/** The transfers of theirs somebody would bring: what the page says beside whether they are who it thinks (他上次还欠你 15). */
+export const duesOf = (c: Carry, id: string): Step[] => c.all.filter((s) => s.from === id || s.to === id);
+
+/** How long after its first line a ledger is still a new one, whose page asks by itself about the ones before it. */
+const NEW_MS = 3 * 86_400_000;
+export const isNew = (l: Ledger, now = Date.now()): boolean => {
+  const bought = boughtOf(l);
+  return !bought.length || now - Math.min(...bought.map((e) => e.at)) < NEW_MS;
+};
 
 /**
  * The changes that carry it over: whoever comes along, and the expense, for the new ledger, and the ticks for the old one.

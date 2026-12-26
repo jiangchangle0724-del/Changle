@@ -6,7 +6,7 @@
  * it again, and a new invitation; the language; and last what can't be taken back: taking the ledger
  * off this phone (signed in: off my ledgers), and its owner deleting it for everyone.
  */
-import { ChevronRight, CircleAlert, CloudCheck, CloudOff, CornerDownRight, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
+import { BookDown, ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
@@ -221,7 +221,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                 onCarry();
               }}
             >
-              <CornerDownRight aria-hidden="true" />
+              <BookDown aria-hidden="true" />
               <strong>{say(lang, "carryRow")}</strong>
               <span>{say(lang, "carryRowHint")}</span>
               <ChevronRight aria-hidden="true" />

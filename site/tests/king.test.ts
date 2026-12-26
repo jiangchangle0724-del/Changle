@@ -10,9 +10,10 @@
  *  7. A screen that can't keep up is found out in seconds, and one hiccup isn't one.
  */
 import { existsSync } from "node:fs";
-import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor, seasonOf, type Season } from "../src/data/king";
+import { COMMANDS, commandText, fateText, HEATS, offerThree, ownText, poolFor, seasonOf, type Season } from "../src/data/king";
 import { HOT } from "../src/data/kingHot";
 import { PLACES } from "../src/data/kingWorld";
+import { durationOf } from "../src/lib/duration";
 import { bitsOf, linesOf, plainWords } from "../src/party/king/words";
 import { makePace } from "../src/party/king/stage/pace";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
@@ -87,6 +88,22 @@ ok(Object.values(PLACES).every((p) => abroad.some((c) => c.from!.place.zh === p.
 ok(HEATS.every((h) => abroad.filter((c) => c.heat === h).length >= 30), "and there are some for every table, the family's too");
 ok(HOT.length >= 400 && HOT.every(([id]) => COMMANDS.find((c) => c.id === id)?.heat === 3), `${HOT.length} new ones for 特辣`);
 
+// 天意: every way the reels can stop reads well, is short enough, stays within its heat and says one time in both languages
+const fates = COMMANDS.filter((c) => c.fate);
+const turns = fates.flatMap((c) => {
+  const { reels } = c.fate!;
+  const all = reels.reduce<number[][]>((sets, reel) => sets.flatMap((set) => reel.map((_, i) => [...set, i])), [[]]);
+  return all.map((at) => ({ c, t: fateText(c.fate!, at) }));
+});
+ok(fates.length === 12 && turns.length > 2500 && new Set(turns.map(({ t }) => t.zh)).size === turns.length, `${fates.length} orders left to the reels come out ${turns.length} ways, no two alike`);
+const wrong = turns.filter(({ c, t }) => /\{[xyz]\}/.test(t.zh + t.en) || blanks(t.zh) !== c.people || blanks(t.en) !== c.people || t.zh.length > 52 || t.en.length > 125 || (durationOf(t) === null) !== !/秒/.test(t.zh) || /  |,,|\. \./.test(t.en));
+ok(!wrong.length, `each with its blanks, short enough, and its time read right ${wrong.slice(0, 3).map(({ t }) => `${t.zh} / ${t.en}`).join(" | ")}`);
+none(says(/憋气|一口气|一口干|干杯|喝|酒(?!店)|背着|公主抱|抱起来|灌醉|胸|乳|下体|私处|裆|裸|脱|做爱|上床|高潮|呻吟|掐|鞭|学生|孩|少女|少年/, /breath|drink|sip|carry|breast|nipple|chest|crotch|naked|nude|undress|have sex|make love|moan|slap|choke|hurt|student|\bkids?\b|child|teen/i, turns), "and nothing in any of them that isn't in the others");
+none(says(/抱|牵|亲|吻|咬|舔|摸|搂|贴|喂/, /kiss|hug|hold(s|ing) hands|bite|lick|stroke|feed|cheek/i, turns.filter(({ c }) => c.heat === 1)), "a family's reels have nobody touch");
+ok(HEATS.every((h) => fates.filter((c) => c.heat === h).length >= 3), "three or more at every heat");
+const wide = fates.flatMap((c) => c.fate!.reels.flat()).filter((t) => t.zh.length > 10 || t.en.length > 28);
+ok(!wide.length, `what's on a reel goes on one line of a phone ${wide.map((t) => t.en).join(", ")}`);
+
 // 4. three to choose from
 let fine = true;
 let hot = 0;
@@ -122,10 +139,30 @@ const night: string[] = [];
 let twice = 0;
 for (let k = 0; k < 60; k++) {
   const three = offerThree(3, 3, night, rand, "xmas");
-  twice += three.filter((c) => night.includes(c.id)).length;
+  twice += three.filter((c) => night.includes(c.id) && !c.fate).length;
   night.push(...three.map((c) => c.id));
 }
-ok(twice === 0, `sixty rounds at 特辣, ${night.length} orders seen, none of them twice`);
+ok(twice === 0, `sixty rounds at 特辣, ${night.length} orders seen, none of them twice (but for 天意, which is another one every time)`);
+// next week, the same friends: what they've heard before waits until there's nothing new, then the longest ago comes first
+const heard: string[] = [];
+const back: number[] = [];
+for (let week = 0; week < 12; week++) {
+  const tonight: string[] = [];
+  let n = 0;
+  for (let k = 0; k < 30; k++) {
+    const three = offerThree(3, 3, tonight, rand, undefined, heard);
+    n += three.filter((c) => heard.includes(c.id)).length;
+    tonight.push(...three.map((c) => c.id));
+    // (met.ts: one left to the reels isn't remembered)
+    if (!three[0].fate) heard.push(three[0].id);
+  }
+  back.push(n);
+}
+ok(back.slice(0, 8).every((n) => n === 0) && back.every((n) => n < 30), `twelve nights of thirty rounds at 特辣: how many of ninety had been heard on another night: ${back.join(" ")}`);
+const mildOnes = poolFor(1, 3).map((c) => c.id);
+let late = 0;
+for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && mildOnes.indexOf(c.id) > 50).length;
+ok(late === 0, "a table that has heard every mild one gets those from longest ago");
 // a night with orders of its own: one of the three is the night's, as long as there are any new ones
 const at = (date: string) => seasonOf(Date.parse(`${date}:00-07:00`));
 ok(
