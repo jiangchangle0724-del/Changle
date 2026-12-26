@@ -798,6 +798,50 @@ img.card-pic {
   color: var(--color-text-2);
   line-height: var(--leading);
 }
+/* asked by an address or a number (AddFriend.tsx): it went, and what happens now */
+.add-sent {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+}
+.add-sent > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  color: var(--color-success);
+}
+.add-sent p {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.add-sent strong {
+  overflow-wrap: anywhere;
+}
+.add-sent span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+/* (and in the list of those you wait for: an address has no face) */
+.person-way {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-raised);
+  color: var(--color-text-2);
+}
+.person-way svg {
+  width: 20px;
+  height: 20px;
+}
 .person-is {
   flex: none;
   color: var(--color-text-2);
@@ -916,6 +960,15 @@ img.card-pic {
   gap: 0;
 }
 /* what follows, only you see */
+.edit-findable {
+  margin-top: var(--space-4);
+}
+.edit-findable small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
 .edit-own {
   display: flex;
   align-items: center;

@@ -1,4 +1,4 @@
-import { Check, UserPlus, X } from "lucide-react";
+import { AtSign, Check, Phone, UserPlus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { TopBar } from "../components/TopBar";
 import { api } from "../lib/api";
@@ -82,7 +82,7 @@ export function FriendsPage({ me }: { me: SelfUser }) {
                 row(
                   u,
                   `/u/${u.id}`,
-                  u.city ? <small>{u.city}</small> : null,
+                  u.by ? <small>{u.by === "email" ? (zh ? "知道你的邮箱" : "Knows your email") : zh ? "知道你的手机号" : "Knows your number"}</small> : u.city ? <small>{u.city}</small> : null,
                   <>
                     <Button size="sm" icon={Check} busy={busy === u.id} onClick={() => void accept(u.id)}>
                       {zh ? "通过" : "Accept"}
@@ -101,7 +101,7 @@ export function FriendsPage({ me }: { me: SelfUser }) {
           ) : loading && !lists ? (
             <Skeleton lang={lang} lines={4} height="calc(var(--tap) * 1.4)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
           ) : !friends.length ? (
-            <EmptyState title={zh ? "还没有好友" : "No friends yet"} body={zh ? "让朋友扫一下你的名片就加上了。在联机的桌上点别人的脸也行。" : "Let a friend scan your card. Tapping a face at an online table works too."} action={{ label: zh ? "打开我的名片" : "Show my card", onClick: () => setAdding(true) }} />
+            <EmptyState title={zh ? "还没有好友" : "No friends yet"} body={zh ? "让朋友扫一下你的名片就加上了。知道 TA 的名字、邮箱或手机号，也找得到。" : "Let a friend scan your card, or find them by name, email or phone."} action={{ label: zh ? "加一个好友" : "Add a friend", onClick: () => setAdding(true) }} />
           ) : (
             <ul className="people">
               {friends.map((u) =>
@@ -119,10 +119,26 @@ export function FriendsPage({ me }: { me: SelfUser }) {
           )}
         </section>
 
-        {!!lists?.outgoing.length && (
+        {!!(lists?.outgoing.length || lists?.asks?.length) && (
           <section>
             <h2 className="list-title">{zh ? "等对方通过" : "Waiting for them"}</h2>
             <ul className="people">
+              {lists.asks?.map((a) => (
+                <li key={a.id} className="person">
+                  <span className="person-main">
+                    <span className="person-way" aria-hidden="true">
+                      {a.said.includes("@") ? <AtSign /> : <Phone />}
+                    </span>
+                    <span>
+                      <strong>{a.said}</strong>
+                      <small>{zh ? "TA 收到、通过了，就是好友" : "Friends once they see it and say yes"}</small>
+                    </span>
+                  </span>
+                  <button type="button" className="link-btn" onClick={() => void undo(`/friends/ask/${a.id}`)}>
+                    {zh ? "撤回" : "Cancel"}
+                  </button>
+                </li>
+              ))}
               {lists.outgoing.map((u) =>
                 row(
                   u,

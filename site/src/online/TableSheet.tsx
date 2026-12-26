@@ -9,6 +9,7 @@ import { Art } from "../ui/Art";
 import { LangSwitch } from "../ui/LangSwitch";
 import { warmLoud } from "./loud/door";
 import { useRoom } from "./RoomContext";
+import { AddHere } from "./table/AddHere";
 import { Sitter } from "./table/Sitter";
 import "./table/sheets.css";
 
@@ -66,6 +67,8 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
             </li>
           )}
         </ul>
+
+        <AddHere seats={room.seats} />
 
         <Penalty open={open} />
 

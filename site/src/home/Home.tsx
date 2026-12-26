@@ -26,6 +26,8 @@ const loadSettings = () => import("../components/SettingsSheet");
 const SettingsSheet = lazy(() => loadSettings().then((m) => ({ default: m.SettingsSheet })));
 // only with the music on: nothing else on the front door plays (and the first download stays small)
 const SoundNudge = lazy(() => import("../components/SoundNudge").then((m) => ({ default: m.SoundNudge })));
+// the third visit (lib/visits.ts, counted once the page is painted)
+const ThirdTime = lazy(() => import("../account/ThirdTime").then((m) => ({ default: m.ThirdTime })));
 
 export type HomeTab = "party" | "tools" | "wish";
 const ORDER: HomeTab[] = ["party", "tools", "wish"];
@@ -80,6 +82,7 @@ export function Home({
 
   // fetch the other places once the page is idle, one at a time, so opening them is instant and
   // turning the table meanwhile isn't held up
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     let live = true;
     // (Safari has no requestIdleCallback)
@@ -87,7 +90,7 @@ export function Home({
     const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
       idle(() => live && load && void load().then(() => next(rest), () => next(rest)));
     // what a tap on the table needs first
-    const id = window.setTimeout(() => next([loadScreens, loadModes, loadSheetDrag, fetchSleeper, loadTools, loadWishlist, () => loadScreens().then((m) => m.loadMe())]), 1500);
+    const id = window.setTimeout(() => next([loadScreens, loadModes, loadSheetDrag, fetchSleeper, loadTools, loadWishlist, () => loadScreens().then((m) => m.loadMe()), async () => live && setSettled(true)]), 1500);
     return () => {
       live = false;
       window.clearTimeout(id);
@@ -130,6 +133,13 @@ export function Home({
           </Suspense>
         </ScreenGuard>
       </Panel>
+      {settled && (
+        <ScreenGuard quiet>
+          <Suspense fallback={null}>
+            <ThirdTime />
+          </Suspense>
+        </ScreenGuard>
+      )}
       {openSettings && (
         <LateSheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>
           <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
