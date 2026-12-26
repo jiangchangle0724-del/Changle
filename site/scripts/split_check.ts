@@ -483,11 +483,23 @@ async function noteOf(page: Page) {
   await closed(page);
   return note;
 }
-/** A ledger just started comes up with its invitation open: closed, for what comes next. */
-const pastInvite = async (page: Page) => {
+/**
+ * On a ledger just started the phone asks by itself whether to bring over what an earlier one has left (Import.tsx): put
+ * away, for what comes next. (A dot on 导入账单 says there is something; with no signal it doesn't come up.)
+ */
+const notNow = async (page: Page) => {
+  if (!(await page.locator(".split-import-icon > i").count())) return;
+  const sheet = page.locator("dialog[open]", { has: page.locator(".split-carry") });
+  if (!(await sheet.waitFor({ timeout: 10_000 }).then(() => true, () => false))) return;
+  await sheet.locator(".ui-sheet-footer .ui-button-quiet").click();
+  await closed(page);
+};
+/** A ledger just started comes up with its invitation open: closed, for what comes next (`came`: which is the sheet that then comes up by itself). */
+const pastInvite = async (page: Page, came = false) => {
   await page.locator("dialog[open] .split-invite-all").waitFor();
   await page.keyboard.press("Escape");
   await closed(page);
+  if (!came) await notNow(page);
 };
 const key = (page: Page, d: string) => (d === "+" ? page.locator(".split-key.is-plus") : page.locator(".split-key", { hasText: new RegExp(`^${d === "." ? "\\." : d}$`) })).click();
 const type = async (page: Page, digits: string) => {
@@ -1627,17 +1639,6 @@ const nameMe = async (sheet: Locator, name: string) => {
   if (!(await field.count())) await sheet.locator(".split-party-me button").click();
   await field.fill(name);
 };
-/**
- * On a ledger just started the phone asks by itself whether to bring over what an earlier one has left (Import.tsx): put
- * away, for what comes next. (A dot on 导入账单 says there is something; with no signal it doesn't come up.)
- */
-const notNow = async (page: Page) => {
-  if (!(await page.locator(".split-import-icon > i").count())) return;
-  const sheet = page.locator("dialog[open]", { has: page.locator(".split-carry") });
-  if (!(await sheet.waitFor({ timeout: 10_000 }).then(() => true, () => false))) return;
-  await sheet.locator(".ui-sheet-footer .ui-button-quiet").click();
-  await closed(page);
-};
 /** `came`: that sheet is what is looked at next. */
 const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"], came = false) => {
   await button(page, "start").click();
@@ -1649,9 +1650,8 @@ const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"],
     await sheet.getByRole("button", { name: t("add"), exact: true }).click();
   }
   await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
-  await pastInvite(page);
+  await pastInvite(page, came);
   await button(page, "addExpense").waitFor();
-  if (!came) await notNow(page);
 };
 /** 两清's list, on a phone signed in; `signed` false: on one that isn't */
 const open = async (ctx: BrowserContext, signalMayGo?: boolean, signed = true) => {
