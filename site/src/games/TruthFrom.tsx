@@ -111,15 +111,20 @@ export function TruthFromLine({ from, lang, kind }: { from: From; lang: Lang; ki
         <span className="ui-visually-hidden">{kind}</span>
         {/* (what it's called only where all of it fits: it wraps out of sight) */}
         <span className="td-from-one">
-          <img src={flagArt(from.flag)} alt="" decoding="async" draggable={false} />
-          <b>{from.place[lang]}</b>
-          <More aria-hidden="true" />
-          <span>{from.name[lang]}</span>
+          <span>
+            <img src={flagArt(from.flag)} alt="" decoding="async" draggable={false} />
+            <b>{from.place[lang]}</b>
+            <More aria-hidden="true" />
+          </span>
+          <em>{from.name[lang]}</em>
         </span>
       </button>
       {open && (
         <p className="td-from-more" onClick={() => setOpen(false)}>
-          <b>{from.name[lang]}</b> {from.why[lang]}
+          <b>
+            {from.place[lang]} · {from.name[lang]}
+          </b>
+          {from.why[lang]}
         </p>
       )}
     </>

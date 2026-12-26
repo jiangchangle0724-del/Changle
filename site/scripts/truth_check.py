@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [feasts] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [world] [feasts] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -11,7 +11,8 @@ really sit, coming, leaving and renamed mid-game; online, everyone at the bottom
 put on in the lobby, the host putting the whole table where it really sits, and a card saying who is on the left; whoever
 shows a 公仔 of their own there as it, on every screen and in the picture their friends get; whoever is picked can pick, whatever
 their phone goes through, or the host for them; the card on the big screen; how often each was picked, on their seat, and the
-finale the host ends it with (结算), on every screen at once, then on with the game or from nought; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+finale the host ends it with (结算), on every screen at once, then on with the game or from nought; cards from around the world with
+their flag, country and custom, on phones, the big screen and the scoreboard; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -24,7 +25,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "feasts", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "world", "feasts", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -1441,8 +1442,14 @@ def cards(browser):
             ctx, pg = phone(browser, lang, w, h)
             open_single(pg)
             ready(pg)
-            spin(pg)
-            pick(pg, "truth")
+            # (an everyday card to put them all on: the first of a pile comes from somewhere)
+            for _ in range(4):
+                spin(pg)
+                pick(pg, "truth")
+                if not pg.locator(".td-airmail").count():
+                    break
+                dock(pg).last.click()
+                pg.wait_for_timeout(700)
             r = pg.evaluate(EVERY, lang)
             sizes = sorted(x["size"] for x in r)
             cut = [x["bad"] for x in r if x["bad"]]
@@ -1451,6 +1458,169 @@ def cards(browser):
             ok(not over, f"{lang} {w}x{h}: every one inside its card {over[:3]}")
             ok(sizes[0] >= 14, f"{lang} {w}x{h}: set from {sizes[0]:.0f} to {sizes[-1]:.0f}px, half at {sizes[len(sizes) // 2]:.0f} or more")
             ctx.close()
+
+
+# ---------- from around the world ----------
+# the longest of each sort of world card in this language: a question, a dare with everything under it, one with less, one with nothing
+LONGEST = """async (lang) => {
+  const { WORLD } = await import('/src/data/truthFestive.ts');
+  const { saysNo } = await import('/src/data/truthDare.ts');
+  const { durationOf } = await import('/src/lib/duration.ts');
+  const best = {};
+  for (const kind of ['truth', 'dare']) for (const card of WORLD[kind]) {
+    const sort = kind === 'truth' ? kind : [/左边|右边|对面|旁边/.test(card.zh) && 'whom', saysNo(card.zh) && 'note', durationOf(card) && 'fuse'].filter(Boolean).join('+') || 'bare';
+    const long = card[lang].length + card.from.why[lang].length;
+    if (!best[sort] || long > best[sort].long) best[sort] = { long, kind, card };
+  }
+  return best;
+}"""
+FROM = """() => {
+  const face = document.querySelector('.td-face'), block = face?.querySelector('.td-from'), line = face?.querySelector('.td-from-line'), at = block ?? line;
+  if (!at) return null;
+  const flag = at.querySelector('img');
+  return { folded: !!line, place: at.querySelector('b').textContent, why: block?.querySelector('.td-from-why').textContent ?? null, flag: flag.complete && flag.naturalWidth > 0, stripes: !!face.querySelector('.td-airmail'),
+           size: parseFloat(getComputedStyle(face.querySelector('.prompt-text')).fontSize), small: block ? parseFloat(getComputedStyle(block.querySelector('.td-from-why')).fontSize) : 99 };
+}"""
+
+
+def saved_card(kind, card):
+    """A one-phone game with this card on the table, as the phone keeps it (Resume.tsx)."""
+    data = {"heat": card["heat"], "phase": "card", "kind": kind, "prompt": card, "chosen": 1, "last": "p1", "picked": {"p1": 1}}
+    return {"changle.game.truth": json.dumps({"v": 1, "at": int(time.time() * 1000), "table": "|".join(f"{p['id']}:{p['name']}" for p in PLAYERS), "dots": {}, "data": data}),
+            "changle.truth.seats.v1": json.dumps({"order": [p["id"] for p in PLAYERS], "at": int(time.time() * 1000)}), "changle.truth.grown": "1"}
+
+
+def world(browser):
+    """Cards from around the world: the flag, the country and the custom over the words, on phones, the big screen and the scoreboard."""
+    for lang in ("zh", "en"):
+        ctx, pg = phone(browser, lang)
+        open_single(pg)
+        got, flown = [], set()
+        for i in range(8):
+            kind = "truth" if i % 2 else "dare"
+            spin(pg)
+            pick(pg, kind)
+            pg.wait_for_timeout(700)
+            f = pg.evaluate(FROM)
+            ok(bool(f) == bool(pg.locator(".td-airmail").count()), f"{lang}: stripes round a card from elsewhere, and no other")
+            got.append((kind, bool(f)))
+            if f:
+                flown.add(f["place"])
+                ok(f["flag"] and f["place"] and f["why"] and not f["folded"], f"{lang} {kind}: {f['place']}, its flag and what people do there ({f['why'][:24]})")
+            fits(pg, f"{lang}, card {i + 1}")
+            if i == 0:
+                shot(pg, f"world-{lang}")
+            # (the last one from elsewhere: after a reload the clock is today's again, and today may be a feast)
+            if i == 6:
+                before = (card_text(pg), f["place"])
+                pg.reload(wait_until="networkidle")
+                pg.get_by_role("button", name=re.compile("继续|Pick it up")).first.click()
+                pg.wait_for_selector(".td-cardbox", timeout=20000)
+                pg.wait_for_timeout(500)
+                ok((card_text(pg), (pg.evaluate(FROM) or {}).get("place")) == before, f"{lang}: picked up again, the same card from the same place")
+            dock(pg).last.click()
+            pg.wait_for_timeout(700)
+        ok([x for k, x in got if k == "truth"] == [True, False, False, True] and [x for k, x in got if k == "dare"] == [True, False, False, True], f"{lang}: the first truth and the first dare, then one in three ({got})")
+        # and where they've been, on the scoreboard
+        pg.locator(".td-end").click()
+        T.until(lambda: pg.locator(".tf-over").count(), 6000)
+        for _ in range(16):
+            if pg.locator(".tf-board").count():
+                break
+            pg.mouse.click(195, 420)
+            pg.wait_for_timeout(500)
+        ok(str(len(flown)) in pg.locator(".td-been").inner_text() and pg.locator(".td-been img").count() == len(flown), f"{lang}: the scoreboard says {len(flown)} ({pg.locator('.td-been').inner_text()!r})")
+        shot(pg, f"world-{lang}-board")
+        ok(not pg._errs, f"{lang}: no page errors {pg._errs[:3]}")
+        ctx.close()
+    # the longest there are, where there's least room
+    for lang in ("zh", "en"):
+        for w, h in ((390, 664), (360, 560), (320, 480), (667, 331)):
+            folds = 0
+            ctx, pg = phone(browser, lang, w, h)
+            pg.goto(BASE, wait_until="networkidle")
+            worst = pg.evaluate(LONGEST, lang)
+            ctx.close()
+            for sort, x in worst.items():
+                ctx, pg = phone(browser, lang, w, h, storage=saved_card(x["kind"], x["card"]))
+                pg.goto(f"{BASE}/g/truth-or-dare/play", wait_until="networkidle")
+                pg.get_by_role("button", name=re.compile("继续|Pick it up")).first.click()
+                pg.wait_for_selector(".td-cardbox", timeout=20000)
+                pg.wait_for_timeout(900)
+                at, f = f"{lang} {w}x{h}, {x['card']['from']['name'][lang]} ({sort})", pg.evaluate(FROM)
+                ok(f and f["flag"] and f["place"] == x["card"]["from"]["place"][lang] and f["size"] >= 12 and f["small"] >= 12, f"{at}: {f}")
+                fits(pg, at)
+                if f["folded"]:
+                    folds += 1
+                    line = pg.locator(".td-from-line")
+                    line.click()
+                    more = pg.locator(".td-from-more")
+                    ok(x["card"]["from"]["why"][lang] in more.inner_text() and line.get_attribute("aria-expanded") == "true"
+                       and more.evaluate("e => { const r = e.getBoundingClientRect(), c = e.closest('.td-face').getBoundingClientRect(); return e.scrollWidth <= e.clientWidth + 1 && r.bottom <= c.bottom && r.right <= c.right; }"), f"{at}: what they do there is a tap away, all of it")
+                    line.click()
+                    ok(more.count() == 0, f"{at}: and away again")
+                shot(pg, f"world-{lang}-{w}x{h}-{sort}")
+                ok(not pg._errs, f"{at}: no page errors {pg._errs[:2]}")
+                ctx.close()
+            ok(folds < len(worst) if w >= 360 else True, f"{lang} {w}x{h}: {folds} of {len(worst)} of the longest have the country in the card's head")
+    # online: every phone and the big screen, and a whisper's country is as secret as the whisper
+    host, guests, code = T.seat_table(browser, ["小明", "Ann", "Ben"])
+    everyone = [host] + guests
+    tv = browser.new_context(viewport={"width": 1600, "height": 900}).new_page()
+    tv._errs = []
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
+    T.start_game(host, everyone, "truth")
+    for x in everyone + [tv]:
+        ready(x)
+    by = {T.me(x): x for x in everyone}
+
+    def turn(kind):
+        spinner = by[T.view(host)["spinner"]]
+        T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+        TD.spin(spinner)
+        T.until(lambda: T.view(host)["phase"] == "choose", 20000)
+        up = by[T.view(host)["chosen"]]
+        T.until(lambda: TD.may_pick(up), 20000)
+        dock(up).nth(0).click() if kind == "secret" else pick(up, kind)
+        T.until(lambda: T.view(host)["phase"] == "card", 6000)
+        up.wait_for_timeout(1500)
+        return up
+
+    seen = False
+    for _ in range(5):
+        up = turn("truth")
+        seen = bool(up.evaluate(FROM))
+        if seen:
+            others = [x.evaluate(FROM) for x in everyone]
+            ok(all(o and o["place"] and o["flag"] for o in others), f"online: every phone says where it's from ({[o and o['place'] for o in others]})")
+            t = tv.evaluate(FROM)
+            ok(bool(t) and t["flag"] and not t["folded"] and tv.locator(".tvtd-word .td-from-name small").count() == 1, f"and the big screen, the country in both languages ({t})")
+            shot(tv, "world-tv")
+        dock(up).last.click()
+        T.until(lambda: T.view(host)["phase"] == "spin", 9000)
+        host.wait_for_timeout(500)
+        if seen:
+            break
+    ok(seen, "one came up within five")
+    seen = False
+    for _ in range(6):
+        up = turn("secret")
+        seen = up.locator(".td-hush-words .td-from").count() == 1
+        if seen:
+            rest = [x for x in everyone if x is not up] + [tv]
+            ok(not any(x.locator(".td-from, .td-from-line, .td-airmail").count() for x in rest) and not up.locator(".td-airmail").count() and not any((T.view(x) or {}).get("from") for x in everyone if x is not up), "a whisper from elsewhere: nobody else hears where from")
+            held = hold_to_read(up, "world-whisper")
+            ok(len(held) > 4, f"held, it reads ({held[:16]})")
+            break
+        dock(up).first.click()  # (the penalty: on to the next)
+        T.until(lambda: T.view(host)["phase"] == "spin", 9000)
+        T.clear_stamps(everyone)
+    ok(seen, "a whisper from elsewhere came up within six")
+    for x in everyone + [tv]:
+        errs = [e for e in getattr(x, "_errs", []) if "Content Security" not in e]
+        ok(not errs, f"online: no page errors {errs[:2]}")
+        x.context.close()
 
 
 # ---------- Christmas, New Year's, Lunar New Year ----------
@@ -1803,6 +1973,8 @@ if __name__ == "__main__":
             english(browser)
         if "cards" in ONLY:
             cards(browser)
+        if "world" in ONLY:
+            world(browser)
         if "feasts" in ONLY:
             feasts(browser)
         if "pictures" in ONLY:

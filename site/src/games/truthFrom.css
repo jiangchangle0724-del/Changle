@@ -191,10 +191,16 @@
 .td-from-one {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 0 6px;
   height: 26px;
   overflow: hidden;
+}
+.td-from-one > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 .td-from-line img {
   flex: none;
@@ -204,10 +210,14 @@
   border-radius: 50%;
 }
 .td-from-line b {
+  overflow: hidden;
   font-weight: 900;
+  line-height: 26px;
+  text-overflow: ellipsis;
 }
-.td-from-line :is(b, .td-from-one > span) {
+.td-from-line em {
   flex: none;
+  font-style: normal;
   line-height: 26px;
 }
 .td-from-line svg {
@@ -215,6 +225,11 @@
   width: 1.1em;
   height: 1.1em;
   stroke-width: 2.6;
+}
+@container td-card (max-width: 290px) {
+  .td-from-line {
+    font-size: var(--text-sm);
+  }
 }
 /* (the two buttons beside it are their pictures only: they have their names for whoever is read to) */
 .td-face-top:has(.td-from-line) .td-swap {
@@ -245,6 +260,11 @@
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.45;
+  white-space: normal;
+}
+.td-from-more b {
+  display: block;
+  font-weight: 900;
 }
 
 /* as the card lands: stuck on, and then the postmark (with truthSfx.stamped) */
