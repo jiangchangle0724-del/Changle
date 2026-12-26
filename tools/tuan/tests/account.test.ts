@@ -125,7 +125,8 @@ describe("你的单，只认你的账号 (T174)", () => {
   };
   const see = (code: string, account?: string) => call<OrderPage>("GET", `/orders/${code}`, { tail, account });
   /** Everything a request about it can say, looked through for whose it is. */
-  const theirs = (said: unknown) => ["王小美", "xiaomei_w", "Kingsway", "0420", "你好，我姓王"].filter((word) => JSON.stringify(said).includes(word));
+  // (the note whole: "0420" alone turns up in a time of day by itself, 1798298104203, about once in a thousand runs)
+  const theirs = (said: unknown) => ["王小美", "xiaomei_w", "Kingsway", "门禁 0420", "你好，我姓王"].filter((word) => JSON.stringify(said).includes(word));
 
   it("the account it was placed from sees all of it; its code and four digits, where it stands", async () => {
     worker = await fresh();
