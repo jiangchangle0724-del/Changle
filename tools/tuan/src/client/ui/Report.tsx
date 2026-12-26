@@ -12,7 +12,7 @@ import { averageOf, changeOf, goodsCsv, periodsCsv, type ReportBy, type ReportPe
 import { vancouverClock } from "../../engine/time";
 import { UNITS, type KeptSource, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
-import { amountOf, t, unitName, type Key } from "../i18n";
+import { amountOf, getLang, minuteText, t, unitName, type Key } from "../i18n";
 import { saveCsv } from "../save";
 import { money, Skeleton, Toast, useLang, useTitle } from "./common";
 import { floorWord, timesText, timesWord } from "./Desk";
@@ -299,7 +299,7 @@ function Hours({ hours }: { hours: number[] }) {
   const top = Math.max(...shown.map((one) => one.n));
   const runs = shown.slice(0, -2).map((_, at) => shown[at].n + shown[at + 1].n + shown[at + 2].n);
   const peak = runs.length ? runs.indexOf(Math.max(...runs)) : 0;
-  const clock = (hour: number) => `${String(hour % 24).padStart(2, "0")}:00`;
+  const clock = (hour: number) => minuteText(hour * 60);
   return (
     <section class="panel">
       <h2 class="panel-title">{t("reportFloorWhen")}</h2>
@@ -308,7 +308,7 @@ function Hours({ hours }: { hours: number[] }) {
         {shown.map(({ hour, n }, at) => (
           <li key={hour} data-peak={at >= peak && at < peak + 3 ? "" : undefined} style={{ "--h": n / top }}>
             <span class="rep-hour" />
-            <span>{at % 2 ? "" : hour}</span>
+            <span>{at % 2 ? "" : getLang() === "en" ? hour % 12 || 12 : hour}</span>
           </li>
         ))}
       </ol>

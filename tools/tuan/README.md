@@ -649,6 +649,11 @@ one, and placing an order takes about seven.
 Vancouver time is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026.
 `src/engine/time.ts` has the offset once (the same rule as 约时间).
 
+A time of day is written as each language does (T186): "20:00" in Chinese, "8 pm" and "2–4:30 pm" in English, on the pages,
+in mail and on a phone's notifications. The engine asks which (`clockOf(ms, lang)`, `spanOf`, in `src/engine/slots.ts`); a page
+uses `clockText`, `clockSpan` and `minuteText` from `src/client/i18n.ts`, which know the reader's language and never let a line
+end between "8" and "pm". A clock's own face keeps its minutes ("8:00 pm"); an exported file has 24 hours in both.
+
 ## Run it
 
 Node 22.
@@ -1891,7 +1896,8 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   name, knows the menu's own title and its parts (热菜, Soups), and leaves out the numbers that only count. Where there
   aren't as many prices as names it can't tell which is missing, so none is used and the sheet says so: a price short
   would otherwise put every other one on the wrong dish.
-- **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name, when it closes (the next
+- **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name (on a line of its own, or in the
+  brackets most lists start with: `【周末家常菜】周六自提`), when it closes (the next
   such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it
   costs, area by area where the list says so. A home kitchen's street and number goes where only confirmed customers
   read it (门牌, T111), not on the public page. A page that has places already is offered them unticked.
@@ -2467,8 +2473,10 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   film a piece at a time, which plain files can't answer, so those addresses go to the Worker
   (`run_worker_first`), which answers the piece asked for (`src/server/media.ts`: 206, a year in the
   phone's cache); the service worker leaves them alone. To change a film: film it again, then
-  `ffmpeg -i <film> -vf scale=720:1280,format=yuv420p -c:v libx264 -profile:v main -level 3.1 -preset veryfast -crf 25 -movflags +faststart -c:a aac -b:a 96k <name>.mp4`
-  and take its first picture from a frame that shows the tool.
+  `npm run demo -- small` (demo/README.md) makes the page's copies and the picture each shows until it's played.
+- **A post it made** (T185): under the films, the example kitchen's own nine pictures from 发朋友圈, in one
+  (`media/post-*.jpg`, fetched once it's near), with its code to scan. What comes with a shop starts with the five things
+  everybody asks about; the rest is behind 还有 6 样.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
 - **发给开店的朋友** (T180, `ui/SellShare.tsx`, `openFlyer` in `ui/flyers.ts`): both pages for merchants, this one and the halls',

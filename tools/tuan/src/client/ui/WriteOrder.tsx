@@ -11,12 +11,11 @@ import { priceAt } from "../../engine/sale";
 import { asCompared } from "../../engine/text";
 import { vancouverDay } from "../../engine/time";
 import { fullName, type Item, type OfferBook } from "../../engine/types";
-import { clockOf } from "../../engine/slots";
 import { writeDays, writeOrder, type WriteInput, type Written } from "../../engine/write";
 import { plainOf, useAlike } from "../alike";
 import { ApiFail, getWritable, newKey, photoUrl, writeOrderDown } from "../api";
 import { cents } from "../cents";
-import { amountOf, said, slotDayWords, t, type Key } from "../i18n";
+import { amountOf, clockSpan, type Key, said, slotDayWords, t } from "../i18n";
 import { IconBack, IconNext, IconPlus, IconSearch, IconTalk, money, priceText, qtyText, Sheet, Skeleton, Stepper } from "./common";
 import { DealLines } from "./Deals";
 import { tick as felt } from "./haptic";
@@ -310,7 +309,7 @@ export function WriteForm({ title, books, book, now, start = BLANK, word, above,
                       <optgroup key={day} label={`${date} ${top}`}>
                         {slots.map((slot) => (
                           <option key={slot.at} value={slot.at}>
-                            {`${top} ${clockOf(slot.at)}–${clockOf(slot.end)}`}
+                            {`${top} ${clockSpan(slot.at, slot.end)}`}
                           </option>
                         ))}
                       </optgroup>

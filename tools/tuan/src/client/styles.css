@@ -2228,6 +2228,7 @@ a.shop-name {
 }
 .step {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: var(--tap-crowded);
   height: var(--tap-crowded);
@@ -11218,6 +11219,42 @@ html[data-step="back"]::view-transition-new(apply-step) {
   text-align: center;
   text-wrap: balance;
 }
+/* a post it made: whose it is, what they say, and its nine pictures, as a friend sees them */
+.sell-post {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-self: center;
+  width: min(100%, 420px);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+}
+.sell-post-who {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-field);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.sell-post figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.sell-post img {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-small);
+}
 /* the three steps, a line joining each number to the next */
 .sell-steps {
   display: flex;
@@ -11287,6 +11324,25 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .sell-gets li:last-child {
   border-bottom: 0;
+}
+.sell-more {
+  text-align: center;
+}
+.sell-more .sell-gets {
+  margin-top: var(--space-3);
+  text-align: start;
+}
+.sell-more summary {
+  list-style: none;
+}
+.sell-more summary::-webkit-details-marker {
+  display: none;
+}
+.sell-more summary svg {
+  transform: rotate(90deg);
+}
+.sell-more[open] summary {
+  display: none;
 }
 .sell-ico {
   display: grid;
@@ -13198,7 +13254,7 @@ article[data-decided] {
 .book-long .stepper {
   flex: 0 0 auto;
   justify-content: space-between;
-  width: 11.5rem;
+  min-width: 11.5rem;
 }
 .book-long .step {
   width: var(--tap-crowded);
@@ -13209,7 +13265,7 @@ article[data-decided] {
 }
 @media (max-width: 359px) {
   .book-long .stepper {
-    width: 10.25rem;
+    min-width: 10.25rem;
   }
 }
 .book-part {
@@ -19391,6 +19447,13 @@ div:has(> .gift-stage) + .gift-hint {
     min-width: 16rem;
   }
   .page-room.sell:not(.hall) > .sell-hero + .sell-block {
+    grid-column: 2;
+  }
+  /* (the film, and the post it ends with beside it) */
+  .page-room.sell:not(.hall) > .sell-hero + .sell-block + .sell-block {
+    grid-column: 1;
+  }
+  .page-room.sell:not(.hall) > .sell-hero + .sell-block + .sell-block + .sell-block {
     grid-column: 2;
   }
   .page-room .sell-steps {

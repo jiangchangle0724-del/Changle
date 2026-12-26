@@ -59,7 +59,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(216);
       // its ticket: when and where over the tear, the code under it
       await expect(page.locator(".ticket-foot")).toContainText(code);
-      await expect(page.locator(".order-time")).toHaveText("11:00–11:30");
+      await expect(page.locator(".order-time")).toHaveText(zh ? "11:00–11:30" : "11–11:30 am");
       await above(page.getByText(/Blue gate/), qr);
       await above(page.locator(".order-time"), qr);
       await above(qr, page.locator(".pay-how"));
@@ -70,7 +70,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
         const state = ready ? (zh ? "可以取货了" : "Ready for pickup") : (zh ? "已确认，等到货" : "Confirmed. Waiting for items");
         await page.goto("/tuan/me");
         await expect(page.locator(".mine-ticket .chip")).toHaveText(state);
-        await expect(page.locator(".mine-ticket")).toContainText("11:00–11:30 · Star");
+        await expect(page.locator(".mine-ticket")).toContainText(zh ? "11:00–11:30 · Star" : "11–11:30 am · Star");
         await fitsExactly(page);
         await page.locator(".mine-ticket").click();
         await expect(page.locator(".stage-title")).toHaveText(state);

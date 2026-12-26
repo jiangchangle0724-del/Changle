@@ -229,6 +229,8 @@ export function Payments({ slug }: { slug: string }) {
   }
 
   const counts = found && {
+    // (marked here a moment ago: what it was all for)
+    done: new Set(found.flatMap((one) => one.matches.flatMap((m) => (m.code && marked.has(m.code) ? [m.code] : [])))).size,
     sure: found.filter((one) => one.matches.some(m => isSure(m) && chosen.has(m.code))).length,
     look: found.filter((one) => one.matches.some((m) => m.kind === "look")).length,
     none: found.filter((one) => one.matches.every((m) => m.kind === "none")).length,
@@ -313,6 +315,7 @@ export function Payments({ slug }: { slug: string }) {
               ) : (
                 <>
                   <p class="pay-counts">
+                    {counts.done > 0 && <span class="chip chip-good">{t("reconCountDone", { n: counts.done })}</span>}
                     {counts.sure > 0 && <span class="chip chip-good">{t("reconCountSure", { n: counts.sure })}</span>}
                     {counts.look > 0 && <span class="chip chip-new">{t("reconCountLook", { n: counts.look })}</span>}
                     {counts.none > 0 && <span class="chip">{t("reconCountNone", { n: counts.none })}</span>}
