@@ -37,7 +37,8 @@ at once, about half an hour (`.github/workflows/autopilot.yml`; on a computer wi
 games alone takes that long).
 
 `film.mjs` breaks nothing and judges nothing: it is for whoever looks (`local-shots/film/`, one sheet a game). Changed
-a game's screens? Film it before and after.
+a game's screens? Film it before and after. A sheet holds eighteen screens; `FROM=18` plays on past those and shows the
+next ones.
 
 `tables.mjs` leaves a picture of the big screen and of the host's phone
 for each game in `local-shots/autopilot/`: look at them, the script can't. Seven pages with 3D in them on a machine
