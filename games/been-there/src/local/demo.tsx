@@ -24,6 +24,11 @@ import { onServer, setConn, update } from "../client/store";
 import { disableWeather } from "../client/weather";
 import { App } from "../client/ui/App";
 import { setReduced, toggleMute } from "../client/ui/Settings";
+import { keepStill } from "../../../../site/src/lib/still";
+
+// As a room's page has it (client/main.tsx): a double tap never zooms, and what is pinned to an iPhone's screen stays put.
+document.documentElement.addEventListener("click", () => {});
+keepStill();
 
 /** The game being played, or just over; and the start page as it was last left. */
 const GAME = "bt.demo.room";

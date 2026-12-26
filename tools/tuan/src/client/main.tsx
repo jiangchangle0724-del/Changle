@@ -30,17 +30,15 @@ import { track } from "./track";
 import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
 import { bookPages, checkoutPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyParty, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, partyPages, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
-import { startApp } from "./ui/install";
+import { holdStill, startApp } from "./ui/install";
 import { stopLooking } from "./look";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
-import { keepStill } from "../../../../site/src/lib/still";
 
 // 示例店的商家后台 (T72): back on a buyer's page (or brought back to one), this tab's back office is its own again
 stopLooking();
 addEventListener("pageshow", stopLooking);
 
-// (an iPhone draws whatever is pinned to the screen too high once a keyboard has gone: here the bar stays at its foot)
-keepStill();
+holdStill();
 // On a phone's home screen, as an app: its service worker, and the browser's offer to install it (ui/install.tsx)
 startApp();
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every

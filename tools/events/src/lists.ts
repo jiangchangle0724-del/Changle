@@ -208,7 +208,7 @@ const CITIES: SourceDef[] = [
     placeOf: (tags) => {
       if (/\bcivic plaza\b/i.test(tags)) return { name: "Surrey Civic Plaza", address: "13450 104 Avenue", city: "Surrey", postalCode: "V3T 1V8" };
       const centre = /\b(whalley and city centre|guildford|fleetwood|newton|cloverdale|south surrey)\b/i.exec(tags);
-      return { name: centre ? centre[1] : null, city: "Surrey" };
+      return { name: centre ? centre[1] : /\bsurrey civic theatres\b/i.test(tags) ? "Surrey Civic Theatres" : null, city: "Surrey" };
     },
     recipe: {
       each: '<div class="events events__item',

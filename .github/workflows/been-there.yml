@@ -84,20 +84,29 @@ jobs:
           fi
           echo "phones=$phones" >> "$GITHUB_OUTPUT"
 
-  # Real phones in browsers, six parts at once. If the check above went wrong, they run.
+  # Real phones in browsers, eight parts at once. If the check above went wrong, they run.
   phones:
     needs: changes
     if: ${{ !github.event.repository.private && (!cancelled() && needs.changes.outputs.phones != 'false') }}
-    name: phones (${{ matrix.browser }} ${{ matrix.part }}/3)
+    name: phones (${{ matrix.browser }} ${{ matrix.part }}/${{ matrix.of }})
     runs-on: ubuntu-latest
     # (a part takes some 13 minutes: the 3D table is drawn in software here. Shared out test by test,
-    # `--fully-parallel`: by file, every 3D test was in the same part, and it ran past half an hour.)
+    # `--fully-parallel`: by file, every 3D test was in the same part, and it ran past half an hour.
+    # The parts are cut by how many tests there are, in the files' order, and the 3D ones are the last: with three
+    # parts Chrome's third had thirty of them and ran past half an hour again (2026-12-26), so Chrome has five.)
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
-        part: [1, 2, 3]
+        include:
+          - { browser: chromium, part: 1, of: 5 }
+          - { browser: chromium, part: 2, of: 5 }
+          - { browser: chromium, part: 3, of: 5 }
+          - { browser: chromium, part: 4, of: 5 }
+          - { browser: chromium, part: 5, of: 5 }
+          - { browser: webkit, part: 1, of: 3 }
+          - { browser: webkit, part: 2, of: 3 }
+          - { browser: webkit, part: 3, of: 3 }
     defaults:
       run:
         working-directory: games/been-there
@@ -131,7 +140,7 @@ jobs:
           ls ~/apt-archives/*.deb 2>/dev/null | wc -l | xargs echo "packages kept from an earlier run:"
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
-      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.part }}/3 --fully-parallel
+      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.part }}/${{ matrix.of }} --fully-parallel
         env:
           CI: "1"
       - uses: actions/upload-artifact@v6

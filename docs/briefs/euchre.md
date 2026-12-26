@@ -63,6 +63,7 @@
 
 ## 最近的改动
 
+- 2026-12-26（流程 · muse 每日建议）：手机上左右两家名字长的时候，名牌从屏幕边往里长，不再有一截在屏幕外（`Seat.tsx` 的 `Tag`、`.eu-tag-side`）
 - 2026-12-22 整个重做：新牌桌、新电脑玩家、悄悄话、战报（见「记录」）
 - 2026-11-01 Custom penalty: no game line or button tells anyone to drink
 - 2026-11-01 Euchre online: a phone that drops on its turn gets the computer after 15 s, not 75

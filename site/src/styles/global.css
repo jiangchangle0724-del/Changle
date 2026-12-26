@@ -865,3 +865,9 @@ canvas:is([class$="-confetti"], [class$="-paper"], [class$="-bits"]):not([width]
     -webkit-touch-callout: default;
   }
 }
+
+/* index.html answers every address without a page of its own too: the home page's first picture isn't for those, not even for the moment
+   until the script under it takes it away (on a phone's data the page comes in pieces) */
+[data-away] .shell-front {
+  display: none;
+}

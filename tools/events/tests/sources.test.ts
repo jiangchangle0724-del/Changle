@@ -136,6 +136,15 @@ describe("Showpass: what anyone can go to", () => {
     ]);
   });
 
+  it("a game listed by its visitor only gets the home side's name (the Langley Rivermen's \"vs. Chilliwack Chiefs\", 8 January 2027)", async () => {
+    const page = JSON.parse(showpassEvents) as { results: { name: string; venue: { name: string } }[] };
+    const game = page.results.find((r) => r.name === "Vancouver Giants vs. Regina Pats")!;
+    [game.name, game.venue.name] = ["vs. Chilliwack Chiefs", "Langley Rivermen"];
+    const { events } = await dates.parse(JSON.stringify(page), 0, w);
+    expect(titles(events)).toContain("Langley Rivermen vs. Chilliwack Chiefs");
+    expect(titles(events)).toContain("Richmond Sockeyes v. Delta Ice Hawks");
+  });
+
   it("keeps the seasons: the Christmas Market, VanDusen's lights; not a season pass or a club's membership", async () => {
     const { events, more } = await seasons.parse(showpassDiscovery, 0, w);
     expect(more).toBe(true);

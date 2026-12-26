@@ -38,8 +38,7 @@ import { knows, ownWords, t, type Key } from "./i18n";
 import "./oops";
 import "./saying";
 import { TopBar, useLang } from "./ui/common";
-import { startApp } from "./ui/install";
-import { keepStill } from "../../../../site/src/lib/still";
+import { holdStill, startApp } from "./ui/install";
 import { enterLook, lookAgainAt, lookingAt, stopLooking } from "./look";
 import { LookBar } from "./ui/LookBar";
 import { Frame, useWide } from "./ui/Frame";
@@ -285,8 +284,7 @@ addEventListener("storage", event => {
 startApp(true);
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 document.documentElement.addEventListener("click", () => {});
-// (an iPhone draws whatever is pinned to the screen too high once a keyboard has gone: here the bar stays at its foot)
-keepStill();
+holdStill();
 document.addEventListener("click", event => {
   const summary = event.target instanceof Element ? event.target.closest("summary") : null;
   const fold = summary?.parentElement;

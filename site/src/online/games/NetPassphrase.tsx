@@ -179,7 +179,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
   return (
     <NetFrame {...frame}>
       <canvas ref={paper} className="psp-confetti" aria-hidden="true" />
-      <Score zh={zh} waiting={v.waiting} first={v.first} turn={over ? null : v.team} names={over ? undefined : { red: callerOf("red"), blue: v.coop ? undefined : callerOf("blue") }} />
+      <Score zh={zh} waiting={v.waiting} first={v.first} turn={over ? null : v.team} names={over ? undefined : { red: callerOf("red"), blue: v.coop ? undefined : callerOf("blue") }} mine={watching || both ? null : mine} />
       <Board
         words={v.words}
         shown={v.shown}

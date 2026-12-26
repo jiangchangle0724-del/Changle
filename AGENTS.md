@@ -21,9 +21,6 @@ the commands and the settings.
   every merge as before. Is it private? `gh api repos/jiangchangle0724-del/changle --jq .private`
 * Once CI is green, merge the PR yourself and tell Steve what went live. Merging into `main` deploys
   (Cloudflare builds each part from GitHub, the rooms server too).
-* Steve plays with friends on the evening of December 25, 2026. Updates may go on all the same (Steve, 15:55 that
-  day: "可以更新没问题"; it was no merging from 17:00). Until 03:00 on the 26th (UTC-7) keep them small, try them at a
-  table of ten first, and look at changle.ca after each one. What nobody sees before December 30 waits for the morning.
 * Ask Steve (the owner) first only for: anything that costs money, deletes data, changes Cloudflare
   or GitHub settings or keys, or makes the repository public or private.
 * No keys, secrets or tokens in code, commits, chat or screenshots. They live only in Cloudflare.
