@@ -9,6 +9,8 @@ export const LINES = {
   n5: ["五！", "Five!", "count"], n4: ["四！", "Four!", "count"], n3: ["三！", "Three!", "count"], n2: ["二！", "Two!", "count"], n1: ["一！", "One!", "count"],
   go: ["开炉！", "Light it up!", "wild"],
   thirty: ["还有三十秒！", "Thirty seconds left!", "up"], ten: ["最后十秒！", "Ten seconds!", "wild"], time: ["时间到！", "Time's up!", "wild"],
+  op0: ["今晚的对手，是学徒！", "Tonight, you face the apprentice!", "up"], op1: ["今晚的对手，是师傅！", "Tonight, you face the smith!", "up"], op2: ["今晚的对手，是宗师！小心了！", "Tonight, you face the master! Good luck!", "wild"],
+  big: ["八对八！全场开炉！", "Eight against eight! Light them all up!", "wild"], join: ["又来一个炉口！", "Another spout is in!", "up"], full: ["人齐了！", "Everyone's here!", "wild"], away: ["有人掉线了，徒弟先顶上！", "Someone dropped out. The house will fill in!", "up"],
   // one sentence for each way to play
   inDuel: ["抢天地！把圆的、方的，都撞进对面的炉子！", "Heaven and Earth! Knock them both into the other fire!", "calm"],
   inMill: ["推磨！一块大磨盘，推进对面的炉子就赢！", "The Millstone! One big stone. Push it into their fire!", "calm"],
@@ -20,6 +22,7 @@ export const LINES = {
   s2: ["连进两个！", "Two in a row!", "up"], s3: ["连进三个！拦不住了！", "Three straight! Unstoppable!", "wild"], s4: ["四个了！给对面留条活路吧！", "Four! Have some mercy!", "wild"], s5: ["封神了！封神了！", "Legendary! Absolutely legendary!", "wild"],
   both: ["一炮双响！", "Two at once!", "wild"], own: ["哎哟！推进自己家炉子了！", "Oh no! That was your own fire!", "low"],
   save: ["救回来了！", "What a save!", "wild"], save2: ["又救回来了！铁门啊！", "Saved again! That's a wall!", "wild"], close: ["就差一点点！", "Ooh, so close!", "low"],
+  team: ["合力！漂亮！", "Now that's teamwork!", "wild"], extra: ["打平！加时十秒！", "Tied! Ten more seconds!", "wild"],
   tie: ["追平了！", "All tied up!", "up"], turn: ["翻盘了！翻盘了！", "What a comeback!", "wild"],
   pg: ["金炉，还差一个！", "Gold needs one more!", "up"], pj: ["青炉，还差一个！", "Jade needs one more!", "up"], last: ["最后一个！谁进谁赢！", "Last one! Next goal wins!", "wild"],
   late: ["风箱拉满！珠子不凉了！", "Bellows up! Nothing cools now!", "wild"], hurry: ["都愣着干嘛？打呀！", "What are you waiting for? Fire!", "up"], white: ["等它烧白了，再打！", "Wait till it's white-hot!", "calm"], light: ["磨盘变轻了！使劲推！", "The stone's getting lighter! Push!", "wild"],
@@ -39,5 +42,7 @@ export const LINES = {
   tgoal: ["进得最多！", "Top scorer!", "up"], tsave: ["守得最稳！", "Best keeper!", "up"], thot: ["火候最准！", "Hottest hands!", "up"], tshot: ["手速最快！", "Fastest finger!", "up"], town: ["专帮对面！", "Best friend of the other side!", "up"],
   swap: ["换个边，再来一局？", "Swap ends and go again?", "calm"],
 };
+/** Where the voice has to be given something else to read than what is on the screen, so that it comes out right. */
+export const SPOKEN = { zh: { go: "开炉——！", jade: "青炉！得分！", water: "水！归位！", fire: "火！归位！", s2: "连进！两个！" }, en: { nian: "The N'yen is here!", inNian: "The N'yen! If it charges you, hold it! If it doesn't, hit it from behind!", white: "Wait until it's white, hot!" } };
 /** What the people round the table shout: each word by many voices, put together into one crowd. */
 export const CROWD = { hao: ["好！", "Yeah!"], wa: ["哇！", "Whoa!"], aiya: ["哎呀！", "Aww!"], jiayou: ["加油！", "Come on!"] };

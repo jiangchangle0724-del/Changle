@@ -42,16 +42,3 @@ jobs:
           path: games/strike-while-hot/voice/raw
           if-no-files-found: ignore
           retention-days: 30
-      - name: Listen
-        if: always()
-        run: |
-          [ -f voice/raw/index.json ] || exit 0
-          pip install -q faster-whisper
-          python3 voice/listen.py medium
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: strike-heard
-          path: games/strike-while-hot/voice/raw/heard.json
-          if-no-files-found: ignore
-          retention-days: 30

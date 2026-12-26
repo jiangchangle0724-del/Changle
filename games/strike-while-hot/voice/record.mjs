@@ -4,11 +4,11 @@
 //   node voice/record.mjs --take            every line in the voice chosen for each language
 //   node voice/record.mjs --try             the short list: every voice says its number and five lines
 //   node voice/record.mjs --crowd           the crowd's words, by many voices
-//   ... --only zh|en   --names go,save      some of them
+//   ... --only zh|en   --names go,save   --takes 3      some of them, three times over
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CROWD, LINES } from "../lines.js";
+import { CROWD, LINES, SPOKEN } from "../lines.js";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "raw"), API = "https://api.minimax.io/v1", MODEL = "speech-2.8-hd";
 const VOICE = { zh: "Chinese (Mandarin)_Humorous_Elder", en: "English_Jovialman" };
@@ -25,7 +25,7 @@ const PEOPLE = {
 const WAY = { calm: { speed: 1.08, emotion: "happy" }, up: { speed: 1.08, emotion: "happy" }, wild: { speed: 1.02, emotion: "surprised" }, low: { speed: 1.02, emotion: "sad" }, count: { speed: 1.0, emotion: "happy" } };
 
 const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? undefined : process.argv[i + 1]; }, has = (n) => process.argv.includes(n);
-const only = arg("--only"), langs = ["zh", "en"].filter((l) => !only || only === l), names = arg("--names")?.split(",");
+const only = arg("--only"), langs = ["zh", "en"].filter((l) => !only || only === l), names = arg("--names")?.split(","), takes = +(arg("--takes") ?? 1);
 const counted = (s) => [...s].reduce((n, c) => n + (/\p{Script=Han}/u.test(c) ? 2 : 1), 0), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let billed = 0;
 
@@ -44,7 +44,7 @@ async function speak(lang, voice, text, way) {
 }
 
 const want = [];
-if (has("--take")) for (const l of langs) for (const [id, [zh, en, how]] of Object.entries(LINES)) if (!names || names.includes(id)) want.push({ f: `take/${l}/${id}`, l, v: VOICE[l], text: l === "zh" ? zh : en, way: WAY[how] });
+if (has("--take")) for (const l of langs) for (const [id, [zh, en, how]] of Object.entries(LINES)) if (!names || names.includes(id)) for (let t = 0; t < takes; t++) want.push({ f: `take/${l}/${id}${takes > 1 ? "~" + t : ""}`, l, v: VOICE[l], text: SPOKEN[l][id] ?? (l === "zh" ? zh : en), way: { ...WAY[how], speed: WAY[how].speed - 0.05 * t } });
 if (has("--try")) for (const l of langs) TRY[l].forEach((v, i) => { want.push({ f: `try/${l}/${i + 1}-0`, l, v, text: NUMBER[l][i], way: WAY.calm }); TRY_LINES.forEach((id, k) => want.push({ f: `try/${l}/${i + 1}-${k + 1}`, l, v, text: LINES[id][l === "zh" ? 0 : 1], way: WAY[LINES[id][2]] })); });
 if (has("--crowd")) for (const l of langs) for (const [id, pair] of Object.entries(CROWD)) PEOPLE[l].forEach((v, i) => want.push({ f: `crowd/${l}/${id}-${i}`, l, v, text: pair[l === "zh" ? 0 : 1], way: { speed: 0.95, emotion: id === "aiya" ? "sad" : id === "wa" ? "surprised" : "happy" } }));
 const n = want.reduce((s, w) => s + counted(w.text), 0); console.log(`${want.length} recordings, about ${n} characters as MiniMax counts them (US$${((n / 1e6) * 100).toFixed(3)} at $100 a million)`);
