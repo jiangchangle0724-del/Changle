@@ -4,13 +4,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { fetched } from "../again";
 
-/** `likely`: its button is on the page, and worth being ready for. */
-export function useSoon<T>(fetch: () => Promise<T>, likely: boolean): { coming: boolean; get: (then: (part: T) => void, fail: () => void) => void } {
+/** `likely`: its button is on the page, and worth being ready for. `fetch` hears whether that's all it's for: nobody has tapped (again.ts `quietly`). */
+export function useSoon<T>(fetch: (quietly: boolean) => Promise<T>, likely: boolean): { coming: boolean; get: (then: (part: T) => void, fail: () => void) => void } {
   const [coming, setComing] = useState(false);
   useEffect(() => {
     if (!likely || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
     // (iPhone Safari has no requestIdleCallback)
-    const timer = setTimeout(() => void fetch().catch(() => undefined), 1_500);
+    const timer = setTimeout(() => void fetch(true).catch(() => undefined), 1_500);
     return () => clearTimeout(timer);
   }, [likely]);
   return {
@@ -21,7 +21,7 @@ export function useSoon<T>(fetch: () => Promise<T>, likely: boolean): { coming: 
         clearTimeout(late);
         setComing(false);
       };
-      fetched(fetch).then(
+      fetched(() => fetch(false)).then(
         (part) => {
           done();
           then(part);

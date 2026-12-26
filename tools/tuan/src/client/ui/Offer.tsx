@@ -35,6 +35,7 @@ import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { LastTime, useLastTime } from "./LastTime";
+import { reopened } from "../again";
 import { checkoutPages } from "./lazy";
 import { SectionTabs } from "./Tabs";
 import { HowSheet } from "./Ways";
@@ -498,7 +499,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   // (an example shop never asks: anyone may see how an order goes there)
   if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst to={together ? location.pathname : `${BASE}/t/${offerId}?go=checkout`} pieces={basket.pieces} onBack={leaveCheckout} />;
   const { Checkout } = paying;
-  if ((again || checkout) && !Checkout) return <CheckoutWait onBack={leaveCheckout} onRetry={paying.failed ? paying.get : undefined} />;
+  if ((again || checkout) && !Checkout) return <CheckoutWait onBack={leaveCheckout} onRetry={paying.failed ? paying.get : undefined} at={direct || again ? undefined : `${location.pathname}?go=checkout`} />;
   if ((again || checkout) && Checkout) {
     const summary = (
       <Checkout
@@ -1296,8 +1297,11 @@ function Roster({ page }: { page: OfferPage }) {
   );
 }
 
-/** Checkout's shape, while what's in it comes; or, with no network for it, a way to ask again. */
-function CheckoutWait({ onBack, onRetry }: { onBack: () => void; onRetry?: () => void }) {
+/** Checkout's shape, while what's in it comes; or, with no network for it, a way to ask again. `at`: where it opens by itself, for a page that has to be opened again (again.ts). */
+function CheckoutWait({ onBack, onRetry, at }: { onBack: () => void; onRetry?: () => void; at?: string }) {
+  useEffect(() => {
+    if (onRetry) void reopened(at);
+  }, [!onRetry]);
   return (
     <div class="page page-grouped page-room page-mid" aria-busy={onRetry ? undefined : "true"}>
       <CheckoutHeader title={t("checkoutTitle")} onBack={onBack} />

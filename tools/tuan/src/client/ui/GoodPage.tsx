@@ -378,7 +378,7 @@ function NearSoon({ offerId, itemId }: { offerId: string; itemId: string }) {
   const foot = useRef<HTMLParagraphElement>(null);
   const [part, setPart] = useState<typeof import("./Near") | null>(null);
   useEffect(() => {
-    const get = () => void fetched(() => import("./Near")).then(setPart, () => undefined);
+    const get = () => void fetched(() => import("./Near"), true).then(setPart, () => undefined);
     if (!foot.current || typeof IntersectionObserver === "undefined") return get();
     const watch = new IntersectionObserver(([{ isIntersecting }]) => {
       if (!isIntersecting) return;

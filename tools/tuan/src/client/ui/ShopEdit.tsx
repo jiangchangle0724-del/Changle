@@ -325,7 +325,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   const wide = useWide(1200);
   const [mirror, setMirror] = useState<typeof import("./Mirror") | null>(null);
   useEffect(() => {
-    if (wide && !helpersOnly && !mirror) void fetched(() => import("./Mirror")).then(setMirror, () => {});
+    if (wide && !helpersOnly && !mirror) void fetched(() => import("./Mirror"), true).then(setMirror, () => {});
   }, [wide]);
   // (what's typed and doesn't hold yet isn't on it)
   const worn = useMemo<Partial<ShopCard> | null>(() => {
