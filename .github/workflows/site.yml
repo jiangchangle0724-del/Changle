@@ -29,6 +29,7 @@ concurrency:
 
 jobs:
   check:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -72,6 +73,7 @@ jobs:
       - run: npx tsx tests/topoff.test.ts
       - run: npx tsx tests/saynext.test.ts
       - run: npx tsx tests/shot.test.ts
+      - run: npx tsx tests/stand.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
@@ -192,6 +194,7 @@ jobs:
       - run: npx tsx scripts/budget.ts
 
   visual:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

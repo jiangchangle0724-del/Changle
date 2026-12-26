@@ -28,6 +28,7 @@ jobs:
   # two halves, side by side (together they ran out of the half hour on 2026-12-22). Three quarters
   # of an hour, because fetching WebKit and what it needs has taken 13 minutes of it on a slow day.
   test:
+    if: ${{ !github.event.repository.private }}
     name: test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 45

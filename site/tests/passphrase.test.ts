@@ -277,6 +277,20 @@ test("the key leaves the server for the two captains alone", () => {
   assert.deepEqual(t.view("tv-1").shown, key);
 });
 
+test("the words: nobody has said which language until the host's phone does, and it isn't asked twice", () => {
+  const t = table(4);
+  assert.deepEqual([t.view("p0").fresh, t.view("p0").lang], [true, "zh"]);
+  t.g("p1", "how", { lang: "en" });
+  assert.equal(t.view("p0").fresh, true, "a guest doesn't say it for the table");
+  t.g("p0", "how", { timer: true });
+  assert.equal(t.view("p0").fresh, true, "something else was set");
+  t.g("p0", "how", { lang: "en" });
+  assert.deepEqual([t.view("p0").fresh, t.view("p0").lang], [undefined, "en"]);
+  t.g("p0", "deal");
+  assert.ok(t.view("p1").words.every((w) => !/\p{Script=Han}/u.test(w)));
+  assert.equal(t.view("p0").fresh, undefined);
+});
+
 test("who may do what: the captain calls, more than half turns, the other side cries foul", () => {
   const t = table(8);
   // (English cards: a long Chinese clue is only ever too long)

@@ -2,9 +2,9 @@
 """顶住了's three pictures for its card (看图就会, src/games/rules/frames.ts): the game's own 团子, glass and tubs on
 额头便利贴's stage (topoff_stage.tsx).
 
-  python3 scripts/art/topoff_how.py [address] [lie walk pour] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
+  python3 scripts/art/topoff_how.py [address] [lie walk tubs] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
 
-Writes public/art/v1/how/topoff-{lie,walk,pour}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
+Writes public/art/v1/how/topoff-{lie,walk,tubs}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
 in place (docs/ART.md): give the new one a new name. DRAFT=<folder> puts them there instead, to look at.
 """
 import io, json, os, sys
@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173")
-NAMES = ("lie", "walk", "pour")
+NAMES = ("lie", "walk", "tubs")
 WANT = [a for a in ARGS if a in NAMES] or list(NAMES)
 LANGS = [a for a in ARGS if a in ("zh", "en")] or ["zh", "en"]
 OUT = os.environ.get("DRAFT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/art/v1/how")
@@ -33,10 +33,10 @@ SHOTS = {
         "things": [{"pic": PIC + "carry.webp", "x": 270, "y": 112, "w": 200}],
         "up": {"x": 376, "y": 62, "size": 30},
     },
-    "pour": {
+    "tubs": {
         "floor": 150, "beams": [{"x": 366, "w": 230, "a": 0.6}],
         "figures": [{"c": 1, "pose": "wow", "x": 88, "foot": 196, "size": 116, "dark": 0.2}, {"c": 9, "pose": "cheer", "x": 462, "foot": 198, "size": 140}],
-        "things": [], "tubs": {"x": 268, "y": 14, "w": 256, "pink": 34, "mint": 78},
+        "things": [], "tubs": {"x": 268, "y": 58, "w": 282, "pink": 34, "mint": 78},
     },
 }
 

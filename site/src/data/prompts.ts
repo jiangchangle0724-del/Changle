@@ -268,7 +268,7 @@ export const NEVER: Prompt[] = [
   c("发语音骂人，发错了人", "sent a ranting voice message to the wrong person", "awk"),
   c("在安静的地方肚子叫得特别响", "had my stomach growl loudly in a silent room", "awk", "school"),
   c("上错了别人的车", "climbed into a stranger's car thinking it was my ride", "awk", "out"),
-  c("被问“你是哪里人”时卡住", "froze when someone asked where I'm from", "abroad"),
+  c("被问“你是哪里人”时卡住", "frozen up when someone asked where I'm from", "abroad"),
   off("排了一整天的队办材料", "spent a whole day in line for paperwork", "abroad"),
   c("在国外过生日没人知道", "had a birthday abroad that nobody knew about", "abroad"),
   c("去华人超市解乡愁", "gone to an Asian supermarket just to feel at home", "abroad"),
