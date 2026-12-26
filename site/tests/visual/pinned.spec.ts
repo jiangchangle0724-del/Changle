@@ -214,6 +214,21 @@ test('a page that holds itself still under a sheet is held still in its box too,
   expect(await at(page)).toBeGreaterThan(650);
 });
 
+test('a page that gets shorter while it was scrolled down is at its very top, not a pixel under it', async ({ page }) => {
+  await phone(page);
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveClass(boxed);
+  await whole(page);
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await still(page);
+  await page.addStyleTag({ content: '.short #root { height: 300px; min-height: 0; overflow: hidden }' });
+  const down = () => page.evaluate(() => [document.body.scrollTop, window.scrollY]);
+  await page.evaluate(() => document.documentElement.classList.add('short'));
+  expect(await down()).toEqual([0, 0]);
+  // (and there it has its pixel again, for a finger to pull at)
+  await expect.poll(() => page.evaluate(() => document.body.scrollHeight - document.body.clientHeight)).toBe(1);
+});
+
 test('a sheet stands on the foot of the screen, and on the keyboard while somebody types, wherever the page is', async ({ page }) => {
   await phone(page, { keys: 0 });
   await page.goto('/');

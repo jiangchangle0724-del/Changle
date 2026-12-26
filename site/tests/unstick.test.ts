@@ -189,7 +189,7 @@ Object.assign(view, at(329, 523, 700));
 windowAt = 700;
 fire(win, "scroll");
 await wait(1500);
-eq([[...classes], body.scrollTop, windowAt, pageY(), said.size], [["is-boxed", "is-under"], 700, 0, 700, 0], "still short a second later: the page is where it was, in its box now, the window is at its top, and nothing is off");
+eq([[...classes], body.scrollTop, windowAt, pageY(), said.size], [["is-boxed", "is-under", "is-down"], 700, 0, 700, 0], "still short a second later: the page is where it was, in its box now, the window is at its top, and nothing is off");
 eq(heard, ["the screen stayed as the keyboard left it: 852 tall, seen 329+523, pinned at -329"], "the site hears of it, once: the numbers, and nothing of what is on the page");
 eq(kept.get("changle.stuck"), "1", "and this tab's next page will know");
 const quiet = scrolls.length;
@@ -258,13 +258,14 @@ eq(kept.get("changle.box"), '["one",0]', "and for when it is opened again, it is
 // ---------- the pages beside this site, each built by itself (src/lib/still.ts) ----------
 // Whoever adds one: call keepStill() in its first file, or say here why not.
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-/** (两清's pages are this site's own; 心里有数 lives at an address of its own) */
-const NOT_THESE = ["tools/split", "tools/moneylens"];
+/** (两清's pages are this site's own) */
+const NOT_THESE = ["tools/split"];
 const beside = ["tools", "games"].flatMap((at) => readdirSync(ROOT + at).map((name) => `${at}/${name}`)).filter((at) => existsSync(`${ROOT}${at}/wrangler.jsonc`) && !NOT_THESE.includes(at));
 ok(beside.length >= 8, `${beside.length} of them: ${beside.join(", ")}`);
 for (const at of beside) {
-  const files = readdirSync(`${ROOT}${at}/src`, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f));
-  ok(files.some((f) => /^keepStill\(\);$/m.test(readFileSync(`${ROOT}${at}/src/${f}`, "utf8"))), `${at}: whatever is pinned to an iPhone's screen stays where it is there too`);
+  // (心里有数 has its page in web/, and loads this later: its first download has a budget)
+  const files = ["src", "web"].flatMap((dir) => (existsSync(`${ROOT}${at}/${dir}`) ? readdirSync(`${ROOT}${at}/${dir}`, { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f}`) : [])).filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f));
+  ok(files.some((f) => /^keepStill\(\);$|then\(\(still\) => still\.keepStill\(\)/m.test(readFileSync(`${ROOT}${at}/${f}`, "utf8"))), `${at}: whatever is pinned to an iPhone's screen stays where it is there too`);
 }
 
 console.log(failed ? `\n${failed} failure(s)` : "\nin Safari: all passed");
