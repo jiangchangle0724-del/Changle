@@ -693,7 +693,7 @@ export const MY_STRINGS = {
   fdNoteNone: { zh: "没写。什么时候到货、要注意什么", en: "None: when it arrives, what to know" },
   editDiscard: { zh: "不要了", en: "Discard" },
   editStillHere: { zh: "上次改的还没保存，接着改就行。", en: "Your last changes are still here, not saved yet." },
-  halfHere: { zh: "上次写到一半的，还在。", en: "What you had started is still here." },
+  halfHere: { zh: "上次写到一半的，还在。", en: "Your draft is still here." },
   halfFresh: { zh: "重新写", en: "Start again" },
   editLeave: { zh: "改的还没保存", en: "Not saved yet" },
   editLeaveLine: { zh: "保存以后买家才看得到。", en: "Buyers see your changes once they're saved." },
