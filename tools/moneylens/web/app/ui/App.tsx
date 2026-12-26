@@ -522,6 +522,9 @@ function heldOf(store: Store): Held[] {
     });
 }
 
+/** The vault this page has asked the server about: until then, one with nothing in it may only be on its way. */
+let heard = "";
+
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
 function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; calendar: () => void; calendarBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
@@ -563,6 +566,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
         setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
         const remote = new HttpRemote();
         const result = await store.sync(remote);
+        heard = vault.id;
         if (over) return;
         // Optional statistics never hold up the wallet. Ignore a late module if its room has closed.
         if (result.ok) void import("../../../src/app/research")
@@ -627,7 +631,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
-      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing"} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
+      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
     </section>
   );
 }
