@@ -47,11 +47,12 @@ test('no signal: the game says so, home still works, and it opens once there is 
 test('what was missed is fetched by itself before the page loads again', async ({ page, context }) => {
   const file = (url: string) => /\/assets\/([\w.-]+)$/.exec(url)?.[1];
   await page.goto('/');
+  await onePhone(page);
   await page.waitForLoadState('networkidle');
   const missed = new Set<string>();
   page.on('requestfailed', r => void (file(r.url()) && missed.add(file(r.url())!)));
   await context.setOffline(true);
-  await page.locator('.pick-start').click();
+  await page.locator('.start-go').click();
   await expect(page.locator('.broken')).toContainText(/没连上|No connection/);
   const wanted = [...missed];
   expect(wanted.length).toBeGreaterThan(0);
