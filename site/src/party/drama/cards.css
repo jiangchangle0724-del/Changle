@@ -343,6 +343,7 @@
   font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.5;
+  text-wrap: balance;
 }
 .dm-card-play strong {
   display: block;

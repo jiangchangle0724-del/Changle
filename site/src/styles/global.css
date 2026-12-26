@@ -319,6 +319,7 @@ p {
   letter-spacing: 0.005em;
   line-height: 1.15;
   text-align: center;
+  text-wrap: balance; /* (a long name in it doesn't leave its last character on a line alone) */
   user-select: none;
   -webkit-user-select: none;
   transition:
