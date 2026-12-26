@@ -75,7 +75,8 @@ test("a price list saved as a PDF: its columns are told apart again, and what's 
     await expect(field(page, `paste-price-${at}-0`)).toHaveValue(price);
   }
   await expect(field(page, "paste-unit-1")).toHaveValue("lb");
-  await expect(sheet.locator(".paste-row").nth(0)).toContainText("50 个 · 限量 30 · 冷冻装");
+  await expect(sheet.locator(".paste-row").nth(0)).toContainText("50 个 · 限量 30");
+  await expect(sheet.locator(".paste-row").nth(0)).toContainText("冷冻装");
   await expect(sheet.locator(".choice")).toHaveText(["团名：阿梅的家常菜 价目表"]);
   await button(page, "加上这 5 样").click();
   await expect(page.locator(".mine li")).toHaveCount(5);

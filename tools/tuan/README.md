@@ -1945,12 +1945,24 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   .xlsx, Word's .docx, a .csv in any of the characters Excel writes one in, and the web pages many a system calls .xls. It becomes
   the text its rows would be if they had been copied (`src/engine/table-file.ts`: no library, a zip of XML files, `office.ts`; fetched
   with its words, `ui/table-text.ts` and `i18n-file.ts`, once a file's been chosen), and goes on from there. Nothing of it is sent.
-  What's hidden in it stays hidden, a column, a row or a sheet. An old .xls, a PDF, a picture, Numbers and a file with a password each say
+  What's hidden in it stays hidden, a column, a row or a sheet. An old .xls, a scan, a picture, Numbers and a protected file each say
   what to do instead.
+- **One that's a PDF** (T192, 2026-12-26): a price list saved from Excel, a menu printed from a page or laid out by a designer. A PDF
+  says where each letter goes and nothing else, so its rows are made again. `src/engine/pdf-file.ts` takes the file apart (its
+  objects, looked for rather than looked up, since the file's own table of them is often wrong), `pdf.ts` finds what's written on each
+  page and where (its fonts, turned pages, what's cut off by a window), and `pdf-rows.ts` puts it in rows: as a table, by the gaps no line
+  crosses; as a menu, one column of the page after the other; each photo's words together. It tries every way, and keeps the one
+  `readList` makes the most goods of. A price at the right of its column beside a `$` at the left of the next, a name that goes on
+  on a second line or is cut off by the next column, a kind in the middle of its rows, page numbers and a title said on every
+  page, `⻥` for `鱼`: each has a test in `tests/pdf-list.test.ts`. No library (the usual one is half a megabyte): 13 KB, fetched when a PDF is
+  chosen. Beside pdf.js on the 254 of Mozilla's own test files that have something to read, 201 say the same, and none stops it.
+  Where a font doesn't say what its letters are, nothing can be read, there or here.
 - **The photos in it** (T191, 2026-12-26) go to their goods, and from there are sent as the ones picked by hand are. Excel keeps one
   floating over the cells, by the corners it's held at (it belongs to the row its middle is in), or in a cell, which it and WPS
-  each write in their own way (`src/engine/table-pictures.ts`); Word's are in its table's cells. In the text one is 〔3〕, where it
-  stands: `readTable` gives a good its number. One in a hidden column stays hidden; one that would be blurry is said to be. On the 开店
+  each write in their own way (`src/engine/table-pictures.ts`); Word's are in its table's cells or between its lines, over their goods or
+  under them; a PDF's are beside their words or over them, all to the same side (`marked` in `pdf-rows.ts`), and come out as the JPEG they
+  were or as a .bmp (`pdf-pictures.ts`). In the text one is 〔3〕, where it stands: `readTable` and `withPictures` give a good its number,
+  and one that's nobody's, a logo, isn't kept. One in a hidden column stays hidden; one that would be blurry is said to be. On the 开店
   page they're in the shop it would be, and wait on that phone with the list (`keepPictures` in `src/client/list.ts`).
 - **Which column is which** (`readTable`, `COLUMNS` in `paste.ts`): by its heading, in either language, or by what's in it where
   there's none. The heading may stand under a title; a line across the table, a kind said once, or the heading over the names
