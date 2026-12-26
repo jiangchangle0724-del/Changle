@@ -25,7 +25,7 @@ import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
 import { PromptSay } from "./PromptSay";
-import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
+import { freshFirst, markSeen, metPlaces, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
 import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
 import { WhoDecks } from "./WhoDecks";
 import type { WhoTable } from "./whoTable";
@@ -158,7 +158,8 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
       return was.mode === start ? was : swap(was, start, house);
     }
     const mine = (m: Mode) => own.filter((c) => c.mode === m).map(ownCard).sort(() => Math.random() - 0.5);
-    return lay(start, house, { never: freshFirst("never", CARDS.never), likely: freshFirst("likely", CARDS.likely) }, { never: mine("never"), likely: mine("likely") });
+    const piles = { never: freshFirst("never", CARDS.never), likely: freshFirst("likely", CARDS.likely) };
+    return lay(start, house, piles, { never: mine("never"), likely: mine("likely") }, Math.random, { never: metPlaces("never"), likely: metPlaces("likely") });
   });
   // what the sounds, the stamp and the throws that come a moment later act on
   const live = useRef(t);
@@ -653,12 +654,12 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
     <p>
       {line(
         {
-          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，喝一口；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 喝，平手就一起喝。点「喝」盖章，或者直接把卡甩走，点了脸的人照样算喝。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改喝法：双倍喝两口，反转是没做过的喝，连坐是做过的再拉一个人陪喝。最下面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and drinks; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They drink; on a tie, they all do. Tap Drink to stamp it, or just throw the card away: whoever is tapped drinks either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is two sips, flipped means whoever hasn't drinks, and take one with you means whoever has picks someone to drink too. The line at the bottom changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，喝一口；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 喝，平手就一起喝。点「喝」盖章，或者直接把卡甩走，点了脸的人照样算喝。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改喝法：双倍喝两口，反转是没做过的喝，连坐是做过的再拉一个人陪喝。最下面那一行里可以换玩法和分类，辣和特辣是成人题，选上才会出。手机记得见过哪些题，没见过的先来。那里还能数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and drinks; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They drink; on a tie, they all do. Tap Drink to stamp it, or just throw the card away: whoever is tapped drinks either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is two sips, flipped means whoever hasn't drinks, and take one with you means whoever has picks someone to drink too. The line at the bottom changes the game and its categories; Spicy and Extreme are for adults only and dealt only when they're on. Phones remember the cards they've met; new ones come first. Fingers, in the same place: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
         },
         {
-          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 受罚，平手就一起罚。点「受罚」盖章，或者直接把卡甩走，点了脸的人照样算。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改罚法：双倍罚两次，反转是没做过的受罚，连坐是做过的再拉一个人陪罚。最下面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They take the penalty; on a tie, they all do. Tap Penalty to stamp it, or just throw the card away: whoever is tapped pays either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is twice the penalty, flipped means whoever hasn't pays, and take one with you means whoever has picks someone to pay too. The line at the bottom changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 受罚，平手就一起罚。点「受罚」盖章，或者直接把卡甩走，点了脸的人照样算。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改罚法：双倍罚两次，反转是没做过的受罚，连坐是做过的再拉一个人陪罚。最下面那一行里可以换玩法和分类，辣和特辣是成人题，选上才会出。手机记得见过哪些题，没见过的先来。那里还能数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They take the penalty; on a tie, they all do. Tap Penalty to stamp it, or just throw the card away: whoever is tapped pays either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is twice the penalty, flipped means whoever hasn't pays, and take one with you means whoever has picks someone to pay too. The line at the bottom changes the game and its categories; Spicy and Extreme are for adults only and dealt only when they're on. Phones remember the cards they've met; new ones come first. Fingers, in the same place: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
         },
         {
           zh: "每人伸出五根手指。我从来没有：念出卡片，做过这件事的人点一下自己的脸，弯一根手指；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 弯一根，平手就一起弯。点「弯手指」盖章，或者直接把卡甩走，点了脸的人照样算。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。谁的手指先弯完，谁演一个小节目，这局结束，再来一局。最下面那一行里可以换玩法、分类和手指的数目。",

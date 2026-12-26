@@ -51,6 +51,8 @@ export type Table = {
   piles: Record<Mode, number[]>;
   /** how long each list was when its pile was laid (none on a table kept from before 12-25: LISTED) */
   listed?: Record<Mode, number>;
+  /** the places of the cards this phone had met before tonight: they come once the others have */
+  met?: Record<Mode, readonly number[]>;
   /** the table's own cards and the AI's, waiting their turn */
   own: Record<Mode, Prompt[]>;
   ai: Record<Mode, Prompt[]>;
@@ -88,7 +90,8 @@ function dealt(t: Omit<Table, "next">, key: number, house: House, random: Dice):
   // 点名卡 only with three or more players: the one named sits the card out
   const named = house.players.length >= WHO_MIN;
   const cat = (i: number) => catAt(cards[i], house.packs);
-  const at = deal(pile, cards, house.packs, shuffle, t.up.at, (i) => named || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cat(i)], random });
+  const met = new Set(t.met?.[mode]);
+  const at = deal(pile, cards, house.packs, shuffle, t.up.at, (i) => named || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cat(i)], random, met: (i) => (met.has(i) ? 1 : 0) });
   const who = hasWho(cards[at]) ? pickWho(house.players, t.lastWho, random) : null;
   const card = cat(at) === cards[at].cat ? cards[at] : { ...cards[at], cat: cat(at) };
   return { ...rest, piles: { ...t.piles, [mode]: pile }, next: { ...blank, card, at, who, twist: who ? null : twist } };
@@ -110,8 +113,8 @@ export function kept(t: Table, random: Dice = Math.random): Table {
 
 const cover = (key: number): Dealt => ({ key, kind: "cover", card: null, at: null, from: "deck", who: null, twist: null });
 
-/** A new night: the deck's cover up, the first card under it. */
-export function lay(mode: Mode, house: House, piles: Record<Mode, number[]>, own: Record<Mode, Prompt[]>, random: Dice = Math.random): Table {
+/** A new night: the deck's cover up, the first card under it. `met`: what this phone has met on others. */
+export function lay(mode: Mode, house: House, piles: Record<Mode, number[]>, own: Record<Mode, Prompt[]>, random: Dice = Math.random, met?: Table["met"]): Table {
   const t: Omit<Table, "next"> = {
     mode,
     n: 0,
@@ -124,6 +127,7 @@ export function lay(mode: Mode, house: House, piles: Record<Mode, number[]>, own
     tally: {},
     piles,
     listed: lengths(),
+    ...(met && { met }),
     own,
     ai: { never: [], likely: [] },
     lastWho: null,

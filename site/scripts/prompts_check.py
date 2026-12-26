@@ -336,7 +336,7 @@ MEASURE = """async ({ lang, names, family, size, only }) => {
   const root = createRoot(host), out = [];
   const turn = new MessageChannel(), later = () => new Promise((r) => ((turn.port1.onmessage = r), turn.port2.postMessage(0)));
   let n = 0, room = 1e9;
-  const packs = family ? data.FAMILY_ALL : data.MILD.concat('spicy'), all = [];
+  const packs = family ? data.FAMILY_ALL : data.CATS.map((x) => x.id), all = [];
   for (const mode of only === 'acts' ? [] : ['never', 'likely'])
     for (const c of data.CARDS[mode]) {
       if (c.off || !packs.includes(data.catAt(c, packs))) continue;
