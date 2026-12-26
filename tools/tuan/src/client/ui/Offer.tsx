@@ -823,6 +823,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
             name={said(page.offer.title)}
             by={said(page.shop.name)}
             link={`${location.origin}${BASE}/t/${page.offer.id}`}
+            photo={picture}
             color={page.shop.look.color}
             page="buy"
             offerId={open ? page.offer.id : undefined}

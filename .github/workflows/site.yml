@@ -103,6 +103,7 @@ jobs:
       - run: npx tsx tests/calls.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/friend-asks.test.ts
       - run: npx tsx tests/visits.test.ts
+      - run: npx tsx tests/passed.test.ts
       - run: npx tsx tests/nights.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts

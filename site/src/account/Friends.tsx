@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { sfx } from "../lib/sfx";
 import { ago } from "../lib/time";
 import { tableIn } from "../shared/calls";
+import { passedIn } from "../shared/passed";
 import { back } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
@@ -184,5 +185,7 @@ function lineOf(body: string, lang: Lang) {
   const s = readSticker(body);
   const code = tableIn(body);
   if (code) return lang === "zh" ? `来 ${code} 桌坐` : `Come to table ${code}`;
+  const it = passedIn(body);
+  if (it) return `${lang === "zh" ? "[分享]" : "[Shared]"} ${it.words}`;
   return s ? `[${moveName(s.move, lang)}]` : body;
 }
