@@ -40,6 +40,8 @@ const PLACE_STOP = new Set([
   "mountain", "cabaret", "nightclub", "ballroom", "brewing", "brewery", "taproom", "taphouse", "restaurant", "kitchen",
   "hotel", "casino", "conference", "convention", "coliseum", "forum", "art", "arts", "cultural", "museum", "market", "mall",
   "house", "company", "co", "city", "village", "hill", "island", "westminster", "abbotsford", "chilliwack", "for",
+  // (two boats: the Burrard Queen and the Queen of Diamonds)
+  "queen",
 ]);
 
 const isYear = (w: string) => w.length === 4 && /^20[23]\d$/.test(w);
@@ -97,12 +99,10 @@ function samePlace(a: Place, b: Place): string | null {
 }
 
 /**
- * What says two listings are at one place: their names, or the street and its number, whatever each calls it
- * (the Convention Centre's "East Building" and Showpass's "999 Canada Place", 26 December 2026).
+ * One street and number, whatever each calls the place (the Convention Centre's "East Building" and
+ * Showpass's "999 Canada Place", 26 December 2026). Says less than a name: a pier's boats share one too.
  */
-function together(a: Card, b: Card, words: Words): string | null {
-  const name = samePlace(words.place(a), words.place(b));
-  if (name) return name;
+function sameDoor(a: Card, b: Card, words: Words): string | null {
   const door = words.door(a);
   return door !== null && door === words.door(b) ? door : null;
 }
@@ -133,7 +133,9 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   // the place first: it's what rules most pairs out, and the names' words are only worked out after
   // (between two sources, a town or a part of one is no place to go by: the West End's Polar Bear Swim is English Bay's)
   const somewhere = !!a.e.venue && !!b.e.venue && (one || !(words.place(a).town || words.place(b).town));
-  const place = somewhere ? together(a, b, words) : null;
+  const named = somewhere ? samePlace(words.place(a), words.place(b)) : null;
+  const door = somewhere && !named ? sameDoor(a, b, words) : null;
+  const place = named ?? door;
   if (!place && somewhere) return null;
   const [ta, tb] = [words.title(a), words.title(b)];
   const shared = ta.filter((w) => tb.includes(w));
@@ -149,6 +151,11 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
     const framed = long.every((w) => short.includes(w) || FRAMING.has(w));
     return samePl && shared.length >= 2 && overlap === 1 && framed ? `listed twice by ${a.source}: same time, same place, name ${shared.length}/${shorter}` : null;
   }
+  // two parties of one night at one place share the night's words ("NAZAARA NEW YEAR'S EVE 2027" and a boat's
+  // "New Year's Eve Boat Party", off the same pier): the names have to share more than those, two words by the
+  // street alone, or one be all in the other
+  const own = shared.filter((w) => !NIGHT_WORDS.has(w)).length;
+  if (place && own < (door ? 2 : 1) && !(overlap === 1 && (named || own))) return null;
   if (place && dayAndTime) return shared.length >= 2 && overlap >= 0.6 ? `same place ("${place}"), a day read and a time, name ${shared.length}/${shorter}` : null;
   if (place) {
     // the same place: most of the shorter name's words in the other's
@@ -158,7 +165,7 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   }
   // no place in common to go by (one online, one with no place): the same time and nearly the same name,
   // and one that says more than what day it is (every "New Year's Eve Party" of a town isn't one)
-  if (!somewhere && minutes === 0 && shared.length >= 2 && overlap >= 0.8 && shared.filter((w) => !NIGHT_WORDS.has(w)).length >= 2) return `same time, name ${shared.length}/${shorter}, no place to compare`;
+  if (!somewhere && minutes === 0 && shared.length >= 2 && overlap >= 0.8 && own >= 2) return `same time, name ${shared.length}/${shorter}, no place to compare`;
   return null;
 }
 
@@ -189,7 +196,7 @@ function musicNight(a: Card, b: Card, words: Words): string | null {
   if (!NIGHT_KINDS.has(a.e.category ?? "") || !NIGHT_KINDS.has(b.e.category ?? "")) return null;
   const minutes = Math.abs(a.ms - b.ms) / 60_000;
   if (minutes > 90 || (a.e.area && b.e.area && a.e.area !== b.e.area)) return null;
-  const place = a.e.venue && b.e.venue ? together(a, b, words) : null;
+  const place = a.e.venue && b.e.venue ? (samePlace(words.place(a), words.place(b)) ?? sameDoor(a, b, words)) : null;
   if (!place) return null;
   const tb = words.title(b);
   const word = words.title(a).find((w) => tb.includes(w) && !NIGHT_WORDS.has(w) && !/^\d+$/.test(w));
