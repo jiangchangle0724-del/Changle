@@ -158,7 +158,7 @@ function MePage({ onOrder }: { onOrder: () => void }) {
   // the goods kept and those seen, and how they stand now (a gone one: null)
   const [goods, setGoods] = useState(input.goods);
   const [seen, putSeen] = useState(input.seen);
-  // (最近看过 cleared, T172: said, and put back at a tap)
+  // (最近看过 cleared, T177: said, and put back at a tap)
   const [wiped, setWiped] = useState<KeptGood[] | null>(null);
   const wipe = (left: KeptGood[], was: KeptGood[] | null) => {
     setSeen(left);
@@ -212,7 +212,7 @@ function MePage({ onOrder }: { onOrder: () => void }) {
       );
   }, []);
   const gone = goods.filter(one => current(one) === null);
-  // 最近看过 (T172): as they stand now; what's gone isn't there
+  // 最近看过 (T177): as they stand now; what's gone isn't there
   const lately = seen.flatMap((one) => {
     const now = current(one);
     return now === null ? [] : [{ one, now }];

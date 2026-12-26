@@ -190,7 +190,7 @@ export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] 
   write("tuan.goods", JSON.stringify(kept));
   return kept;
 }
-/** 最近看过 (T172): the goods whose own pages this phone opened, the latest first, for a month. They're kept here alone (我的 shows them, and clears them). */
+/** 最近看过 (T177): the goods whose own pages this phone opened, the latest first, for a month. They're kept here alone (我的 shows them, and clears them). */
 const SEEN_MAX = 30;
 const SEEN_MS = 30 * 86_400_000;
 export const seenGoods = (now = Date.now()): KeptGood[] => goodsIn("tuan.seen", SEEN_MAX).filter((one) => now - one.at < SEEN_MS);

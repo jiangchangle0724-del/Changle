@@ -110,7 +110,7 @@ export function GoodPage(props: GoodPageProps) {
   const here = { offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit };
   useEffect(() => {
     track({ kind: "view", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
-    // (最近看过, T172: on this phone alone)
+    // (最近看过, T177: on this phone alone)
     seeGood(here, page.items.filter((one) => one.name === item.name && one.section === item.section).map((one) => one.id));
   }, [item.id]);
   // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so

@@ -7565,7 +7565,7 @@ button.choice .choice-what {
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - var(--space-3) * 2) / 2.3);
 }
-/* 最近看过 (T172), on 我的: smaller, three in sight */
+/* 最近看过 (T177), on 我的: smaller, three in sight */
 .goods-seen {
   grid-auto-columns: 7.5rem;
 }

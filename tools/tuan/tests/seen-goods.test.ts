@@ -1,4 +1,4 @@
-// 最近看过 (T172, src/client/api.ts): the goods whose pages a phone opened, kept on that phone alone. Made-up goods.
+// 最近看过 (T177, src/client/api.ts): the goods whose pages a phone opened, kept on that phone alone. Made-up goods.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Good = { offerId: string; itemId: string; name: string; photo: string | null; price: number; unit: string; at: number };
@@ -7,7 +7,7 @@ const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 26, 6);
 const good = (itemId: string, more: Partial<Good> = {}): Omit<Good, "at"> => ({ offerId: "offer", itemId, name: `商品 ${itemId}`, photo: null, price: 900, unit: "each", ...more });
 
-describe("最近看过 (T172)", async () => {
+describe("最近看过 (T177)", async () => {
   // (the browser's module, loaded at run time: the Workers' tests stay free of the DOM)
   const { seenGoods, setSeen, seeGood, keptGoods } = await vi.importActual<Api>("../src/client/api");
   const storage = new Map<string, string>();

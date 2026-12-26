@@ -6,7 +6,7 @@ import { as, fits, phone, putAway, shopOf, still } from "./help.ts";
 
 test.afterEach(putAway);
 
-// 最近看过 (T172): the goods whose pages a phone opened, on 我的, as they stand now; cleared at a tap. What's remembered: tests/seen-goods.test.ts. Made-up data only.
+// 最近看过 (T177): the goods whose pages a phone opened, on 我的, as they stand now; cleared at a tap. What's remembered: tests/seen-goods.test.ts. Made-up data only.
 
 test("the goods looked at are on 我的, the latest first, as they stand now", async ({ browser, request }) => {
   const shop = await shopOf(request, "bakery", ["牛奶吐司", "可颂", "曲奇", "曲奇"], { 2: { variant: "原味" }, 3: { variant: "抹茶", price: 1400 } });
