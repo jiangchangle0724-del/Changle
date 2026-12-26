@@ -10546,6 +10546,7 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   clock += CHEER.gapMs;
   ok(nothing(g("p3", "cheer", { k: 0 })), "暂停: no cheers");
   g("p1", "play");
+  clock += DECK.sungMs;
   ok(sc("songdone", { id: song!.id }) && dv("p1").deck.song === null, "it ends");
   const sung = dv("p3").deck.sung;
   ok(sung?.by === "p2" && sung.n === 4 && sung.at === clock && dv("p1").full === false, "who sang it, with how many cheers, for the big screen's 唱完了; the video back in its corner");
@@ -10559,6 +10560,7 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   g("p2", "full", { on: false });
   g("p2", "full", { on: true });
   ok(sc("songdone", { id: song!.id }) && dv("p1").full === true, "Ben put it back over the whole TV himself: it stays there after");
+  ok(dv("p3").deck.sung?.by === "p2", "off again as it began: nobody sang, nothing to applaud");
   // a song not to sing, and one asked to sing that only has the DJ's remix
   g("p1", "full", { on: false });
   g("p1", "req", { yt: ["zyxwvutsrqp", "Song", "Chan"] });
@@ -14267,6 +14269,72 @@ test("dj: a video that won't play here (Dec 22): another is found by the song's 
   ok(sc("len", { id: deck().song!.id, s: 200 }), "one plays after all");
   ok(refuse(24), "looked for again");
   ok(v().phase !== "end", "the night's still on");
+});
+
+test("dj: a song of the DJ's own choosing that won't play here (Dec 26): another of its songs, no search, no trip to YouTube", () => {
+  const { g, sc, deck, land, advance } = dec21("OWNS", ["Amy", "Ben"]);
+  sc("juke", { on: true });
+  const auto = (n: number) => sc("req", { yt: [vid(n), `DJ ${n}`, "Band"], auto: true });
+  // the one that opens the night, refused as it comes on
+  ok(auto(1) && deck().song?.yt === vid(1), "the DJ's opening song");
+  ok(sc("nosong", { id: deck().song!.id, out: true }) && !deck().song && !deck().up && deck().heard.length === 0, "refused: gone, nobody heard it, nothing to open on YouTube");
+  advance(1000);
+  ok(auto(2) && deck().song?.yt === vid(2), "the next it picks is on");
+  // getting ready behind a song, one refused
+  sc("len", { id: deck().song!.id, s: 200 });
+  advance(DECK.reqGapMs);
+  ok(auto(3) && deck().up?.yt === vid(3) && sc("nosong", { id: deck().up!.id, out: true }) && !deck().up && deck().song?.yt === vid(2), "one up next refused: gone, the song on goes on");
+  // one asked for meanwhile takes its place
+  advance(DECK.reqGapMs);
+  auto(4);
+  g("p1", "autonext", { on: true });
+  const four = deck().up!.id;
+  g("p2", "req", { yt: [vid(5), "Five", "Band"] });
+  ok(deck().song?.yt === vid(5) || deck().up?.yt === vid(5), "a song asked for goes before it");
+  ok(!sc("nosong", { id: four, out: true }) || deck().song?.yt === vid(5) || deck().up?.yt === vid(5), "and a late word about it changes nothing of that");
+  // DJ 配歌: the list goes on with its next one
+  const b = dec21("OWNP", ["Amy"]);
+  b.sc("juke", { on: true });
+  b.g("p1", "plan", { songs: [[vid(11), "P1", "B"], [vid(12), "P2", "B"], [vid(13), "P3", "B"]], name: ["派对", "Party"], say: ["走起", "Here we go"] });
+  if (!b.deck().song) b.land();
+  ok(b.deck().song?.yt === vid(11), "the DJ's list is on");
+  ok(b.sc("nosong", { id: b.deck().song!.id, out: true }) && !b.deck().up?.out && !b.deck().up?.find && b.deck().heard.length === 0, "its first one refused: not opened on YouTube, not searched for");
+  b.land();
+  ok(b.deck().song?.yt === vid(12), "the list goes on with its next");
+});
+
+test("dj: a song to sing whose KTV version won't play here (Dec 26): the next version, and the next, the original last; then as any other", () => {
+  const { g, sc, deck, land, advance } = dec21("KTVN", ["Amy", "Ben", "Cat"]);
+  g("p2", "req", { yt: [vid(1), "晴天 KTV", "KTV"], sing: true });
+  const id = deck().up!.id;
+  const refused = (n: number) => sc("nosong", { id, out: true }) && deck().up?.find === true && deck().up?.lost === vid(n) && deck().up?.sing === true && deck().up?.by === "p2";
+  const another = (n: number) => sc("found", { id, yt: [vid(n), `晴天 ${n}`, "KTV"] }) && deck().up?.yt === vid(n);
+  ok(refused(1) && deck().up?.tries === 1 && another(2), "the first is kept to YouTube's own site: the next is looked for, still theirs to sing");
+  ok(refused(2) && deck().up?.tries === 2 && another(3), "that one too: one more");
+  ok(refused(3) && deck().up?.tries === DECK.singTries - 1 && another(4), "and the last look, for the original");
+  land();
+  ok(deck().song?.yt === vid(4) && deck().song?.sing === true && deck().song?.by === "p2", "on, theirs to sing");
+  // refused as it comes on, not getting ready (one player, one video)
+  sc("songdone", { id: deck().song!.id });
+  ok(!deck().sung, "over in a moment: nobody sang");
+  advance(DECK.reqGapMs);
+  g("p3", "req", { yt: [vid(5), "Yellow karaoke", "Sing King"], sing: true });
+  land();
+  const two = deck().song!;
+  ok(two.yt === vid(5) && sc("nosong", { id: two.id, out: true }) && deck().song === null && deck().up?.id === two.id && deck().up?.find === true && deck().up?.tries === 1, "as it came on: back up next, another looked for");
+  ok(!deck().sung, "no applause for a song nobody heard");
+  // all of them refused: YouTube itself has the last one
+  for (const n of [6, 7, 8]) sc("found", { id: two.id, yt: [vid(n), `Yellow ${n}`, "X"] }) && sc("nosong", { id: two.id, out: true });
+  ok(deck().up?.yt === vid(8) && deck().up?.out === true && !deck().up?.find, "all four: it's opened on YouTube");
+  sc("songdone", { id: deck().song?.id ?? "" });
+  land();
+  sc("songdone", { id: deck().song!.id });
+  // one from another app's playlist, in KTV 模式
+  advance(DECK.reqGapMs);
+  g("p1", "import", { from: "ne", names: [["Five", "Band"]], sing: true });
+  for (let i = 0; i < 20 && !deck().up; i++) advance(500);
+  const five = deck().up!;
+  ok(five?.sing === true && sc("found", { id: five.id, yt: [vid(9), "Five KTV", "KTV"] }) && sc("nosong", { id: five.id, out: true }) && deck().up?.find === true && deck().up?.tries === 1, "one from a playlist to sing: its next version too");
 });
 
 test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song asked for waits: anyone's goes first; none played twice; a new one in its place; its own player's or the host's to drop; over a pause, another set and the host's 自动放 switch", () => {

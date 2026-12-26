@@ -26,6 +26,7 @@ import openZh from "../media/open-zh.mp4";
 import openZhStill from "../media/open-zh.jpg";
 import { keepList } from "../list";
 import { brandStyle, IconCalendar, IconCheck, IconCopy, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
+import { SellFriend, SellShare } from "./SellShare";
 
 /** The three films, in the order the work goes: each in Chinese and English, its first picture shown until it plays. */
 const FILMS: { name: Key; line: Key; zh: Film; en: Film }[] = [
@@ -111,7 +112,9 @@ export function Sell() {
       if (event.target instanceof Element && event.target.closest("a")?.getAttribute("href") === APPLY)
         track({ kind: "sell", page: "sell", what: "open" });
     }}>
-      <TopBar />
+      <TopBar>
+        <SellShare of="sell" />
+      </TopBar>
       <section class="sell-hero">
         <h1 class="sell-h1">
           {t("sellHead1")}
@@ -203,6 +206,8 @@ export function Sell() {
           ))}
         </div>
       </section>
+
+      <SellFriend of="sell" />
 
       <section ref={last} class="sell-end" aria-labelledby="sell-end">
         <h2 class="sell-h2" id="sell-end">

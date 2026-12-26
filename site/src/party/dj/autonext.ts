@@ -9,12 +9,14 @@
  * party's, not a page to press on): one of our own party songs, and the first song anyone asks for takes
  * its place at once (engine/games/dj.ts `cutIn`).
  * Since Dec 21 it picks from our own party songs first, their videos known (no search spent), and from
- * the whole song list only once those have all been heard. While the DJ has a list for tonight (DJ 配歌,
+ * the whole song list only once those have all been heard. One YouTube won't play here is left for another of them
+ * (Dec 26; the room's `nosong`). While the DJ has a list for tonight (DJ 配歌,
  * shared/dj/plan.ts), the room plays that, and nothing's picked here.
  */
 import { useEffect, useRef, useState } from "react";
 import { pickKnown, pickNext } from "../../shared/dj/autonext";
 import type { DjView } from "../../shared/protocol";
+import { REFUSALS, REFUSED } from "./out";
 import { ytSearch } from "./phone/youtube";
 
 /** how long after the night began (songs asked for already come first), or after a song came on, and again this often while the room hasn't got the pick (a word lost with a connection), this many times */
@@ -40,10 +42,16 @@ export function useAutoNext(v: DjView, g: (x: string, data?: Record<string, unkn
     let gone = false;
     let t = window.setTimeout(() => void pick(), last ? NEXT_MS : OPEN_MS);
     async function pick() {
+      // (YouTube plays nothing here: none till one does)
+      if (REFUSALS.row >= REFUSALS.most) {
+        t = window.setTimeout(() => void pick(), AGAIN_MS);
+        return;
+      }
       mine.n++;
       const { DJ_SONGS } = await import("../../data/djSongs");
       const day = new Date();
-      const known = pickKnown(DJ_SONGS, heard.current.map((h) => ({ ...h, text: h.text ?? undefined })), zh, day.getMonth() + 1, day.getDate());
+      // (never one YouTube wouldn't play here tonight)
+      const known = pickKnown(DJ_SONGS.filter((s) => !REFUSED.has(s[0])), heard.current.map((h) => ({ ...h, text: h.text ?? undefined })), zh, day.getMonth() + 1, day.getDate());
       if (gone) return;
       if (known) {
         g("req", { yt: [known[0], known[1], known[2]], auto: true });

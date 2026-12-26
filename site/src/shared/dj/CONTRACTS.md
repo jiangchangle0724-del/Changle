@@ -231,7 +231,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `dance` `{ bar, n, of }` | anyone | 跟着跳's bar, until Nov 14 when Steve took 跟着跳 out: an older phone's is taken as nothing. |
 | `songbeat` `{ id, off, bpm, slow }` | the speaker | Where a whole song's beats fall for 跟着跳, until Nov 14: an older speaker's is taken as nothing, nothing stored. |
 | `song` `{ by, id, code, local? }` | the speaker | How a song file sent from a player's phone went (below): an `fx` event `song` for that phone; one the TV had already (`there`, `local` its id): on that player's 歌单 too. |
-| `nosong` `{ id, out? }` | the speaker | YouTube won't play a song's video here, getting it ready or as it came on: it comes off that song (`lost`) and another is found by its name (`find`, then `found`), once a song (Dec 22); one that had already come on goes back up next, off tonight's record. None found, that one refused too, or a song from another app's playlist: with `out` (YouTube's 101 and 150: it keeps the video to its own site) it plays there (Dec 25, "Songs only YouTube itself plays" below); else up next it plays as the DJ's remix (`ytNo`), on the air it's over. Said again, nothing more. |
+| `nosong` `{ id, out? }` | the speaker | YouTube won't play a song's video here, getting it ready or as it came on: it comes off that song (`lost`) and another is found by its name (`find`, then `found`), once a song (Dec 22), one to sing up to `singTries` videos in all, and one of the DJ's own choosing (`auto`) makes way for another of its songs (Dec 26); one that had already come on goes back up next, off tonight's record. None found, that one refused too, or a song from another app's playlist: with `out` (YouTube's 101 and 150: it keeps the video to its own site) it plays there (Dec 25, "Songs only YouTube itself plays" below); else up next it plays as the DJ's remix (`ytNo`), on the air it's over. Said again, nothing more. |
 | `req` `{ text, song?, yt? }`, `unreq` `{ id }` | the speaker | The shared phone's own 点歌 (below): a song asked for as the table's (`SHARED_BY`), up to the table's 30 (not three); only its own taken back. |
 
 - **Nothing a player types reaches anyone else unchecked.** In a phone's or screen's view, a song's
@@ -625,6 +625,14 @@ code). On:
   KTV version at once; a pasted YouTube link plays as it is; a playlist from another app comes as `sing`, and the speaker
   finds each one's KTV version as it's up next (`find.ts`), or its original.
 * A song on the 歌单 already in its original (the DJ's own pick, say) can still be asked for to sing.
+* Many a KTV version is kept to YouTube's own site by whoever has the rights to the song, and only the player says so (error
+  150; the Data API and oEmbed both call it playable): the first one tried on the live site was. So the big screen tries the
+  song's next version, `DECK.singTries` videos in all, the original last (`tries`, `find.ts`, `REFUSED` in `out.ts`), and only
+  then opens it on YouTube. They're all from the one search, which looks at 12 videos instead of 6 for the same price.
+* A song nobody asked for (`auto`: the one that opens the night, 自动续歌, the DJ's list) that YouTube won't play here is dropped
+  for another of the DJ's (`nosong`): no search, no 去 YouTube 放 page. Four refused in a row, and the DJ picks no more till one
+  plays (`REFUSALS`, `out.ts`).
+* 唱完了 and its applause only for a song that was on for 20 seconds (`DECK.sungMs`): one that wouldn't play had some too.
 * It costs one of the day's searches a song (the rooms server keeps each answer). To do: the KTV versions of our own party
   songs, found once and kept with them, so the songs people sing most cost nothing.
 * `scripts/dj_ktv_check.py [zh|en] [--axe]`; what counts as a KTV version, `tests/dj-party.test.ts`.
@@ -1217,7 +1225,12 @@ Steve at his party, of the page a TV opened on (the record, its code, 开始派�
 * **One tap where a browser insists**, and one thing asked for at a time. An iPhone, an iPad and Safari play a video with
   sound only once it's been tapped: the video waits with 点一下视频，开始放歌 on it. Any other browser: a tap or a key
   anywhere. With no video on its way, 点一下屏幕，打开声音. While it waits the song's time doesn't run out (`tap`, no
-  `len`), and the phones say so. The site's own word about full screen comes after.
+  `len`), and the phones say so. The site's own word about full screen comes after, for 14 seconds: an iPad's tap is on the
+  video, and with no start button to press it would lie over the players' names all night.
+* **No tap at all** (Steve on Dec 26: "能不能你创造一个程序每次刚打开你都手动去点一下"): no page can press for him, and an iPad's
+  Safari has no setting for it. The booth always tries with sound first, so it needs none where it's allowed: Edge with
+  Media autoplay set to Allow, Safari on a Mac with Auto-Play allowed for the site, Chrome started with
+  `--autoplay-policy=no-user-gesture-required`, an iPad app that shows the page with sound allowed (a kiosk browser; not tried).
 * **One screen plays.** The one that says `live` is the speaker from then on (`gridFrom`), before it has given any bars.
   `view.other` tells a big screen that another one's line is open and it's the speaker: a page opened then doesn't start,
   it says where the music is, with a button. So does a tab opened at a table of its own while another tab of the browser
