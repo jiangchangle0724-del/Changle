@@ -76,7 +76,7 @@ export const FIRST = {
   outTitle: { zh: "花掉的钱，开成一朵花", en: "Your spending, in bloom" },
   outLead: { zh: "把账单变成一本看得懂的账。", en: "Bank statements, turned into a ledger you can read." },
   outImport: { zh: "导入账单，自动分好类", en: "Bring in statements, sorted for you" },
-  outImportWhy: { zh: "PDF、CSV、OFX、QFX 都能读，几张卡的一起也行。", en: "PDF, CSV, OFX and QFX, from several cards at once." },
+  outImportWhy: { zh: "PDF、CSV、Excel 都能读，支付宝、微信的也行。几张卡一起选。", en: "PDF, CSV and Excel, Alipay and WeChat Pay too. Several cards at once." },
   outSee: { zh: "钱花在哪、还能花多少，一眼看清", en: "See where it went and what is left" },
   outSeeWhy: { zh: "一个月开一朵花，点哪个月看哪个月。想知道什么，直接问。", en: "A flower for each month, a tap to open it. Or just ask." },
   outSafe: { zh: "账单在你自己的设备上读", en: "Statements are read on your own device" },

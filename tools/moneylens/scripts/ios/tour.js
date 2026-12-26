@@ -83,7 +83,7 @@
     await step("review", async () => {
       await place("看板", "Overview"); (await until(() => document.querySelector(`[aria-label="${say("上个月", "Month before")}"]`), "the month before")).click(); await pause(700);
       await press("main button", say("小结", "in review")); await pause(2600); await picture("review");
-      await press(".review-cover button", say("存成图", "Keep its flower")); await pause(2600); await picture("review-picture"); history.back(); await pause(900);
+      await press(".review-cover button", say("存成图", "Keep it")); await pause(2600); await picture("review-picture"); history.back(); await pause(900);
     });
     await step("import", async () => { await tab("导入账单", "Import"); await picture("import"); await choose(new File([await (await fetch("/__statement.pdf")).blob()], "statement.pdf", { type: "application/pdf" })); await until(() => document.querySelector("ul.lines"), "lines of the PDF"); await picture("import-pdf"); });
     await step("import-many", async () => { await tab("首页", "Home"); await tab("导入账单", "Import"); await choose(csv("a.csv", "10"), csv("b.csv", "11")); await until(() => document.querySelector(".many-list .many-row"), "list of statements"); await picture("import-many"); });

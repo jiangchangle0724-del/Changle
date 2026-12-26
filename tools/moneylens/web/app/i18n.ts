@@ -54,7 +54,7 @@ const STRINGS = {
   yearAmounts: { zh: "写上金额", en: "Show the amounts" },
   yearShare: { zh: "分享", en: "Share" },
   yearSave: { zh: "存成图片", en: "Save the picture" },
-  keepOpen: { zh: "存成图", en: "Keep its flower" },
+  keepOpen: { zh: "存成图", en: "Keep it" },
   keepMonth: { zh: "带走 {month}这朵花", en: "{month}'s flower" },
   keepSaid: { zh: "一张图：{month}的花，花语是「{meaning}」", en: "A picture: {month}'s flower, which says “{meaning}”" },
   yearAgain: { zh: "再看一遍", en: "Watch again" },
