@@ -822,7 +822,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   // its poster is its shop's
   await merchant.getByRole("button", { name: "生成海报" }).click();
   await expect(merchant.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
-  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.png`);
+  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.jpg`);
   await merchant.keyboard.press("Escape");
   // everything handed over: nothing to get ready
   await request.post(`/tuan/api/my/orders/${(await sheets(request, id)).orders.find((one) => one.pickedAt === null)?.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } });
@@ -1185,8 +1185,11 @@ test("a good's own page: its price, options and what buyers say; added there it'
   const eggs = (await offerOf(request, id)).items.find((item) => item.name === "土鸡蛋 30 枚")!;
   await expect(buyer.locator(".detail-more .good", { hasText: "土鸡蛋 30 枚" })).toHaveAttribute("href", `/tuan/t/${id}/${eggs.id}`);
   // its link, to send on
-  await buyer.getByRole("button", { name: "复制链接" }).click();
+  await buyer.getByRole("button", { name: "分享" }).click();
+  await buyer.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   expect(await copied(buyer)).toBe(`${baseURL}/tuan/t/${id}/${long.id}`);
+  await buyer.keyboard.press("Escape");
+  await expect(buyer.locator(".sheet")).toHaveCount(0);
   await fits(buyer, "a good's own page");
   // checkout from here; back is the good again
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();

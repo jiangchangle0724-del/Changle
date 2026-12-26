@@ -20,8 +20,9 @@ import { cardIn } from "../../engine/present";
 import { dueOf } from "../../engine/summary";
 import { readThrough } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, getTalk, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, sendTalk, tailOf, uploadReviewPhoto } from "../api";
-import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, saidAt, slotWords, t, whenText, type Key } from "../i18n";
+import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, previewCart, tailOf } from "../api";
+import { answerQuestion, cancelOrder, getTalk, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
+import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -30,45 +31,17 @@ import { JustBefore, NextCart, useLeft } from "./NextCart";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
+import { ShareDoor } from "./ShareDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { Road, Ticket, ThereAndThen } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconPhoto, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconDown, IconPhoto, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
-function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
-  const [state, setState] = useState<"idle" | "done" | "manual">("idle");
-  useEffect(() => {
-    if (state !== "done") return;
-    const timer = setTimeout(() => setState("idle"), 2000);
-    return () => clearTimeout(timer);
-  }, [state]);
-  async function copy() {
-    const ok = await copyText(text);
-    setState(ok ? "done" : "manual");
-    if (ok && invite) trackEvent({ kind: "share", page: "order", what: "link" });
-  }
-  return (
-    <div class="copy">
-      <button type="button" class="btn btn-quiet btn-sm" onClick={() => void copy()}>
-        {state === "done" ? <IconCheck size={18} /> : <IconCopy />}
-        {state !== "done" && t(invite ? "inviteCopy" : "copyCode")}
-        <span aria-live="polite">{state === "done" && <span class="order-copied">{t("orderCopied")}</span>}</span>
-      </button>
-      {state === "manual" && (
-        <label class="copy-manual">
-          <span>{t("copyByHand")}</span>
-          <input type="text" readOnly value={text} onFocus={event => event.currentTarget.select()} />
-        </label>
-      )}
-    </div>
-  );
-}
-
 /**
- * 拼单: this group buy, sent to friends from the order's own link (the phone's share sheet, else the
- * link copied, as WeChat wants); who ordered from it, their names kept short; whose link it came from.
- * Once the group buy no longer takes orders, only who came.
+ * 拼单: this group buy, sent to friends as a picture or the order's own link (ShareSheet.tsx); who
+ * ordered from it, their names kept short; whose link it came from. Once the group buy no longer takes
+ * orders, only who came.
  */
 function InvitePanel({ page }: { page: OrderPage }) {
   const { order, offer, shop } = page;
@@ -87,14 +60,6 @@ function InvitePanel({ page }: { page: OrderPage }) {
   if (!order.ref || (!open && !invited.count)) return null;
   const link = `${location.origin}${BASE}${store ? `/s/${shop.slug}` : `/t/${offer.id}`}?from=${order.ref}`;
   const named = invited.names.slice(0, 3).join(t("homeAnd"));
-  const share = async () => {
-    try {
-      await navigator.share({ title: `${shop.name} · ${offer.title}`, text: t("inviteText", { shop: shop.name }), url: link });
-      trackEvent({ kind: "share", page: "order", what: "link" });
-    } catch {
-      // (put away without sending: nothing to do)
-    }
-  };
   return (
     <section class="panel invite">
       <h2 class="panel-title">{t(store ? "inviteShop" : "inviteTitle")}</h2>
@@ -120,15 +85,20 @@ function InvitePanel({ page }: { page: OrderPage }) {
       {open && validity && <p class="hint">{validity}</p>}
       {invited.rewarded ? <p class="hint">{t("inviteRewarded", { n: invited.rewarded })}</p> : null}
       {page.joined && <p class="hint">{t(store ? "joinedFromShop" : "joinedFrom", { name: page.joined })}</p>}
-      {open &&
-        (typeof navigator.share === "function" ? (
-          <button type="button" class="btn btn-primary btn-block" onClick={() => void share()}>
-            <IconShare />
-            {t("inviteSend")}
-          </button>
-        ) : (
-          <OrderCopy text={link} invite />
-        ))}
+      {open && (
+        <ShareDoor
+          name={said(store ? shop.name : offer.title)}
+          by={store ? "" : said(shop.name)}
+          link={link}
+          words={t("inviteText", { shop: shop.name })}
+          page="order"
+          parts={async ({ offerFlyer, shopFlyer }) => (store ? shopFlyer(await getShop(shop.slug), link) : offerFlyer(await getOffer(offer.id), link))}
+          class="btn btn-primary btn-block"
+        >
+          <IconShare />
+          {t("inviteSend")}
+        </ShareDoor>
+      )}
     </section>
   );
 }

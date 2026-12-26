@@ -31,12 +31,13 @@ import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
-import { amountOf, getLang, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
+import { amountOf, getLang, leftText, said, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
 import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { Apart, dayAsked, dayless, daysOf, LeftOut, SomeDays } from "./Days";
+import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
 import { SlotPicker, StepTitle, timeToPick } from "./SlotPicker";
 import { IconPresent } from "./Stamps";
@@ -777,7 +778,18 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     <>
     {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
     <div class={`page page-offer page-room${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
-      <TopBar />
+      <TopBar>
+        {!changing && !store && (open || soon !== null) && (
+          <ShareDoor
+            name={said(page.offer.title)}
+            by={said(page.shop.name)}
+            link={`${location.origin}${BASE}/t/${page.offer.id}`}
+            color={page.shop.look.color}
+            page="buy"
+            parts={({ offerFlyer }) => offerFlyer(page, `${location.origin}${BASE}/t/${page.offer.id}`)}
+          />
+        )}
+      </TopBar>
       {cover && (
         <div class="cover" aria-hidden="true">
           <SmallPicture id={cover} />

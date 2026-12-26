@@ -6,7 +6,8 @@
 import { useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, ISSUE_WORDS_MAX, type Issue, type IssueKind } from "../../engine/issue";
-import { ApiFail, raiseIssue, uploadIssuePhoto } from "../api";
+import { ApiFail } from "../api";
+import { raiseIssue, uploadIssuePhoto } from "../api-order";
 import { type Key, said, t, whenText } from "../i18n";
 import { IconCheck, Lines, money, Sheet } from "./common";
 import { PrivatePicture } from "./PrivatePicture";

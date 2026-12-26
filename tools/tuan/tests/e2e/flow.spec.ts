@@ -1232,11 +1232,16 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   await expect(panel.getByRole("heading", { name: "邀请朋友参团" })).toBeVisible();
   await expect(panel.locator(".invite-line")).toHaveText("把这个团发给朋友，从你的链接下的单会显示在这里");
   await expect(panel.locator(".invite-face")).toHaveText(["我", "+"]);
+  // (a picture to send, with the same link in its code, or the link by itself)
   await panel.getByRole("button", { name: "发给朋友" }).click();
+  await expect(buyer.getByRole("img", { name: "本周大米团 · 周五到货的分享图" })).toBeVisible({ timeout: 15_000 });
+  await buyer.getByRole("button", { name: "发链接" }).click();
   const shared = await buyer.evaluate(() => (window as unknown as { shared?: ShareData }).shared);
   const link = `${new URL(buyer.url()).origin}/tuan/t/${id}?from=${mine.order.ref}`;
   expect(shared?.url).toBe(link);
   expect(shared?.text).toBe("一起在 大米团（测试） 下单吧");
+  await buyer.keyboard.press("Escape");
+  await expect(buyer.locator(".sheet")).toHaveCount(0);
   await fits(buyer, "an order's page, inviting friends");
 
   // a friend opens it: whose link it is, then orders
@@ -1250,7 +1255,8 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   const theirs = friend.locator(".invite");
   await expect(theirs).toContainText("你是跟 王*美 一起拼的");
   // (no share sheet on this phone: its own link, copied)
-  await theirs.getByRole("button", { name: "复制邀请链接" }).click();
+  await theirs.getByRole("button", { name: "发给朋友" }).click();
+  await friend.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   expect(await copied(friend)).toMatch(new RegExp(`/tuan/t/${id}\\?from=[0-9a-f]{12}$`));
   expect(await copied(friend)).not.toBe(link);
 

@@ -11,7 +11,7 @@ import { BILL_STRINGS } from "../i18n-bill";
 import { amountOf, getLang, said as inWords, t } from "../i18n";
 import { money, priceText } from "./common";
 import { payWords } from "./owing";
-import { deepen, lines, look, picture, rounded } from "./poster";
+import { codeOn, deepen, inRound, lines, look, picture, rounded } from "./brush";
 
 export interface BillOrder {
   code: string;
@@ -64,7 +64,7 @@ const two = (key: keyof typeof BILL_STRINGS): [string, string] => {
 };
 
 /** How far down it goes, drawn as it's measured. */
-function paint(ctx: Ctx, { shop, order, scan }: Bill, logo: HTMLImageElement | null, code: { size: number; data: boolean[][] } | null): number {
+function paint(ctx: Ctx, { shop, order, scan }: Bill, logo: HTMLImageElement | null): number {
   const c = look();
   const display = (weight: number, size: number) => `${weight} ${size}px ${c.display}`;
   const body = (weight: number, size: number) => `${weight} ${size}px ${c.body}`;
@@ -97,16 +97,13 @@ function paint(ctx: Ctx, { shop, order, scan }: Bill, logo: HTMLImageElement | n
   ctx.fillStyle = shop.accent;
   ctx.fillRect(0, 0, W, 20);
   let y = 20 + 56;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(PAD + LOGO / 2, y + LOGO / 2, LOGO / 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.clip();
-  if (logo) {
-    const side = Math.min(logo.naturalWidth, logo.naturalHeight);
-    ctx.drawImage(logo, (logo.naturalWidth - side) / 2, (logo.naturalHeight - side) / 2, side, side, PAD, y, LOGO, LOGO);
-  } else said([...shop.name.trim()][0] ?? "", PAD + LOGO / 2, y + 26, display(800, 60), c.night, "center");
-  ctx.restore();
+  if (logo) inRound(ctx, logo, PAD + LOGO / 2, y + LOGO / 2, LOGO / 2);
+  else {
+    ctx.beginPath();
+    ctx.arc(PAD + LOGO / 2, y + LOGO / 2, LOGO / 2, 0, Math.PI * 2);
+    ctx.fill();
+    said([...shop.name.trim()][0] ?? "", PAD + LOGO / 2, y + 26, display(800, 60), c.night, "center");
+  }
   const nameAt = PAD + LOGO + 28;
   ctx.font = display(800, 46);
   const called = lines(ctx, shop.name, right - nameAt, 2);
@@ -261,11 +258,8 @@ function paint(ctx: Ctx, { shop, order, scan }: Bill, logo: HTMLImageElement | n
     said(`${t("brand")} · ${location.host}/tuan`, x, wy, body(500, 26), c.text2);
     return wy + 38;
   };
-  if (code) {
-    ctx.fillStyle = c.paper;
-    const cell = QR / code.size;
-    ctx.fillStyle = c.night;
-    code.data.forEach((row, r) => row.forEach((on, col) => on && ctx.fillRect(PAD + Math.floor(col * cell), y + Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell))));
+  if (scan) {
+    codeOn(ctx, scan, PAD, y, QR, c.night);
     const x = PAD + QR + 36;
     const [show, showToo] = two("rctShowIt");
     said(show, x, y + 6, body(800, 36), c.text);
@@ -278,12 +272,11 @@ function paint(ctx: Ctx, { shop, order, scan }: Bill, logo: HTMLImageElement | n
 
 /** The picture, as a PNG. */
 export async function drawBill(bill: Bill): Promise<Blob> {
-  const { shop, order, scan } = bill;
+  const { shop, order } = bill;
   const c = look();
   const words = [shop.name, shop.reach, order.name, order.where, payWords(shop), ...order.lines.map((line) => line.name), ...order.deals.map((deal) => deal.words), ...Object.values(BILL_STRINGS).flatMap(({ zh, en }) => [zh, en])].join("");
-  const [logo, code] = await Promise.all([
+  const [logo] = await Promise.all([
     shop.logo ? picture(shop.logo) : null,
-    scan ? import("uqr").then(({ encode }) => encode(scan, { ecc: "M", border: 0 })) : null,
     // (the fonts the page has, loaded for the words it draws)
     ...[[800, 46, c.display], [500, 28, c.body], [600, 30, c.body], [700, 34, c.body]].map(([weight, size, family]) => document.fonts.load(`${weight} ${size}px ${family}`, words).catch(() => undefined)),
   ]);
@@ -298,8 +291,8 @@ export async function drawBill(bill: Bill): Promise<Blob> {
   };
   // (drawn twice: once to see how long it is)
   [canvas.width, canvas.height] = [W, 8];
-  canvas.height = Math.ceil(paint(start(), bill, logo, code));
-  paint(start(), bill, logo, code);
+  canvas.height = Math.ceil(paint(start(), bill, logo));
+  paint(start(), bill, logo);
   return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("no picture"))), "image/png"));
 }
 

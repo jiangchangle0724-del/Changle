@@ -17,6 +17,9 @@ export const areas = [
 ] as const;
 
 export const isArea = (value: unknown): value is string => areas.some(({ id }) => id === value);
+/** As people call them, each once; one that isn't said is left out. */
+export const calledAreas = (ids: readonly string[], lang: "zh" | "en"): string[] =>
+  areas.filter((area) => area.id !== "other" && ids.includes(area.id)).map((area) => ("short" in area ? area.short : area)[lang]);
 
 declare module "./types" {
   interface PickupPoint {

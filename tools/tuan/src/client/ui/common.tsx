@@ -497,7 +497,7 @@ const IconHouse = () =>
 /** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open).
  *  On the app's own places changle.ca's way out comes first, the same house and word at the top left as every game
  *  and tool (Steve, 2026-12-22; site/src/ui/HallButton.tsx). A shop's page that somebody was sent keeps to the shop. */
-export function TopBar({ at }: { at?: Place }) {
+export function TopBar({ at, children }: { at?: Place; /** the page's own button, before the language */ children?: ComponentChildren }) {
   useLang();
   return (
     <header class="bar">
@@ -512,6 +512,7 @@ export function TopBar({ at }: { at?: Place }) {
         <span class="bar-name">{t("brand")}</span>
       </a>
       <Places at={at} class="bar-places" />
+      {children}
       <LangSwitch />
     </header>
   );

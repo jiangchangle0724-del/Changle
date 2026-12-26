@@ -3,7 +3,7 @@
 // its number as large as it goes, whose it is, what's still owed, where and when it goes, what's in it and what the buyer
 // wrote. The small one (2 by 4 inches) makes its goods smaller before it leaves any out.
 import { onPage, PAPERS, type PaperKind } from "../../engine/labels";
-import { lines, look, rounded } from "./poster";
+import { lines, look, rounded } from "./brush";
 
 export interface Label {
   no: string;

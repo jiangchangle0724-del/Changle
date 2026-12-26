@@ -1,4 +1,4 @@
-import { track, watchLink } from "../track";
+import { track } from "../track";
 // A good's own page (/tuan/t/<group buy>/<good>), as a shop's product page is on Shopify or Taobao:
 // its pictures edge to edge, what it is and costs, its options, how it gets to the buyer, what
 // buyers who had it say, how many orders had it, and the rest of the group buy's goods. Its link can
@@ -15,7 +15,7 @@ import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
 import { came } from "../came";
 import { keptToo } from "./push";
-import { amountOf, leftText, packPrice, soldWords, t, whenText } from "../i18n";
+import { amountOf, leftText, packPrice, said, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./ShopParts";
@@ -25,11 +25,12 @@ import { pickupMatch } from "../../engine/areas";
 import { timesFor } from "../../engine/days";
 import { daysLeft, daysOf } from "./Days";
 import { NextOne } from "./Opens";
+import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
 import { OfferView } from "./Offer";
-import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, IconCheck, IconClock, IconNext, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -124,7 +125,6 @@ export function GoodPage(props: GoodPageProps) {
   const link = `${location.origin}${BASE}/t/${page.offer.id}/${item.id}`;
   // (nobody has said or asked anything of it yet: one line says both, not two empty panels)
   const quiet = talk !== null && !talk.count && !talk.questionCount;
-  const canShare = typeof navigator.share === "function";
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
   const dock = open && (!noDay || qty > 0 || props.pieces > 0);
@@ -133,19 +133,20 @@ export function GoodPage(props: GoodPageProps) {
     props.onAdd();
     props.onCheckout();
   };
-  const share = async () => {
-    try {
-      await navigator.share({ title: `${name} · ${page.shop.name}`, url: link });
-      track({ kind: "share", page: "good", what: "link" });
-    } catch {
-      // (put away without sending: nothing to do)
-    }
-  };
   return (
     <>
     {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
     <div class={dock ? "page page-cover page-good page-room page-with-dock" : "page page-cover page-good page-room"}>
-      <TopBar />
+      <TopBar>
+        <ShareDoor
+          name={said(name)}
+          by={said(page.shop.name)}
+          link={link}
+          color={page.shop.look.color}
+          page="good"
+          parts={({ goodFlyer }) => goodFlyer({ good: item, shop: page.shop, stars: talk?.stars, closesAt: store || !open ? null : page.offer.closesAt, points: page.points, rules: page.rules, link, from: "friend" })}
+        />
+      </TopBar>
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
         {pictures.length ? (
@@ -219,7 +220,7 @@ export function GoodPage(props: GoodPageProps) {
               </span>
             </span>
           </a>
-          <div class="detail-acts" onClickCapture={e => { if (e.target instanceof Element && e.target.closest(".copy button")) watchLink(e.currentTarget, "good"); }}>
+          <div class="detail-acts">
             <Keep
               key={item.id}
               name={name}
@@ -231,13 +232,6 @@ export function GoodPage(props: GoodPageProps) {
                 void keptToo({ offerId: page.offer.id, itemId: item.id }, keep);
               }}
             />
-            {canShare ? (
-              <button type="button" class="keep" aria-label={t("goodShare")} onClick={() => void share()}>
-                <IconShare size={20} />
-              </button>
-            ) : (
-              <CopyButton text={link} label={t("goodCopyLink")} />
-            )}
           </div>
         </div>
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} />

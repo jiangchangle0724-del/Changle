@@ -278,11 +278,8 @@ buy is a dashed empty slot in each shop's card, each group buy has a dot by its 
 taking orders), a new shop's card starts with its first three steps, ticked off as they're done and
 gone once all are (its page dressed with a cover or a logo, `dressed` on the shop; goods up or a
 group buy open; a first order), and the card ends in four tiles of its own: dress the shop, see its page, copy its
-link, and its poster (only the first while the owner hasn't let the shop in yet). A shop's poster is
-the same drawing in the shop's own color: its cover across the top with its logo over the edge, its
-kind, name and line (or the first sentence it says about itself), then its own goods as pictures up
-to three across with their names and prices over them (else its group buys taking orders; with
-neither, the rest of what it says about itself), and the code to its page.
+link, and its poster (only the first while the owner hasn't let the shop in yet). Posters are under
+"Pictures to send on".
 
 One HTML file for every page; the address decides what shows. A buyer's pages start in one script
 (`src/client/main.tsx`, with what they all use) and each is a script of its own (T93, `ui/lazy.tsx`;
@@ -1437,7 +1434,7 @@ to hear of that number's orders at the shop ("大米团 送你一张券").
 ## 拼单
 
 A buyer sends their group buy to friends from their order's page (Steve's "继续", 2026-12-04; 邀朋友一起拼:
-the phone's share sheet, or the link copied where there is none, as in WeChat). The link is the group
+as a picture with the link in its code, or the link: "Pictures to send on"). The link is the group
 buy's with the order's public name (`?from=<ref>`, `migrations/0032_invites.sql`: never its code,
 which with the last four opens the order). Opened, the group buy's page says whose it is, the name
 kept short (王*美 邀你一起拼), and how many ordered from it (`GET /tuan/api/offers/<id>/invites/<ref>`);
@@ -2192,8 +2189,30 @@ chats is one tap away (Steve's "继续", 2026-12-12: `ui/Cheer.tsx`, `shops.firs
   「卖出第一单啦！」, and 「发到群里」, which opens the shop's poster. Not in the site owner's view,
   and not in a script's browser (`navigator.webdriver`: the tests say they're a person for the one
   test that checks it).
-- **Posters** (`poster.ts`): the code to scan holds the address with `?from=poster`, which the
-  site's product numbers will count as where a visit came from; the foot shows it plain.
+- **Pictures to send on** (T166, T167; `ui/flyers.ts` says what's on each, `ui/flyer.ts` draws it):
+  one good, a group buy or a shop as a ticket on the shop's color. On the part that's kept, what
+  there is to have: one good's photo, or up to four with their names and prices over them; where few
+  have a photo, a list of names and prices (under the shop's cover, if it has one), with the phone's
+  own little picture of each (`ui/standin.ts`); a place that's booked or makes to order lists that.
+  Stuck on it, a seal: a good's price (what it was struck through above it), when a group buy closes
+  or opens, a shop's stars. On the stub: whose it is, where it's picked up, what day's prices these
+  are, and a code that opens its page (`?from=friend` or `?from=poster`, which the site's product
+  numbers count as where a visit came from). An example shop's says it's one. It's a JPEG, a few
+  hundred KB.
+  - Whoever found it has it behind 分享, at the top of a good's, an open group buy's and a shop's
+    page (`ui/ShareDoor.tsx`, `ui/ShareSheet.tsx`): the phone sends the picture or the link, a
+    computer saves the one and copies the other, and in WeChat, where a picture goes out with a long
+    press, there's the link to copy. An order's invitation (拼单) opens the same, that buyer's own
+    link in the code.
+  - Its shop has it as its posters (`ui/PosterView.tsx`): the shop's or the group buy's, and with a
+    tap on one of the goods along the top, that one's alone, its options together at the lowest
+    price (「起」).
+  - 发小红书's pictures and the owner's weekly picks are the same without the code, the shop's address
+    as words to type in its place (`xhsFlyer` in `ui/XhsSheet.tsx`).
+  - `ui/brush.ts` has what every picture here is drawn with (receipts, labels, signs too), and
+    `src/engine/breaks.ts` where their lines may end: between two words of Chinese where the phone
+    knows them, never before a comma. `ui/poster.ts` keeps the week's cover, the sign for a door and
+    the tables' codes.
 
 ## 我到了
 
@@ -2411,9 +2430,9 @@ A group buy or a shop as a Xiaohongshu post, ready to go (Steve's "继续", 2026
 T9; `src/engine/xhs.ts`, `ui/XhsSheet.tsx`). 发小红书 sits next to 海报 on a group buy's page, in its
 send-on sheet, and on a shop's panel on the merchant's home.
 
-- **The picture**: the poster (`poster.ts`) with `code: false`: no code and no address on it, the
-  foot saying to search the shop's name on 温村好物 Van Finds instead (Xiaohongshu holds back posts that
-  send people elsewhere).
+- **The picture**: the ticket the shop sends on (`flyers.ts`) without its code (`xhsFlyer`: Xiaohongshu
+  holds back posts with one), the shop's address as words to type on its stub instead (searching
+  温村好物 found nothing: Steve, 2026-12-13), and of its places only their areas.
 - **The words** (`xhsPost`): a title that fits Xiaohongshu's 20 characters (the shop and the group buy,
   else the group buy, else cut with "…"; a shop's says its kind and its first pickup city), and the
   text: its line, the goods (six, then how many more), when it closes (or 随时都能订), how to get it

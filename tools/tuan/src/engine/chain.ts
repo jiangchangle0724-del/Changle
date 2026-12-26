@@ -4,7 +4,7 @@ import { spendSteps, type SpendDeal } from "./deals";
 import type { Multi } from "./multi";
 import { amountText, dollars } from "./money";
 import { leftOf } from "./order";
-import { labelAt } from "./label";
+import { labelAt } from "./quote";
 import { fullName, quantity, weighed, WEIGHTS, type WeightUnit, type OfferBook, type Order, type Unit } from "./types";
 
 /** The words the text is written in (the page gives them in the merchant's language, filled in). */
