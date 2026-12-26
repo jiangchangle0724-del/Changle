@@ -16,6 +16,8 @@ const short = (page: Page) => page.evaluate(() => {
   return [...document.querySelectorAll<HTMLElement>('.tv-canvas *')].flatMap(el => {
     const r = el.getBoundingClientRect();
     if (r.width < stage.width * 0.98 || r.height < stage.height * 0.98) return [];
+    // (out of sight altogether: 干杯's beer, before anybody has poured any)
+    if (r.top >= innerHeight || r.bottom <= 0) return [];
     if (r.left <= 0.5 && r.top <= 0.5 && r.right >= innerWidth - 0.5 && r.bottom >= innerHeight - 0.5) return [];
     const s = getComputedStyle(el);
     const seen = s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || /^(CANVAS|IMG|VIDEO)$/.test(el.tagName);
@@ -26,13 +28,16 @@ const short = (page: Page) => page.evaluate(() => {
 for (const [name, [width, height]] of Object.entries(SHAPES))
   test(`${name}: the fireworks and 打碟 go to every edge`, async ({ browser, baseURL }) => {
     const page = await browser.newPage({ baseURL, viewport: { width, height }, isMobile: false, hasTouch: true, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' });
-    // (打碟 says more on an iPad: it is the speaker, and must not go to sleep)
+    // (打碟 says more on an iPad: it is the speaker, and must not go to sleep. And it opens straight into the party since
+    // Dec 25: its record has a button and all its words only while another tab plays, party/dj/alone.ts)
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
       Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
+      const line = new BroadcastChannel('changle-dj-sound');
+      line.onmessage = e => { if (e.data === 'who?') line.postMessage('TAB2'); };
     });
     await page.route('**/*', route => (new URL(route.request().url()).origin === baseURL ? route.fallback() : route.fulfill({ json: {} })));
-    const { does } = await table(page, 'SHPE');
+    const { does, says } = await table(page, 'SHPE');
     await page.goto('/tv/SHPE');
     // (the program's own lobby, not the page's first picture of it)
     await expect(page.locator('#shell')).toHaveCount(0);
@@ -61,5 +66,11 @@ for (const [name, [width, height]] of Object.entries(SHAPES))
     const keys = await page.locator('.dj-share-col').boundingBox();
     const last = await page.locator('.dj-floor [data-dancer]').evaluateAll(all => Math.max(...all.map(el => el.getBoundingClientRect().right)));
     if (width / height <= 16 / 9) expect(last).toBeLessThan(keys!.x);
+    // and the stage as it opens, a song of the DJ's on
+    await page.locator('.tvx-start').click();
+    says({ x: 'live', source: 'fake' });
+    says({ x: 'req', yt: ['dQw4w9WgXcQ', '晴天', '周杰伦'], auto: true });
+    await expect(page.locator('.tvx-join')).toBeVisible({ timeout: 15_000 });
+    expect(await short(page)).toEqual([]);
     await page.close();
   });

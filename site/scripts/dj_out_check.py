@@ -6,7 +6,7 @@ one says so and goes on the 歌单 all the same; so does another app's link of a
 for once more, with nothing left out), and one that comes up in a search says what it is. On the TV its turn has a button
 in the video's place, a plain link to it on YouTube; the phones say to tap it, and hold nothing they can't. Back too soon,
 the button's there again; back after it, the next song is on, the DJ never heard between. That page loaded again
-meanwhile, as an iPhone does: 接着放, and on. Nobody taps: the night goes on without it.
+meanwhile, as an iPhone does: on by itself. Nobody taps: the night goes on without it.
 
 Needs the two local servers (site/README.md). YouTube's player stands in (dj_night.py), its own page too.
 usage: python3 scripts/dj_out_check.py [zh|en]
@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
-from dj_night import BASE, L, OUT, ask, deck, fails, new_tv, ok, open_tv, right_place, said, shot, sit, until, vid, yt  # noqa: E402
+from dj_night import BASE, L, OUT, ask, deck, fails, new_tv, no_picks, ok, open_tv, right_place, said, shot, sit, until, vid, yt  # noqa: E402
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
 AGE, KEPT, WILD = "ageageage01", "keptkept_02", "wildwild_03"
@@ -56,8 +56,8 @@ with sync_playwright() as p:
     amy, ben = sit(phones_in, code, "Amy"), sit(phones_in, code, "Ben")
     for g in (amy, ben, tv):
         g.route("http://127.0.0.1:8787/api/yt/**", yt_more)
-    tv.locator(".tvx-start").tap()
-    ok(until(lambda: deck(tv).get("grid"), 30000), "the night starts")
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the night's on")
+    no_picks(ben)
     on = lambda: deck(tv).get("song") or {}
     waiting = lambda: [r for r in ([deck(amy).get("up")] + (deck(amy).get("reqs") or [])) if r]
 
@@ -148,8 +148,7 @@ with sync_playwright() as p:
     tv.wait_for_timeout(11000)
     tv.reload(wait_until="domcontentloaded")
     ok(until(lambda: on().get("yt") == KEPT, 20000), "the page loads again, the same song on")
-    tv.locator(".tvx-start").first.tap()
-    ok(until(lambda: on().get("yt") == WILD, 15000), f"接着放: straight on with the next ({on().get('yt')})")
+    ok(until(lambda: on().get("yt") == WILD, 20000), f"by itself: straight on with the next ({on().get('yt')})")
 
     print("== nobody taps")
     ok(until(lambda: tv.locator(".tvx-out").count() == 1, 8000), "its button")

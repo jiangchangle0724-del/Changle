@@ -23,8 +23,11 @@ const PAGES: Partial<Record<Route["kind"], { zh: string; en: string }>> = {
   chat: { zh: "聊天", en: "Chat" },
 };
 
+/** 两清's manual (split/Manual.tsx) */
+const GUIDE = { zh: "两清怎么用", en: "How All Square works" };
+
 /** The tab's title for any page. */
 export function titleOf(r: Route, lang: Lang): string {
-  const page = r.kind === "tool" ? TOOLS[r.id] : r.kind === "collection" ? COLLECTION_TITLES[r.id] : PAGES[r.kind];
+  const page = r.kind === "tool" ? TOOLS[r.id] : r.kind === "collection" ? COLLECTION_TITLES[r.id] : r.kind === "split" && r.id === "guide" ? GUIDE : PAGES[r.kind];
   return page ? named(page[lang]) : (titleHere(r, lang) ?? SITE);
 }

@@ -384,6 +384,11 @@ test("fireworks: anyone, for anyone, between games; everyone's finger goes round
   ok(t.act("p1", { a: "spark", x: 1, y: 0 }).events.length === 1, "the next phone's own count");
   clock += 1000;
   ok(!t.act("p2", { a: "spark", x: NaN, y: 0.4 }).events.length && !t.act("p2", { a: "spark", x: 0.2, y: "high" as never }).events.length, "only numbers");
+  const thrown = (w: unknown) => {
+    clock += 200;
+    return t.act("p2", { a: "spark", x: 0.2, y: 0.3, w: w as never }).events[0] as { w?: string };
+  };
+  ok(thrown("beer").w === "beer" && thrown("cake").w === "cake" && !("w" in thrown("rocket")) && !("w" in thrown("piano")), "what is thrown goes with it: only things there are, and a rocket goes without a word (older phones send nothing else)");
 
   t.act("p0", { a: "start", game: "wheel" });
   ok(!fires(t.act("p1", { a: "fire", say: "congrats", pid: "p2" })).length, "not over a game");
@@ -981,6 +986,54 @@ test("truth: each heat deals only its own cards", () => {
   ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
   ok(!whispers.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
   ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ({ seed, clock } = was);
+});
+
+test("truth: the host ends it, everyone sees how it went, and it goes on or starts over", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  const round = (by: number, to: number) => {
+    t.act(`p${by}`, { a: "spin", scope: "truth", index: to, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind: "truth" });
+    t.g(`p${to}`, "done");
+  };
+  round(0, 1);
+  round(1, 2);
+  round(2, 1);
+  t.g("p1", "end");
+  ok(t.view<TV>("p1").phase === "spin", "only the host can end it");
+  t.g("p0", "end");
+  const at = clock;
+  let v = t.view<TV>("p2");
+  ok(v.phase === "end" && v.endAt === at && v.picked?.p1 === 2 && v.tally?.p2?.t === 1, "every phone hears when, and has the count");
+  clock += 5000;
+  t.g("p0", "end");
+  ok(t.view<TV>("p2").endAt === at, "a second tap doesn't start it over");
+  t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  t.g("p0", "skip");
+  ok(t.view<TV>("p1").phase === "end" && t.view<TV>("p1").picked?.p2 === 1, "nobody spins meanwhile, and there's nothing to skip");
+  t.g("p1", "back");
+  ok(t.view<TV>("p1").phase === "end", "nor goes back to it but the host");
+  t.g("p0", "back");
+  v = t.view<TV>("p1");
+  ok(v.phase === "spin" && v.spinner === "p1" && v.picked?.p1 === 2 && v.endAt === undefined, "接着玩: the same game, whoever was up spins");
+  // in the middle of a card (somebody's phone is dead): it ends all the same, and nobody pays for it
+  t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  clock += 1200;
+  t.g("p2", "pick", { kind: "dare" });
+  const left = () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks.truth1.length;
+  const had = left();
+  t.g("p0", "end");
+  v = t.view<TV>("p2");
+  ok(v.phase === "end" && v.prompt === null && v.chosen === null && !v.tally?.p2?.p, "with a card on the table too");
+  t.act("p1", { a: "leave" });
+  t.g("p0", "again");
+  v = t.view<TV>("p2");
+  ok(v.phase === "spin" && Object.keys(v.picked ?? {}).length === 0 && Object.keys(v.tally ?? {}).length === 0 && v.swapLeft === true && t.eng.d.seats.some((s) => s.id === v.spinner), "再来一局: the count starts over, with whoever is still here");
+  ok(left() === had, "and the pile goes on: nobody gets a card they've had tonight");
   ({ seed, clock } = was);
 });
 
@@ -10432,6 +10485,7 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   clock += CHEER.gapMs;
   ok(nothing(g("p3", "cheer", { k: 0 })), "暂停: no cheers");
   g("p1", "play");
+  clock += DECK.sungMs;
   ok(sc("songdone", { id: song!.id }) && dv("p1").deck.song === null, "it ends");
   const sung = dv("p3").deck.sung;
   ok(sung?.by === "p2" && sung.n === 4 && sung.at === clock && dv("p1").full === false, "who sang it, with how many cheers, for the big screen's 唱完了; the video back in its corner");
@@ -10445,6 +10499,7 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   g("p2", "full", { on: false });
   g("p2", "full", { on: true });
   ok(sc("songdone", { id: song!.id }) && dv("p1").full === true, "Ben put it back over the whole TV himself: it stays there after");
+  ok(dv("p3").deck.sung?.by === "p2", "off again as it began: nobody sang, nothing to applaud");
   // a song not to sing, and one asked to sing that only has the DJ's remix
   g("p1", "full", { on: false });
   g("p1", "req", { yt: ["zyxwvutsrqp", "Song", "Chan"] });
@@ -10484,6 +10539,10 @@ test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the
   sc("live", { source: "fake" });
   sc("grid", { at: clock, bar: 0, bpm: 125 });
   ok(dv("p1").autoNext === true, "on from the start");
+  // (the night's first song is somebody's: from then on the DJ's pick waits its turn as any does)
+  g("p1", "req", { yt: ["aaaaaaaaaaa", "First", "Chan"] });
+  for (let i = 0; i < 40 && !dv("p1").deck.song; i++) advance(500);
+  ok(dv("p1").deck.song?.by === "p1", "Amy's song plays");
   const YT1: [string, string, string] = ["kJQP7kiw5Fk", "稻香 MV", "周杰伦"];
   const YT2: [string, string, string] = ["abcdefghijk", "晴天 MV", "周杰伦"];
   ok(nothing(g("p2", "req", { yt: YT1, auto: true })), "a phone's pick: not taken (only the speaker picks)");
@@ -10510,6 +10569,89 @@ test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the
   ok(!sc("req", { yt: YT2, auto: true }), "and the speaker can't pick while it's off");
   g("p1", "autonext", { on: true });
   ok(dv("p2").autoNext === true, "back on");
+});
+
+test("dj: straight into the party (Steve on Dec 25: \"不需要这个页面，直接开始进行\"): the DJ opens with a song, on at once; the first one asked for takes its place; a second screen is told where the music is", () => {
+  const night = (code: string) => {
+    const e = new RoomEngine(freshRoom(code, clock), host);
+    e.screenHello("tv-one", true, "dj");
+    for (const [p, n] of [
+      ["p1", "Amy"],
+      ["p2", "Ben"],
+    ])
+      e.hello(p, n, false);
+    e.flush();
+    const t = {
+      e,
+      dv: (pid = "p1") => e.view(pid).game as V<"dj">,
+      g: (pid: string, x: string, rest: Record<string, unknown> = {}) => (e.act(pid, { a: "g", g: { x, ...rest } }), e.flush()),
+      sc: (x: string, rest: Record<string, unknown> = {}, sid = "tv-one") => {
+        const took = e.screenAct(sid, { x, ...rest });
+        e.flush();
+        return took;
+      },
+      wait: (ms: number) => {
+        const end = clock + ms;
+        for (let at = e.nextAlarm(); at !== null && at <= end; at = e.nextAlarm()) {
+          clock = Math.max(clock, at);
+          e.due();
+          e.flush();
+        }
+        clock = end;
+      },
+    };
+    t.sc("live", { source: "fake" });
+    return t;
+  };
+  const DJ1: [string, string, string] = ["kJQP7kiw5Fk", "稻香", "周杰伦"];
+  const DJ2: [string, string, string] = ["abcdefghijk", "晴天", "周杰伦"];
+  const BEN: [string, string, string] = ["zyxwvutsrqp", "Ben's", "Chan"];
+
+  const t = night("DJO1");
+  ok(t.sc("req", { yt: DJ1, auto: true }) && t.dv().deck.song?.yt === DJ1[0] && !t.dv().deck.up, "the DJ's opening song is on the moment it's picked");
+  ok(t.dv("tv-two").other === true && t.dv("tv-one").other === undefined && t.dv("p1").other === undefined, "another screen is told the music comes out of this one, before it has given any bars");
+  ok(!t.sc("req", { yt: DJ2, auto: true }, "tv-two") && !t.sc("songdone", { id: t.dv().deck.song!.id }, "tv-two"), "and can't speak for it");
+  t.sc("tap", { on: true });
+  t.wait(30 * 60_000);
+  ok(t.dv().deck.song?.yt === DJ1[0] && t.dv().deck.heard.length === 1, "its video waits for a tap: half an hour later it's still that song, not eight others nobody heard");
+  t.g("p2", "req", { yt: BEN });
+  ok(t.dv().deck.song?.yt === BEN[0] && t.dv().deck.song.by === "p2" && t.dv().deck.heard.map((r) => r.by).join() === "p2", "Ben asks for one: it's on now, and the one nobody heard isn't on the night's list");
+  t.g("p1", "req", { yt: ["mnopqrstuvw", "Amy's", "Chan"] });
+  ok(t.dv().deck.song?.yt === BEN[0] && t.dv().deck.up?.by === "p1", "Amy's waits for Ben's to end");
+  t.sc("songdone", { id: t.dv().deck.song!.id });
+  t.sc("songdone", { id: t.dv().deck.song!.id });
+  t.sc("req", { yt: DJ1, auto: true });
+  t.wait(60_000);
+  ok(t.dv().deck.song?.yt === DJ1[0], "nobody's left: the DJ's again");
+  t.wait(1100);
+  t.g("p2", "req", { yt: ["bbbbbbbbbbb", "Ben again", "Chan"] });
+  ok(t.dv().deck.song?.yt === DJ1[0] && t.dv().deck.up?.by === "p2", "later in the night one asked for waits for the song on, the DJ's or not");
+
+  const h = night("DJO2");
+  h.sc("req", { yt: DJ1, auto: true });
+  h.sc("len", { id: h.dv().deck.song!.id, s: 200 });
+  h.g("p1", "pause");
+  h.g("p2", "req", { yt: BEN });
+  ok(h.dv().deck.song?.yt === DJ1[0] && h.dv().deck.up?.by === "p2", "paused, nothing comes on");
+  h.wait(1100);
+  h.g("p1", "play");
+  ok(h.dv().deck.song?.yt === BEN[0] && h.dv().deck.heard.length === 2, "played on: Ben's, and the one they heard some of stays on the list");
+
+  const n = night("DJO3");
+  n.sc("req", { yt: DJ1, auto: true });
+  n.g("p2", "import", { names: [["夜曲", "周杰伦"]], from: "ne" });
+  if (n.dv().deck.up?.find) {
+    ok(n.dv().deck.song?.yt === DJ1[0], "one by its name only: the DJ's plays till its video is found");
+    n.sc("found", { id: n.dv().deck.up!.id, yt: ["ccccccccccc", "夜曲 MV", "周杰伦"] });
+    ok(n.dv().deck.song?.yt === "ccccccccccc", "found: on");
+  } else ok(false, "a song by its name goes on the 歌单");
+
+  const l = night("DJO4");
+  l.g("p1", "plan", { songs: [["ddddddddddd", "老歌", "邓丽君"], ["eeeeeeeeeee", "老歌二", "邓丽君"]], name: ["爸妈的歌", "Old ones"], say: ["走起", "Here we go"] });
+  l.wait(30_000);
+  ok(l.dv().deck.song?.yt === "ddddddddddd", "a list someone had the DJ pick is on");
+  l.g("p2", "req", { yt: BEN });
+  ok(l.dv().deck.song?.yt === "ddddddddddd" && l.dv().deck.up?.by === "p2", "that's somebody's: one asked for waits for its song to end");
 });
 
 test("dj: 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌单 at once, in its order, as many as the player has room for, one chip on the TV", () => {
@@ -10594,6 +10736,10 @@ test("dj: 导入歌单 from another app (Steve on Dec 2): songs by name, word-fi
   const theirs = dv("p1").deck.reqs.filter((r) => r.by === "p2");
   ok(theirs.length === 2 && theirs[0].text === "晴天" && theirs[0].artist === "周杰伦" && theirs[0].from === "ne" && theirs[0].find === true && theirs[1].text === "稻香", `two songs, in order, the names the whole table reads (another phone: ${theirs.map((r) => r.text).join(", ")}); an empty one, or not a pair: left out`);
   ok((e.view("tv-ot").game as V<"dj">).deck.reqs[0].text === "晴天", "the big screen reads them too (it finds their videos by them)");
+  imp("p1", { from: "qq", names: [["安静", "周杰伦"]], sing: true });
+  ok(dv("p2").deck.reqs.at(-1)!.sing === true && theirs.every((r) => !r.sing), "in KTV 模式 they're hers to sing (Dec 25)");
+  e.act("p1", { a: "g", g: { x: "unreq", id: dv("p1").deck.reqs.at(-1)!.id } });
+  e.flush();
   // the night starts: the first is up next, and waits a moment for its video
   sc("live", { source: "fake" });
   sc("grid", { at: clock, bar: 0, bpm: 125 });
@@ -14062,6 +14208,72 @@ test("dj: a video that won't play here (Dec 22): another is found by the song's 
   ok(sc("len", { id: deck().song!.id, s: 200 }), "one plays after all");
   ok(refuse(24), "looked for again");
   ok(v().phase !== "end", "the night's still on");
+});
+
+test("dj: a song of the DJ's own choosing that won't play here (Dec 26): another of its songs, no search, no trip to YouTube", () => {
+  const { g, sc, deck, land, advance } = dec21("OWNS", ["Amy", "Ben"]);
+  sc("juke", { on: true });
+  const auto = (n: number) => sc("req", { yt: [vid(n), `DJ ${n}`, "Band"], auto: true });
+  // the one that opens the night, refused as it comes on
+  ok(auto(1) && deck().song?.yt === vid(1), "the DJ's opening song");
+  ok(sc("nosong", { id: deck().song!.id, out: true }) && !deck().song && !deck().up && deck().heard.length === 0, "refused: gone, nobody heard it, nothing to open on YouTube");
+  advance(1000);
+  ok(auto(2) && deck().song?.yt === vid(2), "the next it picks is on");
+  // getting ready behind a song, one refused
+  sc("len", { id: deck().song!.id, s: 200 });
+  advance(DECK.reqGapMs);
+  ok(auto(3) && deck().up?.yt === vid(3) && sc("nosong", { id: deck().up!.id, out: true }) && !deck().up && deck().song?.yt === vid(2), "one up next refused: gone, the song on goes on");
+  // one asked for meanwhile takes its place
+  advance(DECK.reqGapMs);
+  auto(4);
+  g("p1", "autonext", { on: true });
+  const four = deck().up!.id;
+  g("p2", "req", { yt: [vid(5), "Five", "Band"] });
+  ok(deck().song?.yt === vid(5) || deck().up?.yt === vid(5), "a song asked for goes before it");
+  ok(!sc("nosong", { id: four, out: true }) || deck().song?.yt === vid(5) || deck().up?.yt === vid(5), "and a late word about it changes nothing of that");
+  // DJ 配歌: the list goes on with its next one
+  const b = dec21("OWNP", ["Amy"]);
+  b.sc("juke", { on: true });
+  b.g("p1", "plan", { songs: [[vid(11), "P1", "B"], [vid(12), "P2", "B"], [vid(13), "P3", "B"]], name: ["派对", "Party"], say: ["走起", "Here we go"] });
+  if (!b.deck().song) b.land();
+  ok(b.deck().song?.yt === vid(11), "the DJ's list is on");
+  ok(b.sc("nosong", { id: b.deck().song!.id, out: true }) && !b.deck().up?.out && !b.deck().up?.find && b.deck().heard.length === 0, "its first one refused: not opened on YouTube, not searched for");
+  b.land();
+  ok(b.deck().song?.yt === vid(12), "the list goes on with its next");
+});
+
+test("dj: a song to sing whose KTV version won't play here (Dec 26): the next version, and the next, the original last; then as any other", () => {
+  const { g, sc, deck, land, advance } = dec21("KTVN", ["Amy", "Ben", "Cat"]);
+  g("p2", "req", { yt: [vid(1), "晴天 KTV", "KTV"], sing: true });
+  const id = deck().up!.id;
+  const refused = (n: number) => sc("nosong", { id, out: true }) && deck().up?.find === true && deck().up?.lost === vid(n) && deck().up?.sing === true && deck().up?.by === "p2";
+  const another = (n: number) => sc("found", { id, yt: [vid(n), `晴天 ${n}`, "KTV"] }) && deck().up?.yt === vid(n);
+  ok(refused(1) && deck().up?.tries === 1 && another(2), "the first is kept to YouTube's own site: the next is looked for, still theirs to sing");
+  ok(refused(2) && deck().up?.tries === 2 && another(3), "that one too: one more");
+  ok(refused(3) && deck().up?.tries === DECK.singTries - 1 && another(4), "and the last look, for the original");
+  land();
+  ok(deck().song?.yt === vid(4) && deck().song?.sing === true && deck().song?.by === "p2", "on, theirs to sing");
+  // refused as it comes on, not getting ready (one player, one video)
+  sc("songdone", { id: deck().song!.id });
+  ok(!deck().sung, "over in a moment: nobody sang");
+  advance(DECK.reqGapMs);
+  g("p3", "req", { yt: [vid(5), "Yellow karaoke", "Sing King"], sing: true });
+  land();
+  const two = deck().song!;
+  ok(two.yt === vid(5) && sc("nosong", { id: two.id, out: true }) && deck().song === null && deck().up?.id === two.id && deck().up?.find === true && deck().up?.tries === 1, "as it came on: back up next, another looked for");
+  ok(!deck().sung, "no applause for a song nobody heard");
+  // all of them refused: YouTube itself has the last one
+  for (const n of [6, 7, 8]) sc("found", { id: two.id, yt: [vid(n), `Yellow ${n}`, "X"] }) && sc("nosong", { id: two.id, out: true });
+  ok(deck().up?.yt === vid(8) && deck().up?.out === true && !deck().up?.find, "all four: it's opened on YouTube");
+  sc("songdone", { id: deck().song?.id ?? "" });
+  land();
+  sc("songdone", { id: deck().song!.id });
+  // one from another app's playlist, in KTV 模式
+  advance(DECK.reqGapMs);
+  g("p1", "import", { from: "ne", names: [["Five", "Band"]], sing: true });
+  for (let i = 0; i < 20 && !deck().up; i++) advance(500);
+  const five = deck().up!;
+  ok(five?.sing === true && sc("found", { id: five.id, yt: [vid(9), "Five KTV", "KTV"] }) && sc("nosong", { id: five.id, out: true }) && deck().up?.find === true && deck().up?.tries === 1, "one from a playlist to sing: its next version too");
 });
 
 test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song asked for waits: anyone's goes first; none played twice; a new one in its place; its own player's or the host's to drop; over a pause, another set and the host's 自动放 switch", () => {

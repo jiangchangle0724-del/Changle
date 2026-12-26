@@ -161,7 +161,7 @@ const WayTile = ({ way, href, on = false, name, line }: { way: Way; href: string
   </a>
 );
 
-/** 推上首页 (MyTop.tsx): one of its goods at the front of home's first row, for some days. */
+/** 推广商品 (MyTop.tsx): one of its goods at the front of home's first row, or under goods like it, for some days. */
 export const TopWay = ({ slug }: { slug: string }) => (
   <a class="wb-way wb-way-wide" data-way="top" href={`${BASE}/my/s/${slug}/top`}>
     <span class="wb-way-icon" aria-hidden="true">

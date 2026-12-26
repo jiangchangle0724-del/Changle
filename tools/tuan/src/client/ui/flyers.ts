@@ -134,6 +134,21 @@ export const offerFlyer = (page: OfferPage, link: string, from: Whose["from"] = 
 /** So many orders in, and it's worth saying. */
 const JOINED = 3;
 
+/** 开店 itself (T180, SellShare.tsx), to send to somebody with something to sell: what it costs and what it does, set out as a shop's price list. */
+export const openFlyer = ({ rows, link, ...words }: Pick<FlyerParts, "name" | "detail" | "seal" | "about" | "facts" | "scan"> & { rows: readonly (readonly [sign: string, name: string, price: string])[]; link: string }): FlyerParts => ({
+  ...words,
+  items: rows.map(([sign, name, price]) => ({ sign, name, price, photo: null })),
+  shop: t("brand"),
+  logo: null,
+  mark: initial(t("brand")),
+  accent: getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS.amber).trim(),
+  dark: false,
+  areas: "",
+  code: scanned(link, "friend"),
+  only: "",
+  brand: `${t("brand")} · ${location.host}${BASE}`,
+});
+
 /** Its line, or the first sentence of its story. */
 export function shopLine(shop: { tagline: string; about: string }): string {
   return shop.tagline || (/^[^。！？!?\n]*[。！？!?]?/.exec(shop.about.trim())?.[0] ?? "").trim();

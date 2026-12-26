@@ -955,7 +955,7 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await again.getByRole("button", { name: "再来一单" }).click();
   await expect(again).toHaveURL(new RegExp(`/tuan/t/${id}$`));
   await expect(again.locator(".bar-brand")).toHaveText("确认订单");
-  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*× 2\s*\$76\.00/]);
+  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*×\s2\s*\$76\.00/]);
   await expect(again.locator(".sums-saved")).toHaveText(/−\$14\.00/);
 });
 
