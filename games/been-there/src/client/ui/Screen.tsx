@@ -274,7 +274,7 @@ function TvGame({ v }: { v: RoomView }) {
           {v.settings.hideCash && <p class="hint cash-note">{t("cashHiddenNote")}</p>}
         </div>
       </aside>
-      {g.paused && <p class="tv-paused">{t("paused")}</p>}
+      {g.paused && <p class="tv-paused">{t(g.gather ? "gatherTitle" : "paused")}</p>}
       {/* (in the corner of the table: how to come in, and what it takes to win) */}
       <div class="tv-door">
         <Qr text={joinUrl(v.code, table, "qr")} size={84} />
