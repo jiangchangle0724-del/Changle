@@ -365,6 +365,14 @@ describe("what people call things", () => {
     ]);
   });
 
+  // (T165)
+  it("a number between what's on the list and what isn't is the one's before it, where the row begins with a thing", () => {
+    const SOME = [good("sauce", "辣牛肉酱"), good("rice10", "东北大米 10kg"), good("rice5", "东北大米 5kg"), good("egg", "土鸡蛋", "", "box"), good("millet", "小米", "2lb"), good("lamb", "羊肉", "", "lb"), good("olive", "Focaccia", "olive"), good("large", "Milk tea", "large"), good("small", "Milk tea", "small")];
+    expect(read("1. 老李，豆腐脑 2份 辣牛肉酱，麻烦了\n2. 豆豆，鸡蛋饼 2份 东北大米 10kg 5份 东北大米 5kg\n3. 花花：2lb 小米 2 羊肉 3 列治文取\n4. 阿芳 羊肉2lb 小米1\n5. Olive: 2 lemon tarts & 3 olive focaccia\n6. Dana W: Milk tea, small: 4 + Iced tea, large: 2", SOME)).toEqual([
+      "#1 老李 | sauce×1 | ?豆腐脑 2份×2()", "#2 豆豆 | rice10×5 rice5×1 | ?鸡蛋饼 2份×2(egg)", "#3 花花 | millet×2 lamb×3 | @r:rmd", "#4 阿芳 | lamb×2 millet×1", "#5 Olive | olive×3 | ?2 lemon tarts×2()", "#6 Dana W | small×4 | ?Iced tea, large: 2×2(large,small)",
+    ]);
+  });
+
   it("in English", () => {
     expect(one("Amy 2 sourdough, 1 croissant", BAKERY)).toBe("#1 Amy | sour×2 crois×1");
     expect(one("Ben - Cinnamon rolls x1, egg tarts x6", BAKERY)).toBe("#1 Ben | roll×1 tart×6");

@@ -535,7 +535,8 @@ function isLast(text: string, last: Group, next: Group, one: Beside, lastHas: bo
   if (lead.length !== tail.length) return lead.length < tail.length;
   if (side) return side === "after";
   // (how what isn't on the list is counted, nobody knows)
-  if (last.among.size && next.among.size && counts(last, one.unit) !== counts(next, one.unit)) return counts(last, one.unit);
+  const sold = [last, next].every((group) => group.among.size && !group.doubt);
+  if (sold && counts(last, one.unit) !== counts(next, one.unit)) return counts(last, one.unit);
   // ("豆腐脑 2份 可颂 5个 八宝饭": a row that begins with a thing has its number after it, and so have the rest)
   return begins || nextHas || !counts(next, one.unit);
 }
