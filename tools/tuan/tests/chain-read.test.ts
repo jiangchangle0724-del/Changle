@@ -321,6 +321,50 @@ describe("what people call things", () => {
     expect(one("李雷 红烧肉小的一份", sizes)).toBe("#1 李雷 | small×1");
   });
 
+  // (T164: a pasted list makes kinds of one thing its options, and people order those by their own names)
+  it("a good's option by its own name, or by how that begins, and no order for one of everything", () => {
+    const TEA = [good("plain", "奶茶", "原味"), good("taro", "奶茶", "芋泥"), good("matcha", "奶茶", "抹茶"), good("bagel", "原味贝果"), good("fish", "酸菜鱼"), good("mild", "凉皮", "微辣"), good("hot", "凉皮", "特辣")];
+    expect(read(`1. 小美 芋泥奶茶2 抹茶1
+2. Tom 抹茶 1杯
+3. 陈姐 芋泥、抹茶各一杯
+4. 抹茶妹妹 芋泥2 原味贝果1
+5. 小王 酸菜鱼微辣2份
+6. 小钱 酸菜鱼1 微辣
+7. 小孙 微辣特辣各一
+8. 小周 红枣、枸杞各一包
+9. 小吴 原味1`, TEA)).toEqual([
+      "#1 小美 | taro×2 matcha×1", "#2 Tom | matcha×1", "#3 陈姐 | taro×1 matcha×1", "#4 抹茶妹妹 | taro×2 bagel×1", "#5 小王 | fish×2 | «微辣»", "#6 小钱 | fish×1 | «微辣»", "#7 小孙 | mild×1 hot×1",
+      "#8 小周 | ?红枣×1() | ?枸杞×1()", "#9 小吴 | ?原味×1(plain,bagel)",
+    ]);
+    const FILLED = [good("pork", "饺子", "猪肉白菜", "bag"), good("chive", "饺子", "韭菜鸡蛋", "bag"), good("three", "饺子", "三鲜", "bag"), good("wonton", "馄饨", "", "bag")];
+    expect(read("1. 小美 猪肉2 韭菜1\n2. 老李 三鲜饺子2袋 馄饨1\n3. 小张 饺子3份", FILLED)).toEqual(["#1 小美 | pork×2 chive×1", "#2 老李 | three×2 wonton×1", "#3 小张 | ?饺子×3(pork,chive,three)"]);
+    const COOKIES = [good("chip", "Cookies", "chocolate chip", "each"), good("oat", "Cookies", "oatmeal", "each"), good("gold", "Earrings", "gold", "each"), good("silver", "Earrings", "silver", "each")];
+    expect(read("1. Cara 6 chocolate chip, 6 oatmeal\n2. Dan - chocolate chip cookies x12 please\n3. Ben 2 silver\n4. Goldie gold earrings\n5. Eva one of each", COOKIES)).toEqual([
+      "#1 Cara | chip×6 oat×6", "#2 Dan | chip×12", "#3 Ben | silver×2", "#4 Goldie | gold×1", "#5 Eva | chip×1 oat×1 gold×1 silver×1",
+    ]);
+  });
+  it("an option of two words, a size, a box of so many, a dozen; two of them and then which", () => {
+    const SHIRTS = [good("wm", "T恤", "白色 M"), good("wl", "T恤", "白色 L"), good("bm", "T恤", "黑色 M"), good("bag", "帆布袋")];
+    expect(read("1. 小美 T恤 白色 L 一件\n2. 老李 白L 1 黑M 2\n3. 小周 M码白色T恤2件\n4. 阿May 白色T恤 L 1件\n5. 陈姐 白色一件\n6. 小吴 T恤白色 M T恤白色 L", SHIRTS)).toEqual([
+      "#1 小美 | wl×1", "#2 老李 | wl×1 bm×2", "#3 小周 | wm×2", "#4 阿May | wl×1", "#5 陈姐 | ?白色×1(wm,wl)", "#6 小吴 | wm×1 wl×1",
+    ]);
+    const BOXES = [good("six", "Cookies", "box of 6", "each"), good("twelve", "Cookies", "box of 12", "each"), good("doz", "Tamales", "dozen", "each"), good("half", "Tamales", "half dozen", "each"), good("scone", "Scones", "", "each")];
+    expect(read("1. Amy cookies box of 12 x1\n2. Ben 2 boxes of 6 cookies\n3. Fay cookies (box of 6) 3\n4. Maria 2 dozen tamales\n5. Jose half dozen tamales\n6. Ana half dozen scones and two box of 12", BOXES)).toEqual([
+      "#1 Amy | twelve×1", "#2 Ben | six×2", "#3 Fay | six×3", "#4 Maria | doz×2", "#5 Jose | half×1", "#6 Ana | scone×6 twelve×2",
+    ]);
+    const DISHES = [good("big", "红烧肉", "大份"), good("small", "红烧肉", "小份"), good("mild", "凉皮", "微辣"), good("hot", "凉皮", "特辣"), good("beef", "牛肉酱"), good("egg12", "鸡蛋", "一打"), good("egg30", "鸡蛋", "30枚")];
+    expect(read("1. 小美 红烧肉（大份）4份\n2. 老李 红烧肉-小份 2份\n3. 小周 凉皮2 微辣特辣各一\n4. 陈姐 凉皮5 微辣2特辣2\n5. 小吴 酱牛肉2份\n6. 阿芳 牛肉酱2，要微辣的\n7. 大刘 鸡蛋两打", DISHES)).toEqual([
+      "#1 小美 | big×4", "#2 老李 | small×2", "#3 小周 | mild×1 hot×1", "#4 陈姐 | mild×2 hot×2 | ?凉皮×5(mild,hot)", "#5 小吴 | ?酱牛肉2份×2(beef)", "#6 阿芳 | beef×2 | «要微辣的»", "#7 大刘 | egg12×2",
+    ]);
+  });
+
+  it("each of these, one of them not on the list; so many dumplings, and then which", () => {
+    const FOUR = [good("pork", "猪肉白菜水饺", "", "bag"), good("chive", "韭菜鸡蛋水饺", "", "bag"), good("shrimp", "鲜虾水饺", "", "bag"), good("plain", "奶茶", "原味"), good("taro", "奶茶", "芋泥")];
+    expect(read("1. 李雷 猪肉白菜、虾仁各一袋\n2. 小雨妈妈 豆腐、白菜饺各2\n3. 小芒果 饺子3 白菜2韭菜1\n4. 张姐 饺子3 白菜2\n5. 小周 奶茶：芋泥2、原味1\n6. 小吴 少糖 芋泥、红豆各1", FOUR)).toEqual([
+      "#1 李雷 | pork×1 | ?虾仁×1()", "#2 小雨妈妈 | pork×2 | ?豆腐×2()", "#3 小芒果 | pork×2 chive×1", "#4 张姐 | pork×2 | ?饺子×3(pork,chive,shrimp)", "#5 小周 | taro×2 plain×1", "#6 小吴 | taro×1 | «少糖» | ?红豆×1()",
+    ]);
+  });
+
   it("in English", () => {
     expect(one("Amy 2 sourdough, 1 croissant", BAKERY)).toBe("#1 Amy | sour×2 crois×1");
     expect(one("Ben - Cinnamon rolls x1, egg tarts x6", BAKERY)).toBe("#1 Ben | roll×1 tart×6");

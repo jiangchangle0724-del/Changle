@@ -1562,6 +1562,14 @@ roster, pasted (Steve's "继续", 2026-12-25, T147; `ui/ChainSheet.tsx`, a scrip
   thing too, so its number doesn't go to the good beside it: `others`), 冬瓜排骨汤 where the soup is 玉米排骨汤, kilos of what's
   sold by the pound. The rows to be asked about come first, a tap to answer; the words each person wrote stand under what was read in them;
   any row opens as 记一单 does, to be put right. What the first ones take is off the shelf for the rest.
+- **An option by its own name** (T164, 2026-12-25): a pasted list makes kinds and sizes a good's options, and people order those
+  alone: `抹茶2`, `3 pork`, `6寸一个`, `2 boxes of 6`, `half dozen` (`kinds`, `kindAt`), or a word at a time on either side of the good
+  (`白L 1`, `白色T恤 M`: `parts`, `byParts`). `凉皮2，微辣特辣各一` is two of them. `芋泥、抹茶各一杯` used to be read as one of every
+  good on the list, `红烧肉（大份）4份` as two.
+- **What isn't on the list is never taken for what is**: 酱牛肉 isn't 牛肉酱 (a name's characters in its own order), nor `olive oil`
+  the olive focaccia (`inEnglish`), nor `酸辣粉 微辣` the 凉皮 that comes 微辣. `tests/chain-many.test.ts` makes up two thousand rows,
+  written the many ways people write them and half of them with a stranger in, and lets none be read as anything they don't say:
+  each is right, or asked about. Run it before and after a rule is changed; when it's to be widened, its lists and `WAYS` are the place.
 - **Nobody is written down twice.** Each line is sent under a key made of its own words (`rowKeys`), so a second tap after the
   signal dropped, or the same roster pasted tomorrow with more people in it, from any of the shop's phones, adds only what's new. Who's
   in the list already (`GET /tuan/api/my/offers/<id>/write`, for those who may see the shop's customers) is left unticked. The same
@@ -1820,6 +1828,11 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it
   costs, area by area where the list says so. A home kitchen's street and number goes where only confirmed customers
   read it (门牌, T111), not on the public page. A page that has places already is offered them unticked.
+- **When, where and for how much, as people write it** (T164, 2026-12-25). A day may be said twice (`Wed Dec 30`), after its
+  hour (`8 PM Dec 28`), with a dot (`12.28 晚9点`), with its hour in words (`晚八点`, `noon`), or be before one (`周四前`).
+  Places each have their own time (`周日取货（上午10-12点 列治文 / 下午2-4点 温西）`), or stand a line each under `取货地点`. A fee
+  goes with every area named before it (`温哥华、本拿比$5，列治文$8`), and `其他$5` with the rest. What isn't one day or one price
+  (`提前一天截单`, `每天截单`, `5km内$5，10km内$8`) isn't put in: there's no box it would be right in.
 - **Looked over, then put in**: each good is a row with its name, price and how it's sold to put right, and a place for
   its photo. Photos picked together go one to each good from the top; a tap on two of them changes them round. One the
   shop has already (the same name and option) changes its price and nothing else, or is left as it is at the same price,

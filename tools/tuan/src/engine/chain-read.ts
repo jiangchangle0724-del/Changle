@@ -2,7 +2,7 @@
 // the shop's own list's, which people call by whatever is short (大米, 鸡蛋, the A one); so a row is read against that list.
 // Rules only, on the phone, and the text goes nowhere: a roster is people's names and numbers. What can't be made out is
 // asked about, never guessed at (`ask`), and the merchant sees each row as it was written beside what was read in it.
-import { areaOf } from "./area-of";
+import { areaOf, NAMES } from "./area-of";
 import { otherNames, simplified } from "./alike";
 import { numberOf } from "./numbers";
 import { weighed, WEIGHTS, type Item, type Unit, type WeightUnit } from "./types";
@@ -63,6 +63,8 @@ const plainLine = (raw: string): string =>
     .replace(/[\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/g, "")
     .replace(/[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}](?![©®])/gu, (ch) => (/[©®]/.test(ch) ? ch : " "))
     .replace(/\s+/g, " ")
+    // ("dozen tamales" is one dozen)
+    .replace(/(?<![a-z\d])(?<!(?:\d|(?<![a-z])(?:half|half an?|an?|one|two|three|four|five|six))[ -]?)dozen(?![a-z])/gi, "1 dozen")
     .trim();
 /** Each character as it's compared, in its place. */
 const compared = (text: string): string => simplified(Array.from(text, (ch) => (ch.toLowerCase().length === ch.length ? ch.toLowerCase() : ch)).join(""));
@@ -86,6 +88,9 @@ interface Many {
   unit: string;
 }
 const manyOf = (m: RegExpExecArray): Many => ({ n: numberOf(m[1])! + (m[3] ? 0.5 : 0), unit: m[2] ?? "" });
+/** "pork and cheese, 2 each", "one of each". */
+const EACH_EN = /(?<![a-z\d])(\d{1,2}|an?|one|two|three|four|five|six) (?:of )?each(?![a-z])/;
+const FEW: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const ALL_OF_IT = /^(?:我|\s)*(?:全要|都要|全都要|每样都要|全部都?要?|全套|每样|来全套)(?:了|\s)*$/;
 const SAME = /同上|同楼上|[和跟同]?(?:上面|楼上)的?一样|same as above/;
 const OFF = /取消|不要了|不参加|退出|先不|撤回|cancel/;
@@ -106,7 +111,7 @@ const STREET = /(?:(?:#|unit |apt )?\d{1,5}\s*[-,]?\s*)?\d{2,5}\s+(?:[a-z0-9.'#]
 const TO_DOOR = /送货|送到|送上门|配送|外送|邮寄|(?<!免)送|deliver(?:y|ed)?/;
 const TO_FETCH = /自提|自取|来取|来拿|去拿|去取|pick ?-?up/;
 /** Words that say nothing by themselves. */
-const FILLER = /^(?:那|就|先|请|帮我|给我|我|要|来|订|定|买|加|和|跟|与|还有|再|也|的|了|共|一共|总共|份|个|谢谢你?|谢了|多谢|感谢|麻烦了?|辛苦了?|报名|接龙|打卡|参加|参团|跟团|老板娘?|群主|团长|亲|备注|电话|手机号?|地址|姓名|昵称|微信名?|商品|数量|规格|每?样|种|哈+|啊|哦|呀|吧|呢|嗯|好的?|ok|and|the|please|pls|thanks?|thank you|thx|i|want|need|order|x|自提|自取|来取|来拿|取货|送货|配送|delivery|pick ?-?up)+$/i;
+const FILLER = /^(?:那|就|先|请|帮我|给我|我|要|来|订|定|买|加|和|跟|与|还有|再|也|的|了|共|一共|总共|份|个|谢谢你?|谢了|多谢|感谢|麻烦了?|辛苦了?|报名|接龙|打卡|参加|参团|跟团|老板娘?|群主|团长|亲|备注|电话|手机号?|地址|姓名|昵称|微信名?|商品|数量|规格|每?样|种|哈+|啊|哦|呀|吧|呢|嗯|好的?|ok|and|the|please|pls|plz|thanks?|thank you|thx|ty|tysm|cheers|i|me|want|need|order|x|自提|自取|来取|来拿|取货|送货|配送|delivery|pick ?-?up)+$/i;
 
 // ---------- the goods, by whatever they may be called ----------
 
@@ -116,7 +121,13 @@ interface Known {
   bases: string[];
   /** the options and amounts in its name: "2升", "大份", "10kg" */
   extras: string[];
+  /** the option it is, where that's a kind of it and no size: people order it by that alone (芋泥, of 奶茶: 原味, 芋泥, 抹茶; 白M for 白色 M) */
+  kinds: string[];
+  /** the words of an option that has more than one, 白色 and M: said one here and one there (白色T恤 L) */
+  parts: string[];
 }
+const A_COUNT = new RegExp(String.raw`^${NUM}\s*${UNIT}$`);
+const A_SIZE = /\d|^(?:特大|超大|加大|迷你|[大中小])[号份杯盒碗桶瓶个只]?$|^(?:标准|常规|普通|单人|双人|家庭|一人|两人|整|半).{0,2}$|^(?:extra )?(?:xs|s|m|l|xl|sm|med|lg|small|medium|large|regular|mini|half|whole|full|single|double)(?: .*)?$/i;
 const SIZE_IN = /\d+(?:\.\d+)?\s*(?:公斤|千克|毫升|盎司|磅|斤|克|升|寸|人份?|个|只|枚|片|块|粒|颗|袋|盒|包|瓶|罐|kgs?|lbs?|oz|ml|cm|g|l|pcs?|pack|ct)(?![a-z])/g;
 const stem = (word: string): string => word.replace(/(?<=[a-z]{2})(?:ies)$/, "y").replace(/(?<=(?:ch|sh|x|ss))es$/, "").replace(/(?<=[a-z]{2}[^s])s$/, "");
 function known(good: ReadGood): Known {
@@ -128,7 +139,18 @@ function known(good: ReadGood): Known {
   if (variant) extras.push(variant, ...(/^[大中小]./.test(variant) ? [variant[0]] : []), ...(/^\d+(?:\.\d+)?/.exec(variant) ?? []));
   const base = called.replace(SIZE_IN, " ").replace(/[^\u3400-\u9fffa-z0-9]+/g, " ").trim();
   const others = HAN.test(base) ? base.split(" ").flatMap((word) => otherNames(word)) : [];
-  return { good, bases: [base, ...others].filter(Boolean), extras: [...new Set(extras)].sort((a, b) => b.length - a.length) };
+  const kind = compared(plainLine(good.variant));
+  const words = kind.split(/[^\u3400-\u9fffa-z0-9]+/).filter((word) => word && !/\d/.test(word) && !COUNTS.test(word) && !/^(?:of|the|and|with|in|x)$/.test(word));
+  // (白 for 白色, where there's more to be said)
+  const short = words.length > 1 ? words.map((word) => word.replace(/(?<=^[\u3400-\u9fff])色$/, "")) : [];
+  return {
+    good,
+    bases: [base, ...others].filter(Boolean),
+    extras: [...new Set(extras)].sort((a, b) => b.length - a.length),
+    // (6寸 and "box of 12" by themselves too; 3个 is how many)
+    kinds: !A_SIZE.test(kind) && kind.length >= (HAN.test(kind) ? 2 : 3) ? [...new Set([kind, ...(short.length ? [short.join(" ")] : [])])] : /\d/.test(kind) && /[\u3400-\u9fffa-z]/.test(kind) && !A_COUNT.test(kind) ? [kind] : [],
+    parts: words.length > 1 ? [...new Set([...words, ...short])] : [],
+  };
 }
 
 /** A stretch of a row that names one good, or one of several; or (`among` empty) something with a number at it that isn't on the list. */
@@ -138,27 +160,91 @@ interface Group {
   among: Set<Known>;
   /** characters of it that are a name's */
   hit: number;
+  /** named by its option alone */
+  kind?: boolean;
+  /** the bit of a name last read into it */
+  bit?: string;
   /** there's more to the word than the good's name, so it may be another thing: 冬瓜排骨汤 for 玉米排骨汤, 鸡蛋饼 for 鸡蛋 */
   doubt?: boolean;
   /** the part of it that isn't the name, and is said to the shop: 微辣, of 酸菜鱼微辣2份 */
   say?: [from: number, to: number];
 }
 const both = (a: ReadonlySet<Known>, b: ReadonlySet<Known>): Set<Known> => new Set([...a].filter((one) => b.has(one)));
-/** A name's character said once more than it's in the name: 牛牛 is somebody, not 牛腱 twice over. */
-const twice = (bit: string, said: string, among: ReadonlySet<Known>): boolean => HAN.test(bit) && ![...among].some(({ bases, extras }) => bases.some((base) => [...bit].every((ch) => (base + extras.join("")).split(ch).length >= (said + bit).split(ch).length)));
+/** A name's character or word said once more than it's in the name: 牛牛 is somebody, not 牛腱 twice over; the second "T恤" is another one. */
+function twice(bit: string, said: string, among: ReadonlySet<Known>): boolean {
+  if (!HAN.test(bit)) {
+    const times = (text: string) => text.split(/[^a-z]+/).filter((word) => word === bit).length;
+    return times(said) > 0 && ![...among].some(({ bases }) => bases.some((base) => times(base) > times(said)));
+  }
+  return ![...among].some(({ bases, extras }) => bases.some((base) => [...bit.replace(/[\s()]+/g, "")].every((ch) => (base + extras.join("")).split(ch).length >= (said + bit).split(ch).length)));
+}
 
-/** The longest bit of any good's name that starts at `at`, and whose names it's in. */
-function chunkAt(text: string, at: number, goods: readonly Known[]): { to: number; among: Set<Known> } | null {
+/** Where `kind` ends if the text says it at `at`, whatever spaces either has in it (白色M, 白色 M); 0 if it doesn't. */
+function saysAt(text: string, at: number, kind: string): number {
+  let to = at;
+  for (const ch of kind) {
+    if (ch === " ") continue;
+    while (to > at && text[to] === " ") to++;
+    if (text[to] !== ch) return 0;
+    to++;
+  }
+  // (10kgx3)
+  if (/[a-z]$/.test(kind)) return /^(?!x\s*\d)[a-z]/.test(text.slice(to).replace(/^e?s(?![a-z])/, "")) ? 0 : to + /^(?:e?s(?![a-z]))?/.exec(text.slice(to))![0].length;
+  return /\d$/.test(kind) && /\d/.test(text[to] ?? "") ? 0 : to;
+}
+/** And where it begins, if the text ends with it; -1 if it doesn't. */
+function saysBefore(text: string, kind: string): number {
+  let from = text.length;
+  for (const ch of [...kind].reverse()) {
+    if (ch === " ") continue;
+    while (from < text.length && text[from - 1] === " ") from--;
+    if (text[from - 1] !== ch) return -1;
+    from--;
+  }
+  return /^[a-z]/.test(kind) && /[a-z]/.test(text[from - 1] ?? "") ? -1 : /^\d/.test(kind) && /[\d.]/.test(text[from - 1] ?? "") ? -1 : from;
+}
+
+/** An option by its own name, 芋泥 for 奶茶 芋泥, or by how that begins, 猪肉 for 饺子 猪肉白菜, that starts at `at`: the longest there is. */
+function kindAt(text: string, at: number, goods: readonly Known[]): { to: number; among: Set<Known> } | null {
+  if (/[a-z\d]/.test(text[at]) && /[a-z\d.]/.test(text[at - 1] ?? "")) return null;
+  const long = (kind: string): number => {
+    const whole = saysAt(text, at, kind);
+    if (whole || /\d/.test(kind)) return whole;
+    if (/^[a-z]/.test(kind)) {
+      const words = kind.split(" ");
+      for (let n = words.length - 1; n; n--) if (words.slice(0, n).join(" ").length > 3 && saysAt(text, at, words.slice(0, n).join(" "))) return saysAt(text, at, words.slice(0, n).join(" "));
+      return 0;
+    }
+    let to = at;
+    for (const ch of kind) {
+      if (text[to] !== ch) break;
+      to++;
+    }
+    return to > at + 1 && HAN.test(text[to - 1]) ? to : 0;
+  };
+  const has = goods.map((one) => ({ one, to: Math.max(0, ...one.kinds.map(long)) })).filter(({ to }) => to);
+  const most = Math.max(0, ...has.map(({ to }) => to));
+  return most ? { to: most, among: new Set(has.filter(({ to }) => to === most).map(({ one }) => one)) } : null;
+}
+/** The longest bit of any good's name that starts at `at`, or an option's own (`kind`), and whose names it's in. */
+function chunkAt(text: string, at: number, goods: readonly Known[]): { to: number; among: Set<Known>; kind?: boolean } | null {
   if (at >= text.length) return null;
+  const [name, kind] = [nameAt(text, at, goods), kindAt(text, at, goods)];
+  if (!kind || (name && name.to > kind.to)) return name;
+  // (原味, where there's 奶茶 原味 and 原味贝果: either)
+  return name && name.to === kind.to ? { to: name.to, among: new Set([...name.among, ...kind.among]), kind: name.kind } : { ...kind, kind: true };
+}
+function nameAt(text: string, at: number, goods: readonly Known[]): { to: number; among: Set<Known>; kind?: boolean } | null {
   if (HAN.test(text[at])) {
-    let to = at, among = new Set<Known>();
+    let to = at, among = new Set<Known>(), kind = false;
     for (let end = at + 1; end <= text.length && HAN.test(text[end - 1]); end++) {
       const bit = text.slice(at, end);
       const has = goods.filter((one) => one.bases.some((base) => base.includes(bit)) || one.extras.some((extra) => extra === bit));
       if (!has.length) break;
-      [to, among] = [end, new Set(has)];
+      // (大份: how one of them comes, and in nobody's name)
+      [to, among, kind] = [end, new Set(has), !has.some((one) => one.bases.some((base) => base.includes(bit)))];
     }
-    return to > at ? { to, among } : null;
+    return to > at ? { to, among, kind } : null;
   }
   if (!/[a-z]/.test(text[at]) || /[a-z]/.test(text[at - 1] ?? "")) return null;
   const word = /^[a-z]+/.exec(text.slice(at))![0];
@@ -180,31 +266,56 @@ function groupsIn(text: string, open: (at: number) => boolean, goods: readonly K
     const label = /^(?:⟦(\d{1,2})⟧|([a-z])(?![a-z])(?:款|号|组|套餐?|餐)?|(?:第)?(\d{1,2})(?:号|款|种)(?![来拿取到下上早晚中]))/.exec(text.slice(at));
     const marked = label && !/[a-z\d]/.test(text[at - 1] ?? "") ? labels.get(label[1] ?? label[2] ?? label[3]) : undefined;
     const last = groups[groups.length - 1];
-    const chunk = marked ? { to: at + label![0].length, among: new Set([marked]) } : (optionAt(text, at, last, goods) ?? chunkAt(text, at, goods));
+    const [option, name] = marked ? [null, null] : [optionAt(text, at, last, goods), chunkAt(text, at, goods)];
+    // (原味贝果 after 奶茶, which comes 原味: the longer of the two)
+    const chunk = marked ? { to: at + label![0].length, among: new Set([marked]) } : option && !(name && name.to > option.to) ? option : name;
     if (!chunk) {
       at++;
       continue;
     }
     const between = last ? text.slice(last.to, at) : "";
-    const same = last && !marked && /^(?:\s|的)?$/.test(between) ? both(last.among, chunk.among) : null;
+    const kind = !marked && "kind" in chunk && !!chunk.kind;
+    // ("cookies (box of 6)": brackets and all, where it's one of the good's own options)
+    const same = last && !marked && (kind ? /^(?:\s|的|[(\-·:\/])*$/ : /^(?:\s|的)?$/).test(between) ? both(last.among, chunk.among) : null;
+    if (kind && same?.size && between.includes("(") && text[chunk.to] === ")") chunk.to++;
+    // ("酸菜鱼微辣2份", "微辣酸菜鱼", where it's 凉皮 that comes 微辣: how they'd like the fish)
+    const sisters = last && [...chunk.among].some((one) => [...last.among].some((other) => other.good.name === one.good.name));
+    if (last && !same?.size && !sisters && /^(?:\s|的|[(（])*$/.test(between)) {
+      if (kind) {
+        at = chunk.to;
+        continue;
+      }
+      if (last.kind) groups.pop();
+    }
     // (two goods side by side, 排骨 排骨汤: one that's a good's whole name is that one)
     if (last && same?.size && !(between && wholeName(text.slice(last.from, last.to), last.among)) && !twice(text.slice(at, chunk.to), text.slice(last.from, last.to), same)) {
+      const bit = text.slice(at, chunk.to);
+      // (酱牛肉 isn't 牛肉酱)
+      const its = [...same].flatMap(({ bases }) => bases).filter((base) => last.bit && base.includes(last.bit));
+      if (!kind && HAN.test(bit) && its.length && !its.some((base) => inOrder(last.bit + bit, base))) last.doubt = true;
+      last.bit = kind ? last.bit : bit;
       last.among = same;
       last.hit += chunk.to - at;
       last.to = chunk.to;
-    } else groups.push({ from: at, to: chunk.to, among: chunk.among, hit: marked || /\d/.test(text[at]) || coded(chunk.among, text.slice(at, chunk.to)) ? 2 : HAN.test(text[at]) ? chunk.to - at : chunk.to - at >= 3 ? 2 : 1 });
+      last.kind &&= kind;
+    } else groups.push({ from: at, to: chunk.to, among: chunk.among, hit: marked || /\d/.test(text[at]) || coded(chunk.among, text.slice(at, chunk.to)) ? 2 : HAN.test(text[at]) ? chunk.to - at : chunk.to - at >= 3 ? 2 : 1, ...(kind ? { kind } : { bit: text.slice(at, chunk.to) }) });
     at = chunk.to;
   }
   return groups;
 }
 /** Another option of the good just named, said by itself: "排骨汤（1升）2份、（2升）1份". (The one right after its name: `narrow`.) */
-function optionAt(text: string, at: number, last: Group | undefined, goods: readonly Known[]): { to: number; among: Set<Known> } | null {
+function optionAt(text: string, at: number, last: Group | undefined, goods: readonly Known[]): { to: number; among: Set<Known>; kind: boolean } | null {
   if (!last || /^(?:的|\s|[(\-·:])*$/.test(text.slice(last.to, at)) || /[\d.]/.test(text[at - 1])) return null;
   const names = new Set([...last.among].map(({ good }) => good.name));
-  const found = goods.filter(({ good, extras }) => names.has(good.name) && good.variant && extras.some((extra) => extra.length > 1 && !/^\d+$/.test(extra) && text.startsWith(extra, at)));
+  // ("white tee, L: 3": a letter by itself, if there's a number at it)
+  const ends = (extra: string): number => {
+    const to = /^\d+$/.test(extra) || (/[a-z]/.test(text[at - 1] ?? "") && /^[a-z]/.test(extra)) ? 0 : saysAt(text, at, extra);
+    return extra.length > 1 || (/^[a-z]$/.test(extra) && to && AFTER.test(text.slice(to))) ? to : 0;
+  };
+  const found = goods.filter(({ good, extras }) => names.has(good.name) && good.variant && extras.some(ends));
   if (found.length !== 1) return null;
-  const to = at + found[0].extras.find((extra) => extra.length > 1 && !/^\d+$/.test(extra) && text.startsWith(extra, at))!.length;
-  return { to: /[)\]]/.test(text[to] ?? "") ? to + 1 : to, among: new Set(found) };
+  const to = Math.max(...found[0].extras.map(ends));
+  return { to: /[)\]]/.test(text[to] ?? "") ? to + 1 : to, among: new Set(found), kind: true };
 }
 /** 北海道吐司 for 北海道牛奶吐司: each of its characters, in the name's order. */
 const inOrder = (said: string, base: string): boolean => {
@@ -235,6 +346,9 @@ const GRAMS: [RegExp, number][] = [
   [/^(?:盎司|oz|ounces?)$/, 28.35],
   [/^(?:克|g)$/, 1],
 ];
+const A_DOZEN = /^(?:打|dozens?)$/;
+/** An option that is a dozen: 一打, "1 dozen", 12个装. */
+const OF_TWELVE = /^(?:(?:1|一)(?:打|dozen)|12\D.*|(?:box|pack|bag)of12)$/;
 const OWN_GRAMS: Record<WeightUnit, number> = { kg: 1000, lb: 453.6, oz: 28.35, g: 1 };
 
 /**
@@ -249,9 +363,10 @@ function amountOf({ good, extras }: Known, { n, unit }: Many): { qty: number; su
     sure = own !== null && OWN_GRAMS[own] === grams;
     many = own ? (n * grams) / OWN_GRAMS[own] : 0;
   } else if (own && unit) sure = false;
-  else if (/^(?:打|dozens?)$/.test(unit)) {
-    if (good.unit === "each") many = n * 12;
-    else sure = extras.some((extra) => /^12\D/.test(extra));
+  else if (A_DOZEN.test(unit)) {
+    if (extras.some((extra) => OF_TWELVE.test(extra))) many = n;
+    else if (good.unit === "each") many = n * 12;
+    else sure = false;
   } else if (!own && unit) {
     // (鸡蛋60枚, of the ones sold 30 to a box)
     const holds = Number(extras.map((extra) => /^(\d+)(.+)$/.exec(extra)).find((m) => m?.[2] === unit)?.[1] ?? 0);
@@ -293,6 +408,8 @@ function manyAfter(text: string, { to }: Group): Beside | null {
 function manyBefore(text: string, { from }: Group): Beside | null {
   const m = BEFORE.exec(text.slice(0, from));
   const at = m ? m.index + m[0].indexOf(m[1]) : 0;
+  // ("牛奶x2 帆布袋": the milk's)
+  if (m && /[\u3400-\u9fffa-z)\]\u0001]\s*[x×*]\s*$/.test(text.slice(0, at))) return null;
   return m && { ...manyOf(m), from: at, at, to: from };
 }
 /** What's said before a thing, and after it, that's no part of what it's called. */
@@ -302,6 +419,7 @@ const TRAIL = /(?:谢+|多谢|感谢|麻烦|哈+|啊|哦|吧|呢|了|的|和|跟
 const SAID = /^(?:不|给|放|要|请|麻烦|谢|明[天早晚]|今|后天|周|星期|礼拜|下[午班次周楼]|上[午门楼次]|晚|早[上点]|到|送|拿|取|来|留|帮|都|还|再|也|就|我|各|约|大概|差不多|数量|可以|能|会|有|多少|怎么|什么|行|吗|哈|啊|哦|吧|呢|了|的|和|跟|与|及|一?共|总共|自提|自取|已|付|转|没|未|先|分|装|切|打包|好|(?:pick|paid|please|pls|thanks?|thx|and|for|on|at|to|is|by|from|after|before|no|not|with|will|can|in|leave|drop)(?![a-z]))/;
 /** How they'd like it: 微辣, 不要葱, 切片. It may stand between a good and its number. */
 const LIKED = /^(?:[微小中大特少多重加免走去无半全正][辣糖盐油冰葱蒜姜甜咸麻骨皮头]+|[不别](?!用|了|是|够)[\u3400-\u9fff]{1,5}|要[\u3400-\u9fff]{1,5}的|切[\u3400-\u9fff]{1,4}|去[\u3400-\u9fff]{1,3}|分开装?|真空包?装?)$/;
+const LIKED_EN = /^(?:(?:un)?sliced|fresh|frozen|hot|cold|warm|plain|extra|cut|cooked|baked|spicy|mild|crispy|more|big|whole)$/;
 /** A number after one of these is a door's, not how many. */
 const DOOR = /(?:密码|门禁|门牌|单元|房号?|室|栋|座|呼叫|(?<![a-z])(?:unit|apt|suite|buzz(?:er)?|code|room|gate|tower|building|entry|dial))$/;
 const COUNTED_OFF = new RegExp(String.raw`(?<![\d./$⟦#]|\d:)(?:\d{1,3}(?:\.\d{1,2})?(?!\d)|${NUM}(?=\s*${UNIT}))\s*(?:${UNIT})?半?`, "g");
@@ -312,6 +430,8 @@ function thing(word: string): { from: number; to: number } | null {
   const from = LEAD.exec(word)?.[0].length ?? 0;
   const to = word.length - (TRAIL.exec(word.slice(from))?.[0].length ?? 0);
   const bare = word.slice(from, to);
+  // ("羊肉3 列治文取": a place, and no three of anything)
+  if (/(?:[自来去]?取|自提|[来去]拿)$/.test(bare) || NAMES.some(([, is]) => is.exec(bare)?.[0] === bare)) return null;
   return bare && !SAID.test(bare) && !FILLER.test(bare) && !DOOR.test(bare) && bare.length <= (HAN.test(bare) ? 10 : 30) ? { from, to } : null;
 }
 /** The rest of the words each good's name stands in (新鲜鸡蛋, 鸡蛋饼), and what else has a number at it: things that aren't on the list. */
@@ -320,7 +440,19 @@ function others(now: string, groups: readonly Group[]): Group[] {
   let free = now.replace(COUNTED_OFF, (many) => "\u0001".repeat(many.length));
   for (const { from, to } of groups) free = gap(free, from, to);
   for (const group of groups) {
-    if (!HAN.test(now[group.from])) continue;
+    // ("酸辣粉 微辣2份", where it's 凉皮 that comes 微辣: another thing, and how it comes)
+    const owner = group.kind ? /([\u3400-\u9fff]{2,}|[a-z][a-z'-]{2,})\s*[:(\-–·\s]\s*$/.exec(free.slice(0, group.from)) : null;
+    const its = owner && thing(owner[1]);
+    if (owner && its && its.to === owner[1].length && its.to - its.from > 1 && !LIKED.test(owner[1])) {
+      group.say = [owner.index + its.from, group.from];
+      [group.from, group.doubt] = [group.say[0], true];
+      if (/^\s*\)/.test(now.slice(group.to))) group.to += /^\s*\)/.exec(now.slice(group.to))![0].length;
+    }
+    if (!HAN.test(now[group.from])) {
+      inEnglish(group);
+      free = gap(free, group.from, group.to);
+      continue;
+    }
     const said = now.slice(group.from, group.to);
     const front = /[\u3400-\u9fff]+$/.exec(free.slice(0, group.from))?.[0] ?? "", back = /^[\u3400-\u9fff]+/.exec(free.slice(group.to))?.[0] ?? "";
     const whole = wholeName(said, group.among) !== null;
@@ -348,14 +480,42 @@ function others(now: string, groups: readonly Group[]): Group[] {
     free = gap(free, group.from, group.to);
   }
   const more: Group[] = [];
-  for (const m of free.matchAll(WORDS)) {
+  // (王小美 三份: a number in figures, or of something)
+  const counted = (group: Group) => [manyAfter(now, group), manyBefore(now, group)].some((one) => one && (one.unit || /\d/.test(now[one.at])));
+  const words = [...free.matchAll(WORDS)].flatMap((m) => {
     const word = thing(m[0]);
-    if (!word) continue;
-    const group: Group = { from: m.index + word.from, to: m.index + word.to, among: new Set(), hit: 0 };
-    // (王小美 三份: a number in figures, or of something)
-    if ([manyAfter(now, group), manyBefore(now, group)].some((one) => one && (one.unit || /\d/.test(now[one.at])))) more.push(group);
-  }
+    return word ? [{ from: m.index + word.from, to: m.index + word.to, among: new Set<Known>(), hit: 0 }] : [];
+  });
+  words.forEach((word, at) => {
+    if (more.length && word.from < more[more.length - 1].to) return;
+    // ("鸭脖（麻辣）2份", "牛奶(1 L)x2", "牛奶 1 L 2份")
+    const how = /^\s*(?:\([^()]{1,12}\)|\d+(?:\.\d+)?\s*(?:ml|l|升|毫升|寸|cm|kgs?|g|克|公斤|lbs?|oz)(?![a-z])(?=\s*[x×*:,]?\s*[\d一二两三四五六七八九十半]))/.exec(now.slice(word.to))?.[0].length ?? 0;
+    const group: Group = { ...word, to: word.to + how };
+    if (!counted(group)) return;
+    // ("鸭脖 麻辣 2份": one thing, and how it comes)
+    const last = words[at - 1];
+    if (last && last.to > (more[more.length - 1]?.to ?? 0) && !counted(last) && /^\s*[:\-–·]?\s*$/.test(free.slice(last.to, word.from))) group.from = last.from;
+    more.push(group);
+  });
   return [...groups, ...more].sort((a, b) => a.from - b.from);
+
+  /** The same of words in English, a space between them: "olive oil" isn't the olive focaccia, "2 fresh sourdough" is two sourdough. */
+  function inEnglish(group: Group): void {
+    const words = now.slice(group.from, group.to).split(/[^a-z]+/).filter(Boolean).map(stem);
+    const whole = !group.kind && [...group.among].some(({ bases }) => bases.some((base) => base.split(/[^a-z]+/).every((word) => words.includes(stem(word)))));
+    const front = /([a-z][a-z'-]*)\s+$/.exec(free.slice(0, group.from)), back = /^\s+([a-z][a-z'-]*)/.exec(free.slice(group.to));
+    const other = (word: string) => !COUNTS.test(word) && word.length > 1 && thing(word) !== null;
+    if (front && other(front[1])) {
+      if (whole || LIKED_EN.test(front[1])) {
+        if (manyBefore(now, { ...group, from: front.index })) [group.say, group.from] = [[front.index, group.from], front.index];
+      } else [group.say, group.from, group.doubt] = [[front.index, group.from], front.index, true];
+    }
+    if (back && other(back[1])) {
+      const to = group.to + back[0].length;
+      if (!LIKED_EN.test(back[1])) [group.say, group.to, group.doubt] = [[group.to, to], to, true];
+      else if (manyAfter(now, { ...group, to })) [group.say, group.to] = [[group.to, to], to];
+    }
+  }
 }
 
 /** The words a good is counted by, as it's sold. */
@@ -364,15 +524,16 @@ const counts = (group: Group, unit: string): boolean => unit !== "" && [...group
 
 /**
  * Whose a number between two goods is, the one's before it or the one's after: "大米2 鸡蛋" and "大米 2鸡蛋", "鸡蛋+四包小米",
- * "2大米1鸡蛋". A sign binds it (x2, 2x); then whichever it stands closer to; then what it's counted by; then whichever
- * would have none without it.
+ * "2大米1鸡蛋". A sign binds it (x2, 2x); then whichever it stands closer to; then the `side` this row's others stand on;
+ * then what it's counted by; then whichever would have none without it.
  */
-function isLast(text: string, last: Group, next: Group, one: Beside, lastHas: boolean, nextHas: boolean): boolean {
+function isLast(text: string, last: Group, next: Group, one: Beside, lastHas: boolean, nextHas: boolean, side: "after" | "before" | null): boolean {
   const lead = text.slice(last.to, one.at), tail = text.slice(one.at, next.from).replace(MANY_FIRST, "");
   if (/[x×*:=(]\s*$/.test(lead)) return true;
   if (/^\s*[x×*]/.test(tail)) return false;
   if (lastHas) return false;
   if (lead.length !== tail.length) return lead.length < tail.length;
+  if (side) return side === "after";
   return nextHas || counts(last, one.unit) || !counts(next, one.unit);
 }
 
@@ -383,6 +544,28 @@ interface Whose {
   /** a word of theirs with a number at it that nothing on the list is */
   odd?: string;
 }
+/** One thing's done with, and another begins. */
+const OVER = /^\s*(?:[,、;&+\/]|and(?![a-z]))/;
+/** "Mr. Brown: 3 cookies", "Sam Olive - 2 sourdough": two words before a colon or a dash are somebody, unless a good's among them and what follows is about it ("Amy sourdough: 2", "小美 奶茶：芋泥2"). */
+function isWho(before: string, after: string, list: List): boolean {
+  const named = groupsIn(before, () => true, list.goods, list.labels).filter((group) => {
+    if (!group.from || group.hit < 2) return false;
+    const word = before.slice(group.from, group.to);
+    // (Brown, for the brownies, is only how a word of theirs begins)
+    const words = word.split(/[^a-z]+/).filter(Boolean).map(stem);
+    return HAN.test(word) || [...group.among].some(({ bases, kinds }) => [...bases, ...kinds].some((base) => base.split(/[^a-z]+/).some((one) => words.includes(stem(one)))));
+  });
+  const first = groupsIn(after, () => true, list.goods, list.labels)[0];
+  // ("王太太 泡菜:3 牛肉酱:1", "小美 红豆汤:2，米饭:1": the number is what went before it's)
+  const next = first && !after.slice(0, first.from).replace(MANY_FIRST, "").replace(/[\sx×*]+/g, "");
+  if (MANY_FIRST.test(after)) {
+    const rest = after.replace(MANY_FIRST, "").replace(/^\s*[x×*](?![a-z])/, "");
+    if (!rest.trim() || OVER.test(rest) || (next && manyAfter(after, first)) || /^\s*(?:[\u3400-\u9fff]+|[a-z]+(?: [a-z]+){0,3})\s*[:x×*]?\s*\d/.test(rest)) return false;
+  }
+  if (!named.length) return true;
+  const names = new Set([...(first?.among ?? [])].map(({ good }) => good.name));
+  return !!next && !named.some((group) => [...group.among].some(({ good }) => names.has(good.name)));
+}
 /**
  * Whose it is. A nickname comes first in every 接龙; one in English may be two words. "老孙头小贝 四份" may be 老孙头's 小贝 or
  * 老孙头小贝's something: then it's both, and whichever leaves less over is right (`readRow`).
@@ -390,8 +573,11 @@ interface Whose {
 function nameOff(text: string, list: List): Whose[] {
   const words = [...text.matchAll(/[^\s,、:;|]+/g)];
   // (a form somebody filled in: "姓名：王小美 商品：大米")
-  if (words.length > 1 && /^(?:姓名|昵称|名字|收货人|微信名?|name)$/i.test(words[0][0])) words.shift();
+  const form = words.length > 1 && /^(?:姓名|昵称|名字|收货人|微信名?|name)$/i.test(words[0][0]);
+  if (form) words.shift();
   if (!words.length) return [{ name: "", rest: 0 }];
+  const colon = form ? null : /^([^\d:,、;|()]{1,24}?)(?::|\s+[-–—]\s)\s*(?=\S)/.exec(text);
+  if (colon && /\S\s+\S/.test(colon[1]) && isWho(compared(colon[1]), compared(text.slice(colon[0].length)), list)) return [{ name: colon[1], rest: colon[0].length }];
   const said = (at: number) => compared(words[at][0]);
   const first = said(0);
   // ("王小美大米1鸡蛋2", "小七一个牛奶吐司", with nothing between: her name is what's before the first good that has a number, or that ends it)
@@ -416,7 +602,9 @@ function nameOff(text: string, list: List): Whose[] {
   const inIt = groupsIn(first, () => true, list.goods, list.labels).filter((group) => group.hit >= 2);
   const sure = inIt.find((group) => AFTER.test(first.slice(group.to)) || ahead(group.from) !== null || (group.to === first.length && words.length === 1));
   if (sure) return [cutAt(sure)];
-  const ends = inIt.find((group) => group.to === first.length && AFTER.test(compared(text.slice(words[0].index + first.length))));
+  // ("Olive: 2 muffins", where there's an olive focaccia: the 2 is the muffins')
+  const who = colon && colon[1].trim() === words[0][0] && isWho(first, compared(text.slice(colon[0].length)), list);
+  const ends = who ? undefined : inIt.find((group) => group.to === first.length && AFTER.test(compared(text.slice(words[0].index + first.length))));
   return [wholeWord(), ...(ends ? [cutAt(ends)] : [])];
 
   function wholeWord(): Whose {
@@ -433,8 +621,21 @@ function nameOff(text: string, list: List): Whose[] {
   // ("二宝妈3 包 大米")
   const count = words.length > 2 && COUNTS.test(said(1)) ? /^(.*\D)\d{1,2}$/.exec(first) : null;
   if (count) return { name: words[0][0].slice(0, count[1].length), rest: words[0].index + count[1].length };
-  let end = 1;
-  while (end < words.length && end < 4 && /^[a-z.'-]+$/.test(first) && /^[a-z.'-]+$/.test(said(end)) && !saysSomething(said(end), list) && !FILLER.test(said(end))) end++;
+  const least = /^(?:mrs?|ms|miss|mx|dr|uncle|aunt(?:ie|y)?)\.?$/.test(first) && /^[a-z.'-]+$/.test(words[1]?.[0].toLowerCase() ?? "") ? 2 : 1;
+  let end = least;
+  const all = compared(text);
+  // ("Jose half dozen tamales", "Lee two sourdough": where what he wants begins)
+  const begins = (at: number) => /^[.'-]+$/.test(said(at)) || /\d/.test(inFigures(all, list.goods).slice(words[at].index, words[at].index + said(at).length)) || kindAt(all, words[at].index, list.goods) !== null || list.goods.some(({ extras }) => extras.some((extra) => extra.length > 3 && saysAt(all, words[at].index, extra))) || EACH_EN.exec(all.slice(words[at].index))?.index === 0;
+  const past = (at: number) => all.slice(words[at - 1].index + words[at - 1][0].length);
+  while (end < words.length && end < 4 && !/^\s*:/.test(past(end)) && /^[a-z.'-]+$/.test(first) && /^[a-z.'-]+$/.test(said(end)) && !begins(end) && !saysSomething(said(end), list) && !FILLER.test(said(end))) end++;
+  // ("Ben K muffins x2, scones x1": the muffins are something she wants, though they aren't on the list; "Jose lemon tart x2",
+  // where there's an egg tart: maybe that, and to be asked)
+  const rest = past(end).replace(/^\s*\([^()]*\)/, "");
+  const after = end > 1 && !list.sole ? AFTER.exec(rest) : null;
+  const next = end > 1 && !list.sole ? groupsIn(past(end), () => true, list.goods, list.labels)[0] : undefined;
+  const its = next ? past(end).slice(next.from, next.to) : "";
+  const half = next && !next.kind && /^[a-z]/.test(its) && !past(end).slice(0, next.from).trim() && ![...next.among].some(({ bases }) => bases.some((base) => stem(base.split(" ")[0]) === stem(its.split(" ")[0])));
+  if (next && (after ? OVER.test(rest.slice(after[0].length)) : half)) for (end = least; /^[a-z]\.?$/.test(said(end)); ) end++;
   const last = words[end - 1];
   return { name: text.slice(words[0].index, last.index + last[0].length), rest: last.index + last[0].length };
   }
@@ -446,9 +647,26 @@ const NAME_AND_MANY = new RegExp(String.raw`^(.*?[^\d+x×*(])(?:[+x×*(]\s*\d{1,
 const NAME_AND_THING = new RegExp(String.raw`^(.*?[^\d+x×*])((?:\d{1,2}|[一二两三四五六七八九十半])\s*${UNIT}[\u3400-\u9fff]{1,6})$`);
 const clean = (text: string): string => text.replace(/⟦(\d+)⟧/g, "$1").replace(/\s+/g, " ").replace(/^[\s,、:;.\-–—+*=|~!@]+|[\s,、:;.\-–—+*=|~!(]+$/g, "").trim();
 
+/** "two sourdough and one olive focaccia", "half a dozen scones", "2 boxes of 6": as figures say it, in as many characters. */
+const inFigures = (text: string, goods: readonly Known[]): string =>
+  text
+    .replace(/(?<![a-z])(box|pack|bag|tray|set)(?:es|s)(?= of \d)/g, (said, one: string) => one.padStart(said.length))
+    .replace(/(?<![a-z\d])half[ -](?:an? )?dozen(?![a-z])/g, (said, at: number, all: string) => {
+      // (unless it's how the thing beside it comes)
+      const word = /[a-z]+(?=\s+$)/.exec(all.slice(0, at));
+      const near = chunkAt(all, at + said.length + 1, goods) ?? (word && nameAt(all, word.index, goods));
+      return (near ? [...near.among] : goods).some(({ extras }) => extras.includes("halfdozen")) ? said : "6".padEnd(said.length);
+    })
+    .replace(/(?<![a-z\d])(?:one|two|three|four|five|six|a)(?= [a-z\u3400-\u9fff])/g, (word, at: number, all: string) => {
+      const next = at + word.length + 1;
+      const thing = chunkAt(all, next, goods) !== null || goods.some(({ extras, parts }) => [...extras, ...parts].some((said) => saysAt(all, next, said)));
+      const after = /^[a-z]+/.exec(all.slice(next))?.[0] ?? "";
+      return COUNTS.test(after) || (word !== "a" && thing) || (!/^(?:a|one)$/.test(word) && after.length > 2 && !SAID.test(after) && !FILLER.test(after)) ? String(FEW[word]).padStart(word.length) : word;
+    });
+
 /** A row's words, and which of them have been read: what's taken is a gap to whatever reads after it; what's `kept` is too, but it's still said to the shop. */
-function strip(own: string) {
-  const text = compared(own);
+function strip(own: string, goods: readonly Known[]) {
+  const text = inFigures(compared(own), goods);
   const taken = new Uint8Array(text.length);
   const take = (from: number, to: number, kept = false) => void taken.fill(kept ? 2 : 1, from, to);
   const left = (withKept = false) => Array.from(text, (ch, at) => (taken[at] === 1 || (taken[at] === 2 && !withKept) ? "\u0001" : ch)).join("");
@@ -482,12 +700,16 @@ interface Wanted extends Many {
 }
 function wantedIn({ text, take, left, free }: Strip, list: List): Wanted[] {
   const now = left();
-  const groups = groupsIn(now, (at) => free(at, at + 1), list.goods, list.labels).filter((group) => {
+  const groups = groupsIn(now, (at) => free(at, at + 1), list.goods, list.labels).filter((group, at) => {
     if (NOT_THIS.test(text.slice(0, group.from))) return false;
     if (NOT_ANY_MORE.test(text.slice(group.to))) {
       take(group.from, group.to, true);
       return false;
     }
+    // ("酸菜鱼1 微辣": said of the fish, unless there's a number at it)
+    if (group.kind && LIKED.test(text.slice(group.from, group.to)) && !manyAfter(now, group) && !EACH.test(now)) return false;
+    // ("牛肉酱2，要麻辣的")
+    if (group.kind && at && /要\s*$/.test(text.slice(0, group.from)) && /^的/.test(text.slice(group.to)) && !amountBy(now, group)) return false;
     if (group.hit >= 2) return true;
     // (one character by itself, 米2 蛋1: only with a number at it, and nothing else round it)
     const near = amountBy(now, group);
@@ -518,6 +740,7 @@ function wantedIn({ text, take, left, free }: Strip, list: List): Wanted[] {
   const shared = gaps.every(({ mine, theirs }) => mine && theirs && mine.at === theirs.at);
   const even = shared && !first !== !last;
   if (gaps.length && shared && first && last) for (const group of things) group.doubt = true;
+  const side = !first && last ? "after" : first && !last ? "before" : null;
   const got: (Beside | null)[] = things.map(() => null);
   if (things.length) got[0] = first;
   if (things.length === 1 && first && last) {
@@ -530,7 +753,7 @@ function wantedIn({ text, take, left, free }: Strip, list: List): Wanted[] {
     if (!mine || !theirs || mine.at !== theirs.at) {
       got[at] ??= mine;
       got[at + 1] = theirs;
-    } else if (even ? !!last : isLast(now, things[at], things[at + 1], mine, !!got[at], !!(gaps[at + 1] ? gaps[at + 1].mine : last))) got[at] = mine;
+    } else if (even ? !!last : isLast(now, things[at], things[at + 1], mine, !!got[at], !!(gaps[at + 1] ? gaps[at + 1].mine : last), side)) got[at] = mine;
     else got[at + 1] = theirs;
   });
   if (things.length) got[things.length - 1] ??= last;
@@ -552,7 +775,7 @@ function readRow(raw: string, no: number | null, body: string, list: List, befor
 }
 /** The row, and how many loose ends it leaves: numbers of nothing, things to be asked, nothing wanted at all. */
 function readFrom(raw: string, no: number | null, body: string, { name, rest, odd }: Whose, list: List, before: ChainRow | null): { row: ChainRow; loose: number } {
-  const words = strip(body.slice(rest));
+  const words = strip(body.slice(rest), list.goods);
   const { own, text, take, left, spot } = words;
   const row: ChainRow = { raw, no, name: clean(name), phone: "", lines: [], ask: [], place: null, address: "", paid: false, note: "", off: false, bare: false };
 
@@ -569,11 +792,20 @@ function readFrom(raw: string, no: number | null, body: string, { name, rest, od
 
   const wanted = wantedIn(words, list);
   let loose = 0;
-  const each = EACH.exec(left());
+  const each = EACH.exec(left()) ?? EACH_EN.exec(left());
   if (each) {
+    const many: Many = each[1] in FEW ? { n: FEW[each[1]], unit: "" } : manyOf(each);
     take(each.index, each.index + each[0].length);
-    for (const one of wanted) if (one.none) Object.assign(one, manyOf(each), { none: false });
-    if (!wanted.length) wanted.push(...list.goods.map((good) => ({ ...whole(good), ...manyOf(each) })));
+    for (const one of wanted) if (one.none) Object.assign(one, many, { none: false });
+    // ("红枣、枸杞各一包", "猪肉白菜、虾仁各一袋": what isn't on the list is asked about, and there's no order for one of everything)
+    const named = left().slice(0, each.index).replace(/^.*\d\S*/, (said) => " ".repeat(said.length));
+    const unknown = [...named.matchAll(wanted.length ? /[\u3400-\u9fff]{2,10}(?=\s*(?:[、,和跟与及+&]|$))/g : /[^\s,、\u0001]+/g)].filter(([word]) => thing(word) !== null && !LIKED.test(word));
+    for (const { 0: word, index } of unknown) {
+      row.ask.push({ word: own.slice(index, index + word.length), qty: Math.round(many.n * 1000), among: [] });
+      take(index, index + word.length);
+    }
+    if (unknown.length) loose++;
+    else if (!wanted.length) wanted.push(...list.goods.map((good) => ({ ...whole(good), ...many })));
   } else if (!wanted.length && ALL_OF_IT.test(clean(left().replace(/\u0001/g, " ")))) {
     take(0, text.length);
     wanted.push(...list.goods.map((good) => ({ ...whole(good), n: 1, unit: "" })));
@@ -592,13 +824,30 @@ function readFrom(raw: string, no: number | null, body: string, { name, rest, od
     Object.assign(lone[0], manyOf(ALONE.exec(spare[0])!), { none: false });
     take(spare[1], spare[1] + spare[0].length);
   }
-  for (const { group, n, unit, none, from, to } of wanted) {
+  // (肉粽, where there's 粽子 鲜肉 and 粽子 蛋黄肉: one of those, to be asked)
+  const like = (word: string): string[] => {
+    const bare = compared(word).replace(/[^\u3400-\u9fff]/g, "");
+    return bare.length < 2 ? [] : list.goods.filter(({ bases, kinds }) => bases.some((base) => kinds.some((kind) => inOrder(bare, kind + base) || inOrder(bare, base + kind)))).map(({ good }) => good.id);
+  };
+  for (const [at, { group, n, unit, none, from, to }] of wanted.entries()) {
+    // (鸡蛋两打, 2 dozen tamales: of the option that is a dozen)
+    const dozens = A_DOZEN.test(unit) && group.among.size > 1 ? [...group.among].filter(({ extras }) => extras.some((extra) => OF_TWELVE.test(extra))) : [];
+    if (dozens.length === 1) {
+      add(dozens[0], { n, unit: "" }, own.slice(from, to));
+      continue;
+    }
     const said = own.slice(group.from, group.to).trim();
+    // ("凉皮2，微辣特辣各一", "奶茶：芋泥2、抹茶1", "饺子3 白菜2韭菜1": so many of them, or some, and then which)
+    const names = !group.kind && !group.doubt && group.among.size > 1 ? new Set([...group.among].map(({ good }) => good.name)).size : 0;
+    const which = names ? wanted.slice(at + 1) : [];
+    const end = which.findIndex(({ group: next }) => next.doubt || next.among.size !== 1 || !group.among.has([...next.among][0]) || (names === 1 ? !next.kind : text.slice(next.from, next.to).includes(compared(said))));
+    const kinds = end < 0 ? which : which.slice(0, end);
+    if (names && kinds.length >= Math.min(names, 2) && ((none && names === 1) || kinds.reduce((sum, next) => sum + next.n, 0) === n)) continue;
     // (柚子两箱, where all there is is 蜜柚)
     const sole = list.sole && Array.from(said).some((ch) => HAN.test(ch) && list.sole!.bases.some((base) => base.includes(compared(ch)))) ? list.sole : null;
     const one = group.among.size ? (group.doubt ? null : meant(text.slice(group.from, group.to), group.among)) : sole;
     if (one) add(one, { n, unit }, none ? said : `${said}${n}${unit}`);
-    else row.ask.push({ ...(group.doubt && group.say && { said: own.slice(...group.say) }), word: group.among.size > 1 && !group.doubt ? said : own.slice(from, to).replace(EDGES, "").trim(), qty: Math.round(n * 1000), among: [...(group.among.size ? group.among : list.sole ? [list.sole] : [])].map(({ good }) => good.id) });
+    else row.ask.push({ ...(group.doubt && group.say && { said: own.slice(...group.say) }), word: group.among.size > 1 && !group.doubt ? said : own.slice(from, to).replace(EDGES, "").trim(), qty: Math.round(n * 1000), among: group.among.size ? [...group.among].map(({ good }) => good.id) : list.sole ? [list.sole.good.id] : like(said) });
   }
 
   if (odd) row.ask.unshift({ word: odd, qty: 1000, among: [] });
@@ -641,7 +890,7 @@ function readFrom(raw: string, no: number | null, body: string, { name, rest, od
     row.lines.push({ itemId: list.sole.good.id, qty: list.sole.good.least });
     row.bare = true;
   }
-  return { row, loose: loose + row.ask.length + wanted.filter((one) => one.none).length / 2 + (row.lines.length || row.ask.length ? 0 : 2) + (row.name ? 0 : 1) };
+  return { row, loose: loose + row.ask.length + wanted.filter((one) => one.none).length / 2 + (row.lines.length || row.ask.length ? 0 : 2) + (row.name.length > 1 ? 0 : row.name ? 2 : 1) };
 }
 /** The words still there, each with where it stands. A colon parts them too, but not in 10:30; a number and what it counts are one ("四 份"). */
 const APART = new RegExp(String.raw`(?<![\d.])(${NUM})(\s+)(${UNIT})(?=[\s\u0001,、;]|$)`, "g");
@@ -651,17 +900,14 @@ const EDGES = /^[.:()\[\]!~\-–—+=*]+(?=\D)|[.:()\[\]!~\-–—+=*]+$/g;
 /** "排骨汤2升", "大份红烧肉": which of a good's options it is, said beside its name. */
 function narrow(text: string, group: Group, next?: Group): void {
   const wanted = [...group.among].flatMap((one) => one.extras.map((extra) => ({ one, extra }))).sort((a, b) => b.extra.length - a.extra.length);
-  const skip = /^(?:的|\s|[(\-·:])*/.exec(text.slice(group.to))![0].length;
-  const tail = text.slice(group.to + skip).replace(/\s+(?=\S)/, "");
+  const from = group.to + /^(?:的|\s|[(\-·:])*/.exec(text.slice(group.to))![0].length;
   // (黄小米 2lb羊肉, where the 小米 comes in 2lb and the 羊肉 by the pound: that's how much 羊肉)
   const nexts = (extra: string) =>
-    next !== undefined && /^\d/.test(extra) && text.slice(group.to + skip, next.from).replace(/\s+/g, "") === extra && (!/\s$/.test(text.slice(0, next.from)) || (counts(next, extra.replace(/^[\d.]+/, "")) && !manyAfter(text, next)));
-  const after = wanted.find(({ extra }) => tail.startsWith(extra) && (extra.length > 1 || !/^\d/.test(extra)) && !nexts(extra));
+    next !== undefined && /^\d/.test(extra) && text.slice(from, next.from).replace(/\s+/g, "") === extra && (!/\s$/.test(text.slice(0, next.from)) || (counts(next, extra.replace(/^[\d.]+/, "")) && !manyAfter(text, next)));
+  const after = wanted.find(({ extra }) => (extra.length > 1 || !/^\d/.test(extra)) && saysAt(text, from, extra) && !nexts(extra));
   if (after) {
     group.among = new Set([...group.among].filter((one) => one.extras.includes(after.extra)));
-    // (as many characters of the row as it takes, spaces in it too)
-    let to = group.to + skip;
-    for (let n = 0; n < after.extra.length; to++) if (text[to] !== " ") n++;
+    let to = saysAt(text, from, after.extra);
     if (after.extra.length === 1 && /^[份的]/.test(text[to] ?? "")) to++;
     if (/^[)\]]/.test(text[to] ?? "")) to++;
     group.to = to;
@@ -670,13 +916,30 @@ function narrow(text: string, group: Group, next?: Group): void {
   const head = text.slice(0, group.from).replace(/(?:的|\s)+$/, "");
   // (10kg的大米 as well as 大米10kg; but 羊肉2lb 黄小米 isn't 小米 in 2lb)
   const ownSize = (extra: string) => {
-    const ahead = head.slice(0, -extra.length).trimEnd();
-    return /^\d.*\D$/.test(extra) && (MANY_LAST.test(ahead) || !/[\u3400-\u9fffa-z:=(+×*]$/.test(ahead));
+    const ahead = head.slice(0, saysBefore(head, extra)).trimEnd();
+    return /^\d.*\D$/.test(extra) && (MANY_LAST.test(ahead.replace(/\+$/, "")) || !/[\u3400-\u9fffa-z:=(+×*]$/.test(ahead) || !/[\u3400-\u9fffa-z\d]/.test(ahead));
   };
-  const before = wanted.find(({ extra }) => head.endsWith(extra) && (group.among.size > 1 || ownSize(extra)));
-  if (!before) return;
+  const before = wanted.find(({ extra }) => saysBefore(head, extra) >= 0 && (group.among.size > 1 || ownSize(extra)));
+  if (!before) return byParts(text, group);
   group.among = new Set([...group.among].filter((one) => one.extras.includes(before.extra)));
-  group.from = head.length - before.extra.length;
+  group.from = saysBefore(head, before.extra);
+}
+/** "白色T恤 L", "M码黑T": an option of more than one word, 白色 L, said a word at a time on either side of its good. */
+function byParts(text: string, group: Group): void {
+  while (group.among.size > 1) {
+    const parts = [...new Set([...group.among].flatMap((one) => one.parts))].sort((a, b) => b.length - a.length);
+    const from = group.to + /^(?:的|\s|[(\-·:\/])*/.exec(text.slice(group.to))![0].length;
+    const head = text.slice(0, group.from).replace(/(?:的|\s|[\-·\/])+$/, "");
+    const after = parts.find((part) => text.startsWith(part, from) && !(/[a-z]$/.test(part) && /[a-z]/.test(text[from + part.length] ?? "")));
+    const size = head.replace(/(?<=[a-z])[码号]$/, "");
+    const before = after ? undefined : parts.find((part) => (/[a-z]$/.test(part) ? size.endsWith(part) && !/[a-z\d]/.test(size[size.length - part.length - 1] ?? "") : head.endsWith(part)));
+    const part = after ?? before;
+    const some = part ? [...group.among].filter((one) => one.parts.includes(part)) : [];
+    if (!part || some.length === group.among.size) return;
+    group.among = new Set(some);
+    if (after) group.to = from + after.length + /^[码号]?[)\]]?/.exec(text.slice(from + after.length))![0].length;
+    else group.from = (/[a-z]$/.test(part) ? size : head).length - part.length;
+  }
 }
 
 /** Where they get it, if they say: a place of this list's, by its name or by the part of town it's in. */
