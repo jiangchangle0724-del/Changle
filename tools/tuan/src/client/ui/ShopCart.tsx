@@ -10,7 +10,7 @@ import { priceCart } from "../../engine/order";
 import { fullName } from "../../engine/types";
 import { type Cart, claimedCoupons } from "../api";
 import { t } from "../i18n";
-import { CartLines } from "./CartLines";
+import { CartLines, TogetherDoor } from "./CartLines";
 import { money, priceText, Sheet } from "./common";
 import { FillUp, SpendNudge } from "./Deals";
 
@@ -76,6 +76,7 @@ export function ShopCart({ store, goods, shelf, cart, onQty, onCart, onClose }: 
             />
           )}
           {estimate && <p class="hint">{t("weighNote")}</p>}
+          <TogetherDoor offerId={store.id} />
           <button
             type="button"
             class="link-btn danger"

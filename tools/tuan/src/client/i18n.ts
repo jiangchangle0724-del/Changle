@@ -20,6 +20,7 @@ import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
 import type { PRESENT_STRINGS } from "./i18n-present";
+import type { PARTY_STRINGS } from "./i18n-party";
 import type { MAKE_STRINGS } from "./i18n-make";
 import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
@@ -1049,6 +1050,19 @@ const STRINGS = {
   seatStop: { zh: "不等了", en: "Stop waiting" },
   pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
 
+  // ---------- 一起点 (T169): in the cart, on the order several people filled and in 我的 (its own words: i18n-party.ts) ----------
+  togDoor: { zh: "叫朋友一起点", en: "Order together with friends" },
+  togDoorLine: { zh: "一份运费，一个人取，每人多少自动算好", en: "One delivery, one pickup, and each share worked out" },
+  togOpen: { zh: "你喊的一起点还开着", en: "Your shared order is still open" },
+  togOpenLine: { zh: "看看谁放了什么", en: "See who added what" },
+  togShare: { zh: "想合成一单？叫朋友一起点", en: "One order for all of you? Order together" },
+  togMine: { zh: "一起点", en: "Ordering together" },
+  togYours: { zh: "你喊的", en: "You started it" },
+  togTheirs: { zh: "{name}喊的", en: "{name} started it" },
+  togFilling: { zh: "还在点", en: "Still open" },
+  togOrdered: { zh: "下单了", en: "Ordered" },
+  togOrder: { zh: "{n} 个人一起点的", en: "{n} of you ordered this together" },
+  togOrderLine: { zh: "每人多少，已经算好了", en: "Each share is worked out" },
   // ---------- 送礼物 (T158): at checkout, on the giver's order and in 我的 (its own words: i18n-present.ts) ----------
   presentToggle: { zh: "送给别人", en: "It's a gift" },
   presentYou: { zh: "你的联系方式", en: "Your details" },
@@ -1103,7 +1117,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts), 送礼物's (src/client/i18n-present.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */

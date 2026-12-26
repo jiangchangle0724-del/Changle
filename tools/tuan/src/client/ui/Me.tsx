@@ -20,11 +20,12 @@ import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
 import { came } from "../came";
-import { orderGoing, underWay } from "../going";
+import { myParties, orderGoing, partyGoing, underWay } from "../going";
+import { dropParty, getParty } from "../parties";
 import { dayText, t, whenText } from "../i18n";
 import { go } from "../nav";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconNext, IconPeople, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
 import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
 import { SaleTag } from "./Sale";
 import { IconPresent, StampCard } from "./Stamps";
@@ -676,6 +677,44 @@ export function Carts() {
   return <CartsPage key={round} />;
 }
 
+/** 一起点 (T169): the orders this phone fills with others, still open; and what it owes whoever paid for one. */
+function MyParties() {
+  const [list, setList] = useState(() => myParties().filter((one) => partyGoing(one)));
+  useEffect(() => {
+    if (!list.length) return;
+    const again = () => setList(myParties().filter((one) => partyGoing(one)));
+    void Promise.all(list.map(({ token }) => getParty(token).catch((e) => void (e instanceof ApiFail && e.code === "notfound" && dropParty(token))))).then(again);
+  }, []);
+  if (!list.length) return null;
+  return (
+    <section class="home-block" aria-labelledby="cart-parties">
+      <h2 class="home-title" id="cart-parties">
+        {t("togMine")}
+      </h2>
+      <ul class="mine-tickets">
+        {list.map(({ token, host, by, shop, color, state, owe }) => (
+          <li key={token}>
+            <a class="ticket mine-ticket" style={brandStyle(color)} href={`${BASE}/p/${token}`}>
+              <span class="ticket-day">
+                <IconPeople size={26} />
+              </span>
+              <span class="mine-ticket-words">
+                <strong class="mine-ticket-shop">{shop}</strong>
+                <span class="mine-ticket-what">{host ? t("togYours") : t("togTheirs", { name: by })}</span>
+                <span class="mine-ticket-end">
+                  <span class={state === "open" ? "chip chip-new" : "chip chip-good"}>{t(state === "open" ? "togFilling" : "togOrdered")}</span>
+                  {owe > 0 && <strong class="mine-ticket-due">{money(owe)}</strong>}
+                </span>
+              </span>
+              <IconNext size={16} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CartsPage() {
   useLang();
   useTitle(t("tabCart"));
@@ -702,6 +741,7 @@ function CartsPage() {
       </section>
       {/* 进行中的 (T113): what's ordered, booked or being made, over what isn't ordered yet */}
       <MyNumbers />
+      <MyParties />
       <OrdersGoing short={carts.length > 0} onLooked={() => setGoing(underWay() > 0)} />
       <MyBookings />
       <MyCustoms />

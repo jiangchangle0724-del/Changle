@@ -200,6 +200,8 @@ export const IconPlus = ({ size = 20 }: IconProps) => svg(size, <path d="M12 5v1
 export const IconMinus = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12h14" />, 2.8);
 export const IconDown = ({ size = 16 }: IconProps) => svg(size, <path d="M5.500 9l6.500 6.500L18.500 9" />);
 export const IconNext = ({ size = 18 }: IconProps) => svg(size, <path d="M9.5 5.5L16 12l-6.5 6.5" />);
+/** several people: 一起点, a shop's customers and its own */
+export const IconPeople = ({ size = 20 }: IconProps) => svg(size, <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5a6 6 0 0 1 12 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6 6 0 0 1 3 5.3" />, 2);
 /** sending a link on (a good's page; 拼单, an order's) */
 export const IconShare = ({ size = 18 }: IconProps) =>
   svg(
