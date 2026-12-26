@@ -13,7 +13,8 @@ import { Chevron } from "./glyphs";
 import { screen } from "./screen";
 import { parted } from "./sentence";
 
-const Blooms = screen(() => import("./Bloom"), "Bloom", (m) => m.Blooms, null, () => <div class="bloom" aria-hidden="true" />);
+export const Blooms = screen(() => import("./Bloom"), "Bloom", (m) => m.Blooms, null, () => <div class="bloom" aria-hidden="true" />);
+export const MonthKeep = screen(() => import("./Keep"), "Keep", (m) => m.MonthKeep, null);
 
 /** A sentence with one part set apart: the words around it come from the translation, in its own order. */
 function set(key: Key, values: Record<string, string>, part: string, as: ComponentChildren) {

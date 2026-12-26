@@ -1,9 +1,9 @@
-// The year's flower as a picture to keep or to send (Year.tsx): drawn on this device, three wide to four high. It says
-// the year and what the flower means; the amounts only when the person asks for them, and never a merchant's name.
+// A year's or a month's flower as a picture to keep or to send (Keep.tsx): drawn on this device, three wide to four high.
+// It says when, and what the flower means; the amounts only when the person asks for them, and never a merchant's name.
 export type Poster = {
-  /** "我的 2026", and the year alone, which is set large. */
+  /** "我的", or "我的 2026" over a month; and the year or the month, which is set large. */
   whose: string;
-  year: string;
+  large: string;
   /** What the flower says, under its small heading. */
   saying: string;
   meaning: string;
@@ -37,25 +37,26 @@ export function drawPoster(canvas: HTMLCanvasElement, flower: ImageData, p: Post
   light(-60, h * 0.98, 980, "--gel-tangerine", 0.3);
   light(w * 1.02, h * 0.86, 760, "--gel-orchid", 0.2);
 
-  const write = (text: string, x: number, y: number, size: number, weight: number, colour: string, most = w - 2 * x, align: CanvasTextAlign = "left"): number => {
+  /** As large as `size`, or as fits in `most`; `y` may go by how large it turned out. */
+  const write = (text: string, x: number, y: number | ((size: number) => number), size: number, weight: number, colour: string, most = w - 2 * x, align: CanvasTextAlign = "left"): number => {
     let now = size;
     pen.textAlign = align;
     pen.textBaseline = "alphabetic";
-    do pen.font = `${weight} ${now}px ${faces}`; while (pen.measureText(text).width > most && (now *= 0.94) > 12);
+    do pen.font = `${weight} ${now}px ${faces}`; while (pen.measureText(text).width > most && (now *= 0.98) > 12);
     pen.fillStyle = colour;
-    pen.fillText(text, x, y);
+    pen.fillText(text, x, typeof y === "number" ? y : y(now));
     return now;
   };
-  write(p.whose, 84, 168, 54, 700, soft);
-  // (the year stands behind the flower, as large as the picture is wide)
-  write(p.year, 70, 470, 420, 800, night, w - 130);
+  // (when it is stands behind the flower's upper petals, as large as the picture is wide, and whose it is, over that)
+  const large = write(p.large, 70, (size) => 380 + 0.2 * size, 420, 800, night, w - 130);
+  write(p.whose, 84, 352 - 0.52 * large, 54, 700, soft);
 
   // the flower, and the soft shadow it throws on the paper
   const cut = document.createElement("canvas");
   cut.width = flower.width;
   cut.height = flower.height;
   cut.getContext("2d")!.putImageData(flower, 0, 0);
-  const size = 1050, x = (w - size) / 2 + 6, y = 286;
+  const size = 920, x = (w - size) / 2 + 6, y = 288;
   pen.save();
   pen.shadowColor = faded(ink("--night"), 0.34);
   pen.shadowBlur = 90;

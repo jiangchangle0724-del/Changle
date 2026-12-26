@@ -121,7 +121,8 @@ function dayOf(days: ReadonlyMap<Day, { amount: number; at: ReadonlyMap<string, 
   return { day, amount, ...(merchant && there * 5 >= amount * 3 ? { merchant } : {}) };
 }
 
-function meaningOf(year: MonthSum): string {
+/** What the flower of a year, or of a month, means. */
+export function meaningOf(year: Pick<MonthSum, "shares" | "income" | "net">): string {
   const chosen = year.shares.filter((s): s is Share & { category: string } => s.amount > 0 && s.category !== null && s.category !== "other" && !DUE.has(s.category));
   if (year.income > 0 && year.net * 5 >= year.income * 2) return "kept";
   const sum = chosen.reduce((sum, s) => sum + s.amount, 0);

@@ -3384,9 +3384,9 @@ try {
     await told("6 个月，一共花了");
     await home.keyboard.press("ArrowRight");
     for (const words of ["合在一起，是这样一朵花", "去得最多的一家"]) { await tale.getByRole("button", { name: "下一张", exact: true }).tap(); await told(words); }
-    while (!await tale.locator(".year-poster").count()) await tale.getByRole("button", { name: "下一张", exact: true }).tap();
-    const poster = tale.locator(".year-poster"), drawn = (): Promise<number> => poster.evaluate((it: HTMLCanvasElement) => { const { data } = it.getContext("2d")!.getImageData(0, 0, it.width, it.height); let sum = 0; for (let i = 0; i < data.length; i += 41) sum = (sum * 31 + data[i]!) % 1_000_003; return it.width === 1080 && it.height === 1440 ? sum : 0; });
-    await until(home, `document.querySelector(".year-poster").width === 1080`, "the picture is drawn");
+    while (!await tale.locator(".keep-picture").count()) await tale.getByRole("button", { name: "下一张", exact: true }).tap();
+    const poster = tale.locator(".keep-picture"), drawn = (): Promise<number> => poster.evaluate((it: HTMLCanvasElement) => { const { data } = it.getContext("2d")!.getImageData(0, 0, it.width, it.height); let sum = 0; for (let i = 0; i < data.length; i += 41) sum = (sum * 31 + data[i]!) % 1_000_003; return it.width === 1080 && it.height === 1440 ? sum : 0; });
+    await until(home, `document.querySelector(".keep-picture").width === 1080`, "the picture is drawn");
     await home.waitForTimeout(400);
     const plain = await drawn();
     await tale.getByLabel("写上金额", { exact: true }).check();
@@ -3398,6 +3398,24 @@ try {
     await home.goBack();
     await tale.waitFor({ state: "detached" });
     await home.getByRole("heading", { name: "年度报告", exact: true }).waitFor();
+    await home.goBack();
+    await home.goBack();
+    await months.waitFor();
+    // a month gone by is told with its flower, which can be taken along by itself
+    await home.locator(".month-more").tap();
+    await home.getByRole("button", { name: "上个月", exact: true }).tap();
+    await home.getByRole("button", { name: "看 10 月的小结", exact: true }).tap();
+    const cover = home.locator(".review-cover"), taken = home.locator("dialog.ask-sheet");
+    await cover.getByRole("button", { name: "存成图", exact: true }).tap();
+    await taken.getByRole("heading", { name: "带走 10 月这朵花", exact: true }).waitFor();
+    await until(home, `document.querySelector(".keep-picture").width === 1080`, "the month's picture is drawn");
+    await home.waitForTimeout(400);
+    const month = home.waitForEvent("download");
+    await taken.getByRole("button", { name: "存成图片", exact: true }).tap();
+    assert.equal((await month).suggestedFilename(), "moneylens-2026-10.png");
+    await home.goBack();
+    await taken.waitFor({ state: "detached" });
+    await cover.locator(".bloom-worth").waitFor();
     await home.goBack();
     await home.goBack();
     await months.waitFor();

@@ -231,15 +231,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     spin(by, speed) { if (sway.to === 0 || facing !== null) return; year.place.turn += by; if (speed !== undefined) spinning = Math.max(-9, Math.min(9, speed)); it.wake(); },
     picture(across, down, view, give) {
       if (!ready) return void waiting.push(() => this.picture(across, down, view, give));
-      const { garden } = it, kept = { view: garden.view, flowers: garden.flowers.splice(0), wall: garden.wall }, one = new Flower();
-      one.set(all, "still");
-      garden.flowers.push(one);
-      garden.view = { ...kept.view, at: [0, 0, 0.1], ...view };
-      garden.wall = null;
-      const out = garden.still(across, down);
-      Object.assign(garden, { view: kept.view, wall: kept.wall });
-      garden.flowers.splice(0, 1, ...kept.flowers);
-      give(out);
+      give(it.portrait(all, across, down, view));
     },
     stop(keep) { reshaped.disconnect(); it.stop(keep); },
   };

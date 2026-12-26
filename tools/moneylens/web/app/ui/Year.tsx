@@ -8,14 +8,14 @@ import { bookOf } from "../../../src/app/ledger";
 import { ownNames } from "../../../src/app/names";
 import { storyOf, type YearStory } from "../../../src/app/yearstory";
 import type { Store } from "../../../src/vault/sync";
-import { getLang, t, type Key } from "../i18n";
+import { getLang, t } from "../i18n";
 import { inSentence } from "./category";
 import { categoryClass, monthName, shareText, shortMonth } from "./charts";
 import { amountText, todayHere, useLang } from "./common";
 import { merchantText } from "./MerchantName";
+import { Keep, meaningText } from "./Keep";
 import { gestures } from "./motion";
 import { inksOf, roundText } from "./petals";
-import { drawPoster, type Poster } from "./poster";
 import { useSheet } from "./sheet";
 import { yearStage, type Scene, type YearCast, type YearStage } from "./yearstage";
 
@@ -24,10 +24,6 @@ type Step = Scene | "poster";
 const ROUND = [0, 6, 5, 4, 3, 2, 1];
 /** A finger that moved less than this meant to go on. */
 const TAP = 9;
-const MEANINGS: Record<string, Key> = {
-  groceries: "meansGroceries", dining: "meansDining", travel: "meansTravel", shopping: "meansShopping", transport: "meansTransport", gifts: "meansGifts", entertainment: "meansEntertainment",
-  health: "meansHealth", education: "meansEducation", family: "meansFamily", kept: "meansKept",
-};
 const weekday = (i: number, width: "long" | "narrow" | "short"): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { weekday: width, timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + i)));
 
 /** A figure that counts up to what it is as its scene opens. Read out, it is the figure at once. */
@@ -145,7 +141,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
     go(e.clientX - box.left < box.width * 0.28 ? -1 : 1);
   };
 
-  const meaning = MEANINGS[story.meaning] ?? "meansMixed";
+  const meaning = meaningText(story.meaning);
   const tint = step === "place" ? place!.category : step === "month" ? most!.why?.category ?? null : step === "year" ? whole.shares[0]?.category ?? null : undefined;
   return <div class={`year-scene is-${step}${tint === undefined ? "" : ` ${categoryClass(tint)}`}`} ref={root}>
     <div class="year-sky" aria-hidden="true" />
@@ -191,10 +187,14 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
       </>}
       {step === "back" && <>
         <p class="year-small">{t("yearMeaning")}</p>
-        <h2 class="year-big">{t(meaning)}</h2>
+        <h2 class="year-big">{meaning}</h2>
         <p class="year-body">{story.meaning === "kept" ? t("yearMeaningKept", { share: shareText(whole.net, whole.income) }) : story.meaning === "mixed" ? t("yearMeaningMixed") : t("yearMeaningWhy", { category: inSentence(story.meaning, names.category(story.meaning)) })}</p>
       </>}
-      {step === "poster" && <Keep story={story} meaning={t(meaning)} stage={stage.current} again={() => setAt(0)} />}
+      {step === "poster" && <div class="year-keep">
+        <h2 class="year-title">{t("yearPoster")}</h2>
+        <Keep stage={stage.current} whose={t("yearMine")} large={story.year} meaning={meaning} spending={whole.spending} net={whole.net} currency={currency} file={`moneylens-${story.year}`} said={t("yearPosterSaid", { year: story.year, meaning })} />
+        <button type="button" class="link-btn" onClick={() => setAt(0)}>{t("yearAgain")}</button>
+      </div>}
     </div>
     {step !== "poster" && <div class="year-ways">
       <button type="button" class="year-way" aria-label={t("yearBefore")} disabled={at === 0} onClick={() => go(-1)}><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
@@ -223,58 +223,4 @@ function Parts({ story, name, point }: { story: YearStory; name: (id: string | n
       </button>
     </li>)}</ul>
   </>;
-}
-
-/** The flower to take along: the picture as it will be, and what to do with it. */
-function Keep({ story, meaning, stage, again }: { story: YearStory; meaning: string; stage: YearStage | null; again: () => void }) {
-  const picture = useRef<HTMLCanvasElement>(null);
-  const file = useRef<File | null>(null);
-  const [flower, setFlower] = useState<ImageData | null>(null), [figures, setFigures] = useState(false);
-  useEffect(() => {
-    let live = true;
-    stage?.picture(1120, 1120, { far: 5.9 }, (made) => { if (live) setFlower(made); });
-    return () => { live = false; };
-  }, [stage]);
-  const shares = typeof navigator.canShare === "function" && navigator.canShare({ files: [new File([], "a.png", { type: "image/png" })] });
-  useEffect(() => {
-    const it = picture.current!, style = getComputedStyle(it);
-    if (!flower) return;
-    const probe = document.createElement("span");
-    probe.className = "sr-only";
-    it.parentElement!.append(probe);
-    const ink = (token: string): string => { probe.style.color = `var(${token})`; return getComputedStyle(probe).color; };
-    const poster: Poster = {
-      whose: t("yearMine"), year: story.year, saying: t("yearMeaning"), meaning, brand: getLang() === "zh" ? "心里有数 MoneyLens" : "MoneyLens 心里有数", place: "money.changle.ca",
-      figures: figures ? t("yearFigures", { spent: amountText(story.whole.spending, story.currency), kept: amountText(story.whole.net, story.currency) }) : null,
-    };
-    const draw = (): void => {
-      drawPoster(it, flower, poster, ink, style.fontFamily);
-      // (made ahead: a phone only shares what is ready when the finger lifts)
-      it.toBlob((blob) => { file.current = blob && new File([blob], `moneylens-${story.year}.png`, { type: "image/png" }); }, "image/png");
-    };
-    draw();
-    // (the page's own letters may still be on their way)
-    let live = true;
-    void Promise.all(["700 54px", "800 86px", "600 34px", "500 28px"].map((f) => document.fonts.load(`${f} ${style.fontFamily}`, "2026 MoneyLens"))).then(() => { if (live) draw(); }, () => {});
-    return () => { live = false; probe.remove(); };
-  }, [figures, flower]);
-  const save = (): void => {
-    if (!file.current) return;
-    const url = URL.createObjectURL(file.current), link = document.createElement("a");
-    link.href = url;
-    link.download = file.current.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  };
-  const send = (): void => { if (file.current) navigator.share({ files: [file.current] }).catch(() => { /* (put away without sending) */ }); };
-  return <div class="year-keep">
-    <h2 class="year-title">{t("yearPoster")}</h2>
-    <canvas class="year-poster" ref={picture} role="img" aria-label={t("yearPosterSaid", { year: story.year, meaning })} />
-    <label class="check year-figures"><input type="checkbox" checked={figures} onChange={(e) => setFigures(e.currentTarget.checked)} /><span>{t("yearAmounts")}</span></label>
-    <div class="year-acts">
-      {shares && <button type="button" class="btn btn-primary btn-lg" onClick={send}>{t("yearShare")}</button>}
-      <button type="button" class={shares ? "btn btn-quiet btn-lg" : "btn btn-primary btn-lg"} onClick={save}>{t("yearSave")}</button>
-    </div>
-    <button type="button" class="link-btn" onClick={again}>{t("yearAgain")}</button>
-  </div>;
 }

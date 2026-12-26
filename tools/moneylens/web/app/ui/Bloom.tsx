@@ -29,15 +29,17 @@ let last: { whose: string; plants: Plant[] } | null = null;
 /** What of the flower is asked about: a category (null, the unsorted), or what was kept. */
 type Part = { category: string | null } | "kept";
 
-export function Blooms({ of, months, month, choose, currency, categoryText, open, running, asked }: {
+export function Blooms({ of, months, month, choose = () => {}, currency, categoryText, open, running = () => {}, asked, alone }: {
   /** The vault they are of. */
   of: string;
-  months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; categoryText: (id: string | null) => string;
+  months: MonthSum[]; month: string; choose?: (month: string) => void; currency: string; categoryText: (id: string | null) => string;
   /** The lines of one category of the month shown. */
   open?: (category: string | null) => void;
-  running: (on: boolean) => void;
+  running?: (on: boolean) => void;
   /** The category pointed at in the list beside it (null, the unsorted). */
   asked?: string | null;
+  /** One month by itself (a month told, Review.tsx): it opens each time it is told, and is handed over for its picture. */
+  alone?: (flower: Stage | null) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -69,12 +71,13 @@ export function Blooms({ of, months, month, choose, currency, categoryText, open
     let later: ReturnType<typeof setTimeout> | undefined;
     const start = (): void => {
       scene.current = stage(it, {
-        grown, failed: () => setFlat(true),
-        bed: { foot: 0, head: 48, reach: 72, top: 0, side: 8 },
+        grown: grown && !alone, failed: () => setFlat(true),
+        bed: alone ? null : { foot: 0, head: 48, reach: 72, top: 0, side: 8 },
         tapped: (group) => { gestures?.tick(); pick((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? null : next; }); },
         over: (group) => hover((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? was : next; }),
       });
       if (!scene.current) return setFlat(true);
+      if (alone) return scene.current.plant(plants(), 0), alone(scene.current);
       const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), was = grown && last?.whose === whose && last.plants.some((p, i) => p.look.petals.length !== here[i]!.look.petals.length || p.look.seeds !== here[i]!.look.seeds) ? last.plants : null;
       scene.current.plant(was ?? here, now.current.at);
       if (was) later = setTimeout(() => scene.current?.plant(plants(), now.current.at), 900);
@@ -86,14 +89,14 @@ export function Blooms({ of, months, month, choose, currency, categoryText, open
     const lost = (e: Event): void => e.preventDefault(), again = (): void => { if (live) scene.current?.stop(true), start(); };
     it.addEventListener("webglcontextlost", lost);
     it.addEventListener("webglcontextrestored", again);
-    return () => { live = false; clearTimeout(later); it.removeEventListener("webglcontextlost", lost); it.removeEventListener("webglcontextrestored", again); scene.current?.stop(); scene.current = null; };
+    return () => { live = false; clearTimeout(later); it.removeEventListener("webglcontextlost", lost); it.removeEventListener("webglcontextrestored", again); scene.current?.stop(); scene.current = null; alone?.(null); };
   }, []);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) return void (first.current = false);
     const here = plants();
     scene.current?.plant(here, at);
-    if (last) last.plants = here;
+    if (last && !alone) last.plants = here;
   }, [blooms]);
   useEffect(() => { scene.current?.choose(at); }, [at]);
 
@@ -113,7 +116,7 @@ export function Blooms({ of, months, month, choose, currency, categoryText, open
         ? t("bloomLabel", { list: shown.parts.slice(0, 6).map((p) => `${categoryText(p.category)} ${shareText(p.amount, total)}`).join(getLang() === "zh" ? "、" : ", ") })
         : t("bloomNone")} />
     </>}
-    {(flat || months.length > 1) && <Months months={months} month={shown.month} choose={choose} currency={currency} running={running} flat={flat} />}
+    {!alone && (flat || months.length > 1) && <Months months={months} month={shown.month} choose={choose} currency={currency} running={running} flat={flat} />}
   </div>;
 }
 

@@ -1,6 +1,6 @@
 // What the flowers' stages share (bloomstage.ts, yearstage.ts): a canvas and its garden, the canvas's own pixels turned
 // into places in the world, springs, and a clock that only runs while something moves and can be seen.
-import { Garden, type V3 } from "./flower3d";
+import { Flower, Garden, type Look, type V3, type View } from "./flower3d";
 
 const FAR = 6.5, WIDE = 24;
 /** From a flower's heart to the tip of its widest petals, at its own size. */
@@ -36,6 +36,8 @@ export type Craft = {
   /** Something moves: the clock runs until nothing does. */
   wake: () => void;
   draw: () => void;
+  /** A picture of one flower by itself, `across` by `down` pixels. Only once it has begun. */
+  portrait: (look: Look, across: number, down: number, view: Partial<View>) => ImageData;
   /** `keep`: the canvas goes on (its picture was lost, and is made again). */
   stop: (keep?: boolean) => void;
 };
@@ -127,6 +129,16 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   return {
     garden, size, less, there, wake, draw, calm: () => calm || less.matches,
     sized: (across, near) => Math.max(1e-3, across / 2 * size.per * (FAR - near) / FAR / SPAN),
+    portrait(look, across, down, view) {
+      const kept = { view: garden.view, wall: garden.wall }, flowers = garden.flowers.splice(0), one = new Flower();
+      one.set(look, "still");
+      garden.flowers.push(one);
+      Object.assign(garden, { view: { ...kept.view, at: [0, 0, 0.1], ...view }, wall: null });
+      const made = garden.still(across, down);
+      Object.assign(garden, kept);
+      garden.flowers.splice(0, 1, ...flowers);
+      return made;
+    },
     stop(keep = false) {
       live = false;
       cancelAnimationFrame(frame);

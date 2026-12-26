@@ -80,9 +80,7 @@
 /* the picture to take along */
 .is-poster > .year-words { display: block; inset-inline: var(--gutter); bottom: calc(var(--safe-bottom) + var(--space-4)); }
 .year-keep { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; justify-items: center; align-content: center; gap: var(--space-3); width: 100%; height: 100%; }
-.year-poster { align-self: center; min-height: 0; width: auto; max-width: 100%; height: auto; max-height: min(100%, 36rem); border-radius: var(--r-panel); font-family: var(--font-text); box-shadow: var(--shadow-lift); }
-.year-figures { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 600; }
-.year-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
+.year-keep .keep-picture { max-height: min(100%, 36rem); }
 
 /* (beside the flower, where there is room) */
 @media (min-width: 861px) {

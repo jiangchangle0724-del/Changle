@@ -1,7 +1,7 @@
 // The home's flowers on their canvas (flower3d.ts draws them): the months in a row on their stems, and the one chosen
 // risen out of it, large, in the middle. Everything moves on springs, so that a finger running along the months sends
 // them up and down as it goes.
-import { Flower, type Look } from "./flower3d";
+import { Flower, type Look, type View } from "./flower3d";
 import { craft, mix, on, rest, smooth, spring, type Spring } from "./stagecraft";
 
 /** `tall`: how high it stands beside the tallest, 0 to 1. */
@@ -14,6 +14,8 @@ export type Stage = {
   choose: (at: number) => void;
   /** One group of the large one's petals (or `HEART`) comes forward, the rest pale. */
   focus: (group: number | null) => void;
+  /** A picture of the large one by itself, `across` by `down` pixels: given as soon as it can be drawn. */
+  picture: (across: number, down: number, view: Partial<View>, give: (picture: ImageData) => void) => void;
   /** `keep`: the canvas goes on (its picture was lost, and is made again). */
   stop: (keep?: boolean) => void;
 };
@@ -34,14 +36,15 @@ const TAP = 9;
 export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, over, failed }: { grown: boolean; bed: Bed | null; tapped: (group: number | null) => void; over: (group: number | null) => void; failed: () => void }): Stage | null {
   type Slot = { flower: Flower; up: Spring; grown: Spring; tall: Spring };
   const slots: Slot[] = [], events = new AbortController(), heed = { signal: events.signal };
-  let ready = false, shown = false, spin = 0, until = 0, at = 0, waiting: { plants: readonly Plant[]; at: number } | null = null;
+  let ready = false, shown = false, spin = 0, until = 0, at = 0, waiting: { plants: readonly Plant[]; at: number } | null = null, planted: readonly Plant[] = [];
+  const asked: (() => void)[] = [];
   const aim = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
 
   /** Every flower to where it is now. */
   const place = (now: number): void => {
     const { w, h, per } = it.size, row = bed && slots.length > 1 ? bed : null, foot = row ? h - row.foot : h, wide = row ? (w - 2 * row.side) / slots.length : w;
     const small = row ? Math.min(row.head, wide * 1.04) : 0, room = (row ? foot - row.reach - small / 2 : h) - (row?.top ?? 0);
-    const big = Math.min(room / 1.02, w * 0.74), middle = (row?.top ?? 0) + room / 2, sway = Math.max(0, Math.min(1, (until - now) / 2600));
+    const big = Math.min(room / 1.02, w * (row ? 0.74 : 0.84)), middle = (row?.top ?? 0) + room / 2, sway = Math.max(0, Math.min(1, (until - now) / 2600));
     slots.forEach(({ flower, up, grown, tall }, i) => {
       const e = row ? up.now : 1, own = (row?.side ?? 0) + wide * (i + 0.5), low = foot - (row ? row.reach : 0) * tall.now * grown.now;
       const x = mix(own, w / 2, smooth(e)), y = mix(low, middle, e), near = 0.5 * e;
@@ -86,6 +89,7 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
     const { plants } = waiting, first = !shown;
     at = waiting.at;
     waiting = null;
+    planted = plants;
     while (slots.length > plants.length) slots.pop();
     plants.forEach(({ look, tall }, i) => {
       let slot = slots[i];
@@ -105,6 +109,7 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
     it.garden.flowers.splice(0, it.garden.flowers.length, ...slots.map((s) => s.flower));
     shown = true;
     stir();
+    for (const next of asked.splice(0)) next();
   };
   const made = craft(canvas, 62, { begin: () => { ready = true; grow(); }, step, place, failed, still });
   if (!made) return null;
@@ -174,6 +179,10 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
       stir();
     },
     focus(group) { slots[at]?.flower.focus(group); if (shown) stir(); },
+    picture(across, down, view, give) {
+      if (!shown) return void asked.push(() => this.picture(across, down, view, give));
+      give(it.portrait(planted[at]!.look, across, down, view));
+    },
     stop(keep) { events.abort(); it.stop(keep); },
   };
 }
