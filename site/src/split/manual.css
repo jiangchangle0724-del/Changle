@@ -59,6 +59,7 @@
   counter-increment: quick;
 }
 .split-manual-quick button {
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--space-2);
@@ -130,11 +131,24 @@
   line-height: var(--leading);
   text-wrap: balance;
 }
-.split-manual-step-words::before {
-  content: counter(quick) " ";
-  color: var(--type-tool);
-  font-family: var(--font-display);
-  font-weight: 800;
+.split-manual-step-words > span {
+  display: inline-block;
+}
+/* (its number, on the corner of the picture) */
+.split-manual-quick button::before {
+  content: counter(quick);
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-6) - var(--space-1));
+  height: calc(var(--space-6) - var(--space-1));
+  border-radius: var(--r-pill);
+  color: var(--color-on-accent);
+  background: var(--type-tool);
+  font: 800 var(--text-xs) / 1 var(--font-display);
 }
 
 /* what one wants to do, a chip each: they stay at the top while the page goes by under them */

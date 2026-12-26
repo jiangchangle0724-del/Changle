@@ -73,7 +73,7 @@ const ART = "/art/split-manual/";
 /** How wide a few words are, in half characters. */
 const wide = (s: string) => [...s].reduce((n, c) => n + (c > "\u2e80" ? 2 : 1), 0);
 /** What is on a button, in the pieces a line may end between: all of it stays together, and a long one breaks after its comma or between its words. (A browser left to itself ends a line after the first quotation mark.) */
-const pieces = (s: string) => (wide(s) > 22 ? (s.match(/[^，\s]+，?|\s+/g) ?? [s]) : [s]);
+const pieces = (s: string) => (wide(s) > 24 ? (s.match(/[^，\s]+，?|\s+/g) ?? [s]) : [s]);
 /** A line of it: what is on a button stands out. */
 function Said({ text }: { text: string }) {
   return (
@@ -373,7 +373,8 @@ export function Manual({ onBack }: { onBack: () => void }) {
             <li key={id}>
               <button type="button" onClick={() => show(id)}>
                 <Little step={i} lang={lang} />
-                <span className="split-manual-step-words">{l(LEAD.steps[i])}</span>
+                {/* (a line ends between its two halves: 谁付了， / 记一笔) */}
+                <span className="split-manual-step-words">{lang === "zh" ? LEAD.steps[i].zh.match(/[^，]+，?/g)!.map((x) => <span key={x}>{x}</span>) : LEAD.steps[i].en}</span>
               </button>
             </li>
           ))}
