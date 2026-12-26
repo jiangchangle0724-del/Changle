@@ -1,8 +1,7 @@
-import { Crown, RotateCcw, Shuffle } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
-import { GameToy } from "../../games/GameToy";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -14,6 +13,8 @@ import { haptic, sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { allow, call, CALL_MS, cover, covers, dealWords, flip, foul, newTable, other, PICK_MS, split, stop, TEAMS, timeUp, troubleWith, waiting, type Table, type Team, type WordLang } from "../../shared/passphrase/rules";
 import { usePenaltyText, useStore } from "../../store";
+import { standers, Stands, Teaming } from "../stand/Stand";
+import { Agents, Pair } from "./Agents";
 import { Board, flipSound, Killer, useArt } from "./Board";
 import { HoldKey } from "./HoldKey";
 import { Clue, Clues, Count, Score, ShareTable, SureButton } from "./Parts";
@@ -80,6 +81,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const later = (ms: number, f: () => void) => after.current.push(window.setTimeout(f, ms));
 
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "";
+  const tonight = standers(players);
   const coop = together ?? (players.length > 0 && players.length < 4);
   const captain = (team: Team) => (table?.coop ? "" : teams ? nameOf(teams[team][0]) : "");
   const paying = (team: Team) => {
@@ -224,45 +226,28 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           </button>
         }
       >
-        <GameToy id="passphrase">{coop ? (zh ? "选一个队长，坐到大家对面" : "Pick a captain. They sit across from the rest") : zh ? "分红蓝两队，两个队长坐到手机同一边" : "A red team and a blue. The two captains sit on the same side"}</GameToy>
-        {!coop && teams && (
-          <div className="psp-teams">
-            {TEAMS.map((team) => (
-              <section key={team} data-team={team}>
-                <h3>{teamName(team, zh)}</h3>
-                <ul>
-                  {teams[team].map((id, i) => (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        aria-pressed={i === 0}
-                        aria-label={i === 0 ? (zh ? `${nameOf(id)}，队长` : `${nameOf(id)}, captain`) : zh ? `让 ${nameOf(id)} 当队长` : `Make ${nameOf(id)} the captain`}
-                        onClick={() => {
-                          sfx.tap();
-                          setTeams({ ...teams, [team]: [id, ...teams[team].filter((x) => x !== id)] });
-                        }}
-                      >
-                        {i === 0 && <Crown size={16} aria-hidden="true" />}
-                        {nameOf(id)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-            <button
-              type="button"
-              className="psp-quiet"
-              onClick={() => {
-                sfx.shuffle();
-                haptic(10);
-                setTeams(split(shuffle(players).map((p) => p.id)));
-              }}
-            >
-              <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the teams"}
-            </button>
-          </div>
-        )}
+        <div className="stand-lobby">
+          <p className="stand-line">{coop ? (zh ? "选一个队长，坐到大家对面" : "Pick a captain. They sit across from the rest") : zh ? "分红蓝两队，两个队长坐到手机同一边" : "A red team and a blue. The two captains sit on the same side"}</p>
+          <Stands hero={<Pair />}>
+            {!coop &&
+              teams &&
+              TEAMS.map((team) => (
+                <Agents
+                  key={team}
+                  team={team}
+                  people={teams[team].flatMap((id) => tonight.find((p) => p.id === id) ?? [])}
+                  captain={teams[team][0]}
+                  zh={zh}
+                  label={(p) => (p.id === teams[team][0] ? undefined : zh ? `让 ${p.name} 当队长` : `Make ${p.name} the captain`)}
+                  onPerson={(id) => {
+                    sfx.tap();
+                    setTeams({ ...teams, [team]: [id, ...teams[team].filter((x) => x !== id)] });
+                  }}
+                />
+              ))}
+          </Stands>
+          {!coop && teams && <Teaming zh={zh} says={zh ? "点谁，谁当队长" : "Tap somebody to make them captain"} onMix={() => (haptic(10), setTeams(split(shuffle(players).map((p) => p.id))))} />}
+        </div>
       </GameShell>
     );
 

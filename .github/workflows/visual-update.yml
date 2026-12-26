@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   update:
-    if: github.event.label.name == 'update-screenshots' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'update-screenshots' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

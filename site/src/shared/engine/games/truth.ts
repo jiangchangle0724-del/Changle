@@ -1,9 +1,10 @@
 import { heatFor, LIMITS, limitsOf, promptText, type Heat, type Limit } from "../../../data/truthDare";
-import { cardAt, dealsNow, deckSizes, grown, placesOf, woven, type CardKind as Kind } from "../../../data/truthFestive";
+import { cardAt, dealsNow, deckSizes, freshest, grown, placesOf, type CardKind as Kind } from "../../../data/truthFestive";
 import { fromOf } from "../../../data/truthWorld";
 import { TRUTH_FLIP_MS, type TruthTally, type TruthView } from "../../protocol";
 import { seasonOf } from "../../season";
 import { headStart } from "../../truthFair";
+import { packMet, unpackMet, type Met } from "../../truthMet";
 import { clean, intIn, num, type Api, type GameDef } from "../api";
 
 /** A card the table wrote, dropped in anonymously; dealt before the built-in ones. */
@@ -53,14 +54,24 @@ type S = {
   tally: Record<string, TruthTally>;
   /** the countries its cards have come from so far, by flag */
   been: string[];
+  /** the cards each phone here has met, on any evening (shared/truthMet.ts): the ones nobody knows are dealt first */
+  met: Record<string, Met>;
   /** before decks by kind (a room started earlier): the current heat's truths and dares */
   tDeck?: number[];
   dDeck?: number[];
 };
 
+const KINDS: Kind[] = ["truth", "dare", "secret"];
+
+/** These cards, the ones the fewest here have met on top. */
+function forThem(met: S["met"], kind: Kind, pile: number[], api: Api) {
+  const lists = api.ids().flatMap((id) => (met[id]?.[kind] ? [unpackMet(met[id][kind])] : []));
+  return freshest(kind, pile, (at) => lists.reduce((n, l) => n + Number(l.has(at)), 0));
+}
+
 /** Mild deals only the mild cards, spicy only the spicy ones; a feast's and the world's are spread among them. */
-function deckFor(kind: Kind, heat: number, api: Api) {
-  return woven(api.shuffle(placesOf(kind, heat as Heat, seasonOf(api.now))), (i) => cardAt(kind, i));
+function deckFor(met: S["met"], kind: Kind, heat: number, api: Api) {
+  return forThem(met, kind, api.shuffle(placesOf(kind, heat as Heat, seasonOf(api.now))), api);
 }
 
 /** Everyone here now, level with the others (truthFair): again whenever somebody comes, goes or comes back. */
@@ -87,6 +98,7 @@ function fill(s: S, api: Api) {
   s.limits ??= {};
   s.tally ??= {};
   s.been ??= [];
+  s.met ??= {};
   if (!s.decks) {
     s.decks = {};
     if (s.tDeck) s.decks[`truth${s.heat}`] = s.tDeck;
@@ -143,7 +155,8 @@ function deal(s: S, kind: Kind, to: string, api: Api) {
   const tonight = seasonOf(api.now);
   const take = (heat: number, fresh: boolean, any = false) => {
     const key = `${kind}${heat}`;
-    if (fresh || !s.decks[key]) s.decks[key] = deckFor(kind, heat, api);
+    // (all of a pile has come up tonight: whoever knew them before, now everybody does)
+    if (fresh || !s.decks[key]) s.decks[key] = deckFor(s.decks[key] ? {} : s.met, kind, heat, api);
     const deck = s.decks[key];
     for (let at = deck.length - 1; at >= 0; at--) {
       const card = cardAt(kind, deck[at]);
@@ -173,7 +186,7 @@ export const truth: GameDef<S> = {
       prompt: null,
       own: null,
       rand: false,
-      decks: { truth1: deckFor("truth", 1, api), dare1: deckFor("dare", 1, api) },
+      decks: { truth1: deckFor({}, "truth", 1, api), dare1: deckFor({}, "dare", 1, api) },
       sizes: deckSizes(),
       picked: {},
       head: Object.fromEntries(api.ids().map((id) => [id, 0])),
@@ -186,6 +199,7 @@ export const truth: GameDef<S> = {
       limits: {},
       tally: {},
       been: [],
+      met: {},
     };
   },
   act(s, pid, g, api) {
@@ -286,8 +300,16 @@ export const truth: GameDef<S> = {
         if (!host) return;
         s.heat = g.heat === 3 ? 3 : g.heat === 2 ? 2 : 1;
         // (a pile they had been at already goes on where it was: nothing comes up twice)
-        s.decks[`truth${s.heat}`] ??= deckFor("truth", s.heat, api);
-        s.decks[`dare${s.heat}`] ??= deckFor("dare", s.heat, api);
+        s.decks[`truth${s.heat}`] ??= deckFor(s.met, "truth", s.heat, api);
+        s.decks[`dare${s.heat}`] ??= deckFor(s.met, "dare", s.heat, api);
+        return;
+      }
+      case "met": {
+        // a phone says which cards it has met: what's left of every pile is dealt with that in mind
+        const list = g.list && typeof g.list === "object" ? (g.list as Record<string, unknown>) : {};
+        s.met[pid] = Object.fromEntries(KINDS.map((k) => [k, packMet(unpackMet(list[k]))])) as Met;
+        for (const [key, pile] of Object.entries(s.decks)) s.decks[key] = forThem(s.met, key.slice(0, -1) as Kind, pile, api);
+        api.quiet(true);
         return;
       }
       case "end": {
@@ -331,6 +353,7 @@ export const truth: GameDef<S> = {
   },
   leave(s, pid, api) {
     fill(s, api);
+    delete s.met[pid];
     level(s, api);
     if (s.spinner === pid) s.spinner = api.ids()[0] ?? "";
     if (s.chosen === pid) backToSpin(s, s.spinner);
@@ -358,6 +381,7 @@ export const truth: GameDef<S> = {
       own: s.own !== null,
       ...(p?.season && !unheard ? { season: p.season } : {}),
       ...(p?.from && !unheard ? { from: fromOf(p, api.customPenalty) } : {}),
+      ...(p && s.prompt !== null && !unheard ? { card: s.prompt } : {}),
       slips: {
         truth: s.slips.filter((x) => x.k === "truth").length,
         dare: s.slips.filter((x) => x.k === "dare").length,

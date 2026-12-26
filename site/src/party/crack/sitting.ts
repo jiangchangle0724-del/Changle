@@ -2,9 +2,11 @@
  * Whoever sits in front of the camera, from the moment they are in the picture to the one that goes: who is who, their
  * faces at rest, and a meter each. No camera and no page in here: it is fed looks (cam.ts), and tests feed it too.
  */
-import { calibration, hiding, laughJudge, seated, sitters, type Base, type Crack, type Face, type Hiding } from "./judge";
+import { calibration, grinning, hiding, laughJudge, seated, sitters, type Base, type Crack, type Face, type Hiding } from "./judge";
 
 export const CALM_MS = 3000;
+/** laughing this long while it learns, all told: then that is the face it learns (nobody waits for ever; at a table, the others are asked long before) */
+export const GRIN_MS = 15_000;
 type Seat = { face: Face | null; level: number; hiding: Hiding };
 
 export class Sitting {
@@ -16,6 +18,8 @@ export class Sitting {
   mode: "look" | "calm" | "ready" | "judge" | "still" = "look";
   /** how much of the three seconds is done, 0 to 1 */
   calm = 0;
+  /** somebody is laughing in those three seconds: they wait for it to pass */
+  laughing = false;
   onReady: (() => void) | null = null;
   onCrack: ((i: number, c: Crack) => void) | null = null;
 
@@ -24,6 +28,7 @@ export class Sitting {
   private judges: ReturnType<typeof laughJudge>[] = [];
   private bases: (Base | null)[] = [];
   private calmFor = 0;
+  private grinFor = 0;
   private last = 0;
   private armed = false;
 
@@ -37,14 +42,14 @@ export class Sitting {
   /** just watching the chairs */
   look() {
     this.mode = "look";
-    this.armed = false;
+    this.armed = this.laughing = false;
     for (const h of this.heads.current) Object.assign(h, { level: 0, hiding: null });
   }
   /** Straight faces, please: three seconds with everyone in the picture. */
   learn() {
     this.mode = "calm";
-    this.armed = false;
-    this.calmFor = this.calm = 0;
+    this.armed = this.laughing = false;
+    this.calmFor = this.calm = this.grinFor = 0;
     this.calib = Array.from({ length: this.n }, calibration);
     this.judges = [];
     for (const h of this.heads.current) Object.assign(h, { level: 0, hiding: null });
@@ -70,7 +75,8 @@ export class Sitting {
   }
 
   feed(faces: Face[], t: number) {
-    const dt = this.last ? Math.min(200, t - this.last) : 0;
+    // (an old phone that looks twice a second learns a face in eight looks; more than that between two is a gap)
+    const dt = this.last ? Math.min(400, t - this.last) : 0;
     this.last = t;
     const heads = this.heads.current;
     if (this.mode === "still") return;
@@ -96,7 +102,13 @@ export class Sitting {
     if (this.mode === "calm") {
       // (nobody they know in the picture: whoever sits down now is it)
       if (mine.every((f) => !f)) this.spots = [];
+      this.laughing = false;
       if (!this.seen) return;
+      // (somebody who grins through it couldn't be caught laughing afterwards)
+      const grin = this.grinFor < GRIN_MS ? mine.map((f) => grinning(f!)) : [];
+      this.laughing = grin.includes(true);
+      heads.forEach((h, i) => (h.hiding = grin[i] ? "grin" : null));
+      if (this.laughing) return void (this.grinFor += dt);
       mine.forEach((f, i) => this.calib[i].feed(f));
       this.calmFor += dt;
       this.calm = Math.min(1, this.calmFor / CALM_MS);

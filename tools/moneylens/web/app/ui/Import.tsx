@@ -12,6 +12,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
+import { spentPetals } from "../../../src/app/bloom";
 import { currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
 import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
 import { sameLayout } from "../../../src/app/layouts";
@@ -37,7 +38,7 @@ import { InboxPanel } from "./Inbox";
 import { dayText } from "./meters";
 import { Many } from "./Many";
 import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
-import { SavedFlower } from "./SavedFlower";
+import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, readPictures, type Went } from "./pictures";
 import { readWhole, type Whole } from "./reading";
@@ -727,7 +728,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             {kept && <SavedMark />}
             <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
             {kept && step.filled > 0 && step.added === 0 ? <p class="lead">{t("savedFilled", { n: step.filled })}</p> : kept && <p class="lead">{t(step.skipped === 0 ? (step.statements > 1 ? "savedManyNew" : "savedNew") : step.statements > 1 ? "savedMany" : "saved", { n: step.statements, added: step.added, skipped: step.skipped })}{step.filled > 0 && <> {t("savedFilledToo", { n: step.filled })}</>}</p>}
-            {spent.length > 0 && <SavedFlower spent={spent} />}
+            {spent.length > 0 && <LoneFlower class="saved-flower" petals={spentPetals(spent)} />}
           </div>
           {kept && shown.length > 0 && (
             <section class="panel saved-came" aria-labelledby="saved-came">

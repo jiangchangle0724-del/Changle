@@ -4,7 +4,7 @@
  * Everything is scheduled on the audio clock, and grooves can start on a shared wall-clock moment
  * so every phone at an online table lands on the same beat.
  */
-import { skinOf, type Skin } from "../shared/season";
+import { skinOf } from "../shared/season";
 import { onAir } from "./onAir";
 import { bus, clap, clave, crash, ctxTimeAt, hat, kick, midiHz, note, onAudioReset, shaker, snare, tom, burst, type Bus, type Inst } from "./audio/engine";
 
@@ -283,9 +283,10 @@ const loadStation = () => (station ??= import("./station"));
 /**
  * What a season plays in the station's place, for as long as the site wears its skin (shared/season.ts): then it is the
  * music everywhere, on the TV, on a phone mirrored to one, on every phone, and under a show's own quiet stretches
- * (`seasonBed`). A skin without its songs here doesn't build, and tests/visual/season-sound.spec.ts listens to each.
+ * (`seasonBed`). A skin without its songs (feasts.ts, `FEASTS`) doesn't build, and tests/visual/season-sound.spec.ts
+ * listens to each.
  */
-const SEASON_SONGS: Record<Skin, () => Promise<typeof import("./carols")>> = { xmas: () => import("./carols") };
+const seasonSongs = () => import("./feasts");
 
 type SetPlayer = { stop: (fade?: number) => void };
 let background: SetPlayer | null = null;
@@ -301,8 +302,8 @@ let retry = 0;
 const unwanted = () => !!background || !wants.size || (holds > 0 && !beds);
 /** the set's level on the music bus: these songs are busier than the lofi loop (0.4 x 0.8) was */
 const SET_VOLUME = 0.42;
-/** ...and the carols', which are recordings, mixed and mastered: as loud to the ear (scripts/xmas_songs/README.md) */
-const CAROL_VOLUME = 0.46;
+/** ...and a feast's songs', which are recordings, mixed and mastered: as loud to the ear (scripts/feast_songs/README.md) */
+const FEAST_VOLUME = 0.46;
 
 /** The last half bar before a drop or the next song: the drums give way to a snare roll. */
 function roll(b: Bus, i: number, t: number, dest: AudioNode) {
@@ -448,7 +449,7 @@ function resume() {
     .then((st) => st.ready().then(() => st))
     .then(async (st) => {
       const skin = skinOf(st.serverNow());
-      const songs = skin && (await SEASON_SONGS[skin]().catch(() => null));
+      const songs = skin && (await seasonSongs().catch(() => null));
       if (unwanted()) return;
       const b = bus();
       // in a season it's its own songs or nothing: a screen that can't have them yet and plays the everyday station
@@ -456,9 +457,9 @@ function resume() {
       if (!skin) background = playStation(st);
       else if (!songs) miss = true;
       else if (b)
-        background = songs.playCarols(
+        background = songs.playFeast(
           b,
-          CAROL_VOLUME,
+          FEAST_VOLUME,
           () => {
             background = null;
             resume();

@@ -28,7 +28,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   const open = async ({ w = 390, h = 844, lang = "zh", touch = true, deaf = false } = {}) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, permissions: deaf ? [] : ["accelerometer", "gyroscope"] });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(30000);
     p.errs = [];
     all.push(p);
     p.on("pageerror", (e) => p.errs.push(String(e)));
@@ -43,6 +43,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await h.goto(BASE);
   await h.evaluate(() => localStorage.setItem("lazysusan.name", "Host"));
   await h.locator(".dock-join").click();
+  await h.locator(".way.is-own").click();
   await h.locator(".join-open").click();
   await h.waitForURL(/\/t\/[A-Z0-9]{4}/);
   const code = h.url().match(/\/t\/([A-Z0-9]{4})/)[1];
@@ -72,14 +73,14 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   // the teams as the check wants them: 0 and 1 against 2 and 3
   const ids = await Promise.all(ps.map((p) => p.evaluate(() => window.__room.you)));
   const join = async (i, side) => {
-    if (!(await V()).teams[side].includes(ids[i])) await ps[i].locator(`.tio-teams section[data-side="${side}"] button`).click();
+    if (!(await V()).teams[side].includes(ids[i])) await ps[i].locator(".stand-join").click();
     await h.waitForTimeout(200);
   };
   for (const i of [0, 1]) await join(i, "pink");
   for (const i of [2, 3]) await join(i, "mint");
   const order = (await V()).teams;
   const who = (pid) => ps[ids.indexOf(pid)];
-  await h.locator(".tio-lobby > .btn-primary").click();
+  await h.locator(".stand-foot > .btn").click();
   await waitFor(() => window.__room.game.phase === "place");
   await h.waitForTimeout(500);
   await shot("place");

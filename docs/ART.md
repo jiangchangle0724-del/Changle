@@ -28,6 +28,11 @@
   `body-*` `arm-*`，暴怒背后的火 `feel-flames`，冻住头上的冰 `feel-ice`；冒出来的气、眼泪、心、金币、闪电、雪花、星星、小灵魂在 `feel/`。变色的团子在真心话大冒险里要自己的三个姿势
   （`truth.py rage`…，`truth/rage-rest`），在谁是卧底里要自己的手（`undercover.py felt`，`undercover/v1/arm/rage`）。
   联机桌中间的桌号牌是 `table/sign`。分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
+- `stand/`：队伍站的圆台和他们身上的东西（`site/scripts/art/stand.py`，2026-12-26）。`round` 是一圈灯泡的圆台，`round-top` 是台面的白色遮罩，网页给它套上队伍的颜色。
+  其余的和 `guest/` 同一个机位、同样 360 见方，叠上去就是戴着：`glass` `glass-over`（顶着的水杯、翻掉的）、`bowl` `bowl-over` `bowl-gold`（汤碗、扣在头上的、金的）、
+  `bomb`（引线炸弹）、`bang`（炸开的一团，垫在人后面）、`camera`（举着的手机，配 `wave`）、`hat-red` `hat-blue` `cap-red` `cap-blue`（特工帽，队长的带墨镜）、
+  三张脸 `face-stone` `face-hold` `face-burst`。网页里是 `<Stand>`（`site/src/party/stand/`）：几个人都站得下，后排从前排的空里露脸，名字不互相盖。
+  加一样东西：`stand.py` 里画、`Stand.tsx` 的 `Wear` 加名字。追着镜头跑的六十个动作是网页现画的身体，头是玩家自己的（`party/shot/Poser.tsx`）。
 - `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
@@ -53,6 +58,17 @@
   大屏的包厢 `room` `room-dusk` `room-day`（还是 `tv_room.py` 那间，红丝绒卡座、窗边一棵树、沿着卡座挂的枝条；桌子的位置没动，网页那边不用改）。
   `jar/`（许愿罐过圣诞：同一张墨绿转桌，罐口一条红丝绒蝴蝶结，盖子是薄荷糖，桌上一根拐杖糖；`scene` `front` `pile` 三张跟 `v1/jar/` 的一一对上，星星照样落在里面）。
   `python xmas.py table snow` 画这几张，`python xmas.py jar` 画罐子，小样加 `--draft`。
+- `art/newyear/v1/`：新年皮肤（`site/scripts/art/newyear.py`），12 月 30 日到 1 月 20 日由 `site/src/styles/newyear.css` 换上。跟圣诞的一张对一张，画框一样大，
+  所以样式共用（`skin.css`）：`table`（墨蓝漆、香槟金边、底下一圈气球的转桌）、`inlay.svg`（一面停在零点前两分钟的钟，菜和菜之间是烟花）、`garland` 和
+  `lights-a` `lights-b`（气球、金星、箔条）、`confetti`（落在按钮上沿的彩纸）、`dock`（「入座」的金色镜面球）、`ball-silver` `ball-gold`（大屏窗前的镜面球）、
+  `digit/0`…`digit/9`（铝箔气球数字：年份是网页自己拼的，明年不用重画）、`room` `room-dusk` `room-day`（宝蓝丝绒卡座、窗边一座立钟、沿着卡座的气球）、`jar/`（许愿罐，旁边两杯香槟）。
+- `art/cny/v1/`：春节皮肤（`site/scripts/art/spring.py`；`cny.py` 画的是 /cny 那条街），1 月 21 日到元宵节由 `site/src/styles/cny.css` 换上。跟前两套一张对一张：
+  `table`（红漆、金边、底下一圈橘子、梅花、小灯笼和元宝的转桌）、`inlay.svg`（金纸剪的：回纹、七条鲤鱼、菜和菜之间一枝梅花，剪掉的地方透出红漆）、`garland` 和
+  `lights-a` `lights-b`（开花的梅枝、灯笼、鞭炮；亮着的灯笼轮着暗下去）、`petals`（落在按钮上沿的花瓣）、`drift`（六片飘着的花瓣）、`hat`（站名戴的瓜皮帽）、
+  `dock`（「入座」的灯笼）、`fu`（每天第一次打开落下来、倒过来的福字）、`word/`（大屏窗前的新、春、快、乐）、`lantern-fu` `lantern-chun`（窗前的灯笼）、
+  `room` `room-dusk` `room-day`（红丝绒卡座、窗边一棵金桔树和一瓶梅花、卡座两头的鞭炮）、`jar/`（许愿罐，罐口挂着小福字，旁边红包、橘子、元宝）。
+  没有画生肖，每年都能用（羊角是主人团子自己长的：`online/table/season.ts`）。毛笔字是马善政体（Ma Shan Zheng，OFL），重画之前先做出 `out/ma-shan-zheng.ttf`：
+  `npm pack @fontsource/ma-shan-zheng`，用 fontTools 把里面有「福春吉新快乐」这几个字的几份 `woff2` 合成一份 TTF。桌上的金纸进许愿罐那张画要 `pip install cairosvg`。
 - `start/`：开局的四张图（`site/scripts/art/start.py`，网页里 `home/Ways.tsx`、`online/StartSheet.tsx`）：`one` 三个团子围着一部手机，`own` 同样三个团子一人一部，
   `cast` 横着的手机和电视上是同一张画面，`web` 电视开着 changle.ca/tv、一部手机对着它的码。前两张人和位置一样，只差手机，两种玩法一眼看得出。
 - `party/`：庆祝的六个地方（`site/scripts/art/parties.py`，网页里 `online/fire/says.ts` 的 `PLACES`）：`birthday` 生日房间、`toast` 酒吧、
@@ -99,7 +115,7 @@
   端稳了的三张也一样（`scripts/art/spill_how.py`）；它的碗、金碗、团子和洒掉的那一碗在 `spill/`（`scripts/art/spill.py`）。
   追着镜头跑的三张也一样（`scripts/art/shot_how.py`）；追镜头的和没入镜的团子在 `shot/`（`scripts/art/shot.py`）。
   接得上的三张也一样（`scripts/art/saynext_how.py`）；拿着引线话筒的和炸过的团子在 `saynext/`（`scripts/art/saynext.py`）。
-  顶住了的三张也一样（`scripts/art/topoff_how.py`）；顶着水杯的、躺着的和摔了杯子的团子在 `topoff/`（`scripts/art/topoff.py`）。
+  顶住了的三张也一样（`scripts/art/topoff_how.py`）；顶着水杯的、躺着的和摔了杯子的团子，还有装水的玻璃桶 `tub`（水是网页画在它后面的，`party/topoff/Tubs.tsx`）在 `topoff/`（`scripts/art/topoff.py`）。
   憋住别笑的三张也一样（`scripts/art/crack_how.py`）；它的几种脸、石头脸和立着的手机在 `crack/`（`scripts/art/crack.py`）。
   神回复的三张是它自己的两个演员和舞台摆的（`scripts/art/punchline_how.py`，十秒，2026-12-22）。
   到此一游、神回复、七八九、打碟的分享图是 `scripts/art/link_pictures.py` 摆的（各自的桌子、演员、骰子、唱机，一分钟，2026-12-22）。微信只露正中间一块方的，名字和主角都要在里面。

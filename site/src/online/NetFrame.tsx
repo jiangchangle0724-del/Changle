@@ -126,7 +126,12 @@ export function NetFrame({
             {/* each phone's own language, in reach mid-game (Steve 2026-11-23) */}
             <LangSwitch lang={lang} onSwitch={() => setLang(lang === "zh" ? "en" : "zh")} />
           </div>
-          <div className="topbar-title">{center ?? (title && <BiTitle name={title} size="sm" />)}</div>
+          {/* (the page's heading, for whoever listens to it: a game on one phone has the same, games/GameHeader.tsx. Where the
+              middle is empty or says something else, it's only heard) */}
+          <div className="topbar-title" {...(!center && title && { role: "heading", "aria-level": 1 })}>
+            {(center || !title) && <h1 className="ui-visually-hidden">{title?.[lang] ?? `${ui("thisTable")} ${room?.code ?? ""}`}</h1>}
+            {center ?? (title && <BiTitle name={title} size="sm" />)}
+          </div>
           <div className="topbar-side topbar-right">
             {tv && (
               <button className={`icon-btn cast-btn ${room?.screens || room?.seats.some((s) => s.watch) ? "is-on" : ""}`} onPointerDown={() => warmTv(lang)} onClick={() => setTvOpen(true)} aria-label={lang === "zh" ? "投到电视" : "Put it on a TV"}>

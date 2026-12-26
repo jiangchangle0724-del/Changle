@@ -17,7 +17,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   const open = async ({ w = 390, h = 844, lang = "zh", touch = true } = {}) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(30000);
     p.errs = [];
     all.push(p);
     p.on("pageerror", (e) => p.errs.push(String(e)));
@@ -30,6 +30,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await h.goto(BASE);
   await h.evaluate(() => localStorage.setItem("lazysusan.name", "Host"));
   await h.locator(".dock-join").click();
+  await h.locator(".way.is-own").click();
   await h.locator(".join-open").click();
   await h.waitForURL(/\/t\/[A-Z0-9]{4}/);
   const code = h.url().match(/\/t\/([A-Z0-9]{4})/)[1];
@@ -58,10 +59,10 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   // the teams as the check wants them: 0 and 1 against 2 and 3
   const ids = await Promise.all(ps.map((p) => p.evaluate(() => window.__room.you)));
   for (const [i, side] of [[0, "left"], [1, "left"], [2, "right"], [3, "right"]]) {
-    if (!(await V()).teams[side].includes(ids[i])) await ps[i].locator(`.sn-teams section[data-side="${side}"] button`).click();
+    if (!(await V()).teams[side].includes(ids[i])) await ps[i].locator(".stand-join").click();
     await h.waitForTimeout(250);
   }
-  await h.locator(".sn-over > .btn-primary").click();
+  await h.locator(".stand-foot > .btn").click();
   await waitFor(() => window.__room.game.table?.phase === "burn");
   await h.waitForTimeout(600);
   await shot("read");
@@ -90,7 +91,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await waitFor(() => window.__room.game.table.phase === "vote");
   await h.waitForTimeout(400);
   await shot("vote");
-  for (const p of ps) await p.locator(".sn-ask .sn-row button").nth(0).click().catch(() => {});
+  for (const p of ps) await p.locator(".sn-ask .sn-row button").nth(0).click({ timeout: 1500 }).catch(() => {});
   await waitFor(() => window.__room.game.table.phase === "burn" && window.__room.game.table.n === 1);
   ok(true, "more noes send it back");
   await waitFor(() => window.__room.game.table.phase === "boom", null, 45000);

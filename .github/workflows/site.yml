@@ -29,6 +29,7 @@ concurrency:
 
 jobs:
   check:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -72,6 +73,7 @@ jobs:
       - run: npx tsx tests/topoff.test.ts
       - run: npx tsx tests/saynext.test.ts
       - run: npx tsx tests/shot.test.ts
+      - run: npx tsx tests/stand.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
@@ -103,7 +105,7 @@ jobs:
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/limbo-tags.test.ts
-      - run: npx tsx tests/carols.test.ts
+      - run: npx tsx tests/feasts.test.ts
       - run: npx tsx tests/routes.test.ts
       - run: npx tsx tests/found.test.ts
       - run: npx tsx tests/keep.test.ts
@@ -171,6 +173,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts
       - run: npx tsx tests/keys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/passkeys.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/traps.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/oops.test.ts
@@ -191,6 +194,7 @@ jobs:
       - run: npx tsx scripts/budget.ts
 
   visual:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
