@@ -7,9 +7,9 @@
  */
 import { itemPortions, soundItems } from "./items";
 import { isAmount, isRate } from "./money";
-import { settle, settleThrough } from "./settle";
+import { bend, settle, settleThrough, type Move } from "./settle";
 import { isShares, oddUnits, portions, weightsOf } from "./split";
-import type { Expense, Ledger, Transfer } from "./types";
+import type { Entry, Expense, Ledger, Transfer } from "./types";
 
 /** The most people one ledger holds. */
 export const MAX_MEMBERS = 30;
@@ -81,8 +81,12 @@ export const expensesOf = (l: Ledger): Expense[] => {
   return l.entries.filter((e): e is Expense => e.kind === "expense" && kept(e) && !problem(e, roster));
 };
 
-/** What was bought here: the expenses that count, but for what was brought from another ledger (it was spent there). */
-export const boughtOf = (l: Ledger): Expense[] => expensesOf(l).filter((e) => !e.carried);
+/** What was bought here: the expenses that count, but for what was brought from another ledger (it was spent there), and what two people changed between them (types.ts, offset). */
+export const boughtOf = (l: Ledger): Expense[] => expensesOf(l).filter((e) => !e.carried && !e.offset);
+
+/** An amount changed between two people (types.ts, offset): one gets it, one other makes it up, and nothing else is said of it. */
+export const soundOffset = (e: Pick<Expense, "payer" | "split"> & Partial<Expense>) =>
+  e.split.how === "equal" && e.split.among.length === 1 && e.split.among[0] !== e.payer && !e.payers && !e.paidIn && !e.refund && !e.items && !e.carried && !e.tip && !e.tax;
 
 /** The transfers that count: not taken out, and sound. */
 export const transfersOf = (l: Ledger): Transfer[] => {
@@ -116,11 +120,16 @@ export function nextRot(l: Ledger): number {
   return n;
 }
 
-function netsOf(l: Ledger, withTransfers: boolean): number[] {
+/** Who makes up an amount changed between two people, and who it goes to. */
+export const offsetEnds = (e: Pick<Expense, "payer" | "split">) => ({ from: e.split.how === "equal" ? e.split.among[0] : e.payer, to: e.payer });
+
+/** `but`: expenses left out of it */
+function netsOf(l: Ledger, withTransfers: boolean, but: Expense[] = []): number[] {
   const roster = rosterOf(l);
   const at = new Map(roster.map((id, i) => [id, i]));
   const nets = roster.map(() => 0);
   for (const e of expensesOf(l)) {
+    if (but.includes(e)) continue;
     // (a refund the other way round: whoever got it holds everyone's part of it)
     const way = e.refund ? -1 : 1;
     for (const [id, n] of Object.entries(paidBy(e))) nets[at.get(id)!] += way * n;
@@ -151,26 +160,57 @@ export function balances(l: Ledger): Record<string, number> {
 export function sinceSquare(l: Ledger): Transfer[] {
   const made = transfersOf(l);
   if (!made.length) return [];
-  const nets = new Map(rosterOf(l).map((id) => [id, 0]));
-  const add = (id: string, n: number) => nets.set(id, nets.get(id)! + n);
+  const nets = standing(l);
   const all = [...expensesOf(l), ...made].sort((a, b) => a.at - b.at);
   let from = 0;
   all.slice(0, -1).forEach((e, i) => {
-    if (e.kind === "transfer") {
-      add(e.from, e.amount);
-      add(e.to, -e.amount);
-    } else {
-      const way = e.refund ? -1 : 1;
-      for (const [id, n] of Object.entries(paidBy(e))) add(id, way * n);
-      for (const [id, part] of Object.entries(portionsOf(e, l))) add(id, -way * part);
-    }
-    if ([...nets.values()].every((n) => n === 0)) from = i + 1;
+    nets.add(e);
+    if (nets.square()) from = i + 1;
   });
   return all.slice(from).filter((e): e is Transfer => e.kind === "transfer");
 }
 
-/** One line of the plan to settle up; `paid` is the id of the transfer that did it, once it is done, and `late` the interest paid with it (late.ts). */
-export type Step = { from: string; to: string; amount: number; paid?: string; late?: number };
+/** Where everyone stands, one entry after another. */
+function standing(l: Ledger) {
+  const nets = new Map(rosterOf(l).map((id) => [id, 0]));
+  const add = (id: string, n: number) => nets.set(id, nets.get(id)! + n);
+  return {
+    of: (id: string) => nets.get(id)!,
+    square: () => [...nets.values()].every((n) => n === 0),
+    add(e: Expense | Transfer) {
+      if (e.kind === "transfer") {
+        add(e.from, e.amount);
+        add(e.to, -e.amount);
+        return;
+      }
+      const way = e.refund ? -1 : 1;
+      for (const [id, n] of Object.entries(paidBy(e))) add(id, way * n);
+      for (const [id, part] of Object.entries(portionsOf(e, l))) add(id, -way * part);
+    },
+  };
+}
+
+/** The amounts changed between two people (types.ts, offset) that still tell in what is owed now, oldest first: not one that either of the two has squared up since. */
+export function openOffsets(l: Ledger): Expense[] {
+  if (!l.entries.some((e) => e.kind === "expense" && e.offset)) return [];
+  const count = new Set<Entry>([...expensesOf(l), ...transfersOf(l)]);
+  const nets = standing(l);
+  let open: Expense[] = [];
+  for (const e of l.entries) {
+    if (!count.has(e)) continue;
+    nets.add(e);
+    if (e.kind === "expense" && e.offset) open.push(e);
+    open = open.filter((o) => Object.values(offsetEnds(o)).every((id) => nets.of(id) !== 0));
+  }
+  return open;
+}
+
+/**
+ * One line of the plan to settle up; `paid` is the id of the transfer that did it, once it is done, and `late` the
+ * interest paid with it (late.ts). `changed`: what 改金额 did to it, oldest first: which entry, and how much more of it
+ * there is for it (below zero: less).
+ */
+export type Step = { from: string; to: string; amount: number; paid?: string; late?: number; changed?: { id: string; by: number }[] };
 
 export type Settlement = {
   /** the transfers that square everything up, in a steady order */
@@ -196,6 +236,9 @@ export function alongside(l: Ledger, plan: Settlement): Transfer[] {
  * chat and the screen keep saying the same thing. (Working it out afresh from what is still owed
  * after every payment could hand the people who haven't paid yet a different, equally short plan.)
  *
+ * An amount changed between two people (types.ts, offset) changes the transfer between them and leaves the rest as
+ * they were (settle.ts, bend), as long as that is still the fewest there can be.
+ *
  * A transfer that matches no step (a new expense changed the plan after it was made, or it was a
  * different amount) can't be ticked off anything: then the plan is what is still owed now, and
  * every transfer made so far is listed in `others`.
@@ -206,18 +249,50 @@ export function settlement(l: Ledger): Settlement {
   const hub = l.hub === undefined ? -1 : ids.indexOf(l.hub);
   const plan = (nets: number[]): Step[] => (hub >= 0 ? settleThrough(nets, hub) : settle(nets)).map((m) => ({ from: ids[m.from], to: ids[m.to], amount: m.amount }));
   const made = transfersOf(l).sort((a, b) => a.at - b.at);
-  const steps = plan(netsOf(l, false));
+  const offsets = expensesOf(l).filter((e) => e.offset);
+  // what happened since the expenses, in the order it did: a transfer ticks its step off, an amount changed changes what is still to be paid
+  let open = plan(netsOf(l, false, offsets));
+  const done: Step[] = [];
   let fits = true;
-  for (const t of made) {
-    const step = steps.find((s) => !s.paid && s.from === t.from && s.to === t.to && s.amount === t.amount);
+  const after = new Set<Entry>([...made, ...offsets]);
+  for (const e of l.entries) {
+    if (!after.has(e)) continue;
+    if (e.kind === "expense") {
+      open = bent(open, e, ids, hub);
+      continue;
+    }
+    const step = open.find((s) => s.from === e.from && s.to === e.to && s.amount === e.amount);
     if (step) {
-      step.paid = t.id;
-      if (t.late) step.late = t.late;
+      open = open.filter((s) => s !== step);
+      done.push({ ...step, paid: e.id, ...(e.late ? { late: e.late } : {}) });
     } else fits = false;
   }
-  if (fits) return { steps, others: [], clear: steps.every((s) => s.paid) };
-  const now = plan(netsOf(l, true));
-  return { steps: now, others: made, clear: now.length === 0 };
+  const now = !fits || offsets.length ? plan(netsOf(l, true)) : [];
+  if (fits && (!offsets.length || open.length <= now.length)) {
+    const place = (s: Step) => ids.indexOf(s.from) * ids.length + ids.indexOf(s.to);
+    return { steps: [...done, ...open].sort((a, b) => place(a) - place(b)), others: [], clear: !open.length };
+  }
+  const still = openOffsets(l);
+  const rest = still.reduce((steps, e) => bent(steps, e, ids, hub), plan(netsOf(l, true, still)));
+  const steps = still.length && rest.length <= now.length ? rest : now;
+  return { steps, others: made, clear: !steps.length };
+}
+
+/** An amount changed between two people, laid on the transfers still to be made; each one it alters says so (Step.changed). */
+function bent(open: Step[], e: Expense, ids: string[], hub: number): Step[] {
+  const at = (id: string) => ids.indexOf(id);
+  const { from, to } = offsetEnds(e);
+  const moves = open.map((s): Move => ({ from: at(s.from), to: at(s.to), amount: s.amount }));
+  return bend(moves, { from: at(from), to: at(to), amount: e.amount }, hub).map((m) => {
+    const [from, to] = [ids[m.from], ids[m.to]];
+    const was = open.find((s) => s.from === from && s.to === to);
+    // (it went the other way so far)
+    const other = open.find((s) => s.from === to && s.to === from);
+    const by = m.amount - (was?.amount ?? 0) + (other?.amount ?? 0);
+    if (was && !by) return was;
+    const before = was?.changed ?? other?.changed?.map((c) => ({ id: c.id, by: -c.by })) ?? [];
+    return { from, to, amount: m.amount, changed: [...before, { id: e.id, by }] };
+  });
 }
 
 /** Someone everyone could pay (collectors), and how many have paid them already. */

@@ -189,7 +189,7 @@ const FAST_MS = 50;
  * that scrolls (a phone too small for 记一笔 to fit), a key goes in on the tap as before, so a scroll
  * that starts on a key types nothing.
  */
-export function Keypad({ onKey, decimals, lang }: { onKey: (k: Key) => void; decimals: Decimals; lang: Lang }) {
+export function Keypad({ onKey, decimals, lang, still = pageFits }: { onKey: (k: Key) => void; decimals: Decimals; lang: Lang; /** what it is on stays where it is under a finger: nothing to scroll */ still?: () => boolean }) {
   // the keys pressed as a finger came down: when, and when it lifted (a tap from that finger is the same press)
   const pressed = useRef(new Map<Key, { up?: number }>());
   const again = useRef<number | null>(null);
@@ -220,7 +220,7 @@ export function Keypad({ onKey, decimals, lang }: { onKey: (k: Key) => void; dec
             aria-label={k === "back" ? say(lang, "backspace") : k === "." ? say(lang, "point") : k === "+" ? say(lang, "plus") : undefined}
             onPointerDown={(e) => {
               // (a page that stays where it is, 记一笔 on most phones: a finger coming down on a key is a key pressed, never the start of a scroll)
-              if (off || e.button !== 0 || !pageFits()) return;
+              if (off || e.button !== 0 || !still()) return;
               pressed.current.set(k, {});
               press(k);
               if (k !== "back") return;
@@ -392,6 +392,24 @@ export function bringIntoSight(rows: (HTMLElement | null)[]) {
   const under = Math.max(...spots.map((r) => r.bottom)) + parseFloat(room.scrollMarginBottom) - document.documentElement.clientHeight;
   const by = over < 0 ? over : Math.max(0, Math.min(under, over));
   if (by) scrollPageBy(by);
+}
+
+/** A real keyboard types the amount too (a computer, or a phone with one attached), while `on`; what is typed into a field stays in it. */
+export function useRealKeys(on: boolean, type: (k: Key) => void) {
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const at = e.target as HTMLElement | null;
+      if (at && (at.tagName === "INPUT" || at.tagName === "TEXTAREA")) return;
+      if (/^[0-9.+]$/.test(e.key)) type(e.key as Key);
+      else if (e.key === "Backspace") type("back");
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 }
 
 /** A keyboard takes at least this much of the screen (a phone's is about half of it). */

@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
-import type { Ledger, Settlement } from "./core";
+import type { Ledger, Settlement, Step } from "./core";
 import { flying, land } from "./fly";
 import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
@@ -29,7 +29,7 @@ import { change, timings } from "./reveal";
 import { say } from "./words";
 
 /** One transfer on the screen: a step of the plan, or one already made that the plan no longer holds. */
-export type Line = { from: string; to: string; amount: number; paid?: string; /** interest paid with it (core/late.ts) */ late?: number };
+export type Line = Step;
 export const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
 
 // A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.

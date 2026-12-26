@@ -18,7 +18,7 @@ import type { Lang } from "../i18n";
 import { alongside, lateOn, type Late, type Ledger, type Settlement } from "./core";
 import { money } from "./format";
 import { lateTerms } from "./interest";
-import { movedOf, nameFor, planText, summaryLines } from "./lines";
+import { changedText, movedOf, nameFor, planText, summaryLines } from "./lines";
 import { markOf, tonesOf } from "./people";
 import { say, W } from "./words";
 import { worldOf } from "./worldname";
@@ -47,7 +47,7 @@ export function grainOf(l: Ledger): number {
 }
 
 /** A transfer on the picture: who pays whom, how much, and whether it has been paid. */
-export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean; /** not paid: gone to another ledger, to be settled there */ moved?: true; /** not paid, and the interest for that is in the amount */ late?: true };
+export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean; /** not paid: gone to another ledger, to be settled there */ moved?: true; /** not paid, and the interest for that is in the amount */ late?: true; /** not paid, and the amount was changed between the two (offset.ts) */ changed?: true };
 
 /**
  * Transfers that go together on a picture of many: everyone who pays the same person, or everyone the
@@ -139,14 +139,15 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
   const rowOf = (s: (typeof steps)[number]): PictureRow => {
     const interest = s.paid ? 0 : lateOn(l, s, at);
     const moved = !!movedOf(l, s.paid);
+    const changed = s.paid ? "" : changedText("changed" in s ? (s.changed ?? []) : [], s.amount, l.currency, lang);
     return {
       from: face(s.from),
       to: face(s.to),
       amount: money(owed(s), l.currency, lang),
-      status: interest ? say(lang, "lateIn", { amount: money(interest, l.currency, lang) }) : say(lang, s.paid ? (moved ? "movedStatus" : "paid") : "notPaid"),
+      status: interest ? say(lang, "lateIn", { amount: money(interest, l.currency, lang) }) : changed || say(lang, s.paid ? (moved ? "movedStatus" : "paid") : "notPaid"),
       paid: !!s.paid,
       ...(moved ? { moved: true as const } : {}),
-      ...(interest ? { late: true as const } : {}),
+      ...(interest ? { late: true as const } : changed ? { changed: true as const } : {}),
     };
   };
   return {

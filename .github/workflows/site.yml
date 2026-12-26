@@ -146,6 +146,7 @@ jobs:
       - run: npx tsx tests/split-table.test.ts
       - run: npx tsx tests/split-carry.test.ts
       - run: npx tsx tests/split-late.test.ts
+      - run: npx tsx tests/split-offset.test.ts
       - run: npx tsx tests/split-owing.test.ts
       - run: npx tsx tests/split-own-mail.test.ts
       - run: npx tsx tests/split-auto.test.ts
