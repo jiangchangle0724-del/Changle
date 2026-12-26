@@ -616,9 +616,15 @@ export class StageEngine {
     }
     // a name is nearly the same size wherever its owner stands: it has to be read
     const nk = Math.max(0.9, Math.min(1.25, 0.66 + s / 180)).toFixed(2);
-    if (p.shown.k !== nk) {
-      p.shown.k = nk;
-      el.name.style.transform = `translateX(-50%) scale(${nk})`;
+    // … and beside the screen's edge a long one goes in from it, instead of out over it with its owner in the middle
+    const { x: at, z: zoom } = this.cam;
+    const toLeft = Math.round(at.x / zoom.x + x) - 4;
+    const toRight = Math.round((this.frame.w - at.x) / zoom.x - x) - 4;
+    const more = Math.round((Number(nk) - 1) * 50);
+    const nt = `translateX(${Math.min(toLeft, toRight) > 68 ? "-50%" : `clamp(${more}% - ${toLeft}px, -50%, ${toRight}px - ${100 + more}%)`}) scale(${nk})`;
+    if (p.shown.k !== nt) {
+      p.shown.k = nt;
+      el.name.style.transform = nt;
     }
     // how big they are here, for what hangs over the head and for the part a thumb can press
     const su = (Math.round(s / 2) * 2).toFixed(0);
