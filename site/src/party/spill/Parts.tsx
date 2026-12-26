@@ -1,6 +1,7 @@
 import { Ellipsis, SlidersHorizontal, Flame, Hand, ImageDown, ShieldCheck, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { trackShare } from "../../lib/track";
+import { Clauses } from "../../home/wish/Clauses";
 import { haptic, sfx } from "../../lib/sfx";
 import { enableSensors, useSensorStatus } from "../sensors";
 import { refreshAudio, unlockAudio } from "../../lib/audio/engine";
@@ -39,7 +40,9 @@ export function Safety({ zh, tipsy = true }: { zh: boolean; tipsy?: boolean }) {
       <ShieldCheck aria-hidden="true" />
       <ul>
         {SAFE.map((s) => (
-          <li key={s.en}>{s[l]}</li>
+          <li key={s.en}>
+            <Clauses>{s[l]}</Clauses>
+          </li>
         ))}
         {tipsy && <li>{TIPSY[l]}</li>}
       </ul>

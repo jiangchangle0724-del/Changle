@@ -193,6 +193,11 @@
   line-height: var(--leading);
   counter-increment: s;
 }
+/* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
+.tio-steps span:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .tio-steps li::before {
   content: counter(s);
   display: grid;

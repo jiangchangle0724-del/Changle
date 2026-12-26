@@ -1,5 +1,6 @@
 /** 追着镜头跑: who does what, said and shown (the words are in say.ts). One phone, a table's phones and the big screen all use these. */
 import { useContext, type ReactNode } from "react";
+import { Clauses } from "../../home/wish/Clauses";
 import { Poser, Who } from "./Poser";
 import { firstJob, squadGel, squadName } from "./say";
 
@@ -114,7 +115,11 @@ export function Steps({ lines, gel }: { lines: readonly string[]; gel: string })
   return (
     <ol className="sh-steps" style={{ ["--sh" as string]: gel }}>
       {lines.map((l) => (
-        <li key={l}>{l}</li>
+        <li key={l}>
+          <span>
+            <Clauses>{l}</Clauses>
+          </span>
+        </li>
       ))}
     </ol>
   );

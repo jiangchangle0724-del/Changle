@@ -173,6 +173,10 @@
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   text-wrap: balance;
 }
+.dm-bill-text > span:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .dm-bill-cast {
   position: absolute;
   bottom: 4%;
@@ -581,11 +585,38 @@ button.dm-who-one {
   .dm.is-setup:has(.dm-who-me) .dm-bill-cast > .is-masked {
     --fig-h: 28svh;
   }
+  /* the words beside the people: on a card as low as this there is no room for them above the heads */
   .dm.is-setup .dm-bill-text {
-    top: var(--space-4);
+    top: 50%;
+    right: 47%;
+    left: var(--space-6);
+    text-align: start;
+    translate: 0 -50%;
   }
   .dm.is-setup .dm-bill-text strong {
     font-size: var(--text-xl);
+  }
+  :lang(en) .dm.is-setup .dm-bill-text strong {
+    font-size: var(--text-lg);
+  }
+  /* (a column this narrow has no room for whole clauses) */
+  .dm.is-setup .dm-bill-text > span:lang(zh) {
+    word-break: normal;
+  }
+  .dm.is-setup .dm-bill-cast {
+    right: 5%;
+    left: 51%;
+  }
+  /* (and only one of them speaks: two bubbles lay over each other) */
+  .dm.is-setup .dm-bill-cast > :not(:last-child) > .dm-bill-bubble {
+    display: none;
+  }
+  /* (over their other shoulder, inside the poster: its tail stays over them) */
+  .dm.is-setup .dm-bill-bubble {
+    translate: -66% 0;
+  }
+  .dm.is-setup .dm-bill-bubble::after {
+    left: 66%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

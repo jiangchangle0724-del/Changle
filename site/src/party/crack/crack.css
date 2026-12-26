@@ -29,6 +29,11 @@
   font: 800 var(--text-xl) / 1.25 var(--font-display);
   text-wrap: balance;
 }
+/* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
+:is(.ck-floor h2, .ck-private span):lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .ck-hint,
 .ck-next {
   color: var(--color-text-2);

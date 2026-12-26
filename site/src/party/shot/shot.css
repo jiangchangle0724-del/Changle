@@ -507,6 +507,11 @@
   line-height: 1.4;
   text-wrap: pretty;
 }
+/* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
+.sh-steps span:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .sh-do li {
   gap: var(--space-2);
   line-height: 1.4;
@@ -959,6 +964,10 @@
   .sh-floor > :is(img, .stand, .filming),
   .sh-way > .stand-line {
     display: none;
+  }
+  /* (the picture has the left of the screen, not of the steps: it lay on them. styles/landscape.css) */
+  .sh-floor:has(> .side-picture) {
+    position: static;
   }
   .sh-demo {
     max-width: none;

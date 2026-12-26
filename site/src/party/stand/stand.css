@@ -264,6 +264,11 @@
   line-height: var(--leading);
   text-wrap: balance;
 }
+/* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
+.stand-line:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .stand-teaming {
   display: flex;
   flex: none;

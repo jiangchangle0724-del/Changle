@@ -695,8 +695,11 @@
   .net-body .dc-say {
     bottom: 112px;
   }
-  .dc-hint {
-    align-self: center;
+  /* (how to throw is said at the dice: between the name and the strip it lay on the name) */
+  .dc-say:has(> .dc-hint),
+  .net-body .dc-say:has(> .dc-hint) {
+    inset: auto 0 0;
+    width: auto;
   }
   /* picking somebody takes the column: what for is said where the turn was */
   .dc:has(.dc-pick) .dc-turn {
@@ -735,6 +738,12 @@
   }
   .is-scene .stamp-foot {
     margin-top: var(--space-2);
+  }
+}
+/* (too low for the name and what the dice said: the faces above say whose throw it is) */
+@media (orientation: landscape) and (max-height: 388px) and (pointer: coarse) {
+  .dc:has(.dc-said) .dc-turn {
+    visibility: hidden;
   }
 }
 

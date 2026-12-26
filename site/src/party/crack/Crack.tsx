@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DARES, dealer, JOKES } from "../../data/crack";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -278,7 +279,7 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         }
       >
         <div className="stand-lobby">
-          <p className="stand-line">{mode === "duel" ? (zh ? "两个人对着手机坐好，其他人想办法逗。谁先笑谁输" : "Two face the phone. Everyone else is ridiculous. First to laugh loses") : zh ? "一个人对着手机坐好，全场轮流来逗" : "One faces the phone. The whole room takes turns"}</p>
+          <p className="stand-line"><Clauses>{mode === "duel" ? (zh ? "两个人对着手机坐好，其他人想办法逗。谁先笑谁输" : "Two face the phone. Everyone else is ridiculous. First to laugh loses") : zh ? "一个人对着手机坐好，全场轮流来逗" : "One faces the phone. The whole room takes turns"}</Clauses></p>
           <Stands hero="/art/v1/crack/phone.webp">
             <Holding people={tonight} />
           </Stands>
@@ -338,7 +339,7 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         <div className="ck-floor" data-phase={phase}>
           {stage}
           <div className="ck-side">
-            <h2>{n === 2 ? (zh ? `${names[0]} 坐左边，${names[1]} 坐右边` : `${names[0]} on the left, ${names[1]} on the right`) : zh ? `${names[0]} 坐镜头前` : `${names[0]}, take the chair`}</h2>
+            <h2><Clauses>{n === 2 ? (zh ? `${names[0]} 坐左边，${names[1]} 坐右边` : `${names[0]} on the left, ${names[1]} on the right`) : zh ? `${names[0]} 坐镜头前` : `${names[0]}, take the chair`}</Clauses></h2>
             <p className="ck-hint">
               {eyes
                 ? zh ? "裁判拿着手机，盯住他们的嘴角" : "The judge holds the phone and watches their mouths"
