@@ -60,6 +60,10 @@ const S = {
   keptGoal: ["总资产 {amount}，目标 {goal}", "Worth {amount} of {goal}"],
   keptLeft: ["总资产 {amount}，还剩 {mins} 分钟", "Worth {amount}, {mins} min left"],
   keptGo: ["接着玩", "Continue"],
+  roomOpen: ["房间 {code} 还开着", "Room {code} is still open"],
+  roomWaits: ["好友点开链接，就到这里", "Your friends' link leads there"],
+  roomPlays: ["你们那局还在玩", "Your game there is still on"],
+  roomGo: ["回去", "Go back"],
   startNew: ["开新的一局", "New game"],
   restart: ["重新开局", "New game"],
   // (a friend whose link is opened once the game is on)

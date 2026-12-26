@@ -14,12 +14,13 @@ import { backToTable, file, joinUrl, onChangle, served, tableFrom } from "../bas
 import { CHARACTERS } from "../art/characters";
 import { colon, getLang, money, setLang, t, tx, type Key } from "../i18n";
 import { canShare, inviteFrom, sendLink } from "../invite";
+import { lastRoom, type LastRoom } from "../lastRoom";
 import { prefs } from "../prefs";
 import { send, update } from "../store";
 import { FaceRing } from "./Hud";
 import { HowTo } from "./HowTo";
 import { sawLobby } from "./JoinIn";
-import { HouseIcon, RobotIcon, ShareIcon } from "./icons";
+import { HouseIcon, RobotIcon, ShareIcon, TeamIcon } from "./icons";
 import { WatchTv } from "./Settings";
 import { Switch } from "./Switch";
 import { warmTable } from "./warm3d";
@@ -65,6 +66,10 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
   const waiting = demo ? 0 : Math.max(0, (v.places ?? 0) - v.teams.length);
   const link = () => void sendLink(joinUrl(v.code, table, "friend"));
   const kept = demo ? (getAlone()?.kept() ?? null) : null;
+  const [room, setRoom] = useState<LastRoom | null>(null);
+  useEffect(() => {
+    if (demo && served) void lastRoom().then(setRoom);
+  }, []);
   // A phone that has just come in gets a team of its own: nobody has to find the button for it. (Once: a
   // player who leaves it, to watch or to join a friend's, isn't put back.)
   const seated = useRef(!!v.you.team);
@@ -81,7 +86,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
   const team = v.teams.find((x) => x.id === picked);
   const changed = rulesNow(v);
   return (
-    <main class={`lobby${demo ? " solo" : ""}${kept ? " has-kept" : ""}${host && !demo ? " hosting" : ""}`}>
+    <main class={`lobby${demo ? " solo" : ""}${kept || room ? " has-back" : ""}${kept && room ? " has-both" : ""}${host && !demo ? " hosting" : ""}`}>
       <div class="lobby-pic" aria-hidden="true" style={{ "--tall": `url(${file("3d/table-tall.webp")})`, "--wide": `url(${file("3d/table-wide.webp")})` }} />
       <header class="lobby-top">
         {table ? (
@@ -102,7 +107,12 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
       <div class="lobby-card">
         <GameTitle />
         <p class="lobby-goal">{t(v.settings.mode === "target" ? "goalLine_target" : "goalLine_time", targets(v))}</p>
-        {kept && <KeptGame kept={kept} />}
+        {(kept || room) && (
+          <div class="lobby-backs">
+            {room && <OpenRoom room={room} />}
+            {kept && <KeptGame kept={kept} />}
+          </div>
+        )}
         {host && <LengthPick v={v} />}
         {/* (the host's phone is the one held out to scan; the others can still pass the link on) */}
         {!demo && (
@@ -258,6 +268,22 @@ function KeptGame({ kept }: { kept: Kept }) {
         <small>{kept.goal ? t("keptGoal", { amount, goal: money(kept.goal) }) : t("keptLeft", { amount, mins: Math.max(1, Math.ceil((kept.left ?? 0) / 60_000)) })}</small>
       </span>
       <span class="lobby-kept-go">{t("keptGo")}</span>
+    </button>
+  );
+}
+
+/** The room of friends this phone was last in, still open: the way back to it. */
+function OpenRoom({ room }: { room: LastRoom }) {
+  return (
+    <button type="button" class="lobby-kept room" onClick={() => location.assign(room.href)}>
+      <span class="lobby-kept-pic">
+        <TeamIcon size={24} />
+      </span>
+      <span class="lobby-kept-say">
+        <b>{t("roomOpen", { code: room.code })}</b>
+        <small>{t(room.playing ? "roomPlays" : "roomWaits")}</small>
+      </span>
+      <span class="lobby-kept-go">{t("roomGo")}</span>
     </button>
   );
 }

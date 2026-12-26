@@ -3,6 +3,7 @@ import { installTextures } from "../art/texture";
 import { BASE, backToTable, tableFrom } from "../base";
 import { bootDone } from "../boot";
 import { has, t } from "../i18n";
+import { forgetRoom, inRoom } from "../lastRoom";
 import { toast, useApp } from "../store";
 import { TABLE_LEAVE, followTable, followsTable } from "../table";
 import { Bgm } from "./Bgm";
@@ -26,6 +27,12 @@ export function App({ home, demo }: { home: () => void; demo?: boolean }) {
     const late = setTimeout(bootDone, 5000);
     return () => clearTimeout(late);
   }, [here]);
+  // (closed by mistake, the game's start page leads back to it)
+  const room = v && !demo && v.you.role === "player" ? v.code : null;
+  const over = v?.phase === "over";
+  useEffect(() => {
+    if (room) return over ? forgetRoom() : inRoom(room, tableFrom(v));
+  }, [room, over]);
   // The table the game was started from can end it: its host takes everyone back to the lobby there.
   // Whoever is still in here (a phone, the big screen) is told, and follows (`table.ts`).
   const table = followsTable(v);

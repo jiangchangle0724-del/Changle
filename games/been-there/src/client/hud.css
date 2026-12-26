@@ -1771,9 +1771,12 @@ html:has(.game) {
   padding: calc(var(--st) + clamp(72px, 100vh - 538px, 300px)) calc(var(--pad) + var(--sr)) calc(var(--sb) + 10px) calc(var(--pad) + var(--sl));
   padding-top: calc(var(--st) + clamp(72px, 100dvh - 538px - var(--more, 0px), 300px));
 }
-/* (a game to carry on: a row more on the card, so as much less of the picture) */
-.lobby.has-kept {
+/* (a game to carry on, or a room to go back to: a row more on the card, so as much less of the picture) */
+.lobby.has-back {
   --more: 74px;
+}
+.lobby.has-both {
+  --more: 148px;
 }
 /* (whoever's room it is: the link and its code, their name) */
 .lobby.hosting {
@@ -1968,7 +1971,11 @@ html:has(.game) {
   color: #dcdaf0;
   font-size: 1.6rem;
 }
-/* The game left unfinished on this phone, over everything a new one needs. */
+/* The game left unfinished on this phone, and the room last left, over everything a new game needs. */
+.lobby-backs {
+  display: grid;
+  gap: 10px;
+}
 .lobby-kept {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1989,6 +1996,25 @@ html:has(.game) {
 }
 .lobby-kept:active {
   transform: scale(0.98);
+}
+.lobby-kept.room {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4);
+}
+.lobby-kept.room small {
+  color: #dcdaf0;
+}
+.lobby-kept.room .lobby-kept-go {
+  background: var(--moon);
+  color: #1c1840;
+}
+.lobby-kept-pic {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
 }
 .lobby-kept-say {
   display: grid;
@@ -2448,13 +2474,16 @@ html:has(.game) {
     background: rgba(16, 13, 38, 0.86);
   }
   /* (and so does the game to carry on, over how to play and the rules) */
-  .lobby-kept {
+  .lobby-backs {
     position: fixed;
     left: calc(var(--sl) + var(--pad));
     bottom: calc(var(--sb) + 62px);
     width: calc(49vw - var(--sl) - var(--pad) - 14px);
     max-width: 380px;
-    background: rgba(38, 30, 40, 0.9);
+  }
+  .lobby-kept,
+  .lobby-kept.room {
+    background: rgba(38, 30, 40, 0.92);
   }
   .lobby-note {
     display: none;

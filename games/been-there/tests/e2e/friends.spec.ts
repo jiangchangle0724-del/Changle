@@ -193,9 +193,19 @@ test("正玩着一局也能邀请好友：开一间新房，这局留着；没�
   await p.page.getByRole("button", { name: "复制链接给好友" }).click();
   await expect(p.page.locator(".toasts")).toContainText("链接复制好了");
   expect((await sent(p))[0]).toBe(`${p.page.url()}?from=friend`);
-  // Back on the game's own page: the start page, and the game left there.
+  // Back on the game's own page (closed by mistake, say): the game left there, and the way back to the room.
+  const code = /\d{4}$/.exec(p.page.url())![0];
   await p.page.goto("/trip/demo");
-  await expect(p.page.locator(".lobby-kept")).toBeVisible({ timeout: 20_000 });
+  await expect(p.page.locator(".lobby-kept")).toHaveText([`房间 ${code} 还开着好友点开链接，就到这里回去`, /上次没玩完.*接着玩/], { timeout: 20_000 });
+  for (const size of [{ width: 390, height: 664 }, { width: 667, height: 331 }]) {
+    await p.page.setViewportSize(size);
+    await expect(p.page.getByRole("button", { name: "开新的一局" }), `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
+    for (const i of [0, 1]) await expect(p.page.locator(".lobby-kept").nth(i), `${i}, ${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
+  }
+  await p.page.setViewportSize({ width: 390, height: 664 });
+  await p.page.locator(".lobby-kept.room").click();
+  await p.page.waitForURL(new RegExp(`/trip/r/${code}$`), { timeout: 20_000 });
+  await expect(start(p), "still its host").toBeVisible({ timeout: 20_000 });
   // An old link: nothing there any more, but a game a tap away.
   await p.page.goto("/trip/r/9999");
   await expect(p.page.locator(".center-msg")).toContainText("这个房间不在了", { timeout: 20_000 });
