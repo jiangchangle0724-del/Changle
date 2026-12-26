@@ -1820,6 +1820,20 @@ app's shop takes the one good off, or puts something else in, and the rest goes 
 `POST /tuan/api/my/orders/<code>` with `{ do: "short", lines: [{ itemId, qty, put? }], words, out }`, `qty` how much there still is and
 `put` what goes in its place, and `{ do: "gaveback" }`. 订单动态 has both.
 
+### 有一样不够
+
+The same for every order at once (T200; `src/engine/enough.ts`, `ui/NotEnough.tsx`): 25 bags were ordered and 17 came. Which good,
+and how much of it there is; it goes to whoever ordered first (`waitFor`, `without`), someone in the middle gets what's left, and
+those after are listed with what each comes to then: less of it, 换成别的 as far as that goes, or, with nothing else in it, called off.
+What each of them said they'd like (万一没货) comes first. Any of them can be left as it is by a tap. Orders booked for several
+days are asked about a day at a time.
+
+* **The ways in**: 备货单, under the sheet of goods; 货到了, before anybody's told (it goes back there after); and an order's own
+  缺货，改这一单, where a good that ran out says how many other orders have it.
+* The phone sends them one by one, as each from its own card, so there's nothing new on the server. Those done leave the list; one
+  that didn't go through stays on it, to be tried again, and those done want nothing more (told again of the same amount, nobody's
+  left without). After it there's a text for the group chat, with their places in the list and no names.
+
 ## 订单留言
 
 As a delivery app's order has a way to write to the other side (Steve's "继续", 2026-12-24, T144; `src/engine/talk.ts`,
