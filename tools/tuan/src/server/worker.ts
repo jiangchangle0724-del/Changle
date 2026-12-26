@@ -162,7 +162,7 @@ import { placeOf } from "../engine/route";
 import { moveRun, readRunMove, RUN_MAX, runOver, settledRun, standsAt, startRun, toGo, type Run } from "../engine/run";
 import { pickupIcs } from "../engine/ics";
 import { pulseSince } from "../engine/pulse";
-import { CLERK, RIGHTS, can, lookOrder, maskName, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
+import { CLERK, RIGHTS, can, lookOrder, maskName, maskPhone, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince, stretchesOf } from "../engine/report";
@@ -1053,8 +1053,9 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
       const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
       const kind = order.rule?.kind ?? place?.kind;
       const wrote = said.get(order.code);
-      const { name = "", note, to, party } = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
-      return deskOrder(order, { name, note, to, party }, issues.has(order.code), place, wrote && who.look && !order.sample ? hushed(wrote) : wrote, claimed.get(order.code));
+      const seen = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
+      const { name = "", note, to, party } = seen;
+      return deskOrder(order, { name, note, to, party, ...(who.look ? { tail: tailOf(seen.phone ?? "") } : {}) }, issues.has(order.code), place, wrote && who.look && !order.sample ? hushed(wrote) : wrote, claimed.get(order.code));
     }),
     ...(runs.length ? { runs: runs.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}),
     ...(made ? { made } : {}),
@@ -3493,8 +3494,8 @@ async function myOrderSteps(db: D1Database, who: Who, codeText: string): Promise
   // (someone else's order and no order at all are answered alike; a helper reads it too)
   if (!order || !book || !(await roleAt(db, who, book.shop.id))) return refuse("notfound");
   const steps = timelineOf(order, await stepsOf(db, code));
-  // (示例店的商家后台: a visitor isn't told who in the shop did what)
-  return json({ steps: who.look ? steps.map((step) => ({ ...step, name: "" })) : steps } satisfies StepsPage);
+  // (示例店的商家后台: a visitor isn't told who in the shop did what, nor what another visitor wrote)
+  return json({ steps: who.look ? steps.map((step) => ({ ...step, name: "", ...(order.sample || step.who === "shop" ? {} : { note: "" }) })) : steps } satisfies StepsPage);
 }
 
 /** 订单批量操作: the most orders one move takes, and the moves it may be. */
@@ -4197,9 +4198,9 @@ async function boardFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights:
   const whole = member.role === "full" || can(member.rights, "customers");
   return { rights: member.rights, whole, see: seeAs(whole, !!who.look) };
 }
-/** A booking for somebody of the shop's: whole for those who may see its customers, else without the name and most of the number. (The made-up ones on an example shop's board are nobody's: shown whole.) */
+/** A booking for somebody of the shop's: whole for those who may see its customers, else without the name and most of the number (all of it, for a visitor to an example shop's). (The made-up ones on an example shop's board are nobody's: shown whole.) */
 const seeAs = (whole: boolean, look: boolean) => (one: Booking): Booking =>
-  whole || !ORDER_RE.test(one.code) ? one : { ...one, name: look ? maskName(one.name) : "", phone: one.phone ? `••••••${tailOf(one.phone)}` : "", note: look ? "" : one.note };
+  whole || !ORDER_RE.test(one.code) ? one : { ...one, name: look ? maskName(one.name) : "", phone: look ? maskPhone(one.phone) : one.phone ? `••••••${tailOf(one.phone)}` : "", note: look ? "" : one.note };
 
 const BOARD_NEXT_MS = 3 * 3_600_000;
 async function myBoard(req: Request, db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
@@ -4660,7 +4661,7 @@ async function customsFor(db: D1Database, who: Who, shop: Shop): Promise<{ right
     whole,
     see: ({ forBuyer, forShop, ...one }) => ({
       ...one,
-      ...(whole ? {} : { name: who.look ? maskName(one.name) : "", phone: `••••••${tailOf(one.phone)}`, address: one.address ? "•••" : "" }),
+      ...(whole ? {} : { name: who.look ? maskName(one.name) : "", phone: who.look ? maskPhone(one.phone) : `••••••${tailOf(one.phone)}`, address: one.address ? "•••" : "" }),
       ...(who.look ? { words: "", photos: [], answers: one.answers.filter((answer) => !answer.own), hidden: true as const } : {}),
       fresh: forShop,
       unseen: forBuyer,

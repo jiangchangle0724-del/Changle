@@ -702,8 +702,21 @@ describe("the tool's home", () => {
 
     const orders = (await get<MyOfferPage>(`/my/offers/${demo.id}`, look(demo.slug))).data.orders;
     const seen = (code: string) => orders.find((one) => one.code === code)!;
-    expect(seen(visitor.code)).toMatchObject({ name: "李**", phone: "••••••0142", wechat: "", note: "" });
+    expect(seen(visitor.code)).toMatchObject({ name: "李**", phone: "••••••••••", wechat: "", note: "" });
     expect(seen(sample.code)).toMatchObject({ name: "王小明", phone: "6045550177", note: "少放点葱" });
+    // not a digit of a visitor's number, on any page of it, nor a word they wrote
+    expect(said(await post(`/orders/${visitor.code}/here`, { note: "门口红色的车" }, { tail: "0142" }))).toBe("ok");
+    const pages = [`/my`, `/my/offers/${demo.id}`, `/my/shops/${demo.slug}/orders`, `/my/shops/${demo.slug}/payments`, `/my/shops/${demo.slug}/run`, `/my/orders/${visitor.code}/steps`, `/my/orders/${visitor.code}/talk`];
+    for (const path of pages) {
+      const page = await get<unknown>(path, look(demo.slug));
+      expect(`${path} ${said(page)}`).toBe(`${path} ok`);
+      const strings: string[] = [];
+      JSON.stringify(page.data, (_, value) => (typeof value === "string" ? strings.push(value) && value : value));
+      expect(strings.filter((one) => /0142|李小龙|放门口|红色的车/.test(one)), path).toEqual([]);
+    }
+    const desk = (await get<DeskPage>(`/my/shops/${demo.slug}/orders`, look(demo.slug))).data.orders;
+    expect(desk.find((one) => one.code === visitor.code)).toMatchObject({ name: "李**", tail: "••••" });
+    expect(desk.find((one) => one.code === sample.code)).toMatchObject({ name: "王小明", tail: "0177" });
     // (who in the shop did what isn't said)
     const steps = (await get<StepsPage>(`/my/orders/${sample.code}/steps`, look(demo.slug))).data.steps;
     expect(steps.length).toBeGreaterThan(0);

@@ -540,7 +540,7 @@ describe("the shop's side", () => {
     const look: Sent = { session: `tuan-look--${slug}` };
     const list = (await call<CustomsPage>("GET", `/my/shops/${slug}/customs`, undefined, look)).data;
     expect(list.demo).toBe(true);
-    expect(list.customs[0]).toMatchObject({ code, hidden: true, words: "", name: "王**", phone: "••••••0101", answers: [{ name: "尺寸", value: "6 寸" }] });
+    expect(list.customs[0]).toMatchObject({ code, hidden: true, words: "", name: "王**", phone: "••••••••••", answers: [{ name: "尺寸", value: "6 寸" }] });
     expect(JSON.stringify(list)).not.toMatch(/小兔子|小雨|王小明/);
     expect((await call<ShopCustomPage>("GET", `/my/customs/${code}`, undefined, look)).data.notes).toEqual([]);
     expect(said(await shopDoes(code, price, look.session))).toBe("409 demo");

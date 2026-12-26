@@ -655,7 +655,7 @@ describe("the shop's board", () => {
     expect(mine.data.shop.demo).toBe(true);
     // a visitor sees their own there, the name's first letter only
     const theirs = (await call<BoardPage>("GET", `/my/shops/${slug}/bookings?day=${vancouverDay(at)}`, undefined, look)).data.bookings.find((one) => one.code === mine.data.booking.code)!;
-    expect(theirs).toMatchObject({ name: "王**", phone: "••••••0101" });
+    expect(theirs).toMatchObject({ name: "王**", phone: "••••••••••" });
     expect(said(await call("POST", `/my/bookings/${mine.data.booking.code}`, { do: "cancel" }, look))).toBe("409 demo");
     expect(clockOf(free.at)).toMatch(/^\d\d:\d\d$/);
   });
