@@ -19,7 +19,8 @@ test("a friend's link opens the shop's page and says whose it is; their order co
   await buyer.getByRole("button", { name: "打开" }).click();
   const panel = buyer.locator(".invite");
   await expect(panel.getByRole("heading", { name: "邀请朋友逛这家店" })).toBeVisible();
-  await panel.getByRole("button", { name: "复制邀请链接" }).click();
+  await panel.getByRole("button", { name: "发给朋友" }).click();
+  await buyer.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   const link = `${baseURL}/tuan/s/${slug}?from=${mine.order.ref}`;
   expect(await copied(buyer)).toBe(link);
   await expect(buyer.getByRole("link", { name: "回到店里" })).toHaveAttribute("href", `/tuan/s/${slug}`);

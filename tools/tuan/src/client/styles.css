@@ -3597,7 +3597,6 @@ button.choice .choice-what {
 }
 .receipt-head .stage-title,
 .receipt-head .stage-line,
-.order-copied,
 .review-saved {
   animation: fade var(--dur-enter) var(--ease-out);
 }

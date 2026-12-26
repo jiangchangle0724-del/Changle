@@ -1,6 +1,6 @@
 // What's said on each picture to send on (flyer.ts draws it): one good, a group buy, a shop. The same whether it's sent by
 // whoever found it (ShareSheet.tsx, `from` friend) or by its shop (ShopPoster.tsx, MyOffer.tsx; 发小红书's, XhsSheet.tsx).
-import type { ShopPage } from "../../api";
+import type { OfferPage, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import { calledAreas } from "../../engine/areas";
 import { labelAt } from "../../engine/quote";
@@ -122,6 +122,15 @@ export function buyFlyer({ offer, goods, orders = 0, ...whose }: Whose & { offer
     seal: { over: t(opens ? "flyOpens" : "flyCloses"), main: shortWeekday(vancouverDay(at)), under: `${dated(at)} ${vancouverClock(at).slice(11)}` },
   };
 }
+/** …from its own page, as buyers have it. */
+export const offerFlyer = (page: OfferPage, link: string, from: Whose["from"] = "friend"): FlyerParts =>
+  buyFlyer({
+    ...page,
+    goods: page.items.filter((item) => item.left === null || item.left >= item.least).map((item) => ({ ...item, left: true })),
+    orders: page.offer.roster === "off" ? 0 : page.orders,
+    link,
+    from,
+  });
 /** So many orders in, and it's worth saying. */
 const JOINED = 3;
 
@@ -134,7 +143,7 @@ export function shopLine(shop: { tagline: string; about: string }): string {
  * A shop: its goods (the ones with a photo first), or else its group buys taking orders, or else what can be booked there or
  * is made to order (`also`: BookCard.tsx, CustomCard.tsx), or else what it says about itself; its stars as the seal.
  */
-export function shopFlyer({ shop, store, offers, reviews, windows, booking, custom }: ShopPage, link: string, from: Whose["from"], also: FlyerItem[] = [], now = Date.now()): FlyerParts {
+export function shopFlyer({ shop, store, offers, reviews, windows, booking, custom }: ShopPage, link: string, from: Whose["from"] = "friend", also: FlyerItem[] = [], now = Date.now()): FlyerParts {
   const goods = itemsOf((store?.goods ?? []).filter((good) => good.left), now).sort((a, b) => Number(b.photo !== null) - Number(a.photo !== null));
   const buys = offers.filter((offer) => offer.state === "open").map((offer) => ({ name: said(offer.title), price: t("orderBefore", { when: whenText(offer.closesAt) }), photo: offer.photo }));
   const items = [goods, buys, also].find((some) => some.length) ?? [];

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { encode } from "uqr";
 import { SESSION } from "../accounts.ts";
-import { as, catchCopies, copied, fits, offerOf, phone, putAway, start, still, WECHAT } from "./help.ts";
+import { as, catchCopies, copied, fits, offerOf, order, phone, putAway, start, still, WECHAT } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -105,6 +105,18 @@ test("a group buy and a shop are sent on the same way, from the top of their pag
   await page.goto(`/tuan/t/${id}`);
   await expect(page.locator(".state-shut")).toBeVisible();
   await expect(page.locator(".bar").getByRole("button", { name: "分享" })).toHaveCount(0);
+});
+
+test("an order's invitation is a picture too, and its code is that buyer's own link", async ({ browser, request, baseURL }) => {
+  const { id } = await start(request);
+  const { order: placed } = await order(request, id, { name: "王小美", phone: "604 555 0168" }, [["五常大米", 1000]]);
+  const page = await phone(browser);
+  await page.goto(`/tuan/o/${placed.code}`);
+  await page.fill('input[name="tail"]', "0168");
+  await page.getByRole("button", { name: "打开" }).click();
+  await page.locator(".invite").getByRole("button", { name: "发给朋友" }).click();
+  await says(page.getByRole("img", { name: "本周大米团 · 周五到货的分享图" }), `${baseURL}/tuan/t/${id}?from=${placed.ref}`);
+  await fits(page, "an invitation's picture");
 });
 
 test("the shop makes one of any good, from its poster: options are one good, at the lowest price", async ({ browser, request, baseURL }) => {

@@ -8,8 +8,22 @@ import { inWeChat, t } from "../i18n";
 import { brandStyle, CopyButton, Sheet, useLang } from "./common";
 import { sendsPictures, useDrawing } from "./drawing";
 
-/** `name`: what it's of, on the picture's file; `by`: whose, beside it where the phone sends the link (a shop's own: ""). */
-export function ShareSheet({ name, by, link, color, page, draw, onClose }: { name: string; by: string; link: string; color: Color; page: "good" | "buy" | "shop"; draw: () => Promise<Blob>; onClose: () => void }) {
+export interface SheetProps {
+  /** what it's of, on the picture's file */
+  name: string;
+  /** whose, beside it where the phone sends the link (a shop's own: "") */
+  by: string;
+  link: string;
+  /** what goes with the link, where it's more than that */
+  words?: string;
+  /** the shop's, where the page knows it: where the picture comes waits in it */
+  color?: Color;
+  page: "good" | "buy" | "shop" | "order";
+  draw: () => Promise<Blob>;
+  onClose: () => void;
+}
+
+export function ShareSheet({ name, by, link, words, color, page, draw, onClose }: SheetProps) {
   useLang();
   const { made, failed, share } = useDrawing(name, draw);
   const chat = inWeChat();
@@ -30,7 +44,7 @@ export function ShareSheet({ name, by, link, color, page, draw, onClose }: { nam
             </a>
           ))}
           {!chat && typeof navigator.share === "function" ? (
-            <button type="button" class="btn btn-quiet grow" onClick={() => void navigator.share({ title: [name, by].filter(Boolean).join(" · "), url: link }).then(() => told("link"), () => undefined)}>
+            <button type="button" class="btn btn-quiet grow" onClick={() => void navigator.share({ title: [name, by].filter(Boolean).join(" · "), ...(words && { text: words }), url: link }).then(() => told("link"), () => undefined)}>
               {t("picLink")}
             </button>
           ) : (
@@ -47,7 +61,7 @@ export function ShareSheet({ name, by, link, color, page, draw, onClose }: { nam
             {t("picFailed")}
           </p>
         ) : (
-          <div class="drawn" style={brandStyle(color)}>
+          <div class="drawn" style={color && brandStyle(color)}>
             {/* (it takes the focus: on a short screen the sheet is scrolled with the arrows too) */}
             {made ? <img class="poster-img" tabIndex={0} src={made.url} alt={t("picOf", { name })} width={made.width} height={made.height} /> : <p role="status">{t("picBusy")}</p>}
           </div>

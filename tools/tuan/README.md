@@ -1434,7 +1434,7 @@ to hear of that number's orders at the shop ("大米团 送你一张券").
 ## 拼单
 
 A buyer sends their group buy to friends from their order's page (Steve's "继续", 2026-12-04; 邀朋友一起拼:
-the phone's share sheet, or the link copied where there is none, as in WeChat). The link is the group
+as a picture with the link in its code, or the link: "Pictures to send on"). The link is the group
 buy's with the order's public name (`?from=<ref>`, `migrations/0032_invites.sql`: never its code,
 which with the last four opens the order). Opened, the group buy's page says whose it is, the name
 kept short (王*美 邀你一起拼), and how many ordered from it (`GET /tuan/api/offers/<id>/invites/<ref>`);
@@ -2202,7 +2202,8 @@ chats is one tap away (Steve's "继续", 2026-12-12: `ui/Cheer.tsx`, `shops.firs
   - Whoever found it has it behind 分享, at the top of a good's, an open group buy's and a shop's
     page (`ui/ShareDoor.tsx`, `ui/ShareSheet.tsx`): the phone sends the picture or the link, a
     computer saves the one and copies the other, and in WeChat, where a picture goes out with a long
-    press, there's the link to copy.
+    press, there's the link to copy. An order's invitation (拼单) opens the same, that buyer's own
+    link in the code.
   - Its shop has it as its posters (`ui/PosterView.tsx`): the shop's or the group buy's, and with a
     tap on one of the goods along the top, that one's alone, its options together at the lowest
     price (「起」).

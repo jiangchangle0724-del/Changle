@@ -786,7 +786,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             link={`${location.origin}${BASE}/t/${page.offer.id}`}
             color={page.shop.look.color}
             page="buy"
-            parts={({ buyFlyer }) => buyFlyer({ ...page, goods: page.items.filter((item) => !isGone(item)).map((item) => ({ ...item, left: true })), orders: page.offer.roster === "off" ? 0 : page.orders, link: `${location.origin}${BASE}/t/${page.offer.id}`, from: "friend" })}
+            parts={({ offerFlyer }) => offerFlyer(page, `${location.origin}${BASE}/t/${page.offer.id}`)}
           />
         )}
       </TopBar>

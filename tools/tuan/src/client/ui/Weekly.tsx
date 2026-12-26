@@ -8,7 +8,7 @@ import { dayText, inWeChat, t } from "../i18n";
 import { LangSwitch, Skeleton, useLang, useTitle } from "./common";
 import { OwnerLocked, BackLink, useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { FlyerParts } from "./flyer";
-import { buyFlyer } from "./flyers";
+import { offerFlyer } from "./flyers";
 import { posterHeading, shopParts } from "./ShopPoster";
 import { closesWords, XhsFields, xhsFlyer, xhsWords } from "./XhsSheet";
 
@@ -97,8 +97,7 @@ async function prepare(plan: Plan, index: number, places: (list: string[]) => vo
   if ("id" in pick) {
     const page = await getOffer(pick.id);
     places([...page.points.map(p => p.name + " " + p.address), ...page.rules.filter(r => r.kind === "area").map(r => r.label)]);
-    const goods = page.items.filter((item) => item.left === null || item.left >= item.least).map((item) => ({ ...item, left: true }));
-    parts = buyFlyer({ ...page, goods, orders: page.offer.roster === "off" ? 0 : page.orders, link: "", from: "poster" });
+    parts = offerFlyer(page, "", "poster");
   } else {
     parts = shopParts(await getShop(pick.slug));
   }

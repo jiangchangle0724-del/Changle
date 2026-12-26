@@ -252,7 +252,8 @@ test("05 another phone earns one coupon on handover, before any review", async (
   await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
   await open(page, code);
   await expect(page.locator(".invite-reward")).toHaveText("朋友首单拿到货，你得 $5.25 券");
-  await page.getByRole("button", { name: "复制邀请链接" }).click();
+  await page.getByRole("button", { name: "发给朋友" }).click();
+  await page.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   const friend = await phone(browser);
   await friend.goto((await copied(page))!);
   await expect(friend.locator(".invite-from")).toContainText("小*");

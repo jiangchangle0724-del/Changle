@@ -77,7 +77,8 @@ export function picture(id: string): Promise<HTMLImageElement | null> {
 export function scanned(link: string, from: "poster" | "qr" | "friend" = "poster"): string {
   try {
     const url = new URL(link);
-    url.searchParams.set("from", from);
+    // (an invitation's says whose it is already: 拼单, Order.tsx)
+    if (!url.searchParams.has("from")) url.searchParams.set("from", from);
     return url.toString();
   } catch {
     return link;
