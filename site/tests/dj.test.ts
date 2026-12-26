@@ -7,7 +7,7 @@ import type { Rendered } from "../src/party/dj/fake/render";
 import { beatFrames, SECTIONS, sectionFrames, type Section } from "../src/party/dj/fake/sections";
 import { ALL_SECTIONS, ANY_SECTION, BED, KITS, sectionById, sectionOf } from "../src/party/dj/fake/styles";
 import { CLIP_DB, ClipDeck, clipOf, loadClip, type Clip } from "../src/party/dj/clip/clip";
-import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, whyNot, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
+import { danceBpm, hitsOf, lengthOf, lessOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, whyNot, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
 import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
@@ -1282,12 +1282,12 @@ await test("youtube: how long a found video is, and only what plays in Canada (D
   const found = "abcdefgh".split("").map((c) => ({ id: c.repeat(11), t: c, a: "" }));
   ok(JSON.stringify(timed(found, can).map((h) => [h.t, h.s])) === JSON.stringify([["c", 298], ["g", null], ["a", 724]]), `the songs first, what's longer after them, one that's live without a length (${JSON.stringify(timed(found, can))})`);
 
-  const ask = async (path: string, key: string | undefined, answer: (what: string, u: URL) => Response) => {
+  const ask = async (path: string, key: string | undefined, answer: (what: string, u: URL) => Response, kept?: unknown) => {
     const asked: string[] = [];
     const real = globalThis.fetch;
     const g = globalThis as unknown as { caches?: unknown };
     const realCaches = g.caches;
-    g.caches = { default: { match: async () => undefined, put: async () => undefined } };
+    g.caches = { default: { match: async () => (kept ? Response.json(kept) : undefined), put: async () => undefined } };
     globalThis.fetch = (async (u: string) => {
       const url = new URL(String(u));
       const what = url.pathname.split("/").pop()!;
@@ -1334,6 +1334,29 @@ test("a song nobody picks a video for: one of a song's length, its singer's if t
   };
   const hows = [await how("/yt/search?q=if+only"), await how("/yt/search?q=if+only+karaoke"), await how("/yt/search?q=if+only&free=1"), await how("/yt/search?q=if+only&any=1")];
   ok(JSON.stringify(hows) === JSON.stringify(["moderate,true,6", "moderate,true,12", "none,true,12", "none,-,6"]), `each search as it's meant (${hows.join(" | ")})`);
+  // a name YouTube answers with nothing at all, whatever's asked with it (Steve on Dec 26: 辣台妹): asked with a little less of it, once
+  ok(lessOf("辣台妹") === "辣台" && lessOf("頑童 辣台妹") === "頑童 辣台" && lessOf("辣台妹 KTV") === "辣台 KTV" && lessOf("晴天") === null && lessOf("if only") === null, "a little less of a name");
+  const names: string[] = [];
+  const shy = (hits: boolean) => (what: string, u: URL) => {
+    if (what !== "search") return Response.json({ items: ["a", "b"].map((c) => ({ id: c.repeat(11), status: { embeddable: true }, contentDetails: { duration: "PT4M" } })) });
+    names.push(u.searchParams.get("q")!);
+    return Response.json({ items: hits && u.searchParams.get("q") === "辣台" ? [["a", "辣台灣小吃"], ["b", "頑童MJ116【辣台妹】"]].map(([c, title]) => ({ id: { videoId: c.repeat(11) }, snippet: { title, channelTitle: "" } })) : [] });
+  };
+  const less1 = await ask(`/yt/search?q=${encodeURIComponent("辣台妹")}`, "k", shy(true));
+  ok(names.join() === "辣台妹,辣台" && less1.body?.hits?.map((h) => h.id[0]).join("") === "ba", `nothing by the whole name: by less of it, the ones with all of it first (${names.join()}, ${JSON.stringify(less1.body)})`);
+  names.length = 0;
+  const less2 = await ask(`/yt/search?q=${encodeURIComponent("没这首歌")}`, "k", shy(false));
+  ok(names.join() === "没这首歌,没这首" && less2.body?.hits?.length === 0, "nothing either way: twice asked, no more");
+  names.length = 0;
+  await ask("/yt/search?q=nosuchsong", "k", shy(false));
+  ok(names.join() === "nosuchsong", "nothing to leave off: once");
+  names.length = 0;
+  const less3 = await ask(`/yt/search?q=${encodeURIComponent("辣台妹")}`, "k", shy(true), { hits: [], out: [] });
+  ok(names.join() === "辣台" && less3.body?.hits?.length === 2, "kept from before that it finds nothing: only by less of it");
+  names.length = 0;
+  await ask(`/yt/search?q=${encodeURIComponent("辣台妹")}`, "k", shy(true), { hits: [], out: [], less: 1 });
+  await ask(`/yt/search?q=${encodeURIComponent("辣台妹")}`, "k", shy(true), { hits: [{ id: "x", t: "x", a: "" }], out: [] });
+  ok(names.length === 0, "kept that neither does, or what it found: nothing asked");
   const i1 = await ask("/yt/info?id=ccccccccccc", "k", fine);
   ok(i1.body?.s === 298 && i1.asked.join() === "oembed,videos", "a pasted link's length");
   const i0 = (await ask("/yt/info?id=bbbbbbbbbbb", "k", fine)) as unknown as { status: number; body: { why?: string; t?: string; a?: string } };
