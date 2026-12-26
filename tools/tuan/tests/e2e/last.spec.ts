@@ -41,7 +41,8 @@ test("on a shop's page: what was in it, for what it comes to now and what's gone
   await page.goto(`/tuan/s/${slug}`);
   await expect(strip(page)).toContainText("照上次的来一份");
   await expect(strip(page).locator(".last-names")).toHaveText("五常大米 10kg ×2、黄小米 2lb");
-  await expect(strip(page).locator(".last-sum")).toHaveText("$84.80 · 土鸡蛋 30 枚没有了");
+  await expect(strip(page).locator(".last-sum")).toHaveText("$84.80");
+  await expect(strip(page).locator(".hint")).toHaveText("土鸡蛋 30 枚没有了");
   await fits(page, "the last order over a shop's goods");
   const found = await new AxeBuilder({ page }).include(".last-time").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(found.violations.map((one) => one.id)).toEqual([]);
@@ -84,5 +85,20 @@ test("next week's group buy has last week's, and the very one it was in doesn't;
   await fits(page, "last week's, in this week's group buy");
   await strip(page).click();
   await expect(page.locator(".dock-total")).toHaveText("about $63.49");
-  await expect(page.locator(".item", { hasText: "羊肉片" }).or(page.locator(".item", { hasText: "lamb" })).locator(".stepper")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Choose a weight: / })).toHaveText("1.5 lb");
+});
+
+test("a shop with more goods than its page has at first: what isn't on it yet isn't said to be gone, and the tap brings all of it", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const store = await storeOf(request, slug, 60);
+  const { order: placed } = await order(request, store, { name: "小麦", phone: "604 555 0173" }, [["五常大米", 1000], ["小料 58", 2000]]);
+  await handOver(request, placed.code);
+  const page = await phone(browser, { viewport: { width: 390, height: 844 } });
+  await opened(page, placed.code, "0173");
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(strip(page).locator(".last-names")).toHaveText("五常大米 10kg");
+  await expect(strip(page).locator(".hint")).toHaveCount(0);
+  await strip(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/t/${store}`));
+  await expect(page.locator(".page")).toContainText("小料 58");
 });

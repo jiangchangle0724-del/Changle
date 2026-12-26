@@ -818,6 +818,25 @@ scrolls sideways.
   timer knows whose goods have no news).
 * A word at the foot of 我的 and of the carts stands over the tabs, not on them (`.page-tabs .toast-wrap`).
 
+## 照上次的来一份
+
+Somebody who has ordered at a shop finds that order over its goods, one tap from the cart (T187, 2026-12-26;
+`ui/LastTime.tsx`, `src/engine/again.ts`): on the shop's page, and in its next group buy, where last week's goods are known
+by their names. It says what was in it, what that comes to now (with 多件优惠 and 满减, as the bar under the page and
+checkout say it) and what of it can't be had.
+
+* It's there once the last order is over with: handed over, or three days old where nobody marked it (`OVER_AFTER`). Not in
+  the very group buy that order was in, nor while there's something in the cart as the page is opened, nor for a gift, a
+  shop on its days off or a page that's only looked at.
+* No more of a good than there is, in whole steps of it. A good that's gone, sold out, or sold by another unit now is named
+  under the strip. Where the shop has more goods than its page has at first and one wasn't found among them, nothing is
+  said to be gone, and the tap goes by way of 再来一单, which has the whole list.
+* The phone keeps what was in the latest order at each of twenty shops (`tuan.last`, written as the order's page is read;
+  the privacy page says so), so the strip is there from the first drawing and nothing moves. An order from before this is
+  asked for once, for the next time. The server knows nothing of it.
+* The bar under a shop's page takes the 满减 off its sum as well (`priceCart`, as the cart and checkout do). Until T187 it
+  said 已减 $5 under a sum that hadn't.
+
 ## 为你推荐
 
 The first row on home, over the kinds and the days, for everybody (T113; Steve, 2026-12-22: 「把为你推荐放在最上面，因为
