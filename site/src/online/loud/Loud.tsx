@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { reduced } from "../../lib/motion";
 import { SFX } from "../../shared/dj/sfx";
@@ -26,11 +26,24 @@ const WAIT_S = 5;
 /** a line that slams down in the middle stays this long; one at a time */
 const SLAM_MS = 2400;
 
-type Line = { n: number; seat: SeatView; what: ReactNode; style: Style; row: number; dur: number; wait: number; small?: boolean };
+type Line = { n: number; seat: SeatView; what: ReactNode; style: Style; small?: boolean };
 type Slam = { n: number; seat: SeatView; what: ReactNode; /** a voiced line's own toy, beside whoever says it */ toy?: string; ms: number };
 
-/** about how wide a line is, in ems: its face and name, then its words */
-const wide = (text: string, name: string) => [...text].reduce((n, c) => n + (/[\u0000-ɏ]/.test(c) ? 0.62 : 1.1), 0) + [...name].length * 0.7 + 3;
+/** One of them: `place` sends it off once it is there, before anybody sees it, by how wide it has turned out. */
+function Flying({ line: { seat, style, small, what, n }, place }: { line: Line; place: (el: HTMLElement, style: Style, n: number) => void }) {
+  const at = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (at.current && !at.current.style.getPropertyValue("--dur")) place(at.current, style, n);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div ref={at} className={`loud-line is-${style}${small ? " is-small" : ""}`}>
+      <Sitter seat={seat} later />
+      <small>{seat.name}</small>
+      {what}
+    </div>
+  );
+}
 
 /**
  * 弹幕 at every table (shared/loud.ts; Steve, 2026-12-25): lines with somebody's face on them fly across the top in their style, or slam down in
@@ -44,45 +57,61 @@ export function Loud({ screen = false }: { screen?: boolean }) {
   const [slam, setSlam] = useState<Slam | null>(null);
   const count = useRef(0);
   const free = useRef<number[]>([]);
+  /** those that wait for the one that is up */
   const next = useRef<Slam[]>([]);
+  const up = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const here = screen || hasNoise(room, me);
   const playing = !!room?.playing;
 
-  const fly = (seat: SeatView, text: string, style: Style, what: ReactNode, small = false) => {
-    const el = box.current;
-    if (!el) return;
+  const fly = (seat: SeatView, style: Style, what: ReactNode, small = false) => {
+    const n = ++count.current;
+    setLines((l) => [...l, { n, seat, what, style, small }]);
+  };
+  const gone = (n: number) => setLines((l) => l.filter((x) => x.n !== n));
+  /** the first row that is free, or will be */
+  const place = (el: HTMLElement, style: Style, n: number) => {
+    const all = box.current;
+    if (!all) return;
     const kind = screen ? "screen" : "phone";
-    const em = parseFloat(getComputedStyle(el).fontSize) * (small ? 0.72 : 1);
-    const across = el.clientWidth;
-    const w = wide(text, seat.name) * em;
+    const across = all.clientWidth;
+    const w = el.offsetWidth;
     const speed = across / CROSS_S[kind];
     const t = performance.now() / 1000;
     const rows = free.current;
     let row = style === "flip" ? ROWS[kind] : 0;
     if (style !== "flip") for (let k = 0; k < ROWS[kind]; k++) if ((rows[k] ?? 0) < (rows[row] ?? 0)) row = k;
     const wait = Math.max(0, (rows[row] ?? 0) - t);
-    if (wait > WAIT_S) return;
+    if (wait > WAIT_S) return gone(n);
     const still = reduced();
     const dur = still ? STILL_S : (across + w) / speed;
-    rows[row] = t + wait + (still ? STILL_S : (w + em * 1.6) / speed);
-    const n = ++count.current;
-    setLines((l) => [...l, { n, seat, what, style, row, dur, wait, small }]);
-    window.setTimeout(() => setLines((l) => l.filter((x) => x.n !== n)), (wait + dur) * 1000 + 200);
+    // (a breath between one and the next)
+    rows[row] = t + wait + (still ? STILL_S : (w + across * 0.05) / speed);
+    el.style.setProperty("--row", String(row));
+    el.style.setProperty("--dur", `${dur.toFixed(2)}s`);
+    el.style.setProperty("--wait", `${wait.toFixed(2)}s`);
+    window.setTimeout(() => gone(n), (wait + dur) * 1000 + 200);
   };
   const drop = (seat: SeatView, what: ReactNode, ms = SLAM_MS, toy?: string) => {
     const s = { n: ++count.current, seat, what, toy, ms };
-    setSlam((up) => (up ? (next.current.length < 3 && next.current.push(s), up) : s));
+    if (up.current) return void (next.current.length < 3 && next.current.push(s));
+    up.current = true;
+    setSlam(s);
   };
   useEffect(() => {
     if (!slam) return;
-    const id = window.setTimeout(() => setSlam(next.current.shift() ?? null), slam.ms);
+    const id = window.setTimeout(() => {
+      const after = next.current.shift() ?? null;
+      up.current = !!after;
+      setSlam(after);
+    }, slam.ms);
     return () => window.clearTimeout(id);
   }, [slam]);
   // (another game, or back at the table: what was on its way doesn't belong there)
   useEffect(() => {
     next.current = [];
     free.current = [];
+    up.current = false;
     setSlam(null);
     setLines([]);
   }, [room?.playing, here]);
@@ -98,7 +127,7 @@ export function Loud({ screen = false }: { screen?: boolean }) {
       if (!x) return;
       sound(e.data![0], Math.max(0, (e.data![1] ?? 0) - now()));
       const name = lang === "zh" ? x.zh : x.en;
-      return fly(seat, name, "plain", <><Toy name={SFX_TOY[x.cat]} />{name}</>, true);
+      return fly(seat, "plain", <><Toy name={SFX_TOY[x.cat]} />{name}</>, true);
     }
     if (e.k !== "loud") return;
     if (e.v) {
@@ -112,7 +141,7 @@ export function Loud({ screen = false }: { screen?: boolean }) {
     const text = e.t ?? READY.find((g) => g.id === e.r?.[0])?.lines[e.r?.[1] ?? -1]?.[lang];
     if (!text) return;
     if (e.s === "big") drop(seat, <Words text={text} style="big" />);
-    else fly(seat, text, e.s, <Words text={text} style={e.s} />);
+    else fly(seat, e.s, <Words text={text} style={e.s} />);
   });
 
   if (!here) return null;
@@ -127,11 +156,7 @@ export function Loud({ screen = false }: { screen?: boolean }) {
       </p>
       <div aria-hidden="true">
         {lines.map((l) => (
-          <div key={l.n} className={`loud-line is-${l.style}${l.small ? " is-small" : ""}`} style={{ ["--row" as string]: l.row, ["--dur" as string]: `${l.dur}s`, ["--wait" as string]: `${l.wait}s` } as CSSProperties}>
-            <Sitter seat={l.seat} later />
-            <small>{l.seat.name}</small>
-            {l.what}
-          </div>
+          <Flying key={l.n} line={l} place={place} />
         ))}
         {slam && (
           <div key={slam.n} className="loud-slam" style={{ ["--ms" as string]: `${slam.ms}ms` } as CSSProperties}>
