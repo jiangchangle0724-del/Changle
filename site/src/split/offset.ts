@@ -11,6 +11,7 @@
  * The sums only: Adjust.tsx is the screen (tests/split-offset.test.ts).
  */
 import { applyChange } from "./changes";
+import type { ExpenseEdit } from "./ops";
 import { balances, offsetEnds, isAmount, nextRot, openOffsets, settlement, type Expense, type Ledger, type Step } from "./core";
 
 /**
@@ -86,6 +87,19 @@ export function offsetOf(l: Ledger, ask: { sides: Sides; other: string; way: Way
     offset: true,
   };
 }
+
+/** 之前欠小美 20, said in a line (sentence.ts, owed): the same line, whoever is owed getting it from whoever owes; in the ledger's own currency, whatever it was said in. */
+export const owedLine = ({ payer, amount, note, split, date }: Pick<ExpenseEdit, "payer" | "amount" | "note" | "split" | "date">, as: { id: string; at: number; rot: number }): Omit<Expense, "gone"> => ({
+  kind: "expense",
+  ...as,
+  payer,
+  amount,
+  note,
+  split,
+  category: "other",
+  ...(date ? { date } : {}),
+  offset: true,
+});
 
 const same = (a: Step, b: Step) => a.from === b.from && a.to === b.to && a.amount === b.amount;
 const unpaid = (l: Ledger) => settlement(l).steps.filter((s) => !s.paid);

@@ -5100,7 +5100,7 @@ async function sentencing() {
 /**
  * 一句话 at the ledger's foot (SayIt.tsx, 2026-12-22): over the ledger, ready to type into; the row it will be under the
  * words as they come; recorded from there and taken back; several at once, a line each, held against what the list says
- * they come to; 改一改 to 记一笔; no amount, another currency, no rates; shut in one step, however; what Enter does on a
+ * they come to; who owes whom from something else, which is no expense; 改一改 to 记一笔; no amount, another currency, no rates; shut in one step, however; what Enter does on a
  * phone and on a computer; over a small phone's keyboard the row still in sight; and what is recorded lands where it can
  * be seen, wherever the list was.
  */
@@ -5172,6 +5172,27 @@ async function sayingIt() {
   ok((await rows()).join().startsWith("小费 你付 · 阿甲一个人的"), `one paid for somebody else: ${(await rows()).join()}`);
   await pa.keyboard.press("Escape");
   await onLedger();
+
+  // who owes whom from something else (2026-12-25): no expense, the line 改金额 makes, and what was spent stays what it was
+  await way.click();
+  await field.fill("之前欠阿甲");
+  ok(!(await rows()).length && flat(await sheet.locator(".split-sentence-parts li").allInnerTexts()).join() === say("zh", "offsetLine", { from: "你", to: "阿甲" }) && (await notes()).join() === t("sayAmount") && !(await edit.count()), `之前欠阿甲: between whom, and how much is still to say (${(await notes()).join()}); it is nothing for 记一笔`);
+  await field.fill("打车 60 我付的 大家平分，之前欠阿甲 5，上次奶茶");
+  const owes = await rows();
+  ok(owes.length === 2 && owes[0].startsWith("打车 你付 · 3 人平分") && owes[1] === `上次奶茶 ${say("zh", "offsetLine", { from: "你", to: "阿甲" })} $5.00 借入 $5.00`, `said with something else, a line of its own: ${owes.join(" | ")}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-owes-zh-390x664.png") });
+  await save.click();
+  await pa.locator("#split-list .split-row", { hasText: "上次奶茶" }).waitFor();
+  await onLedger();
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator("#split-settle .split-row").first().waitFor();
+  const plan = flat(await pa.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts());
+  const spent = flat([await pa.locator(".split-summary").innerText()])[0];
+  ok(plan.some((x) => x.startsWith("阿甲 给 你") && x.includes(`$15.00 ${say("zh", "adjustedLess", { amount: "$5.00" })}`)) && plan.some((x) => x.startsWith("阿乙 给 你") && x.includes("$20.00")) && spent.includes("$60.00"), `结清: 阿甲 pays that much less, 阿乙 what they did, and $60 was spent (${plan.join(" | ")})`);
+  await pa.getByRole("tab", { name: t("expenses") }).evaluate((b: HTMLElement) => b.click());
+  await pa.getByRole("button", { name: t("undo"), exact: true }).click();
+  await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
 
   // several at once: a list as it stands in a chat
   await way.click();

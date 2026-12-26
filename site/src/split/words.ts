@@ -281,6 +281,7 @@ export const W = {
   sayEdit: { zh: "改一改", en: "Edit" },
   sayDone: { zh: "记好了", en: "Saved" },
   sayDoneMany: { zh: "记好 {n} 笔", en: "Save {n}" },
+  sayOwes: { zh: "以前欠的也能记：之前欠{who} 20。", en: "Old debts too: I owe {who} 20." },
   sayAmount: { zh: "还差金额。", en: "How much was it?" },
   sayRate: { zh: "正在看今天的汇率…", en: "Getting today's rate…" },
   sayNoRate: { zh: "没连上，查不到今天的汇率。点「改一改」自己填。", en: "Not connected, so today's rate isn't known. Tap Edit to type one in." },
@@ -1660,6 +1661,16 @@ export const SENTENCE_SAYS = {
   onBehalf: ["帮", "替"],
   /** someone, then one of these: what their part came to, and theirs to pay back (老王那份我先垫了, Kevin's share) */
   portion: ["的那一份", "那一份", "的那份", "那份", "的份", "'s share", "\u2019s share", "'s part", "\u2019s part", "'s half", "\u2019s half"],
+  /** One owes another that much, from something else (之前欠小美 20, 小美还欠我 15, I owe 小美 20): nothing anybody paid here. What may stand between them, and what makes it none */
+  owes: ["欠了", "欠着", "欠", "owes", "owed", "owe"],
+  owesBetween: ["之前", "以前", "先前", "上次", "上回", "还", "也", "都", "已经", "一直", "总共", "一共", "still", "already", "also"],
+  /** several of them, so much each: 小美和阿杰都欠我 20, 我欠小美和阿杰各 20 */
+  owesEach: ["各自", "各", "都", "每人", "each", "both"],
+  owesNot: ["不", "没", "没有", "别", "don't", "don\u2019t", "doesn't", "doesn\u2019t", "didn't", "didn\u2019t", "not", "never"],
+  /** what a line like that has round it, and says nothing by: 我之前在别的事情上…，那我可以在这边抵消 */
+  owesFrom: ["那", "可以", "在这边", "在这里", "这边", "这里", "想", "要", "帮我", "记一下", "一下", "吧", "先", "就", "在别的事情上", "别的事情上", "在别的事上", "别的事情", "别的事", "在其他事情上", "其他事情", "其他事", "from something else", "for something else"],
+  /** the same said of the settling up: 抵消小美 20, 小美抵掉 20, by whoever is typing */
+  setOff: ["抵消掉", "抵消", "抵掉", "抵扣掉", "抵扣", "扣掉", "knock off", "take off"],
   /** a name by itself is who paid (打车 24 我, 晚饭 186 小王), unless one of these comes right before it, with a space: 蛋糕 给 小王 58 */
   notTheirs: ["给", "帮", "替", "为", "送", "还", "欠", "to", "from", "of", "with", "at"],
   /** whoever is typing, by itself anywhere in a line; the English one only at either end (call me a cab) */

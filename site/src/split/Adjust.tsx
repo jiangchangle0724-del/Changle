@@ -165,8 +165,8 @@ export const AdjustButton = ({ lang, onClick }: { lang: Lang; onClick: () => voi
   </span>
 );
 
-/** What was changed on an amount so far, each with a way to take it off. */
-export function Changed({ ledger, told, amount, me, lang, mayChange, onOff }: { ledger: Ledger; told: Told[]; /** the amount as it is now */ amount: number; me: string | undefined; lang: Lang; mayChange: boolean; /** one was taken off */ onOff?: (e: Expense) => void }) {
+/** What was changed on an amount so far, each with a way to take it off; and between whom, where it isn't a transfer between those two themselves. */
+export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }: { ledger: Ledger; told: Told[]; /** the amount as it is now */ amount: number; /** the transfer it is, from and to; none: all that somebody pays, or gets */ on?: [string, string]; me: string | undefined; lang: Lang; mayChange: boolean; /** one was taken off */ onOff?: (e: Expense) => void }) {
   const toast = useToast();
   // (taken off: the amount above goes back by itself; a toast would sit behind the sheet, so it is only said aloud)
   const [off, setOff] = useState(false);
@@ -180,7 +180,9 @@ export function Changed({ ledger, told, amount, me, lang, mayChange, onOff }: { 
       {told.length > 0 && (
         <ul className="split-changed">
           {told.map(({ e, by }) => {
-            const line = plain ? lessOrMore(by, ledger.currency, lang) : `${offsetLine(e, ledger, me, lang)} ${money(e.amount, ledger.currency, lang)}`;
+            const two = Object.values(offsetEnds(e));
+            const whose = offsetLine(e, ledger, me, lang);
+            const line = !plain ? `${whose} ${money(e.amount, ledger.currency, lang)}` : on && two.every((id) => on.includes(id)) ? lessOrMore(by, ledger.currency, lang) : `${lessOrMore(by, ledger.currency, lang)} · ${whose}`;
             return (
               <li key={e.id}>
                 <span>
