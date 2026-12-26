@@ -4028,6 +4028,7 @@ try {
     await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
     assert.notEqual(await demo.locator("#sort-what").innerText(), firstSorted);
     assert.equal(await demo.locator("#sort-rule-ask").count(), 0, "nothing was moved, so nothing was asked");
+    await demo.locator(".sort-bloom > canvas").waitFor(); // (its lines as petals, one of them in its category's colour)
     await banner();
     await screen(demo, "demo-sort-learned");
     // undone whole: the rule goes back with the choice it was learned from, and the line is shown again first
@@ -4041,6 +4042,7 @@ try {
     await category(demo, "购物");
     await demo.getByRole("heading", { name: "都分好了", exact: true }).waitFor();
     await demo.getByText("这次分了 2 笔，记了 2 条规则。", { exact: true }).waitFor();
+    await demo.locator(".sort-bouquet > canvas").waitFor();
     await banner();
     await screen(demo, "demo-sort-done");
     await demo.getByRole("button", { name: "好了", exact: true }).click();

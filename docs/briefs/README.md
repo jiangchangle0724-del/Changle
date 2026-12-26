@@ -2,9 +2,9 @@
 
 changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个对话只管一块，每块在这里有一份档案。档案就是对话的记忆：开工先读，收尾更新。换对话、换模型，都从档案接上。
 
-## 平台（5 个）
+## 平台（6 个）
 
-各个游戏共用的东西归这 5 个对话管。
+各个游戏共用的东西归这 6 个对话管。
 
 | 对话名 | 档案 | 管什么 |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 平台 · 房间与联机 | [rooms.md](rooms.md) | 房间服务器、规则引擎、协议、桌子和入座 |
 | 平台 · 账号与头像 | [accounts.md](accounts.md) | 登录、换邮箱、个人页、AI 头像、3D 小人、好友、聊天、后台、给 MoneyLens 的交接码 |
 | 平台 · 大屏 | [tv.md](tv.md) | changle.ca/tv（简短状态在 `docs/status/tv.md`） |
+| 平台 · 安防 | [security.md](security.md) | 全站安全和备份、陷阱、每周复查（简短状态在 `docs/status/security.md`；没修好的东西不写进仓库） |
 
 ## 小游戏（18 个）
 

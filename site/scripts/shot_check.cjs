@@ -37,6 +37,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await h.goto(BASE);
   await h.evaluate(() => localStorage.setItem("lazysusan.name", "Host"));
   await h.locator(".dock-join").click();
+  await h.locator(".way.is-own").click();
   await h.locator(".join-open").click();
   await h.waitForURL(/\/t\/[A-Z0-9]{4}/);
   const code = h.url().match(/\/t\/([A-Z0-9]{4})/)[1];

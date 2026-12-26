@@ -1,7 +1,7 @@
 /** A month as a flower (src/app/bloom.ts): what a petal is worth, how many there are, and how they are shared. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bloomOf, MOST_PETALS, MOST_SEEDS, worthOf, yearBloom } from "../src/app/bloom";
+import { bloomOf, linePetals, MOST_PETALS, MOST_SEEDS, spentPetals, worthOf, yearBloom } from "../src/app/bloom";
 import type { MonthSum } from "../src/app/month";
 
 const month = (shares: [string | null, number][], income = 0, name = "2026-12"): MonthSum => {
@@ -58,4 +58,31 @@ test("the year's petals are the months' own: none is made up and none is lost", 
   assert.deepEqual([...new Set(of("travel"))], [1], "the trip's petals all come from the month of the trip");
   assert.ok(Math.abs(of("housing").filter((m) => m === 0).length - of("housing").filter((m) => m === 1).length) <= 1);
   assert.ok(of("dining").every((m) => m !== 1) && of("dining").includes(2));
+});
+
+test("what was just imported makes a flower of its own: its categories from the outside in, nothing where nothing was spent", () => {
+  const petals = spentPetals([{ category: "groceries", amount: 21_210 }, { category: null, amount: 5_600 }, { category: "dining", amount: 1_845 }]);
+  assert.deepEqual([...new Set(petals)], ["groceries", null, "dining"]);
+  assert.ok(petals.length > MOST_PETALS / 2.6 && petals.length <= MOST_PETALS, String(petals.length));
+  assert.deepEqual(spentPetals([]), []);
+  assert.deepEqual(spentPetals([{ category: "dining", amount: 40 }]), ["dining"], "a few cents are a petal");
+});
+
+test("the lines of a sort as petals: the first one filed at the heart, those that wait round the outside", () => {
+  const lines = ["dining", "dining", "shopping", ...Array<null>(9).fill(null)];
+  assert.deepEqual(linePetals(lines), [...lines].reverse(), "a petal a line");
+  assert.deepEqual(linePetals([]), []);
+  // a few lines still make a flower, each as many petals as another
+  for (const n of [1, 2, 3, 5, 7]) {
+    const petals = linePetals(Array.from({ length: n }, (_, i) => String(i))), each = petals.length / n;
+    assert.ok(petals.length >= 8 && Number.isInteger(each), `${n}: ${petals.length}`);
+    assert.deepEqual(petals, Array.from({ length: petals.length }, (_, i) => String(n - 1 - Math.floor(i / each))));
+  }
+  // and of hundreds, one in so many: filing goes on turning petals, the last line the last of them
+  const many = (filed: number): (string | null)[] => linePetals(Array.from({ length: 500 }, (_, i) => (i < filed ? "dining" : null)));
+  const turned = Array.from({ length: 501 }, (_, filed) => many(filed).filter(Boolean).length);
+  assert.equal(many(0).length, 72);
+  assert.deepEqual([turned[0], turned[500]], [0, 72]);
+  assert.ok(turned.every((n, i) => i === 0 || (n >= turned[i - 1]! && n - turned[i - 1]! <= 1)));
+  assert.equal(many(499).filter(Boolean).length, 72, "a petal turns with the first line it stands for");
 });

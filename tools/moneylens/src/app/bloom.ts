@@ -43,6 +43,23 @@ export function bloomOf(month: MonthSum, worth: number): Bloom {
   return { month: month.month, worth, parts, petals, seeds: known ? Math.min(MOST_SEEDS, Math.max(0, Math.round(month.net / worth))) : 0, known };
 }
 
+/** The petals of what was spent, from the outside in, each its category's: for a flower that stands by itself. */
+export function spentPetals(shares: MonthSum["shares"]): (string | null)[] {
+  const all = { month: "", spending: 0, income: 0, net: 0, lines: 0, shares };
+  return bloomOf(all, worthOf([all])).parts.flatMap(({ category, petals }) => Array<string | null>(petals).fill(category));
+}
+
+/** The most petals, and the fewest, of a flower whose petals are lines. */
+const MOST_LINES = 72, FEW = 8;
+/**
+ * Lines as petals, from the outside in: the first of them at the heart. Where there are only a few, each has several;
+ * where there are more than can be told apart, a petal is that of one in so many.
+ */
+export function linePetals(lines: readonly (string | null)[]): (string | null)[] {
+  const n = lines.length, petals = n > MOST_LINES ? MOST_LINES : n && n * Math.ceil(FEW / n);
+  return Array.from({ length: petals }, (_, i) => lines[Math.floor((petals - 1 - i) * n / petals)]!);
+}
+
 /**
  * The year's flower, and which of its months each petal is from: a category's petals go to the months as its money did,
  * so that the same petals make the months' flowers and the year's. In the order the year's flower has them.

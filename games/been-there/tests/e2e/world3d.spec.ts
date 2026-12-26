@@ -1556,13 +1556,23 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   // Two big screens in the same room: one with the 3D board, one with the drawn board. Each notes the
   // most banknotes it ever showed at once, every amount that floated off, and how well one that began
   // beside a team went along as the table turned that team away (`along`: 1, still beside it; 0, left behind).
+  // And the first rent to cross the 3D board as coins, from one team's traveler to the other's: how many
+  // (`n`), and how many have landed in all once its own have (`by`: every payment's up to it). On a slow
+  // machine the next payment's coins are off before these are in, so the air is never clear in between.
   const screen = async (name: string, w3d: boolean): Promise<Phone> => {
     const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 960, height: 540 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
     track(ctx);
-    await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [], along: 0 };
+    await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [], along: 0, rent: null };
       const began = new Map();
+      let last = null, sum = 0;
       setInterval(() => {
         const m = window.__money;
+        const c = window.__w3dCoins;
+        if (c && c.last && c.last !== last) {
+          last = c.last;
+          sum += last.n;
+          if (!m.rent && last.from >= 0 && last.to >= 0) m.rent = { n: last.n, by: sum };
+        }
         m.notes = Math.max(m.notes, document.querySelectorAll(".money-fx .note").length);
         for (const e of document.querySelectorAll(".money-fx .money-amount")) {
           if (!m.amounts.includes(e.textContent)) m.amounts.push(e.textContent);
@@ -1599,8 +1609,8 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   await a.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(real.page.locator(".screen .boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
   await expect(drawn.page.locator(".screen .boardwrap")).toBeVisible();
-  type Coins = { flying: number; landed: number; last: { from: number; to: number; n: number } | null };
-  type Money = { notes: number; amounts: string[]; along: number };
+  type Coins = { flying: number; landed: number };
+  type Money = { notes: number; amounts: string[]; along: number; rent: { n: number; by: number } | null };
   const seen = (tv: Phone) =>
     tv.page.evaluate(() => {
       const w = window as unknown as { __w3dCoins?: Coins; __money: Money };
@@ -1611,22 +1621,22 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   // its owner. The second throw brings one; but a payment over 4 s old by the time a busy screen gets to it
   // isn't played (ui/Moments.tsx MoneyFx), and on a slow machine it may be a later one.
   const rents = (m: Money) => m.amounts.filter((x) => x.startsWith("+$") && m.amounts.includes(x.replace("+", "−")));
-  let coins: Coins | null = null;
+  let last = "";
   const paid = async () => {
     const r = await seen(real);
     const d = await seen(drawn);
-    const last = (coins = r.coins)?.last;
-    return !!last && last.from >= 0 && last.to >= 0 && r.coins!.flying === 0 && d.money.notes > 0 && rents(r.money).some((x) => rents(d.money).includes(x));
+    last = JSON.stringify({ r, d });
+    const { rent } = r.money;
+    return !!rent && r.coins!.landed >= rent.by && d.money.notes > 0 && rents(r.money).some((x) => rents(d.money).includes(x));
   };
   let both = false;
   for (const end = Date.now() + 200_000; Date.now() < end; ) {
-    // (asked once: by the next look, another payment's coins may be on their way)
     if ((both = await paid())) break;
     let acted = false;
     for (const p of [a, b]) if (await tap(p)) acted = true;
     if (!acted) await a.page.waitForTimeout(150);
   }
-  expect(both, "a rent was paid on both screens").toBe(true);
+  expect(both, `a rent was paid on both screens (${last})`).toBe(true);
   // (played on, till the table has turned with an amount still up)
   for (const end = Date.now() + 60_000; Date.now() < end && (await seen(drawn)).money.along < 0.6; ) {
     let acted = false;
@@ -1637,9 +1647,8 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   const r = await seen(real);
   const d = await seen(drawn);
   // The 3D screen: coins (four at least, all landed), never a banknote, and the amounts at both ends.
-  // (those of that rent: by now another payment's may be on their way)
-  expect(coins!.last!.n).toBeGreaterThanOrEqual(4);
-  expect(coins!.landed).toBeGreaterThanOrEqual(coins!.last!.n);
+  expect(r.money.rent!.n).toBeGreaterThanOrEqual(4);
+  expect(r.coins!.landed).toBeGreaterThanOrEqual(r.money.rent!.by);
   expect(r.money.notes, "no banknotes over the coins").toBe(0);
   expect(r.money.amounts.some((t) => t.startsWith("−$"))).toBe(true);
   expect(r.money.amounts.some((t) => t.startsWith("+$"))).toBe(true);

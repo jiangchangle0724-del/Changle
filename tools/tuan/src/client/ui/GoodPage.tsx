@@ -6,7 +6,7 @@ import { track } from "../track";
 // cart, the weight picker and checkout are its group buy's (Offer.tsx OfferView), so whatever is
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
@@ -110,9 +110,9 @@ export function GoodPage(props: GoodPageProps) {
   const here = { offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit };
   useEffect(() => {
     track({ kind: "view", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
-    // (最近看过, T177: on this phone alone)
-    seeGood(here, page.items.filter((one) => one.name === item.name && one.section === item.section).map((one) => one.id));
   }, [item.id]);
+  // (最近看过, T177: on this phone alone; noted as it's drawn, since whoever chose one may step straight back)
+  useLayoutEffect(() => seeGood(here, page.items.filter((one) => one.name === item.name && one.section === item.section).map((one) => one.id)), [item.id]);
   // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
   const [saved, setSaved] = useState(keptGoods);
   const kept = saved.find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
