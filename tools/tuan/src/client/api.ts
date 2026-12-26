@@ -398,8 +398,10 @@ export interface Mine {
   /** where it stood when last looked at (T78): its ticket is drawn at once, with no network too */
   card?: MineCard;
 }
+/** 示例店 (their addresses begin so): what a visitor did there is cleared away after a week (src/server/demo.ts). A phone lets go of it too, or it would go on asking for it, each a wrong try. */
+const cleared = (slug: string | undefined, since: number) => !!slug?.startsWith("demo-") && Date.now() - since > 7 * 86_400_000;
 export function myOrders(): Mine[] {
-  return readJson<Mine[]>("tuan.orders", []).filter((o) => o && typeof o.code === "string" && typeof o.tail === "string");
+  return readJson<Mine[]>("tuan.orders", []).filter((o) => o && typeof o.code === "string" && typeof o.tail === "string" && !cleared(o.card?.shop?.slug, o.at));
 }
 /** An order just placed, or opened: newest first, thirty at most. */
 export function rememberOrder(page: OrderPage, tail: string): void {
@@ -791,7 +793,7 @@ export interface HeldBooking {
   card: BookingCard;
 }
 export const BOOKINGS_KEPT = 20;
-export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number");
+export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number" && !cleared(one.card.shop?.slug, one.card.end ?? one.card.at));
 export const bookingTail = (code: string): string | null => myBookings().find((one) => one.code === code)?.tail ?? null;
 export function keepBookings(cards: readonly BookingCard[]): void {
   const now = new Map(cards.map((card) => [card.code, card]));
@@ -846,7 +848,7 @@ export interface HeldCustom {
   card: CustomCard;
 }
 export const CUSTOMS_KEPT = 20;
-export const myCustoms = (): HeldCustom[] => readJson<HeldCustom[]>("tuan.customs", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.day === "string");
+export const myCustoms = (): HeldCustom[] => readJson<HeldCustom[]>("tuan.customs", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.day === "string" && !cleared(one.card.shop?.slug, Date.parse(one.card.day)));
 export const customTail = (code: string): string | null => myCustoms().find((one) => one.code === code)?.tail ?? null;
 export function keepCustoms(cards: readonly CustomCard[]): void {
   const now = new Map(cards.map((card) => [card.code, card]));

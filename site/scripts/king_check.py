@@ -129,6 +129,8 @@ def give(pg, tag=None):
     ok(pg.locator(".kg-order .is-blank").count() == 0 and nums.locator("visible=true").count() >= 3, f"{want} called, every blank filled")
     ok(pg.locator(".kg-numbers [aria-pressed=true]").count() == want, "and the coins say which")
     if tag:
+        # (the seal lights up over a third of a second: read it when it's lit)
+        pg.wait_for_timeout(500)
         shot(pg, tag + "-draft")
         reads(pg, "calling the numbers")
     seal.click()

@@ -52,6 +52,7 @@ export function PromptPeople({
   turned = people.length,
   glad = [],
   stage = [],
+  drawing = false,
   bagged,
   voters,
   photo,
@@ -86,6 +87,8 @@ export function PromptPeople({
   glad?: readonly string[];
   /** 全家版's little act: whoever is on stage */
   stage?: readonly string[];
+  /** 替罪羊: the light is going round, and it's on `star` */
+  drawing?: boolean;
   /** 谁干的: whoever has handed something in has a paper bag over their head till the reading begins */
   bagged?: readonly string[];
   /** online: a small round face, for whoever pointed at someone */
@@ -133,7 +136,7 @@ export function PromptPeople({
   const most = across(n) >= 5 || n > 6 ? 3 : 5;
   return (
     <div
-      className={`pd-people${calling ? " is-calling" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}${fingers ? " has-hands" : ""}`}
+      className={`pd-people${calling ? " is-calling" : ""}${drawing ? " is-drawing" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}${fingers ? " has-hands" : ""}`}
       style={{ "--across": across(n), "--across-short": acrossShort(n), "--short": faceShort(n) / size, "--face": `${size}px`, "--flip": `${PROMPTS_FLIP}ms` } as CSSProperties}
       role="group"
       aria-label={zh ? "谁" : "Who"}

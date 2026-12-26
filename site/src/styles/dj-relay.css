@@ -373,7 +373,6 @@
   color: var(--color-on-accent);
 }
 .rl {
-  --sign: clamp(112px, min(72vw, 100svh - 508px), 310px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -384,13 +383,6 @@
   text-align: center;
   transition: --rl-side var(--dur-emphasis) linear;
   animation: rl-in var(--dur-enter) linear both;
-}
-.rl.is-out {
-  --sign: clamp(112px, min(72vw, 100svh - 420px), 310px);
-}
-/* (whoever watches has both words to read) */
-.rl.is-watching.is-ready {
-  --sign: clamp(112px, min(72vw, 100svh - 590px), 310px);
 }
 .rl > * {
   margin: 0;
@@ -474,11 +466,178 @@
 .rl h2.is-me {
   font-size: var(--text-2xl);
 }
+/* the sign has whatever room is left, and nothing is ever laid over anything (Steve's phone on Dec 25: the red button was
+   over its seconds, and the hints over the line to sing) */
 .rl-stage {
+  --sign: clamp(100px, min(88cqw, 93cqh), 310px);
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-height: 112px;
+  container-type: size;
+}
+.rl-ring {
   position: relative;
   display: grid;
   place-items: center;
-  margin-block: calc(var(--sign) * 0.03) calc(var(--sign) * 0.06) !important;
+}
+/* three songs to sing from, beside it */
+.rl-stage.has-hints {
+  --sign: min(37cqw, 220px);
+  flex: 1 1 auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  container-type: inline-size;
+}
+.rl-hints {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rl-hints li {
+  animation: rl-hint 320ms calc(var(--n) * 60ms) var(--ease-out) backwards;
+}
+@keyframes rl-hint {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.rl-hint {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: 6px var(--space-2);
+  overflow: hidden;
+  border-radius: var(--r-field);
+  background: var(--color-text);
+  color: var(--color-bg);
+  text-align: left;
+  transition: transform 140ms var(--ease-out);
+}
+.rl-hint:active {
+  transform: scale(0.97);
+}
+.rl-hint > i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--rl-side);
+}
+.rl-hint > i svg {
+  fill: currentColor;
+}
+.rl-hint:is(.is-waiting, .is-bad) > i svg {
+  fill: none;
+}
+.rl-hint.is-waiting > i svg {
+  animation: djx-spin 900ms linear infinite;
+}
+.rl-hint > span {
+  display: grid;
+  gap: 1px;
+}
+.rl-hint b {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 800 var(--text-md) / 1.22 var(--font-text);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.rl-hint small {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: 600 var(--text-xs) / 1.3 var(--font-text);
+}
+.rl-hint small span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rl-hint em {
+  flex: none;
+  font-style: normal;
+  opacity: 0.72;
+}
+/* (as long as its best part plays) */
+.rl-hint.is-on::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--rl-side);
+  transform-origin: 0 50%;
+  animation: rl-clip var(--clip) linear both;
+}
+@keyframes rl-clip {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* under them: what a tap does, then where all of the song is; and others */
+.rl-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 52px;
+}
+.rl-foot p {
+  flex: 1;
+  margin: 0;
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / 1.35 var(--font-text);
+  text-align: left;
+}
+.rl-foot a {
+  text-decoration: none;
+  display: grid;
+  align-content: center;
+  min-height: var(--tap);
+  color: var(--color-text);
+  text-align: left;
+}
+.rl-foot a b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 var(--text-sm) / 1.35 var(--font-text);
+}
+.rl-foot a small {
+  color: var(--color-text-2);
+  font: 500 var(--text-xs) / 1.35 var(--font-text);
+}
+.rl-foot > button:not(.rl-late) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-text) 12%, transparent);
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+}
+.rl-foot > button:not(.rl-late):active {
+  background: color-mix(in oklab, var(--color-text) 22%, transparent);
+}
+.rl-foot .rl-late {
+  flex: 1;
 }
 .rl-ask {
   font: 700 var(--text-lg) / 1.4 var(--font-text);
@@ -544,37 +703,11 @@
 .rl-own svg {
   flex: none;
 }
-.rl-help {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-.rl-help span {
-  display: grid;
-  gap: 1px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--r-field);
-  background: var(--color-text);
-  color: var(--color-bg);
-  text-align: left;
-  animation: djr-pop 280ms var(--ease-pop) both;
-}
-.rl-help b {
-  font: 800 var(--text-md) / 1.3 var(--font-text);
-}
-.rl-help small {
-  font: 600 var(--text-xs) / 1.3 var(--font-text);
-  opacity: 0.72;
-}
 .rl-acts {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
   display: grid;
   gap: var(--space-2);
   margin-top: auto !important;
-  padding: var(--space-3) 0 calc(var(--space-3) + var(--safe-bottom));
+  padding: var(--space-2) 0 calc(var(--space-3) + var(--safe-bottom));
 }
 .rl-acts .ui-button-primary {
   background: var(--rl-side);
@@ -627,6 +760,20 @@
 .rl-faces[data-n="3"] button {
   flex: 1 1 0;
 }
+/* (a big team: one row, pushed along with a finger) */
+.rl-faces[data-n="many"] {
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  gap: 6px;
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rl-faces[data-n="many"] button {
+  flex: 0 0 66px;
+  min-width: 66px;
+}
 .rl-faces button:active {
   transform: scale(0.94);
 }
@@ -676,8 +823,8 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: 52px;
-  padding: 0 var(--space-4);
-  border-radius: var(--r-pill);
+  padding: 4px var(--space-4);
+  border-radius: 26px;
   background: var(--color-danger);
   color: var(--color-on-danger);
   font: 800 var(--text-md) / 1.3 var(--font-text);
@@ -773,14 +920,13 @@
   .rl-late {
     min-height: var(--tap);
   }
-  /* (the call for the line before stands in for "sung? pick who's next") */
-  .rl-late ~ .rl-pick {
-    display: none;
+  .rl-foot {
+    min-height: var(--tap);
   }
 }
 @media (max-height: 480px) {
-  .rl {
-    --sign: 96px;
+  .rl-stage {
+    --sign: 100px;
   }
   .rl-secs {
     font-size: var(--text-sm);
