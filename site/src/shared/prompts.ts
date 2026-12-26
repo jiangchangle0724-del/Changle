@@ -69,8 +69,8 @@ export const depthAt = (n: number, hot: 0 | 1 | 2 = 0) => (n % 4 === 3 ? 1.5 : M
 const heatOf = (packs: readonly string[]): 0 | 1 | 2 => (packs.includes("extreme") ? 2 : packs.includes("spicy") ? 1 : 0);
 /** How many of the next cards that fit are looked at for one of the right depth (a few would soon be only those passed over). */
 const LOOK = 40;
-/** How a game picks among them: how many cards it has dealt, how deep each place in the list goes, and its dice. */
-export type Pace = { n: number; depth: (i: number) => number; random?: () => number };
+/** How a game picks among them: how many cards it has dealt, how deep each place in the list goes, and its dice. `met`: how many here have met the card there on another night. */
+export type Pace = { n: number; depth: (i: number) => number; random?: () => number; met?: (i: number) => number };
 
 /** What `deal` needs to know of a card. */
 type Listed = { cat: string; fam?: string; off?: boolean };
@@ -83,7 +83,8 @@ export const suits = (card: Listed, packs: readonly string[]) => packs.includes(
  * `packs`, those cards are shuffled back in first (all but `current`, unless that's the only one).
  * `allow` can rule cards out for now (点名卡 with too few players): they stay in the pile. A card
  * that's been put away (`off`) is never dealt. With `pace` it's one of the next few, the likelier
- * the nearer it is to how deep the game is by now.
+ * the nearer it is to how deep the game is by now; and never one somebody here has met while there's
+ * one nobody has.
  */
 export function deal(
   pile: number[],
@@ -96,8 +97,17 @@ export function deal(
 ): number {
   const fits = (i: number) => !!cards[i] && !cards[i].off && suits(cards[i], packs) && allow(i);
   const coming = () => {
-    const at: number[] = [];
-    for (let k = pile.length - 1; k >= 0 && at.length < (pace ? LOOK : 1); k--) if (fits(pile[k])) at.push(k);
+    let at: number[] = [];
+    let least = Infinity;
+    for (let k = pile.length - 1; k >= 0 && (least > 0 || at.length < (pace ? LOOK : 1)); k--) {
+      if (!fits(pile[k])) continue;
+      const met = pace?.met?.(pile[k]) ?? 0;
+      if (met < least) {
+        least = met;
+        at = [];
+      }
+      if (met === least && at.length < (pace ? LOOK : 1)) at.push(k);
+    }
     return at;
   };
   let next = coming();
@@ -124,6 +134,37 @@ export function deal(
  */
 export function joinIn(pile: number[], from: number, to: number, int: (n: number) => number) {
   for (let i = from; i < to; i++) if (!pile.includes(i)) pile.splice(int(pile.length + 1), 0, i);
+}
+
+/*
+ * 没见过的先来: a phone remembers the cards it has met (games/promptsRules.ts), on whichever night and at
+ * whichever table. At an online one everybody's phone says which, once a game and by place only, and the
+ * deal goes to the cards the fewest people here have met (`met` above).
+ */
+/** Places in a list of `size`, a bit each: some 160 letters for the longest list. */
+export function packPlaces(places: readonly number[], size: number): string {
+  const bits = new Uint8Array(Math.ceil(size / 8));
+  for (const i of places) if (i >= 0 && i < size) bits[i >> 3] |= 1 << (i & 7);
+  return btoa(String.fromCharCode(...bits));
+}
+/** The places in it; none when it isn't one of those (it comes from a phone). */
+export function placesIn(packed: unknown, size: number): number[] {
+  if (typeof packed !== "string" || packed.length > 2000) return [];
+  let bits = "";
+  try {
+    bits = atob(packed);
+  } catch {
+    return [];
+  }
+  const places: number[] = [];
+  for (let i = 0; i < size && i >> 3 < bits.length; i++) if ((bits.charCodeAt(i >> 3) >> (i & 7)) & 1) places.push(i);
+  return places;
+}
+/** How many here have met each card, a digit a place (nine is nine or more), with one more for each of `places`. */
+export function metBy(met: string | undefined, places: readonly number[], size: number): string {
+  const many = [...(met ?? "").padEnd(size, "0")].map(Number);
+  for (const i of places) many[i] = Math.min(9, many[i] + 1);
+  return many.join("");
 }
 
 /** How many of `packs`' cards are still in `pile`. */

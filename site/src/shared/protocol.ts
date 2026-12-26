@@ -671,6 +671,8 @@ export type PromptsView = {
   left: number;
   /** the table's own cards waiting, per game, and how many of them this phone wrote (12-22) */
   slips?: { never: number; likely: number; mine: number };
+  /** this phone has said which cards it has met on other nights (12-25; `false` asks for them) */
+  knows?: boolean;
   /** 数手指: how many each player started with (0: not counting) and how many each has folded */
   fingers?: 0 | 5 | 10;
   lost?: Record<string, number>;

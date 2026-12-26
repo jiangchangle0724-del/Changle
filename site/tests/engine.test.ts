@@ -59,7 +59,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, LISTED as PROMPT_LISTED, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
-import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
+import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, packPlaces, pickWho, twistFor } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
 import { guessMatches, wordsOf } from "../src/data/postit";
@@ -3290,6 +3290,52 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   }
   ok(met.has("extreme") && (st.piles as { never: number[] }).never.length === PROMPT_CARDS.never.length - 12, `a room from before gets the new cards (${[...met].join(" ")})`);
 });
+ucTest("prompts online: another night at the same table starts with cards nobody there has met", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  const size = PROMPT_CARDS.never.length;
+  const t0 = (t: ReturnType<typeof setup>, pid = "p0") => t.view<PV>(pid);
+  const at = new Map(PROMPT_CARDS.never.map((c, i) => [c.zh, i]));
+  const met: Record<string, number[]> = { p0: [], p1: [], p2: [] };
+  const tell = (t: ReturnType<typeof setup>, pid: string, places = met[pid]) => t.g(pid, "met", { never: packPlaces(places, size), likely: "" });
+  /** a game of `n` cards; every phone remembers them */
+  const play = (t: ReturnType<typeof setup>, n: number) => {
+    const got: number[] = [];
+    while (got.length < n) {
+      t.g("p0", "draw");
+      const i = at.get(t.view<PV>("p0").card!.zh)!;
+      got.push(i);
+      for (const id of t.ids) met[id].push(i);
+      t.g("p0", "force");
+      t.g("p0", "next");
+    }
+    return got;
+  };
+  const first = setup(3);
+  first.act("p0", { a: "start", game: "prompts" });
+  ok(t0(first).knows === false, "the room asks every phone");
+  first.g("p1", "met", { never: 7, likely: "%%" });
+  ok(t0(first, "p1").knows === true && t0(first).knows === false, "nonsense from a phone counts for nothing, and it isn't asked again");
+  const monday = play(first, 90);
+  ok(new Set(monday).size === 90, "one evening: no card twice");
+
+  // the next night, a table of its own: the same three, and what each of them has met
+  const next = setup(3);
+  next.act("p0", { a: "start", game: "prompts" });
+  met.p2 = [...met.p2, ...PROMPT_CARDS.never.flatMap((c, i) => (c.cat === "abroad" ? [i] : []))];
+  for (const id of next.ids) tell(next, id);
+  tell(next, "p1", PROMPT_CARDS.never.map((_, i) => i));
+  ok(next.ids.every((id) => t0(next, id).knows), "once each");
+  const tuesday = play(next, 90);
+  ok(!tuesday.some((i) => monday.includes(i)), "none of last night's");
+  ok(!tuesday.some((i) => PROMPT_CARDS.never[i].cat === "abroad"), "nor one that only one of them has met, while there are others");
+
+  // everybody has met all of them: the deal goes on as ever
+  const old = setup(3);
+  old.act("p0", { a: "start", game: "prompts" });
+  for (const id of old.ids) tell(old, id, PROMPT_CARDS.never.map((_, i) => i));
+  ok(new Set(play(old, 30)).size === 30, "people who have met everything play on");
+});
+
 ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
   const theirs = (m: "never" | "likely") => PROMPT_CARDS[m].filter((c) => !c.off && PROMPT_FAMILY_ALL.includes(promptCatAt(c, PROMPT_FAMILY_ALL)));
