@@ -6,7 +6,7 @@
  *   GET /api/yt/info?id=VIDEO      a link's video by its id: title and channel (YouTube's oEmbed, no key)
  *                              and, with the key, its length (one unit). One that can't play here: 404,
  *                              { error, why, t, a }, `why` as in shared/dj/youtube.ts `YtNo` (Dec 24)
- *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded (the YouTube Data API: needs the
+ *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded, 12 to sing to (the YouTube Data API: needs the
  *                              owner's YOUTUBE_API_KEY, a Cloudflare secret; { nokey: true } without it,
  *                              { quota: true } once the key's searches for the day are used up); `out`, the
  *                              ones found that can't play here, by id and name, and why (Dec 24). With
@@ -32,7 +32,7 @@
  * the rest say how long they are (可惜没如果's first hit was a twelve-minute film).
  */
 import { otherList } from "./playlists";
-import { hitsOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
+import { hitsOf, KARAOKE, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
 
@@ -40,6 +40,8 @@ type Env = { YOUTUBE_API_KEY?: string };
 
 /** Where the big screens are. */
 const HERE = "CA";
+/** a search for a video to sing to: many of those are kept to YouTube's own site, so twice as many are looked at (it costs the same) */
+const KTV = new RegExp(KARAOKE, "i");
 
 /** One question to the YouTube Data API: its answer, or what went wrong (`quota`: the key's day is used up; `gone`: no such playlist). */
 async function dataApi(env: Env, what: string, params: Record<string, string>) {
@@ -104,7 +106,7 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   const hit = await cache.match(at);
   // (kept before Dec 25, one that left some out didn't say their ids: asked again)
   if (hit && !((await hit.clone().json().catch(() => null)) as { out?: { id?: string }[] } | null)?.out?.some((x) => !x.id)) return hit;
-  const r = await dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: "moderate" }), maxResults: "6", q });
+  const r = await dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: "moderate" }), maxResults: KTV.test(q) ? "12" : "6", q });
   if (!r.ok) {
     // the key's searches for the day are used up ({ quota }), or the key can't search at all (not a
     // key, or the YouTube Data API not switched on for it: as good as no key): answers the phones can

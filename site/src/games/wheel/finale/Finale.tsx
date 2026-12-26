@@ -301,10 +301,16 @@ export default function Finale({ guests: now, dry, spins, ms, most, clock, from,
   );
 }
 
+/*
+ * The words come in with the browser's own animations (finale.css): those keep time while the picture takes all a
+ * slow phone or TV has. Counted in frames, the letters of a title stood there at two and a half times their size.
+ */
+const GONE = { opacity: 0, transition: { duration: 0.15 } };
+
 /** One line over the stage. */
 function Line({ children, small }: { children: ReactNode; small?: string }) {
   return (
-    <motion.div className="wf-line" initial={{ opacity: 0, y: 14, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
+    <motion.div className="wf-line" exit={GONE}>
       <p>{children}</p>
       {small && <small>{small}</small>}
     </motion.div>
@@ -317,18 +323,18 @@ function Title({ award, guests, zh }: { award: { key: string; title: T; who: num
   // (letters in Chinese, words in English: a word is not to break)
   const parts = zh ? Array.from(title) : title.split(" ");
   return (
-    <motion.div className={`wf-title is-${award.key}`} style={{ "--who": guests[award.who[0]].color } as CSSProperties} initial="off" animate="on" exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }}>
+    <motion.div className={`wf-title is-${award.key}`} style={{ "--who": guests[award.who[0]].color } as CSSProperties} exit={GONE}>
       <h2 aria-label={title}>
         {parts.map((x, i) => (
-          <motion.span key={i} aria-hidden="true" variants={{ off: { opacity: 0, scale: 2.6, y: -30, rotate: i % 2 ? 9 : -9 }, on: { opacity: 1, scale: 1, y: 0, rotate: 0, transition: { type: "spring", stiffness: 520, damping: 23, delay: i * 0.07 } } }}>
+          <span key={i} aria-hidden="true" style={{ "--i": i, "--lean": `${i % 2 ? 9 : -9}deg` } as CSSProperties}>
             {x}
-          </motion.span>
+          </span>
         ))}
       </h2>
-      <motion.p variants={{ off: { opacity: 0, y: 16 }, on: { opacity: 1, y: 0, transition: { delay: 0.34, type: "spring", stiffness: 300, damping: 24 } } }}>
+      <p>
         <b>{names(award.who.map((i) => guests[i].name), zh)}</b>
         <span>{say(award.why, zh)}</span>
-      </motion.p>
+      </p>
     </motion.div>
   );
 }

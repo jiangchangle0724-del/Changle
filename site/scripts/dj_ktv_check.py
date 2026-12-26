@@ -1,6 +1,6 @@
 """打碟 · DJ Booth: KTV 模式 on the phone's 点歌 page (Dec 25), a TV and two phones, YouTube standing in. On, every song asked
-for is its KTV version, theirs to sing; one that has none says so and plays the original; a search is for KTV versions too;
-the day's searches used up; a song shared from another app; the switch kept for the night, on that phone only.
+for is its KTV version, theirs to sing; one that has none says so and plays the original; one whose KTV version YouTube keeps
+to its own site plays the next one; a search is for KTV versions too; the day's searches used up; a song shared from another app; the switch kept for the night, on that phone only.
 
 Needs the two local servers (site/README.md).
 usage: python3 scripts/dj_ktv_check.py [zh|en] [--axe]
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from dj_night import BASE, L, LANG, OUT, deck, fails, new_tv, ok, open_tv, said, shot, sit, tell, until, vid, waits  # noqa: E402
 
 AXE = "--axe" in sys.argv
-asked, mode = [], {"none": set(), "quota": False}
+asked, mode = [], {"none": set(), "more": set(), "quota": False}
 
 
 def yt(route):
@@ -27,7 +27,7 @@ def yt(route):
     sings = song != q
     hits = [{"id": vid("mv" + song), "t": f"{song} 官方MV", "a": "Official", "s": 240}, {"id": vid("mix" + song), "t": f"{song} KTV 必点串烧 Karaoke mix", "a": "Hits", "s": 5400}]
     if sings and not any(n in song for n in mode["none"]):
-        hits.append({"id": vid("ktv" + song), "t": f"{song}【KTV 伴奏】Karaoke", "a": "KTV", "s": 250})
+        hits += [{"id": vid(n + song), "t": f"{song}【KTV 伴奏】Karaoke", "a": "KTV", "s": 250} for n in (["ktv", "ktv2", "ktv3"] if song in mode["more"] else ["ktv"])]
     elif sings:
         hits = hits[:1]
     body = {"quota": True} if mode["quota"] else {"hits": hits}
@@ -172,6 +172,29 @@ with sync_playwright() as p:
     ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 1, 8000) and "Amy" in said(tv, ".tvx"), "over the whole TV, Amy's name on it")
     tv.wait_for_timeout(2500)
     shot(tv, "ktv-6-tv")
+
+    print("== YouTube keeps its KTV version to its own site: the next one")
+    song = "没人听过的歌丁"
+    mode["more"].add(song)
+    tv.evaluate("(ids) => ids.forEach((i) => { window.__ytConf.bad[i] = 150; })", [vid("ktv" + song), vid("ktv2" + song)])
+    box.fill(song)
+    ok(until(lambda: amy.locator(".djr-found .djr-song").count() == 3, 9000), "three versions found")
+    n = len(asked)
+    amy.locator(".djr-found .djr-song").first.click()
+    ok(until(lambda: any(r.get("yt") == vid("ktv" + song) for r in line()), 6000), "the first asked for")
+    for _ in range(12):
+        # (it comes on, or is up next: never the YouTube page)
+        if on().get("yt") == vid("ktv3" + song):
+            break
+        was = on().get("id")
+        if (deck(amy).get("up") or {}).get("find") or deck(amy).get("drop"):
+            until(lambda: on().get("id") not in (None, was) or on().get("yt") == vid("ktv3" + song), 9000)
+            continue
+        amy.evaluate("() => window.__ws.send(JSON.stringify({ t: 'act', a: { a: 'g', g: { x: 'next' } } }))")
+        until(lambda: on().get("id") not in (None, was) or (deck(amy).get("up") or {}).get("find"), 9000)
+    ok(on().get("yt") == vid("ktv3" + song) and on().get("sing") and not on().get("out"), f"on: the third, still to sing, not opened on YouTube ({on().get('text')}, {len(asked) - n} searches)")
+    ok(until(lambda: (tv.evaluate("() => window.__yt && { video: window.__yt.video, state: window.__yt.state }") or {}).get("video") == vid("ktv3" + song), 8000), "and playing on the TV")
+    amy.locator(".djr-search .djr-search-btn").click()
 
     print("== kept for the night")
     amy.reload(wait_until="networkidle")
