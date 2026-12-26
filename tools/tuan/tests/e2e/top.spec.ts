@@ -101,6 +101,17 @@ test("a merchant puts a good at the front of 为你推荐, sees what came of it,
     await expect(one).toContainText("看到 1 次 · 点开 1 次 · 卖了 1 单", { timeout: 1500 });
   }).toPass({ timeout: 20_000 });
 
+  // 今天 says so (T183): how it's doing so far, how long it's there, and a tap from the page it's on
+  await mine.goto(`/tuan/my?shop=${slug}`);
+  const row = mine.locator('[aria-labelledby="wb-promo"]').getByRole("link", { name: /牛奶吐司/ });
+  await expect(row).toContainText("今天到现在 · 首页第一排");
+  await expect(row).toContainText("看到 1 · 点开 1 · 1 单");
+  await expect(row).toContainText(/放到 \d+月\d+日/);
+  await still(mine);
+  await fits(mine, "今天, with what came of promoting");
+  await row.click();
+  await expect(mine).toHaveURL(`/tuan/my/s/${slug}/top`);
+
   // taken down: asked once, and gone from home
   await one.getByRole("button", { name: "拿下来" }).click();
   await one.getByRole("button", { name: "先留着" }).click();
@@ -111,6 +122,19 @@ test("a merchant puts a good at the front of 为你推荐, sees what came of it,
   await buyer.goto("/tuan/");
   await expect(buyer.locator(".home-block").first()).toBeVisible();
   await expect(tileOf(buyer, slug)).toHaveCount(0);
+
+  // nothing of it there now: 今天 says there's room, until it's told not now
+  await mine.goto(`/tuan/my?shop=${slug}`);
+  const room = mine.locator(".panel", { hasText: "让更多人看到你的商品" });
+  await expect(room).toContainText(/首页第一排今天还有 \d+ 个推广位/);
+  await expect(room.getByRole("link", { name: "放一样" })).toHaveAttribute("href", `/tuan/my/s/${slug}/top`);
+  await room.getByRole("button", { name: "先不用" }).click();
+  await expect(room).toHaveCount(0);
+  const asked = mine.waitForResponse(/\/promoted$/);
+  await mine.reload();
+  await asked;
+  await still(mine);
+  await expect(room).toHaveCount(0);
 });
 
 for (const [lang, width] of [["zh-CN", 320], ["zh-CN", 393], ["en-CA", 393], ["en-CA", 1280]] as const)
@@ -220,6 +244,14 @@ test("looking round an example shop, promoting a good can be tried, and nothing 
   await one.getByRole("button", { name: "拿下来" }).click();
   await one.getByRole("button", { name: "确定拿下来" }).click();
   await expect(one).toHaveCount(0);
+  // 今天 has yesterday's numbers of them, made up and saying so; one that has ended goes up again from there, chosen already
+  await page.goto("/tuan/my");
+  const news = page.locator('[aria-labelledby="wb-promo"]');
+  await expect(news).toContainText("示例店的，数字是编的，给你看看样子。");
+  await expect(news.getByRole("link", { name: /牛奶吐司/ })).toContainText("看到 214 · 点开 31 · 5 单");
+  await news.getByRole("link", { name: /可颂/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/s/${slug}/top\\?at=near&good=`));
+  await expect(page.locator(".up-good", { hasText: "可颂" })).toHaveAttribute("aria-pressed", "true");
   expect(sent).toEqual([]);
 });
 

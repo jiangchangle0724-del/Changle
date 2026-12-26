@@ -6,6 +6,7 @@ import { api, ApiError } from "../lib/api";
 import { sfx } from "../lib/sfx";
 import { savedName } from "../online/config";
 import { useStore } from "../store";
+import { BlankBox, boxed } from "../ui/BlankBox";
 import { ToastProvider } from "../ui/Toast";
 import { useAccount, type SelfUser } from "./AccountContext";
 import { goToGoogle, googleWorks } from "./google";
@@ -54,6 +55,8 @@ const SAID: Record<string, [string, string]> = {
   "too-many": ["错太多次了，重新发一个", "Too many wrong tries. Send a new one"],
   ticket: ["太久没完成，重新登录一次", "That took a while. Start again"],
   banned: ["这个账号被站长拉黑了", "The site's owner has shut this account out"],
+  again: ["没发出去，再点一次", "That didn't go out. Press once more"],
+  "shut-out": ["这个网络暂时登录不了。换个网络再试，比如用手机流量", "This network can't sign in for now. Try another, such as your phone's own data"],
   google: ["Google 那边没登成，再点一次，或者用邮箱", "Google didn't sign you in. Try again, or use your email"],
   cancelled: ["在 Google 那边取消了。再点一次，或者用邮箱", "You cancelled at Google. Try again, or use your email"],
 };
@@ -75,6 +78,7 @@ export function SignInSteps({ first, trouble, next, onStep, onDone }: { first?: 
   const [error, setError] = useState(trouble ? said(trouble, zh) : "");
   const [wait, setWait] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLInputElement>(null);
   const [codeFocus, setCodeFocus] = useState(false);
   const goTo = (s: Step) => {
     setStep(s);
@@ -103,7 +107,7 @@ export function SignInSteps({ first, trouble, next, onStep, onDone }: { first?: 
 
   const send = (to = email.trim(), tie = step.k === "code" ? step.tie : undefined) =>
     during(async () => {
-      const d = await api<{ sent: boolean; ask?: string; busy?: boolean; dev?: string }>("/auth/code", { body: { email: to, lang, v: 2 } });
+      const d = await api<{ sent: boolean; ask?: string; busy?: boolean; dev?: string }>("/auth/code", { body: { email: to, lang, v: 2, ...boxed(box) } });
       goTo({ k: "code", email: to, ask: d.ask, busy: d.busy, dev: d.dev, tie });
       setCode(d.dev ?? "");
       setWait(45);
@@ -226,6 +230,7 @@ export function SignInSteps({ first, trouble, next, onStep, onDone }: { first?: 
         <Mail size={18} className="muted" />
         <input id="si-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => (setEmail(e.target.value), setError(""))} placeholder="you@example.com" enterKeyHint="send" />
       </div>
+      <BlankBox box={box} />
       {error && <p className="form-error">{error}</p>}
       <button type="submit" className={`btn btn-lg btn-block ${google ? "btn-ghost" : "btn-primary"}`} disabled={!email.includes("@") || busy}>
         {busy ? (zh ? "发送中" : "Sending") : zh ? "发验证码" : "Send me a code"}

@@ -1,5 +1,5 @@
-import { Camera, RotateCcw, Shuffle } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Camera, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { refreshAudio, unlockAudio } from "../../lib/audio/engine";
 import { confetti } from "../../lib/confetti";
@@ -11,20 +11,31 @@ import { useSecondsLeft } from "../../party/common";
 import { enableSensors, useWakeLock } from "../../party/sensors";
 import { loadBodies } from "../../party/shot/bodies";
 import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, Wall, wallShots, type Shot } from "../../party/shot/Parts";
+import { Filming, Who } from "../../party/shot/Poser";
 import { FIRST_NOTE, holdNote, HOW_TO_PICK, nextTurnSay, othersGel, othersSay, placeSay, POINTS_NOTE, poseSay, rulesText, squadGel, squadName, waitSteps } from "../../party/shot/say";
 import { Demo, Roles, Steps } from "../../party/shot/Who";
+import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
+import { Stand } from "../../party/stand/Stand";
 import type { ShotView } from "../../shared/protocol";
 import { losers, PICS, scoreOf } from "../../shared/shot/rules";
 import { usePenaltyText, useStore } from "../../store";
-import { Sheet } from "../../ui/Sheet";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
 import { HostButton, HostRow, Waiting } from "./common";
 
 /** 追着镜头跑 at a table (rules: shared/engine/games/shot.ts): the others set the line together, and one phone is the camera. */
-export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
+export function NetShot(props: { v: ShotView; onLeave: () => void }) {
+  const { room } = useRoom();
+  const seats = room?.seats;
+  const who = useCallback((pid: string) => (seats ? seated(seats, [pid])[0] : undefined), [seats]);
+  return (
+    <Who.Provider value={who}>
+      <Table {...props} />
+    </Who.Provider>
+  );
+}
+function Table({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, now } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
@@ -35,7 +46,6 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
   useEffect(() => holdBackground(), []);
   const { phase } = v;
   useWakeLock(phase !== "ready" && phase !== "end");
-  const [settings, setSettings] = useState(false);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [phase, v.turns.length]);
@@ -126,7 +136,7 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
   const frame = { title: GAME_BY_ID.shot.name, rules: rulesText(lang, custom).map((r) => <p key={r}>{r}</p>), onLeave };
   const uneven = new Set(v.squads.map((s) => s.length)).size > 1;
   const stop = isHost && (
-    <HostRow>
+    <HostRow later>
       <HostButton onClick={() => g("stop")}>{zh ? "不玩这局了" : "End this game"}</HostButton>
     </HostRow>
   );
@@ -136,50 +146,22 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
     const short = 4 - players.length;
     return (
       <NetFrame {...frame}>
-        <div className="sh-floor">
+        <div className="sh-way">
           <h2>{zh ? "对手拿着手机走，你们摆着动作追" : "They walk off with the camera. Pose and chase it"}</h2>
-          <Demo up={squadGel(0)} by={squadGel(1)} zh={zh} />
-          <Roles
-            squads={v.squads}
-            still={v.still}
-            zh={zh}
-            who={(s) => (
-              <ul>
-                {s.map((p) => {
-                  const seat = players.find((x) => x.id === p);
-                  return (
-                    seat && (
-                      <li key={p}>
-                        <SeatFace seat={seat} size={28} />
-                        <span>{p === me ? (zh ? "你" : "You") : seat.name}</span>
-                      </li>
-                    )
-                  );
-                })}
-              </ul>
-            )}
-          />
+          <Demo up={squadGel(0)} by={squadGel(1)} zh={zh} cast={v.squads[0]} />
+          <Roles squads={v.squads} still={v.still} zh={zh} stand={(i, name) => <Stand color={squadGel(i)} name={name} people={seated(players, v.squads[i])} me={{ id: me, name: zh ? "你" : "You" }} />} />
           <p className="sp-note">{FIRST_NOTE[lang]}</p>
-          {isHost ? (
-            <>
-              <div className="sh-row">
-                <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), g("mix"))}>
-                  <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the squads"}
-                </button>
-                <button type="button" className="sp-quiet" onClick={() => (sfx.tap(), setSettings(true))}>
-                  {settingsSay({ squads: v.squads.length, rounds: v.rounds, still: v.still }, zh).filter(Boolean).join(zh ? "，" : ", ")}
-                </button>
-              </div>
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={short > 0} onClick={() => g("go")}>
-                {short > 0 ? (zh ? `还差 ${short} 个人` : `${short} more to go`) : zh ? "开始" : "Start"}
-              </button>
-              <Sheet open={settings} onClose={() => setSettings(false)} lang={lang} title={zh ? "怎么拍" : "This game"}>
-                <SettingsRows zh={zh} range={v.range} value={{ squads: v.squads.length, rounds: v.rounds, still: v.still }} onChange={(s) => g("set", s)} />
-              </Sheet>
-            </>
-          ) : (
-            <Waiting>{zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}</Waiting>
-          )}
+          <LobbyFoot
+            low
+            zh={zh}
+            says={settingsSay({ squads: v.squads.length, rounds: v.rounds, still: v.still }, zh)}
+            settings={<SettingsRows zh={zh} range={v.range} value={{ squads: v.squads.length, rounds: v.rounds, still: v.still }} onChange={(s) => g("set", s)} />}
+            onMix={() => g("mix")}
+            start={short > 0 ? (zh ? `还差 ${short} 个人` : `${short} more to go`) : zh ? "开始" : "Start"}
+            ready={short <= 0}
+            onStart={() => g("go")}
+            waiting={zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}
+          />
           <Safety zh={zh} />
           <Private zh={zh} />
         </div>
@@ -198,7 +180,7 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
       <NetFrame {...frame}>
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
         <div className="sh-floor" style={{ ["--sh" as string]: squadGel(best.squad) }}>
-          <img src="/art/v1/shot/squad.webp" alt="" width={560} height={560} draggable={false} />
+          {level ? <img src="/art/v1/shot/squad.webp" alt="" width={560} height={560} draggable={false} /> : <Stand color={squadGel(best.squad)} people={seated(players, v.squads[best.squad] ?? [])} mood={() => "cheer"} me={{ id: me, name: zh ? "你" : "You" }} />}
           <h2>{title}</h2>
           <Board rows={v.table} zh={zh} uneven={uneven} />
           {isHost ? (
@@ -230,7 +212,7 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
     return (
       <NetFrame {...frame}>
         <div className="sh-floor" style={{ ["--sh" as string]: gel }}>
-          <img src={`/art/v1/shot/${last.score > 0 ? "squad" : "gone"}.webp`} alt="" width={560} height={560} draggable={false} />
+          <Stand color={squadGel(last.squad)} people={seated(players, v.squads[last.squad] ?? [])} mood={() => (last.score > 0 ? "cheer" : "dizzy")} me={{ id: me, name: zh ? "你" : "You" }} />
           <h2>{zh ? `${team}拿了 ${last.score} 分` : `${last.score} for ${team}`}</h2>
           <Board rows={v.table} zh={zh} uneven={uneven} />
           <p className="sh-next">{nextTurnSay(v.turns.length % v.squads.length, v.squads.length, zh)}</p>
@@ -313,7 +295,10 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
             {holding ? (zh ? "这部手机的画面断了" : "This phone lost its camera") : up ? (v.still ? (zh ? "放下手机，摆好动作！" : "Put this down and pose!") : zh ? "放下手机，追镜头！" : "Put this down and run!") : zh ? `${call(v.cam)}在拍${team}` : `${call(v.cam)} is after ${team}`}
             {up && <i>{zh ? "人别出画，动作别散" : "Stay in the picture and hold that pose"}</i>}
           </h2>
-          <p className="sh-clock tabular">{Math.max(0, inLeft)}</p>
+          <div className="sh-now">
+            {!holding && <Filming pid={v.cam} />}
+            <p className="sh-clock tabular">{Math.max(0, inLeft)}</p>
+          </div>
           <Lineup line={line} name={call} zh={zh} gel={gel} big />
           {holding && (
             <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("back")}>
@@ -379,7 +364,7 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
               {up ? (zh ? `${others}在给你们挑动作` : `${others} is picking your poses`) : zh ? `${others}在给${team}挑动作` : `${others} is picking ${team}'s poses`}
               {up && <i>{zh ? "现在还看不到：亮出来只给 10 秒记，先看就太容易了" : "You can't see them yet. You'll get 10 seconds, and peeking makes it too easy"}</i>}
             </h2>
-            <Demo up={gel} by={othersGel(v.up, v.squads.length)} zh={zh} />
+            <Demo up={gel} by={othersGel(v.up, v.squads.length)} zh={zh} cast={v.squads[v.up]} />
             {up && <Steps lines={waitSteps(v.still, zh)} gel={gel} />}
             <Safety zh={zh} />
           </>

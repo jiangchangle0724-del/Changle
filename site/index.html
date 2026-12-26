@@ -11,7 +11,7 @@
     <script>
       addEventListener("error", function (e) {
         var file = e.target;
-        // (the Christmas skin that didn't come: the everyday one it is)
+        // (tonight's skin that didn't come: the everyday one it is)
         if (file && file.className === "skin") return delete document.documentElement.dataset.skin;
         // (once React has put a screen in #root the app is running: only the first picture and its script stand there before)
         if (window.early || !file || (file.type !== "module" && file.rel !== "stylesheet") || document.querySelector("#root > :not(#shell, script)")) return;
@@ -34,20 +34,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0c22" />
     <!--
-      Christmas, December 17 to the 29th by the date in B.C. (skinOf in src/shared/season.ts): the site puts its
-      skin on (src/styles/xmas.css) before anything is painted. ?skin=xmas shows it any day, ?skin=none none.
+      What the site wears tonight, by the date in B.C. (skinOf in src/shared/season.ts has the same days): Christmas from
+      December 17, the New Year from the 30th to January 20. Its own stylesheet (src/styles/xmas.css and the others) is
+      asked for here, before anything is painted. ?skin=xmas shows one any day, ?skin=none none.
     -->
     <script>
       (function () {
         var asked = /[?&]skin=(\w+)/.exec(location.search), now = /^(127\.|localhost)/.test(location.hostname) && /[?&]now=([^&]+)/.exec(location.search);
         var here = new Date((now ? Date.parse(decodeURIComponent(now[1])) : Date.now()) - 252e5), day = (here.getUTCMonth() + 1) * 100 + here.getUTCDate();
-        if (asked ? asked[1] !== "xmas" : day < 1217 || day > 1229) return;
-        document.documentElement.dataset.skin = "xmas";
+        var skin = asked ? asked[1] : day > 1229 || day < 121 ? "newyear" : day > 1216 ? "xmas" : "";
+        // (each with its sheet, and the color of the bar round the page)
+        var worn = { xmas: ["/src/styles/xmas.css", "#071713"], newyear: ["/src/styles/newyear.css", "#090b17"] }[skin];
+        if (!(worn instanceof Array)) return;
+        document.documentElement.dataset.skin = skin;
         var bar = document.querySelector("meta[name=theme-color]");
-        if (bar.content === "#0e0c22") bar.content = "#071713";
+        if (bar.content === "#0e0c22") bar.content = worn[1];
         // (its table is the largest thing on the first screen: asked for now, not once the stylesheet has named it)
-        var table = /^\/($|t\/)/.test(location.pathname) ? '<link rel="preload" as="image" href="/art/xmas/v1/table.webp" fetchpriority="high">' : "";
-        document.write(table + '<link class="skin" rel="stylesheet" href="/src/styles/xmas.css">');
+        var table = /^\/($|t\/)/.test(location.pathname) ? '<link rel="preload" as="image" href="/art/' + skin + '/v1/table.webp" fetchpriority="high">' : "";
+        document.write(table + '<link class="skin" rel="stylesheet" href="' + worn[0] + '">');
       })();
     </script>
     <meta name="description" content="开席 Lazy Susan：中英双语聚会游戏和生活工具，一台手机传着玩，也能和朋友联机。Bilingual party games and everyday tools. Pass one phone around or play together online." />

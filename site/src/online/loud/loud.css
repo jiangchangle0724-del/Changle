@@ -1,0 +1,172 @@
+/* 弹幕 at every table (Loud.tsx): over the game, taps go through it */
+.loud {
+  --row-h: 38px;
+  position: fixed;
+  z-index: 66;
+  top: calc(var(--safe-top) + var(--bar-h, 56px) + var(--space-1));
+  left: 0;
+  right: 0;
+  height: calc(4 * var(--row-h));
+  overflow: hidden;
+  container-type: inline-size;
+  font: 900 var(--text-lg) / 1.2 var(--font-text);
+  pointer-events: none;
+}
+/* (over an open sheet: in the strip of the page that is left above it) */
+body:has(> .sheet-backdrop) > .loud {
+  top: var(--safe-top);
+}
+.loud[data-screen] {
+  --row-h: 98px;
+  --size: 58px;
+  position: absolute;
+  z-index: 26;
+  top: 70px;
+  height: 600px;
+  font-size: var(--size);
+}
+.loud-line {
+  position: absolute;
+  top: calc(var(--row) * var(--row-h));
+  left: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  height: var(--row-h);
+  color: var(--color-text);
+  white-space: nowrap;
+  text-shadow: 0 0.06em 0.14em var(--night), 0 0 0.3em var(--night);
+}
+.loud-line.is-small {
+  font-size: 0.72em;
+}
+.loud-line small {
+  color: var(--color-text-2);
+  font-size: 0.55em;
+  font-weight: 700;
+}
+.loud .djx-toy {
+  width: 1.4em;
+  height: 1.4em;
+}
+/* (whoever says it, as they are at the table, in the mood they have on) */
+.loud-line .guest {
+  flex: none;
+  width: 2.1em;
+  margin: -0.35em -0.1em -0.15em 0;
+}
+/* one that is thrown down in the middle: only one at a time */
+.loud-slam {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.15em;
+  text-align: center;
+}
+/* (what flies by goes behind it) */
+.loud-slam::before {
+  content: "";
+  position: absolute;
+  inset: 4% 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--night) 82%, transparent) 30%, transparent);
+}
+.loud-slam > * {
+  position: relative;
+}
+.loud-slam > span {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  text-shadow: 0 0 0.3em var(--night), 0 0.06em 0.14em var(--night);
+}
+.loud-slam small {
+  color: var(--color-text);
+  font-size: 0.6em;
+  font-weight: 800;
+}
+.loud-slam .guest {
+  width: 3em;
+  margin: -0.4em -0.2em -0.2em 0;
+}
+.loud-slam strong {
+  max-width: 94cqw;
+  font-size: 1.6em;
+}
+.loud-slam .words {
+  white-space: normal;
+  text-wrap: balance;
+}
+.loud-slam > span > .djx-toy {
+  width: 2.6em;
+  height: 2.6em;
+  margin: -0.5em 0 -0.3em;
+}
+/* (nothing flies for whoever asked for less motion: a line stands on the left, comes and goes) */
+.loud-line {
+  left: var(--space-3);
+  animation: loud-stand var(--dur) linear var(--wait) both;
+}
+.loud-slam {
+  animation: loud-stand var(--ms) linear both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loud-line {
+    left: 100%;
+    animation-name: loud-fly;
+  }
+  .loud-line.is-flip {
+    right: 100%;
+    left: auto;
+    animation-name: loud-back;
+  }
+  .loud-slam {
+    animation: loud-slam var(--ms) var(--ease-out) both;
+  }
+}
+@keyframes loud-stand {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+}
+@keyframes loud-fly {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-100cqw - 100%));
+  }
+}
+@keyframes loud-back {
+  to {
+    transform: translateX(calc(100cqw + 100%));
+  }
+}
+@keyframes loud-slam {
+  0% {
+    opacity: 0;
+    transform: scale(3.4) rotate(-9deg);
+  }
+  9% {
+    opacity: 1;
+    transform: scale(0.9) rotate(2deg);
+  }
+  13% {
+    transform: scale(1.07) rotate(-1deg);
+  }
+  17%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.7) translateY(20%);
+  }
+}

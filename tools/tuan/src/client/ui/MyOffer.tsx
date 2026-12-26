@@ -43,6 +43,7 @@ import { flyerOf, PosterView } from "./PosterView";
 import type { FlyerParts } from "./flyer";
 import { buyFlyer } from "./flyers";
 import { posterGoods, ShopPoster } from "./ShopPoster";
+import { buyPost, MomentsButton, shopPost, useMoments } from "./MomentsDoor";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint, IconWeekly } from "./icons-my";
 import { onBody } from "./onbody";
@@ -226,6 +227,16 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     say: (text) => setToast(text),
     onSaved: ({ goods }) => setPage((was) => was && { ...was, costs: Object.fromEntries(goods.flatMap((good) => (good.cost === null ? [] : [[good.id, good.cost]]))) }),
   });
+  // 发朋友圈 (T181): this group buy's, or the shop's whose own goods these are
+  const moments = useMoments(
+    () => {
+      if (!page || !response || page.offer.kind === "store") return shopPost(page?.shop.slug ?? "");
+      const link = `${location.origin}${BASE}/t/${page.offer.id}`;
+      return buyPost(page, buyParts({ ...page, points: response.points }, link), link);
+    },
+    !!page && (sendOn || tools || page.orders.length === 0),
+    (text) => setToast(text),
+  );
   const talkOn = (order: Order) => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: orderLabel(order), phone: order.phone.length > 4 ? order.phone : undefined, last: page?.talks?.[order.code]?.last ?? null });
   useEffect(() => {
     const order = toTalk.current ? page?.orders.find((one) => one.code === alone) : undefined;
@@ -790,6 +801,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         <div class="acts">
           {shared && <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />}
           {shared && <CopyButton text={chainOf(publicPage, link)} label={t(store ? "storeChain" : "chainButton")} icon={<IconChat />} />}
+          {shared && <MomentsButton busy={moments.coming} onClick={moments.show} />}
           {shared && (
             <button type="button" class="act" onClick={() => setPoster(true)}>
               <IconPoster />
@@ -1173,6 +1185,13 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           <div class="stack">
             <GroupMessage text={chainOf(publicPage, link)} />
             <div class="acts">
+              <MomentsButton
+                busy={moments.coming}
+                onClick={() => {
+                  setSendOn(false);
+                  moments.show();
+                }}
+              />
               <button
                 type="button"
                 class="act"
@@ -1240,6 +1259,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </div>
       )}
       {write.sheet}
+      {moments.sheet}
       {owed.sheet}
       {costs.sheet}
       {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}

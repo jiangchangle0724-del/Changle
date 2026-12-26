@@ -1830,6 +1830,9 @@ much there is of it, what changes most, near its foot.
 - **A good's sheet** the same way: its picture and name, how it's sold, its price beside how much there is, a line
   about it, allergens where the shop sells food (`sellsFood`); then 份量、分类、更多照片, 款式, 优惠, 套餐 and
   限购、整箱、税. Once it's ordered how it's sold can't change, so nothing about that is asked.
+- **套餐's photo** (T182): a set seldom has one of its own. Where two of the things in it at least have a photo, 用里面几样的照片
+  拼一张 makes one of theirs, on the phone: two side by side, a large one and two, or two by two (`ui/mosaic.ts`). It's then a photo
+  like any other. (The example shops' two sets have their shop's cover: `migrations/0104_example_sets.sql`.)
 - **It starts with the likely answer** (T138): a good is first sold by what its shop's kind mostly sells by (`usualUnit`: dishes
   by the portion, cakes, soap and beads by the piece, the rest by the box), the price typed holds from one such unit to another,
   and a pickup point's name or address says which area it's in (`src/engine/area-of.ts`: "本拿比 Metrotown", "V6Y 2B6"), until
@@ -2183,6 +2186,11 @@ The whole tool's growth, for the site's owner only (Steve's "继续", 2026-12-12
   the same count as 开了店. While applications wait, a button to the owner's home to answer them.
   How many people see `/tuan/sell` is in Cloudflare's visitor statistics, not here.
 
+谁在看开店页 (T184; `newcomersOf` in `src/server/store.ts`, `GET /tuan/api/owner/coming`): the two pages for merchants, 开店 and the
+halls', over thirty days: how many phones and computers saw them, tried a list there and tapped 免费开店, what brought them
+(the picture sent to a friend, T180, and links are `friend`), and how many shops were asked for. It's asked by itself, after the
+page: D1's free plan allows fifty questions a request, and 增长 asks nearly that many.
+
 ## 帮人开店
 
 Someone wants a shop and doesn't know where to start (T122): the site's owner gets it ready and sends a link, and they take it.
@@ -2500,6 +2508,11 @@ is this, **推上首页**; the other is 类似商品, below.
 - **What came of it**: seen (on the screen for a second), opened, and orders within a day of opening it
   (`promo_sales`: the order says what in it was opened from there, `OrderInput.top`), for the last 30 days, on the
   merchant's page. What comes after the front is counted for nobody.
+- **今天 says how it went** (T183; `ui/PromoNews.tsx`, `GET /tuan/api/my/shops/<slug>/promoted`, `promoNews` in
+  `src/server/top.ts`): each good that was at the front, or under goods like it, yesterday, with that whole day's numbers, or
+  since today, with today's so far; till when it's there; and once it has ended, 再放几天, which opens 推广商品 with it chosen
+  (`?good=`). A shop that sells and has had nothing there for two weeks is told how many places home has left, and may say
+  先不用, which this phone keeps for two weeks. Asked for once the page is drawn, by a script of its own.
 - Charging for a place, and members' free days carrying over to the next month, wait until the site earns (the plan's
   prices are with Steve, not here).
 
@@ -2545,6 +2558,28 @@ linked from the owner's panel). Steve posts it once a week, and every shop in it
 - **The words** (`weeklyPost`): a title that fits, a line a group buy (its shop, its title, when it
   closes or opens, its cities), the new shops, where to find them, and the tags; through `xhsText`
   and `citiesOf` as 发小红书's, so no address, link or contact goes out. Editable before copying.
+
+## 发朋友圈
+
+A micro shop sells in WeChat's Moments more than anywhere, and what works there is nine pictures: each good with its price, and a
+code in the middle. By hand that's an evening. (T181; `src/engine/moments.ts`, `ui/Moments.tsx`, `ui/squares.ts`.) 发朋友圈 stands
+beside 海报 on a group buy's page, in 开团了's sheet, and on the shop's card under 店铺:
+
+- **The pictures** are square, as Moments shows them side by side, and there are always as many as fill their rows: three, four
+  (two by two), six or nine. First the goods, eight at the most, those with a photo first, each with its name and its price on a
+  tag of the shop's colour; the code is the middle one of nine, else the last. What's left over is filled by the goods' other
+  photos and the shop's album, then a price list, then 怎么买 (`cellsOf`). A hall's say 预约 where a shop's say 下单.
+- **Which goods** are on it is chosen under it, one tap each; only what's new is drawn again. An example shop's pictures say it's
+  an example.
+- **The words** name five of them, how many more there are, when it closes, where it's had, and the address (`postText`). They
+  follow what's chosen until the merchant writes their own.
+- **Out**: a phone's browser sends them all at once, numbered in their order (its share sheet saves them to the album too); a
+  computer keeps them one after another; WeChat's own browser can do neither, so there each is saved with a long press, and a
+  line says how to have them all at once.
+
+All of it is drawn on the phone; nothing goes to a server, and no AI has a part in it. The code's visits count as 海报's (`from=poster`).
+
+On the shop's card 装修店铺 now stands beside 看店铺主页, so its four tiles are the four ways to send people there.
 
 ## 发小红书
 

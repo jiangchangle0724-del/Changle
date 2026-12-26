@@ -1,5 +1,5 @@
 import { Camera, Check, ChevronLeft, ChevronRight, Dices, Download, ImagePlus, ShieldCheck, TriangleAlert, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Choice, Toggle } from "../../games/Setup";
 import { reduced } from "../../lib/motion";
@@ -10,38 +10,45 @@ import { all, moments, PATIENCE, PICS, pointsOf, SHOOT_MS, type Awards, type Mar
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { camTrouble } from "../camera/engine";
-import { ShapePic } from "../freeze/poses";
 import { bodiesIn } from "./bodies";
 import { fromFile, shotCam, type ShotCam } from "./cam";
 import { mark, mover, type Move } from "./judge";
+import { Drum } from "../stand/Stand";
+import { Poser, Who } from "./Poser";
 import { sharePoster, type Poster } from "./poster";
 import { poseSay, PRIVATE, SAFE, squadGel, squadName } from "./say";
-import { shapeOf } from "./shape";
 import { chase, nudgeSound } from "./sound";
 import "../spill/spill.css";
 import "./shot.css";
 
 export type Named = (pid: string | null) => string;
-export function Stick({ pose, className = "" }: { pose: number; className?: string }) {
-  const shape = shapeOf(pose);
-  return shape && <ShapePic className={className} shape={shape} />;
-}
-
 /** The squad in their line, as the picture should show them. `marks`: how one picture went. */
 export function Lineup({ line, name, zh, gel, marks, big = false }: { line: readonly Spot[]; name: Named; zh: boolean; gel: string; marks?: readonly Mark[]; big?: boolean }) {
-  return (
-    <ol className="sh-line" data-big={big || undefined} style={{ ["--sh" as string]: gel, ["--n" as string]: line.length }}>
+  const who = useContext(Who);
+  const row = (
+    <ol className="sh-line" style={{ ["--sh" as string]: gel, ["--n" as string]: line.length }}>
       {line.map((s, i) => {
         const m = marks?.[i];
         return (
           <li key={s.pid} data-gone={(m && !m.seen) || undefined} data-off={(m && m.seen && !m.ok) || undefined}>
-            <Stick pose={s.pose} />
-            <b>{name(s.pid)}</b>
-            <span>{poseSay(s.pose, zh)}</span>
+            <Poser pose={s.pose} who={who(s.pid)} mood={m ? (m.seen && m.ok ? "happy" : "dizzy") : "idle"} />
+            <span className="sh-tag">
+              <b>{name(s.pid)}</b>
+              <span>{poseSay(s.pose, zh)}</span>
+            </span>
           </li>
         );
       })}
     </ol>
+  );
+  // (large: on a stand of their own, in the squad's colour)
+  return big ? (
+    <div className="sh-stage" style={{ ["--team" as string]: gel, ["--n" as string]: line.length }}>
+      <Drum />
+      {row}
+    </div>
+  ) : (
+    row
   );
 }
 
@@ -49,6 +56,7 @@ export function Lineup({ line, name, zh, gel, marks, big = false }: { line: read
 export function Arrange({ line, name, zh, gel, onPose, onMove, onRandom }: { line: Spot[]; name: Named; zh: boolean; gel: string; onPose: (i: number, pose: number) => void; onMove: (i: number, by: -1 | 1) => void; onRandom: () => void }) {
   const [at, setAt] = useState<number | null>(null);
   const { lang } = useStore();
+  const who = useContext(Who);
   const go = (i: number, by: -1 | 1) => (sfx.tap(), onMove(i, by));
   return (
     <>
@@ -56,7 +64,7 @@ export function Arrange({ line, name, zh, gel, onPose, onMove, onRandom }: { lin
         {line.map((s, i) => (
           <li key={s.pid}>
             <button type="button" className="sh-pick" onClick={() => (sfx.tap(), setAt(i))} aria-label={zh ? `${name(s.pid)}：${poseSay(s.pose, true)}，换一个` : `${name(s.pid)}: ${poseSay(s.pose, false)}. Change it`}>
-              <Stick pose={s.pose} />
+              <Poser pose={s.pose} who={who(s.pid)} />
               <b>{name(s.pid)}</b>
               <span>{poseSay(s.pose, zh)}</span>
             </button>
@@ -75,7 +83,7 @@ export function Arrange({ line, name, zh, gel, onPose, onMove, onRandom }: { lin
         <Dices size={18} aria-hidden="true" /> {zh ? "全部随机" : "Surprise them"}
       </button>
       <Sheet open={at !== null} onClose={() => setAt(null)} lang={lang} title={at !== null && line[at] ? (zh ? `${name(line[at].pid)}摆什么` : `${name(line[at].pid)}'s pose`) : ""}>
-        <div className="sh-poses">
+        <div className="sh-poses" style={{ ["--sh" as string]: gel }}>
           {SHOT_POSES.map((_, k) => (
             <button
               key={k}
@@ -87,7 +95,7 @@ export function Arrange({ line, name, zh, gel, onPose, onMove, onRandom }: { lin
                 setAt(null);
               }}
             >
-              <Stick pose={k} />
+              <Poser pose={k} />
               <span>{poseSay(k, zh)}</span>
             </button>
           ))}
@@ -317,6 +325,7 @@ export function useJudged(pics: (HTMLCanvasElement | null)[] | null, line: reado
 const turnOver = (m: Mark): Mark => (m.seen ? (m.ok ? { seen: true, ok: false, sure: true } : { seen: false, ok: false, sure: true }) : { seen: true, ok: true, sure: true });
 
 export function JudgePics({ pics, line, marks, busy, name, zh, gel, onMarks, onPic }: { pics: (HTMLCanvasElement | null)[]; line: readonly Spot[]; marks: Pic[]; busy: boolean; name: Named; zh: boolean; gel: string; onMarks: (m: Pic[]) => void; onPic: (i: number, pic: HTMLCanvasElement) => void }) {
+  const who = useContext(Who);
   return (
     <div className="sh-judge" style={{ ["--sh" as string]: gel }}>
       {pics.map((pic, i) => (
@@ -342,7 +351,7 @@ export function JudgePics({ pics, line, marks, busy, name, zh, gel, onMarks, onP
                   data-is={busy ? "wait" : !m.seen ? "gone" : !m.ok ? "off" : m.sure ? "ok" : "maybe"}
                   onClick={() => (sfx.tap(), onMarks(marks.map((p, a) => (a === i ? p.map((x, b) => (b === k ? turnOver(x) : x)) : p))))}
                 >
-                  <Stick pose={s.pose} />
+                  <Poser pose={s.pose} who={who(s.pid)} mood={busy || (m.seen && m.ok) ? "idle" : "dizzy"} />
                   <span>
                     <b>{name(s.pid)}</b>
                     <small>{busy ? "…" : !m.seen ? (zh ? "没入镜" : "Not in it") : !m.ok ? (zh ? "动作不对" : "Wrong pose") : m.sure ? (zh ? "对了" : "Right") : zh ? "大家看" : "You decide"}</small>
@@ -384,6 +393,7 @@ export type Shot = { squad: number; line: Spot[]; pic: HTMLCanvasElement | null;
 /** The night's photo wall. Whoever wasn't in a picture is drawn next to it, blank. */
 export function Wall({ shots, name, zh }: { shots: Shot[]; name: Named; zh: boolean }) {
   const { lang } = useStore();
+  const who = useContext(Who);
   const [failed, setFailed] = useState(false);
   if (!shots.length) return null;
   return (
@@ -394,7 +404,7 @@ export function Wall({ shots, name, zh }: { shots: Shot[]; name: Named; zh: bool
             {s.pic ? <Snap pic={s.pic} /> : <Lineup line={s.line} name={name} zh={zh} gel={squadGel(s.squad)} marks={s.marks} />}
             {s.pic && (
               <span className="sh-gone">
-                {s.marks.map((m, k) => !m.seen && <Stick key={k} pose={s.line[k].pose} />)}
+                {s.marks.map((m, k) => !m.seen && <Poser key={k} pose={s.line[k].pose} who={who(s.line[k].pid)} mood="dizzy" />)}
               </span>
             )}
           </div>

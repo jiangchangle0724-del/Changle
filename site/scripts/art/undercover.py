@@ -126,12 +126,14 @@ def skins():
             save(tint(*got, c), f"skin/{i}-{lit}", 400 if not draft else 200)
 
 
-def arms():
+def arms(moods=False):
     """one arm hanging from its shoulder; the page turns it. ARM units tall, the shoulder ARM_TOP down from its top edge"""
     got = []
     for c in (WHITE, "#000000"):
         reset(); lamp_light(); m = skin_of(c); tube([(0, 0, 0.98), (0, 0, 0.62)], 0.100, m); camera(0, 0.66, (0, 0, 0.80)); got.append(shot(f"arm-{'w' if c == WHITE else 'k'}", 260, 64))
-    for i, c in enumerate(COLORS):
+    # (and in the colours a mood turns them, feels.py's: src/online/table/Felt.tsx has the rest of them)
+    felt = {"rage": "#e3122c", "rich": "#ffc62e", "frozen": "#8fd8ff", "stone": "#86849a", "ghost": "#e9e4ff"}
+    for i, c in felt.items() if moods else enumerate(COLORS):
         im = tint(*got, c)
         k = im.width / 0.66
         im = im.crop((round(im.width / 2 - 0.12 * k), 0, round(im.width / 2 + 0.12 * k), im.height))
@@ -463,7 +465,7 @@ def cage():
         lamp_light(); camera(PITCH, WEAR_FRAME, (0, 0, WEAR_MID)); save(shot(f"cage-{'front' if front else 'back'}", 480, 96), f"wear/cage-{'front' if front else 'back'}", None, 82)
 
 
-JOBS = dict(skins=skins, arms=arms, wear=wear, table=tables, lamp=lamps, room=room, cards=cards, cage=cage)
+JOBS = dict(skins=skins, arms=arms, felt=lambda: arms(True), wear=wear, table=tables, lamp=lamps, room=room, cards=cards, cage=cage)
 
 if __name__ == "__main__":
     for n in list(JOBS) if "all" in names else names:

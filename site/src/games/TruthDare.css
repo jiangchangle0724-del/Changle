@@ -922,6 +922,18 @@
 .td-doll[data-shades] :is(.dp-look, .dp-wide, .dp-glad, .dp-ouch, .dp-shut) {
   visibility: hidden;
 }
+/* the mood they have put on (online/table/Felt.tsx) is on their face until the bottle has something to say to them */
+.td-doll[data-felt] .dp-face {
+  visibility: hidden;
+}
+.td-seat:is([data-face="near"], [data-face="picked"], [data-face="phew"], [data-face="laugh"], [data-face="hit"]) .td-doll[data-felt] .dp-face,
+.td-doll[data-felt]:is([data-face="near"], [data-face="picked"], [data-face="phew"], [data-face="laugh"], [data-face="hit"]) .dp-face {
+  visibility: visible;
+}
+.td-seat:is([data-face="near"], [data-face="picked"], [data-face="phew"], [data-face="laugh"], [data-face="hit"]) .felt-face,
+.td-doll:is([data-face="near"], [data-face="picked"], [data-face="phew"], [data-face="laugh"], [data-face="hit"]) .felt-face {
+  visibility: hidden;
+}
 .td-doll[data-body] .dp-flat {
   display: none;
 }

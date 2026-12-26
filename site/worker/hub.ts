@@ -31,6 +31,7 @@ import { aiGloss } from "./aiGloss";
 import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
+import { caught, letIn, ring, shutNow, SHUT_MOST, trapTables, type Hit } from "./traps";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
@@ -92,6 +93,8 @@ export type RoomReport = { code: string; game: string; screens: number; seats: {
 export type Admit = { who: Who | null; block?: "paused" | "banned"; owner?: boolean };
 
 const CODE_TTL = 10 * 60_000;
+/** Lines the traps write in a day, at most (traps.ts). */
+const TRAPS_A_DAY = 2000;
 // (an hour: the sign-up form now includes drawing an avatar)
 const TICKET_TTL = 60 * 60_000;
 /** how far back the back office shows email changes, and may put an address back (`/admin/email/revert`) */
@@ -171,6 +174,7 @@ const stripeWhy = (e: unknown) => {
 export class Hub extends DurableObject<HubEnv> {
   private sql: SqlStorage;
   private limits = new Map<string, Limit>();
+  private shut?: Map<string, number>;
   private pepper = "";
   /** the whole site paused by the owner (kept in meta; read once) */
   private paused = false;
@@ -240,6 +244,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (!this.sql.exec(`PRAGMA table_info(sessions)`).toArray().some((r) => r.name === "strong")) q(`ALTER TABLE sessions ADD COLUMN strong INTEGER NOT NULL DEFAULT 0`);
     passkeyTables(this.sql);
     logTable(this.sql);
+    trapTables(this.sql);
     q(`CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, status TEXT NOT NULL, by TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (a, b))`);
     q(`CREATE INDEX IF NOT EXISTS friends_b ON friends (b)`);
     q(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, a TEXT NOT NULL, b TEXT NOT NULL, from_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, read_at INTEGER)`);
@@ -1252,6 +1257,31 @@ export class Hub extends DurableObject<HubEnv> {
   /** Is the site open? (Read by every phone now and then.) */
   async status(): Promise<{ paused: boolean }> {
     return { paused: this.paused };
+  }
+
+  /** Somebody came to a trap (traps.ts). The networks shut out, where that's another list now; null where it isn't. */
+  async trap(hit: Hit): Promise<string[] | null> {
+    // (so many lines a day, from one network and from all: a thousand machines at once would use up the day's
+    // writing, which the tables need)
+    if (!this.allow(`trap:${hit.net}`, 20, 86400_000) || !this.allow("traps", TRAPS_A_DAY, 86400_000)) return null;
+    const until = ring(this.sql, hit);
+    if (!until) return null;
+    this.shutOut().set(hit.net, until);
+    return this.shutNets();
+  }
+  /** The networks shut out now. (Kept here: every place asks every few minutes, and the day's reading is counted too.) */
+  async shutNets(): Promise<string[]> {
+    const nets = this.shutOut();
+    const now = Date.now();
+    for (const [net, until] of nets) if (until <= now) nets.delete(net);
+    return [...nets.keys()].slice(-SHUT_MOST);
+  }
+  private shutOut(): Map<string, number> {
+    return (this.shut ??= shutNow(this.sql));
+  }
+  /** Is this somebody's sign-in? (A network that's shut out is let in with one: index.ts.) */
+  async knows(token: string): Promise<boolean> {
+    return !!(await this.session(token));
   }
 
   /** Which tools ask for a sign-in at the door (src/shared/doors.ts). */
@@ -2416,6 +2446,12 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (path === "/admin/ai" && m === "GET") return ok(aiReport(this.sql, this.env, now));
     if (path === "/admin/events" && m === "GET") return ok(eventReport(this.sql, b.days, now));
     if (path === "/admin/oops" && m === "GET") return ok(oopsReport(this.sql, now));
+    if (path === "/admin/traps" && m === "GET") return ok(caught(this.sql, now));
+    if (path === "/admin/traps/in" && m === "POST") {
+      if (!letIn(this.sql, b.net)) return err(404, "none");
+      this.shutOut().delete(String(b.net));
+      return ok(caught(this.sql, now));
+    }
     if (path === "/admin/oops/fixed" && m === "POST") {
       oopsFixed(this.sql, b.id);
       return ok(oopsReport(this.sql, now));

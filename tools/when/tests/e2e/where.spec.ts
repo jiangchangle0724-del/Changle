@@ -332,7 +332,7 @@ test("nothing on the page moves when the phone comes to the front, on any screen
   ])
     for (const been of [false, true]) {
       const page = await phone(browser, { ...HERE, viewport });
-      if (been) await page.addInitScript(() => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: "2026-12-26", seat: false }])));
+      if (been) await page.addInitScript((day) => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: day, seat: false }])), addDays(today, 1));
       await page.goto("/when/");
       await expect(page.locator(".mine a")).toHaveCount(been ? 1 : 0);
       const tops = () => page.evaluate(() => [".home-ask", ".wheel", ".what", ".pick", ".cal", ".home-go .btn"].map((what) => `${what} ${Math.round(document.querySelector(what)!.getBoundingClientRect().top)}`));

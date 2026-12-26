@@ -1326,6 +1326,14 @@ test("a song nobody picks a video for: one of a song's length, its singer's if t
   const s2 = await ask("/yt/search?q=if+only", "k", (what, u) => (what === "videos" ? full() : fine(what, u)));
   ok(s2.body?.hits?.length === 3 && s2.body.hits[0].s === undefined, "not told how long they are: what was found, as before");
   ok((await ask("/yt/search?q=if+only", "k", full)).body?.quota === true && (await ask("/yt/search?q=if+only", undefined, fine)).body?.nokey === true, "the day used up, or no key: said so");
+  // what's asked of YouTube: as ever; to sing to (Dec 26: twice as many, for the same price); with nothing left out for its words; the ones YouTube keeps to itself too
+  const how = async (path: string) => {
+    let q = new URLSearchParams();
+    await ask(path, "k", (what, u) => (what === "search" && (q = u.searchParams), fine(what, u)));
+    return ["safeSearch", "videoEmbeddable", "maxResults"].map((k) => q.get(k) ?? "-").join();
+  };
+  const hows = [await how("/yt/search?q=if+only"), await how("/yt/search?q=if+only+karaoke"), await how("/yt/search?q=if+only&free=1"), await how("/yt/search?q=if+only&any=1")];
+  ok(JSON.stringify(hows) === JSON.stringify(["moderate,true,6", "moderate,true,12", "none,true,12", "none,-,6"]), `each search as it's meant (${hows.join(" | ")})`);
   const i1 = await ask("/yt/info?id=ccccccccccc", "k", fine);
   ok(i1.body?.s === 298 && i1.asked.join() === "oembed,videos", "a pasted link's length");
   const i0 = (await ask("/yt/info?id=bbbbbbbbbbb", "k", fine)) as unknown as { status: number; body: { why?: string; t?: string; a?: string } };

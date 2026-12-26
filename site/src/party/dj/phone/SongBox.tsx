@@ -279,7 +279,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
     const n = ++seq.current;
     setLooking(true);
     setTrouble(null);
-    const job = isLink ? ytInfo(words).then((r) => (cant(r) ? { hits: [], not: r } : { hits: [r] })) : theOne && !theOne.kept ? ytNamed(words, (t) => namesSong(t, theOne, fold)) : ytFind(ktv ? karaoke(words) : words, any);
+    const job = isLink ? ytInfo(words).then((r) => (cant(r) ? { hits: [], not: r } : { hits: [r] })) : theOne && !theOne.kept ? ytNamed(words, (t) => namesSong(t, theOne, fold)) : ytFind(ktv ? karaoke(words) : words, theOne ? "free" : any ? "any" : undefined);
     void job
       .then((r) => {
         if (n !== seq.current) return;

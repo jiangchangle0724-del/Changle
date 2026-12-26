@@ -5,16 +5,17 @@ const dateOf = (here: Date) => (here.getUTCMonth() + 1) * 100 + here.getUTCDate(
 
 /**
  * What the site wears, and what its music plays, by the same date (Steve, 2026-12-24): its Christmas skin from
- * December 17 to the 29th. The games have days of their own for what they ask and say (`seasonOf`): after Boxing
- * Day they are on their way to New Year's Eve. index.html works out the same before anything is painted
- * (tests/carols.test.ts holds the two together).
+ * December 17 to the 29th, the New Year's from the 30th to January 20. The games have days of their own for what
+ * they ask and say (`seasonOf`): after Boxing Day they are on their way to New Year's Eve. index.html works out the
+ * same before anything is painted (tests/feasts.test.ts holds the two together).
  */
-export type Skin = "xmas";
+export type Skin = "xmas" | "newyear";
 export function skinOf(ms: number): Skin | undefined {
   const here = new Date(ms - 7 * 3600e3);
-  if (here.getUTCFullYear() < 2026) return undefined;
+  if (here.getTime() < Date.UTC(2026, 11, 17)) return undefined;
   const date = dateOf(here);
-  if (date >= 1217 && date <= 1229) return "xmas";
+  if (date >= 1230 || date <= 120) return "newyear";
+  if (date >= 1217) return "xmas";
 }
 
 /** Lunar New Year's Day. */

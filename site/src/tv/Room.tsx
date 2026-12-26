@@ -1,9 +1,15 @@
-import { memo, useEffect, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useState } from "react";
+import { skin } from "../lib/skin";
 import { nearest } from "./daylight";
 import { Hours, Outside } from "./Outside";
 import { outsideNow, useOutside } from "./weather";
 import { BLUR, LANTERNS, roomArt } from "./roomArt";
 import "./room.css";
+
+// (the New Year has fireworks out there and the year by the window: files of their own, for three weeks a year)
+const newYear = (part: "RoomFireworks" | "RoomYear") => lazy(() => import("../season/RoomNewYear").then((m) => ({ default: m[part] })).catch(() => ({ default: () => null })));
+const Fireworks = newYear("RoomFireworks");
+const Year = newYear("RoomYear");
 
 /** Whether this page has the picture already (its own first picture: scripts/openings.ts), so that it can be up at once. */
 const got = (name: "city" | "room") => {
@@ -44,12 +50,18 @@ export const Room = memo(function Room({ gel, soft }: { gel: string; soft: boole
     // (there when the first game starts)
     if (here >= 2) new Image().src = roomArt("soft");
   }, [here]);
+  const feast = here >= 2 && skin() === "newyear";
   const veil = played || hour === "night" ? "soft" : (`soft-${hour}` as const);
   return (
     <div className="room" data-soft={soft || undefined} data-here={here >= 2 || undefined} style={{ ["--gel" as string]: gel }} aria-hidden="true">
       {sharp && (
         <div className="room-sharp">
           <Outside now={now} here={here >= 2} still={still} onCity={came} />
+          {feast && hour === "night" && (
+            <Suspense fallback={null}>
+              <Fireworks />
+            </Suspense>
+          )}
           <Hours name="room" className="room-walls" hour={now.hour} height={1220} still={still} onHere={came} />
           <i className="room-gel" />
           {LANTERNS.map(([x, y, w], i) => (
@@ -58,6 +70,11 @@ export const Room = memo(function Room({ gel, soft }: { gel: string; soft: boole
               <i />
             </span>
           ))}
+          {feast && (
+            <Suspense fallback={null}>
+              <Year />
+            </Suspense>
+          )}
         </div>
       )}
       <div className="room-soft">
