@@ -50,6 +50,8 @@ export interface Pasted {
   uneven?: { names: number; prices: number };
   /** A table's columns that weren't taken, by their headings: what things cost the shop itself. */
   unused?: string[];
+  /** a table whose columns say what they are: as sure as it gets */
+  headed?: true;
 }
 
 // ---------- a line made plain ----------
@@ -716,6 +718,30 @@ function oneHeading(rows: string[][]): string[][] {
   return rows;
 }
 
+/** Goods as cards, three or four across, each one's price under its name (and its picture over it), as catalogues are laid out: a row for each. */
+function uncarded(rows: string[][]): string[][] {
+  const bare = rows.map((row) => row.map((cell) => cell.replace(PICTURE, "").trim()));
+  const full = (row: readonly string[] | undefined): number[] => (row ?? []).flatMap((cell, at) => (cell ? [at] : []));
+  const price = (cell: string): boolean => inCell(cell) !== null || FROM_CELL.test(cell);
+  const out: string[][] = [];
+  let made = 0;
+  for (let n = 0; n < rows.length; n++) {
+    const names = full(bare[n]);
+    // (one line more may stand between the two: how it's sold)
+    const down = [1, 2].find((more) => full(bare[n + more]).length > 1 && full(bare[n + more]).every((at) => names.includes(at) && price(bare[n + more][at])));
+    if (!down || names.length < 2 || !names.every((at) => /\p{L}{2}|[\u3400-\u9fff]/u.test(bare[n][at]) && !price(bare[n][at])) || (down === 2 && full(bare[n + 1]).some((at) => !names.includes(at) || price(bare[n + 1][at])))) {
+      out.push(rows[n]);
+      continue;
+    }
+    const over = n > 0 && !full(bare[n - 1]).length ? rows[n - 1] : [];
+    if (over.length) out.pop();
+    for (const at of names) out.push([[over[at], rows[n][at], rows[n + down][at]].map((cell) => /〔\d+〕/.exec(cell ?? "")?.[0]).find(Boolean) ?? "", bare[n][at], down === 2 ? (bare[n + 1][at] ?? "") : "", bare[n + down][at] ?? ""]);
+    n += down;
+    made += down + 1;
+  }
+  return made >= rows.length * 0.5 ? out : rows;
+}
+
 /** Two lists side by side ("菜名 价格 菜名 价格"), as menus are printed: one under the other. */
 function unfolded(rows: string[][]): string[][] {
   const wide = Math.max(...rows.map((row) => row.length));
@@ -746,7 +772,7 @@ function unfolded(rows: string[][]): string[][] {
 function readTable(lines: readonly string[]): Pasted | null {
   const given = lines.map((line) => line.split("\t").map((cell) => plain(cell))).filter((row) => row.some(Boolean));
   if (given.length < 2 || given.filter((row) => row.filter(Boolean).length > 1).length < given.length * 0.5) return null;
-  const marked = unfolded(oneHeading(given));
+  const marked = unfolded(oneHeading(uncarded(given)));
   const pictures = marked.map((row) => Number(row.map((cell) => /〔(\d{1,3})〕/.exec(cell)?.[1]).find(Boolean) ?? 0));
   const rows = marked.map((row) => row.map((cell) => cell.replace(PICTURE, "").trim()));
   const heading = rows.map((row, at) => byHeads(row, rows.slice(at + 1)));
@@ -816,7 +842,7 @@ function readTable(lines: readonly string[]): Pasted | null {
   // (a till calls the only kind there is "Regular")
   for (const good of alone) if (/^(?:regular|default(?: title)?|standard)$/i.test(good.variant) && alone.filter((one) => one.name === good.name).length === 1) good.variant = "";
   const all = noTwoAlike(asOptions(alone).flatMap(inKinds));
-  return { goods: all.slice(0, ITEMS_MAX), title, left: [...left, ...all.slice(ITEMS_MAX).map((good) => [good.name, good.variant].filter(Boolean).join(" "))], ...(unused.size > 0 && { unused: [...unused] }) };
+  return { goods: all.slice(0, ITEMS_MAX), title, left: [...left, ...all.slice(ITEMS_MAX).map((good) => [good.name, good.variant].filter(Boolean).join(" "))], ...(unused.size > 0 && { unused: [...unused] }), ...(heading.some(Boolean) && { headed: true as const }) };
 }
 
 /**
@@ -1544,7 +1570,23 @@ function fromPicture(lines: readonly string[]): { lines: string[]; lost: string[
 export function readList(text: string): Pasted {
   // (as much as fits, and no row cut in two)
   const table = text.includes("\t") ? readTable(text.slice(0, text.length > TABLE_MAX ? text.lastIndexOf("\n", TABLE_MAX) : undefined).split(/\r?\n/)) : null;
-  if (table) return table;
+  return table ?? withPictures(readLines(text), text);
+}
+/** A list that's no table, out of a file with pictures in it: each goes with the good on its line; one with a line to itself, with the good on the next line, or on the one before where they all come after their goods. */
+function withPictures(got: Pasted, text: string): Pasted {
+  const lines = text.slice(0, PASTE_MAX).split(/\r?\n/).map((line) => ({ picture: Number(/〔(\d{1,3})〕/.exec(line)?.[1] ?? 0), said: plain(unmarked(line)).replace(/\s+/g, " ").trim().toLowerCase() })).filter(({ picture, said }) => picture || said);
+  if (!lines.some(({ picture }) => picture)) return got;
+  const goodOn = (said: string): string => got.goods.map((good) => good.name).filter((name) => said.includes(name.toLowerCase())).sort((a, b) => b.length - a.length)[0] ?? "";
+  const names = (by: 1 | -1) => new Map(lines.flatMap(({ picture, said }, at): [string, number][] => {
+    const name = picture ? goodOn(said || (lines[at + by]?.picture ? "" : (lines[at + by]?.said ?? ""))) : "";
+    return name ? [[name, picture]] : [];
+  }).reverse());
+  const [after, before] = [names(1), names(-1)];
+  const of = before.size > after.size ? before : after;
+  return { ...got, goods: got.goods.map((good) => (of.has(good.name) ? { ...good, picture: of.get(good.name) } : good)) };
+}
+/** …one that's no table. */
+function readLines(text: string): Pasted {
   let lines = unmarked(text).slice(0, PASTE_MAX).split(/\r?\n|\u2028|\u2029/);
   // copied with an empty line after every line: they say nothing
   const full = lines.filter((line) => line.trim()).length;

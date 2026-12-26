@@ -1,25 +1,10 @@
-// The words of a PDF and where each stands on its page (T192), for a price list or a menu that's one (pdf-rows.ts makes
-// rows of them). No library: the usual one is half a megabyte, and what's wanted is only the text. So this reads as much of
-// the format as that takes: its objects, wherever they are in the file; pages, and the drawings pages share; what draws
-// text; and what a font's codes stand for. A page that's a scan has no words, and a font that doesn't say what its codes
-// are can't be read: those come back as nothing, and the page says what to do instead (ui/table-text.ts).
-import { TableError } from "./office";
+// The words of a PDF and where each stands on its page, and its pictures (T192), for a price list or a menu that's one
+// (pdf-rows.ts makes rows of them): pages, and the drawings pages share; what draws text; and what a font's codes stand for.
+// A page that's a scan has no words, and a font that doesn't say what its codes are can't be read: those come back as
+// nothing, and the page says what to do instead (ui/table-text.ts).
+import { Op, PdfFile, Reader, SPACE, Stream, type Dict, type Obj } from "./pdf-file";
 
-/** A name ("/Type") is a string with its slash; words are bytes; a reference is the number of an object. */
-type Obj = null | boolean | number | string | Uint8Array | Ref | Op | Obj[] | Dict | Stream;
-type Dict = Map<string, Obj>;
-class Ref {
-  constructor(readonly no: number) {}
-}
-/** A bare word: what draws something, or "obj", "stream". */
-class Op {
-  constructor(readonly op: string) {}
-}
-class Stream {
-  constructor(readonly dict: Dict, readonly from: number) {}
-}
-
-/** A piece of text on a page: from `x` to `to`, on the line `y` (more is further down), `high` as its letters are; `font`: which, and how large. */
+/** A piece of text on a page: from `x` to `to`, on the line `y` (more is further down), `high` as its letters are; `font`: which, and how large; `mark`: the picture it's said of. */
 export interface Word {
   x: number;
   to: number;
@@ -27,294 +12,24 @@ export interface Word {
   high: number;
   text: string;
   font: string;
+  mark?: string;
+}
+/** A picture on it: the box where it's seen. */
+export interface Shot {
+  x: number;
+  to: number;
+  top: number;
+  foot: number;
+  picture: Stream;
+}
+export interface Page {
+  words: Word[];
+  shots: Shot[];
+  /** how much of it there is */
+  size: number;
 }
 
 const PAGES_MOST = 40;
-const OBJECTS_MOST = 200_000;
-
-// ---------- its marks ----------
-
-const SPACE = new Set([0, 9, 10, 12, 13, 32]);
-const ENDS = new Set([0, 9, 10, 12, 13, 32, 40, 41, 60, 62, 91, 93, 123, 125, 47, 37]);
-const hexOf = (ch: number): number => (ch >= 48 && ch <= 57 ? ch - 48 : ch >= 65 && ch <= 70 ? ch - 55 : ch >= 97 && ch <= 102 ? ch - 87 : -1);
-const ESCAPED: Record<number, number> = { 110: 10, 114: 13, 116: 9, 98: 8, 102: 12 };
-
-/** Reads one thing after another. `refs`: "12 0 R" is a reference (not where things are drawn). */
-class Reader {
-  constructor(readonly bytes: Uint8Array, public at = 0, readonly refs = true) {}
-  private skip(): void {
-    for (; this.at < this.bytes.length; this.at++) {
-      const ch = this.bytes[this.at];
-      if (ch === 37) while (this.at < this.bytes.length && this.bytes[this.at] !== 10 && this.bytes[this.at] !== 13) this.at++;
-      else if (!SPACE.has(ch)) return;
-    }
-  }
-  private bare(): string {
-    const from = this.at;
-    while (this.at < this.bytes.length && !ENDS.has(this.bytes[this.at])) this.at++;
-    let text = "";
-    for (let at = from; at < this.at; at++) text += String.fromCharCode(this.bytes[at]);
-    return text;
-  }
-  /** The next thing, or undefined at the end; `]` and `>>` come back as words. */
-  next(): Obj | undefined {
-    this.skip();
-    const ch = this.bytes[this.at];
-    if (ch === undefined) return undefined;
-    if (ch === 47) {
-      this.at++;
-      return `/${this.bare().replace(/#([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))}`;
-    }
-    if (ch === 40) return this.words();
-    if (ch === 60 && this.bytes[this.at + 1] === 60) return this.dict();
-    if (ch === 60) return this.hex();
-    if (ch === 91) {
-      this.at++;
-      const list: Obj[] = [];
-      for (let one = this.next(); one !== undefined && !(one instanceof Op && one.op === "]"); one = this.next()) list.push(one);
-      return list;
-    }
-    if (ch === 93 || ch === 123 || ch === 125 || ch === 41) {
-      this.at++;
-      return new Op(String.fromCharCode(ch));
-    }
-    if (ch === 62) {
-      this.at += this.bytes[this.at + 1] === 62 ? 2 : 1;
-      return new Op(">>");
-    }
-    const word = this.bare();
-    if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:-\d*)?$/.test(word)) {
-      if (this.refs && /^\d+$/.test(word)) {
-        const back = this.at;
-        this.skip();
-        if (/^\d+$/.test(this.bare())) {
-          this.skip();
-          if (this.bytes[this.at] === 82 && (this.at + 1 >= this.bytes.length || ENDS.has(this.bytes[this.at + 1]))) {
-            this.at++;
-            return new Ref(Number(word));
-          }
-        }
-        this.at = back;
-      }
-      return parseFloat(word);
-    }
-    return word === "true" ? true : word === "false" ? false : word === "null" ? null : new Op(word);
-  }
-  private words(): Uint8Array {
-    const out: number[] = [];
-    let deep = 0;
-    for (this.at++; this.at < this.bytes.length; this.at++) {
-      let ch = this.bytes[this.at];
-      if (ch === 41 && deep-- === 0) {
-        this.at++;
-        break;
-      }
-      if (ch === 40) deep++;
-      if (ch === 92) {
-        ch = this.bytes[++this.at];
-        if (ch >= 48 && ch <= 55) {
-          let n = 0;
-          for (let i = 0; i < 3 && this.bytes[this.at] >= 48 && this.bytes[this.at] <= 55; i++) n = n * 8 + this.bytes[this.at++] - 48;
-          this.at--;
-          out.push(n & 255);
-          continue;
-        }
-        // (a line that goes on)
-        if (ch === 13 || ch === 10) {
-          if (ch === 13 && this.bytes[this.at + 1] === 10) this.at++;
-          continue;
-        }
-        ch = ESCAPED[ch] ?? ch;
-      }
-      out.push(ch);
-    }
-    return new Uint8Array(out);
-  }
-  private hex(): Uint8Array {
-    const out: number[] = [];
-    let half = -1;
-    for (this.at++; this.at < this.bytes.length && this.bytes[this.at] !== 62; this.at++) {
-      const n = hexOf(this.bytes[this.at]);
-      if (n < 0) continue;
-      if (half < 0) half = n;
-      else {
-        out.push(half * 16 + n);
-        half = -1;
-      }
-    }
-    this.at++;
-    if (half >= 0) out.push(half * 16);
-    return new Uint8Array(out);
-  }
-  private dict(): Dict | Stream {
-    this.at += 2;
-    const dict: Dict = new Map();
-    for (let key = this.next(); typeof key === "string"; key = this.next()) {
-      const value = this.next();
-      if (value === undefined || value instanceof Op) break;
-      dict.set(key.slice(1), value);
-    }
-    const back = this.at;
-    this.skip();
-    if (this.refs && this.bare() === "stream") {
-      if (this.bytes[this.at] === 13) this.at++;
-      if (this.bytes[this.at] === 10) this.at++;
-      return new Stream(dict, this.at);
-    }
-    this.at = back;
-    return dict;
-  }
-}
-
-// ---------- what's in the file ----------
-
-async function inflated(packed: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  if (typeof DecompressionStream === "undefined") throw new TableError("browser");
-  const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (let next = await reader.read(); !next.done && size < 60_000_000; next = await reader.read()) {
-      chunks.push(next.value);
-      size += next.value.length;
-    }
-  } catch {
-    // (it says more after its end, or it's cut short: what came of it counts)
-  }
-  const whole = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    whole.set(chunk, at);
-    at += chunk.length;
-  }
-  return whole;
-}
-/** Five letters for four bytes. */
-function from85(text: Uint8Array): Uint8Array<ArrayBuffer> {
-  const out: number[] = [];
-  let [n, count] = [0, 0];
-  const put = (many: number) => {
-    for (let i = 0; i < many; i++) out.push(Math.floor(n / 256 ** (3 - i)) % 256);
-    [n, count] = [0, 0];
-  };
-  for (const ch of text) {
-    if (ch === 126) break;
-    if (ch === 122 && !count) out.push(0, 0, 0, 0);
-    else if (ch >= 33 && ch <= 117) {
-      n = n * 85 + ch - 33;
-      if (++count === 5) put(4);
-    }
-  }
-  if (count > 1) {
-    const many = count - 1;
-    for (; count < 5; count++) n = n * 85 + 84;
-    put(many);
-  }
-  return new Uint8Array(out);
-}
-/** Rows written as what changed from the row before (how the lists of objects often are). */
-function unpredicted(bytes: Uint8Array<ArrayBuffer>, across: number, each: number): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(Math.floor(bytes.length / (across + 1)) * across);
-  for (let row = 0; row * across < out.length; row++) {
-    const how = bytes[row * (across + 1)];
-    for (let i = 0; i < across; i++) {
-      const at = row * across + i;
-      const left = i >= each ? out[at - each] : 0;
-      const up = row ? out[at - across] : 0;
-      const corner = row && i >= each ? out[at - across - each] : 0;
-      const near = left + up - corner;
-      const [a, b, c] = [Math.abs(near - left), Math.abs(near - up), Math.abs(near - corner)];
-      out[at] = bytes[row * (across + 1) + 1 + i] + (how === 1 ? left : how === 2 ? up : how === 3 ? (left + up) >> 1 : how === 4 ? (a <= b && a <= c ? left : b <= c ? up : corner) : 0);
-    }
-  }
-  return out;
-}
-
-class File {
-  /** the file a character a byte, to look for things in */
-  private readonly text: string;
-  private readonly places = new Map<number, number>();
-  private readonly known = new Map<number, Obj>();
-  constructor(private readonly bytes: Uint8Array<ArrayBuffer>) {
-    this.text = new TextDecoder("latin1").decode(bytes);
-  }
-  /** Where every object is: looked for, not taken from the file's own table, which is often wrong. The later of two stands. */
-  async open(): Promise<void> {
-    if (/\/Encrypt\s*(?:\d+\s+\d+\s+R|<<)/.test(this.text)) throw new TableError("locked");
-    const lists: number[] = [];
-    for (const m of this.text.matchAll(/(?<!\d)(\d{1,7})\s+\d{1,5}\s+obj(?![a-z])/g)) {
-      const no = Number(m[1]);
-      this.places.set(no, m.index + m[0].length);
-      if (/^[^>]{0,400}\/ObjStm/.test(this.text.slice(m.index + m[0].length, m.index + m[0].length + 420).split("stream")[0])) lists.push(no);
-      if (this.places.size > OBJECTS_MOST) throw new TableError("large");
-    }
-    for (const no of lists) {
-      const list = this.get(new Ref(no));
-      if (!(list instanceof Stream)) continue;
-      const bytes = await this.data(list);
-      const [many, first] = [this.get(list.dict.get("N")), this.get(list.dict.get("First"))];
-      if (typeof many !== "number" || typeof first !== "number") continue;
-      const head = new Reader(bytes, 0, false);
-      const at = Array.from({ length: Math.min(many, 20_000) }, () => [head.next(), head.next()]);
-      for (const [one, from] of at) {
-        // (an object that stands by itself later in the file is newer than one in a list)
-        if (typeof one !== "number" || typeof from !== "number" || (this.places.get(one) ?? -1) > (this.places.get(no) ?? 0)) continue;
-        this.places.delete(one);
-        this.known.set(one, new Reader(bytes, first + from).next() ?? null);
-      }
-    }
-  }
-  /** The thing itself, where this is a reference to it. */
-  get(one: Obj | undefined): Obj {
-    for (let hops = 0; one instanceof Ref && hops < 20; hops++) {
-      const { no } = one;
-      const at = this.places.get(no);
-      if (!this.known.has(no) && at !== undefined) this.known.set(no, new Reader(this.bytes, at).next() ?? null);
-      one = this.known.get(no) ?? null;
-    }
-    return one ?? null;
-  }
-  dict(one: Obj | undefined): Dict {
-    const got = this.get(one);
-    return got instanceof Map ? got : got instanceof Stream ? got.dict : new Map();
-  }
-  list(one: Obj | undefined): Obj[] {
-    const got = this.get(one);
-    return Array.isArray(got) ? got : [];
-  }
-  number(one: Obj | undefined, or = 0): number {
-    const got = this.get(one);
-    return typeof got === "number" ? got : or;
-  }
-  root(): Dict {
-    const all = [...this.text.matchAll(/\/Root\s+(\d+)\s+\d+\s+R/g)].map((m) => this.dict(new Ref(Number(m[1])))).filter((root) => root.has("Pages"));
-    return all[all.length - 1] ?? this.dict([...this.places.keys(), ...this.known.keys()].map((no) => new Ref(no)).find((ref) => this.dict(ref).get("Type") === "/Catalog"));
-  }
-  /** What a stream holds, unpacked; nothing for a picture. */
-  async data(stream: Stream): Promise<Uint8Array<ArrayBuffer>> {
-    // (its length is often wrong too: then it goes on to where it says it ends. One in a list of objects has no place here)
-    const said = this.number(stream.dict.get("Length"), -1);
-    const ends = said >= 0 && /^\s*endstream/.test(this.text.slice(stream.from + said, stream.from + said + 20)) ? stream.from + said : this.text.indexOf("endstream", stream.from);
-    let bytes = this.bytes.slice(stream.from, ends < 0 ? undefined : ends);
-    const filter = this.get(stream.dict.get("Filter") ?? stream.dict.get("F"));
-    const filters = Array.isArray(filter) ? filter.map((one) => this.get(one)) : filter ? [filter] : [];
-    const parms = this.get(stream.dict.get("DecodeParms") ?? stream.dict.get("DP"));
-    for (const [at, how] of filters.entries()) {
-      if (how === "/FlateDecode" || how === "/Fl") bytes = await inflated(bytes);
-      else if (how === "/ASCII85Decode" || how === "/A85") bytes = from85(bytes);
-      else if (how === "/ASCIIHexDecode" || how === "/AHx") {
-        const pairs = new TextDecoder("latin1").decode(bytes).replace(/>[^]*$|[^\da-f]/gi, "").match(/../g) ?? [];
-        bytes = new Uint8Array(pairs.map((one) => parseInt(one, 16)));
-      } else return new Uint8Array();
-      const more = this.dict(Array.isArray(parms) ? parms[at] : parms);
-      if (this.number(more.get("Predictor")) >= 10) {
-        const each = Math.max(1, (this.number(more.get("Colors"), 1) * this.number(more.get("BitsPerComponent"), 8)) >> 3);
-        bytes = unpredicted(bytes, Math.ceil((this.number(more.get("Columns"), 1) * this.number(more.get("Colors"), 1) * this.number(more.get("BitsPerComponent"), 8)) / 8), each);
-      }
-    }
-    return bytes;
-  }
-}
 
 // ---------- what a font's codes stand for ----------
 
@@ -370,7 +85,7 @@ function codesIn(text: string): { of: Map<number, string>; long: number } {
   return { of, long };
 }
 
-async function fontOf(file: File, dict: Dict): Promise<Font> {
+async function fontOf(file: PdfFile, dict: Dict): Promise<Font> {
   const said = file.get(dict.get("ToUnicode"));
   const codes = said instanceof Stream ? codesIn(new TextDecoder("latin1").decode(await file.data(said))) : null;
   // (its codes are the characters themselves)
@@ -446,6 +161,16 @@ async function fontOf(file: File, dict: Dict): Promise<Font> {
 type Matrix = [number, number, number, number, number, number];
 const times = (a: Matrix, b: Matrix): Matrix => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
 
+type Box = [number, number, number, number];
+const ALL: Box = [-Infinity, -Infinity, Infinity, Infinity];
+const NONE: Box = [Infinity, Infinity, -Infinity, -Infinity];
+const within = (a: Box, b: Box): Box => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+/** Where some points of what's drawn come on the page: the box around them. */
+const around = (at: Matrix, points: readonly (readonly [number, number])[], so: Box = NONE): Box =>
+  points
+    .map(([x, y]) => [at[0] * x + at[2] * y + at[4], at[1] * x + at[3] * y + at[5]])
+    .reduce<Box>(([left, foot, right, top], [x, y]) => [Math.min(left, x), Math.min(foot, y), Math.max(right, x), Math.max(top, y)], so);
+
 interface Pen {
   at: Matrix;
   font: Font | null;
@@ -457,6 +182,8 @@ interface Pen {
   wide: number;
   down: number;
   up: number;
+  /** what can be seen of what's drawn now: left, foot, right, top */
+  seen: Box;
 }
 
 /** A piece of text where the page's own measures have it: where it begins, where it ends. */
@@ -473,13 +200,15 @@ const wayOf = ({ from, to }: Drawn): number => {
   return Math.abs(y) <= Math.abs(x) * 0.1 ? (x >= 0 ? 0 : 2) : Math.abs(x) <= Math.abs(y) * 0.1 ? (y > 0 ? 1 : 3) : -1;
 };
 
-/** Draws a page's text into `out`. */
-async function draw(file: File, bytes: Uint8Array, resources: Dict, start: Pen, fonts: Map<Obj, Font>, out: Drawn[], deep = 0): Promise<void> {
+/** Draws a page: its text into `out`, its pictures into `shots`, each with as much of the page as can be seen of it. */
+async function draw(file: PdfFile, bytes: Uint8Array, resources: Dict, start: Pen, fonts: Map<Obj, Font>, out: Drawn[], shots: { box: Box; picture: Stream }[], deep = 0): Promise<void> {
   const reader = new Reader(bytes, 0, false);
   let pen = { ...start };
   const kept: Pen[] = [];
   let [text, line]: Matrix[] = [[1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0]];
   let args: Obj[] = [];
+  /** the shape being drawn, and whether it's to be a window: what comes next is seen only inside it */
+  let [shape, window]: [Box, boolean] = [NONE, false];
   const number = (at: number): number => (typeof args[at] === "number" ? (args[at] as number) : 0);
   const newLine = (x: number, y: number) => {
     line = times([1, 0, 0, 1, x, y], line);
@@ -525,6 +254,27 @@ async function draw(file: File, bytes: Uint8Array, resources: Dict, start: Pen, 
       case "q": kept.push({ ...pen }); break;
       case "Q": pen = kept.pop() ?? pen; break;
       case "cm": pen.at = times(args.slice(0, 6).map(Number) as Matrix, pen.at); break;
+      case "m":
+      case "l":
+      case "c":
+      case "v":
+      case "y": shape = around(pen.at, Array.from({ length: args.length >> 1 }, (_, n) => [number(n * 2), number(n * 2 + 1)] as const), shape); break;
+      case "re": shape = around(pen.at, [[number(0), number(1)], [number(0) + number(2), number(1) + number(3)]], shape); break;
+      case "W":
+      case "W*": window = true; break;
+      case "n":
+      case "f":
+      case "F":
+      case "f*":
+      case "S":
+      case "s":
+      case "B":
+      case "B*":
+      case "b":
+      case "b*":
+        if (window) pen.seen = within(pen.seen, shape);
+        [shape, window] = [NONE, false];
+        break;
       case "BT": [text, line] = [[1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0]]; break;
       case "Tf": {
         const [name] = args;
@@ -549,9 +299,10 @@ async function draw(file: File, bytes: Uint8Array, resources: Dict, start: Pen, 
       case "Do": {
         const [name] = args;
         const form = typeof name === "string" ? file.get(file.dict(resources.get("XObject")).get(name.slice(1))) : null;
+        if (form instanceof Stream && form.dict.get("Subtype") === "/Image") shots.push({ box: within(pen.seen, around(pen.at, [[0, 0], [1, 0], [0, 1], [1, 1]])), picture: form });
         if (!(form instanceof Stream) || form.dict.get("Subtype") !== "/Form" || deep > 8) break;
         const matrix = file.list(form.dict.get("Matrix")).map((part) => file.number(part));
-        await draw(file, await file.data(form), form.dict.has("Resources") ? file.dict(form.dict.get("Resources")) : resources, { ...pen, at: matrix.length === 6 ? times(matrix as Matrix, pen.at) : pen.at }, fonts, out, deep + 1);
+        await draw(file, await file.data(form), form.dict.has("Resources") ? file.dict(form.dict.get("Resources")) : resources, { ...pen, at: matrix.length === 6 ? times(matrix as Matrix, pen.at) : pen.at }, fonts, out, shots, deep + 1);
         break;
       }
       case "BI": {
@@ -566,10 +317,8 @@ async function draw(file: File, bytes: Uint8Array, resources: Dict, start: Pen, 
   }
 }
 
-/** Every page's words. */
-export async function wordsOf(bytes: Uint8Array<ArrayBuffer>): Promise<Word[][]> {
-  const file = new File(bytes);
-  await file.open();
+/** Every page: its words and its pictures, in the measures of the page as it's read. */
+export async function pagesOf(file: PdfFile): Promise<Page[]> {
   const pages: { page: Dict; resources: Dict; box: number[] }[] = [];
   const walk = (one: Obj | undefined, resources: Dict, box: number[], seen: ReadonlySet<Dict>) => {
     const node = file.dict(one);
@@ -581,7 +330,7 @@ export async function wordsOf(bytes: Uint8Array<ArrayBuffer>): Promise<Word[][]>
   };
   walk(file.root().get("Pages"), new Map(), [], new Set());
   const fonts = new Map<Obj, Font>();
-  const all: Word[][] = [];
+  const all: Page[] = [];
   for (const { page, resources, box } of pages) {
     const contents = file.get(page.get("Contents"));
     const parts = (Array.isArray(contents) ? contents.map((one) => file.get(one)) : [contents]).filter((one) => one instanceof Stream);
@@ -589,7 +338,8 @@ export async function wordsOf(bytes: Uint8Array<ArrayBuffer>): Promise<Word[][]>
     for (const part of parts) chunks.push(await file.data(part), new Uint8Array([10]));
     const whole = new Uint8Array(await new Blob(chunks).arrayBuffer());
     const drawn: Drawn[] = [];
-    await draw(file, whole, resources, { at: [1, 0, 0, 1, 0, 0], font: null, face: "", size: 0, apart: 0, gap: 0, wide: 1, down: 0, up: 0 }, fonts, drawn);
+    const shots: { box: Box; picture: Stream }[] = [];
+    await draw(file, whole, resources, { at: [1, 0, 0, 1, 0, 0], font: null, face: "", size: 0, apart: 0, gap: 0, wide: 1, down: 0, up: 0, seen: ALL }, fonts, drawn, shots);
     // (a page lying on its side is read the way most of it is written; what goes another way, down its margin or across its middle, isn't part of the list)
     const ways = [0, 1, 2, 3].map((way) => drawn.reduce((n, one) => n + (wayOf(one) === way ? one.text.length : 0), 0));
     const way = ways.indexOf(Math.max(...ways));
@@ -597,7 +347,14 @@ export async function wordsOf(bytes: Uint8Array<ArrayBuffer>): Promise<Word[][]>
     // (nor what's off the page, as it was cut)
     const on = ([x, y]: [number, number]): boolean => box.length !== 4 || (x > Math.min(box[0], box[2]) - 2 && x < Math.max(box[0], box[2]) + 2 && y > Math.min(box[1], box[3]) - 2 && y < Math.max(box[1], box[3]) + 2);
     const words = drawn.filter((one) => wayOf(one) === way && on(one.from)).map(({ from, to, high, text, font }): Word => ({ x: seen(from)[0], to: seen(to)[0], y: seen(from)[1], high, text, font }));
-    all.push(words);
+    all.push({
+      words,
+      size: box.length === 4 ? Math.abs((box[2] - box[0]) * (box[3] - box[1])) : Infinity,
+      shots: shots.filter(({ box: [left, foot, right, top] }) => right > left && top > foot).map(({ box: [left, foot, right, top], picture }) => {
+        const [one, other] = [seen([left, foot]), seen([right, top])];
+        return { x: Math.min(one[0], other[0]), to: Math.max(one[0], other[0]), top: Math.min(one[1], other[1]), foot: Math.max(one[1], other[1]), picture };
+      }),
+    });
   }
   return all;
 }
