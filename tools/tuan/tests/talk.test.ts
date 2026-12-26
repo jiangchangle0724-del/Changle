@@ -10,6 +10,7 @@ import { talkMessage } from "../src/engine/push";
 import { hushed, isReady, READY, readThrough, readTalk, readyFor, saidPaidIn, TALK_AFTER, TALK_A_DAY, TALK_KEPT, TALK_PICTURES, TALK_UNTICKED, TALK_WORDS, talkOpen, type Said } from "../src/engine/talk";
 import m0091 from "../migrations/0091_talks.sql";
 import m0094 from "../migrations/0094_said_paid.sql";
+import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { statements } from "../src/server/schema";
 import worker from "../src/server/worker";
 import { notifyTalks, TALK_WAIT_MS } from "../src/server/notify";
@@ -134,7 +135,10 @@ describe("a message on an order", () => {
 let nth = 0;
 let network = "";
 beforeEach(() => void (network = `198.51.117.${++nth}`));
-afterEach(() => void vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 interface Sent {
   session?: string;
@@ -427,6 +431,8 @@ describe("a buyer and a shop writing to each other", () => {
   });
 
   it("mails a shop whose phones are told of nothing, once a message has been unread ten minutes: once a day, and never the words", async () => {
+    // (from noon: the half hour it takes is all of one day, at whatever hour the test runs)
+    vi.useFakeTimers({ toFake: ["Date"], now: vancouverTime(vancouverDay(Date.now()), 12) });
     const mails = async () => ((await (await env.ROOMS.fetch("https://rooms.test/test/mails")).json()) as { to: string; subject: string; text: string; link?: string }[]).filter((one) => one.subject.includes("留言"));
     const { slug, id } = await group(false, ["visitor@example.com"]);
     const [one, two] = [await placed(id), await placed(id)];
