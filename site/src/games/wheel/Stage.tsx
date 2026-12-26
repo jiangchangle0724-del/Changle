@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { useReducedMotion } from "motion/react";
 import { landing } from "../../lib/flight";
 import { wants3d } from "../../party/limbo/scene3d/gl";
-import { OUTER, Wheel, type Painter } from "./engine";
-import { paintFace, type Spot } from "./face";
+import { OUTER, Wheel, type Mood, type Painter, type Show } from "./engine";
+import { paintFace, type Face } from "./face";
 import { createFlat } from "./flat";
 import { here, hostPic, picture, toyPic, type StageSlice } from "./pictures";
-import { near, ringOf, type Ring } from "../../shared/wheelSpin";
+import { near, ringOf } from "../../shared/wheelSpin";
 import type { World } from "./world";
 import "./stage.css";
 
@@ -23,7 +23,6 @@ let fonts: Promise<unknown> | null = null;
 /** The display font, before the first words go onto the disc: a canvas can't change its font later by itself. */
 export const fontReady = () => (fonts ??= document.fonts?.load(`800 40px "Unbounded Variable"`, "Aa口").catch(() => null) ?? Promise.resolve(null));
 
-export type Face = { canvas: HTMLCanvasElement; ring: Ring; colors: string[]; spots: Spot[] };
 /** The disc's face with these slices, as good as it can be right now (a toy still on its way is left out). */
 export function faceOf(slices: readonly StageSlice[], sizes: readonly number[] | undefined, size: number): Face {
   const ring = ringOf(sizes ?? slices.map(() => 1));
@@ -74,6 +73,8 @@ export type StageProps = {
   hand: boolean;
   /** nobody can see it (a stamp covers the screen): stop drawing */
   covered?: boolean;
+  /** the end of the night has the wheel (finale/) */
+  show?: Show | null;
   /** what a screen reader says it is */
   label: string;
   /** how far in the eye goes for a spin: 0 to 1 */
@@ -97,15 +98,17 @@ export function useSideways() {
   return on;
 }
 
-export function WheelStage({ wheel, slices, sizes, side = "", front, hand, covered = false, label, zoom = 1, onPoke, className = "", children }: StageProps) {
+export function WheelStage({ wheel, slices, sizes, side = "", front, hand, covered = false, show = null, label, zoom = 1, onPoke, className = "", children }: StageProps) {
   const box = useRef<HTMLDivElement>(null);
   const flatRef = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
   const still = useReducedMotion() ?? false;
   const painters = useRef<Painter[]>([]);
   const face = useRef<Face | null>(null);
-  const live = useRef({ covered, pop: null as string | null });
-  live.current.covered = covered;
+  /** the wheel's own, while the end of the night has another one on it */
+  const own = useRef<Face | null>(null);
+  const live = useRef({ covered, show });
+  live.current = { covered, show };
   const dirty = useRef(true);
 
   wheel.still = still;
@@ -120,10 +123,14 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
   }, []);
 
   /* ---------- the disc's face ---------- */
-  const wear = (f: Face) => {
+  const put = (f: Face) => {
     face.current = f;
     for (const p of painters.current) p.setFace(f.canvas, f.ring, f.colors, f.spots);
     dirty.current = true;
+  };
+  const wear = (f: Face) => {
+    own.current = f;
+    if (!live.current.show?.face) put(f);
   };
   const key = JSON.stringify([slices, sizes]);
   const shown = useRef<{ key: string; side: string } | null>(null);
@@ -135,7 +142,7 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
     const pics = slices.map((s) => s.pic).filter((x): x is string => !!x);
     const ready = () => document.fonts?.check(`800 40px "Unbounded Variable"`) !== false && pics.every((p) => here.has(p));
     const turnOver = !!was && was.side !== side;
-    const put = () => {
+    const putOn = () => {
       const f = faceOf(slices, sizes, size);
       if (!turnOver) {
         // the same slices in other words (another language, the table's own penalty): the disc is the
@@ -150,7 +157,7 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
           wear(f);
         }, performance.now());
     };
-    if (ready() || !was) put();
+    if (ready() || !was) putOn();
     if (!ready())
       void Promise.all([fontReady(), ...pics.map(picture)]).then(() => {
         if (gone) return;
@@ -158,7 +165,7 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
           // the first face went on without its toys: the same wheel again, dressed
           const f = faceOf(slices, sizes, size);
           wear(f);
-        } else put();
+        } else putOn();
       });
     return () => {
       gone = true;
@@ -195,7 +202,12 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
 
     /* where it stands: measured from the page, so whatever the layout does the picture follows */
     const sized = new WeakMap<Painter, string>();
-    const place = () => {
+    type Place = { x: number; y: number; r: number };
+    /** where the page has it, where it is drawn, and (the end of the night moves it about) where it is coming from */
+    let want: Place | null = null;
+    let seen: Place | null = null;
+    let glide: (Place & { t0: number }) | null = null;
+    const place = (scrolled = false) => {
       const c = flatCv.getBoundingClientRect();
       const b = el.getBoundingClientRect();
       if (!c.width || !b.width) return;
@@ -204,6 +216,17 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       let x = b.left + b.width / 2 - c.left;
       let y = b.top + b.height / 2 - c.top + r * 0.012;
       el.style.setProperty("--wheel-r", `${r}px`);
+      if (live.current.show && want && seen && !scrolled && !still && Math.hypot(x - want.x, y - want.y) + Math.abs(r - want.r) > 4) glide = { ...seen, t0: performance.now() };
+      want = { x, y, r };
+      live.current.show?.place(b.height / 2, r);
+      if (glide) {
+        const k = arrived((performance.now() - glide.t0) / 1000);
+        x = glide.x + (x - glide.x) * k;
+        y = glide.y + (y - glide.y) * k;
+        r = glide.r + (r - glide.r) * k;
+        if (performance.now() - glide.t0 > 950) glide = null;
+      }
+      seen = { x, y, r };
       const way = coming.current;
       if (way) {
         const k = arrived(way.s);
@@ -225,16 +248,16 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       dirty.current = true;
     };
     place();
-    const ro = new ResizeObserver(place);
+    const ro = new ResizeObserver(() => place());
     ro.observe(el);
     ro.observe(flatCv);
     // (a page longer than the screen: the wheel goes with it)
-    window.addEventListener("scroll", place, { capture: true, passive: true });
+    const scrolled = () => place(true);
+    window.addEventListener("scroll", scrolled, { capture: true, passive: true });
 
     /* 骰子团子's faces */
     let host = "";
-    const wearHost = () => {
-      const mood = wheel.mood;
+    const wearHost = (mood: Mood = wheel.mood) => {
       const src = here.get(hostPic(mood)) ?? here.get(hostPic("idle"));
       const up = (wheel.hiding && here.get(toyPic("upshut"))) || here.get(toyPic("up")) || null;
       const k = `${src?.src}|${up?.src}`;
@@ -255,7 +278,7 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
     /* the toy that jumps off the slice that landed */
     let popped: string | null = null;
     const wearPop = () => {
-      const lit = wheel.landed;
+      const lit = live.current.show ? null : wheel.landed;
       const src = lit === null ? null : (picks.current[lit] ?? null);
       if (src === popped || (src === null && wheel.busy(performance.now()))) return;
       popped = src;
@@ -296,28 +319,40 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
     };
     let watched = asked() === true;
 
+    /** which painters the end of the night has taken over */
+    const lent = new WeakMap<Painter, Show | null>();
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const now = performance.now();
+      const show = live.current.show;
+      for (const p of painters.current) {
+        if ((lent.get(p) ?? null) === show) continue;
+        lent.set(p, show);
+        p.open(show);
+        place();
+      }
+      if (glide) place();
       const way = coming.current;
       if (way) {
         if (last) way.s += Math.min(0.034, (now - last) / 1000);
         if (way.s > 0.9) coming.current = null;
         place();
       }
-      const busy = wheel.busy(now) || painters.current.some((p) => p.busy());
+      const busy = show ? !show.calm : wheel.busy(now) || painters.current.some((p) => p.busy());
       if (live.current.covered && !busy) return;
       // at rest only the lights drift: every other frame is plenty, and one in six once nobody has touched
       // it for a while (a phone left on the table keeps its battery); with reduced motion none
       if (busy || dirty.current) quietFrom = now;
       beat++;
-      if (!busy && !dirty.current && (still || beat % (now - quietFrom > 20_000 ? 6 : 2))) return;
+      if (!busy && !dirty.current && (still || beat % (!show && now - quietFrom > 20_000 ? 6 : 2))) return;
       const gap = now - last;
       const dt = Math.min(0.05, gap / 1000);
       last = now;
       dirty.current = false;
-      const look = wheel.frame(now);
-      wearHost();
+      const look = show ? show.frame(now) : wheel.frame(now);
+      const on = show?.face ?? own.current;
+      if (on && on !== face.current) put(on);
+      wearHost(show ? look.mood : undefined);
       wearPop();
       for (const b of wheel.bursts.splice(0)) (deep && gl ? gl : flat).sparks(b.color, b.n, b.power);
       if (deep && gl) {
@@ -369,7 +404,7 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       gone = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
-      window.removeEventListener("scroll", place, { capture: true });
+      window.removeEventListener("scroll", scrolled, { capture: true });
       glCv.removeEventListener("webglcontextlost", lost);
       gl?.dispose();
       flat.dispose();
@@ -433,8 +468,38 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
         <canvas ref={flatRef} className="wheel-flat" />
         <canvas ref={glRef} className="wheel-deep" />
       </div>
-      <div className={`wheel-grip ${hand ? "is-ready" : ""}`} style={{ aspectRatio: 1, width: `calc(var(--wheel-r, 180px) * ${(2 * 1.03) / OUTER})` }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+      {show ? <Carousel show={show} /> : <div className={`wheel-grip ${hand ? "is-ready" : ""}`} style={{ aspectRatio: 1, width: `calc(var(--wheel-r, 180px) * ${(2 * 1.03) / OUTER})` }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />}
       {children}
     </div>
+  );
+}
+
+/** The end of the night: a finger across the stage turns it. */
+function Carousel({ show }: { show: Show }) {
+  const at = useRef<{ x: number; t: number; v: number } | null>(null);
+  const end = () => {
+    if (at.current) show.drop(performance.now() - at.current.t > 90 ? 0 : at.current.v);
+    at.current = null;
+  };
+  return (
+    <div
+      className="wheel-turn"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        at.current = { x: e.clientX, t: performance.now(), v: 0 };
+      }}
+      onPointerMove={(e) => {
+        const was = at.current;
+        if (!was) return;
+        const now = performance.now();
+        // (whoever stands in front goes with the finger)
+        const by = (was.x - e.clientX) * 0.46;
+        if (!by) return;
+        show.drag(by);
+        at.current = { x: e.clientX, t: now, v: 0.6 * was.v + (0.4 * by * 1000) / Math.max(8, now - was.t) };
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    />
   );
 }

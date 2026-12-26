@@ -53,8 +53,25 @@
 /* ---------- the line over the button: what's on, and the way to another wheel (GameShell.css `.game-setup`) ---------- */
 .wheel-pick {
   position: relative;
+  display: flex;
+  gap: var(--space-2);
   flex: none;
   transition: opacity var(--dur-enter) var(--ease-out);
+}
+
+.wheel-pick > .wheel-pick-name {
+  flex: 1;
+  min-width: 0;
+}
+/* 结束: beside it, once there is something to sum up */
+.wheel-pick > .wheel-end {
+  flex: none;
+  width: auto;
+  gap: var(--space-2);
+  font-weight: 800;
+}
+.wheel-pick > .wheel-end svg {
+  color: var(--gel-amber);
 }
 
 /* ---------- the wheel has all the room between the people and the buttons ---------- */

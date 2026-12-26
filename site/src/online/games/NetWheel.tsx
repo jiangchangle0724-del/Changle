@@ -1,10 +1,11 @@
 import { Shuffle } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { sliceLabel, type Slice } from "../../data/wheel";
 import { hitsOf } from "../../data/wheelNight";
 import { AV_COLORS, seatColor } from "../../account/Avatar";
 import { Crew, HitCall, type Mate } from "../../games/wheel/Crew";
+import type { Show } from "../../games/wheel/engine";
 import { colorsFor } from "../../games/wheel/looks";
 import { GoButton, WheelAsk, WheelCard, WheelName, WheelToast } from "../../games/wheel/parts";
 import { SendSheet, type Tonight } from "../../games/wheel/Send";
@@ -28,6 +29,10 @@ import { HostButton, HostRow, joinNames, SeatPicker, useYourTurn, Waiting } from
 import { useHit } from "./wheelHit";
 import "../../games/wheel.css";
 
+// (the end of the night comes with the first landing, long before anybody asks for it)
+const loadFinale = () => import("../../games/wheel/finale/Finale");
+const Finale = lazy(loadFinale);
+
 /**
  * 命运转盘 at an online table: the same wheel as on one phone (games/wheel/Stage.tsx), turning on every
  * phone at once. Whoever's turn it is flings it; the cards, the names and what comes next stand over
@@ -35,7 +40,7 @@ import "../../games/wheel.css";
  * their own phone (games/wheel/Write.tsx).
  */
 export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf, room, pens } = useRoom();
+  const { me, isHost, g, nameOf, room, pens, now } = useRoom();
   const { ui, tr, lang, sound, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -92,6 +97,16 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const mates: Mate[] = players.map((s) => ({ id: s.id, name: s.name, n: hitsOf(v.had?.[s.id]), color: AV_COLORS[seatColor(s)], face: (mood) => <Sitter seat={s} mood={s.on ? mood : "sleep"} later /> }));
   const hit = useHit(v, w, players);
 
+  // 结束: the show, and the night's summary, on every screen at once
+  const ended = v.phase === "end" ? (v.over ?? null) : null;
+  const [ending, setEnding] = useState<{ show: Show; sum: boolean } | null>(null);
+  const spun = (v.night?.spins ?? 0) > 0;
+  useEffect(() => {
+    if (!spun) return;
+    const id = window.setTimeout(() => void loadFinale().catch(() => {}), 1500);
+    return () => window.clearTimeout(id);
+  }, [spun]);
+
   const rules = (
     <p>
       {zh
@@ -101,8 +116,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   );
 
   return (
-    <NetFrame title={UI.gameWheel} rules={rules} onLeave={onLeave} className="net-wheel" dock={!write}>
-      {write ? (
+    <NetFrame title={UI.gameWheel} rules={rules} onLeave={onLeave} className="net-wheel" dock={!write && (!ended || !!ending?.sum)}>
+      {ended ? null : write ? (
         <PutInHead
           title={zh ? "大家来写" : "Fill the wheel"}
           line={
@@ -123,7 +138,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         side={w.side}
         front={w.front}
         hand={mySpin && !w.moving && !editing}
-        className={w.close ? "is-close" : ""}
+        show={ended ? (ending?.show ?? null) : null}
+        className={ended ? (ending?.sum ? "is-sum" : "is-show") : w.close ? "is-close" : ""}
         label={zh ? `转盘，${v.slices.length} 格：${v.slices.map(label).join("、")}` : `A wheel of ${v.slices.length}: ${v.slices.map(label).join(", ")}`}
         onPoke={() => {
           if (w.moving) return;
@@ -132,7 +148,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         }}
       >
         <p className={`wheel-result ${w.still ? "" : "ui-visually-hidden"}`} style={{ color: chosen ? w.faces[w.landed!]?.color : tint }} role="status">
-          {w.moving || !w.close ? "" : chosen ? nameOf(chosen) : result ? label(result) : ""}
+          {ended || w.moving || !w.close ? "" : chosen ? nameOf(chosen) : result ? label(result) : ""}
         </p>
         <AnimatePresence>
           {w.nudged && mySpin && !w.moving ? (
@@ -151,17 +167,55 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         )}
       </AnimatePresence>
 
+      {ended && (
+        <Suspense fallback={null}>
+          <Finale
+            key={ended.at}
+            guests={players.map((s) => ({ id: s.id, name: s.name, color: AV_COLORS[seatColor(s)], had: v.had?.[s.id] ?? {}, c: seatColor(s), h: s.h, seat: s }))}
+            dry={custom}
+            spins={v.night?.spins ?? 0}
+            ms={ended.ms}
+            most={top ? { slice: v.slices[top.i] as Slice, n: top.n, by: top.by && nameOf(top.by) } : null}
+            clock={() => (now() - ended.at) / 1000}
+            from={w.wheel.turned}
+            loud={!sound || (room?.screens ?? 0) > 0 ? 0 : isHost ? 1 : 0.35}
+            onStage={setEnding}
+            face={(id, mood) => {
+              const seat = room?.seats.find((s) => s.id === id);
+              return seat && <Sitter seat={seat} mood={mood} later />;
+            }}
+            me={me}
+            net
+          />
+        </Suspense>
+      )}
+      {ended && ending?.sum && (
+        <div className="wf-foot">
+          {isHost ? (
+            <div className="wf-ways">
+              <button type="button" className="btn btn-ghost btn-lg" onClick={() => g("back")}>
+                {zh ? "接着转" : "Keep going"}
+              </button>
+              <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
+                {zh ? "再来一局" : "Play again"}
+              </button>
+            </div>
+          ) : (
+            <Waiting>{zh ? "等主人再开一局" : "Waiting for the host to start another"}</Waiting>
+          )}
+        </div>
+      )}
       {write && <Writing write={write} dry={custom} sound={sound} />}
-      {!write &&
+      {!write && !ended &&
         (asks ? (
           <PutInAsk go={v.due === "late" ? (zh ? "塞一格" : "Add one") : zh ? "换个新的" : "New one"} onYes={() => setPutting(true)} onNo={() => setNoThanks(true)}>
             {v.due === "late" ? (zh ? "这里还没有你塞的" : "None are yours yet") : zh ? "你塞的被转到了" : "Yours came up"}
           </PutInAsk>
         ) : (
-          <WheelName slices={v.slices as Slice[]} heat={v.heat} fate={v.who === "fate"} wrote={!!v.wrote} away={w.close} disabled={w.close} onOpen={isHost ? () => setEditing(true) : undefined} onKeep={() => setKeeping(true)} />
+          <WheelName slices={v.slices as Slice[]} heat={v.heat} fate={v.who === "fate"} wrote={!!v.wrote} away={w.close} disabled={w.close} onOpen={isHost ? () => setEditing(true) : undefined} onKeep={() => setKeeping(true)} onEnd={isHost && spun ? () => g("finish") : undefined} />
         ))}
 
-      {!write && (
+      {!write && !ended && (
         <div className={`wheel-foot ${w.moving || (w.close && !shown) || over ? "is-away" : ""}`}>
           {v.phase === "result" ? (
             canAct ? (
@@ -224,7 +278,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
       </AnimatePresence>
 
       <HostRow>
-        {v.phase !== "spinning" && v.phase !== "fate" && !w.moving && !mine && (
+        {!ended && v.phase !== "spinning" && v.phase !== "fate" && !w.moving && !mine && (
           <motion.span initial={false}>
             <HostButton onClick={() => g("skip", { at: `${v.phase}:${v.turn}` })}>{ui("skip")}</HostButton>
           </motion.span>

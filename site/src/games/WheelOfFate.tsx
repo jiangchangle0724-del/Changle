@@ -1,6 +1,6 @@
 import { Shuffle } from "lucide-react";
 import { AnimatePresence, useReducedMotion } from "motion/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck, shuffle } from "../lib/random";
 import { personColor } from "../lib/people";
@@ -8,14 +8,19 @@ import { haptic, sfx } from "../lib/sfx";
 import { DEFAULT_SLICES, eachOf, mostHit, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
 import { cameDown, fallsOn, hitsOf, namesNext, wentRound } from "../data/wheelNight";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
+import { useGameRun } from "./GameRun";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
+import { NextUp } from "./NextUp";
 import { Resume, useKeepProgress } from "./Resume";
+import { clearSaved } from "./saved";
 import { PlayerPicker } from "../components/PlayerPicker";
+import { Guest } from "../online/table/Guest";
 import { NameFace } from "../party/common";
+import { SEAT_COLORS } from "../shared/looks";
 import { UI } from "../i18n";
 import { byId, countLanding, emptyStats, someDid, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
 import { HitCall, timesOver, type Hit, type Mate } from "./wheel/Crew";
-import { Wheel } from "./wheel/engine";
+import { Wheel, type Show } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
 import { GoButton, spinWords, WheelAsk, WheelCard, WheelName, WheelToast } from "./wheel/parts";
 import { readWheel } from "./wheel/code";
@@ -26,7 +31,12 @@ import { wheelSfx } from "./wheel/sound";
 import { PutIn, PutInHead, WhoseSlice } from "./wheel/Write";
 import { near, ringOf, SHOW } from "../shared/wheelSpin";
 import { useSideways, WheelStage } from "./wheel/Stage";
+import { track } from "../lib/track";
 import "./wheel.css";
+
+// (the end of the night comes with the first landing, long before anybody asks for it)
+const loadFinale = () => import("./wheel/finale/Finale");
+const Finale = lazy(loadFinale);
 
 const KEY = "lazysusan.wheel.v2";
 const HEAT_KEY = "lazysusan.wheel.heat";
@@ -85,6 +95,8 @@ type Kept = {
   /** where exactly the disc stopped; who a second spin picked for the card */
   turned?: number;
   doer?: string;
+  /** the night's summary was up */
+  over?: boolean;
 };
 
 /** `gift`: a wheel someone sent this phone, from the link's ?c=. */
@@ -175,8 +187,18 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     : names
       ? facesOf(names.list.map((p) => ({ name: p.name, color: colorOf(p), plate: hitsOf(stats.by[p.id]) ? timesOver(hitsOf(stats.by[p.id]), lang) : undefined })))
       : slicesOf(slices, label, custom);
+  /** 结束: since when (on the page's clock); picked up again after a reload the show is long over */
+  const [over, setOver] = useState<{ at: number } | null>(saved?.over ? { at: -1e9 } : null);
+  const [ending, setEnding] = useState<{ show: Show; sum: boolean } | null>(null);
+  const run = useGameRun();
+  const spun = stats.spins > 0;
+  useEffect(() => {
+    if (!spun) return;
+    const id = window.setTimeout(() => void loadFinale().catch(() => {}), 1500);
+    return () => window.clearTimeout(id);
+  }, [spun]);
   // the disc is on its way back to the hand: nothing decided, nothing open
-  const free = !inFlight && !result && !picking && !prompt && !names && !stamped && !writing;
+  const free = !over && !inFlight && !result && !picking && !prompt && !names && !stamped && !writing;
 
   const settled = (i: number) => {
     // (a phone put away mid-spin comes back with its clicks still to play: it has landed, no more of them)
@@ -466,6 +488,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       dares: decks.dares.keep(),
       ...(names || inFlight ? {} : { turned: wheel.turned }),
       ...(cardFor && cardFor !== me?.name ? { doer: cardFor } : {}),
+      ...(over ? { over: true } : {}),
     },
     played,
   );
@@ -489,7 +512,27 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const full = theirs.length >= each;
   const last = !!writing && writing.at === players.length - 1;
   const nextUp = writing && players[writing.at + 1]?.name;
-  const actions = writing ? (
+  const actions = over ? (
+    ending?.sum && (
+      <>
+        <button type="button" className="btn btn-ghost btn-lg" onClick={() => setOver(null)}>
+          {zh ? "接着转" : "Keep going"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-lg"
+          onClick={() => {
+            // the same wheel and the same people, everybody at none
+            track("again", "wheel", "one");
+            setStats(emptyStats());
+            setOver(null);
+          }}
+        >
+          {zh ? "再来一局" : "Play again"}
+        </button>
+      </>
+    )
+  ) : writing ? (
     !writing.open ? (
       <button type="button" className="btn btn-primary btn-lg" onClick={() => setWriting({ ...writing, open: true })}>
         {zh ? `我是 ${writer?.name}` : `I'm ${writer?.name}`}
@@ -539,7 +582,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
       // (nobody's turn yet until the first spin: whoever only came to look leaves without a tally; the button has the name)
-      roster={{ turn: writing ? writer?.id : played ? me?.id : undefined }}
+      roster={{ turn: writing ? writer?.id : played ? me?.id : undefined, hidden: !!over }}
       actions={actions}
       counts={Object.fromEntries(players.map((p) => [p.name, hitsOf(stats.by[p.id])]))}
       acts={someDid(stats)}
@@ -554,7 +597,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         front={writing ? writing.at : names ? 0 : front}
         hand={free && !editing && !gift}
         covered={stamped}
-        className={close ? "is-close" : ""}
+        show={over ? (ending?.show ?? null) : null}
+        className={over ? (ending?.sum ? "is-sum" : "is-show") : close ? "is-close" : ""}
         label={zh ? `转盘，${slices.length} 格：${slices.map(label).join("、")}` : `A wheel of ${slices.length}: ${slices.map(label).join(", ")}`}
         onPoke={() => {
           if (inFlight) return;
@@ -577,6 +621,43 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         {showing && <div className="wheel-skip" aria-hidden="true" onClick={() => latest.current()} />}
       </WheelStage>
 
+      {over && (
+        <Suspense fallback={null}>
+          <Finale
+            key={over.at}
+            guests={players.map((p, i) => {
+              const c = p.c ?? i % SEAT_COLORS.length;
+              return { id: p.id, name: p.name, color: SEAT_COLORS[c], had: stats.by[p.id] ?? {}, c, h: p.h };
+            })}
+            dry={custom}
+            spins={stats.spins}
+            ms={stats.began && over.at > 0 ? performance.timeOrigin + over.at - stats.began : undefined}
+            most={most ? { slice: slices[most.i], n: most.n, by: by?.[most.i] ?? undefined } : null}
+            clock={() => (performance.now() - over.at) / 1000}
+            from={wheel.turned}
+            loud={sound ? 1 : 0}
+            onStage={setEnding}
+            face={(id, mood) => {
+              const i = players.findIndex((p) => p.id === id);
+              return i < 0 ? null : <Guest c={players[i].c ?? i % SEAT_COLORS.length} hat={players[i].h} mood={mood} later />;
+            }}
+          >
+            {run && (
+              <NextUp
+                after="wheel"
+                onStart={(id) => {
+                  clearSaved("wheel");
+                  run.next(id);
+                }}
+                onAll={() => {
+                  clearSaved("wheel");
+                  onBack();
+                }}
+              />
+            )}
+          </Finale>
+        </Suspense>
+      )}
       <HitCall hit={hit} people={mates} lang={lang} top />
       <AnimatePresence>
         {from && showing && !names && (
@@ -585,7 +666,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
           </WhoseSlice>
         )}
       </AnimatePresence>
-      {writing && writer ? (
+      {over ? null : writing && writer ? (
         <div className="wheel-writing">
           {writing.open ? (
             <>
@@ -602,7 +683,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
           )}
         </div>
       ) : (
-        <WheelName slices={slices} heat={heat} fate={doer === "fate"} wrote={!!by} away={close || stamped} disabled={!free} onOpen={() => setEditing(true)} />
+        <WheelName slices={slices} heat={heat} fate={doer === "fate"} wrote={!!by} away={close || stamped} disabled={!free} onOpen={() => setEditing(true)} onEnd={spun ? () => setOver({ at: performance.now() }) : undefined} />
       )}
 
       <AnimatePresence>

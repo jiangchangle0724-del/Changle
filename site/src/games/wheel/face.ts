@@ -11,6 +11,8 @@ export type FaceSlice = { label: string; color: string; toy: CanvasImageSource |
 /** Where a slice's toy sits: how far out from the middle, and how big (radii). Its words: half as wide as they are (radii), and how far along the slice from its middle they stand (degrees; a wide slice says them more than once). */
 export type Spot = { y: number; d: number; w: number; off: readonly number[] };
 export const NO_SPOT: Spot = { y: 0.5, d: 0.4, w: 0, off: [0] };
+/** The picture on the disc, and what is where on it. */
+export type Face = { canvas: HTMLCanvasElement; ring: Ring; colors: string[]; spots: Spot[] };
 
 const DEG = Math.PI / 180;
 export const NIGHT = "#0e0c22";
