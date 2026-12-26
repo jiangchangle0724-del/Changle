@@ -11,9 +11,8 @@ import { BASE } from "../../base";
 import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
 import { booksFirst } from "../../engine/shop";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { dayText, slotDayWords, t, type Key } from "../i18n";
+import { clockSpan, clockText, dayText, type Key, slotDayWords, t } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { AwayBar } from "./AwayBar";
 import { LowRows, useStock } from "./StockBar";
@@ -304,7 +303,7 @@ function Next({ next, now }: { next: Pulse["next"]; now: number }) {
                 </span>
                 <span class="wb-next-what">
                   <strong>
-                    {clockOf(one.at)}–{clockOf(one.end)}
+                    {clockSpan(one.at, one.end)}
                   </strong>
                   <span class="hint">{one.place}</span>
                 </span>
@@ -449,7 +448,7 @@ function Floor({ shop, now }: { shop: MyShop; now: number }) {
         <a key={one.code} class="floor-one" href={`${board}?see=${one.code}`}>
           <strong>
             {vancouverDay(one.at) !== vancouverDay(now) && <small>{nextDayWord(one.at, now)}</small>}
-            {clockOf(one.at)}
+            {clockText(one.at)}
           </strong>
           <span>
             {one.name || t("floorNext")}

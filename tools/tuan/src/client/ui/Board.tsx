@@ -14,7 +14,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardPage } from "../../api";
 import { BASE } from "../../base";
-import { billOf, bookingClock, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, labelOf, markOf, momentOf, moveBooking as moveRule, openAt, priceAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, withExtras, type Booking, type BookingKind, type BookingMove, type BookingPlan, type Extra, type Held, type Past } from "../../engine/booking";
+import { billOf, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, labelOf, markOf, momentOf, moveBooking as moveRule, openAt, priceAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, withExtras, type Booking, type BookingKind, type BookingMove, type BookingPlan, type Extra, type Held, type Past } from "../../engine/booking";
 import type { CustomerNote } from "../../engine/customers";
 import { due, floorNow, spotsOf, stateOf, type Spot, type SpotState } from "../../engine/floor";
 import { can } from "../../engine/helpers";
@@ -22,13 +22,12 @@ import { moveWaiter, noWait, readWaiter, turnsNow, waitingFor, type LineMove, ty
 import type { Color } from "../../engine/look";
 import { plainDollars } from "../../engine/money";
 import { phoneKey, phoneText } from "../../engine/phone";
-import { clockOf } from "../../engine/slots";
 import { moveWant, spotRef, stayAt, type MenuItem, type TableWant, type WantMove } from "../../engine/table";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, newKey } from "../api";
 import { addBooking, addToLine, boardPath, findOnBoard, getBoard, moveBooking, moveInLine, seeToWant } from "../api-book";
 import { cents, centsText } from "../cents";
-import { said, slotDayWords, t, type Key } from "../i18n";
+import { clockSpan, clockText, type Key, said, slotDayWords, t } from "../i18n";
 import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { LinePart, NextUp, WaiterCard, WaiterForm } from "./BoardLine";
@@ -807,7 +806,7 @@ function SeatsWaiting({ plan, seats }: { plan: BookingPlan; seats: BoardPage["se
     <p class="board-seats">
       <IconBell />
       <strong>{t("bdSeats", { n: seats.reduce((sum, one) => sum + one.n, 0) })}</strong>
-      <Facts parts={seats.slice(0, SEATS_SAID).map((one) => [one.at === null ? t("bdSeatsAny") : clockOf(one.at), nameOf(one.kind), one.n > 1 && `×${one.n}`].filter(Boolean).join(" "))} />
+      <Facts parts={seats.slice(0, SEATS_SAID).map((one) => [one.at === null ? t("bdSeatsAny") : clockText(one.at), nameOf(one.kind), one.n > 1 && `×${one.n}`].filter(Boolean).join(" "))} />
     </p>
   );
 }
@@ -861,8 +860,8 @@ function BoardDays({ days, day, today, onPick }: { days: BoardPage["days"]; day:
 function Tile({ spot, state, plan, now, until, wants, onOpen }: { spot: Spot; state: SpotState; plan: BookingPlan; now: number; /** the day's end: who's next after it isn't said */ until: number; /** it asks for something (桌码) */ wants: boolean; onOpen: () => void }) {
   const { here, next } = spot;
   const bill = here && billOf(here, now, plan);
-  const main = here ? running(now - (here.hereAt ?? here.at)) : state === "free" ? t("bdTileFree") : clockOf(next!.at);
-  const more = here ? (state === "over" ? t("bdTileOver", { n: minutesPast(here.end, now) }) : bill!.amount !== null && !here.whole ? plainDollars(bill!.amount) : whoOf(here)) : state === "late" ? t("bdLate", { n: minutesPast(next!.at, now) }) : state === "soon" ? whoOf(next!) : next && next.at < until ? t("bdTileNext", { time: clockOf(next.at) }) : "";
+  const main = here ? running(now - (here.hereAt ?? here.at)) : state === "free" ? t("bdTileFree") : clockText(next!.at);
+  const more = here ? (state === "over" ? t("bdTileOver", { n: minutesPast(here.end, now) }) : bill!.amount !== null && !here.whole ? plainDollars(bill!.amount) : whoOf(here)) : state === "late" ? t("bdLate", { n: minutesPast(next!.at, now) }) : state === "soon" ? whoOf(next!) : next && next.at < until ? t("bdTileNext", { time: clockText(next.at) }) : "";
   return (
     <button type="button" class="board-tile" data-state={state} onClick={onOpen}>
       <span class="tile-n" aria-hidden="true">
@@ -891,7 +890,7 @@ function Minding({ one, past, about, plan, now, busy, onOpen, onCame, onDrop, on
   return (
     <li>
       <button type="button" class="minding-what" onClick={onOpen}>
-        <strong class="minding-time">{asks ? whenShort(one.at, now) : clockOf(one.at)}</strong>
+        <strong class="minding-time">{asks ? whenShort(one.at, now) : clockText(one.at)}</strong>
         <span>
           <NameTags name={whoOf(one)} note={about} />
           <Facts class={late ? "problem" : "hint"} parts={[late ? t("bdLate", { n: minutesPast(one.at, now) }) : !asks && t("bdIn", { n: Math.max(1, Math.round((one.at - now) / MINUTE)) }), asks ? one.what : whereOf(one, plan), asks && one.people > 0 && t("bookPeopleN", { n: one.people }), !past?.missed && pastText(past)]} />
@@ -923,7 +922,7 @@ function DayList({ plan, bookings, notes, now, money: sums, onOpen }: { plan: Bo
     return (
       <li key={one.code}>
         <button type="button" class="board-row" onClick={() => onOpen(one.code)}>
-          <strong class="minding-time">{clockOf(one.at)}</strong>
+          <strong class="minding-time">{clockText(one.at)}</strong>
           <span>
             <NameTags name={whoOf(one)} note={notes[phoneKey(one.phone)]} />
             <Facts parts={[whereOf(one, plan), one.people > 0 && t("bookPeopleN", { n: one.people }), bill ? spanText(bill.minutes) : !one.loose && longText(Math.round((one.end - one.at) / MINUTE))]} />
@@ -1014,7 +1013,7 @@ function Timeline({ plan, day, bookings, now, groups, onOpen, onAdd }: { plan: B
                     return (
                       <button type="button" key={one.code} class="time-block" data-state={one.status === "done" ? "done" : one.status === "here" ? "busy" : markOf(one, plan, now) === "late" || markOf(one, plan, now) === "gone" ? "late" : "soon"} style={{ "--from": place(from), "--long": Math.max(0.25, (end - from) / HOUR) }} onClick={() => onOpen(one.code)}>
                         <strong>{whoOf(one)}</strong>
-                        <span>{one.loose ? clockOf(one.at) : bookingClock(one.at, end)}</span>
+                        <span>{one.loose ? clockText(one.at) : clockSpan(one.at, end)}</span>
                       </button>
                     );
                   })}
@@ -1060,7 +1059,7 @@ function FreeSpot({ spot, plan, now, busy, onStart, onAdd }: { spot: Spot; plan:
             {[60, 120, 180].map((minutes) => (
               <button type="button" key={minutes} class="slot" disabled={busy} onClick={() => onStart(kind, spot.place, minutes)}>
                 <strong>{longText(minutes)}</strong>
-                <span class={hits(minutes) ? "hint board-hits" : "hint"}>{hits(minutes) ? t("bdHits", { time: clockOf(next!.at) }) : rate !== null ? plainDollars(bookingPrice(kind, now, minutes, plan)!) : t("bdTo", { time: clockOf(now + minutes * MINUTE) })}</span>
+                <span class={hits(minutes) ? "hint board-hits" : "hint"}>{hits(minutes) ? t("bdHits", { time: clockText(next!.at) }) : rate !== null ? plainDollars(bookingPrice(kind, now, minutes, plan)!) : t("bdTo", { time: clockText(now + minutes * MINUTE) })}</span>
               </button>
             ))}
           </div>
@@ -1093,7 +1092,7 @@ function InUse({ one, past, about, onNote, plan, now, after, busy, wants, menu, 
         {amount !== null && <span>{money(amount)}</span>}
       </div>
       <p class="hint center">
-        {[t("bdSince", { time: clockOf(since) }), one.loose ? t("bdLoose") : over ? t("bdOverBy", { n: minutesPast(one.end, now) }) : t("bdUntil", { time: clockOf(one.end) }), amount !== null && billed !== minutes && t("bdBilled", { time: spanText(billed) })].filter(Boolean).join(" · ")}
+        {[t("bdSince", { time: clockText(since) }), one.loose ? t("bdLoose") : over ? t("bdOverBy", { n: minutesPast(one.end, now) }) : t("bdUntil", { time: clockText(one.end) }), amount !== null && billed !== minutes && t("bdBilled", { time: spanText(billed) })].filter(Boolean).join(" · ")}
       </p>
       {wants.length > 0 && <TableWants plan={plan} wants={wants} now={now} busy={busy} onWant={onWant} />}
       {(one.name || one.phone) && <Person one={one} past={past} now={now} about={about} onNote={onNote} />}
@@ -1108,7 +1107,7 @@ function InUse({ one, past, about, onNote, plan, now, after, busy, wants, menu, 
       <div class="board-lengths">
         {[30, 60].map((more) => (
           <button type="button" key={more} class="slot" disabled={busy} onClick={() => onMore(from + more * MINUTE)}>
-            <strong>{one.loose ? t("bdTo", { time: clockOf(from + more * MINUTE) }) : `+ ${longText(more)}`}</strong>
+            <strong>{one.loose ? t("bdTo", { time: clockText(from + more * MINUTE) }) : `+ ${longText(more)}`}</strong>
           </button>
         ))}
         <button type="button" class="slot" disabled={busy} onClick={onSwap}>
@@ -1139,13 +1138,13 @@ function Bill({ one, plan, now, busy, menu, onExtras, onCharge }: { one: Booking
   return (
     <div class="stack">
       <p class="board-total">{amount !== null ? money(amount) : spanText(minutes)}</p>
-      <p class="center">{[bookingClock(one.hereAt ?? one.at, one.doneAt ?? now), spanText(minutes), amount !== null && billed !== minutes && t("bdBilled", { time: spanText(billed) }), pieces.length === 1 && perHour(pieces[0].price)].filter(Boolean).join(" · ")}</p>
+      <p class="center">{[clockSpan(one.hereAt ?? one.at, one.doneAt ?? now), spanText(minutes), amount !== null && billed !== minutes && t("bdBilled", { time: spanText(billed) }), pieces.length === 1 && perHour(pieces[0].price)].filter(Boolean).join(" · ")}</p>
       {(pieces.length > 1 || extras > 0) && (
         <ul class="bill-pieces">
           {pieces.length > 1 &&
             pieces.map((piece) => (
               <li key={piece.at}>
-                <span>{t("bdPiece", { time: clockOf(piece.at), long: spanText(piece.minutes) })}</span>
+                <span>{t("bdPiece", { time: clockText(piece.at), long: spanText(piece.minutes) })}</span>
                 <span>{perHour(piece.price)}</span>
               </li>
             ))}
@@ -1202,7 +1201,7 @@ function Coming({ one, past, about, onNote, plan, color, now, busy, onSwap, onRe
       <div class="board-when" style={brandStyle(color)}>
         <StubDay day={vancouverDay(one.at)} now={now} />
         <div class="fact">
-          <strong class="ticket-time">{bookingClock(one.at, one.end)}</strong>
+          <strong class="ticket-time">{clockSpan(one.at, one.end)}</strong>
           <p>{whereOf(one, plan)}</p>
           <Facts parts={[t(one.source === "online" ? "bdOnline" : "bdByShop"), price !== null && t("bdAbout", { m: plainDollars(price) }), one.code.length === 6 && one.code]} />
         </div>

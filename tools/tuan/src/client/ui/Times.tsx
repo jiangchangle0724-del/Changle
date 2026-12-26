@@ -6,8 +6,7 @@ import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { hoursOn, lengthsOf, momentOf, piecesOf, startTimes, type BookingKind, type BookingPlan, type Held, type StartTime } from "../../engine/booking";
 import { plainDollars } from "../../engine/money";
-import { clockOf } from "../../engine/slots";
-import { getLang, slotDayWords, t, type Key } from "../i18n";
+import { clockText, getLang, type Key, slotDayWords, t } from "../i18n";
 import { Facts, longText, priceLine } from "./BookCard";
 import { IconBell, Stepper } from "./common";
 
@@ -44,7 +43,7 @@ export function DayPrices({ plan, kind, day }: { plan: BookingPlan; kind: Bookin
     <Facts
       class="book-rates"
       parts={pieces.map(({ at, minutes, price }, n) =>
-        pieces.length === 1 ? m(price) : n === 0 ? t("rateBefore", { time: clockOf(pieces[1].at), m: m(price) }) : n === pieces.length - 1 ? t("rateFrom", { time: clockOf(at), m: m(price) }) : t("rateBetween", { from: clockOf(at), to: clockOf(at + minutes * 60_000), m: m(price) }),
+        pieces.length === 1 ? m(price) : n === 0 ? t("rateBefore", { time: clockText(pieces[1].at), m: m(price) }) : n === pieces.length - 1 ? t("rateFrom", { time: clockText(at), m: m(price) }) : t("rateBetween", { from: clockText(at), to: clockText(at + minutes * 60_000), m: m(price) }),
       )}
     />
   );
@@ -96,8 +95,8 @@ function TimeChoice({ time, count, cost, low, on, waits, onPick, onFull }: { tim
   const full = time.free === 0;
   const few = !full && count > 2 && time.free <= 2;
   return (
-    <button type="button" class="slot book-slot" aria-pressed={on} disabled={full && !onFull} data-full={full && onFull ? "" : undefined} aria-label={[clockOf(time.at), full ? t(waits ? "seatOn" : "bookFull") : t("bookLeft", { n: time.free }), !full && cost].filter(Boolean).join(" ")} onClick={full ? onFull : onPick}>
-      <span class="slot-time">{clockOf(time.at)}</span>
+    <button type="button" class="slot book-slot" aria-pressed={on} disabled={full && !onFull} data-full={full && onFull ? "" : undefined} aria-label={[clockText(time.at), full ? t(waits ? "seatOn" : "bookFull") : t("bookLeft", { n: time.free }), !full && cost].filter(Boolean).join(" ")} onClick={full ? onFull : onPick}>
+      <span class="slot-time">{clockText(time.at)}</span>
       {full ? waits ? <IconBell /> : <span class="slot-full">{t("bookFull")}</span> : few ? <span class="book-few">{t("bookLeft", { n: time.free })}</span> : cost ? <span class="book-cost" data-low={low ? "" : undefined}>{cost}</span> : count > 1 && <span class="book-room" style={{ "--room": time.free / count }} aria-hidden="true" />}
     </button>
   );

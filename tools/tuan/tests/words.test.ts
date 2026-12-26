@@ -75,10 +75,10 @@ describe("in a line the site makes for somebody (T103)", () => {
   it("says the names in it, wherever they stand, and nothing else", () => {
     expect(en("云朵烘焙 · 周日烘焙 · 每周五晚截单 · Put ABC123 in the payment note")).toBe("Cloud Bakery · Sunday bakes · order by Friday night · Put ABC123 in the payment note");
     expect(en("Open now: 周日烘焙 · 每周五晚截单")).toBe("Open now: Sunday bakes · order by Friday night");
-    expect(en("Opens at 18:00: 周日烘焙 · 每周五晚截单")).toBe("Opens at 18:00: Sunday bakes · order by Friday night");
+    expect(en("Opens at 6 pm: 周日烘焙 · 每周五晚截单")).toBe("Opens at 6 pm: Sunday bakes · order by Friday night");
     expect(en("北海道吐司 原味 · $9.00 (was $10.00) · 5 h left · 云朵烘焙")).toBe("Hokkaido milk bread Original · $9.00 (was $10.00) · 5 h left · Cloud Bakery");
     expect(en("云朵烘焙 · 北海道吐司, 可颂 and 2 more")).toBe("Cloud Bakery · Hokkaido milk bread, Croissants and 2 more");
-    expect(en("云朵烘焙 · Sat Dec 26, 19:00–21:00 · 中式八球")).toBe("Cloud Bakery · Sat Dec 26, 19:00–21:00 · Chinese 8-ball");
+    expect(en("云朵烘焙 · Sat Dec 26, 7–9 pm · 中式八球")).toBe("Cloud Bakery · Sat Dec 26, 7–9 pm · Chinese 8-ball");
     expect(en("巴斯克蛋糕（6 寸） · Tap to review it")).toBe("Basque cheesecake, 6 inch · Tap to review it");
     // (one it doesn't know stays, whole: 大 is a size, and no part of a name)
     expect(en("大米团 · 王*美 joined your group buy")).toBe("大米团 · 王*美 joined your group buy");

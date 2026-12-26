@@ -12,7 +12,7 @@
 import { cleanLine, cleanLines } from "./text";
 import { icsOf } from "./ics";
 import { phoneDigits, phoneKey } from "./phone";
-import { clockOf, slotText, weekdayOf } from "./slots";
+import { slotText, spanOf, weekdayOf } from "./slots";
 import { dayAfter, vancouverDay, vancouverTime } from "./time";
 
 const MINUTE = 60_000;
@@ -818,9 +818,9 @@ export const BOOKING_REMIND = 60 * MINUTE;
 /** ...where they booked at least this long before. */
 export const BOOKING_REMIND_BOOKED = 90 * MINUTE;
 
-/** "19:00–21:00" */
-export const bookingClock = (at: number, end: number): string => `${clockOf(at)}–${clockOf(end)}`;
-/** "12月26日 周六 19:00–21:00", "Sat Dec 26, 19:00–21:00": as an order's booked time is said. */
+/** "19:00–21:00", "7–9 pm" */
+export const bookingClock = (at: number, end: number, lang: "zh" | "en"): string => spanOf(at, end, lang);
+/** "12月26日 周六 19:00–21:00", "Sat Dec 26, 7–9 pm": as an order's booked time is said. */
 export const bookingWhen = (one: { at: number; end: number }, lang: "zh" | "en"): string => slotText(one, lang);
 
 /** 加到日历: a booking as a calendar file (RFC 5545), an alert an hour before. It holds nobody's name: what, when, where. */

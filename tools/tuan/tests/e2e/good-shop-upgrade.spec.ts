@@ -66,7 +66,7 @@ test.describe("02 · pickup capacity is separate from stock", () => {
       }, lang);
       await page.goto(`${group.url}/${offer.items[0].id}`);
       const info = page.locator(".detail-info");
-      await expect(info.locator(".slip-when")).toHaveText(lang === "zh" ? "最早 11:00 可取" : "Pickup from 11:00");
+      await expect(info.locator(".slip-when")).toHaveText(lang === "zh" ? "最早 11:00 可取" : "Pickup from 11 am");
       expect((await info.innerText()).match(/下单截止|截单|Order by|Closes/g)).toEqual([lang === "zh" ? "下单截止" : "Order by"]);
     });
   }

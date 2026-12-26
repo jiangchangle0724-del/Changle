@@ -16,7 +16,7 @@ import { amountChanged } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
-import { clockOf, momentText, slotOf, slotText, dayWords } from "./slots";
+import { clockOf, dayWords, momentText, slotOf, slotText, spanOf } from "./slots";
 import { priceUnit, weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
@@ -162,7 +162,7 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
   const [t, b] = ((): [string, string] => {
     if (event === "soon") {
       // (an hour before: the hours alone, and where)
-      const line = [order.how === "pickup" ? place?.name : ruleOf(book, order)?.label, slot ? `${clockOf(slot.at)}–${clockOf(slot.end)}` : ""].filter(Boolean).join(" · ");
+      const line = [order.how === "pickup" ? place?.name : ruleOf(book, order)?.label, slot ? spanOf(slot.at, slot.end, lang) : ""].filter(Boolean).join(" · ");
       if (order.how === "pickup") return zh ? ["快到你约的取货时间了", line || where] : ["Your pickup time is coming up", line || where];
       return zh ? ["快到你约的送达时间了", line || where] : ["Your delivery time is coming up", line || where];
     }
@@ -228,7 +228,7 @@ export function shopBookingMessage(event: "new" | "ask" | "cancelled" | "moved",
 export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soon", lang: PushLang, shop: string, booking: Pick<Booking, "code" | "what" | "at" | "end">): PushMessage {
   const zh = lang === "zh";
   const t = { confirmed: ["预约确认了", "Your booking is confirmed"], moved: ["商家改了你的预约时间", "The shop moved your booking"], cancelled: ["预约被商家取消了", "The shop cancelled your booking"], soon: ["快到你预约的时间了", "Your booking is coming up"] }[event][zh ? 0 : 1];
-  return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
+  return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end, lang) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
 }
 
 /** 有位告诉我 (T128): a place freed up for a time this phone waits for. (One word a shop: a newer one takes its place.) */
@@ -287,7 +287,7 @@ export function morningMessage(lang: PushLang, day: Morning): PushMessage {
   const zh = lang === "zh";
   const hand = toHand(day);
   const s = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-  const from = (at: number | null) => (at === null ? "" : zh ? `，${clockOf(at)} 起` : ` from ${clockOf(at)}`);
+  const from = (at: number | null) => (at === null ? "" : zh ? `，${clockOf(at, lang)} 起` : ` from ${clockOf(at, lang)}`);
   const t = hand ? (zh ? `今天要交 ${hand} 单` : `${hand} to hand over today`)
     : day.booked ? (zh ? `今天有 ${day.booked} 个预约` : `${s(day.booked, "booking")} today`)
     : day.closing ? (zh ? `今天有 ${day.closing} 个团截单` : `${s(day.closing, "group buy")} close${day.closing === 1 ? "s" : ""} today`)
@@ -296,8 +296,8 @@ export function morningMessage(lang: PushLang, day: Morning): PushMessage {
     day.pick > 0 && (zh ? `${day.pick} 单来取${from(day.pickAt)}` : `${s(day.pick, "pickup")}${from(day.pickAt)}`),
     day.bring > 0 && (zh ? `${day.bring} 单要送` : s(day.bring, "delivery", "deliveries")),
     day.made > 0 && (zh ? `${day.made} 个定制` : `${day.made} made to order`),
-    day.booked > 0 && (hand ? (zh ? `${day.booked} 个预约${from(day.bookedAt)}` : `${s(day.booked, "booking")}${from(day.bookedAt)}`) : zh ? `第一个 ${clockOf(day.bookedAt ?? 0)}` : `The first at ${clockOf(day.bookedAt ?? 0)}`),
-    day.closes && (day.closing > 1 && (hand || day.booked) ? (zh ? `${day.closing} 个团截单` : `${day.closing} group buys close`) : zh ? `${day.closes.title} ${clockOf(day.closes.at)} 截单` : `${day.closes.title} closes at ${clockOf(day.closes.at)}`),
+    day.booked > 0 && (hand ? (zh ? `${day.booked} 个预约${from(day.bookedAt)}` : `${s(day.booked, "booking")}${from(day.bookedAt)}`) : zh ? `第一个 ${clockOf(day.bookedAt ?? 0, lang)}` : `The first at ${clockOf(day.bookedAt ?? 0, lang)}`),
+    day.closes && (day.closing > 1 && (hand || day.booked) ? (zh ? `${day.closing} 个团截单` : `${day.closing} group buys close`) : zh ? `${day.closes.title} ${clockOf(day.closes.at, lang)} 截单` : `${day.closes.title} closes at ${clockOf(day.closes.at, lang)}`),
     day.waiting > 0 && (hand || day.booked || day.closing ? (zh ? `${day.waiting} 单等你确认` : `${day.waiting} to confirm`) : zh ? "点开看看" : "Tap to have a look"),
     day.wanted > 0 && (zh ? `${day.wanted} 人等到货` : `${day.wanted} waiting for a restock`),
   ];
@@ -414,7 +414,7 @@ export function shopNewsMessage(lang: PushLang, news: ShopNewsNow): PushMessage 
  */
 export function opensMessage(lang: PushLang, offer: { id: string; title: string; opensAt: number; closesAt: number }, shop: string, now: number): PushMessage {
   const zh = lang === "zh";
-  const t = offer.opensAt > now ? (zh ? `${clockOf(offer.opensAt)} 开团：${offer.title}` : `Opens at ${clockOf(offer.opensAt)}: ${offer.title}`) : zh ? `开团了：${offer.title}` : `Open now: ${offer.title}`;
+  const t = offer.opensAt > now ? (zh ? `${clockOf(offer.opensAt, lang)} 开团：${offer.title}` : `Opens at ${clockOf(offer.opensAt, lang)}: ${offer.title}`) : zh ? `开团了：${offer.title}` : `Open now: ${offer.title}`;
   return { t, b: zh ? `${shop} · 截单 ${momentText(offer.closesAt, lang)}` : `${shop} · closes ${momentText(offer.closesAt, lang)}`, u: `/tuan/t/${offer.id}`, g: `opens-${offer.id}` };
 }
 

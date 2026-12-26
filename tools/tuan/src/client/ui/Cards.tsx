@@ -6,12 +6,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { HomeShop } from "../../api";
 import { BASE } from "../../base";
 import { calledAreas } from "../../engine/areas";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { otherNames, plainOf } from "../alike";
 import { photoUrl } from "../api";
-import { getLang, said, slotDayWords, t } from "../i18n";
+import { clockText, getLang, said, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
 import { seen, whenNear } from "../pictures";
 import { brandStyle, IconSearch, initial, KindIcon, kindWord } from "./common";
@@ -27,7 +26,7 @@ export const areaNames = (ids: readonly string[]): string[] => calledAreas(ids, 
 export function shortWhen(at: number, now: number): string {
   const day = vancouverDay(at);
   const { top, date } = slotDayWords(day, vancouverDay(now));
-  return at - now < 6.5 * DAY ? `${top} ${clockOf(at)}` : date;
+  return at - now < 6.5 * DAY ? `${top} ${clockText(at)}` : date;
 }
 
 /** What's typed finds a name as its merchant wrote it, and as it's read here. */

@@ -340,6 +340,25 @@ function finish(name, made) {
   return made.sounds.length ? withSound(made.video, wav, `${OUT}/${name}.mp4`) : (fs.copyFileSync(made.video, `${OUT}/${name}.mp4`), `${OUT}/${name}.mp4`);
 }
 
+/** What a film shows on the 开店 page until it's played: this many seconds in, where the most is on the screen. */
+const STILLS = { open: 16.6, first: 12.6, match: 8.6 };
+/** `npm run demo -- small`: the films just made as the page plays them (720x1280, about a megabyte), each with its picture. */
+function small() {
+  const page = new URL("../src/client/media/", import.meta.url).pathname;
+  for (const [at, name] of ["open", "first", "match"].entries()) {
+    const film = `${OUT}/${D.files[at]}.mp4`;
+    const to = `${page}${name}-${LANG}`;
+    const run = (args) => execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { stdio: ["ignore", "inherit", "inherit"] });
+    run(["-i", film, "-vf", "scale=720:1280,format=yuv420p", "-c:v", "libx264", "-profile:v", "main", "-level", "3.1", "-preset", "veryfast", "-crf", "25", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "96k", `${to}.mp4`]);
+    run(["-ss", String(STILLS[name]), "-i", film, "-vf", "scale=720:1280", "-frames:v", "1", "-q:v", "5", `${to}.jpg`]);
+    console.log(`${name}-${LANG}: ${Math.round(fs.statSync(`${to}.mp4`).size / 1024)} KB, its picture ${Math.round(fs.statSync(`${to}.jpg`).size / 1024)} KB`);
+  }
+}
+if (process.argv.includes("small")) {
+  small();
+  process.exit();
+}
+
 // all three, in order (each needs what the one before it left)
 fs.mkdirSync(OUT, { recursive: true });
 const server = await serve();

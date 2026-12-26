@@ -10,11 +10,10 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { TablePage } from "../../api";
 import { BASE } from "../../base";
 import { billOf, withExtras, type BookingUnit, type Extra } from "../../engine/booking";
-import { clockOf } from "../../engine/slots";
 import { ORDER_EACH, type WantWhat } from "../../engine/table";
 import { ApiFail, ask, booted, newKey } from "../api";
 import { came } from "../came";
-import { getLang, said, t, type Key } from "../i18n";
+import { clockText, getLang, type Key, said, t } from "../i18n";
 import { lookHref } from "../look";
 import { spanText, useClock } from "./clock";
 import { Ghosts, IconBell, IconCheck, IconClock, IconDown, IconPlus, money, Stepper, svg, Toast, TopBar, Translated, useLang, useTitle } from "./common";
@@ -223,7 +222,7 @@ function Table({ page, place, wants, played, onSend, onReview, onSay }: { page: 
               )}
               <p class="felt-line">
                 {soon && <strong>{left < -60_000 ? t("tbPast", { n: Math.round(-left / 60_000) }) : t("tbLeft", { n: Math.max(0, Math.ceil(left / 60_000)) })}</strong>}
-                {[t("tbSince", { time: clockOf(stay.since) }), stay.until !== null && t("tbUntil", { time: clockOf(stay.until) }), page.next !== null && t("tbNext", { time: clockOf(page.next) })].filter(Boolean).join(" · ")}
+                {[t("tbSince", { time: clockText(stay.since) }), stay.until !== null && t("tbUntil", { time: clockText(stay.until) }), page.next !== null && t("tbNext", { time: clockText(page.next) })].filter(Boolean).join(" · ")}
               </p>
               {stay.until !== null && <span class="felt-bar" data-soon={soon ? "" : undefined} style={{ "--done": Math.min(1, Math.max(0, (now - stay.since) / Math.max(1, stay.until - stay.since))) }} aria-hidden="true" />}
             </>
@@ -356,7 +355,7 @@ function Wanted({ wants }: { wants: readonly Want[] }) {
           <li key={one.id}>
             <span>
               <strong>{linesText(one.lines)}</strong>
-              <span class="hint">{clockOf(one.createdAt)}</span>
+              <span class="hint">{clockText(one.createdAt)}</span>
             </span>
             <span class={STATES[one.status][1]} key={one.status}>
               {t(STATES[one.status][0])}

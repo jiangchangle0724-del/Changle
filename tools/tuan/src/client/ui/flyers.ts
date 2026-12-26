@@ -6,9 +6,9 @@ import { calledAreas } from "../../engine/areas";
 import { labelAt } from "../../engine/quote";
 import type { ShopLook } from "../../engine/look";
 import type { Sale } from "../../engine/sale";
-import { vancouverClock, vancouverDay } from "../../engine/time";
+import { vancouverDay } from "../../engine/time";
 import type { DeliveryRule, PickupPoint, ShopKind, Unit } from "../../engine/types";
-import { getLang, packPrice, said, shortWeekday, slotDayWords, t, whenText } from "../i18n";
+import { clockText, getLang, packPrice, said, shortWeekday, slotDayWords, t, whenText } from "../i18n";
 import { scanned } from "./brush";
 import { BRAND_TOKENS, initial, kindWord, money, priceSuffix } from "./common";
 import type { FlyerItem, FlyerParts } from "./flyer";
@@ -124,7 +124,7 @@ export function buyFlyer({ offer, goods, orders = 0, ...whose }: Whose & { offer
     more: (n) => t("flyMore", { n }),
     name: said(offer.title),
     detail: [dots(items.length > 1 && t("flyCount", { n: items.length }), orders >= JOINED && t("joinedCount", { n: orders })), firstLine(said(offer.note))].filter(Boolean).join("\n"),
-    seal: { over: t(opens ? "flyOpens" : "flyCloses"), main: shortWeekday(vancouverDay(at)), under: `${dated(at)} ${vancouverClock(at).slice(11)}` },
+    seal: { over: t(opens ? "flyOpens" : "flyCloses"), main: shortWeekday(vancouverDay(at)), under: `${dated(at)} ${clockText(at)}` },
   };
 }
 /** …from its own page, as buyers have it. */

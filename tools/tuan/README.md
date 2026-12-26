@@ -2452,8 +2452,10 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   film a piece at a time, which plain files can't answer, so those addresses go to the Worker
   (`run_worker_first`), which answers the piece asked for (`src/server/media.ts`: 206, a year in the
   phone's cache); the service worker leaves them alone. To change a film: film it again, then
-  `ffmpeg -i <film> -vf scale=720:1280,format=yuv420p -c:v libx264 -profile:v main -level 3.1 -preset veryfast -crf 25 -movflags +faststart -c:a aac -b:a 96k <name>.mp4`
-  and take its first picture from a frame that shows the tool.
+  `npm run demo -- small` (demo/README.md) makes the page's copies and the picture each shows until it's played.
+- **A post it made** (T185): under the films, the example kitchen's own nine pictures from 发朋友圈, in one
+  (`media/post-*.jpg`, fetched once it's near), with its code to scan. What comes with a shop starts with the five things
+  everybody asks about; the rest is behind 还有 6 样.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
 - **发给开店的朋友** (T180, `ui/SellShare.tsx`, `openFlyer` in `ui/flyers.ts`): both pages for merchants, this one and the halls',

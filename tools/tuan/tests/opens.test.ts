@@ -116,20 +116,20 @@ describe("what a phone is told", () => {
 
   it("says a moment with its day on Vancouver's clock", () => {
     expect(momentText(offer.opensAt, "zh")).toBe("12月12日 周六 10:00");
-    expect(momentText(offer.opensAt, "en")).toBe("Sat Dec 12, 10:00");
+    expect(momentText(offer.opensAt, "en")).toBe("Sat Dec 12, 10 am");
   });
 
   it("that it opened, with its shop and when it closes; or, from the run just before, when it opens", () => {
     expect(opensMessage("zh", offer, "大米团", offer.opensAt)).toEqual({ t: "开团了：周六草莓团", b: "大米团 · 截单 12月13日 周日 20:00", u: "/tuan/t/aaaa2222", g: "opens-aaaa2222" });
-    expect(opensMessage("en", offer, "大米团", offer.opensAt + 60_000)).toEqual({ t: "Open now: 周六草莓团", b: "大米团 · closes Sun Dec 13, 20:00", u: "/tuan/t/aaaa2222", g: "opens-aaaa2222" });
+    expect(opensMessage("en", offer, "大米团", offer.opensAt + 60_000)).toEqual({ t: "Open now: 周六草莓团", b: "大米团 · closes Sun Dec 13, 8 pm", u: "/tuan/t/aaaa2222", g: "opens-aaaa2222" });
     expect(opensMessage("zh", offer, "大米团", offer.opensAt - OPENS_EARLY_MS).t).toBe("10:00 开团：周六草莓团");
-    expect(opensMessage("en", offer, "大米团", offer.opensAt - 1).t).toBe("Opens at 10:00: 周六草莓团");
+    expect(opensMessage("en", offer, "大米团", offer.opensAt - 1).t).toBe("Opens at 10 am: 周六草莓团");
   });
 
   it("of a group buy a kept shop put up ahead: that it's coming, and when it opens", () => {
     const news = { slug: "rice", name: "大米团", offers: [{ id: "aaaa2222", title: "周六草莓团", opensAt: offer.opensAt }], goods: [] };
     expect(shopNewsMessage("zh", news)).toEqual({ t: "你收藏的店有新团预告", b: "大米团 · 周六草莓团 · 12月12日 周六 10:00 开团", u: "/tuan/t/aaaa2222", g: "shop-rice" });
-    expect(shopNewsMessage("en", news)).toMatchObject({ t: "A shop you kept has a group buy coming", b: "大米团 · 周六草莓团 · opens Sat Dec 12, 10:00" });
+    expect(shopNewsMessage("en", news)).toMatchObject({ t: "A shop you kept has a group buy coming", b: "大米团 · 周六草莓团 · opens Sat Dec 12, 10 am" });
     // one taking orders already is said as before
     expect(shopNewsMessage("zh", { ...news, offers: [{ id: "aaaa2222", title: "周六草莓团", opensAt: null }] }).t).toBe("你收藏的店开新团了");
     expect(shopNewsMessage("zh", { ...news, offers: [{ id: "aaaa2222", title: "周六草莓团" }] }).t).toBe("你收藏的店开新团了");

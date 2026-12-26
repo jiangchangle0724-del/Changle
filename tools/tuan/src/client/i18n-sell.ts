@@ -46,7 +46,7 @@ export const SELL_STRINGS = {
   // 发朋友圈 (T181) as it comes out, for the example kitchen
   sellPost: { zh: "发朋友圈的图，也画好了", en: "Your post, made for you" },
   sellPostLine: { zh: "照着你的商品和照片排好九张图，文字也写好，存下来就能发。海报、小红书和袋子上的标签也一样。", en: "Nine pictures from your goods and photos, with the words to go with them: save them and post. The poster and the bag labels are made the same way." },
-  sellPostShop: { zh: "阿婆私房菜", en: "Granny's Kitchen" },
+  sellPostShop: { zh: "阿婆私房菜", en: "Granny's Home Kitchen" },
   sellPostWords: { zh: "手工水饺、梅菜扣肉、狮子头，随时都能订。扫中间的码就能下单。", en: "Handmade dumplings, braised pork and meatballs, any day. Scan the code in the middle to order." },
   sellPostAlt: { zh: "示例店发的九张图：每样商品一张，写着名字和价钱，中间一张是二维码", en: "The example shop's nine pictures: one for each good with its name and price, and a code to scan in the middle" },
 

@@ -12,15 +12,14 @@ import "../i18n-book";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BookingPage, BookPage } from "../../api";
 import { BASE } from "../../base";
-import { bookingClock, bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
+import { bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
-import { clockOf } from "../../engine/slots";
 import { whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, bookingTail, getBook, getBooking, leaveSeats, newKey, savedMe, saveMe, seatsHere } from "../api";
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
 import { came } from "../came";
-import { getLang, t, type Key } from "../i18n";
+import { clockSpan, clockText, getLang, type Key, t } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
@@ -156,7 +155,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   const [busy, setBusy] = useState(false);
   // 有位告诉我 (T128): the full time looked at (one this phone was told of, and somebody was faster, straight away), and a word about it
   const [full, setFull] = useState<number | null>(() => (asked.minutes && asked.at !== null && picked.at === null ? asked.at : null));
-  const [toast, setToast] = useState<string | null>(() => (full !== null && seatsHere().some((one) => one.slug === shop.slug && one.at === full) ? t("seatGone", { time: clockOf(full) }) : null));
+  const [toast, setToast] = useState<string | null>(() => (full !== null && seatsHere().some((one) => one.slug === shop.slug && one.at === full) ? t("seatGone", { time: clockText(full) }) : null));
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3500);
@@ -198,7 +197,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
     if (full === null || !times.some((one) => one.at === full && one.free > 0)) return;
     setPicked((had) => ({ ...had, at: full }));
     setFull(null);
-    if (freed) setToast(t("seatFreed", { time: clockOf(full) }));
+    if (freed) setToast(t("seatFreed", { time: clockText(full) }));
   }, [times, full]);
 
   const set = (next: Partial<Picked>) => {
@@ -255,7 +254,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   }
 
   const today = vancouverDay(now);
-  const when = time ? `${dayWord(picked.day, vancouverDay(time.at), today)} ${bookingClock(time.at, time.end)}` : "";
+  const when = time ? `${dayWord(picked.day, vancouverDay(time.at), today)} ${clockSpan(time.at, time.end)}` : "";
   // (on a computer it's under what the booking comes to, beside the rest: T99)
   const foot = (
     <>
@@ -364,7 +363,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           {!was && waits && picked.day === dayNow(plan, now) && <WaitHere slug={shop.slug} plan={plan} waits={[waits]} />}
           {atMost !== null && picked.at !== null && (
             <div class="book-atmost" role="status">
-              <p>{t("bookAtMost", { time: clockOf(picked.at), long: longText(atMost) })}</p>
+              <p>{t("bookAtMost", { time: clockText(picked.at), long: longText(atMost) })}</p>
               <button type="button" class="btn btn-quiet btn-sm" onClick={() => set({ minutes: atMost })}>
                 {t("bookUseThat", { long: longText(atMost) })}
               </button>
@@ -636,7 +635,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
               <div class="ticket-when">
                 <StubDay day={vancouverDay(booking.at)} now={now} />
                 <div class="ticket-facts fact">
-                  <strong class="ticket-time">{bookingClock(booking.at, booking.end)}</strong>
+                  <strong class="ticket-time">{clockSpan(booking.at, booking.end)}</strong>
                   {/* (after midnight: the night it belongs to, so nobody comes a day late) */}
                   {booking.day !== vancouverDay(booking.at) && <span class="chip">{dayWord(booking.day, vancouverDay(booking.at), vancouverDay(now))}</span>}
                   <h2 class="ticket-place">{[booking.what, people].filter(Boolean).join(" · ")}</h2>
