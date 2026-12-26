@@ -614,6 +614,7 @@ export function PhotoField({ slug, photo, onChange, cover, children, label = "ed
           )}
         </div>
       </div>
+      {good && !photo && <p class="hint">{t("photoTip")}</p>}
       {good && photo && !busy && <LitLine slug={slug} photos={[photo]} onSwap={(to) => onChange(to.get(photo) ?? photo)} />}
       {retouch && photo && <retouch.Retouch slug={slug} photo={photo} onClose={() => setRetouch(null)} onDone={onChange} />}
       {problem && (

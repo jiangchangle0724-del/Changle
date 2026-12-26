@@ -1533,6 +1533,7 @@ export const MY_STRINGS = {
   editPhotoErr: { zh: "这张照片没传上去，换一张试试。", en: "This photo didn't upload. Try another one." },
   editPhotoBig: { zh: "这张照片太大了，换一张试试。", en: "This photo is too big. Try another one." },
   editPhotoLimit: { zh: "今天传的照片太多了，明天再传。", en: "That's enough photos for today. Try again tomorrow." },
+  photoTip: { zh: "白天靠窗拍最好看。拍暗了也没关系，会帮你提亮。", en: "By a window in daylight looks best. A dark one is fine too: we brighten it." },
   litOne: { zh: "拍得有点暗，帮你提亮了", en: "A bit dark: brightened" },
   litMany: { zh: "{n} 张拍得有点暗，帮你提亮了", en: "{n} a bit dark: brightened" },
   litUndo: { zh: "用原图", en: "Use as taken" },
