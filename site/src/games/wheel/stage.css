@@ -45,6 +45,13 @@
 .wheel-grip.is-ready:active {
   cursor: grabbing;
 }
+/* the end of the night: across turns the stage, up and down is the page's */
+.wheel-turn {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
 /* the card and the names come up over the wheel's foot, inside the game's own column */
 :is(.game-body, .net-body):has(> .wheel-stage) {
   position: relative;

@@ -1,4 +1,4 @@
-import type { Spot } from "./face";
+import type { Face, Spot } from "./face";
 import { DISC, MIN_TRAVEL, mod, near, turn, under, type Ring, type Turn } from "../../shared/wheelSpin";
 
 /**
@@ -66,7 +66,34 @@ export type Painter = {
   render(look: Look, dt: number): void;
   /** true while sparks are still flying */
   busy(): boolean;
+  /** the end of the night takes the wheel over, or (null) hands it back as it was */
+  open(show: Show | null): void;
   dispose(): void;
+};
+/**
+ * The end of the night (finale/): from 结束 on it says where the wheel is in place of the wheel's own clock, and
+ * draws the stage and whoever is on it over what a painter draws, each painter its own way.
+ */
+export type Show = {
+  frame(now: number): Look;
+  /** what is on the disc from now on (null: still what was) */
+  readonly face: Face | null;
+  /** nothing much moves: every other frame will do */
+  readonly calm: boolean;
+  /** nobody has touched it for a while and it has come to a stand: only the lights breathe */
+  readonly resting: boolean;
+  /** the room the page has for it: half the height of its box, and the wheel's radius there (pixels) */
+  place(half: number, r: number): void;
+  /** a finger turns the stage, and lets go of it (degrees, degrees a second) */
+  drag(by: number): void;
+  drop(speed: number): void;
+};
+/** What the end of the night adds to a painter's picture, once a frame, just before it is seen. */
+export type Extra = {
+  draw(look: Look, dt: number): void;
+  dispose(): void;
+  /** (drawn flat) how the wheel lies: how tall it still looks for its width, how much larger it is than on the page, how far down from its place (pixels), and how much of the flapper is left; `host`: 骰子团子 is drawn with everybody else now */
+  lay?: () => { tall: number; size: number; down: number; flap: number; host: boolean };
 };
 /** How far the disc's picture smears along its turn at this speed: half of what it covers in a frame (degrees). Nothing while the words can be read. */
 export const smearOf = (speed: number) => (Math.abs(speed) < 320 ? 0 : Math.min(15, ((Math.abs(speed) - 320) / 60) * 0.72));
@@ -131,7 +158,7 @@ const ease = (x: number) => {
 };
 
 /** Something that follows its goal on a critically damped spring: it can be sent elsewhere at any moment. */
-class Follow {
+export class Follow {
   v = 0;
   constructor(
     public x: number,
