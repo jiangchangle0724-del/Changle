@@ -98,9 +98,20 @@ export async function sitters(code, count) {
   return () => all.forEach((ws) => ws.close());
 }
 
+/** A drink stands in front of everything until it's drunk. */
+const drinks = async (page) => {
+  const glass = page.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
+  if (await glass.count()) await glass.last().click({ timeout: 1500 }).catch(() => {});
+};
+
 /** The host puts a game on the table and starts it. */
 export async function start(host, game) {
-  await host.locator(".ui-tile", { hasText: game }).first().click({ timeout: 10_000 });
+  const tile = host.locator(".ui-tile", { hasText: game }).first();
+  // (the last game's sip can come once everybody is back at the table)
+  await tile.click({ timeout: 5000 }).catch(async () => {
+    await drinks(host);
+    await tile.click({ timeout: 10_000 });
+  });
   await host.waitForTimeout(900);
   // (the one that is on the table already only has 开始 on its card, or 再来一局)
   const this_ = host.getByRole("button", { name: /^就玩这个|^Let's play this/ });
@@ -122,9 +133,7 @@ export async function back(host) {
       await host.touchscreen.tap(shut.x, shut.y).catch(() => {});
       await host.waitForTimeout(500);
     }
-    // (a drink stands in front of everything until it's drunk)
-    const drink = host.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
-    if (await drink.count()) await drink.last().click({ timeout: 1500 }).catch(() => {});
+    await drinks(host);
     await host.waitForTimeout(500);
     // (a glass on the forehead has the whole screen, 大厅 under it: its arrow first)
     const seen = await pressable(host).catch(() => []);
