@@ -51,7 +51,7 @@ const Layer = ({ name, className, later, onLoad }: { name: string; className?: s
  * Someone at the table: 骰子团子 in their colour (docs/ART.md, guest). The body, the face, the hat and the
  * arms are pictures drawn in the same place under the same light, laid over one another. As big as its box.
  */
-export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", className = "", later }: { c: number; hat?: Hat | null; crown?: boolean; mood?: Mood; className?: string; /** one of many in a list: its pictures may come a moment after it */ later?: boolean }) {
+export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", className = "", later, on, face: own }: { c: number; hat?: Hat | null; crown?: boolean; mood?: Mood; className?: string; /** one of many in a list: its pictures may come a moment after it */ later?: boolean; /** what a game put on their head, in place of the hat, and a face only it has: addresses of pictures drawn in this same place (docs/ART.md, stand) */ on?: string; face?: string }) {
   const mood = plain(felt);
   const arms = ARMS[mood];
   const body = useHere(`body-${c}`);
@@ -77,9 +77,10 @@ export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", c
         {arms === "both" && <Layer className="guest-arm is-left" name={`arm-${c}`} />}
         {arms && <Layer className="guest-arm is-right" name={`arm-${c}`} />}
         <Layer name={body} later={later} onLoad={look} />
-        <Layer className="guest-face" name={face} later={later} onLoad={look} />
-        {mood === "idle" && !later && <Layer className="guest-blink" name="face-blink" />}
-        {hat && !(crown && TUCKED.includes(hat)) && <Layer name={`hat-${hat}`} later={later} />}
+        {own ? <img className="guest-face" src={own} alt="" width={360} height={360} draggable={false} data-main="" onLoad={look} /> : <Layer className="guest-face" name={face} later={later} onLoad={look} />}
+        {mood === "idle" && !later && !own && <Layer className="guest-blink" name="face-blink" />}
+        {hat && !on && !(crown && TUCKED.includes(hat)) && <Layer name={`hat-${hat}`} later={later} />}
+        {on && <img src={on} alt="" width={360} height={360} draggable={false} />}
         {crown && <Layer name="hat-crown" />}
       </span>
       {mood === "sleep" && <span className="guest-zzz"><i /><i /><i /></span>}

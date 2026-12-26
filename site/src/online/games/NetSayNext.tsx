@@ -1,5 +1,5 @@
-import { Hand, Shuffle } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Hand } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
@@ -8,15 +8,16 @@ import { haptic, sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
 import { Fuse, type Burning } from "../../party/saynext/Fuse";
 import { Answers, AwardList, awardLines, CardFace, LookUp, SettingsRows, settingsSay, SharePoster, Wins } from "../../party/saynext/Parts";
-import { kindName, rulesText, sideName } from "../../party/saynext/say";
+import { kindName, rulesText, SIDE_COLOR, sideName } from "../../party/saynext/say";
 import { boomSound, burning as hiss, passSound, ruledSound, waitSound } from "../../party/saynext/sound";
+import { Out, Team, useHot } from "../../party/saynext/Team";
+import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
+import { Stand, Stands } from "../../party/stand/Stand";
 import { perfAt, useWakeLock } from "../../party/sensors";
 import type { SaynextView } from "../../shared/protocol";
-import { cardOf, face, letterAt, OBJECTIONS, other, SIDES } from "../../shared/saynext/rules";
+import { cardOf, face, letterAt, OBJECTIONS, other, SIDES, type Side } from "../../shared/saynext/rules";
 import { usePenaltyText, useStore } from "../../store";
-import { Sheet } from "../../ui/Sheet";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
 import { HostButton, HostRow, Waiting } from "./common";
@@ -68,7 +69,6 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
   useWakeLock(!!t && phase !== "end");
   // (one phone in the room makes the noise when there's a big screen to do it)
   const burning = useFuse(v, sound && !room?.screens);
-  const [settings, setSettings] = useState(false);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [phase === "ready", phase === "end", t?.round]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,6 +87,7 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, t?.n, mine]);
 
+  const hot = useHot(burning);
   const over = phase === "end";
   const won = over && !!v.winner && v.teams[v.winner].includes(me);
   const paper = useRef<HTMLCanvasElement>(null);
@@ -105,60 +106,30 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
 
   const hostName = nameOf(room?.host);
   const call = (p: string | null | undefined) => (p === me ? (zh ? "你" : "You") : nameOf(p ?? "")) || (zh ? "走了的人" : "someone who left");
+  const team = (s: Side) => <Team side={s} people={seated(players, v.teams[s])} t={t!} hot={hot} won={over ? v.winner : null} me={{ id: me, name: zh ? "你" : "You" }} zh={zh} />;
   const frame = { title: GAME_BY_ID.saynext.name, rules: rulesText(lang, custom).map((r) => <p key={r}>{r}</p>), onLeave };
 
   /* ================================================================ before it */
   if (!t)
     return (
       <NetFrame {...frame}>
-        <div className="sn-over">
-          <img className="sn-pic" src="/art/v1/saynext/lit.webp" alt="" width={560} height={560} draggable={false} />
+        <div className="stand-lobby">
           <h2>{zh ? "接上一句，别让引线烧完" : "Say what comes next, before the fuse runs out"}</h2>
-          <div className="sn-teams">
+          <Stands hero="/art/v1/saynext/lit.webp">
             {SIDES.map((s) => (
-              <section key={s} data-side={s}>
-                <h3>{sideName(s, zh)}</h3>
-                <ul>
-                  {v.teams[s].map((p) => {
-                    const seat = players.find((x) => x.id === p);
-                    return (
-                      seat && (
-                        <li key={p}>
-                          <SeatFace seat={seat} size={28} />
-                          <span>{seat.name}</span>
-                        </li>
-                      )
-                    );
-                  })}
-                </ul>
-                {!watching && side !== s && (
-                  <button type="button" className="sp-quiet" onClick={() => (sfx.tap(), g("side", { side: s }))}>
-                    {zh ? "我去这队" : "Join this team"}
-                  </button>
-                )}
-              </section>
+              <Stand key={s} color={SIDE_COLOR[s]} name={sideName(s, zh)} people={seated(players, v.teams[s])} me={{ id: me, name: zh ? "你" : "You" }} join={!watching && side !== s ? { says: zh ? "我去这队" : "Join this team", go: () => (sfx.tap(), g("side", { side: s })) } : undefined} />
             ))}
-          </div>
-          {isHost ? (
-            <>
-              <div className="sn-row">
-                <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), g("mix"))}>
-                  <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the teams"}
-                </button>
-                <button type="button" className="sp-quiet" onClick={() => (sfx.tap(), setSettings(true))}>
-                  {settingsSay(v, zh).join(zh ? "，" : ", ")}
-                </button>
-              </div>
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={players.length < 2} onClick={() => g("go")}>
-                {players.length < 2 ? (zh ? "还差 1 个人" : "One more to go") : zh ? "开始" : "Start"}
-              </button>
-              <Sheet open={settings} onClose={() => setSettings(false)} lang={lang} title={zh ? "玩哪种" : "This game"}>
-                <SettingsRows zh={zh} value={v} onChange={(s) => g("set", s)} />
-              </Sheet>
-            </>
-          ) : (
-            <Waiting>{zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}</Waiting>
-          )}
+          </Stands>
+          <LobbyFoot
+            zh={zh}
+            says={settingsSay(v, zh)}
+            settings={<SettingsRows zh={zh} value={v} onChange={(s) => g("set", s)} />}
+            onMix={() => g("mix")}
+            start={players.length < 2 ? (zh ? "还差 1 个人" : "One more to go") : zh ? "开始" : "Start"}
+            ready={players.length >= 2}
+            onStart={() => g("go")}
+            waiting={zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}
+          />
         </div>
       </NetFrame>
     );
@@ -172,7 +143,7 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
       <NetFrame {...frame}>
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
         <div className="sn-over" data-side={v.winner}>
-          <img src="/art/v1/saynext/lit.webp" alt="" width={560} height={560} draggable={false} />
+          {team(v.winner)}
           <h2>{title}</h2>
           <Wins wins={t.wins} zh={zh} />
           {isHost ? (
@@ -194,7 +165,7 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
     return (
       <NetFrame {...frame}>
         <div className="sn-over" data-side={t.turn}>
-          <img src="/art/v1/saynext/boom.webp" alt="" width={560} height={560} draggable={false} />
+          <Out side={t.turn} people={seated(players, v.teams[t.turn])} t={t} me={{ id: me, name: zh ? "你" : "You" }} zh={zh} />
           <h2>{zh ? `${sideName(t.turn, true)}没接上` : `${sideName(t.turn, false)} ran out`}</h2>
           <Wins wins={t.wins} zh={zh} />
           <Answers t={t} zh={zh} />
@@ -247,18 +218,24 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
             {kind === "idiom" && <LookUp />}
           </div>
         ) : reading ? (
-          <h2>
-            {zh ? `${sideName(t.turn, true)}先来` : `${sideName(t.turn, false)} starts`} <span className="tabular">{readIn}</span>
-          </h2>
+          <>
+            <h2>
+              {zh ? `${sideName(t.turn, true)}先来` : `${sideName(t.turn, false)} starts`} <span className="tabular">{readIn}</span>
+            </h2>
+            {team(t.turn)}
+          </>
         ) : mayPass ? (
           <button type="button" className="sn-slap" onPointerDown={() => slap(null)} onClick={(e) => e.detail === 0 && slap(null)}>
             <Hand size={40} aria-hidden="true" />
             <b>{named ? (zh ? "点了你，快接！" : "It's you. Go!") : zh ? "说完拍这里" : "Say it, slap here"}</b>
           </button>
         ) : (
-          <h2>
-            {mine ? (zh ? `点了 ${call(t.called)}，别帮腔` : `${call(t.called)} has to answer`) : t.called ? (zh ? `等 ${call(t.called)} 接` : `Waiting for ${call(t.called)}`) : zh ? `等${sideName(t.turn, true)}接` : `${sideName(t.turn, false)}'s turn`}
-          </h2>
+          <>
+            <h2>
+              {mine ? (zh ? `点了 ${call(t.called)}，别帮腔` : `${call(t.called)} has to answer`) : t.called ? (zh ? `等 ${call(t.called)} 接` : `Waiting for ${call(t.called)}`) : zh ? `等${sideName(t.turn, true)}接` : `${sideName(t.turn, false)}'s turn`}
+            </h2>
+            {team(t.turn)}
+          </>
         )}
         {!vote && !reading && mine && (
           <div className="sn-row">
