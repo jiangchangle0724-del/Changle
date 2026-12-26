@@ -24,6 +24,7 @@ import { Peek } from "./Peek";
 import { Rules } from "./Rules";
 import { Say } from "./Say";
 import { bodyOf } from "./colors";
+import { meet, metBefore } from "./met";
 import { OWN } from "./sound";
 import { useKingShow } from "./useKingShow";
 import { useWakeLock } from "../sensors";
@@ -78,6 +79,19 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
   const pulling = s.beat === "deal" && inRound && !ready;
   // (the king has an edict to write: the reactions make room)
   const choosing = s.beat === "order" && amKing && !!v.offer?.length;
+
+  /* ——— orders this phone has heard on other nights come after the ones nobody here knows (met.ts) ——— */
+  const told = useRef(false);
+  useEffect(() => {
+    if (told.current || watching) return;
+    told.current = true;
+    const ids = metBefore();
+    if (ids.length) g("met", { ids });
+  }, [g, watching]);
+  const heard = v.phase === "command" ? v.cmd?.id : undefined;
+  useEffect(() => {
+    if (heard) meet(heard);
+  }, [heard]);
 
   /* ——— a family table keeps it mild ——— */
   useEffect(() => {
