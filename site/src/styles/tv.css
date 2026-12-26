@@ -304,6 +304,15 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
     color: var(--color-text);
   }
 }
+/* (a short phone: under the two buttons there's room for the first two lines) */
+@media (orientation: portrait) and (max-height: 620px) and (any-pointer: coarse) {
+  .tv-turn {
+    bottom: calc(var(--safe-bottom) + var(--space-3));
+  }
+  .tv-turn-text small:last-child {
+    display: none;
+  }
+}
 .tv-turn-icon {
   flex: none;
   color: var(--color-text);

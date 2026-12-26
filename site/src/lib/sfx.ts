@@ -21,6 +21,7 @@ import {
   type Bus,
 } from "./audio/engine";
 import { homeSfx } from "./homeAudio";
+import { quietly } from "./safely";
 export { audioRunning, haptic, initAudio, isSfxEnabled, onAudioState, setSfxEnabled, soundBlocked, startMusic, stopMusic, tryAudio, unlockAudio } from "./homeAudio";
 
 const C5 = 72;
@@ -124,7 +125,7 @@ function chime(b: Bus, steps: number[], gap: number, inst: "marimba" | "bell" | 
 
 /* ---------------- the cues ---------------- */
 
-export const sfx = {
+export const sfx = /* @__PURE__ */ quietly({
   ...homeSfx,
 
   /** A soft whir while something spins; drive it with set(speed in deg/s). */
@@ -647,4 +648,4 @@ export const sfx = {
     snare(b, { at: 0.03, peak: 0.3 });
     buzzerAt(b, 0.04, 0.18, 0.09, 1.2);
   },
-};
+});

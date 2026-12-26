@@ -34,6 +34,7 @@ import { PhotoWall, usePhotos } from "./PhotoWall";
 import { PosterCard } from "./Poster";
 import { useAutoNext } from "./autonext";
 import { useFindVideo } from "./find";
+import { useOut } from "./out";
 import { PhoneSong } from "./PhoneSong";
 import { PhoneVideo } from "./PhoneVideo";
 import { SfxPlayer } from "./sfx/player";
@@ -43,6 +44,7 @@ import "../../styles/dj-tv.css";
 import "../../styles/dj-relay.css";
 import { useDjNames } from "./names";
 import { useTint } from "./tint";
+import { OutScreen } from "./tv/OutScreen";
 import { PlanCard } from "./tv/PlanCard";
 import { RelayScene } from "./tv/Relay";
 import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, OverVideo, tintStyle } from "./tv/Stage";
@@ -277,7 +279,7 @@ export default function TvDj({ v }: { v: DjView }) {
   const film = !!v.deck?.song?.video;
   // (禁词接歌, Dec 24: the stage is the two teams' while they sing, the song held behind it, the floor resting)
   const relay = booth.status === "on" && v.phase !== "end" ? (v.relay ?? null) : null;
-  const covered = !relay && !!v.full && (!!v.deck?.song?.yt || film);
+  const covered = !relay && !!v.full && ((!!v.deck?.song?.yt && !v.deck.song.out) || film);
   const yt = song?.yt ?? null;
   const [tempo, setTempo] = useState<{ yt: string; bpm: number | null } | null>(null);
   useEffect(() => {
@@ -423,6 +425,8 @@ export default function TvDj({ v }: { v: DjView }) {
   useEffect(() => {
     if (lost) g("songdone", { id: lost });
   }, [lost, g]);
+  // a song YouTube only plays itself: a tap here opens it there
+  const out = useOut(v, live && !relay, (id) => g("songdone", { id }));
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
   const scene = relay ? "relay" : live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
@@ -475,6 +479,7 @@ export default function TvDj({ v }: { v: DjView }) {
       {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
       {relay && <RelayScene r={relay} zh={zh} nameOf={nameOf} speaker={speaker} sfx={sfx} voice={v.voice !== false} />}
       {scene === "song" && !film && (v.deck?.song?.local ? !v.deck.tap : fileOn && !tubeUp) && <FileScreen v={v} zh={zh} />}
+      {scene === "song" && out && <OutScreen v={v} out={out} zh={zh} tap={() => g("tap", { on: false })} />}
       {v.deck && scene === "song" && <Line v={v} code={code} zh={zh} nameOf={nameOf} />}
       {v.deck && scene === "song" && <NowStrip v={v} zh={zh} nameOf={nameOf} />}
 
@@ -509,7 +514,7 @@ export default function TvDj({ v }: { v: DjView }) {
           speaker={speaker}
           barTime={barTime}
           done={(id) => g("songdone", { id })}
-          nosong={(id) => g("nosong", { id })}
+          nosong={(id, there) => g("nosong", { id, ...(there ? { out: true } : {}) })}
           tap={(on) => g("tap", { on })}
           len={(id, s) => g("len", { id, s })}
           place={(id, at, was) => g("place", { id, at, was })}
@@ -517,6 +522,7 @@ export default function TvDj({ v }: { v: DjView }) {
           sounds={setSongOn}
           stopped={booth.stopped}
           low={counting || talking}
+          gone={!!out?.gone}
         />
       )}
       {/* a song file a phone sent, whole, in this page's own sound */}

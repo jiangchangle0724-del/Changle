@@ -1,4 +1,4 @@
-import { Hand, Mic } from "lucide-react";
+import { ExternalLink, Hand, Mic } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GAME_BY_ID } from "../../../games/registry";
 import { confetti } from "../../../lib/confetti";
@@ -172,7 +172,9 @@ export function DeckPad({ v }: { v: DjView }) {
   }, [playing]);
 
   // (a TV that blinks off for a moment, its page refreshed or its Wi-Fi back at once, still counts)
-  const noTv = !useStays((room?.screens ?? 0) > 0, TV_GONE_MS);
+  // (one that's on YouTube with a song only YouTube plays comes back after it: out.ts)
+  const away = !!v.deck.song?.out && !v.deck.still;
+  const noTv = !useStays((room?.screens ?? 0) > 0 || away, TV_GONE_MS);
   const singer = v.deck.song?.sing && !v.deck.paused ? v.deck.song : null;
   const aired = now.r;
   const bday = live && aired?.bday ? aired : null;
@@ -203,6 +205,11 @@ export function DeckPad({ v }: { v: DjView }) {
           </button>
         ) : ask.last ? (
           <AskedCard ask={ask} g={g} zh={zh} gift={(r) => setGift(r.id)} />
+        ) : live && away ? (
+          <p className={`djr-nudge${v.deck.tap ? " is-warn" : ""}`} role="status">
+            {v.deck.tap ? <Hand size={22} aria-hidden="true" /> : <ExternalLink size={22} aria-hidden="true" />}
+            {v.deck.tap ? (zh ? "去电视上点一下，去 YouTube 放这首" : "Tap the TV to play this one on YouTube") : zh ? "在 YouTube 里放着，放完回到点歌的页面，自动下一首" : "It's playing on YouTube. Back on the booth's page, the next song starts"}
+          </p>
         ) : live && v.deck.still && !noTv ? (
           <p className="djr-nudge is-warn" role="status">
             <Hand size={22} aria-hidden="true" />

@@ -84,7 +84,8 @@ import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
 import { INK_NAMES } from "../src/components/plateLabels";
 import { ADULT_PAIRS, VAN_PAIRS, WORD_PAIRS } from "../src/data/undercover";
-import { isPair, PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
+import { TIPS, TIPS_EACH, tipsFor } from "../src/data/ucTips";
+import { isPair, PAY_MS, READ_MS, sameWord, saysWord, toCatch, WRITE_MS } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { bankOf, enPieces } from "../src/shared/engine/games/drawBank";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, FIRE_AGAIN_MS, FIRE_IN_MS, INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
@@ -160,6 +161,79 @@ test("room basics: join, errors, host transfer, kick", () => {
   ok(t.eng.hello("p2", "back", false) === null && t.eng.d.seats.some((s) => s.id === "p2" && s.name === "back"), "kicked can sit down again with the code");
   t.eng.adminKick("p2", true);
   ok(t.eng.hello("p2", "back", false) === "kicked", "the site owner's ban keeps them out");
+});
+
+test("over: five hours after the last play, with nobody there", () => {
+  const H = 3_600_000;
+  const t = setup(2);
+  const off = () => {
+    for (const p of ["p0", "p1"]) t.eng.setOnline(p, false);
+    t.eng.flush();
+  };
+  t.act("p0", { a: "react", r: "cheers" });
+  off();
+  t.advance(4.9 * H);
+  ok(t.eng.exists && t.eng.info().exists, "still theirs just before");
+  // the phone on the table's page wakes up and goes back to sleep, now and then: that isn't playing
+  for (let i = 0; i < 3; i++) {
+    ok(t.eng.hello("p0", "A", false) === null, "back in its seat");
+    t.act("p0", { a: "call", on: true });
+    t.eng.setOnline("p0", false);
+    t.eng.flush();
+    t.advance(0.02 * H);
+  }
+  t.advance(0.1 * H);
+  ok(!t.eng.exists && !t.eng.info().exists, "five hours: over, however often a phone looked in");
+  ok(t.eng.hello("p0", "A", false) === "no-room" && t.eng.hello("x", "X", false) === "no-room", "nobody sits down at it any more");
+  ok(t.eng.claim("y", "A", false) === null, "nor takes a seat there back");
+  ok(t.eng.hello("p0", "A", true) === null && t.eng.d.seats.length === 1 && t.eng.exists, "its code opens a new table");
+  t.eng.setOnline("p0", false);
+  t.eng.flush();
+  t.advance(1 * H);
+  ok(t.eng.exists, "and that one has its own five hours");
+});
+
+test("over: not while somebody plays, or a phone or a big screen is there", () => {
+  const H = 3_600_000;
+  const t = setup(3);
+  // a long evening: something is done every couple of hours
+  for (let i = 0; i < 4; i++) {
+    t.advance(2 * H);
+    t.act("p1", { a: "react", r: "cheers" });
+  }
+  for (const p of t.ids) t.eng.setOnline(p, false);
+  t.eng.flush();
+  t.advance(4.5 * H);
+  ok(t.eng.exists, "eight hours in and four and a half after the last cheer");
+  ok(t.eng.hello("p2", "C", false) === null, "one is back");
+  t.eng.flush();
+  t.advance(3 * H);
+  ok(t.eng.exists && !t.eng.over, "somebody is there: not over, played or not");
+  t.eng.setOnline("p2", false);
+  t.eng.setScreens(1);
+  t.eng.flush();
+  ok(t.eng.exists && t.eng.hello("p1", "B", false) === null, "a big screen shows it: whoever scans it sits down");
+  t.eng.setOnline("p1", false);
+  t.eng.setScreens(0);
+  t.eng.flush();
+  ok(!t.eng.exists, "the screen off and nobody there: over at once");
+  // a game goes on by itself with its players there (nobody has to touch a phone)
+  const g = setup(4);
+  g.act("p0", { a: "start", game: "undercover" });
+  const from = g.eng.d.played!;
+  g.advance(20 * 60_000);
+  for (let i = 0; i < 12; i++) g.advance(30 * 60_000);
+  ok(g.eng.d.played! >= from, "the clock of play never runs backwards");
+  // stored before this was kept: when anything last changed
+  const old = setup(2);
+  for (const p of ["p0", "p1"]) old.eng.setOnline(p, false);
+  old.eng.flush();
+  old.advance(60_000);
+  delete old.eng.d.played;
+  old.advance(4 * H);
+  ok(old.eng.exists, "an older table has its five hours too");
+  old.advance(1.1 * H);
+  ok(!old.eng.exists, "and no more");
 });
 
 test("looks: a colour nobody else at the table has, a hat from the list", () => {
@@ -522,6 +596,42 @@ test("host away: back in time keeps the table; a late arrival while the host is 
   t.advance(10_000);
   ok(t.eng.d.host === "p0", "back in time: still the host");
   ok(!t.eng.d.timers.some((x) => x.key === "host-away"), "and the clock is off");
+});
+
+test("host off playing at the game's own page: somebody here has the table meanwhile, and it's theirs again once they're back", () => {
+  const t = setup(3);
+  const crown = () => t.eng.d.host;
+  t.act("p0", { a: "start", game: "hangon" });
+  t.act("p0", { a: "g", g: { x: "open", code: "ABCD" } });
+  // six fit and there are more: p2 stays at the table while the host and p1 climb
+  t.eng.setOnline("p0", false);
+  t.eng.setOnline("p1", false);
+  t.eng.flush();
+  t.advance(26_000);
+  ok(crown() === "p2", "whoever is here has the table");
+  // p2 looks in too, p1 is back first: it passes on, and it still isn't p2's to get back
+  t.eng.setOnline("p2", false);
+  ok(t.eng.hello("p1", "One", false) === null, "p1 is back");
+  t.eng.flush();
+  t.advance(26_000);
+  ok(crown() === "p1", "it passes on");
+  ok(t.eng.hello("p2", "Two", false) === null && crown() === "p1", "p2 only kept it");
+  t.events.length = 0;
+  ok(t.eng.hello("p0", "Host", false) === null, "the host is back from the game");
+  t.eng.flush();
+  ok(crown() === "p0" && !t.eng.d.lent, "the table is theirs again");
+  t.advance(30_000);
+  ok(crown() === "p0", "and stays theirs");
+  t.act("p1", { a: "end" });
+  ok(!!t.eng.d.game, "the one who kept it can't end it any more");
+  t.act("p0", { a: "end" });
+  ok(!t.eng.d.game, "the host can");
+  // given away on purpose while they were off: still theirs once back; given away by themselves: not
+  t.act("p0", { a: "makeHost", pid: "p1" });
+  t.eng.setOnline("p0", false);
+  t.eng.setOnline("p0", true);
+  t.eng.flush();
+  ok(crown() === "p1", "what the host gives away stays given");
 });
 
 test("host leaves: the table passes to a player, to a watcher only when there is no player left", () => {
@@ -1459,12 +1569,14 @@ ucTest("undercover: 自己出题: an emoji is a word too", () => {
 
 ucTest("undercover: the number of undercovers follows the table until the host sets it; a leave that decides the game ends it", () => {
   type V = Extract<GameView, { id: "undercover" }>;
-  const def = (n: number) => {
+  const def = (n: number, pace = "full") => {
     const t = setup(n);
     t.act("p0", { a: "start", game: "undercover" });
+    t.g("p0", "config", { pace });
     return t.view<V>("p0").uc;
   };
-  ok(def(4) === 1 && def(6) === 1 && def(7) === 2 && def(9) === 2 && def(10) === 3 && def(15) === 3, `one undercover up to six, two up to nine, three from ten (${[4, 6, 7, 9, 10, 15].map(def).join(",")})`);
+  ok(def(4) === 1 && def(6) === 1 && def(7) === 2 && def(9) === 2 && def(10) === 3 && def(15) === 3, `a full game: one undercover up to six, two up to nine, three from ten (${[4, 6, 7, 9, 10, 15].map((n) => def(n)).join(",")})`);
+  ok(def(4, "quick") === 1 && def(7, "quick") === 1 && def(8, "quick") === 2 && def(15, "quick") === 2, "a quick one: one up to seven, two from eight");
 
   // seven at the table, one leaves: the screen says one undercover now, and one is dealt
   const t = setup(7);
@@ -1533,6 +1645,153 @@ ucTest("undercover: the number of undercovers follows the table until the host s
   ok(t4.view<V>(h4).phase === "reveal" && t4.view<V>(h4).winner === "civ", "the reveal stays, now with the result");
   t4.g(h4, "next");
   ok(t4.view<V>(h4).phase === "end" && t4.view<V>(h4).out === null, "the host's tap shows the end");
+});
+
+ucTest("undercover: 快局 from eight at the table: everyone writes at once, one vote, as many arrested as there are undercovers", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  type St = { roles: Record<string, string>; alive: string[]; held: string[] };
+  const st = (t: ReturnType<typeof setup>) => t.eng.d.game!.s as St;
+  const of = (t: ReturnType<typeof setup>, r: string) => t.ids.filter((id) => st(t).roles[id] === r);
+  const begin = (n: number, config: Record<string, unknown> = {}) => {
+    const t = setup(n);
+    t.act("p0", { a: "start", game: "undercover" });
+    t.g("p0", "config", config);
+    t.g("p0", "deal");
+    for (const id of t.ids) t.g(id, "ready");
+    return t;
+  };
+  const write = (t: ReturnType<typeof setup>) => t.ids.forEach((id, i) => t.g(id, "desc", { text: `zq ${i}` }));
+  /** the first `a` get most of the votes, the next `b` the rest */
+  const vote = (t: ReturnType<typeof setup>, a: string, b: string) => t.ids.forEach((id, i) => t.g(id, "vote", { target: id === a ? b : id === b ? a : i % 3 ? a : b }));
+
+  const s0 = setup(12);
+  s0.act("p0", { a: "start", game: "undercover" });
+  let v = s0.view<V>("p0");
+  ok(v.pace === "quick" && v.quick && v.uc === 2, `twelve at the table: a quick game with two undercovers (${v.pace}, ${v.uc})`);
+  s0.g("p0", "config", { uc: 1 });
+  s0.g("p0", "config", { pace: "full" });
+  v = s0.view<V>("p0");
+  ok(v.pace === "full" && !v.quick && v.uc === 3, `the host makes it a full one: three, whatever was set for the other (${v.uc})`);
+  s0.g("p0", "config", { pace: "nonsense" });
+  ok(s0.view<V>("p0").pace === "full", "nothing else changes it");
+  const small = setup(7);
+  small.act("p0", { a: "start", game: "undercover" });
+  ok(small.view<V>("p0").pace === "full", "seven play a full game unless they say otherwise");
+
+  // everyone at once, and nobody sees a line before they're all in
+  const t = begin(12);
+  v = t.view<V>("p0");
+  ok(v.phase === "talk" && v.quick && v.side === 2 && v.wrote!.length === 0, "everyone writes at once");
+  t.g("p3", "desc", { text: st(t).roles.p3 === "blank" ? "x" : t.view<V>("p3").myWord!.zh });
+  ok(!t.view<V>("p0").wrote!.includes("p3"), "not with their own word in it");
+  for (const id of t.ids.slice(0, 11)) t.g(id, "desc", { text: `zq ${id}` });
+  t.g("p1", "desc", { text: "zq again" });
+  ok(t.view<V>("p0").wrote!.length === 11 && t.view<V>("p0").phase === "talk", `eleven are in (${t.view<V>("p0").wrote}, ${t.view<V>("p0").phase})`);
+  ok(t.view<V>("p1").desc.p1 === "zq p1", "a line handed in stays as it was");
+  ok(t.ids.every((id) => t.ids.every((x) => x === id || !JSON.stringify(t.eng.view(id)).includes(`zq ${x}"`))), "and no phone has been told anybody else's");
+  t.g("p11", "desc", { text: "zq p11" });
+  v = t.view<V>("p0");
+  ok(v.phase === "vote" && Object.keys(v.said.at(-1)!.desc).length === 12, "the last one opens the vote, with all twelve lines");
+
+  // the two with the most votes go together; whoever had nothing to do with it is told first
+  const uc = of(t, "uc");
+  const civ = of(t, "civ");
+  vote(t, uc[0], civ[0]);
+  v = t.view<V>("p5");
+  ok(v.phase === "reveal" && v.out?.pid === civ[0] && v.held === 1 && v.nth === 1 && v.winner === null, `a civilian first, one more to come, nothing decided (${v.out?.role}, ${v.held})`);
+  ok(JSON.stringify(v.said.at(-1)!.outs) === JSON.stringify([uc[0], civ[0]]), "everybody knows who was arrested, the most votes first");
+  ok(!JSON.stringify(t.eng.view("p5")).includes(':"uc"'), "and not yet what the other one was");
+  t.g("p0", "next", { nth: 1 });
+  t.g("p0", "next", { nth: 1 });
+  v = t.view<V>("p5");
+  ok(v.phase === "reveal" && v.out?.pid === uc[0] && v.held === 0 && v.winner === "civ" && v.caught === 1, `then the undercover: one of the two is enough, and a double tap skips nobody (${v.winner})`);
+  t.g("p0", "next", { nth: 2 });
+  ok(t.view<V>("p0").phase === "end", "the end");
+  const before = t.pens().length;
+  t.advance(PAY_MS);
+  ok(t.pens().length === before + 1 && t.pens().at(-1)!.who.slice().sort().join() === uc.slice().sort().join(), "both undercovers drink, the one who got away too");
+  t.g("p0", "again");
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "word" && t.view<V>("p0").held === 0 && t.view<V>("p0").wrote!.length === 0, "and the next one starts clean");
+
+  // nobody caught; nobody voting; the clocks
+  const t2 = begin(8);
+  write(t2);
+  const c2 = of(t2, "civ");
+  vote(t2, c2[0], c2[1]);
+  t2.g("p0", "next", { nth: 1 });
+  ok(t2.view<V>("p0").winner === "uc" && t2.view<V>("p0").caught === 0, "two civilians arrested: the undercovers win");
+  const t3 = begin(8);
+  t3.g("p2", "desc", { text: "zq" });
+  t3.advance(WRITE_MS + 50);
+  ok(t3.view<V>("p0").phase === "vote" && Object.keys(t3.view<V>("p0").said[0].desc).length === 1, "a minute later the vote opens, with whatever there is");
+  t3.advance(READ_MS + 50);
+  v = t3.view<V>("p0");
+  ok(v.phase === "reveal" && v.out === null && v.winner === "uc", "nobody voted: they got away");
+  t3.g("p0", "next", { nth: 0 });
+  ok(t3.view<V>("p0").phase === "end", "and that's the end");
+
+  // people leave: the one everybody waits for, and one of the arrested before their turn
+  const t4 = begin(9);
+  for (const id of t4.ids.slice(0, 8)) t4.g(id, "desc", { text: `zq ${id}` });
+  t4.act("p8", { a: "leave" });
+  ok(t4.view<V>("p0").phase === "vote" || t4.view<V>("p0").phase === "end", "whoever everyone was waiting for leaves: the vote opens");
+  const t5 = begin(10);
+  write(t5);
+  const u5 = of(t5, "uc").find((id) => id !== "p0")!;
+  const c5 = of(t5, "civ").find((id) => id !== "p0")!;
+  vote(t5, u5, c5);
+  ok(st(t5).held.join() === u5, "the undercover waits for the lamp");
+  t5.act(u5, { a: "leave" });
+  v = t5.view<V>("p0");
+  ok(v.phase === "reveal" && v.held === 0 && v.winner === "civ", `and walks off: they were caught all the same (${v.winner})`);
+
+  // a blank goes last, and still has a guess
+  const t6 = begin(8, { blank: true });
+  ok(of(t6, "uc").length === 1 && of(t6, "blank").length === 1, "with a blank: one undercover");
+  write(t6);
+  const [b6] = of(t6, "blank");
+  vote(t6, b6, of(t6, "uc")[0]);
+  ok(t6.view<V>("p0").out?.role === "uc" && t6.view<V>("p0").phase === "reveal" && t6.view<V>("p0").winner === null, "the undercover first");
+  t6.g("p0", "next", { nth: 1 });
+  ok(t6.view<V>("p0").phase === "guess" && t6.view<V>("p0").out?.pid === b6, "then the blank, who guesses");
+  t6.g(b6, "guess", { text: t6.view<V>(of(t6, "civ")[0]).myWord!.zh });
+  ok(t6.view<V>("p0").winner === "blank", "right: the blank wins alone");
+
+  // a small table's quick game: one to catch
+  const t7 = begin(5, { pace: "quick" });
+  write(t7);
+  const [u7] = of(t7, "uc");
+  for (const id of t7.ids) t7.g(id, "vote", { target: id === u7 ? of(t7, "civ")[0] : u7 });
+  ok(t7.view<V>("p0").winner === "civ" && t7.view<V>("p0").held === 0, "five at the table can have one too: one arrest, and it's over");
+  ok([1, 2, 3, 4].map(toCatch).join() === "1,1,2,2", "half of them is enough");
+});
+
+ucTest("undercover: the hints on the cards say nothing about whose side anybody is on", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  const all = [...WORD_PAIRS, ...VAN_PAIRS, ...ADULT_PAIRS];
+  ok(all.every((p) => p.k && p.k in TIPS), "every pair says what kind of thing it is");
+  for (const [kind, tips] of Object.entries(TIPS)) {
+    ok(tips.length >= 12 && new Set(tips.map((x) => x.zh)).size === tips.length && new Set(tips.map((x) => x.en)).size === tips.length, `${kind}: twelve different questions`);
+    ok(tips.every((x) => x.zh.length <= 12 && x.en.length <= 32 && /？$/.test(x.zh) && /\?$/.test(x.en)), `${kind}: each a short question, in both languages`);
+  }
+  const four = [0, 1, 2, 3].flatMap((at) => tipsFor("food", "a|b", at));
+  ok(four.length === 4 * TIPS_EACH && new Set(four.map((x) => x.zh)).size === four.length, "neighbours have different ones");
+
+  const t = setup(9);
+  t.act("p0", { a: "start", game: "undercover" });
+  t.g("p0", "deal");
+  const s = t.eng.d.game!.s as { roles: Record<string, string>; pair: number };
+  const kind = WORD_PAIRS[s.pair].k!;
+  const from = (k: keyof typeof TIPS) => new Set(TIPS[k].map((x) => x.zh));
+  ok(t.ids.every((id) => t.view<V>(id).tips!.length === TIPS_EACH && t.view<V>(id).tips!.every((x) => from(kind).has(x.zh))), `both sides' cards ask the same kind of thing (${kind})`);
+  t.g("p0", "force", { phase: "word" });
+  ok(t.ids.every((id) => t.view<V>(id).tips!.length === TIPS_EACH), "and they stay on the card");
+  const b = setup(9);
+  b.act("p0", { a: "start", game: "undercover" });
+  b.g("p0", "config", { blank: true });
+  b.g("p0", "deal");
+  ok(b.ids.every((id) => b.view<V>(id).tips!.every((x) => from("any").has(x.zh))), "with a blank at the table nobody's say what kind of thing the word is: the blank would know it too");
 });
 
 ucTest("undercover: what other tables taught us (the blank never opens, ties go to a run-off, the blank's last guess, 换一组词, 忌爆字)", () => {
@@ -13418,6 +13677,63 @@ test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, 
   const c = dec21("NY23", ["Amy", "Ben"]);
   c.g("p2", "req", { yt: [vid(4), "Next", "B"] });
   ok(c.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && c.deck().up?.yt === vid(4) && c.deck().up?.first === "nye2027", "none put forward: the next on the 歌单 is it");
+});
+
+test("dj: a song only YouTube itself plays (Dec 25): asked for like any other, opened there from the big screen, the next straight after it", () => {
+  const { g, sc, v, deck, land, advance, nothing } = dec21("OUTS", ["Amy", "Ben", "Cat"]);
+  sc("juke", { on: true });
+  g("p2", "req", { yt: [vid(1), "One", "Band"], out: true, to: "Amy" });
+  ok(deck().up?.out === true && deck().up?.to === "Amy", "on the 歌单, marked");
+  land();
+  ok(deck().song?.yt === vid(1) && deck().song?.out === true && deck().heard.at(-1)?.out === true, "its turn: the big screen has a button for it");
+  sc("tap", { on: true });
+  ok(deck().tap === true, "the phones say to tap it");
+  // nothing of it here: no 暂停, no ±30 s
+  advance(1000);
+  ok(nothing(g("p1", "pause")) && !deck().paused, "no 暂停");
+  ok(nothing(g("p1", "seek", { by: 30 })), "no ±30 s");
+  ok(sc("tap", { on: false }), "opened there");
+  g("p1", "req", { yt: [vid(2), "Two", "Band"] });
+  ok(deck().up?.text === "Two" && !deck().up?.out, "the next, an ordinary one, up meanwhile");
+  advance(200_000);
+  ok(deck().song?.yt === vid(1), "it takes as long as it takes");
+  ok(sc("songdone", { id: deck().song!.id }) && deck().song?.yt === vid(2) && !deck().song?.out && !deck().drop && !deck().tap, "back on the page: the next is on at once");
+  // 上一曲 and 再点一次 keep the mark
+  advance(DECK.ctlGapMs + 100);
+  g("p1", "prev");
+  land();
+  ok(deck().song?.yt === vid(1) && deck().song?.out === true, "上一曲: it's there again");
+  advance(DECK.ctlGapMs + 100);
+  g("p1", "next");
+  land();
+  ok(deck().song?.yt === vid(2) && !deck().song?.out, "切歌: on without it");
+  // 我来唱: its karaoke video plays here
+  advance(DECK.reqGapMs);
+  g("p3", "req", { yt: [vid(3), "Three", "Band"], out: true });
+  const three = deck().up!;
+  g("p3", "dress", { id: three.id, sing: true, yt: [vid(13), "Three", "Band"] });
+  ok(deck().up?.yt === vid(13) && deck().up?.sing === true && !deck().up?.out, "sung: from its karaoke video, here");
+  sc("songdone", { id: deck().song!.id });
+  // a video YouTube refuses here but plays itself: another that plays here first, else there
+  advance(DECK.reqGapMs);
+  g("p2", "req", { yt: [vid(4), "Four", "Band"] });
+  const four = deck().up!;
+  ok(sc("nosong", { id: four.id, out: true }) && deck().up?.find === true && deck().up?.lost === vid(4) && !deck().up?.out, "refused: another looked for first");
+  ok(sc("found", { id: four.id, yt: [vid(4), "Four", "Band"], out: true }) && deck().up?.yt === vid(4) && deck().up?.out === true && !deck().up?.ytNo && !deck().up?.find, "none: it plays there");
+  sc("songdone", { id: deck().song!.id });
+  ok(deck().song?.yt === vid(4) && deck().song?.out === true, "not a remix, not skipped");
+  sc("songdone", { id: deck().song!.id });
+  // one from another app's playlist, its first video refused: straight there
+  advance(DECK.reqGapMs);
+  g("p1", "import", { from: "ne", names: [["Five", "Band"]] });
+  for (let i = 0; i < 20 && !deck().up; i++) advance(500);
+  const five = deck().up!;
+  ok(five?.find === true && sc("found", { id: five.id, yt: [vid(5), "Five", "Band"] }) && sc("nosong", { id: five.id, out: true }) && deck().up?.yt === vid(5) && deck().up?.out === true && !deck().up?.ytNo, "one from a playlist too");
+  land();
+  // refused as it comes on, for good
+  ok(deck().song?.out === true, "it's on");
+  ok(!sc("nosong", { id: deck().song!.id, out: true }) || deck().up?.out === true || deck().song === null, "nothing of it to refuse");
+  ok(v().phase !== "end", "the night goes on");
 });
 
 test("dj: a video that won't play here (Dec 22): another is found by the song's name, once, getting it ready or as it comes on; none, and the night goes on", () => {

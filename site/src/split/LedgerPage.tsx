@@ -17,6 +17,7 @@ import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
+import { pageY, scrollPage, scrollPageBy } from "../lib/ownScroll";
 import { track } from "../lib/track";
 import { back, go, mark, useBackCloses } from "../router";
 import { useStore } from "../store";
@@ -27,6 +28,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { AddExpense } from "./AddExpense";
+import { OffsetSheet } from "./Adjust";
 import { ClaimSheet } from "./Claim";
 import { balances, daysLate, expensesOf, graceDay, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Transfer } from "./core";
 import { remember } from "./fly";
@@ -196,6 +198,8 @@ export function LedgerPage({ id }: { id: string }) {
   /** 把没转的带过来: open on this ledger ("": the last one used); null, shut. And the entry that was, opened */
   const [carrying, setCarrying] = useState<string | null>(null);
   const [carried, setCarried] = useState<string | null>(null);
+  /** an amount changed between two people (Adjust.tsx), open: its line's id */
+  const [offset, setOffset] = useState<string | null>(null);
   /** 换小世界's sheet is open */
   const [worlds, setWorlds] = useState(false);
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
@@ -263,10 +267,11 @@ export function LedgerPage({ id }: { id: string }) {
   useLayoutEffect(() => {
     if (covered || choosing) return;
     const keep = () => {
-      left.current[view] = window.scrollY;
+      left.current[view] = pageY();
     };
-    window.addEventListener("scroll", keep, { passive: true });
-    return () => window.removeEventListener("scroll", keep);
+    // (on its way down: the page may be scrolling in a box of its own, lib/ownScroll.ts)
+    window.addEventListener("scroll", keep, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", keep, { capture: true });
   }, [covered, choosing, view]);
   useLayoutEffect(() => {
     if (choosing) {
@@ -275,7 +280,7 @@ export function LedgerPage({ id }: { id: string }) {
     } else if (covered) {
       setLanded(NONE); // don't replay a glow interrupted by opening another expense
     } else {
-      window.scrollTo(0, left.current[view]);
+      scrollPage(left.current[view]);
       rollFrom.current = null; // consumed on mount, never reuse it after opening a different sheet
     }
   }, [covered, choosing, view]);
@@ -487,6 +492,7 @@ export function LedgerPage({ id }: { id: string }) {
   const openRow = (id: string) => {
     const e = ledger.entries.find((x) => x.id === id);
     if (e?.kind === "expense" && e.carried) setCarried(id);
+    else if (e?.kind === "expense" && e.offset) setOffset(id);
     else if (e?.kind === "expense" && e.items) setClaiming(id);
     else openEntry(id);
   };
@@ -520,7 +526,7 @@ export function LedgerPage({ id }: { id: string }) {
               <SettleNudge ledger={ledger} me={me} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
           {!locked && <SoloNudge ledger={ledger} me={me} lang={lang} />}
-          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : () => setPeople(true)} />
+          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} mayChange={!locked} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : () => setPeople(true)} />
           {steps.show && !locked && (
             <Checklist
               lang={lang}
@@ -660,6 +666,7 @@ export function LedgerPage({ id }: { id: string }) {
           toast(say(lang, "carryDone"), e ? { action: { label: say(lang, "undo"), onClick: () => sendBack(e) } } : undefined);
         }}
       />
+      <OffsetSheet ledger={ledger} id={offset} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setOffset(null)} />
       <CarriedSheet ledger={ledger} id={carried} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setCarried(null)} />
       <MailSheet open={mails} onClose={() => setMails(false)} ledger={ledger} me={me} lang={lang} />
       <OwnMailSheet open={!!owning} ask={owning === "ask"} onClose={() => setOwning(null)} ledger={ledger} me={me} own={own} lang={lang} />
@@ -1054,7 +1061,7 @@ export function ExpenseSearch({ field, value, onChange, onDone, lang }: { field:
   // Let the field rise as the summary folds away. When it returns, keep the cursor under the finger.
   useLayoutEffect(() => {
     if (!field.current || top.current === null) return;
-    window.scrollBy(0, field.current.getBoundingClientRect().top - Math.max(0, top.current));
+    scrollPageBy(field.current.getBoundingClientRect().top - Math.max(0, top.current));
     top.current = null;
   }, [searching]);
   return (
@@ -1191,7 +1198,7 @@ export function ExpenseList({
                     </div>
                   )
                 ) : onOpen && onAgain && onDelete ? (
-                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} undo={!!e.carried} onAgain={e.carried ? undefined : () => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
+                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} undo={!!e.carried} onAgain={e.carried || e.offset ? undefined : () => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
                     <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
                       <ExpenseRow e={e} ledger={ledger} me={me} lang={lang} />
                     </button>

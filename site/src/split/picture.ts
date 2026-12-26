@@ -18,7 +18,7 @@ import type { Lang } from "../i18n";
 import { alongside, lateOn, type Late, type Ledger, type Settlement } from "./core";
 import { money } from "./format";
 import { lateTerms } from "./interest";
-import { movedOf, nameFor, planText, summaryLines } from "./lines";
+import { changedText, movedOf, nameFor, planText, summaryLines } from "./lines";
 import { markOf, tonesOf } from "./people";
 import { say, W } from "./words";
 import { worldOf } from "./worldname";
@@ -47,7 +47,14 @@ export function grainOf(l: Ledger): number {
 }
 
 /** A transfer on the picture: who pays whom, how much, and whether it has been paid. */
-export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean; /** not paid: gone to another ledger, to be settled there */ moved?: true };
+export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean; /** not paid: gone to another ledger, to be settled there */ moved?: true; /** not paid, and the interest for that is in the amount */ late?: true; /** not paid, and the amount was changed between the two (offset.ts) */ changed?: true };
+
+/**
+ * Transfers that go together on a picture of many: everyone who pays the same person, or everyone the
+ * same person pays (what 都转给一个人's one passes on). `before` and `after` are the words on either
+ * side of that person: 转给 小李, 小李 转给. `total` is what those of them on the picture come to.
+ */
+export type PictureGroup = { who: PictureFace; pays: boolean; before: string; after: string; total: string; rows: PictureRow[] };
 
 /** What the picture says, top to bottom. */
 export type Picture = {
@@ -61,6 +68,9 @@ export type Picture = {
   clear: boolean;
   grain: number;
   rows: PictureRow[];
+  /** the same transfers by who they go to, for a table too long for a row each (paint.ts); and those that go with no others */
+  groups: PictureGroup[];
+  alone: PictureRow[];
   /** 总结, and its lines: what each is, its sum, and what it is over (painted after the sum, never cut) */
   summaryHead: string;
   summary: { term: string; value: string; more: string }[];
@@ -94,6 +104,26 @@ export function dayText(at: number, lang: Lang): string {
   return lang === "zh" ? `${day} ${time}` : `${day}, ${time}`;
 }
 
+/**
+ * Transfers by the one they have in common, each in one place and in the plan's order: everyone who
+ * pays the same person (so what is over them is all that person gets); then three or more that one
+ * person makes to people nobody else pays; the rest are alone. Whoever is paid by most comes first.
+ */
+export function gathered<S extends { from: string; to: string }>(steps: S[]): { groups: { id: string; pays: boolean; steps: S[] }[]; alone: S[] } {
+  const single = (s: S) => steps.filter((x) => x.to === s.to).length === 1;
+  const passes = (s: S) => single(s) && steps.filter((x) => x.from === s.from && single(x)).length > 2;
+  const groups = new Map<string, { id: string; pays: boolean; steps: S[] }>();
+  for (const s of steps) {
+    const pays = passes(s);
+    if (single(s) && !pays) continue;
+    const id = pays ? s.from : s.to;
+    const group = groups.get(`${pays}:${id}`) ?? { id, pays, steps: [] };
+    group.steps.push(s);
+    groups.set(`${pays}:${id}`, group);
+  }
+  return { groups: [...groups.values()].sort((a, b) => Number(a.pays) - Number(b.pays) || b.steps.length - a.steps.length), alone: steps.filter((s) => single(s) && !passes(s)) };
+}
+
 /** The picture of a ledger's plan, made at `at`. */
 export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): Picture {
   const faces = new Map(facesOf(l, lang).map(({ id, ...face }) => [id, face]));
@@ -104,6 +134,22 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
   const late = plan.clear ? "" : lateTerms(l, at, lang);
   const asOf = say(lang, "pictureAsOf", { when: dayText(at, lang) });
   const scan = say(lang, "posterScan");
+  const together = gathered(steps);
+  const owed = (s: (typeof steps)[number]) => s.amount + lateOn(l, s, at);
+  const rowOf = (s: (typeof steps)[number]): PictureRow => {
+    const interest = s.paid ? 0 : lateOn(l, s, at);
+    const moved = !!movedOf(l, s.paid);
+    const changed = s.paid ? "" : changedText("changed" in s ? (s.changed ?? []) : [], s.amount, l.currency, lang);
+    return {
+      from: face(s.from),
+      to: face(s.to),
+      amount: money(owed(s), l.currency, lang),
+      status: interest ? say(lang, "lateIn", { amount: money(interest, l.currency, lang) }) : changed || say(lang, s.paid ? (moved ? "movedStatus" : "paid") : "notPaid"),
+      paid: !!s.paid,
+      ...(moved ? { moved: true as const } : {}),
+      ...(interest ? { late: true as const } : changed ? { changed: true as const } : {}),
+    };
+  };
   return {
     mark: `${W.name.zh} · ${W.name.en}`,
     name: l.name,
@@ -111,14 +157,12 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
     head: plan.clear ? say(lang, "allSquare") : steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: steps.length }),
     clear: plan.clear,
     grain: grainOf(l),
-    rows: steps.map((s) => ({
-      from: face(s.from),
-      to: face(s.to),
-      amount: money(s.amount + lateOn(l, s, at), l.currency, lang),
-      status: !s.paid && lateOn(l, s, at) ? say(lang, "lateIn", { amount: money(lateOn(l, s, at), l.currency, lang) }) : say(lang, s.paid ? (movedOf(l, s.paid) ? "movedStatus" : "paid") : "notPaid"),
-      paid: !!s.paid,
-      ...(movedOf(l, s.paid) ? { moved: true as const } : {}),
-    })),
+    rows: steps.map(rowOf),
+    groups: together.groups.map((g) => {
+      const [before, after] = say(lang, g.pays ? "groupFrom" : "groupTo").split("{who}");
+      return { who: face(g.id), pays: g.pays, before: before.trim(), after: after.trim(), total: money(g.steps.reduce((sum, x) => sum + owed(x), 0), l.currency, lang), rows: g.steps.map(rowOf) };
+    }),
+    alone: together.alone.map(rowOf),
     summaryHead: say(lang, "summary"),
     summary,
     late,

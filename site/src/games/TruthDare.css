@@ -60,6 +60,14 @@
   margin: 0;
   text-wrap: balance;
 }
+/* (in English a name in Chinese stays in one piece as well) */
+:root:lang(en) .td-dock > .net-wait {
+  word-break: keep-all;
+}
+/* (a sentence each: a line ends between them) */
+.td-bit {
+  display: inline-block;
+}
 .td-dock > :is(.host-btn, .own-open) {
   flex: none;
   align-self: center;
@@ -1166,6 +1174,9 @@
   font-size: var(--text-lg);
   font-weight: 900;
   line-height: 1.2;
+  /* (somebody's name stays in one piece: 小雨, not 小 and 雨) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 /* (two of them, two names) */
 .td-whom:has(.td-whom-faces > :nth-child(2)) {

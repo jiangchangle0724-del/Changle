@@ -535,6 +535,8 @@ const samePage = (a: Route, b: Route) => pathOf(a) === pathOf(b) && (a.kind !== 
 
 export function useRoute() {
   const [route, setRoute] = useState<Route>(() => current(true));
+  /** the address `route` was read from */
+  const from = useRef(here());
   useEffect(() => {
     // a sheet's own entry has the same address: the page stays as it is
     const sync = () => {
@@ -557,6 +559,9 @@ export function useRoute() {
     window.addEventListener("hashchange", sync);
     window.addEventListener(NAV, sync);
     document.addEventListener("click", onClick);
+    // the phone's back button pressed again while the page was still starting: nobody heard that one, and a game's card
+    // stayed up over the front page
+    if (from.current !== here()) sync();
     return () => {
       window.removeEventListener("popstate", sync);
       window.removeEventListener("hashchange", sync);

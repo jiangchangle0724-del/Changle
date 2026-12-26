@@ -281,6 +281,7 @@ export const W = {
   sayEdit: { zh: "改一改", en: "Edit" },
   sayDone: { zh: "记好了", en: "Saved" },
   sayDoneMany: { zh: "记好 {n} 笔", en: "Save {n}" },
+  sayOwes: { zh: "以前欠的也能记：之前欠{who} 20。", en: "Old debts too: I owe {who} 20." },
   sayAmount: { zh: "还差金额。", en: "How much was it?" },
   sayRate: { zh: "正在看今天的汇率…", en: "Getting today's rate…" },
   sayNoRate: { zh: "没连上，查不到今天的汇率。点「改一改」自己填。", en: "Not connected, so today's rate isn't known. Tap Edit to type one in." },
@@ -354,6 +355,7 @@ export const W = {
   personCountOne: { zh: "1 笔", en: "1 expense" },
   personNoShare: { zh: "不摊", en: "No share" },
   personHow: { zh: "付了的减去摊的，加上已转的，减去已收的。", en: "Paid, less share, plus sent, less received." },
+  personHowOffset: { zh: "付了的减去摊的，加上已转，减去已收，再算上补的。", en: "Paid, less share, plus sent, less received, and what was made up." },
   statementExpenses: { zh: "每一笔", en: "Expenses" },
   statementTransfers: { zh: "转账", en: "Transfers" },
   summarySpent: { zh: "一共花了", en: "Spent" },
@@ -366,7 +368,9 @@ export const W = {
   summaryPaidMost: { zh: "付得最多", en: "Paid the most" },
   summarySpentMost: { zh: "花得最多", en: "Spent the most" },
   summaryAllSame: { zh: "一样多", en: "All the same" },
+  summarySomeSame: { zh: "{n} 个人一样多", en: "{n} people, the same" },
   summaryEach: { zh: "每人 {amount}", en: "{amount} each" },
+  summaryEachAbout: { zh: "每人约 {amount}", en: "about {amount} each" },
   nameAnd: { zh: "、", en: ", " },
 
   // inviting friends on changle.ca: from the ledger, and while starting one
@@ -996,6 +1000,42 @@ export const W = {
   hubPickBody: { zh: "从垫了钱的人里选。换成别人来收，钱要多转一道手。", en: "Pick someone who is owed. Through anyone else, the money changes hands once more." },
   hubBest: { zh: "推荐", en: "Best" },
   hubHas: { zh: "已经收了 {n} 笔", en: "Collected {n} already" },
+  // 改金额 (Steve, 2026-12-25: 我之前在别的事情上欠了 20 刀，那我可以在这边抵消): on a transfer, or all that somebody pays: less, more or a sum, and somebody else makes it up
+  adjust: { zh: "改金额", en: "Change amount" },
+  adjustHow: { zh: "怎么改", en: "How to change it" },
+  adjustLess: { zh: "减少", en: "Less" },
+  adjustMore: { zh: "增加", en: "More" },
+  adjustTo: { zh: "改成", en: "Set to" },
+  adjustWho: { zh: "差的谁来补", en: "Who makes it up" },
+  adjustWhoYou: { zh: "你补", en: "You cover it" },
+  adjustWhoThey: { zh: "{who}补", en: "{who} covers it" },
+  adjustWas: { zh: "原来 {amount}", en: "Was {amount}" },
+  adjustNone: { zh: "{who}这边就两清了", en: "Nothing left for {who} to settle" },
+  adjustNoneHere: { zh: "这笔就不用转了", en: "No need for this transfer any more" },
+  adjustAllPays: { zh: "{who}一共该给 {amount}", en: "{who} owes {amount} in all" },
+  adjustAllGets: { zh: "{who}一共该收 {amount}", en: "{who} gets back {amount} in all" },
+  adjustAround: { zh: "跟着变：{lines}", en: "Changes with it: {lines}" },
+  adjustAroundMany: { zh: "另外 {n} 笔也跟着变", en: "{n} other transfers change with it" },
+  adjustNote: { zh: "为什么", en: "Why" },
+  adjustNoteHint: { zh: "可以不填，比如：上次打车", en: "Optional, like: last week's cab" },
+  adjustSave: { zh: "改好了", en: "Save" },
+  adjustBack: { zh: "不改了", en: "Never mind" },
+  adjustDone: { zh: "改好了：{line}", en: "Changed: {line}" },
+  adjustOff: { zh: "去掉：{what}", en: "Remove: {what}" },
+  adjustedOff: { zh: "去掉了，和没改一样", en: "Removed. The amount is as if it had never changed" },
+  // (on an amount that is only there for it, or went the other way before: less or more would say nothing)
+  adjusted: { zh: "改过金额", en: "Changed" },
+  adjustedLess: { zh: "减了 {amount}", en: "{amount} off" },
+  adjustedMore: { zh: "加了 {amount}", en: "{amount} added" },
+  // (as a line of the ledger's: under 账目, in the record, in someone's sums, in the export)
+  offsetTitle: { zh: "两个人之间的", en: "Between two people" },
+  offsetLine: { zh: "{from}补给{to}", en: "From {from} to {to}" },
+  offsetBody: { zh: "只改了这两个人谁给谁多少，不算这本的花销。", en: "It only changes what these two pay each other, and isn't part of what was spent." },
+  offsetRemove: { zh: "去掉，恢复原来的金额", en: "Remove, and go back to the amount before" },
+  historyOffset: { zh: "改了金额：{line} {amount}", en: "Changed an amount: {line}, {amount}" },
+  historyOffsetOff: { zh: "去掉了改过的金额：{line} {amount}", en: "Took back a changed amount: {line}, {amount}" },
+  personOffsetGets: { zh: "别人补给 TA", en: "Made up to them" },
+  personOffsetOwes: { zh: "TA 补给别人", en: "Made up by them" },
   pays: { zh: "{from} 给 {to}", en: "{from} pays {to}" },
   youPay: { zh: "你 给 {to}", en: "You pay {to}" },
   paysYou: { zh: "{from} 给 你", en: "{from} pays you" },
@@ -1025,7 +1065,6 @@ export const W = {
   undoLast: { zh: "撤销最后一笔", en: "Undo the last one" },
   // (under the picture, until an amount has been pushed across once; and when only your part of it is drawn)
   pushHint: { zh: "钱转了？把金额推到对方那边", en: "Paid? Push the amount across" },
-  graphMine: { zh: "图里只画和你有关的，全部在下面", en: "Only yours are drawn. All of them are below" },
   // (under a transfer in the list, what opening it is for)
   rowRemind: { zh: "点开提醒一下", en: "Tap to send a reminder" },
   rowPay: { zh: "点开看怎么付", en: "Tap to see how to pay" },
@@ -1121,6 +1160,9 @@ export const W = {
   viewGoneBody: { zh: "链接可能不完整，或者换过了，\n也可能账本已经删了。\n请账本里的人再发一个。", en: "The link may be incomplete or changed,\nor the ledger was deleted.\nAsk someone in it to send a new one." },
   picture: { zh: "结清图", en: "The plan" },
   pictureWho: { zh: "{from} 给 {to}", en: "{from} pays {to}" },
+  // on a picture of many transfers: over everyone who pays the same person, and over everyone the same person pays
+  groupTo: { zh: "转给 {who}", en: "To {who}" },
+  groupFrom: { zh: "{who} 转给", en: "{who} pays" },
   posterScan: { zh: "扫码，下回一起记", en: "Scan to split the next one" },
   pictureAsOf: { zh: "{when} 的方案。之后又记了账的话，以两清里的为准。", en: "The plan as of {when}; if more has been recorded since, All Square has the latest." },
   pictureShare: { zh: "发给朋友", en: "Share" },
@@ -1198,6 +1240,7 @@ export const W = {
   csvRate: { zh: "汇率", en: "Rate" },
   csvExpense: { zh: "花销", en: "Expense" },
   csvCarried: { zh: "上一本没转的", en: "Brought over" },
+  csvOffset: { zh: "改金额", en: "Changed amount" },
   csvMoved: { zh: "带到下一本", en: "Moved on" },
   csvPayment: { zh: "转账", en: "Payment" },
   csvTotal: { zh: "合计", en: "Total" },
@@ -1205,6 +1248,7 @@ export const W = {
   planLine: { zh: "{from} 给 {to} {amount}", en: "{from} pays {to} {amount}" },
   planPaid: { zh: "（已转）", en: " (paid)" },
   planLate: { zh: "（含利息 {amount}）", en: " (incl. {amount} interest)" },
+  planChanged: { zh: "（{what}）", en: " ({what})" },
   planMoved: { zh: "（带到下一本了）", en: " (moved to another ledger)" },
   planSquare: { zh: "全部两清了。", en: "Everyone is square." },
   // the full-screen receipt viewer
@@ -1617,6 +1661,16 @@ export const SENTENCE_SAYS = {
   onBehalf: ["帮", "替"],
   /** someone, then one of these: what their part came to, and theirs to pay back (老王那份我先垫了, Kevin's share) */
   portion: ["的那一份", "那一份", "的那份", "那份", "的份", "'s share", "\u2019s share", "'s part", "\u2019s part", "'s half", "\u2019s half"],
+  /** One owes another that much, from something else (之前欠小美 20, 小美还欠我 15, I owe 小美 20): nothing anybody paid here. What may stand between them, and what makes it none */
+  owes: ["欠了", "欠着", "欠", "owes", "owed", "owe"],
+  owesBetween: ["之前", "以前", "先前", "上次", "上回", "还", "也", "都", "已经", "一直", "总共", "一共", "still", "already", "also"],
+  /** several of them, so much each: 小美和阿杰都欠我 20, 我欠小美和阿杰各 20 */
+  owesEach: ["各自", "各", "都", "每人", "each", "both"],
+  owesNot: ["不", "没", "没有", "别", "don't", "don\u2019t", "doesn't", "doesn\u2019t", "didn't", "didn\u2019t", "not", "never"],
+  /** what a line like that has round it, and says nothing by: 我之前在别的事情上…，那我可以在这边抵消 */
+  owesFrom: ["那", "可以", "在这边", "在这里", "这边", "这里", "想", "要", "帮我", "记一下", "一下", "吧", "先", "就", "在别的事情上", "别的事情上", "在别的事上", "别的事情", "别的事", "在其他事情上", "其他事情", "其他事", "from something else", "for something else"],
+  /** the same said of the settling up: 抵消小美 20, 小美抵掉 20, by whoever is typing */
+  setOff: ["抵消掉", "抵消", "抵掉", "抵扣掉", "抵扣", "扣掉", "knock off", "take off"],
   /** a name by itself is who paid (打车 24 我, 晚饭 186 小王), unless one of these comes right before it, with a space: 蛋糕 给 小王 58 */
   notTheirs: ["给", "帮", "替", "为", "送", "还", "欠", "to", "from", "of", "with", "at"],
   /** whoever is typing, by itself anywhere in a line; the English one only at either end (call me a cab) */

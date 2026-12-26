@@ -222,6 +222,38 @@ async function friend() {
   await drag(sheet.locator("h2"), 0, 420);
   await wait(1800);
   say("11 the transfer pulled down", "gone", !(await sheet.count()), !(await sheet.count()));
+
+  // 改金额: $5 less for something else between the two, on the page's own keys; why, on the phone's keyboard, which takes their place and gives it back
+  const due = page.locator("#split-settle .split-due .split-row").first();
+  const line = async () => (await due.innerText()).replace(/\s+/g, " ").trim();
+  const figure = async () => (await sheet.locator(".split-figure").innerText()).replace(/\s+/g, "");
+  const its = (k) => sheet.locator(".split-key", { hasText: k });
+  const asWas = await line();
+  await touch(due);
+  await sheet.waitFor();
+  await wait(1500);
+  await touch(inSheet("改金额"));
+  await sheet.locator(".split-adjust").waitFor();
+  await look("11 its amount, to change", { "the first key": its("1"), "the last": its("0"), why: field("为什么"), "not after all": inSheet("不改了") });
+  await touch(its("5"));
+  await wait(800);
+  say("11 five less", "it says", await figure(), (await figure()) === "\u2212$5");
+  await touch(field("为什么"));
+  await up();
+  await type("last cab");
+  await wait(1200);
+  await look("11 why", { "the field": field("为什么") });
+  say("11 why", "the page's own keys", (await its("1").count()) ? "still there" : "aside", HERE || !(await its("1").count()));
+  await key("ENTER");
+  await wait(2000);
+  await look("11 its own done key", { "the last key": its("0"), save: foot });
+  await touch(foot);
+  await wait(2500);
+  say("11 saved", "the transfer", await line(), (await line()).includes("减了 $5.00") && !(await sheet.count()));
+  await picture("11 saved");
+  await touch(button("撤销"));
+  await wait(2000);
+  say("11 taken back", "the transfer", await line(), (await line()) === asWas);
   await drag(page.locator("[data-push]"), 190, 0, 600);
   await page.getByText("已转", { exact: true }).first().waitFor({ timeout: 10_000 }).catch(() => {});
   const paid = await page.getByText("已转", { exact: true }).count();
@@ -309,7 +341,8 @@ async function start() {
     for (let i = 0, still = 0; i < 12 && still < 2; i++) (still = front().includes("chrome") ? still + 1 : 0), await wait(1500);
     say("27 handed to the phone's share sheet", "back to the page", front(), front().includes("chrome"));
   }
-  await drag(sheet.locator("h2"), 0, 380);
+  // (well past half of it: it is as tall as the screen, and a slow phone hears of the last of a drag so late that it seems to have stopped)
+  await drag(sheet.locator("h2"), 0, 520);
   await wait(1800);
   say("28 the sheet pulled down", "gone", !(await sheet.count()), !(await sheet.count()));
 

@@ -52,8 +52,8 @@ type Pen = CanvasRenderingContext2D;
 const SAYS = {
   truth: { zh: "真心话", en: "Truth" },
   dare: { zh: "大冒险", en: "Dare" },
-  done: { truth: { zh: "答完了", en: "Answered" }, dare: { zh: "做到了", en: "Done it" } },
-  paid: { zh: "认罚", en: "Paid up" },
+  done: { truth: { zh: "答完了", en: "Answered" }, dare: { zh: "做到了", en: "Done!" } },
+  paid: { zh: "认罚", en: "Penalty" },
   you: { truth: { zh: "换成你，敢说吗？", en: "Would you say it?" }, dare: { zh: "换成你，敢做吗？", en: "Would you do it?" } },
   scan: { zh: "长按或扫码就能玩，不用下载", en: "Scan it to play. Nothing to install." },
   game: { zh: "真心话大冒险", en: "Truth or Dare" },

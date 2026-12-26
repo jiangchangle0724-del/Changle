@@ -1722,6 +1722,13 @@ await test("tube: an ad first plays out muted, then it's ready; a video YouTube 
   ok(await until(() => bad.said.includes("bad:ddddddddddd"), 3000) && bad.t.status === "bad", `won't play here: said (${bad.said.join(" ")})`);
   bad.t.play("ddddddddddd", Date.now(), performance.now());
   ok(bad.said.filter((x) => x === "bad:ddddddddddd").length === 2, "asked to play it anyway: said again, nothing starts");
+  ok(bad.t.playsThere("ddddddddddd"), "its owner keeps it to YouTube's own site: it plays there (out.ts)");
+  FakeYt.conf.bad.eeeeeeeeeee = 100;
+  const none = tvTube();
+  none.t.prepare("eeeeeeeeeee");
+  ok(await until(() => none.said.includes("bad:eeeeeeeeeee"), 3000) && !none.t.playsThere("eeeeeeeeeee"), "one that's gone doesn't, anywhere");
+  none.t.dispose();
+  delete FakeYt.conf.bad.eeeeeeeeeee;
   bad.t.dispose();
   delete FakeYt.conf.bad.ddddddddddd;
 });

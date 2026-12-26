@@ -56,6 +56,19 @@ export function Say({ k, over, head, sub, children, className = "" }: { k: strin
   );
 }
 
+/** Two of the hints on the speaker's card, for whoever has gone quiet: they say nothing about the word (data/ucTips.ts). */
+export function Hints({ tips, lang }: { tips: string[]; lang: "zh" | "en" }) {
+  if (!tips.length) return null;
+  return (
+    <p className="uc-hints">
+      <span>{lang === "zh" ? "想不出来？答一个：" : "Stuck? Answer one:"}</span>
+      {tips.slice(0, 2).map((x) => (
+        <b key={x}>{x}</b>
+      ))}
+    </p>
+  );
+}
+
 /** A name on a button: the start of a long one is enough to know whose it is. */
 export function brief(name: string | undefined): string {
   if (!name) return "";

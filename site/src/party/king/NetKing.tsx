@@ -15,7 +15,8 @@ import { useRoom } from "../../online/RoomContext";
 import type { KingView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Choose } from "./Choose";
-import { Court, type CourtRef, type Mark } from "./Court";
+import { useBehind, useHeld } from "./behind";
+import { Court, type CourtRef, type Cue, type Mark } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
@@ -23,19 +24,22 @@ import { Peek } from "./Peek";
 import { Rules } from "./Rules";
 import { Say } from "./Say";
 import { bodyOf } from "./colors";
+import { OWN } from "./sound";
 import { useKingShow } from "./useKingShow";
 import { useWakeLock } from "../sensors";
 import "./king.css";
 
-/** 国王游戏 online: everyone pulls on their own phone, and all the phones and the TV play one show. */
-export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
+/** 国王游戏 online: everyone pulls on their own phone, and all the phones and the TV play one show (the TV first, where there is one: behind.ts). */
+export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => void }) {
   const { me, g, nameOf } = useRoom();
   const { ui, lang, sound, family } = useStore();
   const pen = usePenaltyText();
   const zh = lang === "zh";
   useWakeLock(true);
   const watching = useWatching();
-  const s = useKingShow(v, me);
+  const behind = useBehind();
+  const v = useHeld(latest, me, behind);
+  const s = useKingShow(v, me, behind);
   const inRound = v.inRound.includes(me);
   const amKing = v.king === me;
   const ready = v.ready.includes(me);
@@ -131,7 +135,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
   } else if (s.beat === "drum" || (s.beat === "crown" && !s.landed)) {
     sayKey = "drum";
     say = zh ? "谁是国王？" : "Who's the king?";
-    hint = zh ? "大家一起敲屏幕" : "Everyone, drum on the screen";
+    hint = behind ? (zh ? "边敲边看大屏" : "Drum, eyes on the big screen") : zh ? "大家一起敲屏幕" : "Everyone, drum on the screen";
   } else if (s.beat === "crown") {
     sayKey = "king";
     big = true;
@@ -209,6 +213,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
           mark={mark}
           drums={s.beat === "drum" || s.beat === "crown"}
           sound={sound}
+          hush={behind ? (c: Cue) => !OWN.has(c) && !(c === "seal" && amKing) : undefined}
           onOut={(slot) => {
             setOut(true);
             g("pull", { slot });

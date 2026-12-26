@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [chairs] [toys] [screens] [small] [cards] [feasts] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [stuck] [chairs] [toys] [screens] [small] [cards] [feasts] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -9,7 +9,8 @@ phone; online: anonymous, never dealt to their writer); a whisper shows only whi
 when OpenCV is here); people put where they
 really sit, coming, leaving and renamed mid-game; online, everyone at the bottom of their own phone in the hat they
 put on in the lobby, the host putting the whole table where it really sits, and a card saying who is on the left; whoever
-shows a 公仔 of their own there as it, on every screen and in the picture their friends get; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+shows a 公仔 of their own there as it, on every screen and in the picture their friends get; whoever is picked can pick, whatever
+their phone goes through, or the host for them; the card on the big screen; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -22,7 +23,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "chairs", "toys", "screens", "small", "cards", "feasts", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "stuck", "chairs", "toys", "screens", "small", "cards", "feasts", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -670,6 +671,7 @@ def whisper_online(everyone, pg, chosen):
         target.get_by_role("button", name="认罚看题").click()
         T.clear_stamps(everyone)
     ok(T.until(lambda: all(g.locator(".td-coin .prompt-text").count() == 1 and TD.words(g) == question for g in everyone), 6000), f"{coin}: then every phone shows the question")
+    ok(T.until(lambda: TD.words(TV) == T.view(pg)["prompt"]["en"], 6000), "and the big screen too, now that it's out")
     T.shot(others[0], "online-whisper-open")
     pg.get_by_role("button", name="下一轮").click()
     ok(T.until(lambda: (T.view(pg) or {}).get("phase") == "spin"), "back to the bottle")
@@ -752,7 +754,13 @@ def online(browser):
         landed(pg)
         words = v["prompt"]["zh"]
         ok(T.until(lambda: all(g.locator(".td-face .prompt-text").count() == 1 and TD.words(g) == words for g in everyone), 9000), f"round {rnd + 1}: the same card turned over on every phone")
-        ok(words not in says(TV), f"round {rnd + 1}: and not a word of it on the big screen")
+        # (the big screen here is an English one)
+        ok(T.until(lambda: TD.words(TV) == v["prompt"]["en"], 6000), f"round {rnd + 1}: and on the big screen, for the whole room")
+        if not v.get("own"):
+            ok(TV.locator(".tvtd-also").inner_text().strip() == words, f"round {rnd + 1}: with the other language under it")
+        if rnd == 1:
+            TV.wait_for_timeout(900)
+            TV.screenshot(path=os.path.join(OUT, "online-card-tv.png"))
         if rnd == 1 and v.get("swapLeft"):
             fits(pg, "online, a card")
             pg.get_by_role("button", name=re.compile("换一张")).click()
@@ -793,6 +801,109 @@ def online(browser):
     T.shot(host, "online-recap")
     TD.back(host)
     errs = [(g._name, e) for g in everyone + [TV] for e in g._errs if "favicon" not in e and "WebSocket" not in e]
+    ok(not errs, f"no page errors {errs[:3]}")
+
+
+# every sound this phone makes from here on breaks (`n`: only the nth of them; None: they work again)
+BROKEN = """(n) => {
+  const P = BaseAudioContext.prototype;
+  P.__gain ??= P.createGain;
+  let i = 0;
+  P.createGain = n === null ? P.__gain : function () { if (n < 0 || i++ === n) throw new DOMException('made up', 'InvalidStateError'); return P.__gain.call(this); };
+}"""
+
+
+# a page that can lose its frames for a while (`window.__still`): motion holds on to the browser's own from the start
+CAN_STAND_STILL = """(() => {
+  const real = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (f) => (window.__still ? 0 : real(f));
+})()"""
+
+
+def stuck(browser):
+    """Whoever the bottle picks has their two cards, whatever their phone goes through meanwhile (Steve, 2026-12-25: a friend
+    picked twice, and nothing they tapped did anything); and if it stays silent all the same, the host picks for them."""
+    host, guests, code = T.seat_table(browser, ["Steve", "Mia"], loud=True)
+    mia = guests[0]
+    mia.add_init_script(CAN_STAND_STILL)
+    mia.reload()
+    ok(T.until(lambda: T.room(mia)), "Mia's phone, which can be made to stand still")
+    T.start_game(host, [host, mia], "truth")
+    for g in (host, mia):
+        ready(g)
+    def round_(what, meanwhile, after=None, wait=9000):
+        """The host spins at Mia; `meanwhile` happens on her phone as it turns."""
+        ok(T.until(lambda: (T.view(host) or {}).get("phase") == "spin"), f"{what}: the bottle waits")
+        host.wait_for_timeout(500)
+        if T.view(host)["spinner"] != T.me(host):
+            host.locator(".host-btn").click()
+            ok(T.until(lambda: T.view(host)["spinner"] == T.me(host)), f"{what}: the host's turn")
+            host.wait_for_timeout(700)
+        TD.spin(host)
+        ok(T.until(lambda: (T.view(mia) or {}).get("phase") == "choose"), f"{what}: it turns")
+        meanwhile()
+        got = T.until(lambda: TD.may_pick(mia), wait)
+        ok(got, f"{what}: Mia has her two cards {mia.locator('.td-dock').inner_text() if mia.locator('.td-dock').count() else says(mia)[:80]!r}")
+        if not got:
+            mia.reload()
+            ready(mia)
+        if after:
+            after()
+        mia.wait_for_timeout(600)
+
+    def picks(what, wait=3000):
+        def go():
+            mia.wait_for_timeout(600)
+            b = mia.locator("button.td-pick[data-kind=truth]").bounding_box()
+            mia.touchscreen.tap(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+            ok(T.until(lambda: (T.view(host) or {}).get("phase") == "card", wait), f"{what}: and her tap counts")
+            landed(mia)
+            mia.wait_for_timeout(500)
+            dock(mia).last.click()
+        return go
+
+    mia.touchscreen.tap(195, 90)  # (a phone makes its first sound in a tap)
+    for n, what in ((6, "a sound that breaks once"), (None, "and the time after"), (-1, "a phone that can make no sound at all")):
+        round_(what, lambda: mia.evaluate(BROKEN, n), picks(what))
+    mia.evaluate(BROKEN, None)
+    # (standing still for the rest of the turn; once a frame is lost, motion's loop never asks for another)
+    round_("a phone that loses its frames", lambda: mia.evaluate("() => { window.__still = true; }"), lambda: mia.evaluate("() => { window.__still = false; }"))
+    picks("a phone that loses its frames")()
+    round_("and the time after", lambda: None, picks("and the time after"))
+    round_("its clock put back", lambda: mia.evaluate("() => { const was = Date.now; window.__was = was; Date.now = () => was() - 900000; }"), lambda: mia.evaluate("() => { if (window.__was) Date.now = window.__was; }"), 12000)
+    picks("its clock put back")()
+
+    # the network goes just before the tap, and is back a moment later: one tap is enough
+    def lost():
+        mia.wait_for_timeout(600)
+        mia.context.set_offline(True)
+        mia.wait_for_timeout(500)
+        mia.locator("button.td-pick[data-kind=dare]").click()
+        mia.wait_for_timeout(1500)
+        ok(T.view(host)["phase"] == "choose", "no network: nothing gets through")
+        mia.context.set_offline(False)
+        ok(T.until(lambda: (T.view(host) or {}).get("kind") == "dare", 9000), "...and once it's back, what she tapped does")
+        landed(mia)
+        mia.wait_for_timeout(500)
+        dock(mia).last.click()
+
+    round_("no network", lambda: None, lost)
+
+    # nobody at that phone: after a while the two cards are the host's to press
+    def silent():
+        ok(host.locator("button.td-pick").count() == 0, "at first only she can pick")
+        ok(T.until(lambda: TD.may_pick(host), 12000), "nothing from her phone for a while: the host can, for her")
+        ok("替 TA 点一张" in host.locator(".td-dock").inner_text(), f"and it says so {host.locator('.td-dock').inner_text()!r}")
+        fits(host, "online, the host picking for someone")
+        T.shot(host, "online-for-them")
+        host.wait_for_timeout(600)
+        host.locator("button.td-pick[data-kind=dare]").click()
+        ok(T.until(lambda: (T.view(mia) or {}).get("kind") == "dare" and T.view(mia)["chosen"] == T.me(mia)), "it's her card all the same")
+        landed(mia)
+        ok(dock(mia).count() == 2, "and hers to do or refuse")
+
+    round_("a silent phone", lambda: None, silent)
+    errs = [(g._name, e) for g in (host, mia) for e in g._errs if not re.search(r"favicon|WebSocket|ERR_INTERNET|made up|Failed to load resource", e)]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
@@ -1516,11 +1627,11 @@ def english(browser):
     shot(pg, "en-320-choose")
     pg.get_by_role("button", name="Surprise me").click()
     landed(pg)
-    ok(pg.locator(".td-tags .ui-pill", has_text="Left to chance").count() == 1, "en: the card says it was left to chance")
+    ok(pg.locator(".td-tags .ui-pill", has_text="Random pick").count() == 1, "en: the card says it was left to chance")
     fits(pg, "en 320, a card")
     ok(pg.get_by_role("button", name="Swap it (once a game)").count() == 1, "en: a swap on offer")
     shot(pg, "en-320-card")
-    pg.get_by_role("button", name=re.compile("Done it|Answered")).click()
+    pg.get_by_role("button", name=re.compile("I did it|I answered")).click()
     pg.wait_for_timeout(700)
     TD.more(pg, "Add cards")
     pg.wait_for_selector(".own-form")
@@ -1549,6 +1660,8 @@ if __name__ == "__main__":
             seats(browser)
         if "screens" in ONLY:
             screens(browser)
+        if "stuck" in ONLY:
+            stuck(browser)
         if "small" in ONLY:
             whisper_small(browser)
             english(browser)

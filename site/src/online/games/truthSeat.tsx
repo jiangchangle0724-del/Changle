@@ -9,7 +9,7 @@ import type { SeatView } from "../../shared/protocol";
 import { isSeated } from "../../shared/seat";
 import { SeatFace } from "../People";
 import { usePlayers } from "../players";
-import { useRoom } from "../RoomContext";
+import { useReached, useRoom } from "../RoomContext";
 import { moodsOf } from "../table/moods";
 import { TruthToy } from "./TruthToy";
 
@@ -61,6 +61,22 @@ export function useRises(seats: readonly SeatView[], host: string | undefined) {
     const top = toyOf(s)?.top;
     return top === undefined ? undefined : toyRise(top, s.id === host);
   });
+}
+
+/** The longest turn the table takes (shared/engine/games/truth.ts), and a moment. */
+const TURNS_MS = 7000;
+/**
+ * The bottle has come to rest for the whole table: `at`, by the table's clock. A phone whose own clock was put right
+ * meanwhile could go on waiting for that; there, it has once the longest turn there is has gone by.
+ */
+export function useRested(at: number) {
+  const reached = useReached(at);
+  const [waited, setWaited] = useState<number | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWaited(at), TURNS_MS);
+    return () => window.clearTimeout(id);
+  }, [at]);
+  return reached || waited === at;
 }
 
 /** The table has a moment to say the new order back; after that this phone shows what the table has. */

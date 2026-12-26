@@ -117,6 +117,14 @@ export type Expense = {
    * was. It counts in what everyone owes, and never in what was spent (ledger.ts, boughtOf).
    */
   carried?: { from: string; name: string };
+  /**
+   * 改金额 (Steve, 2026-12-25: 我之前在别的事情上欠了 20 刀，那我可以在这边抵消; offset.ts): nothing bought here. Two people agreed
+   * that one of them transfers less, or more, than their share comes to, for something else between them, and the other
+   * makes it up: `payer` is the one it goes to, and the one other person it is split to makes it up. It counts in what
+   * those two owe, and never in what was spent (ledger.ts, boughtOf), nor in how long anything has waited (late.ts); and
+   * it changes the transfer between them, not the others' (ledger.ts, settlement).
+   */
+  offset?: true;
   /** when it was taken out, if it was: any number here means taken out (0 too), and it counts for nothing */
   gone?: number;
 };

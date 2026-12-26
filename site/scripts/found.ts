@@ -73,12 +73,12 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: `Truth or Dare online: spin the bottle, ${questions}+ cards`,
-      about: `Put the phone in the middle and spin the bottle: whoever it points at picks truth or dare. ${questions}+ cards in three heats. Free, no app, {min} to {max} players.`,
-      steps: ["Put the phone in the middle of the table and flick the bottle.", "Whoever it stops at picks truth or dare. Can't decide? Tap Surprise me.", "Done it? Swipe the card right. Won't? Swipe left and take the penalty. Everyone can swap one card a game.", "Whoever was up spins next."],
+      about: `Put the phone in the middle and spin the bottle. The person it points to picks truth or dare. ${questions}+ cards in three levels. Free, no app, {min} to {max} players.`,
+      steps: ["Put the phone in the middle of the table and flick the bottle.", "The person it points to picks truth or dare. Can't decide? Tap Surprise me.", "Did it? Swipe the card right. Don't want to? Swipe it left and take the penalty. Everyone can swap one card per game.", "The same person spins next."],
       asks: [
-        ["What if somebody doesn't want the risky ones?", "Pick the heat first: mild, spicy or extreme, and each deals only its own cards. Then, under People, switch off the kind of card they'd rather skip."],
-        ["Can we add our own?", "Yes. What you write goes into the pile with the rest."],
-        ["Are there Christmas and New Year's truth or dare questions?", `Yes, ${festive}+ that only come up then, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
+        ["What if someone doesn't want the bold cards?", "First choose the level: Mild, Spicy or Extreme. Each level has its own cards. Then open People and turn off the kinds of cards that person doesn't want."],
+        ["Can we add our own cards?", "Yes. The cards you write are mixed in with the others."],
+        ["Are there Christmas and New Year's truth or dare questions?", `Yes, more than ${festive}. They only come up on those days, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
       ],
     },
     like: ["prompts", "king", "superlatives"],
@@ -387,7 +387,8 @@ const WORDS: Partial<Record<GameId, Found>> = {
       about: `手机传一圈看词，卧底的词差一点点；轮流描述，一起投票把他找出来。${words} 多组词，也能自己出题。{min} 到 {max} 人，免费，不用下载不用注册。`,
       steps: ["手机传一圈，每人按住卡片看自己的词。大多数人的词一样，卧底的差一点点。", "轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮。", "卧底全部出局，平民赢；卧底人数追平平民，卧底赢。"],
       asks: [
-        ["放几个卧底合适？", "6 个人以内放 1 个，7 到 9 人放 2 个，10 人以上放 3 个。发词前能改。"],
+        ["人多会不会玩很久？", "8 个人起默认玩快局：只说一圈，一起指一次，当场揭晓，12 个人大约 5 分钟，没人提前出局。想慢慢玩，发词前换成一轮抓一个的整局。"],
+        ["放几个卧底合适？", "6 个人以内放 1 个，7 个人起放 2 个，10 个人以上玩整局放 3 个。发词前能改。"],
         ["卧底知道自己是卧底吗？", "不知道。每个人只看得到自己的词，要听别人怎么说，才猜得出自己是不是不一样的那个。"],
         ["白板是什么？", "没有词的人，跟卧底一伙。他出局的时候能猜一次平民的词，猜中就一个人赢。"],
       ],
@@ -398,7 +399,8 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Pass the phone round. Everyone holds the card to see a word: most share the same one, the undercover's is a little off.", "Take turns describing your word in one sentence, without saying it.", "Three, two, one: everyone points at a suspect. Most fingers is out, and a tie means a run-off.", "All undercovers out and the civilians win. As many undercovers as civilians, and the undercovers win."],
       asks: [
         ["Is this the same as the imposter game?", "Nearly. There, the imposter gets no word at all. Here, the undercover gets one that's close to everyone else's and isn't told it's different. Add a blank and you have both: somebody with no word, who wins alone by guessing yours."],
-        ["How many undercovers should we have?", "One for up to 6 players, two for 7 to 9, three from 10 up. You can change it before the words are dealt."],
+        ["Does it drag on with a big group?", "From 8 players up it's a quick game unless you say otherwise: once round the table, everyone points once, and you see who it was. About 5 minutes with 12 people, and nobody is out early. The full game, one out each round, is a tap away."],
+        ["How many undercovers should we have?", "One for up to 6 players, two from 7 up, three from 10 up in a full game. You can change it before the words are dealt."],
         ["Does the undercover know?", "No. You only ever see your own word, so everybody starts out wondering whether theirs is the odd one."],
       ],
     },

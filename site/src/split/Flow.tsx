@@ -15,11 +15,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
-import type { Ledger, Settlement } from "./core";
+import type { Ledger, Settlement, Step } from "./core";
 import { flying, land } from "./fly";
 import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
-import { drawable, GRAPH, graphOf, nameUnder, nameWide } from "./graph";
+import { CHECK, drawable, GRAPH, graphOf, nameUnder, nameWide } from "./graph";
 export { mineFirst, pictured } from "./graph";
 import { dueNow } from "./interest";
 import { movedOf, nameFor } from "./lines";
@@ -29,7 +29,7 @@ import { change, timings } from "./reveal";
 import { say } from "./words";
 
 /** One transfer on the screen: a step of the plan, or one already made that the plan no longer holds. */
-export type Line = { from: string; to: string; amount: number; paid?: string; /** interest paid with it (core/late.ts) */ late?: number };
+export type Line = Step;
 export const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
 
 // A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.
@@ -127,8 +127,6 @@ function putBack(svg: SVGSVGElement) {
 
 /** How much of a paid one's line is left to see (split.css, .split-graph-edge.is-paid). */
 const PAID = 0.4;
-/** The room a check takes before a paid amount. */
-const CHECK = 13;
 
 /**
  * An amount on its way along its curve, from where it sits into the face it is for, over everything else in the picture:
@@ -437,7 +435,6 @@ export function SettleGraph({
   lang,
   now,
   live,
-  part,
   onPush,
   onTap,
 }: {
@@ -451,8 +448,6 @@ export function SettleGraph({
   now: number;
   /** may a transfer be marked from here (not on a locked ledger, nor through a 查看链接) */
   live: boolean;
-  /** only your own part of a plan too long to draw: said under it */
-  part: boolean;
   /** an amount pushed all the way: marks it, and says whether it could */
   onPush: (s: Line) => boolean;
   /** an amount tapped; a paid one, by the transfer that paid it (the last of them, where one line stands for several) */
@@ -506,12 +501,17 @@ export function SettleGraph({
         ))}
         {g.nodes.map((n) => (
           <g key={`${n.side}${n.id}`} className={`split-graph-node${n.side === "to" ? " is-payee" : ""}`} data-member={n.id}>
-            {n.side === "to" && <circle cx={n.x} cy={n.y} r={GRAPH.r} className="split-graph-pulse" />}
-            <circle cx={n.x} cy={n.y} r={GRAPH.r} className={`split-graph-dot is-tone-${tones[n.id]}`} data-face={n.id} />
-            <text x={n.x} y={n.y} className="split-graph-mark">
+            {n.side === "to" && <circle cx={n.x} cy={n.y} r={n.r} className="split-graph-pulse" />}
+            <circle cx={n.x} cy={n.y} r={n.r} className={`split-graph-dot is-tone-${tones[n.id]}`} data-face={n.id} />
+            <text x={n.x} y={n.y} className={`split-graph-mark${n.r < GRAPH.r ? " is-small" : ""}`}>
               {markOf(member(n.id)?.name ?? "")}
             </text>
-            <text x={n.x} y={n.y + GRAPH.r + 12} className="split-graph-name">
+            {/* (under the face, or in a crowd beside it) */}
+            <text
+              x={n.x + (n.name === "before" ? -n.r - 6 : n.name === "after" ? n.r + 6 : 0)}
+              y={n.y + (n.name === "under" ? n.r + 12 : 0)}
+              className={`split-graph-name${n.name === "under" ? "" : ` is-${n.name}`}${n.name !== "under" && n.id === me ? " is-me" : ""}`}
+            >
               {nameUnder(nameFor(ledger, n.id, me, lang))}
             </text>
           </g>
@@ -539,7 +539,6 @@ export function SettleGraph({
           {say(lang, "pushHint")}
         </p>
       )}
-      {part && <p className="split-graph-hint">{say(lang, "graphMine")}</p>}
     </>
   );
 }

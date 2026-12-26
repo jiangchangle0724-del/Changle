@@ -283,6 +283,7 @@
     两样会坏事（iOS 27 上量到的）。一，盖满全屏的一层（`fixed`、`inset: 0`）压在它上面，Safari 就认那一层，头一回拍张照片，以后一直不换：彩纸的画布只在飞的时候才在（`lib/confetti.ts`），
     自己做全屏的一层，用不着时写 `visibility: hidden`。二，东西只是走了，Safari 不会再看一眼，弹层的颜色就留在页面上：两种弹层收走、换页、联机桌上菜的时候会告诉它（`ui/footEdge.ts` 的 `pageAgain()`），自己另做一层盖住页面的，收走时也叫它一声。
   - 顶上：弹层后面的暗幕往上多画 160 点（`.sheet-backdrop` 的 `--beyond`），时钟后面也一样暗、一样糊。它在 iPhone 上是铺在页面里的，画得出去；`fixed` 的不行。
+  - 键盘收起以后（2026-12-25）：iPhone 有时还当键盘在，屏幕少算一截，往下滑的时候 `fixed`、`sticky` 的东西都高出那一截，按钮跑到页面中间，顶上的提示跑到屏幕外面。`lib/unstick.ts` 会推一下让它重新量，推不动的时候把差多少写在 `<html>` 的 `--screen-off` 上（平常是 `0px`）。自己做的、一直钉在屏幕上的东西把它算进去就站得对：贴底的 `bottom: calc(-1 * var(--screen-off))`，贴顶的在 `top` 里加上它（两清底下的按钮、`ui/Toast.css` 已经有了；两种弹层自己会站）。手指还在滑的时候 Safari 什么都不说，这样只在停下来以后是对的；底下一直有按钮的长页面，再加一行 `useOwnScroll()`（`lib/ownScroll.ts`），卡住的手机上那一页就自己在 `#root` 里滚，窗口不动，按钮也就不动（样式照两清的 `html.is-own-scroll` 写一份；页面里要滚、要问滚到哪儿，都走那个文件）。「屏幕短了」不等于键盘开着：没人在打字就不算。看一遍：PR 贴 `ios-split-dock`。
   - 看一遍：`ios-touch: edges`（`site/scripts/ios_touch/edges.mjs`），它自己看照片上的颜色对不对。CI 里 `tests/visual/foot-edge.spec.ts` 看着最上面的那个是不是 `foot-edge`。
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。
 - 站长账号（MASTER_EMAIL）可以长按网站上的任何字直接改，所有人一分钟内看到（Steve 2026-11-21，`src/shared/copy.ts`、`account/CopyEditor.tsx`，后台「改字」能逐条恢复）。按原文一模一样地替换，中英文页面都算；代码里的字是原文，线上可能不一样，所以别靠读页面上的字做判断。站长自己的说明和后台的改字列表不跟着换（`data-copy-off`）。
@@ -292,6 +293,11 @@
   几个页签、联机桌、我的、登录、会员、大屏的包厢；游戏里面还是游戏自己的灯。夜色的紫换成一样深的冷杉绿，字和按钮的对比度不变；主按钮「开局」是红的，
   上沿有雪。圣诞歌跟着同一段日子（`lib/carols.ts`）。任何一天看它：网址后面加 `?skin=xmas`，不看加 `?skin=none`。再做一套（春节）：照 `xmas.css` 写一份，
   `index.html` 和 `scripts/skins.ts` 各加一项，图放 `art/` 下自己的文件夹。
+- 皮肤是看的和听的一整套，每块屏幕都一样（Steve 2026-12-25：「昨天电视投屏的声音还是老的背景音乐不是新设计的圣诞音乐」「保证以后也不要犯同样的错误」）。那几天
+  凡是放背景音乐的屏幕只放这一季的歌：手机、电视（`/tv`）、投屏的手机（`tv/Watch.tsx`，和电视用同一个 `tv/roomMusic.ts`）、神回复写答案和结算的时候（`seasonBed`）。
+  歌一时下不来就安静几秒再要，平常的音乐不顶替，不然一屋子放两样。自己带配乐的游戏（林波舞、猜歌名、戏精大赏、木头人蹦迪、打碟这些）照旧。
+  再做一套皮肤：歌写进 `lib/music.ts` 的 `SEASON_SONGS`（少了编译不过），日子写进 `tests/visual/season-sound.spec.ts`（少了测试不过，它把每块屏幕都听一遍）；上线以后
+  `scripts/patrol.mjs` 每天在线上的电视页听，对不上就给 Steve 发信。新做一块会放背景音乐的屏幕，用 `useRoomMusic` 或 `startBackground`，别自己放。
 - 危险按钮已用夜色字，对比度从 3.2:1 到 6.0:1。
 - 面板、弹层和静按钮里的 `.muted` 已从 fog 换成 haze。
 

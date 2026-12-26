@@ -11,8 +11,9 @@ the commands and the settings.
 * Every change on its own branch with a PR. Never push to `main`. CI must be green before merging.
 * Once CI is green, merge the PR yourself and tell Steve what went live. Merging into `main` deploys
   (Cloudflare builds each part from GitHub, the rooms server too).
-* Steve plays with friends on the evening of December 25, 2026. Nothing is merged from 17:00 that day until
-  03:00 on the 26th (UTC-7): merging deploys. The one exception is a fix for something broken there and then.
+* Steve plays with friends on the evening of December 25, 2026. Updates may go on all the same (Steve, 15:55 that
+  day: "可以更新没问题"; it was no merging from 17:00). Until 03:00 on the 26th (UTC-7) keep them small, try them at a
+  table of ten first, and look at changle.ca after each one. What nobody sees before December 30 waits for the morning.
 * Ask Steve (the owner) first only for: anything that costs money, deletes data, changes Cloudflare
   or GitHub settings or keys, or makes the repository public or private.
 * No keys, secrets or tokens in code, commits, chat or screenshots. They live only in Cloudflare.
@@ -115,6 +116,9 @@ notices: `oops("error", e)`. A standalone app can send the same to `POST https:/
 * Colors, font sizes, spacing, corners, shadows and timings use `var(--…)` from
   `site/src/styles/tokens.css`, never written-out values.
 * New screens use `site/src/ui/`; interfaces are in `types.ts`, previews in `site/ui-preview.html`.
+* A season's skin is looks and sound together, on every screen (Steve, 2026-12-25: the TV had played the everyday music
+  at Christmas): its own songs or silence, on phones, the TV, a phone mirrored to one and under a show's quiet stretches.
+  `site/tests/visual/season-sound.spec.ts` holds it, and the daily patrol listens to changle.ca. How: docs/DESIGN.md.
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
   The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
   since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), 约时间 (`tools/when`),

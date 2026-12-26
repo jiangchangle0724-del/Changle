@@ -337,56 +337,6 @@
   }
 }
 
-/* ---- what is known ---- */
-.pi-clues {
-  width: 100%;
-  max-width: 440px;
-}
-.pi-clues > b {
-  display: block;
-  margin-bottom: var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  text-align: center;
-}
-.pi-clues > ul {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-1) var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pi-clues li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.pi-clues svg {
-  flex: none;
-}
-.pi-clues .is-yes > svg {
-  color: var(--color-success);
-}
-.pi-clues .is-no {
-  color: var(--color-text-2);
-}
-.pi-clues .is-no > svg {
-  color: var(--color-danger);
-}
-.pi-clues .is-maybe > svg {
-  color: var(--color-warning);
-}
-
 /* ---- your turn: the cards ---- */
 .pi-last {
   max-width: 34em;

@@ -16,6 +16,11 @@ export const NAMES = ["小明", "Amy", "老王", "豆豆", "Kevin", "思思", "�
 /** People who only sit: names as long as they come. */
 const SITTERS = ["Charlotte Wong", "欧阳娜娜子", "大鹏展翅九万里", "Jo", "小雨", "Alexander", "妮妮", "老K", "阿May", "Sophie", "Carlos", "大雄"];
 
+/** PHONE=320x568: the smallest phone there is. IN=en: everybody reads English. */
+const [WIDTH, HEIGHT] = (process.env.PHONE ?? "393x793").split("x").map(Number);
+const LANG = process.env.IN === "en" ? "en" : "zh";
+const speaks = { locale: LANG === "zh" ? "zh-CN" : "en-CA", timezoneId: "America/Vancouver", serviceWorkers: "block" };
+
 /** Safari's engine unless told otherwise (ENGINE=chromium): most of the phones at a party are iPhones. */
 export const open = () => {
   const name = process.env.ENGINE ?? "webkit";
@@ -35,8 +40,8 @@ function listen(page, who) {
 export const errorsOf = (page) => [...new Set(page.errors.splice(0))].map((e) => `${page.who} ERROR ${e}`);
 
 /** A phone in a hand: it holds still, upright, and says so. */
-export async function phone(browser, who, { width = 393, height = 793, players = [], sound = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: "zh-CN", timezoneId: "America/Vancouver", serviceWorkers: "block" });
+export async function phone(browser, who, { width = WIDTH, height = HEIGHT, players = [], sound = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, ...speaks });
   await context.addInitScript((settings) => {
     localStorage.getItem("lazysusan.settings.v1") ?? localStorage.setItem("lazysusan.settings.v1", settings);
     setInterval(() => {
@@ -47,13 +52,17 @@ export async function phone(browser, who, { width = 393, height = 793, players =
       Object.defineProperties(still, { accelerationIncludingGravity: { value: { x: 0.1, y: -9.7, z: -0.3 } }, acceleration: { value: { x: 0, y: 0, z: 0 } }, rotationRate: { value: { alpha: 0, beta: 0, gamma: 0 } }, interval: { value: 16 } });
       window.dispatchEvent(still);
     }, 50);
-  }, JSON.stringify({ lang: "zh", sound, music: false, customPenalty: "", players: players.map((name, i) => ({ id: `p${i}`, name, c: i, h: i })) }));
+  }, JSON.stringify({ lang: LANG, sound, music: false, customPenalty: "", players: players.map((name, i) => ({ id: `p${i}`, name, c: i, h: i })) }));
   return listen(await context.newPage(), who);
 }
 
-/** The big screen, with a table of its own: the page and the table's code. */
-export async function bigScreen(browser, width = 1280, height = 720) {
-  const context = await browser.newContext({ viewport: { width, height }, locale: "zh-CN", timezoneId: "America/Vancouver", serviceWorkers: "block" });
+/**
+ * The big screen, with a table of its own: the page and the table's code. TV=852x342: an iPhone on its side, mirrored to
+ * the television (what Steve plays with).
+ */
+const [WIDE, HIGH] = (process.env.TV ?? "1280x720").split("x").map(Number);
+export async function bigScreen(browser, width = WIDE, height = HIGH) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 1000, hasTouch: width < 1000, ...speaks });
   const tv = listen(await context.newPage(), "TV");
   await tv.goto(`${BASE}/tv`);
   await tv.waitForURL(/\/tv\/\w{4}$/, { timeout: 40_000 });
@@ -66,7 +75,7 @@ export async function sit(browser, code, name, before) {
   await before?.(p);
   await p.goto(`${BASE}/t/${code}`);
   await p.locator("input:visible").first().fill(name, { timeout: 30_000 });
-  await p.getByRole("button", { name: /坐下/ }).last().click();
+  await p.getByRole("button", { name: /坐下|^Sit down/ }).last().click();
   await p.waitForTimeout(900);
   return p;
 }
@@ -91,25 +100,39 @@ export async function start(host, game) {
   await host.locator(".ui-tile", { hasText: game }).first().click({ timeout: 10_000 });
   await host.waitForTimeout(900);
   // (the one that is on the table already only has 开始 on its card, or 再来一局)
-  const this_ = host.getByRole("button", { name: "就玩这个" });
+  const this_ = host.getByRole("button", { name: /^就玩这个|^Let's play this/ });
   if (await this_.count()) await this_.click({ timeout: 6000 }).catch(() => {});
+  // (the table turns to it first, past the others)
   await host.waitForTimeout(700);
-  await host.getByRole("button", { name: /^(开始|再来一局)/ }).last().click({ timeout: 6000 });
+  await host.waitForFunction((name) => !document.querySelector(".lobby-pick.is-turning") && document.querySelector(".lobby-pick .pick-name")?.innerText.trim() === name, game, { timeout: 8000 }).catch(() => {});
+  await host.getByRole("button", { name: /^(开始|再来一局|Start|Play again)/ }).last().click({ timeout: 6000 });
   await host.waitForTimeout(2500);
 }
 
-/** The host takes everybody back to the table: 大厅, 回到桌上. Whether they got there. */
+/** The host takes everybody back to the table: 大厅, 带大家一起回. Whether they got there. */
 export async function back(host) {
   for (let i = 0; i < 6; i++) {
-    const shut = host.locator("dialog[open] button[aria-label=关闭], [role=dialog] button[aria-label=关闭]").last();
-    if (await shut.count()) await shut.click({ timeout: 1500 }).catch(() => {});
+    // (sheets on top of each other: the one in front first)
+    for (let n = 0; n < 4; n++) {
+      const shut = (await pressable(host).catch(() => [])).find((t) => t.dialog && /^(关闭|Close|×)$/.test(t.text));
+      if (!shut) break;
+      await host.touchscreen.tap(shut.x, shut.y).catch(() => {});
+      await host.waitForTimeout(500);
+    }
     // (a drink stands in front of everything until it's drunk)
-    const drink = host.getByRole("button", { name: /我喝了|做到了|完成了/ });
+    const drink = host.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
     if (await drink.count()) await drink.last().click({ timeout: 1500 }).catch(() => {});
     await host.waitForTimeout(500);
-    await host.getByRole("button", { name: "回大厅" }).first().click({ timeout: 4000 }).catch(() => {});
+    // (a glass on the forehead has the whole screen, 大厅 under it: its arrow first)
+    const seen = await pressable(host).catch(() => []);
+    const arrow = seen.find((t) => /^(返回|Back|先不走了|Not this time)$/.test(t.text));
+    if (arrow && !seen.some((t) => /^(回?大厅|Home|Back to the home page)$/.test(t.text))) {
+      await host.touchscreen.tap(arrow.x, arrow.y).catch(() => {});
+      await host.waitForTimeout(700);
+    }
+    await host.getByRole("button", { name: /^回大厅|^Back to the home page|^Home$/ }).first().click({ timeout: 4000 }).catch(() => {});
     await host.waitForTimeout(700);
-    const table = host.getByRole("button", { name: "回到桌上" });
+    const table = host.getByRole("button", { name: /带大家一起回|Bring everyone back/ });
     if (await table.count()) await table.last().click({ timeout: 3000 }).catch(() => {});
     await host.waitForTimeout(2200);
     if (await host.locator(".lobby-screen").count()) return true;
@@ -120,13 +143,19 @@ export async function back(host) {
 /* ---------------- looking and pressing ---------------- */
 
 /** What a finger could press right now: on top, in sight, switched on. */
-const pressable = (page) =>
+export const pressable = (page) =>
   page.evaluate(() => {
     const W = innerWidth;
     const H = innerHeight;
-    const dialogs = [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].filter((d) => d.getBoundingClientRect().height > 0);
+    // (a sheet can lie on another one, and the one in front needn't be the last on the page: whichever a finger would touch)
+    const front = (d) => {
+      const r = d.getBoundingClientRect();
+      const at = [0.5, 0.2, 0.8].map((k) => document.elementFromPoint((Math.max(r.left, 0) + Math.min(r.right, W)) / 2, Math.max(r.top, 0) + (Math.min(r.bottom, H) - Math.max(r.top, 0)) * k));
+      return r.height > 0 && at.some((hit) => hit && d.contains(hit));
+    };
+    const dialog = [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].reverse().find(front);
     const out = [];
-    for (const e of (dialogs.pop() ?? document).querySelectorAll("button, a[href], [role=button], [role=radio], [role=tab], input, textarea, canvas")) {
+    for (const e of (dialog ?? document).querySelectorAll("button, a[href], [role=button], [role=radio], [role=tab], input, textarea, canvas")) {
       const r = e.getBoundingClientRect();
       const s = getComputedStyle(e);
       if (r.width < 8 || r.height < 8 || r.bottom < 4 || r.top > H - 4 || r.right < 4 || r.left > W - 4) continue;
@@ -143,6 +172,7 @@ const pressable = (page) =>
         y: Math.round(y),
         big: /primary/.test(e.className) || (r.width > W * 0.4 && r.height >= 44 && !/rgba\(.*, 0\)|transparent/.test(s.backgroundColor)),
         bar: !!e.closest("header"),
+        dialog: !!dialog,
         empty: /^(INPUT|TEXTAREA)$/.test(e.tagName) && !e.value,
       });
     }
@@ -150,10 +180,10 @@ const pressable = (page) =>
   });
 
 /** The ways out of a game, and what isn't the game: the sound, the camera, saving, sharing, signing in. */
-const NOT_THE_GAME = /大厅|退出|离开|结束这局|换个游戏|不玩了|关闭|English|^EN$|^中$|分享|存|下载|复制|投到电视|打赏|反馈|登录|注册|Leave|Exit|Close|设置|怎么玩|规则|静音|声音|相机|摄像|麦克风|录|拍照/;
+const NOT_THE_GAME = /大厅|退出|^Home|^Back to|Bring everyone|Share|Save|Download|Copy|Big screen|To the TV|Sign (in|up)|Settings|How to play|Rules|Mute|Sound|Camera|Mic|Record|Photo|中文|离开|结束这局|换个游戏|不玩了|关闭|English|^EN$|^中$|分享|存|下载|复制|投到电视|打赏|反馈|登录|注册|Leave|Exit|Close|设置|怎么玩|规则|静音|声音|相机|摄像|麦克风|录|拍照/;
 /** ... but the way to play without a camera is. */
-const WITHOUT = /^不用摄像头/;
-const GOES_ON = /下一|继续|开始|知道了|好了|翻|揭|转|掷|发|确定|准备|轮到|完成|过|再来/;
+const WITHOUT = /^不用摄像头|^(Play )?without (a |the )?camera/i;
+const GOES_ON = /Next|Go on|Continue|Start|Got it|OK|Flip|Reveal|Spin|Roll|Deal|Confirm|Ready|Done|Pass|Again|下一|继续|开始|知道了|好了|翻|揭|转|掷|发|确定|准备|轮到|完成|过|再来/;
 const WRITES = ["红烧肉", "企鹅", "我投你", "昨天梦到开会", "一只会唱歌的猫", "冰箱里的灯", "电梯", "奶茶", "雪人", "想睡觉"];
 let written = 0;
 
@@ -172,7 +202,7 @@ export async function press(page, tried) {
   }
   const can = all.filter((t) => !t.bar && !/^(INPUT|TEXTAREA)$/.test(t.tag) && (!NOT_THE_GAME.test(t.text) || WITHOUT.test(t.text)));
   // a sheet that is only there to be read is shut
-  const shut = all.find((t) => /^(关闭|Close|×|知道了)$/.test(t.text));
+  const shut = all.find((t) => /^(关闭|Close|×|知道了|Got it)$/.test(t.text));
   if (shut && (!can.length || Math.random() < 0.25)) {
     await page.touchscreen.tap(shut.x, shut.y).catch(() => {});
     return "关上";
@@ -192,7 +222,7 @@ export async function press(page, tried) {
     await drag(60, 40, -150).catch(() => {});
     return "拖画面";
   }
-  if (/按住|长按|捏住/.test(t.text)) {
+  if (/按住|长按|捏住|\bhold\b/i.test(t.text)) {
     await drag(1300, 0, -140).catch(() => {});
     return `按住「${t.text}」`;
   }
@@ -205,7 +235,7 @@ export const wrong = (page) =>
   page
     .evaluate(() => {
       const out = [];
-      const bad = /.{0,20}(这里出了点问题|Something went wrong|出错了|undefined|NaN|\[object).{0,20}/.exec(document.body.innerText);
+      const bad = /.{0,20}(这里出了点问题|Something went wrong|出错了|undefined|\bNaN\b|\[object).{0,20}/.exec(document.body.innerText);
       if (bad) out.push(`says 「${bad[0]}」`);
       const wide = document.documentElement.scrollWidth - innerWidth;
       if (wide > 1) out.push(`${wide}px too wide`);
@@ -238,7 +268,8 @@ export async function play(phones, ms, { watch = [], tried = new Map(), say = fa
   let last = "";
   let since = Date.now();
   let still = 0;
-  for (const end = Date.now() + ms; Date.now() < end; ) {
+  // (and five rounds of it at least: without a graphics card one of a 3D game's can take ten seconds)
+  for (let round = 0, end = Date.now() + ms; Date.now() < end || round < 5; round++) {
     await Promise.all(
       phones.map(async (p) => {
         if (!tried.has(p)) tried.set(p, new Map());
@@ -267,10 +298,13 @@ const { GAMES } = await tsImport("../../src/games/registry.ts", import.meta.url)
 const { ONLINE_GAMES } = await tsImport("../../src/shared/protocol.ts", import.meta.url);
 const ELSEWHERE = ["dj", "dance", "hide", "hangon", "trip"];
 const HERE = GAMES.filter((g) => g.ready && !g.hidden && !ELSEWHERE.includes(g.id));
-export const TABLE_GAMES = HERE.filter((g) => ONLINE_GAMES.includes(g.id)).map((g) => g.name.zh);
+export const TABLE_GAMES = HERE.filter((g) => ONLINE_GAMES.includes(g.id)).map((g) => g.name[LANG]);
 export const SOLO_GAMES = HERE.map((g) => g.slug);
+/** SHARD=2/6: the second sixth of them (many machines at once: .github/workflows/autopilot.yml) */
+const [PART, PARTS] = (process.env.SHARD ?? "1/1").split("/").map(Number);
+export const shard = (games) => games.filter((_, i) => i % PARTS === PART - 1);
 /** node script.mjs [seconds] [games, with commas between] */
-export const asked = (seconds, games) => ({ ms: Number(process.argv[2] ?? seconds) * 1000, games: process.argv[3]?.split(",") ?? games });
+export const asked = (seconds, games) => ({ ms: Number(process.argv[2] ?? seconds) * 1000, games: shard(process.argv[3]?.split(",") ?? games) });
 /** The last line, and how the script ends. */
 export function finish(bad) {
   console.log(bad.length ? `\n${bad.length} went wrong` : "\nall good");

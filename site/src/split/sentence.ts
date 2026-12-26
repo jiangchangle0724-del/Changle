@@ -30,6 +30,8 @@ export type Said = {
   payer?: string;
   /** Who it is for, shared evenly: the people's ids, in their order, at least one. */
   among?: string[];
+  /** No expense: `among`, one of them, owes `payer` that much from something else (欠; offset.ts). */
+  owed?: true;
   /** Which day: 0 today, 1 yesterday, 2 the day before, and so on back. */
   daysAgo?: number;
   /** Which day, when it says a date (12月20日, 12/20, Dec 20): that day, "2026-12-20", the latest that isn't to come. */
@@ -162,6 +164,14 @@ const EXCEPT_AFTER = startsWith(S.exceptAfter);
 const LINK_BEFORE = endsWith(S.nameLinks);
 const LINK_AFTER = startsWith(S.nameLinks);
 const JOINER = new RegExp(`\\s*(?:${any(S.joiners)})\\s*|\\s+`, "iy");
+/** 欠, with 之前, 还 before it; and none of 没欠, don't owe. */
+const OWES = new RegExp(`(?:(?:${any(S.owesBetween)})\\s*)*(?:${any(S.owes)})`, "gi");
+const OWES_NOT = endsWith(S.owesNot);
+const SET_OFF = new RegExp(any(S.setOff), "gi");
+const OWES_FROM = new RegExp(`^(?:(?:${any([...S.owesFrom, ...S.owesBetween, ...S.me])})\\s*)+$`, "i");
+const WHOSE = startsWith([S.whose]);
+const OWES_EACH = endsWith(S.owesEach);
+const EACH_OWED = startsWith(S.owesEach);
 const FILLER_START = new RegExp(`^(?:${any(S.fillers)})`, "i");
 const FILLER_END = new RegExp(`(?:${any(S.fillers)})$`, "i");
 
@@ -227,6 +237,55 @@ function rateTotal(price: string, heads: number, currency?: string, stated?: Amo
   const total = minor * heads;
   if (stated && (stated.length !== 1 || toMinor(stated[0].text, decimals) !== total)) return;
   return fromMinor(total, decimals).replace(/\.00$|(\.\d)0$/, "$1");
+}
+
+/** Who owes whom, as a sentence says it: usually one and one. `each`: so much for every one of several. `spans`: the words that say so, the first where it begins. */
+type Owing = { from: string[]; to: string[]; each: boolean; spans: Span[]; end: number };
+
+/**
+ * Who owes whom (欠), from something else than what this ledger is for. Nobody named before it: whoever types owes it;
+ * nobody after it: it is owed to them. 抵消小美 20 says the same of whoever types and 小美. Nothing where it is only half
+ * said, or whoever types isn't known to be anybody. `plain`: the sentence without what was read of it so far.
+ */
+function owings(t: string, plain: string, mentions: Mention[], me: string | undefined): Owing[] {
+  const blank = (from: number, to: number) => from <= to && !plain.slice(from, to).trim();
+  /** Someone and whoever is joined to them (小美和阿杰), from the one at `i` on, or back. */
+  const joined = (i: number, way: 1 | -1): Mention[] => {
+    const all = [mentions[i]];
+    for (let k = i + way; k >= 0 && k < mentions.length; k += way) {
+      const [a, b] = way > 0 ? [mentions[k - 1], mentions[k]] : [mentions[k], mentions[k + 1]];
+      JOINER.lastIndex = a.to;
+      if (!JOINER.exec(t) || JOINER.lastIndex !== b.from || !t.slice(a.to, b.from).trim()) break;
+      all[way > 0 ? "push" : "unshift"](mentions[k]);
+    }
+    return all;
+  };
+  const found: Owing[] = [];
+  const off = [...t.matchAll(SET_OFF)].map((o) => ({ from: o.index, to: o.index + o[0].length }));
+  for (const m of t.matchAll(OWES)) {
+    const verb = { from: m.index, to: m.index + m[0].length };
+    if (OWES_NOT.test(t.slice(0, verb.from)) || mentions.some((n) => overlaps(n, verb))) continue;
+    // (小美和阿杰各欠我 20)
+    const every = OWES_EACH.exec(t.slice(0, verb.from));
+    const start = every && !mentions.some((n) => overlaps(n, { from: every.index, to: verb.from })) ? every.index : verb.from;
+    const i = mentions.findIndex((n) => blank(n.to, start));
+    const k = mentions.findIndex((n) => blank(verb.to, n.from));
+    const by = i < 0 ? [] : joined(i, -1);
+    const whom = k < 0 ? [] : joined(k, 1);
+    const last = whom.at(-1)?.to ?? verb.to;
+    // (欠小美的 20; 欠小美和阿杰各 20)
+    const each = whom.length > 1 ? next(t, last, EACH_OWED) : -1;
+    const end = Math.max(last, each, next(t, last, WHOSE));
+    const ids = (list: Mention[]) => (list.length ? list.map((n) => n.id) : [me ?? null]);
+    const [from, to] = [ids(by), ids(whom)];
+    if ([...from, ...to].some((id) => !id) || from.some((id) => to.includes(id)) || (from.length > 1 && to.length > 1)) continue;
+    found.push({ from: from as string[], to: to as string[], each: from.length > 1 ? start < verb.from || t.slice(verb.from, verb.to).includes(S.owesEach[2]) : to.length > 1 && each >= 0, spans: [{ from: by[0]?.from ?? start, to: end }, ...off], end });
+  }
+  if (found.length || !me || off.length !== 1) return found;
+  const others = mentions.filter((n) => n.id !== me);
+  if (others.length !== 1 || !others[0].id || !(blank(off[0].to, others[0].from) || blank(others[0].to, off[0].from))) return [];
+  const spans = [others[0], ...off].sort((x, y) => x.from - y.from);
+  return [{ from: [me], to: [others[0].id], each: false, spans: [...spans, ...mentions.filter((n) => n.id === me)], end: spans[1].to }];
 }
 
 /**
@@ -459,10 +518,60 @@ export function readLines(text: string, people: { id: string; name: string }[], 
       return `${i && day && !dated ? `${day} ` : ""}${[p, ...more].map((x) => x.replace(ENDS_IN_MARKS, "")).join("，")}`;
     });
   }
+  /**
+   * 火鸡 180 我买的，之前欠小美 20，阿杰 30: who owes whom is a line of its own, with its own sum and what is said behind it; a
+   * name and a sum right after it is one more of the same. 小美和阿杰都欠我 20 is a line for each of the two.
+   */
+  function debts(line: string): string[] {
+    const t = dictation(line.normalize("NFKC").slice(0, LONGEST));
+    const { spots, sums } = sumsIn(t);
+    const all = owings(t, t, spots, me);
+    const several = (d: Owing) => d.each && d.from.length + d.to.length > 2;
+    if (!all.length || (sums.length < 2 && !several(all[0]))) return [line];
+    const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "";
+    const tidied = (p: string) => p.replace(AND_FIRST, "").replace(/^[\s,，、]+/, "").replace(ENDS_IN_MARKS, "").replace(AND_BEFORE, "");
+    const out: string[] = [];
+    let at = 0;
+    for (const [i, d] of all.entries()) {
+      const start = d.spans[0].from;
+      const until = all[i + 1]?.spans[0].from ?? t.length;
+      const own = sums.filter((n) => n.from >= d.end && n.from < until);
+      if (start < at || !own.length) return [line];
+      if (t.slice(at, start).replace(ONLY_MARKS, "")) out.push(...breath(tidied(t.slice(at, start))));
+      // each stretch from here on with a sum of its own: this one, then what comes after the mark before the next
+      const ends = own.map((n, k) => {
+        const to = own[k + 1]?.from;
+        if (to === undefined) return until;
+        const mark = [...t.slice(n.to, to).matchAll(/[,，、。]/g)].at(-1);
+        return mark ? n.to + mark.index + 1 : n.to;
+      });
+      const says = (from: string, to: string, rest: string) => out.push(`${from === me ? S.me[0] : nameOf(from)}${S.owes[2]}${to === me ? S.me[0] : nameOf(to)} ${rest}`);
+      const rest = tidied(t.slice(d.end, ends[0])).trim();
+      if (several(d)) for (const from of d.from) for (const to of d.to) says(from, to, rest);
+      else out.push(tidied(t.slice(start, ends[0])));
+      let more = true;
+      for (const [k, n] of own.slice(1).entries()) {
+        const part = t.slice(ends[k], ends[k + 1]);
+        const who = spots.find((m) => m.from >= ends[k] && m.to <= n.from);
+        // (阿杰 30, and nothing else: he owes it too, or is owed it, whichever of the two isn't whoever types)
+        const same = more && who?.id && !tidied(`${t.slice(ends[k], who.from)}${t.slice(who.to, n.from)}`).trim() && [d.from[0], d.to[0]].includes(me ?? "");
+        if (same && who.id !== me) says(d.from[0] === me ? d.from[0] : who.id!, d.from[0] === me ? who.id! : d.to[0], tidied(t.slice(n.from, ends[k + 1])).trim());
+        else {
+          more = false;
+          out.push(...breath(tidied(part)));
+        }
+      }
+      at = until;
+    }
+    return out;
+  }
   const lines = text
     .split(/[\n\r；;]+/)
     .flatMap((l) => apart(l.replace(BULLET, "")))
-    .flatMap(breath)
+    .flatMap((l) => {
+      const cut = debts(l);
+      return cut.length === 1 && cut[0] === l ? breath(l) : cut;
+    })
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return { each: lines.map((l) => ({ text: l, said: read(l) })), unread: [] };
@@ -575,6 +684,16 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   }
   if (codes.size === 1) said.currency = [...codes][0];
 
+  // one owes another: nobody paid anything, and it is between the two of them
+  // (one sum, and one to one: 火鸡 180，欠小美 20 is two things, readLines cuts them apart; 小美和阿杰都欠我 20 is two as well)
+  const debts = chains.length > 1 ? [] : owings(t, masked(t, used), mentions, me);
+  const owed = debts.length === 1 && debts[0].from.length === 1 && debts[0].to.length === 1 ? debts[0] : null;
+  if (owed) {
+    for (const s of owed.spans) use(s.from, s.to);
+    said.payer = owed.to[0];
+    said.owed = true;
+  }
+
   // who paid: someone then a paying word (小王付的, Steve paid), paid by someone, on someone, on their card. What was
   // read so far may stand between the two (小王昨天付的, 小王 186 付的): it is read past.
   const plain = masked(t, used);
@@ -615,7 +734,7 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   };
 
   // One person for another. The one after 帮 isn't who paid: that is whoever is named before it, or else whoever types.
-  for (const first of [...mentions, null]) {
+  for (const first of owed ? [] : [...mentions, null]) {
     // (小王 帮 我 …; 小王 给 大家 …; or nobody named before it: 帮 小王 …)
     const whom = first ? withThem(first) : [];
     const head = first ? BEFORE_FOR.exec(plain.slice(0, first.from)) : null;
@@ -788,6 +907,12 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
       use(c.from, c.to);
     }
   }
+  if (owed) {
+    some = new Set(owed.from);
+    but = null;
+    sizes.clear();
+    uncertain = false;
+  }
   const [size] = sizes;
   // (paid on someone's behalf, it is theirs alone, unless the line says who shares it)
   if (behalf.length && !but && !some && !all && !pair) some = ids(behalf);
@@ -817,7 +942,7 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   const one = for_ >= 0 ? next(t, for_, ONE_OF) : -1;
   if (one >= 0 && free({ from: for_, to: one })) use(for_, one);
   // what it was: what nobody used, with the little words that only joined the parts gone
-  const note = noteOf(t, used);
+  const note = owed ? noteOf(t, used).split(" ").filter((w) => !OWES_FROM.test(w)).join(" ") : noteOf(t, used);
   if (note) said.note = note;
   return said;
 }

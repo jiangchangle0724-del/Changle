@@ -43,7 +43,7 @@
 - `site/tests/dj.test.ts`（里面有电视的 YouTube 播放器，对着假的 YouTube）、`site/tests/dj-presets.test.ts`、`site/tests/dj-sound.test.ts`（效果键每次按出来不一样，#187）；`site/tests/engine.test.ts` 里名字以 `dj:` 开头的测试
 - **`scripts/dj_midnight_check.py`（12-21）**：跨年或春节的零点走一遍（`zh|en`、`nye|cny`、`--calm` 减少动画）：推荐、投票、电视倒计时、最后 10 秒每台手机一秒一个数、零点换歌、海报上的「第一首」、主人关掉就什么都没有。房间服务器要加 `--var DEV_ANY_DAY:1`。
 - **`scripts/dj_party_check.py`（12-21）**：在新页面上走完一整晚：二维码能扫、遥控器确定键开始、一点就点上、搜歌、贴链接、撤回、滑掉、放回、下一首就放它、点给谁、我来唱、播放键、拖进度条、全屏、甩表情、弹幕、音效、照片、全场沸腾、传歌、没视频时贴链接、公用手机、派对设置、散场海报、再来一场。`zh|en`、`chromium|webkit`（电视用的浏览器）、`--axe`（无障碍）。改了手机或电视就跑它。
-- **现在的浏览器检查**：`dj_party_check.py`（一整晚）、`dj_rough_check.py`（电视断了、刷新、第二块屏）、`dj_long_check.py`（内存涨不涨）、`dj_midnight_check.py`（零点）、`dj_film_check.py`（手机传歌和视频）、`dj_dancer_check.py`（舞者）。都要两个本地服务器，`DEV_LYRIA_ANYONE` 关着（`site/README.md`）；共用 `dj_tube.py`（假的 YouTube）和 `dj_night.py`。按 12-21 以前的页面写的 11 个（`dj_check`、`dj_danmu`、`dj_floor`、`dj_floor3d`、`dj_local`、`dj_lyria`、`dj_mine`、`dj_player`、`dj_sfx`、`dj_shared`、`dj_youtube`）12-24 删了（Steve：「可以删掉」），git 历史里还有。
+- **现在的浏览器检查**：`dj_party_check.py`（一整晚）、`dj_rough_check.py`（电视断了、刷新、第二块屏）、`dj_long_check.py`（内存涨不涨）、`dj_midnight_check.py`（零点）、`dj_film_check.py`（手机传歌和视频）、`dj_dancer_check.py`（舞者）、`dj_out_check.py`（只能在 YouTube 里放的歌）。都要两个本地服务器，`DEV_LYRIA_ANYONE` 关着（`site/README.md`）；共用 `dj_tube.py`（假的 YouTube）和 `dj_night.py`。按 12-21 以前的页面写的 11 个（`dj_check`、`dj_danmu`、`dj_floor`、`dj_floor3d`、`dj_local`、`dj_lyria`、`dj_mine`、`dj_player`、`dj_sfx`、`dj_shared`、`dj_youtube`）12-24 删了（Steve：「可以删掉」），git 历史里还有。
 - 这台机器只有两个核，别的对话同时跑检查时，卡拍子的步骤偶尔会失败，重跑一次再看。检查一个一个跑，别和单元测试同时跑。
 - 真的 YouTube 在云端机器上放不了（YouTube 当它是机器人，错误 150），所以检查都用假的 YouTube。真机上的样子要在电视上试。
 
@@ -265,6 +265,12 @@
   - 衣服：新的「云裳」（白渐变冰蓝的落地纱裙，水袖会飘，耳后一枝花带珍珠，额前一颗水滴；另有玫瑰、青玉两色），短纱裙重做。现在 6 种剪裁、18 套。
   - 光：主光从侧前方来，有亮面有暗面；一束光在她身后；最亮的地方溢出一点柔光（`dancer/glow.ts`，电视慢的时候最先关，iPhone 当音箱时不开）。
   - 开场：还没人点歌、DJ 暖场的时候，她穿云裳跳古典、伦巴、芭蕾（DJ 125 拍，她走一半的速度），这是大家第一眼看到的她。云裳不跳 `salsa_side`（步子太宽太低，落地裙只剩裙摆）。
+- **12-25 下午，什么歌都能点**（Steve：「想办法，我希望这个网站可以放所有的音乐，不需要自己上传的那种」；分支 `claude/dj-on-youtube`）。绝大多数歌本来就能直接放（六首出名的带脏话的歌试过，每首都有五六个能放的视频）。剩下的是 YouTube 只肯在自己家放的：只给登录的成年人看的、上传的人不让放到别处的。现在这些也能点：
+  - 手机上写明是哪一种，按「照样点」就进歌单，歌单里标着「在 YouTube 里放」。网易云、Spotify 贴来的歌，一个能放的视频都没有时，自动再搜一次（连这种一起搜），也是「照样点」。
+  - 轮到它，电视中间是一个大按钮「去 YouTube 放」，就是一个普通链接：手机会打开 YouTube 应用，用那台手机上登录的账号。放完切回来，下一首自动接着放；一分钟没人点就跳过。手机上写「去电视上点一下」。
+  - 没有绕过年龄限制：看不看得了，由 YouTube 和那台手机上的账号决定。网站不登录、不碰账号。
+  - 代码：`out.ts`、`tv/OutScreen.tsx`；说明在 `CONTRACTS.md`「Songs only YouTube itself plays」；检查 `scripts/dj_out_check.py`。
+  - 查过、没做的：**Spotify** 的规则不许用在游戏、派对和同步画面里，2026 年 2 月起没有公司资格的应用最多 5 个人用。**Apple Music** 可以整首放、人数不限，但要付费的 Apple 开发者账号（一年约 99 美元），当电视的人自己还要有 Apple Music 会员，而且它的条款不许跟别的内容同步。要不要做等 Steve 定。
 - **12-24 夜里，Steve 接着试，又说了五件**（分支 `claude/dj-tv-start`）：
   - 「我要每首歌结束后就自动放下一首歌，不需要停顿」：以前两首之间 DJ 垫五秒左右（iPhone 当电视时这五秒是静的）。现在一首放完，电视当场接着放下一首，不等房间回话，一开头就有声音；切歌也一样。剩下的只有 YouTube 自己加载那一秒左右（iPhone 只能用一个播放器，下一首没法提前下好；电脑和电视盒子可以用两个，以后再做）。下一首前有广告的，广告不出声，放完从头放。报幕在新歌的开头说，歌先压低；唱完了那张卡缩到最上面。零点那一下、下一首的视频还没找到、上一首根本没放出来的，中间还是 DJ 垫一下。
   - 「有没有办法跳过 youtube 成人那个模式」：没有。YouTube 只让登录的成年人在自己的网站上看，放到别的网站里，登录了也不行。能做的：自动换同一首歌的别的视频；一个都没有，就写清楚为什么，旁边一个按钮去「从手机传这首歌」。

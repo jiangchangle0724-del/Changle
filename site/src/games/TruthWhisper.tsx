@@ -62,6 +62,8 @@ export function WhisperRead({ text, says, lang, onRead }: { text: string; says: 
         }}
         onPointerUp={() => show(false)}
         onPointerCancel={() => show(false)}
+        // (letting go covers it, and is no tap besides: split/held.ts)
+        onTouchEnd={(e) => e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => e.detail === 0 && show(!open)}
       >
@@ -112,7 +114,7 @@ export function WhisperCoin({ landed, lang, named }: { landed: "open" | "hidden"
           {!landed
             ? zh
               ? "正面公开，反面保密……"
-              : "Heads, everyone hears it. Tails, it stays secret…"
+              : "Heads: everyone sees the question. Tails: it stays secret…"
             : landed === "open"
               ? zh
                 ? "问题公开！"
@@ -121,7 +123,7 @@ export function WhisperCoin({ landed, lang, named }: { landed: "open" | "hidden"
                 ? "反面：问题保密"
                 : "Tails: it stays secret"}
         </p>
-        {landed === "hidden" && named && <p className="whisper-self">{zh ? `${named} 认罚就能看` : `${named} can pay to see it`}</p>}
+        {landed === "hidden" && named && <p className="whisper-self">{zh ? `${named} 认罚就能看` : `${named} can take the penalty to see it`}</p>}
       </div>
     </div>
   );
@@ -140,7 +142,7 @@ export function WhisperNames({ people, onPick, lang, ask }: { people: { id: stri
           </button>
         ))}
       </div>
-      <p className="whisper-self">{lang === "zh" ? "说自己也可以" : "Naming yourself counts too"}</p>
+      <p className="whisper-self">{lang === "zh" ? "说自己也可以" : "You can also name yourself"}</p>
     </div>
   );
 }

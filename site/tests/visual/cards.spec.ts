@@ -61,6 +61,19 @@ test('a tap before the app is up starts the game as soon as it is', async ({ bro
   await page.context().close();
 });
 
+test('back, pressed again before the app is up, leaves no card over the front page', async ({ browser }) => {
+  let go = () => {};
+  const page = await open(browser, 'undercover', { hold: release => { go = release; } });
+  await expect(page.locator('.mode-primary >> visible=true')).toHaveCount(1);
+  // (as the phone does it when both addresses were one page before: this page stays, at the other address)
+  await page.evaluate(() => history.replaceState(null, '', '/'));
+  go();
+  await expect(page.locator('.pick-name')).toBeVisible();
+  await expect(page.locator('#shell, .sheet')).toHaveCount(0);
+  await page.locator('.dock button').first().tap();
+  await page.context().close();
+});
+
 test('closed, the card leaves its own game in front of the table', async ({ browser }) => {
   const page = await open(browser, 'kings-game');
   await settled(page);

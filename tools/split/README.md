@@ -349,7 +349,8 @@ npm run dev           # http://localhost:8794/split/api, with the stand-in rooms
 
 A finger goes through all of it on a real phone's system when a pull request gets a label: `android-split` in Chrome
 on Google's Android emulator (Linux, minutes), `ios-split` in Safari on Apple's iPhone simulator (a Mac, which has to
-be waited for). The run's summary says where every field and button was and whether the finger reached it, and its
+be waited for), `ios-split-dock` only the two buttons at the foot of a long 结清 once the keyboard has been up, in Safari and
+opened from the home screen (`scripts/phones/dock.mjs`). The run's summary says where every field and button was and whether the finger reached it, and its
 artifact has a picture of every step (`scripts/phones`, `.github/workflows/split-phones.yml`).
 
 `npm run dev` runs the stand-in rooms server beside the Worker (`tests/rooms`), so a sign-in works
