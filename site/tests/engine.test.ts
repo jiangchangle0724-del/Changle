@@ -59,7 +59,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, LISTED as PROMPT_LISTED, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
-import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, packPlaces, pickWho, twistFor } from "../src/shared/prompts";
+import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, lotRun, packPlaces, pickWho, PROMPTS_LOT, twistFor, TWISTS, type Twist, type TwistAt } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
 import { guessMatches, wordsOf } from "../src/data/postit";
@@ -2988,12 +2988,19 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
   const named = { ...t1, up: { ...t1.up, who: "d" } };
   ok(tap(named, "d") === named && pay(["a", "b", "c"].reduce(tap, named), house).paid?.kind === "all", "the one a card names sits it out");
 
-  const twist = (kind: "double" | "flip" | "pair") => ({ ...t1, up: { ...t1.up, twist: kind } });
+  const twist = (kind: Twist) => ({ ...t1, up: { ...t1.up, twist: kind } });
   ok(pay(tap(twist("double"), "a"), house).drinks.a === 2, "双倍: two sips");
   const flip = pay(tap(tap(twist("flip"), "a"), "b"), house);
   ok(flip.drinks.a === 1 && !flip.tally.a && flip.tally.c.y === 1 && flip.tally.d.y === 1, "反转: whoever hasn't drinks, and the others are the ones who have");
   const pair = pay(tap(tap(twist("pair"), "a"), "b"), house);
   ok(pair.drinks.b === 1 && Object.keys(pair.tally).length === 0 && pair.paid?.kind === "some", "连坐: dragged along isn't having done it");
+  const scape = pay(tap(tap(tap(twist("one"), "a"), "b"), "c"), house, () => 0.5);
+  ok(scape.paid?.who.join() === "b" && scape.drinks.b === 2 && !scape.drinks.a && ["a", "b", "c"].every((id) => scape.tally[id].y === 1), "替罪羊: one of them drinks two for all, and all of them have done it");
+  const run = lotRun(["a", "b", "c"], "b");
+  ok(run.at(-1)!.id === "b" && Math.round(run.at(-1)!.till) === PROMPTS_LOT && run.every((x, i) => !i || (x.at === run[i - 1].till && x.id !== run[i - 1].id)), "the light goes round them and stops at whoever it is, on time");
+  ok(run.slice(1, -1).every((x, i) => x.till - x.at > run[i].till - run[i].at), "slower and slower");
+  const asked = pay(tap(twist("ask"), "a"), house, () => 0);
+  ok(!!asked.paid?.ask?.zh && asked.drinks.a === 1 && pay(tap({ ...twist("ask"), asked: asked.asked }, "a"), house, () => 0).paid?.ask?.zh !== asked.paid.ask.zh, "追问: a sip and a question, another one next time");
 
   const five: House = { ...house, fingers: 5 };
   const last = pay(tap({ ...t1, lost: { a: 4 } }, "a"), five);
@@ -3039,9 +3046,23 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
     s = turn(s, loud);
     if (s.up.kind === "card" && s.up.twist) (at.push(s.n), kinds.push(s.up.twist));
   }
-  ok(at[0] >= 5 && at.every((n, i) => !i || n - at[i - 1] >= 4) && kinds.every((k, i) => !i || k !== kinds[i - 1]), "加料卡: none in the first four, three plain ones or more between two, never the same twice running");
-  ok(at.length > 35 && at.length < 90, `about one in seven (${at.length} in 400)`);
-  ok(twistFor(9, 9, null, 2, () => 0.99) === null && ![0, 0.1, 0.2].some((r) => twistFor(9, 9, null, 2, () => r) === "pair"), "连坐 needs three");
+  ok(at[0] >= 4 && at.every((n, i) => !i || n - at[i - 1] >= 3) && kinds.every((k, i) => !i || k !== kinds[i - 1]), "加料卡: none in the first three, two plain ones or more between two, never the same twice running");
+  ok(at.length > 55 && at.length < 115, `about one in five (${at.length} in 400)`);
+  // which can come where
+  const where = (at: TwistAt) => {
+    const got = new Set<Twist>();
+    for (let r = 0; r < 1; r += 0.01) {
+      let k = 0;
+      const t = twistFor(9, 9, null, at, () => (k++ ? r : 0));
+      if (t) got.add(t);
+    }
+    return TWISTS.filter((t) => got.has(t)).join();
+  };
+  ok(twistFor(9, 9, null, { mode: "never", players: 4 }, () => 0.99) === null, "mostly none");
+  ok(where({ mode: "never", players: 2 }) === "double,flip,ask,words", "two people: none that need a third");
+  ok(where({ mode: "never", players: 4 }) === "double,flip,pair,one,ask,words,eyes,seat", "four on one phone, nothing hot on");
+  ok(where({ mode: "likely", players: 4, hot: true }) === "double,flip,pair,ask,words,eyes,arms,seat", "谁最有可能 has no 替罪羊; 交杯 is for a hot table");
+  ok(where({ mode: "never", players: 4, hot: true, online: true, custom: true }) === "double,flip,one,last,ask,words,eyes,seat", "online: 最慢, no 连坐; a table with a penalty of its own drinks no 交杯");
   let f = fresh({ ...loud, fingers: 5 });
   for (let i = 0; i < 60; i++) f = turn(f, { ...loud, fingers: 5 });
   ok(!f.up.twist && !f.next.twist, "none while counting fingers");
@@ -3129,6 +3150,36 @@ ucTest("prompts online (12-22): the named one's name on the stamp, one tap to th
   t.advance(6000);
   ok(t.pens().at(-1)?.kind === "two" && t.pens().at(-1)?.who.join() === "p3", "双倍: two sips");
 
+  // the kinds since 12-25. A phone from before them is told of a plain card
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "one" });
+  ok(v().twist === null && v().trick === "one", "a phone from before knows nothing of it");
+  for (const id of t.ids) t.g(id, "ans", { yes: id !== "p3" });
+  t.advance(6000);
+  ok(v().result?.yes?.length === 3 && v().result?.drink?.length === 1 && v().result!.yes!.includes(v().result!.drink![0]), "替罪羊: one of the three who have");
+  ok(t.pens().at(-1)?.kind === "two" && t.pens().at(-1)?.who.join() === v().result!.drink!.join(), "drinks two for all of them");
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "last" });
+  for (const id of ["p2", "p0", "p3", "p1"]) t.g(id, "ans", { yes: id === "p0" });
+  ok(v().result?.slow?.join() === "p1" && v().result?.drink?.join() === "p0,p1", "最慢: the last to choose drinks too");
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "last" });
+  t.g("p2", "ans", { yes: false });
+  t.advance(31_000);
+  ok(v().result?.slow?.join() === "p0,p1,p3" && v().result?.drink?.length === 3, "time's up: whoever never chose is the slowest");
+  const seen = new Set<string>();
+  for (let i = 0; i < 6; i++) {
+    t.g("p0", "draw");
+    Object.assign(st(), { twist: "ask" });
+    for (const id of t.ids) t.g(id, "ans", { yes: id === "p2" });
+    seen.add(v().result!.ask!.zh);
+  }
+  ok(seen.size === 6, "追问: another question every time");
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "ask" });
+  for (const id of t.ids) t.g(id, "ans", { yes: false });
+  ok(!v().result?.ask && !v().result?.drink?.length, "nobody has: nobody is asked");
+
   // the table's own cards: from any phone, unsigned, turn about with the deck's
   t.g("p1", "add", { mode: "never", text: "  第一张   自己写的 " });
   t.g("p2", "add", { mode: "never", text: "第二张" });
@@ -3187,12 +3238,12 @@ ucTest("prompts online (12-22): the named one's name on the stamp, one tap to th
     for (let i = 0; i < 80; i++) {
       t.g("p0", "force");
       t.g("p0", "draw");
-      if (v().twist) k++;
+      if (v().trick) k++;
     }
     return k;
   };
   const on = run({ twists: true, fingers: 0 });
-  ok(on > 3 && on < 22, `加料卡 now and then (${on} in 80)`);
+  ok(on > 6 && on < 28, `加料卡 now and then (${on} in 80)`);
   t.g("p1", "twists", { on: false });
   ok(v().twists === true, "the host's switch");
   t.g("p0", "twists", { on: false });
