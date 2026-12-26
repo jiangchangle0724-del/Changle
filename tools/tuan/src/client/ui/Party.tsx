@@ -24,6 +24,8 @@ import { SpendNudge } from "./Deals";
 import { tick as felt } from "./haptic";
 import { Nowhere } from "./NotFound";
 import { OfferView, type Together } from "./Offer";
+// (its host's checkout comes with it: …/pay is drawn whole)
+import "./Checkout";
 import { ShareDoor } from "./ShareDoor";
 
 /** While it's being filled, it's looked at this often for what others put in; ordered, for how that stands. */

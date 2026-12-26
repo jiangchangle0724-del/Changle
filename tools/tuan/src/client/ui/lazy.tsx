@@ -1,4 +1,4 @@
-// A buyer's pages, each a script of its own (T93): home, 商家 (T129), a shop, a group buy with its checkout, a good's own page
+// A buyer's pages, each a script of its own (T93): home, 商家 (T129), a shop, a group buy, its checkout (T189), a good's own page
 // (T158: what draws it, over the group buy's, whose cart and checkout it has), an order, 我的 with the carts; and those few people ever open, with their words: 在线预约's (T80, ui/Book.tsx), 排队等位's
 // (T85, ui/Line.tsx), 定制's (T83, ui/Custom.tsx) and a table's own (桌码, T91, ui/TableTop.tsx). The page opened first
 // comes with its script and its styles: the server puts them in before the app's own (src/server/worker.ts shell), so
@@ -8,6 +8,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_PAGES } from "../../engine/routes";
+import { fetched } from "../again";
 import { script, type AppPage, type PageScripts } from "../came";
 import { hasPages } from "../has";
 import { t } from "../i18n";
@@ -28,8 +29,9 @@ const RARE: readonly string[] = ["book", "line", "custom", "table", "present", "
 const own = document.querySelector<HTMLElement>('link[rel="stylesheet"][data-for]')?.dataset.for;
 const asked: Partial<Record<Sheet, Promise<void>>> = {};
 const worn = new Set<Sheet>();
-// (a good's own have all of its group buy's page's)
-const dressed = (name: AppPage): boolean => own === undefined || own === name || (own === "good" && name === "offer") || worn.has("other") || (!RARE.includes(name) && (own === "" || worn.has("usual")));
+/** The pages each has the styles of besides its own: what it's made with. */
+const WITH: Partial<Record<string, readonly AppPage[]>> = { good: ["offer"], checkout: ["offer"], party: ["offer", "checkout"] };
+const dressed = (name: AppPage): boolean => own === undefined || own === name || WITH[own]?.includes(name) || worn.has("other") || (!RARE.includes(name) && (own === "" || worn.has("usual")));
 function wear(name: AppPage | "usual"): Promise<void> {
   const sheet: Sheet = RARE.includes(name) || asked.other || RARE.includes(own ?? "") ? "other" : "usual";
   return (asked[sheet] ??= new Promise<void>((done, fail) => {
@@ -59,7 +61,7 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
       const here = ready();
       return here
         ? Promise.resolve(here)
-        : (coming ??= Promise.all([load(), dressed(name) || wear(name)]).then(
+        : (coming ??= Promise.all([fetched(load), dressed(name) || wear(name)]).then(
             () => script(name)!,
             (e) => {
               coming = null;
@@ -102,6 +104,7 @@ export const { pages: homePages, Lazy: LazyHome } = apart("home", () => import("
 export const { pages: shopsPages, Lazy: LazyShops } = apart("shops", () => import("./Shops"));
 export const { pages: shopPages, Lazy: LazyShop } = apart("shop", () => import("./Shop"));
 export const { pages: offerPages, Lazy: LazyOffer } = apart("offer", () => import("./Offer"));
+export const { pages: checkoutPages } = apart("checkout", () => import("./Checkout"));
 export const { pages: goodPages, Lazy: LazyGood } = apart("good", () => import("./GoodPage"));
 export const { pages: orderPages, Lazy: LazyOrder } = apart("order", () => import("./Order"));
 export const { pages: mePages, Lazy: LazyMe } = apart("me", () => import("./Me"));
@@ -113,7 +116,7 @@ export const { pages: tablePages, Lazy: LazyTable } = apart("table", () => impor
 export const { pages: presentPages, Lazy: LazyPresent } = apart("present", () => import("./Present"));
 export const { pages: partyPages, Lazy: LazyParty } = apart("party", () => import("./Party"));
 
-const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shops: shopsPages, shop: shopPages, offer: offerPages, good: goodPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages, present: presentPages, party: partyPages };
+const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shops: shopsPages, shop: shopPages, offer: offerPages, checkout: checkoutPages, good: goodPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages, present: presentPages, party: partyPages };
 export const pagesOf = (name: AppPage): Pages<unknown> => PAGES[name];
 
 /** Which pages' scripts and styles are here, said to the server (src/engine/has.ts): it has those hold their first frame. The usual ones need the styles they share. */
@@ -126,7 +129,7 @@ function tell(): void {
 export function restOfPages(then: () => void = () => {}): void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
   if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
-  const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), offerPages, goodPages, shopPages, homePages, shopsPages, orderPages, mePages];
+  const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), ...(own === "shop" || own === "offer" || own === "good" ? [checkoutPages] : []), offerPages, goodPages, shopPages, checkoutPages, homePages, shopsPages, orderPages, mePages];
   const next = () => {
     const one = rest.shift();
     tell();

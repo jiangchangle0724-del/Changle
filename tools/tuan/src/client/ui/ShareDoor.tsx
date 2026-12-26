@@ -3,6 +3,7 @@
 // the page has nothing else to do.
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { fetched } from "../again";
 import { t } from "../i18n";
 import { IconShare, Toast } from "./common";
 import type { FlyerParts } from "./flyer";
@@ -10,7 +11,7 @@ import { onBody } from "./onbody";
 import type { SheetProps } from "./ShareSheet";
 import { useSoon } from "./soon";
 
-const fetchParts = () => Promise.all([import("./ShareSheet"), import("./flyers"), import("./flyer")]);
+const fetchParts = () => Promise.all([fetched(() => import("./ShareSheet")), fetched(() => import("./flyers")), fetched(() => import("./flyer"))]);
 type Parts = Awaited<ReturnType<typeof fetchParts>>;
 
 /** `class` and `children`: another button than the round one at a page's top (an order's invitation, Order.tsx). */

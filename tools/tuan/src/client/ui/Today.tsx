@@ -12,6 +12,7 @@ import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
 import { booksFirst } from "../../engine/shop";
 import { vancouverDay } from "../../engine/time";
+import { fetched } from "../again";
 import { clockSpan, clockText, dayText, type Key, slotDayWords, t } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { AwayBar } from "./AwayBar";
@@ -230,7 +231,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
 function Promoted({ slug }: { slug: string }) {
   const [part, setPart] = useState<typeof import("./PromoNews") | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => void import("./PromoNews").then(setPart, () => undefined), 600);
+    const timer = setTimeout(() => void fetched(() => import("./PromoNews")).then(setPart, () => undefined), 600);
     return () => clearTimeout(timer);
   }, []);
   return part && <part.PromoNews slug={slug} />;
@@ -239,7 +240,7 @@ function Promoted({ slug }: { slug: string }) {
 /** 帮人开店 (T122): over a shop that waits to be taken, for the site's owner alone, so its script comes only here. */
 function Given(props: Parameters<typeof import("./Give").GiveCard>[0]) {
   const [part, setPart] = useState<typeof import("./Give") | null>(null);
-  useEffect(() => void import("./Give").then(setPart, () => props.say(t("netDown"))), []);
+  useEffect(() => void fetched(() => import("./Give")).then(setPart, () => props.say(t("netDown"))), []);
   return part && <part.GiveCard {...props} />;
 }
 

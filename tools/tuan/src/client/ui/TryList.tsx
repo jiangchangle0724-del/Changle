@@ -2,12 +2,13 @@
 // before any sign-up: its goods as buyers would see them, when it closes, where it's picked up. The same rules as in the
 // merchant's own pages (src/engine/paste.ts, terms.ts), on this phone; nothing is sent. Comes when the box is touched
 // (Sell.tsx), so the page itself stays as light as it was.
-import { useMemo } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { areas } from "../../engine/areas";
-import { asItem, listName, readList, type PastedGood } from "../../engine/paste";
+import { asItem, listName, readList, unmarked, type PastedGood } from "../../engine/paste";
 import { termsOf } from "../../engine/terms";
 import { getLang, packPrice, t, whenText } from "../i18n";
 import { IconPlus, money, priceText } from "./common";
+import { glance } from "./photos";
 import { firstOf, signOf } from "./standin";
 
 /** So many are shown; the rest are counted. */
@@ -19,12 +20,13 @@ export function tried(text: string): number {
   return new Set(readList(text).goods.map((good) => good.name)).size;
 }
 
-export function TryList({ text }: { text: string }) {
+/** `pictures`: those of the file the text is from (T191), by number from 1. */
+export function TryList({ text, pictures }: { text: string; pictures: readonly Blob[] }) {
   const { goods, name, notes } = useMemo(() => {
     const read = readList(text);
     const byName = new Map<string, PastedGood[]>();
     for (const good of read.goods) byName.set(good.name, [...(byName.get(good.name) ?? []), good]);
-    const { closesAt, points, delivery } = termsOf(text, Date.now());
+    const { closesAt, points, delivery } = termsOf(unmarked(text), Date.now());
     const free = delivery.find((one) => one.freeFrom);
     const notes = [
       closesAt === null ? "" : t("sellTryCloses", { when: whenText(closesAt) }),
@@ -34,6 +36,14 @@ export function TryList({ text }: { text: string }) {
     return { goods: [...byName.values()], name: listName(text) || t("sellTryName"), notes: [...new Set(notes)] };
   }, [text]);
   const rest = goods.length - SHOWN;
+  /** the first ones' own, small */
+  const [seen, setSeen] = useState<readonly (string | null)[]>([]);
+  useEffect(() => {
+    let here = true;
+    const own = goods.slice(0, SHOWN).map((options) => pictures[(options.find((one) => one.picture)?.picture ?? 0) - 1]);
+    void Promise.all(own.map((one) => (one ? glance(one) : null))).then((all) => here && setSeen(all));
+    return () => void (here = false);
+  }, [goods, pictures]);
   return (
     <div class="try-shop" role="img" aria-label={t("sellTryAlt", { name, n: goods.length })}>
       <div class="try-top" aria-hidden="true">
@@ -55,7 +65,7 @@ export function TryList({ text }: { text: string }) {
             return (
               <div key={options[0].name} class="try-good" data-tint={at % 6} style={{ "--at": at }}>
                 <span class="try-pic">
-                  {signOf(options[0].name)}
+                  {seen[at] ? <img src={seen[at]} alt="" /> : signOf(options[0].name)}
                   <span class="try-plus">
                     <IconPlus size={16} />
                   </span>

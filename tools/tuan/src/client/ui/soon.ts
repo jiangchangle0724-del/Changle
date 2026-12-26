@@ -2,6 +2,7 @@
 // the phone has nothing else to do, once its button is there, so a tap opens it at once. A tap that comes first shows on
 // the button that it's on its way (aria-busy), rather than nothing at all.
 import { useEffect, useState } from "preact/hooks";
+import { fetched } from "../again";
 
 /** `likely`: its button is on the page, and worth being ready for. */
 export function useSoon<T>(fetch: () => Promise<T>, likely: boolean): { coming: boolean; get: (then: (part: T) => void, fail: () => void) => void } {
@@ -20,7 +21,7 @@ export function useSoon<T>(fetch: () => Promise<T>, likely: boolean): { coming: 
         clearTimeout(late);
         setComing(false);
       };
-      fetch().then(
+      fetched(fetch).then(
         (part) => {
           done();
           then(part);

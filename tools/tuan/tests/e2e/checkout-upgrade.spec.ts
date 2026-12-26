@@ -12,6 +12,15 @@ const buyer = { name: "Test Fern", phone: "6045550164" };
 const headers = as(SESSION.leader);
 const cart = (page: Page, id: string) => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "{}"), "tuan.cart." + id);
 
+/** What it took to draw the page: the scripts of the others come once the phone has nothing else to do. Pictures aren't counted. */
+const weighs = (page: Page) =>
+  page.evaluate(() => {
+    const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    // (not the pictures; nor the letters of the numbers, which on one run are asked for just before the page says it's loaded and on the next just after)
+    const files = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(e => e.startTime < visit.loadEventStart && !/\/tuan\/(?:img|assets\/fonts)\//.test(e.name));
+    return [visit, ...files].reduce((sum, e) => sum + e.transferSize, 0);
+  });
+
 async function seed(page: Page, id: string, item: string, remembered = false) {
   await page.addInitScript(({ id, item, me }) => {
     if (sessionStorage.getItem("seeded")) return;
@@ -197,15 +206,16 @@ test("11 · cold checkout and refresh skip the catalog, including its pictures a
   await expect(page.locator("form .sums-total")).toContainText("$22.50");
   await page.waitForLoadState("networkidle");
   // (what it takes to draw it: the other pages' scripts come after that, once the phone has nothing else to do)
-  const bytes = await page.evaluate(() => {
-    const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    const files = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(e => e.startTime < visit.loadEventStart);
-    return [visit, ...files].reduce((sum, e) => sum + e.transferSize, 0);
-  });
+  const bytes = await weighs(page);
   if (browserName === "chromium") {
     console.log("Direct checkout transfer (bytes)", bytes);
     expect(bytes).toBeGreaterThan(0);
-    expect(bytes).toBeLessThan(140 * 1024);
+  }
+  // (bound on GitHub alone: another machine's wrangler sends the same files larger)
+  if (browserName === "chromium" && process.env.GITHUB_ACTIONS) {
+    // (146, not 140, since checkout is a script beside the goods' own, T189: nobody opens it on a phone that has neither,
+    // and what everybody opens from a link, the goods, got ten lighter. Its own bound is below.)
+    expect(bytes).toBeLessThan(146 * 1024);
   }
   expect(pictures).toEqual([]);
   await expect(page.locator("html")).not.toHaveAttribute("data-catalog", "mounted");
@@ -274,4 +284,37 @@ test("11 · waiting, empty, browse, Buy now, then edit the placed order", async 
   await page.locator('form [type="submit"]').click();
   await expect(page).toHaveURL(receipt);
   expect((await sheets(request, id)).orders).toHaveLength(1);
+});
+
+test("12 · a group buy comes without its checkout, which is there once the cart has something; with no network for it, it can be asked for again", async ({ page, request, browserName }) => {
+  const { url } = await start(request);
+  // (a phone that saves data isn't sent the other pages ahead)
+  await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+  const scripts: string[] = [];
+  page.on("request", (req) => req.resourceType() === "script" && scripts.push(req.url()));
+  await page.goto(url);
+  await page.waitForLoadState("networkidle");
+  const bytes = await weighs(page);
+  if (browserName === "chromium") {
+    console.log("Group buy transfer (bytes)", bytes);
+    expect(bytes).toBeGreaterThan(0);
+    if (process.env.GITHUB_ACTIONS) expect(bytes).toBeLessThan(134 * 1024);
+  }
+  const first = scripts.length;
+  const script = /\/tuan\/assets\/[^/]+\.js/;
+  const failed = new Set<string>();
+  await page.route(script, (route) => {
+    failed.add(route.request().url());
+    return route.abort();
+  });
+  await page.getByRole("button", { name: /^加一份 五常大米/ }).click();
+  await expect.poll(() => scripts.length).toBeGreaterThan(first);
+  await page.locator(".dock").getByRole("button", { name: "去结算" }).click();
+  await expect(page.locator(".bar-brand")).toHaveText("确认订单");
+  await expect(page.getByText("连不上，看看网络再试一次")).toBeVisible();
+  await page.unroute(script);
+  // (most browsers go on saying no to an address that failed, network or none, and ask nobody: so this one does. Safari asks again)
+  if (browserName === "chromium") await page.route((url) => failed.has(url.href), (route) => route.abort());
+  await page.getByRole("button", { name: "再试一次" }).click();
+  await expect(page.locator("form .sums-total")).toContainText("$38.00");
 });

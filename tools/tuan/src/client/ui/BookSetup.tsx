@@ -10,6 +10,7 @@ import { BASE } from "../../base";
 import { BILL_LEASTS, BILL_STEPS, charged, fitLabels, RATES_MAX, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingRate, type BookingUnit, type PlanError } from "../../engine/booking";
 import { vancouverDay } from "../../engine/time";
 import type { ShopKind } from "../../engine/types";
+import { fetched } from "../again";
 import { ApiFail, getShop } from "../api";
 import { getBookSetup, saveBookSetup } from "../api-book";
 import { cents, centsText } from "../cents";
@@ -608,7 +609,7 @@ function DoorSign({ slug, name, plan, onClose }: { slug: string; name: string; p
       name={name}
       onClose={onClose}
       draw={async () => {
-        const [{ drawSign }, { shop }] = await Promise.all([import("./poster"), getShop(slug)]);
+        const [{ drawSign }, { shop }] = await Promise.all([fetched(() => import("./poster")), getShop(slug)]);
         return drawSign({
           name,
           logo: shop.look.logo,

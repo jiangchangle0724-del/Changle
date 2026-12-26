@@ -14,6 +14,7 @@ import { areaOf } from "../../engine/area-of";
 import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
 import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
+import { fetched } from "../again";
 import { cents, centsText } from "../cents";
 import { listWaits } from "../list";
 import { replaceAddress } from "../nav";
@@ -854,7 +855,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
     setJoining(true);
     setJoinFailed(null);
     try {
-      const made = await (await import("./mosaic")).sendMosaic(slug, inside);
+      const made = await (await fetched(() => import("./mosaic"))).sendMosaic(slug, inside);
       setJoined(made);
       setPhoto(made);
     } catch (e) {

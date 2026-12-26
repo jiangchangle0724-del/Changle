@@ -2,7 +2,7 @@
 // the ways people write them: numbers with a $ or 刀 or nothing, a price on the line below, sizes, price before and now,
 // headings, a spreadsheet's rows, and what isn't goods (how to pay, where to pick up, other people's orders).
 import { describe, expect, it } from "vitest";
-import { asItem, readList, type PastedGood } from "../src/engine/paste";
+import { asItem, listName, readList, type PastedGood } from "../src/engine/paste";
 import { ITEMS_MAX, readOffer } from "../src/engine/offer";
 import { offerDoc } from "./sample";
 
@@ -361,9 +361,117 @@ describe("words read off a picture", () => {
   });
 });
 
-it("rows copied from a spreadsheet, with headings and without", () => {
-  expect(goods("品名\t规格\t价格\t库存\t说明\n水饺\t50个/袋\t22\t30\t冷冻\n扣肉\t1份\t$18.50\t12\t\n合计\t\t\t\t")).toEqual(["水饺 | $22 /bag · 50 个 {30} «冷冻»", "扣肉 | $18.5 /portion {12}"]);
-  expect(goods("水饺\t22\n扣肉\t18\n鸡汤\t14")).toEqual(["水饺 | $22", "扣肉 | $18", "鸡汤 | $14"]);
+/** Rows as a spreadsheet copies them, written here with bars for the tabs. */
+const rows = (text: string): string => text.replace(/ ?\| ?/g, "\t");
+describe("rows copied from a spreadsheet, or out of a file", () => {
+  const read = (text: string) => {
+    const { goods: list, title, left, unused } = readList(rows(text));
+    return { goods: list.map(said), title, left, unused };
+  };
+  it("with headings and without", () => {
+    expect(goods("品名\t规格\t价格\t库存\t说明\n水饺\t50个/袋\t22\t30\t冷冻\n扣肉\t1份\t$18.50\t12\t\n合计\t\t\t\t")).toEqual(["水饺 | $22 /bag · 50 个 {30} «冷冻»", "扣肉 | $18.5 /portion {12}"]);
+    expect(goods("水饺\t22\n扣肉\t18\n鸡汤\t14")).toEqual(["水饺 | $22", "扣肉 | $18", "鸡汤 | $14"]);
+    // (what the other columns say isn't lost for want of a heading; a column that counts 1, 2, 3 is no price)
+    expect(goods(rows("1 | 水饺 | 50个/袋 | 22 | 冷冻\n2 | 扣肉 | 1份 | 18 | 需提前一天\n3 | 鸡汤 | 1L | 14 |"))).toEqual(["水饺 | $22 /bag · 50 个 «冷冻»", "扣肉 | $18 /portion «需提前一天»", "鸡汤 | $14 · 1 L"]);
+    expect(goods(rows("品名 | 规格 |\n水饺 | 50个/袋 | 22\n扣肉 | 1份 | 18"))).toEqual(["水饺 | $22 /bag · 50 个", "扣肉 | $18 /portion"]);
+  });
+
+  it("titles over it, a number for each, and what it costs the shop: that's never a price, and it's said that it was left out", () => {
+    expect(read("阿梅的家常菜 价目表\n更新日期 | 2026-12-20\n微信 amei-kitchen\n编号 | 品名 | 规格 | 进价 | 售价 | 库存 | 备注\n101 | 水饺 | 50个/袋 | 11.5 | $22 | 30 | 冷冻装\n102 | 五花肉 |  | 5.2 | $8.99/磅 |  | 去皮\n103 | 虾 |  | 9 | 时价 |  |")).toEqual({
+      goods: ["水饺 | $22 /bag · 50 个 {30} «冷冻装»", "五花肉 | $8.99 /lb «去皮»"],
+      title: "阿梅的家常菜 价目表",
+      left: ["更新日期 2026-12-20", "微信 amei-kitchen", "虾 时价"],
+      unused: ["进价"],
+    });
+    // (what the shop it would be is called: whose list it is)
+    for (const [over, name] of [["阿梅的家常菜 价目表", "阿梅的家常菜"], ["阿婆私房菜 周末菜单", "阿婆私房菜"], ["老王海鲜报价单", "老王海鲜"], ["周末菜单", "周末菜单"], ["Granny's Kitchen menu", "Granny's Kitchen"], ["Weekend menu", "Weekend menu"]])
+      expect(listName(rows(`${over}\n品名 | 价格\n水饺 | 22\n扣肉 | 18`))).toBe(name);
+    expect(read("品名 | 批发价 | 零售价\n五花肉 | 6 | 8.99\n牛腩 | 9 | 12.99")).toMatchObject({ goods: ["五花肉 | $8.99", "牛腩 | $12.99"], unused: ["批发价"] });
+    // (where it's all there is, it's the price)
+    expect(goods(rows("Item | Cost\nSourdough | 9\nBagel | 2.5"))).toEqual(["Sourdough | $9", "Bagel | $2.5"]);
+  });
+
+  it("the parts of a list: a line across it, a kind said once for the rows under it, over the names, or on each", () => {
+    expect(read("品名 | 价格 | 备注\n牛肉类\n牛腩 | 12.99 | 切块\n牛腱 | 13.99\n猪肉类\n五花肉 | 8.99\n满60免运费")).toMatchObject({ goods: ["[牛肉类] 牛腩 | $12.99 «切块»", "[牛肉类] 牛腱 | $13.99", "[猪肉类] 五花肉 | $8.99"], left: ["满60免运费"] });
+    expect(goods(rows("分类 | 菜名 | 价格\n热菜 | 红烧肉 | 18\n | 糖醋排骨 | 16\n凉菜 | 拍黄瓜 | 8\n | 皮蛋豆腐 | 9"))).toEqual(["[热菜] 红烧肉 | $18", "[热菜] 糖醋排骨 | $16", "[凉菜] 拍黄瓜 | $8", "[凉菜] 皮蛋豆腐 | $9"]);
+    expect(goods(rows("热菜 | 价格\n红烧肉 | 18\n糖醋排骨 | 16\n凉菜 | 价格\n拍黄瓜 | 8"))).toEqual(["[热菜] 红烧肉 | $18", "[热菜] 糖醋排骨 | $16", "[凉菜] 拍黄瓜 | $8"]);
+    // (one said on its own rows, and blank where there's none: blank it stays)
+    expect(goods(rows("Category | Item | Price\nBread | Rye | 9\nBread | Bagel | 2\n | Gift card | 25\nCakes | Tart | 7"))).toEqual(["[Bread] Rye | $9", "[Bread] Bagel | $2", "Gift card | $25", "[Cakes] Tart | $7"]);
+    // two sheets, each under its name (src/engine/table-file.ts); one part alone is no part
+    expect(read("== 猪肉 ==\n品名 | 价格\n五花肉 | 8.99\n== 牛肉 ==\n品名 | 价格\n牛腩 | 12.99")).toMatchObject({ goods: ["[猪肉] 五花肉 | $8.99", "[牛肉] 牛腩 | $12.99"], title: "" });
+    expect(read("点心\n虾饺 | 9\n烧卖 | 8\n凤爪 | 7")).toMatchObject({ goods: ["虾饺 | $9", "烧卖 | $8", "凤爪 | $7"], title: "点心" });
+  });
+
+  it("sizes: a column of prices for each, over two rows of headings, or in the cells", () => {
+    expect(goods(rows("饮品 | 中杯 | 大杯\n珍珠奶茶 | 5.5 | 6.5\n柠檬茶 | 4.5 | "))).toEqual(["珍珠奶茶 <中杯> | $5.5", "珍珠奶茶 <大杯> | $6.5", "柠檬茶 <中杯> | $4.5"]);
+    expect(goods(rows("Item | Price (small) | Price (large)\nLatte | 4.5 | 5.5"))).toEqual(["Latte <small> | $4.5", "Latte <large> | $5.5"]);
+    expect(goods(rows("菜名 | 价格 |  | 备注\n | 小 | 大 |\n酸辣汤 | 6 | 9 | 微辣"))).toEqual(["酸辣汤 <小> | $6 «微辣»", "酸辣汤 <大> | $9 «微辣»"]);
+    expect(goods(rows("品名 | 规格 | 价格\n巴斯克 | 6寸/8寸 | 45/65\n曲奇 | 盒 | 18"))).toEqual(["巴斯克 <6寸> | $45", "巴斯克 <8寸> | $65", "曲奇 | $18 /box"]);
+    // (the name once, and its other size under it)
+    expect(goods(rows("品名 | 规格 | 价格\n泡菜 | 500g | 9\n | 1kg | 16\n萝卜 | 500g | 7"))).toEqual(["泡菜 <500 g> | $9", "泡菜 <1 kg> | $16", "萝卜 | $7 · 500 g"]);
+    expect(goods(rows("品名 | 口味 | 价格\n雪媚娘 | 草莓、芒果 | 6\n蛋挞 | 原味 | 3"))).toEqual(["雪媚娘 <草莓> | $6", "雪媚娘 <芒果> | $6", "蛋挞 <原味> | $3"]);
+  });
+
+  it("two lists side by side, as menus are printed", () => {
+    expect(goods(rows("菜名 | 价格 |  | 菜名 | 价格\n红烧肉 | 18 |  | 拍黄瓜 | 8\n糖醋排骨 | 16 |  | 皮蛋豆腐 | 9\n鱼香肉丝 | 15"))).toEqual(["红烧肉 | $18", "糖醋排骨 | $16", "鱼香肉丝 | $15", "拍黄瓜 | $8", "皮蛋豆腐 | $9"]);
+    expect(goods(rows("Drinks | Price | Mains | Price\nLatte | 4.5 | Burger | 14\nTea | 3 | Pasta | 16"))).toEqual(["[Drinks] Latte | $4.5", "[Drinks] Tea | $3", "[Mains] Burger | $14", "[Mains] Pasta | $16"]);
+    expect(goods(rows("红烧肉 | 18 | 拍黄瓜 | 8\n糖醋排骨 | 16 | 皮蛋豆腐 | 9"))).toEqual(["红烧肉 | $18", "糖醋排骨 | $16", "拍黄瓜 | $8", "皮蛋豆腐 | $9"]);
+  });
+
+  it("prices as people write them, and what they're for", () => {
+    expect(read("品名 | 价格\n蛋糕 | 6寸$36 8寸$48\n水饺 | 每袋$22\n扣肉 | 原价20 现价16\n粽子 | 5/个\n三文鱼 | $12.99 lb\n包子 | 2个 $5\n定制蛋糕 | 68-120\n蟹 | 缺货")).toMatchObject({
+      goods: ["蛋糕 <6寸> | $36", "蛋糕 <8寸> | $48", "水饺 | $22 /bag", "扣肉 | $16 (was 20)", "粽子 | $5 /each", "三文鱼 | $12.99 /lb", "包子 | $5 /portion · 2 个", "定制蛋糕 | $68 «$68–120»"],
+      left: ["蟹 缺货"],
+    });
+    expect(goods(rows("品名 | 单价（元/磅） | 状态 | 过敏原 | 产地\n虾 | 18.99 | 有货 | 虾 | 越南\n牛腩 | 12.99 | 售罄 |  |"))).toEqual(["虾 | $18.99 /lb {虾} «产地：越南»", "牛腩 | $12.99 /lb {out}"]);
+    expect(goods(rows("商品 | 原价 | 团购价 | 限购 | 备注\n车厘子 | 45 | 38 | 2 |\n榴莲 | 60 | 60 |  | 第二件半价"))).toEqual(["车厘子 | $38 (was 45) {≤2}", "榴莲 | $60 {2:50}"]);
+    expect(goods(rows("品名 | 单位 | 单价\n大米 | 袋(15kg) | 28\n酱油 | 瓶 | 5.5\n鸡蛋 | 30个/盘 | 9"))).toEqual(["大米 | $28 /bag · 15 kg", "酱油 | $5.5 /each", "鸡蛋 | $9 /portion · 30 个"]);
+    // (a total and what bringing it costs are no goods)
+    expect(read("品名 | 数量 | 价格\n水饺 | 50个 | 22\n包子 | 6个 | 12\n合计 |  | 34\n送货费 |  | 5")).toMatchObject({ goods: ["水饺 | $22 /portion · 50 个", "包子 | $12 /portion · 6 个"], left: ["合计 34", "送货费 5"] });
+  });
+
+  it("a cell of prices with a number in it and no price is left out, and the rest is read", () => {
+    expect(read("品名 | 价格\n水饺 | 22\n扣肉 | 见2楼\n鸡汤 | 14\n虾 | 3-5天到货")).toMatchObject({ goods: ["水饺 | $22", "鸡汤 | $14"], left: ["扣肉 见2楼", "虾 3-5天到货"] });
+    expect(read("Item | Price\nBagel | 2.5\nRye | back Jan 5\nTart | 604-555-0100\nPie | small 4 large 7").goods).toEqual(["Bagel | $2.5", "Pie <small> | $4", "Pie <large> | $7"]);
+  });
+
+  it("names: in two languages, or behind a code", () => {
+    expect(goods(rows("中文名 | 英文名 | 价格\n葱油饼 | Scallion pancake | 10\n水饺 | Pork dumplings | 22"))).toEqual(["葱油饼 Scallion pancake | $10", "水饺 Pork dumplings | $22"]);
+    expect(goods(rows("Item | Description | Price\nA101 | Pork dumplings | 22\nA102 | Scallion pancake | 10"))).toEqual(["Pork dumplings | $22", "Scallion pancake | $10"]);
+  });
+
+  it("who ordered what is a list of people: nobody's name becomes a good", () => {
+    expect(read("姓名 | 商品 | 数量 | 金额\n小美 | 水饺 | 2 | 44\nLinda | 扣肉 | 1 | 18").goods).toEqual([]);
+    expect(read("Customer | Item | Price\nLinda | Dumplings | 22\nMay | Pork | 18").goods).toEqual([]);
+    expect(read("姓名 | 电话\n小美 | 604-555-0100\nLinda | 604-555-0101").goods).toEqual([]);
+  });
+
+  it("the files Shopify, Square and WooCommerce write", () => {
+    const shopify = `Handle | Title | Body (HTML) | Vendor | Product Category | Type | Tags | Published | Option1 Name | Option1 Value | Variant SKU | Variant Grams | Variant Inventory Qty | Variant Price | Variant Compare At Price | Image Src | Cost per item
+hot-sauce | Hot sauce | Made in small batches | Amei | Food, Beverages & Tobacco > Food Items | Sauces | spicy | true | Size | Small | HS1 | 200 | 12 | 8.00 | 10.00 | https://shop.example/1.jpg | 3
+hot-sauce |  |  |  |  |  |  |  |  | Large | HS2 | 400 | 5 | 14.00 |  |  | 5
+hot-sauce |  |  |  |  |  |  |  |  |  |  |  |  |  |  | https://shop.example/2.jpg |
+kimchi | Kimchi | Napa cabbage | Amei | Food, Beverages & Tobacco > Food Items > Pickled | | | true | Title | Default Title | K1 | 500 | 20 | 9.00 |  |  | 4`;
+    expect(read(shopify)).toEqual({ goods: ["[Sauces] Hot sauce <Small> | $8 (was 10) {12} «Made in small batches»", "[Sauces] Hot sauce <Large> | $14 {5}", "[Pickled] Kimchi | $9 {20} «Napa cabbage»"], title: "", left: [], unused: ["Cost per item"] });
+    const square = `Token | Item Name | Variation Name | SKU | Description | Category | Item Type | Weight (kg) | Price | Archived | Current Quantity Kitchen | Stock Alert Count Kitchen | Tax - GST (5%)
+X1 | Red bean bun | Regular | 001 | Baked daily | Buns | Prepared food and beverage | 0.2 | 3.50 | N | 24 |  | Y
+X2 | Milk tea | Medium | 002 |  | Drinks | Prepared food and beverage |  | 5.50 | N |  |  | Y
+X3 | Milk tea | Large | 003 |  | Drinks | Prepared food and beverage |  | 6.50 | N |  |  | Y
+X4 | Party tray | Regular | 004 |  |  | Prepared food and beverage |  | Variable | N |  |  | Y`;
+    expect(read(square)).toMatchObject({ goods: ["[Buns] Red bean bun | $3.5 {24} «Baked daily»", "[Drinks] Milk tea <Medium> | $5.5", "[Drinks] Milk tea <Large> | $6.5"], left: ["Party tray Regular Variable"] });
+    const woo = `ID | Type | SKU | Name | Published | Visibility in catalog | Short description | Date sale price starts | Tax status | In stock? | Stock | Weight (kg) | Sale price | Regular price | Categories | Attribute 1 name | Attribute 1 value(s)
+1 | simple | A | Candle | 1 | visible | Soy wax |  | taxable | 1 | 8 | 0.3 | 15 | 20 | Home > Candles | |
+2 | variable | H | Hoodie | 1 | visible |  |  | taxable | 1 |  |  |  |  | Clothing | Colour | Blue, Red
+3 | variation | H1 | Hoodie - Blue | 1 | visible |  |  | taxable | 1 |  |  |  | 45 |  | Colour | Blue
+4 | variation | H2 | Hoodie - Red | 1 | visible |  |  | taxable | 0 |  |  |  | 45 |  | Colour | Red`;
+    expect(read(woo)).toMatchObject({ goods: ["[Candles] Candle | $15 (was 20) {8} «Soy wax»", "[Clothing] Hoodie <Blue> | $45", "[Clothing] Hoodie <Red> | $45 {out}"], left: [] });
+  });
+
+  it("more than a shop holds: the rest are named, not lost without a word", () => {
+    const long = readList(rows(`品名 | 价格\n${Array.from({ length: ITEMS_MAX + 3 }, (_, n) => `好物${n + 1}号 | ${n + 5}`).join("\n")}`));
+    expect(long.goods).toHaveLength(ITEMS_MAX);
+    expect(long.left).toEqual([1, 2, 3].map((n) => `好物${ITEMS_MAX + n}号`));
+  });
 });
 
 it("every good it reads can be saved", () => {

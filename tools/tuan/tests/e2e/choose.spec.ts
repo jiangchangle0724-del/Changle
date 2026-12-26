@@ -112,7 +112,7 @@ test("where the sheet can't be fetched, the good's own page asks", async ({ brow
   await page.goto(`/tuan/s/${slug}`);
   await page.locator("a.good").first().click();
   await expect(page.locator(".detail-name")).toContainText(`香皂 ${w}`);
-  await page.route("**/tuan/assets/*.js", (route) => route.abort());
+  await page.route(/\/tuan\/assets\/[^/]+\.js/, (route) => route.abort());
   await page.goBack();
   await tile(page, `香皂 ${w}`).getByRole("button", { name: `选规格：香皂 ${w}` }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/t/${id}/`));

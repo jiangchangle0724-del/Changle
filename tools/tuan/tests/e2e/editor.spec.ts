@@ -1353,6 +1353,8 @@ test("满减 and codes: the merchant sets them in the editor; buyers see the 满
   await buyer.goto(`/tuan/t/${id}`);
   await expect(buyer.locator(".hero .perk-deal strong")).toHaveText("满 $50 减 $5");
   await buyer.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  // (on the bar as well, while the goods are being picked)
+  await expect(buyer.locator(".dock-goal")).toHaveText("再买 $12 减 $5");
   await buyer.locator(".dock-cart").click();
   await expect(buyer.locator(".sheet .save-nudge")).toHaveText("再买 $12.00 减 $5.00");
   // 凑单: the goods that fill it, the nearest above first; one tap and it's in

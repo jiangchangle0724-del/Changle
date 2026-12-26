@@ -3,6 +3,7 @@
 // this phone; until it's here, and if it doesn't come, a text is compared as it's written.
 import { useEffect, useState } from "preact/hooks";
 import { asCompared } from "../engine/text";
+import { fetched } from "./again";
 
 let table: typeof import("../engine/alike") | null = null;
 let coming: Promise<void> | null = null;
@@ -23,7 +24,7 @@ export function useAlike(typed: string): boolean {
   useEffect(() => {
     if (!wanted) return;
     let current = true;
-    coming ??= import("../engine/alike").then((it) => void (table = it), () => void (coming = null));
+    coming ??= fetched(() => import("../engine/alike")).then((it) => void (table = it), () => void (coming = null));
     void coming.then(() => current && table && setHere(true));
     return () => {
       current = false;

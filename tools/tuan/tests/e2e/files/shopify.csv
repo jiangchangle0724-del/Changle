@@ -1,0 +1,6 @@
+Handle,Title,Body (HTML),Vendor,Product Category,Type,Tags,Published,Option1 Name,Option1 Value,Option2 Name,Option2 Value,Variant SKU,Variant Grams,Variant Inventory Tracker,Variant Inventory Qty,Variant Inventory Policy,Variant Fulfillment Service,Variant Price,Variant Compare At Price,Variant Requires Shipping,Variant Taxable,Variant Barcode,Image Src,Image Position,Image Alt Text,Gift Card,SEO Title,SEO Description,Variant Image,Variant Weight Unit,Variant Tax Code,Cost per item,Included / Canada,Price / International,Compare At Price / International,Status
+chili-oil,Chili oil,"<p>Made in <strong>small</strong> batches.</p>
+<ul><li>Not too hot</li></ul>",Amei,"Food, Beverages & Tobacco > Food Items > Condiments & Sauces",,"hot, sauce",true,Size,250 ml,,,C1,300,shopify,12,,,9.00,11.00,,,,https://cdn.example/1.jpg,1,,,,,,,,3.10,true,,,active
+chili-oil,,,,,,,,,500 ml,,,C2,600,shopify,0,,,16.00,,,,,,,,,,,,,,5.00,,,,
+chili-oil,,,,,,,,,,,,,,,,,,,,,,,https://cdn.example/2.jpg,2,,,,,,,,,,,,
+gift-box,Gift box,<p>Four jars &amp; a card</p>,Amei,,Gifts,,true,Title,Default Title,,,G1,0,,0,,,48.00,,,,,,,,,,,,,,20,,,,active

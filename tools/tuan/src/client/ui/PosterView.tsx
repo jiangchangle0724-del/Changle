@@ -3,6 +3,7 @@
 // to be printed or posted. Only the merchant's pages load this.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Color } from "../../engine/look";
+import { fetched } from "../again";
 import { photoUrl } from "../api";
 import { inWeChat, t } from "../i18n";
 import { saveFile } from "../save";
@@ -19,7 +20,7 @@ export interface PosterGood {
   parts: () => FlyerParts;
 }
 /** What's on it, drawn (flyer.ts comes with the first one). */
-export const flyerOf = async (parts: FlyerParts): Promise<Blob> => (await import("./flyer")).drawFlyer(parts);
+export const flyerOf = async (parts: FlyerParts): Promise<Blob> => (await fetched(() => import("./flyer"))).drawFlyer(parts);
 
 export function PosterView({ name, draw, onClose, title = t("posterTitle"), color = "amber", goods = [] }: { name: string; draw: () => Promise<Blob>; onClose: () => void; title?: string; /** its shop's */ color?: Color; /** what else it can be of */ goods?: PosterGood[] }) {
   useLang();
@@ -120,7 +121,7 @@ export function PrintPages({ name, pages, printed, size, paper, draw }: { name: 
     setFailed(false);
     setDrawing(0);
     try {
-      const { pdfOf } = await import("../pdf");
+      const { pdfOf } = await fetched(() => import("../pdf"));
       const drawn: Uint8Array<ArrayBuffer>[] = [];
       for (let n = 0; n < pages; n++) {
         setDrawing(n);

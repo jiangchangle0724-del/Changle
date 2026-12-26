@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyHome, OwnerTask, OwnerTasks, PermitCheck } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
+import { fetched } from "../again";
 import { ApiFail, checkPermit, getMissingMedium, getOwnerTasks, getPermitChecks, photoUrl, saveShop, sendMedium } from "../api";
 import { startOnce } from "./Editor";
 import { SHOP_KINDS } from "../../engine/types";
@@ -221,7 +222,7 @@ function MediumFill() {
     };
   }, []);
   async function fill() {
-    const { mediumOf } = await import("./photos");
+    const { mediumOf } = await fetched(() => import("./photos"));
     // (a picture that won't go is tried once a run: the list asks for it again, and it's skipped)
     const failed = new Set<string>();
     let batch = await getMissingMedium().catch(() => null);

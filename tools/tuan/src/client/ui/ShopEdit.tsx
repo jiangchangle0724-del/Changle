@@ -20,6 +20,7 @@ import { giveLink } from "../../engine/give";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
 import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, given, wasEmail, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
+import { fetched } from "../again";
 import { ApiFail, dropDraft, getHelpers, getMy, getMyShop, moveHelper, photoUrl, savedDraft, saveDraft, saveMyShop } from "../api";
 import { cents, centsText } from "../cents";
 import { t, type Key } from "../i18n";
@@ -324,7 +325,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   const wide = useWide(1200);
   const [mirror, setMirror] = useState<typeof import("./Mirror") | null>(null);
   useEffect(() => {
-    if (wide && !helpersOnly && !mirror) void import("./Mirror").then(setMirror, () => {});
+    if (wide && !helpersOnly && !mirror) void fetched(() => import("./Mirror")).then(setMirror, () => {});
   }, [wide]);
   // (what's typed and doesn't hold yet isn't on it)
   const worn = useMemo<Partial<ShopCard> | null>(() => {
