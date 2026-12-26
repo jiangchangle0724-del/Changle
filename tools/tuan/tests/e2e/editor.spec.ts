@@ -273,7 +273,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(page.locator(".sheet .problem")).toHaveText("要是 0.5 的整数倍。");
   await field(page, "item-stock").fill("");
   await done(page).click();
-  await expect(row(page, "手切羊肉片")).toContainText("$16.99/lb · 蛋肉 · 一箱 30");
+  await expect(row(page, "手切羊肉片")).toContainText("$16.99 / lb · 蛋肉 · 一箱 30");
 
   // the second: when it closes, and where the goods are picked up or brought; the phone's back
   // button is a step back, the page's address the same

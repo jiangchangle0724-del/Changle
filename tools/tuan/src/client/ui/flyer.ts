@@ -1,7 +1,7 @@
 // What's sent on as a picture: one good, a group buy, a shop (flyers.ts says what's on each). A ticket on the shop's own
 // colour: what there is to have on the part that's kept, and on the stub whose it is and a code that opens its page (or, for
 // 小红书, its address as words). Drawn on the phone, from the page's own colours and fonts.
-import { codeOn, deepen, fill, inRound, lines, look, picture, rounded, through } from "./brush";
+import { type Box, boxes, codeOn, deepen, dotted, fill, fit, inRound, lines, look, picture, rounded, through } from "./brush";
 import { signOf } from "./standin";
 
 export interface FlyerItem {
@@ -10,6 +10,8 @@ export interface FlyerItem {
   price: string;
   note?: string;
   photo: string | null;
+  /** its other photos (squares.ts) */
+  photos?: string[];
   /** the little picture for one that isn't a good (else by its name: standin.ts) */
   sign?: string;
 }
@@ -82,13 +84,6 @@ function ticket(ctx: Ctx, x: number, y: number, w: number, h: number, tear: numb
   ctx.closePath();
 }
 
-/** As large as `most`, or as fits `width`. */
-function fit(ctx: Ctx, words: string, font: (size: number) => string, most: number, width: number) {
-  ctx.font = font(most);
-  const wide = ctx.measureText(words).width;
-  if (wide > width) ctx.font = font(Math.floor((most * width) / wide));
-}
-
 /** Its lines at `size`, about as long as each other: a name's last word or two doesn't stand alone. */
 function even(ctx: Ctx, words: string, width: number, most: number): string[] {
   let best = lines(ctx, words, width, most);
@@ -112,18 +107,6 @@ function shownOf({ items, alone }: FlyerParts): { looks: Looks; shown: FlyerItem
 export function photosOf(parts: FlyerParts): string[] {
   const { looks, shown } = shownOf(parts);
   return [...new Set([...shown.map((item) => item.photo), parts.logo, looks === "list" || looks === "cover" ? parts.cover : null].filter((id) => id != null))];
-}
-
-type Box = readonly [x: number, y: number, w: number, h: number];
-const GAP = 8;
-/** Room for so many photos: one, two beside each other, a large one and two, or two by two. */
-function boxes(many: number, [x, y, w, h]: Box): Box[] {
-  const [half, mid] = [(w - GAP) / 2, (h - GAP) / 2];
-  if (many < 3) return many < 2 ? [[x, y, w, h]] : [[x, y, half, h], [x + half + GAP, y, half, h]];
-  const big = many === 3 ? Math.round((w - GAP) * 0.58) : half;
-  const [beyond, rest] = [x + big + GAP, w - big - GAP];
-  const right: Box[] = [[beyond, y, rest, mid], [beyond, y + mid + GAP, rest, mid]];
-  return many === 3 ? [[x, y, big, h], ...right] : [[x, y, big, mid], right[0], [x, y + mid + GAP, big, mid], right[1]];
 }
 
 /** The picture, as a JPEG: a photo with words on it, a tenth of what a PNG of it weighs, so it goes out at once. */
@@ -389,17 +372,4 @@ export async function drawFlyer(parts: FlyerParts): Promise<Blob> {
   fit(ctx, parts.brand, body(700), 30, w);
   mid(parts.brand, W / 2, H - FOOT / 2 + 2, ctx.font, onAccent);
   return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("no picture"))), "image/jpeg", 0.92));
-}
-
-/** A row of round dots. */
-function dotted(ctx: Ctx, from: number, to: number, y: number, ink: string) {
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.setLineDash([1, 17]);
-  ctx.beginPath();
-  ctx.moveTo(from, y);
-  ctx.lineTo(to, y);
-  ctx.stroke();
-  ctx.setLineDash([]);
 }

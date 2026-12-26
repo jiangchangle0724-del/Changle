@@ -3,7 +3,7 @@ import type { NewEvent } from "../engine/events";
 import { dueOf, taxesNow } from "../engine/summary";
 import { badgeScore, healthOf, shopBadges, type BuyerFacts, type ShopFacts } from "../engine/badges";
 import type { Permits } from "../engine/permits";
-import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
+import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, NewcomersPage, OwnerTask, OwnerTasks } from "../api";
 import { sha256 } from "./gate";
 import { BASE } from "../base";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
@@ -3614,6 +3614,28 @@ export async function searchCounts(db: D1Database, now: number) {
     .bind(firstSearchDay(now), vancouverDay(now)).all<{ q: string; found: number; devices: number }>();
   const list = (flag: number) => results.filter(row => row.found === flag).map(({ q, devices }) => ({ q, devices }));
   return { helped: list(1), missing: list(0) };
+}
+
+const COMING_DAYS = 30;
+/** Who looks at the pages for merchants, and how far they go (T184): each phone or computer once, and once a source. */
+export async function newcomersOf(db: D1Database, now: number): Promise<NewcomersPage> {
+  const from = now - COMING_DAYS * DAY_MS;
+  const { results } = await db
+    .prepare(
+      `WITH each AS (
+        SELECT device, source, MAX(kind = 'view') AS seen, MAX(kind = 'sell' AND what = 'try') AS tried, MAX(kind = 'sell' AND what = 'open') AS opened
+        FROM events WHERE at >= ?1 AND page = 'sell' AND kind IN ('view', 'sell') GROUP BY device, source
+      ) SELECT NULL AS source, COUNT(DISTINCT CASE WHEN seen THEN device END) AS seen, COUNT(DISTINCT CASE WHEN tried THEN device END) AS tried,
+          COUNT(DISTINCT CASE WHEN opened THEN device END) AS opened,
+          (SELECT COUNT(*) FROM shops s JOIN applications a ON a.shop_id = s.id WHERE ${nonExample} AND s.created_at >= ?1) AS applied FROM each
+        UNION ALL SELECT source, SUM(seen), SUM(tried), SUM(opened), 0 FROM each GROUP BY source`,
+    )
+    .bind(from)
+    .all<Row>();
+  const counts = (row: Row) => ({ seen: num(row.seen), tried: num(row.tried), opened: num(row.opened) });
+  const all = results.find((row) => row.source === null)!;
+  const sources = results.filter((row) => row.source !== null).map((row) => ({ source: text(row.source) as Source, ...counts(row) }));
+  return { days: COMING_DAYS, ...counts(all), applied: num(all.applied), sources: sources.sort((a, b) => b.seen - a.seen || a.source.localeCompare(b.source)) };
 }
 
 type Panels = GrowthPage["events"][number];

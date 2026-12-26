@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { ensureSchema } from "../src/server/schema";
-import { eventCounts, growthRowsOf, expireEvents, saveEvents, searchCounts } from "../src/server/store";
+import { eventCounts, growthRowsOf, expireEvents, newcomersOf, saveEvents, searchCounts } from "../src/server/store";
 import { describe, expect, it } from "vitest";
 import { growthOf, type GrowthRows } from "../src/engine/growth";
 import { reportOf } from "../src/engine/report";
@@ -39,6 +39,28 @@ describe("T32 search lists", () => {
     await expireEvents(env.DB, now);
     expect(await env.DB.prepare("SELECT count(*) FROM search_words WHERE q='冰云'").first("count(*)")).toBe(0);
     expect(await env.DB.prepare("SELECT count(*) FROM search_words WHERE q='云糖'").first("count(*)")).toBe(5);
+  });
+});
+
+describe("T184 · who looks at the pages for merchants", () => {
+  it("each phone once, however often it came, by how far it got and what brought it; the last thirty days", async () => {
+    await ensureSchema(env.DB);
+    await env.DB.prepare("DELETE FROM events WHERE page = 'sell'").run();
+    const save = (device: string, source: "friend" | "wechat" | "other", did: ("view" | "try" | "open" | "play")[], age = 0) =>
+      saveEvents(env.DB, now - age * 86_400_000, device, "one", "zh", source, null, did.map((what) => (what === "view" ? { kind: "view", page: "sell" } : { kind: "sell", page: "sell", what })));
+    expect(await newcomersOf(env.DB, now)).toMatchObject({ days: 30, seen: 0, tried: 0, opened: 0, sources: [] });
+    await save("a", "friend", ["view", "view", "play", "try"]);
+    await save("a", "friend", ["view", "try", "open"], 3);
+    // (the same phone again, from a chat this time)
+    await save("a", "wechat", ["view"], 5);
+    await save("b", "friend", ["view"], 29);
+    await save("c", "wechat", ["view", "open"], 1);
+    await save("d", "other", ["view", "try"], 31);
+    // (what else people look at doesn't count)
+    await saveEvents(env.DB, now, "e", "one", "zh", "friend", null, [{ kind: "view", page: "home" }]);
+    const page = await newcomersOf(env.DB, now);
+    expect([page.seen, page.tried, page.opened]).toEqual([3, 1, 2]);
+    expect(page.sources).toEqual([{ source: "friend", seen: 2, tried: 1, opened: 1 }, { source: "wechat", seen: 2, tried: 0, opened: 1 }]);
   });
 });
 

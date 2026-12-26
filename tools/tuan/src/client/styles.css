@@ -1921,6 +1921,40 @@ a.shop-name {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.pick-good:disabled {
+  opacity: 0.45;
+}
+.pick-good[aria-pressed="true"]:disabled {
+  opacity: 1;
+}
+/* 发朋友圈 (T181, Moments.tsx): its pictures as Moments lays them, three across, and four two by two */
+.nine {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nine[data-n="4"] {
+  grid-template-columns: repeat(2, 1fr);
+  width: 67%;
+}
+.nine > li {
+  aspect-ratio: 1;
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--brand) 18%, var(--color-paper));
+  overflow: hidden;
+}
+.nine img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-touch-callout: default;
+  animation: fade var(--dur-enter) var(--ease-out);
+}
 .xhs-label {
   display: flex;
   justify-content: space-between;
@@ -4297,6 +4331,14 @@ button.choice .choice-what {
   border-radius: var(--r-field);
   object-fit: cover;
   background: var(--color-surface);
+}
+/* 套餐's photo, just made of what's in it (T182) */
+.meal-photo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
 }
 .photo-empty {
   display: grid;
@@ -16396,6 +16438,11 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 .wb-list-words strong:first-child {
   line-height: 1.35;
+}
+/* 推广战报 (T183): the numbers of a day */
+.promo-numbers {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 /* (words that stay together: they go to the next line whole. A box of its own: kept on a line by nowrap, Safari lets them out by a pixel or two) */
 .whole {
