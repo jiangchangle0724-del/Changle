@@ -2,12 +2,13 @@ import { Dices, Flag, PenLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
-import { FAMILY_ALL, isFamily, isHot, MILD } from "../../data/prompts";
+import { CARDS, FAMILY_ALL, isFamily, isHot, MILD } from "../../data/prompts";
 import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
 import { CoverCard, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople } from "../../games/PromptPeople";
 import { PromptSay } from "../../games/PromptSay";
+import { markSeen, metPlaces } from "../../games/promptsRules";
 import { Choice, More, Toggle } from "../../games/Setup";
 import { WayTabs } from "../../games/WayTabs";
 import { UI, type T } from "../../i18n";
@@ -16,7 +17,7 @@ import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
 import type { PromptsView } from "../../shared/protocol";
-import { asFingers, familyFingers, FINGERS, PROMPTS_FLIP, promptsFlips, PROMPTS_STAGE } from "../../shared/prompts";
+import { asFingers, familyFingers, FINGERS, packPlaces, PROMPTS_FLIP, promptsFlips, PROMPTS_STAGE } from "../../shared/prompts";
 import { usePenaltyText, useStore } from "../../store";
 import { prop } from "../../ui/props";
 import { NetFrame } from "../NetFrame";
@@ -51,6 +52,23 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   useEffect(() => {
     if (asFamily) g("packs", { packs: FAMILY_ALL });
   }, [asFamily, g]);
+  // 没见过的先来: the room asks each phone once a game which cards it has met on other nights, and those it meets
+  // here are remembered for the next one (somebody just watching has no say)
+  const watching = useWatching();
+  const asked = v.knows === false;
+  useEffect(() => {
+    if (!asked) return;
+    const tell = () => g("met", { never: packPlaces(metPlaces("never"), CARDS.never.length), likely: packPlaces(metPlaces("likely"), CARDS.likely.length) });
+    tell();
+    // (a line that was down just then loses it)
+    const again = window.setInterval(tell, 8000);
+    return () => window.clearInterval(again);
+  }, [asked, g]);
+  const met = v.hunt || v.own || v.ai || watching || !v.card ? null : v.card;
+  useEffect(() => {
+    if (met) markSeen(v.mode, met);
+    // (the same card comes again with every answer)
+  }, [met?.zh, v.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const line = (drink: T, custom: T, fold: T) => (family ? fold[lang] : pen.line(drink, custom));
   const fingers = asFingers(v.fingers);
   const slips = v.slips ?? { never: 0, likely: 0, mine: 0 };
@@ -81,12 +99,12 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     <p>
       {line(
         {
-          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的喝；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的喝，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改喝法：双倍喝两口，反转是没做过的喝（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。玩法和分类由主人在上面那一行里换，辣是大胆的成人题，选上才会出。",
-          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it drinks. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes drinks, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is two sips; flipped means whoever hasn't drinks (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. The host changes the game and its categories in the line at the top; Spicy is the bold, adults-only one, dealt only when it's on.",
+          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的喝；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的喝，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改喝法：双倍喝两口，反转是没做过的喝（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。玩法和分类由主人在上面那一行里换，辣和特辣是成人题，选上才会出。手机记得见过哪些题，没见过的先来。",
+          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it drinks. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes drinks, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is two sips; flipped means whoever hasn't drinks (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. The host changes the game and its categories in the line at the top; Spicy and Extreme are for adults only and dealt only when they're on. Phones remember the cards they've met; new ones come first.",
         },
         {
-          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的受罚，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改罚法：双倍罚两次，反转是没做过的受罚（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。玩法和分类由主人在上面那一行里换，辣是大胆的成人题，选上才会出。",
-          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it takes the penalty. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes takes the penalty, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is twice the penalty; flipped means whoever hasn't pays (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. The host changes the game and its categories in the line at the top; Spicy is the bold, adults-only one, dealt only when it's on.",
+          zh: "我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的受罚，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。加料卡会改罚法：双倍罚两次，反转是没做过的受罚（谁最有可能就选最不可能的）。点铅笔可以自己写题，谁也看不到是谁写的。数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。玩法和分类由主人在上面那一行里换，辣和特辣是成人题，选上才会出。手机记得见过哪些题，没见过的先来。",
+          en: "Never Have I Ever: everyone secretly answers each card on their own phone; then the faces turn over one by one, and whoever has done it takes the penalty. If only one person has, they tell the story. Most Likely To: secretly tap someone; the most votes takes the penalty, and you see who picked whom. After thirty seconds the answers flip anyway. Whoever reads next deals the next card. Now and then a card has a twist: double is twice the penalty; flipped means whoever hasn't pays (or pick the least likely). Tap the pencil to write cards of your own; nobody sees who wrote them. Fingers: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. The host changes the game and its categories in the line at the top; Spicy and Extreme are for adults only and dealt only when they're on. Phones remember the cards they've met; new ones come first.",
         },
         {
           zh: "每人五根手指。我从来没有：每张卡大家在自己手机上偷偷选做过还是没做过，最后一张脸一张脸翻开，做过的弯一根手指；只有一个人做过，就请 TA 讲讲。谁最有可能：偷偷点一个人，票最多的弯一根，谁点了谁也会亮出来。三十秒没选完就直接亮。轮到谁念，谁抽下一张。谁的手指先弯完，谁上台演一个小节目，这局结束，再来一局。点铅笔可以自己写题，谁也看不到是谁写的。玩法、分类和手指的数目由主人在上面那一行里换。",

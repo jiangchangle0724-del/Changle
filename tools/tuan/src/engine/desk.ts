@@ -62,12 +62,12 @@ export interface DeskOrder {
   lines: { name: string; unit: Unit; qty: number; /** 套餐: what's in one */ meal?: MealLine[] }[];
 }
 
-/** An order as the list has it: `seen`, its name and what was asked for as its reader may see them; `place`: where it goes, for one from before that was kept with it. */
-export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, { name, note: asked, to, party }: { name: string; note: string; to?: PresentTo; party?: PartyOf }, issue: boolean, place: { name: string; hours: string } | null = null, said?: Said, claimed?: number): DeskOrder {
+/** An order as the list has it: `seen`, its name and what was asked for as its reader may see them (and its `tail`, where that isn't its number's: 示例店的商家后台); `place`: where it goes, for one from before that was kept with it. */
+export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, { name, note: asked, to, party, tail = tailOf(order.phone) }: { name: string; note: string; to?: PresentTo; party?: PartyOf; tail?: string }, issue: boolean, place: { name: string; hours: string } | null = null, said?: Said, claimed?: number): DeskOrder {
   const at = order.point ? { name: order.point.name, hours: order.point.hours } : order.rule ? { name: order.rule.label, hours: order.rule.hours } : place;
   const note = askedOf({ note: asked, to });
   return {
-    code: order.code, offerId: order.offerId, seq: order.seq, name, tail: tailOf(order.phone), how: order.how, post: order.post === true,
+    code: order.code, offerId: order.offerId, seq: order.seq, name, tail, how: order.how, post: order.post === true,
     place: at?.name ?? "", hours: at?.hours ?? "", slotAt: order.slotAt ?? null, slotEnd: order.slotEnd ?? null, createdAt: order.createdAt,
     ...deskMoved(order), hereAt: order.hereAt ?? null, issue, lines: order.lines.map(({ name, unit, qty, meal }) => ({ name, unit, qty, ...(meal?.length && { meal }) })),
     ...(note && { note }),

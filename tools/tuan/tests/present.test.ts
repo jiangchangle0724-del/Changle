@@ -11,6 +11,7 @@ import { orderByCode } from "../src/server/store";
 import { clearPresents, presentAt } from "../src/server/presents";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { triesAt } from "./holds";
 import { offerDoc } from "./sample";
 
 describe("a gift's rules", () => {
@@ -159,6 +160,7 @@ describe("a gift by its link", () => {
     expect([after.state, after.ticket, after.mine, after.take]).toEqual(["taken", undefined, undefined, undefined]);
     expect((await call<PresentPage>("GET", `/presents/${data.token}`, undefined, { tail: "0123" })).data.ticket).toMatchObject({ code });
     expect(said(await call("GET", `/presents/${data.token}`, undefined, { tail: "0100" }))).toBe("404 notfound");
+    expect(await triesAt(code)).toBe(1);
     // taken once
     expect(said(await at.take(data.token))).toBe("409 taken");
     expect(said(await call("POST", `/presents/${data.token}/back`, {}, { key }))).toBe("409 taken");

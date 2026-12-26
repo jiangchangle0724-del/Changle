@@ -14,6 +14,14 @@ export interface PayWays {
 
 export const NO_PAY: PayWays = { ways: [], email: "", cardFee: 0 };
 
+/** What a shop says of how it's paid: the ways, and its own words. */
+export interface Paid {
+  pay: string;
+  pays?: PayWays;
+}
+/** Whether money would go another way than before. */
+export const paidAnew = (was: Paid, now: Paid): boolean => was.pay !== now.pay || JSON.stringify(was.pays ?? NO_PAY) !== JSON.stringify(now.pays ?? NO_PAY);
+
 export function readPayWays(input: unknown): PayWays | "bad" | "payemail" {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "bad";
   const { ways, email, cardFee = 0, tax } = input as Record<string, unknown>;

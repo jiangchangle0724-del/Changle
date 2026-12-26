@@ -1,6 +1,6 @@
 import { CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, LISTED, MILD, SHOWS, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, joinIn, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
+import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, joinIn, leftIn, metBy, pickWho, placesIn, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
 import { clean, range, type Api, type GameDef } from "../api";
 import { WHO_PLAYERS } from "../../whodid";
 import { huntAct, huntLeave, huntView, newHunt, pauseHunt, tell, type Hunt } from "./whodid";
@@ -41,6 +41,9 @@ type S = {
   piles?: Partial<Record<Mode, number[]>>;
   /** how long each list was the last time its pile was looked at (none in a room from before 12-25: LISTED) */
   listed?: Partial<Record<Mode, number>>;
+  /** how many here have met each card on other nights, a digit a place, and whose phones have said so this game */
+  met?: Partial<Record<Mode, string>>;
+  told?: string[];
   /** 点名卡: the player the card that's out names (they sit it out), and the one named before */
   who?: string | null;
   lastWho?: string | null;
@@ -122,7 +125,7 @@ function draw(s: N, api: Api) {
     if (laid) joinIn(pile, s.listed?.[s.mode] ?? LISTED[s.mode], cards.length, (n) => api.int(n));
     s.listed = { ...s.listed, [s.mode]: cards.length };
     // 点名卡 only with three or more players: the one named sits the card out
-    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand() });
+    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand(), met: (i) => Number(s.met?.[s.mode]?.[i] ?? 0) });
     s.who = hasWho(cards[s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
     if (s.who) s.lastWho = s.who;
   }
@@ -318,6 +321,13 @@ export const prompts: GameDef<S> = {
         api.fx("card", pid);
         return;
       }
+      case "met": {
+        // the cards this phone has met on other nights, once a game: the ones nobody here has come first
+        if (!api.has(pid) || s.told?.includes(pid)) return;
+        s.told = [...(s.told ?? []), pid];
+        for (const m of ["never", "likely"] as const) s.met = { ...s.met, [m]: metBy(s.met?.[m], placesIn(g[m], CARDS[m].length), CARDS[m].length) };
+        return;
+      }
       case "twists": {
         if (host && typeof g.on === "boolean") s.twists = g.on;
         return;
@@ -428,6 +438,7 @@ export const prompts: GameDef<S> = {
         likely: (s.slips ?? []).filter((x) => x.mode === "likely").length,
         mine: (s.slips ?? []).filter((x) => x.by === pid).length,
       },
+      knows: !api.has(pid) || !!s.told?.includes(pid),
       fingers: s.fingers ?? 0,
       lost: s.lost ?? {},
       tally: s.tally ?? {},

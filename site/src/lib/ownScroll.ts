@@ -1,67 +1,152 @@
 /**
- * A page that scrolls inside #root, with the window standing still. For an iPhone that goes on thinking its keyboard
- * is up (lib/unstick.ts): whatever is pinned to its screen then goes up with the page for as much as the keyboard took,
- * and only comes back once the finger is still (Steve, Dec 25: 两清's two buttons in the middle of its list, twice).
- * A page whose window never moves has nothing for Safari to be wrong about. Everybody else's pages, and this phone's
- * until it is stuck, scroll as pages do: an iPhone goes to the top at a tap on its status bar, and only the window does.
+ * The whole page in a box: it scrolls inside <body>, and the window stands still.
  *
- * Only for pages that ask for it (useOwnScroll) and go by their scroll through what is here: 两清's. How #root then
- * lies on the screen is in those pages' styles, under html.is-own-scroll.
+ * An iPhone can go on thinking its keyboard is up once it has gone (lib/unstick.ts, which says when a page needs this),
+ * and scrolled down it then draws whatever is pinned to the screen that much too high: the player of 打碟 (Steve, Dec 22,
+ * 2026), 两清's two buttons, twice, and the bar of the front page, in the middle of the games (Dec 25). No page can put
+ * that right. But a window that never moves leaves Safari nothing to be wrong about: in here whatever is pinned stays where
+ * it is, on every page there is and every one to come, and no page has to do anything for it.
+ *
+ * So nothing on a page knows of the box: what asks the window how far down it is, moves it or listens to it scroll means the
+ * box in here (`scrollY`, `scrollTo`, `scrollBy`, "scroll", `document.scrollingElement`, <html>'s `scrollTop` and
+ * `scrollHeight`), and the phone's back button finds a page where it was left. Two things to know when writing one:
+ *  - a finger's `pageY` is its place on the screen here. Its `clientY` always is: use that one;
+ *  - what is laid into the top layer by numbers (an open <dialog>) goes by the screen, not by the page: ui/screenAnchor.ts.
+ * Only an iPhone's page is ever in it. (site/tests/visual/pinned.spec.ts opens every page in it.)
  */
-import { useLayoutEffect } from "react";
+const CLASS = "is-boxed";
+/** where the page was left, for when it is opened again by the back button or a reload */
+const LEFT = "changle.box";
 
-const CLASS = "is-own-scroll";
-/** the screen is stuck and stays so */
-let needed = false;
-/** pages up that can do with it */
-let pages = 0;
+// (.box-more: always a pixel more than the screen, or on a page with nothing to scroll a finger would move the window
+// instead. .box-top: under the phone's clock the page fades out, as an iPhone has it where the window scrolls.
+// A page 林波舞 has turned back upright is in a box already: styles/limbo.css)
+const STYLE = `
+html.${CLASS} { overflow: hidden; }
+html.${CLASS}:not([data-turned]) > body { position: fixed; inset: 0; width: auto; height: auto; min-height: 0; overflow: hidden auto; overscroll-behavior-y: none; }
+html.${CLASS}.is-near > body { overscroll-behavior-y: auto; }
+.box-more { position: absolute; top: 0; left: 0; width: 1px; height: calc(100% + 1px); visibility: hidden; pointer-events: none; }
+.box-top { position: fixed; inset: 0 0 auto; z-index: 2; height: env(safe-area-inset-top, 0px); background: inherit; -webkit-mask-image: linear-gradient(black 60%, transparent); mask-image: linear-gradient(black 60%, transparent); opacity: 0; transition: opacity var(--dur-press, 0.15s); pointer-events: none; }
+html.is-under .box-top { opacity: 1; }
+`;
 
-/** What scrolls the page, while it isn't the window. */
-export const ownScroller = () => (document.documentElement.classList.contains(CLASS) ? document.getElementById("root") : null);
+type Entry = { key: string };
+type Navigation = EventTarget & { currentEntry: Entry | null };
 
-/** How far down the page is. */
-export const pageY = () => ownScroller()?.scrollTop ?? window.scrollY;
-export function scrollPage(y: number) {
-  const own = ownScroller();
-  if (own) own.scrollTop = y;
-  else window.scrollTo(0, y);
-}
-export function scrollPageBy(y: number) {
-  const own = ownScroller();
-  if (own) own.scrollTop += y;
-  else window.scrollBy(0, y);
-}
+/** the window's own ways, from before anything stood in for them */
+let own: { y: () => number; to: (y: number) => void } | undefined;
+
+/** Is the page in its box? */
+export const boxed = () => !!own;
+/** How far down the window itself is. In a boxed page nothing moves it but a keyboard coming up. */
+export const windowY = () => (own ? own.y() : window.scrollY);
+export const windowTo = (y: number) => (own ? own.to(y) : window.scrollTo({ top: y, left: 0, behavior: "instant" }));
+
+/** How far down the page is, wherever it scrolls. */
+export const pageY = () => window.scrollY;
+export const scrollPage = (y: number) => window.scrollTo(0, y);
+export const scrollPageBy = (y: number) => window.scrollBy(0, y);
 /** Is the page no taller than the screen? */
 export const pageFits = () => {
-  const own = ownScroller();
-  // (in there every page is a pixel taller than the screen)
-  if (own) return own.scrollHeight <= own.clientHeight + 2;
   const page = document.scrollingElement;
-  return !page || page.scrollHeight <= window.innerHeight + 1;
+  return !page || page.scrollHeight <= window.innerHeight + (own ? 2 : 1);
 };
 
-/** From the window to #root, where it is, before the next frame is drawn. */
-function take() {
-  const root = document.getElementById("root");
-  if (!needed || !pages || !root || ownScroller()) return;
+function wayOf(of: object, name: string): PropertyDescriptor | undefined {
+  for (let at: object | null = of; at; at = Object.getPrototypeOf(at)) {
+    const d = Object.getOwnPropertyDescriptor(at, name);
+    if (d) return d;
+  }
+}
+
+/** Puts the page in its box, where it is, before the next frame is drawn: nobody sees it. It stays there for as long as it is open. */
+export function boxPage() {
+  const html = document.documentElement;
+  const { body } = document;
+  // (an iPhone too old for this has none of the trouble either)
+  if (own || !body || !("adoptedStyleSheets" in document)) return;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(STYLE);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  for (const name of ["box-more", "box-top"]) {
+    const el = document.createElement("i");
+    el.className = name;
+    el.setAttribute("aria-hidden", "true");
+    body.append(el);
+  }
+
   const y = window.scrollY;
-  document.documentElement.classList.add(CLASS);
-  root.scrollTop = y;
-  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-}
+  const asked = wayOf(window, "scrollY")?.get;
+  const to = window.scrollTo;
+  own = { y: () => (asked ? (asked.call(window) as number) : 0), to: (top) => Reflect.apply(to, window, [{ top, left: 0, behavior: "instant" }]) };
+  html.classList.add(CLASS);
+  body.scrollTop = y;
+  own.to(0);
 
-/** The screen is stuck for good, or is itself again (then the page that is up stays as it is, and the next one is as ever). */
-export function needOwnScroll(on: boolean) {
-  needed = on;
-  take();
-}
-
-/** A page that can scroll by itself is up: it does from its first moment where that is needed. As it goes, the window has it back. */
-export function allowOwnScroll() {
-  pages++;
-  take();
-  return () => {
-    if (!--pages) document.documentElement.classList.remove(CLASS);
+  // ---------- what the window is asked, and told ----------
+  const stand = (on: object, name: string, get: () => unknown, set?: (v: number) => void) => Object.defineProperty(on, name, { configurable: true, enumerable: true, get, set });
+  for (const name of ["scrollY", "pageYOffset"]) stand(window, name, () => body.scrollTop);
+  stand(document, "scrollingElement", () => body);
+  stand(html, "scrollTop", () => body.scrollTop, (v) => (body.scrollTop = v));
+  stand(html, "scrollHeight", () => body.scrollHeight);
+  const move = (how: "scrollTo" | "scrollBy") => ((...a: [ScrollToOptions]) => body[how](...a)) as typeof window.scrollTo;
+  window.scrollTo = window.scroll = move("scrollTo");
+  window.scrollBy = move("scrollBy");
+  const moved = (e: Event) => {
+    if (e.target !== body) return;
+    html.classList.toggle("is-under", body.scrollTop > 4);
+    document.dispatchEvent(new Event(e.type, { bubbles: true }));
   };
+  for (const what of ["scroll", "scrollend"]) body.addEventListener(what, moved, { passive: true });
+  html.classList.toggle("is-under", y > 4);
+  // (zoomed in with two fingers, the edge of the page hands a finger on to the window, or the bar at its foot could never be reached)
+  const v = window.visualViewport;
+  v?.addEventListener("resize", () => html.classList.toggle("is-near", v.scale > 1.01));
+
+  // ---------- back where it was left, as Safari has it for a page the window scrolls ----------
+  const { navigation } = window as unknown as { navigation?: Navigation };
+  const here = () => navigation?.currentEntry?.key;
+  const left = new Map<string, number>();
+  let turn = 0;
+  const putBack = (to: number) => {
+    const mine = ++turn;
+    const from = performance.now();
+    let since = 0;
+    const step = () => {
+      if (mine !== turn) return;
+      const now = performance.now();
+      if (Math.abs(body.scrollTop - to) > 1) body.scrollTop = to;
+      // (the page that was here goes, the new one takes its place and its files come: till then it may not be that tall, or be it
+      // for a moment only. It is back once it has stood there for a while; a page that has got shorter is let go at its end)
+      if (Math.abs(body.scrollTop - to) > 1) since = 0;
+      else since ||= now;
+      if (now - from < 4000 && !(since && now - since > 600)) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  // (whoever moves the page meanwhile has it)
+  for (const what of ["touchstart", "wheel", "keydown"]) window.addEventListener(what, () => void turn++, { passive: true, capture: true });
+  navigation?.addEventListener("currententrychange", (e) => {
+    turn++;
+    const { from } = e as Event & { from?: Entry };
+    if (from) left.set(from.key, body.scrollTop);
+  });
+  window.addEventListener("popstate", () => {
+    const at = left.get(here() ?? "");
+    if (at !== undefined && history.scrollRestoration === "auto") putBack(at);
+  });
+  window.addEventListener("pagehide", () => {
+    try {
+      sessionStorage.setItem(LEFT, JSON.stringify([here(), body.scrollTop]));
+    } catch {
+      /* no storage: it opens at its top */
+    }
+  });
+  try {
+    const [key, at] = JSON.parse(sessionStorage.getItem(LEFT) ?? "[]") as [string?, number?];
+    const came = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+    if (key && key === here() && at && !y && came !== "navigate" && history.scrollRestoration === "auto") putBack(at);
+  } catch {
+    /* nothing kept */
+  }
 }
-export const useOwnScroll = () => useLayoutEffect(allowOwnScroll, []);
