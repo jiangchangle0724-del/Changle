@@ -270,7 +270,7 @@ const NO_PAGE: Record<string, string> = {
   "games/hang-on/src/dev/music.ts": "its music by itself, for us",
   "games/party-server/src/client/stage/main.ts": "the 3D stage, which its pages ask for later",
   "games/party-server/src/client/camera.ts": "the camera, which its pages ask for later",
-  "tools/events/src/client/weekly.ts": "stands beside app.ts on the weekend's page",
+  "tools/events/src/client/weekly.ts": "stands beside plain.ts on the weekend's page",
   "tools/moneylens/web/check/main.ts": "Steve's own statements looked at, a file on his computer",
   "tools/when/src/client/early-only.ts": "opens the page again when a script of it is gone",
 };
