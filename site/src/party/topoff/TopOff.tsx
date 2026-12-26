@@ -234,6 +234,8 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           <img src="/art/v1/topoff/lie.webp" alt="" width={560} height={560} draggable={false} />
           <h2>
             {!solo && <i>{sideName(up.side, zh)}</i>}
+            {/* (the line may end here: a name is never cut in two) */}
+            <wbr />
             {who(up, log.length) || (zh ? "该你了" : "You're up")}
           </h2>
           <Steps zh={zh} pose={set.pose} />
