@@ -27,7 +27,7 @@ const ANG = 0, BASE = 1, TILT = 2, LEN = 3, CURL = 6, LIFT = 8, RING = 9, GROWN 
 const PETAL = `
 vec3 petal(vec2 q,vec4 a,vec4 b,vec4 c,float open){
  float u=q.x,g=c.z,o=clamp(open,0.,1.15),len=a.w*mix(.2,1.,g),st=u/8.,r=0.,z=0.;
- float w=b.x*mix(.35,1.,g)*(pow(u,.62)*.98+.06)*sqrt(max(0.,1.-pow(u,3.4)));
+ float f=sqrt(max(0.,1.-pow(u,3.4))),w=b.x*mix(.35,1.,g)*(pow(u,.62)*.98+.06)*f;
  float shut=smoothstep(0.,1.,o);
  // (shut, it leans out and then in again, round the bud; open, up from the heart and out)
  #define LEAN(s) mix(1.02+1.15*(s),a.z+(.62-1.5*(s)*(s))*b.z-c.x*.16*(s),shut)
@@ -37,7 +37,8 @@ vec3 petal(vec2 q,vec4 a,vec4 b,vec4 c,float open){
  // (and it wraps round the axis in the bud, where it is a spoon once open)
  float cup=clamp(mix(w/max(p.x,.05),b.y*mix(.22,1.,smoothstep(.1,.8,u))*(1.-.5*smoothstep(.78,1.,u)),shut),.02,2.4),t=q.y*cup;
  p+=vec3(0.,1.,0.)*sin(t)*w/cup+n*(1.-cos(t))*w/cup;
- p+=n*(.013*sin(u*7.+b.w*6.)*q.y*q.y*u+.011*sin(q.y*4.+b.w*9.)*u*u)*len*shut+n*c.x*.05*u;
+ // (its little waves end before its tip does, or that would be a notch)
+ p+=n*(.013*sin(u*7.+b.w*6.)*q.y*q.y*u+.011*sin(q.y*4.+b.w*9.)*u*u)*len*shut*min(1.,f*1.5)+n*c.x*.05*u;
  float x=cos(a.x),y=sin(a.x);
  return vec3(p.x*x-p.y*y,p.x*y+p.y*x,p.z);
 }`;
@@ -385,9 +386,9 @@ export class Garden {
   private seen: M4 = new Float32Array(16);
   private readonly kinds: Record<"petal" | "petalDark" | "ball" | "ballDark" | "stem" | "stemDark" | "wall", Program>;
   private readonly sets = new WeakMap<Flower, { petals: Drawing[]; petalData: WebGLBuffer; balls: Drawing[]; ballData: WebGLBuffer }>();
-  /** Each fine, for one looked at, and coarse, for the small ones in a row. */
-  private readonly blade: [Shape, Shape];
-  private readonly dome: [Shape, Shape];
+  /** Each fine, for one looked at; coarse, for the small ones in a row; and finer still, for a picture. */
+  private readonly blade: readonly Shape[];
+  private readonly dome: readonly Shape[];
   private readonly leaves: Drawing;
   private readonly tube: { set: WebGLVertexArrayObject; n: number };
   private readonly square: WebGLVertexArrayObject;
@@ -422,12 +423,12 @@ export class Garden {
     };
     const blade = (rows: number, columns: number): Shape => this.grid(rows, columns, (i, j) => [Math.sin(i * Math.PI / 2), j * 2 - 1]);
     const dome = (rows: number, columns: number): Shape => this.grid(rows, columns, (i, j) => { const a = i * 1.9, t = j * 2 * Math.PI; return [Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t), Math.cos(a)]; });
-    this.blade = [blade(18, 12), blade(7, 4)];
-    this.dome = [dome(6, 12), dome(2, 6)];
+    this.blade = [blade(18, 12), blade(7, 4), blade(36, 22)];
+    this.dome = [dome(6, 12), dome(2, 6), dome(10, 22)];
     this.tube = this.shaped(this.grid(24, 8, (i, j) => [i, j * 2 * Math.PI]), 2, null, 0, 0);
     // (a pair of leaves, one to each side)
     const pair = new Float32Array([0.12, 2.9].flatMap((side, i) => [side, 0.01, 0.62 - i * 0.12, 1, 0.21, 0.5, 0.95, i * 0.4, 0, 0, 1, 0, ...GREEN, 1, 0, 0, 0, 1, 0, 0, 0, 0]));
-    this.leaves = this.shaped(this.blade[0], 2, this.buffer(pair), 6, FIELDS);
+    this.leaves = this.shaped(this.blade[0]!, 2, this.buffer(pair), 6, FIELDS);
     this.square = gl.createVertexArray()!;
     gl.bindVertexArray(this.square);
     this.feed(0, this.buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), 2, 0, 0, 0);
@@ -536,9 +537,10 @@ export class Garden {
     };
     const matrices = this.flowers.map((f) => f.matrix()), leaves = this.flowers.map((f) => f.leaves());
     const all = (petal: Program, ball: Program, stem: Program, coarse = false): void => {
+      const shape = (f: Flower): number => (coarse ? 1 : into ? 2 : f.drawn < this.coarse ? 1 : 0);
       let at = use(petal);
       this.flowers.forEach((f, i) => {
-        const { set, n } = this.setOf(f).petals[coarse || f.drawn < this.coarse ? 1 : 0]!;
+        const { set, n } = this.setOf(f).petals[shape(f)]!;
         gl.bindVertexArray(set);
         gl.uniformMatrix4fv(at.M!, false, matrices[i]!);
         gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, f.petals);
@@ -549,7 +551,7 @@ export class Garden {
       });
       at = use(ball);
       this.flowers.forEach((f, i) => {
-        const { set, n } = this.setOf(f).balls[coarse || f.drawn < this.coarse ? 1 : 0]!;
+        const { set, n } = this.setOf(f).balls[shape(f)]!;
         if (at.O) gl.uniform1f(at.O, 0.55 * between(30, 52, view.high) * between(0.25, 0.8, f.open));
         gl.bindVertexArray(set);
         gl.uniformMatrix4fv(at.M!, false, f.hearted === 1 ? matrices[i]! : f.matrix(Math.max(0, f.hearted)));
