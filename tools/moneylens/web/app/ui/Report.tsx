@@ -1,6 +1,7 @@
 import { countUsage } from "./usage";
 // A year on one page (C31): read-only, like the overview it is reached from. Only its export changes the vault: the
 // record that an export was made (C26), which syncs like the rest. The page prints as its tables alone.
+import type { FunctionComponent } from "preact";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { askOver } from "../../../src/app/door";
 import { recordExport } from "../../../src/app/exports";
@@ -13,12 +14,11 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, downloadText, moneyText, Note, Shell, spaced, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Figure } from "./figure";
-import { Chevron, Sign, signOf, Swatch } from "./glyphs";
+import { Chevron, MARK, Sign, signOf, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
 import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { percent } from "./shares";
-import { bar, categoryClass, monthText } from "./charts";
+import { bar, categoryClass, monthText, shareText } from "./charts";
 import { Info } from "./Info";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
@@ -120,7 +120,7 @@ function Glance({ c, year, now, many, categoryText, review }: { c: ReportCurrenc
       {at === null ? <ul class="glance-facts">
         {peak > 0 && <li>{t("reportMost", { month: monthName(most), amount: amount(c.spending.months[most]!) })}</li>}
         {peak > 0 && gone.length > 1 && least !== most && <li>{t("reportLeast", { month: monthName(least), amount: amount(c.spending.months[least]!) })}</li>}
-        {top && c.spending.total > 0 && <li>{t("reportTop", { category: top.name, amount: amount(top.total), share: percent(top.total, c.spending.total) })}</li>}
+        {top && c.spending.total > 0 && <li>{t("reportTop", { category: top.name, amount: amount(top.total), share: shareText(top.total, c.spending.total) })}</li>}
       </ul> : <div class="row glance-facts">
         {look && <button type="button" class="btn btn-primary" onClick={look}>{t("reviewOpen", { month: monthName(at) })}</button>}
         <button type="button" class="btn btn-quiet" onClick={() => setAt(null)}>{t("reportWholeAgain")}</button>
@@ -169,7 +169,7 @@ function YearLines({ heading, lines, total, currency, year, span, open, at, onAt
   // (one more than there is room for is shown rather than counted; and the one left open is always among them)
   const all = every || lines.length <= NAMED + 1 || lines.findIndex((l) => l.key === at) >= NAMED;
   const shown = all ? lines : lines.slice(0, NAMED), rest = lines.slice(shown.length);
-  const share = (amount: number): string | null => total <= 0 || amount <= 0 ? null : amount / total < 0.01 ? t("overviewTinyPercent") : percent(amount, total);
+  const share = (amount: number): string | null => total <= 0 || amount <= 0 ? null : shareText(amount, total);
   return <section class="panel" aria-labelledby={id}>
     <h2 class="sub" id={id}>{t(heading)}</h2>
     <ul class="spend-list">
@@ -203,9 +203,11 @@ function exportYear(store: Store, year: string): boolean {
 }
 
 /** `open`: the category whose months are shown, `table`: whether the whole table is. */
+/** The year told in petals (Year.tsx), which the home opens too: it is handed in, so that it is loaded once. */
+type Tale = FunctionComponent<{ store: Store; year: string; back: () => void }> & { preload: () => Promise<void> };
 export type ReportPosition = { year: string; top: number; left: Record<string, number>; open?: string; table?: boolean };
 
-export function Report({ vault, at, remember, spent, back, review, locked, gone, signedOut }: { vault: OpenVault; at?: ReportPosition; remember?: (position: ReportPosition) => void; spent?: (share: SharePick) => void; back: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Report({ vault, Year, at, remember, spent, back, review, locked, gone, signedOut }: { vault: OpenVault; Year: Tale; at?: ReportPosition; remember?: (position: ReportPosition) => void; spent?: (share: SharePick) => void; back: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -216,6 +218,7 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
   const wraps = useRef<Record<string, HTMLDivElement>>({});
   const restored = useRef(false);
   const [problem, setProblem] = useState<Key | null>(null);
+  const [told, tell] = useState(false);
   const [sync, setSync] = useState<Sync>("working");
   const alive = useRef(true);
   const round = useRef(0);
@@ -304,6 +307,9 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
     {view.year === null ? <p class="lead">{t("reportEmpty")}</p> : <>
       <div class="overview-head">
         <PeriodPick id="report-year" label="reportYear" value={view.year} periods={view.years} text={(y) => y} choose={setYear} before="reportYearBefore" after="reportYearAfter" />
+        {view.currencies.some((c) => c.spending.months.filter((n) => n > 0).length > 1) && <button type="button" class="btn btn-primary report-story" aria-haspopup="dialog" onPointerDown={() => void Year.preload().catch(() => {})} onClick={() => void Year.preload().catch(() => {}).then(() => tell(true))}>
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={MARK.year} /></svg>{t("yearOpen", { year: view.year })}
+        </button>}
       </div>
       {view.currencies.map((c) => {
         const id = `report-${c.currency}`, many = view.currencies.length > 1;
@@ -366,6 +372,7 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
           </section>
         </section>;
       })}
+{told && <Year store={store} year={view.year} back={() => tell(false)} />}
       <button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(view.year!)}>{t("reportExport")}</button>
     </>}
   </Shell>;

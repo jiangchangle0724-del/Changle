@@ -17,7 +17,7 @@ import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing"
 import { sameLayout } from "../../../src/app/layouts";
 import { whose } from "../../../src/app/whose";
 import { accounts, bookOf, preview, save, takes, txns, type Preview } from "../../../src/app/ledger";
-import { lineTitle } from "../../../src/app/overview";
+import { lineTitle, type Share } from "../../../src/app/overview";
 import { afterSaving } from "../../../src/app/saving";
 import type { Account, AccountKind, CsvLayout, ParsedStatement, Txn } from "../../../src/core/model";
 import type { PdfPage } from "../../../src/core/pdftext";
@@ -37,6 +37,7 @@ import { InboxPanel } from "./Inbox";
 import { dayText } from "./meters";
 import { Many } from "./Many";
 import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
+import { SavedFlower } from "./SavedFlower";
 import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, readPictures, type Went } from "./pictures";
 import { readWhole, type Whole } from "./reading";
@@ -80,6 +81,12 @@ function cameOf(shown: Preview, choice: Picked = {}): Came {
     by.set(category, { amount: part.amount + row.line.amount, lines: part.lines + 1 });
   });
   return [...by].map(([category, part]) => ({ currency: shown.statement.account.currency, category, ...part }));
+}
+
+/** What of it was spent, by category, the largest first: in the currency most of it is in. */
+function spentOf(came: Came, isSpending: (category: string) => boolean): Share[] {
+  const out = came.filter((p) => p.amount < 0 && (p.category === null || isSpending(p.category))).sort((a, b) => a.amount - b.amount);
+  return out.filter((p) => p.currency === out[0]!.currency).map(({ category, amount }) => ({ category, amount: -amount }));
 }
 
 /** Two savings as one: their counts, and what came in, by category (in each currency). */
@@ -713,11 +720,15 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       const shown = step.came.slice(0, 5);
       const book = bookOf(store);
       const left = kept && sort ? unsorted(store).length : 0;
+      const spent = kept ? spentOf(step.came, (id) => book.categories.find((c) => c.id === id)?.kind === "expense") : [];
       return (
         <section class="hero">
-          {kept && <SavedMark />}
-          <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
-          {kept && step.filled > 0 && step.added === 0 ? <p class="lead">{t("savedFilled", { n: step.filled })}</p> : kept && <p class="lead">{t(step.skipped === 0 ? (step.statements > 1 ? "savedManyNew" : "savedNew") : step.statements > 1 ? "savedMany" : "saved", { n: step.statements, added: step.added, skipped: step.skipped })}{step.filled > 0 && <> {t("savedFilledToo", { n: step.filled })}</>}</p>}
+          <div class={spent.length ? "saved-said has-flower" : "saved-said"}>
+            {kept && <SavedMark />}
+            <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
+            {kept && step.filled > 0 && step.added === 0 ? <p class="lead">{t("savedFilled", { n: step.filled })}</p> : kept && <p class="lead">{t(step.skipped === 0 ? (step.statements > 1 ? "savedManyNew" : "savedNew") : step.statements > 1 ? "savedMany" : "saved", { n: step.statements, added: step.added, skipped: step.skipped })}{step.filled > 0 && <> {t("savedFilledToo", { n: step.filled })}</>}</p>}
+            {spent.length > 0 && <SavedFlower spent={spent} />}
+          </div>
           {kept && shown.length > 0 && (
             <section class="panel saved-came" aria-labelledby="saved-came">
               <h2 class="sub" id="saved-came">{t("savedCame")}</h2>

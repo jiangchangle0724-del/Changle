@@ -156,7 +156,10 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
   const next = lines[(ask && !nobody ? Math.max(0, Math.floor(beat / 4) * 2 + Math.min(beat % 4, 1) - (opened.current ? 2 : 0)) : ticks) % lines.length];
   const line: Line = told ? { text: nobody ? (zh ? "先用手机扫码坐下，桌子在手机上转" : "Scan to sit down first. The phones turn the table") : zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" } : next;
   // (the same code brings over a table that is already going: ScreenDoor.tsx)
-  const bring = useTicks(1.5 * LINE_MS, nobody) % 2 === 1 && nobody && !!onJoin;
+  // (and before anyone has sat down, whose table it will be: whoever is first)
+  const says = ["open", "first", ...(onJoin ? ["bring"] : [])] as const;
+  const turn = useTicks(1.5 * LINE_MS, nobody);
+  const saying = nobody ? says[turn % says.length] : "open";
 
   return (
     <div className="tv-lobby" style={{ ["--gel" as string]: game.gel }}>
@@ -182,8 +185,18 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
         <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Scan to sit down"}</h1>
         <p className="tv-or">
-          <span key={String(bring)}>
-            {bring ? (zh ? "已经开了桌？也扫它，整桌搬过来" : "At a table already? Scan it too") : zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
+          <span key={saying}>
+            {saying === "bring"
+              ? zh
+                ? "已经开了桌？也扫它，整桌搬过来"
+                : "At a table already? Scan it too"
+              : saying === "first"
+                ? zh
+                  ? "第一个坐下的就是主人"
+                  : "The first to sit down is the host"
+                : zh
+                  ? `或者打开 ${siteHost()}，输入桌号`
+                  : `Or open ${siteHost()} and enter`}
           </span>
           <strong className="tv-code" style={{ ["--run" as string]: runOf(code).toFixed(2) }} aria-label={code.split("").join(" ")}>{code}</strong>
         </p>

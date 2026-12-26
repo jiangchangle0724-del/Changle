@@ -18,7 +18,8 @@ const store = new Map<string, string>();
 const { fairSeats, headStart } = await import("../src/shared/truthFair");
 const { freshFirst, fitLines, layLines, marked, unmarked, markSeen, meant, meantSays, OWN_MAX, phrasesOf, readOwn, readSeating, seatedTonight, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
-const { FESTIVE, cardAt, dealsNow, placesOf, woven } = await import("../src/data/truthFestive");
+const { FESTIVE, WORLD, cardAt, dealsNow, deckSizes, grown, placesOf, woven } = await import("../src/data/truthFestive");
+const { countries, fromOf, LANDS } = await import("../src/data/truthWorld");
 const { seasonOf } = await import("../src/shared/season");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
@@ -95,7 +96,7 @@ ok(asked.length === 2 && asked[0].join("") === "认识在座的人之前，", `a
 ok(asked[0][0] === "认识" && asked[0].includes("在座的人"), "words stay whole: 的 stays with its word, and 人 with whatever says which");
 const timed = phrasesOf("和对面的人对视 20 秒，坚持十秒。")!;
 ok(timed.flat().some((w) => /20 ?秒/.test(w)) && timed.flat().some((w) => w.includes("十秒")), `a number keeps its unit (${JSON.stringify(timed)})`);
-const deck = { truth: [...TRUTHS, ...FESTIVE.truth], dare: [...DARES, ...FESTIVE.dare], secret: [...SECRETS, ...FESTIVE.secret] };
+const deck = { truth: [...TRUTHS, ...FESTIVE.truth, ...WORLD.truth], dare: [...DARES, ...FESTIVE.dare, ...WORLD.dare], secret: [...SECRETS, ...FESTIVE.secret, ...WORLD.secret] };
 const every = [...deck.truth, ...deck.dare, ...deck.secret].map((c) => c.zh);
 ok(
   every.every((t) => phrasesOf(t)!.flat().join("") === t),
@@ -206,7 +207,7 @@ ok(
 ok(tags("你劈过腿吗？或者被劈过？", "truth") === "love" && tags("你有没有吊着过一个人？为什么？", "truth") === "love", "love lives, however they're put");
 ok(tags("你最长多少天没洗澡？", "truth") === "", "and not everything is about love");
 ok(
-  deck.secret.filter((p) => p.heat === 2).every((p) => limitsOf(p.zh, "secret").includes("love")),
+  deck.secret.filter((p) => p.heat === 2).every((p) => limitsOf(p.zh, "secret", p.love).includes("love")),
   "every spicy whisper is about love lives",
 );
 ok(tags("Kiss the person on your left", "dare") === "touch,love" && tags("Text your ex", "dare") === "phone,love", "the table's own cards in English too");
@@ -278,19 +279,30 @@ for (const kind of ["truth", "dare", "secret"] as const)
   for (const heat of [1, 2, 3] as const) {
     const plain = placesOf(kind, heat, undefined);
     ok(plain.every((i) => !cardAt(kind, i)!.season && cardAt(kind, i)!.heat === heat), `${kind} ${heat}: no feast, none of their cards (${plain.length})`);
+    const world = plain.filter((i) => cardAt(kind, i)!.from);
+    ok(world.length >= (kind === "secret" ? 3 : 10) && world.length === WORLD[kind].filter((c) => c.heat === heat).length, `${kind} ${heat}: ${world.length} from around the world`);
+    // any other night, dealt from the end: one from around the world, two everyday ones, while they last
+    const usual = woven(plain, (i) => cardAt(kind, i)).reverse();
+    const abroad = usual.flatMap((i, n) => (cardAt(kind, i)!.from ? [n] : []));
+    /** (for as long as there are everyday ones to go between) */
+    const until = usual.length - [...usual].reverse().findIndex((i) => !cardAt(kind, i)!.from);
+    ok(new Set(usual).size === plain.length && usual.length === plain.length && abroad.every((n, k) => n === k * 3 || n >= until), `${kind} ${heat}: one card in three comes from elsewhere, the first one too`);
     for (const s of ["xmas", "nye", "cny"] as const) {
       const places = placesOf(kind, heat, s);
       const own = places.filter((i) => cardAt(kind, i)!.season);
       const least = kind === "secret" ? [5, 3, 1][heat - 1] : [10, 6, 3][heat - 1];
       ok(places.length === plain.length + own.length && own.length >= least && own.every((i) => cardAt(kind, i)!.season === s && cardAt(kind, i)!.heat === heat), `${kind} ${heat}: ${own.length} for ${s}`);
       // dealt from the end: the first is the feast's, then one in three while they last, and every card once
-      const pile = woven(places, (i) => !!cardAt(kind, i)!.season).reverse();
+      const pile = woven(places, (i) => cardAt(kind, i)).reverse();
       const at = pile.flatMap((i, n) => (cardAt(kind, i)!.season ? [n] : []));
       ok(new Set(pile).size === places.length && pile.length === places.length && at.every((n, k) => n === k * 3), `${kind} ${heat} ${s}: one card in three, the first one too`);
+      const far = pile.flatMap((i, n) => (cardAt(kind, i)!.from ? [n] : []));
+      const last = pile.length - [...pile].reverse().findIndex((i) => !cardAt(kind, i)!.from);
+      ok(far.every((n, k) => n >= last || (k < own.length ? n === k * 3 + 1 : k === 0 || n - far[k - 1] >= 2)), `${kind} ${heat} ${s}: and one from around the world right after it, never two running`);
     }
   }
-ok(woven([1, 2, 3], () => false).join() === "1,2,3", "a pile without any stays as it was shuffled");
-const first = cardAt("truth", placesOf("truth", 1, "xmas").at(-1)!)!;
+ok(woven([1, 2, 3], () => undefined).join() === "1,2,3", "a pile without any stays as it was shuffled");
+const first = cardAt("truth", placesOf("truth", 1, "xmas").findLast((i) => cardAt("truth", i)!.season)!)!;
 ok(dealsNow(first, 1, "xmas") && !dealsNow(first, 1, "nye") && !dealsNow(first, 1, undefined) && !dealsNow(first, 2, "xmas") && !dealsNow(cardAt("truth", 5000), 1, "xmas") && dealsNow(TRUTHS[0], TRUTHS[0].heat, undefined), "a pile kept past the feast, or from another version, deals none of what isn't tonight's");
 const festive = [...FESTIVE.truth, ...FESTIVE.dare, ...FESTIVE.secret];
 ok(new Set(every).size === every.length, "none of them is a card the deck has already");
@@ -299,6 +311,38 @@ const both = (p: { zh: string; en: string }) => p.zh + p.en;
 ok(!festive.some((p) => p.season === "nye" && /今年|明年|去年|\b(this|next|last) year\b/i.test(both(p))), "New Year's cards are right on both sides of midnight");
 ok(!festive.some((p) => p.heat === 1 && /喝|酒|干杯|前任|亲|\b(ex|kiss|drink)\b/i.test(both(p).replace(/亲戚|亲手/g, ""))), "the mild ones are for the whole family");
 ok(!festive.some((p) => /圣诞老人.{0,6}(不存在|假的)|Santa.{0,12}(isn't real|not real|doesn't exist)/i.test(both(p))), "and none gives Santa away");
+
+// 8b. from around the world: where from, what people do there, and what to do now
+const world = [...WORLD.truth, ...WORLD.dare, ...WORLD.secret];
+{
+  const { existsSync } = await import("node:fs");
+  const flags = [...new Set(world.map((c) => c.from.flag))];
+  const lost = flags.filter((f) => !existsSync(new URL(`../public/art/flags/${f}.svg`, import.meta.url)));
+  ok(!lost.length && flags.length === new Set(Object.values(LANDS).map((l) => l.flag)).size, `${world.length} cards from ${countries(flags)} countries, each with its flag (${lost.join()})`);
+  ok(countries(["gb", "gb-sct", "gb-wls", "fr"]) === 2, "Scotland and Wales have flags of their own, and are the UK");
+  // the same country is called the same in the king's game
+  const { PLACES } = await import("../src/data/kingWorld");
+  const theirs = Object.values(PLACES as Record<string, { flag: string; zh: string; en: string }>);
+  const apart = Object.values(LANDS).filter((l) => theirs.some((p) => p.flag === l.flag) && !theirs.some((p) => p.flag === l.flag && p.zh === l.zh && p.en === l.en) && !l.zh.includes("广西"));
+  ok(!apart.length, `and called what 国王游戏 calls it (${apart.map((l) => `${l.zh} ${l.en}`).join()})`);
+  const parts = world.flatMap((c) => [c.zh, c.en, c.from.why.zh, c.from.why.en, c.from.name.zh, c.from.name.en, c.from.place.zh, c.from.place.en]);
+  ok(parts.every((t) => t.trim() === t && t && !t.includes("|")), "nothing of a card is empty, and nothing is left of how they're written down");
+  ok(world.every((c) => /[。？！”]$/.test(c.from.why.zh) && /[.?!”]$/.test(c.from.why.en) && /[。？！]$/.test(c.zh) && /[.?!]$/.test(c.en)), "whole sentences, all of them");
+  ok(world.every((c) => c.from.why.zh.length <= 44 && c.from.why.en.length <= 170 && c.zh.length <= 44 && c.en.length <= 160), "and short ones: there are two of them on a card");
+  const drinks = /喝|酒|干杯|\b(drink|drinks|drinking|drank|wine|beer|sip)\b/i;
+  ok(!world.some((c) => c.heat === 1 && drinks.test(c.zh + c.en + c.from.why.zh + c.from.why.en)), "the mild ones say nothing of drinking");
+  const wet = [...WORLD.dare].filter((c) => /喝|干杯/.test(c.zh));
+  ok(wet.length > 0 && wet.every((c) => !!c.custom && !!c.dry && !drinks.test(c.custom.zh + c.custom.en + c.dry.zh + c.dry.en)), `${wet.length} drink: a table with its own penalty gets other words, over the card's too`);
+  ok(fromOf(wet[0], true)!.why.zh === wet[0].dry!.zh && fromOf(wet[0], false) === wet[0].from && fromOf(world[0], true) === world[0].from && fromOf(TRUTHS[0], false) === undefined, "and only that table");
+  ok(!world.some((c) => /台湾|香港|西藏|Taiwan|Hong Kong|Tibet|哈卡|haka/i.test(c.zh + c.en + Object.values(c.from.place).join() + Object.values(c.from.why).join())), "none of the few places and customs that are no party game");
+  // a game that was going when they went up gets them too, once
+  const sizes = deckSizes();
+  const { world: _, ...before } = sizes;
+  const pile = placesOf("dare", 2, undefined).filter((i) => i < 1000).slice(0, 40);
+  const more = grown({ dare2: pile }, before, (a) => a).dare2;
+  ok(more.length === 40 + WORLD.dare.filter((c) => c.heat === 2).length && pile.every((i) => more.includes(i)) && more.filter((i) => i >= 1000).every((i) => !!cardAt("dare", i)!.from), "a game from before them has them shuffled in");
+  ok(grown({ dare2: more }, sizes, (a) => a).dare2 === more, "and only once");
+}
 
 // 9. one loop moves everything on the page, and used to be over for good as soon as anything in it threw, or a frame it
 // had asked for never came: then the bottle never came to rest, and whoever it picked had nothing to press

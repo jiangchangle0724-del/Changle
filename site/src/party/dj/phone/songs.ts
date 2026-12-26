@@ -4,12 +4,12 @@
  * the tests.
  */
 import { singersIn } from "../../../shared/dj/plan";
-import { KARAOKE, type YtHit } from "../../../shared/dj/youtube";
+import { KARAOKE, type YtHit, type YtNo } from "../../../shared/dj/youtube";
 
 /** A song a phone can ask for: `yt`, its video, when it's known; `song`, its number on the site's list;
  *  `local`, a file on the big screen's computer; `again`, one played tonight (its id there). */
 /** `out`: YouTube plays it only on its own site or in its app (SongReq `out`); `ktv`: its video is one to sing to already, or "none": looked for, and there's none */
-export type Pick = { t: string; a: string; yt?: string; song?: number; local?: string; again?: string; out?: true; ktv?: true | "none" };
+export type Pick = { t: string; a: string; yt?: string; song?: number; local?: string; again?: string; out?: true; ktv?: true | "none"; /** in the place of a video of it that can't play here, and why that one can't */ kept?: YtNo };
 export const pickId = (p: Pick) => (p.local ? `f:${p.local}` : p.yt ? `y:${p.yt}` : p.song !== undefined ? `s:${p.song}` : `t:${p.t}|${p.a}`);
 
 /** A song on the site's list (or a file on the big screen's computer: `local`), folded for searching. */

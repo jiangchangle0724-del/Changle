@@ -6,6 +6,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /sounds/freeze/songs/*
   Cache-Control: public, max-age=31536000, immutable
+/sounds/loud/*
+  Cache-Control: public, max-age=31536000, immutable
 /sounds/xmas/*
   Cache-Control: public, max-age=31536000, immutable
 /sounds/newyear/*
@@ -32,6 +34,8 @@
   Cache-Control: public, max-age=86400
 /split/*
   X-Robots-Tag: noindex
+/split/guide
+  ! X-Robots-Tag
 /t/*
   Cache-Control: no-cache
   X-Robots-Tag: noindex

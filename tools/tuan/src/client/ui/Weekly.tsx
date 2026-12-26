@@ -9,8 +9,8 @@ import { LangSwitch, Skeleton, useLang, useTitle } from "./common";
 import { OwnerLocked, BackLink, useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { FlyerParts } from "./flyer";
 import { offerFlyer } from "./flyers";
-import { posterHeading, shopParts } from "./ShopPoster";
-import { closesWords, XhsFields, xhsFlyer, xhsWords } from "./XhsSheet";
+import { closesWords, posterHeading, shopParts } from "./ShopPoster";
+import { XhsFields, xhsFlyer, xhsWords } from "./XhsSheet";
 
 function words(): WeeklyWords {
   const { city, and, tags } = xhsWords();

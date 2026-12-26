@@ -84,7 +84,7 @@ export const toneOf = (net: number) => (net > 0 ? "is-owed" : net < 0 ? "is-owin
  * What they still pay, or get, can be changed here in all (改金额, Adjust.tsx; Steve, 2026-12-25: 修改他个人的总金额), but
  * for your own: yours goes by each transfer.
  */
-export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit }: { ledger: Ledger; who: string | null; onClose: () => void; me: string | undefined; lang: Lang; /** not a locked ledger, nor one opened to look at */ mayChange?: boolean; /** on to the people's own sheet, where a name and 收款方式 are changed */ onEdit?: () => void }) {
+export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit }: { ledger: Ledger; who: string | null; onClose: () => void; me: string | undefined; lang: Lang; /** not a locked ledger, nor one opened to look at */ mayChange?: boolean; /** on to their line on the people's own sheet, where a name and 收款方式 are changed */ onEdit?: (who: string) => void }) {
   // the person the sheet shows, kept while it slides away so it doesn't empty on its way out
   const last = useRef<string | null>(null);
   if (who) last.current = who;
@@ -235,7 +235,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
               icon={Pencil}
               onClick={() => {
                 onClose();
-                onEdit();
+                if (who) onEdit(who);
               }}
             >
               {say(lang, "personEdit")}

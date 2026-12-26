@@ -57,6 +57,8 @@ test('a picture that did not come leaves its place empty, and comes later', asyn
   const lost = page.locator('img[data-lost]');
   await expect(lost.first()).toBeAttached();
   await expect(lost.first()).toBeHidden();
+  await page.locator('.dock-join').click();
+  await page.locator('.way.is-one').click();
   await expect(page.locator('.crew .guest').first(), 'someone is there all the same').toBeVisible();
   gone = false;
   await expect(lost).toHaveCount(0, { timeout: 15_000 });

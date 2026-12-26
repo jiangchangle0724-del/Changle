@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ART, art } from "../../lib/art";
 import { midnightOf } from "../../shared/dj/midnight";
-import type { FireSay, RoomView } from "../../shared/protocol";
+import type { FireSay } from "../../shared/protocol";
+import { onTv } from "../onTv";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { fetchFaces } from "../table/Guest";
 import { useStore } from "../../store";
@@ -26,9 +27,6 @@ export function warmFire(toy?: string, place?: string) {
 
 /** `eve`: a new year's midnight, its key (shared/dj/midnight.ts) */
 export type Fire = { say: FireSay; at: number; by: string; pid?: string; eve?: string };
-
-/** Is there a big screen at this table: a TV, or a phone that is one? */
-export const onTv = (room: RoomView | null | undefined) => !!room && (room.screens > 0 || room.seats.some((s) => s.on && s.watch));
 
 /** the city it goes up over, the big screen's own */
 export const CITY = `${ART}/tv/city.webp`;

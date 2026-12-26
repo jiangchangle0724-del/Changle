@@ -268,6 +268,9 @@ export type SongReq = {
   /** the video of it that wouldn't play here (Dec 22): the speaker finds another by its name (`find`),
    *  once a song */
   lost?: string;
+  /** (theirs to sing) videos of it refused so far: many a KTV version is kept to YouTube's own site, so the
+   *  next one is tried, `singTries` in all, the original last (find.ts) */
+  tries?: number;
   /** (a clip the DJ can play over its drums: no licensed source sets one now; LICENSES.md) */
   p?: string;
   /** one of the host's own songs (a night of them): its id in the room's `crate` */
@@ -547,6 +550,10 @@ export const DECK = {
   /** 导入歌单 from another app: how long a song up next waits for the speaker to find its video on
    *  YouTube before it plays as the DJ's remix (found: it starts as any other) */
   findMs: 8000,
+  /** a song to sing: this many of its videos are tried, one refused after another (they're all from one search), the
+   *  last the original; and it was sung (唱完了 on the big screen) once it's been on this long */
+  singTries: 4,
+  sungMs: 20_000,
   reqPlayMs: 90_000,
   /** a whole song from YouTube starts on its drop's bar (the big screen has it cued and buffered
    *  while it's up next, and the DJ lets go with the drop's boom), and plays at most this long (the

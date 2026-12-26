@@ -39,9 +39,12 @@ function listen(page, who) {
 /** What went wrong in a page's code since it was last asked. */
 export const errorsOf = (page) => [...new Set(page.errors.splice(0))].map((e) => `${page.who} ERROR ${e}`);
 
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1";
 /** A phone in a hand: it holds still, upright, and says so. */
 export async function phone(browser, who, { width = WIDTH, height = HEIGHT, players = [], sound = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, ...speaks });
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, ...speaks, ...(process.env.APP && { userAgent: IPHONE }) });
+  // (APP=1: opened from the home screen, where an iPhone's page scrolls in its box: src/lib/ownScroll.ts)
+  if (process.env.APP) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
   await context.addInitScript((settings) => {
     localStorage.getItem("lazysusan.settings.v1") ?? localStorage.setItem("lazysusan.settings.v1", settings);
     setInterval(() => {

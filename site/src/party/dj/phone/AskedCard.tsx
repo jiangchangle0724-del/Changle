@@ -12,6 +12,7 @@ import { haptic } from "../../../lib/sfx";
 import { Cover } from "../art";
 import { giftTag } from "../deck/words";
 import { NO_KTV, singIt, type Ask, type G, type NoTube } from "./ask";
+import { IN_PLACE } from "./youtube";
 
 /** how long the card stays if nobody touches it, and once the song's on */
 const STAY_MS = 9000;
@@ -78,6 +79,7 @@ export function AskedCard({ ask, g, zh, gift }: { ask: Ask; g: G; zh: boolean; g
         <span className="djr-asked-text">
           <b>{p.t}</b>
           {ktv && <span className={how === "ktv" ? "djr-asked-ktv" : "djr-asked-own"}>{ktv}</span>}
+          {p.kept && <span className="djr-asked-own">{IN_PLACE[p.kept][zh ? "zh" : "en"]}</span>}
           <span>{dressed ?? where}</span>
         </span>
         <button type="button" className="djr-asked-x" onClick={ask.dismiss} aria-label={zh ? "收起" : "Close"}>

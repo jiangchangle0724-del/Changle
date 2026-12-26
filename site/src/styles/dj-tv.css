@@ -348,6 +348,21 @@
   left: 50%;
   transform-origin: 50% 100%;
 }
+/* (the night plays from the moment it opens, Dec 25, and an iPad's tap is on the video: its word about full screen is said for
+   a while, then makes way for the names on the floor. A tap does it all the same) */
+.tvx ~ .tv-gate {
+  animation: tv-nudge 2.4s ease-in-out infinite, tvx-gate-away var(--dur-emphasis) linear 14s forwards;
+}
+@keyframes tvx-gate-away {
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+/* (the sound's tap first: it's the one that matters, and full screen can wait for the next) */
+.tvx.is-asking ~ .tv-gate {
+  visibility: hidden;
+}
 .tvx.is-covered ~ .tv-controls {
   z-index: 47;
 }

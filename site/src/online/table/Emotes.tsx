@@ -4,12 +4,13 @@ import { afterTap, Tick } from "../../lib/tick";
 import { REACTIONS, type SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Art } from "../../ui/Art";
+import { warmLoud } from "../loud/door";
 import { useReactionLabel } from "../reactions";
 import { useRoom } from "../RoomContext";
 import { Sitter } from "./Sitter";
 
-/** Things to shout across the table: yourself in the corner; tap it and they line up beside it, and stay while you use them. `onFire`: 放烟花, above them. */
-export function Emotes({ seat, onFire }: { seat: SeatView; onFire?: () => void }) {
+/** Things to shout across the table: yourself in the corner; tap it and they line up beside it, and stay while you use them. Above them, 放烟花 (`onFire`) and 闹一闹 (`onLoud`). */
+export function Emotes({ seat, onFire, onLoud }: { seat: SeatView; onFire?: () => void; onLoud?: () => void }) {
   const { act } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
@@ -60,6 +61,25 @@ export function Emotes({ seat, onFire }: { seat: SeatView; onFire?: () => void }
           >
             <Art name="rocket" />
             {lang === "zh" ? "庆祝" : "Celebrate"}
+            <Tick />
+          </button>
+        )}
+        {onLoud && (
+          <button
+            type="button"
+            className="emote emote-fire emote-loud"
+            style={{ ["--i" as string]: REACTIONS.length + 2 }}
+            onPointerDown={warmLoud}
+            onClick={() => {
+              haptic(8);
+              afterTap(() => {
+                setOpen(false);
+                onLoud();
+              });
+            }}
+          >
+            <Art name="megaphone" />
+            {lang === "zh" ? "闹一闹" : "Make some noise"}
             <Tick />
           </button>
         )}

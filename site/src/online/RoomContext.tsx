@@ -3,6 +3,7 @@ import type { Action, GameView, PenaltyEvent, RoomEvent, RoomView, ServerMsg, St
 import { clearIntent, isCode, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { track } from "../lib/track";
+import { TableClock } from "./now";
 import { RoomSocket, type Status, type Stop } from "./socket";
 import { savedLook, saveLook } from "./table/look";
 import { isOver } from "./table/menu";
@@ -356,7 +357,11 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <TableClock value={now}>
+      <Ctx.Provider value={value}>{children}</Ctx.Provider>
+    </TableClock>
+  );
 }
 
 export function useRoom() {

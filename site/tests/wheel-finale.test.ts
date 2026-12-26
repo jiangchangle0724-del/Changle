@@ -203,16 +203,16 @@ const who = (stars: Star[], key: string, dry = false) => titles(stars, dry).find
 
   /* the picture between the words and the foot of its box, on every screen (pixels: half the box, the wheel's radius, the words) */
   const DEG = Math.PI / 180;
-  const boxes: [string, number, number, number, number][] = [
-    ["a tall phone", 390, 185, 150, 0],
-    ["a small one", 246, 176, 172, 0],
-    ["one held sideways", 169, 166, 70, 0],
-    ["the TV", 365, 359, 170, 130],
+  const boxes: [string, number, number, number, number, number][] = [
+    ["a tall phone", 390, 185, 187, 150, 0],
+    ["a small one", 246, 176, 179, 172, 0],
+    ["one held sideways", 169, 166, 406, 70, 0],
+    ["the TV", 365, 359, 600, 170, 130],
   ];
-  for (const [name, half, r, words, wordsAfter] of boxes) {
+  for (const [name, half, r, wide, words, wordsAfter] of boxes) {
     const size = sizeOf(plan.hits.length);
     let out = "";
-    const see = watch(0, (d) => (d.place(half, r), (d.words = words)));
+    const see = watch(0, (d) => (d.place(half, r, wide), (d.words = words)));
     const look = (when: string) => {
       const { eye: e, level } = see.d.moment;
       const u = (r / OUTER) * e.size;
@@ -224,6 +224,7 @@ const who = (stars: Star[], key: string, dry = false) => titles(stars, dry).find
         see.d.moment.beat !== "sum" && stop
           ? level[stop.i] * thick(plan.most) + size + 0.24 - e.y
           : 0.9 * ((Math.max(...level) * thick(plan.most) - e.y) * c + STAND * s + size + 0.2);
+      if (u * OUTER > wide * 1.01 && see.d.moment.beat !== "sum" && !stop) out ||= `${when}: wider than its box`;
       if (middle - u * tops < roof - 6) out ||= `${when}: ${Math.round(roof - (middle - u * tops))} px over the words' foot`;
       if (see.d.moment.beat === "sum" || !stop) {
         const low = 1.12 * (e.y * c + 1.16 * s);
@@ -237,8 +238,8 @@ const who = (stars: Star[], key: string, dry = false) => titles(stars, dry).find
     see.to(plan.luck! + 1.2);
     look("锦鲤");
     see.d.words = wordsAfter;
-    see.d.place(name === "a tall phone" ? 148 : name === "a small one" ? 100 : half * 0.9, name === "a tall phone" ? 146 : name === "a small one" ? 98 : r * 0.9);
     const [h0, r0] = name === "a tall phone" ? [148, 146] : name === "a small one" ? [100, 98] : [half * 0.9, r * 0.9];
+    see.d.place(h0, r0, wide * 0.7);
     see.to(plan.end + 2.5);
     const { eye: e, level } = see.d.moment;
     const u = (r0 / OUTER) * e.size;
