@@ -4,7 +4,7 @@
  * tapped; and everything counted so far. Each move gives back a new table and leaves the old one
  * alone, so a card thrown by mistake can come back exactly as it was.
  */
-import { CARDS, catAt, DEPTH, LISTED, type Cat, type Mode, type Prompt } from "../data/prompts";
+import { askFor, CARDS, catAt, DEPTH, isHot, LISTED, type Cat, type Mode, type Prompt } from "../data/prompts";
 import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
 import type { PromptsTally } from "../shared/protocol";
@@ -25,11 +25,11 @@ export type Dealt = {
   twist: Twist | null;
 };
 
-/** How this table plays. */
-export type House = { packs: readonly Cat[]; fingers: Fingers; twists: boolean; players: readonly string[] };
+/** How this table plays (`custom`: its penalty is one of its own, not a drink). */
+export type House = { packs: readonly Cat[]; fingers: Fingers; twists: boolean; players: readonly string[]; custom?: boolean };
 
-/** What the card that's up came to: who drinks, how many sips, and whether they were the only one or the whole table. */
-export type Paid = { who: string[]; times: number; kind: "some" | "only" | "all" };
+/** What the card that's up came to: who drinks, how many sips, and whether they were the only one or the whole table; 追问: what they're asked. */
+export type Paid = { who: string[]; times: number; kind: "some" | "only" | "all"; ask?: T; /** 替罪羊: everyone it was drawn from */ of?: string[] };
 
 export type Table = {
   mode: Mode;
@@ -61,6 +61,8 @@ export type Table = {
   twistAgo: number;
   lastTwist: Twist | null;
   titlesAgo: number;
+  /** 追问: what has been asked tonight */
+  asked?: readonly string[];
 };
 
 /** 中场战报: a gold card with the titles so far, once this many cards have gone by. */
@@ -75,7 +77,7 @@ function dealt(t: Omit<Table, "next">, key: number, house: House, random: Dice):
   const blank: Dealt = { key, kind: "card", card: null, at: null, from: "deck", who: null, twist: null };
   if (!house.fingers && t.titlesAgo >= TITLES_EVERY && awardsOf(house.players, t.tally).length > 1) return { ...rest, next: { ...blank, kind: "titles" } };
   const n = t.n + 1;
-  const twist = house.twists && !house.fingers ? twistFor(n, t.twistAgo + 1, t.lastTwist, house.players.length, random) : null;
+  const twist = house.twists && !house.fingers ? twistFor(n, t.twistAgo + 1, t.lastTwist, { mode, players: house.players.length, hot: isHot(house.packs), custom: house.custom }, random) : null;
   // what the AI wrote for tonight comes first; the table's own cards take turns with the deck's, so nobody can tell which is coming
   if (t.ai[mode].length) {
     const [card, ...ai] = t.ai[mode];
@@ -162,18 +164,21 @@ export function tap(t: Table, id: string): Table {
 }
 
 /** Whoever has been tapped drinks: the sips, the titles and the fingers are counted. */
-export function pay(t: Table, house: House): Table {
+export function pay(t: Table, house: House, random: Dice = Math.random): Table {
   const { up } = t;
   if (up.kind !== "card" || t.paid) return t;
   const playing = house.players.filter((id) => id !== up.who);
-  const who = playing.filter((id) => t.picked.includes(id));
-  if (!who.length) return t;
+  const tapped = playing.filter((id) => t.picked.includes(id));
+  if (!tapped.length) return t;
+  // 替罪羊: one of them, by lot, drinks for all (the titles still count everyone who has)
+  const who = up.twist === "one" ? [tapped[Math.min(tapped.length - 1, Math.floor(random() * tapped.length))]] : tapped;
   const never = t.mode === "never";
-  const times = up.twist === "double" ? 2 : 1;
+  const times = up.twist === "double" || up.twist === "one" ? 2 : 1;
+  const ask = up.twist === "ask" ? askFor(t.mode, up.card?.cat, t.asked ?? [], random) : undefined;
   const drinks = { ...t.drinks };
   for (const id of who) drinks[id] = (drinks[id] ?? 0) + times;
   // for the titles: 反转 taps whoever hasn't, and 连坐 taps whoever they dragged along too
-  const did = up.twist === "pair" ? [] : up.twist === "flip" ? (never ? playing.filter((id) => !who.includes(id)) : []) : who;
+  const did = up.twist === "pair" ? [] : up.twist === "flip" ? (never ? playing.filter((id) => !tapped.includes(id)) : []) : tapped;
   let tally = counted(t.tally, did, never ? "y" : "v");
   if (never && did.length === 1 && playing.length >= 3) tally = counted(tally, did, "o");
   let { lost } = t;
@@ -182,8 +187,9 @@ export function pay(t: Table, house: House): Table {
     ({ lost, out } = fold(t.lost, who, house.fingers));
     if (out.length) tally = counted(tally, out, "x");
   }
-  const table = never && up.twist !== "pair" && playing.length >= 3;
-  return { ...t, drinks, tally, lost, out, paid: { who, times, kind: table && who.length === 1 ? "only" : table && who.length === playing.length ? "all" : "some" } };
+  const table = never && up.twist !== "pair" && up.twist !== "one" && playing.length >= 3;
+  const kind = table && who.length === 1 ? "only" : table && who.length === playing.length ? "all" : "some";
+  return { ...t, drinks, tally, lost, out, paid: { who, times, kind, ...(ask && { ask }), ...(up.twist === "one" && { of: tapped }) }, ...(ask && { asked: [...(t.asked ?? []), ask.zh] }) };
 }
 
 /** The card under the top one goes back, and another is dealt under these rules. */

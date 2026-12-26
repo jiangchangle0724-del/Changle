@@ -10,10 +10,10 @@ import { haptic, sfx } from "../lib/sfx";
 import { afterTap, Tick } from "../lib/tick";
 import { track } from "../lib/track";
 import type { Speed } from "../lib/trail";
-import { CARDS, CATS, FAMILY, FAMILY_ALL, isHot, MILD, SHOWS, type Cat, type Mode, type Way } from "../data/prompts";
+import { CARDS, CATS, FAMILY, FAMILY_ALL, isHot, MILD, SHOWS, toDo, type Cat, type Mode, type Way } from "../data/prompts";
 import { UI, type T } from "../i18n";
 import { Guest } from "../online/table/Guest";
-import { awardsOf, FAMILY_FINGERS, familyFingers, FINGERS, type Fingers } from "../shared/prompts";
+import { awardsOf, FAMILY_FINGERS, familyFingers, FINGERS, hasMore, type Fingers } from "../shared/prompts";
 import { WHO_PLAYERS } from "../shared/whodid";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -26,6 +26,8 @@ import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
 import { PromptSay } from "./PromptSay";
 import { freshFirst, markSeen, metPlaces, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
+import { LOT_SAYS, TWISTS_SAY, useTwistSays } from "./PromptTwist";
+import { useLot } from "./promptsLot";
 import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
 import { WhoDecks } from "./WhoDecks";
 import type { WhoTable } from "./whoTable";
@@ -135,7 +137,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   const [fingers, setFingers] = useState<Fingers>(saved?.fingers ?? (family ? FAMILY_FINGERS : 0));
   const [twists, setTwists] = useState(saved?.twists ?? true);
   const ids = useMemo(() => players.map((p) => p.id), [players]);
-  const house: House = { packs, fingers, twists, players: ids };
+  const house: House = { packs, fingers, twists, players: ids, custom: !!customPenalty.trim() };
 
   const [own, setOwn] = useState<OwnPrompt[]>(() => readOwn(family));
   const [ownOpen, setOwnOpen] = useState(false);
@@ -187,6 +189,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   const width = useWidth(deck);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
+  const lot = useLot();
   const later = (ms: number, fn: () => void) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
@@ -267,10 +270,20 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
     const was = live.current;
     const now = pay(was, house);
     if (now === was) return;
+    // 替罪羊: the light goes round everyone who was tapped first
+    const { of, who } = now.paid!;
+    if (!of || of.length < 2 || still) return settle(was, now);
+    lot.run(of, who[0], () => live.current === was && settle(was, now), (k, last) => {
+      haptic(last ? 18 : 5);
+      if (sound) sfx.woodblock(last ? 1.5 : 1 + k * 0.03, last ? 0.9 : 0.5);
+    });
+  };
+  const settle = (was: Table, now: Table) => {
     remember(was);
     setT(now);
     stamp(now);
-    const note = was.up.card ? sayOf(was.mode, was.up.card, lang, was.up.who ? nameOf(was.up.who) : "") : undefined;
+    const does = toDo(was.up.twist, was.mode, now.paid?.ask, pen.isCustom);
+    const note = does ? does[lang] : was.up.card ? sayOf(was.mode, was.up.card, lang, was.up.who ? nameOf(was.up.who) : "") : undefined;
     const end = () => {
       if (!now.out.length) return;
       forget();
@@ -303,6 +316,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   /** The next card, thrown or by the button. Whoever was tapped drinks to this one on the way. */
   const toss = (dir = -1, v: Speed = { x: dir * FLICK.x, y: FLICK.y }) => {
     const was = live.current;
+    if (lot.on) return home(place(was.up.key), v);
     // (the last finger is down: this card stays till the whole screen has said so)
     if (was.up.kind === "show") {
       fly(was, dir, v);
@@ -313,8 +327,8 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
     let now = was;
     if (was.picked.length && !was.paid) {
       now = pay(was, house);
-      // the only one, or everyone: worth stopping for. So is the end of the game, and a penalty to read
-      if (now.paid && (now.paid.kind !== "some" || now.out.length || (pen.isCustom && !family))) {
+      // the only one, or everyone: worth stopping for. So is the end of the game, a penalty to read, and a 加料卡 with more to it
+      if (now.paid && (now.paid.kind !== "some" || now.out.length || (pen.isCustom && !family) || hasMore(was.up.twist))) {
         home(place(was.up.key), v);
         return drink();
       }
@@ -339,6 +353,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
 
   /** The stamp comes off, or the last card comes back from the side it left by. */
   const undo = () => {
+    lot.stop();
     const was = past.current.at(-1);
     if (!was) return;
     past.current = past.current.slice(0, -1);
@@ -374,12 +389,15 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
 
   const onTap = (id: string) => {
     const was = live.current;
+    if (lot.on) return;
     // after the stamp a face can still go in or out: the card is counted again from before it
     if (was.paid) {
       const before = past.current.at(-1);
       if (!before || before.up.key !== was.up.key || was.out.length) return;
-      const picked = tap({ ...before, picked: was.paid.who }, id);
-      const now = pay(picked, house);
+      const picked = tap({ ...before, picked: was.paid.of ?? was.paid.who }, id);
+      const again = pay(picked, house);
+      // (追问: the question they've just read stays)
+      const now = was.paid.ask && again.paid ? { ...again, paid: { ...again.paid, ask: was.paid.ask }, asked: was.asked } : again;
       setT(now);
       if (now.paid) stamp(now);
       else {
@@ -500,13 +518,18 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   /* ---------- what it says ---------- */
 
   const { paid } = t;
+  const twistSays = useTwistSays(lang);
   const sip = paid && paid.times > 1 ? pen.line({ zh: "喝两口", en: "two sips" }, { zh: "罚两次", en: "the penalty twice" }) : line({ zh: "喝一口", en: "a sip" }, { zh: "受罚", en: "the penalty" }, { zh: "弯一根手指", en: "a finger down" });
   const ask = (): string => {
+    if (lot.on) return pen.line(LOT_SAYS.drink, LOT_SAYS.custom);
     if (up.kind === "cover") return zh ? "左右滑，或者点开始" : "Swipe it away, or tap Start";
     if (up.kind === "show") return zh ? `${inZh(t.out)}的手指先弯完，上台！`.trim() : `${names(t.out)} ran out of fingers. On stage!`;
     if (up.kind === "titles") return over ? (zh ? `${inZh(t.out)}的手指先弯完，这局结束`.trim() : `${names(t.out)} ran out of fingers. Game over.`) : zh ? "滑走，接着玩" : "Swipe it away to play on";
     if (paid) {
       const who = paid.who;
+      // 加料卡: what they do besides drinking
+      const does = twistSays({ twist: up.twist, mode: t.mode, names: zh ? inZh(who).trim() : names(who), some: who.length > 3 ? (zh ? (never ? "做过的" : "被指的") : never ? "Whoever has" : "Whoever it is") : undefined, ask: paid.ask });
+      if (does) return does;
       if (paid.kind === "all") return up.twist === "flip" ? (zh ? "没有一个人做过，一起来" : "Not one of you. All together now") : line({ zh: "全员沦陷，一起举杯", en: "Every one of you. Raise your glasses" }, { zh: "全员沦陷，一起受罚", en: "Every one of you. Everyone pays" }, { zh: "全员沦陷，一起弯一根", en: "Every one of you. A finger down each" });
       if (paid.kind === "only") return up.twist === "flip" ? (zh ? `只有${inZh(who)}没做过？` : `Only ${names(who)} hasn't?`) : zh ? `只有${inZh(who)}做过，讲讲吧` : `Only ${names(who)} has. Story time`;
       const list = who.length <= 3 ? names(who) : zh ? `${who.length} 个人` : `${who.length} of you`;
@@ -529,10 +552,12 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   };
   const chosen = t.picked;
   const double = up.twist === "double";
+  // (替罪羊: nobody knows yet who it'll be)
+  const byLot = up.twist === "one" && chosen.length > 1;
   const main =
     onCard && chosen.length && !paid ? (
-      <button key="main" type="button" className="btn btn-lg btn-penalty pd-main" onClick={once(drink)}>
-        <span className="pd-main-do">{line({ zh: double ? "喝两口" : "喝", en: double ? "Two sips" : "Drink" }, { zh: double ? "罚两次" : "受罚", en: "Penalty" }, { zh: "弯手指", en: "Finger down" })}</span>
+      <button key="main" type="button" className="btn btn-lg btn-penalty pd-main" onClick={once(drink)} disabled={!!lot.on}>
+        <span className="pd-main-do">{byLot ? (zh ? "抽一个" : "Draw one") : line({ zh: double ? "喝两口" : "喝", en: double ? "Two sips" : "Drink" }, { zh: double ? "罚两次" : "受罚", en: "Penalty" }, { zh: "弯手指", en: "Finger down" })}</span>
         <span className="pd-main-who">{chosen.length === 1 ? nameOf(chosen[0]) : zh ? `${chosen.length} 个人` : chosen.length}</span>
         <Tick key="tick" />
       </button>
@@ -640,7 +665,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
         {!family && (
           <Toggle
             label={zh ? "加料卡" : "Twists"}
-            note={fingers ? (zh ? "数手指的时候不出" : "Not while counting fingers") : zh ? "偶尔来一张双倍、反转或者连坐" : "Now and then a card comes doubled, flipped, or takes someone with you"}
+            note={fingers ? (zh ? "数手指的时候不出" : "Not while counting fingers") : TWISTS_SAY[lang]}
             on={twists && !fingers}
             disabled={!!fingers}
             onChange={switchTwists}
@@ -654,12 +679,12 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
     <p>
       {line(
         {
-          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，喝一口；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 喝，平手就一起喝。点「喝」盖章，或者直接把卡甩走，点了脸的人照样算喝。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改喝法：双倍喝两口，反转是没做过的喝，连坐是做过的再拉一个人陪喝。最下面那一行里可以换玩法和分类，辣和特辣是成人题，选上才会出。手机记得见过哪些题，没见过的先来。那里还能数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and drinks; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They drink; on a tie, they all do. Tap Drink to stamp it, or just throw the card away: whoever is tapped drinks either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is two sips, flipped means whoever hasn't drinks, and take one with you means whoever has picks someone to drink too. The line at the bottom changes the game and its categories; Spicy and Extreme are for adults only and dealt only when they're on. Phones remember the cards they've met; new ones come first. Fingers, in the same place: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，喝一口；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 喝，平手就一起喝。点「喝」盖章，或者直接把卡甩走，点了脸的人照样算喝。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡照卡上写的来：双倍喝两口，反转是没做过的喝，连坐是再拉一个人陪喝，还有追问、替罪羊、对视这些。最下面那一行里可以换玩法和分类，辣和特辣是成人题，选上才会出。那里还能数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。手机记得见过哪些题，没见过的先来。",
+          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and drinks; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They drink; on a tie, they all do. Tap Drink to stamp it, or just throw the card away: whoever is tapped drinks either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist written on it: double is two sips, flipped means whoever hasn't drinks, take one with you means whoever has picks someone to drink too; and there's a question to answer, a scapegoat, eye contact and more. The line at the bottom changes the game and its categories; Spicy and Extreme are for adults only and dealt only when they're on. Fingers, in the same place: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. Phones remember the cards they've met; new ones come first.",
         },
         {
-          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 受罚，平手就一起罚。点「受罚」盖章，或者直接把卡甩走，点了脸的人照样算。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改罚法：双倍罚两次，反转是没做过的受罚，连坐是做过的再拉一个人陪罚。最下面那一行里可以换玩法和分类，辣和特辣是成人题，选上才会出。手机记得见过哪些题，没见过的先来。那里还能数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They take the penalty; on a tie, they all do. Tap Penalty to stamp it, or just throw the card away: whoever is tapped pays either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is twice the penalty, flipped means whoever hasn't pays, and take one with you means whoever has picks someone to pay too. The line at the bottom changes the game and its categories; Spicy and Extreme are for adults only and dealt only when they're on. Phones remember the cards they've met; new ones come first. Fingers, in the same place: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 受罚，平手就一起罚。点「受罚」盖章，或者直接把卡甩走，点了脸的人照样算。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡照卡上写的来：双倍罚两次，反转是没做过的受罚，连坐是再拉一个人陪罚，还有追问、替罪羊、对视这些。最下面那一行里可以换玩法和分类，辣和特辣是成人题，选上才会出。那里还能数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。手机记得见过哪些题，没见过的先来。",
+          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They take the penalty; on a tie, they all do. Tap Penalty to stamp it, or just throw the card away: whoever is tapped pays either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist written on it: double is twice the penalty, flipped means whoever hasn't pays, take one with you means whoever has picks someone to pay too; and there's a question to answer, a scapegoat, eye contact and more. The line at the bottom changes the game and its categories; Spicy and Extreme are for adults only and dealt only when they're on. Fingers, in the same place: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. Phones remember the cards they've met; new ones come first.",
         },
         {
           zh: "每人伸出五根手指。我从来没有：念出卡片，做过这件事的人点一下自己的脸，弯一根手指；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 弯一根，平手就一起弯。点「弯手指」盖章，或者直接把卡甩走，点了脸的人照样算。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。谁的手指先弯完，谁演一个小节目，这局结束，再来一局。最下面那一行里可以换玩法、分类和手指的数目。",
@@ -775,7 +800,8 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
             }}
             picked={paid ? paid.who : chosen}
             named={up.who}
-            star={paid?.kind === "only" ? paid.who[0] : null}
+            drawing={!!lot.on}
+            star={lot.on ?? (paid?.kind === "only" || paid?.of ? paid.who[0] : null)}
             drinks={t.drinks}
             gain={paid?.times ?? 0}
             fingers={fingers}
