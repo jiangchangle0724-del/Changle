@@ -296,7 +296,7 @@ const SIZE_LAST = /(?:^|[\s,(:|=~→\-–—])((?:特大|超大|加大|迷你|�
 
 type Entry = Omit<PastedGood, "section">;
 
-const EACH_AT_MOST = new RegExp(`(?:每人|一人|每户)(?:最多|限[购購]?|只能买?|限买) ?(\\d+) ?(?:${WORD})?|limit (\\d+)(?: per (?:person|customer|order))?`, "gi");
+const EACH_AT_MOST = new RegExp(`(?:每人|一人|每户)(?:最多|限[购購]?|只能买?|限买) ?(\\d+) ?(?:${WORD})?|limit (\\d+)(?: per (?:person|customer|order))?|(?<![\\u3400-\\u9fff])限[购購]? ?(\\d{1,2}) ?(?:${WORD})`, "gi");
 const ONLY_SO_MANY = new RegExp(`(?:限量|仅限|仅剩|只剩|还剩|剩下|剩|只有|共有|库存|存货) ?[:=]? ?(\\d+) ?(?:${WORD})?|(?:in stock|stock)[:=]? ?(\\d+)|(?:only )?(\\d+) left\\b|(?:only|limited to) (\\d+)(?! ?(?:\\$|\\/))\\b`, "gi");
 /** Take what's said of how many there are, and how many each may have, out of a line. */
 function limits(text: string): { text: string; stock: number | null; perBuyer: number | null; multi: Multi | null; out: boolean } {
@@ -307,8 +307,8 @@ function limits(text: string): { text: string; stock: number | null; perBuyer: n
   const rest = (deal ? text.replace(deal[0], " ") : text)
     .replace(new RegExp(OUT, "gi"), " ")
     .replace(TAX_SAID, " ")
-    .replace(EACH_AT_MOST, (_, zh?: string, en?: string) => {
-      perBuyer = Number(zh ?? en);
+    .replace(EACH_AT_MOST, (_, zh?: string, en?: string, bare?: string) => {
+      perBuyer = Number(zh ?? en ?? bare);
       return " ";
     })
     .replace(ONLY_SO_MANY, (_, a?: string, b?: string, c?: string, d?: string) => {
@@ -787,8 +787,10 @@ function byPairs(text: string, loose: boolean): Entry[] {
 function pass(lines: readonly string[], loose: boolean): Pasted {
   const fulls = lines.map((raw) =>
     plain(raw.slice(0, 400)).replace(/\t/g, " ").replace(/\.{2,}|…+|·{2,}|_{2,}/g, " … ").replace(/(?<=[\u3400-\u9fffa-z)])~(?=\S)/gi, " - ")
-      // ("水饺 50/袋 $22": so many in one)
-      .replace(/(?<![\d.$¥])(\d{1,3}) ?\/ ?(袋|盒|包|箱|bag|box|pack|tray|jar)(?![a-z])(?=\s*(?:[-–—:=]\s*)?[$¥]? ?\d)/gi, (_, n: string, by: string) => (CJK.test(by) ? `${n}个/${by}` : `${n} pcs/${by}`)).replace(AT_LEAST, "($1)").replace(/(?<![a-z\d])(?:half|1\/2|0\.5)(?: an?|-)? ?(?:dozen|doz|dz)(?![a-z])/gi, "6 pcs").replace(/^(\W*)(?:an? |one )?dozen (?=[a-z]{3})/i, "$112 pcs "),
+      // ("水饺 22/袋 2袋40": one for 22, and two for 40)
+      .replace(/(?<![\d.])[$¥]?(\d+(?:\.\d+)?) ?\/ ?(袋|盒|包|箱|份|盘|个|只|条|斤|磅)[ ,，;；]*([2-9]|\d\d) ?\2 ?[$¥]?(\d+(?:\.\d+)?)(?![\d.]| ?[\u3400-\u9fffa-z/])/gi, (all, one: string, by: string, n: string, price: string) => (Number(price) > Number(one) && Number(price) <= Number(one) * Number(n) ? `$${one}/${by} ${n}${by}$${price}` : all))
+      // ("水饺 50/袋 $22": so many in one; "水饺 22/袋 2袋40" and "18/portion 2 left" say its price there)
+      .replace(/(?<![\d.$¥])(\d{1,3}) ?\/ ?(袋|盒|包|箱|份|盘|bag|box|pack|tray|jar|portion|serving|plate)(?![a-z])(?=\s*(?:[-–—:=]\s*)?(?:[$¥] ?\d|\d+(?:\.\d+)? ?(?:$|[刀元块塊/,，;；(（])))/gim, (_, n: string, by: string) => (CJK.test(by) ? `${n}个/${by}` : `${n} pcs/${by}`)).replace(AT_LEAST, "($1)").replace(/(?<![a-z\d])(?:half|1\/2|0\.5)(?: an?|-)? ?(?:dozen|doz|dz)(?![a-z])/gi, "6 pcs").replace(/^(\W*)(?:an? |one )?dozen (?=[a-z]{3})/i, "$112 pcs "),
   );
   // (one price on the line, or a before and a now: "一斤$145 半斤$75" says two things)
   for (const [at, full] of fulls.entries()) if (pricesIn(full, false).length === 1 || new RegExp(`(?:${WAS}|${NOW})`, "i").test(full)) fulls[at] = full.replace(PER_FIRST, " $2/$1");

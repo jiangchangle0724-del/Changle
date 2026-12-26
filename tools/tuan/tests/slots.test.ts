@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStretch, nextSlot, oneADay, readSlotPlan, slotDays, slotFor, slotGroups, slotOf, slotPlanIn, slotText, type SlotPlan } from "../src/engine/slots";
+import { isStretch, nextSlot, oneADay, readSlotPlan, slotDays, slotFor, slotGroups, slotOf, type SlotPlan, slotPlanIn, slotText, spanOf, timeText } from "../src/engine/slots";
 import { vancouverTime } from "../src/engine/time";
 
 // Friday 4 December 2026, 9:20 in the morning in Vancouver
@@ -64,12 +64,25 @@ describe("预约时间", () => {
   it("says a booked time the same way everywhere: its date, weekday and hours on Vancouver's clock", () => {
     const slot = { at: vancouverTime("2026-12-05", 11, 0), end: vancouverTime("2026-12-05", 11, 30) };
     expect(slotText(slot, "zh")).toBe("12月5日 周六 11:00–11:30");
-    expect(slotText(slot, "en")).toBe("Sat Dec 5, 11:00–11:30");
+    expect(slotText(slot, "en")).toBe("Sat Dec 5, 11–11:30 am");
     // (a time that ends at midnight ends at 00:00)
-    expect(slotText({ at: vancouverTime("2026-12-31", 23, 0), end: vancouverTime("2027-01-01", 0, 0) }, "en")).toBe("Thu Dec 31, 23:00–00:00");
+    const last = { at: vancouverTime("2026-12-31", 23, 0), end: vancouverTime("2027-01-01", 0, 0) };
+    expect([slotText(last, "zh"), slotText(last, "en")]).toEqual(["12月31日 周四 23:00–00:00", "Thu Dec 31, 11 pm–12 am"]);
     expect(slotOf({ slotAt: slot.at, slotEnd: slot.end })).toEqual(slot);
     expect(slotOf({ slotAt: null, slotEnd: null })).toBeNull();
     expect(slotOf({})).toBeNull();
+  });
+
+  it("writes a time of day as each language does", () => {
+    const en = (hour: number, minute = 0, whole = false) => timeText(hour, minute, "en", whole);
+    expect([en(0), en(0, 5), en(9), en(11, 30), en(12), en(12, 15), en(20), en(23, 59)]).toEqual(["12 am", "12:05 am", "9 am", "11:30 am", "12 pm", "12:15 pm", "8 pm", "11:59 pm"]);
+    // (a clock on a wall keeps its minutes)
+    expect(en(20, 0, true)).toBe("8:00 pm");
+    expect([timeText(0, 5, "zh"), timeText(20, 0, "zh"), timeText(20, 0, "zh", true)]).toEqual(["00:05", "20:00", "20:00"]);
+    // from one to the other: the half of the day once, where it's the same one
+    const span = (from: [number, number], to: [number, number], days = 0) => spanOf(vancouverTime("2026-12-05", ...from), vancouverTime(`2026-12-0${5 + days}`, ...to), "en");
+    expect([span([14, 0], [16, 30]), span([11, 0], [13, 0]), span([11, 30], [12, 0]), span([9, 15], [9, 45])]).toEqual(["2–4:30 pm", "11 am–1 pm", "11:30 am–12 pm", "9:15–9:45 am"]);
+    expect([span([22, 0], [2, 0], 1), span([10, 0], [10, 0], 1), span([12, 0], [23, 30])]).toEqual(["10 pm–2 am", "10 am–10 am", "12–11:30 pm"]);
   });
 
   it("puts the merchant's orders under their times, soonest first, those with none last; and finds the next time with orders to hand over", () => {

@@ -11,9 +11,12 @@ import { seatId, seatKey } from '../net/pad-link';
 import { CODE_RE, type FatalKey, type RoomView, type ServerMsg } from '../net/protocol';
 import { RoomSocket, wsUrl } from '../net/socket';
 import { setRich } from '../ui/pics';
+import { keepStill } from '../../../../site/src/lib/still';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）：iPhone 的 Safari 只在有人听点击的地方看 touch-action
 document.documentElement.addEventListener('click', () => {});
+// iPhone 的键盘收起来以后，钉在屏幕上的东西会画高一截：整页装进框里滚，就不会了（site/src/lib/unstick.ts）
+keepStill();
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const e = document.getElementById(id);

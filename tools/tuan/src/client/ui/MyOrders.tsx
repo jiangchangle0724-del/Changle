@@ -14,12 +14,11 @@ import { saidPaidIn } from "../../engine/talk";
 import { plainDollars } from "../../engine/money";
 import { waitingHere } from "../../engine/here";
 import { ORDER_RE } from "../../engine/ids";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
 import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
-import { said, saidAt, slotDayWords, t, type Key } from "../i18n";
+import { clockSpan, type Key, said, saidAt, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPeople, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
@@ -454,7 +453,7 @@ function headOf(group: DeskGroup, view: DeskView, now: number): string {
     const where = post ? t("post") : how === "delivery" ? `${t("delivery")} · ${said(name)}` : said(name);
     if (!slot) return [where, said(hours)].filter(Boolean).join(" · ");
     const { top, date } = slotDayWords(vancouverDay(slot.at), today);
-    return `${vancouverDay(slot.at) === today ? top : `${date} ${top}`} ${clockOf(slot.at)}–${clockOf(slot.end)} · ${where}`;
+    return `${vancouverDay(slot.at) === today ? top : `${date} ${top}`} ${clockSpan(slot.at, slot.end)} · ${where}`;
   }
   return t(VIEW_WORDS[view]);
 }
@@ -535,7 +534,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
                 <>
                   {slot && timed ? <IconClock size={14} /> : <IconPin size={14} />}
                   <span>
-                    {slot && day && timed && `${day.top} ${clockOf(slot.at)}–${clockOf(slot.end)} · `}
+                    {slot && day && timed && `${day.top} ${clockSpan(slot.at, slot.end)} · `}
                     {order.post ? t("post") : order.how === "delivery" ? `${t("delivery")}${order.place ? ` ${said(order.place)}` : ""}` : order.place}
                     {several && list && ` · ${said(list)}`}
                   </span>

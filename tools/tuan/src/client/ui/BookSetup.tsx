@@ -13,7 +13,7 @@ import type { ShopKind } from "../../engine/types";
 import { ApiFail, getShop } from "../api";
 import { getBookSetup, saveBookSetup } from "../api-book";
 import { cents, centsText } from "../cents";
-import { getLang, slotDayWords, t, type Key } from "../i18n";
+import { getLang, minuteText, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
 import { BRAND_TOKENS, IconCalendar, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
 import { IconFloor } from "./Desk";
@@ -117,11 +117,8 @@ const UNIT_WORDS: Record<BookingUnit, Key> = { table: "bsUnitTable", desk: "bsUn
 const TROUBLES: Record<PlanError, Key> = { bad: "failed", kinds: "bsErrKinds", kindname: "bsErrName", count: "bsErrCount", hours: "bsErrHours", length: "bsErrLength" };
 
 const newKind = (): string => `k${Math.random().toString(36).slice(2, 9).padEnd(7, "0")}`;
-/** "11:00"; past midnight, the next day's: "第二天 02:00" */
-const hourText = (minutes: number): string => {
-  const clock = `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  return minutes === DAY ? "24:00" : minutes > DAY ? t("bsNextDay", { time: clock }) : clock;
-};
+/** "11:00", "11 am"; past midnight, the next day's: "第二天 02:00" */
+const hourText = (minutes: number): string => (minutes === DAY ? t("bsMidnight") : minutes > DAY ? t("bsNextDay", { time: minuteText(minutes) }) : minuteText(minutes));
 const dayName = (weekday: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + weekday)));
 /** "周五 12月25日", with the holiday it is */
 const HOLIDAYS: Record<string, Key> = { "01-01": "bsNewYear", "12-25": "bsChristmas", "12-26": "bsBoxing", "07-01": "bsCanadaDay" };

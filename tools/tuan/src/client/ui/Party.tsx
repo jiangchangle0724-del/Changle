@@ -10,12 +10,11 @@ import { BASE } from "../../base";
 import { COLORS, type Color } from "../../engine/look";
 import { plainDollars } from "../../engine/money";
 import { PARTY_NAME, PARTY_PEOPLE } from "../../engine/party";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, type Cart, getOffer, getShop, photoUrl, saveCart, savedCart } from "../api";
 import { useLookAgain } from "../back";
 import { came } from "../came";
-import { said, slotDayWords, t, whenText, type Key } from "../i18n";
+import { clockSpan, type Key, said, slotDayWords, t, whenText } from "../i18n";
 import { go, replaceAddress } from "../nav";
 import { myParties } from "../going";
 import { calledHere, getParty, inParty, lookParty, moveParty, partyKey, partyOrdered, picked, putPart, startParty } from "../parties";
@@ -694,7 +693,7 @@ function Ordered({ page, order, onPage }: { page: PartyPage; order: PartyOrder; 
           {order.slot && day && (
             <p class="order-slot">
               <IconClock size={14} />
-              {`${day.top} ${clockOf(order.slot.at)}–${clockOf(order.slot.end)}`}
+              {`${day.top} ${clockSpan(order.slot.at, order.slot.end)}`}
             </p>
           )}
           <p class="party-place">

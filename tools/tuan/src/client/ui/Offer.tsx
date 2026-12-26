@@ -24,14 +24,14 @@ import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { isAway } from "../../engine/away";
 import { timesFor } from "../../engine/days";
-import { clockOf, dayWords, type SlotDay } from "../../engine/slots";
+import { dayWords, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/src/lib/door";
 import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, cameBy } from "../api";
-import { amountOf, getLang, leftText, said, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
+import { amountOf, clockSpan, getLang, leftText, said, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines, TogetherDoor } from "./CartLines";
@@ -823,6 +823,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
             name={said(page.offer.title)}
             by={said(page.shop.name)}
             link={`${location.origin}${BASE}/t/${page.offer.id}`}
+            photo={picture}
             color={page.shop.look.color}
             page="buy"
             offerId={open ? page.offer.id : undefined}
@@ -1844,7 +1845,7 @@ function Checkout({
         {/* (when and where, as picked: the parts that say it have scrolled away by now) */}
         {!review && (slot || chosen) && (
           <p class="dock-when">
-            {slot && <strong>{`${slotDayWords(vancouverDay(slot.at), vancouverDay(page.now)).top} ${clockOf(keeping ? slot.at : (selected?.from ?? slot.at))}–${clockOf(slot.end)}`}</strong>}
+            {slot && <strong>{`${slotDayWords(vancouverDay(slot.at), vancouverDay(page.now)).top} ${clockSpan(keeping ? slot.at : (selected?.from ?? slot.at), slot.end)}`}</strong>}
             {chosen && <span>{chosen}</span>}
           </p>
         )}

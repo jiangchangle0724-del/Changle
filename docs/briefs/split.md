@@ -802,6 +802,7 @@
 
 ## 最近的改动
 
+- 2026-12-26（流程 · muse 每日建议）：`/split`、`/split/<账本>` 在程序到之前就有画面（`scripts/openingDrawn.ts`，画的就是你们的 `Ledgers`、`LedgerPage`）：新来的人看到第一页，这部手机上有账本或登录过的看到列表的骨架，点邀请链接的看到账本的骨架。`split.css` 多一条 `[data-opened]`：小世界已经在画面上时不再淡入第二次。组件里画的时候（不在 effect 里）别直接读 `window` 上少见的东西，读了就画不出来，检查会红。
 提交记录原文，最新的在上面。
 
 - 2026-11-18 两清: a receipt being read is scanned where its amount will be, and the amount lands lit

@@ -30,11 +30,11 @@ import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey, tailOf } from "../../engine/phone";
 import { amountChanged, dueOf, grossOf, stopQuantities, summarize, weighPreview, type PlaceTotal } from "../../engine/summary";
-import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
+import { nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
-import { amountOf, inWeChat, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { amountOf, clockSpan, inWeChat, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
@@ -615,7 +615,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const slotHead = (slot: { at: number; end: number }): string => {
     const day = vancouverDay(slot.at);
     const words = slotDayWords(day, today);
-    const time = `${clockOf(slot.at)}–${clockOf(slot.end)}`;
+    const time = clockSpan(slot.at, slot.end);
     return day === today || day === vancouverDay(now + 86_400_000) ? `${words.top} ${time}` : `${words.date} ${words.top} ${time}`;
   };
   const timeName = (time: ReturnType<typeof slotOf>) => time ? slotHead(time) : t("slotNoTime");

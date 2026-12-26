@@ -94,8 +94,22 @@ function onClock(ms: number): number {
   return Number(historical.format(ms)) === vancouverHour(ms) ? ms : ms - 3600000;
 }
 
-/** A moment's time on Vancouver's clock: "11:30". */
-export const clockOf = (ms: number): string => vancouverClock(onClock(ms)).slice(11, 16);
+/** A time of day, as it's written in Chinese ("20:00") and as people here say it in English ("8 pm", "11:30 am"). `whole`: a clock's own face keeps its minutes ("8:00 pm"). */
+export function timeText(hour: number, minute: number, lang: "zh" | "en", whole = false): string {
+  const minutes = String(minute).padStart(2, "0");
+  if (lang === "zh") return `${String(hour).padStart(2, "0")}:${minutes}`;
+  return `${hour % 12 || 12}${minute || whole ? `:${minutes}` : ""} ${hour < 12 ? "am" : "pm"}`;
+}
+/** A moment's time on Vancouver's clock: "11:30", "11:30 am". */
+export function clockOf(ms: number, lang: "zh" | "en", whole = false): string {
+  const [hour, minute] = vancouverClock(onClock(ms)).slice(11, 16).split(":").map(Number);
+  return timeText(hour, minute, lang, whole);
+}
+/** From one moment to another: "14:00–16:30"; "2–4:30 pm", "11 am–1 pm". */
+export function spanOf(from: number, to: number, lang: "zh" | "en"): string {
+  const [a, b] = [clockOf(from, lang), clockOf(to, lang)];
+  return `${lang === "en" && to - from < 12 * 3_600_000 && a.slice(-3) === b.slice(-3) ? a.slice(0, -3) : a}–${b}`;
+}
 
 type Words = { zh: string; en: string };
 type Booking = { at: number; end: number; words?: Words };
@@ -141,24 +155,24 @@ export function nextSlot<T extends Booked & { status: string; pickedAt: number |
   return null;
 }
 
-/** A booked time as an order, a mail or a phone says it: "12月5日 周六 11:00–11:30", "Sat Dec 5, 11:00–11:30". */
+/** A booked time as an order, a mail or a phone says it: "12月5日 周六 11:00–11:30", "Sat Dec 5, 11–11:30 am". */
 export function slotText(slot: Booking, lang: "zh" | "en"): string {
   if (slot.words) return slot.words[lang];
   const day = vancouverDay(onClock(slot.at));
   const [, month, date] = day.split("-").map(Number);
   const week = weekdayOf(day);
-  const time = `${clockOf(slot.at)}–${clockOf(slot.end)}`;
+  const time = spanOf(slot.at, slot.end, lang);
   return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${time}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${time}`;
 }
 
 export const slotWords = (slot: { at: number; end: number }) => ({ zh: slotText(slot, "zh"), en: slotText(slot, "en") });
 
-/** A moment on Vancouver's clock, with its day: "12月12日 周六 10:00", "Sat Dec 12, 10:00". */
+/** A moment on Vancouver's clock, with its day: "12月12日 周六 10:00", "Sat Dec 12, 10 am". */
 export function momentText(at: number, lang: "zh" | "en"): string {
   const day = vancouverDay(onClock(at));
   const [, month, date] = day.split("-").map(Number);
   const week = weekdayOf(day);
-  return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${clockOf(at)}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${clockOf(at)}`;
+  return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${clockOf(at, lang)}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${clockOf(at, lang)}`;
 }
 
 /** A day of the week, 0 Sunday to 6: "周六", "Sat". */

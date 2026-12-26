@@ -1,8 +1,7 @@
 // Time, as the booking pages say it: how long, when, and the clock on a page that goes on by itself.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { getLang, slotDayWords, t } from "../i18n";
+import { clockText, getLang, slotDayWords, t } from "../i18n";
 
 /** "1.5 小时", "45 minutes" */
 export const longText = (minutes: number): string => (minutes >= 60 && minutes % 30 === 0 ? t("longHours", { n: minutes / 60 }) : t("longMinutes", { n: minutes }));
@@ -14,7 +13,7 @@ export const aboutText = (minutes: number): string => longText(minutes < 60 ? mi
 export function whenShort(at: number, now: number): string {
   const { top, date } = slotDayWords(vancouverDay(at), vancouverDay(now));
   const near = at - now < 2 * 86_400_000;
-  return near ? `${top} ${clockOf(at)}` : `${top} ${date} ${clockOf(at)}`;
+  return near ? `${top} ${clockText(at)}` : `${top} ${date} ${clockText(at)}`;
 }
 /** …said inside a sentence: "opens tomorrow 10:00" */
 export const whenIn = (at: number, now: number): string => (getLang() === "en" ? whenShort(at, now).replace(/^T(oday|omorrow)\b/, "t$1") : whenShort(at, now));
