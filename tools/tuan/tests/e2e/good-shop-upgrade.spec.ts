@@ -40,13 +40,13 @@ test.describe("02 · pickup capacity is separate from stock", () => {
         const slip = page.locator(".slip");
         const ask = zh ? "取货时间问店家" : "Ask the shop for pickup times";
         const first = (time: string) => zh ? `最早 ${time} 可取` : `Pickup from ${time}`;
-        await expect(slip.locator(".slip-when")).toHaveText(cap === null ? ask : first("11:00"));
+        await expect(slip.locator(".slip-when")).toHaveText(cap === null ? ask : first(zh ? "11:00" : "11 am"));
         if (cap !== null) await expect(slip.locator(".slip-day")).toHaveText(zh ? /周日|今天|明天/ : /Sun|Today|Tomorrow/);
         const few = slip.locator(".slip-few");
         if (cap === 1) await expect(few).toHaveText(zh ? "还可约 1 单" : "1 slot left");
         else await expect(few).toHaveCount(0);
         await tile.locator(".good-name").click();
-        await expect(page.locator(".detail-info .slip .slip-when")).toHaveText(cap === null ? ask : first("11:00"));
+        await expect(page.locator(".detail-info .slip .slip-when")).toHaveText(cap === null ? ask : first(zh ? "11:00" : "11 am"));
         if (cap === 1) {
           // Fill the first time with a different good. Both boxes are still available.
           await order(request, offer.offer.id, { name: "Fern", phone: "6045550136" }, [["Pebbles", 1000]], { slot: offer.slots![0].slots[0].at });

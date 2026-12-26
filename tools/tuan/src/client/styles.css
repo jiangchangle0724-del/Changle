@@ -2228,6 +2228,7 @@ a.shop-name {
 }
 .step {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: var(--tap-crowded);
   height: var(--tap-crowded);
@@ -13234,7 +13235,7 @@ article[data-decided] {
 .book-long .stepper {
   flex: 0 0 auto;
   justify-content: space-between;
-  width: 11.5rem;
+  min-width: 11.5rem;
 }
 .book-long .step {
   width: var(--tap-crowded);
@@ -13245,7 +13246,7 @@ article[data-decided] {
 }
 @media (max-width: 359px) {
   .book-long .stepper {
-    width: 10.25rem;
+    min-width: 10.25rem;
   }
 }
 .book-part {
