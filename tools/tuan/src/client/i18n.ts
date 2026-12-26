@@ -21,6 +21,7 @@ import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
 import type { PRESENT_STRINGS } from "./i18n-present";
 import type { PARTY_STRINGS } from "./i18n-party";
+import type { REFER_STRINGS } from "./i18n-refer";
 import type { MAKE_STRINGS } from "./i18n-make";
 import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
@@ -58,8 +59,9 @@ const STRINGS = {
   orderBefore: { zh: "下单截止 {when}", en: "Order by {when}" },
   privacyLink: { zh: "隐私说明", en: "Privacy" },
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
-  privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店，还有首页「为你推荐」最前面的商品被看到和点开几次。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop, and how often the goods at the front of For you on home are seen and opened. We also record random device and session IDs, city, language and how you arrived." },
+  privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店，还有首页「为你推荐」最前面的商品、「类似商品」里推广的商品被看到和点开几次。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop, and how often the goods at the front of For you on home, and the promoted ones under a similar good, are seen and opened. We also record random device and session IDs, city, language and how you arrived." },
   privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。登录下单时，订单还会记着是哪个 changle.ca 账号下的，换了手机才找得到；店家看不到这个账号。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you. An order placed while signed in also keeps which changle.ca account it's from, so you can find it on another phone. The shop doesn't see that account." },
+  privacySeen: { zh: "你最近看过的商品只记在这台手机上，留一个月，在「我的」里随时可以清除。打开「我的」时，我们查一下它们现在的价钱和有没有货，不记是谁查的。", en: "The items you viewed are remembered on this phone alone, for a month, and you can clear them in Me at any time. When you open Me, we look up what they cost now and whether they're in stock, and don't note who asked." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
   privacyTalk: { zh: "你和店家在订单上的留言和图片，只有你和那家店看得到，不翻译，也不会交给 AI。最后一句写下 180 天后，连图片一起自动删除。", en: "What you and a shop write and send each other on an order, pictures too, is seen by the two of you alone. It isn't translated and never goes to an AI, and all of it is deleted 180 days after the last message." },
@@ -127,6 +129,11 @@ const STRINGS = {
   topPlace: { zh: "卖得第 {n} 好", en: "No. {n} best seller" },
   topBought: { zh: "{n} 人买过", en: "{n} bought" },
   topAd: { zh: "推广", en: "Promoted" },
+  // under a good on its own page (ui/Near.tsx)
+  nearTitle: { zh: "类似商品 · 为你推荐", en: "Similar goods, picked for you" },
+  nearForYou: { zh: "为你推荐", en: "Picked for you" },
+  nearExample: { zh: "示例：前 4 个当作商家推广的，都标着「推广」；后 2 个没推广，挑最像的。", en: "An example: the first 4 stand in for goods their shops promote, each marked Promoted. The last 2 aren't promoted, just the most alike." },
+  nearExampleFew: { zh: "示例店不多，没有真的像的，先摆个样子：前 4 个当作商家推广的，都标着「推广」；后 2 个没推广。", en: "Too few example shops for a real match, so this shows how it looks: the first 4 stand in for goods their shops promote, each marked Promoted. The last 2 aren't promoted." },
   topExample: { zh: "示例", en: "Example" },
   topYours: { zh: "放你的商品", en: "Put yours here" },
   topYoursLine: { zh: "开店就能放，免费", en: "Open a shop, free" },
@@ -365,7 +372,7 @@ const STRINGS = {
   // 多件优惠 (src/engine/multi.ts): every so-many-th one of a good cheaper
   multiFree: { zh: "买{zh}送一", en: "Buy {n}, get 1 free" },
   multiHalf: { zh: "第{zh}件半价", en: "Every {nth} half price" },
-  multiOff: { zh: "第{zh}件{zhe}折", en: "Every {nth} {pct}% off" },
+  multiOff: { zh: "第{zh}件 {zhe} 折", en: "Every {nth} {pct}% off" },
   dealMultiLine: { zh: "{deal}（{name}）", en: "{deal} ({name})" },
   dealShopLine: { zh: "店家少收", en: "Taken off by the shop" },
   multiGot: { zh: "{deal} · 省 {m}", en: "{deal} · save {m}" },
@@ -568,6 +575,8 @@ const STRINGS = {
   meNewOffers: { zh: "新开团 {n} 个", en: "{n} new group buy(s)" },
   meNewOffer: { zh: "新开团", en: "New" },
   meBack: { zh: "到货了", en: "Back in stock" },
+  seenTitle: { zh: "最近看过", en: "Recently viewed" },
+  seenCheaper: { zh: "比上次看便宜 {m}", en: "{m} less than last time" },
   meGoods: { zh: "收藏的商品 · {n}", en: "Saved items · {n}" },
   meGoodsGone: { zh: "有 {n} 样收藏的商品已经下架了。", en: "{n} saved item(s) are gone." },
   meGoodsClear: { zh: "清掉", en: "Clear them" },
@@ -1118,7 +1127,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof REFER_STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts), 送礼物's (src/client/i18n-present.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
