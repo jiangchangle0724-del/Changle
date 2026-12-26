@@ -202,3 +202,22 @@ test("the pages for merchants go to a friend as a picture: what opening a shop c
     await expect(sheet).toHaveCount(0);
   }
 });
+
+test("a tunnel as the sheet is opened: its scripts didn't come, and the next tap asks for them again", async ({ page, request, browserName }) => {
+  const { url } = await start(request);
+  await page.goto(url);
+  const share = page.getByRole("button", { name: "分享" }).first();
+  await expect(share).toBeVisible();
+  const [script, failed] = [/\/tuan\/assets\/[^/]+\.js/, new Set<string>()];
+  await page.route(script, (route) => {
+    failed.add(route.request().url());
+    return route.abort();
+  });
+  await share.click();
+  await expect(page.getByText("连不上，看看网络再试一次")).toBeVisible();
+  await page.unroute(script);
+  // (most browsers go on saying no to an address that failed: so this one does. Safari asks again)
+  if (browserName === "chromium") await page.route((address) => failed.has(address.href), (route) => route.abort());
+  await share.click();
+  await expect(page.getByRole("dialog", { name: "分享给朋友" }).locator(".poster-img")).toBeVisible({ timeout: 15_000 });
+});
