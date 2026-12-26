@@ -25,8 +25,9 @@ const KEPT: Record<AdPlace, { up: string; sales: string; seen: string; opened: s
   home: { up: "promos", sales: "promo_sales", seen: "topsee", opened: "topopen" },
   near: { up: "near_promos", sales: "near_sales", seen: "nearsee", opened: "nearopen" },
 };
-/** Taking orders at `?1`, at a real shop that's shown on home: nothing else stands at its top. */
-const STANDS = "f.status = 'open' AND f.closes_at > ?1 AND (f.opens_at IS NULL OR f.opens_at <= ?1) AND s.status = 'live' AND s.listed = 1 AND s.demo = 0";
+/** Taking orders at `?1`, at a shop that's shown on home; at the top of it, a real one's: nothing else stands there. */
+const SHOWN = "f.status = 'open' AND f.closes_at > ?1 AND (f.opens_at IS NULL OR f.opens_at <= ?1) AND s.status = 'live' AND s.listed = 1";
+const STANDS = `${SHOWN} AND s.demo = 0`;
 
 /**
  * Orders in the last thirty days, from which on the best sellers are counted once a day and not each hour: counting reads
@@ -102,6 +103,18 @@ export async function homeTop(db: D1Database, now: number): Promise<HomeTop> {
 /** The kept places an account may still take in a day's month; none without a membership. */
 const memberLeft = (who: Who, used: ReadonlyMap<string, number>, day: string): number => (who.member ? MEMBER_DAYS - (used.get(day.slice(0, 7)) ?? 0) : 0);
 
+/** Seen, opened and sold, made up. */
+const SAMPLE: Record<AdPlace, readonly (readonly [number, number, number])[]> = { home: [[214, 31, 5], [143, 22, 3]], near: [[96, 18, 3], [71, 9, 1]] };
+/** 示例店: nothing it puts there is anywhere. Its back office shows how the page looks in use (it says so): one of its goods there now, one that was, fewer places left the sooner the day. */
+function sampleOf(page: TopPage): TopPage {
+  const up = page.goods.slice(0, SAMPLE[page.place].length).map(({ offerId, id: itemId, name, photo }, n) => {
+    const [seen, opened, sold] = SAMPLE[page.place][n];
+    return { offerId, itemId, name, photo, days: (n ? [-6, -5, -4] : [-1, 0, 1]).map((at) => ({ day: dayAfter(page.today, at), kind: "free" as const })), seen, opened, sold };
+  });
+  const days = page.days.map(({ day }, n) => ({ day, spot: "free" as const, left: Math.min(SPOTS, 3 + 2 * n), mine: up.filter((one) => one.days.some((its) => its.day === day)).length }));
+  return { ...page, sample: true, up, days, member: false, memberLeft: 0 };
+}
+
 /** A merchant's side of it: what it may put there and when, and what came of what it did. */
 export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, who: Who, place: AdPlace, now: number): Promise<TopPage> {
   const { up: promos, sales, seen, opened } = KEPT[place];
@@ -109,9 +122,9 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
   const days = topDays(today);
   const since = dayAfter(today, -BACK_DAYS);
   const from = now - BACK_DAYS * DAY;
-  const why: TopPage["why"] = shop.demo ? "demo" : shop.status !== "live" ? "closed" : !shop.listed ? "unlisted" : null;
+  const why: TopPage["why"] = shop.status !== "live" ? "closed" : !shop.listed && !shop.demo ? "unlisted" : null;
   const [offers, taken, mine, used, looked, sold] = await db.batch<Row>([
-    db.prepare(`SELECT f.id, f.title, f.kind, f.slots, f.closes_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.shop_id = ?2 AND ${STANDS} ORDER BY f.kind = 'store' DESC, f.closes_at LIMIT 10`).bind(now, shop.id),
+    db.prepare(`SELECT f.id, f.title, f.kind, f.slots, f.closes_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.shop_id = ?2 AND ${SHOWN} ORDER BY f.kind = 'store' DESC, f.closes_at LIMIT 10`).bind(now, shop.id),
     db.prepare(`SELECT day, kind, COUNT(*) AS n FROM ${promos} WHERE day >= ?1 GROUP BY day, kind`).bind(today),
     db.prepare(`SELECT p.day, p.kind, p.offer_id, p.name, (SELECT i.id FROM items i WHERE i.offer_id = p.offer_id AND i.name = p.name ORDER BY i.photo IS NULL, i.pos LIMIT 1) AS item FROM ${promos} p WHERE p.shop_id = ?1 AND p.day >= ?2 ORDER BY p.day`).bind(shop.id, since),
     db.prepare("SELECT substr(day, 1, 7) AS month, COUNT(*) AS n FROM promos WHERE account = ?1 AND kind = 'member' AND day >= ?2 GROUP BY month").bind(who.id, `${today.slice(0, 7)}-01`),
@@ -120,7 +133,8 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
     db.prepare(`SELECT p.offer_id, p.name, COUNT(*) AS n FROM ${sales} p JOIN orders o ON o.code = p.order_code JOIN offers f ON f.id = p.offer_id WHERE f.shop_id = ?1 AND p.at >= ?2 AND o.status != 'cancelled' GROUP BY p.offer_id, p.name`).bind(shop.id, from),
   ]);
   const ids = offers.results.map((row) => text(row.id));
-  const goods = why ? [] : await goodsOf(db, ids, 1000, now);
+  // (the shop's own first, then its group buys', the soonest to close first)
+  const goods = why ? [] : (await goodsOf(db, ids, 1000, now)).sort((a, b) => ids.indexOf(a.offerId) - ids.indexOf(b.offerId));
   const titles = new Map(offers.results.map((row) => [text(row.id), text(row.kind) === "store" ? "" : text(row.title)]));
   // (休息几天: what it sells any day isn't to be had then, so it wouldn't stand there; where buyers book a time, it would)
   const rests = new Set(offers.results.filter((row) => text(row.kind) === "store" && !text(row.slots)).map((row) => text(row.id)));
@@ -140,7 +154,7 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
   }
   // (under others' goods there's a place for everybody)
   const spotFor = (day: string): Spot | null => (place === "near" ? "free" : spotOn(takenOn(day), day === today, memberLeft(who, usedIn, day)));
-  return {
+  const page: TopPage = {
     name: shop.name,
     place,
     why,
@@ -150,12 +164,13 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
       return { day, spot: its >= EACH_DAY[place] ? null : spotFor(day), left: SPOTS - takenOn(day).free - takenOn(day).member, mine: its, ...(isAway(shop.away, now, day) ? { away: true as const } : {}) };
     }),
     // (one a good, with a picture: what's put at the top of home has to be worth looking at)
-    goods: [...new Map(goods.filter((good) => good.photo && good.left).map((good) => [`${good.offerId}\n${good.name}`, good])).values()].map(({ detail: _, ...good }) => ({ ...good, title: titles.get(good.offerId) ?? "", ...(rests.has(good.offerId) ? { rests: true as const } : {}) })),
+    goods: [...new Map(goods.filter((good) => good.photo && good.left).reverse().map((good) => [`${good.offerId}\n${good.name}`, good])).values()].reverse().map(({ detail: _, ...good }) => ({ ...good, title: titles.get(good.offerId) ?? "", ...(rests.has(good.offerId) ? { rests: true as const } : {}) })),
     up: [...up.values()],
     member: who.member === true,
     memberLeft: Math.max(0, memberLeft(who, usedIn, today)),
     now,
   };
+  return shop.demo && !why ? sampleOf(page) : page;
 }
 
 /** A good put forward there on these days, each while there's a place for it. The days it got, and those it didn't. */

@@ -353,8 +353,10 @@ export interface NearPage {
 export interface TopPage {
   name: string;
   place: AdPlace;
-  /** why this shop can't: an example; closed; or not shown on home */
-  why: "demo" | "closed" | "unlisted" | null;
+  /** why this shop can't: closed; or not shown on home */
+  why: "closed" | "unlisted" | null;
+  /** an example shop's: nothing of it is anywhere, and its numbers are made up */
+  sample?: true;
   today: string;
   /** the days there are: the place it would get (null: none), how many are left for anybody, how many of its goods are there already; `away`: one of the shop's days off (休息几天) */
   days: { day: string; spot: Spot | null; left: number; mine: number; away?: true }[];

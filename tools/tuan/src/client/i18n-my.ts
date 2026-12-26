@@ -229,7 +229,7 @@ export const MY_STRINGS = {
   upNear: { zh: "放在类似商品下", en: "Under similar goods" },
   upLead: { zh: "站到首页第一排「为你推荐」的最前面，标着「推广」。每天 12 个位置，现在免费。", en: "It stands first in For you, the top row on home, marked Promoted. 12 places a day, free for now." },
   upNearLead: { zh: "别人在看类似的商品，往下就能看到你的，标着「推广」。越像的排得越前，现在免费。", en: "When someone looks at a similar good, yours is further down the page, marked Promoted. The more alike, the higher it goes. Free for now." },
-  upDemo: { zh: "示例店的东西放不上去。你自己的店开了以后，在这里放。", en: "An example shop's goods can't go there. Once your own shop is open, do it here." },
+  upSample: { zh: "示例店：随便点，只在你这里变，不会真的放上去。下面的数字是编的，给你看看样子。", en: "An example: tap anything, it only changes for you and nothing really goes up. The numbers below are made up, to show how it looks." },
   upClosed: { zh: "店开着的时候才能放。", en: "Your shop has to be open for this." },
   upUnlisted: { zh: "你的店现在没有公开展示，先打开它。", en: "Your shop isn't shown on Van Finds. Turn that on first." },
   upUnlistedGo: { zh: "去店铺资料", en: "Shop details" },

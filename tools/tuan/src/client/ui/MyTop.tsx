@@ -53,6 +53,7 @@ export function MyTop({ slug }: { slug: string }) {
           ))}
         </div>
         <p>{t(place === "near" ? "upNearLead" : "upLead")}</p>
+        {page?.sample && <p class="hint">{t("upSample")}</p>}
       </section>
       {trouble ? <TroublePanel trouble={trouble} onRetry={load} /> : !page ? <Skeleton /> : page.why ? <Why slug={slug} why={page.why} /> : <Put key={place} slug={slug} page={page} onPage={setPage} onSay={setToast} />}
       {page && page.up.length > 0 && <Ups slug={slug} page={page} onPage={setPage} onSay={setToast} />}
@@ -65,7 +66,7 @@ export function MyTop({ slug }: { slug: string }) {
 function Why({ slug, why }: { slug: string; why: NonNullable<TopPage["why"]> }) {
   return (
     <section class="panel">
-      <p>{t(why === "demo" ? "upDemo" : why === "closed" ? "upClosed" : "upUnlisted")}</p>
+      <p>{t(why === "closed" ? "upClosed" : "upUnlisted")}</p>
       {why === "unlisted" && (
         <a class="btn btn-quiet" href={`${BASE}/my/s/${slug}`}>
           {t("upUnlistedGo")}
@@ -79,6 +80,18 @@ const words = (error: unknown): string => {
   const code = error instanceof ApiFail ? error.code : "failed";
   return t(code === "full" ? "upFull" : code === "item" ? "upGone" : code === "network" ? "netDown" : "failed");
 };
+
+/** An example shop's: as it would be with this good there on these days, on this page alone. */
+function asIfPut(page: TopPage, good: Good, days: readonly string[]): TopPage {
+  const had = page.up.find((one) => one.offerId === good.offerId && one.name === good.name);
+  const there = days.map((day) => ({ day, kind: "free" as const }));
+  const one: Up = had ? { ...had, days: [...had.days, ...there].sort((a, b) => (a.day < b.day ? -1 : 1)) } : { offerId: good.offerId, itemId: good.id, name: good.name, photo: good.photo, days: there, seen: 0, opened: 0, sold: 0 };
+  return {
+    ...page,
+    up: had ? page.up.map((other) => (other === had ? one : other)) : [one, ...page.up],
+    days: page.days.map((its) => (days.includes(its.day) ? { ...its, mine: its.mine + 1, left: its.left - 1, spot: its.mine + 1 < EACH_DAY[page.place] ? its.spot : null } : its)),
+  };
+}
 
 /** Which good, what days, and the button. */
 function Put({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPage: (page: TopPage) => void; onSay: (words: string) => void }) {
@@ -103,6 +116,11 @@ function Put({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPag
   const waits = page.place === "home" && !page.member && page.days.some((one) => !one.spot && one.left > 0 && one.mine < each);
   async function send() {
     if (!good || !days.length || busy) return;
+    if (page.sample) {
+      onPage(asIfPut(page, good, days));
+      setDays([]);
+      return onSay(t("upDone", { n: days.length }));
+    }
     setBusy(true);
     setProblem(null);
     try {
@@ -146,6 +164,8 @@ function Put({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPag
                 </span>
                 <span class="up-name">{one.name}</span>
                 <span class="hint">{money(one.price)}</span>
+                {/* (one that's in a group buy, and maybe in the shop's own list too: which this is) */}
+                {one.title && <span class="hint up-from">{one.title}</span>}
               </button>
             );
           })}
@@ -208,6 +228,11 @@ function Ups({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPag
   // (what's there or to come first, then what was)
   const ups = [...page.up].sort((a, b) => Number(on(b).length > 0) - Number(on(a).length > 0) || b.seen - a.seen);
   async function off(one: Up) {
+    if (page.sample) {
+      onPage({ ...page, up: page.up.flatMap((other) => (other !== one ? [other] : one.days[0].day < page.today ? [{ ...one, days: one.days.filter(({ day }) => day < page.today) }] : [])) });
+      setAsking(null);
+      return onSay(t("upOff"));
+    }
     try {
       onPage(await takeMyTop(slug, page.place, one.offerId, one.name, on(one).map(({ day }) => day)));
       onSay(t("upOff"));

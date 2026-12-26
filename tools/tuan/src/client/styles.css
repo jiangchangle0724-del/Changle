@@ -16908,6 +16908,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+/* (the group buy it's in, on one line) */
+.up-from {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+}
 .slot-day .up-left {
   font-size: var(--text-xs);
 }

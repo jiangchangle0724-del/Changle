@@ -118,7 +118,7 @@ describe("under a good", () => {
     expect(page.ads[0].name).toBe("牛肉水饺");
     expect(new Set([...page.ads, ...page.rest].map((good) => good.shop.slug))).toEqual(new Set([bakery.slug, farm.slug]));
     expect(await under(real, "手工猪肉")).toMatchObject({ ads: [], rest: [], alike: false });
-    expect((await call<ApiError>("POST", demo.top, { session: SESSION.leader, body: { offerId: demo.id, itemId: demo.item("韭菜"), days: [today] } })).status).toBe(403);
+    expect((await call<ApiError>("POST", demo.top, { session: SESSION.leader, body: { offerId: demo.id, itemId: demo.item("韭菜"), days: [today] } })).data.error).toBe("demo");
   });
 });
 

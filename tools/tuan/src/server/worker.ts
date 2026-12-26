@@ -1396,6 +1396,7 @@ async function myTop(req: Request, db: D1Database, who: Who, slug: string, place
     await takeDown(db, shop, place, input.offerId, input.name, days, now);
     return json((await page()) satisfies TopPage);
   }
+  if (shop.demo) return refuse("demo");
   const before = await page();
   if (before.why) return refuse("forbidden");
   const good = before.goods.find((one) => one.offerId === input.offerId && one.id === input.itemId);
