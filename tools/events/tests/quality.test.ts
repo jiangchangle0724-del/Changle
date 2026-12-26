@@ -59,6 +59,21 @@ describe("the last look before publishing", () => {
     expect(heldNote(held)).toBe("held back 5: 2 not for everyone, 2 online, 1 a seller's test");
   });
 
+  it("a library's class by Zoom isn't somewhere to go; a career talk stays, said to be online (26 December 2026)", () => {
+    const start = "2027-01-08T11:00:00-07:00";
+    const { events, held } = gate([
+      { ...ev("v1", "Family Storytime Online", start), venue: null, online: true, category: "family" },
+      { ...ev("v2", "English Corner (virtual) — January 2027", start), venue: "North Vancouver City Library", address: "120 West 14th Street", category: "social" },
+      { ...ev("c1", "Pathway to Becoming a Nurse in BC (in Mandarin) 卑诗省护士职业入行指南（国语）", start), venue: null, online: true, category: "career", lang: "zh" },
+      { ...ev("c2", "Resume Clinic (online)", start), venue: "Newton Branch", address: "13795 70 Avenue", category: "career", lat: 49.13, lon: -122.84 },
+      { ...ev("k1", "Stay Safe Online", start), venue: "Newton Branch" },
+      { ...ev("k2", "Resume Clinic", start), venue: "Newton Branch", category: "career" },
+    ]);
+    expect(events.map((e) => [e.id, e.venue, e.online])).toEqual([["c1", null, true], ["c2", null, true], ["k1", "Newton Branch", undefined], ["k2", "Newton Branch", undefined]]);
+    expect(events[1]).toMatchObject({ address: null, lat: undefined, lon: undefined });
+    expect(heldNote(held)).toBe("held back 2: 2 online");
+  });
+
   it("a circle that meets at a library every Friday doesn't on Christmas Day", () => {
     const at = (id: string, day: string, venue: string, end: string | null = null) => ({ ...ev(id, "English Conversation Circle", `${day}T13:30:00-07:00`, end), venue });
     const { events, held } = gate([

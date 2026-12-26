@@ -346,3 +346,5 @@
   - 兰里河人队在 Showpass 只写「vs. Chilliwack Chiefs」：补上主队名，中文名「冰球赛：Langley Rivermen 对阵 Chilliwack Chiefs」。
   - 地点名里不再带着整串地址（「…, Douglas College, 700 Royal Ave., New Westminster」），只有门牌的地点不再写两遍（「1240 Thurlow St」「1240 Thurlow Street」）（`placeShown`，`src/quality.ts`）。
   - 素里剧院的演出写「Surrey Civic Theatres」，不再只写「Surrey」。
+  - 图书馆只在网上办的活动（Zoom 故事会、线上英语角）不再混在里面，这里只收出门去的；求职讲座例外，地点写「线上」（列治文图书馆的国语、粤语求职讲座多半是线上的）。
+  - 「律动时间」归带娃，酒吧里两个乐队的「A / B 演出」归演唱会；「角色素描实验室」（sketch comedy）改成「角色短剧实验室」。

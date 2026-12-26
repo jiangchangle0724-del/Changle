@@ -50,6 +50,7 @@ interface Row {
   tags: string;
   price_min: number | null;
   is_free: number | null;
+  online: number;
   lang: Lang | null;
   url: string;
   image_url: string | null;
@@ -127,7 +128,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
   const { results } = await env.DB.prepare(
     `SELECT e.id, e.source, e.title, e.title_zh, e.summary_zh, e.summary_en, e.start_at, e.end_at, e.all_day, e.time_tbd, e.status,
             v.name AS venue_name, v.address AS venue_address, v.area AS venue_area, v.area_check AS venue_area_check, v.lat AS venue_lat, v.lon AS venue_lon,
-            e.category, e.category_by, e.source_categories, e.tags, e.price_min, e.is_free, e.lang, e.url, e.image_url, e.featured, e.updated_at
+            e.category, e.category_by, e.source_categories, e.tags, e.price_min, e.is_free, e.online, e.lang, e.url, e.image_url, e.featured, e.updated_at
        FROM events e
        LEFT JOIN venues v ON v.id = e.venue_id
        LEFT JOIN sources s ON s.id = e.source
@@ -165,6 +166,8 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     sourceName: SOURCE_BY_ID[r.source]?.name ?? r.source,
     featured: !!r.featured,
     updatedAt: r.updated_at,
+    // on a screen only (a library's Zoom class), not one that can be watched too: the last look decides (src/quality.ts)
+    ...(r.online && !r.venue_name ? { online: true as const } : {}),
     // where it is, for the map: only a point inside the region (src/geo.ts)
     ...(r.venue_lat != null && r.venue_lon != null && inRegion(r.venue_lat, r.venue_lon) ? { lat: r.venue_lat, lon: r.venue_lon } : {}),
   })).map((e) => inGoodChinese(e));

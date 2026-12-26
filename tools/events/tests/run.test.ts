@@ -133,7 +133,8 @@ describe("a morning run", () => {
     expect((log[0] as { in_window: number }).in_window).toBe(5);
     expect(await env.CACHE.get("raw:2026-10-31:luma-vancouver:0")).toContain("BEGIN:VCALENDAR");
     const pub = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
-    expect(pub.count).toBe(103);
+    // (two of Burnaby's library's are online only: not somewhere to go)
+    expect(pub.count).toBe(101);
     expect(pub.from).toBe("2026-10-31");
     expect(pub.to).toBe("2026-11-13");
     const bios = pub.events.find((e) => e.title.startsWith("BIOS SPHERE"))!;
@@ -188,7 +189,7 @@ describe("a morning run", () => {
     const run = (await env.DB.prepare("SELECT next_source, steps, triggers, published_at FROM runs WHERE run_id = '2026-10-31'").first())!;
     expect(run).toMatchObject({ next_source: null, steps: MORNING.length, triggers: triggers + 1 }); // (and the one with nothing left to do)
     expect(run.published_at).toBeTruthy();
-    expect((await env.CACHE.get<Published>(LIVE_KEY, "json"))!.count).toBe(103);
+    expect((await env.CACHE.get<Published>(LIVE_KEY, "json"))!.count).toBe(101);
   });
 
   it("the morning's last trigger publishes what it has; the sources not reached keep yesterday's", async () => {
@@ -280,10 +281,10 @@ describe("the libraries' hand-over (src/handoff.ts)", () => {
       { source: "rpl", part: 0, ...handed, found: 25, in_window: 25, added: 25 },
     ]);
     for (const row of libraryRows(log)) expect(row.note).toMatch(/^handed over at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-0[78]:00$/);
-    // the same raw answers kept, and the same 103 events published, field for field
+    // the same raw answers kept, and the same 101 events published, field for field
     expect(await env.CACHE.get("raw:2026-10-31:rpl:0")).toBe(rpl);
     const fromHandoff = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
-    expect(fromHandoff.count).toBe(103);
+    expect(fromHandoff.count).toBe(101);
     expect(published(fromHandoff)).toEqual(published(direct));
     // /go/api/status says how each step got its answer
     const status = await api("/go/api/status");
@@ -340,10 +341,10 @@ describe("pages handed over after the run went past their library (src/arrival.t
     const log = (await logOf(RUN)).filter((l) => l.source === "vpl" || l.source === "publish");
     expect(log).toMatchObject([
       { source: "vpl", part: 0, via: "fetch", http_status: 403, error: "HTTP 403: Forbidden" },
-      { source: "publish", error: null, note: null },
+      { source: "publish", error: null, note: "held back 2: 2 online" },
       { source: "vpl", part: 0, via: "handoff", found: 25, added: 25, error: null },
       { source: "vpl", part: 1, via: "handoff", found: 15, added: 15, error: null },
-      { source: "publish", error: null, note: "again, with Vancouver Public Library's pages as they came" },
+      { source: "publish", error: null, note: "again, with Vancouver Public Library's pages as they came; held back 2: 2 online" },
     ]);
     for (const row of log.filter((l) => l.via === "handoff")) expect(row.note).toMatch(/^handed over at .+, read when it came$/);
     // Vancouver is read to the end today: tomorrow, what it stops listing goes
