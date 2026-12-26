@@ -564,6 +564,12 @@
   .sh-board {
     grid-template-columns: 1fr 1fr;
   }
+  .sh-stage {
+    max-width: min(calc(var(--n) * 120px), 82vh);
+  }
+  .sh-clock {
+    font-size: 40px;
+  }
   .sh-floor[data-learn] .sh-line {
     max-width: calc(var(--n) * 120px);
   }

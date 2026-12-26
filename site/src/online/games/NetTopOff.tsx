@@ -119,7 +119,7 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
           <h2>{zh ? "顶着手机走到终点，不许扶" : "Phone on your head, all the way there. No hands"}</h2>
           <Stands hero="/art/v1/topoff/carry.webp">
             {SIDES.map((side) => (
-              <Stand key={side} color={SIDE_COLOR[side]} name={sideName(side, zh)} people={seated(players, v.teams[side])} wear={() => "glass"} me={{ id: me, name: zh ? "你" : "You" }} join={!watching && mySide !== side ? { says: zh ? "我去这队" : "Join this team", go: () => (sfx.tap(), g("side", { side })) } : undefined} />
+              <Stand key={side} color={SIDE_COLOR[side]} name={sideName(side, zh)} people={seated(players, v.teams[side])} wear={() => "glass"} me={{ id: me, name: zh ? "你" : "You" }} join={!watching && mySide !== side ? { says: zh ? "我去这队" : "Join", go: () => (sfx.tap(), g("side", { side })) } : undefined} />
             ))}
           </Stands>
           <LobbyFoot

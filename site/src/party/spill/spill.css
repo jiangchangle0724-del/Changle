@@ -377,6 +377,23 @@
   .sp-gear b {
     font-size: 2.6rem;
   }
+  /* (everybody on their stand has the left of the screen: styles/landscape.css makes the room) */
+  :is(.sp-play, .sp-end):has(.stands) {
+    position: static;
+    padding-inline-start: 0;
+  }
+  .sp-all {
+    position: static;
+    flex: none;
+    min-height: 0;
+  }
+  .sp-all > .sp-shout {
+    position: static;
+  }
+  .sp-end > .stands {
+    width: 44%;
+    height: auto;
+  }
 }
 
 /* a small phone: the button to press comes before the bottom of the screen */

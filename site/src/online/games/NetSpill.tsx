@@ -195,7 +195,7 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
         wear={(p) => bowlOf(v, p).wear}
         mood={(p) => bowlOf(v, p, beat.gear === "fast").mood}
         me={{ id: me, name: zh ? "你" : "You" }}
-        join={join && side && !watching && mySide !== side ? { says: zh ? "我去这队" : "Join this team", go: () => (sfx.tap(), g("side", { side })) } : undefined}
+        join={join && side && !watching && mySide !== side ? { says: zh ? "我去这队" : "Join", go: () => (sfx.tap(), g("side", { side })) } : undefined}
       />
     );
     return v.teams ? (["red", "clear"] as const).map((side) => stand(ids.filter((p) => v.sides[p] === side), side)) : stand(ids);

@@ -579,6 +579,20 @@
   .ck-dare p {
     font-size: 1.5rem;
   }
+  /* (nothing to show on the left: the words have the width) */
+  .ck-floor:not(:has(.ck-mirror, .ck-pair)) {
+    display: flex;
+  }
+  .ck-crowd[data-large] li {
+    width: 84px;
+  }
+  .ck-end:has(.stands) {
+    position: static;
+  }
+  .ck-end > .stands {
+    width: 44%;
+    height: auto;
+  }
   .ck-end {
     max-width: 720px;
   }

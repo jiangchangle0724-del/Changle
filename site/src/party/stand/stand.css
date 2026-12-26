@@ -108,7 +108,7 @@
   align-items: center;
   gap: 0.25em;
   /* (as far as the next one's) */
-  max-width: calc(27cqi * var(--w));
+  max-width: max(calc(27cqi * var(--w)), 4em);
   padding: 0.16em 0.6em 0.2em;
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--color-bg) 74%, transparent);
@@ -161,6 +161,7 @@
   color: color-mix(in oklab, var(--team) 80%, var(--color-text));
   font-size: var(--text-sm);
   font-weight: 800;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ side by side, under the game's toy */

@@ -93,7 +93,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
         captain={team && v.callers[team]}
         zh={zh}
         me={{ id: me, name: zh ? "你" : "You" }}
-        join={team && !v.coop && !duel && !watching && mine && mine !== team ? { says: zh ? "我去这队" : "Join this team", go: () => (sfx.tap(), g("team", { team })) } : undefined}
+        join={team && !v.coop && !duel && !watching && mine && mine !== team ? { says: zh ? "我去这队" : "Join", go: () => (sfx.tap(), g("team", { team })) } : undefined}
         label={(p) => ((team && v.callers[team] === p.id) || !(isHost || p.id === me) ? undefined : zh ? `让 ${p.name} 当队长` : `Make ${p.name} the captain`)}
         onPerson={(pid) => {
           sfx.tap();
@@ -312,7 +312,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
               </>
             )}
             {v.key && (
-              <button type="button" className="psp-quiet" aria-pressed={!hidden} onClick={() => (setHidden(!hidden), haptic(8))}>
+              <button type="button" className="psp-quiet" data-follow="no" aria-pressed={!hidden} onClick={() => (setHidden(!hidden), haptic(8))}>
                 {hidden ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} {hidden ? (zh ? "看底牌" : "Show the key") : zh ? "盖住底牌" : "Cover the key"}
               </button>
             )}
@@ -321,10 +321,13 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
                 {both ? (zh ? "你两边都帮" : "You guess for both teams") : zh ? `你是${teamName(mine, true)}${caller ? "队长" : "的"}` : `You're ${caller ? "captain of" : "on"} the ${teamName(mine, false).toLowerCase()}`}
               </p>
             )}
-            <HostRow>
-              {stuck && here[0] && here[0].id !== v.shared && <HostButton onClick={() => g("caller", { pid: here[0].id })}>{zh ? `让 ${here[0].name} 当队长` : `Make ${here[0].name} captain`}</HostButton>}
-              <HostButton onClick={() => g("skip", { step: v.step })}>{zh ? "跳过这手" : "Skip this turn"}</HostButton>
-            </HostRow>
+            {/* (nothing here has to be pressed, except when a captain has gone: the cards and the score stay in view) */}
+            <div data-follow={stuck ? undefined : "no"}>
+              <HostRow>
+                {stuck && here[0] && here[0].id !== v.shared && <HostButton onClick={() => g("caller", { pid: here[0].id })}>{zh ? `让 ${here[0].name} 当队长` : `Make ${here[0].name} captain`}</HostButton>}
+                <HostButton onClick={() => g("skip", { step: v.step })}>{zh ? "跳过这手" : "Skip this turn"}</HostButton>
+              </HostRow>
+            </div>
           </>
         )}
       </div>

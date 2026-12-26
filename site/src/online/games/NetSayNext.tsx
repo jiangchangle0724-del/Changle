@@ -117,7 +117,7 @@ export function NetSayNext({ v, onLeave }: { v: SaynextView; onLeave: () => void
           <h2>{zh ? "接上一句，别让引线烧完" : "Say what comes next, before the fuse runs out"}</h2>
           <Stands hero="/art/v1/saynext/lit.webp">
             {SIDES.map((s) => (
-              <Stand key={s} color={SIDE_COLOR[s]} name={sideName(s, zh)} people={seated(players, v.teams[s])} me={{ id: me, name: zh ? "你" : "You" }} join={!watching && side !== s ? { says: zh ? "我去这队" : "Join this team", go: () => (sfx.tap(), g("side", { side: s })) } : undefined} />
+              <Stand key={s} color={SIDE_COLOR[s]} name={sideName(s, zh)} people={seated(players, v.teams[s])} me={{ id: me, name: zh ? "你" : "You" }} join={!watching && side !== s ? { says: zh ? "我去这队" : "Join", go: () => (sfx.tap(), g("side", { side: s })) } : undefined} />
             ))}
           </Stands>
           <LobbyFoot

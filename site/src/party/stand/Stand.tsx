@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Shuffle } from "lucide-react";
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { landing } from "../../lib/flight";
 import { EASE, play } from "../../lib/motion";
 import { Guest, type Mood } from "../../online/table/Guest";
@@ -64,9 +64,14 @@ export function Stand({ people, color, name, wear, look, mood, is: state, me, ta
   children?: ReactNode;
 }) {
   const at = places(people.length);
+  const id = useId();
   return (
     <section className="stand" data-dark={lit ? undefined : ""} style={color ? ({ ["--team" as string]: color } as CSSProperties) : undefined}>
-      {name && <h3 className="stand-name">{name}</h3>}
+      {name && (
+        <h3 className="stand-name" id={id}>
+          {name}
+        </h3>
+      )}
       <div className="stand-box">
         <i className="stand-beam" aria-hidden="true" />
         <Drum />
@@ -102,7 +107,7 @@ export function Stand({ people, color, name, wear, look, mood, is: state, me, ta
         {children}
       </div>
       {join && (
-        <button type="button" className="stand-join" onClick={join.go}>
+        <button type="button" className="stand-join" aria-describedby={id} onClick={join.go}>
           <ArrowLeftRight size={16} aria-hidden="true" /> {join.says}
         </button>
       )}

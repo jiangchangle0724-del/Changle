@@ -149,6 +149,8 @@ export function SureButton({ ask, children, onSure, disabled }: { ask: string; c
       type="button"
       className="psp-quiet"
       data-sure={sure || undefined}
+      // (nobody has to press it: the cards stay in view)
+      data-follow="no"
       disabled={disabled}
       onClick={() => {
         haptic(8);
