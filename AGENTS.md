@@ -116,6 +116,9 @@ notices: `oops("error", e)`. A standalone app can send the same to `POST https:/
 * Colors, font sizes, spacing, corners, shadows and timings use `var(--…)` from
   `site/src/styles/tokens.css`, never written-out values.
 * New screens use `site/src/ui/`; interfaces are in `types.ts`, previews in `site/ui-preview.html`.
+* A season's skin is looks and sound together, on every screen (Steve, 2026-12-25: the TV had played the everyday music
+  at Christmas): its own songs or silence, on phones, the TV, a phone mirrored to one and under a show's quiet stretches.
+  `site/tests/visual/season-sound.spec.ts` holds it, and the daily patrol listens to changle.ca. How: docs/DESIGN.md.
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
   The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
   since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), 约时间 (`tools/when`),
