@@ -10598,6 +10598,10 @@ test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the
   sc("live", { source: "fake" });
   sc("grid", { at: clock, bar: 0, bpm: 125 });
   ok(dv("p1").autoNext === true, "on from the start");
+  // (the night's first song is somebody's: from then on the DJ's pick waits its turn as any does)
+  g("p1", "req", { yt: ["aaaaaaaaaaa", "First", "Chan"] });
+  for (let i = 0; i < 40 && !dv("p1").deck.song; i++) advance(500);
+  ok(dv("p1").deck.song?.by === "p1", "Amy's song plays");
   const YT1: [string, string, string] = ["kJQP7kiw5Fk", "稻香 MV", "周杰伦"];
   const YT2: [string, string, string] = ["abcdefghijk", "晴天 MV", "周杰伦"];
   ok(nothing(g("p2", "req", { yt: YT1, auto: true })), "a phone's pick: not taken (only the speaker picks)");
@@ -10624,6 +10628,89 @@ test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the
   ok(!sc("req", { yt: YT2, auto: true }), "and the speaker can't pick while it's off");
   g("p1", "autonext", { on: true });
   ok(dv("p2").autoNext === true, "back on");
+});
+
+test("dj: straight into the party (Steve on Dec 25: \"不需要这个页面，直接开始进行\"): the DJ opens with a song, on at once; the first one asked for takes its place; a second screen is told where the music is", () => {
+  const night = (code: string) => {
+    const e = new RoomEngine(freshRoom(code, clock), host);
+    e.screenHello("tv-one", true, "dj");
+    for (const [p, n] of [
+      ["p1", "Amy"],
+      ["p2", "Ben"],
+    ])
+      e.hello(p, n, false);
+    e.flush();
+    const t = {
+      e,
+      dv: (pid = "p1") => e.view(pid).game as V<"dj">,
+      g: (pid: string, x: string, rest: Record<string, unknown> = {}) => (e.act(pid, { a: "g", g: { x, ...rest } }), e.flush()),
+      sc: (x: string, rest: Record<string, unknown> = {}, sid = "tv-one") => {
+        const took = e.screenAct(sid, { x, ...rest });
+        e.flush();
+        return took;
+      },
+      wait: (ms: number) => {
+        const end = clock + ms;
+        for (let at = e.nextAlarm(); at !== null && at <= end; at = e.nextAlarm()) {
+          clock = Math.max(clock, at);
+          e.due();
+          e.flush();
+        }
+        clock = end;
+      },
+    };
+    t.sc("live", { source: "fake" });
+    return t;
+  };
+  const DJ1: [string, string, string] = ["kJQP7kiw5Fk", "稻香", "周杰伦"];
+  const DJ2: [string, string, string] = ["abcdefghijk", "晴天", "周杰伦"];
+  const BEN: [string, string, string] = ["zyxwvutsrqp", "Ben's", "Chan"];
+
+  const t = night("DJO1");
+  ok(t.sc("req", { yt: DJ1, auto: true }) && t.dv().deck.song?.yt === DJ1[0] && !t.dv().deck.up, "the DJ's opening song is on the moment it's picked");
+  ok(t.dv("tv-two").other === true && t.dv("tv-one").other === undefined && t.dv("p1").other === undefined, "another screen is told the music comes out of this one, before it has given any bars");
+  ok(!t.sc("req", { yt: DJ2, auto: true }, "tv-two") && !t.sc("songdone", { id: t.dv().deck.song!.id }, "tv-two"), "and can't speak for it");
+  t.sc("tap", { on: true });
+  t.wait(30 * 60_000);
+  ok(t.dv().deck.song?.yt === DJ1[0] && t.dv().deck.heard.length === 1, "its video waits for a tap: half an hour later it's still that song, not eight others nobody heard");
+  t.g("p2", "req", { yt: BEN });
+  ok(t.dv().deck.song?.yt === BEN[0] && t.dv().deck.song.by === "p2" && t.dv().deck.heard.map((r) => r.by).join() === "p2", "Ben asks for one: it's on now, and the one nobody heard isn't on the night's list");
+  t.g("p1", "req", { yt: ["mnopqrstuvw", "Amy's", "Chan"] });
+  ok(t.dv().deck.song?.yt === BEN[0] && t.dv().deck.up?.by === "p1", "Amy's waits for Ben's to end");
+  t.sc("songdone", { id: t.dv().deck.song!.id });
+  t.sc("songdone", { id: t.dv().deck.song!.id });
+  t.sc("req", { yt: DJ1, auto: true });
+  t.wait(60_000);
+  ok(t.dv().deck.song?.yt === DJ1[0], "nobody's left: the DJ's again");
+  t.wait(1100);
+  t.g("p2", "req", { yt: ["bbbbbbbbbbb", "Ben again", "Chan"] });
+  ok(t.dv().deck.song?.yt === DJ1[0] && t.dv().deck.up?.by === "p2", "later in the night one asked for waits for the song on, the DJ's or not");
+
+  const h = night("DJO2");
+  h.sc("req", { yt: DJ1, auto: true });
+  h.sc("len", { id: h.dv().deck.song!.id, s: 200 });
+  h.g("p1", "pause");
+  h.g("p2", "req", { yt: BEN });
+  ok(h.dv().deck.song?.yt === DJ1[0] && h.dv().deck.up?.by === "p2", "paused, nothing comes on");
+  h.wait(1100);
+  h.g("p1", "play");
+  ok(h.dv().deck.song?.yt === BEN[0] && h.dv().deck.heard.length === 2, "played on: Ben's, and the one they heard some of stays on the list");
+
+  const n = night("DJO3");
+  n.sc("req", { yt: DJ1, auto: true });
+  n.g("p2", "import", { names: [["夜曲", "周杰伦"]], from: "ne" });
+  if (n.dv().deck.up?.find) {
+    ok(n.dv().deck.song?.yt === DJ1[0], "one by its name only: the DJ's plays till its video is found");
+    n.sc("found", { id: n.dv().deck.up!.id, yt: ["ccccccccccc", "夜曲 MV", "周杰伦"] });
+    ok(n.dv().deck.song?.yt === "ccccccccccc", "found: on");
+  } else ok(false, "a song by its name goes on the 歌单");
+
+  const l = night("DJO4");
+  l.g("p1", "plan", { songs: [["ddddddddddd", "老歌", "邓丽君"], ["eeeeeeeeeee", "老歌二", "邓丽君"]], name: ["爸妈的歌", "Old ones"], say: ["走起", "Here we go"] });
+  l.wait(30_000);
+  ok(l.dv().deck.song?.yt === "ddddddddddd", "a list someone had the DJ pick is on");
+  l.g("p2", "req", { yt: BEN });
+  ok(l.dv().deck.song?.yt === "ddddddddddd" && l.dv().deck.up?.by === "p2", "that's somebody's: one asked for waits for its song to end");
 });
 
 test("dj: 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌单 at once, in its order, as many as the player has room for, one chip on the TV", () => {

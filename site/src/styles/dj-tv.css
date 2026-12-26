@@ -348,6 +348,10 @@
   left: 50%;
   transform-origin: 50% 100%;
 }
+/* (the sound's tap first: it's the one that matters, and full screen can wait for the next) */
+.tvx.is-asking ~ .tv-gate {
+  visibility: hidden;
+}
 .tvx.is-covered ~ .tv-controls {
   z-index: 47;
 }

@@ -32,7 +32,7 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Place } from "./engine/route";
 import type { Run } from "./engine/run";
-import type { Spot } from "./engine/top";
+import type { AdPlace, Spot } from "./engine/top";
 import type { Give } from "./engine/give";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
@@ -337,11 +337,26 @@ export interface HomeTop {
   /** today's promoted ones, in no order that means anything */
   picks: TopGood[];
 }
-/** 推上首页 (GET /tuan/api/my/shops/<slug>/top): a merchant's side of it. */
+/** 类似商品 · 为你推荐 (GET /tuan/api/offers/<id>/goods/<good>/near), under a good: other shops' goods that can be had now, a good's options together. */
+export interface NearPage {
+  /** the promoted ones, those really like it first */
+  ads: TopGood[];
+  /** what nobody promotes, the likest first */
+  rest: TopGood[];
+  /** some of them really are like it */
+  alike: boolean;
+  /** an example shop's good: the other examples' goods, the first four as if they were promoted */
+  example?: true;
+  now: number;
+}
+/** 推广 (GET /tuan/api/my/shops/<slug>/top?at=): a merchant's side of it, at the top of home (推上首页) or under goods like its own. */
 export interface TopPage {
   name: string;
-  /** why this shop can't: an example; closed; or not shown on home */
-  why: "demo" | "closed" | "unlisted" | null;
+  place: AdPlace;
+  /** why this shop can't: closed; or not shown on home */
+  why: "closed" | "unlisted" | null;
+  /** an example shop's: nothing of it is anywhere, and its numbers are made up */
+  sample?: true;
   today: string;
   /** the days there are: the place it would get (null: none), how many are left for anybody, how many of its goods are there already; `away`: one of the shop's days off (休息几天) */
   days: { day: string; spot: Spot | null; left: number; mine: number; away?: true }[];
@@ -1250,7 +1265,8 @@ export interface LookedGood {
   unit: Unit;
   /** can be had now: its group buy (or shop) takes orders and some of it is left */
   left: boolean;
-  shop: { slug: string; name: string };
+  /** (`demo`: an example shop, and its goods say so) */
+  shop: { slug: string; name: string; demo?: true };
 }
 
 /** A code a buyer typed at checkout, as the group buy has it (POST /offers/<id>/code): what it takes off, from how much goods. */
@@ -1333,6 +1349,8 @@ export interface OrderInput {
   source?: Source;
   /** 热门 15: the goods in it that this phone opened from the front of 为你推荐 within the day (their ids), for its merchant's numbers */
   top?: string[];
+  /** …and those it opened under a good like them (类似商品, T175) */
+  near?: string[];
   /** 送礼物 (T158): it's for somebody else, and the card that goes with it */
   to?: ToInput;
   /** 一起点 (T169): everybody's goods are ordered, as that one has them now, by the phone that started it (`key`); `lines` are what this page showed of them */

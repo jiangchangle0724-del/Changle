@@ -6243,6 +6243,9 @@ button.choice .choice-what {
 .page-tabs {
   padding-bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-8));
 }
+.page-tabs .toast-wrap {
+  bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-6));
+}
 .tabbar {
   position: fixed;
   left: 50%;
@@ -7561,6 +7564,10 @@ button.choice .choice-what {
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - var(--space-3) * 2) / 2.3);
+}
+/* 最近看过 (T177), on 我的: smaller, three in sight */
+.goods-seen {
+  grid-auto-columns: 7.5rem;
 }
 .stores-row {
   flex-direction: row;
@@ -16854,7 +16861,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-way .hint {
   color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
 }
-/* (推上首页: across both, its words beside its picture) */
+/* (推广商品: across both, its words beside its picture) */
 .wb-way-wide {
   grid-column: 1 / -1;
   flex-direction: row;
@@ -16870,7 +16877,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   display: grid;
   gap: 2px;
 }
-/* 推上首页 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
+/* 推广商品 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
 .up-goods {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
@@ -16907,6 +16914,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+/* (the group buy it's in, on one line) */
+.up-from {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
 }
 .slot-day .up-left {
   font-size: var(--text-xs);
@@ -18786,6 +18800,9 @@ div:has(> .gift-stage) + .gift-hint {
   .page-room.page-tabs {
     padding-bottom: var(--space-12);
   }
+  .page-room.page-tabs .toast-wrap {
+    bottom: var(--space-8);
+  }
   .page-room > .tabbar,
   .page-room > .mini {
     display: none;
@@ -18968,6 +18985,10 @@ div:has(> .gift-stage) + .gift-hint {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
     gap: var(--space-8) var(--space-4);
+  }
+  /* (类似商品: six, in even rows) */
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .page-room .stores:not(.stores-row) {
     display: grid;
@@ -19363,6 +19384,9 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-room .goods-row:has(> :nth-child(5)) {
     grid-auto-columns: calc((100% - var(--space-4) * 4) / 5);
+  }
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   /* (three or fewer: the words beside the picture) */
   .page-room .goods-row:not(:has(> :nth-child(4))) {
