@@ -64,6 +64,9 @@ describe("an order some of which isn't there", () => {
     expect(page).toMatchObject({ mayChange: true, mayCancel: true });
     const { steps } = (await mine<StepsPage>("GET", `/my/orders/${one.code}/steps`)).data;
     expect(steps.at(-1)).toMatchObject({ kind: "short", who: "shop", note: "土鸡蛋 30 枚 1 → 0" });
+    // …and the rest of it goes ahead: it was waiting for the shop's word, and this is one
+    expect(got.data.order.status).toBe("confirmed");
+    expect(steps.map(({ kind }) => kind)).toEqual(["placed", "confirmed", "short"]);
     // what its phone hears
     const order = (await orderByCode(env.DB, one.code))!;
     const book = (await loadBook(env.DB, its.id))!;
@@ -79,6 +82,8 @@ describe("an order some of which isn't there", () => {
     expect(await its.left("东北珍珠米")).toBeNull();
     expect(why(await its.move(one, { do: "short", lines: [{ itemId: its.item("东北珍珠米"), qty: 0 }], words: "", out: true }))).toBe("ok");
     expect(await its.left("东北珍珠米")).toBe(0);
+    // (confirmed once, by the first of them)
+    expect((await mine<StepsPage>("GET", `/my/orders/${one.code}/steps`)).data.steps.map(({ kind }) => kind)).toEqual(["placed", "confirmed", "short", "short"]);
     // called off after that, what it still held is back, and what ran out stays so
     expect(why(await its.move(one, { do: "cancel" }))).toBe("ok");
     expect([await its.left("五常大米"), await its.left("土鸡蛋"), await its.left("东北珍珠米")]).toEqual([40_000, 10_000, 0]);
@@ -125,6 +130,20 @@ describe("an order some of which isn't there", () => {
     expect((await mine<StepsPage>("GET", `/my/orders/${one.code}/steps`)).data.steps.at(-1)).toMatchObject({ kind: "back", note: "1350" });
     const book = (await loadBook(env.DB, its.id))!;
     expect(orderMessage("back", "zh", book, (await orderByCode(env.DB, one.code))!).t).toBe("店家说退给你 $13.50 了");
+  });
+
+  it("the paid mark taken off after that: nothing was paid, so nothing's to be given back, nor once it's marked again", async () => {
+    const its = await shop();
+    const one = await its.order([["五常大米", 1000], ["土鸡蛋", 2000]]);
+    expect(why(await its.pay(one))).toBe("ok");
+    const short = (await its.move(one, { do: "short", lines: [{ itemId: its.item("土鸡蛋"), qty: 0 }], words: "", out: true })).data.order;
+    expect(short.short!.back).toBe(2700);
+    const off = await its.move(one, { do: "paid", on: false, code: one.code, expectedRev: short.rev, expectedDue: 3800 });
+    expect(off.data.order).toMatchObject({ paidAt: null, short: { was: 6500, now: 3800 } });
+    expect(off.data.order.short!.back).toBeUndefined();
+    expect(why(await its.pay(one))).toBe("ok");
+    expect((await its.page(one)).order).toMatchObject({ paid: true, short: { now: 3800 } });
+    expect((await its.page(one)).order.short!.back).toBeUndefined();
   });
 
   it("its buyer may call it off after its list has closed, or change it, and it's theirs again", async () => {

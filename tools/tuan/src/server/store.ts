@@ -1403,7 +1403,8 @@ export async function replaceOrder(db: D1Database, order: Order, taken: Taken, l
 /**
  * 有一样没货了 (T198): an order's lines, what it comes to and the shelf, together. `out`: there's no more of what came off it,
  * so nobody else can order it (a good that's so many for each day it's picked up on, 每天最多做几份, stays as it is); otherwise
- * it's back on the shelf. False when the order changed meanwhile or was handed over, or there isn't enough of what's put in.
+ * it's back on the shelf. The rest of it goes ahead: one that waited for its shop's word is confirmed by it. False when the
+ * order changed meanwhile or was handed over, or there isn't enough of what's put in.
  */
 export async function shortOrder(db: D1Database, order: Order, done: Shortened, out: boolean, now: number): Promise<boolean> {
   const lines = JSON.stringify(done.lines);
@@ -1432,7 +1433,7 @@ export async function shortOrder(db: D1Database, order: Order, done: Shortened, 
         .bind(order.code, order.rev, lines),
       db
         .prepare(
-          `UPDATE orders SET goods = ?3, fee = ?4, final = ?5, off = ?6, deals = ?7, pieces = ?8, gst = ?9, pst = ?10, tip = ?11, short = ?12, rev = rev + 1, updated_at = ?13
+          `UPDATE orders SET status = 'confirmed', goods = ?3, fee = ?4, final = ?5, off = ?6, deals = ?7, pieces = ?8, gst = ?9, pst = ?10, tip = ?11, short = ?12, rev = rev + 1, updated_at = ?13
            WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND picked_at IS NULL`,
         )
         .bind(order.code, order.rev, sums.goods, sums.fee, sums.final, sums.off, JSON.stringify(sums.deals), sums.pieces, sums.gst, sums.pst, sums.tip, JSON.stringify(done.short), now),
@@ -1482,7 +1483,9 @@ export async function markPayments(db: D1Database, shopId: string, offerId: stri
     db.prepare(`INSERT INTO order_steps (order_code, at, kind, who, name)
       SELECT code, ?5, ?6, 'shop', ?7 FROM orders WHERE code IN (${eligible})`)
       .bind(...args, now, on ? "paid" : "unpaid", by),
-    db.prepare(`UPDATE orders SET paid_at = ?5, updated_at = ?6, rev = rev + 1
+    // (有一样没货了, T198: marked now, that much was paid and no more; not paid, there's nothing to give back)
+    db.prepare(`UPDATE orders SET paid_at = ?5, updated_at = ?6, rev = rev + 1,
+      short = CASE WHEN json_extract(short, '$.backAt') IS NULL THEN json_remove(short, '$.back') ELSE short END
       WHERE code IN (${eligible}) RETURNING code`).bind(...args, on ? now : null, now),
   ]);
   return new Set(moved.results.map(row => row.code));

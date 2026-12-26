@@ -1,8 +1,8 @@
 // 有一样没货了 (T198, src/engine/short.ts): what an order comes to once some of it isn't there: never more than before.
 import { describe, expect, it } from "vitest";
 import type { Applied } from "../src/engine/deals";
-import { owesBack, readShort, shorten, shortIn, standsIn, type Shelf, type ShortAsk } from "../src/engine/short";
-import { dueOf } from "../src/engine/summary";
+import { readShort, shorten, shortIn, standsIn, type Shelf, type ShortAsk } from "../src/engine/short";
+import { dueOf, owesBack } from "../src/engine/summary";
 import type { Order, OrderLine, Unit } from "../src/engine/types";
 
 const line = (itemId: string, name: string, price: number, qty: number, unit: Unit = "bag", more: Partial<OrderLine> = {}): OrderLine => ({ itemId, name, unit, price, qty: qty * 1000, actual: null, ...more });

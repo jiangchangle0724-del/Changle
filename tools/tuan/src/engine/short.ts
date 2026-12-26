@@ -193,6 +193,3 @@ export function shortIn(kept: unknown): Short | null {
 /** The latest of it for the order's timeline, in no language: "韭菜水饺 2 → 0 + 三鲜水饺 2". `before`: what had been changed already. */
 export const shortNote = (short: Short | undefined, before?: Short): string =>
   (short?.lines ?? []).slice(before?.lines.length ?? 0).map(({ name, was, now, put }) => `${name} ${amountText(was)} → ${amountText(now)}${put ? ` + ${put.name} ${amountText(put.qty)}` : ""}`).join(", ");
-
-/** Cents a shop still has to give back on an order that was paid for before some of it wasn't there. */
-export const owesBack = (order: Pick<Order, "short" | "status">): number => (order.status !== "cancelled" && order.short?.back && !order.short.backAt ? order.short.back : 0);

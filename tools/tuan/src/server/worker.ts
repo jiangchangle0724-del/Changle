@@ -145,13 +145,13 @@ import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { hadOf, partyState, partyUntil, PARTY_PEOPLE, readPart, sharesOf, wholeOf, withPart, type Part, type PartLine } from "../engine/party";
 import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, PRESENTS_PER_PHONE, readTo, type PresentTo } from "../engine/present";
 import { goodTaxes, readTip } from "../engine/tax";
-import { owesBack, readShort, shorten, shortNote, type Shelf } from "../engine/short";
+import { readShort, shorten, shortNote, type Shelf } from "../engine/short";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
 import { pickedDays, PLACES, type AdPlace } from "../engine/top";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
-import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
+import { amountChanged, dueOf, grossOf, owesBack, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
@@ -3524,8 +3524,9 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
   // 订单动态: what was done, and by whom
   const step: [StepKind, string] =
     input.do === "cancel" ? ["cancelled", ""] : input.do === "confirm" ? ["confirmed", ""] : input.do === "picked" ? [input.on ? "picked" : "unpicked", ""] : input.do === "track" ? ["track", fresh.track] : input.do === "short" ? ["short", shortNote(fresh.short, order.short)] : input.do === "gaveback" ? ["back", String(owesBack(order))] : ["weighed", ""];
+  if (input.do === "short" && order.status === "new") await stepped(db, fresh.code, "confirmed", by, now);
   await stepped(db, fresh.code, step[0], by, now, step[1]);
-  if (input.do === "confirm" || input.do === "cancel" || (input.do === "picked" && input.on)) waits.push(waitedFor(order, now));
+  if (input.do === "confirm" || input.do === "cancel" || input.do === "short" || (input.do === "picked" && input.on)) waits.push(waitedFor(order, now));
   // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
   const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track && (!order.post || order.pickedAt === null) ? "sent" : input.do === "short" ? "short" : input.do === "gaveback" ? "back" : null;
   if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
