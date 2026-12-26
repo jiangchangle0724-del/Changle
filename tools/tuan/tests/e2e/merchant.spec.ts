@@ -912,7 +912,7 @@ test("店铺 to 装修店铺 and back keeps the document, scroll and shop, and s
   const { slug } = await start(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/shop?shop=${slug}`);
-  const tile = page.locator(`a.act[href="/tuan/my/s/${slug}"]`);
+  const tile = page.locator(`.wb-card a[href="/tuan/my/s/${slug}"]`);
   await expect(tile).toBeVisible();
   await still(page);
   const y = await tile.evaluate((link) => {
