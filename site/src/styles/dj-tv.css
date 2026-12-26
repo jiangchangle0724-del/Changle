@@ -17,6 +17,11 @@
     --tint 1200ms linear,
     --tint-2 1200ms linear;
 }
+/* (what goes past the stage's edges is seen there, on a screen of another shape: tv/Frame.tsx, loose; elsewhere the
+   canvas cuts it off) */
+.dj-stage.tvx {
+  overflow: visible;
+}
 .dj-stage.tvx.is-tinted {
   --gel: var(--tint);
   --gel-2: var(--tint-2);
@@ -152,9 +157,11 @@
   justify-content: center;
   gap: 18px;
 }
+/* (clear of everyone's hats under it, and of the buttons over it) */
 .tvx-idle.is-before .tvx-idle-side {
-  bottom: 170px;
+  bottom: 236px;
   left: 946px;
+  gap: 15px;
 }
 .tvx-idle-side h1 {
   margin: 0;
@@ -164,7 +171,7 @@
   text-wrap: balance;
 }
 .tvx-idle.is-before h1 {
-  font-size: 96px;
+  font-size: 84px;
 }
 /* (two short sentences, a line each) */
 .tvx-idle h1.is-lines {
@@ -172,7 +179,7 @@
   white-space: pre-line;
 }
 .tvx-idle.is-before h1.is-lines {
-  font-size: 79px;
+  font-size: 74px;
 }
 .tvx-idle-side p {
   margin: 0;
@@ -203,8 +210,8 @@
   justify-content: center;
   gap: 18px;
   min-width: 420px;
-  min-height: 116px;
-  margin-top: 14px;
+  min-height: 108px;
+  margin-top: 10px;
   padding: 0 52px;
   border: 0;
   border-radius: var(--r-pill);
@@ -834,8 +841,9 @@
 
 /* ------------------------------------------------------------------ everyone, along the front */
 
+/* (at the foot of the screen, where it goes on past the stage: tv/stageOf.ts) */
 .tvx .dj-floor3d {
-  bottom: 0;
+  bottom: calc(-1 * var(--out-y, 0px));
   left: 330px;
   z-index: 13;
   width: 1270px;
@@ -854,7 +862,7 @@
 }
 .tvx .dj-floor {
   right: 8px;
-  bottom: 16px;
+  bottom: calc(16px - var(--out-y, 0px));
   left: 330px;
   z-index: 13;
 }
@@ -1134,28 +1142,26 @@
 
 /* ------------------------------------------------------------------ 甩表情, 全场沸腾 */
 
-.tvx-toss {
+/* (all over the screen, past the stage's edges: Toss.tsx goes by the size it has here) */
+.tvx-toss,
+.tvx-paper {
   position: absolute;
-  inset: 0;
+  top: calc(-1 * var(--out-y, 0px));
+  left: calc(-1 * var(--out-x, 0px));
   z-index: 42;
-  width: 100%;
-  height: 100%;
+  width: calc(100% + 2 * var(--out-x, 0px));
+  height: calc(100% + 2 * var(--out-y, 0px));
   pointer-events: none;
 }
 .tvx-paper {
-  position: absolute;
-  inset: 0;
   z-index: 43;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
 }
 /* the stage's front edge: a strip of light everyone's throws fill, from the middle out */
 .tvx-edge {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  right: calc(-1 * var(--out-x, 0px));
+  bottom: calc(-1 * var(--out-y, 0px));
+  left: calc(-1 * var(--out-x, 0px));
   z-index: 14;
   height: 12px;
   background: rgba(255, 255, 255, 0.07);
@@ -1540,6 +1546,15 @@
     flex-direction: row;
   }
 }
+/* (they stay there on a touch screen: nobody stands behind them) */
+@media (max-aspect-ratio: 16/9) and (pointer: coarse) {
+  .tvx .dj-floor3d {
+    width: 1060px;
+  }
+  .tvx .dj-floor {
+    right: 214px;
+  }
+}
 
 /* ------------------------------------------------------------------ the rest, moved to fit */
 
@@ -1687,9 +1702,14 @@ body:has(.tvx-mid) .tv-gate {
   position: absolute;
   inset: 0;
   z-index: 12;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--n) 46%, #07040c), color-mix(in oklab, var(--n) 14%, #07040c) 52%, #07040c 88%);
   animation: tvx-dark 420ms linear both;
+}
+/* (its dark, over all of the screen: past the stage's edges too) */
+.tvx-mid::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--out-y, 0px)) calc(-1 * var(--out-x, 0px));
+  background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--n) 46%, #07040c), color-mix(in oklab, var(--n) 14%, #07040c) 52%, #07040c 88%);
 }
 .tvx.is-covered .tvx-mid {
   z-index: 46;
@@ -1772,9 +1792,11 @@ body:has(.tvx-mid) .tv-gate {
 }
 .tvx-mid :is(.tvx-mid-sky, .tvx-mid-paper) {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: calc(-1 * var(--out-y, 0px));
+  left: calc(-1 * var(--out-x, 0px));
+  width: calc(100% + 2 * var(--out-x, 0px));
+  height: calc(100% + 2 * var(--out-y, 0px));
+  object-fit: cover;
 }
 /* (high up: the front row jumps in front of it, hats and all, to about 540) */
 .tvx-mid-year {
@@ -1839,6 +1861,8 @@ body:has(.tvx-mid) .tv-gate {
   align-items: center;
   justify-content: center;
   gap: 34px;
+  /* (its shade past the stage's edges too, where the screen goes on) */
+  margin: calc(-1 * var(--out-y, 0px)) calc(-1 * var(--out-x, 0px));
   background: radial-gradient(62% 66% at 50% 52%, rgba(7, 4, 12, 0.94) 40%, rgba(7, 4, 12, 0));
   pointer-events: none;
   animation:
