@@ -5,8 +5,10 @@ import { ACHIEVEMENTS, type AchvId } from '../achievements';
 import { sfx } from '../audio/sfx';
 import { clock, type Board, type BoardEntry } from '../daily';
 import { pickLang, tr } from '../i18n';
-import { GACHA, LOOK_NAMES, type GachaId } from '../look';
-import { h, reducedMotion } from './dom';
+import { DEFAULT_LOOK, GACHA, LOOK_NAMES, type GachaId } from '../look';
+import { bare, crowned } from '../today';
+import { tint } from './chase';
+import { avatar, h, reducedMotion } from './dom';
 import { envelope } from './glyphs';
 import { icon } from './icons';
 import { pic } from './pics';
@@ -161,19 +163,21 @@ export function openBoard(title: () => string, board: () => Board | 'loading' | 
       list.length
         ? h(
             'ol',
-            {},
+            { class: side === 'solo' ? 'faces' : '' },
             ...list.map((e, i) =>
               h(
                 'li',
                 { class: e.me ? 'me' : '' },
                 h('span', { class: 'rank', text: String(i + 1) }),
+                // 单人榜有头像，第一名戴皇冠（12-24；以前交的没有样子，画个平常的）
+                side === 'solo' ? h('span', { class: 'face' }, avatar(i ? bare(e.look ?? DEFAULT_LOOK) : crowned(e.look ?? DEFAULT_LOOK), tint(e.names[0] ?? ''), 44)) : null,
                 h('span', { class: 'who', text: e.names.join(tr('、', ', ')) }),
                 h('span', { class: 'time', text: e.seconds < 60 ? tr(`${clock(e.seconds)} 秒`, `${clock(e.seconds)} s`) : clock(e.seconds) }),
                 h('span', { class: 'n', text: [side === 'multi' ? tr(`${e.players} 人`, `${e.players} players`) : '', tr(`摔 ${e.falls} 次`, `${e.falls} ${e.falls === 1 ? 'fall' : 'falls'}`), e.assist ? tr('长辈小孩模式', 'Easy hands') : ''].filter(Boolean).join(' · ') }),
               ),
             ),
           )
-        : h('p', { class: 'bnote', text: tr('还没人上榜，第一个就是你们', 'Nobody yet. Be the first') }),
+        : h('p', { class: 'bnote', text: side === 'solo' ? tr('还没人上榜，到顶就是第一名', 'Nobody yet. Reach the top and #1 is yours') : tr('还没人上榜，第一个就是你们', 'Nobody yet. Be the first') }),
       mine !== null && mine > list.length ? h('p', { class: 'bnote', text: tr(`这台设备今天排第 ${mine}`, `This screen is #${mine} today`) }) : null,
     );
   };
@@ -186,7 +190,7 @@ export function openBoard(title: () => string, board: () => Board | 'loading' | 
       const b = board();
       if (b === 'loading') return h('p', { class: 'bnote', text: tr('正在拿排行榜…', 'Loading the board…') });
       if (b === 'failed') return h('p', { class: 'bnote', text: tr('排行榜打不开（网不好），等会儿再试', 'Could not load the board (connection). Try again in a bit') });
-      return h('div', { class: 'boards' }, one(b, 'solo'), one(b, 'multi'));
+      return h('div', { class: 'boards' }, one(b, 'solo'), one(b, 'multi'), h('p', { class: 'bnote wide', text: tr('单人榜第一名的影子，会陪今天后来的人一起爬。半夜 12 点（温哥华）换新的一关。', "Today's solo #1 leaves a shadow for everyone to race. A new level at midnight, Vancouver time.") }));
     },
   });
 }

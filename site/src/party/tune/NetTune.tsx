@@ -29,6 +29,7 @@ import { Finale } from "./Finale";
 import { leaveShelf, useFlight, type From } from "./flight";
 import { Four } from "./Four";
 import { HowLine, type How } from "./How";
+import { HANDS_OFF, useLifting } from "./lifting";
 import { looksOfSeats, type Look } from "./looks";
 import { NetGather } from "./NetGather";
 import { netResult } from "./netResult";
@@ -72,7 +73,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   const dj = v.mode === "dj";
   // (the DJ plays the songs, so the DJ isn't guessing)
   const playing = useMemo(() => players.filter((s) => !dj || s.id !== host), [players, dj, host]);
-  const seatKey = `${host}|${(room?.seats ?? []).map((s) => `${s.id}:${s.c}:${s.h}`).join()}`;
+  const seatKey = `${host}|${(room?.seats ?? []).map((s) => `${s.id}:${s.c}:${s.h}:${s.feel?.until ?? ""}`).join()}`;
   const looks = useMemo(() => looksOfSeats(room?.seats ?? [], host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const song = useNetSong(v, true);
   const rec = v.ours ? REC.ours : recOf(v.mode, v.pool);
@@ -316,16 +317,22 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   const iWon = winners.includes(me);
   const titles = !judging && !dj && (v.quiz || answering);
   const open = inGame && !reveal && (v.quiz ? song.started && mine === null : answering && iBuzzed);
+  const slapAt = useRef(-HANDS_OFF);
   const pick = (id: number) => {
-    if (!open) return;
+    // (slapped twice, to be sure: the second one came down on whichever title was there by then)
+    if (!open || performance.now() - slapAt.current < HANDS_OFF) return;
     g("answer", { choice: id });
     haptic(20);
   };
   const canBuzz = inGame && !v.quiz && !judging && v.phase === "listen" && (dj || song.started) && !locked && !own;
+  // (an iPhone's pad stays under the finger till it lifts, unseen, however soon the titles are there)
+  const [lifting, slapped] = useLifting();
   const buzz = () => {
     if (!canBuzz) return;
+    slapAt.current = performance.now();
     g("buzz");
     haptic(25);
+    slapped();
   };
   // at a computer: 1 to 4 (or A to D) are the titles, space the buzzer
   const keys = useRef<(k: string) => boolean>(() => false);
@@ -345,6 +352,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   }, []);
 
   const marks = v.quiz && !dj;
+  const fours = titles || (marks && reveal);
   useEffect(() => {
     if (reveal && inGame) haptic(iWon ? [18, 40, 18, 40, 50] : 24);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -528,7 +536,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
           );
         })}
       </div>
-      <div className={`tb-below ${!naming && (titles || (marks && reveal)) ? "has-titles" : ""}`}>
+      <div className={`tb-below ${!naming && fours ? "has-titles" : ""}`}>
         {judging ? (
           answering && <Judge zh={zh} g={g} />
         ) : naming && whose ? (
@@ -541,17 +549,19 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
               {!by && <small className="tabular">{zh ? `${whose.in.length} 个人猜好了` : `${whose.in.length} guessed`}</small>}
             </div>
           )
-        ) : titles || (marks && reveal) ? (
-          <Four key={v.round} choices={choices} right={right} mine={mine} blank={!song.started && !reveal && !answering} disabled={!open} onPick={pick} />
-        ) : inGame && look ? (
+        ) : fours ? (
+          <Four key={v.round} choices={choices} right={right} mine={mine} blank={!song.started && !reveal && !answering} disabled={!open || lifting} onPick={pick} />
+        ) : inGame && look ? null : (
+          <p className="nt-wait">{zh ? "你在旁观" : "You're watching"}</p>
+        )}
+        {!judging && !(naming && whose) && (!fours || lifting) && inGame && look && (
           <Buzzers
+            key="pad"
             pads={[{ id: me, name: padName, look, score: v.scores[me] ?? 0, mood: moodOf(me), plus: won(me) || undefined }]}
             live={canBuzz}
             onBuzz={buzz}
             beat={song.beat}
           />
-        ) : (
-          <p className="nt-wait">{zh ? "你在旁观" : "You're watching"}</p>
         )}
         {reveal && isHost && !whose?.open && (
           // (the host's own songs wait for the host)

@@ -1,10 +1,11 @@
 """不 NG 挑战 (名场面 in teams): the switch and the teams at the setup, the original and 就演到这里, who plays what, one team's go
 (开拍, NG from more than half of the judges, what for, 演完了, 过), the board; on one phone, at a table with a TV, and at one
-without. And how it fits: phones from the smallest up, big tables, both languages.
+without. And how it fits: phones from the smallest up, big tables, both languages. Asked for (--5, five minutes): a whole
+night with the TV's camera on (a fake one), and its outtakes at the curtain call.
 
 YouTube and Bilibili are pretend ones, as in drama_famous_check.py.
 
-    python3 scripts/drama_ng_check.py [http://127.0.0.1:5173/] [zh|en] [out folder] [--1 to --4: one part]
+    python3 scripts/drama_ng_check.py [http://127.0.0.1:5173/] [zh|en] [out folder] [--1 to --5: one part]
 """
 import os, sys
 
@@ -304,7 +305,9 @@ with sync_playwright() as p:
         gone.close()
         judge.wait_for_timeout(1500)
         ok(act(host)["stage"] == "run", "a phone that goes dark in the middle stops nothing")
-        ok(all(not g._errs for g in ph if g is not gone), "no errors")
+        # (WebKit writes down a socket the page itself closed again before it was up)
+        errs = [(g._name, e) for g in ph if g is not gone for e in g._errs if "WebSocket" not in e]
+        ok(not errs, f"no errors {errs[:3]}")
         in_order(host, ["learn", f"side{first}", "three", "action"], "the director, on the host's phone")
         for g in ph:
             if g is not gone:
@@ -340,6 +343,63 @@ with sync_playwright() as p:
             fits(pg, f"{w} by {h}, NG")
             shoot(pg, f"24-{w}x{h}-ng")
             pg.close()
+    # 5. the TV's camera, a whole night: an NG each act, and the outtakes at the curtain call
+    if ONLY == "5":
+        b.close()
+        b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+        tv = tv_page(b, permissions=["camera", "microphone"])
+        yt(tv)
+        tv, ph = table(b, 4, tv=tv)
+        host = ph[0]
+        by = {me(g): g for g in ph}
+        pick_ng(host)
+        tv.locator(".tvd-cam-btn").click()
+        ok(until(lambda: tv.locator(".tvd-cam-preview").count() == 1, 8000), "the camera is on")
+        press(host)
+        for n in range(3):
+            until(lambda: phase(host) == "brief" and view(host).get("film"), 9000)
+            host.locator(".dm-film-x").click()
+            host.wait_for_timeout(900)
+            host.locator("button.dm-act-link").last.click()
+            for t in range(2):
+                until(lambda: act(host).get("stage") == "wait" and act(host)["turn"] == t, 14000)
+                a = act(host)
+                team = view(host)["ng"]["teams"][a["order"][t]]
+                host.wait_for_timeout(700)
+                press(by[team[0]])
+                until(lambda: act(host).get("stage") == "run", 6000)
+                tv.wait_for_timeout(3500)
+                if t == 0:
+                    if n == 0:
+                        ok(tv.locator(".tvd-rec").count() == 1, "a red light while they're filmed")
+                        shoot(tv, "25tv-filming")
+                    for q in a["judges"][: a["need"]]:
+                        by[q].locator(".dm-ng-button").click()
+                    until(lambda: act(host).get("stage") == "ng", 3000)
+                    tv.wait_for_timeout(500)
+                    by[a["judges"][0]].locator(".dm-ng-whys button").nth(n).click()
+                    until(lambda: act(host).get("stage") == "run", 6000)
+                    tv.wait_for_timeout(2500)
+                press(by[team[0]])
+                until(lambda: act(host).get("stage") != "run", 3000)
+                for q in a["judges"]:
+                    if act(host).get("stage") == "check":
+                        try:
+                            by[q].locator(".dm-dock .btn-primary:visible").last.click(timeout=1200)
+                        except Exception:
+                            pass
+            ok(until(lambda: phase(host) == "reveal", 14000), f"act {n + 1}: the board")
+            until(lambda: clear_stamps(ph, wait=False) or phase(host) != "reveal" or (host.locator(".dm-dock .btn-primary:visible:not([disabled])").count() and press(host, 200)) or phase(host) != "reveal", 30000, 700)
+        ok(until(lambda: phase(tv) == "end", 12000), "the curtain call")
+        ok(until(lambda: tv.locator(".tvd-montage").count() == 1, 120000, 500), "tonight's best moments")
+        until(lambda: tv.locator(".tvd-replay-caption").count() == 1, 5000)
+        tv.wait_for_timeout(1200)
+        shoot(tv, "26tv-outtakes")
+        seen = []
+        until(lambda: (lambda x: (seen.append(x) if x and x not in seen else None, tv.locator(".tvd-montage").count() == 0)[1])((tv.locator(".tvd-replay-caption").inner_text() if tv.locator(".tvd-replay-caption").count() else "").replace("\n", " · ")), 70000, 400)
+        whys = ("笑场了", "忘词了", "词不对") if zh else ("laughing", "forgot a line", "wrong words")
+        ok(all(any(w in x for x in seen) for w in whys), f"every act's NG, and what for: {seen}")
+        ok(not tv._errs, f"no errors {tv._errs[:3]}")
     b.close()
 
 print(f"\n{len(fails)} failed: {fails}" if fails else "\nall passed")

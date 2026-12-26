@@ -1,11 +1,12 @@
-import { ChartPie, Download, FileSpreadsheet, KeyRound, LockKeyhole, MessageCircleQuestion, Play, ShieldCheck, Tags, Target, type LucideIcon } from "lucide-react";
+import { ChartPie, Coins, Download, FileSpreadsheet, KeyRound, LockKeyhole, MessageCircleQuestion, Play, ShieldCheck, Tags, Target, type LucideIcon } from "lucide-react";
 import { MONEY } from "./financeDoor";
 
 type Point = { icon: LucideIcon; zhName: string; enName: string; zh: string; en: string };
 
 /** What it does: only what MoneyLens does today (what is live: docs/status/moneylens.md). */
 const DOES: readonly Point[] = [
-  { icon: FileSpreadsheet, zhName: "导入账单", enName: "Import statements", zh: "从银行网站下载的 CSV、OFX/QFX 和部分 PDF。几张卡、几个月的一次选好就行，是哪个账户从文件里认。", en: "The CSV and OFX/QFX files your bank's website gives you, and some PDFs. Several cards and months at once: it tells from each file which account it is for." },
+  { icon: FileSpreadsheet, zhName: "导入账单", enName: "Import statements", zh: "从银行网站下载的 PDF、CSV、Excel、OFX/QFX，还有支付宝、微信的账单截图。几张卡、几个月的一次选好就行，是哪个账户从文件里认。", en: "The PDF, CSV, Excel and OFX/QFX files your bank's website gives you, and screenshots of Alipay and WeChat Pay bills. Several cards and months at once: it tells from each file which account it is for." },
+  { icon: Coins, zhName: "现金和外币", enName: "Cash and other currencies", zh: "付了现金，几秒钟记一笔。人民币、美元按当天央行的汇率换成加元，合在一起算。", en: "Paid in cash? Write it down in seconds. Yuan and US dollars are turned into Canadian dollars at the central bank's rate for that day, and counted together." },
   { icon: Tags, zhName: "自动分类", enName: "Filed by itself", zh: "认得的商家自动分好。分错了改一次，以后同样的都照着分。", en: "Merchants it knows are filed for you. Correct one once, and the same ones follow from then on." },
   { icon: ChartPie, zhName: "一眼看清", enName: "Clear at a glance", zh: "这个月花了多少、还能花多少、钱去了哪、接下来哪天进账哪天扣钱。每月有小结，每年有报告。", en: "What this month came to, what is left to spend, where it went, and which days pay comes in and bills go out. A review of each month, a report for each year." },
   { icon: MessageCircleQuestion, zhName: "直接问", enName: "Just ask", zh: "「上个月外食花了多少」「房租什么时候扣」，中文英文都行，在你自己的手机上算。", en: "\"How much did I spend on dining last month\", \"when is rent due\". In English or Chinese, worked out on your own phone." },

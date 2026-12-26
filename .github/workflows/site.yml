@@ -58,6 +58,7 @@ jobs:
           "tsx tests/split.test.ts"
           "tsx tests/performer.test.ts"
           "tsx tests/split-second.test.ts"
+          "tsx tests/split-older.test.ts"
           "tsx tests/wheel.test.ts"
           "tsx tests/dancer.test.ts"
       - run: npx tsx tests/dice.test.ts
@@ -65,8 +66,13 @@ jobs:
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/drama-follow.test.ts
       - run: npx tsx tests/straightface.test.ts
-      - run: npx tsx tests/orderup.test.ts
+      - run: npx tsx tests/passphrase.test.ts
       - run: npx tsx tests/spill.test.ts
+      - run: npx tsx tests/crack.test.ts
+      - run: npx tsx tests/topoff.test.ts
+      - run: npx tsx tests/saynext.test.ts
+      - run: npx tsx tests/shot.test.ts
+      - run: npx tsx tests/stand.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
@@ -75,6 +81,7 @@ jobs:
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-relay.test.ts
       - run: npx tsx tests/dj-sound.test.ts
+      - run: npx tsx tests/dancer-film.test.ts
       - run: npx tsx tests/trip.test.ts
       - run: npx tsx tests/hide.test.ts
       - run: npx tsx tests/stage.test.ts
@@ -88,6 +95,8 @@ jobs:
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/table-line.test.ts
+      - run: npx tsx tests/loud.test.ts
+      - run: npx tsx tests/wheel-finale.test.ts
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/calls.test.ts
@@ -106,10 +115,13 @@ jobs:
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
+      - run: npx tsx tests/prompts-hot.test.ts
+      - run: npx tsx tests/prompts-met.test.ts
       - run: npx tsx tests/truth.test.ts
       - run: npx tsx tests/whodid.test.ts
       - run: npx tsx tests/king.test.ts
       - run: npx tsx tests/rogue-eye.test.ts
+      - run: npx tsx tests/rogue-lady.test.ts
       - run: npx tsx tests/tune.test.ts
       - run: npx tsx tests/find.test.ts
       - run: npx tsx tests/ours.test.ts
@@ -131,6 +143,7 @@ jobs:
       - run: npx tsx tests/split-sentence.test.ts
       - run: npx tsx tests/split-gesture.test.ts
       - run: npx tsx tests/split-held.test.ts
+      - run: npx tsx tests/unstick.test.ts
       - run: npx tsx tests/split-swipe.test.ts
       - run: npx tsx tests/split-zoom.test.ts
       - run: npx tsx tests/split-keys.test.ts
@@ -138,9 +151,17 @@ jobs:
       - run: npx tsx tests/split-worlds.test.ts
       - run: npx tsx tests/split-table.test.ts
       - run: npx tsx tests/split-carry.test.ts
+      - run: npx tsx tests/split-alike.test.ts
+      - run: npx tsx tests/split-manual.test.ts
       - run: npx tsx tests/split-late.test.ts
+      - run: npx tsx tests/split-offset.test.ts
+      - run: npx tsx tests/split-cover.test.ts
+      - run: npx tsx tests/split-owing.test.ts
+      - run: npx tsx tests/split-own-mail.test.ts
+      - run: npx tsx tests/split-auto.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
+      - run: npx tsx tests/limbo-steps.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/limbo-film.test.ts
       - run: npx tsx tests/handoff.test.ts
@@ -149,6 +170,7 @@ jobs:
       - run: npx tsx tests/door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts
+      - run: npx tsx tests/keys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/passkeys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts

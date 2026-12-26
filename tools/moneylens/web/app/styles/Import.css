@@ -104,12 +104,14 @@ label.btn {
 
 /* the import's preview: its lines read as the transactions do */
 .preview-line {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--space-3);
   row-gap: 0;
 }
+.is-long > .preview-line { content-visibility: auto; contain-intrinsic-size: auto 6rem; }
 
 /* lines nobody could read: how many, and right under that what they say */
 .unread { display: grid; gap: var(--space-2); }
@@ -159,6 +161,12 @@ label.btn {
 /* (a whole finger's button in a line of small words, without the line growing for it) */
 .drop-private .link-btn { margin-block: calc(-1 * var(--space-3)); padding-inline: var(--space-1); }
 
+/* that it is saved, and beside it the flower it makes (SavedFlower.tsx) */
+.saved-said { display: grid; gap: var(--space-4); }
+.saved-said.has-flower { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.saved-said.has-flower > :not(.saved-flower) { grid-column: 1; }
+.saved-flower { grid-area: 1 / 2 / span 3; align-self: center; inline-size: calc(var(--space-12) * 3.5); block-size: calc(var(--space-12) * 3.75); touch-action: pan-y pinch-zoom; }
+.saved-flower > canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: inherit; }
 .saved-parts {
   display: grid;
   margin: 0;
@@ -220,7 +228,27 @@ label.btn {
 .many-come { animation: many-come var(--dur-enter) var(--ease-out) both; }
 @keyframes many-come { from { opacity: 0; transform: translateY(var(--space-2)); } }
 
+/* ---------- pictures of a payment app's bill (Shots.tsx) ---------- */
+/* the picture as it is read, going up under a window of it, with what was found on it marked in the app's colour */
+.shots { align-items: center; }
+.shots > :is(h2, p, .btn) { align-self: stretch; }
+.shots-page { width: min(100%, 19rem); height: min(24rem, 40svh); border-radius: var(--r-panel); background: var(--color-raised); box-shadow: var(--shadow-sheet); color: var(--cobalt); }
+.shots-bar { width: 100%; height: var(--space-2); border-radius: var(--r-pill); background: var(--color-raised); }
+.shots-bar rect { fill: var(--cobalt); transition: width var(--dur-enter) var(--ease-out); }
+/* a line read from a picture: the whole of it opens that part of the picture, and what it was read as */
+.shot-open { position: absolute; inset: 0; border-radius: var(--r-field); }
+.shot-open:focus-visible { outline-offset: -2px; }
+.preview-line > .shot-look { position: relative; grid-column: 1 / -1; display: grid; gap: var(--space-3); padding-top: var(--space-3); }
+.shot-strip { display: block; width: min(100%, 26rem); height: auto; border: 1px solid var(--color-line-soft); border-radius: var(--r-field); }
+.shot-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.shot-edit > :is(.field:first-child, .check, .note, .shot-ways) { grid-column: 1 / -1; }
+/* (while one is being put right, saving them all waits at the end of the list, and covers no field) */
+.panel:has(.shot-edit) > .import-go { position: static; }
+.shot-ways { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.is-left > :not(.shot-look, .shot-open) { opacity: 0.45; }
+
 @media (prefers-reduced-motion: reduce) {
+  .shots-bar rect { transition: none; }
   .step.is-now::before, .many-come { animation: none; }
   .drop, .drop-icon { transition: none; }
 }

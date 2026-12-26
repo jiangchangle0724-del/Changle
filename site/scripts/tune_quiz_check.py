@@ -12,7 +12,10 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
 `race`       one phone, everyone's buzzer: two hands at once, a wrong answer sits the song out, time runs
              out, a reload carries on, the record turned by hand; the phone on its side, the screen kept on,
              the last screen and another game from there.
-`iphone`     what an iPhone feels: each tap that should tick flips its hidden switch.
+`iphone`     what an iPhone feels: each tap that should tick flips its hidden switch, however long the finger rests;
+             the pads when they're people to guess from (一人一首), and each phone's own at a table.
+`reach`      every button of the shelf, of a song playing and of the four titles, pressed in fifteen places: does the
+             finger come down on it, or on something nobody sees? Four sizes of phone, and a computer.
 `online`     a table of three phones where everyone picks, songs then the music box, memory sampled.
 `buzz`       the same table in a race: who's first, a miss is out and everyone else's buzzer stays live.
 `stress`     a phone locks mid-song and wakes up, a player walks off and another sits down, answers and
@@ -28,7 +31,7 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
 `ours`       一人一首: on one phone, passed round, everyone sneaks a song in (by its first letters, or from
              Apple's search, answered here), then who knows it, then whose it was; a reload in the middle.
              And a table of three with a TV: no phone is told more than it should be.
-`offline`    the connection dies mid-game and comes back.
+`offline`    the connection dies mid-game and comes back; and a song that is on its way and never comes.
 
 Apple's previews are AAC, which the open-source Chromium can't decode, so each one is fetched
 and turned into MP3 on the fly (ffmpeg): the phone loads, decodes, analyses and plays it like a
@@ -36,7 +39,7 @@ real one. Today's charts are left out, so every song is in src/data/songs.ts and
 knows the right title. Works against the dev server (a table's state is read from window.__room);
 `solo`, `race`, `iphone` and `daily` work against a production build too (`vite preview`, or changle.ca).
 
-  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|online|buzz|stress|levels|snap|specials|challenge|daily|own|ours|offline ...]
+  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|reach|online|buzz|stress|levels|snap|specials|challenge|daily|own|ours|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
   for a shorter run; SHOTS=dir for screenshots and the audio cache; HTTPS_PROXY is passed to the
   browser when set)
@@ -600,20 +603,34 @@ def race(browser):
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
 
 
+FEEL = """Object.defineProperty(navigator, 'userAgent', { get: () => '%s' });
+  if (!('switch' in HTMLInputElement.prototype)) Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, configurable: true });
+  window.__ticks = []; document.addEventListener('click', (e) => { if (e.target.matches?.('input[switch]')) __ticks.push(e.target.closest('button')?.classList[0] || '?') }, true);
+  // (Safari's own rule, which nothing but an iPhone has: whatever can be pressed and wasn't to be seen when the finger
+  // came down makes it a look around, and no click comes. WebKit's ContentChangeObserver.cpp)
+  window.__new = [];
+  { const seen = () => [...document.querySelectorAll('button, a[href], label')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    const press = (e) => (e.tagName === 'LABEL' ? e.control && !e.control.disabled : !e.disabled);
+    let was = new Set();
+    addEventListener('pointerdown', () => (was = new Set(seen())), true);
+    addEventListener('pointerup', () => __new.push(...seen().filter((e) => press(e) && !was.has(e)).map((e) => e.className || e.parentElement?.className || e.tagName))); }""" % IPHONE
+
+
+def rest(pg, el, ms):
+    """A finger that comes down and doesn't lift at once."""
+    box = el.bounding_box()
+    pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    pg.mouse.down()
+    pg.wait_for_timeout(ms)
+    pg.mouse.up()
+
+
 def iphone(browser):
     """What an iPhone feels, as far as it shows without one: every tap that should tick flips a hidden switch
     (lib/tick.tsx), once the finger is up, and the game goes on just as it does elsewhere."""
     pg = phone(browser, "iphone", players=CREW, user_agent=IPHONE)
-    pg.add_init_script("""localStorage.setItem('changle.tune.how', JSON.stringify({ level: 'easy', total: 5 }));
-      if (!('switch' in HTMLInputElement.prototype)) Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, configurable: true });
-      window.__ticks = []; document.addEventListener('click', (e) => { if (e.target.matches?.('input[switch]')) __ticks.push(e.target.closest('button')?.classList[0] || '?') }, true);
-      // (Safari's own rule, which nothing but an iPhone has: whatever can be pressed and wasn't there when the finger came
-      // down makes it a look around, and no click comes)
-      window.__new = [];
-      { const press = () => [...document.querySelectorAll('button:not(:disabled), a[href], label')].filter((e) => (e.tagName !== 'LABEL' || (e.control && !e.control.disabled)) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
-        let was = new Set();
-        addEventListener('pointerdown', () => (was = new Set(press())), true);
-        addEventListener('pointerup', () => __new.push(...press().filter((e) => !was.has(e)).map((e) => e.className || e.parentElement?.className || e.tagName))); }""")
+    pg.add_init_script("localStorage.setItem('changle.tune.how', JSON.stringify({ level: 'easy', total: 5 }));")
+    pg.add_init_script(FEEL)
     pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
     until(lambda: pg.locator(".shf").count() > 0, 10000)
     pg.wait_for_timeout(700)
@@ -643,12 +660,67 @@ def iphone(browser):
         pg.locator(".tb-next").tap()
         ok(step(pg, "play", 8000) is not None and ticks()[:1] == ["btn"], "[iphone] 下一首 ticks, and the next song is on")
         pg.wait_for_timeout(500)
+    pg.evaluate("__new.splice(0)")
+    rest(pg, pg.locator(".bz-pad").nth(2), 800)
+    ok(pg.evaluate("__new.splice(0)") == [], "[iphone] a finger that rests on the pad: nothing new to press till it lifts")
+    pg.wait_for_timeout(120)
+    ok(ticks() == ["bz-pad"] and pg.locator("button.fo-one:not([disabled])").count() == 4 and pg.locator(".bz-pad").count() == 0, "[iphone] then a tick, and the titles")
     errs = errors_of([pg])
     ok(not errs, f"[iphone] no console or page errors {errs[:4]}")
     pg.context.close()
 
 
 # ------------------------------------------------------------------ online
+
+# Fifteen places on every button, six times over (a record turns): how much of it something else takes, and what. The
+# corners of a picture count, though nobody sees them: turning, they swept over the sleeve beside the record, and three
+# taps in four meant for that one started the one in the middle (2026-12-25).
+REACH = """async () => {
+  const name = (x) => (x ? x.tagName.toLowerCase() + '.' + (x.getAttribute('class') ?? '').trim().split(/\\s+/).slice(0, 2).join('.') : 'nothing');
+  const all = new Map();
+  for (let n = 0; n < 6; n++) {
+    for (const e of document.querySelectorAll('button:not(:disabled), a[href], input, .bz-pad')) {
+      const r = e.getBoundingClientRect(), of = getComputedStyle(e), row = e.closest('.crate-row')?.getBoundingClientRect();
+      if (of.visibility === 'hidden' || of.opacity === '0') continue;
+      // (what is to be seen of it)
+      const [l, t, w, h] = [Math.max(0, r.left, row?.left ?? 0), Math.max(0, r.top), Math.min(innerWidth, r.right, row?.right ?? 1e9), Math.min(innerHeight, r.bottom)];
+      if (w - l < 8 || h - t < 8) continue;
+      const mine = all.get(e) ?? { what: name(e) + ' ' + (e.getAttribute('aria-label') || e.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 14), of: 0, lost: 0, to: {} };
+      all.set(e, mine);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+        const at = document.elementFromPoint(l + (w - l) * (0.1 + 0.2 * i), t + (h - t) * (0.15 + 0.35 * j));
+        mine.of++;
+        if (at && (e.contains(at) || at.contains(e))) continue;
+        mine.lost++;
+        mine.to[name(at)] = (mine.to[name(at)] ?? 0) + 1;
+      }
+    }
+    await new Promise((go) => setTimeout(go, 430));
+  }
+  return [...all.values()].filter((x) => x.lost / x.of > 0.3).map((x) => `${x.what}: ${x.lost} of ${x.of} to ${Object.keys(x.to).join(', ')}`);
+}"""
+
+
+def reach(browser):
+    for w, h in ((402, 702), (375, 553), (320, 568), (844, 390), (1280, 720)):
+        pg = phone(browser, "reach", players=CREW)
+        pg.set_viewport_size({"width": w, "height": h})
+        pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+        until(lambda: pg.locator(".crate-pick").count() > 0, 15000)
+        pg.wait_for_timeout(1200)
+        lost = pg.evaluate(REACH)
+        ok(not lost, f"[reach] {w}x{h}, the shelf: a finger comes down on what it aims at {lost}")
+        main_button(pg).click()
+        step(pg, "play", 25000)
+        pg.wait_for_timeout(900)
+        lost = pg.evaluate(REACH)
+        ok(not lost, f"[reach] {w}x{h}, a song playing {lost}")
+        pg.locator(".bz-pad").first.tap()
+        pg.wait_for_timeout(900)
+        lost = pg.evaluate(REACH)
+        ok(not lost, f"[reach] {w}x{h}, the four titles {lost}")
+        pg.context.close()
+
 
 def view(pg):
     return pg.evaluate("() => window.__room && window.__room.game")
@@ -668,10 +740,10 @@ def seat_table(browser, names, script=None):
         host.add_init_script(script)
     host.goto(BASE + "g/name-that-tune", wait_until="networkidle")
     host.wait_for_timeout(400)
-    host.get_by_role("button", name=re.compile("每人用自己的手机|own phone")).first.click()
+    host.locator(".way.is-own").first.click()
     host.wait_for_timeout(400)
     host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
-    host.get_by_role("button", name="开一桌", exact=True).click()
+    host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=8000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     until(lambda: room(host))
@@ -682,7 +754,7 @@ def seat_table(browser, names, script=None):
             g.add_init_script(script)
         g.goto(BASE + f"t/{code}", wait_until="networkidle")
         g.wait_for_timeout(300)
-        g.locator(".join-card input").fill(n)
+        g.locator(".join-card input:not([switch])").fill(n)
         g.locator(".join-card button[type=submit]").click()
         guests.append(g)
     ok(until(lambda: len(room(host)["seats"]) == len(names)) is not None, f"[online] {len(names)} seated at {code}")
@@ -842,9 +914,14 @@ def buzz(browser):
     put_on(host)
     ok(until(lambda: all(g.locator(".bz.is-live .bz-pad").count() == 1 for g in everyone), 15000) is not None, "[buzz] every phone is one big buzzer")
     shot(guests[0], "buzz-listen")
-    guests[0].locator(".bz-pad").dispatch_event("pointerdown")
+    box = guests[0].locator(".bz-pad").bounding_box()
+    for _ in range(2):
+        guests[0].touchscreen.tap(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.3)
+        guests[0].wait_for_timeout(200)
     ok(until(lambda: view(host)["phase"] == "answer" and view(host)["buzzer"] == me(guests[0]), 3000) is not None, "[buzz] Mia has it")
     ok(titles_up([guests[0]], 4000) is not None and host.locator("button.fo-one:not([disabled])").count() == 0, "[buzz] the four titles: hers to pick, the others only see them")
+    guests[0].wait_for_timeout(500)
+    ok(view(host)["phase"] == "answer" and not view(host)["locked"], "[buzz] she slapped twice, to be sure: the second one picked nothing")
     v = view(guests[0])
     ids = ids_of(v)
     guests[0].locator(".fo-one").nth((ids.index(right_choice(v)) + 1) % 4).click()
@@ -855,6 +932,7 @@ def buzz(browser):
     guests[1].locator(".bz-pad").dispatch_event("pointerdown")
     ok(until(lambda: view(host)["phase"] == "answer" and view(host)["buzzer"] == me(guests[1]), 3000) is not None, "[buzz] and Jay is in a moment later")
     titles_up([guests[1]], 4000)
+    guests[1].wait_for_timeout(500)
     v = view(guests[1])
     guests[1].locator(".fo-one").nth(ids_of(v).index(right_choice(v))).click()
     ok(until(lambda: view(host)["phase"] == "reveal" and view(host)["scores"].get(me(guests[1]), 0) > 0, 4000) is not None, "[buzz] right: the points are his")
@@ -1358,6 +1436,28 @@ def offline(browser):
     pg.context.close()
 
 
+def stalled(browser):
+    """A song on its way that never comes, on a connection that says nothing: another one goes on in its place."""
+    pg = open_shelf(browser, "stalled", players=CREW[:3])
+    asked, left = [], []
+
+    def quiet(r):
+        asked.append(path_of(r.request.url))
+        left.append(r) if asked[-1] == asked[0] else serve_preview(r)
+
+    pg.context.unroute("https://audio-ssl.itunes.apple.com/**")
+    pg.context.route("https://audio-ssl.itunes.apple.com/**", quiet)
+    t0 = time.time()
+    main_button(pg).click()
+    ok(until(lambda: "歌在路上" in pg.locator(".tb-line").inner_text(), 6000) is not None, "[offline] a song that takes its time: it says so")
+    on = step(pg, "play", 25000)
+    now = kept(pg)["tracks"][kept(pg)["table"]["round"]]["url"]
+    ok(on is not None and path_of(now) != asked[0] and asked.count(asked[0]) == 2, f"[offline] one that never comes is asked for twice, then another is on ({time.time() - t0:.0f} s)")
+    for r in left:
+        r.abort()
+    pg.context.close()
+
+
 SESSION = "if (!navigator.audioSession) Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });"
 
 
@@ -1432,6 +1532,62 @@ def find_and_put(pg, words, foot, first=None):
     pg.wait_for_timeout(300)
     pg.locator(foot + " .btn-primary").click()
     return title
+
+
+def iphone_ours(browser):
+    """一人一首 on an iPhone: the pads are people to guess from, and tick as well."""
+    pg = phone(browser, "iphone", players=CREW, user_agent=IPHONE)
+    pg.add_init_script(FEEL)
+    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+    until(lambda: pg.locator(".crate-pick").count() > 0, 15000)
+    pg.wait_for_timeout(700)
+    pg.locator(".crate-pick").first.dispatch_event("click")
+    until(lambda: pg.locator(".shf-theme").count() == 1, 4000)
+    main_button(pg).click()
+    for words in ("晴天", "泡沫", "稻香", "小幸运"):
+        until(lambda: pg.locator(".ga").count() == 1, 4000)
+        main_button(pg).click()
+        find_and_put(pg, words, ".tb-acts", first=words)
+    until(lambda: "收齐了" in pg.locator(".ga-ask").inner_text(), 4000)
+    main_button(pg).click()
+    step(pg, "play", 25000)
+    pg.wait_for_timeout(500)
+    by = [CREW.index(next(c for c in CREW if c["id"] == p)) for p in kept(pg)["tracks"][kept(pg)["table"]["round"]]["from"]]
+    pg.locator(".bz-pad").nth(next(i for i in range(4) if i not in by)).tap()
+    step(pg, "answer", 3000)
+    pg.wait_for_timeout(700)
+    pg.locator(".fo-one").nth(right_at(pg)).tap()
+    until(lambda: "谁放的" in pg.locator(".tb-line").inner_text(), 6000)
+    pg.wait_for_timeout(500)
+    pg.evaluate("__ticks.splice(0), __new.splice(0)")
+    rest(pg, pg.locator(".bz-pad").nth(by[0]), 250)
+    new = pg.evaluate("__new.splice(0)")
+    ok(new == [], f"[iphone] whose was it, a tap on one of them: nothing new to press under the finger {new}")
+    ok(until(lambda: pg.locator(".tb-next:not([disabled])").count() == 1, 3000) is not None and pg.evaluate("__ticks.splice(0)") == ["bz-pad"], "[iphone] it ticks, and 下一首 is there once the finger is up")
+    errs = [e for e in errors_of([pg]) if "404" not in e[1]]
+    ok(not errs, f"[iphone] no console or page errors {errs[:4]}")
+    pg.context.close()
+
+
+def iphone_net(browser):
+    """At a table, the pad of one's own phone: the titles are there before the finger has lifted."""
+    host, guests = seat_table(browser, ["Steve", "Mia"], script=FEEL)
+    everyone = [host] + guests
+    start_tune(host, everyone)
+    set_how(host, "^抢答", "^5$")
+    until(lambda: not view(guests[0])["quiz"], 3000)
+    put_on(host)
+    until(lambda: all(g.locator(".bz.is-live .bz-pad").count() == 1 for g in everyone), 15000)
+    g = guests[0]
+    g.evaluate("__ticks.splice(0), __new.splice(0)")
+    rest(g, g.locator(".bz-pad"), 500)
+    ok(view(host)["phase"] == "answer" and view(host)["buzzer"] == me(g), "[iphone] at a table: the slap counts as the finger comes down")
+    ok(g.evaluate("__new.splice(0)") == [], "[iphone] nothing new to press till it lifts, however soon the titles are there")
+    ok(until(lambda: g.locator("button.fo-one:not([disabled])").count() == 4 and g.locator(".bz-pad").count() == 0, 1000) is not None and g.evaluate("__ticks.splice(0)") == ["bz-pad"], "[iphone] then a tick, and the titles")
+    errs = errors_of(everyone)
+    ok(not errs, f"[iphone] no console or page errors {errs[:4]}")
+    for g in everyone:
+        g.context.close()
 
 
 def ours_one(browser):
@@ -1662,7 +1818,8 @@ ALL = {
     "solo": [lambda b: solo(b, False), lambda b: solo(b, True)],
     "people": [people],
     "race": [race],
-    "iphone": [iphone],
+    "reach": [reach],
+    "iphone": [iphone, iphone_ours, iphone_net],
     "online": [online],
     "buzz": [buzz],
     "stress": [stress],
@@ -1673,7 +1830,7 @@ ALL = {
     "daily": [daily],
     "own": [own_one, own],
     "ours": [ours_one, ours_net],
-    "offline": [offline],
+    "offline": [offline, stalled],
 }
 
 

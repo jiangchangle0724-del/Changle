@@ -1,8 +1,8 @@
-import { dollars, lineAmount, MILLI } from "./money";
+import { MILLI } from "./money";
 import type { Sale } from "./sale";
-import { priceUnit, quantity, weighed, type Unit } from "./types";
+import { quantity, weighed, type Unit } from "./types";
 
-type Priced = { price: number; sale: Sale | null; pack?: string };
+export type Priced = { price: number; sale: Sale | null; pack?: string };
 
 /** On at this moment, and under the good's price. */
 export const onSale = (item: Priced, now: number): boolean => item.sale !== null && item.sale.price < item.price && item.sale.from <= now && now < item.sale.until;
@@ -45,25 +45,4 @@ export function amountIn(unit: Unit, qty: number, lang: "zh" | "en"): string {
   if (weighed(unit)) return `${n} ${unit}`;
   if (lang === "zh") return `${n} ${unitNames[unit].zh}`;
   return unit === "each" ? n : `${n} ${qty === MILLI ? unitNames[unit].en : MANY[unit]}`;
-}
-
-const codes = { g: "GRM", kg: "KGM", lb: "LBR", oz: "ONZ" };
-
-/** Raw goods have their regular price. Public pages already put it in compareAt during a sale. */
-export function labelAt(item: Priced & { unit: Unit; compareAt?: number | null }, now: number, lang: "zh" | "en") {
-  const { unit, sale } = item;
-  const regular = sale && sale.price === item.price && item.compareAt != null ? item.compareAt : item.price;
-  const price = priceAt({ price: regular, sale }, now);
-  const was = price < regular ? regular : null;
-  const until = was === null ? null : sale!.until;
-  const zh = lang === "zh";
-  const name = unitNames[unit][lang];
-  const per = weighed(unit) ? (unit === "g" && zh ? "100 克" : priceUnit(unit, zh)) : name;
-  const compact = (amount: number) => dollars(amount).replace(/\.00$/, "");
-  const estimate = (qty: number) => {
-    const amount = `${quantity(unit, qty)} ${name}`;
-    const total = compact(lineAmount(price, qty));
-    return `${compact(price)} / ${per}` + (zh ? `，${amount}预估 ${total}` : `, ${amount} estimated at ${total}`);
-  };
-  return { price, per, was, until, estimate, unitCode: weighed(unit) ? codes[unit] : undefined };
 }

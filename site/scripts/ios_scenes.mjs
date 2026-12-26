@@ -252,12 +252,18 @@ const scenes = [
   { name: "drama-film", path: "/g/drama-queens/play", players: 4, drive: "drama", seconds: 175, film: true },
   // ...and 朗读: one piece read with a finger on the words, one with a microphone nobody lets it have
   { name: "drama-read", path: "/g/drama-queens/play", players: 4, drive: "drama-read", seconds: 130, film: true },
+  // 不 NG 挑战 on one phone: two teams, an NG, the board and the front page
+  { name: "drama-ng", path: "/g/drama-queens/play", players: 6, drive: "drama-ng", seconds: 80, film: true },
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
   { name: "undercover-vote", path: "/g/undercover/play", players: 7, store: kept("vote"), steps: [goOn, ["wait", 1200], ["click", ".uc-p-hit", 1]], seconds: 8 },
   // the front door's own: who is here (somebody chosen), what's next after a game, the settings
-  { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".crew-who"], ["wait", 1300], ["click", ".wr-seat", 1]], seconds: 9 },
+  { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"], ["wait", 900], ["click", ".way.is-one"], ["wait", 900], ["click", ".crew-who"], ["wait", 1300], ["click", ".wr-seat", 1]], seconds: 11 },
+  // 开局: the two ways to play, on one phone, and is there a TV
+  { name: "home-start", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"]], seconds: 5 },
+  { name: "home-start-one", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"], ["wait", 900], ["click", ".way.is-one"]], seconds: 6 },
+  { name: "home-start-tv", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"], ["wait", 900], ["click", ".way.is-own"]], seconds: 6 },
   { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
   { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
   // the table as it opens (with the season's hat and snow, if there is one today), New Year's Eve and its poster, how to put the site on the home screen
@@ -267,6 +273,9 @@ const scenes = [
   { name: "home-cny", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0]], seconds: 9, film: true },
   { name: "home-cny-slip", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0], ["until", ".cny-sky[data-now=falls]"], ["wait", 1200], ["click", ".cny-tap", 0]], seconds: 11 },
   { name: "home-install", path: "/me", players: 4, steps: [["until", ".me-links button"], ["wait", 1500], ["click", ".me-links button", 1]], seconds: 11 },
+  // 画面更大: the line a game opens with and the sheet it opens, beside this Safari's own bar (its page menu button is drawn as the version draws it), in both languages
+  { name: "bigger-how", path: "/g/truth-or-dare/play", players: 5, steps: [["until", ".ui-hint-do"], ["wait", 2500], ["click", ".ui-hint-do"]], seconds: 90, film: true },
+  { name: "bigger-en", path: "/g/undercover/play", players: 7, lang: "en", steps: [["until", ".ui-hint-do"], ["wait", 1200], ["click", ".ui-hint-do"]], seconds: 60 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },
   { name: "undercover-judge", path: "/g/undercover/play", players: 7, store: kept("reveal", { wrote: 3, out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },

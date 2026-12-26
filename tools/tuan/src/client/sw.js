@@ -92,6 +92,8 @@ async function oneMore() {
   const cache = await caches.open(WAITING);
   const counted = await cache.match("/tuan/waiting");
   const n = (counted ? Number(await counted.text()) || 0 : 0) + 1;
+  // (taken out first, as in waiting.ts)
+  await cache.delete("/tuan/waiting");
   await cache.put("/tuan/waiting", new Response(String(n)));
   await self.navigator.setAppBadge(n);
 }

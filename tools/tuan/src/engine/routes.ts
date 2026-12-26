@@ -1,17 +1,18 @@
 // 网址: which page an address is, a buyer's and a merchant's: one list for the Worker and for the app, so a page reached
 // by tapping also opens when its address is typed. Each part is matched on its own, so a slash inside a decoded slug
 // can't make another path.
-import { GIVE_RE, ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "./ids";
+import { GIVE_RE, ITEM_RE, OFFER_RE, ORDER_RE, PARTY_RE, PRESENT_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "./ids";
 
 /** A buyer's pages, and which of their scripts each is in (src/client/ui/lazy.tsx). */
 export const BUYER_PAGES = {
   home: "home",
+  shops: "shops",
   privacy: "privacy",
   cart: "me",
   me: "me",
   shop: "shop",
   offer: "offer",
-  good: "offer",
+  good: "good",
   order: "order",
   book: "book",
   booking: "book",
@@ -20,17 +21,23 @@ export const BUYER_PAGES = {
   ask: "custom",
   custom: "custom",
   table: "table",
+  present: "present",
+  // (一起点, T169: starting one, one by its link, choosing one's part of it, and its host's checkout)
+  start: "party",
+  party: "party",
+  pick: "party",
+  pay: "party",
 } as const;
 export type BuyerPage = keyof typeof BUYER_PAGES;
 
 /** The scripts of the pages people open all the time: they wear one stylesheet between them (src/client/ui/lazy.tsx). */
-export const USUAL_PAGES: readonly string[] = ["home", "shop", "offer", "order", "me", "privacy"];
+export const USUAL_PAGES: readonly string[] = ["home", "shops", "shop", "offer", "good", "order", "me", "privacy"];
 
 /** Which of a buyer's pages an address is (`parts`: after /tuan, split at "/"), or null: one list for the app and for the server, which sends the page with its script. */
 export function buyerPage(parts: readonly string[]): BuyerPage | null {
   const [a, b, item] = parts;
   if (!a) return "home";
-  if (parts.length === 1 && (a === "privacy" || a === "cart" || a === "me")) return a;
+  if (parts.length === 1 && (a === "shops" || a === "privacy" || a === "cart" || a === "me")) return a;
   if (parts.length === 2 && a === "s" && SLUG_RE.test(b)) return "shop";
   if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return "order";
   if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "book") return "book";
@@ -40,6 +47,12 @@ export function buyerPage(parts: readonly string[]): BuyerPage | null {
   if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "custom") return "ask";
   if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && SPOT_RE.test(item)) return "table";
   if (parts.length === 2 && a === "c" && ORDER_RE.test(tidyOrderCode(b))) return "custom";
+  if (parts.length === 2 && a === "g" && PRESENT_RE.test(b)) return "present";
+  if (parts.length === 3 && a === "p" && b === "new" && OFFER_RE.test(item)) return "start";
+  if (a === "p" && PARTY_RE.test(b)) {
+    if (parts.length === 2) return "party";
+    if (parts.length === 3 && (item === "pick" || item === "pay")) return item;
+  }
   if (a === "t" && OFFER_RE.test(b)) {
     if (parts.length === 2) return "offer";
     if (parts.length === 3 && ITEM_RE.test(item)) return "good";

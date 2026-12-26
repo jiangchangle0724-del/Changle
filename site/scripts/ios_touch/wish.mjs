@@ -24,13 +24,18 @@ const PAPER = ".slip-flat .slip-text";
 const WANT = ".slip > .want";
 /** every click a finger made: on which button, or `tick` where it reached a switch */
 const EAR = `(() => { window.wishTaps = []; addEventListener("click", (e) => e.isTrusted && wishTaps.push(e.target.matches("input[switch]") ? "tick" : e.target.closest("button, a")?.className || e.target.tagName), true); return 1; })()`;
-/** Once the sheet's button is pressed: ms, where the page is, the sheet's top (-1: gone), the star's middle (-1: none), each time the phone draws. */
+/**
+ * Once the sheet's button is pressed: ms, where the page is, the sheet's top (-1: gone), the star's middle (-1: none), each
+ * time the phone draws, till a moment after it says the wish is in the jar (on a slow Mac that is the better part of a minute).
+ */
 const WATCH = `(() => {
   const all = (window.wishMoves = []), t0 = performance.now();
+  let end = 90000;
   const look = () => {
-    const r = document.querySelector("dialog[open]")?.getBoundingClientRect(), star = document.querySelector(".star-flight .star-pic")?.getBoundingClientRect();
-    all.push([Math.round(performance.now() - t0), Math.round(scrollY), r && r.top < innerHeight ? Math.round(r.top) : -1, star ? Math.round(star.top + star.height / 2) : -1]);
-    if (performance.now() - t0 < 8000) requestAnimationFrame(look);
+    const r = document.querySelector(".sheet")?.getBoundingClientRect(), star = document.querySelector(".star-flight .star-pic")?.getBoundingClientRect(), t = performance.now() - t0;
+    all.push([Math.round(t), Math.round(scrollY), r && r.top < innerHeight ? Math.round(r.top) : -1, star ? Math.round(star.top + star.height / 2) : -1]);
+    if (document.querySelector(".wish-after")) end = Math.min(end, t + 1500);
+    if (t < end) requestAnimationFrame(look);
   };
   look();
   return 1;
@@ -123,10 +128,15 @@ export default async (h) => {
   await h.wait(1600);
   await h.shot("7-in-the-jar");
   const moves = await h.js("window.wishMoves");
-  const gone = moves.findIndex((m, i) => i > 2 && m[2] === -1);
-  const goes = moves.findIndex((m) => Math.abs(m[1] - moves[0][1]) > 2);
-  h.say("ms, down the page, the sheet's top, the star:", JSON.stringify(moves.filter((_, i) => i % 6 === 0)));
-  h.check(goes < 0 || (gone >= 0 && goes >= gone), `the page goes up after the sheet has gone (gone ${moves[gone]?.[0]} ms, goes ${moves[goes]?.[0]} ms)`);
+  const [from, open] = [moves[0][1], moves[0][2]];
+  const gone = moves.findIndex((m) => m[2] === -1);
+  const goes = moves.findIndex((m) => Math.abs(m[1] - from) > 2);
+  // (told as it went: only the moments something changed)
+  h.say("ms, down the page, the sheet's top, the star:", JSON.stringify(moves.filter((m, i) => !i || m.slice(1).join() !== moves[i - 1].slice(1).join()).filter((_, i) => i % 3 === 0)));
+  // (with the keyboard up it may well stand at the very top: 0)
+  h.check(open >= 0 && gone > 0, `the sheet stood at ${open}, and went (${moves[gone]?.[0]} ms)`);
+  h.check(goes < 0 ? !REAL || from < 25 : goes >= gone, `the page goes up after the sheet has gone (${moves[goes]?.[0]} ms, from ${from} down)`);
+  h.check(moves.some((m) => m[3] > 0), "a star went up to the jar");
   h.check((await h.js("Math.round(scrollY)")) <= 1, "and ends at the jar");
 
   // the tip: the address copied

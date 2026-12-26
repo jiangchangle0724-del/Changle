@@ -41,6 +41,7 @@ const TAP = 9;
 export function LimboStage({
   angle,
   level,
+  no = level + 1,
   side = 0,
   sway,
   people,
@@ -60,9 +61,12 @@ export function LimboStage({
   free,
   still,
   onPick,
+  onAway,
 }: {
   angle: number;
   level: number;
+  /** which bar this is, counted as the page counts them (two notches down at once are one bar) */
+  no?: number;
   side?: number;
   sway?: Sway;
   people: StagePerson[];
@@ -88,6 +92,8 @@ export function LimboStage({
   /** a picture of everybody as they are now, for a poster (poster.ts); there is none without a stage */
   still?: RefObject<Still | null>;
   onPick?: (id: string) => void;
+  /** a tap on nobody at all */
+  onAway?: () => void;
 }) {
   /** in 3D; or the same stage drawn flat, where there is no graphics chip or it is too slow; or, with neither, the sky and the word */
   const [how, setHow] = useState<"3d" | "drawn" | "none">(() => (wants3d() ? "3d" : "drawn"));
@@ -105,7 +111,7 @@ export function LimboStage({
   const hour = useMemo(() => (show ? showAt(evening) : hourAt(evening)), [show, evening]);
   const swaying = !!sway && sway.bar.kind === "moving";
   const label =
-    (zh ? `第 ${level + 1} 杆，后仰 ${angle} 度` : `Bar ${level + 1}: lean back ${angle} degrees`) +
+    (zh ? `第 ${no} 杆，后仰 ${angle} 度` : `Bar ${no}: lean back ${angle} degrees`) +
     (side ? (zh ? `，往${side > 0 ? "右" : "左"}歪 ${Math.abs(side)} 度` : `, tilt ${side > 0 ? "right" : "left"} ${Math.abs(side)} degrees`) : "") +
     (swaying ? (zh ? "，横杆上下浮动" : ", the bar floats up and down") : "");
 
@@ -135,6 +141,8 @@ export function LimboStage({
   // the finger, on the part of the screen left free
   const pick = useRef(onPick);
   pick.current = onPick;
+  const away = useRef(onAway);
+  away.current = onAway;
   const here = useRef(people);
   here.current = people;
   useEffect(() => {
@@ -184,7 +192,7 @@ export function LimboStage({
       if (e.type === "pointerup" && e.timeStamp - t0 < 500 && Math.abs(e.clientY - y0) < TAP) {
         const r = stage.current?.getBoundingClientRect();
         const who = r && world.current?.pick(e.clientX - r.left, e.clientY - r.top);
-        if (!who) return;
+        if (!who) return away.current?.();
         world.current?.hop(who);
         // (anybody can be poked, and the mascot most of all; each has a voice of their own)
         if (who === MASCOT) squeak();

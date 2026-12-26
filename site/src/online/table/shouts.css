@@ -51,6 +51,8 @@
   position: absolute;
   left: 0;
   bottom: calc(var(--s) * 0.7);
+  /* (as wide as the name too: a long one stuck out of a short word) */
+  width: max-content;
   display: grid;
   justify-items: center;
   padding: 0.35em 0.8em 0.3em;
@@ -85,7 +87,8 @@
   position: relative;
   z-index: 1;
   overflow: hidden;
-  max-width: 9em;
+  /* (neighbours who shout together: the word is what counts, and a long name would cover the next one's) */
+  max-width: 6.5em;
   font-size: max(0.55em, var(--text-xs));
   font-weight: 700;
   text-overflow: ellipsis;
@@ -102,6 +105,37 @@
 .shout-drink {
   background: var(--gel-amber);
 }
+/* a line with a voice (shared/loud.ts): longer, with its toy; it stays on the screen wherever they stand, and points at them */
+.shout-word.is-voice {
+  width: max-content;
+  max-width: min(74vw, 24em);
+  background: var(--gel-honey);
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateX(calc(-100% * var(--x)));
+}
+.tv-canvas .shout-word.is-voice,
+.watch-canvas .shout-word.is-voice {
+  font-size: calc(1.25 * var(--word));
+}
+.shout-word.is-voice b {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+}
+.shout-word.is-voice .ui-art {
+  flex: none;
+  width: 2.1em;
+  height: 2.1em;
+  margin: -0.5em 0 -0.3em -0.35em;
+}
+.shout-word.is-voice::after {
+  left: clamp(var(--round), calc(100% * var(--x) - 0.35em), calc(100% - var(--round) - 0.7em));
+}
+.shout-word.is-feel {
+  background: var(--gel-pink);
+}
 .shout.is-going {
   opacity: 0;
 }
@@ -112,6 +146,9 @@
   }
   .shout-word {
     animation: shout-word var(--dur-emphasis) var(--ease-pop) backwards;
+  }
+  .shout-word.is-voice {
+    animation-name: shout-voice;
   }
   .shout.is-going {
     opacity: 1;
@@ -134,5 +171,11 @@
   from {
     opacity: 0;
     transform: translate(-50%, 40%) scale(0.5);
+  }
+}
+@keyframes shout-voice {
+  from {
+    opacity: 0;
+    transform: translate(calc(-100% * var(--x)), 40%) scale(0.5);
   }
 }

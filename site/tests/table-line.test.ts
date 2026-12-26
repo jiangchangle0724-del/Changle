@@ -2,7 +2,8 @@
  * A phone's line to its table (src/online/socket.ts), with a pretend socket and the clock in the test's hands.
  * Run with `npx tsx tests/table-line.test.ts`
  * What it's about: an attempt to connect that comes to nothing never says so. Nothing gave up on one before 2026-12-24,
- * and a phone at the edge of its Wi-Fi sat at 「网断了，正在重连」 for minutes.
+ * and a phone at the edge of its Wi-Fi sat at 「网断了，正在重连」 for minutes. Nor does a line that has died: a move that
+ * went down one is handed back (`lost`), to be made again.
  */
 import { register } from "node:module";
 import { mock } from "node:test";
@@ -152,6 +153,36 @@ const through = () => {
   ok(FakeSocket.all.length === n + 1 && FakeSocket.all[n - 1].readyState === 3, "再试一次 begins anew, and lets the old one go");
   line.stop();
   ok(heard.get("online")!.size === 0, "nothing goes on listening");
+}
+
+{
+  const line = sit();
+  through();
+  let lost = 0;
+  const move = () => line.send({ t: "act", a: { a: "g", g: { x: "pick" } } }, () => lost++);
+  move();
+  wait(300);
+  last().say({ t: "room", now: Date.now() });
+  wait(8_000);
+  ok(!lost && FakeSocket.all.length === 1, "a move the table answers is over and done with");
+  move();
+  wait(3_900);
+  ok(!lost && FakeSocket.all.length === 1, "four seconds are given to an answer");
+  wait(400);
+  ok(lost === 1 && FakeSocket.all.length === 2 && line.status === "reconnecting", "not a word: the line's down, and the move is handed back");
+  through();
+  wait(5_000);
+  ok(lost === 1 && FakeSocket.all.length === 2, "once");
+  move();
+  wait(200);
+  last().lose();
+  ok(lost === 2, "a line that goes in the middle hands it back at once");
+  wait(500);
+  through();
+  line.send({ t: "act", a: { a: "react", r: "cheers" } });
+  wait(6_000);
+  ok(FakeSocket.all.length === 3 && lost === 2, "what nobody needs an answer to is as before");
+  line.stop();
 }
 
 if (failed) {

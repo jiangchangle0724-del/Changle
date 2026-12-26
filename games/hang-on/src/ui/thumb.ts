@@ -5,6 +5,7 @@
 import type { ItemId } from '../items';
 import { itemName } from '../item-text';
 import { onLang, tr } from '../i18n';
+import type { Fingers } from '../lessons';
 import { CFG } from '../physics/config';
 import type { Pt } from '../physics/level';
 import type { PlayerView } from '../render/view';
@@ -31,6 +32,8 @@ export interface ThumbState {
 
 export interface Thumb {
   set(s: ThumbState): void;
+  /** 陪练在做给你看（12-24，src/host/lesson.ts）：他的两根拇指画在这套键上，推到哪儿、按着哪只；null 收掉。 */
+  demo(f: Fingers | null): void;
 }
 
 /**
@@ -52,16 +55,16 @@ export function handStates(p: PlayerView, leads: readonly (Pt | null)[] | undefi
 /** 在 root 里放一套键（.zones），已经有就用现成的。要在 bindControls 之前调。 */
 export function mountThumb(root: HTMLElement): Thumb {
   const hand = (side: 'l' | 'r'): HTMLButtonElement => {
-    const b = h('button', { class: side === 'l' ? 'grab' : 'grab r' }, h('i', { class: 'halo' }), h('i', { class: 'tire' }), glove(side, false), glove(side, true), h('span', { class: 'side' }));
+    const b = h('button', { class: side === 'l' ? 'grab' : 'grab r' }, h('i', { class: 'halo' }), h('i', { class: 'tire' }), glove(side, false), glove(side, true), h('span', { class: 'side' }), h('i', { class: 'cue' }));
     return b;
   };
   const keys = [hand('l'), hand('r')] as const;
   const item = h('button', { class: 'itembtn', hidden: true });
   const summon = h('button', { class: 'summon', hidden: true, id: root.id === 'touch' ? 'touchSummon' : 'summonBtn' }, rescue(), h('span', { class: 'txt' }));
   const arrows = h('div', { class: 'arrows' }, h('i'), h('i'), h('i'), h('i'));
-  root.prepend(
-    h('div', { class: 'zones' }, h('div', { class: 'stickzone' }), h('div', { class: 'stick' }, arrows, h('div', { class: 'knob' })), h('div', { class: 'grabs' }, summon, item, ...keys)),
-  );
+  const push = h('i', { class: 'cue' });
+  const zones = h('div', { class: 'zones' }, h('div', { class: 'stickzone' }), h('div', { class: 'stick' }, arrows, h('div', { class: 'knob' }), push), h('div', { class: 'grabs' }, summon, item, ...keys));
+  root.prepend(zones);
   let shownItem: ItemId | null = null;
   const words = (): void => {
     keys[0].setAttribute('aria-label', tr('左手：按住就抓', 'Left hand: hold to grab'));
@@ -76,6 +79,17 @@ export function mountThumb(root: HTMLElement): Thumb {
   onLang(words);
   const was: [boolean, boolean] = [false, false];
   return {
+    demo(f) {
+      zones.classList.toggle('demo', !!f);
+      keys[0].classList.toggle('tap', !!f?.l);
+      keys[1].classList.toggle('tap', !!f?.r);
+      const far = f ? Math.hypot(f.ax, f.ay) : 0;
+      push.classList.toggle('on', far > 0.15);
+      if (f) {
+        push.style.setProperty('--ax', (far > 1 ? f.ax / far : f.ax).toFixed(2));
+        push.style.setProperty('--ay', (far > 1 ? f.ay / far : f.ay).toFixed(2));
+      }
+    },
     set(s) {
       s.hands.forEach((hs, k) => {
         const el = keys[k as 0 | 1];

@@ -2,6 +2,7 @@
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
 import { Fragment, type ComponentChildren } from "preact";
 import { kept } from "../kept";
+import { markPlace } from "../nav";
 import { pushStep } from "../step";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopCard, OrderPage } from "../../api";
@@ -14,7 +15,7 @@ import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
 import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
-import { allCarts, copyText } from "../api";
+import { copyText, goodsInCarts, hearCarts } from "../api";
 import { underWay } from "../going";
 import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
@@ -35,6 +36,9 @@ export function useLang() {
   return getLang();
 }
 
+/** A speech bubble: writing to somebody, or a word from a shop. */
+export const IconTalk = ({ size = 20 }: { size?: number }) => svg(size, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
+
 /** A name's first letter, where there's no picture of it: of the name as it's read here. */
 export const initial = (name: string): string => ([...said(name).trim()][0] ?? "").toUpperCase();
 /** What's in a 套餐 on one line, each thing's name as it's read here. */
@@ -52,8 +56,8 @@ export function useTitle(text: string | null) {
 export const money = dollars;
 /** "2", "1.5 lb": how much of something, as people say it. */
 export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : quantity(unit, qty));
-export const priceSuffix = (unit: Unit): string => (weighed(unit) ? `/${priceUnit(unit)}` : ` / ${unitName(unit)}`);
-/** "$38.00 / 袋", "$4.50/100 g" */
+export const priceSuffix = (unit: Unit): string => ` / ${weighed(unit) ? priceUnit(unit) : unitName(unit)}`;
+/** "$38.00 / 袋", "$4.50 / 100 g" */
 export const priceText = (price: number, unit: Unit): string => `${dollars(price)}${priceSuffix(unit)}`;
 
 /** A price as a shop sets it out: the dollars large, the sign and the cents smaller ("$12.50"); it reads as written. */
@@ -196,6 +200,8 @@ export const IconPlus = ({ size = 20 }: IconProps) => svg(size, <path d="M12 5v1
 export const IconMinus = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12h14" />, 2.8);
 export const IconDown = ({ size = 16 }: IconProps) => svg(size, <path d="M5.500 9l6.500 6.500L18.500 9" />);
 export const IconNext = ({ size = 18 }: IconProps) => svg(size, <path d="M9.5 5.5L16 12l-6.5 6.5" />);
+/** several people: 一起点, a shop's customers and its own */
+export const IconPeople = ({ size = 20 }: IconProps) => svg(size, <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5a6 6 0 0 1 12 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6 6 0 0 1 3 5.3" />, 2);
 /** sending a link on (a good's page; 拼单, an order's) */
 export const IconShare = ({ size = 18 }: IconProps) =>
   svg(
@@ -242,7 +248,18 @@ export function Was({ price, compareAt, tag = false }: { price: number; compareA
   );
 }
 // (the tab bar's drawings: lines at rest; the page you're on fills its shape in, as a phone app's does)
-/** its own front page, the shops: a stall under its awning (a house is changle.ca's, at the top left) */
+/** home: the mark's sun, coming up over its water (a house is changle.ca's, at the top left) */
+const IconSun = () =>
+  svg(
+    24,
+    <>
+      <path class="tab-fill" d="M6.500 14.500a5.500 5.500 0 0 1 11 0z" />
+      <path d="M12 5.500V3.500M5.800 8.300L4.400 6.900M18.200 8.300l1.400-1.400" />
+      <path d="M3.500 18.500c1.400-1 2.800-1 4.250 0s2.850 1 4.250 0 2.850-1 4.250 0 2.850 1 4.250 0" />
+    </>,
+    2,
+  );
+/** 商家, the shops: a stall under its awning */
 const IconShops = () =>
   svg(
     24,
@@ -272,8 +289,8 @@ const IconMe = () =>
     2,
   );
 /**
- * The app's three places along the bottom, as a phone app has them: home, the carts, 我的. On
- * those three pages only: a shop's, a group buy's and an order's page have their own way back, and
+ * The app's four places along the bottom, as a phone app has them: home (the goods), 商家 (the shops, T129), the carts,
+ * 我的. On those four pages only: a shop's, a group buy's and an order's page have their own way back, and
  * the cart bar at the bottom.
  */
 /** A screen wide enough for a page's parts to stand beside each other (a buyer's: T99; 商家后台's: T84, T96). styles.css has the same widths. */
@@ -284,20 +301,25 @@ export function useWide(from: 900 | 1200 = 900): boolean {
     const query = matchMedia(wanted);
     const again = () => setWide(query.matches);
     query.addEventListener("change", again);
+    // (made narrow or wide between the first drawing and now: nothing says so again)
+    again();
     return () => query.removeEventListener("change", again);
   }, []);
   return wide;
 }
 
-type Place = "home" | "cart" | "me";
+type Place = "home" | "shops" | "cart" | "me";
 export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
 /** `at`: the one that's open, if any. */
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
-  const carts = allCarts().length;
+  // (how many goods are in the carts, as it stands: one added from a tile here is counted at once, T130)
+  const [goods, setGoods] = useState(goodsInCarts);
+  useEffect(() => hearCarts(() => setGoods(goodsInCarts())), []);
   // (T113: what's under way is in the cart too. With nothing in the cart itself, a dot says there's something there)
   const going = underWay();
   const tabs = [
-    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconShops /> },
+    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconSun /> },
+    { key: "shops", href: `${BASE}/shops`, label: t("tabShops"), icon: <IconShops /> },
     { key: "cart", href: `${BASE}/cart`, label: t("tabCart"), icon: <IconBag /> },
     { key: "me", href: `${BASE}/me`, label: t("tabMe"), icon: <IconMe /> },
   ] as const;
@@ -305,17 +327,17 @@ function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places
     <nav class={kind} aria-label={t("tabsLabel")}>
       {tabs.map((tab) => (
         <a key={tab.key} class="tabbar-tab" href={tab.href} aria-current={at === tab.key ? "page" : undefined}>
-          <span class="tabbar-icon">
+          <span class="tabbar-icon" data-cart={tab.key === "cart" ? "" : undefined}>
             {tab.icon}
-            {tab.key === "cart" && carts > 0 && (
+            {tab.key === "cart" && goods > 0 && (
               <span class="tabbar-badge" aria-hidden="true">
-                {carts}
+                {goods}
               </span>
             )}
-            {tab.key === "cart" && !carts && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
+            {tab.key === "cart" && !goods && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
           </span>
           <span>{tab.label}</span>
-          {tab.key === "cart" && carts > 0 && <span class="hidden-words">{t("cartsN", { n: carts })}</span>}
+          {tab.key === "cart" && goods > 0 && <span class="hidden-words">{t("cartHolds", { n: goods })}</span>}
           {tab.key === "cart" && going > 0 && <span class="hidden-words">{t("goingN", { n: going })}</span>}
         </a>
       ))}
@@ -477,7 +499,7 @@ const IconHouse = () =>
 /** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open).
  *  On the app's own places changle.ca's way out comes first, the same house and word at the top left as every game
  *  and tool (Steve, 2026-12-22; site/src/ui/HallButton.tsx). A shop's page that somebody was sent keeps to the shop. */
-export function TopBar({ at }: { at?: Place }) {
+export function TopBar({ at, children }: { at?: Place; /** the page's own button, before the language */ children?: ComponentChildren }) {
   useLang();
   return (
     <header class="bar">
@@ -487,11 +509,12 @@ export function TopBar({ at }: { at?: Place }) {
           <span>{t("hall")}</span>
         </a>
       )}
-      <a class="bar-brand" href={`${BASE}/`}>
+      <a class="bar-brand" href={`${BASE}/`} aria-label={t("brand")}>
         <Mark size={28} />
-        {t("brand")}
+        <span class="bar-name">{t("brand")}</span>
       </a>
       <Places at={at} class="bar-places" />
+      {children}
       <LangSwitch />
     </header>
   );
@@ -509,7 +532,8 @@ export function LangSwitch() {
 }
 
 // The sheets on the page, the last on top, and their steps in the page's history. Each open sheet
-// has one step, so the phone's back button closes the top sheet only. A sheet closed any other way
+// has one step, so the phone's back button closes the top sheet only. A link in one leads on from that
+// step (nav.ts): back from there is the page the sheet was over. A sheet closed any other way
 // leaves its step behind (`spare`): a sheet that opens in the same drawing of the page takes it over
 // (the large picture handing over to the weight picker), else it is taken out of the history then.
 // The step back that causes is not a press of the back button (`stepsBack`), and a sheet that opens
@@ -521,7 +545,10 @@ const sheets: Open[] = [];
 let spare = 0;
 let stepsBack = 0;
 let listening = false;
-const step = () => pushStep({ ...history.state, sheet: true });
+function step() {
+  markPlace();
+  pushStep({ ...history.state, sheet: true });
+}
 function stopListening() {
   if (sheets.length || stepsBack || spare) return;
   window.removeEventListener("popstate", onBack);
@@ -586,7 +613,7 @@ const isTop = (open: Open) => sheets[sheets.length - 1] === open;
  * A sheet over the page. One that's `grown` out of the page (an item's picture growing into its
  * details, Offer.tsx) only fades in: it holds still, so the picture can land in its place.
  */
-export function Sheet({ title, onClose, children, footer, grown = false }: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren; grown?: boolean }) {
+export function Sheet({ title, onClose, children, footer, grown = false }: { title: string; onClose: () => void; children: ComponentChildren; /** a button of it that ends the sheet closes it with `shut`: it sinks away, as by its own close button */ footer?: ComponentChildren | ((shut: () => void) => ComponentChildren); grown?: boolean }) {
   useLang();
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -696,7 +723,7 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
           </div>
         </div>
         <div class="sheet-body">{children}</div>
-        {footer && <div class="sheet-foot">{footer}</div>}
+        {footer && <div class="sheet-foot">{typeof footer === "function" ? footer(() => shut.current()) : footer}</div>}
       </div>
     </div>
   );
@@ -724,6 +751,9 @@ function sinkAway(scrim: HTMLElement) {
     field.value = was.value;
     if (field instanceof HTMLInputElement && was instanceof HTMLInputElement) field.checked = was.checked;
   });
+  // (what's drawn doesn't come along either)
+  const drawn = scrim.querySelectorAll("canvas");
+  ghost.querySelectorAll("canvas").forEach((canvas, at) => canvas.width && canvas.getContext("2d")?.drawImage(drawn[at], 0, 0));
   // Keep the visible position, but let the exit animations run even after a pull.
   const sheet = scrim.querySelector<HTMLElement>(".sheet");
   const copied = ghost.querySelector<HTMLElement>(".sheet");
@@ -800,7 +830,7 @@ export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canLess = 
  * pressed, selected and copied by hand.
  */
 /** A button that copies `text`. With an `icon`, it's a tile in a grid of things to do (the merchant's group buy page). */
-export function CopyButton({ text, label, icon, short = false }: { text: string; label: string; icon?: ComponentChildren; /** beside the very thing it copies: 复制 is enough to read, and what it copies is said */ short?: boolean }) {
+export function CopyButton({ text, label, icon, class: className, body, short = false }: { text: string; label: string; icon?: ComponentChildren; /** drawn another way (a merchant's list): its class, and what's in it, copied or not; `label` is said */ class?: string; body?: (done: boolean) => ComponentChildren; /** beside the very thing it copies: 复制 is enough to read, and what it copies is said */ short?: boolean }) {
   useLang();
   const [state, setState] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
@@ -810,9 +840,9 @@ export function CopyButton({ text, label, icon, short = false }: { text: string;
   }, [state]);
   return (
     <div class="copy">
-      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} aria-label={short && state !== "done" ? label : undefined} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
-        {state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
-        <span aria-live="polite">{state === "done" ? t("copied") : short ? t("copyShort") : label}</span>
+      <button type="button" class={className ?? (icon ? "act" : "btn btn-quiet btn-sm")} aria-label={(short || body) && state !== "done" ? label : undefined} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
+        {body ? body(state === "done") : state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
+        <span class={body && "hidden-words"} aria-live="polite">{state === "done" ? t("copied") : body ? "" : short ? t("copyShort") : label}</span>
       </button>
       {state === "manual" && (
         <label class="copy-manual">
@@ -1046,10 +1076,17 @@ export const IconTongues = ({ size = 18 }: IconProps) => svg(size, <path d="M3.5
  * written (and back). It changes every page's at once, until the language is changed. Nothing where none of these
  * is translated.
  */
-export function Translated({ of }: { of: (string | null | undefined)[] }) {
+export function Translated({ of, brief = false }: { of: (string | null | undefined)[]; /** the way there alone, on a line with something else (a shop's own name, T140) */ brief?: boolean }) {
   useLang();
   if (!translated(...of)) return null;
   const on = asWritten();
+  if (brief)
+    return (
+      <button type="button" class="translated translated-brief" aria-pressed={on} aria-label={`${t(on ? "sayWritten" : "saySaid")} · ${t(on ? "sayAgain" : "sayOriginal")}`} onClick={() => showWritten(!on)}>
+        <IconTongues size={16} />
+        <span class="translated-go">{t(on ? "sayAgain" : "sayOriginal")}</span>
+      </button>
+    );
   return (
     <button type="button" class="translated" aria-pressed={on} onClick={() => showWritten(!on)}>
       <IconTongues size={16} />
@@ -1072,13 +1109,27 @@ export function Allergens({ text }: { text: string }) {
   );
 }
 
-/** 店铺公告: the line a shop hangs at the top of its page and of its group buys' (src/engine/announce.ts). Nothing when it has none. */
+/** 店铺公告: the line a shop hangs at the top of its page and of its group buys' (src/engine/announce.ts). Nothing when it has none. A long one shows three lines, and the rest where it's tapped (T140). */
 export function Announce({ notice }: { notice: Announcement | null | undefined }) {
+  const words = useRef<HTMLParagraphElement>(null);
+  const [all, setAll] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = words.current;
+    if (el && !all) setLong(el.scrollHeight > el.clientHeight + 1);
+  }, [notice?.text, all]);
   if (!notice) return null;
   return (
     <div class="announce" role="note" aria-label={t("announceLabel")}>
       <IconHorn />
-      <Lines class="announce-words" text={notice.text} />
+      <p ref={words} class={all ? "lines announce-words" : "lines announce-words announce-short"}>
+        {notice.text}
+      </p>
+      {long && (
+        <button type="button" class="announce-more" aria-expanded={all} aria-label={t(all ? "noteLess" : "noteMore")} onClick={() => setAll(!all)}>
+          <IconNext size={16} />
+        </button>
+      )}
     </div>
   );
 }

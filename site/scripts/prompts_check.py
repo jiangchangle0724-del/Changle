@@ -279,7 +279,7 @@ def table(browser):
                 g.wait_for_timeout(500)
                 g.locator("dialog[open] .po-pen").tap(timeout=1500)
                 g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
-                tap(g.locator("dialog[open] .po .ui-button-primary"))
+                tap(g.locator("dialog[open]:has(.po) .ui-button-primary"))
                 g.wait_for_timeout(400)
                 g.keyboard.press("Escape")
             elif a == "reload":
@@ -336,13 +336,13 @@ MEASURE = """async ({ lang, names, family, size, only }) => {
   const root = createRoot(host), out = [];
   const turn = new MessageChannel(), later = () => new Promise((r) => ((turn.port1.onmessage = r), turn.port2.postMessage(0)));
   let n = 0, room = 1e9;
-  const packs = family ? data.FAMILY_ALL : data.MILD.concat('spicy'), all = [];
+  const packs = family ? data.FAMILY_ALL : data.CATS.map((x) => x.id), all = [];
   for (const mode of only === 'acts' ? [] : ['never', 'likely'])
     for (const c of data.CARDS[mode]) {
       if (c.off || !packs.includes(data.catAt(c, packs))) continue;
       const who = c.zh.includes('{who}');
       for (const name of who ? names : [''])
-        for (const twist of who || family || only === 'hands' ? [null] : [null, 'flip']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs) }, lang, name, twist })]);
+        for (const twist of who || family || only === 'hands' ? [null] : [null, mode === 'never' ? 'one' : lang === 'en' ? 'last' : 'eyes']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs) }, lang, name, twist })]);
     }
   // 谁干的: the same cards read out with somebody standing on them, and the longest anyone can write
   const deed = (c) => all.push([c, '', 'who', h(whoCard.WhoCard, { card: { zh: c.zh, en: c.en, cat: 'life' }, lang, tag: lang === 'zh' ? '匿名 · 15 / 15' : 'Anonymous · 15 of 15' })]);
@@ -464,7 +464,7 @@ def who(browser):
                 if rnd.random() < 0.7:
                     pg.locator(".po-pen").tap(timeout=1200)
                     pg.locator(".po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事", "told my mom I was at the library for three whole years and never set foot in it"]))
-                    pg.locator(".po .ui-button-primary").tap(timeout=1200)
+                    pg.locator("dialog[open]:has(.po) .ui-button-primary").tap(timeout=1200)
                 pg.wait_for_timeout(500)
                 shut()
             elif a == "count" and s["phase"] == "guess":
@@ -609,7 +609,7 @@ def hunt(browser):
                     g.wait_for_timeout(500)
                     g.locator("dialog[open] .po-pen").tap(timeout=1500)
                     g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
-                    tap(g.locator("dialog[open] .po .ui-button-primary"))
+                    tap(g.locator("dialog[open]:has(.po) .ui-button-primary"))
                     g.wait_for_timeout(400)
                     g.keyboard.press("Escape")
             elif a == "settings":
@@ -664,6 +664,9 @@ def hunt(browser):
             sizes = [g.evaluate("Math.max(document.scrollingElement.scrollWidth, innerWidth)") for g in everyone]
             if set(sizes) != {390}:
                 wrong("a page is wider than its phone", sizes, did[-20:])
+            # nobody points at themself, and their own face says so (a tap on it did nothing, and an iPhone ticked)
+            if any(g.locator(".pd-one.is-me:not([aria-disabled])").count() for g in everyone):
+                wrong("somebody's own face can be tapped", seen, did[-20:])
             # nobody's phone is told whose it is before it's out
             v = at(host).get("verdict")
             if at(host).get("phase") == "guess" and v or v and v["how"] == "cold" and v["by"]:

@@ -23,7 +23,7 @@ export const currencyOf = (target: Target): string => ("held" in target ? target
 export const nameOf = (target: Target): string => ("held" in target ? target.held.name : target.fresh.name);
 
 /** A statement as its file was first read: what it is made ready from each time, whatever was saved meanwhile. */
-export type Read = { from: "csv" | "ofx" | "pdf"; statement: ParsedStatement; layout?: CsvLayout; text?: string; pages?: readonly PdfPage[] };
+export type Read = { from: "csv" | "ofx" | "pdf" | "shots"; statement: ParsedStatement; layout?: CsvLayout; text?: string; pages?: readonly PdfPage[] };
 
 /** A statement made ready: the account it goes into, and what saving it would do. */
 export type Found = {
@@ -55,7 +55,7 @@ export type Item = { key: number; drop?: string; name?: string } & (
 export type FoundItem = Item & { at: "found" };
 
 /** Why a statement is looked at before it goes in: a question the file leaves, a guess, or something that does not agree. */
-export type Look = "failed" | "asks" | "whose" | "guessed" | "mismatch" | "unread" | "likely";
+export type Look = "failed" | "asks" | "whose" | "guessed" | "mismatch" | "unread" | "doubt" | "likely";
 
 export function lookOf(found: Found): Look | null {
   if (found.failed) return "failed";
@@ -63,10 +63,12 @@ export function lookOf(found: Found): Look | null {
   if (found.stray) return "whose";
   // (a CSV file never says what kind of account it is: once the first of a new account's is looked at and saved, the
   // rest are found to be that account's, and go in together)
-  if (found.odd || ("fresh" in found.target && (found.target.because === "guess" || found.read.from === "csv"))) return "guessed";
+  if (found.odd || ("fresh" in found.target && (found.target.because === "guess" || (found.read.from === "csv" && !found.statement.account.wallet)))) return "guessed";
+  if (found.statement.off) return "mismatch";
   if (found.shown.reconciliation.status === "mismatch") return "mismatch";
   // (lines nobody could read are none of the account's where the sums agree without them)
   if (found.statement.unread > 0 && found.shown.reconciliation.status !== "reconciled") return "unread";
+  if (found.statement.warnings.includes("read-with-doubt")) return "doubt";
   return found.shown.counts.likely > 0 ? "likely" : null;
 }
 
@@ -127,7 +129,7 @@ export async function ready(store: Store, read: Read, suggest: Suggest, again: A
   // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
   const shown = preview(store, statement, "held" in target ? target.held.id : "");
   const questions = layout && read.text !== undefined ? questionsOf(statement) : [];
-  const stray = "held" in target && read.from === "csv" && isStray(store, target.held.id, statement, shown);
+  const stray = "held" in target && read.from === "csv" && !statement.account.wallet && isStray(store, target.held.id, statement, shown);
   return { read, statement, target, shown, questions, ...(layout ? { layout } : {}), ...(odd ? { odd } : {}), ...(stray ? { stray } : {}) };
 }
 

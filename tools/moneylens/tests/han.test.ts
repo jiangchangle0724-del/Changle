@@ -46,3 +46,9 @@ test("every category named is one of the app's own, and a bank's Chinese kind fi
   assert.deepEqual(classify({ account: "a", amount: -1250, description: "编造的面馆" }, book), { category: "dining", source: "kind", by: "面馆" });
   assert.equal(classify({ account: "a", amount: -1250, description: "编造的面馆", trade: "日用百货" }, book).category, "shopping");
 });
+
+test("a payment app's kinds for money that only moves are moves; a bank card paid back is left to the card's own rule", () => {
+  const book = { categories: CATEGORIES, rules: [], aliases: [] }, of = (description: string, trade?: string) => classify({ account: "a", amount: -10000, description, ...(trade ? { trade } : {}) }, book).category;
+  assert.deepEqual([of("零钱提现", "账户存取"), of("花呗主动还款", "信用借还"), of("编造的基金", "投资理财"), of("花呗还款")], ["transfer", "card-payment", "investing", "card-payment"]);
+  assert.equal(of("信用卡还款"), null);
+});

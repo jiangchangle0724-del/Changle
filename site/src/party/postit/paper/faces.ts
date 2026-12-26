@@ -10,10 +10,12 @@ export type Face =
   | { k: "digit"; n: number }
   /** the first sheet: put the phone up. `marked`: where the Chinese may break, as in the decks */
   | { k: "raise"; big: string; small: string }
+  /** a sheet over somebody's word: hold it to look under (Peek.tsx) */
+  | { k: "peek"; big: string; small: string }
   | { k: "blank" };
 
 export const sameFace = (a: Face, b: Face) =>
-  a.k === b.k && (a.k === "word" && b.k === "word" ? a.t.zh === b.t.zh && a.t.en === b.t.en : a.k === "digit" && b.k === "digit" ? a.n === b.n : a.k === "raise" && b.k === "raise" ? a.big === b.big : true);
+  a.k === b.k && (a.k === "word" && b.k === "word" ? a.t.zh === b.t.zh && a.t.en === b.t.en : a.k === "digit" && b.k === "digit" ? a.n === b.n : (a.k === "raise" && b.k === "raise") || (a.k === "peek" && b.k === "peek") ? a.big === b.big : true);
 
 /** A little drawing in the same pen: someone holding the phone across their forehead, screen out. */
 function raiseDoodle(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
@@ -41,7 +43,6 @@ function raiseDoodle(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: n
   ctx.roundRect(-0.94, -0.42, 1.88, 0.62, 0.13);
   ctx.stroke();
   ctx.restore();
-  line(ctx, "? ? ?", 0, -0.1, 0.36);
   // the face under it
   for (const x of [-0.24, 0.25]) {
     ctx.beginPath();
@@ -64,6 +65,50 @@ function raiseDoodle(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: n
     ctx.stroke();
   }
   ctx.restore();
+  // (at its real size: of letters a third of a pixel high, made big, Safari has the middle in the wrong place)
+  line(ctx, "? ? ?", cx, cy - 0.1 * s, 0.36 * s);
+}
+
+/** Somebody looking over an edge: two eyes, a tuft, and their fingers. */
+function peekDoodle(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.strokeStyle = ctx.fillStyle = INK;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.lineWidth = 0.08;
+  // the edge
+  ctx.beginPath();
+  ctx.moveTo(-1.55, 0.52);
+  ctx.quadraticCurveTo(0, 0.45, 1.55, 0.53);
+  ctx.stroke();
+  // the top of a head, and a tuft on it
+  ctx.beginPath();
+  ctx.moveTo(-0.74, 0.46);
+  ctx.bezierCurveTo(-0.8, -0.76, 0.8, -0.78, 0.76, 0.46);
+  ctx.moveTo(-0.02, -0.46);
+  ctx.quadraticCurveTo(-0.04, -0.74, 0.2, -0.78);
+  ctx.moveTo(0.1, -0.46);
+  ctx.quadraticCurveTo(0.18, -0.64, 0.4, -0.6);
+  ctx.stroke();
+  // both eyes on the same thing
+  for (const x of [-0.29, 0.31]) {
+    ctx.beginPath();
+    ctx.ellipse(x, 0.12, 0.2, 0.23, 0, 0, 7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + 0.07, 0.17, 0.09, 0, 7);
+    ctx.fill();
+  }
+  // fingers over the edge
+  for (const d of [-1, 1])
+    for (const k of [0, 1, 2]) {
+      ctx.beginPath();
+      ctx.ellipse(d * (1.0 + k * 0.17), 0.55, 0.078, 0.15, 0, 0, 7);
+      ctx.fillStyle = "rgba(255, 255, 255, 0)";
+      ctx.stroke();
+    }
+  ctx.restore();
 }
 
 /** Write a face on a sheet w by h. */
@@ -74,6 +119,14 @@ export function writeFace(w: number, h: number, dpr: number, face: Face, zh: boo
     const box = { x: w * 0.07, y: h * (tall ? 0.12 : 0.1), w: w * 0.86, h: h * (tall ? 0.78 : 0.8) };
     if (face.k === "word") writeWord(ctx, box, face.t, zh, MARKED.get(face.t.zh));
     else if (face.k === "digit") line(ctx, String(face.n), w / 2, h * 0.5, Math.min(w * 1.05, h * 0.74));
+    else if (face.k === "peek") {
+      peekDoodle(ctx, w / 2, h * 0.36, Math.min(w * 0.23, h * 0.24));
+      const big = fit(ctx, pieces(face.big), { w: w * 0.84, h: h * 0.2 }, h * 0.17, 1);
+      line(ctx, big.lines[0], w / 2, h * 0.67, big.size);
+      const small = fit(ctx, [{ text: face.small, space: false }], { w: w * 0.8, h: h * 0.12 }, big.size * 0.56, 1);
+      ctx.globalAlpha = 0.8;
+      line(ctx, small.lines[0], w / 2, h * 0.67 + big.size * 0.5 + small.size * 0.95, small.size);
+    }
     else if (face.k === "raise") {
       const big = fit(ctx, pieces(face.big.replaceAll("｜", ""), face.big), { w: tall ? box.w : box.w * 0.52, h: h * (tall ? 0.2 : 0.42) }, w * 0.2, 2);
       const small = fit(ctx, pieces(face.small.replaceAll("｜", ""), face.small), { w: tall ? box.w * 0.92 : box.w * 0.5, h: h * (tall ? 0.09 : 0.2) }, big.size * 0.5, 2);

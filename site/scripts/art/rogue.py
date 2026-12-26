@@ -555,6 +555,7 @@ def quick(samples, res, png):
 
 def draw_card(name, draft):
     """the actor alone, and the shadow it throws, each a picture of its own: on its card the actor leans out over the edge, its shadow doesn't"""
+    if name == "buddy" and not draft: return print("the 2 has been 小姐 herself since 2026-12-24: python rogue_lady.py card")
     fn, view = SCENES[name]; reset(); studio(*view.get("rims", ("pink", "cyan")), key=430, rim=480); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 30, "#ffffff", 4.0)
     with Collect() as c: fn()
     bpy.ops.mesh.primitive_plane_add(size=9, location=(0, 0, 0)); floor = bpy.context.object; give(floor, mat("ground", "#a9a2d8", rough=0.9, coat=0, sss=0))

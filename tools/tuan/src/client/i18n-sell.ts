@@ -23,6 +23,7 @@ export const SELL_STRINGS = {
   sellTryShow: { zh: "用例子看看", en: "Show me an example" },
   sellTryExample: { zh: "【周末小厨房】\n1. 手工猪肉水饺（50个/袋）$22\n2. 梅菜扣肉 $18/份\n3. 红烧狮子头 原价$20 特价$16\n4. 巴斯克蛋糕 6寸$36 8寸$48\n周五晚8点截单，周六列治文自取\n运费$5，满$60免运", en: "Weekend kitchen\n1. Pork dumplings (50 pcs) $22\n2. Braised pork belly $18\n3. Meatballs (4 pcs) was $20 now $16\n4. Basque cheesecake 6\" $36 / 8\" $48\nOrder by Friday 8pm. Pickup Saturday in Richmond\nDelivery $5, free over $60" },
   sellTryNone: { zh: "每样后面写上价钱，就认得出来", en: "Put a price after each one, and it's read" },
+  sellTryPicture: { zh: "菜单是张图片？在微信里点开它，长按，选「提取文字」，复制了贴过来。", en: "Is your menu a picture? Open it in WeChat, press and hold it, tap Extract Text, then copy and paste it here." },
   sellTryName: { zh: "你的小店", en: "Your shop" },
   sellTryAlt: { zh: "{name}的样子，{n} 样商品", en: "How {name} would look, with {n} good(s)" },
   sellTryCloses: { zh: "{when} 截单", en: "Closes {when}" },
@@ -60,6 +61,7 @@ export const SELL_STRINGS = {
   sellGetRing: { zh: "新订单响一声；打开通知，手机锁着也收得到", en: "New orders ring; turn alerts on and they reach your locked phone" },
   sellGetNumbers: { zh: "收款对账、销售报表、订单从哪来，一眼看清", en: "Payments matched, sales reports, and where your orders come from" },
   sellGetBack: { zh: "优惠券、集章、邀请有礼，让老客常来", en: "Coupons, stamp cards and thank-you gifts that bring people back" },
+  sellGetAds: { zh: "想多卖一点：把商品推上首页第一排，或者放在别家类似商品下面，现在免费", en: "Want to sell more? Put a good at the top of home, or under other shops' similar goods. Free for now" },
   sellGetMore: { zh: "店员账号、取货码、送货和邮寄", en: "Helper accounts, pickup codes, delivery and mail" },
   sellGetLangs: { zh: "中文、英文都有，顾客自己切换", en: "Chinese and English, buyers pick" },
 

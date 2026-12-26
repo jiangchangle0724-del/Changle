@@ -37,6 +37,11 @@ let gaveUp = false;
 export const giveUp3D = () => {
   gaveUp = true;
 };
+/** a big screen that couldn't keep up when it was tried out: once may have been a bad moment, twice is the screen */
+let struggled = 0;
+export const struggled3D = () => {
+  if (++struggled > 1) giveUp3D();
+};
 export const want3D = () => !gaveUp && canDraw3D();
 /** How sharp a check wants it drawn (dev only: a processor drawing it needs all the help it can get). */
 export const testSharp = () => (import.meta.env.DEV ? (window as unknown as { __kingSharp?: number }).__kingSharp : undefined);

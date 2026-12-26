@@ -2,6 +2,7 @@ import { Ear, Flame, MessageCircleQuestionMark, Pause, Play, RotateCcw, Zap } fr
 import { animate, motion, useIsPresent, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
 import type { Heat } from "../data/truthDare";
+import type { From } from "../data/truthWorld";
 import type { Lang } from "../i18n";
 import { durationLabel } from "../lib/duration";
 import { reduced } from "../lib/motion";
@@ -9,6 +10,7 @@ import { haptic, sfx } from "../lib/sfx";
 import type { Season } from "../shared/season";
 import { Dumpling } from "./TruthDumpling";
 import { Garland } from "./TruthFest";
+import { Airmail, TruthFrom, TruthFromLine, useFolded } from "./TruthFrom";
 import { fitLines, marked, phrasesOf, unmarked } from "./truthRules";
 import { truthSfx } from "./truthSound";
 import "./TruthDare.css";
@@ -23,8 +25,8 @@ const NAMES = {
 };
 /** what each one asks of you, in a few words on the card itself */
 const ASKS = {
-  truth: { zh: "老实回答一个问题", en: "Answer one question, honestly" },
-  dare: { zh: "做一件小挑战", en: "Take on one little challenge" },
+  truth: { zh: "老实回答一个问题", en: "Answer one question honestly" },
+  dare: { zh: "做一件小挑战", en: "Do one small challenge" },
   secret: { zh: "只有你看得到问题", en: "Only you see the question" },
 };
 export const kindName = (k: CardKind, lang: Lang) => NAMES[k][lang];
@@ -289,6 +291,8 @@ export function TruthCard({
   onSwipe,
   waits = false,
   feast,
+  world,
+  also,
   yes,
   no,
   ref,
@@ -311,6 +315,10 @@ export function TruthCard({
   waits?: boolean;
   /** it only comes up on this feast (TruthFest.tsx) */
   feast?: Season;
+  /** it comes from another country (TruthFrom.tsx): from where, over the words */
+  world?: From;
+  /** (on the big screen: its name in the other language too) */
+  also?: boolean;
   /** what letting go to the right and to the left would do */
   yes?: string;
   no?: string;
@@ -323,6 +331,7 @@ export function TruthCard({
   /** on its way out it still lies over the next one for a moment: nothing on it may be pressed or thrown any more */
   const here = useIsPresent();
   const [turning, setTurning] = useState(!!from && !reduced());
+  const { face, folded } = useFolded(!!world && !also, `${lang} ${text}`);
   const x = useMotionValue(0);
   const rotate = useTransform(x, (v) => v * 0.045);
   const y = useTransform(x, (v) => Math.abs(v) * 0.06);
@@ -365,8 +374,9 @@ export function TruthCard({
     if (!from) return;
     truthSfx.revealed(kind, heat);
     if (feast) truthSfx.feast(feast);
-    haptic(heat === 3 ? [30, 60, 30, 60, 30] : 14);
-  }, [turning, from, kind, heat, feast]);
+    if (world) truthSfx.stamped();
+    haptic([...(heat === 3 ? [30, 60, 30, 60, 30] : [14]), ...(world ? [heat === 3 ? 120 : 300, 24] : [])]);
+  }, [turning, from, kind, heat, feast, world]);
 
   /* ----- a finger on it ----- */
   const touch = useRef<{ id: number; x0: number; y0: number; at: number; on: boolean; seen: { t: number; x: number }[] } | null>(null);
@@ -460,23 +470,29 @@ export function TruthCard({
         }}
       >
         <div ref={flip} className="td-flip" data-turning={turning ? "" : undefined}>
-          <article className="td-card td-face" data-kind={kind} data-heat={heat} data-fest={feast}>
+          <article ref={face} className="td-card td-face" data-kind={kind} data-heat={heat} data-fest={feast} data-world={world ? "" : undefined}>
             {feast && <Garland season={feast} />}
+            {world && <Airmail />}
             <header className="td-face-top">
-              <span className={`kind-tag ${kind}`}>
-                <KindIcon kind={kind} />
-                {NAMES[kind][lang]}
-                {heat > 1 && kind !== "secret" && (
-                  <span className="td-flames" role="img" aria-label={heat === 3 ? (lang === "zh" ? "特辣" : "Extreme") : lang === "zh" ? "辣" : "Spicy"}>
-                    {Array.from({ length: heat - 1 }, (_, i) => (
-                      <Flame key={i} aria-hidden="true" />
-                    ))}
-                  </span>
-                )}
-              </span>
+              {world && folded ? (
+                <TruthFromLine from={world} lang={lang} kind={NAMES[kind][lang]} />
+              ) : (
+                <span className={`kind-tag ${kind}`}>
+                  <KindIcon kind={kind} />
+                  {NAMES[kind][lang]}
+                  {heat > 1 && kind !== "secret" && (
+                    <span className="td-flames" role="img" aria-label={heat === 3 ? (lang === "zh" ? "特辣" : "Extreme") : lang === "zh" ? "辣" : "Spicy"}>
+                      {Array.from({ length: heat }, (_, i) => (
+                        <Flame key={i} aria-hidden="true" />
+                      ))}
+                    </span>
+                  )}
+                </span>
+              )}
               {tags}
               {corner}
             </header>
+            {world && !folded && <TruthFrom from={world} lang={lang} also={also} />}
             {children ?? <CardWords text={text ?? ""} />}
             {who && (
               <p className="td-whom" data-me={who.me ? "" : undefined}>

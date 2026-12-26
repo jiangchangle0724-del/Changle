@@ -60,13 +60,21 @@ test("a visitor orders at an example shop, told it's a demo, then sees the order
   const mine = page.locator(`#order-${code}`);
   await expect(mine).toContainText("林**");
   await expect(mine).not.toContainText("林小姐");
-  await expect(mine).toContainText("•••-•••-0142");
+  // (not one digit of the number: its last four and the code open the order itself)
+  await expect(mine.getByRole("link", { name: /•••-•••-••••$/ })).toBeVisible();
+  expect(await page.content()).not.toContain("0142");
   await expect(page.locator("li.order", { hasText: "王小明" })).toHaveCount(1);
 
   // a change isn't made, and says why
   await mine.getByRole("button", { name: "确认" }).first().click();
   await expect(page.getByText("示例后台只能看，不能改", { exact: false }).first()).toBeVisible();
   expect((await sheets(request, id)).orders.find((one) => one.code === code)?.status).toBe("new");
+
+  // its report has the months before, made up of its samples, and says so (T145)
+  await page.goto(`/tuan/my/s/${slug}/report`);
+  await expect(page.getByText("示例店的数字是编的")).toBeVisible();
+  await expect(page.locator(".rep-top")).toContainText("比前一段多");
+  await expect(page.locator(".rep-goods li")).not.toHaveCount(0);
 
   // back to the shop: this tab's back office is its own again
   await page.locator(".look-bar").getByRole("link", { name: "回到示例店" }).click();

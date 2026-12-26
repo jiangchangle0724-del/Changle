@@ -1,15 +1,19 @@
-import { ChevronRight, House, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
+import { ChevronRight, Crown, House, Maximize, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
 import { MAX_SEATS, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { LangSwitch } from "../ui/LangSwitch";
+import { warmLoud } from "./loud/door";
 import { useRoom } from "./RoomContext";
 import { Sitter } from "./table/Sitter";
 import "./table/sheets.css";
 
+/** What 回大厅 does, said before it: the seat is held (engine/room.ts), and where the way back is (table/BackToTable.tsx). */
+const KEPT: T = { zh: "座位给你留半分钟。想回来，点大厅上面那颗黄色按钮。", en: "Your seat is kept for half a minute. To come back, tap the yellow button on the home page." };
 /** Penalties a table can take instead of drinking, ready to tap (24 characters at most, as the server keeps them). */
 const PENALTIES: T[] = [
   { zh: "十个深蹲", en: "10 squats" },
@@ -22,7 +26,7 @@ const PENALTIES: T[] = [
  * Everything about the table that is not the game: who is seated (tap someone for more), what a
  * penalty is here, this phone's sound and language, the TV, and the way out.
  */
-export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onFire }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 放烟花, between games */ onFire?: () => void }) {
+export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onBigger, onFire, onLoud }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 画面更大, on a phone whose browser has its bars on */ onBigger?: () => void; /** 放烟花, between games */ onFire?: () => void; /** 闹一闹 */ onLoud: () => void }) {
   const { room, me, isHost, act } = useRoom();
   const { ui, sound, setSound, music, setMusic, lang, setLang } = useStore();
   const zh = lang === "zh";
@@ -87,6 +91,23 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
         </div>
 
+        <button
+          type="button"
+          className="ts-fire is-loud"
+          onPointerDown={warmLoud}
+          onClick={() => {
+            onClose();
+            onLoud();
+          }}
+        >
+          <Art name="megaphone" eager />
+          <span>
+            <b>{zh ? "闹一闹" : "Make some noise"}</b>
+            <small>{room.playing === "dj" ? (zh ? "换个心情" : "Put on a mood") : zh ? "发弹幕、搞怪配音、音效，换心情" : "Lines, silly voices, sounds and moods"}</small>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        {isHost && <HandOver key={String(open)} onDone={onClose} />}
         {onFire && (
           <button
             type="button"
@@ -98,7 +119,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           >
             <Sparkles aria-hidden="true" />
             <span>
-              <b>{zh ? "放烟花" : "Fireworks"}</b>
+              <b>{zh ? "庆祝一下" : "Celebrate"}</b>
               <small>{zh ? "谁过生日，全桌手机一起放" : "A birthday? Every phone lights up at once"}</small>
             </span>
             <ChevronRight aria-hidden="true" />
@@ -119,6 +140,23 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
           <ChevronRight aria-hidden="true" />
         </button>
+        {onBigger && (
+          <button
+            type="button"
+            className="ts-tv"
+            onClick={() => {
+              onClose();
+              onBigger();
+            }}
+          >
+            <Maximize aria-hidden="true" />
+            <span>
+              <b>{zh ? "画面更大" : "A bigger picture"}</b>
+              <small>{zh ? "藏起工具栏，或者放到桌面" : "Hide the toolbar, or put it on your Home Screen"}</small>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        )}
 
         <div className="ts-out">
           {isHost && room.game && (
@@ -150,6 +188,49 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** 换主人: somebody else picks the games and starts them from now on. A row that says so (a tap on a person does it too, for whoever knows). */
+function HandOver({ onDone }: { onDone: () => void }) {
+  const { room, me, act } = useRoom();
+  const { ui, lang } = useStore();
+  const zh = lang === "zh";
+  const [asking, setAsking] = useState(false);
+  const others = room?.seats.filter((s) => s.id !== me && s.on && !s.watch) ?? [];
+  if (!others.length) return null;
+  if (!asking)
+    return (
+      <button type="button" className="ts-tv ts-host" onClick={() => setAsking(true)}>
+        <Crown aria-hidden="true" />
+        <span>
+          <b>{zh ? "换主人" : "Hand over the crown"}</b>
+          <small>{zh ? "让别人来挑游戏、按开始" : "Someone else picks the games and starts them"}</small>
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </button>
+    );
+  return (
+    <section className="ts-heir" aria-label={ui("makeHost")}>
+      <h3>{zh ? "点一个人，TA 就是主人" : "Tap whoever is the host from now on"}</h3>
+      <ul className="ts-people">
+        {others.map((s) => (
+          <li key={s.id}>
+            <button
+              type="button"
+              className="ts-person"
+              onClick={() => {
+                act({ a: "makeHost", pid: s.id });
+                onDone();
+              }}
+            >
+              <Sitter seat={s} mood="wave" />
+              <b>{s.name}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -212,20 +293,22 @@ function Penalty({ open }: { open: boolean }) {
 }
 
 /**
- * 大厅 at the top left, from inside a game. For the host it ends the game and the whole table goes back to the
- * table to pick the next one (nobody leaves it); going home alone is the quieter choice.
- * Anyone else is asked whether they want to leave the table, and told the host can end the game.
+ * 大厅 at the top left, from inside a game. The host is asked who goes (Steve on Dec 24: 「主持人回到大厅的时候，会有选项是
+ * 单独回大厅还是带着大家一起回」): everybody, which ends the game and turns the whole table back to picking the next one
+ * (nobody leaves it), or the host alone, the game going on with somebody else in charge.
+ * Anyone else is asked whether they want to leave the table, and told who can bring everybody back.
  */
 /** `children`: what the game still has for its host to do first (最佳称号: the group photo nobody has taken yet). */
 export function GameExitSheet({ open, onClose, onLeave, children }: { open: boolean; onClose: () => void; onLeave: () => void; children?: ReactNode }) {
   const { ui, lang } = useStore();
-  const { isHost, act } = useRoom();
+  const { isHost, act, room } = useRoom();
   const zh = lang === "zh";
-  if (!isHost)
+  if (!isHost) {
+    const host = room?.seats.find((s) => s.id === room.host)?.name ?? "";
     return (
       <Sheet open={open} onClose={onClose} title={zh ? "回大厅？" : "Go home?"}>
         <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-          {ui("leaveConfirm")} {zh ? "只是想换个游戏？叫主人点一下左上角，大家就一起回到桌上，不用离开。" : "Only want a different game? Ask the host to tap Home at the top left: everyone goes back to the table together."}
+          {KEPT[lang]}{zh ? `只是想换个游戏？叫主人${host ? `「${host}」` : ""}点左上角的「大厅」，选「带大家一起回」，不用离开。` : ` Only want a different game? Ask the host${host ? `, ${host},` : ""} to tap Home at the top left and bring everyone back to the table.`}
         </p>
         <div className="row" style={{ gap: 10 }}>
           <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
@@ -238,31 +321,36 @@ export function GameExitSheet({ open, onClose, onLeave, children }: { open: bool
         </div>
       </Sheet>
     );
+  }
+  const others = (room?.seats ?? []).filter((s) => s.id !== room?.host && s.on && !s.watch).length;
   return (
-    <Sheet open={open} onClose={onClose} title={zh ? "换个游戏？" : "Another game?"}>
-      <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-        {zh ? "这局到这里，大家一起回到桌上挑下一个。没有人会离开。" : "This one ends here, and everyone goes back to the table to pick the next. Nobody leaves."}
-      </p>
+    <Sheet open={open} onClose={onClose} title={zh ? "回大厅？" : "Go back?"}>
       {children}
-      <div className="row" style={{ gap: 10 }}>
-        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
-          {zh ? "接着玩" : "Keep playing"}
-        </button>
+      <div className="exit-ways">
         <button
           type="button"
-          className="btn btn-primary btn-block"
+          className="btn btn-primary btn-block exit-way"
           onClick={() => {
             act({ a: "end" });
             onClose();
           }}
         >
-          {zh ? "回到桌上" : "To the table"}
+          <UsersRound size={24} aria-hidden="true" />
+          <span>
+            {zh ? "带大家一起回" : "Bring everyone back"}
+            <small>{zh ? "这局到这里，大家回到桌上挑下一个游戏" : "This game ends. Everyone goes back to the table to pick the next one"}</small>
+          </span>
+        </button>
+        <button type="button" className="btn btn-ghost btn-block exit-way" onClick={onLeave}>
+          <House size={24} aria-hidden="true" />
+          <span>
+            {zh ? "只有我回去" : "Just me"}
+            <small>{others ? (zh ? "大家接着玩，主人换成下一位" : "They play on, and somebody else hosts") : zh ? "你离开这桌" : "You leave the table"}</small>
+          </span>
         </button>
       </div>
-      <button type="button" className="btn btn-ghost btn-block exit-hall" onClick={onLeave}>
-        <House size={18} aria-hidden="true" />
-        {zh ? "回大厅" : "Home"}
-        <small>{zh ? "只有你离开这桌" : "Only you leave the table"}</small>
+      <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
+        {zh ? "接着玩" : "Keep playing"}
       </button>
     </Sheet>
   );
@@ -273,7 +361,7 @@ export function LeaveSheet({ open, onClose, onLeave }: { open: boolean; onClose:
   return (
     <Sheet open={open} onClose={onClose} title={lang === "zh" ? "回大厅？" : "Go home?"}>
       <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
-        {ui("leaveConfirm")}
+        {KEPT[lang]}
       </p>
       <div className="row" style={{ gap: 10 }}>
         <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>

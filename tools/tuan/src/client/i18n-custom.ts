@@ -116,14 +116,7 @@ export const CUSTOM_STRINGS = {
   ctAskFirst: { zh: "想改一改？先给店家留言", en: "Want something changed? Write to the shop first" },
 
   // ---------- what the two of them write ----------
-  talkTitle: { zh: "留言", en: "Messages" },
   talkNone: { zh: "想改什么、想问什么，写在这里，店家看得到。", en: "Anything to change or ask, write it here: the shop sees it." },
-  talkHint: { zh: "写一句", en: "Write a message" },
-  talkSend: { zh: "发送", en: "Send" },
-  talkPhoto: { zh: "加一张图", en: "Add a picture" },
-  talkMine: { zh: "我", en: "Me" },
-  talkPics: { zh: "定制的图", en: "Its pictures" },
-  talkMany: { zh: "今天写得够多了，明天再说，或者直接联系对方。", en: "That's a lot for one day: write again tomorrow, or reach them directly." },
 } as const;
 
 addStrings(CUSTOM_STRINGS);

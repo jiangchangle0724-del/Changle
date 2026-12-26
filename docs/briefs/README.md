@@ -35,8 +35,12 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 游戏 · 神回复 | [punchline.md](punchline.md) | changle.ca/g/punchline |
 | 游戏 · 你画我猜 | [draw.md](draw.md) | changle.ca/g/draw-and-guess |
 | 游戏 · 一本正经 | [straightface.md](straightface.md) | changle.ca/g/in-all-seriousness（简短状态在 `docs/status/straightface.md`） |
-| 游戏 · 暗号上菜 | [orderup.md](orderup.md) | changle.ca/g/order-up |
+| 游戏 · 接头暗号 | [passphrase.md](passphrase.md) | changle.ca/g/passphrase |
 | 游戏 · 端稳了 | [spill.md](spill.md) | changle.ca/g/dont-spill |
+| 游戏 · 追着镜头跑 | [shot.md](shot.md) | changle.ca/g/in-the-shot |
+| 游戏 · 接得上 | [saynext.md](saynext.md) | changle.ca/g/say-next |
+| 游戏 · 顶住了 | [topoff.md](topoff.md) | changle.ca/g/top-it-off（简短状态在 `docs/status/topoff.md`） |
+| 游戏 · 憋住别笑 | [crack.md](crack.md) | changle.ca/g/dont-crack |
 | 游戏 · 最后一张 | [lastcard.md](lastcard.md) | changle.ca/g/last-card（先藏着，`/play` 开一桌，只能联机） |
 
 ## 大游戏和工具（8 个）
@@ -57,7 +61,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 工具 · 约时间 | [when.md](when.md) | changle.ca/when（上线了，工具页的第一张卡片；2026-12-21 整个前端重做成圆桌） |
 | 工具 · 两清 | [split.md](split.md) | changle.ca/split（2026-11-15 上了工具页；账本存在服务器上，发邀请链接或二维码、邀请网站好友就能加入，开账本的人能锁账本、换链接，记一笔能用别的货币，拍小票自动填金额、小费、税和日期） |
 | 工具 · MoneyLens | [moneylens.md](moneylens.md) | changle.ca/tools/finance（介绍页和工具页卡片）加 money.changle.ca（应用）；2026-11-18 开工，Phase 0，线上还什么都没有。真实财务数据不进仓库 |
-| 见山 · 画像 | 不在这里（代码和档案都在私有项目里） | jian.changle.ca；这个仓库里只有工具页上的卡片 `site/src/tools/JianCard.tsx`，和会员去那边用「让 Claude 写」的登录交接：`site/src/tools/Jian.tsx`、`site/worker/tool.ts` |
+| 见山 · 画像 | 不在这里（代码和档案都在私有项目里） | jian.changle.ca；这个仓库里只有工具页上的卡片 `site/src/tools/JianCard.tsx`，那边「让 Claude 写」免费的次数和钱（`site/worker/tool.ts`、`aiFree.ts`），和免费的用完以后会员接着写的登录交接（`site/src/tools/Jian.tsx`） |
 
 ## 自动流程（1 个）
 

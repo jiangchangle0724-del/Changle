@@ -7,9 +7,12 @@ import type { Away } from "./away";
 import type { InviteTerms } from "./invite";
 import type { StampTerms } from "./stamps";
 import type { SlotPlan } from "./slots";
+import type { KeptWeekly } from "./rolls";
 import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
 import type { PayWays } from "./pay";
+import type { PresentTo } from "./present";
+import type { PartyOf } from "./party";
 import type { Permits } from "./permits";
 import type { Multi } from "./multi";
 import type { Sale } from "./sale";
@@ -94,6 +97,9 @@ export interface Offer {
   arrived: Arrived | null;
   /** 预约时间: the times buyers book to pick up or get their order (src/engine/slots.ts), or none */
   slots?: SlotPlan | null;
+  /** 每周都开 (T154): how the one after it comes by itself (src/engine/rolls.ts), or null; and the first of those that came one after another ("": it's by itself) */
+  weekly?: KeptWeekly | null;
+  series?: string;
 }
 
 /** The merchant's word that the goods are in, for pickup or on their way: when they said it, and a line on when and where. */
@@ -138,6 +144,10 @@ export interface Item {
   meal?: MealLine[];
   /** 税 (T73): GST 1, PST 2, as the merchant ticked them; absent: the shop's own way (src/engine/tax.ts goodTaxes) */
   taxed?: number | null;
+  /** 每天自动补 (T126): a shop's own good there's as much of again every morning (src/engine/stock.ts); absent: not */
+  daily?: number | null;
+  /** 哪几天有 (T155): the days of the week a shop's own good can be had (src/engine/days.ts); absent: every day */
+  days?: number[];
 }
 
 export interface PickupPoint {
@@ -187,6 +197,10 @@ export type How = "pickup" | "delivery";
  */
 export const SOURCES = ["poster", "friend", "home", "wechat", "xhs", "other"] as const;
 export type Source = (typeof SOURCES)[number];
+/** …or none of them: the shop wrote it down itself (记一单, T146). Only the server says so of an order. */
+export const WRITTEN = "shop";
+export type KeptSource = Source | typeof WRITTEN;
+export const keptSource = (value: unknown): KeptSource | null => (value === WRITTEN || (SOURCES as readonly unknown[]).includes(value) ? (value as KeptSource) : null);
 
 export interface OrderLine {
   itemId: string;
@@ -252,6 +266,10 @@ export interface Order {
   hereNote?: string;
   /** 示例店 (T72): placed there by the shop's own people, to show how orders look */
   sample?: true;
+  /** 送礼物 (T158, src/engine/present.ts): who it's for, where that isn't its buyer; absent for most */
+  to?: PresentTo;
+  /** 一起点 (T169, src/engine/party.ts): who had what of it, where several people filled it; absent for most */
+  party?: PartyOf;
   /** 税和小费 (T73, src/engine/tax.ts): cents of GST and PST, and the tip; with the rates it was charged at. Absent: none */
   gst?: number;
   pst?: number;

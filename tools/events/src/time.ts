@@ -98,11 +98,16 @@ export function windowOf(runId: string, days = 14): { from: string; to: string; 
  * When it ends, when what the source says can't be: a party "31 December 21:30 to 31 January 00:30" is
  * over at half past midnight (a month typed wrong; Eventbrite, 24 December 2026), and a club's night isn't on
  * till eleven the next evening (Fortune Sound Club's "22:00 to 23:00", a day later): when it ends isn't said.
+ * A show from 19:30 to 20:45 tomorrow is tonight's, its end typed a day late (Showpass's Laugh Gallery,
+ * "every Thursday", 25 December 2026); if it was two evenings listed as one, the first is still right.
+ * (A market or a festival from Friday evening to Saturday evening stays as it is.)
  */
 export function nightsEnd(ev: { start: string; end?: string | null; allDay?: boolean; category?: string | null }): string | null {
   const { start, end, allDay } = ev;
   if (!end || allDay || start.length < 16 || end.length < 16) return end ?? null;
   const hours = (Date.parse(end) - Date.parse(start)) / 3_600_000;
   if (start.slice(11, 13) >= "18" && end.slice(11, 16) <= "06:00" && hours > 36) return vanIso(fromVan(`${addDays(start.slice(0, 10), 1)}T${end.slice(11, 16)}`));
-  return ev.category === "nightlife" && start.slice(11, 13) >= "18" && hours > 12 && hours <= 48 ? null : end;
+  if (start.slice(11, 13) < "18") return end;
+  if (ev.category === "nightlife") return hours > 12 && hours <= 48 ? null : end;
+  return (ev.category === "shows" || ev.category === "concerts") && hours > 24 && hours <= 28 ? vanIso(Date.parse(end) - 86_400_000) : end;
 }

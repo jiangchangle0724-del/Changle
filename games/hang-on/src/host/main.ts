@@ -20,7 +20,9 @@ import { AchvRound, type AchvId, type Award } from '../achievements';
 import { loadAchvs, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
 import { installReports, reportError, reportStuck, watchCanvas, type ReportContext } from '../report';
 import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, partyPools, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
-import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
+import { vancouverDay } from '../daily';
+import { COACH_LOOK, coachName, loadGuide, type GuideRun } from '../guides';
+import { bare, crowned } from '../today';
 import { CHASE_MAX_S, outcomeOf, type ChaseView } from '../chase';
 import { decodeLevel, isCustom } from '../custom';
 import { festNow, type FestId } from '../fest';
@@ -48,12 +50,14 @@ import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
 import { setRich } from '../ui/pics';
 import { alongOf, fallen, hitCount, hudOf, mountHud } from '../ui/hud';
+import { COACH_COLOR, mountLesson } from '../ui/lesson';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
 import { openCoach, taught, teachAgain, wayIn, type Coach } from '../ui/coach';
 import { chaseChip, chaseClock } from '../ui/chase';
 import { openChaseBoard, openNamer } from '../ui/chase-sheets';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
+import { todayChip } from '../ui/today';
 import { mountFront } from '../ui/front';
 import type { HomeModel } from '../ui/home';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
@@ -68,7 +72,7 @@ import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
-import type { PlayerView } from '../render/view';
+import type { PlayerView, SimView } from '../render/view';
 import { awayTag, awayText, resultsOf, resultsTitle, sitText } from '../results';
 import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
@@ -77,7 +81,10 @@ import { envelopeTotal, record, starsOf } from './progress';
 import { besideSpots, clearAbove, DROP, idleInput, standSpots, waitSpot } from './idle';
 import { arrived } from './chase-net';
 import { Chaser, linksOf } from './chaser';
+import { Guide } from './guide';
+import { Teacher } from './teacher';
 import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
+import { Today } from './today';
 import type { Results } from '../net/protocol';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
@@ -185,6 +192,8 @@ const today = vancouverDay(Date.now());
 const daily = dailyLevel(today);
 let dailyOn = params.get('daily') === '1';
 if (dailyOn) mode = 'climb';
+/** 去玩每日一关以前在哪：「别的关」换回去。 */
+let dailyFrom: { mode: GameMode; side: Side; tier: Tier; customOn: boolean; holidayOn: boolean } | null = null;
 /**
  * 关卡编辑器（11-26，14 样的第 14 样）：`?custom=码` 开别人做的关（码解不开就当没有）。这一串只有这一关，闯关、比谁先都行；
  * 换难度、换别的玩法就出来，大厅「🛠 自制关」回来。没有星、没有红包、不算成就。
@@ -253,7 +262,16 @@ const HOST_COLOR = 0;
 /** 红包扭蛋机（11-25）：花了几个红包、扭到了哪些（记在这台设备上）；扭到的（锁样子用）。放在前面，画大厅的时候就要用。 */
 let gacha = loadGacha();
 let gachaSet: ReadonlySet<string> = new Set(gacha.got);
-let hostLook: Look = stored('hang-on:look', (v) => lockLook(cleanLook(JSON.parse(v)), gachaSet)) ?? randomLook(Math.random, gachaSet);
+/** 头一回来的人随便给一身，记住它：下回打开还是这个样子，和自己发出去的影子对得上（12-24；以前没换过装的人每次打开都换一身）。 */
+let hostLook: Look = stored('hang-on:look', (v) => lockLook(cleanLook(JSON.parse(v)), gachaSet)) ?? keepLook(randomLook(Math.random, gachaSet));
+function keepLook(l: Look): Look {
+  try {
+    if (phoneMode) localStorage.setItem('hang-on:look', JSON.stringify(l));
+  } catch {
+    // 记不住就记不住
+  }
+  return l;
+}
 /** 没起过名字、又要给外人看（来追我）：不能叫「房主」，先随便叫一样吃的，在榜上点一下就能改。 */
 const guest = randomName(chased?.name);
 const hostName = (): string => stored('hang-on:name', (v) => v.trim().slice(0, 12)) || (chased ? guest : tr('房主', 'Host'));
@@ -272,8 +290,11 @@ let shadowOn = stored('hang-on:shadow', (v) => v !== '0') ?? true;
 let recorder: Recorder | null = null;
 let shadow: Shadow | null = null;
 let bestWas: number | null = null;
-/** 画面里那个影子是谁：自己最快的那次（null），还是链接带来的人。 */
-let ghostOf: { name: string; look: Look } | null = null;
+/** 画面里那个影子是谁：自己最快的那次（null），还是别人（链接带来的人、今天的第一名、陪练）；t 是他几秒到顶（陪练不计时）。 */
+let ghostOf: { name: string; look: Look; t?: number } | null = null;
+/** 陪练（12-24，guide.ts）：每日一关今天还没有人上榜，由他带路。这一关他怎么爬，用到才下。 */
+let guide: Guide | null = null;
+let guideRun: GuideRun | null = null;
 /** 刚到顶的这一次：存不进这台设备的时候，发给朋友就用它。 */
 let lastRun: { sim: Sim; run: Run } | null = null;
 /** 他的影子先到顶了：这一局说过了没有。 */
@@ -360,6 +381,9 @@ function syncMusic(): void {
 sheetHost($('frame'));
 const hud = mountHud($('frame'), { tv: !phoneMode, emote: true });
 const thumb = mountThumb($('touch'));
+/** 卡住了叫陪练（12-24，teacher.ts）：一个人闯关才有。他做的时候自己这一局停着。 */
+const teacher = new Teacher();
+const lessonUi = mountLesson($('frame'), { keys: !phoneMode, call: callTeacher, skip: endLesson });
 /** 暂停那张纸开着；真停下来只有一个人玩的时候（有别人在玩，菜单开着大家照玩）。 */
 let pauseSheet: Sheet | null = null;
 const alone = (): boolean => localOn() && !(room?.seats.length ?? 0);
@@ -384,6 +408,7 @@ function openMenu(): void {
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
     ...(phase === 'playing' && localOn() && sim.canBack ? { back: { start: sim.checkpoint < 0, go: () => void sim.back(localIndex()) } } : {}),
+    ...(phase === 'playing' && alone() && !sim.won && !coach?.open && teacher.can ? { watch: callTeacher } : {}),
     lobby: () => link?.act({ type: 'LOBBY' }),
     ...(localOn()
       ? {
@@ -400,9 +425,13 @@ function openMenu(): void {
 }
 hud.pause.addEventListener('click', openMenu);
 hud.back.addEventListener('click', () => void sim.back(localIndex()));
-// 返回键：玩着就打开菜单，不会一下子离开这一局
+// 返回键：玩着就打开菜单，不会一下子离开这一局；陪练正做着，就收了他
 onBack(() => {
   if (phase !== 'playing' && phase !== 'countdown') return false;
+  if (teacher.lesson && !pauseSheet) {
+    endLesson();
+    return true;
+  }
   openMenu();
   return true;
 });
@@ -1076,13 +1105,42 @@ function startCustom(): void {
 function startDaily(): void {
   if (phase !== 'lobby' || dailyOn) return;
   levelIndexOf.set(slot(), levelIndex);
+  dailyFrom = { mode, side, tier, customOn, holidayOn };
   dailyOn = true;
   customOn = false;
   holidayOn = false;
   mode = 'climb';
+  // 一个人来的就是一个人玩（在多人那边点进来的也一样）：和第一名的影子跑，不护送大元宝
+  if (playerCount() <= 1) {
+    side = 'solo';
+    escortOn = false;
+    track('open', whereNow(), 'hangon-daily');
+  }
   tier = tierOfLevel(daily);
   levelIndexOf.set(slot(), 0);
+  king.seen();
+  readyDaily();
   relist(true);
+}
+/** 不玩每日一关了，回到原来那一串、原来那一关。 */
+function leaveDaily(): void {
+  if (phase !== 'lobby' || !dailyOn) return;
+  dailyOn = false;
+  if (dailyFrom) ({ mode, side, tier, customOn, holidayOn } = dailyFrom);
+  else tier = 0;
+  dailyFrom = null;
+  // 地址上写着每日一关的，换回来：重开这一页不会又到它上面
+  if (params.get('daily')) history.replaceState(history.state, '', '/hang-on/');
+  relist(true);
+}
+/** 到了每日一关上：问一问今天的榜，陪练怎么爬的也先下好（第一名还空着的时候要用）。 */
+function readyDaily(): void {
+  void king.load();
+  if (!guideRun)
+    void loadGuide(daily.id).then((g) => {
+      guideRun = g;
+      swapMate();
+    });
 }
 /** 这台主机在排行榜上的随机号（`hang-on:board-id`）：同一台一天一榜只留最好的一次，不给别人看。 */
 const boardId = ((): string => {
@@ -1101,39 +1159,95 @@ const boardId = ((): string => {
   }
   return id;
 })();
-/** 这一局交成绩交得怎么样了（是哪一局的：换了局就不显示）。 */
-let dailyRes: { sim: Sim; state: 'sending' } | { sim: Sim; state: 'done'; a: DailyAnswer } | { sim: Sim; state: 'failed' } | null = null;
-/** 到顶了：今天的每日一关就把成绩交上去（时间是模拟的秒，「慢一点」不影响）。 */
-async function submitDaily(): Promise<void> {
-  const s = sim;
-  const run: DailyRun = {
-    day: today,
-    level: daily.id,
-    players: s.players.length,
-    seconds: Math.round(s.time * 100) / 100,
-    falls: s.players.reduce((n, p) => n + p.deaths, 0),
-    names: s.players.map((_, i) => name(i)),
-    ...(s.players.some((_, i) => assistOf(i)) ? { assist: true } : {}),
-    who: boardId,
-  };
-  dailyRes = { sim: s, state: 'sending' };
-  showResults();
-  try {
-    const r = await fetch(new URL('/hang-on/api/daily', location.origin), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(run) });
-    if (!r.ok) throw new Error(String(r.status));
-    dailyRes = { sim: s, state: 'done', a: (await r.json()) as DailyAnswer };
-  } catch {
-    dailyRes = { sim: s, state: 'failed' };
+/**
+ * 追今天的第一名（12-24，src/today.ts）：一个人在每日一关上的时候，今天单人榜第一名的影子陪着跑，超过他，影子就换成自己的；
+ * 还没有人上榜就由陪练带路。朋友发来的那一关（来追我）正好是今天这一关的，先追朋友。
+ */
+const king = new Today({
+  day: today,
+  level: daily.id,
+  on: () => dailyOn && !partyOn && !escortOn && mode === 'climb' && playerCount() <= 1 && !tableNo && !chaser.active,
+  me: () => ({ name: localOn() ? openName() : name(0), look: ownLook(), assist: assistOf(0) }),
+  who: boardId,
+  changed: () => {
+    swapMate();
+    crownNow();
+    renderLobby();
+    showResults();
+  },
+});
+/** 这台设备上玩的人（电视上是那部手柄）自己的样子，没有皇冠。 */
+const ownLook = (): Look => {
+  const id = seatAt(0);
+  return localOn() || !id ? localLook() : lockLook(link?.peers.get(id)?.look ?? lastSeen.get(id)?.look ?? DEFAULT_LOOK, gachaSet);
+};
+/** 陪着玩的那个影子是谁：链接带来的朋友、今天的第一名、陪练；没有是 null（和自己最快的那次跑，不算）。 */
+interface Mate {
+  key: string;
+  name: string;
+  look: Look;
+  /** 几秒到顶、怎么爬的；陪练没有。 */
+  run?: Run;
+}
+function mate(): Mate | null {
+  const c = chaser.active;
+  if (c) return { key: c.id, name: c.name, look: c.look, run: c };
+  const r = king.rival;
+  if (r) return { key: r.key, name: r.name, look: crowned(r.look), run: r };
+  return king.guiding && guideRun ? { key: 'coach', name: coachName(), look: COACH_LOOK } : null;
+}
+/** 陪着的人换了（榜问到了、第一名换人了、陪练下好了）：大厅里重新站一站；倒数的时候换成新的影子。 */
+let mateKey = '';
+function swapMate(): void {
+  const key = mate()?.key ?? '';
+  if (key === mateKey) return;
+  mateKey = key;
+  if (phase === 'lobby') standUp();
+  else if (phase === 'countdown' && !resetting) {
+    armShadow();
+    showChips();
   }
-  showResults();
+}
+/** 皇冠：一个人在每日一关上、今天的第一名就是自己，头上戴着它；刚戴上的那一下响一声。 */
+const crownOn = (): boolean => king.on && king.first;
+let crownWas = false;
+function crownNow(): void {
+  const on = crownOn();
+  if (on === crownWas) return;
+  crownWas = on;
+  syncPlayers();
+  if (!on || (phase !== 'playing' && phase !== 'results')) return;
+  track('set', whereNow(), 'hangon-daily');
+  sfx.crowned();
+  if (phase === 'playing') banner(tr('皇冠是你的了！', 'The crown is yours!'));
+}
+/** 到顶了：今天的每日一关就把成绩交上去（时间是模拟的秒，「慢一点」不影响）；一个人的带上这一次的影子。 */
+function submitDaily(): void {
+  const s = sim;
+  const solo = s.players.length === 1;
+  const mine = solo && localIndex() === 0;
+  if (king.on) track('fill', whereNow(), 'hangon-daily');
+  void king.finish(
+    s,
+    {
+      players: s.players.length,
+      seconds: Math.round(s.time * 100) / 100,
+      falls: s.players.reduce((n, p) => n + p.deaths, 0),
+      names: s.players.map((_, i) => (mine ? openName() : name(i))),
+      ...(s.players.some((_, i) => assistOf(i)) ? { assist: true } : {}),
+      ...(solo ? { look: ownLook() } : {}),
+    },
+    solo && lastRun?.sim === s && lastRun.run.t <= CHASE_MAX_S ? lastRun.run : null,
+  );
 }
 /** 结算页的一行：成绩交上去了没有、排第几；没在闯每日一关是空的。 */
 function dailyLine(): string {
-  const r = dailyRes?.sim === sim ? dailyRes : null;
+  const r = king.result(sim);
   if (!r) return '';
   if (r.state === 'sending') return tr('每日一关：正在交成绩…', 'Daily level: sending your time…');
-  if (r.state === 'failed') return tr('每日一关：成绩没交上去（网不好），这次不算', 'Daily level: could not send your time, so this run does not count');
-  const { side, rank, of, best } = r.a;
+  if (r.state === 'refused') return tr('每日一关：这一次榜上没收', 'Daily level: the board did not take this run');
+  if (r.state === 'failed' || !r.answer) return tr('每日一关：成绩没交上去（网不好），这次不算', 'Daily level: could not send your time, so this run does not count');
+  const { side, rank, of, best } = r.answer;
   const solo = side === 'solo';
   const who = solo ? tr('人', 'players') : tr('队', 'teams');
   const board = solo ? tr('单人榜', 'solo board') : tr('多人榜', 'team board');
@@ -1314,6 +1428,28 @@ function backToTable(end: boolean): void {
   setTimeout(() => location.assign(tableHome()), end ? 400 : 0);
 }
 $('fatalTableBtn').addEventListener('click', () => backToTable(false));
+/**
+ * 桌上把这局收了（主人在自己手机上回了桌子，按「结束这局」）：大屏和还在这儿的手机跟着回去。以前只有他一个人回去，
+ * 电视和别人还在大厅里等他（12-25 照着线上的桌子走才看到）。五秒问一次桌子在玩什么，连着两次都不是抓紧了才算；
+ * 没问到的、桌子没了的不算。十个人一桌，坐不下的留在桌上，主人不在时桌子临时归他们：他们按的也不算，这边还在玩。
+ * 手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
+ */
+if (tableNo && !phoneMode) {
+  let owner: unknown;
+  let moved = 0;
+  setInterval(() => {
+    void fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' })
+      .then((r) => (r.ok ? (r.json() as Promise<{ exists?: unknown; game?: unknown; host?: unknown }>) : null))
+      .then((t) => {
+        if (!t || t.exists !== true || lastFatal) return;
+        if (t.game === 'hangon') {
+          owner ??= t.host;
+          moved = 0;
+        } else if (t.host === owner && ++moved === 2) backToTable(true);
+      })
+      .catch(() => undefined);
+  }, 5000);
+}
 
 // ---------- 阶段 ----------
 function onPhase(next: Phase): void {
@@ -1360,9 +1496,14 @@ function onPhase(next: Phase): void {
   if (next === 'countdown') countdown();
   if (next === 'countdown' && (phoneMode || touchHost)) rotation.play();
   // 派对夜一晚只数一次（第一局）
-  if (next === 'countdown' && !(partyOn && party?.at)) track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow(), partyOn ? 'hangon-party' : chaser.active ? 'hangon-chase' : 'hangon');
-  // 来追我：回到大厅，问问自己发出去的影子有没有人来追过
-  if (next === 'lobby' && !tableNo) void chaser.check();
+  if (next === 'countdown' && !(partyOn && party?.at)) track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow(), partyOn ? 'hangon-party' : chaser.active ? 'hangon-chase' : king.on ? 'hangon-daily' : 'hangon');
+  // 来追我：回到大厅，问问自己发出去的影子有没有人来追过；今天的第一名换人了没有
+  if (next === 'lobby' && !tableNo) {
+    void chaser.check();
+    // 刚才没交上去的（网断了）先再交一次
+    void king.retry().then(() => king.load());
+  }
+  if (next === 'countdown' && king.on) void king.load();
   if (next === 'countdown') freshLevel = false;
   showResults();
   showHome();
@@ -1381,6 +1522,14 @@ function onPhase(next: Phase): void {
   if (next === 'lobby' || next === 'countdown' || next === 'playing' || next === 'results') music.setPhase(next);
 }
 
+/** 倒数时底下写的几句：派对夜写怎么记分、谁领先；追着谁就写他几秒；平常写三颗星怎么拿。 */
+function showChips(): void {
+  const rival = chaser.active;
+  const day = king.view();
+  const chips = partyOn && party ? countChips(party.view()) : rival ? [chaseChip(rival)] : day ? [todayChip(day)] : goalTexts().map((t) => h('span', {}, star(true), t));
+  $('countGoals').hidden = !chips.length;
+  $('countGoals').replaceChildren(...chips);
+}
 /** 换过关了：下一次开局算新的一局，不算「再来一局」（只管计数）。 */
 let freshLevel = true;
 const whereNow = (): Where => (!phoneMode ? 'tv' : playerCount() > 1 ? 'net' : 'one');
@@ -1394,11 +1543,7 @@ function countdown(): void {
   setRich($('countLevel'), countLabel());
   const kind = partyKind();
   $('countTeach').textContent = kind ? pickLang(kindHow(kind)) : mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
-  // 派对夜写的是怎么记分、谁领先，不是三颗星
-  const rival = chaser.active;
-  const chips = partyOn && party ? countChips(party.view()) : rival ? [chaseChip(rival)] : goalTexts().map((t) => h('span', {}, star(true), t));
-  $('countGoals').hidden = !chips.length;
-  $('countGoals').replaceChildren(...chips);
+  showChips();
   sfx.countdown(n);
   if (countTimer) clearInterval(countTimer);
   countTimer = setInterval(() => {
@@ -1420,7 +1565,8 @@ function name(i: number): string {
 /** 倒数时写的：不是闯关就带上玩法，分难度的带上难度；每日一关就写每日一关。 */
 function countLabel(): string {
   if (partyOn) return pickLang(titleNow());
-  const pre = dailyOn ? [tr('每日一关', 'Daily level')] : [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
+  if (dailyOn) return `${tr('每日一关', 'Daily level')} · ${pickLang(level.name ?? { zh: level.id, en: level.id })}`;
+  const pre = [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
   return [...pre, pickLang(titleNow())].join(' · ');
 }
 
@@ -1523,17 +1669,24 @@ function armShadow(): void {
   ghostOf = null;
   ghostHome = false;
   warming = false;
-  if (sim.rules.mode !== 'climb' || sim.players.length !== 1 || sim.escort || isCustom(sim.level)) return;
+  guide = null;
+  const solo = sim.rules.mode === 'climb' && sim.players.length === 1 && !sim.escort && !isCustom(sim.level);
+  // 卡住了叫得到陪练（teacher.ts）：真开局了才去下这一关的示范
+  if (teacher.lesson) closeLesson();
+  teacher.arm(solo && alone() && !sim.level.arena && (phase === 'countdown' || phase === 'playing') ? sim.level : null);
+  if (!solo) return;
   recorder = new Recorder();
   const best = bestRun(sim.level);
   bestWas = best?.t ?? null;
-  // 来追我：跑在旁边的是他的影子（关着「影子」也放，这一局就是来追他的）；关卡改过了就只比时间
-  const c = chaser.active;
-  if (c) {
-    ghostOf = { name: c.name, look: c.look };
+  // 来追我、今天的第一名：跑在旁边的是他的影子（关着「影子」也放，这一局就是来追他的）；关卡改过了就只比时间。
+  // 陪练：在前面带路，不比快慢
+  const m = mate();
+  if (m) {
+    ghostOf = { name: m.name, look: m.look, ...(m.run ? { t: m.run.t } : {}) };
     warming = phase === 'countdown' && localOn() && !taught();
     if (warming) ghostSpot = waitSpot(sim.level, wayIn(sim.level));
-    if (!warming && c.v === stamp(sim.level)) shadow = new Shadow(c);
+    else if (m.run) shadow = m.run.v === stamp(sim.level) ? new Shadow(m.run) : null;
+    else if (guideRun?.v === stamp(sim.level)) guide = new Guide(guideRun, sim.level, stage.reduced);
   } else if (best && shadowOn) shadow = new Shadow(best);
 }
 /** 到检查点：横幅后面跟一句比那一次快几秒（绿的）、慢几秒（红的）。 */
@@ -1552,6 +1705,7 @@ function scoreGoals(): void {
   if (sim.late) return;
   // 自制关（11-26）：没有星、没有红包
   if (isCustom(sim.level)) return;
+  if (teacher.called) track('set', whereNow(), 'hangon-coach');
   const got = sim.envelopes.flatMap((e, k) => (e.got ? [k] : []));
   const goals = goalsOf(sim.level, sim.players.length, { time: sim.time, deaths: sim.players.map((p) => p.deaths), envelopes: got.length });
   const rec = record(sim.level.id, goals, got);
@@ -1580,9 +1734,10 @@ function showResults(): void {
   }
   const hl = highlights.best;
   const cv = chaser.view(sim);
+  const day = king.view(sim);
   results.set({
     r: fullResults(),
-    people: sim.players.map((p, i) => ({ name: cv && i === localIndex() ? openName() : name(i), color: p.color, look: playerLook(i), ...(i === localIndex() ? { me: true } : {}) })),
+    people: sim.players.map((p, i) => ({ name: (cv || day) && i === localIndex() ? openName() : name(i), color: p.color, look: playerLook(i), ...(i === localIndex() ? { me: true } : {}) })),
     ...(level.par ? { par: level.par.seconds } : {}),
     ...(bestWas !== null && sim.rules.mode === 'climb' && sim.players.length === 1 ? { best: bestWas } : {}),
     level: countLabel(),
@@ -1590,7 +1745,8 @@ function showResults(): void {
     ...(rainReady() ? { rain: true } : {}),
     // 精彩回放（11-26）：这一局录下了一段才有
     ...(hl ? { replay: { zh: hl.moment.zh, en: hl.moment.en } } : {}),
-    ...(dailyLine() ? { daily: dailyLine(), board: dailyRes?.state !== 'failed' } : {}),
+    ...(dailyLine() ? { daily: dailyLine(), board: king.result(sim)?.state !== 'failed' } : {}),
+    ...(day ? { today: day } : {}),
     ...(crowdLine() ? { crowd: crowdLine() } : {}),
     ...(cv ? { chase: cv } : {}),
     ...(toSend() ? { canChase: true } : {}),
@@ -1687,7 +1843,8 @@ function renameMe(): void {
     done: (n) => {
       setMyName(n);
       showResults();
-      void chaser.again();
+      if (chaser.active) void chaser.again();
+      void king.rename();
     },
   });
 }
@@ -1815,8 +1972,12 @@ function playerLook(i: number): Look {
   const id = seatAt(i);
   return dress(i, lockLook((id && (link?.peers.get(id)?.look ?? lastSeen.get(id)?.look)) || DEFAULT_LOOK, gachaSet));
 }
-/** 派对夜：皇冠只给领先的人戴，大家都看得见该盯着谁；自己选了皇冠的，没领先（第一局谁都没领先）就先摘下来。 */
+/**
+ * 派对夜：皇冠只给领先的人戴，大家都看得见该盯着谁；自己选了皇冠的，没领先（第一局谁都没领先）就先摘下来。
+ * 每日一关（12-24）也一样：今天的第一名就是自己才戴着，不是的摘下来。
+ */
 function dress(i: number, look: Look): Look {
+  if (king.on && i === 0) return crownOn() ? crowned(look) : bare(look);
   if (!partyOn || phase === 'lobby') return look;
   if (partyLead.includes(playerKey(i))) return { ...look, hat: 'crown' };
   return look.hat === 'crown' ? { ...look, hat: 'none' } : look;
@@ -1962,7 +2123,9 @@ let spots: { x: number; y: number }[] = [];
 let ghostSpot: { x: number; y: number } | null = null;
 function standUp(): void {
   const who = sim.players.map((_, i) => playerKey(i));
-  const two = chaser.active && who.length === 1 ? besideSpots(level) : null;
+  mateKey = mate()?.key ?? '';
+  // 榜还没问到的时候先照两个人站开，问到了他就站进来，不用挪地方
+  const two = (mateKey || (king.on && king.waiting)) && who.length === 1 ? besideSpots(level) : null;
   ghostSpot = two?.ghost ?? null;
   spots = two ? [two.me] : standSpots(level, who.length);
   who.forEach((id, i) => {
@@ -2111,12 +2274,7 @@ function gachaPull(): GachaId | null {
 
 function setLocalLook(l: Look): void {
   if (!phoneMode) return;
-  hostLook = l;
-  try {
-    localStorage.setItem('hang-on:look', JSON.stringify(hostLook));
-  } catch {
-    // 记不住就记不住
-  }
+  hostLook = keepLook(l);
   syncPlayers();
   renderLobby();
 }
@@ -2179,7 +2337,7 @@ const front = mountFront($('frame'), {
 });
 const results = mountResults(
   $('frame'),
-  { next: playNext, again: () => (partyOn ? nextParty() : link?.act({ type: 'START' })), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard, chase: sendChase, rename: renameMe } : {}), retry: () => void chaser.again() },
+  { next: playNext, again: () => (partyOn ? nextParty() : link?.act({ type: 'START' })), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard, chase: sendChase, rename: renameMe } : {}), retry: () => void (chaser.active ? chaser.again() : king.retry()) },
   { tv: !phoneMode, live: () => renderOn },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());
@@ -2238,6 +2396,8 @@ function homeModel(): HomeModel | null {
     ...(touchHost || phoneMode ? {} : { keyboard, keys: mouse.matches }),
     ...(touchHost && !tableNo ? { here: true } : {}),
     ...(chaser.news ? { news: { text: chaser.news.text, look: chaser.news.look } } : {}),
+    // 一个人、会玩了、在平常的关上：卡片上面一条说今天的每日一关
+    ...(mine >= 0 && people.length === 1 && taught() && !dailyOn && !customOn && !partyOn && !tableNo && !chaser.active ? { strip: king.strip } : {}),
   };
 }
 
@@ -2267,7 +2427,8 @@ function lobbyStep(dt: number, now: number): void {
     sim.setInput(i, (i === me ? reachInput(i) : theirs) ?? (stage.reduced ? { ax: 0, ay: 0, gl: false, gr: false } : idleInput(i, t)));
   });
   while (acc >= DT) {
-    spots.forEach((p, i) => sim.stayNear(i, p.x, DT));
+    // 起点在失重区里的（太空站）：浮在台子上面一点，轻轻晃
+    spots.forEach((p, i) => sim.stayNear(i, p.x, DT, p.y - 14 + (stage.reduced ? 0 : Math.sin(t * 1.3 + i * 2) * 5)));
     sim.step(DT);
     sim.time = 0;
     stage.handleEvents(sim, sim.events);
@@ -2303,6 +2464,12 @@ addEventListener('keydown', (e) => {
     if (em) emoteFrom(localIndex(), em.id);
   }
   if (e.code === 'KeyP' && !e.repeat && !typing && localOn()) fartFrom(localIndex());
+  // 叫陪练（12-24）：他探头问的时候按 C；他正做着，按 C、回车、Esc 都是「我来」
+  if (!e.repeat && !typing && !sheetOpen() && teacher.lesson && /^(KeyC|Enter|Escape)$/.test(e.code)) {
+    endLesson();
+    return;
+  }
+  if (e.code === 'KeyC' && !e.repeat && !typing && !sheetOpen() && teacher.asking && !(e.ctrlKey || e.metaKey || e.altKey)) callTeacher();
   if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented) openMenu();
   if (e.repeat || typing || phase !== 'lobby' || sheetOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
   // 还没人的时候，按游戏用的键就进来，再按回车开始
@@ -2414,13 +2581,13 @@ let coach: Coach | null = null;
 function startCoach(): void {
   // 红包雨是玩熟了才找得到的彩蛋，不教；派对夜拿它热身，正好在这一局里学
   if (coach?.open || !localOn() || (mode === 'rain' && !partyOn)) return;
-  const rival = warming ? chaser.active?.name : undefined;
+  const rival = warming ? ghostOf?.name : undefined;
   coach = openCoach($('frame'), {
     root: $('touch'),
     keys: !phoneMode,
     dir: wayIn(sim.level, sim.players[localIndex()]?.body.x),
     arena: !!sim.level.arena,
-    ...(rival ? { after: () => [tr('会了！从头开追', "That's it! Now for the chase"), tr(`${rival} 在起点等你`, `${rival} is waiting at the start`)] } : {}),
+    ...(rival ? { after: () => [ghostOf?.t === undefined ? tr('会了！从头开始', "That's it! Now for real") : tr('会了！从头开追', "That's it! Now for the chase"), tr(`${rival}在起点等你`, `${rival} is waiting at the start`)] } : {}),
   });
 }
 /** 来追我：第一次玩的人学会了，回到起点，停一下，和他的影子一起出发。 */
@@ -2430,10 +2597,59 @@ function goChase(): void {
   void resetSim().finally(() => {
     holdUntil = performance.now() + 1300;
     if (phase !== 'playing') return;
-    banner(tr('开追！', 'Go!'));
+    banner(ghostOf?.t === undefined ? tr('出发！', 'Go!') : tr('开追！', 'Go!'));
     sfx.countdown(1);
     setTimeout(() => phase === 'playing' && sfx.countdown(0), 1300);
   });
+}
+// ---------- 叫陪练（12-24，src/host/teacher.ts）----------
+/** 点了「看我做一遍」：这一局停下来，画面、声音、手指底下都换成他的。 */
+function callTeacher(): void {
+  const p = sim.players[0];
+  if (!p || phase !== 'playing' || !alone() || sim.won) return;
+  const l = teacher.call(p.dead ? null : p.body, sim.checkpoint, sim);
+  if (!l) return;
+  l.view.rules = sim.rules;
+  emotes.close();
+  // 抓着的手先替他抓着，等看完了再还给他
+  keep.start(myGrips());
+  stage.reset();
+  stage.setPlayerStyle(0, { name: coachName(), color: COACH_COLOR, look: COACH_LOOK });
+  $('banner').className = 'banner';
+  lessonUi.open(l.rate < 1);
+  if (teacher.spot) reportStuck(teacher.spot, [], sim.time);
+  track('open', whereNow(), 'hangon-coach');
+}
+/** 放完了、点了「我来」、有朋友进来了：回到自己这一局。镜头飞回来的这一下先停着，抓着的手再替他抓一会儿。 */
+function endLesson(): void {
+  if (!teacher.lesson) return;
+  teacher.end();
+  closeLesson();
+  stage.reset();
+  syncPlayers();
+  if (phase !== 'playing') return;
+  const back = performance.now() + (stage.reduced ? 250 : BACK_MS);
+  holdUntil = back;
+  keep.start(myGrips());
+  keep.end(back);
+  banner(tr('换你了！', 'Your turn!'));
+}
+const BACK_MS = 650;
+function closeLesson(): void {
+  lessonUi.close();
+  thumb.demo(null);
+}
+function lessonFrame(dt: number): void {
+  const l = teacher.lesson;
+  if (!l || paused()) return;
+  if (phase !== 'playing' || !alone() || l.done) return endLesson();
+  const evs = l.step(dt);
+  if (evs.length) {
+    stage.handleEvents(l.view, evs);
+    sfx.handleEvents(l.view, evs);
+  }
+  teacher.stamp();
+  lessonUi.frame(l.progress, l.fast, l.fingers);
 }
 function coachFrame(dt: number): void {
   const p = sim.players[localIndex()];
@@ -2447,6 +2663,12 @@ function showThumb(): void {
   const me = localIndex();
   const p = sim.players[me];
   if (!p) return;
+  const l = teacher.lesson;
+  if (l) {
+    thumb.set({ hands: handStates(l.view.players[0] as PlayerView, undefined, false), summon: false });
+    thumb.demo(l.fingers);
+    return;
+  }
   const id = localItem();
   thumb.set({
     hands: handStates(p, sim.leads[me], sim.rules.mode === 'last'),
@@ -2458,21 +2680,26 @@ function showThumb(): void {
 /** 顶上那一条。 */
 /** 影子到这时候过了第几个检查点（一个没过是 -1）。 */
 const passed = (cp: readonly number[], t: number): number => cp.reduce((n, at, i) => (at !== null && at <= t ? i : n), -1);
-function showHud(): void {
-  const on = phase === 'countdown' || phase === 'playing';
+function showHud(dt: number): void {
+  const on = (phase === 'countdown' || phase === 'playing') && !teacher.lesson;
   if (!on) {
     hud.set({ show: false });
+    lessonUi.ask(null, dt);
     return;
   }
   const bar = hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, limit: limitNow(), name });
-  // 影子走到哪儿了
+  // 影子、陪练走到哪儿了
   if (bar.trail && stage.ghost && shadow) bar.trail = { ...bar.trail, ghost: sim.time >= shadow.t ? 1 : alongOf(sim.level, stage.ghost.p.body, passed(shadow.cp, sim.time)) };
+  else if (bar.trail && guide) bar.trail = { ...bar.trail, ghost: guide.along };
   const mine = localOn() && sim.canBack ? sim.players[localIndex()] : undefined;
+  const low = !!mine && !mine.dead && fallen(sim.level, mine.body, sim.checkpoint, stage.stalled);
   hud.set({
     ...bar,
     ...(phoneMode ? {} : { code: link?.code ?? '', crowd: audienceNow().length }),
-    ...(mine && !mine.dead && fallen(sim.level, mine.body, sim.checkpoint, stage.stalled) ? { back: { start: sim.checkpoint < 0 } } : {}),
+    ...(low ? { back: { start: sim.checkpoint < 0 } } : {}),
   });
+  // 卡住了：陪练从底下探头问。掉到下面几层了先问要不要回检查点；第一次玩、正有人手把手教的时候他不出来
+  lessonUi.ask(phase === 'playing' && alone() && !sim.won && !low && !coach?.open && !warming ? teacher.asking : null, dt, teacher.nudge);
 }
 function sendStatus(): void {
   if (!link) return;
@@ -2535,6 +2762,7 @@ function onEvents(): void {
       }, 2600);
     }
     if (ev.type === 'death' || ev.type === 'out') music.duck();
+    if (ev.type === 'death') teacher.fell();
     // 观众（11-26）：这一局第一个掉的，押中没有；投出来的那一样过去了
     if (ev.type === 'death' || ev.type === 'out') crowdFell(ev.player);
     if (ev.type === 'crowdfx' && !ev.on) crowdFxOff(ev.fx);
@@ -2616,7 +2844,19 @@ function canStart(): boolean {
 }
 
 /** 3.0 的大厅多发的：这一串里的每一关、大厅里有谁、每日一关、节日关、自制关。 */
-const dailyMenu = (): NonNullable<Menu['daily']> => ({ on: dailyOn, day: today, id: daily.id, world: daily.world ?? 'table', name: daily.name ?? { zh: daily.id, en: daily.id } });
+const dailyMenu = (key: object | null = null): NonNullable<Menu['daily']> => {
+  const day = king.view(key);
+  const { top } = king;
+  return {
+    on: dailyOn,
+    day: today,
+    id: daily.id,
+    world: daily.world ?? 'table',
+    name: daily.name ?? { zh: daily.id, en: daily.id },
+    ...(day ? { today: day } : {}),
+    ...(king.known ? { lead: top ? { name: top.name, t: top.t, ...(top.me ? { me: true as const } : {}) } : null } : {}),
+  };
+};
 function lobbyMenu(): Pick<Menu, 'list' | 'people' | 'daily' | 'fest' | 'custom'> {
   const named = (l: Level): { zh: string; en: string } => l.name ?? { zh: l.id, en: l.id };
   const from = partyOn ? partyFrom : null;
@@ -2677,7 +2917,7 @@ function menuFor(): Menu {
     canStart: canStart(),
     hasNext: hasNext(),
     ...(phase === 'results'
-      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(seatAt(i) ? { seat: seatAt(i) } : {}) })), ...(dailyOn ? { daily: dailyMenu() } : {}), ...(level.par ? { par: level.par.seconds } : {}) }
+      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(seatAt(i) ? { seat: seatAt(i) } : {}) })), ...(dailyOn ? { daily: dailyMenu(sim) } : {}), ...(level.par ? { par: level.par.seconds } : {}) }
       : {}),
     gacha: { coins: coins(gacha, envelopeTotal()), price: GACHA_PRICE, got: gacha.got, left: leftToWin(gacha) },
     ...(!partyOn && (mode === 'climb' || mode === 'team') ? { escort: escortOn } : {}),
@@ -2748,7 +2988,8 @@ function runCmd(c: PadCmd): void {
     case 'daily':
       if (phase !== 'lobby') return;
       sfx.tick();
-      startDaily();
+      if (c.on === false) leaveDaily();
+      else startDaily();
       break;
     case 'fest':
       if (phase !== 'lobby') return;
@@ -2882,7 +3123,8 @@ function frameBody(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   feedInputs(dt);
-  if (phase === 'playing' && !paused() && !resetting && now >= holdUntil) {
+  if (teacher.lesson) lessonFrame(dt);
+  if (phase === 'playing' && !paused() && !resetting && now >= holdUntil && !teacher.lesson) {
     // 观众投的慢动作（11-26）、大厅里开的「慢一点」（长辈小孩模式）：大屏自己放慢
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
     while (acc >= DT) {
@@ -2891,7 +3133,15 @@ function frameBody(now: number): void {
       if (recorder && !sim.won) {
         // 半路有人进来就不是一个人了：不记、不放
         if (sim.players.length === 1) recorder.push(sim.time, sim.players[0] as PlayerView);
-        else recorder = shadow = null;
+        else recorder = shadow = guide = null;
+      }
+      const climber = sim.players[0];
+      if (guide && climber && !sim.won) guide.step(DT, sim.time, climber.body, alongOf(sim.level, climber.body, sim.checkpoint));
+      // 正有人手把手教着的时候不算他卡住
+      if (climber && !sim.won && !coach?.open && !warming && teacher.step(DT, climber.body, sim.checkpoint, sim)) {
+        banner(tr('过去了！', 'You made it!'));
+        sfx.star(1);
+        track('fill', whereNow(), 'hangon-coach');
       }
       stage.handleEvents(sim, sim.events);
       sfx.handleEvents(sim, heard(sim.events));
@@ -2909,13 +3159,26 @@ function frameBody(now: number): void {
   stage.home = phase === 'lobby' ? front.scene() : null;
   stage.podium = phase === 'results' && !replay ? results.scene() : null;
   // 好一会儿没往前走就指路；手把手教的时候先不插嘴
-  stage.guide = phase === 'playing' && !replay && !coach?.open;
+  stage.guide = phase === 'playing' && !replay && !coach?.open && !teacher.lesson;
+  stage.prints = phase === 'playing' && !sim.won ? teacher.prints : [];
+  stage.printsLead = !teacher.lesson;
   const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
-  // 来追我：大厅里、教新来的人的时候，他站在旁边等着
-  const host = (phase === 'lobby' || (warming && !sim.won)) && ghostSpot ? chaser.active : null;
-  stage.ghost = host && ghostSpot ? { p: beckon(ghostSpot, now / 1000, stage.reduced), name: host.name, look: host.look, rival: true, stand: true } : ghost ? { p: ghost, name: ghostOf?.name ?? tr('最快的你', 'Your best'), look: ghostOf?.look ?? playerLook(0), ...(ghostOf ? { rival: true } : {}) } : null;
-  // 来追我：他先到顶了，说一声（接着爬，看差几秒）
-  if (ghostOf && !ghostHome && !warming && phase === 'playing' && !sim.won && sim.time >= (chaser.active?.t ?? Infinity)) {
+  const coachNow = guide && !replay && phase !== 'lobby' ? guide.look() : null;
+  // 来追我、每日一关：大厅里、教新来的人的时候，他站在旁边等着
+  const host = (phase === 'lobby' || (warming && !sim.won)) && ghostSpot ? mate() : null;
+  // 陪练在做给你看：你自己停在哪儿，淡淡地留在那儿。他从底下探头的时候，前面带路的那个（每日一关）先淡掉，别一个画面里两个他
+  const me = teacher.lesson ? sim.players[0] : undefined;
+  stage.ghost = me
+    ? { p: me, name: tr('你', 'You'), look: dress(0, localLook()), rival: true }
+    : host && ghostSpot
+      ? { p: beckon(ghostSpot, now / 1000, stage.reduced), name: host.name, look: host.look, rival: true, stand: true }
+      : coachNow && ghostOf
+        ? { p: coachNow.p, name: ghostOf.name, look: ghostOf.look, rival: true, fade: teacher.asking ? 0 : coachNow.fade, ...(coachNow.stand ? { stand: true } : {}) }
+        : ghost
+          ? { p: ghost, name: ghostOf?.name ?? tr('最快的你', 'Your best'), look: ghostOf?.look ?? playerLook(0), ...(ghostOf ? { rival: true } : {}) }
+          : null;
+  // 来追我、今天的第一名：他先到顶了，说一声（接着爬，看差几秒）
+  if (ghostOf && !ghostHome && !warming && phase === 'playing' && !sim.won && sim.time >= (ghostOf.t ?? Infinity)) {
     ghostHome = true;
     banner(tr(`${ghostOf.name} 到顶了！看你差几秒`, `${ghostOf.name} is at the top! How close can you get?`), 'bad');
     sfx.tick();
@@ -2929,14 +3192,15 @@ function frameBody(now: number): void {
     const k = phase === 'results' && partyOn ? 4 : 1;
     under = (under + 1) % k;
     if (!under) {
-      stage.updateCamera(sim, dt * k);
-      stage.draw(sim, dt * k);
+      const shown: SimView = teacher.lesson?.view ?? sim;
+      stage.updateCamera(shown, dt * k);
+      stage.draw(shown, dt * k);
     }
   }
   trayHint(now);
-  showHud();
+  showHud(dt);
   if (phoneMode) showThumb();
-  if (phase === 'playing') coachFrame(dt);
+  if (phase === 'playing' && !teacher.lesson) coachFrame(dt);
   if (now - statusAt >= STATUS_MS) {
     statusAt = now;
     sendStatus();
@@ -2988,6 +3252,8 @@ requestAnimationFrame(frame);
   },
   stage,
   sfx,
+  /** 叫陪练（12-24）：卡没卡住、在放哪一段。 */
+  teacher,
   CFG,
   get LEVELS() {
     return listNow();
@@ -3023,5 +3289,16 @@ if (came && !chased) {
   setTimeout(() => toast(tr('这条链接过期了，影子不在了。照样能玩！', 'That link has expired and the shadow is gone. You can still play!'), 5200), 900);
 }
 if (!tableNo) setTimeout(() => void chaser.check(), 2500);
+// 今天的第一名（12-24）：开着每日一关进来的马上问；平常的大厅等画面站稳了再问
+if (!tableNo) {
+  if (dailyOn) readyDaily();
+  else setTimeout(() => void king.load(), 700);
+  setTimeout(() => void king.yesterday(), 1500);
+}
+window.addEventListener('online', () => void king.retry());
+/** 页面留着没关、第二天才又打开的：今天换了一关，重新打开一遍（一个人在大厅里才这样，别的时候不打断）。 */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && phase === 'lobby' && playerCount() <= 1 && !tableNo && vancouverDay(Date.now()) !== today) location.reload();
+});
 
 void start();

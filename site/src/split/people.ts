@@ -4,7 +4,9 @@
  * have paid others back and been paid back, and where that leaves them. These are the ledger's own
  * balances (core/ledger.ts), laid out so anyone can see why a transfer is what it is:
  * where they stand = paid − share + sent − received, and what was brought from another ledger (carry.ts), which nobody
- * paid or shared here: `carried`, above zero what they were owed there.
+ * paid or shared here: `carried`, above zero what they were owed there; and what two people changed between them
+ * (offset.ts): `offset`, above zero what others made up to them; and `covers`, what others pay in their place (cover.ts),
+ * below zero what they pay in others'.
  *
  * And one member's statement: every expense they paid or share in, and every transfer they made or
  * got, each with what it did for them. Only what counts (expensesOf, transfersOf), in the ledger's
@@ -14,18 +16,19 @@ import { boughtOf, expensesOf, paidBy, portionsOf, transfersOf, type Expense, ty
 import { byDay } from "./lines";
 
 /** One member's sums, in the ledger's currency. `net` above zero: they are owed; below: they owe. */
-export type Person = { id: string; paid: number; share: number; sent: number; received: number; carried: number; net: number };
+export type Person = { id: string; paid: number; share: number; sent: number; received: number; carried: number; offset: number; covers: number; net: number };
 
 /** Everyone's sums, in the roster's order. Their nets add up to zero, and are the ledger's balances. */
 export function peopleOf(l: Ledger): Person[] {
   const at = new Map(l.members.map((m, i) => [m.id, i]));
-  const rows: Person[] = l.members.map((m) => ({ id: m.id, paid: 0, share: 0, sent: 0, received: 0, carried: 0, net: 0 }));
+  const rows: Person[] = l.members.map((m) => ({ id: m.id, paid: 0, share: 0, sent: 0, received: 0, carried: 0, offset: 0, covers: 0, net: 0 }));
   for (const e of expensesOf(l)) {
     // (a refund the other way round: it comes off what whoever got it paid, and off each one's share)
     const way = e.refund ? -1 : 1;
-    if (e.carried) {
-      for (const [id, n] of Object.entries(paidBy(e))) rows[at.get(id)!].carried += n;
-      for (const [id, part] of Object.entries(portionsOf(e, l))) rows[at.get(id)!].carried -= part;
+    const apart = e.carried ? "carried" : e.covers ? "covers" : e.offset ? "offset" : null;
+    if (apart) {
+      for (const [id, n] of Object.entries(paidBy(e))) rows[at.get(id)!][apart] += n;
+      for (const [id, part] of Object.entries(portionsOf(e, l))) rows[at.get(id)!][apart] -= part;
       continue;
     }
     for (const [id, n] of Object.entries(paidBy(e))) rows[at.get(id)!].paid += way * n;
@@ -35,7 +38,7 @@ export function peopleOf(l: Ledger): Person[] {
     rows[at.get(t.from)!].sent += t.amount;
     rows[at.get(t.to)!].received += t.amount;
   }
-  for (const r of rows) r.net = r.paid - r.share + r.sent - r.received + r.carried;
+  for (const r of rows) r.net = r.paid - r.share + r.sent - r.received + r.carried + r.offset + r.covers;
   return rows;
 }
 

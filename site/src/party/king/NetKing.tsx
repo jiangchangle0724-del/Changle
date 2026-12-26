@@ -15,27 +15,33 @@ import { useRoom } from "../../online/RoomContext";
 import type { KingView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Choose } from "./Choose";
-import { Court, type CourtRef, type Mark } from "./Court";
+import { useBehind, useHeld } from "./behind";
+import { Court, type CourtRef, type Cue, type Mark } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
 import { Peek } from "./Peek";
 import { Rules } from "./Rules";
 import { Say } from "./Say";
+import { FateMark, FateWords, useTold } from "./Fate";
 import { bodyOf } from "./colors";
+import { meet, metBefore } from "./met";
+import { OWN } from "./sound";
 import { useKingShow } from "./useKingShow";
 import { useWakeLock } from "../sensors";
 import "./king.css";
 
-/** 国王游戏 online: everyone pulls on their own phone, and all the phones and the TV play one show. */
-export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
-  const { me, g, nameOf } = useRoom();
+/** 国王游戏 online: everyone pulls on their own phone, and all the phones and the TV play one show (the TV first, where there is one: behind.ts). */
+export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => void }) {
+  const { me, g, nameOf, now } = useRoom();
   const { ui, lang, sound, family } = useStore();
   const pen = usePenaltyText();
   const zh = lang === "zh";
   useWakeLock(true);
   const watching = useWatching();
-  const s = useKingShow(v, me);
+  const behind = useBehind();
+  const v = useHeld(latest, me, behind);
+  const s = useKingShow(v, me, behind);
   const inRound = v.inRound.includes(me);
   const amKing = v.king === me;
   const ready = v.ready.includes(me);
@@ -75,6 +81,19 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
   // (the king has an edict to write: the reactions make room)
   const choosing = s.beat === "order" && amKing && !!v.offer?.length;
 
+  /* ——— orders this phone has heard on other nights come after the ones nobody here knows (met.ts) ——— */
+  const handedIn = useRef(false);
+  useEffect(() => {
+    if (handedIn.current || watching) return;
+    handedIn.current = true;
+    const ids = metBefore();
+    if (ids.length) g("met", { ids });
+  }, [g, watching]);
+  const heard = v.phase === "command" ? v.cmd?.id : undefined;
+  useEffect(() => {
+    if (heard) meet(heard);
+  }, [heard]);
+
   /* ——— a family table keeps it mild ——— */
   useEffect(() => {
     if (family && amKing && (v.heat ?? 1) > 1 && v.phase === "crown") g("heat", { n: 1 });
@@ -97,6 +116,9 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
   const inBlanks = (who: Named[]) => (v.cmd?.raw ? v.cmd.nums.map((n) => who.find((p) => p.n === n)) : []);
   const [camera, keepsake] = useKeep(court);
   const seconds = v.cmd ? durationOf(v.cmd.text) : null;
+  const fate = v.cmd?.fate;
+  const [told, tell] = useTold(`${v.at}`, fate, s.found, now() - (v.at ?? 0) > 20_000);
+  const spoken = fate && !told ? fate.tease : words;
   const left = [...new Set(s.called.map((c) => c.id))].filter((id) => !v.refused.includes(id));
   const Name = ({ id }: { id: string | null | undefined }) => <b style={{ color: s.colorOf(id) }}>{id === me ? ui("you") : nameOf(id)}</b>;
 
@@ -131,7 +153,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
   } else if (s.beat === "drum" || (s.beat === "crown" && !s.landed)) {
     sayKey = "drum";
     say = zh ? "谁是国王？" : "Who's the king?";
-    hint = zh ? "大家一起敲屏幕" : "Everyone, drum on the screen";
+    hint = behind ? (zh ? "边敲边看大屏" : "Drum, eyes on the big screen") : zh ? "大家一起敲屏幕" : "Everyone, drum on the screen";
   } else if (s.beat === "crown") {
     sayKey = "king";
     big = true;
@@ -198,7 +220,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
             </p>
           )}
           {/* (in the picture everyone goes by their name, whoever's phone it is) */}
-          {camera(s.beat === "call" && s.found && words && v.king ? { words, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
+          {camera(s.beat === "call" && told && words && v.king ? { words, from: v.cmd!.from, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
         </div>
 
         <Court
@@ -209,6 +231,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
           mark={mark}
           drums={s.beat === "drum" || s.beat === "crown"}
           sound={sound}
+          hush={behind ? (c: Cue) => !OWN.has(c) && !(c === "seal" && amKing) : undefined}
           onOut={(slot) => {
             setOut(true);
             g("pull", { slot });
@@ -233,8 +256,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
           />
         )}
         {s.beat === "call" && words && !judging && (
-          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={seconds !== null && s.found ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined}>
-            <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} />
+          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(spoken!, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={seconds !== null && told ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined} from={v.cmd!.from} over={fate && <FateMark lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
+            {fate ? <FateWords fate={fate} words={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} found={s.found} told={told} quiet={!sound || behind > 0} onTold={tell} /> : <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} />}
           </Edict>
         )}
         {s.beat === "call" && judging && (
@@ -288,7 +311,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
         {s.beat === "order" && amKing && !choosing && inDock(<button type="button" className="btn btn-primary btn-lg" onClick={() => g("command")}>{zh ? "下旨" : "Give an order"}</button>)}
         {s.beat === "order" && !amKing && inRound && look && inDock(peeking(zh ? "按住看我的签" : "Hold to see my stick"))}
         {s.beat === "call" &&
-          s.found &&
+          told &&
           (judging
             ? inDock(
                 <button key="back" type="button" className="btn btn-quiet btn-lg" onClick={() => setJudging(false)}>

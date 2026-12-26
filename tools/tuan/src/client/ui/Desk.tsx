@@ -19,7 +19,8 @@ import { countOnIcon } from "../waiting";
 import { brandStyle, IconCheck, IconDown, IconNext, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
 import { IconMade } from "./CustomCard";
 import { ding } from "./ding";
-import { offerState, onReturn, OwnerLocked, shutOut, TroublePanel, useMerchant } from "./My";
+import { IconChat } from "./icons-my";
+import { offerState, onReturn, OwnerLocked, shutOut, stateLine, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
 
 export { useWide } from "./Frame";
@@ -64,9 +65,9 @@ export function placesOf(owner: boolean, shop: MyShop | undefined): Place[] {
   };
   return PLACES.filter((place) => open[place]);
 }
-const freshAt = (shop: MyShop): number => shop.offers.reduce((n, offer) => n + offer.fresh, 0) + (shop.booking?.fresh ?? 0) + (shop.custom?.fresh ?? 0);
-/** What 订单 has for whoever works it: orders to confirm, and what's asked for to order that waits for a price or an answer. */
-export const ordersWait = (shop: MyShop | null | undefined): number => (shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm + (shop.custom?.fresh ?? 0) : 0);
+const freshAt = (shop: MyShop): number => shop.offers.reduce((n, offer) => n + offer.fresh, 0) + (shop.booking?.fresh ?? 0) + (shop.custom?.fresh ?? 0) + (shop.talks ?? 0);
+/** What 订单 has for whoever works it: orders to confirm, the ones whose buyer wrote (订单留言), and what's asked for to order that waits for a price or an answer. */
+export const ordersWait = (shop: MyShop | null | undefined): number => (shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm + (shop.talks ?? 0) + (shop.custom?.fresh ?? 0) : 0);
 
 export const IconFloor = () => svg(24, <path class="tab-fill" d="M5.500 4h4a1.500 1.500 0 0 1 1.500 1.500v4A1.500 1.500 0 0 1 9.500 11h-4A1.500 1.500 0 0 1 4 9.500v-4A1.500 1.500 0 0 1 5.500 4zM14.500 4h4A1.500 1.500 0 0 1 20 5.500v4a1.500 1.500 0 0 1-1.500 1.500h-4A1.500 1.500 0 0 1 13 9.500v-4A1.500 1.500 0 0 1 14.500 4zM5.500 13h4a1.500 1.500 0 0 1 1.500 1.500v4A1.500 1.500 0 0 1 9.500 20h-4A1.500 1.500 0 0 1 4 18.500v-4A1.500 1.500 0 0 1 5.500 13zM14.500 13h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500z" />, 2);
 // (drawn like the buyer's tab bar: lines at rest, the shape filled in where you are)
@@ -175,25 +176,6 @@ export function FloorBar({ now: { free, soon, busy } }: { now: FloorNow }) {
 
 /** It makes things to order (or still has some to finish), and this account works them. */
 export const makesNow = (shop: MyShop): boolean => !!shop.custom && (shop.custom.on || shop.custom.open > 0) && can(shop.rights, "handle");
-/** 定制 (T83), on 今天: the way to what the shop's been asked to make (订单's other list): how many wait for its price or an answer, how many are due by tomorrow. */
-export function CustomDoor({ shop }: { shop: MyShop }) {
-  const { custom } = shop;
-  if (!custom || !makesNow(shop)) return null;
-  const n = custom.fresh || custom.due;
-  return (
-    <a class="book-door" data-fresh={custom.fresh > 0 ? "" : undefined} href={`${BASE}/my/orders?of=made`}>
-      <span class="book-door-n" aria-hidden="true">
-        {n || <IconMade size={22} />}
-      </span>
-      <span class="book-door-what">
-        <strong>{t("madeDoor")}</strong>
-        <span class="hint">{custom.fresh > 0 ? t("madeDoorFresh", { n: custom.fresh }) : custom.due > 0 ? t("madeDoorDue", { n: custom.due }) : custom.open > 0 ? t("madeDoorOpen", { n: custom.open }) : t("madeDoorNone")}</span>
-      </span>
-      <IconNext size={18} />
-    </a>
-  );
-}
-
 /** A shop's face: its logo, or its name's first letter on its color. */
 export const Face = ({ shop }: { shop: Pick<MyShop, "name" | "look"> }) => (
   <span class="wb-face" style={brandStyle(shop.look.color)} aria-hidden="true">
@@ -212,6 +194,8 @@ function shopLine(shop: MyShop): string {
   const shut = shutWord(shop);
   if (shut) return t(shut);
   if (fresh) return t("offerFresh", { n: fresh });
+  const { talks = 0, claims = 0 } = shop;
+  if (talks) return talks > claims ? t("saidDoorLine", { n: talks - claims }) : t("claimDoorLine", { n: claims });
   if (shop.booking?.wants) return t("doorWants", { n: shop.booking.wants });
   if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
   if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });
@@ -282,6 +266,8 @@ function Head({ shops, shop, came, onPick }: { shops: MyShop[]; shop: MyShop; ca
 // document lives, so an order that comes in while going from one place to another still rings.
 let counted: Map<string, number> | null = null;
 let rung: ReadonlySet<string> = new Set();
+/** 记一单 (T146): what this phone has just written into a list isn't news to it. */
+export const notNews = (orders: readonly { offerId: string }[]): void => orders.forEach(({ offerId }) => counted?.set(offerId, (counted.get(offerId) ?? 0) + 1));
 
 export interface DeskAt {
   home: MyHome;
@@ -344,8 +330,10 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
     const was = counted;
     const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
     const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
-    // (T108: and what's asked for to order, or written about it; and the bookings that wait for a yes)
+    // (T108: and what's asked for to order, or written about it; and the bookings that wait for a yes. T144: what buyers write on their orders)
     const waits = home.shops.flatMap((shop) => [
+      { key: `claim:${shop.slug}`, n: shop.claims ?? 0, word: "dingClaim", href: `${BASE}/my/orders?shop=${shop.slug}` } as const,
+      { key: `said:${shop.slug}`, n: (shop.talks ?? 0) - (shop.claims ?? 0), word: "dingSaid", href: `${BASE}/my/orders?shop=${shop.slug}` } as const,
       { key: `custom:${shop.slug}`, n: shop.custom?.fresh ?? 0, word: "dingMade", href: `${BASE}/my/s/${shop.slug}/customs` } as const,
       { key: `book:${shop.slug}`, n: shop.booking?.fresh ?? 0, word: "dingBooked", href: `${BASE}/my/s/${shop.slug}/bookings` } as const,
     ]);

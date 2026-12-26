@@ -463,7 +463,7 @@ export function Play(props: {
       {trickster && game.phase === "playing" && !card && <TricksterIntro key={you?.fallen ? "out" : "in"} round={view.round} out={you?.fallen} />}
       {classic && me && !trickster && game.phase === "playing" && game.readyMs <= 0 && !ordered && !tip && (atSpot || quested) && <Quest me={me} arena={game.arena} />}
       {/* (once it's off: until then its place has the count) */}
-      {props.fullGuide && game.phase === "playing" && game.readyMs <= 0 && <BarsHint onMore={props.fullGuide} />}
+      {props.fullGuide && game.phase === "playing" && game.readyMs <= 0 && <BarsHint onMore={props.fullGuide} wait={!!tip} />}
       {/* (a word about your own punch or fall comes first) */}
       <Coach tip={notice ? null : tip} seat={seat} />
       {notice && (

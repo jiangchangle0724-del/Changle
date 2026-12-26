@@ -1,14 +1,16 @@
 // One ledger's room: who may open it, that changes are taken in order and once, the record of
 // them, that it all survives a restart, and that its owner can delete it; its list of receipt
-// photos and files. Then one account's list of ledgers, and its room for files. (What a change does
+// photos and files. Then one account's list of ledgers, its room for files, and its people with the
+// thank-yous on their way. (What a change does
 // is tested with the phone's own rules: site/tests/split-changes.test.ts.)
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Sent } from "../../../site/src/split/changes";
-import type { Expense } from "../../../site/src/split/core";
+import { settlement, spent, type Expense, type Transfer } from "../../../site/src/split/core";
 import { AccountRoom, INVITE_DAYS, MAX_INVITES, MAX_MINE, memoryAccountStore, UPLOADS_PER_DAY, type Invite } from "../src/room/account";
 import { LedgerRoom, MAX_BATCH, MAX_LEDGER_FILES, MAX_SENT, memoryStore, SETTLING_MS, UNUSED_DAYS, usedFiles, type StoredFile } from "../src/room/ledger";
 import { nextNight } from "../src/room/nightly";
+import { MAX_AUTOS, MAX_PEOPLE, memoryThanksStore, THANK_AFTER, ThanksRoom, type Outcome } from "../src/room/thanks";
 import { base64, costOf, fakeItems, fakeRead, itemsAnswer, itemsRequest, MAX_ITEMS, monthOf, readAnswer, readRequest, READ_MODELS } from "../src/server/read";
 
 const NOW = Date.UTC(2026, 10, 13, 19, 0);
@@ -172,6 +174,50 @@ test("几个人一起付: what each of several paid is kept when it comes to the
   assert.deepEqual(paidOf(room.push("key", [edit({ amount: 20000 })], NOW)), ["new", null], "a page from before changes the amount: they go, and Steve paid it all");
 });
 
+test("改金额: an amount changed between two people is kept as one, and nothing said any other way", () => {
+  const { room } = make();
+  const line = (id: string, over: Partial<Expense> = {}) => expense(id, { payer: "w", amount: 500, note: "上次打车", split: { how: "equal", among: ["s"] }, offset: true, ...over });
+  const offsetOf = (got: ReturnType<typeof room.push>) => (got.ok ? [got.took.join(), ...got.ledger.entries.map((e) => (e as Expense).offset ?? null)] : got.error);
+  assert.deepEqual(offsetOf(room.push("key", [expense("e1"), line("o1")], NOW)), ["new,new", null, true], "小王 pays Steve $5 less: kept as what it is");
+  const plan = settlement(room.snapshot()!.ledger);
+  assert.deepEqual([plan.steps.map((s) => [s.from, s.to, s.amount]), spent(room.snapshot()!.ledger)], [[["w", "s", 500], ["m", "s", 1000]], 3000], "theirs is less, 阿美's is as it was, and nothing more was spent");
+  assert.deepEqual(offsetOf(room.push("key", [line("o2", { split: { how: "equal", among: ["s", "m"] } }), line("o3", { split: { how: "equal", among: ["w"] } })], NOW)), ["nothing,nothing", null, true], "one that isn't between two people: taken, and nothing changes");
+  for (const offset of ["yes", false, 1]) {
+    assert.deepEqual(room.push("key", JSON.parse(JSON.stringify([line("o4", { offset: offset as true })])), NOW), { ok: false, error: "bad" }, `offset: ${JSON.stringify(offset)} isn't a change`);
+  }
+  // (a page from before has it as an expense like any other, and can try to share it out)
+  const edit = (to: Record<string, unknown>): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "edit", entry: "o1", to: { payer: "w", amount: 500, note: "上次打车", split: { how: "equal", among: ["s"] }, ...to } } });
+  assert.deepEqual(offsetOf(room.push("key", [edit({ split: { how: "equal", among: ["s", "w", "m"] } }), edit({ amount: 600 })], NOW)), ["nothing,new", null, true], "it stays between the two, whatever its amount");
+  const out = room.push("key", [{ id: `c${++n}`, at: NOW, change: { do: "out", entry: "o1", at: NOW + 1 } }], NOW);
+  assert.deepEqual(out.ok && settlement(out.ledger).steps.map((s) => s.amount), [1000, 1000], "taken off, both owe what they did");
+});
+
+test("替别人付: one of them paying for the other is kept as that, and nothing said any other way", () => {
+  const { room } = make();
+  const line = (id: string, over: Partial<Expense> = {}) => expense(id, { payer: "w", amount: 1000, note: "", split: { how: "equal", among: ["m"] }, offset: true, covers: true, ...over });
+  const coversOf = (got: ReturnType<typeof room.push>) => (got.ok ? [got.took.join(), ...got.ledger.entries.map((e) => (e as Expense).covers ?? null)] : got.error);
+  assert.deepEqual(coversOf(room.push("key", [expense("e1"), line("o1")], NOW)), ["new,new", null, true], "阿美 pays 小王's $10 too: kept as what it is");
+  assert.deepEqual([settlement(room.snapshot()!.ledger).steps.map((s) => [s.from, s.to, s.amount]), spent(room.snapshot()!.ledger)], [[["m", "s", 2000]], 3000], "one transfer of the two, and nothing more was spent");
+  const { offset: _off, ...bare } = (line("o2") as { change: { expense: Expense } }).change.expense;
+  assert.deepEqual(coversOf(room.push("key", [{ id: `c${++n}`, at: NOW, change: { do: "expense", expense: bare } }], NOW)), ["nothing", null, true], "without being between two people: taken, and nothing changes");
+  assert.deepEqual(room.push("key", JSON.parse(JSON.stringify([line("o3", { covers: 1 as unknown as true })])), NOW), { ok: false, error: "bad" }, "nor is it a change said by anything but true");
+});
+
+test("上一本的单独转了: a part of what came from another ledger, paid by itself, is kept as that", () => {
+  const { room } = make();
+  const moves = [{ tick: "t1", from: "w", to: "s", amount: 700 }, { tick: "t2", from: "m", to: "s", amount: 300 }];
+  const brought = (id: string, over: object = {}) => expense(id, { amount: 1000, note: "", split: { how: "exact", amounts: { w: 700, m: 300 } }, carried: { from: "ledger-old", name: "生日聚餐", moves, ...over } });
+  const got = room.push("key", [brought("b1"), expense("e1")], NOW);
+  assert.deepEqual(got.ok && [got.took, (got.ledger.entries[0] as Expense).carried?.moves], [["new", "new"], moves], "the transfers it stands for are kept with it");
+  assert.deepEqual([room.push("key", [brought("b2", { moves: moves.slice(1) })], NOW)].map((x) => x.ok && x.took), [["nothing"]], "ones that don't come to it: taken, and nothing changes");
+  assert.deepEqual(room.push("key", JSON.parse(JSON.stringify([brought("b3", { moves: "x" })])), NOW), { ok: false, error: "bad" });
+  const pay = (id: string, over: object = {}): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "transfer", transfer: { id, at: NOW, from: "w", to: "s", amount: 700, part: "b1", ...over } } });
+  const paid = room.push("key", [pay("p1")], NOW);
+  assert.deepEqual(paid.ok && [paid.took, (paid.ledger.entries.at(-1) as Transfer).part, settlement(paid.ledger).steps.map((s) => [s.from, s.to, s.amount]), settlement(paid.ledger).others.length], [["new"], "b1", [["w", "s", 1000], ["m", "s", 1300]], 1], "小王 pays his $7 of the last one: he has the $10 of this one left, and the plan is as it was otherwise");
+  assert.deepEqual([room.push("key", [pay("p2", { part: "e1" }), pay("p3", { part: "gone" })], NOW)].map((x) => x.ok && x.took), [["nothing", "nothing"]], "not of an expense of this ledger's own, nor of nothing");
+  assert.deepEqual(room.push("key", [pay("p4", { part: "bad id!" })], NOW), { ok: false, error: "bad" });
+});
+
 test("a request with anything in it that isn't a change is turned away whole", () => {
   const { room, store } = make();
   const good = expense("e1");
@@ -227,6 +273,18 @@ test("a ledger has an owner: the key only the phone that made it holds", () => {
   const old = make();
   assert.ok(!old.room.owns("owner") && !old.room.owns("key") && !old.room.owns(null), "a ledger made with no owner's key has no owner: no key is one");
   assert.ok(!("ownerHash" in old.store.load()!.meta));
+  // whoever signed in with the owner's key: the account that started it. No phone is told
+  assert.ok(room.startedBy("owner", { id: "acct1", name: "Steve" }) && !room.startedBy("key", { id: "acct2", name: "Amy" }) && !old.room.startedBy("owner", { id: "acct2", name: "Amy" }));
+  const starter = room.starter("key");
+  assert.ok(starter.ok && starter.by?.id === "acct1" && starter.by.name === "Steve", "for whoever holds the ledger's key, by the server");
+  assert.deepEqual(room.starter("wrong"), { ok: false, error: "key" });
+  assert.ok(!JSON.stringify(room.snapshot()).includes("acct1") && !JSON.stringify(room.read("key")).includes("acct1"), "and never in the ledger");
+  assert.equal(store.load()?.meta.by?.id, "acct1");
+  assert.deepEqual([room.ownersOwn("owner"), room.ownersOwn("key"), room.ownersOwn(null), old.room.ownersOwn("owner")], [{ id: "ledger-0001", account: "acct1" }, null, null, null]);
+  room.leftBy("acct2");
+  assert.equal(store.load()?.meta.by?.id, "acct1");
+  room.leftBy("acct1");
+  assert.ok(!("by" in store.load()!.meta), "that account deleted: nobody's");
 });
 
 test("the owner changes the key: the old invitation is turned away", () => {
@@ -629,6 +687,244 @@ test("invitations wait thirty days, at most thirty of them; an account sends so 
 
   amy.wipe();
   assert.deepEqual([store.invites(), store.asked.size], [[], 0], "deleted: the invitations waiting for it, and its day, gone too");
+});
+
+test("an account's people: an email each, for a person of a ledger, and by name for the next one; and whether it thanks them by itself", () => {
+  const room = new ThanksRoom(memoryThanksStore());
+  const at = (ledger: string, member: string, name: string, email: string) => ({ ledger, member, name, email });
+  assert.deepEqual(room.people(), { people: [], on: true }, "nobody yet, and switched on");
+  room.keep([at("ledger-A", "w", "小王", "wang@example.com"), at("ledger-A", "a", "Amy  Lee", "amy@example.com")], undefined, NOW);
+  assert.deepEqual(room.people(), { people: [at("ledger-A", "a", "Amy  Lee", "amy@example.com"), at("ledger-A", "w", "小王", "wang@example.com")], on: true }, "the last one written down first");
+  assert.equal(room.emailOf("ledger-B", "x", " amy lee "), "amy@example.com", "the same person in the next ledger, however it spells the name");
+  assert.equal(room.emailOf("ledger-A", "a", "艾米"), "amy@example.com", "renamed there: still theirs");
+  assert.equal(room.emailOf("ledger-B", "m", "阿美"), null);
+  // another Amy Lee, in another ledger: each has her own, and the next one gets the last written down
+  room.keep([at("ledger-B", "x", "AMY LEE", "amy2@example.com")], false, NOW + 10);
+  assert.equal(room.emailOf("ledger-B", "x", "AMY LEE"), null, "switched off: nobody is thanked by itself");
+  assert.equal(room.emailOf("ledger-B", "x", "AMY LEE", true), "amy2@example.com", "but by hand they can be");
+  room.keep([], true, NOW + 11);
+  assert.deepEqual([room.emailOf("ledger-A", "a", "Amy Lee"), room.emailOf("ledger-B", "x", "Amy Lee"), room.emailOf("ledger-C", "y", "Amy Lee")], ["amy@example.com", "amy2@example.com", "amy2@example.com"]);
+  // taken away in one ledger: that address goes for that name; the other Amy keeps hers, and doesn't lend it
+  room.keep([at("ledger-B", "x", "Amy Lee", "")], undefined, NOW + 20);
+  assert.deepEqual([room.emailOf("ledger-A", "a", "Amy Lee"), room.emailOf("ledger-B", "x", "Amy Lee"), room.emailOf("ledger-C", "y", "Amy Lee")], ["amy@example.com", null, "amy@example.com"]);
+  // a borrowed one taken away is taken away where it came from too: it is hers no more
+  room.keep([at("ledger-C", "y", "Amy Lee", "")], undefined, NOW + 30);
+  assert.deepEqual(room.people().people.map((p) => p.email), ["", "wang@example.com"]);
+  assert.equal(room.emailOf("ledger-A", "a", "Amy Lee"), null);
+  room.keep(Array.from({ length: MAX_PEOPLE }, (_, i) => at("ledger-D", `p${i}`, `P${i}`, `p${i}@example.com`)), true, NOW + 40);
+  assert.equal(room.people().people.length, MAX_PEOPLE);
+  assert.equal(room.emailOf("ledger-A", "w", "小王"), null, "past the most one account keeps, the first written down go");
+  room.wipe();
+  assert.deepEqual(room.people(), { people: [], on: true }, "all of it goes with the account");
+});
+
+test("朋友自己留的邮箱: left by whoever it is, asked for only where there is none, and taken back everywhere they left it", () => {
+  const room = new ThanksRoom(memoryThanksStore());
+  const left = (ledger: string, member: string, name: string, email: string, now = NOW) => room.left({ ledger, member, name, email }, now);
+  assert.deepEqual(room.asks("dinner", ["w", "m"]), { want: ["w", "m"], left: [] }, "none yet: everybody's is wanted");
+  left("dinner", "w", "小王", "wang@example.com");
+  room.keep([{ ledger: "dinner", member: "m", name: "阿美", email: "mei@example.com" }], undefined, NOW + 1);
+  assert.deepEqual(room.asks("dinner", ["w", "m", "j"]), { want: ["j"], left: ["w"] }, "one left, one written down by the account: neither is asked again");
+  assert.deepEqual(room.people().people.find((a) => a.member === "w"), { ledger: "dinner", member: "w", name: "小王", email: "wang@example.com", self: true });
+  assert.equal(room.emailOf("dinner", "w", "小王"), "wang@example.com", "and it is thanked at it");
+  assert.equal(room.emailOf("skiing", "x", "小王"), "wang@example.com", "in the account's next ledger too, by the name");
+  assert.deepEqual(room.asks("skiing", ["x"]), { want: ["x"], left: [] }, "(where they are asked all the same: it may be another 小王)");
+  // changed, by them; then by the account, whose it is then
+  left("dinner", "w", "小王", "wang2@example.com", NOW + 2);
+  assert.equal(room.emailOf("dinner", "w", "小王"), "wang2@example.com");
+  room.keep([{ ledger: "dinner", member: "w", name: "小王", email: "wang3@example.com" }], undefined, NOW + 3);
+  assert.deepEqual(room.asks("dinner", ["w"]), { want: [], left: [] });
+  left("dinner", "w", "小王", "", NOW + 4);
+  assert.equal(room.emailOf("dinner", "w", "小王"), "wang3@example.com", "one the account wrote down is not theirs to take back");
+  // taken back: here, and in the account's other ledgers they left the same one in; nobody of the name lends theirs here
+  left("skiing", "x", "小王", "own@example.com", NOW + 5);
+  left("camping", "y", "小王", "own@example.com", NOW + 6);
+  left("camping", "z", "小李", "own@example.com", NOW + 7);
+  left("skiing", "x", "小王", "", NOW + 8);
+  assert.equal(room.emailOf("skiing", "x", "小王"), null, "wang3 is another ledger's 小王: not lent to one who took theirs back");
+  assert.ok(!room.people().people.some((a) => a.email === "own@example.com" && a.name === "小王"), "the same one, left in another ledger, goes too");
+  assert.equal(room.emailOf("camping", "z", "小李"), "own@example.com", "(somebody else's stays)");
+  assert.deepEqual(room.asks("skiing", ["x"]), { want: ["x"], left: [] }, "and they can leave one again");
+  // changed in one ledger: in the others they left it in, too; nobody else's, and none the account wrote down
+  left("hiking", "l", "小李", "own@example.com", NOW + 8);
+  room.keep([{ ledger: "movies", member: "l", name: "小李", email: "own@example.com" }], undefined, NOW + 8);
+  left("hiking", "l", "小李", "li@example.com", NOW + 8);
+  assert.deepEqual(["hiking", "camping", "movies"].map((l) => room.emailOf(l, l === "camping" ? "z" : "l", "小李")), ["li@example.com", "li@example.com", "own@example.com"]);
+  assert.ok(room.hasLeft("li@example.com", ["nowhere", "camping"]) && !room.hasLeft("li@example.com", ["movies"]) && !room.hasLeft("own@example.com", ["movies", "camping"]) && !room.hasLeft("li@example.com", []), "left before, for this account: this very one, by themselves");
+  // left as somebody else, by mistake: it goes along with whom they are, and leaves alone one that is there for them
+  const was = (member: string, name: string, email: string, whom: string) => room.left({ ledger: "trip", member, name, email, was: whom }, NOW + 8);
+  const trip = () => Object.fromEntries(room.people().people.filter((a) => a.ledger === "trip").map((a) => [a.member, a.email]));
+  left("trip", "a", "阿杰", "mei@example.com", NOW + 8);
+  was("b", "阿美", "mei@example.com", "a");
+  assert.deepEqual(trip(), { b: "mei@example.com" });
+  room.keep([{ ledger: "trip", member: "a", name: "阿杰", email: "jie@example.com" }], undefined, NOW + 8);
+  was("a", "阿杰", "mei@example.com", "b");
+  assert.deepEqual(trip(), { a: "jie@example.com" }, "阿杰 has his already: hers isn't put over it");
+  was("b", "阿美", "mei@example.com", "a");
+  assert.deepEqual(trip(), { a: "jie@example.com", b: "mei@example.com" }, "and back: hers is there again, his untouched");
+  was("b", "阿美", "mei@example.com", "b");
+  assert.deepEqual(trip(), { a: "jie@example.com", b: "mei@example.com" });
+  // the ledger deleted: what was left in it goes with it, what the account wrote down stays
+  room.ledgerGone("trip");
+  assert.deepEqual(trip(), { a: "jie@example.com" });
+  // switched off: nobody is asked; what was left can still be seen to be there
+  room.keep([], false, NOW + 9);
+  assert.deepEqual(room.asks("camping", ["y", "z"]), { want: [], left: ["z"] });
+  // no more than an account keeps
+  for (let i = 0; i < MAX_PEOPLE + 5; i++) left(`l${i}`, "w", `n${i}`, `n${i}@example.com`, NOW + 10 + i);
+  assert.equal(room.people().people.length, MAX_PEOPLE);
+});
+
+test("a thank-you: two minutes later, once, and what becomes of one that can't go", () => {
+  const sent: Outcome = { is: "sent", who: "w", amount: 1000 };
+  const room = new ThanksRoom(memoryThanksStore());
+  const first = room.ask("ledger-0001", "paid-1", "zh", NOW);
+  assert.deepEqual(first, { ledger: "ledger-0001", transfer: "paid-1", lang: "zh", state: "waiting", due: NOW + THANK_AFTER, tries: 0, at: NOW });
+  assert.deepEqual(room.ask("ledger-0001", "paid-1", "en", NOW + 5_000), first, "asked again (another phone of theirs, or one that isn't sure): the same one");
+  assert.deepEqual(room.due(NOW + THANK_AFTER - 1), [], "not before two minutes are up");
+  assert.equal(room.next(NOW), NOW + THANK_AFTER, "it wakes then");
+  assert.deepEqual(room.due(NOW + THANK_AFTER), [first]);
+  room.settle(first, sent, NOW + THANK_AFTER);
+  assert.deepEqual(room.of("ledger-0001", NOW), { "paid-1": { state: "sent", in: 0 } });
+  assert.deepEqual(room.of("ledger-0002", NOW), {}, "each ledger's own");
+  assert.equal(room.ask("ledger-0001", "paid-1", "zh", NOW + 600_000).state, "sent", "it isn't sent twice");
+  assert.ok(room.thanked("ledger-0001", "w", 1000, NOW + 600_000), "nor is the same sum marked again a moment later");
+  assert.ok(!room.thanked("ledger-0001", "w", 2000, NOW + 600_000));
+  assert.ok(!room.thanked("ledger-0001", "w", 1000, NOW + 26 * 3_600_000), "but one the next day is another");
+  // taken back in time: nothing is left of it
+  const back = room.ask("ledger-0001", "paid-2", "zh", NOW);
+  room.settle(back, { is: "gone" }, NOW + THANK_AFTER);
+  assert.equal(room.get("ledger-0001", "paid-2"), null);
+  // by hand: now, also one that was still waiting
+  assert.equal(room.ask("ledger-0001", "paid-3", "zh", NOW).due, NOW + THANK_AFTER);
+  assert.deepEqual(room.of("ledger-0001", NOW + 30_000)["paid-3"], { state: "waiting", in: 90_000 }, "how long it still waits, not at what time: a phone's clock may be off");
+  assert.deepEqual(room.ask("ledger-0001", "paid-3", "zh", NOW + 9, true), { ledger: "ledger-0001", transfer: "paid-3", lang: "zh", state: "waiting", due: NOW + 9, tries: 0, at: NOW + 9, hand: true });
+  // the day's mails used up: the next day (UTC), and given up after three
+  let full = room.ask("ledger-0001", "paid-4", "zh", NOW);
+  room.settle(full, { is: "full" }, NOW + THANK_AFTER);
+  full = room.get("ledger-0001", "paid-4")!;
+  assert.deepEqual([full.state, new Date(full.due).toISOString()], ["later", "2026-11-14T00:05:00.000Z"]);
+  assert.equal(room.ask("ledger-0001", "paid-4", "zh", NOW + 60_000, true).state, "later", "by hand it can't go sooner either");
+  room.settle(full, { is: "full" }, NOW + 73 * 3_600_000);
+  assert.equal(room.get("ledger-0001", "paid-4")?.state, "failed");
+  // nothing answered: again in ten minutes, a few times
+  room.ask("ledger-0001", "paid-5", "zh", NOW);
+  for (let i = 1; i <= 4; i++) {
+    room.settle(room.get("ledger-0001", "paid-5")!, { is: "down" }, NOW + i * 600_000);
+    const now = room.get("ledger-0001", "paid-5")!;
+    assert.deepEqual([now.state, now.tries], i < 4 ? ["waiting", i] : ["failed", 4]);
+    if (i < 4) assert.equal(now.due, NOW + (i + 1) * 600_000);
+  }
+  assert.equal(room.ask("ledger-0001", "paid-5", "zh", NOW + 9_000_000).state, "waiting", "asked for afresh, it is tried afresh");
+  // an address that isn't mailed: no second try
+  room.settle(room.ask("ledger-0001", "paid-6", "zh", NOW), { is: "no" }, NOW + THANK_AFTER);
+  assert.equal(room.get("ledger-0001", "paid-6")?.state, "failed");
+  // remembered thirty days, then forgotten; and one that goes while the account does isn't written down again
+  const later = NOW + 31 * 86_400_000;
+  room.next(later);
+  assert.deepEqual(Object.keys(room.of("ledger-0001", later)).sort(), ["paid-3", "paid-5"], "only those still to go");
+  const last = room.get("ledger-0001", "paid-3")!;
+  room.wipe();
+  room.settle(last, sent, later);
+  assert.deepEqual(room.of("ledger-0001", later), {});
+  assert.equal(room.next(later), null, "nothing to wake for");
+});
+
+test("过几天没转，自动提醒一次: off until switched on, looked at once a day at eleven, and what becomes of a look that broke off", () => {
+  /** A moment in B.C. (UTC-7). */
+  const at = (day: string, hour = 11) => Date.parse(`${day}T${String(hour).padStart(2, "0")}:00:00-07:00`);
+  const room = new ThanksRoom(memoryThanksStore());
+  const on = (ledger: string, days: number, now: number, told: string[] = [], skip: string[] = []) => room.autoOn({ ledger, days, lang: "zh", skip }, told, now);
+  assert.deepEqual(room.auto("dinner"), { days: null, skip: [], marks: {} }, "off to begin with");
+  assert.equal(room.next(NOW), null, "and nothing wakes for it");
+  // switched on in the evening: looked at tomorrow at eleven; in the morning, today
+  assert.ok(on("dinner", 3, at("2026-12-24", 21), ["w"], ["m"]));
+  assert.deepEqual(room.auto("dinner"), { days: 3, skip: ["m"], marks: { w: { told: at("2026-12-24", 21) } } }, "whom the page named is told of");
+  assert.equal(room.next(NOW), at("2026-12-25"));
+  assert.deepEqual([room.looks(at("2026-12-25") - 1).length, room.looks(at("2026-12-25")).map((a) => a.ledger)], [0, ["dinner"]]);
+  assert.ok(on("skiing", 5, at("2026-12-24", 9)));
+  assert.equal(room.next(NOW), at("2026-12-24"));
+  // what came of a look: all of it went, or there was nothing to send
+  room.looked("skiing", "done", at("2026-12-24"));
+  assert.equal(room.next(NOW), at("2026-12-25"), "again the next day");
+  // the day's mails used up: when there are new ones (the UTC day turns at 17:00 in B.C.), or the next day's hour, whichever is first
+  room.looked("dinner", "full", at("2026-12-25"));
+  assert.equal(room.next(at("2026-12-25")), at("2026-12-25"), "(the other one is due now)");
+  room.looked("skiing", "done", at("2026-12-25"));
+  assert.equal(room.next(at("2026-12-25")), at("2026-12-25", 17) + 5 * 60_000);
+  room.looked("dinner", "full", at("2026-12-25", 17) + 5 * 60_000);
+  assert.equal(room.next(at("2026-12-25", 18)), at("2026-12-26"), "still none: tomorrow at eleven");
+  // something didn't answer: again in ten minutes, a few times, then the next day; and afresh from there
+  room.looked("skiing", "done", at("2026-12-26"));
+  let now = at("2026-12-26");
+  for (let i = 0; i < 3; i++) {
+    room.looked("dinner", "down", now);
+    assert.equal(room.next(now), now + 10 * 60_000);
+    now += 10 * 60_000;
+  }
+  room.looked("dinner", "down", now);
+  assert.equal(room.next(now), at("2026-12-27"));
+  room.looked("dinner", "down", at("2026-12-27"));
+  assert.equal(room.looks(at("2026-12-27") + 10 * 60_000).filter((a) => a.ledger === "dinner").length, 1);
+  // changed: the same one, with what went kept
+  room.reminded("dinner", "w", "self", at("2026-12-27"));
+  assert.ok(on("dinner", 7, at("2026-12-27", 12), ["j"]));
+  assert.deepEqual(room.auto("dinner"), { days: 7, skip: [], marks: { w: { told: at("2026-12-24", 21), self: at("2026-12-27") }, j: { told: at("2026-12-27", 12) } } });
+  // off: what went is known still; on again: afresh, but for who was reminded by hand
+  room.reminded("dinner", "m", "hand", at("2026-12-27", 13));
+  room.autoOff("dinner");
+  assert.deepEqual([room.auto("dinner").days, Object.keys(room.auto("dinner").marks)], [null, ["w", "j", "m"]]);
+  assert.equal(room.next(at("2026-12-27", 13)), at("2026-12-27"), "(only the other ledger is looked at)");
+  room.looked("dinner", "done", at("2026-12-27", 13));
+  assert.equal(room.auto("dinner").days, null, "switched off while it was being looked at: it stays off");
+  assert.ok(on("dinner", 3, at("2026-12-28")));
+  assert.deepEqual(room.auto("dinner").marks, { m: { hand: at("2026-12-27", 13) } });
+  // the ledger deleted, and the account
+  room.ledgerGone("dinner");
+  assert.deepEqual(room.auto("dinner"), { days: null, skip: [], marks: {} });
+  assert.equal(room.auto("skiing").days, 5);
+  room.wipe();
+  assert.deepEqual([room.auto("skiing").days, room.next(NOW)], [null, null]);
+});
+
+test("过几天没转，自动提醒一次: who was reminded when, an address there was no sending to, and a ledger that is over", () => {
+  const DAY = 86_400_000;
+  const room = new ThanksRoom(memoryThanksStore());
+  const marks = (ledger = "dinner") => room.auto(ledger).marks;
+  const mail = (member: string, email: string, ledger = "dinner") => room.keep([{ ledger, member, name: member, email }], undefined, NOW);
+  room.autoOn({ ledger: "dinner", days: 3, lang: "zh", skip: [] }, [], NOW);
+  room.told("dinner", ["w", "m"], NOW);
+  room.reminded("dinner", "w", "no", NOW + 1);
+  room.reminded("dinner", "m", "self", NOW + 2);
+  assert.deepEqual(marks(), { w: { told: NOW, no: NOW + 1 }, m: { told: NOW, self: NOW + 2 } });
+  // another address for them, from the account or left by themselves: that the last one was no good says nothing of it
+  mail("m", "m@example.com");
+  mail("w", "w@example.com", "skiing");
+  assert.deepEqual(marks().w, { told: NOW, no: NOW + 1 }, "(somebody else's, or another ledger's, isn't)");
+  mail("w", "w@example.com");
+  assert.deepEqual(marks(), { w: { told: NOW }, m: { told: NOW, self: NOW + 2 } });
+  room.reminded("dinner", "w", "no", NOW + 3);
+  room.left({ ledger: "dinner", member: "w", name: "w", email: "w2@example.com" }, NOW + 4);
+  assert.deepEqual(marks().w, { told: NOW });
+  room.reminded("dinner", "w", "no", NOW + 5);
+  room.reminded("dinner", "w", "hand", NOW + 6);
+  assert.deepEqual(marks().w, { told: NOW, hand: NOW + 6 }, "reminded by hand: there was sending to them");
+  // in a ledger where it isn't on, it is forgotten after ninety days, and nowhere else (or they would be reminded once more)
+  room.reminded("skiing", "x", "hand", NOW);
+  room.reminded("dinner", "m", "hand", NOW + 89 * DAY);
+  assert.deepEqual(marks("skiing"), { x: { hand: NOW } });
+  room.reminded("camping", "y", "hand", NOW + 91 * DAY);
+  assert.deepEqual([marks("skiing"), Object.keys(marks())], [{}, ["w", "m"]]);
+  // over: sixty days with nothing new in it, nor since it was switched on
+  assert.ok(!room.over("dinner", NOW + DAY, NOW + 60 * DAY) && room.auto("dinner").days === 3);
+  assert.ok(!room.over("dinner", 0, NOW + 60 * DAY - 1) && room.auto("dinner").days === 3);
+  assert.ok(room.over("dinner", NOW, NOW + 60 * DAY) && room.auto("dinner").days === null);
+  assert.ok(!room.over("dinner", 0, NOW + 99 * DAY), "(off already)");
+  // no more ledgers than an account has them in; changing one of them still goes
+  for (let i = 0; i < MAX_AUTOS; i++) assert.ok(room.autoOn({ ledger: `l${i}`, days: 3, lang: "zh", skip: [] }, [], NOW));
+  assert.ok(!room.autoOn({ ledger: "one-more", days: 3, lang: "zh", skip: [] }, ["w"], NOW));
+  assert.deepEqual(room.auto("one-more"), { days: null, skip: [], marks: {} });
+  assert.ok(room.autoOn({ ledger: "l0", days: 9, lang: "en", skip: ["w"] }, [], NOW) && room.auto("l0").days === 9);
 });
 
 test("an account has so many receipts read a day", () => {

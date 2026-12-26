@@ -320,6 +320,8 @@ export function useBooth({
   const booth = pageBooth();
   const { fake } = booth;
   const [status, setStatus] = useState<BoothStatus>(() => statusOf(booth));
+  // (Dec 25: the booth starts by itself as its page opens, and a browser plays no sound till it's touched: not stopped, never begun)
+  const [ran, setRan] = useState(false);
   const [source, setSource] = useState<Source>(booth.using);
   const [prepared, setPrepared] = useState(fake.ready);
   // the host's songs change as they're added (the page's booth keeps them)
@@ -402,7 +404,8 @@ export function useBooth({
     if (!lyria) booth.blocked = null;
     const blocked = !!booth.blocked && booth.blocked.key === lyriaKey;
     // (never on a night of the host's songs)
-    const want = !!speaker && !!lyria && playing(phase) && !blocked && roomSource !== "local";
+    // (nor before this page's sound has begun: it would stream to nobody)
+    const want = !!speaker && !!lyria && playing(phase) && !blocked && roomSource !== "local" && (ran || !!booth.lyria);
     if (want && lyria && !booth.lyria) {
       const l = new LyriaDj(lyria.url);
       booth.lyria = l;
@@ -447,7 +450,7 @@ export function useBooth({
       tell(booth);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [booth, fake, speaker, phase, lyriaKey, roomSource]);
+  }, [booth, fake, speaker, phase, lyriaKey, roomSource, ran]);
 
   // the screen goes (the booth closed, another table): Lyria goes with it, the stand-in stays
   // quiet until a booth is up again
@@ -613,8 +616,17 @@ export function useBooth({
     const marks: { a: number; p: number }[] = [];
     let off = 0;
     const id = window.setInterval(() => {
+      if (speaker.running) setRan(true);
       const t = speaker.ctx.currentTime;
       const p = performance.now();
+      // (a song's video has an iPhone's sound: this one stopped under it is as it should be)
+      if (speaker.lent) {
+        last = t;
+        still = off = marks.length = 0;
+        stuck.current = false;
+        setStopped(false);
+        return;
+      }
       const looking = document.visibilityState === "visible";
       still = speaker.running && looking && t === last ? still + 1 : 0;
       last = t;
@@ -641,7 +653,7 @@ export function useBooth({
     const sp = booth.speaker;
     // (one tap is a touch and a click: once)
     const t = performance.now();
-    if (!sp || t - lastWake.current < WAKE_ONCE_MS) return;
+    if (!sp || sp.lent || t - lastWake.current < WAKE_ONCE_MS) return;
     lastWake.current = t;
     wakes.current += 1;
     if ((sp.ctx.state as string) === "interrupted" || stuck.current || tried.current > 0) renew(booth);
@@ -721,6 +733,7 @@ export function useBooth({
     dj: booth.dj,
     source,
     stopped,
+    ran,
     wake,
     pad,
     driver,

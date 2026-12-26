@@ -58,13 +58,16 @@ export function phoneKey(): string {
 }
 
 const LAST = "lazysusan.lastRoom";
-/** The table this phone sat at last and never left on purpose, for as long as an evening lasts. */
+/**
+ * The table this phone sat at last and never left on purpose, for as long as an evening lasts. `left`: or did, for
+ * the home page to offer (回大厅 is sometimes a slip: Steve, 2026-12-24).
+ */
 const EVENING_MS = 5 * 3600_000;
-export function lastRoom(now = Date.now()) {
-  const [code, at] = (read(globalThis.localStorage, LAST) ?? "").split(" ");
-  return now - Number(at) < EVENING_MS ? code : "";
+export function lastRoom(now = Date.now(), left = false) {
+  const [code, at, gone] = (read(globalThis.localStorage, LAST) ?? "").split(" ");
+  return now - Number(at) < EVENING_MS && (left || !gone) ? code : "";
 }
-export const saveLastRoom = (code: string | null) => write(globalThis.localStorage, LAST, code && `${code} ${Date.now()}`);
+export const saveLastRoom = (code: string | null, left = false) => write(globalThis.localStorage, LAST, code && `${code} ${Date.now()}${left ? " left" : ""}`);
 
 const SHOWN = "changle.screen.table";
 /**

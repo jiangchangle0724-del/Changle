@@ -31,7 +31,7 @@ SEE = """() => {
     const top = document.elementFromPoint(x, y);
     return !!top && (e === top || e.contains(top));
   };
-  const screens = { stage: '.heads-stage', replay: '.pi-replay', reveal: '.pi-reveal', pad: '.pi-own', wall: '.pi-haul', end: '.pi.is-final, .pi-over-title', shelf: '.pi-shelf', ready: '.pi-hand', judge: '.pi-judge', ask: '.pi-know', answer: '.pi-answer', write: '.pi-write', lobby: '.lobby', resume: '.game-resume' };
+  const screens = { board: '.pi-board', cover: '.pi-cover', worn: '.pi-worn', code: '.pi-code', stage: '.heads-stage', replay: '.pi-replay', reveal: '.pi-reveal', pad: '.pi-own', peek: '.pi-peek', sides: '.pi-camps', out: '.pi-outcome', wall: '.pi-haul', end: '.pi.is-final, .pi-over-title', shelf: '.pi-shelf', ready: '.pi-hand', judge: '.pi-judge', ask: '.pi-know', answer: '.pi-answer', write: '.pi-write', lobby: '.lobby', resume: '.game-resume' };
   return {
     path: location.pathname,
     wider: document.documentElement.scrollWidth - innerWidth,
@@ -97,6 +97,14 @@ def swipe(pg, r):
 
 def tap(pg, r, things):
     label, x, y, tag = r.choice(things)
+    # (a word under a sheet: it wants a finger that stays)
+    if label.startswith(("按住", "Hold to see")) and r.random() < 0.7:
+        c = pg.context.new_cdp_session(pg)
+        c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        time.sleep(r.choice([0.1, 0.4, 0.7]))
+        c.send("Input.dispatchTouchEvent", {"type": r.choice(["touchEnd", "touchEnd", "touchCancel"]), "touchPoints": []})
+        c.detach()
+        return f"hold {label}"
     pg.touchscreen.tap(x, y)
     twice = r.random() < 0.22
     if twice:
@@ -155,9 +163,24 @@ def one(browser, seed, seconds):
     pg = phone(browser, lang, people, w, h, tilt=r.random() < 0.75)
 
     def enter():
-        pg.goto(BASE + "g/post-it/play", wait_until="domcontentloaded")
+        # (some are the second phone of two, opened by the code on the first)
+        guest = r.random() < 0.15
+        pg.goto("about:blank")
+        pg.goto(BASE + "g/post-it/play" + ("#vs=people." + "".join(r.sample("0123456789ABCDEFGHIJ", 6)) if guest else ""), wait_until="domcontentloaded")
         pg.wait_for_selector(".pi, .heads-stage, .game-resume", timeout=20000)
         time.sleep(0.6)
+        # (most evenings go straight into one of the ways to play: the shelf has more to press than all the rest)
+        if r.random() < 0.8 and pg.locator(".pi-ways [role=radio]").count():
+            way = r.choice([0, 1, 1, 2, 2, 2])
+            pg.locator(".pi-ways [role=radio]").nth(way).click()
+            time.sleep(0.5)
+            if way == 2 and r.random() < 0.5:
+                pg.locator(".pi-ways-more").click()
+                pg.locator(".game-setup-body .seg button").last.click()
+                pg.locator(".game-setup-done button").click()
+                time.sleep(0.6)
+            pg.locator(".pi-start > .btn-primary").click()
+            time.sleep(0.5)
 
     enter()
     end = time.time() + seconds
@@ -171,7 +194,10 @@ def one(browser, seed, seconds):
             continue
         k, did = r.random(), ""
         try:
-            if k < 0.5 and s["things"]:
+            if s["where"] == "peek" and r.random() < 0.6:
+                # (two words to look at before anything happens: it gets there in an evening)
+                did = tap(pg, r, [t for t in s["things"] if t[0].startswith(("按住", "Hold to see", "看好了", "Got it"))])
+            elif k < 0.5 and s["things"]:
                 did = tap(pg, r, s["things"])
             elif k < 0.62:
                 did = f"key {(key := r.choice(['ArrowDown', 'ArrowUp', ' ', 'Escape', 'Enter', 'Tab', 'ArrowLeft', 'ArrowRight']))}"
@@ -218,6 +244,7 @@ def table(browser, seed, seconds):
     host = phone(browser)
     host.goto(BASE, wait_until="domcontentloaded")
     host.locator(".dock-join").click()
+    host.locator(".way.is-own").click()
     host.evaluate("(n) => localStorage.setItem('lazysusan.name', n)", NAMES[0])
     time.sleep(0.5)
     host.locator(".join-open").click()

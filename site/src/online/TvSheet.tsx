@@ -8,6 +8,7 @@ import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { CodeBoxes } from "./CodeBoxes";
 import { showOn } from "./config";
+import { useBeTv } from "./beTv";
 import { howToMirror } from "./mirror";
 import { useRoom } from "./RoomContext";
 import { readScan } from "./scan";
@@ -170,12 +171,15 @@ export function TvSheet({ open, onClose }: { open: boolean; onClose: () => void 
   const { room, me, isHost, act } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
+  const beTv = useBeTv();
   if (!room) return null;
   const mine = room.seats.find((s) => s.id === me);
   const phones = isHost ? room.seats : mine ? [mine] : [];
   const pick = (s: SeatView) => {
     sfx.tap();
     haptic(10);
+    // (the DJ booth's big screen is its speaker, a page of its own: this phone goes straight there)
+    if (s.id === me && !s.watch && room.game?.id === "dj") return beTv();
     act(s.id === me ? { a: "watch", on: !s.watch } : { a: "watch", pid: s.id, on: !s.watch });
   };
   return (
@@ -186,8 +190,16 @@ export function TvSheet({ open, onClose }: { open: boolean; onClose: () => void 
         <section className={`cast-way ${room.seats.some((s) => s.watch) ? "is-on" : ""}`}>
           <MonitorSmartphone aria-hidden="true" />
           <div>
-            <h3>{zh ? "电视不能上网？用一台手机投屏" : "No browser on the TV? Mirror a phone"}</h3>
-            <p>{zh ? "这台手机改成大屏画面，不参加游戏" : "That phone shows the big screen's view and sits the games out"}</p>
+            <h3>{zh ? "电视不能上网？拿一台手机或平板投上去" : "No browser on the TV? Put a phone or tablet on it"}</h3>
+            <p>
+              {isHost && room.seats.length > 1
+                ? zh
+                  ? "AirPlay 或 HDMI 线都行。点谁，谁的屏幕就当电视，不参加游戏"
+                  : "By AirPlay, casting or HDMI. Tap whose: that screen is the TV, and sits the games out"
+                : zh
+                  ? "AirPlay 或 HDMI 线都行。点一下，你的屏幕就当电视，不参加游戏"
+                  : "By AirPlay, casting or HDMI. Tap it, and your screen is the TV and sits the games out"}
+            </p>
             <ul className="cast-phones">
               {phones.map((s) => (
                 <li key={s.id}>

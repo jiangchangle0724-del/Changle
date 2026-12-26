@@ -7,6 +7,7 @@ import bcBlock from "./fixtures/geo/bc-block-minoru-gate-2026-12-03.json";
 import bcCivic from "./fixtures/geo/bc-civic-690-burrard-2026-12-03.json";
 import bcLocality from "./fixtures/geo/bc-locality-ross-drive-2026-12-03.json";
 import bcStreet from "./fixtures/geo/bc-street-grouse-2026-12-03.json";
+import bcUnit from "./fixtures/geo/bc-unit-harris-road-2026-12-25.json";
 import osmCity from "./fixtures/geo/osm-city-vancouver-2026-12-03.json";
 import osmNone from "./fixtures/geo/osm-none-2026-12-03.json";
 import osmTheatre from "./fixtures/geo/osm-theatre-centennial-2026-12-03.json";
@@ -76,7 +77,9 @@ describe("what each geocoder is asked", () => {
 });
 
 describe("what counts as an answer", () => {
-  it("the BC geocoder's: the building or its block, sure enough; not a town or a street's partial name", () => {
+  it("the BC geocoder's: the unit, the building or its block, sure enough; not a town or a street's partial name", () => {
+    // "200 12099 Harris Road", Pitt Meadows' library: the unit itself (turned down until 25 December 2026)
+    expect(readBc(bcUnit)).toEqual({ lat: 49.2217646, lon: -122.6901261 });
     expect(readBc(bcCivic)).toEqual({ lat: 49.2844923, lon: -123.1203305 });
     expect(readBc(bcBlock)).toEqual({ lat: 49.1636958, lon: -123.1420254 });
     // "3461 Ross Drive, …, British Columbia, V6T1W5, Canada" read as Canal Flats (score 52)

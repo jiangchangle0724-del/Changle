@@ -88,6 +88,23 @@ import m0084 from "../../migrations/0084_run_customs.sql";
 import m0085 from "../../migrations/0085_morning.sql";
 import m0086 from "../../migrations/0086_gives.sql";
 import m0087 from "../../migrations/0087_examples.sql";
+import m0088 from "../../migrations/0088_waits.sql";
+import m0089 from "../../migrations/0089_seats.sql";
+import m0090 from "../../migrations/0090_faults.sql";
+import m0091 from "../../migrations/0091_talks.sql";
+import m0092 from "../../migrations/0092_example_days.sql";
+import m0093 from "../../migrations/0093_written.sql";
+import m0094 from "../../migrations/0094_said_paid.sql";
+import m0095 from "../../migrations/0095_costs.sql";
+import m0096 from "../../migrations/0096_weekly.sql";
+import m0097 from "../../migrations/0097_days.sql";
+import m0098 from "../../migrations/0098_example_portions.sql";
+import m0099 from "../../migrations/0099_presents.sql";
+import m0100 from "../../migrations/0100_talk_pictures.sql";
+import m0101 from "../../migrations/0101_parties.sql";
+import m0102 from "../../migrations/0102_whose.sql";
+import m0103 from "../../migrations/0103_near.sql";
+import m0104 from "../../migrations/0104_example_sets.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -178,6 +195,23 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0085_morning", m0085],
   ["0086_gives", m0086],
   ["0087_examples", m0087],
+  ["0088_waits", m0088],
+  ["0089_seats", m0089],
+  ["0090_faults", m0090],
+  ["0091_talks", m0091],
+  ["0092_example_days", m0092],
+  ["0093_written", m0093],
+  ["0094_said_paid", m0094],
+  ["0095_costs", m0095],
+  ["0096_weekly", m0096],
+  ["0097_days", m0097],
+  ["0098_example_portions", m0098],
+  ["0099_presents", m0099],
+  ["0100_talk_pictures", m0100],
+  ["0101_parties", m0101],
+  ["0102_whose", m0102],
+  ["0103_near", m0103],
+  ["0104_example_sets", m0104],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";", a trigger whole, up to its END. (No ";" inside a string or a comment in these files.) */

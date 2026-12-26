@@ -25,6 +25,7 @@ import * as THREE from "three";
 import { COLOURS, cutOf, danceAt, DANCE_BEATS, danceRate, DANCES, FIG_DIR, figFile, IDLES, idleAt, lookOf, LOOKS, MADE, OUTFITS, outfitFor, readDance, stepsPerBeat, WALKS, type Look } from "../src/party/dj/dancer/dances";
 import { danceClip } from "../src/party/dj/dancer/her";
 import { asSelf, dressed, readFig, type Self } from "../src/party/dj/dancer/figure";
+import { softJoin } from "../src/party/dj/dancer/join";
 import { easeShoulders } from "../src/party/dj/dancer/limbs";
 import { Field, Solid } from "../src/party/dj/dancer/solid";
 import type { Maps } from "../src/party/dj/dancer/stuff";
@@ -204,6 +205,12 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       ok(Math.abs(60 / h.beat - d.bpm) < 0.5, `${d.id}: its own tempo is the planned one (${(60 / h.beat).toFixed(1)} bpm)`);
     }
     // played as the page plays it
+    const back = softJoin(dance, wear.file.rest);
+    if (!checkedDances.has(`${d.id} join`)) {
+      checkedDances.add(`${d.id} join`);
+      // (Dec 24: eased into its start in half a beat, a dance flicked her hands back to it, up to six metres a second)
+      ok(back.is < 3, `${d.id}: back round to its start her hands go as they dance (${back.is.toFixed(1)} m/s at most, ${back.was.toFixed(1)} in the file)`);
+    }
     easeShoulders(dance, wear.file.rest);
     const clip = danceClip(dance, hipsRest);
     ok(Math.abs(clip.duration - h.beats) < 1e-6, `${at} ${d.id}: a clip ${h.beats} beats long`);

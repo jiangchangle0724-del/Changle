@@ -37,7 +37,7 @@ async function handed(request: APIRequestContext, id: string, who = { name: "王
   return placed;
 }
 
-test("a shop's page wears its health permit and badges; the site's owner checks the permit, and its page and its card on home say so", async ({ browser, request }) => {
+test("a shop's page wears its health permit and badges; the site's owner checks the permit, and its page and its card in 商家 say so", async ({ browser, request }) => {
   const { id, slug, name } = await permitted(request);
   await handed(request, id);
 
@@ -75,7 +75,7 @@ test("a shop's page wears its health permit and badges; the site's owner checks 
   await expect(mark).toHaveText("卫生已核实");
   await mark.click();
   await expect(sheet.locator(".fact .hint")).toContainText("卫生许可已由温村好物核实");
-  await buyer.goto("/tuan/");
+  await buyer.goto("/tuan/shops");
   const card = buyer.locator(`a.store[href="/tuan/s/${slug}"]`);
   await expect(card.locator(".store-health")).toHaveText("卫生已核实");
   await expect(card.getByRole("img", { name: "2 枚勋章" })).toBeVisible();

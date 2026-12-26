@@ -7,6 +7,7 @@ import { afterTap, Tick } from "../lib/tick";
 import type { Mood } from "../online/table/Guest";
 import { whoAwards, type WhoTally } from "../shared/whodid";
 import { leadOf, Line, sayOf, Stock } from "./PromptCard";
+import { PromptSay } from "./PromptSay";
 import "./WhoCard.css";
 
 /*
@@ -79,7 +80,11 @@ export function WhoCover({ lang, how, title, bag = "on", figure, family = false,
             {name[zh ? "en" : "zh"]}
           </p>
         )}
-        {how && <p className="pd-how">{how}</p>}
+        {how && (
+          <p className="pd-how">
+            <PromptSay lang={lang}>{how}</PromptSay>
+          </p>
+        )}
       </div>
     </Stock>
   );

@@ -1,0 +1,107 @@
+/* how a line comes across (Words.tsx): on the screens and on the buttons that pick it */
+.words {
+  --edge: color-mix(in srgb, var(--night) 82%, transparent);
+  display: inline-block;
+  color: var(--color-text);
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow:
+    0 0.06em 0.12em var(--edge),
+    0 0 0.32em var(--edge);
+}
+.words > b {
+  display: inline-block;
+  font-weight: inherit;
+}
+.words .djx-toy {
+  display: inline-block;
+  width: 1.45em;
+  height: 1.45em;
+  margin: -0.25em 0.04em;
+  vertical-align: -0.3em;
+}
+/* (a light of its own in the letters: the shadow is drawn round them, not under) */
+.words:is(.is-fire, .is-rainbow) {
+  background: linear-gradient(180deg, var(--gel-lemon) 18%, var(--gel-tangerine) 52%, var(--gel-coral) 84%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 0.05em 0.02em var(--night)) drop-shadow(0 0 0.24em var(--gel-coral));
+}
+.words.is-rainbow {
+  background-image: linear-gradient(100deg, var(--gel-coral), var(--gel-amber), var(--gel-lime), var(--gel-cyan), var(--gel-violet), var(--gel-pink), var(--gel-coral));
+  background-size: 220% 100%;
+  filter: drop-shadow(0 0.05em 0.02em var(--night)) drop-shadow(0 0.05em 0.1em var(--night));
+}
+.words.is-flip {
+  rotate: 180deg;
+}
+.words.is-big {
+  color: var(--gel-lemon);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .words.is-fire {
+    animation: words-burn calc(var(--dur-enter) * 2.5) ease-in-out infinite alternate;
+  }
+  .words.is-rainbow {
+    animation: words-run 1.6s linear infinite;
+  }
+  .words.is-shake {
+    animation: words-shake calc(var(--dur-enter) * 0.6) linear infinite;
+  }
+  .words.is-wave > b {
+    animation: words-hop 0.62s cubic-bezier(0.3, 0, 0.4, 1) calc(var(--i) * var(--dur-enter) * 0.35) infinite alternate;
+  }
+  .words.is-spin > b {
+    animation: words-roll 1.5s linear calc(var(--i) * var(--dur-enter) * 0.45) infinite;
+  }
+  .words.is-big {
+    animation: words-throb 0.7s ease-in-out infinite alternate;
+  }
+}
+@keyframes words-burn {
+  from {
+    filter: drop-shadow(0 0.05em 0.02em var(--night)) drop-shadow(0 -0.04em 0.16em var(--gel-tangerine));
+    transform: skewX(-2deg);
+  }
+  to {
+    filter: drop-shadow(0 0.05em 0.02em var(--night)) drop-shadow(0 -0.14em 0.34em var(--gel-coral));
+    transform: skewX(3deg) scaleY(1.05);
+  }
+}
+@keyframes words-run {
+  to {
+    background-position: -220% 0;
+  }
+}
+@keyframes words-shake {
+  0% {
+    transform: translate(-0.05em, 0.03em) rotate(-1.2deg);
+  }
+  50% {
+    transform: translate(0.05em, -0.03em) rotate(1.2deg);
+  }
+  100% {
+    transform: translate(-0.03em, -0.04em) rotate(-0.6deg);
+  }
+}
+@keyframes words-hop {
+  from {
+    transform: translateY(0.08em) scale(1.06, 0.92);
+  }
+  to {
+    transform: translateY(-0.34em) scale(0.96, 1.06);
+  }
+}
+@keyframes words-roll {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes words-throb {
+  to {
+    transform: scale(1.07);
+  }
+}

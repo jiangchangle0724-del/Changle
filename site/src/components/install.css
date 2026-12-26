@@ -56,54 +56,9 @@
 .install-why {
   margin: 0;
   text-wrap: balance;
-  word-break: keep-all; /* (Chinese breaks after its commas and stops) */
+  word-break: keep-all; /* (Chinese breaks between its clauses: Clauses.tsx says where, for Safari, which finds no such place itself) */
   line-height: var(--leading);
 }
-.install-steps {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-.install-steps li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: var(--space-3);
-  font-weight: 700;
-  line-height: var(--leading);
-  word-break: keep-all; /* (a button's name stays in one piece) */
-  counter-increment: step;
-}
-.install-steps li::before {
-  content: counter(step);
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--color-raised);
-  font: 800 var(--text-md) / 1 var(--font-display);
-}
-/* a button as it looks there */
-.install-glyph {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  margin: -6px 2px;
-  border-radius: var(--r-small);
-  background: var(--color-text);
-  color: var(--color-bg);
-  vertical-align: middle;
-}
-.install-glyph svg {
-  width: 19px;
-  height: 19px;
-}
-
 /* a phone held sideways: the picture beside the words, and half as wide */
 @media (max-height: 480px) and (orientation: landscape) {
   .install {

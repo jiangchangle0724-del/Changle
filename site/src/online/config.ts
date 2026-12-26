@@ -14,8 +14,12 @@ export const dataUrl = (code: string) => `${ROOMS_URL.replace(/^ws/, "http")}/ro
 /** The DJ booth's Lyria stream for a table, asked for by one of its big screens (`sid`). */
 export const lyriaUrl = (code: string, sid: string) => `${ROOMS_URL.replace(/^http/, "ws")}/room/${code}/lyria?sid=${encodeURIComponent(sid)}`;
 
-/** `table`: who is there as they look, without their names (an older rooms server sends none). `screens`: big screens showing it. */
-export type RoomInfo = { exists: boolean; seated: number; online: number; host: string; game: string | null; full: boolean; screens?: number; table?: { c: number; h?: Hat; on: boolean; host?: boolean }[] };
+/**
+ * `table`: who is there as they look, without their names (an older rooms server sends none). `screens`: big screens showing it.
+ * `out`: everybody is in a game with a page of its own (到此一游, 藏在人群里, 抓紧了, 一起跳), where nobody's line to the table is
+ * open: how long since anything happened here (ms).
+ */
+export type RoomInfo = { exists: boolean; seated: number; online: number; host: string; game: string | null; full: boolean; screens?: number; out?: number; table?: { c: number; h?: Hat; on: boolean; host?: boolean }[] };
 
 export async function fetchInfo(code: string, signal?: AbortSignal): Promise<RoomInfo> {
   const res = await fetch(infoUrl(code), { signal, cache: "no-store" });

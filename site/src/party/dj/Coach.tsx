@@ -5,11 +5,27 @@ import { Choreo } from "../tune/moves";
 import { Performer } from "../tune/performer";
 import { Coach3D } from "./Coach3D";
 import { Dancer3D } from "./Dancer3D";
+import { DancerFilm } from "./DancerFilm";
+import { DancerLoop } from "./DancerLoop";
+import { FILMS } from "./film/films";
 import { anyGl, glOf } from "./robot3d";
 import type { Look } from "./dancer/dances";
 
+/** Whether her films are to be played here (a page of the developer's own can ask for the figure drawn on the page: `__djFilms = false`). */
+const filmsHere = () => FILMS.length > 0 && !(import.meta.env.DEV && (window as unknown as { __djFilms?: boolean }).__djFilms === false);
+
 /** The performer's drawing box (party/tune/stage.tsx): the body fills it, arms and hair reach outside. */
 const VIEWBOX = "44 10 112 286";
+
+/**
+ * Her film tried again here after it stopped, each time a while later: soon when it was the line, or the picture program
+ * (an iPad lets go of it while another app is in front), later when the TV was too slow for it, or had no program for it.
+ * The first kind goes on being tried all night; the others twice.
+ */
+const AGAIN_MS = { failed: [1500, 5000, 15_000, 30_000], slow: [120_000, 600_000], none: [20_000, 300_000] } as const;
+/** She's away this long, and her small picture stands in (DancerLoop); while the page has just opened, longer. */
+const AWAY_MS = 2500;
+const FIRST_MS = 9000;
 
 type Clock = { beat: () => number; energy: () => number; bpm: () => number };
 
@@ -17,14 +33,77 @@ type Clock = { beat: () => number; energy: () => number; bpm: () => number };
  * The dancer on the big screen, beside the floor all night (Steve on Nov 14: "她更像一个在酒吧跳舞的
  * 角色来烘托气氛的"; till then she was 跟着跳's coach, with the move's name and how to do it, all taken
  * out the same day: "把我打红色的x的框和文字都删了，仅保留人物"): only her, no card and no words,
- * dancing on the speaker's own beat. The dancer in 3D (Dancer3D: since Nov 18 the design Steve chose,
- * dancing real dancers' motion capture); the robot (coach/robot.ts) where she can't be shown; Name That
- * Tune's performer, drawn, where no 3D can. `over` the song's video when it fills the TV (Nov 14:
- * "要一直在那里不能消失"). `look`: what she wears and dances to the music now (dancer/dances.ts); `roam`:
+ * dancing on the speaker's own beat. Her film (Dec 24, DancerFilm); where it can't be played, or till it's back, a small
+ * animated picture of it (Dec 25, DancerLoop), never an older figure: Steve on Dec 25, with a photo of an iPad that had
+ * gone back to the drawn one for good: "为什么老的模特又出来了？" (The older ones, for the developer's checks: OldCoach.)
+ * `over` the song's video when it fills the TV (Nov 14: "要一直在那里不能消失"). `look`: what she wears and dances to the music now (dancer/dances.ts); `roam`:
  * she may walk the stage (no song's video in the middle, someone on the floor); `light`: an iPhone or
  * iPad as the speaker.
  */
-export function Coach({ clock, mood, look, outfit = "club", roam = false, light = false, over }: { clock: Clock; mood: Mood; look: Look; outfit?: string; roam?: boolean; light?: boolean; over: boolean }) {
+type Props = { clock: Clock; mood: Mood; look: Look; outfit?: string; roam?: boolean; light?: boolean; over: boolean };
+
+export function Coach(p: Props) {
+  const [films] = useState(filmsHere);
+  return films ? <Her {...p} /> : <OldCoach {...p} />;
+}
+
+function Her({ clock, look, outfit = "club", light = false, over }: Props) {
+  // which try of the film is on (0: none just now)
+  const [film, setFilm] = useState(1);
+  const [on, setOn] = useState(false);
+  const [away, setAway] = useState(false);
+  const tries = useRef({ n: 1, failed: 0, slow: 0, none: 0 });
+  const wait = useRef(0);
+  const lookNow = useRef(look);
+  lookNow.current = look;
+  const [getLook] = useState(() => () => lookNow.current);
+  const outfitNow = useRef(outfit);
+  outfitNow.current = outfit;
+  const [getOutfit] = useState(() => () => outfitNow.current);
+  const stopped = (why: "slow" | "none" | "failed") => {
+    setOn(false);
+    setFilm(0);
+    const t = tries.current;
+    // (no picture program here at all: her small picture at once)
+    if (why === "none") setAway(true);
+    const waits = AGAIN_MS[why];
+    const ms = why === "failed" ? waits[Math.min(t.failed, waits.length - 1)] : waits[t[why]];
+    t[why] += 1;
+    if (ms === undefined) return;
+    const again = () => {
+      // (not while another app or tab is in front: it'd be let go of again)
+      if (document.visibilityState !== "visible") wait.current = window.setTimeout(again, 1000);
+      else setFilm((t.n += 1));
+    };
+    window.clearTimeout(wait.current);
+    wait.current = window.setTimeout(again, ms);
+  };
+  useEffect(() => () => window.clearTimeout(wait.current), []);
+  // (a good while on the stage: what went wrong before doesn't count any more)
+  useEffect(() => {
+    if (!on) return;
+    const t = window.setTimeout(() => (tries.current.failed = 0), 60_000);
+    return () => window.clearTimeout(t);
+  }, [on]);
+  const between = !film;
+  useEffect(() => {
+    if (on) return setAway(false);
+    const t = window.setTimeout(() => setAway(true), between ? AWAY_MS : FIRST_MS);
+    return () => window.clearTimeout(t);
+  }, [on, between]);
+  return (
+    // (only a picture: nothing in it to read)
+    <div className={`dj-coach ${over ? "is-over" : ""}`} aria-hidden="true">
+      <div className="dj-coach-stage">
+        {away && !on && <DancerLoop look={look} />}
+        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} light={light} onReady={() => setOn(true)} onFail={stopped} />}
+      </div>
+    </div>
+  );
+}
+
+/** What was here before her films, in the order it came: the figure drawn on the page in 3D, the robot, the drawn one. (Only for the checks: `__djFilms = false`.) */
+function OldCoach({ clock, mood, look, outfit = "club", roam = false, light = false, over }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   // the dancer in 3D once she's loaded; the robot where she can't be (her files didn't come, her
   // frames too slow); the drawn one till then, and on a screen without WebGL
@@ -90,7 +169,7 @@ export function Coach({ clock, mood, look, outfit = "club", roam = false, light 
     // (only a picture: nothing in it to read)
     <div className={`dj-coach ${over ? "is-over" : ""}`} aria-hidden="true">
       <div className="dj-coach-stage">
-        <svg className={`dj-coach-svg ${three === "on" || three === "robot-on" || (three === "try" && waiting) ? "is-off" : ""}`} viewBox={VIEWBOX} ref={svg} aria-hidden="true" />
+        <svg className={`dj-coach-svg ${threeOn.current || (three === "try" && waiting) ? "is-off" : ""}`} viewBox={VIEWBOX} ref={svg} aria-hidden="true" />
         {(three === "try" || three === "on") && <Dancer3D clock={clock} mood={getMood} look={getLook} outfit={getOutfit} roam={getRoam} light={light} onReady={() => setThree("on")} onFail={() => setThree("robot")} />}
         {(three === "robot" || three === "robot-on") && <Coach3D clock={clock} mood={getMood} onReady={() => setThree("robot-on")} onFail={() => setThree("off")} />}
       </div>

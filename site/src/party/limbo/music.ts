@@ -164,6 +164,34 @@ export function barDrops(notches = 1) {
   }
 }
 
+/** The bar going up for whoever's own is higher (ease.ts): the ratchet the other way, and a small bright note as it settles. */
+export function barRises() {
+  const b = bus();
+  if (!b) return;
+  for (let i = 0; i < 6; i++) burst(b, { at: i * 0.08, dur: 0.004, decay: 0.03, type: "bandpass", f: 1500 + i * 280, q: 3, peak: 0.14, wet: 0.15 });
+  tone(b, { at: 0.52, f: 784, type: "triangle", peak: 0.08, attack: 0.004, decay: 0.12, wet: 0.3 });
+  tone(b, { at: 0.6, f: 1175, type: "triangle", peak: 0.07, attack: 0.004, decay: 0.2, wet: 0.35 });
+}
+
+/** Walking under it (走过去), the `n`th step: the foot, and a note for it, do mi so do, so everybody hears how far they are with their eyes on something else. */
+const STEP_NOTES = [0, 4, 7, 12, 16, 19];
+export function footstep(n: number) {
+  const b = bus();
+  if (!b) return;
+  const f = 523.25 * 2 ** (STEP_NOTES[Math.min(n, STEP_NOTES.length) - 1] / 12);
+  tom(b, { peak: 0.55, pitch: 0.75 });
+  tone(b, { f, type: "triangle", peak: 0.3, attack: 0.003, decay: 0.34, wet: 0.3 });
+  tone(b, { f: f * 2, peak: 0.1, attack: 0.003, decay: 0.16, wet: 0.3 });
+}
+/** Up into the bar half way under it: a pole that rings, and rattles on its pegs. */
+export function clank() {
+  const b = bus();
+  if (!b) return;
+  burst(b, { dur: 0.004, decay: 0.05, type: "bandpass", f: 2300, q: 1.6, peak: 0.4, wet: 0.2 });
+  for (const [f, peak, decay] of [[587, 0.2, 0.5], [1571, 0.16, 0.7], [2946, 0.1, 0.5], [4480, 0.05, 0.3]] as const) tone(b, { f, peak, attack: 0.001, decay, wet: 0.3 });
+  for (let i = 1; i < 6; i++) burst(b, { at: i * 0.12 * (1 - i * 0.04), dur: 0.003, decay: 0.03, type: "bandpass", f: 1900, q: 3, peak: 0.2 / i, wet: 0.2 });
+}
+
 /** Through a deep bar: the crowd, bigger the deeper it was (nothing for the first two). */
 export function crowdFor(level: number) {
   if (level < 2) return;

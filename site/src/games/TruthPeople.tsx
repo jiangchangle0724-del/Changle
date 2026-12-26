@@ -83,7 +83,7 @@ export function TruthPeople({
               autoComplete="off"
               disabled={full}
               aria-label={zh ? "新来的人叫什么" : "Name of someone new"}
-              placeholder={full ? (zh ? `最多 ${MOST} 个人` : `${MOST} is the most`) : zh ? "又来了谁？" : "Who just came?"}
+              placeholder={full ? (zh ? `最多 ${MOST} 个人` : `${MOST} people at most`) : zh ? "又来了谁？" : "Who just came?"}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
@@ -146,7 +146,7 @@ export function TruthPeople({
         </ul>
 
         <div className="people-seats">
-          <p className="own-lead">{zh ? "手机放桌子中间，让小人坐到每个人真实的位置，瓶子就真的指着那个人。" : "Phone in the middle of the table? Seat everyone where they really are, and the bottle points at the person."}</p>
+          <p className="own-lead">{zh ? "手机放桌子中间，让小人坐到每个人真实的位置，瓶子就真的指着那个人。" : "Put the phone in the middle of the table and everyone in their real seat. Then the bottle points at the real person."}</p>
           <Button
             tone="quiet"
             block

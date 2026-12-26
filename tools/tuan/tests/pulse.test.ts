@@ -57,8 +57,8 @@ describe("a shop's pulse", () => {
     expect(pulseSince(vancouverTime("2027-01-05", 1))).toBe(vancouverTime("2026-12-07", 0));
   });
 
-  it(`lists goods running low, sold out first, then the fewest steps left, ${PULSE_LOW} at most`, () => {
-    const good = (name: string, stock: number, sold: number, more: Partial<StockedGood> = {}): StockedGood => ({ name, variant: "", unit: "each", stock, sold, least: 1000, step: 1000, ...more });
+  it(`lists goods running low, sold out first (the most waited for before the others), then the fewest steps left, ${PULSE_LOW} at most`, () => {
+    const good = (name: string, stock: number, sold: number, more: Partial<StockedGood> = {}): StockedGood => ({ id: name, offerId: "shelf", waiting: 0, name, variant: "", unit: "each", stock, sold, least: 1000, step: 1000, ...more });
     expect(
       lowOf([
         good("三块", 10_000, 7000),
@@ -69,14 +69,16 @@ describe("a shop's pulse", () => {
         // (less left than an order takes: sold out)
         good("半磅", 5000, 4500, { unit: "lb", step: 500, least: 1000 }),
         good("项链", 3000, 2000, { variant: "45cm" }),
-      ]),
+      ]).map(({ id: _id, offerId: _offerId, ...one }) => one),
     ).toEqual([
-      { name: "卖完", unit: "each", left: 0, out: true },
-      { name: "半磅", unit: "lb", left: 500, out: true },
-      { name: "项链 · 45cm", unit: "each", left: 1000, out: false },
-      { name: "三块", unit: "each", left: 3000, out: false },
-      { name: "羊肉", unit: "lb", left: 1500, out: false },
+      { name: "卖完", unit: "each", left: 0, out: true, waiting: 0 },
+      { name: "半磅", unit: "lb", left: 500, out: true, waiting: 0 },
+      { name: "项链 · 45cm", unit: "each", left: 1000, out: false, waiting: 0 },
+      { name: "三块", unit: "each", left: 3000, out: false, waiting: 0 },
+      { name: "羊肉", unit: "lb", left: 1500, out: false, waiting: 0 },
     ]);
+    // (到货告诉我: one people wait for comes before the others that are out)
+    expect(lowOf([good("快没了", 5000, 4000, { waiting: 9 }), good("卖完", 5000, 5000), good("一个人等", 5000, 5000, { waiting: 1 }), good("三个人等", 5000, 5000, { waiting: 3 })]).map((one) => `${one.offerId}/${one.id} ${one.waiting}`)).toEqual(["shelf/三个人等 3", "shelf/一个人等 1", "shelf/卖完 0", "shelf/快没了 9"]);
     expect(lowOf(Array.from({ length: 8 }, (_, n) => good(`g${n}`, 1000, 1000)))).toHaveLength(PULSE_LOW);
   });
 });

@@ -63,9 +63,9 @@ test("back from the merchants' side, a page is where it was left, with its first
   await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
   await watch(page);
-  await page.goto("/tuan/");
-  await expect.poll(() => has(page), { timeout: 30_000 }).toMatch(/\bb\w{8}[.\w]*\.home\b/);
-  // the way over to the merchants' side, far down on home
+  await page.goto("/tuan/shops");
+  await expect.poll(() => has(page), { timeout: 30_000 }).toMatch(/\bb\w{8}[.\w]*\.shops\b/);
+  // the way over to the merchants' side, far down on 商家
   const over = page.locator('a[href="/tuan/my"]').last();
   await still(page);
   await over.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -77,7 +77,7 @@ test("back from the merchants' side, a page is where it was left, with its first
   await expect(page.locator(".wb-name")).toBeVisible();
 
   await page.goBack();
-  await expect(page).toHaveURL("/tuan/");
+  await expect(page).toHaveURL("/tuan/shops");
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y - 3);
   expect(Math.abs((await last(page)).y - y)).toBeLessThanOrEqual(2);
 
@@ -88,7 +88,7 @@ test("back from the merchants' side, a page is where it was left, with its first
   expect(await page.evaluate(() => scrollY)).toBeLessThan(263);
   // …but opened anew, it starts at its top
   await page.goto("/tuan/me");
-  await page.goto("/tuan/");
+  await page.goto("/tuan/shops");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });

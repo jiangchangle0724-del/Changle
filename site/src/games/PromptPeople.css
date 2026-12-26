@@ -111,6 +111,14 @@
 .pd-one.is-star .pd-one-face {
   scale: 1.14;
 }
+/* 替罪羊: the light jumps from one to the next */
+.pd-people.is-drawing .pd-one.is-back {
+  opacity: 0.42;
+}
+.pd-people.is-drawing .pd-one,
+.pd-people.is-drawing .pd-one-face {
+  transition-duration: calc(var(--dur-exit) / 2);
+}
 /* 全家版's little act: they're on stage, in the light */
 .pd-one.is-stage .pd-one-face {
   translate: 0 -6px;

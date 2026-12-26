@@ -77,7 +77,7 @@ test.describe("a swipe has a picture of where it goes", () => {
     await storeOf(request, slug);
     const page = await phone(browser);
     const restores = () => page.evaluate(() => history.scrollRestoration);
-    await page.goto("/tuan/");
+    await page.goto("/tuan/shops");
     await expect(page.locator("html")).not.toHaveAttribute("data-flip");
     expect(await restores()).toBe("auto");
     // (what the browser finds as a popstate ends, before it would scroll: this one is heard after the app's own)
@@ -92,7 +92,7 @@ test.describe("a swipe has a picture of where it goes", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-flip");
     expect(await restores()).toBe("auto");
     await page.evaluate(() => history.back());
-    await expect(page).toHaveURL("/tuan/");
+    await expect(page).toHaveURL("/tuan/shops");
     await expect(page.locator("html")).not.toHaveAttribute("data-flip");
     // (it's the page, not the browser, that put it back where it was when the card was tapped)
     await expect(page.locator("html")).toHaveAttribute("data-restores", "manual");

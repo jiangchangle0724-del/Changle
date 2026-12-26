@@ -24,6 +24,8 @@
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
  *   hand.fps(ms)       pictures a second over this long
  *   hand.calm(ms)      once the page draws ten of them or more (it has loaded, and has time for a finger), or after this long
+ *   hand.slow(n)       from here on this page's own clock runs so many times slower (left out: as slow as the Mac): for
+ *                      a game that gives ten seconds to answer, when the finger on a slow Mac takes longer than that
  *   hand.errors()      every error the page has had since it opened
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
@@ -59,6 +61,8 @@ const say = (...a) => {
 
 /** First thing on every page of the runner's own copy: it keeps every error, and listens to what goes to the loudspeaker. */
 const ear = () => {
+  // (a page that is to think it was opened from the home screen: hand.open(path, { store: { "touch.app": "1" } }))
+  if (localStorage.getItem("touch.app")) Object.defineProperty(navigator, "standalone", { value: true });
   const said = (window.touchErrors = []);
   const keep = (x) => said.length < 20 && said.push(String(x?.stack ?? x).slice(0, 400));
   addEventListener("error", (e) => (e.error || e.message) && keep(e.error ?? e.message));
@@ -80,6 +84,16 @@ const ear = () => {
           return Math.sqrt(d.reduce((x, y) => x + y * y, 0) / d.length);
         }),
       ),
+    /** the loudest of the last 0.7 s: a page that looks once a picture misses nothing, however few pictures a slow Mac draws */
+    lately: () => {
+      let most = 0;
+      for (const { b } of ears) {
+        const d = new Float32Array(b.fftSize);
+        b.getFloatTimeDomainData(d);
+        for (const x of d) most = Math.max(most, Math.abs(x));
+      }
+      return most;
+    },
     states: () => ears.map(({ c }) => c.state),
   };
   const connect = AudioNode.prototype.connect;
@@ -87,11 +101,13 @@ const ear = () => {
     if (to instanceof AudioDestinationNode && !(to.context instanceof OfflineAudioContext)) {
       let e = ears.find((x) => x.c === to.context);
       if (!e) {
-        e = { c: to.context, a: to.context.createAnalyser() };
+        e = { c: to.context, a: to.context.createAnalyser(), b: to.context.createAnalyser() };
         e.a.fftSize = 2048;
+        e.b.fftSize = 32768;
         ears.push(e);
       }
       connect.call(this, e.a);
+      connect.call(this, e.b);
     }
     return connect.call(this, to, ...rest);
   };
@@ -396,7 +412,8 @@ try {
       },
       seen: (css, ms) => hand.until(`!!document.querySelector(${JSON.stringify(css)})`, ms),
       async until(code, ms = 10000) {
-        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
+        // (three looks at least: a slow Mac may need all that time for one answer)
+        for (let k = 0, end = Date.now() + ms * PATIENCE; k < 3 || Date.now() < end; k++, await wait(120)) if (await phone.js(code).catch(() => false)) return true;
         return false;
       },
       async fps(ms = 1500) {
@@ -406,7 +423,8 @@ try {
       },
       async calm(ms = 12000) {
         let fps = 0;
-        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; ) if ((fps = await hand.fps(700)) >= 10) return true;
+        // (a page that says nothing for half a minute is as busy as can be, and that's no reason to give up)
+        for (let k = 0, end = Date.now() + ms * PATIENCE; k < 3 || Date.now() < end; k++) if ((fps = await hand.fps(700).catch(() => 0)) >= 10) return true;
         say("still busy:", fps, "pictures a second");
         return false;
       },
@@ -415,6 +433,7 @@ try {
         for (const end = Date.now() + ms; Date.now() < end; await wait(60)) most = Math.max(most, await phone.js("window.touchHeard ? touchHeard.now() : 0"));
         return Math.round(most * 1000) / 1000;
       },
+      slow: (n = MAC ? PATIENCE : 2) => phone.js(`window.touchSlow?.(${n})`),
       errors: () => phone.js("window.touchErrors ?? ['the page never loaded']"),
     };
     try {

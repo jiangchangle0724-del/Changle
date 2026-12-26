@@ -5,6 +5,8 @@
 #   ios-split       Safari on Apple's iPhone simulator, on a Mac with a graphics chip: minutes, once GitHub has one free
 #                   (nights go best; "not acquired by Runner": put the label on again).
 #   ios-split-intel The same on an Intel Mac: there at once, but it draws a page in minutes, and one gave out after 49.
+#   ios-split-dock  Only the two buttons at the foot of a long 结清, after the keyboard: in Safari, and opened from the
+#                   home screen (dock.mjs).
 # The run's summary says where every field and button was and whether the finger reached it; its artifact has a picture
 # of every step and what the pages said (`gh run download`). Free on a public repository. Nothing here blocks a merge.
 name: split phones
@@ -26,7 +28,7 @@ concurrency:
 jobs:
   # built on Linux, as Cloudflare does: a Mac's disk doesn't tell split/photos.ts from split/Photos.tsx
   build:
-    if: contains(fromJSON('["ios-split", "ios-split-intel", "android-split"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
+    if: contains(fromJSON('["ios-split", "ios-split-intel", "ios-split-dock", "android-split"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -80,6 +82,8 @@ jobs:
           name: split-phones-dist-${{ github.run_id }}
           path: site/dist/
       - run: bash tools/split/scripts/phones/iphone.sh split-phone
+        env:
+          WALK: ${{ github.event.label.name == 'ios-split-dock' && 'dock' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

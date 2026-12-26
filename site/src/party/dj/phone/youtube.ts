@@ -4,8 +4,9 @@
  * within the key's daily allowance).
  */
 import { ROOMS_URL } from "../../../online/config";
-import type { ListFrom, NamedSong } from "../../../shared/dj/playlists";
-import type { YtHit } from "../../../shared/dj/youtube";
+import { firstOf, namesSong, wordsOf, type ListFrom, type NamedSong } from "../../../shared/dj/playlists";
+import { tidy } from "./songs";
+import { isKaraoke, plainTitle, songOf, songQueries, type YtHit, type YtNo } from "../../../shared/dj/youtube";
 
 const base = () => ROOMS_URL.replace(/^ws/, "http");
 
@@ -20,13 +21,48 @@ export function karaoke(words: string): string {
   return `${w} ${/\p{Script=Han}/u.test(w) ? "KTV" : "karaoke"}`;
 }
 
-/** A video's title and channel, or null for a real missing video. Network failures reject. */
-export async function ytInfo(id: string): Promise<YtHit | null> {
+/** A video that can't play on the TV: why, and its name when YouTube says it (the same song may play from another). */
+export type YtNot = { no: YtNo; t: string; a: string; id?: string };
+/** It still plays on YouTube's own site or in its app (`SongReq.out`). */
+export const playsThere = (x: YtNot) => !!x.id && (x.no === "age" || x.no === "site");
+export const cant = (x: YtHit | YtNot): x is YtNot => "no" in x;
+
+/** A video's title and channel, or why it can't play on the TV. Network failures reject. */
+export async function ytInfo(id: string): Promise<YtHit | YtNot> {
   const r = await fetch(`${base()}/api/yt/info?id=${encodeURIComponent(id)}`);
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error("YouTube info unavailable");
-  const d = (await r.json()) as YtHit;
-  return d && d.id === id && d.t ? d : null;
+  if (!r.ok && r.status !== 404) throw new Error("YouTube info unavailable");
+  const d = (await r.json().catch(() => null)) as (Partial<YtHit> & { why?: YtNo }) | null;
+  if (r.ok && d && d.id === id && d.t) return d as YtHit;
+  return { no: d?.why ?? "gone", t: d?.t ?? "", a: d?.a ?? "", id };
+}
+
+/** Said to whoever pasted it. */
+export const NOT_HERE: Record<YtNo, { zh: string; en: string }> = {
+  age: { zh: "YouTube 只给登录的成年人看这个视频", en: "YouTube only shows this video to signed-in adults" },
+  country: { zh: "这个视频在加拿大看不了", en: "This video isn't available in Canada" },
+  site: { zh: "上传的人只让它在 YouTube 上放", en: "Its owner only lets it play on YouTube" },
+  gone: { zh: "这个视频没有了，或者是私人的。换一个链接试试", en: "This video is gone, or private. Try another link" },
+};
+/** The same, of a video whose song plays from another one in its place (`Pick.kept`), on the card of the one asked for. */
+export const IN_PLACE: Record<YtNo, { zh: string; en: string }> = {
+  age: { zh: "原视频限成年人看，换了能放的", en: "That video is for signed-in adults. This one plays here" },
+  country: { zh: "原视频加拿大看不了，换了能放的", en: "That video isn't available in Canada. This one is" },
+  site: { zh: "原视频不让在这里放，换了能放的", en: "That video only plays on YouTube. This one plays here" },
+  gone: { zh: "原视频没有了，换了能放的", en: "That video is gone. This one plays" },
+};
+/** What to look for instead: who sings it and the song, by the video's name (a song's name in quotes is the song). */
+export function sameSong(x: YtNot): string {
+  const [whole = "", short = whole] = songQueries(plainTitle(x.t), x.a);
+  const quoted = /["“](.{2,60}?)["”]/.exec(x.t)?.[1];
+  if (quoted) return `${tidy({ id: "", t: "-", a: x.a }).a} ${quoted}`.trim();
+  return short.length < whole.length ? short : whole;
+}
+
+/** Its name and who sings it, by the video's. */
+export function named(x: YtNot): NamedSong {
+  const quoted = /["“](.{2,60}?)["”]/.exec(x.t)?.[1];
+  const { t, a } = tidy({ id: "", t: quoted ? "-" : plainTitle(x.t), a: x.a });
+  return { t: quoted ?? t, a };
 }
 
 /**
@@ -34,12 +70,45 @@ export async function ytInfo(id: string): Promise<YtHit | null> {
  * key's searches for the day are used up; [] only for a successful, empty search.
  */
 export async function ytSearch(q: string): Promise<YtHit[] | "nokey" | "quota"> {
-  const r = await fetch(`${base()}/api/yt/search?q=${encodeURIComponent(q)}`);
+  const r = await ytFind(q);
+  return typeof r === "string" ? r : r.hits;
+}
+export type Found = { hits: YtHit[]; out: YtNot[] };
+
+/**
+ * A song's KTV version (KTV 模式, Steve on Dec 25: "这样搜索的每首歌都是ktv用的，如果没有搜到的话你要告诉用户没有找到ktv 版本只能原版"):
+ * one search, and of what it finds, a video that says it's made to be sung to and has this song's name on it, the singer's
+ * first. "none": YouTube always finds something, and none of it is that. One of the day's searches a song (the
+ * rooms server keeps the answer for the next who asks). `not`: the ones the big screen was refused already. Network
+ * failures reject.
+ */
+export async function ytKtv(t: string, a: string, not?: ReadonlySet<string>): Promise<YtHit | "none" | "nokey" | "quota"> {
+  const [r, { toSimplified }] = await Promise.all([ytFind(karaoke(wordsOf({ t, a }))), import("../../../data/t2s")]);
+  if (typeof r === "string") return r;
+  const its = r.hits.filter((h) => !not?.has(h.id) && isKaraoke(h) && namesSong(h.t, { t, a }, toSimplified));
+  return songOf(its, toSimplified(firstOf(a))) ?? "none";
+}
+/** The same, and `out`: the ones found that can't play on the TV, and why. `any`: the ones kept to YouTube's own site looked for too; `free`: only ones that play here, none left out for its words. */
+export async function ytFind(q: string, how?: "any" | "free"): Promise<Found | "nokey" | "quota"> {
+  const r = await fetch(`${base()}/api/yt/search?q=${encodeURIComponent(q)}${how ? `&${how}=1` : ""}`);
   if (!r.ok) throw new Error("YouTube search unavailable");
-  const d = (await r.json()) as { hits?: YtHit[]; nokey?: boolean; quota?: boolean };
+  const d = (await r.json()) as { hits?: YtHit[]; out?: { id?: string; t: string; a: string; why: YtNo }[]; nokey?: boolean; quota?: boolean };
   if (d.nokey) return "nokey";
   if (d.quota) return "quota";
-  return Array.isArray(d.hits) ? d.hits : [];
+  return { hits: Array.isArray(d.hits) ? d.hits : [], out: (Array.isArray(d.out) ? d.out : []).map((x) => ({ no: x.why, t: x.t, a: x.a, id: x.id })) };
+}
+
+/**
+ * One song's videos (`is`: a title that's it): the ones that play here; none of it among them, one more look with
+ * nothing left out (Dec 25: every song plays somehow, out.ts). That one costs another of the day's searches.
+ */
+export async function ytNamed(q: string, is: (title: string) => boolean): Promise<Found | "nokey" | "quota"> {
+  const r = await ytFind(q);
+  if (typeof r === "string" || r.hits.some((h) => is(h.t)) || r.out.some((x) => playsThere(x) && is(x.t))) return r;
+  const more = await ytFind(q, "any").catch(() => null);
+  if (!more || typeof more === "string") return r;
+  const had = new Set(r.hits.map((h) => h.id));
+  return { hits: [...r.hits, ...more.hits.filter((h) => !had.has(h.id))], out: [...more.out, ...r.out] };
 }
 
 /**

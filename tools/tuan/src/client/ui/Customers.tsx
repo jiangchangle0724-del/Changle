@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { Customer } from "../../api";
 import { BASE } from "../../base";
 import { tagsInUse, type CustomerNote } from "../../engine/customers";
+import { plainOf, useAlike } from "../alike";
 import { getMyCustomers } from "../api";
 import { dayText, t, type Key } from "../i18n";
 import { IconCheck, money, Sheet, Skeleton, useLang, useTitle } from "./common";
@@ -34,14 +35,12 @@ const ORDER_BY: Record<Sort, (a: Customer, b: Customer) => number> = {
 const hadText = (one: Customer): string =>
   [one.orders && t("custOrders", { n: one.orders }), one.visits && t("custVisits", { n: one.visits }), one.made && t("custMade", { n: one.made }), !timesOf(one) && t(one.coming ? "custSoon" : "custAsked"), one.spent > 0 && money(one.spent), t("custLatest", { when: dayText(one.last) })].filter(Boolean).join(" · ");
 
-/** What's typed, as a list is searched: case and width set aside, and a number by its digits. */
-const plain = (text: string): string => text.normalize("NFKC").toLowerCase().trim();
-
 export function Customers({ slug }: { slug: string }) {
   useLang();
   useTitle(t("custTitle"));
   const { page, setPage, trouble, load } = useMerchant(`/my/shops/${slug}/customers`, () => getMyCustomers(slug));
   const [typed, setTyped] = useState("");
+  const alike = useAlike(typed);
   const [sort, setSort] = useState<Sort>("last");
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [gifting, setGifting] = useState(false);
@@ -57,11 +56,12 @@ export function Customers({ slug }: { slug: string }) {
   }, [page, tag]);
 
   const shown = useMemo(() => {
-    const wanted = plain(typed);
+    // (a name, however it's written: 陈 finds 陳小姐; a number by its digits)
+    const wanted = plainOf(typed).trim();
     const digits = wanted.replace(/\D/g, "");
-    const found = (page?.customers ?? []).filter((one) => (!tag || one.tags.includes(tag)) && (!wanted || plain(one.name).includes(wanted) || plain(one.wechat).includes(wanted) || plain(one.note).includes(wanted) || (digits.length >= 3 && one.phone.includes(digits))));
+    const found = (page?.customers ?? []).filter((one) => (!tag || one.tags.includes(tag)) && (!wanted || [one.name, one.wechat, one.note].some((text) => plainOf(text).includes(wanted)) || (digits.length >= 3 && one.phone.includes(digits))));
     return [...found].sort(ORDER_BY[sort]);
-  }, [page, typed, sort, tag]);
+  }, [page, typed, sort, tag, alike]);
   const open = page?.customers.find((one) => one.key === editing) ?? null;
   /** A customer's note kept: on their row, and the shop's tags counted again. */
   const kept = (key: string, note: CustomerNote) =>
@@ -178,8 +178,10 @@ function CustomerRow({ customer: one, picked, onPick, onOpen }: { customer: Cust
           </span>
         </label>
       )}
-      <button type="button" class="customer-who" aria-label={t("custEdit", { name })} onClick={onOpen}>
+      <button type="button" class="customer-who" onClick={onOpen}>
         <strong>{name}</strong>
+        {/* (what a tap opens, for whoever hears it: the rest of the row is read out too) */}
+        <span class="hidden-words">{t("custEdit")}</span>
         <About note={{ tags: one.tags, note: "" }} />
         {(timesOf(one) > 1 || one.brought > 0 || one.coupons > 0) && (
           <span class="customer-tags">

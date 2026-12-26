@@ -1,7 +1,7 @@
 import { SlidersHorizontal, Trophy } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { FAMILY_ALL, isFamily, MILD, type Way } from "../../data/prompts";
-import { CatTiles, PromptsRecap, toggled } from "../../games/PromptCard";
+import { FAMILY_ALL, isFamily, isHot, MILD, type Way } from "../../data/prompts";
+import { CatTiles, hotSays, HotNote, PromptsRecap, toggled } from "../../games/PromptCard";
 import type { One } from "../../games/PromptPeople";
 import { Ways } from "../../games/Setup";
 import { WAY_TOY, wayName } from "../../games/WayTabs";
@@ -31,8 +31,8 @@ export function PromptsTop({ v, people, setup: [setup, setSetup], own, onWrite, 
   const line = (drink: T, custom: T, fold: T) => (family ? fold[lang] : pen.line(drink, custom));
   const says = [
     wayName(way, lang),
-    family ? (zh ? "全家版" : "Family") : packs.includes("spicy") ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy"),
-    packs.length < (family ? FAMILY_ALL : MILD).length && !packs.includes("spicy") && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
+    family ? (zh ? "全家版" : "Family") : hotSays(packs, lang) || (packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy")),
+    packs.length < (family ? FAMILY_ALL : MILD).length && !isHot(packs) && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
     way !== "who" && fingers > 0 && (zh ? `${family ? "" : "数 "}${fingers} 根手指` : `${fingers} fingers`),
   ]
     .filter(Boolean)
@@ -86,7 +86,7 @@ export function PromptsTop({ v, people, setup: [setup, setSetup], own, onWrite, 
           <section className="set-item">
             <h3 className="set-label">{way === "who" ? (zh ? "翻哪些题来挑" : "Cards to look through") : zh ? "抽哪些题" : "Which cards"}</h3>
             <CatTiles packs={packs} onToggle={(c) => g("packs", { packs: toggled(packs, c) })} own={own} onWrite={way === "who" ? undefined : onWrite} />
-            {packs.includes("spicy") && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
+            <HotNote packs={packs} />
             {family && <p className="set-note">{zh ? "全家版：不喝酒，也没有大人的题" : "The family edition: no drinks, nothing for adults only"}</p>}
           </section>
           {way !== "who" && children}

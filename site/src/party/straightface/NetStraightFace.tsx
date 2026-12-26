@@ -43,7 +43,7 @@ import { cue } from "./sounds";
 import { GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
 import { CAST, warmThings, warmVerdict } from "./things";
-import { useFromTheTop, useUpright } from "./upright";
+import { useFromTheTop } from "./fromTheTop";
 import type { Who } from "./who";
 import "../../games/GameShell.css";
 import "../../styles/party.css";
@@ -79,7 +79,6 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   const idx = t?.speakerId ? order.indexOf(t.speakerId) : -1;
   const penaltyWord = say(pen.isCustom ? S.penaltyWord : S.drinkWord);
 
-  useUpright();
   useEffect(() => warmThings(), []);
   const packs = v.setup.packs as Pack[] | null;
   useEffect(() => {

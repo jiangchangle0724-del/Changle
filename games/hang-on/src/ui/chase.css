@@ -29,14 +29,14 @@
 .res-side .who .ico, .chase-rows .who .ico { flex: none; width: 17px; height: 17px; color: var(--soft); }
 /* 没交上去的那一句是个键：点一下再交 */
 button.res-chase-note { display: block; width: 100%; min-height: 44px; border: 0; background: none; color: #ffb9ae; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.res-chase-note { margin: 7px 0 0; padding: 0 8px; font: 700 13px/1.4 var(--fb); text-align: center; text-shadow: 0 0 6px var(--line), 0 0 6px var(--line); }
+.res-chase-note { margin: -4px 0 -3px; padding: 0 8px; font: 700 13px/1.4 var(--fb); text-align: center; text-shadow: 0 0 6px var(--line), 0 0 6px var(--line); }
 
 /* 窄的手机：那一行已经是蓝的，「影子」两个字让给名字 */
 @container frame (orientation: landscape) and (max-width: 740px) { .res-side .tag.ghosty { display: none; } }
 
 /* 「回敬 小明」：名字长就省略 */
-.res-keys > .key .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container frame (max-width: 740px) { .res-keys > .key.big { padding-inline: 14px; } }
+.res-keys .key .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container frame (max-width: 740px) { .res-keys .key.big { padding-inline: 14px; } }
 
 /* 「谁追过」那张纸 */
 .chase-list { display: grid; gap: 11px; }

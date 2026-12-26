@@ -109,7 +109,7 @@ test("a cake, from what someone has in mind to their hands: asked with a picture
   // the shop's home says someone waits; its list has the card, and one button on it
   const shop = await phone(browser, { session: SESSION.leader });
   await shop.goto(`/tuan/my?shop=${slug}`);
-  await shop.locator(".book-door", { hasText: "定制单" }).click();
+  await shop.locator(".wb-row", { hasText: "定制单" }).click();
   await expect(shop).toHaveURL("/tuan/my/orders?of=made");
   const card = shop.locator(".wb-order", { hasText: "小林" });
   await expect(card).toContainText("8 寸");
@@ -317,14 +317,15 @@ test("a cake maker's first day (T108): every way to sell to get ready while they
   await page.getByRole("button", { name: "把定制的链接发出去" }).click();
   await expect(page.locator(".setup-step[data-next]")).toContainText("复制好了");
   expect(await copied(page)).toMatch(new RegExp(`/tuan/s/${slug}/custom$`));
-  await expect(page.locator(".book-door")).toContainText("还没有人问");
+  const door = page.locator(".wb-row", { hasText: "定制单" });
+  await expect(door).toContainText("还没有人问");
   await fits(page, "a cake shop's first day");
 
   // somebody asks while 今天 is open: it comes up by itself, and the toast leads to it
   await askFor(browser, slug, "小林", { net, picks: [/^8 寸/, /^草莓/] });
   await page.clock.fastForward(60_000);
   await expect(toast(page)).toContainText("定制那边有新消息");
-  await expect(page.locator(".book-door")).toContainText("1 个等你回");
+  await expect(door).toContainText("1 个等你回");
   await expect(page.locator(".tabbar-tab", { hasText: "订单" }).locator(".tabbar-badge")).toHaveText("1");
   await expect(page.locator(".setup-count")).toHaveText("做好 3/4");
   await toast(page).getByRole("button", { name: "去看看" }).click();

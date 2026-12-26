@@ -141,7 +141,7 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
                   <i>
                     <Sparkles aria-hidden="true" />
                   </i>
-                  {zh ? "放烟花" : "Fireworks"}
+                  {zh ? "庆祝一下" : "Celebrate"}
                 </button>
               )}
               {isHost && seat.id !== mine && (
@@ -164,7 +164,7 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
                     <i>
                       <Tv aria-hidden="true" />
                     </i>
-                    {zh ? "用来投屏" : "Use as TV"}
+                    {seat.watch ? (zh ? "变回玩家" : "Play again") : zh ? "当电视" : "Be the TV"}
                   </button>
                   <button type="button" className="who-act is-out" onClick={() => setSure(true)}>
                     <i>

@@ -144,6 +144,14 @@
 .board .who { font: 800 15.5px/1.25 var(--fd); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board .time { font: 800 16px/1.25 var(--fd); font-variant-numeric: tabular-nums; }
 .board .n { grid-column: 2 / 4; font: 500 12px/1.35 var(--fb); color: var(--soft); }
+/* 单人榜有头像（12-24） */
+.board ol.faces li { grid-template-columns: 30px 38px minmax(0, 1fr) auto; }
+.board .faces .face { grid-row: 1 / 3; width: 38px; height: 38px; }
+.board .faces .face canvas { display: block; margin: -3px; }
+.board .faces .n { grid-column: 3 / 5; }
+.board .faces li:first-child .rank { background: var(--sun); box-shadow: inset 0 0 0 2.5px var(--line); }
+.board li.me:first-child .rank { background: var(--paper); }
+.board .bnote.wide { grid-column: 1 / -1; margin: 0; }
 .bnote { margin: 4px 0; font-size: 13.5px; color: var(--soft); }
 @container frame (min-width: 600px) { .boards { grid-template-columns: 1fr 1fr; } }
 
@@ -160,9 +168,12 @@ a.row-tog { text-decoration: none; }
 
 /* ---------------------------------------------------------------- iPhone 上怎么全屏 */
 .full-help p { margin: 4px 0 12px; }
+.full-help h3 { margin: 16px 0 8px; font: 800 15px/1.3 var(--fd); color: var(--soft); }
+.full-help h3:first-child { margin-top: 2px; }
 .steps { list-style: none; counter-reset: n; margin: 0; padding: 0; display: grid; gap: 8px; }
 .steps li { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 12px; padding: 9px 14px 9px 10px; border-radius: 16px; background: var(--paper-2); font: 700 15.5px/1.45 var(--fb); }
 .steps .ico { width: 26px; height: 26px; justify-self: center; }
+.steps .key-name { white-space: nowrap; }
 
 /* 很矮的横屏（小手机的浏览器里只剩三百多高）：一张纸里要按的键不用往下滚就看得见 */
 @container frame (orientation: landscape) and (max-height: 350px) {

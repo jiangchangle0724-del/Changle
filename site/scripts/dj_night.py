@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from party_test import until, ok, fails, phone  # noqa: E402
 from dj_tube import FAKE_YT, deck  # noqa: E402
 
-BASE = "http://127.0.0.1:5173/"
+BASE = os.environ.get("BASE", "http://127.0.0.1:5173/")
 LANG = next((a for a in sys.argv[1:] if a in ("zh", "en")), "zh")
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dj-night"))
 os.makedirs(OUT, exist_ok=True)
@@ -97,8 +97,14 @@ def sit(browser, code, name):
     return g
 
 
+def no_picks(ben):
+    """(a phone's) no songs of the DJ's own choosing, the one it opened the night with neither"""
+    tell(ben, "autonext", on=False)
+    tell(ben, "next")
+
+
 def open_tv(tv):
-    """changle.ca/dj on it: the table's code"""
+    """changle.ca/dj on it: the table's code. (The night's on by itself, on a song of the DJ's, since Dec 25)"""
     tv.goto(BASE + "dj", wait_until="domcontentloaded")
     tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
     return re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)

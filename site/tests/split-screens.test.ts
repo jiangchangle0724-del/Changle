@@ -39,7 +39,7 @@ import { addExpense, addMember, addTransfer, editExpense, inAnyEntry, LEDGER_NAM
 import { asRateText, lastPaidIn, paidInOf, rateText, RECENT, settled, startingRate, todaysRate } from "../src/split/rates";
 import { SESSION_KEY } from "../src/split/net";
 import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/history";
-import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
+import { dayText, gathered, isStale, pictureOf, POSTER_URL, stepsPrint, type Made, type Picture } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
 import { ticketOf } from "../src/split/ticket";
@@ -55,9 +55,10 @@ import { CATEGORIES, isCategory } from "../src/split/categories";
 import { byKind, categoryOf, guessed } from "../src/split/kinds";
 import { bare as bareText, matches, sumOf } from "../src/split/search";
 import { fitWithin, megabytes, PHOTO_EDGE, QUOTA, receiptsLeft, TROUBLE_WORD, troubleOf, type PhotoTrouble } from "../src/split/photos";
-import { asDone, asItemsReply, asMine, asPushed, asReadReply, asReminded, asSince, asSnapshot } from "../src/split/shape";
+import { emailFor } from "../src/split/mailbook";
+import { asDone, asItemsReply, asMine, asPushed, asReadReply, asReminded, asSince, asSnapshot, asBook, asThanking, asThanks } from "../src/split/shape";
 import { holders, linesOf, progressOf, withPortion } from "../src/split/items";
-import { contactOf, dialOf, isEmail, isPhone, keepContact, mailHref, mailOf, markReminded, remindedAt, reminderText, smsHref } from "../src/split/remind";
+import { addressOf, contactOf, dialOf, isEmail, isPhone, keepContact, mailHref, mailOf, markReminded, remindedAt, reminderText, signedBy, smsHref, thanksOf, tidyEmail } from "../src/split/remind";
 import { newId, newKey, parseSaved } from "../src/split/store";
 import { hold, shown, type Held } from "../src/split/sync";
 import { listed } from "../src/split/syncing";
@@ -821,7 +822,7 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
   const broken = words.filter((k) => W[k].zh.includes("\n") || W[k].en.includes("\n"));
   const lopsided = broken.filter((k) => W[k].zh.split("\n").length !== W[k].en.split("\n").length);
   ok(broken.length > 0 && !lopsided.length, `a line broken in two is broken in both languages${lopsided.length ? ` (not ${lopsided.join(", ")})` : ""}`);
-  const dropped = broken.filter((k) => !new RegExp(`<Sentences text=\\{say\\(lang, "${k}"\\)|\\bbody=\\{say\\(lang, "${k}"\\)\\}`).test(all));
+  const dropped = broken.filter((k) => !new RegExp(`<Sentences text=\\{say\\(lang, "${k}"[,)]|\\bbody=\\{say\\(lang, "${k}"\\)\\}`).test(all));
   ok(!dropped.length, `and is shown by something that keeps the break: Sentences, or the empty state's words${dropped.length ? ` (not ${dropped.join(", ")})` : ""}`);
 }
 
@@ -829,7 +830,9 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
 {
   for (const p of code) {
     const src = bare(p);
-    const cjk = src.match(/[㐀-鿿]+/g) ?? [];
+    // (alike.ts knows how names are written and said, a table nobody reads; manualWords.ts is the manual's own words, held to
+    // both languages and to the buttons by split-manual.test.ts. Each comes to the phone only when it is needed)
+    const cjk = ["src/split/alike.ts", "src/split/manualWords.ts"].includes(p) ? [] : (src.match(/[㐀-鿿]+/g) ?? []);
     ok(!cjk.length, `${p}: nothing a player reads is written here, only in words.ts${cjk.length ? ` (found ${cjk.slice(0, 3).join(", ")})` : ""}`);
   }
   for (const p of source.filter((x) => x !== "src/split/words.ts")) {
@@ -840,6 +843,9 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
     const inline = src.match(/\bstyle=\{/g) ?? [];
     ok(!inline.length, `${p}: no styles written on an element`);
   }
+  // (the page may be scrolling in a box of its own, on an iPhone stuck where its keyboard had it: lib/ownScroll.ts)
+  const windows = code.filter((p) => /window\.scroll(To|By|Y)\b|\bscrollingElement\b|pageYOffset/.test(read(p)));
+  ok(!windows.length, `nobody moves the window or asks it how far down it is, but through lib/ownScroll.ts${windows.length ? ` (${windows.join(", ")})` : ""}`);
   for (const p of source.filter((x) => x.endsWith(".css"))) {
     const css = bare(p);
     // every length is a token, but for hairlines and rings (1 to 3px), the heights a phone's screen is asked about,
@@ -851,8 +857,8 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
     ok(!times.length, `${p}: timings come from tokens${times.length ? ` (found ${times.slice(0, 3).join(", ")})` : ""}`);
     const fonts = (rules.match(/font(-size)?\s*:[^;]+;/g) ?? []).filter((f) => !/var\(--text-/.test(f) && !/font\s*:\s*inherit/.test(f));
     ok(!fonts.length, `${p}: every font size is a step of the scale${fonts.length ? ` (found ${fonts.slice(0, 2).join(" ")})` : ""}`);
-    // (or one the file sets itself, from tokens: split.css's --tone, each person's colour)
-    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:[^;]*var\\(--`).test(rules));
+    // (or one 两清's own styles set, from tokens: split.css's --tone, each person's colour; or what an iPhone's screen is off by, lib/unstick.ts)
+    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:[^;]*var\\(--`).test(rules + bare("src/split/split.css")) && v !== "--screen-off");
     ok(!unknown.length, `${p}: every token it uses is one tokens.css defines${unknown.length ? ` (not ${unknown.join(", ")})` : ""}`);
     ok(/prefers-reduced-motion/.test(css), `${p}: says what happens with reduced motion`);
     const classes = [...new Set([...rules.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]))].filter((c) => !/^(split|is|ui)-|^(split|field|field-label)$/.test(c));
@@ -869,8 +875,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // for his ten expenses on a phone). Its card is the way in; the router and the app shell know its
   // pages; the build gives /split its own head and puts it in the sitemap; robots.txt keeps the API out.
   // The wish jar sends whoever wishes for such a thing to it (src/home/wish/have.ts).
-  // Nothing else in the site names it (its own check in a browser, scripts/split_check.ts, opens it by its address).
-  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/found.ts", "scripts/split_check.ts"]);
+  // Nothing else in the site names it (its own check in a browser, scripts/split_check.ts, and what takes the pictures of
+  // its manual, open it by its address).
+  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/found.ts", "scripts/split_check.ts", "scripts/split_manual_shots.ts"]);
   const elsewhere = [...walk("src"), ...walk("scripts"), "index.html"].filter((p) => /\.(tsx?|mjs|js|json|html|css)$/.test(p) && !p.startsWith("src/split/") && !mayNameIt.has(p));
   const naming = elsewhere.filter((p) => /["'`(]\/split(\/|["'`)])|kind:\s*["']split["']|split\/SplitApp/.test(read(p)));
   ok(!naming.length, `only its card, the router, the app shell, the wish jar and the build name /split (${elsewhere.length} other files looked at)${naming.length ? `: ${naming.join(", ")}` : ""}`);
@@ -885,8 +892,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   ok(/^\/split\/\* \/split 200$/m.test(read("public/_redirects")) && !read("public/_redirects").split("\n").some((l) => !l.startsWith("#") && l.includes("split.html")), "a ledger's own address is the 两清 page, the address kept");
   // a link that is sent names the ledger's world: each has its line, before the plain one's, and its picture, no heavier than a chat will show
   const lines = read("public/_redirects").split("\n").filter((l) => l.startsWith("/split/"));
-  eq([lines.at(-1), lines.slice(0, -1).sort()], ["/split/* /split 200", WORLDS.filter((w) => w !== "table").map((w) => `/split/:ledger/${w} /split-in/${w} 200`).sort()], "every world's link gets that world's page, and any other the plain one");
-  eq(WORLDS.filter((w) => !existsSync(`public/og/split/${w}.jpg`) || statSync(`public/og/split/${w}.jpg`).size > 300_000), [], "and every world has a picture for the chat, under 300 KB");
+  eq([lines.at(-1), lines.slice(0, -1).sort()], ["/split/* /split 200", ["/split/guide /split-in/guide 200", ...WORLDS.filter((w) => w !== "table").map((w) => `/split/:ledger/${w} /split-in/${w} 200`)].sort()], "every world's link gets that world's page, the manual its own, and any other the plain one");
+  eq([...WORLDS, "guide"].filter((w) => !existsSync(`public/og/split/${w}.jpg`) || statSync(`public/og/split/${w}.jpg`).size > 300_000), [], "and every world has a picture for the chat, under 300 KB, as the manual has");
+  ok(/^\/split\/guide\n {2}! X-Robots-Tag$/m.test(read("public/_headers")) && /^write\("split-in\/guide\.html", /m.test(build) && /const paths = \[\.\.\.listed, "\/split\/guide", /.test(build), "怎么用, the manual, has a page of its own that search engines may find");
   const sample = Object.entries(W).filter(([, w]) => /小样|first look|preview/i.test(`${w.zh} ${w.en}`)).map(([k]) => k);
   ok(!sample.length, `nothing a player reads calls it a first look any more${sample.length ? `: ${sample.join(", ")}` : ""}`);
 }
@@ -1166,6 +1174,32 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const pair = addExpense(startLedger("p", "两个人", "CAD", five.members.slice(0, 2)), { id: "x", at: 1, payer: "s", amount: 1000, note: "", split: { how: "equal", among: ["s", "w"] } });
   eq(pictureOf(pair, settlement(pair), "en", at).head, "One transfer and everyone is square", "one transfer");
 
+  // a table of many, by who is paid (Steve's Christmas, 2026-12-25: a row each was more than two screens for fourteen people)
+  const said = (x: Picture) => [...x.groups.map((g) => `${[g.before, g.who.name, g.after].filter(Boolean).join(" ")} ${g.total}: ${g.rows.map((r) => `${(g.pays ? r.to : r.from).name} ${r.amount}`).join("、")}`), ...x.alone.map((r) => `${r.from.name} > ${r.to.name} ${r.amount}`)];
+  eq(said(p), ["转给 小王 $108.50: Jason $77.50、小李 $31.00", "小李 > Steve $42.50", "小李 > 阿美 $4.00"], "whoever is paid by several, with all they get over who pays it; the others alone");
+  const table = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `客${i}` }));
+  const shared = (l: Ledger, id: string, payer: string, amount: number) => addExpense(l, { id, at: 1, payer, amount, note: id, split: { how: "equal", among: table.map((m) => m.id) } });
+  let big: Ledger = startLedger("big", "大桌", "CAD", table);
+  for (const [i, amount] of [36000, 9900, 9000, 8100].entries()) big = shared(big, `e${i}`, `p${i}`, amount);
+  const hub: Ledger = { ...big, hub: "p0" };
+  eq(said(pictureOf(hub, settlement(hub), "zh", at)), ["转给 客0 $350.00: 客4 $70.00、客5 $70.00、客6 $70.00、客7 $70.00、客8 $70.00", "客0 转给 $60.00: 客1 $29.00、客2 $20.00、客3 $11.00"], "都转给一个人: everyone to the one who collects, and what that one passes on");
+  eq(said(pictureOf(hub, settlement(hub), "en", at))[1].slice(0, 14), "客0 pays $60.00", "in English");
+  let [alike, kept, whole] = [0, 0, 0];
+  const dice = (() => { let n = 7; return () => (n = (n * 1103515245 + 12345) % 2147483648) / 2147483648; })();
+  for (let k = 0; k < 400; k++) {
+    let l = startLedger(`r${k}`, "随便", "CAD", table.slice(0, 3 + Math.floor(dice() * 7)));
+    const ids = l.members.map((m) => m.id);
+    for (let i = 0; i < 1 + dice() * 6; i++) l = addExpense(l, { id: `e${i}`, at: 1, payer: ids[Math.floor(dice() * ids.length)], amount: 100 + Math.floor(dice() * 30000), note: "", split: { how: "equal", among: ids } });
+    if (dice() < 0.3) l = { ...l, hub: ids[Math.floor(dice() * ids.length)] };
+    const { steps } = settlement(l);
+    const { groups, alone } = gathered(steps);
+    const line = (s: { from: string; to: string; amount: number }) => `${s.from}>${s.to}:${s.amount}`;
+    if ([...groups.flatMap((g) => g.steps), ...alone].map(line).sort().join() === steps.map(line).sort().join()) alike++;
+    if (groups.every((g) => g.steps.length > 1 && g.steps.every((s) => (g.pays ? s.from : s.to) === g.id))) kept++;
+    if (groups.every((g) => g.pays || steps.filter((s) => s.to === g.id).length === g.steps.length)) whole++;
+  }
+  eq([alike, kept, whole], [400, 400, 400], "four hundred tables: every transfer in one place, under the one it has in common with the rest, and over whoever is paid all that they get");
+
   // out of date: once who pays whom, or how much, is no longer what the picture says
   const made: Made = { at, print: stepsPrint(plan) };
   eq([isStale(made, plan), isStale(undefined, plan)], [false, false], "just made: up to date; never made: nothing to be out of date");
@@ -1337,6 +1371,13 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(sum.spentMost, { who: ["w"], amount: shares("w") }, `whose share came to the most (小王 ${shares("w")}, against 阿美 ${shares("m")} and Steve ${shares("s")})`);
   const pair = summaryOf({ ...start, entries: [{ ...tickets, payer: "w", split: { how: "equal", among: ["m", "w"] } }, { ...tickets, id: "e5", payer: "s", split: { how: "equal", among: ["w", "m"] } }] });
   eq([pair.paidMost, pair.spentMost], [{ who: ["s", "w"], amount: 6000 }, { who: ["w", "m"], amount: 6000 }], "two who came to the same: both, in the roster's order");
+  // fourteen share $1,239.90: odd cents make nobody the one who spent the most
+  const crowd = Array.from({ length: 14 }, (_, i) => ({ id: `c${i}`, name: `客${i}` }));
+  const all14 = { how: "equal" as const, among: crowd.map((m) => m.id) };
+  const big: Ledger = { ...start, members: crowd, entries: [{ ...tickets, payer: "c0", amount: 51660, split: all14 }, { ...tickets, id: "e6", payer: "c1", amount: 72330, split: all14, rot: 1 }] };
+  eq([summaryOf(big).spentMost!.who.length, summaryOf(big).spentMost!.about, summaryLines(big, undefined, "zh").at(-1), summaryLines(big, undefined, "en").at(-1)!.more], [14, true, { term: "花得最多", value: "一样多", more: "每人约 $88.57" }, "about $88.57 each"], "a cent apart is the same: 一样多, about so much each");
+  const dozen: Ledger = { ...big, entries: [...big.entries, { ...tickets, id: "e7", payer: "c0", amount: 12000, split: { how: "equal", among: crowd.slice(2).map((m) => m.id) } }] };
+  eq([summaryLines(dozen, undefined, "zh").at(-1), summaryLines(dozen, undefined, "en").at(-1)!.value], [{ term: "花得最多", value: "12 个人一样多", more: "每人约 $98.57" }, "12 people, the same"], "twelve of them: how many, not a dozen names");
   eq(summaryOf(start), { spent: 0, count: 0, refunds: 0, refunded: 0, tips: 0, tipped: 0, tax: 0, taxed: 0, paidMost: null, spentMost: null }, "nothing spent: nothing to say of anyone");
 }
 
@@ -1493,9 +1534,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const back = { kind: "transfer" as const, id: "t1", at: 5, from: "w", to: "s", amount: 2000 };
   const l: Ledger = { ...start, entries: [dinner, taxi, gone, back] };
   const [steve, wang, mei, jason] = peopleOf(l);
-  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
-  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
-  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
+  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, offset: 0, covers: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
+  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, offset: 0, covers: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
+  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, offset: 0, covers: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
   eq(peopleOf(l).map((p) => p.net), l.members.map((m) => balances(l)[m.id]), "where each stands is the ledger's own balance");
   eq(personLine(steve, "CAD", "zh"), "付了 $120.00 · 摊 $55.00 · 已收 $20.00", "Steve's line: paid, share, received");
   eq(personLine(wang, "CAD", "en"), "Paid $30.00 · Share $55.00 · Sent $20.00", "小王's, in English: what he sent instead");
@@ -1931,6 +1972,36 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(contactOf("Koto", null), { phone: "", email: "" }, "and a browser that keeps nothing: none");
 }
 
+// ---------- 29b. 大家的邮箱: whose is whose, and what a mail to whoever paid says ----------
+{
+  const at = (ledger: string, member: string, name: string, email: string) => ({ ledger, member, name, email });
+  const book = [at("trip", "a2", "Amy", "amy.two@example.com"), at("dinner", "a1", "amy", "amy@example.com"), at("dinner", "k", "Mia", "mia@example.com"), at("trip", "o", "Leo", "")];
+  eq(
+    [addressOf(book, "dinner", "a1", "Amy"), addressOf(book, "trip", "a2", "Amy"), addressOf(book, "dinner", "k", "米娅")],
+    [{ email: "amy@example.com", borrowed: false }, { email: "amy.two@example.com", borrowed: false }, { email: "mia@example.com", borrowed: false }],
+    "written down for someone of a ledger: theirs, whatever they are called there now; two Amys keep their own",
+  );
+  eq([addressOf(book, "new", "x", " AMY "), addressOf(book, "new", "y", "mia")], [{ email: "amy.two@example.com", borrowed: true }, { email: "mia@example.com", borrowed: true }], "the next ledger: by the name, the last one written down, and it says it is borrowed");
+  eq([addressOf([at("dinner", "o", "Leo", "leo@example.com"), ...book], "trip", "o", "Leo"), addressOf(book, "new", "z", "小林"), addressOf([], "dinner", "a1", "Amy")], [null, null, null], "someone said to have none doesn't borrow one; nobody of that name: none");
+  eq(
+    [tidyEmail(" Mia@Gmail.com "), tidyEmail("Mia Li <mia.li@gmail.com>"), tidyEmail("mia＠gmail。com"), tidyEmail("我的是mia@gmail.com。谢谢"), tidyEmail("mia @ gmail.com"), tidyEmail("mia@"), tidyEmail("  ")],
+    ["mia@gmail.com", "mia.li@gmail.com", "mia@gmail.com", "mia@gmail.com", "mia@gmail.com", "mia@", ""],
+    "as typed or pasted: taken out of what is round it, a Chinese keyboard's ＠ and 。 put right; what isn't one stays to be looked at",
+  );
+  const paid = { who: "Mia", from: "Steve", ledger: "圣诞大餐", amount: "$18.00", square: true };
+  eq(thanksOf(paid, "zh"), { subject: "圣诞大餐：收到了，谢谢！", text: "Hi Mia，圣诞大餐的 $18.00 收到了。\n谢谢！这本账你两清了。\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。" }, "收到了，谢谢: how much for which ledger, that they are done, and who it is from");
+  eq(thanksOf({ ...paid, square: false }, "en").text.split("\n"), ["Hi Mia, your $18.00 for 圣诞大餐 is here.", "Thank you!", "", "Steve sent you this through All Square on changle.ca. Reply to this email to reach Steve."], "in English, from someone with more to pay: not told they are done");
+  eq([signedBy("Steve", "Steve J"), signedBy("我", "Steve"), signedBy(" Me ", "Steve"), signedBy("我", " ")], ["Steve", "Steve", "Steve", "我"], "signed by the name in the ledger; someone who is only 我 there, by the account's");
+  // what a field starts with, and where from
+  const ledger = { ...startLedger("new", "跨年", "CAD", [{ id: "s", name: "Steve" }, { id: "a", name: "Amy" }, { id: "p", name: "Pat" }, { id: "n", name: "Nia" }]) };
+  const withPay = { ...ledger, members: ledger.members.map((m) => (m.id === "p" ? { ...m, pay: "e-Transfer: Pat@Example.com" } : m.id === "n" ? { ...m, pay: "604 555 0123" } : m)) };
+  const now = { people: book, on: true, is: "kept" as const };
+  eq(withPay.members.slice(1).map((m) => emailFor(withPay, m, now)), [{ email: "amy.two@example.com", from: "name" }, { email: "pat@example.com", from: "pay" }, { email: "", from: null }], "a field begins with the one by that name; or, only offered, the email in their 收款方式; a phone number there is none");
+  // and nothing the server says is taken for more than it is
+  eq([asBook({ people: [book[1], { ...book[1], email: "nope" }, { name: "x" }, null], on: false }), asBook({ people: [] }), asBook("x")], [{ people: [book[1]], on: false }, null, null], "the account's emails, as the server lists them: what isn't one is left out");
+  eq([asThanking({ state: "waiting", in: 120_000 }, 1_000), asThanking({ state: "gone", in: 5 }), asThanking({ state: "sent" }), asThanks({ thanks: { t1: { state: "later", in: 9 }, t2: { state: "?" } } }, 1), asThanks({})], [{ state: "waiting", due: 121_000 }, null, null, { t1: { state: "later", due: 10 } }, null], "and how a thank-you stands, and when it goes by this phone's own clock");
+}
+
 // ---------- 30. 一句话记账 on the screens: a sentence put into 记一笔, and the pills that say so ----------
 {
   const people = [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }, { id: "j", name: "Jason" }];
@@ -2003,7 +2074,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(
     [graphOf(plan([]), roster, w), graphOf(plan(Array.from({ length: GRAPH.full + 1 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 }))), roster, w)],
     [null, null],
-    "nobody pays anybody, or more pay than a picture can hold, paid ones and all: no picture",
+    "nobody pays anybody, or more lines than a ledger's thirty people can have: no picture",
   );
   const one = graphOf(plan([{ from: "a", to: "x", amount: 1 }]), roster, w)!;
   eq([one.nodes.map((n) => [n.id, n.y]), one.edges.length, one.edges[0].label.x > one.nodes[0].x && one.edges[0].label.x < one.nodes[1].x], [[["a", 40], ["x", 40]], 1, true], "one pays one: the two of them level, and the amount between them (there is something to push)");
@@ -2034,34 +2105,118 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const lop = graphOf(plan([{ from: "a", to: "y", amount: 1 }, { from: "b", to: "y", amount: 1 }, { from: "x", to: "y", amount: 1 }]), roster, w)!;
   const two = graphOf(plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "x", amount: 1 }]), roster, w)!;
   eq([lop.nodes.filter((n) => n.side === "to").map((n) => n.y), two.nodes.filter((n) => n.side === "to").map((n) => n.y)], [[112], [76]], "the shorter side sits in the middle of the taller: one paid by three level with the second, one paid by two halfway between them");
-  // your own first, in the plan's order among themselves; and past what a picture holds, only yours are drawn
+  // your own first, in the plan's order among themselves
   const mixed = plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "y", amount: 2 }, { from: "y", to: "x", amount: 3 }, { from: "b", to: "x", amount: 4 }]);
   eq([mineFirst(mixed, "b"), mineFirst(mixed, "x"), mineFirst(mixed, undefined)].map((p) => p.steps.map((s) => s.amount)), [[2, 4, 1, 3], [1, 3, 4, 2], [1, 2, 3, 4]], "结清 lists what you pay first, then what comes to you, then the rest");
+  // everybody is in it, however many (Steve, 2026-12-25: the six who pay him were drawn, of fourteen)
   const crowd = plan([...Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 })), { from: "a", to: "y", amount: 5 }]);
-  eq([pictured(crowd, "a").steps.map((s) => s.amount), pictured(crowd, undefined).steps, pictured(mixed, "a") === mixed], [[5], [], true], "ten transfers: only yours are drawn (someone only looking has the list); four: all of them");
+  eq([pictured(crowd) === crowd, pictured(mixed) === mixed, graphOf(crowd, [...roster, ...crowd.steps.map((s) => s.from)], w)!.edges.length], [true, true, 10], "ten transfers, or four: all of them drawn, whoever looks");
+  /** What is wrong with a picture, whatever its kind: `called` says how wide a name is. */
+  const faults = (gr: NonNullable<ReturnType<typeof graphOf>>, called: (id: string) => number = () => 0): string => {
+    const half = GRAPH.labelH / 2;
+    // (where each name is: under its face, or beside it)
+    const names = gr.nodes.map((n) => {
+      const wide = called(n.id);
+      if (n.name === "under") return { l: n.x - wide / 2, r: n.x + wide / 2, t: n.y + n.r + 4, b: n.y + n.r + 18 };
+      return n.name === "before" ? { l: n.x - n.r - 6 - wide, r: n.x - n.r - 6, t: n.y - 7, b: n.y + 7 } : { l: n.x + n.r + 6, r: n.x + n.r + 6 + wide, t: n.y - 7, b: n.y + 7 };
+    });
+    if (gr.nodes.some((n) => n.x - n.r < 0 || n.x + n.r > gr.width || n.y - n.r < 0 || n.y + n.r + (n.name === "under" ? 13.9 : 0) > gr.height)) return "a face outside the picture";
+    if (gr.edges.some(({ label: e }) => e.x - e.w / 2 < 0 || e.x + e.w / 2 > gr.width || e.y - half < 0 || e.y + half > gr.height)) return "an amount outside the picture";
+    if (clashes(gr)) return "two amounts on each other";
+    if (over(gr)) return "an amount on a face";
+    if (gr.edges.some(({ label: e }) => names.some((n) => n.r > n.l && e.x + e.w / 2 > n.l && e.x - e.w / 2 < n.r && e.y + half > n.t && e.y - half < n.b))) return "an amount on a name";
+    if (gr.nodes.some((n, i) => gr.nodes.some((m, k) => k > i && Math.hypot(n.x - m.x, n.y - m.y) < n.r + m.r))) return "a face on another";
+    if (gr.nodes.some((n, i) => names.some((m, k) => k !== i && m.r > m.l && n.x + n.r > m.l && n.x - n.r < m.r && n.y + n.r > m.t && n.y - n.r < m.b))) return "a face on a name";
+    if (names.some((n, i) => names.some((m, k) => k > i && Math.min(n.r, m.r) > Math.max(n.l, m.l) && Math.min(n.b, m.b) > Math.max(n.t, m.t)))) return "a name on another";
+    return "";
+  };
+  const over = (gr: NonNullable<ReturnType<typeof graphOf>>) => gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < e.label.w / 2 + n.r && Math.abs(e.label.y - n.y) < GRAPH.labelH / 2 + n.r));
+  // a crowd's (Steve, 2026-12-25): fourteen people, two of whom paid for the table. Everybody is there, whoever looks
+  {
+    const fourteen = ["me", "li", "xm", "aj", "lw", "xl", "aq", "af", "kv", "js", "em", "xz", "xy", "le"];
+    const owed = [6660, 5166, 5167, 5166, 5167, 4316];
+    const few = plan([
+      ...owed.map((amount, i) => ({ from: fourteen[2 + i], to: "me", amount })),
+      ...["af", "kv", "js", "em", "xz", "xy", "le"].map((from, i) => ({ from, to: "li", amount: i ? 5100 + i : 218 })),
+    ]);
+    const called = (id: string) => nameWide(id === "me" ? "你" : id === "kv" ? "Bartholomew" : "小美");
+    const gr = graphOf(few, fourteen, () => 61, "me", called)!;
+    const rows = gr.edges.map((e) => e.label.y).sort((a, b) => a - b);
+    const from = (id: string) => gr.nodes.find((n) => n.id === id)!;
+    eq([gr.nodes.length, gr.edges.length, new Set(gr.edges.map((e) => e.label.x + e.label.w / 2)).size, rows.every((v, i) => !i || v - rows[i - 1] >= GRAPH.labelH + 2), crosses(gr), faults(gr, called)], [14, 13, 1, true, 0, ""], "fourteen people, thirteen transfers: all of them drawn, the amounts under each other, no line crossing another");
+    eq([gr.width, gr.height < 560, from("me").y < from("li").y, gr.nodes.filter((n) => n.side === "from").every((n) => n.name === "before"), from("me").name], [GRAPH.width, true, true, true, "under"], "as wide as any picture and no taller than a phone; those who pay you at the top; a name beside its face, and under whoever is paid");
+    const his = gr.edges.filter((e) => e.from.id === "af").map((e) => [e.to.id, e.label.y - e.from.y]);
+    eq(his, [["me", -14], ["li", 14]], "one who pays both has a line to each, over and under the middle of his face, and stands between the two lots");
+    // through one person
+    const one = plan([{ from: "li", to: "me", amount: 31648 }, ...fourteen.slice(2).map((from) => ({ from, to: "li", amount: 5166 }))]);
+    const hub = graphOf(one, fourteen, () => 61, "me", called)!;
+    const [a, h, m] = ["xm", "li", "me"].map((id) => hub.nodes.find((n) => n.id === id)!);
+    eq([hub.nodes.length, hub.edges.length, a.x < h.x && h.x < m.x, h.y === m.y, hub.width < 430, faults(hub, called)], [14, 13, true, true, true, ""], "through one person: twelve on the left, them in the middle, you on the right, all in one picture");
+    // the third of them has paid: his amount has its check, and nobody has moved for it
+    const then = graphOf(plan(one.steps.map((x, i) => (i === 3 ? { ...x, paid: "t0" } : x))), fourteen, (i) => (i === 3 ? 74 : 61), "me", called)!;
+    eq([then.width, then.nodes.map((n) => [n.id, n.x, n.y])], [hub.width, hub.nodes.map((n) => [n.id, n.x, n.y])], "one of them marked as paid: everybody stays where they were");
+    // two have paid you straight, past them: their lines go round, on nobody's face or name
+    const past = plan([...one.steps.slice(0, -2), { from: "xy", to: "me", amount: 5166, paid: "t1" }, { from: "le", to: "me", amount: 5166, paid: "t2" }]);
+    const round = graphOf(past, fourteen, () => 74, "me", called)!;
+    eq([round.edges.filter((e) => e.paid).length, faults(round, called)], [2, ""], "two who paid you straight are still in it, past whoever collects");
+    // one who owes everybody
+    const owes = plan(fourteen.slice(1).map((to) => ({ from: "me", to, amount: 5166 })));
+    const out = graphOf(owes, fourteen, () => 61, "me", called)!;
+    eq([out.edges.length, out.nodes.filter((n) => n.name === "after").length, out.height < 560, crosses(out), faults(out, called)], [13, 13, true, 0, ""], "one who owes thirteen: thirteen on the right, their names beside them too");
+  }
+  // 1,500 big tables, nine to thirty people, some with payments of every kind in them: nobody left out, nothing on anything
+  let lost = "";
+  let big = 0;
+  let longest = 0;
+  for (let seed = 1; seed <= 1500 && !lost; seed++) {
+    const r = rng(seed * 77);
+    const any = <X>(xs: X[]) => xs[Math.floor(r() * xs.length)];
+    const ids = Array.from({ length: 9 + Math.floor(r() * 22) }, (_, i) => `m${i}`);
+    let l = startLedger(`crowd${seed}`, "x", "CAD", ids.map((id) => ({ id, name: id })));
+    const payers = ids.slice(0, 1 + Math.floor(r() * (r() < 0.3 ? ids.length : 5)));
+    let at = 1;
+    for (let i = 2 + Math.floor(r() * 9); i > 0; i--) {
+      const among = r() < 0.6 ? ids : ids.filter(() => r() < 0.6);
+      l = addExpense(l, { id: `e${i}`, at: at++, payer: any(payers), amount: 100 + Math.floor(r() * 90000), note: "", split: { how: "equal", among: among.length ? among : ids } });
+    }
+    if (r() < 0.5) l = { ...l, hub: any(ids) };
+    for (let i = Math.floor(r() * 12); i > 0; i--) {
+      const due = settlement(r() < 0.6 ? l : { ...l, hub: undefined }).steps.filter((x) => !x.paid);
+      const d = due.length && r() < 0.8 ? any(due) : { from: any(ids), to: any(ids), amount: 1 + Math.floor(r() * 9000) };
+      if (d.from !== d.to) l = addTransfer(l, { id: `x${i}`, at: at++, from: d.from, to: d.to, amount: r() < 0.7 ? d.amount : Math.max(1, Math.floor(d.amount * r())) });
+    }
+    const whole = settlement(l);
+    const p = pictured(whole, l);
+    const called = (id: string) => nameWide(["小王", "欧阳娜娜娜", "Bartholomew", "Li", "Haruka"][(ids.indexOf(id) + seed) % 5]);
+    const began = performance.now();
+    const gr = graphOf(p, ids, (i) => 18 + [...money(p.steps[i].amount * (seed % 5 ? 1 : 997), l.currency, "zh")].length * 7.2 + (p.steps[i].paid ? 13 : 0), r() < 0.8 ? any(ids) : undefined, called);
+    longest = Math.max(longest, performance.now() - began);
+    if (p.steps.length > GRAPH.most) big++;
+    if (!gr ? p.steps.length > 0 : gr.edges.length !== p.steps.length || !whole.steps.every((x) => p.steps.includes(x)) || new Set(gr.nodes.map((n) => n.id)).size !== new Set(p.steps.flatMap((x) => [x.from, x.to])).size) lost = `seed ${seed}: somebody left out`;
+    else if (gr && faults(gr, called)) lost = `seed ${seed}: ${faults(gr, called)} (${p.steps.length} lines)`;
+    else if (gr && p.steps.length > GRAPH.most && gr.edges.some((e) => (e.path.match(/-?[\d.]+ -?[\d.]+/g) ?? []).some((x, i, all) => i % 3 === 0 && i && Number(x.split(" ")[0]) < Number(all[i - 3].split(" ")[0])))) lost = `seed ${seed}: a line that turns back (an amount is pushed across by how far right the finger is)`;
+  }
+  eq(lost, "", `1,500 tables of nine to thirty (${big} a crowd's picture): everybody in it, every one of the plan's lines, nothing on anything else`);
+  ok(longest < 250, `the slowest worked out in ${Math.round(longest)} ms`);
   // the plans of 2,000 random ledgers: every face and curve inside the box, every transfer drawn, and amounts clear of each other
   let bad = "";
   let drawn = 0;
   for (let seed = 1; seed <= 2000 && !bad; seed++) {
     const l = randomLedger(seed);
-    const p = pictured(settlement(l), undefined);
+    const p = pictured(settlement(l));
     const gr = graphOf(p, l.members.map((m) => m.id), (i) => 18 + String(p.steps[i].amount).length * 7.2);
-    if (!p.steps.length || p.steps.length > GRAPH.most) {
+    if (!p.steps.length) {
       if (gr) bad = `seed ${seed}: ${p.steps.length} transfers, yet a picture`;
       continue;
     }
     drawn++;
     if (!gr || gr.edges.length !== p.steps.length) bad = `seed ${seed}: a transfer not drawn`;
-    else if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width || n.y - GRAPH.r < 0 || n.y + GRAPH.r + 14 > gr.height)) bad = `seed ${seed}: a face outside the picture`;
-    else if (gr.edges.some((e) => e.label.y < 0 || e.label.y > gr.height || e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width)) bad = `seed ${seed}: an amount outside the picture`;
     else if (p.steps.length <= 5 && crosses(gr)) bad = `seed ${seed}: two curves crossing (${p.steps.length} transfers)`;
-    else if (clashes(gr)) bad = `seed ${seed}: two amounts on each other (${p.steps.length} transfers)`;
+    else if (faults(gr)) bad = `seed ${seed}: ${faults(gr)} (${p.steps.length} transfers)`;
   }
   eq(bad, "", `2,000 random ledgers' plans (${drawn} pictured): everything inside the picture, every transfer drawn, no curves crossing up to five transfers (past that some must), no amount on another`);
   // 都转给一个人 (2026-12-20): through one person, with amounts as the page writes them up to the
   // biggest there can be, the one in the middle and the box wide enough that no amount sits on a face
-  const over = (gr: NonNullable<ReturnType<typeof graphOf>>) =>
-    gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < e.label.w / 2 + GRAPH.r && Math.abs(e.label.y - n.y) < GRAPH.labelH / 2 + GRAPH.r));
   let wrong = "";
   let through = 0;
   for (let seed = 1; seed <= 2000 && !wrong; seed++) {
@@ -2073,12 +2228,8 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     const width = (i: number) => 18 + [...money(big ? Math.min(p.steps[i].amount * 997, MAX_AMOUNT) : p.steps[i].amount, l.currency, "zh")].length * 7.2;
     const gr = graphOf(p, l.members.map((m) => m.id), width);
     if (!gr) continue;
-    const middle = gr.nodes.filter((n) => Math.abs(n.x - gr.width / 2) < 1);
-    if (middle.length) through++;
-    if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width)) wrong = `seed ${seed}: a face outside the picture`;
-    else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width)) wrong = `seed ${seed}: an amount outside the picture`;
-    else if (clashes(gr)) wrong = `seed ${seed}: two amounts on each other`;
-    else if (middle.length && over(gr)) wrong = `seed ${seed}: an amount on a face (${gr.width} wide)`;
+    if (p.steps.some((x) => p.steps.some((z) => z.to === x.from))) through++;
+    if (faults(gr)) wrong = `seed ${seed}: ${faults(gr)} (${gr.width} wide)`;
   }
   eq(wrong, "", `2,000 random ledgers settled through one of them (${through} with someone in the middle, a quarter of them in millions): everything inside, no amount on another or on a face`);
   // Whoever has paid stays in it (Steve, 2026-12-22). A ledger the shape of his, eight of them, everyone settling through him: Ben has
@@ -2088,7 +2239,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   trip8 = addExpense(trip8, { id: "e1", at: 1, payer: "gu", amount: 9900, note: "蛋糕", split: { how: "exact", amounts: { an: 4200, be: 4100, de: 1600 } } });
   trip8 = { ...addExpense(trip8, { id: "e2", at: 2, payer: "s", amount: 10800, note: "晚饭", split: { how: "exact", amounts: { ca: 1800, de: 4700, ev: 2500, fa: 1800 } } }), hub: "s" };
   const drawnOf = (l: Ledger, me?: string) => {
-    const p = pictured(mineFirst(settlement(l), me), me, l);
+    const p = pictured(mineFirst(settlement(l), me), l);
     const amount = (i: number) => money(p.steps[i].amount, l.currency, "zh");
     const gr = graphOf(p, l.members.map((m) => m.id), (i) => 18 + [...amount(i)].length * 7.2 + (p.steps[i].paid ? 13 : 0), me);
     return { gr, lines: p.steps.map((s, i) => `${nameFor(l, s.from, undefined, "en")}>${nameFor(l, s.to, undefined, "en")} ${amount(i)}${s.paid ? " ✓" : ""}`), column: (side: "from" | "to", x: "side" | "middle") => (gr?.nodes ?? []).filter((n) => n.side === side && Math.abs(n.x - gr!.width / 2) < 1 === (x === "middle")).map((n) => n.id) };
@@ -2136,14 +2287,14 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([sinceSquare(paid).map((t) => t.id), sinceSquare(done).length, sinceSquare(later).length, alongside(later, settlement(later)).length, drawnOf(later, "s").lines.length, drawnOf(later, "s").lines.some((x) => x.endsWith("✓"))], [["t-ev", "t-be"], 7, 0, 0, 7, false], "everyone square, then something new: a new round, with nothing paid in it yet");
   // several from one to the same other: one line, their sum, opened by the latest; paid back by someone who owes again: only in the list
   const twice = addTransfer(addTransfer(trip8, { id: "p1", at: 3, from: "an", to: "s", amount: 1000 }), { id: "p2", at: 4, from: "an", to: "s", amount: 500 });
-  const sums = pictured(settlement(twice), "s", twice);
+  const sums = pictured(settlement(twice), twice);
   eq([sums.steps.filter((x) => x.from === "an").map((x) => [x.amount, x.paid])], [[[2700, undefined], [1500, "p2"]]], "Ann paid in two goes: what he still owes, and beside it one line for both");
   {
     const gr = drawnOf(twice, "s").gr!;
     const [a, b] = gr.edges.filter((e) => e.from.id === "an");
     eq([a.path !== b.path, clashes(gr)], [true, 0], "…the two side by side, each amount clear");
   }
-  const ring = pictured({ steps: [{ from: "a", to: "b", amount: 5 }, { from: "b", to: "x", amount: 5 }], others: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }], clear: false }, undefined, { ...startLedger("ring01", "x", "CAD", ["a", "b", "x"].map((id) => ({ id, name: id }))), entries: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }] });
+  const ring = pictured({ steps: [{ from: "a", to: "b", amount: 5 }, { from: "b", to: "x", amount: 5 }], others: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }], clear: false }, { ...startLedger("ring01", "x", "CAD", ["a", "b", "x"].map((id) => ({ id, name: id }))), entries: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }] });
   eq(ring.steps.length, 2, "one that would send the picture round in a circle is left to the list under it");
   // 2,000 random ledgers with payments of every kind in them: the plan's own, straight past whoever collects, part of what is owed, anything at all
   let off = "";
@@ -2167,7 +2318,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     const whole = settlement(l);
     const pinned = r() < 0.33 ? whole.others.filter(() => r() < 0.7) : [];
     const plan0 = pinned.length ? { ...whole, steps: pinned.reduce((all, t) => all.toSpliced(Math.floor(r() * (all.length + 1)), 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id }), whole.steps), others: whole.others.filter((t) => !pinned.includes(t)) } : whole;
-    const p = pictured(plan0, me, l);
+    const p = pictured(plan0, l);
     // (names of every length a face can have under it)
     const called = (id: string) => nameWide(["小王", "欧阳娜娜娜", "Bartholomew", "Li", "Haruka"][(ids.indexOf(id) + seed) % 5]);
     const gr = graphOf(p, ids, (i) => 18 + [...money(p.steps[i].amount, l.currency, "zh")].length * 7.2 + (p.steps[i].paid ? 13 : 0), me, called);
@@ -2178,12 +2329,8 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     pictures++;
     if (p.steps.some((x) => x.paid)) checked++;
     if (gr.edges.length !== p.steps.length) off = `seed ${seed}: a transfer not drawn`;
-    else if (plan0.steps.length <= GRAPH.most && !whole.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
-    else if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width || n.y - GRAPH.r < 0 || n.y + GRAPH.r + 13.9 > gr.height)) off = `seed ${seed}: a face outside the picture`;
-    else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width || e.label.y - GRAPH.labelH / 2 < 0 || e.label.y + GRAPH.labelH / 2 > gr.height)) off = `seed ${seed}: an amount outside the picture`;
-    else if (clashes(gr)) off = `seed ${seed}: two amounts on each other (${p.steps.length})`;
-    else if (over(gr)) off = `seed ${seed}: an amount on a face`;
-    else if (gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < (e.label.w + called(n.id)) / 2 && e.label.y + GRAPH.labelH / 2 > n.y + GRAPH.r + 4 && e.label.y - GRAPH.labelH / 2 < n.y + GRAPH.r + 18))) off = `seed ${seed}: an amount on a name`;
+    else if (!whole.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
+    else if (faults(gr, called)) off = `seed ${seed}: ${faults(gr, called)} (${p.steps.length})`;
   }
   eq(off, "", `2,000 random ledgers with payments of every kind, a third with ticks kept from another way (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another, on a face or on a name`);
   eq(

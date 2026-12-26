@@ -2,32 +2,37 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). An order placed signed in to changle.ca is its account's too (下单先登录,
 // Steve 2026-12-22), and found again from another phone signed in to it.
-import type { PickupFilter } from "../engine/areas";
 import type { Color, ShopLook } from "../engine/look";
 import type { CustomerNote } from "../engine/customers";
 import type { Announcement } from "../engine/announce";
 import type { Away } from "../engine/away";
 import type { InviteTerms } from "../engine/invite";
-import type { Issue, IssueAnswer, NewIssue } from "../engine/issue";
+import type { Issue, IssueAnswer } from "../engine/issue";
+import type { ReadyLine } from "../engine/talk";
+import type { WriteInput } from "../engine/write";
 import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
+import type { SeatWanted } from "../engine/seats";
+import type { StockChange } from "../engine/stock";
+import type { CostChange } from "../engine/cost";
+import type { AdPlace } from "../engine/top";
+import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
-import { keep, forget as forgetAnswers } from "./kept";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type NewcomersPage, type PromoNews, type PromosPage, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
-import { CODE_RE } from "../engine/deals";
 import { LINES_MAX } from "../engine/order";
 import { piecesOf, QTY_MAX } from "../engine/money";
 import type { LineStatus } from "../engine/line";
 import { dueOf } from "../engine/summary";
 import { OFFER_RE } from "../engine/ids";
-import { SOURCES, type How, type ShopKind, type Source, type Unit } from "../engine/types";
+import { fullName, SOURCES, type How, type ShopKind, type Source, type Unit } from "../engine/types";
 
 const memory = new Map<string, string>();
-const read = (name: string): string | null => {
+export const read = (name: string): string | null => {
   try {
     return localStorage.getItem(name) ?? memory.get(name) ?? null;
   } catch {
@@ -107,7 +112,7 @@ export const keptCards = (): KeptShop[] =>
     .slice(0, 30);
 /** Keep a shop (with what its card shows), or let it go: what's kept now. */
 /** The coupons this phone claimed, by group buy (a coupon is used up here once an order has it). */
-const claimedAll = (): Record<string, string[]> => {
+export const claimedAll = (): Record<string, string[]> => {
   const all = readJson<Record<string, unknown>>("tuan.coupons", {});
   return Object.fromEntries(Object.entries(all && typeof all === "object" ? all : {}).map(([offerId, codes]) => [offerId, Array.isArray(codes) ? codes.filter((code): code is string => typeof code === "string") : []]));
 };
@@ -118,18 +123,12 @@ export function claimCoupon(offerId: string, code: string, claim = true): string
   write("tuan.coupons", JSON.stringify({ ...all, [offerId]: now }));
   return now;
 }
-/** Every coupon this phone claimed (我的券), by group buy: the last 40 group buys with any. */
-export const claimedEvery = (): { offerId: string; codes: string[] }[] =>
-  Object.entries(claimedAll())
-    .map(([offerId, codes]) => ({ offerId, codes: codes.filter((code) => CODE_RE.test(code)) }))
-    .filter((one) => OFFER_RE.test(one.offerId) && one.codes.length)
-    .slice(-40);
 /**
  * A buyer's last answer lives only in this document. Key by the complete input (including
  * order tails). A pointer-down may finish before the page mounts: let that mount take the
  * fresh answer once. A cancelled tap mustn't suppress a refresh much later.
  */
-function buyerRead<Args extends unknown[], T>(load: (...args: Args) => Promise<T>) {
+export function buyerRead<Args extends unknown[], T>(load: (...args: Args) => Promise<T>) {
   type Entry = { answer?: T; pending?: Promise<T>; freshUntil?: number };
   const cache = new Map<string, Entry>();
   function read(...args: Args) {
@@ -164,21 +163,6 @@ function buyerRead<Args extends unknown[], T>(load: (...args: Args) => Promise<T
   return read;
 }
 
-/** 为你推荐: goods this phone may like, from what it remembers (its orders with their last four, the shops and goods it kept). */
-export const getForYou = buyerRead((input: { orders: { code: string; tail: string }[]; shops: string[]; goods: { offerId: string; itemId: string }[] }): Promise<ForYouPage> => ask("/foryou", { method: "POST", body: input }));
-/** The coupons this phone claimed, as they stand now. */
-export const lookCoupons = buyerRead((offers: { offerId: string; codes: string[] }[]): Promise<CouponsPage> => ask("/coupons/look", { method: "POST", body: { offers } }));
-/** Let claimed coupons go (they can't be used any more): what's claimed then. */
-export function dropClaimed(gone: { offerId: string; code: string }[]): { offerId: string; codes: string[] }[] {
-  const all = claimedAll();
-  for (const { offerId, code } of gone) {
-    all[offerId] = (all[offerId] ?? []).filter((one) => one !== code);
-    if (!all[offerId].length) delete all[offerId];
-  }
-  write("tuan.coupons", JSON.stringify(all));
-  return claimedEvery();
-}
-
 /** A good this phone kept: where it is, and what it was called and cost then (to say when it gets cheaper). */
 export interface KeptGood {
   offerId: string;
@@ -194,10 +178,11 @@ export interface KeptGood {
   back?: number;
 }
 const GOODS_KEPT_MAX = 60;
-export const keptGoods = (): KeptGood[] =>
-  readJson<unknown[]>("tuan.goods", [])
+const goodsIn = (name: string, most: number): KeptGood[] =>
+  readJson<unknown[]>(name, [])
     .filter((one): one is KeptGood => !!one && typeof one === "object" && typeof (one as KeptGood).offerId === "string" && typeof (one as KeptGood).itemId === "string" && typeof (one as KeptGood).price === "number" && typeof (one as KeptGood).name === "string")
-    .slice(0, GOODS_KEPT_MAX);
+    .slice(0, most);
+export const keptGoods = (): KeptGood[] => goodsIn("tuan.goods", GOODS_KEPT_MAX);
 /** Keep a good on this phone, newest first, or let it go. */
 export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] {
   const others = keptGoods().filter((one) => !(one.offerId === good.offerId && one.itemId === good.itemId));
@@ -205,27 +190,55 @@ export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] 
   write("tuan.goods", JSON.stringify(kept));
   return kept;
 }
-/** The goods this phone kept, as they stand now. */
-export const lookGoods = buyerRead((goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } }));
-/** How long a good back in stock says 到货了: three days from when it was seen back. */
-export const BACK_MS = 3 * 86_400_000;
-/**
- * The kept goods once looked at (`looked`: as lookGoods gave them, in the same order): one that was
- * out and can be had now came back (noted when, for 到货了); one that can't be had now is out.
- */
-export function markLooked(looked: LookPage["goods"], now = Date.now()): KeptGood[] {
-  const goods = keptGoods();
-  const marked = goods.map((good, at) => {
-    const seen = looked[at];
-    if (!seen) return good;
-    if (!seen.left) return { ...good, out: true, back: undefined };
-    return good.out ? { ...good, out: false, back: now } : good.back && now - good.back > BACK_MS ? { ...good, back: undefined } : good;
-  });
-  write("tuan.goods", JSON.stringify(marked));
-  return marked;
+/** 最近看过 (T177): the goods whose own pages this phone opened, the latest first, for a month. They're kept here alone (我的 shows them, and clears them). */
+const SEEN_MAX = 30;
+const SEEN_MS = 30 * 86_400_000;
+export const seenGoods = (now = Date.now()): KeptGood[] => goodsIn("tuan.seen", SEEN_MAX).filter((one) => now - one.at < SEEN_MS);
+export const setSeen = (goods: KeptGood[]): void => write("tuan.seen", JSON.stringify(goods));
+/** One looked at just now. A good with options (`same`: their ids) is there once, by the one looked at last. */
+export function seeGood(good: Omit<KeptGood, "at">, same: string[], now = Date.now()): void {
+  setSeen([{ ...good, at: now }, ...seenGoods(now).filter((one) => one.offerId !== good.offerId || !same.includes(one.itemId))].slice(0, SEEN_MAX));
 }
-/** What's new at the shops this phone kept. */
-export const shopNews = buyerRead((slugs: string[]): Promise<NewsPage> => ask("/shops/news", { method: "POST", body: { slugs } }));
+/** 到货告诉我 (T126): the goods this phone waits for, each with what it was given to take it back with. */
+const waits = (): Record<string, string> => {
+  const kept = readJson<Record<string, unknown>>("tuan.waits", {});
+  return Object.fromEntries(Object.entries(kept).filter((one): one is [string, string] => typeof one[1] === "string").slice(-GOODS_KEPT_MAX));
+};
+export const waitHere = (offerId: string, itemId: string): string | undefined => waits()[`${offerId}:${itemId}`];
+export function noteWait(offerId: string, itemId: string, token: string | null): void {
+  const { [`${offerId}:${itemId}`]: _was, ...others } = waits();
+  write("tuan.waits", JSON.stringify(token ? { ...others, [`${offerId}:${itemId}`]: token } : others));
+}
+export const askWait = (offerId: string, itemId: string, input: WaitInput): Promise<WaitState> => ask(`/offers/${offerId}/goods/${itemId}/wait`, { method: "POST", body: input });
+
+/** 有位告诉我 (T128): a time this phone waits for at a shop that takes bookings, with what it was given to take it back with, and what 我的 says of it. */
+export interface SeatHere extends SeatWanted {
+  token: string;
+  slug: string;
+  shop: string;
+  color: ShopLook["color"];
+  what: string;
+}
+const SEATS_KEPT = 12;
+/** …all of them, the soonest first; what's past isn't among them. */
+export function seatsHere(now = Date.now()): SeatHere[] {
+  const today = vancouverDay(now - 6 * 3_600_000);
+  return readJson<unknown[]>("tuan.seats", [])
+    .filter((one): one is SeatHere => !!one && typeof one === "object" && typeof (one as SeatHere).token === "string" && typeof (one as SeatHere).slug === "string" && typeof (one as SeatHere).day === "string" && typeof (one as SeatHere).minutes === "number")
+    .filter(({ at, day }) => (at === null ? day >= today : at > now))
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.at ?? 0) - (b.at ?? 0)));
+}
+const writeSeats = (seats: SeatHere[]) => write("tuan.seats", JSON.stringify(seats.slice(-SEATS_KEPT)));
+export const noteSeat = (one: SeatHere): void => writeSeats([...seatsHere(), one]);
+/** Waits for these no more: forgotten here, and the shop's board hears of it. */
+export function leaveSeats(which: (one: SeatHere) => boolean): void {
+  const left = seatsHere().filter(which);
+  if (!left.length) return;
+  writeSeats(seatsHere().filter((one) => !which(one)));
+  void askSeat(left[0].slug, { do: "off", tokens: left.map((one) => one.token) }).catch(() => undefined);
+}
+export const askSeat = (slug: string, input: SeatAsk): Promise<WaitState> => ask(`/shops/${slug}/booking/wait`, { method: "POST", body: input });
+export const lookSeats = (tokens: string[]): Promise<SeatsPage> => ask("/seats", { method: "POST", body: { tokens } });
 
 export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug"> = {}): string[] {
   const kept = [...(keep ? [{ ...card, slug }] : []), ...keptCards().filter((one) => one.slug !== slug)].slice(0, 30);
@@ -235,12 +248,13 @@ export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug
 
 /** A cart: how much of each item, in thousandths of its unit. */
 export type Cart = Record<string, number>;
-type CartItem = Pick<OfferPage["items"][number], "id" | "left" | "perBuyer" | "least" | "step">;
+type CartItem = Pick<OfferPage["items"][number], "id" | "left" | "perBuyer" | "least" | "step" | "daily">;
 
-/** The most of an item this buyer can take: what's left (plus what their own order already holds), the limit per buyer, 99. */
+/** The most of an item this buyer can take: what's left (plus what their own order already holds), or all there is of it for a day (每天最多做几份, T156), the limit per buyer, 99. */
 export function most(item: CartItem, held: number): number {
   let max = QTY_MAX;
   if (item.left !== null) max = Math.min(max, item.left + held);
+  else if (item.daily) max = Math.min(max, item.daily);
   if (item.perBuyer !== null) max = Math.min(max, item.perBuyer);
   return Math.floor(max / item.step) * item.step;
 }
@@ -275,6 +289,10 @@ export function takePreview(offerId: string): AgainLines | null {
   }
 }
 
+/** …its goods where they are on this list: an order of the group buy before this one (每周都开, T154) is known by their names. */
+export const linesHere = (lines: AgainLines, items: readonly PublicItem[]): AgainLines =>
+  lines.map((line) => (items.some((item) => item.id === line.itemId) ? line : { ...line, itemId: items.find((item) => fullName(item) === line.name && item.unit === line.unit)?.id ?? line.itemId }));
+
 export const savedCart = (offerId: string): Cart => readJson<Cart>(`tuan.cart.${offerId}`, {});
 /** Every cart on this phone with something in it (a group buy's, a shop's own goods'): its group buy's id, and the cart. */
 export function allCarts(): { offerId: string; cart: Cart }[] {
@@ -290,11 +308,25 @@ export function allCarts(): { offerId: string; cart: Cart }[] {
     .filter(({ offerId, cart }) => OFFER_RE.test(offerId) && Object.values(cart).some((qty) => typeof qty === "number" && qty > 0));
 }
 export function saveCart(offerId: string, cart: Cart): void {
-  if (Object.keys(cart).length <= LINES_MAX) write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+  if (Object.keys(cart).length > LINES_MAX) return;
+  write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+  for (const hear of heedful) hear(offerId);
+}
+/** How many different goods are in this phone's carts, all together. */
+export const goodsInCarts = (): number => allCarts().reduce((sum, { cart }) => sum + Object.values(cart).filter((qty) => qty > 0).length, 0);
+/** Whoever shows a cart hears of each change to one on this phone, whose it is, or null: any of them (changed in another tab, or while this page was away). Returns how to stop. */
+const heedful = new Set<(offerId: string | null) => void>();
+const elsewhere = ({ key }: StorageEvent) => (key === null || key.startsWith("tuan.cart.")) && heedful.forEach((hear) => hear(null));
+const cameBack = ({ persisted }: PageTransitionEvent) => persisted && heedful.forEach((hear) => hear(null));
+export function hearCarts(hear: (offerId: string | null) => void): () => void {
+  addEventListener("storage", elsewhere);
+  addEventListener("pageshow", cameBack);
+  heedful.add(hear);
+  return () => void heedful.delete(hear);
 }
 
 /** The buyer may have gone back and added more while the order was on its way. */
-export function removeOrdered(offerId: string, lines: OrderPage["order"]["lines"]): void {
+export function removeOrdered(offerId: string, lines: readonly { itemId: string; qty: number }[]): void {
   const cart = savedCart(offerId);
   for (const { itemId, qty } of lines) {
     if (cart[itemId] > qty) cart[itemId] -= qty;
@@ -356,7 +388,7 @@ export function clearApplyDrafts(): void {
     // Storage is unavailable.
   }
 }
-function forget(name: string): void {
+export function forget(name: string): void {
   memory.delete(name);
   try {
     localStorage.removeItem(name);
@@ -414,11 +446,6 @@ export function keepAccountOrders(orders: AccountOrders["orders"]): boolean {
   const all = [...mine, ...fresh].sort((a, b) => b.at - a.at).slice(0, 30);
   write("tuan.orders", JSON.stringify(all));
   return fresh.some((order) => all.includes(order));
-}
-/** Where this phone's orders stand, as just asked, kept with each. */
-export function keepStands(cards: readonly MineCard[]): void {
-  const now = new Map(cards.map((card) => [card.code, card]));
-  write("tuan.orders", JSON.stringify(myOrders().map((order) => ({ ...order, card: now.get(order.code) ?? order.card }))));
 }
 export const tailOf = (code: string): string | null => myOrders().find((o) => o.code === code)?.tail ?? null;
 
@@ -581,10 +608,30 @@ export async function lookAgain<T>(path: string, signedIn = false, whole: (answe
   return answer;
 }
 
+/**
+ * What a press on a link asked for (nav-my.ts), for three seconds: the page it opens takes it once, as a buyer's does
+ * (`buyerRead`), rather than read the same again a moment later (T136: every page of 商家后台 was read twice).
+ */
+const pressed = new Map<string, number>();
+let pressing = false;
+export function asPressed<T>(read: () => T): T {
+  pressing = true;
+  try {
+    return read();
+  } finally {
+    pressing = false;
+  }
+}
+
 /** Pointer down and mount share one request. A write detaches older reads before they can refill the cache. */
 export function merchant<T>(path: string, fresh = false): Promise<T> {
+  const justRead = !fresh && (pressed.get(path) ?? 0) > Date.now();
+  if (pressing) pressed.set(path, Date.now() + 3000);
+  else pressed.delete(path);
   const underway = pending.get(path);
   if (!fresh && underway) return underway as Promise<T>;
+  const answer = justRead ? keptAnswer<T>(path) : null;
+  if (answer !== null) return Promise.resolve(answer);
   const token = session();
   // (one that's the same is kept already)
   const request = lookAgain<T>(path, true, (answer) => {
@@ -596,7 +643,7 @@ export function merchant<T>(path: string, fresh = false): Promise<T> {
   return request;
 }
 
-export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; /** with the buyer's own sign-in, if there is one */ account?: boolean; signal?: AbortSignal; kept?: () => void; /** the count of changes the page has already (`merchant`) */ since?: string } = {}): Promise<T> {
+export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; /** 送礼物: the key a gift's giver's phone made for it */ key?: string; signedIn?: boolean; /** with the buyer's own sign-in, if there is one */ account?: boolean; signal?: AbortSignal; kept?: () => void; /** the count of changes the page has already (`merchant`) */ since?: string } = {}): Promise<T> {
   // 示例店的商家后台 only looks: a change isn't even sent (the server would refuse it too)
   if (init.method === "POST" && init.signedIn && lookingAt()) throw new ApiFail("demo");
   let res: Response;
@@ -607,6 +654,7 @@ export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body
       headers: {
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
         ...(init.tail ? { [TAIL_HEADER]: init.tail } : {}),
+        ...(init.key ? { [KEY_HEADER]: init.key } : {}),
         // (a merchant's own pages only: a buyer's sign-in goes in a header of its own)
         ...(init.signedIn ? { authorization: `Bearer ${session()}` } : {}),
         ...(init.account && accountToken() ? { [ACCOUNT_HEADER]: accountToken() } : {}),
@@ -665,84 +713,52 @@ export function booted<T>(path: string): T | null {
     return null;
   }
 }
-/** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it. */
+/** What a good's own page shows besides its group buy: what buyers who had it say, and its shop's stars. */
 /** A good's own page's talk; with this phone's word for itself, its own questions waiting (商品问答). */
 export const getGood = buyerRead((offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}?asker=${voterId()}`));
 /** 商品问答: a question about a good, from this phone. */
 export const askQuestion = (offerId: string, itemId: string, words: string): Promise<PublicQuestion> => ask(`/offers/${offerId}/goods/${itemId}/questions`, { method: "POST", body: { words, asker: voterId() } });
-/** 商品问答: the buyer answers, from their order (its last four), a question about one of its goods: their order's page again. */
-export const answerQuestion = (code: string, tail: string, question: string, words: string): Promise<OrderPage> => ask(`/orders/${code}/answers`, { method: "POST", body: { question, words }, tail });
-/** 订单有问题: say what went wrong with an order in their hands (its pictures sent first, as a review's); the order's page again. */
-export const raiseIssue = (code: string, tail: string, issue: NewIssue): Promise<OrderPage> => ask(`/orders/${code}/issue`, { method: "POST", body: issue, tail });
-/** 我到了: its buyer is at the pickup point, with a line on how to find them ("" for none). */
-export const sayHere = (code: string, tail: string, note: string): Promise<OrderPage> => ask(`/orders/${code}/here`, { method: "POST", body: { note }, tail });
+/** 订单留言 (T144): what's written on an order, which its shop's part of is seen by that; and a message to the shop (a ready line; or words, pictures sent before it, or both). */
+export type TalkSent = { ready: ReadyLine } | { words: string; photos?: string[] };
 /** A shop's own page. */
 export const getShopGoods = buyerRead((slug: string, params: Record<string, string>): Promise<ShopGoods> =>
   ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`));
 /** (`given`: what 帮人开店's link says after its address, where it's one got ready for somebody: "take=<key>") */
 export const getShop = buyerRead((slug: string, given?: string): Promise<ShopPage> => ask(`/shops/${slug}${given ? `?${given}` : ""}`));
-/** Stable argument order for buyerRead, including prefetch and Back.
- * No filters keeps the same cache key as the embedded home page. */
-export function pickupArgs({ day, area, method }: PickupFilter): [] | [string] {
-  const params = new URLSearchParams();
-  if (day) params.set("day", day);
-  if (area) params.set("area", area);
-  if (method) params.set("method", method);
-  const query = params.toString();
-  return query ? [query] : [];
-}
 
 export const getHome = buyerRead((filters = ""): Promise<HomePage> => ask(filters ? `/home?${filters}` : "/home"));
-/** Goods found by what's typed on home, at the shops shown there. */
-export const searchGoods = buyerRead((q: string, filters = ""): Promise<SearchPage> => ask(`/search?q=${encodeURIComponent(q)}${filters ? "&" + filters : ""}`));
-export const searchAlso = buyerRead((q: string): Promise<AlsoPage> => ask(`/search/also?q=${encodeURIComponent(q)}`));
-
-/** What this phone searched for on home, newest first, a few. */
-const SEARCHES_MAX = 8;
-export const recentSearches = (): string[] => readJson<unknown[]>("tuan.searches", []).filter((one): one is string => typeof one === "string" && one.length > 0).slice(0, SEARCHES_MAX);
-export function rememberSearch(q: string): string[] {
-  const kept = [q, ...recentSearches().filter((one) => one !== q)].slice(0, SEARCHES_MAX);
-  write("tuan.searches", JSON.stringify(kept));
-  return kept;
-}
-export const forgetSearches = (): void => forget("tuan.searches");
-/** 热门 15 (ui/Top.tsx): this phone's own order of the row, a number made once. */
-export function topSeed(): string {
-  let seed = read("tuan.top.seed");
-  if (!seed) write("tuan.top.seed", (seed = newKey()));
-  return seed;
-}
-/** The goods opened from there, by group buy and name, and when: an order within a day of it came of it. */
-const TOP_MS = 86_400_000;
-const topOpened = (): Record<string, number> => Object.fromEntries(Object.entries(readJson<Record<string, number>>("tuan.top.opened", {})).filter(([, at]) => typeof at === "number" && Date.now() - at < TOP_MS));
-export function cameByTop(offerId: string, name: string): void {
-  write("tuan.top.opened", JSON.stringify({ ...topOpened(), [`${offerId} ${name}`]: Date.now() }));
-}
-/** Of these goods in an order, the ones that came of it. */
-export const fromTop = (offerId: string, goods: readonly { id: string; name: string }[]): string[] => {
-  const opened = topOpened();
-  return goods.filter((good) => opened[`${offerId} ${good.name}`]).map((good) => good.id);
+/** The goods opened from where merchants put them forward (ui/seen.ts), by group buy and name, and when: an order within a day of it came of it. */
+const OPENED_MS = 86_400_000;
+export const openedKey = (place: AdPlace): string => (place === "home" ? "tuan.top.opened" : "tuan.near.opened");
+export const openedFrom = (place: AdPlace): Record<string, number> => Object.fromEntries(Object.entries(readJson<Record<string, number>>(openedKey(place), {})).filter(([, at]) => typeof at === "number" && Date.now() - at < OPENED_MS));
+/** Of these goods in an order, the ones that came of it, as an order says them. */
+export const cameBy = (offerId: string, goods: readonly { id: string; name: string }[]): Pick<OrderInput, "top" | "near"> => {
+  const of = (place: AdPlace) => {
+    const opened = openedFrom(place);
+    const ids = goods.filter((good) => opened[`${offerId} ${good.name}`]).map((good) => good.id);
+    return ids.length ? ids : undefined;
+  };
+  return { top: of("home"), near: of("near") };
 };
-/** Keep only a digest and the key while the answer is uncertain, across checkout remounts. */
-export async function placeOrder(offerId: string, order: OrderInput): Promise<OrderPage> {
-  const name = `tuan.pending.${offerId}`;
-  const contents = { ...order, key: undefined, name: order.name.trim(), wechat: order.wechat?.trim(), address: order.address?.trim() };
+/** Keep only a digest and the key while the answer is uncertain, across checkout remounts: the same thing sent again is sent under the same key. */
+export async function sentOnce<T>(name: string, contents: object, fresh: string, send: (body: object) => Promise<T>): Promise<T> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(contents)));
   const fingerprint = btoa(String.fromCharCode(...new Uint8Array(digest, 0, 16)));
   const pending = readJson<Partial<{ key: string; fingerprint: string; at: number }>>(name, {});
   const now = Date.now();
   const reuse = pending.fingerprint === fingerprint && typeof pending.key === "string" && /^[A-Za-z0-9_-]{24}$/.test(pending.key)
     && typeof pending.at === "number" && pending.at <= now && now - pending.at < 30 * 60_000;
-  const key = reuse ? pending.key : order.key;
+  const key = reuse ? pending.key : fresh;
   const sent = JSON.stringify({ key, fingerprint, at: reuse ? pending.at : now });
   write(name, sent);
-  const answer = await ask<OrderPage>(`/offers/${offerId}/orders`, { method: "POST", body: { ...contents, key }, account: true });
+  const answer = await send({ ...contents, key });
   // A late answer mustn't clear a newer checkout's key.
   if (read(name) === sent) forget(name);
   return answer;
 }
-/** The orders of the account signed in on this phone, placed from any phone; the ones placed here before signing in join them. */
-export const accountOrders = (): Promise<AccountOrders> => ask("/orders/account", { method: "POST", body: { orders: myOrders().map(({ code, tail }) => ({ code, tail })) }, account: true });
+export const tidied = (order: Omit<OrderInput, "quote" | "how"> | PresentInput) => ({ ...order, key: undefined, name: order.name.trim(), wechat: order.wechat?.trim() });
+export const placeOrder = (offerId: string, order: OrderInput): Promise<OrderPage> =>
+  sentOnce(`tuan.pending.${offerId}`, { ...tidied(order), address: order.address?.trim() }, order.key, (body) => ask<OrderPage>(`/offers/${offerId}/orders`, { method: "POST", body, account: true }));
 /** A code typed at checkout: what it takes off, from how much goods (checked again as the order goes in). */
 export const checkCode = (offerId: string, code: string, phone: string): Promise<CodeCheck> => ask(`/offers/${offerId}/code`, { method: "POST", body: { code, phone } });
 
@@ -773,9 +789,6 @@ export const getOrderHere = buyerRead(async (code: string, tail: string) => {
   return { page, kept };
 });
 export const changeOrder = (code: string, tail: string, order: OrderInput): Promise<OrderPage> => ask(`/orders/${code}`, { method: "POST", body: order, tail });
-export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}/cancel`, { method: "POST", body: {}, tail });
-/** The buyer reviews their order, once it's in their hands (src/engine/review.ts): their order's page, with the review. */
-export const reviewOrder = (code: string, tail: string, review: { stars: number; words: string; photos: string[] }): Promise<OrderPage> => ask(`/orders/${code}/review`, { method: "POST", body: review, tail });
 /** A shop's reviews, a page at a time: the newest first after `before`; or (有用) the most helpful first after `skip` of them. */
 export const getShopReviews = (slug: string, after: { before: number } | { skip: number }, shots = false): Promise<ReviewsPage> =>
   ask(`/shops/${slug}/reviews?${"skip" in after ? `sort=helpful&skip=${after.skip}` : `before=${after.before}`}${shots ? "&photos=1" : ""}`);
@@ -865,13 +878,10 @@ export function voterId(): string {
   write("tuan.voter", made);
   return made;
 }
-const VOTES_KEPT = 500;
+export const VOTES_KEPT = 500;
 export const votedHelpful = (): string[] => readJson<string[]>("tuan.helpful", []).filter((ref) => typeof ref === "string");
 export const keepVote = (ref: string, on: boolean): void => write("tuan.helpful", JSON.stringify([...(on ? [ref] : []), ...votedHelpful().filter((one) => one !== ref)].slice(0, VOTES_KEPT)));
 export const reviewedHere = (): string[] => readJson<string[]>("tuan.reviewed", []).filter((ref) => typeof ref === "string");
-export const keepReviewed = (ref: string): void => {
-  if (!reviewedHere().includes(ref)) write("tuan.reviewed", JSON.stringify([ref, ...reviewedHere()].slice(0, VOTES_KEPT)));
-};
 export const voteHelpful = (ref: string, on: boolean): Promise<HelpfulState> => ask(`/reviews/${ref}/helpful`, { method: "POST", body: { voter: voterId(), on } });
 /** 拼单: whose link to a group buy this is (kept short), and how many ordered from it. */
 export const getInvite = (offerId: string, ref: string): Promise<InviteCard> => ask(`/offers/${offerId}/invites/${ref}`);
@@ -938,11 +948,7 @@ export function sourceOf(offerId: string): Source | null {
   const kept = readJson<Sources>("tuan.sources", {})[offerId];
   return kept && (SOURCES as readonly string[]).includes(kept.source) && Date.now() - kept.at < SOURCE_MS ? kept.source : null;
 }
-const MY_REFS_KEPT = 100;
 export const myRefs = (): string[] => readJson<string[]>("tuan.myrefs", []).filter((ref) => typeof ref === "string");
-export const keepMyRef = (ref: string): void => {
-  if (!myRefs().includes(ref)) write("tuan.myrefs", JSON.stringify([ref, ...myRefs()].slice(0, MY_REFS_KEPT)));
-};
 /** This phone's orders, where each stands (the 我的 page): each with its last four. */
 export const lookMine = buyerRead((orders: { code: string; tail: string }[]): Promise<MinePage> => ask("/orders/mine", { method: "POST", body: { orders } }));
 
@@ -976,6 +982,12 @@ export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/sh
 /** 休息几天 (T112): the days a shop is away, and what stands for the days asked about; and set, or put off. */
 export const getAway = (slug: string, from = "", until = ""): Promise<AwayPage> => ask(`/my/shops/${slug}/away${from ? `?from=${from}&until=${until}` : ""}`, { signedIn: true });
 export const saveAway = (slug: string, days: Away | { off: true }): Promise<AwayPage> => ask(`/my/shops/${slug}/away`, { method: "POST", body: days, signedIn: true });
+/** 现在有多少 (T126): what there is of a list's goods now; and as it was just counted. */
+export const getStock = (offerId: string): Promise<StockPage> => ask(`/my/offers/${offerId}/stock`, { signedIn: true });
+export const saveStock = (offerId: string, changes: StockChange[]): Promise<StockPage> => ask(`/my/offers/${offerId}/stock`, { method: "POST", body: { changes }, signedIn: true });
+/** 成本 (T151): what a list's goods cost the shop, and as the merchant says now (`past`: for the orders before too). */
+export const getCosts = (offerId: string): Promise<CostPage> => ask(`/my/offers/${offerId}/costs`, { signedIn: true });
+export const saveCosts = (offerId: string, changes: CostChange[], past: boolean): Promise<CostPage> => ask(`/my/offers/${offerId}/costs`, { method: "POST", body: { changes, past }, signedIn: true });
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */
@@ -983,6 +995,11 @@ export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/$
 export const getWords = (slug: string): Promise<WordsPage> => merchant(`/my/shops/${slug}/words`);
 export const saveWord = (slug: string, text: string, said: string): Promise<WordsPage> => ask(`/my/shops/${slug}/words`, { method: "POST", body: { text, said }, signedIn: true });
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
+/** The site's owner only (T135): what broke on people's phones and on the server. */
+export const getFaults = (): Promise<FaultsPage> => ask("/owner/faults", { signedIn: true });
+/** …and what every shop promotes (T179); one of them taken down. */
+export const getPromos = (): Promise<PromosPage> => ask("/owner/promos", { signedIn: true });
+export const dropPromo = (place: AdPlace, offerId: string, name: string): Promise<PromosPage> => ask("/owner/promos", { method: "POST", body: { place, offerId, name }, signedIn: true });
 export const getOwnerTasks = (): Promise<OwnerTasks> => ask("/owner/tasks", { signedIn: true });
 /** The site's owner only (T61): pictures still without a medium copy (up to 50 at a time), and how many in all. */
 export const getMissingMedium = (): Promise<{ ids: string[]; left: number }> => ask("/owner/photos/medium", { signedIn: true });
@@ -1001,15 +1018,25 @@ export async function sendMedium(id: string, medium: Blob): Promise<void> {
   if (!res.ok) throw new ApiFail(((await res.json().catch(() => ({}))) as { error?: ApiError["error"] }).error ?? "failed");
 }
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
+/** …and who looks at the pages for merchants (T184). */
+export const getNewcomers = (): Promise<NewcomersPage> => merchant("/owner/coming");
 export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
-/** 推上热门 (src/server/top.ts): what a shop has at the top of home and may put there; putting a good there for some days; taking it down. */
-export const getMyTop = (slug: string): Promise<TopPage> => merchant<TopPage>(`/my/shops/${slug}/top`);
-export const putMyTop = (slug: string, offerId: string, itemId: string, days: readonly string[]): Promise<TopPut> => ask(`/my/shops/${slug}/top`, { method: "POST", body: { offerId, itemId, days }, signedIn: true });
-export const takeMyTop = (slug: string, offerId: string, name: string, days: readonly string[]): Promise<TopPage> => ask(`/my/shops/${slug}/top/off`, { method: "POST", body: { offerId, name, days }, signedIn: true });
+/** 推广 (src/server/top.ts): what a shop has at the top of home, or under goods like its own, and may put there; putting a good there for some days; taking it down. */
+export const topPath = (slug: string, place: AdPlace, off = ""): string => `/my/shops/${slug}/top${off}${place === "near" ? "?at=near" : ""}`;
+export const getMyTop = (slug: string, place: AdPlace): Promise<TopPage> => merchant<TopPage>(topPath(slug, place));
+export const putMyTop = (slug: string, place: AdPlace, offerId: string, itemId: string, days: readonly string[]): Promise<TopPut> => ask(topPath(slug, place), { method: "POST", body: { offerId, itemId, days }, signedIn: true });
+export const takeMyTop = (slug: string, place: AdPlace, offerId: string, name: string, days: readonly string[]): Promise<TopPage> => ask(topPath(slug, place, "/off"), { method: "POST", body: { offerId, name, days }, signedIn: true });
+/** 推广战报 (T183), on 今天: what came of what the shop has there. */
+export const getPromoNews = buyerRead((slug: string): Promise<PromoNews> => merchant(`/my/shops/${slug}/promoted`));
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
 /** 商家后台 · 订单 (T81): a shop's orders of the last 30 days, from all its group buys. */
 export const deskPath = (slug: string): string => `/my/shops/${slug}/orders`;
 export const getDesk = (slug: string): Promise<DeskPage> => merchant(deskPath(slug));
+/** 记一单 (T146): the lists an order may be written into, and one of them written down. */
+export const getWritable = (slug: string): Promise<WritePage> => ask(`/my/shops/${slug}/write`, { signedIn: true });
+export const writeOrderDown = (offerId: string, input: WriteInput & { key: string }): Promise<Wrote> => ask(`/my/offers/${offerId}/write`, { method: "POST", body: input, signedIn: true });
+/** 贴名单 (T147): who's in a list already. */
+export const getWhoIsIn = (offerId: string): Promise<WhoIsIn> => ask(`/my/offers/${offerId}/write`, { signedIn: true });
 /** 收款对账: a shop's recent orders, to match the bank's notices against on this phone. */
 export const getMyPayments = (slug: string, fresh = false): Promise<PaymentsPage> => merchant(`/my/shops/${slug}/payments`, fresh);
 /** 店员账号: helpers can be managed even without access to the rest of the shop's settings. */
@@ -1030,6 +1057,9 @@ export const moveOrder = (code: string, move: OrderMove): Promise<Moved> => ask(
 export const getOrderSteps = (code: string): Promise<StepsPage> => ask(`/my/orders/${code}/steps`, { signedIn: true });
 /** 订单有问题: the shop's answer to an order's problem: words, cents given back (or null), settled or not; the problem as it stands. */
 export const answerIssue = (code: string, answer: IssueAnswer): Promise<Issue> => ask(`/my/orders/${code}/issue`, { method: "POST", body: answer, signedIn: true });
+/** 订单留言 (T144), as whoever works the shop's orders reads it, and writes. */
+export const getShopTalk = (code: string): Promise<TalkPage> => ask(`/my/orders/${code}/talk`, { signedIn: true });
+export const sendShopTalk = (code: string, note: TalkSent): Promise<TalkPage> => ask(`/my/orders/${code}/talk`, { method: "POST", body: note, signedIn: true });
 /** 订单批量操作: one move on many of a group buy's orders: how many moved, how many were passed by. */
 export const moveOrders = (offerId: string, move: BulkMove, codes: string[], rows?: CheckedPayment[], reconcile?: boolean): Promise<BulkMoved> => ask(`/my/offers/${offerId}/orders`, { method: "POST", body: { do: move, codes, rows, reconcile }, signedIn: true });
 /** A group buy as its document, each part under its id: to change it, or to start the next one from. */
@@ -1040,10 +1070,6 @@ export const saveMyDoc = (offerId: string, doc: unknown): Promise<MyOfferDoc> =>
 export const startOffer = (slug: string, offer: unknown): Promise<Made> => ask(`/my/shops/${slug}/offers`, { method: "POST", body: offer, signedIn: true });
 /** Send a picture of the goods: its two copies, as src/client/ui/photos.ts made them. */
 export const uploadPhoto = (slug: string, large: Blob, small: Blob, medium?: Blob): Promise<Made> => sendCopies(`${BASE}/api/my/shops/${slug}/photos`, { authorization: `Bearer ${session()}` }, large, small, medium);
-/** Send a picture for an order's review (评价带照片), with its four digits, before the review goes in. */
-export const uploadReviewPhoto = (code: string, tail: string, large: Blob, small: Blob, medium?: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/photos`, { [TAIL_HEADER]: tail }, large, small, medium);
-/** Send a picture of what went wrong with an order (订单有问题), with its four digits, before the problem goes in. */
-export const uploadIssuePhoto = (code: string, tail: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/issue/photos`, { [TAIL_HEADER]: tail }, large, small);
 export async function sendCopies(url: string, headers: Record<string, string>, large: Blob, small: Blob, medium?: Blob): Promise<Made> {
   const form = new FormData();
   form.append("large", large, "large");

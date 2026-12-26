@@ -1,4 +1,4 @@
-import { Hand, Mic, MonitorSpeaker } from "lucide-react";
+import { ExternalLink, Hand, Mic } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GAME_BY_ID } from "../../../games/registry";
 import { confetti } from "../../../lib/confetti";
@@ -28,6 +28,7 @@ import { Composer } from "./DanmuPad";
 import { GiftSheet } from "./GiftFields";
 import { NeedSheet } from "./NeedSheet";
 import { PlanSheet } from "./PlanSheet";
+import { NoTv } from "./NoTv";
 import { PartySheet } from "./PartySheet";
 import { Dock, NowSheet, type Tab } from "./Player";
 import { QueueList } from "./QueueList";
@@ -73,7 +74,7 @@ export function DeckPad({ v }: { v: DjView }) {
   const gel = GAME_BY_ID.dj.gel;
   // (the 歌单's order: one player's two songs 10 minutes apart)
   useTicker(live, 4000);
-  const ask = useAsk({ v, me, g });
+  const ask = useAsk({ v, me, g, code });
 
   const [tab, setTab] = useState<Tab>("songs");
   // each tab keeps its place on the page
@@ -171,7 +172,9 @@ export function DeckPad({ v }: { v: DjView }) {
   }, [playing]);
 
   // (a TV that blinks off for a moment, its page refreshed or its Wi-Fi back at once, still counts)
-  const noTv = !useStays((room?.screens ?? 0) > 0, TV_GONE_MS);
+  // (one that's on YouTube with a song only YouTube plays comes back after it: out.ts)
+  const away = !!v.deck.song?.out && !v.deck.still;
+  const noTv = !useStays((room?.screens ?? 0) > 0 || away, TV_GONE_MS);
   const singer = v.deck.song?.sing && !v.deck.paused ? v.deck.song : null;
   const aired = now.r;
   const bday = live && aired?.bday ? aired : null;
@@ -179,22 +182,13 @@ export function DeckPad({ v }: { v: DjView }) {
   return (
     <div className={`djr${tint ? " is-tinted" : ""}${playing ? " is-relay" : ""}`} style={style}>
       <div className="djr-sky" aria-hidden="true" />
-      {noTv && (
-        <p className="djr-tv" role="status">
-          <MonitorSpeaker size={22} aria-hidden="true" />
-          <span>
-            {live ? (zh ? "连不上电视了，歌单给你们留着。在电视上打开 " : "Can't reach the TV. Your playlist is safe: on the TV, open ") : zh ? "还没有电视：在电视或电脑上打开 " : "No TV yet: on a TV or computer, open "}
-            <b>changle.ca/tv/{code}</b>
-            {live && (zh ? " 就接着放" : " to carry on")}
-          </span>
-        </p>
-      )}
+      {noTv && <NoTv code={code} live={live} zh={zh} />}
       {playing && relay && <RelayPad r={relay} g={g} zh={zh} nameOf={nameOf} gel={gel} aside={() => setAside((a) => ({ ...a, [relay.id]: true }))} again={() => setSheet("relay")} />}
       <div id="djr-panel-songs" role="tabpanel" aria-labelledby="djr-tab-songs" className="djr-panel" hidden={playing || tab !== "songs"}>
         <SongBox v={v} g={g} zh={zh} ask={ask} near={near} plan={plan} />
       </div>
       <div id="djr-panel-queue" role="tabpanel" aria-labelledby="djr-tab-queue" className="djr-panel" hidden={playing || tab !== "queue"}>
-        <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={isHost ? () => setSheet("party") : undefined} go={() => go("songs")} plan={plan} />
+        <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={() => setSheet("party")} go={() => go("songs")} plan={plan} />
       </div>
       <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={playing || tab !== "vibe"}>
         {!relay && <RelayCard zh={zh} open={() => setSheet("relay")} />}
@@ -211,6 +205,11 @@ export function DeckPad({ v }: { v: DjView }) {
           </button>
         ) : ask.last ? (
           <AskedCard ask={ask} g={g} zh={zh} gift={(r) => setGift(r.id)} />
+        ) : live && away ? (
+          <p className={`djr-nudge${v.deck.tap ? " is-warn" : ""}`} role="status">
+            {v.deck.tap ? <Hand size={22} aria-hidden="true" /> : <ExternalLink size={22} aria-hidden="true" />}
+            {v.deck.tap ? (zh ? "去电视上点一下，去 YouTube 放这首" : "Tap the TV to play this one on YouTube") : zh ? "在 YouTube 里放着，放完回到点歌的页面，自动下一首" : "It's playing on YouTube. Back on the booth's page, the next song starts"}
+          </p>
         ) : live && v.deck.still && !noTv ? (
           <p className="djr-nudge is-warn" role="status">
             <Hand size={22} aria-hidden="true" />
@@ -246,7 +245,7 @@ export function DeckPad({ v }: { v: DjView }) {
       </div>
 
       <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={lit} on={sheet === "now"} close={() => setSheet(null)} />
-      <PartySheet v={v} g={g} zh={zh} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
+      <PartySheet v={v} g={g} zh={zh} host={isHost} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
       <RelaySetup g={g} zh={zh} gel={gel} on={sheet === "relay"} close={() => setSheet(null)} was={relay?.teams} />
       <PlanSheet v={v} g={g} zh={zh} gel={lit} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
       {near && <MidnightPhone near={near} v={v} zh={zh} gel={own ? colorOf(own) : gel} />}

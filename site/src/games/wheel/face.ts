@@ -6,11 +6,13 @@ import { near, type Ring } from "../../shared/wheelSpin";
  * flapper, at the top, a slice reads the right way up: its words along the rim, its toy under them.
  */
 
-export type FaceSlice = { label: string; color: string; toy: CanvasImageSource | null };
+export type FaceSlice = { label: string; color: string; toy: CanvasImageSource | null; /** a few letters on a plate at the toy's feet */ plate?: string };
 
 /** Where a slice's toy sits: how far out from the middle, and how big (radii). Its words: half as wide as they are (radii), and how far along the slice from its middle they stand (degrees; a wide slice says them more than once). */
 export type Spot = { y: number; d: number; w: number; off: readonly number[] };
 export const NO_SPOT: Spot = { y: 0.5, d: 0.4, w: 0, off: [0] };
+/** The picture on the disc, and what is where on it. */
+export type Face = { canvas: HTMLCanvasElement; ring: Ring; colors: string[]; spots: Spot[] };
 
 const DEG = Math.PI / 180;
 export const NIGHT = "#0e0c22";
@@ -197,6 +199,21 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
         g.shadowBlur = R * 0.028;
         g.shadowOffsetY = R * 0.012;
         g.drawImage(s.toy, -(spot.d / 2) * R, -(spot.y + spot.d / 2) * R, spot.d * R, spot.d * R);
+      }
+      if (s.toy && s.plate) {
+        const em = Math.max(0.052, spot.d * 0.2) * R;
+        const y = -(spot.y - spot.d * 0.4) * R;
+        g.shadowColor = "transparent";
+        g.font = `800 ${em}px ${font}`;
+        const w = g.measureText(s.plate).width + em * 0.95;
+        g.fillStyle = NIGHT;
+        g.beginPath();
+        // (a browser without round corners gets a plate with square ones)
+        if (typeof g.roundRect === "function") g.roundRect(-w / 2, y - em * 0.74, w, em * 1.48, em * 0.74);
+        else g.rect(-w / 2, y - em * 0.74, w, em * 1.48);
+        g.fill();
+        g.fillStyle = "#ffffff";
+        g.fillText(s.plate, 0, y + em * 0.03);
       }
       g.restore();
     }

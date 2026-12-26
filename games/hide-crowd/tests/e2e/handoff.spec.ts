@@ -24,6 +24,18 @@ test("a game opened from a table keeps the table's host, code and penalty, and g
   const tv = await screen(browser);
   await tv.goto(`/hide/tv/${code}?table=ABCD&flat=1`);
   await expect(tv.locator(".tv-code")).toHaveText("ABCD");
+  // (a code is any four letters: the widest stays on one line, inside its card)
+  expect(
+    await tv.locator(".tv-code").evaluate((e) => {
+      const word = e.firstChild as Text;
+      const card = e.closest(".tv-join")!.getBoundingClientRect();
+      const [was, high] = [word.data, e.getBoundingClientRect().height];
+      word.data = "WMQW";
+      const r = e.getBoundingClientRect();
+      word.data = was;
+      return { oneLine: Math.abs(r.height - high) < 1, inside: r.left >= card.left && r.right <= card.right };
+    }),
+  ).toEqual({ oneLine: true, inside: true });
   expect(await tv.locator(".qr").getAttribute("aria-label")).toMatch(/\/t\/ABCD$/);
 
   // a round, so the penalty is the table's own

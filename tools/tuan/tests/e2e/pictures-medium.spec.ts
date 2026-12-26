@@ -61,14 +61,14 @@ test.describe("pictures: a medium copy for cards", () => {
       const found = new URL(sent.url()).pathname.match(/^\/tuan\/img\/([0-9a-f]{32})(\/[sm])?$/);
       if (found) asked.push(found[1] + (found[2] ?? ""));
     });
-    await page.goto("/tuan/");
+    await page.goto("/tuan/shops");
     await expect(page.locator("#home-shops")).toBeAttached();
     await page.waitForLoadState("networkidle");
-    // no large copy anywhere on home
+    // no large copy anywhere on 商家
     expect(asked.filter((one) => !one.includes("/"))).toEqual([]);
     // a card well below the screen has asked for nothing yet
     const far = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLImageElement>(".store-wide img, .deal-cover img")].filter((img) => img.getBoundingClientRect().top > innerHeight + 150).map((img) => img.getAttribute("src")),
+      [...document.querySelectorAll<HTMLImageElement>(".store-wide img")].filter((img) => img.getBoundingClientRect().top > innerHeight + 150).map((img) => img.getAttribute("src")),
     );
     expect(far.length).toBeGreaterThan(0);
     expect(far.filter(Boolean)).toEqual([]);

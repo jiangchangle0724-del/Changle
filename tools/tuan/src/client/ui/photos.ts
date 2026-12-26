@@ -14,7 +14,7 @@ const MEDIUM_MAX = 136_000;
 const SMALL_MAX = 58_000;
 
 /** The picture, drawn `size` across at most: all of it, or the middle square of it. */
-function canvasOf(picture: ImageBitmap | HTMLImageElement, size: number, square: boolean): HTMLCanvasElement {
+export function canvasOf(picture: ImageBitmap | HTMLImageElement | HTMLCanvasElement, size: number, square: boolean): HTMLCanvasElement {
   const side = Math.min(picture.width, picture.height);
   const [sx, sy, sw, sh] = square ? [(picture.width - side) / 2, (picture.height - side) / 2, side, side] : [0, 0, picture.width, picture.height];
   const scale = Math.min(1, size / Math.max(sw, sh));
@@ -45,17 +45,20 @@ async function fileOf(canvas: HTMLCanvasElement, max: number): Promise<Blob> {
   throw new Error("big");
 }
 
-/** A picture from the phone made ready: its three copies. */
-export async function readyPhoto(file: File): Promise<{ large: Blob; medium: Blob; small: Blob }> {
-  const picture = await createImageBitmap(file);
+/** A picture from the phone made ready: its three copies. `touch`: what's done to the large one first, for the others to be drawn from it (a merchant's made lighter: photos-my.ts). */
+export async function readyPhoto(file: Blob | HTMLCanvasElement, touch?: (large: HTMLCanvasElement) => void): Promise<{ large: Blob; medium: Blob; small: Blob }> {
+  const picture = file instanceof Blob ? await createImageBitmap(file) : file;
   try {
+    const large = canvasOf(picture, LARGE, false);
+    touch?.(large);
+    const from = touch ? large : picture;
     return {
-      large: await fileOf(canvasOf(picture, LARGE, false), LARGE_MAX),
-      medium: await fileOf(canvasOf(picture, MEDIUM, false), MEDIUM_MAX),
-      small: await fileOf(canvasOf(picture, SMALL, true), SMALL_MAX),
+      large: await fileOf(large, LARGE_MAX),
+      medium: await fileOf(canvasOf(from, MEDIUM, false), MEDIUM_MAX),
+      small: await fileOf(canvasOf(from, SMALL, true), SMALL_MAX),
     };
   } finally {
-    picture.close();
+    if ("close" in picture) picture.close();
   }
 }
 
@@ -70,7 +73,7 @@ export async function mediumOf(large: Blob): Promise<Blob> {
 }
 
 /** Make a picture of the goods ready, send it, and say its name on the server. */
-export async function sendPhoto(slug: string, file: File): Promise<string> {
-  const { large, medium, small } = await readyPhoto(file);
+export async function sendPhoto(slug: string, file: Blob | HTMLCanvasElement, touch?: (large: HTMLCanvasElement) => void): Promise<string> {
+  const { large, medium, small } = await readyPhoto(file, touch);
   return (await uploadPhoto(slug, large, small, medium)).id;
 }

@@ -13,7 +13,7 @@ import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
 import { orderGoing } from "../going";
 import { dayText, inWeChat, pickupStage, slotDayWords, t, type Key } from "../i18n";
-import { brandStyle, Copyable, CopyButton, IconCalendar, IconNext, IconPin, initial, Lines, money, svg } from "./common";
+import { Copyable, CopyButton, IconCalendar, IconNext, IconPin, IconTalk, Lines, brandStyle, initial, money, svg } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
 
@@ -23,10 +23,14 @@ type Booked = { at: number; end: number } | null | undefined;
 /** On the stub: the day booked, else how it comes (a pin, a van, a parcel). */
 function Stub({ slot, how, now }: { slot: Booked; how: How; now: number }) {
   if (!slot) return <span class="ticket-day">{how === "pickup" ? <IconPin size={26} /> : how === "post" ? <IconParcel size={26} /> : <IconVan size={26} />}</span>;
-  const { top, date } = slotDayWords(vancouverDay(slot.at), vancouverDay(now));
+  return <StubDay day={vancouverDay(slot.at)} now={now} />;
+}
+/** A day on a ticket's stub: 今天, 明天 or its weekday (a long word, Tomorrow, smaller), over its date. */
+export function StubDay({ day, now }: { day: string; now: number }) {
+  const { top, date } = slotDayWords(day, vancouverDay(now));
   return (
     <span class="ticket-day">
-      <strong>{top}</strong>
+      <strong data-long={top.length > 5 ? "" : undefined}>{top}</strong>
       <span>{date}</span>
     </span>
   );
@@ -155,13 +159,16 @@ export function Door({ door, place, soon }: { door: string | undefined; /** what
 
 /**
  * 怎么去、加到日历 (T110), under a ticket still to be used: the map, where its place is an address, and its time on the
- * phone's calendar (WeChat's own browser can't take a calendar file). Neither: nothing.
+ * phone's calendar (WeChat's own browser can't take a calendar file). `bell`: being told as it moves (push.tsx, T159), first.
+ * `children`: another button beside them (订单留言, T144). None of them: nothing.
  */
-export function ThereAndThen({ place, ics }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null }) {
+export function ThereAndThen({ place, ics, bell, children }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null; bell?: ComponentChildren; children?: ComponentChildren }) {
   const then = ics !== null && !inWeChat();
-  if (!place && !then) return null;
+  const n = [place, then, bell, children].filter(Boolean).length;
+  if (!n) return null;
   return (
-    <div class="book-acts">
+    <div class="book-acts" data-n={n}>
+      {bell}
       {then && (
         <a class="btn btn-quiet" href={ics}>
           <IconCalendar />
@@ -169,6 +176,7 @@ export function ThereAndThen({ place, ics }: { /** what a map can be asked for; 
         </a>
       )}
       {place && <Directions place={place} />}
+      {children}
     </div>
   );
 }
@@ -238,7 +246,15 @@ export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: n
         </span>
         <span class="mine-ticket-what">{what || (card.store ? t("shopGoods") : card.title)}</span>
         <span class="mine-ticket-end">
-          <span class={card.arrived || card.run ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
+          {/* (订单留言, T144: a word from the shop comes before where it stands) */}
+          {card.told ? (
+            <span class="chip chip-new">
+              <IconTalk size={14} />
+              {t("talkNew")}
+            </span>
+          ) : (
+            <span class={card.arrived || card.run ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
+          )}
           {/* (on its way: how many doors are before theirs takes the room, and nobody asks for the code) */}
           {!card.run && <span class="code">{card.code}</span>}
         </span>

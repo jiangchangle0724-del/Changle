@@ -11,7 +11,7 @@
 //                               (scripts/styles.mjs): home-<hash>.css… for the page opened first, usual-<hash>.css for
 //                               the usual ones, which comes after it, other-<hash>.css with those few people open
 //   assets/fonts/               the site's two fonts
-//   licences.txt                the fonts' licences
+//   licences.txt                the licences of what others made: the fonts, and the search's table of characters
 //   assets/media/               the 开店 page's films and their first pictures (src/client/media/)
 //   share/sell.jpg              the 开店 page's picture, for a link to it sent on
 //   demo/                       photos for the example shops
@@ -53,17 +53,21 @@ for (const [name, one, english] of [["manifest", app, "Van Finds"], ["my", offic
   await writeFile(`${out}/${name}-ios-en.webmanifest`, JSON.stringify({ ...iphone, lang: "en-CA", short_name: english }));
 }
 
-// the 开店 page's picture for a link sent on, and the halls' (src/server/worker.ts): plain names, as a card's picture wants
+// the 开店 page's picture for a link sent on, the halls' and a gift's (src/server/worker.ts): plain names, as a card's picture wants
 await mkdir(`${out}/share`, { recursive: true });
-for (const file of ["sell.jpg", "hall.jpg"]) await copyFile(`src/client/share/${file}`, `${out}/share/${file}`);
+for (const file of ["sell.jpg", "hall.jpg", "present.jpg"]) await copyFile(`src/client/share/${file}`, `${out}/share/${file}`);
 
 await mkdir(`${out}/demo`, { recursive: true });
 for (const file of await readdir("src/client/demo")) {
   if (file.endsWith(".jpg")) await copyFile(`src/client/demo/${file}`, `${out}/demo/${file}`);
 }
 
-const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
-await writeFile(`${out}/licences.txt`, `跟一单 · Count Me In: third-party fonts and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
+const licences = [
+  ...["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`),
+  // (the search's table of characters: src/engine/alike.ts)
+  readFile("src/engine/alike-licence.txt", "utf8").then((text) => `Open Chinese Convert (OpenCC), its dictionaries of characters, changed: https://github.com/BYVoid/OpenCC, Apache License 2.0\n\n${text}`),
+];
+await writeFile(`${out}/licences.txt`, `温村好物 · Van Finds: what others made in it, and its licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 // Scripts, styles and fonts never change under one name: a year, no questions asked.
 await writeFile("dist/client/_headers", "/tuan/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
@@ -100,19 +104,21 @@ async function page(js, cssName, { preload = [], file = "index.html", parts = []
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyTop", "Run", "PasteSheet", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved", "Give", "TakeShop"].map(name => `src/client/ui/${name}.tsx`);
+const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "StockSheet", "PictureSheet", "PhotoCells", "PhotoLight", "Retouch", "Moments", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "Faults", "Promos", "PromoNews", "MyTop", "Run", "LabelSheet", "PasteSheet", "MyOrders", "ShopTalk", "WriteDoor", "WriteOrder", "ChainSheet", "OwedDoor", "OwedSheet", "Earned", "CostSheet", "PrepDoor", "PrepSheet", "EveryWeek", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved", "Give", "TakeShop"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
-  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/Frame.tsx",
-  "src/client/nav-my.ts", "src/client/waiting.ts", "src/client/api-run.ts", "src/client/i18n-run.ts", "src/client/i18n-paste.ts", "src/client/api-give.ts", "src/engine/paste.ts", "src/engine/terms.ts", "src/client/ui/arrange.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
-  "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx",
+  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Waits.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/StockBar.tsx", "src/client/ui/photos-my.ts", "src/client/ui/Daily.tsx", "src/client/ui/Frame.tsx",
+  "src/client/nav-my.ts", "src/client/waiting.ts", "src/client/api-run.ts", "src/client/i18n-run.ts", "src/client/i18n-paste.ts", "src/client/i18n-labels.ts", "src/client/i18n-write.ts", "src/client/i18n-chain.ts", "src/engine/chain-read.ts", "src/client/i18n-owe.ts", "src/client/i18n-moments.ts", "src/engine/moments.ts", "src/client/ui/squares.ts", "src/client/i18n-cost.ts", "src/engine/cost.ts", "src/client/i18n-prep.ts", "src/engine/prep.ts", "src/client/i18n-week.ts", "src/client/ui/owing.ts", "src/client/ui/labels.ts", "src/engine/labels.ts", "src/client/api-give.ts", "src/engine/paste.ts", "src/engine/terms.ts", "src/client/ui/arrange.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
+  "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx", "src/client/ui/MomentsDoor.tsx", "src/client/ui/mosaic.ts",
   "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx", "src/client/ui/Gifts.tsx", "src/client/ui/MyBadges.tsx",
 ];
 
 /** A buyer's pages and the script each is in (src/client/ui/lazy.tsx, src/engine/routes.ts); `rare`: one few people open. */
 const PAGES = [
   { name: "home", from: "Home" },
+  { name: "shops", from: "Shops" },
   { name: "shop", from: "Shop" },
   { name: "offer", from: "Offer" },
+  { name: "good", from: "GoodPage" },
   { name: "order", from: "Order" },
   { name: "me", from: "Me" },
   { name: "privacy", from: "Privacy" },
@@ -120,6 +126,8 @@ const PAGES = [
   { name: "line", from: "Line", rare: true },
   { name: "custom", from: "Custom", rare: true },
   { name: "table", from: "TableTop", rare: true },
+  { name: "present", from: "Present", rare: true },
+  { name: "party", from: "Party", rare: true },
   { name: "sell", from: "Sell", rare: true },
   { name: "hall", from: "Hall", rare: true },
 ];
@@ -135,11 +143,13 @@ const MERCHANT_PAGES = {
 // group brings in all of it.
 const GROUPS = [
   // what every page has
-  { of: ["nav.ts", "pictures.ts", "api.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "i18n-my.ts"] },
+  { of: ["nav.ts", "pictures.ts", "api.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "ui/Near.tsx", "ui/ShareSheet.tsx", "ui/flyer.ts", "ui/flyers.ts", "i18n-my.ts"] },
   // goods: how they're shown, sold and spoken of
-  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx", "ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Home.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx"] },
+  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx", "ui/Near.tsx", "ui/flyers.ts"] },
+  // what buyers said of them, and the pictures sent with it (not on a group buy's own page, T167)
+  { of: ["ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Shops.tsx", "ui/Shop.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Custom.tsx"] },
   // a shop's other sides: its tables, what it makes, its badges
-  { of: ["ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/Badges.tsx"], into: ["ui/Home.tsx", "ui/Shop.tsx", "ui/Me.tsx", "ui/Book.tsx", "ui/Custom.tsx"] },
+  { of: ["ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/Badges.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Me.tsx", "ui/Book.tsx", "ui/Custom.tsx"] },
 ];
 /** A merchant's pages each say that their script is here (src/client/came-my.ts), so the one that's opened is drawn with the first frame. */
 const theirPages = {

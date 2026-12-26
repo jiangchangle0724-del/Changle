@@ -12,16 +12,17 @@ import { Sheet } from "./Sheet";
 import { WhoRing } from "./WhoRing";
 import "./PlayersSheet.css";
 
-/** How much of its height the little table gets: less on a short screen, least with the keyboard up. */
+/** How much of its height the little table gets: less on a short screen, least with the keyboard up. (Nobody writing, it is the
+ * screen's own height that counts: an iPhone can go on saying it is short with the keyboard long gone, lib/unstick.ts.) */
 function useTall(typing: boolean) {
-  const room = () => window.visualViewport?.height ?? window.innerHeight;
-  const [h, setH] = useState(room);
+  const [, look] = useState(0);
   useEffect(() => {
     const vv = window.visualViewport;
-    const size = () => setH(room());
+    const size = () => look((n) => n + 1);
     vv?.addEventListener("resize", size);
     return () => vv?.removeEventListener("resize", size);
   }, []);
+  const h = (typing && window.visualViewport?.height) || window.innerHeight;
   return h < 460 ? (typing ? 0.6 : 0.76) : h < 600 ? 0.72 : h < 700 ? 0.92 : 1;
 }
 

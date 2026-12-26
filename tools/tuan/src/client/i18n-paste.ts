@@ -15,6 +15,13 @@ export const PASTE_STRINGS = {
   psFound: { zh: "认出 {n} 样", en: "{n} good(s) found" },
   psNone: { zh: "没认出商品。每样后面写上价钱，比如「水饺 $22」。", en: "No goods found. Put a price after each one, like Dumplings $22." },
   psFirst: { zh: "先把接龙贴进来", en: "Paste your list first" },
+  // …or it's a picture, whose words the phone can take off it (T160)
+  psPicture: { zh: "菜单是张图片？", en: "Is your menu a picture?" },
+  psPictureChat: { zh: "微信里：点开图片，长按，选「提取文字」，把字选上，复制。", en: "In WeChat: open the picture, press and hold it, tap Extract Text, pick the words and copy them." },
+  psPicturePhone: { zh: "iPhone 相册里：按住图上的一个字，点「全选」，再点「拷贝」。", en: "In iPhone Photos: press and hold a word in it, tap Select All, then Copy." },
+  psPicturePaper: { zh: "印在纸上的：先拍一张。", en: "On paper: take a photo of it first." },
+  psPictureThen: { zh: "回到这里点「粘贴」。名字一列、价钱一列的菜单也对得上。", en: "Then come back and tap Paste. Names in one column and prices in another are matched up." },
+  psUneven: { zh: "{n} 行名字、{m} 个价钱，对不上，怕放错就都没放。把不是商品的行删掉，或者补上少的价钱。", en: "{n} line(s) of names but {m} price(s), so none were matched. Take out lines that aren't goods, or add the missing prices." },
   psNext: { zh: "看看这 {n} 样", en: "Look over {n} good(s)" },
 
   // ---------- what was read out of it ----------
@@ -31,6 +38,12 @@ export const PASTE_STRINGS = {
   psPicNew: { zh: "换一张", en: "Another photo" },
   psPicOut: { zh: "拿掉", en: "Take it off" },
   psStay: { zh: "不动了", en: "Leave it" },
+  // …and for the shop's goods that have none yet (PictureSheet.tsx)
+  picTitle: { zh: "加照片", en: "Add photos" },
+  picLead: { zh: "首页先放有照片的商品。一次选好几张，按顺序一样放一张，放错了点一下就能换。", en: "Home shows goods with photos first. Pick several at once: one goes to each, in order. Tap one to move it." },
+  picDone: { zh: "每样都有照片了。", en: "Every one of them has a photo." },
+  picSave: { zh: "存好这 {n} 张", en: "Save {n} photo(s)" },
+  picMore: { zh: "再选几张", en: "Pick more" },
   psName: { zh: "名字", en: "Name" },
   psPrice: { zh: "{name}的价钱", en: "Price of {name}" },
   psSoldBy: { zh: "{name}按什么卖", en: "{name} is sold by" },

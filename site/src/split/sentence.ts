@@ -15,6 +15,7 @@
  * (小王出差 is a business trip; 出的, 出了, 出钱 are); "my treat" and "Steve's treat" are.
  */
 import { guessed } from "./kinds";
+import { WORD_STARTS, pattern } from "./older";
 import { SENTENCE_SAYS as S } from "./words";
 import { fromMinor, isAmount, toMinor } from "./core/money";
 import { decimalsOf } from "./format";
@@ -30,6 +31,8 @@ export type Said = {
   payer?: string;
   /** Who it is for, shared evenly: the people's ids, in their order, at least one. */
   among?: string[];
+  /** No expense: `among`, one of them, owes `payer` that much from something else (欠; offset.ts). */
+  owed?: true;
   /** Which day: 0 today, 1 yesterday, 2 the day before, and so on back. */
   daysAgo?: number;
   /** Which day, when it says a date (12月20日, 12/20, Dec 20): that day, "2026-12-20", the latest that isn't to come. */
@@ -50,13 +53,13 @@ const LONGEST = 400;
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** One word as a pattern: a Latin letter at either end only at a word's edge; a space, any spaces. */
-const pat = (w: string) => `${/^[A-Za-z]/.test(w) ? "(?<![A-Za-z])" : ""}${esc(w).replace(/ /g, "\\s+")}${/[A-Za-z]$/.test(w) ? "(?![A-Za-z])" : ""}`;
+const pat = (w: string) => `${/^[A-Za-z]/.test(w) ? WORD_STARTS : ""}${esc(w).replace(/ /g, "\\s+")}${/[A-Za-z]$/.test(w) ? "(?![A-Za-z])" : ""}`;
 /** Any of these words, the longest first. */
 const any = (words: readonly string[]) => [...words].sort((a, b) => b.length - a.length).map(pat).join("|");
 /** One of the words starting exactly where it is tried (sticky), in any case. */
-const startsWith = (words: readonly string[]) => new RegExp(`(?:${any(words)})`, "iy");
+const startsWith = (words: readonly string[]) => pattern(`(?:${any(words)})`, "iy");
 /** One of the words (then any spaces) ending a text: tried on what comes before something. */
-const endsWith = (words: readonly string[]) => new RegExp(`(?:${any(words)})\\s*$`, "i");
+const endsWith = (words: readonly string[]) => pattern(`(?:${any(words)})\\s*$`, "i");
 
 const SPACES = /\s*/y;
 /** What parts of a sentence apart, besides spaces. */
@@ -66,104 +69,112 @@ const DIGITS = esc(S.digits);
 const PLACES = esc(Object.keys(S.places).join(""));
 const TEN = esc(Object.keys(S.places).find((k) => S.places[k] === 10) ?? "");
 /** A run of Chinese numerals, a digit or ten first (百货, 万达, 千岛湖 aren't numbers); Arabic digits may stand among them, beside a place (3千, 1万2; 火锅186四个人 is two numbers). */
-const NUMERALS = `(?:[${DIGITS}]|${TEN}|\\d+(?=[${PLACES}]))(?:[${DIGITS}${PLACES}]|(?<=[${PLACES}])\\d+)*`;
-const CJK_NUMBER = new RegExp(NUMERALS, "g");
-const ARABIC = /(?<![\d.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?!\d)/g;
-const ONE_DIGIT = new RegExp(`\\d(?![\\d.])|[${DIGITS}](?![${DIGITS}${PLACES}])`, "y");
+const NUMERALS = `(?:[${DIGITS}]|${TEN}\\d*|\\d+(?=[${PLACES}]))(?:[${DIGITS}]|[${PLACES}]\\d*)*`;
+const CJK_NUMBER = pattern(NUMERALS, "g");
+const ARABIC = pattern("(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?|\\.\\d+)(?!\\d)", "g", "[\\d.]");
+const ONE_DIGIT = pattern(`\\d(?![\\d.])|[${DIGITS}](?![${DIGITS}${PLACES}])`, "y");
 
-const ME = new RegExp(`(?<!${any(S.notMeBefore)})(?:${any(S.me)})(?!${any(S.notMeAfter)})`, "gi");
-const DAYS = S.days.map((d) => ({ back: d.back, re: new RegExp(any(d.says), "gi") }));
+const ME = pattern(`(?:${any(S.me)})(?!${any(S.notMeAfter)})`, "gi", any(S.notMeBefore));
+const DAYS = S.days.map((d) => ({ back: d.back, re: pattern(any(d.says), "gi") }));
 const TIME_OF_DAY = startsWith(S.timeOfDay);
 const TIME_IN_NOTE = startsWith(S.timeInNote);
-const PAUSES = new RegExp(any(S.pauses), "gi");
+const PAUSES = pattern(any(S.pauses), "gi");
 const MONTH = `(?<m>${S.months.map((m) => `${m.slice(0, 3)}(?:${m.slice(3)})?`).join("|")}|Sept)\\.?`;
 const ORDINAL = "(?:st|nd|rd|th)?";
 /** The ways a date is written: 2026年12月20日 and 12月20号; 2026-12-20; 12/20 where the line begins (anywhere else it may be a share of something); Dec 20th; 20 Dec. */
 const DATES = [
-  `(?<!\\d)(?:(?<y>\\d{4})\\s*[${S.yearMark}]\\s*)?(?<m>\\d{1,2})\\s*[${S.monthMark}]\\s*(?<d>\\d{1,2})(?:\\s*[${S.dayMarks}])?(?!\\d)`,
-  "(?<!\\d)(?<y>\\d{4})[-/.](?<m>\\d{1,2})[-/.](?<d>\\d{1,2})(?!\\d)",
-  "(?<=^\\s*)(?<y>)(?<m>\\d{1,2})/(?<d>\\d{1,2})(?![\\d/])",
-  `(?<![A-Za-z])(?<y>)${MONTH}\\s+(?<d>\\d{1,2})${ORDINAL}(?![\\d.:]|[A-Za-z])`,
-  `(?<!\\d)(?<y>)(?<d>\\d{1,2})${ORDINAL}\\s+${MONTH}(?![A-Za-z])`,
-].map((re) => new RegExp(`(?<all>${re})`, "i"));
+  ["\\d", `(?:(?<y>\\d{4})\\s*[${S.yearMark}]\\s*)?(?<m>\\d{1,2})\\s*[${S.monthMark}]\\s*(?<d>\\d{1,2})(?:\\s*[${S.dayMarks}])?(?!\\d)`],
+  ["\\d", "(?<y>\\d{4})[-/.](?<m>\\d{1,2})[-/.](?<d>\\d{1,2})(?!\\d)"],
+  ["\\S\\s*", "(?<y>)(?<m>\\d{1,2})/(?<d>\\d{1,2})(?![\\d/])"],
+  ["[A-Za-z]", `(?<y>)${MONTH}\\s+(?<d>\\d{1,2})${ORDINAL}(?![\\d.:]|[A-Za-z])`],
+  ["\\d", `(?<y>)(?<d>\\d{1,2})${ORDINAL}\\s+${MONTH}(?![A-Za-z])`],
+].map(([before, date]) => pattern(`(?<all>${date})`, "i", before));
 /** The time right after a date (12/20 19:30): no part of what it was. */
 const CLOCK = /\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m(?![a-z]))?/iy;
-const PUNCTUATION = new RegExp(any(S.punctuation), "gi");
-const REPEATED = new RegExp(`(${any([...S.me, ...S.days.flatMap((d) => d.says), ...S.paidAfter, ...S.shareAlone])})(?:[\\s,]*\\1)+`, "gi");
+const PUNCTUATION = pattern(any(S.punctuation), "gi");
+const REPEATED = pattern(`(${any([...S.me, ...S.days.flatMap((d) => d.says), ...S.paidAfter, ...S.shareAlone])})(?:[\\s,]*\\1)+`, "gi");
 const LAST_CJK = S.lastWeek.filter((w) => !/[A-Za-z]/.test(w)).map(esc).join("|");
 const LAST_LATIN = S.lastWeek.filter((w) => /[A-Za-z]/.test(w)).map(pat).join("|");
-const WEEKDAYS = new RegExp(`(?:(${LAST_CJK})|(${LAST_LATIN})\\s+)?(?:${S.weekdays.map((names) => `(${any(names)})`).join("|")})`, "gi");
+const WEEKDAYS = pattern(`(?:(${LAST_CJK})|(${LAST_LATIN})\\s+)?(?:${S.weekdays.map((names) => `(${any(names)})`).join("|")})`, "gi");
 const CURRENCY_WORDS = Object.entries(S.currencies)
   .flatMap(([code, words]) => words.map((w) => ({ code, w })))
   .sort((a, b) => b.w.length - a.w.length);
 const CURRENCY_ALT = CURRENCY_WORDS.map((c) => `(${pat(c.w)})`).join("|");
-const CURRENCY = new RegExp(CURRENCY_ALT, "gi");
-const CURRENCY_BEFORE = new RegExp(`(?:${CURRENCY_ALT})\\s*$`, "i");
-const CURRENCY_AFTER = new RegExp(`(?:${CURRENCY_ALT})`, "iy");
+const CURRENCY = pattern(CURRENCY_ALT, "gi");
+const CURRENCY_BEFORE = pattern(`(?:${CURRENCY_ALT})\\s*$`, "i");
+const CURRENCY_AFTER = pattern(`(?:${CURRENCY_ALT})`, "iy");
 /** Which currency a match of one of the three above names. */
 const codeOf = (m: RegExpExecArray | RegExpMatchArray) => CURRENCY_WORDS[m.slice(1).findIndex((g) => g !== undefined)].code;
 const PLAIN_SIGN = endsWith(S.plainSigns);
-const NOT_NUMBERS = new RegExp(any(S.notNumbers), "g");
-const SPOKEN_DECIMAL = new RegExp(`([\\d${DIGITS}${PLACES}]+)${S.point}([\\d${DIGITS}]{1,2})(?![\\d${DIGITS}${PLACES}])`, "g");
-const TWO_DIGITS = new RegExp(`([\\d${DIGITS}])([\\d${DIGITS}])(?![\\d${DIGITS}${PLACES}])`, "y");
+const NOT_NUMBERS = pattern(any(S.notNumbers), "g");
+const SPOKEN_DECIMAL = pattern(`([\\d${DIGITS}${PLACES}]+)${S.point}([\\d${DIGITS}]{1,2})(?![\\d${DIGITS}${PLACES}])`, "g");
+const TWO_DIGITS = pattern(`([\\d${DIGITS}])([\\d${DIGITS}])(?![\\d${DIGITS}${PLACES}])`, "y");
 const WHOLE = startsWith(S.wholeUnits);
 const TENTHS = startsWith(S.tenthUnits);
 const HUNDREDTHS = startsWith(S.hundredthUnits);
 const PLAIN_UNIT = startsWith(S.plainUnits);
 /** A count after a number: 4个人, 4 个人, 3 ways; and right after it only, 3晚 (186 晚饭 is money, then dinner). */
 const COUNT = startsWith(S.counts);
-const COUNT_APART = new RegExp(`(?!${any([...S.notCounts, ...S.notOneOf])})(?:${any(S.countsApart)})(?=\\s*\\p{L})`, "iyu");
-const COUNT_RIGHT_AFTER = new RegExp(`(?!${any(S.notCounts)})(?:${any(S.countsRightAfter)})`, "iy");
+const COUNT_APART = pattern(`(?!${any([...S.notCounts, ...S.notOneOf])})(?:${any(S.countsApart)})(?=\\s*\\p{L})`, "iyu");
+const COUNT_RIGHT_AFTER = pattern(`(?!${any(S.notCounts)})(?:${any(S.countsRightAfter)})`, "iy");
 const PLUS = startsWith(S.plus);
 const BETWEEN = `(?:(?:${any(S.paidBetween)})\\s*){0,2}`;
-const PAID_AFTER = new RegExp(`${BETWEEN}(?:${any(S.paidAfter)})`, "iy");
+const PAID_AFTER = pattern(`${BETWEEN}(?:${any(S.paidAfter)})`, "iy");
 const PAID_AT_END = startsWith(S.paidAtEnd);
 const PAID_BEFORE = endsWith(S.paidBefore);
 const PAID_ON = endsWith(S.paidOn);
 /** 请大家喝奶茶, 请吃饭: taken up to 我们, but not as far as 大家 (who it is for) or 吃 (what it was). */
-const TREATS = new RegExp(`${BETWEEN}(?:${any(S.treats)})(?:(?:${any(S.treatsWhom.filter((w) => !S.everyone.includes(w)))})|(?=\\s*(?:${any([...S.treatsWhom, ...S.treatsTo])})))`, "iy");
+const TREATS = pattern(`${BETWEEN}(?:${any(S.treats)})(?:(?:${any(S.treatsWhom.filter((w) => !S.everyone.includes(w)))})|(?=\\s*(?:${any([...S.treatsWhom, ...S.treatsTo])})))`, "iy");
 const ALONG = `(?!\\s*(?:(?:${any(S.along)}|[\\d${DIGITS}])\\s*)*(?:${any(S.cameAlong)}))`;
-const GOT_AFTER = new RegExp(`${BETWEEN}(?:${any(S.gotAfter)})(?:\\s+(?:${any(S.gotThat)}))?${ALONG}`, "iy");
-const GOT_AT_END = new RegExp(`${BETWEEN}(?:${any(S.gotAtEnd)})`, "iy");
-const GOT_AT = new RegExp(`${BETWEEN}(?:${any(S.gotAt)})`, "iy");
+const GOT_AFTER = pattern(`${BETWEEN}(?:${any(S.gotAfter)})(?:\\s+(?:${any(S.gotThat)}))?${ALONG}`, "iy");
+const GOT_AT_END = pattern(`${BETWEEN}(?:${any(S.gotAtEnd)})`, "iy");
+const GOT_AT = pattern(`${BETWEEN}(?:${any(S.gotAt)})`, "iy");
 /** 超市买的, Costco 买菜: a word or two of a place, then that they got it there. */
-const GOT_THERE = new RegExp(`^\\s*(?<place>[\\p{L}&'\u2019]{1,12}?(?:\\s[\\p{L}&'\u2019]{1,12}?){0,2}?)\\s*(?:(?<got>${any(S.gotAfter)})|(?=${any(S.gotWhat)}))`, "iu");
-const GOT_WHAT = new RegExp(`${BETWEEN}(?!${any(S.notGot)})(?=(?<verb>${any(S.gotWhat)}))`, "iy");
-const CARD_AFTER = new RegExp(`(?:${any(S.cardAfter)})(?![${S.notCard}])`, "iy");
+const GOT_THERE = pattern(`^\\s*(?<place>[\\p{L}&'\u2019]{1,12}?(?:\\s[\\p{L}&'\u2019]{1,12}?){0,2}?)\\s*(?:(?<got>${any(S.gotAfter)})|(?=${any(S.gotWhat)}))`, "iu");
+const GOT_WHAT = pattern(`${BETWEEN}(?!${any(S.notGot)})(?=(?<verb>${any(S.gotWhat)}))`, "iy");
+const CARD_AFTER = pattern(`(?:${any(S.cardAfter)})(?![${S.notCard}])`, "iy");
 const CARD_BEFORE = endsWith(S.cardBefore);
-const FOR_SOMEONE = new RegExp(`${BETWEEN}(?:${any(S.forSomeone)})`, "iy");
+const FOR_SOMEONE = pattern(`${BETWEEN}(?:${any(S.forSomeone)})`, "iy");
 const BEFORE_FOR = endsWith(S.forSomeone);
 const FOR_US = startsWith(S.treatsWhom);
-const PRESENT = new RegExp(any(S.presents), "i");
+const PRESENT = pattern(any(S.presents), "i");
 const PORTION = startsWith(S.portion);
 /** 老王买了个蛋糕, bought the turkey: right behind getting it, the little word before what it was. */
-const GOT_ONE = new RegExp(`(?:${any([...S.paidAfter, ...S.gotAfter].filter((w) => w.endsWith(S.done) || /[a-z]$/i.test(w)))})(?:\\s+(?:${any(S.me)}))?\\s*$`, "i");
-const ONE_OF = new RegExp(`(?:(?!${any(S.notOneOf)})(?:${any(S.oneOf)})(?=\\s*\\p{L})|(?:${S.theOne.join("|")})(?=\\s+\\p{L}))`, "yu");
+const GOT_ONE = pattern(`(?:${any([...S.paidAfter, ...S.gotAfter].filter((w) => w.endsWith(S.done) || /[a-z]$/i.test(w)))})(?:\\s+(?:${any(S.me)}))?\\s*$`, "i");
+const ONE_OF = pattern(`(?:(?!${any(S.notOneOf)})(?:${any(S.oneOf)})(?=\\s*\\p{L})|(?:${S.theOne.join("|")})(?=\\s+\\p{L}))`, "yu");
 /** Right before someone: whatever they got, it isn't they who are said to have (和小王买菜, 送小王). */
 const NOT_BY_THEM = endsWith([...S.notTheirs, ...S.nameLinks, ...S.shareAmong, ...S.exceptBefore]);
 const SELF_TREAT = startsWith(S.selfTreat);
 const PER_BEFORE = endsWith(S.perBefore);
 const PER_AFTER = startsWith(S.perAfter);
-const NUMBER_START = new RegExp(`[\\d${DIGITS}${TEN}]`, "y");
+const NUMBER_START = pattern(`[\\d${DIGITS}${TEN}]`, "y");
 const PER_ITEM = startsWith(S.perItem);
 const TOTAL_BEFORE = endsWith(S.totalBefore);
-const PER_WORD = new RegExp(any(S.perBefore), "gi");
-const HEADCOUNT = new RegExp(`(${NUMERALS}|\\d+)\\s*(?:${any(S.peopleUnits)})|(?:${any(S.pair)})`, "gi");
-const JUST_US = new RegExp(any(S.justUs), "gi");
-const EVERYONE = new RegExp(`(?:${any(S.everyone)})(?:\\s*(?:${any(S.shareAfter)}))?`, "gi");
-const SHARE_ALONE = new RegExp(any(S.shareAlone), "gi");
+const PER_WORD = pattern(any(S.perBefore), "gi");
+const HEADCOUNT = pattern(`(${NUMERALS}|\\d+)\\s*(?:${any(S.peopleUnits)})|(?:${any(S.pair)})`, "gi");
+const JUST_US = pattern(any(S.justUs), "gi");
+const EVERYONE = pattern(`(?:${any(S.everyone)})(?:\\s*(?:${any(S.shareAfter)}))?`, "gi");
+const SHARE_ALONE = pattern(any(S.shareAlone), "gi");
 const SHARE_BEFORE = endsWith(S.shareAlone);
 const SHARE_AFTER = startsWith(S.shareAfter);
 const SHARE_WITH = endsWith(S.shareWith);
 const SHARE_AMONG = endsWith(S.shareAmong);
 const EXCEPT_BEFORE = endsWith(S.exceptBefore);
-const EXCLUSION = new RegExp(any(S.exceptBefore), "gi");
+const EXCLUSION = pattern(any(S.exceptBefore), "gi");
 const EXCEPT_AFTER = startsWith(S.exceptAfter);
 const LINK_BEFORE = endsWith(S.nameLinks);
 const LINK_AFTER = startsWith(S.nameLinks);
-const JOINER = new RegExp(`\\s*(?:${any(S.joiners)})\\s*|\\s+`, "iy");
-const FILLER_START = new RegExp(`^(?:${any(S.fillers)})`, "i");
-const FILLER_END = new RegExp(`(?:${any(S.fillers)})$`, "i");
+const JOINER = pattern(`\\s*(?:${any(S.joiners)})\\s*|\\s+`, "iy");
+/** 欠, with 之前, 还 before it; and none of 没欠, don't owe. */
+const OWES = pattern(`(?:(?:${any(S.owesBetween)})\\s*)*(?:${any(S.owes)})`, "gi");
+const OWES_NOT = endsWith(S.owesNot);
+const SET_OFF = pattern(any(S.setOff), "gi");
+const OWES_FROM = pattern(`^(?:(?:${any([...S.owesFrom, ...S.owesBetween, ...S.me])})\\s*)+$`, "i");
+const WHOSE = startsWith([S.whose]);
+const OWES_EACH = endsWith(S.owesEach);
+const EACH_OWED = startsWith(S.owesEach);
+const FILLER_START = pattern(`^(?:${any(S.fillers)})`, "i");
+const FILLER_END = pattern(`(?:${any(S.fillers)})$`, "i");
 
 const overlaps = (a: Span, b: Span) => a.from < b.to && b.from < a.to;
 
@@ -229,6 +240,55 @@ function rateTotal(price: string, heads: number, currency?: string, stated?: Amo
   return fromMinor(total, decimals).replace(/\.00$|(\.\d)0$/, "$1");
 }
 
+/** Who owes whom, as a sentence says it: usually one and one. `each`: so much for every one of several. `spans`: the words that say so, the first where it begins. */
+type Owing = { from: string[]; to: string[]; each: boolean; spans: Span[]; end: number };
+
+/**
+ * Who owes whom (欠), from something else than what this ledger is for. Nobody named before it: whoever types owes it;
+ * nobody after it: it is owed to them. 抵消小美 20 says the same of whoever types and 小美. Nothing where it is only half
+ * said, or whoever types isn't known to be anybody. `plain`: the sentence without what was read of it so far.
+ */
+function owings(t: string, plain: string, mentions: Mention[], me: string | undefined): Owing[] {
+  const blank = (from: number, to: number) => from <= to && !plain.slice(from, to).trim();
+  /** Someone and whoever is joined to them (小美和阿杰), from the one at `i` on, or back. */
+  const joined = (i: number, way: 1 | -1): Mention[] => {
+    const all = [mentions[i]];
+    for (let k = i + way; k >= 0 && k < mentions.length; k += way) {
+      const [a, b] = way > 0 ? [mentions[k - 1], mentions[k]] : [mentions[k], mentions[k + 1]];
+      JOINER.lastIndex = a.to;
+      if (!JOINER.exec(t) || JOINER.lastIndex !== b.from || !t.slice(a.to, b.from).trim()) break;
+      all[way > 0 ? "push" : "unshift"](mentions[k]);
+    }
+    return all;
+  };
+  const found: Owing[] = [];
+  const off = [...t.matchAll(SET_OFF)].map((o) => ({ from: o.index, to: o.index + o[0].length }));
+  for (const m of t.matchAll(OWES)) {
+    const verb = { from: m.index, to: m.index + m[0].length };
+    if (OWES_NOT.test(t.slice(0, verb.from)) || mentions.some((n) => overlaps(n, verb))) continue;
+    // (小美和阿杰各欠我 20)
+    const every = OWES_EACH.exec(t.slice(0, verb.from));
+    const start = every && !mentions.some((n) => overlaps(n, { from: every.index, to: verb.from })) ? every.index : verb.from;
+    const i = mentions.findIndex((n) => blank(n.to, start));
+    const k = mentions.findIndex((n) => blank(verb.to, n.from));
+    const by = i < 0 ? [] : joined(i, -1);
+    const whom = k < 0 ? [] : joined(k, 1);
+    const last = whom.at(-1)?.to ?? verb.to;
+    // (欠小美的 20; 欠小美和阿杰各 20)
+    const each = whom.length > 1 ? next(t, last, EACH_OWED) : -1;
+    const end = Math.max(last, each, next(t, last, WHOSE));
+    const ids = (list: Mention[]) => (list.length ? list.map((n) => n.id) : [me ?? null]);
+    const [from, to] = [ids(by), ids(whom)];
+    if ([...from, ...to].some((id) => !id) || from.some((id) => to.includes(id)) || (from.length > 1 && to.length > 1)) continue;
+    found.push({ from: from as string[], to: to as string[], each: from.length > 1 ? start < verb.from || t.slice(verb.from, verb.to).includes(S.owesEach[2]) : to.length > 1 && each >= 0, spans: [{ from: by[0]?.from ?? start, to: end }, ...off], end });
+  }
+  if (found.length || !me || off.length !== 1) return found;
+  const others = mentions.filter((n) => n.id !== me);
+  if (others.length !== 1 || !others[0].id || !(blank(off[0].to, others[0].from) || blank(others[0].to, off[0].from))) return [];
+  const spans = [others[0], ...off].sort((x, y) => x.from - y.from);
+  return [{ from: [me], to: [others[0].id], each: false, spans: [...spans, ...mentions.filter((n) => n.id === me)], end: spans[1].to }];
+}
+
 /**
  * Read one sentence. `people` is the ledger's roster, in its order; `me` the id of whoever is
  * typing (undefined when this phone doesn't know which of them it is); `weekday` today's day of the
@@ -258,20 +318,20 @@ export const LINES_MAX = 40;
 
 /** What stands before each line of a list, a dash, a dot or its number: never an amount ("12.5 咖啡"). */
 const BULLET = /^\s*(?:[-–—*•·▪◦]+\s*|[(（]?\d{1,2}[.、)）]\s*(?=[^\d\s]))/;
-const TOTAL = new RegExp(`^(?:${any(S.totalLine)})`, "i");
-const ONE_SUM = new RegExp(any(S.oneSum), "i");
-const ALL_OF_THEM = new RegExp(`^[\\s,，、]*(?:${any(S.allOfThem)})`, "i");
+const TOTAL = pattern(`^(?:${any(S.totalLine)})`, "i");
+const ONE_SUM = pattern(any(S.oneSum), "i");
+const ALL_OF_THEM = pattern(`^[\\s,，、]*(?:${any(S.allOfThem)})`, "i");
 const ALL_BEFORE = endsWith(S.allOfThem);
-const ALL_ALONE = new RegExp(`(?:^|[\\s,，、\\d])(?:${any(S.allOfThem)})\\s*$`, "i");
+const ALL_ALONE = pattern(`(?:^|[\\s,，、\\d])(?:${any(S.allOfThem)})\\s*$`, "i");
 /** Marks and spaces, all of it, or at the end. */
 const ONLY_MARKS = /^[\s,，。、；;！!？?：:.]+$/;
 const ENDS_IN_MARKS = /[\s,，、]+$/;
 /** The day a line begins with (昨天, 上周五, last Friday). */
-const LEADS_DAY = new RegExp(`^\\s*(?:${any(S.days.flatMap((d) => d.says))}|(?:(?:${LAST_CJK})|(?:${LAST_LATIN})\\s+)?(?:${any(S.weekdays.flat())}))`, "i");
+const LEADS_DAY = pattern(`^\\s*(?:${any(S.days.flatMap((d) => d.says))}|(?:(?:${LAST_CJK})|(?:${LAST_LATIN})\\s+)?(?:${any(S.weekdays.flat())}))`, "i");
 /** 和, 还有, and: between one thing with a sum and the next, right behind the first sum, or right before the second. */
-const AND_AFTER = new RegExp(`^\\s*(?!${any(S.notAnother)})(?:${any(S.andAnother)})\\s*`, "i");
-const AND_BEFORE = new RegExp(`\\s*(?:${any(S.andAnother)})\\s*$`, "i");
-const AND_FIRST = new RegExp(`^[\\s,，、]*(?:${any(S.thenAnother)})[\\s,，、]*`, "i");
+const AND_AFTER = pattern(`^\\s*(?!${any(S.notAnother)})(?:${any(S.andAnother)})\\s*`, "i");
+const AND_BEFORE = pattern(`\\s*(?:${any(S.andAnother)})\\s*$`, "i");
+const AND_FIRST = pattern(`^[\\s,，、]*(?:${any(S.thenAnother)})[\\s,，、]*`, "i");
 const SUM_FOR = startsWith(S.sumFor);
 const FOR_HOW_MANY = endsWith(S.forHowMany);
 const AT_HOUR = endsWith(S.atHour);
@@ -279,10 +339,10 @@ const AT_HOUR = endsWith(S.atHour);
 const WITH_LAST = "\uE000";
 /** 老王买了, Kevin got, 老王去买: whoever that is, what comes next is theirs too (not 老王买的火鸡, which says whose the turkey is and no more). */
 const GOES_ON = [...S.paidAfter, ...S.gotAfter].filter((w) => w.endsWith(S.done) || /[a-z]$/i.test(w));
-const WENT_AND = new RegExp(`(?:${any(GOES_ON)})|(?:${any(S.gotWhat)})(?!${S.whose})`, "i");
+const WENT_AND = pattern(`(?:${any(GOES_ON)})|(?:${any(S.gotWhat)})(?!${S.whose})`, "i");
 const GOT_FIRST = startsWith(GOES_ON);
 /** Somebody got it, though it doesn't say anyone we know. */
-const SOMEBODY_GOT = new RegExp(any([...S.paidAfter, ...S.gotAfter]), "i");
+const SOMEBODY_GOT = pattern(any([...S.paidAfter, ...S.gotAfter]), "i");
 
 /** A line cut at these places, without what is only marks. */
 const cutAt = (t: string, cuts: number[]) => [0, ...cuts].map((from, i) => t.slice(from, cuts[i] ?? t.length)).map((p, i) => (i < cuts.length ? p.replace(AND_BEFORE, "") : p)).filter((p) => p.replace(ONLY_MARKS, ""));
@@ -292,7 +352,7 @@ function leadingDate(t: string, today: string): string {
 }
 
 /** Before a name by itself: it isn't who paid. */
-const NOT_THEIRS = new RegExp(`^(?:${any([...S.notTheirs, ...S.nameLinks, ...S.shareAmong, ...S.exceptBefore])})$`, "i");
+const NOT_THEIRS = pattern(`^(?:${any([...S.notTheirs, ...S.nameLinks, ...S.shareAmong, ...S.exceptBefore])})$`, "i");
 /** A sum, as far as standing beside it goes: its last digit and what it is in; its sign and first digit. */
 const SUM_ENDS = `[\\d${DIGITS}${PLACES}](?:\\s*(?:${any([...S.wholeUnits, ...S.tenthUnits, ...S.plainUnits])}|${CURRENCY_WORDS.map((c) => pat(c.w)).join("|")}))?`;
 const SUM_BEGINS = `(?:${CURRENCY_WORDS.map((c) => pat(c.w)).join("|")}|[${esc(S.plainSigns.join(""))}])?\\s*[\\d${DIGITS}${TEN}]`;
@@ -302,7 +362,7 @@ function beside(text: string, who: string, words: string[]): boolean {
   if (S.meAlone.includes(who)) return true;
   if (S.meAtAnEnd.includes(who.toLowerCase()) && [words[0], words.at(-1)].includes(who)) return true;
   const t = dictation(text.normalize("NFKC"));
-  return new RegExp(`${SUM_ENDS}[\\s,]*(?:by\\s+)?${pat(who)}[\\s,.。!！]*$|(?:^|[\\s,(])${pat(who)}[\\s,)]+${SUM_BEGINS}`, "i").test(t);
+  return pattern(`${SUM_ENDS}[\\s,]*(?:by\\s+)?${pat(who)}[\\s,.。!！]*$|(?:^|[\\s,(])${pat(who)}[\\s,)]+${SUM_BEGINS}`, "i").test(t);
 }
 
 /**
@@ -316,7 +376,7 @@ export function readLines(text: string, people: { id: string; name: string }[], 
   const names = new Map<string, string>([...S.me.map((w) => [w.toLowerCase(), me ?? ""] as const), ...people.map((p, i) => [called[i].toLowerCase(), p.id] as const)]);
   const whose = (w: string) => names.get(w.toLowerCase());
   // (a name with a space in it is one word of a note all the same)
-  const WORD = new RegExp([...called.filter((n) => /\s/.test(n)).map((n) => `${pat(n)}(?![^\\s()])`), "[^\\s()]+"].join("|"), "gi");
+  const WORD = pattern([...called.filter((n) => /\s/.test(n)).map((n) => `${pat(n)}(?![^\\s()])`), "[^\\s()]+"].join("|"), "gi");
   const read = (t: string, list = false): Said => {
     const said = readSentence(t, people, me, weekday, today);
     if (said.payer || !said.note) return said;
@@ -333,7 +393,7 @@ export function readLines(text: string, people: { id: string; name: string }[], 
     return { ...rest, payer, ...(note ? { note } : {}) };
   };
   const apart = (line: string) => {
-    const parts = line.split(/(?<=[。！？!?])|(?<=\.)\s+/).filter((p) => p.trim());
+    const parts = line.replace(/[。！？!?]|(\.)\s+/g, (end, dot) => `${dot ?? end}\n`).split("\n").filter((p) => p.trim());
     const sums = parts.map((p) => !!read(p).amount);
     if (sums.filter(Boolean).length < 2) return [line];
     // (one with no amount goes on with the one before it: 晚饭 186。小李付的。)
@@ -409,7 +469,7 @@ export function readLines(text: string, people: { id: string; name: string }[], 
     const head = /^\s*([^:：\d]+?)\s*[:：]\s*(?=\S)/.exec(line);
     const holds = head && ((s: Said) => !s.amount && !s.note && Object.keys(s).length > 0)(read(head[1], true)) ? head[1] : "";
     const by = turns(anded(holds ? line.slice(head![0].length) : line));
-    const cut = by.flatMap((p) => (by.length > 1 && sumsIn(p).sums.length < 2 ? [p] : p.split(/(?<=[，、])|(?<=,)(?!\d{3}(?!\d))/))).filter((p) => p.replace(WITH_LAST, "").replace(ONLY_MARKS, ""));
+    const cut = by.flatMap((p) => (by.length > 1 && sumsIn(p).sums.length < 2 ? [p] : p.replace(/[，、]|,(?!\d{3}(?!\d))/g, "$&\n").split("\n"))).filter((p) => p.replace(WITH_LAST, "").replace(ONLY_MARKS, ""));
     const parts = cut.map((p, i) => (i ? p.replace(WITH_LAST, "").replace(AND_FIRST, "") : p));
     // (都是老王付的, at the end: each of them, whoever paid isn't said for)
     const says = parts.map((p) => read(p.replace(ALL_OF_THEM, ""), true));
@@ -459,10 +519,60 @@ export function readLines(text: string, people: { id: string; name: string }[], 
       return `${i && day && !dated ? `${day} ` : ""}${[p, ...more].map((x) => x.replace(ENDS_IN_MARKS, "")).join("，")}`;
     });
   }
+  /**
+   * 火鸡 180 我买的，之前欠小美 20，阿杰 30: who owes whom is a line of its own, with its own sum and what is said behind it; a
+   * name and a sum right after it is one more of the same. 小美和阿杰都欠我 20 is a line for each of the two.
+   */
+  function debts(line: string): string[] {
+    const t = dictation(line.normalize("NFKC").slice(0, LONGEST));
+    const { spots, sums } = sumsIn(t);
+    const all = owings(t, t, spots, me);
+    const several = (d: Owing) => d.each && d.from.length + d.to.length > 2;
+    if (!all.length || (sums.length < 2 && !several(all[0]))) return [line];
+    const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "";
+    const tidied = (p: string) => p.replace(AND_FIRST, "").replace(/^[\s,，、]+/, "").replace(ENDS_IN_MARKS, "").replace(AND_BEFORE, "");
+    const out: string[] = [];
+    let at = 0;
+    for (const [i, d] of all.entries()) {
+      const start = d.spans[0].from;
+      const until = all[i + 1]?.spans[0].from ?? t.length;
+      const own = sums.filter((n) => n.from >= d.end && n.from < until);
+      if (start < at || !own.length) return [line];
+      if (t.slice(at, start).replace(ONLY_MARKS, "")) out.push(...breath(tidied(t.slice(at, start))));
+      // each stretch from here on with a sum of its own: this one, then what comes after the mark before the next
+      const ends = own.map((n, k) => {
+        const to = own[k + 1]?.from;
+        if (to === undefined) return until;
+        const mark = [...t.slice(n.to, to).matchAll(/[,，、。]/g)].at(-1);
+        return mark ? n.to + mark.index + 1 : n.to;
+      });
+      const says = (from: string, to: string, rest: string) => out.push(`${from === me ? S.me[0] : nameOf(from)}${S.owes[2]}${to === me ? S.me[0] : nameOf(to)} ${rest}`);
+      const rest = tidied(t.slice(d.end, ends[0])).trim();
+      if (several(d)) for (const from of d.from) for (const to of d.to) says(from, to, rest);
+      else out.push(tidied(t.slice(start, ends[0])));
+      let more = true;
+      for (const [k, n] of own.slice(1).entries()) {
+        const part = t.slice(ends[k], ends[k + 1]);
+        const who = spots.find((m) => m.from >= ends[k] && m.to <= n.from);
+        // (阿杰 30, and nothing else: he owes it too, or is owed it, whichever of the two isn't whoever types)
+        const same = more && who?.id && !tidied(`${t.slice(ends[k], who.from)}${t.slice(who.to, n.from)}`).trim() && [d.from[0], d.to[0]].includes(me ?? "");
+        if (same && who.id !== me) says(d.from[0] === me ? d.from[0] : who.id!, d.from[0] === me ? who.id! : d.to[0], tidied(t.slice(n.from, ends[k + 1])).trim());
+        else {
+          more = false;
+          out.push(...breath(tidied(part)));
+        }
+      }
+      at = until;
+    }
+    return out;
+  }
   const lines = text
     .split(/[\n\r；;]+/)
     .flatMap((l) => apart(l.replace(BULLET, "")))
-    .flatMap(breath)
+    .flatMap((l) => {
+      const cut = debts(l);
+      return cut.length === 1 && cut[0] === l ? breath(l) : cut;
+    })
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return { each: lines.map((l) => ({ text: l, said: read(l) })), unread: [] };
@@ -490,7 +600,7 @@ function named(t: string, people: { id: string; name: string }[], me: string | u
   const found: Mention[] = [];
   for (const p of people) {
     const name = p.name.trim();
-    if (name) for (const m of t.matchAll(new RegExp(pat(name), "gi"))) found.push({ from: m.index, to: m.index + m[0].length, id: p.id });
+    if (name) for (const m of t.matchAll(pattern(pat(name), "gi"))) found.push({ from: m.index, to: m.index + m[0].length, id: p.id });
   }
   for (const m of t.matchAll(ME)) found.push({ from: m.index, to: m.index + m[0].length, id: me ?? null });
   // (where two overlap the longer stays; of two alike, someone named 我 before the 我 of whoever types)
@@ -575,6 +685,16 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   }
   if (codes.size === 1) said.currency = [...codes][0];
 
+  // one owes another: nobody paid anything, and it is between the two of them
+  // (one sum, and one to one: 火鸡 180，欠小美 20 is two things, readLines cuts them apart; 小美和阿杰都欠我 20 is two as well)
+  const debts = chains.length > 1 ? [] : owings(t, masked(t, used), mentions, me);
+  const owed = debts.length === 1 && debts[0].from.length === 1 && debts[0].to.length === 1 ? debts[0] : null;
+  if (owed) {
+    for (const s of owed.spans) use(s.from, s.to);
+    said.payer = owed.to[0];
+    said.owed = true;
+  }
+
   // who paid: someone then a paying word (小王付的, Steve paid), paid by someone, on someone, on their card. What was
   // read so far may stand between the two (小王昨天付的, 小王 186 付的): it is read past.
   const plain = masked(t, used);
@@ -615,7 +735,7 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   };
 
   // One person for another. The one after 帮 isn't who paid: that is whoever is named before it, or else whoever types.
-  for (const first of [...mentions, null]) {
+  for (const first of owed ? [] : [...mentions, null]) {
     // (小王 帮 我 …; 小王 给 大家 …; or nobody named before it: 帮 小王 …)
     const whom = first ? withThem(first) : [];
     const head = first ? BEFORE_FOR.exec(plain.slice(0, first.from)) : null;
@@ -788,6 +908,12 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
       use(c.from, c.to);
     }
   }
+  if (owed) {
+    some = new Set(owed.from);
+    but = null;
+    sizes.clear();
+    uncertain = false;
+  }
   const [size] = sizes;
   // (paid on someone's behalf, it is theirs alone, unless the line says who shares it)
   if (behalf.length && !but && !some && !all && !pair) some = ids(behalf);
@@ -817,7 +943,7 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   const one = for_ >= 0 ? next(t, for_, ONE_OF) : -1;
   if (one >= 0 && free({ from: for_, to: one })) use(for_, one);
   // what it was: what nobody used, with the little words that only joined the parts gone
-  const note = noteOf(t, used);
+  const note = owed ? noteOf(t, used).split(" ").filter((w) => !OWES_FROM.test(w)).join(" ") : noteOf(t, used);
   if (note) said.note = note;
   return said;
 }

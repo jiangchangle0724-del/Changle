@@ -10,17 +10,26 @@
  * paid a third straight, so what he was to pass on was less, and nothing said why). So it draws more than a
  * plan: somebody paid by some who pays others stands in the middle, and a payment that never went through them
  * goes round.
+ *
+ * Everybody is in it, however many they are (Steve, 2026-12-25: of fourteen who still had to pay he saw the six who pay
+ * him, and took the rest for forgotten). Past eight lines it is a crowd's (`crowdOf`): a row to a line, the name beside a
+ * smaller face, the amounts under each other, and each line from there to whoever is paid.
  */
-import { alongside, settlement, sinceSquare, type Ledger, type Settlement, type Step } from "./core";
+import { alongside, offsetEnds, settlement, sinceSquare, type Ledger, type Settlement, type Step } from "./core";
 
 /**
  * The box the picture is laid out in (SVG units: on a phone about one each to a pixel), its parts'
- * sizes (`grip`: how tall what a thumb can take an amount by is), and the most transfers it draws
- * (past eight a picture says less than the list under it).
+ * sizes (`grip`: how tall what a thumb can take an amount by is), the most lines it draws one face
+ * under the other (`most`; past that, a crowd's), and the most there can be at all: a ledger's thirty people,
+ * each with something to pay, and as many payments made.
  */
-export const GRAPH = { width: 320, row: 72, pad: 22, r: 18, labelH: 24, grip: 44, most: 8, full: 12 };
+export const GRAPH = { width: 320, row: 72, pad: 22, r: 18, labelH: 24, grip: 44, most: 8, full: 60 };
+/** The room a check takes before an amount that has been paid. */
+export const CHECK = 13;
+/** A crowd's rows, faces and lines: how far apart two people stand, two lines from one of them, and two who are paid (their names under them); closer past fourteen lines. `gap`: from the amounts to whoever is paid, `near` with somebody in between. */
+const CROWD = { row: 38, r: 14, many: 14, close: 33, small: 12, lane: 28, payee: 64, gap: 44, near: 30 };
 
-/** Is a picture of this many transfers drawn? One is too (2026-12-21): with two people it is the whole of it, and it can be pushed across. (`full`: with those already made beside a plan's own `most`.) */
+/** Is a picture of this many transfers drawn? One is too (2026-12-21): with two people it is the whole of it, and it can be pushed across. */
 export const drawable = (transfers: number) => transfers >= 1 && transfers <= GRAPH.full;
 
 /** Your own transfers first (what you pay, then what comes to you), the others' after them, each lot in the plan's order. */
@@ -32,21 +41,17 @@ export function mineFirst(plan: Settlement, me: string | undefined): Settlement 
 }
 
 /**
- * What is drawn of a plan: all of it while a picture can hold it, or else only your own part; and beside it what has
- * been paid already that isn't one of its steps (this round's: since everyone was last square), the latest first,
- * while there is room. Several from one to the same other are one line, their sum. One that would send the picture
- * round in a circle (somebody paid back, who now owes again) is left to the list under it.
+ * What is drawn of a plan: all of it, and beside it what has been paid already that isn't one of its steps (this round's:
+ * since everyone was last square), the latest first, while there is room. Several from one to the same other are one line,
+ * their sum. One that would send the picture round in a circle (somebody paid back, who now owes again) is left to the
+ * list under it.
  */
-export function pictured(plan: Settlement, me: string | undefined, ledger?: Ledger): Settlement {
-  const mine = (s: { from: string; to: string }) => s.from === me || s.to === me;
+export function pictured(plan: Settlement, ledger?: Ledger): Settlement {
   // (what was ticked on this visit keeps its place in the list, SettleView. Once the plan is worked out afresh it is no step of the
   // plan's own any more: in the picture it is one more that has been paid. Steve's of 12-24 had amounts over faces for want of this)
   const ticked = ledger && plan.steps.some((s) => s.paid) && settlement(ledger).others.length ? new Set(plan.steps.map((s) => s.paid)) : new Set();
-  const own = ticked.size ? plan.steps.filter((s) => !s.paid) : plan.steps;
-  const cut = own.length > GRAPH.most;
-  if (cut && !me) return { ...plan, steps: [], others: [] };
-  const steps = cut ? own.filter(mine) : own;
-  const made = ledger ? alongside(ledger, ticked.size ? { ...plan, others: sinceSquare(ledger).filter((t) => ticked.has(t.id) || plan.others.some((o) => o.id === t.id)) } : plan).filter((t) => !cut || mine(t)) : [];
+  const steps = ticked.size ? plan.steps.filter((s) => !s.paid) : plan.steps;
+  const made = ledger ? alongside(ledger, ticked.size ? { ...plan, others: sinceSquare(ledger).filter((t) => ticked.has(t.id) || plan.others.some((o) => o.id === t.id)) } : plan) : [];
   const paid: Step[] = [];
   for (const t of made.reverse()) {
     const same = paid.find((s) => s.from === t.from && s.to === t.to);
@@ -55,7 +60,20 @@ export function pictured(plan: Settlement, me: string | undefined, ledger?: Ledg
       same.late = (same.late ?? 0) + (t.late ?? 0);
     } else if (steps.length + paid.length < GRAPH.full && level([...steps, ...paid, t])) paid.push({ from: t.from, to: t.to, amount: t.amount, paid: t.id, ...(t.late ? { late: t.late } : {}) });
   }
-  return cut || paid.length || ticked.size || plan.others.length ? { ...plan, steps: [...steps, ...paid.reverse()], others: [] } : plan;
+  return paid.length || ticked.size || plan.others.length ? { ...plan, steps: [...steps, ...paid.reverse()], others: [] } : plan;
+}
+
+/** 替别人付 (cover.ts): whoever comes with whom, by the one who pays for them. They have no transfer of their own in the picture, so their face is drawn small at that one's. */
+export function companions(plan: Settlement, l: Ledger): Map<string, string[]> {
+  const by = new Map<string, string[]>();
+  for (const s of plan.steps)
+    for (const c of s.changed ?? []) {
+      const e = l.entries.find((x) => x.id === c.id);
+      if (e?.kind !== "expense" || !e.covers || c.by <= 0 || offsetEnds(e).from !== s.from) continue;
+      const all = by.get(s.from) ?? [];
+      if (!all.includes(e.payer)) by.set(s.from, [...all, e.payer]);
+    }
+  return by;
 }
 
 /** Can these be drawn in three columns, those who pay, those who do both, those who are paid: nobody who does both pays another who does. */
@@ -65,7 +83,8 @@ function level(steps: { from: string; to: string }[]): boolean {
   return !steps.some((s) => gets.has(s.from) && pays.has(s.to));
 }
 
-export type GraphNode = { id: string; side: "from" | "to"; x: number; y: number };
+/** `r`: how big the face is. `name`: where their name goes, under the face, or beside it (its middle line and the end that is at the face). */
+export type GraphNode = { id: string; side: "from" | "to"; x: number; y: number; r: number; name: "under" | "before" | "after" };
 export type GraphEdge = {
   /** which of the plan's steps it is */
   step: number;
@@ -137,12 +156,13 @@ const ROOMS: Room[] = [
 ];
 
 /**
- * The picture of a plan, or null when there is none to draw: no transfer, or more than GRAPH.full. `roster` is the ledger's people in its order, which breaks
+ * The picture of a plan, or null when there is none to draw. `roster` is the ledger's people in its order, which breaks
  * ties in where they go (`me`, before everyone); `labelWidth` says how wide an amount's pill is, for its text, and
  * `nameWidth` how wide the name under a face, so that no amount lies on one.
  */
 export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: number) => number, me?: string, nameWidth: (id: string) => number = () => 0): Graph | null {
   if (!drawable(plan.steps.length)) return null;
+  if (plan.steps.length > GRAPH.most) return crowdOf(plan.steps, roster, labelWidth, me, nameWidth);
   let best: { graph: Graph; clear: number } | undefined;
   for (const room of ROOMS) {
     const made = laidOut(plan.steps, roster, labelWidth, me, nameWidth, room);
@@ -152,18 +172,13 @@ export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: n
   return best!.graph;
 }
 
-/** One go at it, in this much room. `clear`: 2, every amount clear of the others, of every face and of the names under them; 1, but for a name; 0, not. */
-
-function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => number, me: string | undefined, nameWidth: (id: string) => number, room: Room): { graph: Graph; clear: number } {
-  const { pad, r, labelH } = GRAPH;
-  // (a column longer than a phone is tall, those who have paid still in it, stands a little closer together)
-  const rowOf = (n: number) => Math.round(GRAPH.row * room.row * (n > GRAPH.most ? 0.84 : 1));
-  let width = GRAPH.width;
-  const paying = new Set(steps.map((s) => s.from));
-  // Who pays whom makes one or more trees (the fewest transfers never go round in a circle). Each
-  // tree gets rows of its own, so no curve crosses into another's; within one, its people go down in
-  // the order a walk along it from one end of its longest path meets them, the near ones before the
-  // far, so a tree that is a line with people hanging off it (most plans) has no curve crossing.
+/**
+ * Who pays whom makes one or more trees (the fewest transfers never go round in a circle), each a block of its own, so no
+ * curve crosses into another's. Within one its people go down in the order a walk along it from one end of its longest path
+ * meets them, the near ones before the far, so a tree that is a line with people hanging off it (most plans) has no curve
+ * crossing.
+ */
+function inOrder(steps: { from: string; to: string }[], roster: string[], paying = new Set(steps.map((s) => s.from))): { froms: string[]; tos: string[] }[] {
   const next = new Map<string, string[]>();
   const join = (a: string, b: string) => next.set(a, [...(next.get(a) ?? []), ...(next.get(a)?.includes(b) ? [] : [b])]);
   for (const st of steps) {
@@ -199,6 +214,163 @@ function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => 
     walk(farthest(farthest(id)[0])[0]);
     blocks.push({ froms: order.filter((n) => paying.has(n)), tos: order.filter((n) => !paying.has(n)) });
   }
+  return blocks;
+}
+
+/** As near as they can stand to where each would like to, in this order, each with as much room as it takes (`tall`). */
+function spread(want: number[], tall: number[]): number[] {
+  // (how far down each stands if all of them stand one on the other)
+  const on = tall.map((_, i) => tall.slice(0, i).reduce((p, q, k) => p + q / 2 + tall[k + 1] / 2, 0));
+  // (those too close to each other share one place, the middle of what they want, and stand around it)
+  const heaps: { sum: number; n: number }[] = [];
+  want.forEach((y, i) => {
+    heaps.push({ sum: y - on[i], n: 1 });
+    while (heaps.length > 1 && heaps.at(-2)!.sum / heaps.at(-2)!.n > heaps.at(-1)!.sum / heaps.at(-1)!.n) {
+      const last = heaps.pop()!;
+      heaps.at(-1)!.sum += last.sum;
+      heaps.at(-1)!.n += last.n;
+    }
+  });
+  return heaps.flatMap((h) => Array.from({ length: h.n }, () => h.sum / h.n)).map((y, i) => y + on[i]);
+}
+
+/**
+ * A crowd's picture (Steve, 2026-12-25). Those who pay down the left, their names beside their faces, a line to each payment;
+ * the amounts under each other, right by whoever pays, where no two can meet; and from there every line to whoever is paid,
+ * on the right. With somebody in the middle (都转给一个人) the lines come in to them, and what they pass on goes out on the
+ * other side. Your own at the top where the lines allow it.
+ */
+function crowdOf(steps: Step[], roster: string[], labelWidth: (step: number) => number, me: string | undefined, nameWidth: (id: string) => number): Graph {
+  const { r: R, labelH } = GRAPH;
+  const many = steps.length > CROWD.many;
+  const [r, row] = many ? [CROWD.small, CROWD.close] : [CROWD.r, CROWD.row];
+  const rank = (id: string) => (id === me ? -1 : roster.indexOf(id));
+  const paying = new Set(steps.map((s) => s.from));
+  const paid = new Set(steps.map((s) => s.to));
+  const middle = roster.filter((id) => paying.has(id) && paid.has(id)).sort((a, b) => rank(a) - rank(b));
+  let left: string[];
+  let right: string[];
+  if (middle.length) {
+    // (whoever pays past the middle one goes under those who pay them, the line under the middle one's name; those who pay
+    // the same person stand together)
+    right = roster.filter((id) => paid.has(id) && !paying.has(id)).sort((a, b) => rank(a) - rank(b));
+    const place = [...middle, ...right];
+    const mean = (id: string) => {
+      const to = steps.filter((s) => s.from === id).map((s) => place.indexOf(s.to));
+      return to.reduce((p, q) => p + q, 0) / to.length;
+    };
+    left = roster.filter((id) => paying.has(id) && !paid.has(id)).sort((a, b) => mean(a) - mean(b) || rank(a) - rank(b));
+  } else {
+    // (by the lines that join somebody new only: a walk along what is no tree could take for ever)
+    const root = new Map<string, string>();
+    const top = (id: string): string => (root.has(id) ? top(root.get(id)!) : id);
+    const joins = steps.filter((s) => top(s.from) !== top(s.to) && !!root.set(top(s.from), top(s.to)));
+    const blocks = inOrder(joins, roster, paying).map((b) => {
+      const at = b.froms.includes(me!) ? [b.froms.indexOf(me!), b.froms.length] : [b.tos.indexOf(me!), b.tos.length];
+      return at[0] * 2 > at[1] - 1 ? { froms: [...b.froms].reverse(), tos: [...b.tos].reverse() } : b;
+    });
+    blocks.sort((a, b) => Number([...b.froms, ...b.tos].includes(me!)) - Number([...a.froms, ...a.tos].includes(me!)));
+    left = blocks.flatMap((b) => b.froms);
+    right = blocks.flatMap((b) => b.tos);
+  }
+  const order = [...middle, ...right];
+  /** where each line leaves for whoever it is to: level with its amount */
+  const lane = new Map<number, number>();
+  const own = (id: string) => steps.flatMap((s, i) => (s.from === id ? [i] : [])).sort((a, b) => order.indexOf(steps[a].to) - order.indexOf(steps[b].to) || a - b);
+  /** The room somebody's lines take, and the lines around them once they stand somewhere. */
+  const room = (id: string) => (own(id).length - 1) * CROWD.lane;
+  const lanes = (id: string, y: number) => own(id).forEach((i, k) => lane.set(i, y - room(id) / 2 + k * CROWD.lane));
+  const y = new Map<string, number>();
+  const stand = (id: string, at: number) => (y.set(id, at), lanes(id, at));
+  // down the left: a row to a person, taller for one with several lines
+  let down = 0;
+  for (const id of left) {
+    const tall = row + room(id);
+    stand(id, down + tall / 2);
+    down += tall;
+  }
+  /** Those who are paid, each about level with what comes to them. */
+  const settle = (ids: string[], tall: (id: string) => number) => {
+    const wants = new Map(
+      ids.map((id) => {
+        const from = steps.flatMap((s, i) => (s.to === id && lane.has(i) ? [lane.get(i)!] : []));
+        return [id, from.length ? from.reduce((p, q) => p + q, 0) / from.length : down / 2];
+      }),
+    );
+    const sorted = middle.length ? [...ids].sort((a, b) => wants.get(a)! - wants.get(b)! || rank(a) - rank(b)) : ids;
+    spread(sorted.map((id) => wants.get(id)!), sorted.map(tall)).forEach((v, i) => stand(sorted[i], v));
+  };
+  settle(middle, (id) => Math.max(CROWD.payee, row + room(id)));
+  // (more than a handful paid: their names beside them too)
+  const beside = right.length > 6;
+  settle(right, () => (beside ? row : CROWD.payee));
+  // across: names, faces, amounts, the lines on their way, whoever is paid
+  const widest = (of: number[]) => Math.max(0, ...of);
+  // (a name beside a face has room to be a size up, as it is where the picture is drawn small: split.css, is-narrow)
+  const named = (id: string) => nameWidth(id) * 1.17;
+  // (with room for the check each will have once it is paid: marking one moves nobody)
+  const amounts = (ids: string[]) => widest(steps.flatMap((s, i) => (ids.includes(s.from) ? [labelWidth(i) + (s.paid ? 0 : CHECK)] : [])));
+  /** From a face to its amounts and past them: where its line leaves it, where it is level, and where it goes on from. */
+  const out = (from: number, clear: number, ids: string[]) => ({ start: from, flat: from + clear, goes: from + clear + amounts(ids) + 4 });
+  const face = 2 + widest(left.map(named)) + 6 + r;
+  const first = out(face + r + 3, 8, left);
+  const half = (id: string) => Math.max(R, named(id) / 2);
+  const rim = (beside ? r + 6 + widest(right.map(named)) : widest(right.map(half))) + 4;
+  const Rr = beside ? r : R;
+  let end = first.goes + CROWD.gap + 6 + Rr;
+  let mid = 0;
+  let second = first;
+  if (middle.length) {
+    // (their name is under them, so amounts over and under each other start past it)
+    const fans = middle.some((id) => own(id).length > 1);
+    mid = first.goes + CROWD.near + 6 + R;
+    second = out(mid + R + 4, fans ? Math.max(8, widest(middle.map(half)) + 4 - R) : 8, middle);
+    end = second.goes + (fans ? 34 : 6) + 20 + Rr;
+  }
+  // (narrower than a phone: whoever is paid goes out to the edge)
+  const wide = Math.max(end, GRAPH.width - rim) - end;
+  if (middle.length) {
+    mid += wide / 2;
+    second = { start: second.start + wide / 2, flat: second.flat + wide / 2, goes: second.goes + wide / 2 };
+  }
+  end += wide;
+  const nodes: GraphNode[] = [
+    ...left.map((id) => ({ id, side: "from" as const, x: face, y: y.get(id)!, r, name: "before" as const })),
+    ...middle.map((id) => ({ id, side: "to" as const, x: mid, y: y.get(id)!, r: R, name: "under" as const })),
+    ...right.map((id) => ({ id, side: "to" as const, x: end, y: y.get(id)!, r: Rr, name: beside ? ("after" as const) : ("under" as const) })),
+  ];
+  const top = Math.min(...nodes.map((n) => n.y - n.r), ...[...lane.values()].map((v) => v - labelH / 2));
+  const foot = Math.max(...nodes.map((n) => n.y + n.r + (n.name === "under" ? 20 : 0)), ...[...lane.values()].map((v) => v + labelH / 2));
+  const shift = 8 - top;
+  for (const n of nodes) n.y += shift;
+  const at = new Map(nodes.map((n) => [n.id, n]));
+  const stands = middle.map((id) => at.get(id)!).map((n) => ({ from: n.y - n.r - 8, to: n.y + n.r + 26 }));
+  const edges = steps.map((s, i): GraphEdge => {
+    const [a, b] = [at.get(s.from)!, at.get(s.to)!];
+    const { start, flat, goes } = middle.includes(s.from) ? second : first;
+    const level = lane.get(i)! + shift;
+    // past whoever stands in the middle: level where nobody is in the way, or else over or under them
+    const via: { x: number; y: number }[] = [];
+    if (stands.length && !middle.includes(s.from) && !middle.includes(s.to)) {
+      const free = [level, ...stands.flatMap((n) => [n.from, n.to])].filter((v) => stands.every((n) => v <= n.from || v >= n.to));
+      via.push({ x: mid, y: free.reduce((best, v) => (Math.abs(v - level) < Math.abs(best - level) ? v : best)) });
+    }
+    const c = curve([{ x: start, y: a.y }, { x: flat, y: level }, { x: goes, y: level }, ...via, { x: b.x - b.r - 6, y: b.y }]);
+    const w = labelWidth(i);
+    return { step: i, from: a, to: b, path: c.path, tip: { x: b.x - b.r - 4, y: b.y }, label: { x: goes - 4 - w / 2, y: level, w }, paid: !!s.paid };
+  });
+  return { width: Math.ceil(end + rim), height: Math.ceil(foot + shift + 8), nodes, edges };
+}
+
+/** One go at it, in this much room. `clear`: 2, every amount clear of the others, of every face and of the names under them; 1, but for a name; 0, not. */
+
+function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => number, me: string | undefined, nameWidth: (id: string) => number, room: Room): { graph: Graph; clear: number } {
+  const { pad, r, labelH } = GRAPH;
+  const rowOf = Math.round(GRAPH.row * room.row);
+  let width = GRAPH.width;
+  const paying = new Set(steps.map((s) => s.from));
+  const rank = (id: string) => roster.indexOf(id);
+  const blocks = inOrder(steps, roster);
   // 都转给一个人 (2026-12-20): whoever is paid and pays on (the one everyone settles with) stands in the
   // middle, those who only pay on the left, those who are only paid on the right
   const paidTo = new Set(steps.map((s) => s.to));
@@ -217,9 +389,9 @@ function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => 
     const inTurn = (ids: Set<string>) => [...ids].filter((id) => !middle.includes(id)).sort((x, y) => turn(x) - turn(y));
     const [left, right] = [inTurn(paying), inTurn(paidTo)];
     const most = Math.max(left.length, right.length, middle.length);
-    const row = rowOf(most);
+    const row = rowOf;
     const tall = (most - 1) * row;
-    const put = (ids: string[], side: "from" | "to", x: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: tall / 2 + (i - (ids.length - 1) / 2) * row }));
+    const put = (ids: string[], side: "from" | "to", x: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: tall / 2 + (i - (ids.length - 1) / 2) * row, r, name: "under" }));
     put(left, "from", pad + r);
     put(right, "to", width - pad - r);
     const y = new Map(nodes.map((n) => [n.id, n.y]));
@@ -250,14 +422,14 @@ function laidOut(steps: Step[], roster: string[], labelWidth: (step: number) => 
     height = foot - top + 2 * pad;
   } else {
     const rows = blocks.reduce((n, b) => n + Math.max(b.froms.length, b.tos.length), 0);
-    const row = rowOf(rows);
+    const row = rowOf;
     // (room under the lowest face for its name)
     height = 2 * pad + (rows - 1) * row + 2 * r + 14;
     let first = 0;
     for (const b of blocks) {
       const tall = Math.max(b.froms.length, b.tos.length);
       // (the shorter side in the middle of the taller: two who pay one fan in to halfway between them)
-      const put = (ids: string[], side: "from" | "to", x: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: pad + r + (first + (tall - ids.length) / 2 + i) * row }));
+      const put = (ids: string[], side: "from" | "to", x: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: pad + r + (first + (tall - ids.length) / 2 + i) * row, r, name: "under" }));
       put(b.froms, "from", pad + r);
       put(b.tos, "to", width - pad - r);
       first += tall;

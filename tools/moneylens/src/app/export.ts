@@ -15,8 +15,8 @@ const HEADERS = {
 };
 const SOURCES: Record<Lang, Record<Source, string>> = {
   // the transactions screen's own words for where a category came from (i18n.ts, source…)
-  zh: { user: "你分的", rule: "按你的规则", alias: "按你记的商家", card: "认出是还卡", kind: "按账单上写的", dictionary: "按常见商家", pair: "你的账户之间", ai: "建议", none: "没分" },
-  en: { user: "yours", rule: "by your rule", alias: "by your merchant", card: "a card payment", kind: "by the statement's own words", dictionary: "by a known merchant", pair: "between your accounts", ai: "suggested", none: "not filed" },
+  zh: { user: "你分的", rule: "按你的规则", alias: "按你记的商家", card: "认出是还卡", funds: "付进支付宝或微信", kind: "按账单上写的", dictionary: "按常见商家", pair: "你的账户之间", ai: "建议", none: "没分" },
+  en: { user: "yours", rule: "by your rule", alias: "by your merchant", card: "a card payment", funds: "into a payment app", kind: "by the statement's own words", dictionary: "by a known merchant", pair: "between your accounts", ai: "suggested", none: "not filed" },
 };
 const quote = (text: string): string => /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 /** Guard before quoting: a quoted spreadsheet field can still be a formula. */

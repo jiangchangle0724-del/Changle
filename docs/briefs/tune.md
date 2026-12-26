@@ -46,12 +46,13 @@
 - `site/tests/tune.test.ts`（每张唱片的歌、手机和服务器给出同样的四个歌名、今日唱片、挑战链接、每人的样子）
 - `site/tests/find.test.ts`（找歌）、`site/tests/ours.test.ts`（一人一首：发歌的顺序、四个歌名、题目、两个奖）
 - `site/tests/engine.test.ts` 里名字以 `tune` 开头的测试（联机规则）
-- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `ours` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
+- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `reach` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `ours` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
 - 真手指：PR 正文写一行 `ios-touch: tune mixtape`（两张普通唱片；一人一首），贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里真点、真出声地玩一遍，听得到歌才算过。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=mixtape`；`-f mac=xcode-27`（PR 里写一行 `ios-mac: xcode-27`）是另一种 Mac，iOS 27，自己排一队，慢得多。先在 Linux 上走一遍，同一套手指，用 WebKit 当手机：`HAND=finger PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs mixtape`。
   - 工具是 `site/scripts/ios_touch.mjs` 加 `ios_hand.mjs`，每个游戏的步骤在 `site/scripts/ios_touch/<游戏>.mjs`。2026-12-24 起按屏幕的是苹果自己的测试手指（`ios_touch/finger/`），网页自己告诉它按哪里；以前用 Safari 的驱动，在 GitHub 的 Mac 上十次有九次连不上（`HAND=driver` 能换回去）。
   - Mac 刚开机的那几分钟很忙：先等空白页画得动（日志里的 `an empty page: … pictures a second`），游戏页用 `hand.calm()` 等它静下来。按钮要停稳了才按。
+  - 游戏只给十秒、手指要二十秒的时候，用 `hand.slow()`：从那时起，页面自己的钟走慢几倍。网页回话丢了会再问一次，Mac 卡半分钟也不算完。一人一首里每首歌用一声「嘟」代替：打开一首苹果的试听，那台 Mac 有时要好几分钟（真的歌听得到，`tune` 那一趟会听）。
   - 手指按下去以后，网页说它收到了什么：抬得太慢的一下会被 iPhone 当成长按，那不算点，再按一次，日志里写着 `no tap on …`；按偏了（键盘把页面顶上去以后，iPhone 自己报的位置是错的）会重新摸一遍位置再按；哪一条没过，日志里跟着写最后三下按到了什么。图是手指拍的（几秒一张，`simctl` 要三四分钟）。录像默认不拍，`FILM=1` 才拍，拍了整台 Mac 就慢下来。`PATIENCE` 是所有等待乘几倍。
 
 ## 定过的事
@@ -68,7 +69,10 @@
   - 团子就是首页上的那几个人：颜色和帽子用全站「谁来了」给的（`lib/crowd.ts` 的 `c` 和 `h`），从首页、唱片架、抢答器到颁奖台都一样。少几个人再加回来，还是原来的团子、原来的名字。
   - 手机横着放：左边唱片机，右边别的。按钮那一条不能盖到唱片机上（12-22 上线后发现下面三分之一和歌名被盖住过），高度按 Safari 的地址栏还在时算（844×340、667×331）。联机时主人的「下一首」站在「看答案」的位置。颁奖台留在左边不动，歌单和「下一道」在右边往下翻。`tune_quiz_check.py` 的 `race` 和 `online` 守着。
   - 放着唱片的时候手机不熄屏（`lib/wakeLock.ts` 的 `useStaysLit`）：手机躺在桌子中间，一首歌 30 秒没人碰，iPhone 默认 30 秒就黑屏，歌也跟着停。十分钟没人碰才让它睡；颁奖台亮两分钟。
-  - iPhone 上拍团子、点歌名、点几个人、下一首，手里都轻轻一震（全站的 `lib/tick.tsx`，手指抬起来那一下）。团子一拍就该让位给歌名，可是抬手之前它得还在，所以在 iPhone 上它多留 0.45 秒，看不见，盖在歌名上面（`Table.tsx` 的 `lifting`；这段时间本来就不收歌名）。`tune_quiz_check.py` 的 `iphone` 守着。Safari 还有一条规矩：手指按下到抬起之间，屏幕上冒出新的、能按的东西，这一下就不算点，震也没有。所以歌名出来的头 0.45 秒是按不动的（`disabled`，连里面的 `<Tick />` 也不放），别改回去。
+  - 唱片架上，看得见的封套都要点得到，点哪张转到哪张（12-25）。中间那张唱片的图是方的，转起来四个看不见的角会伸到右边那张上，以前往右边按十下有五到八下按到中间那张，游戏直接开始。`tune_quiz_check.py` 的 `reach` 守着：每个按钮按十五个地方，看手指落在谁身上。转着的、斜着的东西都要想到它看不见的角：外面套一层圆的，里面 `pointer-events: none`。
+  - iPhone 上拍团子、点歌名、点几个人、下一首，手里都轻轻一震（全站的 `lib/tick.tsx`，手指抬起来那一下）。Safari 有两条规矩：抬手时团子还得在；手指按下到抬起之间，屏幕上不能冒出新的、能按的东西（按钮、链接、里面有开关的 `<label>`），不然这一下不算点，震也没有。所以拍下去以后由手指说了算（`party/tune/lifting.ts`，12-25）：团子留在原地，看不见，盖在歌名上面，歌名按不动，等这一下点完再让开；抬手后最多等 0.4 秒，按着不放最多 1.2 秒。一部手机的抢答、每人一部手机的抢答、猜是谁放的，都走这一套。`tune_quiz_check.py` 的 `iphone` 守着，别改回写死的时间。
+  - 拍下去 0.45 秒以内，谁的手点到歌名都不算（`lifting.ts` 的 `HANDS_OFF`，所有手机）：一部手机上别人的手还在往下落；每人一部手机时，激动的人会连拍两下，第二下正好落在刚冒出来的歌名上，多半是错的，白喝一口（12-25 修）。
+  - 唱片架划过去的「哒」，只在声音已经开着的时候响（`Crate.tsx`，12-25）。iPhone 上划一下开不了声音，硬要响，就会冒出「声音还没出来」，把架子推下去。
   - 「放你自己的歌」：歌可能就在这部 iPhone 的音乐 App 里放着。以前我们一出声，它就停了；现在进了这个玩法，声音改成和别的 App 一起放（`lib/audio/core.ts` 的 `soundAs("ambient")`），出来再改回去。代价是手机开着静音时听不到抢答声。
   - 一张放完，最下面是全站的「下一道」（`NextUp`，同一桌人接着玩别的）；联机只有主人有，用的是「换个游戏」（`NextDish`），它会带大家回桌上，转到那一道。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
@@ -94,12 +98,12 @@
 - 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。
 - 挑战链接：里面是这局的歌、玩法和这桌最高分，什么都在链接里（`?c=`，带校验），不存在任何地方。四个歌名按这局的种子出，手机和服务器用同一个函数（`shared/songs.ts` 的 `fourTitles`）。当天榜单上的歌发不出去，算分也不算它们。老链接照样能打开。
 - 一秒猜歌从哪儿放：一部手机自己分析试听（第一次有人声的拍子，15 秒以内）；联机由主人的手机算好发给服务器。
-- 手机没网：歌放不出来会重试一次，再换一首；连着两首都放不出来，说「网络断了」，分数还在，可以再试或者放八音盒。
+- 手机没网：歌放不出来会重试一次，再换一首；连着两首都放不出来，说「网络断了」，分数还在，可以再试或者放八音盒。网络没断、可是一点动静都没有（手机站在 Wi-Fi 边上），6 秒就当它卡住了，照样重试、换歌（`lib/preview.ts`，12-25；以前要干等一分钟）。慢慢在下的不算卡。
 
 ## 还剩什么
 
 - 拿在手里的真 iPhone 还没有人试过这一版：声音、震动、横过来、连玩两张唱片。以前报的「选择题偶尔闪退」也要靠真机确认，浏览器里内存一直是平的。
-- 苹果的 iPhone 模拟器（iPhone 18 Pro，iOS 27，真的 Safari）12-24 早上走到「第四个人找歌」：唱片架、传手机、键盘上面看得到的歌、首字母、Apple 的搜索都对，找到的五处毛病都修了（下面「记录」），修完以后还没在 iPhone 里再按过一遍：先看日志里第一条「the sleeve at the left edge comes over」过不过。放歌、抢、猜是谁放的那一半还没走到：GitHub 的 Mac 白天常常排不到（「not acquired by Runner」），温哥华凌晨三点到六点最容易。再跑：`gh workflow run ios-touch.yml -f only=mixtape -f mac=xcode-27`。
+- 苹果的 iPhone 模拟器（iPhone 18 Pro，iOS 27，真的 Safari），12-25 上午走了几趟。亲眼看到是好的：打开后的第一下、划唱片架、点左右两边的唱片、键盘上面看得到歌、四个人收歌、歌真的响。还没看到：拍团子震不震（按 WebKit 的源码修过，#2527）、猜是谁放的、颁奖台和海报。GitHub 的 Mac 时有时无（日志写 `not acquired by Runner` 就再排一次），开机要四五分钟，有一台半路死了。再跑：`gh workflow run ios-touch.yml -f only=mixtape -f mac=xcode-27`。
 - 歌单还可以继续挑：`scripts/records/*.txt` 里有些歌 Apple 上没有能用的版本，会列在脚本的输出里。
 - 下一步可以做的（等 Steve 选）：Apple Music 的推广链接（要他自己开户）、节日唱片（情人节、中秋）、一人一首的歌单一键存进 Apple Music（要苹果开发者账号，一年 99 美元）。
 
@@ -109,7 +113,9 @@
 - 挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`，`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。测试在 `site/tests/routes.test.ts`。
 - 平台（首页）：`site/src/games/ahead.ts` 让一个游戏在卡片打开时就先下载，别的游戏想要，加一行就行。
 - 所有游戏（12-24，在苹果的 iPhone 模拟器里抓到的，#2393）：直接打开一个游戏的页面，第一次碰屏幕的那一瞬间，「声音还没出来：点一下屏幕就有」会冒出来半秒，把整页往下推 70 个点，这一下就丢了。改在 `components/SoundNudge.tsx`：声音真的卡住 0.7 秒才出来，走也晚 0.4 秒。规矩是 Safari 的：**手指按下到抬起之间，屏幕上不能冒出新的、能按的东西**（按钮、链接、`<label>`），不然它当成「看看」，不发 click。在 `pointerdown` 里换画面的游戏都要留意，`tune_quiz_check.py` 的 `iphone` 里有一段现成的检查（`__new`），抄过去就能用。
-- 全站设计（12-24）：iOS 26 起，Safari 用页面最下面那条边上的颜色涂自己的底栏。按钮脚下的光一亮，底栏就变成一大块棕色或紫色。猜歌名的办法是最后 8 个点保持夜色（`party/tune/parts.css` 的 `.game-foot::after`）。别的游戏按钮光亮的也会这样，好几个游戏的脚下是透明的场景，所以没有直接改进 `GameShell.css`，你们定。
+- 平台（12-25）：「藏起工具栏，画面更大」那一行（`ui/ScreenHints`）在 iPhone 第一次打开时，压在三个游戏的字上：流氓十三张（「轮到 1号」「牌谱」）、我从来没有（上面三个玩法）、你画我猜（「只有 1号 能看」）。猜歌名里它和唱片叠在一起，已经在自己的样式里关掉。用 iPhone 的名字、把 `navigator.webdriver` 藏起来，从卡片点「马上开始」就看得到。
+- 平台 / 额头便利贴（12-25，#2521）：「声音还没出来」以前会乱报，两处都在 `lib/audio/core.ts` 修了：每个游戏在 iPhone 上打开时会把声音停一下再开，撞上「它在不在响」的那一眼就当它坏了；第一下是划不是点，也去开声音，开不了就报。便利贴自己样式里把那行字藏起来的那段，可以去掉了。
+- 全站设计：Safari 底栏的颜色，心愿瓶的对话已经在全站做好（`.foot-edge`，`ui/footEdge.ts`），猜歌名自己那段（`parts.css` 的 `.game-foot::after`）留着，只是让按钮的光收得柔一点。
 - 一本正经：`tests/visual/openings.spec.ts` 里「一个人当裁判」那条偶尔不过（页面有一瞬间两种语言都在），别的对话的合并也被它拦过两次；改成按列表比，就稳了（#2393）。
 - 要在 iPhone 模拟器里真点的对话：`ios-touch` 换成了苹果自己的手指（#2385），写法在上面「测试」里。真心话加的「先停一停再拉、从旁边抓、甩」也在里面。
 - 打碟（dj）：想让人打首字母找歌的话，`site/src/data/find.ts` 是一万多首的清单（歌名、歌手、年份），180 KB，比整个歌库（990 KB）小得多，`party/tune/find.ts` 的 `loadFinder` 拿来就能用。
@@ -125,6 +131,12 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-25 猜歌名 at a table: a second slap, to be sure, no longer picks a title (#2533)
+- 2026-12-25 猜歌名: a song that's stuck on its way no longer stops the table; three covers that were missing (#2530)
+- 2026-12-25 猜歌名 on an iPhone: the pad ticks at a table too, however long the finger rests; a swipe asks for no sound (#2527)
+- 2026-12-25 The iPhone's finger: a Mac that stalls no longer ends the walk (#2525)
+- 2026-12-25 猜歌名: a tap on the record beside the middle one turns to it, and doesn't start the one in the middle (#2522)
+- 2026-12-25 A first visit on an iPhone: the sound isn't taken for lost, nor by a swipe; and no line over 猜歌名's records (#2521)
 - 2026-12-24 猜歌名: a slapped pad ticks in an iPhone's hand by Safari's own rule (#2404)
 - 2026-12-24 猜歌名: "qt" is 晴天 on an iPhone's own Chinese keyboard too (#2400)
 - 2026-12-24 猜歌名 on an iPhone: the first touch counts, the page stands still while you type, no brown slab under Safari's bar (#2393)
@@ -169,3 +181,4 @@
 - 2026-12-23 晚上 Steve 说「继续」。做了「一人一首」（#2333）：一部手机传一圈，或者每人用自己的手机加电视，三种都走了一遍，3 到 15 个人、竖着横着、中英文、Chrome 和 WebKit 都看过。小红书 12-28 那条改成讲这个，视频和封面重新做了，文字在 Project 文档 `claude/name-that-tune-2026-12.md`。
 - 2026-12-24 凌晨：#2333 上线，在 changle.ca 上一部手机、三部手机加电视各走了一遍，全过。上线后又从头当一次新来的人，补了 #2363：封套上贴「新玩法」、没写名字的人当场写、长歌名不再截断、英文在小手机上不出界、「玩法」里以前没讲一人一首。
 - 2026-12-24 早上：苹果的 iPhone 模拟器终于能用了（测试手指 #2385），一上去就看到电脑上看不见的事，当天都修了上线（在 Chrome 和 WebKit 里照着 Safari 的规矩验过，修完以后的 iPhone 还没排到）：打开后的第一下会丢（所有游戏）、打字时页面上下跳、Safari 底栏变棕色（#2393）；iPhone 拼音键盘打 `qt` 找不到《晴天》（#2400）；拍团子时手里不震（#2404）。
+- 2026-12-25 凌晨到上午：苹果的 iPhone 模拟器里，打开后的第一下点到了（#2393 有用）。接着那只手指点不到右边那张唱片，一查是真的：中间那张转着的唱片，看不见的角盖住了它（#2522）。又用 iPhone 的名字从卡片走进去，看到「声音还没出来」乱报、和新加的提示叠在唱片上（#2521）。第三趟走到了放歌，又看到两件：第一下是划唱片架，「声音还没出来」还是会冒；拍团子没有震，因为手指还没抬，歌名已经能按了（#2527，联机的抢答也一样）。歌卡在路上的时候桌子一直干等，也改了，顺手把没封面的三首补上、一万一千多首的试听全问了一遍都还在（#2530）。联机连拍两下会误选歌名（#2533）。

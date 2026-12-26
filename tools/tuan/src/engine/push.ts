@@ -5,7 +5,9 @@
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
 import { bookingClock, bookingWhen, labelOf, type Booking, type BookingPlan, type BookingUnit } from "./booking";
 import { refCustom, type CustomRequest } from "./custom";
+import type { SeatWanted } from "./seats";
 import type { Issue } from "./issue";
+import { readyWords, type Said, type TalkSide } from "./talk";
 import { visitKind } from "./review";
 import type { Waiter } from "./line";
 import type { TableWant } from "./table";
@@ -229,6 +231,14 @@ export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soo
   return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
 }
 
+/** 有位告诉我 (T128): a place freed up for a time this phone waits for. (One word a shop: a newer one takes its place.) */
+export function seatMessage(lang: PushLang, shop: { slug: string; name: string }, what: string, wanted: SeatWanted): PushMessage {
+  const zh = lang === "zh";
+  const { kind, day, at, minutes } = wanted;
+  const when = at === null ? dayWords(day, lang) : bookingWhen({ at, end: at + minutes * 60_000 }, lang);
+  return { t: zh ? "有位了，先到先得" : "A spot opened up", b: `${shop.name} · ${what} · ${when}`, u: `/tuan/s/${shop.slug}/book?kind=${kind}&day=${day}&long=${minutes}${at === null ? "" : `&at=${at}`}`, g: `seat-${shop.slug}` };
+}
+
 /** 排队等位 (T85): a shop's phones hear of a number taken: which, for what, how many people, nobody's name. (One word a shop: a newer one takes its place.) */
 export function shopLineMessage(lang: PushLang, slug: string, one: Pick<Waiter, "no" | "what" | "people">): PushMessage {
   const zh = lang === "zh";
@@ -253,10 +263,23 @@ export function shopTableMessage(lang: PushLang, slug: string, plan: BookingPlan
   return { t: tableSaid(lang, plan, one), b, u: `/tuan/my/s/${slug}/bookings`, g: `table-${slug}-${one.kind ?? "all"}-${one.place}` };
 }
 
+/** 收款方式改了 (T171): the phones of whoever runs the shop hear at once (the mail says the rest: src/engine/notice.ts). */
+export function paidMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? "收款方式改了" : "How you're paid has changed", b: `${shop.name} · ${zh ? "不是你们改的？马上点开看" : "Not one of you? Look right away"}`, u: `/tuan/my/s/${shop.slug}`, g: `paid-${shop.slug}` };
+}
+
 /** 休息几天 (T112): its own people hear, on the last day's afternoon, that it's open again tomorrow: in time to take one more. */
 export function backMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
   const zh = lang === "zh";
   return { t: zh ? "明天恢复营业" : "You're open again tomorrow", b: `${shop.name} · ${zh ? "想多休几天，点开改" : "Tap to take more days off"}`, u: `/tuan/my?shop=${shop.slug}`, g: `away-${shop.slug}` };
+}
+
+/** 每周都开 (T154): the next one put itself up, and its people send it on. A tap opens it with what there is to send. */
+export function nextUpMessage(lang: PushLang, offer: { id: string; title: string; shop: string; closesAt: number; opensAt: number | null }): PushMessage {
+  const zh = lang === "zh";
+  const when = offer.opensAt ? (zh ? `${momentText(offer.opensAt, lang)} 开` : `Opens ${momentText(offer.opensAt, lang)}`) : zh ? `${momentText(offer.closesAt, lang)} 截单` : `Closes ${momentText(offer.closesAt, lang)}`;
+  return { t: zh ? `下一团开好了：${offer.title}` : `The next one is up: ${offer.title}`, b: `${offer.shop} · ${when}${zh ? "，点开发到群里" : ". Tap to send it on"}`, u: `/tuan/my/t/${offer.id}?new`, g: `weekly-${offer.id}` };
 }
 
 /** 早上一条 (T119): what's due today, in one line: how much there is to hand over, or what else the day holds, then what it's made of. Nobody's name. */
@@ -276,6 +299,7 @@ export function morningMessage(lang: PushLang, day: Morning): PushMessage {
     day.booked > 0 && (hand ? (zh ? `${day.booked} 个预约${from(day.bookedAt)}` : `${s(day.booked, "booking")}${from(day.bookedAt)}`) : zh ? `第一个 ${clockOf(day.bookedAt ?? 0)}` : `The first at ${clockOf(day.bookedAt ?? 0)}`),
     day.closes && (day.closing > 1 && (hand || day.booked) ? (zh ? `${day.closing} 个团截单` : `${day.closing} group buys close`) : zh ? `${day.closes.title} ${clockOf(day.closes.at)} 截单` : `${day.closes.title} closes at ${clockOf(day.closes.at)}`),
     day.waiting > 0 && (hand || day.booked || day.closing ? (zh ? `${day.waiting} 单等你确认` : `${day.waiting} to confirm`) : zh ? "点开看看" : "Tap to have a look"),
+    day.wanted > 0 && (zh ? `${day.wanted} 人等到货` : `${day.wanted} waiting for a restock`),
   ];
   return { t, b: parts.filter(Boolean).join(" · "), u: "/tuan/my", g: "morning" };
 }
@@ -326,15 +350,34 @@ export function issueAnswerMessage(lang: PushLang, _book: OfferBook, order: Orde
   };
 }
 
+/** 订单留言 (T144): the shop's phones hear that a buyer wrote on an order, and the buyer's that the shop did. A line that was ready is said, each in their own language; words somebody typed never are. */
+export function talkMessage(to: TalkSide, lang: PushLang, book: OfferBook, order: Pick<Order, "code" | "seq">, note: Pick<Said, "ready"> & { words?: string; photos?: readonly string[] }): PushMessage {
+  const zh = lang === "zh";
+  const b = note.ready ? readyWords(note.ready, lang) : note.photos && !note.words ? (zh ? "发来了图片，点开看看" : "Sent a picture: tap to see it") : zh ? "点开看看" : "Tap to read it";
+  const g = `talk-${order.code}`;
+  // (我付好了, T150: looked for in the bank, then marked on its order)
+  if (to === "shop" && note.ready === "paid") return { t: zh ? `第 ${order.seq} 单说付过了` : `Order ${order.seq} says it's paid`, b: zh ? "看看钱到了没有，到了标一下已收" : "Check it's in, then mark it paid", u: `/tuan/my/t/${book.offer.id}?order=${order.code}`, g, w: 1 };
+  return to === "shop"
+    ? { t: zh ? `第 ${order.seq} 单的顾客留言了` : `A message on order ${order.seq}`, b, u: `/tuan/my/t/${book.offer.id}?order=${order.code}&talk=1`, g, w: 1 }
+    : { t: zh ? `${book.shop.name} 给你留言了` : `${book.shop.name} wrote to you`, b, u: `/tuan/o/${order.code}?talk=1`, g };
+}
+
 export function questionMessage(lang: PushLang, id: string, shop: string, _good: string, _words: string): PushMessage {
   return { t: lang === "zh" ? "有人提问了" : "New product question", b: "", u: `/tuan/my/shop?shop=${shop}&open=questions`, g: `question-${id}` };
 }
 
-/** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */
+/** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", or a shop's own goods, "李* 从你的链接下单了"; the shop and the group buy under it); a tap opens the order. */
 export function joinMessage(lang: PushLang, book: OfferBook, code: string, friend: string): PushMessage {
   const zh = lang === "zh";
   const where = `${book.shop.name} · ${offerName(book, zh)}`;
-  return { t: zh ? `${friend} 跟你一起拼了` : `${friend} joined your group buy`, b: where, u: `/tuan/o/${code}`, g: `join-${code}` };
+  const said = book.offer.kind === "store" ? (zh ? `${friend} 从你的链接下单了` : `${friend} ordered from your link`) : zh ? `${friend} 跟你一起拼了` : `${friend} joined your group buy`;
+  return { t: said, b: where, u: `/tuan/o/${code}`, g: `join-${code}` };
+}
+
+/** 送礼物 (T158): the giver's phone, once whoever it's for has taken it: it's an order now, and theirs to pay. (`name`: kept short, as anyone near may read it.) */
+export function presentMessage(lang: PushLang, book: OfferBook, code: string, name: string): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? `${name} 收下了你的礼物` : `${name} accepted your gift`, b: zh ? `${book.shop.name} · 可以付款了` : `${book.shop.name} · Ready for you to pay`, u: `/tuan/o/${code}`, g: `present-${code}` };
 }
 
 export function giftMessage(lang: PushLang, gift: { id: string; off: number; min: number; until: number; note: string; name: string; invite?: boolean }): PushMessage {
@@ -393,4 +436,12 @@ export function keptMessage(news: "cheaper" | "back", lang: PushLang, good: Kept
     return zh ? ["你收藏的商品降价了", `${name} · ${per(good.price)}（原来 ${per(was)}）· ${good.shop.name}`] : ["A good you kept costs less", `${name} · ${per(good.price)} (was ${per(was)}) · ${good.shop.name}`];
   })();
   return { t, b, u: `/tuan/t/${good.offerId}/${good.itemId}`, g: `good-${good.itemId}` };
+}
+
+/** 到货告诉我 (T126): a good this phone waited for is there again. Told once, and a tap opens its page. */
+export function stockedMessage(lang: PushLang, good: KeptNow): PushMessage {
+  const zh = lang === "zh";
+  const name = `${good.name}${good.variant ? ` ${good.variant}` : ""}`;
+  const price = `${dollars(good.price)}${weighed(good.unit) ? `/${priceUnit(good.unit, zh)}` : ""}`;
+  return { t: zh ? "你等的商品到货了" : "Back in stock", b: `${name} · ${price} · ${good.shop.name}`, u: `/tuan/t/${good.offerId}/${good.itemId}`, g: `good-${good.itemId}` };
 }

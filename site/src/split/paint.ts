@@ -15,7 +15,7 @@
 import { CATEGORY_GEL, type Category } from "./categories";
 import { qrPath } from "./invite";
 import type { Moment } from "./moment";
-import { POSTER_URL, type Picture, type PictureFace, type PictureRow } from "./picture";
+import { POSTER_URL, type Picture, type PictureFace, type PictureGroup, type PictureRow } from "./picture";
 import type { ReviewPicture, Told } from "./review";
 import type { TicketPicture } from "./ticket";
 import { W } from "./words";
@@ -449,6 +449,216 @@ function flow(ctx: Ctx, look: Look, row: PictureRow, y: number, quiet: boolean) 
   } else write(ctx, row.status, mid, names, look.text2, "center");
 }
 
+/**
+ * A table of many: a row each was more than two screens for fourteen people (Steve's Christmas,
+ * 2026-12-25), and nobody scrolls a chat's picture that far to find their own name. Past `FEW`
+ * transfers they stand by who is paid, that one at the top of a panel and everyone who pays them under
+ * it, each a face, a name and an amount, three side by side: the same fourteen on one screen. Those
+ * that go with no others have a line each; and all of them do where that is shorter, when nearly
+ * everybody is owed something.
+ */
+const FEW = 5;
+/** How large its world stands then. */
+const MANY_STAND = 138 * U;
+const CELL = { inset: 13 * U, r: 14 * U, gap: 7 * U, apart: 7 * U, head: 48 * U, name: 17 * U, amount: 19 * U, note: 16 * U, below: 11 * U };
+
+const other = (g: PictureGroup, row: PictureRow) => (g.pays ? row.to : row.from);
+/** What is said of a transfer under its amount: the interest in it, or that it went to the next ledger. (Paid is a check on the face.) */
+const noted = (row: PictureRow) => (row.late || row.moved || row.changed ? row.status : "");
+/** How wide a place is with so many side by side (`span`: someone who takes two), and how much of that is for words. */
+const wideOf = (across: number, span = 1) => ((INNER - 2 * CELL.inset - (across - 1) * CELL.apart) / across) * span + (span - 1) * CELL.apart;
+const wordsOf = (across: number, span = 1) => wideOf(across, span) - 2 * CELL.r - CELL.gap;
+
+type Seat = { row: PictureRow; at: number; span: number };
+
+/**
+ * A group's people, so many side by side: someone whose name or amount is longer than a place has two,
+ * and whoever comes next and fits fills the line. (One long name among fourteen is no reason for two
+ * side by side everywhere.)
+ */
+function seated(ctx: Ctx, look: Look, g: PictureGroup, across: number): Seat[][] {
+  const whole = (text: string, weight: number, size: number) => {
+    ctx.font = font(weight, size, look.body);
+    return ctx.measureText(text).width <= wordsOf(across);
+  };
+  const lines: { seats: Seat[]; taken: number }[] = [];
+  for (const row of g.rows) {
+    const span = whole(other(g, row).name, 700, 13) && whole(row.amount, 800, 14) && whole(noted(row), 600, 11) ? 1 : 2;
+    let line = lines.find((l) => l.taken + span <= across);
+    if (!line) lines.push((line = { seats: [], taken: 0 }));
+    line.seats.push({ row, at: line.taken, span });
+    line.taken += span;
+  }
+  return lines.map((l) => l.seats);
+}
+const tallOf = (line: Seat[]) => CELL.name + CELL.amount + (line.some(({ row }) => noted(row)) ? CELL.note : 0);
+
+/** Three side by side where that is shorter, otherwise two; and the one size all the amounts are written in. */
+function sideBySide(ctx: Ctx, look: Look, p: Picture): { across: number; size: number } {
+  const lines = (across: number) => p.groups.flatMap((g) => seated(ctx, look, g, across));
+  const tall = (across: number) => lines(across).reduce((sum, line) => sum + tallOf(line) + CELL.below, 0);
+  const across = tall(3) < tall(2) ? 3 : 2;
+  const seats = lines(across).flat();
+  let size = across === 3 ? 15 : 16;
+  const fits = () => {
+    ctx.font = font(800, size, look.body);
+    return seats.every(({ row, span }) => ctx.measureText(row.amount).width <= wordsOf(across, span));
+  };
+  while (size > 10 && !fits()) size--;
+  return { across, size };
+}
+
+/** Paid: a check at the foot of a face. */
+function badge(ctx: Ctx, look: Look, x: number, y: number) {
+  const [at, down] = [x + CELL.r * 0.72, y + CELL.r * 0.72];
+  for (const [r, colour] of [[9, look.surface], [7, look.success]] as const) {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(at, down, r * U, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  check(ctx, at, down, 7.5 * U, look.initial);
+}
+
+/** Everyone who pays one person (or whom one person pays), on one panel. Returns where it ends. */
+function group(ctx: Ctx, look: Look, g: PictureGroup, y: number, { across, size }: { across: number; size: number }, clear: boolean, draw: boolean): number {
+  const lines = seated(ctx, look, g, across);
+  const tall = CELL.head + 13 * U + lines.reduce((sum, line) => sum + tallOf(line) + CELL.below, 0) + 2 * U;
+  if (!draw) return y + tall;
+  panel(ctx, look, PAD, y, INNER, tall);
+  const [left, right] = [PAD + CELL.inset, WIDTH - PAD - CELL.inset];
+  // who it goes to, and what it all comes to
+  const mid = y + CELL.head / 2 + U;
+  ctx.font = font(800, 16, look.display);
+  write(ctx, g.total, right, mid, look.text, "right");
+  const end = right - ctx.measureText(g.total).width - 14 * U;
+  let x = left;
+  const words = (text: string) => {
+    if (!text) return;
+    ctx.font = font(500, 15, look.body);
+    write(ctx, text, x, mid, look.text2);
+    x += ctx.measureText(text).width + 8 * U;
+  };
+  words(g.before);
+  face(ctx, look, g.who, x + 14 * U, mid, 14 * U);
+  x += 28 * U + 8 * U;
+  ctx.font = font(500, 15, look.body);
+  const after = g.after ? ctx.measureText(g.after).width + 8 * U : 0;
+  const name = set(ctx, g.who.name, 800, look.display, 18, 14, end - x - after);
+  write(ctx, name.lines[0], x, mid, look.text);
+  x += ctx.measureText(name.lines[0]).width + 8 * U;
+  words(g.after);
+  // (under them, a line in their colour)
+  const rule = ctx.createLinearGradient(left, 0, right, 0);
+  rule.addColorStop(0, look.faces[g.who.tone]);
+  rule.addColorStop(1, look.line);
+  ctx.fillStyle = rule;
+  ctx.fillRect(left, y + CELL.head - 2, right - left, 4);
+  // and everyone who pays them
+  let at = y + CELL.head + 13 * U;
+  for (const line of lines) {
+    for (const { row, at: place, span } of line) {
+      const who = other(g, row);
+      const room = wordsOf(across, span);
+      const from = left + place * (wideOf(across) + CELL.apart);
+      const text = from + 2 * CELL.r + CELL.gap;
+      const middle = at + (CELL.name + CELL.amount) / 2;
+      const quiet = row.paid && !clear;
+      ctx.globalAlpha = quiet ? 0.4 : 1;
+      face(ctx, look, who, from + CELL.r, middle, CELL.r);
+      ctx.globalAlpha = 1;
+      if (row.paid && !row.moved) badge(ctx, look, from + CELL.r, middle);
+      const said = set(ctx, who.name, 700, look.body, 14, 13, room);
+      write(ctx, said.lines[0], text, at + CELL.name / 2, quiet ? look.text2 : look.text);
+      ctx.font = font(800, size, look.body);
+      write(ctx, row.amount, text, at + CELL.name + CELL.amount / 2 + U, quiet ? look.text2 : look.text);
+      if (noted(row)) {
+        const note = set(ctx, noted(row), 600, look.body, 13, 10, room);
+        write(ctx, note.lines[0], text, at + CELL.name + CELL.amount + CELL.note / 2, look.text2);
+      }
+    }
+    at += tallOf(line) + CELL.below;
+  }
+  return y + tall;
+}
+
+/** Transfers in a line each, on one panel: a face and a name, who it goes to, and how much at the end of the line. Returns where it ends. */
+function lined(ctx: Ctx, look: Look, rows: PictureRow[], y: number, clear: boolean, draw: boolean): number {
+  const LINE = 39 * U;
+  const ARROW = 20 * U;
+  const tall = rows.reduce((sum, row) => sum + LINE + (noted(row) ? 9 * U : 0), 0) + 11 * U;
+  if (!draw) return y + tall;
+  panel(ctx, look, PAD, y, INNER, tall);
+  const [left, right] = [PAD + CELL.inset, WIDTH - PAD - CELL.inset];
+  const widest = (texts: string[], weight: number, size: number) => {
+    ctx.font = font(weight, size, look.body);
+    return Math.max(...texts.map((text) => ctx.measureText(text).width));
+  };
+  // the amounts as wide as the longest, and the names what is left: two columns, whole where the two fit side by side
+  const amounts = rows.map((row) => row.amount);
+  let size = 15;
+  while (widest(amounts, 800, size) > 90 * U && size > 11) size--;
+  const room = right - left - widest(amounts, 800, size) - 4 * CELL.r - 5 * CELL.gap - ARROW;
+  const both = (at: number) => [rows.map((row) => row.from.name), rows.map((row) => row.to.name)].map((names) => widest(names, 700, at));
+  let name = 14;
+  while (name > 12 && both(name)[0] + both(name)[1] > room) name--;
+  const [first, second] = both(name);
+  const wide = first + second <= room ? [first, second] : first < room / 2 ? [first, room - first] : second < room / 2 ? [room - second, second] : [room / 2, room / 2];
+  const to = left + 2 * CELL.r + 2 * CELL.gap + wide[0] + ARROW + CELL.gap;
+  let at = y + 5.5 * U + LINE / 2;
+  for (const row of rows) {
+    const quiet = row.paid && !clear;
+    const [payer, payee] = [look.faces[row.from.tone], look.faces[row.to.tone]];
+    ctx.globalAlpha = quiet ? 0.4 : 1;
+    face(ctx, look, row.from, left + CELL.r, at, CELL.r);
+    face(ctx, look, row.to, to + CELL.r, at, CELL.r);
+    // from the one to the other, in their colours
+    const [start, end] = [to - CELL.gap - ARROW + U, to - CELL.gap];
+    const way = ctx.createLinearGradient(start, 0, end, 0);
+    way.addColorStop(0, payer);
+    way.addColorStop(1, payee);
+    ctx.strokeStyle = way;
+    ctx.lineWidth = 2.5 * U;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(start, at);
+    ctx.lineTo(end - 7 * U, at);
+    ctx.stroke();
+    ctx.fillStyle = payee;
+    ctx.beginPath();
+    ctx.moveTo(end, at);
+    ctx.lineTo(end - 9 * U, at - 5.5 * U);
+    ctx.lineTo(end - 9 * U, at + 5.5 * U);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if (row.paid && !row.moved) badge(ctx, look, left + CELL.r, at);
+    const ink = quiet ? look.text2 : look.text;
+    ctx.font = font(700, name, look.body);
+    write(ctx, fit(ctx, row.from.name, wide[0] + 1), left + 2 * CELL.r + CELL.gap, at, ink);
+    write(ctx, fit(ctx, row.to.name, wide[1] + 1), to + 2 * CELL.r + CELL.gap, at, ink);
+    ctx.font = font(800, size, look.body);
+    write(ctx, row.amount, right, at + U, ink, "right");
+    if (noted(row)) {
+      ctx.font = font(600, 12, look.body);
+      write(ctx, noted(row), right, at + 17 * U, look.text2, "right");
+    }
+    at += LINE + (noted(row) ? 9 * U : 0);
+  }
+  return y + tall;
+}
+
+/** All the transfers of a table of many, whichever way is the shorter. Returns where the next panel goes. */
+function many(ctx: Ctx, look: Look, p: Picture, y: number, draw: boolean): number {
+  const beside = sideBySide(ctx, look, p);
+  const gather = (from: number, draw: boolean) => {
+    let at = from;
+    for (const g of p.groups) at = group(ctx, look, g, at, beside, p.clear, draw) + ROW.gap;
+    return p.alone.length ? lined(ctx, look, p.alone, at, p.clear, draw) + ROW.gap : at;
+  };
+  const list = (from: number, draw: boolean) => lined(ctx, look, p.rows, from, p.clear, draw) + ROW.gap;
+  return (list(0, false) < 0.85 * gather(0, false) ? list : gather)(y, draw);
+}
+
 /** 总结: what the ledger came to, a line each, on one panel. Returns where it ends. */
 function summary(ctx: Ctx, look: Look, p: Picture, y: number, draw: boolean): number {
   const inner = INNER - 2 * ROW.inset;
@@ -491,13 +701,17 @@ function summary(ctx: Ctx, look: Look, p: Picture, y: number, draw: boolean): nu
   return y + tall;
 }
 
+const standOf = (p: Picture) => (p.rows.length > FEW ? MANY_STAND : PLAN_STAND);
+
 /** 结清图 from the top: drawn when `draw`, otherwise only measured. Returns how tall it is. */
 function plan(ctx: Ctx, p: Picture, look: Look, world: HTMLImageElement | null, draw: boolean): number {
-  let y = top(ctx, look, { mark: p.mark, name: p.name, lines: [{ text: p.head, colour: look.text2, weight: 500 }], square: p.clear, grain: p.grain }, world, PLAN_STAND, draw);
-  for (const row of p.rows) {
-    if (draw) flow(ctx, look, row, y, row.paid && !p.clear);
-    y += ROW.tall + ROW.gap;
-  }
+  let y = top(ctx, look, { mark: p.mark, name: p.name, lines: [{ text: p.head, colour: look.text2, weight: 500 }], square: p.clear, grain: p.grain }, world, standOf(p), draw);
+  if (p.rows.length > FEW) y = many(ctx, look, p, y, draw);
+  else
+    for (const row of p.rows) {
+      if (draw) flow(ctx, look, row, y, row.paid && !p.clear);
+      y += ROW.tall + ROW.gap;
+    }
   if (p.summary.length) y = summary(ctx, look, p, y, draw);
   // 过几天没转加利息: what everyone should know of it, louder than when it was made
   if (p.late) {
@@ -525,7 +739,8 @@ export async function paint(p: Picture, look: Look): Promise<HTMLCanvasElement> 
   const [world] = await Promise.all([worldPicture(p.world), fontsFor(look, p.name)]);
   const [, scratch] = canvasOf(1);
   const [canvas, ctx] = canvasOf(plan(scratch, p, look, world, false));
-  night(ctx, look, WIDTH - PLAN_STAND / 2, PLAN_STAND * DISC, WIDTH * 0.62);
+  const stand = standOf(p);
+  night(ctx, look, WIDTH - stand / 2, stand * DISC, WIDTH * 0.62);
   plan(ctx, p, look, world, true);
   return canvas;
 }

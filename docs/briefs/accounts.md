@@ -99,6 +99,7 @@
   - 只有具名入口 `Mail`（`WorkerEntrypoint`），从 Service Binding 调 `env.MAIL.send(notice)`。rooms.changle.ca 上没有对应的地址。
   - 给什么：`{ app, to, subject, text, link?, lang }`。`app` 先只认 `"tuan"`；`to` 必须是 changle.ca 注册过、没被拉黑的账号的登录邮箱，别人一律不发；标题一行、120 字以内；正文纯文字 2000 字以内，换行保留；链接只能是 https://changle.ca 下面的（本地跑可以是 localhost）；`lang` 是 zh 或 en。
   - 拿回什么，只有三种：`{ status: "sent" }`、`{ status: "full" }`（今天满了，当天别再试）、`{ status: "failed", why }`（why 是 app、to、subject、text、link、lang、no-mail、mail、down 之一，给调用方记日志用）。
+  - 两清的信（2026-11-27、12-24）：`TO_ANYONE` 里的 app 能发给没有账号的人，要写是哪个账号叫发的（`by`），回信到那个账号的邮箱；`to` 写 `"self"` 就是发给这个账号自己（app 不知道他的邮箱，也不用知道），没有回信地址。两种都要账号没被拉黑，都算在那个 app 当天的量里。
   - 每天的上限按 app 算，UTC 日：跟一单 60 封（Resend 免费版一天 100 封，剩下的留给登录验证码）。计数存在 hub 的 `mails` 表里，服务器重启也不清零；先计数再发，没发成就退回。
   - 信的样子和验证码邮件同一个框：正文、一个「打开 / Open」按钮带链接、一句「由 changle.ca 代「跟一单」发出」。发信人还是 `MAIL_FROM`。
   - 代发的信和验证码走同一个 `deliver()`；没有 `RESEND_API_KEY` 时回 failed / no-mail（本地没钥匙就用 `DEV_MAIL_URL`）。
@@ -297,3 +298,4 @@
   - 绑之前排队的 MoneyLens 通知（缺绑定每天试一次），一天之内送到。
 - 2026-11-28 Steve 有了 Google Antigravity 年费会员，说可以随意调用 Codex、Antigravity、WorkBuddy、DeepSeek、豆包、Kimi，按各自强项分活、省 token，要写进总的说明文件。写进了 `AGENTS.md` 的「Other AIs」一节（Claude 通过 CLAUDE.md 读到，Codex 和 Antigravity 自己会读 `AGENTS.md`），每个对话以后都按这个来。
 - 2026-12-23 见山那个对话加了通行条（别的域名上的工具让会员用 Claude，见上面「交接码」下面一条）。另起一个对话做了非作者审查，没有能从外面利用的问题。查出两个真的：工具其实拿得到账号编号；没带登录来问的人听到的是「出错」，不是「会员专用」。还有五个小的。都改了：`turn` 里没有编号，发码限量按 app 分开，给码之前再看一眼登录还在不在，工具的码在 `Handoff` 入口换不出账号，页面上按了大厅就不再被带走。故意弄坏 13 处，测试每处都发现。
+- 2026-12-24 见山那个对话给「让 Claude 写」开了免费的口子（Steve 点头的例外，写在 `docs/membership.md`）：`Tool.aiOpen` 多了第三个参数，说是哪个工具、从哪个网络来。没有会员次数的人先用免费的，上限在 `worker/aiFree.ts`；会员的路没有变，不带这个参数的工具也和以前一样。`aiAsk` 也多了两样：`think`（先想再写）和 `ms`（最多等多久）；没写完就超时的，按最多能花的算进这个月。同一天另起一个 Claude 从头审了一遍：钱算得对，会员的路没有变。查出两个真的：网络的次数只在内存里，房间服务器闲下来一睡就忘，一家十几分钟就能写光一个月的 5 美元；同时在写的没有上限，人一多，会员会听到「出错」。都改了：不是会员的人合起来一天最多花 0.5 美元（记在 `ai_spend`，睡了也不忘，不存网络地址），同时在写的最多十个。前后故意弄坏 47 处，测试每处都发现。

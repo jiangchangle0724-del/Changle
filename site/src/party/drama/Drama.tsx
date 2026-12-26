@@ -17,7 +17,6 @@ import { NameFace, PassCurtain } from "../common";
 import { useWakeLock } from "../sensors";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
-import { useUpright } from "./upright";
 import { useBook } from "./book";
 import { Ideas, nextWritten, WriteButton, Writing } from "./Own";
 import { Posters, showConfig, showOf, Tonight } from "./Setup";
@@ -232,7 +231,6 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (v.phase === "end") sfx.win();
   }, [round, v.phase]);
   useEffect(() => holdBackground(), []);
-  useUpright();
   // the scene's lines, and how to play each role: they come as it's dealt
   useBook(v, true);
   // the phone lies on the table through the scene: the screen stays on until the curtain call

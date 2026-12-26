@@ -17,8 +17,12 @@ export type GameId =
   | "wheel"
   | "undercover"
   | "straightface"
-  | "orderup"
+  | "passphrase"
   | "spill"
+  | "crack"
+  | "topoff"
+  | "saynext"
+  | "shot"
   | "tune"
   | "punchline"
   | "draw"
@@ -40,8 +44,6 @@ export type GameMeta = {
   maxPlayers: number;
   /** stage gel: the color the room turns when this game is up */
   gel: string;
-  /** made for a phone held upright: nobody is told to turn it sideways for a bigger picture (ui/ScreenHints) */
-  upright?: boolean;
   /** built and playable today; the rest show as coming soon */
   ready: boolean;
   /**
@@ -116,7 +118,6 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
-    upright: true,
   },
 
   {
@@ -208,7 +209,6 @@ export const GAMES: GameMeta[] = [
     ready: true,
     newUntil: "2027-01-15",
     solo: { min: 0 },
-    upright: true,
   },
   {
     id: "limbo",
@@ -239,8 +239,6 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
-    // (the card is at its biggest held upright: nothing over 开始 that says to turn the phone)
-    upright: true,
   },
   {
     id: "euchre",
@@ -342,8 +340,6 @@ export const GAMES: GameMeta[] = [
     minutes: 15,
     ready: true,
     newUntil: "2027-01-22",
-    // (the record player is bigger held upright: no card over the button that says to turn the phone)
-    upright: true,
     solo: { min: 1 },
   },
   {
@@ -358,7 +354,6 @@ export const GAMES: GameMeta[] = [
     minutes: 20,
     ready: true,
     newUntil: "2027-01-15",
-    upright: true,
     solo: { min: 3 },
   },
   {
@@ -481,12 +476,12 @@ export const GAMES: GameMeta[] = [
     newUntil: "2026-12-11",
   },
   {
-    // 暗号上菜 (2026-12-24): one phone as the table, or every phone its own (rules: src/shared/orderup/rules.ts)
-    id: "orderup",
+    // 接头暗号 (2026-12-24): one phone in the middle, or every phone its own (rules: src/shared/passphrase/rules.ts)
+    id: "passphrase",
     family: true,
-    slug: "order-up",
-    name: t("暗号上菜", "Order Up"),
-    blurb: t("一个词，一个数字，把自己队的菜叫上桌", "One word, one number. Get your team's dishes served."),
+    slug: "passphrase",
+    name: t("接头暗号", "Passphrase"),
+    blurb: t("一个词，一个数字，找齐自己队的特工", "One word, one number. Find your team's agents."),
     minPlayers: 2,
     maxPlayers: 12,
     gel: "#ff7352",
@@ -511,6 +506,67 @@ export const GAMES: GameMeta[] = [
     ready: true,
     newUntil: "2027-01-24",
     solo: { min: 0 },
+  },
+  {
+    // 接得上 (2026-12-24): a burning fuse between two teams, over one phone or everybody's own (rules: src/shared/saynext/rules.ts)
+    id: "saynext",
+    family: true,
+    slug: "say-next",
+    name: t("接得上", "Say Next"),
+    blurb: t("成语接龙、叠词、首字母造句，引线烧完前拍给对面", "Last letters, word chains and initials, with the fuse burning."),
+    minPlayers: 2,
+    maxPlayers: 12,
+    gel: "#dbe24a",
+    category: "brain",
+    minutes: 10,
+    ready: true,
+    newUntil: "2027-01-24",
+  },
+  {
+    // 追着镜头跑 (2026-12-24): a squad in their poses after a phone that won't stand still (rules: src/shared/shot/rules.ts)
+    id: "shot",
+    family: true,
+    slug: "in-the-shot",
+    name: t("追着镜头跑", "In the Shot"),
+    blurb: t("对手拿着镜头到处走，全队摆好动作追着入镜", "They run off with the camera. Hold your pose and stay in the picture."),
+    minPlayers: 4,
+    maxPlayers: 15,
+    gel: "#a9c4ff",
+    category: "body",
+    minutes: 10,
+    ready: true,
+    newUntil: "2027-01-24",
+  },
+  {
+    // 顶住了 (2026-12-24): the phone is a glass of water on a forehead, one phone in turns or everyone their own (rules: src/shared/topoff/rules.ts)
+    id: "topoff",
+    family: true,
+    slug: "top-it-off",
+    name: t("顶住了", "Top It Off"),
+    blurb: t("手机当水杯顶在额头，站起来走到终点倒进桶里", "A glass of water on your forehead, no hands, all the way to the tub."),
+    minPlayers: 1,
+    maxPlayers: 10,
+    gel: "#3df0c4",
+    category: "body",
+    minutes: 10,
+    ready: true,
+    newUntil: "2027-01-24",
+    solo: { min: 0 },
+  },
+  {
+    // 憋住别笑 (2026-12-24): the phone watches two faces, or everyone's phone its own (rules: src/shared/crack/rules.ts)
+    id: "crack",
+    family: true,
+    slug: "dont-crack",
+    name: t("憋住别笑", "Don't Crack"),
+    blurb: t("两个人对着手机，全场来逗，谁先笑谁输", "Two straight faces, one room of clowns. First to laugh loses."),
+    minPlayers: 2,
+    maxPlayers: 10,
+    gel: "#ffb3a1",
+    category: "body",
+    minutes: 5,
+    ready: true,
+    newUntil: "2027-01-24",
   },
 ];
 

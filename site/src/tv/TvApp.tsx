@@ -1,19 +1,21 @@
 import { Crown, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GAME_BY_ID, type GameId } from "../games/registry";
 import { track } from "../lib/track";
-import { holdBackground, startBackground, stopBackground } from "../lib/music";
 import { audioRunning, onAudioState, soundBlocked, tryAudio, unlockAudio } from "../lib/sfx";
 import { fetchInfo, isCode, lastShown, newCode, saveShown } from "../online/config";
+import { howToMirror } from "../online/mirror";
 import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
 import { Serve, useCurtainFirst } from "../online/table/Serve";
 import { Fireworks } from "../online/fire/Fireworks";
+import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
 import { readdress } from "../router";
+import { useRoomMusic } from "./roomMusic";
 import type { GameView, RoomView, TripView } from "../shared/protocol";
 import { TablePenalty, useStore } from "../store";
 import { TvHide } from "../party/hide/TvHide";
@@ -37,8 +39,6 @@ import { AskWay, playHere, toHall, useAwake, useUnseen, Ways, type Way } from ".
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
 const TvDj = lazy(() => import("../party/dj/TvDj"));
-/** Games with music of their own, on the phones and here, or with a stage of their own: no background music under them. */
-const OWN_MUSIC = new Set<GameId | null>(["limbo", "tune", "drama", "freeze", "dj", "punchline", "trip", "hide", "dance", "hangon"]);
 
 /**
  * changle.ca/tv: a TV or a computer becomes the table's big screen. It opens a table (or shows
@@ -109,16 +109,8 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   // a game with a view of its own sounds its moments here too (a card dealt, a reveal, the win)
   const own = hasTvView(room?.game?.id);
   useScreenFx(audio && own);
-  // the background music plays here as on the phones, the same song on the same beat
-  // (lib/station.ts), from the click that lets this screen make a sound; a game with a soundtrack
-  // of its own holds it while it is up, as it does on the phones
-  useEffect(() => {
-    if (!audio) return;
-    startBackground("tv");
-    return () => stopBackground("tv");
-  }, [audio]);
-  const soundtrack = OWN_MUSIC.has(room?.game?.id ?? room?.playing ?? null);
-  useEffect(() => (soundtrack ? holdBackground() : undefined), [soundtrack]);
+  // (from the click that lets this screen make a sound)
+  useRoomMusic(audio, on ?? null);
 
   // a fresh code that turned out to be taken, or the last table gone: quietly try another
   useEffect(() => {
@@ -127,11 +119,13 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   }, [stopped]);
   // the DJ's night on here: the table this screen goes back to, till it's over (`lastShown`)
   const night = room?.game?.id === "dj" ? (room.game.phase === "end" ? "over" : "on") : null;
+  // (left on purpose: a slow TV takes a moment to open the hall, and kept the table again meanwhile)
+  const off = useRef(false);
   useEffect(() => {
     if (!night) return;
     if (night === "over") return saveShown(null);
     saveShown(code);
-    const id = window.setInterval(() => saveShown(code), SHOWN_MS);
+    const id = window.setInterval(() => !off.current && saveShown(code), SHOWN_MS);
     return () => window.clearInterval(id);
   }, [night, code]);
   // once the table is up, a reload of this page comes back to the same table
@@ -188,6 +182,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   const [way, setWay] = useState<Way | null>(null);
   const live = !!room && !stopped;
   const take = (w: Way) => {
+    off.current = true;
     saveShown(null);
     if (w === "exit") return toHall();
     full.leave();
@@ -204,7 +199,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
       : zh ? "大屏画面会关掉，大家在手机上接着玩。" : "The big picture goes away, and everyone plays on with their phones.";
 
   const light = on ? GAME_BY_ID[on].gel : gel;
-  // (the DJ booth is drawn round a 16:9 video: its stage stays as it is)
+  // (the DJ booth is drawn round a 16:9 video: its stage stays as it is, and its sky and its floor go on past it)
   return (
     <Fit
       outside={
@@ -215,14 +210,15 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
       }
       behind={<Room gel={light} soft={!!on || !!stopped} />}
       grow={(!!on && on !== "dj") || !!stopped}
-      loose={!on && !stopped}
+      loose={(!on || on === "dj") && !stopped}
     >
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
         {room && <Serve room={room} ready={loadTvView} />}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room && <TvCorner room={room} on={on ?? null} chip={on !== "dj"} gel={light} sound={audio} />}
-        {room && <Shouts />}
+        {room && <Shouts screen />}
+        {room && <Loud screen />}
         {room && <Fireworks screen />}
         {room && <TvPenalties room={room} sound={audio} />}
         <TvControls gate={gate} full={full} at={stopped ? "notice" : room?.playing ? "game" : "lobby"} ask={room ? ask : null} play={live} onWay={want} />
@@ -255,7 +251,8 @@ function TvUpright({ gate, play, turn, onWay }: { gate: Gate; play: boolean; /**
         <div className="tv-turn">
           <Smartphone className="tv-turn-icon" size={24} strokeWidth={2} aria-hidden="true" />
           <span className="tv-turn-text">
-            <strong>{zh ? "横过来拿，画面才够大" : "Hold it sideways for the full picture"}</strong>
+            <strong>{zh ? "投到电视，再横过来拿" : "Put it on the TV, then hold it sideways"}</strong>
+            <small>{howToMirror(zh)}</small>
             <small>{zh ? "锁了屏幕方向的话，先解开" : "If rotation is locked, unlock it first"}</small>
           </span>
         </div>

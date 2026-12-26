@@ -45,7 +45,8 @@ export default async (h) => {
       await h.shot("8-keyboard");
       await h.js(`(() => { const pen = document.querySelector(".po-pen"); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(pen, "把老板的杯子打碎了，还装不知道"); pen.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
       await h.wait(400);
-      await h.tap(".po .ui-button-primary");
+      h.check(await h.js(`(() => { const r = document.querySelector("dialog[open] .ui-button-primary").getBoundingClientRect(), v = visualViewport; return r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height + 1; })()`), "the button is over the keyboard");
+      await h.tap("dialog[open] .ui-button-primary");
     } else await flick(160);
     h.check(await h.until(`${KEPT}?.who.pile.length === ${i + 1}`, 4000), i === 2 ? "written, and handed in" : "to the right: handed in");
     await h.wait(900);
@@ -77,9 +78,11 @@ export default async (h) => {
     for (const x of at) await h.tap(".pd-one", x);
     await h.wait(250);
     h.check((await h.js(`document.querySelectorAll(".pd-one.is-on").length`)) === at.length, `${at.length} pointed at`);
-    await h.js("touchPeak = 0");
+    // (the ear remembers the last 0.7 s: what the faces said is over before it's asked)
+    if (k === 0) await h.wait(800);
+    await h.js("touchPeak = touchFirst = 0");
     await h.tap(".pd-main");
-    if (k === 0) await heard("a drumroll", 1300);
+    if (k === 0) await heard("a drumroll", 5000);
     h.check(await h.seen(k === 1 ? ".wd-suspect.is-kept" : ".wd-suspect.is-off", 5000), k === 1 ? "nobody right: the bag stays on" : "off comes the bag");
     h.check(await h.seen(".pd-card > .pd-stamp", 3000), "and the stamp comes down");
     h.check((await kept("who.told.by")) === (k === 1 ? null : `p${by}`), k === 1 ? "and the phone won't say who it was" : "it was who did it");

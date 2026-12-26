@@ -106,7 +106,7 @@ type Written = {
  * far in it was, and since when it has been going from there; `say`: what the big screen says about it (it wants a tap
  * first, or it won't play); `left`: what was left of the time to read the cards.
  */
-type Film = { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; left: number };
+type Film = { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; left: number; /** times it has been moved on or back */ hops?: number };
 /** 不 NG 挑战: a scene whose original is under this long (seconds) comes before a longer one; and the least of it that makes a scene */
 const NG_CLIP_S = 180;
 const NG_LEAST_S = 4;
@@ -246,6 +246,9 @@ const FILM_MS = 15 * 60_000;
 const AFTER_FILM_MS = 40_000;
 /** how loud it starts, of 100 (there's room to turn it up) */
 const FILM_VOL = 70;
+/** 退 10 秒, 进 10 秒: a line once more, or past the titles; never so far on that it's over at once, seconds */
+const FILM_HOP_S = 10;
+const FILM_TAIL_S = 2;
 /**
  * 台下送花、扔番茄、飘弹幕 (how often: dramaTimes.ts): one person's roses (or tomatoes) at one actor count
  * TOSS_COUNTS times an act; more still fly. The act keeps its latest SAY_KEEP lines.
@@ -271,7 +274,7 @@ function ownWords(text: unknown, most: number = DANMU.chars): string {
 /** the most on stage at once */
 export const MAX_CAST = 8;
 /** 现编一出: the writer never takes this long: past it, nobody is writing (the host's phone went away) */
-const WRITING_MS = 70_000;
+const WRITING_MS = 95_000;
 
 /**
  * How many act at once when nobody has volunteered: at least two, and keep two people watching
@@ -1418,6 +1421,10 @@ export const drama: GameDef<S> = {
         } else if (g.do === "play" && f.paused) {
           f.at = api.now;
           f.paused = false;
+        } else if ((g.do === "back" || g.do === "on") && f.say !== "bad") {
+          const was = filmAt(f, api.now);
+          const end = (s.ng?.to ?? clipsOf(s)[f.n]?.[1] ?? FILM_MS / 1000) - FILM_TAIL_S;
+          Object.assign(f, { from: g.do === "back" ? Math.max(0, was - FILM_HOP_S) : Math.max(was, Math.min(end, was + FILM_HOP_S)), at: api.now, hops: (f.hops ?? 0) + 1 } satisfies Partial<Film>);
         } else if (g.do === "vol") f.vol = intIn(g.vol, 0, 100) ?? f.vol;
         return;
       }
@@ -1777,7 +1784,7 @@ export const drama: GameDef<S> = {
       voice: s.voice ?? true,
       steps: s.steps ?? true,
       scape: s.scape ?? true,
-      film: s.film && (s.phase === "brief" || s.phase === "reveal") ? { n: s.film.n, paused: s.film.paused, vol: s.film.vol, from: s.film.from, at: s.film.at, say: s.film.say, ...(s.ng ? { to: s.ng.to } : {}) } : null,
+      film: s.film && (s.phase === "brief" || s.phase === "reveal") ? { n: s.film.n, paused: s.film.paused, vol: s.film.vol, from: s.film.from, at: s.film.at, say: s.film.say, hops: s.film.hops ?? 0, ...(s.ng ? { to: s.ng.to } : {}) } : null,
       way: s.way ?? "stars",
       ng: inTeams(s)
         ? {

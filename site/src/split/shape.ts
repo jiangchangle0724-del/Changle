@@ -5,11 +5,13 @@
  * when it isn't that thing at all. Nothing here throws. (Whether an entry's sums are sound is the
  * core's business: it skips the ones that aren't.)
  */
+import { soundDays, type AutoState, type Mark } from "./autoplan";
 import { asLate, parseSent, type Sent, type Took } from "./changes";
 import type { Entry, Ledger, Member, Split } from "./core";
 import { isCategory, type Category } from "./categories";
 import { DETAILS, isDay } from "./ops";
 import { codeKind } from "./paycode";
+import { isEmail, type Address } from "./remind";
 import { isWorld } from "./worlds";
 import type { Logged } from "./history";
 import type { Held, Pushed, Snapshot } from "./sync";
@@ -56,9 +58,17 @@ function isEntry(x: unknown): x is Entry {
 const isLines = (x: unknown): boolean =>
   Array.isArray(x) && x.every((it) => isRecord(it) && isText(it.id) && isText(it.name) && isCount(it.amount) && (it.by === undefined || (isRecord(it.by) && Object.values(it.by).every(isCount))));
 
+/** The transfers that something brought from another ledger stands for, in the shape of them. */
+const isMoves = (x: unknown): boolean => Array.isArray(x) && x.every((m) => isRecord(m) && isText(m.tick) && isText(m.from) && isText(m.to) && isCount(m.amount));
+
 /** An expense of a kind this phone doesn't know (one a later page added) is kept, without the kind; receipt lines out of shape are left out, and it is shared as its split says. */
 const knownKind = (e: Entry): Entry => {
   if (e.kind !== "expense") {
+    // (a part of what was brought from another ledger: which, or it is a payment like any other)
+    if (e.part !== undefined && !isText(e.part)) {
+      const { part: _bad, ...rest } = e;
+      return knownKind(rest);
+    }
     // (to another ledger: out of shape, it is one that was paid)
     if (e.moved === undefined || (isRecord(e.moved) && isText(e.moved.to) && isText(e.moved.name) && isText(e.moved.as))) return e;
     const { moved: _bad, ...rest } = e;
@@ -71,6 +81,17 @@ const knownKind = (e: Entry): Entry => {
   // (from another ledger: which, and its name; out of shape, it is an expense like any other)
   if (e.carried !== undefined && !(isRecord(e.carried) && isText(e.carried.from) && isText(e.carried.name))) {
     const { carried: _bad, ...rest } = e;
+    return knownKind(rest);
+  }
+  // (the transfers it stands for: out of shape, it is as one from before they were kept)
+  if (e.carried?.moves !== undefined && !isMoves(e.carried.moves)) return knownKind({ ...e, carried: { from: e.carried.from, name: e.carried.name } });
+  // (an amount changed between two people, as a refund: said by true alone; and so one paying for the other)
+  if (e.offset !== undefined && e.offset !== true) {
+    const { offset: _unknown, ...rest } = e;
+    return knownKind(rest);
+  }
+  if (e.covers !== undefined && (e.covers !== true || !e.offset)) {
+    const { covers: _unknown, ...rest } = e;
     return knownKind(rest);
   }
   // (a refund is said by true alone; anything else in its place is as good as nothing)
@@ -168,6 +189,55 @@ export function asMine(x: unknown): Mine[] | null {
 export const asDone = (x: unknown): true | null => (isRecord(x) && x.ok === true ? true : null);
 /** 催一下 by mail: the server's "it went out" (tools/split/src/room/protocol.ts, Reminded). */
 export const asReminded = (x: unknown): true | null => (isRecord(x) && x.sent === true ? true : null);
+
+/** What came of a reminder to one of several (tools/split/src/room/protocol.ts, ReminderCame). */
+const REMINDER_CAME = ["sent", "again", "limit", "today", "settled", "to", "mail"] as const;
+export type ReminderCame = (typeof REMINDER_CAME)[number];
+/** 提醒所有还没转的人: what came of each, by person (RemindedAll there); null when what came isn't that. */
+export function asRemindedAll(x: unknown): Record<string, ReminderCame> | null {
+  if (!isRecord(x) || !isRecord(x.reminded)) return null;
+  return Object.fromEntries(Object.entries(x.reminded).flatMap(([who, came]) => (REMINDER_CAME.some((c) => c === came) ? [[who, came as ReminderCame]] : [])));
+}
+
+/** 朋友自己留的邮箱 (OwnMail there): whom it would be left with, whose are wanted, whose are left; null when what came isn't that. */
+export function asOwnMail(x: unknown): { from: string | null; want: string[]; left: string[] } | null {
+  const ids = (list: unknown) => (Array.isArray(list) ? list.filter(isText) : null);
+  if (!isRecord(x) || !(x.from === null || isText(x.from))) return null;
+  const want = ids(x.want);
+  const left = ids(x.left);
+  return want && left ? { from: x.from, want, left } : null;
+}
+
+const isAddress = (x: unknown): x is Address => isRecord(x) && isText(x.ledger) && isText(x.member) && isText(x.name) && isText(x.email) && (!x.email || isEmail(x.email));
+/** 大家的邮箱: the emails the signed-in account wrote down, and whether it thanks for a payment by itself (tools/split/src/room/protocol.ts, MyPeople); null when what came isn't that. Any in it that isn't an email of someone's is left out. */
+export function asBook(x: unknown): { people: Address[]; on: boolean } | null {
+  if (!isRecord(x) || !Array.isArray(x.people) || typeof x.on !== "boolean") return null;
+  return { people: x.people.filter(isAddress).map(({ ledger, member, name, email, self }) => ({ ledger, member, name, email, ...(self === true ? { self } : {}) })), on: x.on };
+}
+
+/** A thank-you, as the server says it stands (tools/split/src/room/thanks.ts, ThankState): on its way, for another day, gone, or not going; and when it goes, by this phone's own clock. */
+export type Thanking = { state: "waiting" | "later" | "sent" | "failed"; due: number };
+/** One, as it came (the server says in how long it goes); null when that isn't one. */
+export const asThanking = (x: unknown, now = Date.now()): Thanking | null =>
+  isRecord(x) && isSeq(x.in) && (x.state === "waiting" || x.state === "later" || x.state === "sent" || x.state === "failed") ? { state: x.state, due: now + x.in } : null;
+/** All of an account's in a ledger, by payment. */
+export function asThanks(x: unknown, now = Date.now()): Record<string, Thanking> | null {
+  if (!isRecord(x) || !isRecord(x.thanks)) return null;
+  return Object.fromEntries(
+    Object.entries(x.thanks).flatMap(([id, t]) => {
+      const one = asThanking(t, now);
+      return one ? [[id, one]] : [];
+    }),
+  );
+}
+
+/** 过几天没转，自动提醒一次, as an account has it in a ledger (tools/split/src/room/protocol.ts, AutoReminds); null when what came isn't that. */
+export function asAuto(x: unknown): AutoState | null {
+  if (!isRecord(x) || !(x.days === null || soundDays(x.days)) || !Array.isArray(x.skip) || !isRecord(x.marks)) return null;
+  const marks = Object.entries(x.marks).flatMap(([who, m]): [string, Mark][] => (isRecord(m) ? [[who, Object.fromEntries(MARKED.flatMap((k) => (isSeq(m[k]) ? [[k, m[k]]] : [])))]] : []));
+  return { days: x.days, skip: x.skip.filter(isText), marks: Object.fromEntries(marks) };
+}
+const MARKED = ["hand", "self", "no", "told"] as const;
 
 /** Someone on changle.ca as the screens show them: their account, name, and photo (`av`: its version, 0 for none; `ac`: the colour of their letter). */
 export type Person = { id: string; name: string; av: number; ac?: number };

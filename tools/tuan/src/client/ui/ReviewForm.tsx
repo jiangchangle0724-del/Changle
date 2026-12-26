@@ -7,7 +7,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PublicReview } from "../../api";
 import { REVIEW_PHOTOS_MAX, REVIEW_WORDS_MAX } from "../../engine/review";
-import { ApiFail, keepReviewed, photoUrl } from "../api";
+import { ApiFail, photoUrl } from "../api";
+import { keepReviewed } from "../api-order";
 import { t, type Key } from "../i18n";
 import { IconClose, IconPlus, IconStar, Lines, Stars } from "./common";
 

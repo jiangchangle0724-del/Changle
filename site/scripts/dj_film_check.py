@@ -64,7 +64,7 @@ def names(pg):
 
 
 with sync_playwright() as p:
-    phones_in = p.chromium.launch()
+    phones_in = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     ctx = phones_in.new_context(viewport={"width": 1600, "height": 900})
     tv = ctx.new_page()
     errs = []
@@ -83,11 +83,11 @@ with sync_playwright() as p:
     ben.locator(".join-card input").fill("Ben")
     ben.locator(".join-card button[type=submit]").click()
     ok(until(lambda: ben.locator(".djr-tabs").count() == 1, 20000), f"Ben sits down ({WHICH}, {code})")
-    tv.locator(".tvx-start").click()
-    ok(until(lambda: deck(tv).get("grid"), 30000), "the night starts")
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the night's on")
 
     # (no DJ picks between the songs: they'd want the real YouTube)
     tell(ben, "autonext", on=False)
+    tell(ben, "next")
 
     print("== a video from his phone")
     ben.locator(".djr-tabs button").nth(0).click()
@@ -121,25 +121,23 @@ with sync_playwright() as p:
     tell(ben, "seek", by=30)
     ok(until(lambda: film(tv).get("at", 0) > was + 27, 5000), f"快进 30 秒 ({was:.1f} → {film(tv).get('at', 0):.1f})")
     ben.locator(".djr-mini").first.click(position={"x": 60, "y": 20})
-    ok(until(lambda: ben.locator(".djr-wide").count() == 1, 5000), "his player can put it over the whole TV")
-    ben.locator(".djr-wide").click()
+    ok(until(lambda: ben.locator(".djr-wide.is-video").count() == 1, 5000), "his player can put it over the whole TV")
+    ben.locator(".djr-wide.is-video").click()
     ok(until(lambda: (tv.locator(".tvx-film").bounding_box() or {}).get("width", 0) > 1590, 5000), "it's over the whole TV")
     tv.wait_for_timeout(700)
     tv.screenshot(path=os.path.join(OUT, f"{WHICH}-2-full.png"))
-    ben.locator(".djr-wide").click()
+    ben.locator(".djr-wide.is-video").click()
     ok(until(lambda: (tv.locator(".tvx-film").bounding_box() or {}).get("width", 0) < 1000, 5000), "and back")
     ben.keyboard.press("Escape")
 
     print("== the TV opened again")
     n = tv.evaluate("() => window.__room.game.crateN")
     tv.reload(wait_until="domcontentloaded")
-    ok(until(lambda: tv.locator(".tvx-start, .dj-start-btn").count() >= 1, 20000), "it wants its button again")
     tv.wait_for_timeout(2500)
     ok(tv.evaluate("() => window.__room.game.crateN") == n == 2, f"it still has both files ({n})")
     ok("First Song" in names(ben), f"and the song is still on the 歌单 ({names(ben)})")
     ok((deck(ben).get("song") or {}).get("video"), "the video still on")
-    tv.locator(".tvx-start, .dj-start-btn").first.click()
-    ok(until(lambda: film(tv).get("playing"), 20000), f"started again: the video goes on ({film(tv)})")
+    ok(until(lambda: film(tv).get("playing"), 20000), f"the video goes on by itself ({film(tv)})")
     ok(film(tv).get("at", 0) > 30, f"where the room is in it ({film(tv).get('at', 0):.1f} s)")
     ok(until(lambda: not (deck(tv).get("song") or {}).get("video"), 60000), "to its end")
     ok(until(lambda: (deck(tv).get("song") or {}).get("local") and tv.evaluate("() => !!(window.__phoneSong || {}).playing"), 40000), "then the song")
