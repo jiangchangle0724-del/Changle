@@ -23,12 +23,12 @@ async function sayAll(request: APIRequestContext, slug: string, more: Record<str
   return words.length;
 }
 
-/** Chinese left on a page read in English: in what's seen, and in what's only read out. Not what's there on purpose (the shop's own words, the switch to 中文). */
+/** Chinese left on a page read in English: in what's seen, and in what's only read out. Not what's there on purpose (the shop's own words, the switch to 中文), nor the similar goods under a good (T170: other tests' shops, whose words nobody put in). */
 async function chinese(page: Page): Promise<string[]> {
   await still(page);
   return page.evaluate(() => {
     const han = /\p{Script=Han}/u;
-    const own = 'script, style, noscript, [translate="no"]';
+    const own = 'script, style, noscript, [translate="no"], .goods-near';
     const left = new Set<string>();
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walk.nextNode(); node; node = walk.nextNode()) if (han.test(node.textContent!) && node.textContent !== "中文" && !node.parentElement!.closest(own)) left.add(node.textContent!.trim());
