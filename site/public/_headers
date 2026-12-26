@@ -6,6 +6,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /sounds/freeze/songs/*
   Cache-Control: public, max-age=31536000, immutable
+/sounds/loud/*
+  Cache-Control: public, max-age=31536000, immutable
 /sounds/xmas/*
   Cache-Control: public, max-age=31536000, immutable
 /sounds/newyear/*
