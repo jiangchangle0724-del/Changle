@@ -63,8 +63,11 @@ function cellsOf({ words }: Line, far: number): Cell[] {
     const gap = cell ? word.x - cell.to : 0;
     // ("150" at the right of one column, "$ 8.49" or "五花肉" at the left of the next: next to nothing between the two)
     const beside = gap > size * 0.1 && /^(?:〔\d+〕)?[\s$¥￥]*[\d.,]+\s*$/.test(cell?.text ?? "") && (/^\s*[$¥￥]/.test(word.text) || (runs && !UNIT.test(word.text)));
+    // (a name too long for its column, cut off where the next begins: the one goes on under the other)
+    const over = runs && gap < -size * 0.3;
+    if (over) cell.to = word.x - size * 0.2;
     const said = (word.mark ?? "") + word.text;
-    if (!cell || gap > size * far || beside) cells.push({ x: word.x, to: word.to, text: said });
+    if (!cell || gap > size * far || beside || over) cells.push({ x: word.x, to: word.to, text: said });
     else {
       const apart = gap > size * (CJK.test(cell.text.slice(-1)) && CJK.test(word.text[0]) ? 0.5 : 0.14);
       cell.text += (apart && !/\s$/.test(cell.text) ? " " : "") + said;

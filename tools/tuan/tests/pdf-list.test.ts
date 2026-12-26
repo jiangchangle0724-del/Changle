@@ -70,6 +70,11 @@ describe("a table", () => {
     expect(await lines(file)).toEqual(["Pacific Produce", "Item | Price", "Carrots | 1.25", "Gala apples | 1.35", "Bok choy | 1.45", "Item | Price", "Green onion | 2.25", "Napa cabbage | 2.35", "Yams | 2.45"]);
   });
 
+  it("a name too long for its column, cut off where the next begins, isn't mixed up with what's there", async () => {
+    const page = say(50, 700, "Item") + say(110, 700, "Pack") + say(200, 700, "Price") + say(50, 680, "Pork and cabbage") + say(110, 680, "50 pcs") + say(200, 680, "$22.00") + say(50, 662, "Pie") + say(110, 662, "6 pcs") + say(200, 662, "$18.00") + say(50, 644, "Scone") + say(200, 644, "$4.75");
+    expect(await lines(pdf([page]))).toEqual(["Item | Pack | Price", "Pork and cabbage | 50 pcs | $22.00", "Pie | 6 pcs | $18.00", "Scone |  | $4.75"]);
+  });
+
   it("a name that goes on on a second line is one name; the small letters under one are said of it", async () => {
     const page = say(50, 720, "Item") + say(420, 720, "Price") + say(50, 700, "Beef short ribs, bone in,") + until(460, 700, "$42.95") + say(50, 687, "cut across for the grill") + say(50, 660, "Brisket") + until(460, 660, "$79.00") + say(50, 649, "Smoked over maple", 8) + say(50, 625, "Sausages") + until(460, 625, "$18.50");
     expect(await goods(pdf([page]))).toEqual(["Beef short ribs, bone in, cut across for the grill $42.95", "Brisket $79 (Smoked over maple)", "Sausages $18.5"]);

@@ -1,7 +1,8 @@
 // 价目表文件 (T190, src/client/ui/table-text.ts): a merchant's price list is an Excel or a Word file. They choose it, and its
 // goods are there to look over as if the rows had been pasted; on the 开店 page too, before there's a shop. What a file
 // holds is read in the page: nothing of it is sent. What's read out of what: tests/table-file.test.ts and paste.test.ts.
-// The files (./files) were saved by LibreOffice and Word's own way; every shop, good and price in them is made up.
+// The files (./files) were saved by LibreOffice, by Word's own way, and printed by a browser; every shop, good and price in
+// them is made up.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
@@ -61,6 +62,25 @@ test("Shopify's own file: the column of costs is said to be left out; the same g
   await expect(page.locator(".mine li")).toHaveCount(3);
 });
 
+test("a price list saved as a PDF: its columns are told apart again, and what's in them is as it was in the sheet", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { ...merchant, viewport: { width: 320, height: 640 } });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
+  const sheet = page.getByRole("dialog");
+  await field(page, "paste-file").setInputFiles(file("price-list.pdf"));
+  await expect(sheet.getByRole("heading", { name: "认出 5 样" })).toBeVisible();
+  for (const [at, [name, price]] of [["手工猪肉白菜水饺", "22"], ["五花肉", "8.99"], ["排骨", "9.99"], ["牛腩", "12.99"], ["牛腱", "13.99"]].entries()) {
+    await expect(field(page, `paste-name-${at}`)).toHaveValue(name);
+    await expect(field(page, `paste-price-${at}-0`)).toHaveValue(price);
+  }
+  await expect(field(page, "paste-unit-1")).toHaveValue("lb");
+  await expect(sheet.locator(".paste-row").nth(0)).toContainText("50 个 · 限量 30 · 冷冻装");
+  await expect(sheet.locator(".choice")).toHaveText(["团名：阿梅的家常菜 价目表"]);
+  await button(page, "加上这 5 样").click();
+  await expect(page.locator(".mine li")).toHaveCount(5);
+});
+
 /** The middle of a picture that's drawn, or its corner (`edge`), over red: [r, g, b]. */
 const colorOf = (page: Page, selector: string, edge = false) =>
   page.locator(selector).evaluate(async (img: HTMLImageElement, corner) => {
@@ -99,6 +119,25 @@ test("a price list with photos: each good comes with its own, sent as if it had 
   expect(sent).toEqual([]);
   await button(page, "加上这 4 样").click();
   await expect(page.locator(".mine li img")).toHaveCount(3);
+});
+
+test("a menu printed to a PDF: each photo goes to the good it stands beside, whatever way it's kept in there", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, merchant);
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
+  const sheet = page.getByRole("dialog");
+  await field(page, "paste-file").setInputFiles(file("menu-photos.pdf"));
+  await expect(sheet.getByRole("heading", { name: "认出 3 样" })).toBeVisible();
+  for (const [at, name] of ["手工水饺", "梅菜扣肉", "豆沙粽"].entries()) await expect(field(page, `paste-name-${at}`)).toHaveValue(name);
+  await expect(sheet.locator(".paste-row").nth(1)).toContainText("小火三小时");
+  await expect(sheet.locator(".paste-pic img[src*='/img/']")).toHaveCount(3);
+  for (const [at, color] of [DUMPLINGS, PORK, ZONGZI].entries()) {
+    const got = await colorOf(page, `.paste-row:nth-child(${at + 1}) .paste-pic img`);
+    expect(near(got, color), `the picture of row ${at + 1}: ${got.join()}`).toBe(true);
+  }
+  // (the last had nothing around what's in it)
+  expect(near(await colorOf(page, ".paste-row:nth-child(3) .paste-pic img", true), [255, 255, 255]), "white around it").toBe(true);
 });
 
 test("the photos of a file tried on the 开店 page wait on the phone with the list, till there's a shop to put them in", async ({ browser, request }) => {
@@ -168,8 +207,9 @@ test("a file that can't be read says what to do instead, and the box is still th
   await choose.setInputFiles(file("old.xls"));
   await expect(sheet.getByRole("alert")).toContainText("另存为 .xlsx");
   await fits(page, "why a file can't be read");
-  await choose.setInputFiles({ name: "menu.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n") });
-  await expect(sheet.getByRole("alert")).toContainText("PDF 读不了");
+  // (pages that were scanned: pictures, with nothing written in them)
+  await choose.setInputFiles(file("scan.pdf"));
+  await expect(sheet.getByRole("alert")).toContainText("这份 PDF 是扫描的图片");
   // (words, and no goods among them: they're in the box to put right)
   await choose.setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("水饺二十二块一袋\n扣肉十八") });
   await expect(sheet.getByRole("alert")).toHaveCount(0);
