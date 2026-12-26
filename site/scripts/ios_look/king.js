@@ -89,7 +89,8 @@
     await until(() => $(".kg-offer"), 30000);
     step = "orders";
     await wait(2600);
-    const two = $$(".kg-offer").find((o) => o.querySelectorAll(".kg-coin").length === 2) ?? $(".kg-offer");
+    const plain = $$(".kg-offer").filter((o) => !o.querySelector(".is-fate"));
+    const two = plain.find((o) => o.querySelectorAll(".kg-coin").length === 2) ?? plain[0] ?? $(".kg-offer");
     two.click();
     await until(() => $(".kg-numbers"));
     step = "numbers";

@@ -1,9 +1,9 @@
 // Short messages to paste into the group chat. The page chooses the tone and variant.
 import { callSaid } from "./call";
 import type { Left } from "./invited";
-import { whenLabel } from "./minutes";
-import { reason, type Tally } from "./rank";
-import { clock, daysRange } from "./slots";
+import { everyWhen, whenLabel } from "./minutes";
+import { awaySaid, comingSaid, reason, type Tally } from "./rank";
+import { clock, dateLabel, dayLabel, daysRange } from "./slots";
 import { spaced } from "./text";
 import type { Day, EventState, Lang, Part, Person } from "./types";
 import { forecastLine, type Weather } from "./weather";
@@ -23,7 +23,8 @@ export type NudgeWords = { title: string; url: string; missing: string[]; deadli
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
 /** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
 /** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). `late`: how many, where nobody knows who. */
-export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call } & Where;
+/** `weekly`: it is every week (weekly.ts): this one is the first of them, or the next. `away`: who is there as a rule and can't make this one. `skipped`: the days before it that are off. */
+export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call; weekly?: "first" | "next"; away?: readonly string[]; skipped?: readonly Day[] } & Where;
 
 /**
  * How far it has got, for the group: who has filled in, one to a line, the way a group chat counts
@@ -274,6 +275,7 @@ export function rollText({ title, url, people, left, best, ask, auto = false, de
 // Keep the wording and the three-name boundary in agreement with rank.ts's reason().
 function attendance(words: ResultWords, lang: Lang): string {
   if (words.asked > 1 && words.coming === words.asked) return lang === "zh" ? `${words.asked} 个人都能来` : `All ${words.asked} can come`;
+  if (words.weekly) return [comingSaid(words.coming, words.maybe, lang), awaySaid(words.away ?? [], lang)].filter(Boolean).join(lang === "zh" ? "，" : ", ");
   const head = lang === "zh" ? `${words.asked} 个人里 ${words.coming} 个有空` : `${words.coming} of ${words.asked} free`;
   if (!words.maybe.length) return head;
   if (lang === "zh") return words.maybe.length <= 3 ? `${head}，${words.maybe.join("、")} 尽量来` : `${head}，${words.maybe.length} 个尽量来`;
@@ -317,6 +319,49 @@ const RESULTS: Variants<{ when: string; who: string }> = {
   },
 };
 
+/** One that is every week, after the first of them: when the next is, and that whoever can't make it can say so. */
+const NEXTS: Variants<{ when: string; who: string }> = {
+  zh: {
+    plain: [
+      ({ when, who }) => `下一次：${when}。${who}。来不了的，请点链接说一声。`,
+      ({ when, who }) => `照常：${when}。${who}。有变化请点链接改一下。`,
+      ({ when, who }) => `提醒一下：${when}。${who}。来不了请在链接里点一下。`,
+    ],
+    easy: [
+      ({ when, who }) => `老时间见：${when}。${who}。来不了就点链接说一声。`,
+      ({ when, who }) => `又快到啦：${when}。${who}。来不了的点一下链接。`,
+      ({ when, who }) => `这次还来吗？${when}。${who}。来不了就点链接。`,
+    ],
+    funny: [
+      ({ when, who }) => `本周点名：${when}。${who}。请假的点链接。`,
+      ({ when, who }) => `椅子给你留着：${when}。${who}。不来就点链接，让给别人。`,
+      ({ when, who }) => `雷打不动：${when}。${who}。想请假？点链接，不用编理由。`,
+    ],
+  },
+  en: {
+    plain: [
+      ({ when, who }) => `The next one: ${when}. ${who}. If you can't make it, please say so at the link.`,
+      ({ when, who }) => `As usual: ${when}. ${who}. If that has changed for you, please tap the link.`,
+      ({ when, who }) => `A reminder: ${when}. ${who}. Can't come? Please tap it at the link.`,
+    ],
+    easy: [
+      ({ when, who }) => `Same time again: ${when}. ${who}. Can't make it? Tap the link.`,
+      ({ when, who }) => `It's nearly that time: ${when}. ${who}. Tap below if you can't come.`,
+      ({ when, who }) => `Are you in? ${when}. ${who}. If not, a tap at the link will do.`,
+    ],
+    funny: [
+      ({ when, who }) => `Roll call: ${when}. ${who}. Excuses go in at the link.`,
+      ({ when, who }) => `Your chair is waiting: ${when}. ${who}. Not coming? Give it away below.`,
+      ({ when, who }) => `Come what may: ${when}. ${who}. Want out? Tap the link, no reasons needed.`,
+    ],
+  },
+};
+/** Those that are off before the next one. */
+function skipLine(days: readonly Day[], lang: Lang): string {
+  const said = days.map((day) => dateLabel(day, lang));
+  return lang === "zh" ? `${said.join("、")}${said.length > 1 ? "都停" : "停一次"}。` : `Skipping ${said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : said[0]}.`;
+}
+
 function startLine(starts: readonly number[], lang: Lang, call: boolean): string {
   // (each of them sees those times by their own clock, on the page)
   if (call) return lang === "zh" ? "几点开始？点链接，选你可以的。" : "What time to start? Tap the ones that suit you at the link.";
@@ -333,9 +378,13 @@ function lateLine(missing: readonly string[], lang: Lang): string {
 
 /** Maybes are separate from the free count, just as on the gathering's page. */
 export function resultText(words: ResultWords, tone: Tone, lang: Lang, pick = 0): string {
-  const said = words.call ? callSaid(words.call, lang, words.day, words.part, words.from, words.to) : null;
-  const body = choose(RESULTS, { when: said?.when ?? whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
-  const lines = [body, ...(said?.others ?? []), ...whereLine(words, lang)];
+  // (the first is told as what it will be every week, and those after it by their dates)
+  const first = words.weekly === "first";
+  const said = words.call ? callSaid(words.call, lang, words.day, words.part, words.from, words.to, first) : null;
+  const when = said?.when ?? (first ? everyWhen : whenLabel)(words.day, words.part, lang, words.from, words.to);
+  const body = choose(words.weekly === "next" ? NEXTS : RESULTS, { when, who: attendance(words, lang) }, tone, lang, pick);
+  const lines = [body, ...(said?.others ?? []), ...(words.skipped?.length ? [skipLine(words.skipped, lang)] : []), ...whereLine(words, lang)];
+  if (first) lines.push(lang === "zh" ? `从 ${said?.day ?? dayLabel(words.day, lang)} 开始` : `Starting ${said?.day ?? dayLabel(words.day, lang)}`);
   if (words.weather) lines.push(forecastLine(words.weather, lang));
   if (words.starts?.length) lines.push(startLine(words.starts, lang, !!said));
   if (words.missing?.length || words.late) lines.push(lateLine(words.missing ?? [], lang));

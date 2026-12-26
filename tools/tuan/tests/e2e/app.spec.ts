@@ -89,6 +89,7 @@ test("how many wait is on the app's icon: as 今天 counted them, and one more w
   await shop.goto(`/tuan/my?shop=${at.slug}`);
   await expect.poll(() => icon(shop)).toBeGreaterThanOrEqual(0);
   const before = await icon(shop);
+  await expect.poll(() => seen(shop)).toBe(String(before));
   await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);
   await shop.reload();
   await expect.poll(() => icon(shop)).toBe(before + 1);

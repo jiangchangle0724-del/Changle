@@ -59,6 +59,56 @@ reads("I paid 9", { amount: "9", payer: "b" }, alBo, "b");
 reads("Hal paid 20", { amount: "20", note: "Hal paid" }, alBo, "b");
 reads("我付的 30", { amount: "30" }, people, null);
 
+// ---------- 1a. one owes another, from something else (2026-12-25): between the two, and no expense ----------
+{
+  const owed = (from: string, to: string, more: Said = {}): Said => ({ payer: to, among: [from], owed: true, ...more });
+  reads("我之前欠小王 20", owed("s", "w", { amount: "20" }));
+  reads("之前欠小王 20", owed("s", "w", { amount: "20" }));
+  reads("我之前在别的事情上欠了小王20刀", owed("s", "w", { amount: "20" }));
+  reads("欠小王20，上次打车", owed("s", "w", { amount: "20", note: "上次打车" }));
+  reads("上次打车我欠小王 20 块", owed("s", "w", { amount: "20", note: "上次打车" }));
+  reads("小王还欠我 15.5", owed("w", "s", { amount: "15.5" }));
+  reads("小王上次欠我二十", owed("w", "s", { amount: "20" }));
+  reads("小王欠我的 20", owed("w", "s", { amount: "20" }));
+  reads("小王欠 20", owed("w", "s", { amount: "20" }));
+  reads("昨天奶茶 小王欠我 8", owed("w", "s", { amount: "8", daysAgo: 1, note: "奶茶" }));
+  reads("小王欠阿美 30", owed("w", "m", { amount: "30" }));
+  reads("I owe 小王 20 for the cab", owed("s", "w", { amount: "20", note: "cab" }));
+  reads("小王 still owes me $20", owed("w", "s", { amount: "20" }));
+  reads("Jason owes 阿美 20 USD", owed("j", "m", { amount: "20", currency: "USD" }));
+  reads("抵消小王 20", owed("s", "w", { amount: "20" }));
+  reads("小王抵掉 20 上次打车", owed("s", "w", { amount: "20", note: "上次打车" }));
+  reads("抵掉欠小王的 20", owed("s", "w", { amount: "20" }));
+  reads("我欠小王", owed("s", "w"));
+  // not that: nobody named, not owed, the one who types unknown, or a word that only looks like it
+  reads("欠 20", { amount: "20", note: "欠" });
+  reads("我欠 20", { amount: "20", note: "我欠" });
+  reads("不欠小王 20", { amount: "20", note: "不欠小王" });
+  reads("我欠小王 20", { amount: "20", note: "我欠小王" }, people, null);
+  reads("小王欠阿美 30", owed("w", "m", { amount: "30" }), people, null);
+  reads("Bowen 20 小王付的", { amount: "20", payer: "w", note: "Bowen" });
+  reads("我之前在别的事情上欠了小王20刀，那我可以在这边抵消", owed("s", "w", { amount: "20" }));
+  // two sums, or several of them: a sentence by itself (on 记一笔) doesn't make them one debt
+  ok(!readSentence("火鸡 180 我买的，之前欠小王 20", people, "s", 3).owed && !readSentence("小王和阿美都欠我 20", people, "s", 3).owed, "a sum of another thing in it, or several who owe: no debt of the two of them");
+  // several at once: each debt is a line of its own, whatever else is said beside it
+  const cut = (text: string, want: Said[]) => {
+    const got = readLines(text, people, "s", 3, "2026-12-25").each.map((e) => sorted(e.said));
+    ok(got.join() === want.map(sorted).join(), `${JSON.stringify(text)} → ${got.join(" | ")}`);
+  };
+  const turkey = { amount: "180", payer: "s", note: "火鸡" };
+  cut("火鸡 180 我买的，之前欠小王 20", [turkey, owed("s", "w", { amount: "20" })]);
+  cut("之前欠小王 20，火鸡 180 我买的", [owed("s", "w", { amount: "20" }), turkey]);
+  cut("火鸡 180 我买的 我还欠阿美 12 上次打车", [turkey, owed("s", "m", { amount: "12", note: "上次打车" })]);
+  cut("小王欠我 20\n阿美欠我 15", [owed("w", "s", { amount: "20" }), owed("m", "s", { amount: "15" })]);
+  cut("我欠小王 20，欠阿美 30", [owed("s", "w", { amount: "20" }), owed("s", "m", { amount: "30" })]);
+  cut("我欠小王 20，阿美 30", [owed("s", "w", { amount: "20" }), owed("s", "m", { amount: "30" })]);
+  cut("小王欠我 20，阿美 15，Jason 8.5", [owed("w", "s", { amount: "20" }), owed("m", "s", { amount: "15" }), owed("j", "s", { amount: "8.5" })]);
+  cut("小王和阿美都欠我 20 上次打车", [owed("w", "s", { amount: "20", note: "上次打车" }), owed("m", "s", { amount: "20", note: "上次打车" })]);
+  cut("我欠小王和阿美各 20", [owed("s", "w", { amount: "20" }), owed("s", "m", { amount: "20" })]);
+  cut("I owe 小王 20, and Jason owes me 15", [owed("s", "w", { amount: "20" }), owed("j", "s", { amount: "15" })]);
+  cut("小王欠我20，上次打车的钱", [owed("w", "s", { amount: "20", note: "上次打车的钱" })]);
+}
+
 // ---------- 2. the amount ----------
 reads("Pizza 18", { amount: "18", note: "Pizza" });
 reads("咖啡 .99", { amount: "0.99", note: "咖啡" });

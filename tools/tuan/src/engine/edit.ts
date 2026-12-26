@@ -6,6 +6,7 @@
 import { readOffer, type NewItem, type NewPoint, type NewRule, type OfferError } from "./offer";
 import type { Deal } from "./deals";
 import { opensAfterEdit } from "./opens";
+import { weeklyOut, type Weekly } from "./rolls";
 import type { SlotPlan } from "./slots";
 import type { OfferBook, Roster } from "./types";
 
@@ -41,6 +42,8 @@ export interface Edit {
   deals: Deal[];
   /** 预约时间, or none (orders keep the times they booked) */
   slots: SlotPlan | null;
+  /** 每周都开 (T154), or none; not said (a page from before it was asked): as it was */
+  weekly: Weekly | null;
   /** the parts that go */
   gone: { items: string[]; points: string[]; rules: string[] };
 }
@@ -94,6 +97,7 @@ export function planEdit(book: OfferBook, used: Used, input: unknown, now: numbe
     // what's in orders was counted in the old unit
     if (used.items.has(old.id) && item.unit !== old.unit) return { ok: false, error: "item", at };
     if (item.stock !== null && item.stock < old.sold) return { ok: false, error: "sold", at };
+    if (item.stock !== null && item.stock % item.step !== 0 && (item.stock - old.sold) % item.step !== 0) return { ok: false, error: "item", at };
   }
 
   return {
@@ -110,6 +114,7 @@ export function planEdit(book: OfferBook, used: Used, input: unknown, now: numbe
       rules: rules.list,
       deals: offer.deals,
       slots: offer.slots,
+      weekly: book.offer.kind === "store" ? null : raw.weekly === undefined ? weeklyOut(book.offer.weekly) : offer.weekly,
       gone: { items: items.gone, points: points.gone, rules: rules.gone },
     },
   };
@@ -124,6 +129,7 @@ export function changedFields(book: OfferBook, edit: Edit): string[] {
   }
   if (edit.publish) fields.add("status");
   if (different(book.deals, edit.deals)) fields.add("deals");
+  if (different(weeklyOut(book.offer.weekly), weeklyOut(edit.weekly))) fields.add("weekly");
   for (const list of ["items", "points", "rules"] as const) {
     const old = new Map<string, object>();
     for (const part of book[list]) old.set(part.id, part);

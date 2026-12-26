@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ShopWord } from "../../api";
 import { BASE } from "../../base";
 import type { WordKind } from "../../engine/words";
+import { plainOf, useAlike } from "../alike";
 import { ApiFail, getWords, saveWord } from "../api";
 import { t, type Key } from "../i18n";
 import { IconNext, IconSearch, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
@@ -27,13 +28,12 @@ const FIND_FROM = 12;
 /** While some are still being translated: looked at again. */
 const AGAIN_MS = 8000;
 
-const plain = (text: string): string => text.normalize("NFKC").toLowerCase().trim();
-
 export function Words({ slug }: { slug: string }) {
   useLang();
   useTitle(t("wordsTitle"));
   const { page, setPage, trouble, load } = useMerchant(`/my/shops/${slug}/words`, () => getWords(slug));
   const [typed, setTyped] = useState("");
+  const alike = useAlike(typed);
   const [open, setOpen] = useState<ShopWord | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => onReturn(load), [load]);
@@ -49,9 +49,9 @@ export function Words({ slug }: { slug: string }) {
     return () => clearInterval(timer);
   }, [waiting > 0, load]);
   const shown = useMemo(() => {
-    const wanted = plain(typed);
-    return (page?.words ?? []).filter((one) => !wanted || plain(one.text).includes(wanted) || plain(one.said).includes(wanted));
-  }, [page, typed]);
+    const wanted = plainOf(typed).trim();
+    return (page?.words ?? []).filter((one) => !wanted || plainOf(one.text).includes(wanted) || plainOf(one.said).includes(wanted));
+  }, [page, typed, alike]);
 
   return (
     <div class="page page-grouped">

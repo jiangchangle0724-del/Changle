@@ -11,7 +11,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/hang-on/api/*", "/hang-on/r/*"]
+    "run_worker_first": ["/hang-on/api/*", "/hang-on/r/*", "/hang-on/c/*"]
   },
   "routes": [
     { "pattern": "changle.ca/hang-on", "zone_name": "changle.ca" },

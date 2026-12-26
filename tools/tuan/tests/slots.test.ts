@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextSlot, readSlotPlan, slotDays, slotFor, slotGroups, slotOf, slotPlanIn, slotText, type SlotPlan } from "../src/engine/slots";
+import { isStretch, nextSlot, oneADay, readSlotPlan, slotDays, slotFor, slotGroups, slotOf, slotPlanIn, slotText, type SlotPlan } from "../src/engine/slots";
 import { vancouverTime } from "../src/engine/time";
 
 // Friday 4 December 2026, 9:20 in the morning in Vancouver
@@ -16,6 +16,25 @@ describe("预约时间", () => {
     expect(slotPlanIn(JSON.stringify(PLAN))).toEqual(PLAN);
     expect(slotPlanIn("")).toBeNull();
     expect(slotPlanIn("{")).toBeNull();
+  });
+
+  it("may be one time a day, from its first hour to its last: the day is all there is to pick, and today's can be booked while there's time to come", () => {
+    const whole: SlotPlan = { ...PLAN, from: 14 * 60, to: 18 * 60, length: 240, cap: 3 };
+    expect(readSlotPlan(whole)).toEqual(whole);
+    expect([oneADay(whole), oneADay(PLAN), readSlotPlan({ ...whole, length: 180 }), readSlotPlan({ ...whole, length: 0 })]).toEqual([true, false, "bad", "bad"]);
+    const days = (now: number, taken = new Map<number, number>()) => slotDays(whole, now, taken);
+    expect(days(NOW).map(({ day, slots }) => [day, slots.length])).toEqual([["2026-12-04", 1], ["2026-12-05", 1]]);
+    expect(days(NOW)[0].slots[0]).toEqual({ at: at("2026-12-04", 14), end: at("2026-12-04", 18), full: false });
+    expect([isStretch(days(NOW)[0].slots[0]), isStretch({ at: 0, end: 120 * 60_000 })]).toEqual([true, false]);
+    // two hours' notice: at twenty past two they can come from half past four; past four there's too little of it left
+    expect(days(at("2026-12-04", 14, 20))[0].slots[0]).toMatchObject({ at: at("2026-12-04", 14), from: at("2026-12-04", 16, 30) });
+    expect(slotFor(whole, at("2026-12-04", 14), at("2026-12-04", 14, 20), new Map())).toEqual({ at: at("2026-12-04", 14), end: at("2026-12-04", 18) });
+    expect(days(at("2026-12-04", 15, 59)).map(({ day }) => day)).toEqual(["2026-12-04", "2026-12-05"]);
+    expect(days(at("2026-12-04", 16)).map(({ day }) => day)).toEqual(["2026-12-05"]);
+    // so many orders a day
+    expect(slotFor(whole, at("2026-12-05", 14), NOW, new Map([[at("2026-12-05", 14), 3]]))).toBe("slotfull");
+    // (a plan with times in it is as it was: one that has begun is gone)
+    expect(slotDays(PLAN, at("2026-12-04", 9, 31), new Map())[0].slots[0].at).toBe(at("2026-12-04", 12));
   });
 
   it("lists the times that can be booked now: its days for a week, two hours from now at the soonest, full ones said so", () => {

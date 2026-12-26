@@ -6,11 +6,13 @@ import { isFamily, MILD } from "../../data/prompts";
 import { PromptDeck, Stamp } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople } from "../../games/PromptPeople";
+import { PromptSay } from "../../games/PromptSay";
 import { ClosedCard, WhoCard, WhoCover, type Bagged } from "../../games/WhoCard";
 import { useWhoHand } from "../../games/WhoHand";
 import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import type { HuntView, PromptsView } from "../../shared/protocol";
 import { PROMPTS_FLIP, promptsFlips } from "../../shared/prompts";
@@ -204,7 +206,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
     }
     if (h.phase === "guess") {
       if (watching) return zh ? `${v.answered.length} / ${n} 人点了` : `${v.answered.length} of ${n} have pointed`;
-      if (h.yours !== null) return h.pick ? (zh ? "装得不错，等别人点完" : "Nicely done. Wait for the rest") : zh ? "这件是你的！装一下，随便点一个" : "This one's yours! Play along: tap anyone";
+      if (h.yours !== null) return h.pick ? (zh ? "装得不错，等别人点完" : "Nicely done. Wait for the rest") : zh ? "这件是你的！装一下，随便点个别人" : "This one's yours! Play along: tap somebody else";
       return h.pick ? (zh ? `还差 ${waitingOn} 个人，想改就再点` : `${waitingOn} to go. Tap to change it`) : zh ? "谁干的？偷偷点一个人" : "Who did it? Tap someone, in secret";
     }
     if (told) return verdictSays();
@@ -226,6 +228,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
   const main = (primary: boolean, label: string, press = goOn) => (
     <button type="button" className={`btn btn-lg btn-block ${primary ? "btn-primary" : "btn-ghost"}`} onClick={press}>
       {label}
+      <Tick />
     </button>
   );
   const last = h.left === 0;
@@ -267,19 +270,21 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
       <div className="pd-side">
         <div className={`pd-ask${choosing || undo ? " wd-ask" : ""}${oneMore ? " is-more" : ""}`}>
           {oneMore ? (
-            <button type="button" className="pd-undo" onClick={() => setMore(false)} aria-label={zh ? "不交了，回去" : "Never mind, go back"}>
+            <button type="button" className="pd-undo" onClick={() => afterTap(() => setMore(false))} aria-label={zh ? "不交了，回去" : "Never mind, go back"}>
               <ArrowLeft size={22} aria-hidden="true" />
+              <Tick />
             </button>
           ) : choosing || undo ? null : h.phase === "guess" ? <TimerArc seconds={GUESS_S} running endsAt={v.endsAt} offset={offset} size={44} /> : <span />}
           <p role="status" className={out ? "is-said" : undefined}>
-            {ask()}
+            <PromptSay lang={lang}>{ask()}</PromptSay>
           </p>
           {h.phase === "guess" && isHost && (watching || h.pick !== null) ? (
             <HostButton onClick={() => g("force")}>{zh ? "直接开" : "Now"}</HostButton>
           ) : choosing ? (
-            <button type="button" className="wd-write" onClick={() => setWriting(true)}>
+            <button type="button" className="wd-write" onClick={() => afterTap(() => setWriting(true))}>
               <PenLine size={18} aria-hidden="true" />
               {zh ? "自己写" : "Write one"}
+              <Tick />
             </button>
           ) : undo ? (
             <button
@@ -294,6 +299,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
             >
               <Undo2 size={18} aria-hidden="true" />
               {zh ? "撤回" : "Undo"}
+              <Tick />
             </button>
           ) : (
             <span />
@@ -329,7 +335,6 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
           onTap={
             h.phase === "guess" && !watching
               ? (pid) => {
-                  if (pid === me) return;
                   if (sound) sfx.pluck(6, 0.8);
                   haptic(12);
                   g("guess", { target: pid });
@@ -343,18 +348,21 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
             <div className="pdn-answers">
               <button type="button" className="pdn-answer" onClick={hand.skip}>
                 {zh ? "没干过" : "Not me"}
+                <Tick />
               </button>
-              <button type="button" className="pdn-answer nw-give" onClick={hand.give}>
+              <button type="button" className="pdn-answer nw-give" onClick={() => afterTap(hand.give)}>
                 <Hand size={22} strokeWidth={2.4} aria-hidden="true" />
                 {zh ? "就交这件" : "That's me"}
+                <Tick />
               </button>
             </div>
           ) : handing ? (
             <div className="nw-pair">
               {!watching && h.given < DEEDS_EACH && (
-                <button type="button" className="btn btn-lg btn-ghost" onClick={() => setMore(true)}>
+                <button type="button" className="btn btn-lg btn-ghost" onClick={() => afterTap(() => setMore(true))}>
                   <Plus size={20} aria-hidden="true" />
                   {zh ? "再交一件" : "One more"}
+                  <Tick />
                 </button>
               )}
               {allIn && (myRead || isHost) ? (
@@ -372,6 +380,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
               {out && verdict?.how === "cold" && h.yours !== null && (
                 <button type="button" className="btn btn-lg btn-ghost" onClick={() => g("own", { id: h.yours })}>
                   {zh ? "认了，是我" : "OK, it was me"}
+                  <Tick />
                 </button>
               )}
               {myRead || isHost ? (

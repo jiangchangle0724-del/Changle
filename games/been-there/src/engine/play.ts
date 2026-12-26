@@ -725,7 +725,8 @@ export function act(s: GameState, p: number, a: Action): boolean {
         s.ps[p].cash -= pd.price;
         s.deeds[pd.at]!.owner = p;
         s.stats.boughtAt[pd.at] += 1;
-        if (pd.price !== priceOf(s, pd.at)) s.ps[p].keep.splice(s.ps[p].keep.indexOf("points"), 1);
+        // (its points card is spent on a city; a price brought down by the news alone costs no card)
+        if (pd.price !== priceOf(s, pd.at)) s.ps[p].keep = s.ps[p].keep.filter((c) => c !== "points");
         ev(s, { t: "buy", p, at: pd.at, price: pd.price });
       } else if (s.cfg.auctions === false) ev(s, { t: "pass", p, at: pd.at });
       else s.pending = { k: "auction", at: pd.at, bids: {} };

@@ -63,7 +63,7 @@ jobs:
 
   link:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: games/hang-on
@@ -92,13 +92,16 @@ jobs:
       - run: npm run lobby-check
       - run: npm run phone-check
       - run: npm run party-check
+      - run: npm run chase-check
+      - run: npm run daily-check
+      - run: npm run lesson-check
       - run: cat wrangler.log
         if: failure()
 
   # iPhone 的 Safari 是另一套引擎，有的排法只在它那儿坏：用同一个引擎把每个界面走一遍（scripts/safari-check.mjs）
   safari:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: games/hang-on

@@ -3,6 +3,8 @@
 // only once something in it has changed, and kept (shop_facts, migrations/0077_tallies.sql, where the triggers count the
 // changes). What's a plain sum, how many orders a group buy has and what they come to, the triggers keep themselves
 // (offer_tally, review_tally).
+import { WRITTEN } from "../engine/types";
+
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -55,7 +57,8 @@ const asKept = (facts: unknown): ShopPast | null => {
 
 async function workOut(db: D1Database, shopId: string): Promise<{ past: ShopPast; n: number }> {
   const theirs = "FROM offers f JOIN orders o ON o.offer_id = f.id";
-  const standing = "f.shop_id = ?1 AND o.status != 'cancelled'";
+  // (these are told to buyers: what a shop wrote down itself, 记一单, isn't among them)
+  const standing = `f.shop_id = ?1 AND o.status != 'cancelled' AND o.source IS NOT '${WRITTEN}'`;
   const lines = `${theirs} JOIN order_items l ON l.order_code = o.code WHERE ${standing}`;
   const [who, sold, whole, goods] = await db.batch<Row>([
     db.prepare(`SELECT COUNT(*) AS buyers, COALESCE(SUM(n >= 2), 0) AS again, COALESCE(SUM(n), 0) AS n FROM (SELECT COUNT(*) AS n FROM (
@@ -72,12 +75,13 @@ async function workOut(db: D1Database, shopId: string): Promise<{ past: ShopPast
   return { past: { buyers: num(one.buyers), again: num(one.again), sold: by(sold), whole: by(whole), goods: by(goods) }, n: num(one.n) };
 }
 
-/** What each of these shops' past comes to: as it was kept while nothing has changed it, else worked out again (a large one's not each time). */
-export async function shopPasts(db: D1Database, shopIds: readonly string[], now = Date.now()): Promise<Map<string, ShopPast>> {
-  const ids = [...new Set(shopIds)];
+/** What each of these shops' past comes to: as it was kept while nothing has changed it, else worked out again (a large one's not each time). `offers`: the shops of these group buys, where which they are isn't known yet. */
+export async function shopPasts(db: D1Database, of: readonly string[], now = Date.now(), offers = false): Promise<Map<string, ShopPast>> {
+  const ids = [...new Set(of)];
   if (!ids.length) return new Map();
   const { results } = await db
-    .prepare(`SELECT r.shop_id, r.had, f.had AS kept, f.at, f.n, f.facts FROM shop_revs r LEFT JOIN shop_facts f ON f.shop_id = r.shop_id WHERE r.shop_id IN (SELECT value FROM json_each(?))`)
+    .prepare(`SELECT r.shop_id, r.had, f.had AS kept, f.at, f.n, f.facts FROM shop_revs r LEFT JOIN shop_facts f ON f.shop_id = r.shop_id
+      WHERE r.shop_id IN (SELECT ${offers ? "shop_id FROM offers WHERE id IN (SELECT value FROM json_each(?))" : "value FROM json_each(?)"})`)
     .bind(JSON.stringify(ids))
     .all<Row>();
   const out = new Map<string, ShopPast>();

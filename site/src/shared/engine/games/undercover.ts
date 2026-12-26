@@ -1,9 +1,24 @@
+import { tipsFor } from "../../../data/ucTips";
 import { BANKS, fitWord, isWords, type Bank, type WordPair, type Words } from "../../../data/undercover";
 import type { UcRole, UndercoverView } from "../../protocol";
 import type { T } from "../../../i18n";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
 
 type Phase = UndercoverView["phase"];
+
+/**
+ * How long a game goes on. full: a round at a time, one out each round, until one side has won;
+ * with twelve at the table that's a quarter of an hour, most of it for whoever is already out.
+ * quick (快局, 2026-12-25): one lap, everyone points once, as many are arrested as there are
+ * undercovers, and that's the game. Nobody sits out. Unless it is chosen, the table's size decides.
+ */
+export type Pace = "quick" | "full";
+export const isPace = (x: unknown): x is Pace => x === "quick" || x === "full";
+/** from this many players on, a game is a quick one unless the host says otherwise */
+export const QUICK_FROM = 8;
+export const paceOf = (chosen: Pace | null | undefined, n: number): Pace => chosen ?? (n >= QUICK_FROM ? "quick" : "full");
+/** 快局: how many of the undercovers' side have to be caught for the civilians to win: half of them, or more. */
+export const toCatch = (side: number) => Math.ceil(side / 2);
 type S = {
   phase: Phase;
   uc: number;
@@ -56,12 +71,24 @@ type S = {
   /** 换一组词: how many times the host has dealt a fresh pair before anyone spoke */
   redeals?: number;
   winner: "civ" | "uc" | "blank" | null;
+  /** what the host chose; none, and the table's size decides */
+  pace?: Pace;
+  /** the game under way is a quick one */
+  quick?: boolean;
+  /** 快局: arrested together, and waiting for their turn under the lamp; how many have had it */
+  held?: string[];
+  nth?: number;
+  /** 快局: everyone writes their line at the same time. Who has handed theirs in */
+  wrote?: string[];
 };
 
 type Said = UndercoverView["said"][number];
 type OwnPair = { civ: string; uc: string };
 
 const TALK_MS = 40_000;
+/** 快局: for everyone to write their line, all at once; and then to read all of them and vote */
+export const WRITE_MS = 60_000;
+export const READ_MS = 90_000;
 const VOTE_MS = 60_000;
 /** (the phones spend the first few seconds of it on the votes and the lamp going out) */
 const GUESS_MS = 50_000;
@@ -130,6 +157,14 @@ export function defaultUc(n: number) {
   return Math.min(n >= 10 ? 3 : n >= 7 ? 2 : 1, maxUc(n));
 }
 
+/** The same for a quick game: two from eight players on (half of them caught is enough), and a blank takes the place of one. */
+export function quickUc(n: number, blank = false) {
+  return Math.min(Math.max(1, (n >= QUICK_FROM ? 2 : 1) - (blank ? 1 : 0)), maxUc(n));
+}
+
+/** How many undercovers a table has while nobody has set it by hand. */
+export const usualUc = (n: number, pace: Pace, blank = false) => (pace === "quick" ? quickUc(n, blank) : defaultUc(n));
+
 function fit(s: S, n: number) {
   const side = maxSide(n);
   s.uc = Math.max(1, Math.min(3, s.uc, side));
@@ -138,7 +173,7 @@ function fit(s: S, n: number) {
 
 /** The table changed size before the deal: the count follows it until the host has set one. */
 function fitTable(s: S, n: number) {
-  if (!s.touched) s.uc = defaultUc(n);
+  if (!s.touched) s.uc = usualUc(n, paceOf(s.pace, n), s.blank);
   fit(s, n);
 }
 
@@ -193,6 +228,17 @@ function candidates(s: S) {
 
 function startTalk(s: S, api: Api) {
   const who = candidates(s);
+  if (s.quick) {
+    // everyone writes at once, and nobody sees a line before they're all in
+    s.order = who;
+    s.speaker = 0;
+    s.desc = {};
+    s.wrote = [];
+    s.endsAt = api.now + WRITE_MS;
+    s.phase = "talk";
+    api.timer("talk", s.endsAt);
+    return;
+  }
   // anyone may open the round but the blank, who has no word to start from (the Undercover app's rule)
   const can = range(who.length).filter((i) => s.roles[who[i]] !== "blank");
   const pool = can.length ? can : range(Math.max(1, who.length));
@@ -210,7 +256,7 @@ function startVote(s: S, api: Api) {
   (s.said ??= []).push({ round: s.round, ...(s.pk?.length ? { pk: true } : {}), desc: { ...s.desc } });
   s.phase = "vote";
   s.votes = {};
-  s.endsAt = api.now + VOTE_MS;
+  s.endsAt = api.now + (s.quick ? READ_MS : VOTE_MS);
   api.clear("talk");
   api.timer("vote", s.endsAt);
 }
@@ -226,6 +272,40 @@ function advanceSpeaker(s: S, api: Api) {
   api.timer("talk", s.endsAt);
 }
 
+/** 快局: one more line is in; the last one opens the vote. */
+function handIn(s: S, pid: string, api: Api) {
+  if (!s.wrote?.includes(pid)) s.wrote = [...(s.wrote ?? []), pid];
+  if (s.alive.every((id) => s.wrote!.includes(id))) startVote(s, api);
+}
+
+/** 快局: how many were on the undercovers' side at the deal (whoever has left the table isn't there to be caught). */
+const sideOf = (s: S) => Object.values(s.roles).filter((r) => r !== "civ").length;
+
+/** 快局: the next of the arrested goes under the lamp. With the last of them, the game is decided. */
+function nextHeld(s: S, api: Api) {
+  const [pid, ...rest] = s.held ?? [];
+  if (!pid) return;
+  s.held = rest;
+  s.nth = (s.nth ?? 0) + 1;
+  s.out = { pid, role: s.roles[pid] ?? "civ" };
+  s.alive = s.alive.filter((id) => id !== pid);
+  s.guess = null;
+  if (s.out.role === "blank") {
+    s.phase = "guess";
+    s.endsAt = api.now + GUESS_MS;
+    api.timer("guess", s.endsAt);
+    return;
+  }
+  if (!rest.length) decideQuick(s);
+  s.phase = "reveal";
+}
+
+const caughtOf = (s: S) => sideOf(s) - s.alive.filter((id) => s.roles[id] && s.roles[id] !== "civ").length;
+
+function decideQuick(s: S) {
+  s.winner = caughtOf(s) >= toCatch(sideOf(s)) ? "civ" : "uc";
+}
+
 function checkWinner(s: S) {
   const side = s.alive.filter((id) => s.roles[id] && s.roles[id] !== "civ").length;
   const civ = s.alive.filter((id) => s.roles[id] === "civ").length;
@@ -239,6 +319,32 @@ function tally(s: S, api: Api) {
   const can = candidates(s);
   const counts: Record<string, number> = {};
   for (const [voter, target] of Object.entries(s.votes)) if (who.includes(voter) && can.includes(target)) counts[target] = (counts[target] ?? 0) + 1;
+  if (s.quick) {
+    // as many as there are to catch go together, the most votes first (the lamp's spin settles a tie)
+    const spin = new Map(api.shuffle(can).map((id, i) => [id, i]));
+    const caught = can
+      .filter((id) => counts[id])
+      .sort((a, b) => counts[b] - counts[a] || spin.get(a)! - spin.get(b)!)
+      .slice(0, Math.max(1, s.alive.filter((id) => s.roles[id] !== "civ").length));
+    s.lastVotes = { ...s.votes };
+    s.tie = false;
+    s.out = null;
+    s.guess = null;
+    const entry = s.said?.at(-1);
+    if (entry) {
+      entry.votes = Object.fromEntries(Object.entries(s.votes).filter(([voter, target]) => who.includes(voter) && can.includes(target)));
+      entry.outs = [...caught];
+    }
+    // under the lamp the ones who had nothing to do with it come first, and a blank, who still has a guess, last
+    const rank = { civ: 0, uc: 1, blank: 2 };
+    s.held = caught.sort((a, b) => rank[s.roles[a] ?? "civ"] - rank[s.roles[b] ?? "civ"]);
+    s.nth = 0;
+    if (s.held.length) return nextHeld(s, api);
+    // nobody voted at all: they got away
+    s.winner = "uc";
+    s.phase = "reveal";
+    return;
+  }
   const max = Math.max(0, ...Object.values(counts));
   const top = max > 0 ? can.filter((id) => counts[id] === max) : [];
   const runoff = !!s.pk?.length;
@@ -278,7 +384,9 @@ function endGuess(s: S, api: Api, text: string) {
   const right = !!civ && sameWord(text, civ);
   s.guess = { text, right };
   if (right) s.winner = "blank";
-  else checkWinner(s);
+  else if (s.quick) {
+    if (!s.held?.length) decideQuick(s);
+  } else checkWinner(s);
   s.phase = "reveal";
   api.fx(right ? "win" : "wrong", s.out?.pid);
 }
@@ -308,6 +416,10 @@ function deal(s: S, api: Api) {
     s.pair = dealPair(s, from === "own" ? "daily" : from, api);
     s.flip = api.rand() < 0.5;
   }
+  s.quick = paceOf(s.pace, table.length) === "quick";
+  s.held = [];
+  s.nth = 0;
+  s.wrote = [];
   s.alive = table;
   s.ready = [];
   s.round = 1;
@@ -360,7 +472,7 @@ export const undercover: GameDef<S> = {
     const n = api.ids().length;
     const s: S = {
       phase: "setup",
-      uc: defaultUc(n),
+      uc: usualUc(n, paceOf(null, n)),
       blank: false,
       round: 0,
       pair: null,
@@ -393,6 +505,11 @@ export const undercover: GameDef<S> = {
           s.touched = true;
         }
         if (typeof g.blank === "boolean") s.blank = g.blank;
+        if (isPace(g.pace)) {
+          s.pace = g.pace;
+          // how many undercovers goes with it, until the host says otherwise again
+          if (typeof g.uc !== "number") s.touched = false;
+        }
         if (isWords(g.words)) s.words = g.words;
         // (a phone still on the site from before 2026-12-22 only knows 成人档, on or off)
         else if (typeof g.adult === "boolean") s.words = g.adult ? "adult" : wordsOf(s) === "adult" ? "daily" : wordsOf(s);
@@ -444,12 +561,25 @@ export const undercover: GameDef<S> = {
         return;
       }
       case "desc": {
+        if (s.phase === "talk" && s.quick) {
+          // 快局: everyone's line at once. Two alike can't be helped: neither has seen the other's
+          const line = clean(g.text, 30);
+          if (!s.alive.includes(pid) || s.wrote?.includes(pid) || !line || saysWord(line, wordOf(s, pid))) return;
+          s.desc[pid] = line;
+          handIn(s, pid, api);
+          return;
+        }
         if (s.phase !== "talk" || s.order[s.speaker] !== pid) return;
         const text = clean(g.text, 30);
         if (text && !saysWord(text, wordOf(s, pid)) && !saidBefore(text, linesSoFar(s, pid))) s.desc[pid] = text;
         return;
       }
       case "done": {
+        if (s.phase === "talk" && s.quick) {
+          // (they'd rather say it out loud)
+          if (s.alive.includes(pid)) handIn(s, pid, api);
+          return;
+        }
         if (s.phase !== "talk" || (s.order[s.speaker] !== pid && !host)) return;
         // the tap names the speaker it was for: a second one for the same speaker skips nobody
         if (typeof g.speaker === "number" && g.speaker !== s.speaker) return;
@@ -481,6 +611,9 @@ export const undercover: GameDef<S> = {
       }
       case "next": {
         if (!host || s.phase !== "reveal") return;
+        // 快局: the next of the arrested (the tap says which of them it saw, so that one arriving twice skips nobody)
+        if (s.quick && typeof g.nth === "number" && g.nth !== s.nth) return;
+        if (s.quick && s.held?.length) return nextHeld(s, api);
         if (s.winner) {
           finish(s, api);
           return;
@@ -500,7 +633,10 @@ export const undercover: GameDef<S> = {
   },
 
   timer(s, key, _d, api) {
-    if (key === "talk" && s.phase === "talk") advanceSpeaker(s, api);
+    if (key === "talk" && s.phase === "talk") {
+      if (s.quick) startVote(s, api);
+      else advanceSpeaker(s, api);
+    }
     if (key === "vote" && s.phase === "vote") tally(s, api);
     if (key === "guess" && s.phase === "guess") endGuess(s, api, "");
   },
@@ -517,6 +653,7 @@ export const undercover: GameDef<S> = {
     }
     s.alive = s.alive.filter((id) => id !== pid);
     s.ready = s.ready.filter((id) => id !== pid);
+    s.held = s.held?.filter((id) => id !== pid);
     delete s.votes[pid];
     for (const [v, target] of Object.entries(s.votes)) if (target === pid) delete s.votes[v];
     // a run-off that loses a player down to one is no run-off: everyone votes as usual
@@ -529,10 +666,17 @@ export const undercover: GameDef<S> = {
       if (s.out?.pid === pid) endGuess(s, api, "");
       return;
     }
-    if (s.phase === "talk" && s.order[s.speaker] === pid) advanceSpeaker(s, api);
+    if (s.phase === "talk" && s.quick) {
+      if (s.alive.length && s.alive.every((id) => s.wrote?.includes(id))) startVote(s, api);
+    } else if (s.phase === "talk" && s.order[s.speaker] === pid) advanceSpeaker(s, api);
     if (s.phase === "word" && s.alive.length && s.alive.every((id) => s.ready.includes(id))) startTalk(s, api);
     if (s.phase === "vote" && s.alive.length && voters(s).every((id) => s.votes[id])) tally(s, api);
     if (s.winner) return;
+    if (s.quick && s.phase === "reveal") {
+      // the last of the arrested walked off before their turn under the lamp: it's decided without them
+      if (!s.held?.length) decideQuick(s);
+      return;
+    }
     checkWinner(s);
     // the leaving decided it (the only undercover walked off, or the civilians are down to as many
     // as the other side): nothing left to describe or vote on, so the end screen comes now, with
@@ -555,6 +699,11 @@ export const undercover: GameDef<S> = {
     const inPlay = s.phase !== "setup" && !!role;
     const ended = s.phase === "end";
     const revealing = s.phase === "reveal" || s.phase === "guess" || ended;
+    const n = inIt(s, api);
+    const pair = dealtPair(s);
+    const seat = Object.keys(s.roles).sort().indexOf(pid);
+    // (a blank's hints would say what kind of thing the others' word is: with one in the game they're the same for all)
+    const kind = s.blank || !pair?.k ? "any" : pair.k;
     return {
       id: "undercover",
       phase: s.phase,
@@ -565,7 +714,15 @@ export const undercover: GameDef<S> = {
       own: wordsOf(s) === "own" ? { wrote: wrote(s, api), mine: s.own?.[pid] ?? null } : null,
       judge: s.phase === "setup" ? null : (s.judge ?? null),
       secret: s.phase !== "setup" && s.judge === pid && w ? { roles: s.roles, ...w } : null,
-      maxSide: maxSide(inIt(s, api)),
+      maxSide: maxSide(n),
+      pace: paceOf(s.pace, n),
+      quick: s.phase === "setup" ? paceOf(s.pace, n) === "quick" : !!s.quick,
+      held: revealing ? (s.held?.length ?? 0) : 0,
+      nth: s.nth ?? 0,
+      wrote: s.phase === "talk" && s.quick ? (s.wrote ?? []) : [],
+      side: s.quick && s.phase !== "setup" ? sideOf(s) : 0,
+      caught: s.quick && revealing ? caughtOf(s) : 0,
+      tips: inPlay && !ended && pair ? tipsFor(kind, `${pair.a.zh}|${pair.b.zh}`, seat) : [],
       round: s.round,
       inGame: Object.keys(s.roles),
       alive: s.alive,
@@ -573,7 +730,8 @@ export const undercover: GameDef<S> = {
       order: s.order,
       speaker: s.speaker,
       endsAt: s.endsAt,
-      desc: s.desc,
+      // 快局: nobody sees a line before they're all in
+      desc: s.quick && s.phase === "talk" ? (s.desc[pid] ? { [pid]: s.desc[pid] } : {}) : s.desc,
       said: s.said ?? [],
       pk: s.pk ?? [],
       voters: voters(s),

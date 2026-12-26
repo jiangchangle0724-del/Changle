@@ -9,6 +9,7 @@ import {
   FIRE_AGAIN_MS,
   FIRE_IN_MS,
   FIRE_SAYS,
+  THROWS,
   REACTIONS,
   type Action,
   type ErrorCode,
@@ -22,8 +23,11 @@ import {
   type Stroke,
   type StrokeOp,
 } from "../protocol";
+import { maskDanmu } from "../dj/danmu";
 import { midnightOk } from "../dj/midnight";
+import { SFX, SFX_TIMES } from "../dj/sfx";
 import { freeColor, isHat, seedColor, type Hat } from "../looks";
+import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
 
@@ -32,7 +36,7 @@ import { GAMES } from "./games";
  * in with one of the site owner's accounts, as the rooms server found (`setOwner`); never sent to
  * a phone (the DJ booth's private Lyria test listens to it). `c`, `h`, `want`: see SeatView.
  */
-export type SeatData = { id: string; name: string; on: boolean; at: number; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; owner?: boolean; c?: number; h?: Hat; want?: GameId };
+export type SeatData = { id: string; name: string; on: boolean; at: number; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; owner?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number } };
 /** How a phone asks to look (its hello, or `look`): checked here, never trusted. */
 export type Look = { c?: unknown; h?: unknown };
 export type Profile = { uid: string; name: string; av: number; ac: number; fg?: number; fr?: string };
@@ -49,6 +53,8 @@ export type RoomData = {
   front: number;
   /** who the host has put where they really sit (RoomView.placed) */
   placed?: string[];
+  /** the host is off at a game's own page with the others, and somebody here has the table meanwhile: whose it is again once back */
+  lent?: string;
   game: { id: GameId; s: unknown } | null;
   timers: TimerData[];
   pens: PenRecord[];
@@ -61,10 +67,14 @@ export type RoomData = {
   tv?: { id: string; at: number } | null;
   /** big screens connected right now */
   screens?: number;
+  /** the host has turned 弹幕 and sounds off for now */
+  hush?: boolean;
   v: number;
   seq: number;
   created: number;
   touched: number;
+  /** when somebody last did something here, or a game went on with somebody there: a phone that only wakes up isn't playing (`over`) */
+  played?: number;
 };
 
 export interface Host {
@@ -97,7 +107,15 @@ export type Output = {
   records: GameRecord[];
 };
 
+/** Nobody has played here for so long, and nobody is here: the table is over (Steve, 2026-12-25: 「这个桌子没有玩超过五小时后就可以关闭了」). */
+const OVER_AFTER = 5 * 3600_000;
 const HOST_GRACE = 25_000;
+/** A seat left by 回大厅 is kept this long, as if its phone had only dropped: sometimes it was a slip (Steve, 2026-12-24). */
+const LEAVE_GRACE = 30_000;
+/** What the host has a hand on, or has only just put at the front, stays there this long before somebody's 想玩 turns the table. */
+const HANDS_OFF = 4000;
+/** And one person's 想玩 turns it this often at most, however quickly they change their mind. */
+const WISH_EVERY = 1500;
 /** Coordinates (two per point) kept for one drawing: about 240 KB of JSON at most. */
 const MAX_INK = 40_000;
 const REUSE_AFTER = 10 * 60_000;
@@ -117,6 +135,9 @@ const BUDDY_NOTE_CUSTOM: T = t("陪罚：谢谢老板！", "Penalty buddy: thank
 export function validPid(pid: unknown): pid is string {
   return typeof pid === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(pid) && !(pid in Object.prototype);
 }
+
+/** A place in a list, as a phone says it: one a newer phone knows and this room doesn't is none. */
+const placeIn = (list: readonly unknown[], i: unknown) => (typeof i === "number" && Number.isInteger(i) && i >= 0 && i < list.length ? i : null);
 
 /** Names compared as a table hears them: any case, full-width or not, spaces squeezed. */
 const nameKey = (n: string) => n.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
@@ -158,6 +179,7 @@ export function freshRoom(code: string, now: number): RoomData {
     seq: 0,
     created: now,
     touched: now,
+    played: now,
   };
 }
 
@@ -168,10 +190,17 @@ export function freshRoom(code: string, now: number): RoomData {
 export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
+  private lastLady = 0;
   private lastPoke = new Map<string, number>();
+  private lastWish = new Map<string, number>();
+  /** until then the table is the host's: a hand of theirs is on it, or they have only just turned it (in memory only) */
+  private theirs = 0;
   /** phones with 叫人 open, and since when */
   private calling = new Map<string, number>();
   private lastSpark = new Map<string, number>();
+  /** when somebody's next 弹幕, sound or mood may come, and when each voice and sound was last heard here */
+  private nextLoud = new Map<string, number>();
+  private heard = new Map<string, number>();
   /** when the next fireworks may start (kept in memory only: nothing is lost with it) */
   private nextFire = 0;
   private lastTurn = 0;
@@ -179,6 +208,8 @@ export class RoomEngine {
   private lightAct = false;
   /** the game action being run changed nothing to send now (see Api.quiet) */
   private quietAct = false;
+  /** what is going on now is somebody playing, not a phone waking up or dropping off (RoomData.played) */
+  private playing = false;
 
   constructor(
     public d: RoomData,
@@ -186,6 +217,8 @@ export class RoomEngine {
   ) {
     // a table stored before seats had colours
     for (const s of d.seats) s.c ??= freeColor(this.colorsBut(s.id), s.uid ? (s.ac ?? 0) : seedColor(s.id));
+    // ... or left in the middle of a game the site no longer has: back to the lobby
+    if (d.game && !GAMES[d.game.id as GameId]) d.game = null;
   }
 
   /** The colours of everyone at the table but this one. */
@@ -196,6 +229,8 @@ export class RoomEngine {
   flush(): Output {
     const o = this.out;
     this.out = blankOut();
+    if (this.playing && (o.changed || o.light || o.persist || o.events.length || o.relay.length)) this.d.played = this.h.now();
+    this.playing = false;
     if (o.changed) o.light = false;
     if (o.changed || o.light) {
       this.d.v += 1;
@@ -205,7 +240,20 @@ export class RoomEngine {
   }
 
   get exists() {
-    return this.d.seats.length > 0 || !!this.d.tv;
+    return (this.d.seats.length > 0 || !!this.d.tv) && !this.over;
+  }
+
+  /** When the table is over, if nobody plays until then. (one stored before 2026-12-25 only knows when anything last changed) */
+  get overAt() {
+    return (this.d.played ?? this.d.touched) + OVER_AFTER;
+  }
+
+  /**
+   * The table is over: nobody has played for five hours, and neither a phone nor a big screen is here. A phone that
+   * wakes up on the table's page and goes back to sleep kept it alive for days, and the home page went on offering it.
+   */
+  get over() {
+    return this.h.now() >= this.overAt && !this.onlineCount() && !(this.d.screens ?? 0);
   }
 
   onlineCount() {
@@ -223,9 +271,9 @@ export class RoomEngine {
 
     if (create) {
       const others = d.seats.filter((s) => s.id !== pid);
-      const busy = others.some((s) => s.on) || (others.length > 0 && now - d.touched < REUSE_AFTER);
+      const busy = !this.over && (others.some((s) => s.on) || (others.length > 0 && now - d.touched < REUSE_AFTER));
       if (busy) return "exists";
-      if (!d.seats.some((s) => s.id === pid)) {
+      if (this.over || !d.seats.some((s) => s.id === pid)) {
         // a new table (or an abandoned one being reused)
         const code = d.code;
         Object.assign(d, freshRoom(code, now));
@@ -239,6 +287,7 @@ export class RoomEngine {
     if (!seat) {
       if (d.seats.length >= MAX_SEATS) return "full";
       seat = { id: pid, name: uniqueName(d.seats, pid, name), on: true, at: now };
+      this.playing = true;
       if (who) Object.assign(seat, { uid: who.uid, av: who.av, ac: who.ac, fg: who.fg ?? 0, fr: who.fr });
       // the colour this phone wore last time, or its account's, if nobody here has it
       seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, 14) ?? who?.ac ?? seedColor(pid));
@@ -250,6 +299,8 @@ export class RoomEngine {
       const g = this.gameDef();
       if (g && d.game) g.def.join?.(d.game.s, pid, this.api());
     } else {
+      // (back within the half minute after 回大厅: they never left)
+      this.clearTimer(`leave:${pid}`);
       back = !seat.on;
       seat.on = true;
       seat.name = uniqueName(d.seats, pid, name);
@@ -257,6 +308,7 @@ export class RoomEngine {
       else if (seat.uid) Object.assign(seat, { uid: undefined, av: undefined, ac: undefined, fg: undefined, fr: undefined });
     }
     if (!d.host || !d.seats.some((s) => s.id === d.host)) d.host = pid;
+    if (back) this.takeBack(pid);
     if (pid === d.host) this.clearTimer("host-away");
     else this.hostAway();
     if (back) this.presence(pid, true);
@@ -315,6 +367,21 @@ export class RoomEngine {
     const cur = d.seats.find((s) => s.id === d.host);
     if (!cur || cur.on || d.timers.some((x) => x.key === "host-away")) return;
     this.setTimer("host-away", this.h.now() + HOST_GRACE);
+  }
+
+  /**
+   * Back from a game's own page (到此一游, 藏在人群里, 一起跳, 抓紧了), where the host was playing with the others: with ten
+   * at a table and six in the game somebody had stayed here, and after the grace period had the table. It is the
+   * host's again. (Merely away, a locked phone, it stays with whoever took it: 换主人 in docs/briefs/rooms.md.)
+   */
+  private takeBack(pid: string) {
+    const d = this.d;
+    if (d.lent !== pid) return;
+    delete d.lent;
+    if (d.host === pid) return;
+    d.host = pid;
+    this.event({ k: "host", pid });
+    this.out.changed = true;
   }
 
   /**
@@ -385,6 +452,7 @@ export class RoomEngine {
     const seat = this.d.seats.find((s) => s.id === pid);
     if (!seat || seat.on === on) return;
     seat.on = on;
+    if (on) this.takeBack(pid);
     if (!on && pid === this.d.host) this.setTimer("host-away", this.h.now() + HOST_GRACE);
     if (on && pid === this.d.host) this.clearTimer("host-away");
     if (on && pid !== this.d.host) this.hostAway();
@@ -426,6 +494,27 @@ export class RoomEngine {
     return true;
   }
 
+  /** Off the table on purpose: the seat goes, the game hears of it, and a host hands the table on. */
+  private goodbye(pid: string) {
+    const d = this.d;
+    const g = this.gameDef();
+    d.seats = d.seats.filter((s) => s.id !== pid);
+    if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
+    this.event({ k: "left", pid });
+    if (d.host === pid) {
+      const next = this.nextHost(true);
+      d.host = next?.id ?? "";
+      this.clearTimer("host-away");
+      if (next) this.event({ k: "host", pid: next.id });
+    }
+    // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
+    if (!d.seats.length && !this.screenRun()) {
+      this.finishPlay();
+      d.game = null;
+      this.clearGameTimers();
+    }
+  }
+
   /* ---------------- actions ---------------- */
 
   act(pid: string, a: Action) {
@@ -433,6 +522,8 @@ export class RoomEngine {
     const seat = d.seats.find((s) => s.id === pid);
     if (!seat || !a || typeof a !== "object") return;
     const host = pid === d.host;
+    // (the invitation's page says by itself that it is open: a lone phone waking up on it isn't playing either)
+    this.playing = a.a !== "leave" && a.a !== "call";
     switch (a.a) {
       case "spin": {
         if (a.scope === "lobby") {
@@ -442,6 +533,7 @@ export class RoomEngine {
           const delta = num(a.delta, -4000, 4000);
           if (index === null || duration === null || delta === null) return;
           d.front = index;
+          this.theirs = this.h.now() + duration * 1000 + HANDS_OFF;
           this.event({ k: "spin", scope: "lobby", by: pid, index, delta, duration });
           this.out.changed = true;
           return;
@@ -497,23 +589,11 @@ export class RoomEngine {
         return;
       }
       case "leave": {
-        // a player gives up their seat (not banned: the link still works later)
-        const g = this.gameDef();
-        d.seats = d.seats.filter((s) => s.id !== pid);
-        if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
-        this.event({ k: "left", pid });
-        if (d.host === pid) {
-          const next = this.nextHost(true);
-          d.host = next?.id ?? "";
-          this.clearTimer("host-away");
-          if (next) this.event({ k: "host", pid: next.id });
-        }
-        // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
-        if (!d.seats.length && !this.screenRun()) {
-          this.finishPlay();
-          d.game = null;
-          this.clearGameTimers();
-        }
+        // a player gives up their seat (not banned: the link still works later). With `hold` it is theirs a little
+        // longer, their part in the game and the table they host with it; the phone hangs up right after, so the
+        // others see them away (hello takes the seat back, due() lets it go)
+        if (a.hold) this.setTimer(`leave:${pid}`, this.h.now() + LEAVE_GRACE);
+        else this.goodbye(pid);
         this.out.changed = true;
         return;
       }
@@ -552,6 +632,7 @@ export class RoomEngine {
         if (game) seat.want = game;
         else delete seat.want;
         this.out.changed = true;
+        if (game && !host) this.wished(pid, game);
         return;
       }
       case "poke": {
@@ -598,7 +679,7 @@ export class RoomEngine {
         const now = this.h.now();
         if (x === null || y === null || now - (this.lastSpark.get(pid) ?? 0) < 110) return;
         this.lastSpark.set(pid, now);
-        this.event({ k: "spark", pid, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
+        this.event({ k: "spark", pid, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, ...(a.w && a.w !== "rocket" && THROWS.includes(a.w) ? { w: a.w } : {}) });
         return;
       }
       case "turn": {
@@ -608,6 +689,7 @@ export class RoomEngine {
         const now = this.h.now();
         if (!host || d.game || !ONLINE_GAMES.includes(a.g) || f === null || v === null || now - this.lastTurn < 40) return;
         this.lastTurn = now;
+        this.theirs = now + HANDS_OFF;
         this.event({ k: "turn", by: pid, g: a.g, f: Math.round(f * 1000) / 1000, v: Math.round(v * 100) / 100 });
         return;
       }
@@ -628,6 +710,52 @@ export class RoomEngine {
         this.event({ k: "react", pid, r: a.r });
         return;
       }
+      case "loud": {
+        // 弹幕 (shared/loud.ts): passed on as it comes, nothing kept. 打碟 has its own, on its own page
+        const now = this.h.now();
+        if (d.hush || d.game?.id === "dj" || now < (this.nextLoud.get(pid) ?? 0)) return;
+        const voice = VOICED.find((x) => x.id === a.v);
+        const group = Array.isArray(a.r) ? READY.find((x) => x.id === a.r![0]) : undefined;
+        const place = group ? placeIn(group.lines, a.r![1]) : null;
+        const words = voice || place !== null ? "" : maskDanmu([...clean(a.t, 4 * LOUD.chars)].slice(0, LOUD.chars).join("").trim());
+        if (!voice && place === null && !words) return;
+        if (voice && !this.fresh(voice.id, now, LOUD.roomMs)) return;
+        this.nextLoud.set(pid, now + (voice ? LOUD.voiceMs : LOUD.gapMs) - LOUD.slackMs);
+        this.nightOf(pid).reacts += 1;
+        this.out.soon = true;
+        const s = a.s && STYLES.includes(a.s) ? a.s : "plain";
+        this.event({ k: "loud", pid, s: voice ? voice.style : s, ...(voice ? { v: voice.id, at: now + LOUD.aheadMs } : group && place !== null ? { r: [group.id, place] } : { t: words }) });
+        return;
+      }
+      case "sound": {
+        // 打碟's sound board, at any table: as loud says, and as 打碟 minds it
+        const i = placeIn(SFX, a.i);
+        const now = this.h.now();
+        if (i === null || d.hush || d.game?.id === "dj" || now < (this.nextLoud.get(pid) ?? 0) || !this.fresh(SFX[i].id, now, SFX_TIMES.roomGapMs)) return;
+        this.nextLoud.set(pid, now + SFX_TIMES.takeMs);
+        this.nightOf(pid).reacts += 1;
+        this.out.soon = true;
+        this.fx("sfx", pid, [i, now + LOUD.aheadMs]);
+        return;
+      }
+      case "feel": {
+        const now = this.h.now();
+        if (a.f === null) {
+          if (!seat.feel) return;
+          delete seat.feel;
+        } else {
+          if (!FEELS.includes(a.f) || !this.fresh(`feel ${pid}`, now, LOUD.feelGapMs)) return;
+          seat.feel = { f: a.f, until: now + LOUD.feelMs };
+          this.event({ k: "feel", pid, f: a.f });
+        }
+        this.out.changed = true;
+        return;
+      }
+      case "hush":
+        if (!host || !!d.hush === !!a.on) return;
+        d.hush = !!a.on || undefined;
+        this.out.changed = true;
+        return;
       case "drank": {
         const pen = d.pens.find((p) => p.id === a.pen);
         if (!pen || !pen.who.includes(pid) || pen.drank.includes(pid)) return;
@@ -644,6 +772,16 @@ export class RoomEngine {
         this.fx("buddy", pen.buddy);
         this.penalty([pen.buddy], "sip", (d.penalty ?? "").trim() ? BUDDY_NOTE_CUSTOM : BUDDY_NOTE);
         this.out.persist = true;
+        return;
+      }
+      case "lady": {
+        // anyone at the table may have her over, one line at a time; every screen says the same one
+        const pen = d.pens.find((p) => p.id === a.pen);
+        const now = this.h.now();
+        if (d.game?.id !== "rogue" || !pen || typeof a.line !== "string" || !/^[a-z0-9]{2,12}$/.test(a.line) || now - this.lastLady < 600) return;
+        this.lastLady = now;
+        this.out.soon = true;
+        this.event({ k: "lady", pid, pen: pen.id, line: a.line });
         return;
       }
       case "penalty": {
@@ -672,6 +810,7 @@ export class RoomEngine {
     if (!gd?.def.screen || !d.game) return false;
     // a screen can't be kicked and anyone with the code can open one: only what the game took counts
     if (!gd.def.screen(d.game.s, sid, g as { x: string; [k: string]: unknown }, this.api())) return false;
+    this.playing = true;
     this.out.changed = true;
     return true;
   }
@@ -682,10 +821,30 @@ export class RoomEngine {
     return !!g && !!(GAMES[g.id] as GameDef<unknown> | undefined)?.auto;
   }
 
+  /**
+   * Somebody said 想玩: the table turns to that game by itself, on every phone and the TV, and all the host has left to do
+   * is start it (Steve, 2026-12-25: 「别的玩家点了想玩后，转盘会自动转到那个游戏，并且显示是谁想玩，我主持人这边可以开始」).
+   * Not from under the host's hand, nor off what they have only just picked: it waits for that. Of several meanwhile, the last.
+   */
+  private wished(pid: string, game: GameId) {
+    const { d } = this;
+    // (a game is on, or they have changed their mind or left while it waited)
+    if (d.game || !d.seats.some((s) => s.id === pid && s.want === game)) return;
+    const now = this.h.now();
+    const at = Math.max(this.theirs, (this.lastWish.get(pid) ?? 0) + WISH_EVERY);
+    if (at > now) return this.setTimer("wish", at, { pid, game });
+    this.clearTimer("wish");
+    this.lastWish.set(pid, now);
+    d.front = ONLINE_GAMES.indexOf(game);
+    this.event({ k: "spin", scope: "lobby", by: pid, index: d.front, delta: 0, duration: 0.2 });
+    this.out.changed = true;
+  }
+
   private startGame(id: GameId) {
     const d = this.d;
     const def = GAMES[id] as GameDef<unknown>;
     this.clearGameTimers();
+    this.clearTimer("wish");
     this.finishPlay();
     d.strokes = [];
     this.out.strokesReset = true;
@@ -724,6 +883,7 @@ export class RoomEngine {
   stroke(pid: string, op: StrokeOp) {
     const gd = this.gameDef();
     if (!gd || !this.d.game || !gd.def.canStroke?.(this.d.game.s, pid)) return;
+    this.playing = true;
     const list = this.d.strokes;
     // the whole drawing travels in every save: keep it well under the storage value limit
     const full = () => list.reduce((n, s) => n + s.p.length, 0) > MAX_INK;
@@ -790,9 +950,21 @@ export class RoomEngine {
         if (cur?.on) continue;
         const next = this.nextHost(false);
         if (next) {
+          // (playing at the game's own page isn't gone: see takeBack)
+          if (cur && this.gameDef()?.def.out) this.d.lent ??= cur.id;
           this.d.host = next.id;
           this.event({ k: "host", pid: next.id });
         }
+        continue;
+      }
+      if (ready.key === "wish") {
+        const w = ready.data as { pid: string; game: GameId };
+        this.wished(w.pid, w.game);
+        continue;
+      }
+      if (ready.key.startsWith("leave:")) {
+        const pid = ready.key.slice(6);
+        if (this.d.seats.some((s) => s.id === pid && !s.on)) this.goodbye(pid);
         continue;
       }
       if (ready.key.startsWith("pen:")) {
@@ -801,6 +973,8 @@ export class RoomEngine {
         continue;
       }
       if (ready.key.startsWith("g:")) {
+        // (a game whose clocks go on with nobody there isn't being played)
+        if (this.onlineCount() || this.d.screens) this.playing = true;
         const gd = this.gameDef();
         if (gd && this.d.game) gd.def.timer?.(this.d.game.s, ready.key.slice(2), ready.data, this.api());
       }
@@ -826,6 +1000,7 @@ export class RoomEngine {
         c: s.c ?? 0,
         ...(s.h ? { h: s.h } : {}),
         ...(s.want ? { want: s.want } : {}),
+        ...(s.feel && s.feel.until > this.h.now() ? { feel: s.feel } : {}),
       })),
       penalty: d.penalty,
       front: d.front,
@@ -833,6 +1008,7 @@ export class RoomEngine {
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
+      ...(d.hush ? { hush: true } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,
@@ -858,6 +1034,7 @@ export class RoomEngine {
     const d = this.d;
     const hostSeat = d.seats.find((s) => s.id === d.host);
     // `table`: who is there as they look, without their names, for the place card of someone who only has the code
+    // `out`: they are in a game with a page of its own, so nobody's line here is open: how long since anything happened (ms)
     return {
       exists: this.exists,
       seated: d.seats.length,
@@ -866,6 +1043,7 @@ export class RoomEngine {
       game: d.game?.id ?? null,
       full: d.seats.length >= MAX_SEATS,
       screens: d.screens ?? 0,
+      ...(this.gameDef()?.def.out ? { out: this.h.now() - d.touched } : {}),
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),
     };
   }
@@ -877,6 +1055,13 @@ export class RoomEngine {
     if (!g) return null;
     const def = GAMES[g.id] as GameDef<unknown> | undefined;
     return def ? { def } : null;
+  }
+
+  /** Is it long enough since this was last heard at the table? Then it is heard now. */
+  private fresh(what: string, now: number, gap: number) {
+    if (now - (this.heard.get(what) ?? -Infinity) < gap) return false;
+    this.heard.set(what, now);
+    return true;
   }
 
   private event(e: RoomEvent) {

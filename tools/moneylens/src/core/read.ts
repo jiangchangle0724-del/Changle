@@ -6,15 +6,18 @@
  *
  * There is no list of banks (IN-2, as the operator settled it on 2026-11-19). The readers are by
  * format: OFX and QFX say what they hold; a CSV file's layout is worked out from the file and
- * confirmed by the person in the preview (anycsv.ts). A parser written for one bank's layout can
- * still be registered, and is tried first, for a bank whose export the general reader gets wrong.
+ * confirmed by the person in the preview (anycsv.ts). An Excel workbook's first sheet is read as a
+ * CSV file (xlsx.ts). A parser written for one layout can still be registered, and is tried first,
+ * where the general reader would get an export wrong: the two payment apps' are (walletfile.ts).
  */
 import { readAnyCsv, readCsvAs, type CsvHints } from "./anycsv";
 import { CsvError, filled, parseCsv } from "./csv";
-import type { CsvLayout, ParsedStatement, ReadResult } from "./model";
+import type { CsvLayout, ImportError, ParsedStatement, ReadResult } from "./model";
 import { MAX_LINES, readOfx } from "./ofx";
 import { sniff } from "./sniff";
 import { decodeText } from "./text";
+import { WALLET_PARSERS } from "./walletfile";
+import { sheetText } from "./xlsx";
 
 /** A parser for one bank's CSV layout: how to recognize it, and how to read it. */
 export type CsvParser = {
@@ -22,14 +25,16 @@ export type CsvParser = {
   id: string;
   /** What separates this bank's fields. */
   delimiter?: "," | ";" | "\t";
+  /** Words its files have, looked for before anything of a file is taken apart for it. */
+  words?: readonly string[];
   /** Is this file in this bank's layout? Told from its header row and the shape of its rows, never guessed loosely. */
   matches(rows: readonly string[][]): boolean;
   /** The statement in it. Null when the file breaks the layout it was recognized by. */
   read(rows: readonly string[][]): ParsedStatement | null;
 };
 
-/** Parsers for single banks. None yet: the general reader takes every CSV file. */
-export const CSV_PARSERS: readonly CsvParser[] = [];
+/** Parsers for one layout each. None of a bank's: the general reader takes every bank's file. */
+export const CSV_PARSERS: readonly CsvParser[] = WALLET_PARSERS;
 
 /** Every named parser (IMP-3), for the import screen to list what is read: "csv" is the general CSV reader. */
 export const PARSER_IDS: readonly string[] = ["ofx", "csv", "pdf", ...CSV_PARSERS.map((p) => p.id)];
@@ -42,15 +47,30 @@ export type ReadOptions = CsvHints & {
   layout?: CsvLayout;
 };
 
-export function readStatementFile(bytes: Uint8Array, options: ReadOptions = {}): ReadResult {
+/** A table's text: a text file's own, or the first sheet of an Excel workbook as CSV; or why there is none. */
+export function textOf(bytes: Uint8Array): { ok: true; text: string } | { ok: false; error: ImportError } {
   const what = sniff(bytes);
-  if (what.kind === "unsupported") return { ok: false, error: what.why === "empty" ? "empty" : what.why === "too-big" ? "too-big" : "not-a-statement" };
+  if (what.kind === "unsupported") {
+    if (what.why !== "archive") return { ok: false, error: what.why === "empty" ? "empty" : what.why === "too-big" ? "too-big" : "not-a-statement" };
+    const sheet = sheetText(bytes);
+    return sheet.ok ? sheet : { ok: false, error: "archive" };
+  }
   if (what.kind === "pdf") return { ok: false, error: "pdf-not-yet" };
-  if (what.kind === "ofx") return readOfx(bytes);
-  let text: string;
   try {
-    text = decodeText(bytes);
+    return { ok: true, text: decodeText(bytes) };
+  } catch {
+    return { ok: false, error: "malformed" };
+  }
+}
+
+export function readStatementFile(bytes: Uint8Array, options: ReadOptions = {}): ReadResult {
+  if (sniff(bytes).kind === "ofx") return readOfx(bytes);
+  const whole = textOf(bytes);
+  if (!whole.ok) return whole;
+  const { text } = whole;
+  try {
     for (const parser of options.csvParsers ?? CSV_PARSERS) {
+      if (parser.words?.some((word) => !text.includes(word))) continue;
       const rows = filled(parseCsv(text, { delimiter: parser.delimiter ?? ",", maxRows: MAX_LINES + 100 }));
       if (!parser.matches(rows)) continue;
       const statement = parser.read(rows);

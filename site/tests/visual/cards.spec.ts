@@ -25,12 +25,12 @@ async function open(browser: Browser, slug: string, o: { width?: number; height?
 const look = (page: Page) => page.evaluate(() => {
   const card = [...document.querySelectorAll<HTMLElement>('.sheet')].find(sheet => sheet.getClientRects().length)!;
   const at = (el: Element) => { const box = el.getBoundingClientRect(); return [box.left, box.top, box.width, box.height].map(Math.round).join(); };
-  const parts = card.querySelectorAll('.game-card-art, .game-card-names > *, .game-card-facts > *, .sheet-close, .rs-stage, .rs-photo, .rs-say, .rs-step, .mode-btn, .mode-btn strong, .mode-btn small');
+  const parts = card.querySelectorAll('.game-card-art, .game-card-names > *, .game-card-facts > *, .sheet-close, .rs-stage, .rs-photo, .rs-say, .rs-step, .way, .way img, .way strong, .way small, .mode-btn, .mode-btn strong, .mode-btn small');
   return { words: card.innerText.replace(/\s+/g, ' '), places: [at(card), ...[...parts].map(part => `${part.classList[0] ?? part.tagName} ${at(part)}`)], wide: document.documentElement.scrollWidth > innerWidth };
 });
 const settled = async (page: Page) => {
   await expect(page.locator('#shell')).toHaveCount(0);
-  await expect(page.locator('.sheet .mode-primary')).toBeVisible();
+  await expect(page.locator('.sheet .game-card-modes')).toBeVisible();
 };
 
 for (const size of [{ lang: 'zh', width: 390, height: 664 }, { lang: 'en', width: 320, height: 568 }])
@@ -38,7 +38,7 @@ for (const size of [{ lang: 'zh', width: 390, height: 664 }, { lang: 'en', width
     test.setTimeout(120_000);
     for (const slug of games) {
       const first = await open(browser, slug, { ...size, hold: () => {} });
-      await expect(first.locator('.mode-primary >> visible=true')).toHaveCount(1);
+      await expect(first.locator('.game-card-modes >> visible=true')).toHaveCount(1);
       const app = await open(browser, slug, size);
       await settled(app);
       for (const page of [first, app]) await page.evaluate(() => document.fonts.ready);
@@ -50,14 +50,29 @@ for (const size of [{ lang: 'zh', width: 390, height: 664 }, { lang: 'en', width
     }
   });
 
-test('a tap before the app is up starts the game as soon as it is', async ({ browser }) => {
+test('a tap before the app is up goes on to the start as soon as it is', async ({ browser }) => {
   let go = () => {};
   const page = await open(browser, 'undercover', { hold: release => { go = release; } });
-  await page.locator('.mode-primary >> visible=true').tap();
-  await expect(page.locator('.mode-primary.is-wanted')).toHaveCount(1);
+  await page.locator('.way.is-one >> visible=true').tap();
+  await expect(page.locator('.way.is-one.is-wanted')).toHaveCount(1);
   await expect(page).toHaveURL(/\/g\/undercover$/);
   go();
+  await expect(page.locator('.start-game[aria-checked="true"]')).toContainText('谁是卧底');
+  await page.locator('.start-go').tap();
   await expect(page).toHaveURL(/\/g\/undercover\/play$/);
+  await page.context().close();
+});
+
+test('back, pressed again before the app is up, leaves no card over the front page', async ({ browser }) => {
+  let go = () => {};
+  const page = await open(browser, 'undercover', { hold: release => { go = release; } });
+  await expect(page.locator('.game-card-modes >> visible=true')).toHaveCount(1);
+  // (as the phone does it when both addresses were one page before: this page stays, at the other address)
+  await page.evaluate(() => history.replaceState(null, '', '/'));
+  go();
+  await expect(page.locator('.pick-name')).toBeVisible();
+  await expect(page.locator('#shell, .sheet')).toHaveCount(0);
+  await page.locator('.dock button').first().tap();
   await page.context().close();
 });
 
@@ -72,15 +87,15 @@ test('closed, the card leaves its own game in front of the table', async ({ brow
 });
 
 for (const [who, o, says] of [
-  ['somebody who has put names in', { saved: { lang: 'en', players: ['Ann', 'Ben', 'Cy', 'Di'].map((name, i) => ({ id: `p${i}`, name })) } }, 'Play on this phone'],
+  ['somebody with a penalty of their own', { saved: { lang: 'en', players: [], customPenalty: '10 push-ups' } }, 'Share one phone'],
   ['a computer', { mobile: false, width: 1280, height: 800 }, '这块屏幕当大屏'],
 ] as const)
-  test(`${who} has other ways to play: they come with the app`, async ({ browser }) => {
+  test(`${who} has another card: what is on it comes with the app`, async ({ browser }) => {
     let go = () => {};
     const page = await open(browser, 'undercover', { ...o, hold: release => { go = release; } });
     await expect(page.locator('.game-card-names >> visible=true')).toHaveCount(1);
     await expect(page.locator('.game-card-loading >> visible=true')).toHaveCount(1);
-    await expect(page.locator('.mode-btn >> visible=true')).toHaveCount(0);
+    await expect(page.locator('.game-card-modes >> visible=true')).toHaveCount(0);
     go();
     await settled(page);
     await expect(page.locator('.sheet')).toContainText(says);

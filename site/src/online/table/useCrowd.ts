@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reduced } from "../../lib/motion";
 import type { Reaction, SeatView } from "../../shared/protocol";
+import { FEEL_NAMES } from "../../shared/loud";
 import { useStore } from "../../store";
 import { useRoomEvent } from "../RoomContext";
 import { useReactionLabel } from "../reactions";
@@ -86,9 +87,15 @@ export function useCrowd(seats: SeatView[], host: string, stool: boolean) {
     if (e.k === "react") {
       say(e.pid, label(e.r), e.r);
       feel(e.pid, FEELS[e.r], 1500);
+    } else if (e.k === "feel") {
+      say(e.pid, FEEL_NAMES[e.f][lang], "drink", 1900);
     } else if (e.k === "poke") {
       poke(e.pid);
       say(e.by, zh ? "拍一拍" : "Boop!");
+    } else if (e.k === "spin" && e.scope === "lobby" && e.by !== host) {
+      // (the table turns to it by itself: whose doing that is)
+      feel(e.by, "cheer", 1700);
+      say(e.by, zh ? "想玩这个" : "This one!", "nice");
     } else if (e.k === "join") {
       // (after they have landed)
       later(`j:${e.pid}`, 620, () => {

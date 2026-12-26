@@ -145,8 +145,3 @@ export async function storeEvents(db: D1Database, runId: string, events: Normali
   await db.batch(stmts);
   return { added, updated };
 }
-
-/** A source said nothing changed (304): everything it listed is still there today. */
-export async function seenAgain(db: D1Database, source: string, runId: string, fromMs: number): Promise<void> {
-  await db.prepare("UPDATE events SET last_seen = ?1 WHERE source = ?2 AND end_utc >= ?3").bind(runId, source, fromMs).run();
-}

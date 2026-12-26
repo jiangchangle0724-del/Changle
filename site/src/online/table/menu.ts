@@ -40,7 +40,7 @@ export function nextDish(games: GameMeta[], seats: readonly SeatView[], had: rea
 }
 
 const LAST = ["end", "ceremony", "final", "finished"];
-/** A game's last screen, the one with 再来一局 on it. (The games that go round and round, like 真心话大冒险, have none.) */
+/** A game's last screen, the one with 再来一局 on it. (真心话大冒险 goes round and round until the host ends it: then it has one too.) */
 export const isOver = (v: GameView | null | undefined) => !!v && "phase" in v && LAST.includes(v.phase);
 
 /* ---------- between a game and the table (this page only) ---------- */

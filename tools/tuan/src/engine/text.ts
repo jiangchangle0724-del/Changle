@@ -20,3 +20,6 @@ export function cleanLines(input: unknown, max: number): string {
   const text = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return Array.from(text).slice(0, max).join("").trim();
 }
+
+/** A text as searches compare it: width and case set aside. (In whatever characters it's written too: src/engine/alike.ts.) */
+export const asCompared = (text: string): string => text.normalize("NFKC").toLowerCase();

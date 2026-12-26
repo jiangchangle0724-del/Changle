@@ -1,5 +1,6 @@
 // The database's tables, made by the Worker itself: the numbered files in migrations/, each applied
 // once, in order (the same way as 玩什么, tools/events/src/schema.ts). Nothing to run by hand.
+import { together } from "./together";
 import m0001 from "../../migrations/0001_init.sql";
 import m0002 from "../../migrations/0002_notices.sql";
 import m0003 from "../../migrations/0003_test_shop_address.sql";
@@ -87,6 +88,23 @@ import m0084 from "../../migrations/0084_run_customs.sql";
 import m0085 from "../../migrations/0085_morning.sql";
 import m0086 from "../../migrations/0086_gives.sql";
 import m0087 from "../../migrations/0087_examples.sql";
+import m0088 from "../../migrations/0088_waits.sql";
+import m0089 from "../../migrations/0089_seats.sql";
+import m0090 from "../../migrations/0090_faults.sql";
+import m0091 from "../../migrations/0091_talks.sql";
+import m0092 from "../../migrations/0092_example_days.sql";
+import m0093 from "../../migrations/0093_written.sql";
+import m0094 from "../../migrations/0094_said_paid.sql";
+import m0095 from "../../migrations/0095_costs.sql";
+import m0096 from "../../migrations/0096_weekly.sql";
+import m0097 from "../../migrations/0097_days.sql";
+import m0098 from "../../migrations/0098_example_portions.sql";
+import m0099 from "../../migrations/0099_presents.sql";
+import m0100 from "../../migrations/0100_talk_pictures.sql";
+import m0101 from "../../migrations/0101_parties.sql";
+import m0102 from "../../migrations/0102_whose.sql";
+import m0103 from "../../migrations/0103_near.sql";
+import m0104 from "../../migrations/0104_example_sets.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -177,6 +195,23 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0085_morning", m0085],
   ["0086_gives", m0086],
   ["0087_examples", m0087],
+  ["0088_waits", m0088],
+  ["0089_seats", m0089],
+  ["0090_faults", m0090],
+  ["0091_talks", m0091],
+  ["0092_example_days", m0092],
+  ["0093_written", m0093],
+  ["0094_said_paid", m0094],
+  ["0095_costs", m0095],
+  ["0096_weekly", m0096],
+  ["0097_days", m0097],
+  ["0098_example_portions", m0098],
+  ["0099_presents", m0099],
+  ["0100_talk_pictures", m0100],
+  ["0101_parties", m0101],
+  ["0102_whose", m0102],
+  ["0103_near", m0103],
+  ["0104_example_sets", m0104],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";", a trigger whole, up to its END. (No ";" inside a string or a comment in these files.) */
@@ -199,22 +234,64 @@ export function statements(sql: string): string[] {
   return out;
 }
 
-async function apply(db: D1Database): Promise<void> {
-  await db.prepare("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)").run();
-  const done = new Set((await db.prepare("SELECT name FROM schema_migrations").all<{ name: string }>()).results.map((r) => r.name));
-  for (const [name, sql] of MIGRATIONS) {
-    if (done.has(name)) continue;
-    // one file is one transaction: all of it, or none
-    await db.batch([...statements(sql).map((s) => db.prepare(s)), db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)").bind(name, new Date().toISOString())]);
+/** The migrations this database hasn't had. (One question where it has had them all, which is nearly always; the table that remembers them is made where there's none yet.) */
+async function missing(db: D1Database): Promise<readonly (readonly [string, string])[]> {
+  try {
+    const done = new Set((await db.prepare("SELECT name FROM schema_migrations").all<{ name: string }>()).results.map((r) => r.name));
+    return MIGRATIONS.filter(([name]) => !done.has(name));
+  } catch (e) {
+    if (!/no such table/i.test(String(e))) throw e;
+    await db.prepare("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)").run();
+    return MIGRATIONS;
   }
 }
 
+async function apply(db: D1Database): Promise<void> {
+  for (const [name, sql] of await missing(db)) {
+    // one file is one transaction: all of it, or none
+    await db.batch([...statements(sql).map((s) => db.prepare(s)), db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)").bind(name, new Date().toISOString())]);
+  }
+  known = true;
+}
+
 let ready: Promise<void> | null = null;
+/** Looked at, and nothing missing. */
+let known = false;
+/** Those that read before that's known (`reading`, below): how many are missing, once one asks. */
+const readers = new WeakMap<D1Database, { lacks?: Promise<number | null> }>();
 
 /** Looked at once each time the Worker starts; after that, every request goes straight through. */
 export function ensureSchema(db: D1Database): Promise<void> {
+  if (known) return Promise.resolve();
+  const reader = readers.get(db);
+  if (reader) {
+    // (a look that fails says nothing: what's read stands, and the next request looks again)
+    reader.lacks ??= missing(db).then((names) => names.length, () => null);
+    return Promise.resolve();
+  }
   return (ready ??= apply(db).catch((e) => {
     ready = null;
     throw e;
   }));
+}
+
+/**
+ * Whatever only reads (T125): what it asks for at the same moment goes in one trip (together.ts). Where the Worker has just
+ * started, the tables are looked at along the way, in that first trip and not before it: only right after a release is
+ * anything missing, and then it's put in, and all of it read again.
+ */
+export async function reading<T>(db: D1Database, read: (db: D1Database) => Promise<T>): Promise<T> {
+  const reader = together(db);
+  if (known) return read(reader);
+  const looking: { lacks?: Promise<number | null> } = {};
+  readers.set(reader, looking);
+  const got = await read(reader).then((value) => ({ value }), (error: unknown) => ({ error }));
+  const lacks = await looking.lacks;
+  if (lacks) {
+    await ensureSchema(db);
+    return read(together(db));
+  }
+  if (lacks === 0) known = true;
+  if ("error" in got) throw got.error;
+  return got.value;
 }

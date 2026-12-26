@@ -177,7 +177,8 @@ export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pi
 
   // who's on, then the premise, after the house bells
   useEffect(() => {
-    if (!on || v.phase !== "brief" || !once(`brief|${act}`)) return;
+    // (不 NG 挑战 begins with the original, and has a director of its own: ngSound.ts)
+    if (!on || v.ng || v.phase !== "brief" || !once(`brief|${act}`)) return;
     if (wait > 1500) later(350, [{ show: "lots" }]);
     later(1600 + wait, announced(v, hands), opening(v, zh));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,7 +186,7 @@ export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pi
 
   // the slate claps: action
   useEffect(() => {
-    if (!on || v.phase !== "act" || was !== "brief" || !once(`action|${act}`)) return;
+    if (!on || v.ng || v.phase !== "act" || was !== "brief" || !once(`action|${act}`)) return;
     later(420, [{ show: "action" }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, v.phase, act]);
@@ -228,7 +229,7 @@ export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pi
   // them, then the best of the act. (The names are the room's to shout.)
   useEffect(() => {
     const r = v.result;
-    if (!on || v.phase !== "reveal" || !r || !once(`reveal|${act}`)) return;
+    if (!on || v.phase !== "reveal" || !r || r.ng || !once(`reveal|${act}`)) return;
     const names = (pids: string[]) => pids.map(nameOf).join(zh ? "、" : " and ");
     const drum = quick ? 120 : 1600;
     const show = v.mode === "show" && !r.quiet;
@@ -255,7 +256,7 @@ export function useNarration(v: DramaView, on: boolean, zh: boolean, nameOf: (pi
  */
 export function useStepsAloud(v: DramaView, on: boolean, zh: boolean) {
   const lang: Lang = zh ? "zh" : "en";
-  const famous = v.mode === "classic" && !!v.classic;
+  const famous = v.mode === "classic" && !!v.classic && !v.ng;
   const say = on && famous && v.steps !== false;
   const file = say && (v.phase === "brief" || v.phase === "act") ? `classic-${v.classic!.id}` : "";
   useEffect(() => {

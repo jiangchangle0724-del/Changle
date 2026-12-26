@@ -12,7 +12,7 @@ const lcHow = (zh: string, en: string) =>
 /** `custom`: the same lines when this phone has its own penalty instead of drinking (games whose lines say drink); `family`: in 全家模式, for a game with an edition of its own for it */
 export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   truth: {
-    how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "Whoever the bottle stops at picks truth or dare. Won't do either? Take the penalty."),
+    how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "The person the bottle points to picks truth or dare. Don't want to do it? Take the penalty."),
   },
   rogue: {
     how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),
@@ -51,12 +51,12 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
     ),
   },
   postit: {
-    how: t("每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，猜错喝一口，最后一个没猜出来的喝一杯。一部手机就举到额头上，大家给提示。", "A note on every forehead that everyone sees except you. Take turns asking yes or no questions; a wrong guess is a sip, and the last one still guessing drinks a glass. On one phone, hold it to your forehead while the room gives clues."),
-    custom: t("每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，猜错受罚，最后一个没猜出来的也受罚。一部手机就举到额头上，大家给提示。", "A note on every forehead that everyone sees except you. Take turns asking yes or no questions; a wrong guess takes the penalty, and so does the last one still guessing. On one phone, hold it to your forehead while the room gives clues."),
+    how: t("每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，猜错喝一口，最后一个没猜出来的喝一杯。一部手机有三种玩法：举到额头上大家给提示，分队只许比划，或者两个人面对面轮流问。", "A note on every forehead that everyone sees except you. Take turns asking yes or no questions; a wrong guess is a sip, and the last one still guessing drinks a glass. On one phone there are three ways: to your forehead while the room gives clues, in sides that may only act it out, or flat between two people who ask by turns."),
+    custom: t("每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，猜错受罚，最后一个没猜出来的也受罚。一部手机有三种玩法：举到额头上大家给提示，分队只许比划，或者两个人面对面轮流问。", "A note on every forehead that everyone sees except you. Take turns asking yes or no questions; a wrong guess takes the penalty, and so does the last one still guessing. On one phone there are three ways: to your forehead while the room gives clues, in sides that may only act it out, or flat between two people who ask by turns."),
   },
   limbo: {
-    how: t("手机屏幕朝外贴在胸口，往后仰，它测你仰了多少度，过了这一杆横杆再降。看不见屏幕也不怕，提示音告诉你该再仰还是回来。没过的出局喝一口。还有稳住、跟着动的杆、歪着过三种玩法，派对玩法每杆随机一种。盲仰玩法：看不到自己的角度，凭感觉仰到目标，离得最远的喝。也可以拉一根真杆子，手机放音乐记分。", "Hold the phone to your chest, screen out, and lean back: it measures how far you go, and its sounds tell you whether to go lower or come up. Clear the bar and it drops again. Miss and you're out (drink). Also hold steady, moving bar and tilt through; party mode picks one at random each bar. Blind lean: hit a target angle without seeing your own; furthest off drinks. Or use a real bar, and the phone does the music and the score."),
-    custom: t("手机屏幕朝外贴在胸口，往后仰，它测你仰了多少度，过了这一杆横杆再降。看不见屏幕也不怕，提示音告诉你该再仰还是回来。没过的出局受罚。还有稳住、跟着动的杆、歪着过三种玩法，派对玩法每杆随机一种。盲仰玩法：看不到自己的角度，凭感觉仰到目标，离得最远的受罚。也可以拉一根真杆子，手机放音乐记分。", "Hold the phone to your chest, screen out, and lean back: it measures how far you go, and its sounds tell you whether to go lower or come up. Clear the bar and it drops again. Miss and you're out (penalty). Also hold steady, moving bar and tilt through; party mode picks one at random each bar. Blind lean: hit a target angle without seeing your own; furthest off takes the penalty. Or use a real bar, and the phone does the music and the score."),
+    how: t("手机屏幕朝外贴在胸口，往后仰，它测你仰了多少度，过了这一杆横杆再降。看不见屏幕也不怕，提示音告诉你该再仰还是回来。没过的出局喝一口。还有稳住、跟着动的杆、歪着过三种玩法，派对玩法每杆随机一种；最难的是走过去：仰着往前走四步，真的从杆子底下钻过去，手机数着步子。盲仰玩法：看不到自己的角度，凭感觉仰到目标，离得最远的喝。也可以拉一根真杆子，手机放音乐记分。腰硬的、老人小孩，可以让他的横杆高两格。", "Hold the phone to your chest, screen out, and lean back: it measures how far you go, and its sounds tell you whether to go lower or come up. Clear the bar and it drops again. Miss and you're out (drink). Also hold steady, moving bar and tilt through; party mode picks one at random each bar. The hard one is walk under: four steps bent over backwards, counted by the phone, and out on the other side. Blind lean: hit a target angle without seeing your own; furthest off drinks. Or use a real bar, and the phone does the music and the score. Anyone with a stiff back, and kids and grandparents, can have their own bar two notches up."),
+    custom: t("手机屏幕朝外贴在胸口，往后仰，它测你仰了多少度，过了这一杆横杆再降。看不见屏幕也不怕，提示音告诉你该再仰还是回来。没过的出局受罚。还有稳住、跟着动的杆、歪着过三种玩法，派对玩法每杆随机一种；最难的是走过去：仰着往前走四步，真的从杆子底下钻过去，手机数着步子。盲仰玩法：看不到自己的角度，凭感觉仰到目标，离得最远的受罚。也可以拉一根真杆子，手机放音乐记分。腰硬的、老人小孩，可以让他的横杆高两格。", "Hold the phone to your chest, screen out, and lean back: it measures how far you go, and its sounds tell you whether to go lower or come up. Clear the bar and it drops again. Miss and you're out (penalty). Also hold steady, moving bar and tilt through; party mode picks one at random each bar. The hard one is walk under: four steps bent over backwards, counted by the phone, and out on the other side. Blind lean: hit a target angle without seeing your own; furthest off takes the penalty. Or use a real bar, and the phone does the music and the score. Anyone with a stiff back, and kids and grandparents, can have their own bar two notches up."),
   },
   prompts: {
     how: t(
@@ -87,12 +87,62 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
     how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
   },
   undercover: {
-    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. Play with everyday words, Vancouver ones, or your own."),
+    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。人多就玩快局：说一圈、投一次，当场揭晓。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. A big group plays the quick game: once round, one vote, and the truth. Play with everyday words, Vancouver ones, or your own."),
   },
-  orderup: {
+  passphrase: {
     how: t(
-      "桌上 25 道盖着的菜，红汤队 9 道、清汤队 8 道，还有路人菜和一道魔鬼椒，只有两队的传菜员知道哪道是谁的。传菜员一次只说一个词加一个数字，比如「海边，3」，队友来掀盖子。掀到别人的菜就换对面，掀到魔鬼椒当场输，先把自己的菜上齐的队赢。2 到 3 个人就一起在九个回合里上齐。",
-      "Twenty-five covered dishes: nine for the red broth, eight for the clear, some that belong to nobody, and one devil pepper. Only the two callers know which is which. A caller says one word and one number (\"beach, 3\") and their team lifts lids. Someone else's dish ends the turn, the devil pepper ends the game, and the first team with everything served wins. With two or three of you, serve all nine together in nine rounds.",
+      "桌上 25 个词，每个词后面藏着一个人：红队蓝队的特工、平民，还有一个刺客。谁是谁，只有两个队长看得到。队长一次只说一个词加一个数字，比如「海边，3」，队员来翻牌。翻错了换对方，翻到刺客当场输，先找齐自己特工的队赢。词有中文、英文、中英混合三种，2 到 3 个人也能玩。",
+      "Twenty-five words with somebody behind every one: red agents, blue agents, civilians and one assassin. Only the two captains know who is who. A captain says one word and one number (\"beach, 3\") and the team turns cards. A wrong one ends the turn, the assassin ends the game, and the first team to find all its agents wins. English words, Chinese words or both, and two or three people can play too.",
+    ),
+  },
+  spill: {
+    how: t(
+      "每人的手机都是一碗快满出来的汤，平放在掌心端着走。音乐慢的时候动一点就洒，音乐快的时候可以快走，也可以伸手去碰别人的手。最后一个没洒的赢，三局两胜。只有一部手机就围着桌子传，音乐停在谁手里，或者在谁手里洒了，谁喝一口。",
+      "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take a sip.",
+    ),
+    custom: t(
+      "每人的手机都是一碗快满出来的汤，平放在掌心端着走。音乐慢的时候动一点就洒，音乐快的时候可以快走，也可以伸手去碰别人的手。最后一个没洒的赢，三局两胜。只有一部手机就围着桌子传，音乐停在谁手里，或者在谁手里洒了，谁受罚。",
+      "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take the penalty.",
+    ),
+  },
+  shot: {
+    how: t(
+      "分 2 到 4 队，每队 2 到 5 人，一部手机就能玩。轮到一队，对手给每个人排好位置、挑好动作，这一队有 10 秒记住。然后对手拿着手机到处走 20 秒，全队摆着动作追着跑，手机自己挑时候拍三张，不倒数。每张照片：入镜 1 分，动作对了再加 1 分，全队都入镜又都对再加 3 分。总分最低的队一人一口。地方小就开原地版，人不走，只转镜头。照片只在手机里，不上传。",
+      "Two to four squads of two to five, and one phone is enough. When your squad is up, the others put you in a line, pick everybody a pose and give you 10 seconds to learn it. Then they walk off with the camera for 20 seconds while you run after it, still in your poses, and it takes three photos without warning. In each one it's a point for being in it, another for the right pose, and three more if the whole squad got both. The lowest squad takes a sip each. In a small room, play on the spot and only turn the camera. Photos stay on the phone.",
+    ),
+    custom: t(
+      "分 2 到 4 队，每队 2 到 5 人，一部手机就能玩。轮到一队，对手给每个人排好位置、挑好动作，这一队有 10 秒记住。然后对手拿着手机到处走 20 秒，全队摆着动作追着跑，手机自己挑时候拍三张，不倒数。每张照片：入镜 1 分，动作对了再加 1 分，全队都入镜又都对再加 3 分。总分最低的队全队受罚。地方小就开原地版，人不走，只转镜头。照片只在手机里，不上传。",
+      "Two to four squads of two to five, and one phone is enough. When your squad is up, the others put you in a line, pick everybody a pose and give you 10 seconds to learn it. Then they walk off with the camera for 20 seconds while you run after it, still in your poses, and it takes three photos without warning. In each one it's a point for being in it, another for the right pose, and three more if the whole squad got both. The lowest squad takes the penalty. In a small room, play on the spot and only turn the camera. Photos stay on the phone.",
+    ),
+  },
+  saynext: {
+    how: t(
+      "分两队，手机放中间当话筒，屏幕上是一根烧着的引线。大声说出答案，拍一下手机，引线就到对面；也能点名让谁来接。每次 10 秒，越接越快，最短 4 秒，烧完在谁手里谁输这局。三种题：成语接龙、像「绿油油」的叠词、首字母造句（s t y d s：上堂要抖擞）。说得不对就喊不算，大家来定。三局两胜，输的队一人一口。",
+      "Two teams with the phone in the middle, and a fuse burning on it. Say your answer out loud and slap the phone to send the fuse over, or slap a name and only that person may answer. You get ten seconds, then less every time, down to four. If it burns out on your side, you lose the round. Three kinds of card: Last Letter, Word Chain (rainbow, bow tie) and Initials, where you make a sentence from the letters. If an answer sounds wrong, stop the fuse and let everybody decide. Best of three, and the losing team takes a sip each.",
+    ),
+    custom: t(
+      "分两队，手机放中间当话筒，屏幕上是一根烧着的引线。大声说出答案，拍一下手机，引线就到对面；也能点名让谁来接。每次 10 秒，越接越快，最短 4 秒，烧完在谁手里谁输这局。三种题：成语接龙、像「绿油油」的叠词、首字母造句（s t y d s：上堂要抖擞）。说得不对就喊不算，大家来定。三局两胜，输的队全队受罚。",
+      "Two teams with the phone in the middle, and a fuse burning on it. Say your answer out loud and slap the phone to send the fuse over, or slap a name and only that person may answer. You get ten seconds, then less every time, down to four. If it burns out on your side, you lose the round. Three kinds of card: Last Letter, Word Chain (rainbow, bow tie) and Initials, where you make a sentence from the letters. If an answer sounds wrong, stop the fuse and let everybody decide. Best of three, and the losing team takes the penalty.",
+    ),
+  },
+  topoff: {
+    how: t(
+      "手机就是一杯满满的水。躺在垫子上，把它平放在额头，手拿开，听到「起！」就站起来，仰着头走到终点。歪了就洒，越歪越快；手一扶、手机一掉，这趟白走。到了把手机一斜，剩下的倒进自己队的桶里，桶更满的队赢，输的队一人一口。一部手机接力就能玩，每人有手机就两队同时走。一个人也能破自己的纪录。",
+      "Your phone is a very full glass of water. Lie on a mat, lay it flat on your forehead, hands off, and when it says Up! get to your feet and walk to the finish looking at the ceiling. Lean and it runs, faster the further you go. Hold it or drop it and that trip is worth nothing. At the finish you tip what's left into your team's tub. The fuller tub wins, and the other team takes a sip each. One phone does for a relay; with a phone each, both teams go at once. Or play alone against your own record.",
+    ),
+    custom: t(
+      "手机就是一杯满满的水。躺在垫子上，把它平放在额头，手拿开，听到「起！」就站起来，仰着头走到终点。歪了就洒，越歪越快；手一扶、手机一掉，这趟白走。到了把手机一斜，剩下的倒进自己队的桶里，桶更满的队赢，输的队全队受罚。一部手机接力就能玩，每人有手机就两队同时走。一个人也能破自己的纪录。",
+      "Your phone is a very full glass of water. Lie on a mat, lay it flat on your forehead, hands off, and when it says Up! get to your feet and walk to the finish looking at the ceiling. Lean and it runs, faster the further you go. Hold it or drop it and that trip is worth nothing. At the finish you tip what's left into your team's tub. The fuller tub wins, and the other team takes the penalty. One phone does for a relay; with a phone each, both teams go at once. Or play alone against your own record.",
+    ),
+  },
+  crack: {
+    how: t(
+      "两个人并排对着手机坐好，其他人照着屏幕上的提示逗他们，谁先笑谁喝一口，手机的前置摄像头当裁判。一轮 45 秒，都没笑就对视 15 秒。赢的人守擂，连守三次封石头脸。也能一个人坐镜头前，全场轮流来逗。每人有手机就开一桌，各看各的，最后一个没笑的赢。画面只在手机里看，不上传。",
+      "Two people sit side by side facing the phone while everyone else does whatever the screen says to make them laugh. First to crack takes a sip, and the front camera is the judge. A round is 45 seconds, then 15 of staring at each other. The winner keeps the chair, and three in a row makes a Stone Face. Or put one person in the chair against the whole room. With a phone each, every phone watches its owner and the last straight face wins. The picture never leaves the phone.",
+    ),
+    custom: t(
+      "两个人并排对着手机坐好，其他人照着屏幕上的提示逗他们，谁先笑谁受罚，手机的前置摄像头当裁判。一轮 45 秒，都没笑就对视 15 秒。赢的人守擂，连守三次封石头脸。也能一个人坐镜头前，全场轮流来逗。每人有手机就开一桌，各看各的，最后一个没笑的赢。画面只在手机里看，不上传。",
+      "Two people sit side by side facing the phone while everyone else does whatever the screen says to make them laugh. First to crack takes the penalty, and the front camera is the judge. A round is 45 seconds, then 15 of staring at each other. The winner keeps the chair, and three in a row makes a Stone Face. Or put one person in the chair against the whole room. With a phone each, every phone watches its owner and the last straight face wins. The picture never leaves the phone.",
     ),
   },
   straightface: {
@@ -131,12 +181,12 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   hide: {
     how: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳，打到路人你会愣一下。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
     ),
     custom: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳，打到路人你会愣一下。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
     ),
   },
   lastcard: {

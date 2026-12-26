@@ -6,9 +6,10 @@ import { typedAs } from "../src/data/pinyin";
 import { toSimplified } from "../src/data/t2s";
 import { albumOf } from "../src/party/dj/album";
 import { isXmas, JUMP_MS, jumpAt, moveAt, poseAt, propsOf, STEP_BEATS } from "../src/party/dj/crowd/moves";
+import { isKaraoke, plainTitle, standIns } from "../src/shared/dj/youtube";
 import { clockOf } from "../src/party/dj/now";
 import { FACE_FROM } from "../src/party/dj/phone/faces";
-import { folder, pickOf, saidSong, searchBook, singerTyped, tidy, wordsFor, type Book, type Entry } from "../src/party/dj/phone/songs";
+import { folder, pickOf, saidSong, searchBook, singerTyped, tidy, tidySung, wordsFor, type Book, type Entry } from "../src/party/dj/phone/songs";
 import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
 import { fitAlone, fitBeside } from "../src/party/dj/tv/fit";
@@ -139,6 +140,48 @@ test("a video's title as people say the song", () => {
     ["Flowers", "Miley Cyrus - Topic", ["Flowers", "Miley Cyrus"]],
   ] as const)
     eq(Object.values(tidy({ id: "x", t, a })), want, t);
+});
+
+test("a video YouTube keeps to signed-in adults (Steve on Dec 26): its song's own name, and which of its other videos plays in its place", () => {
+  for (const [t, want] of [
+    ["Robin Thicke - Blurred Lines (Unrated Version) ft. T.I., Pharrell", "Robin Thicke - Blurred Lines"],
+    ["Miley Cyrus - Wrecking Ball (Director's Cut)", "Miley Cyrus - Wrecking Ball"],
+    ["Eminem ft. Rihanna - Love The Way You Lie (Explicit)", "Eminem - Love The Way You Lie"],
+    ["Cardi B - WAP feat. Megan Thee Stallion [Official Music Video]", "Cardi B - WAP [Official Music Video]"],
+    ["Eminem - Superman Uncensored", "Eminem - Superman"],
+    ["某某《某首歌》（未删减版）MV", "某某《某首歌》 MV"],
+    ["Michael Jackson - Dirty Diana (Official Video)", "Michael Jackson - Dirty Diana (Official Video)"],
+    ["Explicit", "Explicit"],
+    ["周杰伦 - 晴天", "周杰伦 - 晴天"],
+  ] as const)
+    eq(plainTitle(t), want, t);
+  const h = (id: string, t: string, a = "", s?: number) => ({ id, t, a, ...(s ? { s } : {}) });
+  const hits = [
+    h("cover", "Wrecking Ball (Miley Cyrus cover)", "Somebody", 200),
+    h("react", "Miley Cyrus - Wrecking Ball REACTION", "Two Guys", 500),
+    h("teaser", "Miley Cyrus - Wrecking Ball", "MileyCyrusVEVO", 30),
+    h("hours", "Miley Cyrus - Wrecking Ball (1 hour)", "Loops", 3600),
+    h("words", "Miley Cyrus - Wrecking Ball (Lyrics)", "Lyrics", 222),
+    h("audio", "Miley Cyrus - Wrecking Ball (Audio)", "MileyCyrusVEVO", 222),
+  ];
+  const by = (x: { t: string; a: string }) => /miley/i.test(x.t + x.a);
+  eq(standIns(hits, "Miley Cyrus - Wrecking Ball (Director's Cut)", by).map((x) => x.id).slice(0, 2), ["words", "audio"], "the song itself, in the search's order, before anyone's take on it");
+  eq(standIns(hits, "Miley Cyrus - Wrecking Ball (Director's Cut)", by).length, 6, "none of them lost");
+  eq(standIns([h("live", "Band - Song (Live)", "Band", 300), h("studio", "Band - Song", "Band", 200)], "Band - Song (Live, Uncensored)", () => true)[0].id, "live", "a live one's stand-in may be live");
+  eq(standIns([], "x", () => true), [], "none");
+});
+
+test("KTV 模式 (Steve on Dec 25): which videos are made to be sung to, and what song one is", () => {
+  const h = (t: string, a = "", s?: number) => ({ id: "x", t, a, ...(s ? { s } : {}) });
+  for (const [t, a] of [["周杰倫【晴天】KTV 導唱"], ["Adele - Someone Like You (Karaoke Version)"], ["后来 刘若英 伴奏 高音质"], ["Yellow - Coldplay", "Sing King"], ["告白氣球 卡拉OK"], ["小幸運 (Instrumental)"], ["우리의 밤 노래방"], ["Lemon カラオケ"]] as [string, string?][]) ok(isKaraoke(h(t, a)), `${t} is`);
+  for (const [t, a, s] of [["周杰倫 Jay Chou【晴天 Sunny Day】Official MV", "周杰倫 Jay Chou"], ["Yellow (Official Video)", "Coldplay"], ["2026 KTV 必點歌曲串燒", "Hits", 5400]] as [string, string, number?][]) ok(!isKaraoke(h(t, a, s)), `${t} isn't`);
+  for (const [t, a, want] of [
+    ["周杰倫 Jay Chou - 晴天 Sunny Day【KTV導唱】", "KTV 歡唱", ["晴天 Sunny Day", "周杰倫 Jay Chou"]],
+    ["Adele - Someone Like You (Karaoke Version)", "Sing King", ["Someone Like You", "Adele"]],
+    ["陈奕迅《十年》KTV伴奏版", "伴奏网", ["十年", "陈奕迅"]],
+    ["KTV", "KTV", ["KTV", "KTV"]],
+  ] as const)
+    eq(Object.values(tidySung(h(t, a))), want, t);
 });
 
 test("a song's colours: the liveliest in its picture, light enough for night words; none in a grey one", () => {

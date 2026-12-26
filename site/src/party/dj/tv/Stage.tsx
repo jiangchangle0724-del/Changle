@@ -67,10 +67,11 @@ function Arm({ down }: { down: boolean }) {
 }
 
 /**
- * No song on: the record. `start`: this screen hasn't been pressed yet (a browser plays no sound till
- * it is), so its button stands beside the code, the first thing a TV's remote lands on.
+ * No song on: the record. `start`: this screen didn't start by itself (since Dec 25 it does), because the music
+ * comes out of another one, or another tab plays (`there`), or this browser wouldn't: its button stands beside
+ * the code, the first thing a TV's remote lands on.
  */
-export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; code: string; zh: boolean; start: { status: string; midSet: boolean; go: () => void } | null; players: number; nameOf: (pid: string) => string }) {
+export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; code: string; zh: boolean; start: { status: string; midSet: boolean; there: "screen" | "tab" | null; go: () => void } | null; players: number; nameOf: (pid: string) => string }) {
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     go.current?.focus({ preventScroll: true });
@@ -103,12 +104,16 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
         <Arm down={!start} />
       </div>
       <div className="tvx-idle-side">
-        <h1 className={!zh && !up && players ? "is-lines" : undefined}>{held ? L(zh, "歌停在这儿了", "The music\nstopped") : up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song.\nIt plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
+        <h1 className={start?.there || (!zh && !up && players) ? "is-lines" : undefined}>{held ? L(zh, "歌停在这儿了", "The music\nstopped") : start?.there ? (start.there === "tab" ? L(zh, "另一个页面\n在放歌", "Another tab\nis playing") : L(zh, "歌在另一块\n屏上放", "It's playing on\nanother screen")) : up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song.\nIt plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
         <p>
           {held
             ? on
               ? L(zh, `《${on}》放到一半，歌单都还在`, `Halfway through ${on}. Your playlist is still here`)
               : L(zh, "歌单都还在", "Your playlist is still here")
+            : start?.there
+            ? start.there === "tab"
+              ? L(zh, "先把它关掉，再按这里", "Close it, then press here")
+              : L(zh, "要换到这里放，先把那边关掉", "To move it here, close it there first")
             : up
             ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，${up.find ? "正在找视频" : "马上开始"}`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, ${up.find ? "finding the video" : "coming right up"}`)
             : start || !players
@@ -123,7 +128,7 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
           <>
             <button ref={go} type="button" className="tvx-start" onClick={start.go} disabled={start.status === "starting"}>
               {start.status === "starting" ? <Loader2 size={40} className="dj-spin" aria-hidden="true" /> : <Play size={40} fill="currentColor" aria-hidden="true" />}
-              {start.midSet ? L(zh, "接着放", "Keep the music going") : L(zh, "开始派对", "Start the party")}
+              {start.there === "screen" && !held ? L(zh, "在这里放", "Play it here") : start.midSet ? L(zh, "接着放", "Keep the music going") : L(zh, "开始派对", "Start the party")}
             </button>
             <p className="tvx-hint">
               {start.status === "error"
@@ -207,6 +212,8 @@ export function NowStrip({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (p
             <Pause size={22} fill="currentColor" aria-hidden="true" />
             {L(zh, "暂停了，手机上点播放", "Paused. Press play on a phone")}
           </span>
+        ) : h.on && v.deck.song?.out ? (
+          <span className="tvx-now-time">{L(zh, "在 YouTube 里放", "On YouTube")}</span>
         ) : !h.on || !place ? (
           <span className="tvx-now-time">{L(zh, "马上放", "Coming up")}</span>
         ) : fresh ? null : (

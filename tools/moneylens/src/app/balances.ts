@@ -4,12 +4,14 @@ import type { Account, ImportRecord, Txn } from "../core/model";
 import { add, isMinor } from "../core/money";
 import type { Store } from "../vault/sync";
 import { accounts, imports, storedTxns } from "./ledger";
+import { inOne, oneOf, rawOf } from "./onemoney";
 
 type Anchor = { on: Day; amount: number; source: "statement" | "typed" };
 type Span = { from: Day; to: Day; anchor?: Anchor; priority?: string };
 /** `asOf`: the balance is the end of that earlier day, the latest the records reach (C63 review). */
 export type Balance = { amount: number; anchor: Anchor; asOf?: Day };
-export type Holding = { account: Account; today: Balance | null; latest?: Anchor };
+/** `counted`: the currency its balance is summed in, and `worth` what it comes to there (onemoney.ts); its own, when that is the same. */
+export type Holding = { account: Account; today: Balance | null; latest?: Anchor; counted: string; worth: number | null };
 export type Net = {
   currency: string;
   today: number | null;
@@ -92,14 +94,21 @@ export function historyOf(account: Account, records: ImportRecord[], lines: Txn[
   return { on, latest, lastKnown };
 }
 
-/** What each open account had at the end of an earlier day; null where its records do not reach that day. */
-export function balancesOn(store: Store, day: Day): Map<string, number | null> {
-  return new Map(accounts(store).filter((a) => !a.closed).map((a) =>
-    [a.id, historyOf(a, imports(store).filter((r) => r.account === a.id), storedTxns(store).filter((l) => l.account === a.id)).on(day)?.amount ?? null]));
+/** What each open account had at the end of an earlier day, in its own currency and as it is summed (`Holding`); null where its records do not reach that day. */
+export function balancesOn(book: Store, day: Day): Map<string, { amount: number; worth: number } | null> {
+  const told = inOne(book), one = oneOf(told), store = rawOf(told);
+  return new Map(accounts(store).filter((a) => !a.closed).map((a) => {
+    const amount = historyOf(a, imports(store).filter((r) => r.account === a.id), storedTxns(store).filter((l) => l.account === a.id)).on(day)?.amount;
+    return [a.id, amount === undefined ? null : { amount, worth: one?.told(amount, a.currency, day) ?? amount }];
+  }));
 }
 
-/** An incomplete currency has no total. A known balance of zero still counts. */
-export function netWorth(store: Store, today: Day): { holdings: Holding[]; totals: Net[] } {
+/**
+ * What each account holds, in its own currency, and what they come to: in one currency, each balance told by the rate of
+ * the day it is asked for, or in each by itself. An incomplete currency has no total. A known balance of zero still counts.
+ */
+export function netWorth(book: Store, today: Day): { holdings: Holding[]; totals: Net[] } {
+  const told = inOne(book), one = oneOf(told), store = rawOf(told);
   const first = monthOf(today) + "-01";
   const ends = Array.from({ length: 12 }, (_, i) => addDays(addMonths(first, i - 11), -1));
   const byAccount = new Map(accounts(store).filter((a) => !a.closed).map((account) =>
@@ -108,22 +117,23 @@ export function netWorth(store: Store, today: Day): { holdings: Holding[]; total
   for (const line of storedTxns(store)) byAccount.get(line.account)?.lines.push(line);
   const holdings: Holding[] = [];
   const currencies = new Map<string, Net>();
-  const plus = (sum: number | null, balance: Balance | null) =>
-    sum === null || !balance ? null : add(sum, balance.amount);
+  const plus = (sum: number | null, amount: number | null) => (sum === null || amount === null ? null : add(sum, amount));
   for (const { account, records, lines } of byAccount.values()) {
     const history = historyOf(account, records, lines);
     const current = history.on(today) ?? history.lastKnown();
-    holdings.push({ account, today: current, latest: history.latest });
-    if (account.excluded) continue;
-    const { currency } = account;
+    const worthOn = (balance: Balance | null, day: Day): number | null => (balance ? one?.told(balance.amount, account.currency, day) ?? balance.amount : null);
+    const currency = one?.others.has(account.currency) ? one.main : account.currency;
+    holdings.push({ account, today: current, latest: history.latest, counted: currency, worth: worthOn(current, today) });
+    // (cash, or a payment app, that nobody has said the balance of leaves the rest a whole)
+    if (account.excluded || (account.wallet && !current)) continue;
     let net = currencies.get(currency);
     if (!net) {
       net = { currency, today: 0, change: null, months: ends.map((on) => ({ on, amount: 0 })) };
       currencies.set(currency, net);
     }
-    net.today = plus(net.today, current);
+    net.today = plus(net.today, worthOn(current, today));
     if (current?.asOf && (!net.asOf || current.asOf < net.asOf)) net.asOf = current.asOf;
-    for (const month of net.months) month.amount = plus(month.amount, history.on(month.on));
+    for (const month of net.months) month.amount = plus(month.amount, worthOn(history.on(month.on), month.on));
   }
   const totals = [...currencies.values()].sort((a, b) => a.currency.localeCompare(b.currency));
   for (const net of totals) {

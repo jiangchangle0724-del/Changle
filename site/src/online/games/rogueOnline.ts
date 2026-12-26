@@ -10,6 +10,7 @@ import { cupNow, hasCup, KING, POWER_RANK, RANKS, ROGUE_MS, ruleFor, type Card, 
 import type { Mood } from "../../games/rogueArt";
 import { TURN_MS } from "../../games/rogueBig";
 import { cupCall, hostCalls, hostSays, hushHost, useHost, warmHost, type Table } from "../../games/rogueHost";
+import { ladyHello, warmLady } from "../../games/rogueLadyVoice";
 import type { Person } from "../../games/rogueLog";
 import type { TableSeat } from "../../games/rogueTable";
 import type { RogueView, SeatView } from "../../shared/protocol";
@@ -36,12 +37,16 @@ export function useHostOnline(v: RogueView, tb: ReturnType<typeof useOnlineTable
     if (any && host) warmHost(table, house);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [any, host, table.lang, table.custom, house]);
+  useEffect(() => {
+    if (any) warmLady(table.lang, "hi");
+  }, [any, table.lang]);
   useEffect(() => hushHost, []);
   // a card lands (not the one that was up when this screen opened)
   const opened = useRef(cardKey);
   useEffect(() => {
     if (!up || !rule || cardKey === opened.current || !speaks.card) return;
-    const id = window.setTimeout(() => hostCalls(rule, table, cupCall(tb.kings, v.cup ?? 0)), TURN_MS);
+    // (小姐 says hello for the 2, and he waits until she has)
+    const id = window.setTimeout(() => hostCalls(rule, table, cupCall(tb.kings, v.cup ?? 0), rule.power === "buddy" ? ladyHello(table) : undefined), TURN_MS);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up, cardKey]);

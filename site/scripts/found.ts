@@ -15,7 +15,7 @@ import { HEADS_DECKS } from "../src/data/postit";
 import { LIKELY, NEVER } from "../src/data/prompts";
 import { PUNCH_NAMED, PUNCH_PROMPTS } from "../src/data/punchline";
 import { RULES } from "../src/data/rogue13";
-import { ORDER_WORDS } from "../src/data/orderup";
+import { PASS_WORDS } from "../src/data/passphrase";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -73,12 +73,12 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: `Truth or Dare online: spin the bottle, ${questions}+ cards`,
-      about: `Put the phone in the middle and spin the bottle: whoever it points at picks truth or dare. ${questions}+ cards in three heats. Free, no app, {min} to {max} players.`,
-      steps: ["Put the phone in the middle of the table and flick the bottle.", "Whoever it stops at picks truth or dare. Can't decide? Tap Surprise me.", "Done it? Swipe the card right. Won't? Swipe left and take the penalty. Everyone can swap one card a game.", "Whoever was up spins next."],
+      about: `Put the phone in the middle and spin the bottle. The person it points to picks truth or dare. ${questions}+ cards in three levels. Free, no app, {min} to {max} players.`,
+      steps: ["Put the phone in the middle of the table and flick the bottle.", "The person it points to picks truth or dare. Can't decide? Tap Surprise me.", "Did it? Swipe the card right. Don't want to? Swipe it left and take the penalty. Everyone can swap one card per game.", "The same person spins next."],
       asks: [
-        ["What if somebody doesn't want the risky ones?", "Pick the heat first: mild, spicy or extreme, and each deals only its own cards. Then, under People, switch off the kind of card they'd rather skip."],
-        ["Can we add our own?", "Yes. What you write goes into the pile with the rest."],
-        ["Are there Christmas and New Year's truth or dare questions?", `Yes, ${festive}+ that only come up then, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
+        ["What if someone doesn't want the bold cards?", "First choose the level: Mild, Spicy or Extreme. Each level has its own cards. Then open People and turn off the kinds of cards that person doesn't want."],
+        ["Can we add our own cards?", "Yes. The cards you write are mixed in with the others."],
+        ["Are there Christmas and New Year's truth or dare questions?", `Yes, more than ${festive}. They only come up on those days, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
       ],
     },
     like: ["prompts", "king", "superlatives"],
@@ -208,19 +208,23 @@ const WORDS: Partial<Record<GameId, Found>> = {
 
   postit: {
     zh: {
-      title: `额头便利贴：手机举到额头猜词，${decks.length} 套题`,
-      about: `手机举到额头上，大家看着词给提示，猜对低头，跳过仰头。动物、电影、打工人、温哥华……${decks.length} 套题 ${heads} 多个词。各用各的手机，就是「我是谁」。免费，不用下载。`,
+      title: `额头便利贴：举手机猜词、你比划我猜，${decks.length} 套题`,
+      about: `手机举到额头上，大家看着词给提示，猜对低头，跳过仰头。也能分队只许比划，或者两个人面对面问是非题。${decks.length} 套题 ${heads} 多个词，免费，不用下载。`,
       steps: ["选一套词，手机给第一个人。", "把手机举到额头上，屏幕朝外，词会自己转正。", "其他人看着词给提示，可以说可以演，就是不能说出那个词。", "猜对了低头，想跳过就仰头。每人一轮，猜得最少的喝。"],
       asks: [
+        ["你比划我猜怎么玩？", "开始前选「只比划」。分成几队，队友只能比划，谁说话那张就作废，一轮最多跳过三次，猜对最多的队赢。"],
+        ["只有两个人能玩吗？", "能，选「面对面」。各看一眼对方头上的词，手机平放在两个人中间，轮流问只能答是或不是的问题，谁先说出自己头上是什么谁赢。有两部手机，扫个码，就各举一部在自己额头上。"],
         ["手机没反应怎么办？", "请旁边的人点屏幕：下半边算猜对，上半边算跳过。"],
         ["每人用自己的手机怎么玩？", "每个人额头上一张便利贴，别人都看得到，只有你看不到。轮流问是非题，看谁先猜出自己是谁。"],
       ],
     },
     en: {
-      title: "Sticky Note: the forehead guessing game, free",
-      about: `Hold the phone to your forehead while the room gives clues. Nod when you get it, tip back to pass. ${decks.length} decks, ${heads}+ words. Free, no app, {min} to {max} players.`,
+      title: "Sticky Note: forehead guessing and charades",
+      about: `Phone to your forehead while the room gives clues, charades in sides, or yes or no questions face to face. ${decks.length} decks, ${heads}+ words, free, no app.`,
       steps: ["Pick a deck, and give the phone to the first player.", "Hold it to your forehead, screen out. The word turns the right way up by itself.", "Everyone else gives clues. Talk or act it out, just don't say the word.", "Nod if you've got it, tip back to pass. One turn each, and the fewest right drinks."],
       asks: [
+        ["Can we play charades with it?", "Yes. Pick Charades before you start and split into sides. Your side may only act the word out: if somebody talks, that word is void. Three passes a turn, and the side with the most right wins."],
+        ["What can two people play?", "Face off. Each of you looks at the other's word, then the phone lies flat between you. Ask yes or no questions by turns, and whoever says their own word first wins. With two phones, one scans a code and you each hold one to your forehead."],
         ["What if the phone doesn't feel me nod?", "Let someone next to you tap the screen: the lower half for got it, the upper half to pass."],
         ["What happens when everyone uses their own phone?", "It becomes Who Am I: a note on every forehead that everyone sees except you, and you take turns asking yes or no questions."],
       ],
@@ -236,7 +240,9 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["先清出一块空地。手机竖着贴在胸口，屏幕朝外。", "往后仰，听声音：音往下掉是再仰一点，往上走是回来一点。", "到了横杆的角度，撑住一秒多就算过，手机传给下一个人。", "横杆每轮更低。没过的出局，最后剩下的人赢。"],
       asks: [
         ["安全吗？", "横杆低到 56° 以后，后面要站个人护着；一个人练，就在床或者沙发前面。腰背不舒服的别硬仰。"],
+        ["老人、小孩、腰硬的能一起玩吗？", "能。开局前点一下他的小人，他的横杆就一直比别人高两格，每一杆少仰一截，能多玩几轮。"],
         ["有真的杆子怎么玩？", "两个人拉一根杆子或者绳子，手机放音乐、记分，裁判点谁过了。"],
+        ["太简单，想更难？", "选「走过去」：先仰到横杆，再仰着往前走四步，手机贴在胸口数着，半路起来就碰杆。前面空出两米，后面站个人护着。"],
       ],
     },
     en: {
@@ -245,7 +251,9 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Clear some floor. Hold the phone upright on your chest, screen out.", "Lean back and listen: falling notes mean lower, rising notes mean come up a bit.", "Hold it at the bar's angle for a second and you're under. Pass the phone on.", "The bar drops every round. Miss it and you're out; the last one standing wins."],
       asks: [
         ["Is it safe?", "From the 56° bar on, have someone stand behind whoever leans. On your own, practise in front of a bed or a sofa. If your back complains, don't push it."],
+        ["Can kids, grandparents and stiff backs join in?", "Yes. Tap their figure before the game and their bar stays two notches higher than everyone else's, so every bar asks less of them."],
         ["We have a real pole. Can we use it?", "Yes. Two people hold a pole or a rope, the phone plays the music and keeps score, and the judge taps who made it."],
+        ["Too easy?", "Pick Walk under: lean back to the bar, then take four steps bent over backwards while the phone on your chest counts them. Come up on the way and you hit the bar. Clear two metres in front, with someone behind you."],
       ],
     },
     like: ["freeze", "dance", "wheel"],
@@ -345,7 +353,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Who judges?", "Whoever holds the phone. If nobody wants to, tap Phone judges and stand it up facing everyone: it sees who moves. The picture stays on the phone and is never uploaded."],
       ],
     },
-    like: ["limbo", "dance", "tune"],
+    like: ["spill", "limbo", "dance"],
   },
 
   wheel: {
@@ -379,7 +387,8 @@ const WORDS: Partial<Record<GameId, Found>> = {
       about: `手机传一圈看词，卧底的词差一点点；轮流描述，一起投票把他找出来。${words} 多组词，也能自己出题。{min} 到 {max} 人，免费，不用下载不用注册。`,
       steps: ["手机传一圈，每人按住卡片看自己的词。大多数人的词一样，卧底的差一点点。", "轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮。", "卧底全部出局，平民赢；卧底人数追平平民，卧底赢。"],
       asks: [
-        ["放几个卧底合适？", "6 个人以内放 1 个，7 到 9 人放 2 个，10 人以上放 3 个。发词前能改。"],
+        ["人多会不会玩很久？", "8 个人起默认玩快局：只说一圈，一起指一次，当场揭晓，12 个人大约 5 分钟，没人提前出局。想慢慢玩，发词前换成一轮抓一个的整局。"],
+        ["放几个卧底合适？", "6 个人以内放 1 个，7 个人起放 2 个，10 个人以上玩整局放 3 个。发词前能改。"],
         ["卧底知道自己是卧底吗？", "不知道。每个人只看得到自己的词，要听别人怎么说，才猜得出自己是不是不一样的那个。"],
         ["白板是什么？", "没有词的人，跟卧底一伙。他出局的时候能猜一次平民的词，猜中就一个人赢。"],
       ],
@@ -390,7 +399,8 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Pass the phone round. Everyone holds the card to see a word: most share the same one, the undercover's is a little off.", "Take turns describing your word in one sentence, without saying it.", "Three, two, one: everyone points at a suspect. Most fingers is out, and a tie means a run-off.", "All undercovers out and the civilians win. As many undercovers as civilians, and the undercovers win."],
       asks: [
         ["Is this the same as the imposter game?", "Nearly. There, the imposter gets no word at all. Here, the undercover gets one that's close to everyone else's and isn't told it's different. Add a blank and you have both: somebody with no word, who wins alone by guessing yours."],
-        ["How many undercovers should we have?", "One for up to 6 players, two for 7 to 9, three from 10 up. You can change it before the words are dealt."],
+        ["Does it drag on with a big group?", "From 8 players up it's a quick game unless you say otherwise: once round the table, everyone points once, and you see who it was. About 5 minutes with 12 people, and nobody is out early. The full game, one out each round, is a tap away."],
+        ["How many undercovers should we have?", "One for up to 6 players, two from 7 up, three from 10 up in a full game. You can change it before the words are dealt."],
         ["Does the undercover know?", "No. You only ever see your own word, so everybody starts out wondering whether theirs is the odd one."],
       ],
     },
@@ -402,32 +412,157 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
-  orderup: {
+  shot: {
     zh: {
-      title: "暗号上菜：一个词加一个数字的猜词对战",
-      about: `一桌 25 道盖着的菜，只有传菜员知道哪道是自己队的，他一次只能说一个词加一个数字。两队抢着上菜，别掀到魔鬼椒。${ORDER_WORDS.zh.all.length} 个词，{min} 到 {max} 人，免费。`,
-      steps: ["分两队，每队一个传菜员。25 道菜盖着盖子，每个盖子上一个词。", "只有传菜员看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 道菜跟海边有关。", "队友商量着掀盖子。掀到自己的接着掀，掀到别人的换对面。", "先把自己的菜上齐的队赢。谁掀到魔鬼椒，那队当场输。"],
+      title: "追着镜头跑：摆好动作追着手机入镜的团队拍照游戏",
+      about: "对手给每人挑一个动作，再拿着手机到处走。全队摆着动作追着镜头跑，手机随时拍三张，没有倒数。{min} 到 {max} 人，一部手机就能玩，免费，照片不上传。",
+      steps: ["分 2 到 4 队，每队 2 到 5 人。先把地上清空。", "轮到一队，对手给他们排好位置，每人挑一个动作。这一队有 10 秒记住。", "对手拿着手机，屏幕朝着他们，走 20 秒。全队摆着动作追着跑，手机随时拍，一共三张。", "看照片算分：入镜 1 分，动作对了再加 1 分，全队都对再加 3 分。拿不准的大家看照片定。"],
       asks: [
-        ["几个人最好玩？", "6 到 8 个人，分两队。两三个人也能玩：大家一队，一个人传菜，九个回合里上齐九道。"],
-        ["要几部手机？", "一部就够：手机放桌子中间，传菜员按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个传菜员的手机上。"],
-        ["暗号有什么规矩？", "只能是一个词，不能是桌上还盖着的词，也不能跟它有相同的字。打字报的，手机会当场提醒；口头报的，对面可以按犯规。"],
+        ["照片会传到网上吗？", "不会。照片只在拍照的那部手机里，关掉页面就没了。想留就自己按存图。"],
+        ["地方小能玩吗？", "能。开「原地版」，人站着不走，只有镜头左右转。"],
+        ["手机怎么知道动作对不对？", "拍完以后手机在自己这里数人头、看胳膊的方向。拿不准的会标出来，大家看照片点一下就改。"],
+        ["不想开摄像头行吗？", "行。手机只喊咔嚓，大家当场看谁对；也可以用系统相机拍了放进来。"],
       ],
     },
     en: {
-      title: "Order Up: a one-word clue party game for two teams",
-      about: `Twenty-five covered dishes and one word to go on. Your caller knows which are yours; you lift the lids. Mind the devil pepper. {min} to {max} players, free, no app.`,
-      steps: ["Two teams, a caller each. Twenty-five dishes with a word on every lid.", 'Only the callers see the key. One word and one number: "Beach, 3" means three of your dishes have to do with the beach.', "The team talks it over and lifts lids. Your own: keep going. Anybody else's: the turn goes over.", "First to have all its dishes served wins. Lift the devil pepper and you lose on the spot."],
+      title: "In the Shot: a photo game that runs away",
+      about: "The others pick your poses, then walk off with the camera. Hold them, run after it, get in the photo. {min} to {max} players, one phone, free.",
+      steps: ["Make two to four squads of two to five, and clear the floor.", "When a squad is up, the others line them up and pick everybody a pose. The squad has 10 seconds to learn it.", "One of the others carries the phone around for 20 seconds, screen towards the squad. It takes three photos whenever it likes.", "Score each photo: one for being in it, one for the right pose, three more if the whole squad got both. If the phone isn't sure, you decide."],
       asks: [
-        ["How many people is best?", "Six to eight, in two teams. Two or three can play as one team: one calls, the rest lift, nine dishes in nine rounds."],
-        ["Do we need a phone each?", "One is enough. It lies on the table, and the caller holds a button to see the key. With a phone each, the key is only ever on the two callers' phones."],
-        ["What counts as a clue?", "One word that isn't on the table, or part of a word that is. Type it and the phone checks; say it out loud and the other team can call a foul."],
+        ["Do our photos go anywhere?", "No. They stay on the phone that took them and go when you close the page. There's a button if you want to keep one."],
+        ["What if there isn't much room?", "Turn on On the spot. Nobody walks and only the camera turns."],
+        ["How does it know who got the pose right?", "After the photo is taken, the phone counts people and looks at where their arms point. It says when it isn't sure, and you can change anything with a tap."],
+        ["Can we play without the camera?", "Yes. The phone just clicks and the others judge on the spot, or you add photos from your own camera app."],
+      ],
+    },
+    like: ["freeze", "topoff", "hide"],
+  },
+
+  saynext: {
+    zh: {
+      title: "接得上：成语接龙、叠词、首字母造句，引线烧完就输",
+      about: "分两队，手机放中间，屏幕上一根引线在烧。说出下一个，拍一下手机，轮到对面。成语接龙、叠词、首字母造句三种题。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["分两队坐两边，手机放中间当话筒，点火。", "引线在谁那边，谁就大声接上，再拍一下手机。第一次 10 秒，越接越快，最短 4 秒。", "想点名就拍对面一个人的名字，这次只能由那个人接。", "觉得不对就喊不算，引线停住，大家来定。引线烧完在谁手里谁输这局，三局两胜。"],
+      asks: [
+        ["成语接龙要同一个字吗？", "默认同音也行，不管声调。想难一点，在设置里关掉同音。说的是不是成语有人不服，投票的时候可以查。"],
+        ["首字母造句怎么玩？", "屏幕上出五个拼音首字母，像 s t y d s，说一句每个字都对上的话：上堂要抖擞。这种题时间多一倍。"],
+        ["手机会听我说的对不对吗？", "不会，手机不录音。对不对由对面听，不服就全场投票。"],
+        ["大家不在一起能玩吗？", "能。每人用自己的手机开一桌，开着语音说，轮到自己就拍自己的屏幕，还能投到电视上。"],
+      ],
+    },
+    en: {
+      title: "Say Next: a fast word game with a burning fuse",
+      about: "Two teams, one phone, one fuse. Say the next word out loud and slap it over: Last Letter, Word Chain or Initials. {min} to {max} players, one phone, free.",
+      steps: ["Split into two teams with the phone in the middle, and light the fuse.", "If it's on your side, say an answer out loud and slap the phone. You start with 10 seconds and it shrinks every time, down to 4.", "Want one person to sweat? Slap their name and only they may answer.", "Don't buy it? Stop the fuse and let everybody decide. If it burns out on your side you lose the round. Best of three."],
+      asks: [
+        ["What do you have to say?", "There are three kinds. In Last Letter each word starts with the letter the last one ended on. In Word Chain you reuse the second half: rainbow, bow tie, tie break. In Initials you get a few letters and make a sentence out of them."],
+        ["Does the phone listen to us?", "No, nothing is recorded. The other team listens, and if they object the whole table votes."],
+        ["Can we play from different places?", "Yes. Start a table, get on a call and slap your own screens. It works on a TV too."],
+      ],
+    },
+    like: ["hangon", "passphrase", "prompts"],
+  },
+
+  topoff: {
+    zh: {
+      title: "顶住了：手机当水杯顶在头上的接力游戏",
+      about: "手机就是一杯水，平放在额头，不许扶，站起来走到终点，剩下的倒进自己队的桶。歪了就洒，桶更满的队赢。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["铺好垫子，清出大约 3 米的路。躺下，手机屏幕朝上平放在额头，手拿开。", "放稳以后手机数三下，喊「起！」。站起来，仰着头走到终点。", "歪了就洒，越歪越快。滴水声越急越危险。掉了、扶了、洒光了，这趟算 0。", "手碰到桌子，拿下手机点「到了」，一斜，水倒进自己队的桶。换下一个人，桶更满的队赢。"],
+      asks: [
+        ["要几部手机？", "一部就够，两队轮着来。每人有手机就开一桌，两队同时走，大屏上看两只桶。一个人也能玩，破自己的纪录。"],
+        ["安全吗？", "地上要有垫子，路上别放东西，旁边站一个人护着。腰或脖子不舒服、怀孕、喝多了的人别躺着起，选「坐着起」或者当裁判。手机最好戴壳。"],
+        ["走路会不会一直洒？", "走路的小颠簸不算。放稳那一刻的角度就是水平，偏得多了才洒。嫌难就选小杯。"],
+      ],
+    },
+    en: {
+      title: "Top It Off: a balance relay with your phone",
+      about: "Your phone is a glass of water on your forehead. Get up, no hands, and pour what's left in your team's tub. {min} to {max} players, one phone, free.",
+      steps: ["Put down a mat and clear about ten feet of floor. Lie down with the phone flat on your forehead, screen up, hands off.", "Once it's steady the phone counts three and says Up! Get to your feet and walk, face to the ceiling.", "Lean and it spills, faster the further you lean. Listen to the drips. Drop it, hold it or empty it and the trip is worth nothing.", "Touch the table, take the phone down, tap Made it and tip it over the tub. Next runner. The fuller tub wins."],
+      asks: [
+        ["How many phones?", "One is enough for a relay. With a phone each, start a table: both teams go at once and a TV can show the two tubs. You can also play alone against your own record."],
+        ["Is it safe?", "Use a mat, keep the way clear and have someone walk alongside. With a bad back or neck, if you're pregnant or after a few drinks, start from a chair instead or be the referee. Keep a case on the phone."],
+        ["Does every step spill it?", "No. Footsteps don't count, and however the phone lay when it settled is level. Lean well away from that and it runs. The small glass is the easiest."],
+      ],
+    },
+    like: ["spill", "limbo", "shot"],
+  },
+
+  crack: {
+    zh: {
+      title: "憋住别笑：忍笑挑战，手机当裁判，谁先笑谁输",
+      about: "两个人对着手机坐好，其他人照提示来逗，谁先笑谁输，前置摄像头当裁判。画面不上传。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["手机立在桌上，两个人并排坐到镜头前，先板着脸三秒。", "其他人站到手机后面，照屏幕上的提示逗他们，每 15 秒换一条。", "头上的团子就是憋笑值，涨满算笑场。都没笑就对视 15 秒。", "赢的人守擂，下一个上来。连守三次封石头脸。"],
+      asks: [
+        ["摄像头的画面会传出去吗？", "不会。画面只在这部手机里看，不上传、不录音。笑场那一刻的照片只留在结束画面，要不要存由你自己按。"],
+        ["手机冤枉人怎么办？", "笑场的那一刻会慢放，大家说没笑，就接着憋。说话、打哈欠、咳嗽不算笑。"],
+        ["不想开摄像头能玩吗？", "能，找一个人当裁判，看到谁笑就点谁。"],
+      ],
+    },
+    en: {
+      title: "Don't Crack: a try not to laugh game, phone as judge",
+      about: "Two people face the phone, the room tries to make them laugh, and the camera spots who goes first. Nothing is uploaded. {min} to {max} players, free.",
+      steps: ["Stand the phone up. Two people sit side by side facing it and keep a straight face for three seconds.", "Everyone else stands behind the phone and does what it says. There's a new one every 15 seconds.", "The dumpling on each head shows how close they are. A full meter means they cracked. If nobody does, they stare at each other for 15 seconds.", "The winner keeps the chair and the next one sits down. Three in a row makes a Stone Face."],
+      asks: [
+        ["Does the camera picture go anywhere?", "No. It is looked at on this phone only: no upload, no sound. The photo of the moment somebody cracks stays on the last screen until you save it or leave."],
+        ["What if the phone gets it wrong?", "It plays the moment back slowly. If the room says that was no laugh, the round goes on. Talking, yawning and coughing don't count."],
+        ["Can we play without a camera?", "Yes. Pick somebody to judge, and they tap whoever laughs."],
+      ],
+    },
+    like: ["straightface", "spill", "freeze"],
+  },
+
+  spill: {
+    zh: {
+      title: "端稳了：手机当碗的体感游戏，谁先洒谁输",
+      about: "手机平放在掌心就是一碗快满出来的汤。音乐慢的时候动一点就洒，音乐快的时候去碰别人的手，最后一碗没洒的赢。{min} 到 {max} 人，不用下载，免费。",
+      steps: ["每人用自己的手机进同一桌，点「端起来」，把手机平放在掌心。", "小火：音乐慢，动一点就洒，别动。", "大火：音乐快，可以快走，可以伸手去碰别人的手和小臂。不推人，不跑。", "洒了就出局，最后一碗没洒的赢。三局两胜。"],
+      asks: [
+        ["只有一部手机能玩吗？", "能，玩「传碗」：围着桌子传这碗汤，音乐停在谁手里，或者在谁手里洒了，就罚谁。两个人就能开。"],
+        ["手机没反应怎么办？", "点「端起来」时手机会问能不能用动作感应，选允许。微信里拿不到，点右上角换到 Safari 或 Chrome 打开。"],
+        ["会不会一走路就洒？", "不会。每部手机先量三秒自己的底噪，端平了慢慢走是够稳的；被人碰一下、手一抖才会洒。"],
+      ],
+    },
+    en: {
+      title: "Don't Spill: a motion party game for phones",
+      about: "Your phone is a full bowl of soup. Hold still while the music is slow, bump the others when it is fast. Last full bowl wins. {min} to {max} players, free.",
+      steps: ["Everyone joins the same table on their own phone, taps Pick it up and lays it flat on a palm.", "Simmer: the music is slow and one jolt spills it. Hold still.", "Boil: the music is fast. Walk, reach, and nudge other people's hands and forearms. No pushing, no running.", "Spill and you're out. The last full bowl wins the round, best of three."],
+      asks: [
+        ["Can we play with one phone?", "Yes, that's Pass the Bowl: send it round the table. If the music stops on you, or it spills on you, you pay. Two people are enough."],
+        ["My phone doesn't react.", "It asks to use motion when you tap Pick it up: choose Allow. Inside WeChat it can't, so open the page in Safari or Chrome."],
+        ["Does walking spill it?", "Not if you're careful. Each phone first measures its own noise for three seconds, and a level, steady walk is within the limit. A bump isn't."],
+      ],
+    },
+    like: ["freeze", "topoff", "limbo"],
+  },
+
+  passphrase: {
+    zh: {
+      title: "接头暗号：特工主题的猜词对战，一个词加一个数字",
+      about: `25 个词后面藏着红蓝两队的特工，只有队长知道谁是谁，他一次只能说一个词加一个数字。先找齐的赢，别撞上刺客。${PASS_WORDS.zh.all.length} 个中文词、${PASS_WORDS.en.all.length} 个英文词，{min} 到 {max} 人，免费。`,
+      steps: ["分红蓝两队，每队一个队长。桌上 25 张词卡，排成五行五列。", "只有队长看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 个词跟海边有关。", "队员商量着翻牌。翻到自己人接着翻，翻到平民或对方的特工就换对方。", "先找齐自己特工的队赢。谁翻到刺客，那队当场输。"],
+      asks: [
+        ["几个人最好玩？", "6 到 8 个人，分两队。2 个人可以合作；3 个人可以合作，也可以两个队长对决，中间那个人两边都帮。"],
+        ["要几部手机？", "一部就够：手机放桌子中间，队长按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个队长的手机上。"],
+        ["能用英文词玩吗？", "能。开局选中文、英文，或者中英混合：每张卡一种语言，两种各一半。界面是什么语言都行。"],
+        ["暗号有什么规矩？", "只能是一个词，按意思来。中文不能有桌上词里的字，也不能用谐音；英文不能是桌上词的变形。手机会当场提醒，拿不准的由对方队长说了算。"],
+      ],
+    },
+    en: {
+      title: "Passphrase: a one-word clue spy game for two teams",
+      about: `Twenty-five words, agents hiding behind them, and one word to go on. Your captain knows who is who. {min} to {max} players, English or Chinese, free, no app.`,
+      steps: ["A red team and a blue, a captain each, and twenty-five word cards on the table.", 'Only the captains see the key. One word and one number: "Beach, 3" means three of your agents have to do with the beach.', "The team talks it over and turns cards. Your own agent: go on. A civilian or one of theirs: the turn goes over.", "The first team to find all its agents wins. Turn over the assassin and you lose on the spot."],
+      asks: [
+        ["How many people is best?", "Six to eight, in two teams. Two can play together; three can too, or be two captains with one agent guessing for both."],
+        ["Do we need a phone each?", "One is enough. It lies on the table, and the captain holds a button to see the key. With a phone each, the key is only ever on the two captains' phones."],
+        ["Can we play in two languages?", "Yes: English cards, Chinese cards, or half and half. The buttons stay in each phone's own language."],
+        ["What counts as a clue?", "One word, by its meaning. No form of a word on the table and no compound with one inside. The phone checks as you type, and close calls go to the other captain."],
       ],
     },
     like: ["undercover", "draw", "postit"],
     some: {
-      title: t("盖子上的词", "Words on the lids"),
-      items: few(ORDER_WORDS.zh.all, 8).map((w, i) => t(w, few(ORDER_WORDS.en.all, 8)[i])),
-      tail: t(`一共 ${ORDER_WORDS.zh.all.length} 个，另有一包温哥华的。`, `${ORDER_WORDS.en.all.length} of them, and a Vancouver set.`),
+      title: t("桌上的词", "Words on the table"),
+      items: few(PASS_WORDS.zh.all, 8).map((w, i) => t(w, few(PASS_WORDS.en.all, 8)[i])),
+      tail: t(`一共 ${PASS_WORDS.zh.all.length} 个，另有一包温哥华的。`, `${PASS_WORDS.en.all.length} of them, and a Vancouver set.`),
     },
   },
 
@@ -450,7 +585,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["How many people is best?", "Four to nine, and three can play. On your own, you're the judge: three people swear they know, one really does, five words a day."],
       ],
     },
-    like: ["orderup", "undercover", "punchline"],
+    like: ["passphrase", "crack", "punchline"],
   },
 
   tune: {
@@ -570,7 +705,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
     },
-    like: ["undercover", "hangon", "trip"],
+    like: ["undercover", "saynext", "trip"],
   },
 
   dance: {
@@ -592,7 +727,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["What if I've never danced?", "Every part is taught before you dance it. Start with a practice dance, then try a hit song."],
       ],
     },
-    like: ["freeze", "dj", "limbo"],
+    like: ["freeze", "spill", "limbo"],
   },
 
   hangon: {

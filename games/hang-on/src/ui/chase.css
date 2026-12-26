@@ -1,0 +1,85 @@
+/* 来追我（12-24）：大厅的卡片、追完的榜、「谁追过」、朋友看到的名字 */
+
+/* 大厅的卡片：图上站着他的影子，颜色偏冷一点，一眼看得出不是平常的关 */
+.level-card.chase { background: linear-gradient(100deg, #fff6e6 46%, #d6ebff); }
+/* 小图角上他的头像（整个人在旁边的场景里站着挥手） */
+.level-card.chase .rival { position: absolute; z-index: 1; right: 5px; bottom: 5px; display: grid; place-items: center; width: 42px; height: 42px; border: 3px solid var(--line); border-radius: 50%; background: #cfe3ff; overflow: hidden; line-height: 0; }
+.level-card.chase .rival canvas { margin-bottom: -4px; }
+.level-card.chase .nm { display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+.level-card.chase .nm .ico { flex: none; width: 20px; height: 20px; margin-right: 5px; }
+.level-card.chase .nm b { font: inherit; }
+.level-card.chase .nm i { font-style: normal; white-space: pre; }
+@container frame (orientation: landscape) and (max-width: 740px) { .level-card.chase .nm i { display: none; } }
+@container frame (orientation: portrait) and (max-width: 360px) { .level-card.chase .nm i { display: none; } }
+.level-card .sub { font: 700 12.5px/1.3 var(--fb); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home.tv .level-card .sub { font-size: 16px; }
+/* 倒数时写的那一句 */
+.chase-chip { display: inline-flex; align-items: center; gap: 7px; }
+.chase-chip canvas { flex: none; margin: -8px 0 -6px; }
+
+/* 追完的榜 */
+.res-side ol li .t, .chase-rows .t { flex: none; white-space: nowrap; font: 800 16px/1.2 var(--fd); color: var(--line); font-variant-numeric: tabular-nums; }
+.tag.ghosty { background: #cfe3ff; color: var(--line); }
+.res-side ol li.ghosty { background: #e9f3ff; }
+.res-side ol li.me:has(> .chase-me) { padding: 0; }
+.chase-me { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 46px; padding: 0 10px 0 4px; border: 0; border-radius: 15px; background: none; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chase-me:focus-visible { outline: 3.5px solid var(--sky); outline-offset: -2px; }
+.res-side .who:has(> .ico), .chase-rows .who { display: flex; align-items: center; gap: 5px; }
+.res-side .who > span:first-child, .chase-rows .who > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-side .who .ico, .chase-rows .who .ico { flex: none; width: 17px; height: 17px; color: var(--soft); }
+/* 没交上去的那一句是个键：点一下再交 */
+button.res-chase-note { display: block; width: 100%; min-height: 44px; border: 0; background: none; color: #ffb9ae; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.res-chase-note { margin: -4px 0 -3px; padding: 0 8px; font: 700 13px/1.4 var(--fb); text-align: center; text-shadow: 0 0 6px var(--line), 0 0 6px var(--line); }
+
+/* 窄的手机：那一行已经是蓝的，「影子」两个字让给名字 */
+@container frame (orientation: landscape) and (max-width: 740px) { .res-side .tag.ghosty { display: none; } }
+
+/* 「回敬 小明」：名字长就省略 */
+.res-keys .key .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container frame (max-width: 740px) { .res-keys .key.big { padding-inline: 14px; } }
+
+/* 「谁追过」那张纸 */
+.chase-list { display: grid; gap: 11px; }
+.chase-sum { margin: 0; font: 700 14px/1.45 var(--fb); color: var(--soft); }
+.chase-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.chase-rows li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px; padding: 0 13px 0 5px; border-radius: 16px; background: var(--paper-2); }
+.chase-rows li.ghosty { background: #dcebff; }
+.chase-rows li.me { background: var(--sun); }
+.chase-rows canvas { flex: none; margin: -4px 0; }
+.chase-rows .rk { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin-left: 5px; border-radius: 50%; background: var(--paper); font: 800 16px/1 var(--fd); }
+.chase-rows .who { flex: 1 1 auto; min-width: 0; font: 800 16px/1.2 var(--fd); }
+.chase-rows .tag { flex: none; padding: 3px 9px 4px; border-radius: 999px; font: 800 12px/1.1 var(--fd); background: #fff; }
+/* 人多了榜自己滚，键一直在：竖着、电脑上贴着底，横着的手机上在右边排一列 */
+.chase-list .foot { position: sticky; bottom: -2px; z-index: 1; margin-top: 0; padding: 6px 0 8px; background: var(--paper); }
+@container frame (orientation: landscape) and (max-height: 480px) {
+  .sheet.chase-board { --sheet-w: 720px !important; }
+  .chase-list { grid-template-columns: minmax(0, 1fr) 196px; column-gap: 16px; align-items: start; }
+  .chase-sum { grid-column: 1 / -1; }
+  .chase-list .foot { top: 0; bottom: auto; flex-direction: column; padding: 0; background: none; }
+}
+
+/* 朋友看到的名字 */
+.namer-body { display: grid; justify-items: center; gap: 12px; }
+.namer-body canvas { margin-bottom: -8px; }
+.namer-line { margin: 0; font: 600 14.5px/1.5 var(--fb); color: var(--soft); text-align: center; }
+.namer-row { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; }
+.namer-row .me-name { max-width: 250px; min-height: 50px; font-size: 20px; }
+.namer-body .key { min-width: min(100%, 260px); }
+/* 横着的手机矮：人在左边，字和键在右边 */
+@container frame (orientation: landscape) and (max-height: 480px) {
+  .namer-body { grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-items: center; }
+  .namer-body canvas { grid-row: 1 / 4; margin: 0; }
+}
+
+
+/* 有人来追过：大厅里冒出来的一条（自己发出去的影子）。小手机上字小一号、写两行，几秒才看得见 */
+@container frame (max-width: 620px) and (orientation: landscape) {
+  .home .chase-news { font-size: 13.5px; line-height: 1.12; padding-right: 11px; }
+  .home .chase-news .tx { white-space: normal; max-height: 2.3em; }
+}
+.chase-news { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 4px 16px 7px 8px; border: 3.5px solid var(--line); border-radius: 999px; background: #cfe3ff; color: var(--line); box-shadow: 0 4px 0 var(--line), 0 10px 20px rgba(20, 10, 34, 0.32); font: 800 15.5px/1.2 var(--fd); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chase-news:active { transform: translateY(4px); box-shadow: 0 0 0 var(--line); }
+.chase-news:focus-visible { outline: 3.5px solid var(--sky); outline-offset: 3px; }
+.chase-news canvas { flex: none; margin: -7px 0 -5px; }
+.chase-news .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chase-news .ico { flex: none; width: 17px; height: 17px; margin-left: auto; color: var(--soft); }

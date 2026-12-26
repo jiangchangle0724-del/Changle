@@ -1,12 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import type { ShopPage } from "../../src/api";
-import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
+import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, turned, typeWho } from "./help.ts";
 
 test.afterEach(putAway);
 
 const home = "/tuan/";
-const visit = async (page: Page, path = home) => {
+// (the shops are on 商家, T129)
+const shops = "/tuan/shops";
+const visit = async (page: Page, path = shops) => {
   await page.goto(path);
   await page.evaluate(() => Reflect.set(window, "firstDocument", true));
 };
@@ -15,7 +17,7 @@ const settled = (page: Page) => expect(page.locator("html")).not.toHaveAttribute
 const tab = (page: Page, where: string) => page.locator(`.tabbar a[href="/tuan/${where}"]`);
 
 for (const locale of ["zh-CN", "en-CA"]) {
-  test(`home, shop, good and back twice in the same document, one view each (${locale})`, async ({ browser, request, browserName }) => {
+  test(`商家, shop, good and back twice in the same document, one view each (${locale})`, async ({ browser, request, browserName }) => {
     const { slug, name } = await shopOnly(request);
     const store = await storeOf(request, slug);
     const page = await phone(browser, { locale });
@@ -45,7 +47,7 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await link.click();
     await expect(page).toHaveURL(shop);
     expect(await sameDocument(page)).toBe(true);
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "push");
+    await turned(page, "push");
     await expect(page.locator("h1")).toHaveText(name);
     await expect(page).toHaveTitle(new RegExp(name));
     await settled(page);
@@ -57,21 +59,21 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await settled(page);
     await page.goBack();
     await expect(page).toHaveURL(shop);
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+    await turned(page, "pop");
     await expect(page.locator("h1")).toHaveText(name);
     await settled(page);
     await page.goBack();
-    await expect(page).toHaveURL(home);
-    await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "大温小店的好东西" : "Good things from small shops nearby");
+    await expect(page).toHaveURL(shops);
+    await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "商家" : "Shops");
     await settled(page);
     expect(await sameDocument(page)).toBe(true);
     expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThanOrEqual(2);
     await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
-    await expect.poll(() => views).toEqual(["home", "shop", "good", "shop", "home"]);
-    await tab(page, "").click();
+    await expect.poll(() => views).toEqual(["shops", "shop", "good", "shop", "shops"]);
+    await tab(page, "shops").click();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     await tab(page, "cart").click();
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "tab");
+    await turned(page, "tab");
     await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "购物车" : "Cart");
     expect(await sameDocument(page)).toBe(true);
   });
@@ -87,13 +89,13 @@ for (const locale of ["zh-CN", "en-CA"]) {
     const ready = page.waitForResponse(r => r.url().endsWith("/api/shops/" + slug), { timeout: 5000 });
     await link.dispatchEvent("pointerdown", { button: 0 });
     await (await ready).finished();
-    await expect(page).toHaveURL(home);
+    await expect(page).toHaveURL(shops);
     await link.evaluate((el: HTMLAnchorElement) => { el.click(); el.click(); });
     await expect(page.locator("h1")).toHaveText(name);
     await settled(page);
     expect(reads).toBe(1);
     await page.goBack();
-    await expect(page).toHaveURL(home);
+    await expect(page).toHaveURL(shops);
     expect(await sameDocument(page)).toBe(true);
   });
 }
@@ -140,8 +142,9 @@ test("reduced motion fades without any sliding or scaling", async ({ browser, re
     const brand = document.querySelector(".bar-brand")!;
     const box = brand.getBoundingClientRect();
     if (!brand.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
+    // (a rise of no height, as a list just come has with reduced motion, only fades)
     return all.filter(a => a.effect instanceof KeyframeEffect && a.effect.getKeyframes()
-      .some(frame => frame.transform && frame.transform !== "none")).map(a => a instanceof CSSAnimation ? a.animationName : a.id);
+      .some(frame => frame.transform && !/^(none|translate[XY]\(0(px)?\))$/.test(String(frame.transform)))).map(a => a instanceof CSSAnimation ? a.animationName : a.id);
   }, null, { timeout: 15_000 });
   await page.locator(`a.store[href="/tuan/s/${slug}"]`).last().click();
   expect(await (await fading).jsonValue()).toEqual([]);
@@ -220,10 +223,10 @@ test("the shop link pops to the kept shelves and scroll while the refresh is hel
   expect(left).toBeGreaterThan(0);
   await tile.click();
   await expect(page).toHaveURL(good);
-  await expect(page.locator(".page-good .shop-name")).toBeVisible();
+  await expect(page.locator(".page-good .detail-by")).toBeVisible();
   await settled(page);
   try {
-    await page.locator(".page-good .shop-name").click();
+    await page.locator(".page-good .detail-by").click();
     await expect(page).toHaveURL(shop);
     await expect(strip).toBeVisible();
     await settled(page);
@@ -234,12 +237,12 @@ test("the shop link pops to the kept shelves and scroll while the refresh is hel
   }
   await page.goForward();
   await expect(page).toHaveURL(good);
-  await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+  await turned(page, "pop");
   await expect(page.locator(".page-good h1")).toBeVisible();
   expect(await sameDocument(page)).toBe(true);
 });
 
-test("without view transitions a cold shop has a placeholder and Back restores home", async ({ browser, request }) => {
+test("without view transitions a cold shop has a placeholder and Back restores 商家", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser);
   await page.addInitScript(() => Object.defineProperty(document, "startViewTransition", { value: undefined }));
@@ -255,7 +258,7 @@ test("without view transitions a cold shop has a placeholder and Back restores h
     await link.click();
     await expect(page.locator(".ghosts")).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL(home);
+    await expect(page).toHaveURL(shops);
     await expect(link).toBeVisible();
     expect(await sameDocument(page)).toBe(true);
   } finally {
@@ -293,6 +296,41 @@ test("changing an order starts with its quantities and a slow refresh leaves edi
   await expect(qty).toHaveText("2");
 });
 
+// (T136: a merchant's page read everything again a moment after the press on its link had)
+test("商家后台: a page opened by a tap reads each thing once; asked to look again, it does", async ({ browser, request }) => {
+  const { slug, id } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  const reads: string[] = [];
+  page.on("request", r => {
+    const { pathname, search } = new URL(r.url());
+    if (r.method() === "GET" && pathname.startsWith("/tuan/api/my")) reads.push(pathname.replace("/tuan/api", "") + search);
+  });
+  await page.goto(`/tuan/my?shop=${slug}`);
+  await expect(page.locator(`.wb-lists a[href="/tuan/my/t/${id}"]`)).toBeVisible();
+  // the finger stays down until what it asked for is in, as it does on a quick line
+  const open = async (link: string, last: string, heading: string) => {
+    reads.length = 0;
+    const read = page.waitForResponse(r => r.url().endsWith("/tuan/api" + last));
+    await page.locator(link).first().dispatchEvent("pointerdown", { button: 0 });
+    await (await read).finished();
+    await page.locator(link).first().evaluate((el: HTMLAnchorElement) => el.click());
+    await expect(page.locator("h1").first()).toHaveText(heading);
+    await settled(page);
+    await still(page);
+  };
+  const orders = `/my/offers/${id}`;
+  await open(`.wb-lists a[href="/tuan/my/t/${id}"]`, orders, "本周大米团 · 周五到货");
+  expect(reads).toEqual([orders]);
+  await page.getByRole("button", { name: "刷新" }).click();
+  await expect.poll(() => reads).toEqual([orders, orders]);
+  await page.goBack();
+  await expect(page.locator(`.wb-lists a[href="/tuan/my/t/${id}"]`)).toBeVisible();
+  await settled(page);
+  const desk = `/my/shops/${slug}/orders`;
+  await open('.tabbar a[href^="/tuan/my/orders"]', desk, "订单");
+  expect(reads).toEqual(["/my", desk]);
+});
+
 test.describe("T66 #14 merchant startup", () => {
   test("cold and refreshed merchant shells preload hashed dependencies, never on buyer pages", async ({ browser, request }) => {
     const { url, id } = await start(request);
@@ -321,7 +359,9 @@ test.describe("T66 #14 merchant startup", () => {
       expect(cold).toContain(path);
     }
     expect([...buyer].some(path => path.includes("/my-"))).toBe(false);
-    expect((await page.reload())?.headers()["cache-control"]).toBe("no-store");
+    // (never read from the phone's disk again; a browser may keep it whole to go back to, T124)
+    const again = (await page.reload())!.headers();
+    expect([again["cache-control"], again.vary]).toEqual(["private, no-cache", "*"]);
     expect(await links()).toEqual(cold);
     // (another page of theirs brings its own script instead of 今天's, T107)
     scripts.clear();
@@ -462,12 +502,14 @@ test.describe("T66 #14 merchant entry failure", () => {
   });
 });
 
-test("the door, shut: home goes to sign in and says where back to; a shop's link comes straight in, and home from there asks", async ({ browser, request }) => {
+test("the door, shut: home and 商家 go to sign in and say where back to; a shop's link comes straight in, and home from there asks", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const page = await phone(browser, { shut: true });
   await page.route("**/signin?**", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
   await page.goto(home);
   await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2F$/);
+  await page.goto(shops);
+  await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2Fshops$/);
   await page.goto(`/tuan/s/${slug}`);
   await expect(page.locator("h1")).toHaveText(name);
   await page.locator("a.bar-brand").click();

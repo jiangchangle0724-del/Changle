@@ -1,0 +1,240 @@
+/* 额头便利贴, 面对面 (Face.tsx): a look at the other's word before the phone lies down, and both words once it's over. */
+.pi-peek {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: center;
+}
+.pi-peek-pad {
+  position: relative;
+  /* (the rest of the screen is 372px: it never pushes the button off a small phone) */
+  width: min(82vw, 340px, calc((100dvh - 372px) / 0.86));
+  aspect-ratio: 1 / 0.86;
+  margin-block: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  rotate: -1.4deg;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: drop-shadow(0 22px 26px rgb(0 0 0 / 0.55));
+  animation: pi-peek-in var(--dur-emphasis) var(--ease-pop);
+}
+@keyframes pi-peek-in {
+  from {
+    opacity: 0;
+    translate: 0 -24px;
+    rotate: -9deg;
+  }
+}
+.pi-peek-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.pi-peek-sheet > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pi-peek-pad:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 6px;
+}
+.pi-peek-away {
+  color: var(--color-warning);
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+/* a phone on its side: the sheet on the left, whose turn it is to look beside it */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pi-peek {
+    display: grid;
+    grid-template: auto auto auto / auto minmax(0, 300px);
+    align-content: center;
+    justify-content: center;
+    justify-items: start;
+    gap: 0 var(--space-8);
+    text-align: start;
+  }
+  .pi-peek-pad {
+    grid-area: 1 / 1 / -1 / 2;
+    width: min(44vw, calc((100dvh - 150px) / 0.86));
+    margin-block: 0;
+  }
+  .pi-peek > p {
+    grid-column: 2;
+  }
+  .pi-peek > .pass-lead {
+    align-self: end;
+  }
+  .pi-peek > .pi-peek-away {
+    margin-top: var(--space-2);
+  }
+  .pi-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- over: both of them with what was on their forehead */
+.pi-outcome {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: 100%;
+}
+.pi-outcome-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  width: min(100%, 460px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* (a phone each: only what was on this one's forehead) */
+.pi-outcome.is-one > .pi-outcome-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pi-outcome-two > li {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  text-align: center;
+  animation: pi-hand-in var(--dur-emphasis) var(--ease-out) backwards;
+}
+.pi-outcome-two > li:nth-child(2) {
+  animation-delay: 90ms;
+}
+.pi-outcome-who {
+  position: relative;
+  width: min(100%, 216px, 27dvh);
+}
+.pi-outcome-crown {
+  position: absolute;
+  left: 50%;
+  top: 1.5%;
+  width: 40%;
+  height: auto;
+  translate: -50% 0;
+  animation: pi-outcome-crown var(--dur-emphasis) 340ms var(--ease-pop) backwards;
+}
+@keyframes pi-outcome-crown {
+  from {
+    opacity: 0;
+    translate: -50% -70%;
+    rotate: -18deg;
+  }
+}
+.pi-outcome-two strong {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: var(--text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-outcome-two .is-won strong {
+  color: var(--gel-lemon);
+}
+.pi-outcome-two small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.pi-outcome-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  width: min(100%, 460px);
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+.pi-outcome-score > span {
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-outcome-score > span:last-child {
+  text-align: start;
+}
+.pi-outcome-score > b {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1;
+}
+.pi-outcome-score > i {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-style: normal;
+}
+.pi-outcome-next {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+}
+
+/* ---- the round button between the halves */
+.pi-menu {
+  display: grid;
+  gap: var(--space-2);
+}
+.pi-menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 54px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-align: start;
+}
+.pi-menu-row:disabled {
+  opacity: 0.5;
+}
+.pi-menu-row > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--gel-lemon);
+}
+.pi-menu-row.is-switch {
+  padding: 0;
+  background: none;
+}
+.pi-menu-row.is-switch > .ui-switch {
+  width: 100%;
+}
+.pi-menu-row strong {
+  display: block;
+  line-height: 1.4;
+}
+.pi-menu-row small {
+  display: block;
+  line-height: 1.4;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-peek-pad,
+  .pi-outcome-two > li,
+  .pi-outcome-crown {
+    animation: none;
+  }
+}

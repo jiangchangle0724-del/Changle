@@ -1,19 +1,21 @@
 // The home page: make a gathering without typing a word. Turn the table to what it's for, put
 // plates on the days (this weekend has them already), and send it to friends. The title can be
 // written over, and a title that names days ("下周六火锅") puts the plates there by itself. With the
-// phone in front (视频聊天), or for whoever comes from the world clock with its cities, it is a call
-// between places (engine/call.ts), and the line by the button says where everybody is.
+// phone in front (视频聊天) it is a call between places (engine/call.ts), and the line by the button says
+// where everybody is. Whoever comes from the world clock with its cities has said already what it is and
+// who is where: only the days are asked for.
 import { ChevronDown, ChevronRight, Globe, Pencil, Settings2 } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, callDays, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, dishOf, everyoneIn, homeCity, MAX_AHEAD, MAX_DAYS, pickOf, setDay, vancouverDay } from "../../engine";
+import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, callDays, capital, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, dishOf, everyLabel, everyoneIn, homeCity, MAX_AHEAD, MAX_DAYS, pickOf, setDay, turnBefore, turnOf, vancouverDay } from "../../engine";
 import type { Activity, Day, DayPick, EventState, Grain, Lang } from "../../engine";
 import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
 import { tap } from "../carry";
 import { t, type Key } from "../i18n";
 import { track } from "../track";
-import { CitySheet, placeNames } from "./Cities";
-import { Sheet, TopBar, useLang } from "./common";
+import { CallTable } from "./CallTable";
+import { awakeSaid, CitySheet, placeNames } from "./Cities";
+import { Keep, Sheet, TopBar, useLang } from "./common";
 import { Plate } from "./Plate";
 import { Wheel } from "./Wheel";
 
@@ -55,8 +57,8 @@ function fromClock(today: Day): { places: string[]; first: Day } | null {
 
 /**
  * The gatherings on this phone, and how the ones without a time yet stand now: whoever made one
- * sees from here that more have filled in, or that it can be set. And the ones just over: whoever was
- * there sees that the bill is in.
+ * sees from here that more have filled in, or that it can be set. And the ones just over, or that are
+ * every week: whoever was there sees that the bill is in, or that it is every week from now on.
  */
 function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Readonly<Record<string, EventState>> } {
   const [recent, setRecent] = useState(recents);
@@ -65,7 +67,7 @@ function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Re
     const look = () => {
       const list = recents();
       setRecent(list);
-      const open = list.filter((r) => (r.settled ? !r.bill && !r.places && r.settled <= today && r.settled >= addDays(today, -BILL_DAYS) : !r.days?.length || r.days[r.days.length - 1] >= today));
+      const open = list.filter((r) => (r.weekly ? !r.places : r.settled ? !r.bill && r.settled <= today && r.settled >= addDays(today, -BILL_DAYS) : !r.days?.length || r.days[r.days.length - 1] >= today));
       for (const { code } of open.slice(0, LOOK))
         api.get(code).then(
           ({ state }) => setNow((before) => ({ ...before, [code]: state })),
@@ -81,10 +83,21 @@ function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Re
   }, []);
   return { recent, now };
 }
+/** There is a bill on its ticket that this phone hasn't been shown. (Every week: this one's, or the last one's, for whoever is in it.) */
+function billNew(r: Recent, state: EventState | undefined): boolean {
+  const ledger = state?.ledger;
+  if (!ledger || ledger.at === r.bill) return false;
+  if (!state.weekly) return true;
+  const [n, now] = [ledger.n ?? 0, Date.now()];
+  return turnOf(state, now)?.n === n || (turnBefore(state, now)?.n === n && !!r.me && ledger.people.includes(r.me));
+}
 /** The line under one of them; `news`: something this phone hasn't seen yet, or the host's to do. */
 function standing(r: Recent, state: EventState | undefined, today: Day, lang: Lang): { text: string; news: boolean } {
-  const settled = state ? setDay(state) : r.settled;
-  if (settled && state?.ledger && state.ledger.at !== r.bill) return { text: t("recentBill"), news: true };
+  const settled = state ? setDay(state, Date.now()) : r.settled;
+  if (settled && billNew(r, state)) return { text: t("recentBill"), news: true };
+  // every week: there is always a next one
+  const weekly = state ? state.weekly : r.weekly;
+  if (settled && weekly) return { text: capital(everyLabel(settled, lang)), news: !r.weekly };
   if (settled && settled < today) return { text: t("settledPast"), news: false };
   if (settled) return { text: t("recentSet", { day: dateLabel(settled, lang) }), news: !r.settled };
   const n = state?.people.length ?? 0;
@@ -109,6 +122,8 @@ export function Home() {
   const [lastCall] = useState(() => cleanPlaces(recents().find((r) => r.mine && r.places)?.places));
   const where = said ?? (lastCall.length > 0 ? lastCall : null);
   const places = call !== "no" && where && where.length > 1 ? where : null;
+  // its cities came along: what it is isn't a question (unless they have all been taken off again)
+  const far = brought ? places : null;
   const picksFor = (places: readonly string[] | null): DayPick[] => {
     const usual = dayPicks(today);
     if (!places) return usual;
@@ -167,7 +182,7 @@ export function Home() {
     setActivity(next);
     setTyped(next === "own" ? "" : null);
     // the cities picked for the phone go with it, and are there when it comes round again
-    setCall(next === "call" || brought ? "hand" : "no");
+    setCall(next === "call" ? "hand" : "no");
   };
   const write = (words: string) => {
     setProblem(null);
@@ -265,6 +280,7 @@ export function Home() {
     }
   }
 
+  const chosen = picked.size > 0 ? [...picked].sort() : picks[0].days;
   // under where everybody is: what comes of it
   const own: Key = places ? "callOwn" : where ? "whereAway" : "whereWhy";
   // a phone going by under a turning hand doesn't move the button: it has to have come to stand
@@ -276,7 +292,7 @@ export function Home() {
   const asks = stands && call !== "no";
   const long = [...title].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1.1), 0);
   return (
-    <form class="page home" data-been={recent.length > 0 ? "" : undefined} onSubmit={send} noValidate>
+    <form class="page home" data-been={recent.length > 0 ? "" : undefined} data-far={far ? "" : undefined} onSubmit={send} noValidate>
       <TopBar title={t("brand")} back="/tools" backLabel={t("toHall")} hall />
       {recent.length > 0 && (
         <nav class="mine" aria-label={t("recentTitle")}>
@@ -299,8 +315,8 @@ export function Home() {
         </nav>
       )}
       <div class="home-turn" data-offer={offered && touched.current ? "" : undefined}>
-        <h1 class="home-ask">{t(brought ? "callAsk" : "homeAsk")}</h1>
-        <Wheel at={activity} onPick={onPick} lift={busy} />
+        <h1 class="home-ask">{t(far ? "callAsk" : "homeAsk")}</h1>
+        {far ? <CallTable activity={activity} lift={busy} /> : <Wheel at={activity} onPick={onPick} lift={busy} />}
         <div class="home-name">
           <label class="what" data-long={long > 30 ? "3" : long > 20 ? "2" : long > 13 ? "1" : undefined}>
             <span class="sr-only">{t("titleLabel")}</span>
@@ -328,6 +344,12 @@ export function Home() {
             <button type="button" class="chip home-offer" onClick={() => choose(named)}>
               {t("titleDaysPick")}
             </button>
+          )}
+          {/* (the hours the call will ask about, as the world clock had just said them) */}
+          {far && (
+            <p class="home-awake">
+              <Keep text={awakeSaid(far, chosen, lang)} />
+            </p>
           )}
         </div>
       </div>
@@ -412,7 +434,7 @@ export function Home() {
       {asking && (
         <CitySheet
           places={where ?? []}
-          days={picked.size > 0 ? [...picked].sort() : picks[0].days}
+          days={chosen}
           send={asking === "send"}
           onDone={(next) => {
             placed(next);

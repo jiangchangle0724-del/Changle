@@ -31,7 +31,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(KEEP)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) => Promise.all(SHELL.map(async (path) => {
+        const res = await fetch(path);
+        if (!res.ok) throw new TypeError(path);
+        await cache.put(path, bare(res));
+      })))
       .then(() => self.skipWaiting()),
   );
 });
@@ -88,6 +92,8 @@ async function oneMore() {
   const cache = await caches.open(WAITING);
   const counted = await cache.match("/tuan/waiting");
   const n = (counted ? Number(await counted.text()) || 0 : 0) + 1;
+  // (taken out first, as in waiting.ts)
+  await cache.delete("/tuan/waiting");
   await cache.put("/tuan/waiting", new Response(String(n)));
   await self.navigator.setAppBadge(n);
 }
@@ -134,6 +140,19 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
+// (asked by a page whether it can put away one that's never to be read from the disk again: src/client/has.ts saysItKeeps)
+self.addEventListener("message", (event) => {
+  if (event.data === "k" && event.ports[0]) event.ports[0].postMessage(true);
+});
+/** A page as it can be put away: one that says it's never the same twice (`Vary: *`, so the browser doesn't answer with it by itself) couldn't be. */
+function bare(res) {
+  if (!res.headers.get("vary")) return res;
+  const headers = new Headers(res.headers);
+  // (the body goes in as it came, unpacked: what said how it was sent doesn't hold for the copy)
+  for (const name of ["vary", "content-encoding", "content-length"]) headers.delete(name);
+  return new Response(res.body, { status: res.status, headers });
+}
+
 /** A file whose name changes with it: kept for good once fetched. */
 async function kept(request) {
   const cache = await caches.open(KEEP);
@@ -150,7 +169,7 @@ async function page(request) {
   try {
     const res = await fetch(request);
     if (res.ok && (res.headers.get("content-type") || "").includes("text/html")) {
-      await cache.put(request, res.clone());
+      await cache.put(request, bare(res.clone()));
       await trim(cache, PAGES_MAX, (key) => {
         const path = new URL(key.url).pathname;
         return !path.startsWith("/tuan/assets/") && !SHELL.includes(path);

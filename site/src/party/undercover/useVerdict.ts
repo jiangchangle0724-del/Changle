@@ -19,7 +19,8 @@ export function useVerdict(v: UndercoverView, engine: RefObject<StageEngine | nu
   const key = on ? `${v.round}:${v.said.length}:${v.out?.pid ?? "-"}` : null;
   const joined = useRef(on);
   const [counted, setCounted] = useState<string | null>(on ? key : null);
-  const counting = on && counted !== key;
+  // 快局: the votes are counted once, and then everyone they took goes under the lamp in turn
+  const counting = on && counted !== key && !(v.quick && (v.nth ?? 1) > 1);
 
   const votes = JSON.stringify(v.votes ?? {});
   const threads = useMemo(() => {

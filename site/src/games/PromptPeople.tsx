@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
+import { Tick } from "../lib/tick";
 import { fetchFaces, type Mood } from "../online/table/Guest";
 import { fingersLeft, PROMPTS_FLIP, type Fingers } from "../shared/prompts";
 import { prop } from "../ui/props";
@@ -51,6 +52,7 @@ export function PromptPeople({
   turned = people.length,
   glad = [],
   stage = [],
+  drawing = false,
   bagged,
   voters,
   photo,
@@ -85,6 +87,8 @@ export function PromptPeople({
   glad?: readonly string[];
   /** 全家版's little act: whoever is on stage */
   stage?: readonly string[];
+  /** 替罪羊: the light is going round, and it's on `star` */
+  drawing?: boolean;
   /** 谁干的: whoever has handed something in has a paper bag over their head till the reading begins */
   bagged?: readonly string[];
   /** online: a small round face, for whoever pointed at someone */
@@ -132,7 +136,7 @@ export function PromptPeople({
   const most = across(n) >= 5 || n > 6 ? 3 : 5;
   return (
     <div
-      className={`pd-people${calling ? " is-calling" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}${fingers ? " has-hands" : ""}`}
+      className={`pd-people${calling ? " is-calling" : ""}${drawing ? " is-drawing" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}${fingers ? " has-hands" : ""}`}
       style={{ "--across": across(n), "--across-short": acrossShort(n), "--short": faceShort(n) / size, "--face": `${size}px`, "--flip": `${PROMPTS_FLIP}ms` } as CSSProperties}
       role="group"
       aria-label={zh ? "谁" : "Who"}
@@ -140,6 +144,8 @@ export function PromptPeople({
       {people.map((p, i) => {
         const on = picked.includes(p.id);
         const sits = p.id === named;
+        // (online: nobody points at themself, so their own face steps back while there's pointing to do)
+        const self = !!onTap && p.id === me;
         // (online: their finger folds as their face turns over; before that it would give them away)
         const left = fingersLeft(fingers, lost, p.id) + (fingers && i >= turned && cups.includes(p.id) ? 1 : 0);
         const sips = drinks[p.id] ?? 0;
@@ -153,12 +159,12 @@ export function PromptPeople({
           <button
             key={p.id}
             type="button"
-            className={`pd-one${on ? " is-on" : ""}${sits ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${stage.includes(p.id) ? " is-star is-stage" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}${bag ? " is-bagged" : ""}`}
+            className={`pd-one${on ? " is-on" : ""}${sits || self ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${stage.includes(p.id) ? " is-star is-stage" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}${bag ? " is-bagged" : ""}`}
             style={{ "--i": i } as CSSProperties}
-            aria-pressed={onTap && !sits ? on : undefined}
-            aria-disabled={!onTap || sits || undefined}
+            aria-pressed={onTap && !sits && !self ? on : undefined}
+            aria-disabled={!onTap || sits || self || undefined}
             onClick={() => {
-              if (onTap && !sits) onTap(p.id);
+              if (onTap && !sits && !self) onTap(p.id);
             }}
           >
             <span className={`pd-one-face${own ? "" : " is-guest"}`} aria-hidden="true">
@@ -216,6 +222,7 @@ export function PromptPeople({
                 {from.length > most && <b className="tabular">+{from.length - most + 1}</b>}
               </span>
             )}
+            {onTap && !sits && !self && <Tick key="tick" />}
           </button>
         );
       })}

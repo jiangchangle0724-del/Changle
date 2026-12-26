@@ -5,23 +5,27 @@
 // is one of them (tilesOf): its lowest price, "起" where they differ.
 // On the shop's page it also goes into the cart, the same way in every shape: a round + on the
 // picture's corner, which opens into − how many + along the picture's foot (goods sold by weight, and
-// goods with options: the + opens their page, where the weight or the option is chosen).
+// goods with options: the + asks how much or which one in a sheet over the page, choose.tsx).
 import type { ComponentChildren } from "preact";
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
+import { maskOf } from "../../engine/days";
+import type { Color } from "../../engine/look";
 import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
-import { priceUnit, weighed } from "../../engine/types";
+import { fullName, priceUnit, weighed } from "../../engine/types";
+import { inPlace } from "../alike";
 import { photoUrl } from "../api";
 import { getLang, packPrice, said, soldWords, t, unitName } from "../i18n";
-import { IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { brandStyle, IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { daysOf } from "./Days";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
 import { SaleTag } from "./Sale";
 
-/** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
-export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
+/** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). The only one of its options here is a good by itself: there's nothing to choose. */
+export function tilesOf<T extends Pick<ShopGood, "name" | "variant" | "left">>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
   const tiles: { good: T; options: T[] | null }[] = [];
   const named = new Map<string, T[]>();
   for (const good of goods) {
@@ -34,12 +38,12 @@ export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string
     }
   }
   // (a good with options shows the first of them that can be had)
-  return tiles.map((tile) => (tile.options ? { good: tile.options.find((one) => one.left) ?? tile.good, options: tile.options } : tile));
+  return tiles.map(({ good, options }) => (options && options.length > 1 ? { good: options.find((one) => one.left) ?? good, options } : { good, options: null }));
 }
 
-/** A name with what was searched for marked, where it is in it (the longest of its words that is; `words` as typed, set in lower case). */
+/** A name with what was searched for marked, where it is in it (the longest of these words that is, as plainOf gives them: src/client/alike.ts). */
 function marked(name: string, words: string[]) {
-  const lower = name.toLowerCase();
+  const lower = inPlace(name);
   const word = [...words].sort((a, b) => b.length - a.length).find((one) => one && lower.includes(one));
   if (!word) return name;
   const at = lower.indexOf(word);
@@ -69,21 +73,32 @@ interface GoodProps {
   when?: string[];
   onMore?: (from: Element | null) => void;
   onLess?: () => void;
+  /** one with options, or by the pound: asked for in place (choose.tsx), by the button tapped; `choosing`: that's on its way */
+  onChoose?: (from: Element) => void;
+  choosing?: boolean;
   /** among the first a page shows (T61): asked for at once and first, not when the browser gets near */
   first?: boolean;
+  /** its shop's color, for one with no picture (else the site's) */
+  color?: Color;
+  /** a tile half the screen wide (全部商品, what a search found): its picture's medium copy, the small one is too soft there */
+  wide?: boolean;
+  /** a word beside its shop's name: 示例, 推广 (Top.tsx `asideOf`) */
+  aside?: string;
   /** 热门 15 (Top.tsx): what stands on its picture, what it's counted by, and what opening it does besides */
   badge?: ComponentChildren;
   mine?: string;
   onOpen?: () => void;
 }
 
-export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, when = [], first = false, badge, mine, onOpen }: GoodProps) {
+export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, onChoose, choosing = false, mark = [], note, noteBack = false, when = [], first = false, color, wide = false, aside, badge, mine, onOpen }: GoodProps) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
   const addUnit = onMore && !options && !weighed(good.unit) && good.unit !== "each" && good.least === MILLI ? t("addUnit", { unit: unitName(good.unit) }) : null;
   const canMore = Math.max(good.least, qty + good.step) <= good.most;
   const all = options ?? [good];
+  // (the only one of its options here says which it is)
+  const name = options ? good.name : fullName(good);
   const available = all.filter((one) => one.left);
   const left = available.length > 0;
   // Sold-out tiles keep their own price. A starting price and its unit come from one available option.
@@ -101,23 +116,23 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
   const rank = all.reduce((best, one) => (one.hot && (!best || one.hot < best) ? one.hot : best), 0);
   const about = as !== "tile" && good.detail ? lineIn(said(good.detail), getLang()) : "";
   return (
-    <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`} data-top={mine}>
+    <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`} data-top={mine} style={color && !photo ? brandStyle(color) : undefined}>
       <a class={left ? "good" : "good good-out"} href={details} onClick={onOpen}>
         {/* (a row without a picture is its words alone, as on a menu) */}
         {(photo || !row) && (
           <span class="good-pic">
-            {photo ? <img src={photoUrl(photo, as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
+            {photo ? <img src={photoUrl(photo, wide || as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
             {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
             {left && <SaleTag sale={lowest.sale} price={lowest.price} compareAt={lowest.compareAt} tile />}
             {badge}
           </span>
         )}
-        <span class="good-name">{mark.length ? marked(said(good.name), mark) : good.name}</span>
+        <span class="good-name">{mark.length ? marked(said(name), mark) : name}</span>
         {/* 套餐: what's in it, on one line (src/engine/meal.ts) */}
         {good.meal?.length ? (
           <span class="good-meal">
             <span class="meal-tag">{t("mealTag")}</span>
-            {mealSaid(good.meal)}
+            <span class="meal-said">{mealSaid(good.meal)}</span>
           </span>
         ) : null}
         <span class="good-price">
@@ -138,7 +153,16 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
         {rank > 0 && rank <= RANKED && left && <span class="good-rank">{t("hotRank", { n: rank })}</span>}
         {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
         {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}
-        {shop && <span class="good-shop">{shop}</span>}
+        {shop &&
+          (aside ? (
+            <span class="good-shop good-shop-said">
+              <span>{shop}</span> <span class="good-aside">{aside}</span>
+            </span>
+          ) : (
+            <span class="good-shop">{shop}</span>
+          ))}
+        {/* (哪几天有, T155: where every option of it is had on the same days) */}
+        {good.days && all.every((one) => maskOf(one.days) === maskOf(good.days)) && <span class="hint good-when">{daysOf(good)}</span>}
         {when.map((line) => (
           <span key={line} class="hint good-when">
             {line}
@@ -149,15 +173,15 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
       {onMore && onLess && left && good.most >= good.least && (
         <div class="good-buy">
           {options || weighed(good.unit) ? (
-            <a class={qty ? "add add-has" : "add"} href={details} aria-label={t(options ? "optsLabel" : "choose", { name: good.name })}>
+            <button type="button" class={qty ? "add add-has" : "add"} aria-haspopup="dialog" aria-busy={choosing || undefined} aria-label={t(options ? "optsLabel" : "choose", { name })} onClick={(event) => onChoose?.(event.currentTarget)}>
               {qty ? qtyText(good.unit, qty) : <IconPlus />}
-            </a>
+            </button>
           ) : qty ? (
             // (the number alone: the picture is narrow, and its price says what it's counted in)
             <Stepper
               text={qtyText(good.unit, qty)}
-              lessLabel={t("less", { name: good.name })}
-              moreLabel={t("more", { name: good.name })}
+              lessLabel={t("less", { name })}
+              moreLabel={t("more", { name })}
               onLess={() => {
                 onLess();
                 tick();
@@ -173,7 +197,7 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
             <button
               type="button"
               class="add"
-              aria-label={addUnit ? `${addUnit} ${said(good.name)}` : t("add", { name: good.name })}
+              aria-label={addUnit ? `${addUnit} ${said(name)}` : t("add", { name })}
               onClick={(event) => {
                 onMore(event.currentTarget);
                 tick();

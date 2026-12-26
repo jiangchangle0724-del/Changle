@@ -4,6 +4,7 @@ import { clearSide, focusOf, type Frame } from "../src/client/ui/replay";
 import type { AvatarView } from "../src/room/protocol";
 
 const body = (x: number, y: number, p: AvatarView["p"] = "walk"): AvatarView => ({ x, y, f: 0, vx: 0, vy: 0, p });
+const dizzy = (x: number, y: number): AvatarView => ({ ...body(x, y, "stunned"), z: 1 });
 
 test("the replay comes down to the blow: halfway between the one who threw it and the one it knocked down", () => {
   // three bodies: a passer-by far off, the puncher at (40, 28), the one hit at (46, 28)
@@ -24,10 +25,21 @@ test("a punch a trickster drew stuns them both: whoever had a fist out threw it"
   const frames: Frame[] = [
     { at: 0, avatars: [body(40, 28), body(46, 28)] },
     { at: 650, avatars: [body(40, 28, "windup"), body(46, 28)] },
-    { at: 800, avatars: [body(39, 28, "stunned"), body(47, 28, "stunned")] }
+    { at: 800, avatars: [dizzy(39, 28), body(47, 28, "stunned")] }
   ];
   const { hit, by } = focusOf(frames, 800);
   assert.deepEqual({ hit, by }, { hit: 1, by: 0 });
+});
+
+test("somebody hit while they stood dizzy from a wrong punch is the one knocked down, not one stunned all along", () => {
+  const frames: Frame[] = [
+    { at: 0, avatars: [body(40, 28, "punch"), body(34, 28), body(45, 28, "stunned")] },
+    { at: 450, avatars: [dizzy(39, 28), body(34, 28), body(47, 28, "stunned")] },
+    { at: 700, avatars: [dizzy(39, 28), body(34, 28, "punch"), body(47, 28, "stunned")] },
+    { at: 800, avatars: [body(40, 28, "stunned"), body(34, 28, "punch"), body(47, 28, "stunned")] }
+  ];
+  const { hit, by } = focusOf(frames, 800);
+  assert.deepEqual({ hit, by }, { hit: 0, by: 1 });
 });
 
 test("the replay looks from the blow's clearest side", () => {

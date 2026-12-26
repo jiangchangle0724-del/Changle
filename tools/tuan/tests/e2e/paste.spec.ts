@@ -4,29 +4,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { as, fits, offerOf, phone, putAway, shopOnly, start } from "./help.ts";
+import { as, fits, offerOf, phone, pictures, putAway, shopOnly, start } from "./help.ts";
 
 test.afterEach(putAway);
 const merchant = { session: SESSION.leader };
 const headers = as(SESSION.leader);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
-/** Pictures that differ, as a phone's album has them: small squares, each of its own color. */
-const pictures = (n: number) =>
-  Array.from({ length: n }, (_, at) => {
-    const side = 16;
-    const dots = Buffer.alloc(side * side * 3, Buffer.from([40 + at * 70, 200 - at * 60, 120]));
-    const head = Buffer.alloc(54);
-    head.write("BM");
-    head.writeUInt32LE(54 + dots.length, 2);
-    head.writeUInt32LE(54, 10);
-    head.writeUInt32LE(40, 14);
-    head.writeInt32LE(side, 18);
-    head.writeInt32LE(side, 22);
-    head.writeUInt16LE(1, 26);
-    head.writeUInt16LE(24, 28);
-    return { name: `${at}.bmp`, mimeType: "image/bmp", buffer: Buffer.concat([head, dots]) };
-  });
 const LIST = `【周末小厨房】周六自取🥟
 1️⃣ 手工猪肉白菜水饺（50个/袋）$22
 2️⃣ 梅菜扣肉 $18/份
@@ -89,6 +73,31 @@ test("a new shop's whole shelf from one paste: looked over, its photos picked at
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText("加好了 3 样，时间地点也填了，再看一眼就能保存")).toBeVisible();
   await expect(page.locator(".mine li")).toHaveText([/手工猪肉白菜水饺\$23\.50/, /红烧狮子头\$16\.00/, /巴斯克芝士蛋糕 · 6寸\$36\.00/, /巴斯克芝士蛋糕 · 8寸\$48\.00/]);
+});
+
+// (T160) most home kitchens have their menu as a picture: the phone takes the words off it, names in one column, prices in the other
+test("a menu that's a picture: how its words get here, two columns matched up, and nothing put on the wrong name", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { ...merchant, viewport: { width: 320, height: 640 } });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("菜单是张图片？").click();
+  await expect(sheet.getByText("选「提取文字」", { exact: false })).toBeVisible();
+  await expect(sheet.getByText("点「全选」", { exact: false })).toBeVisible();
+  await fits(page, "how a picture's words get here");
+  // a price short: which one can't be told, so none is used
+  await field(page, "paste").fill("红烧肉\n糖醋排骨\n清蒸鲈鱼\n$18\n$16");
+  await expect(sheet.getByRole("status")).toHaveText(/^3 行名字、2 个价钱，对不上/);
+  await expect(button(page, "先把接龙贴进来")).toBeDisabled();
+  await fits(page, "names and prices that don't match up");
+  await field(page, "paste").fill("周末菜单\n红烧肉\n糖醋排骨\n清蒸鲈鱼\n$18\n$16\n$28");
+  await expect(sheet.getByRole("status")).toHaveText("认出 3 样");
+  await button(page, "看看这 3 样").click();
+  for (const [at, [name, price]] of [["红烧肉", "18"], ["糖醋排骨", "16"], ["清蒸鲈鱼", "28"]].entries()) {
+    await expect(field(page, `paste-name-${at}`)).toHaveValue(name);
+    await expect(field(page, `paste-price-${at}-0`)).toHaveValue(price);
+  }
 });
 
 test("the sheet closed by a slip is as it was when it's opened again", async ({ browser, request }) => {
@@ -205,6 +214,11 @@ test("先试试: on the 开店 page a pasted list is a shop to look at, before a
   await expect(made.locator(".try-good").nth(2)).toContainText("红烧狮子头$16 / 份 · 4 个$20");
   await expect(made.locator(".try-good").nth(3)).toContainText("$36 起");
   await fits(page, "the shop it would make");
+  // (T163: kinds at one price are at that price, and not from it)
+  await field(page, "try").fill("凉皮 $9（微辣/特辣）\n奶茶：原味 $5，芋泥 $6");
+  await expect(made.locator(".try-price")).toHaveText(["$9 / 份", "$5 起"]);
+  await field(page, "try").fill(LIST);
+  await expect(made.locator(".try-good")).toHaveCount(4);
   await page.locator(".try-made .btn-primary").click();
   await expect(page).toHaveURL(/\/my\/apply/);
   // …the shop is open: its first group buy starts with the list, once by itself

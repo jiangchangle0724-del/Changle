@@ -242,13 +242,18 @@ export async function wordsOn(db: D1Database, answer: unknown): Promise<Record<s
   return best.size ? Object.fromEntries([...best].map(([src, { said }]) => [src, said])) : null;
 }
 
+/** What a shop's goods are called in the other language, for its own search (T127): their names, options and parts of the list (a set's line or a pack, where that's what a name was first). */
+export async function goodWords(db: D1Database, shopId: string): Promise<Map<string, string>> {
+  const { results } = await db.prepare("SELECT src, said FROM words WHERE shop_id = ? AND kind IN ('good', 'option', 'section', 'set', 'pack') AND said != ''").bind(shopId).all<{ src: string; said: string }>();
+  return new Map(results.map(({ src, said }) => [src, said]));
+}
+
 // ---------- the shop's own list of them ----------
 
 /** What a shop wrote and what's shown in its place, for the shop to read through. */
 export async function shopWords(db: D1Database, shopId: string, now: number): Promise<ShopWord[]> {
-  const shop = await textsOf(db, shopId, now);
+  const [shop, { results }] = await Promise.all([textsOf(db, shopId, now), db.prepare("SELECT src, said, own FROM words WHERE shop_id = ?").bind(shopId).all<{ src: string; said: string; own: number }>()]);
   if (!shop) return [];
-  const { results } = await db.prepare("SELECT src, said, own FROM words WHERE shop_id = ?").bind(shopId).all<{ src: string; said: string; own: number }>();
   const had = new Map(results.map((row) => [row.src, row]));
   // (what buyers wrote isn't the shop's to put into other words)
   return toSay(shop.texts.filter((one) => one.kind !== "review" && one.kind !== "question")).map(({ kind, text: src }) => {

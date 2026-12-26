@@ -2,6 +2,7 @@
 // phone shows (the lobby either way up; a round sideways: turned.spec.ts has the upright phones), a first
 // round's tips, and an iPhone's ways to full screen (hide Safari's toolbar, or the Home Screen).
 import { expect, type Page } from "@playwright/test";
+import type { RoomView } from "../../src/room/protocol";
 import { bigTargets, newRoom, noErrors, noSideScroll, phone, shot, test, until } from "./helpers";
 
 /** A sheet listens for Escape once it has taken the focus (it, or something in it): a key pressed before that is lost. */
@@ -35,6 +36,51 @@ test("practice: pick what to play and a place, then one phone against three comp
   await expect(me.locator(".order")).toContainText("渡轮鸣笛了");
   // (nobody touched the stick: standing still is keeping in step)
   await expect(me.locator(".order.is-good")).toHaveText("跟上了", { timeout: 8_000 });
+  noErrors(me);
+});
+
+test("a wrong punch: dizzy where you stand, the seconds till the next one on the button, and none thrown before", async ({ browser }) => {
+  const me = await phone(browser, "Steve");
+  await me.goto("/hide/practice?arena=plaza&flat=1");
+  await until(me, (v) => v.phase === "playing" && !!v.game?.me && v.game.readyMs <= 0, 20_000);
+  const own = () => me.evaluate(() => {
+    const game = (window as unknown as { __hide: RoomView }).__hide.game!;
+    const body = game.avatars.find((avatar) => avatar.me)!;
+    const near = game.avatars.filter((avatar) => !avatar.me && !avatar.o && avatar.p !== "stunned").sort((a, b) => Math.hypot(a.x - body.x, a.y - body.y) - Math.hypot(b.x - body.x, b.y - body.y))[0];
+    return { x: near.x - body.x, y: near.y - body.y, f: body.f, p: body.p, dizzy: !!body.z, wait: game.me!.punchReadyAt - (game.endsAt - game.remainingMs) };
+  });
+  // up to whoever is nearest, and a punch, till it's a passer-by (most of them are)
+  const held = new Set<string>();
+  const push = async (keys: string[]) => {
+    for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+      if (keys.includes(key) === held.has(key)) continue;
+      if (held.delete(key)) await me.keyboard.up(key);
+      else held.add(key), await me.keyboard.down(key);
+    }
+  };
+  await expect.poll(async () => {
+    const { x, y, f, dizzy, wait } = await own();
+    if (dizzy) return true;
+    const way = Math.atan2(y, x);
+    await push([Math.cos(way) > 0.38 ? "ArrowRight" : Math.cos(way) < -0.38 ? "ArrowLeft" : "", Math.sin(way) > 0.38 ? "ArrowDown" : Math.sin(way) < -0.38 ? "ArrowUp" : ""]);
+    if (Math.hypot(x, y) < 7 && Math.cos(way - f) > 0.9 && wait <= 0) await me.keyboard.press("Space");
+    return false;
+  }, { timeout: 45_000, intervals: [40] }).toBe(true);
+  await push([]);
+  await expect(me.locator(".play-notice", { hasText: "打错人了！4 秒不能出拳" })).toBeVisible();
+  const punch = me.locator(".move-punch");
+  await expect(punch).toHaveAttribute("aria-disabled", "true");
+  await expect(punch.locator(".move-sore")).toHaveText(/^[34]$/);
+  await shot(me, "phone-wrong-punch");
+  // pressed all the while: nothing, till it's ready
+  const seen: string[] = [];
+  for (let wait = (await own()).wait; wait > 400; { wait } = await own()) {
+    await punch.tap({ force: true });
+    seen.push((await own()).p);
+  }
+  expect(seen.filter((pose) => pose === "windup" || pose === "punch")).toEqual([]);
+  await expect(punch.locator(".move-sore")).toHaveCount(0, { timeout: 3_000 });
+  await expect(punch).toHaveAttribute("aria-disabled", "false");
   noErrors(me);
 });
 
@@ -219,7 +265,8 @@ test("in a round on an iPhone, while Safari's bars take part of the screen, a li
   await steve.goto("/hide/practice?arena=plaza&flat=1");
   await until(steve, (v) => v.phase === "playing" && !!v.game?.me);
   const hint = steve.locator(".bars-hint");
-  await expect(hint).toContainText("隐藏工具栏");
+  // (its Safari is iOS 18's: a box over two lines, and Hide Toolbar behind the menu's ···)
+  await expect(hint).toContainText("再点 ···，选「隐藏工具栏」");
   await expect(hint.locator(".icon")).toHaveCount(2);
   await bigTargets(steve);
   await noSideScroll(steve);
@@ -245,6 +292,25 @@ test("in a round on an iPhone, while Safari's bars take part of the screen, a li
   await full.waitForTimeout(800);
   await expect(full.locator(".bars-hint")).toHaveCount(0);
   noErrors(steve, full);
+});
+
+test("in someone's first round the tips are said first, then the line about Safari's bars: never one on the other", async ({ browser }) => {
+  const steve = await phone(browser, "Steve", "zh", { iphone: true, first: true, size: { width: 852, height: 283 }, screen: { width: 393, height: 852 } });
+  await steve.goto("/hide/practice?arena=plaza&flat=1");
+  await until(steve, (v) => v.phase === "playing" && !!v.game?.me && v.game.readyMs <= 0);
+  await expect(steve.locator(".tip")).toBeVisible();
+  const both = () => steve.evaluate(() => [!!document.querySelector(".tip"), !!document.querySelector(".bars-hint")]);
+  const seen: string[] = [];
+  // (nobody pushes the stick, so each tip stays its time)
+  for (const end = Date.now() + 40_000; Date.now() < end && !seen.includes("line"); await steve.waitForTimeout(150)) {
+    const [tip, line] = await both();
+    expect(tip && line, "one thing said at a time").toBe(false);
+    if (tip) seen.push("tip");
+    if (line) seen.push("line");
+  }
+  expect(seen[0]).toBe("tip");
+  expect(seen.at(-1)).toBe("line");
+  noErrors(steve);
 });
 
 test("in WeChat, no button that would do nothing: the link goes by its own menu, the result's picture by a long press", async ({ browser, request }) => {

@@ -1,7 +1,8 @@
 /**
  * 已转, opened: who paid whom, how much, and when it was marked; and taking that back, for one marked by mistake
  * (Steve, 2026-12-22: it could only be done from the foot of 结清). From its row in 账目 or in 结清, and from its
- * amount in 结清's picture. Taken back, a toast says so, with the way to have it as it was.
+ * amount in 结清's picture. Taken back, a toast says so, with the way to have it as it was. One that came to this phone's
+ * owner says what became of its thank-you, or sends one (Mails.tsx, Thanked).
  */
 import { CornerUpLeft, Undo2 } from "lucide-react";
 import { useRef } from "react";
@@ -15,7 +16,9 @@ import { endsOf } from "./carrying";
 import type { Ledger, Transfer } from "./core";
 import { money } from "./format";
 import { whenText } from "./history";
-import { aroundLine, paysLine, transferLine } from "./lines";
+import { aroundLine, partOf, paysLine, transferLine } from "./lines";
+import { thankedFor } from "./mailbook";
+import { Thanked } from "./Mails";
 import { FromTo } from "./parts";
 import { record } from "./syncing";
 import { say } from "./words";
@@ -28,8 +31,9 @@ export function useTakeBack(ledger: Ledger | undefined, lang: Lang) {
     if (!ledger) return;
     const t = ledger.entries.find((e) => e.id === id);
     if (t?.kind === "transfer" && t.moved) return back(t);
+    const mail = thankedFor(ledger.id, id);
     if (!record(ledger.id, { do: "out", entry: id, at: Date.now() })) return toast(say(lang, "notSaved"), { tone: "warning" });
-    toast(say(lang, "paidUndone"), { action: { label: say(lang, "paidAfterAll"), onClick: () => record(ledger.id, { do: "back", entry: id }) } });
+    toast(say(lang, mail === "off" ? "paidUndoneNoMail" : mail === "sent" ? "paidUndoneMailed" : "paidUndone"), { action: { label: say(lang, "paidAfterAll"), onClick: () => record(ledger.id, { do: "back", entry: id }) } });
   };
 }
 
@@ -42,6 +46,7 @@ export function PaidSheet({ ledger, id, me, lang, mayChange, onClose }: { ledger
   const t = last.current;
   const around = t && !t.moved && aroundLine(ledger, t, me, lang);
   const both = !!t?.moved && typeof endsOf(t, ledger) !== "string";
+  const whole = partOf(ledger, t?.id);
   return (
     <Sheet
       open={!!found}
@@ -81,7 +86,9 @@ export function PaidSheet({ ledger, id, me, lang, mayChange, onClose }: { ledger
           ) : (
             <>
               <p className="split-note">{say(lang, "paidWhen", { when: whenText(t.at, Date.now(), lang) })}</p>
+              {whole && <p className="split-note">{say(lang, "paidPartBody", { name: whole })}</p>}
               {around && <p className="split-note">{around}</p>}
+              {t.to === me && <Thanked key={t.id} ledger={ledger} t={t} lang={lang} />}
               {mayChange && <p className="split-note">{say(lang, "paidWrong")}</p>}
             </>
           )}

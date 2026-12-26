@@ -1,10 +1,11 @@
 import type { T } from "../../i18n";
-import { ACT, ALOUD, AS, BY, DUEL, DUEL_LINE, DUEL_STYLE, FROM_LEFT, MOTTO, PAPER, PHOTO_BY, REVIEW, SCAN, STAMP, STARS, STORY, TWIST, VOTES } from "../../data/dramaPaper";
+import { ACT, ALOUD, AS, BY, DUEL, DUEL_LINE, DUEL_STYLE, FROM_LEFT, MOTTO, PAPER, PHOTO_BY, REVIEW, SCAN, STAMP, STARS, STORY, TIMES, TWIST, VOTES } from "../../data/dramaPaper";
+import { ngSide, ngTime } from "../../data/dramaNg";
 import { GAME_BY_ID } from "../../games/registry";
-import type { DramaView } from "../../shared/protocol";
+import type { DramaNgEnd, DramaView } from "../../shared/protocol";
 import type { FrontPage } from "./frontPage";
 import type { BigPage } from "./pagePicture";
-import { art, dressOf, setsOf, stageOf, type Actor, type Set } from "./parts";
+import { art, billed, dressOf, setsOf, stageOf, type Actor, type Set } from "./parts";
 import { colorOfSeat } from "./Puppet";
 import { lookFor, puppetSvg, type Mood } from "./puppetArt";
 
@@ -29,6 +30,8 @@ export type Told = {
   /** who the table pointed at */
   counts?: Record<string, number>;
   stars: Record<string, number>;
+  /** 不 NG 挑战: every team's time */
+  ng?: DramaNgEnd;
 };
 
 type Act = NonNullable<DramaView["acts"]>[number];
@@ -45,6 +48,7 @@ export const toldOf = (v: DramaView): Told => ({
   // (a monologue's votes are for secrets, not people)
   counts: v.mode === "show" && !v.options ? v.result?.counts : undefined,
   stars: v.result?.stars ?? {},
+  ng: v.result?.ng,
 });
 
 export function toldOfAct(a: Act, i: number): Told {
@@ -60,6 +64,7 @@ export function toldOfAct(a: Act, i: number): Told {
     show: a.show,
     counts: a.mode === "show" && a.cast.length > 1 ? a.counts : undefined,
     stars: a.stars,
+    ng: a.ng,
   };
 }
 
@@ -105,6 +110,7 @@ export function bigPage(v: Told, page: FrontPage, actors: Actor[], lang: "zh" | 
   const acting = actors.length > 1 ? ranked(v.stars, 1) : "";
   if (votes) notes.push(say(VOTES, { x: votes }));
   if (acting) notes.push(say(STARS, { x: acting }));
+  if (v.ng) notes.push(say(TIMES, { x: v.ng.rows.map((r) => `${tx(ngSide(r.team).name)} ${r.out ? (zh ? "没拍完" : "didn't finish") : ngTime(r.ms, zh)}`).join(and) }));
   const story =
     v.mode === "pk"
       ? { title: tx(DUEL), text: `${say(DUEL_LINE, { x: tx(v.title) })}${zh ? "" : " "}${actors.map((a) => say(DUEL_STYLE, { n: a.name, x: tx(a.role) })).join(and)}${zh ? "。" : "."}` }
@@ -129,7 +135,7 @@ export function bigPage(v: Told, page: FrontPage, actors: Actor[], lang: "zh" | 
     caption: `${tx(page.caption)}${zh ? "。" : "."}${names}`,
     credit: tx(PHOTO_BY),
     review: { label: tx(REVIEW), quote: tx(page.quote), critic: say(BY, { x: tx(page.critic) }), stars: page.stars },
-    story: { label: tx(STORY), title: zh && v.mode !== "pk" ? `《${story.title}》` : story.title, text: story.text, more: "more" in story ? story.more : undefined, notes },
+    story: { label: tx(STORY), title: zh && v.mode !== "pk" ? billed({ zh: story.title, en: story.title }, zh) : story.title, text: story.text, more: "more" in story ? story.more : undefined, notes },
     ad: { label: adLabel, text: ad.charAt(0).toUpperCase() + ad.slice(1) },
     scan: tx(SCAN),
     url: `${window.location.origin}/g/${game.slug}?from=poster`,

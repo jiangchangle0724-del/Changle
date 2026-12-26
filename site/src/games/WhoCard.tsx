@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 import type { Cat } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
+import { afterTap, Tick } from "../lib/tick";
 import type { Mood } from "../online/table/Guest";
 import { whoAwards, type WhoTally } from "../shared/whodid";
 import { leadOf, Line, sayOf, Stock } from "./PromptCard";
+import { PromptSay } from "./PromptSay";
 import "./WhoCard.css";
 
 /*
@@ -78,7 +80,11 @@ export function WhoCover({ lang, how, title, bag = "on", figure, family = false,
             {name[zh ? "en" : "zh"]}
           </p>
         )}
-        {how && <p className="pd-how">{how}</p>}
+        {how && (
+          <p className="pd-how">
+            <PromptSay lang={lang}>{how}</PromptSay>
+          </p>
+        )}
       </div>
     </Stock>
   );
@@ -134,8 +140,9 @@ export function ClosedCard({ lang, of, people, tally, cold, stand, onOwn, toySty
                 <b>{zh ? "悬案" : "Open"}</b>
                 <span>{c[lang]}</span>
                 {c.mine && onOwn && (
-                  <button type="button" onClick={() => onOwn(c.id)}>
+                  <button type="button" onClick={() => afterTap(() => onOwn(c.id))}>
                     {zh ? "认了" : "It was me"}
+                    <Tick />
                   </button>
                 )}
               </li>

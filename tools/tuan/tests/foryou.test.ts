@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, FOR_YOU_AFTER, forYouOrder, homeRow, NEW_FOR, whyOf, type Candidate, type Remembered } from "../src/engine/foryou";
+import { baseName, FOR_YOU_AFTER, forYouOrder, homeRow, NEW_FOR, onceAShop, whyOf, type Candidate, type Remembered } from "../src/engine/foryou";
 
 const NOW = Date.UTC(2026, 11, 4, 20);
 const DAY = 24 * 3_600_000;
@@ -60,6 +60,20 @@ describe("为你推荐", () => {
     expect(ids(homeRow([], picks, goods, demo, new Set(["b:1", "group:9"])))).toEqual(["b2", "b2b", "s1", "f1", "g1", "f2"]);
     expect(ids(homeRow([], [], goods, demo, none, 3))).toEqual(["b1", "s1", "b2", "b2b"]);
     expect(homeRow([], [], [], demo, none)).toEqual([]);
+  });
+
+  it("searching: a good in its shop's own list and in a group buy of its is found once, as its own; the group buy's too where it costs less, comes in another size, or the shop's own is gone", () => {
+    const at = (offerId: string, id: string, name: string, price: number, more: { left?: boolean; pack?: string; slug?: string } = {}) => ({ offerId, id, name, price, unit: "个", store: offerId === "own", left: more.left ?? true, ...(more.pack ? { pack: more.pack } : {}), shop: { slug: more.slug ?? "cloud" } });
+    const ids = (goods: { offerId: string; id: string }[]) => onceAShop(goods as ReturnType<typeof at>[]).map((one) => one.offerId + one.id);
+    expect(ids([at("fri", "1", "麻薯包", 400), at("own", "1", "麻薯包", 400)])).toEqual(["own1"]);
+    expect(ids([at("fri", "1", "麻薯包", 350), at("own", "1", "麻薯包", 400)])).toEqual(["fri1", "own1"]);
+    expect(ids([at("fri", "1", "麻薯包", 350, { left: false }), at("own", "1", "麻薯包", 400)])).toEqual(["own1"]);
+    expect(ids([at("fri", "1", "麻薯包", 400), at("own", "1", "麻薯包", 400, { left: false })])).toEqual(["fri1", "own1"]);
+    expect(ids([at("fri", "1", "麻薯包", 2000, { pack: "6 个装" }), at("own", "1", "麻薯包", 400)])).toEqual(["fri1", "own1"]);
+    // (another shop's of the same name is another good; two group buys go by their own days)
+    expect(ids([at("fri", "1", "麻薯包", 400, { slug: "granny" }), at("own", "1", "麻薯包", 400), at("sat", "1", "蛋挞", 300), at("fri", "2", "蛋挞", 300)])).toEqual(["fri1", "own1", "sat1", "fri2"]);
+    // a good's options are one tile: one of them cheaper in the group buy, and they're all told there
+    expect(ids([at("fri", "s", "吐司", 800), at("fri", "l", "吐司", 1500), at("own", "s", "吐司", 900), at("own", "l", "吐司", 1500)])).toEqual(["fris", "fril", "owns", "ownl"]);
   });
 
   it("at its front, in the order given, the best sellers and what merchants put there (推上首页): on sale or not, each once, and some of the phone's own after them however many they are", () => {

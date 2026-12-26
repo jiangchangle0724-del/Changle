@@ -1,7 +1,7 @@
 // The sheets about answers: who can make one time, how a sentence reads as times, what another
 // gathering can lend, and the card that follows the mouse on a computer.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { applyReading, atTime, dateLabel, heardLine, parseSlot, readSentence, reason, weekdayLabel } from "../../engine";
+import { applyReading, atTime, counted, dateLabel, heardLine, parseSlot, readSentence, reason, turnout, weekdayLabel } from "../../engine";
 import type { Answer, Answers, Person, Reader, SentenceContext, SlotKey, Span, Tally, Times, Weather } from "../../engine";
 import { api, ApiFail, forget, type Recent } from "../api";
 import { t } from "../i18n";
@@ -13,37 +13,47 @@ import { TimeSheet } from "./Times";
 import type { View } from "./view";
 import { WeatherLine } from "./Weather";
 
-/** People as chips, each with the part of the time they gave when it isn't all of it. */
-function Names({ ids, view, slot }: { ids: readonly string[]; view: View; slot: SlotKey }) {
+/** People as chips, each with the part of the time they gave when it isn't all of it. `onPerson`: a tap on one is about them. */
+function Names({ ids, view, slot, onPerson }: { ids: readonly string[]; view: View; slot: SlotKey; onPerson?: (id: string) => void }) {
   useLang();
   return (
     <ul class="names">
       {ids.map((id) => {
         const p = view.people.find((x) => x.id === id);
         const given = p?.times?.[slot];
+        const one = p && (
+          <>
+            <Face name={p.name || t("youShort")} tone={view.tones.get(id) ?? 0} size={28} />
+            {p.name || t("youShort")}
+            {p.must && <IconStar />}
+            {given && <small class="nowrap">{view.say.span(parseSlot(slot)!.day, [given[0], given[1]])}</small>}
+          </>
+        );
         return (
-          p && (
-            <li key={id}>
-              <Face name={p.name || t("youShort")} tone={view.tones.get(id) ?? 0} size={28} />
-              {p.name || t("youShort")}
-              {p.must && <IconStar />}
-              {given && <small class="nowrap">{view.say.span(parseSlot(slot)!.day, [given[0], given[1]])}</small>}
+          p &&
+          (onPerson ? (
+            <li key={id} class="name-btn">
+              <button type="button" onClick={() => onPerson(id)}>
+                {one}
+              </button>
             </li>
-          )
+          ) : (
+            <li key={id}>{one}</li>
+          ))
         );
       })}
     </ul>
   );
 }
 
-/** One answer out of the three there are. */
-export function AnswerSeg({ answer, label, onAnswer }: { answer: Answer | undefined; label: string; onAnswer: (answer: Answer | undefined) => void }) {
+/** One answer out of the three there are; `weekly`: to every week from now on. */
+export function AnswerSeg({ answer, label, weekly = false, onAnswer }: { answer: Answer | undefined; label: string; weekly?: boolean; onAnswer: (answer: Answer | undefined) => void }) {
   useLang();
   return (
     <div class="seg" role="group" aria-label={label}>
       {([2, 1, undefined] as const).map((one) => (
         <button key={String(one)} type="button" aria-pressed={answer === one} onClick={() => onAnswer(one)}>
-          {t(one === 2 ? "legendFree" : one === 1 ? "legendMaybe" : "legendNo")}
+          {t(one === 2 ? (weekly ? "comeWeekly" : "legendFree") : one === 1 ? "legendMaybe" : weekly ? "weekNo" : "legendNo")}
         </button>
       ))}
     </div>
@@ -53,19 +63,25 @@ export function AnswerSeg({ answer, label, onAnswer }: { answer: Answer | undefi
 /**
  * One time: the table as it would be then, and everyone by name. The host can set it from here.
  * `mine`: my own answer to it, which can be changed here too, once I have a row and while the time is ahead.
+ * The time that was set, where it is every week, is the one the ticket is for: who comes to that one. What I
+ * change is every week, and the host (`onPerson`) can say of somebody that they can't make this one.
  */
-export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: { slot: SlotKey; view: View; host: boolean; weather: Weather | null; mine?: { answer: Answer | undefined; onAnswer: (answer: Answer | undefined) => void }; onPick: () => void; onClose: () => void }) {
+export function SlotSheet({ slot, view, host, weather, mine, onPick, onPerson, onClose }: { slot: SlotKey; view: View; host: boolean; weather: Weather | null; mine?: { answer: Answer | undefined; onAnswer: (answer: Answer | undefined) => void }; onPick: () => void; onPerson?: (id: string) => void; onClose: () => void }) {
   const lang = useLang();
   const { say } = view;
-  const x = view.tallyOf(slot);
   const settled = slot === view.settledSlot;
+  const weekly = settled && !!view.state.weekly;
+  const x = weekly ? view.settledTally! : view.tallyOf(slot);
+  const { day, part, from, to } = weekly ? view.set! : { day: x.day, part: x.part, from: undefined, to: undefined };
   const guests = view.guestsAt(x);
-  const label = `${say.full(x.day, x.part)}: ${reason(x, view.people, lang)}`;
-  const elsewhere = say.call ? say.elsewhere(x.day, x.part) : [];
+  const who = (weekly ? turnout : reason)(x, view.people, lang);
+  const label = `${say.full(day, part)}: ${who}`;
+  const elsewhere = say.call ? say.elsewhere(day, part, from, to) : [];
+  const about = weekly && !view.begun ? onPerson : undefined;
   return (
     <Sheet
-      title={say.short(x.day, x.part)}
-      sub={say.under(x.day, x.part)}
+      title={say.short(day, part, from, to)}
+      sub={say.under(day, part, from, to)}
       onClose={onClose}
       footer={
         host && !settled && !view.over(x.day, x.part) && x.yes.length + x.maybe.length > 0 ? (
@@ -77,15 +93,15 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
     >
       <WeatherLine as="p" weather={weather} />
       {elsewhere.length > 0 && <PlaceTimes at={elsewhere} />}
-      {x.out && <p class="note">{x.out === "must" ? t("outMust") : t("outFew", { n: view.state.minPeople })}</p>}
+      {x.out && !weekly && <p class="note">{x.out === "must" ? t("outMust") : t("outFew", { n: view.state.minPeople })}</p>}
       <RoundTable class="table-small" guests={guests} mine={view.mine} exact={view.known} activity={view.activity} label={label} />
       {mine && (
         <div class="slot-mine">
-          <b aria-hidden="true">{t("slotMine")}</b>
-          <AnswerSeg answer={mine.answer} label={t("slotMine")} onAnswer={mine.onAnswer} />
+          <b aria-hidden="true">{t(weekly ? "weekMine" : "slotMine")}</b>
+          <AnswerSeg answer={mine.answer} label={t(weekly ? "weekMine" : "slotMine")} weekly={weekly} onAnswer={mine.onAnswer} />
         </div>
       )}
-      {x.meet && (
+      {x.meet && !weekly && (
         <p class="slot-meet">
           <Keep text={t("timeMeet", { span: say.span(x.day, [x.meet.from, x.meet.to]) })} />
           <small>{reason(x, view.people, lang)}</small>
@@ -93,9 +109,9 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
       )}
       {(
         [
-          ["slotFree", x.yes],
-          ["slotMaybe", x.maybe],
-          ["slotNo", x.no],
+          [weekly ? "weekComing" : "slotFree", (weekly ? counted(x) : x).yes],
+          ["slotMaybe", (weekly ? counted(x) : x).maybe],
+          ["slotNo", weekly ? view.people.map((p) => p.id).filter((id) => !counted(x).yes.includes(id) && !counted(x).maybe.includes(id)) : x.no],
         ] as const
       ).map(
         ([title, ids]) =>
@@ -104,11 +120,12 @@ export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: 
               <h3 class="list-title">
                 {t(title)} <small>{ids.length}</small>
               </h3>
-              <Names ids={ids} view={view} slot={slot} />
+              <Names ids={ids} view={view} slot={slot} onPerson={about} />
             </section>
           ),
       )}
-      {view.left > 0 && !view.over(x.day, x.part) && (
+      {about && <p class="hint">{t("whoTap")}</p>}
+      {view.left > 0 && !view.over(x.day, x.part) && view.turn === 0 && (
         <section class="slot-group">
           <h3 class="list-title">
             {t("slotWaiting")} <small>{view.left}</small>
@@ -160,7 +177,7 @@ export function SetTimeSheet({ tl, view, range, onSet, onClose }: { tl: Tally; v
       onSpan={setSpan}
       top={
         <>
-          <p class="set-time-day">{say.full(settled.day, settled.part)}</p>
+          <p class="set-time-day">{state.weekly ? say.everyFull(settled.day, settled.part) : say.full(settled.day, settled.part)}</p>
           {tl.meet && (
             <p class="hint">
               <Keep text={t("timeMeet", { span: say.span(settled.day, [tl.meet.from, tl.meet.to]) })} />

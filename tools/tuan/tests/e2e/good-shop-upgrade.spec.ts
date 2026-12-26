@@ -123,22 +123,27 @@ test.describe("12 · slow reviews", () => {
           stars: 5, words: "Soft and light. ".repeat(10), name: "C*", goods: box.name,
           reply: "", photos: [], at: Date.now() - i, ref: "", helpful: 0,
         }));
-        await route.fulfill({ json: { reviews, count, sold: count ? 7 : 0, stars: count > 2 ? 5 : null, questions: [], questionCount: 0, shots: [], shotCount: 0 } });
+        await route.fulfill({ json: { reviews, count, stars: count > 2 ? 5 : null, questions: [], questionCount: 0, shots: [], shotCount: 0 } });
       });
       const reply = count < 0 ? page.waitForEvent("requestfailed", r => r.url().includes("/goods/")) : page.waitForResponse(endpoint);
       await page.goto(urls[plain ? 1 : 0]);
       const chip = page.locator(".detail-info .slip");
       const meta = page.locator(".detail-meta");
       await expect(chip).toBeVisible();
+      // (the shop's line keeps its place till what's said of it has come; what's under the reviews waits for them)
+      await expect(meta).toHaveText("");
+      await expect(page.locator("#good-reviews [aria-busy]")).toBeVisible();
+      await expect(page.locator("#good-questions, .detail-more")).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
       await still(page);
       const before = (await chip.boundingBox())!.y;
       const initial = await meta.boundingBox();
-      await expect(meta).toHaveText(english ? "Buyer reviews" : "买家评价");
       release();
       await reply;
-      if (count >= 0) await expect(meta).toContainText(count ? String(count) : "还没有评价");
-      else await expect(page.locator("#good-reviews a")).toHaveAttribute("href", /#reviews$/);
+      await expect(meta).toContainText(english ? "Group buys" : "团长");
+      await expect(page.locator("#good-questions")).toBeVisible();
+      await expect(page.locator(".detail-more")).toBeVisible();
+      if (count < 0) await expect(page.locator("#good-reviews a")).toHaveAttribute("href", /#reviews$/);
       await still(page);
       const after = (await chip.boundingBox())!.y;
       expect.soft(Math.abs(after - before)).toBeLessThanOrEqual(1);
@@ -147,7 +152,7 @@ test.describe("12 · slow reviews", () => {
       if (browserName === "chromium") {
         const shift = await page.evaluate(() => (window as Window & { shift?: number }).shift);
         console.log(`${scenario}: pickup Δ ${after - before}px, total layout shift ${shift}`);
-        expect.soft(shift).toBeLessThan(0.05);
+        expect.soft(shift).toBeLessThan(0.02);
       }
       await expect(page.getByText(box.detail, { exact: true })).toBeVisible();
       if (!plain) {
@@ -156,11 +161,10 @@ test.describe("12 · slow reviews", () => {
         await expect(photos.last()).toHaveAttribute("loading", "lazy");
       } else await expect(page.locator(".detail-plain")).toBeVisible();
       if (count > 0) {
-        await expect(meta).toHaveText(english ? `${count} reviews · 7 orders` : "2 条评价 · 已售 7 单");
-        await meta.locator("a").click();
+        // (stars from three reviews on; until then, how many there are)
+        await expect(meta.locator(".rating")).toHaveText(count > 2 ? `5.0(${count})` : english ? `${count} reviews` : `${count} 条评价`);
         await expect(page.locator("#good-reviews .review")).toHaveCount(count);
-      } else if (count === 0) await expect(meta).toHaveText("还没有评价");
-      else await expect(meta).not.toContainText("还没有评价");
+      } else await expect(meta).toHaveText(english ? "Group buys" : "团长");
       await fits(page, scenario);
     });
   }
@@ -270,9 +274,9 @@ test.describe("13 · the shop's first screen", () => {
       // (no picture: a row is its words alone)
       await expect(first.locator(".good-pic")).toHaveCount(0);
       await expect(first.locator(".good-price")).toContainText("$8.50");
-      await first.locator("a.add").click();
-      await page.locator(".dock .detail-add").click();
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await first.locator("button.add").click();
+      await expect(page.getByRole("dialog", { name: "Loose tea" })).toBeVisible();
+      await fits(page, "how much of it, at 320");
     });
   }
 

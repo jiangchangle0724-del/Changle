@@ -13,9 +13,9 @@ import { backMessage, giftMessage, GOODS_PER_PHONE, keptMessage, morningMessage,
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
 import { lineIn } from "../engine/words";
+import { missed } from "./faults";
 import { backTomorrow, loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, membersOf, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
 import { vancouverDay } from "../engine/time";
-import { demoGoods } from "./demo";
 import { markMornings, morningsDue, morningsOf } from "./morning";
 import { wordsOn } from "./words";
 
@@ -290,7 +290,7 @@ export async function tellArrived(env: Env, now: number, offerId?: string, limit
  */
 export async function sendPushes(env: Env, sends: readonly Send[], now: number, urgent = false): Promise<void> {
   const once = [...new Map(sends.map((send) => [send.sub.endpoint, send])).values()].slice(0, PUSH_SENDS_MAX);
-  if (sends.length > PUSH_SENDS_MAX) console.error("tuan push: more phones than one go takes", sends.length);
+  if (sends.length > PUSH_SENDS_MAX) missed("push: more phones than one go takes", "", sends.length);
   await deliver(env, once, now, urgent);
 }
 
@@ -329,15 +329,16 @@ async function deliver(env: Env, made: readonly (Send & { id?: number })[], now:
         if (res.status === 404 || res.status === 410) gone.push(sub.endpoint);
         else if (!res.ok) {
           if (id !== undefined) retry.add(id);
-          console.error("tuan push", res.status, new URL(sub.endpoint).host);
+          missed(`push ${res.status} ${new URL(sub.endpoint).host}`);
         }
       } catch (e) {
         if (id !== undefined) retry.add(id);
-        console.error("tuan push", e);
+        missed("push", e);
       }
     }),
   );
-  if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+  // (a phone that's gone hears nothing any more, and stands in nobody's way: 到货告诉我, 有位告诉我)
+  if (gone.length) await env.DB.batch(["push_subs", "waits", "seat_waits"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone)));
   return retry;
 }
 
@@ -550,7 +551,7 @@ export async function tellGifts(env: Env, now: number): Promise<void> {
 // ---------- 收藏提醒: the goods phones kept ----------
 
 /** Phones told of their kept goods in one run of the timer (the run shares its requests with the mail). */
-const KEEPERS_PER_RUN = 10;
+export const KEEPERS_PER_RUN = 10;
 /** Phones' kept goods looked at in one run, the longest unlooked first (so the timer goes round them all). */
 const KEPT_LOOKED_MAX = 80;
 
@@ -560,7 +561,8 @@ const KEPT_LOOKED_MAX = 80;
  * that can be had again after it couldn't; then that's what it was told. A good that can't be had
  * just now is noted, silently; one that's gone (not public any more) lets its phones go.
  */
-export async function tellKeepers(env: Env, now: number): Promise<void> {
+export async function tellKeepers(env: Env, now: number, most = KEEPERS_PER_RUN): Promise<void> {
+  if (most <= 0) return;
   const db = env.DB;
   const { results } = await db
     .prepare("SELECT rowid AS at, ref, endpoint, p256dh, auth, lang, price, had FROM push_subs WHERE kind = 'good' ORDER BY looked_at, created_at LIMIT ?")
@@ -569,13 +571,13 @@ export async function tellKeepers(env: Env, now: number): Promise<void> {
   if (!results.length) return;
   await db.prepare(`UPDATE push_subs SET looked_at = ? WHERE rowid IN (${results.map(() => "?").join(", ")})`).bind(now, ...results.map((row) => row.at)).run();
   const wanted = [...new Set(results.map((row) => row.ref))].map((ref) => ({ offerId: ref.split(":")[0], itemId: ref.split(":")[1] ?? "" }));
-  const [looked, demo] = await Promise.all([lookGoods(db, wanted, now), demoGoods(db, wanted.map((good) => good.itemId))]);
+  const looked = await lookGoods(db, wanted, now);
   const sends: { sub: KeptSub; message: PushMessage }[] = [];
   const marks: D1PreparedStatement[] = [];
   for (const row of results) {
     const good = looked.get(row.ref);
     // (a 示例店's goods have no news; the phone keeps them)
-    if (good && demo.has(good.itemId)) continue;
+    if (good?.shop.demo) continue;
     if (!good) {
       marks.push(db.prepare("DELETE FROM push_subs WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
       continue;
@@ -583,7 +585,7 @@ export async function tellKeepers(env: Env, now: number): Promise<void> {
     const was = row.price ?? good.price;
     const news = !good.left ? null : !row.had ? "back" : good.price < was ? "cheaper" : null;
     // (one word a phone a run: a second good's news for it waits for the next run)
-    if (news && sends.length < KEEPERS_PER_RUN && !sends.some((send) => send.sub.endpoint === row.endpoint)) {
+    if (news && sends.length < most && !sends.some((send) => send.sub.endpoint === row.endpoint)) {
       const lang: PushLang = row.lang === "en" ? "en" : "zh";
       sends.push({ sub: { ref: row.ref, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, lang }, message: keptMessage(news, lang, good, was, now) });
       marks.push(db.prepare("UPDATE push_subs SET price = ?, had = 1 WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(Math.min(was, good.price), row.ref, row.endpoint));

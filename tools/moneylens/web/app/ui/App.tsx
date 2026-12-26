@@ -18,7 +18,7 @@ import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
-import { AskEntry, Dashboard } from "./Dashboard";
+import { Dashboard, HomeWays } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
 import { onIPhone, standalone } from "./install";
@@ -608,7 +608,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       <div class="home-head">
         <Title quiet home>{homeHeading()}</Title>
         <p class="hint">{homeDay()}</p>
-        {store && imports(store).length > 0 && <AskEntry store={store} vault={vault} spent={spent} small />}
+        {store && <HomeWays store={store} vault={vault} spent={spent} changed={() => void changed()} />}
       </div>
       {store && <AppNotices store={store} sync={changed} />}
       {note && <Note tone="done">{t(note)}</Note>}

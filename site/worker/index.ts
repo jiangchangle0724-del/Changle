@@ -57,8 +57,7 @@ export interface Env extends LyriaEnv, SceneEnv, TagEnv {
 /** `screen`: a TV or computer showing the table, with no seat at it; `late`: a phone let in to its seat by its name (Room.opens) */
 type Attachment = { pid: string; screen?: boolean; late?: boolean };
 
-const IDLE_FORGET = 8 * 60 * 60 * 1000; // a table nobody has touched for eight hours is cleared
-const IDLE_RECHECK = 30 * 60 * 1000; // past that, while someone is still connected, check every half hour
+const IDLE_RECHECK = 30 * 60 * 1000; // a table that is over (RoomEngine.over: five hours without playing) but for someone still connected: check every half hour
 const LIGHT_SAVE_MS = 10_000; // a light change (a 🔥) is stored with the next save, or after this long
 const ALARM_SLACK_MS = 60_000; // an alarm wanted this little later than the one set is left where it is
 // what one phone may send: a finger drawing or turning the table sends 10 to 25 messages a second
@@ -760,8 +759,7 @@ export class Room extends DurableObject<Env> {
     const engine = await this.load();
     engine.due();
     const out = engine.flush();
-    const idle = Date.now() - engine.d.touched > IDLE_FORGET && engine.onlineCount() === 0 && !(engine.d.screens ?? 0);
-    if (idle && !out.changed) {
+    if (engine.over && !out.changed) {
       const code = engine.d.code;
       await this.ctx.storage.deleteAll();
       this.engine = null;
@@ -936,7 +934,7 @@ export class Room extends DurableObject<Env> {
       if (why) this.lyria.end(why);
     }
     const next = engine.nextAlarm();
-    let forget = engine.d.touched + IDLE_FORGET;
+    let forget = engine.overAt;
     // someone is still here (a phone, or a TV left on overnight): look again later instead of
     // re-arming the alarm in the past, which would fire it over and over
     if (forget <= Date.now()) forget = Date.now() + IDLE_RECHECK;

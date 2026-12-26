@@ -4,10 +4,16 @@
  * phones, from the edge:
  *
  *   GET /api/yt/info?id=VIDEO      a link's video by its id: title and channel (YouTube's oEmbed, no key)
- *                              and, with the key, its length (one unit)
- *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded (the YouTube Data API: needs the
+ *                              and, with the key, its length (one unit). One that can't play here: 404,
+ *                              { error, why, t, a }, `why` as in shared/dj/youtube.ts `YtNo` (Dec 24)
+ *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded, 12 to sing to (the YouTube Data API: needs the
  *                              owner's YOUTUBE_API_KEY, a Cloudflare secret; { nokey: true } without it,
- *                              { quota: true } once the key's searches for the day are used up)
+ *                              { quota: true } once the key's searches for the day are used up); `out`, the
+ *                              ones found that can't play here, by id and name, and why (Dec 24). With
+ *                              `&any=1` (Dec 25) the ones kept to YouTube's own site are looked for too
+ *                              (the phones ask it when none that plays here came up: src/party/dj/out.ts); with `&free=1`
+ *                              (Dec 26) none is left out for its words, 12 of them: the same song in the place of a
+ *                              video for signed-in adults
  *   GET /api/yt/list?id=PLAYLIST   导入歌单 (Steve on Dec 2): a playlist's name and its first 50 videos that
  *                              can be embedded, in its order (three calls of the Data API, a unit each:
  *                              a search costs a hundred; { nokey } and { quota } as for a search)
@@ -28,7 +34,7 @@
  * the rest say how long they are (可惜没如果's first hit was a twelve-minute film).
  */
 import { otherList } from "./playlists";
-import { hitsOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, YT_ID, YT_LIST, type YtHit } from "../src/shared/dj/youtube";
+import { hitsOf, KARAOKE, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
 
@@ -36,6 +42,8 @@ type Env = { YOUTUBE_API_KEY?: string };
 
 /** Where the big screens are. */
 const HERE = "CA";
+/** a search for a video to sing to: many of those are kept to YouTube's own site, so twice as many are looked at (it costs the same) */
+const KTV = new RegExp(KARAOKE, "i");
 
 /** One question to the YouTube Data API: its answer, or what went wrong (`quota`: the key's day is used up; `gone`: no such playlist). */
 async function dataApi(env: Env, what: string, params: Record<string, string>) {
@@ -46,11 +54,12 @@ async function dataApi(env: Env, what: string, params: Record<string, string>) {
   const why = JSON.stringify(await r.json().catch(() => null));
   return { ok: false as const, status: r.status, quota: r.status === 429 || /quota|dailyLimit|rateLimit/i.test(why), gone: r.status === 404 || /playlistNotFound|playlistItemsNotAccessible/i.test(why) };
 }
-/** The videos found, less what can't play here, with their lengths; as they are when YouTube doesn't say. */
-async function lookedAt(env: Env, hits: YtHit[]): Promise<YtHit[]> {
-  if (!hits.length) return hits;
+/** The videos found, less what can't play here (`out`: those, and why), with their lengths; as they are when YouTube doesn't say. */
+async function lookedAt(env: Env, hits: YtHit[]): Promise<{ hits: YtHit[]; out: { id: string; t: string; a: string; why: YtNo }[] }> {
+  if (!hits.length) return { hits, out: [] };
   const st = await dataApi(env, "videos", { part: "status,contentDetails", id: hits.map((h) => h.id).join(",") });
-  return st.ok ? timed(hits, playableOf(st.data, HERE)) : hits;
+  if (!st.ok) return { hits, out: [] };
+  return { hits: timed(hits, playableOf(st.data, HERE)), out: hits.flatMap((h) => ((why) => (why ? [{ id: h.id, t: h.t, a: h.a, why }] : []))(whyNot(st.data, h.id, HERE))) };
 }
 
 /** /yt/info and /yt/search: an answer, or null when the path is neither. */
@@ -71,23 +80,36 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
     const hit = await cache.match(key);
     if (hit) return hit;
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
-    // (a private, removed or unembeddable video has no oEmbed)
-    if (!r.ok) return send({ error: "none" }, 404);
-    const d = (await r.json()) as { title?: unknown; author_name?: unknown };
-    const it: YtHit = { id, t: clip(d.title, 120), a: clip(d.author_name, 80) };
-    // (it has one, and still can't play here: kept from Canada, or for signed-in adults)
-    const [can] = env.YOUTUBE_API_KEY ? await lookedAt(env, [it]) : [it];
-    const res = can ? send(can) : send({ error: "none" }, 404);
-    if (can) ctx.waitUntil(cache.put(key, res.clone()));
+    const d = r.ok ? ((await r.json()) as { title?: unknown; author_name?: unknown }) : null;
+    let it: YtHit = { id, t: clip(d?.title, 120), a: clip(d?.author_name, 80) };
+    // (a private, removed or unembeddable video has no oEmbed: 401 for one its owner keeps to YouTube)
+    let no: YtNo | null = d ? null : r.status === 401 ? "site" : "gone";
+    // (it may have one, and still not play here: kept from Canada, or for signed-in adults)
+    const st = env.YOUTUBE_API_KEY ? await dataApi(env, "videos", { part: "snippet,status,contentDetails", id }) : null;
+    if (st?.ok) {
+      no = whyNot(st.data, id, HERE) ?? no;
+      const about = (st.data as { items?: { snippet?: { title?: unknown; channelTitle?: unknown } }[] }).items?.[0]?.snippet;
+      if (!it.t) it = { id, t: clip(about?.title, 120), a: clip(about?.channelTitle, 80) };
+      const s = playableOf(st.data, HERE).get(id);
+      if (s) it = { ...it, s };
+    }
+    // (it can't: why, and its name, so the phone can look for the same song somewhere it can)
+    if (no || !it.t) return send({ error: "none", why: no ?? "gone", ...(it.t ? { t: it.t, a: it.a } : {}) }, 404);
+    const res = send(it);
+    ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   }
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
   // (no key yet: an answer, not an error, so the phones' consoles stay quiet)
   if (!env.YOUTUBE_API_KEY) return new Response(JSON.stringify({ nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   if (q.length < 2) return send({ error: "q" }, 400);
-  const hit = await cache.match(key);
-  if (hit) return hit;
-  const r = await dataApi(env, "search", { part: "snippet", type: "video", videoEmbeddable: "true", videoSyndicated: "true", maxResults: "6", safeSearch: "moderate", q });
+  const any = url.searchParams.get("any") === "1";
+  const free = url.searchParams.get("free") === "1";
+  const at = any || free ? new Request(`${key.url}&${any ? "any" : "free"}=1`) : key;
+  const hit = await cache.match(at);
+  // (kept before Dec 25, one that left some out didn't say their ids: asked again)
+  if (hit && !((await hit.clone().json().catch(() => null)) as { out?: { id?: string }[] } | null)?.out?.some((x) => !x.id)) return hit;
+  const r = await dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: free ? "none" : "moderate" }), maxResults: free || KTV.test(q) ? "12" : "6", q });
   if (!r.ok) {
     // the key's searches for the day are used up ({ quota }), or the key can't search at all (not a
     // key, or the YouTube Data API not switched on for it: as good as no key): answers the phones can
@@ -95,8 +117,8 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
     if (![400, 403, 429].includes(r.status)) return send({ error: "search" }, 502);
     return new Response(JSON.stringify(r.quota ? { quota: true } : { nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
-  const res = send({ hits: await lookedAt(env, hitsOf(r.data)) });
-  ctx.waitUntil(cache.put(key, res.clone()));
+  const res = send(await lookedAt(env, hitsOf(r.data)));
+  ctx.waitUntil(cache.put(at, res.clone()));
   return res;
 }
 
@@ -126,7 +148,7 @@ async function listOf(url: URL, env: Env, ctx: ExecutionContext): Promise<Respon
   const hits = listHitsOf((items as { data: unknown }).data);
   if (!name && !hits.length) return send({ error: "none" }, 404);
   // (only the ones YouTube lets play on another site, here, in the playlist's own order: the big screen's player)
-  const can = new Map((await lookedAt(env, hits)).map((h) => [h.id, h]));
+  const can = new Map((await lookedAt(env, hits)).hits.map((h) => [h.id, h]));
   const res = send({ name, hits: hits.flatMap((h) => can.get(h.id) ?? []) });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;

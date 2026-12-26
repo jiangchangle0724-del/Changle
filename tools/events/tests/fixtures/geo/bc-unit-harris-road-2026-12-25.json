@@ -1,0 +1,84 @@
+{
+  "type": "FeatureCollection",
+  "queryAddress": "200 12099 Harris Road, Pitt Meadows, BC",
+  "encoding": "ascii",
+  "searchTimestamp": "2026-12-25T07:08:43",
+  "executionTime": 2.412,
+  "version": "4.5.4",
+  "baseDataDate": "2026-11-06T18:01:20Z",
+  "crs": {
+    "type": "EPSG",
+    "properties": {
+      "code": 4326
+    }
+  },
+  "interpolation": "adaptive",
+  "echo": "true",
+  "locationDescriptor": "any",
+  "setBack": 0,
+  "minScore": 0,
+  "maxResults": 1,
+  "disclaimer": "https://www2.gov.bc.ca/gov/content?id=79F93E018712422FBC8E674A67A70535",
+  "privacyStatement": "https://www2.gov.bc.ca/gov/content?id=9E890E16955E4FF4BF3B0E07B4722932",
+  "copyrightNotice": "Copyright \u00a9 2024 Province of British Columbia",
+  "copyrightLicense": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "crs": {
+          "type": "EPSG",
+          "properties": {
+            "code": 4326
+          }
+        },
+        "coordinates": [
+          -122.6901261,
+          49.2217646
+        ]
+      },
+      "properties": {
+        "fullAddress": "UNIT 200 -- 12099 Harris Rd, Pitt Meadows, BC",
+        "score": 100,
+        "matchPrecision": "UNIT",
+        "precisionPoints": 100,
+        "faults": [
+          {
+            "value": "",
+            "element": "UNIT_DESIGNATOR",
+            "fault": "missing",
+            "penalty": 0
+          }
+        ],
+        "siteName": "",
+        "unitDesignator": "UNIT",
+        "unitNumber": 200,
+        "unitNumberSuffix": "",
+        "civicNumber": 12099,
+        "civicNumberSuffix": "",
+        "streetName": "Harris",
+        "streetType": "Rd",
+        "isStreetTypePrefix": "false",
+        "streetDirection": "",
+        "isStreetDirectionPrefix": "false",
+        "streetQualifier": "",
+        "localityName": "Pitt Meadows",
+        "streetAddress": "12099 Harris Rd",
+        "localityType": "City",
+        "electoralArea": "",
+        "provinceCode": "BC",
+        "locationPositionalAccuracy": "high",
+        "locationDescriptor": "parcelPoint",
+        "siteID": "686d20f2-a766-4fef-96b8-2c5d4d90d6b0",
+        "blockID": 2696950,
+        "fullSiteDescriptor": "UNIT 200",
+        "accessNotes": "\"",
+        "siteStatus": "active",
+        "siteRetireDate": "9999-12-31",
+        "changeDate": "2026-11-06",
+        "isOfficial": "true"
+      }
+    }
+  ]
+}

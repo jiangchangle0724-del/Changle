@@ -113,7 +113,7 @@ export type UsePage = (page: { runId: string; source: string; part: number }) =>
  * A page from the GitHub job. 401 without GitHub's sign-in token for the job, or the Worker's key
  * (when it has one), saying which check failed; 503 while GitHub's keys can't be had to check a token;
  * 400 for a source that isn't handed over, a date that isn't today or tomorrow in Vancouver, a part out of range,
- * or a body that isn't a library's events feed; 413 above HANDOFF_MAX_BYTES. Otherwise it's kept for
+ * or a body that isn't a library's events feed (or the source's own page, when it isn't a library); 413 above HANDOFF_MAX_BYTES. Otherwise it's kept for
  * the day's run (200), and `use` says whether it was read at once: the answer has `read`, and when
  * it's true, what the step found and whether the list was published again.
  */
@@ -141,7 +141,7 @@ export async function receiveHandoff(req: Request, env: Env, now = Date.now(), u
   } catch (e) {
     return e instanceof TooLarge ? refuse(413, `body: over ${HANDOFF_MAX_BYTES} bytes`) : refuse(400, "body: couldn't be read");
   }
-  if (!isLibraryFeed(raw)) return refuse(400, "body: not a library's events feed");
+  if (!(src.isPage ?? isLibraryFeed)(raw)) return refuse(400, src.isPage ? `body: not ${src.name}'s events page` : "body: not a library's events feed");
   try {
     await keepHandoff(env.CACHE, date, src.id, part, raw, now);
   } catch (e) {

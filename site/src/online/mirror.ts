@@ -1,5 +1,5 @@
 /** iPhone or iPad (an iPad says it's a Mac, with a touch screen). */
-const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /** Where this phone keeps the button that puts its picture on a TV. */
 export const howToMirror = (zh: boolean) =>

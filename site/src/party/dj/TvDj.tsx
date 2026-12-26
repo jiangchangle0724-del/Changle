@@ -17,11 +17,13 @@ import { LocalPanel } from "./local/LocalPanel";
 import { FloorGrid, useHeardPhase } from "./parts";
 import { SharedPhone } from "./SharedPhone";
 import { useBooth } from "./useBooth";
+import { lendSound } from "../../lib/audio/core";
 import { takePrimed } from "../../lib/primeAudio";
 import { primeVoice, useAnnounce, usePlanLine } from "./announce";
 import { useWakeLock } from "../sensors";
 import { Coach } from "./Coach";
 import { lookOf, outfitFor } from "./dancer/dances";
+import { loadYt } from "./tube";
 import { TubePlayer } from "./TubePlayer";
 import { moodOf, slowSong } from "../../shared/dj/dance";
 import { danceBpm } from "../../shared/dj/youtube";
@@ -31,17 +33,22 @@ import { GiftCard } from "./GiftCard";
 import { SingLayer } from "./SingLayer";
 import { PhotoWall, usePhotos } from "./PhotoWall";
 import { PosterCard } from "./Poster";
+import { useAlone } from "./alone";
 import { useAutoNext } from "./autonext";
 import { useFindVideo } from "./find";
+import { useOut } from "./out";
 import { PhoneSong } from "./PhoneSong";
 import { PhoneVideo } from "./PhoneVideo";
 import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
 import "../../styles/dj-remote.css";
 import "../../styles/dj-tv.css";
+import "../../styles/dj-relay.css";
 import { useDjNames } from "./names";
 import { useTint } from "./tint";
+import { OutScreen } from "./tv/OutScreen";
 import { PlanCard } from "./tv/PlanCard";
+import { RelayScene } from "./tv/Relay";
 import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, OverVideo, tintStyle } from "./tv/Stage";
 import { TossLayer } from "./tv/Toss";
 import { useMidnight } from "./midnight/clock";
@@ -52,8 +59,9 @@ import { holdNewVersion } from "../../lib/freshness";
 
 /**
  * 打碟 · DJ Booth on the big screen, which is also the speaker: the one device the music comes
- * out of. A tap starts the sound; from then the stand-in DJ plays the night's phase, the lights
- * follow the kick, everyone at the table dances on the beat, a dancer on the left keeps the room
+ * out of. It opens straight into the party (Steve on Dec 25: "不需要这个页面，直接开始进行"), on a song of the
+ * DJ's own choosing till someone asks for one; a browser that plays no sound before a tap asks for that one tap where the
+ * video is. The stand-in DJ plays the night's phase between songs, the lights follow the kick, everyone at the table dances on the beat, a dancer on the left keeps the room
  * going, and every 🔥 shows whose it was. A song's video plays in the middle, the floor to its right
  * (Steve on Nov 14).
  */
@@ -151,24 +159,50 @@ export default function TvDj({ v }: { v: DjView }) {
   // every pad (an older phone's) or sound pressed at the table plays here
   const chips = usePadEvents(booth.pad, (i) => void sfx.current?.play(i));
 
-  // opened from the game's card as the shared phone (Steve on Nov 11: "直接开始播放音乐"): the
-  // card's tap woke the sound, so the music starts with no tap here
+  // the party's on as this page opens (Steve on Dec 25: "不需要这个页面，直接开始进行"; till then a page with the code and a
+  // button came first), unless its music comes out of another screen or tab already: there, a button. Opened from the game's
+  // card as the shared phone (Nov 11), the card's tap woke the sound; else the browser may want one here
+  const alone = useAlone(code, v.other === true, booth.status === "on");
+  const startBooth = useRef(booth.start);
+  startBooth.current = booth.start;
+  const startable = booth.status === "idle" && v.phase !== "end";
   useEffect(() => {
     const ctx = takePrimed();
     if (!ctx) return;
-    if (v.phase !== "wait" || booth.speaker) {
-      void ctx.close().catch(() => {});
-      return;
-    }
+    if (v.other || !startable) return void ctx.close().catch(() => {});
     // (no voice primed here: it's no tap, and on an iPhone a voice stops the music: announce.ts)
-    booth.start(ctx);
+    startBooth.current(ctx);
     // (once, on the page's first look)
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!startable || alone !== "yes") return;
+    // (a page the browser gets ready out of sight isn't the party's yet)
+    const go = () => document.visibilityState === "visible" && startBooth.current();
+    go();
+    document.addEventListener("visibilitychange", go);
+    return () => document.removeEventListener("visibilitychange", go);
+  }, [startable, alone]);
+  // (the night's first song is one of YouTube's: its player got ready meanwhile)
+  useEffect(() => void loadYt().catch(() => {}), []);
+  // the first tap here: the voice too, where that's safe (announce.ts)
+  useEffect(() => {
+    const voice = () => primeVoice();
+    document.addEventListener("click", voice, { once: true });
+    return () => document.removeEventListener("click", voice);
+  }, []);
+  // (an iPhone as the TV: the sounds the rest of the site makes stay out of the songs' way; the DJ's own is TubePlayer's to lend)
+  useEffect(() => {
+    lendSound(true);
+    return () => lendSound(false);
   }, []);
   // its sound stopped (a phone's screen locked, a call, a song's video taking the sound): any tap on
   // the page wakes it, not only its button (the shared phone's 点歌 button, its sheet, the video's
   // corner). The tap only wakes the sound: a voice primed in it stopped an iPhone's again at once
   // (Steve on Nov 14: "点开始也没用")
+  const [songOn, setSongOn] = useState(false);
+  /** the video asks for this browser's tap itself */
+  const [asks, setAsks] = useState(false);
   const stopped = booth.status === "on" && booth.stopped;
   const wakeSound = booth.wake;
   useEffect(() => {
@@ -177,9 +211,12 @@ export default function TvDj({ v }: { v: DjView }) {
     const opts = { capture: true } as const;
     document.addEventListener("touchend", wake, opts);
     document.addEventListener("click", wake, opts);
+    // (a TV's remote, its OK)
+    document.addEventListener("keydown", wake, opts);
     return () => {
       document.removeEventListener("touchend", wake, opts);
       document.removeEventListener("click", wake, opts);
+      document.removeEventListener("keydown", wake, opts);
     };
   }, [stopped, wakeSound]);
   // 歌单空了自动续歌 (Dec 2): this screen, playing the night's sound, picks the next song when the 歌单 runs out
@@ -203,10 +240,10 @@ export default function TvDj({ v }: { v: DjView }) {
     const id = window.setInterval(() => g("live", { source: want }), 3000);
     return () => window.clearInterval(id);
   }, [booth.status, want, v.phase, v.set, g]);
-  // the night's on and this page plays nothing (2026-12-23): it was opened again (a browser plays no
-  // sound till it's pressed), or takes the place of a TV that went. The room holds the music where it
-  // stopped, so nobody's song goes by unheard, and the phones say to press 接着放 (said again until
-  // the room has it; another screen that plays, it isn't taken). Pressed, it plays on from there
+  // the night's on and this page plays nothing (2026-12-23): it was opened again, or takes the place of a
+  // TV that went. The room holds the music where it stopped, so nobody's song goes by unheard (said again
+  // until the room has it; another screen that plays, it isn't taken), and plays on from there once this
+  // page does: at once, since Dec 25; where it can't by itself (`alone`), the phones say to press 接着放
   const midSet = v.phase !== "wait" && v.phase !== "end";
   const still = !!v.deck?.still;
   const asleep = midSet && !still && (booth.status === "idle" || booth.status === "error");
@@ -266,7 +303,9 @@ export default function TvDj({ v }: { v: DjView }) {
   const song = booth.status === "on" && v.deck?.song ? v.deck.song : null;
   // (its video over the whole TV: the floor out of sight, the dancer over it)
   const film = !!v.deck?.song?.video;
-  const covered = !!v.full && (!!v.deck?.song?.yt || film);
+  // (禁词接歌, Dec 24: the stage is the two teams' while they sing, the song held behind it, the floor resting)
+  const relay = booth.status === "on" && v.phase !== "end" ? (v.relay ?? null) : null;
+  const covered = !relay && !!v.full && ((!!v.deck?.song?.yt && !v.deck.song.out) || film);
   const yt = song?.yt ?? null;
   const [tempo, setTempo] = useState<{ yt: string; bpm: number | null } | null>(null);
   useEffect(() => {
@@ -346,9 +385,18 @@ export default function TvDj({ v }: { v: DjView }) {
     holdNewVersion(live);
     return () => holdNewVersion(false);
   }, [live]);
-  const silent = live && (v.phase === "wait" || state !== "playing") && v.phase !== "end";
+  // (a sound this browser hasn't let begin says nothing about the DJ: the page asks for a tap)
+  const silent = live && (v.phase === "wait" || (state !== "playing" && booth.ran)) && v.phase !== "end";
   // a song from YouTube up next or playing: its video in the middle, the floor to its right
   const tubeUp = live && !!(v.deck?.song?.yt || v.deck?.up?.yt);
+  // the night just opened, the DJ's first song a moment away: not the DJ's own music for those two seconds
+  const [opening, setOpening] = useState(true);
+  const first = live && v.autoNext !== false && !v.deck?.heard.length;
+  useEffect(() => {
+    if (!first) return;
+    const t = window.setTimeout(() => setOpening(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [first]);
   // (真歌时间: TubePlayer tells the speaker when to give way to a whole song from YouTube, on its
   // drop's bar as this speaker plays it, and when to come back)
   const barTime = useMemo(
@@ -361,7 +409,8 @@ export default function TvDj({ v }: { v: DjView }) {
   // 报幕: who the song coming in is from, as its switch starts (said out loud; TitleCard shows it)
   // (and what the DJ has to say about a list someone had it pick; PlanCard shows that)
   const line = usePlanLine(v, speaker, zh, live && v.voice !== false, now);
-  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false, line);
+  const [talking, setTalking] = useState(false);
+  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false, line, now, setTalking);
 
   // the room in the song's colours, from its picture (tint.ts)
   // (a rooms server a moment behind the site, mid-deploy, sends no deck yet)
@@ -411,18 +460,25 @@ export default function TvDj({ v }: { v: DjView }) {
   useEffect(() => {
     if (lost) g("songdone", { id: lost });
   }, [lost, g]);
+  // a song YouTube only plays itself: a tap here opens it there
+  const out = useOut(v, live && !relay, (id) => g("songdone", { id }));
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
-  const scene = live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
-  const roomy = scene === "idle" && v.phase !== "end";
+  const scene = relay ? "relay" : live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
+  // (before it starts the words beside the record take that room: a hat stood over 「自动锁定」, Dec 25)
+  const roomy = scene === "idle" && v.phase !== "end" && live;
   const tools = useTools();
   // (a video whose own sound this browser wouldn't play: PhoneVideo.tsx)
   const [mutedFilm, setMutedFilm] = useState<string | null>(null);
   const says = chips.map((c) => ({ id: c.id, pid: c.pid, text: c.what, kind: c.kind, icon: c.icon }));
 
+  // (not while a song is heard: this page's own sound is quiet under it anyway; nor while one is on its way or its video
+  // asks for the tap itself, a page nobody has touched yet: one thing to press at a time)
+  const silenced = live && v.phase !== "end" && booth.stopped && !songOn && !asks && (booth.ran || (!tubeUp && !(first && opening)));
+
   return (
     <div
-      className={`dj-stage tvx is-${stage} is-scene-${scene} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
+      className={`dj-stage tvx is-${stage} is-scene-${scene} ${silenced || (asks && live) ? "is-asking" : ""} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
       style={tintStyle(tint)}
       ref={root}
     >
@@ -446,22 +502,13 @@ export default function TvDj({ v }: { v: DjView }) {
           zh={zh}
           players={dancers.length}
           nameOf={nameOf}
-          start={
-            live
-              ? null
-              : {
-                  status: booth.status,
-                  midSet: v.phase !== "wait",
-                  go: () => {
-                    primeVoice();
-                    booth.start();
-                  },
-                }
-          }
+          start={live || (booth.status !== "error" && (alone === "yes" || alone === null)) ? null : { status: booth.status, midSet: v.phase !== "wait", there: v.other ? "screen" : alone === "tab" ? "tab" : null, go: () => booth.start() }}
         />
       )}
       {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
+      {relay && <RelayScene r={relay} zh={zh} nameOf={nameOf} speaker={speaker} sfx={sfx} voice={v.voice !== false} />}
       {scene === "song" && !film && (v.deck?.song?.local ? !v.deck.tap : fileOn && !tubeUp) && <FileScreen v={v} zh={zh} />}
+      {scene === "song" && out && <OutScreen v={v} out={out} zh={zh} tap={() => g("tap", { on: false })} />}
       {v.deck && scene === "song" && <Line v={v} code={code} zh={zh} nameOf={nameOf} />}
       {v.deck && scene === "song" && <NowStrip v={v} zh={zh} nameOf={nameOf} />}
 
@@ -481,7 +528,7 @@ export default function TvDj({ v }: { v: DjView }) {
           tint={tint}
           fires={fires}
           shown={floor3d === "on"}
-          covered={covered}
+          covered={covered || !!relay}
           onReady={() => setFloor3d("on")}
           onFail={() => setFloor3d("off")}
         />
@@ -496,19 +543,23 @@ export default function TvDj({ v }: { v: DjView }) {
           speaker={speaker}
           barTime={barTime}
           done={(id) => g("songdone", { id })}
-          nosong={(id) => g("nosong", { id })}
+          nosong={(id, there) => g("nosong", { id, ...(there ? { out: true } : {}) })}
           tap={(on) => g("tap", { on })}
           len={(id, s) => g("len", { id, s })}
           place={(id, at, was) => g("place", { id, at, was })}
           hand={(on) => g(on ? "play" : "pause")}
+          sounds={setSongOn}
+          asks={setAsks}
+          quiet={first && opening}
           stopped={booth.stopped}
-          low={counting}
+          low={counting || talking}
+          gone={!!out?.gone}
         />
       )}
       {/* a song file a phone sent, whole, in this page's own sound */}
-      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} low={counting || talking} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
       {/* a video a phone sent, with its picture */}
-      {live && v.deck && <PhoneVideo v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} onMute={setMutedFilm} low={counting} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {live && v.deck && <PhoneVideo v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} onMute={setMutedFilm} low={counting || talking} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
       {live && v.deck && v.phase !== "end" && covered && <OverVideo v={v} code={code} zh={zh} nameOf={nameOf} />}
       {/* (YouTube's page has the mouse all over the screen: at its top edge this page has it, for the buttons up there) */}
       {covered && <div className="tvx-reach" aria-hidden="true" />}
@@ -549,7 +600,7 @@ export default function TvDj({ v }: { v: DjView }) {
       <LocalPanel booth={booth} v={v} />
       {/* the big screen's own 点歌 (the shared phone), and a phone held upright asked to turn sideways */}
       <SharedPhone v={v} shown={tools} />
-      {live && booth.stopped && (
+      {silenced && (
         <button
           type="button"
           className="dj-wake"
@@ -560,7 +611,7 @@ export default function TvDj({ v }: { v: DjView }) {
           }}
         >
           <Play size={30} strokeWidth={2.6} />
-          {zh ? "声音停了，点一下接着放" : "The sound stopped. Tap to carry on"}
+          {booth.ran ? (zh ? "声音停了，点一下接着放" : "The sound stopped. Tap to carry on") : zh ? "点一下屏幕，打开声音" : "Tap the screen for sound"}
         </button>
       )}
     </div>

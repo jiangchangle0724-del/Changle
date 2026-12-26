@@ -5,6 +5,7 @@
  * so every phone at an online table lands on the same beat.
  */
 import { skinOf } from "../shared/season";
+import { onAir } from "./onAir";
 import { bus, clap, clave, crash, ctxTimeAt, hat, kick, midiHz, note, onAudioReset, shaker, snare, tom, burst, type Bus, type Inst } from "./audio/engine";
 
 type Hits = number[]; // 16 velocities (0 = silent)
@@ -279,12 +280,26 @@ type Song = import("./nightset").Song;
 let station: Promise<Station> | null = null;
 const loadStation = () => (station ??= import("./station"));
 
+/**
+ * What a season plays in the station's place, for as long as the site wears its skin (shared/season.ts): then it is the
+ * music everywhere, on the TV, on a phone mirrored to one, on every phone, and under a show's own quiet stretches
+ * (`seasonBed`). A skin without its songs (feasts.ts, `FEASTS`) doesn't build, and tests/visual/season-sound.spec.ts
+ * listens to each.
+ */
+const seasonSongs = () => import("./feasts");
+
 type SetPlayer = { stop: (fade?: number) => void };
 let background: SetPlayer | null = null;
 /** who wants the music on: the site's setting ("site"), the big screen ("tv", without the setting) */
 const wants = new Set<string>();
 let holds = 0;
+/** ...and what passes through every hold (`seasonBed`) */
+let beds = 0;
 let starting = false;
+/** what couldn't be had is asked for again: how often in a row, and the timer */
+let missed = 0;
+let retry = 0;
+const unwanted = () => !!background || !wants.size || (holds > 0 && !beds);
 /** the set's level on the music bus: these songs are busier than the lofi loop (0.4 x 0.8) was */
 const SET_VOLUME = 0.42;
 /** ...and a feast's songs', which are recordings, mixed and mastered: as loud to the ear (scripts/feast_songs/README.md) */
@@ -402,6 +417,7 @@ function playStation(st: Station): SetPlayer | null {
   };
   let dead = false;
   tick();
+  onAir(`station:${slot.song.id}`);
   const timer = window.setInterval(() => {
     if (!dead) tick();
   }, 25);
@@ -409,6 +425,7 @@ function playStation(st: Station): SetPlayer | null {
     stop(fade = 0.02) {
       if (dead) return;
       dead = true;
+      onAir();
       window.clearInterval(timer);
       try {
         const t = c.currentTime;
@@ -424,27 +441,40 @@ function playStation(st: Station): SetPlayer | null {
 
 /** Start the music if it's wanted and nothing holds it (the server's clock first, the first time). */
 function resume() {
-  if (background || holds > 0 || starting || !wants.size) return;
+  window.clearTimeout(retry);
+  if (unwanted() || starting) return;
   starting = true;
+  let miss = false;
   void loadStation()
     .then((st) => st.ready().then(() => st))
     .then(async (st) => {
-      // a feast has a programme of its own (feasts.ts), unless this phone was asked to save data
-      const feasts = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData || !skinOf(st.serverNow()) ? null : await import("./feasts").catch(() => null);
-      if (!wants.size || holds || background) return;
-      const b = feasts && bus();
-      background = b
-        ? feasts.playFeast(b, FEAST_VOLUME, () => {
+      const skin = skinOf(st.serverNow());
+      const songs = skin && (await seasonSongs().catch(() => null));
+      if (unwanted()) return;
+      const b = bus();
+      // in a season it's its own songs or nothing: a screen that can't have them yet and plays the everyday station
+      // plays another song than the room around it, and kept at it all night (Steve, 2026-12-25)
+      if (!skin) background = playStation(st);
+      else if (!songs) miss = true;
+      else if (b)
+        background = songs.playFeast(
+          b,
+          FEAST_VOLUME,
+          () => {
             background = null;
-            if (wants.size && !holds) background = playStation(st);
-          })
-        : playStation(st);
+            resume();
+          },
+          wants.has("tv"),
+        );
+      if (background) missed = 0;
     })
     .catch(() => {
-      station = null; // offline: the next start tries again
+      station = null; // offline
+      miss = true;
     })
     .finally(() => {
       starting = false;
+      if (miss) retry = window.setTimeout(resume, Math.min(30_000, 3000 * 2 ** missed++));
     });
 }
 
@@ -465,7 +495,11 @@ export function startBackground(by = "site") {
 export function stopBackground(by = "site") {
   wants.delete(by);
   if (wants.size) return;
-  background?.stop(0.4);
+  quiet(0.4);
+}
+
+function quiet(fade: number) {
+  background?.stop(fade);
   background = null;
 }
 
@@ -476,14 +510,36 @@ export function stopBackground(by = "site") {
  */
 export function holdBackground(): () => void {
   holds += 1;
-  background?.stop(0.6);
-  background = null;
+  if (!beds) quiet(0.6);
   let released = false;
   return () => {
     if (released) return;
     released = true;
     holds = Math.max(0, holds - 1);
     if (!holds) resume();
+  };
+}
+
+/**
+ * A show's own quiet stretch, 神回复 while everybody writes: in a season with songs of its own they are its music too,
+ * through every hold, the same as on every other screen in the room. It ends with what this gives back. Null on any
+ * other day: the show plays its own.
+ */
+export function seasonBed(now: number): (() => void) | null {
+  if (!skinOf(now)) return null;
+  beds += 1;
+  wants.add("show");
+  resume();
+  let over = false;
+  return () => {
+    if (over) return;
+    over = true;
+    // (one stretch can follow another without a gap: it goes on then)
+    window.setTimeout(() => {
+      if (--beds) return;
+      wants.delete("show");
+      if (holds > 0 || !wants.size) quiet(0.6);
+    }, 80);
   };
 }
 

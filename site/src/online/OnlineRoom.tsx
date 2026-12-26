@@ -13,6 +13,8 @@ import { NetGame } from "./games/NetGame";
 import { loadScreen } from "./games/screens";
 import { Serve, useCurtainFirst } from "./table/Serve";
 import { Fireworks } from "./fire/Fireworks";
+import { Loud } from "./loud/Loud";
+import { isTv } from "./onTv";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
@@ -80,8 +82,8 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
   const { room, stopped, status, code, leave, me, act } = useRoom();
   const { ui, lang } = useStore();
   const zh = lang === "zh";
-  // (not the host's phone: the table is turned on it)
-  const mirrored = !!room && room.host !== me && room.seats.some((s) => s.id === me && s.watch);
+  // (its picture, and what comes over it, is tv/Watch.tsx)
+  const mirrored = isTv(room, me);
   // (kept once a game has been on: the last stamp may still be up when the lobby comes back)
   const played = useRef(false);
   if (room?.playing) played.current = true;
@@ -121,9 +123,9 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
     const [title, line] = {
       kicked: [zh ? "主人请你先离席" : "The host asked you to step away", zh ? "想回来，重新入座就行" : "You can sit down again"],
       full: [zh ? "坐满了" : "This table is full", ui("errFull")],
-      exists: [zh ? "这个桌号有人用了" : "That code is taken", ui("errBusy")],
-      paused: [zh ? "先歇一会儿" : "Closed for a while", ui("errPaused")],
-      banned: [zh ? "进不去了" : "You can't come in", ui("errBanned")],
+      exists: [zh ? "这个桌号有人用了" : "That code is taken", zh ? "这个桌号刚被别人用了，换一个再开。" : "That code was just taken. Try again."],
+      paused: [zh ? "先歇一会儿" : "Closed for a while", zh ? "changle 暂停中，过一会儿再来。" : "changle is closed for now. Come back in a while."],
+      banned: [zh ? "进不去了" : "You can't come in", zh ? "这台手机已被停用。" : "This phone has been blocked."],
       bad: [zh ? "没坐成" : "That didn't work", ui("tryAgain")],
       busy: [zh ? "没坐成" : "That didn't work", ui("tryAgain")],
     }[stopped.code];
@@ -148,7 +150,7 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
   }
   if (stopped?.kind === "replaced")
     return (
-      <Notice code={code} onBack={onExit} title={zh ? "你在另一个页面坐着" : "You're sitting in another tab"} line={ui("errReplaced")}>
+      <Notice code={code} onBack={onExit} title={zh ? "你在另一个页面坐着" : "You're sitting in another tab"} line={zh ? "这桌在这台手机的另一个页面打开了。" : "This table is open in another tab on this phone."}>
         <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onRejoin}>
           {ui("continueHere")}
         </button>
@@ -186,7 +188,8 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
           )}
         </ScreenGuard>
         <Serve room={room} ready={loadScreen} />
-        <Shouts />
+        {!mirrored && <Shouts />}
+        {!mirrored && <Loud />}
         {!mirrored && <Fireworks />}
         <ToastLayer />
         {played.current && (

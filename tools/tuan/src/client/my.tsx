@@ -30,15 +30,18 @@ import { merchantDrawable, warmMerchant } from "./nav-my";
 import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
 import { getBoard } from "./api-book";
 import { scriptMy } from "./came-my";
+import { whenKept } from "./back";
 import { hasPages } from "./has";
 import { clearPacking, forget } from "./kept";
 import { knows, ownWords, t, type Key } from "./i18n";
+import "./oops";
 import "./saying";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
-import { enterLook, lookingAt } from "./look";
+import { enterLook, lookAgainAt, lookingAt, stopLooking } from "./look";
 import { LookBar } from "./ui/LookBar";
 import { Frame, useWide } from "./ui/Frame";
+import { Guard } from "./ui/Guard";
 
 // 示例店的商家后台 (T72): a page asked for with ?look=<shop> looks from here on, before anything asks who's signed in
 enterLook();
@@ -249,7 +252,9 @@ function MyApp() {
   return <>
     {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom", "run"].includes(route ?? "")} />}
     <Frame rail={at && rail && <rail.Rail key="rail" at={at} id={parts[2]} />}>
-      <MyPage key={path} path={path} />
+      <Guard key={path} front={`${BASE}/my`}>
+        <MyPage path={path} />
+      </Guard>
     </Frame>
   </>;
 }
@@ -262,14 +267,14 @@ function packingChanged(event: StorageEvent) {
 }
 addEventListener("storage", packingChanged);
 
-// A restored history entry can have missed the storage event while frozen.
+// Put away whole and come back to (back.ts): nothing of it is seen before it's known to be the same person's still
+// (its room is kept, so the page is where it was). An example shop's back office is looked at again; their own, not.
 const root = document.getElementById("app")!;
-addEventListener("pagehide", event => { if (event.persisted) root.hidden = true; });
-addEventListener("pageshow", event => {
-  if (event.persisted) void ready.then(token => {
-    if (token !== session()) location.reload();
-    else root.hidden = false;
-  });
+const looked = lookingAt();
+whenKept({
+  last: () => { root.style.visibility = "hidden"; },
+  first: () => (looked ? lookAgainAt(looked) : stopLooking()),
+  again: () => { root.style.visibility = ""; },
 });
 addEventListener("storage", event => {
   if (event.key === "changle.session" || event.key === null) root.hidden = true;

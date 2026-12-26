@@ -111,6 +111,16 @@
   font: 900 var(--text-md) / 1 var(--font-text);
   white-space: nowrap;
 }
+/* (the narrowest phones: Cheers is a long word) */
+@media (max-width: 350px) {
+  .emotes-row {
+    gap: var(--space-1);
+  }
+  .emote:not(.emote-fire) {
+    min-width: 48px;
+    padding: 0 var(--space-2);
+  }
+}
 .emote-cheers {
   background: var(--gel-cyan);
 }
@@ -132,6 +142,10 @@
   align-items: center;
   gap: var(--space-1);
   padding: 0 var(--space-4) 0 var(--space-1);
+}
+.emote-loud {
+  bottom: calc(100% + 2 * var(--space-2) + var(--tap-crowded));
+  background: var(--gel-pink);
 }
 .emote-fire img {
   width: 48px;
@@ -182,6 +196,10 @@
   margin: var(--space-3) calc(-1 * var(--gutter)) 0;
   padding: var(--space-3) var(--gutter) calc(var(--safe-bottom) + var(--space-2));
   background: linear-gradient(to top, var(--color-bg) 0, var(--color-bg) calc(100% - 20px), transparent);
+}
+/* (it says a colour only where the thumb's place is: on a tall phone that is above the foot, and the games go on under Safari's bar) */
+.lobby-dock > .foot-edge {
+  position: absolute;
 }
 .lobby-actions {
   display: flex;
@@ -301,11 +319,13 @@
 .dish-fans > span:last-child {
   margin-inline-start: var(--space-4);
 }
-/* the button is under the thumb however long the card is */
+/* the button is under the thumb however long the card is, and its ground goes down to the sheet's foot: on a small
+   phone a line of the card showed again underneath, in the sheet's own margin */
 .dish-do {
   position: sticky;
-  bottom: 0;
-  padding: var(--space-4) 0 var(--space-1);
+  bottom: calc(-1 * var(--space-6));
+  margin-bottom: calc(-1 * var(--space-6));
+  padding: var(--space-4) 0 calc(var(--space-6) + var(--space-1));
   background: linear-gradient(to top, var(--color-sheet) calc(100% - var(--space-4)), transparent);
 }
 .dish-do:empty {

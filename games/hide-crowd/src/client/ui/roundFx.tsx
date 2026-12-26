@@ -92,7 +92,7 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
       } else if (event.t === "foul" && (screen || event.byYou)) {
         sfx.oops();
         sfx.thud(0.32);
-        if (event.byYou) buzz(30);
+        if (event.byYou) buzz([30, 50, 30, 50, 30]);
       } else if (event.t === "fooled" && (screen || event.byYou)) {
         // (a trickster drew a punch: it falls like a passer-by, and the room hears the sad trombone)
         sfx.thud(0.32);

@@ -7,15 +7,18 @@
 //   - it goes to the first two accounts that run the shop.
 // A notice that fails never fails the order: the order is in, and the merchant's page shows it.
 // New reviews are told of too (notifyReviews): never urgent, so one mail a shop a day, and at most a
-// third of the day's mails, the rest kept for orders. And each morning from 8 on Vancouver's clock,
+// third of the day's mails, the rest kept for orders. What a buyer wrote on their order (订单留言, notifyTalks)
+// is mailed only where no phone of the shop's is told, once it's been unread ten minutes. And each morning from 8 on Vancouver's clock,
 // the shops that asked get yesterday's business (每日小结, sendSummaries): none on a quiet day, and
 // at most a quarter of the day's mails.
 import { BASE } from "../base";
-import { NOTICE_GAP_MS, NOTICE_ORDERS_MAX, ordersNotice, REVIEWS_NOTICE_MAX, reviewsNotice, summaryNotice } from "../engine/notice";
+import { NOTICE_GAP_MS, NOTICE_ORDERS_MAX, ordersNotice, REVIEWS_NOTICE_MAX, reviewsNotice, summaryNotice, talksNotice } from "../engine/notice";
 import { vancouverDay, vancouverTime } from "../engine/time";
 import { bump, used } from "./gate";
+import { missed } from "./faults";
 import { doorOf, forGood, type Sent } from "./mail";
 import { claimNotice, loadBook, mailedAt, markNoticed, markReviewsNoticed, markSummary, membersOf, shopPulse, shopsWithNewReviews, summaryDue, unclaimNotice, unnoticed, unnoticedReviews, waitingOffers } from "./store";
+import { shopsUnread } from "./talks";
 
 /** How many of a shop's accounts get the mail. */
 const RECIPIENTS_MAX = 2;
@@ -60,7 +63,7 @@ export async function notify(env: Env, offerId: string, now: number): Promise<To
     try {
       reply = await doorOf(env).send({ app: "tuan", to: email, subject, text, link, lang: "zh" });
     } catch (e) {
-      console.error("tuan notice", e);
+      missed("notice mail", e);
       reply = { status: "failed", why: "down" };
     }
     if (reply.status === "sent") sent = true;
@@ -110,7 +113,7 @@ export async function notifyReviews(env: Env, shopId: string, now: number): Prom
     try {
       reply = await doorOf(env).send({ app: "tuan", to: email, subject, text, link: `https://changle.ca${BASE}/my/shop?shop=${fresh.slug}&open=reviews`, lang: "zh" });
     } catch (e) {
-      console.error("tuan review notice", e);
+      missed("review mail", e);
       reply = { status: "failed", why: "down" };
     }
     if (reply.status === "sent") {
@@ -128,6 +131,48 @@ export async function notifyReviews(env: Env, shopId: string, now: number): Prom
   await db.prepare("DELETE FROM gates WHERE key = ? AND day = ?").bind(reviewKey(shopId), vancouverDay(now)).run();
   if (full) await bump(db, fullKey(now), now);
   return full ? "full" : "failed";
+}
+
+/** At most this many of the day's mails go on 订单留言; and how long a message waits unread before one does, and how old it may be. */
+export const TALK_MAILS_MAX = 12;
+export const TALK_WAIT_MS = 10 * 60_000;
+const TALK_OLD_MS = 24 * 3_600_000;
+const TALK_MAILS = "talkmails";
+
+/**
+ * 订单留言 (T144): the shops whose phones are told of nothing, with something a buyer wrote that's been unread ten
+ * minutes: one mail a shop a day, with every order it was on. (Reading them in the back office is being told.)
+ */
+export async function notifyTalks(env: Env, now: number): Promise<Told> {
+  const db = env.DB;
+  let told: Told = "none";
+  for (const shop of await shopsUnread(db, now - TALK_OLD_MS, now - TALK_WAIT_MS, vancouverDay(now))) {
+    const to = await membersOf(db, shop.id, RECIPIENTS_MAX);
+    if ((await used(db, TALK_MAILS, now)) + to.length > TALK_MAILS_MAX) return "wait";
+    const { subject, text } = talksNotice(shop.name, shop.orders);
+    let done = !to.length;
+    for (const email of to) {
+      let reply: Sent;
+      try {
+        reply = await doorOf(env).send({ app: "tuan", to: email, subject, text, link: `https://changle.ca${BASE}/my/orders?shop=${shop.slug}`, lang: "zh" });
+      } catch (e) {
+        missed("talk mail", e);
+        reply = { status: "failed", why: "down" };
+      }
+      if (reply.status === "full") {
+        await bump(db, fullKey(now), now);
+        return "full";
+      }
+      if (reply.status === "sent") {
+        told = "sent";
+        await bump(db, TALK_MAILS, now);
+      }
+      // (one that may go later isn't written off: the next run tries)
+      done ||= reply.status === "sent" || forGood(reply.why);
+    }
+    if (done) await bump(db, `talkmail:${shop.id}`, now);
+  }
+  return told;
 }
 
 /** At most this many of the day's mails go on 每日小结; and from what hour on Vancouver's clock they go. */
@@ -163,7 +208,7 @@ export async function sendSummaries(env: Env, now: number): Promise<Told> {
       try {
         reply = await doorOf(env).send({ app: "tuan", to: email, subject: notice.subject, text: notice.text, link: `https://changle.ca${BASE}/my`, lang: "zh" });
       } catch (e) {
-        console.error("tuan summary", e);
+        missed("summary mail", e);
         reply = { status: "failed", why: "down" };
       }
       if (reply.status === "full") {
@@ -182,12 +227,13 @@ export async function sendSummaries(env: Env, now: number): Promise<Told> {
   return told;
 }
 
-/** The timer: every group buy with orders waiting to be told of, and no mail in the last half hour; then the shops with reviews not told of; then the mornings' 每日小结. */
+/** The timer: every group buy with orders waiting to be told of, and no mail in the last half hour; then what buyers wrote that nobody's read; then the shops with reviews not told of; then the mornings' 每日小结. */
 export async function flush(env: Env, now: number): Promise<void> {
   if ((await used(env.DB, fullKey(now), now)) > 0) return;
   for (const offerId of await waitingOffers(env.DB, now - NOTICE_GAP_MS, FLUSH_MAX)) {
     if ((await notify(env, offerId, now)) === "full") return;
   }
+  if ((await notifyTalks(env, now).catch((e) => (missed("talk notices", e), "failed" as const))) === "full") return;
   if ((await used(env.DB, REVIEW_MAILS, now)) < REVIEW_MAILS_MAX) {
     for (const shopId of await shopsWithNewReviews(env.DB, vancouverDay(now), FLUSH_MAX)) {
       if ((await notifyReviews(env, shopId, now)) === "full") return;

@@ -1,4 +1,4 @@
-import { BULBS, NEAR_R, OUTER, smearOf, type Look, type Painter } from "./engine";
+import { BULBS, NEAR_R, OUTER, smearOf, type Extra, type Look, type Painter, type Show } from "./engine";
 import { enamel, NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
@@ -79,6 +79,9 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
   });
   type Bit = { x: number; y: number; vx: number; vy: number; r: number; vr: number; s: number; life: number; full: number; c: string };
   const flying: Bit[] = [];
+  /** the end of the night, while it is on */
+  let extra: Extra | null = null;
+  let now: Show | null = null;
 
   /** gold as it catches the lamp above: light at the top left, a glint at the bottom right */
   const gold = () => {
@@ -138,15 +141,28 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
         flying.push({ x: (Math.random() - 0.5) * 0.08, y: -0.98, vx: Math.cos(a) * v, vy: -Math.sin(a) * v - power * 0.9, r: Math.random() * 6, vr: (Math.random() - 0.5) * 16, s: 0.018 + Math.random() * 0.028, life: 0, full: 0.7 + Math.random() * 0.8, c: i % 3 === 0 ? "#fff4cf" : c });
       }
     },
+    open(show) {
+      if (show === now) return;
+      now = show;
+      extra?.dispose();
+      extra = null;
+      if (!show) return;
+      void import("./finale/plain")
+        .then((m) => {
+          if (now === show) extra = m.stage({ g, ratio: () => ratio, size: () => ({ W, H, px, py, pr }), host: () => hosts[0] }, show);
+        })
+        .catch(() => {});
+    },
     render(look, dt) {
       const k = look.near;
       const at = (a: number, b: number) => a + (b - a) * k;
-      const R = at(pr / OUTER, H * NEAR_R);
+      const lay = extra?.lay?.();
+      const R = at(pr / OUTER, H * NEAR_R) * (lay?.size ?? 1);
       const mid = 0.5 - 0.25 * look.aside;
       if (look.lit && ring) over = towardWords(ring.mid[look.lit.i] ?? 0, toys[look.lit.i] ?? NO_SPOT, look.turned, (W * mid) / (H * NEAR_R));
       const cx = at(px, W * mid - over * look.drift * R);
-      const cy = at(py, H * NEAR_Y);
-      const base = () => g.setTransform(ratio * R, 0, 0, ratio * R, cx * ratio, cy * ratio);
+      const cy = at(py, H * NEAR_Y) + (lay?.down ?? 0);
+      const base = (tall = 1) => g.setTransform(ratio * R, 0, 0, ratio * R * tall, cx * ratio, cy * ratio);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = 1;
       g.clearRect(0, 0, canvas.width, canvas.height);
@@ -154,6 +170,7 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       base();
       if (!bare) backdrop(look);
       g.globalAlpha = 1;
+      if (lay) base(lay.tall);
 
       /* the disc */
       const metal = gold();      const facing = Math.cos(look.flip * Math.PI);
@@ -320,7 +337,7 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       g.lineWidth = 0.034;
       circle(0.193);
       g.stroke();
-      hosts.forEach((img, i) => {
+      if (!lay?.host) hosts.forEach((img, i) => {
         // (looking up comes over looking ahead, which goes once it is covered: never see-through)
         const alpha = i ? look.up : look.up < 0.97 || !hosts[1] ? 1 : 0;
         if (!img || !img.complete || !img.naturalWidth || alpha < 0.01) return;
@@ -337,6 +354,7 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       /* the flapper */
       g.save();
       g.translate(0, -PIVOT);
+      if (lay) g.scale(lay.flap, lay.flap);
       g.fillStyle = "rgba(6,3,20,.3)";
       g.beginPath();
       g.ellipse(0.02, 0.1, 0.09, 0.15, 0, 0, TAU);
@@ -400,9 +418,13 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
         g.fillRect(-s / 2, -s * 0.31, s, s * 0.62);
         g.restore();
       }
+      extra?.draw(look, dt);
     },
     busy: () => flying.length > 0,
     dispose() {
+      now = null;
+      extra?.dispose();
+      extra = null;
       canvas.width = canvas.height = 0;
     },
   };

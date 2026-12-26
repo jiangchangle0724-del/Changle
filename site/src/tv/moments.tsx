@@ -1,7 +1,9 @@
 import { ROGUE_MS } from "../data/rogue13";
+import { ladyComes } from "../games/rogueLadyVoice";
 import { playPower } from "../games/rogueSounds";
 import { sfx } from "../lib/sfx";
-import { useRoomEvent } from "../online/RoomContext";
+import { useRoom, useRoomEvent } from "../online/RoomContext";
+import { useStore } from "../store";
 
 /**
  * The game's moments that every phone at the table sounds (a card dealt, a reveal, a right answer,
@@ -9,8 +11,12 @@ import { useRoomEvent } from "../online/RoomContext";
  * watches hears them already, as every phone does, so the views themselves never play these.
  */
 export function useScreenFx(on: boolean) {
+  const { room } = useRoom();
+  const { lang } = useStore();
   useRoomEvent((e) => {
-    if (!on || e.k !== "fx") return;
+    if (!on) return;
+    if (e.k === "react") return sfx.reaction(e.r, 0.9);
+    if (e.k !== "fx") return;
     switch (e.fx) {
       case "start":
         sfx.drum(0.8);
@@ -53,7 +59,7 @@ export function useScreenFx(on: boolean) {
         playPower("trouble");
         return;
       case "buddy":
-        window.setTimeout(() => playPower("buddy"), 1400);
+        window.setTimeout(() => ladyComes({ lang, custom: !!room?.penalty.trim() }), 1400);
         return;
       case "collide":
         sfx.clash();

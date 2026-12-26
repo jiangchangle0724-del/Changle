@@ -1,7 +1,7 @@
 /** Written by scripts/art/rogue.py: where each card's actor and its shadow stand, [left, top, width, height] in body lengths from the floor under it. */
 export const PLACES: Record<string, [[number, number, number, number], [number, number, number, number]]> = {
   point: [[-1.084, 1.164, 2.615, 1.288], [-1.33, 0.474, 2.86, 1.25]],
-  buddy: [[-1.327, 2.255, 2.642, 2.432], [-1.532, 0.877, 3.064, 1.418]],
+  buddy: [[-1.313, 2.486, 2.585, 2.562], [-1.544, 0.941, 3.089, 1.278]],
   gardens: [[-1.316, 1.485, 2.781, 2.125], [-1.521, 0.605, 3.122, 1.4]],
   grab: [[-1.508, 1.762, 3.003, 2.029], [-1.508, 2.357, 3.015, 3.015]],
   camera: [[-1.164, 1.648, 2.242, 1.666], [-1.379, 0.472, 2.839, 1.119]],

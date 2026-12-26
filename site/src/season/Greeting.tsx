@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { bus, burst, strike, tone } from "../lib/audio/core";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { audioRunning, burst, bus, onAudioState, soundBlocked, strike, tone } from "../lib/audio/core";
 import { homeSfx, unlockAudio } from "../lib/homeAudio";
 import { skin } from "../lib/skin";
 import { homeSeason, nyeNow } from "../router";
@@ -65,19 +65,33 @@ function Invitation({ season, now }: { season: "nye" | "cny"; now: Date }): Reac
   );
 }
 
-/** A tap plays the feast's music (the music switch beside it, with a name to it), another stops it. */
+/** Whether this page can be heard: not before its first tap (a browser's rule), nor while the phone has taken its sound. */
+let begun = false;
+const heard = () => (begun ||= audioRunning()) && !soundBlocked();
+
+/**
+ * A tap plays the feast's music (the music switch beside it, with a name to it), another stops it.
+ * Left on last time, it still waits for a tap: until one it says to tap, and that tap starts it. (It said it was
+ * playing, to silence, and whoever tapped it to hear something switched it off.)
+ */
 function Hello({ worn }: { worn: Skin }): ReactNode {
   const { lang, sound, setSound, music, setMusic } = useStore();
   const i = lang === "zh" ? 0 : 1;
   const says = SAYS[worn](nyeNow().getFullYear());
-  const on = sound && music;
+  const playing = useSyncExternalStore(onAudioState, heard);
+  const on = sound && music && playing;
+  // (as it was when the finger came down: its lifting starts the page's sound, before the click is told)
+  const was = useRef<boolean>(undefined);
   return (
     <button
       type="button"
       className="season-tag is-worn"
       aria-pressed={on}
+      onPointerDown={() => (was.current = on)}
       onClick={() => {
-        if (on) return setMusic(false);
+        const off = was.current ?? on;
+        was.current = undefined;
+        if (off) return setMusic(false);
         if (!sound) setSound(true);
         setMusic(true);
         unlockAudio();

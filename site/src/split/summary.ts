@@ -7,8 +7,8 @@
  */
 import { boughtOf, paidBy, portionsOf, type Expense, type Ledger } from "./core";
 
-/** Who came to the most (more than one, in the roster's order, when they came to the same), and how much. */
-export type Most = { who: string[]; amount: number };
+/** Who came to the most (more than one, in the roster's order, when they came to the same), and how much. `about`: the same but for odd cents. */
+export type Most = { who: string[]; amount: number; about?: true };
 
 export type Summary = {
   /** everything spent (less what came back), and in how many expenses */
@@ -30,9 +30,12 @@ export type Summary = {
 /** A tip or tax in the ledger's currency: as it is, or across at the expense's own rate. */
 export const inLedger = (n: number, e: Pick<Expense, "amount" | "paidIn">) => (e.paidIn && e.paidIn.amount > 0 ? Math.round((n * e.amount) / e.paidIn.amount) : n);
 
-function most(sums: Map<string, number>, roster: string[]): Most | null {
+/** `odd`: how far apart sums can be and still be the same, for the odd cents of an expense that doesn't divide. */
+function most(sums: Map<string, number>, roster: string[], odd = 0): Most | null {
   const top = Math.max(0, ...sums.values());
-  return top > 0 ? { who: roster.filter((id) => sums.get(id) === top), amount: top } : null;
+  if (top <= 0) return null;
+  const who = roster.filter((id) => (sums.get(id) ?? 0) > 0 && (sums.get(id) ?? 0) >= top - odd);
+  return { who, amount: top, ...(who.some((id) => sums.get(id) !== top) ? { about: true as const } : {}) };
 }
 
 export function summaryOf(l: Ledger): Summary {
@@ -59,5 +62,6 @@ export function summaryOf(l: Ledger): Summary {
       s.taxed++;
     }
   }
-  return { ...s, paidMost: most(paid, roster), spentMost: most(share, roster) };
+  // (fourteen people sharing $1,239.90 come to $88.56 or $88.57 each, and none of them spent the most: a cent an expense)
+  return { ...s, paidMost: most(paid, roster), spentMost: most(share, roster, s.count + s.refunded) };
 }

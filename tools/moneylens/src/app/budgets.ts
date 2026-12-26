@@ -12,6 +12,7 @@ import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf } from "./ledger";
 import { usualKnown, usualOf, type Usual } from "./insightBasics";
 import { rounded } from "./steps";
+import { inOne, moneyOf, oneOf, rawOf } from "./onemoney";
 import type { Changed } from "./transactions";
 
 export { usualOf, type Usual };
@@ -40,7 +41,8 @@ function timeOf(made: unknown): number {
 /** What a budget's category and currency may be: an expense category of the book, the currency of an open account. */
 function fitting(store: Store): (category: unknown, currency: unknown) => boolean {
   const expense = new Set(bookOf(store).categories.filter((c) => c.kind === "expense").map((c) => c.id));
-  const held = new Set(accounts(store).filter((a) => !a.closed).map((a) => a.currency));
+  // (and the one the sums are told in, whether or not an account is in it: onemoney.ts)
+  const held = new Set([...accounts(store).filter((a) => !a.closed).map((a) => a.currency), ...(oneOf(inOne(store)) ? [moneyOf(rawOf(store)).main] : [])]);
   return (category, currency) => typeof category === "string" && typeof currency === "string" && expense.has(category) && held.has(currency);
 }
 const amountFits = (amount: unknown): amount is number => isMinor(amount) && amount > 0;
@@ -95,7 +97,9 @@ export function firstBudgets(store: Store, usual: readonly Usual[], currency: st
 /** Removes a category's budget in one currency: every record for that pair. */
 export function removeBudget(store: Store, category: string, currency: string): Changed {
   if (!fitting(store)(category, currency)) return { ok: false, why: "invalid" };
-  const pair = store.list("budget").filter(ofPair(category, currency));
+  // (one set in a currency that is told in this one would take its place: it goes too)
+  const one = oneOf(inOne(store)), told = one?.main === currency ? one.others : null;
+  const pair = store.list("budget").filter((v) => ofPair(category, currency)(v) || (v.category === category && told?.has(v.currency as string) === true));
   if (!pair.length) return { ok: false, why: "unknown" };
   for (const v of pair) {
     const result = outcome(store.remove(v.id));

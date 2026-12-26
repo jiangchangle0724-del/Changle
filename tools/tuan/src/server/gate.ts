@@ -2,7 +2,9 @@
 // told apart by its address, kept only as a fingerprint. Counts live in the `gates` table, one row a
 // key a day (the day in Vancouver), and are dropped two days later.
 import { networkOf as addressOf } from "../../../../site/worker/guard";
+import { ORDER_RE } from "../engine/ids";
 import { vancouverDay } from "../engine/time";
+import { along } from "./together";
 
 export async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -24,6 +26,54 @@ export async function bump(db: D1Database, key: string, now: number): Promise<nu
   const row = await db.prepare("INSERT INTO gates (key, day, used) VALUES (?, ?, 1) ON CONFLICT (key, day) DO UPDATE SET used = used + 1 RETURNING used").bind(key, day).first<{ used: number }>();
   const count = row?.used ?? 1;
   // a key's first use of the day sweeps out the days nobody needs any more
-  if (count === 1) await db.prepare("DELETE FROM gates WHERE day < ?").bind(vancouverDay(now - 2 * 86_400_000)).run();
+  if (count === 1) await sweep(db, now);
   return count;
+}
+const sweep = (db: D1Database, now: number) => db.prepare("DELETE FROM gates WHERE day < ?").bind(vancouverDay(now - 2 * 86_400_000)).run();
+/** One more use of `key` today where there's one left of `most`, in one step: false, and nothing is counted, where there's none. */
+export async function take(db: D1Database, key: string, most: number, now: number): Promise<boolean> {
+  const row = await db.prepare("INSERT INTO gates (key, day, used) VALUES (?1, ?2, 1) ON CONFLICT (key, day) DO UPDATE SET used = used + 1 WHERE used < ?3 RETURNING used").bind(key, vancouverDay(now), most).first<{ used: number }>();
+  if (row?.used === 1) await sweep(db, now);
+  return row !== null;
+}
+/** One of those given back: it was counted before it was looked at, and it turned out to be none. */
+export async function giveBack(db: D1Database, key: string, now: number): Promise<void> {
+  await db.prepare("UPDATE gates SET used = MAX(0, used - 1) WHERE key = ? AND day = ?").bind(key, vancouverDay(now)).run();
+}
+
+/** What opens with its code and the last four digits of its number, and where each keeps that number. (`presents`: whoever took a gift has its order by their own.) */
+const HELD = { orders: ["orders", "phone"], bookings: ["bookings", "phone"], line: ["line", "phone"], customs: ["customs", "phone"], presents: ["orders", "json_extract(present, '$.phone')"] } as const;
+
+/** The key a code's wrong tries are counted under. */
+export const tailKey = (code: string): string => `tail:${code}`;
+
+/**
+ * Somebody opens one of these, or several (我的): each by its code and the last four digits of its number. The wrong ones
+ * are counted, for the network they come from and for the code they're aimed at (one that was never given out as well),
+ * in the same step as they're looked up, so that however many come at the same moment, each is counted before the next
+ * is looked at. Answers how many wrong ones there had been today before these, by key; a network that's had its day's
+ * worth (`most`) isn't counted any further. Whether they're right is for the caller to say, by what it read.
+ */
+export async function tried(db: D1Database, held: keyof typeof HELD, network: string, tries: Iterable<readonly [code: string, tail: string]>, most: number, now: number): Promise<ReadonlyMap<string, number>> {
+  const [table, phone] = HELD[held];
+  const all = [...tries].map(([code, tail]) => [ORDER_RE.test(code) ? code : "", tail]);
+  const [asked, day] = [JSON.stringify(all), vancouverDay(now)];
+  const wrong = `FROM json_each(?1) AS t WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE code = json_extract(t.value, '$[0]') AND length(${phone}) >= 4 AND substr(${phone}, -4) = json_extract(t.value, '$[1]'))`;
+  const [before, , counted] = await along(db, [
+    db.prepare("SELECT key, used FROM gates WHERE key IN (SELECT value FROM json_each(?1)) AND day = ?2").bind(JSON.stringify([network, ...all.map(([code]) => tailKey(code))]), day),
+    db
+      .prepare(
+        `INSERT INTO gates (key, day, used) SELECT 'tail:' || json_extract(t.value, '$[0]'), ?2, 1 ${wrong} AND json_extract(t.value, '$[0]') != ''
+           AND (SELECT COALESCE(MAX(used), 0) FROM gates WHERE key = ?3 AND day = ?2) < ?4
+         ON CONFLICT (key, day) DO UPDATE SET used = used + 1`,
+      )
+      .bind(asked, day, network, most),
+    db
+      .prepare(`INSERT INTO gates (key, day, used) SELECT ?3, ?2, n FROM (SELECT COUNT(*) AS n ${wrong}) WHERE n > 0 ON CONFLICT (key, day) DO UPDATE SET used = used + excluded.used WHERE used < ?4`)
+      .bind(asked, day, network, most),
+  ]);
+  const had = new Map((before.results as { key: string; used: number }[]).map((row) => [row.key, row.used]));
+  // (as `bump`: the first of the day sweeps)
+  if (!had.has(network) && counted.meta.changes) await sweep(db, now);
+  return had;
 }

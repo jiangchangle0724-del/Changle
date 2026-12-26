@@ -1,5 +1,5 @@
 // 跟一单 · Count Me In: the phone pages. A buyer's start in this script, each page in one of its own (ui/lazy.tsx):
-//   /tuan/                       home: how it works, the orders placed from this phone, the way in for merchants
+//   /tuan/                       home: the goods, all of them; /tuan/shops, 商家: the shops, and the way in for merchants (T129)
 //   /tuan/t/<group buy>          a group buy: pick, check out (…?change=<order> changes that order)
 //   /tuan/o/<order code>         an order
 //   /tuan/s/<shop>               a shop: who they are, and their group buys
@@ -7,10 +7,14 @@
 //   /tuan/s/<shop>/line          排队等位 (T85): taking a number when every table is taken; /tuan/q/<code>, that number
 //   /tuan/s/<shop>/<x7k2-pool-3> 桌码 (T91): a table's own page, by the code on it
 //   /tuan/s/<shop>/custom        定制 (T83): asking for something to be made there; /tuan/c/<code>, that request
-//   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
+//   /tuan/g/<gift>               送礼物 (T158): a gift by its link, to unwrap and take, or to see how it stands
+//   /tuan/p/<token>              一起点 (T169): an order several people fill, by its link; …/pick, picking one's own; …/pay, its host's checkout; /tuan/p/new/<group buy>, starting one
+//   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home and 商家, the tabs along the bottom)
 // The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店 (/tuan/sell, ui/Sell.tsx) and the halls' page
 // (/tuan/hall, ui/Hall.tsx) come with their own words, and films.
+import "./oops";
 import "./saying";
+import "./back";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
@@ -23,8 +27,9 @@ import { preload, remember, seen } from "./pictures";
 import { getLang, t } from "./i18n";
 import { hasPages } from "./has";
 import { track } from "./track";
+import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
-import { bookPages, customPages, homePages, LazyBook, LazyCustom, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPrivacy, LazyShop, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, privacyPages, restOfPages, shopPages, tablePages } from "./ui/lazy";
+import { bookPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyParty, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, partyPages, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
@@ -85,6 +90,8 @@ new MutationObserver(changes => {
 // the history; the page starts without them, so the mark goes.
 if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
 
+/** Where the door leads back to: home, or 商家. */
+const frontOf = (page: "home" | "shops") => (page === "home" ? `${BASE}/` : `${BASE}/shops`);
 const route = (path: string) => (path.startsWith(BASE + "/") ? buyerPage(partsOf(path)) : null);
 
 function changeOf(query: URLSearchParams) {
@@ -100,6 +107,7 @@ async function warm(url: URL) {
   };
   switch (route(url.pathname)) {
     case "home": return homePages().then(({ warmHome }) => warmHome(url.searchParams));
+    case "shops": return shopsPages().then(({ warmShops }) => warmShops(url.searchParams));
     case "cart": return Promise.all([mePages(), ...allCarts().map(({ offerId }) => getOffer.warm(offerId))]);
     case "me": return mePages().then(({ warmMe }) => warmMe());
     case "shop": {
@@ -131,6 +139,11 @@ async function warm(url: URL) {
     }
     case "ask": return Promise.all([customPages(), getCustomOffer.warm(id)]);
     case "table": return tablePages();
+    case "present": return presentPages().then(({ getPresent }) => getPresent.warm(id));
+    case "start": return Promise.all([partyPages(), getOffer.warm(item)]);
+    case "party":
+    case "pick":
+    case "pay": return partyPages().then(({ getParty }) => getParty.warm(id)).then(({ offer }) => (route(url.pathname) === "party" ? undefined : getOffer.warm(offer.id)));
     case "privacy": return privacyPages();
     case "custom": {
       const code = tidyOrderCode(id);
@@ -154,7 +167,7 @@ async function warm(url: URL) {
         const photo = page.items.find(one => one.id === item)?.photo;
         if (photo) void preload(photoUrl(photo, false));
       });
-      return Promise.all([offerPages(), offer, getGood.warm(id, item)]);
+      return Promise.all([goodPages(), offer, getGood.warm(id, item)]);
     }
   }
 }
@@ -164,11 +177,12 @@ function drawable(url: URL) {
   const [, id, item] = partsOf(url.pathname);
   switch (route(url.pathname)) {
     case "home": return homePages.ready()?.homeKept(url.searchParams) ?? false;
+    case "shops": return shopsPages.ready()?.shopsKept(url.searchParams) ?? false;
     case "cart": return !!mePages.ready() && allCarts().every(({ offerId }) => !!getOffer.kept(offerId));
     case "me": return !!mePages.ready();
     case "shop": return !!shopPages.ready() && !!getShop.kept(id);
     case "offer": return !!offerPages.ready() && !!getOffer.kept(id);
-    case "good": return !!offerPages.ready() && !!getOffer.kept(id) && !!getGood.kept(id, item);
+    case "good": return !!goodPages.ready() && !!getOffer.kept(id) && !!getGood.kept(id, item);
     case "book": return !!bookPages.ready() && !!getBook.kept(id);
     case "booking": {
       const code = tidyOrderCode(id);
@@ -183,6 +197,14 @@ function drawable(url: URL) {
     }
     case "ask": return !!customPages.ready() && !!getCustomOffer.kept(id);
     case "table": return false;
+    case "present": return !!presentPages.ready()?.getPresent.kept(id);
+    case "start": return !!partyPages.ready() && !!getOffer.kept(item);
+    case "party": return !!partyPages.ready()?.getParty.kept(id);
+    case "pick":
+    case "pay": {
+      const page = partyPages.ready()?.getParty.kept(id);
+      return !!page && !!getOffer.kept(page.offer.id);
+    }
     case "privacy": return !!privacyPages.ready();
     case "custom": {
       const code = tidyOrderCode(id);
@@ -208,19 +230,20 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
   useLayoutEffect(() => {
     if (mirrored || given) return;
     if (page === "shop") track({ kind: "view", page, shop: id });
-    else if (page === "home" || page === "order" || page === "privacy") track({ kind: "view", page });
+    else if (page === "home" || page === "shops" || page === "order" || page === "privacy") track({ kind: "view", page });
     else if (page !== "offer" && page !== "good") track({ kind: "view", page: "other" });
-    // (home, come to from another page: the door is there too)
-    if (page === "home") void atTheDoor("tuan", `${BASE}/`);
+    // (home and 商家, come to from another page: the door is there too)
+    if (page === "home" || page === "shops") void atTheDoor("tuan", frontOf(page));
   }, []);
   switch (page) {
     case "privacy": return <LazyPrivacy render={({ Privacy }) => <Privacy />} />;
     case "home": return <LazyHome render={({ Home }) => <Home search={query} />} />;
+    case "shops": return <LazyShops render={({ Shops }) => <Shops search={query} />} />;
     case "cart": return <LazyMe render={({ Carts }) => <Carts />} />;
     case "me": return <LazyMe render={({ Me }) => <Me />} />;
     case "offer": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
-    case "good": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
-    case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />} />;
+    case "good": return <LazyGood render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
+    case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} talking={query.get("talk") === "1"} />} />;
     case "shop": return <LazyShop render={({ ShopView, GivenShop }) => (given && !mirrored ? <GivenShop slug={id} given={given} /> : <ShopView slug={id} previewing={query.has("preview")} mirrored={mirrored} given={given} />)} />;
     case "book": return <LazyBook render={({ BookView }) => <BookView slug={id} query={query} />} />;
     case "booking": return <LazyBook render={({ BookingView }) => <BookingView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} moved={query.get("moved") === "1"} asked={query.get("review") === "1"} />} />;
@@ -228,6 +251,11 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     case "number": return <LazyLine render={({ NumberView }) => <NumberView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} />} />;
     case "ask": return <LazyCustom render={({ CustomView }) => <CustomView slug={id} query={query} />} />;
     case "table": return <LazyTable render={({ TableView }) => <TableView slug={id} spot={item} />} />;
+    case "present": return <LazyPresent render={({ PresentView }) => <PresentView token={id} />} />;
+    case "start": return <LazyParty render={({ StartView }) => <StartView offerId={item} />} />;
+    case "party": return <LazyParty render={({ PartyView }) => <PartyView token={id} fresh={query.has("new")} />} />;
+    case "pick": return <LazyParty render={({ PickView }) => <PickView token={id} />} />;
+    case "pay": return <LazyParty render={({ PayView }) => <PayView token={id} />} />;
     case "custom": return <LazyCustom render={({ CustomTicket }) => <CustomTicket code={tidyOrderCode(id)} fresh={query.get("new") === "1"} lost={Number(query.get("lost")) || 0} asked={query.get("review") === "1"} />} />;
     default: return <NotFound />;
   }
@@ -241,7 +269,11 @@ function BuyerApp() {
     if (numbersNow().length) void import("./ui/LineWatch").then(({ watchLine }) => watchLine(), () => undefined);
   }, [path]);
   const url = new URL(path, location.origin);
-  return <Page key={path} path={url.pathname} query={url.searchParams} />;
+  return (
+    <Guard key={path} front={`${BASE}/`}>
+      <Page path={url.pathname} query={url.searchParams} />
+    </Guard>
+  );
 }
 
 // The way into the app is recorded once, views are recorded on each mount.
@@ -293,5 +325,6 @@ const open = () => (!wanted || pagesOf(wanted).ready() ? start() : void pagesOf(
 // The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
 // phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.
 // A phone that found it open last time doesn't wait, and a shop's or a group buy's link never does.
-if (parts.length || signedIn() || shutLast("tuan") === false) open();
-else void atTheDoor("tuan", `${BASE}/`).then(gone => gone || open());
+// (商家 is a front page too, T129)
+if ((page !== "home" && page !== "shops") || signedIn() || shutLast("tuan") === false) open();
+else void atTheDoor("tuan", frontOf(page)).then(gone => gone || open());

@@ -53,6 +53,8 @@ function checked(answer: Response): Response {
   assert.equal(answer.headers.get("Referrer-Policy"), "no-referrer");
   assert.equal(answer.headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
   assert.equal(answer.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(answer.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
+  assert.match(answer.headers.get("Permissions-Policy") ?? "", /^camera=\(\), microphone=\(\), geolocation=\(\), /);
   assert.match(answer.headers.get("Content-Security-Policy") ?? "", /default-src 'none'; frame-ancestors 'none'/);
   for (const [name] of answer.headers) assert.ok(!/^access-control-|^x-ml-/i.test(name), `an answer carries ${name}`);
   return answer;
@@ -668,6 +670,7 @@ async function got(from: Server, path: string, method = "GET"): Promise<{ status
   assert.equal(answer.headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains", path);
   assert.equal(answer.headers.get("X-Frame-Options"), "DENY", path);
   assert.equal(answer.headers.get("Cross-Origin-Resource-Policy"), "same-origin", path);
+  assert.equal(answer.headers.get("Cross-Origin-Opener-Policy"), "same-origin", path);
   assert.deepEqual(answer.headers.getSetCookie(), [], `${path} sets a cookie`);
   for (const [name] of answer.headers) assert.ok(!/^access-control-|^x-ml-|^etag$|^last-modified$/i.test(name), `${path} carries ${name}`);
   return { status: answer.status, type: answer.headers.get("Content-Type"), kept: answer.headers.get("Cache-Control"), policy: answer.headers.get("Content-Security-Policy"), body: new Uint8Array(await answer.arrayBuffer()) };
@@ -795,6 +798,17 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
 // The gate shut, the gate open to the owner, and no origin set
 // ---------------------------------------------------------------------------------------------
 
+test("exchange rates: a year there can be rates of, asked for and nothing else, with no session and no cookie (rates.ts)", async () => {
+  // (the Bank itself is not asked from here: what it answers is tested in tests/rates.test.ts)
+  for (const path of ["/rates/2016", "/rates/2099", "/rates/", "/rates/2026/x", "/rates/20260", "/rates/abcd"]) {
+    const none = await got(server, path);
+    assert.ok(none.status === 404 || none.type?.startsWith("text/html"), `${path}: ${none.status} ${none.type}`);
+    assert.ok(!text(none.body).includes('"rates"'), path);
+  }
+  const posted = await send(server, "/rates/2026", "{}", new Map(), { method: "POST" });
+  assert.deepEqual([posted.status, posted.headers.get("Allow"), posted.headers.getSetCookie(), await posted.json()], [405, "GET", [], { ok: false, why: "get-only" }]);
+});
+
 test("the gate shut: to everyone, on every route (SEC-10)", async () => {
   const shut = await start(8799, { GATE: "closed" });
   try {
@@ -807,7 +821,7 @@ test("the gate shut: to everyone, on every route (SEC-10)", async () => {
     // the app's own address says the same, and hands out nothing: no script, no styles, no licences
     const front = await got(shut, "/");
     assert.deepEqual([front.status, front.type, front.kept, front.policy, text(front.body)], [403, "text/html; charset=utf-8", "no-store, no-transform", NOTHING_POLICY, page]);
-    for (const path of [...[...readFileSync("dist/app/index.html", "utf8").matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!), "/assets/fonts/figtree.woff2", "/licences.txt"]) {
+    for (const path of [...[...readFileSync("dist/app/index.html", "utf8").matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!), "/assets/fonts/figtree.woff2", "/licences.txt", "/rates/2026"]) {
       const file = await got(shut, path);
       assert.deepEqual([file.status, file.kept, text(file.body)], [404, "no-store, no-transform", '{"ok":false,"why":"no-such-thing"}'], path);
     }

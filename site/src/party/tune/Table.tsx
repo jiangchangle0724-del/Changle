@@ -9,7 +9,6 @@ import { setLight } from "../../lib/motion";
 import type { TuneHandle } from "../../lib/music";
 import { loadPreview, rememberSong } from "../../lib/preview";
 import { haptic, sfx } from "../../lib/sfx";
-import { canTick } from "../../lib/switch";
 import { afterTap, Tick } from "../../lib/tick";
 import { SNAP_SECONDS } from "../../shared/songs";
 import { useStore } from "../../store";
@@ -19,6 +18,7 @@ import { Deck, type DeckLive, type DeckMood } from "./Deck";
 import { needleDrop, scratchVoice } from "./deckSound";
 import { FLIGHT, useFlight, type From } from "./flight";
 import { Four } from "./Four";
+import { HANDS_OFF, useLifting } from "./lifting";
 import type { Dressed } from "./looks";
 import { clipSeconds, hookOf, playClip, tuneChoice, useSongAudio } from "./parts";
 import { SongPlayer } from "./player";
@@ -47,8 +47,6 @@ const WHOSE_MS = 1300;
 const NOBODY_MS = 1700;
 /** the arm on its way over */
 const ARM_MS = 520;
-/** hands still coming down on the pads as the titles come up don't pick one */
-const HANDS_OFF = 450;
 
 type Props = {
   rec: Rec;
@@ -298,20 +296,10 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
     setStep("answer");
     sfx.buzz(i);
     haptic(30);
-    if (canTick()) setLifting(true);
+    slapped();
   };
-  /**
-   * An iPhone ticks in the hand as the finger lifts, if the pad is there still (lib/tick.tsx). So there the pads
-   * stay a moment longer, unseen, over the titles coming in: nobody's hand counts that soon anyway (HANDS_OFF).
-   * And nothing new may be pressed until then: when something to press turns up between a finger's coming down and its
-   * lifting, Safari takes the tap for a look around (as a mouse passing over a menu), and sends no click: no tick.
-   */
-  const [lifting, setLifting] = useState(false);
-  useEffect(() => {
-    if (!lifting) return;
-    const id = window.setTimeout(() => setLifting(false), HANDS_OFF);
-    return () => window.clearTimeout(id);
-  }, [lifting]);
+  // (an iPhone's pads stay under the finger till it lifts, unseen, over the titles coming in)
+  const [lifting, slapped] = useLifting();
   const due = useRef(0);
   useEffect(() => {
     if (step !== "answer") return;
@@ -475,7 +463,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drinks, drank]);
   /** the song has nothing left to say */
-  const over = !own.length || (!!told && (!drinks || drank));
+  const over = !lifting && (!own.length || (!!told && (!drinks || drank)));
 
   const last = dealt && round + 1 >= rounds;
   const onward = () => {
@@ -543,7 +531,11 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
   /** slapped on their own song: no titles for anybody to read meanwhile */
   const caught = step === "wrong" && !!who && own.includes(who);
   const titles = solo || step === "answer" || (step === "wrong" && !caught) || step === "right";
-  const guess = (id: string) => id !== got?.pid && tell(id);
+  const guess = (id: string) => {
+    if (id === got?.pid) return;
+    slapped();
+    tell(id);
+  };
   // at a computer: 1 to 4 (or A to D) are the titles, and the players' numbers their pads
   const keys = useRef((_: number) => {});
   keys.current = (n) => {
@@ -748,7 +740,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
               <button type="button" className={`btn btn-primary btn-lg btn-block tb-next ${auto && !last && over ? "is-running" : ""}`} style={{ ["--next" as string]: `${own.length ? NEXT_MS - 1500 : NEXT_MS}ms` } as CSSProperties} disabled={!over} onClick={() => afterTap(onward)}>
                 {last ? (zh ? "看结果" : "Scores") : zh ? "下一首" : "Next song"}
                 <ChevronRight size={20} aria-hidden="true" />
-                <Tick />
+                {over && <Tick />}
               </button>
             )}
           </TuneAction>
@@ -847,10 +839,13 @@ function HoldButton({ onHeld, disabled, children }: { onHeld: () => void; disabl
     if (disabled) return;
     setHeld(true);
     haptic(8);
+    // (in two goes: a phone that was busy the whole time may have the finger's lifting still to tell)
     timer.current = window.setTimeout(() => {
-      setHeld(false);
-      act.current();
-    }, HOLD_MS);
+      timer.current = window.setTimeout(() => {
+        setHeld(false);
+        act.current();
+      }, 50);
+    }, HOLD_MS - 50);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {

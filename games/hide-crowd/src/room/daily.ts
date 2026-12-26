@@ -28,7 +28,7 @@ export const DAILIES: readonly LevelSpec[] = [
   { arena: "plaza", play: "classic", rivals: [0, 1, 0], seconds: 150, hearts: 3, crowd: 9, twists: ["few"], goals: [goal("tags", 2), goal("hidden", 0), goal("fast", 60)] },
   { arena: "market", play: "classic", rivals: [1, 0, 1], seconds: 150, hearts: 3, goals: [goal("quest", 2), goal("hidden", 1), goal("fast", 45)] },
   { arena: "metro", play: "statues", rivals: [1, 0, 1, 0], laps: 2, quick: 1.35, twists: ["quick"], goals: [goal("top", 3), goal("still", 0), goal("fast", 45)] },
-  { arena: "gallery", play: "classic", rivals: [0, 1, 0], seconds: 150, fists: 9, twists: ["fists"], goals: [goal("tags", 2), goal("hidden", 1), goal("fast", 45)] },
+  { arena: "gallery", play: "classic", rivals: [0, 1, 0], seconds: 150, fists: 12, twists: ["fists"], goals: [goal("tags", 2), goal("hidden", 1), goal("fast", 45)] },
   { arena: "plaza", play: "crown", rivals: [1, 0, 1], crown: 40, goals: [goal("worn", 18), goal("hidden", 1), goal("fast", 40)] },
   { arena: "metro", play: "classic", rivals: [0, 1, 1], seconds: 150, hearts: 3, twists: ["dark"], goals: [goal("tags", 2), goal("clean", 1), goal("fast", 50)] },
   { arena: "market", play: "hot", rivals: [1, 0, 1], lives: 3, fuse: 16, twists: ["fuse"], goals: [goal("passes", 2), goal("burnt", 0), goal("fast", 60)] },

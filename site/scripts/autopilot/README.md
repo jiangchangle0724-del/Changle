@@ -14,15 +14,25 @@ It refuses any other address, because it presses whatever it sees.
 
 ```sh
 cd site
-node scripts/autopilot/solo.mjs                    # 17 one-phone games, a minute each
-node scripts/autopilot/tables.mjs                  # 17 games at a table: a big screen and four phones
+node scripts/autopilot/solo.mjs                    # every one-phone game, a minute each
+node scripts/autopilot/ways.mjs                    # every way out of a one-phone game: back, 大厅, and is the front page alive
+node scripts/autopilot/tables.mjs                  # every game of a table: a big screen and four phones
 SIT=11 node scripts/autopilot/tables.mjs 40 谁是卧底  # with eleven more people who only sit: a full table of fifteen
 node scripts/autopilot/evening.mjs                 # one table all evening, game after game, its memory weighed
 node scripts/autopilot/accidents.mjs               # no signal, reloads, somebody late, the host gone
+node scripts/autopilot/bare.mjs                    # styles a screen asks for and never loads (it lists, you decide)
 ```
 
 The first argument is the seconds for each game, the second the games (`accidents.mjs` takes only the
-games). `SAY=1` prints what each phone pressed, `PHONES=6` seats more of them, `ENGINE=chromium` plays in
-Chrome's engine instead of Safari's. `tables.mjs` leaves a picture of the big screen and of the host's phone
+games, or `all`). `SIT=6` makes a table of ten in the evening and the accidents too, `SAY=1` prints what each phone
+pressed, `PHONES=6` seats more of them, `ENGINE=chromium` plays in
+Chrome's engine instead of Safari's. `TV=852x342` is an iPhone on its side mirrored to the television, `PHONE=320x568`
+the smallest phone there is, `IN=en` a table that reads English.
+
+Quicker, and without this computer: put the label `autopilot` on a pull request, and GitHub's machines play all of it
+at once, about half an hour (`.github/workflows/autopilot.yml`; on a computer with two cores one round of the table
+games alone takes that long).
+
+`tables.mjs` leaves a picture of the big screen and of the host's phone
 for each game in `local-shots/autopilot/`: look at them, the script can't. Seven pages with 3D in them on a machine
 without a graphics card are slow (`still for 15 s`): that is the machine, not the game.

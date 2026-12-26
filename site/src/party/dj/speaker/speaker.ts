@@ -91,8 +91,10 @@ export class Speaker {
   private clockOffset: number | null = null;
   private volume = 1;
   private listeners = new Set<(t: Tick) => void>();
+  /** (an iPhone) a song's video has the phone's sound (`lend`) */
+  lent = false;
   private wake = () => {
-    if (document.visibilityState === "visible" && this.ctx.state !== "running" && this.ctx.state !== "closed") void this.ctx.resume().catch(() => {});
+    if (!this.lent && document.visibilityState === "visible" && this.ctx.state !== "running" && this.ctx.state !== "closed") void this.ctx.resume().catch(() => {});
   };
 
   /** Call inside the tap: the context is made and woken here; then `await ready()`. */
@@ -234,12 +236,22 @@ export class Speaker {
     }
   }
   /**
+   * On an iPhone or iPad a song's video takes the phone's sound: while it plays, this one, quiet under it, isn't
+   * woken however stopped it looks, or the phone would take the sound back and the song would stop (Steve on Dec 24:
+   * "为什么放一会会自动停下来"). Given back, it starts again.
+   */
+  lend(on: boolean) {
+    if (this.lent === on) return;
+    this.lent = on;
+    if (!on) this.wake();
+  }
+  /**
    * A sound that says it's running while its clock stands still: stop it and start it again (each
    * given a moment: one that never answers doesn't hold anything up).
    */
   nudge() {
     const c = this.ctx;
-    if (c.state !== "running") return;
+    if (c.state !== "running" || this.lent) return;
     const wait = (p: Promise<void>) => Promise.race([p, new Promise<void>((ok) => window.setTimeout(ok, 1500))]);
     void wait(c.suspend())
       .then(() => wait(c.resume()))

@@ -175,6 +175,30 @@ test("on a computer the places stand down the side and a place's parts beside ea
   expect(Math.round(bar.y + bar.height)).toBe(800);
 });
 
+test("a window made narrow just as a page is being drawn is a phone's too", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader, hasTouch: false });
+  // (wide till someone listens for its width, narrow from then on, with nothing more said of it)
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const list = real(query);
+      if (!query.startsWith("(min-width")) return list;
+      let heard = false;
+      return {
+        get matches() {
+          return heard ? list.matches : true;
+        },
+        addEventListener: () => void (heard = true),
+        removeEventListener: () => undefined,
+      } as unknown as MediaQueryList;
+    };
+  });
+  await page.goto(`/tuan/my?shop=${slug}`);
+  await expect(page.locator(".tabbar-tab[aria-current]")).toBeVisible();
+  await expect(page.locator(".wb-cols")).toHaveCount(0);
+});
+
 test("on a computer the places stay at the side of every other page of it too, its parts beside each other; made narrow, what's typed stays", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   for (const n of [1, 2]) await order(request, id, who(`小林${n}`, `016${n}`), [["黄小米", 1000]]);

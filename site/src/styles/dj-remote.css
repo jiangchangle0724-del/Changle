@@ -209,23 +209,66 @@
   font-size: var(--text-sm);
   text-align: center;
 }
+/* the TV's button in the bar too: on the smallest phones the name in one language */
+@media (max-width: 374px) {
+  .net-screen:has(.djr) > .topbar .bi-title > :last-child {
+    display: none;
+  }
+  .net-screen:has(.djr) > .topbar .bi-title > :first-child {
+    font-size: var(--text-xs);
+  }
+}
+/* no TV: the two ways to one, in sight at the top (Steve on Dec 24: making this phone the TV was hidden) */
 .djr-tv {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: var(--space-3);
   margin: 0 0 var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4);
   border-radius: var(--r-panel);
   background: var(--color-warning);
   color: var(--color-on-accent);
-  font-size: var(--text-sm);
-  font-weight: 700;
+}
+.djr-tv > p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font: 800 var(--text-md) / 1.3 var(--font-text);
 }
 .djr-tv svg {
   flex: none;
 }
-.djr-tv b {
+.djr-tv > small {
+  font: 600 var(--text-sm) / var(--leading) var(--font-text);
+}
+.djr-tv > small b {
   white-space: nowrap;
+}
+.djr-tv-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.djr-tv-ways button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--color-on-accent) 14%, transparent);
+  color: inherit;
+  font: 800 var(--text-md) / 1.2 var(--font-text);
+}
+.djr-tv-ways button.is-main {
+  background: var(--color-on-accent);
+  color: var(--color-warning);
+}
+.djr-tv-ways button:active {
+  transform: scale(0.97);
 }
 .djr-spin {
   animation: djx-spin 900ms linear infinite;
@@ -1216,8 +1259,17 @@
   place-items: center;
   font: 800 var(--text-xs) / 1 var(--font-text);
 }
+/* (the video over the whole TV, and the dancer: side by side) */
+.djr-wides {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
 .djr-wide {
   display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-2);
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
@@ -1922,6 +1974,36 @@
 }
 .djr-switch[aria-checked="true"] > i::after {
   transform: translateX(22px);
+}
+/* KTV 模式, under the search box: lit while it's on, as the page's + turns to a mic */
+.djr-switch.djr-ktv {
+  min-height: 60px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  background: color-mix(in oklab, var(--gel-violet) 12%, var(--color-surface));
+  transition: background-color var(--dur-enter) linear;
+}
+.djr-switch.djr-ktv[aria-checked="true"] {
+  background: color-mix(in oklab, var(--gel-violet) 42%, var(--color-surface));
+}
+.djr-switch.djr-ktv[aria-checked="true"] > i {
+  background: var(--gel-violet);
+}
+.djr-ktv .djx-toy {
+  font-size: 40px;
+}
+.djr-switch.djr-ktv small {
+  margin-top: 0;
+}
+.djr-switch.djr-ktv[aria-checked="true"] small {
+  color: var(--color-text);
+}
+.djr-asked-text .djr-asked-ktv {
+  color: var(--gel-violet);
+}
+.djr-asked-text .djr-asked-own {
+  color: var(--color-warning);
+  white-space: normal;
 }
 .djr-need p {
   margin: 0;

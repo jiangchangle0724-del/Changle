@@ -25,9 +25,9 @@ export type Show =
   /** the king thinks it over */
   | { at: "order"; king: string }
   /** the lamps look for the ones called, then they stand out front */
-  | { at: "call"; king: string; called: Summoned[]; /** seconds before the seal comes down (an edict that unrolls first) */ lag?: number }
+  | { at: "call"; king: string; called: Summoned[]; /** seconds before the seal comes down (an edict that unrolls first) */ lag?: number; /** and more of them before the lamps go looking (a big screen goes first) */ wait?: number }
   /** the crown is tossed between two of them */
-  | { at: "toss"; king: string; rebel: string; wins: boolean }
+  | { at: "toss"; king: string; rebel: string; wins: boolean; /** seconds they stand facing each other before it goes up (a big screen goes first) */ wait?: number }
   /** done as told: a bow and a cheer */
   | { at: "cheer"; king: string };
 
@@ -522,7 +522,7 @@ export function makeStage(o: {
     shake.v += 14;
     for (const p of other(king)) p.act("scared", "worried");
     frame(wide > 0.55 ? { x: 0, y: 1.75, z: 0.2, yaw: 0, pitch: 0.12, w: 7.4, h: 3.9 } : { x: 0, y: 1.9, z: 0.2, yaw: 0, pitch: 0.13, w: 4.6, h: 4.6 }, 0.75);
-    yield 0.5;
+    yield 0.5 + (s.wait ?? 0);
     // the lamps go looking
     const line = other(king);
     const hunters = beams.slice(0, Math.max(1, Math.min(3, called.length)));
@@ -585,7 +585,7 @@ export function makeStage(o: {
     o.onDone("call");
   }
 
-  function* tossing(king: Person, rebel: Person, wins: boolean): Script {
+  function* tossing(king: Person, rebel: Person, wins: boolean, wait: number): Script {
     const rest = listed().filter((p) => p !== king && p !== rebel);
     cupTo(false);
     dark(0.55, true);
@@ -605,7 +605,7 @@ export function makeStage(o: {
       b.follow = i === 0 ? king : i === 1 ? rebel : null;
       b.wide = 1.4;
     });
-    yield calm ? 0 : 0.85;
+    yield calm ? 0 : 0.85 + wait;
     // up it goes
     wear(null);
     cr.on = null;
@@ -708,7 +708,7 @@ export function makeStage(o: {
       case "toss": {
         const k = find(s.king);
         const r = find(s.rebel);
-        if (k && r && k !== r) run(tossing(k, r, s.wins));
+        if (k && r && k !== r) run(tossing(k, r, s.wins, s.wait ?? 0));
         return;
       }
       case "cheer": {

@@ -59,12 +59,13 @@ def paid(pages):
 
 
 def order(king, two=True, timeout=60000):
-    """The king picks one of the three (one for two people, if there is one), calls numbers, seals it.
-    How many were called."""
+    """The king picks one of the three (one for two people, if there is one; never one left to the reels,
+    which takes its time to say what it is), calls numbers, seals it. How many were called."""
     king.wait_for_selector(".kg-offers", timeout=timeout)
     king.wait_for_timeout(900)
     offers = king.locator(".kg-offer")
-    pick = next((i for i in range(offers.count()) if offers.nth(i).locator(".kg-coin").count() == 2), 0) if two else 0
+    plain = [i for i in range(offers.count()) if not offers.nth(i).locator(".is-fate").count()] or [0]
+    pick = next((i for i in plain if offers.nth(i).locator(".kg-coin").count() == 2), plain[0]) if two else plain[0]
     offers.nth(pick).click()
     king.wait_for_selector(".kg-numbers")
     # (someone may be in the order twice: as many as it takes, not as many as there are blanks)

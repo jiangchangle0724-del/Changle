@@ -377,7 +377,7 @@ them (PR #5 studied its trailer). What makes that game work, and what this one d
 * **A punch that lands, felt** (`ui/Arena3D.tsx`, `people.ts`): a beat of stillness (a hit-stop, 95 ms
   for a tag), the camera's kick toward the floor, sparks where the blow lands, the body turning to the
   blow and flying off its feet, dust where its back hits the floor, then up again. A passer-by who is
-  punched by mistake goes down too, so everyone sees the mistake (the puncher recoils, stunned). The
+  punched by mistake goes down too, so everyone sees the mistake (the puncher recoils, and stands there dizzy: below). The
   round's last blow plays in slow motion before the results cover it. With reduced motion: none of the
   stillness, kicks, sparks, dust or slow motion.
 * **And harder** (2026-11-19, the big upgrade's third part, the feel; `ui/shake.ts`, `people.ts`,
@@ -748,6 +748,36 @@ player pick the place as soon as they're in, and each place's round felt too sho
   the test room's stall setting starts the other players away from every stall: both used to fail
   now and then on a busy machine.
 
+## A wrong punch (2026-12-24)
+
+Steve: "打错人后的迟钝时间要长一点，不然大家只会去一直乱打". Whoever hit a passer-by used to stand still for 0.62 s, less
+than any punch takes to be ready again (0.82), so it cost nothing. Measured with make-believe people in 混战, sixty
+rounds each: one who walks up to whoever is nearest and punches, over and over, among people who look first.
+
+| who's playing | the masher comes first: before | standing still for longer, up to 4 s | now |
+| --- | --- | --- | --- |
+| one masher and three who look | 83% of rounds | 25 to 48% | 3% |
+| two mashers and six who look | 96% | 58 to 70% | 40% |
+
+(By luck alone: 25% each time.) A longer wait alone doesn't do it: long enough to stop a masher, it's no fun for
+someone who made one mistake. What does is a fist that's no use for a while, and for longer each time in a row.
+
+* **They stand there dizzy** for two seconds (`DIZZY_MS`): the stars, a sway from the feet up like a top running
+  down, arms hanging, eyes half shut (`people.ts` `sway`; with reduced motion no sway). They're on their feet, so
+  anyone can hit them (`isDown`): the ring lights round them like round anyone. Hit, they go down like anyone, and
+  get up in another body.
+* **Their fist is sore** for four seconds from the blow, six if it's the second passer-by in twenty seconds, eight
+  from the third on (`SORE_MS` and the rest). It goes with them into another body. The seconds count down on the
+  punch button where the fist was, over the slice that closes, and the line says it: 打错人了！4 秒不能出拳.
+* **A passer-by who hits someone stands dizzy just as long**, so being dizzy gives nobody away. Data on the wire
+  says who is dizzy (`z`), never whose fist is sore.
+* **With the hot dumpling in hand** there's the dizziness and no sore fist: its fuse is price enough, and they have
+  to be rid of it. **In the lobby's warm-up** a short daze, as before: that's for fooling about.
+* The computers pay it too. The levels were measured again (sixteen tries each, forty for the last): on the whole
+  they are as hard as they were (a beginner gets through 70% as before, someone with the idea 79%, a good player
+  79%), but the last one, the gauntlet against seven sharp ones, is a last one now: a beginner gets through 55%,
+  not 90. One of the days' (nine punches at the theatre) had become too hard, and has twelve.
+
 ## Nobody is marked
 
 The game is about not being found, so nothing a screen is sent may tell a player from a
@@ -837,7 +867,7 @@ wins. With the whole-match switch on and four or more players at the start, the 
   least `MIN_CROWD_LEFT` passers-by). They steer like players (a player's pace, Blend in), but their punch
   is a feint: it lands on nobody, and on every screen it looks like any punch at nothing. They score by
   drawing punches: one that lands on a trickster knocks it down as it would a passer-by, the puncher is
-  stunned as for a passer-by, and the trickster gets a point (`fooled`) and gets up in another body far
+  dizzy and sore as for a passer-by, and the trickster gets a point (`fooled`) and gets up in another body far
   away, as a tagged player does. They're never ranked or in a tie, never walk off, and stay through
   overtime (the passers-by go; the tricksters are what's left to fool you). In the final, half the
   crowd can be tricksters.

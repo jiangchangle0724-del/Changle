@@ -55,8 +55,9 @@ const ICONS = {
   // the round's winner, on the results
   crown: "M4.5 19h15M5.5 16L3.5 7.5l5 3.5L12 4.5l3.5 6.5 5-3.5-2 8.5z",
   note: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0zM9 10l10-2",
-  // Safari's page menu, as iOS draws it at the left of the address bar
+  // Safari's page menu, as iOS draws it at the left of the address bar: three lines since iOS 27, a box over two before
   pageMenu: "M4 7h16M4 12h16M4 17h10",
+  pageBox: "M6 3.5h12a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2zM4 16h16M4 20.5h10.5",
   // the night market: a firework, and the four stalls' snacks (squid on a stick, fish balls on a
   // skewer, bubble tea with its straw and pearls, a tornado potato)
   firework: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8",

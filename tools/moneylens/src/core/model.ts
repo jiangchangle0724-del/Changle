@@ -12,6 +12,12 @@ import type { DateStyle, Day } from "./dates";
 
 /** The account types of the first release (IN-3). */
 export type AccountKind = "chequing" | "savings" | "credit";
+/**
+ * Money that is not at a bank (Steve, 24 December 2026): cash, or a payment app's own account. Kept as a chequing account
+ * with this beside its kind, so that a version of the app that knows of none still reads it and its lines.
+ */
+export type Wallet = "cash" | "alipay" | "wechat";
+export const WALLETS: readonly Wallet[] = ["cash", "alipay", "wechat"];
 
 /** One posted line of a statement, as a parser reads it. */
 export type ParsedLine = {
@@ -48,7 +54,8 @@ export type Warning =
   | "other-currency-lines" // lines in a currency that isn't the account's were kept as printed (IN-4)
   // The two things a CSV file can leave open (anycsv.ts). The preview asks the person, and the answer is kept with the account.
   | "date-order-guessed" // which number in "03/04/2026" is the month was assumed; nothing in the file settles it
-  | "sign-guessed"; // which amounts are money out was assumed, not read off the file
+  | "sign-guessed" // which amounts are money out was assumed, not read off the file
+  | "read-with-doubt"; // some lines were read off a picture with doubt (shots.ts): the preview shows them beside it
 
 /** One account's part of one file. */
 export type ParsedStatement = {
@@ -61,6 +68,8 @@ export type ParsedStatement = {
     currency: string;
     /** The last four digits of the account or card number. The rest never leaves the parser (IMP-6). */
     last4?: string;
+    /** The payment app it is from. */
+    wallet?: Wallet;
   };
   /** The period the file says it covers. */
   from?: Day;
@@ -77,13 +86,20 @@ export type ParsedStatement = {
   /** What the first few of them say, their numbers masked, for the person to look them up by. Shown and let go: never saved, logged or summed up. */
   unreadWords?: string[];
   warnings: Warning[];
+  /** How far the lines are from what the file itself says all of them came to (walletfile.ts): 0 when they agree. */
+  off?: number;
+  /** What the app itself says each month came to, where its pictures show it (shots.ts): what the lines are checked against. */
+  months?: MonthSaid[];
 };
+/** A month's own sums on a payment app's bill, in the smallest unit: what went out and what came in. */
+export type MonthSaid = { month: string; out?: number; in?: number };
 
 /** Why a file was refused. Nothing of it is saved (IMP-3, T-11). */
 export type ImportError =
   | "empty"
   | "too-big"
-  | "not-a-statement" // a photo, a spreadsheet, a web page, anything that isn't a statement export
+  | "not-a-statement" // a photo, an old .xls, a web page, anything that isn't a statement export
+  | "archive" // a zip that is no workbook, or one that asks for a password: the file in it is what is wanted
   | "pdf-not-yet" // a PDF handed over as bytes: its text has to be taken out first (web/pdf.ts), and is then read by pdfstatement.ts
   | "no-parser" // text, but not a table of dated amounts
   | "layout-unclear" // a table, but which column is the day or the money can't be told: the person says (anycsv.ts)
@@ -154,6 +170,8 @@ export type Account = {
   currency: string;
   /** The user's own name for it. */
   name: string;
+  /** Cash, or a payment app: no bank sends a statement of it, and what it holds is only known when the person says. */
+  wallet?: Wallet;
   institution?: string;
   last4?: string;
   /** Other last four digits it goes by: those of accounts the person put into it (a card with a new number, `joinAccounts`). */
@@ -178,7 +196,7 @@ export type Account = {
  * after the user's rules and names. "kind" is what the statement itself says a payment is for (pay, insurance), before
  * what its merchant usually is.
  */
-export type Source = "user" | "pair" | "rule" | "alias" | "card" | "kind" | "dictionary" | "ai" | "none";
+export type Source = "user" | "pair" | "rule" | "alias" | "card" | "funds" | "kind" | "dictionary" | "ai" | "none";
 
 /** A transaction kept in the vault. */
 export type Txn = {

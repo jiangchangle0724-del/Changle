@@ -67,9 +67,10 @@ for (const width of [320, 390]) {
 
 test("01 · a full day explains how to continue and an unscheduled offer still goes to name", async ({ page, request }) => {
   for (const scheduled of [false, true]) {
-    const { id, url } = await start(request, scheduled ? { slots: { ...slots, to: slots.from + slots.length } } : {});
+    // (two times a day: with one, a day that's full says so on its own button, menu-days.spec.ts)
+    const { id, url } = await start(request, scheduled ? { slots: { ...slots, to: slots.from + 2 * slots.length } } : {});
     const { items, slots: days } = await offerOf(request, id);
-    if (days) await order(request, id, buyer, [[items[0].name, 1000]], { slot: days[0].slots[0].at });
+    for (const { at } of days?.[0].slots ?? []) await order(request, id, buyer, [[items[0].name, 1000]], { slot: at });
     await page.goto(url);
     await page.getByRole("button", { name: "加一份 " + items[0].name }).click();
     await page.locator(".dock .btn-primary").click();
@@ -82,7 +83,7 @@ test("01 · a full day explains how to continue and an unscheduled offer still g
     await page.locator(".bar-lang").click();
     await expect(page.getByText("Fully booked. Pick another day")).toBeVisible();
     await page.locator(".slot-day").nth(1).click();
-    await expect(page.locator(".slot")).toBeEnabled();
+    await expect(page.locator(".slot:enabled")).toHaveCount(2);
     await expect(page.getByText("Fully booked. Pick another day")).toHaveCount(0);
   }
 });
@@ -222,10 +223,12 @@ test("11 · cold checkout and refresh skip the catalog, including its pictures a
   await page.getByRole("link", { name: "去结算" }).click();
   await expect(page.locator("form.page")).toBeVisible();
   expect(pictures).toEqual([]);
-  await page.goBack();
-  await expect(page.locator(".page-offer")).toBeVisible();
+  // (and back from it is the carts at once: no list of the goods nobody asked for between, T141)
+  await page.reload();
+  await expect(page.locator("form.page")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/tuan/cart");
+  await expect(page.getByRole("link", { name: "去结算" })).toBeVisible();
 });
 
 test("11 · waiting, empty, browse, Buy now, then edit the placed order", async ({ page, request }) => {

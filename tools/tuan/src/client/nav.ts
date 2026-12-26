@@ -84,8 +84,23 @@ export function go(url: string, { replace = false } = {}) {
 const rows = () => document.querySelectorAll<HTMLElement>("[data-scroll-row]");
 const rowsAt = () => Object.fromEntries(Array.from(rows(), (row) => [row.dataset.scrollRow!, row.scrollLeft]));
 
-/** Where a page is: how far down, and how far its rows are along. */
-interface Place { y: number; rows?: Record<string, number> }
+/** Where a page is: how far down, and how far its rows are along; down a merchant's list of orders, which card is the
+ * first to begin in sight, and where on the screen (T139: the cards out of sight are guessed at till they're drawn,
+ * content-visibility in styles.css, so the same number of pixels down can be another card). */
+interface Place { y: number; rows?: Record<string, number>; card?: [id: string, top: number] }
+const cards = () => [...document.querySelectorAll<HTMLElement>(".orders > .order[id]")];
+function cardAt(): Place["card"] {
+  if (!scrollY) return undefined;
+  // (one taller than the screen: its own top, over it)
+  let over: Place["card"];
+  for (const card of cards()) {
+    const { top, bottom } = card.getBoundingClientRect();
+    if (top >= innerHeight) break;
+    if (top >= 0) return [card.id, top];
+    if (bottom > 0) over = [card.id, top];
+  }
+  return over;
+}
 /** Where this tab's steps were when their document went (over to the merchants' side, or reloaded): by the step's own
  * key, or by its address where the browser gives none. In this tab's own storage, the last few of them. */
 const LEFT = "tuan.left";
@@ -101,7 +116,7 @@ function placesLeft(): [string, Place][] {
 function leaveMark() {
   const key = stepKey();
   try {
-    sessionStorage.setItem(LEFT, JSON.stringify([...placesLeft().filter(([one]) => one !== key), [key, { y: scrollY, rows: rowsAt() }]].slice(-20)));
+    sessionStorage.setItem(LEFT, JSON.stringify([...placesLeft().filter(([one]) => one !== key), [key, { y: scrollY, rows: rowsAt(), card: cardAt() }]].slice(-20)));
   } catch {
     // (no storage: the page starts at its top)
   }
@@ -138,6 +153,11 @@ function hold(page: string, srcs: string[]) {
   }));
   while (held.size > 3) held.delete(held.keys().next().value!);
 }
+/**
+ * A sheet comes over the page (common.tsx), with a step of its own: where the page is, written in the page's step now. A
+ * link in the sheet takes the sheet's step (`open`), so back from there is this one.
+ */
+export const markPlace = () => history.replaceState({ ...history.state, y: scrollY, rows: rowsAt(), card: cardAt(), pics: picturesInSight() }, "");
 /** Back to a page: the pictures it showed decoded before it slides in (a moment at most, while the page on
  * screen holds still), so none slides in blank. */
 function pictures(page: string, srcs: unknown): Promise<unknown> | null {
@@ -195,6 +215,8 @@ export function navigate(
    * a moment later), gets there once it can. Never against the reader: a touch, a wheel or a key and it's theirs. */
   function settle(id: number, at: Place, { hash = "", focus = false } = {}) {
     let focused = !focus;
+    const card = () => (at.card ? document.getElementById(at.card[0]) : null);
+    const off = (el: HTMLElement) => el.getBoundingClientRect().top - at.card![1];
     const place = () => {
       const title = document.querySelector("h1");
       if (title && !focused) {
@@ -203,32 +225,53 @@ export function navigate(
         focused = true;
       }
       scrollTo(0, at.y);
+      const by = card();
+      if (by) {
+        // (the ones just over it are drawn at once, each as tall as it is, so nothing moves a frame later)
+        const all = cards();
+        const nth = all.indexOf(by);
+        for (const one of all.slice(Math.max(0, nth - 8), nth)) one.style.setProperty("content-visibility", "visible");
+        scrollBy(0, off(by));
+      }
       if (buyer && at.rows) {
         for (const row of rows()) row.scrollLeft = at.rows[row.dataset.scrollRow!] ?? 0;
       }
       if (buyer && hash && !at.y) document.getElementById(hash.slice(1))?.scrollIntoView();
       sharpen();
-      return title && scrollY >= at.y - 1;
+      return title && (by ? Math.abs(off(by)) < 2 : scrollY >= at.y - 1);
     };
-    if (place()) return;
+    const there = place();
+    if (there && !card()) return;
     const late = !!document.querySelector("h1") && !document.querySelector("[data-waiting]");
-    const observer = new MutationObserver(() => {
-      if (step !== id || place()) stop();
-    });
-    const grew = new ResizeObserver(() => {
-      if (step !== id || place()) stop();
-    });
+    // (and held there for a moment, whatever over it still comes)
+    let frames = 10;
+    const hold = () => {
+      const by = card();
+      if (step !== id || stopWaiting !== stop || !by || !frames--) return stop();
+      if (Math.abs(off(by)) >= 1) scrollBy(0, off(by));
+      requestAnimationFrame(hold);
+    };
+    const look = () => {
+      if (step !== id || stopWaiting !== stop) return stop();
+      if (!place()) return;
+      observer.disconnect();
+      grew.disconnect();
+      requestAnimationFrame(hold);
+    };
+    const observer = new MutationObserver(look);
+    const grew = new ResizeObserver(look);
     const theirs = ["touchstart", "wheel", "keydown", "pointerdown"] as const;
     const stop = () => {
       observer.disconnect();
       grew.disconnect();
       clearTimeout(timer);
       for (const kind of theirs) removeEventListener(kind, stop);
-      stopWaiting = undefined;
+      if (stopWaiting === stop) stopWaiting = undefined;
     };
     const timer = setTimeout(stop, late ? 1_500 : 10_000);
     stopWaiting = stop;
     for (const kind of theirs) addEventListener(kind, stop, { passive: true });
+    if (there) return void requestAnimationFrame(hold);
     observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
     grew.observe(document.body);
   }
@@ -279,7 +322,7 @@ export function navigate(
         // Preact draws in a microtask: let it (and what its first layout effects set) finish, in this task.
         for (let i = 0; i < 4; i++) await Promise.resolve();
         if (step !== id) return;
-        settle(id, { y, rows: saved?.rows }, { hash, focus: true });
+        settle(id, { y, rows: saved?.rows, card: back ? saved?.card : undefined }, { hash, focus: true });
         if (!picture || !running) return;
         const target = grow ? document.querySelector<HTMLElement>(".detail-slide:first-child .picture-small")
           ?? document.querySelector<HTMLElement>(".page-good .detail-media, .ghost-cover")
@@ -322,8 +365,12 @@ export function navigate(
     // (a tap while the last move still waits for its page takes that move's place in history)
     if (replace || shown !== drawn) {
       history.replaceState({ previous: history.state?.previous }, "", url);
+    } else if (history.state?.sheet) {
+      // From a sheet: its step is the next page's, or back from there would stop at it first, where nothing seems to happen.
+      hold(address(), history.state.pics ?? []);
+      history.replaceState({ previous: address() }, "", url);
     } else {
-      const state = { ...history.state, y: scrollY, pics: picturesInSight() };
+      const state = { ...history.state, y: scrollY, card: cardAt(), pics: picturesInSight() };
       hold(address(), state.pics);
       if (buyer) {
         state.rows = rowsAt();

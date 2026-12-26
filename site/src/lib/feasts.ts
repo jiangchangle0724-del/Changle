@@ -3,14 +3,17 @@
  * feast's (Steve, 2026-12-24: 「圣诞节的皮肤和配套的音乐」, then the New Year's), arranged and recorded for it
  * (scripts/feast_songs), with one or two that 木头人蹦迪 has. As on every other day it is one programme: the same song at
  * the same moment on every phone and TV, bands in the evening, a harp or a piano at midnight. The programme is worked
- * out here from the time alone; each song is one file, fetched while the one before it plays. Where they can't be had
- * (no signal, a phone asked to save data) the everyday station plays instead.
+ * out here from the time alone; each song is one file, fetched while the one before it plays.
+ * A file that doesn't come (a phone changing networks, the TV's Wi-Fi as a picture is sent to it) is asked for again,
+ * and it is quiet till then: the everyday station never stands in. It did at first, for the rest of the night, and
+ * the TV played one music and the phones around it another (Steve, 2026-12-25).
  */
 import { SONG_FILES } from "../party/freeze/songFiles";
 import { CLICK_S, clickIn } from "../party/freeze/tape";
 import { skinOf, type Skin } from "../shared/season";
 import type { Bus } from "./audio/engine";
 import { NEWYEAR_FILES, XMAS_FILES, type Recorded } from "./feastFiles";
+import { onAir } from "./onAir";
 import { perfOf, runAt, serverNow, shuffled, slew, type Mood } from "./station";
 
 /** `gain`: the quiet ones are mastered quieter; heard one after another they're to sit side by side. `loops`: a round of a dance game's, without an end of its own: it is faded out */
@@ -77,16 +80,18 @@ export function slotAt(ms: number): Slot | undefined {
 type Tape = { buf: AudioBuffer; /** where its first beat is (s) */ from: number };
 /** the last two asked for: the one playing and the next (a minute of sound is some 20 MB in memory) */
 const tapes = new Map<string, Promise<Tape | null>>();
+/** where the click is when it can't be made out (make.py writes it at 0.04 s, and a decoder is a little late): a hair off the others is better than nothing */
+const CLICK_AT = 0.06;
 function fetchTape(b: Bus, song: Song): Promise<Tape | null> {
   const had = tapes.get(song.id);
   if (had) return had;
   const p = (async () => {
     try {
-      const res = await fetch(song.file);
+      // (on a line that died without a word it would never say no)
+      const res = await fetch(song.file, { signal: AbortSignal.timeout?.(20_000) });
       if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
       const buf = await b.c.decodeAudioData(await res.arrayBuffer());
-      const click = clickIn(buf.getChannelData(0), buf.sampleRate);
-      return click == null ? null : { buf, from: click + CLICK_S };
+      return { buf, from: (clickIn(buf.getChannelData(0), buf.sampleRate) ?? CLICK_AT) + CLICK_S };
     } catch {
       return null;
     }
@@ -99,15 +104,18 @@ function fetchTape(b: Bus, song: Song): Promise<Tape | null> {
   return p;
 }
 
+/** the songs this page has fetched ahead (`ahead`) */
+const kept = new Set<string>();
+
 const FADE_S = 2;
 /** A song further off than this from where the programme is starts again in its place (a phone that slept). */
 const OFF_S = 0.09;
 
 /**
- * Play the programme from where it is, at `volume` on the music bus. `lost`: called once when there's nothing
- * to play here (no file, the season over): whoever asked plays the everyday station.
+ * Play the programme from where it is, at `volume` on the music bus. `over`: called once, when the season is.
+ * `ahead`: the screen a whole room listens to fetches every song once (9 MB), so that it has them when its network hasn't.
  */
-export function playFeast(b: Bus, volume: number, lost: () => void) {
+export function playFeast(b: Bus, volume: number, over: () => void, ahead = false) {
   const { c } = b;
   const out = c.createGain();
   out.gain.value = volume;
@@ -116,6 +124,10 @@ export function playFeast(b: Bus, volume: number, lost: () => void) {
   let dead = false;
   let on: { slot: Slot; src: AudioBufferSourceNode; lane: GainNode; /** what the audio clock said at its first beat */ zero: number } | null = null;
   let asked = "";
+  /** the song being fetched; how often in a row one didn't come, and when it is asked for again (performance.now()) */
+  let waiting: Slot | null = null;
+  let missed = 0;
+  let again = 0;
 
   // (as lib/music.ts does for the everyday station: when a sound put on the audio clock is heard)
   const measure = () => {
@@ -169,8 +181,29 @@ export function playFeast(b: Bus, volume: number, lost: () => void) {
     }
     src.start(when, tape.from + late);
     src.stop(end + (slot.cut ? 0.05 : 0.1));
-    src.onended = () => lane.disconnect();
+    src.onended = () => {
+      lane.disconnect();
+      if (on?.src === src) onAir();
+    };
     on = { slot, src, lane, zero };
+    onAir(`${skinOf(slot.start)}:${slot.song.id}`);
+  };
+
+  const fetchAhead = async () => {
+    if (!ahead) return;
+    ahead = false;
+    const feast = skinOf(serverNow());
+    for (const { file } of feast ? FEASTS[feast].songs : []) {
+      if (kept.has(file)) continue;
+      await new Promise((r) => window.setTimeout(r, 1500));
+      if (dead) return;
+      try {
+        const res = await fetch(file, { priority: "low" });
+        if (res.ok && (await res.arrayBuffer())) kept.add(file);
+      } catch {
+        /* the song asks for it itself when its turn comes */
+      }
+    }
   };
 
   const same = (a: Slot, z: Slot) => a.start === z.start && a.song === z.song;
@@ -184,7 +217,10 @@ export function playFeast(b: Bus, volume: number, lost: () => void) {
     slew();
     measure();
     const now = serverNow();
-    if (!skinOf(now)) return finish(1.2);
+    if (!skinOf(now)) {
+      stop(1.2);
+      return over();
+    }
     if (on && Math.abs(at(on.slot.start) - on.zero) > OFF_S) drop(0.05);
     // (the next one is on the clock already, waiting for this one to end)
     if (on && on.slot.start > now) return;
@@ -195,28 +231,36 @@ export function playFeast(b: Bus, volume: number, lost: () => void) {
       if (slot.end - now > 2500) {
         // (what comes next is here by the time it's wanted)
         const next = slotAt(slot.end + 1);
-        if (next && (now - slot.start > 8000 || slot.end - now < 20_000)) if (asked !== next.song.id) void fetchTape(b, ((asked = next.song.id), next.song));
+        if (next && (now - slot.start > 8000 || slot.end - now < 20_000))
+          if (asked !== next.song.id) {
+            asked = next.song.id;
+            void fetchTape(b, next.song).then((tape) => tape || window.setTimeout(() => (asked = ""), 4000));
+          }
         return;
       }
       slot = slotAt(slot.end + 1);
       if (!slot) return;
     }
     if (on && same(on.slot, slot)) return;
-    const want = slot;
+    if (waiting && same(waiting, slot)) return;
+    if (!waiting && performance.now() < again) return;
+    const want = (waiting = slot);
     void fetchTape(b, want.song).then((tape) => {
+      if (waiting === want) waiting = null;
       if (dead || (on && same(on.slot, want))) return;
-      if (!tape) return finish(0.3);
+      if (!tape) {
+        again = performance.now() + Math.min(20_000, 1500 * 2 ** missed++);
+        return;
+      }
+      missed = 0;
       if (serverNow() < want.end - 400) put(want, tape);
+      void fetchAhead();
     });
   };
-  function finish(fade: number) {
-    if (dead) return;
-    stop(fade);
-    lost();
-  }
   function stop(fade = 0.02) {
     if (dead) return;
     dead = true;
+    onAir();
     window.clearInterval(timer);
     // (a game with a soundtrack of its own wants that memory more: the phone keeps the files, so they are back in a moment)
     tapes.clear();

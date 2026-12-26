@@ -111,14 +111,17 @@ test("示例店: marked on home and linked from 开店, with a cart that checks 
   expect(saved.ok(), await saved.text()).toBe(true);
   const page = await phone(browser, { viewport: { width: 390, height: 844 } });
   const shot = async (name: string) => test.info().attach(name, { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
-  await page.goto("/tuan/");
+  await page.goto("/tuan/shops");
   const shop = page.locator(`a.store[href="/tuan/s/${slug}"]`);
   await expect(shop.getByText("示例店", { exact: true })).toBeVisible();
-  await fits(page, "示例店 on home");
+  await fits(page, "示例店 in 商家");
   await shop.scrollIntoViewIfNeeded();
-  await shot("demo-home");
+  await shot("demo-shops");
+  // …and on home, where its goods, its group buy and, searched for, the shop itself say so too
+  await page.goto("/tuan/");
   await page.getByRole("searchbox").fill(name);
-  await expect(shop.getByText("示例店", { exact: true })).toBeVisible();
+  await expect(page.locator(`a.kept-card[href="/tuan/s/${slug}"]`).getByText("示例店", { exact: true })).toBeVisible();
+  await expect(page.locator("section[aria-labelledby='home-goods'] .good-cell").first()).toContainText("示例");
   const deal = page.locator(`a.deal-link[href="${url}"]`);
   await expect(deal.getByText("示例店", { exact: true })).toBeVisible();
   await deal.click();
@@ -400,8 +403,8 @@ test("change an order, open it from another phone with the last four digits, can
   await other.getByRole("button", { name: "打开" }).click();
   await expect(other.locator(".ticket .code")).toHaveText(code);
   await expect(other.locator(".sums-total")).toHaveText("合计$84.80");
-  // …and by its code from home, typed loosely
-  await other.goto("/tuan/");
+  // …and by its code from 我的, typed loosely
+  await other.goto("/tuan/me");
   // (the lookup is a link until it's wanted, and then the field is ready to type in)
   await other.getByRole("button", { name: "用订单号查单" }).click();
   await expect(other.locator('input[name="code"]')).toBeFocused();
@@ -458,7 +461,9 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await expect(page.locator(".toast")).toHaveText("有东西不够了，已经按剩下的改好，请再看一眼。");
   await expect(page.locator("form.page")).toHaveCount(0);
   await expect(row(page, "土鸡蛋 30 枚").locator(".item-tag-warn")).toHaveText("卖完了");
-  await expect(row(page, "土鸡蛋 30 枚").locator(".add, .stepper")).toHaveCount(0);
+  // (none to add: where the + was, 到货告诉我, T126)
+  await expect(row(page, "土鸡蛋 30 枚").locator(".add:not(.add-wait), .stepper")).toHaveCount(0);
+  await expect(row(page, "土鸡蛋 30 枚").locator(".add-wait")).toHaveAttribute("aria-pressed", "false");
   await expect(dock(page).locator(".dock-count")).toHaveText("1 件");
   await expect(dock(page).locator(".dock-total")).toHaveText("$38.00");
 
@@ -570,20 +575,23 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   const res = await page.goto("/tuan/");
   expect(res?.headers()["x-robots-tag"]).toBeUndefined();
   await expect(page.locator(".hero h1")).toHaveText("大温小店的好东西");
-  await expect(page.getByRole("link", { name: "商家入口" })).toHaveAttribute("href", "/tuan/my");
+  // …and so may 商家, which has the merchants' way in (T129)
+  expect((await page.goto("/tuan/shops"))?.headers()["x-robots-tag"]).toBeUndefined();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("商家");
+  await expect(page.getByRole("link", { name: "商家入口" }).first()).toHaveAttribute("href", "/tuan/my");
   // every other page stays out of search engines
   expect((await page.goto(url))?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
 });
 
-test("home: new shops wear a tag but have no separate row when every shop is new", async ({ browser, request }) => {
+test("商家: new shops wear a tag but have no separate row when every shop is new", async ({ browser, request }) => {
   const { slug } = await start(request);
   const page = await phone(browser);
-  await page.goto("/tuan/");
+  await page.goto("/tuan/shops");
   const tag = page.locator(`a.store[href$="/s/${slug}"] .store-new`);
   await expect(tag).toBeVisible();
   await expect(tag).toHaveText("新店");
   await expect(page.getByRole("heading", { name: "新开的店" })).toHaveCount(0);
-  await fits(page, "home with a new shop");
+  await fits(page, "商家 with a new shop");
 });
 
 test("home: the group buys open now, found by a word or a kind of shop, each card saying what it is and how it reaches you; a shop can keep off it", async ({ browser, request }) => {
@@ -628,13 +636,24 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   await expect(titles).toHaveText([`首页的团 ${w}`]);
   await search.fill(farmName);
   await expect(titles).toHaveText([`菜园的团 ${w}`]);
-  // (just opened: 新店 beside its name)
+  // (called that: over the goods it has, a small card)
+  await expect(page.locator(".kept-card .kept-name")).toHaveText([farmName]);
+  await expect(page.locator(".kept-card .hint")).toHaveText("农场");
+  // in 商家, the same word finds its own card. (Just opened: 新店 beside its name)
+  await page.locator(".tabbar").getByRole("link", { name: "商家" }).click();
+  await page.getByRole("searchbox", { name: "搜店名，或者想买的东西" }).fill(farmName);
   await expect(page.locator(".stores .store-name")).toHaveText([`${farmName} 新店`]);
   await expect(page.locator(".stores .store-when")).toHaveText("自家种的菜，周六自提。");
   await expect(page.locator(".stores .store-kind")).toHaveText("农场");
+  await page.goBack();
+  await expect(search).toHaveValue(farmName);
   await search.fill(`没有这个 ${w}`);
   await expect(titles).toHaveCount(0);
-  await expect(page.locator(".home-none")).toHaveText("没有找到。换个词，或者看看全部。");
+  await expect(page.locator(".found-none")).toContainText("没有找到。换个词试试。");
+  // (one tap back to everything)
+  await page.locator(".found-none").getByRole("button", { name: "看全部商品" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator(".home-all")).toBeVisible();
   // a card opens its group buy
   await search.fill(w);
   await cards.nth(1).getByRole("link").click();
@@ -643,9 +662,9 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   // the farm keeps off home: gone from it, its links working all the same
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/s/${farm.slug}`);
-  const listed = merchant.getByRole("checkbox", { name: /^在温村好物首页展示这家店/ });
+  const listed = merchant.getByRole("checkbox", { name: /^在温村好物公开展示/ });
   await expect(listed).toBeChecked();
-  await merchant.locator("label.choice-tick", { hasText: "在温村好物首页展示" }).click();
+  await merchant.locator("label.choice-tick", { hasText: "在温村好物公开展示" }).click();
   await expect(listed).not.toBeChecked();
   await merchant.getByRole("button", { name: "保存" }).click();
   await expect(merchant.getByText("存好了。")).toBeVisible();
@@ -788,11 +807,26 @@ test("a long note folds, every item opens its details, the top says how many hav
 
   // the group buy now says how many have joined, and leads down to the list
   await page.goto(url);
-  await page.getByRole("button", { name: "已有 1 单跟团 · 看名单" }).click();
+  await page.getByRole("button", { name: /1 单跟团\s*，看名单/ }).click();
   await expect(page.locator("#roster")).toBeInViewport();
 });
 
-test("a shop with no cover of its own wears its goods' pictures across the top, and so does its card on home; its color where there are none", async ({ browser, request }) => {
+// (T139: whoever comes from a group chat sees what's sold before they scroll)
+for (const [locale, width] of [["zh-CN", 390], ["en-CA", 390], ["zh-CN", 320]] as const)
+  test(`what a group buy sells is in the first screen, with whose it is and how many are in on one line (${locale}, ${width})`, async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    for (const [name, phone] of [["王阿姨", "604-555-0134"], ["Leo", "604-555-0135"]]) await order(request, id, { name, phone }, [["五常大米", 1000]]);
+    const page = await phone(browser, { locale, viewport: { width, height: 700 } });
+    await page.goto(url);
+    const joined = page.locator(".hero .joined");
+    await expect(joined).toHaveText(locale === "zh-CN" ? "王L2 单跟团，看名单" : "王L2 joined, see the list");
+    const [shop, many] = await Promise.all([page.locator(".hero a.shop-name").boundingBox(), joined.boundingBox()]);
+    expect(Math.abs(shop!.y + shop!.height / 2 - (many!.y + many!.height / 2))).toBeLessThan(2);
+    await expect(page.locator(".item").first()).toBeInViewport({ ratio: 0.9 });
+    await fits(page, "a group buy's first screen");
+  });
+
+test("a shop with no cover of its own wears its goods' pictures across the top, and so does its card in 商家; its color where there are none", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const page = await phone(browser);
   await page.goto(`/tuan/s/${slug}`);
@@ -815,8 +849,8 @@ test("a shop with no cover of its own wears its goods' pictures across the top, 
   await expect(page.locator(".cover-shots img:not(.picture-small)")).toHaveAttribute("src", new RegExp(photo));
   await expect(page.locator(".cover .store-blank")).toHaveCount(0);
   await fits(page, "a shop wearing its goods' pictures");
-  // and its card on home, the same
-  await page.goto("/tuan/");
+  // and its card in 商家, the same
+  await page.goto("/tuan/shops");
   const card = page.locator(".store-cell", { has: page.locator(`a.store[href$="/s/${slug}"]`) });
   // (a card's pictures are asked for as it comes near the screen, T61)
   await card.scrollIntoViewIfNeeded();
@@ -878,6 +912,8 @@ test("on a small phone: nothing runs off the side, and everything to tap is big 
 
   await page.goto("/tuan/");
   await fits(page, "home");
+  await page.goto("/tuan/shops");
+  await fits(page, "商家");
   await page.goto(url);
   await expect(page.locator(".item")).toHaveCount(6);
   await add(page, "五常大米 10kg");
@@ -995,13 +1031,14 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
 
   // the merchant's card has it, under where it goes
   await merchant.goto(`/tuan/my/t/${booked}`);
-  await expect(merchant.locator(".order .order-slot")).toHaveText(when);
-  // the list is by time (each time heads its orders), and the next time with orders to hand over is a tap away
-  await expect(merchant.locator(".slot-head h3")).toHaveText(/^(今天|明天) 23:00–00:00$/);
+  // the list is by time (each time heads its orders, which don't say it again), and the next time with orders to hand over is a tap away
+  await expect(merchant.locator(".order .order-slot")).toHaveCount(0);
+  await expect(merchant.locator(".slot-head h2")).toHaveText(/^(今天|明天) 23:00–00:00$/);
   await expect(merchant.locator(".slot-next")).toHaveText(/^接下来 (今天|明天) 23:00–00:00 · 1 单要交$/);
   await fits(merchant, "the merchant's orders by booked time");
   await merchant.getByRole("button", { name: "按下单顺序" }).click();
   await expect(merchant.locator(".slot-head")).toHaveCount(0);
+  await expect(merchant.locator(".order .order-slot")).toHaveText(when);
   await merchant.locator(".slot-next").click();
   await expect(merchant.getByRole("button", { name: "按预约时间" })).toHaveAttribute("aria-pressed", "true");
   await expect(merchant.locator(".slot-head")).toHaveCount(1);
@@ -1195,11 +1232,16 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   await expect(panel.getByRole("heading", { name: "邀请朋友参团" })).toBeVisible();
   await expect(panel.locator(".invite-line")).toHaveText("把这个团发给朋友，从你的链接下的单会显示在这里");
   await expect(panel.locator(".invite-face")).toHaveText(["我", "+"]);
+  // (a picture to send, with the same link in its code, or the link by itself)
   await panel.getByRole("button", { name: "发给朋友" }).click();
+  await expect(buyer.getByRole("img", { name: "本周大米团 · 周五到货的分享图" })).toBeVisible({ timeout: 15_000 });
+  await buyer.getByRole("button", { name: "发链接" }).click();
   const shared = await buyer.evaluate(() => (window as unknown as { shared?: ShareData }).shared);
   const link = `${new URL(buyer.url()).origin}/tuan/t/${id}?from=${mine.order.ref}`;
   expect(shared?.url).toBe(link);
   expect(shared?.text).toBe("一起在 大米团（测试） 下单吧");
+  await buyer.keyboard.press("Escape");
+  await expect(buyer.locator(".sheet")).toHaveCount(0);
   await fits(buyer, "an order's page, inviting friends");
 
   // a friend opens it: whose link it is, then orders
@@ -1213,7 +1255,8 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   const theirs = friend.locator(".invite");
   await expect(theirs).toContainText("你是跟 王*美 一起拼的");
   // (no share sheet on this phone: its own link, copied)
-  await theirs.getByRole("button", { name: "复制邀请链接" }).click();
+  await theirs.getByRole("button", { name: "发给朋友" }).click();
+  await friend.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   expect(await copied(friend)).toMatch(new RegExp(`/tuan/t/${id}\\?from=[0-9a-f]{12}$`));
   expect(await copied(friend)).not.toBe(link);
 
@@ -1256,6 +1299,12 @@ test("邀请有礼: the merchant thanks buyers who bring new friends; the order'
   const page = await phone(browser);
   await page.goto(url);
   await expect(page.locator(".perk")).toHaveText("邀请有礼朋友首单拿到货，你得 $5 券 · 满 $30 可用");
+  // (in English it's longer than a narrow phone is wide: alone in its row, it wraps)
+  const narrow = await phone(browser, { viewport: { width: 320, height: 700 }, locale: "en-CA" });
+  await narrow.goto(url);
+  await expect(narrow.locator(".perk")).toContainText("Invite reward");
+  const perk = (await narrow.locator(".perk").boundingBox())!;
+  expect(perk.x + perk.width).toBeLessThanOrEqual(320);
   const code = await orderRice(page, url, { name: "王小美", phone: "604 555 0171" });
   const invite = page.locator(".invite");
   await expect(invite.locator(".invite-reward")).toHaveText("朋友首单拿到货，你得 $5 券 · 满 $30 可用");
@@ -1368,6 +1417,7 @@ test("订单从哪来: an order says how its buyer came in (a poster's code, a X
   // came in on the home page, went to the shop and its group buy from there
   const browsing = await phone(browser);
   await browsing.goto("/tuan/");
+  await browsing.locator(".tabbar").getByRole("link", { name: "商家" }).click();
   await browsing.locator(`a.store[href$="/s/${slug}"]`).click();
   await browsing.locator(`a[href$="/t/${id}"]`).first().click();
   await expect(browsing).toHaveURL(new RegExp(`/tuan/t/${id}$`));
@@ -1394,7 +1444,7 @@ test("grams priced per 100 g settle at the actual weight", async ({ browser, req
   const page = await phone(browser);
   await page.goto(url);
   const tea = row(page, "茉莉花茶");
-  await expect(tea).toContainText("$4.50/100 g");
+  await expect(tea).toContainText("$4.50 / 100 g");
   await tea.getByRole("button", { name: "选重量：茉莉花茶" }).click();
   const picker = page.getByRole("dialog");
   await expect(picker.locator(".step-n")).toHaveText("100 g");
@@ -1686,9 +1736,11 @@ test.describe("T42 · this week's pickups", () => {
     await expect(page.locator(".slip")).toContainText("Pickup from 11:00");
     await expect(page.locator(".slip")).toContainText("2 slots left");
     await dock(page).getByRole("button", { name: "Buy now" }).click();
-    // On Saturday both today and next Saturday can be offered.
+    // On Saturday both today and next Saturday can be offered. (T157: with one time a day, its day is all there is to pick, and its hours are said)
+    await expect(page.locator(".slot")).toHaveCount(0);
     await page.locator(".slot-day").last().click();
-    await page.locator(".slot", { hasText: "11:00–11:30" }).click();
+    await expect(page.locator(".slot-day").last()).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText(/11:00.*11:30/);
     await typeWho(page, "Sky", "6045550167");
     await send(page);
     await expect(page).toHaveURL(ORDER_URL);
@@ -1757,8 +1809,12 @@ test.describe("T36 · confirm a changed quote", () => {
     const next = await order(request, id, { name: "Test Cedar", phone: "6045550145" }, [["五常大米", 1000]]);
     const merchant = await phone(browser, { session: SESSION.leader });
     await merchant.goto(`/tuan/my/t/${id}`);
-    await expect(merchant.locator(`#order-${code}`)).toContainText("下单后发具体门牌");
-    await expect(merchant.locator(`#order-${next.order.code}`)).toContainText("36 Example Lane");
+    for (const [one, name, address] of [[code, "自提 · 温哥华西区", "下单后发具体门牌"], [next.order.code, "自提 · Test East", "36 Example Lane"]]) {
+      const card = merchant.locator(`#order-${one}`);
+      await expect(card).toContainText(name);
+      await card.getByRole("button", { name: "更多", exact: true }).click();
+      await expect(card).toContainText(address);
+    }
     await merchant.getByRole("button", { name: "更多工具" }).click();
     await merchant.getByRole("button", { name: "分拣单" }).click();
     await merchant.getByRole("button", { name: "温哥华西区 1" }).click();
@@ -1991,13 +2047,13 @@ test("聪明搜索 waits for typing to stop, adds a matching good and never repe
   const first = page.waitForResponse(r => r.url().endsWith("/search?q=dumpl"));
   await search.fill("dumpl");
   await first;
-  await expect(page.locator(".home-none")).toBeVisible();
+  await expect(page.locator(".found-none")).toBeVisible();
   await search.fill("dumplings");
-  await expect(page.locator(".home-none")).toBeVisible();
+  await expect(page.locator(".found-none")).toBeVisible();
   await expect(page.getByText("也帮你找了：水饺 · 韭菜")).toBeVisible();
   expect(asked).toEqual(["dumplings"]);
   await expect(page.locator(".good-cell")).toHaveText([/韭菜水饺/]);
-  await expect(page.locator(".home-none")).toHaveCount(0);
+  await expect(page.locator(".found-none")).toHaveCount(0);
   await fits(page, "smart search");
   await test.info().attach("smart-search", { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
 

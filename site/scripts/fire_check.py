@@ -1,5 +1,5 @@
-"""放烟花 at the online table: from someone's card and from the shouts, on every phone, on a TV and on a phone that
-is the TV, at the same moment; a finger on one phone is a rocket on all of them; the × is for that phone alone;
+"""庆祝 at the online table: from someone's card and from the shouts, on every phone, on a TV and on a phone that
+is the TV, at the same moment; what a finger throws on one phone is on the big screens, and on them alone; the × is for that phone alone;
 the picture to keep; a game starting takes it down everywhere; and it ends by itself.
 Against the local dev servers (HANDOFF.md).
 
@@ -33,8 +33,12 @@ def page(b, name=""):
 
 
 def opened(g):
-    """how many have opened in this sky in the last while (FireShow.tsx keeps count of them in dev)"""
-    return g.evaluate("(window.__kept?.opened ?? []).filter((t) => performance.now() - t < 1500).length")
+    """how much has gone off on this screen in the last while (FireShow.tsx keeps count of it in dev)"""
+    return g.evaluate("(window.__fire ?? []).filter(([, , t]) => performance.now() - t < 1500).length")
+
+
+def thrown(g, what):
+    return g.evaluate("(w) => (window.__fire ?? []).filter(([x]) => x === w).length", what)
 
 
 # when the first rocket goes up on this page, by the machine's own clock
@@ -71,6 +75,7 @@ with sync_playwright() as p:
     amy.wait_for_selector(".dock-join")
     amy.wait_for_timeout(1200)
     amy.locator(".dock-join").tap()
+    amy.locator(".way.is-own").tap()
     amy.wait_for_selector(".join-open")
     amy.wait_for_timeout(500)
     amy.locator(".join-open").tap()
@@ -90,7 +95,7 @@ with sync_playwright() as p:
 
     # a guest, for somebody: their card has them chosen already; with nobody chosen, a birthday asks whose it is
     ben.locator(".rt-tag", has_text="May").first.tap(force=True)
-    ben.locator(".who-act", has_text="Fireworks" if EN else "放烟花").tap()
+    ben.locator(".who-act", has_text="Celebrate" if EN else "庆祝一下").tap()
     ben.wait_for_selector(".fire-say")
     ben.wait_for_timeout(500)
     ok("May" in ben.locator('.fire-who [aria-checked="true"]').inner_text(), "from her card: she is chosen already")
@@ -109,22 +114,24 @@ with sync_playwright() as p:
     ok(apart < 600, f"and start together ({apart} ms apart, on this machine)")
     ok("May" in amy.locator(".fire-name").inner_text() and may.locator(".fire-words small").count() == 1, "her name is in the sky, and her own phone says it's for her")
     ok([g.locator(".fire.is-screen").count() for g in everyone] == [0, 0, 0, 1, 1] and cat.locator(".fire-tap").count() == 0, "a screen watches: the taps are the phones'")
-    until(lambda: opened(tv) == 0 and opened(amy) == 0, 7000)
-    x0 = opened(tv)
-    ben.touchscreen.tap(120, 220)
-    ben.wait_for_timeout(180)
-    ben.touchscreen.tap(260, 180)
-    ok(until(lambda: opened(tv) > x0 and opened(amy) > 0 and opened(may) > 0, 4000), "a finger on one phone is a rocket on the others and on the TV")
+    ben.wait_for_timeout(2500)
+    quiet = opened(amy) + opened(may)
+    was = [thrown(g, "beer") for g in (tv, cat)]
+    ben.locator(".fire-tray button", has_text="Beer" if EN else "啤酒").tap()
+    ben.wait_for_timeout(260)
+    ben.touchscreen.tap(260, 220)
+    ok(until(lambda: thrown(tv, "beer") >= was[0] + 4 and thrown(cat, "beer") >= was[1] + 4, 5000), "two mugs from one phone: on the TV and on the phone that is one (they leave a hand there, and land)")
+    ok(quiet == 0 and thrown(amy, "beer") == 0 and thrown(may, "beer") == 0 and thrown(ben, "beer") == 2, "the other phones stay quiet, and on his own they only go up")
     if SHOTS:
         [g.screenshot(path=f"{SHOTS}/fire-{n}.png") for n, g in (("amy", amy), ("may", may), ("tv", tv), ("cat", cat))]
     amy.locator(".fire-out").tap()
     ok(until(lambda: amy.locator(".fire").count() == 0, 2000) and ben.locator(".fire").count() == 1 and tv.locator(".fire").count() == 1, "× is for that phone alone")
     amy.locator(".rt-tag", has_text="Ben").first.tap(force=True)
-    amy.locator(".who-act", has_text="Fireworks" if EN else "放烟花").tap()
+    amy.locator(".who-act", has_text="Celebrate" if EN else "庆祝一下").tap()
     amy.wait_for_timeout(700)
     ok(amy.locator(".fire-say").first.is_disabled(), "not two at once: the sheet says how long it is")
     amy.locator(".sheet-close").first.tap()
-    may.wait_for_selector(".fire-keep", timeout=6000)
+    may.wait_for_selector(".fire-keep", timeout=20000)
     may.locator(".fire-keep").tap()
     may.wait_for_selector(".picture-out img", timeout=15000)
     may.wait_for_timeout(700)

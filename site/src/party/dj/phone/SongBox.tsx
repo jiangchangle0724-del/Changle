@@ -1,17 +1,18 @@
 /**
  * 打碟 · 点歌台 on a phone (Dec 21): party songs by mood or by singer, one tap each; a search that finds
  * as it's typed (a name, a singer, pinyin or its first letters) or said; a link or a playlist pasted in
- * the same box; a song file from this phone. A song's
+ * the same box; a song file from this phone. KTV 模式 under the box (Steve on Dec 25: "这里第一张图应该也要有一个KTV 模式"):
+ * on, every song asked for is its KTV version, or it's said there's none. A song's
  * + turns to ✓ and its place in the line, and what else to do with it comes after (AskedCard.tsx).
  * Also on the shared phone's sheet (`me`: the table's own, SHARED_BY).
  */
-import { Check, ChevronDown, ChevronRight, ListPlus, Loader2, Mic, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, ListPlus, Loader2, Mic, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
 import { hasSongs, moodsOn, singersOf, songsOf, type MoodKey } from "../../../shared/dj/moods";
-import { listLinkOf, sharedSong, type NamedSong } from "../../../shared/dj/playlists";
-import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
+import { firstOf, listLinkOf, namesSong, sharedSong, wordsOf, type NamedSong } from "../../../shared/dj/playlists";
+import { isKaraoke, standIns, ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
 import type { DjView } from "../../../shared/protocol";
 import type { DjSong } from "../../../data/djSongs";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -21,13 +22,13 @@ import { Cover, Singer } from "../art";
 import { Toy } from "../toys";
 import type { Near } from "../midnight/clock";
 import { FirstCard } from "../midnight/PhoneMidnight";
-import { loadBook, loadCrate, look, pickId, pickOf, searchBook, tidy, type Ask, type Book, type G, type Pick } from "./ask";
+import { loadBook, loadCrate, look, pickId, pickOf, searchBook, tidy, tidySung, type Ask, type Book, type G, type Pick } from "./ask";
 import { ImportList, type ListSource } from "./ImportList";
 import { SendSongs } from "./SendSongs";
 import { FACES, SingerHead, Singers } from "./Singers";
 import { singerTyped, wordsFor } from "./songs";
 import { useSpeech } from "./speech";
-import { ytInfo, ytSearch } from "./youtube";
+import { cant, karaoke, named, NOT_HERE, playsThere, sameSong, ytFind, ytInfo, ytNamed, type YtNot } from "./youtube";
 
 /** a mood's toy (docs/ART.md) and its light */
 const MOOD_LOOK: Record<MoodKey | "singers", { toy: string; gel: string }> = {
@@ -46,6 +47,9 @@ const MOOD_LOOK: Record<MoodKey | "singers", { toy: string; gel: string }> = {
   old: { toy: "tape", gel: "--gel-honey" },
   kids: { toy: "family", gel: "--gel-lime" },
 };
+/** What came back is the pasted link's own video. */
+const isLinked = (t: { q: string }, link: string | null) => !!link && ytIdOf(t.q) === link;
+
 /** songs a mood shows, and how many more each time (its list goes on where it was: nothing already seen moves) */
 const SHELF = 12;
 
@@ -77,7 +81,7 @@ export function SongRow({ p, ask, zh, note, wish, s }: { p: Pick; ask: Ask; zh: 
         <Cover yt={p.yt} name={p.t} />
         <span className="djr-song-text">
           <span className="djr-song-t">{p.t}</span>
-          {busy === "failed" ? <span className="djr-song-a">{zh ? "没点上，再点一次" : "That didn't go through. Tap again"}</span> : <Singer a={note ?? p.a} s={s} zh={zh} />}
+          {busy === "failed" ? <span className="djr-song-a">{zh ? "没点上，再点一次" : "That didn't go through. Tap again"}</span> : busy === "finding" && ask.ktv && !wish ? <span className="djr-song-a">{zh ? "在找 KTV 版…" : "Finding karaoke…"}</span> : <Singer a={note ?? p.a} s={s} zh={zh} />}
         </span>
         {at ? (
           <span className="djr-song-in">
@@ -86,12 +90,39 @@ export function SongRow({ p, ask, zh, note, wish, s }: { p: Pick; ask: Ask; zh: 
           </span>
         ) : (
           <span className={`djr-plus${busy === "finding" || busy === "sending" ? " is-busy" : ""}`}>
-            {busy === "finding" || busy === "sending" ? <Loader2 size={22} aria-hidden="true" /> : wish ? <Toy name={wish.kind} /> : <Plus size={24} strokeWidth={2.6} aria-hidden="true" />}
-            <span className="ui-visually-hidden">{busy === "finding" || busy === "sending" ? (zh ? "正在点" : "Asking") : wish ? (zh ? "推荐这首" : "Put it forward") : zh ? "点这首" : "Ask for it"}</span>
+            {busy === "finding" || busy === "sending" ? <Loader2 size={22} aria-hidden="true" /> : wish ? <Toy name={wish.kind} /> : ask.ktv ? <Mic size={22} strokeWidth={2.4} aria-hidden="true" /> : <Plus size={24} strokeWidth={2.6} aria-hidden="true" />}
+            <span className="ui-visually-hidden">{busy === "finding" || busy === "sending" ? (zh ? "正在点" : "Asking") : wish ? (zh ? "推荐这首" : "Put it forward") : ask.ktv ? (zh ? "点来唱" : "Ask to sing it") : zh ? "点这首" : "Ask for it"}</span>
           </span>
         )}
       </button>
     </li>
+  );
+}
+
+/** A song YouTube only plays itself: its name, and how it plays all the same (out.ts). */
+function ThereBody({ name, zh }: { name: string; zh: boolean }) {
+  return (
+    <>
+      {name && <b>{`${name}\n`}</b>}
+      <span>{zh ? "照样能点。轮到它，在电视上点一下，就去 YouTube 里放，放完回来接着下一首。" : "You can still add it. When its turn comes, one tap on the TV plays it on YouTube, and the next song follows when you come back."}</span>
+    </>
+  );
+}
+
+/** A YouTube link whose video can't play on the TV: why; it plays on YouTube itself (`ask`), or the same song from a video that plays here (`other`). */
+function NotHere({ x, zh, ask, other }: { x: YtNot; zh: boolean; ask: (() => void) | null; other: () => void }) {
+  const find = { label: zh ? "找一个能放的" : "Find one that plays", onClick: other };
+  return (
+    <>
+      <EmptyState title={NOT_HERE[x.no][zh ? "zh" : "en"]} body={ask ? <ThereBody name={x.t} zh={zh} /> : x.t || undefined} action={ask ? { label: zh ? "照样点" : "Add it anyway", onClick: ask } : x.t ? find : undefined} />
+      {ask && x.t && (
+        <button type="button" className="djr-more" onClick={other}>
+          <Search size={20} aria-hidden="true" />
+          <span>{zh ? "找同一首歌，电视上直接能放的" : "Find the same song from a video the TV can play"}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      )}
+    </>
   );
 }
 
@@ -192,7 +223,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
             setFinding(pickId(p));
             void look(`${p.t} ${p.a}`.trim()).then((r) => {
               setFinding(null);
-              if ("hits" in r) put(r.hits[0].id);
+              if ("hits" in r && r.hits[0]) put(r.hits[0].id);
               else setLost(true);
             });
           },
@@ -201,7 +232,21 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
 
   // (one song shared from another app: looked for by its name, like any other; its link plays nothing here.
   // Steve, Dec 22: "单曲不能播放")
-  const byName = (s: NamedSong) => setQ(`${s.t} ${s.a}`.trim());
+  // one song's own link pasted (网易云's, QQ 音乐's, Spotify's, Apple Music's; YouTube's is `link`), or an app's share
+  // text of one: it's asked for as soon as its video's found, no + to look for (Steve on Dec 24: "Spotify的链接放进来也听不了？")
+  // (`kept`: a YouTube link whose own video can't play here. YouTube's reason isn't got round: the same song from another
+  // video goes on in its place, by itself; Steve on Dec 26: "得帮我想个办法饶过youtube 成人类视频的限制")
+  const [one, setOne] = useState<(NamedSong & { q: string; kept?: YtNot }) | null>(null);
+  const byName = (s: NamedSong, words = wordsOf(s), kept?: YtNot) => {
+    setOne({ ...s, q: words, ...(kept ? { kept } : {}) });
+    setQ(words);
+  };
+  // (no video of it plays here: its file from this phone does; the button for that, at the page's foot)
+  const sendIt = () => {
+    setQ("");
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(() => document.querySelector(".djr-send")?.scrollIntoView({ block: "center", behavior: calm ? "instant" : "smooth" }), 80);
+  };
   const put = (text: string) => {
     const s = d.local ? null : ytIdOf(text) ? null : sharedSong(text);
     if (s) byName(s);
@@ -209,6 +254,11 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   };
 
   const link = ytIdOf(typed);
+  const theOne = one && one.q === typed && !d.local ? one : null;
+  // (its characters as the list has them, simplified; the spaces between words stay)
+  const fold = (x: string) => (using ? x.replace(/\p{Script=Han}/gu, (c) => using.fold(c)) : x);
+  // (the song list has it: no search for it)
+  const ours = theOne ? (hits.find((e) => (e.yt || e.local) && namesSong(e.t, theOne, fold) && (!theOne.a || namesSong(e.a, firstOf(theOne.a), fold))) ?? null) : null;
   const list: ListSource | null = useMemo(() => {
     if (d.local) return null;
     const id = ytListOf(typed);
@@ -219,20 +269,23 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
 
   // YouTube: a pasted link's video at once; a search by itself only when the list has nothing (each
   // one costs the day's allowance), or when asked for with its own button
-  const [tube, setTube] = useState<{ q: string; hits: YtHit[] } | null>(null);
+  const [tube, setTube] = useState<{ q: string; hits: YtHit[]; not?: YtNot; out?: YtNot[]; any?: boolean; ktv?: boolean } | null>(null);
+  /** KTV 模式: the search is for versions to sing to, too */
+  const ktv = ask.ktv && !picking && !d.local;
   const [looking, setLooking] = useState(false);
   const [trouble, setTrouble] = useState<"nokey" | "quota" | "network" | null>(null);
   const seq = useRef(0);
-  const searchTube = (words: string, isLink = false) => {
+  const searchTube = (words: string, isLink = false, any = false) => {
     const n = ++seq.current;
     setLooking(true);
     setTrouble(null);
-    const job = isLink ? ytInfo(words).then((h) => (h ? [h] : [])) : ytSearch(words);
+    const job = isLink ? ytInfo(words).then((r) => (cant(r) ? { hits: [], not: r } : { hits: [r] })) : theOne && !theOne.kept ? ytNamed(words, (t) => namesSong(t, theOne, fold)) : ytFind(ktv ? karaoke(words) : words, theOne ? "free" : any ? "any" : undefined);
     void job
       .then((r) => {
         if (n !== seq.current) return;
         if (typeof r === "string") setTrouble(r);
-        else setTube({ q: typed, hits: r });
+        else if ("not" in r && r.not?.t && !picking) byName(named(r.not), sameSong(r.not), r.not);
+        else setTube({ q: typed, any, ...(ktv && !isLink ? { ktv: true } : {}), ...r });
       })
       .catch(() => n === seq.current && setTrouble("network"))
       .finally(() => n === seq.current && setLooking(false));
@@ -246,12 +299,50 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
       searchTube(link, true);
       return;
     }
-    if (!book || hits.length || theirs.length || Array.from(typed).length < 2) return;
-    const id = window.setTimeout(() => searchTube(typed), 900);
+    // (one song's name, in KTV 模式: asked for straight away, which looks for its KTV version itself)
+    if (ktv && theOne) return;
+    if (!(book || (theOne && failed)) || (theOne ? ours : hits.length || theirs.length) || Array.from(typed).length < 2) return;
+    const id = window.setTimeout(() => searchTube(typed), theOne ? 0 : 900);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typed, link, !!list, d.local, !!book, hits.length > 0 || theirs.length > 0]);
-  const tubeRows = tube && tube.q === typed ? tube.hits.map((h) => ({ h, ...tidy(h) })) : [];
+  }, [typed, link, !!list, d.local, !!book, failed, hits.length > 0 || theirs.length > 0, !!ours, ktv]);
+  // (a named song's: the videos with its name on them first, the others only when there are some; none, and it's said)
+  const got = tube && tube.q === typed && (isLinked(tube, link) || !!tube.ktv === ktv) ? tube : null;
+  const toSing = !!got?.ktv && got.hits.some(isKaraoke);
+  const found = got ? got.hits.filter((h) => !toSing || isKaraoke(h)).map((h) => ({ h, ...(toSing ? tidySung(h) : tidy(h)) })) : [];
+  const sung = (x: YtHit) => !!theOne?.a && namesSong(`${x.t} ${x.a}`, firstOf(theOne.a), fold);
+  const ofIt = theOne ? found.filter((x) => namesSong(x.h.t, theOne, fold)) : [];
+  const its = theOne?.kept ? standIns(ofIt.map((x) => x.h), theOne.kept.t, (h) => !theOne.a || sung(h)).map((h) => ofIt.find((x) => x.h === h)!) : ofIt.sort((x, y) => Number(sung(y.h)) - Number(sung(x.h)));
+  const tubeRows = theOne ? [...its, ...(its.length ? found.filter((x) => !its.includes(x) && sung(x.h)) : [])] : found;
+  const none = theOne && tube?.q === typed && !its.length && !ours ? (tube.out ?? []).filter((x) => namesSong(x.t, theOne, fold)) : [];
+  const missed = theOne?.kept ?? none.find((x) => playsThere(x) && !!theOne?.a && namesSong(`${x.t} ${x.a}`, firstOf(theOne.a), fold)) ?? none.find(playsThere) ?? none[0] ?? null;
+  // what YouTube only plays itself: asked for all the same, and opened there from the TV when its turn comes (out.ts;
+  // Steve on Dec 25: "我希望这个网站可以放所有的音乐，不需要自己上传的那种"). Under the ones that play here, two at most
+  const outs = (link || theOne || !tube || tube.q !== typed ? [] : (tube.out ?? [])).filter(playsThere).slice(0, 2);
+  const thereOf = (x: YtNot): Pick => ({ ...((n) => ({ t: n.t || x.t, a: n.a || x.a }))(tidy({ id: x.id!, t: x.t, a: x.a })), yt: x.id!, out: true });
+  const askThere = (x: YtNot) => {
+    setQ("");
+    ask.add(thereOf(x));
+  };
+  // it's found: asked for, once
+  const asked = useRef("");
+  const picked: Pick | null = link && found[0] ? { t: found[0].t, a: found[0].a, yt: found[0].h.id, ktv: true } : ktv && theOne && (ours || book || failed) ? (ours ? pickOf(ours) : { t: theOne.t, a: firstOf(theOne.a) }) : ours ? pickOf(ours) : theOne && its[0] ? { ...(theOne.kept ? { t: theOne.t, a: theOne.a } : { t: its[0].t, a: its[0].a }), yt: its[0].h.id } : null;
+  const pickIt = picked && theOne?.kept ? { ...picked, kept: theOne.kept.no } : picked;
+  /** the link's own video, when YouTube itself plays it */
+  const own = theOne?.kept && playsThere(theOne.kept) ? theOne.kept : null;
+  // (that very video after all: the one in its place comes off the 歌单 again, if it's still on it)
+  const askKept = (x: YtNot) => {
+    const r = pickIt && ask.inLine(pickIt)?.r;
+    if (r?.by === me) g("unreq", { id: r.id });
+    askThere(x);
+  };
+  useEffect(() => {
+    if (!typed) asked.current = "";
+    if (!pickIt || picking || ask.shut || asked.current === typed) return;
+    asked.current = typed;
+    if (!ask.inLine(pickIt)) ask.add(pickIt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickIt && pickId(pickIt), typed, picking]);
   const words = wordsFor(typed, hits[0], whose, using);
 
   const speech = useSpeech(zh, (words) => {
@@ -296,7 +387,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
           type="search"
           value={q}
           maxLength={480}
-          placeholder={d.local ? (zh ? "搜电视上的歌" : "Search the TV's songs") : zh ? "歌名、歌手，或者贴链接" : "A song, an artist or a link"}
+          placeholder={d.local ? (zh ? "搜电视上的歌" : "Search the TV's songs") : ktv ? (zh ? "想唱什么？歌名、歌手" : "What will you sing?") : zh ? "歌名、歌手，或者贴链接" : "A song, an artist or a link"}
           aria-label={zh ? "找歌" : "Find a song"}
           enterKeyHint="search"
           autoComplete="off"
@@ -343,6 +434,32 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
           {speech.heard || (zh ? "说吧：歌名，或者歌手加歌名" : "Go on: a song, or an artist and a song")}
         </p>
       )}
+      {!d.local && !picking && !ask.ended && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={ask.ktv}
+          className="djr-switch djr-ktv"
+          onClick={() => {
+            haptic(12);
+            const on = !ask.ktv;
+            ask.setKtv(on);
+            setTube(null);
+            // (the songs people sing first, while nothing else was picked)
+            if (mood === (on ? "hot" : "ktv")) {
+              setMood(on ? "ktv" : "hot");
+              setPages(1);
+            }
+          }}
+        >
+          <Toy name="mic" />
+          <span>
+            {zh ? "KTV 模式" : "Karaoke mode"}
+            <small>{ask.ktv ? (zh ? "点的歌都放 KTV 版" : "Every song comes as karaoke") : zh ? "想唱歌就打开" : "Turn it on to sing"}</small>
+          </span>
+          <i aria-hidden="true" />
+        </button>
+      )}
       {(ask.enough || ask.full) && !ask.ended && !picking && (
         <p className="djr-note" role="status">
           {ask.enough ? (zh ? `你在歌单里有 ${DECK.reqEach} 首了，放掉一首再点` : `You have ${DECK.reqEach} on the playlist. Ask again once one has played`) : zh ? "歌单排满了，放掉几首再点" : "The playlist is full. Try again in a bit"}
@@ -360,7 +477,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
               send={(p) => {
                 haptic(15);
                 if ("yt" in p) g("import", { yt: p.yt.map((h) => [h.id, h.t, h.a]) });
-                else g("import", { from: p.from, names: p.names.map((x) => [x.t, x.a]) });
+                else g("import", { from: p.from, names: p.names.map((x) => [x.t, x.a]), ...(ktv ? { sing: true } : {}) });
                 setQ("");
               }}
               one={byName}
@@ -368,32 +485,77 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
             />
           ) : (
             <>
-              {theirs.length + hits.length + tubeRows.length > 0 && (
+              {/* (KTV 模式: YouTube looked through, and nothing there says it's one to sing to) */}
+              {got?.ktv && !toSing && tubeRows.length > 0 && (
+                <p className="djr-note" role="status">
+                  {zh ? "没找到 KTV 版，只有原版" : "No karaoke version. These are the originals"}
+                </p>
+              )}
+              {ktv && theOne && pickIt && !ours && (
                 <ul className="djr-songs">
-                  {!link && theirs.map(([yt, t, a]) => <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} wish={wish} />)}
-                  {!link && hits.map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} wish={wish} />)}
+                  <SongRow p={pickIt} ask={ask} zh={zh} />
+                </ul>
+              )}
+              {(theOne ? (ours ? 1 : 0) : theirs.length + hits.length) + tubeRows.length + (wish ? 0 : outs.length) > 0 && (
+                <ul className="djr-songs">
+                  {!link && !theOne && theirs.map(([yt, t, a]) => <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} wish={wish} />)}
+                  {!link && (theOne ? (ours ? [ours] : []) : hits).map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} wish={wish} />)}
                   {tubeRows.map(({ h, t, a }) => (
-                    <SongRow key={h.id} p={{ t, a, yt: h.id }} s={h.s} ask={ask} zh={zh} wish={wish} />
+                    <SongRow key={h.id} p={{ t, a, yt: h.id, ...(link ? { ktv: true as const } : got?.ktv ? { ktv: toSing ? (true as const) : ("none" as const) } : {}) }} s={h.s} ask={ask} zh={zh} wish={wish} />
                   ))}
+                  {!wish && outs.map((x) => <SongRow key={x.id} p={thereOf(x)} note={zh ? "电视上点一下，去 YouTube 放" : "Plays on YouTube, tap the TV"} ask={ask} zh={zh} />)}
                 </ul>
               )}
               {looking && <Skeleton lang={zh ? "zh" : "en"} lines={3} height="64px" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />}
               {!looking && !link && !d.local && !tubeRows.length && hits.length + theirs.length > 0 && !trouble && (
                 <button type="button" className="djr-more" onClick={() => searchTube(words)}>
                   <Search size={20} aria-hidden="true" />
-                  <span>{zh ? `不是这些？去 YouTube 搜「${words}」` : `Not these? Search YouTube for "${words}"`}</span>
+                  <span>{ktv ? (zh ? `不是这些？去 YouTube 搜「${words}」的 KTV 版` : `Not these? Search YouTube for "${words}" karaoke`) : zh ? `不是这些？去 YouTube 搜「${words}」` : `Not these? Search YouTube for "${words}"`}</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              )}
+              {/* (YouTube searched for the words, and it still isn't there: one more look, with nothing left out) */}
+              {!looking && !trouble && !link && !theOne && !d.local && !wish && !ktv && tube?.q === typed && !tube.any && !tube.not && (
+                <button type="button" className="djr-more" onClick={() => searchTube(typed, false, true)}>
+                  <Search size={20} aria-hidden="true" />
+                  <span>{zh ? "还是没有？连只能在 YouTube 里放的一起找" : "Still not there? Look for ones that only play on YouTube too"}</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              )}
+              {/* (a link's own video can't play here, and another of the song does: that one's asked for) */}
+              {!looking && own && !ktv && (!!ours || its.length > 0) && (
+                <button type="button" className="djr-more" onClick={() => askKept(own)}>
+                  <ExternalLink size={20} aria-hidden="true" />
+                  <span>{zh ? "要原来那个？轮到时去 YouTube 放" : "Want that very video? Add it, and it opens on YouTube in its turn"}</span>
                   <ChevronRight size={18} aria-hidden="true" />
                 </button>
               )}
               {!looking && trouble === "network" && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => searchTube(link ?? typed, !!link) }} />}
-              {!looking && (trouble === "quota" || trouble === "nokey") && (
+              {/* (no search left to find another with: that very video can still be asked for) */}
+              {!looking && own && (trouble === "quota" || trouble === "nokey") && <EmptyState title={NOT_HERE[own.no][zh ? "zh" : "en"]} body={<ThereBody name={own.t} zh={zh} />} action={{ label: zh ? "照样点" : "Add it anyway", onClick: () => askThere(own) }} />}
+              {!looking && !own && (trouble === "quota" || trouble === "nokey") && (
                 <EmptyState
                   title={zh ? "今天的 YouTube 搜索用完了" : "Today's YouTube searches are used up"}
                   body={zh ? "去 YouTube 找到这首，复制链接贴到上面，照样放。下面的热门歌也都能点。" : "Find it on YouTube, copy its link and paste it above: it still plays. The songs below work too."}
                   action={{ label: zh ? "去 YouTube 找" : "Open YouTube", onClick: () => window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(typed)}`, "_blank", "noopener") }}
                 />
               )}
-              {!looking && !trouble && !hits.length && tube?.q === typed && !tube.hits.length && <EmptyState title={link ? (zh ? "这个视频放不了，换一个链接试试" : "That video can't play here. Try another link") : zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />}
+              {/* (one song's link, and no video of it plays here: why, and the way it still can) */}
+              {!looking && !trouble && theOne && !ktv && !ours && tube?.q === typed && !its.length && (
+                <EmptyState
+                  title={missed ? NOT_HERE[missed.no][zh ? "zh" : "en"] : zh ? "YouTube 上没找到这首能放的视频" : "No video of this one that can play came up on YouTube"}
+                  body={
+                    missed && playsThere(missed) ? (
+                      <ThereBody name={missed.t} zh={zh} />
+                    ) : (
+                      `${missed?.t ?? [theOne.t, firstOf(theOne.a)].filter(Boolean).join(" · ")}${shared ? "" : zh ? "。手机里有这首歌的文件，传上去电视照样放" : ". Have its file on your phone? Send it, and the TV plays it"}`
+                    )
+                  }
+                  action={missed && playsThere(missed) ? { label: zh ? "照样点" : "Add it anyway", onClick: () => askThere(missed) } : shared ? undefined : { label: zh ? "从手机传这首歌" : "Send it from this phone", onClick: sendIt }}
+                />
+              )}
+              {/* (a link whose video can't play: why, and the same song from one that can; Steve on Dec 24) */}
+              {!looking && !trouble && !theOne && !hits.length && tube?.q === typed && !tube.hits.length && !outs.length && (tube.not ? <NotHere x={tube.not} zh={zh} ask={playsThere(tube.not) && !wish ? () => askThere(tube.not!) : null} other={() => byName(named(tube.not!), sameSong(tube.not!))} /> : <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />)}
               {failed && !using && <p className="djr-note">{zh ? "曲库没加载出来，等一下再试" : "The song list didn't load. Try again in a moment"}</p>}
             </>
           )}
@@ -422,7 +584,8 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
               </button>
             )}
             {/* (歌手 right after what's popular: the two ways people look first) */}
-            {[...moods.slice(0, 1), { key: "singers" as const, zh: "歌手", en: "Artists" }, ...moods.slice(1)].map((m) => {
+            {/* (in KTV 模式 what people sing comes first) */}
+            {((all) => (ask.ktv ? [...all.filter((m) => m.key === "ktv"), ...all.filter((m) => m.key !== "ktv")] : all))([...moods.slice(0, 1), { key: "singers" as const, zh: "歌手", en: "Artists" }, ...moods.slice(1)]).map((m) => {
               const { toy, gel } = MOOD_LOOK[m.key];
               return (
                 <button

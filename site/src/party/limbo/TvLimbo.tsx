@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef } from "react";
 import { sfx } from "../../lib/sfx";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { SeatFace } from "../../online/People";
-import { atFloor, blindError, classicBar } from "../../shared/engine/games/limbo";
+import { angleFor, atFloor, blindError, classicBar } from "../../shared/engine/games/limbo";
 import type { LimboKind, LimboView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, joinNames, useArrivals, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { useSecondsLeft } from "../common";
 import { perfAt } from "../sensors";
 import type { Word } from "./Backdrop";
-import { barAsk, barTag, holdLine, modeName, spotLine, variantLine } from "./guide";
-import { useLimboMusic } from "./music";
+import { EASE_MARK, onSharedBar } from "./ease";
+import { barAsk, barTag, holdLine, modeName, spotLine, stepsOf, variantLine } from "./guide";
+import { clank, footstep, useLimboMusic } from "./music";
 import { reduced } from "../../lib/motion";
 import { blindLine, useLinger, useMoment } from "./parts";
 import { highlights, takeLight, takeWord, useNetTape, useReplay } from "./replay";
@@ -40,6 +41,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const bar = v.bar ?? classicBar();
   const kind: LimboKind = blind ? "classic" : bar.kind;
   const moving = kind === "moving";
+  const walking = kind === "walk";
   const live = v.phase === "go";
   const open = useReached(live ? v.startAt : null);
   // a moving bar stops before the round ends: then the phones say who kept up
@@ -69,7 +71,15 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     if (sound) sfx.gong("small", 0.7);
   });
   useArrivals(v.passed, sound, () => sfx.correct());
-  useArrivals(v.failed, sound, () => sfx.sadTrombone(0.7));
+  // (walking under, who came up half way hit the bar)
+  useArrivals(v.failed, sound, () => (walking && v.steps?.[v.failed[v.failed.length - 1]] ? clank() : sfx.sadTrombone(0.7)));
+  // ...and everybody's steps, as their phones count them
+  const steps = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const now = v.steps ?? {};
+    if (sound && live) for (const [id, n] of Object.entries(now)) if (n > (steps.current[id] ?? 0)) footstep(n);
+    steps.current = now;
+  }, [v.steps, sound, live]);
   useArrivals(v.locked, sound);
   useArrivals(blind ? v.out : [], sound, () => sfx.sadTrombone(0.7));
 
@@ -88,7 +98,9 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const again = v.phase === "result" && !blind && v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id));
   const winner = ended ? seat(v.winner) : undefined;
   // the champion, and then the best of the game played again, for the room
-  const tape = useNetTape(v, live && open, bar, played.current.angle);
+  // (somebody's own bar may be two notches higher: ease.ts; their replay has theirs)
+  const eased = (id: string) => !blind && !!v.ease?.includes(id);
+  const tape = useNetTape(v, live && open, bar, (id) => angleFor(played.current.level, v.mode, eased(id)));
   const replay = useReplay(!!winner && !reduced(), () => highlights(tape.current.clips()).filter((h) => seat(h.who)));
   const take = replay.take;
 
@@ -97,14 +109,14 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const crew: StagePerson[] = players.map((s, i) => {
     const on = v.sensors.includes(s.id);
     // (in the photo a tick by a name: their phone is ready to judge)
-    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + name(s.id), color: colors[s.id], seat: i, hair: lookAt(v.looks, s.id, i) };
+    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + name(s.id), mark: eased(s.id) ? EASE_MARK : undefined, color: colors[s.id], seat: i, hair: lookAt(v.looks, s.id, i) };
     if (take) return s.id !== take.clip.who ? { ...p, at: "crowd", pose: "idle" } : { ...p, at: "bar", phone: true, full: true, pose: take.stage === "lean" ? "lean" : take.clip.how, lean: take.lean, side: take.side };
     if (lobby || (ended && !winner)) return { ...p, at: "photo", phone: on, pose: on ? "wave" : "idle" };
     if (ended) return s.id === v.winner ? { ...p, at: "top", pose: "champ", phone: true } : { ...p, at: "round", pose: "clap" };
     if (!onStage.includes(s.id)) return { ...p, at: "crowd", pose: "sit", sit: true };
     const missed = blind ? afterBar && lost.includes(s.id) : v.failed.includes(s.id);
     const made = blind ? afterBar && !lost.includes(s.id) : v.passed.includes(s.id);
-    return { ...p, at: "bar", phone: live, pose: made ? "pass" : missed ? (how || live ? (fell.includes(s.id) ? "fall" : "fail") : "idle") : live && open && !blind ? "lean" : "idle", lean: live && open && !blind ? v.leans?.[s.id] : undefined };
+    return { ...p, at: "bar", phone: live, pose: made ? "pass" : missed ? (how || live ? (fell.includes(s.id) ? "fall" : "fail") : "idle") : live && open && !blind ? "lean" : "idle", lean: live && open && !blind && v.leans?.[s.id] !== undefined ? onSharedBar(v.leans[s.id], angleFor(v.level, v.mode, eased(s.id)), v.angle) : undefined, go: live && open && walking ? (v.steps?.[s.id] ?? 0) / stepsOf(bar) : undefined };
   });
   const shot: ShotName = take ? (take.stage === "lean" ? "lean" : take.clip.how) : lobby || (ended && !winner) ? "photo" : ended ? "top" : "table";
 
@@ -145,7 +157,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
           ? tx(`凭感觉往后仰 ${v.angle}°，停住就锁定`, `Lean back ${v.angle}° by feel, and hold still`)
           : moving && stopped
             ? tx("横杆停了，谁跟住了？", "The bar has stopped. Who kept up?")
-            : ((open ? null : spotLine(v.angle, false, zh)) ?? barAsk(bar, v.angle, zh))
+            : ((open ? null : spotLine(v.angle, false, zh, kind)) ?? barAsk(bar, v.angle, zh))
         : !how
           ? blind ? "" : atFloor(v.level, v.mode) ? tx("杆子到底了：都过的话，最慢的出局", "The bar's on the floor: if everyone gets under, the slowest is out") : ""
           : "";

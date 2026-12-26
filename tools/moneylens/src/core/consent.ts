@@ -21,7 +21,8 @@ export type ConsentLang = (typeof CONSENT_LANGS)[number];
 /** The version of each text shown now. */
 // C60: named contacts and aligned optional summary; same-version corrections retain prior hashes.
 // (privacy 5, 20 December 2026: receiving statements by email or Share, the inbox, assessment 1.33; and the waiting erase,
-// retired by C49, taken out of it)
+// retired by C49, taken out of it; since 24 December 2026 it also says that public exchange rates are kept on the device,
+// a wording that does not matter to what was agreed to: the same version)
 export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 5, disclaimers: 1, import: 1, eligibility: 1 };
 /** The lowest version still counted as agreed to: raised with a change that matters, and everyone is asked again. */
 // (privacy 2, 2 December 2026: the letters about an erasing sent through the changle.ca account service, deletion through
@@ -43,8 +44,8 @@ export const HASHES: Readonly<Record<string, readonly string[]>> = {
   "terms/3/zh": ["57fcb9d7be3d23ef1eab729728d846ab663718f73640ce7bb5c8422ece13c68e", "5a71b4247931defc2580d4eaa8af7b41021b33d28e8befb3eeb76485624a7677"],
   "privacy/4/en": ["b98726793914c1c8901e8727b6dde39a67304446a858f305c28ca2ead2e51076", "d38f32f118c83a7968dfcaf4a80cb781c9baa3b28dd8189a1e06ed9832a96895"],
   "privacy/4/zh": ["188412a457f5244c019ef8d0b5e3c4ac06e1996fa0809878598742b0d216efe7", "8b28e3eb42ce1810936fe9f9f9914bfd7a8df46c183177ef553b1734366fafd7"],
-  "privacy/5/en": ["6b73fcae5be4926e2f19e2b7f71d52edb15807167d2d437b84d3bbeb22edc6ee"],
-  "privacy/5/zh": ["f9e4a7a230bdda8e310e1377d54dcdbda6067684ba174b4f501943d2ee218b84"],
+  "privacy/5/en": ["6b73fcae5be4926e2f19e2b7f71d52edb15807167d2d437b84d3bbeb22edc6ee", "a2787f02420b4117c5e6492ec943ada765b1be7b200fc6f5d094cb4bf71dbe5f"],
+  "privacy/5/zh": ["f9e4a7a230bdda8e310e1377d54dcdbda6067684ba174b4f501943d2ee218b84", "88efcf4fdb8668fcfd78d9fe5f9aae54ef07fec4e9e518a962aaf374ea0dfb4d"],
 
   "terms/1/en": ["96fb2349edb79430d9cfcbed2da95eaaf86ac5f351685eb213450ff853ffeed7"],
   "terms/1/zh": ["f0937d659bc3278cd569975bd7946ff18c3496f987f24d118f15dc57584a2fa9"],

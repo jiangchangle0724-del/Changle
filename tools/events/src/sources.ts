@@ -75,6 +75,8 @@ export interface SourceDef extends Source {
    * libraries' feeds, and Aberdeen Centre's page.)
    */
   handoff?(raw: string, w: Window): string[];
+  /** Whether what's handed over for it is its page, looked at when it comes in; a library's feed when this isn't said. */
+  isPage?(raw: string): boolean;
   /** The answer goes on for months, the soonest first: it's read until this says the newest of it is past the window. */
   enough?(newest: string, w: Window): boolean;
 }

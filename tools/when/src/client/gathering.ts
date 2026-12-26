@@ -6,8 +6,8 @@
 // a draft kept on this phone, and it survives the page being closed. A phone that already has a name
 // (from any gathering) saves as it goes, half a second after the last tap.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { crewOf, setDay, slotBegins, slotEnds } from "../engine";
-import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engine";
+import { crewOf, putOff, putSpot, putWho, setDay, turnOf } from "../engine";
+import type { Answers, EventState, Here, Person, SlotKey, Spot, Times } from "../engine";
 import type { HostAction } from "../room/event";
 import type { Snapshot } from "../room/protocol";
 import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, seenBill, storedKey } from "./api";
@@ -130,7 +130,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
         // "this row is yours", not "you manage this".
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
-        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: setDay(fresh.state), seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length, places: fresh.state.places, bill: seenBill(code) });
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: setDay(fresh.state, Date.now()), weekly: fresh.state.weekly, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length, places: fresh.state.places, bill: seenBill(code) });
         if (unsure.current && fresh.me !== had!.me && !now.current.draft) firstLook.current = true;
         unsure.current = false;
         look(fresh);
@@ -180,18 +180,17 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   }, [snap]);
 
   // the deadline passing changes the page (who's still to answer is marked), and so do the time that was
-  // set coming and going (算账, 聚过了): look again then
+  // set coming and going (算账, 聚过了; or next week's turn): look again then
   const deadline = snap?.state.deadline ?? null;
-  const settled = snap?.state.settled ?? null;
-  const grain = snap?.state.grain ?? "periods";
+  const turn = snap && turnOf(snap.state, Date.now());
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const waits = [deadline ?? 0, ...(settled ? [slotBegins(settled, grain, snap?.state.hours), slotEnds(settled.day, settled.part, grain, snap?.state.hours)] : [])].map((at) => at - Date.now()).filter((wait) => wait > 0);
+    const waits = [deadline ?? 0, ...(turn ? [turn.begins, turn.ends] : [])].map((at) => at - Date.now()).filter((wait) => wait > 0);
     if (!waits.length) return;
     // a timer can wait about 24 days at most; a later one is looked at again then
     const timer = setTimeout(() => setTick((n) => n + 1), Math.min(Math.min(...waits) + 100, 2 ** 31 - 1));
     return () => clearTimeout(timer);
-  }, [deadline, settled?.day, settled?.part, settled?.from, tick]);
+  }, [deadline, turn?.begins, turn?.ends, tick]);
 
   // the row being filled in for someone is gone (another host removed it): back to this phone's own
   useEffect(() => {
@@ -293,8 +292,11 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   const [edits, setEdits] = useState<Partial<EventState> | null>(null);
   /** the start times asked about that suit me (几点开始) */
   const [said, setSaid] = useState<number[] | null>(null);
+  /** which of those that are every week I come to, by how many weeks after the first (哪次来不了，点一下) */
+  const [weeks, setWeeks] = useState<Record<number, boolean> | null>(null);
   const heard = snap?.state;
-  const state = heard && (edits || said) ? { ...heard, ...edits, people: said ? heard.people.map((p) => (p.id === snap?.me ? { ...p, starts: said } : p)) : heard.people } : heard;
+  const told = heard && (edits || said) ? { ...heard, ...edits, people: said ? heard.people.map((p) => (p.id === snap?.me ? { ...p, starts: said } : p)) : heard.people } : heard;
+  const state = told && weeks && snap?.me ? { ...told, once: Object.entries(weeks).reduce((once, [n, comes]) => putWho(once, Number(n), snap.me!, comes), told.once) } : told;
   const me = snap?.me ? state?.people.find((p) => p.id === snap.me) : undefined;
   const proxyRow = proxy ? state?.people.find((p) => p.id === proxy.id) : undefined;
   const editing = proxy ? proxyRow : me;
@@ -333,12 +335,23 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
       (done) => (take(done.state), done),
       () => (say("failed"), null),
     );
+  /** What a change makes of the gathering, shown before the server has said so: an edit, the switch on its ticket (每周都这个时间), and what becomes of one of those that are every week. */
+  const shows = (action: HostAction): Partial<EventState> | null => {
+    if (!state) return null;
+    if (action.do === "weekly") return { weekly: action.on === true, weeks: action.on === true ? 0 : turnOf(state, Date.now())?.n };
+    if (action.do === "off") return { once: putOff(state.once, action.n as number, action.off === true) };
+    if (action.do === "who") return { once: putWho(state.once, action.n as number, action.id, action.comes === true) };
+    if (action.do !== "edit") return null;
+    const { do: _edit, only, spot, ...fields } = action;
+    const place = spot === undefined ? {} : state.weekly ? putSpot(state, turnOf(state, Date.now())!.n, spot as Spot | null, only === true) : { spot: spot as Spot | null };
+    return { ...(fields as Partial<EventState>), ...place };
+  };
   /** The host's edits go one after another (or four seconds on, if one is stuck): two on their way at once could arrive the wrong way round. */
   const line = useRef({ waiting: 0, last: Promise.resolve() as Promise<unknown> });
   const act = (action: HostAction) => {
-    if (action.do !== "edit") return send(action);
-    const { do: _edit, ...fields } = action;
-    setEdits((before) => ({ ...before, ...(fields as Partial<EventState>) }));
+    const fields = shows(action);
+    if (!fields) return send(action);
+    setEdits((before) => ({ ...before, ...fields }));
     const l = line.current;
     l.waiting += 1;
     const sent = Promise.race([l.last, new Promise((go) => setTimeout(go, STUCK_MS))]).then(() => send(action));
@@ -366,6 +379,32 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     }
     v.busy = false;
     setSaid((v.want = null));
+  };
+
+  /** I come to that one, or I don't: at once here, and then one after another to the server, the newest word about each. True once it has them all. */
+  const comes = useRef({ want: {} as Record<number, boolean>, busy: null as Promise<boolean> | null });
+  const come = (n: number, yes: boolean): Promise<boolean> => {
+    const c = comes.current;
+    c.want = { ...c.want, [n]: yes };
+    setWeeks((before) => ({ ...before, [n]: yes }));
+    return (c.busy ??= (async () => {
+      let ok = true;
+      try {
+        for (let next = Object.entries(c.want)[0]; next; next = Object.entries(c.want)[0]) {
+          const [key, yes] = next;
+          take((await api.come(code, { n: Number(key), comes: yes })).state);
+          // (tapped again meanwhile: that goes next)
+          if (c.want[Number(key)] === yes) delete c.want[Number(key)];
+        }
+      } catch {
+        ok = false;
+        c.want = {};
+        say("failed");
+      }
+      c.busy = null;
+      setWeeks(null);
+      return ok;
+    })());
   };
 
   /** Fill in for someone (代填): `id`, a row filled in for someone before; or a new one of `name`. False when it couldn't start. */
@@ -425,6 +464,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     nameMe,
     act,
     vote,
+    come,
     fillFor,
     doneFilling,
     saveAll,
