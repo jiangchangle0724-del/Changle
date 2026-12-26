@@ -616,7 +616,7 @@ carefully (`src/server/notify.ts`):
 | What | How many |
 | --- | --- |
 | Orders one network may send in a day | 300 |
-| Wrong tries at orders from one network in a day | 30 |
+| Wrong tries at orders from one network in a day (the same one again isn't another) | 30 |
 | Wrong tries at one order in a day, from anywhere (then it's locked until tomorrow) | 30 |
 | Sessions that turn out to be nobody's, from one network in a day | 60 |
 | Mails a day for the whole tool (the rooms server's allowance); for one group buy | 60; one every half hour |

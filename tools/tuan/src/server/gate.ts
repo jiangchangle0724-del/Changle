@@ -53,24 +53,26 @@ export const tailKey = (code: string): string => `tail:${code}`;
  * in the same step as they're looked up, so that however many come at the same moment, each is counted before the next
  * is looked at. Answers how many wrong ones there had been today before these, by key; a network that's had its day's
  * worth (`most`) isn't counted any further. Whether they're right is for the caller to say, by what it read.
+ *
+ * The same one again today isn't another guess, and isn't counted again: a phone that remembers an order that's gone, or
+ * one under a number that was changed since, asks for it each time home or 我的 opens, and would shut its whole home out.
  */
 export async function tried(db: D1Database, held: keyof typeof HELD, network: string, tries: Iterable<readonly [code: string, tail: string]>, most: number, now: number): Promise<ReadonlyMap<string, number>> {
   const [table, phone] = HELD[held];
-  const all = [...tries].map(([code, tail]) => [ORDER_RE.test(code) ? code : "", tail]);
-  const [asked, day] = [JSON.stringify(all), vancouverDay(now)];
-  const wrong = `FROM json_each(?1) AS t WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE code = json_extract(t.value, '$[0]') AND length(${phone}) >= 4 AND substr(${phone}, -4) = json_extract(t.value, '$[1]'))`;
+  const day = vancouverDay(now);
+  // (each under a name of its own, which says neither its code nor its digits)
+  const all = await Promise.all([...tries].map(async ([code, tail]) => [ORDER_RE.test(code) ? code : "", tail, `guess:${(await sha256(`${network} ${held} ${code} ${tail}`)).slice(0, 32)}`]));
+  const [asked, code, tail, name] = [JSON.stringify(all), "json_extract(t.value, '$[0]')", "json_extract(t.value, '$[1]')", "json_extract(t.value, '$[2]')"];
+  const wrong = `FROM json_each(?1) AS t WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE code = ${code} AND length(${phone}) >= 4 AND substr(${phone}, -4) = ${tail})
+    AND NOT EXISTS (SELECT 1 FROM gates WHERE key = ${name} AND day = ?2)`;
+  const left = "(SELECT COALESCE(MAX(used), 0) FROM gates WHERE key = ?3 AND day = ?2) < ?4";
   const [before, , counted] = await along(db, [
     db.prepare("SELECT key, used FROM gates WHERE key IN (SELECT value FROM json_each(?1)) AND day = ?2").bind(JSON.stringify([network, ...all.map(([code]) => tailKey(code))]), day),
-    db
-      .prepare(
-        `INSERT INTO gates (key, day, used) SELECT 'tail:' || json_extract(t.value, '$[0]'), ?2, 1 ${wrong} AND json_extract(t.value, '$[0]') != ''
-           AND (SELECT COALESCE(MAX(used), 0) FROM gates WHERE key = ?3 AND day = ?2) < ?4
-         ON CONFLICT (key, day) DO UPDATE SET used = used + 1`,
-      )
-      .bind(asked, day, network, most),
+    db.prepare(`INSERT INTO gates (key, day, used) SELECT 'tail:' || ${code}, ?2, 1 ${wrong} AND ${code} != '' AND ${left} ON CONFLICT (key, day) DO UPDATE SET used = used + 1`).bind(asked, day, network, most),
     db
       .prepare(`INSERT INTO gates (key, day, used) SELECT ?3, ?2, n FROM (SELECT COUNT(*) AS n ${wrong}) WHERE n > 0 ON CONFLICT (key, day) DO UPDATE SET used = used + excluded.used WHERE used < ?4`)
       .bind(asked, day, network, most),
+    db.prepare(`INSERT INTO gates (key, day, used) SELECT ${name}, ?2, 1 ${wrong} AND ${left} ON CONFLICT (key, day) DO NOTHING`).bind(asked, day, network, most),
   ]);
   const had = new Map((before.results as { key: string; used: number }[]).map((row) => [row.key, row.used]));
   // (as `bump`: the first of the day sweeps)
