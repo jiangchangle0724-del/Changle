@@ -111,7 +111,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
       big.to = m === large ? 1 : 0;
     });
     low.to = large === null ? 0 : 1;
-    swell.to = next === "week" ? 1.42 : 1;
+    swell.to = next === "week" ? 1.22 : 1;
     year.focus(null);
     // (another flower's petals, or its own again)
     const shape = next === "place" ? cast.place! : next === "week" ? cast.week! : all;
@@ -231,7 +231,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     tips() {
       const m = year.matrix(), { w, h } = it.size, n = cast.week?.petals.length ?? 0;
       return Array.from({ length: n }, (_, i) => {
-        const p = year.middle(i, 1.06 + 0.13 / Math.max(0.25, year.now[i * 24 + 3]!)), at = it.garden.onCanvas([m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!]);
+        const p = year.middle(i, 1.06 + 0.17 / Math.max(0.25, year.now[i * 24 + 3]!)), at = it.garden.onCanvas([m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!]);
         return { x: at.x * w, y: at.y * h };
       });
     },

@@ -86,7 +86,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
       most: most ? months.findIndex((m) => m.month === most.month) : null,
       place: place && { seeds: bloom.seeds, petals: Array.from({ length: Math.min(90, place.times) }, () => ({ ink: ink(place.category), group: 0 })) },
       // (petals go round from the first one's right hand to its left: the days, as on a clock)
-      week: week && { seeds: bloom.seeds, petals: ROUND.map((day) => ({ ink: ink(day === week.top ? "is-top" : "is-day"), group: day, long: 0.86 * Math.max(0.12, week.days[day]! / week.days[week.top]!) })) },
+      week: week && { seeds: Math.min(18, bloom.seeds), petals: ROUND.map((day) => ({ ink: ink(day === week.top ? "is-top" : "is-day"), group: day, long: 0.86 * Math.max(0.12, week.days[day]! / week.days[week.top]!) })) },
     };
     let live = true;
     const start = (): void => {
