@@ -1,6 +1,6 @@
 import { openLedger } from "../../../src/app/relationships";
-// This device's copy of the vault, opened: for the open vault's screen and for the import screen laid over it, each
-// of which holds it while it is shown (one tab at a time: src/web/idbcache.ts).
+// This device's copy of the vault, opened: one opening for every screen of the open vault, each of which holds it while
+// it is shown (one tab at a time: src/web/idbcache.ts).
 import { useEffect, useState } from "preact/hooks";
 import { accounts, goByFunds } from "../../../src/app/ledger";
 import { yearsWanted } from "../../../src/app/onemoney";
@@ -64,14 +64,27 @@ export const sampleStatement = (): File => {
  */
 export type Room = { store: Store; cache: "ok" | "none"; release: () => void };
 
-/** Opens this device's copy of the vault. "taken": another tab of this browser has it open. Nothing is asked of the server. */
-export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
-  opened = true;
-  if (demo) {
-    if (vault !== demo.vault) throw new Error("another demo vault");
-    await priced(demo.store);
-    return { store: demo.store, cache: "none", release: () => void demo!.store.flush() };
-  }
+/**
+ * One opening of this device's copy for all the screens of an open vault. Each screen holds it while it is shown, and
+ * between one and the next it stays open: the next is drawn at once, from the same records, and does not wait for what
+ * the last one was still sending (on a dead network that took ten seconds, and then called this very page "another
+ * tab"). Nothing is held that the open vault does not hold already: its key is there for as long as it is open.
+ */
+type Opening = {
+  vault: OpenVault;
+  got: Promise<Room | "taken">;
+  /** how many screens hold it now */
+  screens: number;
+  /** runs while none does (`LINGER_MS`) */
+  idle?: ReturnType<typeof setTimeout>;
+  /** it could not be written when the last screen let go of it */
+  stale?: true;
+};
+let open: Opening | null = null;
+/** How long the copy stays open once no screen holds it (a menu, a page of words): then another tab may take it. */
+export const LINGER_MS = 30_000;
+
+async function take(vault: OpenVault): Promise<Room | "taken"> {
   const held = await holdCache();
   if (held === "taken") return "taken";
   try {
@@ -82,4 +95,61 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
     if (held !== "unavailable") held.release();
     throw e;
   }
+}
+
+/** The copy closed: what is still to be written is written first, and until then this page does not take it again. */
+function close(which: Opening): void {
+  clearTimeout(which.idle);
+  if (open === which) open = null;
+  void which.got.then((room) => room !== "taken" && room.release(), () => undefined);
+}
+
+/** Closes the copy at once, for a vault that locked, was signed out of or erased: its records do not wait in memory. */
+export function closeRoom(): void {
+  if (open) close(open);
+}
+
+/** Opens this device's copy of the vault. "taken": another tab of this browser has it open. Nothing is asked of the server. */
+export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
+  opened = true;
+  if (demo) {
+    if (vault !== demo.vault) throw new Error("another demo vault");
+    await priced(demo.store);
+    return { store: demo.store, cache: "none", release: () => void demo!.store.flush() };
+  }
+  if (open && (open.vault !== vault || open.stale)) close(open);
+  const before = open !== null, mine = (open ??= { vault, got: take(vault), screens: 0 });
+  mine.screens++;
+  clearTimeout(mine.idle);
+  const forget = (): void => {
+    if (open === mine) open = null;
+  };
+  let room: Room | "taken";
+  try {
+    room = await mine.got;
+  } catch (e) {
+    forget(); // (the next screen tries afresh)
+    throw e;
+  }
+  // (another tab has it, or this window keeps nothing: each screen asks for itself, as each always did)
+  if (room === "taken" || room.cache === "none") {
+    forget();
+    return room;
+  }
+  const { store, cache } = room;
+  // (open already: a first line in another currency may have come since)
+  if (before) await priced(store);
+  let gone = false;
+  return {
+    store,
+    cache,
+    release: () => {
+      if (gone) return;
+      gone = true;
+      // What this screen changed is written now. A copy that will not be written (a full disk; a phone that closed the
+      // storage of a page left for long) is opened anew for the next screen, as every screen used to do.
+      void store.flush().then(() => void delete mine.stale, () => void (mine.stale = true));
+      if (--mine.screens === 0 && open === mine) mine.idle = setTimeout(() => close(mine), LINGER_MS);
+    },
+  };
 }

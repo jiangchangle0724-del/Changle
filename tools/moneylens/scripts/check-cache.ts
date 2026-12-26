@@ -98,13 +98,20 @@ try {
   assert.deepEqual(await call(second, "add", "txn", "t/acct", { id: idOf(11), posted: "2026-10-04", amount: -1, description: "INVENTED AFTER" }), { ok: true });
   assert.deepEqual(await call(second, "sync"), { ok: true, why: "", sent: 1, received: 0 });
   assert.deepEqual((await call(second, "stored", words)).found, []);
+  // the storage closed behind the page (a phone does that to one left in the background for long): what is changed after
+  // is kept all the same, in the storage opened again, which the saves after it use too
+  assert.ok((await call(second, "cut")) > 0);
+  assert.deepEqual(await call(second, "add", "txn", "t/acct", { id: idOf(12), posted: "2026-10-05", amount: -2, description: "INVENTED AFTER THE CUT" }), { ok: true });
+  await call(second, "flush");
+  assert.equal((await call(second, "status")).pending, 1);
+  assert.deepEqual(await call(second, "sync"), { ok: true, why: "", sent: 1, received: 0 });
   // letting go hands it to the next page
   await call(second, "release");
   const third = await context.newPage();
   watch(third);
   await third.goto(url);
   assert.equal(await call(third, "hold"), "held");
-  assert.deepEqual(await call(third, "open", vault, key), { records: 302, chunks: 3, pending: 0, damaged: 0, doubled: 0 });
+  assert.deepEqual(await call(third, "open", vault, key), { records: 303, chunks: 3, pending: 0, damaged: 0, doubled: 0 });
   // A layout left by a later version of the app: this version does not open it, does not change it, and says that it has
   // no storage it can use (the app then runs without a cache), which is not "another tab has it".
   await call(third, "release");

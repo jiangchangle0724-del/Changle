@@ -16,7 +16,7 @@ import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
-import { openRoom } from "./room";
+import { closeRoom, openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard, HomeWays, Year } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
@@ -165,6 +165,8 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   useEffect(() => { rememberSource(); }, []);
   useLang();
   const [view, setView] = useState<View>({ at: "starting" });
+  // (locked, signed out of, erased, or asked about again: the vault's records go with the screens that showed them)
+  useLayoutEffect(() => { if (view.at !== "open") closeRoom(); }, [view.at]);
   useEffect(() => view.at === "open" ? warmTabs(TABS) : undefined, [view.at]);
   const signedIn = view.at === "open" || view.at === "new" || view.at === "consent";
   useEffect(() => signedIn ? beginUsage(ask) : undefined, [signedIn, ask]);

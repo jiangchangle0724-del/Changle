@@ -5,7 +5,7 @@ import { BOOK, bookOf, groupOf } from "../src/app/ledger";
 import { choose, listed, makeRule, noteOn, offerRule, shownOf, takeBack } from "../src/app/transactions";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
 import { Store, type Remote } from "../src/vault/sync";
-import { openRoom } from "../web/app/ui/room";
+import { closeRoom, openRoom } from "../web/app/ui/room";
 import { idOf, testVault } from "./vaulthelp";
 
 const A = idOf(1), B = idOf(2), X = idOf(3), Y = idOf(4), Z = idOf(5);
@@ -89,7 +89,7 @@ test("edits target only their transaction; rules cannot remove other record kind
   assert.equal(shownOf(reopened, X)!.classified.category, "dining");
 });
 
-test("finding 2 regression: leaving during the first pull retains the lock and open cache until queued edits are sealed, then the next room reads them", async (t) => {
+test("finding 2 regression: leaving during the first pull loses no queued edit: the next room has them at once, and the lock and the open cache are kept until they are sealed", async (t) => {
   // Real Store/room/holdCache code; browser lock/open/close and disk storage are stand-ins.
   // Disk transactions themselves are covered by the author's browser checks, not this stand-in.
   const vault = await testVault();
@@ -144,10 +144,20 @@ test("finding 2 regression: leaving during the first pull retains the lock and o
     assert.ok(noteOn(first.store, X, "Invented edit accepted during pull").ok);
     const keeping = first.store.flush();
     first.release();
+    // (since the screens of an open vault share one copy: the next screen has it while the pull is still unanswered)
+    next = await openRoom(vault);
+    assert.notEqual(next, "taken");
+    if (next === "taken") return;
+    assert.equal(next.store, first.store);
+    assert.equal(shownOf(next.store, X)!.txn.note, "Invented edit accepted during pull");
+    next.release();
+    closeRoom(); // the vault goes now, with the pull still unanswered: nothing is closed before the edits are sealed
+    await turn();
+    assert.deepEqual([closed, closes, opens, locks.size], [false, 0, 1, 1]);
     let reopened = false;
     const nextOpening = openRoom(vault).then((room) => { reopened = true; return room; });
     await turn();
-    assert.deepEqual([closed, closes, opens, reopened, locks.size], [false, 0, 1, false, 1]);
+    assert.equal(reopened, false);
     resume();
     assert.equal((await syncing).ok, false);
     await keeping;
@@ -162,6 +172,7 @@ test("finding 2 regression: leaving during the first pull retains the lock and o
     resume();
     if (next && next !== "taken") next.release();
     else if (first && first !== "taken" && closes === 0) first.release();
+    closeRoom();
     await turn();
     opening.mock.restore();
     for (const [index, name] of ["navigator", "indexedDB"].entries()) {
