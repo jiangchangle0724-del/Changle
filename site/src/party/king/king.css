@@ -1406,6 +1406,22 @@
   .kg:is(.is-order, .is-judge) > .kg-window {
     flex-basis: 56px;
   }
+  /* (three orders with a flag and a line about grown-ups over them: the court makes way, and a flag stands in the line) */
+  .kg.is-order:has(.kg-offers) > .kg-window {
+    flex-basis: 16px;
+  }
+  .kg-offers {
+    gap: 6px;
+  }
+  .kg-offer {
+    padding-block: 4px;
+    font-size: var(--text-sm);
+  }
+  .kg-offer .kg-from {
+    display: inline-flex;
+    margin: 0 6px 0 0;
+    vertical-align: bottom;
+  }
   /* calling the numbers says what it is by itself, and so do the names of who won't */
   .kg.is-order:has(.kg-numbers) > .kg-says,
   .kg.is-judge .kg-tip {
@@ -1459,6 +1475,25 @@
     grid-row: 1;
     min-height: 0;
     padding-top: var(--space-1);
+  }
+  /* (three orders say by themselves whose turn it is, and need the room) */
+  :where(html:not([data-turned])) .kg.is-order:has(.kg-offers) > .kg-says {
+    display: none;
+  }
+  /* (they lie side by side under the throne, the whole width; how hot they are, over them on the right) */
+  :where(html:not([data-turned])) .kg.is-order > .kg-panel:has(.kg-offers) {
+    grid-column: 1 / -1;
+    align-self: end;
+  }
+  :where(html:not([data-turned])) .kg-panel > :is(.kg-heat, .kg-adults) {
+    justify-self: end;
+    width: 46%;
+  }
+  :where(html:not([data-turned])) .kg-offers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :where(html:not([data-turned])) .kg-offers > li {
+    display: grid;
   }
   /* (the court is on the left here: its corner's beside the words, not under them) */
   :where(html:not([data-turned])) .kg .kg-keepit {
