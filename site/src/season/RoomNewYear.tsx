@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { reduced } from "../lib/motion";
+import { skin } from "../lib/skin";
 import { openSky, type Sky } from "../online/fire/sky";
 import { nyeNow } from "../router";
 import "./roomNewYear.css";
@@ -13,7 +14,8 @@ const OPEN: [from: number, to: number, low: number][] = [
   [705, 930, 152],
   [705, 930, 152],
 ];
-const COLORS = ["#ffd36b", "#ffe9c2", "#ff9bb2", "#8fb4ff", "#ffd36b"];
+/** gold and rose with some blue in it, or with red */
+const COLORS = ["#ffd36b", "#ffe9c2", "#ff9bb2", skin() === "cny" ? "#ff6a4a" : "#8fb4ff", "#ffd36b"];
 /** a wave of them is over, the last spark out, ms */
 const WAVE = 6200;
 

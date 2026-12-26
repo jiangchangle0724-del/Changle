@@ -11,7 +11,7 @@ import session, studio
 import pedalboard as pb
 
 SITE = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
-FEASTS = ("xmas", "newyear")
+FEASTS = ("xmas", "newyear", "cny")
 LIST = os.path.join(SITE, "src/lib/feastFiles.ts")
 
 import importlib, importlib.util

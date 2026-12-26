@@ -12,7 +12,7 @@ import { expect, test } from './fixtures';
  * What a page plays stands on <html data-radio> (src/lib/onAir.ts). A new skin needs a day here, and its songs in
  * FEASTS (src/lib/feasts.ts): without the day the first test fails, without the songs the site doesn't build.
  */
-const DAYS: Record<Skin, string> = { xmas: '2026-12-25T20:00:00-07:00', newyear: '2027-01-02T20:00:00-07:00' };
+const DAYS: Record<Skin, string> = { xmas: '2026-12-25T20:00:00-07:00', newyear: '2027-01-02T20:00:00-07:00', cny: '2027-02-06T20:00:00-07:00' };
 const ORDINARY = '2026-11-27T20:00:00-07:00';
 const CODE = 'EEEE';
 const ME = 'visual-phone';

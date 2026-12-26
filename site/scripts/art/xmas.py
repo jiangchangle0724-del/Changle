@@ -405,12 +405,12 @@ def tv_room_fest(hour, draft):
     R.draw_room(f"{OUT}/xmas-room{end}.png", seen, px, 20 if draft else 34, hour, more=dressed(px))
 
 
-def pack_room(hour, feast="xmas"):
+def pack_room(hour, feast="xmas", floor=0.84):
     """as tv.py packs the everyday one: the velvet up a stop for a TV in a lit room, then the lamps' glow"""
     end = "" if hour == "night" else f"-{hour}"; im = Image.open(f"{OUT}/{feast}-room{end}.png").convert("RGBA")
     if im.width != 2160: im = im.resize((2160, 1220), Image.LANCZOS)
     r, g, b, a = im.split(); lift = [round(255 * min(1, (v / 255) ** 0.80 * (1.16 - 0.16 * v / 255))) for v in range(256)]; im = Image.merge("RGBA", (r.point(lift), g.point(lift), b.point(lift), a))
-    im = bloom(im, 6, 20, (0.75, 0.42), 0.84); im.save(os.path.join(ART, f"room{end}.webp"), "WEBP", quality=82, alpha_quality=90, method=6); print("  ", f"room{end}", os.path.getsize(os.path.join(ART, f"room{end}.webp")) // 1024, "KB")
+    im = bloom(im, 6, 20, (0.75, 0.42), floor); im.save(os.path.join(ART, f"room{end}.webp"), "WEBP", quality=82, alpha_quality=90, method=6); print("  ", f"room{end}", os.path.getsize(os.path.join(ART, f"room{end}.webp")) // 1024, "KB")
 
 
 def ball_on_ribbon(png, color, px, samples):

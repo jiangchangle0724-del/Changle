@@ -1,5 +1,6 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { nyeNow } from "../router";
+import { useOnceToday } from "./today";
 import "./snow.css";
 import "./confetti.css";
 
@@ -47,28 +48,12 @@ const THROWN = Array.from({ length: 44 }, (_, i) => {
   } as CSSProperties;
 });
 
-const SEEN = "changle:newyear";
 /** how long the year takes to go by, ms (confetti.css) */
 const PASSING = 7600;
 
 /** The year going up in balloons: once a day on this phone. */
 function Year() {
-  const [on, setOn] = useState(() => {
-    try {
-      const today = nyeNow().toDateString();
-      const had = localStorage.getItem(SEEN);
-      localStorage.setItem(SEEN, today);
-      return had !== today;
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    if (!on) return;
-    const over = window.setTimeout(() => setOn(false), PASSING);
-    return () => window.clearTimeout(over);
-  }, [on]);
-  if (!on) return null;
+  if (!useOnceToday("changle:newyear", PASSING)) return null;
   const now = nyeNow();
   // (from the last days of a year on it is the next one's)
   const year = String(now.getFullYear() + (now.getMonth() === 11 ? 1 : 0));

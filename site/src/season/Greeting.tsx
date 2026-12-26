@@ -30,9 +30,26 @@ function cork() {
   window.setTimeout(() => homeSfx.clink(), 380);
 }
 
-type Words = { /** its toy (ui/Art.tsx) */ art: string; hello: [zh: string, en: string]; play: [zh: string, en: string]; ring: () => void };
+/** A drum, twice, and the cymbals: 咚咚锵. */
+function drum() {
+  const b = bus();
+  if (!b) return;
+  for (const at of [0, 0.17]) tone(b, { f: 150, f2: 62, glide: 0.09, peak: 0.42, attack: 0.002, decay: 0.24, wet: 0.2, at });
+  for (const f of [3400, 5100, 7600]) burst(b, { at: 0.36, dur: 0.05, decay: 0.42, f, q: 0.8, peak: 0.035, wet: 0.25 });
+  strike(b, 415, [1, 1.52, 2.43, 3.17], [1, 0.6, 0.4, 0.25], [0.7, 0.5, 0.3, 0.2], { at: 0.36, peak: 0.09, wet: 0.3 });
+}
+
+/** (a phone has room for two of the three words) */
+const happy = (
+  <>
+    <span className="season-more">Happy </span>New Year
+  </>
+);
+
+type Words = { /** its toy (ui/Art.tsx) */ art: string; hello: [zh: string, en: ReactNode]; play: [zh: string, en: string]; ring: () => void };
 const SAYS: Record<Skin, (year: number) => Words> = {
   xmas: () => ({ art: "xmas", hello: ["圣诞快乐", "Merry Xmas"], play: ["点我放圣诞歌", "Play carols"], ring: shake }),
+  cny: () => ({ art: "cny", hello: ["新春快乐", happy], play: ["点我放新春歌", "Play music"], ring: drum }),
   newyear: (year) => ({ art: "nye", hello: ["新年快乐", `Happy ${year}`], play: ["点我放新年歌", "Play music"], ring: cork }),
 };
 
