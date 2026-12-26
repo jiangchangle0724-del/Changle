@@ -17,7 +17,7 @@ import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../first-words";
 import { Accounts, type Lifted } from "./Accounts";
 import { Ahead } from "./Ahead";
-import { WalletArt } from "./art";
+import { DoorArt } from "./art";
 import { Spend, monthName } from "./charts";
 import { todayHere, useLang } from "./common";
 import { Chevron, MARK, Sign, Swatch } from "./glyphs";
@@ -209,10 +209,10 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
         {/* (what it looks like with statements in it, before bringing one: the demo, made-up figures, in this tab) */}
         {!isDemo() && <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>}
       </div>
-      <WalletArt />
+      <DoorArt />
     </section>}
     <div class="dash-main">
-      {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))} asked={pointed === null ? undefined : pointed || null}
+      {of && month && <MonthCard of={vault.id} months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))} asked={pointed === null ? undefined : pointed || null}
         note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
         pick={many && <div class="currency-pick" role="group" aria-label={t("currencyPick")}>
           {home.months.map((m) => <button type="button" key={m.currency} aria-pressed={m.currency === currency} onClick={() => choose({ currency: m.currency })}>{m.currency}</button>)}

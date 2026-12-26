@@ -1167,12 +1167,14 @@ ul {
   width: var(--space-3);
   height: var(--space-3);
   border-radius: var(--r-pill);
-  background: currentColor;
+  background: var(--petal, currentColor);
 }
 .chart-category { display: inline-flex; align-items: center; gap: var(--space-2); }
 
-.chart-income { fill: var(--success-ink); }
-.chart-spending { fill: var(--cobalt); }
+/* (money in is mint and money out blue, wherever the two stand together) */
+.chart-income, .chart-income-key { --petal: color-mix(in oklab, var(--gel-mint) 70%, var(--gel-jade)); }
+.chart-spending, .chart-spending-key { --petal: color-mix(in oklab, var(--gel-blue) 80%, var(--cobalt)); }
+.chart-income, .chart-spending { fill: var(--petal); }
 .chart-bar-slot { fill: transparent; cursor: pointer; transition: fill var(--dur-enter) var(--ease-out); }
 .chart-bar-month.is-at .chart-bar-slot { fill: var(--color-raised); }
 .chart-bar-month:not(.is-now):not(.is-at) :is(.chart-income, .chart-spending) { opacity: 0.72; }
@@ -1181,8 +1183,6 @@ ul {
 .chart-month { pointer-events: none; }
 .chart-readout { margin: 0; color: var(--color-text); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; color: var(--color-text-2); }
-.chart-income-key { color: var(--success-ink); }
-.chart-spending-key { color: var(--cobalt); }
 /* Let the date and the signed amounts claim their own width. Scroll only the figures on a narrow phone. */
 .overview-flow tbody th { white-space: nowrap; }
 @media (max-width: 420px) {
@@ -1975,32 +1975,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   from { opacity: 0; }
 }
 /* ---------- the home as a picture (art.tsx), before there is anything to show: a month's card over the accounts' ---------- */
-.door-art { position: relative; padding-top: calc(var(--space-12) + var(--space-3)); }
-.door-card {
-  position: absolute;
-  top: 0;
-  inset-inline: 7%;
-  height: 60%;
-  border-radius: var(--r-tile);
-  background: linear-gradient(135deg, color-mix(in oklab, var(--card) 84%, var(--color-paper)) 0%, var(--card) 48%, color-mix(in oklab, var(--card) 78%, var(--night)) 100%);
-  box-shadow: var(--shadow-card);
-  transform-origin: 50% 100%;
-  animation: door-fan var(--dur-push) var(--ease-out) both;
-}
-.door-card-3 { transform: translate(-3%, 9%) rotate(-7deg); animation-delay: calc(var(--dur-exit) * 0.9); }
-.door-card-2 { transform: translate(4%, 4%) rotate(5deg); animation-delay: calc(var(--dur-exit) * 0.5); }
-.door-card-1 { transform: translateY(7%) rotate(-2deg); }
-.door-art > .wallet-front { padding: var(--space-4) var(--space-6); box-shadow: var(--shadow-lift); }
-/* (an amount that is nobody's: dots for its figures) */
-.door-sum { display: flex; align-items: center; gap: 0.14em; }
-.door-sum i:first-of-type { margin-inline-start: 0.06em; }
-.door-sum i { width: 0.3em; height: 0.3em; border-radius: var(--r-pill); background: currentColor; }
-.door-months { display: block; width: 100%; margin-top: var(--space-3); overflow: visible; }
-.door-months path { fill: currentColor; }
-.door-spot { fill: color-mix(in oklab, var(--cobalt) 9%, transparent); }
-@keyframes door-fan {
-  from { opacity: 0; transform: translateY(42%) rotate(0deg); }
-}
+.door-art { height: calc(var(--space-12) * 7); }
 /* what it does, a sign and two lines each; and how to begin, numbered */
 .points { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .points li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: var(--space-3); }
@@ -2016,7 +1991,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   .page:has(.door) { max-width: var(--wide-max); }
   .door, .start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: calc(var(--space-12) * 1.5); }
   .door { padding-top: var(--space-12); }
-  .door > .door-art, .start > .door-art { grid-area: 1 / 2 / span 2; align-self: center; }
+  .door > .door-art, .start > .door-art { grid-area: 1 / 2 / span 2; align-self: center; height: calc(var(--space-12) * 11); }
 }
 
 /* ---------- a statement saved (Import.tsx): a tick that draws itself, and what came in, by category ---------- */
@@ -2068,10 +2043,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
     stroke-dasharray: none;
   }
   .saved-ring,
-  .saved-tick,
-  .door-card,
-  .door-card-2,
-  .door-card-3 {
+  .saved-tick {
     animation: none;
   }
   .chart-bar-slot,

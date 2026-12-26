@@ -53,8 +53,8 @@ export function Year({ store, year, back }: { store: Store; year: string; back: 
   const today = todayHere(), lang = getLang();
   const story = useMemo(() => storyOf(store, year, today), [store, store.changes, year, today]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const close = useSheet(dialog, back, (sheet) => sheet.querySelector<HTMLElement>("[data-on]")?.focus({ preventScroll: true }));
-  return <dialog class="year" ref={dialog} aria-label={t("yearTitle", { year })} onCancel={(e) => { e.preventDefault(); close(); }}>
+  const close = useSheet(dialog, back, (sheet) => sheet.focus({ preventScroll: true }));
+  return <dialog class="year" ref={dialog} tabIndex={-1} aria-label={t("yearTitle", { year })} onCancel={(e) => { e.preventDefault(); close(); }}>
     {story ? <Told story={story} store={store} lang={lang} close={() => close()} /> : <div class="year-words"><p class="year-big">{t("yearNone")}</p><button type="button" class="btn btn-primary" onClick={() => close()}>{t("yearClose")}</button></div>}
   </dialog>;
 }
@@ -109,11 +109,10 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
   };
   useLayoutEffect(moved, [step]);
 
+  // (two taps before the first has been drawn are two steps)
   const go = (by: number): void => {
-    const next = Math.max(0, Math.min(steps.length - 1, at + by));
-    if (next === at) return;
     gestures?.tick();
-    setAt(next);
+    setAt((was) => Math.max(0, Math.min(steps.length - 1, was + by)));
   };
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
@@ -122,7 +121,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [at, steps]);
+  }, [steps]);
   // a tap goes on (or back, on the left); a finger across turns the flower
   const held = useRef<{ id: number; x: number; y: number; last: number; time: number; moved: boolean; speed: number } | null>(null);
   const down = (e: PointerEvent): void => { if (e.isPrimary && e.button === 0) held.current = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, time: e.timeStamp, moved: false, speed: 0 }; };

@@ -310,7 +310,7 @@ try {
 
   // ---- nobody is signed in: the page says what this is, and offers the way in
   await page.goto(`${ORIGIN}/`);
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
   assert.equal(await page.evaluate("document.documentElement.lang"), "zh-CN");
   assert.equal(await page.getByRole("link", { name: "回大厅", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
@@ -328,7 +328,7 @@ try {
   await page.reload();
   await title(page, "Bank statements, turned into a ledger you can read").waitFor();
   await page.getByRole("button", { name: "中文" }).click();
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
 
   // ---- the server cannot be reached: said so, with a way to try again
   await page.route("**/api/vault", (route) => route.abort());
@@ -337,7 +337,7 @@ try {
   await screen(page, "offline");
   await page.unroute("**/api/vault");
   await page.getByRole("button", { name: "再试一次" }).click();
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
 
   // ---- told to slow down (too many requests from this address in a minute): said so, and not as the server's fault
   const slowDown = { status: 429, contentType: "application/json", body: JSON.stringify({ ok: false, why: "slow-down" }) };
@@ -349,12 +349,12 @@ try {
   await screen(page, "busy");
   await page.unroute("**/api/vault");
   await page.getByRole("button", { name: "再试一次" }).click();
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
 
   // ---- a sign-in starts at a press on this page. The address of /enter typed in, or followed from anywhere else, shows the page and begins nothing.
   assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: ACCOUNT, master: true }))).status, 200);
   await page.goto(`${ORIGIN}/enter`);
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
   assert.equal(page.url(), `${ORIGIN}/`);
   assert.equal(asked.filter((line) => line.startsWith(`GET ${MAIN}`)).length, 0, "a sign-in was begun with nothing pressed");
   assert.equal((await standing(page)).status, 401);

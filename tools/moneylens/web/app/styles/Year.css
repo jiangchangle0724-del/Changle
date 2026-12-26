@@ -15,6 +15,7 @@
   background: var(--color-paper);
   overscroll-behavior: none;
 }
+.year:focus { outline: none; }
 .year::backdrop { background: var(--color-paper); }
 .year-scene.year-scene { position: absolute; inset: 0; overflow: hidden; color: var(--color-text); }
 .year-scene { --sky: var(--gel-periwinkle); }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type Ask, type AccountDraft, type Entered } from "../../../src/app/door";
 import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
-import { WalletArt } from "./art";
+import { DoorArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, sameAccounts, txns, unsureMoves } from "../../../src/app/ledger";
 import type { AccountKind } from "../../../src/core/model";
@@ -437,9 +437,10 @@ const OFFERS = [["outImport", "outImportWhy", MARK.export], ["outSee", "outSeeWh
 function SignedOut({ note }: { note?: Key }) {
   return (
     <section class="hero door">
-      <WalletArt />
+      <DoorArt />
       <div class="door-words">
         <Title>{t("outTitle")}</Title>
+        <p class="lead">{t("outLead")}</p>
         {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
         <a class="btn btn-primary btn-lg btn-block" href="/enter">
           {t("signIn")}

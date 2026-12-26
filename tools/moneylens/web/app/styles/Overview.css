@@ -58,7 +58,7 @@
 .flow-band { cursor: pointer; fill: var(--petal, currentColor); }
 .flow-band path { opacity: 0.9; }
 .flow-band:hover path { opacity: 1; }
-.flow-kept { color: var(--success-ink); }
+.flow-kept { --petal: color-mix(in oklab, var(--gel-jade) 80%, var(--night)); }
 .flow-savings { color: var(--danger-ink); }
 .flow-other { color: var(--color-text-2); }
 .flow-svg { animation: flow-grow var(--dur-emphasis) var(--ease-out) both; }

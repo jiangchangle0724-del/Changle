@@ -49,8 +49,8 @@ export function Light({ shares }: { shares: MonthSum["shares"] }) {
   return <span class={top ? `wallet-light ${categoryClass(top.category)}` : "wallet-light"} aria-hidden="true" />;
 }
 
-export function MonthCard({ months, month, choose, currency, standing, categoryText, overview, open, asked, pick, note }: {
-  months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; standing: Standing | null;
+export function MonthCard({ of, months, month, choose, currency, standing, categoryText, overview, open, asked, pick, note }: {
+  of: string; months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; standing: Standing | null;
   categoryText: (id: string | null) => string; overview: (month: string) => void;
   /** The lines of one category of the month shown. */
   open?: (category: string | null) => void;
@@ -77,7 +77,7 @@ export function MonthCard({ months, month, choose, currency, standing, categoryT
     {standing ? <Story standing={standing} month={shown.month} currency={currency} categoryText={categoryText} />
       : shown.lines === 0 && <p class="month-story">{t("monthNothing")}</p>}
     {note}
-    {months.some((m) => m.lines > 0) && <Blooms months={months} month={shown.month} choose={choose} currency={currency} categoryText={categoryText} open={open} asked={asked} running={setRun} />}
+    {months.some((m) => m.lines > 0) && <Blooms of={of} months={months} month={shown.month} choose={choose} currency={currency} categoryText={categoryText} open={open} asked={asked} running={setRun} />}
     <dl class="overview-totals wallet-totals">
       <div><dt>{t("overviewIn")}</dt><dd>{amountText(shown.income, currency)}</dd></div>
       <div><dt>{t("overviewNet")}</dt><dd>{moneyText(shown.net, currency)}</dd></div>
