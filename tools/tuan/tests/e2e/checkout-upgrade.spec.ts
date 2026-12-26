@@ -210,8 +210,8 @@ test("11 · cold checkout and refresh skip the catalog, including its pictures a
     console.log("Direct checkout transfer (bytes)", bytes);
     expect(bytes).toBeGreaterThan(0);
   }
-  if (browserName === "chromium" && process.env.CI) {
-    // (bound where the checks run: another machine's wrangler may not compress what it sends the same)
+  // (bound on GitHub alone: another machine's wrangler sends the same files larger)
+  if (browserName === "chromium" && process.env.GITHUB_ACTIONS) {
     // (146, not 140, since checkout is a script beside the goods' own, T189: nobody opens it on a phone that has neither,
     // and what everybody opens from a link, the goods, got ten lighter. Its own bound is below.)
     expect(bytes).toBeLessThan(146 * 1024);
@@ -297,7 +297,7 @@ test("12 · a group buy comes without its checkout, which is there once the cart
   if (browserName === "chromium") {
     console.log("Group buy transfer (bytes)", bytes);
     expect(bytes).toBeGreaterThan(0);
-    if (process.env.CI) expect(bytes).toBeLessThan(134 * 1024);
+    if (process.env.GITHUB_ACTIONS) expect(bytes).toBeLessThan(134 * 1024);
   }
   const first = scripts.length;
   await page.route("**/tuan/assets/*.js", (route) => route.abort());
