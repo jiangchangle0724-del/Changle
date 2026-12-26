@@ -154,7 +154,7 @@ https://changle.ca/tuan/t/example
       ["可乐 330ml*6 $8", "可乐 | $8 · 330 ml × 6"], ["Beer 6x330ml $18", "Beer | $18 · 6 × 330 ml"], ["饺子（50个）x2 $40", "饺子 | $40 · 50 个 × 2"], ["五花肉 $6/斤", "五花肉 | $6 · 1 斤"], ["Box 4x6 $9", "Box 4x6 | $9"],
       // sizes by a letter are no litres; what's more of the same is said of it
       ["Latte S $4 / L $5", "Latte <S> | $4", "Latte <L> | $5"], ["蛋糕 S$30 M$40 L$50", "蛋糕 <S> | $30", "蛋糕 <M> | $40", "蛋糕 <L> | $50"], ["Brownies S (4) $12 / L (9) $24", "Brownies <S> | $12 · 4 pcs", "Brownies <L> | $24 · 9 pcs"],
-      ["Pork buns x6 $12, x12 $22", "Pork buns <6 pcs> | $12 · 6 pcs", "Pork buns <12 pcs> | $22"], ["Matcha latte $6.5 / Oat +$1", "Matcha latte | $6.5 «Oat +$1»"],
+      ["Pork buns x6 $12, x12 $22", "Pork buns <6 pcs> | $12", "Pork buns <12 pcs> | $22"], ["Matcha latte $6.5 / Oat +$1", "Matcha latte | $6.5 «Oat +$1»"],
     ]) expect([line, ...goods(line).map((one) => one.replace(" /portion", ""))]).toEqual([line, ...as]);
   });
 
@@ -178,6 +178,85 @@ Free delivery over $60`)).toEqual([
 3. 花膠雞湯 每鍋$48 (賣完)
 4. 蘿蔔糕 兩條 $18
 運費$5，滿$60免運`)).toEqual(["手工餃子 | $22 /pack · 50 隻", "梅菜扣肉 | $16 (was 20)", "花膠雞湯 | $48 /each {out}", "蘿蔔糕 | $18 /portion · 2 條"]);
+  });
+});
+
+// 贴的单子读得更准 (T163): fifty more lists, made up as people write them, and what each should come to
+describe("a list as people really write it", () => {
+  it("a word that ends as a unit or a currency does stays whole", () => {
+    expect(goods("Green tea $4\nPeach $2 ea\nBanana box $5\nSoda bottle $2\nPaper bag $1\nMatcha each $6\nGarlic $2\nHummus $6\nHalf dozen cupcakes $20\nA dozen eggs $7")).toEqual([
+      "Green tea | $4", "Peach | $2 /each", "Banana box | $5", "Soda bottle | $2", "Paper bag | $1", "Matcha | $6 /each", "Garlic | $2", "Hummus | $6", "cupcakes | $20 /portion · 6 pcs", "eggs | $7 /portion · 12 pcs",
+    ]);
+  });
+
+  it("one thing on several lines, a size or a kind on each, is one good with options, and none of them is lost", () => {
+    expect(goods("泡菜 1kg $15\n萝卜泡菜 1kg $16\n泡菜 500g $8\n茶叶蛋 6个 $5\n茶叶蛋 12个 $9")).toEqual(["泡菜 <1 kg> | $15", "泡菜 <500 g> | $8", "萝卜泡菜 | $16 · 1 kg", "茶叶蛋 <6 个> | $5 /portion", "茶叶蛋 <12 个> | $9 /portion"]);
+    expect(goods("酸辣汤大份 $12\n酸辣汤小份 $8\n水饺（猪肉）$12\n水饺（韭菜）$11\n馄饨（冷冻）$10")).toEqual(["酸辣汤 <大份> | $12", "酸辣汤 <小份> | $8", "水饺 <猪肉> | $12", "水饺 <韭菜> | $11", "馄饨（冷冻） | $10"]);
+    expect(goods("Jollof rice (small tray) $40\nJollof rice (large tray) $110\nLatte small $4\nLatte large $5\nPho\nSm $13 Lg $15")).toEqual(["Jollof rice <small tray> | $40", "Jollof rice <large tray> | $110", "Latte <small> | $4", "Latte <large> | $5", "Pho <Sm> | $13", "Pho <Lg> | $15"]);
+    // said twice, it's there once; at another price, the earlier is shown as left out
+    const twice = readList("水饺 $22\n扣肉 $18\n水饺 50个 $22\n扣肉 $20");
+    expect([twice.goods.map(said), twice.left]).toEqual([["水饺 | $22 /portion · 50 个", "扣肉 | $20"], ["扣肉 $18"]]);
+  });
+
+  it("sizes one after another, with money signs or without, or across the top", () => {
+    expect(goods("巴斯克 6寸 45 8寸 65\n奶茶 中杯5 大杯6.5\n牛肉面大15小12\n水饺 50个 22 100个 40\n蛋挞 一盒6个 15")).toEqual([
+      "巴斯克 <6寸> | $45", "巴斯克 <8寸> | $65", "奶茶 <中杯> | $5", "奶茶 <大杯> | $6.5", "牛肉面 <大> | $15", "牛肉面 <小> | $12", "水饺 <50 个> | $22 /portion", "水饺 <100 个> | $40", "蛋挞 | $15 /box · 6 个",
+    ]);
+    expect(goods("牛肉面 大$15 小$12\n麻辣小龙虾 3磅 $45 5磅 $70\n花胶 半斤 $75 一斤 $145")).toEqual(["牛肉面 <大> | $15", "牛肉面 <小> | $12", "麻辣小龙虾 <3 磅> | $45", "麻辣小龙虾 <5 磅> | $70", "花胶 <半斤> | $75", "花胶 <1 斤> | $145"]);
+    expect(goods("生日蛋糕\n6寸 8寸\n草莓奶油 45 62\n芒果千层 $48 $66")).toEqual(["草莓奶油 <6寸> | $45", "草莓奶油 <8寸> | $62", "芒果千层 <6寸> | $48", "芒果千层 <8寸> | $66"]);
+  });
+
+  it("a money sign on some of them, and none on the rest", () => {
+    expect(goods("红烧牛腩 26\n清蒸鲈鱼 28\n奶茶 5刀\n鲜肉粽 $4/个")).toEqual(["红烧牛腩 | $26", "清蒸鲈鱼 | $28", "奶茶 | $5", "鲜肉粽 | $4 /each"]);
+    // (what's said under each of them isn't a price: how many there are, and how many each may have, is what it is)
+    expect(goods("水饺 $22\n库存 20\n扣肉 $18\n限量15份\n每人限2份\n鸡汤 $14\n39码 40码")).toEqual(["水饺 | $22 {20}", "扣肉 | $18 {15} {≤2}", "鸡汤 | $14 «39码 40码»"]);
+  });
+
+  it("one good in several kinds, however they're listed", () => {
+    expect(goods("奶茶：原味5刀，芋泥6刀，抹茶6.5刀\n柠檬茶5刀")).toEqual(["奶茶 <原味> | $5", "奶茶 <芋泥> | $6", "奶茶 <抹茶> | $6.5", "柠檬茶 | $5"]);
+    expect(goods("双皮奶 红豆 $6 芋圆 $7 原味 $5\n豆花 甜 $4 / 咸 $4.5")).toEqual(["双皮奶 <红豆> | $6", "双皮奶 <芋圆> | $7", "双皮奶 <原味> | $5", "豆花 <甜> | $4", "豆花 <咸> | $4.5"]);
+    for (const [list, ...kinds] of [
+      ["手工皂 $8/块\n口味：薰衣草、玫瑰", "手工皂 <薰衣草> | $8 /each", "手工皂 <玫瑰> | $8 /each"], ["牛肉面 $15（可选宽面/细面）", "牛肉面 <宽面> | $15", "牛肉面 <细面> | $15"], ["凉皮 $9（微辣/特辣）", "凉皮 <微辣> | $9", "凉皮 <特辣> | $9"],
+      ["口味虾：蒜蓉/麻辣 $45", "口味虾 <蒜蓉> | $45", "口味虾 <麻辣> | $45"], ["年糕 红糖/桂花 各$12", "年糕 <红糖> | $12", "年糕 <桂花> | $12"], ["Sauce: marinara / pesto $6 each", "Sauce <marinara> | $6 /each", "Sauce <pesto> | $6 /each"],
+      ["Cookies $3 each\nFlavours: oatmeal and matcha", "Cookies <oatmeal> | $3 /each", "Cookies <matcha> | $3 /each"], ["Earrings $18 (gold or silver)", "Earrings <gold> | $18", "Earrings <silver> | $18"],
+      // (what's in it, and so many in all, aren't kinds)
+      ["套餐 $25（鸭脖、鸭翅、鸭胗各半斤）", "套餐 | $25 «鸭脖、鸭翅、鸭胗各半斤»"], ["凉皮 $9 限量10份（微辣/特辣）", "凉皮 | $9 {10} «微辣/特辣»"],
+    ]) expect([list, ...goods(list)]).toEqual([list, ...kinds]);
+  });
+
+  it("goods in a row on one line are goods, and what stands before them is their heading", () => {
+    expect(goods("热菜：红烧肉 $18，糖醋排骨 $20\n凉菜：拍黄瓜 $8，皮蛋豆腐 $9")).toEqual(["[热菜] 红烧肉 | $18", "[热菜] 糖醋排骨 | $20", "[凉菜] 拍黄瓜 | $8", "[凉菜] 皮蛋豆腐 | $9"]);
+    expect(goods("豆浆 $2.5 | 油条 $1.5 | 茶叶蛋 $1")).toEqual(["豆浆 | $2.5", "油条 | $1.5", "茶叶蛋 | $1"]);
+    expect(goods("Rice bowls\nChicken $12 / Beef $14 / Tofu $11")).toEqual(["Chicken | $12", "Beef | $14", "Tofu | $11"]);
+    expect(goods("周一：红烧排骨+米饭 $15\n周二：宫保鸡丁+米饭 $14")).toEqual(["[周一] 红烧排骨+米饭 | $15", "[周二] 宫保鸡丁+米饭 | $14"]);
+    expect(goods("Bouquets\nMini $20\nClassic $45\n火锅套餐\n双人套餐 $68\n四人套餐 $128")).toEqual(["Mini | $20", "Classic | $45", "双人套餐 | $68", "四人套餐 | $128"]);
+  });
+
+  it("numbered with nothing after the number", () => {
+    expect(goods("今日菜单\n1 水煮鱼 26\n2 回锅肉 18\n3 干煸豆角 15\n米饭 2")).toEqual(["水煮鱼 | $26", "回锅肉 | $18", "干煸豆角 | $15", "米饭 | $2"]);
+    expect(goods("1磅大虾 $15\n2磅大虾 $28\n3磅大虾 $40")).toEqual(["大虾 <1 磅> | $15", "大虾 <2 磅> | $28", "大虾 <3 磅> | $40"]);
+  });
+
+  it("the least there is to order, more of something, several for less and a price from so much aren't how much one is", () => {
+    const read = readList(`鲜肉粽 $4/个 10个起订
+手工香皂 $8/块 3块$20
+润唇膏 $6 两支 $10
+烫发 $120起
+满50减5
+（周四中午12点前接龙）`);
+    expect([read.goods.map(said), read.left]).toEqual([["鲜肉粽 | $4 /each «10个起订»", "手工香皂 | $8 /each «3 块 $20»", "润唇膏 | $6 «2 支 $10»", "烫发 | $120 «$120 起»"], ["满50减5", "（周四中午12点前接龙）"]]);
+    const english = readList(`Garlic $2 each or 3 for $5
+Raw honey $18/500g jar
+Colour from $80
+Perm $120+
+Taro latte 6.25
+Add boba +$1
+3 for $60
+Custom orders DM me`);
+    expect([english.goods.map(said), english.left]).toEqual([
+      ["Garlic | $2 /each «3 pcs $5»", "Raw honey | $18 /each · 500 g", "Colour | $80 «$80 and up»", "Perm | $120 «$120 and up»", "Taro latte | $6.25"], ["Add boba +$1", "3 for $60", "Custom orders DM me"],
+    ]);
+    expect(goods("月饼 4个/盒 $42 早鸟$36")).toEqual(["月饼 | $36 (was 42) /box · 4 个"]);
   });
 });
 
