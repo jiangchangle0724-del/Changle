@@ -485,7 +485,8 @@
   position: relative;
 }
 .sh-board b {
-  color: var(--sh);
+  /* (on its own colour, a little lighter) */
+  color: color-mix(in oklab, var(--sh) 66%, var(--color-text));
 }
 .sh-board small {
   color: var(--color-text-2);

@@ -66,11 +66,11 @@ export function Stand({ people, color, name, wear, look, mood, is: state, me, ta
   const at = places(people.length);
   const id = useId();
   return (
-    <section className="stand" data-dark={lit ? undefined : ""} style={color ? ({ ["--team" as string]: color } as CSSProperties) : undefined}>
+    <section className="stand" role="group" aria-labelledby={name ? id : undefined} data-dark={lit ? undefined : ""} style={color ? ({ ["--team" as string]: color } as CSSProperties) : undefined}>
       {name && (
-        <h3 className="stand-name" id={id}>
+        <p className="stand-name" id={id}>
           {name}
-        </h3>
+        </p>
       )}
       <div className="stand-box">
         <i className="stand-beam" aria-hidden="true" />

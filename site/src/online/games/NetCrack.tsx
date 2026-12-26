@@ -403,7 +403,7 @@ function Scores({ ids, v, zh, me, name, log }: { ids: string[]; v: CrackView; zh
           <li key={p} data-me={p === me || undefined}>
             <span>{p === me ? (zh ? "你" : "You") : name(p) || (zh ? "走了的人" : "Someone who left")}</span>
             {log && <em>{at === undefined ? (zh ? "没笑" : "never laughed") : seconds(at, zh)}</em>}
-            <span className="ck-wins" aria-label={zh ? `赢了 ${v.wins[p] ?? 0} 局` : `${v.wins[p] ?? 0} rounds won`}>
+            <span className="ck-wins" role="img" aria-label={zh ? `赢了 ${v.wins[p] ?? 0} 局` : `${v.wins[p] ?? 0} rounds won`}>
               {Array.from({ length: v.wins[p] ?? 0 }, (_, i) => (
                 <Crown key={i} size={15} aria-hidden="true" />
               ))}
