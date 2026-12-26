@@ -68,7 +68,8 @@ for (const game of games) {
     // (the front page knows this address: the same as a tap on the game's tile)
     await p.evaluate((to) => (history.pushState({}, "", to), dispatchEvent(new PopStateEvent("popstate", { state: {} }))), `/g/${game}`);
     await p.waitForTimeout(1500);
-    await p.locator("dialog[open]").getByRole("button", { name: /马上开始|一部手机|一个人|^Start|^Play|one phone/i }).first().click({ timeout: 5000 }).catch(() => {});
+    await p.locator(".way.is-one").first().click({ timeout: 5000 }).catch(() => {});
+    await p.locator(".start-go").click({ timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(2200);
     if (!/\/play/.test(p.url())) await p.goto(`${BASE}/g/${game}/play`);
     const tried = new Map();

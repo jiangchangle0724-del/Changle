@@ -126,7 +126,7 @@ test("a class is said once: two things that share a name take on each other's lo
 // src/client/i18n-run.ts, 把接龙搬过来's in src/client/i18n-paste.ts, 帮人开店's in src/client/i18n-give.ts, 袋子标签's in
 // src/client/i18n-labels.ts, 记一单's in src/client/i18n-write.ts, 贴名单's in
 // src/client/i18n-chain.ts, 催付款's in src/client/i18n-owe.ts, an order's as a picture (T149) in src/client/i18n-bill.ts, 成本's (T151) in
-// src/client/i18n-cost.ts, 要备的货's (T152) in src/client/i18n-prep.ts, 每周都开's (T154) in src/client/i18n-week.ts, 送礼物's (T158) in src/client/i18n-present.ts, and 一起点's (T169) in src/client/i18n-party.ts.
+// src/client/i18n-cost.ts, 要备的货's (T152) in src/client/i18n-prep.ts, 每周都开's (T154) in src/client/i18n-week.ts, 送礼物's (T158) in src/client/i18n-present.ts, 一起点's (T169) in src/client/i18n-party.ts, and 发给开店的朋友's (T180) in src/client/i18n-refer.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -153,6 +153,7 @@ const wordFiles = {
   week: ["../src/client/i18n-week.ts", "WEEK_STRINGS"],
   present: ["../src/client/i18n-present.ts", "PRESENT_STRINGS"],
   party: ["../src/client/i18n-party.ts", "PARTY_STRINGS"],
+  refer: ["../src/client/i18n-refer.ts", "REFER_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -188,9 +189,10 @@ const tableFiles = ["ui/TableTop.tsx"];
 const presentFiles = ["ui/Present.tsx", "ui/GiftPart.tsx", "ui/GiftBox.tsx"];
 /** 一起点 (T169): an order several people fill, its own page; a script of its own, over a group buy's. */
 const partyFiles = ["ui/Party.tsx"];
+const referFiles = ["ui/SellShare.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
-const buyerFiles = ["ui/InstallSheet.tsx", "ui/ShareSheet.tsx", "ui/ShareDoor.tsx", "ui/flyer.ts", "ui/flyers.ts", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/AllGoods.tsx", "ui/Quick.tsx", "ui/Guard.tsx", "ui/choose.tsx", "ui/ChooseSheet.tsx", "ui/Options.tsx", "ui/NextCart.tsx", "ui/Cards.tsx", "ui/Shops.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Days.tsx", "ui/SlotPicker.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/ShopCart.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/TalkStrip.tsx", "ui/soon.ts", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
+const buyerFiles = ["ui/InstallSheet.tsx", "ui/ShareSheet.tsx", "ui/ShareDoor.tsx", "ui/flyer.ts", "ui/flyers.ts", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/AllGoods.tsx", "ui/Quick.tsx", "ui/Guard.tsx", "ui/choose.tsx", "ui/ChooseSheet.tsx", "ui/Options.tsx", "ui/NextCart.tsx", "ui/Cards.tsx", "ui/Shops.tsx", "ui/Top.tsx", "ui/seen.ts", "ui/Near.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Days.tsx", "ui/SlotPicker.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/ShopCart.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/TalkStrip.tsx", "ui/soon.ts", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
@@ -226,7 +228,7 @@ test("no line is left over: every one is asked for by a page", () => {
 test("a buyer's page asks only for words it downloads, and a merchant's word is only a merchant's", () => {
   const buyer = buyerFiles.map(client).join("\n") + words.buyer.rest;
   assert.deepEqual(words.merchant.keys.filter((key) => buyer.includes(`"${key}"`)).sort(), [], "move these to i18n.ts: a buyer's page uses them");
-  const merchant = [...uiFiles.map((name) => `ui/${name}`).filter((path) => !buyerFiles.includes(path) && !sellFiles.includes(path) && !hallFiles.includes(path) && !bookFiles.includes(path) && !lineFiles.includes(path) && !customFiles.includes(path) && !tableFiles.includes(path) && !presentFiles.includes(path) && !partyFiles.includes(path)), "my.tsx"].map(client).join("\n");
+  const merchant = [...uiFiles.map((name) => `ui/${name}`).filter((path) => !buyerFiles.includes(path) && !sellFiles.includes(path) && !hallFiles.includes(path) && !bookFiles.includes(path) && !lineFiles.includes(path) && !customFiles.includes(path) && !tableFiles.includes(path) && !presentFiles.includes(path) && !partyFiles.includes(path) && !referFiles.includes(path)), "my.tsx"].map(client).join("\n");
   // (booking, a line and 定制 download the buyer's words too)
   const booking = bookFiles.map(client).join("\n");
   const waiting = lineFiles.map(client).join("\n");
@@ -271,6 +273,8 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(words.present.keys, but(...presentFiles)), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "present").flatMap(([, { keys }]) => keys), giving), [], "a gift's page asks for a word it never downloads");
   assert.deepEqual(asked(words.party.keys, but(...partyFiles)), [], "move these to i18n.ts: another page uses them");
+  assert.deepEqual(asked(words.refer.keys, but(...referFiles)), [], "move these: they come with 开店's picture to send on");
+  assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "refer").flatMap(([, { keys }]) => keys), referFiles.map(client).join("\n")), [], "开店's picture asks for a word it never downloads");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "party").flatMap(([, { keys }]) => keys), filling), [], "一起点's page asks for a word it never downloads");
 });
 
@@ -282,7 +286,7 @@ test("a buyer's stylesheet is the same rules in the same order, without what no 
     `@font-face{font-family:"a.b"}.a{color:red}.a:is(.gone,.b)>i{x:1}@media print{.b{animation:turn 1s}}html[data-x="}"] .a{x:5}@keyframes turn{to{x:6}}`,
   );
   // every class a buyer's file names keeps every one of its own rules
-  const files = [...buyerFiles, ...bookFiles, ...lineFiles, ...customFiles, ...tableFiles, ...presentFiles, ...partyFiles, ...sellFiles, ...hallFiles].map(client);
+  const files = [...buyerFiles, ...bookFiles, ...lineFiles, ...customFiles, ...tableFiles, ...presentFiles, ...partyFiles, ...referFiles, ...sellFiles, ...hallFiles].map(client);
   const theirs = wordsIn(files);
   const kept = stylesFor(styles, (one) => theirs.has(one));
   const count = (text, name) => [...text.matchAll(/([^{}]+)\{/g)].filter((rule) => rule[1].split(",").some((selector) => selector.trim() === `.${name}`)).length;

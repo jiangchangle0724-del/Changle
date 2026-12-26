@@ -18,11 +18,12 @@ body:has(> .sheet-backdrop) > .loud {
 }
 .loud[data-screen] {
   --row-h: 98px;
+  --size: 58px;
   position: absolute;
   z-index: 26;
   top: 70px;
   height: 600px;
-  font-size: 58px;
+  font-size: var(--size);
 }
 .loud-line {
   position: absolute;

@@ -22,7 +22,8 @@ export function dropClaimed(gone: { offerId: string; code: string }[]): { offerI
   write("tuan.coupons", JSON.stringify(all));
   return claimedEvery();
 }
-/** The goods this phone kept, as they stand now. */
+/** Goods this phone kept or looked at, as they stand now: as many as one look may ask for (src/server/worker.ts). */
+export const LOOK_MAX = 60;
 export const lookGoods = buyerRead((goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } }));
 /** How long a good back in stock says 到货了: three days from when it was seen back. */
 export const BACK_MS = 3 * 86_400_000;

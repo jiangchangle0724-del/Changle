@@ -60,6 +60,7 @@ def open_table(g):
     g.wait_for_selector(".dock-join")
     g.wait_for_timeout(1200)
     g.locator(".dock-join").tap()
+    g.locator(".way.is-own").tap()
     g.wait_for_selector(".join-open")
     g.wait_for_timeout(500)
     g.locator(".join-open").tap()

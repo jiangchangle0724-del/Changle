@@ -4,7 +4,8 @@ import { Sheet } from "../../components/Sheet";
 import { BiTitle, TopBar } from "../../components/TopBar";
 import { HOW } from "../../games/how";
 import { GAME_BY_ID } from "../../games/registry";
-import { OnlineSheet } from "../../online/OnlineSheet";
+import { StartSheet } from "../../online/StartSheet";
+import { go } from "../../router";
 import { usePenaltyText, useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { HallButton } from "../../ui/HallButton";
@@ -50,7 +51,7 @@ export function LastCardStart({ onBack }: { onBack: () => void }) {
           </Button>
         </div>
       </div>
-      <OnlineSheet open={open} onClose={() => setOpen(false)} game="lastcard" />
+      <StartSheet open={open} onClose={() => setOpen(false)} at="own" game="lastcard" onPlay={(id) => go({ kind: "game", id })} />
       <Sheet open={rules} onClose={() => setRules(false)} title={ui("rules")} gel={g.gel}>
         <div className="rules-text">
           <LcRules stack={null} />

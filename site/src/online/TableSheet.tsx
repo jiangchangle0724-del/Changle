@@ -1,4 +1,4 @@
-import { ChevronRight, House, Maximize, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
+import { ChevronRight, Crown, House, Maximize, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
@@ -107,6 +107,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
           <ChevronRight aria-hidden="true" />
         </button>
+        {isHost && <HandOver key={String(open)} onDone={onClose} />}
         {onFire && (
           <button
             type="button"
@@ -187,6 +188,49 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** 换主人: somebody else picks the games and starts them from now on. A row that says so (a tap on a person does it too, for whoever knows). */
+function HandOver({ onDone }: { onDone: () => void }) {
+  const { room, me, act } = useRoom();
+  const { ui, lang } = useStore();
+  const zh = lang === "zh";
+  const [asking, setAsking] = useState(false);
+  const others = room?.seats.filter((s) => s.id !== me && s.on && !s.watch) ?? [];
+  if (!others.length) return null;
+  if (!asking)
+    return (
+      <button type="button" className="ts-tv ts-host" onClick={() => setAsking(true)}>
+        <Crown aria-hidden="true" />
+        <span>
+          <b>{zh ? "换主人" : "Hand over the crown"}</b>
+          <small>{zh ? "让别人来挑游戏、按开始" : "Someone else picks the games and starts them"}</small>
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </button>
+    );
+  return (
+    <section className="ts-heir" aria-label={ui("makeHost")}>
+      <h3>{zh ? "点一个人，TA 就是主人" : "Tap whoever is the host from now on"}</h3>
+      <ul className="ts-people">
+        {others.map((s) => (
+          <li key={s.id}>
+            <button
+              type="button"
+              className="ts-person"
+              onClick={() => {
+                act({ a: "makeHost", pid: s.id });
+                onDone();
+              }}
+            >
+              <Sitter seat={s} mood="wave" />
+              <b>{s.name}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

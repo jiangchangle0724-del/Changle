@@ -1631,6 +1631,8 @@ export type DjView = {
   dancer?: boolean;
   /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
   autoNext?: boolean;
+  /** (told to a big screen) the night's music comes out of another one, there now: this one doesn't start by itself (Dec 25) */
+  other?: boolean;
   /** 全场沸腾: when the table last filled the meter, and how many times tonight (shared/dj/boil.ts;
    *  none from a rooms server before Dec 21) */
   boil?: { at: number; n: number };

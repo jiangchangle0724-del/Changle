@@ -75,6 +75,7 @@ with sync_playwright() as p:
     amy.wait_for_selector(".dock-join")
     amy.wait_for_timeout(1200)
     amy.locator(".dock-join").tap()
+    amy.locator(".way.is-own").tap()
     amy.wait_for_selector(".join-open")
     amy.wait_for_timeout(500)
     amy.locator(".join-open").tap()

@@ -45,7 +45,7 @@ for (const path of [
     await button.click();
     // (a game that has begun asks first)
     const asked = page.locator('dialog[open]').getByRole('button', { name: '回大厅' });
-    await expect(asked.or(page.locator('.pick-start, .dock').first()).first()).toBeVisible();
+    await expect(asked.or(page.locator('.dock')).first()).toBeVisible();
     if (await asked.count()) await asked.click();
     // (a tool's hall is the front page on its tools)
     await expect(page).toHaveURL(/^http:\/\/[^/]+\/(tools)?$/);

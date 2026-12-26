@@ -43,19 +43,19 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .words.is-fire {
-    animation: words-burn 0.5s ease-in-out infinite alternate;
+    animation: words-burn calc(var(--dur-enter) * 2.5) ease-in-out infinite alternate;
   }
   .words.is-rainbow {
     animation: words-run 1.6s linear infinite;
   }
   .words.is-shake {
-    animation: words-shake 0.12s linear infinite;
+    animation: words-shake calc(var(--dur-enter) * 0.6) linear infinite;
   }
   .words.is-wave > b {
-    animation: words-hop 0.62s cubic-bezier(0.3, 0, 0.4, 1) calc(var(--i) * 0.07s) infinite alternate;
+    animation: words-hop 0.62s cubic-bezier(0.3, 0, 0.4, 1) calc(var(--i) * var(--dur-enter) * 0.35) infinite alternate;
   }
   .words.is-spin > b {
-    animation: words-roll 1.5s linear calc(var(--i) * 0.09s) infinite;
+    animation: words-roll 1.5s linear calc(var(--i) * var(--dur-enter) * 0.45) infinite;
   }
   .words.is-big {
     animation: words-throb 0.7s ease-in-out infinite alternate;

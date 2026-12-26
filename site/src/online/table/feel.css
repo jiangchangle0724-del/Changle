@@ -173,14 +173,14 @@
     animation: feel-up var(--dur-emphasis) var(--ease-out);
   }
   .guest[data-feel="rage"] > .guest-body {
-    animation: feel-shake 0.16s linear infinite;
+    animation: feel-shake calc(var(--dur-enter) * 0.8) linear infinite;
   }
   .guest[data-feel="rage"] .feel-behind {
     transform-origin: 50% 80%;
-    animation: feel-burn 0.42s ease-in-out infinite alternate;
+    animation: feel-burn calc(var(--dur-enter) * 2.1) ease-in-out infinite alternate;
   }
   .feel-bits.is-rage > img {
-    animation: feel-steam 1.1s ease-out calc(var(--n) * 0.27s) infinite;
+    animation: feel-steam 1.1s ease-out calc(var(--n) * var(--dur-enter) * 1.35) infinite;
   }
   .feel-bits.is-rage > img:nth-child(odd) {
     --dx: -34cqw;
@@ -189,10 +189,10 @@
     --dx: 34cqw;
   }
   .guest[data-feel="cry"] > .guest-body {
-    animation: feel-sob 0.5s ease-in-out infinite;
+    animation: feel-sob calc(var(--dur-enter) * 2.5) ease-in-out infinite;
   }
   .feel-bits.is-cry > img {
-    animation: feel-tear 0.9s cubic-bezier(0.3, 0, 0.7, 1) calc(var(--n) * 0.15s) infinite;
+    animation: feel-tear 0.9s cubic-bezier(0.3, 0, 0.7, 1) calc(var(--n) * var(--dur-enter) * 0.75) infinite;
   }
   .feel-bits.is-cry > img:nth-child(odd) {
     --dx: -44cqw;
@@ -213,13 +213,13 @@
     animation: feel-nod 1.9s ease-in-out infinite;
   }
   .feel-bits.is-smug > img {
-    animation: feel-glint 1.9s ease-in-out calc(0.5s + var(--n) * 0.3s) infinite;
+    animation: feel-glint 1.9s ease-in-out calc(var(--dur-enter) * 2.5 + var(--n) * var(--dur-enter) * 1.5) infinite;
   }
   .guest[data-feel="rich"] > .guest-body {
-    animation: guest-laugh 0.3s ease-in-out infinite alternate;
+    animation: guest-laugh calc(var(--dur-enter) * 1.5) ease-in-out infinite alternate;
   }
   .feel-bits.is-rich > img {
-    animation: feel-fall 1.15s cubic-bezier(0.45, 0, 0.9, 0.6) calc(var(--n) * 0.31s) infinite;
+    animation: feel-fall 1.15s cubic-bezier(0.45, 0, 0.9, 0.6) calc(var(--n) * var(--dur-enter) * 1.55) infinite;
   }
   .guest[data-feel="drunk"] > .guest-body {
     animation: feel-reel 2.3s ease-in-out infinite;
@@ -228,19 +228,19 @@
     animation: feel-rise 1.7s ease-out infinite;
   }
   .feel-bits.is-drunk > i:nth-child(2) {
-    animation-delay: 0.55s;
+    animation-delay: calc(var(--dur-enter) * 2.75);
   }
   .feel-bits.is-drunk > i:nth-child(3) {
     animation-delay: 1.1s;
   }
   .guest[data-feel="hyped"] > .guest-body {
-    animation: feel-jump 0.36s cubic-bezier(0.3, 0, 0.4, 1) infinite alternate;
+    animation: feel-jump calc(var(--dur-enter) * 1.8) cubic-bezier(0.3, 0, 0.4, 1) infinite alternate;
   }
   .feel-bits.is-hyped > img {
-    animation: feel-zap 0.72s steps(1) calc(var(--n) * 0.24s) infinite;
+    animation: feel-zap 0.72s steps(1) calc(var(--n) * var(--dur-enter) * 1.2) infinite;
   }
   .guest[data-feel="frozen"] > .guest-body {
-    animation: feel-shiver 0.09s linear infinite;
+    animation: feel-shiver calc(var(--dur-enter) * 0.45) linear infinite;
   }
   .feel-bits.is-frozen > img {
     animation: feel-drift 2.4s linear calc(var(--n) * 0.8s) infinite;

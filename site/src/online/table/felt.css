@@ -1,7 +1,7 @@
 /* (Felt.tsx) the colour goes up them */
 @media (prefers-reduced-motion: no-preference) {
   .felt-skin {
-    animation: felt-rise 0.6s var(--ease-out) both;
+    animation: felt-rise calc(var(--dur-enter) * 3) var(--ease-out) both;
   }
 }
 @keyframes felt-rise {

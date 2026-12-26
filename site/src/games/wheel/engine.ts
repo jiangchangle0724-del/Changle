@@ -82,8 +82,8 @@ export type Show = {
   readonly calm: boolean;
   /** nobody has touched it for a while and it has come to a stand: only the lights breathe */
   readonly resting: boolean;
-  /** the room the page has for it: half the height of its box, and the wheel's radius there (pixels) */
-  place(half: number, r: number): void;
+  /** the room the page has for it: half the height of its box, the wheel's radius there, and half its width (pixels) */
+  place(half: number, r: number, wide: number): void;
   /** a finger turns the stage, and lets go of it (degrees, degrees a second) */
   drag(by: number): void;
   drop(speed: number): void;

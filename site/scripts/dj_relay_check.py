@@ -66,7 +66,6 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     tv = new_tv(b)
     code = open_tv(tv)
-    tv.get_by_role("button", name=re.compile("开始派对|Start the party")).first.click()
     ph = [sit(b, code, n) for n in names]
     ids = [x.evaluate("() => window.__room.you") for x in ph]
     r = lambda x=None: (x or ph[4]).evaluate("() => window.__room.game.relay")

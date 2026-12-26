@@ -5,7 +5,7 @@ import type { DjView } from "../../shared/protocol";
 import { appleTouch } from "./device";
 import { THERES } from "./out";
 import type { Speaker } from "./speaker/speaker";
-import { loadYt, Tube, type TubeStatus } from "./tube";
+import { loadYt, tapFirst, Tube, type TubeStatus } from "./tube";
 import { EmptyState } from "../../ui/EmptyState";
 import "./states.css";
 
@@ -50,6 +50,8 @@ export function TubePlayer({
   place,
   hand,
   sounds,
+  asks,
+  quiet = false,
   stopped = false,
   low = false,
   gone = false,
@@ -73,6 +75,10 @@ export function TubePlayer({
   hand: (on: boolean) => void;
   /** a song's video is heard here now, or isn't any more */
   sounds?: (on: boolean) => void;
+  /** the video itself waits for this browser's tap, or doesn't any more: the page asks for no other */
+  asks?: (on: boolean) => void;
+  /** the night just opened, its first song on its way: the DJ doesn't start up for those two seconds */
+  quiet?: boolean;
   /** this page's own sound stopped (a phone's screen locked, a call): it wants a tap too */
   stopped?: boolean;
   /** the song's sound down under something else (the year's last seconds) */
@@ -317,8 +323,9 @@ export function TubePlayer({
     if (!speaker) return;
     if (held) speaker.giveWay(true, 0.4);
     else if (away.current) speaker.giveWay(true, 0.3);
+    else if (quiet) speaker.giveWay(true, 0);
     else if (!fileSong) speaker.giveWay(false, 0.8);
-  }, [held, speaker, fileSong]);
+  }, [held, speaker, fileSong, quiet]);
 
   // a song on YouTube itself: the DJ's quiet from the tap that opened it there, and after it till the next one's heard
   const wasGone = useRef(false);
@@ -330,10 +337,29 @@ export function TubePlayer({
     wasGone.current = gone;
   }, [gone, speaker]);
 
-  const said = useRef(sounds);
-  said.current = sounds;
-  useEffect(() => said.current?.(status === "playing"), [status]);
-  useEffect(() => () => said.current?.(false), []);
+  const said = useRef({ sounds, asks });
+  said.current = { sounds, asks };
+  useEffect(() => said.current.sounds?.(status === "playing"), [status]);
+  const asking = status === "tap" || (status === "ready" && !armed && !!(next || target));
+  useEffect(() => said.current.asks?.(asking), [asking]);
+  useEffect(
+    () => () => {
+      said.current.sounds?.(false);
+      said.current.asks?.(false);
+    },
+    [],
+  );
+  // (any browser but Safari: a tap or a key anywhere on this page is the one it wants)
+  useEffect(() => {
+    if (status !== "tap") return;
+    const go = () => tube.current?.again();
+    document.addEventListener("click", go);
+    document.addEventListener("keydown", go);
+    return () => {
+      document.removeEventListener("click", go);
+      document.removeEventListener("keydown", go);
+    };
+  }, [status]);
   // an iPhone's or iPad's one sound is the video's while it plays (speaker.ts `lend`)
   // (or YouTube's own app's, a song there; and straight on from it to the next one's)
   const theirs = appleTouch() && (status === "playing" || status === "starting" || status === "ad" || gone || (!!target?.room && away.current?.yt === THERE));
@@ -348,7 +374,7 @@ export function TubePlayer({
   // otherwise)
   // (a song that's heard needs no tap, whatever this page's own sound, quiet under it, is doing)
   // (a song on YouTube itself: the tap that opens it there)
-  const wants = d.song?.out ? !gone : (stopped && status !== "playing") || status === "tap" || (status === "ready" && !armed && !!(next || target));
+  const wants = d.song?.out ? !gone : (stopped && status !== "playing") || asking;
   const roomTap = !!d.tap;
   useEffect(() => {
     if (wants !== roomTap) latest.current.tap(wants);
@@ -422,7 +448,7 @@ function OnNote({ status, zh }: { status: TubeStatus; zh: boolean }) {
     return (
       <>
         <Hand size={18} aria-hidden="true" />
-        {zh ? "点一下视频开始放（这个浏览器要点一下才出声），DJ 先接着放" : "Tap the video to start it (this browser needs a tap for sound). The DJ plays on till then"}
+        {tapFirst() ? (zh ? "点一下视频，开始放歌" : "Tap the video to start the music") : zh ? "点一下屏幕，开始放歌" : "Tap the screen to start the music"}
       </>
     );
   if (status === "ad")
