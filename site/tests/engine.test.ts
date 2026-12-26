@@ -2746,7 +2746,9 @@ test("king: what the phones here have heard on other nights comes last", () => {
     seen.push(...v(king).offer!.map((o) => o.id));
     t.g(king, "reroll");
   }
-  ok(seen.length === 24 && new Set(seen).size === 24 && seen.every((id) => fresh.has(id)), `eight times three, all of them new to everybody here (${seen.filter((id) => !fresh.has(id)).join()})`);
+  // (one left to the reels is another one every time: nobody has heard it)
+  const told = seen.filter((id) => !KING_COMMANDS.find((c) => c.id === id)!.fate);
+  ok(seen.length === 24 && new Set(told).size === told.length && told.every((id) => fresh.has(id)), `eight times three, all of them new to everybody here (${told.filter((id) => !fresh.has(id)).join()})`);
   ok(!JSON.stringify(t.eng.view("p1")).includes('"met"'), "and nobody's told what the others have heard");
   t.g(king, "issue", { id: v(king).offer![0].id, nums: [1, 2, 3].slice(0, v(king).offer![0].people) });
   ok(!!v("p1").cmd?.id && pool.includes(v("p1").cmd!.id!), "the order says which one it is, so every phone can remember it");

@@ -1,4 +1,4 @@
-import { COMMANDS, commandText, offerThree, OWN_MAX, ownText, seasonOf, type Command, type Heat } from "../../../data/king";
+import { COMMANDS, commandText, fateText, offerThree, OWN_MAX, ownText, seasonOf, type Command, type Heat } from "../../../data/king";
 import { fill, type T } from "../../../i18n";
 import type { KingOffer, KingView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
@@ -29,7 +29,8 @@ type S = {
   seen: string[];
   /** what the phones at this table have heard on other nights (ids): those come after all the others */
   met?: string[];
-  cmd: { c?: string | number; own?: string; nums: number[] } | null;
+  /** `fate`: where the reels stop, for an order left to them (thrown when it's given, told when they've turned) */
+  cmd: { c?: string | number; own?: string; nums: number[]; fate?: number[] } | null;
   stepped: Record<string, string>;
   refused: string[];
   revolt: { who: string; wins: boolean; at: number } | null;
@@ -130,6 +131,8 @@ function holder(s: S, n: number): string | null {
 
 function issue(s: S, cmd: NonNullable<S["cmd"]>, api: Api) {
   s.cmd = cmd;
+  const reels = typeof cmd.c === "string" ? byId.get(cmd.c)?.fate?.reels : undefined;
+  if (reels) cmd.fate = reels.map((reel) => api.int(reel.length));
   if (typeof cmd.c === "string") s.used = [...s.used, cmd.c].slice(-120);
   s.offer = [];
   s.refused = [];
@@ -160,14 +163,15 @@ function numbers(s: S, raw: unknown, want: number | null): number[] | null {
 function words(s: S, custom: boolean): T | null {
   if (!s.cmd) return null;
   if (s.cmd.own !== undefined) return ownText(s.cmd.own, s.cmd.nums.length);
-  return commandText(orderOf(s.cmd.c), custom);
+  const c = orderOf(s.cmd.c);
+  return c.fate ? fateText(c.fate, s.cmd.fate ?? []) : commandText(c, custom);
 }
 
 /** What goes with the words: the picture it had among the three and the country it comes from, or that they're the king's own. */
 const about = (cmd: NonNullable<S["cmd"]>) => {
   if (cmd.own !== undefined) return { own: true };
-  const { id, toy, from } = orderOf(cmd.c);
-  return { id, toy, ...(from ? { from } : {}) };
+  const { id, toy, from, fate, zh, en } = orderOf(cmd.c);
+  return { id, toy, ...(from ? { from } : {}), ...(fate ? { fate: { tease: { zh, en }, reels: fate.reels, at: fate.reels.map((_, i) => cmd.fate?.[i] ?? 0) } } : {}) };
 };
 
 /** The ones called, as they were found (one who has left since isn't there any more). */
@@ -175,7 +179,7 @@ const called = (s: S) => (s.cmd ? s.cmd.nums.map((n) => ({ n, id: s.stepped[Stri
 
 const offered = (id: string, custom: boolean): KingOffer => {
   const c = orderOf(id);
-  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy, ...(c.from ? { from: c.from } : {}) };
+  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy, ...(c.from ? { from: c.from } : {}), ...(c.fate ? { fate: true } : {}) };
 };
 
 export const king: GameDef<S> = {
