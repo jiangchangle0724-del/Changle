@@ -627,7 +627,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
-      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
+      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing"} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
     </section>
   );
 }

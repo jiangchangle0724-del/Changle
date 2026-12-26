@@ -2873,6 +2873,7 @@ try {
     watch(cold);
     await cold.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00")); // same month as the dismissal above
     await cold.addInitScript("window.requestIdleCallback = () => 1"); // no idle warming
+    await cold.addInitScript(`new MutationObserver(() => { if (document.querySelector(".start")) window.toldToBegin = true; }).observe(document, { childList: true, subtree: true })`);
 
     // C78: on slow 3G (400 kbps, 400 ms), allow only the entry and its modulepreloads.
     // Hold every other script until the synced figures have actually had a frame to paint.
@@ -2899,6 +2900,7 @@ try {
     });
     await cold.goto(ORIGIN, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await cold.getByText("Synced", { exact: true }).waitFor();
+    assert.equal(await cold.evaluate("window.toldToBegin === true"), false, "with statements on their way, nobody is told how to begin");
     const placeholder = cold.locator('.dashboard-insights[aria-busy="true"] .skeleton').first();
     await placeholder.waitFor();
     await cold.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");

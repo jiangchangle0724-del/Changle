@@ -131,9 +131,11 @@ export function HomeWays({ store, vault, spent, changed }: { store: Store; vault
 /** The month the person last chose on the home, for coming back to it from a screen laid over it. No amounts. */
 let chosen: { vault: string; currency?: string; month?: string } | null = null;
 
-export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, invite }: {
+export function Dashboard({ store, coming, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, invite }: {
   store: Store | null; vault: OpenVault; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
+  /** A new device is still fetching the vault: nothing in it yet says nothing about it. */
+  coming?: boolean;
   /** C77: the month's calendar of pay and bills */
   calendar?: () => void;
   /** What we would like to ask the person, now and then: under all there is of their own money. It comes late, too: last, it moves nothing. */
@@ -199,7 +201,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   return <div ref={root} class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {standalone() && <PullSync store={store} refresh={() => redraw((n) => n + 1)} />}
     {/* (an empty vault: how to begin, and what it comes to) */}
-    {home.lines === 0 && <section class="start" aria-labelledby="start-title">
+    {home.lines === 0 && (coming ? <div class="skeleton" aria-hidden="true" /> : <section class="start" aria-labelledby="start-title">
       <div class="panel">
         <h2 class="sub" id="start-title">{t("startTitle")}</h2>
         <ol class="points">
@@ -210,7 +212,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
         {!isDemo() && <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>}
       </div>
       <DoorArt />
-    </section>}
+    </section>)}
     <div class="dash-main">
       {of && month && <MonthCard of={vault.id} months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))} asked={pointed === null ? undefined : pointed || null}
         note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
