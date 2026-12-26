@@ -1444,7 +1444,7 @@ test("grams priced per 100 g settle at the actual weight", async ({ browser, req
   const page = await phone(browser);
   await page.goto(url);
   const tea = row(page, "茉莉花茶");
-  await expect(tea).toContainText("$4.50/100 g");
+  await expect(tea).toContainText("$4.50 / 100 g");
   await tea.getByRole("button", { name: "选重量：茉莉花茶" }).click();
   const picker = page.getByRole("dialog");
   await expect(picker.locator(".step-n")).toHaveText("100 g");

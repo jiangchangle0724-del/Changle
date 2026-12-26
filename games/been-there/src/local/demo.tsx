@@ -4,9 +4,11 @@
 // It always opens on its start page (who plays, for how long, the rules; 邀请好友), as it was last left there. A
 // game that wasn't finished waits on it, one tap away, until a new one starts; only a page loaded again in the
 // middle of a game (or come back to) goes straight on with it. Its clocks stand still while nobody looks at it.
+// 邀请好友 in the middle of a game takes that game to a room (client/invite.ts), and leaves the start page here.
 import { render } from "preact";
 import { netWorth } from "../engine";
 import { WORLD_IDS, type WorldId } from "../engine/world";
+import { carryOf } from "../room/carry";
 import type { ClientMsg } from "../room/protocol";
 import { Room, type RoomState } from "../room/room";
 import { triviaSources } from "../room/trivia";
@@ -36,6 +38,9 @@ let room!: Room;
 let kept: RoomState | null = null;
 /** Since when nobody has been looking at the page, or null: somebody is. */
 let away: number | null = null;
+/** Since when the game has stood still to go on in a room, or null; and whether it's there now. */
+let leaving: number | null = null;
+let gone = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /**
@@ -147,6 +152,7 @@ function begin() {
 
 function persist() {
   const { st } = room;
+  if (gone) return;
   write("localStorage", st.game ? GAME : TABLE, JSON.stringify(st));
   write("sessionStorage", AT, st.game ? "game" : "table");
   // (a new game takes the place of the one that waited)
@@ -162,7 +168,7 @@ function pump() {
   }
   clearTimeout(timer);
   const wake = room.nextWake();
-  if (away === null && wake !== null && wake - Date.now() < 2 ** 30)
+  if (away === null && leaving === null && wake !== null && wake - Date.now() < 2 ** 30)
     timer = setTimeout(() => {
       room.tick();
       pump();
@@ -207,7 +213,44 @@ setAlone({
     if (st && goOn(st)) show();
   },
   anew,
+  carry() {
+    const game = carryOf(room.st, me.cid, Date.now());
+    if (!game) return null;
+    leaving = Date.now();
+    clearTimeout(timer);
+    return game;
+  },
+  stay() {
+    const from = leaving;
+    leaving = null;
+    if (from !== null) room.cameBack(from);
+    if (away !== null) away = Date.now();
+    pump();
+  },
+  moved() {
+    gone = true;
+    try {
+      localStorage.setItem(TABLE, JSON.stringify(before(room.st)));
+      localStorage.removeItem(GAME);
+      sessionStorage.setItem(AT, "table");
+    } catch {
+      // (no storage of its own: nothing kept, then)
+    }
+    return startPage;
+  },
 });
+
+/** The game that was here is in a room now: what's here is the start page, as it was set for that game. */
+function startPage() {
+  if (!gone) return;
+  gone = false;
+  leaving = null;
+  kept = null;
+  if (!open(before(room.st))) fresh();
+  show();
+}
+// (come back to by the browser's back button, just as it was left)
+addEventListener("pageshow", startPage);
 
 // Nobody looking (another app, a locked phone, another tab): the game stands still, and goes on from there.
 document.addEventListener("visibilitychange", () => {
@@ -218,7 +261,8 @@ document.addEventListener("visibilitychange", () => {
   } else if (away !== null) {
     const from = away;
     away = null;
-    room.cameBack(from);
+    // (one on its way to a room stands still already)
+    if (leaving === null) room.cameBack(from);
     pump();
   }
 });
@@ -250,6 +294,7 @@ begin();
 if (document.hidden) away = Date.now();
 setConn({
   send(msg: ClientMsg) {
+    if (leaving !== null) return;
     room.handle(me.cid, msg);
     pump();
   },

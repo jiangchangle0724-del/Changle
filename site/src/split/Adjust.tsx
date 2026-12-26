@@ -85,14 +85,16 @@ export function useAdjusting({ ledger, sides, me, lang, now, keyboard, onSaved }
   // the phone already the keys go down, from under the finger on its way to the next one. So the list goes along: the
   // keys stay as far from its foot as they were. (From its foot: an iPhone's sheet is only put back on the screen's
   // edge a moment after it has grown, ui/screenAnchor.ts.)
-  const stood = useRef<number | null>(null);
+  // (The screen another height since, a browser's bar come or gone: the list is shorter for that, and nothing has to go along.)
+  const stood = useRef<{ over: number; high: number } | null>(null);
   useLayoutEffect(() => {
     const keys = box.current?.querySelector(".split-keys");
     const list = keys?.closest(".ui-sheet-body");
     if (!keys || !list) return void (stood.current = null);
     const over = () => list.getBoundingClientRect().bottom - keys.getBoundingClientRect().top;
-    if (stood.current !== null) list.scrollTop += stood.current - over();
-    stood.current = over();
+    const high = window.innerHeight;
+    if (stood.current?.high === high) list.scrollTop += stood.current.over - over();
+    stood.current = { over: over(), high };
   });
   const stop = () => setAt(null);
   const begin = () => setAt(NOTHING);

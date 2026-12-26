@@ -2,7 +2,7 @@
  * 上一本没转的带过来 (src/split/carry.ts): what is still to be paid in one ledger, settled in another. The sums, and the
  * changes as the server takes them. Run with `npx tsx tests/split-carry.test.ts`.
  */
-import { carriesTo, carryChanges, carryOf, leftIn, lookOver, movesOf, paidThere, partPaid, ticksOf, type Told } from "../src/split/carry";
+import { carryChanges, carryOf, duesOf, fromBefore, isNew, leftIn, lookOver, movesOf, paidThere, partPaid, ticksOf, type Told } from "../src/split/carry";
 import { accept, applyChange, parseSent, type Change, type Sent } from "../src/split/changes";
 import { balances, isAmount, settle, settlement, spent, transfersOf, type Expense, type Ledger, type Transfer } from "../src/split/core";
 import { csvOf } from "../src/split/csv";
@@ -114,7 +114,8 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
   const newer = { ...startLedger("dinner-09", "跨年", "CAD", first.members), entries: [{ ...first.entries[0], id: "e9", at: 900 }] } as Ledger;
   const here = addExpense(second, { id: "e2", at: 300, payer: "p0", amount: 100, note: "水", split: { how: "equal", among: ["p1"] } });
   const all = [older, first, newer].map((ledger) => ({ ledger }));
-  eq([carriesTo(here, all, undefined).map((x) => x.from.name), carriesTo(here, all, undefined, true).map((x) => x.from.name), carriesTo(second, all, undefined, true).length], [["跨年", "生日聚餐", "九月火锅"], ["生日聚餐", "九月火锅"], 3], "asked about by itself: only what was there before this one, the latest first");
+  const before = (into: Ledger) => fromBefore(into, leftIn(into, all, undefined)).map((x) => x.from.name);
+  eq([leftIn(here, all, undefined).map((x) => x.from.name), before(here), before(second).length], [["跨年", "生日聚餐", "九月火锅"], ["生日聚餐", "九月火锅"], 3], "asked about by itself: only what was there before this one, the latest first");
 }
 
 // ---------- 3. another money ----------
@@ -206,9 +207,16 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
   eq([settlement(take(first, made.ticks)).steps.filter((s) => !s.paid).map((s) => s.from)], [["c"]], "and in the old ledger only what stayed is left");
   const less = lookOver(first, next, {}, 0, { alike, told: told([["c", { is: "m3" }]]), leave: new Set(["s>a"]) })!;
   eq([less.amount, less.steps.map((s) => s.from), less.all.length], [6_400, ["c"], 4], "one of them left out: it stays there");
-  eq(lookOver(first, next, {}, 0, { same: (a, b) => a === "Camm" && b === "Cam" })!.steps.map((s) => s.from), ["s", "c"], "two names said to be one before are one");
+  const same = (a: string, b: string) => a === "Camm" && b === "Cam";
+  eq(lookOver(first, next, {}, 0, { same })!.steps.map((s) => s.from), ["s", "c"], "two names said to be one before are one");
+  eq([lookOver(first, next, {}, 0, { same, told: told([["c", { not: "m3" }]]) })!.who.has("c"), lookOver(first, next, {}, 0, { same, told: told([["c", { is: "m4" }]]) })!.who.get("c")], [false, "m4"], "unless something else is said of them now");
   const none = startLedger("dinner-10", "新的", "CAD", people([["q", "Solo"]]));
-  eq([leftIn(none, [{ ledger: first }], undefined).length, carriesTo(none, [{ ledger: first }], undefined).length], [1, 0], "a ledger with nobody of the old one's in it: offered to pick, not asked about by itself");
+  const all = leftIn(none, [{ ledger: first }], undefined);
+  eq([all.length, fromBefore(none, all).length, all[0].may], [1, 0, { who: [], amount: 0 }], "a ledger with nobody of the old one's in it: offered to pick, not asked about by itself");
+  eq([look.may.who, yes.may.who, duesOf(look, "c").map((s) => [s.from, s.to, s.amount])], [["s", "a", "c"], ["s", "a", "c"], [["c", "a", 6_400]]], "by itself it asks about those who are here, and those who might be, with what is between them");
+  const owed = Object.values(balances(first)).reduce((sum, n) => sum + Math.max(0, n), 0);
+  eq([look.amount, look.may.amount, look.left, yes.left], [yes.amount - 6_400, yes.amount, owed, owed], "how much goes as it stands, how much at most, and what is still to be paid there in all");
+  eq([isNew(next), isNew(addExpense(next, { id: "n", at: Date.now() - 86_400_000, payer: "m1", amount: 5, note: "", split: { how: "equal", among: ["m1"] } })), isNew(addExpense(next, { id: "n", at: Date.now() - 5 * 86_400_000, payer: "m1", amount: 5, note: "", split: { how: "equal", among: ["m1"] } }))], [true, true, false], "while it is new");
   ok(lookOver(settlement(first).steps.reduce((l, s, i) => addTransfer(l, { id: `t${i}`, at: 9, from: s.from, to: s.to, amount: s.amount }), first), next, {}) === null, "nothing left in it: not offered");
 }
 

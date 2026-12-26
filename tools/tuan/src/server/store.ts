@@ -3,7 +3,7 @@ import type { NewEvent } from "../engine/events";
 import { dueOf, taxesNow } from "../engine/summary";
 import { badgeScore, healthOf, shopBadges, type BuyerFacts, type ShopFacts } from "../engine/badges";
 import type { Permits } from "../engine/permits";
-import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
+import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, NewcomersPage, OwnerTask, OwnerTasks } from "../api";
 import { sha256 } from "./gate";
 import { BASE } from "../base";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
@@ -1331,6 +1331,7 @@ export async function forgetAccount(db: D1Database, account: string): Promise<nu
   const [orders] = await db.batch([
     db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account),
+    db.prepare("UPDATE near_promos SET account = '' WHERE account = ?1").bind(account),
     db.prepare("UPDATE presents SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE runs SET account = '', who = '', ended_at = COALESCE(ended_at, ?2) WHERE account = ?1").bind(account, Date.now()),
   ]);
@@ -1843,7 +1844,7 @@ export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: n
   return { goods: results.map((row) => foundGood(row, now)), total: num(results[0]?.total), whose: new Map(results.map((row) => [text(row.offer_id), text(row.shop_id)])) };
 }
 /** What can be had this moment: `f` a list taking orders, `s` its shop, `i` a good some of which is left (`?1`: now). */
-const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
+export const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
 /** …the kinds of shop that have some, for home's row of them. */
 export async function kindsSelling(db: D1Database, turns: readonly Turn[], now: number, available?: Availability): Promise<ShopKind[]> {
   if (!turns.length) return [];
@@ -3379,7 +3380,7 @@ export async function lookGoods(db: D1Database, wanted: { offerId: string; itemI
   if (!wanted.length) return new Map();
   const { results } = await db
     .prepare(
-      `SELECT i.id, i.offer_id, i.name, i.variant, i.photo, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, COALESCE(i.weight_unit, i.unit) AS unit, i.stock, i.sold, i.least, f.status AS offer_status, f.kind AS offer_kind, f.closes_at, f.opens_at, s.slug, s.name AS shop_name, s.status AS shop_status
+      `SELECT i.id, i.offer_id, i.name, i.variant, i.photo, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, COALESCE(i.weight_unit, i.unit) AS unit, i.stock, i.sold, i.least, f.status AS offer_status, f.kind AS offer_kind, f.closes_at, f.opens_at, s.slug, s.name AS shop_name, s.status AS shop_status, s.demo
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE i.id IN (${wanted.map(() => "?").join(", ")}) AND f.status != 'draft' AND s.status != 'pending'`,
     )
@@ -3398,7 +3399,7 @@ export async function lookGoods(db: D1Database, wanted: { offerId: string; itemI
       ...pricedAt({ price: num(row.price), compareAt: numOrNull(row.compare_at), sale: saleOf(row) }, now),
       unit: row.unit as Unit,
       left: open && stocked,
-      shop: { slug: text(row.slug), name: text(row.shop_name) },
+      shop: { slug: text(row.slug), name: text(row.shop_name), ...(num(row.demo) ? { demo: true as const } : {}) },
     });
   }
   return found;
@@ -3613,6 +3614,28 @@ export async function searchCounts(db: D1Database, now: number) {
     .bind(firstSearchDay(now), vancouverDay(now)).all<{ q: string; found: number; devices: number }>();
   const list = (flag: number) => results.filter(row => row.found === flag).map(({ q, devices }) => ({ q, devices }));
   return { helped: list(1), missing: list(0) };
+}
+
+const COMING_DAYS = 30;
+/** Who looks at the pages for merchants, and how far they go (T184): each phone or computer once, and once a source. */
+export async function newcomersOf(db: D1Database, now: number): Promise<NewcomersPage> {
+  const from = now - COMING_DAYS * DAY_MS;
+  const { results } = await db
+    .prepare(
+      `WITH each AS (
+        SELECT device, source, MAX(kind = 'view') AS seen, MAX(kind = 'sell' AND what = 'try') AS tried, MAX(kind = 'sell' AND what = 'open') AS opened
+        FROM events WHERE at >= ?1 AND page = 'sell' AND kind IN ('view', 'sell') GROUP BY device, source
+      ) SELECT NULL AS source, COUNT(DISTINCT CASE WHEN seen THEN device END) AS seen, COUNT(DISTINCT CASE WHEN tried THEN device END) AS tried,
+          COUNT(DISTINCT CASE WHEN opened THEN device END) AS opened,
+          (SELECT COUNT(*) FROM shops s JOIN applications a ON a.shop_id = s.id WHERE ${nonExample} AND s.created_at >= ?1) AS applied FROM each
+        UNION ALL SELECT source, SUM(seen), SUM(tried), SUM(opened), 0 FROM each GROUP BY source`,
+    )
+    .bind(from)
+    .all<Row>();
+  const counts = (row: Row) => ({ seen: num(row.seen), tried: num(row.tried), opened: num(row.opened) });
+  const all = results.find((row) => row.source === null)!;
+  const sources = results.filter((row) => row.source !== null).map((row) => ({ source: text(row.source) as Source, ...counts(row) }));
+  return { days: COMING_DAYS, ...counts(all), applied: num(all.applied), sources: sources.sort((a, b) => b.seen - a.seen || a.source.localeCompare(b.source)) };
 }
 
 type Panels = GrowthPage["events"][number];

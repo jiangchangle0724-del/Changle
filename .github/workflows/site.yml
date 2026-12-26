@@ -58,6 +58,7 @@ jobs:
           "tsx tests/split.test.ts"
           "tsx tests/performer.test.ts"
           "tsx tests/split-second.test.ts"
+          "tsx tests/split-older.test.ts"
           "tsx tests/wheel.test.ts"
           "tsx tests/dancer.test.ts"
       - run: npx tsx tests/dice.test.ts
@@ -71,6 +72,7 @@ jobs:
       - run: npx tsx tests/topoff.test.ts
       - run: npx tsx tests/saynext.test.ts
       - run: npx tsx tests/shot.test.ts
+      - run: npx tsx tests/stand.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
@@ -93,6 +95,8 @@ jobs:
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/table-line.test.ts
+      - run: npx tsx tests/loud.test.ts
+      - run: npx tsx tests/wheel-finale.test.ts
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts
       - run: npx tsx tests/calls.test.ts
@@ -147,6 +151,8 @@ jobs:
       - run: npx tsx tests/split-worlds.test.ts
       - run: npx tsx tests/split-table.test.ts
       - run: npx tsx tests/split-carry.test.ts
+      - run: npx tsx tests/split-alike.test.ts
+      - run: npx tsx tests/split-manual.test.ts
       - run: npx tsx tests/split-late.test.ts
       - run: npx tsx tests/split-offset.test.ts
       - run: npx tsx tests/split-cover.test.ts
@@ -164,6 +170,7 @@ jobs:
       - run: npx tsx tests/door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts
+      - run: npx tsx tests/keys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/passkeys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts

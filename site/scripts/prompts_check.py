@@ -342,7 +342,7 @@ MEASURE = """async ({ lang, names, family, size, only }) => {
       if (c.off || !packs.includes(data.catAt(c, packs))) continue;
       const who = c.zh.includes('{who}');
       for (const name of who ? names : [''])
-        for (const twist of who || family || only === 'hands' ? [null] : [null, lang === 'en' ? 'pair' : mode === 'never' ? 'one' : 'eyes']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs) }, lang, name, twist })]);
+        for (const twist of who || family || only === 'hands' ? [null] : [null, mode === 'never' ? 'one' : lang === 'en' ? 'last' : 'eyes']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs) }, lang, name, twist })]);
     }
   // 谁干的: the same cards read out with somebody standing on them, and the longest anyone can write
   const deed = (c) => all.push([c, '', 'who', h(whoCard.WhoCard, { card: { zh: c.zh, en: c.en, cat: 'life' }, lang, tag: lang === 'zh' ? '匿名 · 15 / 15' : 'Anonymous · 15 of 15' })]);

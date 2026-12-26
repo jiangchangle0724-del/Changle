@@ -18,9 +18,10 @@ import type { XhsInput } from "../engine/xhs";
 import type { SeatWanted } from "../engine/seats";
 import type { StockChange } from "../engine/stock";
 import type { CostChange } from "../engine/cost";
+import type { AdPlace } from "../engine/top";
 import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type NewcomersPage, type PromoNews, type PromosPage, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { LINES_MAX } from "../engine/order";
@@ -177,16 +178,26 @@ export interface KeptGood {
   back?: number;
 }
 const GOODS_KEPT_MAX = 60;
-export const keptGoods = (): KeptGood[] =>
-  readJson<unknown[]>("tuan.goods", [])
+const goodsIn = (name: string, most: number): KeptGood[] =>
+  readJson<unknown[]>(name, [])
     .filter((one): one is KeptGood => !!one && typeof one === "object" && typeof (one as KeptGood).offerId === "string" && typeof (one as KeptGood).itemId === "string" && typeof (one as KeptGood).price === "number" && typeof (one as KeptGood).name === "string")
-    .slice(0, GOODS_KEPT_MAX);
+    .slice(0, most);
+export const keptGoods = (): KeptGood[] => goodsIn("tuan.goods", GOODS_KEPT_MAX);
 /** Keep a good on this phone, newest first, or let it go. */
 export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] {
   const others = keptGoods().filter((one) => !(one.offerId === good.offerId && one.itemId === good.itemId));
   const kept = [...(keep ? [{ ...good, at: Date.now() }] : []), ...others].slice(0, GOODS_KEPT_MAX);
   write("tuan.goods", JSON.stringify(kept));
   return kept;
+}
+/** 最近看过 (T177): the goods whose own pages this phone opened, the latest first, for a month. They're kept here alone (我的 shows them, and clears them). */
+const SEEN_MAX = 30;
+const SEEN_MS = 30 * 86_400_000;
+export const seenGoods = (now = Date.now()): KeptGood[] => goodsIn("tuan.seen", SEEN_MAX).filter((one) => now - one.at < SEEN_MS);
+export const setSeen = (goods: KeptGood[]): void => write("tuan.seen", JSON.stringify(goods));
+/** One looked at just now. A good with options (`same`: their ids) is there once, by the one looked at last. */
+export function seeGood(good: Omit<KeptGood, "at">, same: string[], now = Date.now()): void {
+  setSeen([{ ...good, at: now }, ...seenGoods(now).filter((one) => one.offerId !== good.offerId || !same.includes(one.itemId))].slice(0, SEEN_MAX));
 }
 /** 到货告诉我 (T126): the goods this phone waits for, each with what it was given to take it back with. */
 const waits = (): Record<string, string> => {
@@ -716,13 +727,18 @@ export const getShopGoods = buyerRead((slug: string, params: Record<string, stri
 export const getShop = buyerRead((slug: string, given?: string): Promise<ShopPage> => ask(`/shops/${slug}${given ? `?${given}` : ""}`));
 
 export const getHome = buyerRead((filters = ""): Promise<HomePage> => ask(filters ? `/home?${filters}` : "/home"));
-/** The goods opened from there, by group buy and name, and when: an order within a day of it came of it. */
-const TOP_MS = 86_400_000;
-export const topOpened = (): Record<string, number> => Object.fromEntries(Object.entries(readJson<Record<string, number>>("tuan.top.opened", {})).filter(([, at]) => typeof at === "number" && Date.now() - at < TOP_MS));
-/** Of these goods in an order, the ones that came of it. */
-export const fromTop = (offerId: string, goods: readonly { id: string; name: string }[]): string[] => {
-  const opened = topOpened();
-  return goods.filter((good) => opened[`${offerId} ${good.name}`]).map((good) => good.id);
+/** The goods opened from where merchants put them forward (ui/seen.ts), by group buy and name, and when: an order within a day of it came of it. */
+const OPENED_MS = 86_400_000;
+export const openedKey = (place: AdPlace): string => (place === "home" ? "tuan.top.opened" : "tuan.near.opened");
+export const openedFrom = (place: AdPlace): Record<string, number> => Object.fromEntries(Object.entries(readJson<Record<string, number>>(openedKey(place), {})).filter(([, at]) => typeof at === "number" && Date.now() - at < OPENED_MS));
+/** Of these goods in an order, the ones that came of it, as an order says them. */
+export const cameBy = (offerId: string, goods: readonly { id: string; name: string }[]): Pick<OrderInput, "top" | "near"> => {
+  const of = (place: AdPlace) => {
+    const opened = openedFrom(place);
+    const ids = goods.filter((good) => opened[`${offerId} ${good.name}`]).map((good) => good.id);
+    return ids.length ? ids : undefined;
+  };
+  return { top: of("home"), near: of("near") };
 };
 /** Keep only a digest and the key while the answer is uncertain, across checkout remounts: the same thing sent again is sent under the same key. */
 export async function sentOnce<T>(name: string, contents: object, fresh: string, send: (body: object) => Promise<T>): Promise<T> {
@@ -981,6 +997,9 @@ export const saveWord = (slug: string, text: string, said: string): Promise<Word
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
 /** The site's owner only (T135): what broke on people's phones and on the server. */
 export const getFaults = (): Promise<FaultsPage> => ask("/owner/faults", { signedIn: true });
+/** …and what every shop promotes (T179); one of them taken down. */
+export const getPromos = (): Promise<PromosPage> => ask("/owner/promos", { signedIn: true });
+export const dropPromo = (place: AdPlace, offerId: string, name: string): Promise<PromosPage> => ask("/owner/promos", { method: "POST", body: { place, offerId, name }, signedIn: true });
 export const getOwnerTasks = (): Promise<OwnerTasks> => ask("/owner/tasks", { signedIn: true });
 /** The site's owner only (T61): pictures still without a medium copy (up to 50 at a time), and how many in all. */
 export const getMissingMedium = (): Promise<{ ids: string[]; left: number }> => ask("/owner/photos/medium", { signedIn: true });
@@ -999,11 +1018,16 @@ export async function sendMedium(id: string, medium: Blob): Promise<void> {
   if (!res.ok) throw new ApiFail(((await res.json().catch(() => ({}))) as { error?: ApiError["error"] }).error ?? "failed");
 }
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
+/** …and who looks at the pages for merchants (T184). */
+export const getNewcomers = (): Promise<NewcomersPage> => merchant("/owner/coming");
 export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
-/** 推上热门 (src/server/top.ts): what a shop has at the top of home and may put there; putting a good there for some days; taking it down. */
-export const getMyTop = (slug: string): Promise<TopPage> => merchant<TopPage>(`/my/shops/${slug}/top`);
-export const putMyTop = (slug: string, offerId: string, itemId: string, days: readonly string[]): Promise<TopPut> => ask(`/my/shops/${slug}/top`, { method: "POST", body: { offerId, itemId, days }, signedIn: true });
-export const takeMyTop = (slug: string, offerId: string, name: string, days: readonly string[]): Promise<TopPage> => ask(`/my/shops/${slug}/top/off`, { method: "POST", body: { offerId, name, days }, signedIn: true });
+/** 推广 (src/server/top.ts): what a shop has at the top of home, or under goods like its own, and may put there; putting a good there for some days; taking it down. */
+export const topPath = (slug: string, place: AdPlace, off = ""): string => `/my/shops/${slug}/top${off}${place === "near" ? "?at=near" : ""}`;
+export const getMyTop = (slug: string, place: AdPlace): Promise<TopPage> => merchant<TopPage>(topPath(slug, place));
+export const putMyTop = (slug: string, place: AdPlace, offerId: string, itemId: string, days: readonly string[]): Promise<TopPut> => ask(topPath(slug, place), { method: "POST", body: { offerId, itemId, days }, signedIn: true });
+export const takeMyTop = (slug: string, place: AdPlace, offerId: string, name: string, days: readonly string[]): Promise<TopPage> => ask(topPath(slug, place, "/off"), { method: "POST", body: { offerId, name, days }, signedIn: true });
+/** 推广战报 (T183), on 今天: what came of what the shop has there. */
+export const getPromoNews = buyerRead((slug: string): Promise<PromoNews> => merchant(`/my/shops/${slug}/promoted`));
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
 /** 商家后台 · 订单 (T81): a shop's orders of the last 30 days, from all its group buys. */
 export const deskPath = (slug: string): string => `/my/shops/${slug}/orders`;

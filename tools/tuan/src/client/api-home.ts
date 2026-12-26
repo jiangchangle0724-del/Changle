@@ -1,7 +1,7 @@
 // What only the pages one looks around on ask and keep (home, 商家): every good, the search and what was searched for, 热门.
 import type { PickupFilter } from "../engine/areas";
 import { type ForYouPage, type GoodsPage, type SearchPage, type AlsoPage } from "../api";
-import { ask, buyerRead, forget, newKey, read, readJson, topOpened, write } from "./api";
+import { ask, buyerRead, forget, newKey, read, readJson, write } from "./api";
 
 /** 为你推荐: goods this phone may like, from what it remembers (its orders with their last four, the shops and goods it kept). */
 export const getForYou = buyerRead((input: { orders: { code: string; tail: string }[]; shops: string[]; goods: { offerId: string; itemId: string }[] }): Promise<ForYouPage> => ask("/foryou", { method: "POST", body: input }));
@@ -42,7 +42,4 @@ export function topSeed(): string {
   let seed = read("tuan.top.seed");
   if (!seed) write("tuan.top.seed", (seed = newKey()));
   return seed;
-}
-export function cameByTop(offerId: string, name: string): void {
-  write("tuan.top.opened", JSON.stringify({ ...topOpened(), [`${offerId} ${name}`]: Date.now() }));
 }

@@ -1,4 +1,4 @@
-import { Flame, SlidersHorizontal } from "lucide-react";
+import { Flag, Flame, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { Heat } from "../data/truthDare";
@@ -40,6 +40,32 @@ export function TruthSetup({ says, away, children }: { says: (string | false | u
           </button>
         </div>
       </Sheet>
+    </>
+  );
+}
+
+/** 结束: how it went, and what next (TruthFinale). Online only the host has it; nothing is lost, there's a way back. */
+export function EndButton({ away, onEnd }: { away: boolean; onEnd: () => void }) {
+  const zh = useStore().lang === "zh";
+  return (
+    <button type="button" className="td-end" inert={away || undefined} onClick={onEnd} aria-label={zh ? "结束，看结算" : "End the game and see how it went"}>
+      <Flag aria-hidden="true" />
+      {zh ? "结束" : "End"}
+    </button>
+  );
+}
+
+/** ...and from the scoreboard: on with the same game, or a new one. */
+export function EndChoice({ onBack, onAgain }: { onBack: () => void; onAgain: () => void }) {
+  const zh = useStore().lang === "zh";
+  return (
+    <>
+      <Button tone="quiet" size="lg" icon={Undo2} onClick={onBack}>
+        {zh ? "接着玩" : "Keep playing"}
+      </Button>
+      <Button size="lg" icon={RotateCcw} onClick={onAgain}>
+        {zh ? "再来一局" : "Play again"}
+      </Button>
     </>
   );
 }

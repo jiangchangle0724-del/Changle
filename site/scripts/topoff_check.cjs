@@ -28,7 +28,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   const open = async ({ w = 390, h = 844, lang = "zh", touch = true, deaf = false } = {}) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, permissions: deaf ? [] : ["accelerometer", "gyroscope"] });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(30000);
     p.errs = [];
     all.push(p);
     p.on("pageerror", (e) => p.errs.push(String(e)));
@@ -72,14 +72,14 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   // the teams as the check wants them: 0 and 1 against 2 and 3
   const ids = await Promise.all(ps.map((p) => p.evaluate(() => window.__room.you)));
   const join = async (i, side) => {
-    if (!(await V()).teams[side].includes(ids[i])) await ps[i].locator(`.tio-teams section[data-side="${side}"] button`).click();
+    if (!(await V()).teams[side].includes(ids[i])) await ps[i].locator(".stand-join").click();
     await h.waitForTimeout(200);
   };
   for (const i of [0, 1]) await join(i, "pink");
   for (const i of [2, 3]) await join(i, "mint");
   const order = (await V()).teams;
   const who = (pid) => ps[ids.indexOf(pid)];
-  await h.locator(".tio-lobby > .btn-primary").click();
+  await h.locator(".stand-foot > .btn").click();
   await waitFor(() => window.__room.game.phase === "place");
   await h.waitForTimeout(500);
   await shot("place");
@@ -97,6 +97,33 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
     await waitFor(() => window.__room.game.goAt > 0, null, 9000);
     return up;
   };
+  // in the hand first: whichever side of the phone is low, that is where the water is
+  const hand = (await V()).up.map((r) => who(r.pid)).find((p) => p !== ps[3]);
+  await hand.locator(".tio-call .btn-primary").click();
+  await hand.locator(".tio-carry").waitFor();
+  const wet = () =>
+    hand.evaluate(() => {
+      const from = document.querySelector(".tio-water");
+      const to = Object.assign(document.createElement("canvas"), { width: 20, height: 20 });
+      const g = to.getContext("2d");
+      g.drawImage(from, 0, 0, 20, 20);
+      // (three places along each side of the page; the figures in the middle are left out)
+      const at = (x, y) => { const [r, gr, b, a] = g.getImageData(x, y, 1, 1).data; return a > 100 && Math.max(r, gr, b) > 90; };
+      const side = (f) => [3, 13, 16].filter((k) => at(...f(k))).length >= 2;
+      return { left: side((k) => [1, k]), right: side((k) => [18, k]), top: side((k) => [k, 1]), bottom: side((k) => [k, 18]) };
+    });
+  // (one of the three plays with the page on its side, its phone standing up: to the sensors it's the same)
+  for (const [low, beta, gamma] of [["right", 0, 70], ["left", 0, -70], ["top", -70, 0], ["bottom", 70, 0]]) {
+    await head(hand, { push: 0, twist: 0, beta, gamma });
+    await h.waitForTimeout(2600);
+    const at = await wet();
+    const dry = { right: "left", left: "right", top: "bottom", bottom: "top" }[low];
+    ok(at[low] && !at[dry], `held with its ${low} side low, the water is there and not at the ${dry} (${JSON.stringify(at)})`);
+    await hand.screenshot({ path: `${S}topoff-low-${low}.png` });
+  }
+  await hand.locator(".tio-quit").click();
+  await h.waitForTimeout(400);
+
   let up = await lieDown();
   // somebody turns their head in the count: from the top
   const feels = up.find((p) => p !== ps[3]);

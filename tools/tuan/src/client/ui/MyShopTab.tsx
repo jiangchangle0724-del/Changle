@@ -20,6 +20,7 @@ import { GiftSheet } from "./Gifts";
 import { IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPoster, IconTicket } from "./icons-my";
 import { ShopBadges } from "./MyBadges";
 import { Rating } from "./Reviews";
+import { MomentsButton, shopPost, useMoments } from "./MomentsDoor";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { QuestionsDesk, ReviewsDesk } from "./Talk";
 import { XhsButton, XhsSheet } from "./XhsSheet";
@@ -93,6 +94,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
   const open = live && !shop.give;
   const at = `${BASE}/my/s/${shop.slug}`;
   const status = statusOf(shop, now);
+  const moments = useMoments(() => shopPost(shop.slug), open && may("page"), say);
   // its face and its buyers; its business and its people
   const front = (
     <>
@@ -108,28 +110,32 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           {may("talk") && shop.reviews.count > 0 && <Rating stars={shop.reviews.stars} count={shop.reviews.count} />}
           {live && may("page") && !shop.dressed && <p class="hint">{t("firstDressLine")}</p>}
         </div>
+        {/* what its page is: looked at, and dressed up; then the ways to send people to it */}
         {live && (
-          <a class="btn btn-quiet btn-block" href={shop.give ? `${giveLink(shop.slug, shop.give.key)}&own` : `${BASE}/s/${shop.slug}`}>
-            <IconEye />
-            {t("shopViewPublic")}
-          </a>
-        )}
-        {live && (
-          <div class="acts">
+          <div class="row">
+            <a class="btn btn-quiet grow" href={shop.give ? `${giveLink(shop.slug, shop.give.key)}&own` : `${BASE}/s/${shop.slug}`}>
+              <IconEye />
+              {t("shopViewPublic")}
+            </a>
             {may("page") && (
-              <a class="act" href={at}>
+              <a class="btn btn-quiet grow" href={at}>
                 <IconPalette />
-                <span>{t("shopEditTitle")}</span>
+                {t("shopEditTitle")}
               </a>
             )}
-            {open && <CopyButton text={shopLink(shop.slug)} label={t("copyLink")} icon={<IconLink />} />}
-            {open && may("page") && (
+          </div>
+        )}
+        {open && (
+          <div class="acts">
+            {may("page") && <MomentsButton busy={moments.coming} onClick={moments.show} />}
+            {may("page") && (
               <button type="button" class="act" onClick={() => setSheet("poster")}>
                 <IconPoster />
                 <span>{t("shopPoster")}</span>
               </button>
             )}
-            {open && may("page") && <XhsButton onClick={() => setSheet("xhs")} />}
+            {may("page") && <XhsButton onClick={() => setSheet("xhs")} />}
+            <CopyButton text={shopLink(shop.slug)} label={t("copyLink")} icon={<IconLink />} />
           </div>
         )}
       </section>
@@ -228,6 +234,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
     <>
       {wide ? <Columns main={front} side={back} /> : [front, back]}
       {rest.sheet}
+      {moments.sheet}
       {sheet === "xhs" && <XhsSheet slug={shop.slug} onClose={close} />}
       {sheet === "poster" && <ShopPoster slug={shop.slug} name={shop.name} onClose={close} />}
       {sheet === "gifts" && may("customers") && <GiftSheet slug={shop.slug} name={shop.name} onClose={close} />}

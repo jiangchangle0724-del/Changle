@@ -273,7 +273,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(page.locator(".sheet .problem")).toHaveText("要是 0.5 的整数倍。");
   await field(page, "item-stock").fill("");
   await done(page).click();
-  await expect(row(page, "手切羊肉片")).toContainText("$16.99/lb · 蛋肉 · 一箱 30");
+  await expect(row(page, "手切羊肉片")).toContainText("$16.99 / lb · 蛋肉 · 一箱 30");
 
   // the second: when it closes, and where the goods are picked up or brought; the phone's back
   // button is a step back, the page's address the same
@@ -955,7 +955,7 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await again.getByRole("button", { name: "再来一单" }).click();
   await expect(again).toHaveURL(new RegExp(`/tuan/t/${id}$`));
   await expect(again.locator(".bar-brand")).toHaveText("确认订单");
-  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*× 2\s*\$76\.00/]);
+  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*×\s2\s*\$76\.00/]);
   await expect(again.locator(".sums-saved")).toHaveText(/−\$14\.00/);
 });
 

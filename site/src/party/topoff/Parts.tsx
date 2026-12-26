@@ -76,6 +76,7 @@ export function SharePoster({ make, zh }: { make: () => Poster; zh: boolean }) {
     <button
       type="button"
       className="btn btn-ghost"
+      data-follow="no"
       disabled={state === "busy"}
       onClick={() => {
         setState("busy");

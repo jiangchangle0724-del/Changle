@@ -140,6 +140,33 @@ export function songOf(hits: readonly YtHit[], artist: string, not?: string): Yt
   return (who && whole.find((h) => letters(h.t + h.a).includes(who))) || whole[0] || can[0];
 }
 
+// what a cut of a song calls itself that YouTube shows to signed-in adults alone, and who else is on it: its other videos say neither
+const CUT =
+  /[([【（](?:[^)\]】）]*\b(?:unrated|uncensored|uncut|explicit|dirty|nsfw|director['’]?s|18\+)(?![a-z])[^)\]】）]*|[^)\]】）]*(?:未删减|未刪減|无删减|無刪減|未剪)[^)\]】）]*)[)\]】）]|\b(?:unrated|uncensored|uncut|director['’]?s cut)\b(?:\s+version)?|(?:未删减|未刪減|无删减|無刪減|未剪)版?/gi;
+const WITH = /[([（]\s*(?:feat|ft|featuring)\b\.?[^)\]）]*[)\]）]|\b(?:feat|ft|featuring)\b\.?\s(?:(?!\s[-–—]\s)[^([【（《])*/gi;
+/** A video's title less those: "Blurred Lines (Unrated Version) ft. T.I., Pharrell" is Blurred Lines. */
+export const plainTitle = (t: string): string => t.replace(CUT, " ").replace(WITH, " ").replace(/\s+/g, " ").trim() || t;
+
+/** What a title says when it isn't the song as its singer made it, but someone's take on it, or about it. */
+const TAKE =
+  /\b(?:cover(?:ed|s)?|react(?:s|ion|ing)?|karaoke|instrumental|parody|remix|mash-?up|slowed|sped[- ]?up|nightcore|8d|tutorial|lesson|teaser|trailer|behind the scenes|making of|live)\b|翻唱|翻跳|伴奏|反应|反應|教学|教學|花絮|预告|預告|加速|降调|降調|现场|現場/i;
+/**
+ * A song's videos to play in the place of `was`, one YouTube keeps to itself (Steve on Dec 26: "得帮我想个办法饶过youtube
+ * 成人类视频的限制"), the best first: by its singer (`by`), of a song's length, as they made it (unless `was` is a take of its own), then in
+ * the order they came.
+ */
+export function standIns(hits: readonly YtHit[], was: string, by: (h: YtHit) => boolean): YtHit[] {
+  const off = (h: YtHit) => (by(h) ? 0 : 4) + (h.s !== undefined && (h.s < SHORT_S || h.s > LONG_S) ? 2 : 0) + (TAKE.test(h.t) && !TAKE.test(was) ? 1 : 0);
+  return hits.map((h, i) => ({ h, i, n: off(h) })).sort((x, y) => x.n - y.n || x.i - y.i).map((x) => x.h);
+}
+
+/** What a title says of a video made to be sung to. */
+export const KARAOKE = "ktv|karaoke|kara\\s?oke|卡拉\\s*ok|伴奏|伴唱|导唱|導唱|消音|去人声|去人聲|カラオケ|노래방|instrumental|off vocal";
+const SUNG = new RegExp(`${KARAOKE}|sing[- ]?along`, "i");
+const SUNG_BY = /ktv|karaoke|karafun|sing king|卡拉\s*ok|カラオケ|노래방/i;
+/** A video made to be sung to, by its title or its channel's name (a KTV's, a karaoke one, the music without the singer), and one song, not an hour of them. */
+export const isKaraoke = (h: Pick<YtHit, "t" | "a" | "s">): boolean => (SUNG.test(h.t) || SUNG_BY.test(h.a)) && (h.s === undefined || h.s <= LONG_S);
+
 /** A length as a clock says it: 4:58, 1:02:33. */
 export const lengthOf = (s: number) => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor((s % 3600) / 60), s % 60].map((n, i) => (i ? String(n).padStart(2, "0") : String(n))).join(":");
 

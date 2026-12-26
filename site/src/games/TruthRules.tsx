@@ -1,5 +1,6 @@
-import { Armchair, Dices, Ear, Hand, ImageDown, Layers, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
+import { Armchair, Dices, Ear, Hand, ImageDown, Layers, Plane, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
 import type { Lang } from "../i18n";
+import { LAND_COUNT } from "./TruthFrom";
 import "./TruthDare.css";
 
 type Rule = { icon: LucideIcon; zh: [string, string]; en: [string, string] };
@@ -45,6 +46,11 @@ const rulesFor = (net: boolean): Rule[] => [
     icon: Ear,
     zh: ["悄悄话", "按住看题，只给自己看。大声说一个在座的名字，再抛硬币：正面公开问题，反面保密，被点名的人认罚才能看。"],
     en: ["Whisper", "Hold the button to read the question. Only you can see it. Say one person's name out loud. Then a coin is tossed. Heads: everyone sees the question. Tails: it stays secret, but the person you named can take the penalty to see it."],
+  },
+  {
+    icon: Plane,
+    zh: ["世界各地的玩法", `有些题来自别的国家，一共 ${LAND_COUNT} 个：卡片边上是红白蓝条纹，上面写着哪个国家、叫什么、当地人怎么玩，虚线下面是你要做的。`],
+    en: ["From around the world", `Some cards come from other countries, ${LAND_COUNT} in all. They have red, white and blue stripes. The top says which country it is, what it's called and what people do there. What you have to do is under the dashed line.`],
   },
   {
     icon: ImageDown,

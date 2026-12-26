@@ -198,6 +198,15 @@ export const truthSfx = /* @__PURE__ */ quietly({
     }
   },
 
+  /** ...and if it comes from another country: the stamp stuck on, and the postmark thumped over it (truthFrom.css has the moments). */
+  stamped(at = 0.3) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { at, dur: 0.008, decay: 0.05, type: "bandpass", f: 1700, q: 0.8, peak: 0.13, wet: 0.06 });
+    kick(b, { at: at + 0.18, peak: 0.3, tone: 1.9 });
+    burst(b, { at: at + 0.18, dur: 0.012, decay: 0.075, type: "bandpass", f: 640, q: 0.7, peak: 0.2, wet: 0.12 });
+  },
+
   /** A card kept as a picture: the shutter, there and back... */
   snap() {
     const b = bus();
@@ -210,6 +219,93 @@ export const truthSfx = /* @__PURE__ */ quietly({
     const b = bus();
     if (!b) return;
     [79, 84, 91].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: i * 0.07, peak: 0.045 }));
+  },
+
+  /* ---------- the last bottle (TruthFinale.tsx) ---------- */
+
+  /** It shakes, harder each time (`k` 0 to 2): glass rattling on wood, and the gas wanting out. */
+  shaken(k: number) {
+    const b = bus();
+    if (!b) return;
+    for (let i = 0; i < 7 + k * 2; i++) strike(b, 1500 + ((i * 97) % 420), [1, 2.4, 4.3], [1, 0.4, 0.2], [0.05, 0.04, 0.03], { at: i * 0.031, peak: 0.05 + k * 0.03, wet: 0.12 });
+    burst(b, { dur: 0.24 + k * 0.05, attack: 0.1, type: "highpass", f: 3200 + k * 900, q: 0.7, peak: 0.028 + k * 0.022, wet: 0.2 });
+    kick(b, { peak: 0.18 + k * 0.1, tone: 0.7 });
+  },
+
+  /** The cork goes, and everything after it. */
+  burst() {
+    const b = bus();
+    if (!b) return;
+    duck(b, 2.4, 0.25);
+    tone(b, { f: 170, f2: 760, glide: 0.03, peak: 0.6, attack: 0.001, decay: 0.07, wet: 0.35 });
+    burst(b, { dur: 0.006, decay: 0.03, type: "bandpass", f: 1300, q: 1.1, peak: 0.42, wet: 0.35 });
+    kick(b, { at: 0.015, peak: 0.95, tone: 0.55 });
+    crash(b, { at: 0.02, peak: 0.12, decay: 1.7 });
+    burst(b, { at: 0.03, dur: 1.15, attack: 0.02, type: "highpass", f: 4200, f2: 2600, q: 0.6, peak: 0.13, wet: 0.3 });
+    [72, 79, 84, 91].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: 0.1 + i * 0.055, peak: 0.05 }));
+  },
+
+  /** It fills the room (`up`), or drains away. */
+  poured(up: boolean, seconds: number) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: seconds, attack: seconds * 0.35, type: "bandpass", f: up ? 260 : 1500, f2: up ? 1500 : 240, q: 0.8, peak: 0.13, wet: 0.35 });
+    burst(b, { dur: seconds, attack: seconds * 0.3, type: "lowpass", f: up ? 240 : 700, f2: up ? 700 : 180, q: 0.7, peak: 0.12, wet: 0.2 });
+    for (let i = 0; i < 9; i++) {
+      const k = i / 9;
+      const f = (up ? 210 + 330 * k : 520 - 300 * k) * (0.9 + ((i * 37) % 10) / 45);
+      tone(b, { at: 0.08 + k * seconds * 0.85, f, f2: f * 1.75, glide: 0.06, peak: 0.055, attack: 0.006, decay: 0.07, wet: 0.3 });
+    }
+  },
+
+  /** The light looks about: a roll that grows. */
+  sought(seconds: number) {
+    const b = bus();
+    if (!b) return;
+    const n = Math.round(seconds * 30);
+    for (let i = 0; i < n; i++) burst(b, { at: (i / n) * seconds, dur: 0.003, decay: 0.035, type: "bandpass", f: 1900, q: 0.7, hp: 500, peak: 0.03 + 0.1 * (i / n) ** 1.6, wet: 0.14 });
+    burst(b, { dur: seconds, attack: seconds * 0.9, type: "highpass", f: 5200, q: 0.6, peak: 0.05, wet: 0.35 });
+  },
+
+  /** Out of the pool, up; or back down into it. */
+  splashed(up: boolean) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.03, attack: 0.004, decay: 0.24, type: "bandpass", f: up ? 1700 : 1000, f2: up ? 3400 : 500, q: 0.6, peak: 0.2, wet: 0.3 });
+    burst(b, { dur: 0.02, decay: 0.34, type: "highpass", f: 3600, q: 0.6, peak: 0.07, wet: 0.35 });
+    tone(b, { f: up ? 230 : 520, f2: up ? 880 : 150, glide: up ? 0.24 : 0.16, peak: 0.13, attack: 0.006, decay: 0.2, wet: 0.2 });
+  },
+
+  /** A title: a chord a step higher each time (`i`), the last one with everything there is. */
+  titled(i: number, last: boolean) {
+    const b = bus();
+    if (!b) return;
+    duck(b, 1.2, 0.4);
+    const root = 60 + [0, 2, 4, 5, 7][Math.min(i, 4)];
+    const chord = last ? [0, 7, 12, 16, 19, 24] : [0, 7, 12, 16];
+    chord.forEach((m) => note(b, "brass", { f: midiHz(root + m), dur: last ? 0.75 : 0.34, peak: last ? 0.055 : 0.06 }));
+    [12, 16, 19, 24].forEach((m, k) => note(b, "bell", { f: midiHz(root + 12 + m), at: 0.05 + k * 0.05, peak: 0.045 }));
+    kick(b, { peak: last ? 0.8 : 0.55, tone: 0.8 });
+    crash(b, { peak: last ? 0.15 : 0.08, decay: last ? 1.7 : 0.9 });
+    sfx.applause(last ? 1.7 : 1, last ? 0.6 : 0.38);
+  },
+
+  /** The scoreboard: a little fanfare, and everybody's glasses. */
+  settled() {
+    const b = bus();
+    if (!b) return;
+    duck(b, 1.8, 0.35);
+    [
+      [67, 0],
+      [72, 0.13],
+      [76, 0.26],
+      [79, 0.4],
+    ].forEach(([m, at]) => note(b, "brass", { f: midiHz(m), at, dur: at > 0.3 ? 0.8 : 0.12, peak: 0.075 }));
+    [48, 60, 64, 67].forEach((m) => note(b, "brass", { f: midiHz(m), at: 0.4, dur: 0.8, peak: 0.045 }));
+    kick(b, { at: 0.4, peak: 0.7 });
+    crash(b, { at: 0.4, peak: 0.13, decay: 1.6 });
+    sfx.clink(0.9);
+    sfx.applause(2.2, 0.55);
   },
 
   /** Done: two glasses touch and the table claps. */

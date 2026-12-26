@@ -1,6 +1,12 @@
-/* 顶住了: when a glass runs, falls or is held on to, and the table's relay. Run with `npx tsx tests/topoff.test.ts` */
+/*
+ * 顶住了: when a glass runs, falls or is held on to, which way the water in it goes, and the table's relay.
+ * Run with `npx tsx tests/topoff.test.ts`
+ */
 import assert from "node:assert/strict";
-import { GRACE, glassJudge, handJudge, HOLD, settling, type Reading, type Up } from "../src/party/topoff/judge";
+import { Cup } from "../src/party/topoff/cup";
+import { Flow, Shore, WET } from "../src/party/topoff/flow";
+import { GRACE, glassJudge, handJudge, HOLD, seenFrom, settling, tiltOf, type Reading, type Up } from "../src/party/topoff/judge";
+import { eulerOf } from "../src/party/sensors";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { AWAY_MS, awards, GLASSES, winner, type Glass, type Trip } from "../src/shared/topoff/rules";
 import type { Action, PenaltyEvent, RoomEvent, TopoffView } from "../src/shared/protocol";
@@ -118,6 +124,189 @@ test("the awards: most in one go, most lost, quickest home", () => {
   assert.equal(a.quick?.ms, 12_000);
   assert.deepEqual(awards([], 500), { iron: null, sprinkler: null, quick: null });
   assert.equal(winner([trip(1, 1), { ...trip(1, 1), side: "mint" }]), null);
+});
+
+/* ---- the water, in a phone made of nothing but its events ---- */
+const page = Object.assign(new EventTarget(), { orientation: 0, screen: {} });
+(globalThis as { window?: unknown }).window = page;
+let clock = 5000;
+performance.now = () => clock;
+/** which side is low: 0 the phone's bottom edge, 90 its right one, 180 its top, 270 its left */
+const SIDE: Record<string, number> = { bottom: 0, "bottom right": 45, right: 90, "top right": 135, top: 180, "top left": 225, left: 270, "bottom left": 315 };
+const upWhen = (lean: number, low: number): Up => [-Math.sin(lean * RAD) * Math.sin(low * RAD), Math.sin(lean * RAD) * Math.cos(low * RAD), Math.cos(lean * RAD)];
+/** `apple`: it counts what it weighs and every push the other way round, as an iPhone does */
+function phone(apple = false) {
+  const cup = new Cup();
+  const o = apple ? -1 : 1;
+  const flow = new Flow(390, 844, 600);
+  let filled = false;
+  return {
+    cup,
+    flow,
+    /** held like that for so long, pushed (m/s², the phone's own way round) */
+    hold(lean: number, low: number, seconds: number, push = [0, 0]) {
+      const up = upWhen(lean, low);
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        clock += 1000 / 60;
+        page.dispatchEvent(Object.assign(new Event("deviceorientation"), eulerOf(up)));
+        page.dispatchEvent(Object.assign(new Event("devicemotion"), { acceleration: { x: o * push[0], y: o * push[1], z: 0 }, accelerationIncludingGravity: { x: o * (up[0] * 9.8 + push[0]), y: o * (up[1] * 9.8 + push[1]), z: o * up[2] * 9.8 }, rotationRate: { alpha: 0, beta: 0, gamma: 0 } }));
+        const pull = cup.pull(1 / 60);
+        if (!filled) flow.fill(0.7, pull);
+        filled = true;
+        flow.step(1 / 60, pull);
+      }
+      return this;
+    },
+  };
+}
+/** where the middle of it is, −1 to 1 from wall to wall: to the right, to the bottom */
+const middle = (f: Flow) => {
+  let [x, y] = [0, 0];
+  for (let i = 0; i < f.n; i++) [x, y] = [x + f.x[i], y + f.y[i]];
+  return { x: (x / f.n / f.nx) * 2 - 1, y: (y / f.n / f.ny) * 2 - 1 };
+};
+/** how full the strip along that side is, a tenth of the box */
+const along = (f: Flow, low: number) => {
+  const [dx, dy] = [Math.sin(low * RAD), Math.cos(low * RAD)];
+  const at: { s: number; k: number }[] = [];
+  for (let y = 0.5; y < f.ny; y++) for (let x = 0.5; x < f.nx; x++) at.push({ s: x * dx + y * dy, k: Math.min(1, f.at(x, y)) });
+  at.sort((a, b) => b.s - a.s);
+  const strip = at.slice(0, Math.round(at.length / 10));
+  return strip.reduce((n, c) => n + c.k, 0) / strip.length;
+};
+
+test("whichever side of the phone is lowest, that is where the water runs", () => {
+  const p = phone();
+  p.cup.listen();
+  p.hold(75, 0, 1);
+  // round and round, and straight across to the other side
+  for (const side of ["bottom", "right", "top", "left", "bottom right", "top left", "top right", "bottom left", "top", "bottom"]) {
+    p.hold(70, SIDE[side], 4);
+    assert.ok(along(p.flow, SIDE[side]) > 0.95, `${side} is low: there is water there (${along(p.flow, SIDE[side])})`);
+    assert.ok(along(p.flow, SIDE[side] + 180) < 0.03, `${side} is low: none on the other side (${along(p.flow, SIDE[side] + 180)})`);
+  }
+  // a few degrees are enough to see
+  p.hold(0, 0, 3).hold(8, SIDE.left, 2.5);
+  assert.ok(middle(p.flow).x < -0.1, `a little to the left: ${middle(p.flow).x}`);
+  p.hold(0, 0, 4);
+  const { x, y } = middle(p.flow);
+  assert.ok(Math.hypot(x, y) < 0.03, `lying flat it stands even: ${x}, ${y}`);
+  p.cup.close();
+});
+test("its surface is level, however crooked the phone", () => {
+  const f = new Flow(390, 844, 900);
+  for (const low of [0, 90, 20, 200, 305]) {
+    const [x, y] = [Math.sin(low * RAD), Math.cos(low * RAD)];
+    f.fill(0.6, { x: -y, y: x, dish: 0, drag: 1 });
+    for (let k = 0; k < 360; k++) f.step(1 / 60, { x, y, dish: 0, drag: 1.5 });
+    // the lowest dry place and the highest wet one, along the pull
+    let [dry, wet] = [-Infinity, Infinity];
+    for (let j = 0.5; j < f.ny; j++)
+      for (let i = 0.5; i < f.nx; i++) {
+        const s = i * x + j * y;
+        if (f.at(i, j) < WET) dry = Math.max(dry, s);
+        else wet = Math.min(wet, s);
+      }
+    assert.ok(dry - wet < 2, `${low}: ${(dry - wet).toFixed(1)} cells between them`);
+  }
+});
+test("the page turning round in the phone doesn't move the water; a phone that feels nothing pours down the page", () => {
+  const p = phone();
+  p.cup.listen();
+  p.hold(80, SIDE.left, 0.5);
+  const was = p.cup.pull(0.001);
+  page.orientation = 90;
+  const is = p.cup.pull(0.001);
+  assert.deepEqual([is.x.toFixed(3), is.y.toFixed(3)], [was.x.toFixed(3), was.y.toFixed(3)]);
+  p.cup.close();
+  // (its top to the left: the bottom of the page is the phone's left side)
+  const deaf = new Cup().pull(0.016);
+  assert.deepEqual([deaf.x, deaf.y].map((n) => n + 0), [-1, 0]);
+  page.orientation = 0;
+  const up = new Cup().pull(0.016);
+  assert.deepEqual([up.x, up.y].map((n) => n + 0), [0, 1]);
+});
+test("a jerk throws it the other way, on an iPhone too", () => {
+  for (const apple of [false, true]) {
+    const p = phone(apple);
+    p.cup.listen();
+    p.hold(0, 0, 1).hold(0, 0, 0.25, [9, 0]);
+    assert.ok(p.cup.pull(0.001).x < -0.2, `pushed to the right, it runs to the left (${apple ? "iPhone" : "Android"})`);
+    p.hold(0, 0, 0.4).hold(0, 0, 0.25, [0, 9]);
+    assert.ok(p.cup.pull(0.001).y > 0.2, "pushed up, it runs down");
+    p.cup.close();
+  }
+});
+test("once it has settled, level is how it lay: the side it runs to is the side it will spill over", () => {
+  for (const low of [0, 90, 200]) {
+    const level = upWhen(17, low);
+    assert.ok(tiltOf(seenFrom(level, level)) < 0.01);
+    const off = seenFrom(level, upWhen(29, low));
+    assert.ok(Math.abs(tiltOf(off) - 12) < 0.01, "as far off as it is for the judge");
+  }
+  const p = phone();
+  p.cup.listen();
+  let still = false;
+  p.cup.watch((on) => (still = on));
+  p.hold(17, SIDE.top, 0.8);
+  assert.ok(middle(p.flow).y < -0.1, "not settled yet: it lies as the ground says");
+  p.hold(17, SIDE.top, 3.2);
+  assert.ok(still && Math.abs(middle(p.flow).y) < 0.05, `settled: even (${middle(p.flow).y})`);
+  let fate: string | null = null;
+  p.cup.carry("large", (f) => (fate = f));
+  // flat to the ground is 17 degrees off by now, to the bottom: two past what a large glass stands
+  p.hold(0, 0, 3);
+  assert.ok(p.cup.left < 1 && middle(p.flow).y > 0.1, `it goes where it is about to spill (${middle(p.flow).y})`);
+  assert.equal(fate, null);
+  p.cup.close();
+});
+test("tossed about, none of it is lost, it stays in the glass, and it comes to rest", () => {
+  const r = dice(3);
+  const f = new Flow(390, 844, 900);
+  f.fill(0.7, { x: 0, y: 1, dish: 0, drag: 0.7 });
+  const n = f.n;
+  for (let k = 0; k < 25; k++) {
+    const a = r() * 7;
+    for (let i = 0; i < 24; i++) f.step(i % 3 ? 1 / 60 : 1 / 30, { x: Math.cos(a) * 1.5, y: Math.sin(a) * 1.5, dish: 0, drag: 0.7 });
+  }
+  const wet = () => {
+    let k = 0;
+    for (let y = 0.5; y < f.ny; y++) for (let x = 0.5; x < f.nx; x++) k += Math.min(1, f.at(x, y));
+    return k / f.nx / f.ny;
+  };
+  for (let k = 0; k < 360; k++) f.step(1 / 60, { x: 0, y: 1, dish: 0, drag: 0.7 });
+  assert.equal(f.n, n);
+  assert.ok(f.x.every((x) => x >= 0 && x <= f.nx) && f.y.every((y) => y >= 0 && y <= f.ny));
+  assert.ok(Math.abs(wet() - 0.7) < 0.03, `as much room as before: ${wet()}`);
+  let fast = 0;
+  for (let i = 0; i < f.n; i++) fast += Math.hypot(f.u[i], f.v[i]) / f.n;
+  assert.ok(fast < 3, `still again: ${fast} cells a second`);
+});
+test("what spills goes over the low side, and what comes back swells", () => {
+  const f = new Flow(390, 844, 600);
+  f.fill(0.7, { x: 1, y: 0, dish: 0, drag: 1 });
+  const from: number[] = [];
+  f.spill(200, 1, 0, (x) => from.push(x));
+  assert.ok(from.length === 200 && Math.min(...from) > f.nx * 0.6, `the farthest it was taken from: ${Math.min(...from)} of ${f.nx}`);
+  const n = f.n;
+  f.more(50);
+  assert.equal(f.n, n + 50);
+  f.spill(1e6, 1, 0);
+  assert.equal(f.n, 0, "to the last drop");
+  f.more(5);
+  f.step(1 / 60, { x: 0, y: 1, dish: 0, drag: 1 });
+  assert.equal(f.n, 0, "an empty glass has nothing to swell from, and nothing to move");
+});
+test("the line round it: one piece at rest, and it closes", () => {
+  const f = new Flow(390, 844, 1300);
+  f.fill(0.6, { x: 0, y: 0, dish: 0.087, drag: 1 });
+  const s = new Shore(f);
+  s.look();
+  const seen = { moveTo: 0, closePath: 0, arc: 0, quadraticCurveTo: 0 };
+  let [left, right] = [Infinity, -Infinity];
+  s.draw({ moveTo: () => seen.moveTo++, closePath: () => seen.closePath++, arc: () => seen.arc++, quadraticCurveTo: (_a, _b, x) => (seen.quadraticCurveTo++, (left = Math.min(left, x)), (right = Math.max(right, x))) });
+  assert.deepEqual([seen.moveTo, seen.closePath, seen.arc], [1, 1, 0]);
+  assert.ok(left > 1 && right < f.nx - 1 && right - left > f.nx * 0.7, `lying flat it stands a little off the walls: ${left} to ${right} of ${f.nx}`);
 });
 
 /* ---------------------------------------------------------------- at a table */

@@ -1,7 +1,6 @@
 import type { Prompt } from "../data/truthDare";
-import { woven } from "../data/truthFestive";
+import { woven, type Card } from "../data/truthFestive";
 import { shuffle } from "../lib/random";
-import type { Season } from "../shared/season";
 
 /* ---------- where a card's words may break ---------- */
 
@@ -21,6 +20,8 @@ const KNOWN = new RegExp(
     "有没有|(?:如果|要是)有人|什么事|哪件事|没人|最?好[看听]|亲一下|亲上[去了]?|一张床上?|睡一晚|下不了[床口]|下得去手|撩到手|想歪|洗完澡|说不出[去来]|做到一半|停下来|回消息|一样一样|头脑一热|关了灯|自己家",
     "(?:手臂|脖子|锁骨|肚子|大腿|枕头|墙|身|手|脸)[上边]|桌面上|飞机上|办公室|电影院|俯卧撑|番茄酱|洗衣机|说明书|新闻联播|开场白|木头人|悄悄话|清纯|右滑|勾引|举手|对视|站好",
     "一本正经|面对面|脸贴着脸|感觉到|倒数到一|打个结|下摆|不用手|下楼|[你他]们俩|[写说]一个[字词]",
+    // from around the world (2026-12-26)
+    "数据线|是非题|便利店|不出声|回忆录|巧克力棒|弯子|看得上|挡得住|眼睛|壁咚|朱丽叶|新外号|小要求|睁开眼|裤腿|空瓶子|牙印|留得下|小东西|两边脸上|见不得光|打拍子|只手",
   ].join("|")})`,
 );
 let segmenter: Intl.Segmenter | null = null;
@@ -231,10 +232,10 @@ export function markSeen(kind: SeenKind, card: Prompt) {
  * The order to deal `cards` in, for `Deck.restore` (places in the list; it deals from the end): the
  * ones this phone hasn't dealt in earlier games come first, so a table that plays every week doesn't
  * keep meeting the same cards. Once every card has come up, the phone forgets them and starts over.
- * On a feast its own cards are spread through the ones on top (`woven`).
+ * A feast's cards and those from around the world are spread through the ones on top (`woven`).
  */
-export function freshFirst(kind: SeenKind, cards: readonly (Prompt & { season?: Season })[]): number[] {
-  const tonight = (pile: number[]) => woven(pile, (i) => !!cards[i].season);
+export function freshFirst(kind: SeenKind, cards: readonly Card[]): number[] {
+  const tonight = (pile: number[]) => woven(pile, (i) => cards[i]);
   const seen = new Set(readSeen()[kind]);
   const places = cards.map((_, i) => i);
   const fresh = places.filter((i) => !seen.has(cards[i].zh));
