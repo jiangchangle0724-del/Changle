@@ -1,24 +1,30 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
-import { AwardList, awardLines, Board, Lineup } from "../../party/shot/Parts";
+import { AwardList, awardLines, Lineup } from "../../party/shot/Parts";
+import { Who } from "../../party/shot/Poser";
 import { squadGel, squadName } from "../../party/shot/say";
+import { seated } from "../../party/stand/LobbyFoot";
+import { Stand } from "../../party/stand/Stand";
 import type { ShotView } from "../../shared/protocol";
 import { losers, PICS, pointsOf } from "../../shared/shot/rules";
 import { RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { SeatFace } from "../People";
 import { useRoom } from "../RoomContext";
 
 /** 追着镜头跑 on the big screen: the line, the clock and the points. The pictures stay on the phones. */
 export default function TvShot({ v, sound }: TvViewProps<ShotView>) {
   const { zh } = useLang();
+  const { seats } = useSeats();
+  const who = useCallback((pid: string) => seated(seats, [pid])[0], [seats]);
   const total = v.squads.length * v.rounds;
   const n = Math.min(total, v.turns.length + (v.phase === "board" ? 0 : 1));
   return (
     <TvShow game="shot" className="sh-tv" phase={v.phase} round={v.phase !== "ready" && v.phase !== "end" ? <RoundTag>{zh ? `第 ${n} 轮 / ${total}` : `${n} of ${total}`}</RoundTag> : null}>
-      <Floor v={v} sound={sound} />
+      <Who.Provider value={who}>
+        <Floor v={v} sound={sound} />
+      </Who.Provider>
     </TvShow>
   );
 }
@@ -53,6 +59,7 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
   const uneven = new Set(v.squads.map((s) => s.length)).size > 1;
   const best = v.table[0];
   const last = v.turns[v.turns.length - 1];
+  const low = losers(v.table);
   const head =
     phase === "ready"
       ? zh ? "对手拿着手机到处走，全队追着跑" : "They carry the camera. You stay in the picture"
@@ -66,7 +73,7 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
               ? zh ? "谁在照片里？" : "Who made it in?"
               : phase === "board"
                 ? zh ? `${team}拿了 ${last?.score ?? 0} 分` : `${last?.score ?? 0} for ${team}`
-                : losers(v.table).length === 0
+                : low.length === 0
                   ? zh ? "打平了" : "Dead level"
                   : zh ? `${squadName(best.squad, true)}赢了` : `${squadName(best.squad, false)} wins`;
   const lights = phase === "ready" || phase === "arrange";
@@ -76,24 +83,9 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
       {lights && (
         <div className="sh-tv-mid">
           <img src={`/art/v1/shot/${phase === "ready" ? "squad" : "gone"}.webp`} alt="" width={560} height={560} draggable={false} />
-          <div className="sh-squads">
+          <div className="sh-tv-squads" data-many={v.squads.length > 2 || undefined}>
             {v.squads.map((s, i) => (
-              <section key={i} data-now={(phase === "arrange" && i === v.up) || undefined} style={{ ["--sh" as string]: squadGel(i) }}>
-                <h3>{squadName(i, zh)}</h3>
-                <ul>
-                  {s.map((p) => {
-                    const seat = players.find((x) => x.id === p);
-                    return (
-                      seat && (
-                        <li key={p}>
-                          <SeatFace seat={seat} size={44} />
-                          <span>{seat.name}</span>
-                        </li>
-                      )
-                    );
-                  })}
-                </ul>
-              </section>
+              <Stand key={i} color={squadGel(i)} name={squadName(i, zh)} people={seated(players, s)} lit={phase === "ready" || i === v.up} />
             ))}
           </div>
         </div>
@@ -120,7 +112,25 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
           ))}
         </div>
       )}
-      {(phase === "board" || over) && <Board rows={v.table} zh={zh} uneven={uneven} />}
+      {(phase === "board" || over) && (
+        <div className="sh-tv-squads" data-many={v.table.length > 2 || undefined}>
+          {v.table.map((r, i) => (
+            <Stand
+              key={r.squad}
+              color={squadGel(r.squad)}
+              name={
+                <span className="sh-tv-score">
+                  {squadName(r.squad, zh)} <b className="tabular">{r.points}</b>
+                  {uneven && <small className="tabular">{Math.round(r.rate * 100)}%</small>}
+                </span>
+              }
+              people={seated(players, v.squads[r.squad] ?? [])}
+              mood={() => (over ? (!low.length || !i ? "cheer" : low.includes(r.squad) ? "dizzy" : "idle") : r.squad !== last?.squad ? "idle" : last.score > 0 ? "cheer" : "dizzy")}
+            />
+          ))}
+        </div>
+      )}
+      {(phase === "board" || over) && uneven && <p className="sh-tv-note">{zh ? "人数不一样，按得分率排" : "Different sizes, so ranked by share of points"}</p>}
       {over && v.awards && <AwardList lines={awardLines(v.awards, who, zh)} />}
     </div>
   );

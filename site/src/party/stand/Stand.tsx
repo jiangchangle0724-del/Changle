@@ -25,6 +25,14 @@ export function Someone({ who, wear, look, mood = "idle" }: { who: Stander; wear
   return <Guest c={who.c} hat={who.h} mood={mood} on={on} face={face} later />;
 }
 
+/** The drum they stand on, its top in `--team`: twice as wide as it is high. */
+export const Drum = () => (
+  <span className="stand-drum" aria-hidden="true">
+    <img src="/art/v1/stand/round.webp" alt="" width={960} height={480} draggable={false} />
+    <i />
+  </span>
+);
+
 /**
  * A team on its stand: a drum in the team's colour with bulbs round it (docs/ART.md, stand), and everybody on it as
  * themselves, name and all. On a phone, on the big screen, before a game and in the middle of one.
@@ -57,10 +65,7 @@ export function Stand({ people, color, name, wear, look, mood, me, tag, onPerson
       {name && <h3 className="stand-name">{name}</h3>}
       <div className="stand-box">
         <i className="stand-beam" aria-hidden="true" />
-        <span className="stand-drum" aria-hidden="true">
-          <img src="/art/v1/stand/round.webp" alt="" width={960} height={480} draggable={false} />
-          <i />
-        </span>
+        <Drum />
         <ul>
           {people.map((p, i) => {
             const { x, y, s, w, back } = at[i];

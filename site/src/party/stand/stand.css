@@ -134,8 +134,8 @@
   bottom: 88%;
 }
 .stand li[data-me] .stand-tag {
-  background: color-mix(in oklab, var(--team) 92%, var(--color-text));
-  color: var(--color-on-accent);
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 .stand-join {
   position: relative;
@@ -191,8 +191,9 @@
 }
 /* three or four teams: two and two */
 .stands-row:has(> .stand:nth-child(3)) {
-  --stand: min(50cqw, 46cqh);
+  --stand: min(50cqw, 50cqh);
   flex-wrap: wrap;
+  width: calc(2.05 * var(--stand));
 }
 .stands-hero {
   position: relative;
@@ -234,6 +235,8 @@
   margin: 0;
   font: 900 var(--text-xl) / 1.3 var(--font-display);
   text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 /* on one phone: what it is, in a sentence over the scene, and how to change sides under it */
 .stand-line {

@@ -1,5 +1,5 @@
-import { Camera, RotateCcw, Shuffle } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Camera, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { refreshAudio, unlockAudio } from "../../lib/audio/engine";
 import { confetti } from "../../lib/confetti";
@@ -11,19 +11,30 @@ import { useSecondsLeft } from "../../party/common";
 import { enableSensors, useWakeLock } from "../../party/sensors";
 import { loadBodies } from "../../party/shot/bodies";
 import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, Wall, wallShots, type Shot } from "../../party/shot/Parts";
+import { Who } from "../../party/shot/Poser";
 import { rulesText, squadGel, squadName } from "../../party/shot/say";
+import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
+import { Stand, Stands } from "../../party/stand/Stand";
 import type { ShotView } from "../../shared/protocol";
 import { losers, PICS, scoreOf } from "../../shared/shot/rules";
 import { usePenaltyText, useStore } from "../../store";
-import { Sheet } from "../../ui/Sheet";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
 import { HostButton, HostRow, Waiting } from "./common";
 
 /** 追着镜头跑 at a table (rules: shared/engine/games/shot.ts): the others set the line together, and one phone is the camera. */
-export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
+export function NetShot(props: { v: ShotView; onLeave: () => void }) {
+  const { room } = useRoom();
+  const seats = room?.seats;
+  const who = useCallback((pid: string) => (seats ? seated(seats, [pid])[0] : undefined), [seats]);
+  return (
+    <Who.Provider value={who}>
+      <Table {...props} />
+    </Who.Provider>
+  );
+}
+function Table({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, now } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
@@ -34,7 +45,6 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
   useEffect(() => holdBackground(), []);
   const { phase } = v;
   useWakeLock(phase !== "ready" && phase !== "end");
-  const [settings, setSettings] = useState(false);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [phase, v.turns.length]);
@@ -134,51 +144,26 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
     const short = 4 - players.length;
     return (
       <NetFrame {...frame}>
-        <div className="sh-floor">
-          <img src="/art/v1/shot/squad.webp" alt="" width={560} height={560} draggable={false} />
+        <div className="stand-lobby">
           <h2>{zh ? "对手拿着手机到处走，全队追着跑" : "They carry the camera. You stay in the picture"}</h2>
-          <div className="sh-squads">
+          <Stands hero="/art/v1/shot/squad.webp">
             {v.squads.map((s, i) => (
-              <section key={i} style={{ ["--sh" as string]: squadGel(i) }}>
-                <h3>{squadName(i, zh)}</h3>
-                <ul>
-                  {s.map((p) => {
-                    const seat = players.find((x) => x.id === p);
-                    return (
-                      seat && (
-                        <li key={p}>
-                          <SeatFace seat={seat} size={28} />
-                          <span>{seat.name}</span>
-                        </li>
-                      )
-                    );
-                  })}
-                </ul>
-              </section>
+              <Stand key={i} color={squadGel(i)} name={squadName(i, zh)} people={seated(players, s)} me={{ id: me, name: zh ? "你" : "You" }} />
             ))}
-          </div>
-          {isHost ? (
-            <>
-              <div className="sh-row">
-                <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), g("mix"))}>
-                  <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the squads"}
-                </button>
-                <button type="button" className="sp-quiet" onClick={() => (sfx.tap(), setSettings(true))}>
-                  {settingsSay({ squads: v.squads.length, rounds: v.rounds, still: v.still }, zh).filter(Boolean).join(zh ? "，" : ", ")}
-                </button>
-              </div>
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={short > 0} onClick={() => g("go")}>
-                {short > 0 ? (zh ? `还差 ${short} 个人` : `${short} more to go`) : zh ? "开始" : "Start"}
-              </button>
-              <Sheet open={settings} onClose={() => setSettings(false)} lang={lang} title={zh ? "怎么拍" : "This game"}>
-                <SettingsRows zh={zh} range={v.range} value={{ squads: v.squads.length, rounds: v.rounds, still: v.still }} onChange={(s) => g("set", s)} />
-              </Sheet>
-            </>
-          ) : (
-            <Waiting>{zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}</Waiting>
-          )}
-          <Safety zh={zh} />
-          <Private zh={zh} />
+          </Stands>
+          <LobbyFoot
+            zh={zh}
+            says={settingsSay({ squads: v.squads.length, rounds: v.rounds, still: v.still }, zh)}
+            settings={<SettingsRows zh={zh} range={v.range} value={{ squads: v.squads.length, rounds: v.rounds, still: v.still }} onChange={(s) => g("set", s)} />}
+            onMix={() => g("mix")}
+            start={short > 0 ? (zh ? `还差 ${short} 个人` : `${short} more to go`) : zh ? "开始" : "Start"}
+            ready={short <= 0}
+            onStart={() => g("go")}
+            waiting={zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}
+          >
+            <Safety zh={zh} />
+            <Private zh={zh} />
+          </LobbyFoot>
         </div>
       </NetFrame>
     );
@@ -195,7 +180,7 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
       <NetFrame {...frame}>
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
         <div className="sh-floor" style={{ ["--sh" as string]: squadGel(best.squad) }}>
-          <img src="/art/v1/shot/squad.webp" alt="" width={560} height={560} draggable={false} />
+          {level ? <img src="/art/v1/shot/squad.webp" alt="" width={560} height={560} draggable={false} /> : <Stand color={squadGel(best.squad)} people={seated(players, v.squads[best.squad] ?? [])} mood={() => "cheer"} me={{ id: me, name: zh ? "你" : "You" }} />}
           <h2>{title}</h2>
           <Board rows={v.table} zh={zh} uneven={uneven} />
           {isHost ? (
@@ -227,7 +212,7 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
     return (
       <NetFrame {...frame}>
         <div className="sh-floor" style={{ ["--sh" as string]: gel }}>
-          <img src={`/art/v1/shot/${last.score > 0 ? "squad" : "gone"}.webp`} alt="" width={560} height={560} draggable={false} />
+          <Stand color={squadGel(last.squad)} people={seated(players, v.squads[last.squad] ?? [])} mood={() => (last.score > 0 ? "cheer" : "dizzy")} me={{ id: me, name: zh ? "你" : "You" }} />
           <h2>{zh ? `${team}拿了 ${last.score} 分` : `${last.score} for ${team}`}</h2>
           <Board rows={v.table} zh={zh} uneven={uneven} />
           {isHost ? (
@@ -350,7 +335,8 @@ export function NetShot({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
           </>
         ) : (
           <>
-            <img src="/art/v1/shot/gone.webp" alt="" width={560} height={560} draggable={false} />
+            {/* (eyes shut: they mustn't see it yet) */}
+            <Stand color={gel} name={team} people={seated(players, v.squads[v.up])} mood={() => "squeeze"} me={{ id: me, name: zh ? "你" : "You" }} />
             <h2>{up ? (zh ? `${team}准备，他们在给你们挑动作` : `${team}, get ready. They're picking your poses`) : zh ? `在给${team}排队形` : `${team} is being lined up`}</h2>
             <Safety zh={zh} />
           </>

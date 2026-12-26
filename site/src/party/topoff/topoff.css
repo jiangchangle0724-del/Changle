@@ -155,6 +155,12 @@
 :is(.tio-call, .tio-land, .tio-watch) h2 {
   font: 800 var(--text-2xl) / 1.25 var(--font-display);
   text-wrap: balance;
+  /* (a name isn't cut in two) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tio-watch {
+  gap: var(--space-3);
 }
 .tio-call > img {
   width: min(66%, 34vh);
@@ -331,7 +337,7 @@
 }
 /* who is on the way to it, the glass on their head */
 .tio-runner {
-  width: 104px;
+  width: 98px;
   margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-2));
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -492,7 +498,7 @@
 }
 .tio-tv-floor .tio-runner {
   width: 150px;
-  margin: -40px -20px -10px -30px;
+  margin: -40px 0 -10px -30px;
 }
 .tio-tv-floor .tio-cup {
   width: 40px;

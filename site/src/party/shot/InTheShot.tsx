@@ -1,8 +1,7 @@
-import { Camera, RotateCcw, Shuffle } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, RotateCcw } from "lucide-react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
-import { GameToy } from "../../games/GameToy";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -18,7 +17,9 @@ import { camDown } from "../camera/engine";
 import { enableSensors, useWakeLock } from "../sensors";
 import { loadBodies } from "./bodies";
 import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, Wall, wallShots, type Settings, type Shot } from "./Parts";
+import { Who } from "./Poser";
 import { rulesText, squadGel, squadName } from "./say";
+import { Stand, standers, Stands, Teaming } from "../stand/Stand";
 
 type Phase = "setup" | "arrange" | "learn" | "shoot" | "judge" | "board" | "end";
 type Kept = { set: Settings; squads: string[][]; turns: Turn[]; line: Spot[]; phase: Phase };
@@ -26,10 +27,18 @@ const int = (n: number) => Math.floor(Math.random() * n);
 
 /** 追着镜头跑 on one phone, handed from squad to squad (rules: shared/shot/rules.ts, the same as online). */
 export function InTheShot({ onBack }: { onBack: () => void }) {
+  const { players } = useStore();
+  // (without four names they are numbers: 3 号 has a look too)
+  const who = useMemo(() => {
+    const tonight = standers([...players.slice(0, 15), ...[1, 2, 3, 4].map((n) => ({ id: `n${n}`, name: "" }))]);
+    return (id: string) => tonight.find((p) => p.id === id);
+  }, [players]);
   return (
-    <Resume<Kept> game="shot" version={1}>
-      {(saved) => <ShotGame onBack={onBack} saved={saved} />}
-    </Resume>
+    <Who.Provider value={who}>
+      <Resume<Kept> game="shot" version={1}>
+        {(saved) => <ShotGame onBack={onBack} saved={saved} />}
+      </Resume>
+    </Who.Provider>
   );
 }
 
@@ -44,6 +53,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   // (fewer than four names: two against two, by number)
   const people = useMemo(() => (named.length >= 4 ? named.map((p) => ({ id: p.id, name: p.name })) : [1, 2, 3, 4].map((n) => named[n - 1] ?? { id: `n${n}`, name: zh ? `${n} 号` : `Player ${n}` })), [named, zh]);
   const ids = people.map((p) => p.id);
+  const who = useContext(Who);
   const name = (id: string | null) => people.find((p) => p.id === id)?.name ?? (zh ? "走了的人" : "someone who left");
   const range = squadsFor(ids.length);
   const good = saved?.squads.flat().every((p) => ids.includes(p)) ? saved : null;
@@ -60,6 +70,12 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   useWakeLock(phase !== "setup" && phase !== "end");
   useEffect(() => void window.scrollTo(0, 0), [phase, turns.length]);
 
+  /** a squad, as they stand */
+  const here = (i: number) =>
+    (squads[i] ?? []).flatMap((id) => {
+      const p = who(id);
+      return p ? [{ ...p, name: name(id) }] : [];
+    });
   const up = turns.length % squads.length;
   const total = squads.length * set.rounds;
   const gel = squadGel(up);
@@ -157,20 +173,17 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           </button>
         }
       >
-        <GameToy id="shot">{zh ? "对手拿着手机到处走，全队摆好动作追着跑，别出画" : "The other side carries the camera around. Hold your pose, run after it, stay in the picture"}</GameToy>
-        <Safety zh={zh} />
-        <div className="sh-squads">
-          {squads.map((s, i) => (
-            <section key={i} style={{ ["--sh" as string]: squadGel(i) }}>
-              <h3>{squadName(i, zh)}</h3>
-              <p>{s.map(name).join(zh ? "、" : ", ")}</p>
-            </section>
-          ))}
+        <div className="stand-lobby">
+          <p className="stand-line">{zh ? "对手拿着手机到处走，全队摆好动作追着跑，别出画" : "The other side carries the camera around. Hold your pose, run after it, stay in the picture"}</p>
+          <Stands hero="/art/v1/shot/squad.webp">
+            {squads.map((_, i) => (
+              <Stand key={i} color={squadGel(i)} name={squadName(i, zh)} people={here(i)} />
+            ))}
+          </Stands>
+          <Teaming zh={zh} says={zh ? "分得不好就重来" : "Not happy with the squads?"} onMix={() => again(squads.length)} />
+          <Safety zh={zh} />
+          <Private zh={zh} />
         </div>
-        <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), again(squads.length))}>
-          <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the squads"}
-        </button>
-        <Private zh={zh} />
       </GameShell>
     );
 
@@ -191,7 +204,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       >
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
         <div className="sh-floor" style={{ ["--sh" as string]: squadGel(best.squad) }}>
-          <img src="/art/v1/shot/squad.webp" alt="" width={560} height={560} draggable={false} />
+          {level ? <img src="/art/v1/shot/squad.webp" alt="" width={560} height={560} draggable={false} /> : <Stand color={squadGel(best.squad)} people={here(best.squad)} mood={() => "cheer"} />}
           <h2>{title}</h2>
           <Board rows={table} zh={zh} uneven={uneven} />
           <AwardList lines={lines} />
@@ -219,7 +232,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         }
       >
         <div className="sh-floor" style={{ ["--sh" as string]: squadGel(last.squad) }}>
-          <img src={`/art/v1/shot/${last.score > 0 ? "squad" : "gone"}.webp`} alt="" width={560} height={560} draggable={false} />
+          <Stand color={squadGel(last.squad)} people={here(last.squad)} mood={() => (last.score > 0 ? "cheer" : "dizzy")} />
           <h2>{zh ? `${squadName(last.squad, true)}拿了 ${last.score} 分` : `${last.score} for ${squadName(last.squad, false)}`}</h2>
           <Board rows={table} zh={zh} uneven={uneven} />
         </div>
