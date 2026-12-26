@@ -66,9 +66,10 @@ export class Director implements Show {
   private jumped = false;
   /** each one's number: it goes when it is somebody else's moment */
   private told: Follow[];
-  /** the room there is for it: half the box's height, the wheel's radius in it, and how far down from its top the words come (pixels) */
+  /** the room there is for it: half the box's height and width, the wheel's radius in it, and how far down from its top the words come (pixels) */
   private half = 300;
   private r = 180;
+  private wide = 183;
   words = 0;
 
   constructor(
@@ -92,9 +93,10 @@ export class Director implements Show {
     if (held !== undefined) return held;
     return this.jumped || this.still ? Math.max(this.plan.end, this.clock()) : this.clock();
   }
-  place(half: number, r: number) {
+  place(half: number, r: number, wide: number) {
     this.half = half;
     this.r = r;
+    this.wide = wide;
   }
   /**
    * How large, and how far down, so that it is all between the words and the foot of its box: `up` and `low` are how
@@ -193,7 +195,9 @@ export class Director implements Show {
       e.z.to = 0;
       // (from the front rim to the badge over the tallest, at the very back)
       const [s, c] = [Math.sin((e.high.to * Math.PI) / 180), Math.cos((e.high.to * Math.PI) / 180)];
-      const fit = this.fit(0.9 * ((tall - e.y.to) * c + STAND * s + size * 0.93 + 0.28), 1.16 * ((e.y.to + 0.07) * c + 1.18 * s), sum && one === undefined ? 0.95 : 1);
+      // (as wide as the box: on a phone that is the wheel as it was, on a TV there is more)
+      const most = Math.max(1, Math.min(1.35, (this.wide / this.r) * 0.97));
+      const fit = this.fit(0.9 * ((tall - e.y.to) * c + STAND * s + size * 0.93 + 0.28), 1.16 * ((e.y.to + 0.07) * c + 1.18 * s), sum && one === undefined ? 0.95 * most : most);
       e.size.to = fit.size;
       e.down.to = fit.down;
     }
@@ -238,7 +242,8 @@ export class Director implements Show {
   }
 
   frame(now: number): Look {
-    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    // (a slow screen's few frames still take the eye where it should be by then)
+    const dt = Math.min(0.6, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const t = this.now();
     const m = (this.moment = this.at(t, dt));
