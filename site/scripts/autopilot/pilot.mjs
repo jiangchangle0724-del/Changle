@@ -233,27 +233,51 @@ export async function press(page, tried) {
   return `点「${t.text}」`;
 }
 
-/** What is wrong with a page as it stands: words that should never be read, a page wider than the screen, a button off its side. */
+/**
+ * What is wrong with a page as it stands: words that should never be read, a page wider than the screen, a button off its side,
+ * somebody's name cut by the screen's edge (on the big screen by any of the four) that is still there at the next look:
+ * who a penalty lands on is in the picture (tests/visual/tv-stamp.spec.ts). One that only passes, on its way in or out, is not.
+ */
 export const wrong = (page) =>
   page
-    .evaluate(() => {
-      const out = [];
-      const bad = /.{0,20}(这里出了点问题|Something went wrong|出错了|undefined|\bNaN\b|\[object).{0,20}/.exec(document.body.innerText);
-      if (bad) out.push(`says 「${bad[0]}」`);
-      const wide = document.documentElement.scrollWidth - innerWidth;
-      if (wide > 1) out.push(`${wide}px too wide`);
-      for (const e of document.querySelectorAll("button, h1, h2")) {
-        const r = e.getBoundingClientRect();
-        if (!r.width || !r.height || r.top > innerHeight || r.bottom < 0 || (r.left > -2 && r.right < innerWidth + 2)) continue;
-        if (getComputedStyle(e).visibility === "hidden" || e.closest("[aria-hidden=true], .lazy-susan")) continue;
+    .evaluate(
+      ([names, big]) => {
+        const out = [];
+        const bad = /.{0,20}(这里出了点问题|Something went wrong|出错了|undefined|\bNaN\b|\[object).{0,20}/.exec(document.body.innerText);
+        if (bad) out.push(`says 「${bad[0]}」`);
+        const wide = document.documentElement.scrollWidth - innerWidth;
+        if (wide > 1) out.push(`${wide}px too wide`);
         // (a row that scrolls sideways has more to the right)
-        let o = e.parentElement;
-        while (o && o !== document.body && getComputedStyle(o).overflowX === "visible") o = o.parentElement;
-        if (!o || o === document.body) out.push(`off the side: ${(e.innerText || e.getAttribute("aria-label") || e.className).slice(0, 24)}`);
-      }
-      return out.slice(0, 5);
+        const boxed = (e, by = /auto|scroll|hidden|clip/) => {
+          let o = e.parentElement;
+          while (o && o !== document.body && !by.test(getComputedStyle(o).overflowX)) o = o.parentElement;
+          return !!o && o !== document.body;
+        };
+        for (const e of document.querySelectorAll("button, h1, h2")) {
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height || r.top > innerHeight || r.bottom < 0 || (r.left > -2 && r.right < innerWidth + 2)) continue;
+          if (getComputedStyle(e).visibility === "hidden" || e.closest("[aria-hidden=true], .lazy-susan")) continue;
+          if (!boxed(e)) out.push(`off the side: ${(e.innerText || e.getAttribute("aria-label") || e.className).slice(0, 24)}`);
+        }
+        const cut = [];
+        const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = words.nextNode(); n; n = words.nextNode()) {
+          const name = names.find((x) => n.data.includes(x));
+          const e = n.parentElement;
+          if (!name || e.closest("[aria-hidden=true], .lazy-susan") || e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) continue;
+          const r = e.getBoundingClientRect();
+          const out = r.left < -3 || r.right > innerWidth + 3 || (big && (r.top < -3 || r.bottom > innerHeight + 3));
+          if (out && r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && (big || !boxed(e, /auto|scroll/))) cut.push(`a name cut by the edge: ${name} at ${Math.round(r.left)},${Math.round(r.top)}`);
+        }
+        return { out: out.slice(0, 5), cut };
+      },
+      [[...NAMES, ...SITTERS], page.who === "TV"],
+    )
+    .then(({ out, cut }) => {
+      const still = cut.filter((x) => page.cut?.includes(x));
+      page.cut = cut;
+      return [...out, ...still].map((x) => `${page.who}: ${x}`);
     })
-    .then((all) => all.map((x) => `${page.who}: ${x}`))
     .catch(() => [`${page.who}: the page is gone`]);
 
 /** What a page says, to see whether anything happens on it. */
