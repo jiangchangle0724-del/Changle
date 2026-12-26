@@ -4,11 +4,11 @@
  * tapped; and everything counted so far. Each move gives back a new table and leaves the old one
  * alone, so a card thrown by mistake can come back exactly as it was.
  */
-import { CARDS, catAt, DEPTH, type Cat, type Mode, type Prompt } from "../data/prompts";
+import { CARDS, catAt, DEPTH, LISTED, type Cat, type Mode, type Prompt } from "../data/prompts";
 import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
 import type { PromptsTally } from "../shared/protocol";
-import { awardsOf, counted, deal, fold, hasWho, pickWho, twistFor, WHO_MIN, type Fingers, type Twist } from "../shared/prompts";
+import { awardsOf, counted, deal, fold, hasWho, joinIn, pickWho, twistFor, WHO_MIN, type Fingers, type Twist } from "../shared/prompts";
 
 /** What lies in the stack. */
 export type Dealt = {
@@ -49,6 +49,8 @@ export type Table = {
   tally: Record<string, PromptsTally>;
   /** per game, the places in CARDS not dealt yet (every 分类; dealt from the end) */
   piles: Record<Mode, number[]>;
+  /** how long each list was when its pile was laid (none on a table kept from before 12-25: LISTED) */
+  listed?: Record<Mode, number>;
   /** the table's own cards and the AI's, waiting their turn */
   own: Record<Mode, Prompt[]>;
   ai: Record<Mode, Prompt[]>;
@@ -92,6 +94,20 @@ function dealt(t: Omit<Table, "next">, key: number, house: House, random: Dice):
   return { ...rest, piles: { ...t.piles, [mode]: pile }, next: { ...blank, card, at, who, twist: who ? null : twist } };
 }
 
+const lengths = (): Record<Mode, number> => ({ never: CARDS.never.length, likely: CARDS.likely.length });
+/** A table this phone kept from before: the cards written since join its piles. */
+export function kept(t: Table, random: Dice = Math.random): Table {
+  const now = lengths();
+  const was = t.listed ?? LISTED;
+  if (was.never === now.never && was.likely === now.likely) return t;
+  const more = (m: Mode) => {
+    const pile = [...t.piles[m]];
+    joinIn(pile, was[m], now[m], (n) => Math.min(n - 1, Math.floor(random() * n)));
+    return pile;
+  };
+  return { ...t, listed: now, piles: { never: more("never"), likely: more("likely") } };
+}
+
 const cover = (key: number): Dealt => ({ key, kind: "cover", card: null, at: null, from: "deck", who: null, twist: null });
 
 /** A new night: the deck's cover up, the first card under it. */
@@ -107,6 +123,7 @@ export function lay(mode: Mode, house: House, piles: Record<Mode, number[]>, own
     out: [],
     tally: {},
     piles,
+    listed: lengths(),
     own,
     ai: { never: [], likely: [] },
     lastWho: null,

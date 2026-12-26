@@ -58,7 +58,7 @@ import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
-import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
+import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, LISTED as PROMPT_LISTED, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
 import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
@@ -2920,8 +2920,9 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
   ok(!f.up.twist && !f.next.twist, "none while counting fingers");
 
   // 越玩越深: mild at first, deeper later; nothing put away is ever dealt; 点名卡 need three
-  ok(depthAt(0) === 1 && depthAt(30) === 4 && depthAt(3) === 1.5 && depthAt(1, true) > depthAt(1), "depth: from 1 to 4, every fourth card comes up for air");
-  const deep = { life: 1, abroad: 1, work: 1, party: 2, awk: 2, love: 3, spicy: 4 };
+  ok(depthAt(0) === 1 && depthAt(30) === 4 && depthAt(3) === 1.5 && depthAt(1, 1) > depthAt(1), "depth: from 1 to 4, every fourth card comes up for air");
+  ok(depthAt(1, 2) > depthAt(1, 1) && depthAt(30, 1) === 4 && depthAt(30, 2) === 5, "特辣 starts deeper still, and goes to 5");
+  const deep = { life: 1, abroad: 1, work: 1, party: 2, awk: 2, love: 3, spicy: 4, extreme: 5 };
   const every: House = { ...house, packs: PROMPT_CATS.map((k) => k.id) };
   let early = 0;
   let late = 0;
@@ -3176,6 +3177,20 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "it deals a mild card");
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
   ok(v().result?.yes?.join() === "p1" && v().result?.out?.length === 0 && v().tally?.p1?.y === 1, "and plays as before");
+
+  // one laid before the cards of 12-25: they join its pile, so 特辣 comes when it's asked for beside everything else
+  const lists = { never: PROMPT_LISTED.never, likely: PROMPT_LISTED.likely };
+  delete st.listed;
+  Object.assign(st, { piles: { never: PROMPT_CARDS.never.map((_, i) => i).slice(0, lists.never) }, n: 12 });
+  t.g("p0", "packs", { packs: PROMPT_CATS.map((k) => k.id) });
+  ok(v().packs?.join() === PROMPT_CATS.map((k) => k.id).join() && v().packs?.[1] === "extreme", "the host picks 特辣 too");
+  const met = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    t.g(v().next!, "draw");
+    met.add(v().card?.cat ?? "");
+    t.g("p0", "force");
+  }
+  ok(met.has("extreme") && (st.piles as { never: number[] }).never.length === PROMPT_CARDS.never.length - 12, `a room from before gets the new cards (${[...met].join(" ")})`);
 });
 ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
