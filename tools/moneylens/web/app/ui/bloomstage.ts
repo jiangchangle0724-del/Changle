@@ -63,7 +63,7 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
     });
   };
   const step = (dt: number, now: number): boolean => {
-    let moving = until > now;
+    let moving = until > now && !it.calm();
     for (const slot of slots) {
       for (const s of [slot.up, slot.grown, slot.tall]) if (on(s, dt, 88, 15.4)) moving = true;
       if (slot.flower.step(dt)) moving = true;

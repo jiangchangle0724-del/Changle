@@ -86,14 +86,14 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   garden.middle = [0, 0, 0];
   let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0;
   // (a phone that cannot keep up draws fewer points, and then only what the finger asks for)
-  let fine = 1, calm = false, gap = 0, frames = 0;
+  let fine = 1, calm = false, gap = 0, frames = 0, sharp = false;
 
   const there = (x: number, y: number, near: number): [number, number, number] => {
     const s = size.per * (FAR - near) / FAR, across = (x - size.w / 2) * s, up = (size.h / 2 - y) * s;
     return [across, up * Math.sin(tilt) - near * Math.cos(tilt), up * Math.cos(tilt) + near * Math.sin(tilt)];
   };
   const fit = (): void => {
-    const box = canvas.getBoundingClientRect(), dense = Math.min(2, window.devicePixelRatio || 1) * fine;
+    const box = canvas.getBoundingClientRect(), dense = Math.min(2, window.devicePixelRatio || 1) * (sharp ? 1 : fine);
     size.w = Math.max(1, box.width);
     size.h = Math.max(1, box.height);
     size.per = 2 * Math.tan(WIDE * Math.PI / 360) * FAR / size.h;
@@ -109,17 +109,24 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   const tick = (now: number): void => {
     frame = 0;
     if (!live) return;
-    const past = now - last, dt = Math.min(0.034, Math.max(0.001, past / 1000));
+    const past = now - last, slow = gap > 120;
     last = now;
-    if (past < 400) gap = gap ? gap * 0.86 + past * 0.14 : past;
-    if (++frames > 16 && gap > 42) {
+    if (sharp) (sharp = false), fit();
+    if (past < 1500) gap = gap ? gap * 0.86 + past * 0.14 : past;
+    if (++frames > (slow ? 3 : 16) && gap > 42) {
       frames = 0;
-      if (fine > 0.6) (fine *= 0.72), fit(); else calm = true;
+      if (fine > 0.6) (fine *= slow ? 0.6 : 0.72), fit(); else calm = true;
     }
-    const moving = step(dt, now);
+    // (as far as the time that has passed, in small steps: where a picture takes long there are fewer of them, but it
+    // is all over as soon as anywhere)
+    let moving = false;
+    for (let left = Math.min(0.3, Math.max(0.001, past / 1000)); left > 0; left -= 0.034) moving = step(Math.min(0.034, left), now);
     place(now);
     garden.draw();
-    if (moving) wake(); else canvas.removeAttribute("data-moving");
+    if (moving) return wake();
+    canvas.removeAttribute("data-moving");
+    // (at rest it is as sharp as the screen, whatever it took to move)
+    if (fine < 1 && gap < 250) (sharp = true), fit(), draw();
   };
   const wake = (): void => {
     if (frame || !visible || !begun || document.hidden || !live) return;
