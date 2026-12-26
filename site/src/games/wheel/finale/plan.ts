@@ -51,10 +51,13 @@ export function awardsOf(stars: readonly Star[], dry: boolean): Award[] {
   const least = those(hits, low);
   if (stars.length > 2 && low < top && least.length <= 2) out.push({ key: "lucky", title: { zh: "今晚的锦鲤", en: "Luckiest tonight" }, who: least, why: low ? { zh: `只被抽中 ${low} 次`, en: `picked only ${low === 1 ? "once" : times(low)}` } : { zh: "一次都没被抽中", en: "never picked, not once" } });
   const has = stars.map((_, i) => out.filter((a) => a.who.includes(i)).length);
+  const chosen = out.find((a) => a.key === "chosen")?.who ?? [];
   const rest = RULES.filter((r) => !(r.wet && dry)).flatMap((r): Award[] => {
     const list = stars.map((s) => r.of(s.had));
     const n = Math.max(0, ...list);
     const who = those(list, n);
+    // (海量 for whoever was picked most says the same thing twice)
+    if (r.key === "drink" && who.some((i) => chosen.includes(i))) return [];
     return n >= r.least && who.length <= 2 && who.length < Math.max(2, stars.length) ? [{ key: r.key, title: r.title, who, why: r.why(n, dry) }] : [];
   });
   while (rest.length && out.length < CARDS) {

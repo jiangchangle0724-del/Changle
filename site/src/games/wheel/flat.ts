@@ -337,8 +337,7 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       g.lineWidth = 0.034;
       circle(0.193);
       g.stroke();
-      const up = lay && lay.tall < 0.97;
-      if (!up) hosts.forEach((img, i) => {
+      if (!lay?.host) hosts.forEach((img, i) => {
         // (looking up comes over looking ahead, which goes once it is covered: never see-through)
         const alpha = i ? look.up : look.up < 0.97 || !hosts[1] ? 1 : 0;
         if (!img || !img.complete || !img.naturalWidth || alpha < 0.01) return;
@@ -354,8 +353,8 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
 
       /* the flapper */
       g.save();
-      if (up) g.globalAlpha = 0;
       g.translate(0, -PIVOT);
+      if (lay) g.scale(lay.flap, lay.flap);
       g.fillStyle = "rgba(6,3,20,.3)";
       g.beginPath();
       g.ellipse(0.02, 0.1, 0.09, 0.15, 0, 0, TAU);

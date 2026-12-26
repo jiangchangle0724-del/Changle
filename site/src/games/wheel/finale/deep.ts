@@ -379,7 +379,7 @@ export function stage(kit: Kit, by: Show): Extra {
         const big = n > 9 ? 0.17 : 0.2;
         const knock = 1 + 0.5 * Math.max(0, 1 - Math.abs(((m.level[i] + 0.35) % 1) - 0.5) * 6) * (t < plan.top ? 1 : 0);
         write(num, m.count[i]);
-        num.material.opacity = m.shown[i] * (m.beat === "sum" || t < plan.top + 0.2 || lit ? 1 : 0.25) * Math.min(1, 0.6 + 0.4 * (near + 1));
+        num.material.opacity = m.shown[i] * Math.min(1, 0.6 + 0.4 * (near + 1));
         num.visible = num.material.opacity > 0.01 && plan.max > 0;
         num.position.set(foot.x, foot.y + jump + hop, foot.z).addScaledVector(lift, size * 0.93 + big * 0.42 + (crowns.has(i) ? 0.08 * m.crown[i] : 0));
         num.quaternion.copy(eye.quaternion);

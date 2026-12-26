@@ -11,7 +11,7 @@
   position: sticky;
   top: 0;
   flex: none;
-  height: clamp(200px, 37svh, 420px);
+  height: clamp(200px, 35svh, 420px);
   min-height: 0;
 }
 /* (the show has the screen to itself) */
@@ -147,6 +147,7 @@ html[lang^="en"] .wf-title h2 {
 
 /* tonight's titles: a card each, along a row */
 .wf-awards {
+  position: relative;
   display: flex;
   gap: var(--space-2);
   margin: 0 calc(-1 * var(--gutter));
@@ -162,8 +163,8 @@ html[lang^="en"] .wf-title h2 {
   display: none;
 }
 .wf-awards > li {
-  flex: none;
-  width: 138px;
+  flex: 1 0 136px;
+  min-width: 0;
   scroll-snap-align: start;
 }
 .wf-award {
@@ -188,11 +189,11 @@ html[lang^="en"] .wf-title h2 {
     0 0 30px -6px var(--who);
 }
 .wf-award-face {
-  width: 74px;
-  margin: -6px 0 -4px;
+  width: 68px;
+  margin: -8px 0 -6px;
 }
 .wf-award-face > .avatar {
-  margin: 12px auto;
+  margin: 14px auto 12px;
 }
 .wf-award strong {
   color: color-mix(in oklab, var(--who) 62%, var(--color-text));
@@ -369,6 +370,10 @@ html[lang^="en"] .wf-title h2 {
 .wf-ways > .btn-primary {
   flex: 1.4;
 }
+/* on one phone the summary goes by under its buttons: night behind them again (parts.css took it away for the wheel) */
+.game-screen:has(.wheel-stage.is-sum) > .game-foot {
+  background: linear-gradient(to top, var(--color-bg) 78%, transparent);
+}
 /* at an online table: by the thumb, over the reactions (and over 换个游戏, on the host's phone) */
 .wf-foot {
   position: sticky;
@@ -380,6 +385,14 @@ html[lang^="en"] .wf-title h2 {
 }
 .net-screen:has(> .react-dock.has-next) .wf-foot {
   bottom: 114px;
+}
+/* (and night under them, right down to the edge: here the page runs on behind the bar) */
+.wf-foot::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 130px;
+  background: var(--color-bg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -444,6 +457,12 @@ html[lang^="en"] .wf-title h2 {
   .wf-words {
     top: 34px;
   }
+  /* (the wheel still stands upright, as high as the screen: beside it) */
+  .wf-words[data-beat="spin"] {
+    top: 44%;
+    right: auto;
+    width: 26%;
+  }
   .wf-line {
     padding-top: var(--space-2);
   }
@@ -487,6 +506,9 @@ html[lang^="en"] .wf-title h2 {
     margin: 0;
     padding: var(--space-4) 0 var(--space-1);
   }
+  .wf-foot::after {
+    height: 20px;
+  }
   .net-screen:has(> .react-dock.has-next) .wf-foot {
     bottom: 0;
   }
@@ -514,6 +536,13 @@ html[lang^="en"] .wf-title h2 {
 .tvw:has(.wheel-stage.is-sum) .wf-words {
   right: auto;
   width: 860px;
+}
+/* (the wheel still stands upright, as high as the screen: beside it) */
+.tvw .wf-words[data-beat="spin"] {
+  top: 360px;
+  left: 40px;
+  right: auto;
+  width: 380px;
 }
 .tvw .wf-line p {
   font-size: 64px;

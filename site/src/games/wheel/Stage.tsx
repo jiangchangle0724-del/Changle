@@ -341,10 +341,11 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       const busy = show ? !show.calm : wheel.busy(now) || painters.current.some((p) => p.busy());
       if (live.current.covered && !busy) return;
       // at rest only the lights drift: every other frame is plenty, and one in six once nobody has touched
-      // it for a while (a phone left on the table keeps its battery); with reduced motion none
+      // it for a while (a phone left on the table keeps its battery); with reduced motion none, but for the end
+      // of the night, whose people are still putting themselves on
       if (busy || dirty.current) quietFrom = now;
       beat++;
-      if (!busy && !dirty.current && (still || beat % (!show && now - quietFrom > 20_000 ? 6 : 2))) return;
+      if (!busy && !dirty.current && (still ? !show || beat % 6 : beat % (now - quietFrom > 20_000 && (!show || show.resting) ? 6 : 2))) return;
       const gap = now - last;
       const dt = Math.min(0.05, gap / 1000);
       last = now;

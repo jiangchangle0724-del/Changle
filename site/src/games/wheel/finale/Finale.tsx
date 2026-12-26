@@ -53,7 +53,7 @@ export type FinaleProps = {
 };
 
 const say = (x: T, zh: boolean) => (zh ? x.zh : x.en);
-const names = (list: string[], zh: boolean) => list.join(zh ? " 和 " : " & ");
+const names = (list: string[], zh: boolean) => (list.length > 2 ? `${list.slice(0, -1).join(zh ? "、" : ", ")}${zh ? " 和 " : " & "}${list[list.length - 1]}` : list.join(zh ? " 和 " : " & "));
 
 export default function Finale({ guests: now, dry, spins, ms, most, clock, from, loud, onStage, face, me, tv = false, net = false, children }: FinaleProps) {
   const { lang, tr } = useStore();
@@ -161,6 +161,16 @@ export default function Finale({ guests: now, dry, spins, ms, most, clock, from,
     if (!same && pageY() > 40) scrollPage(0);
   };
 
+  // (a title further along the row comes into sight when its turn comes)
+  const row = useRef<HTMLUListElement>(null);
+  const on = at?.award ?? null;
+  useEffect(() => {
+    const ul = row.current;
+    const li = on === null ? null : (ul?.children[on] as HTMLElement | undefined);
+    if (!ul || !li || ul.scrollWidth <= ul.clientWidth) return;
+    ul.scrollTo({ left: li.offsetLeft - (ul.clientWidth - li.offsetWidth) / 2, behavior: reduced() ? "auto" : "smooth" });
+  }, [on]);
+
   /* ---------- a picture of it to keep ---------- */
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -208,18 +218,19 @@ export default function Finale({ guests: now, dry, spins, ms, most, clock, from,
         </AnimatePresence>
       </div>
       {!sum && !tv && (
-        <button type="button" className="btn btn-ghost btn-sm wf-skip" onClick={skip}>
+        <button type="button" className="btn btn-ghost btn-sm wf-skip" data-follow="no" onClick={skip}>
           {zh ? "跳过" : "Skip"} <SkipForward size={15} aria-hidden="true" />
         </button>
       )}
       {sum && (
-        <section className={`wf-sum ${tv ? "is-tv" : ""}`} aria-label={zh ? "今晚的总结" : "Tonight, summed up"}>
+        // (the page starts at the stage and is theirs to scroll: online/useActionsInView.ts leaves it alone)
+        <section className={`wf-sum ${tv ? "is-tv" : ""}`} data-follow="no" aria-label={zh ? "今晚的总结" : "Tonight, summed up"}>
           <header className="wf-head">
             <h2>{zh ? "今晚的总结" : "Tonight, summed up"}</h2>
             <p>{top ? numbers : zh ? "一把都没中，再玩一会儿？" : "Nobody has been picked yet. Play a little longer?"}</p>
           </header>
           {awards.length > 0 && !tv && (
-            <ul className="wf-awards">
+            <ul className="wf-awards" ref={row}>
               {awards.map((a, k) => (
                 <li key={a.key} style={{ "--who": guests[a.who[0]].color, "--k": k } as CSSProperties}>
                   <button type="button" className={`wf-award is-${a.key}`} aria-pressed={at?.award === k} onClick={() => ask({ award: k, who: a.who[0] })}>

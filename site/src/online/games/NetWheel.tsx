@@ -190,7 +190,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         </Suspense>
       )}
       {ended && ending?.sum && (
-        <div className="wf-foot">
+        <div className="wf-foot" data-follow="no">
           {isHost ? (
             <div className="wf-ways">
               <button type="button" className="btn btn-ghost btn-lg" onClick={() => g("back")}>

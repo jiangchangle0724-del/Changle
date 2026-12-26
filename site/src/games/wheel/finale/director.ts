@@ -58,10 +58,14 @@ export class Director implements Show {
   private free: { turned: number; speed: number };
   private asked: { i: number; to: Follow } | null = null;
   private held = false;
+  /** seconds since anything was asked of the stage: a phone left on the table lets it come to a stand */
+  private left = 0;
   private lamp = new Follow(0, 0, 0.12);
   private lampOn = 0;
   private eye = { high: new Follow(26, 26, 0.3), far: new Follow(4.7, 4.7, 0.3), y: new Follow(0.3, 0.3, 0.3), z: new Follow(0, 0, 0.3), size: new Follow(1, 1, 0.3), down: new Follow(0.36, 0.36, 0.3) };
   private jumped = false;
+  /** each one's number: it goes when it is somebody else's moment */
+  private told: Follow[];
   /** the room there is for it: half the box's height, the wheel's radius in it, and how far down from its top the words come (pixels) */
   private half = 300;
   private r = 180;
@@ -75,6 +79,7 @@ export class Director implements Show {
     private from: number,
   ) {
     this.free = { turned: from, speed: 0 };
+    this.told = plan.hits.map(() => new Follow(1, 1, 0.1));
     this.moment = this.at(0, 0);
   }
 
@@ -108,9 +113,10 @@ export class Director implements Show {
 
   /** In the summary: the stage turns round to somebody, and the lamp is on them. */
   show(i: number | null) {
+    this.left = 0;
     if (i === null) return void (this.asked = null);
     const { turned } = this.free;
-    const to = new Follow(turned, turned + near(180 - this.plan.mid[i] - turned), this.still ? 0.001 : 0.3);
+    const to = new Follow(turned, turned + near(180 - this.plan.mid[i] - turned), this.still ? 0.001 : 0.22);
     to.v = this.free.speed;
     this.asked = { i, to };
     this.lampOn = i;
@@ -118,8 +124,12 @@ export class Director implements Show {
   get calm() {
     return this.moment.beat === "sum" && !this.asked && !this.held && Math.abs(this.free.speed) < 20;
   }
+  get resting() {
+    return this.calm && Math.abs(this.free.speed) < 0.2;
+  }
   /** A finger turns it (degrees), and lets go of it at a speed. */
   drag(by: number) {
+    this.left = 0;
     this.asked = null;
     this.held = true;
     this.free = { turned: this.free.turned + by, speed: 0 };
@@ -137,7 +147,8 @@ export class Director implements Show {
     else if (this.asked) {
       this.free = { turned: this.asked.to.step(dt), speed: this.asked.to.v };
     } else if (!this.held) {
-      const go = this.still ? 0 : 13;
+      this.left += dt;
+      const go = this.still || this.left > 90 ? 0 : 13;
       this.free.speed += (go - this.free.speed) * (1 - Math.exp(-dt * 1.5));
       this.free.turned += this.free.speed * dt;
     }
@@ -195,6 +206,12 @@ export class Director implements Show {
     if (this.still) this.lamp.jump(this.lamp.to);
     const k = this.lamp.step(dt);
 
+    this.told.forEach((x, i) => {
+      x.to = !stop || stop.i === i ? 1 : 0;
+      if (this.still || !dt) x.jump(x.to);
+      else x.step(dt);
+    });
+
     const boom = t - p.boom;
     const cheer = Math.max(0, ...crowns.map((x) => (x === null ? 0 : 1 - Math.abs(t - x - 0.1) / 0.9)));
     return {
@@ -214,7 +231,7 @@ export class Director implements Show {
       beam: boom < 0 ? 0 : 0.2 + 0.95 * Math.exp(-2.1 * boom) + 0.5 * cheer,
       wave: boom < 0 || boom > 0.9 ? -1 : boom / 0.9,
       says: smooth((t - p.pop[n - 1] - 0.2) / 0.4),
-      shown: p.hits.map((h) => smooth((t - (h ? p.rise[0] : p.top - 0.3)) / 0.16 || 0)),
+      shown: p.hits.map((h, i) => smooth((t - (h ? p.rise[0] : p.top - 0.3)) / 0.16 || 0) * Math.max(0, Math.min(1, this.told[i].x))),
       eye: { k: smooth((t - p.tip + 0.35) / (p.boom - p.tip + 0.5)), high: e.high.x, far: e.far.x, y: e.y.x, z: e.z.x, size: e.size.x, down: e.down.x },
     };
   }

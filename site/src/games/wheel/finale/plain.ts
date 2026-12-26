@@ -1,7 +1,7 @@
 import { BULBS, OUTER, type Extra, type Show } from "../engine";
 import { NIGHT } from "../face";
 import { fitName } from "../../posterKit";
-import { BOX, DOING, FEET } from "./cast";
+import { BOX, DOING, FEET, type Figure } from "./cast";
 import { sizeOf, STAND, thick, type Director } from "./director";
 
 /**
@@ -27,6 +27,23 @@ export function stage(kit: { g: CanvasRenderingContext2D; ratio: () => number; s
   const size = sizeOf(n);
   const high = thick(plan.most);
   const wide = size * 0.4;
+  /** the same figures, only their shape and all night: laid over them when the light is on somebody else */
+  const nights = new Map<Figure, HTMLCanvasElement>();
+  const nightOf = (f: Figure) => {
+    let c = nights.get(f);
+    if (!c) {
+      c = document.createElement("canvas");
+      c.width = f.sheet.width;
+      c.height = f.sheet.height;
+      const pen = c.getContext("2d")!;
+      pen.drawImage(f.sheet, 0, 0);
+      pen.globalCompositeOperation = "source-in";
+      pen.fillStyle = NIGHT;
+      pen.fillRect(0, 0, c.width, c.height);
+      nights.set(f, c);
+    }
+    return c;
+  };
   type Bit = { x: number; y: number; vx: number; vy: number; r: number; w: number; s: number; life: number; c: string };
   const bits: Bit[] = [];
   let was = show.moment.t;
@@ -47,7 +64,7 @@ export function stage(kit: { g: CanvasRenderingContext2D; ratio: () => number; s
     lay: () => {
       const v = view();
       const m = show.moment;
-      return { tall: Math.max(0.02, Math.cos((90 * m.tip - m.rock) * DEG - Math.asin(v.sin))), size: v.zoom, down: v.down };
+      return { tall: Math.max(0.02, Math.cos((90 * m.tip - m.rock) * DEG - Math.asin(v.sin))), size: v.zoom, down: v.down, flap: Math.max(0.001, m.flap), host: m.tip > 0.02 };
     },
     draw(look, dt) {
       const m = show.moment;
@@ -97,14 +114,16 @@ export function stage(kit: { g: CanvasRenderingContext2D; ratio: () => number; s
       /* everybody and 骰子团子, the ones at the back first */
       const list: { z: number; draw: () => void }[] = [];
       const host = kit.host();
-      if (host && m.tip > 0.5) {
+      if (host && m.tip > 0.02) {
         list.push({
           z: 0,
           draw: () => {
+            // (from the hub, where flat.ts has it, onto its feet in the middle of the stage)
             const [x, y] = at(0, 0.13, 0);
-            const s = u * 0.94 * 0.56;
+            const s = u * (0.976 + (0.526 - 0.976) * m.tip);
             g.save();
-            g.translate(x, y);
+            g.translate(x, v.y0 + 0.158 * u + (y - v.y0 - 0.158 * u) * m.tip);
+            g.rotate(-look.lean);
             g.scale(1 + look.squash * 0.5, 1 - look.squash);
             g.drawImage(host, -s / 2, -s * 0.706, s, s);
             g.restore();
@@ -161,6 +180,21 @@ export function stage(kit: { g: CanvasRenderingContext2D; ratio: () => number; s
               g.ellipse(cx, foot - thickness, w, flat, 0, 0, 7);
               g.fill();
             }
+            // (a lamp on somebody else leaves them in the dark, as the lights of the 3D do)
+            const dark = m.spot && !lit ? 0.42 * m.spot.k : 0;
+            if (dark && plan.stack[i]) {
+              const [cx, low] = at(x, 0.02, z);
+              const head = at(x, up + 0.02, z)[1];
+              g.globalAlpha = dark;
+              g.fillStyle = NIGHT;
+              g.beginPath();
+              g.ellipse(cx, low, w, flat, 0, 0, Math.PI);
+              g.lineTo(cx - w, head);
+              g.ellipse(cx, head, w, flat, 0, Math.PI, 2 * Math.PI);
+              g.closePath();
+              g.fill();
+              g.globalAlpha = 1;
+            }
             const jump = born < 1.4 ? Math.max(0, Math.sin(Math.min(1, (t - plan.pop[i]) / 0.42) * Math.PI)) * 0.26 : 0;
             const hop = lit * Math.abs(Math.sin(t * 5.2)) * 0.05;
             const [fx, fy] = at(x, up + 0.02 + jump + hop, z);
@@ -172,23 +206,25 @@ export function stage(kit: { g: CanvasRenderingContext2D; ratio: () => number; s
               g.save();
               g.translate(fx, fy);
               g.scale(1 + squash, 1 - squash);
-              if (m.spot && !lit) g.globalAlpha = 1 - 0.4 * m.spot.k;
               g.drawImage(f.sheet, DOING.indexOf(m.doing[i]) * f.cell, 0, f.cell, f.cell, -s / 2, -s * FEET, s, s);
+              if (dark) {
+                g.globalAlpha = dark;
+                g.drawImage(nightOf(f), DOING.indexOf(m.doing[i]) * f.cell, 0, f.cell, f.cell, -s / 2, -s * FEET, s, s);
+              }
               g.restore();
               if (f.crown && m.crown[i] > 0) g.drawImage(f.crown, fx - s / 2, fy - s * FEET - u * (1 - m.crown[i] ** 2) * 0.9, s, s);
             }
             // how often, over their head, and their name at their feet
-            const says = m.shown[i] * (m.beat === "sum" || t < plan.top + 0.2 || lit ? 1 : 0.25);
             g.textAlign = "center";
             g.textBaseline = "middle";
             g.lineJoin = "round";
-            if (says > 0.01 && plan.max) {
+            if (m.shown[i] > 0.01 && plan.max) {
               // (a badge in their colour, so that two next to each other are not one number)
               const digits = `${m.count[i]}`;
               const h = u * (n > 9 ? 0.15 : 0.175) * k;
               const w3 = h * [0, 1, 1.24, 1.45][Math.min(3, digits.length)];
               const y = fy - u * size * k * 0.93 - h * 0.5 - (f?.crown ? u * 0.08 * m.crown[i] : 0);
-              g.globalAlpha = says * (0.65 + 0.35 * ((z / STAND + 1) / 2));
+              g.globalAlpha = m.shown[i] * (0.65 + 0.35 * ((z / STAND + 1) / 2));
               g.fillStyle = who.color;
               g.strokeStyle = NIGHT;
               g.lineWidth = h * 0.085;

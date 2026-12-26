@@ -80,6 +80,8 @@ export type Show = {
   readonly face: Face | null;
   /** nothing much moves: every other frame will do */
   readonly calm: boolean;
+  /** nobody has touched it for a while and it has come to a stand: only the lights breathe */
+  readonly resting: boolean;
   /** the room the page has for it: half the height of its box, and the wheel's radius there (pixels) */
   place(half: number, r: number): void;
   /** a finger turns the stage, and lets go of it (degrees, degrees a second) */
@@ -90,8 +92,8 @@ export type Show = {
 export type Extra = {
   draw(look: Look, dt: number): void;
   dispose(): void;
-  /** (drawn flat) how the wheel lies: how tall it still looks for its width, how much larger it is than on the page, and how far down from its place (pixels) */
-  lay?: () => { tall: number; size: number; down: number };
+  /** (drawn flat) how the wheel lies: how tall it still looks for its width, how much larger it is than on the page, how far down from its place (pixels), and how much of the flapper is left; `host`: 骰子团子 is drawn with everybody else now */
+  lay?: () => { tall: number; size: number; down: number; flap: number; host: boolean };
 };
 /** How far the disc's picture smears along its turn at this speed: half of what it covers in a frame (degrees). Nothing while the words can be read. */
 export const smearOf = (speed: number) => (Math.abs(speed) < 320 ? 0 : Math.min(15, ((Math.abs(speed) - 320) / 60) * 0.72));
