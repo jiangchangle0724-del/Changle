@@ -173,7 +173,9 @@ const OWN = (file: (source: string) => string) => {
             // what time it is there now; whose day it is and whether they sleep, the app says
             clock: function () {
               var zones = ${JSON.stringify(firstCities(HOME).map((id) => CITY_BY_ID[id].tz))}, times = all(".window-time");
-              hide(".clock-now"), hide(".window-day"), hide(".window-note");
+              hide(".clock-now");
+              // (their lines, and nothing on them: what they said where this was built would push at the names)
+              all(".window-day, .window-note").forEach(function (line) { line.textContent = "\\u00a0"; });
               if (!plain || kept("changle.clock.cities") || kept("changle.clock.names") || zone !== ${JSON.stringify(HOME)}) {
                 // (whose cities they are, only the app knows: their places, faint)
                 hide(".window-words");
