@@ -508,6 +508,10 @@ from it and the `sold` it saw, so an order that comes in while they type comes o
   goods on one sheet, a number each, without the editor: from 今天 (有人等到货, and what's running low) and
   商品. What's sold out and waited for comes first. A save moves the list's revision on (`items.stock`), so an
   editor open elsewhere hears before it saves over it.
+* **一起涨价或降价** (T194, 2026-12-26; `src/engine/raise.ts`, `Raise` in `ui/Editor.tsx`), in the editor's one list of every price
+  and stock (一起改价钱和库存): all of them, or a part of the shop at a time, so many percent up or down, each worked out from the
+  price it has now and rounded the way that was written (`raised`: $22 in halves, $8.99 to another nine). A price typed by hand
+  stays as typed, the same percent again puts them back, and each row says what it was. Kept with the rest when the list's saved.
 * **每天早上自动补货** (`items.daily`, `0088_waits.sql`): a shop's own good that's made every morning is there
   again every morning, as much of it as ticked, whatever was left: the timer's first run of the day on
   Vancouver's clock (`fillDaily`). Sold out before then, its page says 今天的卖完了 and how much there is
@@ -2219,6 +2223,11 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   in one after another, a finger on them (tapped or slid) names one; pickup against delivery; the
   goods, each with a bar of its share of the best; and both as spreadsheets (`periodsCsv`,
   `goodsCsv`, the same rules as the orders' file).
+- **代收的税和小费** (T195, 2026-12-26; `Taxes`, `quartersOf`, `TaxPart`): what checkout put on top, which `sales` never
+  counts: GST, PST and tips over the stretch, in the sales file a column each, and by calendar quarter where the report goes by
+  month, as returns are filed (a quarter whose start isn't in the twelve months is left out). By the day of the order, cancelled ones
+  not in it, and money given back not taken off: the site only adds up, and the page says to ask an accountant. Nothing of it
+  shows at a shop that charges none.
 - **The way in**: a tile on the merchant's home for each shop.
 - **A shop that takes bookings** has what its tables came to there too (台面, above).
 

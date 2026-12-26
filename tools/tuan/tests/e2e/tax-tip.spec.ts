@@ -71,9 +71,9 @@ test("checkout adds GST on the food and the tip picked; the order and the shop s
   await expect(panel.locator(".rep-quarters li")).toHaveCount(1);
   await expect(panel.locator(".rep-quarters li")).toHaveText(/^\d{4} 年第 [1-4] 季度 · 到现在销售额 \$38\.00 · GST \$1\.90 · 小费 \$4\.00$/);
   await fits(shop, "the tax a shop collected");
-  const [file] = await Promise.all([shop.waitForEvent("download"), shop.getByRole("button", { name: "导出表格" }).first().click()]);
+  const [file] = await Promise.all([shop.waitForEvent("download"), shop.getByRole("button", { name: "导出每一段的销售" }).click()]);
   const rows = (await readFile(await file.path(), "utf8")).trim().split("\r\n");
-  expect(rows[0]).toBe("\ufeff时间,单数,销售额,客单价,GST,PST,小费");
+  expect(rows[0]).toBe("时间,单数,销售额,客单价,GST,PST,小费");
   expect(rows[12]).toMatch(/^\d{4}-\d\d,1,38\.00,38\.00,1\.90,0\.00,4\.00$/);
 });
 
