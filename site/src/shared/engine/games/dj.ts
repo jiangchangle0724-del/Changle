@@ -320,6 +320,19 @@ function straight(s: RoomState, api: Api): boolean {
   return true;
 }
 
+/**
+ * The night's first song asked for (Dec 25: the TV opens straight into the party, on a song of the DJ's own choosing):
+ * with only those played so far (not a list someone had the DJ pick), it goes on now, not after the one playing: 点一首，马上放.
+ */
+function cutIn(s: RoomState, api: Api) {
+  const d = s.deck;
+  if (!s.juke || !d.song || d.paused || d.drop || !d.up || d.up.auto || d.up.find || !(d.up.yt || (d.up.local && !d.local))) return;
+  if (!d.heard.every((r) => r.auto && !r.plan)) return;
+  // (one nobody heard, the TV still waiting for its tap: not on the night's list)
+  if (!d.song.len) d.heard = d.heard.slice(0, -1);
+  songOver(s, api, true);
+}
+
 /** The recap's record (今晚回顾): what's on the air, kept each time it changes. */
 function air(s: RoomState, api: Api) {
   if (!playing(s.phase)) return;
@@ -609,7 +622,11 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   d.reqs.push(r);
   // (the TV's chip, "Mia 点了一首歌": not for the speaker's own pick; one for a whole playlist)
   if (!r.auto && chip) api.fx("req", by);
+  const first = !d.heard.length && !d.song && !d.up;
   nextReq(s, api);
+  // (the DJ's opening song: on at once; and the first one asked for takes its place)
+  if (r.auto && first) straight(s, api);
+  else cutIn(s, api);
   return true;
 }
 
@@ -722,6 +739,7 @@ function carryOn(s: RoomState, api: Api): boolean {
   if (d.song) {
     d.song = { ...d.song, at: d.song.at + held };
     api.timer("song", d.song.at + wholeMs(s));
+    cutIn(s, api);
   } else if (d.up && !d.drop) api.timer("req", api.now + (s.juke ? DECK.jukeGapMs : DECK.reqWaitMs));
   return true;
 }
@@ -1650,6 +1668,10 @@ export const dj: GameDef<RoomState> = {
         if (s.phase !== "wait") return false;
         // (a night of the host's songs needs some)
         s.source = g.source === "lyria" ? "lyria" : g.source === "local" && s.crate.length ? "local" : "fake";
+        // (the one that plays from now on, before it has given any bars: a screen opened after it stays quiet)
+        s.deck.gridFrom = sid;
+        s.deck.speakerAt = api.now;
+        s.deck.goneAt = 0;
         begin(s, api);
         return true;
       }
@@ -1826,6 +1848,7 @@ export const dj: GameDef<RoomState> = {
         // (nothing on: the room has waited enough)
         if (d.up.lost && d.up.yt && s.juke && !d.song && !d.paused && playing(s.phase)) autoDrop(s, api, "req", DECK.ctlBeats);
         else if (s.juke) api.timer("req", api.now + DECK.jukeWaitMs);
+        cutIn(s, api);
         return true;
       }
       case "photo": {
@@ -2039,6 +2062,8 @@ export const dj: GameDef<RoomState> = {
     if (key === "song") {
       // (nobody's there to say it ended, and nobody heard it: the night waits for its TV)
       if (s.deck.goneAt) stand(s, s.deck.goneAt, api);
+      // (its video still waits for the TV's tap: nobody has heard any of it)
+      else if (s.deck.tap && s.deck.song && !s.deck.song.len) api.timer("song", api.now + 60_000);
       else songOver(s, api);
       return;
     }
@@ -2143,6 +2168,8 @@ export const dj: GameDef<RoomState> = {
       first: { list: s.first.list, done: s.first.done, on: s.first.on, ...(s.first.here ? { off: tableClock(s, api) ?? undefined } : {}) },
       plan: s.plan,
       relay: s.relay && relayView(s.relay, pid, api.online(pid)),
+      // (its line is still open, whether or not it has said anything lately)
+      ...(playing(s.phase) && !api.has(pid) && s.deck.gridFrom && s.deck.gridFrom !== pid && !s.deck.goneAt ? { other: true } : {}),
     };
   },
 

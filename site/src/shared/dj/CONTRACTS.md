@@ -102,9 +102,8 @@ wait ──speaker: live──▶ warm ──15 min──▶ build ──15 min�
   doesn't count for Chinese): only shown. **An iPhone or iPad never speaks it, only shows it**
   (`voiceSafe`; Steve on Nov 14: the shared phone's music stopped by itself and a tap didn't bring
   it back): there the page's voice stops the page's other sound (WebKit bug 218815) and the sound
-  can stay stopped whatever the page does (bug 273511). The start tap lets the page talk later
-  (`primeVoice`, nowhere else: not in a tap that wakes the sound, not on the shared phone's start,
-  which is no tap); the host turns it off from their phone (`voice`).
+  can stay stopped whatever the page does (bug 273511). The first tap on the page lets it talk later
+  (`primeVoice`, where a voice is safe); the host turns it off from their phone (`voice`).
 - **今晚回顾, the night's recap** (the plan's C8): the deck keeps what went on the air and when
   (`aired`: a style, the host's songs `mine`, or `off` when a set ends) and the songs asked for that
   played (`heard`, the latest 30; a typed name shows only to its player and the host, as in the
@@ -223,7 +222,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `plan` `{ songs, name?, say? }` | anyone, and the shared phone | DJ 配歌 (below): the DJ's list for tonight, `[video id, title, singer]` each (12 at most, checked and word-filtered as a song found on YouTube is; none twice, none heard tonight or waiting), `name` in both languages, and `say`, the DJ's line for it. In place of the one before, whose songs waiting go. One a second a phone; an `fx` `plan`. |
 | `unplan` `{ yt? }` | whoever had it picked, the host | One song off the list, or all of it (its songs waiting go too). |
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
-| `still` | a big screen | Since Dec 23: the night's on and this screen plays nothing: its page was opened again (a browser plays no sound till it's pressed), or it takes the place of a TV that went. Taken from the screen that played (the same browser's id) at once, from another only once that one's line has been closed `DECK.goneMs` (8 s); never while one plays. `deck.still`: the music holds where it stopped (`paused`, from the moment the TV's line closed), nothing comes up, the phones' player rests and says to press 接着放. Over with `play` from that screen, or its `grid` (an older page). |
+| `still` | a big screen | Since Dec 23: the night's on and this screen plays nothing: its page was opened again (a browser plays no sound till it's pressed), or it takes the place of a TV that went. Taken from the screen that played (the same browser's id) at once, from another only once that one's line has been closed `DECK.goneMs` (8 s); never while one plays. `deck.still`: the music holds where it stopped (`paused`, from the moment the TV's line closed), nothing comes up, the phones' player rests and says to press 接着放. Over with `play` from that screen, or its `grid` (an older page). Since Dec 25 a page opened again says both by itself, a moment apart ("The night opens by itself", below); only one that can't start waits. |
 | `voice` `{ on }` | anyone (since Dec 24) | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
 | `dancer` `{ on }` | anyone (Dec 24: beside 视频铺满电视 in everybody's player; till then the host) | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
 | `shuffle` `{ on }` | anyone (Dec 24, Steve: "为什么只有我能看到shuffle 和设置，应该所有人都能看到"; till then the host), or the speaker | The 歌单 in a random order (随机) or first come, first played (按顺序, the default): `shuffle` in the view. Another set keeps it. |
@@ -740,7 +739,7 @@ soon as one is asked for.
   again 0.7 s after the bar. The player stays in its corner once the song is heard (or the room
   says it plays), over the whole TV while `full` is on; the drop's celebration goes up top, with no
   style named.
-- **What a browser allows:** Chrome lets it start with sound after the speaker's start tap. Safari,
+- **What a browser allows:** Chrome lets it start with sound once the page has had a tap or a key (`Tube.again`). Safari,
   and every browser on an iPhone or iPad, wants one tap on the video itself first (`tapFirst`):
   ready in its corner, the note asks for it (it plays a moment, then is held at its start again);
   after one tap the same player starts every song by itself all night. A song that won't start by
@@ -843,7 +842,7 @@ mirrored to the TV, is the speaker. On a phone, the game's card offers it first 
 公用手机（投屏电视）; on a computer, 这台电脑当音箱). Its one tap wakes the sound (`lib/primeAudio.ts`: an
 iPhone lets a page make sound only inside a tap; the speaker takes that context), asks for full
 screen and sideways where a page may (Android; an iPhone can't be turned by a page) and opens the
-booth, which starts the music with no other tap (点歌模式: nobody needs to be at the table). The booth opened at its own address still asks for its tap (开始派对). On any speaker, a 点歌
+booth, which starts the music with no other tap (点歌模式: nobody needs to be at the table). (The booth opened at its own address starts by itself too, since Dec 25: below.) On any speaker, a 点歌
 button at the right edge, in the page's own pixels (`SharedPhone.tsx`), opens a sheet with the phones'
 own player, song box and playlist (`SharedSongs.tsx`, `phone/Player.tsx`, `phone/DeckPad.tsx`), and
 under it (Steve on Nov 14: "点歌按钮的下面也设置一个音效按钮") an 音效 button opening the phones' sound
@@ -1204,6 +1203,29 @@ owner keeps it off other sites (`site`). The booth doesn't get round that. It ha
 - **In the room.** 暂停 and ±30 s do nothing (nothing of it is here); 切歌 and 上一曲 work. `deck.tap` while it waits for its
   tap, which the phones pass on; after it they say where it plays, and not that the TV is gone.
 - `scripts/dj_out_check.py` goes through all of it.
+
+## The night opens by itself (Dec 25)
+
+Steve at his party, of the page a TV opened on (the record, its code, 开始派对): "不需要这个页面，直接开始进行".
+
+* `TvDj.tsx` starts the booth as its page opens, in the middle of a night too: `live` (or `still`, then `play`), no press.
+  Not a page the browser gets ready out of sight, till it's looked at.
+* **The DJ opens with a song** (`party/dj/autonext.ts`): one of our own party songs, its video known, on at once
+  (`straight`). The first song somebody asks for takes its place at once (`cutIn`): 点一首，马上放. Nobody having
+  heard any of the DJ's, it isn't on the night's list. From then on the DJ's picks wait their turn as before, and a list
+  someone had the DJ pick is somebody's. 自动续歌 off: no opening song, the record with the code instead.
+* **One tap where a browser insists**, and one thing asked for at a time. An iPhone, an iPad and Safari play a video with
+  sound only once it's been tapped: the video waits with 点一下视频，开始放歌 on it. Any other browser: a tap or a key
+  anywhere. With no video on its way, 点一下屏幕，打开声音. While it waits the song's time doesn't run out (`tap`, no
+  `len`), and the phones say so. The site's own word about full screen comes after.
+* **One screen plays.** The one that says `live` is the speaker from then on (`gridFrom`), before it has given any bars.
+  `view.other` tells a big screen that another one's line is open and it's the speaker: a page opened then doesn't start,
+  it says where the music is, with a button. So does a tab opened at a table of its own while another tab of the browser
+  plays (`party/dj/alone.ts` asks it). The same table in two tabs is the newer one's: the room lets go of the older.
+  A second screen doesn't start by itself when the first goes: it holds the music (`still`) and has 接着放.
+* Lyria (the owner's private test) starts once this page's sound has run, not before.
+* Tried by `scripts/dj_rough_check.py` (opened again, a second screen, the first one gone), `dj_party_check.py` and
+  `tests/engine.test.ts` ("straight into the party").
 
 ## 禁词接歌 · Don't Sing It (Dec 24)
 
