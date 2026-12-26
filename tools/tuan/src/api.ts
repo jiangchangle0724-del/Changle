@@ -1023,6 +1023,19 @@ export interface GrowthPage {
   now: number;
 }
 
+/** 站长's 增长 (T184; GET /tuan/api/owner/coming): the pages for merchants (开店, 台球厅) in thirty days, by phones and computers, and where they came from (the most first). */
+export interface NewcomersPage {
+  days: number;
+  seen: number;
+  /** pasted a list to see a shop made of it */
+  tried: number;
+  /** tapped 免费开店 */
+  opened: number;
+  /** asked for a shop */
+  applied: number;
+  sources: { source: Source; seen: number; tried: number; opened: number }[];
+}
+
 /** 记一单 (T146, src/engine/write.ts): the lists a shop's own people may write an order into, its own goods first. Their codes stay with those who run the shop. */
 export interface WritePage {
   books: OfferBook[];
