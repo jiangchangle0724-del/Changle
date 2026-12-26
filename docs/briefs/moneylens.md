@@ -38,7 +38,7 @@
 - 状态：`docs/status/moneylens.md`（十行以内，每次收尾更新）
 - Codex 的任务卡：`docs/codex-tasks/moneylens/`（C1：另一家的模型给保险库的加密出第二意见，#692 合并，报告在 `docs/moneylens/reviews/vault-second-opinion.md`；C2：按 C1 的发现改一处，Codex 写、Claude 逐行审，#727 合并；C3：存和同步这一层的第二意见，#736，结论是要改，七条发现，都改了；C4：第二轮，看改得对不对，顺带审浏览器缓存，2026-11-25 发出，分支 `codex/moneylens-c4-sync-second-round`，PR 开到 `claude/moneylens-vault-records` 上）
 
-主站那一页（changle.ca/tools/finance，`site/src/tools/FinanceIntro.tsx`，样式在 `site/src/styles/tools.css` 的 `.finance-…`）：说现在能做什么、账怎么保管、什么时候能用，中间一张演示首页的图。图是 `site/src/tools/finance-home-zh.webp` 和 `-en.webp`：`money.changle.ca/demo` 在 390px 宽、两倍像素下从问候那一行截 620px 高，藏掉顶栏、演示提示和底栏；首页大改以后重新截一次。这一页自己不许加载或运行任何东西（`site/tests/finance.test.ts` 逐个名字、标签、属性地管着，图由样式表画），故意改了它就把那几张清单一起改。
+主站那一页（changle.ca/tools/finance，`site/src/tools/FinanceIntro.tsx`，样式在 `site/src/styles/tools.css` 的 `.finance-…`）：说现在能做什么、账怎么保管、什么时候能用，中间一张演示首页的图。图都是 `site/src/tools/` 里的 webp：最上面那朵花 `finance-flower.webp`（应用自己的 `flower3d.ts` 画的，透明底）；首页 `finance-home-zh.webp` 和 `-en.webp`（`money.changle.ca/demo` 在 390px 宽、两倍像素下从问候那一行截 620px 高，藏掉顶栏、演示提示和底栏，时钟定在 12 月 26 日中午）；`finance-year-zh.webp` 和 `-en.webp` 是「你的 2026」最后那张图。首页大改以后重新截一次。这一页自己不许加载或运行任何东西（`site/tests/finance.test.ts` 逐个名字、标签、属性地管着，图由样式表画），故意改了它就把那几张清单一起改。
 
 共用文件里加了自己那一行：
 
@@ -142,6 +142,7 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
+- 2026-12-26 **介绍页跟上第二十三批（#PRNUM）**：changle.ca/tools/finance 最上面是那朵花和「花掉的钱，开成一朵花」，中间是现在的首页，多了一段「一年，合成一朵」和它最后那张图。图还是样式表画的，页面自己什么都不加载（`site/tests/finance.test.ts` 照旧管着）。
 - 2026-12-24 18:30Z **介绍页跟上（#2456）**：changle.ca/tools/finance 写上 Excel、支付宝和微信的截图、现金和外币；页上那张首页的图换成现在的（`site/src/tools/finance-home-*.webp`，演示页、时钟定在 12 月 9 日中午，截 390×620 的两倍图）。
 - 2026-12-24 20:30Z **第二十二批（#2454）：支付宝、微信自己导出的账单文件，压缩包直接选；Excel 账单也能读**（Claude 自己做；接第二十、二十一批）。
   - **为什么**：截图适合最近几笔；要一次补几个月，两个应用会把文件发到邮箱（「用于个人对账」），是个带密码的压缩包，手机上往往打不开。现在在导入页直接选那个 .zip，输入它们给的密码就读。导入页有一段「怎么导出支付宝、微信账单」。
