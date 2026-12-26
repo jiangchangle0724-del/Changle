@@ -17,6 +17,7 @@ import { seatArt, warm } from "../../games/rogueArt";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { amongThem, FeastPill, useFeast } from "../../games/TruthFest";
+import { worldSays } from "../../games/TruthFrom";
 import { TruthFinale } from "../../games/TruthFinale";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
@@ -331,7 +332,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
      a whisper is nobody else's business */
   const shot = useShot();
   const picture: Kept | null =
-    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom, feast: v.season } : null;
+    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom, feast: v.season, world: v.from } : null;
   const lying = useRef<{ card: Kept | null; id: string; was: TruthTally | undefined } | null>(null);
   if (v.phase === "card" && v.chosen && (picture || secret)) lying.current = { card: picture, id: v.chosen, was: v.tally?.[v.chosen] };
   useEffect(() => {
@@ -588,7 +589,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     asked ? (
       <WhisperNames people={people} lang={lang} ask={zh ? "你说的是谁？" : "Who did you name?"} onPick={(who) => g("name", { who })} />
     ) : (
-      <WhisperRead text={tr(v.prompt)} says={zh ? "一个关于在座的人的问题，只有你看得到" : "A question about the people here. Only you will see it."} lang={lang} onRead={() => setSeen(true)} />
+      <WhisperRead text={tr(v.prompt)} says={zh ? "一个关于在座的人的问题，只有你看得到" : "A question about the people here. Only you will see it."} lang={lang} onRead={() => setSeen(true)} world={v.from} />
     )
   ) : (
     <div className="td-hush">
@@ -656,7 +657,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
           !board && (
             <TruthSetup
               away={v.phase !== "spin" || table.spinning}
-              says={[zh ? `${seats.length} 个人` : `${seats.length} people`, amongThem(feast, lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
+              says={[zh ? `${seats.length} 个人` : `${seats.length} people`, amongThem(feast, lang) ?? worldSays(lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : feast ? worldSays(lang) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
             >
               <div className="set-list">
                 {v.slips && <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={zh ? "没人知道是谁写的，加的先抽到" : "Nobody knows who wrote them. They come up first"} count={waiting} onOpen={() => setOwnOpen(true)} />}
@@ -677,6 +678,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
             guests={ring.map((p, i) => ({ id: p.id, name: p.name, color: p.color, me: p.me, face: <Sits seat={seats[i]} host={host} /> }))}
             picked={v.picked ?? {}}
             tally={v.tally ?? {}}
+            been={v.been}
             heat={v.heat}
             dry={custom}
             lang={lang}
@@ -722,6 +724,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 onSwipe={secret || !chosenMe ? undefined : (dir) => (dir > 0 ? done() : pass())}
                 waits
                 feast={v.season}
+                world={!secret || coin === "open" ? v.from : undefined}
                 corner={
                   <span className="td-corner">
                     {chosenMe && v.swapLeft && !v.named && !asked && (

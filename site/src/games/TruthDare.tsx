@@ -12,6 +12,7 @@ import { useBackCloses } from "../router";
 import { heldCounts } from "../split/held";
 import { heatFor, limitsOf, promptText, SAY_NO, saysNo, type Heat, type Limit } from "../data/truthDare";
 import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
+import { fromOf } from "../data/truthWorld";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
 import { GameShell, usePenalty } from "./GameShell";
@@ -29,6 +30,7 @@ import { useTruthAi, type AiCard } from "./truthAi";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "./TruthCard";
 import { Dumpling, type Face } from "./TruthDumpling";
 import { amongThem, FeastPill, tonight, useFeast } from "./TruthFest";
+import { worldSays } from "./TruthFrom";
 import { TruthFinale } from "./TruthFinale";
 import { readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
@@ -86,12 +88,14 @@ type Kept = {
   /** cards still to come by kind and heat ("truth1"…), as places in their kind's list, dealt from the end */
   piles?: Record<string, number[]>;
   /** ...and how many cards there were when they were shuffled (truthFestive.ts: grown) */
-  sizes?: Record<Kind, number>;
+  sizes?: ReturnType<typeof deckSizes>;
   /** 悄悄话: read and covered, whom they named, how the coin landed */
   asked?: boolean;
   named?: string | null;
   coin?: "open" | "hidden" | null;
   tally?: Record<string, TruthTally>;
+  /** the countries its cards have come from so far, by flag */
+  been?: string[];
 };
 
 /** A fresh pile of a kind and heat, the feast's own among them (truthFestive.ts): the cards this phone hasn't dealt in earlier games come first. */
@@ -162,6 +166,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const aiCard = prompt && "kind" in prompt ? prompt : null;
   /** the card on the table is one of a feast's: which */
   const feastCard = phase === "card" && prompt && "season" in prompt ? prompt.season : undefined;
+  const custom = usePenaltyText().isCustom;
+  /** ...or comes from another country: from where (TruthFrom.tsx) */
+  const world = phase === "card" && prompt && "from" in prompt ? fromOf(prompt, custom) : undefined;
   const [own, setOwn] = useState<OwnCard | null>(saved?.own ?? null);
   const [rand, setRand] = useState(saved?.rand ?? false);
   const [picked, setPicked] = useState<Record<string, number>>(saved?.picked ?? {});
@@ -187,6 +194,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const [coin, setCoin] = useState<"open" | "hidden" | null>(saved?.coin ?? null);
   const [flipping, setFlipping] = useState(false);
   const [tally, setTally] = useState<Record<string, TruthTally>>(saved?.tally ?? {});
+  const [been, setBeen] = useState<string[]>(saved?.been ?? []);
   const [nudged, setNudged] = useState(0);
   /** the bottle's landings this sitting: each pops the cork and lights the room */
   const [pop, setPop] = useState(0);
@@ -209,7 +217,6 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const penalty = usePenalty();
   /** whoever is paying: on the stamp they're the ones drinking */
   const [payer, setPayer] = useState<string | null>(null);
-  const custom = usePenaltyText().isCustom;
   // the phone lies on the table through a whole evening of this: it mustn't go dark between spins
   useWakeLock(true);
   // (a card held a while and let go is taken: some phones say nothing of a long press)
@@ -222,7 +229,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   // Keep the same player's turn on reload, without writing an AI card to the phone.
   useKeepProgress<Kept>({
     heat, phase: aiCard ? "choose" : phase, kind, prompt: aiCard ? null : prompt, chosen: phase === "spin" ? null : players.findIndex((p) => p.id === last), own, rand,
-    picked, head, last, swapped, ownLeft, piles: piles.current, sizes: deckSizes(), asked, named, coin, tally,
+    picked, head, last, swapped, ownLeft, piles: piles.current, sizes: deckSizes(), asked, named, coin, tally, been,
   }, played);
 
   const count = (id: string | undefined, key: keyof TruthTally) => {
@@ -523,6 +530,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     setPicked({});
     setHead(Object.fromEntries(players.map((p) => [p.id, 0])));
     setTally({});
+    setBeen([]);
     setSwapped([]);
     setWarm(0);
     setCheer(null);
@@ -533,13 +541,14 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   /** the card as a picture, now or once its round is over (TruthShot.tsx); a whisper is nobody else's business */
   const shot = useShot();
   const cardNow = (how?: "done" | "paid"): ShotCard | null =>
-    kind === "secret" || !words || !who ? null : { kind, heat, words, color: colorOf(who.id), wear: wearOf(who.id), name: who.name, how, dry: family || custom, feast: feastCard };
+    kind === "secret" || !words || !who ? null : { kind, heat, words, color: colorOf(who.id), wear: wearOf(who.id), name: who.name, how, dry: family || custom, feast: feastCard, world };
 
   /** how the one who was up feels about it, back in their seat */
   const mood = useRef<Face>("phew");
   const nextRound = (face: Face = "phew", how?: "done" | "paid") => {
     mood.current = face;
     shot.over(how ? cardNow(how) : null);
+    if (world && readOut) setBeen((b) => (b.includes(world.flag) ? b : [...b, world.flag]));
     setPhase("spin");
     setUp(false);
     setPrompt(null);
@@ -576,6 +585,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const words = own ? { zh: own.text, en: own.text } : prompt ? promptText(prompt, custom) : null;
   // a dare that names a time ("对视 20 秒") gets a countdown on the card
   const seconds = words && kind !== "secret" ? durationOf(words) : null;
+  /** the card is there for everyone to read: a whisper only once the coin has opened it */
+  const readOut = kind !== "secret" || (coin === "open" && !flipping);
   const namedAt = named ? players.findIndex((p) => p.id === named) : -1;
   const namedName = players[namedAt]?.name ?? "";
   /** tails: whoever was named may take the penalty to see it (not someone who named themselves: they've read it) */
@@ -792,7 +803,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         ) : board ? null : (
           <TruthSetup
             away={phase !== "spin" || over || table.spinning}
-            says={[family && heatName(1, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
+            says={[family && heatName(1, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang) ?? worldSays(lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : feast ? worldSays(lang) : zh ? "能自己加题" : "add cards"]}
           >
             <div className="set-list">
               <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Add people, remove people, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
@@ -807,6 +818,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             guests={players.map((p) => ({ id: p.id, name: p.name, color: colorOf(p.id), face: <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} face="idle" /> }))}
             picked={picked}
             tally={tally}
+            been={been}
             heat={heat}
             dry={family || custom}
             lang={lang}
@@ -854,6 +866,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 no={zh ? "认罚" : "Penalty"}
                 onSwipe={kind === "secret" ? undefined : (dir) => (dir > 0 ? done() : pass())}
                 feast={feastCard}
+                world={readOut ? world : undefined}
                 corner={
                   <span className="td-corner">
                     {aiCard && (
@@ -903,7 +916,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                       }}
                     />
                   ) : (
-                    <WhisperRead text={tr(words)} says={zh ? `把手机给 ${who.name}，只让 TA 看` : `Give the phone to ${who.name}. Only they can look.`} lang={lang} onRead={() => setSeen(true)} />
+                    <WhisperRead text={tr(words)} says={zh ? `把手机给 ${who.name}，只让 TA 看` : `Give the phone to ${who.name}. Only they can look.`} lang={lang} onRead={() => setSeen(true)} world={world} />
                   )
                 ) : undefined}
               </TruthCard>

@@ -16,17 +16,15 @@ import { fromFile, shotCam, type ShotCam } from "./cam";
 import { mark, mover, type Move } from "./judge";
 import { sharePoster, type Poster } from "./poster";
 import { poseSay, PRIVATE, SAFE, squadGel, squadName } from "./say";
+import { shapeOf } from "./shape";
 import { chase, nudgeSound } from "./sound";
 import "../spill/spill.css";
 import "./shot.css";
 
 export type Named = (pid: string | null) => string;
-const LEGS = { ll: [-8, -3], rl: [8, 3] } as const;
 export function Stick({ pose, className = "" }: { pose: number; className?: string }) {
-  const p = SHOT_POSES[pose];
-  if (!p) return null;
-  const { la, ra, ll = LEGS.ll, rl = LEGS.rl, drop, lean, reach } = p;
-  return <ShapePic className={className} shape={{ la: [...la], ra: [...ra], ll: [...ll], rl: [...rl], drop, lean, reach }} />;
+  const shape = shapeOf(pose);
+  return shape && <ShapePic className={className} shape={shape} />;
 }
 
 /** The squad in their line, as the picture should show them. `marks`: how one picture went. */
@@ -99,17 +97,11 @@ export function Arrange({ line, name, zh, gel, onPose, onMove, onRandom }: { lin
   );
 }
 
-export function Safety({ zh }: { zh: boolean }) {
-  return (
-    <ul className="sh-safe">
-      {SAFE[zh ? "zh" : "en"].map((s) => (
-        <li key={s}>
-          <TriangleAlert size={16} aria-hidden="true" /> {s}
-        </li>
-      ))}
-    </ul>
-  );
-}
+export const Safety = ({ zh }: { zh: boolean }) => (
+  <p className="sh-safe">
+    <TriangleAlert size={18} aria-hidden="true" /> {SAFE[zh ? "zh" : "en"]}
+  </p>
+);
 export const Private = ({ zh }: { zh: boolean }) => (
   <p className="sh-private">
     <ShieldCheck size={16} aria-hidden="true" /> {PRIVATE[zh ? "zh" : "en"]}
@@ -143,6 +135,7 @@ export function useShotCam(): ShotCam {
   return cam;
 }
 
+const GO_MS = 2400;
 /**
  * Twenty seconds on the whole screen, held up by one of the others with the squad looking at it. It takes its three
  * when it likes. Without a camera it only says 咔嚓: everybody holds it, and people judge.
@@ -228,6 +221,12 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
     }
     setWord(way);
   }, [way]);
+  // (the first picture is never in the first two seconds: time to say what to do)
+  const [go, setGo] = useState(true);
+  useEffect(() => {
+    const id = window.setTimeout(() => setGo(false), GO_MS);
+    return () => window.clearTimeout(id);
+  }, []);
   return createPortal(
     <div className="sh-shoot" ref={box} data-live={live || undefined} style={{ ["--sh" as string]: gel }}>
       <div className="sh-top">
@@ -245,9 +244,9 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
           {zh ? "听到咔嚓就定住，大家看谁对" : "Freeze at the click. Everybody judges"}
         </p>
       )}
-      {word && (
+      {(word || go) && (
         <p className="sh-word" role="status">
-          {word === "fast" ? (zh ? "太快了，慢一点" : "Too fast. Slow down") : still ? (zh ? "镜头转起来" : "Turn the camera") : zh ? "走起来，别站着" : "Keep moving!"}
+          {word === "fast" ? (zh ? "太快了，慢一点" : "Too fast. Slow down") : word ? (still ? (zh ? "镜头转起来" : "Turn the camera") : zh ? "走起来，别站着" : "Keep moving!") : still ? (zh ? "动作别散！" : "Hold that pose!") : zh ? "追！动作别散" : "Go! Hold that pose"}
         </p>
       )}
       <ol className="sh-count" aria-label={zh ? `拍了 ${taken} 张` : `${taken} taken`}>
@@ -278,20 +277,30 @@ const EMPTY = (line: readonly Spot[]): Pic => line.map(() => ({ seen: true, ok: 
 export function useJudged(pics: (HTMLCanvasElement | null)[] | null, line: readonly Spot[]) {
   const [marks, setMarks] = useState<Pic[]>([]);
   const [busy, setBusy] = useState(false);
+  // what has been looked at: a photo of somebody's own that is put in later is looked at by itself, and what people
+  // have already said about the others stands
+  const done = useRef<(HTMLCanvasElement | null | undefined)[]>([]);
   useEffect(() => {
-    if (!pics) return;
+    if (!pics) {
+      done.current = [];
+      return;
+    }
     let on = true;
-    setMarks(pics.map(() => EMPTY(line)));
-    if (!pics.some(Boolean)) return;
-    setBusy(true);
+    const fresh = pics.map((p, i) => done.current[i] !== p);
+    done.current = pics.map((p, i) => (p && fresh[i] ? undefined : p));
+    setMarks((was) => pics.map((_, i) => (fresh[i] || !was[i] ? EMPTY(line) : was[i])));
+    const todo = pics.flatMap((p, i) => (p && fresh[i] ? [{ p, i }] : []));
+    setBusy(todo.length > 0);
     void (async () => {
-      for (const [i, p] of pics.entries()) {
-        if (!p) continue;
+      for (const { p, i } of todo) {
         try {
           // (no network, an old phone: people judge)
           const m = mark(await Promise.race([bodiesIn(p), new Promise<never>((_, no) => window.setTimeout(() => no(new Error("slow")), 20_000))]), line);
-          if (on) setMarks((x) => x.map((y, k) => (k === i ? m : y)));
+          if (!on) return;
+          done.current[i] = p;
+          setMarks((x) => x.map((y, k) => (k === i ? m : y)));
         } catch {
+          if (on) for (const t of todo) done.current[t.i] = t.p;
           break;
         }
       }

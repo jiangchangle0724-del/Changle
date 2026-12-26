@@ -68,7 +68,7 @@ import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlat
 import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
-import { cardAt, FESTIVE } from "../src/data/truthFestive";
+import { cardAt, FESTIVE, WORLD } from "../src/data/truthFestive";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
@@ -949,16 +949,18 @@ test("truth: each heat deals only its own cards", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "truth" });
   const decks = () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks;
-  const heats = (deck: number[], list: { heat: number }[]) => [...new Set(deck.map((i) => list[i].heat))].join();
-  const count = (list: { heat: number }[], heat: number) => list.filter((p) => p.heat === heat).length;
-  ok(heats(decks().truth1, TRUTHS) === "1" && heats(decks().dare1, DARES) === "1", "mild: only mild cards");
-  ok(decks().truth1.length === count(TRUTHS, 1) && decks().dare1.length === count(DARES, 1), "mild: every mild card");
+  const heats = (heat: number) => [...new Set((["truth", "dare"] as const).flatMap((k) => decks()[`${k}${heat}`].map((i) => cardAt(k, i)!.heat)))].join();
+  const count = (list: readonly { heat: number }[], heat: number) => list.filter((p) => p.heat === heat).length;
+  /** all there are of a heat: the deck's own and those from around the world */
+  const every = (heat: number) => decks()[`truth${heat}`].length === count(TRUTHS, heat) + count(WORLD.truth, heat) && decks()[`dare${heat}`].length === count(DARES, heat) + count(WORLD.dare, heat);
+  ok(heats(1) === "1", "mild: only mild cards");
+  ok(every(1), "mild: every mild card");
   t.g("p0", "heat", { heat: 2 });
-  ok(heats(decks().truth2, TRUTHS) === "2" && heats(decks().dare2, DARES) === "2", "spicy: only spicy cards");
-  ok(decks().truth2.length === count(TRUTHS, 2) && decks().dare2.length === count(DARES, 2), "spicy: every spicy card");
+  ok(heats(2) === "2", "spicy: only spicy cards");
+  ok(every(2), "spicy: every spicy card");
   t.g("p0", "heat", { heat: 3 });
-  ok(heats(decks().truth3, TRUTHS) === "3" && heats(decks().dare3, DARES) === "3", "特辣: only extreme cards");
-  ok(decks().truth3.length === count(TRUTHS, 3) && decks().dare3.length === count(DARES, 3), "特辣: every extreme card");
+  ok(heats(3) === "3", "特辣: only extreme cards");
+  ok(every(3), "特辣: every extreme card");
   const pile = decks().truth3;
   t.g("p0", "heat", { heat: 2 });
   t.g("p0", "heat", { heat: 3 });
@@ -970,7 +972,7 @@ test("truth: each heat deals only its own cards", () => {
     ok(count(list, 1) >= least && count(list, 2) >= least && count(list, 3) >= hottest, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy, ${count(list, 3)} extreme`);
   }
   // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
-  for (const p of [...DARES, ...FESTIVE.dare].filter((d) => d.heat === 3)) {
+  for (const p of [...DARES, ...FESTIVE.dare, ...WORLD.dare].filter((d) => d.heat === 3)) {
     if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|亲热|飞吻|吻戏|想亲 TA|最想亲的人/g, ""))) {
       ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
       ok(/左边|右边|左右|对面|旁边|在座|大家(?:悄悄|投票|.*说的人)|愿意被亲|鞋的主人|碰到谁|最上面的两颗扣子/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
@@ -978,14 +980,14 @@ test("truth: each heat deals only its own cards", () => {
     }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
-  ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat()].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
+  ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat(), ...Object.values(WORLD).flat()].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
   // a willing partner can always back out without paying for it: only the one who drew the card is penalized
-  ok(![...DARES, ...FESTIVE.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚|TA 认罚|都认罚/.test(p.zh)), "no extreme dare penalizes the partner");
+  ok(![...DARES, ...FESTIVE.dare, ...WORLD.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚|TA 认罚|都认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
-  const whispers = [...SECRETS, ...FESTIVE.secret];
+  const whispers = [...SECRETS, ...FESTIVE.secret, ...WORLD.secret];
   ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
   ok(!whispers.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
-  ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth, ...WORLD.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
   ({ seed, clock } = was);
 });
 
@@ -1042,9 +1044,10 @@ test("truth: a table that was going when cards went up gets them too", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "truth" });
   t.g("p0", "heat", { heat: 3 });
-  type S = { decks: Record<string, number[]>; sizes?: Record<string, number> };
+  type S = { decks: Record<string, number[]>; sizes?: Record<string, unknown> };
   const s = () => t.eng.d.game!.s as S;
   const all = s().decks.dare3;
+  const world = { truth: WORLD.truth.length, dare: WORLD.dare.length, secret: WORLD.secret.length };
   // as it was before the last hundred: half of the old ones dealt already
   const old = all.filter((i) => i < DARES.length - 100);
   const left = old.slice(0, old.length >> 1);
@@ -1053,14 +1056,19 @@ test("truth: a table that was going when cards went up gets them too", () => {
     s().sizes = sizes;
     t.view("p1");
   };
-  put({ truth: TRUTHS.length, dare: DARES.length - 100, secret: SECRETS.length });
+  // (those from around the world were there already, and have all been dealt)
+  put({ truth: TRUTHS.length, dare: DARES.length - 100, secret: SECRETS.length, world });
   const more = s().decks.dare3;
-  ok(more.length === left.length + all.length - old.length && new Set(more).size === more.length && left.every((i) => more.includes(i)), `what was left of the pile and the ${all.length - old.length} new ones (${more.length})`);
+  const fresh = all.filter((i) => i >= DARES.length - 100 && i < 2000).length;
+  ok(more.length === left.length + fresh && new Set(more).size === more.length && left.every((i) => more.includes(i)), `what was left of the pile and the ${fresh} new ones (${more.length})`);
   ok(more.every((i) => left.includes(i) || i >= DARES.length - 100), "and nothing that has been dealt already");
   t.view("p2");
   ok(s().decks.dare3 === more, "once");
+  // before 2026-12-26 there were none from around the world: they are new too
+  put({ truth: TRUTHS.length, dare: DARES.length, secret: SECRETS.length });
+  ok(s().decks.dare3.length === left.length + all.filter((i) => i >= 2000).length && s().decks.dare3.some((i) => i >= 2000), "a table from before there were cards from around the world gets those");
   put(undefined);
-  ok(Math.abs(s().decks.dare3.length - more.length) <= 1 + old.length - left.length && s().decks.dare3.some((i) => i >= DARES.length - 100), "a table from before they were counted too");
+  ok(s().decks.dare3.length > more.length && s().decks.dare3.some((i) => i >= DARES.length - 100 && i < 1000), "a table from before they were counted too");
   ({ seed, clock } = was);
 });
 
@@ -1106,6 +1114,58 @@ test("truth: on Christmas its own cards are dealt too, and not a day longer", ()
   clock = Date.parse("2026-11-15T20:00:00-07:00");
   t.g("p0", "heat", { heat: 3 });
   ok(Array.from({ length: 4 }, () => round("truth").seen).every((v) => v.season === undefined), "an ordinary night has none");
+  ({ seed, clock } = was);
+});
+
+test("truth: cards from around the world say where from, and the table hears at the end where it has been", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  clock = Date.parse("2026-11-20T20:00:00-07:00");
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  t.g("p0", "seats", { order: ["p0", "p1", "p2"] });
+  let up = 0;
+  const flags = new Set<string>();
+  const turn = (kind: "truth" | "dare" | "secret") => {
+    const to = (up + 1) % 3;
+    t.act(`p${up}`, { a: "spin", scope: "truth", index: to, delta: 720 + ((to - up + 3) % 3) * 120, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind });
+    up = to;
+    return { mine: t.view<TV>(`p${to}`), theirs: t.view<TV>(`p${(to + 1) % 3}`) };
+  };
+  const got = Array.from({ length: 9 }, (_, i) => {
+    const { mine, theirs } = turn(i % 2 ? "dare" : "truth");
+    ok(!!mine.from === WORLD[mine.kind!].some((c) => c.zh === mine.prompt!.zh) && JSON.stringify(theirs.from) === JSON.stringify(mine.from), "everyone sees where a card comes from, when it does");
+    if (mine.from) flags.add(mine.from.flag);
+    // (whoever takes the penalty has been there too)
+    t.g(`p${up}`, i === 1 ? "pass" : "done");
+    return mine.from ? "w" : ".";
+  });
+  ok(got.filter((_, i) => i % 2 === 0).join("") === "w..w." && got.filter((_, i) => i % 2).join("") === "w..w", `one in three, truths and dares each (${got.join("")})`);
+  // a whisper: where it's from would give it away
+  let open = false;
+  for (let i = 0; i < 40 && !open; i++) {
+    const { mine, theirs } = turn("secret");
+    ok(!theirs.from && !theirs.prompt, "a whisper's country is nobody else's business");
+    if (mine.from) {
+      t.g(`p${up}`, "name", { who: `p${(up + 1) % 3}` });
+      open = t.view<TV>(`p${up}`).coin === "open";
+      const other = t.view<TV>(`p${(up + 1) % 3}`);
+      ok(open ? other.from?.flag === mine.from.flag : !other.from, open ? "until the coin opens it to everyone" : "nor when the coin keeps it");
+      if (open) flags.add(mine.from.flag);
+    } else t.g(`p${up}`, "name", { who: `p${(up + 1) % 3}` });
+    clock += FLIP_MS + 50;
+    ok(t.view<TV>("p0").been === undefined, "where they've been is for the end");
+    t.g(`p${up}`, "done");
+  }
+  ok(open, "(one came up, and opened)");
+  t.g("p0", "end");
+  const v = t.view<TV>("p2");
+  ok(v.been!.length === flags.size && v.been!.every((f) => flags.has(f)), `结算: ${flags.size} countries, each once, a whisper's only if everybody heard it (${v.been!.join()})`);
+  t.g("p0", "again");
+  t.g("p0", "end");
+  ok(t.view<TV>("p2").been!.length === 0, "再来一局 starts at home again");
   ({ seed, clock } = was);
 });
 
@@ -1322,7 +1382,7 @@ test("truth: each player's own limits, and the tally", () => {
     clock += 1200;
     t.g("p1", "pick", { kind: i % 2 ? "truth" : "dare" });
     const v = t.view<TV>("p1");
-    const list = v.kind === "truth" ? TRUTHS : DARES;
+    const list = v.kind === "truth" ? [...TRUTHS, ...WORLD.truth] : [...DARES, ...WORLD.dare];
     ok(list.find((p) => promptText(p, false).zh === v.prompt!.zh)?.heat === 1, `mild only: ${v.prompt!.zh}`);
     t.g("p1", "done");
     t.act("p1", { a: "spin", scope: "truth", index: 0, delta: 720, duration: 1 });
@@ -1336,7 +1396,7 @@ test("truth: each player's own limits, and the tally", () => {
   // 不要特辣: spicy cards at an extreme table, while everyone else gets extreme ones
   t.g("p0", "heat", { heat: 3 });
   t.g("p1", "limits", { list: ["hot"] });
-  const heatOf = (zh: string) => [...TRUTHS, ...DARES].find((p) => promptText(p, false).zh === zh)?.heat;
+  const heatOf = (zh: string) => [...TRUTHS, ...DARES, ...WORLD.truth, ...WORLD.dare].find((p) => promptText(p, false).zh === zh)?.heat;
   for (let i = 0; i < 8; i++) {
     t.act("p0", { a: "spin", scope: "truth", index: 1, delta: 720, duration: 1 });
     clock += 1200;
@@ -1362,7 +1422,7 @@ test("truth: a room from before whispers and limits plays on", () => {
   st.tDeck = old;
   st.dDeck = (st.decks as Record<string, number[]>).dare1;
   for (const k of ["decks", "named", "coin", "flipAt", "limits", "tally"]) delete st[k];
-  const next = TRUTHS[old[old.length - 1]].zh;
+  const next = cardAt("truth", old[old.length - 1])!.zh;
   t.act("p0", { a: "spin", scope: "truth", index: 1, delta: 720, duration: 1 });
   clock += 1200;
   t.g("p1", "pick", { kind: "truth" });
@@ -2888,7 +2948,8 @@ test("king: dealt again, started without someone, and the crown goes round", () 
     const o = v(kg).offer!;
     ok(o.length === 3, "always three to choose from");
     const c = o[0];
-    if (k < 20 && seen.has(c.id)) ok(false, `not again so soon: ${c.id}`);
+    // (天意's few may come back sooner: data/king.ts, `lately`)
+    if (k < 20 && !c.fate && seen.has(c.id)) ok(false, `not again so soon: ${c.id}`);
     seen.add(c.id);
     t.g(kg, "issue", { id: c.id, nums: [1, 2, 3].slice(0, c.people) });
     ok(v().called!.length === c.people && v().cmd!.nums.length === c.people, "everyone called is found");

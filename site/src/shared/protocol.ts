@@ -8,6 +8,7 @@ import type { Cat } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
+import type { From } from "../data/truthWorld";
 import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
@@ -284,6 +285,10 @@ export type TruthView = {
   own?: boolean;
   /** ...or one that only comes up on a feast (data/truthFestive.ts): which */
   season?: Season;
+  /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
+  from?: From;
+  /** 结算: the countries this game's cards came from, by flag */
+  been?: string[];
   /** the table's own cards still to come, and how many this phone wrote (never their words) */
   slips?: { truth: number; dare: number; mine: number };
   /** this phone's player still has their one free swap */

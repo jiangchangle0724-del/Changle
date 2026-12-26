@@ -1,11 +1,13 @@
 import { Coins, Eye, EyeOff, LockKeyhole, Fingerprint } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { From } from "../data/truthWorld";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
 import { TRUTH_FLIP_MS } from "../shared/protocol";
 import { CardWords } from "./TruthCard";
+import { TruthFrom } from "./TruthFrom";
 import { useFitLine } from "./TruthReveal";
 import "./TruthDare.css";
 
@@ -14,7 +16,7 @@ import "./TruthDare.css";
  * and is covered the instant it lets go, so nobody has to remember to hide the phone. A keyboard (or
  * a screen reader) turns it over and back with a press. `onRead`: they've had a look.
  */
-export function WhisperRead({ text, says, lang, onRead }: { text: string; says: string; lang: Lang; onRead: () => void }) {
+export function WhisperRead({ text, says, lang, onRead, world }: { text: string; says: string; lang: Lang; onRead: () => void; /** (from another country) */ world?: From }) {
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
   const read = useRef(onRead);
@@ -40,6 +42,7 @@ export function WhisperRead({ text, says, lang, onRead }: { text: string; says: 
     <div className="td-hush" data-open={open ? "" : undefined}>
       <div className="td-hush-room">
         <div className="td-hush-words" aria-hidden={!open}>
+          {world && <TruthFrom from={world} lang={lang} />}
           <CardWords text={text} />
         </div>
         <div className="td-hush-cover" aria-hidden={open}>

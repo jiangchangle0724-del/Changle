@@ -1584,6 +1584,24 @@
     background: none;
   }
 }
+/* (whom it means, what if they say no and a countdown, all on a short one: whom it means gives way) */
+@container td-card (max-height: 280px) {
+  .td-face:has(.td-note):has(.td-fuse) .td-whom {
+    --who: 22px;
+    min-height: 22px;
+    font-size: var(--text-sm);
+  }
+}
+/* a phone 360 wide: with flames after its kind the two buttons beside it stand closer, with three they are words */
+@container td-card (max-width: 340px) {
+  .td-face-top:has(.td-flames) .td-swap {
+    gap: 2px;
+    padding-inline: var(--space-2);
+  }
+  .td-face-top:has(.td-flames > :nth-child(3)) .td-swap svg {
+    display: none;
+  }
+}
 /* a narrow card (a small phone on its side): its kind in words, without the picture of it */
 @container td-card (max-width: 290px) {
   .td-face .kind-tag > svg {
