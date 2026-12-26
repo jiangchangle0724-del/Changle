@@ -398,6 +398,10 @@
 
 /* a small phone: the button to press comes before the bottom of the screen */
 @media (max-height: 640px) and (orientation: portrait) {
+  /* (whose hands it is in: everybody has to be there to tap) */
+  .sp-end:has(.who-picker.is-many) > .sp-stage[data-small] {
+    max-width: 118px;
+  }
   .sp-safe {
     padding: var(--space-2) var(--space-3);
     font-size: var(--text-sm);
