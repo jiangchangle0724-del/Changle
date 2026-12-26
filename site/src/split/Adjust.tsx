@@ -6,7 +6,7 @@
  * 账目, opened (OffsetSheet).
  */
 import { Check, Diff, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { sizeClass } from "../tools/money";
@@ -81,6 +81,19 @@ export function useAdjusting({ ledger, sides, me, lang, now, keyboard, onSaved }
     if (on || back.current) document.querySelector<HTMLElement>(`dialog[open] ${on ? ".split-adjust [role=radio]" : ".split-adjust-open button"}`)?.focus({ preventScroll: true });
     back.current = false;
   }, [on]);
+  // What comes of it is said over the keys, and grows as it is typed. The sheet grows upwards for it; but in one as tall as
+  // the phone already the keys go down, from under the finger on its way to the next one. So the list goes along: the
+  // keys stay as far from its foot as they were. (From its foot: an iPhone's sheet is only put back on the screen's
+  // edge a moment after it has grown, ui/screenAnchor.ts.)
+  const stood = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const keys = box.current?.querySelector(".split-keys");
+    const list = keys?.closest(".ui-sheet-body");
+    if (!keys || !list) return void (stood.current = null);
+    const over = () => list.getBoundingClientRect().bottom - keys.getBoundingClientRect().top;
+    if (stood.current !== null) list.scrollTop += stood.current - over();
+    stood.current = over();
+  });
   const stop = () => setAt(null);
   const begin = () => setAt(NOTHING);
   if (!sides || !at) return { on: false, begin, stop, body: null, ends: null };
