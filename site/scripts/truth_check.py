@@ -1255,7 +1255,7 @@ def in_toys(pg):
         cors = {"Access-Control-Allow-Origin": "*"}
         route.fulfill(path=at, headers=cors) if os.path.exists(at) else route.fulfill(status=404, body="", headers=cors)
 
-    pg.route_web_socket(re.compile(r"^wss?://[^/]*:8787/"), line)
+    pg.route_web_socket(re.compile(r"^wss?://[^/]*:87\d\d/"), line)
     pg.route(re.compile(r"/api/figure/\w+/seat"), drawn)
     return pg
 
