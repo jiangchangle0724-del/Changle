@@ -1,94 +1,12 @@
-"""圣诞歌: the carols the site's radio plays from December 17 to the 29th (src/lib/carols.ts), arranged here.
+"""圣诞歌: the carols the site's radio plays from December 17 to the 29th (src/lib/feasts.ts), arranged here.
 
-Every tune is old enough to be anybody's: the youngest is from 1857. They are written, played and mixed in the studio
-木头人蹦迪's songs were made in (../freeze_songs), with its orchestra (FluidR3, MIT) and drums; none needs Surge.
-Each has a beginning and an end (the last bar rings out), so one can follow another. `calm`: for mornings and late nights.
+Every tune is old enough to be anybody's: the youngest is from 1857. Each has a beginning and an end (the last bar rings
+out), so one can follow another. `calm`: for mornings and late nights. What they are played on: band.py.
 """
-import os, sys, types
+from band import *  # noqa: F401, F403
+from band import book, end, ring, sec, slow_bass, third, trip, waltz, waltz_bass, waltz_walk, walking
 
-FREEZE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../freeze_songs")
-sys.path.insert(0, FREEZE)
-sys.modules.setdefault("surgepy", types.ModuleType("surgepy"))  # (its synthesizer isn't played here)
-
-import numpy as np  # noqa: E402
-
-import session, studio  # noqa: E402
-from session import Session  # noqa: E402
-from studio import arp, bassline, changes, comp, later, moved, tune  # noqa: E402
-
-SONGS = {}
-
-
-def song(id, zh, en, bpm, calm=False, **k):
-    def keep(make):
-        SONGS[id] = dict(id=id, zh=zh, en=en, bpm=bpm, calm=calm, make=make, **k)
-        return make
-
-    return keep
-
-
-# ---------------------------------------------------------------- a few drums the dance songs had no use for
-
-_drum = studio.drum
-MORE = {
-    "brush": lambda: studio.d_gm(38, 40),
-    "brush_slap": lambda: studio.d_gm(39, 40),
-    "swirl": lambda: studio.d_gm(40, 40, 0.9),
-    "ride_soft": lambda: studio.lp(studio.d_gm(51, 40), 9000),
-    "foot": lambda: studio.d_gm(44, 40),
-    "bd_soft": lambda: studio.lp(studio.d_gm(36, 40), 900),
-    "timp": lambda: studio.fluid([(0.0, 0.8, 43, 1.0)], 2.0, studio.GM["timpani"]),
-    "timp_hi": lambda: studio.fluid([(0.0, 0.8, 50, 1.0)], 2.0, studio.GM["timpani"]),
-    "chime": lambda: chime(),
-}
-_kept = {}
-
-
-def drum(name):
-    if name not in MORE:
-        return _drum(name)
-    if name not in _kept:
-        x = studio.stereo(np.asarray(MORE[name](), dtype=np.float32))
-        _kept[name] = (x / np.abs(x).max()).astype(np.float32)
-    return _kept[name]
-
-
-def chime(dur=2.6, up=True):
-    """a hand along a row of little bars"""
-    t = studio._t(dur)
-    r = np.random.default_rng(5)
-    out = np.zeros((2, len(t)))
-    for i in range(30):
-        s, f = i * 0.032 + r.uniform(0, 0.008), 2300 * 2 ** ((i if up else 29 - i) / 17)
-        tt = np.maximum(0, t - s)
-        x = sum(a * np.sin(2 * np.pi * f * m * tt) for m, a in ((1, 1), (2.76, 0.35))) * np.exp(-tt / 0.5) * (t >= s)
-        out += np.stack([x * (1 - i / 40), x * (0.3 + i / 40)])
-    return out * np.minimum(1, (dur - t) / 0.4)
-
-
-studio.drum = session.drum = drum
-
-
-def end(s, notes, bars=1, hit=None):
-    """the last chord, and room for it to die away"""
-    a = s.section(bars, start=False)
-    for name, n, gain in notes:
-        s.put(name, n, a, gain)
-    for name, gain in hit or ():
-        s.hit(name, a, gain)
-    return a
-
-
-def sec(s, bars, *kits, last=None):
-    a = s.section(bars)
-    for kit in kits:
-        s.drums(kit, a, bars - (1 if last else 0))
-    if last:
-        s.drums(last, a + bars - 1, 1)
-    return a
-
-
-ring = lambda text, beats=4: [(0.0, beats, studio.midi(p), 0.85) for p in text.split("+")]  # noqa: E731
+SONGS, song = book()
 
 
 # ---------------------------------------------------------------- for a party
@@ -144,29 +62,6 @@ def wewish(s: Session):
     end(s, [("horns", ring("A4+C#5+E5+A5", 3), 0.9), ("lead", ring("A5+E6+A6", 3), 0.9), ("strings", ring("A3+E4+C#5+A5", 3), 0.9), ("bass", ring("A1+A2", 3), 1), ("choir", ring("A4+C#5+E5", 3), 0.9)], 2, [("cym_orch", -12), ("timp", -12), ("chime", -18)])
 
 
-def waltz(prog, bars, low):
-    """the second and third beats of a waltz, two of its bars to one of ours"""
-    out = []
-    for i in range(int(bars * 2)):
-        for k in (1, 2):
-            at = i * 2 + k * 2 / 3
-            _, _, _, pcs = studio.at_chord(prog, at)
-            out += [(at, 0.5, m, 0.68 if k == 1 else 0.6) for m in studio.voiced(pcs, low)]
-    return out
-
-
-def waltz_bass(prog, bars, low=36, vel=0.85):
-    out = []
-    for i in range(int(bars * 2)):
-        _, _, b, pcs = studio.at_chord(prog, i * 2)
-        root = low + (b - low) % 12
-        out.append((i * 2.0, 0.9, root + (7 if i % 2 and studio.at_chord(prog, i * 2 - 2)[2] == b and root < 43 else 0), vel))
-        _, _, b2, _ = studio.at_chord(prog, i * 2 + 1.34)
-        if b2 != b:
-            out.append((i * 2 + 4 / 3, 0.5, low + (b2 - low) % 12, vel * 0.85))
-    return out
-
-
 @song("deck", "装点厅堂", "Deck the Halls", 112, swing=0.22)
 def deck(s: Session):
     """Welsh (Nos Galan, 1700s), in a dance hall of the 1930s"""
@@ -217,26 +112,6 @@ def deck(s: Session):
     s.put("piano", comp(q, 8, "x..x..x.x..x..x.", low=55), d)
     s.put("gtr", comp(q, 8, "x...x...x...x...", low=52, gate=0.5), d)
     end(s, [("horns", ring("G4+B4+D5+G5", 0.7), 1), ("clar", ring("G5+B5", 0.7), 1), ("piano", ring("G3+B3+D4+E4+G4", 2.5), 0.9), ("bass", ring("G1", 2.5), 1), ("vibes", ring("B5+E6+G6", 3), 0.9)], 1, [("crash", -14), ("kick", -5)])
-
-
-def walking(prog, bars, low):
-    """a bass that walks: root, third or fifth, and a step into the next one"""
-    out = []
-    for i in range(int(bars * 4)):
-        _, n, b, pcs = studio.at_chord(prog, i)
-        start = next(c[0] for c in prog if c[0] <= i < c[0] + c[1])
-        root = low + (b - low) % 12
-        nxt = studio.at_chord(prog, (i + 1) % (bars * 4))[2]
-        k = int(i - start)
-        if n - k <= 1 and k > 0:
-            to = low + (nxt - low) % 12
-            m = to + (1 if to < root else -1) if to != root else root + 7
-        else:
-            m = [root, root + (pcs[1] - pcs[0]) % 12, root + 7, root + 9][min(k, 3)]
-        while m > low + 14:
-            m -= 12
-        out.append((float(i), 0.85, m, 0.86 if i % 2 == 0 else 0.78))
-    return out
 
 
 @song("joyworld", "普世欢腾", "Joy to the World", 114)
@@ -416,38 +291,6 @@ def silent(s: Session):
     end(s, [("box", tune("C6t C6/t G6 C7-", 1), 0.7), ("harp", trip(changes("C"), 1, (0, 2, 4, 6, 8, 9), 48)[:6], 1), ("strings", ring("C4+G4+E5", 3.4), 0.8), ("cello", ring("C2+G2", 3.4), 0.7), ("choir", ring("C4+E4+G4", 3.2), 0.6)], 1, [("chime", -25)])
 
 
-def trip(prog, bars, order, low):
-    """a harp in sixes: two groups to every half bar's chord"""
-    out = []
-    for i in range(int(bars * 12)):
-        at = i / 3
-        _, _, b, pcs = studio.at_chord(prog, at)
-        v = [low + (b - low) % 12] + [m for m in studio.voiced(pcs, low + 7)]
-        v = sorted(set(v + [m + 12 for m in v]))
-        k = order[i % len(order)]
-        out.append((at, 0.9, v[min(k, len(v) - 1)], 0.62 if i % 6 == 0 else 0.5))
-    return out
-
-
-def slow_bass(prog, bars, low):
-    return [(c[0], c[1] * 0.96, low + (c[2] - low) % 12, 0.7) for c in prog if c[0] < bars * 4]
-
-
-SCALE = {"C": (0, 2, 4, 5, 7, 9, 11), "F": (5, 7, 9, 10, 0, 2, 4), "D": (2, 4, 6, 7, 9, 11, 1), "G": (7, 9, 11, 0, 2, 4, 6)}
-
-
-def third(notes, key, steps=-2):
-    """the same tune a third below, in the key"""
-    sc = sorted(SCALE[key])
-    out = []
-    for a, n, m, v in notes:
-        o, pc = divmod(m, 12)
-        i = sc.index(pc) if pc in sc else min(range(7), key=lambda j: abs(sc[j] - pc))
-        j = i + steps
-        out.append((a, n, (o + j // 7) * 12 + sc[j % 7], v))
-    return out
-
-
 @song("tannenbaum", "圣诞树", "O Christmas Tree", 78, calm=True)
 def tannenbaum(s: Session):
     """German (O Tannenbaum, 1824), a trio playing it in a corner of the bar"""
@@ -477,19 +320,6 @@ def tannenbaum(s: Session):
     s.put("bass", waltz_walk(p, 8, 34), c)
     s.put("strings", comp(p, 8, "x-------x-------", low=60), c)
     end(s, [("vibes", tune("A5/t C6/t E6/t G6-", None), 0.8), ("piano", ring("F2+C3+A3+E4+G4", 3), 0.8), ("bass", ring("F1", 3), 0.9), ("strings", ring("C4+A4+E5", 3), 0.8)], 1, [("ride_soft", -16), ("chime", -25)])
-
-
-def waltz_walk(prog, bars, low):
-    out = []
-    for i in range(int(bars * 2)):
-        _, _, b, pcs = studio.at_chord(prog, i * 2)
-        root = low + (b - low) % 12
-        third_ = root + (pcs[1] - pcs[0]) % 12
-        nb = studio.at_chord(prog, (i * 2 + 2) % (bars * 4))[2]
-        to = low + (nb - low) % 12
-        for k, m in enumerate((root, third_ if i % 2 else root + 7, to + (1 if to <= root else -1))):
-            out.append((i * 2 + k * 2 / 3, 0.6, m if m < low + 15 else m - 12, 0.82 if k == 0 else 0.7))
-    return out
 
 
 @song("noel", "牧人闻信", "The First Noel", 62, calm=True)

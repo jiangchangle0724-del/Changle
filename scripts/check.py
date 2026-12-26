@@ -27,6 +27,7 @@ BROWSERS = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or Path.home() / "pw"
 # steps that are only about GitHub's machines: their package mirror, what one job tells the next, their fonts
 THEIRS = re.compile(r"/etc/apt|GITHUB_OUTPUT|fonts-noto-cjk")
 # in a job with a browser, these are quick and need none
+FREE = "!github.event.repository.private"
 QUICK = re.compile(r"^npm (test|run (typecheck|build|ip-check|levels))$")
 FONTS = re.compile(r"/Noto(Sans|Serif)CJK-(Regular|Bold)\.ttc$|NotoColorEmoji|/liberation/|/freefont/|/ipafont|/tlwg/|/unifont/|/wqy/|/X11/")
 
@@ -159,13 +160,18 @@ def main():
         print("Look at each of these before you commit it:\n" + (git("status", "--porcelain", "-uall", "site/tests/visual/__screenshots__") or "(none: every screen is as it was)"))
         return
 
-    flows = {}
+    flows, costs = {}, []
     for f in sorted((ROOT / ".github/workflows").glob("*.yml")):
         d = yaml.safe_load(f.read_text())
         on = d.get(True) or d.get("on") or {}  # (YAML reads a bare `on` as true)
+        # what a change or a label starts must stay away from a private repository; a clock or a hand may start the small ones
+        if set([on] if isinstance(on, str) else on) - {"schedule", "workflow_dispatch"}:
+            costs += [f"{f.name}, job `{k}`" for k, job in d["jobs"].items() if FREE not in str(job.get("if"))]
         ask_for = (on.get("pull_request") or {}) if isinstance(on, dict) and "pull_request" in on else {"types": "none"}
         if not ask_for.get("types"):  # (those with types wait for a label)
             flows[f.stem] = (ask_for.get("paths") or ["**"], d)
+    if costs:
+        sys.exit("These would cost money by the minute on a private repository (AGENTS.md). Give each `if: ${{ " + FREE + " }}`:\n- " + "\n- ".join(costs))
     if a.workflows:
         if odd := [w for w in a.workflows if w not in flows]:
             sys.exit(f"No checks called {', '.join(odd)}. There are: {', '.join(flows)}")

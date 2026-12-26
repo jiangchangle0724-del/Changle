@@ -144,7 +144,7 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   };
   const wake = (): void => {
     if (frame) return;
-    if (!visible || !begun || document.hidden || !live) return void (fresh = true);
+    if (!visible || !begun || document.hidden || !live) return canvas.removeAttribute("data-moving"), void (fresh = true);
     frame = requestAnimationFrame(tick);
     canvas.setAttribute("data-moving", "");
   };

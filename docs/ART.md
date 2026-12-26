@@ -58,6 +58,17 @@
   大屏的包厢 `room` `room-dusk` `room-day`（还是 `tv_room.py` 那间，红丝绒卡座、窗边一棵树、沿着卡座挂的枝条；桌子的位置没动，网页那边不用改）。
   `jar/`（许愿罐过圣诞：同一张墨绿转桌，罐口一条红丝绒蝴蝶结，盖子是薄荷糖，桌上一根拐杖糖；`scene` `front` `pile` 三张跟 `v1/jar/` 的一一对上，星星照样落在里面）。
   `python xmas.py table snow` 画这几张，`python xmas.py jar` 画罐子，小样加 `--draft`。
+- `art/newyear/v1/`：新年皮肤（`site/scripts/art/newyear.py`），12 月 30 日到 1 月 20 日由 `site/src/styles/newyear.css` 换上。跟圣诞的一张对一张，画框一样大，
+  所以样式共用（`skin.css`）：`table`（墨蓝漆、香槟金边、底下一圈气球的转桌）、`inlay.svg`（一面停在零点前两分钟的钟，菜和菜之间是烟花）、`garland` 和
+  `lights-a` `lights-b`（气球、金星、箔条）、`confetti`（落在按钮上沿的彩纸）、`dock`（「入座」的金色镜面球）、`ball-silver` `ball-gold`（大屏窗前的镜面球）、
+  `digit/0`…`digit/9`（铝箔气球数字：年份是网页自己拼的，明年不用重画）、`room` `room-dusk` `room-day`（宝蓝丝绒卡座、窗边一座立钟、沿着卡座的气球）、`jar/`（许愿罐，旁边两杯香槟）。
+- `art/cny/v1/`：春节皮肤（`site/scripts/art/spring.py`；`cny.py` 画的是 /cny 那条街），1 月 21 日到元宵节由 `site/src/styles/cny.css` 换上。跟前两套一张对一张：
+  `table`（红漆、金边、底下一圈橘子、梅花、小灯笼和元宝的转桌）、`inlay.svg`（金纸剪的：回纹、七条鲤鱼、菜和菜之间一枝梅花，剪掉的地方透出红漆）、`garland` 和
+  `lights-a` `lights-b`（开花的梅枝、灯笼、鞭炮；亮着的灯笼轮着暗下去）、`petals`（落在按钮上沿的花瓣）、`drift`（六片飘着的花瓣）、`hat`（站名戴的瓜皮帽）、
+  `dock`（「入座」的灯笼）、`fu`（每天第一次打开落下来、倒过来的福字）、`word/`（大屏窗前的新、春、快、乐）、`lantern-fu` `lantern-chun`（窗前的灯笼）、
+  `room` `room-dusk` `room-day`（红丝绒卡座、窗边一棵金桔树和一瓶梅花、卡座两头的鞭炮）、`jar/`（许愿罐，罐口挂着小福字，旁边红包、橘子、元宝）。
+  没有画生肖，每年都能用（羊角是主人团子自己长的：`online/table/season.ts`）。毛笔字是马善政体（Ma Shan Zheng，OFL），重画之前先做出 `out/ma-shan-zheng.ttf`：
+  `npm pack @fontsource/ma-shan-zheng`，用 fontTools 把里面有「福春吉新快乐」这几个字的几份 `woff2` 合成一份 TTF。桌上的金纸进许愿罐那张画要 `pip install cairosvg`。
 - `start/`：开局的四张图（`site/scripts/art/start.py`，网页里 `home/Ways.tsx`、`online/StartSheet.tsx`）：`one` 三个团子围着一部手机，`own` 同样三个团子一人一部，
   `cast` 横着的手机和电视上是同一张画面，`web` 电视开着 changle.ca/tv、一部手机对着它的码。前两张人和位置一样，只差手机，两种玩法一眼看得出。
 - `party/`：庆祝的六个地方（`site/scripts/art/parties.py`，网页里 `online/fire/says.ts` 的 `PLACES`）：`birthday` 生日房间、`toast` 酒吧、

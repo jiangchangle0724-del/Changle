@@ -1,7 +1,7 @@
 """Make the celebrations' own songs: `python make.py [id ...]` (needs what ../freeze_songs/README.md says, but not Surge).
 Each is one MP3 in public/sounds/party, named by what's in it, and opens with a click a moment before the first beat
 (party/freeze/tape.ts). It prints the line that src/online/fire/music.ts wants."""
-import hashlib, importlib.util, os, re, sys
+import hashlib, importlib.util, os, re, sys, types
 
 import songs  # (first: it stands in for the synthesizer that isn't played)
 import session, studio
@@ -11,9 +11,9 @@ OUT = os.path.join(SITE, "public/sounds/party")
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    spec = importlib.util.spec_from_file_location("freeze_make", os.path.join(songs.carols.FREEZE, "make.py"))
+    spec = importlib.util.spec_from_file_location("freeze_make", os.path.join(songs.band.FREEZE, "make.py"))
     fm = importlib.util.module_from_spec(spec)
-    sys.modules["songs"] = songs.carols
+    sys.modules["songs"] = types.ModuleType("songs")  # (that one asks for 木头人蹦迪's own list)
     wav = next((a[6:] for a in sys.argv if a.startswith("--wav=")), None)
     for id in [a for a in sys.argv[1:] if not a.startswith("--")] or list(songs.SONGS):
         g = songs.SONGS[id]

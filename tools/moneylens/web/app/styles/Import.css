@@ -161,7 +161,7 @@ label.btn {
 /* (a whole finger's button in a line of small words, without the line growing for it) */
 .drop-private .link-btn { margin-block: calc(-1 * var(--space-3)); padding-inline: var(--space-1); }
 
-/* that it is saved, and beside it the flower it makes (SavedFlower.tsx) */
+/* that it is saved, and beside it the flower it makes (LoneFlower.tsx) */
 .saved-said { display: grid; gap: var(--space-4); }
 .saved-said.has-flower { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .saved-said.has-flower > :not(.saved-flower) { grid-column: 1; }

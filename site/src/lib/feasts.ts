@@ -1,55 +1,90 @@
 /**
- * Christmas on the station: from December 17 to the 29th, B.C. time (shared/season.ts), the music around
- * the site is carols (Steve, 2026-12-24: 「圣诞节的皮肤和配套的音乐」), arranged and recorded for it
- * (scripts/xmas_songs), with the two that 木头人蹦迪 has. As on every other day it is one programme: the same
- * song at the same moment on every phone and TV, bells and bands in the evening, a harp at midnight. Their
- * programme is worked out here from the time alone; each is one file, fetched while the one before it plays.
+ * The station on a feast: for as long as the site wears a skin (shared/season.ts, `skinOf`) the music around it is that
+ * feast's (Steve, 2026-12-24: 「圣诞节的皮肤和配套的音乐」, then the New Year's and the Lunar New Year's), arranged and recorded for it
+ * (scripts/feast_songs), with one or two that 木头人蹦迪 has. As on every other day it is one programme: the same song at
+ * the same moment on every phone and TV, bands in the evening, a harp or a piano at midnight. The programme is worked
+ * out here from the time alone; each song is one file, fetched while the one before it plays.
  * A file that doesn't come (a phone changing networks, the TV's Wi-Fi as a picture is sent to it) is asked for again,
  * and it is quiet till then: the everyday station never stands in. It did at first, for the rest of the night, and
  * the TV played one music and the phones around it another (Steve, 2026-12-25).
  */
 import { SONG_FILES } from "../party/freeze/songFiles";
 import { CLICK_S, clickIn } from "../party/freeze/tape";
-import { skinOf } from "../shared/season";
+import { skinOf, type Skin } from "../shared/season";
 import type { Bus } from "./audio/engine";
-import { CAROL_FILES } from "./carolFiles";
+import { CNY_FILES, NEWYEAR_FILES, XMAS_FILES, type Recorded } from "./feastFiles";
 import { onAir } from "./onAir";
 import { perfOf, runAt, serverNow, shuffled, slew, type Mood } from "./station";
 
 /** `gain`: the quiet ones are mastered quieter; heard one after another they're to sit side by side. `loops`: a round of a dance game's, without an end of its own: it is faded out */
 export type Song = { id: string; name: { zh: string; en: string }; file: string; ms: number; gain: number; loops?: boolean };
-const danced = (id: "jingle" | "bells", zh: string, en: string): Song => ({ id, name: { zh, en }, file: SONG_FILES[id].file, ms: SONG_FILES[id].secs * 1000, gain: 0.9, loops: true });
-export const CAROLS: Song[] = [
-  ...CAROL_FILES.map((c) => ({ id: c.id, name: { zh: c.zh, en: c.en }, file: c.file, ms: c.secs * 1000, gain: c.calm ? 1.3 : 1 })),
-  danced("jingle", "铃儿响叮当", "Jingle Bells"),
-  danced("bells", "钟声颂歌", "Carol of the Bells"),
-];
+const made = (files: Recorded[]): Song[] => files.map((c) => ({ id: c.id, name: { zh: c.zh, en: c.en }, file: c.file, ms: c.secs * 1000, gain: c.calm ? 1.3 : 1 }));
+const danced = (id: "jingle" | "bells" | "joy" | "cancan" | "newyear" | "jasmine", zh: string, en: string): Song => ({ id, name: { zh, en }, file: SONG_FILES[id].file, ms: SONG_FILES[id].secs * 1000, gain: 0.9, loops: true });
 
-/** The station's own moods (station.ts WEEK), each with the carols that suit it. */
-export const CAROL_POOLS: Record<Mood, string[]> = {
-  late: ["silent", "noel", "tannenbaum", "godrest"],
-  morning: ["noel", "tannenbaum", "jolly", "silent", "angels"],
-  brunch: ["tannenbaum", "jolly", "deck", "noel", "godrest"],
-  day: ["jolly", "wewish", "deck", "angels", "tannenbaum", "joyworld", "jingle"],
-  evening: ["jingle", "wewish", "deck", "joyworld", "angels", "jolly", "bells"],
-  party: ["jingle", "bells", "wewish", "deck", "joyworld", "angels", "jolly"],
-  night: ["bells", "godrest", "angels", "tannenbaum", "silent", "noel"],
+/** A feast's songs, and which of them suit each of the station's own moods (station.ts WEEK). */
+export const FEASTS: Record<Skin, { songs: Song[]; pools: Record<Mood, string[]> }> = {
+  xmas: {
+    songs: [...made(XMAS_FILES), danced("jingle", "铃儿响叮当", "Jingle Bells"), danced("bells", "钟声颂歌", "Carol of the Bells")],
+    pools: {
+      late: ["silent", "noel", "tannenbaum", "godrest"],
+      morning: ["noel", "tannenbaum", "jolly", "silent", "angels"],
+      brunch: ["tannenbaum", "jolly", "deck", "noel", "godrest"],
+      day: ["jolly", "wewish", "deck", "angels", "tannenbaum", "joyworld", "jingle"],
+      evening: ["jingle", "wewish", "deck", "joyworld", "angels", "jolly", "bells"],
+      party: ["jingle", "bells", "wewish", "deck", "joyworld", "angels", "jolly"],
+      night: ["bells", "godrest", "angels", "tannenbaum", "silent", "noel"],
+    },
+  },
+  newyear: {
+    songs: [...made(NEWYEAR_FILES), danced("joy", "欢乐颂", "Ode to Joy"), danced("cancan", "康康舞", "Can-can")],
+    pools: {
+      late: ["auldslow", "canon", "entertainer", "morning", "skaters"],
+      morning: ["morning", "canon", "auldslow", "skaters", "entertainer"],
+      brunch: ["skaters", "entertainer", "danube", "morning", "canon"],
+      day: ["danube", "tritsch", "brindisi", "skaters", "radetzky", "saints", "entertainer"],
+      evening: ["auld", "radetzky", "brindisi", "danube", "saints", "tritsch", "joy"],
+      party: ["auld", "cancan", "joy", "radetzky", "saints", "tritsch", "brindisi"],
+      night: ["auldslow", "danube", "skaters", "entertainer", "saints", "canon"],
+    },
+  },
+  cny: {
+    songs: [...made(CNY_FILES), danced("newyear", "新年好", "Happy New Year"), danced("jasmine", "茉莉花", "Jasmine Flower")],
+    pools: {
+      late: ["babeats", "bamboo", "jasmineslow", "musicbox"],
+      morning: ["bamboo", "musicbox", "babeats", "jasmineslow", "visit"],
+      brunch: ["visit", "bamboo", "jasmine", "babeats", "musicbox"],
+      day: ["visit", "fengyang", "thunder", "jasmine", "bride", "newyear"],
+      evening: ["goldsnake", "bride", "thunder", "newyear", "fengyang", "visit", "jasmine"],
+      party: ["goldsnake", "newyear", "thunder", "bride", "fengyang", "jasmine"],
+      night: ["fengyang", "jasmineslow", "visit", "bamboo", "jasmine", "babeats"],
+    },
+  },
 };
 
-const BY_ID = new Map(CAROLS.map((c) => [c.id, c]));
-export const carolsOn = (ms: number) => skinOf(ms) === "xmas";
-
-/** One carol on the programme, in the server's milliseconds. `cut`: it is faded out at `end` (its hour is over, or it has no end). */
-export type Slot = { song: Song; start: number; end: number; cut: boolean };
-export function slotAt(ms: number): Slot {
+const DAY = 864e5;
+const OFF = 7 * 3600e3;
+/** The hours one mood plays without a break, cut at the midnight one feast's programme gives way to another's (or to none). */
+function stretchAt(ms: number) {
   const run = runAt(ms);
+  const on = skinOf(ms);
+  const day = Math.floor((ms - OFF) / DAY) * DAY + OFF;
+  return { ...run, start: run.start < day && skinOf(day - 1) !== on ? day : run.start, end: run.end > day + DAY && skinOf(day + DAY) !== on ? day + DAY : run.end };
+}
+
+/** One song on the programme, in the server's milliseconds; none once the feasts are over. `cut`: it is faded out at `end` (its hour is over, or it has no end). */
+export type Slot = { song: Song; start: number; end: number; cut: boolean };
+export function slotAt(ms: number): Slot | undefined {
+  const feast = skinOf(ms);
+  if (!feast) return undefined;
+  const { songs, pools } = FEASTS[feast];
+  const run = stretchAt(ms);
   let t = run.start;
-  for (const song of shuffled(run, CAROL_POOLS[run.mood].map((id) => BY_ID.get(id)!))) {
+  for (const song of shuffled(run, pools[run.mood].map((id) => songs.find((s) => s.id === id)!))) {
     const whole = t + song.ms;
     if (whole > ms || whole >= run.end) return { song, start: t, end: Math.min(whole, run.end), cut: whole > run.end || !!song.loops };
     t = whole;
   }
-  throw new Error("no carols");
+  throw new Error("no songs");
 }
 
 /* ---------------- playing them ---------------- */
@@ -92,7 +127,7 @@ const OFF_S = 0.09;
  * Play the programme from where it is, at `volume` on the music bus. `over`: called once, when the season is.
  * `ahead`: the screen a whole room listens to fetches every song once (9 MB), so that it has them when its network hasn't.
  */
-export function playCarols(b: Bus, volume: number, over: () => void, ahead = false) {
+export function playFeast(b: Bus, volume: number, over: () => void, ahead = false) {
   const { c } = b;
   const out = c.createGain();
   out.gain.value = volume;
@@ -160,16 +195,18 @@ export function playCarols(b: Bus, volume: number, over: () => void, ahead = fal
     src.stop(end + (slot.cut ? 0.05 : 0.1));
     src.onended = () => {
       lane.disconnect();
-      if (on?.src === src) onAir();
+      // (the last song of one that was stopped rings out after its successor has begun: that one is on the air by then)
+      if (!dead && on?.src === src) onAir();
     };
     on = { slot, src, lane, zero };
-    onAir(`xmas:${slot.song.id}`);
+    onAir(`${skinOf(slot.start)}:${slot.song.id}`);
   };
 
   const fetchAhead = async () => {
     if (!ahead) return;
     ahead = false;
-    for (const { file } of CAROLS) {
+    const feast = skinOf(serverNow());
+    for (const { file } of feast ? FEASTS[feast].songs : []) {
       if (kept.has(file)) continue;
       await new Promise((r) => window.setTimeout(r, 1500));
       if (dead) return;
@@ -193,7 +230,7 @@ export function playCarols(b: Bus, volume: number, over: () => void, ahead = fal
     slew();
     measure();
     const now = serverNow();
-    if (!carolsOn(now)) {
+    if (!skinOf(now)) {
       stop(1.2);
       return over();
     }
@@ -202,11 +239,12 @@ export function playCarols(b: Bus, volume: number, over: () => void, ahead = fal
     if (on && on.slot.start > now) return;
     // the one playing; in its last seconds, the one after it, on the clock before it is due
     let slot = slotAt(now + 60);
+    if (!slot) return;
     if (on && same(on.slot, slot)) {
       if (slot.end - now > 2500) {
         // (what comes next is here by the time it's wanted)
         const next = slotAt(slot.end + 1);
-        if (now - slot.start > 8000 || slot.end - now < 20_000)
+        if (next && (now - slot.start > 8000 || slot.end - now < 20_000))
           if (asked !== next.song.id) {
             asked = next.song.id;
             void fetchTape(b, next.song).then((tape) => tape || window.setTimeout(() => (asked = ""), 4000));
@@ -214,7 +252,7 @@ export function playCarols(b: Bus, volume: number, over: () => void, ahead = fal
         return;
       }
       slot = slotAt(slot.end + 1);
-      if (!carolsOn(slot.start)) return;
+      if (!slot) return;
     }
     if (on && same(on.slot, slot)) return;
     if (waiting && same(waiting, slot)) return;

@@ -68,7 +68,7 @@ async function visit([path, locale, phone], patience) {
     if (seen.stuck) wrong.add("一直停在第一眼的画面，没有真的打开");
     else if (seen.words < 12) wrong.add("几乎是空的");
     if (seen.wide > 1) wrong.add(`比手机宽了 ${seen.wide} 像素`);
-    if (path === "/tv" && !seen.stuck) await listen(page, wrong);
+    if (path === "/tv" && !seen.stuck) await listen(page, wrong, phone);
     if (seen.broken) wrong.add("写着「这里出了点问题」");
     if (/^\/(zh|en)(\/|$)/.test(path) && seen.lang !== path.slice(1, 3)) wrong.add(`写的是${seen.lang === "zh" ? "中文" : "英文"}，网址说的是另一种`);
   } catch (e) {
@@ -79,7 +79,7 @@ async function visit([path, locale, phone], patience) {
 }
 
 /** The TV plays the songs of the season it is dressed in, the station on any other day (src/lib/onAir.ts says which). Steve, 2026-12-25: at Christmas it had played the everyday music. */
-async function listen(page, wrong) {
+async function listen(page, wrong, phone) {
   await page.touchscreen.tap(195, 420);
   let skin, radio;
   for (let k = 0; k < 50 && !radio; k++) {
@@ -87,7 +87,9 @@ async function listen(page, wrong) {
     [skin, radio] = await page.evaluate(() => [document.documentElement.dataset.skin, document.documentElement.dataset.radio]);
   }
   const want = skin ?? "station";
-  if (!radio) wrong.add("点了一下，还是没有音乐");
+  // (Safari's engine on Linux plays what Ubuntu's packages let it: silence there says little, Android's browser tells)
+  if (!radio && phone === "iPhone") console.log("(no music on /tv in WebKit here)");
+  else if (!radio) wrong.add("点了一下，还是没有音乐");
   else if (!radio.startsWith(`${want}:`)) wrong.add(`放的音乐是「${radio}」，网站穿的是「${skin ?? "平常"}」那一套`);
 }
 
