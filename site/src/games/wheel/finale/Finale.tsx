@@ -12,6 +12,7 @@ import { reduced } from "../../../lib/motion";
 import { useStore } from "../../../store";
 import { toyOf } from "../looks";
 import { toyPic } from "../pictures";
+import { inDepth } from "../Stage";
 import { castOf, type Guest } from "./cast";
 import { Director } from "./director";
 import { awardsOf, nextBeat, planOf, type Beat } from "./plan";
@@ -51,6 +52,10 @@ export type FinaleProps = {
   /** under the summary: another game */
   children?: ReactNode;
 };
+
+// (this is here long before anybody taps 结束: what draws the show comes along with it)
+void import("./plain").catch(() => {});
+if (inDepth()) void import("./deep").catch(() => {});
 
 const say = (x: T, zh: boolean) => (zh ? x.zh : x.en);
 const names = (list: string[], zh: boolean) => (list.length > 2 ? `${list.slice(0, -1).join(zh ? "、" : ", ")}${zh ? " 和 " : " & "}${list[list.length - 1]}` : list.join(zh ? " 和 " : " & "));
