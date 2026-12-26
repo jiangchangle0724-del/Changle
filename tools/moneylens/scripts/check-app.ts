@@ -321,12 +321,12 @@ try {
   await screen(page, "signed-out");
   // in English too, and the page remembers which
   await page.getByRole("button", { name: "English" }).click();
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
   await page.getByText("What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records.").waitFor();
   assert.equal(await page.evaluate("document.documentElement.lang"), "en");
   await screen(page, "signed-out-en");
   await page.reload();
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
   await page.getByRole("button", { name: "中文" }).click();
   await title(page, "花掉的钱，开成一朵花").waitFor();
 
@@ -3199,11 +3199,11 @@ try {
   await page.unroute("**/api/session/end");
   // told, the session is over, here and on the server
   await place(page, "Sign out");
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
   await page.getByText("You're signed out.").waitFor();
   assert.equal((await standing(page)).status, 401);
   await page.reload();
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
 
   await page.getByRole("link", { name: "Sign in with your changle.ca account" }).click();
   await homeTitle(page).waitFor();
@@ -3281,7 +3281,7 @@ try {
   assert.ok((await page.evaluate(STORED) as Stored).entries > 1, "实际测试服务器未变 / actual test server is intact");
   console.log("服务器回退：两条出路、双语、确认与取消、导出先于清缓存均通过 / server rollback: both paths, both languages, confirmations, cancellation and export before clearing passed");
   await place(page, "Sign out");
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
 
   // ---- an account that was not invited is told so, and gets no session
   assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: "utestcccc3" }))).status, 200);
