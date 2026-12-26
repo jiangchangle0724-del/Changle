@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { clearConfetti } from "../../../lib/confetti";
-import { holdBackground, startGroove, type GrooveId } from "../../../lib/music";
+import { holdBackground, seasonBed, startGroove, type GrooveId } from "../../../lib/music";
 import type { PunchView } from "../../../shared/protocol";
 import { perfAt } from "../../sensors";
 import "../../../styles/show.css";
@@ -61,6 +61,9 @@ function useShowMusic(v: PunchView, on: boolean, now: () => number) {
   const key = want ? `${want}:${v.round}:${v.phaseAt}` : "";
   useEffect(() => {
     if (!want) return;
+    // (in a season with songs of its own, those: the same as on every other screen in the room)
+    const bed = seasonBed(now());
+    if (bed) return bed;
     // every screen in the room starts on the same downbeat
     const h = startGroove(want, { startPerf: perfAt(v.phaseAt, now()), volume: want === "lounge" ? 0.65 : 0.8 });
     return () => h?.stop(0.8);

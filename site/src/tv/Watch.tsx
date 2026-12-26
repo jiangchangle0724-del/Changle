@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom";
 import { GAME_BY_ID } from "../games/registry";
 import { audioRunning } from "../lib/audio/engine";
-import { holdBackground } from "../lib/music";
 import { unlockAudio } from "../lib/sfx";
 import { setSoundEnabled } from "../lib/sound";
 import { howToMirror } from "../online/mirror";
@@ -26,6 +25,7 @@ import { TvCorner } from "./corner";
 import { TvPenalties } from "./penalty";
 import { siteHost } from "./parts";
 import { Room } from "./Room";
+import { useRoomMusic } from "./roomMusic";
 import { TvLobby } from "./TvLobby";
 import { TvView } from "./views";
 import { AskWay, useUnseen, Ways } from "./ways";
@@ -58,8 +58,8 @@ export default function Watch({ v }: { v?: GameView }) {
   const want = pick ?? (room?.screens ?? 0) === 0;
   const armed = useArmed();
   const showSound = want && sound && armed;
-  // the show brings its own sound: the lounge music waits
-  useEffect(() => (showSound ? holdBackground() : undefined), [showSound]);
+  // (it is the TV then: the music that a TV plays)
+  useRoomMusic(showSound, v?.id ?? room?.playing ?? null);
   const toggleSound = () => {
     if (want && sound) return setPick(false);
     setPick(true);
