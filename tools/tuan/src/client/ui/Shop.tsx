@@ -36,9 +36,10 @@ import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { DockGoal, Perks } from "./Deals";
 import { ShopCart } from "./ShopCart";
+import { ShareDoor } from "./ShareDoor";
 import { Slip } from "./Slip";
-import { BookCard } from "./BookCard";
-import { CustomCard, IconMade, leastFrom } from "./CustomCard";
+import { bookable, BookCard } from "./BookCard";
+import { CustomCard, IconMade, leastFrom, makes } from "./CustomCard";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, IconTalk, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
@@ -539,6 +540,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const later = told.filter((part) => look.parts.indexOf(part) > goodsAt && goodsAt >= 0);
   const next = store ? available.offers.get(store.id)?.slot : null;
 
+  const address = `${location.origin}${BASE}/s/${slug}`;
   /** 定制: what it costs from */
   const madeFrom = page.custom ? leastFrom(page.custom) : null;
   /** Its own goods are on its page now, 定制 among them. */
@@ -566,7 +568,11 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     <>
     {shop.demo && <DemoBanner slug={shop.slug} books={!!page.booking && !page.store && !page.offers.length} />}
     <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length || page.waiting ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
-      <TopBar />
+      <TopBar>
+        {!given && !previewing && !mirrored && (
+          <ShareDoor name={said(shop.name)} by="" link={address} color={look.color} page="shop" parts={({ shopFlyer }) => shopFlyer(page, address, "friend", [...(page.custom ? makes(page.custom) : []), ...(page.booking ? bookable(page.booking.plan) : [])])} />
+        )}
+      </TopBar>
       {preview && <div class="preview-note" role="status">{preview()}</div>}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">

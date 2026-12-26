@@ -822,7 +822,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   // its poster is its shop's
   await merchant.getByRole("button", { name: "生成海报" }).click();
   await expect(merchant.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
-  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.png`);
+  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.jpg`);
   await merchant.keyboard.press("Escape");
   // everything handed over: nothing to get ready
   await request.post(`/tuan/api/my/orders/${(await sheets(request, id)).orders.find((one) => one.pickedAt === null)?.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } });

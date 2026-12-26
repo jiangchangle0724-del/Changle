@@ -1,6 +1,6 @@
 // 分享 (T166): what's on the page as a picture to send on, and its link. In a chat a picture is looked at where a line of
-// link isn't: a good's has its photo, its price, whose it is and a code that opens its page (goodposter.ts). In WeChat it
-// goes out with a long press; elsewhere by a button. A script of its own, fetched once the page with its button has
+// link isn't: what there is, what it costs, whose it is and a code that opens its page (flyers.ts). In WeChat it goes out
+// with a long press; elsewhere by a button. A script of its own, fetched once the page with its button (ShareDoor.tsx) has
 // nothing else to do.
 import type { Color } from "../../engine/look";
 import { track, watchLink } from "../track";
@@ -8,8 +8,8 @@ import { inWeChat, t } from "../i18n";
 import { brandStyle, CopyButton, Sheet, useLang } from "./common";
 import { sendsPictures, useDrawing } from "./drawing";
 
-/** `name`: what it's of, on the picture's file; `by`: whose, beside it where the phone sends the link. */
-export function ShareSheet({ name, by, link, color, page, draw, onClose }: { name: string; by: string; link: string; color: Color; page: "good"; draw: () => Promise<Blob>; onClose: () => void }) {
+/** `name`: what it's of, on the picture's file; `by`: whose, beside it where the phone sends the link (a shop's own: ""). */
+export function ShareSheet({ name, by, link, color, page, draw, onClose }: { name: string; by: string; link: string; color: Color; page: "good" | "buy" | "shop"; draw: () => Promise<Blob>; onClose: () => void }) {
   useLang();
   const { made, failed, share } = useDrawing(name, draw);
   const chat = inWeChat();
@@ -30,7 +30,7 @@ export function ShareSheet({ name, by, link, color, page, draw, onClose }: { nam
             </a>
           ))}
           {!chat && typeof navigator.share === "function" ? (
-            <button type="button" class="btn btn-quiet grow" onClick={() => void navigator.share({ title: `${name} · ${by}`, url: link }).then(() => told("link"), () => undefined)}>
+            <button type="button" class="btn btn-quiet grow" onClick={() => void navigator.share({ title: [name, by].filter(Boolean).join(" · "), url: link }).then(() => told("link"), () => undefined)}>
               {t("picLink")}
             </button>
           ) : (

@@ -688,7 +688,7 @@ test("sending a group buy on: the 接龙 text for a group chat, and a poster wit
   const poster = sheet.locator("img.poster-img");
   await expect(poster).toBeVisible({ timeout: 15_000 });
   expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1440]);
-  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "本周大米团 · 周五到货 海报.png");
+  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "本周大米团 · 周五到货 海报.jpg");
   await expect(sheet.getByText("在手机上长按图片")).toBeVisible();
   await fits(page, "the poster");
   await page.keyboard.press("Escape");
@@ -757,7 +757,7 @@ test("sending a shop on: its card's tiles dress it, show it, copy its link and m
   const poster = sheet.locator("img.poster-img");
   await expect(poster).toBeVisible({ timeout: 15_000 });
   expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1440]);
-  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "大米团（测试） 海报.png");
+  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "大米团（测试） 海报.jpg");
   await fits(page, "the shop's poster");
   await page.keyboard.press("Escape");
   await expect(page.locator(".sheet")).toHaveCount(0);

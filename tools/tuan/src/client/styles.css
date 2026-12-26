@@ -289,6 +289,13 @@ h1[tabindex="-1"]:focus {
   white-space: nowrap;
 }
 
+/* 分享 (ShareDoor.tsx): a round one, beside the language */
+.bar-share {
+  justify-content: center;
+  min-width: var(--tap);
+  margin-left: auto;
+}
+
 /* ---------- words ---------- */
 .hero {
   padding: var(--space-4) 0 var(--space-2);

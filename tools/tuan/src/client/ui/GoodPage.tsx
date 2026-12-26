@@ -25,13 +25,12 @@ import { pickupMatch } from "../../engine/areas";
 import { timesFor } from "../../engine/days";
 import { daysLeft, daysOf } from "./Days";
 import { NextOne } from "./Opens";
-import { onBody } from "./onbody";
+import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
-import { useSoon } from "./soon";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
 import { OfferView } from "./Offer";
-import { Allergens, brandStyle, IconCheck, IconClock, IconNext, IconShare, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, IconCheck, IconClock, IconNext, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -134,14 +133,20 @@ export function GoodPage(props: GoodPageProps) {
     props.onAdd();
     props.onCheckout();
   };
-  // 分享 (T166): a picture of it to send on, and its link
-  const { coming: shareComing, get: getShare } = useSoon(() => Promise.all([import("./ShareSheet"), import("./goodposter")]), true);
-  const [sharing, setSharing] = useState<ShareParts | null>(null);
   return (
     <>
     {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
     <div class={dock ? "page page-cover page-good page-room page-with-dock" : "page page-cover page-good page-room"}>
-      <TopBar />
+      <TopBar>
+        <ShareDoor
+          name={said(name)}
+          by={said(page.shop.name)}
+          link={link}
+          color={page.shop.look.color}
+          page="good"
+          parts={({ goodFlyer }) => goodFlyer({ good: item, shop: page.shop, stars: talk?.stars, closesAt: store || !open ? null : page.offer.closesAt, points: page.points, rules: page.rules, link, from: "friend" })}
+        />
+      </TopBar>
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
         {pictures.length ? (
@@ -227,9 +232,6 @@ export function GoodPage(props: GoodPageProps) {
                 void keptToo({ offerId: page.offer.id, itemId: item.id }, keep);
               }}
             />
-            <button type="button" class="keep" aria-label={t("goodShare")} aria-busy={shareComing} onClick={() => getShare(setSharing, () => props.say(t("netDown")))}>
-              <IconShare size={20} />
-            </button>
           </div>
         </div>
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} />
@@ -359,17 +361,10 @@ export function GoodPage(props: GoodPageProps) {
 
       {!talkDue && <p class="foot">{t("footMoney")}</p>}
 
-      {sharing && onBody(<Shared parts={sharing} {...{ page, item, name, link }} stars={talk?.stars ?? null} closesAt={store || !open ? null : page.offer.closesAt} onClose={() => setSharing(null)} />)}
       {props.children}
     </div>
     </>
   );
-}
-
-type ShareParts = [typeof import("./ShareSheet"), typeof import("./goodposter")];
-/** Its picture and its link, to send on. */
-function Shared({ parts: [{ ShareSheet }, { drawGood }], page: { shop, points, rules }, item, name, link, stars, closesAt, onClose }: { parts: ShareParts; page: OfferPage; item: PublicItem; name: string; link: string; stars: number | null; closesAt: number | null; onClose: () => void }) {
-  return <ShareSheet name={said(name)} by={said(shop.name)} link={link} color={shop.look.color} page="good" draw={() => drawGood({ good: item, shop, stars, closesAt, points, rules, link, from: "friend" })} onClose={onClose} />;
 }
 
 /** A good that isn't in its group buy (any more): where to look instead. */

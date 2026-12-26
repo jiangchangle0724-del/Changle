@@ -38,9 +38,10 @@ import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
-import type { PosterParts } from "./poster";
-import { PosterView } from "./PosterView";
-import { posterGoods, posterHeading, posterItem, ShopPoster } from "./ShopPoster";
+import { flyerOf, PosterView } from "./PosterView";
+import type { FlyerParts } from "./flyer";
+import { buyFlyer } from "./flyers";
+import { posterGoods, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint, IconWeekly } from "./icons-my";
 import { onBody } from "./onbody";
@@ -1191,7 +1192,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           </div>
         </Sheet>
       )}
-      {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: offerParts(page, link) }} onClose={() => setXhs(false)} />}
+      {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: buyParts(page, link) }} onClose={() => setXhs(false)} />}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
       {reviewing && (
         <div class="dock bulk-dock">
@@ -1498,29 +1499,10 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
 // (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
 const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), Date.now());
 
-/** What of it can still be had. */
-const onHand = (page: MyOfferPage) => page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
-
-/**
- * A picture of the group buy to send on (src/client/ui/poster.ts, fetched when first asked for):
- * the first four goods that can still be had, and a code that opens the link. In WeChat it's saved
- * or sent by pressing and holding it; elsewhere also by a button.
- */
-function offerParts(page: MyOfferPage, link: string): PosterParts {
-  const now = Date.now();
-  const open = onHand(page);
-  return {
-    shop: posterHeading(page.shop.name, now),
-    title: page.offer.title,
-    // (定时开团: while it's still to open, the poster says when that is)
-    closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
-    items: open.map((item) => posterItem(fullName(item), item, now)),
-    more: (n) => t("posterMore", { n }),
-    link,
-    scan: t("posterScan"),
-    brand: t("posterBrand"),
-  };
-}
+/** A picture of the group buy to send on, or of any one of its goods: what can still be had. */
+const onHand = (page: MyOfferPage) => page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least).map((item) => ({ ...item, left: true }));
+const buyParts = (page: MyOfferPage, link: string): FlyerParts =>
+  buyFlyer({ ...page, goods: onHand(page), orders: page.offer.roster === "off" ? 0 : page.orders.filter((order) => order.status !== "cancelled").length, link, from: "poster" });
 
 function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string; onClose: () => void }) {
   return (
@@ -1528,8 +1510,8 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
       name={page.offer.title}
       color={page.shop.look.color}
       onClose={onClose}
-      goods={posterGoods(onHand(page).map((item) => ({ ...item, left: true })), { shop: page.shop, closesAt: page.offer.closesAt, points: page.points, rules: page.rules }, page.offer.id)}
-      draw={async () => (await import("./poster")).drawPoster(offerParts(page, link))}
+      goods={posterGoods(onHand(page), page, page.offer.closesAt, page.offer.id)}
+      draw={() => flyerOf(buyParts(page, link))}
     />
   );
 }

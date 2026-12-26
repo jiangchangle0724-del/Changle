@@ -2,13 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { encode } from "uqr";
 import { SESSION } from "../accounts.ts";
-import { catchCopies, copied, fits, offerOf, phone, putAway, start, still, WECHAT } from "./help.ts";
+import { as, catchCopies, copied, fits, offerOf, phone, putAway, start, still, WECHAT } from "./help.ts";
 
 test.afterEach(putAway);
 
-// 分享 (T166): one good as a picture to send on, by whoever found it and by its shop. Made-up goods only.
+// 分享 (T166, T167): a good, a group buy or a shop as a picture to send on, by whoever found it and by its shop. Made-up goods only.
 
-/** The picture is whole, and the code in it is `link`'s, dot for dot (its place is goodposter.ts's: right on the stub). */
+/** The picture is whole, and the code in it is `link`'s, dot for dot (its place is flyer.ts's: right on the stub). */
 async function says(image: Locator, link: string): Promise<void> {
   await expect(image).toBeVisible({ timeout: 15_000 });
   const { size, data } = encode(link, { ecc: "M", border: 0 });
@@ -82,6 +82,31 @@ test("a phone sends the picture by itself, or the link; in WeChat it's a long pr
   await expect(there.getByRole("link", { name: "保存图片" })).toHaveCount(0);
 });
 
+test("a group buy and a shop are sent on the same way, from the top of their pages", async ({ browser, request, baseURL }) => {
+  const { id, slug } = await start(request);
+  const page = await phone(browser);
+  await catchCopies(page);
+  for (const [path, name, link] of [
+    [`/tuan/t/${id}`, "本周大米团 · 周五到货", `${baseURL}/tuan/t/${id}`],
+    [`/tuan/s/${slug}`, "大米团（测试）", `${baseURL}/tuan/s/${slug}`],
+  ]) {
+    await page.goto(path);
+    await page.locator(".bar").getByRole("button", { name: "分享" }).click();
+    const sheet = page.getByRole("dialog", { name: "分享给朋友" });
+    await says(sheet.getByRole("img", { name: `${name}的分享图` }), `${link}?from=friend`);
+    await sheet.getByRole("button", { name: "复制链接" }).click();
+    expect(await copied(page)).toBe(link);
+    await fits(page, `${name}'s picture`);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".sheet")).toHaveCount(0);
+  }
+  // (a group buy that has closed isn't sent on; a friend would find nothing to order)
+  expect((await request.post(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader), data: { do: "close" } })).ok()).toBe(true);
+  await page.goto(`/tuan/t/${id}`);
+  await expect(page.locator(".state-shut")).toBeVisible();
+  await expect(page.locator(".bar").getByRole("button", { name: "分享" })).toHaveCount(0);
+});
+
 test("the shop makes one of any good, from its poster: options are one good, at the lowest price", async ({ browser, request, baseURL }) => {
   const { id } = await start(request, { items: [{ name: "巴斯克", variant: "6 寸", unit: "each", price: 3500 }, { name: "巴斯克", variant: "8 寸", unit: "each", price: 5200 }, { name: "蛋挞", unit: "box", price: 1200 }] });
   const { items } = await offerOf(request, id);
@@ -99,5 +124,5 @@ test("the shop makes one of any good, from its poster: options are one good, at 
   await fits(page, "one good's poster");
   await which.first().click();
   await expect(sheet.getByRole("img", { name: "本周大米团 · 周五到货" })).toBeVisible({ timeout: 15_000 });
-  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "本周大米团 · 周五到货 海报.png");
+  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "本周大米团 · 周五到货 海报.jpg");
 });

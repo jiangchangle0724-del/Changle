@@ -44,6 +44,13 @@ const PICTURES: [string, RegExp][] = [
   ["🧶", /钩针|针织|毛线|毛毡|crochet|knit|wool/i],
   ["💍", /首饰|耳环|戒指|项链|jewel|earring|necklace/i],
   ["🧼", /皂|soap/i],
+  ["🎱", /台球|桌球|八球|九球|斯诺克|snooker|billiard|\bpool\b/i],
+  ["🎲", /桌游|剧本杀|board ?game/i],
+  ["🀄", /麻将|棋牌|mahjong/i],
+  ["🎤", /ktv|卡拉|karaoke/i],
+  ["💅", /美甲|\bnails?\b|manicure|pedicure/i],
+  ["💇", /剪发|理发|美发|染发|烫发|\bhair(cut)?\b/i],
+  ["💆", /按摩|推拿|美容|massage|facial/i],
 ];
 /** Its first letter or character. */
 export const firstOf = (name: string): string => (name.match(/[\p{L}\d]/u)?.[0] ?? "·").toUpperCase();

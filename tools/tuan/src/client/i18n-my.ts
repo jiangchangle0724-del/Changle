@@ -637,7 +637,6 @@ export const MY_STRINGS = {
   editSettings: { zh: "开团设置", en: "Group buy settings" },
   editInventory: { zh: "库存", en: "Stock" },
   posterMade: { zh: "{day} 制作", en: "Made {day}" },
-  posterSaleEnd: { zh: "特价至 {end}", en: "Sale ends {end}" },
   editSave: { zh: "保存", en: "Save" },
   mirrorTitle: { zh: "顾客手机上的样子", en: "On a buyer's phone" },
   mirrorLine: { zh: "改一下这里马上变，保存以后顾客才看得到。", en: "It changes as you do. Buyers see it once it's saved." },
@@ -1670,8 +1669,6 @@ export const MY_STRINGS = {
   posterSave: { zh: "保存图片", en: "Save the picture" },
   posterShare: { zh: "发给…", en: "Send…" },
   posterFailed: { zh: "图没画出来，关掉再打开试试。", en: "The picture didn't come out. Close this and open it again." },
-  posterScan: { zh: "长按识别二维码，进去下单", en: "Scan the code to order" },
-  posterMore: { zh: "还有 {n} 样，扫码看全部", en: "{n} more inside" },
   posterBrand: { zh: "温村好物", en: "Van Finds" },
   posterCloses: { zh: "截单 {when}", en: "Closes {when}" },
   posterOpens: { zh: "{when} 开团", en: "Opens {when}" },
@@ -1793,7 +1790,6 @@ export const MY_STRINGS = {
   boostUnlisted: { zh: "没有公开展示，顾客看不到「新店」", en: "Not shown on Van Finds, so buyers don't see New" },
   boostOpen: { zh: "去打开", en: "Turn it on" },
   firstDone: { zh: "（做好了）", en: "(done)" },
-  posterScanShop: { zh: "长按识别二维码，逛逛我的小店", en: "Scan the code to visit the shop" },
 
   // ---------- 店铺勋章 and 卫生许可核实 (T75: MyBadges.tsx, Owner.tsx) ----------
   shopPermitBadge: { zh: "勾选卫生许可并填上许可号，店铺主页和「商家」里会显示「已登记卫生许可」；温村好物核实后显示「卫生许可 · 已核实」。", en: "Tick a health permit and add its number: your page and your card in Shops show Health permit on file, and verified once Van Finds checks it." },

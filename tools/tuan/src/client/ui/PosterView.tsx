@@ -1,6 +1,6 @@
-// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, ShopPoster.tsx): drawn on the phone by `draw`,
-// shown, and kept with a long press, saved or sent on; of all there is, or of one good alone (T166). Only the
-// merchant's pages load this.
+// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, ShopPoster.tsx): drawn on the phone (flyer.ts), shown,
+// and kept with a long press, saved or sent on; of all there is, or of one good alone (T166). And other pictures drawn
+// to be printed or posted. Only the merchant's pages load this.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Color } from "../../engine/look";
 import { photoUrl } from "../api";
@@ -8,6 +8,7 @@ import { inWeChat, t } from "../i18n";
 import { saveFile } from "../save";
 import { type Drawing, useDrawing } from "./drawing";
 import { brandStyle, Sheet, Stepper, useLang } from "./common";
+import type { FlyerParts } from "./flyer";
 import { signOf } from "./standin";
 
 /** One good alone, as a picture of its own. */
@@ -15,15 +16,17 @@ export interface PosterGood {
   id: string;
   name: string;
   photo: string | null;
-  draw: () => Promise<Blob>;
+  parts: () => FlyerParts;
 }
+/** What's on it, drawn (flyer.ts comes with the first one). */
+export const flyerOf = async (parts: FlyerParts): Promise<Blob> => (await import("./flyer")).drawFlyer(parts);
 
 export function PosterView({ name, draw, onClose, title = t("posterTitle"), color = "amber", goods = [] }: { name: string; draw: () => Promise<Blob>; onClose: () => void; title?: string; /** its shop's */ color?: Color; /** what else it can be of */ goods?: PosterGood[] }) {
   useLang();
   const [of, setOf] = useState("");
   const one = goods.find((good) => good.id === of);
   const called = one?.name ?? name;
-  const drawing = useDrawing(`${called} ${t("posterFile")}`, one?.draw ?? draw, of);
+  const drawing = useDrawing(`${called} ${t("posterFile")}`, one ? () => flyerOf(one.parts()) : draw, of);
   return (
     <Sheet title={title} onClose={onClose} footer={drawing.made && !inWeChat() ? <PosterWays drawing={drawing} /> : undefined}>
       {goods.length > 0 && (

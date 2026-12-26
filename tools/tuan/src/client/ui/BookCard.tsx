@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BookingCard, BookingNow } from "../../api";
 import { BASE } from "../../base";
-import { bookingClock, dayNow, dayOf, freeNow, openAt, soonest, spareNow, type BookingKind, type BookingUnit } from "../../engine/booking";
+import { bookingClock, dayNow, dayOf, freeNow, openAt, soonest, spareNow, type BookingKind, type BookingPlan, type BookingUnit } from "../../engine/booking";
 import { plainDollars } from "../../engine/money";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
@@ -48,6 +48,9 @@ export function priceLine({ price, minutes, rates = [] }: Pick<BookingKind, "pri
   const [least, most] = [Math.min(...all), Math.max(...all)];
   return t(minutes === null ? "bookPerHour" : "bookPerTime", { m: least === most ? plainDollars(least) : `${plainDollars(least)}–${plainDollars(most)}` });
 }
+
+/** What can be booked and what it costs, for the shop's picture (flyers.ts). */
+export const bookable = (plan: BookingPlan) => plan.kinds.map((kind) => ({ name: said(kind.name), price: priceLine(kind), photo: null }));
 
 /** One kind's tables, a mark each: lit ones are free. */
 function Spots({ free, count, label }: { free: number; count: number; label: string }) {
