@@ -297,8 +297,10 @@
 [data-dry] .tio-level {
   visibility: hidden;
 }
+.tio-fall {
+  stop-color: color-mix(in oklab, var(--tio) 82%, var(--color-text));
+}
 .tio-stream {
-  fill: color-mix(in oklab, var(--tio) 82%, var(--color-text));
   animation: tio-stream 0.18s steps(2, jump-none) infinite alternate;
 }
 @keyframes tio-stream {

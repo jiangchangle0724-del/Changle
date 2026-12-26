@@ -44,4 +44,4 @@ changle.ca/g/top-it-off，2026-12-24 做的。手机就是一杯水：躺着平�
 
 ## 别的对话改过的
 
-- 2026-12-26（流程 · muse 每日建议）：分队和大屏换成站在圆台上的玩家自己，头上顶着水杯，掉了的杯子扣着（`party/topoff/Runner.tsx`）。桶是画出来的玻璃桶，水在它后面涨、会晃（`Tubs.tsx`）。`scripts/topoff_check.cjs` 跟着改了，整局跑通。
+- 2026-12-26（流程 · muse 每日建议）：分队和大屏换成站在圆台上的玩家自己，头上顶着水杯，掉了的杯子扣着（`party/topoff/Runner.tsx`）。桶是画出来的玻璃桶，水在它后面涨、会晃（`Tubs.tsx`）。规则图第三张跟着重拍（`how/topoff-tubs`，老的 `topoff-pour` 留着没删）。`scripts/topoff_check.cjs` 跟着改了，整局跑通。

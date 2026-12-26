@@ -80,7 +80,8 @@ function Tub({ share, pouring }: { share: number; pouring: boolean }) {
   const id = useId();
   const y = FOOT.y - share * (FOOT.y - LIP.y - 14);
   const wide = (FOOT.rx + share * (LIP.rx - FOOT.rx)) / LIP.rx;
-  const stream = <path className="tio-stream" d={`M296 -60 Q272 -20 270 60 L268 ${y} H292 L294 60 Q296 -16 322 -60 Z`} />;
+  // (it comes from a glass nobody sees: thin air at the top, or it ended like a cut hose)
+  const stream = <path className="tio-stream" style={{ fill: `url(#${id}fall)` }} d={`M296 -60 Q272 -20 270 60 L268 ${y} H292 L294 60 Q296 -16 322 -60 Z`} />;
   return (
     <svg viewBox="20 0 520 466" aria-hidden="true" data-pour={pouring || undefined} data-dry={share === 0 || undefined}>
       <defs>
@@ -90,6 +91,10 @@ function Tub({ share, pouring }: { share: number; pouring: boolean }) {
         <clipPath id={`${id}up`}>
           <rect x="200" y="-80" width="160" height="262" />
         </clipPath>
+        <linearGradient id={`${id}fall`} gradientUnits="userSpaceOnUse" x1="0" y1="-60" x2="0" y2="50">
+          <stop className="tio-fall" offset="0" stopOpacity="0" />
+          <stop className="tio-fall" offset="1" />
+        </linearGradient>
         <linearGradient id={`${id}water`} x1="0" y1="0" x2="0" y2="1">
           <stop className="tio-water-top" offset="0" />
           <stop className="tio-water-deep" offset="1" />

@@ -409,7 +409,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   // (its own line of poses and prints: scripts/art/shot_how.py)
   shot: [
     pages(
-      "shot-pose",
+      "shot-line",
       f("对手给每人挑一个动作", "The other side picks everybody a pose.", {
         left: { mascot: "point", tint: 0 },
         center: { prop: "phone" },
@@ -479,7 +479,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     pages(
-      "topoff-pour",
+      "topoff-tubs",
       f("剩下的倒进桶里，桶更满的队赢", "Pour what's left. The fuller tub wins.", {
         left: { mascot: "hide", tint: 1 },
         center: { mascot: "cheer", tint: 0 },
