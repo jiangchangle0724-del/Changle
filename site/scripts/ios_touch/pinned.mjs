@@ -29,7 +29,10 @@ export default async (h) => {
   /** a quick pull, that goes on by itself when the finger lets go */
   const pull = async (dy, ms = 160) => h.drag("body", [[0, dy]], ms, [0, dy < 0 ? 0.18 : -0.18]);
   const said = (x) => JSON.stringify(x);
-  /** something that has come to rest, with nothing over it: a slow Mac's sheet is still on its way after a second */
+  /**
+   * something that has come to rest, with nothing over it: a slow Mac's sheet is still on its way after a second. (By its own name: an
+   * iPhone's buttons have an input each that nobody sees, the switch that ticks in the hand, src/lib/tick.tsx.)
+   */
   const atRest = (css) => h.until(`(() => { const e = document.querySelector(${JSON.stringify(css)}), r = e?.getBoundingClientRect(); if (!r?.width) return false; const was = window.restedAt; window.restedAt = r.top; return was === r.top && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`, 12000);
 
   // ---- Safari itself, nothing wrong: a friend's code half typed in 开局, the keyboard gone, and it scrolls as pages do
@@ -38,9 +41,9 @@ export default async (h) => {
   await h.calm();
   const rests = (await h.js(FOOT)).foot;
   await h.tap(".dock-join");
-  h.check(await atRest(".sheet input"), "开局 is up");
-  await h.tap(".sheet input");
-  await h.type(".sheet input", "hua");
+  h.check(await atRest("#online-code"), "开局 is up");
+  await h.tap("#online-code");
+  await h.type("#online-code", "hua");
   await h.wait(900);
   await h.shot("safari-1-typing");
   h.say("typing:", said(await h.js(FOOT)));
@@ -107,10 +110,10 @@ export default async (h) => {
   await h.js(`(scrollTo(0, 240), 1)`);
   await h.wait(600);
   await h.tap(".dock-join");
-  h.check(await atRest(".sheet input"), "开局 is up again");
-  await h.tap(".sheet input");
+  h.check(await atRest("#online-code"), "开局 is up again");
+  await h.tap("#online-code");
   await h.wait(1800);
-  await h.type(".sheet input", "ming");
+  await h.type("#online-code", "ming");
   await h.wait(600);
   await h.shot("app-8-typing");
   const typing = await h.js(`(() => { const v = visualViewport, r = document.querySelector(".sheet").getBoundingClientRect(); return { sheet: Math.round(r.bottom), keys: Math.round(v.offsetTop + v.height), tall: innerHeight, window: Math.round(v.pageTop) }; })()`);
