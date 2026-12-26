@@ -1818,6 +1818,15 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   them, or follow one another with no money sign (`巴斯克 6寸 45 8寸 65`). `热菜：` and `周一：` before goods on a line are their
   heading. Numbers with nothing after them count the goods where the lines go one, two, three. `10个起订`, `+$1`, `3 for $60`
   under several goods and `满50减5` aren't goods or how much one is; `$80起`, `$120+` and `from $80` are said of the good.
+- **However it's written** (T165, 2026-12-25). `tests/paste-many.test.ts` makes up shops and writes their lists every which way: a dozen
+  ways to write a price, ten things between it and the name, numbers and marks, options in a row, under the name, in brackets or in
+  pairs (`6寸/8寸 $45/$65`: `byPairs`), notes, headings, and what a chat says around them. Every good has to come back by its name, its
+  option and its price, and nothing else may. Six lists in ten lost something without a word before it was there. What it
+  taught the rules: a marked name with no price has the unmarked lines under it for its options (`kindsUnder`); `每份16刀` and `一磅$7.99` are
+  the price of one (`PER_FIRST`); a list has money signs if its goods have (`hasSign`), whatever a delivery costs; a line that forgot
+  its sign is a good like the rest; one good a line is how a list goes, if most of its lines do (`asKinds`). Numbers that begin at one
+  again are a new part under a heading, or one thing's sizes; else they're people's orders (`goesOn`), and those with a price on them are
+  shown as left out. Its `MONEY_ZH`, `join` and `how` are the place to add another way of writing; then the rules.
 - **A menu that's a picture** (T160): the phone takes the words off it (WeChat's 提取文字 on any phone, the iPhone's own in its
   photos; the sheet says how, and so does 先试试), and they're pasted like any list. What comes off has its prices on lines of
   their own: under each name, over it, or a column of them after a column of names. `fromPicture` puts each back with its

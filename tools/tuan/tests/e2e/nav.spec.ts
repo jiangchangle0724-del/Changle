@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import type { ShopPage } from "../../src/api";
-import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
+import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, turned, typeWho } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -47,7 +47,7 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await link.click();
     await expect(page).toHaveURL(shop);
     expect(await sameDocument(page)).toBe(true);
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "push");
+    await turned(page, "push");
     await expect(page.locator("h1")).toHaveText(name);
     await expect(page).toHaveTitle(new RegExp(name));
     await settled(page);
@@ -59,7 +59,7 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await settled(page);
     await page.goBack();
     await expect(page).toHaveURL(shop);
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+    await turned(page, "pop");
     await expect(page.locator("h1")).toHaveText(name);
     await settled(page);
     await page.goBack();
@@ -73,7 +73,7 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await tab(page, "shops").click();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     await tab(page, "cart").click();
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "tab");
+    await turned(page, "tab");
     await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "购物车" : "Cart");
     expect(await sameDocument(page)).toBe(true);
   });
@@ -237,7 +237,7 @@ test("the shop link pops to the kept shelves and scroll while the refresh is hel
   }
   await page.goForward();
   await expect(page).toHaveURL(good);
-  await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+  await turned(page, "pop");
   await expect(page.locator(".page-good h1")).toBeVisible();
   expect(await sameDocument(page)).toBe(true);
 });
