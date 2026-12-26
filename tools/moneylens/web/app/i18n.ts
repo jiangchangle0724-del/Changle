@@ -829,6 +829,7 @@ const STRINGS = {
   savedLocked: { zh: "保险库锁上了。这份账单存在这台设备上，再打开保险库时会送到服务器。", en: "The vault locked. The statement is saved on this device and goes to the server when you open the vault again." },
   savedGone: { zh: "服务器上已经没有这个保险库了（在别的设备上清空了，或者重新建过），这份账单没存上。", en: "This vault is no longer on the server (it was erased or made anew on another device), so the statement wasn't saved." },
   importDone: { zh: "好了", en: "Done" },
+  stepDone: { zh: "（已完成）", en: "(done)" },
   importSortNow: { zh: "现在分一分（{n} 笔）", en: "Sort them now ({n})" },
   importHelpTitle: { zh: "怎么从网银下载账单", en: "How to download a statement from your bank" },
   importHelp1: { zh: "在电脑或手机的浏览器里登录你银行的网站（不是银行的 App）。", en: "Sign in to your bank's website in a browser, on a computer or a phone (not the bank's app)." },

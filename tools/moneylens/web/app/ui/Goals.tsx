@@ -1,7 +1,8 @@
 import { countUsage } from "./usage";
 // Savings goals, each edited under its row, as budgets are. Vault lifetime follows Budgets and Ledger.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { cushionOf, goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, removeGoal, setGoal, type Goal } from "../../../src/app/goals";
+import { goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, type Goal } from "../../../src/app/goals";
+import { cushionOf, removeGoal, setGoal } from "../../../src/app/goalset";
 import { goalStep } from "../../../src/app/steps";
 import { isDay } from "../../../src/core/dates";
 import { parseAmount, toDecimalString } from "../../../src/core/money";

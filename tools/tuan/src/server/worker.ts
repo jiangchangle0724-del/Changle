@@ -164,7 +164,7 @@ import { placeOf } from "../engine/route";
 import { moveRun, readRunMove, RUN_MAX, runOver, settledRun, standsAt, startRun, toGo, type Run } from "../engine/run";
 import { pickupIcs } from "../engine/ics";
 import { pulseSince } from "../engine/pulse";
-import { CLERK, RIGHTS, can, lookOrder, maskName, maskPhone, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
+import { CLERK, RIGHTS, can, given, lookOrder, maskName, maskPhone, merchantOrder, helperShut, readRights, rightForMove, strangersPage, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince, stretchesOf } from "../engine/report";
@@ -173,6 +173,7 @@ import { homeRow } from "../engine/foryou";
 import { bump, giveBack, networkOf, sha256, tailKey, take, tried, used } from "./gate";
 import { together } from "./together";
 import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
+import { isRobot, isShutOut } from "../../../../site/worker/trapsTool";
 import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
@@ -306,6 +307,7 @@ import {
   noteIssuePhoto,
   sentForIssue,
   promoChoice,
+  sealedTo,
   sentForReview,
   setShopListed,
   setShopSummary,
@@ -373,7 +375,7 @@ import { cameAfter, keepNew, onNow, readAreas, readNew, rollOffers, seriesFrom, 
 import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, runsWithMade, saveRun, someGoods } from "./runs";
 import { nearGoods } from "./near";
 import { countBest, dropPromo, expireTop, homeTop, noteTopSale, promoNews, promosPage, putUp, takeDown, topPage } from "./top";
-import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
+import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Asked, type Who } from "./who";
 import { settleAccount } from "./whose";
 
 /** The most an order's body may be, and a whole group buy's. */
@@ -457,7 +459,7 @@ async function onlyNew(req: Request, count: Promise<string>, read: () => Promise
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
-  payown: 403, bad: 400, payemail: 400, vouch: 400, name: 400, phone: 400, lines: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
+  payown: 403, bad: 400, again: 400, payemail: 400, vouch: 400, name: 400, phone: 400, lines: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
   title: 400, closes: 400, opens: 400, email: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, away: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
@@ -1365,8 +1367,9 @@ async function tellAsked(env: Env, shop: Shop, id: string, good: string, words: 
 }
 
 /** 商品问答: a buyer answers, from their order once it's in their hands, a question about one of its goods; their order's page again. */
-async function answerMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, db, code, now);
+async function answerMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   const why = reviewReady(found.order, now);
   if (why) return refuse(why);
@@ -1593,20 +1596,25 @@ async function putIn(env: Env, ctx: ExecutionContext | undefined, offerId: strin
   return refuse("busy");
 }
 
+/** Whose sign-in a buyer's phone sent along, if any (one that's no longer good is counted, for the network it came from). */
+async function accountOf(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Asked | null> {
+  const token = buyerToken(req);
+  if (!token) return null;
+  const network = `signin:${await networkOf(req)}`;
+  const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
+  if (!asked.ok && asked.error === "signin") await bump(env.DB, network, now);
+  return asked;
+}
+
 /**
  * The account an order is placed from, or null: nobody is signed in on this phone, and the owner lets
  * them order so. A sign-in that's no longer good, or none, is refused only while an order asks for one.
  */
 async function buyerOf(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Who | null | Response> {
-  const token = buyerToken(req);
-  if (token) {
-    const network = `signin:${await networkOf(req)}`;
-    const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
-    if (asked.ok) return asked.who;
-    // (the rooms server not answering never costs a shop an order)
-    if (asked.error === "down") return null;
-    if (asked.error === "signin") await bump(env.DB, network, now);
-  }
+  const asked = await accountOf(req, env, ctx, now);
+  if (asked?.ok) return asked.who;
+  // (the rooms server not answering never costs a shop an order)
+  if (asked?.error === "down") return null;
   return (await orderDoor(env)) ? refuse("signin") : null;
 }
 
@@ -1615,14 +1623,8 @@ async function buyerOf(req: Request, env: Env, ctx: ExecutionContext | undefined
  * already (each with its last four) that are nobody's yet, placed before it signed in, become the account's too.
  */
 async function seeAccountOrders(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Response> {
-  const token = buyerToken(req);
-  if (!token) return refuse("signin");
-  const network = `signin:${await networkOf(req)}`;
-  const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
-  if (!asked.ok) {
-    if (asked.error === "signin") await bump(env.DB, network, now);
-    return refuse(asked.error);
-  }
+  const asked = await accountOf(req, env, ctx, now);
+  if (!asked?.ok) return refuse(asked?.error ?? "signin");
   const input = await body(req, REVIEW_BODY_MAX);
   const mine = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
   if (!mine || mine.length > MINE_MAX) return refuse("bad");
@@ -2063,18 +2065,28 @@ function checkTail(tries: ReadonlyMap<string, number>, code: string, tail: strin
  * A buyer's own order: its code and the last four digits of the phone number it was placed with.
  * A wrong code and a wrong number are answered alike. Wrong tries are counted, for the network
  * they come from and for the order they're aimed at.
+ *
+ * 你的单，只认你的账号 (T174): one that was placed from an account (`sealedTo`) is that account's. The code and four digits, which
+ * the shop's people have too and a friend may be given, open only a look at it (`look`: `hidden`, to be shown as `strangersPage`).
  */
-async function findMine(req: Request, db: D1Database, codeText: string, now: number): Promise<{ book: OfferBook; order: Order } | Response> {
+async function findMine(req: Request, env: Env, ctx: ExecutionContext | undefined, codeText: string, now: number, look = false): Promise<{ book: OfferBook; order: Order; hidden: OrderPage["hidden"] } | Response> {
+  const db = env.DB;
   const network = `find:${await networkOf(req)}`;
   const code = tidyOrderCode(codeText);
   const tail = req.headers.get(TAIL_HEADER) ?? "";
   const valid = ORDER_RE.test(code);
   // (all of it asked for at once, T125: nothing of it is said before both counts have been looked at)
-  const [tries, order, book] = await Promise.all([tried(db, "orders", network, [[code, tail]], WRONG_PER_NETWORK, now), valid ? orderByCode(db, code) : null, valid ? loadBook(db, { order: code }) : null]);
+  const [tries, order, book, account] = await Promise.all([
+    tried(db, "orders", network, [[code, tail]], WRONG_PER_NETWORK, now), valid ? orderByCode(db, code) : null, valid ? loadBook(db, { order: code }) : null, valid ? sealedTo(db, code) : null,
+  ]);
   if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
   const error = checkTail(tries, code, tail, order?.phone);
-  if (error || !order) return refuse(error ?? "notfound");
-  return book ? { book, order } : refuse("notfound");
+  if (error || !order || !book) return refuse(error ?? "notfound");
+  const asked = account === null ? null : await accountOf(req, env, ctx, now);
+  if (account === null || (asked?.ok && asked.who.id === account)) return { book, order, hidden: undefined };
+  const why = asked?.ok ? "forbidden" : (asked?.error ?? "signin");
+  if (!look) return refuse(why);
+  return { book, order, hidden: why === "forbidden" ? "other" : why === "signin" ? "out" : "busy" };
 }
 
 /** Why a buyer may not change or cancel their order themselves, or null when they may. */
@@ -2090,9 +2102,9 @@ async function reread(db: D1Database, order: Order): Promise<{ book: OfferBook; 
   return book && fresh ? { book, order: fresh } : null;
 }
 
-async function seeOrder(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, db, code, now);
-  return found instanceof Response ? found : json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage);
+async function seeOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env, ctx, code, now, true);
+  return found instanceof Response ? found : json((await withOwn(env.DB, found.book, found.order, now, found.hidden)) satisfies OrderPage);
 }
 
 /** 拼单: the names an order's page shows of the friends who ordered from its link (the latest). */
@@ -2120,7 +2132,7 @@ const doorSent = async (db: D1Database, shopId: string, what: "custom" | "bookin
  * A buyer's own order with their review of it and whether they may write one now; and 拼单: the
  * friends who ordered from its link, and whose link it came from (names kept short).
  */
-async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now: number): Promise<OrderPage> {
+async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now: number, hidden?: OrderPage["hidden"]): Promise<OrderPage> {
   // (门牌, T111: only while it's still to be picked up)
   const { offer, points } = book;
   const point = order.how === "pickup" && order.pickedAt === null ? points.find((one) => one.id === order.pickupId) : undefined;
@@ -2138,7 +2150,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
   ]);
   const page = orderPage(book, order, now);
   const next = page.offer.state === "closed" ? await onNow(db, offer.series ?? "", offer.id, now) : null;
-  return {
+  const all: OrderPage = {
     ...page,
     order: { ...page.order, receivedAt: order.receivedAt, hereSeen: order.hereSeen },
     ...(order.point && { point: order.point }),
@@ -2159,6 +2171,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     ...outNow(runs, order.code, now),
     ...door,
   };
+  return hidden ? strangersPage(all, hidden) : all;
 }
 
 /**
@@ -2247,7 +2260,7 @@ async function seeForYou(req: Request, db: D1Database, now: number): Promise<Res
 /** The buyer reviews their order, once it's in their hands; once. Its shop's people are told by mail (src/server/notify.ts notifyReviews). */
 async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
   const db = env.DB;
-  const found = await findMine(req, db, code, now);
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   if (found.book.shop.demo) return refuse("demo");
   const read = readReview(await body(req, REVIEW_BODY_MAX));
@@ -2323,9 +2336,9 @@ async function visitPhoto(req: Request, env: Env, kind: VisitKind, codeText: str
  * its shop's), within the site's pictures a day, and ten a day for one order (a few tries at three);
  * noted as this order's, so its review may name it.
  */
-async function reviewPhoto(req: Request, env: Env, code: string, now: number, forIssue = false): Promise<Response> {
+async function reviewPhoto(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number, forIssue = false): Promise<Response> {
   const db = env.DB;
-  const found = await findMine(req, db, code, now);
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   // (订单有问题: a picture of what went wrong is sent the same way, while a problem may be raised and none has been)
   const why = forIssue ? issueShut(found.order, now) : reviewReady(found.order, now);
@@ -2367,7 +2380,7 @@ async function issuePicture(req: Request, env: Env, ctx: ExecutionContext | unde
   const db = env.DB;
   if (!PHOTO_RE.test(id) || !ORDER_RE.test(code)) return refuse("notfound");
   if (req.headers.has(TAIL_HEADER)) {
-    const found = await findMine(req, db, code, now);
+    const found = await findMine(req, env, ctx, code, now);
     if (found instanceof Response) return found;
   } else {
     const who = await signedIn(req, env, ctx, now);
@@ -2383,8 +2396,8 @@ async function issuePicture(req: Request, env: Env, ctx: ExecutionContext | unde
   return serveIssuePhoto(env, id, small, !(await sentForIssue(db, code, [id])));
 }
 
-async function promoPush(req: Request, env: Env, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, env.DB, code, now);
+async function promoPush(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   // (示例店: nobody is told anything about one)
   if (found.book.shop.demo) return refuse("demo");
@@ -2407,7 +2420,7 @@ async function issueMine(req: Request, env: Env, ctx: ExecutionContext | undefin
   const db = env.DB;
   const input = await body(req, REVIEW_BODY_MAX);
   if (!input) return refuse("bad");
-  const found = await findMine(req, db, code, now);
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   if (found.book.shop.demo) return refuse("demo");
   const why = issueShut(found.order, now);
@@ -2429,12 +2442,12 @@ async function receive(db: D1Database, order: Order, now: number): Promise<Order
   return (await markOrder(db, order, { receivedAt: now }, now)) ? orderByCode(db, order.code) : null;
 }
 
-async function receivedMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, db, code, now);
+async function receivedMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
-  const got = await receive(db, found.order, now);
+  const got = await receive(env.DB, found.order, now);
   if (!got || typeof got === "string") return refuse(got ?? "busy");
-  return json(await withOwn(db, found.book, got, now));
+  return json(await withOwn(env.DB, found.book, got, now));
 }
 
 /**
@@ -2446,7 +2459,8 @@ async function hereMine(req: Request, env: Env, ctx: ExecutionContext | undefine
   const db = env.DB;
   const input = await body(req, CODE_BODY_MAX);
   if (!input) return refuse("bad");
-  const found = await findMine(req, db, code, now);
+  // (whoever comes for it, a friend too)
+  const found = await findMine(req, env, ctx, code, now, true);
   if (found instanceof Response) return found;
   const why = hereShut(found.order);
   if (why) return refuse(why);
@@ -2459,7 +2473,7 @@ async function hereMine(req: Request, env: Env, ctx: ExecutionContext | undefine
     await stepped(db, fresh.order.code, "here", null, now, note);
     await afterwards(ctx, tellHere(env, fresh.book, fresh.order, now));
   }
-  return json((await withOwn(db, fresh.book, fresh.order, now)) satisfies OrderPage);
+  return json((await withOwn(db, fresh.book, fresh.order, now, found.hidden)) satisfies OrderPage);
 }
 
 /** 我到了: the phones of a shop's people that asked to be told ring, helpers' too (handing over is theirs as well). */
@@ -2514,8 +2528,9 @@ async function tellIssueAnswer(env: Env, book: OfferBook, order: Order, issue: I
 
 const talkFor = async (db: D1Database, order: Order, side: TalkSide, now: number): Promise<TalkPage> => ({ ...(await talkPageOf(db, order.code, side)), open: talkOpen(order, now), now });
 /** What's written on their order, to its buyer: what the shop wrote is seen by that. */
-async function seeTalk(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, db, code, now);
+async function seeTalk(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   const page = await talkFor(db, found.order, "buyer", now);
   await sawTalk(db, found.order.code, "buyer", now);
@@ -2529,7 +2544,7 @@ async function writeTalk(req: Request, env: Env, ctx: ExecutionContext | undefin
   const db = env.DB;
   const note = readTalk(await body(req, REVIEW_BODY_MAX), "buyer");
   if (!note) return refuse("bad");
-  const found = await findMine(req, db, codeText, now);
+  const found = await findMine(req, env, ctx, codeText, now);
   if (found instanceof Response) return found;
   const { book, order } = found;
   if (!talkOpen(order, now)) return refuse("closed");
@@ -2593,8 +2608,8 @@ async function keepTalkPicture(req: Request, env: Env, order: Order, demo: boole
   await bump(db, PHOTOS_ALL, now);
   return json({ id } satisfies Made, 201);
 }
-async function talkPhoto(req: Request, env: Env, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, env.DB, code, now);
+async function talkPhoto(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   if ((await bump(env.DB, `tphotos:${await networkOf(req)}`, now)) > TALK_PICTURES_PER_NETWORK) return refuse("limit");
   return keepTalkPicture(req, env, found.order, !!found.book.shop.demo, "buyer", now);
@@ -2608,7 +2623,7 @@ async function talkPicture(req: Request, env: Env, ctx: ExecutionContext | undef
   if (!PHOTO_RE.test(id)) return refuse("notfound");
   const buyer = req.headers.has(TAIL_HEADER);
   let found: { order: Order } | Response;
-  if (buyer) found = await findMine(req, env.DB, codeText, now);
+  if (buyer) found = await findMine(req, env, ctx, codeText, now);
   else {
     const who = await signedIn(req, env, ctx, now);
     if (who instanceof Response) return who;
@@ -2655,13 +2670,14 @@ async function answerOne(req: Request, db: D1Database, who: Who, code: string, n
   return fresh ? json(((({ shopId: _shop, ...one }) => one)(fresh)) satisfies MyReview) : refuse("notfound");
 }
 
-async function changeOrder(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
+async function changeOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
   // Up to 60 named lines and their discounts. Keep the original limit on the rest.
   const input = await body(req, ORDER_BODY_MAX * 6);
   if (Array.isArray(input?.lines) && input.lines.length > LINES_MAX) return refuse("lines");
   if (input && JSON.stringify({ ...input, quote: undefined }).length > ORDER_BODY_MAX) return refuse("bad");
   if (!input) return refuse("bad");
-  const found = await findMine(req, db, code, now);
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   let at: { book: OfferBook; order: Order } | null = found;
   for (let tries = 0; at && tries < 2; tries++) {
@@ -2695,8 +2711,9 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
   return at ? refuse("busy") : refuse("notfound");
 }
 
-async function cancelMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, db, code, now);
+async function cancelMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const found = await findMine(req, env, ctx, code, now);
   if (found instanceof Response) return found;
   let at: { book: OfferBook; order: Order } | null = found;
   for (let tries = 0; at && tries < 2; tries++) {
@@ -2717,8 +2734,8 @@ async function cancelMine(req: Request, db: D1Database, code: string, now: numbe
 // ---------- 手机推送 (src/server/push.ts) ----------
 
 /** A buyer's phone asks to be told of their order's moves, or not any more: opened with its four digits, as the order is. */
-async function orderPush(req: Request, env: Env, code: string, now: number): Promise<Response> {
-  const found = await findMine(req, env.DB, code, now);
+async function orderPush(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env, ctx, code, now, true);
   return found instanceof Response ? found : found.book.shop.demo ? refuse("demo") : pushSwitch(req, env, "order", found.order.code, now);
 }
 
@@ -3279,15 +3296,19 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const [listed, summary, helpers, gives] = await Promise.all([
     shopListed(db, shop.id), shopSummary(db, shop.id), can(member.rights, "people") ? helpersOf(db, shop.id) : undefined, who.owner && shop.status === "pending" ? givesOf(db) : null,
   ]);
-  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed, summary, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers, ...(member.role === "full" ? {} : { helps: true as const }), ...(gives ? { give: gives.get(slug) } : {}) } satisfies MyShopPage);
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed, summary, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers, ...(helpers && giver(who, member)), ...(member.role === "full" ? {} : { helps: true as const }), ...(gives ? { give: gives.get(slug) } : {}) } satisfies MyShopPage);
 }
 
-/** 店员权限: list and manage helpers independently of access to shop settings. */
+/** 只能给自己有的 (T173): whose rights bound what's given here, for a helper; whoever runs the shop gives any. */
+const giver = (who: Who, { role, rights }: Member): Pick<HelpersPage, "me"> => (role === "full" ? {} : { me: { email: who.email, rights } });
+
+/** 店员权限: list and manage helpers independently of access to shop settings. A helper who does gives only what they have, and nobody changes their own (T173). */
 async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const here = await atShop(db, who, slug, "people");
   if (here instanceof Response) return here;
-  const { shop } = here;
-  if (req.method === "GET") return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
+  const { shop, member } = here;
+  const list = async () => json({ helpers: await helpersOf(db, shop.id), ...giver(who, member) } satisfies HelpersPage);
+  if (req.method === "GET") return list();
   const input = await body(req, ORDER_BODY_MAX);
   if (!input || (input.do !== "add" && input.do !== "remove" && input.do !== "rights")) return refuse("bad");
   // (one already there is named as the list has it: an email, or one put aside, src/server/whose.ts)
@@ -3301,9 +3322,10 @@ async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, 
   else if (input.do === "add") {
     const shut = helperShut(email, await fullMembers(db, shop.id), (await helpersOf(db, shop.id)).map((one) => one.email));
     if (shut) return refuse(shut);
-    await addHelper(db, shop.id, email, now, rights);
-  } else if (!(await changeHelper(db, shop.id, email, rights))) return refuse("notfound");
-  return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
+    await addHelper(db, shop.id, email, now, given(member.rights, rights));
+  } else if (member.role !== "full" && email === who.email) return refuse("forbidden");
+  else if (!(await changeHelper(db, shop.id, email, (was) => given(member.rights, rights, was)))) return refuse("notfound");
+  return list();
 }
 
 /** The times a day a shop's people are told that how it's paid was changed. */
@@ -4849,7 +4871,10 @@ async function tellOwners(env: Env, application: NewApplication, email: string, 
 async function applyForShop(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, now: number): Promise<Response> {
   const db = env.DB;
   const open = await openApplicationOf(db, who.email);
-  const read = readApplication(await body(req, ORDER_BODY_MAX), open?.shop, now);
+  const sent = await body(req, ORDER_BODY_MAX);
+  // (a box nobody sees: a page a phone filled in by itself empties it, and asks once more)
+  if (isRobot(req, env.TRAPS, ctx, "shop", sent)) return refuse("again");
+  const read = readApplication(sent, open?.shop, now);
   if (!read.ok) return refuse(read.error);
   const network = `apply:${await networkOf(req)}`;
   if ((await used(db, network, now)) >= APPLY_PER_NETWORK) return refuse("limit");
@@ -5605,22 +5630,22 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   // a button pressed on a merchant's notification (src/client/sw.js): what its pass allows
   if (n === 2 && a === "push" && b === "act" && post) return pushAct(req, env, ctx, now);
   if (a === "orders" && b) {
-    if (n === 2 && get) return seeOrder(req, db, b, now);
-    if (n === 2 && post) return changeOrder(req, db, b, now);
-    if (n === 3 && c === "cancel" && post) return cancelMine(req, db, b, now);
+    if (n === 2 && get) return seeOrder(req, env, ctx, b, now);
+    if (n === 2 && post) return changeOrder(req, env, ctx, b, now);
+    if (n === 3 && c === "cancel" && post) return cancelMine(req, env, ctx, b, now);
     if (n === 3 && c === "review" && post) return reviewMine(req, env, ctx, b, now);
-    if (n === 3 && c === "answers" && post) return answerMine(req, db, b, now);
-    if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
+    if (n === 3 && c === "answers" && post) return answerMine(req, env, ctx, b, now);
+    if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, ctx, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
-    if (n === 3 && c === "talk") return get ? seeTalk(req, db, b, now) : post ? writeTalk(req, env, ctx, b, now) : refuse("notfound");
-    if (n === 3 && c === "pictures" && post) return talkPhoto(req, env, b, now);
+    if (n === 3 && c === "talk") return get ? seeTalk(req, env, ctx, b, now) : post ? writeTalk(req, env, ctx, b, now) : refuse("notfound");
+    if (n === 3 && c === "pictures" && post) return talkPhoto(req, env, ctx, b, now);
     if (get && c === "pictures" && (n === 4 || (n === 5 && parts[4] === "s"))) return talkPicture(req, env, ctx, b, d ?? "", n === 5, now);
-    if (n === 3 && c === "received" && post) return receivedMine(req, env.DB, b, now);
+    if (n === 3 && c === "received" && post) return receivedMine(req, env, ctx, b, now);
     if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
-    if (n === 3 && c === "promo" && post) return promoPush(req, env, b, now);
+    if (n === 3 && c === "promo" && post) return promoPush(req, env, ctx, b, now);
     if (get && c === "issue" && d === "photos" && (n === 5 || (n === 6 && parts[5] === "s"))) return issuePicture(req, env, ctx, b, parts[4], n === 6, now);
-    if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
-    if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
+    if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, ctx, b, now, true);
+    if (n === 3 && c === "push" && post) return orderPush(req, env, ctx, b, now);
   }
   // 中等尺寸图片 (T61): the pictures from before it still without a medium copy, and the owner's phone sending each one
   if (n === 3 && a === "owner" && b === "photos" && parts[2] === "medium" && get) {
@@ -5926,6 +5951,14 @@ const ACCOUNT_RE = /^[A-Za-z0-9_-]{4,40}$/;
 /** What a phone only looks at, though it's sent as a POST: the orders, shops and goods it remembers aren't for an address. */
 const LOOKS = new Set(["api/goods/look", "api/coupons/look", "api/shops/news", "api/orders/mine", "api/orders/account", "api/bookings/mine", "api/customs/mine", "api/foryou"]);
 
+/** …of those, what anybody may see. */
+const JUST_LOOKS = new Set(["api/goods/look", "api/shops/news", "api/foryou"]);
+/** Whether somebody is signed in on this phone, as a shop's or as a buyer. */
+async function somebody(req: Request, env: Env, ctx: ExecutionContext | undefined): Promise<boolean> {
+  const token = tokenOf(req) ?? buyerToken(req);
+  return !!token && !lookSlug(token) && (await whoIs(token, env, ctx, async () => true)).ok;
+}
+
 async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return plain("not found", 404);
@@ -5949,6 +5982,8 @@ async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
   const net = whereFrom(req);
   if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
+  // (a network that came to one of the site's traps, site/worker/traps.ts: it looks around, and does no more without a sign-in)
+  if ((req.method !== "GET" || req.headers.has(TAIL_HEADER)) && !JUST_LOOKS.has(parts.join("/")) && (await isShutOut(req, env.TRAPS, ctx)) && !(await somebody(req, env, ctx))) return refuse("limit");
   const answer = async (DB: D1Database) => {
     const res = await api(req, { ...env, DB }, ctx, url, parts.slice(1));
     const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;

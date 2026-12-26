@@ -363,7 +363,7 @@ describe("asking for a cake", () => {
     const { code } = a.data.custom;
     expect(said(await call("GET", `/customs/${code}`, undefined, { tail: "9999" }))).toBe("404 notfound");
     expect(said(await call("GET", `/customs/${code}`))).toBe("404 notfound");
-    expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [{ code, tail: "9999" }] })).data.customs).toEqual([]);
+    expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [{ code, tail: "9998" }] })).data.customs).toEqual([]);
     expect(await triesAt(code)).toBe(3);
     expect(said(await call("GET", `/customs/${code}`, undefined, { tail: "0101" }))).toBe("ok");
     expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [{ code, tail: "0101" }] })).data.customs).toHaveLength(1);

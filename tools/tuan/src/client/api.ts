@@ -409,8 +409,10 @@ export interface Mine {
   /** where it stood when last looked at (T78): its ticket is drawn at once, with no network too */
   card?: MineCard;
 }
+/** 示例店 (their addresses begin so): what a visitor did there is cleared away after a week (src/server/demo.ts). A phone lets go of it too, or it would go on asking for it, each a wrong try. */
+const cleared = (slug: string | undefined, since: number) => !!slug?.startsWith("demo-") && Date.now() - since > 7 * 86_400_000;
 export function myOrders(): Mine[] {
-  return readJson<Mine[]>("tuan.orders", []).filter((o) => o && typeof o.code === "string" && typeof o.tail === "string");
+  return readJson<Mine[]>("tuan.orders", []).filter((o) => o && typeof o.code === "string" && typeof o.tail === "string" && !cleared(o.card?.shop?.slug, o.at));
 }
 /** An order just placed, or opened: newest first, thirty at most. */
 export function rememberOrder(page: OrderPage, tail: string): void {
@@ -667,6 +669,12 @@ export function merchant<T>(path: string, fresh = false): Promise<T> {
   return request;
 }
 
+/**
+ * How a request says whose it is, about an order (or a booking, or what's made to order): the last four digits of the number
+ * it was placed with; and this phone's sign-in, if there is one, since an order placed from an account is that account's (T174).
+ */
+export const tailWords = (tail: string): Record<string, string> => ({ [TAIL_HEADER]: tail, ...(accountToken() ? { [ACCOUNT_HEADER]: accountToken() } : {}) });
+
 export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; /** 送礼物: the key a gift's giver's phone made for it */ key?: string; signedIn?: boolean; /** with the buyer's own sign-in, if there is one */ account?: boolean; signal?: AbortSignal; kept?: () => void; /** the count of changes the page has already (`merchant`) */ since?: string } = {}): Promise<T> {
   // 示例店的商家后台 only looks: a change isn't even sent (the server would refuse it too)
   if (init.method === "POST" && init.signedIn && lookingAt()) throw new ApiFail("demo");
@@ -677,7 +685,7 @@ export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body
       signal: init.signal,
       headers: {
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-        ...(init.tail ? { [TAIL_HEADER]: init.tail } : {}),
+        ...(init.tail ? tailWords(init.tail) : {}),
         ...(init.key ? { [KEY_HEADER]: init.key } : {}),
         // (a merchant's own pages only: a buyer's sign-in goes in a header of its own)
         ...(init.signedIn ? { authorization: `Bearer ${session()}` } : {}),
@@ -831,7 +839,7 @@ export interface HeldBooking {
   card: BookingCard;
 }
 export const BOOKINGS_KEPT = 20;
-export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number");
+export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number" && !cleared(one.card.shop?.slug, one.card.end ?? one.card.at));
 export const bookingTail = (code: string): string | null => myBookings().find((one) => one.code === code)?.tail ?? null;
 export function keepBookings(cards: readonly BookingCard[]): void {
   const now = new Map(cards.map((card) => [card.code, card]));
@@ -886,7 +894,7 @@ export interface HeldCustom {
   card: CustomCard;
 }
 export const CUSTOMS_KEPT = 20;
-export const myCustoms = (): HeldCustom[] => readJson<HeldCustom[]>("tuan.customs", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.day === "string");
+export const myCustoms = (): HeldCustom[] => readJson<HeldCustom[]>("tuan.customs", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.day === "string" && !cleared(one.card.shop?.slug, Date.parse(one.card.day)));
 export const customTail = (code: string): string | null => myCustoms().find((one) => one.code === code)?.tail ?? null;
 export function keepCustoms(cards: readonly CustomCard[]): void {
   const now = new Map(cards.map((card) => [card.code, card]));

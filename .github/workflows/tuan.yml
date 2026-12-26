@@ -8,9 +8,9 @@ name: tuan
 on:
   push:
     branches: [main]
-    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts", "site/src/shared/passed.ts"]
+    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
   pull_request:
-    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts", "site/src/shared/passed.ts"]
+    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:

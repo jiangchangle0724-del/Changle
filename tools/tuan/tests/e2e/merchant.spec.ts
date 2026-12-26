@@ -2108,6 +2108,48 @@ test("店员权限: a manager can dress the shop but cannot start a group buy af
   await expect(row).toHaveCount(0);
 });
 
+test("只能给自己有的 (T173): a helper who manages the others gives what they have; the rest is grey and stays, and their own row has no 权限", async ({ browser, request, browserName }) => {
+  const [mine, theirs] = browserName === "webkit" ? [2, 1] : [1, 2];
+  const email = (which: number) => (which === 2 ? "helper2@example.com" : "helper@example.com");
+  const { slug } = await shopOnly(request);
+  const hire = (who: string, rights: string[]) => request.post(`/tuan/api/my/shops/${slug}/helpers`, { headers: as(SESSION.leader), data: { do: "add", email: who, rights } });
+  expect((await hire(email(mine), ["handle", "people"])).status()).toBe(200);
+  expect((await hire(email(theirs), ["customers"])).status()).toBe(200);
+
+  const page = await phone(browser, { session: mine === 2 ? SESSION.helper2 : SESSION.helper, viewport: { width: 390, height: 1120 } });
+  await page.goto(`/tuan/my/s/${slug}?helpers=1`);
+  const panel = page.locator(".panel", { has: page.locator("#helpers-title") });
+  const own = panel.locator(".helpers li", { hasText: email(mine) });
+  const other = panel.locator(".helpers li", { hasText: email(theirs) });
+  await expect(own).toContainText("这是你");
+  await expect(own.getByRole("button", { name: "权限" })).toHaveCount(0);
+  await expect(panel.getByRole("radio", { name: /经理/ })).toHaveCount(0);
+  await expect(panel.getByRole("radio", { name: /你有的都给/ })).toBeVisible();
+  await fits(page, "helpers, for a helper who manages them");
+
+  await other.getByRole("button", { name: "权限" }).click();
+  const sheet = page.getByRole("dialog", { name: "权限" });
+  await expect(sheet).toContainText("灰色的你自己没有");
+  await expect(sheet.locator("input:disabled")).toHaveCount(6);
+  // 顾客资料 is the owner's gift: there, and not this helper's to take
+  await expect(sheet.getByRole("checkbox", { name: /顾客资料/ })).toBeChecked();
+  await sheet.locator("label", { hasText: "顾客资料" }).evaluate((label: HTMLElement) => label.click());
+  await expect(sheet.getByRole("checkbox", { name: /顾客资料/ })).toBeChecked();
+  await sheet.getByRole("button", { name: "你有的都给" }).click();
+  await expect(sheet.locator("input:checked")).toHaveCount(3);
+  await sheet.locator("label", { hasText: "管理店员" }).click();
+  await expect(sheet.locator("input:checked")).toHaveCount(2);
+  await fits(page, "a helper's rights, some of them not this one's to give");
+  const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(scan.violations.filter((one) => one.impact === "serious" || one.impact === "critical")).toEqual([]);
+  await test.info().attach("helper-rights-not-yours", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await sheet.getByRole("button", { name: "保存权限" }).click();
+  await expect(page.locator(".toast")).toHaveText("改好了");
+  await other.getByRole("button", { name: "权限" }).click();
+  await expect(sheet.locator("input:checked")).toHaveCount(2);
+  await expect(sheet.locator('input[name="handle"]')).toBeChecked();
+});
+
 test("店员账号: a shop's own people add a helper by their account's email; the helper sees the shop's orders and works on them, with nothing of what runs the shop; taken out, it's gone", async ({ browser, request, browserName }) => {
   // (each engine's helper is an account of its own: they share one database)
   const session = browserName === "webkit" ? SESSION.helper2 : SESSION.helper;

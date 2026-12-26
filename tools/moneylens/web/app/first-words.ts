@@ -93,7 +93,6 @@ export const FIRST = {
   outLeft: { zh: "已经退出登录。", en: "You're signed out." },
 
   // ---------- importing: its three steps ----------
-  stepDone: { zh: "（已完成）", en: "(done)" },
 
   // ---------- making and opening account vaults ----------
   accountMaking: { zh: "登录后就能打开你的账，不用另记口令。", en: "Your sign-in opens your records. There is no extra passphrase to remember." },
