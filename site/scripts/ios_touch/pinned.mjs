@@ -28,8 +28,13 @@ export default async (h) => {
   const press = async (words, within) => (h.check(await h.until(marked(words, within), 9000), `there is ${words}`) ? (await h.wait(300), await h.tap("[data-walk]")) : undefined);
   /** a quick pull, that goes on by itself when the finger lets go */
   const pull = async (dy, ms = 160) => h.drag("body", [[0, dy]], ms, [0, dy < 0 ? 0.18 : -0.18]);
+  /** the page has gone with it: on a Mac that stalls a pull can be seconds on its way to the page */
+  const went = () => h.until("pinnedWorst.moved > 100", 12000);
   const said = (x) => JSON.stringify(x);
-  /** something that has come to rest, with nothing over it: a slow Mac's sheet is still on its way after a second */
+  /**
+   * something that has come to rest, with nothing over it: a slow Mac's sheet is still on its way after a second. (By its own name: an
+   * iPhone's buttons have an input each that nobody sees, the switch that ticks in the hand, src/lib/tick.tsx.)
+   */
   const atRest = (css) => h.until(`(() => { const e = document.querySelector(${JSON.stringify(css)}), r = e?.getBoundingClientRect(); if (!r?.width) return false; const was = window.restedAt; window.restedAt = r.top; return was === r.top && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`, 12000);
 
   // ---- Safari itself, nothing wrong: a friend's code half typed in 开局, the keyboard gone, and it scrolls as pages do
@@ -38,9 +43,9 @@ export default async (h) => {
   await h.calm();
   const rests = (await h.js(FOOT)).foot;
   await h.tap(".dock-join");
-  h.check(await atRest(".sheet input"), "开局 is up");
-  await h.tap(".sheet input");
-  await h.type(".sheet input", "hua");
+  h.check(await atRest("#online-code"), "开局 is up");
+  await h.tap("#online-code");
+  await h.type("#online-code", "hua");
   await h.wait(900);
   await h.shot("safari-1-typing");
   h.say("typing:", said(await h.js(FOOT)));
@@ -98,6 +103,7 @@ export default async (h) => {
   h.check(back.foot === stands && !back.window && !back.hang, `the bar at its foot (${said(back)}; the page was at ${from})`);
   await h.js(WATCH);
   await pull(-420);
+  await went();
   await h.shot("app-7-back-and-pulled");
   await h.wait(1500);
   const again = await h.js("pinnedWorst");
@@ -107,10 +113,10 @@ export default async (h) => {
   await h.js(`(scrollTo(0, 240), 1)`);
   await h.wait(600);
   await h.tap(".dock-join");
-  h.check(await atRest(".sheet input"), "开局 is up again");
-  await h.tap(".sheet input");
+  h.check(await atRest("#online-code"), "开局 is up again");
+  await h.tap("#online-code");
   await h.wait(1800);
-  await h.type(".sheet input", "ming");
+  await h.type("#online-code", "ming");
   await h.wait(600);
   await h.shot("app-8-typing");
   const typing = await h.js(`(() => { const v = visualViewport, r = document.querySelector(".sheet").getBoundingClientRect(); return { sheet: Math.round(r.bottom), keys: Math.round(v.offsetTop + v.height), tall: innerHeight, window: Math.round(v.pageTop) }; })()`);
@@ -121,6 +127,7 @@ export default async (h) => {
   h.check(gone.foot === stands && !gone.window && !gone.hang && gone.seen === gone.tall, `the keyboard gone with it, all as it was (${said(gone)})`);
   await h.js(WATCH);
   await pull(-420);
+  await went();
   await h.wait(1500);
   const last = await h.js("pinnedWorst");
   h.check(last.bar < 0.6 && !last.window && last.moved > 100, `pulled again, the bar stays (${said(last)})`);
@@ -128,7 +135,8 @@ export default async (h) => {
 
   // ---- a page with fields of its own on it, not in a sheet
   const field = `(() => { document.querySelectorAll("[data-walk]").forEach((e) => e.removeAttribute("data-walk")); const e = [...document.querySelectorAll("input:not([type=checkbox],[type=radio],[type=file],[type=range]), textarea")].reverse().find((x) => { const r = x.getBoundingClientRect(); return r.width > 30 && r.top > 0 && r.bottom < innerHeight && x.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)); }); e?.setAttribute("data-walk", ""); return !!e; })()`;
-  for (const path of ["/tools/price", "/tools/currency", "/signin"]) {
+  // (the tools have keypads of their own)
+  for (const path of ["/signin"]) {
     await h.open(path, { store: { "touch.app": "1" } });
     if (!h.check(await h.until(field, 20000), `${path}: it opens`)) continue;
     await h.until(`document.documentElement.classList.contains("is-boxed")`, 20000);
@@ -137,7 +145,9 @@ export default async (h) => {
     await h.tap("[data-walk]");
     await h.wait(1800);
     const f = await h.js(`(() => { const v = visualViewport, r = document.activeElement.getBoundingClientRect(); return { what: document.activeElement.tagName, top: Math.round(r.top), bottom: Math.round(r.bottom), from: Math.round(v.offsetTop), to: Math.round(v.offsetTop + v.height), tall: innerHeight, window: Math.round(v.pageTop) }; })()`);
-    h.check(f.what !== "INPUT" || (f.top >= f.from - 1 && f.bottom <= f.to + 1), `${path}: the field that was tapped can be seen over the keyboard (${said(f)})`);
+    // (the box goes along when the keyboard pushes the window: its field is where it says on the glass, whatever the window's own offset)
+    const over = (from) => f.top >= from - 1 && f.bottom <= from + f.to - f.from + 1;
+    h.check(f.what !== "INPUT" || over(f.from) || over(0), `${path}: the field that was tapped can be seen over the keyboard (${said(f)})`);
     await h.shot(`field${path.replace(/\//g, "-")}`);
     await h.js(`(document.activeElement.blur(), 1)`);
     await h.wait(2500);

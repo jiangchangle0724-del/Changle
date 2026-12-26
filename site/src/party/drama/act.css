@@ -305,6 +305,7 @@
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: var(--leading);
+  text-wrap: balance;
 }
 .is-mine > .dm-cue-trait,
 .is-mine > .dm-cue-note {

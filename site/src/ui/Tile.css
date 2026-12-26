@@ -82,7 +82,12 @@
 .ui-tile-line {
   color: var(--color-text-2);
   font: 500 var(--text-sm) / var(--leading) var(--font-text);
-  text-wrap: pretty;
+  text-wrap: balance;
+}
+/* (Chinese breaks between its clauses, 哪天大家都有空？/ 各点各的，一眼看出来, never in the middle of 一眼) */
+.ui-tile-line:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- grid: the picture above, the names under it ---------- */

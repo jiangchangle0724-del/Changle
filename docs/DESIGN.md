@@ -108,6 +108,9 @@
 - 中文标题：Unbounded 没有中文字，中文自动落到系统粗体（800）；英文副标用 Unbounded。
 - 行高：中文正文 `--leading-zh` 1.65，英文正文 `--leading-en` 1.5，标题、比分、桌号 `--leading-tight` 1.1。
   正文直接写 `line-height: var(--leading)`，它跟着页面语言（`<html lang>`）在两个值之间切换。
+- 换行：两三行的说明、提示、带名字的按钮写 `text-wrap: balance`，最后一行就不会只剩一个字。别写 `pretty`：
+  在 iPhone 上它会把十段里的一段多撑出一行（12-26 量过），格子高度定死的地方会挤。要按词、按半句断，用
+  `party/drama/Words.tsx`、`home/wish/Clauses.tsx`。
 - 双语：标题两种语言同时出现，读者的语言在前、字大，另一种在后、小两档。正文跟着语言开关切换。
 - `lang`：中文内容包在 `lang="zh-CN"` 里，英文在 `lang="en"` 里，行高和断行跟着它走。
   浏览器支持 `text-autospace` 就打开，中英文之间自动留一点空。（C4）
