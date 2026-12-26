@@ -1,9 +1,8 @@
-import { ArrowLeftRight, ChevronLeft, Hand, RotateCcw, Shuffle } from "lucide-react";
+import { ChevronLeft, Hand, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
-import { GameToy } from "../../games/GameToy";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -19,8 +18,10 @@ import { usePenaltyText, useStore } from "../../store";
 import { useWakeLock } from "../sensors";
 import { Fuse, leftOf, type Burning } from "./Fuse";
 import { Answers, AwardList, awardLines, CardFace, LookUp, SettingsRows, settingsSay, SharePoster, Wins, type Settings } from "./Parts";
-import { rulesText, kindName, sideName } from "./say";
+import { Stand, standers, Stands, Teaming, type Stander } from "../stand/Stand";
+import { rulesText, kindName, SIDE_COLOR, sideName } from "./say";
 import { boomSound, burning as hiss, lightSound, passSound, ruledSound, waitSound } from "./sound";
+import { Out, Team, useHot } from "./Team";
 
 type Teams = Record<Side, string[]>;
 type Kept = { set: Settings; teams: Teams | null; table: Table };
@@ -75,7 +76,9 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
   useEffect(() => void window.scrollTo(0, 0), [phase]);
 
   const nameOf = (id: string | null) => players.find((p) => p.id === id)?.name ?? "";
-  const names = (s: Side) => teams?.[s].map((id) => ({ id, name: nameOf(id) })).filter((p) => p.name) ?? [];
+  /** the people of a side, as they stand */
+  const all = standers(players);
+  const here = (s: Side): Stander[] => teams?.[s].flatMap((id) => all.find((p) => p.id === id) ?? []) ?? [];
 
   /* ---- the fuse ---- */
   const live = useRef(table);
@@ -144,7 +147,7 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
   const paper = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!win) return;
-    const lost = names(other(win)).map((p) => p.name);
+    const lost = here(other(win)).map((p) => p.name);
     const a = window.setTimeout(() => {
       if (sound) sfx.win();
       if (!reduced()) confetti(paper.current, { x: 0.5, y: 0.45, angle: -90, spread: 100, count: 130 });
@@ -167,37 +170,28 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
           </button>
         }
       >
-        <GameToy id="saynext">{zh ? "分两队坐两边，手机放中间。接上一句，拍过去，别让引线烧完" : "A team on each side, the phone in the middle. Say what comes next and slap it over before the fuse runs out"}</GameToy>
-        {teams && (
-          <div className="sn-teams">
-            {SIDES.map((side) => (
-              <section key={side} data-side={side}>
-                <h3>{sideName(side, zh)}</h3>
-                <ul>
-                  {names(side).map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        disabled={teams[side].length < 2}
-                        aria-label={zh ? `${p.name}换到${sideName(other(side), true)}` : `Move ${p.name} to ${sideName(other(side), false)}`}
-                        onClick={() => {
-                          sfx.tap();
-                          setTeams({ ...teams, [side]: teams[side].filter((x) => x !== p.id), [other(side)]: [...teams[other(side)], p.id] });
-                        }}
-                      >
-                        {p.name}
-                        <ArrowLeftRight size={14} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-            <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), setTeams(split(shuffle(players).map((p) => p.id))))}>
-              <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the teams"}
-            </button>
-          </div>
-        )}
+        <div className="stand-lobby">
+          <p className="stand-line">{zh ? "分两队坐两边，手机放中间。接上一句，拍过去，别让引线烧完" : "A team on each side, the phone in the middle. Say what comes next and slap it over before the fuse runs out"}</p>
+          <Stands hero="/art/v1/saynext/lit.webp">
+            {teams &&
+              SIDES.map((side) => (
+                <Stand
+                  key={side}
+                  color={SIDE_COLOR[side]}
+                  name={sideName(side, zh)}
+                  people={here(side)}
+                  label={(p) => (teams[side].length < 2 ? undefined : zh ? `${p.name}换到${sideName(other(side), true)}` : `Move ${p.name} to ${sideName(other(side), false)}`)}
+                  onPerson={(id) => {
+                    sfx.tap();
+                    setTeams({ ...teams, [side]: teams[side].filter((x) => x !== id), [other(side)]: [...teams[other(side)], id] });
+                  }}
+                />
+              ))}
+          </Stands>
+          {teams && (
+            <Teaming zh={zh} onMix={() => setTeams(split(shuffle(players).map((p) => p.id)))} />
+          )}
+        </div>
       </GameShell>
     );
 
@@ -217,7 +211,7 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
       >
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
         <div className="sn-over" data-side={win}>
-          <img src="/art/v1/saynext/lit.webp" alt="" width={560} height={560} draggable={false} />
+          {here(win).length ? <Team side={win} people={here(win)} t={table} won={win} zh={zh} /> : <img src="/art/v1/saynext/lit.webp" alt="" width={560} height={560} draggable={false} />}
           <h2>{zh ? `${sideName(win, true)}赢了` : `${sideName(win, false)} wins`}</h2>
           <Wins wins={table.wins} zh={zh} />
           <AwardList lines={lines} />
@@ -242,7 +236,7 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
         <div className="sn-over" data-side={table.turn}>
           {phase === "boom" ? (
             <>
-              <img src="/art/v1/saynext/boom.webp" alt="" width={560} height={560} draggable={false} />
+              {here(table.turn).length ? <Out side={table.turn} people={here(table.turn)} t={table} zh={zh} /> : <img src="/art/v1/saynext/boom.webp" alt="" width={560} height={560} draggable={false} />}
               <h2>{zh ? `${sideName(table.turn, true)}没接上` : `${sideName(table.turn, false)} ran out`}</h2>
               <Wins wins={table.wins} zh={zh} />
               <Answers t={table} zh={zh} />
@@ -265,16 +259,17 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
     );
   return (
     <GameShell {...shell} status={{ kind: "round", current: table.round + 1, total: 3 }}>
-      <Middle table={table} zh={zh} names={names} nameOf={nameOf} onPass={hand} onNo={no} onRule={decide} onStop={() => setTable(asleep(table))} />
+      <Middle table={table} zh={zh} names={here} nameOf={nameOf} onPass={hand} onNo={no} onRule={decide} onStop={() => setTable(asleep(table))} />
     </GameShell>
   );
 }
 
 /** The whole screen while it burns: a side for each team, the far one upside down, and the card between them. */
-function Middle({ table: t, zh, names, nameOf, onPass, onNo, onRule, onStop }: { table: Table; zh: boolean; names: (s: Side) => { id: string; name: string }[]; nameOf: (id: string | null) => string; onPass: (s: Side, called: string | null) => void; onNo: (s: Side) => void; onRule: (counts: boolean) => void; onStop: () => void }) {
+function Middle({ table: t, zh, names, nameOf, onPass, onNo, onRule, onStop }: { table: Table; zh: boolean; names: (s: Side) => Stander[]; nameOf: (id: string | null) => string; onPass: (s: Side, called: string | null) => void; onNo: (s: Side) => void; onRule: (counts: boolean) => void; onStop: () => void }) {
   const vote = t.phase === "vote";
   const burning: Burning = vote ? { span: t.span, left: t.left } : { span: t.span, until: t.until };
   const box = useRef<HTMLDivElement>(null);
+  const hot = useHot(burning);
   // the last stretch, for the whole screen
   useEffect(() => {
     if (vote) return;
@@ -287,7 +282,9 @@ function Middle({ table: t, zh, names, nameOf, onPass, onNo, onRule, onStop }: {
     return (
       <section className="sn-half" data-side={side} data-on={mine || undefined}>
         {vote ? (
-          <p className="sn-wait">{mine ? (zh ? "你们说不算" : "You say it doesn't count") : zh ? "你们说的，算不算？" : "Does yours count?"}</p>
+          <div className="sn-wait">
+            <p>{mine ? (zh ? "你们说不算" : "You say it doesn't count") : zh ? "你们说的，算不算？" : "Does yours count?"}</p>
+          </div>
         ) : mine ? (
           <>
             <button type="button" className="sn-slap" onPointerDown={() => onPass(side, null)} onClick={(e) => e.detail === 0 && onPass(side, null)}>
@@ -309,7 +306,10 @@ function Middle({ table: t, zh, names, nameOf, onPass, onNo, onRule, onStop }: {
             </div>
           </>
         ) : (
-          <p className="sn-wait">{zh ? "等对面接" : "Their turn"}</p>
+          <div className="sn-wait">
+            <p>{zh ? "等对面接" : "Their turn"}</p>
+            {them.length > 0 && <Team side={other(side)} people={them} t={t} hot={hot} zh={zh} />}
+          </div>
         )}
       </section>
     );

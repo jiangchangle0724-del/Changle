@@ -688,7 +688,7 @@ test("sending a group buy on: the 接龙 text for a group chat, and a poster wit
   const poster = sheet.locator("img.poster-img");
   await expect(poster).toBeVisible({ timeout: 15_000 });
   expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1440]);
-  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "本周大米团 · 周五到货 海报.png");
+  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "本周大米团 · 周五到货 海报.jpg");
   await expect(sheet.getByText("在手机上长按图片")).toBeVisible();
   await fits(page, "the poster");
   await page.keyboard.press("Escape");
@@ -757,7 +757,7 @@ test("sending a shop on: its card's tiles dress it, show it, copy its link and m
   const poster = sheet.locator("img.poster-img");
   await expect(poster).toBeVisible({ timeout: 15_000 });
   expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1440]);
-  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "大米团（测试） 海报.png");
+  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "大米团（测试） 海报.jpg");
   await fits(page, "the shop's poster");
   await page.keyboard.press("Escape");
   await expect(page.locator(".sheet")).toHaveCount(0);
@@ -912,7 +912,7 @@ test("店铺 to 装修店铺 and back keeps the document, scroll and shop, and s
   const { slug } = await start(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/shop?shop=${slug}`);
-  const tile = page.locator(`a.act[href="/tuan/my/s/${slug}"]`);
+  const tile = page.locator(`.wb-card a[href="/tuan/my/s/${slug}"]`);
   await expect(tile).toBeVisible();
   await still(page);
   const y = await tile.evaluate((link) => {
@@ -2722,9 +2722,11 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
     const search = (q: string, helped: number) => ({ kind: "search", page: "home", q, n: 0, helped });
     const searches = [search("月芽糯米团", 3), search("云朵梨酥", 0)];
     if (i < 4) searches.push(search("星雾糖", 0));
+    // …and each of them the 开店 page; the first, sent there by a friend, tries a list and taps the button (T184)
+    const selling = [{ kind: "view", page: "sell" }, ...(i ? [] : [{ kind: "sell", page: "sell", what: "try" }, { kind: "sell", page: "sell", what: "open" }])];
     const res = await request.post("/tuan/api/e", {
       headers: { "user-agent": "Safari" },
-      data: { device: "d_" + "abcde"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events: [...events, ...searches] },
+      data: { device: "d_" + "abcde"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events: [...events, ...searches, ...selling] },
     });
     expect(res.status()).toBe(204);
   }
@@ -2740,6 +2742,9 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   await expect(missing.getByRole("listitem")).toHaveText(["云朵梨酥5 台设备"]);
   await expect(panels).not.toContainText("星雾糖");
   await expect(panels).toContainText(shop);
+  const coming = page.locator("[data-coming]");
+  await expect(coming.getByRole("heading")).toHaveText("谁在看开店页 · 近 30 天");
+  await expect(coming.getByRole("row")).toHaveText(["从哪来看过试过点了开店", "一共511", "温村好物首页400", "朋友发的图和链接111"]);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
 });

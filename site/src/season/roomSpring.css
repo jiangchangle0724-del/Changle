@@ -1,0 +1,42 @@
+/* 新春快乐 by the big screen's window (RoomSpring.tsx), on the room's own numbers (tv/room.css), clear of the buttons that come up over it (tv/ways.tsx). */
+.room-words {
+  position: absolute;
+  top: 306px;
+  left: 1392px;
+  display: flex;
+}
+.room-words > span {
+  position: relative;
+  width: 80px;
+  margin-right: -7px;
+  transform-origin: 50% -180%;
+}
+.room-words img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* what it hangs from */
+.room-words > span::before {
+  content: "";
+  position: absolute;
+  bottom: 97%;
+  left: 50%;
+  width: 1px;
+  height: 320px;
+  background: color-mix(in srgb, var(--cny-leaf) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-words > span {
+    animation: words-sway 5.2s ease-in-out calc(var(--i) * -1.7s) infinite alternate;
+  }
+}
+@keyframes words-sway {
+  from {
+    transform: rotate(-1.3deg);
+  }
+  to {
+    transform: rotate(1.3deg);
+  }
+}

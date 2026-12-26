@@ -39,13 +39,20 @@ export function seated(l: Ledger, me: string | undefined): Member[] {
 export const CATEGORY_WORD: Record<Category, Word> = { food: "catFood", groceries: "catGroceries", transport: "catTransport", lodging: "catLodging", fun: "catFun", shopping: "catShopping", other: "catOther" };
 
 /** What an expense is called: its note; with none, the business its receipt named; with neither, the kind it was given. Null when nothing was said of it. */
-export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category" | "carried" | "offset">, lang: Lang): string | null =>
-  (e.carried ? say(lang, "carriedTitle", { name: e.carried.name }) : "") || e.note || (e.offset ? say(lang, "offsetTitle") : "") || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
+export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category" | "carried" | "offset" | "covers">, lang: Lang): string | null =>
+  (e.carried ? say(lang, "carriedTitle", { name: e.carried.name }) : "") || e.note || (e.offset ? say(lang, e.covers ? "coverTitle" : "offsetTitle") : "") || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
 
 /** Where a transfer went, for one that wasn't paid but taken to another ledger (carry.ts), by its id. */
 export const movedOf = (l: Ledger, id: string | undefined): Transfer["moved"] => {
   const e = id === undefined ? undefined : l.entries.find((x) => x.id === id);
   return e?.kind === "transfer" ? e.moved : undefined;
+};
+
+/** Which ledger's a payment was for, when it paid a part of what was brought from another by itself (Transfer.part). */
+export const partOf = (l: Ledger, id: string | undefined): string | undefined => {
+  const t = id === undefined ? undefined : l.entries.find((x) => x.id === id);
+  const whole = t?.kind === "transfer" && t.part !== undefined ? l.entries.find((x) => x.id === t.part) : undefined;
+  return whole?.kind === "expense" ? whole.carried?.name : undefined;
 };
 
 /** What was brought from another ledger, as its row says it: who is owed, and who owes, or how many do. */
@@ -55,24 +62,38 @@ export function carriedLine(e: Expense, l: Ledger, me: string | undefined, lang:
   return owes.length === 1 ? say(lang, "carriedLineOne", { from: nameFor(l, owes[0], me, lang), who }) : say(lang, "carriedLine", { who, n: owes.length });
 }
 
-/** An amount changed between two people (offset.ts), as its row says it: who makes it up, and to whom. */
-export function offsetLine(e: Expense, l: Ledger, me: string | undefined, lang: Lang): string {
+/** An amount changed between two people (offset.ts), as its row says it: who makes it up, and to whom; or who pays for whom (cover.ts). */
+export function offsetLine(e: Pick<Expense, "payer" | "split" | "covers">, l: Ledger, me: string | undefined, lang: Lang): string {
   const { from, to } = offsetEnds(e);
-  return offsetSaid(from, to, l, me, lang);
-}
-export function offsetSaid(from: string, to: string, l: Ledger, me: string | undefined, lang: Lang): string {
   const who = (id: string) => (id === me ? say(lang, "youInList") : nameOf(l, id));
-  return say(lang, "offsetLine", { from: who(from), to: who(to) });
+  return say(lang, e.covers ? "coverLine" : "offsetLine", { from: who(from), to: who(to) });
 }
 
 /**
- * What was changed on an amount (offset.ts), in a few words: 减了 $20.00. "" for nothing. Where all there is of it is there
- * for that, or it went the other way before, less or more would say nothing: then only that it was changed.
+ * What was changed on a transfer (offset.ts, cover.ts), in a few words: 减了 $20.00, 含小王的 $30.00. "" for nothing. Where all
+ * there is of it is there for a change of its amount, or it went the other way before, less or more would say nothing:
+ * then only that it was changed.
  */
-export function changedText(told: { by: number }[], amount: number, currency: string, lang: Lang): string {
-  const by = told.reduce((sum, t) => sum + t.by, 0);
-  if (!told.length || !by) return "";
-  return amount - by > 0 ? lessOrMore(by, currency, lang) : say(lang, "adjusted");
+export function changedText(l: Ledger, s: Pick<Step, "from" | "to" | "amount" | "changed">, me: string | undefined, lang: Lang): string {
+  const told = (s.changed ?? []).map((t) => ({ by: t.by, e: l.entries.find((e): e is Expense => e.id === t.id && e.kind === "expense") }));
+  const plain = told.filter((t) => !t.e?.covers);
+  const by = plain.reduce((sum, t) => sum + t.by, 0);
+  const before = s.amount - told.reduce((sum, t) => sum + t.by, 0);
+  return [
+    ...(by ? [before > 0 ? lessOrMore(by, l.currency, lang) : say(lang, "adjusted")] : []),
+    ...told.flatMap((t) => (t.e?.covers && t.by ? [coverSaid(l, t.e, s, t.by, me, lang)] : [])),
+  ].join(" · ");
+}
+
+/** What somebody paying for somebody else did to one transfer: whose is in it, whose was taken off it, or who paid some of it. */
+export function coverSaid(l: Ledger, e: Pick<Expense, "payer" | "split">, s: Pick<Step, "from" | "to">, by: number, me: string | undefined, lang: Lang): string {
+  const { from, to } = offsetEnds(e);
+  const amount = money(Math.abs(by), l.currency, lang);
+  const who = (id: string) => (id === me ? say(lang, "youInList") : nameOf(l, id));
+  if (s.from === from && by > 0) return say(lang, "coverIn", { who: who(to), amount });
+  if (s.to === from && by < 0) return say(lang, "coverLess", { who: who(to), amount });
+  if (s.from === to && by < 0) return say(lang, "coverOff", { who: who(from), amount });
+  return lessOrMore(by, l.currency, lang);
 }
 export const lessOrMore = (by: number, currency: string, lang: Lang) => say(lang, by < 0 ? "adjustedLess" : "adjustedMore", { amount: money(Math.abs(by), currency, lang) });
 
@@ -136,10 +157,10 @@ export function summaryLines(l: Ledger, me: string | undefined, lang: Lang): { t
  * or received only when there is some). Someone with nothing at all has 还没有账.
  */
 export function personLine(p: Person, currency: string, lang: Lang): string {
-  if (!p.paid && !p.share && !p.sent && !p.received && !p.carried && !p.offset) return say(lang, "personNothing");
+  if (!p.paid && !p.share && !p.sent && !p.received && !p.carried && !p.offset && !p.covers) return say(lang, "personNothing");
   // (paid and shared count refunds the other way round, so either can be below nothing)
   const part = (w: Word, n: number) => `${say(lang, w)} ${signedMoney(n, currency, lang)}`;
-  return [part("personPaid", p.paid), part("personShare", p.share), ...(p.sent ? [part("personSent", p.sent)] : []), ...(p.received ? [part("personReceived", p.received)] : []), ...(p.carried ? [part(p.carried > 0 ? "personBroughtGets" : "personBroughtOwes", Math.abs(p.carried))] : []), ...(p.offset ? [part(p.offset > 0 ? "personOffsetGets" : "personOffsetOwes", Math.abs(p.offset))] : [])].join(" · ");
+  return [part("personPaid", p.paid), part("personShare", p.share), ...(p.sent ? [part("personSent", p.sent)] : []), ...(p.received ? [part("personReceived", p.received)] : []), ...(p.carried ? [part(p.carried > 0 ? "personBroughtGets" : "personBroughtOwes", Math.abs(p.carried))] : []), ...(p.offset ? [part(p.offset > 0 ? "personOffsetGets" : "personOffsetOwes", Math.abs(p.offset))] : []), ...(p.covers ? [part(p.covers > 0 ? "personCoverGets" : "personCoverOwes", Math.abs(p.covers))] : [])].join(" · ");
 }
 
 /** Where one member stands, in a word and a sum: 该收 $12.50, 该给 $12.50, or 两清 with none. */
@@ -250,7 +271,7 @@ export function planText(l: Ledger, plan: Settlement, lang: Lang, now = Date.now
 /** One transfer on a line of its own, with the interest in it and what was changed on it, and marked when it has been paid. */
 function stepText(l: Ledger, s: Step, lang: Lang, now: number): string {
   const late = lateOn(l, s, now);
-  const changed = s.paid ? "" : changedText(s.changed ?? [], s.amount, l.currency, lang);
+  const changed = s.paid ? "" : changedText(l, s, undefined, lang);
   return say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount + late, l.currency, lang) }) + (late ? say(lang, "planLate", { amount: money(late, l.currency, lang) }) : "") + (changed ? say(lang, "planChanged", { what: changed }) : "") + (s.paid ? say(lang, movedOf(l, s.paid) ? "planMoved" : "planPaid") : "");
 }
 

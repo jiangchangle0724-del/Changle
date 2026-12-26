@@ -13,6 +13,8 @@ import { NetGame } from "./games/NetGame";
 import { loadScreen } from "./games/screens";
 import { Serve, useCurtainFirst } from "./table/Serve";
 import { Fireworks } from "./fire/Fireworks";
+import { Loud } from "./loud/Loud";
+import { isTv } from "./onTv";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
@@ -80,8 +82,8 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
   const { room, stopped, status, code, leave, me, act } = useRoom();
   const { ui, lang } = useStore();
   const zh = lang === "zh";
-  // (not the host's phone: the table is turned on it)
-  const mirrored = !!room && room.host !== me && room.seats.some((s) => s.id === me && s.watch);
+  // (its picture, and what comes over it, is tv/Watch.tsx)
+  const mirrored = isTv(room, me);
   // (kept once a game has been on: the last stamp may still be up when the lobby comes back)
   const played = useRef(false);
   if (room?.playing) played.current = true;
@@ -186,7 +188,8 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
           )}
         </ScreenGuard>
         <Serve room={room} ready={loadScreen} />
-        <Shouts />
+        {!mirrored && <Shouts />}
+        {!mirrored && <Loud />}
         {!mirrored && <Fireworks />}
         <ToastLayer />
         {played.current && (

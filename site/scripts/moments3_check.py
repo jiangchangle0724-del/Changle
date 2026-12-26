@@ -35,10 +35,9 @@ def main():
         sc.signup_toy(a, f"al.{tag}@example.com", "Al")
         sc.signup_toy(b, f"bea.{tag}@example.com", "Bea")
         a.goto(BASE)
-        a.wait_for_selector(".online-btn")
-        a.click(".online-btn")
-        a.wait_for_selector(".join-open")
-        a.get_by_role("button", name="开一桌", exact=True).click()
+        a.click(".dock-join")
+        a.click(".way.is-own")
+        a.click(".join-open")
         a.wait_for_selector(".lobby .rt-seat", timeout=10000)
         code = a.evaluate("location.pathname").split("/")[-1]
         for page, name in ((b, None), (c, "Cy"), (d, "Dee")):

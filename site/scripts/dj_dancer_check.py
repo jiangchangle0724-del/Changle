@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(__file__))
 from party_test import until, ok, fails, phone  # noqa: E402
 from dj_tube import deck  # noqa: E402
+from dj_night import stand_in  # noqa: E402
 
 BASE = "http://127.0.0.1:5173/"
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dj-dancer"))
@@ -42,7 +43,8 @@ FILMS = {i: re.findall(r'"(\w+)"', m) for i, m in re.findall(r'\{ id: "([\w-]+)"
 
 
 def night(br, any_gl, films=False):
-    tv = br.new_context(viewport={"width": 1600, "height": 900}).new_page()
+    # (YouTube stands in: the night opens on a song of the DJ's own)
+    tv = stand_in(br.new_context(viewport={"width": 1600, "height": 900}).new_page())
     tv.on("pageerror", lambda e: errs.append(str(e)))
     tv.on("console", lambda m: errs.append(m.text) if m.type == "error" and "WebSocket" not in m.text else None)
     tv.on("request", lambda r: three.append(r.url) if not any_gl and "/deps/three.js" in r.url else None)
@@ -60,17 +62,17 @@ def night(br, any_gl, films=False):
     ben.locator(".join-card input").fill("Ben")
     ben.locator(".join-card button[type=submit]").click()
     ok(until(lambda: ben.locator(".djr-tabs").count() == 1, 20000), f"Ben sits down ({code})")
-    tv.locator(".tvx-start").click()
-    ok(until(lambda: deck(tv).get("grid"), 30000), "the night starts")
-    # (no songs of the DJ's own choosing from the real YouTube)
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the night's on")
+    # (no songs of the DJ's own choosing, the one it opens with neither)
     tell(ben, "autonext", on=False)
+    tell(ben, "next")
     return tv, ben
 
 
 now = lambda tv: tv.evaluate("() => window.__coach3d") or {}
 errs, three = [], []
 with sync_playwright() as p:
-    br = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    br = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
 
     print("== a TV with no graphics chip")
     tv, ben = night(br, False)
@@ -129,13 +131,32 @@ with sync_playwright() as p:
     tell(ben, "dancer", on=True)
     ok(until(lambda: tv.locator(".dj-coach-3d.is-film canvas").count() == 1, 20000), "on again: she's back")
     tv.context.close()
-    print("== her films not to be had: she's drawn on the page")
-    pg = br.new_context(viewport={"width": 1600, "height": 900}).new_page()
-    pg.add_init_script("window.__djAnyGl = true")
-    pg.route("**/dancer/film/**", lambda r: r.abort())
+    print("== the picture program lost, as an iPad's is while another app's in front")
+    tv, ben = night(br, True, True)
+    old = lambda pg: pg.evaluate("() => document.querySelectorAll('.dj-coach-svg').length + (window.__coach3dIs ? 1 : 0)")
+    film = lambda: tv.evaluate("() => window.__film") or {}
+    ok(until(lambda: film().get("is") == "on", 60000), "her film's on")
+    lose = "() => document.querySelector('.is-film canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"
+    tv.evaluate(lose)
+    ok(until(lambda: film().get("is") == "failed", 3000, 20), f"it's gone ({film()})")
+    ok(until(lambda: film().get("is") == "on", 30000), f"and back by itself ({film()})")
+    ok(until(lambda: tv.locator(".dj-coach-loop").count() == 0, 5000) and old(tv) == 0, "only her film there, none of the older figures")
+    # (and not to be had again for a while)
+    tv.route("**/dancer/film/*.film*", lambda r: r.abort())
+    tv.evaluate(lose)
+    ok(until(lambda: tv.locator(".dj-coach-loop.is-here").count() == 1, 12000), "the line down as well: a small picture of her stands in")
+    b = tv.locator(".dj-coach-loop").bounding_box()
+    ok(b and b["height"] > 700 and b["x"] > -140 and b["x"] + b["width"] < 560, f"in her place, as tall ({b})")
+    tv.screenshot(path=os.path.join(OUT, "dancer-0-loop.png"))
+    ok(old(tv) == 0, "none of the older figures")
+    tv.unroute("**/dancer/film/*.film*")
+    ok(until(lambda: film().get("is") == "on" and tv.locator(".dj-coach-loop").count() == 0, 60000), f"the line back: her film's on again ({film()})")
+    tv.context.close()
+
+    print("== a TV with no graphics chip: the small picture")
+    pg = stand_in(br.new_context(viewport={"width": 1600, "height": 900}).new_page())
     pg.goto(BASE + "dj", wait_until="domcontentloaded")
-    pg.locator(".tvx-start").click(timeout=30000)
-    ok(until(lambda: pg.evaluate("() => window.__coach3dIs") == "on", 90000), f"in 3D ({pg.evaluate('() => [window.__film, window.__coach3dIs]')})")
+    ok(until(lambda: pg.locator(".dj-coach-loop.is-here").count() == 1, 15000) and old(pg) == 0, f"there, and nothing older ({pg.evaluate('() => window.__film')})")
     pg.context.close()
 
     print("== the figure drawn on the page")
@@ -143,8 +164,9 @@ with sync_playwright() as p:
     ok(until(lambda: tv.locator(".dj-coach-3d canvas").count() == 1 and tv.evaluate("() => window.__coach3dIs") == "on", 60000), f"she's there in 3D ({tv.evaluate('() => window.__coach3dIs')})")
     ok(tv.evaluate("() => window.__drawn") == 0, "the drawn one never shown while she loaded")
     ok(len(DANCES) >= 6 and len(IDLES) >= 1 and all(OUTFITS.values()), f"her dances and outfits read ({len(DANCES)}, {len(IDLES)}, {OUTFITS})")
-    c = until(lambda: (lambda c: c if c.get("dancing") and c.get("move") in DANCES else None)(now(tv)), 30000, 200) or {}
-    ok(c and c.get("look") in DANCES.get(c.get("move"), []) and c.get("outfit") in OUTFITS[c["look"]], f"one of her look's dances, on the beat, in one of its outfits ({c or now(tv)})")
+    # (the opening song's look, gone with it, had its own dance: she ends that one first)
+    c = until(lambda: (lambda c: c if c.get("dancing") and c.get("look") in DANCES.get(c.get("move"), []) else None)(now(tv)), 45000, 200) or {}
+    ok(c and c.get("outfit") in OUTFITS[c["look"]], f"one of her look's dances, on the beat, in one of its outfits ({c or now(tv)})")
     ok(c.get("tris", 1e9) < 330000 and c.get("calls", 999) <= 60, f"what a picture costs, her shadows and the floor's mirror in it ({c.get('tris')} triangles, {c.get('calls')} draws)")
     tv.screenshot(path=os.path.join(OUT, "dancer-1-party.png"))
 

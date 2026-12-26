@@ -73,11 +73,12 @@ export const FIRST = {
   busyTitle: { zh: "请求太多了", en: "Too many requests" },
 
   // ---------- signed out ----------
-  outTitle: { zh: "把账单变成一本看得懂的账", en: "Bank statements, turned into a ledger you can read" },
+  outTitle: { zh: "花掉的钱，开成一朵花", en: "Your spending, in bloom" },
+  outLead: { zh: "把账单变成一本看得懂的账。", en: "Bank statements, turned into a ledger you can read." },
   outImport: { zh: "导入账单，自动分好类", en: "Bring in statements, sorted for you" },
-  outImportWhy: { zh: "PDF、CSV、OFX、QFX 都能读，几张卡的一起也行。", en: "PDF, CSV, OFX and QFX, from several cards at once." },
+  outImportWhy: { zh: "PDF、CSV、Excel 都能读，支付宝、微信的也行。几张卡一起选。", en: "PDF, CSV and Excel, Alipay and WeChat Pay too. Several cards at once." },
   outSee: { zh: "钱花在哪、还能花多少，一眼看清", en: "See where it went and what is left" },
-  outSeeWhy: { zh: "一个月一根柱子，点哪个月看哪个月。想知道什么，直接问。", en: "A bar for each month, a tap to open it. Or just ask." },
+  outSeeWhy: { zh: "一个月开一朵花，点哪个月看哪个月。想知道什么，直接问。", en: "A flower for each month, a tap to open it. Or just ask." },
   outSafe: { zh: "账单在你自己的设备上读", en: "Statements are read on your own device" },
   outSafeWhy: { zh: "存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。", en: "What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records." },
   signIn: { zh: "用 changle.ca 账号登录", en: "Sign in with your changle.ca account" },
@@ -92,7 +93,6 @@ export const FIRST = {
   outLeft: { zh: "已经退出登录。", en: "You're signed out." },
 
   // ---------- importing: its three steps ----------
-  stepDone: { zh: "（已完成）", en: "(done)" },
 
   // ---------- making and opening account vaults ----------
   accountMaking: { zh: "登录后就能打开你的账，不用另记口令。", en: "Your sign-in opens your records. There is no extra passphrase to remember." },
@@ -183,7 +183,6 @@ export const FIRST = {
   morePrivacy: { zh: "存着什么、导出、更正记录", en: "What is kept, exports and corrections" },
   moreDevices: { zh: "登录着的设备，和最近发生的事", en: "Signed-in devices, and what happened lately" },
   chartMonthSaid: { zh: "{month}：收入 {in}，支出 {out}", en: "{month}: {in} in, {out} out" },
-  walletShares: { zh: "这个月的钱按分类：{list}", en: "This month by category: {list}" },
   importFirst: { zh: "导入第一份账单", en: "Bring in your first statement" },
   dashSeeDemo: { zh: "先看看演示", en: "See the demo first" },
   startTitle: { zh: "三步看清自己的钱", en: "Three steps to see your money" },
@@ -200,8 +199,6 @@ export const FIRST = {
   // the home's month, and the sentence under its figure (MonthCard.tsx)
   monthSpent: { zh: "{month}花了", en: "Spent in {month}" },
   monthNothing: { zh: "这个月还没有账。", en: "Nothing in the records for this month yet." },
-  monthsLabel: { zh: "选一个月看，金额以 {currency} 计", en: "Choose a month, amounts in {currency}" },
-  monthsOne: { zh: "{month}，花了 {amount}", en: "{month}, {amount} spent" },
   storyThen: { zh: "上个月这时", en: "this time last month" },
   storyThenSame: { zh: " {month}同期", en: "the same days of {month}" },
   storyThenWhole: { zh: " {month}", en: "{month}" },
@@ -238,6 +235,8 @@ export const FIRST = {
   overviewLink: { zh: "看板", en: "Overview" },
   // ---------- a month gone by, told (Review.tsx) ----------
   reviewTitle: { zh: "月度小结", en: "Month in review" },
+  yearReady: { zh: "你的 {year}，开成了一朵花", en: "Your {year} is in bloom" },
+  yearReadyWhy: { zh: "看看它是怎么长出来的", en: "Watch how it grew" },
   reviewPrompt: { zh: "{month}小结", en: "{month} in review" },
   reviewPromptWhy: { zh: "花了多少、钱去哪了、和平时有什么不一样。", en: "What you spent, where it went, what was unlike the usual." },
 

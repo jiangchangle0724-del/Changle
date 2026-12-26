@@ -402,8 +402,11 @@ interface Beside extends Many {
 /** The number right after a group, or right before it. */
 const amountBy = (text: string, group: Group): Beside | null => manyAfter(text, group) ?? manyBefore(text, group);
 function manyAfter(text: string, { to }: Group): Beside | null {
-  const m = AFTER.exec(text.slice(to));
-  return m && { ...manyOf(m), from: to, at: to + m[0].indexOf(m[1]), to: to + m[0].length };
+  // ("狮子头（一盒）3盒": what's in brackets is how it's sold, and the number after them how many)
+  const sold = /^\s*\([^()]{1,8}\)/.exec(text.slice(to))?.[0] ?? "";
+  const from = sold && AFTER.test(sold) && AFTER.test(text.slice(to + sold.length)) ? to + sold.length : to;
+  const m = AFTER.exec(text.slice(from));
+  return m && { ...manyOf(m), from: to, at: from + m[0].indexOf(m[1]), to: from + m[0].length };
 }
 function manyBefore(text: string, { from }: Group): Beside | null {
   const m = BEFORE.exec(text.slice(0, from));
@@ -525,16 +528,20 @@ const counts = (group: Group, unit: string): boolean => unit !== "" && [...group
 /**
  * Whose a number between two goods is, the one's before it or the one's after: "大米2 鸡蛋" and "大米 2鸡蛋", "鸡蛋+四包小米",
  * "2大米1鸡蛋". A sign binds it (x2, 2x); then whichever it stands closer to; then the `side` this row's others stand on;
- * then what it's counted by; then whichever would have none without it.
+ * then what it's counted by; then the one before, where the row begins with a thing and no number.
  */
-function isLast(text: string, last: Group, next: Group, one: Beside, lastHas: boolean, nextHas: boolean, side: "after" | "before" | null): boolean {
+function isLast(text: string, last: Group, next: Group, one: Beside, lastHas: boolean, nextHas: boolean, side: "after" | "before" | null, begins: boolean): boolean {
   const lead = text.slice(last.to, one.at), tail = text.slice(one.at, next.from).replace(MANY_FIRST, "");
   if (/[x×*:=(]\s*$/.test(lead)) return true;
   if (/^\s*[x×*]/.test(tail)) return false;
   if (lastHas) return false;
   if (lead.length !== tail.length) return lead.length < tail.length;
   if (side) return side === "after";
-  return nextHas || counts(last, one.unit) || !counts(next, one.unit);
+  // (how what isn't on the list is counted, nobody knows)
+  const sold = [last, next].every((group) => group.among.size && !group.doubt);
+  if (sold && counts(last, one.unit) !== counts(next, one.unit)) return counts(last, one.unit);
+  // ("豆腐脑 2份 可颂 5个 八宝饭": a row that begins with a thing has its number after it, and so have the rest)
+  return begins || nextHas || !counts(next, one.unit);
 }
 
 /** Whose a row is, and where what they said after it begins. */
@@ -560,8 +567,10 @@ function isWho(before: string, after: string, list: List): boolean {
   const next = first && !after.slice(0, first.from).replace(MANY_FIRST, "").replace(/[\sx×*]+/g, "");
   if (MANY_FIRST.test(after)) {
     const rest = after.replace(MANY_FIRST, "").replace(/^\s*[x×*](?![a-z])/, "");
-    if (!rest.trim() || OVER.test(rest) || (next && manyAfter(after, first)) || /^\s*(?:[\u3400-\u9fff]+|[a-z]+(?: [a-z]+){0,3})\s*[:x×*]?\s*\d/.test(rest)) return false;
+    if (!rest.trim() || OVER.test(rest) || (next && manyAfter(after, first)) || /^\s*(?:[\u3400-\u9fff]+|[a-z]+(?: (?!and(?![a-z]))[a-z]+){0,3})\s*[:x×*]?\s*\d/.test(rest)) return false;
   }
+  // ("静静子 酸辣粉:微辣:2": an option and no good of ours, so what it's an option of stands before the colon)
+  if (next && first.kind && HAN.test(before)) return false;
   if (!named.length) return true;
   const names = new Set([...(first?.among ?? [])].map(({ good }) => good.name));
   return !!next && !named.some((group) => [...group.among].some(({ good }) => names.has(good.name)));
@@ -604,7 +613,10 @@ function nameOff(text: string, list: List): Whose[] {
   if (sure) return [cutAt(sure)];
   // ("Olive: 2 muffins", where there's an olive focaccia: the 2 is the muffins')
   const who = colon && colon[1].trim() === words[0][0] && isWho(first, compared(text.slice(colon[0].length)), list);
-  const ends = who ? undefined : inIt.find((group) => group.to === first.length && AFTER.test(compared(text.slice(words[0].index + first.length))));
+  // ("Olive 2 lemon tarts & 5 scones": in English a number stands before what it counts, unless that has one of its own)
+  const behind = compared(text.slice(words[0].index + first.length)), number = AFTER.exec(behind);
+  const theirs = !!number && /^[a-z]/.test(first) && /^\s*(?!(?:x|and|pls|please|paid|thanks?|thx)(?![a-z]))[a-z]/.test(behind.slice(number[0].length)) && !/^\s*[a-z]+(?: (?!and(?![a-z]))[a-z]+){0,3}\s*[:x×*]?\s*\d/.test(behind.slice(number[0].length));
+  const ends = who || theirs ? undefined : inIt.find((group) => group.to === first.length && AFTER.test(compared(text.slice(words[0].index + first.length))));
   return [wholeWord(), ...(ends ? [cutAt(ends)] : [])];
 
   function wholeWord(): Whose {
@@ -726,8 +738,14 @@ function wantedIn({ text, take, left, free }: Strip, list: List): Wanted[] {
     if (kind) take(group.from, group.to);
     return !kind;
   });
-  named.forEach((group, at) => narrow(text, group, named[at + 1]));
-  const things = others(left().replace(EACH, (each) => "\u0001".repeat(each.length)), named);
+  named.forEach((group, at) => narrow(text, group, named[at + 1], named[at - 1]?.to));
+  const things = others(left().replace(EACH, (each) => "\u0001".repeat(each.length)), named).filter((group, at, all) => {
+    // ("iced tea, large: 2", where it's milk tea that comes large: the size of what isn't known, too)
+    const last = all[at - 1];
+    if (!last?.doubt || !group.kind || !/^[\s,:(\-–]*$/.test(now.slice(last.to, group.from)) || ![...group.among].every((one) => [...last.among].some(({ good }) => good.name === one.good.name))) return true;
+    last.to = group.to;
+    return false;
+  });
   // whose each number is: the first one's before it, the last one's after it, and what stands between two of them
   const beside = (one: Beside | null) => (one && free(one.at, one.at + 1) ? one : null);
   const first = things.length ? beside(manyBefore(now, things[0])) : null;
@@ -753,7 +771,7 @@ function wantedIn({ text, take, left, free }: Strip, list: List): Wanted[] {
     if (!mine || !theirs || mine.at !== theirs.at) {
       got[at] ??= mine;
       got[at + 1] = theirs;
-    } else if (even ? !!last : isLast(now, things[at], things[at + 1], mine, !!got[at], !!(gaps[at + 1] ? gaps[at + 1].mine : last), side)) got[at] = mine;
+    } else if (even ? !!last : isLast(now, things[at], things[at + 1], mine, !!got[at], !!(gaps[at + 1] ? gaps[at + 1].mine : last), side, !first)) got[at] = mine;
     else got[at + 1] = theirs;
   });
   if (things.length) got[things.length - 1] ??= last;
@@ -898,7 +916,7 @@ const pieces = (left: string): [piece: string, at: number][] => [...left.replace
 const EDGES = /^[.:()\[\]!~\-–—+=*]+(?=\D)|[.:()\[\]!~\-–—+=*]+$/g;
 
 /** "排骨汤2升", "大份红烧肉": which of a good's options it is, said beside its name. */
-function narrow(text: string, group: Group, next?: Group): void {
+function narrow(text: string, group: Group, next?: Group, past = 0): void {
   const wanted = [...group.among].flatMap((one) => one.extras.map((extra) => ({ one, extra }))).sort((a, b) => b.extra.length - a.extra.length);
   const from = group.to + /^(?:的|\s|[(\-·:])*/.exec(text.slice(group.to))![0].length;
   // (黄小米 2lb羊肉, where the 小米 comes in 2lb and the 羊肉 by the pound: that's how much 羊肉)
@@ -919,7 +937,8 @@ function narrow(text: string, group: Group, next?: Group): void {
     const ahead = head.slice(0, saysBefore(head, extra)).trimEnd();
     return /^\d.*\D$/.test(extra) && (MANY_LAST.test(ahead.replace(/\+$/, "")) || !/[\u3400-\u9fffa-z:=(+×*]$/.test(ahead) || !/[\u3400-\u9fffa-z\d]/.test(ahead));
   };
-  const before = wanted.find(({ extra }) => saysBefore(head, extra) >= 0 && (group.among.size > 1 || ownSize(extra)));
+  // (nothing that's been said of the one before it)
+  const before = wanted.find(({ extra }) => saysBefore(head, extra) >= past && (group.among.size > 1 || ownSize(extra)));
   if (!before) return byParts(text, group);
   group.among = new Set([...group.among].filter((one) => one.extras.includes(before.extra)));
   group.from = saysBefore(head, before.extra);

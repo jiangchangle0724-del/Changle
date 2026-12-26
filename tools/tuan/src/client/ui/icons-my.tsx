@@ -5,6 +5,8 @@ import { svg } from "./common";
 export const IconLink = () => svg(22, <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />, 2);
 export const IconChat = () => svg(22, <path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5v-7A2.5 2.5 0 0 1 6.5 4zM8 8.5h8M8 12h5" />, 2);
 export const IconNote = () => svg(22, <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h8M8 12h8M8 16h5" />, 2);
+/** 发朋友圈: nine pictures */
+export const IconNine = () => svg(22, <path d="M4.500 4.500h3.500v3.500h-3.500zM10.250 4.500h3.500v3.500h-3.500zM16 4.500h3.500v3.500h-3.500zM4.500 10.250h3.500v3.500h-3.500zM10.250 10.250h3.500v3.500h-3.500zM16 10.250h3.500v3.500h-3.500zM4.500 16h3.500v3.500h-3.500zM10.250 16h3.500v3.500h-3.500zM16 16h3.500v3.500h-3.500z" />, 1.600);
 export const IconPoster = () => svg(22, <path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 15.5l-4.5-4.5L6 20M9.5 8.5v0" />, 2);
 export const IconEye = () => svg(22, <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />, 2);
 export const IconScan = () => svg(22, <path d="M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2M7.5 12h9" />, 2);
@@ -27,6 +29,8 @@ export const IconPhone = ({ size = 16 }: { size?: number }) => svg(size, <path d
 export const IconDots = () => svg(22, <path d="M5.500 12h.01M12 12h.01M18.500 12h.01" />, 3.6);
 /** the morning: the sun of 今天's place, in lines */
 export const IconSun = ({ size = 22 }: { size?: number }) => svg(size, <path d="M12 7.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400zM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400" />, 2.2);
+/** a quarter turn */
+export const IconTurn = () => svg(18, <path d="M19 12.500a7 7 0 1 1-2.300-5.200L19.500 10M19.500 5v5h-5" />, 2.2);
 /** dressing a shop: a painter's palette */
 export const IconPalette = () =>
   svg(
@@ -41,5 +45,4 @@ export const IconPalette = () =>
 export const IconCoins = () => svg(20, <path d="M9 8.5c3.3 0 6-1.1 6-2.5S12.3 3.5 9 3.5 3 4.6 3 6s2.7 2.5 6 2.5zM3 6v4.5C3 11.9 5.7 13 9 13s6-1.1 6-2.5V6M3 10.5V15c0 1.4 2.7 2.5 6 2.5M15 13.5c3.3 0 6 1.1 6 2.5s-2.7 2.5-6 2.5-6-1.1-6-2.5 2.7-2.5 6-2.5zM9 16v2.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V16" />, 2);
 /** 销售报表: bars rising */
 export const IconChart = () => svg(20, <path d="M4 20h16M7 16.5V11M12 16.5V6.5M17 16.5v-3.5" />, 2.2);
-export const IconPeople = () => svg(20, <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5a6 6 0 0 1 12 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6 6 0 0 1 3 5.3" />, 2);
 export const IconTicket = () => svg(20, <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4zM14.5 6.5v1.5M14.5 11.25v1.5M14.5 16v1.5" />, 2);

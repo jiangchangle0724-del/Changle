@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { HomePage, OfferPage } from "../../api";
+import type { HomePage } from "../../api";
 import { BASE } from "../../base";
-import { fullName } from "../../engine/types";
 import { WEEKLY_DAYS, weeklyPicks, weeklyPost, type WeeklyInput, type WeeklyWords } from "../../engine/weekly";
 import { XHS_TITLE_MAX, xhsText } from "../../engine/xhs";
 import { getHome, getMy, getOffer, getShop, photoUrl } from "../api";
-import { dayText, inWeChat, t, whenText } from "../i18n";
+import { dayText, inWeChat, t } from "../i18n";
 import { LangSwitch, Skeleton, useLang, useTitle } from "./common";
 import { OwnerLocked, BackLink, useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
-import type { PosterParts } from "./poster";
-import { posterHeading, posterItem, shopParts } from "./ShopPoster";
-import { addressOf, XhsFields, xhsWords } from "./XhsSheet";
+import type { FlyerParts } from "./flyer";
+import { offerFlyer } from "./flyers";
+import { closesWords, posterHeading, shopParts } from "./ShopPoster";
+import { XhsFields, xhsFlyer, xhsWords } from "./XhsSheet";
 
 function words(): WeeklyWords {
   const { city, and, tags } = xhsWords();
@@ -28,21 +28,6 @@ function words(): WeeklyWords {
   };
 }
 
-function buyParts({ shop, offer, items }: OfferPage, when: string): PosterParts {
-  const now = Date.now();
-  return {
-    shop: posterHeading(shop.name, now),
-    title: offer.title,
-    closes: when,
-    items: items.filter((item) => item.left === null || item.left >= item.least)
-      .map((item) => posterItem(fullName(item), item, now)),
-    brand: t("posterBrand"),
-    more: (n) => t("xhsMore", { n }),
-    link: "",
-    scan: "",
-  };
-}
-
 type Picture = { name: string; url: string; file: File };
 
 async function picture(blob: Blob, name: string, n: number): Promise<Picture> {
@@ -53,7 +38,7 @@ async function picture(blob: Blob, name: string, n: number): Promise<Picture> {
     reader.onerror = () => fail(reader.error);
     reader.readAsDataURL(blob);
   });
-  return { name, url, file: new File([blob], `${n} ${name}.png`, { type: "image/png" }) };
+  return { name, url, file: new File([blob], `${n} ${name}.${blob.type === "image/jpeg" ? "jpg" : "png"}`, { type: blob.type }) };
 }
 
 function roundup(home: HomePage) {
@@ -70,7 +55,7 @@ function roundup(home: HomePage) {
     shops: shops.map(s => s.name),
     buys: buys.map(buy => ({
       shop: buy.shop.name, title: buy.title, places: buy.areas,
-      when: buy.opensAt === null ? t("posterCloses", { when: whenText(buy.closesAt) }) : t("posterOpens", { when: whenText(buy.opensAt) }),
+      when: closesWords(buy, home.now),
     })),
   };
   const count = t("weeklyCoverCount", { shops: unique.size, buys: buys.length });
@@ -108,25 +93,19 @@ async function prepare(plan: Plan, index: number, places: (list: string[]) => vo
     };
   }
   const pick = picks[index - 1];
-  let parts: PosterParts;
+  let parts: FlyerParts;
   if ("id" in pick) {
     const page = await getOffer(pick.id);
     places([...page.points.map(p => p.name + " " + p.address), ...page.rules.filter(r => r.kind === "area").map(r => r.label)]);
-    parts = buyParts(page, input.buys[index - 1].when);
+    parts = offerFlyer(page, "", "poster");
   } else {
     parts = shopParts(await getShop(pick.slug));
   }
   const slug = "id" in pick ? pick.shop.slug : pick.slug;
-  await sources([parts.cover, parts.logo, ...parts.items.slice(0, parts.tiles ? 6 : 4).map(item => item.photo)]);
+  const { drawFlyer, photosOf } = await import("./flyer");
+  await sources(photosOf(parts));
   return async () => {
-    const { drawPoster } = await import("./poster");
-    const blob = await drawPoster({
-      ...parts, code: false, find: t("posterOpen"), address: addressOf(slug),
-      shop: xhsText(parts.shop), title: xhsText(parts.title), closes: xhsText(parts.closes),
-      story: xhsText(parts.story ?? ""),
-      items: parts.items.map(item => ({ ...item, name: xhsText(item.name) })),
-      more: n => t("xhsMore", { n }),
-    });
+    const blob = await drawFlyer(xhsFlyer(parts, slug));
     return picture(blob, photos[index - 1].shop, index + 1);
   };
 }

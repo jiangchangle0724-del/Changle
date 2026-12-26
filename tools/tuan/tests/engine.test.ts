@@ -680,7 +680,7 @@ describe("filling cases", () => {
 
 describe("T44 · a weighed quote", () => {
   it("estimates five 100 g units at the current price", async () => {
-    const { labelAt } = await import("../src/engine/label");
+    const { labelAt } = await import("../src/engine/quote");
     const good = { unit: "g" as const, price: 400, sale: { from: 1, until: 3, price: 300 } };
     expect(labelAt(good, 2, "zh").estimate(5000)).toBe("$3 / 100 克，500 克预估 $15");
     expect(labelAt(good, 2, "en").estimate(5000)).toBe("$3 / 100 g, 500 g estimated at $15");

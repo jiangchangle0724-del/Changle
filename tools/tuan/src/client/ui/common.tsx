@@ -56,8 +56,8 @@ export function useTitle(text: string | null) {
 export const money = dollars;
 /** "2", "1.5 lb": how much of something, as people say it. */
 export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : quantity(unit, qty));
-export const priceSuffix = (unit: Unit): string => (weighed(unit) ? `/${priceUnit(unit)}` : ` / ${unitName(unit)}`);
-/** "$38.00 / 袋", "$4.50/100 g" */
+export const priceSuffix = (unit: Unit): string => ` / ${weighed(unit) ? priceUnit(unit) : unitName(unit)}`;
+/** "$38.00 / 袋", "$4.50 / 100 g" */
 export const priceText = (price: number, unit: Unit): string => `${dollars(price)}${priceSuffix(unit)}`;
 
 /** A price as a shop sets it out: the dollars large, the sign and the cents smaller ("$12.50"); it reads as written. */
@@ -200,6 +200,8 @@ export const IconPlus = ({ size = 20 }: IconProps) => svg(size, <path d="M12 5v1
 export const IconMinus = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12h14" />, 2.8);
 export const IconDown = ({ size = 16 }: IconProps) => svg(size, <path d="M5.500 9l6.500 6.500L18.500 9" />);
 export const IconNext = ({ size = 18 }: IconProps) => svg(size, <path d="M9.5 5.5L16 12l-6.5 6.5" />);
+/** several people: 一起点, a shop's customers and its own */
+export const IconPeople = ({ size = 20 }: IconProps) => svg(size, <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5a6 6 0 0 1 12 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6 6 0 0 1 3 5.3" />, 2);
 /** sending a link on (a good's page; 拼单, an order's) */
 export const IconShare = ({ size = 18 }: IconProps) =>
   svg(
@@ -497,7 +499,7 @@ const IconHouse = () =>
 /** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open).
  *  On the app's own places changle.ca's way out comes first, the same house and word at the top left as every game
  *  and tool (Steve, 2026-12-22; site/src/ui/HallButton.tsx). A shop's page that somebody was sent keeps to the shop. */
-export function TopBar({ at }: { at?: Place }) {
+export function TopBar({ at, children }: { at?: Place; /** the page's own button, before the language */ children?: ComponentChildren }) {
   useLang();
   return (
     <header class="bar">
@@ -512,6 +514,7 @@ export function TopBar({ at }: { at?: Place }) {
         <span class="bar-name">{t("brand")}</span>
       </a>
       <Places at={at} class="bar-places" />
+      {children}
       <LangSwitch />
     </header>
   );
@@ -748,6 +751,9 @@ function sinkAway(scrim: HTMLElement) {
     field.value = was.value;
     if (field instanceof HTMLInputElement && was instanceof HTMLInputElement) field.checked = was.checked;
   });
+  // (what's drawn doesn't come along either)
+  const drawn = scrim.querySelectorAll("canvas");
+  ghost.querySelectorAll("canvas").forEach((canvas, at) => canvas.width && canvas.getContext("2d")?.drawImage(drawn[at], 0, 0));
   // Keep the visible position, but let the exit animations run even after a pull.
   const sheet = scrim.querySelector<HTMLElement>(".sheet");
   const copied = ghost.querySelector<HTMLElement>(".sheet");

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { haptic } from "../lib/sfx";
 import { Tick } from "../lib/tick";
 import { REACTIONS } from "../shared/protocol";
+import { Art } from "../ui/Art";
+import { warmLoud } from "./loud/door";
 import { useReactionLabel } from "./reactions";
 import { useStore } from "../store";
 import { first } from "./names";
@@ -11,10 +13,10 @@ import { useRoom, useRoomEvent } from "./RoomContext";
 
 /* ---------------- reactions ---------------- */
 
-/** Four things anyone can call out across the table, at any moment; over them, at a game's end, the host's way on (`next`). */
-export function ReactionDock({ more = false, next }: { more?: boolean; next?: ReactNode }) {
+/** Four things anyone can call out across the table, at any moment, and the way to the rest of it (闹一闹, `onLoud`); over them, at a game's end, the host's way on (`next`). */
+export function ReactionDock({ more = false, next, onLoud }: { more?: boolean; next?: ReactNode; onLoud: () => void }) {
   const { act } = useRoom();
-  const { ui } = useStore();
+  const { ui, lang } = useStore();
   const label = useReactionLabel();
   return (
     <div className={`react-dock ${more ? "is-more" : ""} ${next ? "has-next" : ""}`} role="group" aria-label={ui("reactCheers")}>
@@ -34,6 +36,10 @@ export function ReactionDock({ more = false, next }: { more?: boolean; next?: Re
           <Tick />
         </motion.button>
       ))}
+      <button type="button" className="react-btn react-loud" onPointerDown={warmLoud} onClick={onLoud} aria-label={lang === "zh" ? "闹一闹" : "Make some noise"}>
+        <Art name="megaphone" eager />
+        <Tick />
+      </button>
       <i className="foot-edge" />
     </div>
   );

@@ -129,7 +129,7 @@ const BY_ID = new Map(SONGS.map((s) => [s.id, s]));
 
 /** A run's songs in order, for ever: its pool shuffled again and again, never one song twice in a row. */
 const order = (run: Run) => shuffled(run, POOLS[run.mood].map((id) => BY_ID.get(id)).filter((s): s is Song => !!s));
-/** Any pool in that order (Christmas has its own: carols.ts). */
+/** Any pool in that order (a feast has its own: feasts.ts). */
 export function* shuffled<T>(run: Run, pool: T[]): Generator<T> {
   const r = seeded(run.start / HOUR);
   let last: T | null = null;

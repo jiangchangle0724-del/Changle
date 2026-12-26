@@ -8,18 +8,19 @@
  * Nobody needs an account, to start one or to join one (Steve, 2026-12-22). Signed in to
  * changle.ca, the account keeps the ledgers, and every phone signed in to it has them.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
-import { useOwnScroll } from "../lib/ownScroll";
 import { back, go, mark } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import "../ui/base.css";
+import { Skeleton } from "../ui/Skeleton";
 import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
 import { settlement } from "./core";
 import { FromTable } from "./FromTable";
 import { heldCounts } from "./held";
+import { GUIDE } from "./manualAt";
 import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
 import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
@@ -41,7 +42,6 @@ import { say } from "./words";
 
 export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   // (an iPhone stuck where its keyboard had it: these pages then scroll by themselves)
-  useOwnScroll();
   // a tool's light is amber: the room takes it on the list; a ledger's page takes its world's (World.tsx)
   useEffect(() => {
     if (!id) toolLight();
@@ -88,9 +88,28 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
     <ToastProvider>
       {/* (a ledger's page starts afresh for each ledger: which view it was on belongs to that ledger) */}
       <div className="split ui-category-tool">
-        {id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
+        {id === GUIDE ? <GuidePage /> : id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
       </div>
     </ToastProvider>
+  );
+}
+
+/** 怎么用: its words and its pictures' list come only when somebody asks for it. (With no signal the site's own guard waits for it: components/ScreenGuard.tsx) */
+const Manual = lazy(() => import("./Manual").then((m) => ({ default: m.Manual })));
+function GuidePage() {
+  const { lang } = useStore();
+  const fromSite = useRef(!!mark()?.inSite && !mark()?.sheet);
+  const onBack = () => turn("back", () => (fromSite.current ? back() : go({ kind: "split" }, true)), true);
+  const coming = (
+    <div className="split-page">
+      <Bar lang={lang} title={say(lang, "guide")} onBack={onBack} />
+      <Skeleton lang={lang} lines={4} slowText={say(lang, "slow")} />
+    </div>
+  );
+  return (
+    <Suspense fallback={coming}>
+      <Manual onBack={onBack} />
+    </Suspense>
   );
 }
 

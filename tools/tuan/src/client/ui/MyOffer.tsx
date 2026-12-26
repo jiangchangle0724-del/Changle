@@ -3,6 +3,7 @@
 // what the scale said), and the two sheets: what to get ready, and what goes where. Opening it
 // counts as having been told of its new orders (the server stops the mail for them).
 import { IconPresent } from "./Stamps";
+import { bagsOf } from "../../engine/party";
 import { comesFor, type PresentTo } from "../../engine/present";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -37,10 +38,12 @@ import { amountOf, inWeChat, saidAt, slotDayWords, slotWords, t, unitName, whenT
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
-import type { PosterParts } from "./poster";
-import { PosterView } from "./PosterView";
-import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
+import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPeople, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
+import { flyerOf, PosterView } from "./PosterView";
+import type { FlyerParts } from "./flyer";
+import { buyFlyer } from "./flyers";
+import { posterGoods, ShopPoster } from "./ShopPoster";
+import { buyPost, MomentsButton, shopPost, useMoments } from "./MomentsDoor";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint, IconWeekly } from "./icons-my";
 import { onBody } from "./onbody";
@@ -53,7 +56,7 @@ import { useWrite } from "./WriteDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { WeeklyStrip, weekToast } from "./EveryWeek";
-import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
+import { BackLink, goodsSaid, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
 import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
@@ -224,6 +227,16 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     say: (text) => setToast(text),
     onSaved: ({ goods }) => setPage((was) => was && { ...was, costs: Object.fromEntries(goods.flatMap((good) => (good.cost === null ? [] : [[good.id, good.cost]]))) }),
   });
+  // 发朋友圈 (T181): this group buy's, or the shop's whose own goods these are
+  const moments = useMoments(
+    () => {
+      if (!page || !response || page.offer.kind === "store") return shopPost(page?.shop.slug ?? "");
+      const link = `${location.origin}${BASE}/t/${page.offer.id}`;
+      return buyPost(page, buyParts({ ...page, points: response.points }, link), link);
+    },
+    !!page && (sendOn || tools || page.orders.length === 0),
+    (text) => setToast(text),
+  );
   const talkOn = (order: Order) => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: orderLabel(order), phone: order.phone.length > 4 ? order.phone : undefined, last: page?.talks?.[order.code]?.last ?? null });
   useEffect(() => {
     const order = toTalk.current ? page?.orders.find((one) => one.code === alone) : undefined;
@@ -788,6 +801,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         <div class="acts">
           {shared && <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />}
           {shared && <CopyButton text={chainOf(publicPage, link)} label={t(store ? "storeChain" : "chainButton")} icon={<IconChat />} />}
+          {shared && <MomentsButton busy={moments.coming} onClick={moments.show} />}
           {shared && (
             <button type="button" class="act" onClick={() => setPoster(true)}>
               <IconPoster />
@@ -1171,6 +1185,13 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           <div class="stack">
             <GroupMessage text={chainOf(publicPage, link)} />
             <div class="acts">
+              <MomentsButton
+                busy={moments.coming}
+                onClick={() => {
+                  setSendOn(false);
+                  moments.show();
+                }}
+              />
               <button
                 type="button"
                 class="act"
@@ -1191,7 +1212,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           </div>
         </Sheet>
       )}
-      {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: offerParts(page, link) }} onClose={() => setXhs(false)} />}
+      {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: buyParts(page, link) }} onClose={() => setXhs(false)} />}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
       {reviewing && (
         <div class="dock bulk-dock">
@@ -1238,6 +1259,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </div>
       )}
       {write.sheet}
+      {moments.sheet}
       {owed.sheet}
       {costs.sheet}
       {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
@@ -1279,6 +1301,23 @@ const BULK_LIMIT = 200; // BULK_MAX in the Worker
 const orderLabel = (order: Order): string => order.name || `#${order.seq}`;
 /** Whose it is as it's handed over: who it's for, and who gives it, where it's a gift (送礼物, T158). */
 const handLabel = (order: Order): string => (order.to?.name ? `${order.to.name} · ${t("giftBy", { name: order.name })}` : order.name);
+
+/** 一起点 (T169): several people filled it: what goes in whose bag. */
+function BagsNote({ order }: { order: Order }) {
+  const bags = bagsOf(order);
+  if (bags.length < 2) return null;
+  return (
+    <div class="gift-order bags-order">
+      <IconPeople size={18} />
+      <div class="fact">
+        <strong>{t("pyOrder", { n: bags.length })}</strong>
+        {bags.map(({ name, lines }, n) => (
+          <span key={n}>{t("pyHad", { name: name || t("pyNth", { n: n + 1 }), goods: goodsSaid(lines) })}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** 送礼物 (T158): it's for somebody else: who, how to reach them, the card to write, what they asked for; and no price in it. */
 function GiftNote({ to }: { to: PresentTo }) {
@@ -1498,36 +1537,19 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
 // (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
 const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), Date.now());
 
-/**
- * A picture of the group buy to send on (src/client/ui/poster.ts, fetched when first asked for):
- * the first four goods that can still be had, and a code that opens the link. In WeChat it's saved
- * or sent by pressing and holding it; elsewhere also by a button.
- */
-function offerParts(page: MyOfferPage, link: string): PosterParts {
-  const now = Date.now();
-  const open = page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
-  return {
-    shop: posterHeading(page.shop.name, now),
-    title: page.offer.title,
-    // (定时开团: while it's still to open, the poster says when that is)
-    closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
-    items: open.map((item) => posterItem(fullName(item), item, now)),
-    more: (n) => t("posterMore", { n }),
-    link,
-    scan: t("posterScan"),
-    brand: t("posterBrand"),
-  };
-}
+/** A picture of the group buy to send on, or of any one of its goods: what can still be had. */
+const onHand = (page: MyOfferPage) => page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least).map((item) => ({ ...item, left: true }));
+const buyParts = (page: MyOfferPage, link: string): FlyerParts =>
+  buyFlyer({ ...page, goods: onHand(page), orders: page.offer.roster === "off" ? 0 : page.orders.filter((order) => order.status !== "cancelled").length, link, from: "poster" });
 
 function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string; onClose: () => void }) {
   return (
     <PosterView
       name={page.offer.title}
+      color={page.shop.look.color}
       onClose={onClose}
-      draw={async () => {
-        const { drawPoster } = await import("./poster");
-        return drawPoster(offerParts(page, link));
-      }}
+      goods={posterGoods(onHand(page), page, page.offer.closesAt, page.offer.id)}
+      draw={() => flyerOf(buyParts(page, link))}
     />
   );
 }
@@ -1913,6 +1935,7 @@ function OrderCard({
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
         {order.to && <GiftNote to={order.to} />}
+        {order.party && <BagsNote order={order} />}
       </div>
       {/* (订单留言, T144: two ways to reach them at the most; one who left their WeChat has the message under 更多) */}
       {brief && onTalk && !unread && !order.wechat && (

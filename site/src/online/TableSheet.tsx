@@ -1,11 +1,13 @@
-import { ChevronRight, House, Maximize, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
+import { ChevronRight, Crown, House, Maximize, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
 import { MAX_SEATS, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { LangSwitch } from "../ui/LangSwitch";
+import { warmLoud } from "./loud/door";
 import { useRoom } from "./RoomContext";
 import { Sitter } from "./table/Sitter";
 import "./table/sheets.css";
@@ -24,7 +26,7 @@ const PENALTIES: T[] = [
  * Everything about the table that is not the game: who is seated (tap someone for more), what a
  * penalty is here, this phone's sound and language, the TV, and the way out.
  */
-export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onBigger, onFire }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 画面更大, on a phone whose browser has its bars on */ onBigger?: () => void; /** 放烟花, between games */ onFire?: () => void }) {
+export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onBigger, onFire, onLoud }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 画面更大, on a phone whose browser has its bars on */ onBigger?: () => void; /** 放烟花, between games */ onFire?: () => void; /** 闹一闹 */ onLoud: () => void }) {
   const { room, me, isHost, act } = useRoom();
   const { ui, sound, setSound, music, setMusic, lang, setLang } = useStore();
   const zh = lang === "zh";
@@ -89,6 +91,23 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
         </div>
 
+        <button
+          type="button"
+          className="ts-fire is-loud"
+          onPointerDown={warmLoud}
+          onClick={() => {
+            onClose();
+            onLoud();
+          }}
+        >
+          <Art name="megaphone" eager />
+          <span>
+            <b>{zh ? "闹一闹" : "Make some noise"}</b>
+            <small>{room.playing === "dj" ? (zh ? "换个心情" : "Put on a mood") : zh ? "发弹幕、搞怪配音、音效，换心情" : "Lines, silly voices, sounds and moods"}</small>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        {isHost && <HandOver key={String(open)} onDone={onClose} />}
         {onFire && (
           <button
             type="button"
@@ -100,7 +119,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           >
             <Sparkles aria-hidden="true" />
             <span>
-              <b>{zh ? "放烟花" : "Fireworks"}</b>
+              <b>{zh ? "庆祝一下" : "Celebrate"}</b>
               <small>{zh ? "谁过生日，全桌手机一起放" : "A birthday? Every phone lights up at once"}</small>
             </span>
             <ChevronRight aria-hidden="true" />
@@ -169,6 +188,49 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** 换主人: somebody else picks the games and starts them from now on. A row that says so (a tap on a person does it too, for whoever knows). */
+function HandOver({ onDone }: { onDone: () => void }) {
+  const { room, me, act } = useRoom();
+  const { ui, lang } = useStore();
+  const zh = lang === "zh";
+  const [asking, setAsking] = useState(false);
+  const others = room?.seats.filter((s) => s.id !== me && s.on && !s.watch) ?? [];
+  if (!others.length) return null;
+  if (!asking)
+    return (
+      <button type="button" className="ts-tv ts-host" onClick={() => setAsking(true)}>
+        <Crown aria-hidden="true" />
+        <span>
+          <b>{zh ? "换主人" : "Hand over the crown"}</b>
+          <small>{zh ? "让别人来挑游戏、按开始" : "Someone else picks the games and starts them"}</small>
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </button>
+    );
+  return (
+    <section className="ts-heir" aria-label={ui("makeHost")}>
+      <h3>{zh ? "点一个人，TA 就是主人" : "Tap whoever is the host from now on"}</h3>
+      <ul className="ts-people">
+        {others.map((s) => (
+          <li key={s.id}>
+            <button
+              type="button"
+              className="ts-person"
+              onClick={() => {
+                act({ a: "makeHost", pid: s.id });
+                onDone();
+              }}
+            >
+              <Sitter seat={s} mood="wave" />
+              <b>{s.name}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

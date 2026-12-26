@@ -23,10 +23,11 @@ import { IconCalendar, IconCheck, IconNext, money, Phrases } from "./common";
 import { BellCard } from "./BellCard";
 import { booksOnly, Columns, Desk, FloorBar, floorWord, isTaking, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
-import { IconCoins, IconPalette, IconPoster } from "./icons-my";
+import { IconCoins, IconNine, IconPalette } from "./icons-my";
 import { offerState } from "./My";
 import { ShopBadges } from "./MyBadges";
 import { OfferRow, SellWays } from "./Lists";
+import { shopPost, useMoments } from "./MomentsDoor";
 import { ShopPoster } from "./ShopPoster";
 import { useSoon } from "./soon";
 import { Step, type NextStep } from "./Step";
@@ -74,6 +75,8 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const [telling, setTelling] = useState<typeof import("./TellSheet") | null>(null);
   const { coming, get } = useSoon(() => import("./TellSheet"), !looking && !tellsAll(shop));
   const tell = () => get(setTelling, () => say(t("netDown")));
+  // 发朋友圈 (T181), of a new shop's first steps
+  const moments = useMoments(() => shopPost(shop.slug), !looking && shop.status === "live" && can(shop.rights, "page") && isTaking(shop, now), say);
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
@@ -99,7 +102,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const way = listed || sold ? "goods" : shop.custom?.on ? "custom" : shop.booking?.on ? "book" : null;
   const begun = sold || shop.custom?.asked === true || shop.booking?.first === true;
   const selling = shop.offers.filter((offer) => ["open", "soon"].includes(offerState(offer, now)) || (!goods && offer.status !== "draft"));
-  const steps = setup && !toBook && !looking && <FirstSteps shop={shop} way={way} came={begun} onPoster={() => setPoster(true)} onTell={tell} telling={coming} />;
+  const steps = setup && !toBook && !looking && <FirstSteps shop={shop} way={way} came={begun} onPost={moments.show} posting={moments.coming} onTell={tell} telling={coming} />;
   // what to do; how it's selling; what it sells; and what else wants a look
   const work = (
     <>
@@ -181,6 +184,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const mind = (
     <>
       {live && <Low shop={shop} stock={stock} />}
+      {live && goods && way === "goods" && (begun || looking) && <Promoted slug={shop.slug} />}
       {live && way && shop.status === "live" && page && !owner && !looking && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {live && !looking && (shop.custom?.on || shop.offers.some((offer) => offerState(offer, now) === "open")) && <DingRow say={say} />}
       {/* 店铺勋章 (T75): a new one is cheered here, once (not while the first order is); they're all under 店铺 */}
@@ -194,6 +198,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {wide ? <Columns main={[work, onSale]} side={[sales, mind]} /> : [work, sales, onSale, mind]}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {stock.sheet}
+      {moments.sheet}
       {telling && (
         <telling.TellSheet
           slug={shop.slug}
@@ -218,6 +223,16 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       )}
     </>
   );
+}
+
+/** 推广战报 (T183): a script and an ask of their own, once the page is drawn. */
+function Promoted({ slug }: { slug: string }) {
+  const [part, setPart] = useState<typeof import("./PromoNews") | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => void import("./PromoNews").then(setPart, () => undefined), 600);
+    return () => clearTimeout(timer);
+  }, []);
+  return part && <part.PromoNews slug={slug} />;
 }
 
 /** 帮人开店 (T122): over a shop that waits to be taken, for the site's owner alone, so its script comes only here. */
@@ -510,7 +525,7 @@ const StepDone = ({ name, fresh = false }: { name: Key; fresh?: boolean }) => (
 );
 
 /** It says how it's paid and how it's reached. */
-const tellsAll = ({ tells }: MyShop): boolean => !tells || (tells.pay && tells.reach);
+const tellsAll = ({ tells, role }: MyShop): boolean => !tells || role !== "full" || (tells.pay && tells.reach);
 /** What each way to sell asks of a new shop: what it opened, and what comes of it. */
 const FIRST = {
   goods: { open: "firstSell", came: "firstOrder" },
@@ -523,7 +538,7 @@ const FIRST = {
  * makes to order, or bookings, each with the thing to send out or put up. None yet: every way there is, to start by
  * one. Before anything's sent out, how it's paid and reached (T109). Gone once it's all done.
  */
-function FirstSteps({ shop, way, came, onPoster, onTell, telling }: { shop: MyShop; way: keyof typeof FIRST | null; /** somebody has ordered, asked or booked */ came: boolean; onPoster: () => void; onTell: () => void; /** its sheet is on its way */ telling: boolean }) {
+function FirstSteps({ shop, way, came, onPost, posting, onTell, telling }: { shop: MyShop; way: keyof typeof FIRST | null; /** somebody has ordered, asked or booked */ came: boolean; onPost: () => void; /** its sheet is on its way */ posting: boolean; onTell: () => void; telling: boolean }) {
   const told = tellsAll(shop);
   const steps: readonly { key: Key; done: boolean }[] = [
     { key: FIRST[way ?? "goods"].open, done: way !== null },
@@ -540,7 +555,7 @@ function FirstSteps({ shop, way, came, onPoster, onTell, telling }: { shop: MySh
   if (n === steps.length) return null;
   const at = `${BASE}/my/s/${shop.slug}`;
   const send: Record<keyof typeof FIRST, NextStep> = {
-    goods: { icon: <IconPoster />, name: "firstShare", line: "firstShareLine", onClick: onPoster },
+    goods: { icon: <IconNine />, name: "firstPost", line: "firstPostLine", onClick: onPost, busy: posting },
     custom: { name: "shareCustom", line: "shareCustomLine", copy: `${location.origin}${BASE}/s/${shop.slug}/custom` },
     book: { icon: <IconCalendar />, name: "floorSign", line: "floorSignLine", href: `${at}/booking?sign=1` },
   };

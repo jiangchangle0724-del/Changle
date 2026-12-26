@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { track } from "../lib/track";
 import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
+import { NameFace } from "../party/common";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
 import { MembersAiLine } from "../member/MembersAi";
@@ -141,7 +142,7 @@ export function GameTally({
         <ul className="game-tally-list" aria-label={zh ? "每人受罚次数" : "Penalties each"}>
           {rows.map(({ p, n }) => (
             <li key={p.id}>
-              <RosterChip name={p.name} lang={lang} size="md" state={leaders.includes(p.name) ? "turn" : "idle"} />
+              <RosterChip name={p.name} lang={lang} size="md" face={<NameFace name={p.name} size={44} />} state={leaders.includes(p.name) ? "turn" : "idle"} />
               <span className="game-tally-count tabular">{zh ? `${n} 次` : `×${n}`}</span>
             </li>
           ))}

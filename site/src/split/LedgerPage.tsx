@@ -36,17 +36,18 @@ import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
 import { OneMore } from "./FromTable";
 import { balanceLabel } from "./glance";
+import { ImportButton, ImportSheet, useImports } from "./Import";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, paysLine, spentOn, syncLine, transferLine } from "./lines";
+import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, partOf, paysLine, spentOn, syncLine, transferLine } from "./lines";
 import { nextPayer } from "./next";
-import { CarriedSheet, CarryNudge, CarrySheet, useCarries, useSendBack } from "./Carry";
+import { CarriedSheet, CarryNudge, useSendBack } from "./Carry";
 import { endsOf } from "./carrying";
 import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
 import { useDay } from "./Late";
-import { lookAgain, startedHere, useBookOpen } from "./mailbook";
+import { lookAgain, startedHere, thankSoon, useBookOpen } from "./mailbook";
 import { MailSheet } from "./Mails";
 import { OwnMailRow, OwnMailSheet } from "./OwnMail";
 import { mayAsk, toldKnown, useOwnMail } from "./ownMail";
@@ -62,7 +63,7 @@ import { Receipts, RECEIPTS_MAX } from "./Receipts";
 import { change, timings } from "./reveal";
 import { Seats } from "./Seats";
 import { SayItSheet } from "./SayIt";
-import { SettleView } from "./SettleView";
+import { SettleView, soonLine } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
 import { monthlyDue, renewed, settleTime, soloExpenses, type Bill } from "./smart";
@@ -195,8 +196,8 @@ export function LedgerPage({ id }: { id: string }) {
   /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
   const [claiming, setClaiming] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
-  /** 把没转的带过来: open on this ledger ("": the last one used); null, shut. And the entry that was, opened */
-  const [carrying, setCarrying] = useState<string | null>(null);
+  /** 导入之前的账单: open, on this ledger (none: the last one used), and whether it came up by itself. And the entry that was brought, opened */
+  const [importing, setImporting] = useState<{ from?: string; came?: boolean } | null>(null);
   const [carried, setCarried] = useState<string | null>(null);
   /** an amount changed between two people (Adjust.tsx), open: its line's id */
   const [offset, setOffset] = useState<string | null>(null);
@@ -205,7 +206,8 @@ export function LedgerPage({ id }: { id: string }) {
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
   const [inviting, setInviting] = useState<"send" | "change" | null>(() => (wasStarted(id) ? "send" : null));
   useEffect(() => doneStarting(id), [id]);
-  const [people, setPeople] = useState(false);
+  /** 成员 is open; a person's id: on their line */
+  const [people, setPeople] = useState<boolean | string>(false);
   /** 大家的邮箱 is open, from 结清 or from 成员 (Mails.tsx) */
   const [mails, setMails] = useState(false);
   useBookOpen(account);
@@ -221,8 +223,7 @@ export function LedgerPage({ id }: { id: string }) {
   const [paid, setPaid] = useState<string | null>(null);
   const takeBack = useTakeBack(ledger, lang);
   const sendBack = useSendBack(ledger, lang);
-  const carries = useCarries(ledger, me, true);
-  const anyCarry = useCarries(ledger, me);
+  const imports = useImports(ledger, me, { mine: !!held?.owner, made: !!held?.made });
   const [picture, setPicture] = useState(false);
   /** 两清时刻's picture is open (squared ledgers only) */
   const [moment, setMoment] = useState(false);
@@ -269,9 +270,8 @@ export function LedgerPage({ id }: { id: string }) {
     const keep = () => {
       left.current[view] = pageY();
     };
-    // (on its way down: the page may be scrolling in a box of its own, lib/ownScroll.ts)
-    window.addEventListener("scroll", keep, { passive: true, capture: true });
-    return () => window.removeEventListener("scroll", keep, { capture: true });
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
   }, [covered, choosing, view]);
   useLayoutEffect(() => {
     if (choosing) {
@@ -308,6 +308,17 @@ export function LedgerPage({ id }: { id: string }) {
     }, 500);
     return () => window.clearInterval(timer);
   }, [wanted, id]);
+  // 导入之前的账单 comes up by itself in the same way, on a ledger just started, over 账目 (Import.tsx, useImports)
+  const came = free && view === "list" && !importing && !searching && !query ? imports.comes?.from.id : undefined;
+  useEffect(() => {
+    if (!came) return;
+    const timer = window.setInterval(() => {
+      if (document.querySelector("dialog[open]")) return;
+      window.clearInterval(timer);
+      setImporting({ from: came, came: true });
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [came]);
   // (one who left theirs for the same person before isn't: it is there by itself, and they are told)
   const known = free && own?.known ? own.from : "";
   useEffect(() => {
@@ -516,7 +527,7 @@ export function LedgerPage({ id }: { id: string }) {
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed.at(-1) ?? null} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
-          {!locked && <CarryNudge ledger={ledger} carries={carries} lang={lang} onSee={setCarrying} />}
+          {!locked && <CarryNudge carries={imports.due} lang={lang} onSee={(from) => setImporting({ from })} onLeave={imports.asked} />}
           {/* (one of the two at a time: a bill to record is no time to settle) */}
           {!locked &&
             hasExpenses &&
@@ -526,7 +537,7 @@ export function LedgerPage({ id }: { id: string }) {
               <SettleNudge ledger={ledger} me={me} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
           {!locked && <SoloNudge ledger={ledger} me={me} lang={lang} />}
-          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} mayChange={!locked} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : () => setPeople(true)} />
+          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} mayChange={!locked} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : setPeople} />
           {steps.show && !locked && (
             <Checklist
               lang={lang}
@@ -562,7 +573,7 @@ export function LedgerPage({ id }: { id: string }) {
         !locked && (
           <div className="split-dock">
             <div className="split-dock-row">
-              {/* three ways to record: photos of receipts, one or several, an expense each (signed in: they go to the server); a sentence; the keypad */}
+              {/* ways to record: photos of receipts, one or several, an expense each (signed in: they go to the server); a sentence; the keypad. And what an earlier ledger has left */}
               <button type="button" className="split-dock-way split-receipts-button" onClick={() => (status === "in" ? receiptPicker.current?.click() : openSignIn())}>
                 <Camera aria-hidden="true" />
                 <span>{say(lang, "wayReceipt")}</span>
@@ -571,6 +582,7 @@ export function LedgerPage({ id }: { id: string }) {
                 <MessageSquareText aria-hidden="true" />
                 <span>{say(lang, "waySentence")}</span>
               </button>
+              {imports.any && <ImportButton dot={imports.dot} lang={lang} onOpen={() => setImporting({})} />}
               <Button size="lg" block icon={Plus} onClick={() => openEntry(null)}>
                 {say(lang, "addExpense")}
               </Button>
@@ -651,10 +663,12 @@ export function LedgerPage({ id }: { id: string }) {
       />
       <WorldSheet open={worlds} onClose={() => setWorlds(false)} ledger={ledger} lang={lang} />
       <PaidSheet ledger={ledger} id={paid} me={me} lang={lang} mayChange={!locked} onClose={() => setPaid(null)} />
-      <CarrySheet
-        open={carrying !== null}
-        from={carrying || null}
-        onClose={() => setCarrying(null)}
+      <ImportSheet
+        open={!!importing}
+        came={!!importing?.came}
+        from={importing?.from ?? null}
+        imports={imports}
+        onClose={() => setImporting(null)}
         ledger={ledger}
         me={me}
         lang={lang}
@@ -667,7 +681,20 @@ export function LedgerPage({ id }: { id: string }) {
         }}
       />
       <OffsetSheet ledger={ledger} id={offset} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setOffset(null)} />
-      <CarriedSheet ledger={ledger} id={carried} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setCarried(null)} />
+      <CarriedSheet
+        ledger={ledger}
+        id={carried}
+        me={me}
+        lang={lang}
+        mayChange={!locked}
+        onRemove={takeOut}
+        // (it came to this phone's owner: whoever made it is thanked by mail, as for any other, SettleView.tsx)
+        onPaid={(t) => {
+          const soon = account && held.made && !held.next && t.to === me ? thankSoon(ledger, t, lang) : null;
+          return soon ? soonLine(soon, lang) : undefined;
+        }}
+        onClose={() => setCarried(null)}
+      />
       <MailSheet open={mails} onClose={() => setMails(false)} ledger={ledger} me={me} lang={lang} />
       <OwnMailSheet open={!!owning} ask={owning === "ask"} onClose={() => setOwning(null)} ledger={ledger} me={me} own={own} lang={lang} />
       <LedgerMenu
@@ -697,7 +724,7 @@ export function LedgerPage({ id }: { id: string }) {
         onOwnMail={() => setOwning("change")}
         onWorlds={() => setWorlds(true)}
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
-        onCarry={!locked && anyCarry.length ? () => setCarrying("") : undefined}
+        onCarry={!locked && imports.left.length ? () => setImporting({}) : undefined}
         onInviteSent={steps.onSent}
       />
     </div>
@@ -1228,7 +1255,7 @@ function PaymentRow({ e, ledger, me, lang }: { e: Transfer; ledger: Ledger; me: 
       <span className="split-kind-mark is-neutral" aria-hidden="true">{e.moved ? <CornerUpRight /> : <ArrowRightLeft />}</span>
       <span className="split-row-text">
         <strong>{e.moved ? paysLine(ledger, e.from, e.to, me, lang) : transferLine(ledger, e, me, lang)}</strong>
-        <span>{e.moved ? say(lang, "movedTo", { name: e.moved.name }) : say(lang, "paid")}</span>
+        <span>{e.moved ? say(lang, "movedTo", { name: e.moved.name }) : partOf(ledger, e.id) ? say(lang, "paidPart", { name: partOf(ledger, e.id)! }) : say(lang, "paid")}</span>
       </span>
       <RowValue e={e} ledger={ledger} me={me} lang={lang} />
     </>

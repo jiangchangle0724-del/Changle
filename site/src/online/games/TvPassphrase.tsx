@@ -1,9 +1,11 @@
-import { Crown } from "lucide-react";
 import { useEffect } from "react";
+import { Agents } from "../../party/passphrase/Agents";
 import { Board, Killer, useArt } from "../../party/passphrase/Board";
 import { Clue, Clues, Score } from "../../party/passphrase/Parts";
 import { teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
 import { useTable } from "../../party/passphrase/useTable";
+import { seated } from "../../party/stand/LobbyFoot";
+import { Someone } from "../../party/stand/Stand";
 import { CALL_MS, other, PICK_MS, TEAMS, type Team } from "../../shared/passphrase/rules";
 import type { PassphraseView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
@@ -52,29 +54,25 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
     return (
       <div className="psp-tv-lobby">
         <h2>{v.coop ? (zh ? "人少就合作" : "All on one team") : zh ? "分红蓝两队，每队一个队长" : "Red and blue, a captain each"}</h2>
-        <div className="psp-teams" data-one={v.coop || undefined}>
-          {(v.coop ? (["red"] as Team[]) : TEAMS).map((team) => (
-            <section key={team} data-team={team}>
-              <h3>{teamName(team, zh)}</h3>
-              <ul>
-                {players
-                  .filter((p) => v.teams[p.id] === team && p.id !== v.shared)
-                  .map((p) => (
-                    <li key={p.id} data-caller={v.callers[team] === p.id || undefined}>
-                      <SeatFace seat={p} size={54} />
-                      <span>{p.name}</span>
-                      {v.callers[team] === p.id && <Crown size={30} aria-hidden="true" />}
-                    </li>
-                  ))}
-              </ul>
-            </section>
+        <div className="psp-tv-stands" data-three={!!v.shared || undefined}>
+          {([...(v.coop ? (["red"] as const) : TEAMS), ...(v.shared ? [null] : [])] as (Team | null)[]).map((team) => (
+            <Agents key={team ?? "both"} team={team} people={seated(players, players.filter((p) => (team ? v.teams[p.id] === team && p.id !== v.shared : p.id === v.shared)).map((p) => p.id))} captain={team && v.callers[team]} zh={zh} />
           ))}
         </div>
-        {v.shared && <p>{zh ? `${name(v.shared)} 两边都帮` : `${name(v.shared)} guesses for both`}</p>}
         <p>{zh ? "只有队长的手机看得到底牌。主人在手机上点「发牌」" : "Only the captains' phones show the key. The host deals from their phone"}</p>
       </div>
     );
 
+  /** the team's captain in the box of its score: their name, and themselves behind dark glasses */
+  const cap = (team: Team) =>
+    seated(players, v.callers[team] ? [v.callers[team]] : []).map((p) => (
+      <span key={p.id} className="psp-cap">
+        {p.name}
+        <span>
+          <Someone who={p} wear={`cap-${team}`} mood={over ? (v.winner === team ? "cheer" : "dizzy") : "idle"} />
+        </span>
+      </span>
+    ));
   const turn = v.turns[v.turns.length - 1];
   const here = players.filter((p) => (v.teams[p.id] === v.team || p.id === v.shared) && p.id !== v.callers[v.team]);
   return (
@@ -99,7 +97,7 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
         }}
       />
       <aside className="psp-talk" data-team={over ? (v.winner!) : v.team}>
-        <Score zh={zh} waiting={v.waiting} first={v.first} turn={over ? null : v.team} names={over ? undefined : { red: name(v.callers.red), blue: v.coop ? undefined : name(v.callers.blue) }} big />
+        <Score zh={zh} waiting={v.waiting} first={v.first} turn={over ? null : v.team} names={{ red: cap("red"), blue: v.coop ? undefined : cap("blue") }} big />
         {over ? (
           <>
             <h2>{wonSays(v, zh)}</h2>

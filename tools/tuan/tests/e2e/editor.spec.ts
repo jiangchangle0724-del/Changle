@@ -273,7 +273,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(page.locator(".sheet .problem")).toHaveText("要是 0.5 的整数倍。");
   await field(page, "item-stock").fill("");
   await done(page).click();
-  await expect(row(page, "手切羊肉片")).toContainText("$16.99/lb · 蛋肉 · 一箱 30");
+  await expect(row(page, "手切羊肉片")).toContainText("$16.99 / lb · 蛋肉 · 一箱 30");
 
   // the second: when it closes, and where the goods are picked up or brought; the phone's back
   // button is a step back, the page's address the same
@@ -822,7 +822,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   // its poster is its shop's
   await merchant.getByRole("button", { name: "生成海报" }).click();
   await expect(merchant.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
-  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.png`);
+  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.jpg`);
   await merchant.keyboard.press("Escape");
   // everything handed over: nothing to get ready
   await request.post(`/tuan/api/my/orders/${(await sheets(request, id)).orders.find((one) => one.pickedAt === null)?.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } });
@@ -955,7 +955,7 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await again.getByRole("button", { name: "再来一单" }).click();
   await expect(again).toHaveURL(new RegExp(`/tuan/t/${id}$`));
   await expect(again.locator(".bar-brand")).toHaveText("确认订单");
-  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*× 2\s*\$76\.00/]);
+  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*×\s2\s*\$76\.00/]);
   await expect(again.locator(".sums-saved")).toHaveText(/−\$14\.00/);
 });
 
@@ -1185,8 +1185,11 @@ test("a good's own page: its price, options and what buyers say; added there it'
   const eggs = (await offerOf(request, id)).items.find((item) => item.name === "土鸡蛋 30 枚")!;
   await expect(buyer.locator(".detail-more .good", { hasText: "土鸡蛋 30 枚" })).toHaveAttribute("href", `/tuan/t/${id}/${eggs.id}`);
   // its link, to send on
-  await buyer.getByRole("button", { name: "复制链接" }).click();
+  await buyer.getByRole("button", { name: "分享" }).click();
+  await buyer.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   expect(await copied(buyer)).toBe(`${baseURL}/tuan/t/${id}/${long.id}`);
+  await buyer.keyboard.press("Escape");
+  await expect(buyer.locator(".sheet")).toHaveCount(0);
   await fits(buyer, "a good's own page");
   // checkout from here; back is the good again
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();

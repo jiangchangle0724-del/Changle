@@ -23,6 +23,7 @@ import { primeVoice, useAnnounce, usePlanLine } from "./announce";
 import { useWakeLock } from "../sensors";
 import { Coach } from "./Coach";
 import { lookOf, outfitFor } from "./dancer/dances";
+import { loadYt } from "./tube";
 import { TubePlayer } from "./TubePlayer";
 import { moodOf, slowSong } from "../../shared/dj/dance";
 import { danceBpm } from "../../shared/dj/youtube";
@@ -32,6 +33,7 @@ import { GiftCard } from "./GiftCard";
 import { SingLayer } from "./SingLayer";
 import { PhotoWall, usePhotos } from "./PhotoWall";
 import { PosterCard } from "./Poster";
+import { useAlone } from "./alone";
 import { useAutoNext } from "./autonext";
 import { useFindVideo } from "./find";
 import { useOut } from "./out";
@@ -57,8 +59,9 @@ import { holdNewVersion } from "../../lib/freshness";
 
 /**
  * 打碟 · DJ Booth on the big screen, which is also the speaker: the one device the music comes
- * out of. A tap starts the sound; from then the stand-in DJ plays the night's phase, the lights
- * follow the kick, everyone at the table dances on the beat, a dancer on the left keeps the room
+ * out of. It opens straight into the party (Steve on Dec 25: "不需要这个页面，直接开始进行"), on a song of the
+ * DJ's own choosing till someone asks for one; a browser that plays no sound before a tap asks for that one tap where the
+ * video is. The stand-in DJ plays the night's phase between songs, the lights follow the kick, everyone at the table dances on the beat, a dancer on the left keeps the room
  * going, and every 🔥 shows whose it was. A song's video plays in the middle, the floor to its right
  * (Steve on Nov 14).
  */
@@ -156,19 +159,37 @@ export default function TvDj({ v }: { v: DjView }) {
   // every pad (an older phone's) or sound pressed at the table plays here
   const chips = usePadEvents(booth.pad, (i) => void sfx.current?.play(i));
 
-  // opened from the game's card as the shared phone (Steve on Nov 11: "直接开始播放音乐"): the
-  // card's tap woke the sound, so the music starts with no tap here
+  // the party's on as this page opens (Steve on Dec 25: "不需要这个页面，直接开始进行"; till then a page with the code and a
+  // button came first), unless its music comes out of another screen or tab already: there, a button. Opened from the game's
+  // card as the shared phone (Nov 11), the card's tap woke the sound; else the browser may want one here
+  const alone = useAlone(code, v.other === true, booth.status === "on");
+  const startBooth = useRef(booth.start);
+  startBooth.current = booth.start;
+  const startable = booth.status === "idle" && v.phase !== "end";
   useEffect(() => {
     const ctx = takePrimed();
     if (!ctx) return;
-    if (v.phase !== "wait" || booth.speaker) {
-      void ctx.close().catch(() => {});
-      return;
-    }
+    if (v.other || !startable) return void ctx.close().catch(() => {});
     // (no voice primed here: it's no tap, and on an iPhone a voice stops the music: announce.ts)
-    booth.start(ctx);
+    startBooth.current(ctx);
     // (once, on the page's first look)
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!startable || alone !== "yes") return;
+    // (a page the browser gets ready out of sight isn't the party's yet)
+    const go = () => document.visibilityState === "visible" && startBooth.current();
+    go();
+    document.addEventListener("visibilitychange", go);
+    return () => document.removeEventListener("visibilitychange", go);
+  }, [startable, alone]);
+  // (the night's first song is one of YouTube's: its player got ready meanwhile)
+  useEffect(() => void loadYt().catch(() => {}), []);
+  // the first tap here: the voice too, where that's safe (announce.ts)
+  useEffect(() => {
+    const voice = () => primeVoice();
+    document.addEventListener("click", voice, { once: true });
+    return () => document.removeEventListener("click", voice);
   }, []);
   // (an iPhone as the TV: the sounds the rest of the site makes stay out of the songs' way; the DJ's own is TubePlayer's to lend)
   useEffect(() => {
@@ -180,6 +201,8 @@ export default function TvDj({ v }: { v: DjView }) {
   // corner). The tap only wakes the sound: a voice primed in it stopped an iPhone's again at once
   // (Steve on Nov 14: "点开始也没用")
   const [songOn, setSongOn] = useState(false);
+  /** the video asks for this browser's tap itself */
+  const [asks, setAsks] = useState(false);
   const stopped = booth.status === "on" && booth.stopped;
   const wakeSound = booth.wake;
   useEffect(() => {
@@ -188,9 +211,12 @@ export default function TvDj({ v }: { v: DjView }) {
     const opts = { capture: true } as const;
     document.addEventListener("touchend", wake, opts);
     document.addEventListener("click", wake, opts);
+    // (a TV's remote, its OK)
+    document.addEventListener("keydown", wake, opts);
     return () => {
       document.removeEventListener("touchend", wake, opts);
       document.removeEventListener("click", wake, opts);
+      document.removeEventListener("keydown", wake, opts);
     };
   }, [stopped, wakeSound]);
   // 歌单空了自动续歌 (Dec 2): this screen, playing the night's sound, picks the next song when the 歌单 runs out
@@ -214,10 +240,10 @@ export default function TvDj({ v }: { v: DjView }) {
     const id = window.setInterval(() => g("live", { source: want }), 3000);
     return () => window.clearInterval(id);
   }, [booth.status, want, v.phase, v.set, g]);
-  // the night's on and this page plays nothing (2026-12-23): it was opened again (a browser plays no
-  // sound till it's pressed), or takes the place of a TV that went. The room holds the music where it
-  // stopped, so nobody's song goes by unheard, and the phones say to press 接着放 (said again until
-  // the room has it; another screen that plays, it isn't taken). Pressed, it plays on from there
+  // the night's on and this page plays nothing (2026-12-23): it was opened again, or takes the place of a
+  // TV that went. The room holds the music where it stopped, so nobody's song goes by unheard (said again
+  // until the room has it; another screen that plays, it isn't taken), and plays on from there once this
+  // page does: at once, since Dec 25; where it can't by itself (`alone`), the phones say to press 接着放
   const midSet = v.phase !== "wait" && v.phase !== "end";
   const still = !!v.deck?.still;
   const asleep = midSet && !still && (booth.status === "idle" || booth.status === "error");
@@ -359,9 +385,18 @@ export default function TvDj({ v }: { v: DjView }) {
     holdNewVersion(live);
     return () => holdNewVersion(false);
   }, [live]);
-  const silent = live && (v.phase === "wait" || state !== "playing") && v.phase !== "end";
+  // (a sound this browser hasn't let begin says nothing about the DJ: the page asks for a tap)
+  const silent = live && (v.phase === "wait" || (state !== "playing" && booth.ran)) && v.phase !== "end";
   // a song from YouTube up next or playing: its video in the middle, the floor to its right
   const tubeUp = live && !!(v.deck?.song?.yt || v.deck?.up?.yt);
+  // the night just opened, the DJ's first song a moment away: not the DJ's own music for those two seconds
+  const [opening, setOpening] = useState(true);
+  const first = live && v.autoNext !== false && !v.deck?.heard.length;
+  useEffect(() => {
+    if (!first) return;
+    const t = window.setTimeout(() => setOpening(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [first]);
   // (真歌时间: TubePlayer tells the speaker when to give way to a whole song from YouTube, on its
   // drop's bar as this speaker plays it, and when to come back)
   const barTime = useMemo(
@@ -430,15 +465,20 @@ export default function TvDj({ v }: { v: DjView }) {
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
   const scene = relay ? "relay" : live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
-  const roomy = scene === "idle" && v.phase !== "end";
+  // (before it starts the words beside the record take that room: a hat stood over 「自动锁定」, Dec 25)
+  const roomy = scene === "idle" && v.phase !== "end" && live;
   const tools = useTools();
   // (a video whose own sound this browser wouldn't play: PhoneVideo.tsx)
   const [mutedFilm, setMutedFilm] = useState<string | null>(null);
   const says = chips.map((c) => ({ id: c.id, pid: c.pid, text: c.what, kind: c.kind, icon: c.icon }));
 
+  // (not while a song is heard: this page's own sound is quiet under it anyway; nor while one is on its way or its video
+  // asks for the tap itself, a page nobody has touched yet: one thing to press at a time)
+  const silenced = live && v.phase !== "end" && booth.stopped && !songOn && !asks && (booth.ran || (!tubeUp && !(first && opening)));
+
   return (
     <div
-      className={`dj-stage tvx is-${stage} is-scene-${scene} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
+      className={`dj-stage tvx is-${stage} is-scene-${scene} ${silenced || (asks && live) ? "is-asking" : ""} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
       style={tintStyle(tint)}
       ref={root}
     >
@@ -462,18 +502,7 @@ export default function TvDj({ v }: { v: DjView }) {
           zh={zh}
           players={dancers.length}
           nameOf={nameOf}
-          start={
-            live
-              ? null
-              : {
-                  status: booth.status,
-                  midSet: v.phase !== "wait",
-                  go: () => {
-                    primeVoice();
-                    booth.start();
-                  },
-                }
-          }
+          start={live || (booth.status !== "error" && (alone === "yes" || alone === null)) ? null : { status: booth.status, midSet: v.phase !== "wait", there: v.other ? "screen" : alone === "tab" ? "tab" : null, go: () => booth.start() }}
         />
       )}
       {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
@@ -520,6 +549,8 @@ export default function TvDj({ v }: { v: DjView }) {
           place={(id, at, was) => g("place", { id, at, was })}
           hand={(on) => g(on ? "play" : "pause")}
           sounds={setSongOn}
+          asks={setAsks}
+          quiet={first && opening}
           stopped={booth.stopped}
           low={counting || talking}
           gone={!!out?.gone}
@@ -569,8 +600,7 @@ export default function TvDj({ v }: { v: DjView }) {
       <LocalPanel booth={booth} v={v} />
       {/* the big screen's own 点歌 (the shared phone), and a phone held upright asked to turn sideways */}
       <SharedPhone v={v} shown={tools} />
-      {/* (not while a song is heard: this page's own sound is quiet under it anyway) */}
-      {live && booth.stopped && !songOn && (
+      {silenced && (
         <button
           type="button"
           className="dj-wake"
@@ -581,7 +611,7 @@ export default function TvDj({ v }: { v: DjView }) {
           }}
         >
           <Play size={30} strokeWidth={2.6} />
-          {zh ? "声音停了，点一下接着放" : "The sound stopped. Tap to carry on"}
+          {booth.ran ? (zh ? "声音停了，点一下接着放" : "The sound stopped. Tap to carry on") : zh ? "点一下屏幕，打开声音" : "Tap the screen for sound"}
         </button>
       )}
     </div>

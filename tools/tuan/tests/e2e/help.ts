@@ -126,8 +126,20 @@ export async function phone(browser: Browser, options: Parameters<Browser["newCo
     const ask = window.fetch;
     window.fetch = (what, how) => (String(what) === "https://rooms.changle.ca/api/doors" ? Promise.resolve(Response.json({ tuan, order })) : ask.call(window, what, how));
   }, [shut, first]);
+  // (what `turned` asks for)
+  await context.addInitScript(() => {
+    const turns: string[] = [];
+    Reflect.set(window, "turns", turns);
+    new MutationObserver(() => document.documentElement.dataset.flip && turns.push(document.documentElement.dataset.flip)).observe(document, { subtree: true, attributeFilter: ["data-flip"] });
+  });
   if (session) await context.addInitScript((token) => localStorage.setItem("changle.session", token), session);
   return context.newPage();
+}
+
+/** The page turned this way ("push", "pop", "tab") since this was last asked. Heard as it happens: a turn is over before a slow machine looks. */
+export async function turned(page: Page, how: "push" | "pop" | "tab"): Promise<void> {
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "turns") as string[])).toContain(how);
+  await page.evaluate(() => void (Reflect.get(window, "turns") as string[]).splice(0));
 }
 
 /** Keep what this page copies where the test can read it. (Reading the real clipboard needs a permission only Chromium can grant.) */
@@ -218,7 +230,7 @@ export async function fits(page: Page, where: string): Promise<void> {
     }
     const wide: string[] = [];
     // (what slides under a finger, and the road a van goes along: each cuts off what's past its own edge)
-    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views, .made-shots, .made-like-row, .talk-lines, .gift-lines, .road-way";
+    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views, .made-shots, .made-like-row, .talk-lines, .gift-lines, .road-way, .pick-goods";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();

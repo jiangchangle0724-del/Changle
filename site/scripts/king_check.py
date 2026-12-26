@@ -107,7 +107,7 @@ def lit(pg):
 
 
 def give(pg, tag=None):
-    """The king: an order for two if there is one, its numbers, the seal."""
+    """The king: an order for two if there is one (not one left to the reels: `reels`), its numbers, the seal."""
     pg.wait_for_selector(".kg-offers", timeout=60000)
     pg.wait_for_timeout(900)
     offers = pg.locator(".kg-offer")
@@ -115,8 +115,8 @@ def give(pg, tag=None):
     if tag:
         shot(pg, tag + "-offers")
         reads(pg, "the three orders")
-    k = next((i for i in range(3) if offers.nth(i).locator(".kg-coin").count() == 2), 0)
-    offers.nth(k).click()
+    plain = [i for i in range(3) if not offers.nth(i).locator(".is-fate").count()]
+    offers.nth(next((i for i in plain if offers.nth(i).locator(".kg-coin").count() == 2), plain[0])).click()
     pg.wait_for_selector(".kg-numbers")
     seal = btn(pg, "盖章下旨", "Seal it")
     ok(seal.is_disabled(), "no seal before the numbers are called")
@@ -129,10 +129,49 @@ def give(pg, tag=None):
     ok(pg.locator(".kg-order .is-blank").count() == 0 and nums.locator("visible=true").count() >= 3, f"{want} called, every blank filled")
     ok(pg.locator(".kg-numbers [aria-pressed=true]").count() == want, "and the coins say which")
     if tag:
+        # (the seal lights up over a third of a second: read it when it's lit)
+        pg.wait_for_timeout(500)
         shot(pg, tag + "-draft")
         reads(pg, "calling the numbers")
     seal.click()
     return want
+
+
+def reels(pg, tag):
+    """One from abroad says so, with its flag; and one left to the reels isn't told, or carried out, before they stop."""
+    pg.wait_for_selector(".kg-offers", timeout=60000)
+    pg.wait_for_timeout(900)
+
+    def deal(sel):
+        for _ in range(60):
+            if pg.locator(sel).count():
+                return pg.locator(sel).first
+            btn(pg, "换三道", "Three more").click()
+            pg.wait_for_timeout(300)
+
+    ok(deal(".kg-offer .kg-from img"), "one of the three comes from another country")
+    ok(until(lambda: pg.evaluate("() => { const i = document.querySelector('.kg-offer .kg-from img'); return i.complete && i.naturalWidth > 0; }")), f"with its flag ({pg.locator('.kg-offer .kg-from').first.inner_text()})")
+    card = deal(".kg-offer:has(.is-fate)")
+    ok(card, "one is left to the reels")
+    pg.wait_for_timeout(500)
+    shot(pg, tag + "-fate")
+    reads(pg, "a card left to the reels")
+    card.click()
+    pg.wait_for_selector(".kg-numbers")
+    seal = btn(pg, "盖章下旨", "Seal it")
+    for i in range(3):
+        if seal.is_enabled():
+            break
+        pg.locator(".kg-numbers button").nth(i).click()
+    seal.click()
+    ok(until(lambda: pg.locator(".kg-strip").count() >= 2, 30000), "they're found, and the reels turn")
+    ok(pg.locator(".kg-dock .btn-primary:enabled").count() == 0 and not pg.locator(".kg-keepit, .kg-clock").count(), "nothing to do before they stop")
+    shot(pg, tag + "-reels")
+    ok(until(lambda: pg.locator(".kg-fate > .is-told").count() == 1, 12000), f"then it's read out ({pg.locator('.kg-fate > .is-told').inner_text() if pg.locator('.kg-fate > .is-told').count() else ''})".replace("\n", " "))
+    ok(until(lambda: pg.locator(".kg-dock .btn-primary:enabled").count() == 1) and "{" not in pg.locator(".kg-order").inner_text(), "and they can get on with it")
+    pg.wait_for_timeout(600)
+    shot(pg, tag + "-told")
+    reads(pg, "what the reels made of it")
 
 
 def keepsake(pg, tag=None):
@@ -243,6 +282,14 @@ def one(browser):
     until(lambda: pg.locator(".kg-dock .btn-primary:enabled").count() == 1)
     pg.locator(".kg-dock .btn-primary").click()
     ok(until(lambda: L("第 2 轮", "Round 2") in pg.locator(".ui-game-status").inner_text(), 9000), "the next round")
+    for _ in NAMES:
+        K.pull(pg)
+        btn(pg, "记住了", "Got it").click()
+        pg.wait_for_timeout(900)
+    until(lambda: btn(pg, "敲！", "Drum!").count() == 1)
+    pg.wait_for_timeout(600)
+    K.drum(pg, 10)
+    reels(pg, "8")
     ok(pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "nothing wider than the phone")
     ok(not pg._errs, f"no errors {pg._errs[:2]}")
     pg.context.close()

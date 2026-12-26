@@ -1,8 +1,11 @@
 import type { T } from "../i18n";
 
 export type Heat = 1 | 2 | 3;
-/** `custom`: the card when the table plays for its own penalty instead of drinks. */
-export type Prompt = T & { heat: Heat; custom?: T };
+/**
+ * `custom`: the card when the table plays for its own penalty instead of drinks. `love`: it's about love
+ * lives, whatever words it uses (每人底线 reads the others off their words: limitsOf).
+ */
+export type Prompt = T & { heat: Heat; custom?: T; love?: true };
 
 /*
  * Each card is written in both languages, the way people at a party would say it, not translated
@@ -21,14 +24,21 @@ export type Prompt = T & { heat: Heat; custom?: T };
  *
  * 特辣 (extreme, heat 3, 2026-12-02): bolder than spicy, still nothing anyone at the table would be
  * hurt by. Whoever a dare touches can say no; a no moves the dare to the next person on the left or
- * puts the penalty on the one doing it, never on the one who said no. No private parts, nobody undressed past one
- * layer, nothing about how sex goes, no ages, nobody who isn't at the table (no calls or messages
- * to them), no public posts, nothing that mocks looks, bodies, who someone loves or where they come
- * from. Each card asks something none of the spicy ones already does.
+ * puts the penalty on the one doing it, never on the one who said no. Each card asks something none
+ * of the others already does.
+ * The line since 2026-12-25 (Steve: people had been through the old ones, wanted 400 fiercer, "底线再拉低
+ * 一点因为大家都喜欢刺激"). Yes: plain questions about sex (what, where, how, the worst time), a kiss on the
+ * lips, a bite, a lick, sitting on someone's lap, one piece of clothing off or half off. Still no:
+ * private parts, bare skin past one layer (underwear never comes off), taking or sending photos, calls
+ * or messages to anyone who isn't at the table, public posts, ages and first times (that could be about
+ * somebody underage), forcing drink (no card of 特辣 mentions one), names of people who aren't here,
+ * nothing that mocks looks, bodies, who someone loves or where they come from, nothing that can injure.
  */
 const mild = (zh: string, en: string): Prompt => ({ zh, en, heat: 1 });
 const spicy = (zh: string, en: string, custom?: T): Prompt => ({ zh, en, heat: 2, ...(custom ? { custom } : {}) });
 const extreme = (zh: string, en: string, custom?: T): Prompt => ({ zh, en, heat: 3, ...(custom ? { custom } : {}) });
+/** a question of 特辣 about sex and love, whatever words it uses */
+const bed = (zh: string, en: string): Prompt => ({ zh, en, heat: 3, love: true });
 
 /** A card in the words of the table's penalty: drinking, or the host's own. */
 export function promptText(p: Prompt, custom: boolean): T {
@@ -225,6 +235,170 @@ export const TRUTHS: Prompt[] = [
   extreme("你经历过最难看的一次分手是什么样？", "What was your ugliest breakup like?"),
   extreme("你有没有为了一个暗恋的人，和好朋友闹翻过？", "Have you ever had a big fight with a good friend over someone you had a crush on?"),
   extreme("你最想对在座谁说一声对不起？为什么？", "Who here do you most want to say sorry to? Why?"),
+  // 特辣, the big batch (2026-12-25)
+  bed("你最喜欢的姿势是哪个？用两根手指比给大家看。", "What's your favourite position? Show us with two fingers."),
+  bed("你在床上最爱听对方说哪句话？", "What do you most love to hear in bed?"),
+  bed("你在床上说过最羞耻的一句话是什么？要原话。", "What's the most embarrassing thing you've ever said in bed? Say the exact words."),
+  bed("开灯还是关灯？为什么？", "Lights on or lights off? Why?"),
+  bed("你在床上是主动的那个，还是等着被推倒的那个？", "In bed, do you make the first move, or do you wait for it?"),
+  bed("你假装过高潮吗？演技给自己打几分？", "Have you ever faked an orgasm? How good was your acting, out of ten?"),
+  bed("你最快的一次有多快？对方说了什么？", "What's the fastest it was ever over? What did the other person say?"),
+  bed("你做到一半睡着过吗？或者是对方睡着了？", "Have you ever fallen asleep in the middle of sex? Or did the other person?"),
+  bed("你有没有做到一半突然笑场？笑什么？", "Have you ever started laughing in the middle of sex? What was so funny?"),
+  bed("有什么东西说出来很奇怪，却会让你有感觉？声音、味道、动作都算。", "What's the strangest thing that turns you on? It can be a sound, a smell or a touch."),
+  bed("你全身上下最敏感的地方是哪儿？", "Where on your body are you the most sensitive?"),
+  bed("你喜欢在别人身上留印子，还是让别人在你身上留？", "Do you like to leave marks on people, or do you like to get them?"),
+  bed("你身上被人留过最难解释的印子在哪儿？第二天怎么圆的？", "Which mark on your body was the hardest to explain the next day? What did you say?"),
+  bed("你用过哪些情趣玩具？最推荐哪一个？", "Which sex toys have you tried? Which one is the best?"),
+  bed("你玩过角色扮演吗？你演谁，对方演谁？", "Have you ever done role play in bed? Who were you, and who was the other person?"),
+  bed("蒙眼和绑手，你试过哪个？你是哪一边的？", "A blindfold or tied hands: which one have you tried? Which side were you on?"),
+  bed("你亲热的时候放过什么歌？现在唱一句。", "What song have you played during sex? Sing one line now."),
+  bed("完事以后，你第一件事做什么？", "What's the first thing you do after sex?"),
+  bed("早上、下午、半夜，你什么时候最想要？", "Morning, afternoon or the middle of the night: when do you want it the most?"),
+  bed("对方在床上做什么，会让你马上没了兴致？", "What can someone do in bed that makes you lose interest at once?"),
+  bed("你在床上最拿手的一招是什么？只说招，不说跟谁用过。", "What's your best move in bed? Tell us the move, but not who you used it on."),
+  bed("你学过什么床上的招数，结果翻车了？", "What did you once try in bed that went completely wrong?"),
+  bed("你床上的本事，主要是从哪儿学来的？", "Where did you learn most of what you know about sex?"),
+  bed("你最多一天几次？", "What's the most times you've had sex in one day?"),
+  bed("你最长的一段“没有性生活”有多久？怎么熬过来的？", "What's the longest you've ever gone without sex? How did you get through it?"),
+  bed("你有没有为了上床，说过不是真心的“我爱你”？", "Have you ever said “I love you” just to get someone into bed?"),
+  bed("别人夸过你床上最好的一句话是什么？", "What's the best compliment anyone has ever given you in bed?"),
+  bed("你关键时刻掉过链子吗？当时怎么收的场？", "Has your body ever let you down at the big moment? What did you do?"),
+  bed("亲热的时候，你放过屁、打过嗝，还是抽过筋？", "In the middle of sex, have you ever farted, burped or got a cramp? Which one?"),
+  bed("你有没有一边亲热一边接过电话？谁打来的？", "Have you ever answered the phone in the middle of sex? Who was calling?"),
+  bed("你在床上被人提过最离谱的要求是什么？你答应了吗？", "What's the strangest thing anyone has ever asked you to do in bed? Did you do it?"),
+  bed("你在床上最自私的一个习惯是什么？", "What's your most selfish habit in bed?"),
+  bed("你最近一次亲热，是谁先开始的？怎么开始的？", "The last time you had sex, who started it? How?"),
+  bed("你上一次想亲热被拒绝，对方用的是什么理由？", "When did someone last say no to sex with you? What was the reason?"),
+  bed("你亲热的时候想过别人吗？想过最离谱的是谁？", "Have you ever thought about someone else during sex? Who was the strangest person?"),
+  bed("除了床，你最喜欢在哪儿亲热？", "Apart from a bed, where do you like to have sex the most?"),
+  bed("你在车里亲热过吗？车停在哪儿？", "Have you ever had sex in a car? Where was it parked?"),
+  bed("你在上班的地方跟人亲热过吗？在哪个角落？", "Have you ever got intimate with someone at your workplace? Where exactly?"),
+  bed("你在别人家的床上干过坏事吗？主人后来知道吗？", "Have you ever had sex in someone else's bed? Did they find out?"),
+  bed("你在户外亲热过吗？差点被谁看见？", "Have you ever had sex outdoors? Who almost saw you?"),
+  bed("飞机、火车、轮船，你在哪个上面干过坏事？", "A plane, a train or a ship: on which one have you done something naughty?"),
+  bed("住旅馆的时候，你被隔壁投诉过吗？还是你投诉过隔壁？", "In a hotel, has the next room ever complained about your noise? Or did you complain about theirs?"),
+  bed("你有没有买了票进电影院，却根本没看电影？", "Have you ever bought a cinema ticket and not watched the film at all?"),
+  bed("浴缸、泳池、海里，你试过哪一个？感觉怎么样？", "A bath, a pool or the sea: where have you tried it in water? How was it?"),
+  bed("你试过对着镜子亲热吗？眼睛看谁？", "Have you ever done it in front of a mirror? Who were you looking at?"),
+  bed("你家里哪个地方，客人绝对想不到你在那儿亲热过？", "Where in your home have you had sex that a guest would never guess?"),
+  bed("有没有一个地方，你一直想在那儿试一次，但还没敢？", "Is there a place where you've always wanted to have sex, but you haven't dared to?"),
+  bed("在座谁的家，你最想在里面干点坏事？", "Whose home here would you most like to do something naughty in?"),
+  bed("你最常想的一个幻想是什么场景？", "What do you fantasise about the most?"),
+  bed("你想过三个人一起吗？剩下两个是什么样的人？", "Have you ever thought about a threesome? What would the other two people be like?"),
+  bed("你真的试过三个人一起吗？没有的话，敢不敢？", "Have you ever really had a threesome? If not, would you dare to?"),
+  bed("你有没有拿在座的人幻想过？只准点头或者摇头。", "Have you ever fantasised about someone here? Just nod or shake your head."),
+  bed("你对同事或者老板动过歪念头吗？讲到能讲的地方为止。", "Have you ever had dirty thoughts about someone at work? Tell us as much as you can."),
+  bed("今晚做什么都没有后果，你最想跟谁做什么？", "If nothing you did tonight had any consequences, what would you do, and with whom?"),
+  bed("哪种制服最让你受不了？", "Which uniform turns you on the most?"),
+  bed("你愿意被人绑起来吗？在座谁你信得过？", "Would you let someone tie you up? Who here would you trust to do it?"),
+  bed("让你选，你想在床上发号施令，还是乖乖听话？", "In bed, would you rather give the orders or follow them?"),
+  bed("你最说不出口的一个癖好是什么？现在说出口。", "Which kink of yours is the hardest to say out loud? Say it now."),
+  bed("你做过最离谱的一个春梦，对象是谁？", "Who was in the strangest sex dream you've ever had?"),
+  bed("你上一次做春梦，剧情是什么？", "What happened in your last sex dream?"),
+  bed("在座的人里，你最想看哪两个人接吻？", "Which two people here would you most like to see kiss?"),
+  bed("给你一次机会，和任何一个前任再来一晚，你选哪一个？为什么？", "You get one more night with any of your exes. Which one do you choose, and why?"),
+  bed("长相普通但技术很好，长得很好看但技术很差，你选哪个？", "Someone who looks average but is great in bed, or someone gorgeous who is terrible in bed? Choose one."),
+  bed("一年不接吻，或者一年不上床，你选哪个？", "No kissing for a year, or no sex for a year? Choose one."),
+  bed("如果有人把你的床上生活拍成电影，片名叫什么？", "If someone made a film about your sex life, what would it be called?"),
+  bed("在座谁的手最好看？你想让那双手放在哪儿？", "Who here has the best hands? Where would you like to feel them?"),
+  bed("在座谁今晚穿得太多了？你想先脱 TA 哪一件？", "Who here is wearing too much tonight? What would you take off first?"),
+  bed("在座谁的声音，关了灯以后最好听？", "Whose voice here would sound the best with the lights off?"),
+  bed("今晚到现在，哪一刻最让你心跳加速？因为谁？", "Which moment tonight made your heart beat the fastest? Who was it because of?"),
+  bed("你今晚偷看得最多的是谁？别想，直接说。", "Who have you looked at the most tonight? Don't think. Just say it."),
+  bed("你来演一部大尺度电影，在座你选谁演对手戏？", "You get the lead in a very sexy film. Who here do you want as your co-star?"),
+  bed("在座这些人里，你觉得自己床上能排第几？", "Compared with everyone here, how good are you in bed? What number are you?"),
+  bed("在座有没有人，你见第一面就想歪了？是谁？", "Is there someone here who gave you dirty thoughts the first time you met? Who?"),
+  bed("你有没有靠打字跟人亲热过？念一句还记得的。", "Have you ever had sex by text message? Say one line you still remember."),
+  bed("你跟人视频的时候，做过最大胆的事是什么？", "What's the boldest thing you've ever done on a video call?"),
+  bed("你一般看哪一类小电影？只说分类。", "What kind of porn do you usually watch? Just say the type."),
+  bed("你最近一次看小电影是什么时候？看完了吗？", "When did you last watch porn? Did you watch it to the end?"),
+  bed("你跟对象一起看过小电影吗？看完发生了什么？", "Have you ever watched porn together with a partner? What happened next?"),
+  bed("别人给你发过最离谱的一张照片是什么？你怎么回的？", "What's the craziest picture anyone has ever sent you? What did you answer?"),
+  bed("你在交友软件上发过或者收到过最直接的一句话是什么？", "What's the most direct message you've ever sent or got on a dating app?"),
+  bed("你现在有几个交友软件？上一次滑是什么时候？", "How many dating apps do you have right now? When did you last swipe?"),
+  bed("你把一条很撩的消息发错过人吗？发给了谁？", "Have you ever sent a sexy message to the wrong person? Who got it?"),
+  bed("你把谁的聊天藏起来了，或者改了个假名字？为什么？", "Whose chat have you hidden or saved under a fake name? Why?"),
+  bed("你在网上搜过最羞耻的一个床上问题是什么？", "What's the most embarrassing question about sex you've ever searched for online?"),
+  bed("你最怕别人在你手机里搜到哪个词？", "Which word are you most afraid someone will search for on your phone?"),
+  bed("你从认识一个人到上床，最快花了多久？", "What's the fastest you've ever gone from meeting someone to sleeping with them?"),
+  bed("你有没有天没亮就偷偷溜走过？留话了吗？", "Have you ever sneaked out before the sun came up? Did you leave a note?"),
+  bed("你有过只上床、不谈恋爱的人吗？最后谁先动了真感情？", "Have you ever had a friend with benefits? Who fell in love first?"),
+  bed("你同一天跟两个不同的人亲热过吗？中间洗澡了吗？", "Have you ever been with two different people on the same day? Did you shower in between?"),
+  bed("你跟前任的朋友，或者朋友的前任，发生过什么吗？", "Has anything ever happened between you and your ex's friend, or your friend's ex?"),
+  bed("你睡过一个你其实很讨厌的人吗？怎么下得去手的？", "Have you ever slept with someone you really couldn't stand? How did that happen?"),
+  bed("你最后悔睡过的那个人，后悔在哪儿？不用说名字。", "Think of the person you most regret sleeping with. What do you regret? Don't say the name."),
+  bed("你睡过的人里，最让你得意的是哪一个？形容一下，不用说名字。", "Who are you most proud of having slept with? Describe them, but don't say the name."),
+  bed("你睡完就消失过吗？还是被人这样对待过？", "Have you ever slept with someone and then disappeared? Or did someone do that to you?"),
+  bed("你有没有吵完架靠上床和好？管用吗？", "Have you ever ended a fight with sex? Did it work?"),
+  bed("你有没有为了气一个人，去睡了另一个人？", "Have you ever slept with someone just to make another person angry?"),
+  bed("你还没放下前任的时候，睡过别人吗？心里在想什么？", "Have you ever slept with someone while you still loved your ex? What were you thinking about?"),
+  bed("你当过别人的第三者吗？当时知不知道？", "Have you ever been the other person in someone's relationship? Did you know at the time?"),
+  bed("你跟已经结婚或者订婚的人暧昧过吗？", "Have you ever flirted with someone who was married or engaged?"),
+  bed("聊骚、接吻、上床，从哪一步开始你才算出轨？", "Sexy messages, a kiss or sex: where does cheating start for you?"),
+  bed("你为了查对象，做过最夸张的事是什么？", "What's the craziest thing you've ever done to check on a partner?"),
+  bed("别人问你睡过几个人，你一般往多了说，还是往少了说？", "When people ask how many people you've slept with, do you say a higher number or a lower one?"),
+  bed("你心里给睡过的人排过名吗？第一名赢在哪儿？", "Have you ever ranked the people you've slept with? What made number one the best?"),
+  bed("讲一件你只跟最好的朋友讲过的床上的事，不用说名字。", "Tell us a story about your sex life that you've only told your best friend. No names."),
+  bed("你为了把一个人撩到手，装过什么样子？", "What did you once pretend to be, just to get someone interested in you?"),
+  bed("有没有人跟你表白的时候，你其实只想跟 TA 上床？", "Has someone ever told you they loved you when all you wanted was sex?"),
+  bed("你家里现在有没有别人的内裤？谁的？", "Is anyone else's underwear in your home right now? Whose?"),
+  bed("你穿过别人的内裤吗？什么情况？", "Have you ever worn someone else's underwear? What happened?"),
+  bed("你谈恋爱最快多久，就开始想跟别人上床了？", "How soon into a relationship did you first want to sleep with someone else?"),
+  bed("要是同时跟两个人在一起，你一个星期怎么排才不会穿帮？", "If you were with two people at once, how would you plan your week so that nobody found out?"),
+  bed("你床头柜里现在有什么？一样一样报出来。", "What's in the drawer next to your bed right now? Name everything."),
+  bed("你今天穿的内裤什么颜色、什么款式？", "What colour is your underwear today, and what kind is it?"),
+  bed("你买过最见不得人的一样东西是什么？现在放在哪儿？", "What's the most secret thing you've ever bought? Where is it now?"),
+  bed("你上一次光着身子在家走来走去是什么时候？窗帘拉了吗？", "When did you last walk around your home naked? Were the curtains closed?"),
+  bed("你裸泳过吗？跟谁？", "Have you ever swum naked? Who was with you?"),
+  bed("你最近一次自己动手是什么时候？", "When did you last touch yourself?"),
+  bed("自己动手的时候，你一般靠想，还是靠看？", "When you touch yourself, do you use your imagination, or do you watch something?"),
+  bed("你被人亲过最奇怪的地方是哪儿？", "What's the strangest place on your body that anyone has ever kissed?"),
+  bed("你身上有没有一个地方，一直想让人亲，却从来没人亲过？", "Is there a place on your body you've always wanted someone to kiss, but nobody ever has?"),
+  bed("给你一百万，跟在座一个人睡一晚，对方也点头了，你干不干？跟谁？", "Someone offers you a million dollars to sleep with one person here, and that person says yes. Do you do it? With whom?"),
+  bed("多少钱，你肯卖一张自己最大胆的照片？", "How much money would it take for you to sell a very sexy photo of yourself?"),
+  bed("你这辈子最糟糕的一次接吻，糟在哪儿？", "What was the worst kiss of your life? What was so bad about it?"),
+  bed("你在床上听过最伤自尊的一句话是什么？", "What's the thing someone said to you in bed that hurt your pride the most?"),
+  bed("你为了约会，往衣服里塞过东西吗？塞了什么？", "Have you ever put something inside your clothes to look better on a date? What was it?"),
+  bed("你最怕被对象发现的一个床上秘密是什么？", "Which secret about your sex life are you most afraid a partner will find out?"),
+  bed("你有没有在最不该有感觉的场合，突然有了感觉？在哪儿？", "Have you ever got turned on at the worst possible moment? Where were you?"),
+  bed("对方技术很差，你会直说吗？现在示范一句。", "If someone is bad in bed, do you tell them? Show us what you'd say."),
+  bed("跟新认识的人上完床，隔多久发消息才不算失礼？你自己隔多久？", "After you sleep with someone new, how soon should you text them? How soon do you really do it?"),
+  bed("爱和性只能留一个，你留哪个？", "You can keep love or sex, but not both. Which one do you keep?"),
+  bed("第几次约会上床最合适？你自己一般是第几次？", "On which date is it right to have sex? Which date is it usually for you?"),
+  bed("哪一句话能让你立刻穿衣服走人？", "What could someone say that would make you get dressed and leave at once?"),
+  bed("哪一句夸奖能让你立刻投降？", "Which compliment makes you give in at once?"),
+  bed("开心、生气、无聊、难过，你在哪种心情下最想亲热？", "Happy, angry, bored or sad: in which mood do you want sex the most?"),
+  bed("床上合不合拍，你要试几次才知道？", "How many times do you have to sleep with someone to know if you're a good match in bed?"),
+  bed("两个人多久没亲热，你就会觉得这段感情出问题了？", "How long can a couple go without sex before you think something is wrong?"),
+  bed("你在床上“绝对不行”的清单，第一条是什么？", "What's number one on your list of things you would never do in bed?"),
+  bed("有什么事你以前觉得“绝对不行”，后来试了，真香？", "What did you once think you'd never do in bed, but then you tried it and loved it?"),
+  bed("你跟对象提过、但被拒绝的要求是什么？", "What did you once ask a partner to do in bed, and they said no?"),
+  bed("你有几个“普通朋友”，其实跟你有过点什么？只说数字。", "With how many of your “just friends” has something really happened? Just say the number."),
+  bed("你手机里，今晚一句话就能约出来的人有几个？只说数字。", "How many people in your phone would come over tonight if you texted them? Just say the number."),
+  bed("你亲过的人里，有几个现在就在这个屋子里？", "How many of the people you've kissed are in this room right now?"),
+  bed("在座如果有人今晚约你，你会答应几个？只说数字。", "If everyone here asked you to go home with them tonight, how many would you say yes to? Just say the number."),
+  bed("什么味道一闻到，你就会想起一个人的床？", "Which smell makes you think of someone's bed?"),
+  bed("你最近一次故意穿得很性感，是穿给谁看的？", "When did you last dress sexy on purpose? Who was it for?"),
+  bed("你凑上去亲别人，被躲开过吗？当时怎么下台的？", "Have you ever tried to kiss someone and they moved away? What did you do next?"),
+  bed("在床上，你希望自己少做哪件事，多做哪件事？", "In bed, what do you wish you did less, and what do you wish you did more?"),
+  bed("你跟人睡一张床却什么都没发生，最难熬的是哪一次？", "When did you share a bed with someone, do nothing, and find it really hard?"),
+  bed("你最想让在座谁教你一招？教什么？", "Who here would you like to learn a move from? What should they teach you?"),
+  bed("跟人上床之前，你会偷偷检查自己哪儿？", "What do you secretly check on yourself before you sleep with someone?"),
+  bed("你在床上叫过对方最肉麻的称呼是什么？", "What's the cheesiest name you've ever called someone in bed?"),
+  bed("你最想在床上被人叫什么？", "What do you most like to be called in bed?"),
+  bed("有没有哪次隔音太差，你只好捂住自己或者对方的嘴？", "Were the walls ever so thin that you had to cover your mouth, or the other person's?"),
+  bed("你有没有跟朋友睡成了情侣？或者跟情侣睡回了朋友？", "Have you ever slept with a friend and become a couple? Or gone from a couple back to friends?"),
+  bed("你上一次在浴室里待了很久，到底在干什么？", "The last time you spent a very long time in the bathroom, what were you really doing?"),
+  bed("你在床上像哪种动物？为什么？", "What animal are you like in bed? Why?"),
+  bed("用一道菜形容你上一次亲热。", "Describe the last time you had sex as a dish of food."),
+  bed("用天气预报的说法，讲讲你最近的床上生活。", "Describe your sex life right now as a weather report."),
+  bed("你上一次亲热打几分？分扣在哪儿？", "How was the last time you had sex, out of ten? What did it lose points for?"),
+  bed("如果你的前任们拉了一个群聊你，群名会叫什么？", "If your exes had a group chat about you, what would it be called?"),
+  bed("你的前任们会一致说你在床上有哪个毛病？", "What would all your exes say you do wrong in bed?"),
+  bed("你跟人打过什么跟上床有关的赌？谁赢了？", "Have you ever made a bet about sex? What was it, and who won?"),
+  bed("你有没有假装不会，好让对方手把手教你？", "Have you ever pretended you didn't know how, so that someone would show you?"),
+  bed("你最想在床上试、又怕对方觉得你变态的是什么？", "What do you really want to try in bed, but you're afraid the other person will think you're strange?"),
 ];
 
 export const DARES: Prompt[] = [
@@ -381,6 +555,174 @@ export const DARES: Prompt[] = [
   extreme("让对面的人把一块冰从你后背的衣领放进去，你不许出声，出声了你认罚。", "The person across from you drops an ice cube down the back of your shirt. If you make a sound, take the penalty."),
   extreme("用你最诚恳的语气，对旁边的人说“我们分手吧”，TA 有三十秒挽留你，你心软了就认罚。", "Say to the person next to you, as seriously as you can: “Let's break up.” They have thirty seconds to change your mind. If they do, take the penalty."),
   extreme("让左边的人握住你的手腕当“测谎仪”，大家问你三个关于感情的问题（不问床上的细节）。TA 判你说谎两次，或者你有一题不答，你认罚。", "The person on your left holds your wrist. They are the lie detector. Everyone asks you three questions about love, but none about sex. If they catch you lying twice, or you don't answer a question, take the penalty."),
+  // 特辣, the big batch (2026-12-25)
+  extreme("和对面的人亲嘴，大家一起从一数到五。", "Kiss the person across from you on the lips while everyone counts from one to five."),
+  extreme("让左边的人在你的脸、脖子和手臂上挑一个地方，对面的人来亲一下。", "The person on your left picks a place on your face, neck or arm. The person across from you kisses it."),
+  extreme("闭上眼，大家悄悄挑两个人，一个亲你左脸，一个亲你右脸。猜错一个就认罚。", "Close your eyes. Everyone quietly picks two people. One kisses your left cheek and one kisses your right. Guess who is who. One mistake and you take the penalty."),
+  extreme("在旁边的人脖子上留一个看得见的印子，口红印、牙印都行。", "Leave a mark on the neck of the person next to you. A lipstick kiss or a small bite is fine."),
+  extreme("从对面的人的指尖一路亲到肩膀，TA 喊停才停。", "Kiss the person across from you from the fingertips up to the shoulder. Stop when they say stop."),
+  extreme("和对面的人嘴唇只隔一厘米，坚持 10 秒。你没忍住亲上去，就认罚。", "Hold your lips one centimetre away from the lips of the person across from you for 10 seconds. If you kiss them first, take the penalty."),
+  extreme("亲一下旁边的人的耳朵后面，再用气声说一句话。", "Kiss the person next to you behind the ear, then whisper something to them."),
+  extreme("亲一下对面的人的锁骨。", "Kiss the collarbone of the person across from you."),
+  extreme("用嘴唇在左边的人手臂上写一个字，写到 TA 猜出来。", "Use your lips to write a letter on the arm of the person on your left. Keep going until they guess it."),
+  extreme("和对面的人接吻，背景音乐由大家现场哼。", "Kiss the person across from you while everyone hums the music."),
+  extreme("先给在座每个人一个飞吻，再挑一个人真的亲一下。TA 不要，就换下一个。", "Blow a kiss to everyone here. Then really kiss one of them. If they say no, choose someone else."),
+  extreme("让左右两边的人同时亲你的脸颊，一人一边。", "The two people next to you kiss your cheeks at the same time, one on each side."),
+  extreme("和旁边的人先碰额头，再碰鼻尖，最后碰嘴唇。", "Touch foreheads with the person next to you, then noses, then lips."),
+  extreme("左边的人自己把衣服掀起一角，你亲一下 TA 的肚子。", "The person on your left lifts a corner of their shirt. Kiss their stomach once."),
+  extreme("单膝跪下，像求婚一样，亲一下对面的人的膝盖。", "Go down on one knee as if you're proposing, and kiss the knee of the person across from you."),
+  extreme("问旁边的人，脸、脖子、手臂上哪儿还没被人亲过，然后亲那儿。", "Ask the person next to you which place on their face, neck or arm nobody has ever kissed. Then kiss it."),
+  extreme("和对面的人亲嘴，两个人都不许闭眼。", "Kiss the person across from you on the lips. Both of you must keep your eyes open."),
+  extreme("让旁边的人在你脖子上种一颗草莓，TA 下不了口就改成亲一下。", "The person next to you gives you a hickey on the neck. If they can't do it, a kiss is fine."),
+  extreme("嘴里含一块冰，再去亲左边的人的脖子。", "Put an ice cube in your mouth, then kiss the neck of the person on your left."),
+  extreme("嘴里叼一片水果（或者薯片），让对面的人咬走一半。", "Hold a piece of fruit or a potato chip between your lips. The person across from you bites off half of it."),
+  extreme("和旁边的人互相亲一下脖子。你起了鸡皮疙瘩，就认罚。", "You and the person next to you kiss each other's necks. If you get goosebumps, take the penalty."),
+  extreme("二选一：亲一下左边的人的嘴，或者让右边的人咬一下你的脖子。", "Choose one: kiss the person on your left on the lips, or let the person on your right bite your neck."),
+  extreme("和对面的人从房间两头用慢动作走向对方，最后要亲上。", "You and the person across from you walk to each other in slow motion from opposite sides of the room. End with a kiss."),
+  extreme("大家投票选一个人来亲你，亲脸还是亲嘴由 TA 定。TA 摇头，就换第二名。", "Everyone votes for someone to kiss you. They choose the cheek or the lips. If they say no, it's whoever came second."),
+  extreme("含一颗糖，用嘴传给旁边的人，再传回来。掉了你认罚。", "Put a sweet in your mouth. Pass it mouth to mouth to the person next to you, then back again. If it falls, take the penalty."),
+  extreme("和左边的人来一个法式长吻，两个人都点头才算。", "Give the person on your left a French kiss, but only if you both nod first."),
+  extreme("你和对面的人都闭上眼，脸慢慢靠近，亲到哪儿算哪儿。", "You and the person across from you both close your eyes and move your faces closer. Kiss whatever your lips touch first."),
+  extreme("亲一下右边的人的后颈。", "Kiss the back of the neck of the person on your right."),
+  extreme("从旁边的人的手心亲到手肘，慢到大家受不了为止。", "Kiss the person next to you from the palm to the elbow, so slowly that nobody can stand it."),
+  extreme("连着亲左边的人三下，一下比一下久，亲哪儿由 TA 定。", "Kiss the person on your left three times. Each kiss must be longer than the one before. They choose where."),
+  extreme("跨坐到对面的人腿上，面对面，坐到下一轮。", "Sit on the lap of the person across from you, face to face. Stay there until the next round."),
+  extreme("让旁边的人坐到你腿上，你的手只能放在 TA 的腰上，直到下一轮。", "The person next to you sits on your lap until the next round. Your hands may only be on their waist."),
+  extreme("和旁边的人钻进同一件外套，扣好扣子，待到下一轮。", "Get into one jacket with the person next to you, button it up, and stay inside until the next round."),
+  extreme("躺到左边的人腿上，让 TA 喂你吃三口东西。", "Lie with your head on the lap of the person on your left. They feed you three bites of something."),
+  extreme("让对面的人把你按在墙上，两个人对看 10 秒，你先笑就认罚。", "The person across from you holds you against the wall. Look at each other for 10 seconds. If you laugh first, take the penalty."),
+  extreme("和旁边的人贴身跳舞 20 秒，中间夹一张纸巾，掉了你认罚。", "Dance close with the person next to you for 20 seconds with a tissue between your bodies. If it falls, take the penalty."),
+  extreme("和对面的人用肚子夹着一个橘子（或者卷起来的袜子），从房间这头走到那头。掉了你认罚。", "Hold an orange or a rolled-up sock between your stomach and the stomach of the person across from you. Walk across the room. If it falls, take the penalty."),
+  extreme("背对左边的人坐下，让 TA 从你的脖子按到腰，按 30 秒。", "Sit with your back to the person on your left. They massage you from the neck down to the waist for 30 seconds."),
+  extreme("把头枕在右边的人肚子上，听 10 秒，告诉大家里面在说什么。", "Put your head on the stomach of the person on your right. Listen for 10 seconds, then tell everyone what it's saying."),
+  extreme("让旁边的人把手伸进你背后的衣服里，放在后腰上，直到下一轮。", "The person next to you puts a hand under the back of your shirt and keeps it on your lower back until the next round."),
+  extreme("和左边的人面对面抱紧，从站着慢慢坐到地上，中间不许松手。", "Hold the person on your left tight, face to face. Slowly go from standing to sitting on the floor without letting go."),
+  extreme("蒙上眼，让左边的人牵着你的手，摸 TA 身上穿戴的三样东西，你来猜是什么。", "Cover your eyes. The person on your left guides your hand to three things they're wearing. Guess what they are."),
+  extreme("用膝盖夹一个空瓶子（或者纸杯），传到旁边的人膝盖中间，不许用手。掉了你认罚。", "Hold an empty bottle or a paper cup between your knees. Pass it to the knees of the person next to you without hands. If it falls, take the penalty."),
+  extreme("用下巴夹一个橘子（或者卷起来的袜子），传到左边的人下巴底下，不许用手。", "Hold an orange or a rolled-up sock under your chin. Pass it under the chin of the person on your left without hands."),
+  extreme("和对面的人脸贴着脸跳慢舞 20 秒，音乐由你在 TA 耳边哼。", "Slow dance cheek to cheek with the person across from you for 20 seconds. You hum the music in their ear."),
+  extreme("从背后抱住右边的人，下巴放在 TA 肩上，说三件你想和 TA 一起做的坏事。", "Hug the person on your right from behind with your chin on their shoulder. Tell them three naughty things you'd like to do together."),
+  extreme("把一只手放在旁边的人大腿上，放到下一轮，脸上要装作没事。", "Put one hand on the thigh of the person next to you until the next round. Act as if nothing is happening."),
+  extreme("对面的人把腿搭到你腿上，你给 TA 捏小腿 30 秒。", "The person across from you puts their legs on your lap. Massage their lower legs for 30 seconds."),
+  extreme("和左边的人紧紧抱住 10 秒，数一数 TA 的心跳。", "Hug the person on your left tight for 10 seconds and count their heartbeats."),
+  extreme("让右边的人坐在你背上，你做三个俯卧撑。没把握就直接认罚。", "The person on your right sits on your back while you do three push-ups. If you're not sure you can, take the penalty."),
+  extreme("在对面的人锁骨上撒一点盐（或者糖），舔干净。", "Put a little salt or sugar on the collarbone of the person across from you. Lick it off."),
+  extreme("在右边的人脖子上抹一点奶油（或者酸奶），不用手吃干净。", "Put a little cream or yogurt on the neck of the person on your right. Eat it without using your hands."),
+  extreme("先说你对什么过敏，再蒙上眼，让左边的人喂你三样东西。猜错两样就认罚。", "First say what you're allergic to. Then cover your eyes. The person on your left feeds you three things. Guess two wrong and you take the penalty."),
+  extreme("只用牙齿，把旁边的人外套的拉链拉下来一半（或者解开一颗扣子）。", "Using only your teeth, open the jacket zip of the person next to you halfway, or undo one button."),
+  extreme("咬住对面的人的衣领，把 TA 从座位上带到房间另一头。", "Take the collar of the person across from you between your teeth and lead them across the room."),
+  extreme("轻轻咬一下左边的人的肩膀，多重由 TA 说了算。", "Gently bite the shoulder of the person on your left. They decide how hard."),
+  extreme("闭上眼，大家悄悄派三个人过来，你闻 TA 们的脖子，猜是谁。一个都没猜对就认罚。", "Close your eyes. Everyone quietly sends three people over. Smell their necks and guess who they are. If you get none right, take the penalty."),
+  extreme("和左边的人分吃一根棒棒糖（或者一颗草莓），一人一口，吃到下一轮。", "Share a lollipop or a strawberry with the person on your left. Take turns until the next round."),
+  extreme("让旁边的人拿一块冰，从你的后颈慢慢滑到手心。你躲了就认罚。", "The person next to you slides an ice cube from the back of your neck down to your palm. If you move away, take the penalty."),
+  extreme("用一块冰在对面的人手臂上写一个字，写到 TA 猜出来。", "Write a letter on the arm of the person across from you with an ice cube. Keep going until they guess it."),
+  extreme("二选一：舔一下对面的人的手腕，或者让 TA 舔一下你的耳朵。", "Choose one: lick the wrist of the person across from you, or let them lick your ear."),
+  extreme("躺下，在肚子上放三颗糖（隔着衣服），让旁边的人不用手吃掉。", "Lie down and put three sweets on your stomach, on top of your shirt. The person next to you eats them without using their hands."),
+  extreme("左边的人用手指蘸一点奶油（或者番茄酱），你看着 TA 的眼睛舔干净。", "The person on your left dips a finger in cream or ketchup. Look into their eyes and lick it clean."),
+  extreme("贴着左边的人的耳朵，慢慢咬一片薯片，咬出最撩的声音。", "Slowly bite a potato chip next to the ear of the person on your left. Make it sound as sexy as you can."),
+  extreme("让左边的人决定你脱哪一件（内衣不算），下一次轮到你再穿回来。", "The person on your left decides which piece of clothing you take off. Underwear doesn't count. Put it back on the next time you're picked."),
+  extreme("只用牙齿，脱掉旁边的人的一只袜子。", "Take off one sock of the person next to you using only your teeth."),
+  extreme("让对面的人猜你今天内裤的颜色，猜三次。猜中了，你认罚。", "The person across from you gets three guesses: what colour is your underwear today? If they get it right, take the penalty."),
+  extreme("像报菜名一样，介绍你今天从外到里穿了什么，一件都不许漏。", "Describe everything you're wearing, from the outside to the inside, like dishes on a menu. Don't leave anything out."),
+  extreme("衣服不用脱，走一段内衣秀，全靠眼神和步子。", "Keep your clothes on and walk like an underwear model. Use only your eyes and your walk."),
+  extreme("把上衣下摆打个结，露出肚子，到下一轮。", "Tie up the bottom of your shirt and show your stomach until the next round."),
+  extreme("解开自己最上面的两颗扣子（没扣子就把领口拉低一点），到下一轮。", "Undo your top two buttons until the next round. If you have no buttons, pull your collar down a little."),
+  extreme("让旁边的人改造你的衣服：可以卷、可以解、可以拉，就是不许脱。穿到游戏结束。", "The person next to you restyles your clothes. They can roll, open or pull, but not take anything off. Stay like that until the game ends."),
+  extreme("演一段：你刚洗完澡，只裹着浴巾去开门，门外站着对面的人。衣服不用脱。", "Act this out: you've just had a shower and you open the door in only a towel. The person across from you is standing there. Keep your clothes on."),
+  extreme("让左边的人把你的外套（或者一只袖子）脱到一半，就这样待到下一轮。", "The person on your left takes your jacket or one sleeve halfway off. Stay like that until the next round."),
+  extreme("只用一只手，解开再扣上对面的人衣服上的一颗扣子，10 秒做完，做不完认罚。", "With only one hand, undo and do up a button on the clothes of the person across from you. You have 10 seconds. If you can't, take the penalty."),
+  extreme("学一段你最投入的时候会发出的声音，5 秒。", "Make the sound you make when you're enjoying it the most. Keep going for 5 seconds."),
+  extreme("用新闻联播的语气，播报你最近一次亲热，不许点名。", "Report the last time you had sex like a TV news reader. No names."),
+  extreme("对面的人闭上眼，你用导航的语气，一步一步指挥 TA 亲到你的脸颊。", "The person across from you closes their eyes. Guide them like a GPS, step by step, until they kiss your cheek."),
+  extreme("左右两边的人对视不动，你用体育解说的语气，解说他们俩的一场吻戏。", "The two people next to you just look at each other. Talk like a sports announcer, as if they were kissing."),
+  extreme("用两样桌上的东西，摆出你最喜欢的姿势，再给它取个名字。", "Use two things from the table to show your favourite position. Then give it a name."),
+  extreme("假装你是深夜热线，给对面的人来一段，30 秒。", "Pretend you're a late-night phone line. Give the person across from you your best 30 seconds."),
+  extreme("贴着右边的人的耳朵，说一句你在床上真的说过的话。", "Put your lips close to the ear of the person on your right. Say something you've really said in bed."),
+  extreme("慢慢舔一下嘴唇，挨个看着在座每个人，看到有人先躲开为止。", "Slowly lick your lips and look at everyone here one by one, until someone looks away."),
+  extreme("教大家一招最管用的撩法，拿对面的人示范。", "Teach everyone your best way to flirt. Show it on the person across from you."),
+  extreme("和旁边的人演“第二天早上”：两个人刚在一张床上醒来，谁先开口？", "Act with the person next to you: it's the next morning, and you both just woke up in the same bed. Who speaks first?"),
+  extreme("和对面的人演：昨晚刚睡过的人，今天是你的新老板。", "Act with the person across from you: last night you slept together. Today they're your new boss."),
+  extreme("左边的人是你对象，右边的人是“别人”，你们俩被当场抓到。你有 30 秒解释。", "The person on your left is your partner. The person on your right is the other one, and you two have just been caught. You have 30 seconds to explain."),
+  extreme("你是医生，对面的人来看病。用最撩的语气问诊三句。", "You're a doctor and the person across from you is your patient. Ask them three questions in your sexiest voice."),
+  extreme("你是健身教练，手把手教旁边的人做一个动作，越暧昧越好。", "You're a personal trainer. Teach the person next to you an exercise, hands on. Make it as flirty as you can."),
+  extreme("不许说话，用三个表情演出你上一次亲热。", "Don't speak. Show the last time you had sex with three faces."),
+  extreme("贴着左边的人的耳朵说 20 秒悄悄话，说什么你定，越痒越好。", "Whisper into the ear of the person on your left for 20 seconds. Say anything you like. The more it tickles, the better."),
+  extreme("用最撩的声音背九九乘法表，背到有人喊停。", "Say the times tables in your sexiest voice until someone says stop."),
+  extreme("从桌上挑一样东西当你的情人，用 20 秒哄 TA 跟你回家。", "Choose something on the table to be your lover. You have 20 seconds to talk it into coming home with you."),
+  extreme("和椅子跳一段 20 秒的舞，把椅子当真人。", "Dance with a chair for 20 seconds as if it were a real person."),
+  extreme("对面的人站好当钢管，你绕着 TA 跳 20 秒。", "The person across from you stands still and is the pole. Pole dance around them for 20 seconds."),
+  extreme("像猫一样爬到左边的人腿边，蹭一蹭，叫三声。", "Crawl like a cat to the legs of the person on your left. Rub against them and meow three times."),
+  extreme("跪在对面的人面前求一个吻，求到 TA 点头，或者求到 TA 说“不”。", "Go down on your knees in front of the person across from you and beg for a kiss, until they nod or say no."),
+  extreme("当右边的人的管家，直到下一轮：倒水、捏肩，开口先叫“陛下”。", "Be the butler of the person on your right until the next round. Bring them water, rub their shoulders, and call them “Your Majesty”."),
+  extreme("让对面的人给你起一个最肉麻的小名，今晚大家都这么叫你。", "The person across from you gives you the cheesiest pet name they can think of. Everyone calls you that tonight."),
+  extreme("把你最想在床上听到的一句话悄悄告诉左边的人，让 TA 用最撩的声音念给大家听。", "Whisper to the person on your left what you most want to hear in bed. They say it to everyone in their sexiest voice."),
+  extreme("30 秒推销你自己：为什么跟你过一夜很值？", "Sell yourself in 30 seconds: why is a night with you worth it?"),
+  extreme("现编一条诚实到没人敢右滑的交友简介，念给大家听。", "Make up a dating profile so honest that nobody would dare to swipe right. Say it out loud."),
+  extreme("大家给你一个最不性感的词（比如“土豆”），你把它说到性感为止。", "Everyone gives you a very unsexy word, like “potato”. Say it until it sounds sexy."),
+  extreme("看着对面的人，慢慢吃一口东西，吃得越撩越好。你先笑就认罚。", "Look at the person across from you and slowly eat a bite of something, as sexily as you can. If you laugh first, take the penalty."),
+  extreme("你来当导演：让左右两边的人穿着衣服摆一张大尺度电影海报，再起个片名。", "You're the director. The two people next to you pose for the poster of a very sexy film, with their clothes on. Then give it a title."),
+  extreme("对在座每个人说一遍“要是今晚你跟我走……”，后半句每个人都不一样。", "Say “If you came home with me tonight…” to everyone here. Finish the sentence differently for each person."),
+  extreme("用生日歌的调子，给左边的人现编一首很不正经的歌。", "Make up a very naughty song for the person on your left to the tune of “Happy Birthday”."),
+  extreme("秀一下你最性感的一块肌肉，没有就演出来。", "Show us your sexiest muscle. If you don't have one, act it."),
+  extreme("用最慢的动作坐到旁边的人腿上，再用最慢的动作站起来。", "Sit down on the lap of the person next to you as slowly as you can. Then stand up as slowly as you can."),
+  extreme("打一个很撩的哈欠，再伸一个很撩的懒腰，演到有人咽口水。", "Do a sexy yawn and a sexy stretch. Keep going until someone swallows."),
+  extreme("演一段你和暧昧对象通电话：先吵架，再和好，只让大家听你这一头。", "Act out a phone call with someone you're flirting with. Have a fight, then make up. We only hear your side."),
+  extreme("蒙上眼，大家悄悄派三个人过来。摸摸 TA 们的手，挑出你最想牵回家的那一双。", "Cover your eyes. Everyone quietly sends three people over. Feel their hands and choose the pair you'd like to take home."),
+  extreme("用最撩的方式，邀请对面的人和你一起下楼倒垃圾。", "Invite the person across from you to take out the rubbish with you, in the sexiest way you can."),
+  extreme("站到房间中间慢慢转一圈，让大家喊出你身上最性感的地方，你只能说“谢谢”。", "Stand in the middle of the room and slowly turn around once. Everyone shouts the sexiest thing about you. You can only say “thank you”."),
+  extreme("和对面的人轮流说撩人的话。你先笑，或者先躲开眼睛，就认罚。", "Take turns with the person across from you to say sexy things. If you laugh or look away first, take the penalty."),
+  extreme("和左边的人比胆子：TA 碰你一下，你照做，再加一个新地方（只许碰脸、脖子和手臂）。你先不敢就认罚。", "Who is braver, you or the person on your left? They touch you once. You do the same and add a new place. Only the face, neck and arms count. If you stop first, take the penalty."),
+  extreme("让对面的人用两根手指，从你的手腕慢慢“走”到肩膀。你喊停就输，输了认罚。", "The person across from you walks two fingers slowly from your wrist to your shoulder. If you say stop, you lose and take the penalty."),
+  extreme("和旁边的人猜拳，赢的人在对方脸上、脖子上或者手上挑一个地方，亲一下或者咬一下。", "Play rock paper scissors with the person next to you. The winner picks the other one's face, neck or hand, and kisses it or bites it."),
+  extreme("大家给你出三个挑战，你挑一个做。三个都不敢，就认罚。", "Everyone gives you three dares. Do one of them. If you don't dare to do any, take the penalty."),
+  extreme("闭上眼原地转三圈，大家护着你往前走，碰到谁就抱谁 10 秒。TA 摇头就再转一次。", "Close your eyes, turn around three times and walk forward. Everyone makes sure you don't fall. Hug the first person you touch for 10 seconds. If they say no, try again."),
+  extreme("右边的人说一个动作（亲、咬、吹、闻），左边的人说一个地方（耳朵、脖子、肩膀、手），你对对面的人做。", "The person on your right says an action: kiss, bite, blow or smell. The person on your left says a place: ear, neck, shoulder or hand. Do it to the person across from you."),
+  extreme("你和左边的人各想一个一到五的数，一起说出来。一样就亲一下嘴，不一样你认罚。", "You and the person on your left each think of a number from one to five. Say them together. If they match, kiss on the lips. If not, take the penalty."),
+  extreme("抛一枚硬币：正面，你亲一下左边的人；反面，右边的人亲一下你。", "Toss a coin. Heads: you kiss the person on your left. Tails: the person on your right kisses you."),
+  extreme("大家从一数到十，每数一下，对面的人可以碰一下你的脸、脖子或者手臂。你笑了、躲了就认罚。", "Everyone counts from one to ten. On each number, the person across from you may touch your face, neck or arm once. If you laugh or move away, take the penalty."),
+  extreme("闭上眼，旁边的人对着你的后颈吹气或者亲一下，一共三次，你猜是哪种。错两次认罚。", "Close your eyes. Three times, the person next to you either blows on the back of your neck or kisses it. Guess which. Two wrong and you take the penalty."),
+  extreme("说三件关于你床上的事，两真一假。大家猜中哪件是假的，你就认罚。", "Say three things about your sex life. Two are true and one is a lie. If everyone finds the lie, take the penalty."),
+  extreme("左边的人连着问你五个问题，你只能答“有”或者“没有”。想太久就认罚。", "The person on your left asks you five quick questions. You can only say yes or no. If you think too long, take the penalty."),
+  extreme("和右边的人贴着耳朵，互相说一个床上的秘密。你先脸红就认罚。", "You and the person on your right whisper one secret about your sex lives into each other's ears. If you blush first, take the penalty."),
+  extreme("让别人举一根薯条在你和对面的人中间，两个人只许用嘴抢。你没抢到就认罚。", "Someone holds up a fry between you and the person across from you. No hands, only mouths. If you don't get it, take the penalty."),
+  extreme("和旁边的人比吻戏，都对着自己的手背演。大家评谁更投入，你输了就认罚。", "You and the person next to you each kiss the back of your own hand, like in a film. Everyone judges who does it with more passion. If you lose, take the penalty."),
+  extreme("对着对面的人说三句开场白，TA 每句打分，满分十分。没有一句过八分，你认罚。", "Try three pick-up lines on the person across from you. They score each one out of ten. If none gets more than eight, take the penalty."),
+  extreme("和右边的人额头贴额头，轮流说对方一个性感的地方。你先说不出来就认罚。", "Put your forehead against the forehead of the person on your right. Take turns naming something sexy about each other. If you run out first, take the penalty."),
+  extreme("你当 20 秒木头人，旁边的人可以贴着你的耳朵和脖子说话、吹气。你动了就认罚。", "You're a statue for 20 seconds. The person next to you may whisper and blow on your ears and neck. If you move, take the penalty."),
+  extreme("趴到左边的人腿上，让 TA 用靠垫打你屁股三下，每一下你都要说“谢谢”。", "Lie across the lap of the person on your left. They spank you three times with a cushion. Say “thank you” each time."),
+  extreme("让对面的人用口红（没有就用笔）在你肚子上写一个词，留到游戏结束。", "The person across from you writes a word on your stomach with lipstick or a pen. Keep it until the game ends."),
+  extreme("对面的人把手平放在地上，你做五个俯卧撑，每下去一次，亲一下 TA 的手背。", "The person across from you puts a hand flat on the floor. Do five push-ups and kiss the back of their hand each time you go down."),
+  extreme("嘴里含一块冰，对左边的人清楚地说三遍“我今晚归你”。说不清就重来。", "Put an ice cube in your mouth. Tell the person on your left “I'm yours tonight” three times. If it isn't clear, start again."),
+  extreme("让旁边的人用围巾（或者袖子）把你的手松松地绑在身后，直到下一轮。想吃东西，由 TA 喂你。", "The person next to you ties your hands loosely behind your back with a scarf or a sleeve until the next round. If you want to eat something, they feed you."),
+  extreme("蒙上眼，由左边的人牵着你，直到下一轮。去哪儿、坐哪儿都听 TA 的。", "Cover your eyes until the next round. The person on your left leads you. They decide where you go and where you sit."),
+  extreme("像念洗衣机说明书一样，念出三条你在床上的“使用说明”。", "Read out three “instructions for use” about yourself in bed, like the manual of a washing machine."),
+  extreme("让右边的人替你向对面的人表白，你不许说话，只负责配表情。", "The person on your right tells the person across from you that you love them. You can't speak. You only make the faces."),
+  extreme("对面的人对你下一道命令：对 TA 的脸、脖子或者手做一件事。你照做。", "The person across from you gives you an order: do one thing to their face, neck or hands. Do it."),
+  extreme("在座每个人轮流在你耳边说一句最撩的话。你挑出最心动的一句念给大家听，不说是谁说的。", "One by one, everyone whispers the sexiest line they know in your ear. Choose the best one and say it out loud, but don't say whose it was."),
+  extreme("大家闭上眼，愿意被亲的人举手。你悄悄亲其中一个，睁眼后大家猜是谁。没人举手，你认罚。", "Everyone closes their eyes. Whoever is happy to be kissed raises a hand. Quietly kiss one of them. Then everyone guesses who it was. If no hand goes up, take the penalty."),
+  extreme("大家各脱一只鞋放到中间，你闭眼挑一只，亲一下鞋的主人。TA 不要，就再挑一只。", "Everyone puts one shoe in the middle. Close your eyes and pick one. Kiss its owner. If they say no, pick again."),
+  extreme("亲一下左边的人的脸颊，让 TA 往下传，看这个吻能传几个人。传不到三个，你认罚。", "Kiss the person on your left on the cheek. They pass it on to the next person, and so on. If the kiss doesn't reach three people, take the penalty."),
+  extreme("大家投票选出在座最会接吻的人，TA 教你一招，在你的手背上示范。TA 摇头，就换第二名。", "Everyone votes for the best kisser here. They show you their best move on the back of your hand. If they say no, it's whoever came second."),
+  extreme("大家数三二一，同时指一个今晚最该跟你跳舞的人。票最多的人和你贴身跳 20 秒，TA 摇头就换第二名。", "Three, two, one: everyone points to the person who should dance with you tonight. Dance close with whoever gets the most votes for 20 seconds. If they say no, it's whoever came second."),
+  extreme("你躺在中间，在座每个人都可以在你脸上或者手上亲一下，或者画一笔，不想就跳过。", "Lie down in the middle. Everyone may kiss your face or hands once, or draw one line there with a pen. Anyone who doesn't want to can skip it."),
+  extreme("每个人说一个词，你把这些词全用上，现编一段一夜情的故事，主角是你自己。", "Everyone says one word. Use all of them to make up a story about a one-night stand. You're the main character."),
+  extreme("大家各用一个词猜“跟你接吻是什么感觉”。你选出最准的一个，亲一下说的人。TA 摇头，就亲自己的手背。", "Everyone uses one word to guess what kissing you feels like. Choose the best answer and kiss whoever said it. If they say no, kiss the back of your own hand."),
+  extreme("在座每个人问你一个用“几次”回答的问题，你必须报数。不想报就认罚。", "Everyone asks you one question that starts with “How many times…”. Say the number, or take the penalty."),
+  extreme("大家都闭上眼，觉得你今晚想亲 TA 的人举手。你睁着眼看，看到什么都不许说。", "Everyone closes their eyes. Whoever thinks you want to kiss them raises a hand. You keep your eyes open, but you mustn't say what you see."),
+  extreme("现编一段“第二天早上”的消息给对面的人，就当你们昨晚在一起，念给大家听。", "Make up the message you'd write to the person across from you tomorrow morning, as if you'd spent the night together. Read it out loud."),
+  extreme("和旁边的人面对面坐，膝盖顶着膝盖，一起慢慢呼吸 20 秒，眼睛不许离开对方。", "Sit face to face with the person next to you, knees touching. Breathe slowly together for 20 seconds and don't look away."),
+  extreme("用最撩的方式帮右边的人整理衣领（或者头发），整理到 TA 不好意思为止。", "Fix the collar or the hair of the person on your right in the sexiest way you can, until they get shy."),
+  extreme("旁边的人在你手臂内侧慢慢画圈，你同时从三十倒数到一。数错一个就认罚。", "The person next to you slowly draws circles on the inside of your arm while you count backwards from thirty to one. One mistake and you take the penalty."),
+  extreme("和左边的人咬着同一根吸管（或者纸巾）的两头，对看 10 秒，你先松口就认罚。", "You and the person on your left hold the two ends of a straw or a tissue between your teeth. Look at each other for 10 seconds. If you let go first, take the penalty."),
+  extreme("靠近对面的人，近到能感觉到呼吸，然后一本正经地跟 TA 聊 20 秒天气。", "Get so close to the person across from you that you feel each other's breath. Then talk about the weather for 20 seconds with a straight face."),
+  extreme("站到对面的人身后，握着 TA 的手，教 TA 打台球。没有球桌，演出来。", "Stand behind the person across from you, hold their hands, and teach them to play pool. There is no table, so act it out."),
+  extreme("给旁边的人跳 20 秒舞，勾引 TA 伸手碰你。TA 忍住了，你就认罚。", "Dance for the person next to you for 20 seconds and tempt them to touch you. If they don't, take the penalty."),
+  extreme("蒙上眼，在座谁都可以在你耳边说一句话。听完，说出你最想跟哪个声音走。", "Cover your eyes. Anyone here may whisper one sentence in your ear. Then say which voice you'd go home with."),
+  extreme("和左边的人并排躺下，手拉手看着天花板，演一段“完事以后”的对话。", "Lie down next to the person on your left and hold hands. Look at the ceiling and act out the talk after sex."),
+  extreme("给右边的人按头 30 秒，按到 TA 忍不住出声。", "Give the person on your right a head massage for 30 seconds. Try to make them make a sound."),
+  extreme("坦白一个你今晚看着在座某个人时冒出来的坏念头，名字可以不说。", "Tell everyone one dirty thought you've had tonight about someone here. You don't have to say who."),
+  extreme("背对大家，大家悄悄派一个人从背后抱你 10 秒。猜是谁，猜错认罚。", "Turn your back to everyone. They quietly choose someone to hug you from behind for 10 seconds. Guess who it was. If you're wrong, take the penalty."),
+  extreme("和对面的人在桌子底下用脚“牵手”，桌面上照常说话，直到下一轮。", "Play footsie with the person across from you under the table until the next round. Above the table, talk normally."),
 ];
 
 /**
@@ -486,6 +828,77 @@ export const SECRETS: Prompt[] = [
   extreme("在座你最可能和谁躲进洗手间亲上？", "Who here are you most likely to end up kissing in the bathroom?"),
   extreme("在座谁最可能和你亲热完，第二天装作不认识你？", "Who here is most likely to hook up with you, then act like they don't know you the next day?"),
   extreme("在座谁最可能成为你下一个暧昧对象？", "Who here is most likely to be the next person you flirt with?"),
+  // 特辣, the big batch (2026-12-25)
+  bed("在座谁在床上最凶？猜的也算。", "Who here is the wildest in bed? You can guess."),
+  bed("在座谁看着最乖，关了灯最野？", "Who here looks the most innocent, but is the wildest with the lights off?"),
+  bed("在座谁最可能试过三个人一起？", "Who here is most likely to have had a threesome?"),
+  bed("在座谁的床头柜里，见不得人的东西最多？", "Who here has the most secret things in the drawer next to their bed?"),
+  bed("在座谁最可能有一个谁都想不到的癖好？", "Who here is most likely to have a kink nobody would guess?"),
+  bed("在座谁最可能在户外亲热过？", "Who here is most likely to have had sex outdoors?"),
+  bed("在座谁在床上叫得最大声？", "Who here is the loudest in bed?"),
+  bed("在座谁今晚的内裤最性感？猜的也算。", "Who here is wearing the sexiest underwear tonight? You can guess."),
+  bed("在座你最想看谁脱一件？", "Who here would you most like to see take one thing off?"),
+  bed("在座谁的手，你最想让它放在你腰上？", "Whose hands here would you most like to feel on your waist?"),
+  bed("在座你最想从背后抱住谁？", "Who here would you most like to hug from behind?"),
+  bed("在座谁咬你一口，你会很高兴？", "Who here could bite you, and you'd be happy about it?"),
+  bed("在座谁最可能让你第二天下不了床？", "Who here could keep you in bed all the next day?"),
+  bed("在座谁适合过一夜，但绝对不能谈恋爱？", "Who here would be great for one night, but never for a relationship?"),
+  bed("在座谁，你头脑一热就会亲上去？", "Who here would you kiss without thinking twice?"),
+  bed("在座谁最可能有一个只上床、不谈恋爱的人？", "Who here is most likely to have a friend with benefits?"),
+  bed("在座谁今晚最可能不回自己家睡？", "Who here is most likely not to sleep at home tonight?"),
+  bed("在座谁最可能和你在车里亲上？", "Who here are you most likely to kiss in a car?"),
+  bed("旅馆只剩一间房、一张床，在座你想跟谁住？", "The hotel has only one room left, with one bed. Who here do you want to share it with?"),
+  bed("在座谁最可能收藏了一大堆小电影？", "Who here is most likely to have a big collection of porn?"),
+  bed("在座谁最可能给自己拍过大尺度的照片？", "Who here is most likely to have taken very sexy photos of themselves?"),
+  bed("在座谁最能把你带坏？", "Who here could most easily make you do bad things?"),
+  bed("在座谁最可能一边亲热一边讲冷笑话？", "Who here is most likely to tell bad jokes during sex?"),
+  bed("在座谁最可能喜欢被人绑起来？", "Who here is most likely to enjoy being tied up?"),
+  bed("在座谁最可能在床上发号施令？", "Who here is most likely to give orders in bed?"),
+  bed("在座谁在床上最听话？", "Who here would follow every order in bed?"),
+  bed("在座谁最需要在床上听人夸？", "Who here most needs to hear compliments in bed?"),
+  bed("在座你最想单独跟谁玩一局特辣？", "Who here would you most like to play Extreme with, just the two of you?"),
+  bed("在座谁最可能正在偷偷看你？", "Who here is most likely to be secretly looking at you right now?"),
+  bed("你觉得在座谁最想亲你？", "Who here do you think wants to kiss you the most?"),
+  bed("在座你最不敢跟谁单独待在一个房间里，怕自己忍不住？", "Who here would you not dare to be alone in a room with, because you couldn't control yourself?"),
+  bed("在座谁的脖子，你最想咬一口？", "Whose neck here would you most like to bite?"),
+  bed("在座谁最可能半夜给你发一句“睡了吗”？", "Who here is most likely to text you “Are you asleep?” in the middle of the night?"),
+  bed("在座谁最可能在办公室里干过坏事？", "Who here is most likely to have done something naughty at the office?"),
+  bed("在座谁最可能在飞机上干过坏事？", "Who here is most likely to have done something naughty on a plane?"),
+  bed("在座谁最可能把在座的另一个人带回家？", "Who here is most likely to take another person here home?"),
+  bed("在座谁今晚最可能和别人亲上？", "Who here is most likely to kiss someone tonight?"),
+  bed("在座谁最可能穿着袜子亲热？", "Who here is most likely to keep their socks on during sex?"),
+  bed("在座谁最可能做到一半停下来回消息？", "Who here is most likely to stop in the middle of sex to answer a text?"),
+  bed("在座谁一亲上就停不下来？", "Who here can't stop once they start kissing?"),
+  bed("在座谁的声音，你最想半夜在枕头边听到？", "Whose voice here would you most like to hear on your pillow at night?"),
+  bed("在座谁最适合和你演一场床戏？", "Who here would be your best partner for a bed scene in a film?"),
+  bed("在座你最想让谁给你从头按到脚？", "Who here would you most like to give you a massage from head to toe?"),
+  bed("第一次见面的时候，在座谁让你想歪了？", "Who here gave you dirty thoughts the first time you met?"),
+  bed("在座谁刚洗完澡的样子，你最想看？", "Who here would you most like to see just after a shower?"),
+  bed("在座谁最可能裸睡？", "Who here is most likely to sleep naked?"),
+  bed("玩脱衣服的游戏，在座谁会输得最高兴？", "Who here would be the happiest to lose at a strip game?"),
+  bed("在座谁给你一个眼神，你就会跟 TA 走？", "Who here could take you home with just one look?"),
+  bed("在座谁最适合跟你有一个说不出去的秘密？", "Who here would be the best person to share a naughty secret with?"),
+  bed("在座谁最可能幻想过你？", "Who here is most likely to have fantasised about you?"),
+  bed("在座谁你亲过，或者差一点亲过？", "Who here have you kissed, or almost kissed?"),
+  bed("在座你最想枕在谁的大腿上？", "Whose lap here would you most like to lay your head on?"),
+  bed("为了省水，必须和在座一个人一起洗澡，你选谁？", "To save water, you have to shower with someone here. Who do you pick?"),
+  bed("在座谁最可能把“就亲一下”变成一整晚？", "Who here is most likely to turn “just one kiss” into a whole night?"),
+  bed("在座谁在你耳边喘一口气，你就受不了？", "Who here could drive you crazy just by breathing in your ear?"),
+  bed("在座谁穿制服，你最想看？", "Who here would you most like to see in a uniform?"),
+  bed("在座谁最可能让你撒谎说“我今晚加班”？", "Who here could make you lie and say “I'm working late tonight”?"),
+  bed("在座谁最会装清纯？", "Who here is the best at pretending to be innocent?"),
+  bed("在座谁最可能一个晚上跟三个人聊骚？", "Who here is most likely to send sexy messages to three people in one night?"),
+  bed("在座你最想让谁蒙上你的眼睛？", "Who here would you most like to put a blindfold on you?"),
+  bed("在座谁最可能在床上从头说到尾？", "Who here is most likely to talk the whole time in bed?"),
+  bed("在座谁最可能在床上先笑场？", "Who here is most likely to start laughing in bed?"),
+  bed("在座谁最可能有一份打过分的“睡过的人”名单？", "Who here is most likely to have a list of everyone they've slept with, with scores?"),
+  bed("在座谁最可能睡完就消失？", "Who here is most likely to disappear after a one-night stand?"),
+  bed("在座谁最可能睡完第二天就想结婚？", "Who here is most likely to want to get married the morning after?"),
+  bed("在座你最想跟谁交换一晚上的身体？", "Who here would you most like to swap bodies with for one night?"),
+  bed("在座谁为了一个吻什么都肯答应？", "Who here would say yes to anything for a kiss?"),
+  bed("在座谁的床，你最好奇？", "Whose bed here are you most curious about?"),
+  bed("在座谁最可能今晚就梦到你？", "Who here is most likely to dream about you tonight?"),
+  bed("要是突然停电，在座你最想谁就挨着你？", "If the lights suddenly went out, who here would you want close to you?"),
 ];
 
 /**
@@ -507,34 +920,40 @@ export function heatFor(table: Heat, limits: readonly Limit[]): Heat {
 /** A dare that touches someone: kisses, hugs, hands, laps, lips, necks and ears, feeding, carrying, a
  * slow dance or a tango. The cards name who by seat (2026-12-12), so it reads the touch itself. */
 const TOUCH =
-  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐在.{0,6}腿上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上画|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
+  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|热|密|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐[在到].{0,6}[腿背]上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上[画写]|手臂内侧|贴身跳|躺到|枕在|趴到|按在墙上|按头|肚子[上夹]|膝盖|大腿上|后腰|后颈|打你屁股|搭到你|分吃|蹭|一只袜子|你的衣服|你的外套|人示范|手把手教|当钢管|握着|手拉手|伸手碰|感觉到呼吸|脸上[^，。]{0,4}抹|贴[^，。]{0,3}脸|勾着手臂|搭着[^，。]{0,9}肩|的手系|袖口滚|你来顶|输的人脱|关进|坐在你腰上|搂|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
 /** (a kiss blown across the room touches nobody. No `(?<!飞)` in the pattern itself: an iPhone before
  * iOS 16.4 can't read one, and then none of the game loads) */
-const touches = (text: string) => TOUCH.test(text.replace(/飞吻|相亲/g, ""));
+const touches = (text: string) => TOUCH.test(text.replace(/飞吻|相亲|想亲/g, ""));
 /** Showing, reading out or sending something from your phone. */
 const PHONE = /手机|相册|微信|朋友圈|通讯录|锁屏|自拍|聊天|社交软件|搜索记录|表情包|发一[条句]|发消息|给[^，。]{0,10}打电话|语音|备注|动态|网购|\b(phone|text|selfie|camera roll|photos?|instagram|wechat|screen time|post)\b/i;
 /** A truth only uses the phone when it says to show it or read from it. */
 const SHOW = /给大家看|念出来|打开/;
-/** Love lives: exes, crushes, dates, kisses, flirting and what goes with them. */
+/** Love lives: exes, crushes, dates, kisses, flirting, sex and what goes with them. */
 const LOVE =
-  /前任|初恋|初吻|暗恋|恋爱|感情|爱情|爱你|爱上|约会|相亲|上床|上过床|床上|一张床|被甩|想要一个人|吃[^，。？]{0,8}醋|亲爱的|一夜情|难追|追到手|有对象|下一任|分手|犯一次错|偷偷看你|梦到过你|单独待|单身|口红印|吻|表白|情话|情诗|情侣|对象|伴侣|现任|下一任|亲热|亲你|亲过|亲谁|亲上|亲嘴|亲一下|接吻|吻|一夜情|暧昧|劈.?腿|出轨|吊着|主动追|贴身|看不到的地方|困在(?:电梯|小木屋)|床头|绯闻|亲手拆|亲错|亲不亲|桃花|断干净|牵着在座|发生点什么|不只做朋友|催婚|带.{0,2}回家过年|520|新婚|单独给谁|海王|性感|撩|勾人|心动|下头|有感觉|过夜|第一次|白月光|备胎|开放式|越界|在一起|分手|复合|喜欢过|喜欢你|求婚|脱单|交友软件|网友|搭讪|下手|不该有的想法|梦到|腿上|一起回家|身材|穿什么|亲密|溜走|魅力|求偶|大腿舞|脱衣|壁咚|脸红|最好看|结婚|捧花|约 TA|\b(ex|exes|crush|date|dating|kiss|flirt|sexy|romance|romantic|relationship|hook up|one-night|in love)\b/i;
+  /前任|初恋|初吻|暗恋|恋爱|感情|爱情|爱你|爱上|约会|相亲|上床|上过床|床上|一张床|被甩|想要一个人|吃[^，。？]{0,8}醋|亲爱的|一夜情|难追|追到手|有对象|下一任|分手|犯一次错|偷偷看你|梦到过你|单独待|单身|口红印|吻|表白|情话|情诗|情侣|对象|伴侣|现任|下一任|亲热|亲你|亲过|亲谁|亲上|亲嘴|亲一下|接吻|吻|一夜情|暧昧|劈.?腿|出轨|吊着|主动追|贴身|看不到的地方|困在(?:电梯|小木屋)|床头|绯闻|亲手拆|亲错|亲不亲|桃花|断干净|牵着在座|发生点什么|不只做朋友|催婚|带.{0,2}回家过年|520|新婚|单独给谁|海王|性感|撩|勾人|心动|下头|有感觉|过夜|第一次|白月光|备胎|开放式|越界|在一起|分手|复合|喜欢过|喜欢你|求婚|脱单|交友软件|网友|搭讪|下手|不该有的想法|梦到|腿上|一起回家|身材|穿什么|亲密|溜走|魅力|求偶|大腿舞|脱衣|壁咚|脸红|最好看|结婚|捧花|约 TA|内裤|内衣|大尺度|浴巾|睡过的人|过一夜|今晚你跟我走|深夜热线|喜欢的姿势|最投入的时候|完事|勾引|坏念头|坏事|右滑|开场白|肉麻的小名|当钢管|情人|归你|很不正经|\b(ex|exes|crush|date|dating|kiss|flirt|sexy|romance|romantic|relationship|hook up|one-night|in love)\b/i;
 
-/** Under a dare that touches someone it names by seat: they can say no, and then it moves left. */
+/** Under a dare that touches someone it names by seat: they can say no, and then it moves left... */
 export const SAY_NO: T = {
   zh: "TA 不想，就问左边下一个；都不想，你认罚。",
   en: "If they say no, ask the next person on your left. If everyone says no, take the penalty.",
 };
-const SEAT = /左边|右边|对面|旁边|\b(left|right|across|next to)\b/i;
+/** ...or right, if it was the person on the right: to the left of them is only you. */
+export const sayNo = (zh: string): T =>
+  /右边/.test(zh) && !zh.includes("左") ? { zh: SAY_NO.zh.replace("左边", "右边"), en: SAY_NO.en.replace("on your left", "on your right") } : SAY_NO;
+const SEAT = /左边|右边|左右|对面|旁边|\b(left|right|across|next to)\b/i;
 /** Whether a dare shows SAY_NO: it touches someone it names by seat, and doesn't say itself what a no does. */
 export function saysNo(text: string): boolean {
   return touches(text) && SEAT.test(text) && !/不愿意|摇头|不想就/.test(text);
 }
 
-/** Which limits a card runs into. Built-in cards are read in Chinese; the table's own in whatever it wrote. */
-export function limitsOf(text: string, kind: "truth" | "dare" | "secret"): Limit[] {
+/**
+ * Which limits a card runs into. Built-in cards are read in Chinese; the table's own in whatever it
+ * wrote. `love`: the card says itself that it's about love lives.
+ */
+export function limitsOf(text: string, kind: "truth" | "dare" | "secret", love = false): Limit[] {
   const out: Limit[] = [];
   if (kind === "dare" && touches(text)) out.push("touch");
   if (kind !== "secret" && PHONE.test(text) && (kind === "dare" || SHOW.test(text))) out.push("phone");
-  if (LOVE.test(text)) out.push("love");
+  if (love || LOVE.test(text)) out.push("love");
   return out;
 }

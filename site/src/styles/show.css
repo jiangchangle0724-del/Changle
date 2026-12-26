@@ -1179,6 +1179,10 @@ button.pn-row:active .pn-row-fill::after {
 .pn-back.is-tight .pn-clock {
   font-size: var(--text-xl);
 }
+/* (people wear hats: the bubble over a head clears them) */
+.pn-writer:has(.seat-guest) .pn-said {
+  margin-bottom: 9px;
+}
 /* what they are saying: dots while they write; once it's in, words blacked out */
 .pn-said {
   position: relative;
@@ -1346,7 +1350,6 @@ button.pn-row:active .pn-row-fill::after {
   --w: 200px;
   gap: 16px;
 }
-/* (the table's 团子 wear hats: the bubble over a head clears them) */
 .is-tv .pn-writer:has(.seat-guest) .pn-said {
   margin-bottom: 30px;
 }

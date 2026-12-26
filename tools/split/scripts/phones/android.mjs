@@ -341,7 +341,8 @@ async function start() {
     for (let i = 0, still = 0; i < 12 && still < 2; i++) (still = front().includes("chrome") ? still + 1 : 0), await wait(1500);
     say("27 handed to the phone's share sheet", "back to the page", front(), front().includes("chrome"));
   }
-  await drag(sheet.locator("h2"), 0, 380);
+  // (well past half of it: it is as tall as the screen, and a slow phone hears of the last of a drag so late that it seems to have stopped)
+  await drag(sheet.locator("h2"), 0, 520);
   await wait(1800);
   say("28 the sheet pulled down", "gone", !(await sheet.count()), !(await sheet.count()));
 

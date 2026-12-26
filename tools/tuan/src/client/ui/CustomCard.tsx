@@ -8,7 +8,7 @@ import type { CustomPlan, CustomStatus } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
 import { keepCustoms, lookCustoms, myCustoms, photoUrl } from "../api";
 import { customGoing } from "../going";
-import { t, type Key } from "../i18n";
+import { said, t, type Key } from "../i18n";
 import { brandStyle, IconNext, money, svg } from "./common";
 import { StubDay } from "./Ticket";
 
@@ -18,6 +18,8 @@ export const IconMade = ({ size = 18 }: { size?: number }) => svg(size, <path d=
 /** What it costs from, as its card says it; "" where the shop doesn't. */
 export const fromText = (from: number | null): string => (from === null ? "" : t("customFrom", { m: plainDollars(from) }));
 
+/** What it makes to order and from how much, for the shop's picture (flyers.ts). */
+export const makes = (plan: CustomPlan) => plan.kinds.map((kind) => ({ name: said(kind.name), price: fromText(kind.from), photo: kind.photos[0] ?? null }));
 /** The least any of what it makes costs from; null where it says none. */
 export const leastFrom = (plan: CustomPlan): number | null => plan.kinds.reduce<number | null>((least, kind) => (kind.from === null ? least : Math.min(least ?? kind.from, kind.from)), null);
 

@@ -1,65 +1,96 @@
-// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, ShopPoster.tsx): drawn on the phone by `draw`,
-// shown, and kept with a long press, saved or sent on. Only the merchant's pages load this.
+// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, ShopPoster.tsx): drawn on the phone (flyer.ts), shown,
+// and kept with a long press, saved or sent on; of all there is, or of one good alone (T166). And other pictures drawn
+// to be printed or posted. Only the merchant's pages load this.
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { Color } from "../../engine/look";
+import { photoUrl } from "../api";
 import { inWeChat, t } from "../i18n";
 import { saveFile } from "../save";
-import { Sheet, Stepper, useLang } from "./common";
+import { type Drawing, useDrawing } from "./drawing";
+import { brandStyle, Sheet, Stepper, useLang } from "./common";
+import type { FlyerParts } from "./flyer";
+import { signOf } from "./standin";
 
-export function PosterView({ name, draw, onClose, title = t("posterTitle") }: { name: string; draw: () => Promise<Blob>; onClose: () => void; title?: string }) {
+/** One good alone, as a picture of its own. */
+export interface PosterGood {
+  id: string;
+  name: string;
+  photo: string | null;
+  parts: () => FlyerParts;
+}
+/** What's on it, drawn (flyer.ts comes with the first one). */
+export const flyerOf = async (parts: FlyerParts): Promise<Blob> => (await import("./flyer")).drawFlyer(parts);
+
+export function PosterView({ name, draw, onClose, title = t("posterTitle"), color = "amber", goods = [] }: { name: string; draw: () => Promise<Blob>; onClose: () => void; title?: string; /** its shop's */ color?: Color; /** what else it can be of */ goods?: PosterGood[] }) {
   useLang();
+  const [of, setOf] = useState("");
+  const one = goods.find((good) => good.id === of);
+  const called = one?.name ?? name;
+  const drawing = useDrawing(`${called} ${t("posterFile")}`, one ? () => flyerOf(one.parts()) : draw, of);
   return (
-    <Sheet title={title} onClose={onClose}>
-      <PosterPicture name={name} draw={draw} />
+    <Sheet title={title} onClose={onClose} footer={drawing.made && !inWeChat() ? <PosterWays drawing={drawing} /> : undefined}>
+      {goods.length > 0 && (
+        <div class="pick-goods" role="group" aria-label={t("posterWhich")}>
+          <button type="button" class="pick-good" aria-pressed={!one} onClick={() => setOf("")}>
+            <span class="pick-pic pick-all" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <span class="pick-name">{t("posterAll")}</span>
+          </button>
+          {goods.map((good) => (
+            <button type="button" key={good.id} class="pick-good" aria-pressed={good === one} onClick={() => setOf(good.id)}>
+              <span class="pick-pic" aria-hidden="true">
+                {good.photo ? <img src={photoUrl(good.photo, true)} alt="" loading="lazy" decoding="async" /> : signOf(good.name)}
+              </span>
+              <span class="pick-name">{good.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <PosterPlace drawing={drawing} name={called} color={color} size={POSTER} />
+      {!drawing.failed && <p class="hint">{t("posterHold")}</p>}
     </Sheet>
   );
 }
 
-/** `quiet`: a page to print (PrintPages): the PDF is the way to keep it, but in WeChat. */
-export function PosterPicture({ name, draw, size: [width, height] = [1080, 1440], quiet = false }: { name: string; draw: () => Promise<Blob>; size?: readonly [number, number]; quiet?: boolean }) {
-  useLang();
-  const [made, setMade] = useState<{ url: string; file: File } | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let gone = false;
-    void (async () => {
-      try {
-        const blob = await draw();
-        // (a data: address, which the page's rules let a picture come from, and which WeChat saves on a long press)
-        const url = await new Promise<string>((done, fail) => {
-          const reader = new FileReader();
-          reader.onload = () => done(String(reader.result));
-          reader.onerror = () => fail(reader.error);
-          reader.readAsDataURL(blob);
-        });
-        if (!gone) setMade({ url, file: new File([blob], quiet ? `${name}.png` : `${name} ${t("posterFile")}.png`, { type: "image/png" }) });
-      } catch (e) {
-        console.error("tuan poster", e);
-        if (!gone) setFailed(true);
-      }
-    })();
-    return () => {
-      gone = true;
-    };
-  }, []);
-  const sendable = made !== null && typeof navigator.canShare === "function" && navigator.canShare({ files: [made.file] });
+const POSTER = [1080, 1440] as const;
+/** Where the picture comes: its place is there before it. */
+function PosterPlace({ drawing: { made, failed }, name, color, size: [width, height] }: { drawing: Drawing; name: string; color: Color; size: readonly [number, number] }) {
   if (failed) return <p class="problem">{t("posterFailed")}</p>;
-  if (!made) return <p class="loading">{t("posterBusy")}</p>;
+  return (
+    <div class="drawn" style={{ ...brandStyle(color), aspectRatio: `${width} / ${height}` }}>
+      {made ? <img key={made.url} class="poster-img" tabIndex={0} src={made.url} alt={name} width={width} height={height} /> : <p role="status">{t("posterBusy")}</p>}
+    </div>
+  );
+}
+/** Sent on, where the phone does that (its share sheet saves a picture too), and saved. */
+function PosterWays({ drawing: { made, share }, quiet = false }: { drawing: Drawing; quiet?: boolean }) {
+  return (
+    <div class="row">
+      {share && (
+        <button type="button" class={quiet ? "btn btn-quiet btn-sm" : "btn btn-primary grow"} onClick={() => void share()}>
+          {t("posterShare")}
+        </button>
+      )}
+      <a class={quiet ? "btn btn-quiet btn-sm" : share ? "btn btn-quiet grow" : "btn btn-primary grow"} href={made?.url} download={made?.name}>
+        {t("posterSave")}
+      </a>
+    </div>
+  );
+}
+
+/** A picture among other things (发小红书's, XhsSheet.tsx). `quiet`: a page to print (PrintPages): the PDF is the way to keep it, but in WeChat. */
+export function PosterPicture({ name, draw, size = POSTER, quiet = false }: { name: string; draw: () => Promise<Blob>; size?: readonly [number, number]; quiet?: boolean }) {
+  useLang();
+  const drawing = useDrawing(quiet ? name : `${name} ${t("posterFile")}`, draw);
   return (
     <>
-      <img class="poster-img" src={made.url} alt={name} width={width} height={height} />
-      {(!quiet || inWeChat()) && <p class="hint">{t(quiet ? "printWeChat" : "posterHold")}</p>}
-      {!inWeChat() && (
-        <div class="row">
-          <a class={quiet ? "btn btn-quiet btn-sm" : "btn btn-primary btn-sm"} href={made.url} download={made.file.name}>
-            {t("posterSave")}
-          </a>
-          {sendable && (
-            <button type="button" class="btn btn-quiet btn-sm" onClick={() => void navigator.share({ files: [made.file], title: name }).catch(() => undefined)}>
-              {t("posterShare")}
-            </button>
-          )}
-        </div>
-      )}
+      <PosterPlace drawing={drawing} name={name} color="amber" size={size} />
+      {!drawing.failed && (!quiet || inWeChat()) && <p class="hint">{t(quiet ? "printWeChat" : "posterHold")}</p>}
+      {drawing.made && !inWeChat() && <PosterWays drawing={drawing} quiet={quiet} />}
     </>
   );
 }

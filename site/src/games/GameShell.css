@@ -46,15 +46,15 @@
 }
 
 /* the game stands in the middle of the room the bars leave it, however little there is of it
-   (林波舞, 戏精大赏, 木头人蹦迪, 谁是卧底, 真心话大冒险 and 你画我猜 fill all of that room themselves) */
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::before,
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::after {
+   (林波舞, 戏精大赏, 木头人蹦迪, 谁是卧底, 真心话大冒险, 你画我猜 and people on stands fill all of that room themselves) */
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg, .stand-lobby)))::before,
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg, .stand-lobby)))::after {
   content: "";
   flex: 1 1 0;
   /* (the column's gap would push it off the middle) */
   margin-bottom: -16px;
 }
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::after {
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg, .stand-lobby)))::after {
   margin: -16px 0 0;
 }
 .game-screen > .game-body > * {

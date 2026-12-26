@@ -18,7 +18,7 @@ import { balances, offsetEnds, lateOn, settlement, toMinor, type Expense, type L
 import { decimalsOf, money, typed as asTyped } from "./format";
 import { press, totalOf, type Key } from "./input";
 import { dueNow } from "./interest";
-import { calledOf, lessOrMore, nameFor, offsetLine, paysLine } from "./lines";
+import { calledOf, coverSaid, lessOrMore, nameFor, offsetLine, paysLine } from "./lines";
 import { after, offsetOf, WAYS, type Sides, type Told, type Way } from "./offset";
 import { NOTE_MAX } from "./ops";
 import { FromTo, Keypad, keepInSight, useRealKeys } from "./parts";
@@ -42,11 +42,11 @@ type Typed = {
 const NOTHING: Typed = { way: "less", text: "", note: "" };
 
 /** Transfers as they are said, with their interest: 老王 给 你 $50.00. */
-const said = (steps: Step[], l: Ledger, me: string | undefined, lang: Lang, now: number) =>
+export const said = (steps: Step[], l: Ledger, me: string | undefined, lang: Lang, now: number) =>
   steps.map((s) => `${paysLine(l, s.from, s.to, me, lang)} ${money(dueNow(l, s, now), l.currency, lang)}`).join(say(lang, "nameAnd"));
 
 /** What becomes of what was changed: the transfer, or all of theirs; nothing left of it; or, of many, what they come to. */
-function comesTo(sides: Sides, comes: { ledger: Ledger; own: Step[] }, me: string | undefined, lang: Lang, now: number): string {
+export function comesTo(sides: Pick<Sides, "who" | "on">, comes: { ledger: Ledger; own: Step[] }, me: string | undefined, lang: Lang, now: number): string {
   const { ledger: l, own } = comes;
   if (own.length && own.length <= LINES_MOST) return said(own, l, me, lang, now);
   const who = nameFor(l, sides.who, me, lang);
@@ -85,14 +85,16 @@ export function useAdjusting({ ledger, sides, me, lang, now, keyboard, onSaved }
   // the phone already the keys go down, from under the finger on its way to the next one. So the list goes along: the
   // keys stay as far from its foot as they were. (From its foot: an iPhone's sheet is only put back on the screen's
   // edge a moment after it has grown, ui/screenAnchor.ts.)
-  const stood = useRef<number | null>(null);
+  // (The screen another height since, a browser's bar come or gone: the list is shorter for that, and nothing has to go along.)
+  const stood = useRef<{ over: number; high: number } | null>(null);
   useLayoutEffect(() => {
     const keys = box.current?.querySelector(".split-keys");
     const list = keys?.closest(".ui-sheet-body");
     if (!keys || !list) return void (stood.current = null);
     const over = () => list.getBoundingClientRect().bottom - keys.getBoundingClientRect().top;
-    if (stood.current !== null) list.scrollTop += stood.current - over();
-    stood.current = over();
+    const high = window.innerHeight;
+    if (stood.current?.high === high) list.scrollTop += stood.current.over - over();
+    stood.current = { over: over(), high };
   });
   const stop = () => setAt(null);
   const begin = () => setAt(NOTHING);
@@ -195,7 +197,7 @@ export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }
           {told.map(({ e, by }) => {
             const two = Object.values(offsetEnds(e));
             const whose = offsetLine(e, ledger, me, lang);
-            const line = !plain ? `${whose} ${money(e.amount, ledger.currency, lang)}` : on && two.every((id) => on.includes(id)) ? lessOrMore(by, ledger.currency, lang) : `${lessOrMore(by, ledger.currency, lang)} · ${whose}`;
+            const line = e.covers && on ? coverSaid(ledger, e, { from: on[0], to: on[1] }, by, me, lang) : !plain || e.covers ? `${whose} ${money(e.amount, ledger.currency, lang)}` : on && two.every((id) => on.includes(id)) ? lessOrMore(by, ledger.currency, lang) : `${lessOrMore(by, ledger.currency, lang)} · ${whose}`;
             return (
               <li key={e.id}>
                 <span>
@@ -243,7 +245,7 @@ export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose
         e &&
         mayChange && (
           <Button tone="quiet" size="lg" block icon={Trash2} onClick={() => (onClose(), onRemove(e.id))}>
-            {say(lang, "offsetRemove")}
+            {say(lang, e.covers ? "coverRemove" : "offsetRemove")}
           </Button>
         )
       }
@@ -253,7 +255,7 @@ export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose
           <FromTo ledger={ledger} from={ends.from} to={ends.to} />
           <p className={`split-figure ${sizeClass(money(e.amount, ledger.currency, lang))}`}>{money(e.amount, ledger.currency, lang)}</p>
           <p className="split-note">{offsetLine(e, ledger, me, lang)}</p>
-          <p className="split-note">{say(lang, "offsetBody")}</p>
+          <p className="split-note">{say(lang, e.covers ? "coverBody" : "offsetBody")}</p>
         </div>
       )}
     </Sheet>

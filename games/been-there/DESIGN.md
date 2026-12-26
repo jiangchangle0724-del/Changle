@@ -150,9 +150,13 @@ each has to keep doing:
   `scripts/photo.cjs` from the game itself) with 开始 on it: all six travelers in a row, the islands behind
   them. They stand in the upright one's upper third and the wide one's left half, clear of the card, which
   is a size smaller in a phone's browser with its bars up (under 780 px) and the picture a little higher
-  (`hud.css`; `boot.html`, the first thing anyone sees, moves its own the same). How many people and how
-  many computers play is two counters; the rules, the length and the big screen are one tap away
-  (玩法设置). A phone that opens the room's link is a player at once.
+  (`hud.css`; `boot.html`, the first thing anyone sees, moves its own the same). On the card, in one screen:
+  how long (15 minutes, about 40, an hour), who's playing, how many people and how many computers (two
+  counters), 邀请好友 beside 开始; the other rules are one tap away (玩法设置). A game left unfinished on this
+  phone is a gold bar over all that, 接着玩 on it, and 开始 says 开新的一局. In a room its host has the link first:
+  the code to scan and one white button that sends it, the brightest thing there but for 开始. A phone that
+  opens the link is a player at once. A game moved to a room from one phone waits with the same things in a sheet
+  over its own table (`ui/Gather.tsx`): the link, who's on which team so far, and 接着玩, always in reach.
 * **It teaches itself** (`ui/tips.ts`, `ui/Tip.tsx`): a new player gets a few words at the moment they
   matter (the throw, the goal, buying, building, a deal, an auction), each once or twice in a phone's life
   (`bt.told`). 怎么玩 is four pictures (`ui/HowTo.tsx`). No form, no manual, nothing to type.

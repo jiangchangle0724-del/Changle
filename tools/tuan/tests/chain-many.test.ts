@@ -31,6 +31,8 @@ const WAYS: ((good: Good, n: number) => string)[] = [
   ([name, how, by = "份"], n) => `${how && `${how}的`}${name}${HAN[n]}${by}`,
   ([name, how], n) => `${how && `${how} `}${name} ${n}`,
   ([name, how], n) => `${name}:${how && `${how}:`}${n}`,
+  // (what one is, in brackets, then how many)
+  ([name, how, by = "份"], n) => `${name}（${how || `一${by}`}）${HAN[n]}${by}`,
 ];
 const WAYS_EN: typeof WAYS = [
   ([name, how], n) => `${n} ${how && `${how} `}${name}`,
@@ -43,8 +45,13 @@ const WAYS_EN: typeof WAYS = [
 
 /** The same numbers every time. */
 function dice(seed: number): <T>(all: readonly T[]) => T {
-  let now = seed;
-  return (all) => all[Math.floor(((now = (now * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * all.length)];
+  let at = seed;
+  return (all) => {
+    at = (at + 0x6d2b79f5) | 0;
+    let n = Math.imul(at ^ (at >>> 15), 1 | at);
+    n = (n + Math.imul(n ^ (n >>> 7), 61 | n)) ^ n;
+    return all[Math.floor((((n ^ (n >>> 14)) >>> 0) / 2 ** 32) * all.length)];
+  };
 }
 const show = (lines: ReadonlyMap<string, number>, goods: readonly Good[]): string => [...lines].map(([id, qty]) => `${goods[Number(id)].join(" ").trim()}×${qty / 1000}`).sort().join(", ");
 

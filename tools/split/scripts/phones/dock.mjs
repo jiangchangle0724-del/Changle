@@ -1,8 +1,8 @@
 // The two buttons at the foot of 两清, on an iPhone whose keyboard has been up (Steve, 2026-12-25: they stood in the
 // middle of his list). The built site and 两清's server behind one address, as serve.mjs has them, and a page that goes
 // through it by itself: it types, saves with the keyboard still up, scrolls, and at each step says where Safari has the
-// screen and where the dock is on the glass. It is told that the keyboard is still up (that is made up), so the page scrolls
-// by itself (site/src/lib/ownScroll.ts). A finger presses where it's told to (site/scripts/ios_dj/finger, which
+// screen and where the dock is on the glass. It is told that the keyboard is still up (that is made up), so the page goes
+// into its box (site/src/lib/ownScroll.ts); from the home screen it is in there from the start. A finger presses where it's told to (site/scripts/ios_dj/finger, which
 // asks here for the next place), and the Mac takes a picture. iphone.sh runs it with WALK=dock.
 //   node dock.mjs PORT SERVER_PORT DIST LOG PICTURES PHONE
 import { execFile } from "node:child_process";
@@ -33,7 +33,7 @@ async function DRIVE() {
   addEventListener("unhandledrejection", (e) => say({ error: `unhandled: ${e.reason?.stack ?? e.reason}` }));
   const v = window.visualViewport;
   // (what Safari says once it is stuck, made up: a keyboard's height still gone with nobody typing. By itself no phone here
-  // has ever got there. The page then scrolls in #root, lib/ownScroll.ts, and that is for a real finger to try)
+  // has ever got there. The page then scrolls in its box, lib/ownScroll.ts, and that is for a real finger to try)
   let short = 0;
   const tall = Object.getOwnPropertyDescriptor(VisualViewport.prototype, "height").get;
   Object.defineProperty(VisualViewport.prototype, "height", { configurable: true, get() { return tall.call(this) - (document.activeElement?.matches("input, textarea") ? 0 : short); } });
@@ -46,7 +46,7 @@ async function DRIVE() {
     if (!pin.isConnected) document.body?.append(pin);
     const dock = document.querySelector(".split-dock")?.getBoundingClientRect();
     const typing = document.activeElement?.matches("input, textarea");
-    return `inner ${innerHeight}, seen ${r(v.offsetTop)}+${r(v.height)} (page ${r(v.pageTop)}), scrolled ${r(scrollY)} of ${document.documentElement.scrollHeight}, what is pinned to the top at ${r(pin.getBoundingClientRect().top)}, off ${document.documentElement.style.getPropertyValue("--screen-off") || 0}${dock ? `, dock ${r(dock.bottom)}, from the foot ${r(innerHeight - dock.bottom)}` : ""}${typing ? ", typing" : ""}${document.querySelector("dialog[open]") ? ", a sheet" : ""}`;
+    return `inner ${innerHeight}, seen ${r(v.offsetTop)}+${r(v.height)} (page ${r(v.pageTop)}), scrolled ${r(scrollY)} (the window ${r(v.pageTop)}) of ${document.documentElement.scrollHeight}, what is pinned to the top at ${r(pin.getBoundingClientRect().top)}, off ${document.documentElement.style.getPropertyValue("--screen-off") || 0}${dock ? `, dock ${r(dock.bottom)}, from the foot ${r(innerHeight - dock.bottom)}` : ""}${typing ? ", typing" : ""}${document.querySelector("dialog[open]") ? ", a sheet" : ""}`;
   };
   // every place it passes while the window moves, a line each
   let was = "";
@@ -60,11 +60,11 @@ async function DRIVE() {
   let frames = 0;
   let worst = 0;
   const inside = () => {
-    const root = document.getElementById("root");
+    const box = document.body;
     const dock = document.querySelector(".split-dock")?.getBoundingClientRect();
-    if (!document.documentElement.classList.contains("is-own-scroll") || !root) return "the window scrolls";
+    if (!document.documentElement.classList.contains("is-boxed")) return "the window scrolls";
     if (dock?.height) frames++, (worst = Math.max(worst, Math.abs(innerHeight - dock.bottom)));
-    return `scrolls by itself: ${r(root.scrollTop)} of ${root.scrollHeight - root.clientHeight}, #root ${r(root.getBoundingClientRect().top)}+${r(root.clientHeight)}, the dock never further from the foot than ${r(worst)} in ${frames} frames`;
+    return `in its box: ${r(box.scrollTop)} of ${box.scrollHeight - box.clientHeight}, the box ${r(box.getBoundingClientRect().top)}+${r(box.clientHeight)}, the dock never further from the foot than ${r(worst)} in ${frames} frames`;
   };
   addEventListener("scroll", () => requestAnimationFrame(inside), { passive: true, capture: true });
   const want = async (what) => {

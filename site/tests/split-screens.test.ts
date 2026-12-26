@@ -830,7 +830,9 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
 {
   for (const p of code) {
     const src = bare(p);
-    const cjk = src.match(/[㐀-鿿]+/g) ?? [];
+    // (alike.ts knows how names are written and said, a table nobody reads; manualWords.ts is the manual's own words, held to
+    // both languages and to the buttons by split-manual.test.ts. Each comes to the phone only when it is needed)
+    const cjk = ["src/split/alike.ts", "src/split/manualWords.ts"].includes(p) ? [] : (src.match(/[㐀-鿿]+/g) ?? []);
     ok(!cjk.length, `${p}: nothing a player reads is written here, only in words.ts${cjk.length ? ` (found ${cjk.slice(0, 3).join(", ")})` : ""}`);
   }
   for (const p of source.filter((x) => x !== "src/split/words.ts")) {
@@ -855,8 +857,8 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
     ok(!times.length, `${p}: timings come from tokens${times.length ? ` (found ${times.slice(0, 3).join(", ")})` : ""}`);
     const fonts = (rules.match(/font(-size)?\s*:[^;]+;/g) ?? []).filter((f) => !/var\(--text-/.test(f) && !/font\s*:\s*inherit/.test(f));
     ok(!fonts.length, `${p}: every font size is a step of the scale${fonts.length ? ` (found ${fonts.slice(0, 2).join(" ")})` : ""}`);
-    // (or one the file sets itself, from tokens: split.css's --tone, each person's colour; or what an iPhone's screen is off by, lib/unstick.ts)
-    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:[^;]*var\\(--`).test(rules) && v !== "--screen-off");
+    // (or one 两清's own styles set, from tokens: split.css's --tone, each person's colour; or what an iPhone's screen is off by, lib/unstick.ts)
+    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:[^;]*var\\(--`).test(rules + bare("src/split/split.css")) && v !== "--screen-off");
     ok(!unknown.length, `${p}: every token it uses is one tokens.css defines${unknown.length ? ` (not ${unknown.join(", ")})` : ""}`);
     ok(/prefers-reduced-motion/.test(css), `${p}: says what happens with reduced motion`);
     const classes = [...new Set([...rules.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]))].filter((c) => !/^(split|is|ui)-|^(split|field|field-label)$/.test(c));
@@ -873,8 +875,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // for his ten expenses on a phone). Its card is the way in; the router and the app shell know its
   // pages; the build gives /split its own head and puts it in the sitemap; robots.txt keeps the API out.
   // The wish jar sends whoever wishes for such a thing to it (src/home/wish/have.ts).
-  // Nothing else in the site names it (its own check in a browser, scripts/split_check.ts, opens it by its address).
-  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/found.ts", "scripts/split_check.ts"]);
+  // Nothing else in the site names it (its own check in a browser, scripts/split_check.ts, and what takes the pictures of
+  // its manual, open it by its address).
+  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/found.ts", "scripts/split_check.ts", "scripts/split_manual_shots.ts"]);
   const elsewhere = [...walk("src"), ...walk("scripts"), "index.html"].filter((p) => /\.(tsx?|mjs|js|json|html|css)$/.test(p) && !p.startsWith("src/split/") && !mayNameIt.has(p));
   const naming = elsewhere.filter((p) => /["'`(]\/split(\/|["'`)])|kind:\s*["']split["']|split\/SplitApp/.test(read(p)));
   ok(!naming.length, `only its card, the router, the app shell, the wish jar and the build name /split (${elsewhere.length} other files looked at)${naming.length ? `: ${naming.join(", ")}` : ""}`);
@@ -889,8 +892,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   ok(/^\/split\/\* \/split 200$/m.test(read("public/_redirects")) && !read("public/_redirects").split("\n").some((l) => !l.startsWith("#") && l.includes("split.html")), "a ledger's own address is the 两清 page, the address kept");
   // a link that is sent names the ledger's world: each has its line, before the plain one's, and its picture, no heavier than a chat will show
   const lines = read("public/_redirects").split("\n").filter((l) => l.startsWith("/split/"));
-  eq([lines.at(-1), lines.slice(0, -1).sort()], ["/split/* /split 200", WORLDS.filter((w) => w !== "table").map((w) => `/split/:ledger/${w} /split-in/${w} 200`).sort()], "every world's link gets that world's page, and any other the plain one");
-  eq(WORLDS.filter((w) => !existsSync(`public/og/split/${w}.jpg`) || statSync(`public/og/split/${w}.jpg`).size > 300_000), [], "and every world has a picture for the chat, under 300 KB");
+  eq([lines.at(-1), lines.slice(0, -1).sort()], ["/split/* /split 200", ["/split/guide /split-in/guide 200", ...WORLDS.filter((w) => w !== "table").map((w) => `/split/:ledger/${w} /split-in/${w} 200`)].sort()], "every world's link gets that world's page, the manual its own, and any other the plain one");
+  eq([...WORLDS, "guide"].filter((w) => !existsSync(`public/og/split/${w}.jpg`) || statSync(`public/og/split/${w}.jpg`).size > 300_000), [], "and every world has a picture for the chat, under 300 KB, as the manual has");
+  ok(/^\/split\/guide\n {2}! X-Robots-Tag$/m.test(read("public/_headers")) && /^write\("split-in\/guide\.html", /m.test(build) && /const paths = \[\.\.\.listed, "\/split\/guide", /.test(build), "怎么用, the manual, has a page of its own that search engines may find");
   const sample = Object.entries(W).filter(([, w]) => /小样|first look|preview/i.test(`${w.zh} ${w.en}`)).map(([k]) => k);
   ok(!sample.length, `nothing a player reads calls it a first look any more${sample.length ? `: ${sample.join(", ")}` : ""}`);
 }
@@ -1530,9 +1534,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const back = { kind: "transfer" as const, id: "t1", at: 5, from: "w", to: "s", amount: 2000 };
   const l: Ledger = { ...start, entries: [dinner, taxi, gone, back] };
   const [steve, wang, mei, jason] = peopleOf(l);
-  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, offset: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
-  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, offset: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
-  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, offset: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
+  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, offset: 0, covers: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
+  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, offset: 0, covers: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
+  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, offset: 0, covers: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
   eq(peopleOf(l).map((p) => p.net), l.members.map((m) => balances(l)[m.id]), "where each stands is the ledger's own balance");
   eq(personLine(steve, "CAD", "zh"), "付了 $120.00 · 摊 $55.00 · 已收 $20.00", "Steve's line: paid, share, received");
   eq(personLine(wang, "CAD", "en"), "Paid $30.00 · Share $55.00 · Sent $20.00", "小王's, in English: what he sent instead");

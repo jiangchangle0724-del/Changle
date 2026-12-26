@@ -21,7 +21,7 @@ import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
 import { said, saidAt, slotDayWords, t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
-import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
+import { IconCheck, IconClock, IconClose, IconNext, IconPeople, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
 import { Desk, isTaking, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
 import { goodsSaid, offerState, TroublePanel, useMerchant } from "./My";
@@ -516,6 +516,13 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
               <span class="wb-order-note wb-order-gift">
                 <IconPresent size={16} />
                 {[order.to.name ? t("giftFor", { name: order.to.name }) : t("giftHid"), order.to.words && t("giftCard", { words: order.to.words })].filter(Boolean).join(" · ")}
+              </span>
+            )}
+            {/* 一起点 (T169) */}
+            {order.party && order.party.length > 1 && (
+              <span class="wb-order-note wb-order-gift">
+                <IconPeople size={16} />
+                {order.party.some(Boolean) ? t("pyDesk", { n: order.party.length, names: order.party.join(t("homeAnd")) }) : t("pyOrder", { n: order.party.length })}
               </span>
             )}
             <span class="wb-order-where">

@@ -21,7 +21,7 @@ import { Face, useLong } from "./parts";
 import { change, timings } from "./reveal";
 import { say } from "./words";
 
-export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit }: { ledger: Ledger; me: string | undefined; lang: Lang; landed?: string | null; mayChange?: boolean; onInvite?: () => void; onEdit?: () => void }) {
+export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit }: { ledger: Ledger; me: string | undefined; lang: Lang; landed?: string | null; mayChange?: boolean; onInvite?: () => void; onEdit?: (who: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const row = useRef<HTMLUListElement>(null);
   const nets = balances(ledger);

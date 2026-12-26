@@ -23,9 +23,10 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
+import { CoverButton, useCovering } from "./Cover";
 import { CATEGORY_GEL } from "./categories";
 import { applyChange } from "./changes";
-import { alongside, daysLate, expensesOf, graceDay, lateOn, settlement, sinceSquare, type Ledger, type Settlement } from "./core";
+import { alongside, daysLate, expensesOf, graceDay, lateOn, openOffsets, settlement, sinceSquare, type Ledger, type Settlement } from "./core";
 import { mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
 import { money, percent } from "./format";
 import { byKind } from "./kinds";
@@ -33,7 +34,7 @@ import { whenText } from "./history";
 import { dayCounted, dueNow, lateDays } from "./interest";
 import { AutoRow } from "./AutoRemind";
 import { LateRow, useDay } from "./Late";
-import { CATEGORY_WORD, changedText, movedOf, paysLine, summaryLines } from "./lines";
+import { CATEGORY_WORD, changedText, movedOf, partOf, paysLine, summaryLines } from "./lines";
 import { thankSoon, useThanks, type Soon } from "./mailbook";
 import { MailRow } from "./Mails";
 import { tonesOf } from "./people";
@@ -132,6 +133,9 @@ export function SettleView({
   // 改金额 (Adjust.tsx): on the transfer's sheet, in place of the rest of it
   const sides = useMemo(() => (line && !line.paid && mayChange ? sidesOf(ledger, line, me) : null), [ledger, line, me, mayChange]);
   const adjusting = useAdjusting({ ledger, sides, me, lang, now, keyboard, onSaved: () => setOpen(null) });
+  // 替别人付 (Cover.tsx): the same way
+  const whose = useMemo(() => (line && !line.paid && mayChange ? { who: line.from, to: line.to } : null), [line?.from, line?.to, line?.paid, mayChange]);
+  const covering = useCovering({ ledger, whose, me, lang, now, onSaved: () => setOpen(null) });
   // 催一下: a transfer still to come to this phone's owner can be reminded of (remind.ts); the
   // 查看链接 goes with the reminder once the server has it, and a reminder sent shows on its row
   const reminding = !!line && !viewing && line.to === me && line.from !== me;
@@ -277,6 +281,7 @@ export function SettleView({
     if (r.paid) return setPaid(r.paid);
     setCopied(null);
     adjusting.stop();
+    covering.stop();
     setOpened((n) => n + 1);
     setOpen(r);
   };
@@ -294,6 +299,8 @@ export function SettleView({
   const hint = (r: Line): string => {
     const went = movedOf(ledger, r.paid);
     if (went) return say(lang, "movedTo", { name: went.name });
+    const whole = partOf(ledger, r.paid);
+    if (whole) return say(lang, "paidPart", { name: whole });
     if (r.paid) return say(lang, thanked?.[r.paid]?.state === "sent" ? "paidThanked" : "paid");
     if (viewing || !me) return say(lang, "notPaid");
     if (r.to === me) return remindedWhen(ledger.id, r.from, lang) || (askAll ? "" : say(lang, "rowRemind"));
@@ -342,7 +349,7 @@ export function SettleView({
           {money(dueNow(ledger, r, now), ledger.currency, lang)}
           {lateOn(ledger, r, now) > 0 && <small>{say(lang, "lateIn", { amount: money(lateOn(ledger, r, now), ledger.currency, lang) })}</small>}
           {/* (改金额: how much of it was changed, so whoever else looks can tell why it isn't what the expenses come to) */}
-          {!r.paid && changedText(r.changed ?? [], r.amount, ledger.currency, lang) && <small>{changedText(r.changed ?? [], r.amount, ledger.currency, lang)}</small>}
+          {!r.paid && changedText(ledger, r, me, lang) && <small>{changedText(ledger, r, me, lang)}</small>}
         </span>
       </button>
     </li>
@@ -398,7 +405,7 @@ export function SettleView({
         {!square && (
           <header className="split-plan-head">
             <h2>{shown.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: shown.steps.length })}</h2>
-            <p>{done ? say(lang, "remaining", { done, n: left }) : say(lang, ledger.members.some((m) => m.id === ledger.hub) ? "followList" : "fewest")}</p>
+            <p>{done ? say(lang, "remaining", { done, n: left }) : say(lang, ledger.members.some((m) => m.id === ledger.hub) || openOffsets(ledger).some((e) => e.covers) ? "followList" : "fewest")}</p>
           </header>
         )}
         {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
@@ -440,7 +447,7 @@ export function SettleView({
           line &&
           ledger.locked === undefined &&
           !viewing &&
-          (adjusting.ends ?? (
+          (adjusting.ends ?? covering.ends ?? (
             <Button
               size="lg"
               block
@@ -458,7 +465,8 @@ export function SettleView({
         }
       >
         {adjusting.body}
-        {line && !adjusting.on && (
+        {covering.body}
+        {line && !adjusting.on && !covering.on && (
           <div className="split-step" onFocus={(e) => e.target instanceof HTMLInputElement && keepInSight(e.target)}>
             <FromTo ledger={ledger} from={line.from} to={line.to} />
             <p className={`split-figure ${sizeClass(money(due, ledger.currency, lang))}${way(line)}`}>{money(due, ledger.currency, lang)}</p>
@@ -523,6 +531,16 @@ export function SettleView({
                     }}
                   />
                 )}
+                {/* 代付: this one pays somebody else's too, or somebody else pays this one (Steve, 2026-12-25) */}
+                {whose && (
+                  <CoverButton
+                    lang={lang}
+                    onClick={() => {
+                      keepMail.current?.();
+                      covering.begin();
+                    }}
+                  />
+                )}
               </div>
             )}
             {/* 催一下: whoever owes this phone's owner, reminded by text or email from this phone (first: on this phone it is what this transfer is for) */}
@@ -556,7 +574,7 @@ export function SettleView({
 }
 
 /** The thank-you on its way for a payment just marked: to whom; and at which address, when that is only by their name, from another ledger. */
-const soonLine = (soon: Soon, lang: Lang) => (soon.borrowed ? say(lang, "receivedThanksTo", { who: soon.who, to: soon.email }) : say(lang, "receivedThanks", { who: soon.who }));
+export const soonLine = (soon: Soon, lang: Lang) => (soon.borrowed ? say(lang, "receivedThanksTo", { who: soon.who, to: soon.email }) : say(lang, "receivedThanks", { who: soon.who }));
 
 /** 总结: what the ledger came to, a line each (lines.ts, summaryLines): its name, the sum, and what it is over; then the way into 账本回顾. */
 function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | undefined; lang: Lang; onReview?: () => void }) {

@@ -1,4 +1,4 @@
-import { track, watchLink } from "../track";
+import { track } from "../track";
 // A good's own page (/tuan/t/<group buy>/<good>), as a shop's product page is on Shopify or Taobao:
 // its pictures edge to edge, what it is and costs, its options, how it gets to the buyer, what
 // buyers who had it say, how many orders had it, and the rest of the group buy's goods. Its link can
@@ -6,16 +6,16 @@ import { track, watchLink } from "../track";
 // cart, the weight picker and checkout are its group buy's (Offer.tsx OfferView), so whatever is
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
-import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
+import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl, seeGood } from "../api";
 import { came } from "../came";
 import { keptToo } from "./push";
-import { amountOf, leftText, packPrice, soldWords, t, whenText } from "../i18n";
+import { amountOf, leftText, packPrice, said, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./ShopParts";
@@ -25,11 +25,12 @@ import { pickupMatch } from "../../engine/areas";
 import { timesFor } from "../../engine/days";
 import { daysLeft, daysOf } from "./Days";
 import { NextOne } from "./Opens";
+import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
 import { OfferView } from "./Offer";
-import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, IconCheck, IconClock, IconNext, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -106,10 +107,13 @@ export function GoodPage(props: GoodPageProps) {
   }
   const [seen, setSeen] = useState(0);
   const name = fullName(item);
-  // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
+  const here = { offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit };
   useEffect(() => {
     track({ kind: "view", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
+    // (最近看过, T177: on this phone alone)
+    seeGood(here, page.items.filter((one) => one.name === item.name && one.section === item.section).map((one) => one.id));
   }, [item.id]);
+  // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
   const [saved, setSaved] = useState(keptGoods);
   const kept = saved.find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
   const cheaper = kept && item.price < kept.price ? kept.price - item.price : 0;
@@ -124,7 +128,6 @@ export function GoodPage(props: GoodPageProps) {
   const link = `${location.origin}${BASE}/t/${page.offer.id}/${item.id}`;
   // (nobody has said or asked anything of it yet: one line says both, not two empty panels)
   const quiet = talk !== null && !talk.count && !talk.questionCount;
-  const canShare = typeof navigator.share === "function";
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
   const dock = open && (!noDay || qty > 0 || props.pieces > 0);
@@ -133,19 +136,20 @@ export function GoodPage(props: GoodPageProps) {
     props.onAdd();
     props.onCheckout();
   };
-  const share = async () => {
-    try {
-      await navigator.share({ title: `${name} · ${page.shop.name}`, url: link });
-      track({ kind: "share", page: "good", what: "link" });
-    } catch {
-      // (put away without sending: nothing to do)
-    }
-  };
   return (
     <>
     {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
     <div class={dock ? "page page-cover page-good page-room page-with-dock" : "page page-cover page-good page-room"}>
-      <TopBar />
+      <TopBar>
+        <ShareDoor
+          name={said(name)}
+          by={said(page.shop.name)}
+          link={link}
+          color={page.shop.look.color}
+          page="good"
+          parts={({ goodFlyer }) => goodFlyer({ good: item, shop: page.shop, stars: talk?.stars, closesAt: store || !open ? null : page.offer.closesAt, points: page.points, rules: page.rules, link, from: "friend" })}
+        />
+      </TopBar>
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
         {pictures.length ? (
@@ -219,25 +223,18 @@ export function GoodPage(props: GoodPageProps) {
               </span>
             </span>
           </a>
-          <div class="detail-acts" onClickCapture={e => { if (e.target instanceof Element && e.target.closest(".copy button")) watchLink(e.currentTarget, "good"); }}>
+          <div class="detail-acts">
             <Keep
               key={item.id}
               name={name}
               kept={kept !== null}
               label={t("keepGood", { name })}
               onKeep={(keep) => {
-                setSaved(keepGood({ offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit }, keep));
+                setSaved(keepGood(here, keep));
                 // (收藏提醒 on: this one joins it, or leaves)
                 void keptToo({ offerId: page.offer.id, itemId: item.id }, keep);
               }}
             />
-            {canShare ? (
-              <button type="button" class="keep" aria-label={t("goodShare")} onClick={() => void share()}>
-                <IconShare size={20} />
-              </button>
-            ) : (
-              <CopyButton text={link} label={t("goodCopyLink")} />
-            )}
           </div>
         </div>
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} />
@@ -365,10 +362,35 @@ export function GoodPage(props: GoodPageProps) {
         </section>
       )}
 
-      {!talkDue && <p class="foot">{t("footMoney")}</p>}
+      {!talkDue && <NearSoon key={item.name} offerId={page.offer.id} itemId={item.id} />}
 
       {props.children}
     </div>
+    </>
+  );
+}
+
+/** 类似商品 · 为你推荐 (T175, Near.tsx), and the foot of the page: fetched as somebody gets near its end. (A good's options share one: what's here doesn't change as one is picked.) */
+function NearSoon({ offerId, itemId }: { offerId: string; itemId: string }) {
+  const foot = useRef<HTMLParagraphElement>(null);
+  const [part, setPart] = useState<typeof import("./Near") | null>(null);
+  useEffect(() => {
+    const get = () => void import("./Near").then(setPart, () => undefined);
+    if (!foot.current || typeof IntersectionObserver === "undefined") return get();
+    const watch = new IntersectionObserver(([{ isIntersecting }]) => {
+      if (!isIntersecting) return;
+      watch.disconnect();
+      get();
+    }, { rootMargin: "100% 0px" });
+    watch.observe(foot.current);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <>
+      {part && <part.Near offerId={offerId} itemId={itemId} />}
+      <p class="foot" ref={foot}>
+        {t("footMoney")}
+      </p>
     </>
   );
 }

@@ -2,7 +2,7 @@
 // and half as large again: nothing wider than the phone, every button a thumb's size, no word
 // running out of its column. And WeChat's old browser, which won't let a page copy.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { ACTIVITIES, placesAt } from "../../src/engine";
+import { ACTIVITIES, addDays, placesAt, vancouverDay } from "../../src/engine";
 import { WECHAT, act, ahead, closePhones, closeSheet, day, done, edit, fits, on, open, plan, sheet, slot, thumbs, type Plan } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
@@ -278,7 +278,7 @@ for (const locale of ["zh-CN", "en-CA"])
         if (who === "new" && viewport.width === 320) continue;
         // (the table doesn't come in turning: the key below is for the dish that ends up in front)
         const page = await (await browser.newContext({ viewport, locale, reducedMotion: "reduce" })).newPage();
-        if (been) await page.addInitScript(() => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: "2026-12-26", seat: false }])));
+        if (been) await page.addInitScript((day) => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: day, seat: false }])), addDays(vancouverDay(Date.now()), 1));
         await page.goto(who === "from the world clock" ? "/when/?c=vancouver,china,toronto" : "/when");
         await expect(page.locator(".mine a")).toHaveCount(been ? 1 : 0);
         if (call) {
