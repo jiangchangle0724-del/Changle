@@ -184,7 +184,9 @@ test("走棋的人是走过去的：掷骰那一刻不会先朝终点窜一下�
   // Before it sets off (the dice in the air, the camera coming in): it only steps over to the ride's
   // line on its own space. (It used to make for the space it would land on, straight across the board,
   // for a frame, and be pulled back.)
-  const first = along.findIndex((s) => s.at > 0.75);
+  // (its first step is measured from where it stands: with the others round it at Departure that can be most of
+  // a space short of the middle, and a frame of the walk itself was taken for the wait: twice on GitHub's WebKit)
+  const first = along.findIndex((s) => s.at > along[0]!.at + 0.75);
   expect(first).toBeGreaterThan(0);
   for (const s of along.slice(0, first)) expect(s.off, `before the walk: ${JSON.stringify(along.slice(0, first + 1))}`).toBeLessThan(60);
   // On the way it stays on the ring where travelers stand, and never goes back.

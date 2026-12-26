@@ -15,6 +15,7 @@ import { getHome } from "../api";
 import { getLang, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { IconCalendar, IconCheck, IconNext, Stars, svg, TopBar, useLang, useTitle } from "./common";
+import { SellFriend, SellShare } from "./SellShare";
 
 const APPLY = `${BASE}/my/apply?book`;
 
@@ -380,7 +381,9 @@ export function Hall() {
         if (event.target instanceof Element && event.target.closest("a")?.getAttribute("href") === APPLY) track({ kind: "sell", page: "sell", what: "open" });
       }}
     >
-      <TopBar />
+      <TopBar>
+        <SellShare of="hall" />
+      </TopBar>
       <section class="sell-hero">
         <h1 class="sell-h1">
           {t("hlHead1")}
@@ -455,6 +458,8 @@ export function Hall() {
           ))}
         </ul>
       </section>
+
+      <SellFriend of="hall" />
 
       <section class="sell-end" aria-labelledby="hall-end">
         <h2 class="sell-h2" id="hall-end">

@@ -4326,6 +4326,109 @@ button.choice .choice-what {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+/* 帮你提亮 (T178, PhotoLight.tsx): what was done to a dark one, and the way back */
+.photo-lit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.photo-lit svg {
+  color: var(--gel-ink);
+}
+/* 调照片 (T178, Retouch.tsx): the picture in its square; held, lines at its thirds to set it by */
+.retouch {
+  position: relative;
+  width: min(100%, 46vh);
+  margin-inline: auto;
+}
+.retouch canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  cursor: grab;
+  touch-action: none;
+}
+.retouch canvas[data-held] {
+  cursor: grabbing;
+}
+.retouch-thirds {
+  --thirds: transparent 33.2%, color-mix(in oklab, var(--color-paper) 80%, transparent) 33.2% 33.5%, transparent 33.5% 66.5%, color-mix(in oklab, var(--color-paper) 80%, transparent) 66.5% 66.8%, transparent 66.8%;
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-panel);
+  background: linear-gradient(var(--thirds)), linear-gradient(to right, var(--thirds));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.retouch canvas[data-held] + .retouch-thirds {
+  opacity: 1;
+}
+.retouch-turn {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  background: color-mix(in oklab, var(--color-paper) 88%, transparent);
+  box-shadow: var(--shadow-float);
+}
+/* a slider: what's on its left is had */
+.slide {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.slide input {
+  --rail: linear-gradient(to right, var(--press) var(--at), var(--color-line) var(--at));
+  width: 100%;
+  min-height: var(--tap-crowded);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slide input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--rail);
+}
+.slide input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border: 5px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+  -webkit-appearance: none;
+}
+.slide input::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--rail);
+}
+.slide input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 5px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+}
+.slide input:focus-visible {
+  border-radius: var(--r-pill);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 
 /* ---------- a merchant's pages ---------- */
 .fresh {
@@ -6243,6 +6346,9 @@ button.choice .choice-what {
 .page-tabs {
   padding-bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-8));
 }
+.page-tabs .toast-wrap {
+  bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-6));
+}
 .tabbar {
   position: fixed;
   left: 50%;
@@ -7561,6 +7667,10 @@ button.choice .choice-what {
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - var(--space-3) * 2) / 2.3);
+}
+/* 最近看过 (T177), on 我的: smaller, three in sight */
+.goods-seen {
+  grid-auto-columns: 7.5rem;
 }
 .stores-row {
   flex-direction: row;
@@ -11219,6 +11329,27 @@ html[data-step="back"]::view-transition-new(apply-step) {
   }
 }
 
+/* 发给开店的朋友 (T180, SellShare.tsx): who it's for, and the picture to send them */
+.sell-friend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--type-tool) 16%, var(--color-paper));
+}
+.sell-friend > div {
+  flex: 1 1 11rem;
+}
+.sell-friend h2 {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.sell-friend p {
+  color: var(--color-text-2);
+}
 /* from the 开店 page to the halls' (T94) */
 .sell-hall {
   display: flex;
@@ -16854,7 +16985,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-way .hint {
   color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
 }
-/* (推上首页: across both, its words beside its picture) */
+/* (推广商品: across both, its words beside its picture) */
 .wb-way-wide {
   grid-column: 1 / -1;
   flex-direction: row;
@@ -16870,7 +17001,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   display: grid;
   gap: 2px;
 }
-/* 推上首页 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
+/* 推广商品 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
 .up-goods {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
@@ -16907,6 +17038,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+/* (the group buy it's in, on one line) */
+.up-from {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
 }
 .slot-day .up-left {
   font-size: var(--text-xs);
@@ -18786,6 +18924,9 @@ div:has(> .gift-stage) + .gift-hint {
   .page-room.page-tabs {
     padding-bottom: var(--space-12);
   }
+  .page-room.page-tabs .toast-wrap {
+    bottom: var(--space-8);
+  }
   .page-room > .tabbar,
   .page-room > .mini {
     display: none;
@@ -18968,6 +19109,10 @@ div:has(> .gift-stage) + .gift-hint {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
     gap: var(--space-8) var(--space-4);
+  }
+  /* (类似商品: six, in even rows) */
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .page-room .stores:not(.stores-row) {
     display: grid;
@@ -19363,6 +19508,9 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-room .goods-row:has(> :nth-child(5)) {
     grid-auto-columns: calc((100% - var(--space-4) * 4) / 5);
+  }
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   /* (three or fewer: the words beside the picture) */
   .page-room .goods-row:not(:has(> :nth-child(4))) {

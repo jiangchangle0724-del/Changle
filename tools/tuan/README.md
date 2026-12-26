@@ -796,7 +796,22 @@ one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
   is `items.created_at` (`0021_news.sql`; goods from before it have none, and are never new).
 * **Back in stock**: a kept good that was out (sold out or closed) the last time 我的 looked and
   can be had now says "到货了" in green on its tile for three days (`markLooked` in
-  `src/client/api.ts`, kept on the phone with the good).
+  `src/client/api-me.ts`, kept on the phone with the good).
+
+## 最近看过
+
+A good somebody looked at yesterday and can't find again (T177, 2026-12-25): 我的 has the last thirty goods whose own
+pages this phone opened, for a month, the latest first (`seenGoods`, `seeGood` in `src/client/api.ts`), in a row that
+scrolls sideways.
+
+* They're kept on the phone alone (`tuan.seen`), no account and nothing on the server; the privacy page says so. 清除
+  clears them, and 撤销 puts them back for five seconds.
+* A good with options is there once, by the one looked at last, and opens at that one.
+* Each stands as it is now: 我的 asks once for the goods kept and the ones seen (`POST /tuan/api/goods/look`, 60 at most;
+  nothing is written down). Sold out says so; less than when it was last looked at says 比上次看便宜; one that's gone
+  isn't there, nor one that's kept, which stands on the same page already. An example shop's says 示例, there and among the goods kept (`LookedGood.shop.demo`, which is also how the
+  timer knows whose goods have no news).
+* A word at the foot of 我的 and of the carts stands over the tabs, not on them (`.page-tabs .toast-wrap`).
 
 ## 为你推荐
 
@@ -1896,6 +1911,27 @@ without (`MyShop.bare`), and one sheet gives them theirs without the editor (`ui
 
 `tests/pictures.test.ts`, `tests/e2e/bare.spec.ts`.
 
+## 照片拍暗了也好看
+
+A shop is as good to look at as its photos, and most of them are taken in a kitchen at night (T178, 2026-12-26). A photo of
+the goods is made as light as it should be when it's added, on the merchant's phone, before it's sent.
+
+* **What it needs is read off it** (`toneOf` in `src/engine/tone.ts`, on a copy 64 dots across): it's dark when its middle
+  or its lightest is (72 and 182 of 255), or when it's behind a haze. Then it goes from its darkest to its lightest over
+  all there is, its middle most of the way to where a middle should be, and what's nearly white doesn't burn out. A lamp's
+  yellow is read off what's light and nearly gray (a plate, a table), and two thirds of it taken away. One that's light
+  enough, on black, or one color all over is left alone; so are a shop's cover and logo. How it was set: the example shops'
+  photos dimmed four ways and brought back.
+* **It says so** (`ui/PhotoLight.tsx`): "拍得有点暗，帮你提亮了", with 用原图, and then 提亮. In a good's sheet, its other
+  pictures, a shop's album, 加照片 and a pasted list, there for all of them at once ("3 张拍得有点暗"). What each came from
+  is remembered while the page is open (`sentAs` in `ui/photos-my.ts`), and the second of the two is sent only when it's
+  asked for.
+* **调照片** (`ui/Retouch.tsx`, a script of its own), from 调一下 or a tap on a good's photo: a square frame, the photo in it
+  dragged, pinched, or moved by the arrows and + − or a wheel, a quarter turn, and two sliders, 亮度 and 大小. It gives at
+  the edges and comes back (`src/engine/framing.ts`). Drawn on a canvas, the lightest over the plain one as strongly as the
+  slider says, so it moves with the finger. Only made lighter or turned, all of the photo is kept; moved or made larger,
+  the square is.
+
 ## 出错了我们自己知道
 
 T135. A page that breaks on somebody's phone used to stand there blank, and nobody heard of it. Now:
@@ -2412,6 +2448,10 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   and take its first picture from a frame that shows the tool.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+- **发给开店的朋友** (T180, `ui/SellShare.tsx`, `openFlyer` in `ui/flyers.ts`): both pages for merchants, this one and the halls',
+  go out as a picture, from the round button at their top and from a line at their end: what opening a shop costs and what
+  it does, set out as a shop's price list ("开店 $0 · 每单抽成 $0 · 顾客付的钱 直接到你手里"), and a code that opens the page to try it.
+  Its words are in `i18n-refer.ts`; everything on it is something the tool keeps. Sent on, it counts as a share of `sell`.
 
 ## 台球厅的页
 
@@ -2440,7 +2480,8 @@ What stands at the front of 为你推荐, home's first row (Steve, 2026-12-21; f
 a row of its own over 为你推荐 for a few hours, one with it since 2026-12-23, after Steve's 「把为你推荐放在最上面，因为以后
 这个是用来给vip做推广的」): three best sellers and twelve places merchants put their goods in, a day at a time. The rules and
 their numbers: `src/engine/top.ts`; what's kept and counted: `src/server/top.ts` (tables in `migrations/0082_top.sql`);
-on home: `ui/Top.tsx`; the merchant's page, **推上首页**: `ui/MyTop.tsx` at `/tuan/my/s/<shop>/top`, from 商品.
+on home: `ui/Top.tsx`; the merchant's page: `ui/MyTop.tsx` at `/tuan/my/s/<shop>/top` (推广商品, from 商品), whose first side
+is this, **推上首页**; the other is 类似商品, below.
 
 - **What sold best**: what the most different people bought in the last 30 days, by phone number, counted by the cron
   (`countBest`): each hour there's been an order, and once a day once a month holds more than 500 of them (counting reads
@@ -2461,6 +2502,33 @@ on home: `ui/Top.tsx`; the merchant's page, **推上首页**: `ui/MyTop.tsx` at 
   merchant's page. What comes after the front is counted for nobody.
 - Charging for a place, and members' free days carrying over to the next month, wait until the site earns (the plan's
   prices are with Steve, not here).
+
+## 类似商品
+
+At the foot of a good's own page, after its shop's other goods (Steve, 2026-12-25: 「在一个商品下面会有一个类似商品为你推荐，下面
+会有6个产品，4个是客户充了钱推广的产品标明promoted真的类似的优先排前面，2个是真的类似的没有充钱的」): six of other shops' goods, two
+by two (`ui/Near.tsx`, a script of its own, asked for as somebody gets near the foot; `GET /tuan/api/offers/<id>/goods/<good>/near`,
+`src/server/near.ts`). Free for now, like 热门 15; what a place costs is Steve's to say once the site takes money.
+
+- **Four promoted**, each marked 推广: those really like the good first, and among those as like it as each other a new order
+  each time, so whoever promotes there takes turns; two of one shop's at the most while others have some. **Then two nobody
+  promotes**, the likest first, and more of them where there aren't four promoted. A promoted good that has no place under this
+  one just now isn't shown among those: it would pass for one nobody promotes.
+- **What's like what** (`src/engine/near.ts`) is read off a good's name: the thing it is (水饺), its family (馄饨), its aisle (包子,
+  葱油饼), in Chinese, simplified or traditional, or English; else a shelf of the same name at the same kind of shop. The thing is
+  the last a name says before what's in it, made things before what they're made of: 番茄牛腩面 is noodles. `tests/near.test.ts`
+  has some 250 names as shops here give them. Where nothing there is really like it, the row is called 为你推荐 and not 类似商品.
+- **A merchant** puts a good there from 推广商品 → 放在类似商品下 (`/tuan/my/s/<shop>/top?at=near`): which good, which days up to 14
+  ahead, three goods a shop a day; how often it was seen and opened there and the orders that came of it within a day are on the
+  same page. Kept in tables of its own (`near_promos`, `near_sales`: `migrations/0103_near.sql`) by the same code as home's.
+- Only what can be had now, at shops shown on the site. Its own shop's goods aren't among them. Under an example shop's good
+  stand the other examples', four of them as if they were promoted, and a line says so; never under a real one's.
+- **At an example shop** (T176) whoever looks round its back office finds 推广商品 too, both sides of it, with numbers made up
+  (`sampleOf` in `src/server/top.ts`; the page says that they are): a good can be put there and taken down, on that page alone;
+  the server takes nothing for an example. The page for merchants (`/tuan/sell`) says that goods can be promoted.
+- **站长 sees them all** (T179): 推广中的商品 on the owner's page (`ui/Promos.tsx`, `GET /tuan/api/owner/promos`, `promosPage`) has
+  every good a shop has in either place from today on, how many of home's twelve are taken today, how often each was seen
+  and opened there and the orders that came of it in thirty days, and 拿下来, which takes all its days from today on.
 
 ## 每周好物合集
 

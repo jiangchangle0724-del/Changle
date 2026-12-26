@@ -198,6 +198,15 @@ export const truthSfx = /* @__PURE__ */ quietly({
     }
   },
 
+  /** ...and if it comes from another country: the stamp stuck on, and the postmark thumped over it (truthFrom.css has the moments). */
+  stamped(at = 0.3) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { at, dur: 0.008, decay: 0.05, type: "bandpass", f: 1700, q: 0.8, peak: 0.13, wet: 0.06 });
+    kick(b, { at: at + 0.18, peak: 0.3, tone: 1.9 });
+    burst(b, { at: at + 0.18, dur: 0.012, decay: 0.075, type: "bandpass", f: 640, q: 0.7, peak: 0.2, wet: 0.12 });
+  },
+
   /** A card kept as a picture: the shutter, there and back... */
   snap() {
     const b = bus();

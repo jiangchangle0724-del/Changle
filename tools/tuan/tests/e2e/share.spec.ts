@@ -138,3 +138,26 @@ test("the shop makes one of any good, from its poster: options are one good, at 
   await expect(sheet.getByRole("img", { name: "本周大米团 · 周五到货" })).toBeVisible({ timeout: 15_000 });
   await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "本周大米团 · 周五到货 海报.jpg");
 });
+
+test("the pages for merchants go to a friend as a picture: what opening a shop costs, and a code to try it (T180)", async ({ browser, baseURL }) => {
+  const page = await phone(browser, { viewport: { width: 320, height: 700 } });
+  for (const [path, name] of [["sell", "在温村，开一家自己的小店"], ["hall", "预约排队开台，一部手机就行"]]) {
+    await page.goto(`/tuan/${path}`);
+    // from the top, or from the line at the end
+    await page.getByRole("button", { name: "分享", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "分享给朋友" });
+    await says(sheet.getByRole("img", { name: `${name}的分享图` }), `${baseURL}/tuan/${path}?from=friend`);
+    await sheet.getByRole("button", { name: "关闭" }).click();
+    await expect(sheet).toHaveCount(0);
+    const friend = page.locator(".sell-friend");
+    await friend.scrollIntoViewIfNeeded();
+    await expect(friend).toContainText("认识想开店的朋友？");
+    await still(page);
+    await fits(page, `/tuan/${path} with a friend to tell`);
+    expect((await new AxeBuilder({ page }).include(".sell-friend").analyze()).violations.map(({ id: rule }) => rule)).toEqual([]);
+    await friend.getByRole("button", { name: "拿图" }).click();
+    await expect(sheet.getByRole("img", { name: `${name}的分享图` })).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  }
+});

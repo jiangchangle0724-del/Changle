@@ -456,6 +456,11 @@
   overflow-x: clip;
   text-align: center;
 }
+@supports not (overflow: clip) {
+  .split-first {
+    overflow: hidden;
+  }
+}
 /* (as big as the words and the buttons under it leave room for, so those are always in sight: a phone's
    browser keeps up to a fifth of the screen for its bars. The first line is for a browser without svh.) */
 .split-show {
@@ -531,6 +536,22 @@
 .split-first-actions .ui-button-quiet {
   background: transparent;
 }
+/* (two or three quiet ways on, in one line: the page is to show whole) */
+.split-first-more {
+  display: flex;
+  gap: var(--space-1);
+}
+.split-first-more > .ui-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
+@media (max-width: 359px) {
+  .split-first-more > .ui-button {
+    padding-inline: var(--space-1);
+    font-size: var(--text-sm);
+  }
+}
 /* a line and the one thing to do about it: over the example, and under the ledgers of a phone nobody is signed in on */
 .split-sample-band,
 .split-keep {
@@ -580,6 +601,28 @@
 }
 
 /* First steps in a real ledger. Each whole row opens the corresponding existing control. */
+/* 怎么用 (FirstTime.tsx): the way to the manual, quiet, under the ledgers and under a new one's first steps */
+.split-howto {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  margin: 0 auto var(--space-4);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  background: transparent;
+  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+}
+.split-howto svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
+}
+.split-howto:active {
+  background: var(--color-raised);
+}
 .split-checklist {
   margin: 0 0 var(--space-4);
   padding: 0;
@@ -3792,7 +3835,7 @@ button.split-book {
   grid-area: 1 / 1;
 }
 /* Keep the keys still when a longer amount goes down a type size. Two captions have their own fit. */
-@media (height > 660px) {
+@media (min-height: 661px) {
   .split-add-amount:not(:has(.split-add-sum.is-above)) > output.split-figure {
     min-block-size: calc(var(--text-3xl) * var(--leading-tight));
     line-height: calc(var(--text-3xl) * var(--leading-tight));

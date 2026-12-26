@@ -14,11 +14,13 @@
 - 联机画面：`site/src/online/`（大厅、入座、邀请、桌子）
 - 给有自己网址的工具开的门（问 Claude、计数，只能用 service binding 进来）：`site/worker/tool.ts`，规矩在 `docs/membership.md` 的「已经有的（第 1 步，平台）」
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
-- 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投到电视 `TvSheet.tsx`（相机 `Viewfinder.tsx`，和首页的扫码共用）、扫了一块大屏的码 `ScreenDoor.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
+- 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、开局和入座 `StartSheet.tsx`（全站唯一的开始，2026-12-26）、投到电视 `TvSheet.tsx`（相机 `Viewfinder.tsx`，和首页的扫码共用）、扫了一块大屏的码 `ScreenDoor.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
 - 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Sitter.tsx` 桌边的一个人（有公仔的 `Mini.tsx`，没有的 `Guest.tsx` 一个团子；要画人就用它，别直接用 `Guest`），`CallFriends.tsx` 点一下叫好友来（账号那个对话的，一个人时的大厅和「叫人」里），`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
   庆祝（原来叫放烟花）`site/src/online/fire/`：`says.ts` 有哪些话、每句在什么地方（`PLACES`），`FireShow.tsx` 那一屏，`FireSheet.tsx` 给谁、庆祝什么，`things.ts` 扔的东西和空中飘的（画布），`sky.ts` 烟花，`music.ts` 每种的音乐，`sound.ts` 声音，`places.css` 地方里会动的灯和啤酒，`firePoster.ts` 存下来的图。
+  闹一闹（弹幕、搞怪配音、打碟的音效、心情）`site/src/online/loud/`：有哪些话、特效、心情和多久能发一次都在 `site/src/shared/loud.ts`；`LoudSheet.tsx` 手机上那张纸，`Loud.tsx` 飞过去的和砸下来的，`Words.tsx` 一句话在八种特效里的样子，`hear.ts` 放配音和音效（每台手机按桌子的钟同时出声），`feels.ts` 换心情那一下的声音。哪块屏幕出：`online/onTv.ts` 的 `hasNoise`，别的地方别再自己判断。
+  心情穿在人身上：`table/feel.ts`（`useFeel`、变色的五种、公仔怎么演）、`Bits.tsx` 和 `feel.css`（冒的气、眼泪、金币），画人的地方用 `Sitter` 或 `Figure` 就自动有；自己画团子的游戏（真心话大冒险、谁是卧底）用 `table/Felt.tsx` 把大厅的图盖上去。
   桌上有哪些菜、下一道是什么 `menu.ts`，游戏最后一屏的「换个游戏」`NextDish.tsx`。
   转桌的算法在 `site/src/home/round.ts`，和首页共用；电视的大厅是 `site/src/tv/TvLobby.tsx`
 - 每个游戏的手机画面：`site/src/online/games/screens.ts` 登记，一个游戏一个文件，用到才下载；第一幕要的图写在旁边的 `ahead.ts`，还要别的（3D 舞台）就写 `NetXxx.ahead = () => …`，它的菜停在面前时就会跑。认罚盖章在 `online/Overlays.tsx`（第一局才下载），喊话、提示条、断线条在 `online/Edges.tsx`
@@ -41,6 +43,7 @@
 - `site/scripts/stale_tap_check.py`（锁屏回来那一下点的按钮：桌上翻了卡就丢掉，没翻就算）
 - `site/scripts/to_tv_check.py`（投到电视：输桌号、相机扫、自带相机扫进来、不该搬的几种；要 ffmpeg 做一段假的相机画面）
 - `site/scripts/fire_check.py`（庆祝：每台手机、电视、当电视的手机一起倒数一起开始，手机上扔的只出现在大屏上，叉掉只关自己的，存图，开局就收，没人扔自己结束）；CI 里是 `tests/celebrate.test.ts`（图、歌都在）和 `tests/visual/celebrate.spec.ts`
+- 闹一闹：`site/tests/loud.test.ts`（规则、主人关掉、哪块屏幕出、每句配音和每张图都在），`tests/visual/loud.spec.ts`（没电视时每台手机都有、有电视时手机上什么都没有、动画少的手机）；CI
 - `site/scripts/eve_check.py`（零点：三个时区的手机和一块电视一起数，大厅里和游戏里各一遍；房间服务器要加 `--var DEV_ANY_DAY:1`）
 - `site/scripts/cast_check.py`（大厅里投屏：客人只能选自己的手机、主人能选别人的、回来玩、游戏里显示大屏画面）
 - `site/scripts/dance_table_check.py`（一起跳从桌上进去再回来；要本地跑 games/party-server，见 HANDOFF.md）
@@ -173,6 +176,10 @@
 
 ## 记录
 
+- 2026-12-26 Steve 12-25：「玩家在可以发弹幕的游戏里面应该能发更多不同的弹幕，特效，也可以自定义文字，也设计一系列有趣的带声音有趣搞怪的弹幕，用minimax去录音。玩家也可以更改自己的角色的心情，比如可以暴怒整个玩家会暴怒变红冒气 … 还可以放DJ 打碟里面的所有音效。注意在玩游戏有连接电视的情况下，这些音效弹幕都只会出现在电视大屏幕」。做成一张纸「闹一闹」，每个联机游戏的喊话条最右边一个喇叭、大厅「喊一声」上面、桌子菜单里都能开；开着可以一直发。
+  - 决定：有电视（或当电视的手机）时，飞的字、配音、音效、四个喊话、冒出来的人都只在电视上，手机上不出也不响，纸上写一句「上电视了」；没有电视时每台手机都有。心情是人的样子，哪儿画人哪儿就有，五分钟自己消气。
+  - 决定：现成的话、配音按编号传，每台手机用自己的语言看和听；自己写的话过打碟同一份脏话表。一个人一秒一句，配音 2.6 秒一句，同一句配音 1.5 秒内桌上只响一次。主人在纸的最下面能全关掉（心情还能换）。打碟有自己的弹幕和音效，那里只换心情。
+  - 配音：24 句，中英各一份，MiniMax 的现成声音，`site/scripts/loud_voice.py` 照 `loud_voices.ts` 的角色表录、剪、调一样响，GitHub 上的 `loud-voices` 工作跑（一次约 0.1 美元），换句子只录改了的。
 - 2026-12-24 Steve：「如果不小心退出回到大厅后，应该会出来一个选项可以回到刚刚那个房间」。以前只有掉线、关页面才有那颗黄色按钮，自己点「回大厅」的没有。现在都有（`online/phone.ts` 的 `lastRoom(…, left)`；坐下来之前不再问「你在另一桌」的规矩没变）。点「回大厅」的座位留半分钟（`leave` 带 `hold`，`LEAVE_GRACE`）：半分钟内回来，座位、手里的词、主人都还是自己的，这局也不会因为这一下提前结束；过了半分钟才真的离开。上线后在线上又走了一遍，到此一游、藏在人群里、抓紧了、一起跳那几局还是没有这颗按钮：大家都在游戏自己的页面上，桌子这边一条线都没有，就当成散场了。现在这四个的定义里有 `out: true`，`/info` 带上 `out`（多久没动静），三小时以内都算还在（`online/goesOn.ts`），按钮写「大家在玩藏在人群里」。不是从桌子、是点链接直接进那四个游戏的，没有桌子可回：大厅看自己是从哪个地址打开的（`document.referrer`，`online/roomLeft.ts`），是它们的房间、那边的服务器说还在，就写「回到刚才那局」，一下回到原来的房间；只在刚出来的十分钟里，点 × 就不再出。
 - 2026-12-24 全站设计对话按 10 个人一桌把联机游戏过了一遍（`site/scripts/autopilot/`，`SIT=6`）：主人点开坐不下这么多人的游戏（尤克牌 4、抓紧了 6、藏在人群里 8、一本正经 9），卡片上会说「一次最多 4 个人玩，你们 10 个，轮着来」；小手机上卡片的字不再从按钮底下露出来；喊话的气泡装得下长名字。
 - 2026-12-22 夜 Steve 问「生日快乐的怎么弄」：从「喊一声」进「放烟花」，默认是「全桌」，「生日快乐」要先选人才出现，页面上没有一处说。现在一进去第一个就是它，点了再问是谁。教训：要先做别的一步才出现的东西，等于没有；先都摆出来，缺什么再问。

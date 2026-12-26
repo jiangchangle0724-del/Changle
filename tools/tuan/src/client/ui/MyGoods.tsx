@@ -71,8 +71,8 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
     <>
       {/* (nothing yet: every way to sell, as 今天 has them) */}
       {!looking && <SellWays shop={shop} first={none} />}
-      {/* 推上首页 (MyTop.tsx): once there's something to sell */}
-      {!looking && shop.status !== "pending" && can(shop.rights, "goods") && shop.offers.some((offer) => offerState(offer, now) === "open") && <TopWay slug={shop.slug} />}
+      {/* 推广商品 (MyTop.tsx): once there's something to sell; at an example shop, how it works */}
+      {(looking || (shop.status !== "pending" && can(shop.rights, "goods"))) && shop.offers.some((offer) => offerState(offer, now) === "open") && <TopWay slug={shop.slug} />}
       {bare > 0 && <Chore icon={<IconPhoto />} title={t("picWay", { n: bare })} line={t("picWayLine")} onClick={addPictures} busy={pictures.coming} />}
       {shelf && !none && (
         <section class="wb-part" aria-labelledby="wb-shelf">

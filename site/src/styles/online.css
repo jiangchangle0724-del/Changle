@@ -244,6 +244,36 @@
 .react-btn.react-drink {
   color: var(--gel-amber);
 }
+/* 闹一闹 */
+.react-btn.react-loud {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  min-width: 0;
+  padding: 0;
+}
+.react-loud .ui-art {
+  width: 44px;
+  height: 44px;
+  margin: -6px 0 -2px;
+}
+/* a small phone: the four share what is left beside it */
+@media (max-width: 380px) {
+  .react-dock {
+    gap: 6px;
+  }
+  .react-btn:not(.react-loud) {
+    flex: 0 1 66px;
+    min-width: 0;
+    padding: 0 var(--space-1);
+  }
+}
+@media (max-width: 340px) {
+  .react-btn:not(.react-loud) {
+    font-size: var(--text-sm);
+  }
+}
 
 /* ---------- penalty, online ---------- */
 .stamp-name-list {

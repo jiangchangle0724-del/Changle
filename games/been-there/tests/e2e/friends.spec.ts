@@ -170,33 +170,83 @@ test("邀请好友：点一下就开好房间、发出链接；好友点开就�
   for (const p of [host, ann, lee]) expect(p.errors).toEqual([]);
 });
 
-test("正玩着一局也能邀请好友：开一间新房，这局留着；没有分享菜单的浏览器就复制链接；房间散了，点一下自己开一局", async ({ browser }) => {
-  test.setTimeout(120_000);
+test("正玩着一局邀请好友：这一局搬进房间，停着等人；好友接手一队，房主点接着玩；回到自己那页是开局页", async ({ browser }) => {
+  test.setTimeout(240_000);
   const p = await newPhone(browser, "我", PHONE);
   await sends(p, "copy");
   await p.page.goto("/trip/demo");
   await expect(lobby(p)).toBeVisible({ timeout: 20_000 });
-  // (two on this phone: the second is a friend's seat in the room)
+  // (two on this phone: in the room, the second needs a phone of their own)
   await p.page.getByRole("button", { name: "加一个真人队" }).click();
   await p.page.getByRole("button", { name: "少一个电脑队" }).click();
   await start(p).click();
   await expect(p.page.locator(".game")).toBeVisible({ timeout: 20_000 });
+  let moves = 0;
+  await playUntil([p], async () => ++moves > 12, 60_000);
   await openMenu(p);
   await p.page.getByRole("button", { name: "邀请好友" }).click();
   const say = p.page.getByRole("dialog", { name: "邀请好友" });
-  await expect(say).toContainText("这局给你留着");
+  await expect(say).toContainText("钱和城市都不变");
+  await expect(say).toContainText("另外几队用自己的手机扫码进来");
   await fits(p, "正玩着，邀请好友");
+  const asked = p.page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/rooms"));
   await say.getByRole("button", { name: "开房间，发链接" }).click();
+  const { game } = (await asked).postDataJSON() as { game: { me: number; teams: { name: string }[]; s: { ps: { cash: number }[] } } };
   await p.page.waitForURL(/\/trip\/r\/\d{4}$/, { timeout: 20_000 });
-  await expect(p.page.locator(".teams li.bot")).toHaveCount(2, { timeout: 20_000 });
-  await expect(p.page.locator(".teams li.add b")).toHaveText(["等好友", "加电脑"]);
-  await p.page.getByRole("button", { name: "复制链接给好友" }).click();
+  const code = /\d{4}$/.exec(p.page.url())![0];
+  // There: the same table, and the game waits, with who's in and the link for the others.
+  const cash = (n: number) => `$${n.toLocaleString("en-US")}`;
+  const card = p.page.getByRole("dialog", { name: "等好友进来" });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(p.page.locator(".wallet-cash")).toContainText(cash(game.s.ps[game.me].cash));
+  for (const [i, { cash: has }] of game.s.ps.entries()) if (i !== game.me) await expect(p.page.locator(".rivals")).toContainText(cash(has));
+  await expect(card.locator("li small")).toHaveCount(4);
+  expect((await card.locator("li small").allInnerTexts()).sort()).toEqual(["你", "等好友", "电脑", "电脑"].sort());
+  const go = card.getByRole("button", { name: "接着玩" });
+  for (const size of [{ width: 320, height: 568 }, { width: 667, height: 331 }, { width: 390, height: 664 }]) {
+    await p.page.setViewportSize(size);
+    await expect(go, `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
+    await expect(card.locator("li b").first(), `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
+    await fits(p, `等好友进来 ${size.width}x${size.height}`);
+  }
+  await card.getByRole("button", { name: "复制链接给好友" }).click();
   await expect(p.page.locator(".toasts")).toContainText("链接复制好了");
   expect((await sent(p))[0]).toBe(`${p.page.url()}?from=friend`);
-  // Back on the game's own page (closed by mistake, say): the game left there, and the way back to the room.
-  const code = /\d{4}$/.exec(p.page.url())![0];
+  // A friend takes over a team: the other one of that phone comes first, then the computer's; the host's isn't there.
+  const lee = await newPhone(browser, "小李", PHONE);
+  await lee.page.goto((await sent(p))[0]);
+  const sheet = lee.page.locator(".join-in");
+  await expect(sheet.locator("li b").first()).toHaveText("第 2 队", { timeout: 20_000 });
+  await expect(sheet.locator("li")).toHaveCount(3);
+  await sheet.locator("input").fill("小李");
+  await sheet.locator("li button").nth(1).click();
+  await expect(lee.page.getByRole("dialog", { name: "等好友进来" })).toContainText("等房主接着玩…");
+  await fits(lee, "接手了，等房主");
+  await expect(card.locator("li:not(.bot):not(.mine)", { hasText: "小李" })).toContainText("到了");
+  // Put away to look at the table, and back; then on with it, for everyone.
+  await card.getByRole("button", { name: "关上" }).click();
+  await expect(card).toHaveCount(0);
+  await p.page.locator(".status").getByRole("button", { name: "等好友进来" }).click();
+  await go.click();
+  for (const x of [p, lee]) await expect(x.page.locator(".gather")).toHaveCount(0, { timeout: 10_000 });
+  let threw = false;
+  await playUntil(
+    [p, lee],
+    async () => {
+      threw ||= (await lee.page.locator('.decide[data-kind="roll"]:not(.waiting)').count()) > 0;
+      return threw && (await lee.page.locator(".wallet").count()) > 0;
+    },
+    120_000,
+  );
+  // Back on the game's own page: the start page as it was set, and the way to the room; that game is there now.
   await p.page.goto("/trip/demo");
-  await expect(p.page.locator(".lobby-kept")).toHaveText([`房间 ${code} 还开着好友点开链接，就到这里回去`, /上次没玩完.*接着玩/], { timeout: 20_000 });
+  await expect(p.page.locator(".lobby-kept")).toHaveText([`房间 ${code} 还开着你们那局还在玩回去`], { timeout: 20_000 });
+  await expect(p.page.locator(".stepper b")).toHaveText(["2", "2"]);
+  // Another one begun here meanwhile waits beside it.
+  await start(p).click();
+  await expect(p.page.locator(".game")).toBeVisible({ timeout: 20_000 });
+  await p.page.goto("/trip/demo");
+  await expect(p.page.locator(".lobby-kept")).toHaveText([`房间 ${code} 还开着你们那局还在玩回去`, /上次没玩完.*接着玩/], { timeout: 20_000 });
   for (const size of [{ width: 390, height: 664 }, { width: 667, height: 331 }]) {
     await p.page.setViewportSize(size);
     await expect(p.page.getByRole("button", { name: "开新的一局" }), `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
@@ -205,7 +255,34 @@ test("正玩着一局也能邀请好友：开一间新房，这局留着；没�
   await p.page.setViewportSize({ width: 390, height: 664 });
   await p.page.locator(".lobby-kept.room").click();
   await p.page.waitForURL(new RegExp(`/trip/r/${code}$`), { timeout: 20_000 });
-  await expect(start(p), "still its host").toBeVisible({ timeout: 20_000 });
+  await expect(p.page.locator(".wallet"), "back on their own team").toBeVisible({ timeout: 20_000 });
+  for (const x of [p, lee]) expect(x.errors).toEqual([]);
+});
+
+test("房间没开成，这一局在原处接着玩；老链接点开是一句话和自己开一局", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const p = await newPhone(browser, "我", PHONE);
+  await p.ctx.addInitScript("window.__demoTest = { speed: 0.3 };");
+  await p.page.goto("/trip/demo");
+  await expect(lobby(p)).toBeVisible({ timeout: 20_000 });
+  await start(p).click();
+  await expect(p.page.locator(".game")).toBeVisible({ timeout: 20_000 });
+  // (a server from before games could move: a room, but not with this one in it; then no answer at all)
+  await p.page.route("**/api/rooms", (r) => r.fulfill({ json: { code: "9998" } }), { times: 1 });
+  await openMenu(p);
+  await p.page.getByRole("button", { name: "邀请好友" }).click();
+  const send = p.page.getByRole("button", { name: "开房间，发链接" });
+  await send.click();
+  await expect(p.page.locator(".toasts")).toContainText("房间没开成");
+  await p.page.route("**/api/rooms", (r) => r.abort(), { times: 1 });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(p.page.locator(".toasts p")).toHaveCount(2);
+  await p.page.keyboard.press("Escape");
+  await p.page.keyboard.press("Escape");
+  let moves = 0;
+  await playUntil([p], async () => ++moves > 8, 60_000);
+  expect(p.page.url()).toMatch(/\/trip\/demo$/);
   // An old link: nothing there any more, but a game a tap away.
   await p.page.goto("/trip/r/9999");
   await expect(p.page.locator(".center-msg")).toContainText("这个房间不在了", { timeout: 20_000 });

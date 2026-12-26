@@ -27,6 +27,8 @@ export const IconPhone = ({ size = 16 }: { size?: number }) => svg(size, <path d
 export const IconDots = () => svg(22, <path d="M5.500 12h.01M12 12h.01M18.500 12h.01" />, 3.6);
 /** the morning: the sun of 今天's place, in lines */
 export const IconSun = ({ size = 22 }: { size?: number }) => svg(size, <path d="M12 7.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400zM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400" />, 2.2);
+/** a quarter turn */
+export const IconTurn = () => svg(18, <path d="M19 12.500a7 7 0 1 1-2.300-5.200L19.500 10M19.500 5v5h-5" />, 2.2);
 /** dressing a shop: a painter's palette */
 export const IconPalette = () =>
   svg(

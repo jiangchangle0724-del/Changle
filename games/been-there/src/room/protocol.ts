@@ -1,5 +1,5 @@
 // What phones, the big screen and the server say to each other.
-import type { Action, CashChoice, GameEvent, GameState, ManageKind, Mode, Offer, StyleId, Text, WorldId } from "../engine";
+import type { Action, CashChoice, GameEvent, GameState, ManageKind, Mode, Offer, Pending, Player, StyleId, Text, WorldId } from "../engine";
 
 export type Lang = "zh" | "en";
 export type Role = "player" | "screen";
@@ -155,12 +155,41 @@ export interface Setup {
   computers: { style: StyleId; color: number }[];
 }
 
+/**
+ * A one-phone game that's on, moved into a room of friends (邀请好友 in the middle of it): what its page sends,
+ * and all the server needs to go on with it (room/carry.ts). The rules it's played by come with it as a Setup.
+ */
+export interface Carry {
+  /** By seat. */
+  teams: { name: string; bot: StyleId | null; color: number }[];
+  /** The seat of whoever opens the room, or null: their team went broke, and they were only watching. */
+  me: number | null;
+  /** The table as it stands. Not in it, since the room has its own: the rules' numbers, the dice to come, the teams' ids. */
+  s: Pick<GameState, "deeds" | "turn" | "dir" | "decks" | "fx" | "news" | "newsSeen" | "world" | "worldSeen" | "struck" | "turns" | "stack" | "dice"> & {
+    ps: Omit<Player, "name">[];
+    pending: Pending | null;
+    /** From its statistics, what a screen still shows: landings by space, rent by owner. */
+    landings: number[];
+    rents: number[];
+  };
+  /** What's left on its clock (ms; null: a game to the target), and whether that ran out: the last round. */
+  left: number | null;
+  timeUp: boolean;
+  /** How long it's been on (ms), how soon its next world event is due (ms; null: none), and how many have come. */
+  since: number;
+  worldIn: number | null;
+  worlds: number;
+  /** The waiting teams' questions it has asked (ids), and what each seat has done (the finale's report card). */
+  asked: string[];
+  tally: Tally[] | null;
+}
+
 export type ClientMsg =
   | { t: "name"; name: string }
   | { t: "lang"; lang: Lang }
   /** `color`: the traveler it would like (a computer team that has it takes another). */
   | { t: "team"; op: "create"; color?: number }
-  /** The game is on already: somebody without a team plays on for a computer one. */
+  /** The game is on already: somebody without a team plays on for a computer one, or one nobody's on. */
   | { t: "team"; op: "take"; team: string }
   | { t: "team"; op: "join"; team: string }
   | { t: "team"; op: "leave" }
@@ -213,7 +242,7 @@ export type ServerMsg =
 export type FeedItem = { id: number; at: number } & (
   | { t: "game"; e: import("../engine").GameEvent }
   | { t: "joined" | "left"; name: string }
-  /** Somebody who came in during the game plays on for what was a computer team. */
+  /** Somebody who came in during the game plays on for what was a computer team, or one nobody was on. */
   | { t: "took"; seat: number }
   | { t: "autoplay"; seat: number; on: boolean; why?: "away" | "chosen" }
   | { t: "timeup" }
@@ -248,6 +277,8 @@ export interface TeamView {
   seat: number | null;
   /** Computer is playing for this human team right now (all phones away or autoplay on). */
   covered: boolean;
+  /** Kept for whoever moved the game here, until they're in. */
+  held: boolean;
 }
 
 export interface TradeView {
@@ -353,6 +384,8 @@ export interface GameView {
   timeUp: boolean;
   /** The host paused the game. */
   paused: boolean;
+  /** …or it has just been moved here, or read back from a save, and stands still until the host says go on: people are taking their places. */
+  gather: boolean;
   /** When the game stopped (a pause, or a party forfeit holding it), or null: countdowns stand still from here. */
   frozenAt: number | null;
   /** The party forfeit holding the game until its team has done it (or the host skips it). */
