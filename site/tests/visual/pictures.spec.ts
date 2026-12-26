@@ -10,8 +10,9 @@ async function recap(page: Page) {
   await page.addInitScript(roster => {
     localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', players: roster, sound: false }));
     const table = roster.map(p => p.id + ':' + p.name).join('|');
-    const data = { heat: 1, phase: 'spin', kind: 'truth', prompt: null, chosen: null };
-    localStorage.setItem('changle.game.truth', JSON.stringify({ v: 1, at: Date.now(), table, dots: { [roster[0].name]: 2 }, data }));
+    // (this game counts its penalties itself)
+    const data = { heat: 1, phase: 'spin', kind: 'truth', prompt: null, chosen: null, tally: { [roster[0].id]: { p: 2 } } };
+    localStorage.setItem('changle.game.truth', JSON.stringify({ v: 1, at: Date.now(), table, data }));
     // (an app's own browser has no share sheet; neither has a headless one everywhere)
     Object.defineProperty(navigator, 'share', { value: undefined });
     Object.defineProperty(navigator, 'canShare', { value: undefined });

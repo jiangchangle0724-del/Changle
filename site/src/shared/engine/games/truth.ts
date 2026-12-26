@@ -283,7 +283,7 @@ export const truth: GameDef<S> = {
       case "end": {
         // 结算: how it went, on every phone and the big screen at once. The game is kept: 接着玩 goes on with it
         if (!host || s.phase === "end") return;
-        backToSpin(s, s.spinner);
+        backToSpin(s, s.chosen ?? s.spinner);
         s.phase = "end";
         s.endAt = api.now;
         return;

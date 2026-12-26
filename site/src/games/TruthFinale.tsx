@@ -92,7 +92,7 @@ export function TruthFinale({
   const dolls = useRef<(HTMLElement | null)[]>([]);
   const rings = useRef<(HTMLCanvasElement | null)[][]>([[], []]);
   /** where the words go: under whoever is up there, and how large they are (set with the stage) */
-  const [place, setPlace] = useState<{ low: number; wide: boolean; size: number } | null>(null);
+  const [place, setPlace] = useState<{ low: number; crowd: number; wide: boolean; size: number } | null>(null);
   const hears = useRef(sound);
   hears.current = sound;
 
@@ -107,6 +107,18 @@ export function TruthFinale({
     [script],
   );
   useBackCloses(!tv && !isBoard, () => go(true));
+  // (without a finger: a key goes on, Esc to the board)
+  useEffect(() => {
+    if (tv || isBoard) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") go(true);
+      else if ((e.key === "Enter" || e.key === " " || e.key === "ArrowRight") && !(e.target as HTMLElement | null)?.closest?.("button, a, input")) go();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [tv, isBoard, go]);
 
   useEffect(() => {
     if (reduced()) return;
@@ -149,7 +161,12 @@ export function TruthFinale({
       if (!w || !h) return;
       // (in the end the pool lies over the page's own buttons)
       const dock = tv ? null : document.querySelector(".td-dock")?.getBoundingClientRect();
-      film = new TruthFilm(winners, people.length, w, h, colors, lying, dock ? Math.max(0.07, Math.min(0.3, (here.bottom - dock.top + 10) / h)) : 0.07, few);
+      const low = dock ? Math.max(0.07, Math.min(0.3, (box.getBoundingClientRect().bottom - dock.top + 10) / h)) : 0.07;
+      // (what the words take, as truthFinale.css has them: an English title may need two lines)
+      const side = Math.min(w, h);
+      const above = parseFloat(getComputedStyle(box).paddingTop) + h * 0.09 + side * (zh ? 0.34 : 0.385) + 6;
+      const below = Math.max(20, Math.min(60, side * 0.066)) * 1.25 + Math.max(16, Math.min(40, side * 0.046)) * 1.35 + 14;
+      film = new TruthFilm(winners, people.length, w, h, colors, lying, { low, above, below }, few);
       const real = (window.devicePixelRatio || 1) * zoom;
       const s = Math.min(real, 2, Math.sqrt(1_400_000 / (w * h))) * sharp;
       for (const c of [bc, fc]) {
@@ -160,7 +177,7 @@ export function TruthFinale({
       }
       base = film.stage.high.size;
       box.style.setProperty("--doll", `${base}px`);
-      setPlace({ low: film.stage.high.y + base * 0.58, wide: film.stage.wide, size: Math.min(w, h) });
+      setPlace({ low: film.stage.high.y + base * 0.58, crowd: film.stage.crowd, wide: film.stage.wide, size: side });
     };
     lay();
     const sizes = new ResizeObserver(() => {
@@ -286,7 +303,7 @@ export function TruthFinale({
   const late = useRef<{ beat: Beat; ms: number } | null>(null);
   if (late.current?.beat !== beat) late.current = { beat, ms: Math.max(0, moment() - (n >= 0 ? script.pool + n * script.each : beat === "pour" ? script.pop : 0)) };
   const words = (
-    <div className="tf-words" data-wide={place?.wide || undefined} style={{ "--low": `${place?.low ?? 0}px`, "--side": `${place?.size ?? 390}px`, "--late": `${-Math.round(late.current.ms)}ms` } as CSSProperties} aria-live="polite">
+    <div className="tf-words" data-wide={place?.wide || undefined} style={{ "--low": `${place?.low ?? 0}px`, "--crowd": `${place?.crowd ?? 0}px`, "--side": `${place ? (place.wide ? Math.min(place.size, place.crowd * 1.9) : place.size) : 390}px`, "--late": `${-Math.round(late.current.ms)}ms` } as CSSProperties} aria-live="polite">
       {beat === "shake" && (
         <p key="open" className="tf-open">
           {zh ? "开瓶，算账！" : "Let's settle up!"}
@@ -418,19 +435,21 @@ function Roll({ to, ms, className }: { to: number; ms: number; className?: strin
   return <strong className={`tabular ${className ?? ""}`}>{n}</strong>;
 }
 
-/** 结算: everyone, by how often the bottle picked them, with their title and their numbers. */
+/** 结算: everyone, by how often the bottle picked them, with their numbers and their title. */
 function Board({ people, scores, sum, lang, dry, tv, still }: { people: Guest[]; scores: Score[]; sum: ReturnType<typeof totals>; lang: Lang; dry: boolean; tv: boolean; still: boolean }) {
   const zh = lang === "zh";
   const rows = board(scores);
+  const Paid = dry ? GlassWater : Wine;
+  // (on a narrow phone the last ones give way: truthFinale.css)
   const facts = [
     [BottleWine, sum.spins, zh ? "次" : sum.spins === 1 ? "spin" : "spins"],
     [MessageCircleQuestionMark, sum.t, zh ? "真心话" : sum.t === 1 ? "truth" : "truths"],
     [Zap, sum.d, zh ? "大冒险" : sum.d === 1 ? "dare" : "dares"],
+    [Paid, sum.p, zh ? "认罚" : sum.p === 1 ? "penalty" : "penalties"],
     ...(sum.s ? [[Ear, sum.s, zh ? "悄悄话" : sum.s === 1 ? "whisper" : "whispers"]] : []),
-    [dry ? GlassWater : Wine, sum.p, zh ? "认罚" : sum.p === 1 ? "penalty" : "penalties"],
   ] as [LucideIcon, number, string][];
   return (
-    <section className="tf-board" data-tv={tv || undefined} data-many={rows.length > 8 || undefined} data-still={still || undefined} aria-label={zh ? "结算" : "Final tally"}>
+    <section className="tf-board" data-tv={tv || undefined} data-size={rows.length > 9 ? "s" : rows.length > 6 ? "m" : "l"} data-still={still || undefined} aria-label={zh ? "结算" : "Final tally"}>
       <header className="tf-head">
         <h2>{zh ? "结算" : "Final tally"}</h2>
         <ul className="tf-sum">
@@ -450,7 +469,7 @@ function Board({ people, scores, sum, lang, dry, tv, still }: { people: Guest[];
             ["picked", BottleWine, r.picked, zh ? "抽中" : "picked"],
             ["t", MessageCircleQuestionMark, r.t, zh ? "真心话" : "truths"],
             ["d", Zap, r.d, zh ? "大冒险" : "dares"],
-            ["p", dry ? GlassWater : Wine, r.p, zh ? "认罚" : "penalties"],
+            ["p", Paid, r.p, zh ? "认罚" : "penalties"],
           ];
           return (
             <li key={r.id} style={{ "--i": i, "--dp": p.color } as CSSProperties} data-won={r.won || undefined} data-me={p.me || undefined}>
@@ -458,11 +477,6 @@ function Board({ people, scores, sum, lang, dry, tv, still }: { people: Guest[];
                 {p.face}
               </span>
               <span className="tf-name">{p.name}</span>
-              <span className="tf-pills">
-                {r.titles.slice(0, 2).map((t) => (
-                  <em key={t.zh}>{t[lang]}</em>
-                ))}
-              </span>
               <span className="tf-facts">
                 {facts.map(([key, Which, n, says]) => (
                   <span key={key} data-key={key} data-none={!n || undefined} role="img" aria-label={`${says} ${n}`}>
@@ -471,10 +485,16 @@ function Board({ people, scores, sum, lang, dry, tv, still }: { people: Guest[];
                   </span>
                 ))}
               </span>
+              <span className="tf-pills">
+                {r.titles.slice(0, 2).map((t) => (
+                  <em key={t.zh}>{t[lang]}</em>
+                ))}
+              </span>
             </li>
           );
         })}
       </ol>
+      {tv && <p className="tf-next">{zh ? "桌主在手机上选：接着玩，再来一局，或者换个游戏" : "The host's phone has what's next: keep playing, start again or change games"}</p>}
     </section>
   );
 }

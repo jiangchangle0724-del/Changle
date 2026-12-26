@@ -348,7 +348,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   useSpinSound(table.rotation);
   // while it crawls toward its last seat, a heartbeat; the soundtrack sits back while it spins
   const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(heat));
-  useTruthBed(music && sound, heat, phase === "spin" && spinMood !== "still");
+  useTruthBed(music && sound, heat, (phase === "spin" && spinMood !== "still") || (over && !board));
   const canSpin = phase === "spin" && !arranging && !over && !table.spinning && players.length > 1;
   useEffect(() => {
     if (!wantSeats || phase !== "spin" || table.spinning) return;
@@ -738,7 +738,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     >
       <TruthRoom heat={heat} mood={roomMood} flash={pop} />
       <div ref={whole} onClickCapture={guard} className="td" data-phase={phase} data-up={showing ? "" : undefined} data-heat={heat}>
-        {!family && !board && <HeatBar heat={heat} away={phase !== "spin" || table.spinning} onPick={pickHeat} />}
+        {!family && !board && <HeatBar heat={heat} away={phase !== "spin" || over || table.spinning} onPick={pickHeat} />}
         {!board && (
           <div ref={stage} className="td-stage" inert={phase !== "spin" || over || undefined}>
             <TruthTable
@@ -791,7 +791,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           </p>
         ) : board ? null : (
           <TruthSetup
-            away={phase !== "spin" || table.spinning}
+            away={phase !== "spin" || over || table.spinning}
             says={[family && heatName(1, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
           >
             <div className="set-list">

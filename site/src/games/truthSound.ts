@@ -220,7 +220,7 @@ export const truthSfx = /* @__PURE__ */ quietly({
     if (!b) return;
     for (let i = 0; i < 7 + k * 2; i++) strike(b, 1500 + ((i * 97) % 420), [1, 2.4, 4.3], [1, 0.4, 0.2], [0.05, 0.04, 0.03], { at: i * 0.031, peak: 0.05 + k * 0.03, wet: 0.12 });
     burst(b, { dur: 0.24 + k * 0.05, attack: 0.1, type: "highpass", f: 3200 + k * 900, q: 0.7, peak: 0.028 + k * 0.022, wet: 0.2 });
-    kick(b, { peak: 0.26 + k * 0.14, tone: 0.7 });
+    kick(b, { peak: 0.18 + k * 0.1, tone: 0.7 });
   },
 
   /** The cork goes, and everything after it. */

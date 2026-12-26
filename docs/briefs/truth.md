@@ -16,8 +16,11 @@
 - 三处共用（2026-12-21 大升级以后）：
   - 桌子：`site/src/games/TruthTable.tsx`（一圈骰子团子、瓶塞、换座位、首页那盘菜长成桌子的开场），瓶子和桌面用显卡画 `site/src/games/truthGlass.ts`（桌面就是首页的转桌 `table.webp` 加 `inlay.svg`；三个小程序：桌面、瓶子、合起来；慢的手机自动画粗一点，画不动就换 `TruthBottle.tsx`：同一张桌子和瓶子的图片）
   - 团子：`site/src/games/TruthDumpling.tsx`。身体是图片（`public/art/v1/truth/颜色-姿势.webp`，`site/scripts/art/truth.py` 画的：15 个人的颜色加白色 `m`，三个姿势 rest / wow / up，没有脸），脸是网页画在上面的七种表情，`data-face` 一换，姿势和脸一起换，眼睛和嘴跟着瓶口转。图还没到的时候是一个画出来的平面团子。戴什么用 `wear`（大厅和「谁来了」的帽子，图是 `art/v1/guest/hat-*`，桌主有皇冠；帽子多高写在 `RISE`，名字和桌子会让开）
-  - 按钮上面那一行（这局怎么玩）：`site/src/games/TruthSetup.tsx`（单机、联机都用全站的样子：一行字加一个弹层；尺度、加题、这桌的人都在里面）
+  - 按钮上面那一行（这局怎么玩）：`site/src/games/TruthSetup.tsx`（单机、联机都用全站的样子：一行字加一个弹层；加题、这桌的人都在里面）
   - 牌：`site/src/games/TruthCard.tsx`（两张大牌、翻开的题卡、左右滑、倒计时、题目字号），谁上场和火花 `site/src/games/TruthReveal.tsx`，悄悄话按住看题、点名、硬币 `site/src/games/TruthWhisper.tsx`
+  - 选尺度的三个大按钮在最上面（2026-12-25，`TruthSetup.tsx` 的 `HeatBar`；联机只有桌主能按，别人看到写着什么）
+  - 每个人被抽中几次：座位上的金色小牌（`TruthTable.tsx` 的 `times`，2026-12-25）。联机的次数是瓶子一转出去服务器就加的，座位上等瓶塞落到头上才加一（`truthSeat.tsx` 的 `timesOf`），不然会提前说出答案
+  - 结算（2026-12-25）：`site/src/games/TruthFinale.tsx` 和 `truthFinale.css`（人、字、记分板），动画 `site/src/games/truthFilm.ts`（全部由「结束了多久」一个数算出来，所以每块屏放到同一刻，慢的手机只丢画面不丢情节，也能随便跳），谁得什么称号 `site/src/games/truthScores.ts`（这局小结用的也是它）；「结束」和结算下面的两个按钮在 `TruthSetup.tsx`（`EndButton`、`EndChoice`）。规则那边多了一个阶段 `end`（`endAt` 是哪一刻结束的）和三个动作 `end`、`back`、`again`
   - 弹层：加题 `site/src/games/TruthOwn.tsx`（AI 出题那一半在 `TruthAiSheet.tsx`），这桌的人 `site/src/games/TruthPeople.tsx`（单机：加人、先走了、改名、底线、换座位），我的底线 `site/src/games/TruthLimits.tsx`（联机），玩法 `site/src/games/TruthRules.tsx`，这局小结 `site/src/games/TruthRecap.tsx`
   - 存图（2026-12-22）：`site/src/games/TruthShot.tsx`（卡片上的「存图」、桌上那张刚打完的牌、弹层），画图的 `site/src/games/truthPicture.ts`（点了才下载，全在手机上画，1080×1440）。桌子和瓶子是一张 3D 图 `public/art/v1/truth/shot-{truth,dare}.webp`（`site/scripts/art/truth_shot.py`，卡片的位置写在 `PLACE`，和 `truthPicture.ts` 的 `CARD` 要一样），喝酒的团子是 `颜色-sip.webp`（`truth.py`）
   - 房间的光和心跳 `site/src/games/TruthRoom.tsx`，音效 `site/src/games/truthSound.ts`，单机背景音乐 `site/src/games/truthMusic.ts`（开着音乐才下载）
@@ -37,9 +40,10 @@
 ## 测试
 
 - `site/tests/engine.test.ts` 里名字以 `truth` 开头的测试（计数、听天由命、换一张、自己出题）
-- `site/tests/truth.test.ts`（公平规则、换行、座位和颜色、手机上存的题和抽过的题；CI 里也跑）
+- `site/tests/truth.test.ts`（公平规则、换行、座位和颜色、手机上存的题和抽过的题、谁得什么称号；结算动画在六种屏幕、2 到 15 个人时一格一格看，没有人跳、出屏、挡住别人；CI 里也跑）
 - `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分六段（single、seats、online、screens、small、cards）：手指方向、滑牌、悄悄话、换座位（2 到 15 人，每张脸从中间都抓得住）、转到一半有人来有人走、联机三部手机加大屏、七种屏幕、英文、589 张题（连应景的）在三种大小里都不断词，截图放 `/tmp/truth-shots`。改了 `src/data/` 里的题要先重开 Vite 再跑
 - `truth_check.py stuck`：被指到的人一定点得到（2026-12-25）。联机桌上让那部手机声音出错、没有声音、画面丢一格、时钟往回拨、线断了还不知道、断网时点一下，两张牌都要出来、点了要算数；再把一部手机弄没声息，看桌主能不能替 TA 点
+- `truth_check.py ending`：座位上的次数（瓶塞落下才加），桌主结束，动画自己走完或者点着走，记分板和座位上的数一样；接着玩、再来一局；联机三部手机加大屏同时放，中途刷新的手机回来还在里面
 - `truth_check.py feasts`：圣诞、跨年、过年各玩一遍（`?now=` 假装是那天，中文 390 宽、英文 320 宽）：第一张是应景的，往后三张一张，只有它们挂灯；特辣只有火星；平常的日子什么都没有。单机的其他几段都假装是 11 月的一天；联机那几段用房间服务器的真日期，过节那几天跑就会抽到应景题
 - 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
 - 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
@@ -124,10 +128,18 @@
 - 2026-12-25 Steve：「在玩家抽到卡片之后电视上没有显示真心话和大冒险的内容」。以前故意扣着（想让被指到的人自己念），现在一翻开就上大屏，中英文都有。悄悄话还是保密：硬币是正面才上屏。
 - 2026-12-25 Steve：「你的英文翻译的很不准确，听起来很难懂」。英文题的写法（也写在 `data/truthDare.ts` 开头）：中文说什么就说什么，不多不少；用最常见的词、短句子，一句一件事，不用俗语；同一件事永远用同一个说法（take the penalty、on your left、across from you、next to you）。按钮和说明也这样。加题照着写。
 - 2026-12-25 被指到的人的手机没反应，桌主不只能跳过：8 秒没点，桌主那边两张牌就能点，写着「X 的手机没反应？你替 TA 点一张」。
+- 2026-12-25 晚 Steve：「选模式的要更明显一点，也许可以放到上面」。尺度从按钮上面那一行挪到桌子上面，三个大按钮，一团火、两团火、三团火，按一下整个房间换颜色。换尺度不再重新洗牌，换回来接着抽。
+- 2026-12-25 晚 Steve：「特辣尺度还差一点，在保留现在所有题库的同时……400个更凶猛一点，底线再拉低一点因为大家都喜欢刺激」。加了真心话 163、大冒险 167、悄悄话 70，原来的一张没动。现在的线（全文在 `data/truthDare.ts` 开头）：可以直接问床上的事，可以亲嘴、咬、舔、坐大腿、脱一件或者脱一半；还是不碰的：私处、脱到里面、拍照和发照片、给不在场的人打电话发消息、发朋友圈、问年龄和第一次、逼人喝酒、说不在场的人的名字、笑人长相身材性向出身、会受伤的。「谁说不谁不罚，只罚抽到题的人」不变。
+- 2026-12-25 晚 Steve：「转盘上面能实时显示这个玩家被抽中了几次，并且主人这边会有一个结束按钮。点完之后，会进入结算界面进行一个总结，帮我也是一个精致惊艳的动画」。
+  - 每个座位一块金色小牌，写着被抽中几次；红点还是认罚几次。人太多、桌子太小的时候只留数字。
+  - 「结束」在按钮上面那一行的最右边，瓶子转过一次才出来；联机只有桌主有。按错了不要紧：结算下面有「接着玩」，什么都没丢。
+  - 动画：桌上那只瓶子站起来晃三下，砰地开了，酒灌满整块屏幕再退下去，大家套着游泳圈漂在里面，追光一个一个找出得称号的人（最老实、胆子最大、全场焦点、认罚最多，最后是瓶子最爱），跳出来转一圈；酒再涨一次，退下去就是记分板。没得称号的人也有一句（瓶子没找到 TA、从不认罚、漏网之鱼……）。三个人以上并列的称号不演，只写在记分板上。
+  - 手机、电视同一刻放同一格；点一下跳到下一个，「跳过」直接到记分板，每部手机只跳自己的。减弱动态效果时没有动画，直接是记分板。
+  - 「再来一局」：次数、认罚、换题的机会清零，牌堆接着往下抽，尺度、座位、底线、大家加的题都留着。
 
 ## 还剩什么
 
-题库 2026-11-23 重写：真心话 69 温和 + 66 辣，大冒险 55 温和 + 49 辣，共 239 张（原来 40 + 40）。2026-12-02 加了特辣：真心话 31、大冒险 31、悄悄话 16，连悄悄话一共 385 张。2026-12-12 特辣又加了真心话 13、大冒险 11、悄悄话 7，特辣现在是真心话 44、大冒险 42、悄悄话 23，连悄悄话一共 416 张。新题都接在各自列表的最后，老房间存的题号不变。
+题库 2026-11-23 重写：真心话 69 温和 + 66 辣，大冒险 55 温和 + 49 辣，共 239 张（原来 40 + 40）。2026-12-02 加了特辣：真心话 31、大冒险 31、悄悄话 16，连悄悄话一共 385 张。2026-12-12 特辣又加了真心话 13、大冒险 11、悄悄话 7，特辣现在是真心话 44、大冒险 42、悄悄话 23，连悄悄话一共 416 张。新题都接在各自列表的最后，老房间存的题号不变。2026-12-25 特辣又加了 400 张（真心话 163、大冒险 167、悄悄话 70），现在一共 989 张：平常的 816 张，应景的 173 张。
 
 2026-11-04 查出的五个问题 2026-11-26 都修了（瓶子停在原处、碰一下不算转、长名字缩小再截、小屏倒计时、真心话写「答完了」、非主持人看到的是尺度标签）。
 
@@ -140,6 +152,8 @@
 
 ## 交给别的对话
 
+- 房间与联机、大屏（2026-12-25）：真心话大冒险现在有最后一屏了（`phase` 是 `end`），桌主的「换个游戏」会在那里出来（`online/table/menu.ts` 的 `isOver`）。
+- 每个对话（2026-12-25）：要做「每块屏同一刻放同一段动画」，可以照 `truthFilm.ts`：画面只由一个时间算出来，规则那边只记哪一刻开始（`endAt`），手机用 `useRoom().now()` 对表。
 - 每个对话（2026-12-25）：动画库（motion）整个页面只有一个循环，里面随便哪个回调报一次错，这一页的动画就全停了，不会自己好；手机丢掉它要的那一格也一样。用转盘（`useTurntable`）的页面现在有网兜着（`lib/frames.ts`）；自己在 `rotation.on("change")`、`useTransform`、`onUpdate` 里放东西的，用 `lib/safely.ts` 的 `safely` 包一下；`sfx` 的声音都包好了。等动画结束才往下走的地方，另外放一个到点就走的计时器。
 - 命运转盘（2026-12-25）：这里的英文整个重写了，你们发的温和题跟着变好；你们自己还写着 “Over to X”、“Pass. Penalty.”（`i18n.ts` 的 `pass` 现在只有转盘在用），Steve 嫌这种英文听不懂，可以照着改成 “Watch X”、“Take the penalty”。
 - 你画我猜（2026-12-24）：`tests/visual/guess-opening.spec.ts` 在检查的机器忙的时候等不够（main 上和 PR #2339、#2361 都挂过），这边只把等的时间放长了，别的没动。
@@ -166,6 +180,9 @@
 
 ## 最近的改动
 
+- 2026-12-25 Truth or Dare: how often the bottle picked everyone, on their seat; the host ends it with a finale on every screen
+- 2026-12-25 Truth or Dare: 400 more cards for 特辣, and the line a little lower (#2596)
+- 2026-12-25 Truth or Dare: how hot it is has three big keys on top of the table (#2587)
 - 2026-12-25 Truth or Dare: every card and button in plain, accurate English (#2562)
 - 2026-12-25 Truth or Dare online: whoever is picked can always pick, whatever their phone goes through; the big screen shows the card (#2558)
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
@@ -226,3 +243,4 @@
   - 电视上看得到题了（见「定过的事」）。
   - 英文整个重写：589 张对着中文一张一张看，大多数改了；按钮、说明、底线、硬币、大屏、存图、AI 出题、搜索页也改了，AI 出题的英文也照这个写法要（`worker/ai.ts`）。没有请母语的人看过。
   查过：engine、truth（加了「循环里有人报错、丢一格」）、table-line（加了「一下没人回」）、duration、tokens、rules、found；`truth_check.py` 十一段；`watch_test.py truth`；`keyboard_check.py`；十五个人一桌的大屏中英文；英文的每一屏在 390 和 320 宽上看过；两次上线以后都在 changle.ca 上用三部手机加大屏玩过一遍。真 iPhone 和十五部真手机没试过。
+- 2026-12-25 晚上 Steve 和朋友玩着发来两条（五件事），做完三件（见「定过的事」）：尺度挪到上面、400 张更狠的特辣、座位上的次数加结算。还有两件接着做：世界各国的玩法（标明是哪个国家的）、联机也记住抽过的题。

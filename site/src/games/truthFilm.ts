@@ -93,16 +93,22 @@ export type Stage = {
   slots: Slot[];
   /** where a leap ends, and how large they are there */
   high: Point & { size: number };
+  /** the top of everyone's heads in the pool: the words stay over it */
+  crowd: number;
   /** how high the pool stands while titles are given, from the foot, as a part of the height */
   pool: number;
   /** ...and in the end */
   low: number;
 };
 
-/** `low`: how high the pool lies in the end, from the foot (a phone's is over its buttons). */
-export function stageOf(n: number, w: number, h: number, low = 0.07): Stage {
+/** What the page round it needs: how high the pool lies in the end, from the foot (a phone's is over its buttons), and, on a
+    tall screen, where the title over the leap ends and how much the name under it takes, in px. */
+export type Needs = { low: number; above: number; below: number };
+
+export function stageOf(n: number, w: number, h: number, needs: Needs): Stage {
   const wide = w > h * 1.1;
-  const pool = wide ? 0.27 : 0.25;
+  // (a short phone: the pool gives way first)
+  const pool = wide ? 0.27 : clamp(0.25 - (0.3 * Math.max(0, 760 - h)) / h, 0.15, 0.25);
   // as many beside each other as stay large enough to know, in one row or two or three
   const least = Math.max(40, Math.min(w, h) * (wide ? 0.11 : 0.125));
   const room = w - least * 0.3;
@@ -119,8 +125,16 @@ export function stageOf(n: number, w: number, h: number, low = 0.07): Stage {
     const gap = Math.min(s * 1.36, (w - s * 0.24) / here);
     for (let i = 0; i < here; i++) slots.push({ x: w / 2 + (i - (here - 1) / 2) * gap, y: h * (1 - pool) - s * RING.water - row * size * 0.6, size: s, row });
   }
-  const across = Math.min(wide ? h * 0.42 : Math.min(w * 0.44, h * 0.25), 420);
-  return { w, h, wide, slots, high: { x: wide ? w * 0.69 : w / 2, y: wide ? h * 0.44 : h * 0.47, size: across }, pool, low };
+  // (their hats too, and the hop they give)
+  const crowd = h * (1 - pool) - size * (RING.water + 0.78 + (rows - 1) * 0.55);
+  if (wide) {
+    const across = Math.min(h * 0.42, crowd * 0.64);
+    return { w, h, wide, slots, crowd, high: { x: w * 0.72, y: crowd * 0.56, size: across }, pool, low: needs.low };
+  }
+  // (a crown takes a fifth more, over their head)
+  const free = crowd - needs.above - needs.below;
+  const across = Math.max(72, Math.min(w * 0.44, h * 0.25, 420, free / 1.2));
+  return { w, h, wide, slots, crowd, high: { x: w / 2, y: needs.above + Math.max(0, free - across * 1.2) * 0.45 + across * 0.7, size: across }, pool, low: needs.low };
 }
 
 /** Somebody at a moment: the middle of them, how large, how far turned. */
@@ -225,8 +239,7 @@ type Drop = { b: number; a: number; v: number; r: number; k: number };
 type Bubble = { x: number; r: number; v: number; o: number; s: number; near: boolean };
 type Bit = { b: number; side: number; a: number; v: number; w: number; h: number; c: number; r: number; f: number };
 
-/** bubbles in the whole screen's height when it's full; and with those a low pool has besides, or it would look flat */
-const FULL = 78;
+/** bubbles: a third of them always, the rest only in a low pool, which would look flat without */
 const MOST = 230;
 
 /** the bottle's picture (scripts/art/truth_bottle.py): its size, where the cork ends and the lip begins, and its label */
@@ -254,12 +267,12 @@ export class TruthFilm {
     h: number,
     colors: Colors,
     private readonly lying: Lying | null,
-    low?: number,
+    needs: Needs = { low: 0.07, above: h * 0.27, below: 70 },
     /** a phone that can't keep up draws fewer of everything small */
     private readonly few = false,
   ) {
     this.script = scriptOf(winners.length);
-    this.stage = stageOf(n, w, h, low);
+    this.stage = stageOf(n, w, h, needs);
     this.u = clamp(Math.min(w, h) / 390, 0.8, 2.3);
     this.c = { night: rgb(colors.night), moon: rgb(colors.moon), honey: rgb(colors.honey), gel: rgb(colors.gel), gel2: rgb(colors.gel2) };
     const roll = dice(20261225);
@@ -506,7 +519,7 @@ export class TruthFilm {
     c.save();
     c.translate(x, y);
     c.rotate((turn * Math.PI) / 180);
-    c.globalAlpha = 0.62 * smooth(full, full + 300, t) * (1 - smooth(last + 200, cover, t));
+    c.globalAlpha = 0.8 * smooth(full, full + 300, t) * (1 - smooth(last + 200, cover, t));
     const wideOf = (long * BOTTLE.w) / BOTTLE.h;
     const cut = (BOTTLE.cork / BOTTLE.h) * long;
     c.drawImage(pics.bottle, 0, BOTTLE.cork, BOTTLE.w, BOTTLE.h - BOTTLE.cork, -wideOf / 2, -long / 2 + cut, wideOf, long - cut);
@@ -946,7 +959,7 @@ export class TruthFilm {
     c.globalAlpha = 1;
   }
 
-  /** From both sides, when the board is there. */
+  /** Up out of both ends of the pool when the board is there, and down again over all of it. */
   private confetti(c: CanvasRenderingContext2D, d: number) {
     if (d < 0 || d > 4600) return;
     const { w, h } = this.stage;
@@ -955,10 +968,10 @@ export class TruthFilm {
     for (const q of this.bits) {
       const s = (d - q.b) / 1000;
       if (s < 0) continue;
-      const v = q.v * h * 0.95;
+      const v = q.v * h * 1.4;
       const drag = (1 - Math.exp(-s * 1.7)) / 1.7;
       const x = (q.side < 0 ? 0 : w) - q.side * Math.cos(q.a) * v * drag * Math.min(1, w / h + 0.25) + Math.sin(s * 2.2 + q.r) * 9 * this.u;
-      const y = h * 0.62 - Math.sin(q.a) * v * drag * 1.05 + 68 * this.u * s * s;
+      const y = h * 0.86 - Math.sin(q.a) * v * drag * 1.05 + 62 * this.u * s * s;
       if (y > h + 20 || y < -40) continue;
       c.save();
       c.translate(x, y);

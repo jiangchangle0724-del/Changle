@@ -909,7 +909,7 @@ export function TruthTable({
                 )}
                 {!!p.times && !moves?.on && (
                   // (a new number is a new badge: it lands with a bump)
-                  <span key={p.times} className="td-seat-times tabular" role="img" aria-label={lang === "zh" ? `被抽中 ${p.times} 次` : `picked ${p.times} ${p.times === 1 ? "time" : "times"}`}>
+                  <span key={`x${p.times}`} className="td-seat-times tabular" role="img" aria-label={lang === "zh" ? `被抽中 ${p.times} 次` : `picked ${p.times} ${p.times === 1 ? "time" : "times"}`}>
                     <BottleWine aria-hidden="true" />
                     {p.times}
                   </span>

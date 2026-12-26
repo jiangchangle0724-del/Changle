@@ -8,6 +8,8 @@
 .tf {
   position: fixed;
   inset: 0;
+  /* (nothing in it is in the flow: this only tells the film how tall the notch is) */
+  padding-top: env(safe-area-inset-top);
   overflow: hidden;
   contain: strict;
 }
@@ -208,16 +210,30 @@
   color: var(--gel-honey);
   font: 800 clamp(1rem, calc(var(--side) * 0.046), 2.5rem) / 1.35 var(--font-text);
 }
-/* a wide stage: the words on the left, the leap on the right */
+/* a wide stage: the words on the left, the leap on the right, both over everyone's heads (and no larger than there's room) */
+.tf-words[data-wide] .tf-won {
+  inset: 0 46% auto 4%;
+  height: var(--crowd);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--side) * 0.022);
+}
+.tf-words[data-wide] .tf-won > * {
+  position: static;
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+}
 .tf-words[data-wide] .tf-icon {
-  top: 22%;
-  left: 27%;
+  width: calc(var(--side) * 0.115);
 }
 .tf-words[data-wide] .tf-title {
-  inset: calc(22% + var(--side) * 0.175) 50% auto 4%;
+  font-size: calc(var(--side) * 0.13);
 }
-.tf-words[data-wide] .tf-who {
-  inset: calc(22% + var(--side) * 0.36) 50% auto 4%;
+:root:lang(en) .tf-words[data-wide] .tf-title {
+  font-size: calc(var(--side) * 0.09);
 }
 .tf-words[data-wide] .tf-spins {
   top: 26%;
@@ -266,13 +282,13 @@
   grid-area: 1 / 1 / 5 / 2;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-height: 0;
   padding: 0 var(--gutter);
 }
 .tf-head {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   justify-items: center;
 }
 .tf-head h2 {
@@ -280,17 +296,20 @@
   color: var(--moon);
   font: 900 var(--text-2xl) / 1.2 var(--font-display);
 }
+/* one line of it: whatever has no room there isn't said */
 .tf-sum {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  /* (five of them in one line on most phones) */
-  gap: var(--space-1) clamp(var(--space-2), 2.4vw, var(--space-4));
+  gap: var(--space-2) clamp(var(--space-2), 2.4vw, var(--space-4));
+  max-height: 1.5em;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   color: var(--haze);
   font-size: clamp(var(--text-xs), 3.35vw, var(--text-sm));
   font-weight: 700;
+  line-height: 1.5;
   list-style: none;
 }
 .tf-sum li {
@@ -323,20 +342,21 @@
 .tf-rows::-webkit-scrollbar {
   display: none;
 }
+/* their numbers under each other, as in a table; under them what it earned them */
 .tf-rows li {
   display: grid;
-  grid-template: "face name pills" auto "face facts facts" auto / auto minmax(0, 1fr) auto;
+  grid-template: "face name facts" auto "face pills pills" auto / auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  gap: 3px var(--space-3);
+  padding: 7px var(--space-3);
   border-radius: var(--r-panel);
-  background: color-mix(in oklab, var(--dusk) 82%, transparent);
+  background: color-mix(in oklab, var(--dusk) 86%, transparent);
   box-shadow: inset 0 0 0 1px var(--line-soft);
   animation: tf-row 460ms var(--ease-out) calc(var(--i) * 55ms + 260ms) both;
 }
 /* whoever earned something is in the light */
 .tf-rows li[data-won] {
-  background: linear-gradient(100deg, color-mix(in oklab, var(--gel-honey) 24%, var(--dusk)), color-mix(in oklab, var(--dusk) 88%, transparent) 62%);
+  background: linear-gradient(100deg, color-mix(in oklab, var(--gel-honey) 24%, var(--dusk)), color-mix(in oklab, var(--dusk) 90%, transparent) 62%);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gel-honey) 42%, transparent);
 }
 .tf-face {
@@ -361,10 +381,13 @@
 .tf-pills {
   grid-area: pills;
   display: flex;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-1);
+  max-height: calc(1.35 * var(--text-xs) + 4px);
+  overflow: hidden;
 }
 .tf-pills em {
-  padding: 3px var(--space-2);
+  padding: 2px var(--space-2);
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--moon) 12%, transparent);
   color: var(--haze);
@@ -380,20 +403,26 @@
 }
 .tf-facts {
   grid-area: facts;
-  display: flex;
-  gap: var(--space-4);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 2.55em;
   color: var(--moon);
   font-size: var(--text-sm);
 }
 .tf-facts > span {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  justify-content: flex-end;
+  gap: 3px;
 }
 .tf-facts svg {
-  width: var(--text-md);
-  height: var(--text-md);
+  width: 1.1em;
+  height: 1.1em;
   color: var(--haze);
+}
+.tf-facts b {
+  min-width: 0.65em;
+  text-align: end;
 }
 .tf-facts [data-key="picked"] svg {
   color: var(--gel-honey);
@@ -410,83 +439,170 @@
 .tf-facts [data-none] {
   opacity: 0.42;
 }
-/* on its side, or a big table on a wide phone: two beside each other */
-@media (min-width: 600px) {
+/* under it the pool, all the way down: the row of shouts lies in it, and what they wait for is written on it */
+.screen:has(.tf-board) .react-dock {
+  background: none;
+}
+.screen:has(.tf-board) .react-dock::before {
+  display: none;
+}
+.td:has(> .tf-board) .net-wait {
+  flex: none;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--night) 76%, transparent);
+  color: var(--moon);
+}
+/* a short phone: everybody a little closer */
+@media (max-height: 720px) {
+  .tf-board:not([data-tv]) .tf-rows {
+    gap: 6px;
+  }
+  .tf-board:not([data-tv]) .tf-rows li {
+    padding-block: 4px;
+    row-gap: 1px;
+  }
+  .tf-board:not([data-tv]) .tf-face {
+    width: 36px;
+    height: 36px;
+  }
+}
+/* a phone on its side: the list has the whole of one half, what it all comes to is in the other over the buttons */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .tf-board:not([data-tv]) {
+    display: contents;
+  }
+  .tf-board:not([data-tv]) .tf-head {
+    grid-area: 1 / 2 / 5 / 3;
+    align-content: center;
+  }
+  .tf-board:not([data-tv]) .tf-sum {
+    max-height: 3.4em;
+  }
+  .tf-board:not([data-tv]) .tf-rows {
+    grid-area: 1 / 1 / 6 / 2;
+    align-content: start;
+    padding-inline: var(--gutter);
+  }
+}
+/* a big table on a wide screen: two beside each other */
+@media (min-width: 700px) and (min-height: 521px) {
   .tf-board:not([data-tv]) .tf-rows {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-height: 430px) {
-  .tf-board:not([data-tv]) .tf-head {
-    grid-auto-flow: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-  }
-}
 
-/* ---------- on the big screen ---------- */
+/* ---------- on the big screen: a card each, as large as so many allow ---------- */
 .tf-board[data-tv] {
   position: absolute;
-  inset: 104px 60px 150px;
-  gap: 26px;
+  inset: 100px 60px 122px;
+  gap: 24px;
   padding: 0;
+  --face: 108px;
+  --name: 40px;
+  --fact: 27px;
+  --pill: 24px;
+}
+.tf-board[data-tv][data-size="m"] {
+  --face: 82px;
+  --name: 32px;
+  --fact: 26px;
+  --pill: 22px;
+}
+.tf-board[data-tv][data-size="s"] {
+  --face: 60px;
+  --name: 27px;
+  --fact: 23px;
+  --pill: 22px;
 }
 .tf-board[data-tv] .tf-head {
-  gap: 10px;
+  gap: 8px;
 }
 .tf-board[data-tv] .tf-head h2 {
   font-size: 64px;
 }
 .tf-board[data-tv] .tf-sum {
   gap: 34px;
+  max-height: none;
   font-size: 28px;
-}
-.tf-board[data-tv] .tf-sum svg {
-  width: 32px;
-  height: 32px;
 }
 .tf-board[data-tv] .tf-rows {
-  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
-  align-content: center;
   flex: 1;
-  gap: 16px 22px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: 20px 22px;
+  padding: 0;
   overflow: visible;
 }
+.tf-board[data-tv][data-size="s"] .tf-rows {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 16px;
+}
 .tf-board[data-tv] .tf-rows li {
-  gap: 6px 22px;
-  padding: 14px 24px;
-  border-radius: 26px;
+  grid-template: "face name" auto "face facts" auto "pills pills" auto / auto minmax(0, 1fr);
+  gap: 4px 20px;
+  padding: 20px 26px;
+  border-radius: 30px;
+}
+.tf-board[data-tv][data-size="m"] .tf-rows li {
+  padding: 13px 22px;
+}
+.tf-board[data-tv][data-size="s"] .tf-rows li {
+  gap: 1px 14px;
+  padding: 7px 16px;
+  border-radius: 24px;
 }
 .tf-board[data-tv] .tf-face {
-  width: 76px;
-  height: 76px;
-  margin-inline: 14px;
+  width: var(--face);
+  height: var(--face);
+  margin-inline: calc(var(--face) * 0.12);
 }
 .tf-board[data-tv] .tf-name {
-  font-size: 32px;
-}
-.tf-board[data-tv] .tf-pills em {
-  padding: 5px 16px;
-  font-size: 22px;
+  align-self: end;
+  font-size: var(--name);
+  line-height: 1.2;
 }
 .tf-board[data-tv] .tf-facts {
-  gap: 30px;
-  font-size: 28px;
+  align-self: start;
+  justify-content: start;
+  gap: 0.5em;
+  grid-auto-columns: auto;
+  font-size: var(--fact);
 }
-.tf-board[data-tv] .tf-facts svg {
-  width: 28px;
-  height: 28px;
+.tf-board[data-tv] .tf-facts > span {
+  gap: 0.2em;
 }
-.tf-board[data-tv][data-many] .tf-rows li {
-  padding: 9px 20px;
+.tf-board[data-tv] .tf-pills {
+  justify-content: center;
+  gap: 12px 8px;
+  max-height: calc(1.35 * var(--pill) + 8px);
+  margin-top: 8px;
 }
-.tf-board[data-tv][data-many] .tf-face {
-  width: 58px;
-  height: 58px;
+.tf-board[data-tv][data-size="s"] .tf-pills {
+  justify-content: flex-start;
+  margin-top: 2px;
 }
-.tf-board[data-tv][data-many] .tf-name {
-  font-size: 27px;
+.tf-board[data-tv] .tf-pills em {
+  padding: 4px 16px;
+  font-size: var(--pill);
+}
+.tf-board[data-tv][data-size="s"] .tf-pills em {
+  padding: 2px 12px;
+}
+/* what can happen now, on what's left of the pool */
+.tf-next {
+  position: absolute;
+  inset: auto auto -108px 50%;
+  margin: 0;
+  padding: 8px 30px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 72%, transparent);
+  color: var(--moon);
+  font: 700 25px / 1.4 var(--font-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
 /* ---------- moving ---------- */
