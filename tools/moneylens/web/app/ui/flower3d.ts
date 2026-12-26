@@ -55,12 +55,16 @@ void main(){mat3 f=tumbled();vec3 p=placed(petal(q,a,b,c,k.w),f);float h=.012,u=
  vec3 s=petal(vec2(u+h,v),a,b,c,k.w)-petal(vec2(max(u-h,0.),v),a,b,c,k.w),t=petal(vec2(u,v+h),a,b,c,k.w)-petal(vec2(u,v-h),a,b,c,k.w);
  N=mat3(M)*f*cross(s,t);vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;U=vec3(q,e.y);C=vec3(c.w,b.w,c.x);L=S*w;gl_Position=over(w,c.y*smoothstep(.25,.8,k.w)*d.w);}`;
 const PETAL_SHADE = `${HEAD}${IN}${PETAL}${LOOSE}void main(){gl_Position=S*M*vec4(placed(petal(q,a,b,c,k.w),tumbled()),1.);}`;
-/** What the light sees first is lit; soft at the edge, a little differently at every point. */
-const SHADE = (spread: string) => `uniform highp sampler2DShadow D;uniform vec3 E,Y;uniform float T;
-float lit(vec4 l,float off){vec3 s=l.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;s.z-=off*T;float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.283,n=0.;
- for(int i=0;i<16;i++){float d=sqrt((float(i)+.5)/16.)*${spread}*T,t=float(i)*2.399963+r;n+=texture(D,vec3(s.xy+d*vec2(cos(t),sin(t)),s.z));}return n/16.;}
+/**
+ * What the light sees first is lit; soft at the edge, a little differently at every point: `looks` looks round it, up to
+ * `spread` away. How far the light sees is kept as a colour and compared here. A phone can do both by itself, but not
+ * every one does (Apple's simulator finds everything in the dark).
+ */
+const SHADE = (spread: string, looks: number) => `uniform highp sampler2D D;uniform vec3 E,Y;uniform float T;
+float lit(vec4 l,float off){vec3 s=l.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;s.z-=off*T;float r=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,n=0.;
+ for(int i=0;i<${looks};i++){float d=sqrt((float(i)+.5)/${looks}.)*${spread}*T,t=float(i)*2.399963+r;n+=step(s.z,dot(textureLod(D,s.xy+d*vec2(cos(t),sin(t)),0.),vec4(1.,1./255.,1./65025.,0.)));}return n/${looks}.;}
 vec3 seen(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}`;
-const PETAL_FS = `${HEAD}in vec3 N,P,K,U;in vec4 L;in vec3 C;out vec4 o;${SHADE(".012")}
+const PETAL_FS = `${HEAD}in vec3 N,P,K,U;in vec4 L;in vec3 C;out vec4 o;${SHADE(".012", 20)}
 void main(){vec3 v=normalize(E-P),n=normalize(N);if(dot(n,v)<0.)n=-n;float u=U.x,e=abs(U.y),a=U.z,s=mix(lit(L,.0024),1.,a*.6);
  // deep at the heart, clear in the middle, paler at the lip and the edge
  vec3 c=K;c=mix(c*c*vec3(.92,.80,1.)+c*.18,c,max(a*.7,smoothstep(0.,.55,u)));c=mix(c,vec3(1.),smoothstep(.45,1.,u)*.20+smoothstep(.72,1.,e)*.10*u);
@@ -77,7 +81,7 @@ void main(){vec3 v=normalize(E-P),n=normalize(N);if(dot(n,v)<0.)n=-n;float u=U.x
 const BALL_VS = (dark: boolean) => `${HEAD}layout(location=0)in vec3 q;layout(location=1)in vec4 a;layout(location=2)in vec4 k;uniform mat4 M,V,S;out vec3 N,P,K;out vec4 L;out float H;${dark ? "" : OVER}
 void main(){vec3 n=normalize(k.w<0.?vec3(0.,-.3,1.):vec3(a.xy*2.,.32)),t=normalize(cross(n,vec3(.3,.9,.1))),b=cross(n,t);vec3 p=a.xyz+(t*q.x+b*q.y)*a.w+n*q.z*mix(1.25*a.w,.11,max(0.,k.w)),m=t*q.x+b*q.y+n*q.z;
  N=mat3(M)*m;vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;H=q.z;L=S*w;gl_Position=${dark ? "L" : "over(w,1.)"};}`;
-const BALL_FS = `${HEAD}in vec3 N,P,K;in vec4 L;in float H;out vec4 o;${SHADE(".006")}
+const BALL_FS = `${HEAD}in vec3 N,P,K;in vec4 L;in float H;out vec4 o;${SHADE(".006", 12)}
 void main(){vec3 n=normalize(N),v=normalize(E-P);float s=lit(L,.003),d=clamp((dot(n,Y)+.3)/1.3,0.,1.),w=mix(.38,1.,smoothstep(-.4,.9,H));
  vec3 r=K*mix(vec3(.62,.55,.62),vec3(1.),n.z*.5+.5)*.52*w+K*vec3(1.,.96,.88)*d*mix(.28,1.,s)*.86+K*.05;
  r+=vec3(1.,.95,.8)*pow(clamp(dot(n,normalize(Y+v)),0.,1.),42.)*.55*s;o=vec4(seen(r),1.);}`;
@@ -87,8 +91,9 @@ void main(){float t=q.x;vec3 p=mix(mix(A,B,t),mix(B,C,t),t),d=normalize(mix(B-A,
  N=n;P=p;K=G;H=1.;vec4 w=vec4(p,1.);L=S*w;gl_Position=${dark ? "L" : "V*w"};}`;
 /** The wall or the ground the flowers stand before: nothing but their shadow. */
 const WALL_VS = `${HEAD}layout(location=0)in vec2 q;uniform mat4 V,S;uniform vec3 A,B,C;out vec4 L;out vec2 U;void main(){vec4 w=vec4(A+B*q.x+C*q.y,1.);U=q;L=S*w;gl_Position=V*w;}`;
-const WALL_FS = `${HEAD}in vec4 L;in vec2 U;out vec4 o;${SHADE(".085")}uniform vec3 G;void main(){float s=(1.-lit(L,.002))*.15*smoothstep(.667,.48,abs(U.x))*smoothstep(.667,.48,abs(U.y));o=vec4(G*s,s);}`;
-const NONE = `${HEAD}void main(){}`;
+const WALL_FS = `${HEAD}in vec4 L;in vec2 U;out vec4 o;${SHADE(".085", 32)}uniform vec3 G;void main(){float s=(1.-lit(L,.002))*.15*smoothstep(.667,.48,abs(U.x))*smoothstep(.667,.48,abs(U.y));o=vec4(G*s,s);}`;
+/** What the light sees: how far off, in three parts of a colour. */
+const SEEN = `${HEAD}out vec4 o;void main(){vec3 d=fract(gl_FragCoord.z*vec3(1.,255.,65025.));o=vec4(d-vec3(d.yz,0.)/255.,1.);}`;
 
 // ---------- a little of vectors ----------
 export type V3 = readonly [number, number, number];
@@ -393,7 +398,7 @@ export class Garden {
   private readonly tube: { set: WebGLVertexArrayObject; n: number };
   private readonly square: WebGLVertexArrayObject;
   /** What each light sees: the flowers' own, and the wall's. */
-  private readonly maps: { frame: WebGLFramebuffer; depth: WebGLTexture; wide: number }[];
+  private readonly maps: { frame: WebGLFramebuffer; seen: WebGLTexture; wide: number }[];
 
   /** The one each canvas has: a canvas taken up again has everything it needs at once. */
   private static readonly all = new WeakMap<HTMLCanvasElement | OffscreenCanvas, Garden>();
@@ -418,8 +423,8 @@ export class Garden {
 
   private constructor(readonly gl: WebGL2RenderingContext, shadows: number) {
     this.kinds = {
-      petal: this.program(PETAL_VS, PETAL_FS), petalDark: this.program(PETAL_SHADE, NONE), ball: this.program(BALL_VS(false), BALL_FS), ballDark: this.program(BALL_VS(true), NONE),
-      stem: this.program(STEM_VS(false), BALL_FS), stemDark: this.program(STEM_VS(true), NONE), wall: this.program(WALL_VS, WALL_FS),
+      petal: this.program(PETAL_VS, PETAL_FS), petalDark: this.program(PETAL_SHADE, SEEN), ball: this.program(BALL_VS(false), BALL_FS), ballDark: this.program(BALL_VS(true), SEEN),
+      stem: this.program(STEM_VS(false), BALL_FS), stemDark: this.program(STEM_VS(true), SEEN), wall: this.program(WALL_VS, WALL_FS),
     };
     const blade = (rows: number, columns: number): Shape => this.grid(rows, columns, (i, j) => [Math.sin(i * Math.PI / 2), j * 2 - 1]);
     const dome = (rows: number, columns: number): Shape => this.grid(rows, columns, (i, j) => { const a = i * 1.9, t = j * 2 * Math.PI; return [Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t), Math.cos(a)]; });
@@ -433,13 +438,16 @@ export class Garden {
     gl.bindVertexArray(this.square);
     this.feed(0, this.buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), 2, 0, 0, 0);
     this.maps = [shadows, 320].map((wide) => {
-      const depth = gl.createTexture()!, frame = gl.createFramebuffer()!;
-      gl.bindTexture(gl.TEXTURE_2D, depth);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, wide, wide);
-      for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]] as const) gl.texParameteri(gl.TEXTURE_2D, what, how);
+      const seen = gl.createTexture()!, depth = gl.createRenderbuffer()!, frame = gl.createFramebuffer()!;
+      gl.bindTexture(gl.TEXTURE_2D, seen);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, wide, wide);
+      for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, what, how);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, wide, wide);
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
-      return { frame, depth, wide };
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, seen, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      return { frame, seen, wide };
     });
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE || gl.getError() !== gl.NO_ERROR) throw new Error("no shadows");
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -579,7 +587,8 @@ export class Garden {
       gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
       gl.viewport(0, 0, wide, wide);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.clearColor(1, 1, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       all(kinds.petalDark, kinds.ballDark, kinds.stemDark, coarse);
     };
     const own = this.maps[0]!, walls = this.maps[1]!, { wall } = this;
@@ -591,7 +600,7 @@ export class Garden {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (wall) {
-      gl.bindTexture(gl.TEXTURE_2D, walls.depth);
+      gl.bindTexture(gl.TEXTURE_2D, walls.seen);
       const at = use(kinds.wall);
       gl.enable(gl.BLEND);
       gl.depthMask(false);
@@ -605,7 +614,7 @@ export class Garden {
       gl.disable(gl.BLEND);
       shade = mine;
     }
-    gl.bindTexture(gl.TEXTURE_2D, own.depth);
+    gl.bindTexture(gl.TEXTURE_2D, own.seen);
     all(kinds.petal, kinds.ball, kinds.stem);
   }
 
