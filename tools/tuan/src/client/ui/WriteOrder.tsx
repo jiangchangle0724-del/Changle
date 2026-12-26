@@ -3,7 +3,7 @@
 // own rules (src/engine/write.ts), so what it says is what it comes to.
 import "../i18n-write";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { WritePage } from "../../api";
 import { deskOrder, type DeskOrder } from "../../engine/desk";
 import { priceCart } from "../../engine/order";
@@ -215,7 +215,8 @@ export function WriteForm({ title, books, book, now, start = BLANK, word, above,
   const places = placesOf(book);
   const draft: WriteDraft = { ...form, cart };
   const began = useRef(false);
-  useEffect(() => {
+  // (as it's drawn and not a moment after: the page may be put away right then, and in Safari the last word was lost)
+  useLayoutEffect(() => {
     if (began.current) onDraft?.(draft);
     began.current = true;
   }, [form, cart]);
