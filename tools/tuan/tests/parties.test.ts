@@ -295,7 +295,7 @@ describe("who may see the names", () => {
 describe("its link", () => {
   const open = async (path: string, lang = "zh-CN") => {
     const res = await worker.fetch(new Request(`https://changle.ca/tuan${path}`, { headers: { "cf-connecting-ip": network, "accept-language": lang } }), env);
-    return { status: res.status, html: await res.text() };
+    return { status: res.status, robots: res.headers.get("x-robots-tag"), html: await res.text() };
   };
   it("says who asks and where on its card, in either language; the ways through it are pages too", async () => {
     const at = await kitchen();
@@ -303,7 +303,7 @@ describe("its link", () => {
     const zh = await open(`/p/${data.token}`);
     expect([zh.status, zh.html.includes("小王喊你一起点 · 一起点小店")]).toEqual([200, true]);
     expect((await open(`/p/${data.token}`, "en-CA")).html).toContain("小王 is ordering from");
-    expect(zh.html).toContain("noindex");
+    expect(zh.robots).toContain("noindex");
     for (const path of [`/p/${data.token}/pick`, `/p/${data.token}/pay`, `/p/new/${at.id}`]) expect((await open(path)).status, path).toBe(200);
     for (const path of ["/p/23456789abcdefgh", "/p/short", `/p/${data.token}/else`]) expect((await open(path)).status, path).toBe(404);
   });
