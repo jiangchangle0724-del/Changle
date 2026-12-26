@@ -18,6 +18,8 @@ export const NOT_FOR_EVERYONE = /\b(fetish|bdsm|swingers?|play part(y|ies)|kinky
 const A_TRIAL = /\b(pre-?pub|vis edit|test (event|listing|only)|do not (buy|book|purchase))\b/i;
 /** On a screen, not at a place: the list is of what to go out to ("Virtual event" as Showpass's venue, "Online" as a library's). */
 const ONLINE = /^(online|virtual( event)?|zoom|webinar)$/i;
+/** The same said in its name, whatever place is given: North Vancouver's library's "English Corner (virtual)" (not "Stay Safe Online"). */
+const ONLINE_NAME = /\((online|virtual|(on|via) zoom)\)/i;
 /** A venue or an address that names no place. */
 const NO_PLACE = /^(tba|tbd|tbc|n\/?a|none|unknown|to be (announced|determined|confirmed)|待定|未定)$/i;
 
@@ -109,7 +111,9 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
       held.adult++;
       continue;
     }
-    if (ONLINE.test(e.venue?.trim() ?? "")) {
+    // (a career talk stays, said to be online: most of the libraries' in Mandarin and Cantonese are)
+    const online = !!e.online || ONLINE.test(e.venue?.trim() ?? "") || ONLINE_NAME.test(e.title);
+    if (online && e.category !== "career") {
       held.online++;
       continue;
     }
@@ -122,10 +126,10 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
       held.shut++;
       continue;
     }
-    let ev = e;
+    let ev: PublicEvent = online ? { ...e, online: true, venue: null, address: null, lat: undefined, lon: undefined } : e;
     if (e.end && at(e.end) < at(e.start)) {
       held.endDropped++;
-      ev = { ...e, end: null };
+      ev = { ...ev, end: null };
     }
     const days = ev.end ? (at(ev.end) - at(ev.start)) / DAY : 0;
     if (days > MOST_DAYS) {

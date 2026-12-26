@@ -399,7 +399,8 @@ company's own party (a name ending "(TEAM)", "(STAFF)", "(GUESTS)", "(PRIVATE)"�
 TicketWeb's "BP Holiday Mixer 2026 (TEAM)", 4 December), and a name with no letter or digit; an end
 before its start is dropped and the event kept. The publish
 row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). Since 24 December also: a sex, fetish
-or strip night whoever lists it, what's only online, a ticket seller's own test, and what's
+or strip night whoever lists it, what's only online (its source's mark, its venue or a "(virtual)" in its name; a
+career talk stays, with 线上 for its place), a ticket seller's own test, and what's
 at a public library on a day they're all shut (a circle that meets "every Friday", on Christmas Day). An end that can't
 be the night's is put right when it's stored (`nightsEnd`, `src/time.ts`): a party "till 31 January 00:30" is over the
 morning after, a club night a day long has no end said, a show or a concert "19:30 to 20:45" tomorrow ends

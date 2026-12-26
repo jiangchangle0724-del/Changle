@@ -178,6 +178,17 @@ describe("said the way people say it", () => {
     expect(farOf(a, me)).toBe("");
     expect(placeOf({ ...a, v: "Vancouver", r: "vancouver" }, "zh")).toBe("温哥华市");
   });
+
+  it("a career talk on a screen says so, with no way there and no dinner after (26 December 2026)", () => {
+    const talk = ev({ id: "rpl:n", title: "Pathway to Becoming a Nurse in BC (in Mandarin)", titleZh: "卑诗省护士职业入行指南（国语）", start: "2026-12-22T17:30:00-07:00", category: "career", online: true, lang: "zh" });
+    const [zh, en] = [world([talk]), world([talk], "2026-12-22T14:10", "en")];
+    expect([placeOf(zh.evs[0], "zh"), placeOf(en.evs[0], "en")]).toEqual(["线上", "Online"]);
+    const page = eventHtml(zh.evs[0], "2026-12-22", zh, 2);
+    expect(page).toContain("怎么参加见主办方的页面");
+    expect(page).not.toContain("google.com/maps");
+    expect(eventHtml(en.evs[0], "2026-12-22", en, 2)).toContain("How to join is on the organiser's page");
+    expect(mealsOf(zh.evs[0], "2026-12-22", "2026-12-22T14:10")).toEqual([]);
+  });
 });
 
 describe("a sentence, understood by rules (src/view/find.ts)", () => {

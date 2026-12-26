@@ -39,6 +39,8 @@ describe("an event nobody gave a category", () => {
     const said = (title: string, titleZh: string | null) => withName(null, title, null, titleZh);
     expect(said("SHIELD / BRYNA MAEVE", "SHIELD / BRYNA MAEVE 音乐演出")).toBe("concerts");
     expect(said("JM6", "JM6 爵士乐现场")).toBe("concerts");
+    expect(said("SPEAK OF THE DEVIL / WITCHY SISTERS", "SPEAK OF THE DEVIL / WITCHY SISTERS 演出")).toBe("concerts");
+    expect(said("Wiggle Time", "Wiggle Time 律动时间")).toBe("family");
     expect(said("Open Mic", "脱口秀开放麦")).toBe("shows");
     expect(said("🎍 Open English Conversation – New Year’s Day Special", "元旦英语对话专场")).toBe("social");
     expect(said("Scrabble Club", "Scrabble 拼字游戏俱乐部")).toBe("social");

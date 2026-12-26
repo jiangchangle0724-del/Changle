@@ -317,6 +317,8 @@ export function stageWords(text: string, said: string): string {
   let out = text;
   if (out.includes("哑剧") && !/\bmimes?\b/i.test(said)) out = out.replaceAll("哑剧", "童话喜剧");
   if (out.includes("素描喜剧")) out = out.replaceAll("素描喜剧", "短喜剧");
+  // (「角色素描实验室」, Character Sketch Lab: Sketch Comedy)
+  if (out.includes("素描") && /\bsketch comedy\b/i.test(said)) out = out.replaceAll("素描", "短剧");
   if (out.includes("脱衣舞") && /\bburlesque\b/i.test(said)) out = out.replaceAll("脱衣舞", "艳舞");
   return out;
 }
