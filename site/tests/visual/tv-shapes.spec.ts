@@ -16,6 +16,8 @@ const short = (page: Page) => page.evaluate(() => {
   return [...document.querySelectorAll<HTMLElement>('.tv-canvas *')].flatMap(el => {
     const r = el.getBoundingClientRect();
     if (r.width < stage.width * 0.98 || r.height < stage.height * 0.98) return [];
+    // (out of sight altogether: 干杯's beer, before anybody has poured any)
+    if (r.top >= innerHeight || r.bottom <= 0) return [];
     if (r.left <= 0.5 && r.top <= 0.5 && r.right >= innerWidth - 0.5 && r.bottom >= innerHeight - 0.5) return [];
     const s = getComputedStyle(el);
     const seen = s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || /^(CANVAS|IMG|VIDEO)$/.test(el.tagName);

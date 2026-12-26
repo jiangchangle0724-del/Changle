@@ -384,6 +384,11 @@ test("fireworks: anyone, for anyone, between games; everyone's finger goes round
   ok(t.act("p1", { a: "spark", x: 1, y: 0 }).events.length === 1, "the next phone's own count");
   clock += 1000;
   ok(!t.act("p2", { a: "spark", x: NaN, y: 0.4 }).events.length && !t.act("p2", { a: "spark", x: 0.2, y: "high" as never }).events.length, "only numbers");
+  const thrown = (w: unknown) => {
+    clock += 200;
+    return t.act("p2", { a: "spark", x: 0.2, y: 0.3, w: w as never }).events[0] as { w?: string };
+  };
+  ok(thrown("beer").w === "beer" && thrown("cake").w === "cake" && !("w" in thrown("rocket")) && !("w" in thrown("piano")), "what is thrown goes with it: only things there are, and a rocket goes without a word (older phones send nothing else)");
 
   t.act("p0", { a: "start", game: "wheel" });
   ok(!fires(t.act("p1", { a: "fire", say: "congrats", pid: "p2" })).length, "not over a game");
@@ -981,6 +986,54 @@ test("truth: each heat deals only its own cards", () => {
   ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
   ok(!whispers.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
   ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ({ seed, clock } = was);
+});
+
+test("truth: the host ends it, everyone sees how it went, and it goes on or starts over", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  const round = (by: number, to: number) => {
+    t.act(`p${by}`, { a: "spin", scope: "truth", index: to, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind: "truth" });
+    t.g(`p${to}`, "done");
+  };
+  round(0, 1);
+  round(1, 2);
+  round(2, 1);
+  t.g("p1", "end");
+  ok(t.view<TV>("p1").phase === "spin", "only the host can end it");
+  t.g("p0", "end");
+  const at = clock;
+  let v = t.view<TV>("p2");
+  ok(v.phase === "end" && v.endAt === at && v.picked?.p1 === 2 && v.tally?.p2?.t === 1, "every phone hears when, and has the count");
+  clock += 5000;
+  t.g("p0", "end");
+  ok(t.view<TV>("p2").endAt === at, "a second tap doesn't start it over");
+  t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  t.g("p0", "skip");
+  ok(t.view<TV>("p1").phase === "end" && t.view<TV>("p1").picked?.p2 === 1, "nobody spins meanwhile, and there's nothing to skip");
+  t.g("p1", "back");
+  ok(t.view<TV>("p1").phase === "end", "nor goes back to it but the host");
+  t.g("p0", "back");
+  v = t.view<TV>("p1");
+  ok(v.phase === "spin" && v.spinner === "p1" && v.picked?.p1 === 2 && v.endAt === undefined, "接着玩: the same game, whoever was up spins");
+  // in the middle of a card (somebody's phone is dead): it ends all the same, and nobody pays for it
+  t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  clock += 1200;
+  t.g("p2", "pick", { kind: "dare" });
+  const left = () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks.truth1.length;
+  const had = left();
+  t.g("p0", "end");
+  v = t.view<TV>("p2");
+  ok(v.phase === "end" && v.prompt === null && v.chosen === null && !v.tally?.p2?.p, "with a card on the table too");
+  t.act("p1", { a: "leave" });
+  t.g("p0", "again");
+  v = t.view<TV>("p2");
+  ok(v.phase === "spin" && Object.keys(v.picked ?? {}).length === 0 && Object.keys(v.tally ?? {}).length === 0 && v.swapLeft === true && t.eng.d.seats.some((s) => s.id === v.spinner), "再来一局: the count starts over, with whoever is still here");
+  ok(left() === had, "and the pile goes on: nobody gets a card they've had tonight");
   ({ seed, clock } = was);
 });
 
@@ -10594,6 +10647,10 @@ test("dj: 导入歌单 from another app (Steve on Dec 2): songs by name, word-fi
   const theirs = dv("p1").deck.reqs.filter((r) => r.by === "p2");
   ok(theirs.length === 2 && theirs[0].text === "晴天" && theirs[0].artist === "周杰伦" && theirs[0].from === "ne" && theirs[0].find === true && theirs[1].text === "稻香", `two songs, in order, the names the whole table reads (another phone: ${theirs.map((r) => r.text).join(", ")}); an empty one, or not a pair: left out`);
   ok((e.view("tv-ot").game as V<"dj">).deck.reqs[0].text === "晴天", "the big screen reads them too (it finds their videos by them)");
+  imp("p1", { from: "qq", names: [["安静", "周杰伦"]], sing: true });
+  ok(dv("p2").deck.reqs.at(-1)!.sing === true && theirs.every((r) => !r.sing), "in KTV 模式 they're hers to sing (Dec 25)");
+  e.act("p1", { a: "g", g: { x: "unreq", id: dv("p1").deck.reqs.at(-1)!.id } });
+  e.flush();
   // the night starts: the first is up next, and waits a moment for its video
   sc("live", { source: "fake" });
   sc("grid", { at: clock, bar: 0, bpm: 125 });

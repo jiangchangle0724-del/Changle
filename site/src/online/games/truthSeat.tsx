@@ -5,7 +5,7 @@ import { Dumpling, toyRise, type Face, type Wear } from "../../games/TruthDumpli
 import { WALK, type TableSeat } from "../../games/TruthTable";
 import { reduced } from "../../lib/motion";
 import type { Turntable } from "../../lib/useTurntable";
-import type { SeatView } from "../../shared/protocol";
+import type { SeatView, TruthView } from "../../shared/protocol";
 import { isSeated } from "../../shared/seat";
 import { SeatFace } from "../People";
 import { usePlayers } from "../players";
@@ -62,6 +62,9 @@ export function useRises(seats: readonly SeatView[], host: string | undefined) {
     return top === undefined ? undefined : toyRise(top, s.id === host);
   });
 }
+
+/** How often the bottle has picked them, for their seat: the server counts it as it is thrown, and the seat only once the cork has landed (`up`). */
+export const timesOf = (v: Pick<TruthView, "picked" | "phase" | "chosen">, id: string, up: boolean) => (v.picked?.[id] ?? 0) - (v.phase === "choose" && v.chosen === id && !up ? 1 : 0);
 
 /** The longest turn the table takes (shared/engine/games/truth.ts), and a moment. */
 const TURNS_MS = 7000;

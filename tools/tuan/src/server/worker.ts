@@ -34,6 +34,7 @@
 //   GET  /tuan/api/offers/<id>/opens.ics      加到日历: its opening as a calendar file (?lang=en), while it's still to open
 //   GET  /tuan/api/shops/<slug>/pickup.ics    …and when something's to be picked up there (?at=&end=, or ?day=; ?point=): T110
 //   GET  /tuan/api/offers/<id>/invites/<ref>  拼单: whose link to the group buy this is (kept short), and how many ordered from it
+//   GET  /tuan/api/offers/<id>/goods/<item>/near 类似商品 · 为你推荐: other shops' goods like it, the promoted ones first (src/engine/near.ts)
 //   POST /tuan/api/offers/<id>/goods/<item>/questions 商品问答: ask about a good ({ words, asker }); its page's GET says what's answered (?asker=: and this phone's own)
 //   POST /tuan/api/orders/<code>/answers      商品问答: its buyer answers a question about one of its goods (x-tail), once it's in their hands
 //   GET  /tuan/api/orders/<code>              the buyer's own order (the phone number's last four digits in the x-tail header)
@@ -74,7 +75,7 @@
 //   GET  /tuan/api/my/shops/<slug>/write      记一单: the lists an order made somewhere else can be written into (src/engine/write.ts); helpers too
 //   GET  /tuan/api/my/shops/<slug>/run        送货路线: what's to be brought to people's doors, and the round this account has on (src/engine/run.ts); POST { codes } sets off, in that order; helpers too
 //   POST /tuan/api/my/shops/<slug>/run/<id>   a door done with, put last, left for another day or taken back; those to go in another order; the round ended
-//   GET  /tuan/api/my/shops/<slug>/top        推上首页: what it has at the front of 为你推荐 (热门 15, src/server/top.ts) and may put there; POST { offerId, itemId, days } puts one there, POST …/top/off { offerId, name, days } takes it down
+//   GET  /tuan/api/my/shops/<slug>/top        推广: what it has at the front of 为你推荐 (热门 15, src/server/top.ts) and may put there; POST { offerId, itemId, days } puts one there, POST …/top/off { offerId, name, days } takes it down. With ?at=near, under other shops' goods like it
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
 //   POST /tuan/api/my/shops/<slug>/customers 顾客备注和标签: a customer's { phone, note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
@@ -116,7 +117,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PartyMove, type PartyPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopGood, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState, type PresentPage } from "../api";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type NearPage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PartyMove, type PartyPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopGood, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState, type PresentPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -143,7 +144,7 @@ import { hadOf, partyState, partyUntil, PARTY_PEOPLE, readPart, sharesOf, wholeO
 import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, PRESENTS_PER_PHONE, readTo, type PresentTo } from "../engine/present";
 import { readTip } from "../engine/tax";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
-import { pickedDays } from "../engine/top";
+import { pickedDays, type AdPlace } from "../engine/top";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
@@ -370,6 +371,7 @@ import {
 } from "./store";
 import { cameAfter, keepNew, onNow, readAreas, readNew, rollOffers, seriesFrom, setWeekly, whyHeld } from "./rolls";
 import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, runsWithMade, saveRun, someGoods } from "./runs";
+import { nearGoods } from "./near";
 import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Asked, type Who } from "./who";
 import { settleAccount } from "./whose";
@@ -833,6 +835,9 @@ async function withSold<T extends { offerId: string; name: string }>(db: D1Datab
   const sold = await soldCounts(db, goods, whose, pasts);
   return goods.map((good) => ({ ...good, ordered: sold.get(`${good.offerId}\n${good.name}`) ?? 0 }));
 }
+
+/** Goods a phone names, by their ids: those that look like one. */
+const idsIn = (input: unknown): string[] => (Array.isArray(input) ? input.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)).slice(0, LINES_MAX) : []);
 
 /** Home: what's open now (also sent inside the page itself). */
 async function homeData(db: D1Database, now: number, filter?: PickupFilter, weekly = false): Promise<HomePage> {
@@ -1312,6 +1317,14 @@ async function bootOf(db: D1Database, what: () => Promise<{ path: string; data: 
   }
 }
 
+/** 类似商品 · 为你推荐 (T175, src/server/near.ts), under a good: other shops' goods, as home's tiles say them. */
+async function seeNear(db: D1Database, offerId: string, itemId: string, now: number): Promise<Response> {
+  const near = await nearGoods(db, offerId, itemId, now);
+  if (!near) return refuse("notfound");
+  const goods = await withSold(db, [...near.ads, ...near.rest]);
+  return json({ ...near, ads: goods.slice(0, near.ads.length), rest: goods.slice(near.ads.length) } satisfies NearPage);
+}
+
 /** The latest reviews a good's page shows, and of those with pictures (大家晒的图). */
 const GOOD_REVIEWS = 6;
 const GOOD_SHOTS = 12;
@@ -1370,30 +1383,32 @@ async function stepped(db: D1Database, code: string, kind: StepKind, name: strin
   await noteStep(db, code, kind, name, now, note).catch((e) => missed("order step", e, [code, kind, e]));
 }
 /**
- * 推上首页 (热门 15): what this shop has at the front of 为你推荐, and putting one of its goods there ({ offerId, itemId, days }) or
- * taking it down again ({ offerId, name, days }, to …/off). For whoever may change what the shop sells.
+ * 推广: what this shop has at the front of 为你推荐 (热门 15) or under goods like its own (`place`), and putting one of its goods
+ * there ({ offerId, itemId, days }) or taking it down again ({ offerId, name, days }, to …/off). For whoever may change what
+ * the shop sells.
  */
-async function myTop(req: Request, db: D1Database, who: Who, slug: string, off: boolean, now: number): Promise<Response> {
+async function myTop(req: Request, db: D1Database, who: Who, slug: string, place: AdPlace, off: boolean, now: number): Promise<Response> {
   const here = await atShop(db, who, slug, "goods");
   if (here instanceof Response) return here;
   const { shop } = here;
-  const page = async () => topPage(db, { ...shop, listed: await shopListed(db, shop.id) }, who, now);
+  const page = async () => topPage(db, { ...shop, listed: await shopListed(db, shop.id) }, who, place, now);
   if (req.method === "GET") return json((await page()) satisfies TopPage);
   const input = await body(req, 2000);
   const days = pickedDays(input?.days, vancouverDay(now));
   if (!input || !days || typeof input.offerId !== "string" || !OFFER_RE.test(input.offerId)) return refuse("bad");
   if (off) {
     if (typeof input.name !== "string") return refuse("bad");
-    await takeDown(db, shop, input.offerId, input.name, days, now);
+    await takeDown(db, shop, place, input.offerId, input.name, days, now);
     return json((await page()) satisfies TopPage);
   }
+  if (shop.demo) return refuse("demo");
   const before = await page();
   if (before.why) return refuse("forbidden");
   const good = before.goods.find((one) => one.offerId === input.offerId && one.id === input.itemId);
   if (!good) return refuse("item");
   // (休息几天: a place on a day it isn't to be had would stand empty)
   const shut = good.rests ? days.filter((day) => isAway(shop.away, now, day)) : [];
-  const { got, full } = await putUp(db, shop, who, good.offerId, good.name, days.filter((day) => !shut.includes(day)), now);
+  const { got, full } = await putUp(db, shop, who, place, good.offerId, good.name, days.filter((day) => !shut.includes(day)), now);
   if (!got.length) return refuse("full");
   return json({ page: await page(), got, full: [...full, ...shut].sort() } satisfies TopPut);
 }
@@ -1550,9 +1565,8 @@ async function putIn(env: Env, ctx: ExecutionContext | undefined, offerId: strin
         // (its account's too, to be found from any phone signed in to it; without that it's still an order)
         // (热门 15: one of the shop's own people isn't somebody who wanted it)
         if (whose) await keepAccount(db, code, whose.id, await whose.own(book.shop.id)).catch((e) => missed("order account", e, [code, e]));
-        // (and the goods in it that came of 热门 15, as the phone says)
-        const top = Array.isArray(input.top) ? input.top.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)) : [];
-        if (top.length) await noteTopSale(db, code, top, now).catch((e) => missed("top sale", e, [code, e]));
+        // (and the goods in it that came of 热门 15, or of standing under one like them, as the phone says)
+        for (const [place, ids] of [["home", idsIn(input.top)], ["near", idsIn(input.near)]] as const) if (ids.length) await noteTopSale(db, place, code, ids, now).catch((e) => missed("top sale", e, [code, e]));
       };
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       // (an example shop's orders tell nobody)
@@ -1664,7 +1678,7 @@ async function wrapPresent(req: Request, env: Env, ctx: ExecutionContext | undef
     ...(tip ? { tip } : {}),
     ...(basics.dealCode ? { code: basics.dealCode, ...(proof ? { proof } : {}), ...(coupon ? { gift: coupon } : {}) } : {}),
     ...(typeof input.source === "string" && (SOURCES as readonly string[]).includes(input.source) ? { source: input.source } : {}),
-    ...(Array.isArray(input.top) ? { top: input.top.filter((id) => typeof id === "string" && ITEM_RE.test(id)).slice(0, LINES_MAX) } : {}),
+    top: idsIn(input.top), near: idsIn(input.near),
   };
   const own = !!account && (account.owner || (await memberRole(db, book.shop.id, account.email)) !== null);
   const token = makeCode(rand, PRESENT_LENGTH, true);
@@ -5579,6 +5593,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "push" && post) return opensPush(req, env, b, now);
     if (n === 3 && c === "opens.ics" && get) return opensCalendar(db, url, b, now);
     if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, url, b, d);
+    if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "near" && get) return seeNear(db, b, d, now);
     if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "questions" && post) return askOne(req, env, ctx, b, d, now);
     if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "wait" && post) return waitFor(req, env, b, d, now);
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
@@ -5794,8 +5809,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (n === 4 && d === "photos" && post) return shopCustomPhoto(req, env, url, who, tidyOrderCode(c), now);
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
-    // 推上首页 (src/server/top.ts)
-    if (b === "shops" && SLUG_RE.test(c ?? "") && d === "top" && ((n === 4 && (get || post)) || (n === 5 && parts[4] === "off" && post))) return myTop(req, db, who, c, n === 5, now);
+    // 推广商品: 推上首页, 类似商品 (src/server/top.ts)
+    if (b === "shops" && SLUG_RE.test(c ?? "") && d === "top" && ((n === 4 && (get || post)) || (n === 5 && parts[4] === "off" && post))) return myTop(req, db, who, c, url.searchParams.get("at") === "near" ? "near" : "home", n === 5, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "pictures" && (get || post)) return myPictures(req, db, who, c, post, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);

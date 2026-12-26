@@ -187,7 +187,9 @@ function snug(text: string, name: string, lang: Lang): { size: number; w: number
   const list = pieces(text, lang);
   const held = list.find((p) => p.includes(WHO));
   const whole = held ? roomOf(held, name) : null;
-  if (lang !== "zh" || size > 3) return { size, w: whole };
+  // (English with a long name in it: a size down too, or it stands alone on the second of three lines)
+  if (lang !== "zh") return { size: size === 3 && held && nameWide(name) > 4.5 ? 4 : size, w: whole };
+  if (size > 3) return { size, w: whole };
   const parts = list.map((p) => roomOf(p, name));
   const sum = (from: number, to: number) => parts.slice(from, to).reduce((n, w) => n + w, 0);
   const w = size === 1 || parts.length < 2 ? sum(0, parts.length) : Math.min(...parts.slice(1).map((_, i) => Math.max(sum(0, i + 1), sum(i + 1, parts.length))));
