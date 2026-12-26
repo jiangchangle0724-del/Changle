@@ -72,7 +72,6 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 ## 还剩什么
 
 - M1（每个一部手机的游戏自动玩几轮）不用做了：12-24 起有 `site/scripts/autopilot/`，比那张卡要的多。
-- 开局、结果的说明图（`public/art/v1/how/`）里，12-24 那六个游戏还是老样子（一个字母的圆圈），画面已经换成人了。重拍要用 `v2/` 的新名字。
 
 ## 交给别的对话
 
