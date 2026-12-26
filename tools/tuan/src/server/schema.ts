@@ -102,7 +102,8 @@ import m0098 from "../../migrations/0098_example_portions.sql";
 import m0099 from "../../migrations/0099_presents.sql";
 import m0100 from "../../migrations/0100_talk_pictures.sql";
 import m0101 from "../../migrations/0101_parties.sql";
-import m0102 from "../../migrations/0102_near.sql";
+import m0102 from "../../migrations/0102_whose.sql";
+import m0103 from "../../migrations/0103_near.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -207,7 +208,8 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0099_presents", m0099],
   ["0100_talk_pictures", m0100],
   ["0101_parties", m0101],
-  ["0102_near", m0102],
+  ["0102_whose", m0102],
+  ["0103_near", m0103],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";", a trigger whole, up to its END. (No ";" inside a string or a comment in these files.) */

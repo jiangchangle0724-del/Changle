@@ -7,7 +7,7 @@ import { as, DAY, fits, offerOf, ORDER_URL, phone, putAway, still, typeWho, word
 
 test.afterEach(putAway);
 
-// 类似商品 · 为你推荐 (T170): six of other shops' goods under a good, four of them promoted and marked; what a merchant promotes
+// 类似商品 · 为你推荐 (T175): six of other shops' goods under a good, four of them promoted and marked; what a merchant promotes
 // there, and what came of it. What's like what: tests/near.test.ts. Made-up shops; only these sell dog food.
 
 const NET = { "cf-connecting-ip": "198.51.100.101" };

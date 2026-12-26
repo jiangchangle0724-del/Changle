@@ -236,10 +236,12 @@
   }
 }
 
-/* the big screen: the stage is 1600 across and at least 900 high */
+/* the big screen: the stage is 1600 across and at least 900 high, and the sky covers all of the screen, past the stage's
+   edges too (tv/stageOf.ts); the city is as wide as it is */
 .fire.is-screen {
-  --city: 560px;
+  --city: max(560px, var(--screen-w, 1600px) * 0.31);
   position: absolute;
+  inset: calc(-1 * var(--out-y, 0px)) calc(-1 * var(--out-x, 0px));
 }
 .fire.is-screen .fire-city {
   transform: translateX(-50%);

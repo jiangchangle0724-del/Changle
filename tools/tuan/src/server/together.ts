@@ -1,6 +1,7 @@
 // 一趟问完 (T125): the database is a way off from the Worker, some tens of milliseconds there and back, and a page asks it a
 // dozen things. What's asked for at the same moment goes in one trip, and what this request has asked already isn't asked
 // again. For reading: a statement that writes goes by itself, as it always did, and nothing read before it counts after it.
+// The one kind that writes and still comes along is a count of what's being looked at (`along`: gate.ts, `tried`).
 
 interface Ask {
   statement: D1PreparedStatement;
@@ -14,6 +15,13 @@ interface Ours {
   args: unknown[];
 }
 const READS = /^\s*SELECT\b/i;
+
+/** One that takes these along with whatever's read at the same moment. */
+interface Together extends D1Database {
+  along: (list: D1PreparedStatement[]) => Promise<D1Result[]>;
+}
+/** These, one after the other with nothing in between, in the same trip as what's read at the same moment: for a count that nothing read with it has to do with. */
+export const along = (db: D1Database, list: D1PreparedStatement[]): Promise<D1Result[]> => ("along" in db ? (db as Together).along(list) : db.batch(list));
 
 export function together(db: D1Database): D1Database {
   let waiting: Ask[] = [];
@@ -33,15 +41,17 @@ export function together(db: D1Database): D1Database {
     }
     for (const { statement, answer, fail } of asks) statement.all().then(answer, fail);
   }
-  function read({ statement, sql, args }: Ours): Promise<D1Result> {
-    const key = `${sql}\n${JSON.stringify(args)}`;
-    const had = asked.get(key);
-    if (had) return had;
-    const result = new Promise<D1Result>((answer, fail) => {
+  const wait = (statement: D1PreparedStatement) =>
+    new Promise<D1Result>((answer, fail) => {
       // (whatever else is asked for before anything else happens comes along)
       if (!waiting.length) setTimeout(() => void go(), 0);
       waiting.push({ statement, answer, fail });
     });
+  function read({ statement, sql, args }: Ours): Promise<D1Result> {
+    const key = `${sql}\n${JSON.stringify(args)}`;
+    const had = asked.get(key);
+    if (had) return had;
+    const result = wait(statement);
     asked.set(key, result);
     result.catch(() => asked.delete(key));
     return result;
@@ -81,5 +91,6 @@ export function together(db: D1Database): D1Database {
       return all.every(({ sql }) => READS.test(sql)) ? Promise.all(all.map(read)) : write(() => db.batch(all.map(({ statement }) => statement)));
     },
     exec: (sql: string) => write(() => db.exec(sql)),
-  } as unknown as D1Database;
+    along: (list: D1PreparedStatement[]) => Promise.all(list.map((one) => wait(ours.get(one)!.statement))),
+  } as unknown as Together;
 }

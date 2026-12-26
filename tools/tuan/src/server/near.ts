@@ -1,4 +1,4 @@
-// 类似商品 · 为你推荐 (T170), read: under a good, six of other shops' goods, the promoted first (src/engine/near.ts). What a shop
+// 类似商品 · 为你推荐 (T175), read: under a good, six of other shops' goods, the promoted first (src/engine/near.ts). What a shop
 // promotes there is kept beside what it puts at the top of home (src/server/top.ts).
 import type { NearPage, TopGood } from "../api";
 import { ALIKE, fair, likeness, NEAR_ADS, nearBy, type NearGood, type Ranked } from "../engine/near";

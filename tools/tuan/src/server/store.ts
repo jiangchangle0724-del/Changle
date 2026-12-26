@@ -1511,7 +1511,8 @@ export async function unclaimNotice(db: D1Database, offerId: string, now: number
 
 /** The first accounts that run a shop, by email, in the order the owner listed them; `helpers`: its helpers too, after them (店员账号: src/engine/helpers.ts). */
 export async function membersOf(db: D1Database, shopId: string, limit: number, helpers = false): Promise<string[]> {
-  return (await db.prepare(`SELECT email FROM shop_members WHERE shop_id = ?${helpers ? "" : " AND role = 'full'"} ORDER BY role = 'helper', rowid LIMIT ?`).bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
+  // (none put aside, src/server/whose.ts: nobody's email has a space in it)
+  return (await db.prepare(`SELECT email FROM shop_members WHERE shop_id = ? AND instr(email, ' ') = 0${helpers ? "" : " AND role = 'full'"} ORDER BY role = 'helper', rowid LIMIT ?`).bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
 }
 
 /** Group buys with orders their merchant hasn't been told of, and no notice since `before`. */
@@ -2385,15 +2386,15 @@ export async function runsOrAsked(db: D1Database, email: string): Promise<boolea
 }
 
 /** A new application: its shop, still pending and run by the account that asked, and the asking. False when the shop's address is taken. */
-export async function insertApplication(db: D1Database, app: NewApplication, email: string, shopId: string, now: number): Promise<boolean> {
+export async function insertApplication(db: D1Database, app: NewApplication, who: { id: string; email: string }, shopId: string, now: number): Promise<boolean> {
   const { slug, words, note, declared } = app;
   try {
     await db.batch([
       db
         .prepare("INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at, pays, permits, look) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)")
         .bind(shopId, slug, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, now, ...factsOf(words), app.look ? storedLook(app.look) : ""),
-      db.prepare("INSERT INTO shop_members (shop_id, email, added_at) VALUES (?, ?, ?)").bind(shopId, email, now),
-      db.prepare("INSERT INTO applications (shop_id, email, note, declared, state, sent_at) VALUES (?, ?, ?, ?, 'waiting', ?)").bind(shopId, email, note, declared, now),
+      db.prepare("INSERT INTO shop_members (shop_id, email, uid, added_at) VALUES (?, ?, ?, ?)").bind(shopId, who.email, who.id, now),
+      db.prepare("INSERT INTO applications (shop_id, email, uid, note, declared, state, sent_at) VALUES (?, ?, ?, ?, ?, 'waiting', ?)").bind(shopId, who.email, who.id, note, declared, now),
     ]);
     return true;
   } catch (e) {

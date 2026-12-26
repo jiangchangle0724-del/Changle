@@ -59,7 +59,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, catAt as promptCatAt, CATS as PROMPT_CATS, FAMILY as PROMPT_FAMILY, FAMILY_ALL as PROMPT_FAMILY_ALL, isFamily as promptIsFamily, LISTED as PROMPT_LISTED, MILD as PROMPT_MILD, SHOWS as PROMPT_SHOWS, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
-import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
+import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, lotRun, packPlaces, pickWho, PROMPTS_LOT, twistFor, TWISTS, type Twist, type TwistAt } from "../src/shared/prompts";
 import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
 import { guessMatches, wordsOf } from "../src/data/postit";
@@ -954,6 +954,10 @@ test("truth: each heat deals only its own cards", () => {
   t.g("p0", "heat", { heat: 3 });
   ok(heats(decks().truth3, TRUTHS) === "3" && heats(decks().dare3, DARES) === "3", "特辣: only extreme cards");
   ok(decks().truth3.length === count(TRUTHS, 3) && decks().dare3.length === count(DARES, 3), "特辣: every extreme card");
+  const pile = decks().truth3;
+  t.g("p0", "heat", { heat: 2 });
+  t.g("p0", "heat", { heat: 3 });
+  ok(decks().truth3 === pile, "back to a level: its pile goes on where it was");
   t.g("p0", "heat", { heat: 7 });
   ok((t.eng.d.game!.s as { heat: number }).heat === 1, "a heat that isn't one is mild");
   for (const [name, list, least, hottest] of [["truths", TRUTHS, 45, 30], ["dares", DARES, 45, 30], ["whispers", SECRETS, 30, 15]] as const) {
@@ -962,21 +966,48 @@ test("truth: each heat deals only its own cards", () => {
   }
   // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
   for (const p of [...DARES, ...FESTIVE.dare].filter((d) => d.heat === 3)) {
-    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) {
+    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|亲热|飞吻|吻戏|想亲 TA|最想亲的人/g, ""))) {
       ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
-      ok(/左边|对面|旁边|在座|大家悄悄/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
-      ok(saysNo(p.zh) || /不愿意|摇头|不想就|大家悄悄/.test(p.zh), `and what happens if they'd rather not (${p.zh})`);
+      ok(/左边|右边|左右|对面|旁边|在座|大家(?:悄悄|投票|.*说的人)|愿意被亲|鞋的主人|碰到谁|最上面的两颗扣子/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
+      ok(saysNo(p.zh) || /不愿意|摇头|不想就|TA 不要|大家悄悄|愿意被亲/.test(p.zh), `and what happens if they'd rather not (${p.zh})`);
     }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
   ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat()].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
   // a willing partner can always back out without paying for it: only the one who drew the card is penalized
-  ok(![...DARES, ...FESTIVE.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
+  ok(![...DARES, ...FESTIVE.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚|TA 认罚|都认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
   const whispers = [...SECRETS, ...FESTIVE.secret];
   ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
   ok(!whispers.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
   ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ({ seed, clock } = was);
+});
+
+test("truth: a table that was going when cards went up gets them too", () => {
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  t.g("p0", "heat", { heat: 3 });
+  type S = { decks: Record<string, number[]>; sizes?: Record<string, number> };
+  const s = () => t.eng.d.game!.s as S;
+  const all = s().decks.dare3;
+  // as it was before the last hundred: half of the old ones dealt already
+  const old = all.filter((i) => i < DARES.length - 100);
+  const left = old.slice(0, old.length >> 1);
+  const put = (sizes: S["sizes"]) => {
+    s().decks = { ...s().decks, dare3: [...left] };
+    s().sizes = sizes;
+    t.view("p1");
+  };
+  put({ truth: TRUTHS.length, dare: DARES.length - 100, secret: SECRETS.length });
+  const more = s().decks.dare3;
+  ok(more.length === left.length + all.length - old.length && new Set(more).size === more.length && left.every((i) => more.includes(i)), `what was left of the pile and the ${all.length - old.length} new ones (${more.length})`);
+  ok(more.every((i) => left.includes(i) || i >= DARES.length - 100), "and nothing that has been dealt already");
+  t.view("p2");
+  ok(s().decks.dare3 === more, "once");
+  put(undefined);
+  ok(Math.abs(s().decks.dare3.length - more.length) <= 1 + old.length - left.length && s().decks.dare3.some((i) => i >= DARES.length - 100), "a table from before they were counted too");
   ({ seed, clock } = was);
 });
 
@@ -2694,6 +2725,35 @@ test("king: private tokens, crown, called numbers", () => {
   ok(v().phase === "deal" && v().round === 2 && v().last === king && v().myToken === null, "new round dealt");
 });
 
+test("king: what the phones here have heard on other nights comes last", () => {
+  type V = Extract<GameView, { id: "king" }>;
+  const t = setup(6);
+  t.act("p0", { a: "start", game: "king" });
+  const v = (id = "p0") => t.view<V>(id);
+  // (no night of its own in July)
+  clock = Date.parse("2027-07-01T20:00:00-07:00");
+  const pool = KING_COMMANDS.filter((c) => !c.season && c.heat <= 2).map((c) => c.id);
+  const fresh = new Set(pool.filter((_, i) => i % 5 === 0));
+  const half = pool.filter((id) => !fresh.has(id));
+  t.g("p2", "met", { ids: [...half.slice(0, half.length / 2), "no-such-order", 7, null] });
+  t.g("p3", "met", { ids: half.slice(half.length / 2 - 3) });
+  t.g("p4", "met", { ids: "ki-lips" });
+  for (const id of t.ids) t.g(id, "pull");
+  for (const id of t.ids) t.g(id, "ready");
+  const king = v().king!;
+  const seen: string[] = [];
+  for (let k = 0; k < 8; k++) {
+    seen.push(...v(king).offer!.map((o) => o.id));
+    t.g(king, "reroll");
+  }
+  // (one left to the reels is another one every time: nobody has heard it)
+  const told = seen.filter((id) => !KING_COMMANDS.find((c) => c.id === id)!.fate);
+  ok(seen.length === 24 && new Set(told).size === told.length && told.every((id) => fresh.has(id)), `eight times three, all of them new to everybody here (${told.filter((id) => !fresh.has(id)).join()})`);
+  ok(!JSON.stringify(t.eng.view("p1")).includes('"met"'), "and nobody's told what the others have heard");
+  t.g(king, "issue", { id: v(king).offer![0].id, nums: [1, 2, 3].slice(0, v(king).offer![0].people) });
+  ok(!!v("p1").cmd?.id && pool.includes(v("p1").cmd!.id!), "the order says which one it is, so every phone can remember it");
+});
+
 test("king: whoever's called may refuse, or toss the crown for it", () => {
   type V = Extract<GameView, { id: "king" }>;
   let won = 0;
@@ -2928,12 +2988,19 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
   const named = { ...t1, up: { ...t1.up, who: "d" } };
   ok(tap(named, "d") === named && pay(["a", "b", "c"].reduce(tap, named), house).paid?.kind === "all", "the one a card names sits it out");
 
-  const twist = (kind: "double" | "flip" | "pair") => ({ ...t1, up: { ...t1.up, twist: kind } });
+  const twist = (kind: Twist) => ({ ...t1, up: { ...t1.up, twist: kind } });
   ok(pay(tap(twist("double"), "a"), house).drinks.a === 2, "双倍: two sips");
   const flip = pay(tap(tap(twist("flip"), "a"), "b"), house);
   ok(flip.drinks.a === 1 && !flip.tally.a && flip.tally.c.y === 1 && flip.tally.d.y === 1, "反转: whoever hasn't drinks, and the others are the ones who have");
   const pair = pay(tap(tap(twist("pair"), "a"), "b"), house);
   ok(pair.drinks.b === 1 && Object.keys(pair.tally).length === 0 && pair.paid?.kind === "some", "连坐: dragged along isn't having done it");
+  const scape = pay(tap(tap(tap(twist("one"), "a"), "b"), "c"), house, () => 0.5);
+  ok(scape.paid?.who.join() === "b" && scape.drinks.b === 2 && !scape.drinks.a && ["a", "b", "c"].every((id) => scape.tally[id].y === 1), "替罪羊: one of them drinks two for all, and all of them have done it");
+  const run = lotRun(["a", "b", "c"], "b");
+  ok(run.at(-1)!.id === "b" && Math.round(run.at(-1)!.till) === PROMPTS_LOT && run.every((x, i) => !i || (x.at === run[i - 1].till && x.id !== run[i - 1].id)), "the light goes round them and stops at whoever it is, on time");
+  ok(run.slice(1, -1).every((x, i) => x.till - x.at > run[i].till - run[i].at), "slower and slower");
+  const asked = pay(tap(twist("ask"), "a"), house, () => 0);
+  ok(!!asked.paid?.ask?.zh && asked.drinks.a === 1 && pay(tap({ ...twist("ask"), asked: asked.asked }, "a"), house, () => 0).paid?.ask?.zh !== asked.paid.ask.zh, "追问: a sip and a question, another one next time");
 
   const five: House = { ...house, fingers: 5 };
   const last = pay(tap({ ...t1, lost: { a: 4 } }, "a"), five);
@@ -2979,9 +3046,23 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
     s = turn(s, loud);
     if (s.up.kind === "card" && s.up.twist) (at.push(s.n), kinds.push(s.up.twist));
   }
-  ok(at[0] >= 5 && at.every((n, i) => !i || n - at[i - 1] >= 4) && kinds.every((k, i) => !i || k !== kinds[i - 1]), "加料卡: none in the first four, three plain ones or more between two, never the same twice running");
-  ok(at.length > 35 && at.length < 90, `about one in seven (${at.length} in 400)`);
-  ok(twistFor(9, 9, null, 2, () => 0.99) === null && ![0, 0.1, 0.2].some((r) => twistFor(9, 9, null, 2, () => r) === "pair"), "连坐 needs three");
+  ok(at[0] >= 4 && at.every((n, i) => !i || n - at[i - 1] >= 3) && kinds.every((k, i) => !i || k !== kinds[i - 1]), "加料卡: none in the first three, two plain ones or more between two, never the same twice running");
+  ok(at.length > 55 && at.length < 115, `about one in five (${at.length} in 400)`);
+  // which can come where
+  const where = (at: TwistAt) => {
+    const got = new Set<Twist>();
+    for (let r = 0; r < 1; r += 0.01) {
+      let k = 0;
+      const t = twistFor(9, 9, null, at, () => (k++ ? r : 0));
+      if (t) got.add(t);
+    }
+    return TWISTS.filter((t) => got.has(t)).join();
+  };
+  ok(twistFor(9, 9, null, { mode: "never", players: 4 }, () => 0.99) === null, "mostly none");
+  ok(where({ mode: "never", players: 2 }) === "double,flip,ask,words", "two people: none that need a third");
+  ok(where({ mode: "never", players: 4 }) === "double,flip,pair,one,ask,words,eyes,seat", "four on one phone, nothing hot on");
+  ok(where({ mode: "likely", players: 4, hot: true }) === "double,flip,pair,ask,words,eyes,arms,seat", "谁最有可能 has no 替罪羊; 交杯 is for a hot table");
+  ok(where({ mode: "never", players: 4, hot: true, online: true, custom: true }) === "double,flip,one,last,ask,words,eyes,seat", "online: 最慢, no 连坐; a table with a penalty of its own drinks no 交杯");
   let f = fresh({ ...loud, fingers: 5 });
   for (let i = 0; i < 60; i++) f = turn(f, { ...loud, fingers: 5 });
   ok(!f.up.twist && !f.next.twist, "none while counting fingers");
@@ -3069,6 +3150,36 @@ ucTest("prompts online (12-22): the named one's name on the stamp, one tap to th
   t.advance(6000);
   ok(t.pens().at(-1)?.kind === "two" && t.pens().at(-1)?.who.join() === "p3", "双倍: two sips");
 
+  // the kinds since 12-25. A phone from before them is told of a plain card
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "one" });
+  ok(v().twist === null && v().trick === "one", "a phone from before knows nothing of it");
+  for (const id of t.ids) t.g(id, "ans", { yes: id !== "p3" });
+  t.advance(6000);
+  ok(v().result?.yes?.length === 3 && v().result?.drink?.length === 1 && v().result!.yes!.includes(v().result!.drink![0]), "替罪羊: one of the three who have");
+  ok(t.pens().at(-1)?.kind === "two" && t.pens().at(-1)?.who.join() === v().result!.drink!.join(), "drinks two for all of them");
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "last" });
+  for (const id of ["p2", "p0", "p3", "p1"]) t.g(id, "ans", { yes: id === "p0" });
+  ok(v().result?.slow?.join() === "p1" && v().result?.drink?.join() === "p0,p1", "最慢: the last to choose drinks too");
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "last" });
+  t.g("p2", "ans", { yes: false });
+  t.advance(31_000);
+  ok(v().result?.slow?.join() === "p0,p1,p3" && v().result?.drink?.length === 3, "time's up: whoever never chose is the slowest");
+  const seen = new Set<string>();
+  for (let i = 0; i < 6; i++) {
+    t.g("p0", "draw");
+    Object.assign(st(), { twist: "ask" });
+    for (const id of t.ids) t.g(id, "ans", { yes: id === "p2" });
+    seen.add(v().result!.ask!.zh);
+  }
+  ok(seen.size === 6, "追问: another question every time");
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "ask" });
+  for (const id of t.ids) t.g(id, "ans", { yes: false });
+  ok(!v().result?.ask && !v().result?.drink?.length, "nobody has: nobody is asked");
+
   // the table's own cards: from any phone, unsigned, turn about with the deck's
   t.g("p1", "add", { mode: "never", text: "  第一张   自己写的 " });
   t.g("p2", "add", { mode: "never", text: "第二张" });
@@ -3127,12 +3238,12 @@ ucTest("prompts online (12-22): the named one's name on the stamp, one tap to th
     for (let i = 0; i < 80; i++) {
       t.g("p0", "force");
       t.g("p0", "draw");
-      if (v().twist) k++;
+      if (v().trick) k++;
     }
     return k;
   };
   const on = run({ twists: true, fingers: 0 });
-  ok(on > 3 && on < 22, `加料卡 now and then (${on} in 80)`);
+  ok(on > 6 && on < 28, `加料卡 now and then (${on} in 80)`);
   t.g("p1", "twists", { on: false });
   ok(v().twists === true, "the host's switch");
   t.g("p0", "twists", { on: false });
@@ -3259,6 +3370,52 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   }
   ok(met.has("extreme") && (st.piles as { never: number[] }).never.length === PROMPT_CARDS.never.length - 12, `a room from before gets the new cards (${[...met].join(" ")})`);
 });
+ucTest("prompts online: another night at the same table starts with cards nobody there has met", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  const size = PROMPT_CARDS.never.length;
+  const t0 = (t: ReturnType<typeof setup>, pid = "p0") => t.view<PV>(pid);
+  const at = new Map(PROMPT_CARDS.never.map((c, i) => [c.zh, i]));
+  const met: Record<string, number[]> = { p0: [], p1: [], p2: [] };
+  const tell = (t: ReturnType<typeof setup>, pid: string, places = met[pid]) => t.g(pid, "met", { never: packPlaces(places, size), likely: "" });
+  /** a game of `n` cards; every phone remembers them */
+  const play = (t: ReturnType<typeof setup>, n: number) => {
+    const got: number[] = [];
+    while (got.length < n) {
+      t.g("p0", "draw");
+      const i = at.get(t.view<PV>("p0").card!.zh)!;
+      got.push(i);
+      for (const id of t.ids) met[id].push(i);
+      t.g("p0", "force");
+      t.g("p0", "next");
+    }
+    return got;
+  };
+  const first = setup(3);
+  first.act("p0", { a: "start", game: "prompts" });
+  ok(t0(first).knows === false, "the room asks every phone");
+  first.g("p1", "met", { never: 7, likely: "%%" });
+  ok(t0(first, "p1").knows === true && t0(first).knows === false, "nonsense from a phone counts for nothing, and it isn't asked again");
+  const monday = play(first, 90);
+  ok(new Set(monday).size === 90, "one evening: no card twice");
+
+  // the next night, a table of its own: the same three, and what each of them has met
+  const next = setup(3);
+  next.act("p0", { a: "start", game: "prompts" });
+  met.p2 = [...met.p2, ...PROMPT_CARDS.never.flatMap((c, i) => (c.cat === "abroad" ? [i] : []))];
+  for (const id of next.ids) tell(next, id);
+  tell(next, "p1", PROMPT_CARDS.never.map((_, i) => i));
+  ok(next.ids.every((id) => t0(next, id).knows), "once each");
+  const tuesday = play(next, 90);
+  ok(!tuesday.some((i) => monday.includes(i)), "none of last night's");
+  ok(!tuesday.some((i) => PROMPT_CARDS.never[i].cat === "abroad"), "nor one that only one of them has met, while there are others");
+
+  // everybody has met all of them: the deal goes on as ever
+  const old = setup(3);
+  old.act("p0", { a: "start", game: "prompts" });
+  for (const id of old.ids) tell(old, id, PROMPT_CARDS.never.map((_, i) => i));
+  ok(new Set(play(old, 30)).size === 30, "people who have met everything play on");
+});
+
 ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
   const theirs = (m: "never" | "likely") => PROMPT_CARDS[m].filter((c) => !c.off && PROMPT_FAMILY_ALL.includes(promptCatAt(c, PROMPT_FAMILY_ALL)));
@@ -11586,7 +11743,9 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
     ok(!drinks(w.title) && !drinks(w.rule) && !drinks(w.line) && !drinks(w.badge), `rogue ${r.rank} reads without drinking (${w.rule.zh})`);
     ok(ruleWords(r, false).rule === r.rule, `rogue ${r.rank} unchanged when drinking`);
   }
-  for (const c of KING_COMMANDS) ok(!drinks(commandText(c, true)), `king command without drinking (${commandText(c, true).zh})`);
+  // (in the king's orders people lie down and count down, and a bar or a hotel isn't a drink)
+  const told = (x: { zh: string; en: string }) => /喝|酒(?!吧|店)|干杯/.test(x.zh) || /\b(drinks?|drank|drinking|sips?|downs? (it|the|a|your|their))\b/i.test(x.en);
+  for (const c of KING_COMMANDS) ok(!told(commandText(c, true)), `king command without drinking (${commandText(c, true).zh})`);
   for (const sl of DEFAULT_SLICES) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
   for (const d of [...DARES, ...FESTIVE.dare]) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
   // the wheel of fate deals the mild cards as they are, so a drinking card is spicy and has a dry version

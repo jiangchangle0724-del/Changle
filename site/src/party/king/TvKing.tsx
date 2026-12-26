@@ -1,12 +1,14 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
+import { useRoom } from "../../online/RoomContext";
 import type { KingView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Court } from "./Court";
 import { Edict, OrderWords, plainWords, type Named } from "./Edict";
+import { FateMark, FateWords, useTold } from "./Fate";
 import { Say } from "./Say";
 import { useKingShow } from "./useKingShow";
 import "./king.css";
@@ -20,6 +22,7 @@ import "../../styles/tv-king.css";
 export default function TvKing({ v, sound }: TvViewProps<KingView>) {
   const { tx, lang, zh } = useLang();
   const { name } = useSeats();
+  const { now } = useRoom();
   const pen = usePenaltyText();
   const s = useKingShow(v, null);
   const calm = reduced();
@@ -29,6 +32,9 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: name(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;
   const inBlanks = v.cmd?.raw ? v.cmd.nums.map((n) => people.find((p) => p.n === n)) : [];
+
+  const fate = v.cmd?.fate;
+  const [told, tell] = useTold(`${v.at}`, fate, s.found, now() - (v.at ?? 0) > 20_000);
 
   // how tall the edict turns out: the court shows above it
   const edict = useRef<HTMLDivElement>(null);
@@ -96,8 +102,8 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
       </div>
       {s.beat === "call" && words && (
         <div className="tvk2-edict" ref={edict}>
-          <Edict lang={lang} sealed slam={!s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks : [])}>
-            <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks : []} />
+          <Edict lang={lang} sealed slam={!s.found} say={plainWords(fate && !told ? fate.tease : words, lang, v.cmd!.nums, s.found ? inBlanks : [])} from={v.cmd!.from} over={fate && <FateMark lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
+            {fate ? <FateWords fate={fate} words={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks : []} found={s.found} told={told} quiet={!sound} onTold={tell} /> : <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks : []} />}
           </Edict>
         </div>
       )}
