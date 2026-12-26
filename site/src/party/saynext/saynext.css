@@ -378,66 +378,6 @@ svg[data-hot="yes"] .sn-rope {
   font-weight: 700;
   line-height: var(--leading);
 }
-.sn-teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  width: 100%;
-}
-.sn-teams > button {
-  grid-column: 1 / -1;
-  justify-self: center;
-}
-.sn-teams section {
-  min-width: 0;
-  padding: var(--space-3) var(--space-2);
-  border-radius: var(--r-panel);
-  background: color-mix(in oklab, var(--sn) 16%, var(--color-bg));
-  text-align: center;
-}
-.sn-teams h3 {
-  margin: 0 0 var(--space-1);
-  color: var(--sn);
-  font-size: var(--text-md);
-  font-weight: 800;
-}
-.sn-teams ul {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sn-teams li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: 36px;
-}
-.sn-teams li > button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  font-weight: 700;
-}
-.sn-teams li > button svg {
-  flex: none;
-  color: var(--color-text-2);
-}
-.sn-teams li > button:disabled svg {
-  visibility: hidden;
-}
-.sn-teams li > span:last-child {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* on its side (and on a computer): the teams sit left and right of it, nobody upside down */
 @media (orientation: landscape) {
@@ -561,6 +501,13 @@ svg[data-hot="yes"] .sn-rope {
 }
 .sn-tv-floor:has(> .sn-answers, > .sp-awards) .sn-tv-mid > img {
   width: 330px;
+}
+/* (with something to read under them they stand back a little: the title keeps clear of the line at the top) */
+.sn-tv-floor:has(> .sn-answers) {
+  padding-top: 40px;
+}
+.sn-tv-floor:has(> .sn-answers) .sn-tv-mid {
+  width: 1300px;
 }
 .sn-tv-floor .sn-card small {
   font-size: 34px;

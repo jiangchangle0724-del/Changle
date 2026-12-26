@@ -1,5 +1,5 @@
 import { Crown, Eye, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { JOKES } from "../../data/crack";
 import { GAME_BY_ID } from "../../games/registry";
 import { Toggle } from "../../games/Setup";
@@ -98,8 +98,14 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
   useEffect(() => {
     if (!judged || !begun) return;
     sitting.arm();
-    // (never once in the picture: the table is asked)
-    const id = window.setTimeout(() => !sitting.known && g("crack", { round: v.round, sure: false }), 6000);
+    // (not in the picture, or laughing since before it began: the table is asked. A slow phone, still learning a face it sees, goes on)
+    let id = 0;
+    const look = () => {
+      if (sitting.known) return;
+      if (sitting.seen && !sitting.laughing) id = window.setTimeout(look, 1000);
+      else g("crack", { round: v.round, sure: false });
+    };
+    id = window.setTimeout(look, 6000);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [judged, begun, v.round]);
@@ -357,7 +363,8 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
             {awayIn > 0 && (zh ? `，${names(Object.keys(v.away))}不见了 ${awayIn}` : `, ${names(Object.keys(v.away))} back in ${awayIn}?`)}
           </p>
           {holding && how === "cam" && !on && <CamButton cam={cam} zh={zh} block />}
-          <ul className="ck-crowd" data-large={!judged || undefined}>
+          {/* (without a mirror over them they have the screen: two, three or four in a row) */}
+          <ul className="ck-crowd" data-large={!judged || undefined} style={{ ["--cols" as string]: v.in.length > 9 ? 4 : v.in.length === 3 || v.in.length > 4 ? 3 : 2, ["--n" as string]: v.in.length } as CSSProperties}>
             {v.in.map((p) => {
               const seat = room?.seats.find((s) => s.id === p);
               const still = left.includes(p);

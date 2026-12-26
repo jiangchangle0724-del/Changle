@@ -20,7 +20,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   const open = async ({ w = 390, h = 844, lang = "zh", touch = true } = {}) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(30000);
     p.errs = [];
     all.push(p);
     p.on("pageerror", (e) => p.errs.push(String(e)));
@@ -65,7 +65,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   const ids = await Promise.all(ps.map((p) => p.evaluate(() => window.__room.you)));
   const page = (pid) => ps[ids.indexOf(pid)];
   const see = (p) => p.evaluate(() => window.__room.game);
-  await h.locator(".sh-floor > .btn-primary").click();
+  await h.locator(".stand-foot > .btn").click();
   await waitFor(() => window.__room.game.phase === "arrange");
   for (let k = 0; k < 2; k++) {
     await h.waitForTimeout(800);

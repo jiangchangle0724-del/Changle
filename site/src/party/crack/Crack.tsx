@@ -69,6 +69,7 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [caught, setCaught] = useState<Caught | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
   const [seen, setSeen] = useState(false);
+  const [grin, setGrin] = useState(false);
   useKeepProgress<Kept>({ mode, chair, seats, turn, bouts, eyes, between: phase === "after" }, bouts.length > 0 && phase !== "end");
   useWakeLock(phase !== "setup" && phase !== "end");
 
@@ -97,6 +98,7 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     cam.onLook = (faces, t) => {
       sitting.feed(faces, t);
       setSeen(sitting.seen);
+      setGrin(sitting.laughing);
     };
     return () => {
       cam.onLook = null;
@@ -307,7 +309,7 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       )}
       {phase === "calm" && (
         <p className="ck-note" role="status" style={{ ["--come" as string]: calm }}>
-          {seen ? (zh ? "别笑，记一下你平时的脸" : "Straight faces. Learning yours") : zh ? "人不见了，坐回来" : "Lost you. Sit back in"}
+          {!seen ? (zh ? "人不见了，坐回来" : "Lost you. Sit back in") : grin ? (zh ? "先笑完，板起脸来再开始" : "Laugh it out. It starts with a straight face") : zh ? "别笑，记一下你平时的脸" : "Straight faces. Learning yours"}
         </p>
       )}
     </Mirror>

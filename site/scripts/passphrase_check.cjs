@@ -77,7 +77,7 @@ const bad = [];
     await Promise.all([...ps.slice(0, 4).map((p, i) => p.screenshot({ path: S + `net-${t}-${i}.png` })), tv.screenshot({ path: S + `net-${t}-tv.png` })]);
   };
   await all("a");
-  await h.locator(".psp-buttons .btn-primary").click();
+  await h.locator(".stand-foot > .btn").click();
   await h.waitForFunction(() => window.__room.game.phase === "call");
   await h.waitForTimeout(800);
   const ids = await Promise.all(ps.map(me));
