@@ -42,7 +42,7 @@
     <script>
       (function () {
         // (this file answers every address without a page of its own too, and the home page's first picture, below, isn't theirs)
-        if (!/^\/((zh|en)\/?)?$/.test(location.pathname) || location.hash.startsWith("#/")) document.documentElement.dataset.away = "";
+        if (!/^\/((zh|en)\/?)?$/.test(location.pathname) || /^#\//.test(location.hash)) document.documentElement.dataset.away = "";
         var asked = /[?&]skin=(\w+)/.exec(location.search), now = /^(127\.|localhost)/.test(location.hostname) && /[?&]now=([^&]+)/.exec(location.search);
         var here = new Date((now ? Date.parse(decodeURIComponent(now[1])) : Date.now()) - 252e5), day = (here.getUTCMonth() + 1) * 100 + here.getUTCDate();
         // (the evening of the lanterns, the fifteenth day of the Lunar New Year, from 2027 on)

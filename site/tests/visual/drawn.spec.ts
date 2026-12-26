@@ -15,6 +15,7 @@ const spots: Spot[] = [
   { path: '/cny', file: 'cny', parts: NYE },
   { path: '/split', file: 'split', parts: ['.ui-hall', '.split-bar-title', '.split-show-one.is-on', '.split-show-one.is-on strong', '.split-first h2', '.split-first li:first-child', '.split-first li:last-child', '.split-first-actions > .ui-button', '.split-first-more > :last-child'] },
   { path: LEDGER, file: 'split-in/snow', parts: ['.split-bar .ui-button', '.split-bar-title', '.split-arriving .ui-skeleton-shape', '.split-arriving > :last-child .ui-skeleton-shape:last-child'] },
+  { path: '/tools', file: 'tools', parts: ['.wordmark', '.home-music', '.ui-lang', '.tool-when .ui-tile', '.tool-go .ui-tile-title', '.tool-split .ui-tile-line', '.tools > :last-child', '.dock-join', '.dock-item[aria-current]'] },
   { path: '/tools/price', file: 'tools/price', parts: ['.ui-hall', '.shop-modes', '.shop-say h2', '.shop-say p', '.shop-sample', '.shop-item:first-child .shop-tag', '.shop-item:last-child .tag-price', '.tag-sticker', '.shop-move', '.shop-main'] },
   { path: '/tools/currency', file: 'tools/currency', parts: ['.ui-hall', '.ui-game-header h1', '.cash-now', '.note:first-child', '.note:first-child .note-figure', '.note:last-child .note-who', '.day-tools', '.key-cell:first-child', '.key-word'] },
   { path: '/tools/clock', file: 'tools/clock', parts: ['.ui-hall', '.ui-game-header h1', '.clock-now', '.window:first-child', '.window:nth-child(4) .window-name', '.window:nth-child(4) .window-time', '.day-main'], silent: ['.clock-now', '.window:first-child'] },

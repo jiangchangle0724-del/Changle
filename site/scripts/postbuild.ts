@@ -175,7 +175,6 @@ for (const g of GAMES.filter((g) => !g.hidden)) {
     },
   );
 }
-inEach("/tools", { title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", image: picture("default") }, PAGES["/tools"]);
 // (these have their first picture in them, drawn by the app's own components: openingDrawn.ts)
 const drawn = await openingsDrawn(html, built);
 /** The page with it, and with more to read under it where there is some. */
@@ -183,6 +182,7 @@ const withDrawn = (id: string) => (body: string, lang?: Lang, guide?: string) =>
   const first = drawn.of(id, lang);
   return (first ? withOpening(body, first, drawn.light(id)) : body).replace("</body>", () => `${guide ?? ""}\n  </body>`);
 };
+inEach("/tools", { title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", image: picture("default"), head: drawn.head("tools") }, PAGES["/tools"], { finish: withDrawn("tools") });
 const TOOL_WORDS: Record<ToolId, string> = {
   currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
   clock: "世界时间：每个城市一扇窗，看得到那边的天气和灯。拖一下全世界一起转，一键找出大家都醒着的时间，定不下来就让大家投票。World clock: a window on every city's sky and weather. Drag to turn the world, or find when everyone is awake and let them vote on it.",

@@ -51,6 +51,7 @@ const SPOTS: Record<string, Spot> = {
   // (/split/<id> is this page as well, and with its world's name after it, as links that are sent have it, one of split-in/: public/_redirects)
   split: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { page: { path: "/split" }, finding: { path: "/split", keeps: SOMEBODY }, ledger: A_LEDGER }, app: ".split-page", waits: ".split-show-one.is-on img", light: AMBER },
   ledger: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { ledger: A_LEDGER }, app: ".split-page", light: AMBER },
+  tools: { at: "tools", parts: ["ToolsTab"], faces: { page: { path: "/tools", dock: "tools" } }, app: ".tools", light: LIGHTS.tools },
   price: { at: "tools/price", parts: ["screens", "ToolsTab", "PricePage"], faces: { page: { path: "/tools/price" } }, app: ".shop", light: AMBER },
   currency: { at: "tools/currency", parts: ["screens", "ToolsTab", "Currency"], faces: { page: { path: "/tools/currency" } }, app: ".cash", light: AMBER },
   clock: { at: "tools/clock", parts: ["screens", "ToolsTab", "WorldClock"], faces: { page: { path: "/tools/clock" } }, app: ".clock", light: AMBER },
@@ -128,6 +129,11 @@ const OWN = (file: (source: string) => string) => {
             });
           };
           var own = {
+            // (what the two cards say of this moment, the app says; and the music's button is lit if it plays here)
+            tools: function () {
+              hide(".tools [href='/tools/clock'] .ui-tile-line"), hide(".tools [href='/tools/currency'] .ui-tile-line");
+              if (set.music && set.sound) one(".home-music").setAttribute("aria-pressed", "true");
+            },
             // (the bar at the bottom is the site's four places', not a page's under one of them)
             me: function () { if (/friends/.test(location.pathname)) all(".dock, .foot-edge").forEach(function (bar) { bar.remove(); }); },
             nye: function () {${clock(`pick(${both(nye.until)}).replace("{year}", to.getFullYear())`, `now.getMonth() || now.getDate() > 1 ? new Date(now.getFullYear() + 1, 0, 1) : null`)}
