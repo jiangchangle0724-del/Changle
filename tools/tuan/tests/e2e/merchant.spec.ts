@@ -361,6 +361,7 @@ test("收款对账: the bank's emails pasted on the phone are matched to orders 
   await leoBox.check();
   await merchant.getByRole("button", { name: "标记已收款（2 单）" }).click();
   await expect(merchant.locator(".toast")).toHaveText("已标记 2 单已收款");
+  await expect(merchant.locator(".pay-counts")).toHaveText(/标好 2 单\s*没对上 1 笔/);
   await expect(rows.nth(0).locator(".pay-why")).toHaveText("这单已经标过收款");
   await expect(rows.nth(1).locator(".pay-why")).toHaveText("这单已经标过收款");
   await expect(merchant.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
@@ -397,7 +398,8 @@ test("卖出第一单: a new shop's first order is cheered once on its merchant'
   await expect(cheer).toContainText("开张大吉");
   await expect(cheer.locator(".cheer-big")).toHaveText("卖出第一单啦！");
   await expect(cheer.locator(".cheer-line")).toHaveText(`「${name}」收到了第一单。把好消息发到群里，下一单来得更快。`);
-  await expect(merchant.locator(".toast")).toHaveCount(0);
+  // (gone as it comes, not when its own time is up: it would sit over the words)
+  await expect(merchant.locator(".toast")).toHaveCount(0, { timeout: 1500 });
   await fits(merchant, "a shop's first sale, cheered");
   // the thing to do next: its poster, for the group chats
   await cheer.getByRole("button", { name: "发到群里" }).click();

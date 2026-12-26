@@ -4,7 +4,7 @@
 // (Editor.tsx), to be saved there with the rest. One the shop has already changes its price and nothing else. The text is
 // read on this phone and sent nowhere.
 import { useRef, useState } from "preact/hooks";
-import { asItem, readList, type Pasted, type PastedGood } from "../../engine/paste";
+import { asItem, listName, readList, type Pasted, type PastedGood } from "../../engine/paste";
 import { ITEMS_MAX, VARIANT_MAX } from "../../engine/offer";
 import { termsOf, type Terms, type TermsDelivery, type TermsPoint } from "../../engine/terms";
 import { areas } from "../../engine/areas";
@@ -112,6 +112,9 @@ function alsoOf(title: string, terms: Terms, wants: Wants, kind: ShopKind): Also
   return list;
 }
 
+/** "周六自提", "本周末团购": a day, and what's done on it. */
+const WHEN = /^(?:[本这下]?(?:周|星期|礼拜)[一二三四五六日天末]?)?(?:自提|自取|取货|到货|发货|送货|开团|团购|接龙)*$/;
+
 interface Into {
   shop: string;
   kind: ShopKind;
@@ -121,14 +124,19 @@ interface Into {
 /** A list as it's looked over: its goods in rows, what else it says, and the lines that are neither. */
 function lookedOver(list: Pasted, text: string, { shop, kind, had, wants }: Into): { rows: Row[]; also: Also[]; left: string[] } {
   const at = Date.now();
-  const title = list.title.startsWith(shop) ? list.title.slice(shop.length).trim() : list.title;
+  // (its name on a line of its own, or in the brackets a list in a group chat starts with: "【周末小厨房】周六自取")
+  const own = list.title || listName(text);
+  const title = own.startsWith(shop) ? own.slice(shop.length).trim() : own;
+  const terms = termsOf(text, at);
   return {
     rows: rowsOf(list, had),
-    also: alsoOf(title || list.title, termsOf(text, at), wants, kind),
+    also: alsoOf(title || list.title, terms, wants, kind),
     // (a line that became one of those isn't left out)
     left: list.left.filter((line) => {
       const { closesAt, points, delivery } = termsOf(line, at);
-      return !((closesAt !== null && wants.closes) || points.length || delivery.length);
+      // (nor the one with its name, where the rest of it only says the day it's picked up, which is in there too)
+      const rest = own && wants.title && line.includes(`【${own}】`) ? line.replace(`【${own}】`, "").replace(/[^\p{L}\p{N}]/gu, "") : null;
+      return !((closesAt !== null && wants.closes) || points.length || delivery.length || rest === "" || (rest !== null && terms.points.length && WHEN.test(rest)));
     }),
   };
 }

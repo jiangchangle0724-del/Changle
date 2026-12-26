@@ -289,6 +289,10 @@ describe("what made-up lists found", () => {
     expect(goods("水餃 22蚊\n蛋撻 每個2.5刀\n五花肉 一磅$7.99")).toEqual(["水餃 | $22", "蛋撻 | $2.5 /each", "五花肉 | $7.99 /lb"]);
     expect(goods("牛轧糖 原价22元，现价18元/包\n扣肉 原价$30 特价每份$25\n皂 $8")).toEqual(["牛轧糖 | $18 (was 22) /pack", "扣肉 | $25 (was 30) /portion", "皂 | $8"]);
     expect(goods("水饺 50/袋 $22\nCookies 12/pack $15\nSoap $8/bar")).toEqual(["水饺 | $22 /bag · 50 个", "Cookies | $15 /pack · 12 pcs", "Soap | $8 /each"]);
+    expect(goods("糯米鸡 2/份 $12\nSticky rice in lotus leaf, 2/portion $12")).toEqual(["糯米鸡 | $12 /portion · 2 个", "Sticky rice in lotus leaf | $12 /portion · 2 pcs"]);
+    // (one for 22 and two for 40; a limit said short; a price before what's left)
+    expect(goods("水饺 22/袋 2袋40\n红烧肉 $18/份，2份35\n蛋挞 2.5/个 6个14")).toEqual(["水饺 | $22 /bag «2 袋 $40»", "红烧肉 | $18 /portion «2 份 $35»", "蛋挞 | $2.5 /each «6 个 $14»"]);
+    expect(goods("水饺 $22/袋 限2袋\n红烧肉 18/份 限购3份\nPork belly 18/portion 2 left")).toEqual(["水饺 | $22 /bag {≤2}", "红烧肉 | $18 /portion {≤3}", "Pork belly | $18 /portion {2}"]);
     expect(goods("水饺：22/袋，50个\n蛋挞：2.5/个，6个起")).toEqual(["水饺 | $22 /bag · 50 个", "蛋挞 | $2.5 /each «6个起»"]);
     expect(goods("扣肉\n原价$30，现价$25\n蛋挞\n$2.5\n水饺（50个/袋）\n每袋22刀")).toEqual(["扣肉 | $25 (was 30)", "蛋挞 | $2.5", "水饺 | $22 /bag · 50 个"]);
     // (250ml 10，500ml 18: no ten thousand five hundred)

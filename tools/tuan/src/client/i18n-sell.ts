@@ -34,14 +34,21 @@ export const SELL_STRINGS = {
   sellTryKept: { zh: "接龙只记在这台手机上，店开了一点就放好。照片到时候再加。", en: "Your list stays on this phone, ready to put in once your shop is open. Photos can come later." },
 
   sellSee: { zh: "看看是怎么用的", en: "See it at work" },
-  sellFilmOpen: { zh: "开团三步", en: "Opening" },
-  sellFilmOpenLine: { zh: "写上商品和照片，定好截单和取货，一分钟开团，海报自己画好。", en: "Add your goods and photos, set when it closes and where to pick up: open in a minute, the poster drawn for you." },
+  sellFilmOpen: { zh: "一分钟开团", en: "Opening" },
+  sellFilmOpenLine: { zh: "贴一段接龙，照片一次选好，截单和取货也读出来了。开了团，朋友圈的图跟着画好。", en: "Paste your list and pick the photos once; closing time and pickup are read too. It's open, and your post is drawn." },
   sellFilmFirst: { zh: "卖出第一单", en: "First sale" },
   sellFilmFirstLine: { zh: "邻居点开链接下单，你的手机马上就响，还帮你把好消息发到群里。", en: "A neighbour opens the link and orders; your phone rings at once, ready to tell your groups." },
   sellFilmMatch: { zh: "收款对账", en: "Getting paid" },
   sellFilmMatchLine: { zh: "把银行的到账邮件贴进来，对上的订单自动打勾，一起标记已收款。", en: "Paste your bank's deposit emails: the orders they match tick themselves, then mark them all paid." },
   sellSecs: { zh: "{n} 秒", en: "{n} s" },
   sellPlay: { zh: "播放「{name}」{secs}", en: "Play {name}, {secs}" },
+
+  // 发朋友圈 (T181) as it comes out, for the example kitchen
+  sellPost: { zh: "发朋友圈的图，也画好了", en: "Your post, made for you" },
+  sellPostLine: { zh: "照着你的商品和照片排好九张图，文字也写好，存下来就能发。海报、小红书和袋子上的标签也一样。", en: "Nine pictures from your goods and photos, with the words to go with them: save them and post. The poster and the bag labels are made the same way." },
+  sellPostShop: { zh: "阿婆私房菜", en: "Granny's Kitchen" },
+  sellPostWords: { zh: "手工水饺、梅菜扣肉、狮子头，随时都能订。扫中间的码就能下单。", en: "Handmade dumplings, braised pork and meatballs, any day. Scan the code in the middle to order." },
+  sellPostAlt: { zh: "示例店发的九张图：每样商品一张，写着名字和价钱，中间一张是二维码", en: "The example shop's nine pictures: one for each good with its name and price, and a code to scan in the middle" },
 
   sellDemos: { zh: "看看示例店", en: "See example shops" },
   sellStepsTitle: { zh: "三步开张", en: "Open in three steps" },
@@ -50,9 +57,10 @@ export const SELL_STRINGS = {
   sellStep2: { zh: "站长看过就开", en: "We read it, and you're open" },
   sellStep2Line: { zh: "站长看过你的申请，通过了会发邮件告诉你。", en: "The site's owner reads your application, and an email tells you when you're in." },
   sellStep3: { zh: "开团，发到群里", en: "Open, and send it round" },
-  sellStep3Line: { zh: "放上商品和照片，海报和接龙文案都给你准备好，发到微信群就行。", en: "Add your goods and photos; the poster and the group-chat text are made for you to send." },
+  sellStep3Line: { zh: "放上商品和照片，朋友圈的图、海报和接龙文案都给你准备好，发出去就行。", en: "Add your goods and photos; the pictures for a post, the poster and the group-chat text are made for you to send." },
 
   sellGetTitle: { zh: "开了店，你就有", en: "With a shop, you get" },
+  sellGetRest: { zh: "还有 {n} 样", en: "{n} more" },
   sellGetPage: { zh: "一个好看的店铺页：封面、颜色、Logo 都能自己换", en: "A shop page that looks good, in your own cover, colour and logo" },
   sellGetAnyDay: { zh: "商品一直摆着随时下单，想凑单时再开团购", en: "Goods buyers can order any day, and group buys when you want them" },
   sellGetBook: { zh: "台球厅、KTV、美甲也能用：客人看好空位自己约，满了扫码取号，店里的大屏会叫号", en: "Pool halls, karaoke and salons too: people see what's free and book it, or take a number when you're full, and a screen on your wall calls it" },

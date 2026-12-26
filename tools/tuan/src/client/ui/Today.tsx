@@ -81,10 +81,12 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
   useEffect(() => {
-    if (owner || !cheerDue(shop, Date.now())) return;
-    setCheer(true);
-    say(null);
+    if (!owner && cheerDue(shop, Date.now())) setCheer(true);
   }, [shop.firstAt, shop.status, shop.rights, shop.slug, owner]);
+  // (the desk rings for that order after this, with its own words: they go as the sheet comes)
+  useEffect(() => {
+    if (cheer) say(null);
+  }, [cheer]);
   // (the asking, as the merchant who sent it sees it: the owner answers it under 站长)
   const asked = owner ? undefined : shop.application;
   const declined = asked?.state === "declined";

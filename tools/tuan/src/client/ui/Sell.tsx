@@ -1,8 +1,8 @@
 import { came } from "../came";
 import { track } from "../track";
 // 开店 (/tuan/sell): for whoever might open a shop here, what it is and why, the tool at work in three
-// short films (the demo films, tools/tuan/demo: 开团三步, 卖出第一单, 收款对账, in the reader's
-// language), the three steps to open, what comes with a shop, the money, the questions people ask,
+// short films (the demo films, tools/tuan/demo: 一分钟开团, 卖出第一单, 收款对账, in the reader's
+// language), a post it made, the three steps to open, what comes with a shop, the money, the questions people ask,
 // and the way in (/tuan/my/apply). Loaded on its own (main.tsx), with its words (i18n-sell.ts) and
 // films (src/client/media/, played by the Worker a piece at a time: src/server/media.ts).
 import "../i18n-sell";
@@ -24,6 +24,8 @@ import openEn from "../media/open-en.mp4";
 import openEnStill from "../media/open-en.jpg";
 import openZh from "../media/open-zh.mp4";
 import openZhStill from "../media/open-zh.jpg";
+import postEn from "../media/post-en.jpg";
+import postZh from "../media/post-zh.jpg";
 import { keepList } from "../list";
 import { brandStyle, IconCalendar, IconCheck, IconCopy, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
 import { SellFriend, SellShare } from "./SellShare";
@@ -58,14 +60,17 @@ const IconVan = () => svg(22, <path d="M3 7h11v9.5H3zM14 10.5h3.5l3.5 3.5v2.5h-7
 const IconWorld = () => svg(22, <path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3.5 12h17M12 3.2c2.4 2.6 3.6 5.5 3.6 8.8s-1.2 6.2-3.6 8.8c-2.4-2.6-3.6-5.5-3.6-8.8s1.2-6.2 3.6-8.8z" />, 2);
 const IconPlay = () => svg(30, <path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor" />, 2);
 
+/** What comes with a shop: what everybody asks for first, the rest folded away. */
 const GETS: [Key, () => VNode][] = [
   ["sellGetPage", IconShop],
-  ["sellGetAnyDay", IconBag],
-  ["sellGetBook", () => <IconCalendar size={22} />],
-  ["sellGetMade", IconWand],
   ["sellGetNoApp", IconPhone],
+  ["sellGetAnyDay", IconBag],
   ["sellGetRing", IconRing],
   ["sellGetNumbers", IconBars],
+];
+const MORE: [Key, () => VNode][] = [
+  ["sellGetMade", IconWand],
+  ["sellGetBook", () => <IconCalendar size={22} />],
   ["sellGetBack", IconCoupon],
   ["sellGetAds", IconUp],
   ["sellGetMore", IconVan],
@@ -140,6 +145,7 @@ export function Sell() {
 
       <Try onList={setList} onNear={setNear} />
       <Stage />
+      <Post />
       <Demos />
 
       <section class="sell-block" aria-labelledby="sell-steps">
@@ -165,16 +171,14 @@ export function Sell() {
         <h2 class="sell-h2" id="sell-get">
           {t("sellGetTitle")}
         </h2>
-        <ul class="sell-gets">
-          {GETS.map(([words, Icon]) => (
-            <li key={words}>
-              <span class="sell-ico">
-                <Icon />
-              </span>
-              {t(words)}
-            </li>
-          ))}
-        </ul>
+        <Gets of={GETS} />
+        <details class="sell-more">
+          <summary class="btn btn-quiet">
+            {t("sellGetRest", { n: MORE.length })}
+            <IconNext />
+          </summary>
+          <Gets of={MORE} />
+        </details>
       </section>
 
       <a class="sell-hall" href={`${BASE}/hall`}>
@@ -232,6 +236,42 @@ export function Sell() {
         </div>
       )}
     </div>
+  );
+}
+
+const Gets = ({ of }: { of: typeof GETS }) => (
+  <ul class="sell-gets">
+    {of.map(([words, Icon]) => (
+      <li key={words}>
+        <span class="sell-ico">
+          <Icon />
+        </span>
+        {t(words)}
+      </li>
+    ))}
+  </ul>
+);
+
+/** 发朋友圈 (T181) as it comes out: the example kitchen's nine pictures, as a friend sees them, in one (media/post-*.jpg, demo/README.md). */
+function Post() {
+  const lang = useLang();
+  return (
+    <section class="sell-block" aria-labelledby="sell-post">
+      <h2 class="sell-h2" id="sell-post">
+        {t("sellPost")}
+      </h2>
+      <p class="sell-try-line">{t("sellPostLine")}</p>
+      <figure class="sell-post">
+        <span class="sell-post-who" aria-hidden="true">
+          {[...t("sellPostShop")][0]}
+        </span>
+        <figcaption>
+          <strong>{t("sellPostShop")}</strong>
+          <span>{t("sellPostWords")}</span>
+        </figcaption>
+        <img src={lang === "zh" ? postZh : postEn} alt={t("sellPostAlt")} width={1000} height={1000} loading="lazy" decoding="async" />
+      </figure>
+    </section>
   );
 }
 

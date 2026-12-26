@@ -1703,6 +1703,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     }
     setStep(to);
     setSaid(null);
+    // (what was said of the step before would sit over this one)
+    setToast(null);
     scrollTo(0, 0);
   }
 
@@ -2331,7 +2333,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     <button type="button" class="row-btn" onClick={() => go(2)}>
                       <span class="mine-what">
                         <strong>{[draft.opens && fromField(draft.opens) !== null ? t("wizOpens", { when: whenText(fromField(draft.opens)!) }) : "", fromField(draft.closes) !== null ? t("wizCloses", { when: whenText(fromField(draft.closes)!) }) : t("wizNoCloses"), draft.weekly ? t("weeklyTag") : ""].filter(Boolean).join(" · ")}</strong>
-                        <span class="hint">{t("wizWays", { p: draft.points.length, r: draft.rules.length })}</span>
+                        <span class="hint">{[draft.points.length && t("wizPoints", { n: draft.points.length }), draft.rules.length && t("wizAreas", { n: draft.rules.length })].filter(Boolean).join(" · ")}</span>
                       </span>
                       <IconNext />
                     </button>
