@@ -202,6 +202,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   // (the DJ booth is drawn round a 16:9 video: its stage stays as it is, and its sky and its floor go on past it)
   return (
     <Fit
+      main
       outside={
         <>
           <TvUpright gate={gate} play={live} turn={!speaker} onWay={want} />

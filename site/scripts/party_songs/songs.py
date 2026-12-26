@@ -3,15 +3,12 @@
 生日快乐's tune is "Good Morning to All" (the Hill sisters, 1893), anybody's by now. The other places have songs the site
 recorded before: 干杯 the toast from La Traviata, 恭喜 the Radetzky March, 欢迎你 The Entertainer, 谢谢你 Pachelbel's canon
 (public/sounds/newyear), 圣诞快乐 a carol (public/sounds/xmas). Written, played and mixed in the studio of
-木头人蹦迪's songs (../freeze_songs), with the drums and the helpers of the carols (../xmas_songs)."""
-import importlib.util
+木头人蹦迪's songs (../freeze_songs), with the drums and the helpers of the feasts' songs (../feast_songs)."""
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("carols", os.path.join(HERE, "../xmas_songs/songs.py"))
-carols = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(carols)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../feast_songs"))
+import band  # noqa: E402 (first: it stands in for the synthesizer that isn't played)
 
 from session import Session  # noqa: E402
 from studio import changes, comp, moved, tune  # noqa: E402
@@ -41,7 +38,7 @@ def birthday(s: Session):
     pick = tune("C4/t. C4//t")
     v = tune("D4t C4t F4t E4-t C4/t. C4//t | D4t C4t G4t F4-t C4/t. C4//t | C5t A4t F4t E4t D4t Bb4/t. Bb4//t | A4t F4t G4t F4-t rt", 4)
     p = changes("F C7 | C7 F | F Bb | F C7 F .")
-    waltz, waltz_bass, sec = carols.waltz, carols.waltz_bass, carols.sec
+    waltz, waltz_bass, sec = band.waltz, band.waltz_bass, band.sec
     soft = {"triangle": (-23, "3:x.....x....."), "bd_soft": (-9, "3:x.....x....."), "shaker": (-25, "3:..o.o...o.o.")}
     full = {"kick": (-3, "3:x.....x....."), "snare_ac": (-15, "3:..o.o...o.o."), "claps": (-13, "3:..x.x...x.x."), "tamb": (-19, "3:..x.x...x.x."), "shaker": (-23, "3:-o-o-o-o-o-o")}
     roll = {"kick": (-3, "3:x.....x....."), "snare_ac": (-12, "3:x.o.o.xoxxxx"), "claps": (-12, "3:..x.x.xxxxxx")}

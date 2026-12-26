@@ -296,15 +296,18 @@
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。
 - 站长账号（MASTER_EMAIL）可以长按网站上的任何字直接改，所有人一分钟内看到（Steve 2026-11-21，`src/shared/copy.ts`、`account/CopyEditor.tsx`，后台「改字」能逐条恢复）。按原文一模一样地替换，中英文页面都算；代码里的字是原文，线上可能不一样，所以别靠读页面上的字做判断。站长自己的说明和后台的改字列表不跟着换（`data-copy-off`）。
 - 共用的小按钮、芯片和语言开关至少 44，挨得近的分段按钮用 48。
-- 圣诞皮肤（Steve 2026-12-24）：按卑诗的日期，12 月 17 到 29 日自己穿上、自己脱下，不用谁去开关。`index.html` 在画出第一笔之前给 `<html>` 写上
-  `data-skin="xmas"`，再要 `site/src/styles/xmas.css`（平时的首次下载里没有它，`scripts/skins.ts`），所以不会先紫后绿。穿它的是游戏外面的地方：首页和
-  几个页签、联机桌、我的、登录、会员、大屏的包厢；游戏里面还是游戏自己的灯。夜色的紫换成一样深的冷杉绿，字和按钮的对比度不变；主按钮「开局」是红的，
-  上沿有雪。圣诞歌跟着同一段日子（`lib/carols.ts`）。任何一天看它：网址后面加 `?skin=xmas`，不看加 `?skin=none`。再做一套（春节）：照 `xmas.css` 写一份，
-  `index.html` 和 `scripts/skins.ts` 各加一项，图放 `art/` 下自己的文件夹。
+- 过节的皮肤（Steve 2026-12-24）：按卑诗的日期自己穿上、自己脱下，不用谁去开关。圣诞 12 月 17 到 29 日，新年 12 月 30 日到 1 月 20 日，春节 1 月 21 日到元宵节（`shared/season.ts` 的
+  `skinOf`，`index.html` 里有同样的日子，`tests/feasts.test.ts` 看着两边一样）。`index.html` 在画出第一笔之前给 `<html>` 写上 `data-skin`，再要那一套的样式
+  （平时的首次下载里没有它，`scripts/skins.ts`），所以不会先紫后绿。穿它的是游戏外面的地方：首页和几个页签、联机桌、我的、登录、会员、大屏的包厢；游戏里面还是游戏自己的灯。
+  - 怎么穿写在 `styles/skin.css`（顶上的彩带和两层灯、转桌、按钮上沿落的东西、站名的帽子、许愿罐），每一套只写自己的颜色和图：`styles/xmas.css`（冷杉绿，红「开局」，雪）、
+    `styles/newyear.css`（墨蓝，香槟金「开局」，彩纸；每天第一次打开，年份的气球从桌前升过去）、`styles/cny.css`（酒红，红包一样的「开局」，梅花瓣；每天第一次打开，
+    一个福字落下来，倒过来：福到了）。夜色换成一样深的颜色，字和按钮的对比度不变。
+  - 音乐跟着同一段日子（`lib/feasts.ts`，录音在 `scripts/feast_songs`）。落下来的东西和转桌时一道菜一个音的歌在 `season/Falling.tsx`、`season/tune.ts`，顶栏那句问候在 `season/Greeting.tsx`。
+  - 任何一天看它：网址后面加 `?skin=xmas`、`?skin=newyear`、`?skin=cny`，不看加 `?skin=none`。再做一套：照 `newyear.css` 写一份，`Skin`、`index.html`、`scripts/skins.ts` 各加一项，图放 `art/` 下自己的文件夹（一张对一张，画框一样大）。
 - 皮肤是看的和听的一整套，每块屏幕都一样（Steve 2026-12-25：「昨天电视投屏的声音还是老的背景音乐不是新设计的圣诞音乐」「保证以后也不要犯同样的错误」）。那几天
   凡是放背景音乐的屏幕只放这一季的歌：手机、电视（`/tv`）、投屏的手机（`tv/Watch.tsx`，和电视用同一个 `tv/roomMusic.ts`）、神回复写答案和结算的时候（`seasonBed`）。
   歌一时下不来就安静几秒再要，平常的音乐不顶替，不然一屋子放两样。自己带配乐的游戏（林波舞、猜歌名、戏精大赏、木头人蹦迪、打碟这些）照旧。
-  再做一套皮肤：歌写进 `lib/music.ts` 的 `SEASON_SONGS`（少了编译不过），日子写进 `tests/visual/season-sound.spec.ts`（少了测试不过，它把每块屏幕都听一遍）；上线以后
+  再做一套皮肤：歌写进 `lib/feasts.ts` 的 `FEASTS`（少了编译不过），日子写进 `tests/visual/season-sound.spec.ts`（少了测试不过，它把每块屏幕都听一遍）；上线以后
   `scripts/patrol.mjs` 每天在线上的电视页听，对不上就给 Steve 发信。新做一块会放背景音乐的屏幕，用 `useRoomMusic` 或 `startBackground`，别自己放。
 - 危险按钮已用夜色字，对比度从 3.2:1 到 6.0:1。
 - 面板、弹层和静按钮里的 `.muted` 已从 fog 换成 haze。

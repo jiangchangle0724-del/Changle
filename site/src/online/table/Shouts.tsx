@@ -18,6 +18,26 @@ type Shout = { seat: SeatView; say: Say; n: number; times: number; x: number; go
 const STAY = 2000;
 const FEELS_STAY = 3000;
 const DUCK = 240;
+/** how much of a phone's screen one of them takes, word and all, and the air between them and a button (px) */
+const TALL = 112;
+const AIR = 6;
+
+/**
+ * How far over the reaction buttons they come up on a phone: from behind the game's own buttons at the foot of the
+ * screen, or a 开始 is there to press and nobody sees it. Never higher than half way up (taps go through them anyway).
+ */
+function lift(box: HTMLElement | null): number {
+  if (!box || box.closest(".tv-canvas, .watch-canvas")) return 0;
+  // (from where it would be without: several shout in one breath, and the page has only seen the first)
+  const foot = box.getBoundingClientRect().bottom + (parseFloat(box.style.getPropertyValue("--lift")) || 0);
+  const buttons = [...document.querySelectorAll(".net-screen :is(.btn:not(.btn-sm), .next-dish)")].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0 && r.top < foot);
+  let edge = foot;
+  for (const r of buttons.sort((a, b) => b.bottom - a.bottom)) {
+    if (r.bottom < edge - TALL || r.top - AIR < window.innerHeight / 2) break;
+    edge = Math.min(edge, r.top - AIR);
+  }
+  return Math.round(foot - edge);
+}
 
 /**
  * Someone calls out during a game: they pop up over the edge of the screen with the word over their head,
@@ -31,6 +51,8 @@ export function Shouts({ screen = false }: { screen?: boolean }) {
   const { lang } = useStore();
   const label = useReactionLabel();
   const [up, setUp] = useState<Record<string, Shout>>({});
+  const box = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(0);
   const timers = useRef(new Map<string, number>()).current;
   const count = useRef(0);
   const playing = !!room?.playing;
@@ -54,6 +76,7 @@ export function Shouts({ screen = false }: { screen?: boolean }) {
     const i = room.seats.findIndex((s) => s.id === pid);
     if (i < 0) return;
     const n = ++count.current;
+    setOver(lift(box.current));
     const same = (was: Say) => ("r" in was && "r" in say && was.r === say.r) || ("v" in was && "v" in say && was.v === say.v);
     setUp((all) => {
       const was = all[pid];
@@ -73,7 +96,7 @@ export function Shouts({ screen = false }: { screen?: boolean }) {
   /** in the mood they have just put on, or the one that goes with what they say, for as long as they are up */
   const as = (seat: SeatView, feel?: Feel): SeatView => (feel ? { ...seat, feel: { f: feel, until: Infinity } } : seat);
   return (
-    <div className="shouts" aria-live="polite">
+    <div className="shouts" ref={box} style={{ ["--lift" as string]: `${over}px` } as CSSProperties} aria-live="polite">
       {Object.entries(up).map(([id, s]) => {
         const { say } = s;
         return (
