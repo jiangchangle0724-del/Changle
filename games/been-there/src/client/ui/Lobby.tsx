@@ -1,23 +1,29 @@
-// Before a game (a phone's, a laptop's): the table itself, a photograph of it, and one card with who's
-// playing and a big Start. Nothing has to be filled in: a phone that opens a room's link is given a team
-// of its own, the one-phone game is ready to start as it opens. What can be changed waits behind a tap:
-// a traveler (its name, who it is, how a computer plays it), the rules, how the game goes.
+// Before a game (a phone's, a laptop's): the table itself, a photograph of it, and one card with how long to
+// play, who's playing and a big Start; beside it, or first of all in a room with nobody else in it yet, the
+// link for friends who are somewhere else. Nothing has to be filled in: a phone that opens a room's link is
+// given a team of its own (a computer team's place, once the table is as big as it was set up for), the
+// one-phone game is ready to start as it opens, and has the last one there to carry on if it wasn't finished.
+// What can be changed waits behind a tap: a traveler (its name, who it is, how a computer plays it), the
+// rules, how the game goes.
 import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { MAX_TEAMS, MAX_TEAM_SIZE, TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type RoomView, type TeamView } from "../../room/protocol";
 import { START_CASH, START_CASH_CHOICES, TARGETS, type CashChoice, type Mode, type StyleId } from "../../engine";
-import { BASE, backToTable, file, joinUrl, onChangle, tableFrom } from "../base";
+import { getAlone, type Kept } from "../alone";
+import { backToTable, file, joinUrl, onChangle, served, tableFrom } from "../base";
 import { CHARACTERS } from "../art/characters";
 import { colon, getLang, money, setLang, t, tx, type Key } from "../i18n";
+import { canShare, inviteFrom, sendLink } from "../invite";
 import { prefs } from "../prefs";
 import { send, update } from "../store";
 import { FaceRing } from "./Hud";
 import { HowTo } from "./HowTo";
+import { sawLobby } from "./JoinIn";
 import { HouseIcon, RobotIcon, ShareIcon } from "./icons";
 import { WatchTv } from "./Settings";
 import { Switch } from "./Switch";
 import { warmTable } from "./warm3d";
-import { count, countStart } from "../count";
+import { countStart } from "../count";
 import { Btn, GameTitle, Sheet, styleName, teamLabel } from "./common";
 
 export function Qr({ text, size = 180 }: { text: string; size?: number }) {
@@ -27,31 +33,12 @@ export function Qr({ text, size = 180 }: { text: string; size?: number }) {
   return <div class="qr" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) }} />;
 }
 
-/** The code people join with: the changle.ca table's when the game came from one, else the room's. */
-export function RoomCode({ code, table, demo }: { code: string; table: string | null; demo?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  if (demo) return null;
-  const url = joinUrl(code, table, "friend");
-  const share = () => {
-    const done = () => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    };
-    // (the phone's own share sheet, where it has one; else the link is copied)
-    if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) navigator.share({ title: t("title"), text: t("shareText"), url }).then(() => count("share", "net", "invite"), () => {});
-    else
-      void navigator.clipboard?.writeText(url).then(() => {
-        done();
-        count("share", "net", "invite");
-      });
-  };
+/** The room's number, or the changle.ca table's when the game came from one: to say out loud, or check. */
+export function RoomCode({ code, table }: { code: string; table: string | null }) {
   return (
     <div class="roomcode">
       <span class="muted">{table ? t("tableCode") : t("room")}</span>
       <b class={table ? "tablecode" : "num"}>{table ?? code}</b>
-      <Btn kind="ghost" onClick={share}>
-        <ShareIcon size={20} /> {copied ? t("copied") : t("invite")}
-      </Btn>
     </div>
   );
 }
@@ -68,25 +55,33 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
   const ready = v.teams.filter((x) => x.bot || demo || x.members.length > 0).length >= 2;
   const unassigned = v.members.filter((m) => !m.team && m.role === "player");
   const table = demo ? null : tableFrom(v);
-  const full = v.teams.length >= MAX_TEAMS;
   const people = v.teams.filter((x) => !x.bot);
   const computers = v.teams.filter((x) => x.bot);
+  const full = v.teams.length >= MAX_TEAMS;
+  // (a computer team makes way for a person; with six teams of people, one more goes in with one of them)
+  const ownTeam = !full || computers.length > 0;
+  const noPlace = !ownTeam && !people.some((x) => x.members.length < MAX_TEAM_SIZE);
+  // Seats kept for friends: a room opened for more teams than are in it.
+  const waiting = demo ? 0 : Math.max(0, (v.places ?? 0) - v.teams.length);
+  const link = () => void sendLink(joinUrl(v.code, table, "friend"));
+  const kept = demo ? (getAlone()?.kept() ?? null) : null;
   // A phone that has just come in gets a team of its own: nobody has to find the button for it. (Once: a
   // player who leaves it, to watch or to join a friend's, isn't put back.)
   const seated = useRef(!!v.you.team);
   useEffect(() => {
     if (v.you.team) seated.current = true;
-    else if (!seated.current && !demo && v.you.role === "player" && !full) {
+    else if (!seated.current && !demo && v.you.role === "player" && !noPlace) {
       seated.current = true;
-      send({ t: "team", op: "create" });
+      send({ t: "team", op: "create", color: prefs.look ?? undefined });
     }
-  }, [v.you.team, full]);
+  }, [v.you.team, noPlace]);
   // (the 3D table is fetched while people get ready, so it's there when the game starts)
   useEffect(() => warmTable(), []);
+  useEffect(sawLobby, []);
   const team = v.teams.find((x) => x.id === picked);
   const changed = rulesNow(v);
   return (
-    <main class={`lobby${demo ? " solo" : ""}`}>
+    <main class={`lobby${demo ? " solo" : ""}${kept ? " has-kept" : ""}${host && !demo ? " hosting" : ""}`}>
       <div class="lobby-pic" aria-hidden="true" style={{ "--tall": `url(${file("3d/table-tall.webp")})`, "--wide": `url(${file("3d/table-wide.webp")})` }} />
       <header class="lobby-top">
         {table ? (
@@ -107,6 +102,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
       <div class="lobby-card">
         <GameTitle />
         <p class="lobby-goal">{t(v.settings.mode === "target" ? "goalLine_target" : "goalLine_time", targets(v))}</p>
+        {kept && <KeptGame kept={kept} />}
         {host && <LengthPick v={v} />}
         {/* (the host's phone is the one held out to scan; the others can still pass the link on) */}
         {!demo && (
@@ -115,6 +111,9 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
             <div>
               {host && <p class="invite-say">{t("scanIn")}</p>}
               <RoomCode code={v.code} table={table} />
+              <Btn class={host ? "send" : "ghost"} onClick={link}>
+                <ShareIcon size={20} /> {t(!host ? "inviteFriends" : canShare() ? "sendLink" : "copyLink")}
+              </Btn>
             </div>
           </div>
         )}
@@ -141,7 +140,15 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
               </li>
             );
           })}
-          {host && !demo && !full && (
+          {Array.from({ length: waiting }, (_, i) => (
+            <li key={`for${i}`} class="add">
+              <button type="button" aria-label={t("inviteFriends")} onClick={link}>
+                <span class="add-face">＋</span>
+                <b>{t("waitFriend")}</b>
+              </button>
+            </li>
+          ))}
+          {host && !demo && v.teams.length + waiting < MAX_TEAMS && (
             <li class="add">
               <button type="button" aria-label={t("addBot")} onClick={() => send({ t: "bot", op: "add" })}>
                 <span class="add-face">
@@ -151,15 +158,16 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
               </button>
             </li>
           )}
-          {!v.you.team && !demo && !full && (
+          {!v.you.team && !demo && ownTeam && (
             <li class="add">
-              <button type="button" onClick={() => send({ t: "team", op: "create" })}>
+              <button type="button" onClick={() => send({ t: "team", op: "create", color: prefs.look ?? undefined })}>
                 <span class="add-face">＋</span>
                 <b>{t("newTeam")}</b>
               </button>
             </li>
           )}
         </ul>
+        {host && !demo && v.places !== null && !waiting && computers.length > 0 && <p class="lobby-note">{t("giveWay")}</p>}
         {demo && (
           <div class="steppers">
             <Count
@@ -205,9 +213,10 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
           </p>
         )}
         {host ? (
-          <div class={`lobby-go${ready ? " ready" : ""}`}>
+          <div class={`lobby-go${ready ? " ready" : ""}${demo && served ? " with-friends" : ""}`}>
+            {demo && served && <InviteButton v={v} />}
             <Btn kind="primary" wide class="big" disabled={!ready} onClick={() => (demo && countStart(), send({ t: "start" }))}>
-              {t("start")}
+              {t(kept ? "startNew" : "start")}
             </Btn>
             {!ready && <p class="hint center">{t("needTwo")}</p>}
           </div>
@@ -227,12 +236,6 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
               {changed.length > 0 && <i class="dot" />}
             </button>
           )}
-          {/* (the other way to play: a table, everyone on their own phone; the site's card opens one) */}
-          {demo && (
-            <button type="button" onClick={() => location.assign(onChangle() ? "/g/been-there" : `${BASE}/`)}>
-              {t("ownPhones")}
-            </button>
-          )}
           {!demo && <LobbyWatch v={v} />}
         </nav>
         {!host && changed.length > 0 && <p class="muted center">{t("moreRulesNow", { list: changed.join(" · ") })}</p>}
@@ -244,17 +247,49 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
   );
 }
 
-/** How long it takes, chosen before anything else: a whole game, or a quarter of an hour. (The hour's
- * game, and what each of them means, are in the rules.) */
+/** The game left unfinished on this phone: whose it is, how far it got, and on with it. */
+function KeptGame({ kept }: { kept: Kept }) {
+  const amount = money(kept.worth);
+  return (
+    <button type="button" class="lobby-kept" onClick={() => getAlone()!.resume()}>
+      <FaceRing color={kept.color} size={46} p={kept.goal ? Math.min(1, kept.worth / kept.goal) : null} mood="happy" />
+      <span class="lobby-kept-say">
+        <b>{t("keptTitle")}</b>
+        <small>{kept.goal ? t("keptGoal", { amount, goal: money(kept.goal) }) : t("keptLeft", { amount, mins: Math.max(1, Math.ceil((kept.left ?? 0) / 60_000)) })}</small>
+      </span>
+      <span class="lobby-kept-go">{t("keptGo")}</span>
+    </button>
+  );
+}
+
+/** 邀请好友 beside Start on the one-phone game's page: a room set up as this one is, and its link to send. */
+export function InviteButton({ v, big }: { v: RoomView; big?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Btn
+      kind={big ? "primary" : undefined}
+      class={big ? "" : "invite"}
+      wide={big}
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        // (it leaves for the room; still here, it didn't open: again, then)
+        void inviteFrom(v).then((ok) => !ok && setBusy(false));
+      }}
+    >
+      <ShareIcon size={20} /> {t(big ? "inviteGo" : "inviteFriends")}
+    </Btn>
+  );
+}
+
+/** How long it takes, chosen before anything else. (What each of them means is in the rules.) */
 function LengthPick({ v }: { v: RoomView }) {
   const { mode } = v.settings;
-  const whole: Mode = mode === 60 ? 60 : "target";
   return (
     <div class="lobby-length" role="radiogroup" aria-label={t("length")}>
-      {([whole, 15] as Mode[]).map((m) => (
-        <button key={m === 15 ? "quick" : "whole"} type="button" role="radio" aria-checked={mode === m} onClick={() => send({ t: "settings", mode: m })}>
-          <b>{t(m === 15 ? "lengthQuick" : "lengthWhole")}</b>
-          <small>{t(`lengthMins_${m}` as Key)}</small>
+      {([15, "target", 60] as Mode[]).map((m) => (
+        <button key={String(m)} type="button" role="radio" aria-checked={mode === m} onClick={() => send({ t: "settings", mode: m })}>
+          {t(`lengthMins_${m}` as Key)}
         </button>
       ))}
     </div>
@@ -314,7 +349,10 @@ function TeamSheet({ v, team, demo, onClose }: { v: RoomView; team: TeamView; de
                   type="button"
                   aria-pressed={team.color === color}
                   disabled={!!has && !has.bot && !host}
-                  onClick={() => send({ t: "team", op: "look", color, team: mine ? undefined : team.id })}
+                  onClick={() => {
+                    if (mine) prefs.look = color;
+                    send({ t: "team", op: "look", color, team: mine ? undefined : team.id });
+                  }}
                 >
                   <FaceRing color={color} size={58} p={null} mood={team.color === color ? "happy" : "idle"} />
                   <small>{tx(c.name)}</small>

@@ -14,7 +14,8 @@ const S = {
   bigScreenHint: ["电视或电脑显示棋盘，大家用手机玩", "The TV or laptop shows the board; everyone plays on their phone"],
   loadSave: ["继续存档", "Continue a saved game"],
   saveCode: ["6 位存档码", "6-letter save code"],
-  noRoom: ["没有这个房间，检查一下房间码", "No room with that code. Check the number"],
+  noRoom: ["这个房间不在了", "This room is gone"],
+  startOwn: ["自己开一局", "Start a game"],
   noSave: ["没有这个存档码", "No saved game with that code"],
   identity: ["这台设备的身份对不上，请刷新页面", "This device's ID doesn't match. Please reload"],
   connecting: ["连接中…", "Connecting…"],
@@ -32,21 +33,44 @@ const S = {
   backToTable: ["回到这桌", "Back to the table"],
   hall: ["大厅", "Home"],
   toHall: ["回大厅", "Back to changle.ca's home page"],
-  ownPhones: ["每人一部手机", "Own phones"],
   tableEnded: ["主人结束了这局，带你回这桌", "The host ended this game. Taking you back to the table"],
   scanToJoinTable: ["或者打开 {host}，输入桌号", "Or open {host} and enter the table code"],
-  copied: ["已复制", "Copied"],
+  linkCopied: ["链接复制好了，粘贴给好友就行", "Link copied. Paste it to your friends"],
   teams: ["队伍", "Teams"],
   newTeam: ["新建一队", "New team"],
   joinThis: ["加入这队", "Join this team"],
   computerTeam: ["电脑", "Computer"],
-  addComputer: ["加电脑", "Add computer"],
+  addComputer: ["加电脑", "Add a bot"],
   onThisPhone: ["这部手机", "This phone"],
   you: ["你", "You"],
   isIn: ["到了", "Here"],
   pickLook: ["选一位旅行者", "Pick a traveler"],
   scanIn: ["朋友扫码就进来", "Friends scan to join"],
-  invite: ["邀请", "Invite"],
+  inviteFriends: ["邀请好友", "Invite friends"],
+  sendLink: ["把链接发给好友", "Send friends the link"],
+  copyLink: ["复制链接给好友", "Copy the link"],
+  waitFriend: ["等好友", "For a friend"],
+  giveWay: ["好友进来，就顶替一个电脑队", "Friends who join take a computer's place"],
+  // (邀请好友 in the one-phone game)
+  inviteNew: ["给你们开一间新房，每人用自己的手机，离得多远都行。队伍和玩法跟这局一样，从头开始；这局给你留着。", "Opens a room for you all, each on their own phone, however far apart. Same teams and rules, from the start. This game is kept for you."],
+  inviteGo: ["开房间，发链接", "Open it and send the link"],
+  openFailed: ["房间没开成，过一会儿再试一次", "Couldn't open a room. Try again in a moment"],
+  // (opening the one-phone game with one left unfinished)
+  keptTitle: ["上次没玩完", "Unfinished game"],
+  keptGoal: ["总资产 {amount}，目标 {goal}", "Worth {amount} of {goal}"],
+  keptLeft: ["总资产 {amount}，还剩 {mins} 分钟", "Worth {amount}, {mins} min left"],
+  keptGo: ["接着玩", "Continue"],
+  startNew: ["开新的一局", "New game"],
+  restart: ["重新开局", "New game"],
+  // (a friend whose link is opened once the game is on)
+  joinLate: ["已经开局了，挑一队接着玩", "The game is on. Pick a team"],
+  joinLateHint: ["它的钱和城市都归你", "Its money and cities become yours"],
+  joinAlong: ["已经开局了，挑一队一起玩", "The game is on. Play along with a team"],
+  joinAlongHint: ["和他们一起出主意，谁按都算", "You decide together: any of your phones counts"],
+  joinNone: ["已经开局了", "The game is on"],
+  joinNoneHint: ["这局没有空位了，先看他们玩，下一局一起", "No places left in this one. Watch, and play the next"],
+  joinIn: ["我也要玩", "Join in"],
+  justWatch: ["先看看", "Just watch"],
   shareText: ["来玩「到此一游」：点开就能进", "Play Been There with me: tap to join"],
   countPeople: ["真人", "People"],
   countComputers: ["电脑", "Bots"],
@@ -77,8 +101,6 @@ const S = {
   removeBot: ["去掉", "Remove"],
   botStyle: ["电脑队的打法", "How the computer team plays"],
   length: ["时长", "Length"],
-  lengthWhole: ["整局", "Full"],
-  lengthQuick: ["快局", "Quick"],
   lengthMins_target: ["约 40 分钟", "~40 min"],
   lengthMins_15: ["15 分钟", "15 min"],
   lengthMins_60: ["1 小时", "1 hour"],
@@ -603,6 +625,7 @@ const S = {
   stillQuiet: ["还在安静时间", "Still in the silence"],
   stillDancing: ["还在跳，跳完再打分", "Still dancing: score it after"],
   gameRunning: ["游戏已经开始了", "The game has started"],
+  takenAlready: ["这队刚被人接走了", "Someone has just taken that team"],
   tableFull: ["最多 6 队", "Six teams at most"],
   teamFull: ["这队已经 3 个人了", "That team already has 3 people"],
   // log
@@ -637,6 +660,7 @@ const S = {
   log_over: ["游戏结束：{team} 赢了", "Game over: {team} wins"],
   log_overNobody: ["游戏结束", "Game over"],
   log_joined: ["{name} 进来了", "{name} joined"],
+  log_took: ["{team} 来了，接着 {was} 玩", "{team} is here, taking over from {was}"],
   log_left: ["{name} 走了", "{name} left"],
   log_autoplayAway: ["{team} 的手机都断了，电脑先替他们玩", "{team}'s phones dropped off; the computer is covering"],
   log_autoplayBack: ["{team} 回来了", "{team} is back"],
@@ -833,7 +857,7 @@ export const setLang = (l: Lang) => {
 export const getLang = () => lang;
 
 /** The placeholders that hold a name: a team's, a player's, a city's (or an answer picked). */
-const NAMES = new Set(["team", "who", "from", "to", "name", "partner", "pushed", "winners", "winner", "owner", "a", "b", "space", "city", "choice"]);
+const NAMES = new Set(["team", "who", "from", "to", "name", "partner", "pushed", "winners", "winner", "owner", "a", "b", "space", "city", "choice", "was"]);
 /** Chinese characters, and the punctuation that goes with them (、。「」，：？！（） and the like, and …). */
 const HAN = /[\u2026\u2E80-\u9FFF\uF900-\uFAFF\uFE30-\uFE4F\uFF01-\uFF60]/;
 const han = (ch: string | undefined) => !!ch && HAN.test(ch);

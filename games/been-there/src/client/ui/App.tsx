@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks";
 import { installTextures } from "../art/texture";
-import { backToTable } from "../base";
+import { BASE, backToTable, tableFrom } from "../base";
 import { bootDone } from "../boot";
 import { has, t } from "../i18n";
 import { toast, useApp } from "../store";
@@ -47,9 +47,16 @@ export function App({ home, demo }: { home: () => void; demo?: boolean }) {
     body = (
       <main class="center-msg">
         <p class="error">{has(st.fatal) ? t(st.fatal) : st.fatal}</p>
-        <Btn kind="primary" onClick={home}>
-          {t("title")}
-        </Btn>
+        {/* (a link to a room that has closed: no way in, but the game's own start page is a tap away) */}
+        {st.fatal === "noRoom" && !tableFrom(null) ? (
+          <Btn kind="primary" onClick={() => location.assign(`${BASE}/demo`)}>
+            {t("startOwn")}
+          </Btn>
+        ) : (
+          <Btn kind="primary" onClick={home}>
+            {t("title")}
+          </Btn>
+        )}
       </main>
     );
   else if (!v) body = <main class="center-msg">{st.status === "reconnecting" ? t("reconnecting") : t("connecting")}</main>;
