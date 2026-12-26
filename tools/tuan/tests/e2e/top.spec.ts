@@ -183,10 +183,11 @@ test("an example shop's goods say they are, and count for nobody", async ({ brow
 });
 
 test("a shop that can't is told why, and a shop with no pictures what to do first", async ({ browser, request }) => {
-  const { slug } = await pictured(request, ["牛奶吐司"], { listed: false });
+  const { slug } = await pictured(request, ["牛奶吐司"]);
+  expect((await request.post(`/tuan/api/my/shops/${slug}`, { headers: as(SESSION.leader), data: { changed: ["listed"], listed: false } })).ok()).toBe(true);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/s/${slug}/top`);
-  await expect(page.locator(".panel")).toContainText("你的店现在没有公开展示");
+  await expect(page.getByText("你的店现在没有公开展示，先打开它。")).toBeVisible();
   await expect(page.locator(".dock")).toHaveCount(0);
   // (tests/sample.ts: goods in words alone)
   const words = await start(request);

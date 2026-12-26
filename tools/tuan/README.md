@@ -2463,6 +2463,9 @@ by two (`ui/Near.tsx`, a script of its own, asked for as somebody gets near the 
   same page. Kept in tables of its own (`near_promos`, `near_sales`: `migrations/0102_near.sql`) by the same code as home's.
 - Only what can be had now, at shops shown on the site. Its own shop's goods aren't among them. Under an example shop's good
   stand the other examples', four of them as if they were promoted, and a line says so; never under a real one's.
+- **At an example shop** (T171) whoever looks round its back office finds 推广商品 too, both sides of it, with numbers made up
+  (`sampleOf` in `src/server/top.ts`; the page says that they are): a good can be put there and taken down, on that page alone;
+  the server takes nothing for an example. The page for merchants (`/tuan/sell`) says that goods can be promoted.
 
 ## 每周好物合集
 
