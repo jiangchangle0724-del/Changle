@@ -96,7 +96,8 @@ function TimeChoice({ time, count, cost, low, on, waits, onPick, onFull }: { tim
   const few = !full && count > 2 && time.free <= 2;
   return (
     <button type="button" class="slot book-slot" aria-pressed={on} disabled={full && !onFull} data-full={full && onFull ? "" : undefined} aria-label={[clockText(time.at), full ? t(waits ? "seatOn" : "bookFull") : t("bookLeft", { n: time.free }), !full && cost].filter(Boolean).join(" ")} onClick={full ? onFull : onPick}>
-      <span class="slot-time">{clockText(time.at)}</span>
+      {/* (with bigger words "10:30 pm" takes two lines of it) */}
+      <span class="slot-time">{clockText(time.at).replace("\u00a0", " ")}</span>
       {full ? waits ? <IconBell /> : <span class="slot-full">{t("bookFull")}</span> : few ? <span class="book-few">{t("bookLeft", { n: time.free })}</span> : cost ? <span class="book-cost" data-low={low ? "" : undefined}>{cost}</span> : count > 1 && <span class="book-room" style={{ "--room": time.free / count }} aria-hidden="true" />}
     </button>
   );
