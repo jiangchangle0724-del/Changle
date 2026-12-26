@@ -197,6 +197,8 @@ export type Kit = {
   face: THREE.MeshPhysicalMaterial;
   picture: (more?: THREE.MeshBasicMaterialParameters) => THREE.MeshBasicMaterial;
   added: (map: THREE.Texture) => THREE.MeshBasicMaterial;
+  /** put a picture on the graphics chip before it is seen, so that the moment it is seen doesn't wait for it */
+  warm: (map: THREE.Texture) => void;
   /** the canvas, and where the wheel's box on the page is in it (its middle, and the radius out to the frame's edge) */
   size: () => { W: number; H: number; px: number; py: number; pr: number };
 };
@@ -676,7 +678,10 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       if (!show) return;
       void import("./finale/deep")
         .then((m) => {
-          if (now === show) extra = m.stage({ scene, eye, rig, back, flap, hosts, gold, face: faceMat, picture, added, size: () => ({ W, H, px, py, pr }) }, show);
+          if (now !== show) return;
+          extra = m.stage({ scene, eye, rig, back, flap, hosts, gold, face: faceMat, picture, added, warm: (map) => renderer.initTexture(map), size: () => ({ W, H, px, py, pr }) }, show);
+          // (what comes on with the bang is made ready while the lights go out)
+          void renderer.compileAsync(scene, eye).catch(() => {});
         })
         .catch(() => {});
     },

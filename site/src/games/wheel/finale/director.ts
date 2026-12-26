@@ -1,7 +1,7 @@
 import { mod, near } from "../../../shared/wheelSpin";
 import { BULBS, Follow, OUTER, type Look, type Mood, type Show } from "../engine";
 import type { Cast } from "./cast";
-import { beatAt, countAt, crownOf, levelAt, smooth, spring, stopAt, toFront, turnAt, type Beat, type Plan } from "./plan";
+import { beatAt, countAt, crownOf, levelAt, smooth, spring, stopAt, turnAt, type Beat, type Plan } from "./plan";
 
 /**
  * 命运转盘 · the end of the night, a frame at a time: where the stage is, how high everybody stands, where the eye
@@ -293,6 +293,3 @@ export class Director implements Show {
     }
   }
 }
-
-/** The turn that brings somebody to the front, for whoever wants to know (the checks). */
-export const frontOf = (p: Plan, i: number, turned: number) => toFront(p.mid[i], turned, 0);

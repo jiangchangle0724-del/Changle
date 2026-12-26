@@ -51,6 +51,8 @@ export function stage(kit: Kit, by: Show): Extra {
   const size = sizeOf(n);
   const high = thick(plan.most);
   const wide = size * 0.4;
+  /** pictures still to go onto the chip, one a frame */
+  const cold: THREE.Texture[] = [];
   const mine: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T) => (mine.push(x), x);
   const world = new THREE.Group();
@@ -103,6 +105,7 @@ export function stage(kit: Kit, by: Show): Extra {
         const t = keep(new THREE.CanvasTexture(c));
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
+        cold.push(t);
         return t;
       };
       // (they stand in front of each other's numbers, so they are there in the depth too)
@@ -288,6 +291,8 @@ export function stage(kit: Kit, by: Show): Extra {
       const m = show.moment;
       const t = m.t;
       if (!people.length && cast.figures) wear(cast.figures);
+      const next = cold.shift();
+      if (next) kit.warm(next);
 
       /* the wheel, on its back */
       rig.rotation.x = (-90 * m.tip + m.rock) * DEG;

@@ -569,8 +569,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const rules = (
     <p>
       {zh
-        ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。点按钮上面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：手机传一圈，每人偷偷塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。"
-        : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count. Tap the line above the button to swap wheels, write your own slices, or pass the phone round so that everyone puts a secret one in: whose it was comes out when the wheel stops on it. A second spin can also pick who does it."}
+        ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。点按钮上面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：手机传一圈，每人偷偷塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。头像上的数字是被抽中了几次；玩够了，点「结束」，看今晚的总结。"
+        : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count. Tap the line above the button to swap wheels, write your own slices, or pass the phone round so that everyone puts a secret one in: whose it was comes out when the wheel stops on it. A second spin can also pick who does it. The number on a face is how often the wheel has picked them; when you've had enough, tap End and it sums up the night."}
     </p>
   );
 

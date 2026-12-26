@@ -110,8 +110,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const rules = (
     <p>
       {zh
-        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：每个人用自己的手机往转盘里塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。"
-        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the line under the wheel to swap wheels, write the slices, or have everyone put one in from their own phone: whose it was comes out when the wheel stops on it. A second spin can also pick who does it."}
+        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：每个人用自己的手机往转盘里塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。每个人被抽中了几次，头像下面看得到；玩够了，主人点「结束」，看今晚的总结。"
+        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the line under the wheel to swap wheels, write the slices, or have everyone put one in from their own phone: whose it was comes out when the wheel stops on it. A second spin can also pick who does it. Under everyone's face is how often the wheel has picked them; when you've had enough, the host taps End and it sums up the night."}
     </p>
   );
 

@@ -199,7 +199,7 @@ export default function Finale({ guests: now, dry, spins, ms, most, clock, from,
   return (
     <>
       <div ref={words} className="wf-words" data-beat={beat} role="status">
-        <AnimatePresence mode="popLayout">
+        <AnimatePresence>
           {beat === "spin" ? (
             <Line key="spin">{zh ? "最后一转" : "One last spin"}</Line>
           ) : beat === "race" ? (
@@ -234,8 +234,10 @@ export default function Finale({ guests: now, dry, spins, ms, most, clock, from,
               {awards.map((a, k) => (
                 <li key={a.key} style={{ "--who": guests[a.who[0]].color, "--k": k } as CSSProperties}>
                   <button type="button" className={`wf-award is-${a.key}`} aria-pressed={at?.award === k} onClick={() => ask({ award: k, who: a.who[0] })}>
-                    <span className="wf-award-face" aria-hidden="true">
-                      {face(guests[a.who[0]].id, "cheer")}
+                    <span className="wf-award-face" data-n={a.who.length} aria-hidden="true">
+                      {a.who.map((i) => (
+                        <i key={i}>{face(guests[i].id, "cheer")}</i>
+                      ))}
                     </span>
                     <strong>{say(a.title, zh)}</strong>
                     <b>{names(a.who.map((i) => guests[i].name), zh)}</b>
@@ -249,7 +251,7 @@ export default function Finale({ guests: now, dry, spins, ms, most, clock, from,
             {rows.map(({ g, i, n }, k) => {
               const t = titleOf(i);
               return (
-                <li key={g.id} style={{ "--who": g.color, "--k": k, "--much": top ? n / top : 0 } as CSSProperties} data-on={at?.who === i || undefined} data-me={g.id === me || undefined}>
+                <li key={g.id} style={{ "--who": g.color, "--k": k, "--much": top ? n / top : 0 } as CSSProperties} data-on={at?.who === i || undefined}>
                   <button type="button" className="wf-row" disabled={tv} onClick={() => ask({ award: null, who: i })}>
                     <span className="wf-place tabular">{place(n)}</span>
                     <span className="wf-face" aria-hidden="true">
@@ -257,6 +259,7 @@ export default function Finale({ guests: now, dry, spins, ms, most, clock, from,
                     </span>
                     <span className="wf-who">
                       <b>{g.name}</b>
+                      {g.id === me && <i className="wf-me">{zh ? "你" : "you"}</i>}
                       {t && <em>{say(t.title, zh)}</em>}
                       <What had={g.had} dry={dry} zh={zh} />
                     </span>
