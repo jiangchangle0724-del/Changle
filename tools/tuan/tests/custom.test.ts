@@ -10,7 +10,7 @@ import { customMessage, shopCustomMessage } from "../src/engine/push";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
-import { sameAsCounted, talliesHold } from "./holds";
+import { sameAsCounted, talliesHold, triesAt } from "./holds";
 import { JPEG_BASE64 } from "./photo";
 
 const DAY = 86_400_000;
@@ -364,6 +364,10 @@ describe("asking for a cake", () => {
     expect(said(await call("GET", `/customs/${code}`, undefined, { tail: "9999" }))).toBe("404 notfound");
     expect(said(await call("GET", `/customs/${code}`))).toBe("404 notfound");
     expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [{ code, tail: "9999" }] })).data.customs).toEqual([]);
+    expect(await triesAt(code)).toBe(3);
+    expect(said(await call("GET", `/customs/${code}`, undefined, { tail: "0101" }))).toBe("ok");
+    expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [{ code, tail: "0101" }] })).data.customs).toHaveLength(1);
+    expect(await triesAt(code)).toBe(3);
   });
 
   it("isn't there while the shop has it off", async () => {

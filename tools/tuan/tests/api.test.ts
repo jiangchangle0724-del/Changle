@@ -1338,6 +1338,11 @@ describe("满减 and codes", () => {
     expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137", code: "NEW10" }))).toBe("429 limit");
     expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137" }))).toBe("ok");
     await env.DB.prepare("DELETE FROM gates WHERE key LIKE 'code:%'").run();
+    // (the right ones take none of them, nor one asked of a group buy that isn't there)
+    for (let n = 0; n < 31; n++) expect(said(await check("NEW10"))).toBe("ok");
+    expect(said(await post("/offers/zzzzzzzz/code", { code: "NEW10" }))).toBe("404 notfound");
+    expect((await env.DB.prepare("SELECT SUM(used) AS n FROM gates WHERE key LIKE 'code:%'").first<number>("n")) ?? 0).toBe(0);
+    await env.DB.prepare("DELETE FROM gates WHERE key LIKE 'code:%'").run();
   });
 
   it("shows coupons (codes shown to claim) on the group buy's and the shop's pages, each saying when it's used up; a hidden code stays hidden", async () => {

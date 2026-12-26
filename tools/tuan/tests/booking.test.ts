@@ -11,7 +11,7 @@ import { clockOf } from "../src/engine/slots";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
-import { sameAsCounted, talliesHold } from "./holds";
+import { sameAsCounted, talliesHold, triesAt } from "./holds";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -523,6 +523,7 @@ describe("booking from a phone", () => {
     expect(said(await call("GET", `/bookings/${code}`, undefined, { tail: "9999" }))).toBe("404 notfound");
     expect(said(await call("GET", `/bookings/${code}`))).toBe("404 notfound");
     expect((await call<BookingPage>("GET", `/bookings/${code.toLowerCase()}`, undefined, { tail: "0101" })).data.booking.code).toBe(code);
+    expect(await triesAt(code)).toBe(2);
     // half an hour later, its own time not in its way
     const moved = await call<BookingPage>("POST", `/bookings/${code}`, { do: "move", kind: "snooker", at: tomorrow(19.5), minutes: 60, people: 3 }, { tail: "0101" });
     expect(moved.data.booking).toMatchObject({ at: tomorrow(19.5), end: tomorrow(20.5), people: 3, price: 2500 });

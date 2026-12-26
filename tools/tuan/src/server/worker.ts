@@ -168,7 +168,7 @@ import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince, stretchesOf } from "../engine/report";
 import { due, floorNow, floorOf, sampleFloor, type FloorRow } from "../engine/floor";
 import { homeRow } from "../engine/foryou";
-import { bump, networkOf, sha256, used, usedEach } from "./gate";
+import { bump, giveBack, networkOf, sha256, tailKey, take, tried, used } from "./gate";
 import { together } from "./together";
 import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
 import { doorOf } from "./mail";
@@ -1677,8 +1677,9 @@ async function presentFor(req: Request, db: D1Database, one: Present, now: numbe
   const tail = req.headers.get(TAIL_HEADER);
   if (!tail || !one.orderCode) return null;
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
-  const error = await checkTail(db, network, one.orderCode, tail, (await orderByCode(db, one.orderCode))?.to?.phone, now);
+  const [tries, order] = await Promise.all([tried(db, "presents", network, [[one.orderCode, tail]], WRONG_PER_NETWORK, now), orderByCode(db, one.orderCode)]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
+  const error = checkTail(tries, one.orderCode, tail, order?.to?.phone);
   return error ? refuse(error) : "taker";
 }
 
@@ -2013,14 +2014,13 @@ async function checkCode(req: Request, db: D1Database, offerId: string, now: num
   const typed = typedCode(input?.code);
   if (typed === null) return refuse("bad");
   const network = `code:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  // (counted before it's looked at, so that many at once are counted like any others; a right one isn't a wrong try)
+  if (!(await take(db, network, WRONG_PER_NETWORK, now))) return refuse("limit");
   const book = await publicBook(db, offerId);
+  const deal = book && codeDeal(book.deals, typed);
+  if (!book || deal) await giveBack(db, network, now);
   if (!book) return refuse("notfound");
-  const deal = codeDeal(book.deals, typed);
-  if (!deal) {
-    await bump(db, network, now);
-    return refuse("code");
-  }
+  if (!deal) return refuse("code");
   const phone = phoneDigits(input?.phone);
   const { had } = await before(db, offerId, orderLimits(book.offer.kind, now), phone ? phoneKey(phone) : null, null, deal.code);
   const uses = had.code ?? { used: 0, mine: 0 };
@@ -2029,15 +2029,10 @@ async function checkCode(req: Request, db: D1Database, offerId: string, now: num
   return json({ code: deal.code, off: deal.off, percent: deal.percent, min: deal.min } satisfies CodeCheck);
 }
 
-/** Count valid-looking codes even when absent so a lock never discloses whether a code was issued. */
-async function checkTail(db: D1Database, network: string, code: string, tail: string, phone: string | undefined, now: number, /** how many there were today, where that's been read */ tries?: ReadonlyMap<string, number>) {
-  const key = `tail:${code}`;
-  const valid = ORDER_RE.test(code);
-  if (valid && (tries ? (tries.get(key) ?? 0) : await used(db, key, now)) >= WRONG_PER_ORDER) return "locked";
-  if (phone && TAIL_RE.test(tail) && tail === tailOf(phone)) return null;
-  await bump(db, network, now);
-  if (valid) await bump(db, key, now);
-  return "notfound";
+/** Why these four digits don't open it, or null when they do. (`tries`: how many wrong ones there had been before this one: `tried`, which has counted this one too. A code that was never given out locks like any other, so a lock never says whether it was.) */
+function checkTail(tries: ReadonlyMap<string, number>, code: string, tail: string, phone: string | undefined): "locked" | "notfound" | null {
+  if (ORDER_RE.test(code) && (tries.get(tailKey(code)) ?? 0) >= WRONG_PER_ORDER) return "locked";
+  return phone && TAIL_RE.test(tail) && tail === tailOf(phone) ? null : "notfound";
 }
 
 /**
@@ -2048,11 +2043,12 @@ async function checkTail(db: D1Database, network: string, code: string, tail: st
 async function findMine(req: Request, db: D1Database, codeText: string, now: number): Promise<{ book: OfferBook; order: Order } | Response> {
   const network = `find:${await networkOf(req)}`;
   const code = tidyOrderCode(codeText);
+  const tail = req.headers.get(TAIL_HEADER) ?? "";
   const valid = ORDER_RE.test(code);
   // (all of it asked for at once, T125: nothing of it is said before both counts have been looked at)
-  const [tries, order, book] = await Promise.all([usedEach(db, [network, `tail:${code}`], now), valid ? orderByCode(db, code) : null, valid ? loadBook(db, { order: code }) : null]);
+  const [tries, order, book] = await Promise.all([tried(db, "orders", network, [[code, tail]], WRONG_PER_NETWORK, now), valid ? orderByCode(db, code) : null, valid ? loadBook(db, { order: code }) : null]);
   if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
-  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", order?.phone, now, tries);
+  const error = checkTail(tries, code, tail, order?.phone);
   if (error || !order) return refuse(error ?? "notfound");
   return book ? { book, order } : refuse("notfound");
 }
@@ -2190,13 +2186,13 @@ async function ordersHeld(req: Request, db: D1Database, asked: unknown[], now: n
     if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
   }
   // (asked for at once, T125: nothing of them is said before the counts have been looked at)
-  const [tries, cards] = await Promise.all([usedEach(db, [network, ...[...wanted.keys()].map((code) => `tail:${code}`)], now), mineCards(db, [...wanted.keys()], now)]);
+  const [tries, cards] = await Promise.all([tried(db, "orders", network, wanted, WRONG_PER_NETWORK, now), mineCards(db, [...wanted.keys()], now)]);
   if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
   const byCode = new Map(cards.map((card) => [card.code, card]));
   const mine: typeof cards = [];
   for (const [code, tail] of wanted) {
     const card = byCode.get(code);
-    const error = await checkTail(db, network, code, tail, card?.phone, now, tries);
+    const error = checkTail(tries, code, tail, card?.phone);
     if (!error && card) mine.push(card);
   }
   return mine;
@@ -3690,10 +3686,11 @@ async function placeBooking(req: Request, env: Env, ctx: ExecutionContext | unde
 /** A booking someone holds: its code and the last four digits of its number, wrong tries counted as an order's are. */
 async function findBooking(req: Request, db: D1Database, codeText: string, now: number): Promise<{ shop: Shop; plan: BookingPlan | null; one: Booking } | Response> {
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const code = tidyOrderCode(codeText);
-  const one = ORDER_RE.test(code) ? await bookingByCode(db, code) : null;
-  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", one?.phone || undefined, now);
+  const tail = req.headers.get(TAIL_HEADER) ?? "";
+  const [tries, one] = await Promise.all([tried(db, "bookings", network, [[code, tail]], WRONG_PER_NETWORK, now), ORDER_RE.test(code) ? bookingByCode(db, code) : null]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
+  const error = checkTail(tries, code, tail, one?.phone || undefined);
   if (error || !one) return refuse(error ?? "notfound");
   const shop = await shopById(db, one.shopId);
   return shop ? { shop, plan: await planOf(db, shop.id), one } : refuse("notfound");
@@ -3755,19 +3752,20 @@ async function seeMyBookings(req: Request, db: D1Database, now: number): Promise
   const asked = Array.isArray(input?.bookings) ? (input.bookings as unknown[]) : null;
   if (!asked || asked.length > MY_BOOKINGS_MAX) return refuse("bad");
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const wanted = new Map<string, string>();
   for (const each of asked) {
     const raw = each && typeof each === "object" ? (each as Record<string, unknown>) : {};
     const code = tidyOrderCode(typeof raw.code === "string" ? raw.code : "");
     if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
   }
-  const rows = new Map((await bookingsByCodes(db, [...wanted.keys()])).map((one) => [one.code, one]));
+  const [tries, found] = await Promise.all([tried(db, "bookings", network, wanted, WRONG_PER_NETWORK, now), bookingsByCodes(db, [...wanted.keys()])]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
+  const rows = new Map(found.map((one) => [one.code, one]));
   const shops = new Map<string, { shop: Shop; plan: BookingPlan | null } | null>();
   const bookings: BookingCard[] = [];
   for (const [code, tail] of wanted) {
     const one = rows.get(code);
-    if ((await checkTail(db, network, code, tail, one?.phone || undefined, now)) || !one) continue;
+    if (checkTail(tries, code, tail, one?.phone || undefined) || !one) continue;
     if (!shops.has(one.shopId)) {
       const shop = await shopById(db, one.shopId);
       shops.set(one.shopId, shop && { shop, plan: await planOf(db, shop.id) });
@@ -3922,10 +3920,11 @@ async function tellShopLine(env: Env, shop: Shop, one: Waiter, now: number): Pro
 /** A number someone holds: its code and the last four digits of theirs, wrong tries counted as an order's are. */
 async function findNumber(req: Request, db: D1Database, codeText: string, now: number): Promise<{ shop: Shop; plan: BookingPlan | null; one: Waiter } | Response> {
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const code = tidyOrderCode(codeText);
-  const one = ORDER_RE.test(code) ? await waiterByCode(db, code) : null;
-  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", one?.phone || undefined, now);
+  const tail = req.headers.get(TAIL_HEADER) ?? "";
+  const [tries, one] = await Promise.all([tried(db, "line", network, [[code, tail]], WRONG_PER_NETWORK, now), ORDER_RE.test(code) ? waiterByCode(db, code) : null]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
+  const error = checkTail(tries, code, tail, one?.phone || undefined);
   if (error || !one) return refuse(error ?? "notfound");
   const shop = await shopById(db, one.shopId);
   return shop ? { shop, plan: await planOf(db, shop.id), one } : refuse("notfound");
@@ -4476,10 +4475,11 @@ async function askCustom(req: Request, env: Env, ctx: ExecutionContext | undefin
 /** One someone holds: its code and the last four digits of its number, wrong tries counted as an order's are. */
 async function findCustom(req: Request, db: D1Database, codeText: string, now: number): Promise<{ shop: Shop; one: KeptCustom } | Response> {
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const code = tidyOrderCode(codeText);
-  const one = ORDER_RE.test(code) ? await customByCode(db, code) : null;
-  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", one?.phone, now);
+  const tail = req.headers.get(TAIL_HEADER) ?? "";
+  const [tries, one] = await Promise.all([tried(db, "customs", network, [[code, tail]], WRONG_PER_NETWORK, now), ORDER_RE.test(code) ? customByCode(db, code) : null]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
+  const error = checkTail(tries, code, tail, one?.phone);
   if (error || !one) return refuse(error ?? "notfound");
   const shop = await shopById(db, one.shopId);
   return shop ? { shop, one } : refuse("notfound");
@@ -4587,20 +4587,21 @@ async function seeMyCustoms(req: Request, db: D1Database, now: number): Promise<
   const asked = Array.isArray(input?.customs) ? (input.customs as unknown[]) : null;
   if (!asked || asked.length > MY_CUSTOMS_MAX) return refuse("bad");
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const wanted = new Map<string, string>();
   for (const each of asked) {
     const raw = each && typeof each === "object" ? (each as Record<string, unknown>) : {};
     const code = tidyOrderCode(typeof raw.code === "string" ? raw.code : "");
     if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
   }
-  const rows = new Map((await customsByCodes(db, [...wanted.keys()])).map((one) => [one.code, one]));
+  const [tries, found] = await Promise.all([tried(db, "customs", network, wanted, WRONG_PER_NETWORK, now), customsByCodes(db, [...wanted.keys()])]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
+  const rows = new Map(found.map((one) => [one.code, one]));
   const out = await runsWithMade(db, [...rows.values()].filter(customToBring).map((one) => one.code), now);
   const shops = new Map<string, Shop | null>();
   const customs: CustomCard[] = [];
   for (const [code, tail] of wanted) {
     const one = rows.get(code);
-    if ((await checkTail(db, network, code, tail, one?.phone, now)) || !one) continue;
+    if (checkTail(tries, code, tail, one?.phone) || !one) continue;
     if (!shops.has(one.shopId)) shops.set(one.shopId, await shopById(db, one.shopId));
     const shop = shops.get(one.shopId);
     if (shop) customs.push({ code, what: one.what, day: one.day, status: one.status, price: one.quote?.price ?? null, fresh: one.forBuyer, ...outNow(out, customRef(code), now), ...sayable(shop, one), shop: { slug: shop.slug, name: shop.name, color: shop.look.color, logo: shop.look.logo } });

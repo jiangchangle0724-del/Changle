@@ -10,7 +10,7 @@ import { lineMessage, shopLineMessage } from "../src/engine/push";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
-import { sameAsCounted, talliesHold } from "./holds";
+import { sameAsCounted, talliesHold, triesAt } from "./holds";
 
 const MIN = 60_000;
 /** Two pool tables and a snooker table, open 11:00 to 02:00. */
@@ -242,6 +242,7 @@ describe("taking a number", () => {
     expect(said(await see(second.ticket.code, "9999"))).toBe("404 notfound");
     expect(said(await call("GET", `/line/${second.ticket.code}`))).toBe("404 notfound");
     expect((await see(second.ticket.code, "0102")).data.ticket.no).toBe(2);
+    expect(await triesAt(second.ticket.code)).toBe(2);
     // the shop's page says how many wait
     expect((await call<ShopPage>("GET", `/shops/${slug}`)).data.booking?.line?.[0]).toMatchObject({ kind: "pool", n: 2 });
   });
