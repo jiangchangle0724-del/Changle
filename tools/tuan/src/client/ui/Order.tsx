@@ -35,7 +35,7 @@ import { ShareDoor } from "./ShareDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { Road, Ticket, ThereAndThen } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconDown, IconPhoto, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconDown, IconNext, IconPeople, IconPhoto, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 /**
@@ -516,6 +516,19 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
             {order.to.words && <Lines text={t("presentCard", { words: cardIn(order.to.words, getLang()) })} />}
           </div>
         </section>
+      )}
+      {/* 一起点 (T169): what each one's share of it comes to, on its own page */}
+      {page.party && (
+        <a class="together together-order" href={`${BASE}/p/${page.party.token}`}>
+          <span class="together-mark" aria-hidden="true">
+            <IconPeople />
+          </span>
+          <span class="together-words">
+            <strong>{page.party.people > 1 ? t("togOrder", { n: page.party.people }) : t("togMine")}</strong>
+            <span class="hint">{t("togOrderLine")}</span>
+          </span>
+          <IconNext size={16} />
+        </a>
       )}
       {/* (T110: still to be picked up, or brought at a time: where, and when; on its way, that's now) */}
       {/* (订单留言, T144: what's been written; before that, the way to write, with these) */}

@@ -1,4 +1,5 @@
 import { tailOf } from "./phone";
+import type { PartyOf } from "./party";
 import type { PresentTo } from "./present";
 import type { Order, RuleKind } from "./types";
 
@@ -31,10 +32,13 @@ export function orderDetails({ name, phone, wechat, address, how }: Details & Pi
 /** 送礼物 (T158): who it's for, as whoever reads it sees its buyer: their name where they see that one, their number where that one's. */
 const toSeen = (to: PresentTo, seen: VisibleDetails): PresentTo => ({ ...to, name: seen.name === undefined ? "" : to.name, phone: seen.phone === undefined ? "" : to.phone });
 
+/** 一起点 (T169): who had what, by name for whoever sees its buyer's; its link is between those who filled it. */
+const partySeen = ({ parts }: PartyOf, name: (name: string) => string): PartyOf => ({ token: "", parts: parts.map((part) => ({ ...part, name: name(part.name) })) });
+
 export function merchantOrder(order: Order, role: MemberRole, rights: readonly Right[], kind?: RuleKind): MerchantOrder {
-  const { name, phone, wechat, address, to, ...rest } = order;
+  const { name, phone, wechat, address, to, party, ...rest } = order;
   const seen = orderDetails(order, role, rights, kind);
-  return { ...rest, ...seen, ...(to ? { to: toSeen(to, seen) } : {}) };
+  return { ...rest, ...seen, ...(to ? { to: toSeen(to, seen) } : {}), ...(party ? { party: partySeen(party, (theirs) => (seen.name === undefined ? "" : theirs)) } : {}) };
 }
 
 /** 示例店的商家后台 (T72): a name as a visitor sees it there, its first letter only. */
@@ -46,9 +50,9 @@ export const maskName = (name: string): string => (name.trim() ? `${Array.from(n
  */
 export function lookOrder(order: Order, kind?: RuleKind): MerchantOrder {
   if (order.sample) return merchantOrder(order, "full", RIGHTS, kind);
-  const { name, phone, address, to, ...rest } = order;
+  const { name, phone, address, to, party, ...rest } = order;
   // (ten marks, as a number's ten digits: shown as •••-•••-0142)
-  return { ...rest, name: maskName(name), phone: `••••••${tailOf(phone)}`, wechat: "", address: address ? "•••" : "", note: "", ...(to ? { to: { name: maskName(to.name), phone: "", words: "", took: to.took, note: "" } } : {}) };
+  return { ...rest, name: maskName(name), phone: `••••••${tailOf(phone)}`, wechat: "", address: address ? "•••" : "", note: "", ...(to ? { to: { name: maskName(to.name), phone: "", words: "", took: to.took, note: "" } } : {}), ...(party ? { party: partySeen(party, maskName) } : {}) };
 }
 
 /** Fill the string columns expected by the sheets and CSV with visible values only. */

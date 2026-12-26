@@ -905,6 +905,39 @@ The shop reads whose it is, how to reach them and what goes on the card: on its 
 label (their name, and 礼物 where what's owed would be) and the driver's stop, which never asks for money at the door. Its giver's
 name still finds the order, and so does theirs. At an example shop one can be tried like an order: nobody is told.
 
+## 一起点
+
+One order that several people fill, each on their own phone (T169, 2026-12-25): one delivery fee, one trip to pick it up, and
+what each of them owes worked out. Somebody starts it from their cart (叫朋友一起点) or from the sheet that sends a group buy or a
+shop on, says what friends call them, and sends its link or its picture (`/tuan/p/<token>`, `ui/Party.tsx`). Whoever opens it
+picks from the same goods (`…/pick`: the page of goods as it always is, its button 放进去 where 去结算 would be) and is asked for
+a name, nothing else. Their part can be changed, or taken out, until it's ordered. Everybody's page shows who put in what as it
+happens, round a table: a plate each, with what they had on it. Whoever started it can take somebody's part out, call it off, or
+check everybody out (`…/pay`: the usual checkout, with everybody's goods in it). It's open a few days, or until its group buy
+closes.
+
+The rules are `src/engine/party.ts`. `sharesOf` says what each one's share comes to, to the cent: their own goods; delivery split
+evenly; a 多件优惠 by whose goods it was for; other discounts, the tip and money given back by what their goods came to; tax by
+whose goods are taxed. What rounding leaves over is its host's, so the shares always come to what the order does, and they move
+along as the shop weighs a good, changes the order or gives something back (`tests/party.test.ts` tries thousands of made-up
+orders). The host's page has the bill to send to the chat and a tick for each one who has paid them back; everybody else's says
+what they owe and whether it has been had.
+
+They're kept in `parties` (`migrations/0101_parties.sql`, `src/server/parties.ts`): everybody's part, with a number that goes up
+at each change. A part goes in only if nothing has changed since it was read (or it's put in again on top of what has), and the
+order only if it's of what the host saw: something put in meanwhile is shown first, the way a changed price is. One order of it
+goes in, however often the button is pressed. It's one order for the shop's rules too: 每人限购 holds for all of them together,
+and so do the least for a delivery and free delivery. What can't go in (sold out, over the limit) is said as it's put in, and
+the cart put right.
+
+Who sees what: anybody with the link, the names and what each picked and owes. The name, number and address the order is placed
+with are for the shop alone; the others see the area or the pickup point. A phone is known by a key only it has (`x-key`). The
+names aren't translated and never go to an AI, and go some time after (`隐私` says when).
+
+The shop has one order (`orders.party`), and reads whose is whose to pack it by person: on its list and the order's card (分开装),
+on the labels (one for each person, with whose order it's in), in the packing list and the export's notes. At an example shop
+two made-up friends have picked something already, and the page says that they're made up.
+
 ## 预约时间
 
 A group buy, or a shop's own goods, may let buyers book the time they pick up or get their order,
@@ -2268,7 +2301,8 @@ address), what's in the bag (a 套餐, each thing in it) and what the buyer wrot
 kept on this phone: sheets of ten 2 by 4 inch labels (Avery 5163, 8163 and the like; a sheet partly used can be finished),
 the same on plain paper to cut apart, and a label printer's 4 by 6 inches, one to a page. All of it is drawn on the phone or
 the computer and saved as a PDF (`client/pdf.ts`, whose pages can be any size); in WeChat, which keeps no files, a page at a
-time as a picture. `PrintPages` (`ui/PosterView.tsx`) does the pages, the PDF and the way to send it, for 桌码's codes too.
+time as a picture. `PrintPages` (`ui/PosterView.tsx`) does the pages, the PDF and the way to send it, for 桌码's codes too. An order several
+people filled (一起点) has a label for each of them, with whose order it's in.
 
 ## 送货路线
 
