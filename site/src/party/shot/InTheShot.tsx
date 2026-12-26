@@ -2,6 +2,7 @@ import { Camera, ChevronLeft, RotateCcw } from "lucide-react";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -191,13 +192,13 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         }
       >
         <div className="sh-way">
-          <p className="stand-line">{zh ? "对手拿着手机走，你们摆着动作追，别出画" : "They walk off with the phone. Hold your pose, chase it, stay in the picture"}</p>
+          <p className="stand-line"><Clauses>{zh ? "对手拿着手机走，你们摆着动作追，别出画" : "They walk off with the phone. Hold your pose, chase it, stay in the picture"}</Clauses></p>
           <Demo up={squadGel(0)} by={squadGel(1)} zh={zh} cast={squads[0]} />
           <Roles squads={squads} still={set.still} zh={zh} stand={(i, title) => <Stand color={squadGel(i)} name={title} people={here(i)} />} />
           <Teaming zh={zh} says={zh ? "分得不好就重来" : "Not happy with the squads?"} onMix={() => again(squads.length)} />
           <Safety zh={zh} />
-          <p className="sp-note">{FIRST_NOTE[lang]}</p>
-          {people.some((p) => seatNumber(p.name)) && <p className="sp-note">{SEATS_NOTE[lang]}</p>}
+          <p className="sp-note"><Clauses>{FIRST_NOTE[lang]}</Clauses></p>
+          {people.some((p) => seatNumber(p.name)) && <p className="sp-note"><Clauses>{SEATS_NOTE[lang]}</Clauses></p>}
           <Private zh={zh} />
         </div>
       </GameShell>
@@ -272,7 +273,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             {pics?.some(Boolean) ? (zh ? "看照片算分" : "Who made it in?") : zh ? "大家来判" : "You're the judges"}
             <i>{pics?.some(Boolean) ? (zh ? "手机看错了？点名字就能改" : "Did the phone get one wrong? Tap the name") : zh ? "谁没做到，点他的名字" : "Tap anybody who didn't make it"}</i>
           </h2>
-          <p className="sp-note">{POINTS_NOTE[lang]}</p>
+          <p className="sp-note"><Clauses>{POINTS_NOTE[lang]}</Clauses></p>
           <JudgePics pics={pics ?? []} line={line} marks={judged.marks} busy={judged.busy} name={name} zh={zh} gel={gel} onMarks={judged.setMarks} onPic={(i, pic) => setPics((p) => p && p.map((x, k) => (k === i ? pic : x)))} />
         </div>
       </GameShell>
@@ -326,7 +327,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           <Demo up={gel} by={squadGel((up + 1) % squads.length)} zh={zh} cast={squads[up]} />
           <CamNote cam={cam} zh={zh} />
           <Steps lines={holdSteps(team, set.still, sound, zh)} gel={squadGel((up + 1) % squads.length)} />
-          <p className="sp-note">{holdNote(sound, zh)}</p>
+          <p className="sp-note"><Clauses>{holdNote(sound, zh)}</Clauses></p>
           <div className="sh-row">
             <button type="button" className="sp-quiet" onClick={() => setPhase("arrange")}>
               <ChevronLeft size={16} aria-hidden="true" /> {zh ? "再改改动作" : "Change the poses"}

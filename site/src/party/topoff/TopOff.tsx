@@ -2,6 +2,7 @@ import { Hand, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -194,7 +195,7 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         }
       >
         <div className="stand-lobby">
-          <p className="stand-line">{zh ? "手机就是一杯水。顶在头上，不许扶，走到终点倒进桶里" : "Your phone is a glass of water. Balance it on your head, no hands, and pour it out at the finish"}</p>
+          <p className="stand-line"><Clauses>{zh ? "手机就是一杯水。顶在头上，不许扶，走到终点倒进桶里" : "Your phone is a glass of water. Balance it on your head, no hands, and pour it out at the finish"}</Clauses></p>
           <Stands hero="/art/v1/topoff/carry.webp">
             {!solo &&
               teams &&
@@ -247,7 +248,7 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               </button>
             </>
           ) : (
-            trouble && <p className="sp-note">{zh ? "这部手机感应不到动作，剩多少由大家说了算。" : "This phone can't feel itself move, so everybody says how much is left."}</p>
+            trouble && <p className="sp-note"><Clauses>{zh ? "这部手机感应不到动作，剩多少由大家说了算。" : "This phone can't feel itself move, so everybody says how much is left."}</Clauses></p>
           )}
         </div>
         {phase === "carry" && (

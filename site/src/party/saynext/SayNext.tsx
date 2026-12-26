@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -171,7 +172,7 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
         }
       >
         <div className="stand-lobby">
-          <p className="stand-line">{zh ? "分两队坐两边，手机放中间。接上一句，拍过去，别让引线烧完" : "A team on each side, the phone in the middle. Say what comes next and slap it over before the fuse runs out"}</p>
+          <p className="stand-line"><Clauses>{zh ? "分两队坐两边，手机放中间。接上一句，拍过去，别让引线烧完" : "A team on each side, the phone in the middle. Say what comes next and slap it over before the fuse runs out"}</Clauses></p>
           <Stands hero="/art/v1/saynext/lit.webp">
             {teams &&
               SIDES.map((side) => (
@@ -251,7 +252,7 @@ function SayNextGame({ onBack, saved }: { onBack: () => void; saved: Kept | null
               <Fuse burning={{ span: 1 }} side={table.turn}>
                 <CardFace t={table} zh={zh} />
               </Fuse>
-              <p className="sp-note">{zh ? "手机放中间，橙队坐这头，紫队坐对面。大声说，再拍自己这边" : "Phone in the middle: Orange at this end, Violet across. Say it out loud, then slap your own side"}</p>
+              <p className="sp-note"><Clauses>{zh ? "手机放中间，橙队坐这头，紫队坐对面。大声说，再拍自己这边" : "Phone in the middle: Orange at this end, Violet across. Say it out loud, then slap your own side"}</Clauses></p>
             </>
           )}
         </div>

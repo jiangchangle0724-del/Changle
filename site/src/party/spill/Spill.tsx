@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PlayerPicker } from "../../components/PlayerPicker";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -180,7 +181,7 @@ function SpillGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         actions={startButton(zh ? "端起来" : "Pick it up")}
       >
         <div className="stand-lobby">
-          <p className="stand-line">{zh ? "围着桌子传这碗汤。音乐一停，在谁手里就是谁" : "Send the soup round the table. When the music stops, it's on you"}</p>
+          <p className="stand-line"><Clauses>{zh ? "围着桌子传这碗汤。音乐一停，在谁手里就是谁" : "Send the soup round the table. When the music stops, it's on you"}</Clauses></p>
           <Stands hero="/art/v1/spill/phone.webp">{players.length > 1 && <Passing people={tonight} />}</Stands>
           <Safety zh={zh} tipsy={false} />
           {noSensor}

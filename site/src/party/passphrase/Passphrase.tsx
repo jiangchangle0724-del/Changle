@@ -2,6 +2,7 @@ import { RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -227,7 +228,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
         }
       >
         <div className="stand-lobby">
-          <p className="stand-line">{coop ? (zh ? "选一个队长，坐到大家对面" : "Pick a captain. They sit across from the rest") : zh ? "分红蓝两队，两个队长坐到手机同一边" : "A red team and a blue. The two captains sit on the same side"}</p>
+          <p className="stand-line"><Clauses>{coop ? (zh ? "选一个队长，坐到大家对面" : "Pick a captain. They sit across from the rest") : zh ? "分红蓝两队，两个队长坐到手机同一边" : "A red team and a blue. The two captains sit on the same side"}</Clauses></p>
           <Stands hero={<Pair />}>
             {!coop &&
               teams &&

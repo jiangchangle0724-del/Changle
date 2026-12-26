@@ -197,6 +197,12 @@
 }
 .sp-safe li {
   line-height: var(--leading);
+  text-wrap: balance;
+}
+/* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
+:is(.sp-safe li, .sp-note):lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .sp-trouble {
   width: 100%;
@@ -268,6 +274,7 @@
 .sp-note {
   color: var(--color-text-2);
   line-height: var(--leading);
+  text-wrap: balance;
 }
 .sp-quiet {
   display: inline-flex;
