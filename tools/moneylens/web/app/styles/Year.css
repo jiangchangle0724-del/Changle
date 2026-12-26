@@ -95,4 +95,6 @@
 @media (prefers-reduced-motion: reduce) {
   .year-sky, .year-stage, .year-steps i, .year-parts button, .year-way { transition: none; }
   .year-words > *, .year-spots { animation: none; }
+  /* (blossom that stands still stands behind the words) */
+  .is-fall > .year-stage { z-index: auto; }
 }

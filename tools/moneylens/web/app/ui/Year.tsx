@@ -21,6 +21,8 @@ import { useSheet } from "./sheet";
 import { yearStage, type Scene, type YearCast, type YearStage } from "./yearstage";
 
 type Step = Scene | "poster";
+/** The second colour of the flower for the place gone to most, toward its heart: never one of yellow alone, which is for a funeral. */
+const INNER: Record<string, string> = { groceries: "dining", dining: "groceries", shopping: "subscriptions", entertainment: "shopping" };
 /** The days of the week (Monday is 0) in the order of the petals. */
 const ROUND = [0, 6, 5, 4, 3, 2, 1];
 /** A finger that moved less than this meant to go on. */
@@ -84,7 +86,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
       petals: bloom.parts.flatMap((p) => Array.from({ length: p.petals }, () => ({ ink: ink(p.category), group: order.indexOf(p.category) }))).map((p, i) => ({ ...p, month: from[i]! })),
       seeds: bloom.seeds, months: months.map((m) => ({ seeds: bloomOf(m, worth).seeds, tall: Math.max(0, m.spending) / top })),
       most: most ? months.findIndex((m) => m.month === most.month) : null,
-      place: place && { seeds: bloom.seeds, petals: Array.from({ length: Math.min(90, place.times) }, () => ({ ink: ink(place.category), group: 0 })) },
+      place: place && { seeds: bloom.seeds, petals: Array.from({ length: Math.min(90, place.times) }, (_, i) => ({ ink: ink(i < Math.min(90, place.times) * 0.6 ? place.category : INNER[place.category] ?? place.category), group: 0 })) },
       // (petals go round from the first one's right hand to its left: the days, as on a clock)
       week: week && { seeds: Math.min(18, bloom.seeds), petals: ROUND.map((day) => ({ ink: ink(day === week.top ? "is-top" : "is-day"), group: day, long: 0.86 * Math.max(0.12, week.days[day]! / week.days[week.top]!) })) },
     };
