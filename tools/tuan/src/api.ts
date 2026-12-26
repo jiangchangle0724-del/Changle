@@ -71,7 +71,7 @@ export interface Same {
 }
 
 export type ApiErrorCode =
-  | "off" | "ai"
+  | "off" | "ai" | "again"
   | RefusalCode
   | OfferError
   | ShopError

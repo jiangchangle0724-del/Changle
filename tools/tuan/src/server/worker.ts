@@ -171,6 +171,7 @@ import { homeRow } from "../engine/foryou";
 import { bump, giveBack, networkOf, sha256, tailKey, take, tried, used } from "./gate";
 import { together } from "./together";
 import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
+import { isRobot, isShutOut } from "../../../../site/worker/trapsTool";
 import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
@@ -454,7 +455,7 @@ async function onlyNew(req: Request, count: Promise<string>, read: () => Promise
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
-  payown: 403, bad: 400, payemail: 400, vouch: 400, name: 400, phone: 400, lines: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
+  payown: 403, bad: 400, again: 400, payemail: 400, vouch: 400, name: 400, phone: 400, lines: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
   title: 400, closes: 400, opens: 400, email: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, away: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
@@ -4827,7 +4828,10 @@ async function tellOwners(env: Env, application: NewApplication, email: string, 
 async function applyForShop(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, now: number): Promise<Response> {
   const db = env.DB;
   const open = await openApplicationOf(db, who.email);
-  const read = readApplication(await body(req, ORDER_BODY_MAX), open?.shop, now);
+  const sent = await body(req, ORDER_BODY_MAX);
+  // (a box nobody sees: a page a phone filled in by itself empties it, and asks once more)
+  if (isRobot(req, env.TRAPS, ctx, "shop", sent)) return refuse("again");
+  const read = readApplication(sent, open?.shop, now);
   if (!read.ok) return refuse(read.error);
   const network = `apply:${await networkOf(req)}`;
   if ((await used(db, network, now)) >= APPLY_PER_NETWORK) return refuse("limit");
@@ -5881,6 +5885,14 @@ const ACCOUNT_RE = /^[A-Za-z0-9_-]{4,40}$/;
 /** What a phone only looks at, though it's sent as a POST: the orders, shops and goods it remembers aren't for an address. */
 const LOOKS = new Set(["api/goods/look", "api/coupons/look", "api/shops/news", "api/orders/mine", "api/orders/account", "api/bookings/mine", "api/customs/mine", "api/foryou"]);
 
+/** …of those, what anybody may see. */
+const JUST_LOOKS = new Set(["api/goods/look", "api/shops/news", "api/foryou"]);
+/** Whether somebody is signed in on this phone, as a shop's or as a buyer. */
+async function somebody(req: Request, env: Env, ctx: ExecutionContext | undefined): Promise<boolean> {
+  const token = tokenOf(req) ?? buyerToken(req);
+  return !!token && !lookSlug(token) && (await whoIs(token, env, ctx, async () => true)).ok;
+}
+
 async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return plain("not found", 404);
@@ -5904,6 +5916,8 @@ async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
   const net = whereFrom(req);
   if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
+  // (a network that came to one of the site's traps, site/worker/traps.ts: it looks around, and does no more without a sign-in)
+  if ((req.method !== "GET" || req.headers.has(TAIL_HEADER)) && !JUST_LOOKS.has(parts.join("/")) && (await isShutOut(req, env.TRAPS, ctx)) && !(await somebody(req, env, ctx))) return refuse("limit");
   const answer = async (DB: D1Database) => {
     const res = await api(req, { ...env, DB }, ctx, url, parts.slice(1));
     const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;

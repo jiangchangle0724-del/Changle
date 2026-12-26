@@ -1596,6 +1596,7 @@ export const MY_STRINGS = {
   applySave: { zh: "保存修改", en: "Save the changes" },
   applyErrSlug: { zh: "店铺链接只能用英文小写字母、数字和短横线。", en: "The link can only use lower-case letters, digits and hyphens." },
   applyErrTaken: { zh: "这个链接有别的店在用，换一个。", en: "Another shop has this link. Choose another." },
+  applyErrAgain: { zh: "没发出去，再点一次。", en: "That didn't go out. Press once more." },
   applyErrDeclare: { zh: "请先勾选上面的确认。", en: "Please tick the confirmation above first." },
   applyErrApplied: { zh: "这个账号已经有店，或者申请过了。想再开一家店，请联系站长。", en: "This account already has a shop, or has applied before. To open another, ask the site's owner." },
   applyDoneTitle: { zh: "申请交上去了", en: "Your application is in" },

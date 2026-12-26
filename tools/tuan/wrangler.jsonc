@@ -42,7 +42,9 @@
   // named entrypoint `Mail` (site/worker/mail.ts), reachable only like this (src/server/notify.ts).
   "services": [
     { "binding": "ROOMS", "service": "changle-rooms" },
-    { "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" }
+    { "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" },
+    // which networks the site has shut out for now (site/worker/trapsTool.ts)
+    { "binding": "TRAPS", "service": "changle-rooms", "entrypoint": "Traps" }
   ],
   // Every ten minutes: group buys with orders their merchant hasn't been told of, and no mail in
   // the last half hour, get one (src/server/notify.ts).

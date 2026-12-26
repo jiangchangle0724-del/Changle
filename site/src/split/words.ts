@@ -105,6 +105,7 @@ export const W = {
   moveInIdle: { zh: "{n} 笔谁也不欠谁的，没搬。", en: "Left behind: {n} that nobody owes anybody for." },
   moveInOdd: { zh: "{n} 笔的数对不上，没搬。", en: "Left behind: {n} that didn't add up." },
   startIt: { zh: "开账本", en: "Start the ledger" },
+  startAgain: { zh: "没建成，再点一次", en: "That didn't go through. Press once more" },
   nameTaken: { zh: "已经有人叫这个名字了", en: "Someone already has that name" },
   full: { zh: "一个账本最多 {n} 人", en: "A ledger holds {n} people at most" },
   remove: { zh: "去掉 {who}", en: "Remove {who}" },

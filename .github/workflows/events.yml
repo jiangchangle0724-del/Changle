@@ -7,9 +7,9 @@ name: events
 on:
   push:
     branches: [main]
-    paths: ["tools/events/**", ".github/workflows/events.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
+    paths: ["tools/events/**", ".github/workflows/events.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
   pull_request:
-    paths: ["tools/events/**", ".github/workflows/events.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
+    paths: ["tools/events/**", ".github/workflows/events.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:

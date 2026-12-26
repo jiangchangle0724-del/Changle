@@ -13,7 +13,7 @@
 
 - `site/worker/traps.ts`：陷阱在哪、怎么分是人是程序、记什么、拉黑多久（纯函数，跑在账号服务器的 SQL 上）
 - `site/worker/shut.ts`：每台服务器怎么知道谁被拉黑（一分钟最多问一次，问不到就全放行）
-- `site/worker/trapsDoor.ts`：别的工具的 Worker 来问的门（`Traps`，只有绑定了的 Worker 进得来）
+- `site/worker/trapsDoor.ts`：别的工具的 Worker 来问的门（`Traps`，只有绑定了的 Worker 进得来）；`trapsTool.ts`：工具那边怎么问、怎么报（温村好物、两清、玩什么在用，绑定名 `TRAPS`）
 - `site/worker/index.ts` 里「the traps」那一段：门口怎么挡，`STILL` 是被拉黑了也照给的
 - `site/src/account/AdminTraps.tsx`：后台的「陷阱」和「放行」；`site/src/ui/BlankBox.tsx`：看不见的格子
 - 别的门在各自的档案里：登录和限次 `worker/guard.ts`、`worker/signGates.ts`（账号），后台的锁 `worker/passkeys.ts`（账号）
@@ -35,4 +35,5 @@
 
 ## 最近的改动
 
+- 12-26：温村好物、两清、玩什么也认这份名单：被拉黑的网络照样能看，没登录就不能下单、查单、开账本、投稿；开店申请、新账本、投稿的表单里各有一个看不见的格子。
 - 12-25：温村好物的示例店，看的人不再看见别人留的手机号的任何一位（#2584）；取货码猜错的次数，同时来多少个都数得清（#2585）。陷阱第一批：十四个地址，登录表里的格子，后台的「陷阱」。
