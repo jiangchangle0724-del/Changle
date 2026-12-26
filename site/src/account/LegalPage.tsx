@@ -8,7 +8,7 @@ import { useStore } from "../store";
  * reads in two minutes. True to the code (docs/legal/site-data-inventory.md): change them together, and
  * the date with them. The long versions for a lawyer are drafts in docs/legal/.
  */
-const DAY = { zh: "2026 年 12 月 24 日", en: "December 24, 2026" };
+const DAY = { zh: "2026 年 12 月 26 日", en: "December 26, 2026" };
 const MAIL = "jiangchangle0724@gmail.com";
 type Part = [title: string, lines: string[]];
 
