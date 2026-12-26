@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import alike from "./fixtures/published/2026-11-29-alike.json";
 import { mergeDuplicates } from "../src/merge";
+import { doorOf } from "../src/towns";
 import { renderEventPage } from "../src/hub";
 import { slugOf } from "../src/share";
 import type { PublicEvent, Published } from "../src/types";
@@ -108,6 +109,25 @@ describe("more listings of one event (2 December 2026)", () => {
     expect(mergeDuplicates([{ ...read, id: "showpass:8", sourceName: "Showpass" }, { ...sold, id: "ticketmaster:7", sourceName: "Ticketmaster" }]).merges).toEqual([]);
   });
 
+  it("one street and number, whatever each calls the place: the Convention Centre's festival and Showpass's tickets for it (26 December 2026)", () => {
+    const hall: PublicEvent = { ...base, id: "convention-centre:1295", title: "Vancouver Tattoo & Arts Festival", start: "2027-01-08", end: "2027-01-10", allDay: true, venue: "East Building", address: "999 Canada Place", area: "vancouver", category: "festivals", sourceName: "Vancouver Convention Centre", url: "https://vancouverconventioncentre.com/events/vancouver-tattoo-arts-festival/" };
+    const sold: PublicEvent = { ...base, id: "showpass-season:1529329", title: "Vancouver Tattoo & Arts Festival 2027", start: "2027-01-08T17:00:00-07:00", end: "2027-01-10T19:00:00-07:00", venue: "999 Canada Place", address: "999 Canada Pl", area: "vancouver", priceMin: 30, sourceName: "Showpass", url: "https://www.showpass.com/vancouver-tattoo-arts-festival-2027/" };
+    const r = mergeDuplicates([hall, sold]);
+    // Showpass's hours and price kept, with the place by its name
+    expect(r.events).toHaveLength(1);
+    expect(r.events[0]).toMatchObject({ id: sold.id, start: sold.start, venue: "East Building", address: "999 Canada Pl", alsoOn: [{ source: "Vancouver Convention Centre", url: hall.url }] });
+    // next door isn't there
+    expect(mergeDuplicates([hall, { ...sold, venue: "1055 Canada Place", address: "1055 Canada Pl" }]).merges).toEqual([]);
+  });
+
+  it("reads a street and its number the ways sellers write them", () => {
+    for (const same of ["254 E Hastings St", "254 E. Hastings Street", "254 East Hastings Street, Vancouver, BC"]) expect(doorOf(same)).toBe("254 e hastings");
+    expect(doorOf("200-116 W Hastings St")).toBe("116 w hastings");
+    expect(doorOf("#130 - 22470 Dewdney Trunk Road")).toBe("22470 dewdney");
+    expect(doorOf("7888 200 Street")).toBe("7888 200");
+    for (const none of ["Granville Island", "West Gym, Burnaby, BC", "Unit 12", "", null]) expect(doorOf(none)).toBeNull();
+  });
+
   it("a day a list gives that the others show as two shows that day: the day's listing left out, both shows kept, each with its link", () => {
     // the Civic Theatres' "Chelsea Handler" on 6 December 2026, and Ticketmaster's shows at 7 and 9:30
     const day: PublicEvent = { ...base, id: "civic-theatres:chelsea-handler-dec-6-2026", title: "Chelsea Handler: The High and Mighty Tour", start: "2026-12-06", end: null, allDay: true, timeTBD: true, venue: "Queen Elizabeth Theatre", address: "630 Hamilton St", sourceName: "Vancouver Civic Theatres", url: "https://vancouvercivictheatres.com/events/chelsea-handler-dec-6-2026/", imageUrl: "https://vancouvercivictheatres.com/media/chelsea.jpg" };
@@ -189,7 +209,7 @@ describe("a concert or a club night the venue names one way and a ticket seller 
 
   it("not: only the kind of night in common, another place, two hours apart, or not music", () => {
     expect(mergeDuplicates([night("fortune:a", "Christmas Social", "2026-12-18T21:00:00-07:00"), night("ticketmaster:b", "Christmas Rave: Bass Edition", "2026-12-18T22:00:00-07:00")]).merges).toEqual([]);
-    expect(mergeDuplicates([night("fortune:a", "CRUSH3d", "2026-12-12T22:00:00-07:00"), night("ticketmaster:b", "Crush3d", "2026-12-12T22:00:00-07:00", "The Pearl")]).merges).toEqual([]);
+    expect(mergeDuplicates([night("fortune:a", "CRUSH3d", "2026-12-12T22:00:00-07:00"), { ...night("ticketmaster:b", "Crush3d", "2026-12-12T22:00:00-07:00", "The Pearl"), address: "881 Granville Street" }]).merges).toEqual([]);
     expect(mergeDuplicates([night("fortune:a", "SNAK THE RIPPER", "2026-12-11T19:00:00-07:00", undefined, "concerts"), night("ticketmaster:b", "Snak the Ripper Afterparty", "2026-12-11T22:00:00-07:00")]).merges).toEqual([]);
     expect(mergeDuplicates([night("vpl:a", "Knitting Circle", "2026-12-11T14:00:00-07:00", "Central Library", "social"), night("bpl:b", "Knitting for Beginners", "2026-12-11T14:30:00-07:00", "Central Library", "arts")]).merges).toEqual([]);
   });
