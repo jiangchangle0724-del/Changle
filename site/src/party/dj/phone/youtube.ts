@@ -6,7 +6,7 @@
 import { ROOMS_URL } from "../../../online/config";
 import { firstOf, namesSong, wordsOf, type ListFrom, type NamedSong } from "../../../shared/dj/playlists";
 import { tidy } from "./songs";
-import { isKaraoke, songOf, songQueries, type YtHit, type YtNo } from "../../../shared/dj/youtube";
+import { isKaraoke, plainTitle, songOf, songQueries, type YtHit, type YtNo } from "../../../shared/dj/youtube";
 
 const base = () => ROOMS_URL.replace(/^ws/, "http");
 
@@ -43,9 +43,16 @@ export const NOT_HERE: Record<YtNo, { zh: string; en: string }> = {
   site: { zh: "上传的人只让它在 YouTube 上放", en: "Its owner only lets it play on YouTube" },
   gone: { zh: "这个视频没有了，或者是私人的。换一个链接试试", en: "This video is gone, or private. Try another link" },
 };
+/** The same, of a video whose song plays from another one in its place (`Pick.kept`), on the card of the one asked for. */
+export const IN_PLACE: Record<YtNo, { zh: string; en: string }> = {
+  age: { zh: "原视频限成年人看，换了能放的", en: "That video is for signed-in adults. This one plays here" },
+  country: { zh: "原视频加拿大看不了，换了能放的", en: "That video isn't available in Canada. This one is" },
+  site: { zh: "原视频不让在这里放，换了能放的", en: "That video only plays on YouTube. This one plays here" },
+  gone: { zh: "原视频没有了，换了能放的", en: "That video is gone. This one plays" },
+};
 /** What to look for instead: who sings it and the song, by the video's name (a song's name in quotes is the song). */
 export function sameSong(x: YtNot): string {
-  const [whole = "", short = whole] = songQueries(x.t, x.a);
+  const [whole = "", short = whole] = songQueries(plainTitle(x.t), x.a);
   const quoted = /["“](.{2,60}?)["”]/.exec(x.t)?.[1];
   if (quoted) return `${tidy({ id: "", t: "-", a: x.a }).a} ${quoted}`.trim();
   return short.length < whole.length ? short : whole;
@@ -54,7 +61,7 @@ export function sameSong(x: YtNot): string {
 /** Its name and who sings it, by the video's. */
 export function named(x: YtNot): NamedSong {
   const quoted = /["“](.{2,60}?)["”]/.exec(x.t)?.[1];
-  const { t, a } = tidy({ id: "", t: quoted ? "-" : x.t, a: x.a });
+  const { t, a } = tidy({ id: "", t: quoted ? "-" : plainTitle(x.t), a: x.a });
   return { t: quoted ?? t, a };
 }
 

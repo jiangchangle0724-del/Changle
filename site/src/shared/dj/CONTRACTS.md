@@ -1197,8 +1197,13 @@ booth's player. The rest YouTube shows on its own site or in its app alone: to s
 owner keeps it off other sites (`site`). The booth doesn't get round that. It hands the song over: `SongReq.out`, and
 `deck.song.out` when its turn comes.
 
-- **On the phones.** A link of such a video says why, and 照样点 puts it on the 歌单 (or 找同一首歌, a video of it that plays
-  here). A named song (another app's link) with no video that plays here is looked for once more, with nothing left out
+- **On the phones.** A link of such a video asks for the same song from another video, by itself (Steve on Dec 26:
+  "得帮我想个办法饶过youtube 成人类视频的限制"; the restriction isn't got round, the song plays all the same). Its name less what the
+  cut calls itself (`plainTitle`: Unrated, Uncensored, feat. …), our own list first, else one search, and of what it finds the
+  song as its singer made it before anyone's cover, a teaser or an hour of it (`standIns`). The card says the video was
+  changed and why (`Pick.kept`, `IN_PLACE`); 要原来那个 under the list puts that very one on instead. None that plays here, or no
+  search left: why, and 照样点 puts it on the 歌单. A link that's gone or kept from Canada goes the same way, less the 照样点.
+  A named song (another app's link) with no video that plays here is looked for once more, with nothing left out
   (`/yt/search?…&any=1`, another hundred units: `ytNamed` in `phone/youtube.ts`), and offered the same way; so are songs
   picked from the site's list and an imported playlist's (`find.ts`), only when there'd be nothing for them otherwise. A
   search of YouTube lists two of them at most, last, saying what they are, and has a button for that second look.
