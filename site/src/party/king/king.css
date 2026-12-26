@@ -331,8 +331,8 @@
 }
 .kg-heat {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  /* (特辣 18+ has the most to say, and three chilis) */
+  grid-template-columns: 1fr 1fr 1.46fr;
   gap: 4px;
   padding: 4px;
   border-radius: var(--r-pill);
@@ -374,6 +374,37 @@
 /* (a green one's stem is a darker green) */
 .kg-chili.is-1 .kg-stem {
   stroke: color-mix(in oklab, var(--gel-mint) 62%, var(--night));
+}
+/* where an order comes from: 日本 · 野球拳 */
+.kg-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 var(--text-sm) / 1.3 var(--font-text);
+}
+.kg-from img {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.kg-from b {
+  margin-right: 2px;
+  font-weight: 800;
+}
+.kg-offer .kg-from {
+  margin-bottom: 2px;
+  color: var(--kg-gold);
+}
+.kg-silk .kg-from {
+  justify-content: center;
+  color: var(--kg-ink);
+}
+.kg-silk .kg-from img {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.kg-adults {
+  margin-block: calc(-1 * var(--space-1));
 }
 .kg-offers {
   display: grid;

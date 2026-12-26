@@ -567,7 +567,9 @@ export const DRAW_GUESS_MAX = 40;
 export const DRAW_ROUND_MS = 60_000;
 
 /** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string };
+/** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
+export type KingFrom = { flag: string; place: T; name: T };
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -576,8 +578,8 @@ export type KingView = {
   ready: string[];
   pulledIds: string[];
   king: string | null;
-  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words */
-  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean } | null;
+  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from */
+  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean; from?: KingFrom } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;

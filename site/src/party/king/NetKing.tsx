@@ -202,7 +202,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
             </p>
           )}
           {/* (in the picture everyone goes by their name, whoever's phone it is) */}
-          {camera(s.beat === "call" && s.found && words && v.king ? { words, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
+          {camera(s.beat === "call" && s.found && words && v.king ? { words, from: v.cmd!.from, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
         </div>
 
         <Court
@@ -238,7 +238,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
           />
         )}
         {s.beat === "call" && words && !judging && (
-          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={seconds !== null && s.found ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined}>
+          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={seconds !== null && s.found ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined} from={v.cmd!.from}>
             <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} />
           </Edict>
         )}
