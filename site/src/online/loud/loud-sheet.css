@@ -1,0 +1,264 @@
+/* 闹一闹 (LoudSheet.tsx) */
+/* (as tall whichever tab is up: nothing under a finger moves) */
+.sheet:has(.ld-tabs:not([hidden])) {
+  height: min(88dvh, 632px, 100%);
+}
+.sheet-body:has(> .ld) {
+  flex: 1;
+}
+.ld {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 100%;
+}
+.ld button {
+  position: relative;
+}
+.ld-tabs {
+  position: sticky;
+  /* (they stay while a list goes by under them, on the sheet's own colour) */
+  top: -4px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0 -18px;
+  padding: 4px 18px;
+  background: linear-gradient(to top, transparent, var(--dusk) 10px);
+}
+.ld-tabs[hidden] {
+  display: none;
+}
+.ld-tabs button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  min-height: 78px;
+  padding: 0 0 var(--space-2);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+.ld-tabs button[aria-selected="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.ld-tabs .ui-art,
+.ld-tabs .guest {
+  width: 52px;
+  height: 52px;
+  margin-top: -4px;
+}
+.ld-tabs b {
+  font: 900 var(--text-sm) / 1.2 var(--font-text);
+}
+.ld-off {
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  color: var(--color-warning);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.ld[data-off] :is(.ld-own, .ld-styles, .ld-groups, .ld-lines, .ld-voices, .ld-cats, .ld-sounds) {
+  opacity: 0.45;
+}
+
+/* ---------- a line ---------- */
+.ld-own {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.ld-own input {
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 700 var(--text-lg) / 1.2 var(--font-text);
+}
+.ld-own .btn {
+  min-width: 64px;
+  min-height: var(--tap-crowded);
+  padding: 0;
+}
+:is(.ld-styles, .ld-groups, .ld-cats) {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 -18px;
+  padding: 2px 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:is(.ld-styles, .ld-groups, .ld-cats)::-webkit-scrollbar {
+  display: none;
+}
+.ld-styles button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 84px;
+  height: 58px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-bg);
+  font-size: var(--text-lg);
+}
+.ld-styles button[aria-checked="true"] {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+:is(.ld-groups, .ld-cats) button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font: 800 var(--text-sm) / 1.2 var(--font-text);
+}
+:is(.ld-groups, .ld-cats) button[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.ld-cats button {
+  padding-left: var(--space-2);
+}
+.ld-cats .ui-art {
+  width: 32px;
+  height: 32px;
+}
+:is(.ld-lines, .ld-sounds) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+:is(.ld-lines, .ld-sounds, .ld-voices) button {
+  overflow: hidden;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: 800 var(--text-md) / 1.25 var(--font-text);
+  text-wrap: balance;
+}
+.ld-lines .djx-toy {
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  vertical-align: middle;
+}
+/* just sent: it fills up, and then it can be sent again */
+:is(.ld-lines, .ld-sounds, .ld-voices) button[data-wait] {
+  background: var(--gel-honey);
+  color: var(--color-on-accent);
+}
+
+/* ---------- with a voice ---------- */
+.ld-voices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.ld-voices button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  text-align: left;
+}
+.ld-voices .ui-art {
+  width: 44px;
+  height: 44px;
+}
+.ld-voices[data-busy] button:not([data-wait]) {
+  opacity: 0.6;
+}
+
+/* ---------- how they feel ---------- */
+.ld-feels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.ld-feels button {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-2) 0;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+.ld-feels .guest {
+  width: min(100%, 78px);
+}
+.ld-feels b {
+  font: 800 var(--text-sm) / 1.3 var(--font-text);
+}
+.ld-feels button[aria-checked="true"] {
+  background: color-mix(in oklab, var(--gel-pink) 34%, var(--color-surface));
+  color: var(--color-text);
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+@media (min-width: 480px) {
+  .ld-feels {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.ld-host {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+/* a word that it went to the TV: nothing here shows it */
+.ld-sent {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--space-8));
+  left: 50%;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  font: 900 var(--text-md) / 2.5 var(--font-text);
+  opacity: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ld-sent[data-on] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ld button {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .ld button:active {
+    transform: scale(0.95);
+  }
+  .ld-sent[data-on] {
+    animation: ld-sent 1.5s var(--ease-out) both;
+  }
+}
+@keyframes ld-sent {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 60%) scale(0.7);
+  }
+  14%,
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -40%);
+  }
+}

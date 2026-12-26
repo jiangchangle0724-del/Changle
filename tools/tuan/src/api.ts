@@ -376,6 +376,17 @@ export interface TopPut {
   full: string[];
 }
 
+/** 今天's word on 推广 (T183; GET /tuan/api/my/shops/<slug>/promoted): what came of what the shop has there, a day at a time. */
+export interface PromoNews {
+  /** what was there yesterday, with that whole day's numbers; or what's there since today, with today's so far. `until`: its last day there */
+  goods: { place: AdPlace; offerId: string; itemId: string; name: string; photo: string | null; whole: boolean; until: string; seen: number; opened: number; sold: number }[];
+  /** nothing there for a while, and something to put there: how many places home has left today */
+  left: number | null;
+  today: string;
+  /** an example shop's: made up */
+  sample?: true;
+}
+
 /** 站长's 推广 (T179): what every shop has at the top of home or under goods like its own, from today on (its days, the soonest first), and what came of it in thirty days. */
 export interface PromosPage {
   today: string;
@@ -1010,6 +1021,19 @@ export interface GrowthPage {
   growth: Growth;
   sources: ReportSource[];
   now: number;
+}
+
+/** 站长's 增长 (T184; GET /tuan/api/owner/coming): the pages for merchants (开店, 台球厅) in thirty days, by phones and computers, and where they came from (the most first). */
+export interface NewcomersPage {
+  days: number;
+  seen: number;
+  /** pasted a list to see a shop made of it */
+  tried: number;
+  /** tapped 免费开店 */
+  opened: number;
+  /** asked for a shop */
+  applied: number;
+  sources: { source: Source; seen: number; tried: number; opened: number }[];
 }
 
 /** 记一单 (T146, src/engine/write.ts): the lists a shop's own people may write an order into, its own goods first. Their codes stay with those who run the shop. */

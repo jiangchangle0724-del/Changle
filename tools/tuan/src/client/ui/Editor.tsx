@@ -23,7 +23,7 @@ import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, ty
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
-import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine } from "../../engine/meal";
+import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine, sameName } from "../../engine/meal";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import type { Weekly } from "../../engine/rolls";
 import { daysText, perDay } from "../../engine/days";
@@ -845,6 +845,23 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
   })();
   // (单买共: the goods of this offer the lines name, priced as they are)
   const alone = mealOn && mealLines ? aloneCents(mealLines, goods.filter((one) => one.id !== item?.id && !one.meal?.length).map((one) => ({ ...one, variant: one.variant ?? "" }))) : null;
+  // 套餐的照片 (T182): made of what's in it, where two of them at least have a photo
+  const [joining, setJoining] = useState(false);
+  const [joined, setJoined] = useState<string | null>(null);
+  const [joinFailed, setJoinFailed] = useState<string | null>(null);
+  const inside = mealOn ? [...new Set(meal.flatMap((line) => goods.find((one) => one.id !== item?.id && one.photo && sameName(fullName({ name: one.name, variant: one.variant ?? "" }), line.name))?.photo ?? []))] : [];
+  async function join() {
+    setJoining(true);
+    setJoinFailed(null);
+    try {
+      const made = await (await import("./mosaic")).sendMosaic(slug, inside);
+      setJoined(made);
+      setPhoto(made);
+    } catch (e) {
+      setJoinFailed(photoProblem(e));
+    }
+    setJoining(false);
+  }
   const wrong = {
     name: typed.name.trim() ? null : tried ? t("editErrName") : "",
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
@@ -1211,6 +1228,22 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
                     <button type="button" class="btn btn-quiet btn-block" onClick={() => set({ compareAt: centsText(alone) })}>
                       {t("editMealAlone", { m: money(alone) })}
                     </button>
+                  )}
+                  {!photo && inside.length > 1 && (
+                    <button type="button" class="btn btn-quiet btn-block" disabled={joining} aria-busy={joining ? "true" : undefined} onClick={() => void join()}>
+                      {t(joining ? "editPhotoBusy" : "editMealPhoto")}
+                    </button>
+                  )}
+                  {joinFailed && (
+                    <p class="problem" role="alert">
+                      {joinFailed}
+                    </p>
+                  )}
+                  {joined !== null && photo === joined && (
+                    <p class="meal-photo" role="status">
+                      <img class="photo-preview" src={photoUrl(joined, true)} alt="" width={72} height={72} />
+                      {t("editMealPhotoDone")}
+                    </p>
                   )}
                 </>
               )}

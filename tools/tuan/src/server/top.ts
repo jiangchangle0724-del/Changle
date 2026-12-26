@@ -2,10 +2,10 @@
 // what came of them. Home asks for what stands at the front of 为你推荐 (`homeTop`), a merchant's page for its own side of
 // it (`topPage`). What merchants put under others' goods like theirs (类似商品, src/server/near.ts) is kept the same way, in
 // tables of its own (`KEPT`).
-import type { HomeTop, PromosPage, ShopGood, TopGood, TopPage } from "../api";
+import type { HomeTop, PromoNews, PromosPage, ShopGood, TopGood, TopPage } from "../api";
 import { isAway } from "../engine/away";
 import { AHEAD, BEST, BEST_DAYS, BEST_LEAST, EACH_DAY, KEPT_SPOTS, MEMBER_DAYS, PLACES, SPOTS, spotOn, topDays, type AdPlace, type Spot, type Taken } from "../engine/top";
-import { dayAfter, vancouverDay } from "../engine/time";
+import { dayAfter, vancouverDay, vancouverTime } from "../engine/time";
 import type { Shop, ShopKind } from "../engine/types";
 import { goodsOf, HAD } from "./store";
 import type { Who } from "./who";
@@ -224,6 +224,53 @@ export async function takeDown(db: D1Database, shop: Shop, place: AdPlace, offer
   await db.prepare(`DELETE FROM ${KEPT[place].up} WHERE shop_id = ?1 AND offer_id = ?2 AND name = ?3 AND day >= ?4 AND day IN (SELECT value FROM json_each(?5))`).bind(shop.id, offerId, name, vancouverDay(now), JSON.stringify(days.slice(0, AHEAD))).run();
 }
 
+/** One of a promoted good's own: of its options the first with a photo. */
+const its = (what: "id" | "photo"): string => `(SELECT i.${what} FROM items i WHERE i.offer_id = p.offer_id AND i.name = p.name ORDER BY i.photo IS NULL, i.pos LIMIT 1)`;
+/** Nothing there for so many days, and 今天 says there's room. */
+const IDLE_DAYS = 14;
+
+/** 今天 (T183): what came of what the shop had there yesterday, or has since today; with nothing there lately, how much room home has. */
+export async function promoNews(db: D1Database, shop: Shop & { listed: boolean }, now: number): Promise<PromoNews> {
+  const today = vancouverDay(now);
+  const yesterday = dayAfter(today, -1);
+  if (shop.demo) {
+    // (示例店: nothing of it is anywhere; numbers as its 推广商品 page makes up)
+    const { results } = await db.prepare(`SELECT i.id, i.offer_id, i.name, i.photo FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id WHERE f.shop_id = ?2 AND i.photo IS NOT NULL AND ${SHOWN} ORDER BY f.kind = 'store' DESC, i.pos LIMIT 2`).bind(now, shop.id).all<Row>();
+    const goods = results.map((row, n) => {
+      const place = PLACES[n];
+      const [seen, opened, sold] = SAMPLE[place][0];
+      return { place, offerId: text(row.offer_id), itemId: text(row.id), name: text(row.name), photo: text(row.photo), whole: true, until: n ? yesterday : dayAfter(today, 1), seen, opened, sold };
+    });
+    return { goods, left: null, today, sample: true };
+  }
+  const from = vancouverTime(yesterday, 0);
+  const midnight = vancouverTime(today, 0);
+  const kinds = PLACES.flatMap((place) => [KEPT[place].seen, KEPT[place].opened]);
+  const [looked, room, ...kept] = await db.batch<Row>([
+    db.prepare("SELECT i.offer_id, i.name, e.kind, e.at >= ?3 AS late, COUNT(DISTINCT e.session) AS n FROM events e JOIN items i ON i.id = e.item WHERE e.shop = ?1 AND e.at >= ?2 AND e.kind IN (?4, ?5, ?6, ?7) GROUP BY i.offer_id, i.name, e.kind, late").bind(shop.slug, from, midnight, ...kinds),
+    db.prepare(`SELECT (SELECT COUNT(*) FROM promos WHERE day = ?2) AS taken, EXISTS (SELECT 1 FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id WHERE f.shop_id = ?3 AND i.photo IS NOT NULL AND ${STANDS}) AS some`).bind(now, today, shop.id),
+    ...PLACES.flatMap((place) => [
+      db.prepare(`SELECT p.day, p.offer_id, p.name, ${its("id")} AS item, ${its("photo")} AS photo FROM ${KEPT[place].up} p WHERE p.shop_id = ?1 AND p.day >= ?2 ORDER BY p.day`).bind(shop.id, dayAfter(today, -IDLE_DAYS)),
+      db.prepare(`SELECT p.offer_id, p.name, p.at >= ?3 AS late, COUNT(*) AS n FROM ${KEPT[place].sales} p JOIN orders o ON o.code = p.order_code JOIN offers f ON f.id = p.offer_id WHERE f.shop_id = ?1 AND p.at >= ?2 AND o.status != 'cancelled' GROUP BY p.offer_id, p.name, late`).bind(shop.id, from, midnight),
+    ]),
+  ]);
+  const goods = PLACES.flatMap((place, n) => {
+    const [there, sold] = [kept[n * 2].results, kept[n * 2 + 1].results];
+    const byGood = new Map<string, Row[]>();
+    for (const row of there) byGood.set(`${text(row.offer_id)}\n${text(row.name)}`, [...(byGood.get(`${text(row.offer_id)}\n${text(row.name)}`) ?? []), row]);
+    return [...byGood.values()].flatMap((rows): PromoNews["goods"] => {
+      const days = rows.map((row) => text(row.day));
+      const whole = days.includes(yesterday);
+      if (!whole && !days.includes(today)) return [];
+      const [offerId, name] = [text(rows[0].offer_id), text(rows[0].name)];
+      const then = (list: readonly Row[]) => list.filter((row) => num(row.late) === (whole ? 0 : 1));
+      return [{ place, offerId, itemId: text(rows[0].item), name, photo: text(rows[0].photo) || null, whole, until: days[days.length - 1], seen: countIn(then(looked.results), offerId, name, KEPT[place].seen), opened: countIn(then(looked.results), offerId, name, KEPT[place].opened), sold: countIn(then(sold), offerId, name) }];
+    });
+  });
+  const lately = PLACES.some((_, n) => kept[n * 2].results.length > 0);
+  return { goods: goods.sort((a, b) => b.seen - a.seen), left: lately || !num(room.results[0]?.some) ? null : Math.max(0, SPOTS - num(room.results[0]?.taken)), today };
+}
+
 /** 站长 (T179): what every shop has in either place from today on, and what came of it. */
 export async function promosPage(db: D1Database, now: number): Promise<PromosPage> {
   const today = vancouverDay(now);
@@ -231,7 +278,6 @@ export async function promosPage(db: D1Database, now: number): Promise<PromosPag
   const read = await Promise.all(
     PLACES.map(async (place) => {
       const { up, sales, seen, opened } = KEPT[place];
-      const its = (what: string) => `(SELECT i.${what} FROM items i WHERE i.offer_id = p.offer_id AND i.name = p.name ORDER BY i.photo IS NULL, i.pos LIMIT 1)`;
       const [there, looked, sold] = await db.batch<Row>([
         db.prepare(`SELECT p.day, p.offer_id, p.name, s.slug, s.name AS shop, ${its("id")} AS item, ${its("photo")} AS photo FROM ${up} p JOIN shops s ON s.id = p.shop_id WHERE p.day >= ?1 ORDER BY p.day, p.at`).bind(today),
         db.prepare(`SELECT i.offer_id, i.name, e.kind, COUNT(DISTINCT e.session) AS n FROM events e JOIN items i ON i.id = e.item

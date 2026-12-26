@@ -25,6 +25,8 @@ export interface Sold {
   sale: Sale | null;
   unit: Unit;
   photo: string | null;
+  /** its other photos */
+  photos?: string[];
 }
 /** Whose it is, how it's had, and where the code leads. */
 export interface Whose {
@@ -99,12 +101,15 @@ export function goodFlyer({ good, options, closesAt, ...whose }: Whose & { good:
 /** Goods with their prices, the options of one together at the lowest; on sale, till when. */
 export const itemsOf = (goods: (Sold & { left: boolean })[], now: number): FlyerItem[] =>
   tilesOf(goods).map(({ good, options }) => {
-    const { price, per, until, varies } = costOf(options ?? [good], now);
+    const all = options ?? [good];
+    const { price, per, until, varies } = costOf(all, now);
+    const [photo = null, ...photos] = new Set([...all.map((one) => one.photo), ...all.flatMap((one) => one.photos ?? [])].filter((id) => id !== null));
     return {
       name: options ? said(good.name) : dots(said(good.name), said(good.variant)),
       price: varies ? t("priceFrom", { m: short(price), unit: per }) : `${short(price)} / ${per}`,
       ...(until !== null && { note: t("picSaleEnd", { end: dated(until) }) }),
-      photo: (options ?? [good]).find((one) => one.photo)?.photo ?? null,
+      photo,
+      photos,
     };
   });
 

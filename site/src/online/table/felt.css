@@ -1,0 +1,14 @@
+/* (Felt.tsx) the colour goes up them */
+@media (prefers-reduced-motion: no-preference) {
+  .felt-skin {
+    animation: felt-rise calc(var(--dur-enter) * 3) var(--ease-out) both;
+  }
+}
+@keyframes felt-rise {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

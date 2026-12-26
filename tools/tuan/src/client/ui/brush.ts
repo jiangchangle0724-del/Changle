@@ -53,6 +53,26 @@ export function lines(ctx: CanvasRenderingContext2D, text: string, width: number
   return kept;
 }
 
+/** As large as `most`, or as fits `width`. */
+export function fit(ctx: CanvasRenderingContext2D, words: string, font: (size: number) => string, most: number, width: number) {
+  ctx.font = font(most);
+  const wide = ctx.measureText(words).width;
+  if (wide > width) ctx.font = font(Math.floor((most * width) / wide));
+}
+
+/** A row of round dots. */
+export function dotted(ctx: CanvasRenderingContext2D, from: number, to: number, y: number, ink: string) {
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.setLineDash([1, 17]);
+  ctx.beginPath();
+  ctx.moveTo(from, y);
+  ctx.lineTo(to, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
@@ -91,6 +111,17 @@ export function fill(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: nu
   const sw = w / scale;
   const sh = h / scale;
   ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+}
+
+export type Box = readonly [x: number, y: number, w: number, h: number];
+/** Room for so many photos, four at the most, `gap` between them: one, two beside each other, a large one and two, or two by two. */
+export function boxes(many: number, [x, y, w, h]: Box, gap = 8): Box[] {
+  const [half, mid] = [(w - gap) / 2, (h - gap) / 2];
+  if (many < 3) return many < 2 ? [[x, y, w, h]] : [[x, y, half, h], [x + half + gap, y, half, h]];
+  const big = many === 3 ? Math.round((w - gap) * 0.58) : half;
+  const [beyond, rest] = [x + big + gap, w - big - gap];
+  const right: Box[] = [[beyond, y, rest, mid], [beyond, y + mid + gap, rest, mid]];
+  return many === 3 ? [[x, y, big, h], ...right] : [[x, y, big, mid], right[0], [x, y + mid + gap, big, mid], right[1]];
 }
 
 /** A picture cut to a round, `r` its radius: a shop's logo. */

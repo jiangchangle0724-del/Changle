@@ -26,12 +26,12 @@ const hasToy = (s: SeatView | undefined): s is Toyed => !!s?.uid && isSeated(s.f
 /** The color they have all over the table tonight. */
 export const hueOf = (s: SeatView | undefined) => AV_COLORS[s ? seatColor(s) : 0];
 /** What they have on: the hat they put on in the lobby, and the host's crown. */
-export const wearOf = (s: SeatView | undefined, host: string | undefined): Wear | undefined => s && { hat: s.h, crown: s.id === host };
+export const wearOf = (s: SeatView | undefined, host: string | undefined): Wear | undefined => s && { hat: s.h, crown: s.id === host, feel: s.feel };
 
 /** Somebody at this table, wherever it draws them: their own 公仔 or photo, else a dumpling in what they have on. */
 export function Sits({ seat, host, face, size }: { seat: SeatView | undefined; host: string | undefined; face?: Face; size?: number }) {
   const doll = <Dumpling color={hueOf(seat)} wear={wearOf(seat, host)} face={face} />;
-  if (hasToy(seat)) return <TruthToy uid={seat.uid} v={seat.fg} color={hueOf(seat)} crown={seat.id === host} face={face} instead={doll} />;
+  if (hasToy(seat)) return <TruthToy uid={seat.uid} v={seat.fg} color={hueOf(seat)} crown={seat.id === host} feel={seat.feel} face={face} instead={doll} />;
   return photoOf(seat, size) ?? doll;
 }
 /** ...and round the bottle (the table draws the dumplings itself). `size`: a photo's, in pixels */

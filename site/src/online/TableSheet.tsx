@@ -5,7 +5,9 @@ import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
 import { MAX_SEATS, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { LangSwitch } from "../ui/LangSwitch";
+import { warmLoud } from "./loud/door";
 import { useRoom } from "./RoomContext";
 import { Sitter } from "./table/Sitter";
 import "./table/sheets.css";
@@ -24,7 +26,7 @@ const PENALTIES: T[] = [
  * Everything about the table that is not the game: who is seated (tap someone for more), what a
  * penalty is here, this phone's sound and language, the TV, and the way out.
  */
-export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onBigger, onFire }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 画面更大, on a phone whose browser has its bars on */ onBigger?: () => void; /** 放烟花, between games */ onFire?: () => void }) {
+export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onBigger, onFire, onLoud }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 画面更大, on a phone whose browser has its bars on */ onBigger?: () => void; /** 放烟花, between games */ onFire?: () => void; /** 闹一闹 */ onLoud: () => void }) {
   const { room, me, isHost, act } = useRoom();
   const { ui, sound, setSound, music, setMusic, lang, setLang } = useStore();
   const zh = lang === "zh";
@@ -89,6 +91,22 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
         </div>
 
+        <button
+          type="button"
+          className="ts-fire is-loud"
+          onPointerDown={warmLoud}
+          onClick={() => {
+            onClose();
+            onLoud();
+          }}
+        >
+          <Art name="megaphone" eager />
+          <span>
+            <b>{zh ? "闹一闹" : "Make some noise"}</b>
+            <small>{room.playing === "dj" ? (zh ? "换个心情" : "Put on a mood") : zh ? "发弹幕、搞怪配音、音效，换心情" : "Lines, silly voices, sounds and moods"}</small>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </button>
         {isHost && <HandOver key={String(open)} onDone={onClose} />}
         {onFire && (
           <button

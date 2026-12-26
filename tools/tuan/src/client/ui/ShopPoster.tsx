@@ -6,7 +6,7 @@ import { BASE } from "../../base";
 import { getShop } from "../api";
 import { vancouverDay } from "../../engine/time";
 import { fullName } from "../../engine/types";
-import { t } from "../i18n";
+import { t, whenText } from "../i18n";
 import { bookable } from "./BookCard";
 import { makes } from "./CustomCard";
 import type { FlyerParts } from "./flyer";
@@ -16,6 +16,10 @@ import { flyerOf, type PosterGood, PosterView } from "./PosterView";
 
 /** A shop's address to send on. */
 export const shopLink = (slug: string) => `${location.origin}${BASE}/s/${slug}`;
+
+/** "截单 11月21日 周五 20:00", or when one that's to open does */
+export const closesWords = ({ closesAt, opensAt }: { closesAt: number; opensAt?: number | null }, now: number): string =>
+  opensAt != null && now < opensAt ? t("posterOpens", { when: whenText(opensAt) }) : t("posterCloses", { when: whenText(closesAt) });
 
 /** When a cover or a post was made. */
 export const posterHeading = (shop: string, now: number) => `${t("posterMade", { day: vancouverDay(now) })} · ${shop}`;

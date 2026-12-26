@@ -139,6 +139,11 @@
   box-shadow: var(--shadow-flat);
   text-align: left;
 }
+.ts-fire .ui-art {
+  width: 56px;
+  height: 56px;
+  margin: -4px -10px -4px -12px;
+}
 :is(.ts-tv, .ts-fire) span {
   display: grid;
   flex: 1;

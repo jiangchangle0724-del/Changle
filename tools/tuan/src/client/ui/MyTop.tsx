@@ -95,9 +95,10 @@ function asIfPut(page: TopPage, good: Good, days: readonly string[]): TopPage {
 
 /** Which good, what days, and the button. */
 function Put({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPage: (page: TopPage) => void; onSay: (words: string) => void }) {
-  const [good, setGood] = useState<Good | null>(page.goods.length === 1 ? page.goods[0] : null);
+  // (?good=<id>: 再放几天, from 今天's word on it)
+  const [good, setGood] = useState<Good | null>(() => page.goods.find((one) => one.id === new URLSearchParams(location.search).get("good")) ?? (page.goods.length === 1 ? page.goods[0] : null));
   const [days, setDays] = useState<string[]>([]);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(() => !!good && page.goods.indexOf(good) >= GOODS_SHOWN);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const there = new Set(page.up.filter((one) => one.offerId === good?.offerId && one.name === good.name).flatMap((one) => one.days.map(({ day }) => day)));

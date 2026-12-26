@@ -21,7 +21,7 @@ import type { CostChange } from "../engine/cost";
 import type { AdPlace } from "../engine/top";
 import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type PromosPage, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type NewcomersPage, type PromoNews, type PromosPage, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { LINES_MAX } from "../engine/order";
@@ -1018,12 +1018,16 @@ export async function sendMedium(id: string, medium: Blob): Promise<void> {
   if (!res.ok) throw new ApiFail(((await res.json().catch(() => ({}))) as { error?: ApiError["error"] }).error ?? "failed");
 }
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
+/** …and who looks at the pages for merchants (T184). */
+export const getNewcomers = (): Promise<NewcomersPage> => merchant("/owner/coming");
 export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
 /** 推广 (src/server/top.ts): what a shop has at the top of home, or under goods like its own, and may put there; putting a good there for some days; taking it down. */
 export const topPath = (slug: string, place: AdPlace, off = ""): string => `/my/shops/${slug}/top${off}${place === "near" ? "?at=near" : ""}`;
 export const getMyTop = (slug: string, place: AdPlace): Promise<TopPage> => merchant<TopPage>(topPath(slug, place));
 export const putMyTop = (slug: string, place: AdPlace, offerId: string, itemId: string, days: readonly string[]): Promise<TopPut> => ask(topPath(slug, place), { method: "POST", body: { offerId, itemId, days }, signedIn: true });
 export const takeMyTop = (slug: string, place: AdPlace, offerId: string, name: string, days: readonly string[]): Promise<TopPage> => ask(topPath(slug, place, "/off"), { method: "POST", body: { offerId, name, days }, signedIn: true });
+/** 推广战报 (T183), on 今天: what came of what the shop has there. */
+export const getPromoNews = buyerRead((slug: string): Promise<PromoNews> => merchant(`/my/shops/${slug}/promoted`));
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
 /** 商家后台 · 订单 (T81): a shop's orders of the last 30 days, from all its group buys. */
 export const deskPath = (slug: string): string => `/my/shops/${slug}/orders`;

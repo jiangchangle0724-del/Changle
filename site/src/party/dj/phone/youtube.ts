@@ -88,9 +88,9 @@ export async function ytKtv(t: string, a: string, not?: ReadonlySet<string>): Pr
   const its = r.hits.filter((h) => !not?.has(h.id) && isKaraoke(h) && namesSong(h.t, { t, a }, toSimplified));
   return songOf(its, toSimplified(firstOf(a))) ?? "none";
 }
-/** The same, and `out`: the ones found that can't play on the TV, and why. `any`: the ones kept to YouTube's own site looked for too. */
-export async function ytFind(q: string, any = false): Promise<Found | "nokey" | "quota"> {
-  const r = await fetch(`${base()}/api/yt/search?q=${encodeURIComponent(q)}${any ? "&any=1" : ""}`);
+/** The same, and `out`: the ones found that can't play on the TV, and why. `any`: the ones kept to YouTube's own site looked for too; `free`: only ones that play here, none left out for its words. */
+export async function ytFind(q: string, how?: "any" | "free"): Promise<Found | "nokey" | "quota"> {
+  const r = await fetch(`${base()}/api/yt/search?q=${encodeURIComponent(q)}${how ? `&${how}=1` : ""}`);
   if (!r.ok) throw new Error("YouTube search unavailable");
   const d = (await r.json()) as { hits?: YtHit[]; out?: { id?: string; t: string; a: string; why: YtNo }[]; nokey?: boolean; quota?: boolean };
   if (d.nokey) return "nokey";
@@ -105,7 +105,7 @@ export async function ytFind(q: string, any = false): Promise<Found | "nokey" | 
 export async function ytNamed(q: string, is: (title: string) => boolean): Promise<Found | "nokey" | "quota"> {
   const r = await ytFind(q);
   if (typeof r === "string" || r.hits.some((h) => is(h.t)) || r.out.some((x) => playsThere(x) && is(x.t))) return r;
-  const more = await ytFind(q, true).catch(() => null);
+  const more = await ytFind(q, "any").catch(() => null);
   if (!more || typeof more === "string") return r;
   const had = new Set(r.hits.map((h) => h.id));
   return { hits: [...r.hits, ...more.hits.filter((h) => !had.has(h.id))], out: [...more.out, ...r.out] };

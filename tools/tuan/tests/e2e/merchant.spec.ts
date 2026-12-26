@@ -912,7 +912,7 @@ test("店铺 to 装修店铺 and back keeps the document, scroll and shop, and s
   const { slug } = await start(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/shop?shop=${slug}`);
-  const tile = page.locator(`a.act[href="/tuan/my/s/${slug}"]`);
+  const tile = page.locator(`.wb-card a[href="/tuan/my/s/${slug}"]`);
   await expect(tile).toBeVisible();
   await still(page);
   const y = await tile.evaluate((link) => {
@@ -2722,9 +2722,11 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
     const search = (q: string, helped: number) => ({ kind: "search", page: "home", q, n: 0, helped });
     const searches = [search("月芽糯米团", 3), search("云朵梨酥", 0)];
     if (i < 4) searches.push(search("星雾糖", 0));
+    // …and each of them the 开店 page; the first, sent there by a friend, tries a list and taps the button (T184)
+    const selling = [{ kind: "view", page: "sell" }, ...(i ? [] : [{ kind: "sell", page: "sell", what: "try" }, { kind: "sell", page: "sell", what: "open" }])];
     const res = await request.post("/tuan/api/e", {
       headers: { "user-agent": "Safari" },
-      data: { device: "d_" + "abcde"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events: [...events, ...searches] },
+      data: { device: "d_" + "abcde"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events: [...events, ...searches, ...selling] },
     });
     expect(res.status()).toBe(204);
   }
@@ -2740,6 +2742,9 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   await expect(missing.getByRole("listitem")).toHaveText(["云朵梨酥5 台设备"]);
   await expect(panels).not.toContainText("星雾糖");
   await expect(panels).toContainText(shop);
+  const coming = page.locator("[data-coming]");
+  await expect(coming.getByRole("heading")).toHaveText("谁在看开店页 · 近 30 天");
+  await expect(coming.getByRole("row")).toHaveText(["从哪来看过试过点了开店", "一共511", "温村好物首页400", "朋友发的图和链接111"]);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
 });
