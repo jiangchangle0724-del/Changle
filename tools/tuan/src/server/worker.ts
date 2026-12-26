@@ -3474,6 +3474,10 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
   if (input.do === "cancel") {
     if (order.status === "cancelled") return order;
     ok = await cancelOrder(db, order, now);
+  } else if (input.do === "gaveback") {
+    // (T198: what was too much on one that was paid for, or all of one called off since)
+    if (!owesBack(order)) return order;
+    ok = await gaveBack(db, order, now);
   } else if (order.status === "cancelled") {
     return "cancelled";
   } else if (input.do === "seen" && typeof input.here === "number") {
@@ -3513,9 +3517,6 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
     const has = new Map(book.items.map((item) => [item.id, leftOf(item)]));
     if (got.shelf.some(({ id, sold }) => sold > (has.get(id) ?? Infinity))) return "soldout";
     ok = await shortOrder(db, order, got, ask.out, now);
-  } else if (input.do === "gaveback") {
-    if (!owesBack(order)) return order;
-    ok = await gaveBack(db, order, now);
   } else {
     return "bad";
   }

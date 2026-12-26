@@ -764,6 +764,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           }
         >
           <p>{t("cancelOrderBody")}</p>
+          {cancellingOrder.paidAt !== null && dueOf(cancellingOrder) + owesBack(cancellingOrder) > 0 && <p>{t("cancelOrderPaid", { m: money(dueOf(cancellingOrder) + owesBack(cancellingOrder)) })}</p>}
         </Sheet>
       )}
     </>

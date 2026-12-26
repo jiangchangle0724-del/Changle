@@ -12,7 +12,7 @@ import { visitKind } from "./review";
 import type { Waiter } from "./line";
 import type { TableWant } from "./table";
 import { toHand, type Morning } from "./morning";
-import { amountChanged, dueOf } from "./summary";
+import { amountChanged, dueOf, owesBack } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
@@ -177,7 +177,11 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
       return zh ? ["店家改了你的订单", joined(book.shop.name, gone && `${gone} 没货了`, `现在一共 ${total}`)] : ["The shop changed your order", joined(book.shop.name, gone && `Out of ${gone}`, `Now ${total}`)];
     }
     if (event === "back") return zh ? [`店家说退给你 ${dollars(order.short?.back ?? 0)} 了`, `${where} · ${order.code}`] : [`The shop says it gave you back ${dollars(order.short?.back ?? 0)}`, `${where} · ${order.code}`];
-    if (event === "cancelled") return zh ? ["订单被取消了", `${where} · ${order.code}`] : ["Your order was cancelled", `${where} · ${order.code}`];
+    if (event === "cancelled") {
+      // (paid for already, T198: what's to come back to them)
+      const back = owesBack(order);
+      return zh ? ["订单被取消了", joined(where, order.code, back > 0 && `店家会退给你 ${dollars(back)}`)] : ["Your order was cancelled", joined(where, order.code, back > 0 && `The shop will give you back ${dollars(back)}`)];
+    }
     // the goods are in
     if (order.how === "pickup") {
       const line = joined(place?.name, booked, said || (booked ? "" : place?.hours), door);

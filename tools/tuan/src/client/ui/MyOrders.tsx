@@ -559,13 +559,13 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
           <div class="wb-order-foot">
             <span class="wb-order-states">
               {order.issue && <span class="chip chip-bad">{t("issueChipOpen")}</span>}
+              {!!order.owes && <span class="chip chip-bad">{t("soOwesChip", { m: money(order.owes) })}</span>}
               {gone ? (
                 <span class="chip chip-bad">{t("statusCancelled")}</span>
               ) : (
                 <>
                   {order.status === "new" && act !== "confirm" && <span class="chip chip-new">{t("statFresh")}</span>}
                   {order.recheck && <span class="chip chip-bad">{t("wbRecheck")}</span>}
-                  {!!order.owes && <span class="chip chip-bad">{t("soOwesChip", { m: money(order.owes) })}</span>}
                   {(order.paidAt !== null || view !== "pay") && <span class={order.paidAt !== null ? "chip chip-good" : "chip"}>{t(order.paidAt !== null ? "statPaid" : "wbUnpaid")}</span>}
                   {order.pickedAt !== null && <span class="chip chip-good">{t(order.post ? "wbWasPosted" : order.how === "delivery" ? "wbWasSent" : "wbWasHanded")}</span>}
                 </>

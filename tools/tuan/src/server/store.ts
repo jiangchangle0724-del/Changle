@@ -57,7 +57,7 @@ import { mealFits, mealOf, readMeal, type MealLine } from "../engine/meal";
 import { readPermitKinds } from "../engine/permits";
 import { toIn, type PresentTo } from "../engine/present";
 import { partyIn, type PartyOf } from "../engine/party";
-import { readIfOut, shortIn, type Shortened } from "../engine/short";
+import { calledOff, readIfOut, shortIn, type Shortened } from "../engine/short";
 import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
 import { keptSource, legacyKind, WRITTEN, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferKind, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type RuleKind, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
 import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
@@ -1449,11 +1449,12 @@ export async function gaveBack(db: D1Database, order: Order, now: number): Promi
   return (await db.prepare("UPDATE orders SET short = json_set(short, '$.backAt', ?3), rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND short IS NOT NULL").bind(order.code, order.rev, now).run()).meta.changes > 0;
 }
 
-/** Cancel an order and put what it held back on the shelf. False when the order changed in the meantime. */
+/** Cancel an order and put what it held back on the shelf; one that was paid for keeps what's to be given back (T198). False when the order changed in the meantime. */
 export async function cancelOrder(db: D1Database, order: Order, now: number): Promise<boolean> {
+  const owed = calledOff(order, now);
   const done = await db.batch([
     db.prepare(`${moveStock("-")} AND ${AS_READ}`).bind(order.code, order.rev),
-    db.prepare("UPDATE orders SET status = 'cancelled', rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, now),
+    db.prepare("UPDATE orders SET status = 'cancelled', short = COALESCE(?4, short), rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, now, owed && JSON.stringify(owed)),
   ]);
   return done[1].meta.changes > 0;
 }

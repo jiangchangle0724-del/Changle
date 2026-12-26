@@ -7,7 +7,7 @@
 import { codeCents, type Applied } from "./deals";
 import { amountText, finalGoods, goodsOf, lineAmount, MILLI, piecesOf, QTY_MAX } from "./money";
 import { multiCents } from "./multi";
-import { dueOf, taxesNow } from "./summary";
+import { dueOf, owesBack, taxesNow } from "./summary";
 import { cleanLines } from "./text";
 import { fullName, weighed, type Item, type Order, type OrderLine, type Unit } from "./types";
 
@@ -30,7 +30,7 @@ export interface ShortLine {
   now: number;
   put?: { itemId: string; name: string; unit: Unit; qty: number };
 }
-/** What a shop changed in an order since its buyer last did. */
+/** What a shop changed in an order since its buyer last did; for one that was paid for and called off, only what's to be given back (`calledOff`). */
 export interface Short {
   at: number;
   words: string;
@@ -180,12 +180,19 @@ export function shorten(order: Order, ask: ShortAsk, goods: ReadonlyMap<string, 
   };
 }
 
+/** One that was paid for and is called off: all it came to is to be given back, with what was still to be before; null where nothing is. */
+export function calledOff(order: Order, now: number): Short | null {
+  const due = dueOf(order);
+  const back = owesBack(order) + (order.paidAt === null ? 0 : due);
+  return back ? { at: now, words: "", lines: order.short?.lines ?? [], was: order.short?.was ?? due, now: 0, back } : null;
+}
+
 /** What was changed, as the database keeps it with its order (JSON), read back; null for none. */
 export function shortIn(kept: unknown): Short | null {
   if (typeof kept !== "string" || !kept) return null;
   try {
     const raw = JSON.parse(kept) as Partial<Short>;
-    return typeof raw.at === "number" && Array.isArray(raw.lines) && raw.lines.length ? (raw as Short) : null;
+    return typeof raw.at === "number" && Array.isArray(raw.lines) && (raw.lines.length || raw.back) ? (raw as Short) : null;
   } catch {
     return null;
   }

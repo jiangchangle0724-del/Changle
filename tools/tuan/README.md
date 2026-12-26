@@ -1807,7 +1807,8 @@ app's shop takes the one good off, or puts something else in, and the rest goes 
   A list being edited meanwhile hears of it.
 * **Paid for already**: it stays paid, and what's too much is written down on the order till the shop says 退好了 (asked twice:
   its buyer is told). Until then it's a part of its own among what's to be done on 订单 (有钱要退). The money goes however the shop
-  sends it. Marked paid anew, or not paid after all, there's nothing to give back.
+  sends it. Marked paid anew, or not paid after all, there's nothing to give back. **An order that was paid for and is called
+  off** goes the same way, for all it came to (`calledOff`): the sheet that asks says so, and so do its buyer's page and phone.
 * **The buyer** sees what was changed right under where their order stands, with the shop's own line and what it came to before;
   their phone is told, if it asked to be, and 我的 has 店家改过 on it. The shop has a text to send whoever's in WeChat (复制给客人).
   It isn't what they ordered any more, so while it isn't paid they may cancel it, its list closed or not. If they change it

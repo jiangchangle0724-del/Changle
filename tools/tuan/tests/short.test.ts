@@ -1,7 +1,7 @@
 // 有一样没货了 (T198, src/engine/short.ts): what an order comes to once some of it isn't there: never more than before.
 import { describe, expect, it } from "vitest";
 import type { Applied } from "../src/engine/deals";
-import { readShort, shorten, shortIn, standsIn, type Shelf, type ShortAsk } from "../src/engine/short";
+import { calledOff, readShort, shorten, shortIn, standsIn, type Shelf, type ShortAsk } from "../src/engine/short";
 import { dueOf, owesBack } from "../src/engine/summary";
 import type { Order, OrderLine, Unit } from "../src/engine/types";
 
@@ -118,7 +118,12 @@ describe("some of an order isn't there", () => {
     expect(twice.short.lines).toHaveLength(2);
     expect(owesBack({ ...after, short: { ...once.short, backAt: 11 } })).toBe(0);
     expect(ok(shorten({ ...after, short: { ...once.short, backAt: 11 } }, ask({ itemId: "a", qty: 0 }), none, 12)).short.back).toBe(2200);
-    expect(owesBack({ ...after, status: "cancelled" })).toBe(0);
+    // called off after that: all of it, with what was still to be
+    expect(calledOff(after, 13)).toMatchObject({ at: 13, lines: once.short.lines, was: 6800, now: 0, back: 6800 });
+    expect(calledOff({ ...after, short: { ...once.short, backAt: 11 } }, 13)!.back).toBe(4600);
+    expect(calledOff(paid, 13)).toEqual({ at: 13, words: "", lines: [], was: 6800, now: 0, back: 6800 });
+    expect(calledOff(order(two.lines), 13)).toBeNull();
+    expect(shortIn(JSON.stringify(calledOff(paid, 13)))!.back).toBe(6800);
     // (not paid for: there's nothing to give back)
     expect(ok(shorten(two, ask({ itemId: "a", qty: 0 }), none, 9)).short.back).toBeUndefined();
   });

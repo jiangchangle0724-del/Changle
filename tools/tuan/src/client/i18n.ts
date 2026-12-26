@@ -974,6 +974,8 @@ const STRINGS = {
   shortGive: { zh: "你多付了 {m}，店家会退给你。", en: "You've paid {m} too much. The shop will give it back." },
   shortGave: { zh: "你多付的 {m}，店家说已经退给你了。", en: "The shop says it's given back the {m} you paid too much." },
   shortChip: { zh: "店家改过", en: "Changed by the shop" },
+  goneGive: { zh: "你付过的 {m}，店家会退给你。", en: "You paid {m}. The shop will give it back." },
+  goneGave: { zh: "你付过的 {m}，店家说已经退给你了。", en: "The shop says it's given back the {m} you paid." },
   shortNot: { zh: "不想要了，取消这一单", en: "Cancel the order instead" },
   ifOut: { zh: "万一有一样没货", en: "If something runs out" },
   ifOutAsk: { zh: "先问我", en: "Ask me first" },

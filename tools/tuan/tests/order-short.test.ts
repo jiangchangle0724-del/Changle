@@ -3,7 +3,7 @@
 // The rules themselves: tests/short.test.ts.
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type Made, type MinePage, type Moved, type MyOfferPage, type OfferPage, type OrderPage, type StepsPage, TAIL_HEADER } from "../src/api";
+import { type DeskPage, type Made, type MinePage, type Moved, type MyOfferPage, type OfferPage, type OrderPage, type StepsPage, TAIL_HEADER } from "../src/api";
 import { orderMessage } from "../src/engine/push";
 import { ensureSchema } from "../src/server/schema";
 import { loadBook, orderByCode } from "../src/server/store";
@@ -133,6 +133,26 @@ describe("an order some of which isn't there", () => {
     expect((await mine<StepsPage>("GET", `/my/orders/${one.code}/steps`)).data.steps.at(-1)).toMatchObject({ kind: "back", note: "1350" });
     const book = (await loadBook(env.DB, its.id))!;
     expect(orderMessage("back", "zh", book, (await orderByCode(env.DB, one.code))!).t).toBe("店家说退给你 $13.50 了");
+  });
+
+  it("called off after it was paid for: all of it is to be given back, and its buyer's told so; one that wasn't paid leaves nothing", async () => {
+    const its = await shop();
+    const [one, not] = [await its.order([["五常大米", 1000], ["土鸡蛋", 2000]]), await its.order([["五常大米", 1000]])];
+    expect(why(await its.pay(one))).toBe("ok");
+    expect(why(await its.move(one, { do: "short", lines: [{ itemId: its.item("土鸡蛋"), qty: 1000 }], words: "", out: true }))).toBe("ok");
+    const gone = (await its.move(one, { do: "cancel" })).data.order;
+    expect(gone).toMatchObject({ status: "cancelled", short: { back: 6500 } });
+    const book = (await loadBook(env.DB, its.id))!;
+    expect(orderMessage("cancelled", "zh", book, (await orderByCode(env.DB, one.code))!).b).toMatch(/ · 店家会退给你 \$65\.00$/);
+    expect((await its.page(one)).order).toMatchObject({ status: "cancelled", short: { back: 6500 } });
+    const { orders } = (await mine<DeskPage>("GET", `/my/shops/${its.slug}/orders`)).data;
+    expect(orders.find(({ code }) => code === one.code)).toMatchObject({ status: "cancelled", owes: 6500 });
+    // (nothing else is done to one that's called off, but this)
+    expect(why(await its.move(one, { do: "confirm" }))).toBe("409 cancelled");
+    expect((await its.move(one, { do: "gaveback" })).data.order.short!.backAt).toEqual(expect.any(Number));
+    expect((await mine<DeskPage>("GET", `/my/shops/${its.slug}/orders`)).data.orders.find(({ code }) => code === one.code)!.owes).toBeUndefined();
+    expect((await its.move(not, { do: "cancel" })).data.order.short).toBeUndefined();
+    expect(orderMessage("cancelled", "zh", book, (await orderByCode(env.DB, not.code))!).b).not.toContain("退");
   });
 
   it("the paid mark taken off after that: nothing was paid, so nothing's to be given back, nor once it's marked again", async () => {

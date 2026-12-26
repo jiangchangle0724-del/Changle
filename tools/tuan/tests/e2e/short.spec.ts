@@ -126,6 +126,31 @@ test("paid already: what's too much stands among what's to be done till the shop
   await expect(changed.getByRole("button")).toHaveCount(0);
 });
 
+test("paid for and then called off: what's to be given back is asked for first, and kept till it has been", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  const { order: mine } = await order(request, id, { name: "王小美", phone: "604 555 0184" }, [["五常大米", 1000]]);
+  await pay(request, id, mine.code);
+  const shop = await phone(browser, { session: SESSION.leader });
+  await shop.goto(`/tuan/my/t/${id}?order=${mine.code}`);
+  await shop.getByRole("button", { name: "取消订单" }).click();
+  const sheet = shop.getByRole("dialog");
+  await expect(sheet).toContainText("顾客付过 $38.00，要退给他。");
+  await sheet.getByRole("button", { name: "取消订单" }).click();
+  await expect(shop.locator(".wb-owes")).toContainText("要退 $38.00");
+  await shop.goto(`/tuan/my/orders?shop=${slug}`);
+  const owed = shop.locator('.wb-group[data-part="owes"]');
+  await expect(owed.locator(".wb-order-states")).toHaveText(/要退 \$38\.00\s*已取消/);
+  const buyer = await phone(browser);
+  await asBuyer(buyer, mine.code, "0184");
+  await expect(buyer.locator(".stage")).toContainText("你付过的 $38.00，店家会退给你。");
+  await owed.getByRole("link", { name: /^去退/ }).click();
+  await shop.getByRole("button", { name: "退好了" }).click();
+  await shop.getByRole("button", { name: "真的退了？" }).click();
+  await expect(shop.locator(".wb-owes")).toHaveCount(0);
+  await buyer.reload();
+  await expect(buyer.locator(".stage")).toContainText("你付过的 $38.00，店家说已经退给你了。");
+});
+
 test("万一没货: asked at checkout with more than one good, and what they said is there when something does run out", async ({ browser, request }) => {
   const { id, url } = await start(request);
   const page = await phone(browser, { extraHTTPHeaders: NET });

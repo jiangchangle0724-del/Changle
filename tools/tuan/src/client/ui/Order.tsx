@@ -889,7 +889,8 @@ const LIVE_MS = 20_000;
 function stageOf({ order, offer, rule, amountChanged, run, talk }: OrderPage): { title: Key; line: string } {
   // (说付过了, T150: it's the shop's turn)
   const claimed = !order.paid && !!talk?.state?.saidPaid;
-  if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
+  // (paid for already, T198: what's to come back to them)
+  if (order.status === "cancelled") return { title: "stageCancelled", line: order.short?.back ? t(order.short.backAt ? "goneGave" : "goneGive", { m: money(order.short.back) }) : "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked && post) return order.receivedAt ? { title: "parcelDelivered", line: t("stageThanks") } : { title: "stageSent", line: "" };
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : "stageDelivered", line: t("stageThanks") };
