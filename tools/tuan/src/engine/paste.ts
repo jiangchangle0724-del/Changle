@@ -632,6 +632,9 @@ const NO_TITLE = /^(?:[商产產][品]?(?:清单|目录|列表)|[价價]目表|[
 /** A sheet's own name, as table-file.ts puts it over its rows. */
 const SHEET = /^== (.{1,31}) ==$/;
 
+/** Numbers, and nothing said with them but sizes and units: "6寸 36 8寸 48". */
+const ONLY_SIZES = new RegExp(`^(?:[^\\p{L}]|${WORD}|每|一|寸|吋|装|特大|超大|加大|迷你|[大中小号]|small|medium|large|regular|half|full|whole|inch(?:es)?|per|each|(?<![a-z])(?:xs|s|m|l|xl)(?![a-z]))+$`, "iu");
+
 /** Which column is which. */
 interface Columns {
   /** its name, and its name in the other language beside it */
@@ -855,7 +858,10 @@ function goodsIn(row: readonly string[], { name: names, prices, of, per, heads }
     // ("6寸$36 8寸$48", "每磅 12.99", "原价20 现价16", or "6寸/8寸" beside "36/48": as a line would say it)
     const line = `${name} ${FROM_CELL.test(text) && /^\d/.test(text) ? "$" : ""}${text}`;
     const pairs = pack.includes("/") || variant.includes("/") ? byPairs(`${name} ${pack.includes("/") ? pack : variant} ${text}`, true) : [];
-    const some = pairs.length ? pairs : /\d/.test(text) && !NO_PRICE.test(text) ? entriesOf(line, pricesIn(line, true)) : [];
+    // (with no money sign, only beside a size or how it's sold: "Jan 5" isn't five dollars)
+    const signed = pricesIn(line, false);
+    const found = pairs.length || NO_PRICE.test(text) ? [] : signed.length || !ONLY_SIZES.test(text) ? signed : pricesIn(line, true);
+    const some = found.length ? entriesOf(line, found) : pairs;
     entries = some.map((entry) => ({ price: entry.price, variant: entry.variant, entry }));
     paired = pairs.length > 0;
   }

@@ -430,6 +430,11 @@ describe("rows copied from a spreadsheet, or out of a file", () => {
     expect(read("品名 | 数量 | 价格\n水饺 | 50个 | 22\n包子 | 6个 | 12\n合计 |  | 34\n送货费 |  | 5")).toMatchObject({ goods: ["水饺 | $22 /portion · 50 个", "包子 | $12 /portion · 6 个"], left: ["合计 34", "送货费 5"] });
   });
 
+  it("a cell of prices with a number in it and no price is left out, and the rest is read", () => {
+    expect(read("品名 | 价格\n水饺 | 22\n扣肉 | 见2楼\n鸡汤 | 14\n虾 | 3-5天到货")).toMatchObject({ goods: ["水饺 | $22", "鸡汤 | $14"], left: ["扣肉 见2楼", "虾 3-5天到货"] });
+    expect(read("Item | Price\nBagel | 2.5\nRye | back Jan 5\nTart | 604-555-0100\nPie | small 4 large 7").goods).toEqual(["Bagel | $2.5", "Pie <small> | $4", "Pie <large> | $7"]);
+  });
+
   it("names: in two languages, or behind a code", () => {
     expect(goods(rows("中文名 | 英文名 | 价格\n葱油饼 | Scallion pancake | 10\n水饺 | Pork dumplings | 22"))).toEqual(["葱油饼 Scallion pancake | $10", "水饺 Pork dumplings | $22"]);
     expect(goods(rows("Item | Description | Price\nA101 | Pork dumplings | 22\nA102 | Scallion pancake | 10"))).toEqual(["Pork dumplings | $22", "Scallion pancake | $10"]);
