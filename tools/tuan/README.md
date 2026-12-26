@@ -1941,6 +1941,18 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   name, knows the menu's own title and its parts (热菜, Soups), and leaves out the numbers that only count. Where there
   aren't as many prices as names it can't tell which is missing, so none is used and the sheet says so: a price short
   would otherwise put every other one on the wrong dish.
+- **A price list that's a file** (T190, 2026-12-26): 选文件, or dropped on the box on a computer, here and on the 开店 page. Excel's
+  .xlsx, Word's .docx, a .csv in any of the characters Excel writes one in, and the web pages many a system calls .xls. It becomes
+  the text its rows would be if they had been copied (`src/engine/table-file.ts`: no library, a zip of XML files; fetched
+  with its words, `ui/table-text.ts` and `i18n-file.ts`, once a file's been chosen), and goes on from there. Nothing of it is sent.
+  What's hidden in it stays hidden, a column, a row or a sheet. An old .xls, a PDF, a picture, Numbers and a file with a password each say
+  what to do instead.
+- **Which column is which** (`readTable`, `COLUMNS` in `paste.ts`): by its heading, in either language, or by what's in it where
+  there's none. The heading may stand under a title; a line across the table, a kind said once, or the heading over the names
+  (`热菜 | 价格`) is a part of the shop; sizes may each have a column, also under one `价格`; two lists side by side are read one after the
+  other. What it cost the shop (进价, 批发价, `Cost per item`) is never taken for a price where there's another, and the sheet says it was left
+  out. A list of who ordered what is no list of goods. It knows the files Shopify, Square and WooCommerce write: options on rows of
+  their own, a sale price beside the regular one, pictures' rows, and fifty columns nobody reads (`bareRows`).
 - **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name (on a line of its own, or in the
   brackets most lists start with: `【周末家常菜】周六自提`), when it closes (the next
   such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it
@@ -2507,7 +2519,7 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   shop on a phone, before any sign-up: its goods (each a little picture of the phone's own until there's a photo), when it
   closes, where it's picked up (`ui/TryList.tsx`, by the rules of 把接龙搬过来, fetched when the box is touched). 就用这几样
   开店 goes on to the application and keeps the list on this phone for a month (`src/client/list.ts`): the ways to sell say
-  it's here, and the first empty editor opens with it, once by itself.
+  it's here, and the first empty editor opens with it, once by itself. A price list that's a file does the same (T190).
 - **Its own script and words**: `main.tsx` loads it only at `/tuan/sell`, with its words
   (`src/client/i18n-sell.ts`, checked by `tests/design.test.mjs` like the other two lists), so no
   other page downloads them.
