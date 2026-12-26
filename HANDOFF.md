@@ -278,7 +278,9 @@ A few addresses of changle.ca lead nowhere, and a form or two has a box nobody s
 whoever goes there is written down in the back office (安全 → 陷阱), and their network is shut out of the
 servers for a while. A new page never takes one of those addresses (the test looks); a new form that writes
 to a server may have the box (`site/src/ui/BlankBox.tsx`). Somebody who can't sign in and shouldn't be shut
-out: 放行, in that list.
+out: 放行, in that list. 温村好物, 两清 and 玩什么 mind the same list (`site/worker/trapsTool.ts`, bound as
+`TRAPS`): such a network still looks at everything there, and does no more without a sign-in. A change to those
+shared files goes out for a tool with that tool's next deploy.
 
 The back office can be locked with a passkey (`site/worker/passkeys.ts`; the owner adds one in 后台 →
 安全): from then on a sign-in alone opens none of it, on any phone, till his face or fingerprint has,

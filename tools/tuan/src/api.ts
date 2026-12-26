@@ -71,7 +71,7 @@ export interface Same {
 }
 
 export type ApiErrorCode =
-  | "off" | "ai"
+  | "off" | "ai" | "again"
   | RefusalCode
   | OfferError
   | ShopError
@@ -1321,7 +1321,7 @@ export interface MyReview extends PublicReview {
 }
 
 /** A shop as its own people see it to change what it says about itself. */
-export interface MyShopPage {
+export interface MyShopPage extends Partial<HelpersPage> {
   shop: ShopCard;
   status: ShopStatus;
   /** Shown on the tool's home. */
@@ -1334,17 +1334,17 @@ export interface MyShopPage {
   invite?: InviteTerms | null;
   /** 店铺公告: the notice it hung, with its last day (one whose day has passed too, to hang again), or none */
   notice?: Announcement | null;
-  /** 店员账号: its helpers, in the order they were added (src/engine/helpers.ts) */
-  helpers?: Helper[];
   /** 帮人开店 (T122): its link, while it waits to be taken (the site's owner alone) */
   give?: Give;
   /** for a helper: how the shop is paid isn't theirs to change (T171) */
   helps?: true;
 }
 
-/** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */
+/** 店员账号: a shop's helpers, in the order they were added (src/engine/helpers.ts); so too after one was added, changed or taken out. */
 export interface HelpersPage {
   helpers: Helper[];
+  /** for a helper who manages them: which one they are, and the rights they have, the only ones they can give (T173). Whoever runs the shop gives any. */
+  me?: Pick<Helper, "email" | "rights">;
 }
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */
@@ -1575,6 +1575,11 @@ export interface OrderPage {
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */
   mayChange: boolean;
+  /**
+   * 你的单，只认你的账号 (T174): it was placed from an account this phone isn't signed in to, so the page says where it is and what's
+   * in it, not whose it is. Nobody's signed in (`out`), somebody else is (`other`), or it can't be told just now (`busy`)
+   */
+  hidden?: "out" | "other" | "busy";
   /** (on the buyer's own page) their review of it, or null; and whether they may write one now: it's in their hands and has none */
   review?: { stars: number; words: string; reply: string; photos: string[]; at: number; ref?: string; helpful?: number } | null;
   mayReview?: boolean;

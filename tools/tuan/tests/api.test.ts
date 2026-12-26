@@ -3,11 +3,11 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { STAMP_CODE } from "../src/engine/stamps";
 import { ordersCsv } from "../src/engine/csv";
-import { sheetOrder, CLERK, HELPERS_MAX, MANAGER } from "../src/engine/helpers";
+import { sheetOrder, CLERK, HELPERS_MAX, MANAGER, given } from "../src/engine/helpers";
 import { orderMessage } from "../src/engine/push";
 import { sampleBook } from "./sample";
 import { dueOf } from "../src/engine/summary";
-import { insertOrder, replaceOrder, loadBook, orderByCode, membersOf } from "../src/server/store";
+import { changeHelper, insertOrder, replaceOrder, loadBook, orderByCode, membersOf } from "../src/server/store";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
@@ -5468,24 +5468,92 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(said(await setRights(at, "leader@example.com", [], help))).toBe("404 notfound");
     expect(said(await setRights(at, "absent@example.com", [], help))).toBe("404 notfound");
     expect(said(await setRights(at, other, [false], help))).toBe("400 bad");
-    const changed = await setRights(at, other, ["talk", "page", "talk"], help);
+    const changed = await setRights(at, other, ["talk", "page", "talk"]);
     expect(changed.data.helpers.find((one) => one.email === other)?.rights).toEqual(["page", "talk"]);
 
     const second = { session: SESSION.helper2 };
     const settings = await get<MyShopPage>(shop, second);
     expect(settings.data.shop.slug).toBe(at.slug);
     expect(settings.data.helpers).toBeUndefined();
+    expect(settings.data.me).toBeUndefined();
     expect(said(await get(panel, second))).toBe("403 forbidden");
     expect(said(await setRights(at, HELPER, MANAGER, second))).toBe("403 forbidden");
     expect(said(await get(`${shop}/reviews`, second))).toBe("ok");
     expect(said(await get(`${shop}/questions`, second))).toBe("ok");
     expect(said(await get(`${shop}/report`, second))).toBe("403 forbidden");
     expect(said(await get(`${shop}/customers`, second))).toBe("403 forbidden");
-    expect(said(await setRights(at, other, ["customers", "numbers"], help))).toBe("ok");
+    expect(said(await setRights(at, other, ["customers", "numbers"]))).toBe("ok");
     expect(said(await get(`${shop}/report`, second))).toBe("ok");
     expect(said(await get(`${shop}/customers`, second))).toBe("ok");
     expect(said(await get(`${shop}/gifts`, second))).toBe("ok");
     expect(said(await get(`${shop}/reviews`, second))).toBe("403 forbidden");
+    // (one who manages them takes them out too)
+    expect((await helpers(at, "remove", other, help)).data.helpers.map((one) => one.email)).toEqual([HELPER]);
+    expect(said(await get(`${shop}/report`, second))).toBe("403 forbidden");
+  });
+
+  it("只能给自己有的 (T173): one who manages the others gives and takes only what they have themselves, and never changes their own", async () => {
+    const at = await start();
+    const panel = `/my/shops/${at.slug}/helpers`;
+    const other = "helper2@example.com";
+    const second = { session: SESSION.helper2 };
+    const rightsOf = (page: HelpersPage, email: string) => page.helpers.find((one) => one.email === email)?.rights;
+    const add = (email: string, rights: unknown, sent: Sent) => post<HelpersPage>(panel, { do: "add", email, rights }, sent);
+
+    // whoever runs the shop gives any, and isn't told of a limit
+    const first = await add(HELPER, ["handle", "people"], lead);
+    expect(first.data.me).toBeUndefined();
+    expect(rightsOf(first.data, HELPER)).toEqual(["handle", "people"]);
+    expect((await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.me).toBeUndefined();
+    // …a helper is: which one they are, and what they have to give
+    expect((await get<HelpersPage>(panel, help)).data.me).toEqual({ email: HELPER, rights: ["handle", "people"] });
+
+    // not to themselves, not one at a time, not by way of a second account
+    expect(said(await setRights(at, HELPER, MANAGER, help))).toBe("403 forbidden");
+    expect(said(await setRights(at, HELPER, ["handle", "people", "customers"], help))).toBe("403 forbidden");
+    expect(rightsOf((await add(other, MANAGER, help)).data, other)).toEqual(["handle", "people"]);
+    expect(rightsOf((await setRights(at, other, MANAGER, help)).data, other)).toEqual(["handle", "people"]);
+    expect(rightsOf((await setRights(at, HELPER, MANAGER, second)).data, HELPER)).toEqual(["handle", "people"]);
+    expect(said(await get(`/my/shops/${at.slug}/customers`, help))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/${at.slug}/customers`, second))).toBe("403 forbidden");
+    // (asking again to add one that's there changes nothing, as ever)
+    expect(rightsOf((await add(other, [], help)).data, other)).toEqual(["handle", "people"]);
+
+    // what the owner gave beyond that stays: it isn't theirs to take, while what is theirs goes both ways
+    expect(said(await setRights(at, other, ["handle", "customers", "people"]))).toBe("ok");
+    expect(rightsOf((await setRights(at, other, [], help)).data, other)).toEqual(["customers"]);
+    expect(rightsOf((await setRights(at, other, ["handle", "numbers"], help)).data, other)).toEqual(["handle", "customers"]);
+    // one without 处理订单 can't give that one either
+    expect(said(await setRights(at, HELPER, ["people"]))).toBe("ok");
+    expect(rightsOf((await helpers(at, "add", "third@example.com", help)).data, "third@example.com")).toEqual([]);
+
+    // with every right, they give every right (经理), and still not to themselves
+    expect(said(await setRights(at, HELPER, MANAGER))).toBe("ok");
+    const settings = await get<MyShopPage>(`/my/shops/${at.slug}`, help);
+    expect(settings.data).toMatchObject({ helps: true, me: { email: HELPER, rights: MANAGER } });
+    expect(rightsOf((await setRights(at, other, MANAGER, help)).data, other)).toEqual(MANAGER);
+    expect(said(await setRights(at, HELPER, CLERK, help))).toBe("403 forbidden");
+  });
+
+  it("of two who change the same helper at once, neither undoes the other", async () => {
+    const at = await start();
+    const other = "helper2@example.com";
+    expect(said(await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: other, rights: ["customers"] }, lead))).toBe("ok");
+    // a helper gives 处理订单; between what was read and what's written, the owner takes 顾客资料 away
+    const id = await shopId(at);
+    let cut = false;
+    const slow = {
+      prepare: (sql: string) => {
+        const made = env.DB.prepare(sql);
+        if (cut || !sql.startsWith("UPDATE")) return made;
+        cut = true;
+        return { bind: (...args: unknown[]) => ({ run: async () => (await changeHelper(env.DB, id, other, () => []), made.bind(...args).run()) }) };
+      },
+    } as unknown as D1Database;
+    expect(await changeHelper(slow, id, other, (was) => given(["handle", "people"], ["handle"], was))).toBe(true);
+    expect(cut).toBe(true);
+    expect((await get<HelpersPage>(`/my/shops/${at.slug}/helpers`, lead)).data.helpers).toMatchObject([{ email: other, rights: ["handle"] }]);
+    expect(await changeHelper(env.DB, id, "absent@example.com", () => MANAGER)).toBe(false);
   });
 
   it("see the shop's orders and what waits to be done, and confirm, mark paid and handed over, weigh and give tracking numbers; with their name on what they did", async () => {
