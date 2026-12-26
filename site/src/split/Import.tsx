@@ -128,10 +128,12 @@ export type Imports = {
   names: Names;
   /** the sheet, or the line over the list, was put away */
   asked: () => void;
+  /** this ledger is on the server. Before that nothing goes to it: ticked in the old one, everybody else would be told it went to a ledger nobody can open */
+  made: boolean;
 };
 
-/** `mine`: this phone started the ledger. */
-export function useImports(ledger: Ledger | undefined, me: string | undefined, mine: boolean): Imports {
+/** `mine`: this phone started the ledger. `made`: the server has it. */
+export function useImports(ledger: Ledger | undefined, me: string | undefined, { mine, made }: { mine: boolean; made: boolean }): Imports {
   const saved = useSaved();
   const [again, setAgain] = useState(0);
   const others = useMemo(() => (ledger && ledger.locked === undefined ? otherLedgers(ledger.id) : []), [ledger, saved]);
@@ -140,7 +142,7 @@ export function useImports(ledger: Ledger | undefined, me: string | undefined, m
   const left = useMemo(() => (ledger && names && names !== DEAF ? leftIn(ledger, others, me, names) : by), [ledger, others, me, names, by]);
   const due = useMemo(() => (ledger ? fromBefore(ledger, left) : []), [ledger, left]);
   // it comes up by itself only for what is still so: that ledger's latest is heard first
-  const asks = ledger && mine && names && isNew(ledger) ? due.filter((c) => !isAsked(ledger.id, c)).slice(0, MOST) : [];
+  const asks = ledger && mine && made && names && isNew(ledger) ? due.filter((c) => !isAsked(ledger.id, c)).slice(0, MOST) : [];
   const [heard, setHeard] = useState<readonly string[]>([]);
   const unheard = asks.map((c) => c.from.id).filter((id) => !heard.includes(id));
   const wanted = unheard.join(" ");
@@ -164,6 +166,7 @@ export function useImports(ledger: Ledger | undefined, me: string | undefined, m
     comes: asks.find((c) => heard.includes(c.from.id)),
     names: names ?? DEAF,
     asked,
+    made,
   };
 }
 
@@ -193,7 +196,7 @@ export function ImportSheet({ open, came, from, imports, onClose, ledger, me, la
   // (what it showed stays while the sheet slides away)
   const shown = useRef({ imports, came });
   if (open) shown.current = { imports, came };
-  const { left, names } = shown.current.imports;
+  const { left, names, made } = shown.current.imports;
   const [picked, setPicked] = useState<string | null>(null);
   const [said, setSaid] = useState<Record<string, Said>>({});
   /** those who aren't here, one by one */
@@ -260,7 +263,7 @@ export function ImportSheet({ open, came, from, imports, onClose, ledger, me, la
   const abroad = c.from.currency !== ledger.currency;
   const rate = abroad ? todaysRate(fx?.rates, c.from.currency, ledger.currency) : "";
   const across = abroad ? (n: number) => convert(n, decimalsOf(c.from.currency), rate, decimalsOf(ledger.currency)) ?? 0 : undefined;
-  const ready = heard === "heard" && c.amount > 0 && (!abroad || !!rate);
+  const ready = made && heard === "heard" && c.amount > 0 && (!abroad || !!rate);
   const amount = across && rate ? across(c.amount) : c.amount;
   // (whoever comes along is in it already, as the lines say them)
   const there = c.join.reduce(addMember, ledger);
@@ -362,7 +365,7 @@ export function ImportSheet({ open, came, from, imports, onClose, ledger, me, la
         {abroad && <p className="split-note">{rate ? say(lang, "carryRate", { from: c.from.currency, rate, to: ledger.currency }) : say(lang, "carryNoRate")}</p>}
         {shown.current.came && <p className="split-note">{say(lang, "importLater")}</p>}
         <p className="split-note" role="status">
-          {heard === "looking" ? say(lang, "carryLooking") : heard === "away" ? say(lang, "carryAway") : ""}
+          {heard === "looking" ? say(lang, "carryLooking") : heard === "away" ? say(lang, "carryAway") : made ? "" : say(lang, "notMade")}
         </p>
       </div>
     </Sheet>

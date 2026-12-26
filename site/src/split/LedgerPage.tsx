@@ -222,7 +222,7 @@ export function LedgerPage({ id }: { id: string }) {
   const [paid, setPaid] = useState<string | null>(null);
   const takeBack = useTakeBack(ledger, lang);
   const sendBack = useSendBack(ledger, lang);
-  const imports = useImports(ledger, me, !!held?.owner);
+  const imports = useImports(ledger, me, { mine: !!held?.owner, made: !!held?.made });
   const [picture, setPicture] = useState(false);
   /** 两清时刻's picture is open (squared ledgers only) */
   const [moment, setMoment] = useState(false);

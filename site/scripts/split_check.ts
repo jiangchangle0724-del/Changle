@@ -7318,6 +7318,16 @@ async function importing() {
   await pa.goBack();
   await closed(pa);
   ok(path(pa).startsWith("/split/") && (await pa.locator(".split-dock").count()) === 1, "the phone's back closes it, and stays on the ledger");
+  // a ledger the server wouldn't make (today's allowance used up): nothing goes to it, or the others would be told it went where nobody can look
+  await a.route("**/split/api/ledgers", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "limit" }) }) : route.fallback()));
+  await back();
+  await start(pa, "周二晚饭", ["Kevn", "艾玛"], true);
+  await nap(2500);
+  const came = await pa.locator("dialog[open]").count();
+  await pa.locator(".split-import-button").click();
+  await sheet.locator(".split-pick").first().waitFor();
+  await sheet.getByText(t("notMade")).waitFor();
+  ok(came === 0 && (await bring.isDisabled()), "a ledger that isn't on the server yet: nothing comes up by itself, and from the button it says why nothing can go yet");
   await a.close();
 
   // 3. nothing left in any of them
