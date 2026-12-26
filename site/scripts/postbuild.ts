@@ -22,8 +22,9 @@ import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
 import type { Lang } from "../src/i18n";
 import { RULES_TEXT } from "../src/lib/ahead";
-import { gameTitle, pathOf } from "../src/router";
+import { gameTitle, pathOf, type Route } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
+import { titleOf } from "../src/titles";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { drawCards } from "./cards";
@@ -206,6 +207,22 @@ for (const world of WORLDS.filter((w) => w !== "table"))
   write(`split-in/${world}.html`, withDrawn("ledger")(page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world), head: drawn.head("ledger") })));
 // (and 怎么用, its manual, at /split/guide: for search engines as well. Its picture is split_cards.ts's too)
 write("split-in/guide.html", page({ path: "/split/guide", title: "两清怎么用 · How All Square works", description: "每个功能是做什么的、怎么点，一步一步，都有图：记账、结清、代付、导入上一本、提醒。What everything in it is for and how to do it, step by step, with pictures.", image: splitCard("guide"), head: early("screens", "SplitApp", "Manual") }));
+// 我的, somebody's profile and a chat (public/_redirects): the app's own waiting shape from the first moment, and their files beside the
+// app's instead of after them. They answered with index.html, whose first picture is the home page's: it was there for a blink, and then
+// nothing for two seconds and more on a phone's data (2026-12-26). And 隐私说明 and 使用规则, whose words are there without any script
+const theirs = (id: string, kind: "me" | "user" | "chat") => {
+  const [zh, en] = LANGS.map((lang) => titleOf({ kind, id: "" } as Route, lang).split(" · ")[0]);
+  write(`${id}.html`, withDrawn(id)(page({ path: null, title: `${zh} ${en} · ${NAME}`, description: homeDescription, image: picture("default"), head: [`<meta name="robots" content="noindex" />`, ...drawn.head(id)] })));
+};
+theirs("me", "me");
+theirs("u", "user");
+theirs("chat", "chat");
+for (const [id, title, description] of [
+  ["privacy", "隐私说明 Privacy", "changle.ca 知道你什么、存在哪、存多久，怎么拿走、怎么删掉。What changle.ca knows about you, where it is kept and for how long, and how to take it with you or delete it."],
+  ["terms", "使用规则 The rules", "在 changle.ca 玩的规矩。The rules for playing on changle.ca."],
+])
+  write(`${id}.html`, withDrawn(id)(page({ path: `/${id}`, title: `${title} · ${NAME}`, description, image: picture("default"), head: drawn.head(id) })));
+
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const opening = openings(html, built);

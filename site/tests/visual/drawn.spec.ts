@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
  * in the same places as what the app shows a moment later, on every kind of screen, or everything jumps.
  */
 const NOON = '2026-12-28T12:00:00-07:00';
-type Spot = { path: string; file: string; parts: string[]; /** (what only the app knows: their places are measured, not their words) */ silent?: string[]; at?: string };
+type Spot = { path: string; file: string; parts: string[]; /** (what only the app knows: their places are measured, not their words) */ silent?: string[]; at?: string; /** somebody is signed in on this phone */ signedIn?: boolean };
 const NYE = ['.ui-hall', '.ui-game-header h1', '.ui-lang', '.nye-until', '.nye-days b', '.nye-days span', '.nye-hms', '.nye-digit:first-child', '.nye-shore > :first-child', '.nye-shore > :last-child', '.nye-games h2', '.nye-board > :first-child', '.nye-board > :nth-child(3) .ui-tile-title'];
 const LEDGER = '/split/k3x9q2mzab/snow#k=abcdefghijklmnopqrstuv';
 const spots: Spot[] = [
@@ -18,6 +18,10 @@ const spots: Spot[] = [
   { path: '/tools/price', file: 'tools/price', parts: ['.ui-hall', '.shop-modes', '.shop-say h2', '.shop-say p', '.shop-sample', '.shop-item:first-child .shop-tag', '.shop-item:last-child .tag-price', '.tag-sticker', '.shop-move', '.shop-main'] },
   { path: '/tools/currency', file: 'tools/currency', parts: ['.ui-hall', '.ui-game-header h1', '.cash-now', '.note:first-child', '.note:first-child .note-figure', '.note:last-child .note-who', '.day-tools', '.key-cell:first-child', '.key-word'] },
   { path: '/tools/clock', file: 'tools/clock', parts: ['.ui-hall', '.ui-game-header h1', '.clock-now', '.window:first-child', '.window:nth-child(4) .window-name', '.window:nth-child(4) .window-time', '.day-main'], silent: ['.clock-now', '.window:first-child'] },
+  { path: '/me', file: 'me', signedIn: true, parts: ['.game-loading-back', '.page-loading-head', '.page-loading-panel', '.dock-item:first-child', '.dock-join', '.dock-item[aria-current]'] },
+  { path: '/u/usomebody', file: 'u', parts: ['.game-loading-back', '.page-loading-head', '.page-loading-short', '.page-loading-panel'] },
+  { path: '/chat/usomebody', file: 'chat', signedIn: true, parts: ['.game-loading-back', '.page-loading-head', '.page-loading-panel'] },
+  { path: '/privacy', file: 'privacy', parts: ['.icon-btn', '.legal h2', '.legal li', '.legal section:last-of-type'] },
   { path: '/games/drinking', file: 'games/drinking', parts: ['.ui-hall', '.ui-lang', '.collection h1', '.collection > p', '.board > :first-child', '.board > :nth-child(3) .ui-tile-title', '.collection nav h2'] },
 ];
 const sizes = [
@@ -47,6 +51,7 @@ for (const spot of spots)
       const look = async (app: boolean) => {
         const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch: isMobile, locale: lang === 'zh' ? 'zh-CN' : 'en-CA', timezoneId: 'America/Vancouver', reducedMotion: 'reduce', serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });
         const page = await context.newPage();
+        if (spot.signedIn) await page.addInitScript(() => localStorage.setItem('changle.session', 'x'.repeat(40)));
         await open(page, spot, { held: app ? undefined : never });
         const where = app ? '#root' : '#shell';
         await expect(page.locator(`${where} ${spot.parts[0]}`).first()).toBeAttached();
@@ -57,7 +62,7 @@ for (const spot of spots)
           return { part, box: box ? [box.left, box.top, box.width, box.height].map(Math.round) : null, says: (el?.textContent ?? '').trim() };
         }), [where, ...spot.parts]);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-        const light = await page.evaluate(() => document.documentElement.style.getPropertyValue('--light').trim());
+        const light = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--light').trim());
         await context.close();
         return { seen, wide, light };
       };
@@ -128,6 +133,17 @@ test("somebody else's numbers, and one's own cities, aren't in the first picture
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await open(page, { path: '/tools/currency', file: 'tools/currency' }, { held: never });
   await expect(page.locator('#shell .note-figure').first()).toBeVisible();
+});
+
+test("an address without a page of its own hasn't the home page's first picture, not for a blink", async ({ page }) => {
+  await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
+  // (the page as it is while it comes in: up to the script that takes the picture away)
+  const html = readFileSync('dist/index.html', 'utf8').replace(/<script>(?=\s*if \(!\/)[\s\S]*$/, '');
+  for (const [path, seen] of [['/member', false], ['/me/toy', false], ['/', true], ['/en', true]] as const) {
+    await page.route(url => url.pathname === path, route => route.fulfill({ body: html, contentType: 'text/html' }));
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(page.locator('#shell .home-head')).toBeVisible({ visible: seen });
+  }
 });
 
 test('the pages in one language have only its words', () => {
