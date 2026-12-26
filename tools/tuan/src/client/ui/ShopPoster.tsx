@@ -1,15 +1,18 @@
 // A shop as a poster to send on (the shop's card under 店铺, MyShopTab.tsx; its own goods'
 // page, MyOffer.tsx), drawn by poster.ts in the shop's own colour. Only the merchant's pages load this.
+import { useEffect, useState } from "preact/hooks";
 import type { ShopCard, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import { getShop } from "../api";
 import { labelAt } from "../../engine/label";
 import { vancouverClock, vancouverDay } from "../../engine/time";
+import { fullName } from "../../engine/types";
 import { dayText, t, getLang } from "../i18n";
 import { BRAND_TOKENS, kindWord, money } from "./common";
 import { tilesOf } from "./Good";
+import type { GoodToDraw } from "./goodposter";
 import type { PosterParts } from "./poster";
-import { PosterView } from "./PosterView";
+import { type PosterGood, PosterView } from "./PosterView";
 
 /** A shop's address to send on. */
 export const shopLink = (slug: string) => `${location.origin}${BASE}/s/${slug}`;
@@ -65,18 +68,33 @@ export function shopParts(page: ShopPage): PosterParts {
   };
 }
 
+/** Each good alone, its options together, as a picture of its own (goodposter.ts): the ones with a photo first. */
+export function posterGoods<T extends PosterSold>(goods: T[], of: Omit<GoodToDraw, "good" | "options" | "link" | "from">, offerId: string): PosterGood[] {
+  return tilesOf(goods)
+    .map(({ good, options }) => {
+      const photo = (options ?? [good]).find((one) => one.photo)?.photo ?? null;
+      const link = `${location.origin}${BASE}/t/${offerId}/${good.id}`;
+      return { id: good.id, name: options ? good.name : fullName(good), photo, draw: async () => (await import("./goodposter")).drawGood({ ...of, good, options, link, from: "poster" }) };
+    })
+    .sort((a, b) => Number(b.photo !== null) - Number(a.photo !== null));
+}
+type PosterSold = GoodToDraw["good"] & { id: string; left: boolean };
+
 /** A shop as a poster to send on, in its own colour: its cover and logo, its kind, name and line, a
     few of its own goods (the ones with a picture first) or else its group buys taking orders, and a
-    code to scan to its page. */
+    code to scan to its page; or any one of its goods. */
 export function ShopPoster({ slug, name, onClose }: { slug: string; name: string; onClose: () => void }) {
+  const [asked] = useState(() => getShop(slug));
+  const [page, setPage] = useState<ShopPage | null>(null);
+  useEffect(() => void asked.then(setPage, () => undefined), [asked]);
+  const store = page?.store;
   return (
     <PosterView
       name={name}
+      color={page?.shop.look.color}
       onClose={onClose}
-      draw={async () => {
-        const [{ drawPoster }, page] = await Promise.all([import("./poster"), getShop(slug)]);
-        return drawPoster(shopParts(page));
-      }}
+      goods={page && store ? posterGoods(store.goods.filter((good) => good.left), { shop: page.shop, stars: page.reviews.stars, closesAt: null, points: store.points, rules: store.rules }, store.id) : []}
+      draw={async () => (await import("./poster")).drawPoster(shopParts(await asked))}
     />
   );
 }

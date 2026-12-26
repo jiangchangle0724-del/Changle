@@ -1,4 +1,4 @@
-import { track, watchLink } from "../track";
+import { track } from "../track";
 // A good's own page (/tuan/t/<group buy>/<good>), as a shop's product page is on Shopify or Taobao:
 // its pictures edge to edge, what it is and costs, its options, how it gets to the buyer, what
 // buyers who had it say, how many orders had it, and the rest of the group buy's goods. Its link can
@@ -15,7 +15,7 @@ import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
 import { came } from "../came";
 import { keptToo } from "./push";
-import { amountOf, leftText, packPrice, soldWords, t, whenText } from "../i18n";
+import { amountOf, leftText, packPrice, said, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./ShopParts";
@@ -25,11 +25,13 @@ import { pickupMatch } from "../../engine/areas";
 import { timesFor } from "../../engine/days";
 import { daysLeft, daysOf } from "./Days";
 import { NextOne } from "./Opens";
+import { onBody } from "./onbody";
 import { firstFree, Slip } from "./Slip";
+import { useSoon } from "./soon";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
 import { OfferView } from "./Offer";
-import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, IconCheck, IconClock, IconNext, IconShare, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -124,7 +126,6 @@ export function GoodPage(props: GoodPageProps) {
   const link = `${location.origin}${BASE}/t/${page.offer.id}/${item.id}`;
   // (nobody has said or asked anything of it yet: one line says both, not two empty panels)
   const quiet = talk !== null && !talk.count && !talk.questionCount;
-  const canShare = typeof navigator.share === "function";
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
   const dock = open && (!noDay || qty > 0 || props.pieces > 0);
@@ -133,14 +134,9 @@ export function GoodPage(props: GoodPageProps) {
     props.onAdd();
     props.onCheckout();
   };
-  const share = async () => {
-    try {
-      await navigator.share({ title: `${name} · ${page.shop.name}`, url: link });
-      track({ kind: "share", page: "good", what: "link" });
-    } catch {
-      // (put away without sending: nothing to do)
-    }
-  };
+  // 分享 (T166): a picture of it to send on, and its link
+  const { coming: shareComing, get: getShare } = useSoon(() => Promise.all([import("./ShareSheet"), import("./goodposter")]), true);
+  const [sharing, setSharing] = useState<ShareParts | null>(null);
   return (
     <>
     {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
@@ -219,7 +215,7 @@ export function GoodPage(props: GoodPageProps) {
               </span>
             </span>
           </a>
-          <div class="detail-acts" onClickCapture={e => { if (e.target instanceof Element && e.target.closest(".copy button")) watchLink(e.currentTarget, "good"); }}>
+          <div class="detail-acts">
             <Keep
               key={item.id}
               name={name}
@@ -231,13 +227,9 @@ export function GoodPage(props: GoodPageProps) {
                 void keptToo({ offerId: page.offer.id, itemId: item.id }, keep);
               }}
             />
-            {canShare ? (
-              <button type="button" class="keep" aria-label={t("goodShare")} onClick={() => void share()}>
-                <IconShare size={20} />
-              </button>
-            ) : (
-              <CopyButton text={link} label={t("goodCopyLink")} />
-            )}
+            <button type="button" class="keep" aria-label={t("goodShare")} aria-busy={shareComing} onClick={() => getShare(setSharing, () => props.say(t("netDown")))}>
+              <IconShare size={20} />
+            </button>
           </div>
         </div>
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} />
@@ -367,10 +359,17 @@ export function GoodPage(props: GoodPageProps) {
 
       {!talkDue && <p class="foot">{t("footMoney")}</p>}
 
+      {sharing && onBody(<Shared parts={sharing} {...{ page, item, name, link }} stars={talk?.stars ?? null} closesAt={store || !open ? null : page.offer.closesAt} onClose={() => setSharing(null)} />)}
       {props.children}
     </div>
     </>
   );
+}
+
+type ShareParts = [typeof import("./ShareSheet"), typeof import("./goodposter")];
+/** Its picture and its link, to send on. */
+function Shared({ parts: [{ ShareSheet }, { drawGood }], page: { shop, points, rules }, item, name, link, stars, closesAt, onClose }: { parts: ShareParts; page: OfferPage; item: PublicItem; name: string; link: string; stars: number | null; closesAt: number | null; onClose: () => void }) {
+  return <ShareSheet name={said(name)} by={said(shop.name)} link={link} color={shop.look.color} page="good" draw={() => drawGood({ good: item, shop, stars, closesAt, points, rules, link, from: "friend" })} onClose={onClose} />;
 }
 
 /** A good that isn't in its group buy (any more): where to look instead. */

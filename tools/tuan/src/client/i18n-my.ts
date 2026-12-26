@@ -1663,6 +1663,8 @@ export const MY_STRINGS = {
   chainAnd: { zh: "、", en: ", " },
   posterButton: { zh: "生成海报", en: "Make a poster" },
   posterTitle: { zh: "分享海报", en: "A poster to send" },
+  posterWhich: { zh: "图上放什么", en: "What the picture is of" },
+  posterAll: { zh: "全部", en: "All" },
   posterBusy: { zh: "正在画图…", en: "Drawing the picture…" },
   posterHold: { zh: "在手机上长按图片，可以保存，也可以直接发给朋友、发到群里。", en: "On a phone, press and hold the picture to save it or send it on." },
   posterSave: { zh: "保存图片", en: "Save the picture" },

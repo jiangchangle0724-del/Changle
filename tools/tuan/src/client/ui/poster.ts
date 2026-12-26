@@ -3,8 +3,7 @@
 // (or, in WeChat, to press and hold) that opens it. Drawn on the merchant's phone, from the page's
 // own colours and fonts; nothing is sent anywhere. Only the merchant's pages load this.
 
-import { encode } from "uqr";
-import { photoUrl } from "../api";
+import { codeOn, deepen, fill, inRound, lines, look, picture, rounded, scanned, through } from "./brush";
 
 export interface PosterParts {
   shop: string;
@@ -41,28 +40,6 @@ const W = 1080;
 const H = 1440;
 const PAD = 72;
 
-/** The page's own colours and fonts (tokens.css), as the canvas needs them: plain values. */
-export function look() {
-  const app = document.getElementById("app") ?? document.documentElement;
-  const css = getComputedStyle(app);
-  const v = (name: string) => css.getPropertyValue(name).trim();
-  return { bg: v("--color-bg"), sheet: v("--color-sheet"), raised: v("--color-raised"), line: v("--color-line"), text: v("--color-text"), text2: v("--color-text-2"), gel: v("--gel"), paper: v("--color-paper"), night: v("--night"), success: v("--color-success"), display: v("--font-display"), body: v("--font-text") || v("--font-zh") };
-}
-
-const rgb = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) : null);
-/** `color` taken `share` of the way to `toward` (both "#rrggbb", as the tokens are): a colour's deep
-    shade, for words in it on paper, or its pale one. Anything else, and it's `toward` itself. */
-export function deepen(color: string, toward: string, share: number): string {
-  const [a, b] = [rgb(color), rgb(toward)];
-  if (!a || !b) return toward;
-  return `rgb(${a.map((part, at) => Math.round(part + (b[at] - part) * share)).join(" ")})`;
-}
-/** "#rrggbb" seen through, `alpha` of it. */
-function through(color: string, alpha: number): string {
-  const a = rgb(color);
-  return a ? `rgb(${a.join(" ")} / ${alpha})` : color;
-}
-
 /** A shop's address as words to type: heavy, as large as fits the line (44px, down to 28), in `color`. */
 function addressLine(ctx: CanvasRenderingContext2D, address: string, x: number, y: number, width: number, color: string, family: string): void {
   let size = 44;
@@ -75,66 +52,7 @@ function addressLine(ctx: CanvasRenderingContext2D, address: string, x: number, 
   ctx.fillText(address, x, y, width);
 }
 
-/** Lines that fit `width`: Chinese breaks between any two characters, other words at their spaces; past `most` lines the last ends in "…". */
-export function lines(ctx: CanvasRenderingContext2D, text: string, width: number, most: number): string[] {
-  const units = text.match(/[⺀-鿿豈-﫿＀-￯　-〿]|[^\s⺀-鿿豈-﫿＀-￯　-〿]+\s*|\s+/g) ?? [];
-  const out: string[] = [];
-  let line = "";
-  for (const unit of units) {
-    if (ctx.measureText(line + unit).width <= width || !line) {
-      line += unit;
-      // a word longer than the line is cut where it runs out
-      while (ctx.measureText(line).width > width && line.length > 1) {
-        let fit = line.length - 1;
-        while (fit > 1 && ctx.measureText(line.slice(0, fit)).width > width) fit -= 1;
-        out.push(line.slice(0, fit));
-        line = line.slice(fit);
-      }
-    } else {
-      out.push(line.trimEnd());
-      line = unit.trimStart();
-    }
-  }
-  if (line.trim()) out.push(line.trimEnd());
-  if (out.length <= most) return out;
-  const kept = out.slice(0, most);
-  let last = kept[most - 1];
-  while (last && ctx.measureText(`${last}…`).width > width) last = last.slice(0, -1);
-  kept[most - 1] = `${last}…`;
-  return kept;
-}
-
-export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
-
-export function picture(id: string): Promise<HTMLImageElement | null> {
-  return new Promise((done) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => done(img);
-    img.onerror = () => done(null);
-    // (the large copy: the small one is a square for the list, too small for a card this size)
-    img.src = photoUrl(id, false);
-  });
-}
-
 /** The poster, as a PNG. */
-/**
- * The address the code holds: the poster's, saying where it was found (`from=poster`, which the
- * site counts as where a visit came from; a code on a table is `qr`); the foot shows it plain.
- */
-export function scanned(link: string, from: "poster" | "qr" = "poster"): string {
-  try {
-    const url = new URL(link);
-    url.searchParams.set("from", from);
-    return url.toString();
-  } catch {
-    return link;
-  }
-}
-
 export async function drawPoster(parts: PosterParts): Promise<Blob> {
   const c = look();
   const display = (weight: number, size: number) => `${weight} ${size}px ${c.display}`;
@@ -176,10 +94,7 @@ export async function drawPoster(parts: PosterParts): Promise<Blob> {
   let y = PAD;
   // a shop's cover across the top, and a stroke of its colour under it
   if (coverImg) {
-    const scale = Math.max(W / coverImg.naturalWidth, COVER / coverImg.naturalHeight);
-    const sw = W / scale;
-    const sh = COVER / scale;
-    ctx.drawImage(coverImg, (coverImg.naturalWidth - sw) / 2, (coverImg.naturalHeight - sh) / 2, sw, sh, 0, 0, W, COVER);
+    fill(ctx, coverImg, 0, 0, W, COVER);
     ctx.fillStyle = light;
     ctx.fillRect(0, COVER, W, 12);
     y = COVER + 12 + 56;
@@ -192,13 +107,7 @@ export async function drawPoster(parts: PosterParts): Promise<Blob> {
     ctx.beginPath();
     ctx.arc(cx, cy, LOGO / 2 + 10, 0, Math.PI * 2);
     ctx.fill();
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, LOGO / 2, 0, Math.PI * 2);
-    ctx.clip();
-    const side = Math.min(logoImg.naturalWidth, logoImg.naturalHeight);
-    ctx.drawImage(logoImg, (logoImg.naturalWidth - side) / 2, (logoImg.naturalHeight - side) / 2, side, side, cx - LOGO / 2, cy - LOGO / 2, LOGO, LOGO);
-    ctx.restore();
+    inRound(ctx, logoImg, cx, cy, LOGO / 2);
     y = cy + LOGO / 2 + 40;
   }
   // the words: with no goods to show, a shop's story under them, and all of it in the middle of the room
@@ -236,21 +145,13 @@ export async function drawPoster(parts: PosterParts): Promise<Blob> {
   if (code) {
     // the code to scan, at the foot: ink on paper whatever the page's colours, as scanners want it,
     // on a card with a hairline round it
-    const qr = encode(scanned(parts.link), { ecc: "M", border: 0 });
     ctx.fillStyle = c.paper;
     rounded(ctx, bx, footTop, QR, QR, 28);
     ctx.fill();
     ctx.strokeStyle = c.line;
     ctx.lineWidth = 3;
     ctx.stroke();
-    const inner = QR - 44;
-    const cell = inner / qr.size;
-    ctx.fillStyle = c.night;
-    qr.data.forEach((row, r) =>
-      row.forEach((dark, col) => {
-        if (dark) ctx.fillRect(bx + 22 + col * cell, footTop + 22 + r * cell, Math.ceil(cell), Math.ceil(cell));
-      }),
-    );
+    codeOn(ctx, scanned(parts.link), bx + 22, footTop + 22, QR - 44, c.night);
   }
   ctx.fillStyle = c.text;
   ctx.font = display(800, 52);
@@ -275,14 +176,6 @@ type Look = ReturnType<typeof look>;
 type Font = (weight: number, size: number) => string;
 type Item = PosterParts["items"][number];
 const MORE = 54;
-
-/** A picture, filling its box and cut to it, from its middle. */
-function fill(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-  const sw = w / scale;
-  const sh = h / scale;
-  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
-}
 
 /** "还有 12 样": the goods with no room, under the rest. */
 function counted(ctx: CanvasRenderingContext2D, parts: PosterParts, left: number, y: number, c: Look, body: Font) {
@@ -523,13 +416,7 @@ export async function drawSign({ name, logo, accent, dark, head, also, kinds, li
   const LOGO = 112;
   let x = PAD;
   if (logoImg) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(PAD + LOGO / 2, PAD + LOGO / 2, LOGO / 2, 0, Math.PI * 2);
-    ctx.clip();
-    const side = Math.min(logoImg.naturalWidth, logoImg.naturalHeight);
-    ctx.drawImage(logoImg, (logoImg.naturalWidth - side) / 2, (logoImg.naturalHeight - side) / 2, side, side, PAD, PAD, LOGO, LOGO);
-    ctx.restore();
+    inRound(ctx, logoImg, PAD + LOGO / 2, PAD + LOGO / 2, LOGO / 2);
     x += LOGO + 28;
   }
   ctx.fillStyle = ink;
@@ -553,11 +440,7 @@ export async function drawSign({ name, logo, accent, dark, head, also, kinds, li
   ctx.fillStyle = c.paper;
   rounded(ctx, cx, y, CARD, CARD, 56);
   ctx.fill();
-  const qr = encode(scanned(link), { ecc: "M", border: 0 });
-  const dot = Math.floor(QR / qr.size);
-  const drawn = dot * qr.size;
-  ctx.fillStyle = c.night;
-  for (let row = 0; row < qr.size; row++) for (let col = 0; col < qr.size; col++) if (qr.data[row][col]) ctx.fillRect(cx + (CARD - drawn) / 2 + col * dot, y + (CARD - drawn) / 2 + row * dot, dot, dot);
+  codeOn(ctx, scanned(link), cx + (CARD - QR) / 2, y + (CARD - QR) / 2, QR, c.night);
   y += CARD + 44;
   // what there is and what it costs, as many as fit two lines
   ctx.fillStyle = ink;
@@ -629,15 +512,11 @@ export async function drawCodes({ name, logo, accent, dark, head, also, tables }
     const ink = dark ? c.paper : c.night;
     // the code, ink on paper, at the right
     const CARD = 276;
-    const qr = encode(scanned(one.link, "qr"), { ecc: "M", border: 0 });
-    const dot = Math.floor((CARD - 40) / qr.size);
-    const drawn = dot * qr.size;
     const [cx, cy] = [left + wide - CARD - 24, top + 24];
     ctx.fillStyle = c.paper;
     rounded(ctx, cx, cy, CARD, CARD, 28);
     ctx.fill();
-    ctx.fillStyle = c.night;
-    for (let row = 0; row < qr.size; row++) for (let col = 0; col < qr.size; col++) if (qr.data[row][col]) ctx.fillRect(cx + (CARD - drawn) / 2 + col * dot, cy + (CARD - drawn) / 2 + row * dot, dot, dot);
+    codeOn(ctx, scanned(one.link, "qr"), cx + 20, cy + 20, CARD - 40, c.night);
     // which table, at the left: its number as large as it goes, over what it is
     const room = cx - left - 24 - 20;
     ctx.fillStyle = ink;
@@ -660,13 +539,7 @@ export async function drawCodes({ name, logo, accent, dark, head, also, tables }
     let from = left + 24;
     const foot = top + high - 24 - LOGO / 2;
     if (logoImg) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(from + LOGO / 2, foot, LOGO / 2, 0, Math.PI * 2);
-      ctx.clip();
-      const side = Math.min(logoImg.naturalWidth, logoImg.naturalHeight);
-      ctx.drawImage(logoImg, (logoImg.naturalWidth - side) / 2, (logoImg.naturalHeight - side) / 2, side, side, from, foot - LOGO / 2, LOGO, LOGO);
-      ctx.restore();
+      inRound(ctx, logoImg, from + LOGO / 2, foot, LOGO / 2);
       from += LOGO + 12;
     }
     ctx.textBaseline = "middle";

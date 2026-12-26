@@ -25,7 +25,7 @@ import { tick } from "./haptic";
 import { SaleTag } from "./Sale";
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). The only one of its options here is a good by itself: there's nothing to choose. */
-export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
+export function tilesOf<T extends Pick<ShopGood, "name" | "variant" | "left">>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
   const tiles: { good: T; options: T[] | null }[] = [];
   const named = new Map<string, T[]>();
   for (const good of goods) {

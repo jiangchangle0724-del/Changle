@@ -137,7 +137,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       const { items } = await offerOf(request, id);
       await page.goto(url + "/" + items[0].id);
       await page.getByRole("radio", { name: "大盒" }).click();
-      await page.locator(".detail-acts .keep").click();
+      await page.locator(".detail-acts .keep[aria-pressed]").click();
       await page.goto("/tuan/me");
       const first = page.locator(".home-block h2").first();
       const title = zh ? "收藏的商品 · 1" : "Saved items · 1";

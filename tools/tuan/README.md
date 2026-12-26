@@ -2194,6 +2194,18 @@ chats is one tap away (Steve's "继续", 2026-12-12: `ui/Cheer.tsx`, `shops.firs
   test that checks it).
 - **Posters** (`poster.ts`): the code to scan holds the address with `?from=poster`, which the
   site's product numbers will count as where a visit came from; the foot shows it plain.
+- **One good as a picture** (T166, `ui/goodposter.ts`): a ticket on the shop's color, the good's
+  photo and its price (stuck over the photo's edge, what it was struck through above it) on the
+  part that's kept, and on the stub whose it is, until when it can be ordered or how long its sale
+  lasts, where it's picked up, and a code that opens its page. With no photo, the phone's own little picture of what
+  it's called stands in (`ui/standin.ts`). A good's page has it behind 分享 (`ui/ShareSheet.tsx`):
+  the phone sends the picture or the link, a computer saves the one and copies the other, and in
+  WeChat, where a picture goes out with a long press, there's the link to copy. The shop has it in
+  its poster's sheet (`ui/PosterView.tsx`): a row of its goods along the top, any one tapped is a
+  picture of its own, a good with options at its lowest price (「起」). It's a JPEG, a few hundred
+  KB, `?from=friend` or `?from=poster` in its code; an example shop's says it's one. What all these
+  pictures are drawn with is in `ui/brush.ts`, and where their lines end in `src/engine/breaks.ts`
+  (between two words of Chinese where the phone knows them, never before a comma).
 
 ## 我到了
 

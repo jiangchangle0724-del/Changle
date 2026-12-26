@@ -1801,6 +1801,118 @@ a.shop-name {
   box-shadow: var(--shadow-flat);
   -webkit-touch-callout: default;
 }
+/* …where it comes, once it's drawn: its place is there before it, in the shop's pale colour, and it's fed out of the top, as
+   a ticket out of a machine (ShareSheet.tsx, PosterView.tsx) */
+.drawn {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--brand, var(--type-tool)) 18%, var(--color-paper));
+  overflow: hidden;
+}
+.drawn > p {
+  place-self: center;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  animation: drawing-wait calc(var(--dur-emphasis) * 3) ease-in-out infinite alternate;
+}
+@keyframes drawing-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+.drawn > .poster-img {
+  box-shadow: none;
+  animation: fed-out calc(var(--dur-emphasis) * 1.4) var(--ease-out);
+}
+@keyframes fed-out {
+  from {
+    transform: translateY(-101%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawn > p {
+    animation: none;
+  }
+  .drawn > .poster-img {
+    animation: fade var(--dur-enter) var(--ease-out);
+  }
+}
+/* what the picture is of (PosterView.tsx): all there is, or any one good */
+.pick-goods {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-3);
+  margin-inline: calc(var(--space-4) * -1);
+  padding: var(--space-1) var(--space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.pick-good {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+.pick-good[aria-pressed="true"] {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.pick-pic {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-2xl);
+  overflow: hidden;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.pick-good[aria-pressed="true"] .pick-pic {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+.pick-good:active .pick-pic {
+  transform: scale(0.95);
+}
+.pick-pic > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* (all of them: a poster's four tiles) */
+.pick-all {
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+.pick-all > i {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-small);
+  background: var(--color-text);
+  opacity: 0.8;
+}
+.pick-name {
+  width: 100%;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .xhs-label {
   display: flex;
   justify-content: space-between;

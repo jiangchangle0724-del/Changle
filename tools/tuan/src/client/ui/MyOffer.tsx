@@ -40,7 +40,7 @@ import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
-import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
+import { posterGoods, posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint, IconWeekly } from "./icons-my";
 import { onBody } from "./onbody";
@@ -1498,6 +1498,9 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
 // (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
 const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), Date.now());
 
+/** What of it can still be had. */
+const onHand = (page: MyOfferPage) => page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
+
 /**
  * A picture of the group buy to send on (src/client/ui/poster.ts, fetched when first asked for):
  * the first four goods that can still be had, and a code that opens the link. In WeChat it's saved
@@ -1505,7 +1508,7 @@ const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offe
  */
 function offerParts(page: MyOfferPage, link: string): PosterParts {
   const now = Date.now();
-  const open = page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
+  const open = onHand(page);
   return {
     shop: posterHeading(page.shop.name, now),
     title: page.offer.title,
@@ -1523,11 +1526,10 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
   return (
     <PosterView
       name={page.offer.title}
+      color={page.shop.look.color}
       onClose={onClose}
-      draw={async () => {
-        const { drawPoster } = await import("./poster");
-        return drawPoster(offerParts(page, link));
-      }}
+      goods={posterGoods(onHand(page).map((item) => ({ ...item, left: true })), { shop: page.shop, closesAt: page.offer.closesAt, points: page.points, rules: page.rules }, page.offer.id)}
+      draw={async () => (await import("./poster")).drawPoster(offerParts(page, link))}
     />
   );
 }
