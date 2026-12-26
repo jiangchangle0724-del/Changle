@@ -2522,6 +2522,9 @@ by two (`ui/Near.tsx`, a script of its own, asked for as somebody gets near the 
 - **At an example shop** (T176) whoever looks round its back office finds 推广商品 too, both sides of it, with numbers made up
   (`sampleOf` in `src/server/top.ts`; the page says that they are): a good can be put there and taken down, on that page alone;
   the server takes nothing for an example. The page for merchants (`/tuan/sell`) says that goods can be promoted.
+- **站长 sees them all** (T179): 推广中的商品 on the owner's page (`ui/Promos.tsx`, `GET /tuan/api/owner/promos`, `promosPage`) has
+  every good a shop has in either place from today on, how many of home's twelve are taken today, how often each was seen
+  and opened there and the orders that came of it in thirty days, and 拿下来, which takes all its days from today on.
 
 ## 每周好物合集
 
