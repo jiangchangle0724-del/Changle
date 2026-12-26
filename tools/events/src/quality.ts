@@ -2,6 +2,7 @@
 // to (a pass, a company's own party), or that can't be right, is held back, and the log says how many of each (src/publish.ts). An
 // end before its start is dropped, the event kept. Nothing is guessed: a name is never made up, a
 // time never moved.
+import { doorOf, onlyTown } from "./towns";
 import type { PublicEvent } from "./types";
 
 /** A pack of tickets, a season's package, a pass or a subscription: sold, not gone to ("6 Ticket Flex Pack - 2026-2027 Season", "ALL SPORTS PASS 2026-27", "Ballet Vancouver's 2026/27 Season"). */
@@ -27,6 +28,34 @@ const NO_PLACE = /^(tba|tbd|tbc|n\/?a|none|unknown|to be (announced|determined|c
 export function placeText(text: string | null): string | null {
   const t = text?.trim() ?? "";
   return !t || !/[\p{L}\p{N}]/u.test(t) || NO_PLACE.test(t) ? null : text;
+}
+
+/** Where a street begins in a name or an address: "…, Douglas College, 700 Royal Ave., New Westminster". */
+const STREET_IN = /,\s*(?=\d{2,6}[a-z]?\s+[\p{L}\d])/iu;
+
+/**
+ * A place as the page shows it, its name on one line and its street on the next: no street or town left
+ * on the name (Douglas College's gallery; a pier that is only its address, "501 Denman Street,
+ * Vancouver, BC, Canada"), no name left on the street (SFU's "The Cabinet …, 149 W. Hastings St."), and
+ * a place that is only its street said once, not "1240 Thurlow St, 1240 Thurlow Street" (26 December 2026).
+ */
+export function placeShown(venueText: string | null, addressText: string | null): { venue: string | null; address: string | null } {
+  let [venue, address] = [placeText(venueText), placeText(addressText)];
+  if (!venue) return { venue, address };
+  const at = STREET_IN.exec(venue);
+  if (/^\s*\d/.test(venue)) venue = venue.split(",")[0].trim();
+  else if (at) {
+    address ??= venue.slice(at.index + at[0].length);
+    venue = venue.slice(0, at.index).trim();
+  }
+  if (address?.startsWith(`${venue}, `)) {
+    // ("War Memorial Gymnasium, Vancouver, BC": only the town is left)
+    address = address.slice(venue.length + 2).trim();
+    if (onlyTown(address.split(",")[0])) address = null;
+  }
+  const street = address?.split(",")[0].trim() ?? "";
+  if (street.length > venue.length && doorOf(venue) !== null && doorOf(venue) === doorOf(street)) venue = street;
+  return { venue, address };
 }
 
 /** Days every public library here is shut: a circle that meets there "every Friday" doesn't on Christmas Day. */

@@ -5,7 +5,7 @@
 // common), then their names are weighed. Cheap on purpose: the publish step has 10 ms of CPU for
 // 800 events and more, so no similarity() (src/dedupe.ts, 13 to 16 µs a pair) for every pair.
 import { DAY_ONLY_IDS, TOURISM_BOARDS } from "./sources";
-import { onlyTown } from "./towns";
+import { doorOf, onlyTown } from "./towns";
 import type { PublicEvent } from "./types";
 
 /** Another source's listing of an event merged into it. */
@@ -84,6 +84,7 @@ interface Card {
 interface Words {
   title(c: Card): string[];
   place(c: Card): Place;
+  door(c: Card): string | null;
 }
 
 /** A word the two places' names share that few places have; or, with none, most of the shorter name. */
@@ -93,6 +94,17 @@ function samePlace(a: Place, b: Place): string | null {
   if (a.few.length || b.few.length || !a.all.length || !b.all.length) return null;
   const shared = a.all.filter((w) => b.all.includes(w));
   return shared.length / Math.min(a.all.length, b.all.length) >= 0.75 ? shared.join(" ") : null;
+}
+
+/**
+ * What says two listings are at one place: their names, or the street and its number, whatever each calls it
+ * (the Convention Centre's "East Building" and Showpass's "999 Canada Place", 26 December 2026).
+ */
+function together(a: Card, b: Card, words: Words): string | null {
+  const name = samePlace(words.place(a), words.place(b));
+  if (name) return name;
+  const door = words.door(a);
+  return door !== null && door === words.door(b) ? door : null;
 }
 
 /**
@@ -121,7 +133,7 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   // the place first: it's what rules most pairs out, and the names' words are only worked out after
   // (between two sources, a town or a part of one is no place to go by: the West End's Polar Bear Swim is English Bay's)
   const somewhere = !!a.e.venue && !!b.e.venue && (one || !(words.place(a).town || words.place(b).town));
-  const place = somewhere ? samePlace(words.place(a), words.place(b)) : null;
+  const place = somewhere ? together(a, b, words) : null;
   if (!place && somewhere) return null;
   const [ta, tb] = [words.title(a), words.title(b)];
   const shared = ta.filter((w) => tb.includes(w));
@@ -152,6 +164,8 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
 
 /** It says a place to go to, not only a town. */
 const placed = (e: PublicEvent) => !!e.venue && !onlyTown(e.venue);
+/** The place's name is only its street ("999 Canada Place"). */
+const onlyStreet = (e: PublicEvent) => !!e.venue && doorOf(e.venue) !== null && doorOf(e.venue) === doorOf(e.address);
 
 /** What a concert or a club night is: its kind, and the words that only say what kind of night it is. */
 const NIGHT_KINDS = new Set(["concerts", "nightlife"]);
@@ -175,7 +189,7 @@ function musicNight(a: Card, b: Card, words: Words): string | null {
   if (!NIGHT_KINDS.has(a.e.category ?? "") || !NIGHT_KINDS.has(b.e.category ?? "")) return null;
   const minutes = Math.abs(a.ms - b.ms) / 60_000;
   if (minutes > 90 || (a.e.area && b.e.area && a.e.area !== b.e.area)) return null;
-  const place = a.e.venue && b.e.venue ? samePlace(words.place(a), words.place(b)) : null;
+  const place = a.e.venue && b.e.venue ? together(a, b, words) : null;
   if (!place) return null;
   const tb = words.title(b);
   const word = words.title(a).find((w) => tb.includes(w) && !NIGHT_WORDS.has(w) && !/^\d+$/.test(w));
@@ -200,6 +214,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
   }));
   const titles = new Map<string, string[]>();
   const places = new Map<string, Place>();
+  const doors = new Map<string, string | null>();
   const words: Words = {
     title(c) {
       let t = titles.get(c.e.title);
@@ -214,6 +229,12 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
         places.set(venue, (p = { few: all.filter((w) => !PLACE_STOP.has(w)), all, town: onlyTown(venue) }));
       }
       return p;
+    },
+    door(c) {
+      const address = c.e.address ?? "";
+      let d = doors.get(address);
+      if (d === undefined) doors.set(address, (d = doorOf(address)));
+      return d;
     },
   };
   // blocking: by day, then by start time within it
@@ -334,6 +355,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
         [keep.venue, keep.address, keep.area] = [o.venue, o.address, o.area ?? keep.area];
         if (o.lat !== undefined) [keep.lat, keep.lon] = [o.lat, o.lon];
       }
+      if (onlyStreet(keep) && placed(o) && !onlyStreet(o)) keep.venue = o.venue;
       keep.venue ??= o.venue;
       keep.address ??= o.address;
       keep.area ??= o.area;
