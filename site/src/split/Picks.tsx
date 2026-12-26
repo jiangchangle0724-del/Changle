@@ -15,11 +15,9 @@ export function Picks({ label, one, children }: { label: string; /** only one of
   );
 }
 
-export function Pick({ on, said, line, small, amount, way, tone, face, one, fresh, under, onTap }: {
+export function Pick({ on, line, small, amount, way, tone, face, one, fresh, under, onTap }: {
   /** ticked */
   on: boolean;
-  /** what tapping it does, for a screen reader (the row's own words when there is nothing to say) */
-  said?: string;
   line: ReactNode;
   small?: ReactNode;
   amount?: string;
@@ -52,7 +50,7 @@ export function Pick({ on, said, line, small, amount, way, tone, face, one, fres
   return (
     <li role={one ? "presentation" : undefined}>
       {onTap ? (
-        <button type="button" className="split-pick" role={one ? "radio" : undefined} aria-checked={one ? on : undefined} aria-pressed={one ? undefined : on} aria-label={said} onClick={onTap}>
+        <button type="button" className="split-pick" role={one ? "radio" : undefined} aria-checked={one ? on : undefined} aria-pressed={one ? undefined : on} onClick={onTap}>
           {inside}
           <Tick />
         </button>

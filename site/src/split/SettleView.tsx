@@ -23,6 +23,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
+import { CoverButton, useCovering } from "./Cover";
 import { CATEGORY_GEL } from "./categories";
 import { applyChange } from "./changes";
 import { alongside, daysLate, expensesOf, graceDay, lateOn, openOffsets, settlement, sinceSquare, type Ledger, type Settlement } from "./core";
@@ -132,6 +133,9 @@ export function SettleView({
   // 改金额 (Adjust.tsx): on the transfer's sheet, in place of the rest of it
   const sides = useMemo(() => (line && !line.paid && mayChange ? sidesOf(ledger, line, me) : null), [ledger, line, me, mayChange]);
   const adjusting = useAdjusting({ ledger, sides, me, lang, now, keyboard, onSaved: () => setOpen(null) });
+  // 替别人付 (Cover.tsx): the same way
+  const whose = useMemo(() => (line && !line.paid && mayChange ? { who: line.from, to: line.to } : null), [line?.from, line?.to, line?.paid, mayChange]);
+  const covering = useCovering({ ledger, whose, me, lang, now, onSaved: () => setOpen(null) });
   // 催一下: a transfer still to come to this phone's owner can be reminded of (remind.ts); the
   // 查看链接 goes with the reminder once the server has it, and a reminder sent shows on its row
   const reminding = !!line && !viewing && line.to === me && line.from !== me;
@@ -277,6 +281,7 @@ export function SettleView({
     if (r.paid) return setPaid(r.paid);
     setCopied(null);
     adjusting.stop();
+    covering.stop();
     setOpened((n) => n + 1);
     setOpen(r);
   };
@@ -442,7 +447,7 @@ export function SettleView({
           line &&
           ledger.locked === undefined &&
           !viewing &&
-          (adjusting.ends ?? (
+          (adjusting.ends ?? covering.ends ?? (
             <Button
               size="lg"
               block
@@ -460,7 +465,8 @@ export function SettleView({
         }
       >
         {adjusting.body}
-        {line && !adjusting.on && (
+        {covering.body}
+        {line && !adjusting.on && !covering.on && (
           <div className="split-step" onFocus={(e) => e.target instanceof HTMLInputElement && keepInSight(e.target)}>
             <FromTo ledger={ledger} from={line.from} to={line.to} />
             <p className={`split-figure ${sizeClass(money(due, ledger.currency, lang))}${way(line)}`}>{money(due, ledger.currency, lang)}</p>
@@ -522,6 +528,16 @@ export function SettleView({
                     onClick={() => {
                       keepMail.current?.();
                       adjusting.begin();
+                    }}
+                  />
+                )}
+                {/* 代付: this one pays somebody else's too, or somebody else pays this one (Steve, 2026-12-25) */}
+                {whose && (
+                  <CoverButton
+                    lang={lang}
+                    onClick={() => {
+                      keepMail.current?.();
+                      covering.begin();
                     }}
                   />
                 )}
