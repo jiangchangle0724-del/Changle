@@ -10,7 +10,7 @@ import type { HomeTop, TopGood } from "../../api";
 import { BASE } from "../../base";
 import { BEST, SPOTS, shuffled } from "../../engine/top";
 import { vancouverDay } from "../../engine/time";
-import { cameByTop, topSeed } from "../api";
+import { cameByTop, topSeed } from "../api-home";
 import { t } from "../i18n";
 import { track } from "../track";
 import { IconPlus } from "./common";

@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { GoodsPage } from "../../api";
 import { BASE } from "../../base";
 import type { Color } from "../../engine/look";
-import { getGoods, goodsRead } from "../api";
+import { getGoods, goodsRead } from "../api-home";
 import { t } from "../i18n";
 import { tilesOf } from "./Good";
 import { QuickGood } from "./Quick";
