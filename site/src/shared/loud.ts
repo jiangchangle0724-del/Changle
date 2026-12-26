@@ -25,10 +25,15 @@ export const LOUD = {
   /** a phone's lines, one per gapMs; one with a voice, or a sound, takes longer */
   gapMs: 1100,
   voiceMs: 2600,
-  /** the same sound or voice from anybody, once per roomMs (a table all on one button is one) */
+  /** (the room lets one by that much early: the network bunches taps) */
+  slackMs: 150,
+  /** the same voice from anybody, once per roomMs (a table all on one button is one) */
   roomMs: 1500,
-  /** how long a mood lasts, unless it's changed */
-  feelMs: 150_000,
+  /** from a tap to its voice or sound, so that every screen that plays it plays it together */
+  aheadMs: 260,
+  /** how long a mood lasts, unless it's changed, and how soon it can be */
+  feelMs: 300_000,
+  feelGapMs: 400,
 };
 
 /** Ready lines, by what they are for. Theirs to send with one tap; the emoji come out as the site's own toys. */
