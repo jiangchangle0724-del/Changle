@@ -161,9 +161,7 @@ export function CamNote({ cam, zh }: { cam: FaceCam; zh: boolean }) {
 export const Private = ({ zh }: { zh: boolean }) => (
   <p className="ck-private">
     <ShieldCheck size={20} aria-hidden="true" />
-    <span>
-      <Clauses>{PRIVATE[zh ? "zh" : "en"]}</Clauses>
-    </span>
+    <Clauses>{PRIVATE[zh ? "zh" : "en"]}</Clauses>
   </p>
 );
 

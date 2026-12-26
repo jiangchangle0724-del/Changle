@@ -199,11 +199,6 @@
   line-height: var(--leading);
   text-wrap: balance;
 }
-/* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
-:is(.sp-safe li, .sp-note):lang(zh) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
 .sp-trouble {
   width: 100%;
   padding: var(--space-4);

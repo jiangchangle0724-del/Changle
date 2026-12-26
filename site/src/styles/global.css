@@ -305,6 +305,16 @@ p {
 }
 
 /* ---------- buttons ---------- */
+/* Chinese that ends its lines between clauses (home/wish/Clauses.tsx): only one too long for a line is cut */
+.clauses:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* (the owner's words in their place, lib/copyPatch.ts: the pieces hold nothing together any more) */
+.clauses[data-said] > span {
+  white-space: normal !important;
+}
+
 .btn {
   position: relative;
   display: inline-flex;

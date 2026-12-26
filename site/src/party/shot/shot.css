@@ -507,11 +507,6 @@
   line-height: 1.4;
   text-wrap: pretty;
 }
-/* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
-.sh-steps span:lang(zh) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
 .sh-do li {
   gap: var(--space-2);
   line-height: 1.4;

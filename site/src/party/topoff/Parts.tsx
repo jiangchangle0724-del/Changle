@@ -29,9 +29,7 @@ export function Steps({ zh, pose }: { zh: boolean; pose: Pose }) {
     <ol className="tio-steps">
       {steps(pose, zh).map((s) => (
         <li key={s}>
-          <span>
-            <Clauses>{s}</Clauses>
-          </span>
+          <Clauses>{s}</Clauses>
         </li>
       ))}
     </ol>
