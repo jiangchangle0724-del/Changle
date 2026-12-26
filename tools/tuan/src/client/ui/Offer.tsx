@@ -35,6 +35,8 @@ import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { LastTime, useLastTime } from "./LastTime";
+import { reopened } from "../again";
+import { halfway, leave } from "../halfway";
 import { checkoutPages } from "./lazy";
 import { SectionTabs } from "./Tabs";
 import { HowSheet } from "./Ways";
@@ -197,7 +199,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
-  const typed = useRef<Typed | null>(resume?.form ?? null);
+  const typed = useRef<Typed | null | undefined>();
+  // (and on this phone till it's ordered: halfway.ts. An order being changed has its own)
+  const typedAt = `order.${offerId}`;
+  if (typed.current === undefined) typed.current = resume?.form ?? (changeCode || together ? null : halfway<Typed>(typedAt));
 
   const held = useMemo(() => new Map((changing?.order.status === "cancelled" ? [] : (changing?.order.lines ?? [])).map((line) => [line.itemId, line.qty])), [changing]);
   const setCart = (next: Cart) => {
@@ -498,7 +503,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   // (an example shop never asks: anyone may see how an order goes there)
   if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst to={together ? location.pathname : `${BASE}/t/${offerId}?go=checkout`} pieces={basket.pieces} onBack={leaveCheckout} />;
   const { Checkout } = paying;
-  if ((again || checkout) && !Checkout) return <CheckoutWait onBack={leaveCheckout} onRetry={paying.failed ? paying.get : undefined} />;
+  if ((again || checkout) && !Checkout) return <CheckoutWait onBack={leaveCheckout} onRetry={paying.failed ? paying.get : undefined} at={direct || again ? undefined : `${location.pathname}?go=checkout`} />;
   if ((again || checkout) && Checkout) {
     const summary = (
       <Checkout
@@ -517,7 +522,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         }}
         changing={changing}
         typed={typed.current}
-        onTyped={(now) => (typed.current = now)}
+        onTyped={(now) => {
+          typed.current = now;
+          if (!changeCode && !together) leave(typedAt, now);
+        }}
         onBack={leaveCheckout}
         onAdjust={adjust}
         onClosed={async () => {
@@ -530,6 +538,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         onLook={load}
         onWrapped={(token, lines) => {
           removeOrdered(offerId, lines);
+          leave(typedAt, null);
           go(`${BASE}/g/${token}`, { replace: true });
         }}
         onDone={(order) => {
@@ -539,6 +548,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
           if (!changeCode && !together) {
             removeOrdered(offerId, order.order.lines);
             keepFrom(offerId, null);
+            leave(typedAt, null);
           }
           handOver(order);
           // (in checkout's own step: back from the order is the shop, or the group buy, not a checkout with nothing left in it)
@@ -1296,8 +1306,11 @@ function Roster({ page }: { page: OfferPage }) {
   );
 }
 
-/** Checkout's shape, while what's in it comes; or, with no network for it, a way to ask again. */
-function CheckoutWait({ onBack, onRetry }: { onBack: () => void; onRetry?: () => void }) {
+/** Checkout's shape, while what's in it comes; or, with no network for it, a way to ask again. `at`: where it opens by itself, for a page that has to be opened again (again.ts). */
+function CheckoutWait({ onBack, onRetry, at }: { onBack: () => void; onRetry?: () => void; at?: string }) {
+  useEffect(() => {
+    if (onRetry) void reopened(at);
+  }, [!onRetry]);
   return (
     <div class="page page-grouped page-room page-mid" aria-busy={onRetry ? undefined : "true"}>
       <CheckoutHeader title={t("checkoutTitle")} onBack={onBack} />

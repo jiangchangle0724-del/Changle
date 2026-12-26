@@ -231,7 +231,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
 function Promoted({ slug }: { slug: string }) {
   const [part, setPart] = useState<typeof import("./PromoNews") | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => void fetched(() => import("./PromoNews")).then(setPart, () => undefined), 600);
+    const timer = setTimeout(() => void fetched(() => import("./PromoNews"), true).then(setPart, () => undefined), 600);
     return () => clearTimeout(timer);
   }, []);
   return part && <part.PromoNews slug={slug} />;

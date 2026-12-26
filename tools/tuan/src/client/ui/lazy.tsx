@@ -8,7 +8,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_PAGES } from "../../engine/routes";
-import { fetched } from "../again";
+import { fetched, reopened } from "../again";
 import { script, type AppPage, type PageScripts } from "../came";
 import { hasPages } from "../has";
 import { t } from "../i18n";
@@ -61,7 +61,7 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
       const here = ready();
       return here
         ? Promise.resolve(here)
-        : (coming ??= Promise.all([fetched(load), dressed(name) || wear(name)]).then(
+        : (coming ??= Promise.all([fetched(load, true), dressed(name) || wear(name)]).then(
             () => script(name)!,
             (e) => {
               coming = null;
@@ -78,7 +78,7 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
     });
     const [failed, setFailed] = useState(false);
     useEffect(() => {
-      if (!got) pages().then((came) => setGot({ pages: came }), () => setFailed(true));
+      if (!got) pages().then((came) => setGot({ pages: came }), async () => (await reopened()) || setFailed(true));
     }, []);
     if (got) return <>{render(got.pages)}</>;
     return (

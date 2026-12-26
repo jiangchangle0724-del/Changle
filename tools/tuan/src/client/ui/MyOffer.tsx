@@ -34,6 +34,7 @@ import { nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
+import { leave, useHalfway } from "../halfway";
 import { amountOf, clockSpan, inWeChat, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
@@ -356,6 +357,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         const orders = was.orders.map((one) => (one.code === code ? { ...one, refunded: issue.refund ?? 0 } : one));
         return { ...was, orders, issues: { ...was.issues, [code]: issue } };
       });
+      leave(`fix.${code}`, null);
       setAnswering(null);
       setToast(t("issueSaved"));
       void load(); // A refund also changes the revision used when marking paid.
@@ -2161,7 +2163,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
  * the problem is settled.
  */
 function IssueAnswerSheet({ handle, order, issue, busy, onSave, onClose }: { handle: boolean; order: Order; issue: Issue; busy: boolean; onSave: (answer: IssueAnswer) => void; onClose: () => void }) {
-  const [reply, setReply] = useState(issue.reply);
+  const [reply, setReply] = useHalfway(`fix.${order.code}`, issue.reply);
   const [back, setBack] = useState(issue.refund === null ? "" : centsText(issue.refund));
   const [closed, setClosed] = useState(issue.closed);
   const [problem, setProblem] = useState<string | null>(null);

@@ -3,7 +3,7 @@
 // own rules (src/engine/write.ts), so what it says is what it comes to.
 import "../i18n-write";
 import type { ComponentChildren } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { WritePage } from "../../api";
 import { deskOrder, type DeskOrder } from "../../engine/desk";
 import { priceCart } from "../../engine/order";
@@ -15,6 +15,7 @@ import { writeDays, writeOrder, type WriteInput, type Written } from "../../engi
 import { plainOf, useAlike } from "../alike";
 import { ApiFail, getWritable, newKey, photoUrl, writeOrderDown } from "../api";
 import { cents } from "../cents";
+import { halfway, leave } from "../halfway";
 import { amountOf, clockSpan, type Key, said, slotDayWords, t } from "../i18n";
 import { IconBack, IconNext, IconPlus, IconSearch, IconTalk, money, priceText, qtyText, Sheet, Skeleton, Stepper } from "./common";
 import { DealLines } from "./Deals";
@@ -22,6 +23,7 @@ import { tick as felt } from "./haptic";
 import { IconBox } from "./icons-my";
 import { TroublePanel, useMerchant } from "./My";
 import { useSoon } from "./soon";
+import { LeftHere } from "./Unsaved";
 
 /** A list this long has a search over it. */
 const FIND_FROM = 9;
@@ -98,7 +100,13 @@ export function pretended({ taken, paid, handed }: Written, { offer }: OfferBook
 /** `offerId`: the list it's opened from; `example`: an example shop's, where nothing of it is sent; `onMany`: a whole roster of them (ChainSheet.tsx). */
 export function WriteOrder({ slug, offerId, example, onClose, onWrote, onMany }: { slug: string; offerId?: string; example: boolean; onClose: () => void; onWrote: (order: DeskOrder, written: Written, book: OfferBook) => void; onMany: (orders: DeskOrder[]) => void }) {
   const { page, trouble, load } = useMerchant<WritePage>(`/my/shops/${slug}/write`, () => getWritable(slug));
-  const [chosen, setChosen] = useState(offerId ?? "");
+  // (one shut half written is there again, as long as this tab is: halfway.ts)
+  const kept = `write.${slug}`;
+  const [left, setLeft] = useState(() => {
+    const was = halfway<{ of: string; draft: WriteDraft }>(kept, true);
+    return was && (!offerId || was.of === offerId) ? was : null;
+  });
+  const [chosen, setChosen] = useState(offerId ?? left?.of ?? "");
   const [chain, setChain] = useState<typeof import("./ChainSheet") | null>(null);
   const { coming, get } = useSoon(() => import("./ChainSheet"), true);
   // (sent twice, it's written down once)
@@ -114,27 +122,44 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote, onMany }:
   if (chain) return <chain.ChainSheet slug={slug} books={page.books} first={book.offer.id} now={page.now} example={example} onClose={onClose} onWrote={onMany} />;
   return (
     <WriteForm
+      key={left ? "left" : "new"}
       title={t("writeGo")}
       books={page.books}
       book={book}
       now={page.now}
+      start={left && left.of === book.offer.id ? left.draft : BLANK}
+      onDraft={(draft) => leave(kept, JSON.stringify(draft) === JSON.stringify(BLANK) ? null : { of: book.offer.id, draft }, true)}
       word={(m) => t("wrSave", { m })}
       above={
-        <button type="button" class="write-chain" aria-busy={coming ? "true" : undefined} onClick={() => get((part) => setChain(part), () => undefined)}>
-          <IconTalk size={20} />
-          <span>
-            <strong>{t("wrChain")}</strong>
-            <span class="hint">{t("wrChainHint")}</span>
-          </span>
-          <IconNext size={18} />
-        </button>
+        <>
+          {left && left.of === book.offer.id && (
+            <LeftHere
+              onFresh={() => {
+                leave(kept, null, true);
+                setLeft(null);
+              }}
+            />
+          )}
+          <button type="button" class="write-chain" aria-busy={coming ? "true" : undefined} onClick={() => get((part) => setChain(part), () => undefined)}>
+            <IconTalk size={20} />
+            <span>
+              <strong>{t("wrChain")}</strong>
+              <span class="hint">{t("wrChainHint")}</span>
+            </span>
+            <IconNext size={18} />
+          </button>
+        </>
       }
       onBook={setChosen}
       onClose={onClose}
       onSave={async (input, read) => {
-        if (example) return onWrote(pretended(read, book, key.current), read, book);
+        const wrote = (order: DeskOrder) => {
+          leave(kept, null, true);
+          onWrote(order, read, book);
+        };
+        if (example) return wrote(pretended(read, book, key.current));
         try {
-          onWrote((await writeOrderDown(book.offer.id, { ...input, key: key.current })).order, read, book);
+          wrote((await writeOrderDown(book.offer.id, { ...input, key: key.current })).order);
         } catch (e) {
           void load();
           throw e;
@@ -145,7 +170,7 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote, onMany }:
 }
 
 /** The two steps on one sheet: what's in it, then whose it is. `start`: one that's half written already (a row of a roster); `onBook`: there's a choice of lists. */
-export function WriteForm({ title, books, book, now, start = BLANK, word, above, onBook, onClose, onSave }: {
+export function WriteForm({ title, books, book, now, start = BLANK, word, above, onBook, onDraft, onClose, onSave }: {
   title: string;
   books: readonly OfferBook[];
   book: OfferBook;
@@ -155,6 +180,8 @@ export function WriteForm({ title, books, book, now, start = BLANK, word, above,
   word: (m: string) => string;
   above?: ComponentChildren;
   onBook?: (offerId: string) => void;
+  /** told of every change, for what's half written to be kept */
+  onDraft?: (draft: WriteDraft) => void;
   onClose: () => void;
   onSave: (input: WriteInput, read: Written, draft: WriteDraft) => void | Promise<void>;
 }) {
@@ -187,6 +214,12 @@ export function WriteForm({ title, books, book, now, start = BLANK, word, above,
   const priced = priceCart(book.items.map((item) => ({ ...item, price: priceAt(item, now) })), cart, book.deals.filter((deal) => deal.kind === "spend"));
   const places = placesOf(book);
   const draft: WriteDraft = { ...form, cart };
+  const began = useRef(false);
+  // (as it's drawn and not a moment after: the page may be put away right then, and in Safari the last word was lost)
+  useLayoutEffect(() => {
+    if (began.current) onDraft?.(draft);
+    began.current = true;
+  }, [form, cart]);
   const { input, less, brought } = inputOf(draft, book, now);
   const place = places.find((one) => one.id === form.place)?.id ?? places[0]?.id ?? "";
   // (what it comes to, before whose it is has been said)

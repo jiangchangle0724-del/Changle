@@ -746,12 +746,13 @@ export async function reportDaysOf(db: D1Database, shopId: string, since: number
               SUM(CASE WHEN ${standing} THEN 1 ELSE 0 END) AS orders, SUM(CASE WHEN ${standing} THEN ${due} ELSE 0 END) AS sales,
               SUM(CASE WHEN ${standing} AND o.paid_at IS NOT NULL THEN ${due} ELSE 0 END) AS paid, SUM(CASE WHEN ${standing} THEN o.off ELSE 0 END) AS off,
               SUM(CASE WHEN ${standing} THEN o.refunded ELSE 0 END) AS refunded, SUM(CASE WHEN ${standing} THEN o.fee ELSE 0 END) AS fee,
-              SUM(CASE WHEN ${standing} THEN 0 ELSE 1 END) AS cancelled
+              SUM(CASE WHEN ${standing} THEN 0 ELSE 1 END) AS cancelled,
+              SUM(CASE WHEN ${standing} THEN o.gst ELSE 0 END) AS gst, SUM(CASE WHEN ${standing} THEN o.pst ELSE 0 END) AS pst, SUM(CASE WHEN ${standing} THEN o.tip ELSE 0 END) AS tip
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? GROUP BY day, o.how`,
     )
     .bind(shopId, since)
     .all<Row>();
-  return results.map((r) => ({ day: text(r.day), how: r.how === "delivery" ? "delivery" : "pickup", orders: num(r.orders), sales: num(r.sales), paid: num(r.paid), off: num(r.off), refunded: num(r.refunded), fee: num(r.fee), cancelled: num(r.cancelled) }));
+  return results.map((r) => ({ day: text(r.day), how: r.how === "delivery" ? "delivery" : "pickup", orders: num(r.orders), sales: num(r.sales), paid: num(r.paid), off: num(r.off), refunded: num(r.refunded), fee: num(r.fee), cancelled: num(r.cancelled), ...(num(r.gst) || num(r.pst) || num(r.tip) ? { taxes: { gst: num(r.gst), pst: num(r.pst), tip: num(r.tip) } } : {}) }));
 }
 
 const notRefunded = "(o.refunded=0 OR o.refunded < COALESCE(o.final,o.goods+o.fee)-o.off)";

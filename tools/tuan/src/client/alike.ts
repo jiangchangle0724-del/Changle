@@ -24,7 +24,7 @@ export function useAlike(typed: string): boolean {
   useEffect(() => {
     if (!wanted) return;
     let current = true;
-    coming ??= fetched(() => import("../engine/alike")).then((it) => void (table = it), () => void (coming = null));
+    coming ??= fetched(() => import("../engine/alike"), true).then((it) => void (table = it), () => void (coming = null));
     void coming.then(() => current && table && setHere(true));
     return () => {
       current = false;

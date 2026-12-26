@@ -158,17 +158,25 @@ for (const width of [320, 390]) {
   });
 }
 
-test("R01 · back from privacy restores checkout without storing the draft phone", async ({ page, request }) => {
+// (写到一半的, T197: what's typed at checkout stays on this phone till it's ordered, two days at the most, as 隐私说明 says. In that
+// one place, src/client/halfway.ts, and nowhere besides: not in the page's address or its history, not among who orders on it)
+test("R01 · back from privacy restores checkout, and what's typed is kept only with what's half done", async ({ page, request }) => {
   const { url } = await start(request);
   await fillCheckout(page, url);
   await page.getByRole("link", { name: "隐私说明" }).click();
   await expect(page.getByText(/Global Privacy Control/)).toBeVisible();
+  await expect(page.getByText(/写到一半没发出去的.*没发的两天后删/)).toBeVisible();
   await page.goBack();
   await checkInput(page);
-  expect(await page.evaluate(() => JSON.stringify([history.state, localStorage, sessionStorage]))).not.toContain("6045550107");
+  const kept = await page.evaluate(() => {
+    const { "tuan.halfway": halfway = "", ...others } = { ...localStorage } as Record<string, string>;
+    return { halfway, others: JSON.stringify([location.href, history.state, others, { ...sessionStorage }]) };
+  });
+  expect(kept.halfway).toContain("6045550107");
+  expect(kept.others).not.toContain("6045550107");
   await page.reload();
   await page.locator(".dock .btn-primary").click();
-  await expect(page.locator('[name="phone"]')).toHaveValue("");
+  await checkInput(page);
 });
 
 test("R02 · checkout switches language in place without losing any fields", async ({ page, request }) => {

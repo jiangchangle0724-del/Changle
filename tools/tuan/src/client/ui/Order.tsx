@@ -25,6 +25,7 @@ import { readThrough } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
 import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, restoreSession, previewCart, tailOf } from "../api";
 import { answerQuestion, cancelOrder, getTalk, gotOrder, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
+import { useHalfway } from "../halfway";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
 import { waitText } from "./pace";
 import { confetti } from "./confetti";
@@ -125,7 +126,7 @@ function AnswerPanel({ page, code, tail, onPage }: { page: OrderPage; code: stri
 }
 
 function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullable<OrderPage["asked"]>[number]; code: string; tail: string; onPage: (page: OrderPage) => void }) {
-  const [words, setWords] = useState("");
+  const [words, setWords, sent] = useHalfway(`answer.${one.id}`, "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function send() {
@@ -133,7 +134,9 @@ function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullab
     setBusy(true);
     setProblem(null);
     try {
-      onPage(await answerQuestion(code, tail, one.id, words));
+      const got = await answerQuestion(code, tail, one.id, words);
+      sent();
+      onPage(got);
     } catch (e) {
       setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
       setBusy(false);
@@ -569,6 +572,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       {/* in their hands: what they think of it (src/engine/review.ts) */}
       {!shop.demo && (
         <ReviewForm
+          of={code}
           mine={page.review ?? null}
           may={page.mayReview === true}
           ask="reviewAsk"

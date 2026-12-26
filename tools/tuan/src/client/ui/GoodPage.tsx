@@ -15,6 +15,7 @@ import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl, seeGood } from "../api";
 import { came } from "../came";
+import { useHalfway } from "../halfway";
 import { keptToo } from "./push";
 import { amountOf, leftText, packPrice, said, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
@@ -378,7 +379,7 @@ function NearSoon({ offerId, itemId }: { offerId: string; itemId: string }) {
   const foot = useRef<HTMLParagraphElement>(null);
   const [part, setPart] = useState<typeof import("./Near") | null>(null);
   useEffect(() => {
-    const get = () => void fetched(() => import("./Near")).then(setPart, () => undefined);
+    const get = () => void fetched(() => import("./Near"), true).then(setPart, () => undefined);
     if (!foot.current || typeof IntersectionObserver === "undefined") return get();
     const watch = new IntersectionObserver(([{ isIntersecting }]) => {
       if (!isIntersecting) return;
@@ -517,7 +518,7 @@ function QuestionItem({ question: one }: { question: PublicQuestion }) {
 
 /** A question of one's own about the good: a line, sent; it waits for an answer, seen on this phone. */
 function AskSheet({ offerId, itemId, name, onClose, onAsked }: { offerId: string; itemId: string; name: string; onClose: () => void; onAsked: (question: PublicQuestion) => void }) {
-  const [words, setWords] = useState("");
+  const [words, setWords, sent] = useHalfway(`ask.${offerId}.${itemId}`, "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function send(event: Event) {
@@ -526,7 +527,9 @@ function AskSheet({ offerId, itemId, name, onClose, onAsked }: { offerId: string
     setBusy(true);
     setProblem(null);
     try {
-      onAsked(await askQuestion(offerId, itemId, words));
+      const got = await askQuestion(offerId, itemId, words);
+      sent();
+      onAsked(got);
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "limit" ? "askLimit" : why === "network" ? "netDown" : "failed"));

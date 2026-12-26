@@ -117,7 +117,7 @@ export function OrderTalk({ side, name, order, open, was, get, put, onPage, onCl
       footer={
         (page?.open ?? open) ? (
           <>
-            <ChatBox most={TALK_WORDS} send={send} photos={pictures && { most: TALK_PICTURES, first: pictures.first, send: keep }} lines={lines} onLine={(key) => send({ ready: key as ReadyLine })} />
+            <ChatBox of={`${side}.${order.code}`} most={TALK_WORDS} send={send} photos={pictures && { most: TALK_PICTURES, first: pictures.first, send: keep }} lines={lines} onLine={(key) => send({ ready: key as ReadyLine })} />
             {page && foot?.(page)}
           </>
         ) : (

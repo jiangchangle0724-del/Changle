@@ -305,7 +305,15 @@ it (and with the other usual pages, once the phone is idle), so it's there by th
 opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
 asked for again. That takes an address of its own (`src/client/again.ts`, which every page and every sheet fetched later goes
 through; a rule in `design.test.mjs` sees to it): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
-in 2026). `checkout-upgrade.spec.ts` holds both pages to a weight. The build (`scripts/build.mjs`) sorts out the rest:
+in 2026). `checkout-upgrade.spec.ts` holds both pages to a weight.
+
+A page can also be older than the site (T196): left open in WeChat for a day, it asks for scripts by names that went with
+the last deploy, and no asking again brings them. So when a script won't come, `again.ts` looks whether the page's own
+is still there (`HEAD`); where it isn't, the page is opened again, at the address the tap was going to, 去结算 too.
+Once a minute at most (`tuan.renewed`), and never for what nobody has tapped yet. What was being written is kept
+(写到一半的, below), and the cart is. `renewed.spec.ts`.
+
+The build (`scripts/build.mjs`) sorts out the rest:
 
 - what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
 - the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
@@ -508,6 +516,10 @@ from it and the `sold` it saw, so an order that comes in while they type comes o
   goods on one sheet, a number each, without the editor: from 今天 (有人等到货, and what's running low) and
   商品. What's sold out and waited for comes first. A save moves the list's revision on (`items.stock`), so an
   editor open elsewhere hears before it saves over it.
+* **一起涨价或降价** (T194, 2026-12-26; `src/engine/raise.ts`, `Raise` in `ui/Editor.tsx`), in the editor's one list of every price
+  and stock (一起改价钱和库存): all of them, or a part of the shop at a time, so many percent up or down, each worked out from the
+  price it has now and rounded the way that was written (`raised`: $22 in halves, $8.99 to another nine). A price typed by hand
+  stays as typed, the same percent again puts them back, and each row says what it was. Kept with the rest when the list's saved.
 * **每天早上自动补货** (`items.daily`, `0088_waits.sql`): a shop's own good that's made every morning is there
   again every morning, as much of it as ticked, whatever was left: the timer's first run of the day on
   Vancouver's clock (`fillDaily`). Sold out before then, its page says 今天的卖完了 and how much there is
@@ -2057,6 +2069,16 @@ save. A change is kept on this phone as it's made and is back when the page is o
 the shop has changed since: a plan is one thing (`useEdits`), 装修店铺 goes field by field (`LeftFields`). A tap on a
 link to another page is held and asked about (`useLeaving`): saved on the way, it goes on to where it was going.
 
+## 写到一半的
+
+What somebody is writing is on their phone till it's sent (T197, `src/client/halfway.ts`): checkout as a whole (who, where, a
+note, a gift's card), a message on an order or on something made to order, a review with its stars, a question about a good
+and an answer to one, a problem being told and the shop's answer, a price for something made to order, a booking, a gift
+being taken. A call, a stray tap beside the sheet, a page WeChat put away: opened again, the box has it. Sent, it's gone;
+left for two days, it goes by itself; twelve of them at most. Nothing of it is sent anywhere (the privacy page says so).
+What a shop writes down of somebody else, 记一单 with their name and number, is that tab's alone (`sessionStorage`), and the
+sheet says 上次写到一半的，还在 with 重新写 beside it. Pictures picked aren't kept. `halfway.spec.ts`.
+
 ## 定时开团和开团提醒
 
 A group buy can be put up ahead and open by itself (Steve's "继续", 2026-12-10, as a drop on Shopify
@@ -2219,6 +2241,11 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   in one after another, a finger on them (tapped or slid) names one; pickup against delivery; the
   goods, each with a bar of its share of the best; and both as spreadsheets (`periodsCsv`,
   `goodsCsv`, the same rules as the orders' file).
+- **代收的税和小费** (T195, 2026-12-26; `Taxes`, `quartersOf`, `TaxPart`): what checkout put on top, which `sales` never
+  counts: GST, PST and tips over the stretch, in the sales file a column each, and by calendar quarter where the report goes by
+  month, as returns are filed (a quarter whose start isn't in the twelve months is left out). By the day of the order, cancelled ones
+  not in it, and money given back not taken off: the site only adds up, and the page says to ask an accountant. Nothing of it
+  shows at a shop that charges none.
 - **The way in**: a tile on the merchant's home for each shop.
 - **A shop that takes bookings** has what its tables came to there too (台面, above).
 
