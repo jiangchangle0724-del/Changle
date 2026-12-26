@@ -2745,7 +2745,7 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   const coming = page.locator("[data-coming]");
   await expect(coming.getByRole("heading")).toHaveText("谁在看开店页 · 近 30 天");
   await expect(coming.locator(".rep-nums p")).toHaveText([/^5看过$/, /^1试着贴了接龙$/, /^1点了免费开店$/, /申请$/]);
-  await expect(coming.getByRole("listitem")).toHaveText(["首页看 4 · 试 0 · 点 0", "朋友发的图和链接看 1 · 试 1 · 点 1"]);
+  await expect(coming.getByRole("listitem")).toHaveText(["温村好物首页看 4 · 试 0 · 点 0", "朋友发的图和链接看 1 · 试 1 · 点 1"]);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
 });
