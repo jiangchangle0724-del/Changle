@@ -41,6 +41,9 @@ installs on its own. Node 22, as in CI.
    push stops the older run), and on `main` after each merge, not again for every push to a branch.
    Everyone waits for the same few machines, so a new workflow follows the same pattern
    (`branches: [main]` under `push`, and the `concurrency` block).
+   On a private repository none of them runs, because GitHub's machines cost money by the minute there: every job a pull
+   request, a push or a label starts has `!github.event.repository.private` in its `if`, and a new one needs it too.
+   `python3 scripts/check.py` runs the same commands on your own computer or in a cloud session (AGENTS.md).
 3. Green, then merge: the owner (Steve) doesn't have to be asked (his Project instructions, 2026-12).
    Ask him first about four things: deleting anything; keys, paid settings, the domain or DNS;
    anything that touches real people (mail to many, their data, pausing the site); and a choice that
@@ -328,7 +331,8 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
 * Once CI is green, merge the PR yourself and tell the owner (Steve) what went live.
 * Ask the owner first only for: anything that costs money, deletes data, changes Cloudflare or GitHub
   settings or keys, or makes the repository public or private.
-* No keys, secrets or tokens in code, commits, chat or screenshots: Cloudflare Secrets only.
+* No keys, secrets or tokens in code, commits, chat or screenshots: Cloudflare Secrets only. (Every pull request is
+  looked through for one: `site/scripts/keys.mjs`, the check `keys`.)
 * Stuck? Stop and say what is needed instead of working around it.
 
 ## Open items

@@ -24,7 +24,7 @@ export function TwistTag({ mode, twist, lang }: { mode: Mode; twist: Twist; lang
       zh ? "反转" : "Flipped",
       never ? pen.line({ zh: "没做过的喝", en: "whoever hasn't drinks" }, { zh: "没做过的受罚", en: "whoever hasn't pays" }) : zh ? "指最不可能的" : "point at the least likely",
     ],
-    pair: [zh ? "连坐" : "Take one with you", pen.line({ zh: "再拉一个人陪喝", en: "pick someone to drink too" }, { zh: "再拉一个人陪罚", en: "pick someone to pay too" })],
+    pair: [zh ? "连坐" : "Plus one", pen.line({ zh: "再拉一个人陪喝", en: "pick someone to drink too" }, { zh: "再拉一个人陪罚", en: "pick someone to pay too" })],
     one: [zh ? "替罪羊" : "Scapegoat", pen.line({ zh: "抽一个，替大家喝两口", en: "one of you drinks for all" }, { zh: "抽一个，替大家受罚", en: "one of you pays for all" })],
     last: [zh ? "最慢" : "Too slow", pen.line({ zh: "最后一个选的也喝", en: "last to choose drinks too" }, { zh: "最后一个选的也罚", en: "last to choose pays too" })],
     ask: [zh ? "追问" : "Question", pen.line({ zh: "答一题，不答再喝", en: "answer, or drink again" }, { zh: "答一题，不答再罚", en: "answer, or pay again" })],

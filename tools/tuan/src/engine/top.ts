@@ -17,6 +17,14 @@ export const KEPT_SPOTS = 3;
 export const AHEAD = 14;
 /** One shop's goods on one day, so one shop never fills the row. */
 export const EACH_SHOP = 2;
+/**
+ * Where a merchant puts a good forward: at the front of home's first row, or (Steve, 2026-12-25) under other shops' goods that
+ * it's like (类似商品, src/engine/near.ts). Any number of shops may be in the second: theirs take turns. `EACH_DAY`: one
+ * shop's goods on one day.
+ */
+export const PLACES = ["home", "near"] as const;
+export type AdPlace = (typeof PLACES)[number];
+export const EACH_DAY: Record<AdPlace, number> = { home: EACH_SHOP, near: 3 };
 /** The kept places one member may take in a calendar month. */
 export const MEMBER_DAYS = 3;
 

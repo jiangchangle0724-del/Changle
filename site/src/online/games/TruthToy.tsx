@@ -11,7 +11,7 @@ const MOOD: Record<Face, SeatMood> = { idle: "idle", near: "wow", phew: "happy",
 /**
  * Someone's own 公仔 at the bottle, where the others are 骰子团子, with the same faces: here (`face`), or the
  * ones the table writes on the seat round it many times a spin (TruthTable.tsx), its head turned to the
- * bottle in between (`data-look`). React has no part in those: this listens to the seat and paints.
+ * bottle in between (`data-look`), and the finale on whoever floats there (TruthFinale.tsx). React has no part in those: this listens to the seat and paints.
  * `instead`: who sits there when its picture doesn't come.
  */
 export function TruthToy({ uid, v, color, crown, face, instead }: { uid: string; v: number; /** what sits there while it is on its way */ color: string; crown?: boolean; face?: Face; instead: ReactNode }) {
@@ -30,7 +30,7 @@ export function TruthToy({ uid, v, color, crown, face, instead }: { uid: string;
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const c = canvas.current;
-    const at = box.current?.closest<HTMLElement>(".td-seat") ?? box.current;
+    const at = box.current?.closest<HTMLElement>(".td-seat, .tf-doll, .tf-face") ?? box.current;
     if (!c || !at || !moods) return;
     const size = Math.round(moods.sheet.width / SEAT.cols);
     c.width = c.height = size;

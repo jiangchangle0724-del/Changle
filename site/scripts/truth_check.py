@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [stuck] [chairs] [toys] [screens] [small] [cards] [feasts] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [feasts] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -10,7 +10,8 @@ when OpenCV is here); people put where they
 really sit, coming, leaving and renamed mid-game; online, everyone at the bottom of their own phone in the hat they
 put on in the lobby, the host putting the whole table where it really sits, and a card saying who is on the left; whoever
 shows a 公仔 of their own there as it, on every screen and in the picture their friends get; whoever is picked can pick, whatever
-their phone goes through, or the host for them; the card on the big screen; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+their phone goes through, or the host for them; the card on the big screen; how often each was picked, on their seat, and the
+finale the host ends it with (结算), on every screen at once, then on with the game or from nought; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -23,7 +24,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "stuck", "chairs", "toys", "screens", "small", "cards", "feasts", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "feasts", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -816,6 +817,143 @@ CAN_STAND_STILL = """(() => {
   const real = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => (window.__still ? 0 : real(f));
 })()"""
+
+
+COUNTS = """() => Object.fromEntries([...document.querySelectorAll('.td-seat')].map((e) => [e.querySelector('.td-seat-name').textContent, Number(e.querySelector('.td-seat-times')?.textContent ?? 0)]))"""
+# on the scoreboard: nothing cut off sideways, nobody's numbers over their name, and the buttons (or what the others wait for) clear of it
+BOARD = """() => {
+  const out = [], w = innerWidth, r = (e) => e.getBoundingClientRect();
+  if (document.documentElement.scrollWidth > w + 1) out.push('the page scrolls sideways');
+  for (const li of document.querySelectorAll('.tf-rows li')) {
+    const [me, name, facts, pills] = [li, ...['.tf-name', '.tf-facts', '.tf-pills'].map((c) => li.querySelector(c))].map(r);
+    const who = li.querySelector('.tf-name').textContent;
+    if (me.left < -1 || me.right > w + 1) out.push(who + ' is off the side');
+    if (facts.right > me.right - 4 || (Math.min(name.bottom, facts.bottom) - Math.max(name.top, facts.top) > 4 && facts.left < name.left + 20)) out.push(who + "'s numbers don't fit");
+    if (pills.height < 12 || !li.querySelector('.tf-pills em').textContent) out.push(who + ' goes home with nothing');
+  }
+  const list = r(document.querySelector('.tf-rows')), dock = document.querySelector('.td-dock');
+  if (dock) for (const b of dock.querySelectorAll('button, .net-wait')) if (r(b).top < list.bottom - 1 && r(b).left < list.right - 1) out.push('the list runs into ' + b.textContent);
+  return out;
+}"""
+
+
+def board_of(pg):
+    """The scoreboard: each name with how often they were picked."""
+    return {row.locator(".tf-name").inner_text(): int(row.locator("[data-key=picked]").inner_text()) for row in pg.locator(".tf-rows li").all()}
+
+
+def ending(browser):
+    """结算: how often the bottle picked each, on their seat; the host ends it, the film, the scoreboard; then on with it, or from nought again."""
+    ctx, pg = phone(browser)
+    open_single(pg)
+    ok(pg.locator(".td-end").count() == 0, "nothing to end before the bottle has picked anyone")
+    picks = []
+    for rnd in range(5):
+        TD.spin(pg)
+        # (it goes up as the cork lands on them, not while it's still in the air)
+        T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "choose", 20000, step=20)
+        picks.append(TD.up(pg, 20000))
+        ok(pg.evaluate(COUNTS) == {n: picks.count(n) for n in NAMES}, f"round {rnd + 1}: every seat says how often it was picked {pg.evaluate(COUNTS)}")
+        pick(pg, "truth" if rnd % 2 else "dare")
+        dock(pg).first.click() if rnd == 2 else dock(pg).last.click()
+        if rnd == 2:
+            T.clear_stamps([pg])
+        T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000)
+        pg.wait_for_timeout(500)
+    fits(pg, "the table with its counts and 结束")
+    shot(pg, "ending-table")
+    pg.locator(".td-end").click()
+    pg.wait_for_selector(".tf-over")
+    ok(T.until(lambda: pg.locator(".tf-title").count() == 1, 9000), "the film gets to the first title by itself")
+    pg.wait_for_timeout(1500)
+    shot(pg, "ending-title")
+    taps = 0
+    while not pg.locator(".tf-board").count() and taps < 12:
+        pg.mouse.click(190, 560)
+        taps += 1
+        pg.wait_for_timeout(450)
+    ok(T.until(lambda: pg.locator(".tf-board").count() == 1, 4000), f"tapped through to the scoreboard ({taps} taps)")
+    ok(board_of(pg) == {n: picks.count(n) for n in NAMES}, f"it says the same as the seats did {board_of(pg)}")
+    pg.wait_for_timeout(1800)
+    bad = pg.evaluate(BOARD)
+    ok(not bad, f"everyone on it, whole {bad}")
+    shot(pg, "ending-board")
+    ok([b.inner_text() for b in dock(pg).all()] == ["接着玩", "再来一局"], "keep playing, or again")
+    dock(pg).first.click()
+    ready(pg)
+    pg.wait_for_timeout(500)
+    ok(pg.evaluate(COUNTS) == {n: picks.count(n) for n in NAMES} and pg.locator(".td-glass").evaluate("e => e.style.visibility") == "", "接着玩: the table, the bottle and the counts are as they were")
+    picks.append(spin(pg))
+    ok(picks[-1] != picks[-2], "and it spins on, never back to whoever spun it")
+    pick(pg, "truth")
+    dock(pg).last.click()
+    pg.wait_for_timeout(700)
+    pg.locator(".td-end").click()
+    pg.locator(".tf-skip").click()
+    pg.wait_for_selector(".tf-board")
+    ok(sum(board_of(pg).values()) == 6, "跳过 goes straight to the scoreboard")
+    pg.wait_for_timeout(600)
+    dock(pg).last.click()
+    ready(pg)
+    ok(not any(pg.evaluate(COUNTS).values()) and pg.locator(".td-end").count() == 0, "再来一局: everyone at nought")
+    ok(pg.evaluate("() => localStorage.getItem('changle.game.truth')") is None, "and the old game isn't offered again")
+    ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+    ctx.close()
+
+    # a table with the big screen: the same moment on all of them
+    host, guests, code = T.seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    tv = browser.new_context(viewport={"width": 1366, "height": 768}).new_page()
+    tv._errs = []
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE + f"/#/tv/{code}", wait_until="networkidle")
+    T.start_game(host, everyone, "truth")
+    for g in everyone + [tv]:
+        ready(g)
+    by = {T.me(g): g for g in everyone}
+    for rnd in range(3):
+        spinner = by[T.view(host)["spinner"]]
+        T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+        TD.spin(spinner)
+        T.until(lambda: (T.view(host) or {}).get("phase") == "choose")
+        pg = by[T.view(host)["chosen"]]
+        T.until(lambda: pg.locator("button.td-pick").count() == 2, 20000)
+        pg.wait_for_timeout(600)
+        pg.locator("button.td-pick[data-kind=truth]").click()
+        landed(pg)
+        dock(pg).last.click()
+        T.until(lambda: (T.view(host) or {}).get("phase") == "spin")
+        names = {s["id"]: s["name"] for s in T.room(host)["seats"]}
+        want = {names[i]: T.view(host)["picked"].get(i, 0) for i in by}
+        ok(T.until(lambda: all(g.evaluate(COUNTS) == want for g in everyone + [tv]), 6000), f"round {rnd + 1}: the same counts on every phone and the big screen {want}")
+    ok([g.locator(".td-end").count() for g in everyone] == [1, 0, 0], "only the host can end it")
+    host.wait_for_timeout(500)
+    host.locator(".td-end").click()
+    ok(T.until(lambda: all(g.locator(".tf-over").count() == 1 for g in everyone + [tv]), 6000), "the film is on every screen at once")
+    ok(T.until(lambda: all(g.locator(".tf-board").count() == 1 for g in everyone + [tv]), 40000), "and leaves the scoreboard on all of them, with nobody touching anything")
+    for g in everyone + [tv]:
+        ok(board_of(g) == want, f"the same on each {board_of(g)}")
+        ok(not g.evaluate(BOARD), f"and whole {g.evaluate(BOARD)}")
+    tv.wait_for_timeout(1500)
+    tv.screenshot(path=os.path.join(OUT, "ending-tv.png"))
+    ok(host.locator(".next-dish").count() == 1 and all(g.locator(".next-dish").count() == 0 for g in guests), "the host can go on to another game from here")
+    ok(all(dock(g).count() == 0 and "桌主" in g.locator(".td-dock").inner_text() for g in guests), "the others are told whom they wait for")
+    host.wait_for_timeout(500)
+    dock(host).first.click()
+    ok(T.until(lambda: all((T.view(g) or {}).get("phase") == "spin" and g.evaluate(COUNTS) == want for g in everyone + [tv] if g is not tv) and tv.evaluate(COUNTS) == want, 9000), "接着玩: everyone is back at the table with the counts as they were")
+    host.wait_for_timeout(700)
+    host.locator(".td-end").click()
+    ok(T.until(lambda: guests[0].locator(".tf-over").count() == 1, 6000), "ended once more")
+    # (somebody whose phone went to sleep comes back to it in the middle)
+    guests[0].reload(wait_until="networkidle")
+    ok(T.until(lambda: guests[0].locator(".tf-over, .tf-board").count() >= 1, 15000), "whoever comes back in the middle of it is in the middle of it")
+    host.locator(".tf-skip").click()
+    host.wait_for_selector(".tf-board")
+    host.wait_for_timeout(600)
+    dock(host).last.click()
+    ok(T.until(lambda: all(not any(g.evaluate(COUNTS).values()) and g.locator(".td-seat").count() == 3 for g in everyone + [tv]), 9000), "再来一局: at nought on every screen, the ones still in the film too")
+    errs = [e for g in everyone + [tv] for e in g._errs if "favicon" not in e and "WebSocket" not in e]
+    ok(not errs, f"no page errors {errs[:3]}")
 
 
 def stuck(browser):
@@ -1671,6 +1809,8 @@ if __name__ == "__main__":
             pictures(browser)
         if "online" in ONLY:
             online(browser)
+        if "ending" in ONLY:
+            ending(browser)
         if "chairs" in ONLY:
             chairs(browser)
         if "toys" in ONLY:

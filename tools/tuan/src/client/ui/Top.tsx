@@ -2,17 +2,15 @@
 // top.ts). First what the most different people bought in the last thirty days, three at the most, each with its place on
 // a medal and how many bought it; then what merchants put there today (推上首页, MyTop.tsx), each marked 推广, in an order
 // of this phone's own, a new one each day. What this phone may like comes after them (src/engine/foryou.ts homeRow).
-// What's seen for a moment and what's opened is counted for its merchant (src/client/track.ts), and a good opened from
-// here is remembered for a day: an order with it in it came of it.
-import type { RefObject } from "preact";
-import { useEffect, useMemo } from "preact/hooks";
+// What's seen for a moment and what's opened is counted for its merchant (seen.ts), and a good opened from here is
+// remembered for a day: an order with it in it came of it.
+import { useMemo } from "preact/hooks";
 import type { HomeTop, TopGood } from "../../api";
 import { BASE } from "../../base";
 import { BEST, SPOTS, shuffled } from "../../engine/top";
 import { vancouverDay } from "../../engine/time";
-import { cameByTop, topSeed } from "../api-home";
+import { topSeed } from "../api-home";
 import { t } from "../i18n";
-import { track } from "../track";
 import { IconPlus } from "./common";
 import { tilesOf } from "./Good";
 
@@ -73,50 +71,4 @@ export function YoursTile() {
       </a>
     </li>
   );
-}
-
-type Counted = Pick<TopGood, "offerId" | "id" | "name"> & { shop: { slug: string } };
-/** Who it's counted for: its shop, its list and itself, as its tile carries them (Good.tsx `mine`). */
-export const countedAs = (good: Counted): string => `${good.shop.slug} ${good.offerId} ${good.id}`;
-/** Opened from here: counted, and remembered on this phone for a day. */
-export function openedTop(good: Counted): void {
-  cameByTop(good.offerId, good.name);
-  track({ kind: "topopen", page: "home", shop: good.shop.slug, offer: good.offerId, item: good.id });
-}
-
-/** How long a tile is looked at before it was seen, and how much of it. */
-const SEEN_MS = 1000;
-const SEEN_PART = 0.6;
-/** Seen already on this visit. */
-const seen = new Set<string>();
-/** The tiles in `box` that are counted (`countedAs`), each once a visit: when most of it has been on the screen for a second. */
-export function useSeen(box: RefObject<HTMLElement>, front: Front): void {
-  useEffect(() => {
-    if (!front.goods.length || !box.current || typeof IntersectionObserver === "undefined") return;
-    const waiting = new Map<Element, ReturnType<typeof setTimeout>>();
-    const watch = new IntersectionObserver(
-      (entries) => {
-        for (const { target, intersectionRatio } of entries) {
-          clearTimeout(waiting.get(target));
-          waiting.delete(target);
-          const [shop, offer, item] = (target as HTMLElement).dataset.top!.split(" ");
-          if (intersectionRatio < SEEN_PART || seen.has(`${offer} ${item}`)) continue;
-          waiting.set(
-            target,
-            setTimeout(() => {
-              seen.add(`${offer} ${item}`);
-              watch.unobserve(target);
-              track({ kind: "topsee", page: "home", shop, offer, item });
-            }, SEEN_MS),
-          );
-        }
-      },
-      { threshold: [0, SEEN_PART] },
-    );
-    for (const tile of box.current.querySelectorAll("[data-top]")) watch.observe(tile);
-    return () => {
-      watch.disconnect();
-      for (const timer of waiting.values()) clearTimeout(timer);
-    };
-  }, [front]);
 }

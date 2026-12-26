@@ -4,9 +4,9 @@
  * within the key's daily allowance).
  */
 import { ROOMS_URL } from "../../../online/config";
-import type { ListFrom, NamedSong } from "../../../shared/dj/playlists";
+import { firstOf, namesSong, wordsOf, type ListFrom, type NamedSong } from "../../../shared/dj/playlists";
 import { tidy } from "./songs";
-import { songQueries, type YtHit, type YtNo } from "../../../shared/dj/youtube";
+import { isKaraoke, songOf, songQueries, type YtHit, type YtNo } from "../../../shared/dj/youtube";
 
 const base = () => ROOMS_URL.replace(/^ws/, "http");
 
@@ -67,6 +67,19 @@ export async function ytSearch(q: string): Promise<YtHit[] | "nokey" | "quota"> 
   return typeof r === "string" ? r : r.hits;
 }
 export type Found = { hits: YtHit[]; out: YtNot[] };
+
+/**
+ * A song's KTV version (KTV 模式, Steve on Dec 25: "这样搜索的每首歌都是ktv用的，如果没有搜到的话你要告诉用户没有找到ktv 版本只能原版"):
+ * one search, and of what it finds, a video that says it's made to be sung to and has this song's name on it, the singer's
+ * first. "none": YouTube always finds something, and none of it is that. One of the day's searches a song (the
+ * rooms server keeps the answer for the next who asks). Network failures reject.
+ */
+export async function ytKtv(t: string, a: string): Promise<YtHit | "none" | "nokey" | "quota"> {
+  const [r, { toSimplified }] = await Promise.all([ytFind(karaoke(wordsOf({ t, a }))), import("../../../data/t2s")]);
+  if (typeof r === "string") return r;
+  const its = r.hits.filter((h) => isKaraoke(h) && namesSong(h.t, { t, a }, toSimplified));
+  return songOf(its, toSimplified(firstOf(a))) ?? "none";
+}
 /** The same, and `out`: the ones found that can't play on the TV, and why. `any`: the ones kept to YouTube's own site looked for too. */
 export async function ytFind(q: string, any = false): Promise<Found | "nokey" | "quota"> {
   const r = await fetch(`${base()}/api/yt/search?q=${encodeURIComponent(q)}${any ? "&any=1" : ""}`);

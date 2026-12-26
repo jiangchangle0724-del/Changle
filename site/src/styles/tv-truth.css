@@ -30,6 +30,15 @@
   height: 34px;
   font-size: 20px;
 }
+.tvtd .td-seat-times {
+  height: 34px;
+  padding: 0 12px 0 7px;
+  font-size: 22px;
+}
+.tvtd .td-seat-times svg {
+  width: 24px;
+  height: 24px;
+}
 /* someone picked: their seat stays lit where it is, everyone else falls back */
 .tvtd .td-seat.is-picked .td-seat-name {
   color: var(--gel);

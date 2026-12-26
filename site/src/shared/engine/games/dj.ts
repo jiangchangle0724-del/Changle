@@ -9,13 +9,13 @@
  * And it runs the beginner deck: the decks and the fader, the pads, the build-up and the drop, the
  * picks, and songs asked for by name, each loaded on the deck off the air for the next drop.
  */
-import { DJ_SONGS } from "../../../data/djSongs";
 import { SONG_ROWS } from "../../../data/songs";
 import { ENERGY, FAKE_MIX, heatLean, LEAN_MS, mixFor, playing } from "../../dj/curve";
 import { fillOf, meterAdd, resting, TOSS } from "../../dj/boil";
 import { DANMU, DANMU_READY, maskDanmu } from "../../dj/danmu";
 import { ahead, mostSay, midnightOk, wants } from "../../dj/midnight";
 import { PLAN } from "../../dj/plan";
+import { relayHints } from "../../dj/relayHints";
 import { other, relayAct, relayLeave, relayTimer, relayView, type RelayHelp, type RelayState } from "../../dj/relay";
 import { SFX, SFX_TIMES } from "../../dj/sfx";
 import { aim, beatAt, beatMsOf, chargeNow, cued, deckWeights, freshDeck, grade, hasB, leader, offAir, onAir, reaim, reqOrder, rested, styleOn } from "../../dj/deck";
@@ -618,7 +618,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
  * 歌单, its video to be found on YouTube when it's up next (`find`). Both word-filtered: the whole
  * table reads them. Checked as a song asked for by name otherwise (room on the 歌单, theirs).
  */
-function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" | "am", api: Api): boolean {
+function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" | "am", sing: boolean, api: Api): boolean {
   if (!Array.isArray(one)) return false;
   const text = maskDanmu(cleanAsk(one[0], REQ_CHARS.max));
   const artist = maskDanmu(cleanAsk(one[1], 60));
@@ -626,7 +626,7 @@ function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" 
   const d = s.deck;
   const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
   if (s.phase === "end" || d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach) return false;
-  const r: SongReq = { id: trackId(s, api), by, text, ...(artist ? { artist } : {}), from, find: true, style: styleForRequest(`${text} ${artist}`), track: trackFor(text), at: api.now };
+  const r: SongReq = { id: trackId(s, api), by, text, ...(artist ? { artist } : {}), from, find: true, ...(sing ? { sing: true as const } : {}), style: styleForRequest(`${text} ${artist}`), track: trackFor(text), at: api.now };
   d.reqAt[by] = api.now;
   d.reqs.push(r);
   nextReq(s, api);
@@ -1014,20 +1014,14 @@ function unplan(s: RoomState, by: string, host: boolean, g: { [k: string]: unkno
 
 /* ------------------------------------------------------------------ 禁词接歌 (relay.ts, Dec 24) */
 
-/** What the game asks of the booth: the music held while they sing, songs to help with, a typed word filtered. */
+/** What the game asks of the booth: the music held while they sing, songs to sing from, a typed word filtered. */
 const relayHelp = (s: RoomState, api: Api): RelayHelp => ({
   hold: () => control(s, "pause", api),
   go: () => void control(s, "play", api),
-  songs: () => relaySongs(s.relay?.deck ?? "zh"),
+  hints: (r, ban) => relayHints(r.deck, r.card, r.say, ban),
   filter: maskDanmu,
   past: s.relayPast,
 });
-
-/** Songs, [title, singer], the best known first: the booth's own, what charted in the cards' language, the rest in it. */
-function* relaySongs(deck: "zh" | "en"): Generator<readonly [string, string]> {
-  for (const [, title, singer] of DJ_SONGS) yield [title, singer];
-  for (const hit of [1, 0]) for (const x of SONG_ROWS) if (x[9] === hit && (deck === "en" ? x[4] === 1 : x[4] === 0 || x[4] === 2)) yield [x[1], x[2]];
-}
 
 /** How long everyone looks at why a round was lost before its team drinks. */
 const RELAY_LOOK_MS = 5200;
@@ -1294,7 +1288,7 @@ export const dj: GameDef<RoomState> = {
         const list = Array.isArray(g.yt) ? g.yt.slice(0, DECK.reqEach) : from && Array.isArray(g.names) ? g.names.slice(0, DECK.reqEach) : [];
         if (!list.length || (s.deck.reqAt[pid] ?? -Infinity) > api.now - DECK.reqGapMs) return api.quiet();
         let n = 0;
-        for (const one of list) if (from ? named(s, pid, one, from, api) : ask(s, pid, { yt: one }, api, DECK.reqEach, false, false)) n++;
+        for (const one of list) if (from ? named(s, pid, one, from, g.sing === true, api) : ask(s, pid, { yt: one }, api, DECK.reqEach, false, false)) n++;
         if (!n) return api.quiet();
         api.fx("req", pid);
         return;
@@ -2007,7 +2001,7 @@ export const dj: GameDef<RoomState> = {
     norm(s);
     if (key === "relay" && s.relay) {
       const was = s.relay.at;
-      if (!relayTimer(s.relay, api)) return;
+      if (!relayTimer(s.relay, api, relayHelp(s, api))) return;
       relaySaid(s, was, api);
       if (s.relay.at === "over" && s.relay.out) api.won(s.relay.teams[other(s.relay.out.side)]);
       return;
