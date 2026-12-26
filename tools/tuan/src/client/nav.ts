@@ -1,7 +1,5 @@
 import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
-import { OFFER_RE } from "../engine/ids";
-import { getOffer } from "./api";
 import { seen } from "./pictures";
 import { pushStep } from "./step";
 
@@ -187,16 +185,6 @@ export function navigate(
   drawable: (url: URL) => boolean,
 ) {
   const buyer = inApp !== inMy;
-  // These entries start on the form. The usual offer warm-up also fetches the catalog pictures.
-  function warmPage(url: URL) {
-    const parts = partsOf(url.pathname);
-    const entry = url.searchParams.get("go");
-    if (buyer && parts.length === 2 && parts[0] === "t" && OFFER_RE.test(parts[1]) &&
-        (entry === "checkout" || entry === "again") && !url.searchParams.has("change") && !url.searchParams.has("item")) {
-      return getOffer.warm(parts[1]);
-    }
-    return warm(url);
-  }
   shown = drawn = address();
   let step = 0;
   let stopWaiting: (() => void) | undefined;
@@ -295,7 +283,7 @@ export function navigate(
     // pointer down), so what slides in is the page and never its placeholder. A view transition is only
     // started once there's nothing left to wait for: WebKit paints the page while its update runs. Going
     // back waits the same way, unless the phone's own swipe already showed the page: then it's drawn at once.
-    const data = uaDidIt || drawable(url) ? null : Promise.race([warmPage(url).catch(() => {}), new Promise((done) => setTimeout(done, WAIT))]);
+    const data = uaDidIt || drawable(url) ? null : Promise.race([warm(url).catch(() => {}), new Promise((done) => setTimeout(done, WAIT))]);
     const shots = back && !uaDidIt ? pictures(path, saved?.pics) : null;
     const ready = data || shots ? Promise.all([data, shots]) : null;
     if (data && link) {
@@ -346,7 +334,7 @@ export function navigate(
   }
   function down(e: PointerEvent) {
     const a = target(e);
-    if (a && !a.matches('.tabbar-tab[aria-current="page"]')) void warmPage(new URL(a.href)).catch(() => {});
+    if (a && !a.matches('.tabbar-tab[aria-current="page"]')) void warm(new URL(a.href)).catch(() => {});
   }
   function open(url: URL, replace: boolean, link?: HTMLAnchorElement) {
     if (url.origin !== location.origin || !inApp(url.pathname)) {

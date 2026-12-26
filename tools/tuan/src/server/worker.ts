@@ -125,7 +125,7 @@ import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
 import { GIVE_LENGTH, GIVE_RE, ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PARTY_LENGTH, PARTY_RE, PHOTO_RE, PRESENT_LENGTH, PRESENT_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
 import { KEEPS, readHas } from "../engine/has";
-import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
+import { buyerPage, buyerScript, merchantRoute, USUAL_PAGES } from "../engine/routes";
 import { GIVE_MS, GIVES_MAX, readGive, takenNotice, yoursNotice, type Give } from "../engine/give";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, spendSteps, typedCode } from "../engine/deals";
@@ -5156,8 +5156,7 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
 function scriptOf(url: URL): string {
   const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
   if (parts[0] === "my") return merchantRoute(parts) ?? "";
-  const page = buyerPage(parts);
-  return parts.length === 1 && (parts[0] === "sell" || parts[0] === "hall") ? parts[0] : ((page && BUYER_PAGES[page]) ?? "");
+  return parts.length === 1 && (parts[0] === "sell" || parts[0] === "hall") ? parts[0] : (buyerScript(parts, url.searchParams) ?? "");
 }
 
 /**
