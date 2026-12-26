@@ -198,7 +198,7 @@ export function whyNot(e: Expense | Transfer, ledger: Ledger, lang: Lang): strin
 }
 
 /** One of the transfers brought over can be marked as paid by itself: once the server knows such a payment (it learns of it a minute after the page does). */
-const PARTS: boolean = false;
+const PARTS: boolean = true;
 
 /** Another tap on a row this soon after the one that ticked it is the same finger again. */
 const AGAIN_MS = 1000;
@@ -290,7 +290,6 @@ export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onPaid
             {moves.map((m) => {
               const line = paysLine(ledger, m.from, m.to, me, lang);
               const amount = sum(m.amount + lateOn(ledger, { amount: m.amount, paid: m.paid?.id, late: m.paid?.late }, now));
-              const said = { line, amount };
               return (
                 <Pick
                   key={`${m.from}>${m.to}`}
@@ -301,7 +300,6 @@ export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onPaid
                   small={m.paid ? say(lang, "paid") : m.squared ? say(lang, "partSquared") : undefined}
                   amount={amount}
                   way={m.paid || m.squared || !me ? "" : m.to === me ? "is-owed" : m.from === me ? "is-owing" : ""}
-                  said={say(lang, m.paid ? "unmarkPaidFor" : "partPaidFor", said)}
                   onTap={PARTS && mayChange && !m.squared ? () => tap(m) : undefined}
                 />
               );

@@ -42,11 +42,11 @@ type Typed = {
 const NOTHING: Typed = { way: "less", text: "", note: "" };
 
 /** Transfers as they are said, with their interest: 老王 给 你 $50.00. */
-const said = (steps: Step[], l: Ledger, me: string | undefined, lang: Lang, now: number) =>
+export const said = (steps: Step[], l: Ledger, me: string | undefined, lang: Lang, now: number) =>
   steps.map((s) => `${paysLine(l, s.from, s.to, me, lang)} ${money(dueNow(l, s, now), l.currency, lang)}`).join(say(lang, "nameAnd"));
 
 /** What becomes of what was changed: the transfer, or all of theirs; nothing left of it; or, of many, what they come to. */
-function comesTo(sides: Sides, comes: { ledger: Ledger; own: Step[] }, me: string | undefined, lang: Lang, now: number): string {
+export function comesTo(sides: Pick<Sides, "who" | "on">, comes: { ledger: Ledger; own: Step[] }, me: string | undefined, lang: Lang, now: number): string {
   const { ledger: l, own } = comes;
   if (own.length && own.length <= LINES_MOST) return said(own, l, me, lang, now);
   const who = nameFor(l, sides.who, me, lang);
