@@ -43,8 +43,9 @@ import { daysOf } from "./Days";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
 import { WeeklyPart } from "./EveryWeek";
+import { LitLine } from "./PhotoLight";
 import { sendPhoto } from "./photos";
-import { photoProblem } from "./photos-my";
+import { photoProblem, sendGood } from "./photos-my";
 import { useSoon } from "./soon";
 import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
@@ -488,7 +489,7 @@ export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string
     for (const [at, file] of taken.entries()) {
       setSending({ n: at + 1, of: taken.length });
       try {
-        const id = await sendPhoto(slug, file);
+        const id = await sendGood(slug, file);
         if (!now.includes(id)) {
           now = [...now, id].slice(0, max);
           onChange(now);
@@ -534,6 +535,7 @@ export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string
           </li>
         )}
       </ul>
+      <LitLine slug={slug} photos={photos} onSwap={(to) => onChange(photos.map((one) => to.get(one) ?? one))} />
       {problem && (
         <p class="problem" role="alert">
           {problem}
@@ -546,16 +548,23 @@ export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string
 /**
  * A picture: what it is now, and choosing another from the phone, sent at once (an item's picture,
  * and a shop's cover and logo, ShopEdit.tsx: `label`, the field's `name`, and `wide` for a cover).
+ * `good`: an item's: a dark one is made lighter, and 调一下 frames, turns and lightens it (T178).
  */
-export function PhotoField({ slug, photo, onChange, cover, children, label = "editPhoto", name = "item-photo", wide = false }: { slug: string; photo: string | null; onChange: (photo: string | null) => void; label?: Key; name?: string; wide?: boolean; cover?: string; children?: ComponentChildren }) {
+export function PhotoField({ slug, photo, onChange, cover, children, label = "editPhoto", name = "item-photo", wide = false, good = false }: { slug: string; photo: string | null; onChange: (photo: string | null) => void; label?: Key; name?: string; wide?: boolean; good?: boolean; cover?: string; children?: ComponentChildren }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [retouch, setRetouch] = useState<typeof import("./Retouch") | null>(null);
+  const { coming, get } = useSoon(() => import("./Retouch"), good && photo !== null);
+  const adjust = () => {
+    setProblem(null);
+    get(setRetouch, () => setProblem(t("netDown")));
+  };
   async function pick(file: File | undefined) {
     if (!file) return;
     setBusy(true);
     setProblem(null);
     try {
-      onChange(await sendPhoto(slug, file));
+      onChange(await (good ? sendGood : sendPhoto)(slug, file));
     } catch (e) {
       setProblem(photoProblem(e));
     }
@@ -566,7 +575,7 @@ export function PhotoField({ slug, photo, onChange, cover, children, label = "ed
       <span class="field-label">{t(label)}</span>
       <div class={children ? "photo-field item-intro" : "photo-field"}>
         {photo ? (
-          <img class={wide ? "photo-preview photo-wide" : "photo-preview"} src={photoUrl(photo, !wide)} alt="" width={wide ? 128 : 72} height={72} />
+          <img class={wide ? "photo-preview photo-wide" : "photo-preview"} src={photoUrl(photo, !wide)} alt="" width={wide ? 128 : 72} height={72} onClick={good && !busy ? adjust : undefined} />
         ) : (
           <span class={wide ? "photo-preview photo-wide photo-empty" : "photo-preview photo-empty"} aria-hidden="true">
             <IconPhoto />
@@ -588,6 +597,11 @@ export function PhotoField({ slug, photo, onChange, cover, children, label = "ed
             />
             {t(busy ? "editPhotoBusy" : photo ? "editPhotoChange" : "editPhotoAdd")}
           </label>
+          {good && photo && !busy && (
+            <button type="button" class="btn btn-quiet btn-sm" aria-haspopup="dialog" aria-busy={coming ? "true" : undefined} onClick={adjust}>
+              {t("retouch")}
+            </button>
+          )}
           {cover && cover !== photo && !busy && (
             <button type="button" class="btn btn-quiet btn-sm" onClick={() => { setProblem(null); onChange(cover); }}>
               {t("editUseCover")}
@@ -600,6 +614,9 @@ export function PhotoField({ slug, photo, onChange, cover, children, label = "ed
           )}
         </div>
       </div>
+      {good && !photo && <p class="hint">{t("photoTip")}</p>}
+      {good && photo && !busy && <LitLine slug={slug} photos={[photo]} onSwap={(to) => onChange(to.get(photo) ?? photo)} />}
+      {retouch && photo && <retouch.Retouch slug={slug} photo={photo} onClose={() => setRetouch(null)} onDone={onChange} />}
       {problem && (
         <p class="problem" role="alert">
           {problem}
@@ -905,7 +922,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
   return (
     <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={() => done(onSave)} onNext={onNext && (() => done(onNext))} />}>
       {item?.used && <p class="hint">{t("editUsedItem", { sold: quantity(unit, sold) })}</p>}
-      <PhotoField slug={slug} photo={photo} cover={shopCover} onChange={next => {
+      <PhotoField good slug={slug} photo={photo} cover={shopCover} onChange={next => {
         setPhoto(next);
         if (next) setMore(current => current.filter(one => one !== next));
       }}>

@@ -19,7 +19,7 @@ export interface SheetProps {
   words?: string;
   /** the shop's, where the page knows it: where the picture comes waits in it */
   color?: Color;
-  page: "good" | "buy" | "shop" | "order";
+  page: "good" | "buy" | "shop" | "order" | "sell";
   /** 一起点 (T169): the group buy (or the shop's own goods) friends may fill one order of */
   offerId?: string;
   draw: () => Promise<Blob>;
