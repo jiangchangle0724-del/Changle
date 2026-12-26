@@ -372,7 +372,7 @@ describe("the desk", () => {
     // a visitor who looks at its board sees them, the visitor's own name covered
     const look = await board(slug, `tuan-look--${slug}`);
     expect(look.line.map((one) => [one.no, one.name])).toEqual([[11, "周老师"], [12, "Lucy"], [13, "王**"]]);
-    expect(look.line[2].phone).toBe("••••••0101");
+    expect(look.line[2].phone).toBe("••••••••••");
     expect(said(await move(got.ticket.code, "call", `tuan-look--${slug}`))).toBe("409 demo");
   });
 });
