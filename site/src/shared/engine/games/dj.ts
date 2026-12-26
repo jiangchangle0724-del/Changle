@@ -290,7 +290,8 @@ function songOver(s: RoomState, api: Api, soon = false, between = false) {
   // 唱歌模式: the big screen's 唱完了 (who sang, the cheers); the video back in its corner
   const was = d.song;
   if (was?.sing) {
-    d.sung = { id: was.id, by: was.by, n: was.cheers ?? 0, at: api.now };
+    // (one skipped as it began, or that never played: nobody sang)
+    if (api.now - was.at >= DECK.sungMs) d.sung = { id: was.id, by: was.by, n: was.cheers ?? 0, at: api.now };
     // (on the night's list too, for the poster's 麦霸)
     const h = d.heard.find((x) => x.id === was.id);
     if (h) h.cheers = was.cheers ?? 0;
@@ -429,8 +430,11 @@ function retarget(s: RoomState, r: SongReq | null) {
 /** Whether another video can be looked for in the place of one that won't play: once a song, by the
  *  name it goes by. (One from another app's playlist was found by its name to begin with.) Two of those
  *  refused as well, and it's YouTube that won't play on this screen, whatever the video: no more
- *  searches for it, they're the whole site's (till one does play: `len`). */
-const mend = (r: SongReq, d: RoomState["deck"]) => !!r.text && !r.lost && !r.from && (d.lostN ?? 0) < 2;
+ *  searches for it, they're the whole site's (till one does play: `len`). Theirs to sing: its next KTV
+ *  version, `singTries` videos in all. */
+const mend = (r: SongReq, d: RoomState["deck"]) => !!r.text && (d.lostN ?? 0) < 2 && (r.sing ? (r.tries ?? 0) < DECK.singTries - 1 : !r.lost && !r.from);
+/** What `r` is while another video is looked for in the place of `yt`. */
+const mended = (r: SongReq, yt: string): SongReq => ({ ...r, find: true, lost: yt, ...(r.sing ? { tries: (r.tries ?? 0) + 1 } : {}) });
 
 /** `r` is up next: its style (or the host's song) on the deck off the air, the picks waiting for it. */
 function putUp(s: RoomState, r: SongReq, api: Api) {
@@ -1960,11 +1964,25 @@ export const dj: GameDef<RoomState> = {
         const there = g.out === true;
         if (!fromSpeaker(s, sid, api)) return false;
         const no = d.up?.id === g.id ? d.up : d.song?.id === g.id ? d.heard.at(-1) : null;
-        if (no?.lost && no.yt && no.id === g.id) d.lostN = (d.lostN ?? 0) + 1;
+        // (a song to sing counts once, when it has no more to try: a KTV version refused says little of the screen)
+        if (no?.lost && no.yt && no.id === g.id && !(no.sing && mend(no, d))) d.lostN = (d.lostN ?? 0) + 1;
+        // the DJ's own choosing (歌单空了自动续歌, its list, the one that opens the night): nobody asked for this one, so
+        // another of its songs takes its place, no search spent on it and no trip to YouTube
+        const own = !!no?.auto && !no.first && (!d.drop || !!d.drop.quiet);
+        if (own && d.up?.id === g.id) {
+          d.up = null;
+          if (d.drop) {
+            d.drop = null;
+            api.clear("drop");
+          }
+          nextReq(s, api);
+          if (d.up && !d.song && !d.paused && s.juke) autoDrop(s, api, "req", DECK.ctlBeats);
+          return true;
+        }
         if (d.up && d.up.id === g.id && d.up.yt) {
           const { yt: _yt, ytT: _ytT, ...rest } = d.up;
           if (mend(d.up, d) && (!d.drop || d.drop.quiet)) {
-            d.up = { ...rest, find: true, lost: d.up.yt };
+            d.up = mended(rest, d.up.yt);
             // (one player, one video: with a song on, the next is first tried between the two, its quiet
             // switch on the way already. That waits for the other video, the DJ playing on)
             if (d.drop) {
@@ -1977,12 +1995,13 @@ export const dj: GameDef<RoomState> = {
         }
         if (!d.song?.yt || d.song.id !== g.id) return false;
         const on = d.heard.at(-1);
-        if (on?.id === d.song.id && on.yt && !on.out && !d.paused && !d.drop && (there || mend(on, d))) {
+        if (own && on?.id === d.song.id) d.heard = d.heard.slice(0, -1);
+        else if (on?.id === d.song.id && on.yt && !on.out && !d.paused && !d.drop && (there || mend(on, d))) {
           const { yt, ytT: _t, ...rest } = on;
           // (nobody heard it: it goes back up next, and what was up next waits right after it)
           d.heard = d.heard.slice(0, -1);
           if (d.up) d.reqs.unshift({ ...d.up, back: true });
-          putUp(s, mend(on, d) ? { ...rest, find: true, lost: yt } : { ...on, out: true }, api);
+          putUp(s, mend(on, d) ? mended(rest, yt) : { ...on, out: true }, api);
         }
         // (one that never played: not straight on, or a TV YouTube plays nothing on would go through the whole list)
         songOver(s, api, false, true);

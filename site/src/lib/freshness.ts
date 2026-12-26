@@ -43,6 +43,23 @@ const filesOf = (page: string) => page.match(/\/assets\/[\w.-]+\.(?:js|css)/g) ?
 /** The page is of the version that is live now. */
 const newest = (files: string[]) => Array.from(document.scripts).some((s) => files.some((f) => s.src.endsWith(f)));
 
+/** The site's files this page was told to fetch, in that order, and the one that the error names. */
+const wantedHere = () => Array.from(document.querySelectorAll<HTMLLinkElement>("link[href*='/assets/']"), (l) => l.href);
+const namedIn = (error: unknown) => /\/assets\/[\w.-]+/.exec(error instanceof Error ? error.message : "")?.[0];
+
+/**
+ * Loads the page again, with the files it missed fetched by themselves first: Safari goes on saying that a file didn't come,
+ * once it hasn't, over one reload after another and without asking for it (a stylesheet and a module wanted with no signal,
+ * its engine on 2026-12-26: the page came up at the fourth). Fetched whole once, it is there for the page as well.
+ */
+export async function reload(error?: unknown) {
+  const named = namedIn(error);
+  const files = new Set([...(named ? [new URL(named, location.href).href] : []), ...wantedHere()]);
+  // (the ones this phone has come from its own store: only what was missed goes over the line)
+  await Promise.race([Promise.allSettled([...files].map((f) => fetch(f).then((r) => r.blob()))), new Promise((r) => setTimeout(r, 4000))]);
+  location.reload();
+}
+
 /**
  * Loads the site afresh once that helps: there is a connection, and the version that is live is there with its files
  * (or, when this page is of that version, the file that was missing). `tell` hears whether it's the connection that
@@ -55,8 +72,8 @@ export async function loadAfresh(error?: unknown, tell: (offline: boolean) => bo
     return false;
   }
   // (Safari doesn't say which file it was: one of the last it was told to fetch)
-  const named = /\/assets\/[\w.-]+/.exec(error instanceof Error ? error.message : "");
-  const late = named ? [named[0]] : Array.from(document.querySelectorAll<HTMLLinkElement>("link[href*='/assets/']"), (l) => l.href).slice(-9);
+  const named = namedIn(error);
+  const late = named ? [named] : wantedHere().slice(-9);
   let before: number[];
   try {
     before = lately();
@@ -85,7 +102,7 @@ export async function loadAfresh(error?: unknown, tell: (offline: boolean) => bo
     if (sure < 1 + 2 * before.length) continue;
     sessionStorage.setItem(KEY, JSON.stringify([...before, Date.now()]));
     leaving = true;
-    location.reload();
+    await reload(error);
     return true;
   }
   return false;

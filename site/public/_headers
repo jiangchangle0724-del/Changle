@@ -34,6 +34,8 @@
   Cache-Control: public, max-age=86400
 /split/*
   X-Robots-Tag: noindex
+/split/guide
+  ! X-Robots-Tag
 /t/*
   Cache-Control: no-cache
   X-Robots-Tag: noindex

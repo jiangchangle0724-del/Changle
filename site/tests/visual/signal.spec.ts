@@ -42,6 +42,31 @@ test('no signal: the game says so, home still works, and it opens once there is 
   expect(await same(page), 'the page was loaded afresh').toBe(false);
 });
 
+// Safari goes on saying that a file didn't come, over one reload after another, until somebody has fetched it whole. (Its engine
+// isn't on this check: there a game took four loads and twelve seconds to open, and takes one load and one second so)
+test('what was missed is fetched by itself before the page loads again', async ({ page, context }) => {
+  const file = (url: string) => /\/assets\/([\w.-]+)$/.exec(url)?.[1];
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  const missed = new Set<string>();
+  page.on('requestfailed', r => void (file(r.url()) && missed.add(file(r.url())!)));
+  await context.setOffline(true);
+  await page.locator('.pick-start').click();
+  await expect(page.locator('.broken')).toContainText(/没连上|No connection/);
+  const wanted = [...missed];
+  expect(wanted.length).toBeGreaterThan(0);
+  const asked: string[] = [];
+  page.on('request', r => {
+    if (r.isNavigationRequest()) asked.push('the page');
+    else if (r.method() === 'GET' && r.resourceType() === 'fetch') asked.push(file(r.url()) ?? '');
+  });
+  await context.setOffline(false);
+  await expect(page.locator('.game-body')).toBeVisible({ timeout: 15_000 });
+  const before = asked.slice(0, asked.indexOf('the page'));
+  expect(wanted.filter(f => !before.includes(f))).toEqual([]);
+  expect(asked.filter(x => x === 'the page')).toHaveLength(1);
+});
+
 test('a sheet whose file does not come is a sheet that says so, and closes', async ({ page }) => {
   await without(page, /\/assets\/PlayersSheet-/);
   await page.goto('/');
