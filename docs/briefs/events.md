@@ -342,7 +342,7 @@
   - 喜剧、演唱会的结束时间填晚一天的（「19:30 到第二天 20:45」）改回当晚。
 - 2026-12-25 晚（安防对话）：投稿每天的上限（一个网络十条、全部一百条）改在存进 D1 的那一句里数，同一刻一起投的也只收十条；以前数在 KV 里，每投一条要写两次，KV 一天的写入次数不多，早上发布也要用。加了 `0020_submissions_day.sql`（一个索引）。
 - 2026-12-26 早上 核对第三次抓取：145 步，06:26 发布，1,096 个活动、60 个来源（只少了还停着的陈氏演艺中心和 West End BIA）。25 日改的都生效了：素里写明「Surrey Civic Plaza」或哪个社区，没有网页再回答 304，时代坊和两家图书馆由 GitHub 接力读到，匹特草原图书馆上了地图，The Laugh Gallery 当晚 20:45 结束。顺手改了新看到的：
-  - 会议中心的纹身艺术节列了两遍（会议中心写「East Building」，Showpass 写「999 Canada Place」）：门牌和街名相同就算同一个地点（`doorOf`，`src/towns.ts`），会议中心自己的厅写成「Vancouver Convention Centre · East Building」。
+  - 会议中心的纹身艺术节列了两遍（会议中心写「East Building」，Showpass 写「999 Canada Place」）：门牌和街名相同就算同一个地点（`doorOf`，`src/towns.ts`），会议中心自己的厅写成「Vancouver Convention Centre · East Building」。光门牌相同不够，名字里还要有两个自己的字眼（「跨年」「派对」不算）：码头 760 Pacific Blvd 边上两条船和会议厅的三场跨年派对各是各的（第一版把 Harbour 的 NAZAARA 并进了船上的派对，十几分钟后改正；两条都叫 Queen 的船早先也被并错过）。
   - 兰里河人队在 Showpass 只写「vs. Chilliwack Chiefs」：补上主队名，中文名「冰球赛：Langley Rivermen 对阵 Chilliwack Chiefs」。
   - 地点名里不再带着整串地址（「…, Douglas College, 700 Royal Ave., New Westminster」），只有门牌的地点不再写两遍（「1240 Thurlow St」「1240 Thurlow Street」）（`placeShown`，`src/quality.ts`）。
   - 素里剧院的演出写「Surrey Civic Theatres」，不再只写「Surrey」。

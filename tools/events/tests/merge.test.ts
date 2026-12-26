@@ -120,6 +120,21 @@ describe("more listings of one event (2 December 2026)", () => {
     expect(mergeDuplicates([hall, { ...sold, venue: "1055 Canada Place", address: "1055 Canada Pl" }]).merges).toEqual([]);
   });
 
+  it("a pier's parties of one night stay apart: two boats and a hall share its number and the night's words (31 December 2026)", () => {
+    const nye = (id: string, title: string, hour: string, venue: string, address: string, category: PublicEvent["category"] = "nightlife"): PublicEvent => ({ ...base, id, title, start: `2026-12-31T${hour}:00-07:00`, end: null, venue, address, area: "vancouver", category, sourceName: id.split(":")[0] });
+    const three = [
+      nye("eventbrite:1", "New Year's Eve Dinner & Dance Boat Party Vancouver", "20:30", "M.V. Queen of Diamonds", "750 Pacific Boulevard", "festivals"),
+      nye("showpass:1572107", "Vancouver New Year's Eve Boat Party Cruise 2027: On the Water", "20:30", "Burrard Queen", "760 Pacific Blvd"),
+      nye("harbour:215612", "NAZAARA NEW YEAR'S EVE 2027", "21:00", "Harbour Event & Convention Centre", "760 Pacific Blvd"),
+    ];
+    expect(mergeDuplicates(three).merges).toEqual([]);
+    // nor two parties of one night in one hall, by two sellers
+    expect(mergeDuplicates([three[2], nye("ticketmaster:r", "New Year's Eve with Andrew Rayel", "21:00", "Harbour Event Centre", "760 Pacific Blvd")]).merges).toEqual([]);
+    // the same party by two sellers is one
+    expect(mergeDuplicates([three[2], nye("eventbrite:n", "Nazaara: New Year's Eve", "21:00", "Harbour Event Centre", "760 Pacific Blvd")]).events).toHaveLength(1);
+    expect(mergeDuplicates([nye("fox:1", "New Year's Eve", "21:00", "Fox Cabaret", "2321 Main St"), nye("eventbrite:f", "New Year's Eve at the Fox Cabaret", "21:00", "The Fox Cabaret", "2321 Main Street")]).events).toHaveLength(1);
+  });
+
   it("reads a street and its number the ways sellers write them", () => {
     for (const same of ["254 E Hastings St", "254 E. Hastings Street", "254 East Hastings Street, Vancouver, BC"]) expect(doorOf(same)).toBe("254 e hastings");
     expect(doorOf("200-116 W Hastings St")).toBe("116 w hastings");

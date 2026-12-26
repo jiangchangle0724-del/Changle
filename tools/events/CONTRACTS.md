@@ -301,7 +301,9 @@ to go to: its page says the exact place is on the organiser's. A city's calendar
 One event listed by several sources (A4's first step, `src/merge.ts`) is published once: listings
 from different sources on the same day, starting within 90 minutes, in the same area, at places
 that share a word few places have (or, with none, most of the shorter name: "LEC" is the Langley
-Events Centre; or, since 26 December 2026, a street and its number: `doorOf`, `src/towns.ts`), with most of the shorter name's words in the other's; or, with no place to compare,
+Events Centre; or, since 26 December 2026, a street and its number: `doorOf`, `src/towns.ts`, and then two shared
+words of their own, since a pier's boats and halls share one), with most of the shorter name's words in the other's (and not only the night's: two "New Year's Eve" parties at one
+place are two, unless one's name is all in the other's); or, with no place to compare,
 at the same time with nearly the same name. Only those pairs are compared, the place first ("blocking",
 as record linkage does it): 1.7 ms of CPU for 800 events, where `similarity()` on every pair would
 take the step's 10 ms. The one kept is Steve's (submitted), then the organizer's own, then
