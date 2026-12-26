@@ -101,6 +101,7 @@ def seat_table(browser, names, lang="zh", loud=False):
     # (the bar's 入座, a table of your own; the phone's own name goes with it, so it's there before the sheet looks for one)
     host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
     host.locator(".dock-join").click()
+    host.locator(".way.is-own").click()
     host.wait_for_timeout(400)
     host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)

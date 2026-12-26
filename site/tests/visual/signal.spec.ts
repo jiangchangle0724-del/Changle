@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, onePhone, play, test } from './fixtures';
 
 /* The site was updated while its page was open, a file is late, there is no signal (src/lib/freshness.ts). */
 
@@ -17,7 +17,7 @@ const same = (page: Page) => page.evaluate(() => !!(window as { same?: boolean }
 test('a game whose file is late opens by itself', async ({ page }) => {
   await page.goto('/');
   const back = await without(page, /\/assets\/TruthDare-/);
-  await page.locator('.pick-start').click();
+  await play(page);
   await expect(page.locator('.broken')).toContainText(/网站刚更新|The site was just updated/);
   back();
   await expect(page.locator('.game-body')).toBeVisible({ timeout: 15_000 });
@@ -27,13 +27,14 @@ test('a game whose file is late opens by itself', async ({ page }) => {
 test('no signal: the game says so, home still works, and it opens once there is one', async ({ page, context }) => {
   await page.goto('/');
   // (what the home page fetches ahead of a tap)
+  await onePhone(page);
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
-  await page.locator('.pick-start').click();
+  await page.locator('.start-go').click();
   await expect(page.locator('.broken')).toContainText(/没连上|No connection/);
   await page.getByRole('button', { name: /回大厅|^Home$/ }).click();
-  await expect(page.locator('.pick-start')).toBeVisible();
-  await page.locator('.pick-start').click();
+  await expect(page.locator('.pick-name')).toBeVisible();
+  await play(page);
   await expect(page.locator('.broken')).toContainText(/没连上|No connection/);
   await stay(page);
   await context.setOffline(false);
@@ -45,19 +46,32 @@ test('a sheet whose file does not come is a sheet that says so, and closes', asy
   await without(page, /\/assets\/PlayersSheet-/);
   await page.goto('/');
   await stay(page);
+  await onePhone(page);
   await page.locator('.crew-who').click();
+  await expect(page.locator('.sheet .broken')).toBeVisible();
+  // (the names' own, over 开局, which is still there)
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sheet')).toHaveCount(1);
+  await expect(page.locator('.start-go')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  expect(await same(page)).toBe(true);
+});
+
+test('开局 whose file does not come says so too, and closes', async ({ page }) => {
+  await without(page, /\/assets\/StartSheet-/);
+  await page.goto('/');
+  await page.locator('.dock-join').click();
   await expect(page.locator('.sheet .broken')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.sheet')).toHaveCount(0);
-  await expect(page.locator('.pick-start')).toBeVisible();
-  expect(await same(page)).toBe(true);
 });
 
 test('a new version waits for the end of the game', async ({ page }) => {
   // (what Vite says when a poster's painter or a sound is gone, and the page that is live by then)
   const missed = () => page.evaluate(() => void window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: new TypeError('Failed to fetch dynamically imported module: /assets/gone-1.js') })));
   await page.goto('/');
-  await page.locator('.pick-start').click();
+  await play(page);
   await expect(page.locator('.game-body')).toBeVisible();
   await stay(page);
   await page.route(url => url.pathname === '/', route => (route.request().isNavigationRequest() ? route.fallback() : route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-newer.js"></script>' })));

@@ -32,13 +32,13 @@ export default async (h) => {
   /** something that has come to rest, with nothing over it: a slow Mac's sheet is still on its way after a second */
   const atRest = (css) => h.until(`(() => { const e = document.querySelector(${JSON.stringify(css)}), r = e?.getBoundingClientRect(); if (!r?.width) return false; const was = window.restedAt; window.restedAt = r.top; return was === r.top && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`, 12000);
 
-  // ---- Safari itself, nothing wrong: names written, the keyboard gone, and it scrolls as pages do
+  // ---- Safari itself, nothing wrong: a friend's code half typed in 开局, the keyboard gone, and it scrolls as pages do
   await h.open("/", { players: 4 });
   await h.seen(".dock", 30000);
   await h.calm();
   const rests = (await h.js(FOOT)).foot;
-  await press(`/改名单|写上名字/`);
-  h.check(await atRest(".sheet input"), "the names are up");
+  await h.tap(".dock-join");
+  h.check(await atRest(".sheet input"), "开局 is up");
   await h.tap(".sheet input");
   await h.type(".sheet input", "hua");
   await h.wait(900);
@@ -82,7 +82,10 @@ export default async (h) => {
   await h.seen(".sheet", 9000);
   await h.wait(1200);
   await h.shot("app-5-card");
-  await press(`/一部手机|开始/`, ".sheet");
+  await h.tap(".sheet .way.is-one");
+  h.check(await atRest(".start-go"), "everybody round this phone");
+  await h.shot("app-5-start");
+  await h.tap(".start-go");
   h.check(await h.seen(".ui-hall", 20000), "the game is up");
   await h.wait(2500);
   await h.shot("app-6-game");
@@ -100,11 +103,11 @@ export default async (h) => {
   const again = await h.js("pinnedWorst");
   h.check(again.bar < 0.6 && !again.window && again.moved > 100, `and pulled there, it stays (${said(again)})`);
 
-  // ---- names, with the keyboard up: the sheet stands on it, and goes with it
+  // ---- 开局 again, with the keyboard up: the sheet stands on it, and goes with it
   await h.js(`(scrollTo(0, 240), 1)`);
   await h.wait(600);
-  await press(`/改名单|写上名字/`);
-  h.check(await atRest(".sheet input"), "the names are up again");
+  await h.tap(".dock-join");
+  h.check(await atRest(".sheet input"), "开局 is up again");
   await h.tap(".sheet input");
   await h.wait(1800);
   await h.type(".sheet input", "ming");

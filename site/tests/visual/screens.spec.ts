@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, NOW, players } from './fixtures';
+import { test, expect, NOW, onePhone, players } from './fixtures';
 import { axeKnown } from './axe-known';
 import { restyled } from './restyled';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'start' | 'start-one' | 'start-tv' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
 /**
  * What a game draws at random on its opening screen, by the game's address. Math.random is seeded here, but
  * when the loading shape's file lands while the game's first render is under way, React starts that render
@@ -24,7 +24,9 @@ const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
     { name: `home-desktop-${lang}`, path: '/', ready: '.board', lang, desktop: true },
-    { name: `home-empty-${lang}`, path: '/', ready: '.tonight', lang, empty: true },
+    { name: `home-empty-${lang}`, path: '/', ready: '.pick-go', lang, empty: true },
+    // 开局: the two ways to play
+    { name: `start-${lang}`, path: '/', ready: '.way', lang, action: 'start' as const },
     { name: `tools-${lang}`, path: '/tools', ready: '#tool-eat .ui-tile', lang },
     { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
     { name: `price-${lang}`, path: '/tools/price', ready: '.shop-main', lang },
@@ -51,7 +53,10 @@ const screens: TableScreen[] = [
   { name: 'currency-till', path: '/tools/currency', ready: '.till-total', action: 'currency-till' },
   { name: 'wishlist', path: '/wish', ready: '.wish-row:not(.is-blank)' },
   { name: 'wishlist-star-en', path: '/wish/3', ready: '.slip-flat .slip-text', lang: 'en' },
-  { name: 'players', path: '/', ready: '.sheet', action: 'players' },
+  { name: 'players', path: '/', ready: '.who-field', action: 'players' },
+  // … what to play and how many round one phone, and whether there is a TV
+  { name: 'start-one', path: '/', ready: '.start-go', action: 'start-one' },
+  { name: 'start-tv', path: '/', ready: '.start-rows', action: 'start-tv' },
   { name: 'settings', path: '/settings', ready: '.sheet' },
   { name: 'signin-code', path: '/login', ready: '.otp-input', action: 'code' },
   ...[
@@ -117,7 +122,13 @@ for (const screen of screens) {
       localStorage.setItem('changle.price.book', JSON.stringify({ of: null, items: book }));
     }, screen.empty ? [] : BOOK);
     await page.goto(screen.path, { waitUntil: 'networkidle' });
+    if (screen.action === 'start') await page.locator('.dock-join').click();
+    if (screen.action === 'start-one' || screen.action === 'players') await onePhone(page);
     if (screen.action === 'players') await page.locator('.crew-who').click();
+    if (screen.action === 'start-tv') {
+      await page.locator('.dock-join').click();
+      await page.locator('.way.is-own').click();
+    }
     if (screen.action === 'code') {
       await page.locator('#si-email').fill('reader@example.test');
       await page.locator('.signin button[type=submit]').click();

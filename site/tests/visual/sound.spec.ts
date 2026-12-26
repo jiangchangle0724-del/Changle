@@ -23,7 +23,9 @@ async function listen(page: Page) {
     };
   });
   await page.goto("/");
-  // (one more at the table: a button that answers with a sound; the first tap also lets the page be heard at all)
+  // (one more of us, in 开局: a button that answers with a sound; the first tap also lets the page be heard at all)
+  await page.locator(".dock-join").tap();
+  await page.locator(".way.is-one").tap();
   const more = page.locator(".crew-step").last();
   await more.tap();
   await page.waitForTimeout(700);
@@ -54,7 +56,7 @@ test.describe("an iPhone", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect.poll(stops).toBe(before + 2);
     // and a game starts with it fresh
-    await page.locator(".pick-start").tap();
+    await page.locator(".start-go").tap();
     await expect(page.locator(".game-body")).toBeVisible();
     await expect.poll(stops).toBe(before + 3);
   });
@@ -87,7 +89,8 @@ test.describe("an iPhone, a game just opened", () => {
       };
     });
     await page.goto("/g/name-that-tune");
-    await page.getByRole("button", { name: /马上开始|Start now/ }).tap();
+    await page.locator(".way.is-one").tap();
+    await page.locator(".start-go").tap();
     await expect(page.locator(".game-body")).toBeVisible();
     await page.waitForTimeout(2600);
     await expect(page.locator(".sound-nudge")).toHaveCount(0);
