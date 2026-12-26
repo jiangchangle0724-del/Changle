@@ -37,6 +37,8 @@ export interface PastedGood {
   allergens: string;
   /** 售罄: said to be sold out */
   out: boolean;
+  /** its picture in the file it was read from, by number from 1 (src/engine/table-pictures.ts) */
+  picture?: number;
 }
 export interface Pasted {
   goods: PastedGood[];
@@ -629,6 +631,8 @@ const aSize = (text: string): boolean => SIZE.test(text) || PHRASE_ALL.test(text
 const PEOPLE = /^(?:姓名|电话|電話|手机号?|手機|客[户戶](?:名[称稱]?|姓名)?|[顾顧]客|[买買]家|收[货貨]人|下[单單]人|昵称|微信[号號名]?|地址|(?:customer|buyer|full|first|last)(?: name)?|phone(?: number)?|email|address|order (?:no\.?|number|id|#|date))$/i;
 /** What a list calls itself that says nothing: no name for a group buy. */
 const NO_TITLE = /^(?:[商产產][品]?(?:清单|目录|列表)|[价價]目表|[价價]格表|[报報][价價][单單表]|菜[单單牌]|清[单單]|price ?list|menu|product(?: list)?s?|catalog(?:ue)?|inventory)$/i;
+/** A picture in the file: which (table-pictures.ts). */
+const PICTURE = /〔(\d{1,3})〕/g;
 /** A sheet's own name, as table-file.ts puts it over its rows. */
 const SHEET = /^== (.{1,31}) ==$/;
 
@@ -739,7 +743,9 @@ function unfolded(rows: string[][]): string[][] {
 function readTable(lines: readonly string[]): Pasted | null {
   const given = lines.map((line) => line.split("\t").map((cell) => plain(cell))).filter((row) => row.some(Boolean));
   if (given.length < 2 || given.filter((row) => row.filter(Boolean).length > 1).length < given.length * 0.5) return null;
-  const rows = unfolded(oneHeading(given));
+  const marked = unfolded(oneHeading(given));
+  const pictures = marked.map((row) => Number(row.map((cell) => /〔(\d{1,3})〕/.exec(cell)?.[1]).find(Boolean) ?? 0));
+  const rows = marked.map((row) => row.map((cell) => cell.replace(PICTURE, "").trim()));
   const heading = rows.map((row, at) => byHeads(row, rows.slice(at + 1)));
   // (who ordered what: their names are nobody's goods)
   if (rows.slice(0, 15).some((row) => row.filter(Boolean).length > 1 && !row.some((cell) => /\d/.test(cell)) && row.some((cell) => PEOPLE.test(cell)))) return { goods: [], title: "", left: given.map((row) => row.filter(Boolean).join(" ")) };
@@ -795,7 +801,7 @@ function readTable(lines: readonly string[]): Pasted | null {
       continue;
     }
     above = name;
-    goods.push(...got.goods.map((good) => ({ ...good, name: cut(shown(name), NAME_MAX), section: cut(section, SECTION_MAX) })));
+    goods.push(...got.goods.map((good) => ({ ...good, name: cut(shown(name), NAME_MAX), section: cut(section, SECTION_MAX), ...(pictures[n] > 0 && { picture: pictures[n] }) })));
   }
   if (!goods.length) return null;
   // (none of anything: nobody keeps count there)
@@ -815,12 +821,13 @@ function readTable(lines: readonly string[]): Pasted | null {
  * something ("SKU", "Image Src", "Tax"…). For table-file.ts, before the rows become text.
  */
 export function bareRows(rows: readonly string[][]): string[][] {
-  const words = rows.map((row) => row.map((cell) => plain(cell.replace(/\s+/g, " "))));
+  const words = rows.map((row) => row.map((cell) => plain(cell.replace(PICTURE, "").replace(/\s+/g, " "))));
   const found = words.slice(0, 15).map((row, at) => byHeads(row, words.slice(at + 1)));
   const from = found.findIndex(Boolean);
   const heads = found[from];
   if (!heads) return rows.map((row) => row.slice());
-  const none = new Set(heads.of("none"));
+  // (…but a column of pictures)
+  const none = new Set(heads.of("none").filter((at) => !rows.some((row) => /〔\d+〕/.test(row[at] ?? ""))));
   // (Shopify writes 0 for what it isn't counting)
   const counted = heads.heads.findIndex((head) => /inventory tracker/i.test(head));
   const stock = new Set(counted < 0 ? [] : heads.of("stock"));
@@ -1532,7 +1539,7 @@ export function readList(text: string): Pasted {
   // (as much as fits, and no row cut in two)
   const table = text.includes("\t") ? readTable(text.slice(0, text.length > TABLE_MAX ? text.lastIndexOf("\n", TABLE_MAX) : undefined).split(/\r?\n/)) : null;
   if (table) return table;
-  let lines = text.slice(0, PASTE_MAX).split(/\r?\n|\u2028|\u2029/);
+  let lines = unmarked(text).slice(0, PASTE_MAX).split(/\r?\n|\u2028|\u2029/);
   // copied with an empty line after every line: they say nothing
   const full = lines.filter((line) => line.trim()).length;
   const alone = lines.filter((line, at) => line.trim() && !lines[at + 1]?.trim()).length;
@@ -1552,9 +1559,12 @@ export function readList(text: string): Pasted {
   return !read.goods.length || (more > 1 && more * 4 >= full) ? bare : read;
 }
 
+/** A file's text without the marks of its pictures. */
+export const unmarked = (text: string): string => text.replace(PICTURE, "");
+
 /** What a list calls the shop it's from ("【阿婆私房菜】本周六自提"), or itself; "" for neither. */
 export function listName(text: string): string {
-  for (const raw of text.slice(0, PASTE_MAX).split(/\r?\n/).slice(0, 4)) {
+  for (const raw of unmarked(text).slice(0, PASTE_MAX).split(/\r?\n/).slice(0, 4)) {
     const line = plain(raw);
     const m = /【([^】]{2,16})】|「([^」]{2,16})」/.exec(line);
     const said = m && trimmed(unTagged(`【${m[1] ?? m[2]}】`));

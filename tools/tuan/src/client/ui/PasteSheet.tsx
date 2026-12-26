@@ -3,14 +3,14 @@
 // once (one each, in the order of the list; two change places with a tap on each), and they go into what's being written
 // (Editor.tsx), to be saved there with the rest. One the shop has already changes its price and nothing else. The text is
 // read on this phone and sent nowhere. So is a price list that's a file (T190, table-text.ts): it becomes the text its
-// rows would be, and goes on from there.
-import { useRef, useState } from "preact/hooks";
-import { asItem, listName, readList, type Pasted, type PastedGood } from "../../engine/paste";
+// rows would be, and goes on from there; the pictures in it go to their goods (T191), sent as the ones picked here are.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { asItem, listName, readList, unmarked, type Pasted, type PastedGood } from "../../engine/paste";
 import { ITEMS_MAX, VARIANT_MAX } from "../../engine/offer";
 import { termsOf, type Terms, type TermsDelivery, type TermsPoint } from "../../engine/terms";
 import { areas } from "../../engine/areas";
 import { fullName, UNITS, type ShopKind, type Unit } from "../../engine/types";
-import { dropList, keptList, sawList, TABLE_FILES } from "../list";
+import { dropList, keptList, keptPictures, sawList, TABLE_FILES } from "../list";
 import { cents, centsText } from "../cents";
 import { getLang, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
@@ -21,7 +21,7 @@ import { tick as felt } from "./haptic";
 import { IconNote } from "./icons-my";
 import { PicCell, picked, PicMove } from "./PhotoCells";
 import { LitLine } from "./PhotoLight";
-import { glance, photoProblem, sendGood } from "./photos-my";
+import { glance, photoProblem, sendGood, sideOf } from "./photos-my";
 
 /** One the shop has, as far as telling whether it's the same good, and what it costs there. */
 interface Had {
@@ -131,8 +131,9 @@ interface Looked {
   /** a table's columns that weren't taken */
   unused: string[];
 }
-function lookedOver(list: Pasted, text: string, { shop, kind, had, wants }: Into): Looked {
+function lookedOver(list: Pasted, whole: string, { shop, kind, had, wants }: Into): Looked {
   const at = Date.now();
+  const text = unmarked(whole);
   // (its name on a line of its own, or in the brackets a list in a group chat starts with: "【周末小厨房】周六自取")
   const own = list.title || listName(text);
   const title = own.startsWith(shop) ? own.slice(shop.length).trim() : own;
@@ -160,6 +161,11 @@ function first({ slug, ...into }: Into & { slug: string }): typeof kept {
 
 /** What was being looked over, for a sheet closed by a slip: there again when it's opened again, until it's added. */
 let kept: ({ slug: string; text: string; looking: boolean } & Looked) | null = null;
+/** The pictures in the last file chosen (T191), which the text says the places of; and where each is on the server, once it's been sent. */
+let pictures: readonly Blob[] = [];
+const went = new WeakMap<Blob, string>();
+/** Shorter than this, a photo is blurry across a phone. */
+const SHORT = 400;
 
 export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose }: {
   slug: string;
@@ -176,7 +182,8 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
   onClose: () => void;
 }) {
   // (the one pasted before there was a shop, on the 开店 page, is what it opens with: list.ts)
-  const was = kept?.slug === slug ? kept : first({ slug, shop, kind, had, wants });
+  const own = kept?.slug === slug;
+  const was = own ? kept : first({ slug, shop, kind, had, wants });
   const [text, setText] = useState(was?.text ?? "");
   const [rows, setRowsNow] = useState<Row[]>(was?.rows ?? []);
   const [also, setAlso] = useState<Also[]>(was?.also ?? []);
@@ -224,7 +231,27 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
     setSaid(null);
     keep({ text: from, ...next, looking: true });
     felt();
+    void sendTheirs();
   }
+  /** The pictures the file has of them (T191), sent as the ones picked here are. */
+  async function sendTheirs() {
+    const theirs = now.current.flatMap((row, at) => {
+      const file = pictures[(row.options.find((one) => one.read.picture)?.read.picture ?? 0) - 1];
+      return file && row.on && !row.photo ? [{ at, file }] : [];
+    });
+    if (!theirs.length) return;
+    await send(theirs);
+    const n = (await Promise.all(theirs.map(({ file }) => sideOf(file)))).filter((side) => side < SHORT).length;
+    if (n) setSaid((one) => one ?? t("psSmall", { n }));
+  }
+  // (a file tried on the 开店 page: its pictures have waited on this phone, as its list has)
+  useEffect(() => {
+    if (!own && was?.rows.some((row) => row.options.some((one) => one.read.picture)))
+      void keptPictures().then((list) => {
+        pictures = list;
+        void sendTheirs();
+      });
+  }, []);
   function write(next: string) {
     setText(next);
     setUnread("");
@@ -238,6 +265,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
     const got = await import("./table-text").then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
     setReading(false);
     if ("wrong" in got) return setUnread(got.wrong);
+    pictures = got.pictures;
     write(got.text);
     look(got.text);
   }
@@ -265,22 +293,27 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
     setSaid(null);
     setMoving(null);
     const free = only === undefined ? now.current.flatMap((row, at) => (row.on && !row.photo && !row.coming ? [at] : [])) : [only];
-    const taken = files.slice(0, free.length);
-    setSending({ n: 1, of: taken.length });
+    await send(files.slice(0, free.length).map((file, n) => ({ at: free[n], file })));
+    if (files.length > free.length) setSaid((one) => one ?? t("psTooMany", { n: files.length - free.length }));
+  }
+  /** Each to its good, one after another. */
+  async function send(shots: readonly { at: number; file: Blob }[]) {
+    setSending({ n: 1, of: shots.length });
     // (what's picked shows at once, small)
-    await Promise.all(taken.map(async (file, n) => set(free[n], { coming: (await glance(file)) ?? "" })));
-    for (const [n, file] of taken.entries()) {
-      setSending({ n: n + 1, of: taken.length });
+    await Promise.all(shots.map(async ({ at, file }) => set(at, { coming: (await glance(file)) ?? "" })));
+    for (const [n, { at, file }] of shots.entries()) {
+      setSending({ n: n + 1, of: shots.length });
       try {
-        set(free[n], { photo: await sendGood(slug, file), coming: null });
+        const photo = went.get(file) ?? (await sendGood(slug, file));
+        went.set(file, photo);
+        set(at, { photo, coming: null });
       } catch (e) {
-        for (const one of free.slice(n, taken.length)) set(one, { coming: null });
+        for (const one of shots.slice(n)) set(one.at, { coming: null });
         setSaid(photoProblem(e));
         break;
       }
     }
     setSending(null);
-    if (files.length > taken.length) setSaid((one) => one ?? t("psTooMany", { n: files.length - taken.length }));
   }
   /** The two rows' photos change places. */
   function swap(from: number, to: number) {
@@ -317,6 +350,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
       }
     }
     kept = null;
+    pictures = [];
     dropList();
     // (counted as the rows are: a good with three sizes is one)
     const n = going.filter((row) => row.options.some((one) => one.had === null)).length;

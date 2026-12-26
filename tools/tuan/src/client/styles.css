@@ -11216,6 +11216,14 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-weight: 800;
   line-height: 1;
 }
+.try-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
 .try-plus {
   position: absolute;
   inset-inline-end: var(--space-2);

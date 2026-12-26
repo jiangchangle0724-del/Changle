@@ -3,24 +3,19 @@
 // reads those). Nothing is sent anywhere. What's hidden in the sheet stays hidden: a column of what things cost the shop
 // must not turn up as a price. No library: both kinds are a few XML files in a zip, and a browser can open one.
 
+import { every, first, on, opened, said, TableError, unescaped, words, type Office } from "./office";
 import { bareRows } from "./paste";
+import { floating, inCells, Pictures, type Placed } from "./table-pictures";
 
-/** Why a file can't be read: Excel's or Word's from before 2007; one with a password; Apple's Numbers; a PDF; a picture; another kind; too large; nothing in it; a browser too old to open one. */
-export type TableTrouble = "old" | "locked" | "numbers" | "pdf" | "picture" | "kind" | "large" | "empty" | "browser";
-export class TableError extends Error {
-  constructor(readonly why: TableTrouble) {
-    super(why);
-  }
-}
+export { TableError, type TableTrouble } from "./office";
 
-/** The largest file taken, and the most any one part of it may unfold to. */
+/** The largest file taken. */
 export const FILE_MAX = 40_000_000;
-const PART_MAX = 40_000_000;
 const ROWS_MAX = 2_000;
 const CELL_MAX = 400;
 
-/** The rows of a file as text. */
-export async function tableText(file: ArrayBuffer): Promise<string> {
+/** The rows of a file as text, and the pictures in it: 〔3〕 in a row is the third of them. */
+export async function tableOf(file: ArrayBuffer): Promise<{ text: string; pictures: Blob[] }> {
   const bytes = new Uint8Array(file);
   if (bytes.length > FILE_MAX) throw new TableError("large");
   const starts = (...head: number[]) => head.every((byte, at) => bytes[at] === byte);
@@ -28,14 +23,14 @@ export async function tableText(file: ArrayBuffer): Promise<string> {
   if (starts(0xd0, 0xcf, 0x11, 0xe0)) throw new TableError(new TextDecoder("utf-16le").decode(bytes).includes("EncryptedPackage") ? "locked" : "old");
   if (starts(0x25, 0x50, 0x44, 0x46)) throw new TableError("pdf");
   if (starts(0xff, 0xd8, 0xff) || starts(0x89, 0x50, 0x4e, 0x47) || starts(0x47, 0x49, 0x46) || new TextDecoder("latin1").decode(bytes.subarray(4, 12)).startsWith("ftyp") || (starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57)) throw new TableError("picture");
-  const rows = starts(0x50, 0x4b, 3, 4) ? await inZip(bytes) : bareRows(inText(bytes));
+  const { rows, pictures } = starts(0x50, 0x4b, 3, 4) ? await inZip(bytes) : { rows: bareRows(inText(bytes)), pictures: [] };
   const text = rows
     .slice(0, ROWS_MAX)
     .map((row) => row.map(plainly).join("\t").replace(/\t+$/, ""))
     .filter((line) => line.trim())
     .join("\n");
   if (!text) throw new TableError("empty");
-  return text;
+  return { text, pictures };
 }
 /** A cell on one line; a description that's a piece of a web page (Shopify's, Square's) as its words. */
 const plainly = (cell: string): string => {
@@ -104,77 +99,13 @@ function fields(text: string, mark: string): string[][] {
   return rows;
 }
 
-// ---------- a zip ----------
-
-interface Part {
-  method: number;
-  packed: number;
-  size: number;
-  at: number;
+async function inZip(bytes: Uint8Array<ArrayBuffer>): Promise<{ rows: string[][]; pictures: Blob[] }> {
+  const office = opened(bytes);
+  const pictures = new Pictures(office);
+  if (office.has("xl/workbook.xml")) return { rows: await inWorkbook(office, pictures), pictures: pictures.all };
+  if (office.has("word/document.xml")) return { rows: await inDocument(office, pictures), pictures: pictures.all };
+  throw new TableError(office.has("Index/Document.iwa") || office.has("Index.zip") ? "numbers" : "kind");
 }
-
-/** What's in a zip, by name (its list is at its end). */
-function partsOf(bytes: Uint8Array): Map<string, Part> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let end = bytes.length - 22;
-  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new TableError("kind");
-  const parts = new Map<string, Part>();
-  let at = view.getUint32(end + 16, true);
-  for (let n = view.getUint16(end + 10, true); n > 0 && at + 46 <= bytes.length && view.getUint32(at, true) === 0x02014b50; n--) {
-    const [name, extra, note] = [28, 30, 32].map((place) => view.getUint16(at + place, true));
-    parts.set(new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + name)), { method: view.getUint16(at + 10, true), packed: view.getUint32(at + 20, true), size: view.getUint32(at + 24, true), at: view.getUint32(at + 42, true) });
-    at += 46 + name + extra + note;
-  }
-  return parts;
-}
-
-/** One of them, unfolded, as text; "" where there's none by that name. */
-async function open(bytes: Uint8Array, parts: ReadonlyMap<string, Part>, name: string): Promise<string> {
-  const part = parts.get(name);
-  if (!part) return "";
-  if (part.size > PART_MAX) throw new TableError("kind");
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const from = part.at + 30 + view.getUint16(part.at + 26, true) + view.getUint16(part.at + 28, true);
-  const packed = bytes.slice(from, from + part.packed);
-  if (part.method === 0) return new TextDecoder().decode(packed);
-  if (part.method !== 8) throw new TableError("kind");
-  if (typeof DecompressionStream === "undefined") throw new TableError("browser");
-  const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
-  const words = new TextDecoder();
-  let text = "";
-  let size = 0;
-  for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    // (it said it was smaller)
-    if ((size += next.value.length) > PART_MAX) throw new TableError("kind");
-    text += words.decode(next.value, { stream: true });
-  }
-  return text + words.decode();
-}
-
-async function inZip(bytes: Uint8Array): Promise<string[][]> {
-  const parts = partsOf(bytes);
-  if (parts.has("xl/workbook.xml")) return inWorkbook((name) => open(bytes, parts, name));
-  if (parts.has("word/document.xml")) return inDocument(await open(bytes, parts, "word/document.xml"));
-  throw new TableError(parts.has("Index/Document.iwa") || parts.has("Index.zip") ? "numbers" : "kind");
-}
-
-// ---------- its XML ----------
-
-const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const unescaped = (text: string): string => text.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex: string, dec: string, name: string) => (hex || dec ? String.fromCodePoint(Math.min(0x10ffff, parseInt(hex ?? dec, hex ? 16 : 10))) : (NAMED[name] ?? all)));
-/** Every <name …>…</name> in it, or <name …/>: what its tag says, and what's inside. (Some programs write every name with a prefix: <x:row>.) */
-function* every(xml: string, name: string): Generator<{ tag: string; inside: string }> {
-  const find = new RegExp(`<(?:\\w+:)?${name}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, "g");
-  for (let m = find.exec(xml); m; m = find.exec(xml)) yield { tag: m[1] ?? "", inside: m[2] ?? "" };
-}
-const said = (tag: string, name: string): string | null => {
-  const m = new RegExp(`(?:^|\\s)(?:\\w+:)?${name}="([^"]*)"`).exec(tag);
-  return m ? unescaped(m[1]) : null;
-};
-const on = (tag: string, name: string): boolean => /^(?:1|true)$/.test(said(tag, name) ?? "");
-/** The words in it, run after run (how a character is read aloud isn't one of them). */
-const words = (xml: string): string => unescaped([...every(xml.replace(/<(?:\w+:)?rPh[\s\S]*?<\/(?:\w+:)?rPh>/g, ""), "t")].map(({ inside }) => inside).join(""));
 
 // ---------- Excel ----------
 
@@ -212,26 +143,30 @@ const numbered = (value: string, how: Shown | undefined): string => {
   return `${how?.money ? "$" : ""}${Math.round(n * 10_000) / 10_000}${how?.after ?? ""}`;
 };
 
-async function inWorkbook(open: (name: string) => Promise<string>): Promise<string[][]> {
-  const [book, links, shared, styles] = await Promise.all(["xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/sharedStrings.xml", "xl/styles.xml"].map(open));
-  const at = new Map([...every(links, "Relationship")].map(({ tag }) => [said(tag, "Id"), said(tag, "Target") ?? ""]));
+async function inWorkbook(office: Office, pictures: Pictures): Promise<string[][]> {
+  const book = "xl/workbook.xml";
+  const [xml, links, shared, styles, held] = await Promise.all([office.text(book), office.links(book), office.text("xl/sharedStrings.xml"), office.text("xl/styles.xml"), inCells(office)]);
   const strings = [...every(shared, "si")].map(({ inside }) => words(inside));
   const shown = shownBy(styles);
   const sheets: { name: string; rows: string[][] }[] = [];
-  for (const { tag } of every(book, "sheet")) {
+  for (const { tag } of every(xml, "sheet")) {
     if (/hidden/i.test(said(tag, "state") ?? "")) continue;
-    const target = at.get(said(tag, "id")) ?? "";
-    const rows = bareRows(inSheet(await open(target.startsWith("/") ? target.slice(1) : `xl/${target}`), strings, shown));
+    const path = links.get(said(tag, "id") ?? "") ?? "";
+    const sheet = await office.text(path);
+    const over = await floating(office, path, sheet);
+    const rows = bareRows(await inSheet(sheet, strings, shown, over, held, pictures));
     if (rows.length) sheets.push({ name: said(tag, "name") ?? "", rows });
   }
   // (each sheet a part of the list, by the name it was given)
   return sheets.flatMap(({ name, rows }) => (sheets.length > 1 && !/^(?:sheet|工作表|表) ?\d*$/i.test(name) ? [[`== ${name} ==`], ...rows] : rows));
 }
 
-function inSheet(xml: string, strings: readonly string[], shown: readonly Shown[]): string[][] {
+/** One sheet's rows. `over`: the pictures that float over it; `held`: those in the cells of the whole workbook. */
+async function inSheet(xml: string, strings: readonly string[], shown: readonly Shown[], over: readonly Placed[], held: Awaited<ReturnType<typeof inCells>>, pictures: Pictures): Promise<string[][]> {
   const hidden = new Set<number>();
   for (const { tag } of every(xml, "col")) if (on(tag, "hidden")) for (let n = Number(said(tag, "min")); n <= Math.min(500, Number(said(tag, "max"))); n++) hidden.add(n - 1);
   const rows = new Map<number, string[]>();
+  const placed = [...over];
   let last = 0;
   for (const row of every(xml, "row")) {
     const no = Number(said(row.tag, "r") ?? last + 1);
@@ -244,35 +179,54 @@ function inSheet(xml: string, strings: readonly string[], shown: readonly Shown[
       const col = ref ? placeOf(ref).col : next;
       next = col + 1;
       if (col > 200) continue;
+      const path = held.kept[Number(said(tag, "vm") ?? 0) - 1] ?? held.named.get(/DISPIMG\((?:"|&quot;)([^"&]+)/.exec(inside)?.[1] ?? "");
+      if (path) {
+        placed.push({ row: no, col, path });
+        continue;
+      }
       const kind = said(tag, "t") ?? "n";
-      const [{ inside: value = "" } = {}] = every(inside, "v");
+      const value = first(inside, "v").inside;
       cells[col] = kind === "s" ? (strings[Number(value)] ?? "") : kind === "inlineStr" ? words(inside) : kind === "n" ? numbered(value, shown[Number(said(tag, "s") ?? 0)]) : kind === "str" ? unescaped(value) : "";
     }
     rows.set(no, cells);
     if (rows.size >= ROWS_MAX) break;
   }
-  // a cell that goes down over several rows (what kind they all are) is said on each of them
-  for (const { tag } of every(xml, "mergeCell")) {
+  // a cell that goes down over several rows (what kind they all are) is said on each of them; a picture in one, on the first
+  const down = [...every(xml, "mergeCell")].flatMap(({ tag }) => {
     const [from, to] = (said(tag, "ref") ?? "").split(":").map(placeOf);
-    if (!to || from.col !== to.col) continue;
+    return to ? [{ from, to }] : [];
+  });
+  for (const { from, to } of down) {
+    if (from.col !== to.col) continue;
     const value = rows.get(from.row)?.[from.col];
     for (let no = from.row + 1; value && no <= Math.min(to.row, from.row + ROWS_MAX); no++) {
       const row = rows.get(no);
       if (row) row[from.col] = value;
     }
   }
+  for (const { row: no, col, path } of placed) {
+    const whole = down.find(({ from, to }) => no >= from.row && no <= to.row && col >= from.col && col <= to.col);
+    const row = hidden.has(col) ? undefined : rows.get(whole?.from.row ?? no);
+    if (row && col <= 200) row[col] = (row[col] ?? "") + (await pictures.mark(path));
+  }
   return [...rows.values()].map((row) => Array.from(row, (cell) => cell ?? "").filter((_, col) => !hidden.has(col))).filter((row) => row.some((cell) => cell.trim()));
 }
 
 // ---------- Word ----------
 
-/** A document's lines, a table's rows with tabs between their cells. (A table in a cell is read as that cell's words.) */
-function inDocument(xml: string): string[][] {
+/** A document's lines, a table's rows with tabs between their cells, and the pictures in those. (A table in a cell is read as that cell's words.) */
+async function inDocument(office: Office, pictures: Pictures): Promise<string[][]> {
+  const path = "word/document.xml";
+  const [xml, links] = await Promise.all([office.text(path), office.links(path)]);
+  const marks = new Map<string, string>();
+  for (const { inside } of every(xml, "tbl")) for (const { tag } of every(inside, "blip")) marks.set(said(tag, "embed") ?? "", await pictures.mark(links.get(said(tag, "embed") ?? "")));
   const rows: string[][] = [];
   const line = (part: string) => words(part.replace(/<(?:\w+:)?(?:tab|br)\b[^>]*\/>/g, "<w:t> </w:t>"));
+  /** (a picture is somewhere in a run of its own: its mark goes before that cell's words) */
+  const cell = (part: string) => [...every(part, "blip")].map(({ tag }) => marks.get(said(tag, "embed") ?? "") ?? "").join("") + [...every(part, "p")].map((one) => line(one.inside)).filter(Boolean).join(" ");
   const find = /<(?:\w+:)?tr[\s>][\s\S]*?<\/(?:\w+:)?tr>|<(?:\w+:)?p(?:\s[^>]*)?>[\s\S]*?<\/(?:\w+:)?p>/g;
   for (let m = find.exec(xml); m; m = find.exec(xml)) {
-    if (/^<(?:\w+:)?tr/.test(m[0])) rows.push([...every(m[0], "tc")].map(({ inside }) => [...every(inside, "p")].map((one) => line(one.inside)).filter(Boolean).join(" ")));
+    if (/^<(?:\w+:)?tr/.test(m[0])) rows.push([...every(m[0], "tc")].map(({ inside }) => cell(inside)));
     else rows.push([line(m[0])]);
   }
   return rows;

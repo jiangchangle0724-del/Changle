@@ -26,7 +26,7 @@ import openZh from "../media/open-zh.mp4";
 import openZhStill from "../media/open-zh.jpg";
 import postEn from "../media/post-en.jpg";
 import postZh from "../media/post-zh.jpg";
-import { keepList, TABLE_FILES } from "../list";
+import { keepList, keepPictures, TABLE_FILES } from "../list";
 import { brandStyle, IconCalendar, IconCheck, IconCopy, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
 import { SellFriend, SellShare } from "./SellShare";
 
@@ -287,6 +287,7 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
   const field = useRef<HTMLTextAreaElement>(null);
   const shown = useRef<HTMLDivElement>(null);
   const [reading, setReading] = useState(false);
+  const [pictures, setPictures] = useState<readonly Blob[]>([]);
   /** why the file chosen can't be read, in words */
   const [unread, setUnread] = useState("");
   const load = () => void import("./TryList").then(setMod, () => undefined);
@@ -302,8 +303,10 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
     setReading(true);
     const got = await import("./table-text").then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
     setReading(false);
-    if ("text" in got) write(got.text);
-    else setUnread(got.wrong);
+    if ("wrong" in got) return setUnread(got.wrong);
+    setPictures(got.pictures);
+    void keepPictures(got.pictures);
+    write(got.text);
   }
   // (what it makes comes into view, where it's below the screen)
   const seen = n > 0;
@@ -373,12 +376,12 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
       )}
       {seen && mod && (
         <div ref={shown} class="try-made">
-          <mod.TryList text={text} />
+          <mod.TryList text={text} pictures={pictures} />
           <a ref={open} class="btn btn-primary btn-lg btn-block" href={APPLY} onClick={() => keepList(text)}>
             {t("sellTryOpen", { n })}
             <IconNext />
           </a>
-          <p class="hint">{t("sellTryKept")}</p>
+          <p class="hint">{t(pictures.length > 0 && /〔\d+〕/.test(text) ? "sellTryKeptPics" : "sellTryKept")}</p>
         </div>
       )}
     </section>

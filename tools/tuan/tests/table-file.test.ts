@@ -3,19 +3,19 @@
 // has whole ones, saved by such programs). Every shop, good and price is made up.
 import { describe, expect, it } from "vitest";
 import { readList } from "../src/engine/paste";
-import { FILE_MAX, TableError, tableText } from "../src/engine/table-file";
+import { FILE_MAX, TableError, tableOf } from "../src/engine/table-file";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 async function deflated(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
 }
 /** A zip of these parts; `stored`: as they are, not packed; `says`: how large a part claims to be. */
-async function zip(parts: Record<string, string>, { stored = false, says = 0 } = {}): Promise<ArrayBuffer> {
+async function zip(parts: Record<string, string | Uint8Array>, { stored = false, says = 0 } = {}): Promise<ArrayBuffer> {
   const chunks: Uint8Array[] = [];
   const list: Uint8Array[] = [];
   let at = 0;
   for (const [name, text] of Object.entries(parts)) {
-    const [title, whole] = [bytes(name), bytes(text)];
+    const [title, whole] = [bytes(name), typeof text === "string" ? bytes(text) : text];
     const packed = stored ? whole : await deflated(whole);
     const facts = (view: DataView, from: number) => {
       view.setUint16(from, stored ? 0 : 8, true);
@@ -50,8 +50,8 @@ const book = (sheets: { name: string; hidden?: boolean; rows: string; cols?: str
 });
 /** A row of cells: a string is written into it, a number as it's kept, null left out. */
 const row = (no: number, cells: (string | number | null)[], more = "") => `<row r="${no}"${more}>${cells.map((cell, n) => (cell === null ? "" : typeof cell === "number" ? `<c r="${String.fromCharCode(65 + n)}${no}"><v>${cell}</v></c>` : `<c r="${String.fromCharCode(65 + n)}${no}" t="inlineStr"><is><t>${cell}</t></is></c>`)).join("")}</row>`;
-const lines = async (file: ArrayBuffer): Promise<string[]> => (await tableText(file)).split("\n").map((line) => line.replace(/\t/g, " | "));
-const trouble = (file: ArrayBuffer) => tableText(file).then(() => "read", (e: unknown) => (e instanceof TableError ? e.why : e));
+const lines = async (file: ArrayBuffer): Promise<string[]> => (await tableOf(file)).text.split("\n").map((line) => line.replace(/\t/g, " | "));
+const trouble = (file: ArrayBuffer) => tableOf(file).then(() => "read", (e: unknown) => (e instanceof TableError ? e.why : e));
 
 describe("Excel", () => {
   it("shared words in pieces, how a number's shown, a day, and a sum that isn't quite one", async () => {
@@ -95,7 +95,7 @@ Chili oil,chili-oil,"<p>Made in <strong>small</strong> batches.</p>
 ,chili-oil,,,,,,,,,,,,,,,,,,,,,,https://shop.example/2.jpg,2,
 Gift box,gift-box,Four jars &amp; a card,Amei,,Gifts,,TRUE,Active,G1,,Title,Default Title,,48.00,,,20.00,TRUE,,0,0,TRUE,,,
 `;
-    const text = await tableText(await new Blob([file]).arrayBuffer());
+    const { text } = await tableOf(await new Blob([file]).arrayBuffer());
     expect(text).not.toMatch(/https|chili-oil|C1|TRUE|Amei/);
     const { goods, left, unused } = readList(text);
     expect(goods.map((one) => [one.section, one.name, one.variant, one.price, one.compareAt, one.stock, one.out, one.detail])).toEqual([
@@ -104,6 +104,81 @@ Gift box,gift-box,Four jars &amp; a card,Amei,,Gifts,,TRUE,Active,G1,,Title,Defa
       ["Gifts", "Gift box", "", 4800, null, null, false, "Four jars & a card"],
     ]);
     expect([left, unused]).toEqual([[], ["Cost per item"]]);
+  });
+});
+
+describe("the pictures in it: each good comes with its own (src/engine/table-pictures.ts)", () => {
+  // (a picture is told by how it begins; `n` tells these apart)
+  const png = (n: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n]);
+  const jpg = (n: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, n]);
+  const rels = (...to: string[]) => `<Relationships>${to.map((target, n) => `<Relationship Id="rId${n + 1}" Type="image" Target="${target}"/>`).join("")}</Relationships>`;
+  const pic = (id: number, name = "") => `<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id}" name="${name}"/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${id}"><a:extLst/></a:blip></xdr:blipFill></xdr:pic>`;
+  const corner = (name: string, col: number, row: number, down = 0) => `<xdr:${name}><xdr:col>${col}</xdr:col><xdr:colOff>9525</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>${down}</xdr:rowOff></xdr:${name}>`;
+  /** Which picture each good has, by the last byte of it. */
+  const shown = async (file: ArrayBuffer) => {
+    const { text, pictures } = await tableOf(file);
+    const each = await Promise.all(pictures.map(async (one) => [one.type, new Uint8Array(await one.arrayBuffer()).at(-1)]));
+    return readList(text).goods.map((good) => [good.name, good.variant, good.price, good.picture ? each[good.picture - 1] : null]);
+  };
+
+  it("floating over the cells: in the row its middle is in, however it hangs over the next", async () => {
+    const parts = book([{ name: "a", rows: row(1, ["图片", "品名", "价格"]) + [["水饺", 22], ["扣肉", 18], ["鸡汤", 14], ["排骨", 16]].map(([name, price], n) => row(n + 2, [null, name, price], ' ht="60" customHeight="1"')).join("") }]);
+    const sheet = "xl/worksheets/sheet1.xml";
+    const file = await zip({
+      ...parts,
+      [sheet]: (parts as Record<string, string>)[sheet].replace("</worksheet>", '<drawing r:id="rId1"/></worksheet>'),
+      "xl/worksheets/_rels/sheet1.xml.rels": rels("../drawings/drawing1.xml"),
+      // (60 points a row are 762,000 of these: the second hangs from the foot of one row over most of the next, and is that one's)
+      "xl/drawings/drawing1.xml": `<xdr:wsDr><xdr:twoCellAnchor editAs="oneCell">${corner("from", 0, 1, 20_000)}${corner("to", 0, 1, 700_000)}${pic(2)}</xdr:twoCellAnchor><xdr:twoCellAnchor>${corner("from", 0, 2 - 1, 740_000)}${corner("to", 0, 2, 700_000)}${pic(1)}</xdr:twoCellAnchor><xdr:oneCellAnchor>${corner("from", 0, 3, 700_000)}<xdr:ext cx="700000" cy="690000"/>${pic(3)}</xdr:oneCellAnchor></xdr:wsDr>`,
+      "xl/drawings/_rels/drawing1.xml.rels": rels("../media/image1.jpeg", "/xl/media/image2.png", "../media/image3.png"),
+      "xl/media/image1.jpeg": jpg(1), "xl/media/image2.png": png(2), "xl/media/image3.png": png(3),
+    });
+    expect(await shown(file)).toEqual([["水饺", "", 2200, ["image/png", 2]], ["扣肉", "", 1800, ["image/jpeg", 1]], ["鸡汤", "", 1400, null], ["排骨", "", 1600, ["image/png", 3]]]);
+  });
+
+  it("put in the cells by WPS, one over the rows of its sizes, and one Windows alone can draw", async () => {
+    const image = (no: number, id: string) => `<c r="A${no}" t="str"><f>_xlfn.DISPIMG("${id}",1)</f><v>=DISPIMG(&quot;${id}&quot;,1)</v></c>`;
+    const line = (no: number, first: string, cells: (string | number | null)[]) => row(no, [null, ...cells]).replace(`<row r="${no}">`, `<row r="${no}">${first}`);
+    const file = await zip({
+      ...book([{ name: "a", rows: row(1, ["图片", "品名", "规格", "价格"]) + line(2, image(2, "ID_AA"), ["泡菜", "500g", 9]) + line(3, "", ["泡菜", "1kg", 16]) + line(4, image(4, "ID_BB"), ["萝卜", "500g", 7]) + line(5, image(5, "ID_CC"), ["海带", "500g", 6]), merged: ["A2:A3"] }]),
+      "xl/cellimages.xml": `<etc:cellImages xmlns:etc="etc">${["ID_BB", "ID_AA", "ID_CC"].map((id, n) => `<etc:cellImage>${pic(n + 1, id)}</etc:cellImage>`).join("")}</etc:cellImages>`,
+      "xl/_rels/cellimages.xml.rels": rels("media/image1.png", "media/image2.jpeg", "media/image3.emf"),
+      "xl/media/image1.png": png(1), "xl/media/image2.jpeg": jpg(2), "xl/media/image3.emf": new Uint8Array([1, 0, 0, 0, 9]),
+    });
+    expect(await shown(file)).toEqual([["泡菜", "500 g", 900, ["image/jpeg", 2]], ["泡菜", "1 kg", 1600, null], ["萝卜", "", 700, ["image/png", 1]], ["海带", "", 600, null]]);
+  });
+
+  it("put in the cells by Excel: by the number on the cell, through three lists", async () => {
+    const file = await zip({
+      ...book([{ name: "a", rows: `<row r="1"><c r="A1" t="inlineStr"><is><t>Item</t></is></c><c r="B1" t="inlineStr"><is><t>Price</t></is></c><c r="C1" t="inlineStr"><is><t>Photo</t></is></c></row>${[["Bagel", 2.5, 2], ["Rye", 9, 1]].map(([name, price, vm], n) => `<row r="${n + 2}"><c r="A${n + 2}" t="inlineStr"><is><t>${name}</t></is></c><c r="B${n + 2}"><v>${price}</v></c><c r="C${n + 2}" t="e" vm="${vm}"><v>#VALUE!</v></c></row>`).join("")}` }]),
+      "xl/metadata.xml": '<metadata><metadataTypes count="1"><metadataType name="XLRICHVALUE"/></metadataTypes><futureMetadata name="XLRICHVALUE" count="2"><bk><extLst><ext><xlrd:rvb i="0"/></ext></extLst></bk><bk><extLst><ext><xlrd:rvb i="1"/></ext></extLst></bk></futureMetadata><valueMetadata count="2"><bk><rc t="1" v="0"/></bk><bk><rc t="1" v="1"/></bk></valueMetadata></metadata>',
+      "xl/richData/rdrichvalue.xml": '<rvData count="2"><rv s="0"><v>1</v><v>5</v></rv><rv s="0"><v>0</v><v>5</v></rv></rvData>',
+      "xl/richData/richValueRel.xml": '<richValueRels><rel r:id="rId1"/><rel r:id="rId2"/></richValueRels>',
+      "xl/richData/_rels/richValueRel.xml.rels": rels("../media/image1.png", "../media/image2.png"),
+      "xl/media/image1.png": png(1), "xl/media/image2.png": png(2),
+    });
+    // (the first cell's number is 2: the second value, whose first field is link 0)
+    expect(await shown(file)).toEqual([["Bagel", "", 250, ["image/png", 1]], ["Rye", "", 900, ["image/png", 2]]]);
+  });
+
+  it("in a Word menu's table; and the marks are nowhere in what's read", async () => {
+    const cell = (text: string) => `<w:tc><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
+    const image = (n: number) => `<w:tc><w:p><w:r><w:drawing><wp:inline><a:graphic><pic:pic><pic:blipFill><a:blip r:embed="rId${n}"/></pic:blipFill></pic:pic></a:graphic></wp:inline></w:drawing></w:r></w:p></w:tc>`;
+    const file = await zip({
+      "word/document.xml": `<w:document><w:body><w:tbl><w:tr>${cell("菜名")}${cell("价格")}${cell("")}</w:tr><w:tr>${cell("红烧肉")}${cell("$18")}${image(2)}</w:tr><w:tr>${cell("排骨")}${cell("$16")}${image(1)}</w:tr></w:tbl></w:body></w:document>`,
+      "word/_rels/document.xml.rels": rels("media/image1.png", "media/image2.png"),
+      "word/media/image1.png": png(1), "word/media/image2.png": png(2),
+    });
+    expect(await shown(file)).toEqual([["红烧肉", "", 1800, ["image/png", 2]], ["排骨", "", 1600, ["image/png", 1]]]);
+    // (a list that's no table keeps none of them)
+    expect(readList("〔1〕水饺 $22\n〔2〕扣肉 $18").goods.map(({ name, price, picture }) => [name, price, picture])).toEqual([["水饺", 2200, undefined], ["扣肉", 1800, undefined]]);
+  });
+
+  it("in a column that's hidden, it's hidden", async () => {
+    const parts = book([{ name: "a", cols: '<col min="1" max="1" hidden="1"/>', rows: row(1, ["图", "品名", "价格"]) + row(2, [null, "水饺", 22]) + row(3, [null, "扣肉", 18]) }]) as Record<string, string>;
+    const sheet = "xl/worksheets/sheet1.xml";
+    const { text, pictures } = await tableOf(await zip({ ...parts, [sheet]: parts[sheet].replace("</worksheet>", '<drawing r:id="rId1"/></worksheet>'), "xl/worksheets/_rels/sheet1.xml.rels": rels("../drawings/drawing1.xml"), "xl/drawings/drawing1.xml": `<xdr:wsDr><xdr:oneCellAnchor>${corner("from", 0, 1)}<xdr:ext cx="1" cy="100"/>${pic(1)}</xdr:oneCellAnchor></xdr:wsDr>`, "xl/drawings/_rels/drawing1.xml.rels": rels("../media/image1.png"), "xl/media/image1.png": png(1) }));
+    expect([text, pictures]).toEqual(["品名\t价格\n水饺\t22\n扣肉\t18", []]);
   });
 });
 

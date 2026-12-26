@@ -35,6 +35,7 @@ export const PASTE_STRINGS = {
   psPics: { zh: "一次选好照片", en: "Add all the photos" },
   psPicsLine: { zh: "按顺序一样放一张，放错了点一下就能换", en: "One for each, in order. Tap one to move it." },
   psSending: { zh: "照片在传，第 {n} 张，共 {of} 张", en: "Sending photo {n} of {of}" },
+  psSmall: { zh: "有 {n} 张图比较小，放大会糊。有大图的话，点一下换掉。", en: "{n} photo(s) are small and may look blurry. Tap one to change it." },
   psTooMany: { zh: "照片比商品多，多的 {n} 张没用上", en: "More photos than goods: {n} not used" },
   psPicOf: { zh: "{name}的照片", en: "Photo of {name}" },
   psPicAdd: { zh: "给{name}放照片", en: "Add a photo of {name}" },

@@ -33,6 +33,7 @@ export const SELL_STRINGS = {
   sellTryFree: { zh: "满 {m} 免运费", en: "Free delivery from {m}" },
   sellTryMore: { zh: "还有 {n} 样", en: "{n} more" },
   sellTryOpen: { zh: "就用这 {n} 样开店", en: "Open with these {n} good(s)" },
+  sellTryKeptPics: { zh: "价目表和里面的照片只记在这台手机上，店开了一点就放好。", en: "Your list and its photos stay on this phone, ready to put in once your shop is open." },
   sellTryKept: { zh: "接龙只记在这台手机上，店开了一点就放好。照片到时候再加。", en: "Your list stays on this phone, ready to put in once your shop is open. Photos can come later." },
 
   sellSee: { zh: "看看是怎么用的", en: "See it at work" },

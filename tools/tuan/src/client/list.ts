@@ -49,4 +49,25 @@ export function dropList(): void {
   } catch {
     // (then it isn't there)
   }
+  void keepPictures([]);
 }
+
+/** Where the pictures of a price list that was a file (T191) are kept beside it: they're too much for the store above. */
+const store = (mode: IDBTransactionMode): Promise<IDBObjectStore> =>
+  new Promise((done, fail) => {
+    const asked = indexedDB.open(KEY, 1);
+    asked.onupgradeneeded = () => asked.result.createObjectStore("pictures");
+    asked.onsuccess = () => done(asked.result.transaction("pictures", mode).objectStore("pictures"));
+    asked.onerror = () => fail(asked.error);
+  });
+/** In place of the ones that were there; none: they're let go. */
+export const keepPictures = (pictures: readonly Blob[]): Promise<void> => store("readwrite").then((kept) => void (pictures.length ? kept.put([...pictures], "last") : kept.clear())).catch(() => undefined);
+/** (none, too, where the phone has let them go: the file can be chosen again) */
+export const keptPictures = (): Promise<readonly Blob[]> =>
+  store("readonly")
+    .then((kept) => new Promise<readonly Blob[]>((done) => {
+      const asked = kept.get("last");
+      asked.onsuccess = () => done((asked.result as Blob[] | undefined) ?? []);
+      asked.onerror = () => done([]);
+    }))
+    .catch(() => []);

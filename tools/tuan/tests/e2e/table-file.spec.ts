@@ -61,6 +61,97 @@ test("Shopify's own file: the column of costs is said to be left out; the same g
   await expect(page.locator(".mine li")).toHaveCount(3);
 });
 
+/** The middle of a picture that's drawn, or its corner (`edge`), over red: [r, g, b]. */
+const colorOf = (page: Page, selector: string, edge = false) =>
+  page.locator(selector).evaluate(async (img: HTMLImageElement, corner) => {
+    await img.decode();
+    const pen = Object.assign(document.createElement("canvas"), { width: 20, height: 20 }).getContext("2d")!;
+    pen.fillStyle = "red";
+    pen.fillRect(0, 0, 20, 20);
+    pen.drawImage(img, 0, 0, 20, 20);
+    return [...pen.getImageData(corner ? 1 : 10, corner ? 1 : 10, 1, 1).data.slice(0, 3)];
+  }, edge);
+const near = (one: number[], other: number[]) => one.every((n, at) => Math.abs(n - other[at]) < 14);
+const [DUMPLINGS, PORK, ZONGZI] = [[214, 64, 52], [52, 140, 84], [48, 96, 200]];
+
+test("a price list with photos: each good comes with its own, sent as if it had been picked", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, merchant);
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
+  const sheet = page.getByRole("dialog");
+  await field(page, "paste-file").setInputFiles(file("price-list-photos.xlsx"));
+  await expect(sheet.getByRole("heading", { name: "认出 4 样" })).toBeVisible();
+  await expect(sheet.locator(".paste-pic img[src*='/img/']")).toHaveCount(3);
+  for (const [at, color] of [DUMPLINGS, PORK, ZONGZI].entries()) {
+    const got = await colorOf(page, `.paste-row:nth-child(${at + 1}) .paste-pic img`);
+    expect(near(got, color), `the picture of row ${at + 1}: ${got.join()}`).toBe(true);
+  }
+  // (one's so small it would be blurry: that's said, and it's still there)
+  await expect(sheet.getByRole("alert")).toHaveText("有 1 张图比较小，放大会糊。有大图的话，点一下换掉。");
+  await fits(page, "goods with the photos of their file");
+  // back to the text and on again: nothing is sent twice
+  const sent: string[] = [];
+  page.on("request", (one) => one.method() === "POST" && /photo/.test(one.url()) && sent.push(one.url()));
+  await button(page, "改文字").click();
+  await button(page, "看看这 4 样").click();
+  await expect(sheet.locator(".paste-pic img[src*='/img/']")).toHaveCount(3);
+  expect(sent).toEqual([]);
+  await button(page, "加上这 4 样").click();
+  await expect(page.locator(".mine li img")).toHaveCount(3);
+});
+
+test("the photos of a file tried on the 开店 page wait on the phone with the list, till there's a shop to put them in", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, merchant);
+  await page.goto("/tuan/sell");
+  await field(page, "try-file").setInputFiles(file("price-list-photos.xlsx"));
+  const made = page.locator(".try-made");
+  await expect(made.locator(".try-pic img")).toHaveCount(3);
+  expect(near(await colorOf(page, ".try-good:nth-child(2) .try-pic img"), PORK)).toBe(true);
+  await expect(made.getByText("价目表和里面的照片只记在这台手机上", { exact: false })).toBeVisible();
+  await made.getByRole("link", { name: "就用这 4 样开店" }).click();
+  await page.waitForURL(/\/tuan\/my/);
+  // …the first empty editor opens with them
+  await page.goto(`/tuan/my/new/${slug}`);
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "认出 4 样" })).toBeVisible();
+  await expect(sheet.locator(".paste-pic img[src*='/img/']")).toHaveCount(3);
+  await button(page, "加上这 4 样").click();
+  await expect(page.locator(".mine li img")).toHaveCount(3);
+  // (and they're gone from the phone)
+  await expect.poll(() => page.evaluate(() => new Promise((done) => {
+    const asked = indexedDB.open("tuan.list", 1);
+    asked.onsuccess = () => {
+      const kept = asked.result.transaction("pictures").objectStore("pictures").count();
+      kept.onsuccess = () => done(kept.result);
+    };
+  }))).toBe(0);
+});
+
+test("a picture that can be seen through isn't black where it was, whatever this phone writes pictures as", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, merchant);
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
+  await field(page, "paste").fill("水饺 $22\n扣肉 $18");
+  await button(page, "看看这 2 样").click();
+  // (a good cut out of its picture: a green middle, and nothing around it)
+  const cut = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 480 });
+    const pen = canvas.getContext("2d")!;
+    pen.fillStyle = "rgb(52, 140, 84)";
+    pen.fillRect(120, 120, 240, 240);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await field(page, "paste-photos").setInputFiles({ name: "cut.png", mimeType: "image/png", buffer: Buffer.from(cut, "base64") });
+  const shown = ".paste-row:nth-child(1) .paste-pic img[src*='/img/']";
+  await expect(page.locator(shown)).toHaveCount(1);
+  expect(near(await colorOf(page, shown), PORK)).toBe(true);
+  // (see-through still, over the red; or on white)
+  expect((await colorOf(page, shown, true))[0], "the corner").toBeGreaterThan(240);
+});
+
 test("a file that can't be read says what to do instead, and the box is still there to paste into", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { ...merchant, viewport: { width: 320, height: 640 } });
