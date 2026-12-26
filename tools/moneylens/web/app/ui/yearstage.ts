@@ -1,0 +1,211 @@
+// The year's story in petals (Year.tsx tells it): what was spent falls like blossom, settles into the months' own
+// flowers, and gathers into the one flower the year comes to; the same petals all the way, each worth as much. The wind
+// then takes them and leaves the seeds, and brings them back. Every scene only says where each petal belongs; they fly
+// there on springs, so that a finger in a hurry can go on at any moment.
+import { Flower, type Look, type Rgb, type V3, type View } from "./flower3d";
+import { craft, mix, on, rest, smooth, spring, type Spring } from "./stagecraft";
+
+export type Scene = "fall" | "months" | "month" | "year" | "place" | "week" | "kept" | "back";
+export type YearCast = {
+  /** The year's petals from the outside in: each with its ink, its category's number and the month it is from. */
+  petals: readonly { ink: Rgb; group: number; month: number }[];
+  /** What was kept of the year, in seeds, and of each month; how high each month stands beside the fullest. */
+  seeds: number;
+  months: readonly { seeds: number; tall: number }[];
+  /** The month that stands out. */
+  most: number | null;
+  /** A petal for each time they went to one place. */
+  place: Look | null;
+  /** A petal for each day of the week, as long as what it comes to. */
+  week: Look | null;
+};
+export type YearStage = {
+  go: (scene: Scene) => void;
+  focus: (group: number | null) => void;
+  /** Where the months stand and where the week's petals end, in the canvas's own pixels, for the words beside them. */
+  months: () => { x: number; y: number }[];
+  tips: () => { x: number; y: number }[];
+  /** A picture of the year's flower alone, `w` by `h` pixels. */
+  picture: (w: number, h: number, view?: Partial<View>) => ImageData;
+  /** How far a finger has turned it. */
+  spin: (by: number, speed?: number) => void;
+  stop: (keep?: boolean) => void;
+};
+
+const rough = (i: number): number => { const x = Math.sin(i * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
+
+/** `moved`: the places the words stand by have changed. `failed`: it cannot be drawn after all. */
+export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, failed }: { moved: () => void; failed: () => void }): YearStage | null {
+  const year = new Flower(), stems = cast.months.map(() => ({ flower: new Flower(), up: spring(0), big: spring(0) }));
+  const all: Look = { petals: cast.petals, seeds: cast.seeds };
+  const heart = spring(0), sway = spring(0), low = spring(0);
+  let scene: Scene | null = null, ready = false, spinning = 0, began = 0, look: Look = all;
+
+  /** Where the large flower is, and how many pixels across: under the words on a phone, beside them on a wide screen. */
+  const stand = (): { x: number; y: number; across: number } => {
+    const { w, h } = it.size;
+    return w > 860 ? { x: w * 0.68, y: h * 0.5, across: Math.min(w * 0.5, h * 0.78) } : { x: w / 2, y: h * 0.62, across: Math.min(w * 0.92, h * 0.5) };
+  };
+  /** Where month `m`'s flower is: in a row, or two when there are many. */
+  const spot = (m: number, low = 0): { x: number; y: number; foot: number; across: number } => {
+    const { w, h } = it.size, n = cast.months.length, rows = n > 6 && w < 860 ? 2 : 1, each = Math.ceil(n / rows), row = Math.floor(m / each), wide = w > 860;
+    const left = wide ? w * 0.42 : w * 0.05, room = wide ? w * 0.54 : w * 0.9, slot = room / each, foot = rows === 1 ? h * 0.8 : h * (row ? 0.86 : 0.62);
+    const across = Math.min(slot * (rows === 1 ? 1.02 : 1.06), h * 0.15), tall = (rows === 1 ? h * 0.3 : h * 0.13) * (0.25 + 0.75 * cast.months[m]!.tall);
+    // (`low`, 0 to 1: one month is the large one, and the rest make room for it in one row under it)
+    const small = room / n, under = Math.min(small * 1.04, h * 0.07), floor = h * 0.93;
+    return { x: mix(left + slot * (m % each + 0.5), left + small * (m + 0.5), low), y: mix(foot - tall, floor - h * 0.075 * cast.months[m]!.tall, low), foot: mix(foot, floor, low), across: mix(across, under, low) };
+  };
+  const NEAR = 0.3;
+  /** A place of the world in the year's flower's own measure (it neither turns nor leans while its petals are elsewhere). */
+  const own = ([x, y, z]: V3): V3 => { const { place } = year, s = year.drawn; return [(x - place.x) / s, (y - place.y) / s, (z - place.z) / s]; };
+
+  /** The petals as blossom, coming down slowly for as long as nothing else is asked of them. */
+  const fall = (now: number): void => {
+    const { w, h } = it.size, t = (now - began) / 1000, n = cast.petals.length;
+    for (let p = 0; p < n; p++) {
+      const a = rough(p), b = rough(p + 300), c = rough(p + 700), speed = 0.045 + 0.05 * c, deep = 0.5 - 1.1 * b;
+      const down = ((a + t * speed) % 1.0) * 1.3 - 0.15, x = (b + 0.03 * Math.sin(t * (0.5 + c) + a * 9)) * 1.1 - 0.05;
+      year.loose(p, own(it.there(x * w, down * h, deep)), 0.34 + 0.26 * c * c, a * 6 + t * (0.5 + 0.9 * c) * (p % 2 ? 1 : -1));
+    }
+  };
+  /** The petals of each month round its own heart; one month may be the large one. */
+  const settle = (large: number | null, first: boolean): void => {
+    const order = new Map<number, number>(), many = cast.months.map((_, m) => cast.petals.filter((p) => p.month === m).length), big = stand();
+    year.arrange((p) => {
+      const { month } = cast.petals[p]!, i = order.get(month) ?? 0, me = month === large, at = spot(month, large === null ? 0 : 1);
+      order.set(month, i + 1);
+      const s = me ? 0.86 : it.sized(at.across, NEAR) / year.drawn;
+      return { i, n: many[month]!, seeds: cast.months[month]!.seeds, at: own(me ? it.there(big.x, big.y, NEAR) : it.there(at.x, at.y, NEAR)), size: s, wait: first ? 0.1 + 0.07 * month + 0.25 * rough(p) : 0.12 * rough(p) };
+    });
+  };
+  const home = (hurry = 1): void => year.arrange((p) => ({ i: p, n: cast.petals.length, seeds: cast.seeds, at: [0, 0, 0], size: 1, wait: (0.02 + 0.5 * rough(p)) * hurry }));
+
+  const go = (next: Scene): void => {
+    const was = scene;
+    scene = next;
+    if (!ready || was === next) return;
+    const months = next === "months" || next === "month", large = next === "month" ? cast.most : null;
+    stems.forEach(({ up, big }, m) => {
+      up.to = months ? 1 : 0;
+      up.wait = months && was !== "months" && was !== "month" ? 0.05 * m : 0;
+      big.to = m === large ? 1 : 0;
+    });
+    low.to = large === null ? 0 : 1;
+    year.focus(null);
+    // (another flower's petals, or its own again)
+    const shape = next === "place" ? cast.place! : next === "week" ? cast.week! : all;
+    if (shape !== look) {
+      year.set(shape, "turn");
+      look = shape;
+    }
+    heart.to = months || next === "fall" ? 0 : 1;
+    heart.wait = next === "year" ? 0.35 : 0;
+    year.drift = [30, 9.4];
+    if (next === "fall") began = performance.now() - 6000;
+    else if (months) {
+      year.place.turn = Math.round(year.place.turn / (2 * Math.PI)) * 2 * Math.PI;
+      spinning = 0;
+      settle(large, was === null || was === "fall");
+      if (was === "fall") for (let p = 0; p < cast.petals.length; p++) year.push(p, [(rough(p) - 0.5) * 4, 0, -1.2]);
+    } else if (next === "kept") {
+      // the wind: up and away to the right, the nearest to it first
+      const { w, h } = it.size;
+      year.drift = [3.2, 2.4];
+      year.arrange((p) => ({ i: p, n: cast.petals.length, seeds: cast.seeds, at: own(it.there(w * (1.5 + rough(p)), h * (0.35 - 0.8 * rough(p + 40)), 0.4 - rough(p + 80))), size: 0.8, wait: 0.05 + 0.75 * (0.5 - 0.5 * Math.cos(p * 2.39996)) + 0.2 * rough(p), spin: 5 + 7 * rough(p + 9) }));
+    } else {
+      if (was === "kept") {
+        const { w, h } = it.size;
+        for (let p = 0; p < cast.petals.length; p++) year.loose(p, own(it.there(-w * (0.3 + 0.8 * rough(p)), h * (0.9 - 0.9 * rough(p + 40)), 0.3)), 0.5, 6 * rough(p));
+      }
+      if (shape === all) home(was === "month" || was === "months" ? 1.4 : 1);
+      if (was === "month" || was === "months") for (let p = 0; p < cast.petals.length; p++) { const a = rough(p) * 6.283; year.push(p, [Math.cos(a) * 5, Math.sin(a) * 5, 3], 9 * (rough(p + 5) - 0.5)); }
+    }
+    sway.to = months || next === "fall" ? 0 : 1;
+    if (it.less.matches) still();
+    it.wake();
+    if (it.less.matches) it.draw();
+    moved();
+  };
+
+  const place = (now: number): void => {
+    const { x, y, across } = stand(), { per } = it.size, near = 0.4;
+    [year.place.x, year.place.y, year.place.z] = it.there(x, y, near);
+    year.place.size = it.sized(across, near);
+    year.place.leanX = Math.cos(now / 1750) * 0.05 * sway.now;
+    year.place.leanY = Math.sin(now / 1300) * 0.06 * sway.now;
+    if (scene === "fall") fall(now);
+    stems.forEach(({ flower, up, big }, m) => {
+      const at = spot(m, smooth(low.now)), e = big.now, deep = NEAR, hx = mix(at.x, x, smooth(e)), hy = mix(mix(at.foot + 20, at.y, up.now), y, e), wide = mix(at.across, across * 0.86, e), bend = (m % 2 ? 1 : -1) * at.across * 0.07;
+      [flower.place.x, flower.place.y, flower.place.z] = it.there(hx, hy, deep);
+      flower.place.size = it.sized(wide, deep) * Math.max(0, Math.min(1, up.now * 1.15));
+      const thick = mix(at.across * 0.022, across * 0.011, e);
+      flower.stem = up.now < 0.02 ? null : {
+        by: it.there(mix(at.x + bend, mix(at.x, x, 0.06), e), mix((hy + at.foot) / 2, mix(hy, at.foot, 0.6), e), -0.3), to: it.there(at.x, at.foot, -0.22),
+        top: thick * per, foot: thick * 1.15 * per, leaf: Math.min(mix(at.across * 0.17, 26, e), Math.max(0, at.foot - hy) * 0.22) * per,
+      };
+    });
+  };
+  const step = (dt: number): boolean => {
+    let moving = !it.calm() || scene === "fall" && !it.less.matches;
+    for (const { flower, up, big } of stems) {
+      for (const s of [up, big]) if (on(s, dt, 70, 13.5)) moving = true;
+      if (flower.step(dt)) moving = true;
+    }
+    if (on(heart, dt, 60, 12)) moving = true;
+    if (on(low, dt, 40, 11)) moving = true;
+    if (on(sway, dt, 12, 7)) moving = true;
+    if (year.step(dt)) moving = true;
+    year.hearted = heart.now;
+    if (Math.abs(spinning) > 0.004) (year.place.turn += spinning * dt), (spinning *= Math.exp(-1.6 * dt)), (moving = true);
+    return moving;
+  };
+  const still = (): void => {
+    for (const { flower, up, big } of stems) rest(up), rest(big), flower.settle();
+    [heart, sway, low].forEach(rest);
+    year.settle();
+    year.hearted = heart.now;
+    sway.now = spinning = 0;
+  };
+  const begin = (): void => {
+    ready = true;
+    year.set(all, "still");
+    year.hearted = 0;
+    stems.forEach(({ flower }, m) => flower.set({ petals: [], seeds: cast.months[m]!.seeds }, "still"));
+    it.garden.flowers.push(year, ...stems.map((s) => s.flower));
+    const asked = scene ?? "fall";
+    scene = null;
+    place(performance.now());
+    go(asked);
+  };
+  const made = craft(canvas, 62, { begin, step, place, failed, still });
+  if (!made) return null;
+  const it = made;
+  // (another shape of window: every petal to where it is in this one)
+  const reshaped = new ResizeObserver(() => { if (!ready || !scene) return; const now = scene; scene = null; place(performance.now()); go(now); });
+  reshaped.observe(canvas);
+
+  return {
+    go, focus(group) { year.focus(group); it.wake(); if (it.less.matches) still(), it.draw(); },
+    months: () => cast.months.map((_, m) => { const { x, foot } = spot(m); return { x, y: foot }; }),
+    tips() {
+      const m = year.matrix(), { w, h } = it.size, n = cast.week?.petals.length ?? 0;
+      return Array.from({ length: n }, (_, i) => {
+        const p = year.middle(i, 1.32), at = it.garden.onCanvas([m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!]);
+        return { x: at.x * w, y: at.y * h };
+      });
+    },
+    spin(by, speed) { if (sway.to === 0) return; year.place.turn += by; if (speed !== undefined) spinning = Math.max(-9, Math.min(9, speed)); it.wake(); },
+    picture(across, down, view) {
+      const { garden } = it, kept = { view: garden.view, flowers: garden.flowers.splice(0), wall: garden.wall }, one = new Flower();
+      one.set(all, "still");
+      garden.flowers.push(one);
+      garden.view = { ...kept.view, at: [0, 0, 0.1], ...view };
+      garden.wall = null;
+      const out = garden.still(across, down);
+      Object.assign(garden, { view: kept.view, wall: kept.wall });
+      garden.flowers.splice(0, 1, ...kept.flowers);
+      return out;
+    },
+    stop(keep) { reshaped.disconnect(); it.stop(keep); },
+  };
+}

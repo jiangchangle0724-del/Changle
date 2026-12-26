@@ -22,10 +22,10 @@ export type Bloom = {
 export const MOST_PETALS = 90, MOST_SEEDS = 120;
 const spent = (m: Pick<MonthSum, "shares">): number => m.shares.reduce((sum, s) => sum + Math.max(0, s.amount), 0);
 
-/** What a petal is worth for these months: a round amount (1, 2 or 5 and noughts), the least that the fullest of them has room for. */
+/** What a petal is worth for these months: a round amount (1, 2, 5 or 25, and noughts), the least that the fullest of them has room for. */
 export function worthOf(months: readonly Pick<MonthSum, "shares" | "net" | "income">[], least = 100): number {
   const need = Math.max(least, ...months.map((m) => Math.max(spent(m) / MOST_PETALS, m.income > 0 ? m.net / MOST_SEEDS : 0)));
-  for (let ten = least; ; ten *= 10) for (const step of [1, 2, 5]) if (ten * step >= need) return ten * step;
+  for (let ten = least; ; ten *= 10) for (const step of ten > least ? [1, 2, 2.5, 5] : [1, 2, 5]) if (ten * step >= need) return ten * step;
 }
 
 /**
@@ -41,4 +41,21 @@ export function bloomOf(month: MonthSum, worth: number): Bloom {
   for (let n = petals - parts.reduce((sum, p) => sum + p.petals, 0), k = 0; n > 0; n--, k++) parts[over[k % over.length]!.i]!.petals++;
   const known = month.income > 0;
   return { month: month.month, worth, parts, petals, seeds: known ? Math.min(MOST_SEEDS, Math.max(0, Math.round(month.net / worth))) : 0, known };
+}
+
+/**
+ * The year's flower, and which of its months each petal is from: a category's petals go to the months as its money did,
+ * so that the same petals make the months' flowers and the year's. In the order the year's flower has them.
+ */
+export function yearBloom(year: MonthSum, months: readonly MonthSum[], worth: number): { bloom: Bloom; from: number[] } {
+  const bloom = bloomOf(year, worth), from: number[] = [];
+  for (const { category, petals } of bloom.parts) {
+    const each = months.map((m) => Math.max(0, m.shares.find((s) => s.category === category)?.amount ?? 0)), sum = each.reduce((a, b) => a + b, 0);
+    const got = each.map((n) => (sum ? Math.floor(n / sum * petals) : 0));
+    const over = each.map((n, i) => ({ i, left: sum ? n / sum * petals - got[i]! : 0 })).sort((a, b) => b.left - a.left || a.i - b.i);
+    for (let n = petals - got.reduce((a, b) => a + b, 0), k = 0; n > 0; n--, k++) got[over[k % over.length]!.i]!++;
+    // (dealt round, so that neighbours in the flower come from different months)
+    for (let n = petals; n > 0; ) got.forEach((left, i) => { if (left > 0) (got[i] = left - 1), n--, from.push(i); });
+  }
+  return { bloom, from };
 }

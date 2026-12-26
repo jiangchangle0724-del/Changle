@@ -1,0 +1,139 @@
+// What the flowers' stages share (bloomstage.ts, yearstage.ts): a canvas and its garden, the canvas's own pixels turned
+// into places in the world, springs, and a clock that only runs while something moves and can be seen.
+import { Garden, type V3 } from "./flower3d";
+
+const FAR = 6.5, WIDE = 24;
+/** From a flower's heart to the tip of its widest petals, at its own size. */
+const SPAN = 1.12;
+
+export type Spring = { now: number; pace: number; to: number; wait: number };
+export const spring = (now: number): Spring => ({ now, pace: 0, to: now, wait: 0 });
+/** On by `dt` seconds; whether it still moves. */
+export function on(s: Spring, dt: number, k: number, c: number): boolean {
+  if (s.wait > 0) return (s.wait -= dt), true;
+  const left = s.to - s.now;
+  if (Math.abs(left) < 5e-4 && Math.abs(s.pace) < 5e-3) return (s.now = s.to), (s.pace = 0), false;
+  s.pace += (left * k - s.pace * c) * dt;
+  s.now += s.pace * dt;
+  return true;
+}
+export const rest = (s: Spring): void => { s.now = s.to; s.pace = s.wait = 0; };
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const smooth = (t: number): number => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
+
+export type Craft = {
+  readonly garden: Garden;
+  /** The canvas in its own pixels, and what one of them is in the world. */
+  readonly size: { w: number; h: number; per: number };
+  /** Asked for less motion, now or later. */
+  readonly less: MediaQueryList;
+  /** A phone that cannot keep up does only what the finger asks for. */
+  calm: () => boolean;
+  /** A point of the canvas (in its own pixels), so near the eye, in the world. */
+  there: (x: number, y: number, near: number) => [number, number, number];
+  /** How large a flower is that measures so many pixels across, so near the eye. */
+  sized: (across: number, near: number) => number;
+  /** Something moves: the clock runs until nothing does. */
+  wake: () => void;
+  draw: () => void;
+  /** `keep`: the canvas goes on (its picture was lost, and is made again). */
+  stop: (keep?: boolean) => void;
+};
+
+/**
+ * `high`: how high the eye stands over a flower's side, in degrees. `begin`: it can be drawn and is in sight for the
+ * first time. `step`: on by `dt` seconds, whether anything still moves; `place`: everything to where it is now. `failed`:
+ * it cannot be drawn after all. Null where the browser says so at once.
+ */
+export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, place, failed, still }: { begin: () => void; step: (dt: number, now: number) => boolean; place: (now: number) => void; failed: () => void; /** everything to where it is going */ still: () => void }): Craft | null {
+  const garden = Garden.on(canvas, canvas.clientWidth > 460 ? 2048 : 1024);
+  if (!garden) return null;
+  const less = matchMedia("(prefers-reduced-motion: reduce)"), tilt = high * Math.PI / 180, size = { w: 1, h: 1, per: 1 };
+  garden.view = { high, far: FAR, wide: WIDE, at: [0, 0, 0] };
+  garden.middle = [0, 0, 0];
+  let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0;
+  // (a phone that cannot keep up draws fewer points, and then only what the finger asks for)
+  let fine = 1, calm = false, gap = 0, frames = 0;
+
+  const there = (x: number, y: number, near: number): [number, number, number] => {
+    const s = size.per * (FAR - near) / FAR, across = (x - size.w / 2) * s, up = (size.h / 2 - y) * s;
+    return [across, up * Math.sin(tilt) - near * Math.cos(tilt), up * Math.cos(tilt) + near * Math.sin(tilt)];
+  };
+  const fit = (): void => {
+    const box = canvas.getBoundingClientRect(), dense = Math.min(2, window.devicePixelRatio || 1) * fine;
+    size.w = Math.max(1, box.width);
+    size.h = Math.max(1, box.height);
+    size.per = 2 * Math.tan(WIDE * Math.PI / 360) * FAR / size.h;
+    const across = Math.round(size.w * dense), down = Math.round(size.h * dense), { w, h, per } = size;
+    if (canvas.width !== across || canvas.height !== down) (canvas.width = across), (canvas.height = down);
+    garden.reach = Math.hypot(w, h) / 2 * per + 0.25;
+    garden.coarse = 110 * per / 2 / SPAN;
+    const side: V3 = [w * per * 0.75, 0, 0], up: V3 = [0, Math.sin(tilt) * h * per * 0.75, Math.cos(tilt) * h * per * 0.75];
+    // (the light comes from before it, high on the left: the shadow falls a little to the right and down)
+    garden.wall = { at: there(w / 2, h / 2, -0.35), across: side, up, light: [-0.42, 0.5 * Math.sin(tilt) - Math.cos(tilt), 0.5 * Math.cos(tilt) + Math.sin(tilt)] };
+  };
+  const draw = (): void => { if (live && begun) place(performance.now()), garden.draw(); };
+  const tick = (now: number): void => {
+    frame = 0;
+    if (!live) return;
+    const past = now - last, dt = Math.min(0.034, Math.max(0.001, past / 1000));
+    last = now;
+    if (past < 400) gap = gap ? gap * 0.86 + past * 0.14 : past;
+    if (++frames > 16 && gap > 42) {
+      frames = 0;
+      if (fine > 0.6) (fine *= 0.72), fit(); else calm = true;
+    }
+    const moving = step(dt, now);
+    place(now);
+    garden.draw();
+    if (moving) wake();
+  };
+  const wake = (): void => {
+    if (frame || !visible || !begun || document.hidden || !live) return;
+    if (!last || performance.now() - last > 200) last = performance.now() - 16;
+    frame = requestAnimationFrame(tick);
+  };
+  // (what draws it may still be on its way: asked for again with each frame, without holding the page up)
+  const start = (): void => {
+    if (!live) return;
+    try {
+      if (!garden.ready()) return void requestAnimationFrame(start);
+    } catch {
+      live = false;
+      return failed();
+    }
+    begun = true;
+    fit();
+    begin();
+    if (less.matches) still(), draw(); else wake();
+  };
+  const sight = new IntersectionObserver(([entry]) => {
+    visible = !!entry?.isIntersecting;
+    if (!visible) return;
+    fit();
+    if (!asked) (asked = true), start(); else wake();
+  }, { threshold: 0.12 });
+  sight.observe(canvas);
+  const sized = new ResizeObserver(() => { fit(); draw(); });
+  sized.observe(canvas);
+  const seen = (): void => { if (!document.hidden) wake(); }, calmed = (): void => { if (less.matches && begun) still(), draw(); };
+  document.addEventListener("visibilitychange", seen);
+  less.addEventListener?.("change", calmed);
+  // (whoever is about to copy the canvas asks for it first: a browser clears what it has shown)
+  canvas.addEventListener("redraw", draw);
+
+  return {
+    garden, size, less, there, wake, draw, calm: () => calm || less.matches,
+    sized: (across, near) => Math.max(1e-3, across / 2 * size.per * (FAR - near) / FAR / SPAN),
+    stop(keep = false) {
+      live = false;
+      cancelAnimationFrame(frame);
+      sight.disconnect();
+      sized.disconnect();
+      document.removeEventListener("visibilitychange", seen);
+      less.removeEventListener?.("change", calmed);
+      canvas.removeEventListener("redraw", draw);
+      if (!keep) garden.leave();
+    },
+  };
+}

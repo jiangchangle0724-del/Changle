@@ -5,8 +5,8 @@
 /** A colour in linear light. */
 export type Rgb = readonly [number, number, number];
 export type Look = {
-  /** The petals from the outside in, each with its ink and the group it belongs to. */
-  petals: readonly { ink: Rgb; group: number }[];
+  /** The petals from the outside in, each with its ink and the group it belongs to; `long`: how long it is beside an ordinary one. */
+  petals: readonly { ink: Rgb; group: number; long?: number }[];
   seeds: number;
   /** The most petals of the flowers it stands among: it is as large beside them as its own are many. */
   most?: number;
@@ -14,11 +14,16 @@ export type Look = {
 export type View = { /** how high the eye stands, in degrees from the flower's side */ high: number; far: number; at: readonly [number, number, number]; /** in degrees */ wide?: number };
 
 const TURN = Math.PI * (3 - Math.sqrt(5)); // the angle from one leaf, petal or seed to the next, in nature
-const MOST = 160, FIELDS = 16, SEED = 8;
-const ANG = 0, BASE = 1, TILT = 2, LEN = 3, CURL = 6, LIFT = 8, RING = 9, GROWN = 10, FADE = 11, INK = 12, OPEN = 15; // (width, cup and the petal's own number are only read by the shader)
+const MOST = 160, FIELDS = 24, SEED = 8;
+// (width, cup and the petal's own number are only read by the shader)
+const ANG = 0, BASE = 1, TILT = 2, LEN = 3, CURL = 6, LIFT = 8, RING = 9, GROWN = 10, FADE = 11, INK = 12, OPEN = 15, AWAY = 16, SIZE = 19, SPIN = 20;
 
 // ---------- the shaders ----------
-/** Where a petal's point (u along it, v across) is. a: angle, base, tilt, length; b: width, cup, curl, phase; c: lift, ring (0 outside), grown, faded. */
+/**
+ * Where a petal's point (u along it, v across) is. a: angle, base, tilt, length; b: width, cup, curl, phase; c: lift,
+ * ring (0 outside), grown, faded; d: where the flower it belongs to has its heart, and how large that is; e.x: how far
+ * it has tumbled about its own middle.
+ */
 const PETAL = `
 vec3 petal(vec2 q,vec4 a,vec4 b,vec4 c,float open){
  float u=q.x,g=c.z,o=clamp(open,0.,1.15),len=a.w*mix(.2,1.,g),st=u/8.,r=0.,z=0.;
@@ -36,15 +41,19 @@ vec3 petal(vec2 q,vec4 a,vec4 b,vec4 c,float open){
  float x=cos(a.x),y=sin(a.x);
  return vec3(p.x*x-p.y*y,p.x*y+p.y*x,p.z);
 }`;
+const LOOSE = `
+mat3 tumbled(){float t=e.x,s=sin(t),o=1.-cos(t);vec3 k=normalize(vec3(sin(b.w*40.),cos(b.w*40.),.55));
+ return mat3(1.)+s*mat3(0.,k.z,-k.y,-k.z,0.,k.x,k.y,-k.x,0.)+o*(outerProduct(k,k)-mat3(1.));}
+vec3 placed(vec3 p,mat3 t){float l=a.w*mix(.2,1.,c.z)*.5,r=a.y+l*cos(a.z);vec3 m=vec3(cos(a.x)*r,sin(a.x)*r,l*sin(a.z));return d.xyz+d.w*(m+t*(p-m));}`;
 const HEAD = "#version 300 es\nprecision highp float;";
-const IN = "layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;layout(location=3)in vec4 c;layout(location=4)in vec4 k;uniform mat4 M,V,S;";
+const IN = "layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;layout(location=3)in vec4 c;layout(location=4)in vec4 k;layout(location=5)in vec4 d;layout(location=6)in vec4 e;uniform mat4 M,V,S;";
 /** Seen from above an inner petal lies over an outer one, and the seeds over all: drawn a little nearer than they are, they never cut through one another. */
 const OVER = `uniform vec3 E;uniform float O;vec4 over(vec4 w,float b){vec4 g=V*w,n=V*vec4(w.xyz+normalize(E-w.xyz)*b*O*length(M[0].xyz),1.);g.z=n.z/n.w*g.w;return g;}`;
-const PETAL_VS = `${HEAD}${IN}out vec3 N,P,K;out vec2 U;out vec4 L;out vec3 C;${OVER}${PETAL}
-void main(){vec3 p=petal(q,a,b,c,k.w);float h=.012,u=min(q.x,.965),v=q.y*mix(1.,.8,smoothstep(.9,1.,q.x));
+const PETAL_VS = `${HEAD}${IN}out vec3 N,P,K;out vec2 U;out vec4 L;out vec3 C;${OVER}${PETAL}${LOOSE}
+void main(){mat3 f=tumbled();vec3 p=placed(petal(q,a,b,c,k.w),f);float h=.012,u=min(q.x,.965),v=q.y*mix(1.,.8,smoothstep(.9,1.,q.x));
  vec3 s=petal(vec2(u+h,v),a,b,c,k.w)-petal(vec2(max(u-h,0.),v),a,b,c,k.w),t=petal(vec2(u,v+h),a,b,c,k.w)-petal(vec2(u,v-h),a,b,c,k.w);
- N=mat3(M)*cross(s,t);vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;U=q;C=vec3(c.w,b.w,c.x);L=S*w;gl_Position=over(w,c.y*smoothstep(.25,.8,k.w));}`;
-const PETAL_SHADE = `${HEAD}${IN}${PETAL}void main(){gl_Position=S*M*vec4(petal(q,a,b,c,k.w),1.);}`;
+ N=mat3(M)*f*cross(s,t);vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;U=q;C=vec3(c.w,b.w,c.x);L=S*w;gl_Position=over(w,c.y*smoothstep(.25,.8,k.w)*d.w);}`;
+const PETAL_SHADE = `${HEAD}${IN}${PETAL}${LOOSE}void main(){gl_Position=S*M*vec4(placed(petal(q,a,b,c,k.w),tumbled()),1.);}`;
 /** What the light sees first is lit; soft at the edge, a little differently at every point. */
 const SHADE = (spread: string) => `uniform highp sampler2DShadow D;uniform vec3 E,Y;uniform float T;
 float lit(vec4 l,float off){vec3 s=l.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;s.z-=off*T;float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.283,n=0.;
@@ -81,7 +90,7 @@ const WALL_FS = `${HEAD}in vec4 L;in vec2 U;out vec4 o;${SHADE(".085")}uniform v
 const NONE = `${HEAD}void main(){}`;
 
 // ---------- a little of vectors ----------
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
 const minus = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -102,6 +111,7 @@ const between = (from: number, to: number, x: number): number => Math.max(0, Mat
 const AMBER: Rgb = [1, 0.479, 0.027], ORANGE: Rgb = [0.913, 0.254, 0.01], HUSK: Rgb = [0.584, 0.188, 0.005], GREEN: Rgb = [0.397, 0.623, 0.112];
 
 /** One flower: what it is to look like, and how far it has come to it. */
+const headOf = (seeds: number): number => 0.115 + 0.0205 * Math.sqrt(seeds);
 export class Flower {
   /** Where its heart is, how large it is, how it is turned about its stem and how its face leans (radians). */
   place = { x: 0, y: 0, z: 0, size: 1, turn: 0, leanX: 0, leanY: 0 };
@@ -122,9 +132,12 @@ export class Flower {
   private groups: number[] = [];
   private size = 0;
   private scale = 1;
-  /** How wide its heart is, from the middle out. */
+  /** How wide its heart is, from the middle out; and how much of the heart there is to see (its petals may be elsewhere). */
   heart = 0;
+  hearted = 1;
   private chosen: number | null = null;
+  /** How petals that have left the flower are drawn along: the pull, and what slows them. */
+  drift: [number, number] = [30, 9.4];
 
   /** How large it is drawn, with how many petals it has beside the others'. */
   get drawn(): number { return this.place.size * this.scale; }
@@ -132,24 +145,11 @@ export class Flower {
   /** `how`: "bloom" out of a bud, one ring after another; "wake", open already and only stirring; "turn", from what it was into this; "still", at once. */
   set(look: Look, how: "bloom" | "wake" | "turn" | "still"): void {
     const n = Math.min(MOST, look.petals.length), m = Math.min(MOST, Math.max(0, look.seeds)), { aim, now, wait } = this;
-    const head = 0.115 + 0.0205 * Math.sqrt(m), first = between(1, 14, n), full = between(0, 60, n);
-    const rings = n <= 8 ? [n] : n <= 21 ? [Math.ceil(n * 0.6), n - Math.ceil(n * 0.6)] : null;
-    const wide = Math.max(1, 6.2 / Math.max(3, rings ? rings[0]! : 9)) ** 0.55;
+    const head = headOf(m);
     for (let i = 0; i < n; i++) {
-      const j = rough(i), k = rough(i + 91), at = i * FIELDS, { ink } = look.petals[i]!;
-      let t = n === 1 ? 0 : i / (n - 1), angle = i * TURN + (j - 0.5) * 0.08;
-      if (rings) {
-        // (a few petals stand evenly, in a ring or two)
-        const ring = i < rings[0]! ? 0 : 1, place = i - (ring ? rings[0]! : 0), of = rings[ring]!;
-        angle = (place + ring * 0.5) / of * 2 * Math.PI + (j - 0.5) * 0.05;
-        t = ring ? 0.45 + 0.1 * place / of : 0.1 * place / of;
-      }
-      const e = t ** 0.9;
-      aim.set([
-        angle, head * (1 - 0.3 * t), (0.06 + e * 1.06) * first + (1.12 + 0.1 * t) * (1 - first) + (k - 0.5) * 0.035, (1.02 - 0.56 * e) * (0.98 + 0.04 * j) * (0.72 + 0.28 * first),
-        (0.285 - 0.1 * e) * (1.1 - 0.1 * full) * (0.97 + 0.06 * k) * wide, 0.56 + 0.3 * t, 0.4 + 0.45 * t, j,
-        0, t, 1, 0, ...ink, 1,
-      ], at);
+      const j = rough(i), at = i * FIELDS, { ink, long = 1 } = look.petals[i]!, t = this.pose(i, i, n, head);
+      aim[at + LEN]! *= long;
+      aim.set([1, 0, ...ink, 1, 0, 0, 0, 1, 0], at + GROWN);
       if (how === "bloom") {
         now.set(aim.subarray(at, at + FIELDS), at);
         now[at + OPEN] = 0;
@@ -187,6 +187,26 @@ export class Flower {
     this.focus(this.chosen !== null && this.groups.includes(this.chosen) ? this.chosen : null);
   }
 
+  /** Petal `p` is to stand as the `i`th of `n` round a heart so wide; how far in it is (0 outside, 1 inside). */
+  private pose(p: number, i: number, n: number, head: number): number {
+    const first = between(1, 14, n), full = between(0, 60, n), j = rough(p), k = rough(p + 91);
+    const rings = n <= 8 ? [n] : n <= 21 ? [Math.ceil(n * 0.6), n - Math.ceil(n * 0.6)] : null;
+    const wide = Math.max(1, 6.2 / Math.max(3, rings ? rings[0]! : 9)) ** 0.55;
+    let t = n === 1 ? 0 : i / (n - 1), angle = i * TURN + (j - 0.5) * 0.08;
+    if (rings) {
+      // (a few petals stand evenly, in a ring or two)
+      const ring = i < rings[0]! ? 0 : 1, place = i - (ring ? rings[0]! : 0), of = rings[ring]!;
+      angle = (place + ring * 0.5) / of * 2 * Math.PI + (j - 0.5) * 0.05;
+      t = ring ? 0.45 + 0.1 * place / of : 0.1 * place / of;
+    }
+    const e = t ** 0.9;
+    this.aim.set([
+      angle, head * (1 - 0.3 * t), (0.06 + e * 1.06) * first + (1.12 + 0.1 * t) * (1 - first) + (k - 0.5) * 0.035, (1.02 - 0.56 * e) * (0.98 + 0.04 * j) * (0.72 + 0.28 * first),
+      (0.285 - 0.1 * e) * (1.1 - 0.1 * full) * (0.97 + 0.06 * k) * wide, 0.56 + 0.3 * t, 0.4 + 0.45 * t, j, 0, t,
+    ], p * FIELDS);
+    return t;
+  }
+
   /** The seeds, from the middle out, on a low dome; the dome itself is the first of them. */
   private sow(m: number, head: number, how: "bloom" | "turn" | "still" | "wake"): void {
     const { seeds, seedAim, seedWait } = this, top = (r: number): number => 0.055 + 0.115 * Math.sqrt(1 - 0.94 * r * r);
@@ -206,6 +226,32 @@ export class Flower {
     if (how === "bloom") seeds[3] = 0, (this.seedPace[0] = 0);
     this.grains = how === "still" ? m : Math.max(this.grains, m);
     if (how === "still") for (let j = 0; j <= m; j++) seeds[j * SEED + 3] = seedAim[j]!, (seedWait[j] = 0), (this.seedPace[j] = 0);
+  }
+
+  /**
+   * Each petal to a place in some flower: the `i`th of `n` round a heart with so many seeds, which is at `at` (from this
+   * flower's own heart, in its own measure) and so large. `grown` 0: gone from sight once it is there.
+   */
+  arrange(of: (p: number) => { i: number; n: number; seeds: number; at: V3; size: number; wait: number; grown?: number; spin?: number }): void {
+    const { aim, now } = this;
+    for (let p = 0; p < this.count; p++) {
+      const { i, n, seeds, at, size, wait, grown = 1, spin = 0 } = of(p), f = p * FIELDS;
+      this.pose(p, i, n, headOf(seeds));
+      now[f + ANG]! += Math.round((aim[f + ANG]! - now[f + ANG]!) / (2 * Math.PI)) * 2 * Math.PI;
+      aim[f + GROWN] = grown;
+      aim.set([...at, size, spin], f + AWAY);
+      this.wait[p] = wait;
+    }
+  }
+  /** Petal `p` is here, so large and so tumbled, and nowhere on its way: falling, or in the wind (yearstage.ts moves it). */
+  loose(p: number, at: V3, size: number, spin: number): void {
+    for (const list of [this.now, this.aim]) list.set([...at, size, spin], p * FIELDS + AWAY);
+    this.pace.fill(0, p * FIELDS + AWAY, p * FIELDS + SPIN + 1);
+  }
+  /** Pushes petal `p`: so fast, in its flower's own measure a second. */
+  push(p: number, by: V3, spin = 0): void {
+    by.forEach((v, c) => { this.pace[p * FIELDS + AWAY + c]! += v; });
+    this.pace[p * FIELDS + SPIN]! += spin;
   }
 
   /** One group's petals come forward and the rest pale; null: all as they are. */
@@ -244,7 +290,7 @@ export class Flower {
         if (Math.abs(left) < 5e-4 && Math.abs(pace[at + f]!) < 5e-3) { now[at + f] = to; pace[at + f] = 0; continue; }
         moving = true;
         // (a spring for each: opening and growing are slow and go a little past, the rest are quick)
-        const [k, c] = f === OPEN ? [30, 8.2] : f === GROWN ? [60, 13] : f === LIFT ? [190, 20] : f >= INK ? [70, 16.5] : [58, 14.5];
+        const [k, c] = f === OPEN ? [30, 8.2] : f === GROWN ? [60, 13] : f === LIFT ? [190, 20] : f >= AWAY ? this.drift : f >= INK ? [70, 16.5] : [58, 14.5];
         pace[at + f]! += (left * k - pace[at + f]! * c) * dt;
         now[at + f]! += pace[at + f]! * dt;
       }
@@ -264,8 +310,8 @@ export class Flower {
     return moving;
   }
 
-  matrix(): M4 {
-    const { x, y, z, turn, leanX, leanY } = this.place, s = this.drawn, [c, d] = [Math.cos(turn), Math.sin(turn)], [e, f] = [Math.cos(leanX), Math.sin(leanX)], [g, h] = [Math.cos(leanY), Math.sin(leanY)];
+  matrix(part = 1): M4 {
+    const { x, y, z, turn, leanX, leanY } = this.place, s = this.drawn * part, [c, d] = [Math.cos(turn), Math.sin(turn)], [e, f] = [Math.cos(leanX), Math.sin(leanX)], [g, h] = [Math.cos(leanY), Math.sin(leanY)];
     const spun = new Float32Array([c, d, 0, 0, -d, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), aboutX = new Float32Array([1, 0, 0, 0, 0, e, f, 0, 0, -f, e, 0, 0, 0, 0, 1]), aboutY = new Float32Array([g, 0, -h, 0, 0, 1, 0, 0, h, 0, g, 0, 0, 0, 0, 1]);
     const m = times(aboutX, times(aboutY, spun));
     for (let i = 0; i < 12; i++) m[i]! *= i % 4 === 3 ? 1 : s;
@@ -283,9 +329,10 @@ export class Flower {
   }
 
   /** Where the middle of petal `i` is, in the flower's own space (near enough, for a finger to find it). */
-  middle(i: number): V3 {
-    const at = i * FIELDS, n = this.now, tilt = n[at + TILT]! + 0.25 * n[at + CURL]!, reach = 0.66 * n[at + LEN]!, r = n[at + BASE]! + Math.cos(tilt) * reach;
-    return [r * Math.cos(n[at + ANG]!), r * Math.sin(n[at + ANG]!), Math.sin(tilt) * reach + n[at + RING]! * 0.085];
+  middle(i: number, along = 0.66): V3 {
+    const at = i * FIELDS, n = this.now, tilt = n[at + TILT]! + 0.25 * n[at + CURL]!, reach = along * n[at + LEN]!, r = n[at + BASE]! + Math.cos(tilt) * reach;
+    const s = n[at + SIZE]!;
+    return [n[at + AWAY]! + s * r * Math.cos(n[at + ANG]!), n[at + AWAY + 1]! + s * r * Math.sin(n[at + ANG]!), n[at + AWAY + 2]! + s * (Math.sin(tilt) * reach + n[at + RING]! * 0.085)];
   }
 }
 
@@ -293,14 +340,14 @@ export class Flower {
 type Program = { it: WebGLProgram; at: Record<string, WebGLUniformLocation> | null };
 type Shape = { at: WebGLBuffer; order: WebGLBuffer; n: number };
 type Drawing = { set: WebGLVertexArrayObject; n: number };
-/** Drawn smaller than this, a flower is drawn coarsely. */
-const SMALL = 0.4;
 /** What draws them, on one canvas. Null where the browser has no WebGL 2, or will not give it. */
 export class Garden {
   readonly flowers: Flower[] = [];
   view: View = { high: 56, far: 6.4, at: [0, -0.05, 0.12], wide: 24 };
   /** How far from the middle of things shadows are worked out, and the wall or ground they fall on (a point, and two sides). */
   reach = 1.5;
+  /** Drawn smaller than this, a flower is drawn coarsely. */
+  coarse = 0;
   middle: V3 = [0, 0, 0.1];
   wall: { at: V3; across: V3; up: V3; /** where the light that throws it comes from */ light: V3 } | null = null;
   /** Where the light comes from. */
@@ -338,8 +385,8 @@ export class Garden {
     this.dome = [dome(6, 12), dome(2, 6)];
     this.tube = this.shaped(this.grid(24, 8, (i, j) => [i, j * 2 * Math.PI]), 2, null, 0, 0);
     // (a pair of leaves, one to each side)
-    const pair = new Float32Array([0.12, 2.9].flatMap((side, i) => [side, 0.01, 0.62 - i * 0.12, 1, 0.21, 0.5, 0.95, i * 0.4, 0, 0, 1, 0, ...GREEN, 1]));
-    this.leaves = this.shaped(this.blade[0], 2, this.buffer(pair), 4, FIELDS);
+    const pair = new Float32Array([0.12, 2.9].flatMap((side, i) => [side, 0.01, 0.62 - i * 0.12, 1, 0.21, 0.5, 0.95, i * 0.4, 0, 0, 1, 0, ...GREEN, 1, 0, 0, 0, 1, 0, 0, 0, 0]));
+    this.leaves = this.shaped(this.blade[0], 2, this.buffer(pair), 6, FIELDS);
     this.square = gl.createVertexArray()!;
     gl.bindVertexArray(this.square);
     this.feed(0, this.buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), 2, 0, 0, 0);
@@ -418,7 +465,7 @@ export class Garden {
     let set = this.sets.get(flower);
     if (set) return set;
     const { gl } = this, petalData = this.buffer(flower.now, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), ballData = this.buffer(flower.seeds, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
-    this.sets.set(flower, set = { petalData, ballData, petals: this.blade.map((s) => this.shaped(s, 2, petalData, 4, FIELDS)), balls: this.dome.map((s) => this.shaped(s, 3, ballData, 2, SEED)) });
+    this.sets.set(flower, set = { petalData, ballData, petals: this.blade.map((s) => this.shaped(s, 2, petalData, 6, FIELDS)), balls: this.dome.map((s) => this.shaped(s, 3, ballData, 2, SEED)) });
     return set;
   }
 
@@ -448,7 +495,7 @@ export class Garden {
     const all = (petal: Program, ball: Program, stem: Program, coarse = false): void => {
       let at = use(petal);
       this.flowers.forEach((f, i) => {
-        const { set, n } = this.setOf(f).petals[coarse || f.drawn < SMALL ? 1 : 0]!;
+        const { set, n } = this.setOf(f).petals[coarse || f.drawn < this.coarse ? 1 : 0]!;
         gl.bindVertexArray(set);
         gl.uniformMatrix4fv(at.M!, false, matrices[i]!);
         gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, f.petals);
@@ -459,11 +506,11 @@ export class Garden {
       });
       at = use(ball);
       this.flowers.forEach((f, i) => {
-        const { set, n } = this.setOf(f).balls[coarse || f.drawn < SMALL ? 1 : 0]!;
+        const { set, n } = this.setOf(f).balls[coarse || f.drawn < this.coarse ? 1 : 0]!;
         if (at.O) gl.uniform1f(at.O, 0.55 * between(30, 52, view.high) * between(0.25, 0.8, f.open));
         gl.bindVertexArray(set);
-        gl.uniformMatrix4fv(at.M!, false, matrices[i]!);
-        gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, f.grains + 1);
+        gl.uniformMatrix4fv(at.M!, false, f.hearted === 1 ? matrices[i]! : f.matrix(Math.max(0, f.hearted)));
+        if (f.hearted > 0.001) gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, f.grains + 1);
       });
       at = use(stem);
       gl.bindVertexArray(this.tube.set);

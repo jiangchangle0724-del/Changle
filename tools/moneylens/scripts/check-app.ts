@@ -2922,7 +2922,7 @@ try {
     assert.equal(await cold.locator(".dashboard-insights").evaluate((el) => el.parentElement!.lastElementChild === el), true, "nothing under the findings to move");
     console.log("C78: slow 3G home painted with lazy scripts held, then the findings respected the prior dismissal and moved nothing");
     const sheets = await cold.locator('link[rel="stylesheet"]').evaluateAll((links) => links.map((link) => new URL((link as HTMLLinkElement).href).pathname.replace(/-[^/]*$/, "")));
-    assert.deepEqual(sheets.sort(), ["/assets/Insights", "/assets/app"], "only the first stylesheet and the findings' own on a cold home");
+    assert.deepEqual(sheets.sort(), ["/assets/Bloom", "/assets/Insights", "/assets/app"], "only the first stylesheet, the flowers' and the findings' own on a cold home");
 
     // Use the already synced phone before the cold screen reloads and retry probes.
     // The initial request set above stays frozen. Each cold reload below starts a new log.

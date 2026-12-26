@@ -1,7 +1,7 @@
 /** A month as a flower (src/app/bloom.ts): what a petal is worth, how many there are, and how they are shared. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bloomOf, MOST_PETALS, MOST_SEEDS, worthOf } from "../src/app/bloom";
+import { bloomOf, MOST_PETALS, MOST_SEEDS, worthOf, yearBloom } from "../src/app/bloom";
 import type { MonthSum } from "../src/app/month";
 
 const month = (shares: [string | null, number][], income = 0, name = "2026-12"): MonthSum => {
@@ -15,7 +15,7 @@ test("a petal is worth a round amount, the same for every month that stands besi
   assert.equal(worthOf([month([["dining", 900]])]), 100, "never less than one of the currency's own");
   for (const top of [1, 99, 100, 9_000, 9_001, 18_000, 45_001, 123_456, 9_999_999, 1_234_567_890]) {
     const months = [month([["housing", top]], top * 3), month([["housing", Math.ceil(top / 7)]], 0)], worth = worthOf(months);
-    assert.match(String(worth), /^[125]0*$/);
+    assert.match(String(worth), /^(?:[125]|25)0*$/);
     for (const m of months) { const b = bloomOf(m, worth); assert.ok(b.petals >= 1 && b.petals <= MOST_PETALS && b.seeds <= MOST_SEEDS, `${top}: ${b.petals} ${b.seeds}`); }
     assert.ok(worth === 100 || bloomOf(months[0]!, worth).petals > MOST_PETALS / 2.6 || bloomOf(months[0]!, worth).seeds > MOST_SEEDS / 2.6, `${top}: a full flower, not a bare one`);
   }
@@ -46,4 +46,16 @@ test("nothing spent is no flower; a refund is no petal; more spent than came in 
   assert.deepEqual(bloomOf(month([["dining", 300], ["shopping", -9_000]]), 5_000).parts.map((p) => [p.category, p.petals]), [["dining", 1]]);
   assert.deepEqual((({ seeds, known }) => [seeds, known])(bloomOf(month([["housing", 300_000]], 200_000), 5_000)), [0, true]);
   assert.deepEqual((({ seeds, known }) => [seeds, known])(bloomOf(month([["housing", 300_000]]), 5_000)), [0, false], "with no pay in the records nothing is said of what was kept");
+});
+
+test("the year's petals are the months' own: none is made up and none is lost", () => {
+  const months = [month([["housing", 175_000], ["dining", 9_000]], 300_000, "2026-10"), month([["housing", 175_000], ["travel", 110_000]], 300_000, "2026-11"), month([["dining", 21_000]], 0, "2026-12")];
+  const by = new Map<string | null, number>();
+  for (const m of months) for (const s of m.shares) by.set(s.category, (by.get(s.category) ?? 0) + s.amount);
+  const year = month([...by].sort((a, b) => b[1] - a[1]), 600_000, "2026"), { bloom, from } = yearBloom(year, months, 10_000);
+  assert.equal(from.length, bloom.petals);
+  const of = (category: string): number[] => { let at = 0; for (const p of bloom.parts) { if (p.category === category) return from.slice(at, at + p.petals); at += p.petals; } return []; };
+  assert.deepEqual([...new Set(of("travel"))], [1], "the trip's petals all come from the month of the trip");
+  assert.ok(Math.abs(of("housing").filter((m) => m === 0).length - of("housing").filter((m) => m === 1).length) <= 1);
+  assert.ok(of("dining").every((m) => m !== 1) && of("dining").includes(2));
 });
