@@ -16,7 +16,7 @@ import { endsOf } from "./carrying";
 import type { Ledger, Transfer } from "./core";
 import { money } from "./format";
 import { whenText } from "./history";
-import { aroundLine, paysLine, transferLine } from "./lines";
+import { aroundLine, partOf, paysLine, transferLine } from "./lines";
 import { thankedFor } from "./mailbook";
 import { Thanked } from "./Mails";
 import { FromTo } from "./parts";
@@ -46,6 +46,7 @@ export function PaidSheet({ ledger, id, me, lang, mayChange, onClose }: { ledger
   const t = last.current;
   const around = t && !t.moved && aroundLine(ledger, t, me, lang);
   const both = !!t?.moved && typeof endsOf(t, ledger) !== "string";
+  const whole = partOf(ledger, t?.id);
   return (
     <Sheet
       open={!!found}
@@ -85,6 +86,7 @@ export function PaidSheet({ ledger, id, me, lang, mayChange, onClose }: { ledger
           ) : (
             <>
               <p className="split-note">{say(lang, "paidWhen", { when: whenText(t.at, Date.now(), lang) })}</p>
+              {whole && <p className="split-note">{say(lang, "paidPartBody", { name: whole })}</p>}
               {around && <p className="split-note">{around}</p>}
               {t.to === me && <Thanked key={t.id} ledger={ledger} t={t} lang={lang} />}
               {mayChange && <p className="split-note">{say(lang, "paidWrong")}</p>}

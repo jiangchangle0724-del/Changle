@@ -145,12 +145,18 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
                 <dd>{sum(Math.abs(person.offset))}</dd>
               </div>
             )}
+            {person.covers !== 0 && (
+              <div>
+                <dt>{say(lang, person.covers > 0 ? "personCoverGets" : "personCoverOwes")}</dt>
+                <dd>{sum(Math.abs(person.covers))}</dd>
+              </div>
+            )}
             <div className="is-total">
               <dt>{say(lang, personStands(person).word)}</dt>
               <dd>{sum(Math.abs(person.net))}</dd>
             </div>
           </dl>
-          <p className="split-note">{say(lang, person.offset ? "personHowOffset" : "personHow")}</p>
+          <p className="split-note">{say(lang, person.offset || person.covers ? "personHowOffset" : "personHow")}</p>
           {sides && (
             <div className="split-statement-change">
               <AdjustButton lang={lang} onClick={adjusting.begin} />

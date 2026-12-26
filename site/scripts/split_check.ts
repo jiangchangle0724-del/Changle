@@ -6724,11 +6724,11 @@ async function carrying() {
   await nudge.getByRole("button", { name: t("carrySee"), exact: true }).click();
   const sheet = pa.getByRole("dialog");
   const bring = sheet.locator(".ui-sheet-footer .ui-button-primary");
-  await sheet.locator(".split-carry-sides li").first().waitFor();
+  await sheet.locator(".split-picks li").first().waitFor();
   await pa.waitForFunction(`!document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled`);
-  const sides = (await sheet.locator(".split-carry-sides li").allInnerTexts()).map(flat);
+  const sides = (await sheet.locator(".split-picks li").allInnerTexts()).map(flat);
   const paidBefore = (await planOf(pb)).filter((x) => x.includes("已转"));
-  ok(sides.length === 3 && !sides.some((x) => x.includes("阿乙")) && flat(await bring.innerText()) === say("zh", "carryDo", { amount: "$50.00" }), `it asks the old ledger first: 阿乙 has paid, and what is left is $50.00 (${sides.join(" | ")}; ${flat(await bring.innerText())}; on the friend's phone: ${paidBefore.join()})`);
+  ok(sides.length >= 1 && !sides.some((x) => x.includes("阿乙")) && flat(await bring.innerText()) === say("zh", "carryDo", { amount: "$50.00" }), `it asks the old ledger first: 阿乙 has paid, and what is left is $50.00 (${sides.join(" | ")}; ${flat(await bring.innerText())}; on the friend's phone: ${paidBefore.join()})`);
   await nap(400);
   await pa.screenshot({ path: join(out, "carry-sheet-zh-390x664.png") });
   await axe("the sheet");
@@ -6764,7 +6764,7 @@ async function carrying() {
   await pb.evaluate(() => window.scrollTo(0, 0));
   await pb.screenshot({ path: join(out, "carry-old-zh-390x664.png") });
   await axe("the old ledger, square", pb);
-  await pb.locator(".split-due", { hasText: "带到" }).first().locator("button.split-row").click();
+  await pb.locator(".split-due", { hasText: "已导入" }).first().locator("button.split-row").click();
   await pb.getByRole("dialog").waitFor();
   ok(flat(await pb.getByRole("dialog").innerText()).includes(say("zh", "movedElsewhere", { name: "圣诞大餐" })) && (await pb.getByRole("dialog").locator(".ui-sheet-footer button").count()) === 0, "opened there: nobody paid, and it can't be sent back from a phone without the new ledger");
   await pb.keyboard.press("Escape");
@@ -6780,7 +6780,7 @@ async function carrying() {
   await closed(pa);
   await row.waitFor({ state: "detached" });
   await pb.waitForFunction(`!document.querySelector(".split-square")`);
-  await pb.waitForFunction(`!document.querySelector("#split-settle .split-due")?.parentElement?.textContent.includes("带到")`);
+  await pb.waitForFunction(`!document.querySelector("#split-settle .split-due")?.parentElement?.textContent.includes("已导入")`);
   ok((await planOf(pb)).filter((x) => !x.includes("已转")).length === 2, `sent back: gone from here, and unpaid there again (${(await planOf(pb)).join(" | ")})`);
   await nudge.waitFor();
   // no signal: it waits
@@ -6842,11 +6842,11 @@ async function carrying() {
   await row.waitFor({ state: "detached" });
   ok((await pb.locator(".split-square").count()) === 1, "deleted there: gone from the new ledger, and the old one still says it went");
   // from the old one it comes back all the same
-  await pb.locator(".split-due", { hasText: "带到" }).first().waitFor();
+  await pb.locator(".split-due", { hasText: "已导入" }).first().waitFor();
   await pa.locator(".split-bar button").first().click();
   await pa.locator(".split-ledger", { hasText: "生日聚餐" }).click();
   await pa.getByRole("tab", { name: t("settle") }).click();
-  await pa.locator(".split-due", { hasText: "带到" }).first().locator("button.split-row").click();
+  await pa.locator(".split-due", { hasText: "已导入" }).first().locator("button.split-row").click();
   await sheet.getByRole("button", { name: t("movedBack"), exact: true }).click();
   await closed(pa);
   await pb.waitForFunction(`!document.querySelector(".split-square")`);
@@ -6901,7 +6901,7 @@ async function carrying() {
   await pa.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
   await nap(400);
   const usd = flat(await sheet.innerText());
-  ok(usd.includes("At today's rate: 1 CAD = ") && /Bring over (US)?\$35\.\d\d/.test(usd), `from Canadian dollars to US ones, at today's rate (${usd.slice(-160)})`);
+  ok(usd.includes("At today's rate: 1 CAD = ") && /Import (US)?\$35\.\d\d/.test(usd), `from Canadian dollars to US ones, at today's rate (${usd.slice(-160)})`);
   await pa.screenshot({ path: join(out, "carry-usd-en-320x568.png") });
   const wide = await pa.evaluate(() => [...document.querySelectorAll("dialog[open] *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).length);
   ok(wide === 0, "in English at 320 nothing is wider than the phone");

@@ -18,7 +18,7 @@ import { balances, offsetEnds, lateOn, settlement, toMinor, type Expense, type L
 import { decimalsOf, money, typed as asTyped } from "./format";
 import { press, totalOf, type Key } from "./input";
 import { dueNow } from "./interest";
-import { calledOf, lessOrMore, nameFor, offsetLine, paysLine } from "./lines";
+import { calledOf, coverSaid, lessOrMore, nameFor, offsetLine, paysLine } from "./lines";
 import { after, offsetOf, WAYS, type Sides, type Told, type Way } from "./offset";
 import { NOTE_MAX } from "./ops";
 import { FromTo, Keypad, keepInSight, useRealKeys } from "./parts";
@@ -195,7 +195,7 @@ export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }
           {told.map(({ e, by }) => {
             const two = Object.values(offsetEnds(e));
             const whose = offsetLine(e, ledger, me, lang);
-            const line = !plain ? `${whose} ${money(e.amount, ledger.currency, lang)}` : on && two.every((id) => on.includes(id)) ? lessOrMore(by, ledger.currency, lang) : `${lessOrMore(by, ledger.currency, lang)} · ${whose}`;
+            const line = e.covers && on ? coverSaid(ledger, e, { from: on[0], to: on[1] }, by, me, lang) : !plain || e.covers ? `${whose} ${money(e.amount, ledger.currency, lang)}` : on && two.every((id) => on.includes(id)) ? lessOrMore(by, ledger.currency, lang) : `${lessOrMore(by, ledger.currency, lang)} · ${whose}`;
             return (
               <li key={e.id}>
                 <span>
@@ -243,7 +243,7 @@ export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose
         e &&
         mayChange && (
           <Button tone="quiet" size="lg" block icon={Trash2} onClick={() => (onClose(), onRemove(e.id))}>
-            {say(lang, "offsetRemove")}
+            {say(lang, e.covers ? "coverRemove" : "offsetRemove")}
           </Button>
         )
       }
@@ -253,7 +253,7 @@ export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose
           <FromTo ledger={ledger} from={ends.from} to={ends.to} />
           <p className={`split-figure ${sizeClass(money(e.amount, ledger.currency, lang))}`}>{money(e.amount, ledger.currency, lang)}</p>
           <p className="split-note">{offsetLine(e, ledger, me, lang)}</p>
-          <p className="split-note">{say(lang, "offsetBody")}</p>
+          <p className="split-note">{say(lang, e.covers ? "coverBody" : "offsetBody")}</p>
         </div>
       )}
     </Sheet>
