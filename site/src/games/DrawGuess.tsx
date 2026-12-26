@@ -29,6 +29,7 @@ import { useLights } from "../party/draw/useLights";
 import { Wall } from "../party/draw/Wall";
 import { Word } from "../party/draw/Word";
 import { WordCards } from "../party/draw/WordCards";
+import { Clauses } from "../home/wish/Clauses";
 import { go } from "../router";
 import { UI } from "../i18n";
 import "../styles/draw.css";
@@ -479,7 +480,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
                 {count}
               </span>
             )}
-            {drawing && tip && inkNow.empty && !timeUp && <p className="dg-tip">{tip}</p>}
+            {drawing && tip && inkNow.empty && !timeUp && <p className="dg-tip">{zh ? <Clauses>{tip}</Clauses> : tip}</p>}
             {drawing && !timeUp && secs <= 10 && (
               <span className="dg-last" key={secs} aria-hidden="true">
                 {secs}

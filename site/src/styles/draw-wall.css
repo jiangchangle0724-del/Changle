@@ -281,6 +281,8 @@
   font-weight: 800;
   text-align: center;
   text-shadow: var(--breath);
+  text-wrap: balance;
+  word-break: keep-all; /* (Chinese breaks between its clauses: home/wish/Clauses.tsx) */
   pointer-events: none;
 }
 .dg-skip {
