@@ -1740,7 +1740,7 @@ test.describe("T42 · this week's pickups", () => {
     await expect(page.locator(".slot")).toHaveCount(0);
     await page.locator(".slot-day").last().click();
     await expect(page.locator(".slot-day").last()).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText("11–11:30 am");
+    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText("11 am to 11:30 am");
     await typeWho(page, "Sky", "6045550167");
     await send(page);
     await expect(page).toHaveURL(ORDER_URL);
