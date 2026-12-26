@@ -5427,7 +5427,7 @@ describe("店员账号 (a shop's helpers)", () => {
     const at = await start();
     const shop = `/my/shops/${at.slug}`;
     const home = async () => (await get<MyHome>("/my", help)).data.shops.find((mine) => mine.slug === at.slug);
-    const rename = () => post<MyShopPage>(shop, { name: "大米新店", kind: "leader", about: "", contact: "", pay: "", permit: "" }, help);
+    const rename = () => post<MyShopPage>(shop, { changed: ["name"], name: "大米新店" }, help);
     const startBuy = () => post<Made>(`${shop}/offers`, offerDoc(Date.now() + DAY), help);
     const { code } = (await place(at, [["五常大米", 1000]])).data.order;
 

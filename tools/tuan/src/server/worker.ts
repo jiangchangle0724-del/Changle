@@ -135,8 +135,8 @@ import { priceAt } from "../engine/sale";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX } from "../engine/offer";
 import { awayLeft, isAway, readAway } from "../engine/away";
 import { DOOR_DAYS, DOOR_MAX } from "../engine/place";
-import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, NOTE_MAX, onSale, orderLimits, priceCart, quoteOf, sameQuote, takeGoods, takeOrder, taxesOn, TRACK_MAX, without, type Refused } from "../engine/order";
-import { talkMessage, runMessage, seatMessage, shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, shopTableMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, presentMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { bookedPlaces, type BookedOrder, isLinkKey, isOpen, KEY_RE, leftOf, linkKey, LINES_MAX, NOTE_MAX, onSale, orderLimits, priceCart, quoteOf, sameQuote, takeGoods, takeOrder, taxesOn, TRACK_MAX, without, type Refused } from "../engine/order";
+import { paidMessage, talkMessage, runMessage, seatMessage, shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, shopTableMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, presentMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { labelAt } from "../engine/quote";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { hadOf, partyState, partyUntil, PARTY_PEOPLE, readPart, sharesOf, wholeOf, withPart, type Part, type PartLine } from "../engine/party";
@@ -197,7 +197,8 @@ import { bareGoods, putPictures } from "./pictures";
 import { costGoods, costsIn, setCosts } from "./costs";
 import { addWait, dropWait, expireWaits, fillDaily, goodStands, letGo, phonesWaiting, setStock, stillWaits, stockOf, tellBack, wireWait } from "./stock";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanAt, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
-import { bookingNotice, customNotice } from "../engine/notice";
+import { bookingNotice, customNotice, paidNotice } from "../engine/notice";
+import { paidAnew, type Paid } from "../engine/pay";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
 import { callsOf, sampleCalls, waitingNos } from "../engine/screen";
 import { readSeatWanted, sampleSeats, seatCounts, seatHour, seatsFree, seatsToTell, seatUntil } from "../engine/seats";
@@ -370,6 +371,7 @@ import { cameAfter, keepNew, onNow, readAreas, readNew, rollOffers, seriesFrom, 
 import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, runsWithMade, saveRun, someGoods } from "./runs";
 import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
+import { settleAccount } from "./whose";
 
 /** The most an order's body may be, and a whole group buy's. */
 const ORDER_BODY_MAX = 16_000;
@@ -452,7 +454,7 @@ async function onlyNew(req: Request, count: Promise<string>, read: () => Promise
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
-  bad: 400, payemail: 400, vouch: 400, name: 400, phone: 400, lines: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
+  payown: 403, bad: 400, payemail: 400, vouch: 400, name: 400, phone: 400, lines: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
   title: 400, closes: 400, opens: 400, email: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, away: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
@@ -1456,7 +1458,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   const input = await body(req, ORDER_BODY_MAX * 6);
   if (Array.isArray(input?.lines) && input.lines.length > LINES_MAX) return refuse("lines");
   if (input && JSON.stringify({ ...input, quote: undefined }).length > ORDER_BODY_MAX) return refuse("bad");
-  if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
+  if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key) || isLinkKey(input.key)) return refuse("bad");
   const net = await networkOf(req);
   if ((await bump(db, `order:${net}`, now)) > ORDERS_PER_NETWORK) return refuse("limit");
   const phone = phoneDigits(input.phone);
@@ -1469,7 +1471,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   // 一起点 (T169): everybody's goods, for the phone that started it to order, once
   const filled = input.party === undefined || input.party === null ? null : await partyAsked(db, offerId, input.party);
   if (filled instanceof Response) return filled;
-  const placed = await putIn(env, ctx, offerId, { ...(input as PlacedInput), ...(filled && { key: `party-${filled.token}` }) }, {
+  const placed = await putIn(env, ctx, offerId, { ...(input as PlacedInput), ...(filled && { key: linkKey("party", filled.token) }) }, {
     initial, net, sample, to: to && { ...to.to, took: false, note: "" }, party: filled,
     whose: account && { id: account.id, own: async (shopId) => account.owner || (await memberRole(db, shopId, account.email)) !== null },
   }, now);
@@ -1774,7 +1776,7 @@ async function takePresent(req: Request, env: Env, ctx: ExecutionContext | undef
   const { how, pickupId, ruleId, address, slot } = input;
   const { about: _about, ...order } = one.input;
   const put = (code: unknown) =>
-    putIn(env, ctx, one.offerId, { ...order, code, key: `present-${token}`, how, pickupId, ruleId, address, slot }, {
+    putIn(env, ctx, one.offerId, { ...order, code, key: linkKey("present", token), how, pickupId, ruleId, address, slot }, {
       initial: book, net, sample: false, whose: one.account ? { id: one.account, own: async () => one.own } : null,
       to: { name, phone, words: one.words, took: true, note: cleanLines(input.note, NOTE_MAX) },
     }, now);
@@ -2334,7 +2336,7 @@ async function keepReviewPhoto(req: Request, env: Env, shopId: string, of: Revie
     if (copies.medium) await env.PHOTOS.put(photoKey(id, "m"), copies.medium.bytes, { metadata: { type: copies.medium.type } });
     await keepPhoto(db, id, shopId, copies.large.length + copies.small.length + (copies.medium?.bytes.length ?? 0), now, !!copies.medium);
     await bump(db, PHOTOS_ALL, now);
-  } else if (copies.medium) await keepMedium(env, id, copies.medium);
+  }
   await noteReviewPhoto(db, of, id, now);
   return json({ id } satisfies Made, 201);
 }
@@ -3024,7 +3026,11 @@ async function signedIn(req: Request, env: Env, ctx: ExecutionContext | undefine
   }
   const network = `signin:${await networkOf(req)}`;
   const asked = await whoIs(token, env, ctx, async () => (await used(env.DB, network, now)) < SIGNINS_PER_NETWORK);
-  if (asked.ok) return asked.who;
+  if (asked.ok) {
+    // (its shops are its own, whatever its email is or was: src/server/whose.ts)
+    await settleAccount(env.DB, asked.who, now);
+    return asked.who;
+  }
   if (asked.error === "signin") await bump(env.DB, network, now);
   return refuse(asked.error);
 }
@@ -3251,7 +3257,7 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const [listed, summary, helpers, gives] = await Promise.all([
     shopListed(db, shop.id), shopSummary(db, shop.id), can(member.rights, "people") ? helpersOf(db, shop.id) : undefined, who.owner && shop.status === "pending" ? givesOf(db) : null,
   ]);
-  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed, summary, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers, ...(gives ? { give: gives.get(slug) } : {}) } satisfies MyShopPage);
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed, summary, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers, ...(member.role === "full" ? {} : { helps: true as const }), ...(gives ? { give: gives.get(slug) } : {}) } satisfies MyShopPage);
 }
 
 /** 店员权限: list and manage helpers independently of access to shop settings. */
@@ -3262,7 +3268,9 @@ async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, 
   if (req.method === "GET") return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
   const input = await body(req, ORDER_BODY_MAX);
   if (!input || (input.do !== "add" && input.do !== "remove" && input.do !== "rights")) return refuse("bad");
-  const email = readEmail(input.email);
+  // (one already there is named as the list has it: an email, or one put aside, src/server/whose.ts)
+  const there = input.do !== "add" && typeof input.email === "string" ? (await helpersOf(db, shop.id)).find((one) => one.email === input.email) : undefined;
+  const email = there ? there.email : readEmail(input.email);
   if (!email) return refuse("email");
   const rights = input.do === "add" && input.rights === undefined ? CLERK : readRights(input.rights);
   if (input.do === "remove") {
@@ -3276,10 +3284,21 @@ async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, 
   return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
 }
 
-async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
+/** The times a day a shop's people are told that how it's paid was changed. */
+const PAID_TOLD = 6;
+async function tellPaid(env: Env, shop: Shop, paid: Paid, by: string, now: number): Promise<void> {
+  if ((await bump(env.DB, `paid:${shop.id}`, now)) > PAID_TOLD) return;
+  const run = await membersOf(env.DB, shop.id, MEMBERS_PUSHED);
+  const subs = await subsOf(env.DB, "merchant", run);
+  await sendPushes(env, subs.map((sub) => ({ sub, message: paidMessage(sub.lang, shop) })), now, true);
+  await mailEach(env, run, paidNotice(shop.name, by, paid), `/my/s/${shop.slug}`);
+}
+
+async function saveMyShop(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, slug: string): Promise<Response> {
+  const db = env.DB;
   const here = await atShop(db, who, slug, "page");
   if (here instanceof Response) return here;
-  const { shop } = here;
+  const { shop, member } = here;
   const input = await body(req, ORDER_BODY_MAX);
   if (!input) return refuse("bad");
   // Older forms post the whole page. A current one names the fields it changed
@@ -3293,6 +3312,9 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   }
   const read = readShopWords(changed ? { ...shop, ...raw, vouch: input.vouch } : raw, shop, Date.now());
   if (!read.ok) return refuse(read.error);
+  // (where its money goes is for whoever runs the shop to say: 店铺设置 gives a helper what it says and how it looks)
+  const paid = paidAnew(shop, read.words);
+  if (paid && member.role !== "full") return refuse("payown");
   // how its page is dressed, when it's sent: every choice one of the list, every picture one sent here
   const look = raw?.look === undefined ? null : readLook(raw.look);
   if (look && !look.ok) return refuse("bad");
@@ -3315,6 +3337,7 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   if (stamps !== undefined) await setShopStamps(db, shop.id, stamps, Date.now());
   if (invite !== undefined) await setShopInvite(db, shop.id, invite);
   if (notice !== undefined) await setShopNotice(db, shop.id, notice);
+  if (paid && !shop.demo && shop.status !== "pending") await afterwards(ctx, tellPaid(env, shop, read.words, nameOf(who), Date.now()));
   return myShop(db, who, slug);
 }
 
@@ -4819,7 +4842,7 @@ async function applyForShop(req: Request, env: Env, ctx: ExecutionContext | unde
   }
   if (await runsOrAsked(db, who.email)) return refuse("applied");
   if ((await used(db, APPLY_ALL, now)) >= APPLY_PER_DAY) return refuse("limit");
-  if (!(await insertApplication(db, application, who.email, `s${makeCode(rand, 10, true)}`, now))) return refuse("taken");
+  if (!(await insertApplication(db, application, who, `s${makeCode(rand, 10, true)}`, now))) return refuse("taken");
   await bump(db, network, now);
   await bump(db, APPLY_ALL, now);
   await afterwards(ctx, tellOwners(env, application, who.email, false, now));
@@ -4911,8 +4934,8 @@ async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: nu
   if (!copies) return refuse("photo");
   const id = await photoId(copies.large);
   if (await hasPhoto(db, id)) {
-    // (sent before without a medium copy: this one brings it)
-    if (copies.medium) await keepMedium(env, id, copies.medium);
+    // (sent before without a medium copy: this one brings it, where the picture is this shop's own)
+    if (copies.medium && (await ownsPhoto(db, shop.id, id))) await keepMedium(env, id, copies.medium);
     return json({ id } satisfies Made);
   }
   const gate = `photo:${shop.id}`;
@@ -4977,7 +5000,7 @@ async function takeShop(req: Request, env: Env, ctx: ExecutionContext | undefine
   const read = readApplication(await body(req, ORDER_BODY_MAX), shop, now);
   if (!read.ok) return refuse(read.error);
   const { application } = read;
-  const got = await takeGive(db, given.shopId, key, application, who.email, now);
+  const got = await takeGive(db, given.shopId, key, application, who, now);
   if (got !== "ok") return refuse(got === "taken" ? "taken" : "given");
   const tell = async () => {
     await mailEach(env, [who.email], yoursNotice(application.words.name));
@@ -5714,7 +5737,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && b === "take") return takeShop(req, env, ctx, who, c, now);
     if (n === 3 && b === "shops" && SLUG_RE.test(c ?? "")) {
       if (get) return myShop(db, who, c);
-      if (post) return saveMyShop(req, db, who, c);
+      if (post) return saveMyShop(req, env, ctx, who, c);
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "offers" && post) return startOffer(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "helpers" && (get || post)) return moveHelper(req, db, who, c, now);

@@ -41,6 +41,10 @@ export const SESSION = {
   firstWebkit: "test-session-first-webkit00",
   /** a changle.ca member (会员), who runs a shop */
   member: "test-session-member-000000",
+  /** one account, before and after it moved to another email; and whoever signed up with the one it left (tests/whose.test.ts) */
+  moving: "test-session-moving-000000",
+  moved: "test-session-moved-0000000",
+  nextOne: "test-session-nextone-00000",
   /** a session the rooms server has never heard of */
   nobody: "test-session-nobody-000000",
   /** the rooms server can't answer for this one (503) */
@@ -53,6 +57,9 @@ export const ACCOUNTS: Record<string, { id: string; name: string; email: string;
   [SESSION.leader]: { id: "uleader1", name: "团长", email: "leader@example.com", master: false },
   [SESSION.member]: { id: "umember1", name: "小唐", email: "member@example.com", master: false, member: { until: 4_102_444_800_000 } },
   [SESSION.visitor]: { id: "uvisit01", name: "路人", email: "visitor@example.com", master: false },
+  [SESSION.moving]: { id: "umoving1", name: "小林", email: "moving@example.com", master: false },
+  [SESSION.moved]: { id: "umoving1", name: "小林", email: "moved@example.com", master: false },
+  [SESSION.nextOne]: { id: "unextone", name: "后来的人", email: "moving@example.com", master: false },
   [SESSION.helper]: { id: "uhelper1", name: "小陈", email: "helper@example.com", master: false },
   [SESSION.helper2]: { id: "uhelper2", name: "小周", email: "helper2@example.com", master: false },
   ...Object.fromEntries(

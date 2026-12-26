@@ -1291,6 +1291,8 @@ export interface MyShopPage {
   helpers?: Helper[];
   /** 帮人开店 (T122): its link, while it waits to be taken (the site's owner alone) */
   give?: Give;
+  /** for a helper: how the shop is paid isn't theirs to change (T171) */
+  helps?: true;
 }
 
 /** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */

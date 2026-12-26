@@ -83,7 +83,16 @@ export function rightForMove(move: string): Right | null {
   return ["confirm", "paid", "picked", "weigh", "track"].includes(move) ? "handle" : null;
 }
 
+/**
+ * 店认人，不认邮箱 (T170, src/server/whose.ts): how the row of an account that has moved to another email is named while somebody
+ * else has the one it had, till it's back. No email has a space in it.
+ */
+export const ASIDE = "was ";
+/** The email such a row had; null for any other. */
+export const wasEmail = (email: string): string | null => (email.startsWith(ASIDE) ? email.slice(ASIDE.length).split(" ")[0] : null);
+
 export interface Helper {
+  /** (or a row put aside: wasEmail) */
   email: string;
   addedAt: number;
   rights: readonly Right[];
