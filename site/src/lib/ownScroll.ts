@@ -111,13 +111,16 @@ export function boxPage() {
   const putBack = (to: number) => {
     const mine = ++turn;
     const from = performance.now();
+    let since = 0;
     const step = () => {
       if (mine !== turn) return;
-      const end = body.scrollHeight - body.clientHeight;
-      if (Math.abs(body.scrollTop - Math.min(to, end)) > 1) body.scrollTop = to;
-      // (a moment, as the new page takes its place; longer while its files are still coming and it isn't that tall yet)
-      const late = performance.now() - from;
-      if (late < 240 || (end < to - 1 && late < 1500)) requestAnimationFrame(step);
+      const now = performance.now();
+      if (Math.abs(body.scrollTop - to) > 1) body.scrollTop = to;
+      // (the page that was here goes, the new one takes its place and its files come: till then it may not be that tall, or be it
+      // for a moment only. It is back once it has stood there for a while; a page that has got shorter is let go at its end)
+      if (Math.abs(body.scrollTop - to) > 1) since = 0;
+      else since ||= now;
+      if (now - from < 4000 && !(since && now - since > 600)) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   };

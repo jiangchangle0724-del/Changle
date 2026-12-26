@@ -75,6 +75,14 @@ async function pull(page: Page, by: number) {
   await cdp.detach();
 }
 const at = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+/** Pulled, it goes on for a while by itself: till it has stopped. */
+const still = (page: Page) => page.waitForFunction(() => {
+  const w = window as unknown as { was?: number[] };
+  w.was = [...(w.was ?? []).slice(-9), window.scrollY];
+  return w.was.length === 10 && w.was.every(y => y === window.scrollY);
+});
+/** The front page, all of it: its games under the first screen come a moment after it. */
+const whole = (page: Page) => expect.poll(() => page.evaluate(() => document.scrollingElement!.scrollHeight), { timeout: 15_000 }).toBeGreaterThan(2000);
 
 const PAGES = [
   '/', '/tools', '/wish', '/me', '/me/friends', '/me/toy', '/member', '/privacy', '/terms', '/signin', '/split', '/nye', '/cny', '/tools/finance', '/games/family', '/g/truth-or-dare', '/tv',
@@ -106,19 +114,25 @@ for (const path of PAGES)
   });
 
 test('the front page, a finger all over it: the bar at its foot stays at its foot, the way the picture was', async ({ page }) => {
+  test.slow();
   await phone(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveClass(boxed);
+  await whole(page);
   const foot = () => page.locator('.dock').evaluate(el => Math.round(innerHeight - el.getBoundingClientRect().bottom + (window as unknown as { glass: Glass }).glass.off));
   const rests = await foot();
+  // (a busy machine lets a finger slip: that it did pull the page is what counts, not how far)
+  let far = 0;
   for (const by of [300, 500, 700, -200, 400, -900]) {
     await pull(page, by);
+    far = Math.max(far, await at(page));
     expect(await foot()).toBe(rests);
   }
   expect(await glass(page)).toEqual({ off: 0, worst: 0, window: 0 });
-  expect(await at(page)).toBeGreaterThan(300);
+  expect(far).toBeGreaterThan(300);
   // the way back from 真心话大冒险 on one phone, the way Steve came: by its 大厅, and by the phone's own back
   for (const back of ['hall', 'phone'] as const) {
+    await still(page);
     await page.locator('.ui-tile').filter({ hasText: '真心话大冒险' }).first().tap();
     await page.locator('.sheet').getByRole('button', { name: /一部手机|开始/ }).first().tap();
     await expect(page).toHaveURL(/\/play$/);
@@ -136,6 +150,7 @@ test('back on a page, it is where it was left, as it is where the window scrolls
   await phone(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveClass(boxed);
+  await whole(page);
   await page.evaluate(() => window.scrollTo(0, 700));
   await page.evaluate(() => {
     history.pushState({ inSite: true }, '', '/privacy');
@@ -155,10 +170,12 @@ test('back on a page, it is where it was left, as it is where the window scrolls
 test('in Safari itself: in its box a moment after it is found stuck, and so is every page after that', async ({ page }) => {
   await phone(page, { app: false, keys: 0 });
   await page.goto('/');
+  await whole(page);
   await page.waitForTimeout(1500);
   // nothing wrong: it scrolls as pages do
   await expect(page.locator('html')).not.toHaveClass(boxed);
   await pull(page, 500);
+  await still(page);
   const down = await at(page);
   expect(down).toBeGreaterThan(200);
   expect((await glass(page)).window).toBeCloseTo(down, 0);

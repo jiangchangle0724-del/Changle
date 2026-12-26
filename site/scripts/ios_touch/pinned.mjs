@@ -29,6 +29,8 @@ export default async (h) => {
   /** a quick pull, that goes on by itself when the finger lets go */
   const pull = async (dy, ms = 160) => h.drag("body", [[0, dy]], ms, [0, dy < 0 ? 0.18 : -0.18]);
   const said = (x) => JSON.stringify(x);
+  /** something that has come to rest, with nothing over it: a slow Mac's sheet is still on its way after a second */
+  const atRest = (css) => h.until(`(() => { const e = document.querySelector(${JSON.stringify(css)}), r = e?.getBoundingClientRect(); if (!r?.width) return false; const was = window.restedAt; window.restedAt = r.top; return was === r.top && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`, 12000);
 
   // ---- Safari itself, nothing wrong: names written, the keyboard gone, and it scrolls as pages do
   await h.open("/", { players: 4 });
@@ -36,8 +38,7 @@ export default async (h) => {
   await h.calm();
   const rests = (await h.js(FOOT)).foot;
   await press(`/改名单|写上名字/`);
-  await h.until(`document.activeElement?.tagName === "INPUT" || !!document.querySelector(".sheet input")`, 9000);
-  await h.wait(900);
+  h.check(await atRest(".sheet input"), "the names are up");
   await h.tap(".sheet input");
   await h.type(".sheet input", "hua");
   await h.wait(900);
@@ -103,8 +104,7 @@ export default async (h) => {
   await h.js(`(scrollTo(0, 240), 1)`);
   await h.wait(600);
   await press(`/改名单|写上名字/`);
-  await h.seen(".sheet input", 9000);
-  await h.wait(1200);
+  h.check(await atRest(".sheet input"), "the names are up again");
   await h.tap(".sheet input");
   await h.wait(1800);
   await h.type(".sheet input", "ming");
