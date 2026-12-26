@@ -85,7 +85,8 @@ def steps(job, v, phones, only):
         same = re.fullmatch(r"matrix\.(\w+) == '([^']*)'", when)
         if same and str(v.get(same[1])) != same[2]:
             continue
-        run = re.sub(r" --shard=\S*", "", fill(run)).strip()
+        # (GitHub looks at the merge it makes of a change and main; here it is what the branch has more than main)
+        run = re.sub(r" --shard=\S*", "", fill(run)).replace("HEAD^1 HEAD", git("merge-base", "origin/main", "HEAD")).strip()
         if browser and not QUICK.match(run) and run != "npm ci":
             if not phones:
                 left = True
@@ -162,9 +163,9 @@ def main():
     for f in sorted((ROOT / ".github/workflows").glob("*.yml")):
         d = yaml.safe_load(f.read_text())
         on = d.get(True) or d.get("on") or {}  # (YAML reads a bare `on` as true)
-        paths = (on.get("pull_request") or {}).get("paths") if isinstance(on, dict) else None
-        if paths:
-            flows[f.stem] = (paths, d)
+        ask_for = (on.get("pull_request") or {}) if isinstance(on, dict) and "pull_request" in on else {"types": "none"}
+        if not ask_for.get("types"):  # (those with types wait for a label)
+            flows[f.stem] = (ask_for.get("paths") or ["**"], d)
     if a.workflows:
         if odd := [w for w in a.workflows if w not in flows]:
             sys.exit(f"No checks called {', '.join(odd)}. There are: {', '.join(flows)}")
