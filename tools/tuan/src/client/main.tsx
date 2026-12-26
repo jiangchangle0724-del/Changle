@@ -20,7 +20,7 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
 import { BASE } from "../base";
 import { ORDER_RE, tidyOrderCode } from "../engine/ids";
-import { buyerPage, BUYER_PAGES } from "../engine/routes";
+import { buyerPage, buyerScript } from "../engine/routes";
 import { allCarts, bookingTail, customTail, getCustom, getCustomOffer, getBook, getBooking, getGood, getNumber, getOffer, getOrderHere, getShop, noteEntry, numbersNow, numberTail, photoUrl, savedPlaces, tailOf } from "./api";
 import { script } from "./came";
 import { preload, remember, seen } from "./pictures";
@@ -29,7 +29,7 @@ import { hasPages } from "./has";
 import { track } from "./track";
 import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
-import { bookPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyParty, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, partyPages, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
+import { bookPages, checkoutPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyParty, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, partyPages, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
@@ -97,6 +97,9 @@ if (history.state?.sheet || history.state?.checkout) history.replaceState(null, 
 const frontOf = (page: "home" | "shops") => (page === "home" ? `${BASE}/` : `${BASE}/shops`);
 const route = (path: string) => (path.startsWith(BASE + "/") ? buyerPage(partsOf(path)) : null);
 
+/** An address that opens at its checkout. */
+const atCheckout = (url: URL) => buyerScript(partsOf(url.pathname), url.searchParams) === "checkout";
+
 function changeOf(query: URLSearchParams) {
   const code = tidyOrderCode(query.get("change") ?? "");
   return ORDER_RE.test(code) ? code : null;
@@ -155,12 +158,14 @@ async function warm(url: URL) {
     }
     case "offer": {
       const change = changeOf(url.searchParams);
+      // (at its checkout: the form, and none of the goods' pictures)
+      if (atCheckout(url) && !change && !url.searchParams.has("item")) return Promise.all([offerPages(), checkoutPages(), getOffer.warm(id)]);
       const offer = getOffer.warm(id).then(page => {
         const cover = page.items.find(one => one.photo)?.photo ?? page.shop.look.cover;
         for (const item of page.items.slice(0, 6)) if (item.photo) void preload(photoUrl(item.photo, true));
         if (!change && cover) return preload(photoUrl(cover, "m"));
       });
-      return Promise.all([offerPages(), offer, change && order(change)]);
+      return Promise.all([offerPages(), atCheckout(url) && checkoutPages(), offer, change && order(change)]);
     }
     case "good": {
       const tile = document.querySelector<HTMLImageElement>(`a.good[href="${BASE}/t/${id}/${item}"] .good-pic img`);
@@ -184,7 +189,7 @@ function drawable(url: URL) {
     case "cart": return !!mePages.ready() && allCarts().every(({ offerId }) => !!getOffer.kept(offerId));
     case "me": return !!mePages.ready();
     case "shop": return !!shopPages.ready() && !!getShop.kept(id);
-    case "offer": return !!offerPages.ready() && !!getOffer.kept(id);
+    case "offer": return !!offerPages.ready() && (!atCheckout(url) || !!checkoutPages.ready()) && !!getOffer.kept(id);
     case "good": return !!goodPages.ready() && !!getOffer.kept(id) && !!getGood.kept(id, item);
     case "book": return !!bookPages.ready() && !!getBook.kept(id);
     case "booking": {
@@ -323,7 +328,7 @@ function start() {
 // The opened page's script came with it (ui/lazy.tsx), so it's drawn with the first frame. Where it didn't (no network:
 // the page this phone kept is home), the opening screen stays up till it's here.
 const page = route(location.pathname);
-const wanted = page && BUYER_PAGES[page];
+const wanted = buyerScript(parts, new URLSearchParams(location.search));
 const open = () => (!wanted || pagesOf(wanted).ready() ? start() : void pagesOf(wanted)().then(start, start));
 // The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
 // phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.

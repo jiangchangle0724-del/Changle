@@ -297,7 +297,15 @@ the Worker before the app's, so it's drawn whole with the first frame; the other
 fetched once the phone has nothing else to do, so going on to them waits for nothing; those few people
 open (在线预约, 排队等位, 定制, a gift, a table's own page, the 开店 page), as a link to one is pressed. A good's
 own page is drawn by its group buy's (`OfferView`), so its script (`ui/GoodPage.tsx`) brings that one; a group
-buy's page and its checkout do without it (T158). The build (`scripts/build.mjs`) sorts out the rest:
+buy's page and its checkout do without it (T158).
+
+Checkout (`ui/Checkout.tsx`) is a script of its own too (T189): most of who opens a group buy's link in WeChat looks at
+the goods first, and what they wait for is 10 KB lighter without it. It's asked for as soon as the cart has something in
+it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. An address that
+opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
+asked for again. That takes an address of its own (`src/client/again.ts`, which every page and every sheet fetched later goes
+through): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
+in 2026). `checkout-upgrade.spec.ts` holds both pages to a weight. The build (`scripts/build.mjs`) sorts out the rest:
 
 - what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
 - the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
@@ -827,6 +835,25 @@ scrolls sideways.
   isn't there, nor one that's kept, which stands on the same page already. An example shop's says 示例, there and among the goods kept (`LookedGood.shop.demo`, which is also how the
   timer knows whose goods have no news).
 * A word at the foot of 我的 and of the carts stands over the tabs, not on them (`.page-tabs .toast-wrap`).
+
+## 照上次的来一份
+
+Somebody who has ordered at a shop finds that order over its goods, one tap from the cart (T187, 2026-12-26;
+`ui/LastTime.tsx`, `src/engine/again.ts`): on the shop's page, and in its next group buy, where last week's goods are known
+by their names. It says what was in it, what that comes to now (with 多件优惠 and 满减, as the bar under the page and
+checkout say it) and what of it can't be had.
+
+* It's there once the last order is over with: handed over, or three days old where nobody marked it (`OVER_AFTER`). Not in
+  the very group buy that order was in, nor while there's something in the cart as the page is opened, nor for a gift, a
+  shop on its days off or a page that's only looked at.
+* No more of a good than there is, in whole steps of it. A good that's gone, sold out, or sold by another unit now is named
+  under the strip. Where the shop has more goods than its page has at first and one wasn't found among them, nothing is
+  said to be gone, and the tap goes by way of 再来一单, which has the whole list.
+* The phone keeps what was in the latest order at each of twenty shops (`tuan.last`, written as the order's page is read;
+  the privacy page says so), so the strip is there from the first drawing and nothing moves. An order from before this is
+  asked for once, for the next time. The server knows nothing of it.
+* The bar under a shop's page takes the 满减 off its sum as well (`priceCart`, as the cart and checkout do). Until T187 it
+  said 已减 $5 under a sum that hadn't. A group buy's bar says 再买 $12 减 $5 too now, as a shop's has.
 
 ## 为你推荐
 
@@ -1420,7 +1447,27 @@ draws them). Nothing of them is kept: they're read off what the shop has done, s
 of date or bought. A shop has the ones it can earn (T105): 订单, 陈列 and 图文俱全 for one that sells
 goods, 接待 for one that takes bookings (a visit counts once it's over, booked or opened on the spot),
 定制 for one that makes to order (once collected). 销售额 adds up all three; 回头客 are the numbers
-that had anything there twice. An example hall's visits are made up, as its board is.
+that had anything there twice. 回得快 is how soon it answers (below), from ten answers on. An example hall's visits
+are made up, as its board is.
+
+## 一般多久确认
+
+How soon a shop answers, for whoever is about to order and whoever is waiting (T188, 2026-12-26;
+`src/engine/answers.ts`, `ui/pace.ts`), as an ETA is on Uber.
+
+* What counts is the shop's first word on an order or a booking that waits for one: confirmed, called off, marked paid or
+  handed over, from its page, a notification or many at once (`noteWaits` in the worker). Not what its buyer calls off,
+  nor what the shop wrote down itself. An order its buyer changed waits from the change.
+* Only 9 in the morning to 9 at night counts, Vancouver: an order placed at midnight and answered at breakfast was
+  answered at once.
+* The shop's row keeps the latest, in minutes (`shops.answers`, "12,5,40,"): one short write an answer, and nothing to add
+  up when a page is read. It says what two in three of the latest twenty took, in round amounts (10 minutes, half an hour,
+  an hour, three, a day), from five answers on. Slower than a day, it says nothing.
+* Said at checkout beside 现在不用付钱 (and until when it's still the buyer's to change or call off: `buyerMayChange`), with the shop's contact, and while an order or a booking waits: 「一般半小时内确认，
+  大约 15:20 前」, worked out from when it was placed. Past that it says it's taking longer and to ask the shop (an example
+  shop never does: nobody's there).
+* 回得快 has three levels: within an hour, half an hour, ten minutes. A shop that gets slow loses them. An example shop's
+  answers are made up, and stay as they are.
 
 ## 单子再多也不慢
 

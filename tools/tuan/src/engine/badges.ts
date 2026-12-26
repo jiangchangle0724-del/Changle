@@ -2,9 +2,10 @@
 // 陈列了10个单品"; 卫生许可 on the shop's card and page; a shop with more badges comes first on home).
 // A badge has levels; each is reached by what the shop or the buyer has done. Nothing here is stored: the facts are
 // read when a page is asked for, so a badge can't be out of date or bought.
+import { ANSWERS_BADGE } from "./answers";
 import type { Permits } from "./permits";
 
-export const SHOP_BADGES = ["health", "sales", "orders", "visits", "made", "goods", "photos", "stars", "regulars", "years"] as const;
+export const SHOP_BADGES = ["health", "sales", "orders", "visits", "made", "goods", "photos", "stars", "quick", "regulars", "years"] as const;
 export type ShopBadgeId = (typeof SHOP_BADGES)[number];
 export const BUYER_BADGES = ["orders", "shops", "reviews", "pictures", "invites", "early"] as const;
 export type BuyerBadgeId = (typeof BUYER_BADGES)[number];
@@ -40,6 +41,9 @@ export interface ShopFacts {
   /** its stars added up, or null (too few reviews); and how many reviews */
   stars: number | null;
   reviews: number;
+  /** 回得快 (T188): the waking minutes two in three of its latest answers took, or null (none yet); and how many there are to go by (src/engine/answers.ts) */
+  usual: number | null;
+  answered: number;
   /** customers who had something there twice or more: an order, a visit, something made */
   regulars: number;
   /** days since it opened */
@@ -48,8 +52,8 @@ export interface ShopFacts {
 
 /**
  * What each level asks (the first level's first): sales in cents, years in days; 好评 in reviews
- * (STARS_AT stars or more), 图文俱全 in goods listed (every one with a picture). 卫生许可 has two
- * levels: registered, checked.
+ * (STARS_AT stars or more), 图文俱全 in goods listed (every one with a picture), 回得快 in minutes
+ * (the fewer the better, from ANSWERS_BADGE answers on). 卫生许可 has two levels: registered, checked.
  */
 export const SHOP_NEEDS: Record<Exclude<ShopBadgeId, "health">, readonly number[]> = {
   sales: [100_000, 500_000, 1_000_000, 5_000_000],
@@ -59,6 +63,7 @@ export const SHOP_NEEDS: Record<Exclude<ShopBadgeId, "health">, readonly number[
   goods: [10, 30, 100],
   photos: [5, 20],
   stars: [10, 50],
+  quick: [60, 30, 10],
   regulars: [10, 50, 200],
   years: [90, 365, 730],
 };
@@ -112,7 +117,7 @@ export function healthOf(permits: Permits | undefined, numbers: string, checked:
  */
 function forIt(facts: ShopFacts): (id: ShopBadgeId) => boolean {
   const sells = facts.goods > 0 || facts.orders > 0 || !(facts.books || facts.makes || facts.visits || facts.made);
-  return (id) => (id === "orders" || id === "goods" || id === "photos" ? sells : id === "visits" ? facts.books || facts.visits > 0 : id === "made" ? facts.makes || facts.made > 0 : true);
+  return (id) => (id === "orders" || id === "goods" || id === "photos" ? sells : id === "visits" ? facts.books || facts.visits > 0 : id === "made" ? facts.makes || facts.made > 0 : id === "quick" ? sells || facts.answered > 0 : true);
 }
 
 export function shopBadges(facts: ShopFacts): Badge<ShopBadgeId>[] {
@@ -120,6 +125,7 @@ export function shopBadges(facts: ShopFacts): Badge<ShopBadgeId>[] {
   const stars = SHOP_NEEDS.stars.filter((need) => starsOk && facts.reviews >= need).length;
   const allPictured = facts.goods > 0 && facts.pictured >= facts.goods;
   const photos = SHOP_NEEDS.photos.filter((need) => allPictured && facts.goods >= need).length;
+  const quick = SHOP_NEEDS.quick.filter((need) => facts.answered >= ANSWERS_BADGE && facts.usual !== null && facts.usual <= need).length;
   const top = (id: keyof typeof SHOP_NEEDS) => SHOP_NEEDS[id].length;
   const badges: Badge<ShopBadgeId>[] = [
     { id: "health", level: facts.health, top: 2, next: null },
@@ -132,6 +138,8 @@ export function shopBadges(facts: ShopFacts): Badge<ShopBadgeId>[] {
     { id: "photos", level: photos, top: top("photos"), next: photos < top("photos") ? { need: Math.max(SHOP_NEEDS.photos[photos], facts.goods), have: Math.min(facts.pictured, facts.goods) } : null },
     // (the next while its stars are high enough, or still too few reviews to say: the reviews)
     { id: "stars", level: stars, top: top("stars"), next: stars < top("stars") && (starsOk || facts.stars === null) ? { need: SHOP_NEEDS.stars[stars], have: facts.reviews } : null },
+    // (the next while there are too few to go by: how many it has answered)
+    { id: "quick", level: quick, top: top("quick"), next: facts.answered < ANSWERS_BADGE ? { need: ANSWERS_BADGE, have: facts.answered } : null },
     counted("regulars", SHOP_NEEDS.regulars, facts.regulars),
     counted("years", SHOP_NEEDS.years, facts.days),
   ];

@@ -100,6 +100,17 @@ const SHOP_LOOKS: Record<ShopBadgeId, Look> = {
     ),
   },
   stars: { name: "bStars", gel: "--gel-lemon", drawing: <path d="M12 3.8l2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-3.9 5.6-.8z" /> },
+  quick: {
+    name: "bQuick",
+    gel: "--gel-aqua",
+    drawing: (
+      <>
+        <circle cx="12" cy="13.6" r="7.2" />
+        <path d="M12 13.6V9.4M12 13.6l2.7 1.7" />
+        <path d="M9.6 3.2h4.8M12 3.2v3.2M17.4 7.6l1.5-1.5" />
+      </>
+    ),
+  },
   regulars: {
     name: "bRegulars",
     gel: "--gel-rose",
@@ -211,6 +222,7 @@ export function levelLabel(kind: BadgeKind, id: string, level: number): string {
     if (id === "goods") return t("bGoodsAt", { n: need });
     if (id === "photos") return t("bPhotosAt", { n: need });
     if (id === "stars") return t("bStarsAt", { n: need, stars: STARS_AT });
+    if (id === "quick") return t("bQuickAt", { n: need });
     if (id === "regulars") return t("bRegularsAt", { n: need });
     return need < 365 ? t("bMonthsAt", { n: Math.round(need / 30) }) : t("bYearsAt", { n: Math.round(need / 365) });
   }
