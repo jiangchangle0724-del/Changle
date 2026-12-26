@@ -8,6 +8,7 @@ import { track, watchLink } from "../track";
 import { inWeChat, t } from "../i18n";
 import { brandStyle, CopyButton, Sheet, useLang } from "./common";
 import { sendsPictures, useDrawing } from "./drawing";
+import { ToFriends } from "./ToFriends";
 
 export interface SheetProps {
   /** what it's of, on the picture's file */
@@ -17,6 +18,9 @@ export interface SheetProps {
   link: string;
   /** what goes with the link, where it's more than that */
   words?: string;
+  /** what it costs, and its photo, where it's one thing: for a friend's chat (ToFriends.tsx) */
+  price?: string;
+  photo?: string | null;
   /** the shop's, where the page knows it: where the picture comes waits in it */
   color?: Color;
   page: "good" | "buy" | "shop" | "order" | "sell";
@@ -26,7 +30,7 @@ export interface SheetProps {
   onClose: () => void;
 }
 
-export function ShareSheet({ name, by, link, words, color, page, offerId, draw, onClose }: SheetProps) {
+export function ShareSheet({ name, by, link, words, price, photo, color, page, offerId, draw, onClose }: SheetProps) {
   useLang();
   const { made, failed, share } = useDrawing(name, draw);
   const chat = inWeChat();
@@ -59,6 +63,7 @@ export function ShareSheet({ name, by, link, words, color, page, offerId, draw, 
       }
     >
       <div class="stack">
+        {(page === "good" || page === "buy" || page === "shop") && <ToFriends words={[name, price, by].filter(Boolean).join(" · ")} link={link} photo={photo} onSent={() => told("link")} />}
         {failed ? (
           <p class="problem" role="alert">
             {t("picFailed")}

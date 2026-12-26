@@ -873,11 +873,11 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
 {
   // 两清 went on the Tools tab on 2026-11-15 (Steve: once the purchase date was done, without waiting
   // for his ten expenses on a phone). Its card is the way in; the router and the app shell know its
-  // pages; the build gives /split its own head and puts it in the sitemap; robots.txt keeps the API out.
+  // pages; the build gives /split its own head and first picture and puts it in the sitemap; robots.txt keeps the API out.
   // The wish jar sends whoever wishes for such a thing to it (src/home/wish/have.ts).
   // Nothing else in the site names it (its own check in a browser, scripts/split_check.ts, and what takes the pictures of
   // its manual, open it by its address).
-  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/found.ts", "scripts/split_check.ts", "scripts/split_manual_shots.ts"]);
+  const mayNameIt = new Set(["src/router.ts", "src/screens.tsx", "src/tools/Split.tsx", "src/home/wish/have.ts", "scripts/postbuild.ts", "scripts/openingDrawn.ts", "scripts/found.ts", "scripts/split_check.ts", "scripts/split_manual_shots.ts"]);
   const elsewhere = [...walk("src"), ...walk("scripts"), "index.html"].filter((p) => /\.(tsx?|mjs|js|json|html|css)$/.test(p) && !p.startsWith("src/split/") && !mayNameIt.has(p));
   const naming = elsewhere.filter((p) => /["'`(]\/split(\/|["'`)])|kind:\s*["']split["']|split\/SplitApp/.test(read(p)));
   ok(!naming.length, `only its card, the router, the app shell, the wish jar and the build name /split (${elsewhere.length} other files looked at)${naming.length ? `: ${naming.join(", ")}` : ""}`);

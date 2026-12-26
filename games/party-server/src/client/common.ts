@@ -1,12 +1,15 @@
 // What both pages share: the language, the room's WebSocket, clock sync and the screen wake lock.
 import { estimateClockOffset, type ClockOffsetEstimate, type ClockProbe } from "../../../party-base/src/index";
 import type { ClientMsg, Lang, ServerMsg } from "../shared/protocol";
+import { keepStill } from "../../../../site/src/lib/still";
 
 export type { Lang };
 
 // A double tap never zooms. iPhone Safari honours touch-action (party.css gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
+// (an iPhone draws whatever is pinned to the screen too high once a keyboard has gone: here the bar stays at its foot)
+keepStill();
 
 /** WeChat's own browser (a QR code scanned in WeChat opens there): the whole site starts in Chinese there. */
 const inWeChat = () => /MicroMessenger/i.test(navigator.userAgent);
