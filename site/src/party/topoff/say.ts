@@ -4,6 +4,8 @@ import type { End, Glass, Pose, Side } from "../../shared/topoff/rules";
 
 export const SIDE: Record<Side, T> = { pink: { zh: "西柚队", en: "Grapefruit" }, mint: { zh: "薄荷队", en: "Mint" } };
 export const sideName = (s: Side, zh: boolean) => SIDE[s][zh ? "zh" : "en"];
+/** the colour of a team, wherever it is seen */
+export const SIDE_COLOR: Record<Side, string> = { pink: "var(--gel-pink)", mint: "var(--gel-mint)" };
 export const GLASS: Record<Glass, T> = { small: { zh: "小杯", en: "Small" }, large: { zh: "大杯", en: "Large" }, brim: { zh: "满杯", en: "Brimful" } };
 export const POSE: Record<Pose, T> = { lie: { zh: "躺着起", en: "From the floor" }, sit: { zh: "坐着起", en: "From a chair" } };
 

@@ -920,7 +920,7 @@ export function heatFor(table: Heat, limits: readonly Limit[]): Heat {
 /** A dare that touches someone: kisses, hugs, hands, laps, lips, necks and ears, feeding, carrying, a
  * slow dance or a tango. The cards name who by seat (2026-12-12), so it reads the touch itself. */
 const TOUCH =
-  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|热|密|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐[在到].{0,6}[腿背]上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上[画写]|手臂内侧|贴身跳|躺到|枕在|趴到|按在墙上|按头|肚子[上夹]|膝盖|大腿上|后腰|后颈|打你屁股|搭到你|分吃|蹭|一只袜子|你的衣服|你的外套|人示范|手把手教|当钢管|握着|手拉手|伸手碰|感觉到呼吸|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
+  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|热|密|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐[在到].{0,6}[腿背]上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上[画写]|手臂内侧|贴身跳|躺到|枕在|趴到|按在墙上|按头|肚子[上夹]|膝盖|大腿上|后腰|后颈|打你屁股|搭到你|分吃|蹭|一只袜子|你的衣服|你的外套|人示范|手把手教|当钢管|握着|手拉手|伸手碰|感觉到呼吸|脸上[^，。]{0,4}抹|贴[^，。]{0,3}脸|勾着手臂|搭着[^，。]{0,9}肩|的手系|袖口滚|你来顶|输的人脱|关进|坐在你腰上|搂|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
 /** (a kiss blown across the room touches nobody. No `(?<!飞)` in the pattern itself: an iPhone before
  * iOS 16.4 can't read one, and then none of the game loads) */
 const touches = (text: string) => TOUCH.test(text.replace(/飞吻|相亲|想亲/g, ""));
@@ -932,11 +932,14 @@ const SHOW = /给大家看|念出来|打开/;
 const LOVE =
   /前任|初恋|初吻|暗恋|恋爱|感情|爱情|爱你|爱上|约会|相亲|上床|上过床|床上|一张床|被甩|想要一个人|吃[^，。？]{0,8}醋|亲爱的|一夜情|难追|追到手|有对象|下一任|分手|犯一次错|偷偷看你|梦到过你|单独待|单身|口红印|吻|表白|情话|情诗|情侣|对象|伴侣|现任|下一任|亲热|亲你|亲过|亲谁|亲上|亲嘴|亲一下|接吻|吻|一夜情|暧昧|劈.?腿|出轨|吊着|主动追|贴身|看不到的地方|困在(?:电梯|小木屋)|床头|绯闻|亲手拆|亲错|亲不亲|桃花|断干净|牵着在座|发生点什么|不只做朋友|催婚|带.{0,2}回家过年|520|新婚|单独给谁|海王|性感|撩|勾人|心动|下头|有感觉|过夜|第一次|白月光|备胎|开放式|越界|在一起|分手|复合|喜欢过|喜欢你|求婚|脱单|交友软件|网友|搭讪|下手|不该有的想法|梦到|腿上|一起回家|身材|穿什么|亲密|溜走|魅力|求偶|大腿舞|脱衣|壁咚|脸红|最好看|结婚|捧花|约 TA|内裤|内衣|大尺度|浴巾|睡过的人|过一夜|今晚你跟我走|深夜热线|喜欢的姿势|最投入的时候|完事|勾引|坏念头|坏事|右滑|开场白|肉麻的小名|当钢管|情人|归你|很不正经|\b(ex|exes|crush|date|dating|kiss|flirt|sexy|romance|romantic|relationship|hook up|one-night|in love)\b/i;
 
-/** Under a dare that touches someone it names by seat: they can say no, and then it moves left. */
+/** Under a dare that touches someone it names by seat: they can say no, and then it moves left... */
 export const SAY_NO: T = {
   zh: "TA 不想，就问左边下一个；都不想，你认罚。",
   en: "If they say no, ask the next person on your left. If everyone says no, take the penalty.",
 };
+/** ...or right, if it was the person on the right: to the left of them is only you. */
+export const sayNo = (zh: string): T =>
+  /右边/.test(zh) && !zh.includes("左") ? { zh: SAY_NO.zh.replace("左边", "右边"), en: SAY_NO.en.replace("on your left", "on your right") } : SAY_NO;
 const SEAT = /左边|右边|左右|对面|旁边|\b(left|right|across|next to)\b/i;
 /** Whether a dare shows SAY_NO: it touches someone it names by seat, and doesn't say itself what a no does. */
 export function saysNo(text: string): boolean {

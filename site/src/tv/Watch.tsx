@@ -20,6 +20,7 @@ import { useStore } from "../store";
 import { useStage } from "./Frame";
 import { stageOf } from "./stageOf";
 import { Fireworks } from "../online/fire/Fireworks";
+import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
 import { TvCorner } from "./corner";
 import { TvPenalties } from "./penalty";
@@ -101,7 +102,8 @@ export default function Watch({ v }: { v?: GameView }) {
           <div className={`watch-canvas ${v ? "" : "is-loose"}`} style={{ ...stageOf(W, H, !!v), ["--gel" as string]: gel } as CSSProperties}>
             {body}
             {room && <TvCorner room={room} on={v?.id ?? null} chip={!!v && !["dj", "trip", "hide", "dance", "hangon"].includes(v.id)} gel={gel} sound={false} />}
-            <Shouts />
+            <Shouts screen />
+            <Loud screen />
             <Fireworks screen />
             {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}
             {room && <TvPenalties room={room} sound={false} />}

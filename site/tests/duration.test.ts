@@ -7,7 +7,7 @@
  */
 import { durationLabel, durationOf, secondsInChinese, secondsInEnglish } from "../src/lib/duration";
 import { DARES, TRUTHS } from "../src/data/truthDare";
-import { FESTIVE } from "../src/data/truthFestive";
+import { FESTIVE, WORLD } from "../src/data/truthFestive";
 import { COMMANDS } from "../src/data/king";
 import type { T } from "../src/i18n";
 
@@ -57,7 +57,7 @@ ok(durationLabel(1, "en") === "1 second" && durationLabel(20, "en") === "20 seco
 
 // 2. both languages agree, on every card and its own-penalty wording
 const cards: [string, T][] = [];
-for (const p of [...TRUTHS, ...DARES, ...FESTIVE.truth, ...FESTIVE.dare]) {
+for (const p of [...TRUTHS, ...DARES, ...FESTIVE.truth, ...FESTIVE.dare, ...WORLD.truth, ...WORLD.dare]) {
   cards.push(["truth or dare", p]);
   if (p.custom) cards.push(["truth or dare, own penalty", p.custom]);
 }
@@ -72,7 +72,7 @@ ok(disagree.length === 0, `${cards.length} cards say the same time in both langu
 // 3. the timed ones are found (eye contact, massages, hugs, the phone swap...)
 const timed = (list: T[]) => list.filter((t) => durationOf(t) !== null).length;
 ok(timed(DARES) >= 10, `${timed(DARES)} dares have a countdown`);
-ok(timed([...TRUTHS, ...FESTIVE.truth]) === 0, "no truth has a countdown");
+ok(timed([...TRUTHS, ...FESTIVE.truth, ...WORLD.truth]) === 0, "no truth has a countdown");
 ok(timed(COMMANDS) >= 7, `${timed(COMMANDS)} king's commands have a countdown`);
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");

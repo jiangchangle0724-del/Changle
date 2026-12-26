@@ -113,6 +113,7 @@ def seat_table(browser, names):
     # (the bar's 入座, a table of your own; the phone's own name goes with it)
     host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
     host.locator(".dock-join").click()
+    host.locator(".way.is-own").click()
     host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)

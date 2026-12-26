@@ -11,10 +11,10 @@
 // screen (iOS 16.4 and later), and WeChat's pages can't be: there, a tap teaches how instead
 // (T116: InstallSheet.tsx).
 import { useEffect, useState } from "preact/hooks";
-import { TAIL_HEADER, type PushInput, type PushState } from "../../api";
+import type { PushInput, PushState } from "../../api";
 import { BASE } from "../../base";
 import { toldFrom } from "../../engine/install";
-import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setBookingPush, setCustomPush, setLinePush, setMyPush, setOpensPush, setOrderPush, setShopsPush } from "../api";
+import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setBookingPush, setCustomPush, setLinePush, setMyPush, setOpensPush, setOrderPush, setShopsPush, tailWords } from "../api";
 import { getLang, inWeChat, t } from "../i18n";
 import { IconBell } from "./common";
 import { onHomeScreen, onIPhone, useGuide } from "./install";
@@ -25,7 +25,7 @@ type Promo = { kind: "promo"; code: string; tail: string };
 async function promo(where: Promo, input: PushInput, action: PushInput["do"] | "check" = input.do): Promise<PushState> {
   const res = await fetch(`${BASE}/api/orders/${where.code}/promo`, {
     method: "POST",
-    headers: { "content-type": "application/json", [TAIL_HEADER]: where.tail },
+    headers: { "content-type": "application/json", ...tailWords(where.tail) },
     body: JSON.stringify({ ...input, do: action }),
   });
   if (!res.ok) throw new Error("promo");

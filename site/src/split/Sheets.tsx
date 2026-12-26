@@ -6,7 +6,7 @@
  * it again, and a new invitation; the language; and last what can't be taken back: taking the ledger
  * off this phone (signed in: off my ledgers), and its owner deleting it for everyone.
  */
-import { ChevronRight, CircleAlert, CloudCheck, CloudOff, CornerDownRight, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
+import { BookDown, BookOpenText, ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
@@ -18,6 +18,7 @@ import { Face } from "./parts";
 import { PayCodeSet } from "./PaymentCode";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { ExportSheet } from "./ExportSheet";
+import { toGuide } from "./FirstTime";
 import { HistorySheet } from "./HistorySheet";
 import { freshNames } from "./familiar";
 import { InviteSheet } from "./Join";
@@ -61,8 +62,8 @@ type MenuProps = {
   onInviting: (how: "send" | "change" | null) => void;
   /** the invitation really went out (InviteSheet's onSent) */
   onInviteSent?: () => void;
-  /** the people's sheet, up (the page opens it too, from the faces) */
-  people: boolean;
+  /** the people's sheet, up (the page opens it too, from the faces: a person's id, with their line open) */
+  people: boolean | string;
   onPeople: (open: boolean) => void;
   /** 大家的邮箱, while an account is signed in to keep them (Mails.tsx): the page opens it in the people's place */
   onMails?: () => void;
@@ -221,7 +222,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                 onCarry();
               }}
             >
-              <CornerDownRight aria-hidden="true" />
+              <BookDown aria-hidden="true" />
               <strong>{say(lang, "carryRow")}</strong>
               <span>{say(lang, "carryRowHint")}</span>
               <ChevronRight aria-hidden="true" />
@@ -251,6 +252,12 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             <FileSpreadsheet aria-hidden="true" />
             <strong>{say(lang, "export")}</strong>
             <span>{say(lang, "exportHint")}</span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+          <button type="button" className="split-field split-menu-row" onClick={toGuide}>
+            <BookOpenText aria-hidden="true" />
+            <strong>{say(lang, "guide")}</strong>
+            <span>{say(lang, "guideHint")}</span>
             <ChevronRight aria-hidden="true" />
           </button>
           {/* (an account's room: photos are sent signed in) */}
@@ -381,8 +388,8 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
       <HistorySheet open={history} onClose={() => setHistory(false)} ledger={ledger} me={me} lang={lang} />
       <ExportSheet open={exporting} onClose={() => setExporting(false)} ledger={ledger} lang={lang} />
       <StorageSheet open={storage} onClose={() => setStorage(false)} ledger={ledger.id} lang={lang} />
-      <Sheet open={people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
-        <People ledger={ledger} me={me} lang={lang} />
+      <Sheet open={!!people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
+        <People ledger={ledger} me={me} lang={lang} start={typeof people === "string" ? people : undefined} />
         {onMails && (
           <MailRow
             ledger={ledger}
@@ -417,10 +424,14 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
  * In a locked ledger the people are as they are. A line is still there to tap, for "this is me":
  * that is this phone's own business, and changes nothing in the ledger.
  */
-function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; lang: Lang }) {
+function People({ ledger, me, lang, start }: { ledger: Ledger; me: string | undefined; lang: Lang; /** whose line it comes up with, open */ start?: string }) {
   const [next, setNext] = useState("");
   /** whose line is open, and their name and 收款方式 as they are being typed */
   const [open, setOpen] = useState<{ id: string; name: string; pay: string } | null>(null);
+  useEffect(() => {
+    const m = start ? ledger.members.find((x) => x.id === start) : undefined;
+    if (m) setOpen({ id: m.id, name: m.name, pay: m.pay ?? "" });
+  }, [start]);
   // (several names at once, as in 开一个账本)
   const here = ledger.members.map((m) => m.name);
   const room = MAX_MEMBERS - here.length;
@@ -509,7 +520,8 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                       aria-invalid={clash}
                       enterKeyHint="done"
                       autoComplete="off"
-                      autoFocus
+                      // (tapped on its line, the name is what is changed; come from somebody's face, the keyboard waits)
+                      autoFocus={open.id !== start}
                     />
                     <Button tone="quiet" size="sm" type="submit" disabled={!to || clash}>
                       {say(lang, "save")}

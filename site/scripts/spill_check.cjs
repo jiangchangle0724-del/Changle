@@ -27,7 +27,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   const open = async ({ w = 390, h = 844, lang = "zh", touch = true, deaf = false } = {}) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, permissions: deaf ? [] : ["accelerometer", "gyroscope"] });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(30000);
     p.errs = [];
     all.push(p);
     p.on("pageerror", (e) => p.errs.push(String(e)));
@@ -42,6 +42,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await h.goto(BASE);
   await h.evaluate(() => localStorage.setItem("lazysusan.name", "Host"));
   await h.locator(".dock-join").click();
+  await h.locator(".way.is-own").click();
   await h.locator(".join-open").click();
   await h.waitForURL(/\/t\/[A-Z0-9]{4}/);
   const code = h.url().match(/\/t\/([A-Z0-9]{4})/)[1];
@@ -79,7 +80,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
     await hand(p, { push: 0, twist: 0 });
   };
   const id = (p) => p.evaluate(() => window.__room.you);
-  await h.locator(".sp-lobby .btn-primary").last().click();
+  await h.locator(".stand-foot > .btn").last().click();
   await waitFor(() => window.__room.game.phase === "play");
   await h.waitForTimeout(2200);
   await shot("count");

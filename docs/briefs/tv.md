@@ -130,6 +130,7 @@
 
 ## 最近的改动
 
+- 2026-12-26（流程 · muse 每日建议）：给用读屏软件的人：大屏的舞台说得出自己是这一页的正文（`Frame.tsx` 的 `Fit main`），右下角那张卡念出来的和写着的一样（网址加桌号，`corner.tsx`）。样子没变。
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
 - 2026-12-22 Big screen: 七八九's glass fills the screen behind the new stamp; the light over 戏精大赏's set moves instead of being painted again (#2015)

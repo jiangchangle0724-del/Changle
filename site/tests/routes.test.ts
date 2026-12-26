@@ -80,6 +80,7 @@ const pages: Route[] = [
   { kind: "djtest" },
   { kind: "split" },
   { kind: "split", id: "doVm5qAluIJHUA77i3DeVA" },
+  { kind: "split", id: "guide" },
   { kind: "tool", id: "currency" },
   { kind: "tool", id: "clock" },
   { kind: "tool", id: "price" },
@@ -190,6 +191,7 @@ ok(titleOf({ kind: "game", id: "truth" }, "en") === "真心话大冒险 Truth or
 ok(titleOf({ kind: "room", code: "ABCD" }, "zh").startsWith("桌号 ABCD"), "a table's title in Chinese");
 ok(titleOf({ kind: "room", code: "ABCD" }, "en").startsWith("Table ABCD"), "a table's title in English");
 ok(titleOf({ kind: "split" }, "zh").startsWith("两清") && titleOf({ kind: "split", id: "abcdef" }, "en").startsWith("All Square"), "两清's title, in each language");
+ok(titleOf({ kind: "split", id: "guide" }, "zh").startsWith("两清怎么用") && titleOf({ kind: "split", id: "guide" }, "en").startsWith("How All Square works") && !inTongues({ kind: "split", id: "guide" }), "its manual's, and that is one page for both");
 
 if (failed) {
   console.log(`\n${failed} failure(s)`);

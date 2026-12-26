@@ -33,6 +33,18 @@ export class Mail extends WorkerEntrypoint {
   }
 }
 
+/** The networks shut out, and what was told of (site/worker/trapsDoor.ts): the tests set the first and read the second. */
+let shut: string[] = [];
+let rung: unknown[] = [];
+export class Traps extends WorkerEntrypoint {
+  async shut(): Promise<string[]> {
+    return shut;
+  }
+  async ring(hit: unknown): Promise<void> {
+    rung.push(hit);
+  }
+}
+
 export default {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
@@ -62,6 +74,12 @@ export default {
     if (url.pathname === "/test/doors") {
       asks = { order: url.searchParams.get("order") === "1", down: url.searchParams.has("down") };
       return Response.json(asks);
+    }
+    if (url.pathname === "/test/traps") {
+      const told = rung;
+      rung = [];
+      shut = url.searchParams.getAll("shut");
+      return Response.json(told);
     }
     if (url.pathname === "/api/doors") return asks.down ? new Response("down", { status: 503 }) : Response.json({ eat: false, go: false, tuan: false, order: asks.order, keep: false });
     if (url.pathname !== "/api/me" || req.method !== "GET") return Response.json({ error: "notfound" }, { status: 404 });

@@ -409,8 +409,8 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   // (its own line of poses and prints: scripts/art/shot_how.py)
   shot: [
     pages(
-      "shot-pose",
-      f("对手给每人挑一个动作", "The other side picks everybody a pose.", {
+      "shot-line",
+      f("对手给你们每人挑一个动作", "The other squad picks your poses.", {
         left: { mascot: "point", tint: 0 },
         center: { prop: "phone" },
         right: { mascot: "cheer", tint: 2, flip: true },
@@ -418,7 +418,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
     pages(
       "shot-run",
-      f("镜头到处走，全队摆着动作追", "They walk off with the camera. Run after it.", {
+      f("他们拿着手机走，你们摆着动作追", "They walk off with the phone. Pose and chase.", {
         left: { mascot: "cheer", tint: 0 },
         center: { prop: "phone", motion: "pop" },
         right: { mascot: "point", tint: 2, flip: true },
@@ -426,7 +426,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
     pages(
       "shot-in",
-      f("入镜得分，动作对了分更多", "Points for being in it. More for the pose.", {
+      f("拍到你得 1 分，动作对再得 1 分", "In the photo: 1 point. In your pose: 1 more.", {
         left: { mascot: "cheer", tint: 1 },
         center: { prop: "phone" },
         right: { mascot: "hide", tint: 0 },
@@ -479,7 +479,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     pages(
-      "topoff-pour",
+      "topoff-tubs",
       f("剩下的倒进桶里，桶更满的队赢", "Pour what's left. The fuller tub wins.", {
         left: { mascot: "hide", tint: 1 },
         center: { mascot: "cheer", tint: 0 },

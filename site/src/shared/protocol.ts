@@ -8,6 +8,7 @@ import type { Cat } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
+import type { From } from "../data/truthWorld";
 import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
@@ -24,6 +25,7 @@ import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing a
 import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
 import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
+import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
 
@@ -108,7 +110,8 @@ export type SpinScope = "lobby" | "truth" | "wheel";
 /** `fr`: a reward frame round their face ("gold": a game they wished for went live). */
 /** `c`: the seat's own colour, by number (shared/looks.ts); nobody else at the table has it. `h`: what their 团子 wears. */
 /** `want`: the game they'd like next (in the lobby, over their head). */
-export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId };
+/** `feel`: the mood they've put on, until when (server time): shared/loud.ts, FEELS. */
+export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number } };
 
 export type Fx =
   | "start"
@@ -176,6 +179,9 @@ export function timesOf(p: { kind: PenaltyKind; times?: number; say?: unknown })
 /** What the table sets fireworks off for (online/fire): somebody's birthday, good news, thanks, a new face, a toast, or the season. */
 export const FIRE_SAYS = ["birthday", "congrats", "thanks", "welcome", "toast", "xmas", "newyear"] as const;
 export type FireSay = (typeof FIRE_SAYS)[number];
+/** What there is to throw at one (online/fire/things.ts). A new one goes at the end; a phone that doesn't know it yet sends up a rocket. */
+export const THROWS = ["rocket", "streamer", "beer", "champagne", "cake", "balloon", "rose", "snow", "coin", "gift"] as const;
+export type Throw = (typeof THROWS)[number];
 /** From the tap to the first rocket: the show's own file and pictures come in that time, and everyone counts down. */
 export const FIRE_IN_MS = 4200;
 /** One show at a time, and a breath after it. */
@@ -185,12 +191,16 @@ export type RoomEvent =
   | PenaltyEvent
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
+  /** 弹幕 (shared/loud.ts): somebody's own words (`t`), a ready line (`r`: its group, and its place there) or one with a voice (`v`), which every screen with the sound says at `at` (server time) */
+  | { k: "loud"; pid: string; s: Style; t?: string; r?: [string, number]; v?: string; at?: number }
+  /** `pid` has put a mood on (SeatView.feel keeps it) */
+  | { k: "feel"; pid: string; f: Feel }
   /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
   | { k: "lady"; pid: string; pen: string; line: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
   | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
-  /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left) */
-  | { k: "spark"; pid: string; x: number; y: number }
+  /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left), or `w` flies there */
+  | { k: "spark"; pid: string; x: number; y: number; w?: Throw }
   /** 拍一拍: `by` tapped `pid` on the head */
   | { k: "poke"; by: string; pid: string }
   /** `pid` has 叫人 open on their phone, or has closed it */
@@ -254,7 +264,10 @@ export type TruthView = {
   id: "truth";
   /** 1 mild, 2 spicy, 3 extreme (特辣) */
   heat: 1 | 2 | 3;
-  phase: "spin" | "choose" | "card";
+  /** end: the host has ended it, and every screen goes through how it went (games/TruthFinale.tsx) */
+  phase: "spin" | "choose" | "card" | "end";
+  /** ...since when */
+  endAt?: number;
   spinner: string;
   chosen: string | null;
   revealAt: number;
@@ -272,6 +285,12 @@ export type TruthView = {
   own?: boolean;
   /** ...or one that only comes up on a feast (data/truthFestive.ts): which */
   season?: Season;
+  /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
+  from?: From;
+  /** its place in its kind's list, for the phones that see it to remember they've met it (shared/truthMet.ts) */
+  card?: number;
+  /** 结算: the countries this game's cards came from, by flag */
+  been?: string[];
   /** the table's own cards still to come, and how many this phone wrote (never their words) */
   slips?: { truth: number; dare: number; mine: number };
   /** this phone's player still has their one free swap */
@@ -341,6 +360,8 @@ export type ShotView = {
 export type SaynextView = {
   id: "saynext";
   lang: "zh" | "en";
+  /** nobody has said which language yet: the host's phone says its own */
+  fresh?: true;
   kind: SaynextKind | "mix";
   /** 同音也行 */
   sound: boolean;
@@ -415,6 +436,8 @@ export type PassphraseView = {
   id: "passphrase";
   phase: "setup" | "call" | "rule" | "pick" | "cover" | "end";
   lang: WordLang;
+  /** nobody has said which language yet: the host's phone says its own */
+  fresh?: true;
   /** some of 温哥华's words among them */
   van: boolean;
   timer: boolean;
@@ -1619,6 +1642,8 @@ export type DjView = {
   dancer?: boolean;
   /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
   autoNext?: boolean;
+  /** (told to a big screen) the night's music comes out of another one, there now: this one doesn't start by itself (Dec 25) */
+  other?: boolean;
   /** 全场沸腾: when the table last filled the meter, and how many times tonight (shared/dj/boil.ts;
    *  none from a rooms server before Dec 21) */
   boil?: { at: number; n: number };
@@ -1699,6 +1724,8 @@ export type RoomView = {
   placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
+  /** the host has turned 弹幕 and sounds off for now */
+  hush?: boolean;
   /** the evening so far; in the lobby only, and only once a game has been finished */
   night?: NightView;
   v: number;
@@ -1732,9 +1759,17 @@ export type Action =
   | { a: "sit"; order: string[] }
   | { a: "rename"; name: string }
   | { a: "react"; r: Reaction }
+  /** 弹幕: `t` their own words, `r` a ready line, `v` one with a voice; `s` how it comes across the screen */
+  | { a: "loud"; s?: Style; t?: string; r?: [string, number]; v?: string }
+  /** one of 打碟's sounds, by its place in SFX (shared/dj/sfx.ts), at any table: RoomEvent "fx" "sfx", [i, when] */
+  | { a: "sound"; i: number }
+  /** the mood their 团子 is in (null: as it was) */
+  | { a: "feel"; f: Feel | null }
+  /** the host: no 弹幕 and no sounds for now (RoomView.hush) */
+  | { a: "hush"; on: boolean }
   /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
   | { a: "fire"; say: FireSay; pid?: string }
-  | { a: "spark"; x: number; y: number }
+  | { a: "spark"; x: number; y: number; w?: Throw }
   /** the host's phone, a few seconds before the year turns where they are (`key`: which midnight, `at`: when) */
   | { a: "eve"; key: string; at: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */

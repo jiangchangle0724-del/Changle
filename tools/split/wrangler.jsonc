@@ -37,7 +37,9 @@
     { "binding": "ROOMS", "service": "changle-rooms" },
     { "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" },
     // who is a member: reading receipts is theirs (Steve, 2026-12-22; docs/membership.md, site/worker/member.ts)
-    { "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }
+    { "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" },
+    // which networks the site has shut out for now (site/worker/trapsTool.ts)
+    { "binding": "TRAPS", "service": "changle-rooms", "entrypoint": "Traps" }
   ],
   // Receipt photos (stage three): one private bucket, made in the dashboard on 2026-11-14 (location
   // automatic, which put it in Western North America; Standard storage; no public access). Only

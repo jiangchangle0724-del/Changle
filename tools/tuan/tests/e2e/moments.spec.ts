@@ -105,7 +105,8 @@ test("on a computer they're kept one after another; a shop with nothing up yet i
   page.on("download", (file) => kept.push(file.suggestedFilename()));
   await save.click();
   await expect.poll(() => kept.length, { timeout: 15_000 }).toBe(many);
-  expect(kept.map((name) => name.split(" ")[0])).toEqual(Array.from({ length: many }, (_, n) => String(n + 1)));
+  // (numbered in their order; some browsers put a "_" where the name has a space)
+  expect(kept.map((name) => /^\d+/.exec(name)?.[0])).toEqual(Array.from({ length: many }, (_, n) => String(n + 1)));
   const { slug } = await shopOnly(request);
   await page.goto(`/tuan/my/shop?shop=${slug}`);
   await page.getByRole("button", { name: "发朋友圈" }).click();

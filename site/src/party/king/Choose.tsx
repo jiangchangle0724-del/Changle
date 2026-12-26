@@ -128,7 +128,7 @@ export function Choose({
                 ))}
               </div>
             )}
-            {hotter && heat === 3 && <p className="kg-tip kg-adults">{zh ? "全桌都成年、都愿意才玩。不想做就抗旨，不用说理由。" : "Adults only. Anyone can say no, any time."}</p>}
+            {hotter && heat === 3 && <p className="kg-tip kg-adults">{zh ? "都成年、都愿意才玩。不想做就抗旨，不用说理由。" : "Adults only. Anyone can say no, any time."}</p>}
             <ul className="kg-offers">
               {offer.map((o, i) => (
                 <motion.li key={o.id} initial={calm ? { opacity: 0 } : { opacity: 0, y: 22, rotateX: -28 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: "spring", duration: 0.5, bounce: 0.18, delay: calm ? 0 : 0.05 + i * 0.07 }}>

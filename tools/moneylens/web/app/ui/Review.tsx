@@ -18,7 +18,8 @@ import { dayName } from "./ledger-shared";
 import { BudgetMeter } from "./meters";
 import { Rhythm } from "./pace";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { Light, Story } from "./MonthCard";
+import type { Stage } from "./bloomstage";
+import { Blooms, Light, MonthKeep, Story } from "./MonthCard";
 import { Info } from "./Info";
 
 /** The most categories named where the money went; the rest are one row, which shows them. */
@@ -112,7 +113,7 @@ export function Review({ vault, month, picked, spent, back, locked, gone, signed
         <>
           <PeriodPick id="review-month" label="overviewMonth" value={shown} periods={months} text={monthText} choose={(m) => (setChosen(m), picked?.(m))} before="overviewMonthBefore" after="overviewMonthAfter" />
           {reviews.map((r) => (
-            <MonthTold key={`${shown}-${r.currency}`} r={r} month={shown} many={reviews.length > 1} categoryText={categoryText} spent={spent} />
+            <MonthTold key={`${shown}-${r.currency}`} vault={vault.id} r={r} month={shown} many={reviews.length > 1} categoryText={categoryText} spent={spent} />
           ))}
           <button type="button" class="btn btn-primary review-done" onClick={back}>
             {t("sortBack")}
@@ -124,8 +125,10 @@ export function Review({ vault, month, picked, spent, back, locked, gone, signed
 }
 
 /** One currency's month, told: the cover, then each of its parts that has something to say. */
-function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; month: string; many: boolean; categoryText: (id: string | null) => string; spent?: (share: SharePick) => void }) {
+function MonthTold({ vault, r, month, many, categoryText, spent }: { vault: string; r: MonthReview; month: string; many: boolean; categoryText: (id: string | null) => string; spent?: (share: SharePick) => void }) {
   const [every, setEvery] = useState(false);
+  // (its flower, once it stands there: it can be taken along as a picture)
+  const [flower, setFlower] = useState<Stage | null>(null), [keeping, keep] = useState(false), told = useMemo(() => [{ ...r, month, lines: 1 }], [r]);
   const amount = (n: number): string => amountText(n, r.currency);
   const id = (part: string): string => `review-${part}-${r.currency}`;
   return (
@@ -133,14 +136,20 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
       {/* the cover: what was spent, against the month before; what came in and was left */}
       <article class="wallet-front review-cover" aria-label={many ? `${monthText(month)} · ${r.currency}` : monthText(month)}>
         <Light shares={r.shares} />
-        <p class="month-name">
-          {t("reviewSpentIn", { month: monthName(month) })}
-          {many ? ` · ${r.currency}` : ""}
-        </p>
+        <div class="month-top">
+          <p class="month-name">
+            {t("reviewSpentIn", { month: monthName(month) })}
+            {many ? ` · ${r.currency}` : ""}
+          </p>
+          {flower && <button type="button" class="more-link" aria-haspopup="dialog" onPointerDown={() => void MonthKeep.preload().catch(() => {})} onClick={() => keep(true)}>
+            <span>{t("keepOpen")}</span><Chevron />
+          </button>}
+        </div>
         <p class="wallet-amount">
           <Figure text={amount(r.spending)} value={r.spending} minor />
         </p>
         {r.standing && <Story standing={r.standing} month={month} currency={r.currency} categoryText={categoryText} />}
+        {r.shares.some((s) => s.amount > 0) && <Blooms of={vault} months={told} month={month} currency={r.currency} categoryText={categoryText} open={spent ? (category) => spent({ month, currency: r.currency, category }) : undefined} alone={setFlower} />}
         <dl class="overview-totals wallet-totals">
           <div>
             <dt>{t("overviewIn")}</dt>
@@ -151,6 +160,7 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
             <dd>{moneyText(r.net, r.currency)}</dd>
           </div>
         </dl>
+        {keeping && <MonthKeep stage={flower} month={month} of={r} currency={r.currency} back={() => keep(false)} />}
       </article>
 
       {r.shares.length > 0 && (

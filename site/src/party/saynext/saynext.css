@@ -127,16 +127,27 @@ svg[data-hot="yes"] .sn-rope {
 .sn-half[data-side="right"] {
   rotate: 180deg;
 }
+/* whoever waits watches the others sweat */
 .sn-half .sn-wait {
-  display: grid;
+  display: flex;
   flex: 1;
-  place-items: center;
-  margin: 0;
-  border: 2px dashed color-mix(in oklab, var(--sn) 40%, transparent);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
   border-radius: var(--r-sheet);
+  background: radial-gradient(ellipse at 50% 100%, color-mix(in oklab, var(--sn) 16%, transparent), transparent 72%);
+  container-type: size;
+}
+.sn-wait > p {
+  margin: 0;
   color: color-mix(in oklab, var(--sn) 70%, var(--color-text));
   font-size: var(--text-lg);
   font-weight: 700;
+}
+.sn-wait > .stand {
+  --stand: min(92cqw, 105cqh, 340px);
 }
 .sn-slap {
   display: flex;
@@ -189,6 +200,12 @@ svg[data-hot="yes"] .sn-rope {
 .sn-half .sn-row > * {
   flex: 1 1 28%;
   padding-inline: var(--space-2);
+}
+/* (the way out is in the far side's corner) */
+@media (orientation: portrait) {
+  .sn-half[data-side="right"] .sn-row {
+    padding-inline-end: 52px;
+  }
 }
 .sn-half .sn-no {
   flex: 0 0 auto;
@@ -267,6 +284,8 @@ svg[data-hot="yes"] .sn-rope {
 :is(.sn-over, .sn-net) h2 {
   font: 800 var(--text-2xl) / 1.3 var(--font-display);
   text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .sn-over h2 i {
   display: block;
@@ -280,6 +299,35 @@ svg[data-hot="yes"] .sn-rope {
 }
 .sn-net .sn-slap {
   min-height: min(32vh, 220px);
+}
+:is(.sn-net, .sn-over) > .stand,
+.sn-out {
+  width: min(78vw, 34vh, 340px);
+}
+/* the bang behind the ones it went off on */
+.sn-out {
+  position: relative;
+}
+.sn-out > img {
+  position: absolute;
+  inset: 0 12% auto;
+  z-index: -1;
+  width: 76%;
+  height: auto;
+}
+.sn-out .stand-name {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sn-out > img {
+    animation: sn-bang var(--dur-emphasis) var(--ease-pop);
+  }
+}
+@keyframes sn-bang {
+  from {
+    transform: scale(0.2) rotate(-20deg);
+    opacity: 0;
+  }
 }
 .sn-ask {
   display: grid;
@@ -329,66 +377,6 @@ svg[data-hot="yes"] .sn-rope {
   margin: 0;
   font-weight: 700;
   line-height: var(--leading);
-}
-.sn-teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  width: 100%;
-}
-.sn-teams > button {
-  grid-column: 1 / -1;
-  justify-self: center;
-}
-.sn-teams section {
-  min-width: 0;
-  padding: var(--space-3) var(--space-2);
-  border-radius: var(--r-panel);
-  background: color-mix(in oklab, var(--sn) 16%, var(--color-bg));
-  text-align: center;
-}
-.sn-teams h3 {
-  margin: 0 0 var(--space-1);
-  color: var(--sn);
-  font-size: var(--text-md);
-  font-weight: 800;
-}
-.sn-teams ul {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sn-teams li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: 36px;
-}
-.sn-teams li > button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  font-weight: 700;
-}
-.sn-teams li > button svg {
-  flex: none;
-  color: var(--color-text-2);
-}
-.sn-teams li > button:disabled svg {
-  visibility: hidden;
-}
-.sn-teams li > span:last-child {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* on its side (and on a computer): the teams sit left and right of it, nobody upside down */
@@ -451,6 +439,26 @@ svg[data-hot="yes"] .sn-rope {
   }
 }
 
+/* the rounds a team has won, beside its name on the stand */
+.sn-lights {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
+}
+.sn-lights i {
+  width: 0.62em;
+  height: 0.62em;
+  border: 0.09em solid currentcolor;
+  border-radius: 50%;
+}
+.sn-lights i:first-of-type {
+  margin-inline-start: 0.2em;
+}
+.sn-lights i[data-on] {
+  background: currentcolor;
+  box-shadow: 0 0 0.5em currentcolor;
+}
+
 /* ------------------------------------------------------------------ the big screen */
 .sn-tv-floor {
   display: flex;
@@ -466,34 +474,20 @@ svg[data-hot="yes"] .sn-rope {
 }
 .sn-tv-floor .sn-tv-mid {
   display: grid;
-  grid-template-columns: 300px 720px 300px;
-  align-items: center;
-  gap: 40px;
-  width: auto;
-}
-.sn-tv-mid section {
-  font-size: 30px;
-}
-.sn-tv-mid section[data-now] {
-  outline: 6px solid var(--sn);
-}
-.sn-tv-mid h3 {
-  font-size: 38px;
-}
-.sn-tv-mid li {
-  min-height: 66px;
-}
-.sn-tv-mid li[data-called] {
-  border-radius: var(--r-pill);
-  background: var(--sn);
-  color: var(--color-bg);
+  /* (the people get what the card between them leaves) */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+  width: 1510px;
 }
 .sn-tv-mid > .sn-fuse {
-  width: 720px;
+  width: 580px;
 }
-.sn-tv-mid > img,
-.sn-tv-boom > img {
-  width: 400px;
+.sn-tv-mid > .sn-fuse {
+  margin-bottom: 40px;
+}
+.sn-tv-mid > img {
+  width: 430px;
   height: auto;
   justify-self: center;
 }
@@ -505,12 +499,15 @@ svg[data-hot="yes"] .sn-rope {
 .sn-tv-floor:has(> .sn-answers, > .sp-awards) {
   gap: 14px;
 }
-.sn-tv-floor .sn-tv-boom > img {
+.sn-tv-floor:has(> .sn-answers, > .sp-awards) .sn-tv-mid > img {
   width: 330px;
 }
-.sn-tv-boom {
-  display: grid;
-  justify-items: center;
+/* (with something to read under them they stand back a little: the title keeps clear of the line at the top) */
+.sn-tv-floor:has(> .sn-answers) {
+  padding-top: 40px;
+}
+.sn-tv-floor:has(> .sn-answers) .sn-tv-mid {
+  width: 1300px;
 }
 .sn-tv-floor .sn-card small {
   font-size: 34px;

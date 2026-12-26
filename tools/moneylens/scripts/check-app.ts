@@ -140,6 +140,13 @@ try {
   browser.newContext = async (options) => {
     const made = await openContext(options);
     await made.route("**/rates/*", (route) => route.fulfill({ json: {} }));
+    // (the browser's own frames, under the test's clock too: that would ask for one every 16 ms whether or not the last
+    // has been shown, and the flowers, drawn here without a graphics card, would leave nothing else its turn)
+    await made.addInitScript(`(() => {
+      const next = requestAnimationFrame.bind(window), cancel = cancelAnimationFrame.bind(window);
+      const own = { requestAnimationFrame: (run) => next(() => run(performance.now())), cancelAnimationFrame: cancel };
+      for (const name of Object.keys(own)) Object.defineProperty(window, name, { configurable: true, get: () => own[name], set() {} });
+    })()`);
     return made;
   };
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
@@ -298,7 +305,7 @@ try {
     await sheet.getByRole("button", { name: /^(?:存这一笔|Save this line)$/ }).click();
     await sheet.waitFor({ state: "detached" });
   };
-  /** A month's bar on the home (MonthCard.tsx): pressed, the whole home tells that month. */
+  /** A month on the home, under its flower (Bloom.tsx): pressed, the whole home tells that month. */
   const homeMonth = async (page: Page, name: string): Promise<void> => {
     const bar = page.locator(".months-row").getByRole("button", { name: new RegExp(`^${name}`) });
     await bar.click();
@@ -310,7 +317,7 @@ try {
 
   // ---- nobody is signed in: the page says what this is, and offers the way in
   await page.goto(`${ORIGIN}/`);
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
   assert.equal(await page.evaluate("document.documentElement.lang"), "zh-CN");
   assert.equal(await page.getByRole("link", { name: "回大厅", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
@@ -321,14 +328,14 @@ try {
   await screen(page, "signed-out");
   // in English too, and the page remembers which
   await page.getByRole("button", { name: "English" }).click();
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
   await page.getByText("What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records.").waitFor();
   assert.equal(await page.evaluate("document.documentElement.lang"), "en");
   await screen(page, "signed-out-en");
   await page.reload();
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
   await page.getByRole("button", { name: "中文" }).click();
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
 
   // ---- the server cannot be reached: said so, with a way to try again
   await page.route("**/api/vault", (route) => route.abort());
@@ -337,7 +344,7 @@ try {
   await screen(page, "offline");
   await page.unroute("**/api/vault");
   await page.getByRole("button", { name: "再试一次" }).click();
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
 
   // ---- told to slow down (too many requests from this address in a minute): said so, and not as the server's fault
   const slowDown = { status: 429, contentType: "application/json", body: JSON.stringify({ ok: false, why: "slow-down" }) };
@@ -349,12 +356,12 @@ try {
   await screen(page, "busy");
   await page.unroute("**/api/vault");
   await page.getByRole("button", { name: "再试一次" }).click();
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
 
   // ---- a sign-in starts at a press on this page. The address of /enter typed in, or followed from anywhere else, shows the page and begins nothing.
   assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: ACCOUNT, master: true }))).status, 200);
   await page.goto(`${ORIGIN}/enter`);
-  await title(page, "把账单变成一本看得懂的账").waitFor();
+  await title(page, "花掉的钱，开成一朵花").waitFor();
   assert.equal(page.url(), `${ORIGIN}/`);
   assert.equal(asked.filter((line) => line.startsWith(`GET ${MAIN}`)).length, 0, "a sign-in was begun with nothing pressed");
   assert.equal((await standing(page)).status, 401);
@@ -1464,7 +1471,7 @@ try {
     assert.equal(await page.locator(".dashboard-amount").innerText(), "$139.10");
     assert.deepEqual(await page.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$0.00", "-$139.10"]);
     assert.equal(await page.locator(".dashboard-insights .insight").count(), 0, "five lines are too few for an insight");
-    // (the bars are pictures; each month's button under them says its figure)
+    // (the flowers are pictures; each month's button under them says its figure)
     assert.equal(await page.locator(".months-row button").count(), 3, "September to November: the months from the first with a line");
     assert.equal(await shownMonth.getAttribute("aria-label"), english ? "Nov 2026, $139.10 spent" : "2026 年 11 月，花了 $139.10");
     for (const bar of await page.locator(".months-row button").all()) assert.ok((await bar.boundingBox())!.height >= 44);
@@ -1717,9 +1724,10 @@ try {
   await screen(page, "goal-edit");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   const tripRow = page.locator(".goal-row").filter({ hasText: "旅行基金" });
-  // (how much is saved, from the account's latest statement, before the amount to reach; the ring says the same: Goals.tsx)
+  // (how much is saved, from the account's latest statement, before the amount to reach; beside it its plant, as far grown: Goals.tsx)
   await tripRow.getByText(/^(存了 .+，目标 )?\$3,000\.00$/).waitFor();
-  await tripRow.locator(".ring").waitFor();
+  await tripRow.locator(".goal-share").getByText("41%", { exact: true }).waitFor();
+  await page.locator(".goal-garden > canvas").waitFor();
   await tripRow.getByText("Cedar 支票 · 到 2027 年 3 月 31 日", { exact: true }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   // changed: the amount; the closed editor gives the focus back to its row
@@ -1730,6 +1738,7 @@ try {
   await goalAmount.fill("2000");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await tripRow.getByText(/^(存了 .+，目标 )?\$2,000\.00$/).waitFor();
+  await tripRow.locator(".goal-share").getByText("61%", { exact: true }).waitFor();
   assert.equal(await tripRow.getAttribute("aria-expanded"), "false");
   await until(page, `document.activeElement?.classList.contains("goal-row") && document.activeElement.textContent.includes("旅行基金")`, "the focus back on the goal's row");
   await page.getByText("已同步", { exact: true }).waitFor();
@@ -2873,6 +2882,7 @@ try {
     watch(cold);
     await cold.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00")); // same month as the dismissal above
     await cold.addInitScript("window.requestIdleCallback = () => 1"); // no idle warming
+    await cold.addInitScript(`new MutationObserver(() => { if (document.querySelector(".start")) window.toldToBegin = true; }).observe(document, { childList: true, subtree: true })`);
 
     // C78: on slow 3G (400 kbps, 400 ms), allow only the entry and its modulepreloads.
     // Hold every other script until the synced figures have actually had a frame to paint.
@@ -2899,6 +2909,7 @@ try {
     });
     await cold.goto(ORIGIN, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await cold.getByText("Synced", { exact: true }).waitFor();
+    assert.equal(await cold.evaluate("window.toldToBegin === true"), false, "with statements on their way, nobody is told how to begin");
     const placeholder = cold.locator('.dashboard-insights[aria-busy="true"] .skeleton').first();
     await placeholder.waitFor();
     await cold.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
@@ -2922,7 +2933,7 @@ try {
     assert.equal(await cold.locator(".dashboard-insights").evaluate((el) => el.parentElement!.lastElementChild === el), true, "nothing under the findings to move");
     console.log("C78: slow 3G home painted with lazy scripts held, then the findings respected the prior dismissal and moved nothing");
     const sheets = await cold.locator('link[rel="stylesheet"]').evaluateAll((links) => links.map((link) => new URL((link as HTMLLinkElement).href).pathname.replace(/-[^/]*$/, "")));
-    assert.deepEqual(sheets.sort(), ["/assets/Insights", "/assets/app"], "only the first stylesheet and the findings' own on a cold home");
+    assert.deepEqual(sheets.sort(), ["/assets/Bloom", "/assets/Insights", "/assets/app"], "only the first stylesheet, the flowers' and the findings' own on a cold home");
 
     // Use the already synced phone before the cold screen reloads and retry probes.
     // The initial request set above stays frozen. Each cold reload below starts a new log.
@@ -3199,11 +3210,11 @@ try {
   await page.unroute("**/api/session/end");
   // told, the session is over, here and on the server
   await place(page, "Sign out");
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
   await page.getByText("You're signed out.").waitFor();
   assert.equal((await standing(page)).status, 401);
   await page.reload();
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
 
   await page.getByRole("link", { name: "Sign in with your changle.ca account" }).click();
   await homeTitle(page).waitFor();
@@ -3281,7 +3292,7 @@ try {
   assert.ok((await page.evaluate(STORED) as Stored).entries > 1, "实际测试服务器未变 / actual test server is intact");
   console.log("服务器回退：两条出路、双语、确认与取消、导出先于清缓存均通过 / server rollback: both paths, both languages, confirmations, cancellation and export before clearing passed");
   await place(page, "Sign out");
-  await title(page, "Bank statements, turned into a ledger you can read").waitFor();
+  await title(page, "Your spending, in bloom").waitFor();
 
   // ---- an account that was not invited is told so, and gets no session
   assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: "utestcccc3" }))).status, 200);
@@ -3300,7 +3311,7 @@ try {
 
 
   // C68: real touch events on the invented demo: a finger run along the home's months, one that scrolls the page
-  // instead, and the month's own line on the overview. Each owns its whole gesture, including the release.
+  // instead, a tap on a petal, and the month's own line on the overview. Each owns its whole gesture, including the release.
   const living = await browser.newContext({ ...mobile, timezoneId: "America/Vancouver" });
   try {
     const home = await living.newPage();
@@ -3338,6 +3349,85 @@ try {
     await home.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await home.locator(".months-row button").last().tap();
     assert.equal(await amount.innerText(), "$3,225.93");
+    // the month's flower: it is there to be seen; a tap on one of its outer petals says what they are (the rent) and leads
+    // to those lines, one on its heart says what was kept, and one beside it puts it all back
+    const flower = home.locator(".bloom-stage"), asked = home.locator(".bloom-pick"), worth = home.locator(".bloom-worth");
+    assert.match(await flower.getAttribute("aria-label") ?? "", /^这个月花的钱画成一朵花：住房 54%、/);
+    assert.equal(await worth.innerText(), "一瓣花掉 $50\n一籽留下 $50");
+    await until(home, `(() => {
+      const it = document.querySelector(".bloom-stage canvas"), small = document.createElement("canvas");
+      small.width = small.height = 60;
+      it.dispatchEvent(new Event("redraw"));
+      const pen = small.getContext("2d");
+      pen.drawImage(it, 0, 0, 60, 60);
+      return pen.getImageData(0, 0, 60, 60).data.filter((a, i) => i % 4 === 3 && a > 200).length > 700;
+    })()`, "the flower is drawn");
+    await flower.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await until(home, '!document.querySelector(".bloom-stage canvas").hasAttribute("data-moving")', "the flower is open and at rest");
+    const bed = (await flower.boundingBox())!, touched = (x: number, y: number) => home.touchscreen.tap(bed.x + bed.width * x, bed.y + bed.height * y);
+    await touched(0.27, 0.37);
+    assert.equal(await asked.innerText(), "住房\n$1,750.00\n54%");
+    await touched(0.5, 0.36);
+    assert.match(await asked.innerText(), /^留下\n\$1,6\d\d\.\d\d\n3\d%$/);
+    await touched(0.03, 0.03);
+    await worth.waitFor();
+    await touched(0.27, 0.37);
+    await asked.tap();
+    await home.locator(".ledger-only-head", { hasText: "住房" }).waitFor();
+    await home.goBack();
+    await months.waitFor();
+    await home.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    // the year told in petals: not offered in November on the home, but over the year's report; on by a tap anywhere and
+    // back by one on the left, a figure in each scene; and at its end a picture without an amount, until one is asked for
+    assert.equal(await home.getByText("你的 2026，开成了一朵花", { exact: true }).count(), 0);
+    await home.locator(".month-more").tap();
+    await home.getByRole("button", { name: "年度报告", exact: true }).first().tap();
+    await home.getByRole("button", { name: "看 2026 开成什么花", exact: true }).tap();
+    const tale = home.locator("dialog.year"), told = (words: string) => tale.locator(".year-words").getByText(words, { exact: true }).waitFor();
+    await tale.getByRole("heading", { name: "你的 2026", exact: true }).waitFor();
+    await tale.getByRole("button", { name: "看它们开花", exact: true }).tap();
+    await told("6 个月，一共花了");
+    await home.touchscreen.tap(300, 420);
+    await told("花得最多的一个月");
+    await home.touchscreen.tap(20, 420);
+    await told("6 个月，一共花了");
+    await home.keyboard.press("ArrowRight");
+    for (const words of ["合在一起，是这样一朵花", "去得最多的一家"]) { await tale.getByRole("button", { name: "下一张", exact: true }).tap(); await told(words); }
+    while (!await tale.locator(".keep-picture").count()) await tale.getByRole("button", { name: "下一张", exact: true }).tap();
+    const poster = tale.locator(".keep-picture"), drawn = (): Promise<number> => poster.evaluate((it: HTMLCanvasElement) => { const { data } = it.getContext("2d")!.getImageData(0, 0, it.width, it.height); let sum = 0; for (let i = 0; i < data.length; i += 41) sum = (sum * 31 + data[i]!) % 1_000_003; return it.width === 1080 && it.height === 1440 ? sum : 0; });
+    await until(home, `document.querySelector(".keep-picture").width === 1080`, "the picture is drawn");
+    await home.waitForTimeout(400);
+    const plain = await drawn();
+    await tale.getByLabel("写上金额", { exact: true }).check();
+    await home.waitForTimeout(400);
+    assert.notEqual(await drawn(), plain, "the amounts are written on it when they are asked for");
+    const saved = home.waitForEvent("download");
+    await tale.getByRole("button", { name: "存成图片", exact: true }).tap();
+    assert.equal((await saved).suggestedFilename(), "moneylens-2026.png");
+    await home.goBack();
+    await tale.waitFor({ state: "detached" });
+    await home.getByRole("heading", { name: "年度报告", exact: true }).waitFor();
+    await home.goBack();
+    await home.goBack();
+    await months.waitFor();
+    // a month gone by is told with its flower, which can be taken along by itself
+    await home.locator(".month-more").tap();
+    await home.getByRole("button", { name: "上个月", exact: true }).tap();
+    await home.getByRole("button", { name: "看 10 月的小结", exact: true }).tap();
+    const cover = home.locator(".review-cover"), taken = home.locator("dialog.ask-sheet");
+    await cover.getByRole("button", { name: "存成图", exact: true }).tap();
+    await taken.getByRole("heading", { name: "带走 10 月这朵花", exact: true }).waitFor();
+    await until(home, `document.querySelector(".keep-picture").width === 1080`, "the month's picture is drawn");
+    await home.waitForTimeout(400);
+    const month = home.waitForEvent("download");
+    await taken.getByRole("button", { name: "存成图片", exact: true }).tap();
+    assert.equal((await month).suggestedFilename(), "moneylens-2026-10.png");
+    await home.goBack();
+    await taken.waitFor({ state: "detached" });
+    await cover.locator(".bloom-worth").waitFor();
+    await home.goBack();
+    await home.goBack();
+    await months.waitFor();
     // the month's line on the overview: by the day under the finger, then back to all of it
     await home.locator(".month-more").tap();
     const line = home.locator(".overview-hero .month-line"), figure = home.locator(".overview-hero-amount");
@@ -3930,6 +4020,7 @@ try {
     await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
     assert.notEqual(await demo.locator("#sort-what").innerText(), firstSorted);
     assert.equal(await demo.locator("#sort-rule-ask").count(), 0, "nothing was moved, so nothing was asked");
+    await demo.locator(".sort-bloom > canvas").waitFor(); // (its lines as petals, one of them in its category's colour)
     await banner();
     await screen(demo, "demo-sort-learned");
     // undone whole: the rule goes back with the choice it was learned from, and the line is shown again first
@@ -3943,6 +4034,7 @@ try {
     await category(demo, "购物");
     await demo.getByRole("heading", { name: "都分好了", exact: true }).waitFor();
     await demo.getByText("这次分了 2 笔，记了 2 条规则。", { exact: true }).waitFor();
+    await demo.locator(".sort-bouquet > canvas").waitFor();
     await banner();
     await screen(demo, "demo-sort-done");
     await demo.getByRole("button", { name: "好了", exact: true }).click();
@@ -4559,8 +4651,8 @@ try {
     await homeTitle(aged).waitFor();
     const cards = await aged.evaluate(`[...document.querySelectorAll(".wallet-card-face")].map((card) => getComputedStyle(card).backgroundImage)`) as string[];
     assert.ok(cards.length > 1 && cards.every((card) => /^linear-gradient\(135deg, rgb\(/.test(card)) && new Set(cards).size > 1, `each account's card has its colour: ${cards}`);
-    const months = await aged.evaluate(`[...document.querySelectorAll(".months-bar [class*=category-]")].map((part) => getComputedStyle(part).color)`) as string[];
-    assert.ok(new Set(months).size > 3, `the months are in their categories' colours: ${months}`);
+    const spent = await aged.evaluate(`[...document.querySelectorAll(".spend-fill")].map((part) => getComputedStyle(part).fill)`) as string[];
+    assert.ok(new Set(spent).size > 3, `where the month went is in its categories' colours: ${spent}`);
     await screen(aged, "older-phone-home-zh");
     await aged.getByRole("button", { name: "导入账单", exact: true }).click();
     await aged.setInputFiles("#statement-file", file("aged.csv", "Date,Description,Amount\n2026-12-01,WILLOW CORNER 4500123456789012 VANCOUVER BC,-12.34\n2026-12-03,WILLOW NOOK,-6.25\n"));
