@@ -64,7 +64,7 @@ def names(pg):
 
 
 with sync_playwright() as p:
-    phones_in = p.chromium.launch()
+    phones_in = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     ctx = phones_in.new_context(viewport={"width": 1600, "height": 900})
     tv = ctx.new_page()
     errs = []

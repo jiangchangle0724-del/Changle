@@ -70,7 +70,7 @@ def night(br, any_gl, films=False):
 now = lambda tv: tv.evaluate("() => window.__coach3d") or {}
 errs, three = [], []
 with sync_playwright() as p:
-    br = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    br = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
 
     print("== a TV with no graphics chip")
     tv, ben = night(br, False)
