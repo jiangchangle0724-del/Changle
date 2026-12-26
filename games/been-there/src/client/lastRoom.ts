@@ -15,15 +15,18 @@ export interface LastRoom {
   playing: boolean;
 }
 
+/** The way back to that room, for this phone. */
+export function noteRoom(code: string, table: string | null) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ href: `${BASE}/r/${code}${table ? `?table=${table}` : ""}`, at: Date.now() }));
+  } catch {
+    // private mode: the link is the only way back
+  }
+}
+
 /** This phone is in that room: noted now, and again as it leaves. Returns what stops it. */
 export function inRoom(code: string, table: string | null): () => void {
-  const note = () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ href: `${BASE}/r/${code}${table ? `?table=${table}` : ""}`, at: Date.now() }));
-    } catch {
-      // private mode: the link is the only way back
-    }
-  };
+  const note = () => noteRoom(code, table);
   note();
   addEventListener("pagehide", note);
   return () => removeEventListener("pagehide", note);

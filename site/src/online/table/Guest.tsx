@@ -1,7 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { art } from "../../lib/art";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
-import { FACE, plain, TUCKED, type Mood } from "./mood";
+import type { Feel } from "../../shared/loud";
+import { CHANGED } from "./feel";
+import { FACE, plain, RESTS, TUCKED, type Mood } from "./mood";
+import { Off } from "./Off";
 import "./guest.css";
 
 export { FACE, TUCKED, type Mood } from "./mood";
@@ -51,11 +54,13 @@ const Layer = ({ name, className, later, onLoad }: { name: string; className?: s
  * Someone at the table: 骰子团子 in their colour (docs/ART.md, guest). The body, the face, the hat and the
  * arms are pictures drawn in the same place under the same light, laid over one another. As big as its box.
  */
-export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", className = "", later, on, face: own }: { c: number; hat?: Hat | null; crown?: boolean; mood?: Mood; className?: string; /** one of many in a list: its pictures may come a moment after it */ later?: boolean; /** what a game put on their head, in place of the hat, and a face only it has: addresses of pictures drawn in this same place (docs/ART.md, stand) */ on?: string; face?: string }) {
+export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", feel, className = "", later, on, face: own }: { c: number; hat?: Hat | null; crown?: boolean; mood?: Mood; /** the mood they have put on (feel.ts): their face while nothing else is happening to them, and what it does to all of them */ feel?: Feel; className?: string; /** one of many in a list: its pictures may come a moment after it */ later?: boolean; /** what a game put on their head, in place of the hat, and a face only it has: addresses of pictures drawn in this same place (docs/ART.md, stand) */ on?: string; face?: string }) {
   const mood = plain(felt);
   const arms = ARMS[mood];
   const body = useHere(`body-${c}`);
-  const face = useHere(`face-${FACE[mood]}`, "face-smile");
+  const face = useHere(feel && RESTS.includes(mood) ? `face-${feel}` : `face-${FACE[mood]}`, "face-smile");
+  const changed = feel && CHANGED.includes(feel) ? feel : undefined;
+  const arm = `arm-${changed ?? c}`;
   // (body and face come up together: two eyes hanging in the air, with the rest on its way, are no friend of anyone's.
   // Until then, on a slow line, somebody in their colour already sits there: guest.css; one that didn't come is asked
   // for again: lib/pictures.ts)
@@ -72,18 +77,23 @@ export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", c
   }, [whole]);
   return (
     // (each breathes and blinks in their own time)
-    <span ref={box} className={`guest ${className}`} data-mood={mood} data-whole={whole ? "" : undefined} data-late={(whole && late.current) || undefined} style={{ ["--own" as string]: `${-((c * 7) % 11) * 0.43}s`, ["--c" as string]: SEAT_COLORS[c] }} aria-hidden="true">
+    <span ref={box} className={`guest ${className}`} data-mood={mood} data-feel={feel} data-whole={whole ? "" : undefined} data-late={(whole && late.current) || undefined} style={{ ["--own" as string]: `${-((c * 7) % 11) * 0.43}s`, ["--c" as string]: SEAT_COLORS[c] }} aria-hidden="true">
       <span className="guest-body">
-        {arms === "both" && <Layer className="guest-arm is-left" name={`arm-${c}`} />}
-        {arms && <Layer className="guest-arm is-right" name={`arm-${c}`} />}
+        {feel === "rage" && <Layer className="feel-behind" name="feel-flames" />}
+        {arms === "both" && <Layer className="guest-arm is-left" name={arm} />}
+        {arms && <Layer className="guest-arm is-right" name={arm} />}
         <Layer name={body} later={later} onLoad={look} />
+        {/* (the colour goes up them, over their own) */}
+        {changed && <Layer key={changed} className="guest-tint" name={`body-${changed}`} />}
         {own ? <img className="guest-face" src={own} alt="" width={360} height={360} draggable={false} data-main="" onLoad={look} /> : <Layer className="guest-face" name={face} later={later} onLoad={look} />}
-        {mood === "idle" && !later && !own && <Layer className="guest-blink" name="face-blink" />}
+        {mood === "idle" && !later && !feel && !own && <Layer className="guest-blink" name="face-blink" />}
+        {feel === "frozen" && !hat && !crown && !on && <Layer name="feel-ice" />}
         {hat && !on && !(crown && TUCKED.includes(hat)) && <Layer name={`hat-${hat}`} later={later} />}
         {on && <img src={on} alt="" width={360} height={360} draggable={false} />}
         {crown && <Layer name="hat-crown" />}
       </span>
-      {mood === "sleep" && <span className="guest-zzz"><i /><i /><i /></span>}
+      {feel && <Off f={feel} />}
+      {(mood === "sleep" || feel === "sleepy") && <span className="guest-zzz"><i /><i /><i /></span>}
     </span>
   );
 });

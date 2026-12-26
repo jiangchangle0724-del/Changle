@@ -15,7 +15,7 @@ import { HowTo } from "./HowTo";
 import { AgainIcon, FullIcon, HelpIcon, HouseIcon, PauseIcon, PlayIcon, ShareIcon, TvIcon } from "./icons";
 import { InviteButton } from "./Lobby";
 import { Switch } from "./Switch";
-import { Btn, Sheet, useShakeState } from "./common";
+import { Btn, Sheet, teamLabel, useShakeState } from "./common";
 import { Credits } from "./Credits";
 import { FullscreenGuide, useFullscreen } from "./Fullscreen";
 
@@ -132,9 +132,11 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
   const alone = v?.settings.hotseat ? getAlone() : null;
   if (invite && v)
     return (
-      <Sheet title={t("inviteFriends")} onClose={() => setInvite(false)} half>
+      <Sheet title={t("inviteFriends")} onClose={() => setInvite(false)} half tall>
         <div class="invite-new">
-          <p>{t("inviteNew")}</p>
+          <p>{t("inviteMove")}</p>
+          {/* (a phone handed round, with more teams of people on it than its own) */}
+          {v.you.seats.length > 1 && <p class="muted">{t("inviteOthers", { team: teamLabel(v.teams.find((x) => x.id === v.you.team)) })}</p>}
           <InviteButton v={v} big />
         </div>
       </Sheet>
@@ -156,7 +158,7 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
               {g.paused ? t("resume") : t("pause")}
             </button>
           )}
-          {/* (a friend who comes in now takes over a computer team; from one phone's game, to a room of their own) */}
+          {/* (a friend who comes in now takes over a computer team; one phone's game goes to a room first) */}
           {v && (alone ? served : !v.settings.hotseat) && (
             <button type="button" class="set-tile" onClick={() => (alone ? setInvite(true) : void sendLink(joinUrl(v.code, table, "friend")))}>
               <ShareIcon />

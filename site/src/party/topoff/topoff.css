@@ -102,6 +102,8 @@
   display: grid;
   place-items: center;
   background: color-mix(in oklab, var(--color-bg) 55%, transparent);
+  /* (it pops in a little too small: the water would show bright along the edges) */
+  box-shadow: 0 0 0 8vmax color-mix(in oklab, var(--color-bg) 55%, transparent);
   font: 900 min(60vw, 60vh) / 1 var(--font-display);
   pointer-events: none;
   animation: tio-pop var(--dur-emphasis) var(--ease-pop);

@@ -58,6 +58,7 @@ jobs:
           "tsx tests/split.test.ts"
           "tsx tests/performer.test.ts"
           "tsx tests/split-second.test.ts"
+          "tsx tests/split-older.test.ts"
           "tsx tests/wheel.test.ts"
           "tsx tests/dancer.test.ts"
       - run: npx tsx tests/dice.test.ts
@@ -94,6 +95,7 @@ jobs:
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/table-line.test.ts
+      - run: npx tsx tests/loud.test.ts
       - run: npx tsx tests/wheel-finale.test.ts
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts

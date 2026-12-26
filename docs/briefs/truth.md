@@ -31,6 +31,7 @@
 - 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（画一个人用 `Sits`：自己的公仔、照片，都没有就是团子；颜色、戴什么 `wearOf`；公仔有多高 `useRises`；`useRing` 一圈人的顺序，桌主排座位；`useSway` 有人换座位时瓶子跟着转过去；瓶子平时停在谁面前 `useBottleAt`）
 - 自己的公仔（「我的」里打扮的那个）坐到瓶子旁边：`site/src/online/games/TruthToy.tsx` 和 `truthToy.css`（2026-12-22）。图是大厅那一张（`online/table/moods.ts`，十二个表情），表情和团子一一对应（`MOOD`）。桌子照旧在座位上写 `data-face`，平时再写 `data-look`（头转向瓶口：左、右、下、正面），它听着座位自己换画，React 不用重画
 - 内容：`site/src/data/truthDare.ts`；应景题 `site/src/data/truthFestive.ts`（圣诞、跨年、过年）
+- 世界各地的题（2026-12-26）：`site/src/data/truthWorld.ts`（160 张、73 个国家；怎么写和出处见 [truth-world.md](../truth-world.md)），卡片上的邮票、国旗、国家和当地人怎么玩 `site/src/games/TruthFrom.tsx` 和 `truthFrom.css`（手机、大屏都用；存图在 `truthPicture.ts` 的 `origin`、`stripes`）。国旗和国王游戏共用 `public/art/flags/`
 - 过节的样子：`site/src/games/TruthFest.tsx` 和 `truthFest.css`（题卡的标签和灯串、房间里飘的东西），灯泡颜色和瓶子商标上的帽子在 `truthGlass.ts`（`BULB_COLORS`、`HATS`；画不动玻璃的手机用 `art/v1/table/bulbs-{xmas,nye,cny}.svg`，`scripts/art/inlay.py` 画的，颜色要一样），哪天算过节在 `site/src/shared/season.ts`（手机和房间服务器都用）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）；卡片里「看图就会」的三张图和发链接时的大图用 `site/scripts/art/truth_how.py` 拍（游戏自己的瓶子、人和牌；画面大改了就重拍，图要换新名字）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
@@ -45,6 +46,7 @@
 - `truth_check.py stuck`：被指到的人一定点得到（2026-12-25）。联机桌上让那部手机声音出错、没有声音、画面丢一格、时钟往回拨、线断了还不知道、断网时点一下，两张牌都要出来、点了要算数；再把一部手机弄没声息，看桌主能不能替 TA 点
 - `truth_check.py ending`：座位上的次数（瓶塞落下才加），桌主结束，动画自己走完或者点着走，记分板和座位上的数一样；接着玩、再来一局；联机三部手机加大屏同时放，中途刷新的手机回来还在里面
 - `truth_check.py feasts`：圣诞、跨年、过年各玩一遍（`?now=` 假装是那天，中文 390 宽、英文 320 宽）：第一张是应景的，往后三张一张，只有它们挂灯；特辣只有火星；平常的日子什么都没有。单机的其他几段都假装是 11 月的一天；联机那几段用房间服务器的真日期，过节那几天跑就会抽到应景题
+- `truth_check.py world`（2026-12-26）：世界各地的题。单机中英文各玩八轮（第一张就是，往后三张一张；刷新后还是那张；记分板写着去过几个国家），每种长短里最长的那张在四种手机上放得下、收起来的那段点得开，联机三部手机加大屏都写着哪个国家，悄悄话只有看题的人知道
 - 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
 - 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
 - `truth_check.py chairs`：联机的真实座位（四部手机加大屏，后来又来一个人）：每个人都在自己手机最下面、帽子和皇冠、桌主拖人、别人拖不动、题卡写出左边是谁、转到一半、刷新
@@ -136,6 +138,13 @@
   - 动画：桌上那只瓶子站起来晃三下，砰地开了，酒灌满整块屏幕再退下去，大家套着游泳圈漂在里面，追光一个一个找出得称号的人（最老实、胆子最大、全场焦点、认罚最多，最后是瓶子最爱），跳出来转一圈；酒再涨一次，退下去就是记分板。没得称号的人也有一句（瓶子没找到 TA、从不认罚、漏网之鱼……）。四个人以上并列的称号不演，只写在记分板上（瓶子最爱是压轴，五个人以内都演）。
   - 手机、电视同一刻放同一格；点一下跳到下一个，「跳过」直接到记分板，每部手机只跳自己的。减弱动态效果时没有动画，直接是记分板。
   - 「再来一局」：次数、认罚、换题的机会清零，牌堆接着往下抽，尺度、座位、底线、大家加的题都留着。
+- 2026-12-25 晚 Steve：「可以再加世界上各个国家不同文化的玩法并且标明是哪个国家的」（12-26 上线）。
+  - 160 张，73 个国家，三档尺度和悄悄话都有，混在牌堆里：三张里有一张，头一张就是；过节那几天一张应景、一张世界、一张平常。
+  - 长得像一封航空信：红白蓝条纹的边，贴一张国旗邮票，盖个邮戳（落下来有声音），上面小字写哪个国家、当地叫什么、当地人怎么玩，虚线下面大字是你要做的。手机、大屏、存图都一样。
+  - 小手机放不下时，要做的那句先保证看得清，国家挪到卡头上，点一下看当地人怎么玩（`useFolded`）。
+  - 悄悄话是哪个国家的也保密，硬币开了才给大家看。
+  - 结算多一行「今晚环游了几个国家」和国旗。
+  - 按钮上面那一行写「73 国玩法」；过节时「能自己加题」让位给它（点开那一行里还有加题）。
 
 ## 还剩什么
 
@@ -173,7 +182,7 @@
 - 设计：手机顶栏的游戏名放不下会截断（英文 320 宽「Truth or …」）；认罚盖章 `.stamp-layer` 是对话框但没有名字（读屏只念“对话框”，axe aria-dialog-name）；联机顶栏的 `.table-btn` 读出来的名字和写的字对不上（axe label-content-name-mismatch）。都是共用的，这边没动。
 - 设计、所有有海报的游戏：战报卡、海报、留影都带二维码，直接发小红书可能被限流或下架（见上面「存图」）。要发小红书的，得有一张不带二维码的。
 - 我从来没有（2026-12-25）：`PromptDecks.tsx` 和 `WhoDecks.tsx` 的 `inZh` 里各有一个正则后行断言（`(?<=`），iOS 16.4 以前的 iPhone 读到就整块不跑，这个游戏打不开。改法见下一条。
-- 两清：iOS 16.4 以前的 iPhone 还打不开（`src/split/` 的 `sentence.ts`、`words.ts`、`kinds.ts`、`FirstTime.tsx`）。原因是正则里的后行断言（`(?<=`、`(?<!`），那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。同样的毛病以前让那些手机进不了任何联机桌子和大屏，12-22 这边改了三个共用文件（`src/shared/songs.ts`、`src/party/tune/charts.ts`、`src/party/drama/puppetArt.ts`，95 万条文字比过，结果和以前一样）。查还有没有：`grep -lE '\(\?<[=!]' dist/assets/*.js`，现在只剩两清。
+- 两清（2026-12-26 修好了，`src/split/older.ts`）：以前 iOS 16.4 以前的 iPhone 打不开。原因是正则里的后行断言（`(?<=`、`(?<!`），那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。同样的毛病以前让那些手机进不了任何联机桌子和大屏，12-22 这边改了三个共用文件（`src/shared/songs.ts`、`src/party/tune/charts.ts`、`src/party/drama/puppetArt.ts`，95 万条文字比过，结果和以前一样）。查还有没有：在 `site` 里 `npm run build && node scripts/older_phone.mjs /tmp/older`，它说出哪些文件在那种手机上整块不跑，现在只剩「我从来没有」的 `PromptDecks`（两清的文件里还搜得到这种写法，是字符串，那种手机不会去造它）。
 - 联机游戏都能用真实座位：桌主在真心话大冒险里排过以后，`room.seats` 的顺序就是大家真实坐的顺序（`room.placed` 是真的时候），轮流、左右、对面都可以照它来。要让自己的游戏里也能排，在规则里加 `reseat`（现在能不能换座位），画面照 `truthSeat.tsx` 的 `useRing`。
 - 平台 · 房间与联机：320 宽的手机上，联机顶栏的游戏名会折成两行（真心话大冒险、Never Have I Ever）。大厅的 `layout.ts` 可以用真实座位：`placed` 的时候，主人两边放他左右手边的人（座位顺序里的下一个和上一个），和真的桌子一样。
 - 房间与联机、账号：有公仔的人认罚时，盖章上还是骰子团子在喝。要公仔自己喝，得在座位图里加一个喝的表情（`shared/seat.ts`，加在最后）。
@@ -181,6 +190,7 @@
 
 ## 最近的改动
 
+- 2026-12-26 Truth or Dare: cards from 73 countries, each an airmail letter with its flag
 - 2026-12-25 Truth or Dare: how often the bottle picked everyone, on their seat; the host ends it with a finale on every screen
 - 2026-12-25 Truth or Dare: 400 more cards for 特辣, and the line a little lower (#2596)
 - 2026-12-25 Truth or Dare: how hot it is has three big keys on top of the table (#2587)
@@ -244,4 +254,5 @@
   - 电视上看得到题了（见「定过的事」）。
   - 英文整个重写：589 张对着中文一张一张看，大多数改了；按钮、说明、底线、硬币、大屏、存图、AI 出题、搜索页也改了，AI 出题的英文也照这个写法要（`worker/ai.ts`）。没有请母语的人看过。
   查过：engine、truth（加了「循环里有人报错、丢一格」）、table-line（加了「一下没人回」）、duration、tokens、rules、found；`truth_check.py` 十一段；`watch_test.py truth`；`keyboard_check.py`；十五个人一桌的大屏中英文；英文的每一屏在 390 和 320 宽上看过；两次上线以后都在 changle.ca 上用三部手机加大屏玩过一遍。真 iPhone 和十五部真手机没试过。
-- 2026-12-25 晚上 Steve 和朋友玩着发来两条（五件事），做完三件（见「定过的事」）：尺度挪到上面、400 张更狠的特辣、座位上的次数加结算。还有两件接着做：世界各国的玩法（标明是哪个国家的）、联机也记住抽过的题。
+- 2026-12-25 晚上 Steve 和朋友玩着发来两条（五件事），做完三件（见「定过的事」）：尺度挪到上面、400 张更狠的特辣、座位上的次数加结算。剩两件：世界各国的玩法 12-26 做完（下一条），联机也记住抽过的题接着做。
+- 2026-12-26 世界各地的玩法：160 张中英文一张一张对过，拿不准的查过出处，查不到的换掉或者改了说法（`docs/truth-world.md`）。真心话和大冒险 148 张在七种卡片大小（288×272 到 358×636）和大屏上全部放过一遍，中英文都没有出框、没有压住别的字。顺手修了两处老毛病：360 宽的手机上，辣和特辣的卡头挤出去 12 像素；最小的手机上「旁边的人」加倒计时那几张英文压到下面的字。国王游戏的一条测试改了一个字：天意的题本来就可以早点再来，那条测试靠骰子才没碰上。查过：engine、truth、duration、tokens、rules、found、table-line；`truth_check.py` 十三段。英文没请母语的人看过，真 iPhone 没试过。

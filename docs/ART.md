@@ -24,6 +24,9 @@
   `body-0`…`body-14`、`arm-0`…`arm-14`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
   `hat-*`（`HATS` 十六样加主人的 `crown`）。360 见方，脚在 86.7% 高的地方。加一顶帽子：`guests.py` 里画，`HATS` 末尾加名字，
   `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。最佳称号的台上也戴它们（`party/superlatives/night/Hat.tsx`）。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
+  心情（`site/scripts/art/feels.py`，`shared/loud.ts` 的 `FEELS` 十二种）也在这一套里：`face-rage` 这样的脸，会变色的五种（暴怒、发财、冻住、石化、灵魂出窍）另有
+  `body-*` `arm-*`，暴怒背后的火 `feel-flames`，冻住头上的冰 `feel-ice`；冒出来的气、眼泪、心、金币、闪电、雪花、星星、小灵魂在 `feel/`。变色的团子在真心话大冒险里要自己的三个姿势
+  （`truth.py rage`…，`truth/rage-rest`），在谁是卧底里要自己的手（`undercover.py felt`，`undercover/v1/arm/rage`）。
   联机桌中间的桌号牌是 `table/sign`。分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `stand/`：队伍站的圆台和他们身上的东西（`site/scripts/art/stand.py`，2026-12-26）。`round` 是一圈灯泡的圆台，`round-top` 是台面的白色遮罩，网页给它套上队伍的颜色。
   其余的和 `guest/` 同一个机位、同样 360 见方，叠上去就是戴着：`glass` `glass-over`（顶着的水杯、翻掉的）、`bowl` `bowl-over` `bowl-gold`（汤碗、扣在头上的、金的）、
@@ -55,6 +58,8 @@
   大屏的包厢 `room` `room-dusk` `room-day`（还是 `tv_room.py` 那间，红丝绒卡座、窗边一棵树、沿着卡座挂的枝条；桌子的位置没动，网页那边不用改）。
   `jar/`（许愿罐过圣诞：同一张墨绿转桌，罐口一条红丝绒蝴蝶结，盖子是薄荷糖，桌上一根拐杖糖；`scene` `front` `pile` 三张跟 `v1/jar/` 的一一对上，星星照样落在里面）。
   `python xmas.py table snow` 画这几张，`python xmas.py jar` 画罐子，小样加 `--draft`。
+- `start/`：开局的四张图（`site/scripts/art/start.py`，网页里 `home/Ways.tsx`、`online/StartSheet.tsx`）：`one` 三个团子围着一部手机，`own` 同样三个团子一人一部，
+  `cast` 横着的手机和电视上是同一张画面，`web` 电视开着 changle.ca/tv、一部手机对着它的码。前两张人和位置一样，只差手机，两种玩法一眼看得出。
 - `party/`：庆祝的六个地方（`site/scripts/art/parties.py`，网页里 `online/fire/says.ts` 的 `PLACES`）：`birthday` 生日房间、`toast` 酒吧、
   `congrats` 领奖台、`welcome` 红毯、`xmas` 雪地小屋、`thanks` 花田和孔明灯。每个两张：`-wide`（1440x960，电视）和 `-tall`（720x1440，竖着的手机），
   加按钮上的小图 `-card`。人站在最下面、字挂在上面三分之一，这两块留空、别太亮。扔的东西 `beer` `champagne` `coin` `balloon` `snowball`

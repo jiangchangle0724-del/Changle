@@ -23,8 +23,11 @@ import {
   type Stroke,
   type StrokeOp,
 } from "../protocol";
+import { maskDanmu } from "../dj/danmu";
 import { midnightOk } from "../dj/midnight";
+import { SFX, SFX_TIMES } from "../dj/sfx";
 import { freeColor, isHat, seedColor, type Hat } from "../looks";
+import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
 
@@ -33,7 +36,7 @@ import { GAMES } from "./games";
  * in with one of the site owner's accounts, as the rooms server found (`setOwner`); never sent to
  * a phone (the DJ booth's private Lyria test listens to it). `c`, `h`, `want`: see SeatView.
  */
-export type SeatData = { id: string; name: string; on: boolean; at: number; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; owner?: boolean; c?: number; h?: Hat; want?: GameId };
+export type SeatData = { id: string; name: string; on: boolean; at: number; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; owner?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number } };
 /** How a phone asks to look (its hello, or `look`): checked here, never trusted. */
 export type Look = { c?: unknown; h?: unknown };
 export type Profile = { uid: string; name: string; av: number; ac: number; fg?: number; fr?: string };
@@ -64,6 +67,8 @@ export type RoomData = {
   tv?: { id: string; at: number } | null;
   /** big screens connected right now */
   screens?: number;
+  /** the host has turned 弹幕 and sounds off for now */
+  hush?: boolean;
   v: number;
   seq: number;
   created: number;
@@ -131,6 +136,9 @@ export function validPid(pid: unknown): pid is string {
   return typeof pid === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(pid) && !(pid in Object.prototype);
 }
 
+/** A place in a list, as a phone says it: one a newer phone knows and this room doesn't is none. */
+const placeIn = (list: readonly unknown[], i: unknown) => (typeof i === "number" && Number.isInteger(i) && i >= 0 && i < list.length ? i : null);
+
 /** Names compared as a table hears them: any case, full-width or not, spaces squeezed. */
 const nameKey = (n: string) => n.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -190,6 +198,9 @@ export class RoomEngine {
   /** phones with 叫人 open, and since when */
   private calling = new Map<string, number>();
   private lastSpark = new Map<string, number>();
+  /** when somebody's next 弹幕, sound or mood may come, and when each voice and sound was last heard here */
+  private nextLoud = new Map<string, number>();
+  private heard = new Map<string, number>();
   /** when the next fireworks may start (kept in memory only: nothing is lost with it) */
   private nextFire = 0;
   private lastTurn = 0;
@@ -699,6 +710,52 @@ export class RoomEngine {
         this.event({ k: "react", pid, r: a.r });
         return;
       }
+      case "loud": {
+        // 弹幕 (shared/loud.ts): passed on as it comes, nothing kept. 打碟 has its own, on its own page
+        const now = this.h.now();
+        if (d.hush || d.game?.id === "dj" || now < (this.nextLoud.get(pid) ?? 0)) return;
+        const voice = VOICED.find((x) => x.id === a.v);
+        const group = Array.isArray(a.r) ? READY.find((x) => x.id === a.r![0]) : undefined;
+        const place = group ? placeIn(group.lines, a.r![1]) : null;
+        const words = voice || place !== null ? "" : maskDanmu([...clean(a.t, 4 * LOUD.chars)].slice(0, LOUD.chars).join("").trim());
+        if (!voice && place === null && !words) return;
+        if (voice && !this.fresh(voice.id, now, LOUD.roomMs)) return;
+        this.nextLoud.set(pid, now + (voice ? LOUD.voiceMs : LOUD.gapMs) - LOUD.slackMs);
+        this.nightOf(pid).reacts += 1;
+        this.out.soon = true;
+        const s = a.s && STYLES.includes(a.s) ? a.s : "plain";
+        this.event({ k: "loud", pid, s: voice ? voice.style : s, ...(voice ? { v: voice.id, at: now + LOUD.aheadMs } : group && place !== null ? { r: [group.id, place] } : { t: words }) });
+        return;
+      }
+      case "sound": {
+        // 打碟's sound board, at any table: as loud says, and as 打碟 minds it
+        const i = placeIn(SFX, a.i);
+        const now = this.h.now();
+        if (i === null || d.hush || d.game?.id === "dj" || now < (this.nextLoud.get(pid) ?? 0) || !this.fresh(SFX[i].id, now, SFX_TIMES.roomGapMs)) return;
+        this.nextLoud.set(pid, now + SFX_TIMES.takeMs);
+        this.nightOf(pid).reacts += 1;
+        this.out.soon = true;
+        this.fx("sfx", pid, [i, now + LOUD.aheadMs]);
+        return;
+      }
+      case "feel": {
+        const now = this.h.now();
+        if (a.f === null) {
+          if (!seat.feel) return;
+          delete seat.feel;
+        } else {
+          if (!FEELS.includes(a.f) || !this.fresh(`feel ${pid}`, now, LOUD.feelGapMs)) return;
+          seat.feel = { f: a.f, until: now + LOUD.feelMs };
+          this.event({ k: "feel", pid, f: a.f });
+        }
+        this.out.changed = true;
+        return;
+      }
+      case "hush":
+        if (!host || !!d.hush === !!a.on) return;
+        d.hush = !!a.on || undefined;
+        this.out.changed = true;
+        return;
       case "drank": {
         const pen = d.pens.find((p) => p.id === a.pen);
         if (!pen || !pen.who.includes(pid) || pen.drank.includes(pid)) return;
@@ -943,6 +1000,7 @@ export class RoomEngine {
         c: s.c ?? 0,
         ...(s.h ? { h: s.h } : {}),
         ...(s.want ? { want: s.want } : {}),
+        ...(s.feel && s.feel.until > this.h.now() ? { feel: s.feel } : {}),
       })),
       penalty: d.penalty,
       front: d.front,
@@ -950,6 +1008,7 @@ export class RoomEngine {
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
+      ...(d.hush ? { hush: true } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,
@@ -996,6 +1055,13 @@ export class RoomEngine {
     if (!g) return null;
     const def = GAMES[g.id] as GameDef<unknown> | undefined;
     return def ? { def } : null;
+  }
+
+  /** Is it long enough since this was last heard at the table? Then it is heard now. */
+  private fresh(what: string, now: number, gap: number) {
+    if (now - (this.heard.get(what) ?? -Infinity) < gap) return false;
+    this.heard.set(what, now);
+    return true;
   }
 
   private event(e: RoomEvent) {

@@ -625,9 +625,10 @@ code). On:
   KTV version at once; a pasted YouTube link plays as it is; a playlist from another app comes as `sing`, and the speaker
   finds each one's KTV version as it's up next (`find.ts`), or its original.
 * A song on the 歌单 already in its original (the DJ's own pick, say) can still be asked for to sing.
-* Many a KTV version is kept to YouTube's own site by whoever has the rights to the song, and only the player says so (error
-  150; the Data API and oEmbed both call it playable): the first one tried on the live site was. So the big screen tries the
-  song's next version, `DECK.singTries` videos in all, the original last (`tries`, `find.ts`, `REFUSED` in `out.ts`), and only
+* Now and then YouTube's player refuses a video the Data API and oEmbed both call playable (error 150): its owner keeps it to
+  YouTube's own site or from this country, or YouTube is wary of the line the screen is on ("this content isn't available":
+  the cloud machine our tests run on gets that for any song, for minutes at a time, which is how the first one tried live
+  failed). So the big screen tries the song's next version, `DECK.singTries` videos in all, the original last (`tries`, `find.ts`, `REFUSED` in `out.ts`), and only
   then opens it on YouTube. They're all from the one search, which looks at 12 videos instead of 6 for the same price.
 * A song nobody asked for (`auto`: the one that opens the night, 自动续歌, the DJ's list) that YouTube won't play here is dropped
   for another of the DJ's (`nosong`): no search, no 去 YouTube 放 page. Four refused in a row, and the DJ picks no more till one
@@ -1197,8 +1198,13 @@ booth's player. The rest YouTube shows on its own site or in its app alone: to s
 owner keeps it off other sites (`site`). The booth doesn't get round that. It hands the song over: `SongReq.out`, and
 `deck.song.out` when its turn comes.
 
-- **On the phones.** A link of such a video says why, and 照样点 puts it on the 歌单 (or 找同一首歌, a video of it that plays
-  here). A named song (another app's link) with no video that plays here is looked for once more, with nothing left out
+- **On the phones.** A link of such a video asks for the same song from another video, by itself (Steve on Dec 26:
+  "得帮我想个办法饶过youtube 成人类视频的限制"; the restriction isn't got round, the song plays all the same). Its name less what the
+  cut calls itself (`plainTitle`: Unrated, Uncensored, feat. …), our own list first, else one search with none left out for
+  its words (`/yt/search?…&free=1`), and of what it finds the song as its singer made it before anyone's cover, a teaser or an hour of it (`standIns`). The card says the video was
+  changed and why (`Pick.kept`, `IN_PLACE`); 要原来那个 under the list puts that very one on instead. None that plays here, or no
+  search left: why, and 照样点 puts it on the 歌单. A link that's gone or kept from Canada goes the same way, less the 照样点.
+  A named song (another app's link) with no video that plays here is looked for once more, with nothing left out
   (`/yt/search?…&any=1`, another hundred units: `ytNamed` in `phone/youtube.ts`), and offered the same way; so are songs
   picked from the site's list and an imported playlist's (`find.ts`), only when there'd be nothing for them otherwise. A
   search of YouTube lists two of them at most, last, saying what they are, and has a button for that second look.

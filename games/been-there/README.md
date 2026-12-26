@@ -75,12 +75,19 @@ How the game looks and moves, and what a design change has to keep: [DESIGN.md](
   (how long, how many people and computers, the rules, as they were last left), with the game that wasn't
   finished there to carry on; only a page loaded again in the middle of a game goes straight on with it
   (`src/local/demo.tsx`). Its clocks stand still while nobody's looking at the page.
-* **Friends somewhere else** (邀请好友, `src/client/invite.ts`): the start page, or the game's menu, opens a
+* **Friends somewhere else** (邀请好友, `src/client/invite.ts`): the start page opens a
   room set up the same (`POST /trip/api/rooms` with `setup`, read by `src/room/setup.ts`), sends its link with
   the phone's own share sheet (else copies it) and goes in. A friend who opens the link takes a computer
   team's place (with six teams of people, they go in with the smallest); one who comes once the game is on
   picks a computer team to play on for, or people to play along with (`ui/JoinIn.tsx`).
   Whoever opened the room is its host whenever they're there.
+* **…in the middle of a game** (the menu's 邀请好友) that game moves into the room: the page sends its table
+  (`game`: `Carry` in `src/room/protocol.ts`) and the server builds the state anew from it, a field at a time
+  (`src/room/carry.ts`: anything no game can have, or that can't be played on, is turned down; the dice to
+  come are the server's). It waits there, its clocks standing still, till the host taps 接着玩
+  (`ui/Gather.tsx`); the page it came from has its start page again. **A new thing in the engine's state, a new
+  decision or a new step on its stack has to be added to `carry.ts` too**: `tests/carry.test.ts` moves games at
+  every kind of moment and fails on what it doesn't know.
 * **Addresses.** The Worker answers `changle.ca/trip` and `changle.ca/trip/*` (the routes in
   `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/trip` (what posters say) leads to
   the one-phone game, its `?from=` along. `/trip/tv` leads to the site's big screen. The old workers.dev
