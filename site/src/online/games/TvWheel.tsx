@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { AV_COLORS, seatColor } from "../../account/Avatar";
-import { sliceLabel } from "../../data/wheel";
+import { sliceLabel, type Slice } from "../../data/wheel";
 import { hitsOf } from "../../data/wheelNight";
 import { Crew, nth, type Mate } from "../../games/wheel/Crew";
+import type { Show } from "../../games/wheel/engine";
 import { colorsFor } from "../../games/wheel/looks";
 import { WheelStage } from "../../games/wheel/Stage";
 import type { WheelSliceView, WheelView } from "../../shared/protocol";
@@ -11,9 +12,13 @@ import { Bi, TvLineup, TvShow, useLang, useSeats, type PersonState } from "../..
 import type { TvViewProps } from "../../tv/views";
 import { Sitter } from "../table/Sitter";
 import { useNetWheel } from "../useNetWheel";
+import { useRoom } from "../RoomContext";
 import { useHit } from "./wheelHit";
 import "../../games/wheel.css";
 import "../../styles/tv-wheel.css";
+
+const loadFinale = () => import("../../games/wheel/finale/Finale");
+const Finale = lazy(loadFinale);
 
 /**
  * 命运转盘 on the big screen: the same wheel as on the phones, turning with them click for click. At
@@ -28,6 +33,15 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   const custom = usePenaltyText().isCustom;
   const label = (s: WheelSliceView) => sliceLabel(s, custom);
   const w = useNetWheel({ v, label: (s) => tr(label(s)), lang, dry: custom, hand: false, sound, vol: 1 });
+
+  // 结束: the show, then the summary, from the same moment as on the phones
+  const { now } = useRoom();
+  const ended = v.phase === "end" ? (v.over ?? null) : null;
+  const [ending, setEnding] = useState<{ show: Show; sum: boolean } | null>(null);
+  const spun = (v.night?.spins ?? 0) > 0;
+  useEffect(() => {
+    if (spun) void loadFinale().catch(() => {});
+  }, [spun]);
 
   const landed = !w.moving && w.landed !== null;
   const result = v.result !== null ? v.slices[v.result] : null;
@@ -65,8 +79,28 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
 
   return (
     <TvShow game="wheel" className={`tvw is-${v.phase} ${w.close ? "is-close" : ""}`} phase={v.phase}>
-      <WheelStage wheel={w.wheel} slices={w.faces} sizes={w.sizes} side={w.side} front={w.front} hand={false} zoom={0.92} className="tvw-wheel" label={tx("命运转盘", "Wheel of Fate")} />
-      {write ? (
+      <WheelStage wheel={w.wheel} slices={w.faces} sizes={w.sizes} side={w.side} front={w.front} hand={false} zoom={0.92} show={ended ? (ending?.show ?? null) : null} className={`tvw-wheel ${ended ? (ending?.sum ? "is-sum" : "is-show") : ""}`} label={tx("命运转盘", "Wheel of Fate")} />
+      {ended ? (
+        <Suspense fallback={null}>
+          <Finale
+            key={ended.at}
+            guests={players.map((s) => ({ id: s.id, name: s.name, color: AV_COLORS[seatColor(s)], had: v.had?.[s.id] ?? {}, c: seatColor(s), h: s.h, seat: s }))}
+            dry={custom}
+            spins={v.night?.spins ?? 0}
+            ms={ended.ms}
+            most={v.night?.top ? { slice: v.slices[v.night.top.i] as Slice, n: v.night.top.n, by: v.night.top.by && name(v.night.top.by) } : null}
+            clock={() => (now() - ended.at) / 1000}
+            from={w.wheel.turned}
+            loud={sound ? 1 : 0}
+            onStage={setEnding}
+            face={(id, mood) => {
+              const s = seat(id);
+              return s && <Sitter seat={s} mood={mood} later />;
+            }}
+            tv
+          />
+        </Suspense>
+      ) : write ? (
         <div className="tvw-side" key="write">
           <h1 className="tvw-head">
             <Bi t={{ zh: "大家来写", en: "Fill the wheel" }} />
@@ -108,9 +142,9 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
         <div className={`tvw-side ${w.close ? "is-away" : ""}`} key={`spin-${v.turn}-${v.again}`}>
           {/* (once somebody has been picked, their numbers take the title's place) */}
           {(v.again || !counted) && <h1 className="tvw-head">{v.again ? <Bi t={{ zh: "再转一次", en: "Spin again" }} /> : <Bi t={{ zh: "转转盘", en: "Spin the wheel" }} />}</h1>}
-          {who && <TvLineup people={[{ seat: who, state }]} big={players.length > 8 ? (counted && !v.again ? 180 : 150) : 230} className="tvw-who" />}
+          {who && <TvLineup people={[{ seat: who, state }]} big={players.length > 8 ? (counted && !v.again ? 180 : 150) : counted && v.again ? 180 : 230} className="tvw-who" />}
           <p className="tvw-line">{tx(`${name(v.turn)} 在手机上转`, `${name(v.turn)} spins it on their phone`)}</p>
-          {counted && players.length < 13 && <p className="tvw-crew">{tx("被抽中几次", "Picked so far")}</p>}
+          {counted && !v.again && players.length < 13 && <p className="tvw-crew">{tx("被抽中几次", "Picked so far")}</p>}
           <Crew people={mates} turn={v.turn} hold={w.close} lang={lang} />
         </div>
       )}

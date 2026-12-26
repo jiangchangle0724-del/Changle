@@ -263,7 +263,10 @@ export type TruthView = {
   id: "truth";
   /** 1 mild, 2 spicy, 3 extreme (特辣) */
   heat: 1 | 2 | 3;
-  phase: "spin" | "choose" | "card";
+  /** end: the host has ended it, and every screen goes through how it went (games/TruthFinale.tsx) */
+  phase: "spin" | "choose" | "card" | "end";
+  /** ...since when */
+  endAt?: number;
   spinner: string;
   chosen: string | null;
   revealAt: number;

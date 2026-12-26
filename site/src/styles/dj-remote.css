@@ -1975,6 +1975,36 @@
 .djr-switch[aria-checked="true"] > i::after {
   transform: translateX(22px);
 }
+/* KTV 模式, under the search box: lit while it's on, as the page's + turns to a mic */
+.djr-switch.djr-ktv {
+  min-height: 60px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  background: color-mix(in oklab, var(--gel-violet) 12%, var(--color-surface));
+  transition: background-color var(--dur-enter) linear;
+}
+.djr-switch.djr-ktv[aria-checked="true"] {
+  background: color-mix(in oklab, var(--gel-violet) 42%, var(--color-surface));
+}
+.djr-switch.djr-ktv[aria-checked="true"] > i {
+  background: var(--gel-violet);
+}
+.djr-ktv .djx-toy {
+  font-size: 40px;
+}
+.djr-switch.djr-ktv small {
+  margin-top: 0;
+}
+.djr-switch.djr-ktv[aria-checked="true"] small {
+  color: var(--color-text);
+}
+.djr-asked-text .djr-asked-ktv {
+  color: var(--gel-violet);
+}
+.djr-asked-text .djr-asked-own {
+  color: var(--color-warning);
+  white-space: normal;
+}
 .djr-need p {
   margin: 0;
   color: var(--color-text-2);
