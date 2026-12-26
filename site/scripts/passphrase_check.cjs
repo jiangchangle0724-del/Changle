@@ -34,6 +34,7 @@ const bad = [];
   await h.waitForTimeout(500);
   await h.evaluate(() => localStorage.setItem("lazysusan.name", "Steve"));
   await h.locator(".dock-join").click();
+  await h.locator(".way.is-own").click();
   await h.waitForTimeout(400);
   await h.locator(".join-open").click();
   await h.waitForURL(/\/t\/[A-Z0-9]{4}/);
