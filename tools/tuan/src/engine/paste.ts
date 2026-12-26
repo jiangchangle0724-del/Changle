@@ -659,6 +659,8 @@ function byHeads(row: readonly string[], under: readonly string[][]): Columns | 
   if (row.filter(Boolean).length < 2 || row.some((cell) => inCell(cell) !== null || FROM_CELL.test(cell) || pricesIn(cell, false).length > 0)) return null;
   const heads = row.map(headOf);
   if (heads.some(({ text }) => WRITTEN.test(text))) for (const one of heads) if (/weight/.test(one.text)) one.as = "none";
+  // ("In stock": how many there are; where it's 1 and 0, or yes and no, whether there are any)
+  for (const [at, one] of heads.entries()) if (one.as === "state" && under.some((other) => /^(?:[2-9]|\d{2,6})$/.test(other[at] ?? ""))) one.as = "stock";
   const share = (at: number, is: (cell: string) => boolean): number => {
     const said = under.map((one) => one[at] ?? "").filter(Boolean);
     return said.length ? said.filter(is).length / said.length : 0;
@@ -717,6 +719,12 @@ function oneHeading(rows: string[][]): string[][] {
   }
   return rows;
 }
+
+/** Whether rows say near their top what their columns are: a page that doesn't goes on with the table of the one before it (pdf-rows.ts). */
+export const saysColumns = (rows: readonly string[][]): boolean => {
+  const said = rows.map((row) => row.map((cell) => plain(cell)));
+  return said.slice(0, 12).some((row, at) => byHeads(row, said.slice(at + 1)) !== null);
+};
 
 /** Goods as cards, three or four across, each one's price under its name (and its picture over it), as catalogues are laid out: a row for each. */
 function uncarded(rows: string[][]): string[][] {

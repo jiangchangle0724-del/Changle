@@ -70,6 +70,12 @@ describe("a table", () => {
     expect(await lines(file)).toEqual(["Pacific Produce", "Item | Price", "Carrots | 1.25", "Gala apples | 1.35", "Bok choy | 1.45", "Item | Price", "Green onion | 2.25", "Napa cabbage | 2.35", "Yams | 2.45"]);
   });
 
+  it("a table that goes on over the next page, which doesn't say its columns again and has nothing in one of them", async () => {
+    const row = (y: number, [item, pack, stock, price]: string[]) => say(50, y, item) + (pack ? say(200, y, pack) : "") + until(330, y, stock) + until(440, y, price);
+    const file = pdf([say(50, 740, "Item") + say(200, 740, "Pack") + say(290, 740, "In stock") + say(410, 740, "Price") + row(720, ["Carrots", "10 lb", "24", "31.50"]) + row(702, ["Leeks", "case", "8", "28.00"]), row(740, ["Kale", "", "40", "19.50"]) + row(722, ["Beets", "", "6", "22.00"]) + row(704, ["Corn", "", "0", "17.25"])]);
+    expect(readList((await tableOf(file)).text).goods.map(({ name, price, stock, out }) => [name, price, stock, out])).toEqual([["Carrots", 3150, 24, false], ["Leeks", 2800, 8, false], ["Kale", 1950, 40, false], ["Beets", 2200, 6, false], ["Corn", 1725, 0, true]]);
+  });
+
   it("a name too long for its column, cut off where the next begins, isn't mixed up with what's there", async () => {
     const page = say(50, 700, "Item") + say(110, 700, "Pack") + say(200, 700, "Price") + say(50, 680, "Pork and cabbage") + say(110, 680, "50 pcs") + say(200, 680, "$22.00") + say(50, 662, "Pie") + say(110, 662, "6 pcs") + say(200, 662, "$18.00") + say(50, 644, "Scone") + say(200, 644, "$4.75");
     expect(await lines(pdf([page]))).toEqual(["Item | Pack | Price", "Pork and cabbage | 50 pcs | $22.00", "Pie | 6 pcs | $18.00", "Scone |  | $4.75"]);

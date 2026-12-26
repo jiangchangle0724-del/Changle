@@ -1955,7 +1955,8 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   `readList` makes the most goods of. A price at the right of its column beside a `$` at the left of the next, a name that goes on
   on a second line or is cut off by the next column, a kind in the middle of its rows, page numbers and a title said on every
   page, `⻥` for `鱼`: each has a test in `tests/pdf-list.test.ts`. No library (the usual one is half a megabyte): 13 KB, fetched when a PDF is
-  chosen. Beside pdf.js on the 254 of Mozilla's own test files that have something to read, 201 say the same, and none stops it.
+  chosen. Beside pdf.js on the 272 of Mozilla's own test files that have something to read, 216 say the same, and none stops it.
+  A long list is known by its first pages, and a page that doesn't say its columns goes on with the table before it.
   Where a font doesn't say what its letters are, nothing can be read, there or here.
 - **The photos in it** (T191, 2026-12-26) go to their goods, and from there are sent as the ones picked by hand are. Excel keeps one
   floating over the cells, by the corners it's held at (it belongs to the row its middle is in), or in a cell, which it and WPS
