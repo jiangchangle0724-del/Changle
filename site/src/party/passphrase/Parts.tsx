@@ -6,8 +6,8 @@ import { bestCall, FIRST, NUMBERS, SECOND, type Owner, type Team, type Turn } fr
 import { shareTable, type File25 } from "./poster";
 import { numberSays, teamName } from "./say";
 
-/** Both teams and how many of their agents are still out there. */
-export function Score({ zh, waiting, first, turn, names, big }: { zh: boolean; waiting: Record<Team, number>; first: Team; turn: Team | null; names?: Partial<Record<Team, ReactNode>>; big?: boolean }) {
+/** Both teams and how many of their agents are still out there. `mine`: whose phone this is, the first thing somebody new wants to know. */
+export function Score({ zh, waiting, first, turn, names, mine, big }: { zh: boolean; waiting: Record<Team, number>; first: Team; turn: Team | null; names?: Partial<Record<Team, ReactNode>>; mine?: Team | null; big?: boolean }) {
   const side = (team: Team) => {
     const all = team === first ? FIRST : SECOND;
     const left = waiting[team];
@@ -15,6 +15,7 @@ export function Score({ zh, waiting, first, turn, names, big }: { zh: boolean; w
       <div className="psp-side" data-team={team} data-turn={turn === team || undefined}>
         <span className="psp-side-name">
           {teamName(team, zh)}
+          {mine === team && <i className="psp-mine">{zh ? "你" : "You"}</i>}
           {names?.[team] && <small>{names[team]}</small>}
         </span>
         <b className="tabular" aria-label={zh ? `还差 ${left} 个` : `${left} to go`}>

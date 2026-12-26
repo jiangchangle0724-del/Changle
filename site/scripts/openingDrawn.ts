@@ -2,6 +2,7 @@ import { COLLECTIONS } from "../src/games/collections";
 import { firstWorlds } from "../src/split/season";
 import { cny } from "../src/season/cnyText";
 import { nye } from "../src/season/nyeText";
+import { LIGHTS } from "../src/lib/motion";
 import type { Lang } from "../src/i18n";
 import { CNY } from "../src/shared/dj/midnight";
 import { SEAT_COLORS } from "../src/shared/looks";
@@ -13,8 +14,8 @@ import { drawn, type Phone } from "./draw/page";
 import { type Built, filesOf, type Opening } from "./openings";
 
 /**
- * The first pictures of the pages people come to by a post, a chat or a search (New Year's Eve, 两清 and the links to its
- * ledgers, the tools, the games for an occasion), in the page itself as an online table's is (openings.ts): on a phone's
+ * The first pictures of the pages people come to by a post, a chat, a notification or a search (New Year's Eve, 两清 and the links to its
+ * ledgers, the tools, the games for an occasion, a friend's profile and chat), in the page itself as an online table's is (openings.ts): on a phone's
  * data there was nothing to see on them for two and a half to four seconds, and now the page stands there as soon as its
  * styles have come.
  *
@@ -37,19 +38,30 @@ type Spot = {
   light: string;
 };
 
+const SOMEBODY = { "changle.session": "somebody" };
 const AMBER = "#ffb82e";
 const BRAIN = "#b072ff";
+/** what the room is lit with until a page says otherwise (styles/tokens.css) */
+const DUSK = "#8c86ff";
 const SPLIT = "split(?:/([\\w-]{6,64})(?:/[a-z]{2,12})?)?";
 const A_LEDGER = { path: "/split/somebodys/table#k=0123456789abcdefghijkl" };
 const SPOTS: Record<string, Spot> = {
   nye: { at: "nye", parts: ["screens", "Nye"], faces: { page: { path: "/nye" } }, app: ".nye-city", waits: ".nye-city", light: "#ffcf6b" },
   cny: { at: "cny", parts: ["screens", "Cny"], faces: { page: { path: "/cny" } }, app: ".cny-street", waits: ".cny-street", light: "#b52f24" },
   // (/split/<id> is this page as well, and with its world's name after it, as links that are sent have it, one of split-in/: public/_redirects)
-  split: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { page: { path: "/split" }, finding: { path: "/split", keeps: { "changle.session": "somebody" } }, ledger: A_LEDGER }, app: ".split-page", waits: ".split-show-one.is-on img", light: AMBER },
+  split: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { page: { path: "/split" }, finding: { path: "/split", keeps: SOMEBODY }, ledger: A_LEDGER }, app: ".split-page", waits: ".split-show-one.is-on img", light: AMBER },
   ledger: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { ledger: A_LEDGER }, app: ".split-page", light: AMBER },
+  tools: { at: "tools", parts: ["ToolsTab"], faces: { page: { path: "/tools", dock: "tools" } }, app: ".tools", light: LIGHTS.tools },
   price: { at: "tools/price", parts: ["screens", "ToolsTab", "PricePage"], faces: { page: { path: "/tools/price" } }, app: ".shop", light: AMBER },
   currency: { at: "tools/currency", parts: ["screens", "ToolsTab", "Currency"], faces: { page: { path: "/tools/currency" } }, app: ".cash", light: AMBER },
   clock: { at: "tools/clock", parts: ["screens", "ToolsTab", "WorldClock"], faces: { page: { path: "/tools/clock" } }, app: ".clock", light: AMBER },
+  // (what is on these only the server knows: they start as the app does while it asks, as a page that is on its way, and the page's own
+  // files come beside the app's instead of after them. A profile and a chat are opened by a friend's link or a notification)
+  me: { at: "me(?:/friends)?", parts: ["screens", "MePage"], faces: { page: { path: "/me", keeps: SOMEBODY, dock: "me" } }, app: ".screen > *", light: LIGHTS.me },
+  u: { at: "u/u[a-z0-9]{6,20}", parts: ["screens", "UserPage"], faces: { page: { path: "/u/usomebody" } }, app: ".screen > *", light: DUSK },
+  chat: { at: "chat/u[a-z0-9]{6,20}", parts: ["screens", "ChatPage"], faces: { page: { path: "/chat/usomebody", keeps: SOMEBODY } }, app: ".screen > *", light: LIGHTS.me },
+  privacy: { at: "privacy", parts: ["screens", "LegalPage"], faces: { page: { path: "/privacy" } }, app: ".legal", light: LIGHTS.me },
+  terms: { at: "terms", parts: ["screens", "LegalPage"], faces: { page: { path: "/terms" } }, app: ".legal", light: LIGHTS.me },
   ...Object.fromEntries(COLLECTIONS.map(({ id }) => [`games/${id}`, { at: `games/${id}`, parts: ["screens", "CollectionPage"], faces: { page: { path: `/games/${id}` } }, app: ".collection", light: BRAIN }])),
 };
 
@@ -117,6 +129,13 @@ const OWN = (file: (source: string) => string) => {
             });
           };
           var own = {
+            // (what the two cards say of this moment, the app says; and the music's button is lit if it plays here)
+            tools: function () {
+              hide(".tools [href='/tools/clock'] .ui-tile-line"), hide(".tools [href='/tools/currency'] .ui-tile-line");
+              if (set.music && set.sound) one(".home-music").setAttribute("aria-pressed", "true");
+            },
+            // (the bar at the bottom is the site's four places', not a page's under one of them)
+            me: function () { if (/friends/.test(location.pathname)) all(".dock, .foot-edge").forEach(function (bar) { bar.remove(); }); },
             nye: function () {${clock(`pick(${both(nye.until)}).replace("{year}", to.getFullYear())`, `now.getMonth() || now.getDate() > 1 ? new Date(now.getFullYear() + 1, 0, 1) : null`)}
             },
             cny: function () {
@@ -154,7 +173,9 @@ const OWN = (file: (source: string) => string) => {
             // what time it is there now; whose day it is and whether they sleep, the app says
             clock: function () {
               var zones = ${JSON.stringify(firstCities(HOME).map((id) => CITY_BY_ID[id].tz))}, times = all(".window-time");
-              hide(".clock-now"), hide(".window-day"), hide(".window-note");
+              hide(".clock-now");
+              // (their lines, and nothing on them: what they said where this was built would push at the names)
+              all(".window-day, .window-note").forEach(function (line) { line.textContent = "\\u00a0"; });
               if (!plain || kept("changle.clock.cities") || kept("changle.clock.names") || zone !== ${JSON.stringify(HOME)}) {
                 // (whose cities they are, only the app knows: their places, faint)
                 hide(".window-words");
@@ -294,7 +315,9 @@ ${OWN(file)}
             .replace(/(<img[^>]*?) src="/g, '$1 data-src="')
             // (names within a page are the app's own, a moment later)
             .replace(/ (?:id|for|aria-labelledby|aria-controls|aria-describedby|popovertarget)="[^"]*"/gi, "")
-            .replace(/<(button|a|input|select|textarea)(?=[ >])/g, '<$1 tabindex="-1"');
+            .replace(/<(button|a|input|select|textarea)(?=[ >])/g, '<$1 tabindex="-1"')
+            // (Cloudflare writes "[email protected]" over an address it finds in a page, and a script of its own that puts it back)
+            .replace(/@(?=[\w-]+\.\w)/g, "&#64;");
           const stray = /.{0,60}(?:file:\/\/|undefined|NaN).{0,60}/.exec(picture)?.[0];
           if (stray) throw new Error(`it has something in it that isn't for anybody's eyes: ${stray}`);
           pictures[`${id} ${face} ${lang}`] = `<div class="screen" data-face="${face}" lang="${lang === "zh" ? "zh-CN" : "en"}">${picture}</div>`;

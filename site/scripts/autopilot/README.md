@@ -6,7 +6,8 @@ Python walks in `scripts/` name the buttons they press, and many of those names 
 for the check before a party (Steve, 2026-12-24: 「深度的全站检查」).
 
 It can tell whether a game opens, goes on, ends and leaves nobody stuck, and whether anything breaks on the
-way: an error in a page's code, a page wider than the screen, a button off its side, 「这里出了点问题」. It can't
+way: an error in a page's code, a page wider than the screen, a button off its side,
+somebody's name cut by the screen's edge, 「这里出了点问题」. It can't
 tell whether a game is any good, and it isn't a test of the rules (`tests/engine.test.ts` is).
 
 Both local servers first (HANDOFF.md, Run the site locally): the rooms server on 8787, the site on 5173.

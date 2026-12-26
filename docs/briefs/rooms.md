@@ -19,6 +19,7 @@
 - 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Sitter.tsx` 桌边的一个人（有公仔的 `Mini.tsx`，没有的 `Guest.tsx` 一个团子；要画人就用它，别直接用 `Guest`），`CallFriends.tsx` 点一下叫好友来（账号那个对话的，一个人时的大厅和「叫人」里），`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
   庆祝（原来叫放烟花）`site/src/online/fire/`：`says.ts` 有哪些话、每句在什么地方（`PLACES`），`FireShow.tsx` 那一屏，`FireSheet.tsx` 给谁、庆祝什么，`things.ts` 扔的东西和空中飘的（画布），`sky.ts` 烟花，`music.ts` 每种的音乐，`sound.ts` 声音，`places.css` 地方里会动的灯和啤酒，`firePoster.ts` 存下来的图。
+  加同桌的人做好友（2026-12-26）：`AddHere.tsx`，「这桌」（`TableSheet.tsx`）和「今晚战绩」（`Night.tsx`）里都是它；对方没账号、已经是好友的不列，一个可加的都没有就什么都不显示。规矩在 `docs/briefs/accounts.md`。
   闹一闹（弹幕、搞怪配音、打碟的音效、心情）`site/src/online/loud/`：有哪些话、特效、心情和多久能发一次都在 `site/src/shared/loud.ts`；`LoudSheet.tsx` 手机上那张纸，`Loud.tsx` 飞过去的和砸下来的，`Words.tsx` 一句话在八种特效里的样子，`hear.ts` 放配音和音效（每台手机按桌子的钟同时出声），`feels.ts` 换心情那一下的声音。哪块屏幕出：`online/onTv.ts` 的 `hasNoise`，别的地方别再自己判断。
   心情穿在人身上：`table/feel.ts`（`useFeel`、变色的五种、公仔怎么演）、`Bits.tsx` 和 `feel.css`（冒的气、眼泪、金币），画人的地方用 `Sitter` 或 `Figure` 就自动有；自己画团子的游戏（真心话大冒险、谁是卧底）用 `table/Felt.tsx` 把大厅的图盖上去。
   桌上有哪些菜、下一道是什么 `menu.ts`，游戏最后一屏的「换个游戏」`NextDish.tsx`。

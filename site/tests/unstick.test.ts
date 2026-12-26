@@ -256,17 +256,47 @@ fire(win, "pagehide");
 eq(kept.get("changle.box"), '["one",0]', "and for when it is opened again, it is written down");
 
 // ---------- the pages beside this site, each built by itself (src/lib/still.ts) ----------
-// Whoever adds one: call keepStill() in its first file, or say here why not.
+// Every page of theirs has it, not only the first: 到此一游 is built twice, for a room and for one phone, and the second had
+// been forgotten (2026-12-26). Whoever adds one: call keepStill() in the script it starts with, or say here why not.
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 /** (两清's pages are this site's own) */
 const NOT_THESE = ["tools/split"];
+/** what a build is given that is nobody's page */
+const NO_PAGE: Record<string, string> = {
+  "games/been-there/src/client/world3d/main.ts": "the 3D table, which its page asks for later",
+  "games/been-there/src/samples/styles.tsx": "pictures of its styles, for us",
+  "games/hang-on/src/editor/main.ts": "where its towers are made, for us",
+  "games/hang-on/src/dev/play.ts": "a tower tried out, for us",
+  "games/hang-on/src/dev/music.ts": "its music by itself, for us",
+  "games/party-server/src/client/stage/main.ts": "the 3D stage, which its pages ask for later",
+  "games/party-server/src/client/camera.ts": "the camera, which its pages ask for later",
+  "tools/events/src/client/weekly.ts": "stands beside plain.ts on the weekend's page",
+  "tools/moneylens/web/check/main.ts": "Steve's own statements looked at, a file on his computer",
+  "tools/when/src/client/early-only.ts": "opens the page again when a script of it is gone",
+};
 const beside = ["tools", "games"].flatMap((at) => readdirSync(ROOT + at).map((name) => `${at}/${name}`)).filter((at) => existsSync(`${ROOT}${at}/wrangler.jsonc`) && !NOT_THESE.includes(at));
 ok(beside.length >= 8, `${beside.length} of them: ${beside.join(", ")}`);
 for (const at of beside) {
-  // (心里有数 has its page in web/, and loads this later: its first download has a budget)
-  const files = ["src", "web"].flatMap((dir) => (existsSync(`${ROOT}${at}/${dir}`) ? readdirSync(`${ROOT}${at}/${dir}`, { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f}`) : [])).filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f));
-  ok(files.some((f) => /^keepStill\(\);$|then\(\(still\) => still\.keepStill\(\)/m.test(readFileSync(`${ROOT}${at}/${f}`, "utf8"))), `${at}: whatever is pinned to an iPhone's screen stays where it is there too`);
+  const inside = (dir: string) => (existsSync(`${ROOT}${at}/${dir}`) ? readdirSync(`${ROOT}${at}/${dir}`, { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f}`) : []).filter((f) => !/node_modules|(^|\/)dist\//.test(f));
+  const text = (f: string) => readFileSync(`${ROOT}${at}/${f}`, "utf8");
+  // (心里有数 has its pages in web/, and loads this later: its first download has a budget)
+  const code = [...inside("src"), ...inside("web")].filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f));
+  /** the files of its own one file asks for, now or later */
+  const asked = new Map(code.map((f) => [f, [...text(f).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)].map(([, to]) => new URL(to, `file:///${f}`).pathname.slice(1)).flatMap((to) => [to, `${to}.ts`, `${to}.tsx`, `${to}/index.ts`].filter((one) => code.includes(one)))]));
+  // what its pages start with: named in its build, or in a page's own <script>; a file another one asks for is a part of it
+  const builds = [...inside("scripts").filter((f) => /build[^/]*\.mjs$/.test(f)), "vite.config.ts"].filter((f) => existsSync(`${ROOT}${at}/${f}`)).map(text);
+  const given = builds.flatMap((b) => [...b.matchAll(/\b(?:entryPoints:|const scripts =)\s*([{[][^}\]]*[}\]])/g)].flatMap(([, list]) => [...list.matchAll(/["']([^"']+\.tsx?)["']/g)].map(([, f]) => f)));
+  const named = [...inside("src"), ...inside("pad"), ...inside("watch"), ...inside("editor"), ...readdirSync(ROOT + at)].filter((f) => f.endsWith(".html")).flatMap((f) => [...text(f).matchAll(/<script[^>]+src="\.?\/?(src\/[^"]+\.tsx?)"/g)].map(([, src]) => src));
+  const parts = new Set([...asked.values()].flat());
+  const starts = [...new Set([...given, ...named])].filter((f) => code.includes(f) && !parts.has(f) && !NO_PAGE[`${at}/${f}`]);
+  ok(starts.length > 0, `${at}: its pages start with ${starts.join(", ")}`);
+  for (const start of starts) {
+    const all = new Set([start]);
+    for (const f of all) for (const to of asked.get(f)!) all.add(to);
+    ok([...all].some((f) => /^keepStill\(\);$|then\(\(still\) => still\.keepStill\(\)/m.test(text(f))), `${at}/${start}: whatever is pinned to an iPhone's screen stays where it is there too`);
+  }
 }
+for (const f of Object.keys(NO_PAGE)) ok(existsSync(ROOT + f), `${f} is there still: ${NO_PAGE[f]}`);
 
 console.log(failed ? `\n${failed} failure(s)` : "\nin Safari: all passed");
 if (failed) process.exit(1);

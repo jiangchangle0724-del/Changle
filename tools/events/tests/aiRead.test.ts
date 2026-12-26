@@ -242,6 +242,11 @@ describe("more sites read by the AI (2 December 2026)", () => {
     expect(at("Mainstage")).toEqual({ ...gateway, name: "Gateway Theatre · Mainstage" });
     expect(at("Studio B")).toEqual({ ...gateway, name: "Gateway Theatre · Studio B" });
     expect(at("Minoru Chapel")).toEqual({ name: "Minoru Chapel", address: null, city: "Richmond" });
+    // with its own number on the building's street too (the Convention Centre's, 26 December 2026), not one elsewhere
+    const vcc = { name: "Vancouver Convention Centre", address: "1055 Canada Place", city: "Vancouver", postalCode: "V6C 0C3" };
+    const there = (place: string, address: string) => eventOf("convention-centre", lights, { start: "2027-01-08", end: "2027-01-10", ...none, place, address }, "Vancouver", vcc).place;
+    expect(there("East Building", "999 Canada Place")).toEqual({ ...vcc, name: "Vancouver Convention Centre · East Building", address: "999 Canada Place" });
+    expect(there("Main Hall", "268 Keefer Street")).toEqual({ name: "Main Hall", address: "268 Keefer Street", city: "Vancouver" });
   });
 
   it("lists an event posted twice once (New Westminster's \"NWFM's Holiday Market\" and its copy)", async () => {

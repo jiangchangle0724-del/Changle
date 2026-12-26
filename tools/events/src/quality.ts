@@ -2,6 +2,7 @@
 // to (a pass, a company's own party), or that can't be right, is held back, and the log says how many of each (src/publish.ts). An
 // end before its start is dropped, the event kept. Nothing is guessed: a name is never made up, a
 // time never moved.
+import { doorOf, onlyTown } from "./towns";
 import type { PublicEvent } from "./types";
 
 /** A pack of tickets, a season's package, a pass or a subscription: sold, not gone to ("6 Ticket Flex Pack - 2026-2027 Season", "ALL SPORTS PASS 2026-27", "Ballet Vancouver's 2026/27 Season"). */
@@ -17,6 +18,8 @@ export const NOT_FOR_EVERYONE = /\b(fetish|bdsm|swingers?|play part(y|ies)|kinky
 const A_TRIAL = /\b(pre-?pub|vis edit|test (event|listing|only)|do not (buy|book|purchase))\b/i;
 /** On a screen, not at a place: the list is of what to go out to ("Virtual event" as Showpass's venue, "Online" as a library's). */
 const ONLINE = /^(online|virtual( event)?|zoom|webinar)$/i;
+/** The same said in its name, whatever place is given: North Vancouver's library's "English Corner (virtual)" (not "Stay Safe Online"). */
+const ONLINE_NAME = /\((online|virtual|(on|via) zoom)\)/i;
 /** A venue or an address that names no place. */
 const NO_PLACE = /^(tba|tbd|tbc|n\/?a|none|unknown|to be (announced|determined|confirmed)|待定|未定)$/i;
 
@@ -27,6 +30,34 @@ const NO_PLACE = /^(tba|tbd|tbc|n\/?a|none|unknown|to be (announced|determined|c
 export function placeText(text: string | null): string | null {
   const t = text?.trim() ?? "";
   return !t || !/[\p{L}\p{N}]/u.test(t) || NO_PLACE.test(t) ? null : text;
+}
+
+/** Where a street begins in a name or an address: "…, Douglas College, 700 Royal Ave., New Westminster". */
+const STREET_IN = /,\s*(?=\d{2,6}[a-z]?\s+[\p{L}\d])/iu;
+
+/**
+ * A place as the page shows it, its name on one line and its street on the next: no street or town left
+ * on the name (Douglas College's gallery; a pier that is only its address, "501 Denman Street,
+ * Vancouver, BC, Canada"), no name left on the street (SFU's "The Cabinet …, 149 W. Hastings St."), and
+ * a place that is only its street said once, not "1240 Thurlow St, 1240 Thurlow Street" (26 December 2026).
+ */
+export function placeShown(venueText: string | null, addressText: string | null): { venue: string | null; address: string | null } {
+  let [venue, address] = [placeText(venueText), placeText(addressText)];
+  if (!venue) return { venue, address };
+  const at = STREET_IN.exec(venue);
+  if (/^\s*\d/.test(venue)) venue = venue.split(",")[0].trim();
+  else if (at) {
+    address ??= venue.slice(at.index + at[0].length);
+    venue = venue.slice(0, at.index).trim();
+  }
+  if (address?.startsWith(`${venue}, `)) {
+    // ("War Memorial Gymnasium, Vancouver, BC": only the town is left)
+    address = address.slice(venue.length + 2).trim();
+    if (onlyTown(address.split(",")[0])) address = null;
+  }
+  const street = address?.split(",")[0].trim() ?? "";
+  if (street.length > venue.length && doorOf(venue) !== null && doorOf(venue) === doorOf(street)) venue = street;
+  return { venue, address };
 }
 
 /** Days every public library here is shut: a circle that meets there "every Friday" doesn't on Christmas Day. */
@@ -80,7 +111,9 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
       held.adult++;
       continue;
     }
-    if (ONLINE.test(e.venue?.trim() ?? "")) {
+    // (a career talk stays, said to be online: most of the libraries' in Mandarin and Cantonese are)
+    const online = !!e.online || ONLINE.test(e.venue?.trim() ?? "") || ONLINE_NAME.test(e.title);
+    if (online && e.category !== "career") {
       held.online++;
       continue;
     }
@@ -93,10 +126,10 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
       held.shut++;
       continue;
     }
-    let ev = e;
+    let ev: PublicEvent = online ? { ...e, online: true, venue: null, address: null, lat: undefined, lon: undefined } : e;
     if (e.end && at(e.end) < at(e.start)) {
       held.endDropped++;
-      ev = { ...e, end: null };
+      ev = { ...ev, end: null };
     }
     const days = ev.end ? (at(ev.end) - at(ev.start)) / DAY : 0;
     if (days > MOST_DAYS) {

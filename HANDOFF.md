@@ -268,7 +268,9 @@ keeps). One more page: a line in `SPOTS`, its `finish: withDrawn(…)` in `postb
 `tests/visual/drawn.spec.ts`, which measures both pictures against each other. What goes by the hour, by the phone or by a
 measurement in the browser is written in by `OWN` there. Effects never run in Node: a component that reads the browser while it draws
 (and not in an effect) can only find what `page.ts` gives it; if it can't be drawn, the build says so (`NO FIRST PICTURE`), the page goes
-without, and that test fails. The table, the TV, the wish jar, a friend's drawing, 一个人当裁判 and the games' cards have
+without, and that test fails. A page that only the server can fill (我的, a profile, a chat) has the app's own waiting shape
+(`PageLoading`) and, what counts for more, its files asked for beside the app's. An address with no line there gets `index.html`: nothing
+to see until the app is here (`data-away` keeps the home page's picture off it). The table, the TV, the wish jar, a friend's drawing, 一个人当裁判 and the games' cards have
 older ones of their own (`openings.ts`, `opening*.ts`, `cards.ts`).
 
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may

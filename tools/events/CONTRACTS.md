@@ -301,7 +301,9 @@ to go to: its page says the exact place is on the organiser's. A city's calendar
 One event listed by several sources (A4's first step, `src/merge.ts`) is published once: listings
 from different sources on the same day, starting within 90 minutes, in the same area, at places
 that share a word few places have (or, with none, most of the shorter name: "LEC" is the Langley
-Events Centre), with most of the shorter name's words in the other's; or, with no place to compare,
+Events Centre; or, since 26 December 2026, a street and its number: `doorOf`, `src/towns.ts`, and then two shared
+words of their own, since a pier's boats and halls share one), with most of the shorter name's words in the other's (and not only the night's: two "New Year's Eve" parties at one
+place are two, unless one's name is all in the other's); or, with no place to compare,
 at the same time with nearly the same name. Only those pairs are compared, the place first ("blocking",
 as record linkage does it): 1.7 ms of CPU for 800 events, where `similarity()` on every pair would
 take the step's 10 ms. The one kept is Steve's (submitted), then the organizer's own, then
@@ -399,12 +401,15 @@ company's own party (a name ending "(TEAM)", "(STAFF)", "(GUESTS)", "(PRIVATE)"�
 TicketWeb's "BP Holiday Mixer 2026 (TEAM)", 4 December), and a name with no letter or digit; an end
 before its start is dropped and the event kept. The publish
 row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). Since 24 December also: a sex, fetish
-or strip night whoever lists it, what's only online, a ticket seller's own test, and what's
+or strip night whoever lists it, what's only online (its source's mark, its venue or a "(virtual)" in its name; a
+career talk stays, with 线上 for its place), a ticket seller's own test, and what's
 at a public library on a day they're all shut (a circle that meets "every Friday", on Christmas Day). An end that can't
 be the night's is put right when it's stored (`nightsEnd`, `src/time.ts`): a party "till 31 January 00:30" is over the
 morning after, a club night a day long has no end said, a show or a concert "19:30 to 20:45" tomorrow ends
 tonight. A venue or an
-address that names no place ("-", "???", "TBA", "N/A") is published as none (`placeText`).
+address that names no place ("-", "???", "TBA", "N/A") is published as none (`placeText`); a name keeps
+no street or town after it, a street no name before it, and a place that is only its street is said once
+(`placeShown`).
 
 ## The API
 
