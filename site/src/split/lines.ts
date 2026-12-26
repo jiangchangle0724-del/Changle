@@ -58,6 +58,9 @@ export function carriedLine(e: Expense, l: Ledger, me: string | undefined, lang:
 /** An amount changed between two people (offset.ts), as its row says it: who makes it up, and to whom. */
 export function offsetLine(e: Expense, l: Ledger, me: string | undefined, lang: Lang): string {
   const { from, to } = offsetEnds(e);
+  return offsetSaid(from, to, l, me, lang);
+}
+export function offsetSaid(from: string, to: string, l: Ledger, me: string | undefined, lang: Lang): string {
   const who = (id: string) => (id === me ? say(lang, "youInList") : nameOf(l, id));
   return say(lang, "offsetLine", { from: who(from), to: who(to) });
 }

@@ -481,6 +481,7 @@ export function SettleView({
               ledger={ledger}
               told={changedOn(ledger, line)}
               amount={line.amount}
+              on={[line.from, line.to]}
               me={me}
               lang={lang}
               mayChange={mayChange}
