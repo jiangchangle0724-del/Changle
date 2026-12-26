@@ -2,7 +2,7 @@
 // good, what a shop promotes there, and what comes of it. The rules by themselves: near.test.ts. Made-up shops and people.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ApiError, HomePage, Made, MyOfferDoc, NearPage, OfferPage, OrderPage, TopPage, TopPut } from "../src/api";
+import type { ApiError, HomePage, Made, MyOfferDoc, NearPage, OfferPage, OrderPage, PromosPage, TopPage, TopPut } from "../src/api";
 import { AHEAD, EACH_DAY } from "../src/engine/top";
 import { dayAfter, vancouverDay } from "../src/engine/time";
 import { nearGoods } from "../src/server/near";
@@ -22,7 +22,7 @@ beforeEach(async () => {
   network = `198.51.124.${1 + (++nth % 250)}`;
   await ensureSchema(env.DB);
   // (each test has the site to itself)
-  await env.DB.batch([env.DB.prepare("DELETE FROM near_promos"), env.DB.prepare("UPDATE shops SET listed = 0")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM near_promos"), env.DB.prepare("DELETE FROM promos"), env.DB.prepare("UPDATE shops SET listed = 0")]);
 });
 async function call<T>(method: string, path: string, { session, body }: { session?: string; body?: unknown } = {}): Promise<{ status: number; data: T }> {
   const headers: Record<string, string> = { "cf-connecting-ip": network, ...(session ? { authorization: `Bearer ${session}` } : {}), ...(body !== undefined ? { "content-type": "application/json" } : {}) };
@@ -162,6 +162,33 @@ describe("放到类似商品下面", () => {
     // (what isn't promoted there isn't noted)
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM near_sales WHERE offer_id = ?").bind(at.id).first())!.n).toBe(1);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM promo_sales WHERE offer_id = ?").bind(at.id).first())!.n).toBe(0);
+  });
+
+  it("the site's owner reads what every shop has in either place, and takes one down (T179)", async () => {
+    const [one, two] = [await shop("水饺大王", ["韭菜水饺", "牛肉水饺"]), await shop("老张面点", ["鲜肉包子"], { kind: "bakery" })];
+    const owner = { session: SESSION.owner };
+    expect((await call<PromosPage>("GET", "/owner/promos", owner)).data).toMatchObject({ today, goods: [] });
+    expect((await one.put("韭菜", [today, day(1), day(4)])).status).toBe(200);
+    expect((await two.put("鲜肉", [day(2)])).status).toBe(200);
+    expect((await call<TopPut>("POST", `/my/shops/${one.slug}/top`, { session: SESSION.leader, body: { offerId: one.id, itemId: one.item("韭菜"), days: [day(1)] } })).status).toBe(200);
+    // …seen and opened under others' goods
+    await env.DB.batch(["nearsee", "nearsee", "nearopen", "topsee"].map((kind, n) => env.DB.prepare("INSERT INTO events (at, device, session, kind, page, shop, offer, item, lang, source) VALUES (?1, 'd', ?2, ?3, 'good', ?4, ?5, ?6, 'zh', 'home')").bind(Date.now(), `s${n}`, kind, one.slug, one.id, one.item("韭菜"))));
+    const page = (await call<PromosPage>("GET", "/owner/promos", owner)).data;
+    expect(page.goods.map((good) => [good.place, good.shop.slug, good.name, good.days, good.seen, good.opened])).toEqual([
+      ["home", one.slug, "韭菜水饺", [day(1)], 1, 0],
+      ["near", one.slug, "韭菜水饺", [today, day(1), day(4)], 2, 1],
+      ["near", two.slug, "鲜肉包子", [day(2)], 0, 0],
+    ]);
+    expect(page.goods[1]).toMatchObject({ offerId: one.id, itemId: one.item("韭菜"), photo: PICTURE, sold: 0, shop: { name: "水饺大王" } });
+    // one of them taken down: in that place alone, from today on
+    const after = await call<PromosPage>("POST", "/owner/promos", { ...owner, body: { place: "near", offerId: one.id, name: "韭菜水饺" } });
+    expect(after.data.goods.map((good) => [good.place, good.name])).toEqual([["home", "韭菜水饺"], ["near", "鲜肉包子"]]);
+    expect((await call<TopPage>("GET", one.top, { session: SESSION.leader })).data.up).toEqual([]);
+    for (const body of [{}, { place: "x", offerId: one.id, name: "韭菜水饺" }, { place: "near", offerId: "<b>", name: "韭菜水饺" }, { place: "near", offerId: one.id }]) expect((await call("POST", "/owner/promos", { ...owner, body })).status).toBe(400);
+    // (nobody else's to read or to touch)
+    expect((await call("GET", "/owner/promos", { session: SESSION.leader })).status).toBe(403);
+    expect((await call("POST", "/owner/promos", { session: SESSION.leader, body: { place: "near", offerId: two.id, name: "鲜肉包子" } })).status).toBe(403);
+    expect((await call("GET", "/owner/promos")).status).toBe(401);
   });
 
   it("goes when no page shows it any more, and a deleted account leaves its name on nothing", async () => {
