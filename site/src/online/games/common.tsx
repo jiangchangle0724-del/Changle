@@ -1,4 +1,4 @@
-import { SeatFace } from "../People";
+import { Sitter } from "../table/Sitter";
 import { Crown } from "lucide-react";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
@@ -89,7 +89,7 @@ export function SeatPicker({
 }) {
   // (players only: someone just watching is never picked or voted for)
   const seats = usePlayers().filter((s) => !only || only.includes(s.id));
-  return <PlayerPicker players={seats} exclude={exclude} selected={selected} face={(p, size) => <SeatFace seat={p} size={size} />} onPick={(p) => onPick(p.id)} />;
+  return <PlayerPicker players={seats} exclude={exclude} selected={selected} figure={(p, on) => <Sitter seat={p} mood={on ? "happy" : "idle"} later />} onPick={(p) => onPick(p.id)} />;
 }
 
 /** Your phone chimes when the turn comes round to you. */
