@@ -694,10 +694,8 @@ def online(browser):
     by = {T.me(g): g for g in everyone}
     v = T.view(host)
     ok(v and v.get("slips") == {"truth": 0, "dare": 0, "mine": 0}, f"the rooms server sends the new fields ({v and v.get('slips')})")
-    ok(all("温和" in g.locator(".td-setup").inner_text() for g in everyone), "every phone says how hot it is")
-    TD.setup(guests[0])
-    ok(guests[0].locator(".td-heat").count() == 0 and "由桌主定" in guests[0].locator(".game-setup-body").inner_text(), "only the host can change it")
-    TD.close(guests[0])
+    ok(all("温和" in g.locator(".td-heat").inner_text() for g in everyone), "every phone says how hot it is, over the table")
+    ok(host.locator(".td-heat button").count() == 3 and all(g.locator(".td-heat button").count() == 0 and "桌主能换" in g.locator(".td-heat").inner_text() for g in guests), "only the host has keys to change it, the others see what it's at")
     for g in everyone:
         fits(g, f"online, {g._name}'s table")
     T.shot(guests[1], "online-guest")
