@@ -116,6 +116,7 @@ export function ShareTable({ make }: { make: () => File25 }) {
     <button
       type="button"
       className="btn btn-ghost psp-share"
+      data-follow="no"
       disabled={state === "busy"}
       onClick={() => {
         setState("busy");

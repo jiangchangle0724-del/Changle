@@ -1,19 +1,21 @@
-import { ArrowLeftRight, Crown, Eye, EyeOff, Shuffle } from "lucide-react";
+import { Crown, Eye, EyeOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Choice, Toggle } from "../../games/Setup";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
+import { Agents, Pair } from "../../party/passphrase/Agents";
 import { Board, Killer, useArt } from "../../party/passphrase/Board";
 import { Words, wordsSay } from "../../party/passphrase/Passphrase";
 import { Clue, Clues, Count, Score, ShareTable, SureButton } from "../../party/passphrase/Parts";
 import { doubtSays, rulesText, teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
 import { useTable } from "../../party/passphrase/useTable";
+import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
+import { Stands } from "../../party/stand/Stand";
 import { CALL_MS, covers, other, PICK_MS, TEAMS, troubleWith, type Team } from "../../shared/passphrase/rules";
 import type { PassphraseView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
-import { Sheet } from "../../ui/Sheet";
 import { NetFrame } from "../NetFrame";
 import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
@@ -51,7 +53,6 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
   const [n, setN] = useState(2);
   const [hidden, setHidden] = useState(false);
   const [aim, setAim] = useState<number | null>(null);
-  const [setting, setSetting] = useState(false);
   useEffect(() => {
     setWord("");
     setN(2);
@@ -84,33 +85,28 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
   if (v.phase === "setup") {
     const short = players.length < 2;
     const duel = !!v.shared;
-    const row = (p: (typeof players)[number], cap: boolean) => {
-      const can = !cap && (isHost || p.id === me);
-      return (
-        <li key={p.id}>
-          <button
-            type="button"
-            aria-pressed={cap}
-            disabled={!can}
-            aria-label={cap ? (zh ? `${p.name}，队长` : `${p.name}, captain`) : zh ? `让 ${p.name} 当队长` : `Make ${p.name} the captain`}
-            onClick={() => {
-              sfx.tap();
-              haptic(8);
-              g("caller", { pid: p.id });
-            }}
-          >
-            <SeatFace seat={p} size={30} />
-            <span>{p.name}</span>
-            {cap && <Crown size={16} aria-hidden="true" />}
-          </button>
-        </li>
-      );
-    };
+    const agents = (team: Team | null) => (
+      <Agents
+        key={team ?? "both"}
+        team={team}
+        people={seated(players, players.filter((p) => (team ? v.teams[p.id] === team && p.id !== v.shared : p.id === v.shared)).map((p) => p.id))}
+        captain={team && v.callers[team]}
+        zh={zh}
+        me={{ id: me, name: zh ? "你" : "You" }}
+        join={team && !v.coop && !duel && !watching && mine && mine !== team ? { says: zh ? "我去这队" : "Join this team", go: () => (sfx.tap(), g("team", { team })) } : undefined}
+        label={(p) => ((team && v.callers[team] === p.id) || !(isHost || p.id === me) ? undefined : zh ? `让 ${p.name} 当队长` : `Make ${p.name} the captain`)}
+        onPerson={(pid) => {
+          sfx.tap();
+          haptic(8);
+          g("caller", { pid });
+        }}
+      />
+    );
     return (
       <NetFrame {...frame}>
-        <div className="psp-lobby">
+        <div className="stand-lobby">
           <h2>{v.coop ? (zh ? "人少就合作" : "All on one team") : duel ? (zh ? "两个队长，一个队员" : "Two captains, one agent") : zh ? "分红蓝两队，选队长" : "Red and blue, a captain each"}</h2>
-          <p className="hint">
+          <p className="stand-line">
             {v.coop
               ? zh
                 ? "队长看得到底牌，其他人翻。每轮之后队长替对方盖掉一个特工。4 个人就能分两队。"
@@ -123,70 +119,43 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
                   ? "只有队长的手机看得到底牌。"
                   : "Only the captains' phones show the key."}
           </p>
-          <div className="psp-teams" data-one={v.coop || undefined}>
-            {(v.coop ? (["red"] as Team[]) : TEAMS).map((team) => (
-              <section key={team} data-team={team}>
-                <h3>{teamName(team, zh)}</h3>
-                <ul>{players.filter((p) => v.teams[p.id] === team && p.id !== v.shared).map((p) => row(p, v.callers[team] === p.id))}</ul>
-                {!v.coop && !duel && !watching && mine && mine !== team && (
-                  <button type="button" className="psp-quiet" onClick={() => (sfx.tap(), g("team", { team }))}>
-                    <ArrowLeftRight size={16} aria-hidden="true" /> {zh ? "我去这队" : "Join this team"}
-                  </button>
+          <Stands hero={<Pair />}>{v.coop ? agents("red") : [...TEAMS.map(agents), duel && agents(null)]}</Stands>
+          <LobbyFoot
+            zh={zh}
+            says={[wordsSay(v.lang, zh), v.van && (zh ? "加温哥华的" : "with Vancouver's"), v.timer && (zh ? "有沙漏" : "Sand-glass")]}
+            settings={
+              <>
+                {players.length === 3 && (
+                  <Choice
+                    label={zh ? "3 个人怎么玩" : "Three of you"}
+                    value={v.three}
+                    options={[
+                      { value: "together", label: zh ? "合作" : "Together" },
+                      { value: "duel", label: zh ? "两个队长对决" : "Two captains" },
+                    ]}
+                    onPick={(x) => g("how", { three: x })}
+                  />
                 )}
-              </section>
-            ))}
-            {duel && (
-              <section data-team="both">
-                <h3>{zh ? "两边都帮" : "For both"}</h3>
-                <ul>{players.filter((p) => p.id === v.shared).map((p) => row(p, false))}</ul>
-              </section>
-            )}
-          </div>
-          {!watching && mine && !caller && (
-            <button type="button" className="psp-quiet" onClick={() => (sfx.tap(), g("caller"))}>
-              {zh ? "我来当队长" : "I'll be captain"}
-            </button>
-          )}
-          {isHost ? (
-            <>
-              <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetting(true)}>
-                <span className="game-setup-says">
-                  {[wordsSay(v.lang, zh), v.van && (zh ? "加温哥华的" : "with Vancouver's"), v.timer && (zh ? "有沙漏" : "Sand-glass")].filter(Boolean).join(" · ")}
-                </span>
-                <span className="game-setup-change">{zh ? "换" : "Change"}</span>
-              </button>
-              <div className="psp-buttons">
-                {!v.coop && (
-                  <button type="button" className="btn btn-ghost btn-lg" onClick={() => (sfx.shuffle(), g("mix"))}>
-                    <Shuffle size={18} aria-hidden="true" /> {zh ? "随机分队" : "Shuffle"}
-                  </button>
-                )}
-                <button type="button" className="btn btn-primary btn-lg" disabled={short} onClick={() => g("deal")}>
-                  {short ? (zh ? "还差 1 个人" : "One more person") : zh ? "发牌" : "Deal"}
+                <Words zh={zh} words={v.lang} van={v.van} onWords={(x) => g("how", { lang: x })} onVan={(on) => g("how", { van: on })} />
+                <Toggle label={zh ? "沙漏" : "Sand-glass"} note={zh ? "队长 2 分钟，队员 90 秒" : "Two minutes for the captain, 90 seconds for the team"} on={v.timer} onChange={(on) => g("how", { timer: on })} />
+              </>
+            }
+            onMix={v.coop ? undefined : () => g("mix")}
+            start={short ? (zh ? "还差 1 个人" : "One more person") : zh ? "发牌" : "Deal"}
+            ready={!short}
+            onStart={() => g("deal")}
+            waiting={zh ? `等主人 ${hostName} 发牌` : `Waiting for ${hostName} to deal`}
+          >
+            <div className="stand-teaming">
+              <span>{isHost ? (zh ? "点谁，谁当队长" : "Tap somebody to make them captain") : ""}</span>
+              {!watching && mine && !caller && (
+                <button type="button" className="stand-mix" onClick={() => (sfx.tap(), g("caller"))}>
+                  <Crown size={16} aria-hidden="true" /> {zh ? "我来当队长" : "I'll be captain"}
                 </button>
-              </div>
-            </>
-          ) : (
-            <Waiting>{zh ? `等主人 ${hostName} 发牌` : `Waiting for ${hostName} to deal`}</Waiting>
-          )}
+              )}
+            </div>
+          </LobbyFoot>
         </div>
-        <Sheet open={setting && isHost} onClose={() => setSetting(false)} title={zh ? "这局怎么玩" : "This game"} lang={lang}>
-          <div className="game-setup-body">
-            {players.length === 3 && (
-              <Choice
-                label={zh ? "3 个人怎么玩" : "Three of you"}
-                value={v.three}
-                options={[
-                  { value: "together", label: zh ? "合作" : "Together" },
-                  { value: "duel", label: zh ? "两个队长对决" : "Two captains" },
-                ]}
-                onPick={(x) => g("how", { three: x })}
-              />
-            )}
-            <Words zh={zh} words={v.lang} van={v.van} onWords={(x) => g("how", { lang: x })} onVan={(on) => g("how", { van: on })} />
-            <Toggle label={zh ? "沙漏" : "Sand-glass"} note={zh ? "队长 2 分钟，队员 90 秒" : "Two minutes for the captain, 90 seconds for the team"} on={v.timer} onChange={(on) => g("how", { timer: on })} />
-          </div>
-        </Sheet>
       </NetFrame>
     );
   }

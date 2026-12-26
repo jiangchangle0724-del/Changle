@@ -1,5 +1,7 @@
 import { ArrowLeftRight, Shuffle } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { landing } from "../../lib/flight";
+import { EASE, play } from "../../lib/motion";
 import { Guest, type Mood } from "../../online/table/Guest";
 import { Sitter, type Sits } from "../../online/table/Sitter";
 import { sfx } from "../../lib/sfx";
@@ -8,9 +10,9 @@ import { places } from "./places";
 import "./stand.css";
 
 /** What the newer games put on people (docs/ART.md, stand): the pictures of site/scripts/art/stand.py. */
-export type Wear = "glass" | "glass-over" | "bowl" | "bowl-over" | "bowl-gold" | "bomb" | "camera" | "hat-red" | "hat-blue" | "cap-red" | "cap-blue";
+export type Wear = "glass" | "glass-over" | "bowl" | "bowl-over" | "bowl-gold" | "bomb" | "camera" | "hat-red" | "hat-blue" | "cap-red" | "cap-blue" | "crown";
 export type Look = "face-stone" | "face-hold" | "face-burst";
-export const worn = (name: Wear | Look | "bang") => `/art/v1/stand/${name}.webp`;
+export const worn = (name: Wear | Look | "bang") => (name === "crown" ? "/art/v1/guest/hat-crown.webp" : `/art/v1/stand/${name}.webp`);
 
 /** Somebody at a table (their seat), or one of the people on this phone (their colour and hat). */
 export type Stander = { id: string; name: string } & ({ seat: Sits } | { c: number; h?: Hat | null });
@@ -37,7 +39,7 @@ export const Drum = () => (
  * A team on its stand: a drum in the team's colour with bulbs round it (docs/ART.md, stand), and everybody on it as
  * themselves, name and all. On a phone, on the big screen, before a game and in the middle of one.
  */
-export function Stand({ people, color, name, wear, look, mood, me, tag, onPerson, label, join, lit = true, children }: {
+export function Stand({ people, color, name, wear, look, mood, is: state, me, tag, onPerson, label, join, lit = true, children }: {
   people: Stander[];
   /** the team's colour (none: the game's own) */
   color?: string;
@@ -46,6 +48,8 @@ export function Stand({ people, color, name, wear, look, mood, me, tag, onPerson
   wear?: (id: string) => Wear | undefined;
   look?: (id: string) => Look | undefined;
   mood?: (id: string) => Mood | undefined;
+  /** what the game's own styles need to know of somebody (data-is) */
+  is?: (id: string) => string | undefined;
   /** whose phone this is, and what they are called on it: 你 */
   me?: { id: string; name: string };
   /** a word beside somebody's name (队长) */
@@ -83,7 +87,7 @@ export function Stand({ people, color, name, wear, look, mood, me, tag, onPerson
               </>
             );
             return (
-              <li key={p.id} data-back={back || undefined} data-off={off || undefined} data-me={(me && p.id === me.id) || undefined} style={{ ["--x" as string]: x.toFixed(3), ["--y" as string]: y, ["--s" as string]: s.toFixed(3), ["--w" as string]: w.toFixed(3), ["--i" as string]: i, zIndex: back ? 1 : 2 } as CSSProperties}>
+              <li key={p.id} data-back={back || undefined} data-off={off || undefined} data-is={state?.(p.id)} data-me={(me && p.id === me.id) || undefined} style={{ ["--x" as string]: x.toFixed(3), ["--y" as string]: y, ["--s" as string]: s.toFixed(3), ["--w" as string]: w.toFixed(3), ["--i" as string]: i, zIndex: back ? 1 : 2 } as CSSProperties}>
                 {says ? (
                   <button type="button" aria-label={says} onClick={() => onPerson!(p.id)}>
                     {inside}
@@ -106,6 +110,20 @@ export function Stand({ people, color, name, wear, look, mood, me, tag, onPerson
   );
 }
 
+/** The game's toy over them. On one phone it comes over from the home page's table, as it does everywhere else (games/GameToy.tsx). */
+function Toy({ src }: { src: string }) {
+  const toy = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const from = landing();
+    const to = toy.current?.getBoundingClientRect();
+    if (!from || !to?.width) return;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    play(toy.current!, [{ transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` }, { transform: "none" }], { duration: 520, easing: EASE.settle });
+  }, []);
+  return <img ref={toy} src={src} alt="" width={560} height={560} draggable={false} />;
+}
+
 /**
  * The stands side by side with the game's own toy over them, as large as the room there is: the screen keeps to one
  * page, the scene gives way first. `hero`: its picture's address, or anything drawn there.
@@ -114,7 +132,7 @@ export function Stands({ hero, children, className = "" }: { hero?: ReactNode; c
   return (
     // (side-picture: on a phone held sideways it has the left of the screen, styles/landscape.css)
     <div className={`stands side-picture ${className}`}>
-      {hero && <div className="stands-hero">{typeof hero === "string" ? <img src={hero} alt="" width={560} height={560} draggable={false} /> : hero}</div>}
+      {hero && <div className="stands-hero">{typeof hero === "string" ? <Toy src={hero} /> : hero}</div>}
       <div className="stands-row">{children}</div>
     </div>
   );

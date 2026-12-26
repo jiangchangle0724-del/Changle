@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DARES, dealer, JOKES } from "../../data/crack";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
-import { GameToy } from "../../games/GameToy";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -18,6 +17,8 @@ import { usePenaltyText, useStore } from "../../store";
 import { useWakeLock } from "../sensors";
 import { Album, CamButton, camDown, CamNote, Meter, Mirror, Private, Replay, SharePoster, useFaceCam, type Shot } from "./Parts";
 import { rulesText, seconds } from "./say";
+import { FaceOf, Holding, Row } from "./Faces";
+import { standers, Stands } from "../stand/Stand";
 import { Sitting } from "./sitting";
 import { pfft } from "./sound";
 import { useTension } from "./useTension";
@@ -49,6 +50,8 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // (opened straight at its address with nobody's name in: two of them will do)
   const people = useMemo(() => (named.length >= 2 ? named.map((p) => ({ id: p.id, name: p.name })) : [1, 2].map((n) => ({ id: `n${n}`, name: zh ? `${n} 号` : `Player ${n}` }))), [named, zh]);
   const ids = people.map((p) => p.id);
+  const tonight = useMemo(() => standers(people.map((p) => named.find((x) => x.id === p.id) ?? p)), [people, named]);
+  const these = (who: (string | null | undefined)[]) => who.flatMap((id) => tonight.find((p) => p.id === id) ?? []);
   const name = (id: string | null | undefined) => people.find((p) => p.id === id)?.name ?? (zh ? "走了的人" : "someone who left");
 
   // (somebody who was in it has gone home: a new game)
@@ -272,8 +275,13 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           </>
         }
       >
-        <GameToy id="crack">{mode === "duel" ? (zh ? "两个人对着手机坐好，其他人想办法逗。谁先笑谁输" : "Two face the phone. Everyone else is ridiculous. First to laugh loses") : zh ? "一个人对着手机坐好，全场轮流来逗" : "One faces the phone. The whole room takes turns"}</GameToy>
-        <Private zh={zh} />
+        <div className="stand-lobby">
+          <p className="stand-line">{mode === "duel" ? (zh ? "两个人对着手机坐好，其他人想办法逗。谁先笑谁输" : "Two face the phone. Everyone else is ridiculous. First to laugh loses") : zh ? "一个人对着手机坐好，全场轮流来逗" : "One faces the phone. The whole room takes turns"}</p>
+          <Stands hero="/art/v1/crack/phone.webp">
+            <Holding people={tonight} />
+          </Stands>
+          <Private zh={zh} />
+        </div>
       </GameShell>
     );
 
@@ -282,7 +290,9 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <div className="ck-pair" data-one={n === 1 || undefined}>
       {seats.map((p, i) => (
         <figure key={p}>
-          <img src={`/art/v1/crack/${caught ? (caught.i === i ? "burst" : "calm") : phase === "play" && i === 1 ? "strain" : "calm"}.webp`} alt="" width={288} height={288} draggable={false} />
+          {these([p]).map((w) => (
+            <FaceOf key={w.id} who={w} doing={caught ? (caught.i === i ? "burst" : "calm") : phase === "play" && step % 2 === i % 2 ? "strain" : "calm"} />
+          ))}
           <figcaption>{name(p)}</figcaption>
         </figure>
       ))}
@@ -431,7 +441,9 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       >
         <canvas ref={paper} className="ck-confetti" aria-hidden="true" />
         <div className="ck-end">
-          <img className="ck-hero" src={`/art/v1/crack/${last?.lost ? "calm" : "strain"}.webp`} alt="" width={288} height={288} draggable={false} />
+          <Stands>
+            <Row people={these(last?.who ?? [])} doing={(p) => (p === last?.lost ? "burst" : "calm")} cheer={(p) => !!last?.lost && p !== last.lost} />
+          </Stands>
           <h2>
             {mode === "all"
               ? last?.lost ? (zh ? `${name(last.who[0])} 撑过了 ${Math.floor(last.ms / DARE_MS)} 个人` : `${name(last.who[0])} sat through ${Math.floor(last.ms / DARE_MS)}`) : zh ? `全场都没逗笑 ${name(last.who[0])}` : `Nobody could break ${name(last.who[0])}`
@@ -475,7 +487,13 @@ function CrackGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     >
       <canvas ref={paper} className="ck-confetti" aria-hidden="true" />
       <div className="ck-end">
-        <img className="ck-hero" data-big src="/art/v1/crack/stone.webp" alt="" width={480} height={480} draggable={false} />
+        {best.length ? (
+          <Stands>
+            <Row people={these(best)} doing={() => "stone"} color="var(--gel-amber)" />
+          </Stands>
+        ) : (
+          <img className="ck-hero" data-big src="/art/v1/crack/stone.webp" alt="" width={480} height={480} draggable={false} />
+        )}
         <h2>{title}</h2>
         <p className="ck-next">{sub}</p>
         <dl className="ck-awards">

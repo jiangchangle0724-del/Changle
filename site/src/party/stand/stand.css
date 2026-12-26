@@ -131,7 +131,7 @@
 }
 .stand li[data-back] .stand-tag {
   top: auto;
-  bottom: 88%;
+  bottom: 94%;
 }
 /* (a long row: every other name a step further off, and all of them get twice the room) */
 .stand ul:has([data-off]) .stand-tag {
@@ -209,6 +209,7 @@
   position: relative;
   flex: 1 1 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   width: 100%;
   min-height: 0;
   place-items: center;
@@ -223,8 +224,14 @@
 }
 /* (no room for it: the people are what the screen is for) */
 @container (max-height: 300px) {
-  .stands-hero {
+  .stands-hero:not(:has(video, [role="status"])) {
     display: none;
+  }
+}
+/* over one stand it needs a share of the height; a crowd gets that instead */
+@container (min-height: 300.1px) {
+  .stands-hero + .stands-row:has(> .stand:only-child) {
+    --stand: min(94cqw, 72cqh, 460px);
   }
 }
 
