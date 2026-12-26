@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import { Armchair, Dices, Ear, PenLine, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
-import { SAY_NO, saysNo, type Limit } from "../../data/truthDare";
+import { sayNo, saysNo, type Limit } from "../../data/truthDare";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
@@ -743,7 +743,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                   </span>
                 }
                 who={whom && { faces: whom.who.map((s) => <Sits seat={s} host={host} />), says: meantSays(whom, zh, me), me: meansMe }}
-                note={v.kind === "dare" && v.prompt && saysNo(v.prompt.zh) ? tr(SAY_NO) : undefined}
+                note={v.kind === "dare" && v.prompt && saysNo(v.prompt.zh) ? tr(sayNo(v.prompt.zh)) : undefined}
                 foot={seconds !== null && v.prompt ? <TruthFuse key={v.prompt.zh} seconds={seconds} lang={lang} /> : undefined}
               >
                 {secret ? whisper : undefined}

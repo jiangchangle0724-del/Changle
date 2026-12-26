@@ -10,7 +10,7 @@ import { useTurntable } from "../lib/useTurntable";
 import { useWakeLock } from "../party/sensors";
 import { useBackCloses } from "../router";
 import { heldCounts } from "../split/held";
-import { heatFor, limitsOf, promptText, SAY_NO, saysNo, type Heat, type Limit } from "../data/truthDare";
+import { heatFor, limitsOf, promptText, sayNo, saysNo, type Heat, type Limit } from "../data/truthDare";
 import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
 import { fromOf } from "../data/truthWorld";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
@@ -884,7 +884,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                   </span>
                 }
                 who={whom && { faces: whom.who.map((p) => <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} />), says: meantSays(whom, zh) }}
-                note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(SAY_NO) : undefined}
+                note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(sayNo(own ? own.text : words.zh)) : undefined}
                 foot={seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >
                 {kind === "secret" ? (

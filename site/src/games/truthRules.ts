@@ -60,7 +60,7 @@ export function phrasesOf(text: string): string[][] | null {
 
 /** how wide a character sets, in ems of the card's type: Chinese and its marks one, a letter about half */
 const emOf = (ch: string) => (/[\u2e80-\uffef“”…]/.test(ch) ? 1 : /[A-ZMWm%@]/.test(ch) ? 0.74 : /[\sil.,'!|]/.test(ch) ? 0.3 : 0.6);
-const emsOf = (s: string) => [...s].reduce((w, c) => w + emOf(c), 0);
+export const emsOf = (s: string) => [...s].reduce((w, c) => w + emOf(c), 0);
 
 /** a place where a line may end, for the browser: no width and nothing to see */
 const SOFT = "\u200b";
@@ -78,9 +78,12 @@ export function marked(text: string, k: number): string {
 /** ...and without them. */
 export const unmarked = (text: string) => text.replace(/\u200b/g, "");
 
+/** one or two characters with a line to themselves before the last (拿起 / 左边的人的杯子): rather an eighth less size */
+const LONELY = 0.5;
+
 /**
  * How a Chinese text falls on lines `k` ems wide once it is marked: how many lines, and how badly they
- * break (a phrase going on to the next line a little, one or two characters left alone there more, a
+ * break (a phrase going on to the next line a little, one or two characters alone on a line more, a
  * word or a number and its unit parted the most).
  */
 export function layLines(text: string, k: number): { lines: number; bad: number } {
@@ -88,9 +91,12 @@ export function layLines(text: string, k: number): { lines: number; bad: number 
   let lines = 1;
   let x = 0;
   let bad = 0;
+  /** how much this line says, the marks aside */
+  let says = 0;
   const next = () => {
+    if (says <= 2) bad += LONELY;
     lines++;
-    x = 0;
+    x = says = 0;
   };
   for (const words of phrases) {
     const whole = words.join("");
@@ -105,6 +111,7 @@ export function layLines(text: string, k: number): { lines: number; bad: number 
         }
         if (wide <= k) {
           x += emsOf(piece);
+          says += piece.replace(/[，。！？；：、“”《》（）\s]/g, "").length;
           return;
         }
         // one word longer than a line: cut wherever it is full
@@ -114,6 +121,7 @@ export function layLines(text: string, k: number): { lines: number; bad: number 
             bad += 1.05;
           }
           x += emOf(c);
+          says++;
         }
       });
     });
