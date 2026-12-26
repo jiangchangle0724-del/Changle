@@ -191,7 +191,9 @@ test("a delivery-only group buy can clear its first pickup point, further points
   await expect(field(page, "point-name")).toHaveAttribute("aria-invalid", "true");
   await field(page, "point-address").fill("");
   await nextStep(page);
-  await expect(page.locator(".row-btn").nth(1)).toContainText("自提点 0 个");
+  // (no pickup point: only the areas are counted)
+  await expect(page.locator(".row-btn").nth(1)).toContainText("送货区 3 个");
+  await expect(page.locator(".row-btn").nth(1)).not.toContainText("自提点");
   await page.locator(".dock").getByRole("button", { name: "开始接单" }).click();
   await expect(page).toHaveURL(ID);
   expect((await offerOf(request, ID.exec(page.url())![1])).points).toEqual([]);
