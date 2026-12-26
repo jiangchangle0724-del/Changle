@@ -32,6 +32,8 @@ import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
 import { caught, letIn, ring, shutNow, SHUT_MOST, trapTables, type Hit } from "./traps";
+import { cameBy, dropAsk, friendAskTables, markOf, noteAsk, reaches, waitingFor, whoIsAt } from "./friendAsks";
+import { reachOf, telKey, type Reach } from "../src/shared/reach";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
@@ -121,7 +123,7 @@ type Row = Record<string, SqlStorageValue>;
 type LiveRoom = { code: string; game: string; screens: number; at: number; seats: { pid: string; name: string; on: boolean; uid?: string }[] };
 /** `perks`: rewards on the account ("wish": a game they wished for went live: a gold frame, limited outfits). */
 /** `age`: a band, "" from before it was asked; `birthday`: "03-07" or "", and since when (src/shared/profile.ts) */
-type U = { id: string; email: string; name: string; phone: string; city: string; gender: string; bio: string; av: number; ac: number; handle: string; created_at: number; last_seen: number; banned: boolean; perks: string[]; age: string; birthday: string; birthdayAt: number };
+type U = { id: string; email: string; name: string; phone: string; city: string; gender: string; bio: string; av: number; ac: number; handle: string; created_at: number; last_seen: number; banned: boolean; perks: string[]; age: string; birthday: string; birthdayAt: number; /** friends may find them by their address or number */ findable: boolean };
 
 function asUser(r: Row): U {
   return {
@@ -145,6 +147,7 @@ function asUser(r: Row): U {
     age: String(r.age ?? ""),
     birthday: String(r.birthday ?? ""),
     birthdayAt: Number(r.birthday_at ?? 0),
+    findable: Number(r.findable ?? 1) === 1,
   };
 }
 
@@ -263,6 +266,8 @@ export class Hub extends DurableObject<HubEnv> {
     if (!ucols.includes("age")) q(`ALTER TABLE users ADD COLUMN age TEXT NOT NULL DEFAULT ''`);
     if (!ucols.includes("birthday")) q(`ALTER TABLE users ADD COLUMN birthday TEXT NOT NULL DEFAULT ''`);
     if (!ucols.includes("birthday_at")) q(`ALTER TABLE users ADD COLUMN birthday_at INTEGER NOT NULL DEFAULT 0`);
+    // asked to be friends by their address or number (friendAsks.ts)
+    friendAskTables(this.sql);
     // a birthday month's free membership, one a year (giftOf)
     q(`CREATE TABLE IF NOT EXISTS birthday_gifts (user_id TEXT NOT NULL, year TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, year))`);
     googleTables(this.sql);
@@ -507,7 +512,10 @@ export class Hub extends DurableObject<HubEnv> {
       if ("error" in p) return err(400, p.error);
       // (a birthday told once stays as it is)
       if (p.birthday && me.birthday && p.birthday !== me.birthday) return err(400, "birthday-kept");
-      this.sql.exec(`UPDATE users SET name = ?, phone = ?, city = ?, gender = ?, bio = ?, ac = ?, age = ? WHERE id = ?`, p.name, p.phone, p.city, p.gender, p.bio, p.ac, p.age || me.age, me.id);
+      this.sql.exec(`UPDATE users SET name = ?, phone = ?, tel = ?, city = ?, gender = ?, bio = ?, ac = ?, age = ? WHERE id = ?`, p.name, p.phone, telKey(p.phone), p.city, p.gender, p.bio, p.ac, p.age || me.age, me.id);
+      // may friends find you by your address or number? (a page from before it was asked says nothing)
+      if (typeof b.findable === "boolean") this.sql.exec(`UPDATE users SET findable = ? WHERE id = ?`, b.findable ? 1 : 0, me.id);
+      if (telKey(p.phone) !== telKey(me.phone) || (b.findable === true && !me.findable)) await this.reachable(me.id);
       if (p.birthday && !me.birthday) this.sql.exec(`UPDATE users SET birthday = ?, birthday_at = ? WHERE id = ?`, p.birthday, Date.now(), me.id);
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
@@ -718,6 +726,7 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ user: { ...this.publicView(u), ...this.faceOf(u.id) }, relation: rel, stats: this.stats(u.id), recent: rel === "friends" || rel === "self" ? this.history(u.id, 8) : [], ...(mine ? { blockedByMe: true } : {}) });
     }
     if (path === "/users" && m === "GET") {
+      if (!this.allow(`find:${me.id}`, 120, 3600_000)) return err(429, "slow-down");
       const q = clean((c.body as { q?: string } | undefined)?.q ?? "", 30);
       return ok({ users: this.search(me.id, q) });
     }
@@ -726,6 +735,13 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/friends" && m === "GET") return ok(this.friendList(me.id));
     // who you've been at a table with lately and aren't friends with yet
     if (path === "/friends/met" && m === "GET") return ok({ people: this.met(me.id) });
+    // asked by their address or number: the answer never says whether there is anybody (friendAsks.ts)
+    if (path === "/friends/ask" && m === "POST") return this.askBy(me, clean(b.q, 260));
+    mm = /^\/friends\/ask\/([\w.-]{24})$/.exec(path);
+    if (mm && m === "DELETE") {
+      for (const other of dropAsk(this.sql, me.id, mm[1])) this.push(other, { t: "friends" });
+      return ok({ asks: waitingFor(this.sql, me.id, Date.now()) });
+    }
     mm = /^\/friends\/(u[a-z0-9]{6,20})$/.exec(path);
     if (mm && m === "POST") return this.befriend(me, mm[1]);
     if (mm && m === "DELETE") {
@@ -1032,7 +1048,7 @@ export class Hub extends DurableObject<HubEnv> {
     const owner = this.isMaster(u);
     const t = toyOf(this.sql, u.id);
     const face = t?.shown ? "toy" : f.shown ? "anime" : u.av > 0 ? "photo" : "none";
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, fg: this.stageOf(u.id), ...(t ? { toy: t.toy, seated: t.seated } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, wish: wishNews(this.sql, u.id), age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    return { ...this.publicView(u), email: u.email, phone: u.phone, findable: u.findable, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, fg: this.stageOf(u.id), ...(t ? { toy: t.toy, seated: t.seated } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, wish: wishNews(this.sql, u.id), age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
   }
 
   /** What someone's page stands on its stage: their 公仔 when it's the face they show, else whether there's a drawn figure. */
@@ -1513,6 +1529,8 @@ export class Hub extends DurableObject<HubEnv> {
    */
   private emailMade(id: string, made: { old: string; email: string }, lang: "zh" | "en", keep: string, kick: boolean) {
     this.signOutOthers(id, keep);
+    // (whoever asked to be friends by the new address: it is theirs now)
+    this.ctx.waitUntil(this.reachable(id));
     // (nor does the Google account that came with the old address)
     untie(this.sql, id);
     // (the old address can't sign in any more, and the other phones are out: kept out of MoneyLens, if that's the owner)
@@ -2001,6 +2019,8 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       p.birthday,
       p.birthday ? now : 0,
     );
+    if (p.phone) this.sql.exec(`UPDATE users SET tel = ? WHERE id = ?`, telKey(p.phone), id);
+    await this.reachable(id);
     if (t.google) tie(this.sql, String(t.google), id, now);
     this.sql.exec(`DELETE FROM tickets WHERE hash = ?`, ticketHash);
     if (print) knowPhone(this.sql, id, print, now);
@@ -2036,6 +2056,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       `DELETE FROM friends WHERE a = ? OR b = ?`,
       `DELETE FROM messages WHERE a = ? OR b = ?`,
       `DELETE FROM blocks WHERE user_id = ? OR blocked = ?`,
+      `DELETE FROM friend_asks WHERE user_id = ?`,
       // (the wishes stay, nobody's; how many wanted each stays a number)
       `UPDATE wishes SET user_id = NULL, mail = 0 WHERE user_id = ?`,
       `DELETE FROM wish_votes WHERE voter = ?`,
@@ -2203,10 +2224,12 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (me === other) return "self";
     if (this.one(`SELECT 1 AS x FROM blocks WHERE (user_id = ? AND blocked = ?) OR (user_id = ? AND blocked = ?)`, me, other, other, me)) return "blocked";
     const [a, b] = pair(me, other);
-    const f = this.one(`SELECT status, by FROM friends WHERE a = ? AND b = ?`, a, b);
+    const f = this.one(`SELECT status, by, ask FROM friends WHERE a = ? AND b = ?`, a, b);
     if (!f) return "none";
     if (f.status === "accepted") return "friends";
-    return f.by === me ? "sent" : "received";
+    if (f.by !== me) return "received";
+    // (asked by their address: that it reached somebody, and whom, isn't said)
+    return f.ask ? "none" : "sent";
   }
 
   private befriend(me: U, other: string): Reply {
@@ -2216,17 +2239,53 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (rel === "blocked") return err(403, "blocked");
     if (!this.allow(`fr:${uid}`, 40, 3600_000)) return err(429, "slow-down");
     const [a, b] = pair(uid, other);
-    if (rel === "received") this.sql.exec(`UPDATE friends SET status = 'accepted' WHERE a = ? AND b = ?`, a, b);
-    else if (rel === "none") this.sql.exec(`INSERT INTO friends (a, b, status, by, created_at) VALUES (?, ?, 'pending', ?, ?)`, a, b, uid, Date.now());
-    this.push(other, { t: "friends" });
+    const was = this.one(`SELECT ask FROM friends WHERE a = ? AND b = ?`, a, b);
+    if (rel === "received") {
+      this.sql.exec(`UPDATE friends SET status = 'accepted', ask = '' WHERE a = ? AND b = ?`, a, b);
+      if (was?.ask) this.sql.exec(`DELETE FROM friend_asks WHERE user_id = ? AND mark = ?`, other, String(was.ask));
+    } else if (rel === "none")
+      // (asked by their address before, and now openly: one request, the first)
+      this.sql.exec(`INSERT INTO friends (a, b, status, by, created_at) VALUES (?, ?, 'pending', ?, ?) ON CONFLICT (a, b) DO UPDATE SET ask = ''`, a, b, uid, Date.now());
+    // (who it is, for the page they have open: account/Asked.tsx)
+    this.push(other, { t: "friends", ...(rel === "received" ? { yes: this.publicView(me) } : rel === "none" && !was ? { ask: this.publicView(me) } : {}) });
     this.push(uid, { t: "friends" });
     return ok({ relation: this.relation(uid, other) });
+  }
+
+  /** Somebody asked to be friends by their address or number (friendAsks.ts): the same answer whoever is there, if anybody. */
+  private async askBy(me: U, typed: string): Promise<Reply> {
+    const to = reachOf(typed);
+    if (!to) return err(400, "bad");
+    if (to.key === (to.by === "email" ? me.email : telKey(me.phone))) return err(400, "self");
+    if (!this.allow(`ask:${me.id}`, 30, 24 * 3600_000)) return err(429, "slow-down");
+    const now = Date.now();
+    const mark = await markOf(this.pepper, to);
+    const noted = noteAsk(this.sql, me.id, mark, to.said, now);
+    if (noted === "full") return err(429, "slow-down");
+    const uid = noted === "new" ? whoIsAt(this.sql, to) : undefined;
+    if (uid) this.ring(uid, reaches(this.sql, uid, mark, now));
+    return ok({ again: noted === "again", asks: waitingFor(this.sql, me.id, now) });
+  }
+
+  /** An address or number that is somebody's now (signed up, moved to it, wrote it down): what waited for it reaches them. */
+  private async reachable(uid: string) {
+    const u = this.one(`SELECT email, tel FROM users WHERE id = ?`, uid);
+    const ways: Pick<Reach, "by" | "key">[] = u ? [{ by: "email", key: String(u.email) }, ...(u.tel ? [{ by: "phone" as const, key: String(u.tel) }] : [])] : [];
+    for (const to of ways) if (whoIsAt(this.sql, to) === uid) this.ring(uid, reaches(this.sql, uid, await markOf(this.pepper, to), Date.now()));
+  }
+
+  /** Friend requests somebody hears of now, each with who it is. */
+  private ring(uid: string, from: string[]) {
+    for (const id of from) {
+      const u = this.userById(id);
+      if (u) this.push(uid, { t: "friends", ask: this.publicView(u) });
+    }
   }
 
   private friendList(me: string) {
     const rows = this.sql
       .exec(
-        `SELECT f.status, f.by, u.* FROM friends f JOIN users u ON u.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END WHERE f.a = ? OR f.b = ? ORDER BY u.name`,
+        `SELECT f.status, f.by, f.ask, u.* FROM friends f JOIN users u ON u.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END WHERE f.a = ? OR f.b = ? ORDER BY u.name`,
         me,
         me,
         me,
@@ -2242,12 +2301,12 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
         const last = this.one(`SELECT from_id, body, created_at FROM messages WHERE a = ? AND b = ? ORDER BY id DESC LIMIT 1`, a, b);
         const unread = Number(this.one(`SELECT COUNT(*) AS n FROM messages WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NULL`, a, b, String(r.id))?.n ?? 0);
         friends.push({ ...view, last: last ? { from: String(last.from_id), body: String(last.body), at: Number(last.created_at) } : null, unread });
-      } else if (r.by === me) outgoing.push(view);
-      else incoming.push(view);
+      } else if (r.by !== me) incoming.push({ ...view, by: cameBy(String(r.ask)) });
+      else if (!r.ask) outgoing.push(view);
     }
     friends.sort((x, y) => ((y as { last: { at: number } | null }).last?.at ?? 0) - ((x as { last: { at: number } | null }).last?.at ?? 0));
     const blocked = (this.sql.exec(`SELECT u.* FROM blocks k JOIN users u ON u.id = k.blocked WHERE k.user_id = ? ORDER BY u.name`, me).toArray() as Row[]).map((r) => this.publicView(asUser(r)));
-    return { friends, incoming, outgoing, blocked };
+    return { friends, incoming, outgoing, blocked, asks: waitingFor(this.sql, me, Date.now()) };
   }
 
   private search(me: string, q: string) {
