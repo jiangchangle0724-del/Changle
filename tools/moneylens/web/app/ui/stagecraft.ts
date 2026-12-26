@@ -57,6 +57,8 @@ export type Craft = {
   readonly less: MediaQueryList;
   /** A phone that cannot keep up does only what the finger asks for. */
   calm: () => boolean;
+  /** The stage's own time (ms): it stands still while nothing moves. */
+  time: () => number;
   /** A point of the canvas (in its own pixels), so near the eye, in the world. */
   there: (x: number, y: number, near: number) => [number, number, number];
   /** How large a flower is that measures so many pixels across, so near the eye. */
@@ -72,6 +74,9 @@ export type Craft = {
   stop: (keep?: boolean) => void;
 };
 
+/** When the screen shows the picture now being made: one time for all that is asked of it (a test's own clock can ask for many at once). */
+const showing = (): number => Number(document.timeline.currentTime ?? performance.now());
+
 /**
  * `high`: how high the eye stands over a flower's side, in degrees. `begin`: it can be drawn and is in sight for the
  * first time. `step`: on by `dt` seconds, whether anything still moves; `place`: everything to where it is now. `failed`:
@@ -84,7 +89,7 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   const less = matchMedia("(prefers-reduced-motion: reduce)"), tilt = high * Math.PI / 180, size = { w: 1, h: 1, per: 1 };
   garden.view = { high, far: FAR, wide: WIDE, at: [0, 0, 0] };
   garden.middle = [0, 0, 0];
-  let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0;
+  let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0, time = 0, fresh = true;
   // (a phone that cannot keep up draws fewer points, and then only what the finger asks for)
   let fine = 1, calm = false, gap = 0, frames = 0, sharp = false;
 
@@ -105,11 +110,15 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     // (the light comes from before it, high on the left: the shadow falls a little to the right and down)
     garden.wall = { at: there(w / 2, h / 2, -0.35), across: side, up, light: [-0.42, 0.5 * Math.sin(tilt) - Math.cos(tilt), 0.5 * Math.cos(tilt) + Math.sin(tilt)] };
   };
-  const draw = (): void => { if (live && begun) place(performance.now()), garden.draw(); };
-  const tick = (now: number): void => {
+  const draw = (): void => { if (live && begun) place(time), garden.draw(); };
+  const tick = (): void => {
     frame = 0;
     if (!live) return;
-    const past = now - last, slow = gap > 120;
+    const now = showing(), slow = gap > 120;
+    // (this picture has been drawn)
+    if (!fresh && now === last) return wake();
+    const past = fresh ? 16 : now - last;
+    fresh = false;
     last = now;
     if (sharp) (sharp = false), fit();
     if (past < 1500) gap = gap ? gap * 0.86 + past * 0.14 : past;
@@ -120,17 +129,18 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     // (as far as the time that has passed, in small steps: where a picture takes long there are fewer of them, but it
     // is all over as soon as anywhere)
     let moving = false;
-    for (let left = Math.min(0.3, Math.max(0.001, past / 1000)); left > 0; left -= 0.034) moving = step(Math.min(0.034, left), now);
-    place(now);
+    for (let left = Math.min(300, Math.max(1, past)); left > 0; left -= 34) moving = step(Math.min(34, left) / 1000, time += Math.min(34, left));
+    place(time);
     garden.draw();
     if (moving) return wake();
+    fresh = true;
     canvas.removeAttribute("data-moving");
     // (at rest it is as sharp as the screen, unless that would hold the page up)
     if (fine < 1 && gap < 120) (sharp = true), fit(), draw();
   };
   const wake = (): void => {
-    if (frame || !visible || !begun || document.hidden || !live) return;
-    if (!last || performance.now() - last > 200) last = performance.now() - 16;
+    if (frame) return;
+    if (!visible || !begun || document.hidden || !live) return void (fresh = true);
     frame = requestAnimationFrame(tick);
     canvas.setAttribute("data-moving", "");
   };
@@ -164,7 +174,7 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   canvas.addEventListener("redraw", draw);
 
   return {
-    garden, size, less, there, wake, draw, calm: () => calm || less.matches,
+    garden, size, less, there, wake, draw, calm: () => calm || less.matches, time: () => time,
     soon() {
       if (asked || !garden.used) return;
       visible = asked = true;

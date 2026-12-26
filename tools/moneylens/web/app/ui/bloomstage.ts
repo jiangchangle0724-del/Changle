@@ -81,7 +81,7 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
   };
   const stir = (): void => {
     if (it.less.matches) return still(), it.draw();
-    until = it.calm() ? 0 : performance.now() + REST;
+    until = it.calm() ? 0 : it.time() + REST;
     it.wake();
   };
   const grow = (): void => {

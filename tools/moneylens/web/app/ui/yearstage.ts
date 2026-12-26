@@ -122,7 +122,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     if (next === "week") facing = Math.round((year.place.turn - Math.PI / 2) / (2 * Math.PI)) * 2 * Math.PI + Math.PI / 2;
     else facing = null;
     year.drift = [30, 9.4];
-    if (next === "fall") began = performance.now() - 6000;
+    if (next === "fall") began = it.time() - 6000;
     else if (months) {
       year.place.turn = Math.round(year.place.turn / (2 * Math.PI)) * 2 * Math.PI;
       spinning = 0;
@@ -210,7 +210,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     it.garden.flowers.push(year, sprouts, ...stems.map((s) => s.flower));
     const asked = scene ?? "fall";
     scene = null;
-    place(performance.now());
+    place(it.time());
     go(asked);
     for (const next of waiting.splice(0)) next();
   };
@@ -218,7 +218,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
   if (!made) return null;
   const it = made;
   // (another shape of window: every petal to where it is in this one)
-  const reshaped = new ResizeObserver(() => { if (!ready || !scene) return; const now = scene; scene = null; place(performance.now()); go(now); });
+  const reshaped = new ResizeObserver(() => { if (!ready || !scene) return; const now = scene; scene = null; place(it.time()); go(now); });
   reshaped.observe(canvas);
 
   return {
