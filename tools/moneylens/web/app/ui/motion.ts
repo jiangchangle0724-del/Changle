@@ -187,7 +187,9 @@ export function navigation() {
       // Tab replacement does not add a step or change its parent's scroll.
       if (level === old && steps.has(level - 1)) steps.get(level - 1)!.pair = undefined;
     }
-    const top = traversing ? steps.get(level)?.top ?? 0 : 0;
+    // (opened anew since, the page has only what the browser's history kept: the report writes its place there)
+    const written: unknown = (history.state as { report?: { top?: unknown } } | null)?.report?.top;
+    const top = traversing ? steps.get(level)?.top ?? (typeof written === "number" ? written : 0) : 0;
     const morph = !fade && (kind === "push" || kind === "pop") ? pair : undefined;
     const mark = (home: boolean) => {
       const el = morph && (endpoint(morph, home) ?? (!home ? main().querySelector("h1") : null));
