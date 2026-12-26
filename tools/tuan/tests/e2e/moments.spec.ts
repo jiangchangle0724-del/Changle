@@ -54,7 +54,7 @@ test("a group buy as a post: a picture of each good, the code last, and its word
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "sent"))).toEqual([["1 巴斯克.jpg", "2 蛋挞.jpg", "3 下单的码.jpg"].map((name) => [name, "image/jpeg", true])]);
   await sheet.getByRole("button", { name: "复制文字" }).click();
   const words = (await copied(page)).split("\n");
-  expect(words.slice(0, 3)).toEqual(["本周大米团 · 周五到货 · 大米团（测试）", "🥯 巴斯克 $35 起 / 个", "🍮 蛋挞 $12 / 盒"]);
+  expect(words.slice(0, 3)).toEqual(["本周大米团 · 周五到货 · 大米团（测试）", "🍰 巴斯克 $35 起 / 个", "🍮 蛋挞 $12 / 盒"]);
   expect(words.slice(-2)).toEqual(["长按图里的码就能下单", `${baseURL}/tuan/t/${id}`]);
   // one good alone: how to order fills the row; the last one chosen stays
   const which = sheet.getByRole("group", { name: "放哪几样，最多 8 样" }).getByRole("button");

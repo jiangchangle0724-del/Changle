@@ -2546,6 +2546,28 @@ linked from the owner's panel). Steve posts it once a week, and every shop in it
   closes or opens, its cities), the new shops, where to find them, and the tags; through `xhsText`
   and `citiesOf` as 发小红书's, so no address, link or contact goes out. Editable before copying.
 
+## 发朋友圈
+
+A micro shop sells in WeChat's Moments more than anywhere, and what works there is nine pictures: each good with its price, and a
+code in the middle. By hand that's an evening. (T181; `src/engine/moments.ts`, `ui/Moments.tsx`, `ui/squares.ts`.) 发朋友圈 stands
+beside 海报 on a group buy's page, in 开团了's sheet, and on the shop's card under 店铺:
+
+- **The pictures** are square, as Moments shows them side by side, and there are always as many as fill their rows: three, four
+  (two by two), six or nine. First the goods, eight at the most, those with a photo first, each with its name and its price on a
+  tag of the shop's colour; the code is the middle one of nine, else the last. What's left over is filled by the goods' other
+  photos and the shop's album, then a price list, then 怎么买 (`cellsOf`). A hall's say 预约 where a shop's say 下单.
+- **Which goods** are on it is chosen under it, one tap each; only what's new is drawn again. An example shop's pictures say it's
+  an example.
+- **The words** name five of them, how many more there are, when it closes, where it's had, and the address (`postText`). They
+  follow what's chosen until the merchant writes their own.
+- **Out**: a phone's browser sends them all at once, numbered in their order (its share sheet saves them to the album too); a
+  computer keeps them one after another; WeChat's own browser can do neither, so there each is saved with a long press, and a
+  line says how to have them all at once.
+
+All of it is drawn on the phone; nothing goes to a server, and no AI has a part in it. The code's visits count as 海报's (`from=poster`).
+
+On the shop's card 装修店铺 now stands beside 看店铺主页, so its four tiles are the four ways to send people there.
+
 ## 发小红书
 
 A group buy or a shop as a Xiaohongshu post, ready to go (Steve's "继续", 2026-12-13; Codex from card
