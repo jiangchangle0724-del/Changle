@@ -68,38 +68,6 @@
   background: linear-gradient(to top, var(--color-bg) 78%, transparent);
 }
 
-/* ---------- an iPhone that goes on thinking its keyboard is up: the page scrolls in #root, the window stands still (lib/ownScroll.ts) ---------- */
-html.is-own-scroll,
-html.is-own-scroll body {
-  overflow: hidden;
-}
-html.is-own-scroll #root {
-  position: fixed;
-  inset: 0;
-  height: auto;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-}
-/* (always a little more than the screen: on a page with nothing to scroll a finger would move the window instead) */
-html.is-own-scroll #root::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 1px;
-  height: calc(100% + 1px);
-  pointer-events: none;
-}
-/* under the phone's clock the page fades out, as Safari has it where the window scrolls */
-html.is-own-scroll body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 2;
-  height: var(--safe-top);
-  background: linear-gradient(to bottom, var(--color-bg) 60%, transparent);
-  pointer-events: none;
-}
-
 /* ---------- the figure: an amount at the page's largest size ---------- */
 .split-figure {
   margin: 0;

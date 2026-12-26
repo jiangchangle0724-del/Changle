@@ -35,7 +35,9 @@ export function useScreenAnchor(ref: RefObject<HTMLElement | null>, active: bool
       const h = typing ? vv.height : window.innerHeight;
       // (asked before anything is changed: asking has the page laid out, and with the layer's height not written yet
       // a sheet was as tall as its list for that moment, and a list scrolled down was back at its top)
-      const y = !IOS ? vv.offsetTop : typing ? vv.pageTop : window.scrollY;
+      // (a page that scrolls in its box, lib/ownScroll.ts: a sheet laid into it goes by the box, one in the top layer doesn't move with it)
+      const box = root.matches(".is-boxed") && (el.matches("dialog") ? 0 : document.body.scrollTop);
+      const y = !IOS ? vv.offsetTop : typing ? vv.pageTop + +box : box === false ? window.scrollY : box;
       for (const own of ["position", "inset", "height", "--screen-h"]) s.removeProperty(own);
       if (root.dataset.turned || (!IOS && innerHeight - vv.height * vv.scale < 1)) return;
       if (IOS) s.position = "absolute";

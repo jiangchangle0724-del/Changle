@@ -31,7 +31,7 @@ export function faceOf(slices: readonly StageSlice[], sizes: readonly number[] |
   const spots = paintFace(
     canvas,
     ring,
-    slices.map((s) => ({ label: s.label, color: s.color, toy: (s.pic && here.get(s.pic)) || null })),
+    slices.map((s) => ({ label: s.label, color: s.color, toy: (s.pic && here.get(s.pic)) || null, plate: s.plate })),
     FONT,
     size,
   );

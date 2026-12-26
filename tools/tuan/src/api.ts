@@ -1306,6 +1306,8 @@ export interface MyShopPage {
   helpers?: Helper[];
   /** 帮人开店 (T122): its link, while it waits to be taken (the site's owner alone) */
   give?: Give;
+  /** for a helper: how the shop is paid isn't theirs to change (T171) */
+  helps?: true;
 }
 
 /** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */
@@ -1346,7 +1348,7 @@ export interface OrderInput {
   source?: Source;
   /** 热门 15: the goods in it that this phone opened from the front of 为你推荐 within the day (their ids), for its merchant's numbers */
   top?: string[];
-  /** …and those it opened under a good like them (类似商品, T170) */
+  /** …and those it opened under a good like them (类似商品, T175) */
   near?: string[];
   /** 送礼物 (T158): it's for somebody else, and the card that goes with it */
   to?: ToInput;

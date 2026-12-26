@@ -198,7 +198,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
       : zh ? "大屏画面会关掉，大家在手机上接着玩。" : "The big picture goes away, and everyone plays on with their phones.";
 
   const light = on ? GAME_BY_ID[on].gel : gel;
-  // (the DJ booth is drawn round a 16:9 video: its stage stays as it is)
+  // (the DJ booth is drawn round a 16:9 video: its stage stays as it is, and its sky and its floor go on past it)
   return (
     <Fit
       outside={
@@ -209,7 +209,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
       }
       behind={<Room gel={light} soft={!!on || !!stopped} />}
       grow={(!!on && on !== "dj") || !!stopped}
-      loose={!on && !stopped}
+      loose={(!on || on === "dj") && !stopped}
     >
       <TablePenalty value={room?.penalty ?? ""}>
         {body}

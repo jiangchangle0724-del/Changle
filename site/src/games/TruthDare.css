@@ -1243,6 +1243,10 @@
   stroke: var(--night);
   stroke-width: 2;
 }
+/* (one behind the other: three of them leave the two buttons their room) */
+.td-flames svg + svg {
+  margin-left: calc(var(--text-lg) * -0.42);
+}
 .td-words {
   flex: 1;
   display: grid;

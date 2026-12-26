@@ -23,7 +23,7 @@ async function sayAll(request: APIRequestContext, slug: string, more: Record<str
   return words.length;
 }
 
-/** Chinese left on a page read in English: in what's seen, and in what's only read out. Not what's there on purpose (the shop's own words, the switch to 中文), nor the similar goods under a good (T170: other tests' shops, whose words nobody put in). */
+/** Chinese left on a page read in English: in what's seen, and in what's only read out. Not what's there on purpose (the shop's own words, the switch to 中文), nor the similar goods under a good (T175: other tests' shops, whose words nobody put in). */
 async function chinese(page: Page): Promise<string[]> {
   await still(page);
   return page.evaluate(() => {

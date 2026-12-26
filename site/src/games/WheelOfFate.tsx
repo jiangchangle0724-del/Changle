@@ -6,13 +6,15 @@ import { Deck, shuffle } from "../lib/random";
 import { personColor } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
 import { DEFAULT_SLICES, eachOf, mostHit, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
+import { cameDown, fallsOn, hitsOf, namesNext, wentRound } from "../data/wheelNight";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { NameFace } from "../party/common";
 import { UI } from "../i18n";
-import { countLanding, emptyStats, someDid, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
+import { byId, countLanding, emptyStats, someDid, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
+import { HitCall, timesOver, type Hit, type Mate } from "./wheel/Crew";
 import { Wheel } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
 import { GoButton, spinWords, WheelAsk, WheelCard, WheelName, WheelToast } from "./wheel/parts";
@@ -130,7 +132,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const [again, setAgain] = useState(false);
   const [drawn, setDrawn] = useState(0);
   const [front, setFront] = useState(saved?.front ?? 0);
-  const [stats, setStats] = useState<WheelStats>(saved?.stats ?? emptyStats());
+  const [stats, setStats] = useState<WheelStats>(() => (saved?.stats ? byId(saved.stats, players) : emptyStats()));
   const [played, setPlayed] = useState(!!saved);
   const [taught, setTaught] = useState(() => !!saved || kept(TAUGHT_KEY) === "1");
   const [nudged, setNudged] = useState(0);
@@ -171,7 +173,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const faces = writing
     ? facesOf(players.map((p) => ({ name: p.name, color: colorOf(p), mood: writing.got[p.id]?.length ? "cheer" : "idle" })))
     : names
-      ? facesOf(names.list.map((p) => ({ name: p.name, color: colorOf(p) })))
+      ? facesOf(names.list.map((p) => ({ name: p.name, color: colorOf(p), plate: hitsOf(stats.by[p.id]) ? timesOver(hitsOf(stats.by[p.id]), lang) : undefined })))
       : slicesOf(slices, label, custom);
   // the disc is on its way back to the hand: nothing decided, nothing open
   const free = !inFlight && !result && !picking && !prompt && !names && !stamped && !writing;
@@ -217,6 +219,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
           setTaught(true);
           keep(TAUGHT_KEY, "1");
         }
+        if (me && !names) setStats((st) => ({ ...st, by: wentRound(st.by, me.id, t.to - t.from) }));
         if (!sound) return;
         if (still) sfx.whoosh(0.5, true);
         else wheelSfx.spin(t, performance.now());
@@ -355,7 +358,13 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   };
   /** 指定一人喝: everyone but the spinner */
   const others = players.filter((p) => p.id !== me?.id);
-  const drinkFor = (name: string, note?: string) => penalty.show({ who: [name], kind: "sip", note }, finish);
+  const ids = players.map((p) => p.id);
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "";
+  /** They were picked for `s`, by the spinner or by a second spin: only now it comes down on somebody. */
+  const drinkFor = (p: Player, s: Slice, note?: string) => {
+    setStats((st) => ({ ...st, by: cameDown(st.by, [p.id], s) }));
+    penalty.show({ who: [p.name], kind: "sip", note }, finish);
+  };
   const askWheel = (list: Player[], why: "pick" | "doer") => {
     setPicking(false);
     setNames({ list, why });
@@ -371,9 +380,10 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     const whose = from ? putInBy(from, from === p.name) : undefined;
     const more = whose ?? line ?? stampNote(s, custom);
     const note = more && tr(more);
-    setStats((st) => ({ ...countLanding(st, p.name, s, from), luck }));
-    const i = Math.max(0, players.findIndex((x) => x.id === p.id));
     const n = players.length;
+    // (nobody is left to be picked here: `go` asks who first)
+    const on = fallsOn(s, p.id, ids) ?? [];
+    setStats((st) => ({ ...countLanding(st, s, p.id, on, from && players.find((x) => x.name === from)?.id), luck }));
     if (s.kind === "truth" || s.kind === "dare") {
       // (the name a second spin stopped on stays up behind the card)
       setCardFor(p.name);
@@ -384,10 +394,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     // (the wheel has just said what it is, in words as big as the screen: the stamp says it once more and no third time)
     if (s.kind === "safe") return penalty.show({ who: [p.name], kind: "safe", note: line && tr(line) }, finish);
     if (s.id === "all") return penalty.show({ who: n > 1 && n <= 8 ? players.map((x) => x.name) : [], kind: "everyone", note: line && tr(line) }, finish);
-    if (s.id === "neighbors") {
-      const both = n > 1 ? [players[(i - 1 + n) % n].name, players[(i + 1) % n].name].filter((x, k, a) => a.indexOf(x) === k) : [p.name];
-      return penalty.show({ who: both, kind: "sip", note }, finish);
-    }
+    if (s.id === "neighbors") return penalty.show({ who: on.map(nameOf), kind: "sip", note }, finish);
     if (s.kind === "drink") return penalty.show({ who: [p.name], kind: s.id === "full" ? "full" : s.id === "two" ? "two" : "sip", note }, finish);
     // a slice the table wrote itself is a thing to do: the stamp says it, in its own words
     penalty.show({ who: [p.name], kind: "sip", say, note: whose && tr(whose) }, finish);
@@ -396,15 +403,13 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   /** The show is over: what the slice (or the name) means happens. */
   const go = () => {
     if (chosen && names && result) {
-      if (names.why === "pick") {
-        setStats((st) => countLanding(st, me.name, result));
-        drinkFor(chosen.name, zh ? "命运点的名" : "Fate picked");
-      } else settle(result, chosen);
+      if (names.why === "pick") drinkFor(chosen, result, zh ? "命运点的名" : "Fate picked");
+      else settle(result, chosen);
       return;
     }
     if (!result || !me || names) return;
     if (result.kind === "again") {
-      setStats((st) => countLanding(st, me.name, result));
+      setStats((st) => countLanding(st, result, me.id, []));
       setResult(null);
       setAgain(true);
       wheel.unlight();
@@ -412,15 +417,13 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       return;
     }
     if (result.id === "pick" && result.kind === "drink") {
-      // alone at the table: nobody to point at, so it's yours; two at the table: it can only be the other one
-      if (others.length < 2) {
-        setStats((st) => countLanding(st, me.name, result));
-        return drinkFor((others[0] ?? me).name, label(result));
-      }
-      setPicking(true);
-      return;
+      // (alone at the table it's theirs, with one other it can only be them: `fallsOn`)
+      const on = fallsOn(result, me.id, ids);
+      setStats((st) => countLanding(st, result, me.id, [], from && players.find((x) => x.name === from)?.id));
+      if (!on) return setPicking(true);
+      return drinkFor(players.find((p) => p.id === on[0]) ?? me, result, label(result));
     }
-    if (doer === "fate" && players.length > 1 && result.kind !== "safe" && result.id !== "all") return askWheel(players, "doer");
+    if (doer === "fate" && namesNext(result, players.length)) return askWheel(players, "doer");
     settle(result, me);
   };
   const latest = useRef(go);
@@ -466,6 +469,12 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     },
     played,
   );
+
+  /* ---------- 被抽中几次: by everybody's name in the row, and as it lands ---------- */
+  const mates: Mate[] = players.map((p) => ({ id: p.id, name: p.name, n: hitsOf(stats.by[p.id]), color: colorOf(p), face: () => <NameFace name={p.name} size={34} /> }));
+  const onto = !result || (!showing && !prompt) ? null : names ? (chosen && (names.why === "pick" ? [chosen.id] : fallsOn(result, chosen.id, ids))) : prompt ? [players.find((p) => p.name === cardFor)?.id ?? me.id] : doer === "fate" && namesNext(result, players.length) ? null : fallsOn(result, me.id, ids);
+  // (counted once the look at it is over: by then the card is up)
+  const hit: Hit | null = onto?.length ? { who: onto, n: (id) => hitsOf(stats.by[id]) + (prompt ? 0 : 1) } : null;
 
   /* ---------- the screen ---------- */
   const close = inFlight || showing || picking || !!prompt || !!names;
@@ -532,8 +541,9 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       // (nobody's turn yet until the first spin: whoever only came to look leaves without a tally; the button has the name)
       roster={{ turn: writing ? writer?.id : played ? me?.id : undefined }}
       actions={actions}
+      counts={Object.fromEntries(players.map((p) => [p.name, hitsOf(stats.by[p.id])]))}
       acts={someDid(stats)}
-      recap={<WheelRecap stats={stats} lang={lang} slices={slices} tonight={tonight} />}
+      recap={<WheelRecap stats={stats} lang={lang} slices={slices} tonight={tonight} players={players} />}
     >
       <WheelPulse color={tint} on={showing && result?.id === "all" && !names && !still} />
       <WheelStage
@@ -567,6 +577,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         {showing && <div className="wheel-skip" aria-hidden="true" onClick={() => latest.current()} />}
       </WheelStage>
 
+      <HitCall hit={hit} people={mates} lang={lang} top />
       <AnimatePresence>
         {from && showing && !names && (
           <WhoseSlice key="by" face={<NameFace name={from} size={34} />}>
@@ -602,8 +613,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
             <PlayerPicker
               players={others}
               onPick={(p) => {
-                setStats((st) => countLanding(st, me.name, result));
-                drinkFor(p.name, zh ? `${me.name} 点的名` : `${me.name}'s pick`);
+                drinkFor(p, result, zh ? `${me.name} 点的名` : `${me.name}'s pick`);
               }}
             />
             <button type="button" className="btn btn-ghost btn-lg wheel-fate" onClick={() => askWheel(others, "pick")}>

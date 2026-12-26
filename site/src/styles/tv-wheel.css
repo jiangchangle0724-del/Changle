@@ -86,6 +86,63 @@
   color: color-mix(in oklab, var(--night) 72%, transparent);
 }
 
+/* 被抽中几次: everybody's row under whose turn it is, and the number as it lands on somebody */
+.tvw-crew {
+  margin: 14px 0 0;
+  color: var(--haze);
+  font-size: 26px;
+  font-weight: 700;
+}
+.tvw-crew + .wheel-crew {
+  margin-top: -6px;
+}
+.tvw-side:has(> .wheel-crew) {
+  gap: 18px;
+}
+.tvw-side:has(> .wheel-crew) > .tvw-who {
+  margin-top: 0;
+}
+.tvw-side .wheel-crew {
+  --one: clamp(70px, calc(690px / var(--n)), 104px);
+  flex-wrap: wrap;
+  margin: 20px 0 0;
+  padding: 0;
+  overflow: visible;
+}
+/* (nine or more stand in two rows) */
+.tvw-side .wheel-crew:has(> :nth-child(9)) {
+  --one: calc(690px / 8);
+  row-gap: 6px;
+}
+.tvw-side .wheel-crew-face {
+  --size: calc(var(--one) * 1.24);
+}
+.tvw-side .wheel-crew-name {
+  font-size: 22px;
+}
+.tvw-side .wheel-crew-n {
+  margin-top: -4px;
+  padding: 1px 12px 3px;
+  font-size: 24px;
+}
+.tvw-times {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin: 0;
+  padding: 8px 34px 12px;
+  border-radius: var(--r-pill);
+  background: var(--gel-amber);
+  color: var(--night);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  animation: tvx-pop 0.55s var(--ease-pop) 0.3s both;
+}
+.tvw-times b {
+  font: 800 60px / 1 var(--font-display);
+}
+
 /* a truth or a dare the wheel landed on: on every phone, so here too */
 .tvw-prompt {
   display: flex;
@@ -119,6 +176,7 @@
 @media (prefers-reduced-motion: reduce) {
   .tvw-side,
   .tvw-chip,
+  .tvw-times,
   .tvw-prompt {
     animation: none;
   }
