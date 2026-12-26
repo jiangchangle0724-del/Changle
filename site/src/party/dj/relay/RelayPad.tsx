@@ -1,10 +1,10 @@
 /**
  * 禁词接歌 on a phone. What it shows depends on whose phone it is: whoever sings has the word, the clock and the faces
- * of whoever can go next (a press says "sung" and picks at once); their team can press it for them, and has 救命; the
- * other team has the forbidden word and one big button; whoever watches has both words and the button too. The page
+ * of whoever can go next (a press says "sung" and picks at once); their team can press it for them, and has the same
+ * three songs to sing from; the other team has the forbidden word and one big button; whoever watches has both words and the button too. The page
  * takes the colour of the team that sings.
  */
-import { ArrowRight, Check, ChevronDown, Dices, Flag, LifeBuoy, Lock, Mic, PenLine, RotateCcw, Siren, ThumbsDown, Users, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Dices, Flag, Lock, Mic, PenLine, RotateCcw, Siren, ThumbsDown, Users, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { confetti } from "../../../lib/confetti";
 import { haptic } from "../../../lib/sfx";
@@ -16,6 +16,7 @@ import { Button } from "../../../ui/Button";
 import { Sheet } from "../../../ui/Sheet";
 import type { G } from "../phone/ask";
 import { Toy } from "../toys";
+import { Hints } from "./Hints";
 import { Sign } from "./Sign";
 import { askOf, L, quoted, RELAY_NAME, sideName } from "./words";
 
@@ -86,6 +87,24 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
     line = won ? L(zh, `${sideName(won, zh)}赢了！`, `${sideName(won, zh)} wins!`) : "";
   }
 
+  const sign = (
+    <div className="rl-ring">
+      <Sign r={r} now={now} />
+      {r.nope && r.at === "sing" && now() - r.nope.at < RELAY.nopeMs && (
+        <p key={r.nope.at} className="rl-nope" role="status">
+          {L(zh, "不算，再来一句", "Doesn't count!")}
+        </p>
+      )}
+    </div>
+  );
+  const call = late && prev && r.bans[prev.side] && (
+    <button type="button" className="rl-late" onClick={() => (haptic([30, 40, 60]), say("caught", { who: prev.who }))}>
+      <Siren size={20} aria-hidden="true" />
+      <span>{L(zh, `抓！${nameOf(prev.who)} 刚才唱到${quoted(r.bans[prev.side]!, true)}`, `Caught: ${nameOf(prev.who)} just sang ${quoted(r.bans[prev.side]!, false)}`)}</span>
+    </button>
+  );
+  const asked = (r.at === "ready" || r.at === "sing") && <p className={`rl-ask${r.about || singing || r.at === "ready" ? "" : " is-spare"}`}>{askOf(r, zh)}</p>;
+
   // (read before anyone sings; while someone does, the button to call it has the word on it)
   const told = r.at === "ready" ? (["a", "b"] as const).filter((x) => r.bans[x] !== undefined && x !== mine) : [];
 
@@ -125,17 +144,17 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
           </span>
           {r.best > 1 && <small>{L(zh, `今晚最长的一局接了 ${r.best} 句`, `Tonight's longest round: ${r.best} lines`)}</small>}
         </div>
+      ) : r.at === "sing" && ours && r.help?.songs ? (
+        <>
+          {asked}
+          <Hints r={r} zh={zh} say={say} sign={sign} late={call || undefined} />
+        </>
       ) : (
-        <div className="rl-stage">
-          <Sign r={r} now={now} />
-          {r.nope && r.at === "sing" && now() - r.nope.at < RELAY.nopeMs && (
-            <p key={r.nope.at} className="rl-nope" role="status">
-              {L(zh, "不算，再来一句", "Doesn't count!")}
-            </p>
-          )}
-        </div>
+        <>
+          <div className="rl-stage">{sign}</div>
+          {asked}
+        </>
       )}
-      {(r.at === "ready" || r.at === "sing") && <p className={`rl-ask${r.about || singing || r.at === "ready" ? "" : " is-spare"}`}>{askOf(r, zh)}</p>}
 
       {/* what this phone knows that the singers don't */}
       {told.map((x) => (
@@ -155,12 +174,7 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
         <p className="rl-both">{L(zh, `${sideName(won!, zh)}不能唱的是${quoted(r.bans[won!] ?? "", true)}${r.out.why === "time" ? `，${sideName(loser, zh)}的是${quoted(r.bans[loser] ?? "", true)}` : ""}`, `${sideName(won!, zh)}'s word was ${quoted(r.bans[won!] ?? "", false)}${r.out.why === "time" ? `, ${sideName(loser, zh)}'s was ${quoted(r.bans[loser] ?? "", false)}` : ""}`)}</p>
       )}
       <div className="rl-acts">
-        {late && prev && r.bans[prev.side] && (
-          <button type="button" className="rl-late" onClick={() => (haptic([30, 40, 60]), say("caught", { who: prev.who }))}>
-            <Siren size={20} aria-hidden="true" />
-            {L(zh, `抓！${nameOf(prev.who)} 刚才唱到${quoted(r.bans[prev.side]!, true)}`, `Caught: ${nameOf(prev.who)} just sang ${quoted(r.bans[prev.side]!, false)}`)}
-          </button>
-        )}
+        {!(ours && r.help?.songs) && call}
 
         {r.at === "ready" && (
           <>
@@ -186,34 +200,15 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
 
         {r.at === "sing" && ours && (
           <>
-            {r.help?.songs && r.help.side === mine && (
-              <div className="rl-help" role="status">
-                {r.help.songs.length ? (
-                  r.help.songs.map((x) => (
-                    <span key={x.t}>
-                      <b>{x.t}</b>
-                      <small>{x.a}</small>
-                    </span>
-                  ))
-                ) : (
-                  <span>{L(zh, "歌单里也没有，靠你们了", "Nothing in our songs either. It's on you")}</span>
-                )}
-              </div>
-            )}
             <p className="rl-pick">{singing ? L(zh, "唱完了，点一个人接", "Sung? Pick who's next") : L(zh, `${who} 唱完了，点一个人接`, `${who} is done? Pick who's next`)}</p>
-            <div className="rl-faces" data-n={Math.min(next.length, 5)} role="group" aria-label={L(zh, "唱完了，点一个人接", "Sung? Pick who's next")}>
+            <div className="rl-faces" data-n={next.length > 4 ? "many" : next.length} role="group" aria-label={L(zh, "唱完了，点一个人接", "Sung? Pick who's next")}>
               {next.map((p) => (
                 <button key={p} type="button" onClick={() => (haptic(16), say("sung", { who: r.who, to: p }))}>
-                  <SeatFace seat={seat(p)} size={56} />
+                  <SeatFace seat={seat(p)} size={next.length > 4 ? 44 : 52} />
                   <span>{nameOf(p)}</span>
                 </button>
               ))}
             </div>
-            {r.helps[r.turn] > 0 && (
-              <Button tone="quiet" block icon={LifeBuoy} onClick={() => (haptic(10), say("help"))}>
-                {L(zh, "想不出来，给几首歌", "Stuck? Get a few songs")}
-              </Button>
-            )}
           </>
         )}
 
