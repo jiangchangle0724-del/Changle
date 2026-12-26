@@ -44,7 +44,8 @@ export function FirstTime({ lang }: { lang: Lang }) {
       {/* (a headline breaks between its phrases, never inside one: 一起出去玩， / 钱的事交给两清) */}
       <h2>
         {say(lang, "firstTitle")
-          .split(/(?<=[，,？?！!])\s*/)
+          .replace(/([，,？?！!])\s*(?=.)/g, "$1\n")
+          .split("\n")
           .map((phrase, i) => (
             <span key={i} className="split-phrase">
               {phrase}
