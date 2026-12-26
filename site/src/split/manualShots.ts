@@ -1,0 +1,896 @@
+/** Written by scripts/split_manual_shots.ts: the pictures of 怎么用, how large each is, and where on it to tap (x, y, width and height, in hundredths of it). */
+export type Shot = { file: string; w: number; h: number; marks: [number, number, number, number][] };
+export const SHOTS = {
+ "start": {
+  "zh": {
+   "file": "start-zh-bb036e8c.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     4.1,
+     86.1,
+     91.8,
+     11
+    ]
+   ]
+  },
+  "en": {
+   "file": "start-en-1579f2f4.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     4.1,
+     86.1,
+     91.8,
+     11
+    ]
+   ]
+  }
+ },
+ "invite": {
+  "zh": {
+   "file": "invite-zh-aaaf44d2.webp",
+   "w": 390,
+   "h": 397,
+   "marks": []
+  },
+  "en": {
+   "file": "invite-en-89a19f0d.webp",
+   "w": 390,
+   "h": 395,
+   "marks": []
+  }
+ },
+ "who": {
+  "zh": {
+   "file": "who-zh-588ab3ae.webp",
+   "w": 390,
+   "h": 416,
+   "marks": [
+    [
+     4.1,
+     42.4,
+     91.8,
+     13.5
+    ]
+   ]
+  },
+  "en": {
+   "file": "who-en-ad2178a4.webp",
+   "w": 390,
+   "h": 434,
+   "marks": [
+    [
+     4.1,
+     45,
+     91.8,
+     12.9
+    ]
+   ]
+  }
+ },
+ "again": {
+  "zh": {
+   "file": "again-zh-51ee57b3.webp",
+   "w": 390,
+   "h": 560,
+   "marks": [
+    [
+     4.1,
+     54,
+     32.3,
+     7.9
+    ]
+   ]
+  },
+  "en": {
+   "file": "again-en-403a5fbb.webp",
+   "w": 390,
+   "h": 560,
+   "marks": [
+    [
+     4.1,
+     53.2,
+     42.9,
+     7.9
+    ]
+   ]
+  }
+ },
+ "ways": {
+  "zh": {
+   "file": "ways-zh-80692480.webp",
+   "w": 390,
+   "h": 92,
+   "marks": [
+    [
+     4.1,
+     17.4,
+     16.4,
+     65.2
+    ]
+   ]
+  },
+  "en": {
+   "file": "ways-en-1644b5c3.webp",
+   "w": 390,
+   "h": 92,
+   "marks": [
+    [
+     4.1,
+     17.4,
+     16.4,
+     65.2
+    ]
+   ]
+  }
+ },
+ "add": {
+  "zh": {
+   "file": "add-zh-544690c3.webp",
+   "w": 390,
+   "h": 410,
+   "marks": [
+    [
+     4.1,
+     43.8,
+     21.5,
+     20.5
+    ],
+    [
+     4.1,
+     64.3,
+     21.5,
+     20.5
+    ]
+   ]
+  },
+  "en": {
+   "file": "add-en-ede6651b.webp",
+   "w": 390,
+   "h": 410,
+   "marks": [
+    [
+     4.1,
+     43.8,
+     21.5,
+     20.5
+    ],
+    [
+     4.1,
+     64.3,
+     21.5,
+     20.5
+    ]
+   ]
+  }
+ },
+ "split": {
+  "zh": {
+   "file": "split-zh-48cf3c90.webp",
+   "w": 390,
+   "h": 420,
+   "marks": [
+    [
+     35.4,
+     24.9,
+     29.2,
+     11.4
+    ]
+   ]
+  },
+  "en": {
+   "file": "split-en-e30168e9.webp",
+   "w": 390,
+   "h": 420,
+   "marks": [
+    [
+     35.4,
+     24.8,
+     29.2,
+     11.4
+    ]
+   ]
+  }
+ },
+ "payers": {
+  "zh": {
+   "file": "payers-zh-f0a9a56e.webp",
+   "w": 390,
+   "h": 420,
+   "marks": [
+    [
+     50.5,
+     24.7,
+     44.4,
+     11.4
+    ]
+   ]
+  },
+  "en": {
+   "file": "payers-en-15c62f40.webp",
+   "w": 390,
+   "h": 420,
+   "marks": [
+    [
+     50.5,
+     24.8,
+     44.4,
+     11.4
+    ]
+   ]
+  }
+ },
+ "abroad": {
+  "zh": {
+   "file": "abroad-zh-dab1ef9c.webp",
+   "w": 390,
+   "h": 319,
+   "marks": []
+  },
+  "en": {
+   "file": "abroad-en-87412694.webp",
+   "w": 390,
+   "h": 338,
+   "marks": []
+  }
+ },
+ "refund": {
+  "zh": {
+   "file": "refund-zh-92b1ac4c.webp",
+   "w": 390,
+   "h": 430,
+   "marks": [
+    [
+     4.1,
+     51.4,
+     34.9,
+     11.2
+    ]
+   ]
+  },
+  "en": {
+   "file": "refund-en-3e84114f.webp",
+   "w": 390,
+   "h": 430,
+   "marks": [
+    [
+     4.1,
+     47.4,
+     33,
+     11.2
+    ]
+   ]
+  }
+ },
+ "monthly": {
+  "zh": {
+   "file": "monthly-zh-8869da3b.webp",
+   "w": 390,
+   "h": 304,
+   "marks": [
+    [
+     71.3,
+     3.2,
+     11.3,
+     14.5
+    ]
+   ]
+  },
+  "en": {
+   "file": "monthly-en-da090508.webp",
+   "w": 390,
+   "h": 297,
+   "marks": [
+    [
+     66.5,
+     2.9,
+     16.1,
+     14.8
+    ]
+   ]
+  }
+ },
+ "search": {
+  "zh": {
+   "file": "search-zh-e8255476.webp",
+   "w": 390,
+   "h": 299,
+   "marks": [
+    [
+     4.1,
+     2.3,
+     91.8,
+     15.4
+    ]
+   ]
+  },
+  "en": {
+   "file": "search-en-a433de86.webp",
+   "w": 390,
+   "h": 288,
+   "marks": [
+    [
+     4.1,
+     2.4,
+     91.8,
+     16
+    ]
+   ]
+  }
+ },
+ "say": {
+  "zh": {
+   "file": "say-zh-600326c0.webp",
+   "w": 390,
+   "h": 465,
+   "marks": [
+    [
+     4.1,
+     83.7,
+     91.8,
+     12.9
+    ]
+   ]
+  },
+  "en": {
+   "file": "say-en-332b7dd9.webp",
+   "w": 390,
+   "h": 455,
+   "marks": [
+    [
+     4.1,
+     83.3,
+     91.8,
+     13.2
+    ]
+   ]
+  }
+ },
+ "claim": {
+  "zh": {
+   "file": "claim-zh-60b6b9b1.webp",
+   "w": 390,
+   "h": 530,
+   "marks": [
+    [
+     4.1,
+     76.3,
+     91.8,
+     20.8
+    ]
+   ]
+  },
+  "en": {
+   "file": "claim-en-547c24cb.webp",
+   "w": 390,
+   "h": 530,
+   "marks": [
+    [
+     4.1,
+     76,
+     91.8,
+     20.4
+    ]
+   ]
+  }
+ },
+ "slide": {
+  "zh": {
+   "file": "slide-zh-7163068f.webp",
+   "w": 390,
+   "h": 258,
+   "marks": []
+  },
+  "en": {
+   "file": "slide-en-699f3384.webp",
+   "w": 390,
+   "h": 250,
+   "marks": []
+  }
+ },
+ "settle": {
+  "zh": {
+   "file": "settle-zh-a4074cb6.webp",
+   "w": 390,
+   "h": 354,
+   "marks": []
+  },
+  "en": {
+   "file": "settle-en-673d8c43.webp",
+   "w": 390,
+   "h": 354,
+   "marks": []
+  }
+ },
+ "hub": {
+  "zh": {
+   "file": "hub-zh-a48303d8.webp",
+   "w": 390,
+   "h": 354,
+   "marks": [
+    [
+     50.5,
+     82.6,
+     44.4,
+     13.6
+    ]
+   ]
+  },
+  "en": {
+   "file": "hub-en-7356b41c.webp",
+   "w": 390,
+   "h": 354,
+   "marks": [
+    [
+     50.5,
+     82.6,
+     44.4,
+     13.6
+    ]
+   ]
+  }
+ },
+ "statement": {
+  "zh": {
+   "file": "statement-zh-cb97f6db.webp",
+   "w": 390,
+   "h": 545,
+   "marks": []
+  },
+  "en": {
+   "file": "statement-en-f3b01583.webp",
+   "w": 390,
+   "h": 545,
+   "marks": []
+  }
+ },
+ "paid": {
+  "zh": {
+   "file": "paid-zh-a24b3d70.webp",
+   "w": 390,
+   "h": 202,
+   "marks": [
+    [
+     1,
+     40.3,
+     12.3,
+     23.8
+    ]
+   ]
+  },
+  "en": {
+   "file": "paid-en-f45d1be6.webp",
+   "w": 390,
+   "h": 200,
+   "marks": [
+    [
+     1,
+     39.7,
+     12.3,
+     24
+    ]
+   ]
+  }
+ },
+ "transfer": {
+  "zh": {
+   "file": "transfer-zh-2fa06643.webp",
+   "w": 390,
+   "h": 320,
+   "marks": [
+    [
+     18.2,
+     80.1,
+     32.8,
+     13.8
+    ],
+    [
+     53.1,
+     80.1,
+     28.7,
+     13.8
+    ]
+   ]
+  },
+  "en": {
+   "file": "transfer-en-fee81236.webp",
+   "w": 390,
+   "h": 372,
+   "marks": [
+    [
+     24.6,
+     68.9,
+     50.8,
+     11.8
+    ],
+    [
+     23.8,
+     82.8,
+     52.4,
+     11.8
+    ]
+   ]
+  }
+ },
+ "adjust": {
+  "zh": {
+   "file": "adjust-zh-c215e101.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     4.1,
+     19.9,
+     91.8,
+     10.3
+    ]
+   ]
+  },
+  "en": {
+   "file": "adjust-en-dba9ebc4.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     4.1,
+     19.8,
+     91.8,
+     10.3
+    ]
+   ]
+  }
+ },
+ "cover": {
+  "zh": {
+   "file": "cover-zh-f1e0fcd3.webp",
+   "w": 390,
+   "h": 586,
+   "marks": [
+    [
+     4.1,
+     45.1,
+     91.8,
+     8.9
+    ]
+   ]
+  },
+  "en": {
+   "file": "cover-en-ff90b20f.webp",
+   "w": 390,
+   "h": 593,
+   "marks": [
+    [
+     4.1,
+     46.9,
+     91.8,
+     8.8
+    ]
+   ]
+  }
+ },
+ "poster": {
+  "zh": {
+   "file": "poster-zh-aeb3ccc5.webp",
+   "w": 390,
+   "h": 584,
+   "marks": [
+    [
+     4.1,
+     77.1,
+     91.8,
+     10.3
+    ]
+   ]
+  },
+  "en": {
+   "file": "poster-en-4af60256.webp",
+   "w": 390,
+   "h": 584,
+   "marks": [
+    [
+     4.1,
+     77.1,
+     91.8,
+     10.3
+    ]
+   ]
+  }
+ },
+ "look": {
+  "zh": {
+   "file": "look-zh-530eae5f.webp",
+   "w": 390,
+   "h": 283,
+   "marks": [
+    [
+     51,
+     76.7,
+     44.9,
+     17.7
+    ]
+   ]
+  },
+  "en": {
+   "file": "look-en-1a7a341f.webp",
+   "w": 390,
+   "h": 300,
+   "marks": [
+    [
+     51,
+     78,
+     44.9,
+     16.7
+    ]
+   ]
+  }
+ },
+ "import": {
+  "zh": {
+   "file": "import-zh-ee7ac0cc.webp",
+   "w": 390,
+   "h": 593,
+   "marks": [
+    [
+     19,
+     44,
+     44.8,
+     7.4
+    ]
+   ]
+  },
+  "en": {
+   "file": "import-en-e6260fa1.webp",
+   "w": 390,
+   "h": 631,
+   "marks": [
+    [
+     19,
+     48.3,
+     46.1,
+     7
+    ]
+   ]
+  }
+ },
+ "part": {
+  "zh": {
+   "file": "part-zh-d6f595f8.webp",
+   "w": 390,
+   "h": 330,
+   "marks": [
+    [
+     7.2,
+     51.7,
+     6.2,
+     7.3
+    ]
+   ]
+  },
+  "en": {
+   "file": "part-en-1aa0677a.webp",
+   "w": 390,
+   "h": 330,
+   "marks": [
+    [
+     7.2,
+     53,
+     6.2,
+     7.3
+    ]
+   ]
+  }
+ },
+ "remind": {
+  "zh": {
+   "file": "remind-zh-3d18e7b6.webp",
+   "w": 390,
+   "h": 498,
+   "marks": [
+    [
+     4.1,
+     47.3,
+     44.9,
+     10
+    ]
+   ]
+  },
+  "en": {
+   "file": "remind-en-aff7f321.webp",
+   "w": 390,
+   "h": 579,
+   "marks": [
+    [
+     4.1,
+     52.2,
+     44.9,
+     8.6
+    ]
+   ]
+  }
+ },
+ "everyone": {
+  "zh": {
+   "file": "everyone-zh-4c1bf451.webp",
+   "w": 390,
+   "h": 685,
+   "marks": [
+    [
+     4.1,
+     88.9,
+     91.8,
+     8.8
+    ]
+   ]
+  },
+  "en": {
+   "file": "everyone-en-da624ca1.webp",
+   "w": 390,
+   "h": 695,
+   "marks": [
+    [
+     4.1,
+     89.1,
+     91.8,
+     8.6
+    ]
+   ]
+  }
+ },
+ "auto": {
+  "zh": {
+   "file": "auto-zh-80e9bed3.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     63.6,
+     31.3,
+     30.2,
+     8.1
+    ]
+   ]
+  },
+  "en": {
+   "file": "auto-en-ce5e8405.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     58.7,
+     34.3,
+     35.2,
+     8.1
+    ]
+   ]
+  }
+ },
+ "mails": {
+  "zh": {
+   "file": "mails-zh-716fcf7e.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     4.1,
+     34,
+     91.8,
+     21.7
+    ]
+   ]
+  },
+  "en": {
+   "file": "mails-en-e40a74fa.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     4.1,
+     32.8,
+     91.8,
+     20.9
+    ]
+   ]
+  }
+ },
+ "late": {
+  "zh": {
+   "file": "late-zh-d855c07b.webp",
+   "w": 390,
+   "h": 563,
+   "marks": [
+    [
+     63.6,
+     29.5,
+     30.2,
+     7.8
+    ]
+   ]
+  },
+  "en": {
+   "file": "late-en-bd18d9a5.webp",
+   "w": 390,
+   "h": 589,
+   "marks": [
+    [
+     58.7,
+     31.1,
+     35.2,
+     7.5
+    ]
+   ]
+  }
+ },
+ "person": {
+  "zh": {
+   "file": "person-zh-bcb8eff9.webp",
+   "w": 390,
+   "h": 480,
+   "marks": [
+    [
+     4.1,
+     44,
+     91.8,
+     9.2
+    ]
+   ]
+  },
+  "en": {
+   "file": "person-en-64500b12.webp",
+   "w": 390,
+   "h": 480,
+   "marks": [
+    [
+     4.1,
+     43.5,
+     91.8,
+     9.2
+    ]
+   ]
+  }
+ },
+ "menu": {
+  "zh": {
+   "file": "menu-zh-144d6ee8.webp",
+   "w": 390,
+   "h": 620,
+   "marks": []
+  },
+  "en": {
+   "file": "menu-en-39c3ef9b.webp",
+   "w": 390,
+   "h": 620,
+   "marks": []
+  }
+ },
+ "world": {
+  "zh": {
+   "file": "world-zh-356c1549.webp",
+   "w": 390,
+   "h": 470,
+   "marks": []
+  },
+  "en": {
+   "file": "world-en-f9bfd431.webp",
+   "w": 390,
+   "h": 470,
+   "marks": []
+  }
+ },
+ "review": {
+  "zh": {
+   "file": "review-zh-42dac634.webp",
+   "w": 390,
+   "h": 545,
+   "marks": []
+  },
+  "en": {
+   "file": "review-en-2f32a9ac.webp",
+   "w": 390,
+   "h": 545,
+   "marks": []
+  }
+ }
+} as Record<string, Record<"zh" | "en", Shot>>;
