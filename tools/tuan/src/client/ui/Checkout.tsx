@@ -19,7 +19,7 @@ import { vancouverDay } from "../../engine/time";
 import { fullName, weighed, type How } from "../../engine/types";
 import { ApiFail, changeOrder, claimCoupon, claimedCoupons, fromOf, lookMine, myOrders, newKey, photoUrl, placeOrder, savedMe, saveMe, sourceOf, tailOf, cameBy } from "../api";
 import { came } from "../came";
-import { clockSpan, slotDayWords, slotWords, t } from "../i18n";
+import { clockSpan, getLang, slotDayWords, slotWords, t } from "../i18n";
 import { address } from "../nav";
 import { Apart, dayAsked, LeftOut, SomeDays } from "./Days";
 import { CodeField, codeTrouble, DealLines, SpendNudge } from "./Deals";
@@ -821,8 +821,11 @@ export function Checkout({
           </div>
         </dl>
         {estimate && <p class="hint">{t("weighNote")}</p>}
-        {/* (with how long the shop's word on it usually takes, T188) */}
-        <p class="hint">{asks ? t("presentLater") : page.shop.pace ? t("payNowPace", { pace: paceText(page.shop.pace) }) : t("payNow")}</p>
+        {/* (with how long the shop's word on it usually takes, T188, and until when it's still the buyer's to change: src/engine/order.ts buyerMayChange) */}
+        <p class="hint">
+          {asks ? t("presentLater") : page.shop.pace ? t("payNowPace", { pace: paceText(page.shop.pace) }) : t("payNow")}
+          {!asks && !together && `${getLang() === "zh" ? "" : " "}${t(page.offer.kind === "store" ? "mayStill" : "mayStillGroup")}`}
+        </p>
         <PayHow shop={page.shop} heading={null} />
         {aside && wrong}
         {aside && dock}

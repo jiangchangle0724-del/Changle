@@ -859,6 +859,8 @@ const STRINGS = {
   note: { zh: "备注（选填）", en: "Note (optional)" },
   notePlaceholder: { zh: "有什么要交代商家的", en: "Anything the merchant should know" },
   payNow: { zh: "现在不用付钱。下单后按商家写的方式付款。", en: "Nothing to pay now. After ordering, pay the way the merchant says." },
+  mayStill: { zh: "付款前可以自己改、自己取消。", en: "Until it's paid for, you can change or cancel it yourself." },
+  mayStillGroup: { zh: "截单前、付款前，可以自己改、自己取消。", en: "Until it closes or is paid for, you can change or cancel it yourself." },
   payNowPace: { zh: "现在不用付钱。{pace}，然后按商家写的方式付款。", en: "Nothing to pay now. {pace}; then pay the way they say." },
   place: { zh: "提交订单 · {m}", en: "Place order · {m}" },
   saveChange: { zh: "保存修改 · {m}", en: "Save changes · {m}" },

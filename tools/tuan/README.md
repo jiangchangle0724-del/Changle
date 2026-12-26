@@ -1461,7 +1461,7 @@ How soon a shop answers, for whoever is about to order and whoever is waiting (T
 * The shop's row keeps the latest, in minutes (`shops.answers`, "12,5,40,"): one short write an answer, and nothing to add
   up when a page is read. It says what two in three of the latest twenty took, in round amounts (10 minutes, half an hour,
   an hour, three, a day), from five answers on. Slower than a day, it says nothing.
-* Said at checkout beside 现在不用付钱, with the shop's contact, and while an order or a booking waits: 「一般半小时内确认，
+* Said at checkout beside 现在不用付钱 (and until when it's still the buyer's to change or call off: `buyerMayChange`), with the shop's contact, and while an order or a booking waits: 「一般半小时内确认，
   大约 15:20 前」, worked out from when it was placed. Past that it says it's taking longer and to ask the shop (an example
   shop never does: nobody's there).
 * 回得快 has three levels: within an hour, half an hour, ten minutes. A shop that gets slow loses them. An example shop's

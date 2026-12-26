@@ -17,7 +17,7 @@ test("what a shop's answers come to is said before an order and while it waits, 
   await buyer.goto(`/tuan/t/${id}`);
   await buyer.getByRole("button", { name: "加一份 东北珍珠米 15lb" }).click();
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
-  await expect(buyer.getByText("现在不用付钱。一般 10 分钟内确认，然后按商家写的方式付款。")).toBeVisible();
+  await expect(buyer.getByText("现在不用付钱。一般 10 分钟内确认，然后按商家写的方式付款。截单前、付款前，可以自己改、自己取消。")).toBeVisible();
   await buyer.locator(".choice", { hasText: "温哥华西区" }).click();
   await typeWho(buyer, "王小美", "604 555 0188");
   await buyer.locator('form.page button[type="submit"]').click();
