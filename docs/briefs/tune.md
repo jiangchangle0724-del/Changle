@@ -104,7 +104,7 @@
 ## 还剩什么
 
 - 拿在手里的真 iPhone 还没有人试过这一版：声音、震动、横过来、连玩两张唱片。以前报的「选择题偶尔闪退」也要靠真机确认，浏览器里内存一直是平的。
-- 苹果的 iPhone 模拟器（iPhone 18 Pro，iOS 27，真的 Safari）：一人一首 12-26 凌晨从头走到尾，66 项全过。打开、划架子、四个人收歌、四首歌都响、颁奖台、海报；拍团子、点歌名、猜是谁放的，十二下都震了。改了触摸或弹键盘的地方再跑一次：`gh workflow run ios-touch.yml -f only=mixtape -f mac=xcode-27`（开机四五分钟；日志写 `not acquired by Runner` 就再排一次，凌晨好排）。横着拿和联机还没在上面走过。
+- 苹果的 iPhone 模拟器（iPhone 18 Pro，iOS 27，真的 Safari）：一人一首 12-26 凌晨从头走到尾，66 项全过。打开、划架子、四个人收歌、四首歌都出声（那台 Mac 太慢，用的是代替的「嘟」；真的歌 12-25 那趟听到过）、颁奖台、海报；拍团子、点歌名、猜是谁放的，十二下都震了。改了触摸或弹键盘的地方再跑一次：`gh workflow run ios-touch.yml -f only=mixtape -f mac=xcode-27`（开机四五分钟；日志写 `not acquired by Runner` 就再排一次，凌晨好排）。横着拿和联机还没在上面走过。
 - 歌单还可以继续挑：`scripts/records/*.txt` 里有些歌 Apple 上没有能用的版本，会列在脚本的输出里。
 - 下一步可以做的（等 Steve 选）：Apple Music 的推广链接（要他自己开户）、节日唱片（情人节、中秋）、一人一首的歌单一键存进 Apple Music（要苹果开发者账号，一年 99 美元）。
 
