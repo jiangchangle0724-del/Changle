@@ -300,6 +300,29 @@ export function woven<X>(pile: X[], cardOf: (x: X) => Card | undefined): X[] {
   return out.reverse();
 }
 
+/**
+ * A shuffled pile with the cards the fewest at the table have met on top (it's dealt from its end), whatever
+ * evening that was; `times`: how many have. Each lot has the feast's and the world's spread through it.
+ */
+export function freshest(kind: CardKind, pile: number[], times: (at: number) => number): number[] {
+  const lots = new Map<number, number[]>();
+  for (const at of pile) {
+    const n = times(at);
+    const lot = lots.get(n);
+    if (lot) lot.push(at);
+    else lots.set(n, [at]);
+  }
+  return [...lots.keys()].sort((a, b) => b - a).flatMap((n) => woven(lots.get(n)!, (at) => cardAt(kind, at)));
+}
+
+/** Where a card lies, by its words: a phone used to remember them by those (truthRules.ts: readMet). */
+export const placeOf = (kind: CardKind, zh: string): number | undefined => {
+  const everyday = DECK[kind].findIndex((c) => c.zh === zh);
+  if (everyday >= 0) return everyday;
+  const feast = FESTIVE[kind].findIndex((c) => c.zh === zh);
+  return feast >= 0 ? FEASTS_FROM + feast : undefined;
+};
+
 type Sizes = Record<CardKind, number> & { /** (a game from before 2026-12-26 has none of them) */ world?: Record<CardKind, number> };
 /** How many cards each kind has, the feasts' aside: a game under way keeps this with its piles (`grown`). */
 export const deckSizes = (): Sizes => ({ truth: TRUTHS.length, dare: DARES.length, secret: SECRETS.length, world: { truth: WORLD_TRUTHS.length, dare: WORLD_DARES.length, secret: WORLD_SECRETS.length } });

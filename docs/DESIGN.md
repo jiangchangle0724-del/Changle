@@ -194,7 +194,10 @@
     有道具的游戏直接摆道具：瓶子、转盘、骰子、签筒、牌。
   - 道具是 3D 图（`ui/props.ts` 的 `prop("bottle")`，docs/ART.md），手机、联机、电视用同一个组件。
   - 每个人整晚一个颜色、一顶帽子，跟着人走（`lib/crowd.ts`；`lib/people.ts` 的 `personColor(第几个)`）：首页的人数栏、玩家条、瓶子边上、选人、投票都是它，脸也是它。
-  - 选人一律是一排排脸（`components/PlayerPicker.tsx`），四个人一排，五个三加二，八个四加四。
+    只放得下一张脸的地方（玩家条、名单、得分榜、投票）用 `online/table/RoundFace.tsx`：自己站在一圈自己的颜色里，帽子和耳朵冒出圈外；账号放了照片的还是照片。
+    一部手机用 `NameFace`，桌上用 `SeatFace`，头上要戴游戏的东西时加 `bare`。圆圈里一个字只留给不在名单上的人。
+  - 选人一律是一排排小人（`components/PlayerPicker.tsx`；桌上的 `SeatPicker`）：每个人站着，戴自己的帽子，选中的会笑。四个人一排，五个三加二，八个四加四；
+    九个以上小一号，320×568 的手机上十个人也全看得到。不是名单上的人才画成圆圈加字；游戏有自己的脸时给 `face`（一本正经）。
   - 一屏里同一件事只说一次：有选人的脸就收起玩家条，有大字结果就收起说明。东西出现、消失时，别的东西不跳
     （按钮、结果的位置先留好）。
   - 顶栏：左上角「大厅」（见下面「回大厅」）、两种语言的游戏名、轮次或剩余秒数（用字写：第 3 轮、还剩 12 秒）、中 | EN、声音、玩法，最多再加一个游戏自己的按钮（图标加名字）。
@@ -236,6 +239,7 @@
 | Pill | 小标签（新、2 到 8 人），或能开关的筛选芯片 | `site/src/ui/Pill.tsx` |
 | RosterChip | 今晚在场的一个人：头像加名字 | `site/src/ui/RosterChip.tsx` |
 | Sitter | 联机桌上的一个人，在哪儿画都用它：有公仔就是他自己的公仔，没有就是他颜色的骰子团子，十二种表情一样写法。画布上用 `sitterPicture.ts` 的 `sitter()`；只要一个小头像用 `SeatFace` | `site/src/online/table/Sitter.tsx` |
+| Stand、Stands | 分了队的一群人：圆台是队伍的颜色，上面是他们自己（公仔、颜色、帽子），能戴上游戏给的东西、换上游戏的脸。开局前、过程里、结果、大屏都是它，一个人的头像不再用一个圆圈代替。游戏的第一屏用 `stand-lobby`：一句话、圆台、`LobbyFoot`（设置收成一行，开始在最下面），一屏放得下 | `site/src/party/stand/` |
 | OTPInput | 6 位邮箱验证码，或 4 位桌号 | `site/src/ui/OTPInput.tsx` |
 | Toast | 自己出现、自己消失的一句话 | `site/src/ui/Toast.tsx` |
 | EmptyState | 什么都还没有、或者没加载出来时说的话，带一个动作 | `site/src/ui/EmptyState.tsx` |

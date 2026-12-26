@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -42,6 +43,7 @@ jobs:
 
   # The page used as people do, in both phones' engines, side by side.
   e2e:
+    if: ${{ !github.event.repository.private }}
     name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 20

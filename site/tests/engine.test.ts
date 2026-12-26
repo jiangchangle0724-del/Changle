@@ -68,7 +68,8 @@ import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlat
 import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
-import { cardAt, FESTIVE, WORLD } from "../src/data/truthFestive";
+import { cardAt, FESTIVE, placesOf as truthPlaces, WORLD } from "../src/data/truthFestive";
+import { packMet } from "../src/shared/truthMet";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
@@ -1166,6 +1167,54 @@ test("truth: cards from around the world say where from, and the table hears at 
   t.g("p0", "again");
   t.g("p0", "end");
   ok(t.view<TV>("p2").been!.length === 0, "再来一局 starts at home again");
+  ({ seed, clock } = was);
+});
+
+test("truth: cards nobody at the table has met, on any evening, are dealt first", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  clock = Date.parse("2026-11-20T20:00:00-07:00");
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  t.g("p0", "seats", { order: ["p0", "p1", "p2"] });
+  const every = truthPlaces("truth", 1, undefined);
+  // the first phone knows all but six, the second three of those too: three are new to everybody
+  const [fresh, half] = [every.slice(10, 13), every.slice(20, 23)];
+  const known = every.filter((i) => !fresh.includes(i) && !half.includes(i));
+  const told = t.g("p0", "met", { list: { truth: packMet(known), dare: "", secret: "" } });
+  ok(told.persist && !told.changed && !told.light, "kept through the room's sleep, and nobody else's phone hears of it");
+  t.g("p1", "met", { list: { truth: packMet([...known, ...half]) } });
+  for (const list of [null, "x", { truth: "!!" }, { truth: 5 }, { truth: "A".repeat(4000) }]) t.g("p2", "met", { list });
+  let up = 0;
+  const next = () => {
+    const to = (up + 1) % 3;
+    t.act(`p${up}`, { a: "spin", scope: "truth", index: to, delta: 720 + ((to - up + 3) % 3) * 120, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind: "truth" });
+    const v = t.view<TV>(`p${to}`);
+    ok(v.card !== undefined && cardAt("truth", v.card)!.zh === v.prompt!.zh && t.view<TV>(`p${(to + 1) % 3}`).card === v.card, "every phone hears which card it is, to remember it");
+    t.g(`p${to}`, "done");
+    up = to;
+    return v.card!;
+  };
+  const got = Array.from({ length: 7 }, next);
+  ok(got.slice(0, 3).every((i) => fresh.includes(i)) && got.slice(3, 6).every((i) => half.includes(i)) && known.includes(got[6]), `new to all, then to most, then the rest (${got.join()})`);
+  // whoever goes home takes what they knew along
+  const deck = () => (t.eng.d.game!.s as { decks: Record<string, number[]>; met: Record<string, unknown> });
+  t.act("p1", { a: "leave" });
+  ok(Object.keys(deck().met).sort().join() === "p0,p2" && new Set(deck().decks.truth1).size === every.length - 7, "and nothing of the pile is lost on the way");
+  // another heat is shuffled with it in mind too
+  const hot = truthPlaces("dare", 3, undefined);
+  t.g("p0", "met", { list: { dare: packMet(hot.slice(5)) } });
+  t.g("p0", "heat", { heat: 3 });
+  ok(deck().decks.dare3.slice(-5).every((i) => hot.slice(0, 5).includes(i)), "a pile made later as well");
+  // a whisper's card is only for whoever may read it
+  const by = t.view<TV>("p0").spinner;
+  const to = by === "p0" ? "p2" : "p0";
+  t.act(by, { a: "spin", scope: "truth", index: t.eng.d.seats.findIndex((s) => s.id === to), delta: 720, duration: 1 });
+  clock += 1200;
+  t.g(to, "pick", { kind: "secret" });
+  ok(t.view<TV>(to).card !== undefined && t.view<TV>(by).card === undefined, "which whisper it is, only the one who reads it hears");
   ({ seed, clock } = was);
 });
 

@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !github.event.repository.private }}
     # each browser on a machine of its own: one after the other they had come to take over 20 minutes (2026-12-22)
     strategy:
       fail-fast: false

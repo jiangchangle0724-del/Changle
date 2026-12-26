@@ -52,8 +52,8 @@ test("corners, shadows and timings come from the tokens", () => {
 // it stands: an amount in two, a full stop on a line of its own. No other browser shows it (scripts/ios/webkit.mjs does).
 test("a sentence whose words are kept whole says where its lines may end", () => {
   const kept = [...styles.matchAll(/([^{}]+)\{[^{}]*word-break: keep-all/g)].map((m) => m[1]!.trim());
-  assert.deepEqual(kept.sort(), [".import-destination > p", ":is(.month-story, .insight-words, .sort-prompt-text > :last-child)"], "give a new one's words to `parted` or `amounts` (ui/sentence.tsx), and add it here");
-  for (const [file, said] of [["MonthCard", "parted(t("], ["Answer", "amounts(t("], ["Insights", 'class="insight-words" id={id}>{amounts('], ["Dashboard", "{parted(why)}"]]) assert.ok(read(`../web/app/ui/${file}.tsx`).includes(said!), file);
+  assert.deepEqual(kept.sort(), [".import-destination > p", ".year-body", ":is(.month-story, .insight-words, .sort-prompt-text > :last-child)"], "give a new one's words to `parted` or `amounts` (ui/sentence.tsx), and add it here");
+  for (const [file, said] of [["MonthCard", "parted(t("], ["Answer", "amounts(t("], ["Insights", 'class="insight-words" id={id}>{amounts('], ["Dashboard", "{parted(why)}"], ["Year", '<p class="year-body">{parted(children)}</p>']]) assert.ok(read(`../web/app/ui/${file}.tsx`).includes(said!), file);
   const flat = (x: unknown): unknown[] => (Array.isArray(x) ? x.flatMap(flat) : [x]);
   const marks = (x: ComponentChildren): string => flat(x).map((part) => (typeof part === "string" ? part : (part as VNode).type === "wbr" ? "|" : `<${(part as VNode<{ children: string }>).props.children}>`)).join("");
   assert.equal(marks(amounts("外食花了 $279.20，比平时这时多\u00a0-CA$1,146.13。")), "外食花了 <$279.20>，|比平时这时多\u00a0<-CA$1,146.13>。|");

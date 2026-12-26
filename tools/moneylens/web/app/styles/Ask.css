@@ -38,7 +38,7 @@
 .ask-read strong { color: var(--color-text); }
 .ask-plot { position: relative; padding-bottom: var(--space-8); }
 .ask-plot svg { display: block; width: 100%; height: calc(var(--space-12) * 2); overflow: visible; }
-.ask-plot path { fill: currentColor; }
+.ask-plot path { fill: var(--petal, currentColor); }
 .ask-ink { color: var(--cobalt); }
 .ask-mean { stroke: var(--color-text-2); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 
@@ -83,7 +83,7 @@
 .ask-owed, .ask-up { color: var(--danger-ink); }
 .ask-down { color: var(--success-ink); }
 .ask-moved svg { display: block; width: 100%; height: calc(var(--space-1) * 1.25); }
-.ask-moved rect { fill: currentColor; }
+.ask-moved rect { fill: var(--petal, currentColor); }
 .ask-answer .left-cost { color: var(--gel-coral); }
 
 /* ---------- what to ask after it, and what it was narrowed to ---------- */

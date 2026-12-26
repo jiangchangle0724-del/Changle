@@ -3,18 +3,18 @@
  * phone, on everyone's own and, larger, on the big screen (`.psp-tv`). A team is a colour, a pattern and a character, never
  * a colour alone.
  */
-:is(.psp-board, .psp-score, .psp-talk, .psp-teams, .psp-clues, .psp-tv, .psp-killer, .psp-lobby) {
+:is(.psp-board, .psp-score, .psp-talk, .psp-clues, .psp-tv, .psp-killer) {
   --psp-red: var(--gel-coral);
   --psp-blue: var(--gel-cyan);
   --psp-civil: var(--color-text-3);
   --psp-killer: var(--color-danger);
 }
 :is(.psp-card, .psp-clues em)[data-owner="red"],
-:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-you, .psp-teams section, .psp-clues li)[data-team="red"] {
+:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-you, .psp-clues li)[data-team="red"] {
   --psp: var(--psp-red);
 }
 :is(.psp-card, .psp-clues em)[data-owner="blue"],
-:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-you, .psp-teams section, .psp-clues li)[data-team="blue"] {
+:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-you, .psp-clues li)[data-team="blue"] {
   --psp: var(--psp-blue);
 }
 :is(.psp-card, .psp-clues em)[data-owner="civil"] {
@@ -352,8 +352,7 @@ button.psp-card:active {
 }
 
 /* ------------------------------------------------------------------ what is going on */
-.psp-talk,
-.psp-lobby {
+.psp-talk {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -361,8 +360,7 @@ button.psp-card:active {
   width: 100%;
   text-align: center;
 }
-.psp-talk h2,
-.psp-lobby h2 {
+.psp-talk h2 {
   margin: 0;
   font: 800 var(--text-xl) / 1.25 var(--font-display);
   text-wrap: balance;
@@ -544,69 +542,19 @@ button.psp-card:active {
   background: color-mix(in oklab, var(--gel-amber) 18%, var(--color-bg));
 }
 
-/* ------------------------------------------------------------------ the teams */
-.psp-teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  width: 100%;
-}
-.psp-teams[data-one] {
-  grid-template-columns: 1fr;
-}
-.psp-teams section[data-team="both"] {
-  --psp: var(--gel-amber);
-  grid-column: 1 / -1;
-}
-.psp-teams section {
-  min-width: 0;
-  padding: var(--space-3);
-  border-radius: var(--r-panel);
-  background: color-mix(in oklab, var(--psp) 16%, var(--color-bg));
-  box-shadow: var(--shadow-flat);
-  text-align: center;
-}
-.psp-teams h3 {
-  margin: 0 0 var(--space-1);
-  color: var(--psp);
-  font-size: var(--text-md);
-  font-weight: 800;
-}
-.psp-teams ul {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.psp-teams li > button {
+/* ------------------------------------------------------------------ before it: two of them over the teams on their stands */
+.psp-pair {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 var(--space-2);
-  border-radius: var(--r-field);
-  color: var(--color-text);
-  font-weight: 700;
+  height: 100%;
+  max-height: 210px;
 }
-.psp-teams li > button > span:not([class]) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.psp-pair img {
+  width: auto;
+  height: 100%;
 }
-.psp-teams li > button > svg {
-  flex: none;
-}
-.psp-teams li > button[aria-pressed="true"] {
-  background: var(--psp);
-  color: var(--color-bg);
-}
-.psp-teams > .psp-quiet {
-  grid-column: 1 / -1;
-  justify-self: center;
+.psp-pair img + img {
+  margin-inline-start: -7%;
 }
 
 /* ------------------------------------------------------------------ every clue of the game */
@@ -797,6 +745,17 @@ button.psp-card:active {
   grid-template-columns: 960px minmax(0, 1fr);
   gap: 48px;
 }
+/* (干杯 and the rest, online/table/shouts.css: beside the cards, over the table's code. They came up over the bottom rows) */
+.tv-canvas:has(.psp-tv-table) .shouts {
+  --s: 170px;
+  --word: 28px;
+  --from: 20%;
+  --to: 80%;
+  left: 1068px;
+  right: 60px;
+  bottom: 104px;
+  height: 290px;
+}
 .psp-tv .psp-grid {
   gap: 12px;
 }
@@ -857,6 +816,15 @@ button.psp-card:active {
 }
 .psp-tv .psp-side b {
   font-size: 72px;
+}
+.psp-tv .psp-side {
+  position: relative;
+}
+.psp-cap > span {
+  position: absolute;
+  right: 92px;
+  bottom: 22px;
+  width: 138px;
 }
 .psp-tv .psp-pips {
   gap: 6px;
@@ -936,29 +904,15 @@ button.psp-card:active {
   font-size: 30px;
   font-weight: 600;
 }
-.psp-tv .psp-teams {
-  gap: 32px;
-}
-.psp-tv .psp-teams section {
-  padding: 24px 30px;
-  border-radius: 32px;
-}
-.psp-tv .psp-teams h3 {
-  margin-bottom: 14px;
-  font-size: 40px;
-}
-.psp-tv .psp-teams li {
+.psp-tv-stands {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 6px 16px;
-  border-radius: 20px;
-  font-size: 32px;
-  font-weight: 700;
+  justify-content: center;
+  gap: 60px;
+  --stand: 560px;
 }
-.psp-tv .psp-teams li[data-caller] {
-  background: var(--psp);
-  color: var(--color-bg);
+.psp-tv-stands[data-three] {
+  gap: 20px;
+  --stand: 420px;
 }
 
 @media (prefers-reduced-motion: reduce) {

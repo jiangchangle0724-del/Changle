@@ -37,6 +37,9 @@ const SMOOTH_S = 0.09;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
 
+/** Laughing already: no face at rest looks like this. (A mouth that turns up by nature is closed, and reads 0.6 at most.) */
+export const grinning = (f: Face): boolean => f.smile > 0.8 || (f.smile > 0.62 && f.jaw > 0.12);
+
 /** Three seconds of not laughing. Null until it has seen the face well enough. */
 export function calibration() {
   const seen: Face[] = [];
@@ -80,7 +83,8 @@ export function covered(f: Face, b: Base): boolean {
   const much = median(off);
   return much > 0.12 || (much > 0.05 && f.lips < b.lips * 0.8);
 }
-export type Hiding = "gone" | "turned" | "covered" | null;
+/** (grin: still laughing while the phone learns their face at rest, sitting.ts) */
+export type Hiding = "gone" | "turned" | "covered" | "grin" | null;
 export const hiding = (f: Face | null, b: Base): Hiding => (!f ? "gone" : Math.abs(f.turned - b.turned) > FAR || f.turned > 52 ? "turned" : covered(f, b) ? "covered" : null);
 
 export type Crack = { why: "laugh" | "hide"; /** nobody could argue: no need to look again */ sure: boolean };

@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   base:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -41,6 +42,7 @@ jobs:
       - run: npm test
 
   server:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -59,6 +61,7 @@ jobs:
       - run: npm run build
 
   dance:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

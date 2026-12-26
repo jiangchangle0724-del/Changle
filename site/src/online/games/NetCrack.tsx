@@ -1,24 +1,27 @@
 import { Crown, Eye, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { JOKES } from "../../data/crack";
 import { GAME_BY_ID } from "../../games/registry";
+import { Toggle } from "../../games/Setup";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
 import { Album, CamButton, camDown, CamNote, Meter, Mirror, Private, SharePoster, useFaceCam, type Shot } from "../../party/crack/Parts";
+import { FaceOf, Row } from "../../party/crack/Faces";
 import type { Poster } from "../../party/crack/poster";
 import { rulesText, seconds } from "../../party/crack/say";
 import { Sitting } from "../../party/crack/sitting";
 import { pfft } from "../../party/crack/sound";
 import { useTension } from "../../party/crack/useTension";
+import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
+import { Stands } from "../../party/stand/Stand";
 import { perfAt, useWakeLock } from "../../party/sensors";
 import { awards, LINE_MS, LINES, order } from "../../shared/crack/rules";
 import type { CrackView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
 import { HostButton, HostRow, joinNames, Waiting } from "./common";
@@ -95,8 +98,14 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
   useEffect(() => {
     if (!judged || !begun) return;
     sitting.arm();
-    // (never once in the picture: the table is asked)
-    const id = window.setTimeout(() => !sitting.known && g("crack", { round: v.round, sure: false }), 6000);
+    // (not in the picture, or laughing since before it began: the table is asked. A slow phone, still learning a face it sees, goes on)
+    let id = 0;
+    const look = () => {
+      if (sitting.known) return;
+      if (sitting.seen && !sitting.laughing) id = window.setTimeout(look, 1000);
+      else g("crack", { round: v.round, sure: false });
+    };
+    id = window.setTimeout(look, 6000);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [judged, begun, v.round]);
@@ -198,27 +207,26 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
   if (v.phase === "ready")
     return (
       <NetFrame {...frame}>
-        <div className="ck-lobby">
-          {on || cam.status === "loading" || down ? mirror : <img className="ck-hero" data-big src="/art/v1/crack/phone.webp" alt="" width={560} height={560} draggable={false} />}
+        <div className="stand-lobby">
           <h2>{watching ? (zh ? "你在看" : "You're watching") : how === "eyes" ? (zh ? "大家会盯着你" : "Everyone will be watching you") : on ? (zh ? "看到你了，先笑个够" : "Got you. Laugh now, while you can") : zh ? "你的手机看着你，谁最后笑谁赢" : "Your phone watches you. Last to laugh wins"}</h2>
-          {!watching && !on && how !== "eyes" && <Private zh={zh} />}
-          {watchMe}
-          <ul className="ck-crowd" aria-label={zh ? "谁准备好了" : "Who's ready"}>
-            {players.map((p) => (
-              <li key={p.id} data-on={!!v.how[p.id] || undefined}>
-                <SeatFace seat={p} size={38} />
-                <span>{p.name}</span>
-              </li>
-            ))}
-          </ul>
-          {speakerRow}
-          {isHost ? (
-            <button type="button" className={`btn btn-lg btn-block ${how || watching ? "btn-primary" : "btn-ghost"}`} disabled={able.length < 2} onClick={() => g("go")}>
-              {able.length < 2 ? (zh ? `还差 ${2 - able.length} 个人准备好` : `${2 - able.length} more to get ready`) : able.length < players.length ? (zh ? `${able.length} 个人，开始` : `Start with ${able.length}`) : zh ? "开始" : "Start"}
-            </button>
-          ) : (
-            <Waiting>{zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}</Waiting>
-          )}
+          <Stands hero={on || cam.status === "loading" || down ? mirror : "/art/v1/crack/phone.webp"}>
+            {/* (whoever is ready has their straight face on already) */}
+            <Row people={seated(players, players.map((p) => p.id))} doing={(p) => (v.how[p] ? "calm" : "off")} me={{ id: me, name: zh ? "你" : "You" }} />
+          </Stands>
+          <LobbyFoot
+            zh={zh}
+            says={[loud ? (zh ? "音乐从这部手机放" : "Music plays from this phone") : room?.screens ? (zh ? "音乐从大屏放" : "Music plays from the big screen") : zh ? "这部手机不放音乐" : "No music from this phone"]}
+            settings={<Toggle label={zh ? "音乐从这部手机放" : "Music from this phone"} note={room?.screens ? (zh ? "有大屏，不开就从大屏放" : "There's a big screen: off, and it plays there") : zh ? "关掉就得有别的手机放" : "Off, and another phone has to play it"} on={loud} onChange={setSpeaker} />}
+            start={able.length < 2 ? (zh ? `还差 ${2 - able.length} 个人准备好` : `${2 - able.length} more to get ready`) : able.length < players.length ? (zh ? `${able.length} 个人，开始` : `Start with ${able.length}`) : zh ? "开始" : "Start"}
+            quiet={!how && !watching}
+            ready={able.length >= 2}
+            onStart={() => g("go")}
+            waiting={zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}
+          >
+            {!watching && !on && how !== "eyes" && <Private zh={zh} />}
+            {watchMe && <div className="ck-me">{watchMe}</div>}
+            {!isHost && <div>{speakerRow}</div>}
+          </LobbyFoot>
         </div>
       </NetFrame>
     );
@@ -245,7 +253,13 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
       <NetFrame {...frame}>
         <canvas ref={paper} className="ck-confetti" aria-hidden="true" />
         <div className="ck-end">
-          <img className="ck-hero" data-big src="/art/v1/crack/stone.webp" alt="" width={480} height={480} draggable={false} />
+          {v.champions.length ? (
+            <Stands>
+              <Row people={seated(room?.seats ?? [], v.champions)} doing={() => "stone"} color="var(--gel-amber)" me={{ id: me, name: zh ? "你" : "You" }} />
+            </Stands>
+          ) : (
+            <img className="ck-hero" data-big src="/art/v1/crack/stone.webp" alt="" width={480} height={480} draggable={false} />
+          )}
           <h2>{title}</h2>
           <dl className="ck-awards">
             {lines.map((l) => (
@@ -285,7 +299,9 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
       <NetFrame {...frame}>
         <canvas ref={paper} className="ck-confetti" aria-hidden="true" />
         <div className="ck-end">
-          <img className="ck-hero" src={`/art/v1/crack/${wonRound ? "calm" : "burst"}.webp`} alt="" width={288} height={288} draggable={false} />
+          <Stands>
+            <Row people={seated(room?.seats ?? [], last?.in ?? [])} doing={(p) => (last?.fell.some((f) => f.pid === p) ? "burst" : "calm")} cheer={(p) => !!last?.winners.includes(p)} me={{ id: me, name: zh ? "你" : "You" }} />
+          </Stands>
           <h2>{wonRound && last!.winners.length === 1 ? (zh ? "就你没笑！" : "You never cracked!") : zh ? `${names(last?.winners ?? [])} 没笑` : `${names(last?.winners ?? [])} held on`}</h2>
           <Scores ids={line} v={v} zh={zh} me={me} name={nameOf} log={last} />
           {isHost ? (
@@ -310,7 +326,7 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
   return (
     <NetFrame {...frame} dock={!holding}>
       <div className="ck-floor" data-phase="play" data-net>
-        {judged ? mirror : holding || watching || !playing ? null : <img className="ck-hero" src="/art/v1/crack/burst.webp" alt="" width={330} height={330} draggable={false} />}
+        {judged && mirror}
         <div className="ck-side">
           {r ? (
             <div className="ck-verdict" role="alert">
@@ -347,14 +363,15 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
             {awayIn > 0 && (zh ? `，${names(Object.keys(v.away))}不见了 ${awayIn}` : `, ${names(Object.keys(v.away))} back in ${awayIn}?`)}
           </p>
           {holding && how === "cam" && !on && <CamButton cam={cam} zh={zh} block />}
-          <ul className="ck-crowd">
+          {/* (without a mirror over them they have the screen: two, three or four in a row) */}
+          <ul className="ck-crowd" data-large={!judged || undefined} style={{ ["--cols" as string]: v.in.length > 9 ? 4 : v.in.length === 3 || v.in.length > 4 ? 3 : 2, ["--n" as string]: v.in.length } as CSSProperties}>
             {v.in.map((p) => {
               const seat = room?.seats.find((s) => s.id === p);
               const still = left.includes(p);
               return (
                 seat && (
                   <li key={p} data-on={still || undefined}>
-                    <SeatFace seat={seat} size={38} />
+                    <FaceOf who={{ id: p, name: seat.name, seat }} doing={!still ? "burst" : r?.pid === p ? "strain" : "calm"} />
                     <span>{seat.name}</span>
                     {still && begun && !r && p !== me && !watching && v.how[p] === "eyes" && !v.cried.includes(`${me}>${p}`) && (
                       <button type="button" onClick={() => (haptic(20), g("point", { pid: p }))}>
@@ -386,7 +403,7 @@ function Scores({ ids, v, zh, me, name, log }: { ids: string[]; v: CrackView; zh
           <li key={p} data-me={p === me || undefined}>
             <span>{p === me ? (zh ? "你" : "You") : name(p) || (zh ? "走了的人" : "Someone who left")}</span>
             {log && <em>{at === undefined ? (zh ? "没笑" : "never laughed") : seconds(at, zh)}</em>}
-            <span className="ck-wins" aria-label={zh ? `赢了 ${v.wins[p] ?? 0} 局` : `${v.wins[p] ?? 0} rounds won`}>
+            <span className="ck-wins" role="img" aria-label={zh ? `赢了 ${v.wins[p] ?? 0} 局` : `${v.wins[p] ?? 0} rounds won`}>
               {Array.from({ length: v.wins[p] ?? 0 }, (_, i) => (
                 <Crown key={i} size={15} aria-hidden="true" />
               ))}
