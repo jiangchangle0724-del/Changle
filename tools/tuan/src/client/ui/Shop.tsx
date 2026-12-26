@@ -19,11 +19,11 @@ import { onReturn, useLookAgain } from "../back";
 import { go } from "../nav";
 import { hadOn } from "../../engine/days";
 import type { Part } from "../../engine/look";
-import { lineAmount, MILLI, plainDollars } from "../../engine/money";
-import { centsOf, multiFor } from "../../engine/multi";
+import { plainDollars } from "../../engine/money";
+import { priceCart } from "../../engine/order";
 import { pickupDays, weekdayOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { weighed, type How } from "../../engine/types";
+import type { How } from "../../engine/types";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, lastAt, photoUrl, previewCart, saveCart, savedCart, type Cart } from "../api";
 import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
@@ -396,11 +396,8 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     const qty = (cart[good.id] ?? 0) - good.step;
     put(good, qty < good.least ? 0 : qty);
   };
-  const inCart = prices.filter((good) => (cart[good.id] ?? 0) > 0);
-  // (after the goods' 多件优惠, as checkout will have it)
-  const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0) - centsOf(multiFor(inCart, (id) => cart[id] ?? 0));
-  const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
-  const estimate = inCart.some((good) => weighed(good.unit));
+  // (after its 多件优惠 and 满减, as checkout will have it)
+  const { lines: inCart, left: cartLeft, total: cartTotal, pieces, estimate } = priceCart(prices, cart, store?.deals ?? []);
   // 哪几天有 (T155): where some of its goods are had on some days only, the days as a row over them (a day picked on home already is said there instead)
   const all = catalog?.goods ?? [];
   const times = store ? page.windows?.[store.id]?.times : null;
@@ -708,7 +705,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
 
       {/* (on a computer beside its head, which stays in sight: T99) */}
       <div class="room-main">
-      {last && <LastTime again={last} more={!!store?.next && last.gone.length > 0} onPut={putLast} />}
+      {last && store && <LastTime again={last} deals={store.deals} more={!!store.next && last.gone.length > 0} onPut={putLast} />}
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
       {/* 定制 (T83): beside group buys, one line high; for a shop that only makes to order, all of it (among its own goods: after the first of them) */}
@@ -757,7 +754,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             <span class="dock-total">
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
             </span>
-            <DockGoal deals={store.deals} goods={cartTotal} />
+            <DockGoal deals={store.deals} goods={cartLeft} />
           </button>
           <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
             {t("checkout")}

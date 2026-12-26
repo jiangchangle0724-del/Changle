@@ -2203,12 +2203,12 @@ a.shop-name {
 /* 照上次的来一份 (T187): the last order here over its goods, all of it one tap from the cart */
 .last-time {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-2);
   width: 100%;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--r-tile);
-  background: color-mix(in oklab, var(--brand) 16%, var(--color-paper));
+  background: color-mix(in oklab, var(--brand, var(--type-tool)) 16%, var(--color-paper));
   color: var(--color-text);
   text-align: start;
   transition: transform var(--dur-exit) var(--ease-out);
@@ -2216,19 +2216,24 @@ a.shop-name {
 .last-time:active {
   transform: scale(0.985);
 }
+.last-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
 .last-pics {
   display: flex;
   flex-shrink: 0;
 }
 .last-pics img {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--r-pill);
   outline: 2px solid var(--color-paper);
   object-fit: cover;
 }
 .last-pics img + img {
-  margin-inline-start: calc(var(--space-6) * -1);
+  margin-inline-start: calc(var(--space-4) * -1);
 }
 .last-what {
   display: flex;
@@ -2246,11 +2251,7 @@ a.shop-name {
   -webkit-line-clamp: 2;
 }
 .last-sum {
-  font-size: var(--text-sm);
   font-weight: 700;
-}
-.last-sum .hint {
-  font-weight: 400;
 }
 .last-put {
   display: grid;

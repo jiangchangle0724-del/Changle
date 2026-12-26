@@ -911,7 +911,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
 
       {/* (on a computer beside what it is and how it's had, which stay in sight: T99) */}
       <div class="room-main">
-      {last && open && <LastTime again={last} onPut={putLast} />}
+      {last && open && <LastTime again={last} deals={page.deals} onPut={putLast} />}
       {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
 
       {sections.map((name, at) => (

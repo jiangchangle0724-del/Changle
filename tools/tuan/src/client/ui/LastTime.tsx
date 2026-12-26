@@ -4,7 +4,10 @@
 // last order is still on its way.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { againOf, type Again, mayRepeat } from "../../engine/again";
-import { lineAmount, MILLI } from "../../engine/money";
+import type { SpendDeal } from "../../engine/deals";
+import { MILLI } from "../../engine/money";
+import type { Multi } from "../../engine/multi";
+import { priceCart } from "../../engine/order";
 import { fullName, type Unit, weighed } from "../../engine/types";
 import { lastAt, photoUrl, recallLast } from "../api";
 import { getLang, said, t } from "../i18n";
@@ -19,6 +22,7 @@ interface Tile {
   step: number;
   least: number;
   price: number;
+  multi: Multi | null;
   photo: string | null;
 }
 
@@ -37,14 +41,14 @@ export function useLastTime<G extends Tile>(at: { slug: string; offerId: string;
 }
 
 const PICS = 3;
-/** `more`: some of its shop's goods aren't on this page yet, so what isn't found isn't said to be gone. */
-export function LastTime<G extends Tile>({ again, more = false, onPut }: { again: Again<G>; more?: boolean; onPut: () => void }) {
+/** `deals`: its 满减, so the sum is the one the cart will say. `more`: some of its shop's goods aren't on this page yet, so what isn't found isn't said to be gone. */
+export function LastTime<G extends Tile>({ again, deals, more = false, onPut }: { again: Again<G>; deals: readonly SpendDeal[]; more?: boolean; onPut: () => void }) {
   const [done, setDone] = useState(false);
   const pics = useRef<HTMLSpanElement>(null);
   const { lines, gone } = again;
   const join = getLang() === "zh" ? "、" : ", ";
   const names = lines.map(({ good, qty }) => `${said(fullName(good))}${qty === MILLI && !weighed(good.unit) ? "" : ` ×${qtyText(good.unit, qty)}`}`).join(join);
-  const sum = `${lines.some(({ good }) => weighed(good.unit)) ? `${t("estimate")} ` : ""}${money(lines.reduce((all, { good, qty }) => all + lineAmount(good.price, qty), 0))}`;
+  const { total, estimate } = priceCart(lines.map(({ good }) => good), Object.fromEntries(lines.map(({ good, qty }) => [good.id, qty])), deals);
   const pictured = lines.filter(({ good }) => good.photo).slice(0, PICS);
   return (
     <button
@@ -58,24 +62,24 @@ export function LastTime<G extends Tile>({ again, more = false, onPut }: { again
         [...(pics.current?.children ?? [])].forEach((pic, n) => setTimeout(() => flyToCart(pic, photoUrl(pictured[n].good.photo!, true)), n * 90));
       }}
     >
-      {pictured.length > 0 && (
-        <span class="last-pics" ref={pics}>
-          {pictured.map(({ good }) => (
-            <img key={good.id} src={photoUrl(good.photo!, true)} alt="" width={48} height={48} decoding="async" />
-          ))}
+      <span class="last-head">
+        {pictured.length > 0 && (
+          <span class="last-pics" ref={pics}>
+            {pictured.map(({ good }) => (
+              <img key={good.id} src={photoUrl(good.photo!, true)} alt="" width={44} height={44} decoding="async" />
+            ))}
+          </span>
+        )}
+        <span class="last-what">
+          <strong>{t(done ? "againAdded" : "lastTime")}</strong>
+          <span class="last-sum">{`${estimate ? `${t("estimate")} ` : ""}${money(total)}`}</span>
         </span>
-      )}
-      <span class="last-what">
-        <strong>{t(done ? "againAdded" : "lastTime")}</strong>
-        <span class="last-names">{names}</span>
-        <span class="last-sum">
-          {sum}
-          {gone.length > 0 && !more && <span class="hint"> · {t("lastGone", { names: gone.map((name) => said(name)).join(join) })}</span>}
+        <span class="last-put" aria-hidden="true">
+          {done ? <IconCheck /> : <IconPlus />}
         </span>
       </span>
-      <span class="last-put" aria-hidden="true">
-        {done ? <IconCheck /> : <IconPlus />}
-      </span>
+      <span class="last-names">{names}</span>
+      {gone.length > 0 && !more && <span class="hint">{t("lastGone", { names: gone.map((name) => said(name)).join(join) })}</span>}
     </button>
   );
 }
