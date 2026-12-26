@@ -370,7 +370,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
               ))}
             </p>
           )}
-          {camera(g.phase === "call" && found && words && king ? { words, people, king: { id: king, name: nameOf(king) }, guests, called } : null)}
+          {camera(g.phase === "call" && found && words && king ? { words, from: cmd?.from, people, king: { id: king, name: nameOf(king) }, guests, called } : null)}
         </div>
 
         <Court
@@ -395,7 +395,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
 
         {g.phase === "order" && (
           <Choose
-            offer={g.offer.map((id) => byId.get(id)!).filter(Boolean).map((c) => ({ id: c.id, text: commandText(c, pen.isCustom), people: c.people, heat: c.heat, toy: c.toy }))}
+            offer={g.offer.map((id) => byId.get(id)!).filter(Boolean).map((c) => ({ id: c.id, text: commandText(c, pen.isCustom), people: c.people, heat: c.heat, toy: c.toy, from: c.from }))}
             count={n}
             heat={heat}
             lang={lang}
@@ -407,7 +407,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
           />
         )}
         {(g.phase === "call" || g.phase === "cheer") && words && (
-          <Edict lang={lang} sealed slam={!found} still={!found} say={plainWords(words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && found ? <OrderClock seconds={seconds} lang={lang} /> : undefined}>
+          <Edict lang={lang} sealed slam={!found} still={!found} say={plainWords(words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && found ? <OrderClock seconds={seconds} lang={lang} /> : undefined} from={cmd?.from}>
             <OrderWords text={words} lang={lang} nums={g.order!.nums} who={found ? people : []} />
           </Edict>
         )}
@@ -517,5 +517,6 @@ function Headcount({ n, zh, more, fewer }: Heads & { n: number; zh: boolean }) {
 /** Three new orders for this table, and the ones just seen remembered. */
 function offers(g: Pick<Kept, "heat" | "used" | "seen">, n: number) {
   const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random, seasonOf(Date.now())).map((c) => c.id);
-  return { offer, seen: [...g.seen, ...offer].slice(-9) };
+  // (a night's worth: what a king passed over doesn't come back a few rounds later)
+  return { offer, seen: [...g.seen, ...offer].slice(-240) };
 }

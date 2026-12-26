@@ -1,16 +1,17 @@
 import { ChevronLeft, Dices, PenLine, RefreshCw, Stamp } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/king";
-import type { Lang, T } from "../../i18n";
+import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/kingKit";
+import type { Lang } from "../../i18n";
+import type { KingOffer } from "../../shared/protocol";
 import { Art } from "../../ui/Art";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
-import { Edict, Numbers, OrderWords, plainWords } from "./Edict";
+import { Edict, Numbers, OrderWords, Origin, plainWords } from "./Edict";
 import { playCoin } from "./sound";
 
-export type Offer = { id: string; text: T; people: number; heat: number; toy: string };
+export type Offer = KingOffer;
 export type Given = { id: string; nums: number[] } | { own: string; nums: number[] };
 
 /** One, two or three little chilis. */
@@ -126,6 +127,7 @@ export function Choose({
                 ))}
               </div>
             )}
+            {hotter && heat === 3 && <p className="kg-tip kg-adults">{zh ? "全桌都成年、都愿意才玩。不想做就抗旨，不用说理由。" : "Adults only. Anyone can say no, any time."}</p>}
             <ul className="kg-offers">
               {offer.map((o, i) => (
                 <motion.li key={o.id} initial={calm ? { opacity: 0 } : { opacity: 0, y: 22, rotateX: -28 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ type: "spring", duration: 0.5, bounce: 0.18, delay: calm ? 0 : 0.05 + i * 0.07 }}>
@@ -142,6 +144,7 @@ export function Choose({
                   >
                     <Art name={o.toy} eager />
                     <span>
+                      {o.from && <Origin from={o.from} lang={lang} />}
                       <OrderWords text={o.text} lang={lang} />
                     </span>
                     <Tick />
@@ -156,7 +159,7 @@ export function Choose({
               <ChevronLeft size={18} aria-hidden="true" />
               {zh ? "换一道" : "Pick another"}
             </button>
-            <Edict lang={lang} say={words ? plainWords(words, lang, nums) : undefined}>
+            <Edict lang={lang} say={words ? plainWords(words, lang, nums) : undefined} from={isOwn ? undefined : (pick as Offer).from}>
               <OrderWords text={words!} lang={lang} nums={nums} at={nums.length < want ? nums.length : undefined} />
             </Edict>
             {isOwn && (

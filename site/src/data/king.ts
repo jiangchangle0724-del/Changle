@@ -1,60 +1,19 @@
-import type { T } from "../i18n";
+import type { Command, From, Heat, Season } from "./kingKit";
+import { HOT } from "./kingHot";
+import { LABELS, PLACES, WORLD, type PlaceId } from "./kingWorld";
+
+export * from "./kingKit";
 
 /**
  * King's Game: what a king can order (shared with the rooms server, so nothing here touches a page).
  * {a} {b} {c} are the numbers the king calls. The king calls numbers, never names, and may call the
  * one slip nobody looked at: that one is the king's own.
  *
- * Three heats: 温和 1 (nobody touches or drinks: a family table can play them all), 辣 2 (teasing, a
- * hand on a shoulder, a sip) and 特辣 3 (close and bold). Nothing here has anyone hold their breath,
- * down a glass, be lifted, or be blindfolded; whoever doesn't want to can always say no.
+ * What an order is made of: kingKit.ts. The ones below are the game's first two hundred; since Christmas night
+ * 2026 there are four hundred more for a 特辣 table (kingHot.ts, which also says how far they go) and the games of
+ * some seventy countries (kingWorld.ts). None of them, at any heat, has anyone hold their breath, down a glass,
+ * be lifted or get hurt, and nobody outside the room hears from them.
  */
-export type Heat = 1 | 2 | 3;
-export const HEATS: readonly Heat[] = [1, 2, 3];
-export const HEAT_NAMES: Record<Heat, T> = {
-  1: { zh: "温和", en: "Mild" },
-  2: { zh: "辣", en: "Spicy" },
-  3: { zh: "特辣", en: "Extra hot" },
-};
-
-/** The site's 3D toy that stands for an order (public/art/v1/thumb). */
-export type Toy =
-  | "clock"
-  | "cny"
-  | "dance"
-  | "drama"
-  | "draw"
-  | "eat"
-  | "freeze"
-  | "gift"
-  | "heart"
-  | "hide"
-  | "join"
-  | "king"
-  | "limbo"
-  | "megaphone"
-  | "nye"
-  | "oracle"
-  | "popper"
-  | "postit"
-  | "price"
-  | "prompts"
-  | "punchline"
-  | "straightface"
-  | "superlatives"
-  | "tip"
-  | "trip"
-  | "truth"
-  | "tune"
-  | "undercover"
-  | "wheel"
-  | "wish"
-  | "xmas";
-
-/** Nights with orders of their own: Christmas, New Year, Lunar New Year. */
-export type Season = "xmas" | "nye" | "cny";
-/** `custom`: the order when the table plays for its own penalty instead of drinks. `season`: only on those nights. */
-export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: Toy; custom?: T; season?: Season };
 
 /** Lunar New Year's Day. */
 const CNY = ["2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23", "2032-02-11"];
@@ -72,55 +31,48 @@ export function seasonOf(ms: number): Season | undefined {
   if (CNY.some((d) => day >= Date.parse(d) / DAY - 7 && day <= Date.parse(d) / DAY + 14)) return "cny";
 }
 
-/** An order in the words of the table's penalty: drinking, or the host's own. */
-export function commandText(c: Pick<Command, "zh" | "en" | "custom">, custom: boolean): T {
-  return custom && c.custom ? c.custom : { zh: c.zh, en: c.en };
-}
-
-/** The king's own words, at most (nothing typed: he says it out loud). */
-export const OWN_MAX = 60;
-const BLANKS = ["{a}", "{b}", "{c}"];
-/** The king's own order: what he typed after the numbers, or just whose ears should prick up. */
-export function ownText(own: string, n: number): T {
-  const who = BLANKS.slice(0, Math.max(1, Math.min(3, n)));
-  const zh = who.map((x) => `${x}号`).join("、");
-  const en = who.length === 1 ? `No. ${who[0]}` : `Nos. ${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`;
-  return own ? { zh: `${zh}：${own}`, en: `${en}: ${own}` } : { zh: `${zh}，听国王的。`, en: `${en}, do as the king says.` };
-}
-
 /** What a table at this heat may be given: a mild table only mild ones, a hotter one mostly its own. */
 export function poolFor(heat: Heat, most: number, season?: Season): Command[] {
   return COMMANDS.filter((c) => c.people <= most && (!c.season || c.season === season) && (heat === 1 ? c.heat === 1 : heat === 2 ? c.heat <= 2 : c.heat >= 2));
 }
 
+/** What sort of order it is, where its id says so (kingHot.ts): ki a kiss, da a blindfold, du a duel… and w, one from abroad. */
+const kindOf = (c: Command) => /^([a-z]{2}|w)-/.exec(c.id)?.[1];
+
 /**
  * Three orders to choose from: ones not used tonight while there are any, at least two of them at the
  * table's own heat, and not three of a kind (one for a single number, one for two or more, and no two
- * with the same picture when it can help it). On a night with orders of its own, one of the three is
- * the night's until it has had them all.
+ * of the same sort or with the same picture when it can help it). About every other time, one of the
+ * three comes from another country. On a night with orders of its own, one of the three is the night's
+ * until it has had them all.
  */
 export function offerThree(heat: Heat, most: number, used: readonly string[], rand: () => number, season?: Season): Command[] {
   const all = poolFor(heat, most, season);
   const old = new Set(used);
   const recent = new Set(used.slice(-12));
   const out: Command[] = [];
-  const take = (ok: (c: Command) => boolean) => {
+  const take = (ok: (c: Command) => boolean, abroad = false) => {
     const can = all.filter((c) => ok(c) && !out.includes(c));
     // new tonight; else not lately; else anything
     let list = can.filter((c) => !old.has(c.id));
     if (!list.length) list = can.filter((c) => !recent.has(c.id));
     if (!list.length) list = can;
+    const home = list.filter((c) => !c.from);
+    if (home.length && !abroad) list = home;
+    const apart = list.filter((c) => !out.some((o) => kindOf(o) && kindOf(o) === kindOf(c)));
+    if (apart.length) list = apart;
     const other = list.filter((c) => !out.some((o) => o.toy === c.toy));
     if (other.length) list = other;
     if (!list.length) return false;
-    // the heat the table chose is what it gets; one from the heat below may slip in
+    // the heat the table chose is what it gets; one from the heat below may slip in (seldom, where it asked for the hottest)
     const own = list.filter((c) => c.heat === heat);
-    if (own.length && (out.some((o) => o.heat !== heat) || rand() < 0.75)) list = own;
+    if (own.length && (out.some((o) => o.heat !== heat) || rand() < (heat === 3 ? 0.92 : 0.75))) list = own;
     out.push(list[Math.floor(rand() * list.length)]);
     return true;
   };
   if (season) take((c) => c.season === season && !old.has(c.id));
   const any = (c: Command) => !c.season;
+  if (rand() < 0.5) take((c) => any(c) && !!c.from, true);
   if (!out.some((c) => c.people === 1)) take((c) => any(c) && c.people === 1);
   if (!out.some((c) => c.people >= 2)) take((c) => any(c) && c.people >= 2);
   while (out.length < 3 && take(any));
@@ -132,7 +84,7 @@ export function offerThree(heat: Heat, most: number, used: readonly string[], ra
   return out;
 }
 
-const heatOf = (heat: Heat) => (id: string, toy: Toy, zh: string, en: string, zhOwn?: string, enOwn?: string): Command => ({
+const heatOf = (heat: Heat) => (id: string, toy: string, zh: string, en: string, zhOwn?: string, enOwn?: string): Command => ({
   id,
   toy,
   heat,
@@ -140,7 +92,12 @@ const heatOf = (heat: Heat) => (id: string, toy: Toy, zh: string, en: string, zh
   zh,
   en,
   ...(zhOwn && enOwn ? { custom: { zh: zhOwn, en: enOwn } } : {}),
+  ...(LABELS[id] ? { from: originOf(LABELS[id].place, LABELS[id].zh, LABELS[id].en) } : {}),
 });
+function originOf(id: PlaceId, zh: string, en: string): From {
+  const { flag, ...place } = PLACES[id];
+  return { flag, place, name: { zh, en } };
+}
 const mild = heatOf(1);
 const spicy = heatOf(2);
 const hot = heatOf(3);
@@ -356,4 +313,10 @@ export const COMMANDS: Command[] = [
     hot("c-sweet-wish", "eat", "{a}号喂{b}号吃一口东西，再看着他的眼睛说一句最甜的拜年话。", "No. {a} feeds No. {b} a bite, then looks them in the eye with the sweetest New Year wish there is."),
     hot("c-take-home", "truth", "{a}号说今年过年最想带桌上哪个人回家见爸妈，为什么。", "No. {a} says who at this table they'd take home to meet the parents this New Year, and why."),
   ]),
+
+  /* ————————————————————— 特辣, four hundred more (kingHot.ts) ————————————————————— */
+  ...HOT.map(([id, toy, zh, en, zhOwn, enOwn]) => hot(id, toy, zh, en, zhOwn, enOwn)),
+
+  /* ————————————————————— 各国玩法 (kingWorld.ts) ————————————————————— */
+  ...WORLD.map(([heat, id, toy, place, nameZh, nameEn, zh, en, zhOwn, enOwn]) => ({ ...heatOf(heat)(id, toy, zh, en, zhOwn, enOwn), from: originOf(place, nameZh, nameEn) })),
 ];
