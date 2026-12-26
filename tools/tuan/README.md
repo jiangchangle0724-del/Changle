@@ -1911,6 +1911,27 @@ without (`MyShop.bare`), and one sheet gives them theirs without the editor (`ui
 
 `tests/pictures.test.ts`, `tests/e2e/bare.spec.ts`.
 
+## 照片拍暗了也好看
+
+A shop is as good to look at as its photos, and most of them are taken in a kitchen at night (T178, 2026-12-26). A photo of
+the goods is made as light as it should be when it's added, on the merchant's phone, before it's sent.
+
+* **What it needs is read off it** (`toneOf` in `src/engine/tone.ts`, on a copy 64 dots across): it's dark when its middle
+  or its lightest is (72 and 182 of 255), or when it's behind a haze. Then it goes from its darkest to its lightest over
+  all there is, its middle most of the way to where a middle should be, and what's nearly white doesn't burn out. A lamp's
+  yellow is read off what's light and nearly gray (a plate, a table), and two thirds of it taken away. One that's light
+  enough, on black, or one color all over is left alone; so are a shop's cover and logo. How it was set: the example shops'
+  photos dimmed four ways and brought back.
+* **It says so** (`ui/PhotoLight.tsx`): "拍得有点暗，帮你提亮了", with 用原图, and then 提亮. In a good's sheet, its other
+  pictures, a shop's album, 加照片 and a pasted list, there for all of them at once ("3 张拍得有点暗"). What each came from
+  is remembered while the page is open (`sentAs` in `ui/photos-my.ts`), and the second of the two is sent only when it's
+  asked for.
+* **调照片** (`ui/Retouch.tsx`, a script of its own), from 调一下 or a tap on a good's photo: a square frame, the photo in it
+  dragged, pinched, or moved by the arrows and + − or a wheel, a quarter turn, and two sliders, 亮度 and 大小. It gives at
+  the edges and comes back (`src/engine/framing.ts`). Drawn on a canvas, the lightest over the plain one as strongly as the
+  slider says, so it moves with the finger. Only made lighter or turned, all of the photo is kept; moved or made larger,
+  the square is.
+
 ## 出错了我们自己知道
 
 T135. A page that breaks on somebody's phone used to stand there blank, and nobody heard of it. Now:
@@ -2427,6 +2448,10 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   and take its first picture from a frame that shows the tool.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+- **发给开店的朋友** (T180, `ui/SellShare.tsx`, `openFlyer` in `ui/flyers.ts`): both pages for merchants, this one and the halls',
+  go out as a picture, from the round button at their top and from a line at their end: what opening a shop costs and what
+  it does, set out as a shop's price list ("开店 $0 · 每单抽成 $0 · 顾客付的钱 直接到你手里"), and a code that opens the page to try it.
+  Its words are in `i18n-refer.ts`; everything on it is something the tool keeps. Sent on, it counts as a share of `sell`.
 
 ## 台球厅的页
 
@@ -2501,6 +2526,9 @@ by two (`ui/Near.tsx`, a script of its own, asked for as somebody gets near the 
 - **At an example shop** (T176) whoever looks round its back office finds 推广商品 too, both sides of it, with numbers made up
   (`sampleOf` in `src/server/top.ts`; the page says that they are): a good can be put there and taken down, on that page alone;
   the server takes nothing for an example. The page for merchants (`/tuan/sell`) says that goods can be promoted.
+- **站长 sees them all** (T179): 推广中的商品 on the owner's page (`ui/Promos.tsx`, `GET /tuan/api/owner/promos`, `promosPage`) has
+  every good a shop has in either place from today on, how many of home's twelve are taken today, how often each was seen
+  and opened there and the orders that came of it in thirty days, and 拿下来, which takes all its days from today on.
 
 ## 每周好物合集
 

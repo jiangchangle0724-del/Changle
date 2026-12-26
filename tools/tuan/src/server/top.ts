@@ -2,7 +2,7 @@
 // what came of them. Home asks for what stands at the front of 为你推荐 (`homeTop`), a merchant's page for its own side of
 // it (`topPage`). What merchants put under others' goods like theirs (类似商品, src/server/near.ts) is kept the same way, in
 // tables of its own (`KEPT`).
-import type { HomeTop, ShopGood, TopGood, TopPage } from "../api";
+import type { HomeTop, PromosPage, ShopGood, TopGood, TopPage } from "../api";
 import { isAway } from "../engine/away";
 import { AHEAD, BEST, BEST_DAYS, BEST_LEAST, EACH_DAY, KEPT_SPOTS, MEMBER_DAYS, PLACES, SPOTS, spotOn, topDays, type AdPlace, type Spot, type Taken } from "../engine/top";
 import { dayAfter, vancouverDay } from "../engine/time";
@@ -115,6 +115,9 @@ function sampleOf(page: TopPage): TopPage {
   return { ...page, sample: true, up, days, member: false, memberLeft: 0 };
 }
 
+/** How many a count has for a good (of one kind, where it has several). */
+const countIn = (rows: readonly Row[], offerId: string, name: string, kind?: string): number => num(rows.find((row) => row.offer_id === offerId && row.name === name && (!kind || row.kind === kind))?.n);
+
 /** A merchant's side of it: what it may put there and when, and what came of what it did. */
 export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, who: Who, place: AdPlace, now: number): Promise<TopPage> {
   const { up: promos, sales, seen, opened } = KEPT[place];
@@ -141,14 +144,13 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
   const takenOf = (day: string, kind: Spot): number => num(taken.results.find((row) => row.day === day && row.kind === kind)?.n);
   const takenOn = (day: string): Taken => ({ free: takenOf(day, "free"), member: takenOf(day, "member") });
   const usedIn = new Map(used.results.map((row) => [text(row.month), num(row.n)]));
-  const count = (rows: Row[], offerId: string, name: string, kind?: string) => num(rows.find((row) => row.offer_id === offerId && row.name === name && (!kind || row.kind === kind))?.n);
   const up = new Map<string, TopPage["up"][number]>();
   const photos = new Map(goods.filter((good) => good.photo).map((good) => [`${good.offerId}\n${good.name}`, good.photo]));
   for (const row of mine.results) {
     const offerId = text(row.offer_id);
     const name = text(row.name);
     const key = `${offerId}\n${name}`;
-    const one = up.get(key) ?? { offerId, itemId: text(row.item), name, photo: photos.get(key) ?? null, days: [], seen: count(looked.results, offerId, name, seen), opened: count(looked.results, offerId, name, opened), sold: count(sold.results, offerId, name) };
+    const one = up.get(key) ?? { offerId, itemId: text(row.item), name, photo: photos.get(key) ?? null, days: [], seen: countIn(looked.results, offerId, name, seen), opened: countIn(looked.results, offerId, name, opened), sold: countIn(sold.results, offerId, name) };
     one.days.push({ day: text(row.day), kind: text(row.kind) as Spot });
     up.set(key, one);
   }
@@ -220,6 +222,50 @@ export async function expireTop(db: D1Database, now: number): Promise<void> {
 /** Taken down, from today on (what has been stays, for the numbers). */
 export async function takeDown(db: D1Database, shop: Shop, place: AdPlace, offerId: string, name: string, days: readonly string[], now: number): Promise<void> {
   await db.prepare(`DELETE FROM ${KEPT[place].up} WHERE shop_id = ?1 AND offer_id = ?2 AND name = ?3 AND day >= ?4 AND day IN (SELECT value FROM json_each(?5))`).bind(shop.id, offerId, name, vancouverDay(now), JSON.stringify(days.slice(0, AHEAD))).run();
+}
+
+/** 站长 (T179): what every shop has in either place from today on, and what came of it. */
+export async function promosPage(db: D1Database, now: number): Promise<PromosPage> {
+  const today = vancouverDay(now);
+  const from = now - BACK_DAYS * DAY;
+  const read = await Promise.all(
+    PLACES.map(async (place) => {
+      const { up, sales, seen, opened } = KEPT[place];
+      const its = (what: string) => `(SELECT i.${what} FROM items i WHERE i.offer_id = p.offer_id AND i.name = p.name ORDER BY i.photo IS NULL, i.pos LIMIT 1)`;
+      const [there, looked, sold] = await db.batch<Row>([
+        db.prepare(`SELECT p.day, p.offer_id, p.name, s.slug, s.name AS shop, ${its("id")} AS item, ${its("photo")} AS photo FROM ${up} p JOIN shops s ON s.id = p.shop_id WHERE p.day >= ?1 ORDER BY p.day, p.at`).bind(today),
+        db.prepare(`SELECT i.offer_id, i.name, e.kind, COUNT(DISTINCT e.session) AS n FROM events e JOIN items i ON i.id = e.item
+          WHERE e.shop IN (SELECT s.slug FROM ${up} p JOIN shops s ON s.id = p.shop_id WHERE p.day >= ?1) AND e.at >= ?2 AND e.kind IN (?3, ?4) GROUP BY i.offer_id, i.name, e.kind`).bind(today, from, seen, opened),
+        db.prepare(`SELECT p.offer_id, p.name, COUNT(*) AS n FROM ${sales} p JOIN orders o ON o.code = p.order_code WHERE p.at >= ?1 AND o.status != 'cancelled' GROUP BY p.offer_id, p.name`).bind(from),
+      ]);
+      const goods = new Map<string, PromosPage["goods"][number]>();
+      for (const row of there.results) {
+        const [offerId, name] = [text(row.offer_id), text(row.name)];
+        const one = goods.get(`${offerId}\n${name}`);
+        if (one) one.days.push(text(row.day));
+        else
+          goods.set(`${offerId}\n${name}`, {
+            place,
+            shop: { slug: text(row.slug), name: text(row.shop) },
+            offerId,
+            itemId: text(row.item),
+            name,
+            photo: text(row.photo) || null,
+            days: [text(row.day)],
+            seen: countIn(looked.results, offerId, name, seen),
+            opened: countIn(looked.results, offerId, name, opened),
+            sold: countIn(sold.results, offerId, name),
+          });
+      }
+      return [...goods.values()];
+    }),
+  );
+  return { today, goods: read.flat(), now };
+}
+
+/** …and one of them taken down by the site's owner, from today on. */
+export async function dropPromo(db: D1Database, place: AdPlace, offerId: string, name: string, now: number): Promise<void> {
+  await db.prepare(`DELETE FROM ${KEPT[place].up} WHERE offer_id = ?1 AND name = ?2 AND day >= ?3`).bind(offerId, name, vancouverDay(now)).run();
 }
 
 /** An order with goods its buyer opened from there lately: noted for the merchant's numbers, for the goods that are promoted there these days. */

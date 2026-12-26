@@ -301,6 +301,15 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* (over the reactions, 64px of them, with a page longer than the screen behind it) */
+.stand-foot[data-follow="no"] {
+  position: sticky;
+  bottom: calc(var(--safe-bottom) + 64px);
+  z-index: 4;
+  padding-block: var(--space-3) var(--space-1);
+  background: linear-gradient(to top, var(--color-bg) 82%, transparent);
+}
+
 /* the smallest phones: the button matters more than the scene */
 @media (max-height: 640px) {
   .stands {
@@ -315,6 +324,9 @@
   }
   .stands.side-picture {
     gap: 0;
+  }
+  .stand-foot[data-follow="no"] {
+    bottom: 0;
   }
 }
 

@@ -751,6 +751,9 @@ function sinkAway(scrim: HTMLElement) {
     field.value = was.value;
     if (field instanceof HTMLInputElement && was instanceof HTMLInputElement) field.checked = was.checked;
   });
+  // (what's drawn doesn't come along either)
+  const drawn = scrim.querySelectorAll("canvas");
+  ghost.querySelectorAll("canvas").forEach((canvas, at) => canvas.width && canvas.getContext("2d")?.drawImage(drawn[at], 0, 0));
   // Keep the visible position, but let the exit animations run even after a pull.
   const sheet = scrim.querySelector<HTMLElement>(".sheet");
   const copied = ghost.querySelector<HTMLElement>(".sheet");

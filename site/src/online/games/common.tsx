@@ -69,10 +69,14 @@ export function HostButton({ onClick, children, disabled }: { onClick: () => voi
   );
 }
 
-export function HostRow({ children }: { children: ReactNode }) {
+export function HostRow({ children, later = false }: { children: ReactNode; /** nothing anybody waits for: the screen doesn't scroll down to it (online/useActionsInView.ts) */ later?: boolean }) {
   const { isHost } = useRoom();
   if (!isHost) return null;
-  return <div className="host-row">{children}</div>;
+  return (
+    <div className="host-row" data-follow={later ? "no" : undefined}>
+      {children}
+    </div>
+  );
 }
 
 /** Tap a name at this table. */

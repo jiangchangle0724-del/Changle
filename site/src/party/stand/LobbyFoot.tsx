@@ -19,7 +19,7 @@ export const seated = (players: readonly SeatView[], ids: readonly string[]): St
  * The foot of a game's first screen at a table: for the host, how it goes in a line (as before every other game) and the
  * button that starts it; for everyone else, whom they wait for.
  */
-export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, quiet, onStart, waiting, children }: {
+export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, quiet, low = false, onStart, waiting, children }: {
   zh: boolean;
   /** how it goes now, a few words each */
   says?: (string | false | undefined)[];
@@ -31,6 +31,8 @@ export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, quie
   ready?: boolean;
   /** something else on this phone comes first: the start stands back */
   quiet?: boolean;
+  /** more over it than a phone's screen holds: the host's button stays at the bottom, and the rest scrolls behind it */
+  low?: boolean;
   onStart: () => void;
   waiting: ReactNode;
   /** above it all, for everybody */
@@ -39,7 +41,8 @@ export function LobbyFoot({ zh, says, settings, onMix, start, ready = true, quie
   const { isHost } = useRoom();
   const [open, setOpen] = useState(false);
   return (
-    <div className="stand-foot">
+    // (the screen needn't scroll to a button that comes along by itself: online/useActionsInView.ts)
+    <div className="stand-foot" data-follow={low && isHost ? "no" : undefined}>
       {children}
       {isHost ? (
         <>
