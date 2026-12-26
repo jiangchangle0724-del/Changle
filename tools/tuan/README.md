@@ -297,7 +297,13 @@ the Worker before the app's, so it's drawn whole with the first frame; the other
 fetched once the phone has nothing else to do, so going on to them waits for nothing; those few people
 open (在线预约, 排队等位, 定制, a gift, a table's own page, the 开店 page), as a link to one is pressed. A good's
 own page is drawn by its group buy's (`OfferView`), so its script (`ui/GoodPage.tsx`) brings that one; a group
-buy's page and its checkout do without it (T158). The build (`scripts/build.mjs`) sorts out the rest:
+buy's page and its checkout do without it (T158).
+
+Checkout (`ui/Checkout.tsx`) is a script of its own too (T189): most of who opens a group buy's link in WeChat looks at
+the goods first, and what they wait for is 10 KB lighter without it. It's asked for as soon as the cart has something in
+it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. An address that
+opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
+asked for again. `checkout-upgrade.spec.ts` holds both pages to a weight. The build (`scripts/build.mjs`) sorts out the rest:
 
 - what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
 - the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
