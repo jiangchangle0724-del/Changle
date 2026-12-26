@@ -1,5 +1,5 @@
-/* A shout during a game (Shouts.tsx): whoever it is peeks over the reaction buttons on a phone, over the
-   bottom of the TV. Taps go through to the game. --s is their box, a third more than they look. */
+/* A shout during a game (Shouts.tsx): whoever it is peeks over the reaction buttons on a phone (--lift: over the
+   game's own buttons above them too), over the bottom of the TV. Taps go through to the game. --s is their box, a third more than they look. */
 .shouts {
   --s: 92px;
   --high: 176px;
@@ -11,7 +11,7 @@
   left: 0;
   right: 0;
   /* over the reaction buttons, or over the card that asks to turn the phone while it is up (ui/ScreenHints.tsx) */
-  bottom: min(calc(var(--safe-bottom) + max(60px, var(--space-3) + var(--hint-h, 0px))), calc(100% - var(--high)));
+  bottom: min(calc(var(--safe-bottom) + max(60px, var(--space-3) + var(--hint-h, 0px)) + var(--lift, 0px)), calc(100% - var(--high)));
   z-index: 65;
   max-width: 560px;
   height: var(--high);

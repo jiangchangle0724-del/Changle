@@ -227,6 +227,14 @@
 .react-btn:active {
   transform: scale(0.93);
 }
+/* the narrowest phones: Cheers is a longer word than the other three */
+@media (max-width: 350px) {
+  .react-btn {
+    flex: none;
+    min-width: 56px;
+    padding: 0 10px;
+  }
+}
 /* (a thumb gets more of it than the eye: 50px high, up to its neighbours) */
 .react-btn::after {
   content: "";

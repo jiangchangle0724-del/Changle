@@ -160,6 +160,7 @@
 
 ## 最近的改动
 
+- 2026-12-26（流程 · muse 每日建议）：游戏里有人喊「干杯」，人从底部的大按钮后面探出来，不再站在按钮前面（十个人轮着喊，「开始」一直被挡着看不见；`Shouts.tsx` 的 `lift`，`tests/visual/shouts.spec.ts`）。小按钮和半屏以上的不让。英文 320 宽的手机上，Cheers 不再顶到边。
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
 - 2026-11-03 A seat that just watches is never counted as a player: the bottle, the lists, the scores and the counts
