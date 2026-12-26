@@ -41,7 +41,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
   const year = new Flower(), sprouts = new Flower(), stems = cast.months.map(() => ({ flower: new Flower(), up: spring(0), big: spring(0) }));
   const waiting: (() => void)[] = [];
   const all: Look = { petals: cast.petals, seeds: cast.seeds };
-  const heart = spring(0), sway = spring(0), low = spring(0);
+  const heart = spring(0), sway = spring(0), low = spring(0), swell = spring(1);
   let scene: Scene | null = null, ready = false, spinning = 0, began = 0, look: Look = all, facing: number | null = null;
 
   /** Where the large flower is, and how many pixels across: under the words on a phone, beside them on a wide screen.
@@ -60,9 +60,11 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     return { x: mix(left + slot * (m % each + 0.5), left + small * (m + 0.5), low), y: mix(foot - tall, floor - h * 0.075 * cast.months[m]!.tall, low), foot: mix(foot, floor, low), across: mix(across, under, low) };
   };
   const NEAR = 0.3;
+  /** How large the year's flower is, but for its swelling (the week's few petals are drawn larger). */
+  const full = (): number => year.drawn / swell.now;
   /** A place of the world in the year's flower's own measure (it hardly leans while its petals are elsewhere). */
   const own = ([x, y, z]: V3, turn = year.place.turn): V3 => {
-    const { place } = year, s = year.drawn, a = (x - place.x) / s, b = (y - place.y) / s, c = Math.cos(turn), d = Math.sin(turn);
+    const { place } = year, s = full(), a = (x - place.x) / s, b = (y - place.y) / s, c = Math.cos(turn), d = Math.sin(turn);
     return [a * c + b * d, b * c - a * d, (z - place.z) / s];
   };
   /** The seeds in rows, as they are planted: each one's place, and how far it is from the next, in pixels. */
@@ -92,7 +94,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     year.arrange((p) => {
       const { month } = cast.petals[p]!, i = order.get(month) ?? 0, me = month === large, at = spot(month, large === null ? 0 : 1);
       order.set(month, i + 1);
-      const s = it.sized(me ? big.across : at.across, NEAR) / year.drawn;
+      const s = it.sized(me ? big.across : at.across, NEAR) / full();
       return { i, n: many[month]!, seeds: cast.months[month]!.seeds, at: own(me ? it.there(big.x, big.y, NEAR) : it.there(at.x, at.y, NEAR)), size: s, wait: first ? 0.1 + 0.07 * month + 0.25 * rough(p) : 0.12 * rough(p) };
     });
   };
@@ -109,6 +111,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
       big.to = m === large ? 1 : 0;
     });
     low.to = large === null ? 0 : 1;
+    swell.to = next === "week" ? 1.42 : 1;
     year.focus(null);
     // (another flower's petals, or its own again)
     const shape = next === "place" ? cast.place! : next === "week" ? cast.week! : all;
@@ -130,8 +133,8 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
       if (was === "fall") for (let p = 0; p < cast.petals.length; p++) year.push(p, [(rough(p) - 0.5) * 4, 0, -1.2]);
     } else if (next === "kept") {
       // the seeds jump out into rows, and each puts up two leaves
-      year.strew((j) => { const { x, y, apart } = row(j); return { at: own(it.there(x, y, 0.1)), size: apart * 0.25 * it.size.per / year.drawn, wait: 0.75 + 0.022 * j + 0.2 * rough(j) }; });
-      sprouts.arrange((q) => { const { x, y, apart } = row(q >> 1); return { i: q % 2, n: 2, leaf: true, seeds: 0, at: own(it.there(x, y - apart * 0.12, 0.05), 0), size: apart * 0.5 * it.size.per / year.drawn, grown: 1, wait: 1.9 + 0.022 * (q >> 1) + 0.35 * rough(q >> 1) }; });
+      year.strew((j) => { const { x, y, apart } = row(j); return { at: own(it.there(x, y, 0.1)), size: apart * 0.25 * it.size.per / full(), wait: 0.75 + 0.022 * j + 0.2 * rough(j) }; });
+      sprouts.arrange((q) => { const { x, y, apart } = row(q >> 1); return { i: q % 2, n: 2, leaf: true, seeds: 0, at: own(it.there(x, y - apart * 0.12, 0.05), 0), size: apart * 0.5 * it.size.per / full(), grown: 1, wait: 1.9 + 0.022 * (q >> 1) + 0.35 * rough(q >> 1) }; });
       // the wind: up and away to the right, the nearest to it first
       const { w, h } = it.size;
       year.drift = [3.2, 2.4];
@@ -157,7 +160,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     if (scene === "week") moved();
     const { x, y, across } = stand(), most = stand(true), { per } = it.size, near = 0.4;
     [year.place.x, year.place.y, year.place.z] = it.there(x, y, near);
-    year.place.size = it.sized(across, near);
+    year.place.size = it.sized(across, near) * swell.now;
     year.place.leanX = Math.cos(now / 1750) * 0.05 * sway.now;
     year.place.leanY = Math.sin(now / 1300) * 0.06 * sway.now;
     if (scene === "fall") fall(now);
@@ -181,6 +184,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     }
     if (on(heart, dt, 60, 12)) moving = true;
     if (on(low, dt, 40, 11)) moving = true;
+    if (on(swell, dt, 46, 12)) moving = true;
     if (on(sway, dt, 12, 7)) moving = true;
     if (year.step(dt)) moving = true;
     if (sprouts.step(dt)) moving = true;
@@ -191,7 +195,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
   };
   const still = (): void => {
     for (const { flower, up, big } of stems) rest(up), rest(big), flower.settle();
-    [heart, sway, low].forEach(rest);
+    [heart, sway, low, swell].forEach(rest);
     year.settle();
     sprouts.settle();
     year.hearted = heart.now;
