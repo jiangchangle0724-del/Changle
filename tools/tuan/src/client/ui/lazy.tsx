@@ -8,6 +8,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_PAGES } from "../../engine/routes";
+import { fetched } from "../again";
 import { script, type AppPage, type PageScripts } from "../came";
 import { hasPages } from "../has";
 import { t } from "../i18n";
@@ -60,7 +61,7 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
       const here = ready();
       return here
         ? Promise.resolve(here)
-        : (coming ??= Promise.all([load(), dressed(name) || wear(name)]).then(
+        : (coming ??= Promise.all([fetched(load), dressed(name) || wear(name)]).then(
             () => script(name)!,
             (e) => {
               coming = null;
