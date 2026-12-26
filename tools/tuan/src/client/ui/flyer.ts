@@ -10,6 +10,8 @@ export interface FlyerItem {
   price: string;
   note?: string;
   photo: string | null;
+  /** the little picture for one that isn't a good (else by its name: standin.ts) */
+  sign?: string;
 }
 
 export interface FlyerParts {
@@ -257,7 +259,7 @@ export async function drawFlyer(parts: FlyerParts): Promise<Blob> {
     const type = Math.max(36, Math.min(54, Math.round(tall * 0.42)));
     const small = Math.round(type * 0.66);
     const start = first + (last - first - tall * rows.length) / 2;
-    rows.forEach(({ name, price, note, photo }, n) => {
+    rows.forEach(({ name, price, note, photo, sign = signOf(name) }, n) => {
       const middle = start + tall * (n + 0.5);
       const img = seen(photo);
       const face = Math.round(type * 1.66);
@@ -267,7 +269,7 @@ export async function drawFlyer(parts: FlyerParts): Promise<Blob> {
         ctx.clip();
         fill(ctx, img, left, middle - face / 2, face, face);
         ctx.restore();
-      } else mid(signOf(name), left + face / 2, middle + 2, display(Math.round(type * 1.22)), deep);
+      } else mid(sign, left + face / 2, middle + 2, display(Math.round(type * 1.22)), deep);
       const cost = one(price, wide * 0.44, body(800)(type));
       mid(cost, left + wide, middle, body(800)(type), c.text, "right");
       const [from, till] = [left + face + 22, left + wide - ctx.measureText(cost).width - 24];

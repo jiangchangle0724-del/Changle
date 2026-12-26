@@ -2448,6 +2448,10 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   and take its first picture from a frame that shows the tool.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+- **发给开店的朋友** (T180, `ui/SellShare.tsx`, `openFlyer` in `ui/flyers.ts`): both pages for merchants, this one and the halls',
+  go out as a picture, from the round button at their top and from a line at their end: what opening a shop costs and what
+  it does, set out as a shop's price list ("开店 $0 · 每单抽成 $0 · 顾客付的钱 直接到你手里"), and a code that opens the page to try it.
+  Its words are in `i18n-refer.ts`; everything on it is something the tool keeps. Sent on, it counts as a share of `sell`.
 
 ## 台球厅的页
 

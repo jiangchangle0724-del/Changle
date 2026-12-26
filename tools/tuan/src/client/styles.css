@@ -11329,6 +11329,27 @@ html[data-step="back"]::view-transition-new(apply-step) {
   }
 }
 
+/* 发给开店的朋友 (T180, SellShare.tsx): who it's for, and the picture to send them */
+.sell-friend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--type-tool) 16%, var(--color-paper));
+}
+.sell-friend > div {
+  flex: 1 1 11rem;
+}
+.sell-friend h2 {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.sell-friend p {
+  color: var(--color-text-2);
+}
 /* from the 开店 page to the halls' (T94) */
 .sell-hall {
   display: flex;
