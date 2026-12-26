@@ -297,6 +297,73 @@ test("lobby: wishes, pokes, the host's hand on the table", () => {
   ok(!t.act("p0", { a: "turn", g: "king", f: NaN, v: 0 }).events.length, "only numbers");
 });
 
+test("lobby: somebody's 想玩 turns the table by itself, but not out of the host's hand", () => {
+  const t = setup(4);
+  const front = () => ONLINE_GAMES[t.eng.view("p0").front];
+  const turned = (o: { events: RoomEvent[] }) => o.events.flatMap((e) => (e.k === "spin" ? [[e.by, ONLINE_GAMES[e.index], e.scope]] : []));
+  /** so much later: what happened by itself */
+  const later = (ms: number) => {
+    const from = t.events.length;
+    t.advance(ms);
+    return { events: t.events.slice(from) };
+  };
+  clock += 60_000;
+  let o = t.act("p1", { a: "want", game: "undercover" });
+  ok(front() === "undercover" && JSON.stringify(turned(o)) === '[["p1","undercover","lobby"]]' && o.changed, "said, and it is at the front for everybody, with whose wish it is");
+  ok(t.eng.view("p0").seats[1].want === "undercover", "still over their head");
+  clock += 5000;
+  o = t.act("p2", { a: "want", game: "wheel" });
+  ok(front() === "wheel" && turned(o).length === 1, "the next one's turns it again");
+  ok(!turned(t.act("p2", { a: "want", game: null })).length && front() === "wheel", "taken back, it stays where it is");
+
+  // the host has only just picked something: a moment to start it
+  clock += 5000;
+  t.act("p0", { a: "spin", scope: "lobby", index: ONLINE_GAMES.indexOf("king"), delta: 0, duration: 0.2 });
+  clock += 1000;
+  ok(!turned(t.act("p2", { a: "want", game: "wheel" })).length && front() === "king", "not off what the host has only just picked");
+  t.act("p3", { a: "want", game: "dice" });
+  later(2900);
+  ok(front() === "king", "a few seconds of it");
+  o = later(700);
+  ok(front() === "dice" && JSON.stringify(turned(o)) === '[["p3","dice","lobby"]]', "then it turns, to the last one said meanwhile");
+
+  // nor from under their hand, however long that is on it
+  clock += 5000;
+  for (let i = 0; i < 4; i++) {
+    t.act("p0", { a: "turn", g: "king", f: 0.1, v: 1 });
+    if (!i) t.act("p1", { a: "want", game: "truth" });
+    later(2000);
+  }
+  ok(front() === "dice", "a hand on the table keeps it");
+  later(4100);
+  ok(front() === "truth", "let go, and it turns");
+
+  // a wish that waits is gone with whoever takes it back, leaves, or once a game is on
+  clock += 5000;
+  t.act("p0", { a: "spin", scope: "lobby", index: ONLINE_GAMES.indexOf("king"), delta: 0, duration: 0.2 });
+  t.act("p1", { a: "want", game: "wheel" });
+  t.act("p1", { a: "want", game: null });
+  later(6000);
+  ok(front() === "king", "taken back before its turn came: nothing turns");
+  t.act("p0", { a: "spin", scope: "lobby", index: ONLINE_GAMES.indexOf("king"), delta: 0, duration: 0.2 });
+  t.act("p1", { a: "want", game: "wheel" });
+  t.act("p0", { a: "start", game: "king" });
+  ok(!turned(later(6000)).length && front() === "king" && t.eng.view("p0").playing === "king", "a game has begun: it plays");
+  t.act("p2", { a: "want", game: "dice" });
+  ok(front() === "king", "and nothing said during it turns anything");
+  t.act("p0", { a: "end" });
+  later(6000);
+
+  // on and off, on and off: the table isn't a toy
+  let spins = 0;
+  for (let i = 0; i < 20; i++) {
+    spins += turned(t.act("p3", { a: "want", game: i % 2 ? "truth" : "wheel" })).length;
+    spins += turned(later(150)).length;
+  }
+  ok(spins > 0 && spins <= 3, `twenty in three seconds turn it ${spins} times`);
+  ok(!turned(t.act("p0", { a: "want", game: "dice" })).length, "the host has a hand for that");
+});
+
 test("fireworks: anyone, for anyone, between games; everyone's finger goes round", () => {
   const t = setup(3);
   const fires = (o: Output) => o.events.filter((e) => e.k === "fire");
@@ -1803,12 +1870,12 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
     return t.view<V>(id).myWord!;
   };
 
-  // the blank never speaks first, round after round and game after game
+  // the blank never speaks first, round after round and game after game (one after another: in a quick game everyone writes at once)
   let firsts = 0;
   for (let game = 0; game < 12; game++) {
     const t = setup(8);
     t.act("p0", { a: "start", game: "undercover" });
-    t.g("p0", "config", { uc: 1, blank: true });
+    t.g("p0", "config", { uc: 1, blank: true, pace: "full" });
     t.g("p0", "deal");
     for (const id of t.ids) t.g(id, "ready");
     const v = t.view<V>("p0");

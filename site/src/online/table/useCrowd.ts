@@ -89,6 +89,10 @@ export function useCrowd(seats: SeatView[], host: string, stool: boolean) {
     } else if (e.k === "poke") {
       poke(e.pid);
       say(e.by, zh ? "拍一拍" : "Boop!");
+    } else if (e.k === "spin" && e.scope === "lobby" && e.by !== host) {
+      // (the table turns to it by itself: whose doing that is)
+      feel(e.by, "cheer", 1700);
+      say(e.by, zh ? "想玩这个" : "This one!", "nice");
     } else if (e.k === "join") {
       // (after they have landed)
       later(`j:${e.pid}`, 620, () => {
