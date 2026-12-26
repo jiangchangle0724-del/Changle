@@ -384,6 +384,11 @@ test("fireworks: anyone, for anyone, between games; everyone's finger goes round
   ok(t.act("p1", { a: "spark", x: 1, y: 0 }).events.length === 1, "the next phone's own count");
   clock += 1000;
   ok(!t.act("p2", { a: "spark", x: NaN, y: 0.4 }).events.length && !t.act("p2", { a: "spark", x: 0.2, y: "high" as never }).events.length, "only numbers");
+  const thrown = (w: unknown) => {
+    clock += 200;
+    return t.act("p2", { a: "spark", x: 0.2, y: 0.3, w: w as never }).events[0] as { w?: string };
+  };
+  ok(thrown("beer").w === "beer" && thrown("cake").w === "cake" && !("w" in thrown("rocket")) && !("w" in thrown("piano")), "what is thrown goes with it: only things there are, and a rocket goes without a word (older phones send nothing else)");
 
   t.act("p0", { a: "start", game: "wheel" });
   ok(!fires(t.act("p1", { a: "fire", say: "congrats", pid: "p2" })).length, "not over a game");

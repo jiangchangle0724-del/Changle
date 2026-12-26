@@ -9,6 +9,7 @@ import {
   FIRE_AGAIN_MS,
   FIRE_IN_MS,
   FIRE_SAYS,
+  THROWS,
   REACTIONS,
   type Action,
   type ErrorCode,
@@ -667,7 +668,7 @@ export class RoomEngine {
         const now = this.h.now();
         if (x === null || y === null || now - (this.lastSpark.get(pid) ?? 0) < 110) return;
         this.lastSpark.set(pid, now);
-        this.event({ k: "spark", pid, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
+        this.event({ k: "spark", pid, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, ...(a.w && a.w !== "rocket" && THROWS.includes(a.w) ? { w: a.w } : {}) });
         return;
       }
       case "turn": {

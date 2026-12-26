@@ -1,6 +1,9 @@
 /* 放烟花 (FireShow.tsx): one sky for everyone at the table, over the city the big screen looks out on. */
 .fire {
   --gone: 520ms;
+  /* how high the screen is (干杯's beer), and the light round the words: places.css */
+  --full: 100svh;
+  --glow: var(--gel-pink);
   /* the city's picture is 27:8, its water begins 73.5% down it, and that is where the sky's own water is (WATER) */
   --city: max(clamp(200px, 38svh, 420px), 33vw);
   position: fixed;
