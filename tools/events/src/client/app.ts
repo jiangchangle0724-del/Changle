@@ -12,6 +12,7 @@ import { findHtml, hourWords, saidHtml, stubHtml, triesHead } from "../view/shee
 import { ART, FROM, isNight, onTable, REST, TO } from "../view/sky";
 import { slugOf } from "../view/slug";
 import { atTheDoor, shutLast, signedIn, signInAt, signInFirst } from "../../../../site/src/lib/door";
+import { keepStill } from "../../../../site/src/lib/still";
 import { Deck, LONG } from "./deck";
 import { openRoll } from "./roll";
 import { Saved } from "./saved";
@@ -21,6 +22,8 @@ import { Stage } from "./stage";
 import { track, visit } from "./track";
 
 const landing = location.href;
+// (an iPhone draws whatever is pinned to the screen too high once a keyboard has gone: here the bar stays at its foot)
+keepStill();
 // The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
 // phone, the front page goes to sign in first. An event or a list somebody shared is straight in.
 if (/^\/go\/?$/.test(location.pathname)) void atTheDoor("go", location.pathname + location.search);

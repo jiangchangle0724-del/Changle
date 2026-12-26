@@ -2,6 +2,7 @@
 // /eat/r/1234/rate (after the meal).
 import { render } from "preact";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
+import { keepStill } from "../../../../site/src/lib/still";
 import { BASE } from "../base";
 import { opening } from "./draft";
 import { setLang, t } from "./i18n";
@@ -19,6 +20,9 @@ import { Table } from "./ui/Table";
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
+
+// (an iPhone draws whatever is pinned to the screen too high once a keyboard has gone: here the bar stays at its foot)
+keepStill();
 
 setLang(prefs.lang);
 const root = document.getElementById("app")!;
