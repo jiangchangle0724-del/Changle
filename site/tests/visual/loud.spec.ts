@@ -11,12 +11,13 @@ async function screen(browser: Browser, baseURL: string | undefined, { tv = fals
   await page.route('**/*', route => (new URL(route.request().url()).origin === baseURL ? route.fallback() : route.fulfill({ json: {} })));
   return page;
 }
-const inGame = async (page: Page, CODE: string, at: string, tv: boolean) => {
+/** `game`: 谁是卧底 where the bottle isn't needed: on a TV its glass is drawn by the graphics chip, which a test's machine hasn't got */
+const inGame = async (page: Page, CODE: string, at: string, tv: boolean, game: 'truth' | 'undercover' = 'undercover') => {
   const t = await table(page, CODE, { tv });
   await page.goto(at);
   await expect(page.locator('#shell')).toHaveCount(0);
-  t.does(ME, { a: 'start', game: 'truth' });
-  await expect(page.locator('.td-table, .tv-truth, [class*="td-"]').first()).toBeVisible({ timeout: 20_000 });
+  t.does(ME, { a: 'start', game });
+  await expect(page.locator(game === 'truth' ? '.td-table' : '.uc-stage').first()).toBeVisible({ timeout: 20_000 });
   return t;
 };
 
@@ -25,7 +26,7 @@ test('no TV: what is thrown comes up on every phone, and the sheet stays up to t
   const page = await screen(browser, baseURL);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  const { does, asked } = await inGame(page, 'CHBR', '/t/CHBR', false);
+  const { does, asked } = await inGame(page, 'CHBR', '/t/CHBR', false, 'truth');
   await page.locator('.react-loud').tap();
   await expect(page.locator('.ld-lines button')).toHaveCount(6);
   await page.locator('.ld-styles button').nth(2).tap();
@@ -84,11 +85,12 @@ test('…and the TV shows all of it: a line flies, a voice comes up from the edg
   const x = () => line.evaluate(el => el.getBoundingClientRect().left);
   // (the program that draws it may still be on its way in: it flies from the moment it is there)
   const from = await x();
-  await expect.poll(x).toBeLessThan(from - 30);
+  await expect.poll(x, { timeout: 15_000 }).toBeLessThan(from - 30);
   does('p2', { a: 'loud', v: 'case' });
   await expect(page.locator('.shout-word.is-voice')).toContainText('服务员');
   does('p3', { a: 'feel', f: 'love' });
   await expect(page.locator('.shout-word.is-feel')).toContainText('恋爱了');
+  await expect(page.locator('.uc-p[data-felt="love"]')).toHaveCount(1);
   await page.close();
 });
 
