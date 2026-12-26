@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { weekdayOf } from "../../src/engine/slots.ts";
+import { vancouverDay, vancouverHour } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { fits, offerOf, order, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
 
@@ -150,7 +151,8 @@ test("where no times are booked, the days are said, and the two of them settle o
 });
 
 test("a shop writes how many it makes a day, once; buyers see which days are full, and checkout has only the others", async ({ browser, request }) => {
-  const { slug, id } = await kitchen(request, { ...HOURLY, ahead: 4 });
+  // (four days to book: today and three more, or in a day's last hour, when nothing of today is left, the four after it)
+  const { slug, id } = await kitchen(request, { ...HOURLY, ahead: vancouverHour(Date.now()) === 23 ? 5 : 4 });
   const shop = await phone(browser, { session: SESSION.leader });
   await shop.goto(`/tuan/my/t/${id}/edit`);
   await shop.locator(".row-btn", { hasText: PORK }).click();
@@ -173,7 +175,7 @@ test("a shop writes how many it makes a day, once; buyers see which days are ful
 
   // tomorrow's are all ordered, and one of the day after's
   const { slots, items } = await offerOf(request, id);
-  const [, tomorrow, after] = slots!;
+  const [tomorrow, after] = slots!.filter(({ day }) => day > vancouverDay(Date.now()));
   const at = (day: typeof tomorrow) => day.slots.at(-1)!.at;
   await order(request, id, { name: "王小美", phone: "604 555 0101" }, [[PORK, 3000]], { slot: at(tomorrow) });
   await order(request, id, { name: "李阿姨", phone: "604 555 0102" }, [[PORK, 1000]], { slot: at(after) });

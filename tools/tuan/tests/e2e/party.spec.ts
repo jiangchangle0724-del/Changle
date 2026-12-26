@@ -205,6 +205,27 @@ test("somebody puts something in while its host is checking out: it's on the pag
   expect((await sheets(request, id)).orders.map((order) => order.lines.map(({ name, qty }) => `${name}${qty / 1000}`))).toEqual([[`${RICE}1`, `${PEARL}1`, `${EGGS}1`]]);
 });
 
+test("what somebody picked goes in and they're back at the table, on a phone that's slow to step back", async ({ browser, request }) => {
+  const { url } = await start(request);
+  const host = await phone(browser, { extraHTTPHeaders: NET });
+  const link = await begin(host, url, [RICE]);
+  const li = await phone(browser, { extraHTTPHeaders: NET });
+  // (as an iPhone does: a step back takes its time, and another asked for meanwhile is the same one)
+  await li.addInitScript(() => {
+    const step = history.go.bind(history);
+    let under = false;
+    history.go = (by?: number) => {
+      if (under) return;
+      under = true;
+      addEventListener("popstate", () => (under = false), { once: true });
+      setTimeout(() => step(by), 300);
+    };
+    history.back = () => history.go(-1);
+  });
+  await join(li, link, "小李", [MILLET]);
+  await expect(li.getByRole("heading", { level: 1, name: "和小王一起点" })).toBeVisible();
+});
+
 test("too late for it, more than there is, called off: each is said, and nobody loses what they picked", async ({ browser, request }) => {
   test.slow();
   const { id, url } = await start(request);
