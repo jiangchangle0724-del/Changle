@@ -78,9 +78,10 @@ export type Craft = {
  * `high`: how high the eye stands over a flower's side, in degrees. `begin`: it can be drawn and is in sight for the
  * first time. `step`: on by `dt` seconds, whether anything still moves; `place`: everything to where it is now. `failed`:
  * it cannot be drawn after all. `whole`: it is the whole screen while it is there (a dialog that slides in is not
- * always told when it has come into sight). Null where the browser says so at once.
+ * always told when it has come into sight). `behind`: how far behind them the wall is that their shadows fall on, in the
+ * canvas's own pixels, for a canvas as long as a list. Null where the browser says so at once.
  */
-export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, place, failed, still, whole = false }: { whole?: boolean; begin: () => void; step: (dt: number, now: number) => boolean; place: (now: number) => void; failed: () => void; /** everything to where it is going */ still: () => void }): Craft | null {
+export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, place, failed, still, whole = false, behind }: { whole?: boolean; behind?: number; begin: () => void; step: (dt: number, now: number) => boolean; place: (now: number) => void; failed: () => void; /** everything to where it is going */ still: () => void }): Craft | null {
   const garden = Garden.on(canvas, canvas.clientWidth > 460 ? 2048 : 1024);
   if (!garden) return null;
   const less = matchMedia("(prefers-reduced-motion: reduce)"), tilt = high * Math.PI / 180, size = { w: 1, h: 1, per: 1 };
@@ -105,7 +106,8 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     garden.coarse = 110 * per / 2 / SPAN;
     const side: V3 = [w * per * 0.75, 0, 0], up: V3 = [0, Math.sin(tilt) * h * per * 0.75, Math.cos(tilt) * h * per * 0.75];
     // (the light comes from before it, high on the left: the shadow falls a little to the right and down)
-    garden.wall = { at: there(w / 2, h / 2, -0.35), across: side, up, light: [-0.42, 0.5 * Math.sin(tilt) - Math.cos(tilt), 0.5 * Math.cos(tilt) + Math.sin(tilt)] };
+    garden.soft = behind === undefined ? 1 : behind * per / 0.35;
+    garden.wall = { at: there(w / 2, h / 2, -0.35 * garden.soft), across: side, up, light: [-0.42, 0.5 * Math.sin(tilt) - Math.cos(tilt), 0.5 * Math.cos(tilt) + Math.sin(tilt)] };
   };
   const draw = (): void => { if (live && begun) place(time), garden.draw(); };
   const tick = (now: number): void => {

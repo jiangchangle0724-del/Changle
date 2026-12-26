@@ -385,6 +385,8 @@ export class Garden {
   view: View = { high: 56, far: 6.4, at: [0, -0.05, 0.12], wide: 24 };
   /** How far from the middle of things shadows are worked out, and the wall or ground they fall on (a point, and two sides). */
   reach = 1.5;
+  /** How soft the shadows are, beside those of a flower a hand wide. */
+  soft = 1;
   /** Drawn smaller than this, a flower is drawn coarsely. */
   coarse = 0;
   middle: V3 = [0, 0, 0.1];
@@ -541,7 +543,7 @@ export class Garden {
       if (at.S) gl.uniformMatrix4fv(at.S, false, shade);
       if (at.E) gl.uniform3f(at.E, ...eye);
       if (at.Y) gl.uniform3f(at.Y, ...key);
-      if (at.T) gl.uniform1f(at.T, 1.5 / r);
+      if (at.T) gl.uniform1f(at.T, 1.5 / r * this.soft);
       if (at.D) gl.uniform1i(at.D, 0);
       if (at.O) gl.uniform1f(at.O, 0.55 * between(30, 52, view.high));
       return at;

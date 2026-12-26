@@ -11,6 +11,8 @@ export type GoalStage = { grow: (rows: readonly Sprout[]) => void; stop: (keep?:
 const OUTER = 13, WITHIN = 8, SEEDS = 12, REST = 5200;
 /** How wide a bud is and a flower in full bloom, in pixels; and the room left above it. */
 const BUD = 40, BLOOM = 76, ABOVE = 46;
+/** How far before the row a flower stands and how far behind it the shadows fall, in pixels too: however many rows there are. */
+const BEFORE = 22, BEHIND = 26;
 
 /** Puts them on the canvas; null where it cannot be drawn. */
 export function goalStage(canvas: HTMLCanvasElement, failed: () => void): GoalStage | null {
@@ -22,13 +24,13 @@ export function goalStage(canvas: HTMLCanvasElement, failed: () => void): GoalSt
     const { w, per } = it.size, sway = Math.max(0, Math.min(1, (until - now) / 2600)) * 0.05;
     slots.forEach(({ flower, share, up, row }, i) => {
       const e = Math.max(0, Math.min(1, share.now)), side = i % 2 ? 1 : -1, foot = row.foot, high = (foot - row.top - ABOVE) * mix(0.42, 1, e) * up.now;
-      const x = w / 2 + side * 3 * e, y = foot - high, near = 0.3;
+      const x = w / 2 + side * 3 * e, y = foot - high, near = BEFORE * per;
       [flower.place.x, flower.place.y, flower.place.z] = it.there(x, y, near);
       flower.place.size = it.sized(mix(BUD, BLOOM, e), near) * Math.max(0.001, Math.min(1, up.now * 1.3));
       flower.place.leanX = Math.cos(now / 1750 + i) * sway - 0.1;
       flower.place.leanY = Math.sin(now / 1300 + i) * sway;
       flower.stem = {
-        by: it.there(w / 2 - side * 7, foot - high * 0.5, -0.3), to: it.there(w / 2 + side * 2, foot, -0.22),
+        by: it.there(w / 2 - side * 7, foot - high * 0.5, -near), to: it.there(w / 2 + side * 2, foot, -near * 0.7),
         top: mix(0.9, 1.5, e) * per, foot: mix(1.2, 1.9, e) * per, leaf: mix(9, 15, e) * per * Math.min(1, up.now),
       };
     });
@@ -73,7 +75,7 @@ export function goalStage(canvas: HTMLCanvasElement, failed: () => void): GoalSt
     it.draw();
     it.wake();
   };
-  const made = craft(canvas, 62, { begin: () => { ready = true; grow(); }, step, place, failed, still });
+  const made = craft(canvas, 62, { begin: () => { ready = true; grow(); }, step, place, failed, still, behind: BEHIND });
   if (!made) return null;
   const it = made;
   it.soon();
