@@ -287,6 +287,8 @@ export type TruthView = {
   season?: Season;
   /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
   from?: From;
+  /** its place in its kind's list, for the phones that see it to remember they've met it (shared/truthMet.ts) */
+  card?: number;
   /** 结算: the countries this game's cards came from, by flag */
   been?: string[];
   /** the table's own cards still to come, and how many this phone wrote (never their words) */

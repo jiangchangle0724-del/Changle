@@ -301,11 +301,12 @@ def single(browser):
     pg.wait_for_timeout(400)
     kept_limits = json.loads(pg.evaluate("() => localStorage.getItem('changle.truth.limits.v1')") or "{}")
     ok(sorted(kept_limits.get("p1", [])) == ["mild", "touch"], f"the phone keeps them ({kept_limits})")
-    # 这局小结 in the tally that ‹ opens
+    # 这局小结 in the tally that ‹ opens (a title everybody shares is nobody's: truthScores.ts)
+    picked = pg.evaluate(COUNTS).values()
     pg.locator(".ui-game-header button").first.click()
     pg.wait_for_selector(".truth-recap")
     recap = pg.locator(".truth-recap").inner_text()
-    ok("瓶子最爱" in recap and "最老实" in recap, f"the tally has the game's titles: {recap[:80]!r}")
+    ok(("瓶子最爱" in recap) == (len(set(picked)) > 1) and "最老实" in recap, f"the tally has the game's titles ({list(picked)}): {recap[:80]!r}")
     shot(pg, "single-recap")
     pg.get_by_role("button", name="继续这局").click()
     pg.wait_for_timeout(500)
@@ -321,7 +322,7 @@ def single(browser):
     ok(pg.locator(".td-cardbox").count() == 1 and card_text(pg) == text, "after a reload, the card is still on the table")
     kept = pg.evaluate("() => Object.entries(localStorage).filter(([k]) => k.includes('truth')).map(([k, v]) => k + '=' + v.slice(0, 80))")
     ok(any("changle.truth.own.v1" in k for k in kept), "the table's own cards are kept on the phone")
-    ok(any("changle.truth.seen.v1" in k for k in kept), "and which cards this phone has dealt")
+    ok(any("changle.truth.met.v2" in k for k in kept), "and which cards this phone has met")
     dock(pg).last.click()
     ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000), "and the game goes on")
     ok(not pg._errs, f"no page errors {pg._errs[:3]}")
@@ -1477,11 +1478,11 @@ LONGEST = """async (lang) => {
   }
   return best;
 }"""
-FROM = """() => {
+FROM = r"""() => {
   const face = document.querySelector('.td-face'), block = face?.querySelector('.td-from'), line = face?.querySelector('.td-from-line'), at = block ?? line;
   if (!at) return null;
   const flag = at.querySelector('img');
-  return { folded: !!line, place: at.querySelector('b').textContent, why: block?.querySelector('.td-from-why').textContent ?? null, flag: flag.complete && flag.naturalWidth > 0, stripes: !!face.querySelector('.td-airmail'),
+  return { folded: !!line, place: at.querySelector('b').textContent, why: block?.querySelector('.td-from-why').textContent ?? null, flag: flag.complete && flag.naturalWidth > 0, code: flag.src.match(/([\w-]+)\.svg/)?.[1], stripes: !!face.querySelector('.td-airmail'),
            size: parseFloat(getComputedStyle(face.querySelector('.prompt-text')).fontSize), small: block ? parseFloat(getComputedStyle(block.querySelector('.td-from-why')).fontSize) : 99 };
 }"""
 
@@ -1508,7 +1509,7 @@ def world(browser):
             ok(bool(f) == bool(pg.locator(".td-airmail").count()), f"{lang}: stripes round a card from elsewhere, and no other")
             got.append((kind, bool(f)))
             if f:
-                flown.add(f["place"])
+                flown.add(f["code"])
                 ok(f["flag"] and f["place"] and f["why"] and not f["folded"], f"{lang} {kind}: {f['place']}, its flag and what people do there ({f['why'][:24]})")
             fits(pg, f"{lang}, card {i + 1}")
             if i == 0:
@@ -1532,7 +1533,8 @@ def world(browser):
                 break
             pg.mouse.click(195, 420)
             pg.wait_for_timeout(500)
-        ok(str(len(flown)) in pg.locator(".td-been").inner_text() and pg.locator(".td-been img").count() == len(flown), f"{lang}: the scoreboard says {len(flown)} ({pg.locator('.td-been').inner_text()!r})")
+        lands = {code.split("-")[0] for code in flown}  # (Scotland's flag is its own, its country is the UK)
+        ok(str(len(lands)) in pg.locator(".td-been").inner_text() and pg.locator(".td-been img").count() == len(flown), f"{lang}: the scoreboard says {len(lands)} ({pg.locator('.td-been').inner_text()!r}, {sorted(flown)})")
         shot(pg, f"world-{lang}-board")
         ok(not pg._errs, f"{lang}: no page errors {pg._errs[:3]}")
         ctx.close()
@@ -1606,6 +1608,9 @@ def world(browser):
         if seen:
             break
     ok(seen, "one came up within five")
+    # every phone remembers what it has met, for the next evening (shared/truthMet.ts); a whisper only whoever read it
+    met = lambda x: x.evaluate("() => JSON.parse(localStorage.getItem('changle.truth.met.v2') ?? '{}')")
+    ok(bool(met(host).get("truth")) and all(met(x).get("truth") == met(host)["truth"] for x in everyone), f"every phone remembers the cards that were shown ({met(host)})")
     seen = False
     for _ in range(6):
         up = turn("secret")
@@ -1615,6 +1620,7 @@ def world(browser):
             ok(not any(x.locator(".td-from, .td-from-line, .td-airmail").count() for x in rest) and not up.locator(".td-airmail").count() and not any((T.view(x) or {}).get("from") for x in everyone if x is not up), "a whisper from elsewhere: nobody else hears where from")
             held = hold_to_read(up, "world-whisper")
             ok(len(held) > 4, f"held, it reads ({held[:16]})")
+            ok(bool(met(up).get("secret")) and len({met(x).get("secret") for x in everyone}) > 1, "and only that phone remembers it")
             break
         dock(up).first.click()  # (the penalty: on to the next)
         T.until(lambda: T.view(host)["phase"] == "spin", 9000)

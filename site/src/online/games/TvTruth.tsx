@@ -9,7 +9,7 @@ import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
 import { meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
-import { SAY_NO, saysNo } from "../../data/truthDare";
+import { sayNo, saysNo } from "../../data/truthDare";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -234,7 +234,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
               {feast && <FeastPill season={feast} lang={lang} />}
             </>
           }
-          note={kind === "dare" && saysNo(words.zh) ? tr(SAY_NO) : undefined}
+          note={kind === "dare" && saysNo(words.zh) ? tr(sayNo(words.zh)) : undefined}
           foot={other(words) !== tr(words) ? <p className="tvtd-also" lang={zh ? "en" : "zh"}>{other(words)}</p> : undefined}
         />
       </div>
