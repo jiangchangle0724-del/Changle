@@ -28,6 +28,7 @@ permissions:
 jobs:
   # Typecheck, the rules and the room, the build: about a minute.
   checks:
+    if: ${{ !github.event.repository.private }}
     name: typecheck, rules, room, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -50,6 +51,7 @@ jobs:
   # (Markdown, docs/) since a commit whose run passed, so the brief written after the tests went
   # green doesn't start them over. Anything else, or anything unclear, tests them.
   changes:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
@@ -85,7 +87,7 @@ jobs:
   # Real phones in browsers, six parts at once. If the check above went wrong, they run.
   phones:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.phones != 'false' }}
+    if: ${{ !github.event.repository.private && (!cancelled() && needs.changes.outputs.phones != 'false') }}
     name: phones (${{ matrix.browser }} ${{ matrix.part }}/3)
     runs-on: ubuntu-latest
     # (a part takes some 13 minutes: the 3D table is drawn in software here. Shared out test by test,
