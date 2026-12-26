@@ -8,6 +8,7 @@
 //   /tuan/s/<shop>/<x7k2-pool-3> 桌码 (T91): a table's own page, by the code on it
 //   /tuan/s/<shop>/custom        定制 (T83): asking for something to be made there; /tuan/c/<code>, that request
 //   /tuan/g/<gift>               送礼物 (T158): a gift by its link, to unwrap and take, or to see how it stands
+//   /tuan/p/<token>              一起点 (T169): an order several people fill, by its link; …/pick, picking one's own; …/pay, its host's checkout; /tuan/p/new/<group buy>, starting one
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home and 商家, the tabs along the bottom)
 // The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店 (/tuan/sell, ui/Sell.tsx) and the halls' page
 // (/tuan/hall, ui/Hall.tsx) come with their own words, and films.
@@ -28,7 +29,7 @@ import { hasPages } from "./has";
 import { track } from "./track";
 import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
-import { bookPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
+import { bookPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyParty, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, partyPages, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
@@ -139,6 +140,10 @@ async function warm(url: URL) {
     case "ask": return Promise.all([customPages(), getCustomOffer.warm(id)]);
     case "table": return tablePages();
     case "present": return presentPages().then(({ getPresent }) => getPresent.warm(id));
+    case "start": return Promise.all([partyPages(), getOffer.warm(item)]);
+    case "party":
+    case "pick":
+    case "pay": return partyPages().then(({ getParty }) => getParty.warm(id)).then(({ offer }) => (route(url.pathname) === "party" ? undefined : getOffer.warm(offer.id)));
     case "privacy": return privacyPages();
     case "custom": {
       const code = tidyOrderCode(id);
@@ -193,6 +198,13 @@ function drawable(url: URL) {
     case "ask": return !!customPages.ready() && !!getCustomOffer.kept(id);
     case "table": return false;
     case "present": return !!presentPages.ready()?.getPresent.kept(id);
+    case "start": return !!partyPages.ready() && !!getOffer.kept(item);
+    case "party": return !!partyPages.ready()?.getParty.kept(id);
+    case "pick":
+    case "pay": {
+      const page = partyPages.ready()?.getParty.kept(id);
+      return !!page && !!getOffer.kept(page.offer.id);
+    }
     case "privacy": return !!privacyPages.ready();
     case "custom": {
       const code = tidyOrderCode(id);
@@ -240,6 +252,10 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     case "ask": return <LazyCustom render={({ CustomView }) => <CustomView slug={id} query={query} />} />;
     case "table": return <LazyTable render={({ TableView }) => <TableView slug={id} spot={item} />} />;
     case "present": return <LazyPresent render={({ PresentView }) => <PresentView token={id} />} />;
+    case "start": return <LazyParty render={({ StartView }) => <StartView offerId={item} />} />;
+    case "party": return <LazyParty render={({ PartyView }) => <PartyView token={id} fresh={query.has("new")} />} />;
+    case "pick": return <LazyParty render={({ PickView }) => <PickView token={id} />} />;
+    case "pay": return <LazyParty render={({ PayView }) => <PayView token={id} />} />;
     case "custom": return <LazyCustom render={({ CustomTicket }) => <CustomTicket code={tidyOrderCode(id)} fresh={query.get("new") === "1"} lost={Number(query.get("lost")) || 0} asked={query.get("review") === "1"} />} />;
     default: return <NotFound />;
   }

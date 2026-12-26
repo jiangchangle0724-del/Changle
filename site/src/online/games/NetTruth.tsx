@@ -23,7 +23,7 @@ import { TruthRecap } from "../../games/TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
 import { More } from "../../games/Setup";
 import { TruthRules } from "../../games/TruthRules";
-import { HeatChoice, heatName, TruthSetup } from "../../games/TruthSetup";
+import { HeatBar, heatNote, TruthSetup, useGrownUps, useTurned } from "../../games/TruthSetup";
 import { useShot, type Kept } from "../../games/TruthShot";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "../../games/TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
@@ -165,6 +165,12 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     setSeen(false);
     setAsked(false);
   }, [cardKey, v.phase]);
+
+  const { pick: pickHeat, gate } = useGrownUps((h) => {
+    g("heat", { heat: h });
+    if (sound) truthSfx.beat(h);
+  });
+  const newHeat = useTurned(v.heat);
 
   /* ---------- the table ---------- */
   const stage = useRef<HTMLDivElement>(null);
@@ -584,6 +590,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     <NetFrame title={UI.gameTruth} rules={<TruthRules lang={lang} net />} onLeave={onLeave}>
       <TruthRoom heat={v.heat} mood={roomMood} flash={pop} />
       <div ref={whole} onClickCapture={guard} className="td is-net" data-phase={v.phase} data-up={showing ? "" : undefined} data-heat={v.heat}>
+        <HeatBar heat={v.heat} away={v.phase !== "spin" || table.spinning} onPick={isHost ? pickHeat : undefined} />
         <div ref={stage} className="td-stage" inert={showing || undefined}>
           <TruthTable
             seats={ring}
@@ -611,6 +618,8 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         <div className="td-hint" aria-live="polite">
           {v.phase !== "spin" || table.spinning ? null : arranging ? (
             zh ? "瓶子就真的指着那个人，每部手机上都是" : "Then the bottle points at the real person, on every phone"
+          ) : newHeat ? (
+            heatNote(v.heat, zh)
           ) : nudged ? (
             zh ? "再用力一点" : "A little harder"
           ) : askSeats ? (
@@ -631,13 +640,8 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         ) : (
           <TruthSetup
             away={v.phase !== "spin" || table.spinning}
-            says={[heatName(v.heat, zh), amongThem(feast, lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
+            says={[zh ? `${seats.length} 个人` : `${seats.length} people`, amongThem(feast, lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
           >
-            {isHost ? (
-              <HeatChoice heat={v.heat} onPick={(h) => g("heat", { heat: h })} />
-            ) : (
-              <p className="set-note">{zh ? `尺度现在是「${heatName(v.heat, zh)}」，由桌主定` : `The level is ${heatName(v.heat, zh)}. The host chooses it`}</p>
-            )}
             <div className="set-list">
               {v.slips && <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={zh ? "没人知道是谁写的，加的先抽到" : "Nobody knows who wrote them. They come up first"} count={waiting} onOpen={() => setOwnOpen(true)} />}
               {v.limits && <More icon={<ShieldCheck aria-hidden="true" />} label={zh ? "我的底线" : "My limits"} note={zh ? "不想碰的，轮到你就跳过" : "You never get the cards you turn off"} count={mine.length} onOpen={() => setLimitsOpen(true)} />}
@@ -711,6 +715,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         </div>
       </div>
 
+      {gate}
       <TruthOwn
         open={ownOpen}
         onClose={() => setOwnOpen(false)}

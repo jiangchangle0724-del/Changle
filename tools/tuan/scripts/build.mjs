@@ -127,6 +127,7 @@ const PAGES = [
   { name: "custom", from: "Custom", rare: true },
   { name: "table", from: "TableTop", rare: true },
   { name: "present", from: "Present", rare: true },
+  { name: "party", from: "Party", rare: true },
   { name: "sell", from: "Sell", rare: true },
   { name: "hall", from: "Hall", rare: true },
 ];

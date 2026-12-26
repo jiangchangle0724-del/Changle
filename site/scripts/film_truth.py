@@ -81,18 +81,15 @@ def film(browser, base, night, out):
           const { FESTIVE } = await import('/src/data/truthFestive.ts');
           for (const [k, says] of [['truth', truth], ['dare', dare]]) { const keep = FESTIVE[k].filter((c) => c.zh.startsWith(says)); FESTIVE[k].splice(0, FESTIVE[k].length, ...keep); }
           const css = document.createElement('style');
-          css.textContent = '.ui-game-header, .td-hint, .td-setup { visibility: hidden !important }';
+          css.textContent = '.ui-game-header, .td-hint, .td-setup, .td-heat { visibility: hidden !important }';
           document.head.append(css);
           %s
         }""" % INTO, [n["truth"], n["dare"]])
         pg.wait_for_selector('.td-glass[data-by="gl"]', timeout=60_000)
         # the heat is set before the camera rolls (for a moment after a change the game takes no tap)
         pg.clock.run_for(1500)
-        pg.evaluate("document.querySelector('.td-setup').click()")
         pg.wait_for_selector(".td-heat button", state="attached")
         pg.evaluate("i => document.querySelectorAll('.td-heat button')[i].click()", 0 if mild else 1)
-        pg.clock.run_for(600)
-        pg.evaluate("document.querySelector('.game-setup-done button').click()")
         pg.clock.run_for(900)
 
     f.open(f"{base}/?now={n['now']}", '.td-glass[data-by="gl"]', before)

@@ -1,12 +1,17 @@
 import { useEffect } from "react";
+import { AV_COLORS, seatColor } from "../../account/Avatar";
 import { sliceLabel } from "../../data/wheel";
+import { hitsOf } from "../../data/wheelNight";
+import { Crew, nth, type Mate } from "../../games/wheel/Crew";
 import { colorsFor } from "../../games/wheel/looks";
 import { WheelStage } from "../../games/wheel/Stage";
 import type { WheelSliceView, WheelView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, TvLineup, TvShow, useLang, useSeats, type PersonState } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
+import { Sitter } from "../table/Sitter";
 import { useNetWheel } from "../useNetWheel";
+import { useHit } from "./wheelHit";
 import "../../games/wheel.css";
 import "../../styles/tv-wheel.css";
 
@@ -18,11 +23,11 @@ import "../../styles/tv-wheel.css";
  * whoever isn't stands beside it.
  */
 export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
-  const { tx, tr, other } = useLang();
-  const { seat, name } = useSeats();
+  const { tx, tr, other, lang } = useLang();
+  const { seat, name, players } = useSeats();
   const custom = usePenaltyText().isCustom;
   const label = (s: WheelSliceView) => sliceLabel(s, custom);
-  const w = useNetWheel({ v, label: (s) => tr(label(s)), dry: custom, hand: false, sound, vol: 1 });
+  const w = useNetWheel({ v, label: (s) => tr(label(s)), lang, dry: custom, hand: false, sound, vol: 1 });
 
   const landed = !w.moving && w.landed !== null;
   const result = v.result !== null ? v.slices[v.result] : null;
@@ -40,6 +45,12 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   const write = v.phase === "write" ? (v.write ?? null) : null;
   const missing = write ? Object.keys(write.in).filter((id) => write.in[id] < write.each) : [];
   const waiting = missing.map(seat).filter((x) => !!x);
+
+  // 被抽中几次: everybody's while the wheel waits, and this one's as it lands
+  const mates: Mate[] = players.map((s) => ({ id: s.id, name: s.name, n: hitsOf(v.had?.[s.id]), color: AV_COLORS[seatColor(s)], face: (mood) => <Sitter seat={s} mood={s.on ? mood : "sleep"} later /> }));
+  const hit = useHit(v, w, players);
+  const counted = mates.some((p) => p.n > 0);
+  const times = hit && hit.who.length === 1 ? nth(hit.n(hit.who[0]), lang) : null;
 
   const line = () => {
     if (!shown) return "";
@@ -84,12 +95,23 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
             who && <TvLineup people={[{ seat: who, state }]} big={240} className="tvw-who" />
           )}
           <p className="tvw-line">{line()}</p>
+          {times && (
+            <p className="tvw-times" key={hit!.who[0]}>
+              {hit!.who[0] !== doer && <span>{name(hit!.who[0])}</span>}
+              <span>
+                {times.before} <b className="tabular">{times.n}</b> {times.after}
+              </span>
+            </p>
+          )}
         </div>
       ) : (
         <div className={`tvw-side ${w.close ? "is-away" : ""}`} key={`spin-${v.turn}-${v.again}`}>
-          <h1 className="tvw-head">{v.again ? <Bi t={{ zh: "再转一次", en: "Spin again" }} /> : <Bi t={{ zh: "转转盘", en: "Spin the wheel" }} />}</h1>
-          {who && <TvLineup people={[{ seat: who, state }]} big={240} className="tvw-who" />}
+          {/* (once somebody has been picked, their numbers take the title's place) */}
+          {(v.again || !counted) && <h1 className="tvw-head">{v.again ? <Bi t={{ zh: "再转一次", en: "Spin again" }} /> : <Bi t={{ zh: "转转盘", en: "Spin the wheel" }} />}</h1>}
+          {who && <TvLineup people={[{ seat: who, state }]} big={players.length > 8 ? (counted && !v.again ? 180 : 150) : 230} className="tvw-who" />}
           <p className="tvw-line">{tx(`${name(v.turn)} 在手机上转`, `${name(v.turn)} spins it on their phone`)}</p>
+          {counted && players.length < 13 && <p className="tvw-crew">{tx("被抽中几次", "Picked so far")}</p>}
+          <Crew people={mates} turn={v.turn} hold={w.close} lang={lang} />
         </div>
       )}
     </TvShow>

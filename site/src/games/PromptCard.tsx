@@ -1,20 +1,21 @@
 import { motion, type MotionStyle } from "motion/react";
 import { Fragment, type CSSProperties, type ReactNode, type Ref } from "react";
-import { CATS, FAMILY, isFamily, type Cat, type Mode, type Way } from "../data/prompts";
+import { CATS, FAMILY, HOT, isFamily, type Cat, type Mode, type Way } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
 import { Tick } from "../lib/tick";
 import type { PromptsTally } from "../shared/protocol";
 import { awardsOf, fillWho, WHO, type Twist } from "../shared/prompts";
-import { usePenaltyText, useStore } from "../store";
+import { useStore } from "../store";
 import { PromptSay } from "./PromptSay";
+import { TwistTag } from "./PromptTwist";
 import "./PromptCard.css";
 
 /*
  * 我从来没有's table, the same on one phone (PromptDecks.tsx), on every phone online
  * (online/games/NetPrompts.tsx) and on the big screen (TvPrompts.tsx): the cards, the 分类 to pick
  * and the titles at the end. Every 分类 is a color and a toy of its own, so the
- * whole room knows what's coming before anyone has read a word; 辣 is the black one.
+ * whole room knows what's coming before anyone has read a word; 辣 is the black one, 特辣 the deep red one.
  */
 
 /** The line a card reads on from. (谁干的's are things somebody has done: the same words as 我从来没有's, owned up to.) */
@@ -116,6 +117,7 @@ export type Look = Cat | "own" | "ai" | "cover" | "titles" | "show" | "who";
 /** The toy standing on each (public/art/v1, docs/ART.md). */
 export const TOY: Record<Look, string> = {
   spicy: "fire",
+  extreme: "imp",
   life: "cozy",
   awk: "fail",
   love: "heart",
@@ -139,7 +141,7 @@ export const TOY: Record<Look, string> = {
 const wide = (text: string) => [...text].reduce((n, c) => n + (/[⺀-￯“”…—]/.test(c) ? 1 : 0.55), 0);
 /** And a name, letter by letter: it stays whole, and it can be all capitals, or an emoji. */
 const nameWide = (name: string) =>
-  [...name].reduce((n, c) => n + (c > "\uffff" ? 1.25 : /[⺀-￯MW@]/.test(c) ? 1 : /[mw]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.7 : /[fijltI' .]/.test(c) ? 0.4 : 0.58), 0);
+  [...name].reduce((n, c) => n + (c > "\uffff" ? 1.25 : /[⺀-￯MW@…]/.test(c) ? 1 : /[mw]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.7 : /[fijltI' .]/.test(c) ? 0.4 : 0.58), 0);
 /** Their name on the card. A very long one is cut, or the words have no room (it's whole in the other language's line). */
 export function onCard(name: string) {
   if (nameWide(name) <= 9) return name;
@@ -334,26 +336,6 @@ export function TitlesCard({ lang, head, people, tally, toyStyle }: { lang: Lang
   );
 }
 
-/** 加料卡: the flag over the card's edge, its name and what it changes. */
-export function TwistTag({ mode, twist, lang }: { mode: Mode; twist: Twist; lang: Lang }) {
-  const pen = usePenaltyText();
-  const zh = lang === "zh";
-  const never = mode === "never";
-  const says: Record<Twist, [string, string]> = {
-    double: [zh ? "双倍" : "Double", pen.line({ zh: "喝两口", en: "two sips" }, { zh: "罚两次", en: "twice the penalty" })],
-    flip: [
-      zh ? "反转" : "Flipped",
-      never ? pen.line({ zh: "没做过的喝", en: "whoever hasn't drinks" }, { zh: "没做过的受罚", en: "whoever hasn't pays" }) : zh ? "指最不可能的" : "point at the least likely",
-    ],
-    pair: [zh ? "连坐" : "Take one with you", pen.line({ zh: "再拉一个人陪喝", en: "pick someone to drink too" }, { zh: "再拉一个人陪罚", en: "pick someone to pay too" })],
-  };
-  return (
-    <p className="pd-twist">
-      <em>{says[twist][0]}</em> {says[twist][1]}
-    </p>
-  );
-}
-
 /** The ink stamp on a card that's been paid for. (A Chinese ！ is half empty: that half goes, or the word sits off center.) */
 export function Stamp({ still, children }: { still: boolean; children: string }) {
   const bang = children.endsWith("！");
@@ -382,7 +364,7 @@ export function PromptDeck({ ref, children }: { ref?: Ref<HTMLDivElement>; child
 }
 
 /**
- * 分类: a little toy each, in the color of its cards, 辣 first. The last one on can't go off. A phone
+ * 分类: a little toy each, in the color of its cards, 辣 and 特辣 first. The last one on can't go off. A phone
  * that can't change them (online, everyone but the host) sees which are on. `onWrite`: the last
  * tile, the table's own cards (`own`: how many so far). A family table picks among its own.
  */
@@ -421,6 +403,18 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
       )}
     </div>
   );
+}
+
+/** How hot a table plays, for the line that says how it plays; nothing when it doesn't. */
+export const hotSays = (packs: readonly Cat[], lang: Lang) =>
+  packs.includes("extreme") ? (lang === "zh" ? "带特辣" : "Extreme included") : packs.includes("spicy") && (lang === "zh" ? "带辣" : "Spicy included");
+
+/** Under the tiles once a hot 分类 is on: whom it's for; and for 特辣, that nobody has to own up to anything. */
+export function HotNote({ packs }: { packs: readonly Cat[] }) {
+  const zh = useStore().lang === "zh";
+  if (packs.includes("extreme"))
+    return <p className="set-note">{zh ? "特辣只给大人玩，床上的事直接说。认不认随自己，谁也别逼谁" : "Extreme is for adults only and doesn't hold back. Own up or don't: nobody pushes anybody"}</p>;
+  return HOT.some((c) => packs.includes(c)) && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>;
 }
 
 /** The chosen 分类 with `c` turned on or off, in the order they're shown in. */
