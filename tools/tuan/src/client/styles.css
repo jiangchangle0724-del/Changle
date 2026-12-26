@@ -6243,6 +6243,9 @@ button.choice .choice-what {
 .page-tabs {
   padding-bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-8));
 }
+.page-tabs .toast-wrap {
+  bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-6));
+}
 .tabbar {
   position: fixed;
   left: 50%;
@@ -7561,6 +7564,10 @@ button.choice .choice-what {
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - var(--space-3) * 2) / 2.3);
+}
+/* 最近看过 (T172), on 我的: smaller, three in sight */
+.goods-seen {
+  grid-auto-columns: 7.5rem;
 }
 .stores-row {
   flex-direction: row;
@@ -18792,6 +18799,9 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-room.page-tabs {
     padding-bottom: var(--space-12);
+  }
+  .page-room.page-tabs .toast-wrap {
+    bottom: var(--space-8);
   }
   .page-room > .tabbar,
   .page-room > .mini {

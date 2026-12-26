@@ -12,7 +12,7 @@ import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
-import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
+import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl, seeGood } from "../api";
 import { came } from "../came";
 import { keptToo } from "./push";
 import { amountOf, leftText, packPrice, said, soldWords, t, whenText } from "../i18n";
@@ -107,10 +107,13 @@ export function GoodPage(props: GoodPageProps) {
   }
   const [seen, setSeen] = useState(0);
   const name = fullName(item);
-  // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
+  const here = { offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit };
   useEffect(() => {
     track({ kind: "view", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
+    // (最近看过, T172: on this phone alone)
+    seeGood(here, page.items.filter((one) => one.name === item.name && one.section === item.section).map((one) => one.id));
   }, [item.id]);
+  // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
   const [saved, setSaved] = useState(keptGoods);
   const kept = saved.find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
   const cheaper = kept && item.price < kept.price ? kept.price - item.price : 0;
@@ -227,7 +230,7 @@ export function GoodPage(props: GoodPageProps) {
               kept={kept !== null}
               label={t("keepGood", { name })}
               onKeep={(keep) => {
-                setSaved(keepGood({ offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit }, keep));
+                setSaved(keepGood(here, keep));
                 // (收藏提醒 on: this one joins it, or leaves)
                 void keptToo({ offerId: page.offer.id, itemId: item.id }, keep);
               }}

@@ -1265,7 +1265,8 @@ export interface LookedGood {
   unit: Unit;
   /** can be had now: its group buy (or shop) takes orders and some of it is left */
   left: boolean;
-  shop: { slug: string; name: string };
+  /** (`demo`: an example shop, and its goods say so) */
+  shop: { slug: string; name: string; demo?: true };
 }
 
 /** A code a buyer typed at checkout, as the group buy has it (POST /offers/<id>/code): what it takes off, from how much goods. */

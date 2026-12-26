@@ -178,16 +178,26 @@ export interface KeptGood {
   back?: number;
 }
 const GOODS_KEPT_MAX = 60;
-export const keptGoods = (): KeptGood[] =>
-  readJson<unknown[]>("tuan.goods", [])
+const goodsIn = (name: string, most: number): KeptGood[] =>
+  readJson<unknown[]>(name, [])
     .filter((one): one is KeptGood => !!one && typeof one === "object" && typeof (one as KeptGood).offerId === "string" && typeof (one as KeptGood).itemId === "string" && typeof (one as KeptGood).price === "number" && typeof (one as KeptGood).name === "string")
-    .slice(0, GOODS_KEPT_MAX);
+    .slice(0, most);
+export const keptGoods = (): KeptGood[] => goodsIn("tuan.goods", GOODS_KEPT_MAX);
 /** Keep a good on this phone, newest first, or let it go. */
 export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] {
   const others = keptGoods().filter((one) => !(one.offerId === good.offerId && one.itemId === good.itemId));
   const kept = [...(keep ? [{ ...good, at: Date.now() }] : []), ...others].slice(0, GOODS_KEPT_MAX);
   write("tuan.goods", JSON.stringify(kept));
   return kept;
+}
+/** 最近看过 (T172): the goods whose own pages this phone opened, the latest first, for a month. They're kept here alone (我的 shows them, and clears them). */
+const SEEN_MAX = 30;
+const SEEN_MS = 30 * 86_400_000;
+export const seenGoods = (now = Date.now()): KeptGood[] => goodsIn("tuan.seen", SEEN_MAX).filter((one) => now - one.at < SEEN_MS);
+export const setSeen = (goods: KeptGood[]): void => write("tuan.seen", JSON.stringify(goods));
+/** One looked at just now. A good with options (`same`: their ids) is there once, by the one looked at last. */
+export function seeGood(good: Omit<KeptGood, "at">, same: string[], now = Date.now()): void {
+  setSeen([{ ...good, at: now }, ...seenGoods(now).filter((one) => one.offerId !== good.offerId || !same.includes(one.itemId))].slice(0, SEEN_MAX));
 }
 /** 到货告诉我 (T126): the goods this phone waits for, each with what it was given to take it back with. */
 const waits = (): Record<string, string> => {
