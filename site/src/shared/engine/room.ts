@@ -1155,8 +1155,9 @@ export class RoomEngine {
       light: () => {
         this.lightAct = true;
       },
-      quiet: () => {
+      quiet: (keep) => {
         this.quietAct = true;
+        if (keep) this.out.persist = true;
       },
     };
   }

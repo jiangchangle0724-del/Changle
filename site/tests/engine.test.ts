@@ -1181,7 +1181,8 @@ test("truth: cards nobody at the table has met, on any evening, are dealt first"
   // the first phone knows all but six, the second three of those too: three are new to everybody
   const [fresh, half] = [every.slice(10, 13), every.slice(20, 23)];
   const known = every.filter((i) => !fresh.includes(i) && !half.includes(i));
-  t.g("p0", "met", { list: { truth: packMet(known), dare: "", secret: "" } });
+  const told = t.g("p0", "met", { list: { truth: packMet(known), dare: "", secret: "" } });
+  ok(told.persist && !told.changed && !told.light, "kept through the room's sleep, and nobody else's phone hears of it");
   t.g("p1", "met", { list: { truth: packMet([...known, ...half]) } });
   for (const list of [null, "x", { truth: "!!" }, { truth: 5 }, { truth: "A".repeat(4000) }]) t.g("p2", "met", { list });
   let up = 0;

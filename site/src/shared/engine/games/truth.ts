@@ -309,7 +309,7 @@ export const truth: GameDef<S> = {
         const list = g.list && typeof g.list === "object" ? (g.list as Record<string, unknown>) : {};
         s.met[pid] = Object.fromEntries(KINDS.map((k) => [k, packMet(unpackMet(list[k]))])) as Met;
         for (const [key, pile] of Object.entries(s.decks)) s.decks[key] = forThem(s.met, key.slice(0, -1) as Kind, pile, api);
-        api.quiet();
+        api.quiet(true);
         return;
       }
       case "end": {
