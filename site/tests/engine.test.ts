@@ -887,6 +887,10 @@ test("truth: each heat deals only its own cards", () => {
   t.g("p0", "heat", { heat: 3 });
   ok(heats(decks().truth3, TRUTHS) === "3" && heats(decks().dare3, DARES) === "3", "特辣: only extreme cards");
   ok(decks().truth3.length === count(TRUTHS, 3) && decks().dare3.length === count(DARES, 3), "特辣: every extreme card");
+  const pile = decks().truth3;
+  t.g("p0", "heat", { heat: 2 });
+  t.g("p0", "heat", { heat: 3 });
+  ok(decks().truth3 === pile, "back to a level: its pile goes on where it was");
   t.g("p0", "heat", { heat: 7 });
   ok((t.eng.d.game!.s as { heat: number }).heat === 1, "a heat that isn't one is mild");
   for (const [name, list, least, hottest] of [["truths", TRUTHS, 45, 30], ["dares", DARES, 45, 30], ["whispers", SECRETS, 30, 15]] as const) {
@@ -895,21 +899,48 @@ test("truth: each heat deals only its own cards", () => {
   }
   // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
   for (const p of [...DARES, ...FESTIVE.dare].filter((d) => d.heat === 3)) {
-    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) {
+    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|亲热|飞吻|吻戏|想亲 TA|最想亲的人/g, ""))) {
       ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
-      ok(/左边|对面|旁边|在座|大家悄悄/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
-      ok(saysNo(p.zh) || /不愿意|摇头|不想就|大家悄悄/.test(p.zh), `and what happens if they'd rather not (${p.zh})`);
+      ok(/左边|右边|左右|对面|旁边|在座|大家(?:悄悄|投票|.*说的人)|愿意被亲|鞋的主人|碰到谁|最上面的两颗扣子/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
+      ok(saysNo(p.zh) || /不愿意|摇头|不想就|TA 不要|大家悄悄|愿意被亲/.test(p.zh), `and what happens if they'd rather not (${p.zh})`);
     }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
   ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat()].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
   // a willing partner can always back out without paying for it: only the one who drew the card is penalized
-  ok(![...DARES, ...FESTIVE.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
+  ok(![...DARES, ...FESTIVE.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚|TA 认罚|都认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
   const whispers = [...SECRETS, ...FESTIVE.secret];
   ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
   ok(!whispers.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
   ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ({ seed, clock } = was);
+});
+
+test("truth: a table that was going when cards went up gets them too", () => {
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  t.g("p0", "heat", { heat: 3 });
+  type S = { decks: Record<string, number[]>; sizes?: Record<string, number> };
+  const s = () => t.eng.d.game!.s as S;
+  const all = s().decks.dare3;
+  // as it was before the last hundred: half of the old ones dealt already
+  const old = all.filter((i) => i < DARES.length - 100);
+  const left = old.slice(0, old.length >> 1);
+  const put = (sizes: S["sizes"]) => {
+    s().decks = { ...s().decks, dare3: [...left] };
+    s().sizes = sizes;
+    t.view("p1");
+  };
+  put({ truth: TRUTHS.length, dare: DARES.length - 100, secret: SECRETS.length });
+  const more = s().decks.dare3;
+  ok(more.length === left.length + all.length - old.length && new Set(more).size === more.length && left.every((i) => more.includes(i)), `what was left of the pile and the ${all.length - old.length} new ones (${more.length})`);
+  ok(more.every((i) => left.includes(i) || i >= DARES.length - 100), "and nothing that has been dealt already");
+  t.view("p2");
+  ok(s().decks.dare3 === more, "once");
+  put(undefined);
+  ok(Math.abs(s().decks.dare3.length - more.length) <= 1 + old.length - left.length && s().decks.dare3.some((i) => i >= DARES.length - 100), "a table from before they were counted too");
   ({ seed, clock } = was);
 });
 
