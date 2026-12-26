@@ -1406,8 +1406,9 @@
   .kg:is(.is-order, .is-judge) > .kg-window {
     flex-basis: 56px;
   }
-  /* (three orders with a flag and a line about grown-ups over them: the court makes way, and a flag stands in the line) */
-  .kg.is-order:has(.kg-offers) > .kg-window {
+  /* (three orders with a flag and a line about grown-ups over them, or a big table's rows of numbers: the court makes way.
+     And a flag stands in the line) */
+  .kg.is-order:has(.kg-offers, .is-many) > .kg-window {
     flex-basis: 16px;
   }
   .kg-offers {
@@ -1494,6 +1495,51 @@
   }
   :where(html:not([data-turned])) .kg-offers > li {
     display: grid;
+  }
+  :where(html:not([data-turned])) .kg-offer {
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+  :where(html:not([data-turned])) .kg-offer .ui-art {
+    width: 34px;
+    height: 34px;
+  }
+  /* (calling the numbers: the edict before the throne; the numbers beside it, over their buttons) */
+  :where(html:not([data-turned])) .kg.is-order > .kg-panel:has(.kg-numbers) {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+    grid-template-rows: auto auto 1fr;
+    align-self: stretch;
+    column-gap: var(--space-4);
+  }
+  :where(html:not([data-turned])) .kg-panel:has(.kg-numbers) > :is(.kg-back, .kg-edict, .kg-own) {
+    grid-column: 1;
+  }
+  :where(html:not([data-turned])) .kg-panel > .kg-back {
+    margin-left: 0;
+  }
+  :where(html:not([data-turned])) .kg-panel > .kg-own {
+    align-self: start;
+  }
+  /* (low, so the face over it is seen; online the buttons are in the same page, and it goes down as far as they do) */
+  :where(html:not([data-turned])) .kg-panel:has(.kg-numbers):not(:has(.kg-own)) > .kg-edict {
+    grid-row: 2 / 4;
+    align-self: end;
+    margin-bottom: var(--space-2);
+  }
+  :where(html:not([data-turned])) .kg.is-net > .kg-panel:has(.kg-numbers):not(:has(.kg-own)) > .kg-edict {
+    margin-bottom: -56px;
+  }
+  :where(html:not([data-turned])) .kg-panel:has(.kg-numbers) > .kg-tip {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  :where(html:not([data-turned])) .kg-panel > .kg-numbers {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    align-content: start;
   }
   /* (the court is on the left here: its corner's beside the words, not under them) */
   :where(html:not([data-turned])) .kg .kg-keepit {
