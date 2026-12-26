@@ -10669,6 +10669,21 @@ async function stuckScreen() {
   await nap(300);
   const told = await glass();
   ok(told.toast !== null && told.toast >= 0 && told.toast < 80 && told.off === 0, `what is said, with its 撤销, is at the top of the glass (${told.toast})`);
+  // a transfer opened: its button is there, at the foot of the glass (the short screen isn't a keyboard); it steps aside for a field being typed in, and comes back
+  await pa.locator(".split-due .split-row").first().click();
+  const foot = pa.getByRole("dialog").locator(".ui-sheet-footer");
+  await foot.waitFor({ timeout: 5000 }).catch(() => undefined);
+  await nap(500);
+  const opened = (await foot.count()) ? await foot.evaluate((f) => Math.round(innerHeight - (f.getBoundingClientRect().bottom - (visualViewport as unknown as { hang: number }).hang))) : null;
+  const field = pa.getByRole("dialog").locator("input").first();
+  await field.focus();
+  await nap(200);
+  const typed = await foot.count();
+  await field.evaluate((f: HTMLElement) => f.blur());
+  await nap(1300);
+  ok(opened === 0 && !typed && (await foot.count()) === 1, `a transfer opened there: its button at the foot of the glass (${opened}), away while a field is typed in (${typed}), and back`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
   // each view where it was left, in there as well; 记一笔 from its own top, and back
   const at = () => pa.evaluate("Math.round(document.getElementById('root').scrollTop)") as Promise<number>;
   const left = await at();

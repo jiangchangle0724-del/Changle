@@ -49,6 +49,8 @@ export type RoomData = {
   front: number;
   /** who the host has put where they really sit (RoomView.placed) */
   placed?: string[];
+  /** the host is off at a game's own page with the others, and somebody here has the table meanwhile: whose it is again once back */
+  lent?: string;
   game: { id: GameId; s: unknown } | null;
   timers: TimerData[];
   pens: PenRecord[];
@@ -287,6 +289,7 @@ export class RoomEngine {
       else if (seat.uid) Object.assign(seat, { uid: undefined, av: undefined, ac: undefined, fg: undefined, fr: undefined });
     }
     if (!d.host || !d.seats.some((s) => s.id === d.host)) d.host = pid;
+    if (back) this.takeBack(pid);
     if (pid === d.host) this.clearTimer("host-away");
     else this.hostAway();
     if (back) this.presence(pid, true);
@@ -345,6 +348,21 @@ export class RoomEngine {
     const cur = d.seats.find((s) => s.id === d.host);
     if (!cur || cur.on || d.timers.some((x) => x.key === "host-away")) return;
     this.setTimer("host-away", this.h.now() + HOST_GRACE);
+  }
+
+  /**
+   * Back from a game's own page (到此一游, 藏在人群里, 一起跳, 抓紧了), where the host was playing with the others: with ten
+   * at a table and six in the game somebody had stayed here, and after the grace period had the table. It is the
+   * host's again. (Merely away, a locked phone, it stays with whoever took it: 换主人 in docs/briefs/rooms.md.)
+   */
+  private takeBack(pid: string) {
+    const d = this.d;
+    if (d.lent !== pid) return;
+    delete d.lent;
+    if (d.host === pid) return;
+    d.host = pid;
+    this.event({ k: "host", pid });
+    this.out.changed = true;
   }
 
   /**
@@ -415,6 +433,7 @@ export class RoomEngine {
     const seat = this.d.seats.find((s) => s.id === pid);
     if (!seat || seat.on === on) return;
     seat.on = on;
+    if (on) this.takeBack(pid);
     if (!on && pid === this.d.host) this.setTimer("host-away", this.h.now() + HOST_GRACE);
     if (on && pid === this.d.host) this.clearTimer("host-away");
     if (on && pid !== this.d.host) this.hostAway();
@@ -843,6 +862,8 @@ export class RoomEngine {
         if (cur?.on) continue;
         const next = this.nextHost(false);
         if (next) {
+          // (playing at the game's own page isn't gone: see takeBack)
+          if (cur && this.gameDef()?.def.out) this.d.lent ??= cur.id;
           this.d.host = next.id;
           this.event({ k: "host", pid: next.id });
         }

@@ -598,6 +598,42 @@ test("host away: back in time keeps the table; a late arrival while the host is 
   ok(!t.eng.d.timers.some((x) => x.key === "host-away"), "and the clock is off");
 });
 
+test("host off playing at the game's own page: somebody here has the table meanwhile, and it's theirs again once they're back", () => {
+  const t = setup(3);
+  const crown = () => t.eng.d.host;
+  t.act("p0", { a: "start", game: "hangon" });
+  t.act("p0", { a: "g", g: { x: "open", code: "ABCD" } });
+  // six fit and there are more: p2 stays at the table while the host and p1 climb
+  t.eng.setOnline("p0", false);
+  t.eng.setOnline("p1", false);
+  t.eng.flush();
+  t.advance(26_000);
+  ok(crown() === "p2", "whoever is here has the table");
+  // p2 looks in too, p1 is back first: it passes on, and it still isn't p2's to get back
+  t.eng.setOnline("p2", false);
+  ok(t.eng.hello("p1", "One", false) === null, "p1 is back");
+  t.eng.flush();
+  t.advance(26_000);
+  ok(crown() === "p1", "it passes on");
+  ok(t.eng.hello("p2", "Two", false) === null && crown() === "p1", "p2 only kept it");
+  t.events.length = 0;
+  ok(t.eng.hello("p0", "Host", false) === null, "the host is back from the game");
+  t.eng.flush();
+  ok(crown() === "p0" && !t.eng.d.lent, "the table is theirs again");
+  t.advance(30_000);
+  ok(crown() === "p0", "and stays theirs");
+  t.act("p1", { a: "end" });
+  ok(!!t.eng.d.game, "the one who kept it can't end it any more");
+  t.act("p0", { a: "end" });
+  ok(!t.eng.d.game, "the host can");
+  // given away on purpose while they were off: still theirs once back; given away by themselves: not
+  t.act("p0", { a: "makeHost", pid: "p1" });
+  t.eng.setOnline("p0", false);
+  t.eng.setOnline("p0", true);
+  t.eng.flush();
+  ok(crown() === "p1", "what the host gives away stays given");
+});
+
 test("host leaves: the table passes to a player, to a watcher only when there is no player left", () => {
   const t = setup(3);
   t.act("p1", { a: "watch", on: true });

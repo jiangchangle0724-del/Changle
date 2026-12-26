@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
+import { JPEG_BASE64 } from "../photo.ts";
 import { fits, order, phone, putAway, start, still } from "./help.ts";
 
 test.afterEach(putAway);
@@ -126,6 +127,83 @@ test("an answer comes by itself while the sheet's open, one that didn't go stays
   await expect(sheet.locator(".talk-note").nth(1)).toContainText("准备好了，可以来取", { timeout: 15_000 });
 });
 
+const picture = { name: "transfer.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") };
+const drawn = (picture: ReturnType<Page["locator"]>) => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth);
+
+// 留言里的图 (T162): what a transfer came to, where the door is
+test("a buyer who has paid sends the shop a screenshot of it, the shop sees it large and sends one back", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  const mine = await order(request, id, { name: "孙悦", phone: "604 555 0175" }, [["黄小米", 1000]]);
+  const { code } = mine.order;
+  const buyer = await phone(browser);
+  await buyer.addInitScript((one) => localStorage.setItem("tuan.orders", JSON.stringify([one])), { code, tail: "0175", offerId: id, title: "", shop: "", at: Date.now() });
+  await buyer.goto(`/tuan/o/${code}`);
+  await expect(buyer.getByText("发转账截图给店家")).toHaveCount(0);
+  await buyer.getByRole("button", { name: "我付好了，告诉店家" }).click();
+  await expect(buyer.locator(".i-paid")).toContainText("告诉店家你付了");
+  await fits(buyer, "an order that says it's paid");
+  await clean(buyer, "#app");
+  // picked on the page, it's in the sheet as that opens, to be sent with a tap
+  await buyer.getByLabel("发转账截图给店家").setInputFiles(picture);
+  const sheet = buyer.getByRole("dialog");
+  await expect(sheet.locator(".talk-pics img")).toHaveCount(1);
+  await expect(sheet.getByRole("button", { name: "发送" })).toBeEnabled();
+  // (what doesn't get through stays there)
+  await buyer.route("**/api/orders/*/pictures", (route) => route.abort());
+  await sheet.getByRole("button", { name: "发送" }).click();
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  await expect(sheet.locator(".talk-pics img")).toHaveCount(1);
+  await buyer.unroute("**/api/orders/*/pictures");
+  await sheet.getByRole("button", { name: "发送" }).click();
+  await expect(sheet.locator(".talk-pics")).toHaveCount(0);
+  const sent = sheet.locator(".talk-mine .review-photo img");
+  await expect(sent).toHaveCount(1);
+  expect(await drawn(sent)).toBeGreaterThan(0);
+  await fits(buyer, "a message that's a picture");
+  await clean(buyer, ".sheet");
+  await sheet.getByRole("button", { name: "关闭" }).click();
+  await expect(buyer.locator(".talk-strip")).toContainText("[图片]");
+  await expect(buyer.getByText("发转账截图给店家")).toHaveCount(0);
+
+  // the shop: its list says it's a picture, over what they said
+  const shop = await phone(browser, { session: SESSION.leader });
+  await shop.goto(`/tuan/my/orders?shop=${slug}`);
+  const wrote = shop.locator('.wb-group[data-part="said"]');
+  await expect(wrote.locator(".talk-strip")).toContainText("[图片]");
+  await expect(wrote).toContainText("说付过了");
+  await wrote.getByRole("button", { name: /^回一句/ }).click();
+  const room = shop.getByRole("dialog").filter({ has: shop.locator(".talk-room") });
+  const theirs = room.locator(".talk-note .review-photo img");
+  await expect(theirs).toHaveCount(1);
+  await expect.poll(() => drawn(theirs)).toBeGreaterThan(0);
+  // large, over the messages; the phone's back button puts it away and leaves them
+  await room.locator(".talk-note .review-photo").click();
+  const large = shop.getByRole("dialog", { name: "留言里的图" });
+  await expect(large.locator(".look-photo")).toBeVisible();
+  const [box, view] = [await large.boundingBox(), shop.viewportSize()!];
+  expect(box!.width).toBeGreaterThan(view.width * 0.9);
+  await clean(shop, ".look-frame");
+  await shop.goBack();
+  await expect(large).toHaveCount(0);
+  await expect(room.locator(".talk-room")).toBeVisible();
+  // it answers with two, and a word; three is the most
+  await room.locator('input[name="talk-photo"]').setInputFiles([picture, picture, picture, picture]);
+  await expect(room.locator(".talk-pics img")).toHaveCount(3);
+  await expect(room.getByRole("alert")).toContainText("一次最多 3 张");
+  await room.getByRole("button", { name: "去掉这张图（第 3 张）" }).click();
+  await room.getByLabel("写一句").fill("收到了。从这个门进");
+  await room.getByRole("button", { name: "发送" }).click();
+  await expect(room.locator(".talk-mine")).toHaveCount(1);
+  await expect(room.locator(".talk-mine .review-photo")).toHaveCount(2);
+  await expect(room.locator(".talk-mine")).toContainText("收到了。从这个门进");
+  await fits(shop, "messages with pictures");
+
+  await buyer.reload();
+  await expect(buyer.locator(".talk-strip")).toContainText("[图片] 收到了。从这个门进");
+  await buyer.locator(".talk-strip").click();
+  await expect(sheet.locator(".talk-note:not(.talk-mine) .review-photo img")).toHaveCount(2);
+});
+
 test("one nobody at the shop has read in ten minutes: how else to reach them", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const set = await request.post(`/tuan/api/my/shops/${slug}`, { headers: { authorization: `Bearer ${SESSION.leader}` }, data: { changed: ["look"], look: { phone: "604-555-0100" } } });
@@ -164,6 +242,8 @@ test("an example shop's sample orders can be answered to try it, and nothing is 
   const sheet = visitor.getByRole("dialog");
   await expect(sheet.locator(".talk-note").first()).toContainText("访客自己写的话，这里不显示");
   await expect(sheet).not.toContainText("我自己写的话");
+  // (nothing of theirs is sent from here: no pictures)
+  await expect(sheet.locator('input[name="talk-photo"]')).toHaveCount(0);
   await sheet.getByRole("button", { name: "准备好了，可以来取" }).click();
   await expect(sheet.locator(".talk-mine").last()).toContainText("准备好了，可以来取");
   const kept = await request.get(`/tuan/api/orders/${mine.order.code}/talk`, { headers: { "x-tail": "0173" } });

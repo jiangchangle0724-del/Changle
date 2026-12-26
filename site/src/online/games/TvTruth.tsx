@@ -165,7 +165,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
         <h1 className="tvtd-head">
           {v.phase === "spin" ? tx(`${name(v.spinner)} 来转`, `${name(v.spinner)} spins`) : <Bi t={{ zh: "转呀转……", en: "Round and round…" }} />}
         </h1>
-        <p className="tvtd-line">{v.phase === "spin" ? tx("在自己手机上拨一下瓶子", "Flick the bottle on your phone") : tx("瓶口指到谁，谁来", "Whoever it points at is up")}</p>
+        <p className="tvtd-line">{v.phase === "spin" ? tx("在自己手机上拨一下瓶子", "Flick the bottle on your phone") : tx("瓶口指到谁，谁来", "The person it points to is next")}</p>
       </div>
     );
   else if (v.phase === "choose" || fating)
@@ -178,7 +178,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
         <div className="tvtd-picks">
           <TruthPicks lang={lang} slots={slots} fate={fating ? (kind as "truth" | "dare") : null} onFate={() => setFated(true)} quiet={!sound} />
         </div>
-        <p className="tvtd-line">{fating ? tx("听天由命……", "Left to chance…") : tx("在自己的手机上选一张", "Picking a card on their phone")}</p>
+        <p className="tvtd-line">{fating ? tx("听天由命……", "Random pick…") : tx("在自己的手机上选一张", "Picking a card on their phone")}</p>
       </div>
     );
   else if (words)
@@ -216,10 +216,10 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
             <>
               {v.rand && !feast && (
                 <Pill icon={Dices} tone="neutral">
-                  {tx("听天由命", "Left to chance")}
+                  {tx("听天由命", "Random pick")}
                 </Pill>
               )}
-              {v.own && <Pill tone="warning">{tx("大家出的", "From the table")}</Pill>}
+              {v.own && <Pill tone="warning">{tx("大家出的", "Your group's card")}</Pill>}
               {feast && <FeastPill season={feast} lang={lang} />}
             </>
           }

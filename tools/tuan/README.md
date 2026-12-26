@@ -1685,6 +1685,15 @@ the shop gave either.
 * It's open till two weeks after the order was handed over or called off (120 days for one nobody ticked off), 100 messages an
   order, 40 a day from each side. `order_talks` holds where each order's writing stands, a row for each that has any: the lists
   read only that. All of it goes 180 days after the last word.
+* **Pictures** (T162, 2026-12-25; `0100_talk_pictures.sql`): either of the two may send up to three with a message, with words or
+  without: what a transfer came to, what's wrong with something, which door to come in by. Once a buyer has said they've paid,
+  their order's page has 发转账截图给店家: the picture picked there is in the sheet as it opens, a tap from being sent. The phone
+  makes them ready (`ui/photos.ts`: smaller, and nothing of where they were taken goes along). Each is kept before its message
+  goes (`POST …/pictures`, in KV under `talk/`) and belongs to one order, its sender and one message (`order_pictures`). No
+  address opens one: the buyer asks with their order's last four, the shop's people with their sign-in (`ui/PrivatePicture.tsx`).
+  The lists say [图片] and a notice says 发来了图片; neither shows it. They go with the messages, out of KV too, and one whose
+  message was never sent goes the next day. Tapped, a picture opens over the whole page (`PhotoSheet` is drawn on `<body>`), and
+  a private one is as tall as there's room for: a phone's screenshot is there to be read.
 * **An example shop** answers a visitor by itself. In its back office two sample orders have something written on them; whoever
   looks around may answer, and nothing is sent; what a visitor typed on an order of their own isn't shown there.
 
@@ -1787,12 +1796,20 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
 (`ui/PasteSheet.tsx`, which comes with its words, `i18n-paste.ts`, when it's wanted).
 
 - **The goods** (`src/engine/paste.ts`) are read by rules, on the phone, and the text is sent nowhere. It knows the ways
-  people write them: `$22`, `22刀`, `22元/盒`, `8块一份`, or no sign at all where the whole list has none (the number a
+  people write them: `$22`, `22刀`, `22元/盒`, `8块一份`, or no sign at all where the list has none, or only here and there (the number a
   line ends with); a name with its price on the line below; `原价$20 特价$16`, `$22→$18`; `50个/袋`, `2个一份`, `约2lb一块`,
   by the pound or the 100 g; sizes on one line or under one name, which are its options; 第二件半价, 买二送一; 限量, 每人限,
   售罄; 过敏原 and 规格 lines; headings as sections; rows copied from a spreadsheet, by their headings or without. Other
   people's orders after the list (WeChat's 接龙) are left alone (贴名单 reads those), and so is what isn't goods. What can't be made out is
   shown as left out, never guessed at.
+- **Read as people really write it** (T163, 2026-12-25). A word that ends as a unit or a currency does is a word (`Green tea`
+  isn't "Green t" each, `Garlic $2` keeps its c). One thing on several lines, a size, a kind or an amount on each, is one good
+  with options (`asOptions`): a shop's list has each name once, and the later of two used to put the earlier one out without a
+  word. So are its kinds, where a list says them: `奶茶：原味5刀，芋泥6刀`, `口味：薰衣草、玫瑰`, `（微辣/特辣）`, `Sauce: marinara / pesto`
+  (`led`, `inKinds`; what's in a set, `（鸭脖、鸭翅各半斤）`, isn't one). Sizes may stand across the top with the prices under
+  them, or follow one another with no money sign (`巴斯克 6寸 45 8寸 65`). `热菜：` and `周一：` before goods on a line are their
+  heading. Numbers with nothing after them count the goods where the lines go one, two, three. `10个起订`, `+$1`, `3 for $60`
+  under several goods and `满50减5` aren't goods or how much one is; `$80起`, `$120+` and `from $80` are said of the good.
 - **A menu that's a picture** (T160): the phone takes the words off it (WeChat's 提取文字 on any phone, the iPhone's own in its
   photos; the sheet says how, and so does 先试试), and they're pasted like any list. What comes off has its prices on lines of
   their own: under each name, over it, or a column of them after a column of names. `fromPicture` puts each back with its

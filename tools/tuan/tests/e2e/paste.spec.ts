@@ -214,6 +214,11 @@ test("先试试: on the 开店 page a pasted list is a shop to look at, before a
   await expect(made.locator(".try-good").nth(2)).toContainText("红烧狮子头$16 / 份 · 4 个$20");
   await expect(made.locator(".try-good").nth(3)).toContainText("$36 起");
   await fits(page, "the shop it would make");
+  // (T163: kinds at one price are at that price, and not from it)
+  await field(page, "try").fill("凉皮 $9（微辣/特辣）\n奶茶：原味 $5，芋泥 $6");
+  await expect(made.locator(".try-price")).toHaveText(["$9 / 份", "$5 起"]);
+  await field(page, "try").fill(LIST);
+  await expect(made.locator(".try-good")).toHaveCount(4);
   await page.locator(".try-made .btn-primary").click();
   await expect(page).toHaveURL(/\/my\/apply/);
   // …the shop is open: its first group buy starts with the list, once by itself
