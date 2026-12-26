@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import { Armchair, Dices, Ear, Flame, PenLine, Plus, RefreshCw, Sparkles, UsersRound, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { usePenaltyText, useStore } from "../store";
-import { pick } from "../lib/random";
+import { pick, shuffle } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
@@ -10,7 +10,7 @@ import { useWakeLock } from "../party/sensors";
 import { useBackCloses } from "../router";
 import { heldCounts } from "../split/held";
 import { heatFor, limitsOf, promptText, SAY_NO, saysNo, type Heat, type Limit } from "../data/truthDare";
-import { cardAt, dealsNow, placesOf, type Card } from "../data/truthFestive";
+import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
 import { GameShell, usePenalty } from "./GameShell";
@@ -83,6 +83,8 @@ type Kept = {
   ownLeft?: string[];
   /** cards still to come by kind and heat ("truth1"…), as places in their kind's list, dealt from the end */
   piles?: Record<string, number[]>;
+  /** ...and how many cards there were when they were shuffled (truthFestive.ts: grown) */
+  sizes?: Record<Kind, number>;
   /** 悄悄话: read and covered, whom they named, how the coin landed */
   asked?: boolean;
   named?: string | null;
@@ -102,7 +104,7 @@ const freshPile = (k: Kind, h: Heat) => {
 /** A game kept before the piles: its truths and dares were places among the cards of its heat. */
 const pilesFrom = (saved: Kept | null): Record<string, number[]> => {
   if (!saved) return {};
-  if (saved.piles) return saved.piles;
+  if (saved.piles) return grown(saved.piles, saved.sizes, shuffle);
   const out: Record<string, number[]> = {};
   for (const [k, kept] of [
     ["truth", saved.truths],
@@ -215,7 +217,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   // Keep the same player's turn on reload, without writing an AI card to the phone.
   useKeepProgress<Kept>({
     heat, phase: aiCard ? "choose" : phase, kind, prompt: aiCard ? null : prompt, chosen: phase === "spin" ? null : players.findIndex((p) => p.id === last), own, rand,
-    picked, head, last, swapped, ownLeft, piles: piles.current, asked, named, coin, tally,
+    picked, head, last, swapped, ownLeft, piles: piles.current, sizes: deckSizes(), asked, named, coin, tally,
   }, played);
 
   const count = (id: string | undefined, key: keyof TruthTally) => {
@@ -447,7 +449,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const deal = (k: Kind, at: DOMRect | null) => {
     from.current = at;
     const mine = (who && limits[who.id]) || [];
-    const clear = (text: string) => !limitsOf(text, k).some((l) => mine.includes(l));
+    const clear = (text: string, love?: boolean) => !limitsOf(text, k, love).some((l) => mine.includes(l));
     const owned = k === "secret" ? [] : ownList.filter((c) => c.k === k && ownLeft.includes(c.id) && clear(c.text));
     const h = heatFor(heat, mine);
     const fresh = owned.length || k === "secret" ? null : ai.take(k, h, clear);
@@ -467,7 +469,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         const pile = piles.current[key];
         for (let at = pile.length - 1; at >= 0; at--) {
           const card = cardAt(k, pile[at]);
-          if (!dealsNow(card, h, feast) || !(any || clear(card.zh))) continue;
+          if (!dealsNow(card, h, feast) || !(any || clear(card.zh, card.love))) continue;
           pile.splice(at, 1);
           return card;
         }
