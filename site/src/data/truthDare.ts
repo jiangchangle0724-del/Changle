@@ -920,7 +920,7 @@ export function heatFor(table: Heat, limits: readonly Limit[]): Heat {
 /** A dare that touches someone: kisses, hugs, hands, laps, lips, necks and ears, feeding, carrying, a
  * slow dance or a tango. The cards name who by seat (2026-12-12), so it reads the touch itself. */
 const TOUCH =
-  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|热|密|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐[在到].{0,6}[腿背]上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上[画写]|手臂内侧|贴身跳|躺到|枕在|趴到|按在墙上|按头|肚子[上夹]|膝盖|大腿上|后腰|后颈|打你屁股|搭到你|分吃|蹭|一只袜子|你的衣服|你的外套|人示范|手把手教|当钢管|握着|手拉手|伸手碰|感觉到呼吸|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
+  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|热|密|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐[在到].{0,6}[腿背]上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上[画写]|手臂内侧|贴身跳|躺到|枕在|趴到|按在墙上|按头|肚子[上夹]|膝盖|大腿上|后腰|后颈|打你屁股|搭到你|分吃|蹭|一只袜子|你的衣服|你的外套|人示范|手把手教|当钢管|握着|手拉手|伸手碰|感觉到呼吸|脸上[^，。]{0,4}抹|贴[^，。]{0,3}脸|勾着手臂|搭着[^，。]{0,9}肩|的手系|袖口滚|你来顶|输的人脱|关进|坐在你腰上|搂|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
 /** (a kiss blown across the room touches nobody. No `(?<!飞)` in the pattern itself: an iPhone before
  * iOS 16.4 can't read one, and then none of the game loads) */
 const touches = (text: string) => TOUCH.test(text.replace(/飞吻|相亲|想亲/g, ""));
