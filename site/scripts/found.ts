@@ -19,7 +19,8 @@ import { PASS_WORDS } from "../src/data/passphrase";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
-import { FESTIVE } from "../src/data/truthFestive";
+import { FESTIVE, WORLD } from "../src/data/truthFestive";
+import { countries, LANDS } from "../src/data/truthWorld";
 import { BANKS } from "../src/data/undercover";
 import { DEFAULT_SLICES } from "../src/data/wheel";
 import { GAME_BY_ID, type GameId } from "../src/games/registry";
@@ -46,7 +47,14 @@ const t = (zh: string, en: string): T => ({ zh, en });
 /** 797 is "790 多" and "790+": a round number that stays true while the cards grow. */
 const over = (n: number) => (n < 1000 ? Math.floor(n / 10) * 10 : Math.floor(n / 100) * 100);
 const words = over(Object.values(BANKS).reduce((n, bank) => n + bank.length, 0));
-const questions = over(TRUTHS.length + DARES.length + SECRETS.length);
+const world = Object.values(WORLD).flat();
+const lands = countries(Object.values(LANDS).map((l) => l.flag));
+const questions = over(TRUTHS.length + DARES.length + SECRETS.length + world.length);
+/** a card from elsewhere: what people do there, then what you do */
+const abroad = (name: string): T => {
+  const card = world.find((c) => c.from.name.en === name)!;
+  return t(`${card.from.why.zh}${card.zh}`, `${card.from.why.en} ${card.en}`);
+};
 const festive = over(Object.values(FESTIVE).flat().length);
 /** a mild truth of a feast's, to show what they're like */
 const feasts = (season: "xmas" | "nye" | "cny", lang: Lang) => FESTIVE.truth.find((c) => c.season === season && c.heat === 1)![lang];
@@ -63,26 +71,28 @@ const WORDS: Partial<Record<GameId, Found>> = {
   truth: {
     zh: {
       title: `真心话大冒险在线玩：转瓶子抽题，${questions} 多道`,
-      about: `手机放桌子中间转瓶子，指到谁谁选真心话或大冒险。${questions} 多道题分温和、辣、特辣三档，每个人都能关掉不想碰的。{min} 到 {max} 人，免费，不用下载。`,
+      about: `手机放桌子中间转瓶子，指到谁谁选真心话或大冒险。${questions} 多道题，温和、辣、特辣三档，还有 ${lands} 国玩法，每人都能关掉不想碰的。{min} 到 {max} 人，免费。`,
       steps: ["手机放桌子中间，用手拨一下瓶子。", "停在谁面前，谁就选真心话或者大冒险。选不出来，点「听天由命」。", "做到了，把卡往右滑；不想做，往左滑，认罚。每人每局能换一次题。", "刚才被指到的人转下一轮。"],
       asks: [
         ["有人不想玩太过的题怎么办？", "先选尺度：温和、辣、特辣，每档只抽自己这档的题。再点开「这桌的人」，替他关掉不想碰的那一类，轮到他就跳过。"],
         ["能加自己的题吗？", "能，自己写的题会放进牌堆，和别的题一起抽。"],
+        ["有别的国家的玩法吗？", `有，${world.length} 张，来自 ${lands} 个国家，卡片上贴着国旗，写着当地人怎么玩。像「${abroad("A nod means no").zh}」`],
         ["圣诞、跨年、过年有应景的题吗？", `有，${festive} 多道，到日子自己混进牌堆，三张里有一张。圣诞（12 月 17 到 26 日）像「${feasts("xmas", "zh")}」，跨年（12 月 27 日到 1 月 3 日）像「${feasts("nye", "zh")}」，过年（除夕前九天到元宵节）像「${feasts("cny", "zh")}」`],
       ],
     },
     en: {
       title: `Truth or Dare online: spin the bottle, ${questions}+ cards`,
-      about: `Put the phone in the middle and spin the bottle. The person it points to picks truth or dare. ${questions}+ cards in three levels. Free, no app, {min} to {max} players.`,
+      about: `Put the phone in the middle and spin the bottle. The person it points to picks truth or dare. ${questions}+ cards, some from ${lands} countries. Free, no app, {min} to {max} players.`,
       steps: ["Put the phone in the middle of the table and flick the bottle.", "The person it points to picks truth or dare. Can't decide? Tap Surprise me.", "Did it? Swipe the card right. Don't want to? Swipe it left and take the penalty. Everyone can swap one card per game.", "The same person spins next."],
       asks: [
         ["What if someone doesn't want the bold cards?", "First choose the level: Mild, Spicy or Extreme. Each level has its own cards. Then open People and turn off the kinds of cards that person doesn't want."],
         ["Can we add our own cards?", "Yes. The cards you write are mixed in with the others."],
+        ["Are there cards from other countries?", `Yes, ${world.length} of them, from ${lands} countries. The card has the country's flag on it and says what people do there. For example: “${abroad("A nod means no").en}”`],
         ["Are there Christmas and New Year's truth or dare questions?", `Yes, more than ${festive}. They only come up on those days, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
       ],
     },
     like: ["prompts", "king", "superlatives"],
-    some: { title: t("抽到的题长这样", "What the cards are like"), items: [...few(TRUTHS.filter((q) => q.heat === 1), 4), ...few(DARES.filter((q) => q.heat === 1), 4)] },
+    some: { title: t("抽到的题长这样", "What the cards are like"), items: [...few(TRUTHS.filter((q) => q.heat === 1), 3), ...few(DARES.filter((q) => q.heat === 1), 3), abroad("The cinnamon shower"), abroad("Air guitar")] },
   },
 
   rogue: {
