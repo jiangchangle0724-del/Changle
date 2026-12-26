@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
 import { appleTouch } from "./device";
-import { REFUSED, THERES } from "./out";
+import { REFUSALS, REFUSED, THERES } from "./out";
 import type { Speaker } from "./speaker/speaker";
 import { loadYt, tapFirst, Tube, type TubeStatus } from "./tube";
 import { EmptyState } from "../../ui/EmptyState";
@@ -167,6 +167,7 @@ export function TubePlayer({
       },
       playing: (yt) => {
         const L = latest.current;
+        REFUSALS.row = 0;
         // heard: the DJ gives way now, if it wasn't already set to on the drop's bar
         if (L.target?.yt !== yt || away.current?.yt === yt) return;
         away.current = { yt };
@@ -186,6 +187,7 @@ export function TubePlayer({
       bad: (yt, there) => {
         const L = latest.current;
         REFUSED.add(yt);
+        REFUSALS.row++;
         // YouTube won't play it here: the room has another video found for it, or goes on without it
         if (L.target?.yt === yt) {
           back(0.6);

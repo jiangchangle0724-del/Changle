@@ -629,6 +629,9 @@ code). On:
   150; the Data API and oEmbed both call it playable): the first one tried on the live site was. So the big screen tries the
   song's next version, `DECK.singTries` videos in all, the original last (`tries`, `find.ts`, `REFUSED` in `out.ts`), and only
   then opens it on YouTube. They're all from the one search, which looks at 12 videos instead of 6 for the same price.
+* A song nobody asked for (`auto`: the one that opens the night, 自动续歌, the DJ's list) that YouTube won't play here is dropped
+  for another of the DJ's (`nosong`): no search, no 去 YouTube 放 page. Four refused in a row, and the DJ picks no more till one
+  plays (`REFUSALS`, `out.ts`).
 * 唱完了 and its applause only for a song that was on for 20 seconds (`DECK.sungMs`): one that wouldn't play had some too.
 * It costs one of the day's searches a song (the rooms server keeps each answer). To do: the KTV versions of our own party
   songs, found once and kept with them, so the songs people sing most cost nothing.

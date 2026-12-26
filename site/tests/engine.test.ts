@@ -14210,6 +14210,38 @@ test("dj: a video that won't play here (Dec 22): another is found by the song's 
   ok(v().phase !== "end", "the night's still on");
 });
 
+test("dj: a song of the DJ's own choosing that won't play here (Dec 26): another of its songs, no search, no trip to YouTube", () => {
+  const { g, sc, deck, land, advance } = dec21("OWNS", ["Amy", "Ben"]);
+  sc("juke", { on: true });
+  const auto = (n: number) => sc("req", { yt: [vid(n), `DJ ${n}`, "Band"], auto: true });
+  // the one that opens the night, refused as it comes on
+  ok(auto(1) && deck().song?.yt === vid(1), "the DJ's opening song");
+  ok(sc("nosong", { id: deck().song!.id, out: true }) && !deck().song && !deck().up && deck().heard.length === 0, "refused: gone, nobody heard it, nothing to open on YouTube");
+  advance(1000);
+  ok(auto(2) && deck().song?.yt === vid(2), "the next it picks is on");
+  // getting ready behind a song, one refused
+  sc("len", { id: deck().song!.id, s: 200 });
+  advance(DECK.reqGapMs);
+  ok(auto(3) && deck().up?.yt === vid(3) && sc("nosong", { id: deck().up!.id, out: true }) && !deck().up && deck().song?.yt === vid(2), "one up next refused: gone, the song on goes on");
+  // one asked for meanwhile takes its place
+  advance(DECK.reqGapMs);
+  auto(4);
+  g("p1", "autonext", { on: true });
+  const four = deck().up!.id;
+  g("p2", "req", { yt: [vid(5), "Five", "Band"] });
+  ok(deck().song?.yt === vid(5) || deck().up?.yt === vid(5), "a song asked for goes before it");
+  ok(!sc("nosong", { id: four, out: true }) || deck().song?.yt === vid(5) || deck().up?.yt === vid(5), "and a late word about it changes nothing of that");
+  // DJ 配歌: the list goes on with its next one
+  const b = dec21("OWNP", ["Amy"]);
+  b.sc("juke", { on: true });
+  b.g("p1", "plan", { songs: [[vid(11), "P1", "B"], [vid(12), "P2", "B"], [vid(13), "P3", "B"]], name: ["派对", "Party"], say: ["走起", "Here we go"] });
+  if (!b.deck().song) b.land();
+  ok(b.deck().song?.yt === vid(11), "the DJ's list is on");
+  ok(b.sc("nosong", { id: b.deck().song!.id, out: true }) && !b.deck().up?.out && !b.deck().up?.find && b.deck().heard.length === 0, "its first one refused: not opened on YouTube, not searched for");
+  b.land();
+  ok(b.deck().song?.yt === vid(12), "the list goes on with its next");
+});
+
 test("dj: a song to sing whose KTV version won't play here (Dec 26): the next version, and the next, the original last; then as any other", () => {
   const { g, sc, deck, land, advance } = dec21("KTVN", ["Amy", "Ben", "Cat"]);
   g("p2", "req", { yt: [vid(1), "晴天 KTV", "KTV"], sing: true });

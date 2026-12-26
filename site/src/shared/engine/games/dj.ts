@@ -1966,6 +1966,19 @@ export const dj: GameDef<RoomState> = {
         const no = d.up?.id === g.id ? d.up : d.song?.id === g.id ? d.heard.at(-1) : null;
         // (a song to sing counts once, when it has no more to try: a KTV version refused says little of the screen)
         if (no?.lost && no.yt && no.id === g.id && !(no.sing && mend(no, d))) d.lostN = (d.lostN ?? 0) + 1;
+        // the DJ's own choosing (歌单空了自动续歌, its list, the one that opens the night): nobody asked for this one, so
+        // another of its songs takes its place, no search spent on it and no trip to YouTube
+        const own = !!no?.auto && !no.first && (!d.drop || !!d.drop.quiet);
+        if (own && d.up?.id === g.id) {
+          d.up = null;
+          if (d.drop) {
+            d.drop = null;
+            api.clear("drop");
+          }
+          nextReq(s, api);
+          if (d.up && !d.song && !d.paused && s.juke) autoDrop(s, api, "req", DECK.ctlBeats);
+          return true;
+        }
         if (d.up && d.up.id === g.id && d.up.yt) {
           const { yt: _yt, ytT: _ytT, ...rest } = d.up;
           if (mend(d.up, d) && (!d.drop || d.drop.quiet)) {
@@ -1982,7 +1995,8 @@ export const dj: GameDef<RoomState> = {
         }
         if (!d.song?.yt || d.song.id !== g.id) return false;
         const on = d.heard.at(-1);
-        if (on?.id === d.song.id && on.yt && !on.out && !d.paused && !d.drop && (there || mend(on, d))) {
+        if (own && on?.id === d.song.id) d.heard = d.heard.slice(0, -1);
+        else if (on?.id === d.song.id && on.yt && !on.out && !d.paused && !d.drop && (there || mend(on, d))) {
           const { yt, ytT: _t, ...rest } = on;
           // (nobody heard it: it goes back up next, and what was up next waits right after it)
           d.heard = d.heard.slice(0, -1);
