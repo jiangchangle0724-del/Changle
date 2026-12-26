@@ -1,0 +1,278 @@
+// The big screen on a simulated iPad's Safari (run.sh): node serve.mjs PORT DISTS LOG PICTURES [IPAD]
+// DISTS: "old=DIR,new=DIR", the site built before a change and after. The page goes through the walk by itself (WALK
+// below): opens /dj, has somebody's phone sit down and ask for a song (table.mjs), and says where a real finger has to press
+// (../finger/Finger.swift asks for the next one here). YouTube is the real one; what the page asks of its player, and what
+// the player says, goes into LOG, line by line.
+import { execFile } from "node:child_process";
+import { createServer, request } from "node:http";
+import { connect } from "node:net";
+import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+
+const [port, dists, log, pictures, ipad] = process.argv.slice(2);
+const DIST = Object.fromEntries(dists.split(",").map((d) => d.split("=")));
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".xml": "application/xml", ".txt": "text/plain" };
+mkdirSync(pictures, { recursive: true });
+
+/* in every page, before anything of the site's: what's asked of YouTube's player, and what it says */
+function SAID() {
+  const T = performance.now();
+  const s = new URLSearchParams(location.search).get("s") ?? "";
+  if (s) window.__s = s;
+  const say = (what) => navigator.sendBeacon("/__said", JSON.stringify({ s: window.__s, t: Math.round(performance.now() - T), ...what }));
+  window.__say = say;
+  addEventListener("error", (e) => say({ error: `${e.message} (${e.filename}:${e.lineno})` }));
+  addEventListener("unhandledrejection", (e) => say({ error: `unhandled: ${e.reason?.stack ?? e.reason}` }));
+  try {
+    localStorage.clear();
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ lang: "zh", sound: true, music: false, customPenalty: "", players: [] }));
+  } catch { /* none here */ }
+  let fn;
+  Object.defineProperty(window, "onYouTubeIframeAPIReady", { configurable: true, get: () => fn, set: (f) => (fn = () => (wrap(), f())) });
+  const wrap = () => {
+    const P = window.YT.Player;
+    if (P.__seen) return;
+    const W = function (el, o) {
+      const events = {};
+      let p = null;
+      for (const [k, h] of Object.entries(o.events ?? {}))
+        events[k] = (e) => {
+          say({ on: k.replace(/^on/, ""), data: typeof e?.data === "object" ? "" : e?.data });
+          if (k === "onReady")
+            for (const m of ["playVideo", "pauseVideo", "seekTo", "mute", "unMute", "cueVideoById", "loadVideoById"]) {
+              const f = p[m];
+              p[m] = (...a) => (say({ call: m, with: a.join(", ") }), f.apply(p, a));
+            }
+          return h(e);
+        };
+      p = new P(el, { ...o, events });
+      window.__p = p;
+      return p;
+    };
+    W.__seen = true;
+    window.YT.Player = W;
+  };
+  window.__how = () => {
+    try { return [window.__p.getPlayerState(), Math.round((window.__p.getCurrentTime() || 0) * 10) / 10, window.__p.isMuted(), window.__p.getVideoData?.()?.video_id]; } catch { return null; }
+  };
+  let was = "";
+  setInterval(() => {
+    const note = document.querySelector(".dj-tube-note")?.innerText?.trim() ?? "";
+    const h = window.__how();
+    const now = JSON.stringify([h && [h[0], h[2], h[3]], note]);
+    if (now !== was) say({ player: h, note });
+    was = now;
+  }, 100);
+}
+
+/* the walk */
+async function WALK() {
+  if (window.top !== window) return;
+  const s = window.__s;
+  const say = window.__say;
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const send = async (to, what) => {
+    for (let k = 0; k < 5; k++)
+      try { return await (await fetch(to, { method: "POST", body: JSON.stringify(what ?? {}) })).json(); } catch { await sleep(300); }
+    return {};
+  };
+  const want = async (what) => {
+    const { id } = await send("/__want", what);
+    for (let k = 0; k < 160; k++) {
+      if ((await send("/__done", { id })).done) return true;
+      await sleep(200);
+    }
+    say({ late: what });
+    return false;
+  };
+  const till = async (test, ms) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) { const got = test(); if (got) return got; }
+    return null;
+  };
+  const shot = (name) => want({ do: "shot", name: `${s} ${name}` });
+  /** the next page of the walk, in this same tab: an older one left open would be another big screen */
+  const onwards = async () => { const { next } = await send("/__through"); if (next) location.replace(next); };
+  if (!document.body) await new Promise((ok) => addEventListener("DOMContentLoaded", ok));
+
+  // where the page lies on the glass, on a page of its own: a press on the site's own would be the tap this is about
+  // (three presses: it lies on its side, and the finger may count from another corner)
+  if (s === "glass") {
+    await sleep(4000);
+    let hit = null;
+    document.addEventListener("pointerdown", (e) => (hit = [e.clientX, e.clientY]));
+    const hits = [];
+    for (const [x, y] of [[300, 300], [500, 300], [300, 500]]) {
+      hit = null;
+      for (let k = 0; k < 5 && !hit; k++) { await want({ do: "tap", x, y }); await till(() => hit, 2500); }
+      hits.push(hit);
+    }
+    const g = hits.every(Boolean) ? { o: hits[0], a: [0, 1].map((k) => (hits[1][k] - hits[0][k]) / 200), b: [0, 1].map((k) => (hits[2][k] - hits[0][k]) / 200) } : { o: [300, 300 - 80], a: [1, 0], b: [0, 1] };
+    say({ step: "the page on the glass", hits, screen: [screen.width, screen.height], inner: [innerWidth, innerHeight], ua: navigator.userAgent, touch: navigator.maxTouchPoints });
+    await shot("");
+    await send("/__glass", g);
+    return onwards();
+  }
+  const glass = await send("/__glass");
+  /** a place on the page, as the finger counts it */
+  const onGlass = (px, py) => {
+    const { o, a, b } = glass;
+    const d = a[0] * b[1] - a[1] * b[0];
+    const [x, y] = [px - o[0], py - o[1]];
+    return { x: Math.round(300 + (x * b[1] - y * b[0]) / d), y: Math.round(300 + (y * a[0] - x * a[1]) / d) };
+  };
+  const slot = () => document.querySelector(".dj-tube-slot iframe, .dj-tube-frame iframe, iframe");
+  const tap = async (what) => {
+    const f = slot();
+    if (!f) return void say({ missing: what });
+    const b = f.getBoundingClientRect();
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    say({ step: `tap ${what}`, at: [b.left, b.top, b.width, b.height].map(Math.round), on: `${top?.tagName}.${top?.className?.baseVal ?? top?.className ?? ""}`, player: window.__how() });
+    await want({ do: "tap", ...onGlass(b.left + b.width / 2, b.top + b.height / 2), what });
+  };
+  const playing = () => { const h = window.__how(); return !!h && h[0] === 1 && !h[2] && h[1] > 0.3; };
+  const phone = async (what) => { const code = location.pathname.split("/").pop(); const r = await (await fetch(`/__rooms/phone/${code}/${what}`)).json(); say({ phone: what, ...r }); return r; };
+  /** tapped once, seen after a second, three and six; again if nothing plays; then the next song, as Steve did */
+  const press = async () => {
+    for (const n of [1, 2, 3]) {
+      await tap(String(n));
+      for (const at of [1, 2, 3]) { await sleep(at * 900); await shot(`tap ${n}, ${[1, 3, 6][at - 1]} s`); }
+      say({ step: `after tap ${n}: ${playing() ? "PLAYS" : "nothing"}`, player: window.__how() });
+      if (playing()) return true;
+    }
+    return false;
+  };
+  if (s.startsWith("lab")) {
+    const VID = s.includes("own") ? "M7lc1UVf-VE" : "bu7nU9Mhpyo";
+    document.body.innerHTML = '<div style="margin:60px 20px;width:760px;height:430px;background:#333"><div id="p"></div></div>';
+    const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.append(tag);
+    let ready = false;
+    window.onYouTubeIframeAPIReady = () => new window.YT.Player("p", { host: "https://www.youtube-nocookie.com", width: "100%", height: "100%", videoId: VID, playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1 }, events: { onReady: () => (ready = true), onStateChange: () => {}, onError: () => {}, onAutoplayBlocked: () => {} } });
+    await till(() => ready, 20000);
+    await sleep(800);
+    const p = window.__p;
+    if (s.includes("cue")) { await shot("cued"); await press(); }
+    if (s.includes("roll")) { p.mute(); p.playVideo(); await till(() => (window.__how()?.[1] ?? 0) > 1, 9000); await shot("rolling, muted"); await press(); }
+    if (s.includes("stop")) { p.mute(); p.playVideo(); await till(() => (window.__how()?.[1] ?? 0) > 0.05, 9000); p.seekTo(0, true); p.unMute(); await sleep(1200); await shot("its sound on: stopped"); p.pauseVideo(); p.unMute(); await sleep(1500); await shot("held"); await press(); }
+    return onwards();
+  }
+  // the big screen
+  await till(() => /^\/tv\/[A-Z0-9]{4}/.test(location.pathname), 30000);
+  await till(() => window.__p, 30000);
+  await till(() => document.querySelector(".dj-tube-note.is-ask") || playing(), 25000);
+  await sleep(1500);
+  say({ step: "the page as it opens", player: window.__how(), note: document.querySelector(".dj-tube-note")?.innerText });
+  await shot("opened");
+  if (s.includes("asked")) {
+    await phone("sit");
+    await sleep(2500);
+    await phone("ask");
+    await sleep(1500);
+    await shot("asked, 1 s");
+    await sleep(4000);
+    say({ step: "a song asked for", player: window.__how(), note: document.querySelector(".dj-tube-note")?.innerText });
+    await shot("asked, 6 s");
+  }
+  const ok = await press();
+  await phone("deck");
+  if (!s.includes("asked")) await phone("sit");
+  await sleep(1000);
+  await phone(s.includes("asked") ? "next" : "ask");
+  await sleep(7000);
+  say({ step: `the next song: ${playing() ? "PLAYS" : "nothing"}`, player: window.__how(), first: ok });
+  await shot("the next one");
+  await phone("deck");
+  return onwards();
+}
+
+/* ------------------------------------------------------------------ what's asked for, and by whom */
+let ids = 0;
+let use = "new";
+let glass = { o: [300, 220], a: [1, 0], b: [0, 1] };
+const wanted = [];
+const done = new Set();
+const walk = (process.env.STEPS ?? "glass,old-asked,new-asked,old-alone,new-alone,lab-stop,lab-roll,lab-cue").split(",");
+const note = (what) => appendFileSync(log, `${new Date().toISOString().slice(11, 21)} ${typeof what === "string" ? what : JSON.stringify(what)}\n`);
+const host = process.env.HOST_NAME ?? "127.0.0.1";
+const mac = (how, ...rest) => ipad && execFile("xcrun", ["simctl", how, ipad, ...rest], (e) => e && note({ mac: String(e).slice(0, 300) }));
+const picture = (name, then) => ipad && execFile("xcrun", ["simctl", "io", ipad, "screenshot", "--type=jpeg", join(pictures, `${String(++ids).padStart(3, "0")} ${name}.jpg`)], (e) => { if (e) note({ nopicture: String(e).slice(0, 200) }); then?.(); });
+/** the next page of the walk (none left: the finger's told) */
+function onward() {
+  const s = walk.shift();
+  if (!s) return void wanted.push({ id: ++ids, do: "end" }), {};
+  use = s.startsWith("old") ? "old" : "new";
+  note({ page: s, use });
+  return { next: `/${/^(glass|lab)/.test(s) ? "zz-walk" : "dj"}?s=${s}` };
+}
+/** the walk's first page, in Safari; by the computer's own number if the name doesn't get through */
+let seen = false;
+function open() {
+  const { next } = onward();
+  mac("openurl", `http://${host}:${port}${next}`);
+  setTimeout(() => { if (!seen) { note(`${host} didn't get through: by its number`); mac("openurl", `http://127.0.0.1:${port}${next}`); } }, 90_000);
+}
+const answers = {
+  "/__said": (w) => ((seen = true), note(w), {}),
+  "/__want": (w) => {
+    const id = ++ids;
+    if (w.do === "shot" && ipad) picture(w.name, () => done.add(id));
+    else wanted.push({ id, ...w });
+    return { id };
+  },
+  "/__done": (w) => ({ done: done.has(w.id) }),
+  "/__glass": (w) => (w && "o" in w && (glass = w), glass),
+  "/__through": () => onward(),
+  "/__next": () => wanted.shift() ?? {},
+  "/__did": (w) => (done.add(w.id), {}),
+  "/__open": () => (open(), {}),
+  "/__quit": () => ({}),
+  "/__look": (w) => (picture(w.name), {}),
+};
+const ROOMS = "/__rooms";
+const AT = Number(process.env.ROOMS_PORT ?? 8787);
+const server = createServer((q, s) => {
+  if (q.url.startsWith(`${ROOMS}/`)) {
+    const to = request({ host: "127.0.0.1", port: AT, path: q.url.slice(ROOMS.length), method: q.method, headers: { ...q.headers, host: `127.0.0.1:${AT}` } }, (r) => { s.writeHead(r.statusCode, r.headers); r.pipe(s); });
+    to.on("error", (e) => (note({ rooms: String(e).slice(0, 200), path: q.url }), s.headersSent ? s.end() : s.writeHead(502).end()));
+    return void q.pipe(to);
+  }
+  const { pathname } = new URL(q.url, "http://127.0.0.1");
+  const answer = answers[pathname];
+  if (answer) {
+    let said = "";
+    q.on("data", (d) => (said += d));
+    q.on("end", () => {
+      let what = {};
+      try { what = JSON.parse(said || "{}"); } catch { what = said; }
+      s.setHeader("content-type", "application/json");
+      s.end(JSON.stringify(answer(what)));
+    });
+    return;
+  }
+  // (no service worker: it would keep the first of the two sites)
+  if (pathname === "/sw.js") return void s.writeHead(404).end();
+  const inject = `<script>(${SAID})();(${WALK})()</script>`;
+  if (pathname === "/zz-walk") return void s.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${inject}</head><body style="margin:0;height:100vh;background:#445"></body></html>`);
+  const at = (d, p) => join(DIST[d], normalize(p).replace(/^(\.\.[/\\])+/, ""));
+  const here = [use, ...Object.keys(DIST)];
+  let file = here.map((d) => at(d, pathname)).find((f) => existsSync(f) && statSync(f).isFile());
+  if (!file && !extname(pathname)) file = at(use, "index.html");
+  if (!file) return void s.writeHead(404).end();
+  s.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
+  s.setHeader("cache-control", "no-store");
+  if (!file.endsWith(".html")) return void createReadStream(file).pipe(s);
+  s.end(readFileSync(file, "utf8").replace("<head>", `<head>${inject}`));
+});
+server.on("upgrade", (q, from, first) => {
+  if (!q.url.startsWith(`${ROOMS}/`)) return void from.destroy();
+  const to = connect(AT, "127.0.0.1", () => {
+    const heads = [];
+    for (let i = 0; i < q.rawHeaders.length; i += 2) heads.push(`${q.rawHeaders[i]}: ${/^host$/i.test(q.rawHeaders[i]) ? `127.0.0.1:${AT}` : q.rawHeaders[i + 1]}`);
+    to.write(`GET ${q.url.slice(ROOMS.length)} HTTP/1.1\r\n${heads.join("\r\n")}\r\n\r\n`);
+    if (first.length) to.write(first);
+    from.pipe(to).pipe(from);
+  });
+  const gone = () => (from.destroy(), to.destroy());
+  from.on("error", gone);
+  to.on("error", gone);
+});
+server.listen(Number(port), () => console.log(`the pages are up, at ${host}:${port}`));

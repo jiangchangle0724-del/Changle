@@ -29,7 +29,7 @@ export type YtPlayer = {
   unMute(): void;
   isMuted(): boolean;
   setVolume(v: number): void;
-  cueVideoById(id: string): void;
+  cueVideoById(id: string, startSeconds?: number): void;
   loadVideoById(id: string): void;
   getPlayerState(): number;
   getCurrentTime(): number;
@@ -247,6 +247,8 @@ export class Tube {
   /** when a mute was first seen on a song meant to be heard */
   private mutedAt = 0;
   private blockedSaid = false;
+  /** the browser has stopped one here, and none's been heard since: the next waits for its tap at once (`wait`) */
+  private refused = false;
   /** it was heard before the room paused it (播放 carries it on from there, its sound on) */
   private wasOn = false;
   /** how loud a song plays here (100: whole) */
@@ -455,6 +457,8 @@ export class Tube {
   /** The video on, from its start: with its sound at once where this player has been heard before; else, or from the middle, muted till its own picture moves. */
   private load(muted = false) {
     const p = this.p!;
+    // (Safari stopped one already, and nobody has tapped the video since: this one would only stop too)
+    if (this.refused && tapFirst()) return this.wait(this.from);
     this.quiet = muted || !(this.proved && this.armed && !this.from && this.loudNo < 2);
     if (this.quiet) p.mute();
     else {
@@ -754,14 +758,34 @@ export class Tube {
     this.to("start", "starting");
   }
 
-  /** It can't start by itself: hold it at the start with its sound on, and ask for a tap. */
+  /** It can't start by itself: ask for a tap. */
   private blocked() {
     const p = this.p;
     if (!p || this.step === "tap") return;
     this.armed = this.proved = false;
+    this.refused = true;
+    // (one that was heard and wouldn't play on: from where it was)
+    let t = 0;
+    try {
+      t = this.stale || this.quiet ? 0 : p.getCurrentTime() || 0;
+    } catch {
+      /* the player says nothing yet */
+    }
+    this.wait(t > 1 ? t : this.from);
+  }
+
+  /**
+   * Waiting for a tap: YouTube's own cover of the song, its play button in the middle, its sound on. A tap anywhere on
+   * that starts it, on every browser. (Till Dec 26 it was held paused where it had stopped: on Steve's iPad that was a
+   * black picture with nothing to press, and a tap on it didn't start the song: "会这样黑屏幕，点了电视那一端也不行".)
+   */
+  private wait(from: number) {
+    const p = this.p!;
     this.quiet = false;
-    p.pauseVideo();
+    this.from = from;
     p.unMute();
+    p.setVolume(this.loud);
+    p.cueVideoById(this.video, from);
     this.to("tap", "tap");
     if (!this.blockedSaid) {
       this.blockedSaid = true;
@@ -781,6 +805,8 @@ export class Tube {
     this.learn(t, now);
     this.note(`heard ${Math.round(now - t * 1000 - this.goAt)} ms off its moment`);
     this.armed = this.proved = true;
+    this.refused = false;
+    this.from = 0;
     this.to("on", "playing");
     this.h.playing(this.video);
   }
@@ -895,6 +921,8 @@ export class Tube {
       }
       case "start":
       case "tap": {
+        // (just asked to wait: what the player says is still from before)
+        if (this.step === "tap" && age < 300) return;
         if (this.stale) {
           // (it ended, or it plays further in than this one can have got: the video before's, still)
           if (st === ENDED || (st === PLAYING && t > age / 1000 + 1)) {
