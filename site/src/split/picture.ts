@@ -139,7 +139,7 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
   const rowOf = (s: (typeof steps)[number]): PictureRow => {
     const interest = s.paid ? 0 : lateOn(l, s, at);
     const moved = !!movedOf(l, s.paid);
-    const changed = s.paid ? "" : changedText("changed" in s ? (s.changed ?? []) : [], s.amount, l.currency, lang);
+    const changed = s.paid ? "" : changedText(l, s, undefined, lang);
     return {
       from: face(s.from),
       to: face(s.to),

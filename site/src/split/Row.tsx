@@ -1,5 +1,5 @@
 /** An expense as its row in the list says it, there and wherever one is about to be recorded (SayIt.tsx). */
-import { CornerDownRight, Diff, Paperclip } from "lucide-react";
+import { CornerDownRight, Diff, HandCoins, Paperclip } from "lucide-react";
 import type { Lang } from "../i18n";
 import type { Entry, Expense, Ledger } from "./core";
 import { money, signedMoney } from "./format";
@@ -40,11 +40,11 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
 export function ExpenseRow({ e, ledger, me, lang, day }: { e: Expense; ledger: Ledger; me: string | undefined; lang: Lang; day?: string }) {
   const extras = extrasText(e.tip, e.tax, e.paidIn?.currency ?? ledger.currency, lang);
   const kind = categoryOf(e);
-  // (brought from another ledger, or an amount changed between two people: nothing bought, so no kind; who is owed and who owes)
+  // (brought from another ledger, an amount changed between two people, or one paying for the other: nothing bought, so no kind; who is owed and who owes)
   if (e.carried || e.offset)
     return (
       <>
-        <span className="split-kind-mark is-neutral" aria-hidden="true">{e.carried ? <CornerDownRight /> : <Diff />}</span>
+        <span className="split-kind-mark is-neutral" aria-hidden="true">{e.carried ? <CornerDownRight /> : e.covers ? <HandCoins /> : <Diff />}</span>
         <span className="split-row-text">
           <strong>{calledOf(e, lang)}</strong>
           <span>{e.carried ? carriedLine(e, ledger, me, lang) : offsetLine(e, ledger, me, lang)}</span>

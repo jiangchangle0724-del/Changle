@@ -4,26 +4,30 @@
  *    something still to be paid. Dismissed, it doesn't ask about that one again.
  *  - CarrySheet, from there or from ⋯: who is owed and who owes, and one button. That ledger's latest is asked for first
  *    (somebody may have paid since this phone last looked), and with no signal it waits.
- *  - CarriedSheet: the entry opened, here or, as a transfer that went there, in the old ledger (Paid.tsx): what it is, and
- *    sending it back.
+ *  - CarriedSheet: the entry opened, here or, as a transfer that went there, in the old ledger (Paid.tsx): what it is, who
+ *    has paid their part of it by itself, and undoing it.
  */
-import { Check, CornerUpLeft, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
+import { haptic } from "../lib/sound";
 import type { FxState } from "../tools/fx";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
-import { carriesTo, type Carry } from "./carry";
-import { carryOver, endsOf, otherLedgers, sendBack } from "./carrying";
-import { convert, paidBy, portionsOf, type Expense, type Ledger, type Transfer } from "./core";
+import { carriesTo, movesOf, stepKey, type Carry, type MoveNow } from "./carry";
+import { carryOver, endsOf, otherLedgers, payPart, sendBack } from "./carrying";
+import { convert, lateOn, type Expense, type Ledger, type Transfer } from "./core";
 import { decimalsOf, money } from "./format";
-import { nameFor } from "./lines";
-import { Face, TodaysRates } from "./parts";
+import { useDay } from "./Late";
+import { nameFor, paysLine } from "./lines";
+import { TodaysRates } from "./parts";
+import { tonesOf } from "./people";
+import { Pick, Picks } from "./Picks";
 import { todaysRate } from "./rates";
 import { useSaved } from "./store";
-import { hearNow } from "./syncing";
+import { hearNow, record } from "./syncing";
 import { say } from "./words";
 import { tiny } from "./worldart";
 import { worldOf } from "./worldname";
@@ -71,26 +75,6 @@ export function CarryNudge({ ledger, carries, lang, onSee }: { ledger: Ledger; c
   );
 }
 
-/** Who is owed and who owes, a line each: those who are owed first, the most first. */
-function Sides({ nets, ledger, me, lang, currency }: { nets: Record<string, number>; ledger: Ledger; me: string | undefined; lang: Lang; currency: string }) {
-  const sides = ledger.members.filter((m) => nets[m.id]).sort((a, b) => nets[b.id] - nets[a.id]);
-  // (those who owe, the most first)
-  const rows = [...sides.filter((m) => nets[m.id] > 0), ...sides.filter((m) => nets[m.id] < 0).reverse()];
-  return (
-    <ul className="split-carry-sides">
-      {rows.map((m) => (
-        <li key={m.id}>
-          <Face name={m.name} ledger={ledger} id={m.id} />
-          <strong>{nameFor(ledger, m.id, me, lang)}</strong>
-          <span className={nets[m.id] > 0 ? "is-owed" : "is-owing"}>
-            {say(lang, nets[m.id] > 0 ? "personGets" : "personOwes")} {money(Math.abs(nets[m.id]), currency, lang)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** 把没转的带过来. `from`: the ledger to begin with, null for the last one used. */
 export function CarrySheet({ open, from, onClose, ledger, me, lang, onCarried }: { open: boolean; from: string | null; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang; onCarried: (id: string) => void }) {
   const toast = useToast();
@@ -126,6 +110,7 @@ export function CarrySheet({ open, from, onClose, ledger, me, lang, onCarried }:
   const amount = c ? (across && rate ? across(c.amount) : c.amount) : 0;
   const gone = c ? [...new Set(c.stay.flatMap((s) => [s.from, s.to]))].filter((x) => !c.who.has(x)).map((x) => c.from.members.find((m) => m.id === x)?.name ?? "").filter(Boolean) : [];
   // (someone who wasn't at the last one is told of it by being here: said before, not after)
+  const tones = tonesOf(ledger.members);
   const strangers = c ? ledger.members.filter((m) => m.id !== me && ![...c.who.values()].includes(m.id)).map((m) => nameFor(ledger, m.id, me, lang)) : [];
   const bring = () => {
     if (!now) return;
@@ -176,7 +161,12 @@ export function CarrySheet({ open, from, onClose, ledger, me, lang, onCarried }:
             </ul>
           )}
           <p className="split-note">{say(lang, "carryBody", { name: c.from.name })}</p>
-          <Sides nets={c.nets} ledger={ledger} me={me} lang={lang} currency={c.from.currency} />
+          <Picks label={say(lang, "carriedTitle", { name: c.from.name })}>
+            {c.steps.map((s) => {
+              const [from, to] = [c.who.get(s.from)!, c.who.get(s.to)!];
+              return <Pick key={stepKey(s)} on={false} tone={tones[from]} line={paysLine(ledger, from, to, me, lang)} amount={money(s.amount + (s.late ?? 0), c.from.currency, lang)} way={to === me ? "is-owed" : from === me ? "is-owing" : ""} />;
+            })}
+          </Picks>
           {c.late && <p className="split-note">{say(lang, "carryLate")}</p>}
           {gone.length > 0 && <p className="split-note">{say(lang, "carryStay", { who: gone.join(say(lang, "nameAnd")), n: c.stay.length })}</p>}
           {strangers.length > 0 && <p className="split-note">{say(lang, "carrySeen", { who: strangers.join(say(lang, "nameAnd")) })}</p>}
@@ -199,29 +189,66 @@ export function useSendBack(ledger: Ledger | undefined, lang: Lang) {
   };
 }
 
-/** Why it can't be sent back from this phone, and how it can. */
+/** Why it can't be undone from this phone, and how it can. */
 export function whyNot(e: Expense | Transfer, ledger: Ledger, lang: Lang): string {
-  const locked = endsOf(e, ledger) === "locked";
-  return e.kind === "expense" ? say(lang, locked ? "carriedLocked" : "carriedAway", { name: e.carried?.name ?? "" }) : say(lang, locked ? "movedLocked" : "movedElsewhere", { name: e.moved?.name ?? "" });
+  const why = endsOf(e, ledger);
+  return e.kind === "expense"
+    ? say(lang, why === "locked" ? "carriedLocked" : why === "paid" ? "carriedPaid" : "carriedAway", { name: e.carried?.name ?? "" })
+    : say(lang, why === "locked" ? "movedLocked" : why === "paid" ? "movedPaid" : "movedElsewhere", { name: e.moved?.name ?? "" });
 }
 
+/** One of the transfers brought over can be marked as paid by itself: once the server knows such a payment (it learns of it a minute after the page does). */
+const PARTS: boolean = false;
+
+/** Another tap on a row this soon after the one that ticked it is the same finger again. */
+const AGAIN_MS = 1000;
+
+/** What some of the transfers come to: what they leave people owed. */
+const comesTo = (moves: Pick<MoveNow, "from" | "to" | "amount">[]): number => {
+  const nets = new Map<string, number>();
+  for (const m of moves) {
+    nets.set(m.to, (nets.get(m.to) ?? 0) + m.amount);
+    nets.set(m.from, (nets.get(m.from) ?? 0) - m.amount);
+  }
+  return [...nets.values()].reduce((sum, n) => sum + Math.max(0, n), 0);
+};
+
 /**
- * What was brought over, opened: from which ledger, who is owed and who owes, and sending it back. On a phone without that
- * ledger it can only be taken out of this one (that one may be gone for good), and says what that does.
+ * What was brought over, opened: from which ledger, and each transfer it stands for. Somebody may pay theirs by itself
+ * after it was brought (Steve, 2026-12-25: 我导入了上一份账单，这个人临时给我转了上一份的钱): a tap on it marks it paid, another takes
+ * that back, and 结清 has them that much less to pay. And undoing it all. On a phone without that ledger it can only be
+ * taken out of this one (that one may be gone for good), and says what that does.
  */
-export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onClose }: { ledger: Ledger; /** the entry open; null: none */ id: string | null; me: string | undefined; lang: Lang; mayChange: boolean; onRemove: (id: string) => void; onClose: () => void }) {
+export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onPaid, onClose }: { ledger: Ledger; /** the entry open; null: none */ id: string | null; me: string | undefined; lang: Lang; mayChange: boolean; onRemove: (id: string) => void; /** a transfer marked as paid by itself: its payment */ onPaid?: (t: { id: string; from: string; to: string }) => void; onClose: () => void }) {
   const back = useSendBack(ledger, lang);
+  const toast = useToast();
+  const now = useDay();
   const found = ledger.entries.find((e): e is Expense => e.id === id && e.kind === "expense" && !!e.carried && e.gone === undefined);
   const last = useRef(found);
   if (found) last.current = found;
   const e = last.current;
   const name = e?.carried?.name ?? "";
-  const nets: Record<string, number> = {};
-  if (e) {
-    for (const [who, n] of Object.entries(paidBy(e))) nets[who] = (nets[who] ?? 0) + n;
-    for (const [who, n] of Object.entries(portionsOf(e, ledger))) nets[who] = (nets[who] ?? 0) - n;
-  }
+  const moves = useMemo(() => (e ? movesOf(ledger, e) : []), [ledger, e]);
   const ends = e ? endsOf(e, ledger) : "away";
+  const just = useRef<{ id: string; at: number } | null>(null);
+  const sum = (n: number) => money(n, ledger.currency, lang);
+  const tones = tonesOf(ledger.members);
+  const open = moves.filter((m) => !m.paid && !m.squared);
+  const paid = moves.filter((m) => m.paid);
+  const tap = (m: MoveNow) => {
+    if (!e) return;
+    if (m.paid) {
+      if (just.current?.id === m.paid.id && performance.now() - just.current.at < AGAIN_MS) return;
+      haptic(6);
+      if (!record(ledger.id, { do: "out", entry: m.paid.id, at: Date.now() })) toast(say(lang, "notSaved"), { tone: "warning" });
+      return;
+    }
+    const made = payPart(ledger, e, m, lateOn(ledger, { amount: m.amount }, now));
+    if (!made) return toast(say(lang, "notSaved"), { tone: "warning" });
+    haptic(12);
+    just.current = { id: made, at: performance.now() };
+    onPaid?.({ id: made, from: m.from, to: m.to });
+  };
   return (
     <Sheet
       open={!!found}
@@ -232,12 +259,13 @@ export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onClos
       footer={
         e &&
         mayChange &&
-        ends !== "locked" && (
+        ends !== "locked" &&
+        ends !== "paid" && (
           <Button
             tone="quiet"
             size="lg"
             block
-            icon={ends === "away" ? Trash2 : CornerUpLeft}
+            icon={ends === "away" ? Trash2 : Undo2}
             onClick={() => {
               onClose();
               if (ends === "away") onRemove(e.id);
@@ -251,10 +279,37 @@ export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onClos
     >
       {e && (
         <div className="split-carry">
-          <p className={`split-figure ${sizeClass(money(e.amount, ledger.currency, lang))}`}>{money(e.amount, ledger.currency, lang)}</p>
-          <Sides nets={nets} ledger={ledger} me={me} lang={lang} currency={ledger.currency} />
+          <div>
+            <p className={`split-figure ${sizeClass(sum(open.length ? comesTo(open) : e.amount))}`}>{sum(open.length ? comesTo(open) : e.amount)}</p>
+            {/* (said as it changes: the figure over it is what is left) */}
+            <p className="split-note" role="status">
+              {!open.length ? say(lang, "partAll") : paid.length ? say(lang, "partSome", { all: sum(e.amount), paid: sum(comesTo(paid)) }) : ""}
+            </p>
+          </div>
+          <Picks label={say(lang, "carriedTitle", { name })}>
+            {moves.map((m) => {
+              const line = paysLine(ledger, m.from, m.to, me, lang);
+              const amount = sum(m.amount + lateOn(ledger, { amount: m.amount, paid: m.paid?.id, late: m.paid?.late }, now));
+              const said = { line, amount };
+              return (
+                <Pick
+                  key={`${m.from}>${m.to}`}
+                  on={!!m.paid || m.squared}
+                  fresh={!!m.paid && just.current?.id === m.paid.id}
+                  tone={tones[m.from]}
+                  line={line}
+                  small={m.paid ? say(lang, "paid") : m.squared ? say(lang, "partSquared") : undefined}
+                  amount={amount}
+                  way={m.paid || m.squared || !me ? "" : m.to === me ? "is-owed" : m.from === me ? "is-owing" : ""}
+                  said={say(lang, m.paid ? "unmarkPaidFor" : "partPaidFor", said)}
+                  onTap={PARTS && mayChange && !m.squared ? () => tap(m) : undefined}
+                />
+              );
+            })}
+          </Picks>
+          {PARTS && mayChange && open.length > 0 && <p className="split-note">{say(lang, "partHint")}</p>}
           <p className="split-note">{say(lang, "carriedBody", { name })}</p>
-          {mayChange && <p className="split-note">{typeof ends === "string" ? whyNot(e, ledger, lang) : say(lang, "carriedBackWhy", { name })}</p>}
+          {mayChange && <p className="split-note">{typeof ends === "string" ? whyNot(e, ledger, lang) : `${say(lang, "carriedBackWhy", { name })}${paid.length ? `${lang === "en" ? " " : ""}${say(lang, "carriedBackPaid")}` : ""}`}</p>}
         </div>
       )}
     </Sheet>

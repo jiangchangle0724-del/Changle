@@ -25,7 +25,7 @@ import { useToast } from "../ui/Toast";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
 import { CATEGORY_GEL } from "./categories";
 import { applyChange } from "./changes";
-import { alongside, daysLate, expensesOf, graceDay, lateOn, settlement, sinceSquare, type Ledger, type Settlement } from "./core";
+import { alongside, daysLate, expensesOf, graceDay, lateOn, openOffsets, settlement, sinceSquare, type Ledger, type Settlement } from "./core";
 import { mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
 import { money, percent } from "./format";
 import { byKind } from "./kinds";
@@ -33,7 +33,7 @@ import { whenText } from "./history";
 import { dayCounted, dueNow, lateDays } from "./interest";
 import { AutoRow } from "./AutoRemind";
 import { LateRow, useDay } from "./Late";
-import { CATEGORY_WORD, changedText, movedOf, paysLine, summaryLines } from "./lines";
+import { CATEGORY_WORD, changedText, movedOf, partOf, paysLine, summaryLines } from "./lines";
 import { thankSoon, useThanks, type Soon } from "./mailbook";
 import { MailRow } from "./Mails";
 import { tonesOf } from "./people";
@@ -294,6 +294,8 @@ export function SettleView({
   const hint = (r: Line): string => {
     const went = movedOf(ledger, r.paid);
     if (went) return say(lang, "movedTo", { name: went.name });
+    const whole = partOf(ledger, r.paid);
+    if (whole) return say(lang, "paidPart", { name: whole });
     if (r.paid) return say(lang, thanked?.[r.paid]?.state === "sent" ? "paidThanked" : "paid");
     if (viewing || !me) return say(lang, "notPaid");
     if (r.to === me) return remindedWhen(ledger.id, r.from, lang) || (askAll ? "" : say(lang, "rowRemind"));
@@ -342,7 +344,7 @@ export function SettleView({
           {money(dueNow(ledger, r, now), ledger.currency, lang)}
           {lateOn(ledger, r, now) > 0 && <small>{say(lang, "lateIn", { amount: money(lateOn(ledger, r, now), ledger.currency, lang) })}</small>}
           {/* (改金额: how much of it was changed, so whoever else looks can tell why it isn't what the expenses come to) */}
-          {!r.paid && changedText(r.changed ?? [], r.amount, ledger.currency, lang) && <small>{changedText(r.changed ?? [], r.amount, ledger.currency, lang)}</small>}
+          {!r.paid && changedText(ledger, r, me, lang) && <small>{changedText(ledger, r, me, lang)}</small>}
         </span>
       </button>
     </li>
@@ -398,7 +400,7 @@ export function SettleView({
         {!square && (
           <header className="split-plan-head">
             <h2>{shown.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: shown.steps.length })}</h2>
-            <p>{done ? say(lang, "remaining", { done, n: left }) : say(lang, ledger.members.some((m) => m.id === ledger.hub) ? "followList" : "fewest")}</p>
+            <p>{done ? say(lang, "remaining", { done, n: left }) : say(lang, ledger.members.some((m) => m.id === ledger.hub) || openOffsets(ledger).some((e) => e.covers) ? "followList" : "fewest")}</p>
           </header>
         )}
         {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
