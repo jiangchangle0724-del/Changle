@@ -73,6 +73,8 @@ export interface Shop {
   notice?: Announcement | null;
   /** 休息几天 (T112, src/engine/away.ts): the days it's away, whenever they were, or none */
   away?: Away | null;
+  /** 一般多久确认 (T188, src/engine/answers.ts): how long the latest waited for its word, as its row keeps them; none yet: absent */
+  answers?: string;
 }
 
 export type OfferStatus = "draft" | "open" | "closed";

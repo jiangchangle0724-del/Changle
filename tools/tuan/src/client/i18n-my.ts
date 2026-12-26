@@ -1868,6 +1868,7 @@ export const MY_STRINGS = {
   shopHowGoods: { zh: "正在接单的商品，同名的算一件。", en: "Goods taking orders now; one per name." },
   shopHowPhotos: { zh: "正在接单的每件商品都有图片。", en: "Every good taking orders has a picture." },
   shopHowStars: { zh: "平均 {stars} 星以上，评价够数就升级。", en: "An average of {stars} stars or more, from enough reviews." },
+  shopHowQuick: { zh: "看最近 20 单和预约：三个里有两个在这个时间里确认，就算。只算早上 9 点到晚上 9 点，夜里来的不急。买家下单前看得到「一般多久确认」。", en: "From your latest 20 orders and bookings: two in three confirmed within this time. Only 9 am to 9 pm counts, so what comes at night can wait. Buyers see how soon you usually confirm before they order." },
   shopHowRegulars: { zh: "来过两次以上的顾客：下单、预约、定制都算，看手机号。", en: "Customers who came back: two or more orders, visits or custom orders with the same number." },
   shopHowYears: { zh: "从开店那天算起。", en: "Counted from the day the shop opened." },
   ownerPermitsTitle: { zh: "卫生许可核实", en: "Health permit checks" },

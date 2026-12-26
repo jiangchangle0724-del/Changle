@@ -36,6 +36,7 @@ import { LastTime, useLastTime } from "./LastTime";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
+import { paceText } from "./pace";
 import { DockGoal, Perks } from "./Deals";
 import { ShopCart } from "./ShopCart";
 import { ShareDoor } from "./ShareDoor";
@@ -542,6 +543,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             <section class="shop-part" key="contact" data-part="contact">
               <h2 class="shop-part-title">{t("shopReach")}</h2>
               <Reach contact={shop.contact} />
+              {shop.pace && <p class="hint">{paceText(shop.pace)}</p>}
               <PayHow shop={shop} />
             </section>
           )
@@ -836,6 +838,7 @@ function IntroSheet({ parts, at, shop, look, onClose, onPhoto }: { parts: Told[]
           {part === "contact" && (
             <>
               <Reach contact={shop.contact} heading="h4" />
+              {shop.pace && <p class="hint">{paceText(shop.pace)}</p>}
               <PayHow shop={shop} heading="h4" />
             </>
           )}

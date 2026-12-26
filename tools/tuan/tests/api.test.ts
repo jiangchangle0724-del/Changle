@@ -6544,7 +6544,7 @@ describe("勋章 (T75)", () => {
     const mine = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug)!;
     expect(mine.badges?.find((badge) => badge.id === "orders")).toEqual({ id: "orders", level: 1, top: 4, next: { need: 50, have: 1 } });
     expect(mine.badges?.find((badge) => badge.id === "sales")).toEqual({ id: "sales", level: 0, top: 4, next: { need: 100_000, have: 3800 } });
-    expect(mine.badges?.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "regulars", "years"]);
+    expect(mine.badges?.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "quick", "regulars", "years"]);
   });
 
   it("home puts the shops with more badges first (examples still last)", async () => {

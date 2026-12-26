@@ -20,6 +20,7 @@ import { ApiFail, booted, bookingTail, getBook, getBooking, leaveSeats, newKey, 
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
 import { came } from "../came";
 import { clockSpan, clockText, getLang, type Key, t } from "../i18n";
+import { paceText, waitText } from "./pace";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
@@ -455,7 +456,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           <p class="hint">{price !== null ? t("bookPay", { m: money(price) }) : t("bookPayThere")}</p>
           {kind.price !== null && kind.minutes === null && billText(plan) && <p class="hint">{t("bookBilled", { rule: billText(plan) })}</p>}
           {plan.hold > 0 && <p class="hint">{t("bookHold", { n: plan.hold })}</p>}
-          {plan.ask && <p class="hint">{t("bookAsks")}</p>}
+          {plan.ask && <p class="hint">{page.shop.pace ? `${t("bookAsks")} ${paceText(page.shop.pace)}` : t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}
           <Translated of={[page.shop.name, page.shop.away?.say, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
           {wide && foot}
@@ -593,7 +594,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
   const over = gone || booking.status === "done" || booking.status === "noshow";
   const coming = booking.status === "new" || booking.status === "confirmed";
   const title: Key = gone ? "bkStageGone" : booking.status === "new" ? "bkStageWait" : booking.status === "here" ? "bkStageHere" : booking.status === "done" ? "bkStageDone" : booking.status === "noshow" ? "bkStageMissed" : "bkStageOk";
-  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? t("bkWaitLine") : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(now, booking.at) }) : t("bkNow")) : "";
+  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? waitText(shop, booking.createdAt, now, t("bkWaitLine")) : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(now, booking.at) }) : t("bkNow")) : "";
   const people = booking.people > 1 ? t("bookPeopleN", { n: booking.people }) : booking.people === 1 ? t("bookPeopleOne") : "";
   const again = `${BASE}/s/${shop.slug}/book?kind=${booking.kind}`;
   return (

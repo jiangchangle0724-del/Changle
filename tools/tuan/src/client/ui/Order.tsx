@@ -23,6 +23,7 @@ import { go, replaceAddress } from "../nav";
 import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, previewCart, tailOf } from "../api";
 import { answerQuestion, cancelOrder, getTalk, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
+import { waitText } from "./pace";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -363,6 +364,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const { order, offer, shop, point, rule } = page;
   const gone = order.status === "cancelled";
   const stage = stageOf(page);
+  // (while it waits for the shop's word: until about when to expect it, T188, from when it was placed or last changed)
+  const stageLine = stage.line === t("stageWaitConfirmLine") ? waitText(shop, Math.max(order.createdAt, order.updatedAt), Date.now(), stage.line) : stage.line;
   const pickup = !gone && !order.picked && order.how === "pickup";
   const received = !gone && order.picked && (rule?.kind !== "post" || !!order.receivedAt);
   // (still to be had, at a place or a time)
@@ -469,7 +472,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         )}
         <div class="stage" data-state={gone ? "gone" : received ? "done" : undefined} aria-live="polite">
           <h1 class="stage-title" key={stage.title}>{t(stage.title)}</h1>
-          {stage.line && <Lines key={stage.line} class="stage-line" text={stage.line} />}
+          {stageLine && <Lines key={stageLine} class="stage-line" text={stageLine} />}
           {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
           )}

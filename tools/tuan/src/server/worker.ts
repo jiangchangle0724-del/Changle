@@ -135,6 +135,7 @@ import { hadOn, perDay, timesFor } from "../engine/days";
 import { slotOf, weekdayOf } from "../engine/slots";
 import { priceAt } from "../engine/sale";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX } from "../engine/offer";
+import { waitedFor, wakingMinutes } from "../engine/answers";
 import { awayLeft, isAway, readAway } from "../engine/away";
 import { DOOR_DAYS, DOOR_MAX } from "../engine/place";
 import { bookedPlaces, type BookedOrder, isLinkKey, isOpen, KEY_RE, leftOf, linkKey, LINES_MAX, NOTE_MAX, onSale, orderLimits, priceCart, quoteOf, sameQuote, takeGoods, takeOrder, taxesOn, TRACK_MAX, without, type Refused } from "../engine/order";
@@ -155,7 +156,7 @@ import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { suggestSlug } from "../engine/slug";
 import { fullName, SOURCES, weighed, type DeliveryRule, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
-import { awayOf, cardOf, offerPage, orderPage, stateOf } from "../engine/view";
+import { awayOf, cardOf, offerPage, orderPage, paceIn, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { nextTimes, nextTitle, readWeekly, ROLL_WITHIN, weeklyOut } from "../engine/rolls";
@@ -234,6 +235,7 @@ import {
   markHere,
   seeHere,
   markOrder,
+  noteAnswers,
   markPayments,
   membersOf,
   offerHead,
@@ -698,7 +700,7 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
     saying,
     shopReviews(db, shop.id, REVIEWS_SHOWN),
     // 勋章: the ones it has earned, and nothing of the numbers behind them
-    shopFactsOf(db, [{ id: shop.id, createdAt: shop.createdAt ?? now, permits: shop.permits, permit: shop.permit, checkedAt: shop.checkedAt ?? null }], now, saying),
+    shopFactsOf(db, [{ id: shop.id, createdAt: shop.createdAt ?? now, permits: shop.permits, permit: shop.permit, checkedAt: shop.checkedAt ?? null, answers: shop.answers }], now, saying),
     planned.then((plan) => (plan?.on ? bookingNow(db, shop, plan, now) : undefined)),
     // 定制 (T83): what it makes to order
     live ? customPlanOf(db, shop.id) : null,
@@ -1208,7 +1210,7 @@ async function moveMyRun(req: Request, env: Env, ctx: ExecutionContext | undefin
         if (!marked.has(order.code)) continue;
       }
       const fresh = paid ? await orderByCode(db, order.code) : order;
-      const got = fresh && (await applyMove(env, ctx, book, fresh, { do: "picked", on }, now, nameOf(who)));
+      const got = fresh && (await applyMove(env, ctx, book, fresh, { do: "picked", on }, now, nameOf(who), []));
       if (typeof got === "string") return refuse(got);
       if (!got) continue;
     }
@@ -3017,6 +3019,7 @@ async function pushAct(req: Request, env: Env, ctx: ExecutionContext | undefined
   }
   const fresh = (await orderByCode(db, act.code)) ?? order;
   await stepped(db, act.code, "confirmed", act.email, now);
+  await noteWaits(db, ctx, book.shop, [waitedFor(order, now)]);
   await afterwards(ctx, tellBuyer(env, book, fresh, "confirmed", now));
   return said("confirmed", fresh);
 }
@@ -3425,12 +3428,18 @@ function readWeights(input: unknown, order: Order): { itemId: string; actual: nu
   return weights;
 }
 
+/** 一般多久确认 (T188): how long these had waited for the shop's first word (none for one that had it), kept with the shop once whatever asked is answered; an example's stay as they were made up. */
+async function noteWaits(db: D1Database, ctx: ExecutionContext | undefined, shop: Pick<Shop, "id" | "demo">, waits: readonly (number | null)[]): Promise<void> {
+  const known = waits.filter((wait): wait is number => wait !== null);
+  if (known.length && !shop.demo) await afterwards(ctx, noteAnswers(db, shop.id, known));
+}
+
 /**
  * One move a merchant makes on an order (src/client/ui/MyOffer.tsx): the order as it stands after;
  * an error's code for one it can't take; null when the order changed while this was on its way (to
  * be read again and tried once more). What its buyer's phones hear goes with it, and 邀请有礼's thanks.
  */
-async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: OfferBook, order: Order, input: Record<string, unknown>, now: number, by: string): Promise<Order | ApiErrorCode | null> {
+async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: OfferBook, order: Order, input: Record<string, unknown>, now: number, by: string, /** how long each it answers first had waited (T188) */ waits: (number | null)[]): Promise<Order | ApiErrorCode | null> {
   const db = env.DB;
   let ok: boolean;
   if (input.do === "cancel") {
@@ -3475,6 +3484,7 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
   const step: [StepKind, string] =
     input.do === "cancel" ? ["cancelled", ""] : input.do === "confirm" ? ["confirmed", ""] : input.do === "picked" ? [input.on ? "picked" : "unpicked", ""] : input.do === "track" ? ["track", fresh.track] : ["weighed", ""];
   await stepped(db, fresh.code, step[0], by, now, step[1]);
+  if (input.do === "confirm" || input.do === "cancel" || (input.do === "picked" && input.on)) waits.push(waitedFor(order, now));
   // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
   const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track && (!order.post || order.pickedAt === null) ? "sent" : null;
   if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
@@ -3516,12 +3526,17 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
       if (!fresh) return refuse("notfound");
       if (!moved.has(code)) return json({ order: visible(fresh), changed: { code, expectedDue: row.expectedDue, due: dueOf(fresh) } } satisfies Moved);
       if (input.on) await sawPaid(db, [code], now);
+      if (input.on) await noteWaits(db, ctx, book.shop, [waitedFor(order, now)]);
       if (input.on && fresh.paidAt === now) await afterwards(ctx, tellBuyer(env, book, fresh, "paid", now));
       return json({ order: visible(fresh) } satisfies Moved);
     }
-    const got = await applyMove(env, ctx, book, order, input, now, nameOf(who));
+    const waits: (number | null)[] = [];
+    const got = await applyMove(env, ctx, book, order, input, now, nameOf(who), waits);
     if (typeof got === "string") return refuse(got);
-    if (got) return json({ order: visible(got) } satisfies Moved);
+    if (got) {
+      await noteWaits(db, ctx, book.shop, waits);
+      return json({ order: visible(got) } satisfies Moved);
+    }
     // it changed while this was on its way: once more, from what it is now
   }
   return refuse("busy");
@@ -3564,6 +3579,7 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
     const moved = await markPayments(db, book.shop.id, reconcile ? null : offerId, rows, true, now, nameOf(who));
     await sawPaid(db, [...moved], now);
     const changed: AmountChange[] = [];
+    const waits: (number | null)[] = [];
     // Read only for feedback and notifications. Never retry a refused mark.
     for (const row of rows as CheckedPayment[]) {
       const order = await orderByCode(db, row.code);
@@ -3571,11 +3587,14 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
       const source = order.offerId === offerId ? book : await loadBook(db, order.offerId);
       if (!source || source.shop.id !== book.shop.id) continue;
       if (moved.has(row.code)) {
+        // (as it was before the mark: unpaid, and last touched when it was placed)
+        waits.push(waitedFor({ ...order, paidAt: null, updatedAt: order.createdAt }, now));
         if (order.paidAt === now) await afterwards(ctx, tellBuyer(env, source, order, "paid", now));
       } else if (order.rev !== row.expectedRev || dueOf(order) !== row.expectedDue || order.status === "cancelled" || (reconcile && order.final === null)) {
         changed.push({ code: row.code, expectedDue: row.expectedDue, due: dueOf(order) });
       }
     }
+    await noteWaits(db, ctx, book.shop, waits);
     return json({ done: moved.size, passed: rows.length - moved.size, ...(changed.length ? { changed } : {}) } satisfies BulkMoved);
   }
   // Clients continuing a selection ask for fresh checks. Older clients expect counts only.
@@ -3583,6 +3602,7 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
   const move = { do: input.do, on: true };
   /** Already as the move would leave it. */
   const already = (order: Order) => (move.do === "confirm" ? order.status === "confirmed" : order.pickedAt !== null);
+  const waits: (number | null)[] = [];
   let done = 0;
   let passed = 0;
   for (const code of codes) {
@@ -3592,7 +3612,7 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
       const order = await orderByCode(db, code);
       if (!order || order.offerId !== offerId || order.status === "cancelled") break;
       const skip = already(order);
-      const got = skip ? order : await applyMove(env, ctx, book, order, move, now, nameOf(who));
+      const got = skip ? order : await applyMove(env, ctx, book, order, move, now, nameOf(who), waits);
       if (got === null) continue;
       if (typeof got === "string") break;
       if (got.status === "confirmed") confirmed?.push({ code, expectedRev: got.rev, expectedDue: dueOf(got) });
@@ -3602,6 +3622,7 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
     if (moved) done++;
     else passed++;
   }
+  await noteWaits(db, ctx, book.shop, waits);
   return json({ done, passed, confirmed } satisfies BulkMoved & { confirmed?: CheckedPayment[] });
 }
 
@@ -3647,7 +3668,7 @@ async function bookable(db: D1Database, slug: string): Promise<{ shop: Shop; pla
 
 const bookShop = (shop: Shop, now: number): BookPage["shop"] => {
   const { name, kind, look, contact, demo } = cardOf(shop, now);
-  return { slug: shop.slug, name, kind, look, contact, demo, ...awayOf(shop, now) };
+  return { slug: shop.slug, name, kind, look, contact, demo, ...awayOf(shop, now), ...paceIn(shop) };
 };
 async function bookData(db: D1Database, slug: string, now: number): Promise<BookPage | null> {
   const found = await bookable(db, slug);
@@ -3685,7 +3706,7 @@ async function bookingPage(db: D1Database, shop: Shop, plan: BookingPlan | null,
       code: one.code, kind: one.kind, what: one.what, unit: plan?.unit ?? "table", at: one.at, end: one.end, day: plan ? dayOf(plan, one.at) : vancouverDay(one.at), people: one.people, name: one.name, tail: tailOf(one.phone), note: one.note,
       status: one.status, byShop: one.byShop, price: bookingPrice(one, one.at, Math.round((one.end - one.at) / 60_000), plan ?? {}), createdAt: one.createdAt,
     },
-    shop: { slug: shop.slug, name: shop.name, contact: shop.contact, demo: !!shop.demo, color, logo, look: { wechat, phone, email, instagram } },
+    shop: { slug: shop.slug, name: shop.name, contact: shop.contact, demo: !!shop.demo, color, logo, look: { wechat, phone, email, instagram }, ...paceIn(shop) },
     address: plan?.address ?? "",
     // (门牌, T111: once it's theirs, and until it's over)
     ...(await doorSaid(toCome && (one.status === "confirmed" || one.status === "here"), toCome && one.status === "new", () => shopDoorOf(db, shop.id, "booking"))),
@@ -4397,6 +4418,7 @@ async function moveOwnBooking(req: Request, env: Env, ctx: ExecutionContext | un
   if (plan && move.do === "place" && one.status === "here") await carryWants(db, shop.id, atOf(plan, one), { ...atOf(plan, one), place: move.place }, one.hereAt ?? one.at);
   const fresh = await bookingByCode(db, code);
   if (!fresh) return refuse("notfound");
+  if (one.status === "new" && one.source === "online") await noteWaits(db, ctx, shop, [wakingMinutes(Math.max(one.createdAt, one.updatedAt), now)]);
   const event = TOLD[move.do];
   if (event && !shop.demo && fresh.source === "online") await afterwards(ctx, tellBooker(env, shop, fresh, event, now));
   if (move.do !== "confirm" && move.do !== "here") await seatsFreed(env, ctx, shop, now);

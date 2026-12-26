@@ -32,6 +32,7 @@ import { pushStep } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, cameBy } from "../api";
 import { amountOf, clockSpan, getLang, leftText, said, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
+import { paceText } from "./pace";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines, TogetherDoor } from "./CartLines";
@@ -2120,7 +2121,8 @@ function Checkout({
           </div>
         </dl>
         {estimate && <p class="hint">{t("weighNote")}</p>}
-        <p class="hint">{t(asks ? "presentLater" : "payNow")}</p>
+        {/* (with how long the shop's word on it usually takes, T188) */}
+        <p class="hint">{asks ? t("presentLater") : page.shop.pace ? t("payNowPace", { pace: paceText(page.shop.pace) }) : t("payNow")}</p>
         <PayHow shop={page.shop} heading={null} />
         {aside && wrong}
         {aside && dock}
