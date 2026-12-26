@@ -37,7 +37,7 @@ import { CATEGORY_WORD, changedText, movedOf, paysLine, summaryLines } from "./l
 import { thankSoon, useThanks, type Soon } from "./mailbook";
 import { MailRow } from "./Mails";
 import { tonesOf } from "./people";
-import { changedOn, sidesOf } from "./offset";
+import { changedOn, OFFSETS_OPEN, sidesOf } from "./offset";
 import { paidId } from "./ops";
 import { stillOwing } from "./owing";
 import { PaidSheet, useTakeBack } from "./Paid";
@@ -130,7 +130,7 @@ export function SettleView({
   // scrolls back into sight (parts.tsx: useKeyboardUp, keepInSight)
   const keyboard = useKeyboardUp(!!open);
   // 改金额 (Adjust.tsx): on the transfer's sheet, in place of the rest of it
-  const sides = useMemo(() => (line && !line.paid && mayChange ? sidesOf(ledger, line, me) : null), [ledger, line, me, mayChange]);
+  const sides = useMemo(() => (OFFSETS_OPEN && line && !line.paid && mayChange ? sidesOf(ledger, line, me) : null), [ledger, line, me, mayChange]);
   const adjusting = useAdjusting({ ledger, sides, me, lang, now, keyboard, onSaved: () => setOpen(null) });
   // 催一下: a transfer still to come to this phone's owner can be reminded of (remind.ts); the
   // 查看链接 goes with the reminder once the server has it, and a reminder sent shows on its row

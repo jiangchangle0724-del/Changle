@@ -15,7 +15,7 @@
   - `types.ts`：账本长什么样（成员、花销、已转、分法，锁没锁），只有形状没有算法
   - `money.ts`：钱是整数个最小单位（分；日元韩元就是 1 元）；打的字变成分、分变回字；换汇
   - `split.ts`：一笔花销怎么分（平分、按份数、按金额），尾差轮流
-  - `settle.ts`：最少几笔转账结清
+  - `settle.ts`：最少几笔转账结清；`bend`：两个人之间改了金额，只动他们那一笔（2026-12-25）
   - `ledger.ts`：一笔花销哪里不对、每个人的净额、结清方案和它走到哪一步
 - 算账的测试：`site/tests/split.test.ts`，随机账本 `site/tests/split/ledgers.ts`（同一个种子永远是同一个账本，Codex 的第二份实现用同一批）
 - 算账的第二份（Codex 写的，没看过 core）：`site/tests/split/second.ts`，和 core 逐项对比的测试 `site/tests/split-second.test.ts`。这两个文件归 Codex 改，见「测试」
@@ -590,6 +590,14 @@
     - 能退：新账本里点开那一笔（或左滑）「退回上一本」，旧账本里点开那一笔「退回这本」，刚带完的提示上有「撤销」，两边一起变回去。手机上没有旧那本的人退不了，能删掉，弹层里说清楚删了那本不会变回没转的；另一本锁着就说先打开。开账本的人把新账本删了，带进来的自动退回去，问的时候先说。
     - 发出去的图和文字、改动记录、导出的表格都写「带到下一本」，不写「已转」。
     - 哪里：`carry.ts`（怎么算，不碰存储）、`carrying.ts`（两本各记一笔、退回去）、`Carry.tsx`（三个弹层）。服务器用同一套规则，`carried`、`moved` 写坏了的整个改动不收（不然会算成花的钱、算成已经转了）。
+  - 改金额（Steve 2026-12-25：「我点开一个人后，我可以手动减少或者增加金额，或者修改他个人的总金额。比如说我之前在别的事情上欠了（一个朋友）20 刀，那我可以在这边抵消」）：两个地方进去。结清里点开一笔转账，「改金额」改的是那一笔；账目里点一个人的头像（或者结清下面「每个人」点一行），「改金额」改的是他一共该给、该收的。
+    - 三种改法：减少、增加、改成，打在两清自己的键盘上（电脑的键盘也行），能用 + 加起来。边打边写改完是什么：「老王 给 你 $50.00，原来 $70.00」；减过了头就写反过来谁给谁；一分不剩写「这笔就不用转了」。能写一句为什么（上次打车），不写也行。存了以后顶上「改好了 · 撤销」。
+    - 差的钱总有一个人补：和你的那笔就是你，不问。别人和别人的那笔，默认你补，旁边能选收钱的那位；付钱的人同时也要转给你的话不问你（那时候会变的是他转给你的那笔，不是点开的这笔）。你自己的总金额没有这个按钮，要改就点开那一笔。
+    - 记成账本里的一笔（`Expense.offset`：`payer` 是补给谁，分给的那一个人是谁补的）：账目里一行「你补给老王」，点开能去掉，去掉就和没改一样；改动记录里写谁改的。算进这两个人该收该给，不算花了多少（`boughtOf`），也不让利息和自动提醒的日子重新算（`changedAt`）。金额下面、转账里、发到群里的图和文字里都写「减了 $20.00」，别人看得懂他为什么和大家不一样；查看链接里看得到，改不了。
+    - 只动他们那一笔（`settle.ts` 的 `bend`，`ledger.ts` 的 `settlement`）：按改完的净额重新排「最少几笔」的话，十四个人里一大半的情况别人的转账也跟着换，三成连改的那一笔都没了。所以计划先按花销排好，再把改的金额加在那两个人之间的那一笔上，别人一分不动；两个人之间没有直接的转账，就顺着连着他们的那几笔走，笔数不变，存之前写「跟着变：……」。按这样排比重新排多一笔的时候（少见），才重新排。已经转了的照样打着勾。
+    - 一轮两清以后，上一轮改的金额不再写在新一轮的转账上（`openOffsets`）。
+    - 服务器先认得这种记录，按钮才放出来（两个 PR）：网页比服务器早上线一分多钟，那时候存的会被当成普通的一笔花销。
+    - 哪里：`offset.ts`（怎么算）、`Adjust.tsx`（画面：`useAdjusting` 两个弹层共用、`Changed` 改过的一条条、`OffsetSheet` 账目里那一行点开）。
   - 过几天没转加利息（Steve 2026-12-24：「是不是也可以设置超过三天几天不给可以自动 apply 可以 customize 的 interest 可以用推荐的」）：默认关着。结清的单子下面一行，点开选几天以后开始（1 到 60 天）、每天加多少（0.01% 到 0.09%），推荐 3 天、每天 0.05%，拿这个账本里最大的一笔算给人看；谁都能开、改、关，对所有人算数，改动记录里写着是谁。
     - 怎么算（`core/late.ts`）：从最后一笔账（记的或者删的）那天算起，或者从打开、改动的那天，哪个晚算哪个，过了这几天，没转的每一笔每天多自己的一小份；不利滚利，往下取整到分，最多和本金一样多；给收钱的那个人。日子按温哥华算（全年 UTC-7），所有手机、服务器一个数。
     - 只是算出来的，账本里不记、不改谁欠谁：计划、余额、总花费都不看它。转了的那笔记着当时多付了多少（`Transfer.late`），`amount` 还是本金。收钱的人能「利息免了」；付钱的人免不了自己的。
@@ -1176,3 +1184,4 @@
 - 2026-12-25 一大桌人的结清图（PR #2545）：`graph.ts`（`crowdOf`、`spread`，`inOrder` 从 `laidOut` 里拆出来；`pictured` 不再挑人）、`Flow.tsx`、`SettleView.tsx`、`split.css`，`words.ts` 少一句。测试：`split-screens` 第 32 节（像他那本的十四个人、一个人收、绕过去的、一个人欠十三个；1,500 桌九到三十人的，谁也不漏、谁也不压谁），`split_check.ts crowd`（两种转法、查看链接、320 宽、推过去一笔）。
 - 2026-12-25 发到群里的结清图变短：`picture.ts`（`gathered`、`PictureGroup`，`Picture` 多了 `groups`、`alone`）、`paint.ts`（`many`、`group`、`seated`、`lined`）、`summary.ts`（`about`）、`lines.ts`、`words.ts` 四句。测试：`split-screens` 第 13 节（谁在谁下面，四百桌随机的：每一笔只出现一次，写在谁头上的数就是他一共收的）和总结那节；`split_check.ts crowd` 把两种转法的图都做出来量高度。
 - 2026-12-25 底下的按钮留在底下，第二次（PR #2567）：新文件 `lib/ownScroll.ts`；`lib/unstick.ts`（`FOR_GOOD`，卡住了说一声）、`lib/oopsSend.ts`（iPhone 上每一页都看着）、`split.css`（`html.is-own-scroll`）、`SplitApp.tsx`、`parts.tsx`（`useKeyboardUp`）；两清里要滚页面、要问滚到哪儿，一律走 `ownScroll.ts` 的 `scrollPage`、`scrollPageBy`、`pageY`、`pageFits`，`split-screens` 看着，没有一处再直接动窗口。测试：`tests/unstick.test.ts` 第 3 节；`split_check.ts place` 多七条（屏幕假装短一个键盘，Safari 停下来才说；每一帧都量）；把每一页都改成自己滚，走了十一种检查；`tools/split/scripts/phones/dock.mjs` 多了「卡住」和「卡住，出去再回来」。
+- 2026-12-25 改金额（PR 见下）：新文件 `offset.ts`、`Adjust.tsx`、`tests/split-offset.test.ts`；`core/settle.ts`（`bend`）、`core/ledger.ts`（`settlement` 按先后走一遍、`Step.changed`、`openOffsets`、`offsetEnds`、`soundOffset`，`sinceSquare` 的算账拆成 `standing`）、`core/types.ts`、`core/late.ts`（`changedAt`）、`changes.ts`、`shape.ts`、`people.ts`、`People.tsx`、`Seats.tsx`、`SettleView.tsx`、`LedgerPage.tsx`、`Row.tsx`、`parts.tsx`（`Keypad` 的 `still`、`useRealKeys` 从记一笔里拆出来）、`Flow.tsx`（`Line` 就是 `Step`）、`picture.ts`、`paint.ts`、`lines.ts`（`changedText`、`offsetLine`）、`carry.ts`、`csv.ts`、`history.ts`、`words.ts`、`split.css`。测试：`split-offset`（两千五百多次随机的改，最多十四个人：该多少是多少、别人的净额不动、去掉就和原来一样、笔数是最少的、两个人之间改的别人一笔不变）、`room.test.ts` 一条；`split_check.ts adjust` 34 条，两种引擎。第二份算账（`tests/split/second.ts`）不认得改金额，随机账本里也没有，要对的话得让 Codex 加。

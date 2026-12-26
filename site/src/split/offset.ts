@@ -13,6 +13,12 @@
 import { applyChange } from "./changes";
 import { balances, offsetEnds, isAmount, nextRot, openOffsets, settlement, type Expense, type Ledger, type Step } from "./core";
 
+/**
+ * Is the button there yet? The server is a minute or so behind the page as a change goes live, and would keep a line
+ * made in that minute as an expense like any other. So it learns them first, and the button comes with the next change.
+ */
+export const OFFSETS_OPEN: boolean = false;
+
 /** Less by so much, more by so much, or so much in all. */
 export type Way = "less" | "more" | "to";
 export const WAYS: Way[] = ["less", "more", "to"];
