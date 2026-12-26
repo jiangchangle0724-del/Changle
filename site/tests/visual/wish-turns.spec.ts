@@ -1,7 +1,5 @@
-import type { Page, WebSocketRoute } from '@playwright/test';
-import { freshRoom, RoomEngine } from '../../src/shared/engine/room';
-import type { Action } from '../../src/shared/protocol';
-import { expect, NOW, test } from './fixtures';
+import { expect, test } from './fixtures';
+import { table } from './party';
 
 /**
  * Somebody at the table says 想玩: the table turns to that game by itself, on the host's phone and on the TV, with whose
@@ -10,48 +8,9 @@ import { expect, NOW, test } from './fixtures';
  * turns and when it waits is in tests/engine.test.ts.
  */
 const CODE = 'WSHH';
-const ME = 'visual-phone';
-
-async function table(page: Page) {
-  let seed = 7;
-  const room = new RoomEngine(freshRoom(CODE, NOW), { now: () => NOW, rand: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
-  for (const [pid, name] of [[ME, '小雨'], ['p1', 'jj'], ['p2', 'Ann'], ['p3', 'Ben']]) room.hello(pid, name, pid === ME);
-  room.flush();
-  const lines = new Map<WebSocketRoute, string>();
-  const asked: Action[] = [];
-  const tell = (out = room.flush()) => {
-    for (const [ws, pid] of lines) {
-      for (const e of out.events) ws.send(JSON.stringify({ t: 'event', e, now: NOW }));
-      ws.send(JSON.stringify({ t: 'room', now: NOW, room: { ...room.view(pid), screens: pid === ME ? 0 : 1 } }));
-    }
-  };
-  await page.route(/rooms\.changle\.ca\/room\/\w+\/info/, route => route.fulfill({ json: room.info() }));
-  await page.routeWebSocket('**/*', ws => {
-    ws.onMessage(raw => {
-      if (raw === '?') return ws.send('!');
-      const m = JSON.parse(String(raw)) as { t: string; c?: number; pid: string; screen?: boolean; a?: Action };
-      if (m.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: m.c, s: NOW }));
-      if (m.t === 'act' && m.a) asked.push(m.a);
-      if (m.t !== 'hello') return;
-      if (m.screen) room.screenHello(m.pid, false);
-      lines.set(ws, m.pid);
-      tell();
-    });
-  });
-  await page.addInitScript(({ code, me }) => {
-    localStorage.setItem('lazysusan.name', '小雨');
-    sessionStorage.setItem(`changle.table.${code}`, me);
-  }, { code: CODE, me: ME });
-  /** one of the others does something on their phone */
-  const does = (pid: string, a: Action) => {
-    room.act(pid, a);
-    tell();
-  };
-  return { does, asked };
-}
 
 test("the host's table turns to what somebody wants, says who, and starts it", async ({ page }) => {
-  const { does, asked } = await table(page);
+  const { does, asked } = await table(page, CODE);
   await page.goto(`/t/${CODE}`);
   await expect(page.locator('.pick-name')).toHaveText('真心话大冒险');
   does('p1', { a: 'want', game: 'undercover' });
@@ -68,7 +27,7 @@ test("the host's table turns to what somebody wants, says who, and starts it", a
 test('and so does the TV', async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' });
   await page.route('**/*', route => (new URL(route.request().url()).origin === baseURL ? route.fallback() : route.fulfill({ json: {} })));
-  const { does } = await table(page);
+  const { does } = await table(page, CODE);
   await page.goto(`/tv/${CODE}`);
   await expect(page.locator('.tv-lobby')).toContainText('真心话大冒险');
   does('p1', { a: 'want', game: 'undercover' });

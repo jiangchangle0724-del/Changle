@@ -1,5 +1,8 @@
 # changle.ca hand-off
 
+> © 2026 Steve Jiang, all rights reserved, not open source ([LICENSE](LICENSE)). This page is for whoever works on
+> changle.ca for its owner. It is not a specification for another site. 版权所有，不是开源：只给替站长干活的人看，不许拿去复刻。
+
 For the next engineer or coding assistant working on [changle.ca](https://changle.ca): adding
 games, changing the site, or the tools. Written 2026-10-30. Product rules: `site/PRODUCT.md`.
 Look and motion: `site/DESIGN.md` (what is live) and `docs/DESIGN.md` (the shared design system it is

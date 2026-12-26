@@ -5,7 +5,7 @@
  * catch up later.
  */
 import { carryChanges, movesOf, paidThere, partPaid, ticksOf, type Carry, type MoveNow } from "./carry";
-import { heldOf, everyHeld, meOf } from "./store";
+import { heldOf, everyHeld, look, meOf } from "./store";
 import { shown } from "./sync";
 import type { Expense, Ledger, Transfer } from "./core";
 import { paidId } from "./ops";
@@ -15,7 +15,7 @@ import { record } from "./syncing";
 export const otherLedgers = (id: string): { ledger: Ledger; me?: string }[] =>
   everyHeld()
     .filter((h) => h.made && h.server.id !== id)
-    .map((h) => ({ ledger: shown(h), me: meOf(h.server.id) }));
+    .map((h) => ({ ledger: look(h), me: meOf(h.server.id) }));
 
 /** Carry it over. The entry's id in the new ledger; null when that one doesn't take it (then nothing is ticked in the old one either). */
 export function carryOver(c: Carry, into: Ledger, note: string, across?: (n: number) => number): string | null {

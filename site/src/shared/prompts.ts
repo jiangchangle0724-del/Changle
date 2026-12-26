@@ -172,27 +172,64 @@ export const leftIn = (pile: readonly number[], cards: readonly Listed[], packs:
   pile.filter((i) => !!cards[i] && !cards[i].off && suits(cards[i], packs) && allow(i)).length;
 
 /*
- * 加料卡: now and then a card comes with a twist on who drinks. 双倍: two sips. 反转: the other way
- * round, whoever hasn't (谁最有可能: point at who's least likely). 连坐: whoever has takes someone
- * down with them, so it needs three.
+ * 加料卡: now and then a card comes with a twist (its words are in games/PromptTwist.tsx). Some change who drinks.
+ * 双倍: two sips. 反转: the other way round, whoever hasn't (谁最有可能: point at who's least likely). 连坐: whoever has
+ * takes someone down with them. 替罪羊: one of them, by lot, drinks two for all of them. 最慢: the last to choose drinks
+ * too. The others give whoever it lands on something to do as well. 追问: a question (data/prompts.ts, ASKS), or
+ * another sip. 三个词: the story in three words. 对视: ten seconds of looking at somebody, and whoever laughs first drinks
+ * again. 交杯: with somebody, arms linked. 换座: they swap seats with somebody.
  */
-export const TWISTS = ["double", "flip", "pair"] as const;
+export const TWISTS = ["double", "flip", "pair", "one", "last", "ask", "words", "eyes", "arms", "seat"] as const;
 export type Twist = (typeof TWISTS)[number];
-/** None in the first few cards, and a few plain ones between two of them: about one card in seven. */
-const TWIST_FROM = 5;
-const TWIST_GAP = 4;
-const TWIST_ODDS = 0.28;
+/** A table, as far as a twist cares: `hot` with 辣 or 特辣 on, `online` with a phone each, `custom` with a penalty of its own instead of a drink. */
+export type TwistAt = { mode: "never" | "likely"; players: number; hot?: boolean; online?: boolean; custom?: boolean };
+/** Where some of them can't come: connecting two people takes three, one phone can't tell who was slow, and phones answering in secret can't drag anybody in. */
+const COMES: Partial<Record<Twist, (at: TwistAt) => boolean>> = {
+  pair: (at) => at.players >= 3 && !at.online,
+  one: (at) => at.players >= 3 && at.mode === "never",
+  last: (at) => at.players >= 3 && !!at.online,
+  eyes: (at) => at.players >= 3,
+  arms: (at) => at.players >= 3 && !!at.hot && !at.custom,
+  seat: (at) => at.players >= 4,
+};
+/** Those with more to it than drinking: there's a line to read once it's known who. */
+export const hasMore = (t: Twist | null) => !!t && !["double", "flip", "pair", "last"].includes(t);
+/** 追问 is never the same twice, so it comes twice as often as the others. */
+const OFTEN: readonly Twist[] = ["ask"];
+/** None in the first few cards, and a few plain ones between two of them: about one card in five. */
+const TWIST_FROM = 4;
+const TWIST_GAP = 3;
+const TWIST_ODDS = 0.36;
 
 /** The twist card number `n` comes with, if any. `since`: how many cards ago the last one was; `last`: which it was. */
-export function twistFor(n: number, since: number, last: Twist | null, players: number, random: () => number = Math.random): Twist | null {
+export function twistFor(n: number, since: number, last: Twist | null, at: TwistAt, random: () => number = Math.random): Twist | null {
   if (n < TWIST_FROM || since < TWIST_GAP || random() >= TWIST_ODDS) return null;
-  const pool = TWISTS.filter((t) => t !== last && (t !== "pair" || players >= 3));
+  const pool = [...TWISTS, ...OFTEN].filter((t) => t !== last && (COMES[t]?.(at) ?? true));
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
 }
+/** A phone still on the page from before 12-25 knows these two (online). */
+export const oldTwist = (t: Twist | null | undefined): "double" | "flip" | null => (t === "double" || t === "flip" ? t : null);
 
 /** Online the answers flip one by one: when the last of `n` players' has (ms; the phones and the big screen count the same). */
 export const PROMPTS_FLIP = 110;
 export const promptsFlips = (n: number) => 260 + PROMPTS_FLIP * n;
+/** 替罪羊: the light takes this long to find whoever it is (ms; the phones, the big screen and the stamp count the same). */
+export const PROMPTS_LOT = 2000;
+/** How many it stops at on the way, and how long it stays on the last. */
+const LOT_STEPS = 13;
+const LOT_HOLD = 450;
+/** Its way round `among`, from `at` to `till` on each, slower and slower, the last of them `it`. */
+export function lotRun(among: readonly string[], it: string): { id: string; at: number; till: number }[] {
+  const from = Math.max(0, among.indexOf(it)) + LOT_STEPS * among.length;
+  const long = Array.from({ length: LOT_STEPS - 1 }, (_, k) => 1 + 3 * (k / LOT_STEPS) ** 2);
+  const unit = (PROMPTS_LOT - LOT_HOLD) / long.reduce((sum, x) => sum + x, 0);
+  let at = 0;
+  return Array.from({ length: LOT_STEPS }, (_, k) => {
+    const step = { id: among[(from - (LOT_STEPS - 1 - k)) % among.length], at, till: at + (long[k] === undefined ? LOT_HOLD : long[k] * unit) };
+    at = step.till;
+    return step;
+  });
+}
 /** 全家版 online: so long after the last face has turned, whoever folded their last finger is called on stage (ms). */
 export const PROMPTS_STAGE = 2000;
 

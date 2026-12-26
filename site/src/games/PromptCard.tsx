@@ -6,8 +6,9 @@ import { art } from "../lib/art";
 import { Tick } from "../lib/tick";
 import type { PromptsTally } from "../shared/protocol";
 import { awardsOf, fillWho, WHO, type Twist } from "../shared/prompts";
-import { usePenaltyText, useStore } from "../store";
+import { useStore } from "../store";
 import { PromptSay } from "./PromptSay";
+import { TwistTag } from "./PromptTwist";
 import "./PromptCard.css";
 
 /*
@@ -332,26 +333,6 @@ export function TitlesCard({ lang, head, people, tally, toyStyle }: { lang: Lang
         <PromptsRecap lang={lang} people={people} tally={tally} />
       </div>
     </Stock>
-  );
-}
-
-/** 加料卡: the flag over the card's edge, its name and what it changes. */
-export function TwistTag({ mode, twist, lang }: { mode: Mode; twist: Twist; lang: Lang }) {
-  const pen = usePenaltyText();
-  const zh = lang === "zh";
-  const never = mode === "never";
-  const says: Record<Twist, [string, string]> = {
-    double: [zh ? "双倍" : "Double", pen.line({ zh: "喝两口", en: "two sips" }, { zh: "罚两次", en: "twice the penalty" })],
-    flip: [
-      zh ? "反转" : "Flipped",
-      never ? pen.line({ zh: "没做过的喝", en: "whoever hasn't drinks" }, { zh: "没做过的受罚", en: "whoever hasn't pays" }) : zh ? "指最不可能的" : "point at the least likely",
-    ],
-    pair: [zh ? "连坐" : "Take one with you", pen.line({ zh: "再拉一个人陪喝", en: "pick someone to drink too" }, { zh: "再拉一个人陪罚", en: "pick someone to pay too" })],
-  };
-  return (
-    <p className="pd-twist">
-      <em>{says[twist][0]}</em> {says[twist][1]}
-    </p>
   );
 }
 
