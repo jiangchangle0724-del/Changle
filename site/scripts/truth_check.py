@@ -620,6 +620,8 @@ def screens(browser):
           const m = await import('/src/data/truthDare.ts');
           const timed = m.DARES.filter((c) => /秒|分钟/.test(c.zh) && m.saysNo(c.zh)).sort((a, b) => (en ? b.en.length - a.en.length : b.zh.length - a.zh.length)).slice(0, 4);
           m.DARES.splice(0, m.DARES.length, ...timed.map((c) => ({ ...c, heat: 1 })));
+          // (a game's first card is one from around the world: those have a part of their own, `world`)
+          (await import('/src/data/truthWorld.ts')).WORLD_DARES.splice(0);
         }""", lang == "en")
         pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
         ready(pg)
