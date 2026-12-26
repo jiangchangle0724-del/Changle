@@ -31,6 +31,8 @@ const WAYS: ((good: Good, n: number) => string)[] = [
   ([name, how, by = "份"], n) => `${how && `${how}的`}${name}${HAN[n]}${by}`,
   ([name, how], n) => `${how && `${how} `}${name} ${n}`,
   ([name, how], n) => `${name}:${how && `${how}:`}${n}`,
+  // (what one is, in brackets, then how many)
+  ([name, how, by = "份"], n) => `${name}（${how || `一${by}`}）${HAN[n]}${by}`,
 ];
 const WAYS_EN: typeof WAYS = [
   ([name, how], n) => `${n} ${how && `${how} `}${name}`,

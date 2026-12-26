@@ -365,6 +365,14 @@ describe("what people call things", () => {
     ]);
   });
 
+  // (tried on the live example shop, 2026-12-25)
+  it("in brackets what one is, and after them how many", () => {
+    const THREE = [good("ball", "红烧狮子头", "", "box"), good("pork", "梅菜扣肉"), good("dump", "水饺", "", "bag")];
+    expect(read("1. 陈伯 红烧狮子头（一盒）3盒\n2. 王姐 水饺（50只）2袋、扣肉（1份）x2\n3. 小李 水饺（2袋）\n4. 老张 狮子头（两盒）、扣肉1\n5. 小周 狮子头（3盒）水饺2袋\n6. 小吴 水饺（2袋）3点来取", THREE)).toEqual([
+      "#1 陈伯 | ball×3", "#2 王姐 | dump×2 pork×2", "#3 小李 | dump×2", "#4 老张 | ball×2 pork×1", "#5 小周 | ball×3 dump×2", "#6 小吴 | dump×2 | «3点来取»",
+    ]);
+  });
+
   // (T165)
   it("a number between what's on the list and what isn't is the one's before it, where the row begins with a thing", () => {
     const SOME = [good("sauce", "辣牛肉酱"), good("rice10", "东北大米 10kg"), good("rice5", "东北大米 5kg"), good("egg", "土鸡蛋", "", "box"), good("millet", "小米", "2lb"), good("lamb", "羊肉", "", "lb"), good("olive", "Focaccia", "olive"), good("large", "Milk tea", "large"), good("small", "Milk tea", "small")];

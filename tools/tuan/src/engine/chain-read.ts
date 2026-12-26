@@ -402,8 +402,11 @@ interface Beside extends Many {
 /** The number right after a group, or right before it. */
 const amountBy = (text: string, group: Group): Beside | null => manyAfter(text, group) ?? manyBefore(text, group);
 function manyAfter(text: string, { to }: Group): Beside | null {
-  const m = AFTER.exec(text.slice(to));
-  return m && { ...manyOf(m), from: to, at: to + m[0].indexOf(m[1]), to: to + m[0].length };
+  // ("狮子头（一盒）3盒": what's in brackets is how it's sold, and the number after them how many)
+  const sold = /^\s*\([^()]{1,8}\)/.exec(text.slice(to))?.[0] ?? "";
+  const from = sold && AFTER.test(sold) && AFTER.test(text.slice(to + sold.length)) ? to + sold.length : to;
+  const m = AFTER.exec(text.slice(from));
+  return m && { ...manyOf(m), from: to, at: from + m[0].indexOf(m[1]), to: from + m[0].length };
 }
 function manyBefore(text: string, { from }: Group): Beside | null {
   const m = BEFORE.exec(text.slice(0, from));
