@@ -78,6 +78,8 @@ const at = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
 const PAGES = [
   '/', '/tools', '/wish', '/me', '/me/friends', '/me/toy', '/member', '/privacy', '/terms', '/signin', '/split', '/nye', '/cny', '/tools/finance', '/games/family', '/g/truth-or-dare', '/tv',
+  // (a table: the host's phone, a guest's, somebody at its door)
+  '/t/HHHH', '/t/GGGG', '/t/DDDD',
   ...Object.keys(TOOLS).map(id => `/tools/${id}`),
   // (到此一游 and 藏在人群里 play on pages of their own, other Workers')
   ...GAMES.filter(g => g.ready && !g.stage && !g.speaker && g.id !== 'trip' && g.id !== 'hide').map(g => `/g/${g.slug}/play`),
