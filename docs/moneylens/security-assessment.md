@@ -3198,9 +3198,9 @@ password first, then what the pictures of the same month did not have; nothing i
 
 ### 1.37 The flowers, and the picture of one (26 December 2026)
 
-A month's spending is drawn as a flower on the home and over its review, and the year as a story; a month's and the
-year's can be kept as a picture (`web/app/ui/flower3d.ts` draws, `bloomstage.ts` and `yearstage.ts` move, `Bloom.tsx`
-and `Year.tsx` say, `Keep.tsx` and `poster.ts` make the picture, `src/app/bloom.ts` and `yearstory.ts` count). Written by Claude. It touches no sign-in, session, vault encryption, sync
+A month's spending is drawn as a flower on the home and over its review, the year as a story, and a savings goal as a
+plant as far grown as it has come; a month's and the year's can be kept as a picture (`web/app/ui/flower3d.ts` draws,
+`bloomstage.ts`, `yearstage.ts` and `goalstage.ts` move, `Bloom.tsx`, `Year.tsx` and `Goals.tsx` say, `Keep.tsx` and `poster.ts` make the picture, `src/app/bloom.ts` and `yearstory.ts` count). Written by Claude. It touches no sign-in, session, vault encryption, sync
 or authorization code, so SEC-9 asks for no second reviewer.
 
 **Where it runs.** In the page, with the browser's own WebGL 2 and no library. Its programs for the graphics chip are

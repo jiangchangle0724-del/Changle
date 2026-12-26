@@ -287,6 +287,9 @@ export class Flower {
     this.pace[p * FIELDS + SPIN]! += spin;
   }
 
+  /** Only so far open: 0 is a bud, 1 a flower. */
+  unfold(to: number): void { for (let i = 0; i < this.count; i++) this.aim[i * FIELDS + OPEN] = to; }
+
   /** One group's petals come forward and the rest pale; null: all as they are. */
   focus(group: number | null): void {
     this.chosen = group;

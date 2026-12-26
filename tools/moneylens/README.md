@@ -265,7 +265,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
 | `web/app/ui/flower3d.ts` | The flowers: petals, seeds, stems and their shadows, on WebGL 2 with no library. `Flower` is what one looks like and how far it has come to it (a spring for every number), `Garden` draws them |
-| `web/app/ui/stagecraft.ts`, `bloomstage.ts`, `yearstage.ts` | A canvas and its clock, which runs only while something moves; the home's months and the one risen out of them; the year's scenes |
+| `web/app/ui/stagecraft.ts`, `bloomstage.ts`, `yearstage.ts`, `goalstage.ts` | A canvas and its clock, which runs only while something moves; the home's months and the one risen out of them; the year's scenes; the goals' plants (`Goals.tsx`) |
 | `web/app/ui/Bloom.tsx`, `Year.tsx`, `Keep.tsx`, `poster.ts`, `petals.ts` | The home's flowers (or bars, where they cannot be drawn) and a month's by itself, the year's story, the picture to take along, and the petals' colours |
 | `web/app/ui/art.tsx`, `DoorArt.tsx` | Nobody's flowers, for the signed-out page and an empty vault |
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
@@ -816,6 +816,8 @@ be counted. The rules they keep:
 
 * The petals come to the month and add up; a category too small for one has none. With no pay in the records the heart is
   shut, and nothing is said of what was kept. More petals are not praised, and fewer are not either.
+* A goal is a plant of its own, two colours it keeps, and grown as far as it has come: a bud, half open, in full flower
+  when it is reached. It opens and closes with the amount while that is being chosen.
 * Largest category outside, smallest in. What is not asked about pales and keeps its hue: never a white flower, and
   never a flower of thin white or yellow petals (they are for funerals).
 * `--petal` (styles.css) is each category's hue at its brightest, for areas: petals, bars, rings, a key's ground. Signs

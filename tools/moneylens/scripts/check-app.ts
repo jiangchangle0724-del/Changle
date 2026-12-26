@@ -1717,9 +1717,10 @@ try {
   await screen(page, "goal-edit");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   const tripRow = page.locator(".goal-row").filter({ hasText: "旅行基金" });
-  // (how much is saved, from the account's latest statement, before the amount to reach; the ring says the same: Goals.tsx)
+  // (how much is saved, from the account's latest statement, before the amount to reach; beside it its plant, as far grown: Goals.tsx)
   await tripRow.getByText(/^(存了 .+，目标 )?\$3,000\.00$/).waitFor();
-  await tripRow.locator(".ring").waitFor();
+  await tripRow.locator(".goal-share").getByText("41%", { exact: true }).waitFor();
+  await page.locator(".goal-garden > canvas").waitFor();
   await tripRow.getByText("Cedar 支票 · 到 2027 年 3 月 31 日", { exact: true }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   // changed: the amount; the closed editor gives the focus back to its row
@@ -1730,6 +1731,7 @@ try {
   await goalAmount.fill("2000");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await tripRow.getByText(/^(存了 .+，目标 )?\$2,000\.00$/).waitFor();
+  await tripRow.locator(".goal-share").getByText("61%", { exact: true }).waitFor();
   assert.equal(await tripRow.getAttribute("aria-expanded"), "false");
   await until(page, `document.activeElement?.classList.contains("goal-row") && document.activeElement.textContent.includes("旅行基金")`, "the focus back on the goal's row");
   await page.getByText("已同步", { exact: true }).waitFor();
