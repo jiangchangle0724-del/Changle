@@ -13,6 +13,7 @@ import { Check, Circle, CircleCheck, CornerUpRight, Copy, ImageOff, Scale, Spark
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
+import { scrollPageBy } from "../lib/ownScroll";
 import { haptic } from "../lib/sound";
 import { sfx } from "../lib/sfx";
 import { track } from "../lib/track";
@@ -182,7 +183,7 @@ export function SettleView({
     const saved = anchor.current;
     if (!saved) return;
     const next = rows?.[saved.index];
-    if (next) window.scrollBy(0, next.getBoundingClientRect().top - saved.top);
+    if (next) scrollPageBy(next.getBoundingClientRect().top - saved.top);
     anchor.current = null;
   }, [shown, latest]);
   // The picture stays when everyone is square, all of it paid (Steve, 2026-12-22): it moves down as the seal comes

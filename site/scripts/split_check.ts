@@ -10248,8 +10248,10 @@ async function placing() {
 
 /**
  * An iPhone that goes on thinking its keyboard is up (lib/unstick.ts; Steve, 2026-12-25: 结清's two buttons in the middle of
- * the list). No browser here has a keyboard, so the screen as Safari then says it is, is made up: 216 short, hanging at the
- * foot of the page's own on the way down and at its top on the way up. What the glass shows is worked out from that.
+ * the list, and again an hour after they had been told how far off they were). No browser here has a keyboard, so the
+ * screen as Safari then says it is, is made up: a keyboard short, hanging at the foot of the page's own on the way down and
+ * at its top on the way up. What the glass shows is worked out from that, at every frame of a scroll. A second after the
+ * keyboard went the page scrolls by itself (lib/ownScroll.ts), and the two stay at the foot whatever a finger does.
  */
 async function stuckScreen() {
   const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -10257,7 +10259,8 @@ async function stuckScreen() {
   await a.addInitScript(() => {
     // (`short`: kept over a reload, as an iPhone's app keeps it)
     const from = Number(sessionStorage.getItem("short") ?? 0);
-    const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: 0, short: from });
+    // (`hang`: how far down it really is. Safari says so, `offsetTop`, only once the page is still)
+    const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: 0, short: from, hang: 0 });
     // (asked for each time: a page's first moments have another idea of how tall the screen is)
     Object.defineProperty(v, "height", {
       get() {
@@ -10266,17 +10269,23 @@ async function stuckScreen() {
     });
     Object.defineProperty(window, "visualViewport", { configurable: true, value: v });
     let was = 0;
+    let still = 0;
     addEventListener("scroll", () => {
-      v.offsetTop = Math.max(0, Math.min(v.short, v.offsetTop + scrollY - was));
-      // (and what is pinned to its top is that far above it: what lib/unstick.ts goes by)
-      const pin = document.querySelector<HTMLElement>(".screen-top");
-      if (pin) pin.style.marginTop = `${-v.offsetTop}px`;
-      v.pageTop = was = scrollY;
-      v.dispatchEvent(new Event("scroll"));
+      v.hang = Math.max(0, Math.min(v.short, v.hang + scrollY - was));
+      was = scrollY;
+      clearTimeout(still);
+      still = window.setTimeout(() => {
+        v.offsetTop = v.hang;
+        v.pageTop = scrollY;
+        // (and what is pinned to its top is that far above it: what lib/unstick.ts goes by)
+        const pin = document.querySelector<HTMLElement>(".screen-top");
+        if (pin) pin.style.marginTop = `${-v.hang}px`;
+        v.dispatchEvent(new Event("scroll"));
+      }, 60);
     });
     (window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => {
       v.short = px;
-      v.offsetTop = Math.min(v.offsetTop, px);
+      v.offsetTop = v.hang = Math.min(v.hang, px);
       v.dispatchEvent(new Event("resize"));
     };
   });
@@ -10286,50 +10295,109 @@ async function stuckScreen() {
   /** on the glass: how far the dock's foot is from the screen's, and the toast's top from its top */
   const glass = () =>
     pa.evaluate(() => {
-      const v = window.visualViewport!;
+      const { hang } = window.visualViewport as unknown as { hang: number };
       const [dock, toast] = [".split-dock", ".ui-toast"].map((q) => document.querySelector(q)?.getBoundingClientRect());
-      return { dock: Math.round(innerHeight - (dock!.bottom - v.offsetTop)), toast: toast ? Math.round(toast.top - v.offsetTop) : null, off: Math.round(v.offsetTop) };
+      return { dock: Math.round(innerHeight - (dock!.bottom - hang)), toast: toast ? Math.round(toast.top - hang) : null, off: Math.round(hang) };
     });
-  await pa.evaluate("window.scrollTo(0, 400)");
-  await nap(100);
-  const fine = await glass();
+  /** the page pulled by so much, as a finger or a wheel does it: the furthest the dock's foot got from the screen's on the way, and where the page is after */
+  const pulled = async (by: number) => {
+    await pa.evaluate(`(() => {
+      window.worst = 0;
+      window.going = true;
+      const see = () => {
+        const dock = document.querySelector(".split-dock")?.getBoundingClientRect();
+        if (dock) window.worst = Math.max(window.worst, Math.abs(innerHeight - (dock.bottom - visualViewport.hang)));
+        if (window.going) requestAnimationFrame(see);
+      };
+      see();
+    })()`);
+    await pa.mouse.move(196, 420);
+    for (let i = 0; i < 8; i++) {
+      // (Safari's engine has no wheel on a phone)
+      if (WEBKIT) await pa.evaluate(`(document.documentElement.classList.contains("is-own-scroll") ? document.getElementById("root") : window).scrollBy(0, ${by / 8})`);
+      else await pa.mouse.wheel(0, by / 8);
+      await nap(40);
+    }
+    await nap(250);
+    return (await pa.evaluate(`(() => {
+      window.going = false;
+      const own = document.documentElement.classList.contains("is-own-scroll");
+      return { worst: Math.round(window.worst), at: Math.round(own ? document.getElementById("root").scrollTop : scrollY), window: Math.round(scrollY), own };
+    })()`)) as { worst: number; at: number; window: number; own: boolean };
+  };
+  const well = await pulled(400);
   // typed in the search, the keyboard up; then 结清, with the field gone while it was being typed in
   await pa.evaluate("window.scrollTo(0, 0)");
   await button(pa, "search").click();
   await pa.locator(".split-search input").fill("1");
-  await pa.evaluate("window.keyboard(216)");
+  await pa.evaluate("window.keyboard(329)");
   await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
   await pa.locator("svg.split-graph").waitFor();
-  await nap(300);
-  await pa.evaluate("window.scrollTo(0, 300)");
+  const soon = await pulled(360);
+  await pa.waitForFunction("document.documentElement.classList.contains('is-own-scroll')", undefined, { timeout: 6000 }).catch(() => undefined);
   await nap(200);
-  const down = await glass();
-  await pa.evaluate("window.scrollTo(0, 230)");
-  await nap(200);
-  const some = await glass();
+  const rested = await glass();
+  const down = await pulled(300);
+  const up = await pulled(-200);
+  ok(!well.own && well.worst === 0 && soon.worst > 100, `an iPhone that thinks its keyboard is still up: pulled just then, 结清's buttons go up with the page (${soon.worst}), as Steve's did`);
+  ok(rested.dock === 0 && down.own && down.at > up.at && !down.window && !down.worst && !up.worst, `a second later the page scrolls by itself, and they stay at the foot while it is pulled down and up (${rested.dock}; ${down.worst}, ${up.worst}; ${soon.at} → ${down.at} → ${up.at}${down.own ? "" : ", the window's"})`);
+  await pa.screenshot({ path: join(out, "place-stuck-zh-393x852.png") });
   await pa.locator(".split-due-ring").nth(1).evaluate((b: HTMLElement) => b.click());
   await pa.locator(".ui-toast").waitFor();
-  await pa.evaluate("window.scrollTo(0, 420)");
-  await nap(200);
+  await nap(300);
   const told = await glass();
-  ok(fine.dock === 0 && fine.off === 0 && down.off === 216 && down.dock === 0 && some.off > 0 && some.off < 216 && some.dock === 0, `an iPhone that thinks its keyboard is still up: 结清's buttons are at the foot of the glass all the same (${down.dock}, ${some.dock} from it, the screen hanging ${down.off} and ${some.off} down)`);
-  ok(told.off > 100 && told.toast !== null && told.toast >= 0 && told.toast < 80, `and what is said, with its 撤销, is at the top of it, not above it (${told.toast})`);
-  await pa.evaluate("window.keyboard(0)");
+  ok(told.toast !== null && told.toast >= 0 && told.toast < 80 && told.off === 0, `what is said, with its 撤销, is at the top of the glass (${told.toast})`);
+  // a transfer opened: its button is there, at the foot of the glass (the short screen isn't a keyboard); it steps aside for a field being typed in, and comes back
+  await pa.locator(".split-due .split-row").first().click();
+  const foot = pa.getByRole("dialog").locator(".ui-sheet-footer");
+  await foot.waitFor({ timeout: 5000 }).catch(() => undefined);
+  await nap(500);
+  const opened = (await foot.count()) ? await foot.evaluate((f) => Math.round(innerHeight - (f.getBoundingClientRect().bottom - (visualViewport as unknown as { hang: number }).hang))) : null;
+  const field = pa.getByRole("dialog").locator("input").first();
+  await field.focus();
   await nap(200);
-  const again = await glass();
-  ok(again.dock === 0 && !(await pa.evaluate(() => document.documentElement.style.getPropertyValue("--screen-off"))), `the screen whole again: as ever (${again.dock})`);
+  const typed = await foot.count();
+  await field.evaluate((f: HTMLElement) => f.blur());
+  await nap(1300);
+  ok(opened === 0 && !typed && (await foot.count()) === 1, `a transfer opened there: its button at the foot of the glass (${opened}), away while a field is typed in (${typed}), and back`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // each view where it was left, in there as well; 记一笔 from its own top, and back
+  const at = () => pa.evaluate("Math.round(document.getElementById('root').scrollTop)") as Promise<number>;
+  const left = await at();
+  await pa.getByRole("tab", { name: t("expenses") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator(".split-search button").first().click();
+  await nap(400);
+  const list = await pulled(260);
+  await pa.locator("button.split-row").nth(4).click();
+  await pa.locator(".split-keys").waitFor();
+  const entry = await at();
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await nap(300);
+  const listAgain = await at();
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await nap(400);
+  ok(list.own && entry <= 1 && Math.abs(listAgain - list.at) <= 2 && Math.abs((await at()) - left) <= 2, `each view is where it was left in there too: the list ${list.at} → ${listAgain}, 结清 ${left} → ${await at()}, an expense from its top (${entry})`);
+  // the list of ledgers, and out of 两清: a page there scrolls as pages do
+  await button(pa, "back").first().click();
+  await pa.locator("#split-list-tab").waitFor({ state: "detached" });
+  await nap(300);
+  const start0 = await pa.evaluate(() => [document.documentElement.classList.contains("is-own-scroll"), document.getElementById("root")!.scrollTop]);
+  await pa.evaluate(() => {
+    history.pushState(null, "", "/tools");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await pa.locator(".split-ledgers").waitFor({ state: "detached" });
+  await nap(500);
+  ok(start0[0] === true && start0[1] === 0 && !(await pa.evaluate(() => document.documentElement.classList.contains("is-own-scroll"))), "the list of ledgers too, from its top; another page of the site scrolls as ever");
   // the page opened again with its screen short already, and nothing typed on it
   await pa.evaluate(() => sessionStorage.setItem("short", "216"));
+  await pa.goBack();
+  await pa.locator(".split-ledger-card, .split-ledger, a[href*='/split/']").first().waitFor();
   await pa.reload();
-  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
-  await pa.locator("svg.split-graph").waitFor();
-  await nap(1500);
-  await pa.evaluate("window.scrollTo(0, 0)");
-  await nap(200);
-  await pa.evaluate("window.scrollTo(0, 300)");
-  await nap(200);
-  const anew = await glass();
-  ok(anew.off === 216 && anew.dock === 0, `a page that comes up with the screen short already, nothing typed on it: at the foot all the same (${anew.dock}, the screen hanging ${anew.off} down)`);
+  await nap(1800);
+  ok(await pa.evaluate(() => document.documentElement.classList.contains("is-own-scroll")), "a page that comes up with the screen short already, nothing typed on it: by itself from then on");
   await a.close();
 }
 

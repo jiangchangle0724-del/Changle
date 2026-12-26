@@ -18,12 +18,15 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const field = { matches: () => true };
 const body = { matches: () => false, style: { minHeight: "" }, append: () => {} };
 const said = new Map<string, string>();
+const classes = new Set<string>();
+const root = { scrollTop: 0 };
 const doc = Object.assign(new EventTarget(), {
   activeElement: body as { matches: () => boolean },
   body,
   // (what is pinned to the top of the screen: as far above it as the screen hangs down)
   createElement: () => ({ className: "", style: { cssText: "" }, getBoundingClientRect: () => ({ top: -view.offsetTop }) }),
-  documentElement: { scrollHeight: 3000, style: { setProperty: (k: string, v: string) => void said.set(k, v), removeProperty: (k: string) => void said.delete(k) } },
+  getElementById: () => root,
+  documentElement: { scrollHeight: 3000, classList: { contains: (c: string) => classes.has(c), add: (c: string) => void classes.add(c), remove: (c: string) => void classes.delete(c) }, style: { setProperty: (k: string, v: string) => void said.set(k, v), removeProperty: (k: string) => void said.delete(k) } },
 });
 const view = Object.assign(new EventTarget(), { offsetTop: 0, height: 852, scale: 1, pageTop: 0 });
 const scrolls: number[] = [];
@@ -42,6 +45,7 @@ const win = Object.assign(new EventTarget(), {
 Object.assign(globalThis, { window: win, document: doc, requestAnimationFrame: (f: () => void) => setTimeout(f, 16) });
 
 const { offBy, startUnstick, stuck } = await import("../src/lib/unstick");
+const { allowOwnScroll, pageY, scrollPage } = await import("../src/lib/ownScroll");
 
 // ---------- 1. how far off ----------
 const end = () => 3000 - 852;
@@ -59,7 +63,8 @@ eq([stuck(at(0, 852, 0), 852, false), stuck(at(0, 636, 0), 852, false), stuck(at
 // ---------- 2. what a page is told, as it happens ----------
 const fire = (at: EventTarget, what: string, more: object = {}) => at.dispatchEvent(Object.assign(new Event(what), more));
 doc.activeElement = field;
-startUnstick();
+const heard: string[] = [];
+startUnstick((what) => heard.push(what));
 Object.assign(view, at(252, 384, 252));
 win.scrollY = 252;
 fire(view, "resize");
@@ -83,6 +88,8 @@ ok(scrolls.length > early, `one that doesn't give in while the keyboard is still
 const last = scrolls.length;
 await wait(1200);
 eq(scrolls.length, last, "and then left alone");
+eq(heard, ["the screen stayed as the keyboard left it: 852 tall, seen 100+636, pinned at -100"], "the site hears of it, once: the numbers, and nothing of what is on the page");
+eq([classes.size, pageY()], [0, win.scrollY], "a page that goes by the window stays with it");
 // a finger on the glass is let finish
 fire(win, "touchstart", { touches: [1] });
 doc.activeElement = field;
@@ -102,6 +109,60 @@ const healed = scrolls.length;
 fire(win, "scroll");
 await wait(300);
 eq([scrolls.length, said.size], [healed, 0], "a screen as it should be is never nudged");
+
+
+// ---------- 3. a page that can, scrolls by itself where nudging doesn't help ----------
+/** as Safari does it: the window at its top, the short screen is at its top too */
+const windowMoved = win.scrollTo;
+win.scrollTo = (to: { top: number }) => {
+  windowMoved(to);
+  Object.assign(view, { offsetTop: Math.min(view.offsetTop, to.top), pageTop: to.top });
+};
+const bye = allowOwnScroll();
+eq(classes.size, 0, "with nothing wrong it is an ordinary page");
+doc.activeElement = field;
+fire(doc, "focusin");
+Object.assign(view, at(252, 384, 700));
+win.scrollY = 700;
+fire(view, "resize");
+doc.activeElement = body;
+fire(doc, "focusout");
+await wait(300);
+eq(classes.size, 0, "a keyboard on its way out is given its time");
+Object.assign(view, at(329, 523, 700));
+fire(win, "scroll");
+await wait(1700);
+eq([[...classes], root.scrollTop, win.scrollY, pageY(), said.size], [["is-own-scroll"], 700, 0, 700, 0], "still short a second later: the page is where it was, in #root now, the window is at its top, and nothing is off");
+const quiet = scrolls.length;
+root.scrollTop = 900;
+fire(win, "scroll");
+await wait(400);
+eq([scrolls.length, pageY()], [quiet, 900], "scrolled in there, nothing is nudged");
+scrollPage(40);
+eq([root.scrollTop, win.scrollY], [40, 0], "sent somewhere, it goes in there");
+// a field in there, and its keyboard: the window it moved is put back at its top
+doc.activeElement = field;
+fire(doc, "focusin");
+win.scrollY = 142;
+Object.assign(view, at(142, 470, 142));
+fire(view, "scroll");
+await wait(300);
+eq(win.scrollY, 142, "while somebody types the window is where Safari wants it");
+doc.activeElement = body;
+fire(doc, "focusout");
+await wait(300);
+eq(win.scrollY, 0, "and at its top again after that");
+bye();
+eq(classes.size, 0, "the page gone, the window scrolls again");
+const next = allowOwnScroll();
+eq(classes.size, 1, "the next one scrolls by itself from its first moment");
+Object.assign(view, at(0, 852, 0));
+fire(view, "resize");
+await wait(400);
+eq(classes.size, 1, "the screen itself again: the page that is up stays as it is");
+next();
+allowOwnScroll();
+eq([classes.size, heard.length], [0, 1], "and the one after that is as ever");
 
 console.log(failed ? `\n${failed} failure(s)` : "\nall passed");
 process.exit(failed ? 1 : 0);

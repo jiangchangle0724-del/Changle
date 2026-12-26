@@ -1,7 +1,8 @@
 // The two buttons at the foot of 两清, on an iPhone whose keyboard has been up (Steve, 2026-12-25: they stood in the
 // middle of his list). The built site and 两清's server behind one address, as serve.mjs has them, and a page that goes
 // through it by itself: it types, saves with the keyboard still up, scrolls, and at each step says where Safari has the
-// screen and where the dock is on the glass. A finger presses where it's told to (site/scripts/ios_dj/finger, which
+// screen and where the dock is on the glass. It is told that the keyboard is still up (that is made up), so the page scrolls
+// by itself (site/src/lib/ownScroll.ts). A finger presses where it's told to (site/scripts/ios_dj/finger, which
 // asks here for the next place), and the Mac takes a picture. iphone.sh runs it with WALK=dock.
 //   node dock.mjs PORT SERVER_PORT DIST LOG PICTURES PHONE
 import { execFile } from "node:child_process";
@@ -30,11 +31,12 @@ async function DRIVE() {
   const say = (what) => send("/__said", { part, ...what });
   addEventListener("error", (e) => say({ error: `${e.message} (${e.filename}:${e.lineno})` }));
   addEventListener("unhandledrejection", (e) => say({ error: `unhandled: ${e.reason?.stack ?? e.reason}` }));
-  // (with this on, the nudge of lib/unstick.ts does nothing: the screen stays as Safari left it)
-  let alone = false;
-  const real = window.scrollTo.bind(window);
-  window.scrollTo = (...a) => (alone && a[0]?.behavior === "instant" && /unstick/.test(new Error().stack) ? undefined : real(...a));
   const v = window.visualViewport;
+  // (what Safari says once it is stuck, made up: a keyboard's height still gone with nobody typing. By itself no phone here
+  // has ever got there. The page then scrolls in #root, lib/ownScroll.ts, and that is for a real finger to try)
+  let short = 0;
+  const tall = Object.getOwnPropertyDescriptor(VisualViewport.prototype, "height").get;
+  Object.defineProperty(VisualViewport.prototype, "height", { configurable: true, get() { return tall.call(this) - (document.activeElement?.matches("input, textarea") ? 0 : short); } });
   const r = (n) => Math.round(n * 10) / 10;
   /** where the screen is, and how far from its foot the dock stands on the glass (0: where it should be; to Safari an
    * element's place is told from the top of what is seen) */
@@ -46,7 +48,7 @@ async function DRIVE() {
     const typing = document.activeElement?.matches("input, textarea");
     return `inner ${innerHeight}, seen ${r(v.offsetTop)}+${r(v.height)} (page ${r(v.pageTop)}), scrolled ${r(scrollY)} of ${document.documentElement.scrollHeight}, what is pinned to the top at ${r(pin.getBoundingClientRect().top)}, off ${document.documentElement.style.getPropertyValue("--screen-off") || 0}${dock ? `, dock ${r(dock.bottom)}, from the foot ${r(innerHeight - dock.bottom)}` : ""}${typing ? ", typing" : ""}${document.querySelector("dialog[open]") ? ", a sheet" : ""}`;
   };
-  // every place it passes while the page moves, a line each
+  // every place it passes while the window moves, a line each
   let was = "";
   const pass = () => {
     const now = room();
@@ -54,6 +56,17 @@ async function DRIVE() {
   };
   for (const at of [window, v]) for (const what of ["scroll", "resize"]) at.addEventListener(what, () => requestAnimationFrame(pass), { passive: true });
   setInterval(pass, 500);
+  // and while the page moves in #root, how far from the foot of the glass the dock ever got, over how many frames
+  let frames = 0;
+  let worst = 0;
+  const inside = () => {
+    const root = document.getElementById("root");
+    const dock = document.querySelector(".split-dock")?.getBoundingClientRect();
+    if (!document.documentElement.classList.contains("is-own-scroll") || !root) return "the window scrolls";
+    if (dock?.height) frames++, (worst = Math.max(worst, Math.abs(innerHeight - dock.bottom)));
+    return `scrolls by itself: ${r(root.scrollTop)} of ${root.scrollHeight - root.clientHeight}, #root ${r(root.getBoundingClientRect().top)}+${r(root.clientHeight)}, the dock never further from the foot than ${r(worst)} in ${frames} frames`;
+  };
+  addEventListener("scroll", () => requestAnimationFrame(inside), { passive: true, capture: true });
   const want = async (what) => {
     const { id } = await send("/__want", { part, ...what });
     for (let k = 0; k < 240; k++) {
@@ -79,7 +92,7 @@ async function DRIVE() {
   let n = 0;
   const shot = async (name) => {
     n++;
-    await say({ step: `${n} ${name}`, room: room() });
+    await say({ step: `${n} ${name}`, room: room(), page: inside() });
     await want({ do: "shot", name: `${part}${String(n).padStart(2, "0")} ${name}` });
   };
 
@@ -194,9 +207,13 @@ async function DRIVE() {
     await sleep(1500);
     await settle(`${name}, a search`);
   };
-  await walk("left and back", true);
-  alone = true;
-  await walk("never nudged", true);
+  // stuck, as Steve's was: a keyboard's height gone, nobody typing
+  short = 329;
+  v.dispatchEvent(new Event("resize"));
+  await sleep(2500);
+  await shot("stuck");
+  await walk("stuck", false);
+  await walk("stuck, left and back", true);
   await say({ step: "the end" });
   await want({ do: "end" });
 }

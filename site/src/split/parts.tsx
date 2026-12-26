@@ -6,7 +6,9 @@ import { CATEGORY_GEL, type Category } from "./categories";
 import { change, timings } from "./reveal";
 import { axis } from "./gesture";
 import { reduced } from "../lib/motion";
+import { pageFits, scrollPageBy } from "../lib/ownScroll";
 import { haptic } from "../lib/sound";
+import { typing } from "../lib/unstick";
 import { useRates, type FxState } from "../tools/fx";
 import { Button } from "../ui/Button";
 import { HallButton } from "../ui/HallButton";
@@ -177,12 +179,6 @@ const HOLD_MS = 450;
 const AGAIN_MS = 90;
 const FAST_MS = 50;
 
-/** Does the page stay where it is (記一笔 on most phones: one screen, nothing to scroll)? Then a finger coming down on a key is a key pressed, never the start of a scroll. */
-const staysPut = () => {
-  const page = document.scrollingElement;
-  return !page || page.scrollHeight <= window.innerHeight + 1;
-};
-
 /**
  * The keypad on 记一笔: thirteen keys under the thumb, so the amount is typed without waiting for the
  * phone's keyboard (which covers half the screen and differs between phones). The point is off for
@@ -224,7 +220,8 @@ export function Keypad({ onKey, decimals, lang }: { onKey: (k: Key) => void; dec
             disabled={off}
             aria-label={k === "back" ? say(lang, "backspace") : k === "." ? say(lang, "point") : k === "+" ? say(lang, "plus") : undefined}
             onPointerDown={(e) => {
-              if (off || e.button !== 0 || !staysPut()) return;
+              // (a page that stays where it is, 记一笔 on most phones: a finger coming down on a key is a key pressed, never the start of a scroll)
+              if (off || e.button !== 0 || !pageFits()) return;
               pressed.current.set(k, {});
               press(k);
               if (k !== "back") return;
@@ -395,18 +392,22 @@ export function bringIntoSight(rows: (HTMLElement | null)[]) {
   const over = Math.min(...spots.map((r) => r.top)) - parseFloat(room.scrollMarginTop);
   const under = Math.max(...spots.map((r) => r.bottom)) + parseFloat(room.scrollMarginBottom) - document.documentElement.clientHeight;
   const by = over < 0 ? over : Math.max(0, Math.min(under, over));
-  if (by) window.scrollBy(0, by);
+  if (by) scrollPageBy(by);
 }
 
 /** A keyboard takes at least this much of the screen (a phone's is about half of it). */
 const KEYBOARD_MIN = 150;
+/** The field left, it is gone by now, whatever the screen says. */
+const KEYBOARD_GOES = 900;
 
 /**
  * Whether the phone's keyboard is up, while `on` (a sheet with fields is open): the screen it leaves
  * the page is much shorter than the page's own (the visual viewport against the layout viewport,
  * which a keyboard doesn't change, and as they are with two fingers zoomed in too). On a computer
  * there is none, so never. It goes down after whatever tap put it away is over, so what changes
- * with it doesn't move under a finger.
+ * with it doesn't move under a finger. An iPhone can go on saying the screen is that short with the
+ * keyboard long gone (lib/unstick.ts), and a transfer then opened without its 收到了 (2026-12-25): so
+ * with nobody typing, only for the moment it takes to go.
  */
 export function useKeyboardUp(on: boolean): boolean {
   const [up, setUp] = useState(false);
@@ -416,10 +417,22 @@ export function useKeyboardUp(on: boolean): boolean {
       setUp(false);
       return;
     }
-    const check = () => setUp(document.documentElement.clientHeight - vv.height * vv.scale > KEYBOARD_MIN);
+    let timer = 0;
+    const check = () => {
+      window.clearTimeout(timer);
+      const short = document.documentElement.clientHeight - vv.height * vv.scale > KEYBOARD_MIN;
+      if (!short || typing()) setUp(short);
+      else timer = window.setTimeout(() => setUp(false), KEYBOARD_GOES);
+    };
     check();
-    vv.addEventListener("resize", check);
-    return () => vv.removeEventListener("resize", check);
+    const off = new AbortController();
+    const { signal } = off;
+    vv.addEventListener("resize", check, { signal });
+    for (const t of ["focusin", "focusout"]) document.addEventListener(t, check, { signal });
+    return () => {
+      off.abort();
+      window.clearTimeout(timer);
+    };
   }, [on]);
   return up;
 }
