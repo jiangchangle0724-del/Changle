@@ -10,6 +10,7 @@ import { ITEMS_MAX, VARIANT_MAX } from "../../engine/offer";
 import { termsOf, type Terms, type TermsDelivery, type TermsPoint } from "../../engine/terms";
 import { areas } from "../../engine/areas";
 import { fullName, UNITS, type ShopKind, type Unit } from "../../engine/types";
+import { fetched } from "../again";
 import { dropList, keptList, keptPictures, sawList, TABLE_FILES } from "../list";
 import { cents, centsText } from "../cents";
 import { getLang, t, unitName, whenText, type Key } from "../i18n";
@@ -262,7 +263,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
     if (!file || reading) return;
     setReading(true);
     setUnread("");
-    const got = await import("./table-text").then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
+    const got = await fetched(() => import("./table-text")).then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
     setReading(false);
     if ("wrong" in got) return setUnread(got.wrong);
     pictures = got.pictures;

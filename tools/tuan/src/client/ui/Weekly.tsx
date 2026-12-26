@@ -3,6 +3,7 @@ import type { HomePage } from "../../api";
 import { BASE } from "../../base";
 import { WEEKLY_DAYS, weeklyPicks, weeklyPost, type WeeklyInput, type WeeklyWords } from "../../engine/weekly";
 import { XHS_TITLE_MAX, xhsText } from "../../engine/xhs";
+import { fetched } from "../again";
 import { getHome, getMy, getOffer, getShop, photoUrl } from "../api";
 import { dayText, inWeChat, t } from "../i18n";
 import { LangSwitch, Skeleton, useLang, useTitle } from "./common";
@@ -85,7 +86,7 @@ async function prepare(plan: Plan, index: number, places: (list: string[]) => vo
     const title = t("weeklyCoverTitle");
     await sources(photos.slice(0, 4).map(tile => tile.photo));
     return async () => {
-      const { drawCover } = await import("./poster");
+      const { drawCover } = await fetched(() => import("./poster"));
       return picture(await drawCover({
         title, dates: t("weeklyCoverDates", { from: input.from, to: input.to }), count, photos,
         brand: posterHeading(t("posterBrand"), now), find: t("weeklyOpen"), address: "changle.ca/tuan",
@@ -102,7 +103,7 @@ async function prepare(plan: Plan, index: number, places: (list: string[]) => vo
     parts = shopParts(await getShop(pick.slug));
   }
   const slug = "id" in pick ? pick.shop.slug : pick.slug;
-  const { drawFlyer, photosOf } = await import("./flyer");
+  const { drawFlyer, photosOf } = await fetched(() => import("./flyer"));
   await sources(photosOf(parts));
   return async () => {
     const blob = await drawFlyer(xhsFlyer(parts, slug));

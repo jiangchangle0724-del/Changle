@@ -1,3 +1,4 @@
+import { fetched } from "../again";
 import { came } from "../came";
 import { track } from "../track";
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
@@ -135,7 +136,7 @@ export function GivenShop({ slug, given }: { slug: string; given: string }) {
   const [state, setState] = useState<"coming" | "here" | "over" | "network" | "failed">("coming");
   const load = () => {
     setState("coming");
-    const around = import("./Take");
+    const around = fetched(() => import("./Take"));
     const there = getShop(slug, given).then(
       () => "here" as const,
       (e) => (!(e instanceof ApiFail) ? "failed" : e.code === "over" || e.code === "notfound" ? "over" : e.code === "network" ? "network" : "failed"),
@@ -185,7 +186,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     let current = true;
     getMy().then(async ({ shops }) => {
       if (!shops.some((shop) => shop.slug === slug && shop.role === "full")) return;
-      const { previewLabel } = await import("../i18n-my");
+      const { previewLabel } = await fetched(() => import("../i18n-my"));
       if (current && session() === token) setPreview(() => previewLabel);
     }).catch(() => {}); // If membership cannot be verified, show the ordinary buyer page.
     return () => { current = false; };

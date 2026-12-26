@@ -15,8 +15,8 @@ export const FILE_MAX = 40_000_000;
 const ROWS_MAX = 2_000;
 const CELL_MAX = 400;
 
-/** The rows of a file as text, and the pictures in it: 〔3〕 in a row is the third of them. */
-export async function tableOf(file: ArrayBuffer): Promise<{ text: string; pictures: Blob[] }> {
+/** The rows of a file as text, and the pictures in it: 〔3〕 in a row is the third of them. `pdf`: how the reader of PDFs is fetched. */
+export async function tableOf(file: ArrayBuffer, pdf = () => import("./pdf-rows")): Promise<{ text: string; pictures: Blob[] }> {
   const bytes = new Uint8Array(file);
   if (bytes.length > FILE_MAX) throw new TableError("large");
   const starts = (...head: number[]) => head.every((byte, at) => bytes[at] === byte);
@@ -24,7 +24,7 @@ export async function tableOf(file: ArrayBuffer): Promise<{ text: string; pictur
   if (starts(0xd0, 0xcf, 0x11, 0xe0)) throw new TableError(new TextDecoder("utf-16le").decode(bytes).includes("EncryptedPackage") ? "locked" : "old");
   // (a PDF: "%PDF" at its start, or a little after it)
   if (new TextDecoder("latin1").decode(bytes.subarray(0, 1_024)).includes("%PDF-")) {
-    const list = await (await import("./pdf-rows")).pdfList(bytes);
+    const list = await (await pdf()).pdfList(bytes);
     // (nothing written in it: pages that are pictures)
     if (!list.text) throw new TableError("pdf");
     return { ...list, text: list.text.split("\n").slice(0, ROWS_MAX).join("\n") };

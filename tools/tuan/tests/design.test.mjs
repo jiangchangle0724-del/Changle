@@ -287,6 +287,12 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "party").flatMap(([, { keys }]) => keys), filling), [], "一起点's page asks for a word it never downloads");
 });
 
+test("a script fetched later is asked for again if it didn't come: through again.ts, one at a time", () => {
+  const files = readdirSync(here("../src/client/ui"), { recursive: true }).filter((name) => /\.tsx?$/.test(name));
+  const raw = files.flatMap((name) => [...read(`../src/client/ui/${name}`).matchAll(/.*(?<!typeof )(?<!fetched\(\(\) => )(?<!useSoon\(\(\) => )import\(.*/g)].map(([line]) => `${name}: ${line.trim()}`)).filter((line) => !/^lazy\.tsx: export const .* = apart\("/.test(line));
+  assert.deepEqual(raw, [], "write fetched(() => import(…)): most browsers never ask twice for a script that failed");
+});
+
 test("a buyer's stylesheet is the same rules in the same order, without what no buyer's script has a word of", () => {
   const css = `@font-face{font-family:"a.b"}.a,.gone{color:red}.a:is(.gone,.b)>i{x:1}.gone .a{x:2}@media (min-width:2px){.gone{x:3}}@media print{.b{animation:turn 1s}.gone{x:4}}html[data-x="}"] .a{x:5}@keyframes turn{to{x:6}}@keyframes left{0%{x:7}to{x:8}}`;
   const words = wordsIn([`const s="a b";`]);

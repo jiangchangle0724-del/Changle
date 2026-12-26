@@ -1,3 +1,4 @@
+import { fetched } from "../again";
 import { came } from "../came";
 import { track } from "../track";
 // 开店 (/tuan/sell): for whoever might open a shop here, what it is and why, the tool at work in three
@@ -290,7 +291,7 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
   const [pictures, setPictures] = useState<readonly Blob[]>([]);
   /** why the file chosen can't be read, in words */
   const [unread, setUnread] = useState("");
-  const load = () => void import("./TryList").then(setMod, () => undefined);
+  const load = () => void fetched(() => import("./TryList")).then(setMod, () => undefined);
   const n = mod && text.trim() ? mod.tried(text) : 0;
   const write = (next: string) => {
     load();
@@ -301,7 +302,7 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
   async function take(file: File | undefined) {
     if (!file || reading) return;
     setReading(true);
-    const got = await import("./table-text").then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
+    const got = await fetched(() => import("./table-text")).then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
     setReading(false);
     if ("wrong" in got) return setUnread(got.wrong);
     setPictures(got.pictures);

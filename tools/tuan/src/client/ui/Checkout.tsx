@@ -17,6 +17,7 @@ import { STAMP_CODE } from "../../engine/stamps";
 import { ratesOf, taxesOf, TIP_CHOICES, TIP_MAX, tipOf } from "../../engine/tax";
 import { vancouverDay } from "../../engine/time";
 import { fullName, weighed, type How } from "../../engine/types";
+import { fetched } from "../again";
 import { ApiFail, changeOrder, claimCoupon, claimedCoupons, fromOf, lookMine, myOrders, newKey, photoUrl, placeOrder, savedMe, saveMe, sourceOf, tailOf, cameBy } from "../api";
 import { came } from "../came";
 import { clockSpan, getLang, slotDayWords, slotWords, t } from "../i18n";
@@ -36,7 +37,7 @@ type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" |
 /** 送礼物 (T158): its part of checkout, a script of its own, once it's here. */
 let giftPart: typeof import("./GiftPart") | null = null;
 const NEW_GIFT: Gift = { name: "", words: "", wrap: "coral", phone: "", ask: true, door: true };
-const giftPartComes = () => import("./GiftPart").then((part) => (giftPart = part));
+const giftPartComes = () => fetched(() => import("./GiftPart")).then((part) => (giftPart = part));
 
 /** What a code takes off so much goods (none under its minimum). */
 const worth = (check: CodeCheck | null, goods: number): number => (!check || goods < check.min ? 0 : check.percent ? Math.floor((goods * check.percent) / 100) : Math.min(check.off, goods));

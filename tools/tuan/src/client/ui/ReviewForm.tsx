@@ -7,6 +7,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PublicReview } from "../../api";
 import { REVIEW_PHOTOS_MAX, REVIEW_WORDS_MAX } from "../../engine/review";
+import { fetched } from "../again";
 import { ApiFail, photoUrl } from "../api";
 import { keepReviewed } from "../api-order";
 import { t, type Key } from "../i18n";
@@ -41,7 +42,7 @@ export function PhotoPicks({
     onSending(true);
     onProblem(null);
     try {
-      const { readyPhoto } = await import("./photos");
+      const { readyPhoto } = await fetched(() => import("./photos"));
       const { large, medium, small } = await readyPhoto(file);
       const { id } = await send(large, small, medium);
       onPhotos((had) => [...had.filter((one) => one !== id), id].slice(0, max));

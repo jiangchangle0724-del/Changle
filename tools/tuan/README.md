@@ -304,7 +304,7 @@ the goods first, and what they wait for is 10 KB lighter without it. It's asked 
 it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. An address that
 opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
 asked for again. That takes an address of its own (`src/client/again.ts`, which every page and every sheet fetched later goes
-through): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
+through; a rule in `design.test.mjs` sees to it): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
 in 2026). `checkout-upgrade.spec.ts` holds both pages to a weight. The build (`scripts/build.mjs`) sorts out the rest:
 
 - what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);

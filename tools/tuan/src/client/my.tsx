@@ -25,6 +25,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
+import { fetched } from "./again";
 import { address, inMy, navigate, partsOf } from "./nav";
 import { merchantDrawable, warmMerchant } from "./nav-my";
 import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
@@ -67,7 +68,7 @@ function view<M>(file: string, load: () => Promise<M>, draw: (page: M, at: At) =
       const page = scriptMy<M>(file);
       return page ? draw(page, at) : null;
     },
-    open: async (at: At): Promise<VNode> => draw(scriptMy<M>(file) ?? (await load()), at),
+    open: async (at: At): Promise<VNode> => draw(scriptMy<M>(file) ?? (await fetched(load)), at),
   };
 }
 const editor = () => import("./ui/Editor");

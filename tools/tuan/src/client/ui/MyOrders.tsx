@@ -16,6 +16,7 @@ import { waitingHere } from "../../engine/here";
 import { ORDER_RE } from "../../engine/ids";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
+import { fetched } from "../again";
 import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
 import { clockSpan, type Key, said, saidAt, slotDayWords, t } from "../i18n";
@@ -120,7 +121,7 @@ function Made({ slug }: { slug: string }) {
   const [lost, setLost] = useState(false);
   const bring = () => {
     setLost(false);
-    import("./CustomDesk").then(
+    fetched(() => import("./CustomDesk")).then(
       (got) => setPart((customs = got)),
       () => setLost(true),
     );
