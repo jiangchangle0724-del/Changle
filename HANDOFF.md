@@ -260,6 +260,17 @@ server asks there for its 22 cities too (玩什么 asks MET itself: `tools/event
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 
+**What somebody sees before the app is there.** A page people come to by a link has its first picture in its own HTML, so on a
+phone's slow data it stands there in a second and not in three or four; the app takes over in the same place. Most are drawn by
+nobody: `site/scripts/openingDrawn.ts` lists the addresses, and while the site is built Node draws each with the app's own
+components (`scripts/draw/page.ts`: any address the router knows, in either language, for a phone that keeps what you say it
+keeps). One more page: a line in `SPOTS`, its `finish: withDrawn(…)` in `postbuild.ts`, a line in
+`tests/visual/drawn.spec.ts`, which measures both pictures against each other. What goes by the hour, by the phone or by a
+measurement in the browser is written in by `OWN` there. Effects never run in Node: a component that reads the browser while it draws
+(and not in an effect) can only find what `page.ts` gives it; if it can't be drawn, the build says so (`NO FIRST PICTURE`), the page goes
+without, and that test fails. The table, the TV, the wish jar, a friend's drawing, 一个人当裁判 and the games' cards have
+older ones of their own (`openings.ts`, `opening*.ts`, `cards.ts`).
+
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
 load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
 `dist/_headers` by the build: something new from outside (a picture, a sound, an API) is let in there,
