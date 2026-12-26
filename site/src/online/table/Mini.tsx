@@ -2,10 +2,10 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } fr
 import { SEAT_COLORS } from "../../shared/looks";
 import type { Feel } from "../../shared/loud";
 import { SEAT, type SeatMood } from "../../shared/seat";
-import { Bits } from "./Bits";
 import { ACTS } from "./feel";
 import { RESTS } from "./mood";
 import { CROWN, drawFelt, moodsOf, type Moods } from "./moods";
+import { Off } from "./Off";
 import "./guest.css";
 
 function paint(c: HTMLCanvasElement | null, m: Moods | null | undefined, mood: SeatMood, feel?: Feel) {
@@ -51,7 +51,7 @@ export const Mini = memo(function Mini({ uid, v, mood: does, feel, crown, own, c
         {mood === "idle" && !feel && <canvas ref={shut} className="guest-blink" />}
         {crown && <span className="mini-crown">{crown}</span>}
       </span>
-      {feel && <Bits f={feel} />}
+      {feel && <Off f={feel} />}
       {(does === "sleep" || feel === "sleepy") && (
         <span className="guest-zzz">
           <i />

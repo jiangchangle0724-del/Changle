@@ -15,7 +15,7 @@ const OFF: Partial<Record<Feel, [bit: string, many: number]>> = {
 };
 
 /** What comes off somebody in a mood: steam, tears, hearts, coins. Over them, and as big as they are. */
-export function Bits({ f }: { f: Feel }) {
+export default function Bits({ f }: { f: Feel }) {
   const [bit, many] = OFF[f] ?? [];
   return (
     <span className={`feel-bits is-${f}`} aria-hidden="true">

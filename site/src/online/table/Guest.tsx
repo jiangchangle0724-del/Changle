@@ -2,9 +2,9 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { art } from "../../lib/art";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import type { Feel } from "../../shared/loud";
-import { Bits } from "./Bits";
 import { CHANGED } from "./feel";
 import { FACE, plain, RESTS, TUCKED, type Mood } from "./mood";
+import { Off } from "./Off";
 import "./guest.css";
 
 export { FACE, TUCKED, type Mood } from "./mood";
@@ -91,7 +91,7 @@ export const Guest = memo(function Guest({ c, hat, crown, mood: felt = "idle", f
         {hat && !(crown && TUCKED.includes(hat)) && <Layer name={`hat-${hat}`} later={later} />}
         {crown && <Layer name="hat-crown" />}
       </span>
-      {feel && <Bits f={feel} />}
+      {feel && <Off f={feel} />}
       {(mood === "sleep" || feel === "sleepy") && <span className="guest-zzz"><i /><i /><i /></span>}
     </span>
   );

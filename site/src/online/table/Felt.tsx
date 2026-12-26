@@ -1,7 +1,7 @@
 import { art } from "../../lib/art";
 import type { Feel } from "../../shared/loud";
-import { Bits } from "./Bits";
 import { CHANGED } from "./feel";
+import { Off } from "./Off";
 import "./felt.css";
 
 /**
@@ -21,7 +21,7 @@ export function FeltFace({ f, className }: { f: Feel; className: string }) {
 export function FeltOff({ f, className }: { f: Feel; className: string }) {
   return (
     <span className={className}>
-      <Bits f={f} />
+      <Off f={f} />
     </span>
   );
 }
