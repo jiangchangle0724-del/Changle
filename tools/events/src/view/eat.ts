@@ -41,7 +41,8 @@ const afterwards = (end: number) => Math.max(LUNCH, Math.ceil((end + 5) / 30) * 
  * meal itself, is over or cancelled, or once its hour has gone by.
  */
 export function mealsOf(e: Ev, day: string, now: string): Meal[] {
-  if (e.c === "food" || e.st === "cancelled" || isOver(e, now) || MEAL.test(e.o ?? e.t)) return [];
+  // (nor by a talk on a screen: there's nowhere to eat near)
+  if (e.c === "food" || e.st === "cancelled" || e.q?.includes("w") || isOver(e, now) || MEAL.test(e.o ?? e.t)) return [];
   const meals: Meal[] = [];
   const add = (way: Meal["way"], m: number) => void (m <= LAST && meals.push({ way, at: `${day}T${clock24(m)}` }));
   const before = dayOf(e.a) < day;

@@ -63,3 +63,9 @@
 
 # 许愿罐: one wish's own address (/wish/<id>, as shared) gets the wish page and its preview, the same way
 /wish/* /wish 200
+
+# 我的好友, somebody's profile and a chat, as a friend's link or a notification opens them: their page starts as they
+# do, and has their files beside the app's (dist/me.html, u.html, chat.html: scripts/postbuild.ts). /me finds its own.
+/me/friends /me 200
+/u/* /u 200
+/chat/* /chat 200
