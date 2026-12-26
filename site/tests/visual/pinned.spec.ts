@@ -196,6 +196,24 @@ test('in Safari itself: in its box a moment after it is found stuck, and so is e
   await expect(page.locator('html')).toHaveClass(boxed, { timeout: 3000 });
 });
 
+// (html.has-sheet in 跟一单 and 约时间, .under-sheet in 随便; this site's own sheets write it on <body> itself, ui/scrollLock.ts)
+test('a page that holds itself still under a sheet is held still in its box too, and is where it was after', async ({ page }) => {
+  await phone(page);
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveClass(boxed);
+  await whole(page);
+  await page.addStyleTag({ content: 'html.has-sheet, html.has-sheet body { overflow: hidden }' });
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await still(page);
+  await page.evaluate(() => document.documentElement.classList.add('has-sheet'));
+  for (const by of [400, -200]) await pull(page, by);
+  expect(await at(page)).toBe(600);
+  await page.evaluate(() => document.documentElement.classList.remove('has-sheet'));
+  await pull(page, 400);
+  await still(page);
+  expect(await at(page)).toBeGreaterThan(650);
+});
+
 test('a sheet stands on the foot of the screen, and on the keyboard while somebody types, wherever the page is', async ({ page }) => {
   await phone(page, { keys: 0 });
   await page.goto('/');

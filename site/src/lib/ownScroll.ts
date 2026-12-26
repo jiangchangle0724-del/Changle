@@ -20,10 +20,12 @@ const LEFT = "changle.box";
 
 // (.box-more: always a pixel more than the screen, or on a page with nothing to scroll a finger would move the window
 // instead. .box-top: under the phone's clock the page fades out, as an iPhone has it where the window scrolls.
-// A page 林波舞 has turned back upright is in a box already: styles/limbo.css)
+// A page 林波舞 has turned back upright is in a box already: styles/limbo.css. The overflow gives way to anybody's own: a
+// page under an open sheet is held still by it, `html.has-sheet body` in 跟一单 and 约时间)
 const STYLE = `
 html.${CLASS} { overflow: hidden; }
-html.${CLASS}:not([data-turned]) > body { position: fixed; inset: 0; width: auto; height: auto; min-height: 0; overflow: hidden auto; overscroll-behavior-y: none; }
+html.${CLASS}:not([data-turned]) > body { position: fixed; inset: 0; width: auto; height: auto; min-height: 0; overscroll-behavior-y: none; }
+:where(html.${CLASS}:not([data-turned])) > body { overflow: hidden auto; }
 html.${CLASS}.is-near > body { overscroll-behavior-y: auto; }
 .box-more { position: absolute; top: 0; left: 0; width: 1px; height: calc(100% + 1px); visibility: hidden; pointer-events: none; }
 .box-top { position: fixed; inset: 0 0 auto; z-index: 2; height: env(safe-area-inset-top, 0px); background: inherit; -webkit-mask-image: linear-gradient(black 60%, transparent); mask-image: linear-gradient(black 60%, transparent); opacity: 0; transition: opacity var(--dur-press, 0.15s); pointer-events: none; }
@@ -74,7 +76,7 @@ export function boxPage() {
     const el = document.createElement("i");
     el.className = name;
     el.setAttribute("aria-hidden", "true");
-    body.append(el);
+    body.appendChild(el);
   }
 
   const y = window.scrollY;

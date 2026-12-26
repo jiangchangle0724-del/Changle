@@ -5,6 +5,7 @@
  * site, in a browser, is tests/visual/pinned.spec.ts. Run with `npx tsx tests/unstick.test.ts`.
  */
 import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 let failed = 0;
@@ -24,7 +25,7 @@ const field = { matches: () => true };
 const body = Object.assign(new EventTarget(), {
   matches: () => false,
   style: { minHeight: "" },
-  append: () => {},
+  appendChild: () => {},
   scrollTop: 0,
   scrollHeight: 3000,
   clientHeight: 852,
@@ -253,6 +254,18 @@ await wait(400);
 eq(body.scrollTop, 0, "but for one that sees to that itself");
 fire(win, "pagehide");
 eq(kept.get("changle.box"), '["one",0]', "and for when it is opened again, it is written down");
+
+// ---------- the pages beside this site, each built by itself (src/lib/still.ts) ----------
+// Whoever adds one: call keepStill() in its first file, or say here why not.
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+/** (两清's pages are this site's own; 心里有数 lives at an address of its own) */
+const NOT_THESE = ["tools/split", "tools/moneylens"];
+const beside = ["tools", "games"].flatMap((at) => readdirSync(ROOT + at).map((name) => `${at}/${name}`)).filter((at) => existsSync(`${ROOT}${at}/wrangler.jsonc`) && !NOT_THESE.includes(at));
+ok(beside.length >= 8, `${beside.length} of them: ${beside.join(", ")}`);
+for (const at of beside) {
+  const files = readdirSync(`${ROOT}${at}/src`, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f));
+  ok(files.some((f) => /^keepStill\(\);$/m.test(readFileSync(`${ROOT}${at}/src/${f}`, "utf8"))), `${at}: whatever is pinned to an iPhone's screen stays where it is there too`);
+}
 
 console.log(failed ? `\n${failed} failure(s)` : "\nin Safari: all passed");
 if (failed) process.exit(1);
