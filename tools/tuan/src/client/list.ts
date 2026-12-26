@@ -2,6 +2,9 @@
 // the shop's own editor to put in (ui/PasteSheet.tsx), and gone once it has, or after a month. The editor opens with it
 // once by itself; closed without adding, it's there again only when it's asked for.
 const KEY = "tuan.list";
+/** What a price list may be chosen from (T190, ui/table-text.ts): with those that can't be read, which are told what to do instead. */
+export const TABLE_FILES =
+  ".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.docx,.doc,.numbers,.pdf,text/csv,text/comma-separated-values,text/plain,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const FOR_MS = 30 * 86_400_000;
 
 interface Kept {
@@ -27,7 +30,8 @@ function write(kept: Kept): void {
   }
 }
 
-export const keepList = (text: string): void => write({ text: text.slice(0, 20_000), at: Date.now() });
+/** (as much as is read of one: src/engine/paste.ts) */
+export const keepList = (text: string): void => write({ text: text.slice(0, 80_000), at: Date.now() });
 /** The list kept here, or "". */
 export const keptList = (): string => read()?.text ?? "";
 /** One's here that no editor has opened with yet. */

@@ -11,6 +11,8 @@ import { weighed, type ShopKind, type Unit } from "./types";
 
 /** The most of a paste that's read. */
 export const PASTE_MAX = 20_000;
+/** …and of a table's rows, which say the same in more columns. */
+export const TABLE_MAX = 80_000;
 const NAME_MAX = 60;
 const PACK_MAX = 20;
 const DETAIL_MAX = 300;
@@ -44,6 +46,8 @@ export interface Pasted {
   left: string[];
   /** A column of names beside a column of prices, and not as many of one as of the other: none of them was read. */
   uneven?: { names: number; prices: number };
+  /** A table's columns that weren't taken, by their headings: what things cost the shop itself. */
+  unused?: string[];
 }
 
 // ---------- a line made plain ----------
@@ -562,72 +566,340 @@ const headIn = (text: string): string => {
 };
 const JOINING = /^#?\s*接龙(?!价)|^例[\s:：]|以下接龙|开始接龙/;
 
-/** Rows copied from a spreadsheet: which column is which, by its heading or by what's in it. */
-function readTable(lines: readonly string[]): Pasted | null {
-  const rows = lines.filter((line) => line.trim()).map((line) => line.split("\t").map((cell) => plain(cell)));
-  if (rows.length < 2 || rows.filter((row) => row.length > 1).length < rows.length * 0.7) return null;
-  const heads: [keyof PastedGood | "was", RegExp][] = [
-    ["was", /原价|市价|reg|was|compare/i],
-    ["price", /价|price|cost/i],
-    ["section", /分类|类别|类目|categor|section|type/i],
-    ["variant", /选项|口味|尺寸|颜色|option|variant|flavou?r|colou?r/i],
-    ["pack", /规格|包装|份量|重量|size|pack|weight/i],
-    ["unit", /单位|unit/i],
-    ["stock", /库存|数量|stock|qty|quantity|inventory/i],
-    ["detail", /说明|介绍|描述|备注|note|desc|detail/i],
-    ["name", /品名|名称|商品|菜名|产品|货品|名字|name|item|product|dish|title/i],
-  ];
-  const named = rows[0].map((cell) => heads.find(([, is]) => is.test(cell))?.[0] ?? null);
-  const headed = named.includes("price") && !pricesIn(rows[0].join(" "), false).length;
-  const cash = (cell: string | undefined): number | null => {
-    const m = new RegExp(`^(?:(?:ca|cad|c) ?)?[$¥]? ?(${NUM}) ?(?:[$刀元]|cad)?(?= ?(?:\\/|$))`, "i").exec(cell ?? "");
-    const cents = m ? Math.round(Number(m[1].replace(/,/g, "")) * 100) : 0;
-    return cents > 0 && cents <= MONEY_MAX ? cents : null;
+// ---------- rows and columns ----------
+
+/**
+ * What a column is, by what stands over it: the first of these that fits. `aside`: what it cost the shop, or costs
+ * others, which is the price only where there's no other; `none`: nothing a buyer reads (numbers, pictures, links, and
+ * the rest of what Shopify, Square and WooCommerce write into their files).
+ */
+type Column = "name" | "price" | "now" | "was" | "aside" | "section" | "variant" | "pack" | "unit" | "stock" | "each" | "state" | "allergens" | "fact" | "detail" | "none";
+const COLUMNS: [Column, RegExp][] = [
+  ["aside", /[进進][货貨]?[价價]|成本|供[货貨应應][价價]|拿[货貨][价價]|采[购購][价價]|批[发發]|[会會][员員][价價]|箱[价價]|\bcosts?\b|supply price|wholesale|member price|case price/],
+  ["unit", /price unit|unit type|sold by/],
+  ["pack", /[每一][箱盒包袋件份]|装箱|入[数數]|(?:per|\/) ?(?:case|box|pack|bag)\b(?!.*price)/],
+  ["none", /编[号號码碼]|[货貨条條][号號码碼]|序[号號]|图片?$|圖片?$|照片|链接|供[应應货貨]商|[利毛][润潤率利]|[销銷]量|日期|\bskus?\b|bar ?codes?|\b(?:gtin|upc|plu|id|seo|url)\b|token|handle|\bcode\b|\b(?:item|product|style|model|part) ?(?:#|no\b|num)|^(?:no\.?|#|number|status|handle|parent|position|collection|vendor|brand|supplier|tags?|item type|price type|parent item|gift card|archived|sellable|stockable|hidden|标签|品牌)$|起[订訂定]|\bmoq\b|\bmin(?:imum)?\b|\bgrams\)?$|images?\b|photos?\b|pictures?\b|google|metafield|\btax|shipping|tracker|polic|fulfil|publish|visib|enabled|alert|low stock|backorder|dates?\b|(?:option|attribute) ?\d* ?(?:one|two|three)? ?(?:name|linkedto|linked to|visible|global|default)|option name \d|modifier|included|margin|profit|download|weight unit|(?:length|width|height)\b|customer reviews|purchase note/],
+  ["was", /原[价價]|市[场場]?[价價]|[划劃][线線][价價]|平[时時][价價]|定[价價]|compare|\bwas\b|msrp|list price/],
+  ["now", /[现現特团團群折][价價]|[团團][购購][价價]|[优優]惠[价價]?|[活拼接][^\s]{0,2}[价價]|sale price|special price|\bsale\b|promo/],
+  ["price", /[价價][格钱錢]?\s*(?:[(/$].*|\S{0,3})$|\bprices?\b|^\$|\(\$\)|\bretail\b|^(?:cad|元|刀)$/],
+  ["section", /分[类類组組区區]|[类類][别別目型]|品[类類]|系列|categor|section|department|^(?:product )?type$|^group$/],
+  ["state", /状态|狀態|有[货貨]|availab|in stock\??$/],
+  ["stock", /[库庫]存|存[货貨]|余量|剩余|stock|inventory|\bqty\b|quantity|on hand|[数數]量/],
+  ["each", /限[购購]|每人|limit|max(?:imum)? per/],
+  ["allergens", /过敏|過敏|致敏|allerg/],
+  ["variant", /[选選][项項]|口味|味道|尺寸|[颜顏]色|款式|option|variant|variation|flavou?r|colou?r|attribute ?\d* ?value/],
+  ["pack", /[规規]格|包[装裝]|份量|分量|重量|[净淨]重|容量|\bsizes?\b|\bpack|weight|portion|volume/],
+  ["unit", /[单單]位|\bunits?\b|\buom\b/],
+  ["fact", /[产產]地|保[质質鲜鮮存]|[储儲]存|做法|吃法|配料|成分|origin|shelf life|storage|ingredients/],
+  ["detail", /[说說]明|介[绍紹]|描述|[备備]注|特[点點]|[简簡]介|\bnotes?\b|desc|details?|remarks?|comments?|^body/],
+  ["name", /品名|名[称稱字]|商品|菜[名品式单單]|[产產]品|[货貨]品|品[项項]|名$|中文|英文|\bnames?\b|\bitems?\b|products?|dish|title|menu|english|chinese|goods/],
+];
+/** "价格/磅", "单价（元/磅）", "Price per lb": what one of the prices under it is for. */
+const PER_HEAD = new RegExp(String.raw`(?:\/ ?|每 ?|\bper |\( ?|\b(?:by )?the )(${WORD})(?![a-z])`, "i");
+/** A price's own words in its heading: what's left of it says which of several it is ("价格（小）", "Large price"). */
+const PRICE_WORDS = /(?:[单單售零]?售?[价價][格钱錢]?|\bunit prices?\b|\bprices?\b|\bretail\b|\bregular\b(?= price)|\beach\b|\bcad\b|[$元刀()（）/:：\-–—])/gi;
+/** A row that's no good, though it has an amount. */
+const NOT_ROWS = /^(?:合[计計]|小[计計]|[总總][计計价價]|[总總]共|一共|共[计計]|total|subtotal|grand total|(?:送货|配送|运|邮|外送|運|郵)费?|小费|定金|押金|delivery(?: fee)?|shipping|deposit|tips?|tax|gst|pst)\s*[:：]?$/i;
+/** The number a till or a shelf knows it by: "A101", "20-113". */
+const CODED = /^[a-z]{0,4}[-. ]?\d[\d-]*[a-z]?$/i;
+
+/** Only in a file some shop's system wrote: the weight in it is what the parcel weighs. */
+const WRITTEN = /^(?:token|(?:url )?handle|variant sku|tax status|visibility in catalog|clover id)$/i;
+/** A word for how it's sold, by itself: "盒", "bag". */
+const WORD_ALONE = new RegExp(`^(?:${WORD})$`, "i");
+
+const headOf = (cell: string): { as: Column | null; text: string } => {
+  const text = cell.toLowerCase().replace(/_/g, " ").trim();
+  // (a line of words isn't a heading, nor is a price that's asked for: "时价")
+  return { as: text && Array.from(text).length <= (CJK.test(text) ? 16 : 40) && !NO_PRICE.test(text) ? (COLUMNS.find(([, is]) => is.test(text))?.[0] ?? null) : null, text };
+};
+/** A cell that's one price: "22", "$8.99/磅". */
+const PRICE_CELL = new RegExp(`^(?:(?:ca|cad|c) ?)?[$¥]? ?(${NUM}) ?(?:[$刀元]|cad)?(?= ?(?:\\/ ?(?!\\d)|$))`, "i");
+/** "68-120", "12起": from so much. */
+const FROM_CELL = new RegExp(`^[$¥]? ?(?:${NUM}) ?(?:[-~–至到] ?[$¥]? ?(?:${NUM})$|起$|\\+$|(?:and )?up$)`, "i");
+const inCell = (cell: string | undefined): number | null => {
+  const m = PRICE_CELL.exec(cell ?? "");
+  const cents = m ? Math.round(Number(m[1].replace(/,/g, "")) * 100) : 0;
+  return cents > 0 && cents <= MONEY_MAX ? cents : null;
+};
+/** …or that says one, or several. */
+const costs = (cell: string): boolean => inCell(cell) !== null || FROM_CELL.test(cell) || pricesIn(cell, true).length > 0;
+const aSize = (text: string): boolean => SIZE.test(text) || PHRASE_ALL.test(text);
+/** Over the names of who bought, not of what's sold. */
+const PEOPLE = /^(?:姓名|电话|電話|手机号?|手機|客[户戶](?:名[称稱]?|姓名)?|[顾顧]客|[买買]家|收[货貨]人|下[单單]人|昵称|微信[号號名]?|地址|(?:customer|buyer|full|first|last)(?: name)?|phone(?: number)?|email|address|order (?:no\.?|number|id|#|date))$/i;
+/** What a list calls itself that says nothing: no name for a group buy. */
+const NO_TITLE = /^(?:[商产產][品]?(?:清单|目录|列表)|[价價]目表|[价價]格表|[报報][价價][单單表]|菜[单單牌]|清[单單]|price ?list|menu|product(?: list)?s?|catalog(?:ue)?|inventory)$/i;
+/** A sheet's own name, as table-file.ts puts it over its rows. */
+const SHEET = /^== (.{1,31}) ==$/;
+
+/** Which column is which. */
+interface Columns {
+  /** its name, and its name in the other language beside it */
+  name: number[];
+  /** `kind`: which size it's the price of, where there's a column for each */
+  prices: { at: number; kind: string }[];
+  of: (what: Column) => number[];
+  /** what every price in the column is for ("$/lb"), or "" */
+  per: string;
+  heads: readonly string[];
+  /** the part of the list the heading over the names says it is ("热菜 | 价格") */
+  part: string;
+}
+/** …by the row over them, or null where this row isn't one. */
+function byHeads(row: readonly string[], under: readonly string[][]): Columns | null {
+  if (row.filter(Boolean).length < 2 || row.some((cell) => inCell(cell) !== null || FROM_CELL.test(cell) || pricesIn(cell, false).length > 0)) return null;
+  const heads = row.map(headOf);
+  if (heads.some(({ text }) => WRITTEN.test(text))) for (const one of heads) if (/weight/.test(one.text)) one.as = "none";
+  const share = (at: number, is: (cell: string) => boolean): number => {
+    const said = under.map((one) => one[at] ?? "").filter(Boolean);
+    return said.length ? said.filter(is).length / said.length : 0;
   };
-  const body = headed ? rows.slice(1) : rows;
-  const wide = Math.max(...body.map((row) => row.length));
-  const at = (what: keyof PastedGood | "was"): number => (headed ? named.indexOf(what) : -1);
-  const priceAt = headed ? at("price") : Array.from({ length: wide }, (_, i) => wide - 1 - i).find((i) => body.filter((row) => cash(row[i]) !== null).length >= body.length * 0.6) ?? -1;
-  if (priceAt < 0) return null;
-  const nameAt = headed && at("name") >= 0 ? at("name") : Array.from({ length: wide }, (_, i) => i).find((i) => i !== priceAt && body.filter((row) => row[i] && !/^[\d.$ ]+$/.test(row[i])).length >= body.length * 0.6) ?? -1;
-  if (nameAt < 0) return null;
+  const cash = (at: number) => share(at, costs) >= 0.5;
+  const of = (what: Column): number[] => heads.flatMap(({ as }, at) => (as === what ? [at] : []));
+  const priced = [of("price"), of("now"), of("aside"), of("was")].find((some) => some.some(cash))?.filter(cash) ?? [];
+  // ("小", "大", "6寸": a column of prices by its size alone)
+  const sizes = heads.flatMap(({ as, text }, at) => (as !== "price" && text && aSize(text) && cash(at) ? [at] : []));
+  // ("品名 规格", and nothing over the prices)
+  if (!priced.length && !sizes.length) {
+    const wide = Math.max(row.length, ...under.map((one) => one.length));
+    const bare = of("name").length ? Array.from({ length: wide }, (_, n) => wide - 1 - n).find((at) => !heads[at]?.as && share(at, (cell) => inCell(cell) !== null) >= 0.6) : undefined;
+    if (bare === undefined) return null;
+    priced.push(bare);
+  }
+  const kinds = [...priced, ...sizes].map((at) => ({ at, kind: trimmed((row[at] ?? "").replace(PRICE_WORDS, " ")) })).filter(({ kind }) => kind && aSize(kind));
+  const wordy = (at: number) => share(at, (cell) => /\p{L}/u.test(cell) && !CODED.test(cell)) >= 0.5;
+  let name = of("name").filter(wordy);
+  // (an English list calls the name its description)
+  if (!name.length) name = of("detail").filter(wordy).slice(0, 1);
+  const own = name.length > 0;
+  if (!own) name = heads.flatMap(({ as }, at) => (as === null && wordy(at) ? [at] : [])).slice(0, 1);
+  if (!name.length) return null;
+  // (one name in Chinese and one in English: both; a second of the same kind is something else)
+  const zh = (at: number) => share(at, (cell) => CJK.test(cell)) >= 0.5;
+  const other = name.find((at) => zh(at) !== zh(name[0]));
+  const prices = kinds.length > 1 && new Set(kinds.map(({ kind }) => kind.toLowerCase())).size === kinds.length ? kinds.sort((a, b) => a.at - b.at) : [{ at: priced[0] ?? sizes[0], kind: kinds.find(({ at }) => at === (priced[0] ?? sizes[0]))?.kind ?? "" }];
+  return { name: other === undefined ? [name[0]] : [name[0], other], prices, of, per: PER_HEAD.exec(row[prices[0].at] ?? "")?.[1] ?? (prices.length === 1 ? prices[0].kind : ""), heads: row, part: own ? "" : headIn(row[name[0]]) || trimmed(row[name[0]]) };
+}
+/** …or by what's in them, where nothing's said over them. */
+function byContents(rows: readonly string[][]): Columns | null {
+  const wide = Math.max(...rows.map((row) => row.length));
+  const share = (at: number, is: (cell: string) => boolean) => rows.filter((row) => is(row[at] ?? "")).length / rows.length;
+  const every = Array.from({ length: wide }, (_, at) => at);
+  const cash = every.filter((at) => share(at, (cell) => inCell(cell) !== null) >= 0.6);
+  // (one with money signs, then one with cents, then the last of them)
+  const priceAt = cash.find((at) => share(at, (cell) => /[$¥刀元]/.test(cell)) >= 0.5) ?? cash.find((at) => share(at, (cell) => /\.\d/.test(cell)) >= 0.3) ?? cash[cash.length - 1];
+  const nameAt = every.find((at) => at !== priceAt && share(at, (cell) => /\p{L}/u.test(cell) && !CODED.test(cell)) >= 0.6);
+  if (priceAt === undefined || nameAt === undefined) return null;
+  const said = (at: number, is: (cell: string) => boolean) => rows.filter((row) => row[at] && is(row[at])).length >= Math.max(1, rows.filter((row) => row[at]).length * 0.6);
+  const rest = every.filter((at) => at !== priceAt && at !== nameAt);
+  const pack = rest.filter((at) => said(at, (cell) => PHRASE_ALL.test(cell) || WORD_ALONE.test(cell))).slice(0, 1);
+  const detail = rest.filter((at) => !pack.includes(at) && said(at, (cell) => /\p{L}/u.test(cell) && !CODED.test(cell)));
+  return { name: [nameAt], prices: [{ at: priceAt, kind: "" }], of: (what) => (what === "pack" ? pack : what === "detail" ? detail : []), per: "", heads: [], part: "" };
+}
+/** "价格" over two columns, and "小" and "大" under it: one row of headings. */
+function oneHeading(rows: string[][]): string[][] {
+  for (const [at, row] of rows.slice(0, 15).entries()) {
+    const under = rows[at + 1] ?? [];
+    if ([...row, ...under].some((cell) => inCell(cell) !== null)) continue;
+    const from = row.findIndex((cell, n) => headOf(cell).as === "price" && !row[n + 1] && under[n] && under[n + 1]);
+    if (from < 0 || !aSize(under[from]) || !aSize(under[from + 1])) continue;
+    const heads = Array.from({ length: Math.max(row.length, under.length) }, (_, n) => (n >= from && under[n] && aSize(under[n]) && !row.slice(from + 1, n + 1).some(Boolean) ? under[n] : row[n] || under[n] || ""));
+    return [...rows.slice(0, at), heads, ...rows.slice(at + 2)];
+  }
+  return rows;
+}
+
+/** Two lists side by side ("菜名 价格 菜名 价格"), as menus are printed: one under the other. */
+function unfolded(rows: string[][]): string[][] {
+  const wide = Math.max(...rows.map((row) => row.length));
+  const split = (from: number, first: number, by: number): string[][] => [
+    ...rows.slice(0, from),
+    ...Array.from({ length: Math.ceil((wide - first) / by) }, (_, n) => rows.slice(from).map((row) => row.slice(first + n * by, first + (n + 1) * by))).flat().filter((row) => row.some(Boolean)),
+  ];
+  /** The columns of prices, all as far apart, with a column of names before each. */
+  const apart = (prices: readonly number[], first: number): number => {
+    const by = prices[1] - prices[0];
+    return prices.length > 1 && by > 1 && prices[0] > first && prices[0] - first < by && prices.every((at, n) => at === prices[0] + n * by) ? by : 0;
+  };
+  for (const [from, row] of rows.slice(0, 15).entries()) {
+    const first = row.findIndex(Boolean);
+    const heads = row.map(headOf);
+    const at = heads.findIndex(({ as }) => as === "price");
+    if (at < 0 || row.some((cell) => inCell(cell) !== null)) continue;
+    const by = apart(heads.flatMap(({ text }, n) => (text === heads[at].text ? [n] : [])), first);
+    return by ? split(from, first, by) : rows;
+  }
+  const names = (at: number): string[] => rows.map((row) => row[at] ?? "").filter((cell) => /\p{L}/u.test(cell));
+  const cash = Array.from({ length: wide }, (_, at) => at).filter((at) => at > 0 && names(at - 1).length > 1 && rows.every((row) => !row[at] || inCell(row[at]) !== null) && rows.filter((row) => row[at - 1] && inCell(row[at]) !== null).length >= names(at - 1).length * 0.6);
+  const by = apart(cash, 0);
+  return by && cash.every((at) => new Set(names(at - 1)).size >= names(at - 1).length * 0.8) ? split(0, 0, by) : rows;
+}
+
+/** Rows copied from a spreadsheet, or out of a file (table-file.ts): which column is which, by its heading or by what's in it. */
+function readTable(lines: readonly string[]): Pasted | null {
+  const given = lines.map((line) => line.split("\t").map((cell) => plain(cell))).filter((row) => row.some(Boolean));
+  if (given.length < 2 || given.filter((row) => row.filter(Boolean).length > 1).length < given.length * 0.5) return null;
+  const rows = unfolded(oneHeading(given));
+  const heading = rows.map((row, at) => byHeads(row, rows.slice(at + 1)));
+  // (who ordered what: their names are nobody's goods)
+  if (rows.slice(0, 15).some((row) => row.filter(Boolean).length > 1 && !row.some((cell) => /\d/.test(cell)) && row.some((cell) => PEOPLE.test(cell)))) return { goods: [], title: "", left: given.map((row) => row.filter(Boolean).join(" ")) };
+  let columns = heading.some(Boolean) ? null : byContents(rows.filter((row) => row.filter(Boolean).length > 1));
+  if (!columns && !heading.some(Boolean)) return null;
+
   const goods: PastedGood[] = [];
   const left: string[] = [];
-  for (const row of body) {
-    const price = cash(row[priceAt]);
-    const name = trimmed(unTagged(unnumbered(row[nameAt] ?? "").text));
-    if (price === null || !name) {
-      left.push(row.filter(Boolean).join(" "));
+  let [title, section, above] = ["", "", ""];
+  /** the parts said on rows of their own: one alone is what the whole list is called */
+  const across = new Set<string>();
+  /** (a kind said once for the rows under it, and not on each) */
+  const once = (at: number): boolean => rows.every((row, n) => !row[at] || row[at] !== rows[n - 1]?.[at]);
+  const unused = new Set<string>();
+  for (const [n, row] of rows.entries()) {
+    const head = heading[n];
+    if (head) {
+      columns = head;
+      if (head.part) section = shown(head.part);
+      above = "";
+      for (const at of head.of("aside")) if (!head.prices.some((one) => one.at === at)) unused.add(shown(row[at]));
       continue;
     }
-    const amounts: Amount[] = [];
-    const cell = (what: keyof PastedGood | "was") => (at(what) >= 0 ? (row[at(what)] ?? "") : "");
-    const rest = parted(name, amounts);
-    const per = /\/.*$/.exec(row[priceAt])?.[0] ?? "";
-    if (per) amounts.push(...amountsIn(per));
-    if (cell("unit")) amounts.push(...amountsIn(`/${cell("unit").replace(/^\//, "")}`));
-    const pack = cell("pack");
-    if (pack && PHRASE_ALL.test(pack)) amounts.push(...amountsIn(pack));
-    const sold = soldBy(amounts);
-    const was = cash(cell("was"));
-    const stock = /^\d+$/.test(cell("stock")) ? Number(cell("stock")) : null;
-    goods.push({
-      section: cut(shown(cell("section")), SECTION_MAX),
-      name: cut(shown(trimmed(rest.rest) || name), NAME_MAX),
-      variant: cut(shown(cell("variant")), VARIANT_MAX),
-      pack: sold.pack || (pack && !PHRASE_ALL.test(pack) ? cut(shown(pack), PACK_MAX) : ""),
-      detail: cut([...rest.aside, cell("detail")].filter(Boolean).map(shown).join("\n"), DETAIL_MAX),
-      price,
-      compareAt: was !== null && was > price ? was : null,
-      unit: sold.unit,
-      stock,
-      perBuyer: null,
-      multi: null,
-      allergens: "",
-      out: stock === 0,
-    });
+    const single = row.filter(Boolean).length === 1;
+    const unsaid = columns ? [...columns.of("none"), ...columns.of("aside").filter((at) => !columns!.prices.some((one) => one.at === at))] : [];
+    const said = row.filter((cell, at) => cell && (single || !unsaid.includes(at)));
+    // (a picture's link, and nothing else)
+    if (!said.length) continue;
+    if (single && inCell(said[0]) === null && pricesIn(said[0], false).length === 0) {
+      // a line across the whole table: what it's called, a part of it, or something said to buyers
+      const ruled = SHEET.exec(said[0])?.[1] ?? headIn(said[0]);
+      const part = ruled || trimmed(unTagged(said[0]));
+      const plainly = part && Array.from(part).length <= SECTION_MAX && !NOT_GOODS.test(said[0]) && !REACH.test(said[0]);
+      if (plainly && !title && !ruled && !goods.length && (!columns || TITLE.test(part) || LIST_NAME.test(part))) title = NO_TITLE.test(part) ? "" : shown(part);
+      else if (plainly && (columns || ruled) && n + 1 < rows.length) across.add((section = shown(part)));
+      else left.push(said[0]);
+      continue;
+    }
+    const got = columns ? goodsIn(row, columns) : null;
+    const cell = columns ? (columns.of("section").sort((a, b) => columns!.heads[a].length - columns!.heads[b].length).map((at) => row[at] ?? "").find((one) => one && !/^(?:simple|variable|variation|grouped|external)$/i.test(one)) ?? "") : "";
+    // ("Women's > Hats", "Food Items > Bakery": the last of them says the most)
+    const next = shown(trimmed(cell.split(">").pop()!.split(/, (?=[A-Z])/)[0]));
+    // (a row with another size of the one before says neither its name nor its kind again)
+    const same = got !== null && (!got.name || got.name === above);
+    if (next) section = next;
+    else if (columns?.of("section").length && !columns.of("section").every(once) && !same) section = "";
+    const name = got?.name || (got?.sized ? above : "");
+    if (!got || !name || !got.goods.length) {
+      // (all the kinds of one, which the rows under it say one by one)
+      const listed = got?.name && !got.goods.length && rows.slice(n + 1, n + 3).some((one) => one.some((other) => other.startsWith(`${got.name} - `)));
+      if (!listed) left.push(said.join(" "));
+      above = got?.name ?? "";
+      continue;
+    }
+    above = name;
+    goods.push(...got.goods.map((good) => ({ ...good, name: cut(shown(name), NAME_MAX), section: cut(section, SECTION_MAX) })));
   }
-  return goods.length ? { goods: goods.slice(0, ITEMS_MAX), title: "", left } : null;
+  if (!goods.length) return null;
+  // (none of anything: nobody keeps count there)
+  if (goods.length > 1 && goods.every((good) => good.stock === 0)) for (const good of goods) [good.stock, good.out] = [null, false];
+  const parts = new Set(goods.map((good) => good.section));
+  if (parts.size === 1) for (const good of goods) good.section = "";
+  if (parts.size === 1 && !title && across.size === 1) [title] = across;
+  const alone = goods.filter((good, at) => !goods.slice(0, at).some((one) => one.name === good.name && one.variant === good.variant && one.pack === good.pack && one.price === good.price));
+  // (a till calls the only kind there is "Regular")
+  for (const good of alone) if (/^(?:regular|default(?: title)?|standard)$/i.test(good.variant) && alone.filter((one) => one.name === good.name).length === 1) good.variant = "";
+  const all = noTwoAlike(asOptions(alone).flatMap(inKinds));
+  return { goods: all.slice(0, ITEMS_MAX), title, left: [...left, ...all.slice(ITEMS_MAX).map((good) => [good.name, good.variant].filter(Boolean).join(" "))], ...(unused.size > 0 && { unused: [...unused] }) };
+}
+
+/**
+ * One sheet's rows without what a buyer never reads: a shop system's own file has fifty columns, of which seven say
+ * something ("SKU", "Image Src", "Tax"…). For table-file.ts, before the rows become text.
+ */
+export function bareRows(rows: readonly string[][]): string[][] {
+  const words = rows.map((row) => row.map((cell) => plain(cell.replace(/\s+/g, " "))));
+  const found = words.slice(0, 15).map((row, at) => byHeads(row, words.slice(at + 1)));
+  const from = found.findIndex(Boolean);
+  const heads = found[from];
+  if (!heads) return rows.map((row) => row.slice());
+  const none = new Set(heads.of("none"));
+  // (Shopify writes 0 for what it isn't counting)
+  const counted = heads.heads.findIndex((head) => /inventory tracker/i.test(head));
+  const stock = new Set(counted < 0 ? [] : heads.of("stock"));
+  // (what stands over them, or is a line by itself, stays: it's in the first column, whatever that is)
+  return rows.map((row, n) => (n < from || words[n].filter(Boolean).length < 2 ? row.slice() : row.map((cell, at) => (n > from && stock.has(at) && !words[n][counted] ? "" : cell)).filter((_, at) => !none.has(at))));
+}
+
+/** One row: what it's called ("" where only another size of the row before is said, `sized`), and its good, or one for each size; none where it has no price. */
+function goodsIn(row: readonly string[], { name: names, prices, of, per, heads }: Columns): { name: string; sized: boolean; goods: PastedGood[] } | null {
+  const cell = (what: Column): string => of(what).filter((at) => !names.includes(at)).map((at) => row[at] ?? "").find(Boolean) ?? "";
+  const variant = [...new Set(of("variant").map((at) => row[at] ?? "").filter((one) => one && !/^default title$/i.test(one)))].join(" / ");
+  const pack = cell("pack");
+  const amounts: Amount[] = [];
+  const own = unnumbered(row[names[0]] ?? "").text;
+  const both = [own, names.length > 1 ? (row[names[1]] ?? "") : ""].filter(Boolean).join(" ");
+  const { rest, aside } = parted(trimmed(unTagged(both)), amounts);
+  let name = trimmed(rest) || trimmed(both);
+  // ("Hoodie - Blue", whose kind is Blue)
+  if (variant && name.toLowerCase().endsWith(` - ${variant.toLowerCase()}`)) name = trimmed(name.slice(0, -variant.length - 3));
+  if ((name && !/[\p{L}\d]/u.test(name)) || NOT_ROWS.test(name)) return null;
+
+  const [first] = prices;
+  const now = prices.length === 1 ? inCell(cell("now")) : null;
+  const asked = now ?? inCell(row[first.at]);
+  const text = row[first.at] ?? "";
+  let entries: { price: number; variant: string; entry?: Entry }[];
+  /** the sizes of the pack went with the prices, one by one */
+  let paired = false;
+  if (prices.length > 1) entries = prices.flatMap(({ at, kind }) => (inCell(row[at]) === null ? [] : [{ price: inCell(row[at])!, variant: kind }]));
+  else if (asked !== null) entries = [{ price: asked, variant: "" }];
+  else {
+    // ("6寸$36 8寸$48", "每磅 12.99", "原价20 现价16", or "6寸/8寸" beside "36/48": as a line would say it)
+    const line = `${name} ${FROM_CELL.test(text) && /^\d/.test(text) ? "$" : ""}${text}`;
+    const pairs = pack.includes("/") || variant.includes("/") ? byPairs(`${name} ${pack.includes("/") ? pack : variant} ${text}`, true) : [];
+    const some = pairs.length ? pairs : /\d/.test(text) && !NO_PRICE.test(text) ? entriesOf(line, pricesIn(line, true)) : [];
+    entries = some.map((entry) => ({ price: entry.price, variant: entry.variant, entry }));
+    paired = pairs.length > 0;
+  }
+  // ("草莓、芒果、抹茶": any of them at that price; not where so many are left in all, for of which isn't said)
+  const kinds = entries.length === 1 && !entries[0].variant && !cell("stock") ? kindsIn(`口味:${variant}`) : [];
+  if (kinds.length) entries = kinds.map((kind) => ({ ...entries[0], variant: kind }));
+
+  const by = /\/ ?(\D.*)$/.exec(asked !== null ? text : "")?.[1] ?? "";
+  if (by) amounts.push(...amountsIn(`/${by}`));
+  const unit = cell("unit");
+  if (unit) amounts.push(...amountsIn(/\d/.test(unit) ? unit : `/${unit.replace(/^(?:\/|per |每)\s*/i, "")}`));
+  if (per && !amounts.some((one) => one.per)) amounts.push(...amountsIn(/\d/.test(per) ? per : `/${per}`));
+  const stocked = cell("stock");
+  // ("规格（磅）" over "2"; "数量" over "10个": how much one is)
+  const inHead = /^\d+(?:\.\d+)?$/.test(pack) ? (new RegExp(`[(/ ](${WORD})\\)?$`, "i").exec(heads[of("pack")[0]] ?? "")?.[1] ?? "") : "";
+  const much = inHead ? `${pack} ${inHead}` : pack || (/\d ?\D/.test(stocked) && PHRASE_ALL.test(stocked) && !/[库庫]|stock|inventory/i.test(heads[of("stock")[0]] ?? "") ? stocked : "");
+  const holder = WORD_ALONE.test(much);
+  if (much && !paired && (holder || PHRASE_ALL.test(much))) amounts.push(...amountsIn(holder ? `/${much}` : much));
+  const sold = soldBy(amounts);
+
+  const count = /^-?\d+(?:\.0+)?/.exec(stocked)?.[0];
+  const stock = count !== undefined && much !== stocked ? Math.max(0, Math.floor(Number(count))) : null;
+  const note = limits(cell("detail"));
+  const told = note.stock !== null || note.perBuyer !== null || note.multi || note.out ? trimmed(note.text) : cell("detail");
+  const facts = of("fact").flatMap((at) => (row[at] ? [`${heads[at]}: ${row[at]}`] : []));
+  const gone = /^(?:0|no|n|false|[无無否]|[没沒]有?[货貨]?|缺[货貨]|售罄|[卖賣]完了?|out|sold ?-?out|out of stock)$/i.test(cell("state")) || [text, own, stocked].some((one) => OUT.test(one));
+  const was = inCell(cell("was")) ?? (now !== null ? inCell(row[first.at]) : null);
+  const limit = /\d+/.exec(cell("each"))?.[0];
+  const goods = entries.filter(({ price }) => price > 0).map(({ price, variant: kind, entry }): PastedGood => ({
+    section: "",
+    name,
+    variant: cut(shown([(paired && variant.includes("/")) || kinds.length ? "" : variant, kind].filter(Boolean).join(" ")), VARIANT_MAX),
+    pack: sold.pack || entry?.pack || (much && !paired && !holder && !PHRASE_ALL.test(much) ? cut(shown(much), PACK_MAX) : ""),
+    detail: cut([...aside, told, entry?.detail ?? "", sold.more, ...facts].filter(Boolean).map(shown).join("\n"), DETAIL_MAX),
+    price,
+    compareAt: was !== null && was > price ? was : (entry?.compareAt ?? null),
+    unit: sold.unit ?? entry?.unit ?? null,
+    stock: stock ?? note.stock,
+    perBuyer: limit ? Number(limit) : note.perBuyer,
+    multi: note.multi ?? entry?.multi ?? null,
+    allergens: cut(shown(cell("allergens")), 60),
+    out: gone || note.out || stock === 0,
+  }));
+  return { name, sized: !!(variant || pack || prices.length > 1), goods };
 }
 
 /** "规格：50个/袋", "过敏原：小麦、大豆": a line that says what it is. */
@@ -1257,9 +1529,10 @@ function fromPicture(lines: readonly string[]): { lines: string[]; lost: string[
 
 /** Read a pasted list into goods. */
 export function readList(text: string): Pasted {
-  let lines = text.slice(0, PASTE_MAX).split(/\r?\n|\u2028|\u2029/);
-  const table = lines.some((line) => line.includes("\t")) ? readTable(lines) : null;
+  // (as much as fits, and no row cut in two)
+  const table = text.includes("\t") ? readTable(text.slice(0, text.length > TABLE_MAX ? text.lastIndexOf("\n", TABLE_MAX) : undefined).split(/\r?\n/)) : null;
   if (table) return table;
+  let lines = text.slice(0, PASTE_MAX).split(/\r?\n|\u2028|\u2029/);
   // copied with an empty line after every line: they say nothing
   const full = lines.filter((line) => line.trim()).length;
   const alone = lines.filter((line, at) => line.trim() && !lines[at + 1]?.trim()).length;
@@ -1287,7 +1560,10 @@ export function listName(text: string): string {
     const said = m && trimmed(unTagged(`【${m[1] ?? m[2]}】`));
     if (said && !NOT_GOODS.test(said) && !pricesIn(line, false).length) return shown(said);
   }
-  return cut(readList(text).title, 20);
+  // ("阿梅的家常菜 价目表", "Granny's Kitchen menu": whose it is, not what it is; "周末菜单" is all it says)
+  const { title } = readList(text);
+  const [, whose = ""] = /^(.{2,}?)(?:\s+\S{0,6}?(?:[价價][目格]表|[报報][价價][单單表]|菜[单單牌])|[价價][目格]表|[报報][价價][单單表])$|^(\S+ .+?) (?:price ?list|menu)$/i.exec(title)?.filter(Boolean) ?? [];
+  return cut(whose && !/^(?:[本下这今明每周节新春夏秋冬]|this|our|new|weekend|weekly|today)/i.test(whose) ? whose : title, 20);
 }
 
 /** A good read from a list, as one the shop's page is saved with: what the list doesn't say is as this kind of shop usually sells. */

@@ -2,14 +2,15 @@
 // every good in it stands in a row with its price, how it's sold, its options. A look over them, the photos picked all at
 // once (one each, in the order of the list; two change places with a tap on each), and they go into what's being written
 // (Editor.tsx), to be saved there with the rest. One the shop has already changes its price and nothing else. The text is
-// read on this phone and sent nowhere.
+// read on this phone and sent nowhere. So is a price list that's a file (T190, table-text.ts): it becomes the text its
+// rows would be, and goes on from there.
 import { useRef, useState } from "preact/hooks";
 import { asItem, listName, readList, type Pasted, type PastedGood } from "../../engine/paste";
 import { ITEMS_MAX, VARIANT_MAX } from "../../engine/offer";
 import { termsOf, type Terms, type TermsDelivery, type TermsPoint } from "../../engine/terms";
 import { areas } from "../../engine/areas";
 import { fullName, UNITS, type ShopKind, type Unit } from "../../engine/types";
-import { dropList, keptList, sawList } from "../list";
+import { dropList, keptList, sawList, TABLE_FILES } from "../list";
 import { cents, centsText } from "../cents";
 import { getLang, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
@@ -17,6 +18,7 @@ import "../i18n-paste";
 import { IconCheck, IconClose, IconCopy, IconPhoto, money, Sheet } from "./common";
 import { multiText } from "./Deals";
 import { tick as felt } from "./haptic";
+import { IconNote } from "./icons-my";
 import { PicCell, picked, PicMove } from "./PhotoCells";
 import { LitLine } from "./PhotoLight";
 import { glance, photoProblem, sendGood } from "./photos-my";
@@ -122,7 +124,14 @@ interface Into {
   wants: Wants;
 }
 /** A list as it's looked over: its goods in rows, what else it says, and the lines that are neither. */
-function lookedOver(list: Pasted, text: string, { shop, kind, had, wants }: Into): { rows: Row[]; also: Also[]; left: string[] } {
+interface Looked {
+  rows: Row[];
+  also: Also[];
+  left: string[];
+  /** a table's columns that weren't taken */
+  unused: string[];
+}
+function lookedOver(list: Pasted, text: string, { shop, kind, had, wants }: Into): Looked {
   const at = Date.now();
   // (its name on a line of its own, or in the brackets a list in a group chat starts with: "【周末小厨房】周六自取")
   const own = list.title || listName(text);
@@ -131,6 +140,7 @@ function lookedOver(list: Pasted, text: string, { shop, kind, had, wants }: Into
   return {
     rows: rowsOf(list, had),
     also: alsoOf(title || list.title, terms, wants, kind),
+    unused: list.unused ?? [],
     // (a line that became one of those isn't left out)
     left: list.left.filter((line) => {
       const { closesAt, points, delivery } = termsOf(line, at);
@@ -149,7 +159,7 @@ function first({ slug, ...into }: Into & { slug: string }): typeof kept {
 }
 
 /** What was being looked over, for a sheet closed by a slip: there again when it's opened again, until it's added. */
-let kept: { slug: string; text: string; rows: Row[]; also: Also[]; left: string[]; looking: boolean } | null = null;
+let kept: ({ slug: string; text: string; looking: boolean } & Looked) | null = null;
 
 export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose }: {
   slug: string;
@@ -171,6 +181,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
   const [rows, setRowsNow] = useState<Row[]>(was?.rows ?? []);
   const [also, setAlso] = useState<Also[]>(was?.also ?? []);
   const [left, setLeft] = useState<string[]>(was?.left ?? []);
+  const [unused, setUnused] = useState<string[]>(was?.unused ?? []);
   const [looking, setLooking] = useState(was?.looking ?? false);
   /** the row whose photo was tapped, to change places with another */
   const [moving, setMoving] = useState<number | null>(null);
@@ -178,6 +189,9 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
   const [said, setSaid] = useState<string | null>(null);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [helped, setHelped] = useState(false);
+  const [reading, setReading] = useState(false);
+  /** why a file couldn't be read, in words */
+  const [unread, setUnread] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   /** the rows as they are now, for what comes back later */
   const now = useRef(rows);
@@ -186,7 +200,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
   const found = read ? new Set(read.goods.map((good) => good.name)).size : 0;
 
   const keep = (more: Partial<NonNullable<typeof kept>>) => {
-    kept = { slug, text, rows: now.current, also, left, looking, ...more };
+    kept = { slug, text, rows: now.current, also, left, unused, looking, ...more };
   };
   const setRows = (next: Row[]) => {
     now.current = next;
@@ -204,6 +218,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
     setRows(next.rows);
     setAlso(next.also);
     setLeft(next.left);
+    setUnused(next.unused);
     setLooking(true);
     setWrong(null);
     setSaid(null);
@@ -212,7 +227,19 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
   }
   function write(next: string) {
     setText(next);
+    setUnread("");
     keep({ text: next });
+  }
+  /** A price list that's a file: what reads it comes now. */
+  async function take(file: File | undefined) {
+    if (!file || reading) return;
+    setReading(true);
+    setUnread("");
+    const got = await import("./table-text").then(({ textOf }) => textOf(file)).catch(() => ({ wrong: t("netDown") }));
+    setReading(false);
+    if ("wrong" in got) return setUnread(got.wrong);
+    write(got.text);
+    look(got.text);
   }
   async function paste() {
     try {
@@ -334,6 +361,13 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
             value={text}
             spellcheck={false}
             onInput={(event) => write(event.currentTarget.value)}
+            onDragOver={(event) => event.dataTransfer?.types.includes("Files") && event.preventDefault()}
+            onDrop={(event) => {
+              const file = event.dataTransfer?.files[0];
+              if (!file) return;
+              event.preventDefault();
+              void take(file);
+            }}
             onPaste={() => {
               // (a whole list pasted into an empty box: straight on to what's in it)
               if (!text.trim()) requestAnimationFrame(() => field.current && look(field.current.value));
@@ -345,6 +379,11 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
             <IconCopy size={16} />
             {t("psPaste")}
           </button>
+          <label class="btn btn-quiet btn-sm photo-pick" aria-busy={reading ? "true" : undefined}>
+            <input type="file" name="paste-file" accept={TABLE_FILES} disabled={reading} onChange={(event) => void take(picked(event)[0])} />
+            <IconNote size={16} />
+            {t(reading ? "psReading" : "psFile")}
+          </label>
           {!text.trim() && (
             <button type="button" class="btn btn-quiet btn-sm" onClick={() => write(t("psExample"))}>
               {t("psShow")}
@@ -357,6 +396,13 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
           )}
         </div>
         {helped && !text.trim() && <p class="hint" role="status">{t("psNoPaste")}</p>}
+        {unread ? (
+          <p class="problem" role="alert">
+            {unread}
+          </p>
+        ) : (
+          !text.trim() && <p class="hint">{t("psFileLine")}</p>
+        )}
         {/* (a menu that's a picture, T160: the phone takes the words off it, and they go in here as any list does) */}
         {!text.trim() && (
           <details class="paste-left" onToggle={(event) => event.currentTarget.open && event.currentTarget.lastElementChild!.scrollIntoView({ block: "nearest" })}>
@@ -401,6 +447,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
           {t("psText")}
         </button>
       </div>
+      {unused.length > 0 && <p class="hint">{t("psUnused", { list: unused.join(getLang() === "zh" ? "、" : ", ") })}</p>}
       <label class="setup-step paste-pics photo-pick" aria-busy={sending ? "true" : undefined}>
         <input type="file" accept="image/*" multiple name="paste-photos" disabled={sending !== null} onChange={(event) => void pick(picked(event))} />
         <span class="setup-icon" aria-hidden="true">
@@ -571,6 +618,7 @@ function PasteRow({ row, kind, had, tried, moving, at, onSet, onOption, onPick, 
           </>
         )}
         {facts(first).length > 0 && <p class="hint">{facts(first).join(" · ")}</p>}
+        {first.detail && <p class="hint paste-said">{first.detail}</p>}
         {known.length > 0 && <p class="paste-had">{changes.length === 1 ? t("psHaveNew", { was: money(had[changes[0].had!].price), now: money(cents(changes[0].price)!) }) : t("psHave")}</p>}
       </div>
     </li>

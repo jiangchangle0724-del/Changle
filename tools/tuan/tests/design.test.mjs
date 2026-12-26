@@ -126,7 +126,7 @@ test("a class is said once: two things that share a name take on each other's lo
 // src/client/i18n-run.ts, 把接龙搬过来's in src/client/i18n-paste.ts, 帮人开店's in src/client/i18n-give.ts, 袋子标签's in
 // src/client/i18n-labels.ts, 记一单's in src/client/i18n-write.ts, 贴名单's in
 // src/client/i18n-chain.ts, 催付款's in src/client/i18n-owe.ts, an order's as a picture (T149) in src/client/i18n-bill.ts, 成本's (T151) in
-// src/client/i18n-cost.ts, 要备的货's (T152) in src/client/i18n-prep.ts, 每周都开's (T154) in src/client/i18n-week.ts, 送礼物's (T158) in src/client/i18n-present.ts, 一起点's (T169) in src/client/i18n-party.ts, 发给开店的朋友's (T180) in src/client/i18n-refer.ts, and 发朋友圈's (T181) in src/client/i18n-moments.ts.
+// src/client/i18n-cost.ts, 要备的货's (T152) in src/client/i18n-prep.ts, 每周都开's (T154) in src/client/i18n-week.ts, 送礼物's (T158) in src/client/i18n-present.ts, 一起点's (T169) in src/client/i18n-party.ts, 发给开店的朋友's (T180) in src/client/i18n-refer.ts, 价目表文件's (T190) in src/client/i18n-file.ts, and 发朋友圈's (T181) in src/client/i18n-moments.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -154,6 +154,7 @@ const wordFiles = {
   present: ["../src/client/i18n-present.ts", "PRESENT_STRINGS"],
   party: ["../src/client/i18n-party.ts", "PARTY_STRINGS"],
   refer: ["../src/client/i18n-refer.ts", "REFER_STRINGS"],
+  file: ["../src/client/i18n-file.ts", "FILE_STRINGS"],
   moments: ["../src/client/i18n-moments.ts", "MOMENT_STRINGS"],
 };
 const words = Object.fromEntries(
@@ -191,6 +192,8 @@ const presentFiles = ["ui/Present.tsx", "ui/GiftPart.tsx", "ui/GiftBox.tsx"];
 /** 一起点 (T169): an order several people fill, its own page; a script of its own, over a group buy's. */
 const partyFiles = ["ui/Party.tsx"];
 const referFiles = ["ui/SellShare.tsx"];
+/** 价目表文件 (T190): what reads one, on the 开店 page and in the merchant's own, once it's been chosen. */
+const tableTextFiles = ["ui/table-text.ts"];
 /** 发朋友圈 (T181): a sheet of the merchant's, fetched when it's asked for. */
 const momentFiles = ["ui/Moments.tsx", "ui/squares.ts"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
@@ -199,7 +202,7 @@ const buyerFiles = ["ui/InstallSheet.tsx", "ui/ShareSheet.tsx", "ui/ShareDoor.ts
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
-    assert.ok(lines.length > (who === "buyer" || who === "merchant" ? 60 : 15), who);
+    assert.ok(lines.length > (who === "buyer" || who === "merchant" ? 60 : who === "file" ? 8 : 15), who);
     for (const line of lines) {
       assert.match(line, /zh: "[^"]+|zh: '[^']+/, line);
       assert.match(line, /en: "(?:[^"\\]|\\.)+"/, line);
@@ -277,6 +280,8 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "present").flatMap(([, { keys }]) => keys), giving), [], "a gift's page asks for a word it never downloads");
   assert.deepEqual(asked(words.party.keys, but(...partyFiles)), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual(asked(words.moments.keys, but(...momentFiles)), [], "move these to i18n-my.ts: they come with the sheet that says them");
+  assert.deepEqual(asked(words.file.keys, but(...tableTextFiles)), [], "move these: they come with what reads a file");
+  assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "file").flatMap(([, { keys }]) => keys), tableTextFiles.map(client).join("\n")), [], "what reads a file asks for a word it never downloads");
   assert.deepEqual(asked(words.refer.keys, but(...referFiles)), [], "move these: they come with 开店's picture to send on");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "refer").flatMap(([, { keys }]) => keys), referFiles.map(client).join("\n")), [], "开店's picture asks for a word it never downloads");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "party").flatMap(([, { keys }]) => keys), filling), [], "一起点's page asks for a word it never downloads");

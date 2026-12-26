@@ -6126,6 +6126,14 @@ button.choice .choice-what {
   background-repeat: no-repeat;
   text-overflow: ellipsis;
 }
+/* what's said of it, as far as two lines of it */
+.paste-said {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 .paste-had {
   color: var(--gel-ink);
   font-size: var(--text-sm);
