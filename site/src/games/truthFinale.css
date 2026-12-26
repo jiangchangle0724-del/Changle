@@ -212,7 +212,7 @@
 }
 /* a wide stage: the words on the left, the leap on the right, both over everyone's heads (and no larger than there's room) */
 .tf-words[data-wide] .tf-won {
-  inset: 0 46% auto 4%;
+  inset: 0 51% auto 3%;
   height: var(--crowd);
   display: flex;
   flex-direction: column;

@@ -325,7 +325,7 @@ export function TruthFinale({
             <Letters text={tr(won.award.title)} />
           </h2>
           <p className="tf-who">
-            <strong>{won.who.map((id) => people.find((p) => p.id === id)?.name).join(zh ? "、" : " & ")}</strong>
+            <strong>{together(won.who.map((id) => people.find((p) => p.id === id)?.name ?? ""), zh)}</strong>
             <span className="tf-says tabular">{tr(won.award.says(won.n))}</span>
           </p>
         </div>
@@ -388,6 +388,13 @@ export function TruthFinale({
     </>
   );
 }
+
+/** Whose it is: up to three names, or two and how many more. */
+const together = (names: string[], zh: boolean) => {
+  const some = names.slice(0, names.length > 3 ? 2 : 3);
+  const more = names.length - some.length;
+  return zh ? some.join("、") + (more ? ` 等 ${names.length} 人` : "") : more ? `${some.join(", ")} & ${more} more` : some.length > 2 ? `${some.slice(0, -1).join(", ")} & ${some.at(-1)}` : some.join(" & ");
+};
 
 function Icon({ name, dry }: { name: AwardKey; dry: boolean }) {
   // (nobody drinks at a family's table, or one with its own penalty)

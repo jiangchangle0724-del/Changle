@@ -358,6 +358,8 @@ ok(!festive.some((p) => /圣诞老人.{0,6}(不存在|假的)|Santa.{0,12}(isn't
   ok(lines.every((l) => l.titles.length && l.titles.every((t) => t.zh && t.en)) && lines.find((l) => l.id === "e")!.titles[0].zh === "瓶子没找到 TA" && !lines.find((l) => l.id === "e")!.won, "nobody goes home without a line, whoever was never picked too");
   const all = totals(scores);
   ok(all.spins === 11 && all.t === 4 && all.d === 2 && all.s === 1 && all.p === 4, `and it all adds up (${JSON.stringify(all)})`);
+  const many = scoresOf(["a", "b", "c", "d", "e", "f", "g"], { a: 2, b: 2, c: 2, d: 2, e: 2, f: 1 }, { a: { t: 1 }, b: { t: 1 }, c: { t: 1 }, d: { t: 1 } });
+  ok(shown(many).map((w) => `${w.award.key}${w.who.length}`).join() === "picked5" && winners(many).length === 2, "four with the same title are only on the board; the bottle's own is given to up to five");
   const even = scoresOf(["a", "b", "c", "d"], { a: 1, b: 1, c: 1, d: 1 }, {});
   ok(winners(even).length === 0 && shown(even).length === 0 && board(even).every((l) => l.titles.length === 1), "a title everybody shares is nobody's");
 
@@ -383,7 +385,7 @@ ok(!festive.some((p) => /圣诞老人.{0,6}(不存在|假的)|Santa.{0,12}(isn't
   let looked = 0;
   for (const [w, h] of [[390, 844], [390, 664], [320, 480], [667, 331], [1024, 768], [1600, 900]])
     for (const n of [2, 3, 6, 10, 15]) {
-      const winners = [[0], [n - 1, 0], n > 3 ? [1, 2, 3] : [1]];
+      const winners = [[0], [n - 1, 0], n > 3 ? [1, 2, 3] : [1], n > 5 ? [0, 1, 3, 4, 5] : [0]];
       const needs = { low: 0.12, above: h * 0.09 + Math.min(w, h) * 0.385 + 6, below: 66 };
       const film = new TruthFilm(winners, n, w, h, colors, { x: w / 2, y: h / 2, angle: 130, long: h * 0.3 }, needs);
       let was = Array.from({ length: n }, (_, i) => film.pose(i, film.script.full));

@@ -569,7 +569,7 @@ export class TruthFilm {
   private spot(k: number, of: number): Point & { size: number } {
     const { high, w, wide } = this.stage;
     if (of < 2) return high;
-    const size = Math.min(high.size * (of === 2 ? 0.8 : 0.66), (wide ? w * 0.5 : w * 0.92) / of / 1.12);
+    const size = Math.min(high.size * (of === 2 ? 0.8 : 0.66), (wide ? w * 0.46 : w * 0.92) / of / 1.12);
     return { x: high.x + (k - (of - 1) / 2) * size * 1.14, y: high.y, size };
   }
   /** Somebody at a moment: afloat, looking up as the light goes by, or up in it. */

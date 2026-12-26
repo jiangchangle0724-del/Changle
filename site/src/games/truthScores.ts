@@ -36,8 +36,11 @@ export function winners(scores: readonly Score[], order: readonly AwardKey[] = [
     return who.length && who.length < Math.max(2, scores.length) ? [{ award: AWARDS[key], n, who }] : [];
   });
 }
-/** The ones the light goes looking for, the bottle's own last: more than three with the same title is a crowd. */
-export const shown = (scores: readonly Score[]) => winners(scores, ["t", "d", "n", "p", "picked"]).filter((w) => w.who.length <= 3);
+/**
+ * The ones the light goes looking for, the bottle's own last. More than three with the same title is a crowd; the
+ * bottle's may be five, since it picks everybody about as often (truthFair.ts) and the end mustn't go without it.
+ */
+export const shown = (scores: readonly Score[]) => winners(scores, ["t", "d", "n", "p", "picked"]).filter((w) => w.who.length <= (w.award.key === "picked" ? 5 : 3));
 
 /** For whoever has no title: what else there is to say about them. */
 const ELSE: [T, (s: Score, all: readonly Score[]) => boolean][] = [
