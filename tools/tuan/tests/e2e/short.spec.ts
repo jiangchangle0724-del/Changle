@@ -55,9 +55,9 @@ test("something ran out: the shop takes it off and puts in another, and its buye
   // the card says what was changed, and that it's confirmed; what to send whoever can't be told by their phone
   const card = shop.locator(".order");
   await expect(card).toContainText("已确认");
-  await expect(card).toContainText("改过：土鸡蛋 30 枚 没货 → 黄小米 2lb × 1 袋");
-  await shop.getByRole("button", { name: "复制给顾客" }).click();
-  await expect.poll(() => copied(shop)).toMatch(/^今天的蛋卖完了，换了小米，不好意思！\n大米团（测试）：不好意思，土鸡蛋 30 枚没货了，换成了黄小米 2lb 1 袋。你这一单现在一共 \$84\.80，点开看：http.*\/tuan\/o\/[2-9A-Z]{6}（/);
+  await expect(card).toContainText("改过：土鸡蛋 30 枚 没货 → 黄小米 2lb × 1 包");
+  await shop.getByRole("button", { name: "复制给客人" }).click();
+  await expect.poll(() => copied(shop)).toMatch(/^今天的蛋卖完了，换了小米，不好意思！\n大米团（测试）：不好意思，土鸡蛋 30 枚没货了，换成了黄小米 2lb 1 包。你这一单现在一共 \$84\.80，点开看：http.*\/tuan\/o\/[2-9A-Z]{6}（/);
   await shop.getByRole("button", { name: "订单动态" }).click();
   await expect(shop.getByRole("dialog")).toContainText("改了这一单：土鸡蛋 30 枚 1 → 0 + 黄小米 2lb 1");
 
@@ -65,7 +65,7 @@ test("something ran out: the shop takes it off and puts in another, and its buye
   const buyer = await phone(browser);
   await asBuyer(buyer, mine.code, "0181");
   const changed = buyer.locator(".panel", { hasText: "有东西没货了，店家改了这一单" });
-  await expect(changed.locator(".short-lines li")).toHaveText([/土鸡蛋 30 枚 没货了\s*换成了 黄小米 2lb × 1 袋/]);
+  await expect(changed.locator(".short-lines li")).toHaveText([/土鸡蛋 30 枚 没货了\s*换成了 黄小米 2lb × 1 包/]);
   await expect(changed).toContainText("今天的蛋卖完了，换了小米，不好意思！");
   await expect(changed).toContainText("现在一共 $84.80，原来 $89.50");
   await fits(buyer, "an order its shop changed");

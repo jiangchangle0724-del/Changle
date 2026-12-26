@@ -262,7 +262,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   if (!codes.length) return [];
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.gst, o.pst, o.tip, o.pieces, o.created_at, o.slot_at, o.slot_end,
+      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.gst, o.pst, o.tip, o.pieces, o.created_at, o.slot_at, o.slot_end, o.short IS NOT NULL AS changed,
          f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, f.arrived_at, s.slug, s.name, s.look, s.status AS shop_status,
          COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars,
          CASE o.how WHEN 'pickup' THEN COALESCE(json_extract(o.agreement, '$.point.name'), p.name) ELSE COALESCE(json_extract(o.agreement, '$.rule.label'), r.label) END AS place
@@ -296,6 +296,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
       stars,
       mayReview: stars === null && reviewShut({ status, pickedAt: start !== null && start <= now ? start : null }) === null,
       open: r.offer_status === "open" && num(r.closes_at) > now && opened(r, now) && r.shop_status === "live",
+      ...(num(r.changed) && !picked && status !== "cancelled" ? { short: true as const } : {}),
       slot: slotOf({ slotAt: numOrNull(r.slot_at), slotEnd: numOrNull(r.slot_end), slotWords: r.slot_words ? JSON.parse(text(r.slot_words)) : null }),
     };
   });

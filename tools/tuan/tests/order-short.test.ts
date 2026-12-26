@@ -3,7 +3,7 @@
 // The rules themselves: tests/short.test.ts.
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type Made, type Moved, type MyOfferPage, type OfferPage, type OrderPage, type StepsPage, TAIL_HEADER } from "../src/api";
+import { type Made, type MinePage, type Moved, type MyOfferPage, type OfferPage, type OrderPage, type StepsPage, TAIL_HEADER } from "../src/api";
 import { orderMessage } from "../src/engine/push";
 import { ensureSchema } from "../src/server/schema";
 import { loadBook, orderByCode } from "../src/server/store";
@@ -62,6 +62,9 @@ describe("an order some of which isn't there", () => {
     const page = await its.page(one);
     expect(page.order).toMatchObject({ short: { was: 8950, now: 7600 }, goods: 7600 });
     expect(page).toMatchObject({ mayChange: true, mayCancel: true });
+    // …and it says so among their orders
+    const { orders } = (await call<MinePage>("POST", "/orders/mine", { body: { orders: [one] } })).data;
+    expect(orders).toMatchObject([{ code: one.code, short: true, due: 7600 }]);
     const { steps } = (await mine<StepsPage>("GET", `/my/orders/${one.code}/steps`)).data;
     expect(steps.at(-1)).toMatchObject({ kind: "short", who: "shop", note: "土鸡蛋 30 枚 1 → 0" });
     // …and the rest of it goes ahead: it was waiting for the shop's word, and this is one

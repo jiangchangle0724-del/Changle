@@ -807,6 +807,8 @@ export interface MineCard {
   run?: { gone: number; ahead: number };
   /** 订单留言 (T144): its shop wrote on it since its buyer looked */
   told?: true;
+  /** 有一样没货了 (T198): its shop changed what's in it, and it's still to come */
+  short?: true;
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
