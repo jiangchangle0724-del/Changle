@@ -18,8 +18,8 @@ import { IconCheck, IconClose, IconCopy, IconPhoto, money, Sheet } from "./commo
 import { multiText } from "./Deals";
 import { tick as felt } from "./haptic";
 import { PicCell, picked, PicMove } from "./PhotoCells";
-import { sendPhoto } from "./photos";
-import { glance, photoProblem } from "./photos-my";
+import { LitLine } from "./PhotoLight";
+import { glance, photoProblem, sendGood } from "./photos-my";
 
 /** One the shop has, as far as telling whether it's the same good, and what it costs there. */
 interface Had {
@@ -237,7 +237,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
     for (const [n, file] of taken.entries()) {
       setSending({ n: n + 1, of: taken.length });
       try {
-        set(free[n], { photo: await sendPhoto(slug, file), coming: null });
+        set(free[n], { photo: await sendGood(slug, file), coming: null });
       } catch (e) {
         for (const one of free.slice(n, taken.length)) set(one, { coming: null });
         setSaid(photoProblem(e));
@@ -403,6 +403,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
           <span class="hint">{t("psPicsLine")}</span>
         </span>
       </label>
+      {!sending && <LitLine slug={slug} photos={rows.flatMap((row) => (row.on && row.photo ? [row.photo] : []))} onSwap={(to) => setRows(now.current.map((row) => ({ ...row, photo: to.get(row.photo ?? "") ?? row.photo })))} />}
       {said && (
         <p class="problem" role="alert">
           {said}

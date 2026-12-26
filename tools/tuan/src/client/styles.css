@@ -4326,6 +4326,109 @@ button.choice .choice-what {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+/* 帮你提亮 (T178, PhotoLight.tsx): what was done to a dark one, and the way back */
+.photo-lit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.photo-lit svg {
+  color: var(--gel-ink);
+}
+/* 调照片 (T178, Retouch.tsx): the picture in its square; held, lines at its thirds to set it by */
+.retouch {
+  position: relative;
+  width: min(100%, 46vh);
+  margin-inline: auto;
+}
+.retouch canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  cursor: grab;
+  touch-action: none;
+}
+.retouch canvas[data-held] {
+  cursor: grabbing;
+}
+.retouch-thirds {
+  --thirds: transparent 33.2%, color-mix(in oklab, var(--color-paper) 80%, transparent) 33.2% 33.5%, transparent 33.5% 66.5%, color-mix(in oklab, var(--color-paper) 80%, transparent) 66.5% 66.8%, transparent 66.8%;
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-panel);
+  background: linear-gradient(var(--thirds)), linear-gradient(to right, var(--thirds));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.retouch canvas[data-held] + .retouch-thirds {
+  opacity: 1;
+}
+.retouch-turn {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  background: color-mix(in oklab, var(--color-paper) 88%, transparent);
+  box-shadow: var(--shadow-float);
+}
+/* a slider: what's on its left is had */
+.slide {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.slide input {
+  --rail: linear-gradient(to right, var(--press) var(--at), var(--color-line) var(--at));
+  width: 100%;
+  min-height: var(--tap-crowded);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slide input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--rail);
+}
+.slide input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border: 5px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+  -webkit-appearance: none;
+}
+.slide input::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--rail);
+}
+.slide input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 5px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+}
+.slide input:focus-visible {
+  border-radius: var(--r-pill);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 
 /* ---------- a merchant's pages ---------- */
 .fresh {

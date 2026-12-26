@@ -11,8 +11,8 @@ import { money, Sheet, Skeleton } from "./common";
 import { tick as felt } from "./haptic";
 import { TroublePanel, troubleOf, type Trouble } from "./My";
 import { PicCell, picked, PicMove } from "./PhotoCells";
-import { sendPhoto } from "./photos";
-import { glance, photoProblem } from "./photos-my";
+import { LitLine } from "./PhotoLight";
+import { glance, photoProblem, sendGood } from "./photos-my";
 
 interface Cell {
   good: BareGood;
@@ -65,7 +65,7 @@ export function PictureSheet({ slug, onClose, onSaved }: { slug: string; onClose
     for (const [n, file] of taken.entries()) {
       setSending({ n: n + 1, of: taken.length });
       try {
-        set(free[n], { photo: await sendPhoto(slug, file), coming: null });
+        set(free[n], { photo: await sendGood(slug, file), coming: null });
       } catch (e) {
         for (const one of free.slice(n, taken.length)) set(one, { coming: null });
         setSaid(photoProblem(e));
@@ -130,6 +130,7 @@ export function PictureSheet({ slug, onClose, onSaved }: { slug: string; onClose
       ) : (
         <div class="stack">
           <p class="hint">{t("picLead")}</p>
+          {!sending && <LitLine slug={slug} photos={ready.flatMap(({ photo }) => photo ?? [])} onSwap={(to) => change(now.current.map((cell) => ({ ...cell, photo: to.get(cell.photo ?? "") ?? cell.photo })))} />}
           {said && (
             <p class="problem" role="alert">
               {said}

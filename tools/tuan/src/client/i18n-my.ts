@@ -1533,6 +1533,21 @@ export const MY_STRINGS = {
   editPhotoErr: { zh: "这张照片没传上去，换一张试试。", en: "This photo didn't upload. Try another one." },
   editPhotoBig: { zh: "这张照片太大了，换一张试试。", en: "This photo is too big. Try another one." },
   editPhotoLimit: { zh: "今天传的照片太多了，明天再传。", en: "That's enough photos for today. Try again tomorrow." },
+  litOne: { zh: "拍得有点暗，帮你提亮了", en: "A bit dark: brightened" },
+  litMany: { zh: "{n} 张拍得有点暗，帮你提亮了", en: "{n} a bit dark: brightened" },
+  litUndo: { zh: "用原图", en: "Use as taken" },
+  litPlain: { zh: "用的是原图", en: "As it was taken" },
+  litAgain: { zh: "提亮", en: "Brighten" },
+  retouch: { zh: "调一下", en: "Adjust" },
+  retouchTitle: { zh: "调照片", en: "Adjust the photo" },
+  retouchView: { zh: "照片，方向键移动，加号减号放大缩小", en: "The photo. The arrow keys move it, plus and minus make it larger or smaller" },
+  retouchHint: { zh: "拖一拖，两根手指放大", en: "Drag it, or pinch to zoom" },
+  retouchLight: { zh: "亮度", en: "Brightness" },
+  retouchZoom: { zh: "大小", en: "Zoom" },
+  retouchTurn: { zh: "转一下", en: "Turn it" },
+  retouchBack: { zh: "从头来", en: "Start over" },
+  retouchDone: { zh: "用这张", en: "Use this photo" },
+  retouchFailed: { zh: "照片没打开，关掉再试一次。", en: "The photo didn't open. Close this and try again." },
 
   // ---------- asking to open a shop ----------
   // (on the merchant's home: the way in, and where an asking stands)
