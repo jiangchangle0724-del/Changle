@@ -9,7 +9,25 @@
   "main": "index.ts",
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
-  "routes": [{ "pattern": "rooms.changle.ca", "custom_domain": true }],
+  "routes": [
+    { "pattern": "rooms.changle.ca", "custom_domain": true },
+    // Fourteen addresses of changle.ca itself that no page leads to (worker/traps.ts): whoever goes there is
+    // looking for a way in. Everything else on changle.ca is the site's own files, or a tool's Worker.
+    { "pattern": "changle.ca/api/users*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/api/export*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/api/admin*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/api/v1*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/api/keys*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/graphql*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/debug*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/metrics*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/swagger*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/backup.zip*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/users.csv*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/config.json*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/admin-backup*", "zone_name": "changle.ca" },
+    { "pattern": "changle.ca/api/internal*", "zone_name": "changle.ca" }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },
