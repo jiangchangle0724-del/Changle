@@ -219,6 +219,15 @@ html:has(.game) {
   background: var(--glass);
   box-shadow: var(--glass-rim);
 }
+.watching.join {
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 0;
+  background: var(--gel);
+  color: #2b0d1a;
+  font: 800 1rem/1.2 var(--font);
+  cursor: pointer;
+}
 /* A face in a ring that fills as its team gets rich. */
 .face-ring {
   position: relative;
@@ -1760,7 +1769,18 @@ html:has(.game) {
   min-height: 100dvh;
   /* (as much of the picture as the screen has room for over the card) */
   padding: calc(var(--st) + clamp(72px, 100vh - 538px, 300px)) calc(var(--pad) + var(--sr)) calc(var(--sb) + 10px) calc(var(--pad) + var(--sl));
-  padding-top: calc(var(--st) + clamp(72px, 100dvh - 538px, 300px));
+  padding-top: calc(var(--st) + clamp(72px, 100dvh - 538px - var(--more, 0px), 300px));
+}
+/* (a game to carry on, or a room to go back to: a row more on the card, so as much less of the picture) */
+.lobby.has-back {
+  --more: 74px;
+}
+.lobby.has-both {
+  --more: 148px;
+}
+/* (whoever's room it is: the link and its code, their name) */
+.lobby.hosting {
+  --more: 148px;
 }
 .lobby-pic {
   position: fixed;
@@ -1951,10 +1971,78 @@ html:has(.game) {
   color: #dcdaf0;
   font-size: 1.6rem;
 }
-/* How long it takes: a whole game or a quick one, the one chosen lit. */
+/* The game left unfinished on this phone, and the room last left, over everything a new game needs. */
+.lobby-backs {
+  display: grid;
+  gap: 10px;
+}
+.lobby-kept {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 7px 8px 7px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.14);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, 0.55);
+  color: var(--moon);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-out);
+}
+.lobby-kept:active {
+  transform: scale(0.98);
+}
+.lobby-kept.room {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4);
+}
+.lobby-kept.room small {
+  color: #dcdaf0;
+}
+.lobby-kept.room .lobby-kept-go {
+  background: var(--moon);
+  color: #1c1840;
+}
+.lobby-kept-pic {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+}
+.lobby-kept-say {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.lobby-kept b {
+  font: 800 0.98rem/1.2 var(--font);
+}
+.lobby-kept small {
+  color: #f0dcae;
+  font: 600 0.8rem/1.25 var(--font);
+}
+.lobby-kept-go {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #2a1c05;
+  font: 800 0.98rem/1 var(--font);
+  white-space: nowrap;
+}
+/* How long it takes, the one chosen lit. */
 .lobby-length {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 999px;
@@ -1962,38 +2050,24 @@ html:has(.game) {
   box-shadow: var(--glass-rim);
 }
 .lobby-length button {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 7px;
   min-width: 0;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 4px;
   border: 0;
   border-radius: 999px;
   background: none;
   color: #dcdaf0;
-  font: inherit;
-  line-height: 44px;
+  font: 700 0.95rem/44px var(--font);
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 0.2s,
     color 0.2s;
 }
-.lobby-length b {
-  font: 800 0.95rem/44px var(--font);
-}
-.lobby-length small {
-  color: var(--haze);
-  font: 600 0.8rem/44px var(--font);
-}
 .lobby-length [aria-checked="true"] {
   background: rgba(255, 209, 102, 0.2);
   color: var(--gold);
-}
-.lobby-length [aria-checked="true"] small {
-  color: #f0dcae;
+  font-weight: 800;
 }
 .steppers {
   display: grid;
@@ -2078,14 +2152,11 @@ html:has(.game) {
   padding: 5px 6px 5px 20px;
   border-radius: 999px;
 }
-.lobby-invite.slim > div,
-.lobby-invite.slim .roomcode {
+.lobby-invite.slim > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
-  justify-items: stretch;
-  flex-wrap: nowrap;
-}
-.lobby-invite.slim .btn {
-  margin-left: auto;
 }
 .invite-say {
   font: 800 1.02rem/1.25 var(--font);
@@ -2097,12 +2168,23 @@ html:has(.game) {
 .lobby-invite .roomcode b {
   font-size: 1.35rem;
 }
-.lobby-invite .roomcode .btn {
+.lobby-invite .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   min-height: 44px;
   padding: 6px 16px;
+}
+/* (what somebody alone in a room does first: nothing on the card is brighter, but for Start once there's a game) */
+.btn.send {
+  width: 100%;
+  min-height: 48px;
+  background: var(--moon);
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.8);
+  color: #1c1840;
+  font-weight: 800;
+  white-space: nowrap;
 }
 .lobby-name {
   grid-template-columns: auto minmax(0, 1fr);
@@ -2112,8 +2194,37 @@ html:has(.game) {
 .lobby-name input {
   width: 100%;
 }
+/* (the narrowest phones: five in a row all the same, and the link's button inside its card) */
+@media (max-width: 359px) {
+  .lobby-card .teams {
+    grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  }
+  .lobby-card .teams .face-ring,
+  .add-face {
+    --ring: 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+  }
+  .lobby-invite {
+    gap: 10px;
+  }
+  .lobby-invite .qr {
+    width: 92px !important;
+    height: 92px !important;
+  }
+  .btn.send {
+    padding: 6px 8px;
+    font-size: 0.92rem;
+  }
+}
 .lobby-watching {
   font-size: 0.85rem;
+  text-align: center;
+}
+.lobby-note {
+  margin-top: -4px;
+  color: var(--haze);
+  font: 600 0.82rem/1.35 var(--font);
   text-align: center;
 }
 .btn.big {
@@ -2134,6 +2245,30 @@ html:has(.game) {
 .lobby-go {
   display: grid;
   gap: 8px;
+}
+/* (on one phone, friends who are somewhere else are asked from beside it) */
+.lobby-go.with-friends {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 10px;
+}
+.btn.invite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.34);
+  color: var(--moon);
+  font: 800 1rem/1.15 var(--font);
+}
+.btn.invite svg,
+.btn.send svg {
+  flex: none;
+}
+.btn.invite:lang(en) {
+  font-size: 0.92rem;
 }
 .lobby-go.ready {
   position: sticky;
@@ -2201,7 +2336,7 @@ html:has(.game) {
    the picture up a little, so the six travelers stand clear of it. boot.html moves its picture the same) */
 @media (max-height: 780px) and (max-aspect-ratio: 11/10) {
   .lobby {
-    padding-top: calc(var(--st) + clamp(72px, 100dvh - 452px, 300px));
+    padding-top: calc(var(--st) + clamp(72px, 100dvh - 452px - var(--more, 0px), 300px));
   }
   .lobby-pic::before {
     background-position: 50% -36px;
@@ -2337,6 +2472,21 @@ html:has(.game) {
     /* (up to the card, not under it) */
     max-width: calc(49vw - var(--sl) - var(--pad) - 14px);
     background: rgba(16, 13, 38, 0.86);
+  }
+  /* (and so does the game to carry on, over how to play and the rules) */
+  .lobby-backs {
+    position: fixed;
+    left: calc(var(--sl) + var(--pad));
+    bottom: calc(var(--sb) + 62px);
+    width: calc(49vw - var(--sl) - var(--pad) - 14px);
+    max-width: 380px;
+  }
+  .lobby-kept,
+  .lobby-kept.room {
+    background: rgba(38, 30, 40, 0.92);
+  }
+  .lobby-note {
+    display: none;
   }
   .lobby-go.ready {
     position: static;
@@ -3709,6 +3859,71 @@ a.set-tile {
 .set-tile[aria-pressed="true"] {
   background: rgba(255, 209, 102, 0.16);
   box-shadow: inset 0 0 0 2px var(--gold);
+}
+/* 邀请好友 in the one-phone game: what it does, and on with it. */
+.invite-new {
+  display: grid;
+  gap: 18px;
+  padding-bottom: 6px;
+}
+.invite-new p {
+  line-height: 1.65;
+}
+.invite-new:lang(en) p {
+  line-height: 1.5;
+}
+.invite-new .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+/* A friend here once the game is on: the computer teams to take over. */
+.join-in {
+  display: grid;
+  gap: 14px;
+}
+.join-in > p {
+  margin-top: -6px;
+}
+.join-in ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.join-in li button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 124px;
+  padding: 12px 4px 10px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16);
+  color: var(--moon);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-out);
+}
+.join-in li button:active {
+  transform: scale(0.95);
+}
+.join-in li b {
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  font: 800 0.95rem/1.15 var(--font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.join-in li small {
+  color: var(--gold);
+  font-size: 0.86rem;
 }
 .set-group {
   display: grid;

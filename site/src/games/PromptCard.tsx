@@ -140,7 +140,7 @@ export const TOY: Record<Look, string> = {
 const wide = (text: string) => [...text].reduce((n, c) => n + (/[⺀-￯“”…—]/.test(c) ? 1 : 0.55), 0);
 /** And a name, letter by letter: it stays whole, and it can be all capitals, or an emoji. */
 const nameWide = (name: string) =>
-  [...name].reduce((n, c) => n + (c > "\uffff" ? 1.25 : /[⺀-￯MW@]/.test(c) ? 1 : /[mw]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.7 : /[fijltI' .]/.test(c) ? 0.4 : 0.58), 0);
+  [...name].reduce((n, c) => n + (c > "\uffff" ? 1.25 : /[⺀-￯MW@…]/.test(c) ? 1 : /[mw]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.7 : /[fijltI' .]/.test(c) ? 0.4 : 0.58), 0);
 /** Their name on the card. A very long one is cut, or the words have no room (it's whole in the other language's line). */
 export function onCard(name: string) {
   if (nameWide(name) <= 9) return name;

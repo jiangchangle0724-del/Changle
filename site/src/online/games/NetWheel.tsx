@@ -2,6 +2,9 @@ import { Shuffle } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { sliceLabel, type Slice } from "../../data/wheel";
+import { hitsOf } from "../../data/wheelNight";
+import { AV_COLORS, seatColor } from "../../account/Avatar";
+import { Crew, HitCall, type Mate } from "../../games/wheel/Crew";
 import { colorsFor } from "../../games/wheel/looks";
 import { GoButton, WheelAsk, WheelCard, WheelName, WheelToast } from "../../games/wheel/parts";
 import { SendSheet, type Tonight } from "../../games/wheel/Send";
@@ -19,8 +22,10 @@ import { NetFrame } from "../NetFrame";
 import { SeatFace } from "../People";
 import { usePlayers } from "../players";
 import { useRoom } from "../RoomContext";
+import { Sitter } from "../table/Sitter";
 import { useNetWheel } from "../useNetWheel";
-import { HostButton, HostRow, joinNames, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
+import { HostButton, HostRow, joinNames, SeatPicker, useYourTurn, Waiting } from "./common";
+import { useHit } from "./wheelHit";
 import "../../games/wheel.css";
 
 /**
@@ -30,7 +35,7 @@ import "../../games/wheel.css";
  * their own phone (games/wheel/Write.tsx).
  */
 export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf, room } = useRoom();
+  const { me, isHost, g, nameOf, room, pens } = useRoom();
   const { ui, tr, lang, sound, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -44,7 +49,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   /** a guest takes the wheel home, as a picture (the host's shelf has the same) */
   const [keeping, setKeeping] = useState(false);
   const loud = (room?.screens ?? 0) > 0 ? 0.3 : 0.55;
-  const w = useNetWheel({ v, label, dry: custom, hand: mySpin, sound, vol: mine ? 1 : loud });
+  const w = useNetWheel({ v, label, lang, dry: custom, hand: mySpin, sound, vol: mine ? 1 : loud });
   useYourTurn(mySpin);
 
   const result = v.result !== null ? v.slices[v.result] : null;
@@ -83,6 +88,10 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
 
   const asks = !!v.due && !noThanks && v.phase === "spin" && !w.close;
 
+  // 被抽中几次: by everybody over the wheel, and at a landing whom it is for
+  const mates: Mate[] = players.map((s) => ({ id: s.id, name: s.name, n: hitsOf(v.had?.[s.id]), color: AV_COLORS[seatColor(s)], face: (mood) => <Sitter seat={s} mood={s.on ? mood : "sleep"} later /> }));
+  const hit = useHit(v, w, players);
+
   const rules = (
     <p>
       {zh
@@ -103,8 +112,9 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
           }
         />
       ) : (
-        <TurnLine pid={v.turn} />
+        <Crew people={mates} turn={v.turn} me={me} hold={w.close || pens.length > 0} lang={lang} onHit={() => sound && wheelSfx.pop()} />
       )}
+      <HitCall hit={hit} people={mates} lang={lang} />
       <WheelPulse color={tint} on={shown && v.phase === "result" && result?.id === "all" && !w.still} />
       <WheelStage
         wheel={w.wheel}

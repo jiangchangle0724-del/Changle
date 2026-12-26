@@ -144,6 +144,10 @@ notices: `oops("error", e)`. A standalone app can send the same to `POST https:/
   top left of every game and tool. An arrow is one step back inside something. A table's own lobby is 桌上. A big
   screen has 退出 instead, beside 变回玩家 (`site/src/tv/ways.tsx`).
 * A sheet closes on the phone's back button (`useBackCloses`); a page keeps its address.
+* An iPhone can go on thinking its keyboard is up, and then draws whatever is pinned to the screen in the middle of the page
+  (Steve, three times in a week, each time on another page). In the main site a page opened from the home screen scrolls in a
+  box for that reason (`site/src/lib/ownScroll.ts`); a new page needs nothing for it, and `tests/visual/pinned.spec.ts` pulls
+  every one. Ask a finger for its `clientY`, never its `pageY`. An app of its own does the same: docs/DESIGN.md.
 * Motion uses token durations and easings; with reduced motion, nothing slides or shakes.
 * The home page's first download has a CI budget (`site/scripts/budget.ts`); load new parts later.
 * Motion on the home page uses the browser's own animations (`site/src/lib/motion.ts`); GSAP
