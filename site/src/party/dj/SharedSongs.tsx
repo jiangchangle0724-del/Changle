@@ -21,11 +21,11 @@ import "../../styles/dj-remote.css";
  * taken back, 随机 switched.
  */
 export default function SharedSongs({ v }: { v: DjView }) {
-  const { g } = useRoom();
+  const { g, code } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
   const nameOf = useDjNames(zh);
-  const ask = useAsk({ v, me: SHARED_BY, g, each: DECK.reqMax });
+  const ask = useAsk({ v, me: SHARED_BY, g, code, each: DECK.reqMax });
   const [pick, setPick] = useState<string | null>(null);
   const [gift, setGift] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);

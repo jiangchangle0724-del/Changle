@@ -10594,6 +10594,10 @@ test("dj: 导入歌单 from another app (Steve on Dec 2): songs by name, word-fi
   const theirs = dv("p1").deck.reqs.filter((r) => r.by === "p2");
   ok(theirs.length === 2 && theirs[0].text === "晴天" && theirs[0].artist === "周杰伦" && theirs[0].from === "ne" && theirs[0].find === true && theirs[1].text === "稻香", `two songs, in order, the names the whole table reads (another phone: ${theirs.map((r) => r.text).join(", ")}); an empty one, or not a pair: left out`);
   ok((e.view("tv-ot").game as V<"dj">).deck.reqs[0].text === "晴天", "the big screen reads them too (it finds their videos by them)");
+  imp("p1", { from: "qq", names: [["安静", "周杰伦"]], sing: true });
+  ok(dv("p2").deck.reqs.at(-1)!.sing === true && theirs.every((r) => !r.sing), "in KTV 模式 they're hers to sing (Dec 25)");
+  e.act("p1", { a: "g", g: { x: "unreq", id: dv("p1").deck.reqs.at(-1)!.id } });
+  e.flush();
   // the night starts: the first is up next, and waits a moment for its video
   sc("live", { source: "fake" });
   sc("grid", { at: clock, bar: 0, bpm: 125 });
