@@ -43,6 +43,6 @@ export const LINES = {
   swap: ["换个边，再来一局？", "Swap ends and go again?", "calm"],
 };
 /** Where the voice has to be given something else to read than what is on the screen, so that it comes out right. */
-export const SPOKEN = { zh: { go: "开炉——！", jade: "青炉！得分！", water: "水！归位！", fire: "火！归位！", s2: "连进！两个！" }, en: { nian: "The N'yen is here!", inNian: "The N'yen! If it charges you, hold it! If it doesn't, hit it from behind!", white: "Wait until it's white, hot!" } };
+export const SPOKEN = { zh: { go: "开炉——！", jade: "青炉！得分！", water: "水！归位！", fire: "火！归位！", s2: "连进！两个！", inMill: "推磨！一块，大磨盘！推进对面的炉子，就赢！", turn: "翻，盘了！翻，盘了！", jup: "青炉，领先！" }, en: { nian: "The N'yen is here!", inNian: "The N'yen! If it charges you, hold it! If it doesn't, hit it from behind!", white: "Wait until it's white, hot!", thot: "The hottest, hands!", tshot: "The fastest, finger!", fwin: "All five, are home!", late: "Bellows, up! Nothing cools, now!" } };
 /** What the people round the table shout: each word by many voices, put together into one crowd. */
 export const CROWD = { hao: ["好！", "Yeah!"], wa: ["哇！", "Whoa!"], aiya: ["哎呀！", "Aww!"], jiayou: ["加油！", "Come on!"] };
