@@ -1,4 +1,4 @@
-import { BellRing, Crown, Droplets, Shuffle, Volume2, VolumeX } from "lucide-react";
+import { BellRing, Crown, Droplets, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Toggle } from "../../games/Setup";
@@ -7,6 +7,7 @@ import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
 import { Bowl } from "../../party/spill/bowl";
+import { bowlOf, SIDE_COLOR } from "../../party/spill/Bowls";
 import { barAt } from "../../party/spill/judge";
 import { GearSign, PickUp, Safety, SharePoster } from "../../party/spill/Parts";
 import type { Poster } from "../../party/spill/poster";
@@ -14,13 +15,14 @@ import { rulesText, seconds } from "../../party/spill/say";
 import { Soup } from "../../party/spill/Soup";
 import { sloshSound, splashSound } from "../../party/spill/sound";
 import { useGears } from "../../party/spill/useGears";
+import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
+import { Stand, Stands } from "../../party/stand/Stand";
 import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../../party/sensors";
 import { useSecondsLeft } from "../../party/common";
 import { awards, fullness, gearAt, order } from "../../shared/spill/rules";
 import type { SpillView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
 import { HostButton, HostRow, joinNames, Waiting } from "./common";
@@ -181,6 +183,24 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
   const left = v.in.filter((p) => !v.fell.some((f) => f.pid === p));
   const mySide = v.sides[me];
 
+  const hears = loud ? (zh ? "音乐从这部手机放" : "music from here") : room?.screens ? (zh ? "音乐从大屏放" : "music on the big screen") : zh ? "这部手机不放音乐" : "no music here";
+  /** these people with their bowls, on one stand or on their team's */
+  const crowd = (ids: string[], join = false) => {
+    const stand = (people: string[], side?: "red" | "clear") => (
+      <Stand
+        key={side ?? "all"}
+        color={side && SIDE_COLOR[side]}
+        name={side && sideName(side, zh)}
+        people={seated(room?.seats ?? [], people)}
+        wear={(p) => bowlOf(v, p).wear}
+        mood={(p) => bowlOf(v, p, beat.gear === "fast").mood}
+        me={{ id: me, name: zh ? "你" : "You" }}
+        join={join && side && !watching && mySide !== side ? { says: zh ? "我去这队" : "Join", go: () => (sfx.tap(), g("side", { side })) } : undefined}
+      />
+    );
+    return v.teams ? (["red", "clear"] as const).map((side) => stand(ids.filter((p) => v.sides[p] === side), side)) : stand(ids);
+  };
+
   const speakerRow = (
     <button type="button" className="sp-quiet" aria-pressed={loud} onClick={() => (sfx.tap(), setSpeaker(!loud))}>
       {loud ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
@@ -192,65 +212,37 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
   if (v.phase === "ready")
     return (
       <NetFrame {...frame}>
-        <div className="sp-lobby">
-          <div className="sp-stage" data-small>
-            <Soup bowl={bowl} look={{ state: "full", gear: null, full: 0 }} label={zh ? "你的碗，快满出来了" : "Your bowl, full to the brim"} />
-          </div>
+        <div className="stand-lobby">
           <h2>{sensors === "on" ? (zh ? "平放在掌心，晃晃看" : "Flat on your palm. Try a wobble") : watching ? (zh ? "你在看" : "You're watching") : zh ? "你的手机就是一碗汤" : "Your phone is a bowl of soup"}</h2>
-          <Safety zh={zh} />
-          {!watching && <PickUp zh={zh} />}
-          {!v.teams ? (
-            <ul className="sp-crowd" aria-label={zh ? "谁端好了" : "Who's ready"}>
-              {players.map((p) => (
-                <li key={p.id} data-on={v.sensors.includes(p.id) || undefined}>
-                  <SeatFace seat={p} size={38} />
-                  <span>{p.name}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="sp-teams">
-              {(["red", "clear"] as const).map((side) => (
-                <section key={side} data-side={side}>
-                  <h3>{sideName(side, zh)}</h3>
-                  <ul>
-                    {players
-                      .filter((p) => v.sides[p.id] === side)
-                      .map((p) => (
-                        <li key={p.id} data-on={v.sensors.includes(p.id) || undefined}>
-                          <SeatFace seat={p} size={28} />
-                          <span>{p.name}</span>
-                        </li>
-                      ))}
-                  </ul>
-                  {!watching && mySide !== side && (
-                    <button type="button" className="sp-quiet" onClick={() => (sfx.tap(), g("side", { side }))}>
-                      {zh ? "我去这队" : "Join this team"}
-                    </button>
-                  )}
-                </section>
-              ))}
-            </div>
-          )}
-          {isHost ? (
-            <>
-              {players.length >= TEAMS_FROM && <Toggle label={zh ? "分两队" : "Two teams"} note={zh ? "一队的碗全空了就输" : "A team loses when all its bowls are empty"} on={v.teams} onChange={(on) => g("teams", { on })} />}
-              {v.teams && (
-                <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), g("mix"))}>
-                  <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the teams"}
-                </button>
-              )}
-              {speakerRow}
-              <button type="button" className={`btn btn-lg btn-block ${sensors === "on" || able.length >= 2 ? "btn-primary" : "btn-ghost"}`} disabled={able.length < 2} onClick={() => g("go")}>
-                {able.length < 2 ? (zh ? `还差 ${2 - able.length} 个人端起来` : `${2 - able.length} more to pick up`) : able.length < players.length ? (zh ? `${able.length} 碗，开始` : `Start with ${able.length} bowls`) : zh ? "开始" : "Start"}
-              </button>
-            </>
-          ) : (
-            <>
-              {speakerRow}
-              <Waiting>{zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}</Waiting>
-            </>
-          )}
+          <Stands
+            hero={
+              <div className="sp-stage">
+                <Soup bowl={bowl} look={{ state: "full", gear: null, full: 0 }} label={zh ? "你的碗，快满出来了" : "Your bowl, full to the brim"} />
+              </div>
+            }
+          >
+            {crowd(players.map((p) => p.id), true)}
+          </Stands>
+          <LobbyFoot
+            zh={zh}
+            says={[v.teams ? (zh ? "分两队" : "Two teams") : zh ? "各端各的" : "Everyone for themselves", hears]}
+            settings={
+              <>
+                {players.length >= TEAMS_FROM ? <Toggle label={zh ? "分两队" : "Two teams"} note={zh ? "一队的碗全空了就输" : "A team loses when all its bowls are empty"} on={v.teams} onChange={(on) => g("teams", { on })} /> : <p className="sp-note">{zh ? `${TEAMS_FROM} 个人起可以分两队` : `Two teams from ${TEAMS_FROM} people`}</p>}
+                <Toggle label={zh ? "音乐从这部手机放" : "Music from this phone"} note={room?.screens ? (zh ? "有大屏，不开就从大屏放" : "There's a big screen: off, and it plays there") : zh ? "关掉就得有别的手机放" : "Off, and another phone has to play it"} on={loud} onChange={setSpeaker} />
+              </>
+            }
+            onMix={v.teams ? () => g("mix") : undefined}
+            start={able.length < 2 ? (zh ? `还差 ${2 - able.length} 个人端起来` : `${2 - able.length} more to pick up`) : able.length < players.length ? (zh ? `${able.length} 碗，开始` : `Start with ${able.length} bowls`) : zh ? "开始" : "Start"}
+            quiet={sensors !== "on" && able.length < 2}
+            ready={able.length >= 2}
+            onStart={() => g("go")}
+            waiting={zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}
+          >
+            <Safety zh={zh} />
+            {!watching && <PickUp zh={zh} />}
+            {!isHost && <div>{speakerRow}</div>}
+          </LobbyFoot>
         </div>
       </NetFrame>
     );
@@ -278,15 +270,15 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
       <NetFrame {...frame}>
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
         <div className="sp-end">
-          <div className="sp-stage" data-small>
-            <Soup bowl={bowl} look={{ state: "gold", gear: null, full: 0 }} label={zh ? "金碗" : "The golden bowl"} />
-            <div className="sp-in-bowl" aria-hidden="true">
-              {v.champions.slice(0, 3).map((p) => {
-                const seat = room?.seats.find((s) => s.id === p);
-                return seat && <SeatFace key={p} seat={seat} size={v.champions.length > 1 ? 56 : 84} />;
-              })}
+          {v.champions.length ? (
+            <Stands>
+              <Stand color={side ? SIDE_COLOR[side] : "var(--gel-amber)"} people={seated(room?.seats ?? [], v.champions)} wear={() => "bowl-gold"} mood={() => "cheer"} me={{ id: me, name: zh ? "你" : "You" }} />
+            </Stands>
+          ) : (
+            <div className="sp-stage" data-small>
+              <Soup bowl={bowl} look={{ state: "empty", gear: null, full: 0 }} label={zh ? "空碗" : "An empty bowl"} />
             </div>
-          </div>
+          )}
           <h2>{title}</h2>
           <dl className="sp-awards">
             {lines.map((l) => (
@@ -319,9 +311,7 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
       <NetFrame {...frame}>
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
         <div className="sp-end">
-          <div className="sp-stage" data-small>
-            <Soup bowl={bowl} look={{ state: wonRound ? "gold" : "empty", gear: null, full: 0 }} label={wonRound ? (zh ? "金碗" : "The golden bowl") : zh ? "空碗" : "An empty bowl"} />
-          </div>
+          <Stands>{crowd(last?.in ?? [])}</Stands>
           <h2>
             {v.teams && last?.winners.length
               ? zh
@@ -361,8 +351,8 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
     <NetFrame {...frame} dock={!holding}>
       <div className="sp-play" data-gear={beat.soon ?? beat.gear ?? undefined} data-out={!holding || undefined}>
         <GearSign beat={beat} zh={zh} />
-        <div className="sp-stage">
-          <Soup bowl={bowl} look={{ state: playing && !out ? "full" : "empty", gear: beat.gear, full }} label={holding ? (zh ? "你的碗" : "Your bowl") : zh ? "你的碗空了" : "Your bowl is empty"} />
+        <div className={holding ? "sp-stage" : "sp-all"}>
+          {holding ? <Soup bowl={bowl} look={{ state: "full", gear: beat.gear, full }} label={zh ? "你的碗" : "Your bowl"} /> : <Stands>{crowd(v.in)}</Stands>}
           {shout && (
             <p className="sp-shout" role="status">
               {zh ? `${shout}：上菜啦！` : `${shout}: Order up!`}
@@ -389,19 +379,6 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
                 {v.shook.includes(me) ? (zh ? "喊过了" : "Already shouted") : zh ? "上菜啦！" : "Order up!"}
               </button>
             )}
-            <ul className="sp-crowd">
-              {v.in.map((p) => {
-                const seat = room?.seats.find((s) => s.id === p);
-                return (
-                  seat && (
-                    <li key={p} data-on={left.includes(p) || undefined} data-side={v.teams ? v.sides[p] : undefined}>
-                      <SeatFace seat={seat} size={38} />
-                      <span>{seat.name}</span>
-                    </li>
-                  )
-                );
-              })}
-            </ul>
             {!watching && !playing && sensors !== "on" && <PickUp zh={zh} />}
             <HostRow>
               <HostButton onClick={() => g("stop")}>{zh ? "不玩这局了" : "End this game"}</HostButton>
@@ -422,7 +399,7 @@ function Scores({ ids, v, zh, me, name, log }: { ids: string[]; v: SpillView; zh
           <li key={p} data-me={p === me || undefined} data-side={v.teams ? v.sides[p] : undefined}>
             <span>{p === me ? (zh ? "你" : "You") : name(p) || (zh ? "走了的人" : "Someone who left")}</span>
             {log && <em>{at === undefined ? (zh ? "没洒" : "never spilled") : seconds(at, zh)}</em>}
-            <span className="sp-wins" aria-label={zh ? `赢了 ${v.wins[p] ?? 0} 局` : `${v.wins[p] ?? 0} rounds won`}>
+            <span className="sp-wins" role="img" aria-label={zh ? `赢了 ${v.wins[p] ?? 0} 局` : `${v.wins[p] ?? 0} rounds won`}>
               {Array.from({ length: v.wins[p] ?? 0 }, (_, i) => (
                 <Crown key={i} size={15} aria-hidden="true" />
               ))}

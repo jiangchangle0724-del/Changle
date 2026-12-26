@@ -1,5 +1,5 @@
 /**
- * Somebody in this game, wherever they sit: on one phone a letter on their colour, online their seat's own
+ * Somebody in this game, wherever they sit: on one phone themselves as they look tonight, online their seat's own
  * face. Every piece of the stage takes a `Who`, so the phone, the table's phones and the TV share it all.
  */
 import type { CSSProperties, ReactNode } from "react";
@@ -28,7 +28,7 @@ export const nobody = (id: string): Who => ({ id, name: "?", color: personColor(
 export function usePhonePeople(): (id: string | null | undefined) => Who {
   const { players } = useStore();
   return useMemo(() => {
-    const all = new Map<string, Who>(players.map((p, i) => [p.id, { id: p.id, name: p.name, color: personColor(i), face: (size) => <NameFace name={p.name} size={size} /> }]));
+    const all = new Map<string, Who>(players.map((p, i) => [p.id, { id: p.id, name: p.name, color: personColor(i), face: (size, bare) => <NameFace name={p.name} size={size} bare={bare} /> }]));
     return (id) => all.get(id ?? "") ?? nobody(id ?? "");
   }, [players]);
 }

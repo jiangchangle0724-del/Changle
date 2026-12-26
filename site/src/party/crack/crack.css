@@ -3,8 +3,7 @@
  * room, and a meter each. As one of them is about to go the room goes dark round them; when they do, every light is on.
  */
 .ck-floor,
-.ck-end,
-.ck-lobby {
+.ck-end {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -26,8 +25,7 @@
   width: 100%;
 }
 .ck-floor h2,
-.ck-end h2,
-.ck-lobby h2 {
+.ck-end h2 {
   font: 800 var(--text-xl) / 1.25 var(--font-display);
   text-wrap: balance;
 }
@@ -49,8 +47,53 @@
   background: var(--color-surface);
   isolation: isolate;
 }
+/* (over the people waiting: as tall as the scene leaves it) */
+.stands-hero > .ck-mirror {
+  width: min(100% - 2 * var(--gutter), 460px);
+  height: 100%;
+  min-height: 150px;
+}
+/* (what the camera sees, or why it doesn't, is never left out) */
+.stands:has(.ck-mirror) {
+  min-height: 330px;
+}
+.stands:has(.ck-mirror) > .stands-row {
+  --stand: min(94cqw, 58cqh);
+}
+.ck-me {
+  display: grid;
+  justify-items: center;
+}
+.ck-end > .stands {
+  flex: none;
+  width: calc(100% + 2 * var(--gutter));
+  height: clamp(180px, 30vh, 320px);
+}
+/* somebody and the face they have */
+.ck-one {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.ck-one::before {
+  content: "";
+  position: absolute;
+  inset: 78% 14% 3%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 46%, transparent), transparent);
+}
+/* the Stone Face, in stone (the crown is gold) */
+.ck-one[data-doing="stone"] .guest-body > img:not(:last-child),
+.stand li[data-is="stone"] .guest-body > img:not(:last-child) {
+  filter: grayscale(0.92) brightness(1.04) contrast(1.06);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ck-one[data-doing="strain"],
+  .stand li[data-is="strain"] .stand-who {
+    animation: ck-shake 140ms linear infinite;
+  }
+}
 /* (your own face, on your own phone: the line is what you look at) */
-.ck-lobby .ck-mirror,
 [data-net] .ck-mirror {
   height: min(36vh, 340px);
   height: min(36dvh, 340px);
@@ -296,9 +339,8 @@
   min-width: 0;
   margin: 0;
 }
-.ck-pair img {
-  width: min(100%, 24vh, 190px);
-  height: auto;
+.ck-pair .ck-one {
+  width: min(100%, 27vh, 220px);
 }
 .ck-pair figcaption {
   overflow: hidden;
@@ -448,20 +490,26 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2) 5px;
 }
+/* (under your own face: six of them in one row) */
 .ck-crowd li {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 76px;
+  width: 56px;
   font-size: var(--text-xs);
 }
-.ck-crowd li:not([data-on]) > :first-child {
-  opacity: 0.4;
+.ck-crowd[data-large] {
+  gap: var(--space-3) 4%;
+  width: 100%;
 }
-.ck-crowd span:last-child {
+.ck-crowd[data-large] li {
+  width: min(96% / var(--cols, 3) - 4%, 150px);
+  font-size: var(--text-sm);
+}
+.ck-crowd li > span:not(.ck-one) {
   overflow: hidden;
   max-width: 100%;
   text-overflow: ellipsis;
@@ -470,7 +518,8 @@
 .ck-crowd button {
   min-height: 44px;
   margin-top: 2px;
-  padding: 0 var(--space-3);
+  padding: 0 min(var(--space-3), 0.5em);
+  white-space: nowrap;
   border-radius: var(--r-pill);
   background: var(--gel-coral);
   color: var(--color-bg);
@@ -532,8 +581,22 @@
   .ck-dare p {
     font-size: 1.5rem;
   }
-  .ck-crowd li {
-    width: 62px;
+  /* (nothing to show on the left: the words have the width) */
+  .ck-floor:not(:has(.ck-mirror, .ck-pair)) {
+    display: flex;
+  }
+  .ck-crowd[data-large] {
+    gap: 8px;
+  }
+  .ck-crowd[data-large] li {
+    width: min(100% / var(--n, 6) - 8px, 110px);
+  }
+  .ck-end:has(.stands) {
+    position: static;
+  }
+  .ck-end > .stands {
+    width: 44%;
+    height: auto;
   }
   .ck-end {
     max-width: 720px;
@@ -550,24 +613,19 @@
 }
 /* a small phone */
 @media (max-height: 640px) and (orientation: portrait) {
-  .ck-floor,
-  .ck-lobby {
+  .ck-floor {
     gap: var(--space-3);
   }
   .ck-mirror {
     height: 38vh;
     height: 38dvh;
   }
-  .ck-lobby .ck-mirror,
   [data-net] .ck-mirror {
     height: 27vh;
     height: 27dvh;
   }
   .ck-private {
     font-size: var(--text-sm);
-  }
-  .ck-crowd li {
-    width: 62px;
   }
   .ck-dare p {
     font-size: 1.35rem;
@@ -625,18 +683,9 @@
   width: 168px;
   font-size: 25px;
 }
-.ck-tv-row li > img {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-}
-.ck-tv-row [data-state="out"] > img {
-  opacity: 0.62;
-}
-.ck-tv-row .ck-face {
-  position: absolute;
-  top: 0;
-  right: 0;
+.ck-tv-row .ck-one {
+  width: 118%;
+  margin: -8% -9% -6%;
 }
 .ck-tv-row b {
   overflow: hidden;

@@ -143,6 +143,16 @@ function room(n: number, set: object = {}) {
   const say = (to: string | null = null, who = view().teams[tab().turn][0]) => g(who, "pass", { to, n: tab().n });
   return { g, wait, view, tab, say, act, clock: () => clock, online: (p: string, on: boolean) => (eng.setOnline(p, on), keep()), penalties: () => events.filter((e): e is PenaltyEvent => e.k === "penalty") };
 }
+test("a table: the language is asked of the host's phone once, and what they pick stays", () => {
+  const t = room(4);
+  assert.deepEqual([t.view().fresh, t.view().lang], [true, "zh"]);
+  t.g("bo", "set", { lang: "en" });
+  assert.equal(t.view().fresh, true, "a guest doesn't say it for the table");
+  t.g("ana", "set", { lang: "zh" });
+  assert.deepEqual([t.view().fresh, t.view().lang], [undefined, "zh"]);
+  t.g("ana", "set", { lang: "en" });
+  assert.deepEqual([t.view().fresh, t.view().lang], [undefined, "en"], "nobody puts it back");
+});
 test("a table: only whose turn it is may pass, once a turn, and only the one who was named", () => {
   const t = room(4, { kind: "idiom" });
   t.g("bo", "go");

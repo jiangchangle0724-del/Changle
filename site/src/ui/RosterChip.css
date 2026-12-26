@@ -43,6 +43,11 @@ button.ui-roster-person {
   height: 100%;
   object-fit: cover;
 }
+/* (themselves in the round: their hat goes out over its edge, online/table/RoundFace.tsx) */
+.ui-roster-face:has(> .seat-guest) {
+  background: none;
+  overflow: visible;
+}
 .ui-roster-info {
   display: grid;
   gap: var(--space-1);

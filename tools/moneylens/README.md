@@ -264,7 +264,11 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
-| `web/app/ui/art.tsx` | The home as a picture, for the signed-out page and an empty vault |
+| `web/app/ui/flower3d.ts` | The flowers: petals, seeds, stems and their shadows, on WebGL 2 with no library. `Flower` is what one looks like and how far it has come to it (a spring for every number), `Garden` draws them |
+| `web/app/ui/stagecraft.ts`, `bloomstage.ts`, `yearstage.ts`, `goalstage.ts` | A canvas and its clock, which runs only while something moves; the home's months and the one risen out of them; the year's scenes; the goals' plants (`Goals.tsx`) |
+| `web/app/ui/Bloom.tsx`, `Year.tsx`, `Keep.tsx`, `poster.ts`, `petals.ts` | The home's flowers (or bars, where they cannot be drawn) and a month's by itself, the year's story, the picture to take along, and the petals' colours |
+| `web/app/ui/art.tsx`, `DoorArt.tsx`, `SavedFlower.tsx` | Nobody's flowers, for the signed-out page and an empty vault; what was just imported, as the flower it makes |
+| `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
@@ -794,15 +798,42 @@ Preact (MIT) in the app's pages. The others (`esbuild`, `playwright-core`,
 ## Bright: the wallet
 
 Bright, unlike the rest of changle.ca (Steve's call on 2026-11-29: plain and bright), the way 跟一单 is. Since Steve's
-redesign of 2026-11-29 the world is a wallet (`PRODUCT.md`; the direction in `.impeccable/surfaces/`): `web/app/styles.css`
-maps the site's tokens on `:root` to a cool grey ground with white sheets and near-black ink, one cobalt accent (focus,
-the current place, this month's line), each account a card in a deep colour of its own (`.acct-0` to `.acct-5`), and a
-colour per category from the site's gels, mixed toward ink, that appears only inside charts, swatches and the front
-card's strip. The home is the wallet (`web/app/ui/Wallet.tsx`): this month's card in front, the accounts stacked behind,
+redesign of 2026-11-29 the world is a wallet (`PRODUCT.md`; the direction in `.impeccable/surfaces/`):
+`web/app/styles.css` maps the site's tokens on `:root` to a cool grey ground with white sheets and near-black ink, one
+cobalt accent (focus, the current place, this month's line), each account a card in a deep colour of its own (`.acct-0`
+to `.acct-5`), and a colour per category from the site's gels, mixed toward ink for signs and words and at its brightest
+for areas. The home is the wallet (`web/app/ui/Wallet.tsx`): this month's card in front, the accounts stacked behind,
 fanned out on press while the rest steps back. An open vault has its navigation (`web/app/ui/Nav.tsx`): a bar along a
 phone's bottom, a rail down a computer's side (from 900px), and a "more" screen for the phone. Changes of screen and the
 fanning move with the View Transitions API where the browser has it (`web/app/ui/move.ts`), and never under reduced
 motion.
+
+### The flowers (2026-12-25)
+
+「花」 is to spend, and a flower; 心里有数: there is a number in the heart. A petal is so much spent, in its category's
+colour, and a seed so much kept, always a round amount and the same for every month that stands beside: a chart that can
+be counted. The rules they keep:
+
+* The petals come to the month and add up; a category too small for one has none. With no pay in the records the heart is
+  shut, and nothing is said of what was kept. More petals are not praised, and fewer are not either.
+* A goal is a plant of its own, two colours it keeps, and grown as far as it has come: a bud, half open, in full flower
+  when it is reached. It opens and closes with the amount while that is being chosen.
+* Largest category outside, smallest in. What is not asked about pales and keeps its hue: never a white flower, and
+  never a flower of thin white or yellow petals (they are for funerals).
+* `--petal` (styles.css) is each category's hue at its brightest, for areas: petals, bars, rings, a key's ground. Signs
+  and words keep the darker ink.
+* Nothing moves by itself for long: a flower sways for five seconds after the last touch, then the clock stops. Reduced
+  motion puts everything where it is going at once. A machine that cannot keep up draws fewer points, then stops swaying;
+  its moves take as long as anywhere, in fewer pictures, and at rest there is one as sharp as the screen.
+* One canvas goes from screen to screen (`onStage`), ready to draw, so that the home has its flower from the first moment
+  one comes back to it.
+* What the light sees is kept as a colour and compared in our own shader, not by the graphics chip (`sampler2DShadow`):
+  in Apple's simulator that found everything in the dark.
+* No picture is loaded and no library: `flower3d.ts` comes after the first paint, into a room kept for it.
+
+To look at them without a graphics card: Chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader`; a few frames
+a second is right there. `data-moving` on the canvas goes when everything has come to rest. On an iPhone: the label
+`ios-moneylens` on a pull request (`scripts/ios/tour.js` goes through the year's story and a month's picture too).
 
 ## Optional spending statistics (group averages only), C58–C60
 
