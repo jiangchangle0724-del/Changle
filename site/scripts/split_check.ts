@@ -5230,6 +5230,9 @@ async function sayingIt() {
   await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
   ok(await onLedger(), "saved there: its row on the ledger, and nothing left open");
   await way.click();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-how-zh-390x664.png") });
+  ok((await notes()).length === 3 && (await notes())[2] === say("zh", "sayOwes", { who: "阿甲" }), `once there is something in it, that old debts can be said too: ${(await notes())[2]}`);
   await field.fill("停车 6");
   await edit.click();
   await pa.locator(".split-keys").waitFor();

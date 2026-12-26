@@ -1028,7 +1028,7 @@ export const W = {
   adjustedLess: { zh: "减了 {amount}", en: "{amount} off" },
   adjustedMore: { zh: "加了 {amount}", en: "{amount} added" },
   // (as a line of the ledger's: under 账目, in the record, in someone's sums, in the export)
-  offsetTitle: { zh: "改过的金额", en: "Changed amount" },
+  offsetTitle: { zh: "两个人之间的", en: "Between two people" },
   offsetLine: { zh: "{from}补给{to}", en: "From {from} to {to}" },
   offsetBody: { zh: "只改了这两个人谁给谁多少，不算这本的花销。", en: "It only changes what these two pay each other, and isn't part of what was spent." },
   offsetRemove: { zh: "去掉，恢复原来的金额", en: "Remove, and go back to the amount before" },
