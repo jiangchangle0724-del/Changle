@@ -1,3 +1,4 @@
+import type { OrderPage } from "../api";
 import { tailOf } from "./phone";
 import type { PartyOf } from "./party";
 import type { PresentTo } from "./present";
@@ -66,6 +67,22 @@ export function lookOrder(order: Order, kind?: RuleKind): MerchantOrder {
   };
 }
 
+/**
+ * 你的单，只认你的账号 (T174): an order's own page for whoever has its code and the last four digits, and isn't signed in to the
+ * account it was placed from (a friend picking it up; one of the shop's people who isn't shown its customers): where it is and
+ * what's in it, how it's paid and where it's picked up. Not whose it is, nor what they and the shop wrote; nothing to change.
+ */
+export function strangersPage(page: OrderPage, hidden: NonNullable<OrderPage["hidden"]>): OrderPage {
+  const { order: { ref: _ref, ...order }, party: _party, talk: _talk, invited: _invited, joined: _joined, ...rest } = page;
+  const { to } = order;
+  return {
+    ...rest,
+    hidden,
+    order: { ...order, name: maskName(order.name), wechat: "", address: "", note: "", ...(to ? { to: { name: maskName(to.name), words: "", phone: "", took: to.took } } : {}) },
+    mayChange: false, review: null, mayReview: false, asked: [], issue: null, mayIssue: false,
+  };
+}
+
 /** Fill the string columns expected by the sheets and CSV with visible values only. */
 export function sheetOrder(order: MerchantOrder): Order {
   if (order.name !== undefined) return order;
@@ -77,6 +94,13 @@ export function readRights(input: unknown): Right[] | null {
   if (!Array.isArray(input) || !input.every((value) => typeof value === "string")) return null;
   return RIGHTS.filter((right) => input.includes(right));
 }
+
+/**
+ * 只能给自己有的 (T173): what a helper may do, as somebody whose own rights are `mine` would have it (`asked`). The ones they
+ * have are as asked; the others stay as they were, neither given nor taken. (Whoever runs the shop has them all.)
+ */
+export const given = (mine: readonly Right[], asked: readonly Right[], was: readonly Right[] = []): Right[] =>
+  RIGHTS.filter((right) => can(can(mine, right) ? asked : was, right));
 
 export function rightForMove(move: string): Right | null {
   if (move === "cancel") return "cancel";

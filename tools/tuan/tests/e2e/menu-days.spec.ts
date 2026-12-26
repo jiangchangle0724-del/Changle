@@ -1,9 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { weekdayOf } from "../../src/engine/slots.ts";
-import { vancouverDay, vancouverHour } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
-import { fits, offerOf, order, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
+import { DAY, fits, offerOf, order, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -20,13 +19,17 @@ const clean = async (page: Page, part: string) => {
 };
 const tile = (page: Page, name: string) => page.locator(".good-cell", { has: page.locator(".good-name", { hasText: name }) });
 const days = (page: Page) => page.getByRole("group", { name: "哪天要" });
+/** What a day is called. (Past eleven at night today has no time left to book: the first day there is is tomorrow.) */
+function called(day: string): string {
+  const today = new Date(Date.now() - 7 * 3_600_000).toISOString().slice(0, 10);
+  const [, month, date] = day.split("-").map(Number);
+  return ["今天", "明天"][(Date.parse(day) - Date.parse(today)) / DAY] ?? `周${"日一二三四五六"[weekdayOf(day)]} ${month}/${date}`;
+}
 /** The first day that can be booked that's one of these weekdays, and what its button says. */
 async function dayOn(request: APIRequestContext, id: string, weekdays: number[]): Promise<{ day: string; label: string }> {
   const { slots } = await offerOf(request, id);
-  const at = slots!.findIndex(({ day }) => weekdays.includes(weekdayOf(day)));
-  const { day } = slots![at];
-  const [, month, date] = day.split("-").map(Number);
-  return { day, label: at < 2 ? ["今天", "明天"][at] : `周${"日一二三四五六"[weekdayOf(day)]} ${month}/${date}` };
+  const { day } = slots!.find((one) => weekdays.includes(weekdayOf(one.day)))!;
+  return { day, label: called(day) };
 }
 /** 保存 in the editor, and on the list's own page after it: gone on before then, a browser is still on its way there. */
 async function saved(page: Page, id: string): Promise<void> {
@@ -151,8 +154,7 @@ test("where no times are booked, the days are said, and the two of them settle o
 });
 
 test("a shop writes how many it makes a day, once; buyers see which days are full, and checkout has only the others", async ({ browser, request }) => {
-  // (four days to book: today and three more, or in a day's last hour, when nothing of today is left, the four after it)
-  const { slug, id } = await kitchen(request, { ...HOURLY, ahead: vancouverHour(Date.now()) === 23 ? 5 : 4 });
+  const { slug, id } = await kitchen(request, { ...HOURLY, ahead: 5 });
   const shop = await phone(browser, { session: SESSION.leader });
   await shop.goto(`/tuan/my/t/${id}/edit`);
   await shop.locator(".row-btn", { hasText: PORK }).click();
@@ -173,16 +175,16 @@ test("a shop writes how many it makes a day, once; buyers see which days are ful
   await clean(shop, "[role='dialog']");
   await fits(shop, "so many a day, on the stock sheet");
 
-  // tomorrow's are all ordered, and one of the day after's
+  // the second day's are all ordered, and one of the third's
   const { slots, items } = await offerOf(request, id);
-  const [tomorrow, after] = slots!.filter(({ day }) => day > vancouverDay(Date.now()));
-  const at = (day: typeof tomorrow) => day.slots.at(-1)!.at;
-  await order(request, id, { name: "王小美", phone: "604 555 0101" }, [[PORK, 3000]], { slot: at(tomorrow) });
-  await order(request, id, { name: "李阿姨", phone: "604 555 0102" }, [[PORK, 1000]], { slot: at(after) });
+  const [, second, third, fourth] = slots!;
+  const at = (day: typeof second) => day.slots.at(-1)!.at;
+  await order(request, id, { name: "王小美", phone: "604 555 0101" }, [[PORK, 3000]], { slot: at(second) });
+  await order(request, id, { name: "李阿姨", phone: "604 555 0102" }, [[PORK, 1000]], { slot: at(third) });
   const page = await phone(browser);
   await page.goto(`/tuan/t/${id}/${items.find((item) => item.name === PORK)!.id}`);
   await expect(page.locator(".detail-price")).toContainText("每天 3 个");
-  await expect(page.locator(".detail-info")).toContainText(/明天订满了 · .* 只剩 2 个/);
+  await expect(page.locator(".detail-info")).toContainText(new RegExp(`${called(second.day)} ?订满了 · .* 只剩 2 个`));
   await fits(page, "a good with so many a day");
   await page.locator(".detail-add").click();
   await page.getByRole("button", { name: "多一点" }).or(page.locator(".detail-buy .step-more")).first().click();
@@ -191,19 +193,19 @@ test("a shop writes how many it makes a day, once; buyers see which days are ful
   await expect(page.locator(".detail-buy .step-more")).toBeDisabled();
   await page.getByRole("button", { name: "去结算" }).click();
   const when = page.locator("section[aria-labelledby='slot-title']");
-  await expect(when).toContainText("明天订满了");
+  await expect(when).toContainText(new RegExp(`${called(second.day)} ?订满了`));
   await expect(when).toContainText("只剩 2 个");
-  await expect(page.locator(".slot-day")).toHaveCount(2);
+  await expect(page.locator(".slot-day")).toHaveCount(slots!.length - 2);
 
   // somebody else has the last of the day that's picked while this one types: it's said, and the days are as they are now
   await page.locator("label.choice", { hasText: "温哥华西区" }).click();
   await page.locator(".slot-day").nth(1).click();
   await page.locator(".slot:enabled").last().click();
   await typeWho(page, "测试", "604 555 0144");
-  await order(request, id, { name: "陈先生", phone: "604 555 0103" }, [[PORK, 1000]], { slot: at(slots![3]) });
+  await order(request, id, { name: "陈先生", phone: "604 555 0103" }, [[PORK, 1000]], { slot: at(fourth) });
   await page.locator(".dock button[type='submit']").click();
   await expect(when).toContainText("有的东西这天刚被订完");
-  await expect(page.locator(".slot-day")).toHaveCount(1);
+  await expect(page.locator(".slot-day")).toHaveCount(slots!.length - 3);
   await clean(page, "#app");
   await fits(page, "a day that just filled up");
 });

@@ -61,6 +61,7 @@ export const SELL_STRINGS = {
   sellGetRing: { zh: "新订单响一声；打开通知，手机锁着也收得到", en: "New orders ring; turn alerts on and they reach your locked phone" },
   sellGetNumbers: { zh: "收款对账、销售报表、订单从哪来，一眼看清", en: "Payments matched, sales reports, and where your orders come from" },
   sellGetBack: { zh: "优惠券、集章、邀请有礼，让老客常来", en: "Coupons, stamp cards and thank-you gifts that bring people back" },
+  sellGetAds: { zh: "想多卖一点：把商品推上首页第一排，或者放在别家类似商品下面，现在免费", en: "Want to sell more? Put a good at the top of home, or under other shops' similar goods. Free for now" },
   sellGetMore: { zh: "店员账号、取货码、送货和邮寄", en: "Helper accounts, pickup codes, delivery and mail" },
   sellGetLangs: { zh: "中文、英文都有，顾客自己切换", en: "Chinese and English, buyers pick" },
 

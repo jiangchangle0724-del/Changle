@@ -12,7 +12,7 @@ import { firstOf, namesSong, starred, wordsOf } from "../../shared/dj/playlists"
 import { songOf, type YtHit } from "../../shared/dj/youtube";
 import type { DjView } from "../../shared/protocol";
 import { THERES } from "./out";
-import { karaoke, playsThere, ytFind, ytNamed } from "./phone/youtube";
+import { playsThere, ytKtv, ytNamed } from "./phone/youtube";
 
 export function useFindVideo(v: DjView, g: (x: string, data?: Record<string, unknown>) => void, speaking: boolean) {
   const up = v.deck?.up ?? null;
@@ -27,8 +27,10 @@ export function useFindVideo(v: DjView, g: (x: string, data?: Record<string, unk
     const artist = firstOf(want.artist ?? "");
     const words = wordsOf({ t: text, a: artist });
     const is = (t: string) => namesSong(t, { t: text, a: artist });
+    // (theirs to sing: its KTV version, or, none, the original as any other)
+    const sung = want.sing ? ytKtv(text, artist).catch(() => "none" as const) : Promise.resolve("none" as const);
     // (the second look, for ones only YouTube plays, costs another search: when this one would leave the song with nothing)
-    void (want.sing ? ytFind(karaoke(words)) : ytNamed(words, starred(text) ? is : () => true)).then(
+    void sung.then((k) => (typeof k !== "string" && k.id !== want.lost ? { hits: [k], out: [] } : ytNamed(words, starred(text) ? is : () => true))).then(
       (r) => {
         const hits = typeof r === "string" ? null : r.hits;
         // (one with the song's name on it first; a name 网易云 starred out a word of: only such a one, or it's any song of theirs)

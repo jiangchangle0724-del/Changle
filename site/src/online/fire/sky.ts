@@ -12,6 +12,8 @@ export type Sky = {
   glitter: (x: number, y: number) => void;
   resize: () => void;
   stop: () => void;
+  /** how many are open just now */
+  full: () => number;
 };
 type Opened = { x: number; y: number; color: string; size: number };
 
@@ -263,6 +265,7 @@ export function openSky(canvas: HTMLCanvasElement, { water, light = false, onOpe
       for (let i = 0; i < 3 && glitters.length < 160; i++) glitters.push({ x, y, at, vx: (Math.random() - 0.5) * 190 * k, vy: (Math.random() - 0.75) * 190 * k, life: 0.35 + Math.random() * 0.4 });
     },
     resize,
+    full: () => bursts.length,
     stop() {
       cancelAnimationFrame(raf);
       c.setTransform(1, 0, 0, 1, 0, 0);

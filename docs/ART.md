@@ -50,6 +50,10 @@
   大屏的包厢 `room` `room-dusk` `room-day`（还是 `tv_room.py` 那间，红丝绒卡座、窗边一棵树、沿着卡座挂的枝条；桌子的位置没动，网页那边不用改）。
   `jar/`（许愿罐过圣诞：同一张墨绿转桌，罐口一条红丝绒蝴蝶结，盖子是薄荷糖，桌上一根拐杖糖；`scene` `front` `pile` 三张跟 `v1/jar/` 的一一对上，星星照样落在里面）。
   `python xmas.py table snow` 画这几张，`python xmas.py jar` 画罐子，小样加 `--draft`。
+- `party/`：庆祝的六个地方（`site/scripts/art/parties.py`，网页里 `online/fire/says.ts` 的 `PLACES`）：`birthday` 生日房间、`toast` 酒吧、
+  `congrats` 领奖台、`welcome` 红毯、`xmas` 雪地小屋、`thanks` 花田和孔明灯。每个两张：`-wide`（1440x960，电视）和 `-tall`（720x1440，竖着的手机），
+  加按钮上的小图 `-card`。人站在最下面、字挂在上面三分之一，这两块留空、别太亮。扔的东西 `beer` `champagne` `coin` `balloon` `snowball`
+  （`parties.py things`），别的用 `thumb/` 里现成的。一张在两个核上画两到五分钟，`--draft` 出小样，`pack` 打包。
 - `tv/`：大屏的包厢（`site/scripts/art/tv.py`，网页里 `site/src/tv/Room.tsx`）。窗外的温哥华画了三遍，天空都是透的：`city-night`
   `city-dusk` `city-day`（狮门桥、加拿大广场、Harbour Centre、BC Place、科学世界、北岸的山，`tv_city.py`），天色由网页按太阳的高度上
   （`tv/daylight.ts`）；`city` 是带天空的夜景（放烟花用）。房间也是三种光：`room`（夜里）、`room-dusk`、`room-day`（卡座、落地窗、地板、

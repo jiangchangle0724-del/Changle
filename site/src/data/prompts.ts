@@ -717,7 +717,7 @@ export const NEVER: Prompt[] = [
   c("给人涂防晒，涂得特别慢", "taken my time putting sunscreen on someone", "spicy"),
   c("被人在耳边说了一句话，腿都软了", "gone weak in the knees from one whisper", "spicy"),
   c("消息一弹出来，吓得马上锁屏", "locked my phone the second a message popped up", "spicy"),
-  c("在桌上永远把手机屏幕朝下放", "kept my phone face down so nobody could see who was texting", "spicy"),
+  c("把手机扣在桌上，怕别人看见是谁发的消息", "kept my phone face down so nobody could see who was texting", "spicy"),
   c("半夜收到“睡了吗”，十分钟就出了门", "gotten a “you up?” text and been out the door in ten minutes", "spicy"),
   c("发一条朋友圈，只给一个人看", "posted something that only one person could see", "spicy"),
   c("发一张最好看的自拍，就等一个人点赞", "posted my best selfie and waited for one person to like it", "spicy"),

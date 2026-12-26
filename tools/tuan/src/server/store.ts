@@ -1318,11 +1318,15 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
 
 /** 下单先登录: an order is found again from any phone signed in to the account it was placed from. `own`: one of the shop's own people placed it (热门 15 doesn't count it). */
 export async function keepAccount(db: D1Database, code: string, account: string, own: boolean): Promise<void> {
-  await db.prepare("UPDATE orders SET account = ?2, own = ?3 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
+  await db.prepare("UPDATE orders SET account = ?2, own = ?3, sealed = 1 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
 }
-/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then). */
+/** The account an order was placed from, which it's sealed to (T174): "" where that's been deleted since; null for an order that isn't. */
+export async function sealedTo(db: D1Database, code: string): Promise<string | null> {
+  return db.prepare("SELECT COALESCE(account, '') AS account FROM orders WHERE code = ? AND sealed = 1").bind(code).first<string>("account");
+}
+/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then: never one whose account is gone). */
 export async function claimOrders(db: D1Database, codes: string[], account: string): Promise<void> {
-  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
+  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND sealed = 0 AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
 }
 /** An account deleted: its orders are no account's. Returns how many there were. */
 export async function forgetAccount(db: D1Database, account: string): Promise<number> {
@@ -1331,6 +1335,7 @@ export async function forgetAccount(db: D1Database, account: string): Promise<nu
   const [orders] = await db.batch([
     db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account),
+    db.prepare("UPDATE near_promos SET account = '' WHERE account = ?1").bind(account),
     db.prepare("UPDATE presents SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE runs SET account = '', who = '', ended_at = COALESCE(ended_at, ?2) WHERE account = ?1").bind(account, Date.now()),
   ]);
@@ -1843,7 +1848,7 @@ export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: n
   return { goods: results.map((row) => foundGood(row, now)), total: num(results[0]?.total), whose: new Map(results.map((row) => [text(row.offer_id), text(row.shop_id)])) };
 }
 /** What can be had this moment: `f` a list taking orders, `s` its shop, `i` a good some of which is left (`?1`: now). */
-const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
+export const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
 /** …the kinds of shop that have some, for home's row of them. */
 export async function kindsSelling(db: D1Database, turns: readonly Turn[], now: number, available?: Availability): Promise<ShopKind[]> {
   if (!turns.length) return [];
@@ -2182,12 +2187,20 @@ export async function addHelper(db: D1Database, shopId: string, email: string, n
   await db.prepare("INSERT OR IGNORE INTO shop_members (shop_id, email, added_at, role, rights) VALUES (?, ?, ?, 'helper', ?)").bind(shopId, email, now, JSON.stringify(rights)).run();
 }
 
-/** Match the role in the write itself, even if the account was just promoted. */
-export async function changeHelper(db: D1Database, shopId: string, email: string, rights: readonly Right[] | null): Promise<boolean> {
-  const statement = rights === null
-    ? db.prepare("DELETE FROM shop_members WHERE shop_id = ? AND email = ? AND role = 'helper'").bind(shopId, email)
-    : db.prepare("UPDATE shop_members SET rights = ? WHERE shop_id = ? AND email = ? AND role = 'helper'").bind(JSON.stringify(rights), shopId, email);
-  return (await statement.run()).meta.changes > 0;
+/**
+ * A helper taken out (null), or what they may do as `say` has it, given what it was. The role is matched in the write itself,
+ * even if the account was just promoted; so is what it was, so that of two changes at once neither undoes the other.
+ */
+export async function changeHelper(db: D1Database, shopId: string, email: string, say: ((was: readonly Right[]) => readonly Right[]) | null): Promise<boolean> {
+  const one = "WHERE shop_id = ? AND email = ? AND role = 'helper'";
+  if (!say) return (await db.prepare(`DELETE FROM shop_members ${one}`).bind(shopId, email).run()).meta.changes > 0;
+  for (let tries = 0; tries < 5; tries++) {
+    const was = await db.prepare(`SELECT rights FROM shop_members ${one}`).bind(shopId, email).first<string>("rights");
+    if (was === null) return false;
+    const rights = JSON.stringify(say(storedRights(was)));
+    if ((await db.prepare(`UPDATE shop_members SET rights = ? ${one} AND rights = ?`).bind(rights, shopId, email, was).run()).meta.changes > 0) return true;
+  }
+  return false;
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
@@ -3379,7 +3392,7 @@ export async function lookGoods(db: D1Database, wanted: { offerId: string; itemI
   if (!wanted.length) return new Map();
   const { results } = await db
     .prepare(
-      `SELECT i.id, i.offer_id, i.name, i.variant, i.photo, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, COALESCE(i.weight_unit, i.unit) AS unit, i.stock, i.sold, i.least, f.status AS offer_status, f.kind AS offer_kind, f.closes_at, f.opens_at, s.slug, s.name AS shop_name, s.status AS shop_status
+      `SELECT i.id, i.offer_id, i.name, i.variant, i.photo, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, COALESCE(i.weight_unit, i.unit) AS unit, i.stock, i.sold, i.least, f.status AS offer_status, f.kind AS offer_kind, f.closes_at, f.opens_at, s.slug, s.name AS shop_name, s.status AS shop_status, s.demo
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE i.id IN (${wanted.map(() => "?").join(", ")}) AND f.status != 'draft' AND s.status != 'pending'`,
     )
@@ -3398,7 +3411,7 @@ export async function lookGoods(db: D1Database, wanted: { offerId: string; itemI
       ...pricedAt({ price: num(row.price), compareAt: numOrNull(row.compare_at), sale: saleOf(row) }, now),
       unit: row.unit as Unit,
       left: open && stocked,
-      shop: { slug: text(row.slug), name: text(row.shop_name) },
+      shop: { slug: text(row.slug), name: text(row.shop_name), ...(num(row.demo) ? { demo: true as const } : {}) },
     });
   }
   return found;

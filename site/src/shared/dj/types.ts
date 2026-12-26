@@ -610,8 +610,8 @@ export type DjCommand =
   /** the host: 歌单空了自动续歌 on or off */
   | { x: "autonext"; on: boolean }
   /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel]; or another app's
-   *  (`from`), each [name, singer], their videos found later */
-  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" | "am" }
+   *  (`from`), each [name, singer], their videos found later; `sing`: theirs to sing, KTV versions */
+  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" | "am"; sing?: boolean }
   /** the speaker: the video it found on YouTube for the song up next named in another app's playlist (none: `yt` left out) */
   | { x: "found"; id: string; yt?: [string, string, string]; /** it plays on YouTube itself (SongReq `out`) */ out?: boolean }
   /** the speaker: a photo from player `by` is on the wall */
