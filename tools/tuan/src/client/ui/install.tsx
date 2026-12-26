@@ -19,6 +19,15 @@ let offer: Offer | null = null;
 const told = new Set<() => void>();
 const tell = () => told.forEach((one) => one());
 
+/**
+ * An iPhone draws whatever is pinned to the screen too high once a keyboard has gone: here the bar stays at its foot
+ * (site/src/lib/still.ts, the whole site's). Only an iPhone or an iPad has a word for "opened from the home screen", and
+ * only there is it fetched: a page's first download has a budget (tests/e2e/checkout-upgrade.spec.ts).
+ */
+export function holdStill(): void {
+  if ("standalone" in navigator) void import("../../../../../site/src/lib/still").then((still) => still.keepStill(), () => undefined);
+}
+
 /** Once, as the page starts. `office`: the back office, which is an app of its own (its name, its icon, 今天 as it opens: my.webmanifest). */
 export function startApp(office = false): void {
   // (an iPhone's app has its name in the page's language, and all of changle.ca in it: scripts/build.mjs)

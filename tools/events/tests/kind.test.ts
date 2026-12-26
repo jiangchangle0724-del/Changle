@@ -2,7 +2,7 @@
 // the published list's on 10 December 2026, where 42 events had no category.
 import { describe, expect, it } from "vitest";
 import { kindFromChinese, kindFromName, withName } from "../src/kind";
-import { placeText } from "../src/quality";
+import { placeShown, placeText } from "../src/quality";
 
 describe("an event nobody gave a category", () => {
   it("gets the one its name says", () => {
@@ -39,6 +39,8 @@ describe("an event nobody gave a category", () => {
     const said = (title: string, titleZh: string | null) => withName(null, title, null, titleZh);
     expect(said("SHIELD / BRYNA MAEVE", "SHIELD / BRYNA MAEVE 音乐演出")).toBe("concerts");
     expect(said("JM6", "JM6 爵士乐现场")).toBe("concerts");
+    expect(said("SPEAK OF THE DEVIL / WITCHY SISTERS", "SPEAK OF THE DEVIL / WITCHY SISTERS 演出")).toBe("concerts");
+    expect(said("Wiggle Time", "Wiggle Time 律动时间")).toBe("family");
     expect(said("Open Mic", "脱口秀开放麦")).toBe("shows");
     expect(said("🎍 Open English Conversation – New Year’s Day Special", "元旦英语对话专场")).toBe("social");
     expect(said("Scrabble Club", "Scrabble 拼字游戏俱乐部")).toBe("social");
@@ -118,5 +120,18 @@ describe("a venue or an address that names no place", () => {
     expect(placeText("610 Pipeline Rd")).toBe("610 Pipeline Rd");
     expect(placeText("本那比中央公园")).toBe("本那比中央公园");
     expect(placeText("TBA Gallery")).toBe("TBA Gallery");
+  });
+
+  it("the name on one line, the street on the next (26 December 2026)", () => {
+    const shown = (venue: string | null, address: string | null) => Object.values(placeShown(venue, address));
+    expect(shown("Amelia Douglas Gallery, Fourth Floor North, Douglas College, 700 Royal Ave., New Westminster", "700 Royal Avenue, New Westminster, BC V3M 5Z5")).toEqual(["Amelia Douglas Gallery, Fourth Floor North, Douglas College", "700 Royal Avenue, New Westminster, BC V3M 5Z5"]);
+    expect(shown("Studio 5, 927 Granville Street, Vancouver", null)).toEqual(["Studio 5", "927 Granville Street, Vancouver"]);
+    expect(shown("501 Denman Street, Vancouver, BC, Canada", "501 Denman Street")).toEqual(["501 Denman Street", "501 Denman Street"]);
+    expect(shown("The Cabinet | Room 4390 – SFU School for the Contemporary Arts", "The Cabinet | Room 4390 – SFU School for the Contemporary Arts, 149 W. Hastings St., Vancouver")).toEqual(["The Cabinet | Room 4390 – SFU School for the Contemporary Arts", "149 W. Hastings St., Vancouver"]);
+    expect(shown("1240 Thurlow St", "1240 Thurlow Street, Vancouver, BC V6E 1M8")).toEqual(["1240 Thurlow Street", "1240 Thurlow Street, Vancouver, BC V6E 1M8"]);
+    expect(shown("War Memorial Gymnasium", "War Memorial Gymnasium, Vancouver, BC")).toEqual(["War Memorial Gymnasium", null]);
+    // as they are: a room, a floor, a name with a number in it, a place with no street
+    for (const [venue, address] of [["Vancouver Art Gallery · 2nd Floor", "750 Hornby Street"], ["Arena 5 at the ARENAS at Langley Events Centre", "7888 200 Street"], ["Hall 2, Level 1", null], ["4940 No. 3 Road · Unit 304", "4940 No. 3 Road"], ["Stanley Park", null], [null, "610 Pipeline Rd"]] as const) expect(shown(venue, address)).toEqual([venue, address]);
+    expect(shown("???", "-")).toEqual([null, null]);
   });
 });

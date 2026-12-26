@@ -40,12 +40,13 @@ export function kindFromName(title: string): Category | null {
  * that went one way in the rest of that day's list (the same category for 359 of 385).
  */
 const KINDS_ZH: readonly (readonly [Category, RegExp])[] = [
-  ["family", /亲子|儿童|宝宝|幼儿|故事时间/],
+  ["family", /亲子|儿童|宝宝|幼儿|故事时间|律动/],
   ["shows", /喜剧|脱口秀|开放麦|音乐剧|话剧|舞剧|舞蹈|合唱|艺术表演/],
   // (a match on a pub's screen, before the game itself)
   ["social", /观赛/],
   ["outdoors", /冰球|篮球|足球|球赛|滑雪|溜冰|徒步|健行/],
-  ["concerts", /音乐演出|音乐现场|现场演出|现场音乐|爵士乐|演唱会|乐队/],
+  // (a bill of bands: 「SPEAK OF THE DEVIL / WITCHY SISTERS 演出」)
+  ["concerts", /音乐演出|音乐现场|现场演出|现场音乐|爵士乐|演唱会|乐队|\S \/ \S.*演出$/],
   ["social", /语言交换|英语交流|英语对话|英语练习|口语|会话|对话圈|对话小组|拼字|桌游|英语学习者游戏/],
   ["food", /晚宴|晚餐|自助餐|品酒/],
   ["festivals", /市集|灯会|嘉年华/],
