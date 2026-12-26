@@ -1196,12 +1196,23 @@ out of songs, and the whole team pays. In the booth's own state (`RoomState.rela
 * **Never sent where it mustn't be**: `relayView` leaves a team's own word out for its phones while it can still be sung,
   and both out for a big screen or anyone without a seat. `tests/dj-relay.test.ts` looks through the whole view for it.
 * `{ x: "relay", do }` from a phone, with `do`: `start` (`a`, `b`: ids; `pace`, `win`, `deck`), `swap`, `set`, `go`, `sung`
-  (`to`: who's next), `caught`, `nope`, `help`, `undo`, `next`, `join`, `stop`. A press about a line carries `who`: whoever sang
+  (`to`: who's next), `caught`, `nope`, `help` (three other songs), `hear` (`i`: one of them listened to), `undo`, `next`, `join`, `stop`. A press about a line carries `who`: whoever sang
   it, so one that comes late can't land on the next. The line before can still be called for `RELAY.lateMs`.
 * Timers: `relay` (reading over, a line's time, the match's end) and `relaysip` (the team drinks once everyone has seen
   why: the table's own penalty; taken back in time, nobody does).
-* A line's time is `lineMs`: less each time round. 救命 gives songs whose name has the word and not the forbidden one, the
-  best known first.
-* Adding a word: a line in `djRelay.ts` (its bans from rare to common; `like` when it's a kind of thing). The test counts.
+* A line's time is `lineMs`: less each time round, never under `leastS`.
+* **Three songs to sing from with every line** (Steve on Dec 25: "确保每次都有提示三首歌，点一下也可以听一下这首歌高潮的片段";
+  till then 救命, once a round): `help` in the state, sent with its songs only to the phones of the team whose turn it is
+  (everyone is told that one was listened to: the clock has 10 s more for it, for three songs a line at most). Each song
+  has the word in a line that's sung more than once (or in its name), and not the word that team mustn't sing. None comes
+  twice in a round. They're looked up on the rooms server only (`shared/dj/relayHints.ts`), in `src/data/relayHints.ts`:
+  ids, a bit for each forbidden word that line has too, and the second the song's best part starts. No words of any song
+  are in the repository. Words someone sets themselves: songs with them in their name.
+* A listen (`party/dj/relay/clip.ts`): Apple's half minute, streamed from that second for 12 s, in one `<audio>` started
+  inside the tap (an iPhone plays nothing else, and it's heard on silent), with a link to the whole song (LICENSES.md).
+* The phone's page is as tall as the screen and nothing is laid over anything: the sign takes the room that's left
+  (`.rl-stage`, container units). `dj_relay_check.py` measures it at five sizes, down to a small iPhone in Safari.
+* Adding a word: a line in `djRelay.ts` (its bans from rare to common; `like` when it's a kind of thing), then
+  `scripts/dj_songs/relay_hints.py --card` for its songs. The test counts.
 * Phones: `party/dj/relay/`. TV: `party/dj/tv/Relay.tsx` (the floor, the video and what's next step aside; the dancer
   stays). The check: `scripts/dj_relay_check.py [zh|en] [--axe]`.

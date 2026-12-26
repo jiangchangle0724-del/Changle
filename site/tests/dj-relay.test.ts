@@ -3,7 +3,10 @@
    Run with `npx tsx tests/dj-relay.test.ts`. */
 import { DJ_SONGS } from "../src/data/djSongs";
 import { RELAY_CARDS } from "../src/data/djRelay";
+import { RELAY_HINTS } from "../src/data/relayHints";
+import { SONG_ROWS } from "../src/data/songs";
 import { dealBans, dealCard, helpFrom, inDate, lineMs, nextFor, other, pickable, RELAY, type RelayView, type Side } from "../src/shared/dj/relay";
+import { relayHints } from "../src/shared/dj/relayHints";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { DjView, RoomEvent } from "../src/shared/protocol";
 
@@ -73,7 +76,6 @@ const start = { a: ["p1", "p2"], b: ["p3", "p4"], win: 2, pace: "usual", deck: "
 test("the cards: each its own word, five bans at least that aren't it, nothing longer than the sign, songs to help with", () => {
   for (const deck of ["zh", "en"] as const) {
     const ids = new Set<string>();
-    let helped = 0;
     for (const c of RELAY_CARDS[deck]) {
       ok(!ids.has(c.id), `${deck} ${c.id}: once`);
       ids.add(c.id);
@@ -82,10 +84,23 @@ test("the cards: each its own word, five bans at least that aren't it, nothing l
       ok(c.bans.every((b) => b && b.toLowerCase() !== c.say.toLowerCase() && (c.about || deck === "en" || !c.say.includes(b))), `${deck} ${c.id}: a ban isn't (in) the word everyone has to sing`);
       ok(!c.about || (c.about.zh && c.about.en && c.like), `${deck} ${c.id}: a kind of thing says so in both languages, and how to find it`);
       if (c.like) new RegExp(c.like, "iu");
-      if (helpFrom(DJ_SONGS.map(([, t, a]) => [t, a] as const), c.say, c.like, "").length) helped++;
     }
     ok(RELAY_CARDS[deck].length >= (deck === "zh" ? 60 : 45), `${deck}: a night's worth (${RELAY_CARDS[deck].length})`);
-    if (deck === "zh") ok(helped > RELAY_CARDS.zh.length * 0.8, `the booth's own songs help with most (${helped} of ${RELAY_CARDS.zh.length})`);
+  }
+});
+
+test("every card has songs to sing from: ours, each with a half minute to hear, enough of them whichever word a team mustn't sing", () => {
+  const rows = new Map(SONG_ROWS.map((r) => [r[0], r]));
+  for (const deck of ["zh", "en"] as const) {
+    ok(Object.keys(RELAY_HINTS[deck]).every((id) => RELAY_CARDS[deck].some((c) => c.id === id)), `${deck}: none for a card that's gone`);
+    for (const c of RELAY_CARDS[deck]) {
+      const list = RELAY_HINTS[deck][c.id] ?? [];
+      ok(new Set(list.map((x) => x[0])).size === list.length && list.every(([id, bad, at]) => !!rows.get(id)?.[6] && bad < 1 << c.bans.length && (at ?? 0) >= 0 && (at ?? 0) < 18.5), `${deck} ${c.id}: each of ours, once, with a clip that's long enough from there`);
+      for (const [n, b] of c.bans.entries()) {
+        const safe = relayHints(deck, c.id, c.say, b);
+        ok(safe.length >= RELAY.hints && safe.length === list.filter((x) => !((x[1] >> n) & 1)).length && safe.every((x) => x.t && x.a && x.id && x.p && x.s), `${deck} ${c.id} without ${b}: ${safe.length}. A new card? scripts/dj_songs/relay_hints.py`);
+      }
+    }
   }
 });
 
@@ -144,11 +159,8 @@ test("who's told what: a team never hears its own word while it can sing it, nor
   t.do("p1", "go");
   check("singing");
   const at = t.r();
-  t.do(at.teams[at.turn][0], "help");
-  const back = t.r(at.teams[other(at.turn)][0]).help;
-  ok(!!back && back.songs === undefined, "the other team sees 救命 was used, not with what");
-  ok(Array.isArray(t.r(at.teams[at.turn][1]).help?.songs), "the team that asked sees its songs");
-  ok(!t.do(at.teams[at.turn][0], "help"), "once a round");
+  for (const p of [at.teams[other(at.turn)][0], "p5", "tv-1"]) ok(!!t.r(p).help && t.r(p).help!.songs === undefined, `${p} isn't told which songs the team has to sing from`);
+  for (const p of at.teams[at.turn]) ok(t.r(p).help?.songs?.length === RELAY.hints, `${p}, whose turn it is, has three`);
   const said = JSON.stringify(t.r("tv-1"));
   ok(!said.includes('"seen"') && !said.includes('"held"'), "the table's own notes stay home");
 });
@@ -267,20 +279,80 @@ test("the words changed: another card, three times a round; whoever watches sets
   ok(t.do("p5", "caught", { who: t.r().who }), "whoever watches can call it");
 });
 
-test("救命: songs people know with the word in their name, never with the word the team mustn't sing", () => {
+test("three songs with every line: others each time, others again when asked, none in a line with the word the team mustn't sing", () => {
+  const t = table(four);
+  t.do("p1", "start", { ...start, win: 3, pace: "slow" });
+  ok(t.r().help === null, "none while the words are read");
+  const had = new Set<string>();
+  const three = (when: string) => {
+    const r = t.r();
+    const songs = t.r(r.who).help?.songs ?? [];
+    const c = RELAY_CARDS.zh.find((x) => x.id === r.card)!;
+    const ban = c.bans.indexOf(t.r(r.teams[other(r.turn)][0]).bans[r.turn]!);
+    ok(songs.length === RELAY.hints && new Set(songs.map((x) => x.id)).size === RELAY.hints, `${when}: three (${songs.map((x) => x.t).join("、")})`);
+    ok(songs.every((x) => !((RELAY_HINTS.zh[r.card].find((h) => h[0] === x.id)![1] >> ban) & 1)), `${when}: none with ${c.bans[ban]} in that line`);
+    ok(songs.every((x) => !had.has(`${x.id}`)), `${when}: none they had this round`);
+    for (const x of songs) had.add(`${x.id}`);
+    ok(JSON.stringify(t.r(r.who).help!.heard) === "[]" && t.r(r.who).help!.more === 0, `${when}: none heard yet`);
+  };
+  t.do("p1", "go");
+  three("the first line");
+  for (let i = 0; i < 2; i++) {
+    t.do(t.r().who, "sung", { who: t.r().who });
+    three(`line ${i + 2}`);
+  }
+  const r = t.r();
+  const mate = r.teams[r.turn].find((p) => p !== r.who)!;
+  const before = JSON.stringify(t.r(mate).help!.songs);
+  ok(!t.do(r.teams[other(r.turn)][0], "help"), "not for the other team to ask");
+  for (let i = 0; i < RELAY.others; i++) ok(t.do(mate, "help") && t.r(mate).help!.more === i + 1 && t.r(mate).help!.songs!.length === RELAY.hints, `their team asks for others, ${i + 1}`);
+  ok(JSON.stringify(t.r(mate).help!.songs) !== before && t.r().till === r.till, "they are others, and the clock is the same");
+  ok(!t.do(mate, "help"), "that's enough for one line");
+  t.do(r.who, "sung", { who: r.who });
+  ok(t.do(t.r().who, "help"), "the next line asks again");
+  t.do(t.r().teams[other(t.r().turn)][0], "caught", { who: t.r().who });
+  ok(t.r().help === null, "none once the round is over");
+});
+
+test("a song listened to: ten seconds more for the line, once a song", () => {
+  const t = table([...four, "p5"]);
+  t.do("p1", "start", start);
+  t.do("p1", "go");
+  const r = t.r();
+  const mate = r.teams[r.turn].find((p) => p !== r.who)!;
+  ok(!t.do(r.teams[other(r.turn)][0], "hear", { i: 0 }) && !t.do("p5", "hear", { i: 0 }), "only theirs to hear");
+  ok(!t.do(r.who, "hear", { i: 3 }) && !t.do(r.who, "hear", { i: "0" }) && !t.do(r.who, "hear") && !t.do(r.who, "hear", { i: -1 }), "one of the three");
+  ok(t.do(mate, "hear", { i: 1 }) && t.r().till === r.till + RELAY.hearMs, "ten seconds more");
+  ok(JSON.stringify(t.r(r.who).help!.heard) === "[1]" && t.r("tv-1").help!.by === mate, "both their phones know which, the big screen whose phone");
+  ok(!t.do(r.who, "hear", { i: 1 }) && t.r().till === r.till + RELAY.hearMs, "once a song");
+  t.do(mate, "help");
+  for (const i of [0, 1, 2]) t.do(mate, "hear", { i });
+  ok(t.r().till === r.till + RELAY.hears * RELAY.hearMs && JSON.stringify(t.r(mate).help!.heard) === "[0,1,2]", "three songs' worth at most in a line, others asked for or not; the rest can still be heard");
+  t.wait(r.till - clock + 500);
+  ok(t.r().at === "sing", "the time it had is past, and they still sing");
+  t.wait(RELAY.hears * RELAY.hearMs);
+  ok(t.r().at === "out" && t.r().out!.why === "time", "then it's over");
+});
+
+test("words someone sets themselves: songs with the word in their name, never with the one the team mustn't sing", () => {
   const songs = DJ_SONGS.map(([, t, a]) => [t, a] as const);
   ok(helpFrom(songs, "花", undefined, "心").every((x) => x.t.includes("花") && !x.t.includes("心")), "花, without 心");
   ok(helpFrom(songs, "颜色", RELAY_CARDS.zh.find((c) => c.id === "color")!.like, "红").every((x) => !x.t.includes("红")), "a colour, not red");
   ok(helpFrom([["爱 (Live)", "A"], ["爱", "B"]], "爱", undefined, "").length === 1, "a song once");
   ok(helpFrom([["Counting Stars", "A"], ["Don't Start Now", "B"], ["Star Girl", "C"]], "star", undefined, "girl").map((x) => x.t).join() === "Counting Stars", "an English word by itself: stars, not start");
   ok(helpFrom([["Take Me Home", "A"], ["Homewrecker", "B"], ["Home", "C"]], "home", undefined, "me").map((x) => x.t).join() === "Home", "and so is the one they mustn't sing: home has me in it, and is fine");
-  const t = table(four);
+  const t = table([...four, "p5"]);
   t.do("p1", "start", start);
+  t.do("p5", "set", { say: "雨", a: "天", b: "心" });
   t.do("p1", "go");
   const r = t.r();
-  t.do(r.who, "help");
   const h = t.r(r.who).help!.songs!;
-  ok(h.length <= RELAY.helpSongs && h.every((x) => x.t && !x.t.includes(t.r(r.teams[other(r.turn)][0]).bans[r.turn]!)), `it gave ${h.map((x) => x.t).join("、")}`);
+  ok(h.length === RELAY.hints && h.every((x) => x.t.includes("雨") && !x.t.includes(r.turn === "a" ? "天" : "心") && x.p), `three with 雨 in their name: ${h.map((x) => x.t).join("、")}`);
+  t.do("p1", "stop");
+  t.do("p1", "start", start);
+  t.do("p5", "set", { say: "鑫龘", a: "天", b: "心" });
+  t.do("p1", "go");
+  ok(t.r(t.r().who).help!.songs!.length === 0 && !t.do(t.r().who, "hear", { i: 0 }), "a word no song has: none, and the game goes on");
 });
 
 test("people come and go: whoever leaves is out of their team, their line the next one's; a team with nobody ends it; whoever comes late sings from the next round", () => {
@@ -334,6 +406,17 @@ test("a table saved in the middle of a game comes back to it, and one saved befo
   clock += RELAY.firstMs;
   e.due();
   ok((e.view("p1").game as DjView).relay?.at === "sing", "and its clock");
+  // (a game begun before Dec 25, when songs came only when asked for)
+  const was = (saved.game.s as { relay: Record<string, unknown> }).relay;
+  delete was.given;
+  Object.assign(was, { help: null, helps: { a: 1, b: 1 } });
+  const then = new RoomEngine(structuredClone(saved), { now: () => clock, rand });
+  const sings = (then.view("p1").game as DjView).relay as RelayView;
+  then.act(sings.who, { a: "g", g: { x: "relay", do: "hear", i: 0 } });
+  ok(sings.at === "sing" && sings.help === null, "a line begun without songs goes on without");
+  then.act(sings.who, { a: "g", g: { x: "relay", do: "sung", who: sings.who } });
+  const next = ((then.view("p1").game as DjView).relay as RelayView).who;
+  ok(((then.view(next).game as DjView).relay as RelayView).help?.songs?.length === RELAY.hints, "and the next has its three");
   delete (saved.game.s as Record<string, unknown>).relay;
   delete (saved.game.s as Record<string, unknown>).relayPast;
   const old = new RoomEngine(saved, { now: () => clock, rand });
@@ -343,7 +426,7 @@ test("a table saved in the middle of a game comes back to it, and one saved befo
 test("a night of it, played by nobody in particular: every state holds together", () => {
   const names = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"];
   const t = table(names);
-  const moves = ["start", "stop", "swap", "set", "go", "sung", "caught", "nope", "help", "undo", "next", "join"];
+  const moves = ["start", "stop", "swap", "set", "go", "sung", "caught", "nope", "help", "hear", "undo", "next", "join"];
   let games = 0;
   for (let i = 0; i < 4000; i++) {
     const pid = names[int(names.length)];
@@ -351,7 +434,7 @@ test("a night of it, played by nobody in particular: every state holds together"
     let what = moves[int(moves.length)];
     if (what === "stop" && int(12)) what = "sung";
     if (what === "caught" && int(3)) what = "sung";
-    if (t.do(pid, what, { ...start, a: names.slice(0, 1 + int(3)), b: names.slice(3, 4 + int(3)), who: r?.who, to: names[int(7)], say: "月", ...(what === "set" ? { a: "圆", b: "亮" } : {}) }) && what === "start") games++;
+    if (t.do(pid, what, { ...start, a: names.slice(0, 1 + int(3)), b: names.slice(3, 4 + int(3)), who: r?.who, to: names[int(7)], i: int(4), say: "月", ...(what === "set" ? { a: "圆", b: "亮" } : {}) }) && what === "start") games++;
     if (!int(6)) t.wait(int(20_000));
     const n = t.r(pid);
     if (!n) continue;
@@ -362,6 +445,7 @@ test("a night of it, played by nobody in particular: every state holds together"
     ok((n.at === "out") === !!n.out || n.at === "over", `${i}: why, only when it's lost`);
     const mine = (["a", "b"] as Side[]).find((x) => n.teams[x].includes(pid));
     if (mine && (n.at === "sing" || n.at === "ready")) ok(n.bans[mine] === undefined, `${i}: still a secret`);
+    if (n.at === "sing") ok(mine === n.turn ? n.help?.songs?.length === RELAY.hints : !n.help?.songs, `${i}: three songs for whoever's turn it is, and nobody else`);
     if (failures > 5) return;
   }
   ok(games > 5, `${games} games`);
