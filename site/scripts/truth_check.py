@@ -301,11 +301,12 @@ def single(browser):
     pg.wait_for_timeout(400)
     kept_limits = json.loads(pg.evaluate("() => localStorage.getItem('changle.truth.limits.v1')") or "{}")
     ok(sorted(kept_limits.get("p1", [])) == ["mild", "touch"], f"the phone keeps them ({kept_limits})")
-    # 这局小结 in the tally that ‹ opens
+    # 这局小结 in the tally that ‹ opens (a title everybody shares is nobody's: truthScores.ts)
+    picked = pg.evaluate(COUNTS).values()
     pg.locator(".ui-game-header button").first.click()
     pg.wait_for_selector(".truth-recap")
     recap = pg.locator(".truth-recap").inner_text()
-    ok("瓶子最爱" in recap and "最老实" in recap, f"the tally has the game's titles: {recap[:80]!r}")
+    ok(("瓶子最爱" in recap) == (len(set(picked)) > 1) and "最老实" in recap, f"the tally has the game's titles ({list(picked)}): {recap[:80]!r}")
     shot(pg, "single-recap")
     pg.get_by_role("button", name="继续这局").click()
     pg.wait_for_timeout(500)
@@ -1477,11 +1478,11 @@ LONGEST = """async (lang) => {
   }
   return best;
 }"""
-FROM = """() => {
+FROM = r"""() => {
   const face = document.querySelector('.td-face'), block = face?.querySelector('.td-from'), line = face?.querySelector('.td-from-line'), at = block ?? line;
   if (!at) return null;
   const flag = at.querySelector('img');
-  return { folded: !!line, place: at.querySelector('b').textContent, why: block?.querySelector('.td-from-why').textContent ?? null, flag: flag.complete && flag.naturalWidth > 0, stripes: !!face.querySelector('.td-airmail'),
+  return { folded: !!line, place: at.querySelector('b').textContent, why: block?.querySelector('.td-from-why').textContent ?? null, flag: flag.complete && flag.naturalWidth > 0, code: flag.src.match(/([\w-]+)\.svg/)?.[1], stripes: !!face.querySelector('.td-airmail'),
            size: parseFloat(getComputedStyle(face.querySelector('.prompt-text')).fontSize), small: block ? parseFloat(getComputedStyle(block.querySelector('.td-from-why')).fontSize) : 99 };
 }"""
 
@@ -1508,7 +1509,7 @@ def world(browser):
             ok(bool(f) == bool(pg.locator(".td-airmail").count()), f"{lang}: stripes round a card from elsewhere, and no other")
             got.append((kind, bool(f)))
             if f:
-                flown.add(f["place"])
+                flown.add(f["code"])
                 ok(f["flag"] and f["place"] and f["why"] and not f["folded"], f"{lang} {kind}: {f['place']}, its flag and what people do there ({f['why'][:24]})")
             fits(pg, f"{lang}, card {i + 1}")
             if i == 0:
@@ -1532,7 +1533,8 @@ def world(browser):
                 break
             pg.mouse.click(195, 420)
             pg.wait_for_timeout(500)
-        ok(str(len(flown)) in pg.locator(".td-been").inner_text() and pg.locator(".td-been img").count() == len(flown), f"{lang}: the scoreboard says {len(flown)} ({pg.locator('.td-been').inner_text()!r})")
+        lands = {code.split("-")[0] for code in flown}  # (Scotland's flag is its own, its country is the UK)
+        ok(str(len(lands)) in pg.locator(".td-been").inner_text() and pg.locator(".td-been img").count() == len(flown), f"{lang}: the scoreboard says {len(lands)} ({pg.locator('.td-been').inner_text()!r}, {sorted(flown)})")
         shot(pg, f"world-{lang}-board")
         ok(not pg._errs, f"{lang}: no page errors {pg._errs[:3]}")
         ctx.close()
