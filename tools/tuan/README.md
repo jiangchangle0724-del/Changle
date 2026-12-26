@@ -796,7 +796,22 @@ one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
   is `items.created_at` (`0021_news.sql`; goods from before it have none, and are never new).
 * **Back in stock**: a kept good that was out (sold out or closed) the last time 我的 looked and
   can be had now says "到货了" in green on its tile for three days (`markLooked` in
-  `src/client/api.ts`, kept on the phone with the good).
+  `src/client/api-me.ts`, kept on the phone with the good).
+
+## 最近看过
+
+A good somebody looked at yesterday and can't find again (T177, 2026-12-25): 我的 has the last thirty goods whose own
+pages this phone opened, for a month, the latest first (`seenGoods`, `seeGood` in `src/client/api.ts`), in a row that
+scrolls sideways.
+
+* They're kept on the phone alone (`tuan.seen`), no account and nothing on the server; the privacy page says so. 清除
+  clears them, and 撤销 puts them back for five seconds.
+* A good with options is there once, by the one looked at last, and opens at that one.
+* Each stands as it is now: 我的 asks once for the goods kept and the ones seen (`POST /tuan/api/goods/look`, 60 at most;
+  nothing is written down). Sold out says so; less than when it was last looked at says 比上次看便宜; one that's gone
+  isn't there. An example shop's says 示例, there and among the goods kept (`LookedGood.shop.demo`, which is also how the
+  timer knows whose goods have no news).
+* A word at the foot of 我的 and of the carts stands over the tabs, not on them (`.page-tabs .toast-wrap`).
 
 ## 为你推荐
 
