@@ -12,7 +12,7 @@ import type { Ledger, Member } from "./core";
 import { localDay, money } from "./format";
 import { useDay } from "./Late";
 import { calledOf, dayLabel, nameFor, paysLine, personLine, personStands, spentOn } from "./lines";
-import { changedFor, OFFSETS_OPEN, sidesFor } from "./offset";
+import { changedFor, sidesFor } from "./offset";
 import { PAY_MAX, tidy } from "./ops";
 import { copyText, Face, useKeyboardUp } from "./parts";
 import { peopleOf, statementOf } from "./people";
@@ -95,7 +95,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
   const paidCount = statement?.expenses.filter((x) => x.paid > 0).length ?? 0;
   const shareCount = statement?.expenses.filter((x) => x.share > 0).length ?? 0;
   const counted = (n: number) => (n === 1 ? say(lang, "personCountOne") : say(lang, "personCount", { n }));
-  const sides = useMemo(() => (OFFSETS_OPEN && shown && mayChange ? sidesFor(ledger, shown, me) : null), [ledger, shown, me, mayChange]);
+  const sides = useMemo(() => (shown && mayChange ? sidesFor(ledger, shown, me) : null), [ledger, shown, me, mayChange]);
   const adjusting = useAdjusting({ ledger, sides, me, lang, now: useDay(), keyboard: useKeyboardUp(!!who), onSaved: onClose });
   // (closed in the middle of a change, it comes up as itself again)
   useLayoutEffect(() => {
