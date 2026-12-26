@@ -71,6 +71,20 @@
     if (!wide) await step("more", async () => { await tab("更多", "More"); await picture("more"); });
     for (const [name, zh, en] of [["goals", "目标", "Goals"], ["rules", "规则和商家名", "Rules and merchant names"], ["overview", "看板", "Overview"], ["report", "年度报告", "Year report"], ["privacy", "隐私和数据", "Privacy and data"]])
       await step(name, async () => { if (wide) await tab(zh, en); else { await tab("更多", "More"); await row(zh, en); } await picture(name); await down(); await picture(`${name}-2`); });
+    // (the flowers: the year's story to its picture, and a month gone by with its own)
+    const place = async (zh, en) => { if (wide) await tab(zh, en); else { await tab("更多", "More"); await row(zh, en); } };
+    await step("year", async () => {
+      await place("年度报告", "Year report"); await press("main button", say("开成什么花", "in bloom"));
+      const next = () => document.querySelector("dialog.year [data-on]");
+      await until(next, "the year's story");
+      for (let i = 1; next(); i++) { await pause(2600); await picture(`year-${i}`); next().click(); await pause(300); }
+      await pause(2600); await picture("year-picture"); history.back(); await pause(900);
+    });
+    await step("review", async () => {
+      await place("看板", "Overview"); (await until(() => document.querySelector(`[aria-label="${say("上个月", "Month before")}"]`), "the month before")).click(); await pause(700);
+      await press("main button", say("小结", "in review")); await pause(2600); await picture("review");
+      await press(".review-cover button", say("存成图", "Keep its flower")); await pause(2600); await picture("review-picture"); history.back(); await pause(900);
+    });
     await step("import", async () => { await tab("导入账单", "Import"); await picture("import"); await choose(new File([await (await fetch("/__statement.pdf")).blob()], "statement.pdf", { type: "application/pdf" })); await until(() => document.querySelector("ul.lines"), "lines of the PDF"); await picture("import-pdf"); });
     await step("import-many", async () => { await tab("首页", "Home"); await tab("导入账单", "Import"); await choose(csv("a.csv", "10"), csv("b.csv", "11")); await until(() => document.querySelector(".many-list .many-row"), "list of statements"); await picture("import-many"); });
   }

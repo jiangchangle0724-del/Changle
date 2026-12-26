@@ -16,6 +16,7 @@ import { merchantText } from "./MerchantName";
 import { Keep, meaningText } from "./Keep";
 import { gestures } from "./motion";
 import { inksOf, roundText } from "./petals";
+import { parted } from "./sentence";
 import { useSheet } from "./sheet";
 import { yearStage, type Scene, type YearCast, type YearStage } from "./yearstage";
 
@@ -43,6 +44,9 @@ function Counted({ to, currency }: { to: number; currency: string }) {
   }, [to]);
   return <><span class="sr-only">{amountText(to, currency)}</span><span ref={shown} aria-hidden="true">{amountText(to, currency)}</span></>;
 }
+
+/** A sentence under a figure: its lines end between its parts. */
+const Said = ({ children }: { children: string }) => <p class="year-body">{parted(children)}</p>;
 
 export function Year({ store, year, back }: { store: Store; year: string; back: () => void }) {
   useLang();
@@ -157,38 +161,38 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
     <div class="year-words" key={step} aria-live="polite">
       {step === "fall" && <>
         <h2 class="year-huge">{t("yearTitle", { year: story.year })}</h2>
-        <p class="year-body">{t("yearStart", { n: story.lines, petals: bloom.petals, worth: roundText(worth, currency) })}</p>
+        <Said>{t("yearStart", { n: story.lines, petals: bloom.petals, worth: roundText(worth, currency) })}</Said>
       </>}
       {step === "months" && <>
         <p class="year-small">{t("yearMonths", { n: months.length })}</p>
         <h2 class="year-big"><Counted to={whole.spending} currency={currency} /></h2>
-        <p class="year-body">{t("yearMonthsWhy")}</p>
+        <Said>{t("yearMonthsWhy")}</Said>
       </>}
       {step === "month" && most && <>
         <p class="year-small">{t("yearMost")}</p>
         <h2 class="year-big">{monthName(most.month)}</h2>
-        <p class="year-body">{t("yearMostBy", { amount: amount(most.amount), by: amount(most.amount - most.usual) })}{most.why && t("yearMostWhy", { category: inSentence(most.why.category, names.category(most.why.category)) })}</p>
+        <Said>{t("yearMostBy", { amount: amount(most.amount), by: amount(most.amount - most.usual) }) + (most.why ? t("yearMostWhy", { category: inSentence(most.why.category, names.category(most.why.category)) }) : "")}</Said>
       </>}
       {step === "year" && <Parts story={story} name={names.category} point={(category) => stage.current?.focus(category === undefined ? null : order.indexOf(category))} />}
       {step === "place" && place && <>
         <p class="year-small">{t("yearPlace")}</p>
         <h2 class="year-big">{names.merchant(place.merchant)}</h2>
-        <p class="year-body">{t("yearPlaceWhy", { n: place.times, amount: amount(place.amount) })}</p>
+        <Said>{t("yearPlaceWhy", { n: place.times, amount: amount(place.amount) })}</Said>
       </>}
       {step === "week" && week && <>
         <p class="year-small">{t("yearWeek")}</p>
         <h2 class="year-big">{weekday(week.top, "long")}</h2>
-        <p class="year-body">{t("yearWeekWhy", { amount: amount(week.days[week.top]!), others: amount(Math.round(week.days.reduce((sum, n, i) => sum + (i === week.top ? 0 : n), 0) / 6)) })}</p>
+        <Said>{t("yearWeekWhy", { amount: amount(week.days[week.top]!), others: amount(Math.round(week.days.reduce((sum, n, i) => sum + (i === week.top ? 0 : n), 0) / 6)) })}</Said>
       </>}
       {step === "kept" && <>
         <p class="year-small">{t("yearKept")}</p>
         <h2 class="year-big"><Counted to={whole.net} currency={currency} /></h2>
-        <p class="year-body">{t("yearKeptWhy", { n: bloom.seeds, worth: roundText(worth, currency) })}</p>
+        <Said>{t("yearKeptWhy", { n: bloom.seeds, worth: roundText(worth, currency) })}</Said>
       </>}
       {step === "back" && <>
         <p class="year-small">{t("yearMeaning")}</p>
         <h2 class="year-big">{meaning}</h2>
-        <p class="year-body">{story.meaning === "kept" ? t("yearMeaningKept", { share: shareText(whole.net, whole.income) }) : story.meaning === "mixed" ? t("yearMeaningMixed") : t("yearMeaningWhy", { category: inSentence(story.meaning, names.category(story.meaning)) })}</p>
+        <Said>{story.meaning === "kept" ? t("yearMeaningKept", { share: shareText(whole.net, whole.income) }) : story.meaning === "mixed" ? t("yearMeaningMixed") : t("yearMeaningWhy", { category: inSentence(story.meaning, names.category(story.meaning)) })}</Said>
       </>}
       {step === "poster" && <div class="year-keep">
         <h2 class="year-title">{t("yearPoster")}</h2>

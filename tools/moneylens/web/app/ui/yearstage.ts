@@ -32,6 +32,8 @@ export type YearStage = {
   stop: (keep?: boolean) => void;
 };
 
+/** The room the ways on and back take at the foot of a phone, in pixels (Year.css). */
+const WAYS = 108;
 const rough = (i: number): number => { const x = Math.sin(i * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
 
 /** `moved`: the places the words stand by have changed. `failed`: it cannot be drawn after all. */
@@ -42,10 +44,11 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
   const heart = spring(0), sway = spring(0), low = spring(0);
   let scene: Scene | null = null, ready = false, spinning = 0, began = 0, look: Look = all, facing: number | null = null;
 
-  /** Where the large flower is, and how many pixels across: under the words on a phone, beside them on a wide screen. */
-  const stand = (): { x: number; y: number; across: number } => {
+  /** Where the large flower is, and how many pixels across: under the words on a phone, beside them on a wide screen.
+   *  `over`: it is one of the months, with the others in a row under it. */
+  const stand = (over = false): { x: number; y: number; across: number } => {
     const { w, h } = it.size;
-    return w > 860 ? { x: w * 0.68, y: h * 0.5, across: Math.min(w * 0.5, h * 0.78) } : { x: w / 2, y: h * 0.62, across: Math.min(w * 0.92, h * 0.5) };
+    return w > 860 ? { x: w * 0.68, y: h * 0.5, across: Math.min(w * 0.5, h * 0.78) * (over ? 0.86 : 1) } : { x: w / 2, y: h * (over ? 0.56 : 0.62), across: Math.min(w * 0.92, h * 0.5) * (over ? 0.86 : 1) };
   };
   /** Where month `m`'s flower is: in a row, or two when there are many. */
   const spot = (m: number, low = 0): { x: number; y: number; foot: number; across: number } => {
@@ -53,7 +56,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     const left = wide ? w * 0.42 : w * 0.05, room = wide ? w * 0.54 : w * 0.9, slot = room / each, foot = rows === 1 ? h * 0.8 : h * (row ? 0.86 : 0.62);
     const across = Math.min(slot * (rows === 1 ? 1.02 : 1.06), h * 0.15), tall = (rows === 1 ? h * 0.3 : h * 0.13) * (0.25 + 0.75 * cast.months[m]!.tall);
     // (`low`, 0 to 1: one month is the large one, and the rest make room for it in one row under it)
-    const small = room / n, under = Math.min(small * 1.04, h * 0.07), floor = h * 0.93;
+    const small = room / n, under = Math.min(small * 1.04, h * 0.07), floor = wide ? h * 0.93 : h - WAYS;
     return { x: mix(left + slot * (m % each + 0.5), left + small * (m + 0.5), low), y: mix(foot - tall, floor - h * 0.075 * cast.months[m]!.tall, low), foot: mix(foot, floor, low), across: mix(across, under, low) };
   };
   const NEAR = 0.3;
@@ -85,11 +88,11 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
   };
   /** The petals of each month round its own heart; one month may be the large one. */
   const settle = (large: number | null, first: boolean): void => {
-    const order = new Map<number, number>(), many = cast.months.map((_, m) => cast.petals.filter((p) => p.month === m).length), big = stand();
+    const order = new Map<number, number>(), many = cast.months.map((_, m) => cast.petals.filter((p) => p.month === m).length), big = stand(true);
     year.arrange((p) => {
       const { month } = cast.petals[p]!, i = order.get(month) ?? 0, me = month === large, at = spot(month, large === null ? 0 : 1);
       order.set(month, i + 1);
-      const s = me ? 0.86 : it.sized(at.across, NEAR) / year.drawn;
+      const s = it.sized(me ? big.across : at.across, NEAR) / year.drawn;
       return { i, n: many[month]!, seeds: cast.months[month]!.seeds, at: own(me ? it.there(big.x, big.y, NEAR) : it.there(at.x, at.y, NEAR)), size: s, wait: first ? 0.1 + 0.07 * month + 0.25 * rough(p) : 0.12 * rough(p) };
     });
   };
@@ -152,7 +155,7 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
 
   const place = (now: number): void => {
     if (scene === "week") moved();
-    const { x, y, across } = stand(), { per } = it.size, near = 0.4;
+    const { x, y, across } = stand(), most = stand(true), { per } = it.size, near = 0.4;
     [year.place.x, year.place.y, year.place.z] = it.there(x, y, near);
     year.place.size = it.sized(across, near);
     year.place.leanX = Math.cos(now / 1750) * 0.05 * sway.now;
@@ -160,12 +163,12 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
     if (scene === "fall") fall(now);
     Object.assign(sprouts.place, year.place, { turn: 0 });
     stems.forEach(({ flower, up, big }, m) => {
-      const at = spot(m, smooth(low.now)), e = big.now, deep = NEAR, hx = mix(at.x, x, smooth(e)), hy = mix(mix(at.foot + 20, at.y, up.now), y, e), wide = mix(at.across, across * 0.86, e), bend = (m % 2 ? 1 : -1) * at.across * 0.07;
+      const at = spot(m, smooth(low.now)), e = big.now, deep = NEAR, hx = mix(at.x, most.x, smooth(e)), hy = mix(mix(at.foot + 20, at.y, up.now), most.y, e), wide = mix(at.across, most.across, e), bend = (m % 2 ? 1 : -1) * at.across * 0.07;
       [flower.place.x, flower.place.y, flower.place.z] = it.there(hx, hy, deep);
       flower.place.size = it.sized(wide, deep) * Math.max(0, Math.min(1, up.now * 1.15));
-      const thick = mix(at.across * 0.022, across * 0.011, e);
+      const thick = mix(at.across * 0.022, most.across * 0.013, e);
       flower.stem = up.now < 0.02 ? null : {
-        by: it.there(mix(at.x + bend, mix(at.x, x, 0.06), e), mix((hy + at.foot) / 2, mix(hy, at.foot, 0.6), e), -0.3), to: it.there(at.x, at.foot, -0.22),
+        by: it.there(mix(at.x + bend, mix(at.x, most.x, 0.06), e), mix((hy + at.foot) / 2, mix(hy, at.foot, 0.6), e), -0.3), to: it.there(at.x, at.foot, -0.22),
         top: thick * per, foot: thick * 1.15 * per, leaf: Math.min(mix(at.across * 0.17, 26, e), Math.max(0, at.foot - hy) * 0.22) * per,
       };
     });
