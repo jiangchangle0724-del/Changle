@@ -15,6 +15,7 @@ import { feedText } from "./feedText";
 import { PhoneFinale } from "./Finale";
 import { JoinIn, cameLate, openTeams } from "./JoinIn";
 import { ForfeitHold } from "./Forfeit";
+import { Gather } from "./Gather";
 import { FullscreenButton, FullscreenGuide } from "./Fullscreen";
 import { useHeld, useRerenderAt } from "./held";
 import { useSide } from "./floats";
@@ -82,13 +83,20 @@ export function Game({ v }: { v: RoomView }) {
   // Here since the game was on already, with no team: a computer one is there to be taken over.
   const late = !v.settings.hotseat && !v.you.team;
   const [watching, setWatching] = useState(() => !cameLate());
+  const picking = late && !watching;
+  // The game has just come here and waits for its people: who's in, and on with it (put away, the line over the
+  // bar brings it back; another sheet takes its place while it's open).
+  const [looking, setLooking] = useState(false);
+  const gather = g.gather && !picking && (v.you.host || !!v.you.team);
+  // (a game that waits for its people asks nobody anything yet)
   const myMove =
-    v.you.seats.some((x) => g.mustAct.includes(x)) ||
-    (!!g.auction && v.you.seats.length > 0) ||
-    (!!g.quiz && v.you.seats.includes(g.quiz.visitor));
+    !g.gather &&
+    (v.you.seats.some((x) => g.mustAct.includes(x)) ||
+      (!!g.auction && v.you.seats.length > 0) ||
+      (!!g.quiz && v.you.seats.includes(g.quiz.visitor)));
   // Something for this phone to answer: its move; for someone watching, the bet. (The waiting teams'
   // quiz pops up by itself, QuizPop.)
-  const betting = mySeat === undefined && !!g.bets?.open;
+  const betting = !g.gather && mySeat === undefined && !!g.bets?.open;
   const needs = myMove || betting;
   const incoming = g.trades.filter((o) => v.you.seats.includes(o.to)).length;
   // The team's own move plays on the board (ridePlan.ts): first-person, or flat. The question and the
@@ -121,7 +129,9 @@ export function Game({ v }: { v: RoomView }) {
   // (only the big round button: no card over the table)
   const bare = open && isBare(v);
   // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
-  const sheetUp = panel !== null || rival !== null || place;
+  const another = panel !== null || rival !== null || place;
+  const gathering = gather && !looking && !another && !menu;
+  const sheetUp = another || gathering;
   // (a new player's tips, one at a time, while nothing else is up)
   const quiet = riding || !!ride || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
   // (a phone held upright is first told that the board is bigger sideways)
@@ -131,7 +141,7 @@ export function Game({ v }: { v: RoomView }) {
   useSheetDrag(card, () => setAway(askKey), open && !bare && !side);
   // Rio: the dancing team's phone shows the lesson full screen while it dances.
   const dance = useDanceClock(v);
-  const dancingHere = !!dance && !dance.over && v.you.seats.includes(dance.seat);
+  const dancingHere = !!dance && !dance.over && !g.gather && v.you.seats.includes(dance.seat);
   const show = (x: Panel | null) => {
     setPanel(x);
     setRival(null);
@@ -216,7 +226,7 @@ export function Game({ v }: { v: RoomView }) {
       </header>
       <div class="status">
         {/* (one thing said at a time; several teams on this phone still hear whose throw it is) */}
-        {(tip !== "throw" || v.you.seats.length > 1) && <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />}
+        {(tip !== "throw" || v.you.seats.length > 1) && <Banner v={v} onOpen={gather ? () => setLooking(false) : asked ? undefined : () => setAway("")} />}
         {tip === "throw" && (
           <Tip at="hero" onClick={hideTip}>
             {t("tip_throw")}
@@ -298,7 +308,8 @@ export function Game({ v }: { v: RoomView }) {
         />
       )}
       {menu && <SettingsSheet v={v} onClose={() => setMenu(false)} />}
-      {late && !watching && <JoinIn v={v} onClose={() => setWatching(true)} />}
+      {picking && <JoinIn v={v} onClose={() => setWatching(true)} />}
+      {gathering && <Gather v={v} onClose={() => setLooking(true)} />}
       {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
       {!ride && <RollMoment v={v} />}
       <SetCall v={v} />
@@ -408,6 +419,12 @@ function Banner({ v, onOpen }: { v: RoomView; onOpen?: () => void }) {
   const idle = useIdleWarn(v);
   const myTeam = v.teams.find((x) => x.id === v.you.team);
   if (st.status === "reconnecting" || st.status === "connecting") return <p class="banner warn">{t("reconnecting")}</p>;
+  if (g.gather && onOpen)
+    return (
+      <button type="button" class="banner" onClick={onOpen}>
+        {t("gatherTitle")}
+      </button>
+    );
   if (g.paused) return <p class="banner">{t("paused")}</p>;
   if (myTeam && (myTeam.autoplay || myTeam.covered) && !v.settings.hotseat)
     return (
