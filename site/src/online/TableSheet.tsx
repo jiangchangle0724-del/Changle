@@ -100,7 +100,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           >
             <Sparkles aria-hidden="true" />
             <span>
-              <b>{zh ? "放烟花" : "Fireworks"}</b>
+              <b>{zh ? "庆祝一下" : "Celebrate"}</b>
               <small>{zh ? "谁过生日，全桌手机一起放" : "A birthday? Every phone lights up at once"}</small>
             </span>
             <ChevronRight aria-hidden="true" />
