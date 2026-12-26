@@ -456,6 +456,11 @@
   overflow-x: clip;
   text-align: center;
 }
+@supports not (overflow: clip) {
+  .split-first {
+    overflow: hidden;
+  }
+}
 /* (as big as the words and the buttons under it leave room for, so those are always in sight: a phone's
    browser keeps up to a fifth of the screen for its bars. The first line is for a browser without svh.) */
 .split-show {
@@ -3830,7 +3835,7 @@ button.split-book {
   grid-area: 1 / 1;
 }
 /* Keep the keys still when a longer amount goes down a type size. Two captions have their own fit. */
-@media (height > 660px) {
+@media (min-height: 661px) {
   .split-add-amount:not(:has(.split-add-sum.is-above)) > output.split-figure {
     min-block-size: calc(var(--text-3xl) * var(--leading-tight));
     line-height: calc(var(--text-3xl) * var(--leading-tight));

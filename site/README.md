@@ -161,6 +161,7 @@ python3 scripts/drama_finale_check.py # 戏精大赏的谢幕：颁奖、合影�
 python3 scripts/drama_toss_check.py # 戏精大赏台下扔玫瑰番茄；旁白和灯光是 drama_lights_check.py，录像回放是 drama_replay_check.py
 python3 scripts/tune_quiz_check.py  # 猜歌名选择题连玩 20 首（单机和联机），看报错和内存
 python3 scripts/dj_party_check.py   # 打碟：一台电视三部手机走完一整晚（可加 en、webkit、--axe）
+node scripts/older_phone.mjs /tmp/older # 停在 iOS 15 的旧 iPhone 上是什么样：把 dist 抄一份，那种手机读不懂的写法弄坏、没有的功能拿掉，说出哪些文件在那里整块不跑；再 npx vite preview --outDir /tmp/older --port 4179 打开看，别的检查也能用 --base 指过去
 ```
 
 ## 视觉回归与无障碍（ui-C6）

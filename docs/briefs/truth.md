@@ -173,7 +173,7 @@
 - 设计：手机顶栏的游戏名放不下会截断（英文 320 宽「Truth or …」）；认罚盖章 `.stamp-layer` 是对话框但没有名字（读屏只念“对话框”，axe aria-dialog-name）；联机顶栏的 `.table-btn` 读出来的名字和写的字对不上（axe label-content-name-mismatch）。都是共用的，这边没动。
 - 设计、所有有海报的游戏：战报卡、海报、留影都带二维码，直接发小红书可能被限流或下架（见上面「存图」）。要发小红书的，得有一张不带二维码的。
 - 我从来没有（2026-12-25）：`PromptDecks.tsx` 和 `WhoDecks.tsx` 的 `inZh` 里各有一个正则后行断言（`(?<=`），iOS 16.4 以前的 iPhone 读到就整块不跑，这个游戏打不开。改法见下一条。
-- 两清：iOS 16.4 以前的 iPhone 还打不开（`src/split/` 的 `sentence.ts`、`words.ts`、`kinds.ts`、`FirstTime.tsx`）。原因是正则里的后行断言（`(?<=`、`(?<!`），那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。同样的毛病以前让那些手机进不了任何联机桌子和大屏，12-22 这边改了三个共用文件（`src/shared/songs.ts`、`src/party/tune/charts.ts`、`src/party/drama/puppetArt.ts`，95 万条文字比过，结果和以前一样）。查还有没有：`grep -lE '\(\?<[=!]' dist/assets/*.js`，现在只剩两清。
+- 两清（2026-12-26 修好了，`src/split/older.ts`）：以前 iOS 16.4 以前的 iPhone 打不开。原因是正则里的后行断言（`(?<=`、`(?<!`），那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。同样的毛病以前让那些手机进不了任何联机桌子和大屏，12-22 这边改了三个共用文件（`src/shared/songs.ts`、`src/party/tune/charts.ts`、`src/party/drama/puppetArt.ts`，95 万条文字比过，结果和以前一样）。查还有没有：在 `site` 里 `npm run build && node scripts/older_phone.mjs /tmp/older`，它说出哪些文件在那种手机上整块不跑，现在只剩「我从来没有」的 `PromptDecks`（两清的文件里还搜得到这种写法，是字符串，那种手机不会去造它）。
 - 联机游戏都能用真实座位：桌主在真心话大冒险里排过以后，`room.seats` 的顺序就是大家真实坐的顺序（`room.placed` 是真的时候），轮流、左右、对面都可以照它来。要让自己的游戏里也能排，在规则里加 `reseat`（现在能不能换座位），画面照 `truthSeat.tsx` 的 `useRing`。
 - 平台 · 房间与联机：320 宽的手机上，联机顶栏的游戏名会折成两行（真心话大冒险、Never Have I Ever）。大厅的 `layout.ts` 可以用真实座位：`placed` 的时候，主人两边放他左右手边的人（座位顺序里的下一个和上一个），和真的桌子一样。
 - 房间与联机、账号：有公仔的人认罚时，盖章上还是骰子团子在喝。要公仔自己喝，得在座位图里加一个喝的表情（`shared/seat.ts`，加在最后）。
