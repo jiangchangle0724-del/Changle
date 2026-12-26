@@ -921,6 +921,8 @@ export const MY_STRINGS = {
   giftPicked: { zh: "发给你选的 {n} 位顾客", en: "To the {n} customer(s) you picked" },
   // 记一单 (T146): the way to it, and once it's written down (its sheet's own words: i18n-write.ts)
   soGo: { zh: "缺货，改这一单", en: "Something ran out" },
+  neOpen: { zh: "有一样不够分？", en: "Not enough of something?" },
+  neOpenFirst: { zh: "有一样没到齐？先改那几单", en: "Something came up short? Change those orders first" },
   soNone: { zh: "没货", en: "out" },
   soChanged: { zh: "改过：{what}", en: "Changed: {what}" },
   soDone: { zh: "改好了，现在一共 {m}", en: "Changed: now {m}" },
