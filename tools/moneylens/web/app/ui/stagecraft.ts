@@ -6,6 +6,34 @@ const FAR = 6.5, WIDE = 24;
 /** From a flower's heart to the tip of its widest petals, at its own size. */
 const SPAN = 1.12;
 
+/** The canvas last taken off a screen, and until when it is kept for the next (ms). */
+let resting: { canvas: HTMLCanvasElement; until: ReturnType<typeof setTimeout> } | null = null;
+const KEPT = 120_000;
+
+/**
+ * Puts a canvas in `host` and flowers on it (`start`; null where they cannot be drawn), until what comes back is called.
+ * The canvas goes from screen to screen: to make one ready takes a phone a moment, and the home would stand there
+ * without its flower every time the person came back to it. A phone that has taken the canvas's memory back, from a page
+ * it had put away, says when it may be made again.
+ */
+export function onStage(host: HTMLElement, start: (canvas: HTMLCanvasElement) => { stop: (keep?: boolean) => void } | null): () => void {
+  const canvas = resting?.canvas ?? document.createElement("canvas"), events = new AbortController(), heed = { signal: events.signal };
+  clearTimeout(resting?.until);
+  resting = null;
+  host.append(canvas);
+  let on = start(canvas);
+  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault(), heed);
+  canvas.addEventListener("webglcontextrestored", () => { on?.stop(true); on = start(canvas); }, heed);
+  return () => {
+    events.abort();
+    on?.stop(true);
+    canvas.remove();
+    if (resting) return Garden.leave(canvas);
+    const mine = resting = { canvas, until: setTimeout(() => { resting = null; Garden.leave(canvas); }, KEPT) };
+    canvas.addEventListener("webglcontextlost", () => { if (resting === mine) clearTimeout(mine.until), (resting = null); }, { once: true });
+  };
+}
+
 export type Spring = { now: number; pace: number; to: number; wait: number };
 export const spring = (now: number): Spring => ({ now, pace: 0, to: now, wait: 0 });
 /** On by `dt` seconds; whether it still moves. */
@@ -36,6 +64,8 @@ export type Craft = {
   /** Something moves: the clock runs until nothing does. */
   wake: () => void;
   draw: () => void;
+  /** On a canvas that was ready before: begins now, without waiting to be told that it is in sight. */
+  soon: () => void;
   /** A picture of one flower by itself, `across` by `down` pixels. Only once it has begun. */
   portrait: (look: Look, across: number, down: number, view: Partial<View>) => ImageData;
   /** `keep`: the canvas goes on (its picture was lost, and is made again). */
@@ -128,6 +158,11 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
 
   return {
     garden, size, less, there, wake, draw, calm: () => calm || less.matches,
+    soon() {
+      if (asked || !garden.used) return;
+      visible = asked = true;
+      start();
+    },
     sized: (across, near) => Math.max(1e-3, across / 2 * size.per * (FAR - near) / FAR / SPAN),
     portrait(look, across, down, view) {
       const kept = { view: garden.view, wall: garden.wall }, flowers = garden.flowers.splice(0), one = new Flower();
@@ -147,6 +182,7 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
       document.removeEventListener("visibilitychange", seen);
       less.removeEventListener?.("change", calmed);
       canvas.removeEventListener("redraw", draw);
+      canvas.removeAttribute("data-moving");
       if (!keep) garden.leave();
     },
   };

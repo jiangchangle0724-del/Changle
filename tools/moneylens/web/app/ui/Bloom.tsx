@@ -15,6 +15,7 @@ import { Chevron, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
 import { gestures } from "./motion";
 import { inksOf, PETAL, roundText } from "./petals";
+import { onStage } from "./stagecraft";
 
 /** The space between two parts of a bar, and between a bar's top and the room above it. */
 const GAP = 2, HEAD = 4, BAR = 24;
@@ -42,7 +43,7 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
   /** One month by itself (a month told, Review.tsx): it opens each time it is told, and is handed over for its picture. */
   alone?: (flower: Stage | null) => void;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<Stage | null>(null);
   const ink = useRef<ReturnType<typeof inksOf>>();
@@ -65,32 +66,28 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
       look: { most, seeds: b.seeds, petals: b.parts.flatMap((p) => Array.from({ length: p.petals }, () => ({ ink: ink.current!(p.category), group: order.indexOf(p.category) }))) },
     }));
   };
-  useEffect(() => {
-    const it = canvas.current!, partOf = (group: number | null): Part | null => (group === null ? null : group === HEART ? "kept" : { category: now.current.order[group] ?? null });
-    let live = true;
+  // (before the page is shown: come back to, it has its flower from the first moment)
+  useLayoutEffect(() => {
+    const partOf = (group: number | null): Part | null => (group === null ? null : group === HEART ? "kept" : { category: now.current.order[group] ?? null });
     ink.current = inksOf(root.current!);
     let later: ReturnType<typeof setTimeout> | undefined;
-    const start = (): void => {
+    const off = onStage(host.current!, (it) => {
       scene.current = stage(it, {
         grown: grown && !alone, failed: () => setFlat(true),
         bed: alone ? null : { foot: 0, head: 48, reach: 72, top: 0, side: 8 },
         tapped: (group) => { gestures?.tick(); pick((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? null : next; }); },
         over: (group) => hover((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? was : next; }),
       });
-      if (!scene.current) return setFlat(true);
-      if (alone) return scene.current.plant(plants(), 0), alone(scene.current);
+      if (!scene.current) return setFlat(true), null;
+      if (alone) return scene.current.plant(plants(), 0), alone(scene.current), scene.current;
       const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), was = grown && last?.whose === whose && last.plants.some((p, i) => said(p) !== said(here[i]!)) ? last.plants : null;
       scene.current.plant(was ?? here, now.current.at);
       if (was) later = setTimeout(() => scene.current?.plant(plants(), now.current.at), 900);
       last = { whose, plants: here };
       grown = true;
-    };
-    start();
-    // (a phone takes the picture's memory back from a page it has put away, and says when it may be made again)
-    const lost = (e: Event): void => e.preventDefault(), again = (): void => { if (live) scene.current?.stop(true), start(); };
-    it.addEventListener("webglcontextlost", lost);
-    it.addEventListener("webglcontextrestored", again);
-    return () => { live = false; clearTimeout(later); it.removeEventListener("webglcontextlost", lost); it.removeEventListener("webglcontextrestored", again); scene.current?.stop(); scene.current = null; alone?.(null); };
+      return scene.current;
+    });
+    return () => { clearTimeout(later); off(); scene.current = null; alone?.(null); };
   }, []);
   const first = useRef(true);
   useEffect(() => {
@@ -113,7 +110,7 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
         {one || kept ? <Asked one={one} sum={sum} total={total} currency={currency} categoryText={categoryText} open={open} />
           : shown.petals > 0 && <Worth of={shown} amount={roundText(worth, currency)} />}
       </p>
-      <canvas class="bloom-stage" ref={canvas} role="img" aria-label={shown.petals
+      <div class="bloom-stage" ref={host} role="img" aria-label={shown.petals
         ? t("bloomLabel", { list: shown.parts.slice(0, 6).map((p) => `${categoryText(p.category)} ${shareText(p.amount, total)}`).join(getLang() === "zh" ? "、" : ", ") })
         : t("bloomNone")} />
     </>}

@@ -24,6 +24,7 @@
 /* (a finger across it turns the flower, one up or down scrolls the page) */
 .bloom-stage { display: block; inline-size: calc(100% + var(--space-4) * 2); block-size: var(--stage); margin-inline: calc(var(--space-4) * -1); touch-action: pan-y pinch-zoom; cursor: grab; }
 .bloom-stage:active { cursor: grabbing; }
+.bloom-stage > canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: inherit; }
 
 /* (a finger running across runs along the months; each one's button is its whole column, the flower on it too) */
 .months { --column: calc(var(--space-12) * 2); position: relative; margin: calc(var(--column) * -1) calc(var(--space-2) * -1) 0; padding-block: var(--column) var(--space-8); touch-action: pan-y pinch-zoom; }

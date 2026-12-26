@@ -3346,7 +3346,7 @@ try {
     assert.match(await flower.getAttribute("aria-label") ?? "", /^这个月花的钱画成一朵花：住房 54%、/);
     assert.equal(await worth.innerText(), "一瓣花掉 $50\n一籽留下 $50");
     await until(home, `(() => {
-      const it = document.querySelector(".bloom-stage"), small = document.createElement("canvas");
+      const it = document.querySelector(".bloom-stage canvas"), small = document.createElement("canvas");
       small.width = small.height = 60;
       it.dispatchEvent(new Event("redraw"));
       const pen = small.getContext("2d");
@@ -3354,7 +3354,7 @@ try {
       return pen.getImageData(0, 0, 60, 60).data.filter((a, i) => i % 4 === 3 && a > 200).length > 700;
     })()`, "the flower is drawn");
     await flower.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    await until(home, '!document.querySelector(".bloom-stage").hasAttribute("data-moving")', "the flower is open and at rest");
+    await until(home, '!document.querySelector(".bloom-stage canvas").hasAttribute("data-moving")', "the flower is open and at rest");
     const bed = (await flower.boundingBox())!, touched = (x: number, y: number) => home.touchscreen.tap(bed.x + bed.width * x, bed.y + bed.height * y);
     await touched(0.27, 0.37);
     assert.equal(await asked.innerText(), "住房\n$1,750.00\n54%");

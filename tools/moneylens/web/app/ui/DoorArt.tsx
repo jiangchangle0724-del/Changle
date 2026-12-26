@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { stage, type Plant, type Stage } from "./bloomstage";
 import { categoryClass } from "./category";
 import { inksOf, PETAL } from "./petals";
+import { onStage } from "./stagecraft";
 
 /** Nobody's months: how many petals of each, from the outside in. */
 const KINDS = ["housing", "groceries", "dining", "shopping", "transport", "subscriptions", "entertainment", "gifts", "health"] as const;
@@ -14,22 +15,26 @@ const SEEDS = [26, 12, 34, 20, 30, 24];
 const TURN = 3600, TURNS = 11;
 
 export function DoorArt() {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [flat, setFlat] = useState(false);
   useEffect(() => {
     const ink = inksOf(root.current!), sums = MONTHS.map((m) => m.reduce((a, b) => a + b, 0)), most = Math.max(...sums);
     const plants: Plant[] = MONTHS.map((m, i) => ({ tall: sums[i]! / most, look: { most, seeds: SEEDS[i]!, petals: m.flatMap((n, k) => Array.from({ length: n }, () => ({ ink: ink(KINDS[k]!), group: k }))) } }));
     let at = MONTHS.length - 1, turns = 0, timer: ReturnType<typeof setTimeout> | undefined;
+    let it: Stage | null = null;
     const next = (): void => { at = (at + 1) % MONTHS.length; it?.choose(at); };
-    const it: Stage | null = stage(canvas.current!, { grown: false, bed: { foot: 0, head: 54, reach: 78, top: 0, side: 6 }, tapped: () => { turns = TURNS; next(); }, over: () => {}, failed: () => setFlat(true) });
-    if (!it) return setFlat(true);
-    it.plant(plants, at);
+    const off = onStage(host.current!, (canvas) => {
+      it = stage(canvas, { grown: false, bed: { foot: 0, head: 54, reach: 78, top: 0, side: 6 }, tapped: () => { turns = TURNS; next(); }, over: () => {}, failed: () => setFlat(true) });
+      if (it) it.plant(plants, at); else setFlat(true);
+      return it;
+    });
+    if (!it) return off;
     const wait = (): void => { timer = setTimeout(() => { if (turns++ >= TURNS || matchMedia("(prefers-reduced-motion: reduce)").matches) return; if (!document.hidden) next(); wait(); }, TURN); };
     wait();
-    return () => { clearTimeout(timer); it.stop(); };
+    return () => { clearTimeout(timer); off(); };
   }, []);
-  return <div class="door-art" aria-hidden="true" ref={root}>{flat ? <Flat months={MONTHS.at(-1)!} /> : <canvas class="door-stage" ref={canvas} />}</div>;
+  return <div class="door-art" aria-hidden="true" ref={root}>{flat ? <Flat months={MONTHS.at(-1)!} /> : <div class="door-stage" ref={host} />}</div>;
 }
 
 /** The same flower, laid flat: each petal further round by nature's own angle, and closer in. */

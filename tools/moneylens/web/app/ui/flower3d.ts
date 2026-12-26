@@ -394,15 +394,26 @@ export class Garden {
   /** What each light sees: the flowers' own, and the wall's. */
   private readonly maps: { frame: WebGLFramebuffer; depth: WebGLTexture; wide: number }[];
 
+  /** The one each canvas has: a canvas taken up again has everything it needs at once. */
+  private static readonly all = new WeakMap<HTMLCanvasElement | OffscreenCanvas, Garden>();
   /** `shadows`: how many points wide the shadows are worked out. A browser that would draw on the processor, slowly, is one that cannot. */
   static on(canvas: HTMLCanvasElement, shadows = 1024): Garden | null {
+    const held = Garden.all.get(canvas);
+    if (held) return held.flowers.splice(0), held;
     try {
       const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
-      return gl && new Garden(gl, shadows);
+      if (!gl) return null;
+      const made = new Garden(gl, shadows);
+      Garden.all.set(canvas, made);
+      // (a phone may take it all back: what comes after that is made anew)
+      canvas.addEventListener("webglcontextlost", () => Garden.all.delete(canvas), { once: true });
+      return made;
     } catch {
       return null;
     }
   }
+  /** Gives a canvas's memory back, if it has any. */
+  static leave(canvas: HTMLCanvasElement): void { Garden.all.get(canvas)?.leave(); }
 
   private constructor(readonly gl: WebGL2RenderingContext, shadows: number) {
     this.kinds = {
@@ -447,6 +458,8 @@ export class Garden {
     gl.linkProgram(it);
     return { it, at: null };
   }
+  /** It has drawn before, and can at once. */
+  get used(): boolean { return Object.values(this.kinds).every((program) => program.at !== null); }
   /** Whether everything is there to draw with; asked again until it is. Throws where the browser could not make it. */
   ready(): boolean {
     const { gl } = this, beside = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null, all = Object.values(this.kinds);

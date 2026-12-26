@@ -114,6 +114,7 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
   const made = craft(canvas, 62, { begin: () => { ready = true; grow(); }, step, place, failed, still });
   if (!made) return null;
   const it = made;
+  it.soon();
 
   /** What of the large flower is under this point. */
   const under = (e: PointerEvent): number | null => {
@@ -170,7 +171,7 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
   }, { passive: true, signal: events.signal });
 
   return {
-    plant(plants, next) { waiting = { plants, at: next }; grow(); },
+    plant(plants, next) { waiting = { plants, at: next }; grow(); it.draw(); },
     choose(next) {
       if (waiting) return void (waiting.at = next);
       at = next;
