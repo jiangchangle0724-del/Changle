@@ -140,6 +140,13 @@ try {
   browser.newContext = async (options) => {
     const made = await openContext(options);
     await made.route("**/rates/*", (route) => route.fulfill({ json: {} }));
+    // (the browser's own frames, under the test's clock too: that would ask for one every 16 ms whether or not the last
+    // has been shown, and the flowers, drawn here without a graphics card, would leave nothing else its turn)
+    await made.addInitScript(`(() => {
+      const next = requestAnimationFrame.bind(window), cancel = cancelAnimationFrame.bind(window);
+      const own = { requestAnimationFrame: (run) => next(() => run(performance.now())), cancelAnimationFrame: cancel };
+      for (const name of Object.keys(own)) Object.defineProperty(window, name, { configurable: true, get: () => own[name], set() {} });
+    })()`);
     return made;
   };
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });

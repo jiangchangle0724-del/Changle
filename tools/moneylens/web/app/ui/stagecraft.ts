@@ -74,9 +74,6 @@ export type Craft = {
   stop: (keep?: boolean) => void;
 };
 
-/** The time as the browser has it (ms), whatever clock a test has given the page. */
-const real = (): number => new Event("time").timeStamp;
-
 /**
  * `high`: how high the eye stands over a flower's side, in degrees. `begin`: it can be drawn and is in sight for the
  * first time. `step`: on by `dt` seconds, whether anything still moves; `place`: everything to where it is now. `failed`:
@@ -89,7 +86,7 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   const less = matchMedia("(prefers-reduced-motion: reduce)"), tilt = high * Math.PI / 180, size = { w: 1, h: 1, per: 1 };
   garden.view = { high, far: FAR, wide: WIDE, at: [0, 0, 0] };
   garden.middle = [0, 0, 0];
-  let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0, done = 0, time = 0, fresh = true;
+  let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0, time = 0, fresh = true;
   // (a phone that cannot keep up draws fewer points, and then only what the finger asks for)
   let fine = 1, calm = false, gap = 0, frames = 0, sharp = false;
 
@@ -111,13 +108,10 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     garden.wall = { at: there(w / 2, h / 2, -0.35), across: side, up, light: [-0.42, 0.5 * Math.sin(tilt) - Math.cos(tilt), 0.5 * Math.cos(tilt) + Math.sin(tilt)] };
   };
   const draw = (): void => { if (live && begun) place(time), garden.draw(); };
-  const tick = (): void => {
+  const tick = (now: number): void => {
     frame = 0;
     if (!live) return;
-    const now = real(), slow = gap > 120;
-    // (asked again before the page could do anything else: a test's clock does, for each picture a slow one took the time of)
-    if (!fresh && now - done < 0.2) return wake();
-    const past = fresh ? 16 : now - last;
+    const past = fresh ? 16 : now - last, slow = gap > 120;
     fresh = false;
     last = now;
     if (sharp) (sharp = false), fit();
@@ -132,7 +126,6 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     for (let left = Math.min(300, Math.max(1, past)); left > 0; left -= 34) moving = step(Math.min(34, left) / 1000, time += Math.min(34, left));
     place(time);
     garden.draw();
-    done = real();
     if (moving) return wake();
     fresh = true;
     canvas.removeAttribute("data-moving");

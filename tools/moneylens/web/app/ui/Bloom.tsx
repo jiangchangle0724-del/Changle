@@ -22,9 +22,11 @@ const GAP = 2, HEAD = 4, BAR = 24;
 /** A part thinner than this is drawn with the rest. */
 const THIN = 6;
 
-/** Whether they have grown before the person's eyes since the page was opened: after that they are simply there. */
-let grown = false;
-/** The flowers as they were last drawn, and whose: what has come in since is seen to grow, what was filed to take its colour. */
+/**
+ * The flowers as they were last drawn, and whose. Once they have grown before the person's eyes they are simply there,
+ * and what has come in since is seen to grow, what was filed to take its colour. With a month that was not there
+ * before, they all grow again.
+ */
 let last: { whose: string; plants: Plant[] } | null = null;
 const said = ({ look }: Plant): string => [look.seeds, ...look.petals.map((p) => p.ink)].join();
 
@@ -72,19 +74,19 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
     ink.current = inksOf(root.current!);
     let later: ReturnType<typeof setTimeout> | undefined;
     const off = onStage(host.current!, (it) => {
+      const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), known = !alone && last?.whose === whose ? last.plants : null;
       scene.current = stage(it, {
-        grown: grown && !alone, failed: () => setFlat(true),
+        grown: !!known, failed: () => setFlat(true),
         bed: alone ? null : { foot: 0, head: 48, reach: 72, top: 0, side: 8 },
         tapped: (group) => { gestures?.tick(); pick((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? null : next; }); },
         over: (group) => hover((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? was : next; }),
       });
       if (!scene.current) return setFlat(true), null;
-      if (alone) return scene.current.plant(plants(), 0), alone(scene.current), scene.current;
-      const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), was = grown && last?.whose === whose && last.plants.some((p, i) => said(p) !== said(here[i]!)) ? last.plants : null;
+      if (alone) return scene.current.plant(here, 0), alone(scene.current), scene.current;
+      const was = known?.some((p, i) => said(p) !== said(here[i]!)) ? known : null;
       scene.current.plant(was ?? here, now.current.at);
       if (was) later = setTimeout(() => scene.current?.plant(plants(), now.current.at), 900);
       last = { whose, plants: here };
-      grown = true;
       return scene.current;
     });
     return () => { clearTimeout(later); off(); scene.current = null; alone?.(null); };
