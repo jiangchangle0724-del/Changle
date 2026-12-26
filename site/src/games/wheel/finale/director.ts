@@ -102,9 +102,9 @@ export class Director implements Show {
    */
   private fit(up: number, low: number, size: number) {
     const floor = this.half / this.r - 0.03;
-    const roof = Math.max(0.2, floor - this.words / this.r);
+    const roof = Math.max(0.2, floor - (this.words && this.words + 12) / this.r);
     const s = Math.min(size, ((roof + floor) * OUTER) / (up + low));
-    return { size: s, down: (floor - roof + (s * (up - low)) / OUTER) / 2, least: (s * up) / OUTER - roof };
+    return { size: s, down: (floor - roof + (s * (up - low)) / OUTER) / 2, least: (s * up) / OUTER - roof, most: floor - (s * low) / OUTER };
   }
   /** Straight to the summary (on this screen only). */
   skip() {
@@ -182,7 +182,8 @@ export class Director implements Show {
       // (their face, with the badge and the crown over it; of what they stand on as much as there is room for)
       const fit = this.fit(size * 0.63 + 0.28, size * 0.46 + 0.12, 1.02 / size);
       e.size.to = fit.size;
-      e.down.to = Math.max(0.02, fit.least);
+      // (somebody close to the floor stands a little lower: there is nothing under them to see)
+      e.down.to = Math.max(fit.least, Math.min(fit.most, 0.02 + 0.24 * (1 - Math.min(1, top / 0.5))));
     } else {
       const sum = beat === "sum";
       // (the more there are the higher it looks from: over the heads of those in front to those behind)
