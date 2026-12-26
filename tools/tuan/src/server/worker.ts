@@ -69,6 +69,7 @@
 //   GET  /tuan/api/owner/tasks                open work for the owner, oldest first (?cursor=)
 //   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
 //   GET  /tuan/api/owner/faults               出错的地方: what broke on people's phones and on the server, the last seven days (POST /tuan/api/oops tells of one)
+//   GET  /tuan/api/owner/promos               站长 · 推广: what every shop promotes, in either place, and what came of it; POST { place, offerId, name } takes one down
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
@@ -144,7 +145,7 @@ import { hadOf, partyState, partyUntil, PARTY_PEOPLE, readPart, sharesOf, wholeO
 import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, PRESENTS_PER_PHONE, readTo, type PresentTo } from "../engine/present";
 import { readTip } from "../engine/tax";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
-import { pickedDays, type AdPlace } from "../engine/top";
+import { pickedDays, PLACES, type AdPlace } from "../engine/top";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
@@ -371,7 +372,7 @@ import {
 import { cameAfter, keepNew, onNow, readAreas, readNew, rollOffers, seriesFrom, setWeekly, whyHeld } from "./rolls";
 import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, runsWithMade, saveRun, someGoods } from "./runs";
 import { nearGoods } from "./near";
-import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
+import { countBest, dropPromo, expireTop, homeTop, noteTopSale, promosPage, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
 import { settleAccount } from "./whose";
 
@@ -5661,6 +5662,19 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (who instanceof Response) return who;
     if (!who.owner) return refuse("forbidden");
     return json({ faults: await faultsOf(db, now) } satisfies FaultsPage);
+  }
+  // 推广 (T179): what every shop promotes, and one of them taken down
+  if (n === 2 && a === "owner" && b === "promos" && (get || post)) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    if (post) {
+      const input = await body(req, 600);
+      const place = PLACES.find((one) => one === input?.place);
+      if (!place || typeof input?.offerId !== "string" || !OFFER_RE.test(input.offerId) || typeof input.name !== "string") return refuse("bad");
+      await dropPromo(db, place, input.offerId, input.name, now);
+    }
+    return json(await promosPage(db, now));
   }
   if (n === 2 && a === "owner" && b === "tasks" && get) {
     const who = await signedIn(req, env, ctx, now);

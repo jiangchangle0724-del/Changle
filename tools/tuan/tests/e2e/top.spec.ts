@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { HomePage, Made, ShopPage, TopPage } from "../../src/api.ts";
+import type { HomePage, Made, OfferPage, ShopPage, TopPage } from "../../src/api.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { as, DAY, fits, ORDER_URL, phone, putAway, start, still, word } from "./help.ts";
@@ -221,4 +221,34 @@ test("looking round an example shop, promoting a good can be tried, and nothing 
   await one.getByRole("button", { name: "确定拿下来" }).click();
   await expect(one).toHaveCount(0);
   expect(sent).toEqual([]);
+});
+
+test("the site's owner sees what shops promote, in either place, and takes one down (T179)", async ({ browser, request }) => {
+  const { slug, id } = await pictured(request, ["牛奶吐司", "可颂"]);
+  const { offer, items } = (await (await request.get(`/tuan/api/offers/${id}`)).json()) as OfferPage;
+  expect(offer.id).toBe(id);
+  const [toast, croissant] = items;
+  const [today, tomorrow] = [0, 1].map((n) => new Date(Date.now() - 7 * 3_600_000 + n * DAY).toISOString().slice(0, 10));
+  for (const [at, item, days] of [["home", toast, [tomorrow]], ["near", croissant, [today, tomorrow]]] as const)
+    expect((await request.post(`/tuan/api/my/shops/${slug}/top?at=${at}`, { headers: as(SESSION.leader), data: { offerId: id, itemId: item.id, days } })).ok()).toBe(true);
+  const page = await phone(browser, { session: SESSION.owner, viewport: { width: 320, height: 700 } });
+  await page.goto("/tuan/my/owner");
+  const panel = page.locator('section[aria-labelledby="ads-title"]');
+  await expect(panel).toContainText("现在都免费");
+  // (other tests' may stand here too: all of them)
+  const more = panel.getByRole("button", { name: /^看全部/ });
+  if (await more.count()) await more.click();
+  const mine = (name: string) => panel.locator(".up-one", { hasText: slug.slice(4) }).filter({ hasText: name });
+  await expect(mine("可颂")).toContainText("类似商品下 · 还有 2 天");
+  await expect(mine("牛奶吐司")).toContainText(/首页 · \d+月\d+日起 1 天/);
+  await expect(mine("可颂")).toContainText("看到 0 次 · 点开 0 次 · 卖了 0 单");
+  await fits(page, "站长, what's promoted");
+  await mine("可颂").getByRole("button", { name: "拿下来" }).click();
+  await mine("可颂").getByRole("button", { name: "先留着" }).click();
+  await mine("可颂").getByRole("button", { name: "拿下来" }).click();
+  await mine("可颂").getByRole("button", { name: "确定拿下来" }).click();
+  await expect(mine("可颂")).toHaveCount(0);
+  await expect(mine("牛奶吐司")).toHaveCount(1);
+  const theirs = (await (await request.get(`/tuan/api/my/shops/${slug}/top?at=near`, { headers: as(SESSION.leader) })).json()) as TopPage;
+  expect(theirs.up).toEqual([]);
 });

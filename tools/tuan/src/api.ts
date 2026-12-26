@@ -376,6 +376,13 @@ export interface TopPut {
   full: string[];
 }
 
+/** 站长's 推广 (T179): what every shop has at the top of home or under goods like its own, from today on (its days, the soonest first), and what came of it in thirty days. */
+export interface PromosPage {
+  today: string;
+  goods: { place: AdPlace; shop: { slug: string; name: string }; offerId: string; itemId: string; name: string; photo: string | null; days: string[]; seen: number; opened: number; sold: number }[];
+  now: number;
+}
+
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
 export interface HomePage {
   /** what stands at the front of 为你推荐 (热门 15), where the whole of home is asked for */

@@ -423,6 +423,16 @@ html[lang^="en"] .wf-title h2 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .wf-line > * {
+    animation: wf-word var(--dur-emphasis) var(--ease-pop) both;
+  }
+  /* a title comes down letter by letter, then whose it is */
+  .wf-title h2 > span {
+    animation: wf-letter calc(1.15 * var(--dur-emphasis)) var(--ease-pop) calc(var(--i) * 70ms) both;
+  }
+  .wf-title p {
+    animation: wf-word var(--dur-emphasis) var(--ease-pop) 340ms both;
+  }
   .wf-sum {
     animation: wf-up calc(1.5 * var(--dur-emphasis)) var(--ease-out) both;
   }
@@ -438,6 +448,18 @@ html[lang^="en"] .wf-title h2 {
   .wf-award,
   .wf-rank > li {
     transition: box-shadow var(--dur-enter) var(--ease-out);
+  }
+}
+@keyframes wf-word {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+  }
+}
+@keyframes wf-letter {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotate(var(--lean)) scale(2.6);
   }
 }
 @keyframes wf-up {
