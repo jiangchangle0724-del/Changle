@@ -1729,7 +1729,7 @@ def has(im, rgb, box, near=26):
 
 
 GO, STOP = (0x4B, 0xE3, 0x8F), (0xFF, 0x4D, 0x6D)
-STAMPED = (520, 800, 1080, 1020)
+STAMPED = (520, 800, 960, 890)  # (inside the red, white and blue edge of a card from elsewhere)
 
 
 def round_with_picture(pg, kind, lang="zh"):
