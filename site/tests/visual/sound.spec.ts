@@ -89,6 +89,8 @@ test.describe("an iPhone, a game just opened", () => {
       };
     });
     await page.goto("/g/name-that-tune");
+    // (the card is on the screen, in both languages, before the app is)
+    await expect(page.locator("#shell")).toHaveCount(0);
     await page.locator(".way.is-one").tap();
     await page.locator(".start-go").tap();
     await expect(page.locator(".game-body")).toBeVisible();

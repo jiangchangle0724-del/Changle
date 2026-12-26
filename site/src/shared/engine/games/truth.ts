@@ -1,5 +1,6 @@
 import { heatFor, LIMITS, limitsOf, promptText, type Heat, type Limit } from "../../../data/truthDare";
 import { cardAt, dealsNow, deckSizes, grown, placesOf, woven, type CardKind as Kind } from "../../../data/truthFestive";
+import { fromOf } from "../../../data/truthWorld";
 import { TRUTH_FLIP_MS, type TruthTally, type TruthView } from "../../protocol";
 import { seasonOf } from "../../season";
 import { headStart } from "../../truthFair";
@@ -32,7 +33,7 @@ type S = {
   /** cards still to come, by kind and heat ("truth1", "dare2", "secret1"…), dealt from the end */
   decks: Record<string, number[]>;
   /** how many cards there were when they were shuffled (a table that is going when more go up gets those too) */
-  sizes?: Record<Kind, number>;
+  sizes?: ReturnType<typeof deckSizes>;
   /** how often the bottle has picked each player this game (the spinning phone evens it out) */
   picked: Record<string, number>;
   /** what whoever sat down (or came back) in the middle of it starts level with */
@@ -50,14 +51,16 @@ type S = {
   limits: Record<string, Limit[]>;
   /** this game so far, for the recap: truths answered, dares done, whispers, passes, named */
   tally: Record<string, TruthTally>;
+  /** the countries its cards have come from so far, by flag */
+  been: string[];
   /** before decks by kind (a room started earlier): the current heat's truths and dares */
   tDeck?: number[];
   dDeck?: number[];
 };
 
-/** Mild deals only the mild cards, spicy only the spicy ones; on a feast its own are among them. */
+/** Mild deals only the mild cards, spicy only the spicy ones; a feast's and the world's are spread among them. */
 function deckFor(kind: Kind, heat: number, api: Api) {
-  return woven(api.shuffle(placesOf(kind, heat as Heat, seasonOf(api.now))), (i) => !!cardAt(kind, i)?.season);
+  return woven(api.shuffle(placesOf(kind, heat as Heat, seasonOf(api.now))), (i) => cardAt(kind, i));
 }
 
 /** Everyone here now, level with the others (truthFair): again whenever somebody comes, goes or comes back. */
@@ -83,6 +86,7 @@ function fill(s: S, api: Api) {
   s.flipAt ??= 0;
   s.limits ??= {};
   s.tally ??= {};
+  s.been ??= [];
   if (!s.decks) {
     s.decks = {};
     if (s.tDeck) s.decks[`truth${s.heat}`] = s.tDeck;
@@ -99,7 +103,12 @@ const count = (s: S, pid: string, key: keyof TruthTally) => {
   t[key] = (t[key] ?? 0) + 1;
 };
 
+/** The card on the table as everybody has read it: a whisper only once the coin has opened it. */
+const readOut = (s: S) => (s.phase === "card" && s.kind && s.prompt !== null && (s.kind !== "secret" || s.coin === "open") ? cardAt(s.kind, s.prompt) : undefined);
+
 function backToSpin(s: S, spinner: string) {
+  const land = readOut(s)?.from?.flag;
+  if (land && !s.been.includes(land)) s.been.push(land);
   s.spinner = spinner;
   s.phase = "spin";
   s.chosen = null;
@@ -176,6 +185,7 @@ export const truth: GameDef<S> = {
       flipAt: 0,
       limits: {},
       tally: {},
+      been: [],
     };
   },
   act(s, pid, g, api) {
@@ -300,6 +310,7 @@ export const truth: GameDef<S> = {
         s.swapped = [];
         s.tally = {};
         backToSpin(s, s.spinner);
+        s.been = [];
         return;
       }
       case "skip": {
@@ -335,7 +346,7 @@ export const truth: GameDef<S> = {
       id: "truth",
       heat: s.heat,
       phase: s.phase,
-      ...(s.phase === "end" ? { endAt: s.endAt } : {}),
+      ...(s.phase === "end" ? { endAt: s.endAt, been: s.been } : {}),
       spinner: s.spinner,
       chosen: s.chosen,
       revealAt: s.revealAt,
@@ -346,6 +357,7 @@ export const truth: GameDef<S> = {
       rand: s.rand,
       own: s.own !== null,
       ...(p?.season && !unheard ? { season: p.season } : {}),
+      ...(p?.from && !unheard ? { from: fromOf(p, api.customPenalty) } : {}),
       slips: {
         truth: s.slips.filter((x) => x.k === "truth").length,
         dare: s.slips.filter((x) => x.k === "dare").length,
