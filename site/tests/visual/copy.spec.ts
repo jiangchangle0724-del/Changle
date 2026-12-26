@@ -25,7 +25,8 @@ async function server(page: Page, copy: Edits = { zh: {}, en: {} }) {
   });
   return saved;
 }
-const line = (page: Page) => page.locator('.tool-when .ui-tile-line');
+// (#root: the page's first picture, which goes once the page is there, says it too)
+const line = (page: Page) => page.locator('#root .tool-when .ui-tile-line');
 
 test.use({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true, locale: 'zh-CN', serviceWorkers: 'block' });
 
@@ -33,12 +34,12 @@ test('an edit of a sentence in pieces shows whole, and comes and goes with the l
   await server(page, { zh: { [LINE]: NEW }, en: {} });
   await page.goto('/tools');
   await expect(line(page)).toHaveText(NEW);
-  await page.locator('.ui-lang').tap();
+  await page.locator('#root .ui-lang').tap();
   await expect(line(page)).toContainText('When is everyone free?');
-  await page.locator('.ui-lang').tap();
+  await page.locator('#root .ui-lang').tap();
   await expect(line(page)).toHaveText(NEW);
   // (the ones next to it say what they said)
-  await expect(page.locator('.tool-split .ui-tile-line')).toHaveText('一起出去玩，谁付的都记一笔，最后用最少几笔转账两清');
+  await expect(page.locator('#root .tool-split .ui-tile-line')).toHaveText('一起出去玩，谁付的都记一笔，最后用最少几笔转账两清');
 });
 
 test('the owner presses long on it: the whole sentence is there to change, and to put back', async ({ page }) => {
@@ -60,6 +61,9 @@ test('the owner presses long on it: the whole sentence is there to change, and t
       await line(page).dispatchEvent('pointerdown', at);
       await expect(field).toBeVisible({ timeout: 1200 });
     }).toPass();
+    // (lifted: the click that would come of it is nobody's, CopyEditor's swallowClick)
+    await line(page).dispatchEvent('pointerup', { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'touch' });
+    await page.waitForTimeout(500);
   };
   await press();
   await expect(field).toHaveValue(LINE);
