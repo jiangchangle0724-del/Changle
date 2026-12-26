@@ -6436,7 +6436,21 @@ async function adjusting() {
   await pe.locator("#split-settle .split-row", { hasText: "阿杰 pays 我" }).first().click();
   await hers.getByRole("button", { name: W.adjust.en, exact: true }).click();
   const who = hers.getByRole("radiogroup", { name: W.adjustWho.en });
-  await keys(pe, "10");
+  // (what comes of it is said over the keys, in a sheet as tall as the phone: they stay where they were, a finger is on its way to the next one)
+  const spot = async (k: string) => {
+    const r = (await hers.locator(".split-key", { hasText: k }).first().boundingBox())!;
+    return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)] as const;
+  };
+  const were = [await spot("1"), await spot("5")];
+  for (const [x, y] of were) {
+    await pe.touchscreen.tap(x, y);
+    await nap(150);
+  }
+  const are = [await spot("1"), await spot("5")];
+  const fig = flat(await hers.locator(".split-figure").innerText());
+  ok(fig === "\u2212$15" && were.every(([x, y], i) => Math.abs(x - are[i][0]) <= 1 && Math.abs(y - are[i][1]) <= 1), `the keys stay under the finger as more is said over them (${fig}; ${were.join(" ")} → ${are.join(" ")})`);
+  await hers.getByRole("button", { name: W.backspace.en }).click();
+  await keys(pe, "0");
   const byYou = await says(pe);
   const picks = (await who.getByRole("radio").allInnerTexts()).map(flat);
   await nap(200);
