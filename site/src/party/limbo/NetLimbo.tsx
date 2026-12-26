@@ -4,6 +4,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
+import { Clauses } from "../../home/wish/Clauses";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
@@ -579,9 +580,11 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
               )}
               {!watching && noSensor && (
                 <p className="lb-note" role="alert">
-                  {sensors === "denied"
-                    ? zh ? "要先允许动作感应才能玩。刷新页面再允许一次，不然这局你当观众。" : "Motion sensing has to be allowed to play. Reload and allow it, or you watch this game."
-                    : zh ? "这部手机测不了角度，这局你当观众。" : "This phone can't measure angles, so you watch this game."}
+                  <Clauses>
+                    {sensors === "denied"
+                      ? zh ? "要先允许动作感应才能玩。刷新页面再允许一次，不然这局你当观众。" : "Motion sensing has to be allowed to play. Reload and allow it, or you watch this game."
+                      : zh ? "这部手机测不了角度，这局你当观众。" : "This phone can't measure angles, so you watch this game."}
+                  </Clauses>
                 </p>
               )}
               {isHost && !(sensorOff && !noSensor) && (missing.length > 0 || ready < 2) && (
@@ -626,7 +629,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           {live && open && mine && !mineDone && sensorOff && (
             <>
               <p className="lb-note" role="alert">
-                {noSensor ? (zh ? "这部手机测不了角度，这一杆算没过。" : "This phone can't measure angles, so this bar counts as missed.") : zh ? "动作感应没开，手机测不到你仰了多少。" : "Motion sensing is off, so the phone can't see your lean."}
+                <Clauses>{noSensor ? (zh ? "这部手机测不了角度，这一杆算没过。" : "This phone can't measure angles, so this bar counts as missed.") : zh ? "动作感应没开，手机测不到你仰了多少。" : "Motion sensing is off, so the phone can't see your lean."}</Clauses>
               </p>
               {!noSensor && turnOn}
             </>

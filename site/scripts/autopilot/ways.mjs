@@ -40,10 +40,11 @@ async function alive(page) {
 }
 /**
  * 大厅 and yes if the game asks, or what is in reach instead: a word on somebody's forehead has the whole screen (暂停,
- * and this turn is over), and so has 顶住了's glass (an arrow) and 接得上's fuse (先停一下). With the phone on somebody's
- * chest 林波舞's bar is away for as long as their try lasts, and the next one's may follow at once, so it is patient.
+ * and this turn is over), and so has 顶住了's glass (an arrow) and 接得上's fuse (先停一下; a vote that lies over it is
+ * answered first). With the phone on somebody's chest 林波舞's bar is away for as long as their try lasts, and the next
+ * one's may follow at once, so it is patient.
  */
-const OUT = [/^(回大厅|大厅|Home|Back to the home page)$/, /^(这轮到这儿|End this turn)$/, /回大厅|离开|不玩了|Leave/, /^(暂停|Pause|先停一下|Stop for now|返回|Back|先不走了|Not this time)$/, /^(关闭|Close)$/];
+const OUT = [/^(回大厅|大厅|Home|Back to the home page)$/, /^(这轮到这儿|End this turn)$/, /回大厅|离开|不玩了|Leave/, /^(暂停|Pause|先停一下|Stop for now|返回|Back|先不走了|Not this time)$/, /^(关闭|Close|算|It counts)$/];
 async function hall(page) {
   for (let i = 0; i < 30 && !(await page.locator(".home").count()); i++) {
     const seen = await pressable(page).catch(() => []);

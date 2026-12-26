@@ -279,7 +279,7 @@ function FreeCard({ v, now, acting }: { v: DramaView; now: () => number; acting:
         <span className="dm-cue-secs tabular">{clockText(secs)}</span>
       </header>
       <p className="dm-cue-say" data-size="lg">
-        {acting ? (zh ? "台词念完了。想吵的接着吵，想认罪的快认。" : "That's the script. Keep arguing, or confess while you can.") : zh ? "台词念完了，看他们怎么收场。想好谁是坏人了吗？" : "The script's done. Watch them talk their way out. Got your suspect?"}
+        <Words text={acting ? (zh ? "台词念完了。想吵的接着吵，想认罪的快认。" : "That's the script. Keep arguing, or confess while you can.") : zh ? "台词念完了，看他们怎么收场。想好谁是坏人了吗？" : "The script's done. Watch them talk their way out. Got your suspect?"} />
       </p>
     </section>
   );
