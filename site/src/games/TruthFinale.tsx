@@ -10,6 +10,7 @@ import type { TruthTally } from "../shared/protocol";
 import { bottlePicture } from "./TruthBottle";
 import type { Face } from "./TruthDumpling";
 import { useFeast } from "./TruthFest";
+import { TruthBeen } from "./TruthFrom";
 import { beatAt, LEAP, nextBeat, paintRing, RING_BOX, scriptOf, TruthFilm, type Beat, type Lying, type Pictures } from "./truthFilm";
 import { drawLabel, GLASS_REACH, GLASS_ROOMS, pictureOf } from "./truthGlass";
 import { board, scoresOf, shown, totals, type AwardKey, type Score } from "./truthScores";
@@ -36,6 +37,7 @@ export function TruthFinale({
   guests,
   picked,
   tally,
+  been = [],
   heat,
   dry,
   lang,
@@ -49,6 +51,8 @@ export function TruthFinale({
   guests: Guest[];
   picked: Record<string, number>;
   tally: Record<string, TruthTally>;
+  /** the countries its cards came from, by flag (data/truthWorld.ts) */
+  been?: string[];
   heat: Heat;
   dry: boolean;
   lang: Lang;
@@ -382,7 +386,7 @@ export function TruthFinale({
   return (
     <>
       {tv ? pool : pool && createPortal(pool, document.body)}
-      {isBoard && <Board people={people} scores={scores} sum={sum} lang={lang} dry={dry} tv={tv} still={reduced()} />}
+      {isBoard && <Board people={people} scores={scores} sum={sum} been={been} lang={lang} dry={dry} tv={tv} still={reduced()} />}
       {isBoard && children}
       {tv ? film : film && createPortal(film, document.body)}
     </>
@@ -443,7 +447,7 @@ function Roll({ to, ms, className }: { to: number; ms: number; className?: strin
 }
 
 /** 结算: everyone, by how often the bottle picked them, with their numbers and their title. */
-function Board({ people, scores, sum, lang, dry, tv, still }: { people: Guest[]; scores: Score[]; sum: ReturnType<typeof totals>; lang: Lang; dry: boolean; tv: boolean; still: boolean }) {
+function Board({ people, scores, sum, been, lang, dry, tv, still }: { people: Guest[]; scores: Score[]; sum: ReturnType<typeof totals>; been: string[]; lang: Lang; dry: boolean; tv: boolean; still: boolean }) {
   const zh = lang === "zh";
   const rows = board(scores);
   const Paid = dry ? GlassWater : Wine;
@@ -467,6 +471,7 @@ function Board({ people, scores, sum, lang, dry, tv, still }: { people: Guest[];
             </li>
           ))}
         </ul>
+        <TruthBeen been={been} lang={lang} most={tv ? 24 : 9} />
       </header>
       <ol className="tf-rows">
         {rows.map((r, i) => {
