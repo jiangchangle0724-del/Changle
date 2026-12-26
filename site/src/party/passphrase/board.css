@@ -324,6 +324,15 @@ button.psp-card:active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.psp-mine {
+  margin-left: 6px;
+  padding: 1px 7px 2px;
+  border-radius: var(--r-pill);
+  background: var(--psp);
+  color: var(--color-bg);
+  font-size: var(--text-xs);
+  font-style: normal;
+}
 .psp-side-name small {
   display: block;
   overflow: hidden;
