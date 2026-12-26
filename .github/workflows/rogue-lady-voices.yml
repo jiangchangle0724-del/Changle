@@ -1,17 +1,17 @@
-name: rogue lady voices
+name: loud voices
 
-# 流氓十三张's 小姐, recorded with MiniMax voices by site/scripts/rogue_lady_voices.ts. Run by hand: Actions →
-# rogue lady voices → Run workflow, or
-# `gh api -X POST repos/…/actions/workflows/rogue-lady-voices.yml/dispatches -f ref=<branch> -f 'inputs[args]=--take zhA'`.
-# It spends Steve's MiniMax balance (about US$0.07 for every line in one language), so ask him first, and it
-# needs the repository secrets MINIMAX_API_KEY and MINIMAX_GROUP_ID. The recordings come back as the run's
-# artifact: `scripts/rogue_lady.py --from` puts them on her tapes.
+# The 弹幕 with a voice (site/src/shared/loud.ts, VOICED), recorded with MiniMax voices by site/scripts/loud_voices.ts.
+# Run by hand: Actions → loud voices → Run workflow, or
+# `gh workflow run loud-voices.yml --ref <branch> -f args='--take zh,en'`.
+# It spends Steve's MiniMax balance (under US$0.2 for every line in both languages): he asked for these lines on
+# 2026-12-25; for others ask him first. It needs the repository secrets MINIMAX_API_KEY and MINIMAX_GROUP_ID. The
+# recordings come back as the run's artifact: `scripts/loud_voice.py` makes the site's files of them.
 
 on:
   workflow_dispatch:
     inputs:
       args:
-        description: --list and --voices are free; --try is two lines in each voice; --take zhA,en1 every line in these; --names, --skip
+        description: --list and --voices are free; --take zh,en every line; --names case,rat only these
         default: --list
 
 permissions:
@@ -40,11 +40,11 @@ jobs:
         # (words, not a command: nothing in ARGS is run)
         run: |
           read -ra args <<< "$ARGS"
-          npx tsx scripts/rogue_lady_voices.ts "${args[@]}"
+          npx tsx scripts/loud_voices.ts "${args[@]}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: rogue-lady-voices
+          name: loud-voices
           path: site/voices-raw
           if-no-files-found: ignore
           retention-days: 30
