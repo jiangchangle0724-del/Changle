@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PlayerPicker } from "../../components/PlayerPicker";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
-import { GameToy } from "../../games/GameToy";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -23,6 +22,7 @@ import { rulesText, seconds, sensorTrouble } from "./say";
 import { Soup } from "./Soup";
 import { splashSound } from "./sound";
 import { useGears } from "./useGears";
+import { Stand, standers, Stands, type Stander } from "../stand/Stand";
 
 type Why = "stop" | "spill";
 type Lost = { who: string | null; why: Why; ms: number };
@@ -154,6 +154,7 @@ function SpillGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   const trouble = sensorTrouble(sensors, zh);
+  const tonight = standers(players);
   const shell = { title: GAME_BY_ID.spill.name, rules: rulesText(lang, custom).map((r) => <p key={r}>{r}</p>), onBack, penalty: penalty.call, onPenaltyDone: penalty.done };
   const startButton = (label: string) => (
     <button type="button" className="btn btn-primary btn-lg" disabled={sensors === "asking"} onClick={start}>
@@ -178,9 +179,12 @@ function SpillGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         }}
         actions={startButton(zh ? "端起来" : "Pick it up")}
       >
-        <GameToy id="spill">{zh ? "围着桌子传这碗汤。音乐一停，在谁手里就是谁" : "Send the soup round the table. When the music stops, it's on you"}</GameToy>
-        <Safety zh={zh} tipsy={false} />
-        {noSensor}
+        <div className="stand-lobby">
+          <p className="stand-line">{zh ? "围着桌子传这碗汤。音乐一停，在谁手里就是谁" : "Send the soup round the table. When the music stops, it's on you"}</p>
+          <Stands hero="/art/v1/spill/phone.webp">{players.length > 1 && <Passing people={tonight} />}</Stands>
+          <Safety zh={zh} tipsy={false} />
+          {noSensor}
+        </div>
       </GameShell>
     );
 
@@ -235,6 +239,9 @@ function SpillGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const least = times[0]?.n ?? 0;
   const best = times.filter((x) => x.n === least).map((x) => x.name);
   const most = times[times.length - 1];
+  /** who gets the golden bowl, and who paid last */
+  const winners = best.length <= 3 ? tonight.filter((p) => best.includes(p.name)) : [];
+  const payer = lost[lost.length - 1]?.who ?? null;
   const listed = (a: string[]) => (zh ? a.join("、") : a.join(", "));
   const lines = [
     most && most.n > 0 && { label: zh ? "最烫手" : "Hot hands", say: zh ? `${most.name} ${most.n} 次` : `${most.name}, ${most.n} times` },
@@ -257,9 +264,19 @@ function SpillGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     >
       <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
       <div className="sp-end">
-        <div className="sp-stage" data-small>
-          <Soup bowl={bowl} look={{ state: over ? "gold" : "empty", gear: null, full: 0 }} label={over ? (zh ? "金碗" : "The golden bowl") : zh ? "空碗" : "An empty bowl"} />
-        </div>
+        {over && winners.length ? (
+          <Stands>
+            <Stand color="var(--gel-amber)" people={winners} wear={() => "bowl-gold"} mood={() => "cheer"} />
+          </Stands>
+        ) : !over && payer ? (
+          <Stands>
+            <Stand people={tonight} wear={(p) => (p === payer ? (lost[lost.length - 1].why === "spill" ? "bowl-over" : "bowl") : undefined)} mood={(p) => (p === payer ? (lost[lost.length - 1].why === "spill" ? "dizzy" : "wow") : "happy")} />
+          </Stands>
+        ) : (
+          <div className="sp-stage" data-small>
+            <Soup bowl={bowl} look={{ state: over ? "gold" : "empty", gear: null, full: 0 }} label={over ? (zh ? "金碗" : "The golden bowl") : zh ? "空碗" : "An empty bowl"} />
+          </div>
+        )}
         <h2>{over ? (best.length && best.length <= 3 ? (zh ? `手最稳：${listed(best)}` : `Steadiest: ${listed(best)}`) : zh ? "汤喝完了" : "That's all the soup") : zh ? `还有 ${rounds - lost.length} 轮` : `${rounds - lost.length} to go`}</h2>
         {!over && <p>{zh ? "谁受罚，谁先端" : "Whoever paid starts with it"}</p>}
         {over && (
@@ -280,4 +297,16 @@ function SpillGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </div>
     </GameShell>
   );
+}
+
+/** Before it: the bowl goes from one to the next, as it will. */
+function Passing({ people }: { people: Stander[] }) {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (reduced()) return;
+    const id = window.setInterval(() => setAt((n) => n + 1), 1100);
+    return () => window.clearInterval(id);
+  }, []);
+  const has = people[at % people.length].id;
+  return <Stand people={people} wear={(p) => (p === has ? "bowl" : undefined)} mood={(p) => (p === has ? "cheer" : "idle")} />;
 }
