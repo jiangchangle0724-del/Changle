@@ -16,7 +16,10 @@ for (const lang of ['zh', 'en'] as const)
   test(`${lang}: whoever a penalty lands on is in the picture, one of them or ten`, async ({ browser, baseURL }) => {
     test.setTimeout(90_000);
     const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, reducedMotion: 'reduce', serviceWorkers: 'block' });
-    await page.route('**/*', route => (new URL(route.request().url()).origin === baseURL ? route.fallback() : route.fulfill({ json: {} })));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === baseURL && !url.pathname.includes('/api/') ? route.fallback() : route.fulfill({ json: {} });
+    });
     await page.clock.install({ time: NOW });
     await page.addInitScript(l => localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: l, sound: false, music: false, players: [], customPenalty: '' })), lang);
     const table = new RoomEngine(freshRoom('STMP', NOW), { now: () => NOW, rand: () => 0.4 });
