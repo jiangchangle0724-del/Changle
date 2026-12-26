@@ -18969,6 +18969,10 @@ div:has(> .gift-stage) + .gift-hint {
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
     gap: var(--space-8) var(--space-4);
   }
+  /* (类似商品: six, in even rows) */
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .page-room .stores:not(.stores-row) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -19363,6 +19367,9 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-room .goods-row:has(> :nth-child(5)) {
     grid-auto-columns: calc((100% - var(--space-4) * 4) / 5);
+  }
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   /* (three or fewer: the words beside the picture) */
   .page-room .goods-row:not(:has(> :nth-child(4))) {

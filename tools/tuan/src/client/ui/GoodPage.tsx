@@ -6,7 +6,7 @@ import { track } from "../track";
 // cart, the weight picker and checkout are its group buy's (Offer.tsx OfferView), so whatever is
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
@@ -359,10 +359,35 @@ export function GoodPage(props: GoodPageProps) {
         </section>
       )}
 
-      {!talkDue && <p class="foot">{t("footMoney")}</p>}
+      {!talkDue && <NearSoon key={item.name} offerId={page.offer.id} itemId={item.id} />}
 
       {props.children}
     </div>
+    </>
+  );
+}
+
+/** 类似商品 · 为你推荐 (T170, Near.tsx), and the foot of the page: fetched as somebody gets near its end. (A good's options share one: what's here doesn't change as one is picked.) */
+function NearSoon({ offerId, itemId }: { offerId: string; itemId: string }) {
+  const foot = useRef<HTMLParagraphElement>(null);
+  const [part, setPart] = useState<typeof import("./Near") | null>(null);
+  useEffect(() => {
+    const get = () => void import("./Near").then(setPart, () => undefined);
+    if (!foot.current || typeof IntersectionObserver === "undefined") return get();
+    const watch = new IntersectionObserver(([{ isIntersecting }]) => {
+      if (!isIntersecting) return;
+      watch.disconnect();
+      get();
+    }, { rootMargin: "100% 0px" });
+    watch.observe(foot.current);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <>
+      {part && <part.Near offerId={offerId} itemId={itemId} />}
+      <p class="foot" ref={foot}>
+        {t("footMoney")}
+      </p>
     </>
   );
 }

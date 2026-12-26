@@ -1331,6 +1331,7 @@ export async function forgetAccount(db: D1Database, account: string): Promise<nu
   const [orders] = await db.batch([
     db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account),
+    db.prepare("UPDATE near_promos SET account = '' WHERE account = ?1").bind(account),
     db.prepare("UPDATE presents SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE runs SET account = '', who = '', ended_at = COALESCE(ended_at, ?2) WHERE account = ?1").bind(account, Date.now()),
   ]);
@@ -1842,7 +1843,7 @@ export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: n
   return { goods: results.map((row) => foundGood(row, now)), total: num(results[0]?.total), whose: new Map(results.map((row) => [text(row.offer_id), text(row.shop_id)])) };
 }
 /** What can be had this moment: `f` a list taking orders, `s` its shop, `i` a good some of which is left (`?1`: now). */
-const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
+export const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
 /** …the kinds of shop that have some, for home's row of them. */
 export async function kindsSelling(db: D1Database, turns: readonly Turn[], now: number, available?: Availability): Promise<ShopKind[]> {
   if (!turns.length) return [];

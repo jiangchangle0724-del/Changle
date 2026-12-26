@@ -18,6 +18,7 @@ import type { XhsInput } from "../engine/xhs";
 import type { SeatWanted } from "../engine/seats";
 import type { StockChange } from "../engine/stock";
 import type { CostChange } from "../engine/cost";
+import type { AdPlace } from "../engine/top";
 import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
 import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
@@ -716,13 +717,18 @@ export const getShopGoods = buyerRead((slug: string, params: Record<string, stri
 export const getShop = buyerRead((slug: string, given?: string): Promise<ShopPage> => ask(`/shops/${slug}${given ? `?${given}` : ""}`));
 
 export const getHome = buyerRead((filters = ""): Promise<HomePage> => ask(filters ? `/home?${filters}` : "/home"));
-/** The goods opened from there, by group buy and name, and when: an order within a day of it came of it. */
-const TOP_MS = 86_400_000;
-export const topOpened = (): Record<string, number> => Object.fromEntries(Object.entries(readJson<Record<string, number>>("tuan.top.opened", {})).filter(([, at]) => typeof at === "number" && Date.now() - at < TOP_MS));
-/** Of these goods in an order, the ones that came of it. */
-export const fromTop = (offerId: string, goods: readonly { id: string; name: string }[]): string[] => {
-  const opened = topOpened();
-  return goods.filter((good) => opened[`${offerId} ${good.name}`]).map((good) => good.id);
+/** The goods opened from where merchants put them forward (ui/seen.ts), by group buy and name, and when: an order within a day of it came of it. */
+const OPENED_MS = 86_400_000;
+export const openedKey = (place: AdPlace): string => (place === "home" ? "tuan.top.opened" : "tuan.near.opened");
+export const openedFrom = (place: AdPlace): Record<string, number> => Object.fromEntries(Object.entries(readJson<Record<string, number>>(openedKey(place), {})).filter(([, at]) => typeof at === "number" && Date.now() - at < OPENED_MS));
+/** Of these goods in an order, the ones that came of it, as an order says them. */
+export const cameBy = (offerId: string, goods: readonly { id: string; name: string }[]): Pick<OrderInput, "top" | "near"> => {
+  const of = (place: AdPlace) => {
+    const opened = openedFrom(place);
+    const ids = goods.filter((good) => opened[`${offerId} ${good.name}`]).map((good) => good.id);
+    return ids.length ? ids : undefined;
+  };
+  return { top: of("home"), near: of("near") };
 };
 /** Keep only a digest and the key while the answer is uncertain, across checkout remounts: the same thing sent again is sent under the same key. */
 export async function sentOnce<T>(name: string, contents: object, fresh: string, send: (body: object) => Promise<T>): Promise<T> {
@@ -1000,10 +1006,11 @@ export async function sendMedium(id: string, medium: Blob): Promise<void> {
 }
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
 export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
-/** 推上热门 (src/server/top.ts): what a shop has at the top of home and may put there; putting a good there for some days; taking it down. */
-export const getMyTop = (slug: string): Promise<TopPage> => merchant<TopPage>(`/my/shops/${slug}/top`);
-export const putMyTop = (slug: string, offerId: string, itemId: string, days: readonly string[]): Promise<TopPut> => ask(`/my/shops/${slug}/top`, { method: "POST", body: { offerId, itemId, days }, signedIn: true });
-export const takeMyTop = (slug: string, offerId: string, name: string, days: readonly string[]): Promise<TopPage> => ask(`/my/shops/${slug}/top/off`, { method: "POST", body: { offerId, name, days }, signedIn: true });
+/** 推广 (src/server/top.ts): what a shop has at the top of home, or under goods like its own, and may put there; putting a good there for some days; taking it down. */
+export const topPath = (slug: string, place: AdPlace, off = ""): string => `/my/shops/${slug}/top${off}${place === "near" ? "?at=near" : ""}`;
+export const getMyTop = (slug: string, place: AdPlace): Promise<TopPage> => merchant<TopPage>(topPath(slug, place));
+export const putMyTop = (slug: string, place: AdPlace, offerId: string, itemId: string, days: readonly string[]): Promise<TopPut> => ask(topPath(slug, place), { method: "POST", body: { offerId, itemId, days }, signedIn: true });
+export const takeMyTop = (slug: string, place: AdPlace, offerId: string, name: string, days: readonly string[]): Promise<TopPage> => ask(topPath(slug, place, "/off"), { method: "POST", body: { offerId, name, days }, signedIn: true });
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
 /** 商家后台 · 订单 (T81): a shop's orders of the last 30 days, from all its group buys. */
 export const deskPath = (slug: string): string => `/my/shops/${slug}/orders`;

@@ -30,7 +30,7 @@ import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/s
 import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, cameBy } from "../api";
 import { amountOf, getLang, leftText, said, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
@@ -1715,8 +1715,6 @@ function Checkout({
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
-    // (热门 15: and what in it was opened from the top of home)
-    const byTop = was ? [] : fromTop(page.offer.id, lines.map(({ item }) => item));
     const order: OrderInput = {
       key: newKey(), quote, name, phone: was ? "" : phone, wechat, note,
       how: how === "pickup" ? "pickup" : "delivery",
@@ -1728,7 +1726,7 @@ function Checkout({
       ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
       ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}),
       ...(from ? { from } : {}),
-      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined, ...(byTop.length ? { top: byTop } : {}) }),
+      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined, ...cameBy(page.offer.id, lines.map(({ item }) => item)) }),
       ...(gifted ? { to: { name: gifted.name, words: gifted.words, phone: gifted.phone } } : {}),
       ...(together?.order ? { party: together.order } : {}),
     };
@@ -1755,7 +1753,7 @@ function Checkout({
     setBusy(true);
     setProblems({});
     saveMe({ ...me, name: name.trim(), phone, wechat: wechat.trim() });
-    const byTop = fromTop(page.offer.id, lines.map(({ item }) => item));
+    const by = cameBy(page.offer.id, lines.map(({ item }) => item));
     try {
       const { wrapPresent } = await giftSoon();
       const wrapped = await wrapPresent(page.offer.id, {
@@ -1765,7 +1763,7 @@ function Checkout({
         ...(tip ? { tip } : {}),
         ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
         ...(code?.code === GIFT_CODE && giftCard ? { gift: giftCard.id, proof: giftCard.proof } : {}),
-        source: sourceOf(page.offer.id) ?? undefined, ...(byTop.length ? { top: byTop } : {}),
+        source: sourceOf(page.offer.id) ?? undefined, ...by,
         to: { name: gifted.name, words: gifted.words, wrap: gifted.wrap }, door: gifted.door || !page.points.length,
       });
       if (code && claimedCoupons(page.offer.id).includes(code.code)) claimCoupon(page.offer.id, code.code, false);

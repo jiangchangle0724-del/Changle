@@ -1,9 +1,10 @@
 // 热门 15 (src/engine/top.ts), kept: the best sellers counted every hour, the places merchants take a day at a time, and
 // what came of them. Home asks for what stands at the front of 为你推荐 (`homeTop`), a merchant's page for its own side of
-// it (`topPage`).
+// it (`topPage`). What merchants put under others' goods like theirs (类似商品, src/server/near.ts) is kept the same way, in
+// tables of its own (`KEPT`).
 import type { HomeTop, ShopGood, TopGood, TopPage } from "../api";
 import { isAway } from "../engine/away";
-import { AHEAD, BEST, BEST_DAYS, BEST_LEAST, EACH_SHOP, KEPT_SPOTS, MEMBER_DAYS, SPOTS, spotOn, topDays, type Spot, type Taken } from "../engine/top";
+import { AHEAD, BEST, BEST_DAYS, BEST_LEAST, EACH_DAY, KEPT_SPOTS, MEMBER_DAYS, PLACES, SPOTS, spotOn, topDays, type AdPlace, type Spot, type Taken } from "../engine/top";
 import { dayAfter, vancouverDay } from "../engine/time";
 import type { Shop, ShopKind } from "../engine/types";
 import { goodsOf, HAD } from "./store";
@@ -19,6 +20,11 @@ const COUNTED = 12;
 const BACK_DAYS = 30;
 /** What was there and what came of it is kept this long, and then gone. */
 const KEPT_DAYS = 60;
+/** Where each place's are kept, and what's counted of them (src/engine/events.ts). */
+const KEPT: Record<AdPlace, { up: string; sales: string; seen: string; opened: string }> = {
+  home: { up: "promos", sales: "promo_sales", seen: "topsee", opened: "topopen" },
+  near: { up: "near_promos", sales: "near_sales", seen: "nearsee", opened: "nearopen" },
+};
 /** Taking orders at `?1`, at a real shop that's shown on home: nothing else stands at its top. */
 const STANDS = "f.status = 'open' AND f.closes_at > ?1 AND (f.opens_at IS NULL OR f.opens_at <= ?1) AND s.status = 'live' AND s.listed = 1 AND s.demo = 0";
 
@@ -97,7 +103,8 @@ export async function homeTop(db: D1Database, now: number): Promise<HomeTop> {
 const memberLeft = (who: Who, used: ReadonlyMap<string, number>, day: string): number => (who.member ? MEMBER_DAYS - (used.get(day.slice(0, 7)) ?? 0) : 0);
 
 /** A merchant's side of it: what it may put there and when, and what came of what it did. */
-export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, who: Who, now: number): Promise<TopPage> {
+export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, who: Who, place: AdPlace, now: number): Promise<TopPage> {
+  const { up: promos, sales, seen, opened } = KEPT[place];
   const today = vancouverDay(now);
   const days = topDays(today);
   const since = dayAfter(today, -BACK_DAYS);
@@ -105,12 +112,12 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
   const why: TopPage["why"] = shop.demo ? "demo" : shop.status !== "live" ? "closed" : !shop.listed ? "unlisted" : null;
   const [offers, taken, mine, used, looked, sold] = await db.batch<Row>([
     db.prepare(`SELECT f.id, f.title, f.kind, f.slots, f.closes_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.shop_id = ?2 AND ${STANDS} ORDER BY f.kind = 'store' DESC, f.closes_at LIMIT 10`).bind(now, shop.id),
-    db.prepare("SELECT day, kind, COUNT(*) AS n FROM promos WHERE day >= ?1 GROUP BY day, kind").bind(today),
-    db.prepare("SELECT p.day, p.kind, p.offer_id, p.name, (SELECT i.id FROM items i WHERE i.offer_id = p.offer_id AND i.name = p.name ORDER BY i.photo IS NULL, i.pos LIMIT 1) AS item FROM promos p WHERE p.shop_id = ?1 AND p.day >= ?2 ORDER BY p.day").bind(shop.id, since),
+    db.prepare(`SELECT day, kind, COUNT(*) AS n FROM ${promos} WHERE day >= ?1 GROUP BY day, kind`).bind(today),
+    db.prepare(`SELECT p.day, p.kind, p.offer_id, p.name, (SELECT i.id FROM items i WHERE i.offer_id = p.offer_id AND i.name = p.name ORDER BY i.photo IS NULL, i.pos LIMIT 1) AS item FROM ${promos} p WHERE p.shop_id = ?1 AND p.day >= ?2 ORDER BY p.day`).bind(shop.id, since),
     db.prepare("SELECT substr(day, 1, 7) AS month, COUNT(*) AS n FROM promos WHERE account = ?1 AND kind = 'member' AND day >= ?2 GROUP BY month").bind(who.id, `${today.slice(0, 7)}-01`),
     // (by the phones that saw it and opened it, each once a visit)
-    db.prepare("SELECT i.offer_id, i.name, e.kind, COUNT(DISTINCT e.session) AS n FROM events e JOIN items i ON i.id = e.item WHERE e.shop = ?1 AND e.at >= ?2 AND e.kind IN ('topsee', 'topopen') GROUP BY i.offer_id, i.name, e.kind").bind(shop.slug, from),
-    db.prepare("SELECT p.offer_id, p.name, COUNT(*) AS n FROM promo_sales p JOIN orders o ON o.code = p.order_code JOIN offers f ON f.id = p.offer_id WHERE f.shop_id = ?1 AND p.at >= ?2 AND o.status != 'cancelled' GROUP BY p.offer_id, p.name").bind(shop.id, from),
+    db.prepare("SELECT i.offer_id, i.name, e.kind, COUNT(DISTINCT e.session) AS n FROM events e JOIN items i ON i.id = e.item WHERE e.shop = ?1 AND e.at >= ?2 AND e.kind IN (?3, ?4) GROUP BY i.offer_id, i.name, e.kind").bind(shop.slug, from, seen, opened),
+    db.prepare(`SELECT p.offer_id, p.name, COUNT(*) AS n FROM ${sales} p JOIN orders o ON o.code = p.order_code JOIN offers f ON f.id = p.offer_id WHERE f.shop_id = ?1 AND p.at >= ?2 AND o.status != 'cancelled' GROUP BY p.offer_id, p.name`).bind(shop.id, from),
   ]);
   const ids = offers.results.map((row) => text(row.id));
   const goods = why ? [] : await goodsOf(db, ids, 1000, now);
@@ -127,17 +134,20 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
     const offerId = text(row.offer_id);
     const name = text(row.name);
     const key = `${offerId}\n${name}`;
-    const one = up.get(key) ?? { offerId, itemId: text(row.item), name, photo: photos.get(key) ?? null, days: [], seen: count(looked.results, offerId, name, "topsee"), opened: count(looked.results, offerId, name, "topopen"), sold: count(sold.results, offerId, name) };
+    const one = up.get(key) ?? { offerId, itemId: text(row.item), name, photo: photos.get(key) ?? null, days: [], seen: count(looked.results, offerId, name, seen), opened: count(looked.results, offerId, name, opened), sold: count(sold.results, offerId, name) };
     one.days.push({ day: text(row.day), kind: text(row.kind) as Spot });
     up.set(key, one);
   }
+  // (under others' goods there's a place for everybody)
+  const spotFor = (day: string): Spot | null => (place === "near" ? "free" : spotOn(takenOn(day), day === today, memberLeft(who, usedIn, day)));
   return {
     name: shop.name,
+    place,
     why,
     today,
     days: days.map((day) => {
       const its = mine.results.filter((row) => row.day === day).length;
-      return { day, spot: its >= EACH_SHOP ? null : spotOn(takenOn(day), day === today, memberLeft(who, usedIn, day)), left: SPOTS - takenOn(day).free - takenOn(day).member, mine: its, ...(isAway(shop.away, now, day) ? { away: true as const } : {}) };
+      return { day, spot: its >= EACH_DAY[place] ? null : spotFor(day), left: SPOTS - takenOn(day).free - takenOn(day).member, mine: its, ...(isAway(shop.away, now, day) ? { away: true as const } : {}) };
     }),
     // (one a good, with a picture: what's put at the top of home has to be worth looking at)
     goods: [...new Map(goods.filter((good) => good.photo && good.left).map((good) => [`${good.offerId}\n${good.name}`, good])).values()].map(({ detail: _, ...good }) => ({ ...good, title: titles.get(good.offerId) ?? "", ...(rests.has(good.offerId) ? { rests: true as const } : {}) })),
@@ -148,31 +158,35 @@ export async function topPage(db: D1Database, shop: Shop & { listed: boolean }, 
   };
 }
 
-/** A good put at the top of home on these days, each while there's a place for it. The days it got, and those it didn't. */
-export async function putUp(db: D1Database, shop: Shop, who: Who, offerId: string, name: string, days: readonly string[], now: number): Promise<{ got: string[]; full: string[] }> {
+/** A good put forward there on these days, each while there's a place for it. The days it got, and those it didn't. */
+export async function putUp(db: D1Database, shop: Shop, who: Who, place: AdPlace, offerId: string, name: string, days: readonly string[], now: number): Promise<{ got: string[]; full: string[] }> {
   const today = vancouverDay(now);
   const got: string[] = [];
   const full: string[] = [];
+  const { up: promos } = KEPT[place];
+  const rules =
+    place === "near"
+      ? "?8 = ?8"
+      : `(SELECT COUNT(*) FROM promos WHERE day = ?1) < ${SPOTS} AND CASE ?5
+           WHEN 'free' THEN ?8 = 1 OR (SELECT COUNT(*) FROM promos WHERE day = ?1 AND kind = 'free') < ${SPOTS - KEPT_SPOTS}
+           ELSE (SELECT COUNT(*) FROM promos WHERE day = ?1 AND kind = 'member') < ${KEPT_SPOTS}
+             AND (SELECT COUNT(*) FROM promos WHERE account = ?6 AND kind = 'member' AND substr(day, 1, 7) = substr(?1, 1, 7)) < ${MEMBER_DAYS}
+         END`;
   for (const day of days) {
     // (the places are counted in the same statement that takes one: two merchants at once can't both have the last)
     const take = (kind: Spot) =>
       db
         .prepare(
-          `INSERT INTO promos (day, shop_id, offer_id, name, kind, account, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-           WHERE (SELECT COUNT(*) FROM promos WHERE day = ?1) < ${SPOTS} AND (SELECT COUNT(*) FROM promos WHERE day = ?1 AND shop_id = ?2) < ${EACH_SHOP}
-             AND CASE ?5
-               WHEN 'free' THEN ?8 = 1 OR (SELECT COUNT(*) FROM promos WHERE day = ?1 AND kind = 'free') < ${SPOTS - KEPT_SPOTS}
-               ELSE (SELECT COUNT(*) FROM promos WHERE day = ?1 AND kind = 'member') < ${KEPT_SPOTS}
-                 AND (SELECT COUNT(*) FROM promos WHERE account = ?6 AND kind = 'member' AND substr(day, 1, 7) = substr(?1, 1, 7)) < ${MEMBER_DAYS}
-             END
+          `INSERT INTO ${promos} (day, shop_id, offer_id, name, kind, account, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+           WHERE (SELECT COUNT(*) FROM ${promos} WHERE day = ?1 AND shop_id = ?2) < ${EACH_DAY[place]} AND ${rules}
            ON CONFLICT(day, offer_id, name) DO NOTHING`,
         )
         .bind(day, shop.id, offerId, name, kind, who.id, now, day === today ? 1 : 0)
         .run();
     let done = (await take("free")).meta.changes > 0;
-    if (!done && who.member && day !== today) done = (await take("member")).meta.changes > 0;
+    if (!done && place === "home" && who.member && day !== today) done = (await take("member")).meta.changes > 0;
     // (there already: that's what was asked for)
-    if (!done) done = !!(await db.prepare("SELECT 1 FROM promos WHERE day = ?1 AND offer_id = ?2 AND name = ?3").bind(day, offerId, name).first());
+    if (!done) done = !!(await db.prepare(`SELECT 1 FROM ${promos} WHERE day = ?1 AND offer_id = ?2 AND name = ?3`).bind(day, offerId, name).first());
     (done ? got : full).push(day);
   }
   return { got, full };
@@ -180,23 +194,29 @@ export async function putUp(db: D1Database, shop: Shop, who: Who, offerId: strin
 
 /** Once a day: what's too old for any page goes. */
 export async function expireTop(db: D1Database, now: number): Promise<void> {
-  await db.batch([db.prepare("DELETE FROM promos WHERE day < ?1").bind(dayAfter(vancouverDay(now), -KEPT_DAYS)), db.prepare("DELETE FROM promo_sales WHERE at < ?1").bind(now - KEPT_DAYS * DAY)]);
+  await db.batch(
+    PLACES.flatMap((place) => [
+      db.prepare(`DELETE FROM ${KEPT[place].up} WHERE day < ?1`).bind(dayAfter(vancouverDay(now), -KEPT_DAYS)),
+      db.prepare(`DELETE FROM ${KEPT[place].sales} WHERE at < ?1`).bind(now - KEPT_DAYS * DAY),
+    ]),
+  );
 }
 
 /** Taken down, from today on (what has been stays, for the numbers). */
-export async function takeDown(db: D1Database, shop: Shop, offerId: string, name: string, days: readonly string[], now: number): Promise<void> {
-  await db.prepare("DELETE FROM promos WHERE shop_id = ?1 AND offer_id = ?2 AND name = ?3 AND day >= ?4 AND day IN (SELECT value FROM json_each(?5))").bind(shop.id, offerId, name, vancouverDay(now), JSON.stringify(days.slice(0, AHEAD))).run();
+export async function takeDown(db: D1Database, shop: Shop, place: AdPlace, offerId: string, name: string, days: readonly string[], now: number): Promise<void> {
+  await db.prepare(`DELETE FROM ${KEPT[place].up} WHERE shop_id = ?1 AND offer_id = ?2 AND name = ?3 AND day >= ?4 AND day IN (SELECT value FROM json_each(?5))`).bind(shop.id, offerId, name, vancouverDay(now), JSON.stringify(days.slice(0, AHEAD))).run();
 }
 
-/** An order with goods its buyer opened from the top of home lately: noted for the merchant's numbers, for the goods that are promoted these days. */
-export async function noteTopSale(db: D1Database, code: string, itemIds: readonly string[], now: number): Promise<void> {
+/** An order with goods its buyer opened from there lately: noted for the merchant's numbers, for the goods that are promoted there these days. */
+export async function noteTopSale(db: D1Database, place: AdPlace, code: string, itemIds: readonly string[], now: number): Promise<void> {
   if (!itemIds.length) return;
+  const { up: promos, sales } = KEPT[place];
   await db
     .prepare(
-      `INSERT INTO promo_sales (order_code, offer_id, name, at) SELECT DISTINCT o.code, i.offer_id, i.name, ?3
+      `INSERT INTO ${sales} (order_code, offer_id, name, at) SELECT DISTINCT o.code, i.offer_id, i.name, ?3
        FROM orders o JOIN order_items l ON l.order_code = o.code JOIN items i ON i.id = l.item_id
        WHERE o.code = ?1 AND o.own = 0 AND o.sample = 0 AND i.id IN (SELECT value FROM json_each(?2))
-         AND EXISTS (SELECT 1 FROM promos p WHERE p.offer_id = i.offer_id AND p.name = i.name AND p.day IN (?4, ?5))
+         AND EXISTS (SELECT 1 FROM ${promos} p WHERE p.offer_id = i.offer_id AND p.name = i.name AND p.day IN (?4, ?5))
        ON CONFLICT DO NOTHING`,
     )
     .bind(code, JSON.stringify(itemIds.slice(0, 60)), now, vancouverDay(now), vancouverDay(now - DAY))
