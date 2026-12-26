@@ -16,8 +16,9 @@ export function metBefore(): string[] {
   }
 }
 
-/** This order has been read out. */
+/** This order has been read out (one left to the reels is another one every time: nothing to remember). */
 export function meet(id: string) {
+  if (id.startsWith("f-")) return;
   const before = metBefore();
   if (before.at(-1) === id) return;
   try {

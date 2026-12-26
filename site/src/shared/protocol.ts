@@ -570,7 +570,10 @@ export const DRAW_ROUND_MS = 60_000;
 /** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
 export type KingFrom = { flag: string; place: T; name: T };
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom };
+/** `fate`: it's left to the reels (data/kingFate.ts), and its words only tease */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean };
+/** 天意: what's said until the ones called are found, the reels, and where each of them stops (`cmd.raw` has it all written out). */
+export type KingFate = { tease: T; reels: readonly (readonly T[])[]; at: number[] };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -580,7 +583,7 @@ export type KingView = {
   pulledIds: string[];
   king: string | null;
   /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from; `id`: which order it is, for the phones to remember they've heard it */
-  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom } | null;
+  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
