@@ -340,8 +340,8 @@ function finish(name, made) {
   return made.sounds.length ? withSound(made.video, wav, `${OUT}/${name}.mp4`) : (fs.copyFileSync(made.video, `${OUT}/${name}.mp4`), `${OUT}/${name}.mp4`);
 }
 
-/** What a film shows on the 开店 page until it's played: this many seconds in, where the most is on the screen. */
-const STILLS = { open: 16.6, first: 12.6, match: 8.6 };
+/** What a film shows on the 开店 page until it's played: this many seconds in (the first one's end, its nine pictures, are what the page shows right under it). */
+const STILLS = { open: 6.9, first: 12.6, match: 8.6 };
 /** `npm run demo -- small`: the films just made as the page plays them (720x1280, about a megabyte), each with its picture. */
 function small() {
   const page = new URL("../src/client/media/", import.meta.url).pathname;

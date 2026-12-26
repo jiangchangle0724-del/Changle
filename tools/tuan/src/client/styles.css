@@ -19430,6 +19430,13 @@ div:has(> .gift-stage) + .gift-hint {
   .page-room.sell:not(.hall) > .sell-hero + .sell-block {
     grid-column: 2;
   }
+  /* (the film, and the post it ends with beside it) */
+  .page-room.sell:not(.hall) > .sell-hero + .sell-block + .sell-block {
+    grid-column: 1;
+  }
+  .page-room.sell:not(.hall) > .sell-hero + .sell-block + .sell-block + .sell-block {
+    grid-column: 2;
+  }
   .page-room .sell-steps {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

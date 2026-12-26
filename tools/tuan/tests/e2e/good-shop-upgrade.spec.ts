@@ -51,7 +51,7 @@ test.describe("02 · pickup capacity is separate from stock", () => {
           // Fill the first time with a different good. Both boxes are still available.
           await order(request, offer.offer.id, { name: "Fern", phone: "6045550136" }, [["Pebbles", 1000]], { slot: offer.slots![0].slots[0].at });
           await page.goto(shop);
-          await expect(slip.locator(".slip-when")).toHaveText(first("11:30"));
+          await expect(slip.locator(".slip-when")).toHaveText(first(zh ? "11:30" : "11:30 am"));
           await expect(few).toHaveText(zh ? "还可约 1 单" : "1 slot left");
         }
       }

@@ -32,7 +32,7 @@ import { SellFriend, SellShare } from "./SellShare";
 
 /** The three films, in the order the work goes: each in Chinese and English, its first picture shown until it plays. */
 const FILMS: { name: Key; line: Key; zh: Film; en: Film }[] = [
-  { name: "sellFilmOpen", line: "sellFilmOpenLine", zh: { film: openZh, still: openZhStill, secs: 34 }, en: { film: openEn, still: openEnStill, secs: 37 } },
+  { name: "sellFilmOpen", line: "sellFilmOpenLine", zh: { film: openZh, still: openZhStill, secs: 21 }, en: { film: openEn, still: openEnStill, secs: 21 } },
   { name: "sellFilmFirst", line: "sellFilmFirstLine", zh: { film: firstZh, still: firstZhStill, secs: 21 }, en: { film: firstEn, still: firstEnStill, secs: 21 } },
   { name: "sellFilmMatch", line: "sellFilmMatchLine", zh: { film: matchZh, still: matchZhStill, secs: 16 }, en: { film: matchEn, still: matchEnStill, secs: 16 } },
 ];
