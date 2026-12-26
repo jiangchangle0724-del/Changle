@@ -15,7 +15,7 @@ import { withName } from "./kind";
 import { withMusic } from "./music";
 import { inRegion } from "./geo";
 import { mergeDuplicates } from "./merge";
-import { gate, heldNote, placeText } from "./quality";
+import { gate, heldNote, placeShown } from "./quality";
 import { ensureSchema } from "./schema";
 import { SOURCE_BY_ID } from "./sources";
 import { windowOf } from "./time";
@@ -149,8 +149,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     allDay: !!r.all_day,
     timeTBD: !!r.time_tbd,
     status: r.status,
-    venue: placeText(r.venue_name),
-    address: placeText(r.venue_address),
+    ...placeShown(r.venue_name, r.venue_address),
     area: r.venue_area,
     areaCheck: !!r.venue_area_check,
     // one nobody gave a category: what its name says, if it says (src/kind.ts); then
