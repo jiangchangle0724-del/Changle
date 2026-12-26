@@ -233,6 +233,7 @@
 | Pill | 小标签（新、2 到 8 人），或能开关的筛选芯片 | `site/src/ui/Pill.tsx` |
 | RosterChip | 今晚在场的一个人：头像加名字 | `site/src/ui/RosterChip.tsx` |
 | Sitter | 联机桌上的一个人，在哪儿画都用它：有公仔就是他自己的公仔，没有就是他颜色的骰子团子，十二种表情一样写法。画布上用 `sitterPicture.ts` 的 `sitter()`；只要一个小头像用 `SeatFace` | `site/src/online/table/Sitter.tsx` |
+| Stand、Stands | 分了队的一群人：圆台是队伍的颜色，上面是他们自己（公仔、颜色、帽子），能戴上游戏给的东西、换上游戏的脸。开局前、过程里、结果、大屏都是它，一个人的头像不再用一个圆圈代替。游戏的第一屏用 `stand-lobby`：一句话、圆台、`LobbyFoot`（设置收成一行，开始在最下面），一屏放得下 | `site/src/party/stand/` |
 | OTPInput | 6 位邮箱验证码，或 4 位桌号 | `site/src/ui/OTPInput.tsx` |
 | Toast | 自己出现、自己消失的一句话 | `site/src/ui/Toast.tsx` |
 | EmptyState | 什么都还没有、或者没加载出来时说的话，带一个动作 | `site/src/ui/EmptyState.tsx` |

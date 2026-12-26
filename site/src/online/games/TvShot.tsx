@@ -3,7 +3,7 @@ import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
 import { AwardList, awardLines, Lineup } from "../../party/shot/Parts";
-import { Who } from "../../party/shot/Poser";
+import { Filming, Who } from "../../party/shot/Poser";
 import { squadGel, squadName } from "../../party/shot/say";
 import { seated } from "../../party/stand/LobbyFoot";
 import { Stand } from "../../party/stand/Stand";
@@ -93,6 +93,7 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
       {(phase === "learn" || phase === "shoot") && v.line && <Lineup line={v.line} name={who} zh={zh} gel={squadGel(v.up)} big />}
       {phase === "shoot" && (
         <div className="sh-tv-run">
+          <Filming pid={v.cam} />
           <b className="tabular">{Math.max(0, left)}</b>
           <ol className="sh-count" aria-label={zh ? `拍了 ${v.snaps} 张` : `${v.snaps} taken`}>
             {Array.from({ length: PICS }, (_, i) => (

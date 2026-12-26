@@ -496,6 +496,9 @@
   min-height: 76px;
   font-size: 32px;
 }
+.tio-tv-floor .tio-lane em {
+  white-space: nowrap;
+}
 .tio-tv-floor .tio-runner {
   width: 150px;
   margin: -40px 0 -10px -30px;

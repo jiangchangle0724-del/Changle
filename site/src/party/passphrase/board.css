@@ -745,6 +745,17 @@ button.psp-card:active {
   grid-template-columns: 960px minmax(0, 1fr);
   gap: 48px;
 }
+/* (干杯 and the rest, online/table/shouts.css: beside the cards, over the table's code. They came up over the bottom rows) */
+.tv-canvas:has(.psp-tv-table) .shouts {
+  --s: 170px;
+  --word: 28px;
+  --from: 20%;
+  --to: 80%;
+  left: 1068px;
+  right: 60px;
+  bottom: 104px;
+  height: 290px;
+}
 .psp-tv .psp-grid {
   gap: 12px;
 }

@@ -2,7 +2,7 @@ import { createContext, memo, useContext, type CSSProperties } from "react";
 import { seatColor } from "../../account/Avatar";
 import type { Mood } from "../../online/table/Guest";
 import { SEAT_COLORS } from "../../shared/looks";
-import { Someone, type Stander } from "../stand/Stand";
+import { Someone, worn, type Stander } from "../stand/Stand";
 import { bones, HEAD, VIEW, type P } from "./bones";
 import "./poser.css";
 
@@ -75,3 +75,15 @@ export const Poser = memo(function Poser({ pose, who, mood = "idle", className =
     </span>
   );
 });
+
+/** Whoever films: themselves, the phone held up in one hand. */
+export function Filming({ pid }: { pid: string | null }) {
+  const who = useWho(pid ?? "");
+  if (!who) return null;
+  return (
+    <span className="filming" aria-hidden="true">
+      <Someone who={who} mood="wave" />
+      <img src={worn("camera")} alt="" width={360} height={360} draggable={false} />
+    </span>
+  );
+}

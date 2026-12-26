@@ -34,6 +34,13 @@
   color: var(--sh);
   font: 900 72px/1 var(--font-display);
 }
+/* who films, and how long they still have */
+.sh-now {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
 
 /* ------------------------------------------------------------------ the line */
 .sh-line {
@@ -570,6 +577,9 @@
   .sh-clock {
     font-size: 40px;
   }
+  .sh-now {
+    --filming: 62px;
+  }
   .sh-floor[data-learn] .sh-line {
     max-width: calc(var(--n) * 120px);
   }
@@ -657,6 +667,10 @@
   display: flex;
   align-items: center;
   gap: 48px;
+}
+.sh-tv-run > .filming {
+  --filming: 190px;
+  margin: -34px 0 -14px;
 }
 .sh-tv-run > b {
   color: var(--sh);

@@ -54,3 +54,40 @@
   transform: translate(-50%, -62.7%);
   transform-origin: 50% 62.7%;
 }
+
+/* whoever films (Filming): the arm keeps still under the phone, and the two of them go after the others together */
+.filming {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--filming, 116px);
+  aspect-ratio: 1;
+}
+.filming > :not(img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.filming > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.filming .guest-arm {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .filming {
+    animation: filming calc(3 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+}
+@keyframes filming {
+  from {
+    transform: translateX(-7%) rotate(-3deg);
+  }
+  to {
+    transform: translateX(7%) rotate(3deg);
+  }
+}

@@ -11,7 +11,7 @@ import { useSecondsLeft } from "../../party/common";
 import { enableSensors, useWakeLock } from "../../party/sensors";
 import { loadBodies } from "../../party/shot/bodies";
 import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, Wall, wallShots, type Shot } from "../../party/shot/Parts";
-import { Who } from "../../party/shot/Poser";
+import { Filming, Who } from "../../party/shot/Poser";
 import { rulesText, squadGel, squadName } from "../../party/shot/say";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stand, Stands } from "../../party/stand/Stand";
@@ -287,7 +287,10 @@ function Table({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
         )}
         <div className="sh-floor" style={{ ["--sh" as string]: gel }}>
           <h2>{holding ? (zh ? "这部手机的画面断了" : "This phone lost its camera") : up ? (zh ? "放下手机，追镜头！" : "Put this down and run!") : zh ? `${call(v.cam)}在拍${team}` : `${call(v.cam)} is after ${team}`}</h2>
-          <p className="sh-clock tabular">{Math.max(0, inLeft)}</p>
+          <div className="sh-now">
+            {!holding && <Filming pid={v.cam} />}
+            <p className="sh-clock tabular">{Math.max(0, inLeft)}</p>
+          </div>
           <Lineup line={line} name={call} zh={zh} gel={gel} big />
           {holding && (
             <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("back")}>
