@@ -285,8 +285,11 @@ assert.equal((await go("/debug", "192.0.2.10", { host: "changle.ca", headers: sc
 origin = async () => new Response("bad gateway", { status: 522 });
 assert.equal((await go("/debug", "192.0.2.10", { host: "changle.ca", headers: script })).status, 404);
 assert.equal(rings, 1, "and isn't written down again while it's out");
-origin = async () => new Response("home");
-for (const path of ["/api/usersmanual", "/api/v10/x"]) assert.equal((await go(path, "192.0.2.11", { host: "changle.ca", headers: script })).text, "home");
+origin = async () => new Response("home", { headers: { Vary: "accept-encoding", "X-Frame-Options": "SAMEORIGIN" } });
+for (const path of ["/api/usersmanual", "/api/v10/x"]) {
+  const { text, headers } = await go(path, "192.0.2.11", { host: "changle.ca", headers: script });
+  assert.deepEqual([text, headers.get("Vary"), headers.get("X-Frame-Options")], ["home", null, "SAMEORIGIN"], "down to its headers");
+}
 assert.equal(rings, 1, "an address that only looks like one is passed on, no more");
 ok("nothing there ever fails or answers more than that");
 
