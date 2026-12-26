@@ -1,4 +1,4 @@
-import { Camera, RotateCcw, Shuffle } from "lucide-react";
+import { Camera, ChevronLeft, RotateCcw, Shuffle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
@@ -10,6 +10,7 @@ import { refreshAudio, unlockAudio } from "../../lib/audio/engine";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
+import { seatNumber } from "../../lib/people";
 import { haptic, sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { awards, LEARN_MS, losers, move, randomLine, scoreOf, split, squadsFor, standings, type Spot, type Turn } from "../../shared/shot/rules";
@@ -18,11 +19,15 @@ import { camDown } from "../camera/engine";
 import { enableSensors, useWakeLock } from "../sensors";
 import { loadBodies } from "./bodies";
 import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, Wall, wallShots, type Settings, type Shot } from "./Parts";
-import { rulesText, squadGel, squadName } from "./say";
+import { FIRST_NOTE, holdNote, holdSteps, HOW_TO_PICK, LOOK_AWAY, nextSay, nextTurnSay, othersGel, othersSay, othersTag, POINTS_NOTE, rulesText, SEATS_NOTE, squadGel, squadName } from "./say";
+import { Demo, Jobs, Roles, Steps } from "./Who";
 
-type Phase = "setup" | "arrange" | "learn" | "shoot" | "judge" | "board" | "end";
+/** `hand`: whoever holds the phone is told what to do with it, before its screen is turned away from them */
+type Phase = "setup" | "arrange" | "hand" | "learn" | "shoot" | "judge" | "board" | "end";
 type Kept = { set: Settings; squads: string[][]; turns: Turn[]; line: Spot[]; phase: Phase };
 const int = (n: number) => Math.floor(Math.random() * n);
+/** to turn the phone round, and for the squad to turn round: the ten seconds come after it */
+const TURN_MS = 3000;
 
 /** 追着镜头跑 on one phone, handed from squad to squad (rules: shared/shot/rules.ts, the same as online). */
 export function InTheShot({ onBack }: { onBack: () => void }) {
@@ -42,7 +47,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const cam = useShotCam();
   useEffect(() => holdBackground(), []);
   // (fewer than four names: two against two, by number)
-  const people = useMemo(() => (named.length >= 4 ? named.map((p) => ({ id: p.id, name: p.name })) : [1, 2, 3, 4].map((n) => named[n - 1] ?? { id: `n${n}`, name: zh ? `${n} 号` : `Player ${n}` })), [named, zh]);
+  const people = useMemo(() => (named.length >= 4 ? named.map((p) => ({ id: p.id, name: p.name })) : [1, 2, 3, 4].map((n) => named[n - 1] ?? { id: `n${n}`, name: zh ? `${n}号` : `Seat ${n}` })), [named, zh]);
   const ids = people.map((p) => p.id);
   const name = (id: string | null) => people.find((p) => p.id === id)?.name ?? (zh ? "走了的人" : "someone who left");
   const range = squadsFor(ids.length);
@@ -63,6 +68,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const up = turns.length % squads.length;
   const total = squads.length * set.rounds;
   const gel = squadGel(up);
+  const others = othersSay(up, squads.length, zh);
   const seenPoses = () => turns.flatMap((t) => t.line.map((s) => s.pose));
   /** somebody of the next squad along holds the phone, another one each time */
   const rivals = squads[(up + 1) % squads.length] ?? [];
@@ -80,24 +86,35 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     setLine(randomLine(squads[0], int));
     setPhase("arrange");
   };
-  const show = (withCam: boolean) => {
+  const now = useRef(phase);
+  now.current = phase;
+  const roll = async (withCam: boolean) => {
     haptic(12);
     unlockAudio();
     void refreshAudio();
     void enableSensors();
-    if (withCam) void cam.start();
+    if (!withCam) cam.stop();
+    // (the browser asks first: the seconds begin once there is a picture, and not if they've gone back meanwhile)
+    else if (!(await cam.start()) || now.current !== "hand") return;
     setPhase("learn");
   };
 
-  /* ---- ten seconds to learn it ---- */
+  /* ---- the phone is turned round, and then ten seconds to learn it ---- */
+  const [turning, setTurning] = useState(0);
   const [left, setLeft] = useState(LEARN_MS / 1000);
   useEffect(() => {
     if (phase !== "learn") return;
-    // (while the browser is still asking for the camera, the ten seconds haven't begun)
-    if (cam.status === "loading" || camDown(cam.status)) return setLeft(LEARN_MS / 1000);
-    const from = performance.now();
+    const from = performance.now() + TURN_MS;
+    setTurning(TURN_MS / 1000);
+    setLeft(LEARN_MS / 1000);
     const id = window.setInterval(() => {
-      const s = Math.max(0, Math.ceil((LEARN_MS - (performance.now() - from)) / 1000));
+      const t = performance.now() - from;
+      setTurning((was) => {
+        const s = Math.max(0, Math.ceil(-t / 1000));
+        if (was && !s && sound) sfx.reveal();
+        return s;
+      });
+      const s = Math.max(0, Math.min(LEARN_MS / 1000, Math.ceil((LEARN_MS - t) / 1000)));
       setLeft((was) => {
         if (s < was && s < 4 && s && sound) sfx.tick();
         return s;
@@ -105,7 +122,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       if (!s) setPhase("shoot");
     }, 100);
     return () => window.clearInterval(id);
-  }, [phase, cam.status, sound]);
+  }, [phase, sound]);
 
   const settle = () => {
     haptic(12);
@@ -157,19 +174,17 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           </button>
         }
       >
-        <GameToy id="shot">{zh ? "对手拿着手机到处走，全队摆好动作追着跑，别出画" : "The other side carries the camera around. Hold your pose, run after it, stay in the picture"}</GameToy>
-        <Safety zh={zh} />
-        <div className="sh-squads">
-          {squads.map((s, i) => (
-            <section key={i} style={{ ["--sh" as string]: squadGel(i) }}>
-              <h3>{squadName(i, zh)}</h3>
-              <p>{s.map(name).join(zh ? "、" : ", ")}</p>
-            </section>
-          ))}
+        <GameToy id="shot">{zh ? "对手拿着手机走，你们摆着动作追，别出画" : "They walk off with the phone. Hold your pose, chase it, stay in the picture"}</GameToy>
+        <div className="sh-way">
+          <Demo up={squadGel(0)} by={squadGel(1)} zh={zh} />
+          <Roles squads={squads} still={set.still} zh={zh} who={(s) => <p>{s.map(name).join(zh ? "、" : ", ")}</p>} />
+          <Safety zh={zh} />
+          <p className="sp-note">{FIRST_NOTE[lang]}</p>
+          {people.some((p) => seatNumber(p.name)) && <p className="sp-note">{SEATS_NOTE[lang]}</p>}
+          <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), again(squads.length))}>
+            <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the squads"}
+          </button>
         </div>
-        <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), again(squads.length))}>
-          <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the squads"}
-        </button>
         <Private zh={zh} />
       </GameShell>
     );
@@ -222,6 +237,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           <img src={`/art/v1/shot/${last.score > 0 ? "squad" : "gone"}.webp`} alt="" width={560} height={560} draggable={false} />
           <h2>{zh ? `${squadName(last.squad, true)}拿了 ${last.score} 分` : `${last.score} for ${squadName(last.squad, false)}`}</h2>
           <Board rows={table} zh={zh} uneven={uneven} />
+          <p className="sh-next">{nextTurnSay(up, squads.length, zh)}</p>
         </div>
       </GameShell>
     );
@@ -238,31 +254,88 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         }
       >
         <div className="sh-floor">
-          <h2>{pics?.some(Boolean) ? (zh ? "看照片，点名字能改" : "Look at the photos. Tap a name to change it") : zh ? "大家来判，点名字能改" : "You're the judges. Tap a name to change it"}</h2>
+          <h2>
+            {pics?.some(Boolean) ? (zh ? "看照片算分" : "Who made it in?") : zh ? "大家来判" : "You're the judges"}
+            <i>{pics?.some(Boolean) ? (zh ? "手机看错了？点名字就能改" : "Did the phone get one wrong? Tap the name") : zh ? "谁没做到，点他的名字" : "Tap anybody who didn't make it"}</i>
+          </h2>
+          <p className="sp-note">{POINTS_NOTE[lang]}</p>
           <JudgePics pics={pics ?? []} line={line} marks={judged.marks} busy={judged.busy} name={name} zh={zh} gel={gel} onMarks={judged.setMarks} onPic={(i, pic) => setPics((p) => p && p.map((x, k) => (k === i ? pic : x)))} />
         </div>
       </GameShell>
     );
-  const learn = phase === "learn";
-  const down = camDown(cam.status);
+  if (phase === "arrange")
+    return (
+      <GameShell
+        {...shell}
+        status={rounds}
+        actions={
+          <button type="button" className="btn btn-primary btn-lg" onClick={() => (haptic(12), setPhase("hand"))}>
+            {zh ? "挑好了" : "Done picking"}
+          </button>
+        }
+      >
+        <div className="sh-floor" style={{ ["--sh" as string]: gel }}>
+          <h2>{zh ? `${others}，给${team}挑动作` : `${others}, pick ${team}'s poses`}</h2>
+          <Jobs
+            jobs={[
+              { who: team, gel, does: LOOK_AWAY[lang] },
+              { who: othersTag(up, squads.length, zh), gel: othersGel(up, squads.length), does: HOW_TO_PICK[lang] },
+            ]}
+          />
+          <Arrange line={line} name={name} zh={zh} gel={gel} onPose={(i, pose) => setLine(line.map((s, k) => (k === i ? { ...s, pose } : s)))} onMove={(i, by) => setLine(move(line, i, by))} onRandom={() => setLine(randomLine(squads[up], int, seenPoses()))} />
+        </div>
+      </GameShell>
+    );
+  if (phase === "hand") {
+    const down = camDown(cam.status);
+    const asking = cam.status === "loading";
+    return (
+      <GameShell
+        {...shell}
+        status={rounds}
+        actions={
+          <>
+            {down && (
+              <button type="button" className="btn btn-ghost btn-lg" onClick={() => void roll(false)}>
+                {zh ? "不用摄像头" : "No camera"}
+              </button>
+            )}
+            <button type="button" className="btn btn-primary btn-lg" disabled={asking} onClick={() => void roll(true)}>
+              <Camera size={20} aria-hidden="true" /> {asking ? (zh ? "正在开摄像头…" : "Opening the camera…") : down ? (zh ? "再开一次" : "Try again") : zh ? "拿好了" : "I've got it"}
+            </button>
+          </>
+        }
+      >
+        <div className="sh-floor" style={{ ["--sh" as string]: gel }}>
+          <h2>{zh ? `${name(holder)}，你来拿手机` : `${name(holder)}, you hold the phone`}</h2>
+          <Demo up={gel} by={squadGel((up + 1) % squads.length)} zh={zh} />
+          <CamNote cam={cam} zh={zh} />
+          <Steps lines={holdSteps(team, set.still, sound, zh)} gel={squadGel((up + 1) % squads.length)} />
+          <p className="sp-note">{holdNote(sound, zh)}</p>
+          <div className="sh-row">
+            <button type="button" className="sp-quiet" onClick={() => setPhase("arrange")}>
+              <ChevronLeft size={16} aria-hidden="true" /> {zh ? "再改改动作" : "Change the poses"}
+            </button>
+            {!down && (
+              <button type="button" className="sp-quiet" onClick={() => void roll(false)}>
+                {zh ? "不用摄像头，大家来判" : "No camera. We'll judge"}
+              </button>
+            )}
+          </div>
+        </div>
+      </GameShell>
+    );
+  }
   return (
     <GameShell
       {...shell}
-      status={learn && !down ? { kind: "timer", secondsLeft: left, urgentAt: 3 } : rounds}
+      status={phase === "learn" && !turning ? { kind: "timer", secondsLeft: left, urgentAt: 3 } : rounds}
       actions={
-        learn && !down ? (
-          <button type="button" className="btn btn-primary btn-lg" disabled={cam.status === "loading"} onClick={() => setPhase("shoot")}>
+        phase === "learn" &&
+        !turning && (
+          <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase("shoot")}>
             {zh ? "记住了，开拍" : "Got it. Roll!"}
           </button>
-        ) : (
-          <>
-            <button type="button" className="btn btn-ghost btn-lg" onClick={() => (cam.stop(), show(false))}>
-              {zh ? "不用摄像头" : "No camera"}
-            </button>
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => show(true)}>
-              <Camera size={20} aria-hidden="true" /> {down ? (zh ? "再开一次" : "Try again") : zh ? "给他们看" : "Show them"}
-            </button>
-          </>
         )
       }
     >
@@ -279,25 +352,27 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             setPics(p);
             setPhase("judge");
           }}
-          onStop={() => (cam.stop(), setPhase("arrange"))}
+          onStop={() => (cam.stop(), setPhase("hand"))}
         />
       )}
-      <div className="sh-floor" data-learn={learn || undefined} style={{ ["--sh" as string]: gel }}>
-        {learn ? (
+      <div className="sh-floor" data-learn style={{ ["--sh" as string]: gel }}>
+        {turning ? (
           <>
-            <h2>{zh ? `${team}，记住自己的位置` : `${team}: learn your spot`}</h2>
-            <CamNote cam={cam} zh={zh} />
-            <Lineup line={line} name={name} zh={zh} gel={gel} big />
-            <p className="sp-note">{set.still ? (zh ? "人站着不走，镜头会转" : "Stay on the spot. The camera turns") : zh ? "只横着走，不倒退" : "Sideways only, never backwards"}</p>
+            <h2>
+              {zh ? `屏幕转过去，朝着${team}` : `Turn the screen to ${team}`}
+              <i>{zh ? `${team}，可以转过来了` : `${team}, you can look now`}</i>
+            </h2>
+            <p className="sh-clock tabular">{turning}</p>
           </>
         ) : (
           <>
             <h2>
-              {zh ? `给${team}排队形` : `Line up ${team}`}
-              <i>{zh ? `别让${team}看见。${name(holder)}来拿手机` : `Don't let ${team} see. ${name(holder)} holds the phone`}</i>
+              {zh ? `${team}，照着摆！` : `${team}, copy this!`}
+              <i>{zh ? "站成一排，左右跟屏幕一样" : "Stand in a row, left and right as on the screen"}</i>
             </h2>
-            <Arrange line={line} name={name} zh={zh} gel={gel} onPose={(i, pose) => setLine(line.map((s, k) => (k === i ? { ...s, pose } : s)))} onMove={(i, by) => setLine(move(line, i, by))} onRandom={() => setLine(randomLine(squads[up], int, seenPoses()))} />
-            <p className="sp-note">{set.still ? (zh ? "拍的时候只转镜头，人不走" : "While it shoots, only turn the camera") : zh ? "屏幕朝着他们，慢慢横着走，也可以举高放低" : "Screen towards them. Walk sideways, slowly. Up and down is fine too"}</p>
+            <p className="sh-clock tabular">{left}</p>
+            <Lineup line={line} name={name} zh={zh} gel={gel} big />
+            <p className="sh-next">{nextSay(set.still, zh)}</p>
           </>
         )}
       </div>
