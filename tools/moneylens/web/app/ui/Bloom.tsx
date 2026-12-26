@@ -106,7 +106,7 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
   useEffect(() => { scene.current?.focus(group); }, [group, at, blooms]);
   const total = shown.parts.reduce((sum, p) => sum + p.amount, 0);
 
-  return <div class="bloom" ref={root}>
+  return <div class={flat ? "bloom is-flat" : "bloom"} ref={root}>
     {!flat && <>
       <p class="bloom-key" key={one || kept ? "one" : "all"}>
         {one || kept ? <Asked one={one} sum={sum} total={total} currency={currency} categoryText={categoryText} open={open} />

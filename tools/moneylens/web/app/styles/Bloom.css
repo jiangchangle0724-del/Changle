@@ -35,7 +35,8 @@
 .months-row button[aria-pressed="true"] { color: var(--color-text); font-weight: 800; }
 .months-row button:focus-visible { outline-offset: -2px; }
 
-/* the bars, where flowers cannot be drawn */
+/* the bars, where flowers cannot be drawn (and none of the room that is kept for flowers: styles.css) */
+.bloom.is-flat { min-height: 0; }
 .months.is-flat { margin-top: var(--space-4); padding-block: var(--space-2) var(--space-8); }
 .months-plot { position: relative; display: block; width: 100%; height: calc(var(--space-12) * 2 + var(--space-3)); overflow: visible; pointer-events: none; }
 .months-bar { opacity: 0.32; transition: opacity var(--dur-enter) var(--ease-out); }
