@@ -45,7 +45,7 @@ function tableOf(code) {
 /** somebody's phone: sits down, asks for songs, skips */
 function phoneAt(t) {
   if (t.phone) return t.phone;
-  const line = held({ send: (d) => { const g = typeof d === "string" ? JSON.parse(d).room?.game : null; if (g?.deck) t.deck = g.deck; }, close() {} });
+  const line = held({ send: (d) => { const g = typeof d === "string" ? JSON.parse(d).room?.game : null; if (g?.deck) { const [a, b] = [t.deck, g.deck].map((d) => (d ? `${d.paused ? "PAUSED" : "plays"}${d.still ? ", no screen" : ""}, ${d.song?.text ?? "nothing"} at ${d.song?.at}` : "")); if (a !== b) console.log(new Date().toISOString().slice(11, 21), t.code, b); t.deck = g.deck; } }, close() {} });
   line.serializeAttachment({ pid: "" });
   t.lines.push(line);
   t.heard(line, JSON.stringify({ t: "hello", pid: "pphone0000000", name: "Steve", create: false, key: "0123456789abcdef0123456789abcdef0123456789abcdef" }));
@@ -67,9 +67,9 @@ const server = createServer((q, s) => {
     const t = tables.get(code);
     if (what === "sit") phoneAt(t);
     if (what === "ask") act(t, { x: "req", yt: ["bu7nU9Mhpyo", "告白气球", "周杰伦"] });
-    if (what === "next") act(t, { x: "next" });
-    const d = t.deck;
-    return void t.next(async () => say({ song: d?.song && [d.song.text, d.song.yt, !!d.song.auto], up: d?.up && [d.up.text, d.up.yt], tap: !!d?.tap }));
+    if (what === "next" || what === "pause" || what === "play") act(t, { x: what });
+    if (what === "on") act(t, { x: "seek", by: 30 });
+    return void t.next(async () => { const d = t.deck; say({ song: d?.song && [d.song.text, d.song.yt, !!d.song.auto], up: d?.up && [d.up.text, d.up.yt], tap: !!d?.tap, paused: !!d?.paused, still: !!d?.still }); });
   }
   if (pathname.startsWith("/api/yt/")) return void say({ hits: [], out: [] });
   say({ error: "not here" }, 404);

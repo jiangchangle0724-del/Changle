@@ -96,7 +96,7 @@ final class Finger: XCTestCase {
     XCUIDevice.shared.orientation = .landscapeLeft
     sleep(2)
     _ = ask("/__open")
-    serve("the big screen", minutes: 20)
+    serve("the big screen", minutes: 32)
   }
 
   /// The same as an app: run.sh put it on the home screen before the phone came up.

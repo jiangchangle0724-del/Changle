@@ -56,13 +56,34 @@ function SAID() {
     try { return [window.__p.getPlayerState(), Math.round((window.__p.getCurrentTime() || 0) * 10) / 10, window.__p.isMuted(), window.__p.getVideoData?.()?.video_id]; } catch { return null; }
   };
   let was = "";
+  let had = "";
   setInterval(() => {
     const note = document.querySelector(".dj-tube-note")?.innerText?.trim() ?? "";
     const h = window.__how();
     const now = JSON.stringify([h && [h[0], h[2], h[3]], note]);
     if (now !== was) say({ player: h, note });
     was = now;
+    const f = document.querySelector("iframe");
+    const has = `${document.activeElement?.tagName} ${document.hasFocus() ? "focus" : "no focus"} ${f?.matches(":hover") ? "hover" : ""} ${navigator.audioSession ? `${navigator.audioSession.type}/${navigator.audioSession.state}` : "no audioSession"} ${document.visibilityState}`;
+    if (has !== had) say({ page: undefined, has });
+    had = has;
   }, 100);
+  // (what of a finger on YouTube's page inside it reaches this one)
+  for (const k of ["blur", "focus", "focusin", "focusout", "pointerover", "pointerenter", "pointerdown", "pointerup", "pointercancel", "mouseover", "mouseenter", "mousemove", "mousedown", "click", "touchstart", "touchend", "visibilitychange", "pagehide", "pageshow"])
+    addEventListener(k, (e) => (e.target === window || e.target === document || e.target?.tagName === "IFRAME" || /^(pointerdown|click|touchstart)$/.test(k)) && say({ ev: k, to: e.target === window ? "window" : e.target === document ? "document" : `${e.target?.tagName}.${e.target?.className?.baseVal ?? e.target?.className ?? ""}` }), { capture: true, passive: true });
+  // (and this page's own sounds, which an iPad may give the video's place to)
+  const n = { ctx: 0 };
+  for (const name of ["AudioContext"]) {
+    const C = window[name];
+    if (!C) continue;
+    window[name] = class extends C {
+      constructor(...a) { super(...a); const id = ++n.ctx; this.__id = id; say({ sound: `${id} made, ${this.state}` }); this.addEventListener("statechange", () => say({ sound: `${id} ${this.state}` })); }
+      resume() { say({ sound: `${this.__id} asked to go on (${this.state})` }); return super.resume(); }
+      suspend() { say({ sound: `${this.__id} asked to stop (${this.state})` }); return super.suspend(); }
+    };
+  }
+  const M = HTMLMediaElement.prototype;
+  for (const m of ["play", "pause"]) { const f = M[m]; M[m] = function () { say({ media: m, src: (this.currentSrc || this.src).slice(-40), muted: this.muted }); return f.call(this); }; }
 }
 
 /* the walk */
@@ -173,6 +194,34 @@ async function WALK() {
     await shot("asked, 6 s");
   }
   const ok = await press();
+  // a hand on the video itself, a phone's 暂停 and 播放, a jump; then nobody touches anything for a while (Dec 26: "视频点了暂停
+  // 过一会却会自动播放，正常播放的情况下过一会又会暂停")
+  if (s.includes("hand")) {
+    const see = async (what, secs) => {
+      for (let k = 0; k < secs; k += 3) { await sleep(Math.min(3, secs - k) * 1000); if (k < 6) await shot(`${what}, ${k + 3} s`); }
+      say({ step: `${what}, ${secs} s after: ${playing() ? "PLAYS" : "stands"}`, player: window.__how(), note: document.querySelector(".dj-tube-note")?.innerText, deck: await phone("deck") });
+    };
+    await phone("sit");
+    await see("playing", 9);
+    const f = slot().getBoundingClientRect();
+    const mid = { do: "tap", ...onGlass(f.left + f.width / 2, f.top + f.height / 2) };
+    for (const n of [1, 2]) { await want({ ...mid, what: `one press ${n}` }); await see(`one press ${n}`, 12); }
+    if (!playing()) { await phone("play"); await see("(a phone's play)", 8); }
+    for (const n of [1, 2]) {
+      const a = want({ ...mid, what: "twice" });
+      await want({ ...mid, what: "twice" });
+      await a;
+      await see(`two presses ${n}`, 12);
+    }
+    if (!playing()) { await phone("play"); await see("(a phone's play)", 8); }
+    await phone("pause"); await see("a phone's pause", 45);
+    await phone("play"); await see("a phone's play", 9);
+    await phone("on"); await see("a phone's 30 s on", 12);
+    // (a finger on this page's own buttons, as on an iPad that is the TV: its sound wakes)
+    const b = document.querySelector(".dj-share button, .tv-controls button, button");
+    if (b) { const r = b.getBoundingClientRect(); say({ step: `a finger on ${b.className} ${b.innerText?.slice(0, 20)}` }); await want({ do: "tap", ...onGlass(r.left + r.width / 2, r.top + r.height / 2) }); await see("the page's own button", 12); }
+    for (let k = 1; k <= 5; k++) await see(`left alone ${k}`, 30);
+  }
   await phone("deck");
   if (!s.includes("asked")) await phone("sit");
   await sleep(1000);
@@ -190,7 +239,7 @@ let use = "new";
 let glass = { o: [300, 220], a: [1, 0], b: [0, 1] };
 const wanted = [];
 const done = new Set();
-const walk = (process.env.STEPS ?? "glass,old-asked,new-asked,old-alone,new-alone,lab-stop,lab-roll,lab-cue").split(",");
+const walk = (process.env.STEPS || "glass,old-asked,new-asked,old-alone,new-alone,lab-stop,lab-roll,lab-cue").split(",");
 const note = (what) => appendFileSync(log, `${new Date().toISOString().slice(11, 21)} ${typeof what === "string" ? what : JSON.stringify(what)}\n`);
 const host = process.env.HOST_NAME ?? "127.0.0.1";
 const mac = (how, ...rest) => ipad && execFile("xcrun", ["simctl", how, ipad, ...rest], (e) => e && note({ mac: String(e).slice(0, 300) }));

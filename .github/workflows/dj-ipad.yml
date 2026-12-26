@@ -10,7 +10,7 @@ on:
   pull_request:
     types: [labeled]
   push:
-    branches: [claude/dj-ipad-tap]
+    branches: ["claude/dj-ipad-*"]
 
 permissions:
   contents: read
@@ -94,6 +94,8 @@ jobs:
           name: dj-ipad-dist-${{ github.run_id }}
           path: site/ipad-dist/
       - run: bash scripts/ios_dj/ipad/run.sh dj-ipad ipad-dist/dist-old ipad-dist/dist-new
+        env:
+          STEPS: "${{ contains(github.ref, 'hand') && 'glass,new-hand' || '' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
