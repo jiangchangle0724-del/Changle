@@ -24,7 +24,7 @@
 }
 .chart-ring-total strong { font-size: var(--text-xl); }
 .chart-ring-total span { color: var(--color-text-2); font-size: var(--text-sm); }
-.chart-segment { stroke: currentColor; stroke-width: 20; cursor: pointer; transition: opacity var(--dur-enter) var(--ease-out), stroke-width var(--dur-enter) var(--ease-out); }
+.chart-segment { stroke: var(--petal, currentColor); stroke-width: 20; cursor: pointer; transition: opacity var(--dur-enter) var(--ease-out), stroke-width var(--dur-enter) var(--ease-out); }
 /* Narrow the other segments without losing the contrast of their colours. */
 .chart-segment.is-at { stroke-width: 26; }
 .chart-segment.is-dim { stroke-width: 16; opacity: 0.9; }
@@ -55,7 +55,7 @@
 .flow-picture[data-rows="7"] { height: calc(var(--chart-max-h) * 7 / 5); }
 .flow-picture[data-rows="8"] { height: calc(var(--chart-max-h) * 8 / 5); }
 .flow-svg { grid-area: 1 / 2; width: 100%; height: 100%; }
-.flow-band { cursor: pointer; fill: currentColor; }
+.flow-band { cursor: pointer; fill: var(--petal, currentColor); }
 .flow-band path { opacity: 0.9; }
 .flow-band:hover path { opacity: 1; }
 .flow-kept { color: var(--success-ink); }

@@ -298,7 +298,7 @@ try {
     await sheet.getByRole("button", { name: /^(?:存这一笔|Save this line)$/ }).click();
     await sheet.waitFor({ state: "detached" });
   };
-  /** A month's bar on the home (MonthCard.tsx): pressed, the whole home tells that month. */
+  /** A month on the home, under its flower (Bloom.tsx): pressed, the whole home tells that month. */
   const homeMonth = async (page: Page, name: string): Promise<void> => {
     const bar = page.locator(".months-row").getByRole("button", { name: new RegExp(`^${name}`) });
     await bar.click();
@@ -1464,7 +1464,7 @@ try {
     assert.equal(await page.locator(".dashboard-amount").innerText(), "$139.10");
     assert.deepEqual(await page.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$0.00", "-$139.10"]);
     assert.equal(await page.locator(".dashboard-insights .insight").count(), 0, "five lines are too few for an insight");
-    // (the bars are pictures; each month's button under them says its figure)
+    // (the flowers are pictures; each month's button under them says its figure)
     assert.equal(await page.locator(".months-row button").count(), 3, "September to November: the months from the first with a line");
     assert.equal(await shownMonth.getAttribute("aria-label"), english ? "Nov 2026, $139.10 spent" : "2026 年 11 月，花了 $139.10");
     for (const bar of await page.locator(".months-row button").all()) assert.ok((await bar.boundingBox())!.height >= 44);
@@ -3300,7 +3300,7 @@ try {
 
 
   // C68: real touch events on the invented demo: a finger run along the home's months, one that scrolls the page
-  // instead, and the month's own line on the overview. Each owns its whole gesture, including the release.
+  // instead, a tap on a petal, and the month's own line on the overview. Each owns its whole gesture, including the release.
   const living = await browser.newContext({ ...mobile, timezoneId: "America/Vancouver" });
   try {
     const home = await living.newPage();
@@ -3338,6 +3338,33 @@ try {
     await home.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await home.locator(".months-row button").last().tap();
     assert.equal(await amount.innerText(), "$3,225.93");
+    // the month's flower: it is there to be seen; a tap on one of its outer petals says what they are (the rent) and leads
+    // to those lines, one on its heart says what was kept, and one beside it puts it all back
+    const flower = home.locator(".bloom-stage"), asked = home.locator(".bloom-pick"), worth = home.locator(".bloom-worth");
+    assert.match(await flower.getAttribute("aria-label") ?? "", /^这个月花的钱画成一朵花：住房 54%、/);
+    assert.equal(await worth.innerText(), "一瓣花掉 $50\n一籽留下 $50");
+    await until(home, `(() => {
+      const it = document.querySelector(".bloom-stage"), small = document.createElement("canvas");
+      small.width = small.height = 60;
+      it.dispatchEvent(new Event("redraw"));
+      const pen = small.getContext("2d");
+      pen.drawImage(it, 0, 0, 60, 60);
+      return pen.getImageData(0, 0, 60, 60).data.filter((a, i) => i % 4 === 3 && a > 200).length > 700;
+    })()`, "the flower is drawn");
+    await flower.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const bed = (await flower.boundingBox())!, touched = (x: number, y: number) => home.touchscreen.tap(bed.x + bed.width * x, bed.y + bed.height * y);
+    await touched(0.27, 0.37);
+    assert.equal(await asked.innerText(), "住房\n$1,750.00\n54%");
+    await touched(0.5, 0.36);
+    assert.match(await asked.innerText(), /^留下\n\$1,6\d\d\.\d\d\n3\d%$/);
+    await touched(0.03, 0.03);
+    await worth.waitFor();
+    await touched(0.27, 0.37);
+    await asked.tap();
+    await home.locator(".ledger-only-head", { hasText: "住房" }).waitFor();
+    await home.goBack();
+    await months.waitFor();
+    await home.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     // the month's line on the overview: by the day under the finger, then back to all of it
     await home.locator(".month-more").tap();
     const line = home.locator(".overview-hero .month-line"), figure = home.locator(".overview-hero-amount");
@@ -4559,8 +4586,8 @@ try {
     await homeTitle(aged).waitFor();
     const cards = await aged.evaluate(`[...document.querySelectorAll(".wallet-card-face")].map((card) => getComputedStyle(card).backgroundImage)`) as string[];
     assert.ok(cards.length > 1 && cards.every((card) => /^linear-gradient\(135deg, rgb\(/.test(card)) && new Set(cards).size > 1, `each account's card has its colour: ${cards}`);
-    const months = await aged.evaluate(`[...document.querySelectorAll(".months-bar [class*=category-]")].map((part) => getComputedStyle(part).color)`) as string[];
-    assert.ok(new Set(months).size > 3, `the months are in their categories' colours: ${months}`);
+    const spent = await aged.evaluate(`[...document.querySelectorAll(".spend-fill")].map((part) => getComputedStyle(part).fill)`) as string[];
+    assert.ok(new Set(spent).size > 3, `where the month went is in its categories' colours: ${spent}`);
     await screen(aged, "older-phone-home-zh");
     await aged.getByRole("button", { name: "导入账单", exact: true }).click();
     await aged.setInputFiles("#statement-file", file("aged.csv", "Date,Description,Amount\n2026-12-01,WILLOW CORNER 4500123456789012 VANCOUVER BC,-12.34\n2026-12-03,WILLOW NOOK,-6.25\n"));

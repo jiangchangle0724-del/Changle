@@ -158,6 +158,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   const root = useRef<HTMLDivElement>(null);
   useSpendBars(root);
   const [, redraw] = useState(0);
+  // (a line of where the money went, under the mouse: its petals come forward)
+  const [pointed, point] = useState<string | null>(null);
   useRates(store);
   if (!store || !home) return <div class="dashboard" />;
 
@@ -204,7 +206,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
       <WalletArt />
     </section>}
     <div class="dash-main">
-      {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))}
+      {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))} asked={pointed === null ? undefined : pointed || null}
         note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
         pick={many && <div class="currency-pick" role="group" aria-label={t("currencyPick")}>
           {home.months.map((m) => <button type="button" key={m.currency} aria-pressed={m.currency === currency} onClick={() => choose({ currency: m.currency })}>{m.currency}</button>)}
@@ -222,7 +224,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           <span class="sub" id="dash-where">{t("whereTitle", { month: monthName(month) })}{many ? ` · ${currency}` : ""}</span>
           <span class="panel-more">{t("whereAll")}</span><Chevron />
         </button></h2>
-        <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
+        <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} onAt={point} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
       </section>}
       {home.lines > 0 && <Plans budgets={home.budgets} goals={home.goals} goalReady={home.goalReady} categoryText={categoryText} toBudgets={budgets} toGoals={goals} />}
       {/* (last of what is theirs: they come once the home has painted, and grow when all of them are asked for) */}

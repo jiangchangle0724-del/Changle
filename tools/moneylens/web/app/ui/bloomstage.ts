@@ -45,14 +45,15 @@ const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smooth = (t: number): number => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 
 /**
- * Puts them on the canvas; null where it cannot be drawn. `still`: the person asked for less motion; `grown`: they have
- * seen it grow, and find it open. `bed`: the row the months stand in (without one there is the large one alone).
- * `tapped` and `over`: the group of the petal under a tap, or under a mouse; `HEART` for the seeds, null beside the
- * flower. `failed`: it cannot be drawn after all.
+ * Puts them on the canvas; null where it cannot be drawn. `grown`: the person has seen it grow, and finds it open. `bed`:
+ * the row the months stand in (without one there is the large one alone). `tapped` and `over`: the group of the petal
+ * under a tap, or under a mouse; `HEART` for the seeds, null beside the flower. `failed`: it cannot be drawn after all.
  */
-export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapped, over, failed }: { still: boolean; grown: boolean; bed: Bed | null; tapped: (group: number | null) => void; over: (group: number | null) => void; failed: () => void }): Stage | null {
+export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, over, failed }: { grown: boolean; bed: Bed | null; tapped: (group: number | null) => void; over: (group: number | null) => void; failed: () => void }): Stage | null {
   const garden = Garden.on(canvas, canvas.clientWidth > 460 ? 2048 : 1024);
   if (!garden) return null;
+  // (asked for less motion, now or later: everything is where it is going, at once)
+  const less = matchMedia("(prefers-reduced-motion: reduce)");
   type Slot = { flower: Flower; up: Spring; grown: Spring; tall: Spring };
   const slots: Slot[] = [], events = new AbortController(), heed = { signal: events.signal };
   garden.view = { high: 62, far: FAR, wide: WIDE, at: [0, 0, 0] };
@@ -61,6 +62,8 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
   let ready = false, shown = false, visible = false, frame = 0, last = 0, spin = 0, until = 0, live = true, at = 0;
   let waiting: { plants: readonly Plant[]; at: number } | null = null, w = 1, h = 1, per = 1;
   const aim = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
+  // (a phone that cannot keep up draws fewer points, and then only what the finger asks for)
+  let fine = 1, calm = false, gap = 0, frames = 0;
 
   /** A point of the canvas (in its own pixels), so near the eye, in the world. */
   const there = (x: number, y: number, near: number): [number, number, number] => {
@@ -68,7 +71,7 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
     return [across, up * Math.sin(HIGH) - near * Math.cos(HIGH), up * Math.cos(HIGH) + near * Math.sin(HIGH)];
   };
   const fit = (): void => {
-    const box = canvas.getBoundingClientRect(), dense = Math.min(2, window.devicePixelRatio || 1);
+    const box = canvas.getBoundingClientRect(), dense = Math.min(2, window.devicePixelRatio || 1) * fine;
     w = Math.max(1, box.width);
     h = Math.max(1, box.height);
     per = 2 * Math.tan(WIDE * Math.PI / 360) * FAR / h;
@@ -86,7 +89,7 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
   const place = (now: number): void => {
     const row = bed && slots.length > 1 ? bed : null, foot = row ? h - row.foot : h, wide = row ? (w - 2 * row.side) / slots.length : w;
     const small = row ? Math.min(row.head, wide * 1.04) : 0, room = (row ? foot - row.reach - small / 2 : h) - (row?.top ?? 0);
-    const big = Math.min(room / 1.02, w * 0.74), middle = (row?.top ?? 0) + room / 2, sway = still ? 0 : Math.max(0, Math.min(1, (until - now) / 2600));
+    const big = Math.min(room / 1.02, w * 0.74), middle = (row?.top ?? 0) + room / 2, sway = Math.max(0, Math.min(1, (until - now) / 2600));
     slots.forEach(({ flower, up, grown, tall }, i) => {
       const e = row ? up.now : 1, own = (row?.side ?? 0) + wide * (i + 0.5), low = foot - (row ? row.reach : 0) * tall.now * grown.now;
       const x = mix(own, w / 2, smooth(e)), y = mix(low, middle, e), near = 0.5 * e;
@@ -109,9 +112,14 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
   const tick = (now: number): void => {
     frame = 0;
     if (!live) return;
-    const dt = Math.min(0.034, Math.max(0.001, (now - last) / 1000));
+    const past = now - last, dt = Math.min(0.034, Math.max(0.001, past / 1000));
     last = now;
-    let moving = until > now && !still;
+    if (past < 400) gap = gap ? gap * 0.86 + past * 0.14 : past;
+    if (++frames > 16 && gap > 42) {
+      frames = 0;
+      if (fine > 0.6) (fine *= 0.72), fit(); else calm = true;
+    }
+    let moving = until > now;
     for (const slot of slots) {
       for (const s of [slot.up, slot.grown, slot.tall]) if (on(s, dt, 88, 15.4)) moving = true;
       if (slot.flower.step(dt)) moving = true;
@@ -130,9 +138,16 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
     if (!last || performance.now() - last > 200) last = performance.now() - 16;
     frame = requestAnimationFrame(tick);
   };
-  const stir = (): void => { until = performance.now() + REST; wake(); };
+  const stir = (): void => { until = calm || less.matches ? 0 : performance.now() + REST; wake(); };
   /** All of it where it is going, at once. */
-  const settle = (): void => { for (const s of slots) for (const it of [s.up, s.grown, s.tall]) (it.now = it.to), (it.pace = 0), (it.wait = 0); draw(); };
+  const settle = (): void => {
+    for (const s of slots) {
+      for (const it of [s.up, s.grown, s.tall]) (it.now = it.to), (it.pace = 0), (it.wait = 0);
+      s.flower.settle();
+    }
+    until = spin = lean.x = lean.y = aim.x = aim.y = 0;
+    draw();
+  };
 
   // (what draws it may still be on its way: asked for again with each frame, without holding the page up)
   const begin = (): void => {
@@ -165,11 +180,11 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
         slot.up.wait = first ? 0.12 : 0;
         if (first && open) (slot.grown.now = 1), (slot.up.now = slot.up.to), (slot.grown.wait = slot.up.wait = 0);
       }
-      slot.flower.set(look, still ? "still" : !fresh ? "turn" : first && open ? "wake" : "bloom");
+      slot.flower.set(look, less.matches ? "still" : !fresh ? "turn" : first && open ? "wake" : "bloom");
     });
     garden.flowers.splice(0, garden.flowers.length, ...slots.map((s) => s.flower));
     shown = true;
-    if (still) settle(); else stir();
+    if (less.matches) settle(); else stir();
   };
   // grown when it is first seen, not behind the person's back
   const sight = new IntersectionObserver(([entry]) => {
@@ -201,7 +216,7 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
   canvas.addEventListener("pointermove", (e) => {
     if (e.pointerType === "mouse" && !held) {
       const box = canvas.getBoundingClientRect();
-      if (!still) (aim.y = ((e.clientX - box.left) / box.width - 0.5) * LEAN * 1.8), (aim.x = ((e.clientY - box.top) / box.height - 0.5) * LEAN), stir();
+      if (!less.matches) (aim.y = ((e.clientX - box.left) / box.width - 0.5) * LEAN * 1.8), (aim.x = ((e.clientY - box.top) / box.height - 0.5) * LEAN), stir();
       over(under(e));
     }
     if (!held || held.id !== e.pointerId) return;
@@ -210,10 +225,10 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
     if (held.moved < TAP) return;
     if (!canvas.hasPointerCapture(e.pointerId)) canvas.setPointerCapture(e.pointerId);
     const to = held.turned + dx * 0.0085, dt = Math.max(1, e.timeStamp - held.at) / 1000;
-    if (!still) spin = spin * 0.6 + (to - place.turn) / dt * 0.4;
+    if (!less.matches) spin = spin * 0.6 + (to - place.turn) / dt * 0.4;
     held.at = e.timeStamp;
     place.turn = to;
-    if (still) draw(); else stir();
+    if (less.matches) draw(); else stir();
   }, heed);
   const release = (e: PointerEvent): void => {
     if (!held || held.id !== e.pointerId) return;
@@ -221,18 +236,21 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
     spin = Math.max(-9, Math.min(9, spin));
     if (held.moved < TAP && e.type === "pointerup") tapped(under(e));
     held = null;
-    if (!still) stir();
+    if (!less.matches) stir();
   };
   canvas.addEventListener("pointerup", release, heed);
   canvas.addEventListener("pointercancel", release, heed);
-  canvas.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") (aim.x = aim.y = 0), over(null), still || stir(); }, heed);
+  canvas.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") (aim.x = aim.y = 0), over(null), stir(); }, heed);
   // the page scrolling by, its face follows the reader's
-  if (!still) addEventListener("scroll", () => {
-    if (!visible) return;
+  addEventListener("scroll", () => {
+    if (!visible || less.matches) return;
     const box = canvas.getBoundingClientRect();
     aim.x = Math.max(-1, Math.min(1, ((box.top + box.height / 2) / innerHeight - 0.45) * 1.5)) * LEAN;
     wake();
   }, { passive: true, signal: events.signal });
+  less.addEventListener?.("change", () => { if (less.matches && shown) settle(); }, heed);
+  // (whoever is about to copy the canvas asks for it first: a browser clears what it has shown)
+  canvas.addEventListener("redraw", draw, heed);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); }, heed);
 
   return {
@@ -242,13 +260,11 @@ export function stage(canvas: HTMLCanvasElement, { still, grown: open, bed, tapp
       at = next;
       spin = 0;
       slots.forEach((s, i) => { s.up.to = i === at ? 1 : 0; if (i !== at) s.flower.focus(null); });
-      if (still) settle(); else stir();
+      if (less.matches) settle(); else stir();
     },
     focus(group) {
       slots[at]?.flower.focus(group);
-      if (!still) return stir();
-      for (let i = 0; i < 90; i++) slots[at]?.flower.step(1 / 30);
-      draw();
+      if (less.matches) settle(); else stir();
     },
     picture(across, down, other) {
       const kept = { view: garden.view, flowers: garden.flowers.splice(0), wall: garden.wall }, { flower } = slots[at]!, { stem } = flower, was = { ...flower.place };

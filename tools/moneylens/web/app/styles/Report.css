@@ -20,7 +20,7 @@
 /* a category's year: its months as small bars under its name; pressed, its months in figures */
 .year-bars { grid-area: bar; display: block; width: 100%; height: var(--space-6); }
 .year-slot { fill: var(--color-line); }
-.year-bar { fill: currentColor; }
+.year-bar { fill: var(--petal, currentColor); }
 .year-line > .chevron { transition: rotate var(--dur-enter) var(--ease-out); }
 .year-line[aria-expanded="false"] > .chevron { rotate: 90deg; }
 .year-line[aria-expanded="true"] > .chevron { rotate: -90deg; }

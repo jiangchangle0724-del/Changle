@@ -1,30 +1,13 @@
 /* The months as flowers (Bloom.tsx, bloomstage.ts): what a petal is worth, the flowers, and the months under them. */
 
-/* What the petals are made of: the same hues as the categories have everywhere, as light as a petal is. */
-.petal { position: absolute; visibility: hidden; color: color-mix(in oklab, var(--haze) 62%, var(--color-paper)); }
-.petal.category-housing { color: color-mix(in oklab, var(--gel-blue) 80%, var(--cobalt)); }
-.petal.category-utilities { color: color-mix(in oklab, var(--gel-cyan) 88%, var(--cobalt)); }
-.petal.category-groceries { color: color-mix(in oklab, var(--gel-lemon) 45%, var(--gel-amber)); }
-.petal.category-dining { color: color-mix(in oklab, var(--gel-tangerine) 62%, var(--gel-coral)); }
-.petal.category-transport { color: color-mix(in oklab, var(--gel-lime) 74%, var(--gel-jade)); }
-.petal.category-shopping { color: var(--gel-orchid); }
-.petal.category-health { color: color-mix(in oklab, var(--gel-rose) 55%, var(--gel-pink)); }
-.petal.category-entertainment { color: color-mix(in oklab, var(--gel-periwinkle) 88%, var(--cobalt)); }
-.petal.category-subscriptions { color: color-mix(in oklab, var(--gel-violet) 84%, var(--cobalt)); }
-.petal.category-travel { color: color-mix(in oklab, var(--gel-cyan) 62%, var(--cobalt)); }
-.petal.category-education { color: color-mix(in oklab, var(--gel-pink) 82%, var(--gel-coral)); }
-.petal.category-family { color: color-mix(in oklab, var(--gel-orchid) 62%, var(--gel-violet)); }
-.petal.category-gifts { color: color-mix(in oklab, var(--gel-violet) 58%, var(--cobalt)); }
-.petal.category-insurance { color: color-mix(in oklab, var(--gel-blue) 45%, var(--cobalt)); }
-.petal.category-fees { color: color-mix(in oklab, var(--gel-honey) 55%, var(--gel-amber)); }
-.petal.category-taxes { color: color-mix(in oklab, var(--gel-lemon) 66%, var(--fog)); }
-.petal.category-other { color: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--haze)); }
+/* (asked for its colour, and gone again) */
+.petal { position: absolute; visibility: hidden; color: var(--petal); }
 
 /* what a petal is worth; or, once one is asked about, what it stands for (as high as each other, so that nothing moves) */
 .bloom-key { display: grid; place-items: center; min-height: var(--tap); text-align: center; }
 .bloom-worth { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-6); color: var(--color-text-2); font-size: var(--text-sm); }
 .bloom-worth > span { display: inline-flex; align-items: center; gap: var(--space-2); }
-.bloom-worth svg { block-size: var(--space-4); fill: currentColor; }
+.bloom-worth svg { block-size: var(--space-4); fill: var(--petal); }
 .bloom-worth .bloom-seed { margin-inline: 0; }
 .bloom-pick {
   display: inline-flex;
@@ -39,7 +22,7 @@
 }
 .bloom-pick strong { font-variant-numeric: tabular-nums; }
 .bloom-part { color: var(--color-text-2); font-variant-numeric: tabular-nums; }
-.bloom-seed { inline-size: var(--space-3); block-size: var(--space-3); margin-inline-start: var(--space-1); border-radius: 50%; background: var(--gel-amber); }
+.bloom-seed { inline-size: var(--space-3); block-size: var(--space-3); margin-inline-start: var(--space-1); border-radius: var(--r-pill); background: var(--gel-amber); }
 
 /* (a finger across it turns the flower, one up or down scrolls the page) */
 .bloom-stage { display: block; inline-size: calc(100% + var(--space-4) * 2); block-size: var(--stage); margin-inline: calc(var(--space-4) * -1); touch-action: pan-y pinch-zoom; cursor: grab; }
@@ -59,8 +42,8 @@
 .months-plot { position: relative; display: block; width: 100%; height: calc(var(--space-12) * 2 + var(--space-3)); overflow: visible; pointer-events: none; }
 .months-bar { opacity: 0.32; transition: opacity var(--dur-enter) var(--ease-out); }
 .months-bar.is-at { opacity: 1; }
-.months-bar rect { fill: currentColor; }
-.months-rest { color: color-mix(in oklab, var(--fog) 72%, var(--color-paper)); }
+.months-bar rect { fill: var(--petal, currentColor); }
+.months-bar .months-rest { fill: color-mix(in oklab, var(--fog) 72%, var(--color-paper)); }
 
 @media (prefers-reduced-motion: reduce) {
   .months-spot, .months-bar { transition: none; }

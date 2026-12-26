@@ -221,6 +221,17 @@ export class Flower {
   /** The group of petal `i`. */
   groupOf(i: number): number | null { return i < this.count ? this.groups[i]! : null; }
 
+  /** All of it where it is going, at once. */
+  settle(): void {
+    this.wait.fill(0);
+    this.seedWait.fill(0);
+    this.now.set(this.aim);
+    this.pace.fill(0);
+    for (let j = 0; j <= this.grains; j++) (this.seeds[j * SEED + 3] = this.seedAim[j]!), (this.seedPace[j] = 0);
+    this.scale = this.size;
+    this.step(0.001);
+  }
+
   /** On by `dt` seconds. Whether anything still moves. */
   step(dt: number): boolean {
     const { now, aim, pace, wait } = this;

@@ -10,13 +10,12 @@ import { exponentOf } from "../../../src/core/money";
 import { getLang, t } from "../i18n";
 import { HEART, stage, type Plant, type Stage } from "./bloomstage";
 import { categoryClass } from "./category";
-import { bar, monthText, shortMonth } from "./charts";
+import { bar, monthText, shareText, shortMonth } from "./charts";
 import { amountText } from "./common";
 import type { Rgb } from "./flower3d";
 import { Chevron, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
 import { gestures } from "./motion";
-import { percent } from "./shares";
 
 /** The space between two parts of a bar, and between a bar's top and the room above it. */
 const GAP = 2, HEAD = 4, BAR = 24;
@@ -56,15 +55,21 @@ let grown = false;
 /** What of the flower is asked about: a category (null, the unsorted), or what was kept. */
 type Part = { category: string | null } | "kept";
 
-export function Blooms({ months, month, choose, currency, categoryText, open, running }: {
+export function Blooms({ months, month, choose, currency, categoryText, open, running, asked }: {
   months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; categoryText: (id: string | null) => string;
   /** The lines of one category of the month shown. */
   open?: (category: string | null) => void;
   running: (on: boolean) => void;
+  /** The category pointed at in the list beside it (null, the unsorted). */
+  asked?: string | null;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), scene = useRef<Stage | null>(null), ink = useRef<ReturnType<typeof inks>>();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const scene = useRef<Stage | null>(null);
+  const ink = useRef<ReturnType<typeof inks>>();
   const [flat, setFlat] = useState(false);
-  const [picked, pick] = useState<Part | null>(null), [over, hover] = useState<Part | null>(null);
+  const [picked, pick] = useState<Part | null>(null);
+  const [over, hover] = useState<Part | null>(null);
   const { worth, blooms, order } = useMemo(() => {
     const worth = worthOf(months), blooms = months.map((m) => bloomOf(m, worth));
     // (a category keeps its number from month to month, so that the one brought forward stays forward)
@@ -87,7 +92,7 @@ export function Blooms({ months, month, choose, currency, categoryText, open, ru
     ink.current = inks(root.current!);
     const start = (): void => {
       scene.current = stage(it, {
-        still: matchMedia("(prefers-reduced-motion: reduce)").matches, grown, failed: () => setFlat(true),
+        grown, failed: () => setFlat(true),
         bed: { foot: 0, head: 48, reach: 72, top: 0, side: 8 },
         tapped: (group) => { gestures?.tick(); pick((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? null : next; }); },
         over: (group) => hover((was) => { const next = partOf(group); return JSON.stringify(next) === JSON.stringify(was) ? was : next; }),
@@ -106,7 +111,7 @@ export function Blooms({ months, month, choose, currency, categoryText, open, ru
   useEffect(() => { if (first.current) first.current = false; else scene.current?.plant(plants(), at); }, [blooms]);
   useEffect(() => { scene.current?.choose(at); }, [at]);
 
-  const part = over ?? picked, one = part && part !== "kept" ? shown.parts.find((p) => p.category === part.category) : undefined;
+  const part = asked === undefined ? over ?? picked : { category: asked }, one = part && part !== "kept" ? shown.parts.find((p) => p.category === part.category) : undefined;
   // (a category with nothing in this month is not held forward, nor what was kept where nothing was)
   const kept = part === "kept" && shown.seeds > 0, group = one ? order.indexOf(one.category) : kept ? HEART : null;
   useEffect(() => { scene.current?.focus(group); }, [group, at, blooms]);
@@ -115,20 +120,33 @@ export function Blooms({ months, month, choose, currency, categoryText, open, ru
   return <div class="bloom" ref={root}>
     {!flat && <>
       <p class="bloom-key" key={one || kept ? "one" : "all"}>
-        {one ? <button type="button" class="bloom-pick" onClick={() => open?.(one.category)} disabled={!open}>
-          <Swatch category={one.category} size="sm" /><span>{categoryText(one.category)}</span><strong>{amountText(one.amount, currency)}</strong><span class="bloom-part">{percent(one.amount, total)}</span>{open && <Chevron />}
-        </button> : kept ? <span class="bloom-pick"><span class="bloom-seed" aria-hidden="true" /><span>{t("bloomKept")}</span><strong>{amountText(sum.net, currency)}</strong><span class="bloom-part">{percent(sum.net, sum.income)}</span></span>
-          : shown.petals > 0 && <span class="bloom-worth">
-            <span><svg class={categoryClass(shown.parts[0]!.category)} viewBox="0 0 12 16" aria-hidden="true"><path d={PETAL} /></svg>{t("bloomSpent", { amount: roundText(worth, currency) })}</span>
-            {shown.seeds > 0 && <span><span class="bloom-seed" aria-hidden="true" />{t("bloomSaved", { amount: roundText(worth, currency) })}</span>}
-          </span>}
+        {one || kept ? <Asked one={one} sum={sum} total={total} currency={currency} categoryText={categoryText} open={open} />
+          : shown.petals > 0 && <Worth of={shown} amount={roundText(worth, currency)} />}
       </p>
       <canvas class="bloom-stage" ref={canvas} role="img" aria-label={shown.petals
-        ? t("bloomLabel", { list: shown.parts.slice(0, 6).map((p) => `${categoryText(p.category)} ${percent(p.amount, total)}`).join(getLang() === "zh" ? "、" : ", ") })
+        ? t("bloomLabel", { list: shown.parts.slice(0, 6).map((p) => `${categoryText(p.category)} ${shareText(p.amount, total)}`).join(getLang() === "zh" ? "、" : ", ") })
         : t("bloomNone")} />
     </>}
     {(flat || months.length > 1) && <Months months={months} month={shown.month} choose={choose} currency={currency} running={running} flat={flat} />}
   </div>;
+}
+
+/** What a petal is worth, and a seed. */
+function Worth({ of, amount }: { of: Bloom; amount: string }) {
+  return <span class="bloom-worth">
+    <span><svg class={categoryClass(of.parts[0]!.category)} viewBox="0 0 12 16" aria-hidden="true"><path d={PETAL} /></svg>{t("bloomSpent", { amount })}</span>
+    {of.seeds > 0 && <span><span class="bloom-seed" aria-hidden="true" />{t("bloomSaved", { amount })}</span>}
+  </span>;
+}
+
+/** What the petal asked about stands for, and the way to its lines; or, asked about its seeds, what was kept. */
+function Asked({ one, sum, total, currency, categoryText, open }: { one: Bloom["parts"][number] | undefined; sum: MonthSum; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
+  if (!one) return <span class="bloom-pick">
+    <span class="bloom-seed" aria-hidden="true" /><span>{t("bloomKept")}</span><strong>{amountText(sum.net, currency)}</strong><span class="bloom-part">{shareText(sum.net, sum.income)}</span>
+  </span>;
+  return <button type="button" class="bloom-pick" onClick={() => open?.(one.category)} disabled={!open}>
+    <Swatch category={one.category} size="sm" /><span>{categoryText(one.category)}</span><strong>{amountText(one.amount, currency)}</strong><span class="bloom-part">{shareText(one.amount, total)}</span>{open && <Chevron />}
+  </button>;
 }
 
 /**

@@ -1205,34 +1205,35 @@ ul {
 }
 .chart-details[open] > summary::before { transform: rotate(45deg); }
 /* The category id, not its index, picks a colour. The same hue is mixed toward paper for the soft light
-   on a card, toward ink everywhere else. These darker mixes also clear AA for text on white. */
-.category-unsorted { color: var(--color-text-2); }
-.category-housing { color: color-mix(in oklab, var(--gel-blue) 73%, var(--category-base)); }
-.category-utilities { color: color-mix(in oklab, var(--gel-cyan) 67%, var(--category-base)); }
-.category-groceries { color: color-mix(in oklab, var(--gel-lemon) 52%, var(--category-base)); }
-.category-dining { color: color-mix(in oklab, var(--gel-tangerine) 68%, var(--category-base)); }
-.category-transport { color: color-mix(in oklab, var(--gel-lime) 54%, var(--category-base)); }
-.category-shopping { color: color-mix(in oklab, var(--gel-orchid) 72%, var(--category-base)); }
-.category-health { color: color-mix(in oklab, var(--gel-rose) 57%, var(--category-base)); }
-.category-entertainment { color: color-mix(in oklab, var(--gel-periwinkle) 67%, var(--category-base)); }
-.category-subscriptions { color: color-mix(in oklab, var(--gel-violet) 78%, var(--category-base)); }
-.category-travel { color: color-mix(in oklab, var(--gel-cyan) 50%, var(--category-base)); }
-.category-education { color: color-mix(in oklab, var(--gel-pink) 58%, var(--category-base)); }
-.category-family { color: color-mix(in oklab, var(--gel-orchid) 51%, var(--category-base)); }
-.category-gifts { color: color-mix(in oklab, var(--gel-violet) 54%, var(--category-base)); }
-.category-insurance { color: color-mix(in oklab, var(--gel-blue) 48%, var(--category-base)); }
-.category-fees { color: color-mix(in oklab, var(--gel-honey) 51%, var(--category-base)); }
-.category-taxes { color: color-mix(in oklab, var(--gel-lemon) 37%, var(--category-base)); }
-.category-other { color: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--category-base)); }
+   on a card, toward ink for signs and words: these darker mixes also clear AA for text on white. --petal is
+   the hue at its brightest, as the flower has it (Bloom.tsx), for whatever is an area: bars, rings, keys. */
+.category-unsorted { color: var(--color-text-2); --petal: color-mix(in oklab, var(--gel-periwinkle) 34%, var(--haze)); }
+.category-housing { color: color-mix(in oklab, var(--gel-blue) 73%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-blue) 80%, var(--cobalt)); }
+.category-utilities { color: color-mix(in oklab, var(--gel-cyan) 67%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-cyan) 88%, var(--cobalt)); }
+.category-groceries { color: color-mix(in oklab, var(--gel-lemon) 52%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-lemon) 45%, var(--gel-amber)); }
+.category-dining { color: color-mix(in oklab, var(--gel-tangerine) 68%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-tangerine) 62%, var(--gel-coral)); }
+.category-transport { color: color-mix(in oklab, var(--gel-lime) 54%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-lime) 74%, var(--gel-jade)); }
+.category-shopping { color: color-mix(in oklab, var(--gel-orchid) 72%, var(--category-base)); --petal: var(--gel-orchid); }
+.category-health { color: color-mix(in oklab, var(--gel-rose) 57%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-rose) 55%, var(--gel-pink)); }
+.category-entertainment { color: color-mix(in oklab, var(--gel-periwinkle) 67%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-periwinkle) 88%, var(--cobalt)); }
+.category-subscriptions { color: color-mix(in oklab, var(--gel-violet) 78%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-violet) 84%, var(--cobalt)); }
+.category-travel { color: color-mix(in oklab, var(--gel-cyan) 50%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-cyan) 62%, var(--cobalt)); }
+.category-education { color: color-mix(in oklab, var(--gel-pink) 58%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-pink) 82%, var(--gel-coral)); }
+.category-family { color: color-mix(in oklab, var(--gel-orchid) 51%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-orchid) 62%, var(--gel-violet)); }
+.category-gifts { color: color-mix(in oklab, var(--gel-violet) 54%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-violet) 58%, var(--cobalt)); }
+.category-insurance { color: color-mix(in oklab, var(--gel-blue) 48%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-blue) 45%, var(--cobalt)); }
+.category-fees { color: color-mix(in oklab, var(--gel-honey) 51%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-honey) 55%, var(--gel-amber)); }
+.category-taxes { color: color-mix(in oklab, var(--gel-lemon) 37%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-lemon) 66%, var(--fog)); }
+.category-other { color: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--haze)); }
 /* Income: mint through teal. */
-.category-pay { color: color-mix(in oklab, var(--gel-mint) 58%, var(--category-base)); }
-.category-benefits { color: color-mix(in oklab, var(--gel-jade) 50%, var(--category-base)); }
-.category-interest { color: color-mix(in oklab, var(--gel-aqua) 61%, var(--category-base)); }
-.category-other-income { color: color-mix(in oklab, var(--gel-mint) 37%, var(--category-base)); }
+.category-pay { color: color-mix(in oklab, var(--gel-mint) 58%, var(--category-base)); --petal: var(--gel-mint); }
+.category-benefits { color: color-mix(in oklab, var(--gel-jade) 50%, var(--category-base)); --petal: var(--gel-jade); }
+.category-interest { color: color-mix(in oklab, var(--gel-aqua) 61%, var(--category-base)); --petal: var(--gel-aqua); }
+.category-other-income { color: color-mix(in oklab, var(--gel-mint) 37%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-mint) 60%, var(--gel-lime)); }
 /* Transfers: slate, kept apart from money in and money out. */
-.category-transfer { color: color-mix(in oklab, var(--fog) 90%, var(--category-base)); }
-.category-card-payment { color: color-mix(in oklab, var(--haze) 53%, var(--category-base)); }
-.category-investing { color: color-mix(in oklab, var(--haze) 35%, var(--category-base)); }
+.category-transfer { color: color-mix(in oklab, var(--fog) 90%, var(--category-base)); --petal: var(--haze); }
+.category-card-payment { color: color-mix(in oklab, var(--haze) 53%, var(--category-base)); --petal: color-mix(in oklab, var(--haze) 80%, var(--fog)); }
+.category-investing { color: color-mix(in oklab, var(--haze) 35%, var(--category-base)); --petal: color-mix(in oklab, var(--haze) 55%, var(--fog)); }
 
 /* ---------- monthly budgets ---------- */
 .budget-rows, .budget-editor, .budget-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
@@ -1261,7 +1262,7 @@ ul {
 .budget-meter > svg { grid-area: 1 / 1; display: block; width: 100%; }
 .budget-bar { height: var(--space-2); overflow: hidden; border-radius: var(--r-pill); background: var(--color-raised); }
 .budget-mark { height: var(--space-4); overflow: visible; }
-.budget-used { fill: currentColor; }
+.budget-used { fill: var(--petal, currentColor); }
 .budget-ahead .budget-used { fill: var(--color-warning); }
 .budget-over .budget-used { fill: var(--color-danger); }
 .budget-past { fill: color-mix(in oklab, var(--color-danger) 78%, var(--color-paper)); }
@@ -1791,7 +1792,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .spend-pick.spend-flat { grid-template-areas: "key name amount go"; }
 .spend-rest > .spend-name { color: var(--color-text-2); }
 .spend-track { fill: var(--color-raised); }
-.spend-fill { fill: currentColor; }
+.spend-fill { fill: var(--petal, currentColor); }
 @media (max-width: 390px) {
   .spend-row:lang(en) { column-gap: var(--space-2); font-size: var(--text-sm); }
 }
@@ -1818,7 +1819,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--tap) * 1.6), 4rem), 1fr)); gap: var(--space-4) var(--space-2); list-style: none; }
 .plan { display: grid; justify-items: center; align-content: start; width: 100%; text-align: center; }
 .dial { width: calc(var(--tap) + var(--space-4)); height: calc(var(--tap) + var(--space-4)); }
-.dial .ring-fill { stroke: currentColor; }
+.dial .ring-fill { stroke: var(--petal, currentColor); }
 .dial-sign { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .dial-over .ring-fill { stroke: var(--color-danger); }
 .dial-ahead .ring-fill { stroke: var(--color-warning); }
@@ -1934,7 +1935,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   width: calc(var(--space-8) + var(--space-1));
   height: calc(var(--space-8) + var(--space-1));
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, currentColor 13%, var(--color-paper));
+  background: color-mix(in oklab, var(--petal, currentColor) 30%, var(--color-paper));
 }
 .swatch-sm {
   width: var(--space-6);

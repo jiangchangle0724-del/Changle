@@ -33,6 +33,12 @@ function preview() {
   layer.setAttribute("aria-hidden", "true");
   const shadow = layer.attachShadow({ mode: "closed" });
   const copy = main().parentElement!.cloneNode(true) as HTMLElement;
+  // (a canvas is copied without its picture)
+  const from = main().querySelectorAll("canvas");
+  copy.querySelectorAll("canvas").forEach((to, i) => {
+    from[i]!.dispatchEvent(new Event("redraw"));
+    to.getContext("2d")!.drawImage(from[i]!, 0, 0);
+  });
   copy.querySelector(".nav")?.remove();
   // (a rule that starts at <html> does not reach in here: the way back that the page itself does not show is taken out)
   if (!main().querySelector<HTMLElement>(".back-btn")?.offsetParent) copy.querySelector(".back-btn")?.remove();
