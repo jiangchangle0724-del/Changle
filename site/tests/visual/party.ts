@@ -8,18 +8,23 @@ export const ME = 'visual-phone';
 /**
  * A table of four that goes by the real rules (src/shared/engine), for a phone or a TV of the tests: `does` is somebody at it
  * doing something on their own phone, `asked` what this one has asked for (that part isn't played: a test does it if it wants).
+ * `tv`: there is one at the table too.
  */
-export async function table(page: Page, CODE: string) {
+export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
-  const room = new RoomEngine(freshRoom(CODE, NOW), { now: () => NOW, rand: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
+  // (its clock goes on by itself, and a little with everything somebody does: nobody's phone may send too often)
+  const began = Date.now();
+  let more = 0;
+  const clock = () => NOW + Date.now() - began + more;
+  const room = new RoomEngine(freshRoom(CODE, NOW), { now: clock, rand: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
   for (const [pid, name] of [[ME, '小雨'], ['p1', 'jj'], ['p2', 'Ann'], ['p3', 'Ben']]) room.hello(pid, name, pid === ME);
   room.flush();
   const lines = new Map<WebSocketRoute, string>();
   const asked: Action[] = [];
   const tell = (out = room.flush()) => {
     for (const [ws, pid] of lines) {
-      for (const e of out.events) ws.send(JSON.stringify({ t: 'event', e, now: NOW }));
-      ws.send(JSON.stringify({ t: 'room', now: NOW, room: { ...room.view(pid), screens: pid === ME ? 0 : 1 } }));
+      for (const e of out.events) ws.send(JSON.stringify({ t: 'event', e, now: clock() }));
+      ws.send(JSON.stringify({ t: 'room', now: clock(), room: { ...room.view(pid), screens: pid === ME && !tv ? 0 : 1 } }));
     }
   };
   await page.route(/rooms\.changle\.ca\/room\/\w+\/info/, route => route.fulfill({ json: room.info() }));
@@ -27,7 +32,7 @@ export async function table(page: Page, CODE: string) {
     ws.onMessage(raw => {
       if (raw === '?') return ws.send('!');
       const m = JSON.parse(String(raw)) as { t: string; c?: number; pid: string; screen?: boolean; a?: Action };
-      if (m.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: m.c, s: NOW }));
+      if (m.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: m.c, s: clock() }));
       if (m.t === 'act' && m.a) asked.push(m.a);
       if (m.t !== 'hello') return;
       if (m.screen) room.screenHello(m.pid, false);
@@ -37,10 +42,12 @@ export async function table(page: Page, CODE: string) {
   });
   await page.addInitScript(({ code, me }) => {
     localStorage.setItem('lazysusan.name', '小雨');
+    localStorage.setItem('lazysusan.pid', me);
     sessionStorage.setItem(`changle.table.${code}`, me);
   }, { code: CODE, me: ME });
   /** one of the others does something on their phone */
   const does = (pid: string, a: Action) => {
+    more += 200;
     room.act(pid, a);
     tell();
   };

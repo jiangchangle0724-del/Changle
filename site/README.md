@@ -57,7 +57,7 @@
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
 - `src/data/passphrase.ts` 接头暗号的词（日常和温哥华两包，中英文各写各的，另有一张同义对照给混合局用；`tests/passphrase.test.ts` 查数量、重复和长短）
-- `src/data/king.ts` 国王的圣旨（150 道，三档尺度；画面、3D 大殿和声音在 `src/party/king/`）
+- `src/data/king.ts` 国王的圣旨（三档尺度，一共 741 道：连着 `kingHot.ts` 特辣 18+、`kingWorld.ts` 各国玩法、`kingFate.ts` 天意转轮；画面、3D 大殿和声音在 `src/party/king/`）
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
@@ -115,7 +115,7 @@ npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的
 npx tsx tests/drama-stage.test.ts   # 戏精大赏：每个角色都有戏服、画得出来，每种表情都有脸；联机的手机和大屏不带着整个剧本库
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts # 现编一出：AI 交的剧本怎么读、怎么查、第二稿和用量
 npx tsx tests/duration.test.ts      # 带时间的大冒险和国王命令：读出几秒，中英文说的时间一样
-npx tsx tests/king.test.ts          # 国王游戏：150 道圣旨（三档、几个人、中英文、不许有的词）、发签（多一支是国王自己的）、三选一、留影图上的断行
+npx tsx tests/king.test.ts          # 国王游戏：741 道圣旨和天意的每一种结果（三档、几个人、中英文、不许有的词、哪国的）、发签（多一支是国王自己的）、三选一、留影图上的断行
 npx tsx tests/hide.test.ts          # 藏在人群里在桌上的替身规则：主人开局、只开一次
 npx tsx tests/split.test.ts         # 两清的算账：尾差、净额、最少转账，1 万个随机账本
 npx tsx tests/split-second.test.ts  # 两清的算账再算一遍：Codex 只照规则另写的一份（tests/split/second.ts），同一批 1 万个账本上和 core 逐项对比

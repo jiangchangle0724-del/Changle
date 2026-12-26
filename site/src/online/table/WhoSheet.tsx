@@ -141,7 +141,7 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
                   <i>
                     <Sparkles aria-hidden="true" />
                   </i>
-                  {zh ? "放烟花" : "Fireworks"}
+                  {zh ? "庆祝一下" : "Celebrate"}
                 </button>
               )}
               {isHost && seat.id !== mine && (
