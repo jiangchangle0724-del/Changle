@@ -1,28 +1,33 @@
-import { SlidersHorizontal } from "lucide-react";
+import { Maximize, SlidersHorizontal } from "lucide-react";
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { T } from "../i18n";
 import { useStore } from "../store";
 import { LangTab } from "../components/TopBar";
 import { Sheet } from "../components/Sheet";
-import { PenaltyStamp, type PenaltyCall } from "../components/PenaltyStamp";
+import { PenaltyStamp, type Company, type PenaltyCall } from "../components/PenaltyStamp";
 import { gameFrom, useBackCloses, useBackGuard } from "../router";
 import { refreshAudio } from "../lib/audio/core";
 import { personColor } from "../lib/people";
 import { track } from "../lib/track";
 import { GameHeader } from "../ui/GameHeader";
 import { RosterChip } from "../ui/RosterChip";
+import { NameFace } from "../party/common";
 import { ScreenHints } from "../ui/ScreenHints";
 import type { GameHeaderProps } from "../ui/types";
 import { useGameRun } from "./GameRun";
 import { GameTally } from "./GameTally";
 import { rememberPlayed } from "./played";
 import { useKeeping } from "./Resume";
-import { GAME_BY_ID, type GameId } from "./registry";
+import type { GameId } from "./registry";
 import { clearSaved, writeSavedDots } from "./saved";
 import "../ui/base.css";
 import "./GameShell.css";
 import { SoundNudge } from "../components/SoundNudge";
+import { LateSheet } from "../components/ScreenGuard";
+import { canGrow } from "../lib/toolbar";
+
+const BiggerSheet = lazy(() => import("../components/BiggerSheet"));
 
 export function usePenalty() {
   const [call, setCall] = useState<PenaltyCall | null>(null);
@@ -61,7 +66,9 @@ export type GameShellProps = {
   /** the screen's one or two buttons, at the bottom by the thumb; the main one goes last (on the right) */
   actions?: ReactNode;
   /** what can be chosen now: said in a few words above the buttons (淘汰赛 · 随机换歌), changed in a sheet */
-  setup?: { says: (string | false | undefined)[]; children: ReactNode };
+  setup?: { says: (string | false | undefined)[]; children: ReactNode | ((close: () => void) => ReactNode) };
+  /** the same game going on another way (我从来没有's 谁干的 after its cards): it has been counted as started */
+  counted?: boolean;
   /** the game counts the penalties itself, by name (我从来没有 stamps them on its own card): these stand in the tally, not this shell's count of its stamps */
   counts?: Record<string, number>;
   /** some of its penalties were things to do, not drinks (命运转盘's own slices): the tally says 罚得最多, not 喝得最多 */
@@ -69,10 +76,16 @@ export type GameShellProps = {
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…); given a way
       to close it, when they hold a button that goes on with the game (最佳称号: the group photo first) */
   recap?: ReactNode | ((keep: () => void) => ReactNode);
+  /** the tally's first line, for a game where nobody ever pays (一个人当裁判: how many you were right about) */
+  sofar?: string;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
+  /** and who can be asked over while they drink (流氓十三张's 小姐) */
+  company?: Company;
+  /** the stamp's names in fewer words ("everyone but Mia", `allBut`); the tally still counts `penalty.who` */
+  names?: ReactNode;
   /** the game shows the penalty itself, on the whole screen behind the stamp's words (七八九) */
   scene?: boolean;
   /** and its own button there in place of Continue (hold to drink) */
@@ -105,15 +118,21 @@ export function GameShell({
   counts,
   acts,
   recap,
+  sofar,
   bleed,
   figure,
+  company,
+  names: stampNames,
   scene = false,
   drink,
   gel,
+  counted: already = false,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  /** 画面更大: the browser's bars away (undefined: not asked for yet, so not here yet) */
+  const [bigger, setBigger] = useState<boolean>();
   // the game went on (or the choices went away) with the sheet still up: it goes too
   const canSet = !!setup;
   useEffect(() => {
@@ -131,7 +150,7 @@ export function GameShell({
     const id = window.setTimeout(() => void import("../components/PictureOut").catch(() => {}), 4000);
     return () => window.clearTimeout(id);
   }, []);
-  const counted = useRef(false);
+  const counted = useRef(already);
   useEffect(() => {
     if (game && !counted.current) {
       track("start", game, "one");
@@ -229,7 +248,7 @@ export function GameShell({
         status={status}
         sound={{ on: sound, onToggle: () => setSound(!sound) }}
         onHelp={() => setRulesOpen(true)}
-        extra={right}
+        extra={[...[right ?? []].flat(), ...(canGrow() ? [{ icon: Maximize, label: zh ? "画面更大" : "Bigger picture", onClick: () => setBigger(true) }] : [])]}
         onLang={() => setLang(lang === "zh" ? "en" : "zh")}
       />
       {roster && !roster.hidden && players.length > 0 && (
@@ -239,7 +258,7 @@ export function GameShell({
             const state = roster.out?.includes(p.id) ? "out" : roster.turn === p.id ? "turn" : "idle";
             return (
               <div role="listitem" key={p.id} data-turn={state === "turn" || undefined}>
-                <RosterChip name={p.name} lang={lang} size="seat" color={personColor(i)} state={state} drinks={dots[p.name] ?? 0} />
+                <RosterChip name={p.name} lang={lang} size="seat" face={<NameFace name={p.name} size={players.length > 6 ? 32 : 36} />} color={personColor(i)} state={state} drinks={dots[p.name] ?? 0} />
               </div>
             );
           })}
@@ -257,10 +276,11 @@ export function GameShell({
             </button>
           )}
           {actions && <div className="game-actions">{actions}</div>}
+          <i className="foot-edge" />
         </div>
       )}
       <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={gel ?? run?.gel}>
-        <div className="game-setup-body">{setup?.children}</div>
+        <div className="game-setup-body">{typeof setup?.children === "function" ? setup.children(() => setSetupOpen(false)) : setup?.children}</div>
         <div className="game-setup-done">
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSetupOpen(false)}>
             {zh ? "好了" : "Done"}
@@ -275,9 +295,14 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
-      <ScreenHints lang={lang} rotate={!game || !GAME_BY_ID[game]?.upright} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} sofar={sofar} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} company={company} names={stampNames} scene={scene} actions={drink} />
+      <ScreenHints lang={lang} onMore={() => setBigger(true)} />
+      {bigger !== undefined && (
+        <LateSheet open={bigger} onClose={() => setBigger(false)}>
+          <BiggerSheet open={bigger} onClose={() => setBigger(false)} />
+        </LateSheet>
+      )}
     </div>
     </MotionConfig>
   );

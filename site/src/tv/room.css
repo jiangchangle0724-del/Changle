@@ -161,6 +161,7 @@
   -webkit-mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
   mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
 }
+/* (on a feast the first two give way to what stands by the window, and glass or mirror balls hang for the others: styles/xmas.css, newyear.css) */
 /* out of focus: behind a game, and until the sharp pictures are here (under it, so it is only this that fades) */
 .room[data-here]:not([data-soft]) .room-soft {
   opacity: 0;

@@ -16,6 +16,9 @@
  * tab made one of its own (WebKit bugs 283419, 276687): still "running", and nothing tells the page.
  * Stopped and started it is back, so that is done whenever nobody would hear it: as a game opens, when
  * the window has the focus again, and before the first sound after a while of silence (`refreshAudio`).
+ *
+ * An iPhone gives its sound to one of two pages at a time, a page inside this one too: while YouTube's
+ * player has it (打碟's big screen), ours isn't started at all, or its song would stop (`lendSound`).
  */
 
 export type Bus = { c: AudioContext; out: GainNode; verb: GainNode; music: GainNode; dry: GainNode };
@@ -93,6 +96,8 @@ function startKeepAlive() {
 
 const GESTURES = ["touchend", "pointerup", "click", "keydown"] as const;
 let armed = false;
+/** another page's player inside this one has the phone's sound (`lendSound`): ours keeps quiet */
+let lent = false;
 
 /** Who wants to know when sound can or can't play (the "tap for sound" line, the TV's gate). */
 const watchers = new Set<() => void>();
@@ -104,8 +109,14 @@ export function onAudioState(f: () => void) {
   };
 }
 
-function onGesture() {
-  if (!enabled) return;
+/**
+ * The finger scrolls: its lifting starts no sound on a phone, that takes a tap. Tried all the same, the sound was made and
+ * stood still, so "no sound yet" dropped in over a shelf somebody had only swiped along, and pushed it down.
+ */
+let swiping = false;
+
+function onGesture(e?: Event) {
+  if (!enabled || lent || (swiping && e?.type === "touchend")) return;
   askForPlaybackSession();
   startKeepAlive();
   // the last tap couldn't bring this context back: a new one, made inside this tap so it may start
@@ -151,10 +162,29 @@ function settle(p: Promise<void>, ms = 1500) {
   return Promise.race([p.catch(() => {}), new Promise<void>((ok) => window.setTimeout(ok, ms))]);
 }
 
+/** how many stops and starts of our own are under way: meanwhile the sound isn't lost, however it looks */
+let restarting = 0;
+/** Stop it and start it again. Settles when it runs, or after a moment. */
+function restart(c: AudioContext) {
+  restarting++;
+  const back = c.suspend().then(() => c.resume());
+  void settle(back).then(() => {
+    restarting--;
+    tell();
+  });
+  return back;
+}
+
 /** Whether the context plays: running, with a clock that moves (an iPhone can say running and stand still). */
-function ticking(c: AudioContext, then: (ok: boolean) => void) {
+function ticking(c: AudioContext, then: (ok: boolean) => void, looks = 5) {
   const t0 = c.currentTime;
-  window.setTimeout(() => then(c.state === "running" && c.currentTime > t0), 400);
+  window.setTimeout(() => {
+    const ok = c.state === "running" && c.currentTime > t0;
+    // (we're just starting it again, as every game does when it opens: that says nothing yet. It was taken for lost, and
+    // on an iPhone "no sound yet" stood over the game from the tap that opened it to the next one)
+    if (!ok && restarting && looks > 1) ticking(c, then, looks - 1);
+    else then(ok);
+  }, 400);
 }
 
 /** a tap tried and the context still doesn't play: the next tap makes a new one */
@@ -195,9 +225,8 @@ function park() {
  * `ms`. For a moment when nothing plays, or when somebody says there is no sound: a game's next round, say.
  */
 export function refreshAudio(ms = 400): Promise<void> {
-  if (!A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
-  const { c } = A;
-  return settle(c.suspend().then(() => c.resume()), ms);
+  if (lent || !A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
+  return settle(restart(A.c), ms);
 }
 
 /** when a sound was last asked for, and an ear at the speaker: whether anything is to be heard right now */
@@ -222,6 +251,7 @@ function wake() {
   const now = Date.now();
   if (now - wakeAt < 300) return;
   wakeAt = now;
+  if (lent) return;
   askForPlaybackSession();
   if (!A || !enabled) return;
   const c = A.c;
@@ -247,6 +277,9 @@ export function initAudio() {
   if (installed || typeof window === "undefined") return;
   installed = true;
   askForPlaybackSession();
+  // (a browser that takes a touch for a scroll takes it from the page: pointercancel, and then only its touchend)
+  window.addEventListener("pointerdown", () => (swiping = false), { capture: true, passive: true });
+  window.addEventListener("pointercancel", () => (swiping = true), { capture: true, passive: true });
   arm();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") wake();
@@ -280,6 +313,22 @@ export function unlockAudio() {
   onGesture();
 }
 
+/**
+ * On an iPhone or iPad: the sound is YouTube's player's from now on (打碟 on the phone that is the TV), ours stays
+ * stopped till it's given back. Steve on Dec 24, his iPhone on the TV: "为什么放一会会自动停下来": a tap on the
+ * page, the window's focus coming back, or the little sound of someone sitting down started ours again, the
+ * phone took the sound from the song, and the song stopped. Elsewhere both play, and nothing changes.
+ */
+export function lendSound(on: boolean) {
+  if (lent === on || (on && !isIOS())) return;
+  lent = on;
+  if (on) {
+    disarm();
+    park();
+  } else if (document.visibilityState === "visible") wake();
+  tell();
+}
+
 export function audioRunning() {
   return !!A && A.c.state === "running";
 }
@@ -290,7 +339,7 @@ export function audioRunning() {
  * game started silent until a tap). Any tap brings it back (the gestures armed above).
  */
 export function soundBlocked() {
-  return enabled && !!A && (A.c.state !== "running" || stale);
+  return enabled && !lent && !!A && ((A.c.state !== "running" && !restarting) || stale);
 }
 
 /**
@@ -315,7 +364,7 @@ export function setEnabled(on: boolean) {
   if (!A) return;
   if (!on) {
     if (A.c.state === "running") void settle(A.c.suspend());
-  } else if (A.c.state !== "running") {
+  } else if (A.c.state !== "running" && !lent) {
     void settle(A.c.resume());
     arm();
   }
@@ -343,7 +392,7 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number) {
 }
 
 export function bus(): Bus | null {
-  if (!enabled || typeof window === "undefined") return null;
+  if (!enabled || lent || typeof window === "undefined") return null;
   try {
     if (!A) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -388,7 +437,7 @@ export function bus(): Bus | null {
       music.gain.value = 0.8;
       music.connect(out);
       c.onstatechange = () => {
-        if (c.state !== "running") arm();
+        if (c.state !== "running" && !lent) arm();
         tell();
       };
       A = { c, out, verb, music, dry };

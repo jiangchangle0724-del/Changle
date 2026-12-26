@@ -5,10 +5,12 @@ import type { StageEngine, Shot } from "../../party/undercover/engine";
 import type { FaceName } from "../../party/undercover/Face";
 import type { Look } from "../../party/undercover/Puppet";
 import { ucSfx } from "../../party/undercover/sounds";
+import { tellQuick } from "../../party/undercover/quick";
 import { Stage, type Light } from "../../party/undercover/Stage";
 import { Stamp } from "../../party/undercover/Stamp";
 import { useVerdict } from "../../party/undercover/useVerdict";
 import { Name, Say, WordPairCards } from "../../party/undercover/Words";
+import { READ_MS, WRITE_MS } from "../../shared/engine/games/undercover";
 import type { UcRole, UndercoverView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
@@ -30,14 +32,16 @@ export default function TvUndercover({ v, sound }: TvViewProps<UndercoverView>) 
   const runoff = v.pk.length > 0 && (v.phase === "talk" || v.phase === "vote");
   const { zh } = useLang();
   const clock =
-    v.phase === "talk" ? (
+    v.phase === "talk" && v.quick ? (
+      <TvClock key={`w${v.round}`} endsAt={v.endsAt} total={WRITE_MS} sound={sound} />
+    ) : v.phase === "talk" ? (
       <TvClock key={`t${v.round}-${runoff ? "pk" : ""}${v.speaker}`} endsAt={v.endsAt} total={TALK_MS} sound={sound} />
     ) : v.phase === "vote" ? (
-      <TvClock key={`v${v.round}${runoff ? "pk" : ""}`} endsAt={v.endsAt} total={VOTE_MS} sound={sound} />
+      <TvClock key={`v${v.round}${runoff ? "pk" : ""}`} endsAt={v.endsAt} total={v.quick ? READ_MS : VOTE_MS} sound={sound} />
     ) : v.phase === "guess" ? (
       <TvClock key={`g${v.round}`} endsAt={v.endsAt} total={GUESS_MS} sound={sound} />
     ) : null;
-  const tag = v.round > 0 && v.phase !== "setup" ? <RoundTag>{zh ? `第 ${v.round} 轮${runoff ? " · 加赛" : ""}` : `Round ${v.round}${runoff ? " · run-off" : ""}`}</RoundTag> : null;
+  const tag = v.round > 0 && v.phase !== "setup" ? <RoundTag>{v.quick ? (zh ? "快局" : "Quick game") : zh ? `第 ${v.round} 轮${runoff ? " · 加赛" : ""}` : `Round ${v.round}${runoff ? " · run-off" : ""}`}</RoundTag> : null;
   return (
     <TvShow game="undercover" className="tvu" phase={v.phase} round={tag} clock={clock}>
       <Office v={v} sound={sound} />
@@ -76,11 +80,16 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
     ));
 
   const word = v.phase === "word";
-  const speaker = v.phase === "talk" ? (v.order[v.speaker] ?? null) : null;
+  // 快局: everyone writes at once, on their own phone
+  const quick = playing && !!v.quick;
+  const writing = quick && v.phase === "talk";
+  const lines = v.wrote ?? [];
+  const speaker = v.phase === "talk" && !writing ? (v.order[v.speaker] ?? null) : null;
   useArrivals(v.ready, sound && word);
   const from = v.words ?? (v.adult ? "adult" : "daily");
   const wrote = (v.phase === "setup" && v.own?.wrote) || null;
   useArrivals(wrote ?? [], sound && !!wrote);
+  useArrivals(lines, sound && writing);
   useArrivals(v.voted, sound && v.phase === "vote");
   useEffect(() => {
     if (speaker && sound) sfx.woodblock(1.1, 0.7);
@@ -124,6 +133,8 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
   else if (word) {
     light = "low";
     each((id) => (v.ready.includes(id) ? { face: "happy", badge: { text: "✓", tone: "ok" } } : { face: "think", pose: "shy" }));
+  } else if (writing) {
+    each((id) => (lines.includes(id) ? { face: "happy", badge: { text: "✓", tone: "ok" } } : { face: "think" }));
   } else if (v.phase === "talk") {
     free = FREE.beside;
     shot = { kind: "ring", front: speaker, centre: speaker };
@@ -134,7 +145,7 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
     const lines = v.said.at(-1)?.desc ?? {};
     const some = Object.keys(lines).length > 0;
     shot = { kind: "line", ids: cast.filter((m) => v.alive.includes(m.id)).map((m) => m.id), head: 44, label: some ? 116 : 52 };
-    each((id, i) => ({ face: v.pk.includes(id) ? "worry" : IDLE[(i * 5 + v.round) % IDLE.length], tag: lines[id] ?? (some && (!v.pk.length || v.pk.includes(id)) ? (zh ? "口头说了" : "said it aloud") : null), badge: v.voted.includes(id) ? { text: "✓", tone: "ok" } : null }));
+    each((id, i) => ({ face: v.pk.includes(id) ? "worry" : IDLE[(i * 5 + v.round) % IDLE.length], tag: lines[id] ?? (some && (!v.pk.length || v.pk.includes(id)) ? (quick ? (zh ? "没写" : "wrote nothing") : zh ? "口头说了" : "said it aloud") : null), badge: v.voted.includes(id) ? { text: "✓", tone: "ok" } : null }));
   } else if (showing) {
     if (step === "count" || !v.out) {
       const ids = cast.filter((m) => v.alive.includes(m.id) || m.id === outId).map((m) => m.id);
@@ -163,10 +174,13 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
         continue;
       }
       const r = v.roles[id];
-      looks[id] = { role: r, face: lost(r) ? "cry" : r === "uc" ? "sly" : "happy", pose: lost(r) ? "slump" : "cheer", tag: roleName(r), tone: r };
+      looks[id] = { role: r, face: lost(r) ? "cry" : r === "uc" ? "sly" : "happy", pose: lost(r) ? "slump" : "cheer", tag: quick && r !== "civ" && (v.side ?? 0) > 1 && v.alive.includes(id) ? (zh ? "漏网" : "Got away") : roleName(r), tone: r };
     }
   }
-  const bulbs = useMemo(() => (v.phase === "talk" && v.endsAt ? { from: v.endsAt - offset - TALK_MS, ms: TALK_MS } : null), [v.phase, v.endsAt, offset]);
+  const bulbs = useMemo(() => {
+    const ms = quick ? WRITE_MS : TALK_MS;
+    return v.phase === "talk" && v.endsAt ? { from: v.endsAt - offset - ms, ms } : null;
+  }, [v.phase, v.endsAt, offset, quick]);
 
   /* ================================================================ the words */
   const say = (() => {
@@ -223,6 +237,7 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
           }
         />
       );
+    if (writing) return <Say k="write" head={zh ? "在手机上写一句话描述你的词" : "On your phone, describe your word in one line"} sub={<span className="tabular">{zh ? `大家同时写，写完一起亮出来。${lines.length} / ${v.alive.length} 写好了` : `Everyone at once; then all the lines are shown. ${lines.length} / ${v.alive.length} in`}</span>} />;
     if (v.phase === "talk")
       return (
         <Say
@@ -235,15 +250,19 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
           sub={v.pk.length ? (zh ? "平票加赛，再说一句" : "Tie run-off: one more line") : `${Math.min(v.speaker + 1, v.order.length)} / ${v.order.length}`}
         />
       );
-    if (v.phase === "vote") return <Say k="vote" head={v.pk.length ? zh ? <>加赛：在 {names(v.pk)} 之间投</> : <>Run-off: vote between {names(v.pk)}</> : zh ? "谁是卧底？在手机上投" : "Who's undercover? Vote on your phone"} sub={<span className="tabular">{zh ? `${v.voted.length} / ${v.voters.length} 投了` : `${v.voted.length} / ${v.voters.length} voted`}</span>} />;
-    if (showing && step === "count") return <Say k="count" head={zh ? "开票" : "Counting the votes"} />;
+    if (v.phase === "vote") return <Say k="vote" head={v.pk.length ? zh ? <>加赛：在 {names(v.pk)} 之间投</> : <>Run-off: vote between {names(v.pk)}</> : zh ? "谁是卧底？在手机上投" : "Who's undercover? Vote on your phone"} sub={<span className="tabular">{quick && (v.side ?? 1) > 1 ? (zh ? `票最多的 ${v.side} 个一起逮捕。` : `The ${v.side} with the most are arrested. `) : ""}{zh ? `${v.voted.length} / ${v.voters.length} 投了` : `${v.voted.length} / ${v.voters.length} voted`}</span>} />;
+    if (showing && step === "count") return <Say k="count" head={zh ? "开票" : "Counting the votes"} sub={quick && (v.side ?? 1) > 1 ? (zh ? `票最多的 ${v.side} 个一起逮捕` : `The ${v.side} with the most are arrested`) : undefined} />;
+    if (showing && !v.out && quick) return <Say k="no-votes" head={zh ? "没人投票，卧底溜了" : "Nobody voted, so they got away"} />;
     if (showing && !v.out) return <Say k={`tie-${v.round}`} head={v.pk.length ? (zh ? "平票，加赛" : "A tie: run-off") : zh ? "平票，这轮没人出局" : "A tie. Nobody goes this round"} sub={v.pk.length ? zh ? <>{names(v.pk)} 再各说一句，其他人只在他们中间投</> : <>{names(v.pk)} say one more line each, then the rest vote between them</> : undefined} />;
-    if (showing && step === "dark") return <Say k="dark" head={zh ? <><N id={outId} /> 的真实身份是…</> : <><N id={outId} /> is really…</>} />;
+    if (showing && step === "dark") return <Say k={`dark-${outId}`} head={zh ? <><N id={outId} /> 的真实身份是…</> : <><N id={outId} /> is really…</>} />;
     if (v.phase === "guess") return <Say k="guess" head={<Stamp side="blank">{roleName("blank")}</Stamp>} sub={zh ? <>白板猜词：<N id={outId} /> 正在猜平民的词，猜中就一个人赢</> : <>The blank's guess: if <N id={outId} /> gets the civilians' word, they win alone</>} />;
     if (v.phase === "reveal" && v.out) {
       const role = v.out.role;
       const left = v.alive.length;
-      const result = v.guess
+      const lamp = quick && !v.guess?.right ? tellQuick(zh, { role, held: v.held ?? 0, caught: v.caught ?? 0, side: v.side ?? 1, civWon: v.winner === "civ" }) : null;
+      const result = lamp && !v.guess
+        ? lamp
+        : v.guess
         ? v.guess.text
           ? zh
             ? `猜「${v.guess.text}」，${v.guess.right ? "猜中了，一个人赢！" : "没猜中"}`
@@ -266,7 +285,7 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
               : zh
                 ? `抓到了！还剩 ${left} 人`
                 : `Got one! ${left} left`;
-      return <Say k={`out-${v.round}-${outId}-${!!v.guess}`} head={<Stamp side={role}>{roleName(role)}</Stamp>} sub={step === "told" ? result : "\u00a0"} />;
+      return <Say k={`out-${v.round}-${outId}-${!!v.guess}`} head={<Stamp side={role}>{roleName(role)}</Stamp>} sub={step === "told" ? (lamp && v.guess ? `${result}${zh ? "。" : ". "}${lamp}` : result) : "\u00a0"} />;
     }
     if (v.phase === "end" && v.pair)
       return (
@@ -283,8 +302,8 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
         <Stage cast={cast} looks={looks} shot={shot} light={light} watch={watch} free={free} engineRef={engine} threads={verdict.threads} bulbs={bulbs} />
         <i className="tvu-shade" aria-hidden="true" />
       </div>
-      {v.phase === "talk" && <Lines v={v} who={who} />}
-      <div className="tvu-words" data-beside={v.phase === "talk" || undefined}>
+      {v.phase === "talk" && !writing && <Lines v={v} who={who} />}
+      <div className="tvu-words" data-beside={(v.phase === "talk" && !writing) || undefined}>
         {say}
       </div>
     </>

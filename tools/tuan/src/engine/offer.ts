@@ -1,6 +1,7 @@
 // Starting a group buy: the document a merchant sends, checked and tidied. Pure rules; the server
 // gives the parts their ids and keeps them (src/server/store.ts).
 import { readDeals, type Deal } from "./deals";
+import { readWeekly, type KeptWeekly } from "./rolls";
 import { readSlotPlan, type SlotPlan } from "./slots";
 import { readMulti } from "./multi";
 import { readSale } from "./sale";
@@ -62,6 +63,9 @@ export interface NewOffer {
   deals: Deal[];
   /** 预约时间 (src/engine/slots.ts), or none */
   slots: SlotPlan | null;
+  /** 每周都开 (src/engine/rolls.ts), or none; and the first of the ones it comes after ("" or absent: it's the first) */
+  weekly: KeptWeekly | null;
+  series?: string;
 }
 
 export type OfferError =
@@ -92,7 +96,8 @@ function readItem(input: unknown): NewItem | null {
   const step = raw.step ?? steps[0];
   if (typeof step !== "number" || !steps.includes(step)) return null;
   const stock = raw.stock ?? null;
-  if (stock !== null && (!whole(stock, 0, STOCK_MAX) || stock % step !== 0)) return null;
+  // (one that's kept, with an id: what's there now is in steps, and what's ordered may not be, where the step changed since: planEdit)
+  if (stock !== null && (!whole(stock, 0, STOCK_MAX) || (stock % step !== 0 && typeof raw.id !== "string"))) return null;
   // one step is the least anyone can order, unless the merchant sets the bar higher (no less than a pound, say)
   const least = raw.least ?? step;
   if (!whole(least, step, QTY_MAX) || least % step !== 0) return null;
@@ -198,5 +203,7 @@ export function readOffer(input: unknown, now: number): ReadOffer {
   if (!Array.isArray(deals)) return { ok: false, error: "deal", at: deals.at };
   const slots = readSlotPlan(raw.slots);
   if (slots === "bad") return { ok: false, error: "slots" };
-  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, opensAt, roster, open: raw.open !== false, items, points, rules, deals, slots } };
+  const weekly = readWeekly(raw.weekly);
+  if (weekly === "bad") return { ok: false, error: "bad" };
+  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, opensAt, roster, open: raw.open !== false, items, points, rules, deals, slots, weekly } };
 }

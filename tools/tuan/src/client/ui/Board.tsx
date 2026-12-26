@@ -42,7 +42,7 @@ import { ding, DingRow } from "./ding";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
-import { TicketHead } from "./Ticket";
+import { StubDay, TicketHead } from "./Ticket";
 import { dayState, DayStrip, LongStepper, PeopleStepper, Times } from "./Times";
 
 const MINUTE = 60_000;
@@ -184,14 +184,14 @@ export function Board({ slug, query }: { slug: string; query: URLSearchParams })
           )}
         </div>
       ) : (
-        <Floor slug={slug} page={page} plan={page.plan} stale={stale} opened={opened} onOpen={open} onDay={setDay} onPage={setPage} onLoad={load} say={setSay} known={known} />
+        <Floor slug={slug} page={page} plan={page.plan} stale={stale} wanted={wanted} opened={opened} onOpen={open} onDay={setDay} onPage={setPage} onLoad={load} say={setSay} known={known} />
       )}
       <Toast text={say?.text ?? null} action={say?.label} onAction={say?.run} />
     </div>
   );
 }
 
-function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad, say, known }: { slug: string; page: BoardPage; plan: BookingPlan; stale: boolean; opened: Opened | null; onOpen: (next: Opened | null) => void; onDay: (day: string) => void; onPage: (next: (had: BoardPage | null) => BoardPage | null) => void; onLoad: () => unknown; say: (what: Say) => void; known: { current: Set<string> | null } }) {
+function Floor({ slug, page, plan, stale, wanted, opened, onOpen, onDay, onPage, onLoad, say, known }: { slug: string; page: BoardPage; plan: BookingPlan; stale: boolean; /** the day asked for: its board may still be on its way */ wanted: string; opened: Opened | null; onOpen: (next: Opened | null) => void; onDay: (day: string) => void; onPage: (next: (had: BoardPage | null) => BoardPage | null) => void; onLoad: () => unknown; say: (what: Say) => void; known: { current: Set<string> | null } }) {
   const now = useClock(page.now, 10_000);
   const today = dayNow(plan, now);
   const isToday = page.day === today;
@@ -456,7 +456,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
 
   /** What the sheet over the board holds: a free table, a booking (or the bill of one done), where to move one, or a new one to write down. */
   function sheetOf(what: Opened): { title: string; body: ComponentChildren; foot?: ComponentChildren } | null {
-    if (what.what === "add") return { title: t("bdAdd"), body: <AddForm key="add" page={page} plan={plan} now={now} held={heldIn(bookings, now)} asked={what} busy={busy} stale={stale} onDay={onDay} onSave={async (input) => {
+    if (what.what === "add") return { title: t("bdAdd"), body: <AddForm key="add" page={page} plan={plan} now={now} held={heldIn(bookings, now)} asked={what} busy={busy} stale={stale} wanted={wanted} onDay={onDay} onSave={async (input) => {
       const got = await add({ key: newKey(), ...input });
       if (!got) return;
       onOpen(null);
@@ -538,7 +538,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
         body: kind && (
           <>
           {one.source === "online" && <p class="hint">{t("bdRetimeHint")}</p>}
-          <AddForm key={`re-${one.code}`} page={page} plan={plan} now={now} held={heldIn(bookings, now, one.code)} asked={{ kind: kind.id, at: one.at, minutes: Math.round((one.end - one.at) / MINUTE) }} moving busy={busy} stale={stale} onDay={onDay} onSave={async ({ at, minutes }) => {
+          <AddForm key={`re-${one.code}`} page={page} plan={plan} now={now} held={heldIn(bookings, now, one.code)} asked={{ kind: kind.id, at: one.at, minutes: Math.round((one.end - one.at) / MINUTE) }} moving busy={busy} stale={stale} wanted={wanted} onDay={onDay} onSave={async ({ at, minutes }) => {
             const got = await act(one, { do: "time", at: at!, minutes: minutes! });
             if (!got) return;
             onOpen(null);
@@ -695,7 +695,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
     </button>
   );
   // (现在 is today's: another day is looked at as a list, or across its hours)
-  const days = view !== "now" && <BoardDays days={page.days} day={page.day} today={today} onPick={(day) => onDay(day === today ? "" : day)} />;
+  const days = view !== "now" && <BoardDays days={page.days} day={wanted} today={today} onPick={(day) => onDay(day === today ? "" : day)} />;
   const shown = (
     <div class="board-view" data-stale={stale ? "" : undefined}>
       {view === "now" ? (
@@ -721,6 +721,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
       )}
     </div>
   );
+  const seatsPart = page.seats.length > 0 && <SeatsWaiting plan={plan} seats={page.seats} />;
   const bell = !page.demo && <DingRow books say={(text) => say({ text })} />;
   const adds = (
     <button type="button" class="btn btn-primary btn-block" onClick={() => onOpen({ what: "add" })}>
@@ -759,6 +760,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
             <>
               {views}
               {days}
+              {seatsPart}
               {nextPart}
               {shown}
             </>
@@ -779,6 +781,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
           {wantsPart}
           {needs}
           {days}
+          {seatsPart}
           {nextPart}
           {view === "now" && here && linePart}
           {shown}
@@ -796,6 +799,19 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
     </>
   );
 }
+
+/** 有位告诉我 (T128): how many phones wait for a place that day, and when. Nobody's name, and nothing to do: they're told by themselves when one frees up. */
+function SeatsWaiting({ plan, seats }: { plan: BookingPlan; seats: BoardPage["seats"] }) {
+  const nameOf = (id: string) => (plan.kinds.length > 1 ? (plan.kinds.find((one) => one.id === id)?.name ?? "") : "");
+  return (
+    <p class="board-seats">
+      <IconBell />
+      <strong>{t("bdSeats", { n: seats.reduce((sum, one) => sum + one.n, 0) })}</strong>
+      <Facts parts={seats.slice(0, SEATS_SAID).map((one) => [one.at === null ? t("bdSeatsAny") : clockOf(one.at), nameOf(one.kind), one.n > 1 && `×${one.n}`].filter(Boolean).join(" "))} />
+    </p>
+  );
+}
+const SEATS_SAID = 5;
 
 /** Every place of a kind, the free ones to be picked. `on`: the one it's at already. */
 function Places({ plan, kind, count, free, on, busy, onPick }: { plan: BookingPlan; kind: string; count: number; free: readonly number[]; on?: number; busy: boolean; onPick: (place: number) => void }) {
@@ -1178,17 +1194,13 @@ function Bill({ one, plan, now, busy, menu, onExtras, onCharge }: { one: Booking
 /** One still to come (or that didn't, or was called off): when, who, and what can be done about it. */
 function Coming({ one, past, about, onNote, plan, color, now, busy, onSwap, onRetime, onDrop, onBack }: { one: Booking; past: Past | undefined; about: CustomerNote | undefined; onNote: (() => void) | undefined; plan: BookingPlan; color: Color; now: number; busy: boolean; onSwap: () => void; onRetime: () => void; onDrop: (how: "noshow" | "cancel") => void; onBack: () => void }) {
   const [sure, setSure] = useState(false);
-  const { top, date } = slotDayWords(vancouverDay(one.at), vancouverDay(now));
   const mark = markOf(one, plan, now);
   const waits = one.status === "new" || one.status === "confirmed";
   const price = bookingPrice(one, one.at, Math.round((one.end - one.at) / MINUTE), plan);
   return (
     <div class="stack">
       <div class="board-when" style={brandStyle(color)}>
-        <span class="ticket-day">
-          <strong>{top}</strong>
-          <span>{date}</span>
-        </span>
+        <StubDay day={vancouverDay(one.at)} now={now} />
         <div class="fact">
           <strong class="ticket-time">{bookingClock(one.at, one.end)}</strong>
           <p>{whereOf(one, plan)}</p>
@@ -1231,7 +1243,7 @@ function Coming({ one, past, about, onNote, plan, color, now, busy, onSwap, onRe
 }
 
 /** 记一笔预约: someone called, or sent a message: what, when, how long, and a name. `moving`: only its time is picked again. */
-function AddForm({ page, plan, now, held, asked, moving = false, busy, stale, onDay, onSave }: { page: BoardPage; plan: BookingPlan; now: number; held: readonly Held[]; asked: { kind?: string; place?: number; at?: number; minutes?: number }; moving?: boolean; busy: boolean; stale: boolean; onDay: (day: string) => void; onSave: (input: { kind: string; place?: number; at?: number; minutes?: number; people?: number; name?: string; phone?: string; note?: string }) => void }) {
+function AddForm({ page, plan, now, held, asked, moving = false, busy, stale, wanted, onDay, onSave }: { page: BoardPage; plan: BookingPlan; now: number; held: readonly Held[]; asked: { kind?: string; place?: number; at?: number; minutes?: number }; moving?: boolean; busy: boolean; stale: boolean; wanted: string; onDay: (day: string) => void; onSave: (input: { kind: string; place?: number; at?: number; minutes?: number; people?: number; name?: string; phone?: string; note?: string }) => void }) {
   const [kindId, setKind] = useState(asked.kind ?? plan.kinds[0].id);
   const kind = plan.kinds.find((one) => one.id === kindId) ?? plan.kinds[0];
   const [minutes, setMinutes] = useState(asked.minutes ?? usualLength(plan, kind));
@@ -1287,9 +1299,10 @@ function AddForm({ page, plan, now, held, asked, moving = false, busy, stale, on
           ))}
         </div>
       )}
-      <DayStrip days={days} day={day} today={today} stateOf={(one) => (one === day && !stale ? dayState(mine, kind, one, minutes, held, now) : hoursOn(plan, one) ? null : "shut")} onPick={(one) => (setAt(null), onDay(one === today ? "" : one))} />
+      <DayStrip days={days} day={days.includes(wanted) ? wanted : day} today={today} stateOf={(one) => (one === day && !stale ? dayState(mine, kind, one, minutes, held, now) : hoursOn(plan, one) ? null : "shut")} onPick={(one) => (setAt(null), onDay(one === today ? "" : one))} />
       <LongStepper plan={plan} kind={kind} minutes={minutes} onPick={setMinutes} />
-      <div class="board-view" data-stale={stale ? "" : undefined}>
+      {/* (until the day picked is here, the times are still the last one's: seen, not to be taken) */}
+      <div class="board-view" data-stale={stale ? "" : undefined} inert={stale}>
         {times.length ? <Times times={times} day={day} count={place === null ? room.count : 1} at={at} onPick={(one) => (setAt(one), setMissing((had) => ({ ...had, time: false })))} /> : <p class="hint">{t(hoursOn(plan, day) ? "bookDayOver" : "bookDayShut")}</p>}
       </div>
       {missing.time && (

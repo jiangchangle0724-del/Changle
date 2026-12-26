@@ -23,3 +23,12 @@ export function calm(title: string): string {
     })
     .join(" ");
 }
+
+/** The bangs, stars and pictures hung at either end of a name (not a ™ or a ©, which are part of it). */
+const HUNG = /^(?:(?![©®™])\p{Extended_Pictographic}|[\s\u{FE0F}\u{200D}*~|\\/_=•·-])+|(?:(?![©®™])\p{Extended_Pictographic}|[\s\u{FE0F}\u{200D}*~|\\/_=•·-])+$/gu;
+
+/** A name as the page shows it: no shouting, nothing hung round it ("‼️ MAN UP'S BOXING DAY BLOWOUT ‼️"), "//" as the dot it stands for. */
+export function shown(title: string): string {
+  const bare = title.replace(HUNG, "").replace(/(?<!:)\s*\/\/\s*/g, " · ").replace(/\s{2,}/g, " ");
+  return calm(bare || title);
+}

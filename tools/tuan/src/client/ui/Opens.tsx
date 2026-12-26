@@ -2,9 +2,11 @@
 // counts down to it, and the buyer asks to be told then (开团提醒我: push.tsx) or puts the time in
 // their calendar. Nothing can be ordered until its time: the page reads itself again then (Offer.tsx).
 import { useEffect, useState } from "preact/hooks";
+import type { OfferPage } from "../../api";
+import { BASE } from "../../base";
 import { opensIcsUrl } from "../api";
 import { getLang, inWeChat, leftText, t, whenText } from "../i18n";
-import { IconCalendar, IconClock } from "./common";
+import { IconCalendar, IconClock, IconNext } from "./common";
 import { PushToggle } from "./push";
 
 /** From here on the time left is counted by the second. */
@@ -49,6 +51,36 @@ export function Opening({ offerId, opensAt, skew, say }: { offerId: string; open
         </div>
       )}
       <p class="opening-line">{t(wechat ? "opensWechat" : "opensLine")}</p>
+    </div>
+  );
+}
+
+/**
+ * 下一团 (T154), on the page of a group buy that has closed: the way to the one that's on now, or is up and still to open; or,
+ * where it comes by itself and isn't up yet, about when, and the bell that rings as it opens (this phone goes over to it).
+ */
+export function NextOne({ offerId, next, say }: { offerId: string; next: NonNullable<OfferPage["next"]>; say: (text: string) => void }) {
+  if (next.id)
+    return (
+      <a class="next-one" href={`${BASE}/t/${next.id}`}>
+        <span>
+          <strong>{next.opensAt === null ? t("nextOn") : t("nextSoon", { when: whenText(next.opensAt) })}</strong>
+          <span class="hint">{t("closesAt", { when: whenText(next.closesAt) })}</span>
+        </span>
+        <IconNext />
+      </a>
+    );
+  return (
+    <div class="opening">
+      <p class="opening-when">
+        <IconClock />
+        {next.opensAt === null ? t("nextAny") : t("nextSoon", { when: whenText(next.opensAt) })}
+      </p>
+      {!inWeChat() && (
+        <div class="opening-acts">
+          <PushToggle where={{ kind: "opens", offerId }} label={t("opensRemind")} say={say} />
+        </div>
+      )}
     </div>
   );
 }

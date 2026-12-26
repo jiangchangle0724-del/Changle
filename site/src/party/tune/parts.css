@@ -124,6 +124,24 @@
   box-shadow: inset 0 0 0 2px var(--gel);
 }
 
+/* the last few points of the foot are plain night. Since iOS 26 Safari paints what lies under its own bar in the colour it
+   finds along that edge, and the light under a cream button made a slab of brown of it (Apple's simulator, 2026-12-24) */
+@media (orientation: portrait) {
+  .game-screen:has(> .game-body > :is(.tb, .shf, .fin, .ga, .pk)) > .game-foot::after,
+  .nt-acts.is-end::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--space-3);
+    background: linear-gradient(to top, var(--color-bg) 66%, transparent);
+    pointer-events: none;
+  }
+}
+/* 藏起工具栏，画面更大: the line that says so (ui/ScreenHints) stands where the records do, or the player's arm, and lay
+   half under them. There's room for all of this with Safari's bars up; the menu has 画面更大 for who wants more */
+:root:has(.shf, .tb, .ga, .pk, .fin, .ng, .nt) .ui-hint-line {
+  display: none;
+}
 /* a phone on its side with no home bar to keep the buttons off the screen's edge (an Android) */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .game-screen:has(> .game-body > :is(.tb, .shf, .fin)) > .game-foot {

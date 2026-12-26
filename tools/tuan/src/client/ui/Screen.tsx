@@ -12,6 +12,7 @@ import { newCalls, tilesOf, type ScreenCall } from "../../engine/screen";
 import { clockOf } from "../../engine/slots";
 import { ApiFail, lookAgain, photoUrl, session } from "../api";
 import { getLang, t } from "../i18n";
+import { useAwake } from "./awake";
 import { aboutText, priceLine, unitCount, useClock, whenIn } from "./BookCard";
 import { brandStyle, CopyButton, initial, LangSwitch, Sheet, Skeleton, useLang, useTitle } from "./common";
 import { notes, readySound } from "./sound";
@@ -40,22 +41,6 @@ function useFit(): { lies: Lies; k: number } {
     return () => removeEventListener("resize", again);
   }, []);
   return now;
-}
-
-/** A screen that's looked at and never touched stays on, where the browser can keep it on. */
-function useAwake() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    const take = () => {
-      if (!document.hidden) void navigator.wakeLock?.request("screen").then((got) => (lock = got), () => undefined);
-    };
-    take();
-    document.addEventListener("visibilitychange", take);
-    return () => {
-      document.removeEventListener("visibilitychange", take);
-      void lock?.release().catch(() => undefined);
-    };
-  }, []);
 }
 
 /** Lines said out loud one after another, each in its language, by the voices the screen has (none for a language: it goes unsaid). */

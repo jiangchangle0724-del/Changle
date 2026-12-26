@@ -34,6 +34,9 @@ describe("the list's editions", () => {
     expect(zh.evs[0]).toMatchObject({ t: "东京教父", o: "Tokyo Godfathers", n: "Rio 影剧院" });
     // a name its organizer shouted, said quietly; the library's marked as one
     expect(editionOf(pub, "en").evs.map((e) => [e.t, e.lib])).toEqual([["Tokyo Godfathers", undefined], ["New Year's Eve at the Fox", undefined], ["Craft 'N' Yarn", 1]]);
+    // somebody else's at a library is with the libraries' own; Library Square is a pub
+    const at = (venue: string) => editionOf({ ...pub, events: [{ ...events[0], id: "eventbrite:4", venue }] }, "en").evs[0].lib;
+    expect([at("Surrey Libraries - Semiahmoo Branch"), at("New Westminster Public Library"), at("Library Square Pub"), at("Rio Theatre")]).toEqual([1, 1, undefined, undefined]);
   });
 
   it("the pages come out the same from it as from the list", () => {

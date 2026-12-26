@@ -1,3 +1,4 @@
+import { BottleWine } from "lucide-react";
 import type { MotionValue } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Heat } from "../data/truthDare";
@@ -5,20 +6,23 @@ import type { Lang } from "../i18n";
 import { art } from "../lib/art";
 import { landing } from "../lib/flight";
 import { EASE, play, reduced } from "../lib/motion";
+import { safely } from "../lib/safely";
 import { haptic } from "../lib/sfx";
 import type { Season } from "../shared/season";
-import { LaidBottle, LaidTable } from "./TruthBottle";
+import { bottlePicture, LaidBottle, LaidTable } from "./TruthBottle";
 import { bringDumplings, capOf, Dumpling, type Face, type Wear } from "./TruthDumpling";
 import { useFeast } from "./TruthFest";
 import { Sparks } from "./TruthReveal";
-import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
+import { drawLabel, GLASS_MOUTH, GLASS_ROOMS, plainTop, RESTING, tableTop, TruthGlass, type GlassState } from "./truthGlass";
 import "./TruthDare.css";
 
 const RAD = Math.PI / 180;
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
 /** the finest the glass is drawn, in device pixels per CSS pixel, and what a phone that can't keep up drops to */
 const FINE = [2.5, 1.5, 1];
-/** how many times this tab found the glass too much for it: twice, and it's the drawn bottle from the start */
+/** a phone that has just opened the game has its hands full: for so long (ms) the glass only gets coarser; then it is tried once more before it's given up */
+const BUSY = 2500;
+/** how many times this tab found the glass too much for it: twice, and it's the bottle's picture from the start */
 const PLAIN_KEY = "changle.truth.plain";
 const plain = () => {
   try {
@@ -29,7 +33,7 @@ const plain = () => {
 };
 
 /**
- * The bottle on its table: glass drawn with WebGL (truthGlass.ts), or the site's picture of it where
+ * The bottle on its table: glass drawn with WebGL (truthGlass.ts), or a picture of the same bottle where
  * there is none. The table itself lies there from the first moment. It turns with `rotation`, the wine and the air inside slosh with it, and it draws
  * only while something moves. `picked`: it has landed on someone, so its light is on them and the cork
  * is off; each new `pop` is the moment it lands (a game picked up again starts at 0 and doesn't pop).
@@ -97,6 +101,11 @@ export function GlassTable({
     let took = 0;
     let frames = 0;
     let late = 0;
+    /** when it was first there (0: not yet), and when it is tried again */
+    let since = 0;
+    let again = 0;
+    /** its picture, should it have to go (held on to: Safari forgets one that nothing holds) */
+    let spare: HTMLImageElement | null = null;
     /** at rest it is always drawn as fine as it goes */
     let sharp = false;
     let still = 0;
@@ -107,7 +116,7 @@ export function GlassTable({
       const px = Math.round(wide * Math.min(window.devicePixelRatio || 1, FINE[sharp ? 0 : fine]));
       if (px > 0) gl.resize(Math.min(px, 1600));
     };
-    /** nothing makes it fast enough (no graphics chip to speak of, or a machine with its hands full): the drawn bottle instead */
+    /** nothing makes it fast enough (no graphics chip to speak of, or a machine with its hands full): the bottle's picture instead */
     const giveUp = () => {
       gone = true;
       try {
@@ -125,9 +134,21 @@ export function GlassTable({
       took = frames = late = 0;
       const last = FINE.length - 1;
       if (hopeless || each > 0.055) {
-        if (fine === last) return giveUp();
+        if (fine === last) {
+          if (at - since > BUSY) return giveUp();
+          // (the wine rocks once more, and it shows before anyone throws)
+          again ||= window.setTimeout(() => {
+            if (gone) return;
+            sloshV += 1.8;
+            wake();
+          }, since + BUSY - at + 50);
+          return;
+        }
         fine = last;
         before = 0;
+        // (asked for now, so that it's there if it comes to that)
+        spare = new Image();
+        spare.src = bottlePicture(now.current.heat);
       } else if (each > 0.024 && !own) {
         // coarser didn't help: it isn't the drawing, the phone keeps its own pace (30 a second in low power mode)
         if (before && each > before * 0.85) {
@@ -206,6 +227,7 @@ export function GlassTable({
       gl.draw(s, moving && !calm ? (t % 1000) / 1000 : 0);
       if (!shown) {
         shown = true;
+        since = t;
         setBy("gl");
       }
       // (whatever it comes to rest at is drawn twice: Safari's engine can show a canvas one drawing late, and with
@@ -250,7 +272,14 @@ export function GlassTable({
     measure();
     look();
     settled();
+    // (the bottle doesn't wait for a slow line: it lies on plain lacquer until the table's pictures have come)
+    const slow = window.setTimeout(() => {
+      if (gone) return;
+      gl.table(plainTop());
+      wake();
+    }, 1500);
     void tableTop().then((picture) => {
+      window.clearTimeout(slow);
       if (gone) return;
       gl.table(picture);
       wake();
@@ -280,8 +309,11 @@ export function GlassTable({
     document.addEventListener("visibilitychange", back);
     return () => {
       gone = true;
+      spare = null;
       cancelAnimationFrame(raf);
       window.clearTimeout(still);
+      window.clearTimeout(slow);
+      window.clearTimeout(again);
       sizes.disconnect();
       for (const off of turns) off?.();
       canvas.removeEventListener("webglcontextlost", lost);
@@ -313,13 +345,13 @@ export function GlassTable({
   return (
     <div ref={host} className="td-glass" data-by={by} aria-hidden="true">
       {laid && <LaidTable feast={feast} />}
-      {by === "svg" && <DrawnBottle rotation={rotation} sway={sway} points={points} turn={turn} host={host} feast={feast} />}
+      {by === "svg" && <DrawnBottle rotation={rotation} sway={sway} points={points} turn={turn} host={host} heat={heat} dry={dry} feast={feast} />}
     </div>
   );
 }
 
 /** Where there's no WebGL: the bottle's picture on the same table, only turned. */
-function DrawnBottle({ rotation, sway, points, turn, host, feast }: { rotation: MotionValue<number>; sway?: MotionValue<number>; points: () => number; turn: number; host: { current: HTMLDivElement | null }; feast?: Season }) {
+function DrawnBottle({ rotation, sway, points, turn, host, ...looks }: { rotation: MotionValue<number>; sway?: MotionValue<number>; points: () => number; turn: number; host: { current: HTMLDivElement | null }; heat: Heat; dry: boolean; feast?: Season }) {
   const bottle = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     let idle = 0;
@@ -332,13 +364,13 @@ function DrawnBottle({ rotation, sway, points, turn, host, feast }: { rotation: 
       }, 60);
     };
     show();
-    const turns = [rotation.on("change", show), sway?.on("change", show)];
+    const turns = [rotation.on("change", safely(show)), sway?.on("change", safely(show))];
     return () => {
       for (const off of turns) off?.();
       window.clearTimeout(idle);
     };
   }, [rotation, sway, points, turn, host]);
-  return <LaidBottle ref={bottle} feast={feast} />;
+  return <LaidBottle ref={bottle} {...looks} />;
 }
 
 export type TableSeat = {
@@ -354,6 +386,8 @@ export type TableSeat = {
   rise?: number;
   /** penalties so far */
   dots?: number;
+  /** how often the bottle has picked them this game (the one it is on its way to isn't counted before it's there) */
+  times?: number;
   away?: boolean;
   /** this phone's own player */
   me?: boolean;
@@ -601,7 +635,7 @@ export function TruthTable({
     // (someone came or left: whatever the last table was doing is over)
     calm();
     look(last);
-    const off = rotation.on("change", (r) => {
+    const follow = (r: number) => {
       const t = performance.now();
       const dt = Math.max(1, t - lastT);
       const speed = Math.abs(r - last) > 90 && dt < 40 ? 0 : (Math.abs(r - last) / dt) * 1000;
@@ -622,7 +656,8 @@ export function TruthTable({
       }
       window.clearTimeout(idle);
       idle = window.setTimeout(calm, 170);
-    });
+    };
+    const off = rotation.on("change", safely(follow));
     return () => {
       off();
       window.clearTimeout(idle);
@@ -870,6 +905,13 @@ export function TruthTable({
                 {!!p.dots && !moves?.on && (
                   <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
                     {p.dots}
+                  </span>
+                )}
+                {!!p.times && !moves?.on && (
+                  // (a new number is a new badge: it lands with a bump)
+                  <span key={`x${p.times}`} className="td-seat-times tabular" role="img" aria-label={lang === "zh" ? `被抽中 ${p.times} 次` : `picked ${p.times} ${p.times === 1 ? "time" : "times"}`}>
+                    <BottleWine aria-hidden="true" />
+                    {p.times}
                   </span>
                 )}
                 {cheer?.id === p.id && <Sparks key={cheer.n} />}

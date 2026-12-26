@@ -15,7 +15,7 @@ import { IconCheck, Note, todayHere } from "./common";
 import { Chevron } from "./glyphs";
 import { dayText } from "./meters";
 
-const LOOKS: Record<Look, Key> = { failed: "manyFailed", asks: "manyAsks", whose: "manyWhose", guessed: "manyGuessed", mismatch: "manyMismatch", likely: "manyLikely" };
+const LOOKS: Record<Look, Key> = { failed: "manyFailed", asks: "manyAsks", whose: "manyWhose", guessed: "manyGuessed", mismatch: "manyMismatch", unread: "manyUnreadLines", doubt: "manyDoubt", likely: "manyLikely" };
 
 type Of = FoundItem | (Item & { at: "saved" });
 /** An account and its statements: one the vault holds, or a new one, with the colour its card has or will have. */
@@ -78,7 +78,7 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
     if (nothingNew(item)) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyAllHeld")}</span>);
     const why = lookOf(item), held = counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>;
     return why
-      ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(LOOKS[why], { n: counts.likely })}</span>{held}</>, check)
+      ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(why === "unread" && item.read.from === "shots" ? "manyCut" : why === "mismatch" && item.statement.off ? "manySumsOff" : LOOKS[why], { n: why === "unread" ? item.statement.unread : counts.likely })}</span>{held}</>, check)
       : row(item, spanText(daysOf(item)), held, <strong class="many-count">{counts.fresh === 0 ? t("manyFills", { n: item.shown.fills.length }) : t("manyFresh", { n: counts.fresh })}</strong>);
   };
   const files = items.filter((item) => item.at === "unclear" || item.at === "refused");

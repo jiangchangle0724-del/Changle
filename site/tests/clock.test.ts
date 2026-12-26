@@ -9,10 +9,12 @@
  *  7. The words: which day it is there, how far ahead, whether they're up.
  *  8. The reel: it follows the finger, coasts to a quarter of an hour, can be caught, comes back to now.
  *  9. 跨年 and 除夕: the dates, who gets there first, when it's offered, its words, and the fireworks.
+ * 10. Finding a city by its name, its country's or its province's.
  */
 import { feastAt, LUNAR, momentText, PARTY, relayOf, stopText, untilText, wishText } from "../src/tools/clock/feast";
+import { findCities } from "../src/tools/clock/find";
 import { burstsAt, stillBeat } from "../src/tools/clock/fireworks";
-import { clockLink, MAX_CITIES, readLink, readStamp, stamp, voteLink } from "../src/tools/clock/link";
+import { callLink, clockLink, MAX_CITIES, readLink, readStamp, stamp } from "../src/tools/clock/link";
 import { cleanPlaces, clockLink as whenLink } from "../../tools/when/src/engine/call";
 import { ease, slots } from "../src/tools/clock/meet";
 import { PER_PIXEL, QUARTER, REACH, Reel } from "../src/tools/clock/reel";
@@ -143,7 +145,7 @@ eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [], set: false 
 {
   // on to 约时间, and back from its ticket: each app reads what the other writes
   const cities = CITIES.slice(0, MAX_CITIES + 3).map((c) => c.id);
-  const there = voteLink(at, cities);
+  const there = callLink(at, cities);
   eq(there, `/when/?c=${cities.slice(0, MAX_CITIES).join(",")}&t=20261223T0130Z`, "the vote: the cities it can take, and the day");
   eq(cleanPlaces(new URLSearchParams(there.slice(there.indexOf("?"))).get("c")!.split(",")).join(), cities.slice(0, MAX_CITIES).join(), "约时间 knows every one of them");
   const back = whenLink(["vancouver", "china"], at);
@@ -329,6 +331,16 @@ eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [], set: false 
     }
   eq(astray, 0, "every firework opens in the gap between the name and the time");
   ok(least >= 2, `a picture that stands still has at least ${least} in bloom`);
+}
+
+{
+  console.log("\n10. finding a city");
+  const found = (words: string) => findCities(words).map((c) => c.id);
+  for (const [words, id] of [["日本", "tokyo"], ["四川", "chengdu"], ["加拿大", "vancouver"], ["Hawaii", "honolulu"], ["york", "newyork"], ["sao paulo", "saopaulo"], ["Xi'an", "xian"], ["三藩市", "sanfrancisco"], ["溫哥華", "vancouver"], ["東京", "tokyo"], ["中国", "china"]] as const) eq(found(words)[0], id, `${words} is ${id}`);
+  ok(!found("tai").includes("london"), "a word is found from its start: no London in Bri-tai-n");
+  eq(found("火星").length + found("  ").length, 0, "nothing for what isn't there");
+  const lost = CITIES.filter((c) => found(c.zh)[0] !== c.id || found(c.en)[0] !== c.id);
+  eq(lost.length, 0, "every city comes first by both its own names");
 }
 
 console.log(failed ? `\n${failed} failed` : "\nall good");

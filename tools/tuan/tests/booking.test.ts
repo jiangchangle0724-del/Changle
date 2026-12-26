@@ -11,7 +11,7 @@ import { clockOf } from "../src/engine/slots";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
-import { sameAsCounted, talliesHold } from "./holds";
+import { sameAsCounted, talliesHold, triesAt } from "./holds";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -409,7 +409,9 @@ describe("what a shop does with one", () => {
 
 describe("words and made-up days", () => {
   it("tells a phone when and what, never whose", () => {
-    expect(shopBookingMessage("ask", "zh", "hall", booking(), SAT)).toEqual({ t: "新预约，等你确认", b: "12月26日 周六 19:00–21:00 · 斯诺克", u: "/tuan/my/s/hall/bookings?day=2026-12-26", g: "booking-ABC234" });
+    expect(shopBookingMessage("ask", "zh", "hall", booking(), SAT)).toEqual({ t: "新预约，等你确认", b: "12月26日 周六 19:00–21:00 · 斯诺克", u: "/tuan/my/s/hall/bookings?day=2026-12-26", g: "booking-ABC234", w: 1 });
+    // (one that needs no word isn't one more on the shop's icon)
+    expect(shopBookingMessage("new", "zh", "hall", booking(), SAT).w).toBeUndefined();
     expect(bookingMessage("soon", "en", "Corner Hall", booking())).toEqual({ t: "Your booking is coming up", b: "Corner Hall · 19:00–21:00 · 斯诺克", u: "/tuan/b/ABC234", g: "booking-ABC234" });
     const mail = bookingNotice("八号台球", booking(), false);
     expect(mail.text).toContain("12月26日 周六 19:00–21:00，斯诺克，2 人");
@@ -521,6 +523,7 @@ describe("booking from a phone", () => {
     expect(said(await call("GET", `/bookings/${code}`, undefined, { tail: "9999" }))).toBe("404 notfound");
     expect(said(await call("GET", `/bookings/${code}`))).toBe("404 notfound");
     expect((await call<BookingPage>("GET", `/bookings/${code.toLowerCase()}`, undefined, { tail: "0101" })).data.booking.code).toBe(code);
+    expect(await triesAt(code)).toBe(2);
     // half an hour later, its own time not in its way
     const moved = await call<BookingPage>("POST", `/bookings/${code}`, { do: "move", kind: "snooker", at: tomorrow(19.5), minutes: 60, people: 3 }, { tail: "0101" });
     expect(moved.data.booking).toMatchObject({ at: tomorrow(19.5), end: tomorrow(20.5), people: 3, price: 2500 });
@@ -653,7 +656,7 @@ describe("the shop's board", () => {
     expect(mine.data.shop.demo).toBe(true);
     // a visitor sees their own there, the name's first letter only
     const theirs = (await call<BoardPage>("GET", `/my/shops/${slug}/bookings?day=${vancouverDay(at)}`, undefined, look)).data.bookings.find((one) => one.code === mine.data.booking.code)!;
-    expect(theirs).toMatchObject({ name: "王**", phone: "••••••0101" });
+    expect(theirs).toMatchObject({ name: "王**", phone: "••••••••••" });
     expect(said(await call("POST", `/my/bookings/${mine.data.booking.code}`, { do: "cancel" }, look))).toBe("409 demo");
     expect(clockOf(free.at)).toMatch(/^\d\d:\d\d$/);
   });

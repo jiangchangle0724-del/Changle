@@ -6,25 +6,31 @@
  * it again, and a new invitation; the language; and last what can't be taken back: taking the ledger
  * off this phone (signed in: off my ledgers), and its owner deleting it for everyone.
  */
-import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BookDown, BookOpenText, ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
+import { reduced } from "../lib/motion";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { Face } from "./parts";
 import { PayCodeSet } from "./PaymentCode";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { ExportSheet } from "./ExportSheet";
+import { toGuide } from "./FirstTime";
 import { HistorySheet } from "./HistorySheet";
 import { freshNames } from "./familiar";
 import { InviteSheet } from "./Join";
 import { Known } from "./Known";
+import { MailRow } from "./Mails";
+import { OwnMailRow } from "./OwnMail";
+import type { OwnMail } from "./ownMail";
 import { LEDGER_NAME_MAX, NAME_MAX, PAY_MAX, inAnyEntry, nameTaken, tidy } from "./ops";
 import { Sentences } from "./parts";
 import { StorageSheet } from "./StorageSheet";
 import { newId } from "./store";
+import { canGoBack, sendAllBack } from "./carrying";
 import { eraseLedger, iAm, lockLedger, record, rekeyLedger, removeLedger } from "./syncing";
 import { WORLD_WORD } from "./lines";
 import { say } from "./words";
@@ -56,16 +62,37 @@ type MenuProps = {
   onInviting: (how: "send" | "change" | null) => void;
   /** the invitation really went out (InviteSheet's onSent) */
   onInviteSent?: () => void;
-  /** the people's sheet, up (the page opens it too, from the faces) */
-  people: boolean;
+  /** the people's sheet, up (the page opens it too, from the faces: a person's id, with their line open) */
+  people: boolean | string;
   onPeople: (open: boolean) => void;
+  /** 大家的邮箱, while an account is signed in to keep them (Mails.tsx): the page opens it in the people's place */
+  onMails?: () => void;
+  /** a friend's own email, for whoever started the ledger (OwnMail.tsx) */
+  ownMail?: OwnMail | null;
+  onOwnMail?: () => void;
   /** 换小世界: its sheet (the page's, which a tap on the world opens too) */
   onWorlds: () => void;
   /** 账本回顾, once there is a story to tell (review.ts): the page opens it in its place */
   onReview?: () => void;
+  /** 把没转的带过来, while another ledger on this phone has something to bring (Carry.tsx) */
+  onCarry?: () => void;
 };
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onWorlds, onReview }: MenuProps) {
+/** Something asked in a row's place before it is done: at the foot of ⋯ it would open under the fold, its two buttons out of sight. */
+function Ask({ children }: { children: ReactNode }) {
+  const at = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // (in braces: a browser that has scrolling answer with a promise would have an effect's way out be that)
+    at.current?.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
+  }, []);
+  return (
+    <div className="split-ask" role="alert" ref={at}>
+      {children}
+    </div>
+  );
+}
+
+export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onMails, ownMail, onOwnMail, onWorlds, onReview, onCarry }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -92,8 +119,10 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
   };
   const erase = async () => {
     setErasing("busy");
-    if (await eraseLedger(ledger.id)) onDeleted(true);
-    else setErasing("failed");
+    if (!(await eraseLedger(ledger.id))) return setErasing("failed");
+    // (what had been brought here is unpaid again where it came from: Carry.tsx)
+    sendAllBack(ledger);
+    onDeleted(true);
   };
 
   const renamed = tidy(name, LEDGER_NAME_MAX);
@@ -183,6 +212,22 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
               <ChevronRight aria-hidden="true" />
             </button>
           )}
+          {/* (only while another ledger on this phone has something to bring) */}
+          {onCarry && (
+            <button
+              type="button"
+              className="split-field split-menu-row"
+              onClick={() => {
+                onClose();
+                onCarry();
+              }}
+            >
+              <BookDown aria-hidden="true" />
+              <strong>{say(lang, "carryRow")}</strong>
+              <span>{say(lang, "carryRowHint")}</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className="split-field split-menu-row"
@@ -207,6 +252,12 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             <FileSpreadsheet aria-hidden="true" />
             <strong>{say(lang, "export")}</strong>
             <span>{say(lang, "exportHint")}</span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+          <button type="button" className="split-field split-menu-row" onClick={toGuide}>
+            <BookOpenText aria-hidden="true" />
+            <strong>{say(lang, "guide")}</strong>
+            <span>{say(lang, "guideHint")}</span>
             <ChevronRight aria-hidden="true" />
           </button>
           {/* (an account's room: photos are sent signed in) */}
@@ -279,7 +330,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             <LangTab />
           </div>
           {deleting === "ask" || deleting === "busy" ? (
-            <div className="split-ask" role="alert">
+            <Ask>
               <p>{say(lang, mine ? "removeMineAsk" : "deleteAsk")}</p>
               {owner && <p>{say(lang, mine ? "removeMineOwner" : "deleteOwner")}</p>}
               <div className="split-pair">
@@ -290,7 +341,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                   {say(lang, mine ? "removeMineYes" : "deleteYes")}
                 </Button>
               </div>
-            </div>
+            </Ask>
           ) : (
             <button type="button" className="split-field split-menu-row" onClick={() => setDeleting("ask")}>
               {/* (off a list, this phone's or the account's: the bin is for deleting it, for everyone) */}
@@ -305,8 +356,11 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
           {owner && made && (
             <>
               {erasing === "ask" || erasing === "busy" ? (
-                <div className="split-ask" role="alert">
+                <Ask>
                   <p>{say(lang, "eraseAsk")}</p>
+                  {[...new Set(canGoBack(ledger).map((x) => x.name))].map((name) => (
+                    <p key={name}>{say(lang, "eraseSendsBack", { name })}</p>
+                  ))}
                   <div className="split-pair">
                     <Button tone="quiet" onClick={() => setErasing(null)}>
                       {say(lang, "keep")}
@@ -315,7 +369,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                       {say(lang, "eraseYes")}
                     </Button>
                   </div>
-                </div>
+                </Ask>
               ) : (
                 <button type="button" className="split-field split-menu-row" onClick={() => setErasing("ask")}>
                   <Trash2 aria-hidden="true" />
@@ -334,8 +388,29 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
       <HistorySheet open={history} onClose={() => setHistory(false)} ledger={ledger} me={me} lang={lang} />
       <ExportSheet open={exporting} onClose={() => setExporting(false)} ledger={ledger} lang={lang} />
       <StorageSheet open={storage} onClose={() => setStorage(false)} ledger={ledger.id} lang={lang} />
-      <Sheet open={people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
-        <People ledger={ledger} me={me} lang={lang} />
+      <Sheet open={!!people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
+        <People ledger={ledger} me={me} lang={lang} start={typeof people === "string" ? people : undefined} />
+        {onMails && (
+          <MailRow
+            ledger={ledger}
+            me={me}
+            lang={lang}
+            onOpen={() => {
+              onPeople(false);
+              onMails();
+            }}
+          />
+        )}
+        {ownMail && onOwnMail && (
+          <OwnMailRow
+            own={ownMail}
+            lang={lang}
+            onOpen={() => {
+              onPeople(false);
+              onOwnMail();
+            }}
+          />
+        )}
       </Sheet>
       <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} me={me} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} />
     </>
@@ -349,10 +424,14 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
  * In a locked ledger the people are as they are. A line is still there to tap, for "this is me":
  * that is this phone's own business, and changes nothing in the ledger.
  */
-function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; lang: Lang }) {
+function People({ ledger, me, lang, start }: { ledger: Ledger; me: string | undefined; lang: Lang; /** whose line it comes up with, open */ start?: string }) {
   const [next, setNext] = useState("");
   /** whose line is open, and their name and 收款方式 as they are being typed */
   const [open, setOpen] = useState<{ id: string; name: string; pay: string } | null>(null);
+  useEffect(() => {
+    const m = start ? ledger.members.find((x) => x.id === start) : undefined;
+    if (m) setOpen({ id: m.id, name: m.name, pay: m.pay ?? "" });
+  }, [start]);
   // (several names at once, as in 开一个账本)
   const here = ledger.members.map((m) => m.name);
   const room = MAX_MEMBERS - here.length;
@@ -441,7 +520,8 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                       aria-invalid={clash}
                       enterKeyHint="done"
                       autoComplete="off"
-                      autoFocus
+                      // (tapped on its line, the name is what is changed; come from somebody's face, the keyboard waits)
+                      autoFocus={open.id !== start}
                     />
                     <Button tone="quiet" size="sm" type="submit" disabled={!to || clash}>
                       {say(lang, "save")}

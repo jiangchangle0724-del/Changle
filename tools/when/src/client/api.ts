@@ -7,7 +7,7 @@ import { cleanAnswers, slotsOf } from "../engine/slots";
 import { cleanSpot, isNamed, type Named } from "../engine/spot";
 import type { Answers, Day, EventState, Grain, Times } from "../engine/types";
 import type { HostAction } from "../room/event";
-import { KEY_HEADER, type ApiError, type Claimed, type CreateBody, type Created, type Hosted, type LedgerWay, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { KEY_HEADER, type ApiError, type Came, type Claimed, type ComeBody, type CreateBody, type Created, type Hosted, type LedgerWay, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
 
 const memory = new Map<string, string>();
 const read = (name: string): string | null => {
@@ -94,8 +94,8 @@ export function keptDraft(code: string, state: Pick<EventState, "days" | "grain"
 export const keepAdminCode = (code: string, adminCode: string): void => write(`when.admin.${code}`, adminCode);
 export const adminCodeOf = (code: string): string | null => read(`when.admin.${code}`);
 
-/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again; `me` (since 2026-12-22): its row there. `n` (since 2026-12-22): how many had answered when this phone last looked. `places` (since 2026-12-23): a call between these. `bill` (since 2026-12-23): the ledger it has seen on the ticket, by when that was put there. */
-export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean; me?: string; n?: number; places?: string[]; bill?: number };
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for; `weekly` (since 2026-12-24): and every week from then on. `seat`: this phone has answered, so the table comes first when it opens again; `me` (since 2026-12-22): its row there. `n` (since 2026-12-22): how many had answered when this phone last looked. `places` (since 2026-12-23): a call between these. `bill` (since 2026-12-23): the ledger it has seen on the ticket, by when that was put there. */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; weekly?: boolean; seat?: boolean; me?: string; n?: number; places?: string[]; bill?: number };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");
@@ -119,8 +119,8 @@ function note(code: string, more: Partial<Recent>): void {
 }
 /** This phone has a seat at this one's table now, and this is its row. */
 export const seated = (code: string, me: string): void => note(code, { seat: true, me });
-/** What this phone has seen of it, so the first page can say what's new: how many have answered, and the day it was set for. */
-export const looked = (code: string, n: number, settled: Day | undefined): void => note(code, { n, settled });
+/** What this phone has seen of it, so the first page can say what's new: how many have answered, the day it was set for, and that it is every week. */
+export const looked = (code: string, n: number, settled: Day | undefined, weekly: boolean | undefined): void => note(code, { n, settled, weekly });
 /** This phone has been shown the ledger on its ticket (算账). Kept beside the list too: the first time it opens a gathering, that isn't in the list yet. */
 const bills = new Map<string, number>();
 export const billSeen = (code: string, at: number): void => (bills.set(code, at), note(code, { bill: at }));
@@ -193,6 +193,8 @@ export const api = {
   host: (code: string, action: HostAction) => call<Hosted>(`/e/${code}/host`, keyFor(code), action),
   /** the start times asked about that suit this phone's person (几点开始) */
   vote: (code: string, starts: number[]) => call<Voted>(`/e/${code}/start`, keyFor(code), { starts }),
+  /** whether this phone's person comes to one of those that are every week */
+  come: (code: string, body: ComeBody) => call<Came>(`/e/${code}/come`, keyFor(code), body),
   /** what opens the ledger on its ticket (算账), for the people in it */
   ledger: (code: string) => call<LedgerWay>(`/e/${code}/ledger`, keyFor(code)),
   claim: (code: string, adminCode: string) => call<Claimed>(`/e/${code}/claim`, keyFor(code), { adminCode }),

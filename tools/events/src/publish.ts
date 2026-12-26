@@ -9,6 +9,8 @@
 import { storedLabels, withCareer } from "./career";
 import { keepEdition } from "./edition";
 import { LANGS } from "./evs";
+import { stageWords, withFilmName } from "./films";
+import { gameInChinese } from "./games";
 import { withName } from "./kind";
 import { withMusic } from "./music";
 import { inRegion } from "./geo";
@@ -105,6 +107,15 @@ export async function putOut(env: Pick<Env, "CACHE">, f: Found, editions: Editio
   return { count: events.length, kept: false, merged: merges.length, behind };
 }
 
+/** Its Chinese, a game by its teams' (src/games.ts), a film by the name it's known by and three words of the stage put right (src/films.ts). */
+function inGoodChinese(e: PublicEvent): PublicEvent {
+  const game = gameInChinese(e.title);
+  if (game) return { ...e, titleZh: game };
+  if (!e.titleZh) return e;
+  const film = withFilmName(e.id.slice(0, e.id.indexOf(":")), e.category, e);
+  return { ...film, titleZh: stageWords(film.titleZh!, e.title), summaryZh: film.summaryZh && stageWords(film.summaryZh, e.title) };
+}
+
 /**
  * `note`: said in the log's publish row (a publish later in the day: src/arrival.ts). `finish`: the
  * second half, a step of its own in the Worker.
@@ -145,7 +156,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     // one nobody gave a category: what its name says, if it says (src/kind.ts); then
     // about work, by its name or its source's labels: 求职就业, whatever the AI chose (src/career.ts)
     // and music, by the source's label, the name, the place and the hour (src/music.ts)
-    category: withMusic(withCareer(withName(r.category, r.title, r.category_by), r.title, storedLabels(r.source_categories), r.category_by), r.title, storedLabels(r.source_categories), r.venue_name, r.start_at, r.all_day === 1, r.end_at),
+    category: withMusic(withCareer(withName(r.category, r.title, r.category_by, r.title_zh), r.title, storedLabels(r.source_categories), r.category_by), r.title, storedLabels(r.source_categories), r.venue_name, r.start_at, r.all_day === 1, r.end_at),
     tags: JSON.parse(r.tags) as Tag[],
     priceMin: r.price_min,
     isFree: r.is_free == null ? null : !!r.is_free,
@@ -157,7 +168,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     updatedAt: r.updated_at,
     // where it is, for the map: only a point inside the region (src/geo.ts)
     ...(r.venue_lat != null && r.venue_lon != null && inRegion(r.venue_lat, r.venue_lon) ? { lat: r.venue_lat, lon: r.venue_lon } : {}),
-  }));
+  })).map((e) => inGoodChinese(e));
   // the last look: no pass, no package, nothing without a name or running more than a year (src/quality.ts)
   const { events: passed, held } = gate(listed);
   // how many the list that's up has: the last publish that was written (its log row; reading the

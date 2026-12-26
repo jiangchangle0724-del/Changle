@@ -6,7 +6,7 @@
 //                          Vancouver's weather
 // Each gathering is one Durable Object (EventDO) with its own small SQLite database. It keeps the
 // rows, tells every open phone when something changes and who else has the page open, and deletes
-// itself 60 days after it was made.
+// itself 60 days after it was made (one that is every week: after it was last opened).
 import { DurableObject } from "cloudflare:workers";
 import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
@@ -17,10 +17,11 @@ import { isNamed, SPOT_MAX } from "../engine/spot";
 import { cleanText } from "../engine/text";
 import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/ids";
 import { vancouverDay } from "../engine/time";
+import { homeZone, offAfter, spotOnce, turnOf } from "../engine/weekly";
 import type { EventState, Here } from "../engine/types";
 import { NO_FORECAST, readForecast, WEATHER_SOURCE, type Forecast } from "../engine/weather";
 import { EventRoom, KEEP_MS, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
-import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Given, type Hello, type Hosted, type LedgerPut, type LedgerWay, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { GIVEN, KEY_HEADER, type ApiError, type Came, type Claimed, type Created, type Given, type Hello, type Hosted, type LedgerPut, type LedgerWay, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
 import { keptKey, withKey } from "./phone";
 
 export interface Env {
@@ -178,6 +179,19 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** A page's script, by the names it has had. */
+const APP_RE = /^\/when\/assets\/app-\w+\.js$/;
+
+/**
+ * For a page whose script this version doesn't have: while an update gets around, a phone can have the
+ * page from the one version and ask the other for its script. It gets one that opens the page again
+ * shortly (src/client/early.ts), and doesn't keep it.
+ */
+async function early(env: Env, url: URL): Promise<Response> {
+  const file = await env.ASSETS.fetch(new Request(new URL(`${BASE}/assets/early.js`, url)));
+  return new Response(file.body, { status: file.status, headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+
 /** The fingerprint of the key this phone was given back (./phone.ts), if it has one. */
 async function keptHash(req: Request): Promise<string | null> {
   const kept = keptKey(req);
@@ -201,7 +215,10 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     res.headers.set("x-robots-tag", "noindex");
     return res;
   }
-  if (parts[0] !== "api") return fileOf(env.ASSETS, req);
+  if (parts[0] !== "api") {
+    const file = await fileOf(env.ASSETS, req);
+    return file.status === 404 && APP_RE.test(url.pathname) ? early(env, url) : file;
+  }
 
   // ---------- the API ----------
   const key = keyOf(req);
@@ -231,13 +248,13 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   const code = parts[2];
   const stub = env.EVENTS.get(env.EVENTS.idFromName(code));
   const what = parts[3];
-  /** The answer to a phone the gathering knows by this key: it keeps the key for good (./phone.ts), unless it has already. */
-  const known = (res: Response, until: number) => (key && keptKey(req) !== key ? withKey(res, key, code, until, req) : res);
+  /** The answer to a phone the gathering knows by this key: it keeps the key for good (./phone.ts), unless it has already. One that is every week lasts longer each time it is opened, and so does its key. */
+  const known = (res: Response, until: number, longer = false) => (key && (longer || keptKey(req) !== key) ? withKey(res, key, code, until, req) : res);
 
   if (parts.length === 3 && req.method === "GET") {
     const snap: Snapshot | null = await stub.snapshot(keyHash);
     if (!snap) return refuse("notfound", 404);
-    if (snap.host || snap.me) return known(json(snap), snap.state.expiresAt);
+    if (snap.host || snap.me) return known(json(snap), snap.state.expiresAt, snap.state.weekly);
     // nobody the gathering knows, by the key it has now: maybe by the one it had
     const kept = keptKey(req);
     const was: Snapshot | null = kept && kept !== key ? await stub.snapshot(await sha256(kept)) : null;
@@ -253,11 +270,17 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   // isn't there until a time is set, and it is never kept, since the host can choose again.
   if (parts.length === 4 && what === CALENDAR_FILE && req.method === "GET") {
     const state = (await stub.snapshot(null))?.state;
-    if (!state?.settled) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
-    const { day, part, at, from, to } = state.settled;
-    // what was chosen in 随便 isn't known here (engine/spot.ts): the phone says its name, for this one file
-    const where = state.spot && (isNamed(state.spot) ? state.spot.name : cleanText(url.searchParams.get("where"), SPOT_MAX));
-    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part], where: where ?? undefined }), {
+    const next = state && turnOf(state, Date.now());
+    if (!next) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
+    const { day, part, at, from, to } = next.set;
+    // every week; or this one alone, for somebody who comes just this once
+    const alone = !!state.weekly && url.searchParams.has("alone");
+    const every = state.weekly && !alone ? { weekly: homeZone(state.places), off: offAfter(state, next.n) } : { alone };
+    // (every week's place is where they are as a rule, not where this one is.) What was chosen in 随便 isn't
+    // known here (engine/spot.ts): the phone says its name, for this one file
+    const spot = state.weekly && !alone ? state.spot : spotOnce(state, next.n);
+    const where = spot && (isNamed(spot) ? spot.name : cleanText(url.searchParams.get("where"), SPOT_MAX));
+    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part], where: where ?? undefined, ...every, changes: state.v }), {
       headers: {
         "content-type": "text/calendar; charset=utf-8",
         "content-disposition": `inline; filename="when-${state.code}.ics"`,
@@ -283,6 +306,10 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (what === "start") {
     const voted = await stub.vote(keyHash, input.starts);
     return voted.ok ? json({ state: voted.state } satisfies Voted) : failed(voted);
+  }
+  if (what === "come") {
+    const said = await stub.come(keyHash, input);
+    return said.ok ? json({ state: said.state } satisfies Came) : failed(said);
   }
   if (what === "ledger") {
     const put = await stub.putLedger(keyHash, input, await keptHash(req));
@@ -477,7 +504,14 @@ export class EventDO extends DurableObject<Env> {
 
   /** The gathering as anyone with its link sees it; null when there's no such gathering. */
   async look(): Promise<EventState | null> {
-    return (await this.live()) ? this.room.state() : null;
+    return (await this.opened()) ? this.room.state() : null;
+  }
+
+  /** The same as `live`, for somebody who has just opened it. (The alarm at the end of its 60 days finds that there are more of them.) */
+  private async opened(): Promise<boolean> {
+    if (!(await this.live())) return false;
+    this.room.stay(Date.now());
+    return true;
   }
 
   async create(input: Parameters<EventRoom["create"]>[0]): Promise<WithState | Fail> {
@@ -488,7 +522,7 @@ export class EventDO extends DurableObject<Env> {
   }
 
   async snapshot(keyHash: string | null): Promise<Snapshot | null> {
-    if (!(await this.live())) return null;
+    if (!(await this.opened())) return null;
     const here = this.room.here(this.watching(), keyHash, Date.now());
     return { state: this.room.state()!, host: this.room.isHost(keyHash), me: this.room.rowOf(keyHash), here };
   }
@@ -503,6 +537,12 @@ export class EventDO extends DurableObject<Env> {
     if (!(await this.live())) return { ok: false, error: "gone" };
     const voted = this.room.vote(keyHash, starts);
     return voted.ok ? { ok: true, state: this.changed() } : voted;
+  }
+
+  async come(keyHash: string, input: Record<string, unknown>): Promise<WithState | Fail> {
+    if (!(await this.live())) return { ok: false, error: "gone" };
+    const said = this.room.come(keyHash, input, Date.now());
+    return said.ok ? { ok: true, state: this.changed() } : said;
   }
 
   async hostAct(keyHash: string, action: HostAction): Promise<WithState<{ id?: string }> | Fail> {
@@ -536,7 +576,7 @@ export class EventDO extends DurableObject<Env> {
   /** The live feed: a phone listens here and is sent the gathering whenever it changes. */
   async fetch(_req: Request): Promise<Response> {
     const [client, server] = Object.values(new WebSocketPair());
-    const state = (await this.live()) ? this.room.state() : null;
+    const state = (await this.opened()) ? this.room.state() : null;
     // a phone's keep-alive is answered without waking the room (set only for a gathering that
     // exists, so a made-up address leaves nothing behind)
     if (state) this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));

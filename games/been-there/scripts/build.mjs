@@ -59,11 +59,10 @@ for (const f of FONT_FILES) await copyFile(`src/client/fonts/${f}`, `${out}/font
 const css = (await appCss()).replace(/url\((fonts\/[\w-]+\.woff2)\)/g, `url($1?v=${fontMark})`);
 await writeFile(`${out}/app.css`, css);
 marks["app.css"] = markOf(css);
-// The city photos and recordings (credited in src/client/media.ts), the satellite map's pictures
-// (scripts/satellite.mjs, credited on the credits page) and the game's music (scripts/music.mjs).
-// Pages fetch them when they're needed, so they ship as files beside the game and stay out of the
-// single-file pages.
-for (const kind of ["photos", "sounds", "map", "music", "3d", "flat"]) {
+// The city photos and recordings (credited in src/client/media.ts), the game's music (scripts/music.mjs),
+// the 3D board's models and their pictures (scripts/toys). Pages fetch them when they're needed, so they
+// ship as files beside the game and stay out of the single-file pages.
+for (const kind of ["photos", "sounds", "music", "3d", "flat"]) {
   await mkdir(`${out}/${kind}`, { recursive: true });
   const names = (await readdir(`src/client/media/${kind}`)).filter((f) => !f.startsWith(".")).sort();
   for (const f of names) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
@@ -123,11 +122,6 @@ async function licences() {
       "The six vinyl toys, their faces, their things and the way they move were made for this game (scripts/toys), out of the same shapes as changle.ca's own toys.\n",
   );
   parts.push("=== Weather data\nhttps://www.met.no/en\n\nWeather data by MET Norway (the Norwegian Meteorological Institute), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\n");
-  parts.push(
-    "=== Satellite map (map/*.webp)\nhttps://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/\nhttps://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/\n\n" +
-      "Blue Marble: Next Generation (July 2004, with topography and bathymetry) by Reto Stöckli, NASA Earth Observatory, and Black Marble 2016 by Joshua Stevens, NASA Earth Observatory, from Suomi NPP VIIRS data by Miguel Román, NASA Goddard Space Flight Center. " +
-      "Reprojected and resized for this game. NASA's images are not subject to copyright in the United States (public domain); their use here does not imply NASA's endorsement: https://www.nasa.gov/nasa-brand-center/images-and-media/\n",
-  );
   return `Been There, Bought That (到此一游): third-party licences\n\n${parts.join("\n")}`;
 }
 const LICENCES = await licences();
@@ -149,8 +143,8 @@ async function headers() {
   await writeFile(
     "dist/client/_headers",
     [
-      ...["3d", "flat", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
-      ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
+      ...["3d", "flat", "photos", "sounds", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
+      ...["app.js", "app.css", "demo.js", "world3d.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
       pageHeaders("/trip/*", { pages, more, may: ["gyroscope", "accelerometer"] }),
     ].join("\n"),
   );
@@ -205,10 +199,10 @@ async function page(name, js) {
     html = html.replaceAll(k, v);
   await writeFile(`${out}/${name}`, html);
 }
-// The scripts a page loads later first (globe.js, three.js for the big screen only; world3d.js, the 3D
-// table): the pages' own scripts name them by their marks. Then those: app.js (a room's phone and big
-// screen) and demo.js (one phone, no server; changle.ca/trip/demo).
-const later = { ...common, define: defines({}), entryPoints: { globe: "src/client/globe/main.ts", world3d: "src/client/world3d/main.ts" }, outdir: out, format: "iife" };
+// The script a page loads later first (world3d.js, the 3D table): the pages' own scripts name it by its
+// mark. Then those: app.js (a room's phone and big screen) and demo.js (one phone, no server;
+// changle.ca/trip/demo).
+const later = { ...common, define: defines({}), entryPoints: { world3d: "src/client/world3d/main.ts" }, outdir: out, format: "iife" };
 const pages = () => ({ ...common, define: defines(), entryPoints: { app: "src/client/main.tsx", demo: "src/local/demo.tsx" }, outdir: out, format: "iife" });
 // app.html, not index.html: on changle.ca the bare /trip leads to the game's card, which the worker
 // decides, so no file may answer it first. The worker serves app.html for room and big-screen links.
@@ -223,7 +217,7 @@ if (watch) {
   console.log("watching…");
 } else {
   await esbuild.build(later);
-  for (const f of ["globe.js", "world3d.js"]) marks[f] = markOf(await readFile(`${out}/${f}`));
+  marks["world3d.js"] = markOf(await readFile(`${out}/world3d.js`));
   await esbuild.build(pages());
   for (const f of ["app.js", "demo.js"]) marks[f] = markOf(await readFile(`${out}/${f}`));
   await writePages();

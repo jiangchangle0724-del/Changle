@@ -1,4 +1,4 @@
-import { openingOf, stamp, type GalaLine, type ShowLine } from "../../data/dramaVoiceWords";
+import { openingOf, stamp, type GalaLine, type NgLine, type ShowLine } from "../../data/dramaVoiceWords";
 import type { T } from "../../i18n";
 import { bus, duck, type Bus } from "../../lib/audio/engine";
 import type { DramaView } from "../../shared/protocol";
@@ -8,13 +8,13 @@ import type { DramaView } from "../../shared/protocol";
  * which steps back for them. (The browser's own voice stops a page's music on an iPhone, WebKit bugs
  * 218815 and 273511, and WeChat on Android has none: there the show had no narrator at all.)
  *
- * Two files a language are for every night, and one a scene is fetched as it's dealt; where each line is in
+ * Two files a language are for every night (`ng`, a third, for 不 NG 挑战), and one a scene is fetched as it's dealt; where each line is in
  * them is dramaVoice.ts, and scripts/drama_voice.py makes all of it. Only the screen that plays the show
  * loads any of this.
  */
 export type Lang = "zh" | "en";
-/** One of the narrator's own lines, or a scene's opening or twist, with its words as they are on the screen. */
-export type Line = { show: ShowLine } | { gala: GalaLine } | { scene: string; part: "open" | "twist" | "step"; /** which of a famous scene's steps, from 0 */ k?: number; words: T };
+/** One of the narrator's own lines (`ng`: the director's), or a scene's opening or twist, with its words as they are on the screen. */
+export type Line = { show: ShowLine } | { gala: GalaLine } | { ng: NgLine } | { scene: string; part: "open" | "twist" | "step"; /** which of a famous scene's steps, from 0 */ k?: number; words: T };
 
 type Table = typeof import("../../data/dramaVoice");
 let table: Table | null = null;
@@ -31,10 +31,11 @@ function load(b: Bus, lang: Lang, name: string): AudioBuffer | Promise<AudioBuff
   const get = async () => {
     try {
       const t = await where();
-      // (a scene written at the table, or since the last recording)
-      const mark = name === "show" || name === "gala" ? Object.keys(t?.VOICE[lang][name] ?? {}).length : t?.VOICE[lang].scenes[name]?.join(".");
+      // (a scene written at the table, or since the last recording). A line recorded again moves the ones after it: a new
+      // address, so nobody's phone plays an old file by a new table
+      const mark = (name === "show" || name === "gala" || name === "ng" ? Object.values(t?.VOICE[lang][name] ?? {}) : t?.VOICE[lang].scenes[name])?.join(".");
       if (!mark) return null;
-      const res = await fetch(`/sounds/drama/${lang}/${name}.mp3?${stamp(String(mark))}`);
+      const res = await fetch(`/sounds/drama/${lang}/${name}.mp3?${stamp(mark)}`);
       if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
       return await b.c.decodeAudioData(await res.arrayBuffer());
     } catch {
@@ -46,7 +47,7 @@ function load(b: Bus, lang: Lang, name: string): AudioBuffer | Promise<AudioBuff
     if (buf) files.set(key, buf);
     else files.delete(key);
     // tonight's scenes, not every night's: the last few are enough
-    const scenes = [...files.keys()].filter((k) => !/\/(?:show|gala)@/.test(k));
+    const scenes = [...files.keys()].filter((k) => !/\/(?:show|gala|ng)@/.test(k));
     for (const k of scenes.slice(0, Math.max(0, scenes.length - 3))) files.delete(k);
     return buf;
   });
@@ -54,7 +55,7 @@ function load(b: Bus, lang: Lang, name: string): AudioBuffer | Promise<AudioBuff
   return p;
 }
 
-const fileOf = (l: Line) => ("show" in l ? "show" : "gala" in l ? "gala" : l.scene);
+const fileOf = (l: Line) => ("show" in l ? "show" : "gala" in l ? "gala" : "ng" in l ? "ng" : l.scene);
 
 /** Fetch what will be said, ahead of saying it. */
 export function warmVoice(lang: Lang, names: string[]) {
@@ -74,6 +75,7 @@ function spot(l: Line, lang: Lang): [number, number] | null {
   if (!t) return null;
   if ("show" in l) return t.show[l.show] ?? null;
   if ("gala" in l) return t.gala[l.gala] ?? null;
+  if ("ng" in l) return t.ng[l.ng] ?? null;
   const s = t.scenes[l.scene];
   // (after the opening, three to a line: its fingerprint, where it starts, how long it is)
   const i = 2 + 3 * (l.k ?? 0);

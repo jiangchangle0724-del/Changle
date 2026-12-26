@@ -2,84 +2,108 @@
  * 催一下 (remind.ts): on a transfer still to come to this phone's owner, a friendly reminder to whoever
  * owes it. What it will say comes first, as the message it is, and under it one button that hands it
  * to the phone's own share sheet (WeChat, WhatsApp, Messages, wherever the two of them talk); where a
- * browser has none, it is copied. 发短信或邮件 is folded under that: their phone and email (kept on
- * this phone only, by name), and the two ways to send it to them.
+ * browser has none, it is copied. Under that, their email (Steve, 2026-12-24: 我希望我可以填写每个人的email，并且
+ * 系统会记录): typed once and kept (mailbook.ts), it takes this reminder, and the thank-you once their money is in. And
+ * 发短信, folded: their phone, kept on this phone only, by name.
  */
 import { Check, ChevronDown, CircleAlert, Copy, Mail, MessageCircle, Send } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
-import type { Ledger } from "./core";
+import type { Ledger, Member } from "./core";
 import type { Line } from "./Flow";
 import { money } from "./format";
 import { whenText } from "./history";
-import { doneLeaves, enterGoesTo } from "./keys";
+import { dueNow, lateAsk } from "./interest";
+import { doneLeaves } from "./keys";
+import { MailField, useMail } from "./Mails";
 import { remindNet } from "./net";
-import { copyText, SendLink } from "./parts";
-import { contactOf, isEmail, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref, type Contact } from "./remind";
+import { copyText, SendLink, Sentences } from "./parts";
+import { contactOf, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref } from "./remind";
 import { say, type Word } from "./words";
 
 /** "今天 18:38 提醒过": when this phone last reminded someone of the ledger, or nothing. */
 export function remindedWhen(ledger: string, member: string, lang: Lang): string {
   const at = remindedAt(ledger, member);
   if (at === null) return "";
-  const said = say(lang, "remindedOn", { when: whenText(at, Date.now(), lang).replace(/^./, (c) => (lang === "en" ? c.toLowerCase() : c)) });
+  // (in the middle of a line "today" is small, and a month isn't)
+  const said = say(lang, "remindedOn", { when: whenText(at, Date.now(), lang).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase()) });
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
 
 /** What the server said no to a reminder by mail with (net.ts, remindNet), as the reminder says it; anything else didn't go out. */
 const MAIL_NO: Record<string, Word> = { again: "remindAgain", limit: "remindLimit", today: "remindToday", settled: "remindSettled", to: "remindTo" };
 
+type RemindProps = {
+  ledger: Ledger;
+  line: Line;
+  me: string | undefined;
+  lang: Lang;
+  /** the time, for what is late */
+  now: number;
+  link: string | null;
+  mailKey?: string;
+  onSent: () => void;
+  /** written down by the page as the payment is marked: the email in the field, also one only offered so far */
+  keepMail?: RefObject<(() => void) | null>;
+};
+
+export function Remind(props: RemindProps) {
+  const debtor = props.ledger.members.find((m) => m.id === props.line.from);
+  return debtor ? <Reminding {...props} debtor={debtor} /> : null;
+}
+
 /**
- * The reminder on an open transfer. With `mailKey` (signed in, the ledger on the server: its key), the
- * site sends the email itself, from hello@changle.ca with the reply coming to this account's email
- * (Steve, 2026-11-27); then what came of it is said under the buttons, and when it didn't go, the
- * phone's own Mail is offered instead. Without, the email goes from the phone's own Mail.
+ * The reminder on an open transfer. With `mailKey` (signed in, the ledger on the server: its key), their
+ * email is kept in the account, and the site sends the email itself, from hello@changle.ca with the reply
+ * coming to this account's email (Steve, 2026-11-27); then what came of it is said under the button, and
+ * when it didn't go, the phone's own Mail is offered instead. Without, the email is kept on this phone, and
+ * goes from its own Mail.
  */
-export function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledger: Ledger; line: Line; me: string | undefined; lang: Lang; link: string | null; mailKey?: string; onSent: () => void }) {
-  const debtor = ledger.members.find((m) => m.id === line.from);
-  const name = debtor?.name ?? "";
-  const [contact, setContact] = useState<Contact>(() => contactOf(name));
-  /** the phone's 下一项 goes to the email; the email's 完成 only puts the keyboard away (a reminder is sent by its own buttons) */
-  const emailField = useRef<HTMLInputElement>(null);
-  useEffect(() => setContact(contactOf(name)), [name]);
+function Reminding({ ledger, line, me, lang, now, link, mailKey, onSent, keepMail, debtor }: RemindProps & { debtor: Member }) {
+  const name = debtor.name;
+  const mailTo = useMail(ledger, debtor, !!mailKey);
+  useEffect(() => {
+    if (!keepMail) return;
+    keepMail.current = () => mailTo.keep(true);
+    return () => {
+      keepMail.current = null;
+    };
+  });
+  const [phone, setPhone] = useState(() => contactOf(name).phone);
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
-  // (open from the start for someone texted or emailed before: that is how it goes to them)
-  const [more, setMore] = useState(() => !!(contact.phone || contact.email));
+  // (open from the start for someone texted before: that is how it goes to them)
+  const [more, setMore] = useState(() => !!phone);
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(null), 2000);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  // the site's email: on its way, gone to an address, or what the server said no with ("" for no answer)
-  const [mailed, setMailed] = useState<"busy" | { to: string } | { no: string } | null>(null);
-  if (!debtor) return null;
+  // the site's email to the address in the field: on its way, gone, or what the server said no with ("" for no answer).
+  // (another address typed since: what came of the last one is said no more)
+  const [sending, setSending] = useState<{ to: string; is: "busy" | "gone" } | { to: string; no: string } | null>(null);
   const pay = ledger.members.find((m) => m.id === me)?.pay;
-  const text = reminderText({ who: name, ledger: ledger.name, amount: money(line.amount, ledger.currency, lang), pay, link }, lang);
-  const change = (to: Partial<Contact>) => {
-    const next = { ...contact, ...to };
-    setContact(next);
-    keepContact(name, next);
-    // (another address: what came of the last one is said no more)
-    if (to.email !== undefined && mailed !== "busy") setMailed(null);
-  };
+  const text = reminderText({ who: name, ledger: ledger.name, amount: money(dueNow(ledger, line, now), ledger.currency, lang), late: lateAsk(ledger, line, now, lang), pay, link }, lang);
   const sent = () => {
     markReminded(ledger.id, debtor.id, Date.now());
     onSent();
   };
-  const email = contact.email.trim();
+  const { email } = mailTo;
+  const mailed = sending?.to === email ? sending : null;
+  const busy = !!mailed && "is" in mailed && mailed.is === "busy";
   const byPhone = mailHref(email, say(lang, "remindSubject", { ledger: ledger.name }), text);
   const mail = async () => {
-    if (!mailKey || mailed === "busy") return;
-    setMailed("busy");
+    if (!mailKey || busy) return;
+    mailTo.keep(true);
+    setSending({ to: email, is: "busy" });
     const got = await remindNet(ledger.id, mailKey, debtor.id, email, lang);
     if (got.status === 200) {
       sent();
-      setMailed({ to: email });
-    } else setMailed({ no: got.status ? (got.error ?? "") : "" });
+      setSending({ to: email, is: "gone" });
+    } else setSending({ to: email, no: got.status ? (got.error ?? "") : "" });
   };
-  const said = mailed === null || mailed === "busy" ? null : "to" in mailed ? say(lang, "remindSentTo", { to: mailed.to }) : say(lang, MAIL_NO[mailed.no] ?? "remindFailed", { who: name });
-  const failed = mailed !== null && mailed !== "busy" && "no" in mailed;
+  const failed = !!mailed && "no" in mailed;
+  const said = !mailed || busy ? null : failed ? say(lang, MAIL_NO[mailed.no] ?? "remindFailed", { who: name }) : say(lang, "remindSentTo", { to: mailed.to });
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const share = async () => {
     try {
@@ -116,6 +140,36 @@ export function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledg
           {copyWord}
         </Button>
       </div>
+      <div>
+        <MailField
+          mail={mailTo}
+          who={name}
+          lang={lang}
+          hint={!mailKey ? <Sentences text={say(lang, "mailHere", { who: name })} lang={lang} /> : mailTo.book?.on === false ? say(lang, "mailKept") : <Sentences text={say(lang, "mailThanks", { who: name })} lang={lang} />}
+        />
+        <div className="split-remind-send">
+          {mailTo.good && !mailKey ? (
+            <SendLink href={byPhone} icon={Mail} onSend={sent}>
+              {say(lang, "remindMail")}
+            </SendLink>
+          ) : (
+            <Button tone="quiet" size="sm" icon={Mail} disabled={!mailTo.good} busy={busy} onClick={mail}>
+              {say(lang, "remindMail")}
+            </Button>
+          )}
+          {/* it didn't go: the phone's own Mail instead (unless there is nothing to remind them of) */}
+          {failed && mailed.no !== "settled" && mailTo.good && (
+            <SendLink href={byPhone} icon={Mail} onSend={sent}>
+              {say(lang, "remindByPhone")}
+            </SendLink>
+          )}
+        </div>
+        {/* what came of the site's email (read out as it comes; with nothing to say, there for that and out of the way) */}
+        <p className={`split-remind-said ${said ? `split-note ${failed ? "is-off" : "is-good"}` : "ui-visually-hidden"}`} role="status">
+          {said && (failed ? <CircleAlert aria-hidden="true" /> : <Check aria-hidden="true" />)}
+          {said ?? ""}
+        </p>
+      </div>
       <button type="button" className="split-field split-more" aria-expanded={more} aria-controls="split-remind-more" onClick={() => setMore(!more)}>
         <span>{say(lang, "remindMore")}</span>
         <ChevronDown aria-hidden="true" />
@@ -123,15 +177,24 @@ export function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledg
       <div id="split-remind-more" className="split-remind-more" hidden={!more}>
         <label className="split-field">
           <span>{say(lang, "remindPhone")}</span>
-          <input type="tel" inputMode="tel" autoComplete="off" value={contact.phone} maxLength={30} placeholder={say(lang, "remindPhoneHint")} onChange={(e) => change({ phone: e.target.value })} enterKeyHint="next" onKeyDown={enterGoesTo(() => emailField.current)} />
-        </label>
-        <label className="split-field">
-          <span>{say(lang, "remindEmail")}</span>
-          <input ref={emailField} type="email" inputMode="email" autoComplete="off" autoCapitalize="off" spellCheck={false} value={contact.email} maxLength={120} placeholder={say(lang, "remindEmailHint")} onChange={(e) => change({ email: e.target.value })} enterKeyHint="done" onKeyDown={doneLeaves} />
+          <input
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            value={phone}
+            maxLength={30}
+            placeholder={say(lang, "remindPhoneHint")}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              keepContact(name, { ...contactOf(name), phone: e.target.value });
+            }}
+            enterKeyHint="done"
+            onKeyDown={doneLeaves}
+          />
         </label>
         <div className="split-remind-send">
-          {isPhone(contact.phone) ? (
-            <SendLink href={smsHref(contact.phone, text)} icon={MessageCircle} onSend={sent}>
+          {isPhone(phone) ? (
+            <SendLink href={smsHref(phone, text)} icon={MessageCircle} onSend={sent}>
               {say(lang, "remindSms")}
             </SendLink>
           ) : (
@@ -139,30 +202,8 @@ export function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledg
               {say(lang, "remindSms")}
             </Button>
           )}
-          {isEmail(email) && !mailKey ? (
-            <SendLink href={byPhone} icon={Mail} onSend={sent}>
-              {say(lang, "remindMail")}
-            </SendLink>
-          ) : (
-            <Button tone="quiet" size="sm" icon={Mail} disabled={!isEmail(email)} busy={mailed === "busy"} onClick={mail}>
-              {say(lang, "remindMail")}
-            </Button>
-          )}
         </div>
-        {/* what came of the site's email (read out as it comes; with nothing to say, there for that and out of the way) */}
-        <p className={said ? `split-note ${failed ? "is-off" : "is-good"}` : "ui-visually-hidden"} role="status">
-          {said && (failed ? <CircleAlert aria-hidden="true" /> : <Check aria-hidden="true" />)}
-          {said ?? ""}
-        </p>
-        {/* it didn't go: the phone's own Mail instead (unless there is nothing to remind them of) */}
-        {failed && mailed.no !== "settled" && isEmail(email) && (
-          <div className="split-remind-send">
-            <SendLink href={byPhone} icon={Mail} onSend={sent}>
-              {say(lang, "remindByPhone")}
-            </SendLink>
-          </div>
-        )}
-        <p className="split-note">{say(lang, mailKey ? "remindNoteSite" : "remindNote")}</p>
+        <p className="split-note">{say(lang, "remindNote")}</p>
       </div>
     </section>
   );

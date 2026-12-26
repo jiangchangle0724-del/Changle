@@ -1,7 +1,7 @@
 // What a gathering's screens show, worked out once from what the server and this phone know: which
 // times are still ahead, how many can make each, the best three, who sits at the table then.
-import { activityOf, atTime, best, counted, everyoneIn, isNamed, leftOf, offClock, onMap, onMapById, parseSlot, partRange, partsOf, readerOf, slotBegins, slotKey, slotOver, tally, vancouverDay, weatherAt } from "../../engine";
-import type { Day, EventState, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
+import { atTime, awayOnce, best, counted, dishOf, everyoneIn, isNamed, leftOf, offClock, onMap, onMapById, parseSlot, partRange, partsOf, readerOf, slotKey, slotOver, spotOnce, tally, tallyOnce, turnBefore, turnOf, turnsToCome, vancouverDay, weatherAt } from "../../engine";
+import type { Day, EventState, Forecast, Lang, Part, SlotKey, Span, Spot, Tally, Weather } from "../../engine";
 import type { TableSays } from "../eat";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
@@ -15,11 +15,13 @@ export type Where =
   /** being chosen in 随便, at this table; `asked`: the table hasn't answered yet */
   | { kind: "choosing"; table: string; asked?: boolean };
 
-function whereOf({ spot, people, invited }: EventState, table: TableSays | null): Where | null {
+/** `spot`: this one's own, or where they always are. */
+function whereOf(state: EventState, spot: Spot | null, table: TableSays | null): Where | null {
   if (!spot) return null;
-  if (isNamed(spot)) return { kind: "known", name: spot.name, ...onMap(spot, [...people.map((p) => p.name), ...invited]) };
+  if (isNamed(spot)) return { kind: "known", name: spot.name, ...onMap(spot, [...state.people.map((p) => p.name), ...state.invited]) };
   if (!table) return { kind: "choosing", table: spot.table, asked: true };
-  if (table.at === "gone") return null;
+  // (its table in 随便 is gone: they are where they always are, if that's anywhere)
+  if (table.at === "gone") return state.spot && isNamed(state.spot) ? whereOf(state, state.spot, null) : null;
   if (table.at === "choosing") return { kind: "choosing", table: spot.table };
   return { kind: "known", name: table.name, ...(table.place ? { ...onMapById(table.name, table.place), google: true } : onMap({ name: table.name })) };
 }
@@ -37,10 +39,20 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
   const named = people.filter((p) => p.id !== UNNAMED);
   const answered = named.length;
   const settledSlot = settled ? slotKey(settled.day, settled.part) : null;
+  // (where it is every week the ticket is for the one that is next)
+  const turn = turnOf(state, now);
+  const n = turn?.n ?? 0;
   const setOne = settledSlot ? tallies.find((x) => x.slot === settledSlot) : undefined;
-  // the time that was set, counting who is free for all of it (by the period, to the minute)
-  const settledTally = setOne && settled ? atTime(setOne, people, grain, settled.from, settled.to, hours) : null;
-  const whoComes = settledTally && counted(settledTally);
+  // the time that was set, counting who is free for all of it (by the period, to the minute): who comes, or who does every week
+  const usual = setOne && settled ? atTime(setOne, people, grain, settled.from, settled.to, hours) : null;
+  /** Who comes to the one so many weeks after the first. */
+  const tallyAt = (n: number): Tally | null => usual && tallyOnce(usual, people, state.once?.[n]);
+  const comingTo = (tally: Tally | null) => {
+    const who = tally && counted(tally);
+    return who ? people.filter((p) => who.yes.includes(p.id) || who.maybe.includes(p.id)) : [];
+  };
+  const settledTally = tallyAt(n);
+  const last = turnBefore(state, now);
   const tones = new Map(state.people.map((p, i) => [p.id, i] as const));
   tones.set(UNNAMED, state.people.length);
   const left = leftOf(state, named);
@@ -67,12 +79,16 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     /** how its times are said to whoever holds the phone */
     say,
     /** where it is (去哪儿), or that it's being chosen; null while there's nothing to say of it */
-    where: whereOf(state, table),
+    where: whereOf(state, spotOnce(state, n), table),
+    /** that is where this one is, and no other of those that are every week */
+    whereOnce: !!state.weekly && !!state.once?.[n]?.spot,
     parts: partsOf(grain, hours),
     today: say.today(now),
     over,
     /** every time asked about has gone by */
     done: ahead.length === 0,
+    /** the days it was chosen from say nothing any more: they have, or it is every week and past the first of them */
+    behind: ahead.length === 0 || n > 0,
     tallies,
     top,
     /** the best three have none though someone answered: because of who must be there, or too few */
@@ -92,13 +108,32 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     named,
     mine: mine !== null,
     guestsAt,
-    activity: activityOf(state.title),
+    activity: dishOf(state),
     settledSlot,
     settledTally,
+    /** who comes every week, whatever they have said of this one; `regular`: this phone's person does */
+    usual,
+    regular: !!g.me && comingTo(usual).some((p) => p.id === g.me!.id),
+    /** what they have said of this one alone */
+    said: g.me ? state.once?.[n]?.who?.[g.me.id] : undefined,
     /** who the ticket counts: free then, or trying to be */
-    coming: whoComes ? people.filter((p) => whoComes.yes.includes(p.id) || whoComes.maybe.includes(p.id)) : [],
-    /** the time that was set has come */
-    begun: !!settled && now >= slotBegins(settled, grain, hours),
+    coming: comingTo(settledTally),
+    /** who is there every week, and can't make this one */
+    away: usual && state.once?.[n] ? awayOnce(usual, state.once[n]).map((id) => people.find((p) => p.id === id)?.name ?? "").filter(Boolean) : [],
+    /** what the ticket is for: the time that was set, or the one that is next where it is every week; `turn`: how many weeks after the first */
+    set: turn?.set ?? null,
+    turn: n,
+    /** where it is every week, those to come: whether they're on, how many come, and whether I do (null: this phone's person isn't one of them) */
+    ahead: turnsToCome(state, now).map(({ n, set }) => {
+      const who = counted(tallyAt(n)!);
+      const id = g.me?.id;
+      return { n, set, off: !!state.once?.[n]?.off, coming: who.yes.length + who.maybe.length, me: !id ? null : who.yes.includes(id) ? ("yes" as const) : who.maybe.includes(id) ? ("maybe" as const) : ("no" as const) };
+    }),
+    /** and the one before this, with who was there: nobody may have said yet what it came to */
+    last: last && { ...last, coming: comingTo(tallyAt(last.n)) },
+    /** it has come; and gone by */
+    begun: !!turn && now >= turn.begins,
+    past: !!turn && now >= turn.ends,
     tallyOf: (slot: SlotKey) => tallies.find((x) => x.slot === slot)!,
     /** The minutes a slot stands for, by the period; null otherwise. */
     rangeOf: (slot: SlotKey): Span | null => {

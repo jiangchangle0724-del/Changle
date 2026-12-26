@@ -15,27 +15,34 @@ import { Fragment, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
+import { onReturn, useLookAgain } from "../back";
+import { hadOn } from "../../engine/days";
 import type { Part } from "../../engine/look";
-import { lineAmount, MILLI } from "../../engine/money";
+import { lineAmount, MILLI, plainDollars } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
-import { pickupDays } from "../../engine/slots";
+import { pickupDays, weekdayOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed, type How } from "../../engine/types";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
-import { Good, tilesOf } from "./Good";
+import { CartGood } from "./choose";
+import { askDay, dayAsked, DayPick, DayRow } from "./Days";
+import { tilesOf } from "./Good";
+import { Nowhere } from "./NotFound";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { DockGoal, Perks } from "./Deals";
+import { ShopCart } from "./ShopCart";
+import { ShareDoor } from "./ShareDoor";
 import { Slip } from "./Slip";
-import { BookCard } from "./BookCard";
-import { CustomCard } from "./CustomCard";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
+import { bookable, BookCard } from "./BookCard";
+import { CustomCard, IconMade, leastFrom, makes } from "./CustomCard";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, IconTalk, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
-import { DemoBanner, SmallPicture } from "./ShopParts";
+import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import type { Worn } from "./Mirror";
 
 /** The cover shown by the shop and warmed on the way in. */
@@ -112,11 +119,60 @@ function shelvesOf(tiles: Tile[], kind: ShopPage["shop"]["kind"]): Shelf[] {
   return shelves;
 }
 
-/** What a shop tells of itself, each with its drawing on the first screen's row: a shopfront; a speech bubble. */
+/** What a shop tells of itself has a drawing on the first screen's row: a shopfront. */
 const IconShopfront = () => svg(18, <path d="M4.500 10v9h15v-9M3.500 9.500L5 5h14l1.500 4.500M3.500 9.500a2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0M10 19v-4.500h4V19" />, 2);
-const IconTalk = () => svg(18, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
 
-export function ShopView({ slug, previewing, mirrored }: { slug: string; previewing: boolean; mirrored: boolean }) {
+/**
+ * 帮人开店 (T122): its page to whoever it was got ready for, by their link (`given`: "take=<key>"), before it's theirs. What's
+ * said around it, and the way to take it, come with ui/Take.tsx, and nothing's drawn before both are here.
+ */
+export function GivenShop({ slug, given }: { slug: string; given: string }) {
+  useLang();
+  const [part, setPart] = useState<typeof import("./Take") | null>(null);
+  const [state, setState] = useState<"coming" | "here" | "over" | "network" | "failed">("coming");
+  const load = () => {
+    setState("coming");
+    const around = import("./Take");
+    const there = getShop(slug, given).then(
+      () => "here" as const,
+      (e) => (!(e instanceof ApiFail) ? "failed" : e.code === "over" || e.code === "notfound" ? "over" : e.code === "network" ? "network" : "failed"),
+    );
+    Promise.all([around, there]).then(
+      ([part, state]) => {
+        setPart(part);
+        setState(state);
+      },
+      () => setState("network"),
+    );
+  };
+  useEffect(load, []);
+  if (!part || state === "coming" || state === "network" || state === "failed") return <Coming problem={state === "network" || state === "failed" ? state : null} onRetry={load} />;
+  if (state === "over") return <part.Over />;
+  const page = <ShopView slug={slug} previewing={false} mirrored={false} given={given} />;
+  // (taken already: it's a shop like any other)
+  return getShop.kept(slug, given)?.waiting ? <part.Take given={given}>{page}</part.Take> : page;
+}
+
+/** Its page while it's on its way, or why it isn't there. */
+function Coming({ problem, onRetry }: { problem: "network" | "failed" | null; onRetry: () => void }) {
+  return (
+    <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
+      <TopBar />
+      {problem ? (
+        <div class="empty">
+          <p>{t(problem === "network" ? "netDown" : "failed")}</p>
+          <button type="button" class="btn btn-quiet" onClick={onRetry}>
+            {t("retry")}
+          </button>
+        </div>
+      ) : (
+        <Ghosts kind="shop" />
+      )}
+    </div>
+  );
+}
+
+export function ShopView({ slug, previewing, mirrored, given }: { slug: string; previewing: boolean; mirrored: boolean; /** (GivenShop) */ given?: string }) {
   useLang();
   const pickup = usePickup();
   const [preview, setPreview] = useState<(() => string) | null>(null);
@@ -131,9 +187,11 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     }).catch(() => {}); // If membership cannot be verified, show the ordinary buyer page.
     return () => { current = false; };
   }, [slug]);
+  const asked: [string, string?] = given ? [slug, given] : [slug];
+  const byLink = given ? Object.fromEntries(new URLSearchParams(given)) : {};
   const [page, setPage] = useState(() => {
-    const sent = booted<ShopPage>(`/shops/${slug}`);
-    return sent ? getShop.seed(sent, slug) : getShop.kept(slug);
+    const sent = given ? null : booted<ShopPage>(`/shops/${slug}`);
+    return sent ? getShop.seed(sent, slug) : getShop.kept(...asked);
   });
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // 装修店铺 on a computer has this page beside its settings (T97, ui/Mirror.tsx): it wears what's picked there before
@@ -158,6 +216,9 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>(() => page?.store ? savedCart(page.store.id) : {});
   const [howOpen, setHowOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  // 哪几天有 (T155): the day its goods are looked at for (its checkout starts there: ui/Days.tsx)
+  const [menuDay, setMenuDay] = useState(() => dayAsked(slug));
   // 店铺介绍: its about, photos, hours and ways to reach it, in a sheet from the first screen, open at the part tapped
   const [introAt, setIntroAt] = useState<Told | null>(null);
   // what's typed in its own search: a name, an option, a part of its list
@@ -180,19 +241,13 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   const [pastName, setPastName] = useState(false);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const storeId = page?.store?.id ?? null;
+  // 邀请有礼: opened from a friend's link, whose it is (T143)
+  const invite = useInvite(given || previewing || mirrored ? null : storeId);
   useEffect(() => {
     if (!storeId) return;
     setCart(savedCart(storeId));
     // (back from their page, or back to this tab: the cart as it was left there)
-    const again = () => setCart(savedCart(storeId));
-    const shown = (event: PageTransitionEvent) => event.persisted && again();
-    const seen = () => document.visibilityState === "visible" && again();
-    window.addEventListener("pageshow", shown);
-    document.addEventListener("visibilitychange", seen);
-    return () => {
-      window.removeEventListener("pageshow", shown);
-      document.removeEventListener("visibilitychange", seen);
-    };
+    return onReturn(() => setCart(savedCart(storeId)));
   }, [storeId]);
   // Keep prices independent of the visible shelves. Ignore replies for a previous cart.
   useEffect(() => {
@@ -217,7 +272,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     setCatalog(query ? null : page?.store ?? null);
     if (!query || !storeId) return;
     const timer = setTimeout(() => {
-      getShopGoods(slug, { q: query }).then(
+      getShopGoods(slug, { q: query, ...byLink }).then(
         result => { if (current) setCatalog(result); },
         () => { if (current) setFailed(true); },
       );
@@ -232,7 +287,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      getShopGoods(slug, { after, q: query }).then(result => {
+      getShopGoods(slug, { after, q: query, ...byLink }).then(result => {
         if (!current) return;
         const unique = new Map([...catalog.goods, ...result.goods].map(good => [good.id, good]));
         setCatalog({ goods: [...unique.values()], next: result.next });
@@ -253,7 +308,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
 
   async function load() {
     try {
-      setPage(await getShop(slug));
+      setPage(await getShop(...asked));
       setProblem(null);
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
@@ -262,6 +317,11 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   }
   // (sent inside the page itself, it's drawn whole at once; else asked for)
   useLayoutEffect(() => void load(), []);
+  // (looked at again after a while: what's left, and for how much. Not while something is searched for, nor once more of
+  // its goods than a page were read: they'd be read from the top)
+  useLookAgain(() => {
+    if (!query && (catalog?.goods.length ?? 0) <= (page?.store?.goods.length ?? 0)) void load();
+  });
   // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
   useEffect(() => {
     const at = Date.now();
@@ -271,37 +331,8 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     return () => clearTimeout(timer);
   }, [catalog, prices]);
 
-  if (problem === "gone") {
-    return (
-      <div class="page page-room page-mid">
-        <TopBar />
-        <div class="empty">
-          <h1>{t("shopGoneTitle")}</h1>
-          <p>{t("shopGoneBody")}</p>
-          <a class="btn btn-quiet" href={`${BASE}/`}>
-            {t("brand")}
-          </a>
-        </div>
-      </div>
-    );
-  }
-  if (!page) {
-    return (
-      <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
-        <TopBar />
-        {problem ? (
-          <div class="empty">
-            <p>{t(problem === "network" ? "netDown" : "failed")}</p>
-            <button type="button" class="btn btn-quiet" onClick={() => void load()}>
-              {t("retry")}
-            </button>
-          </div>
-        ) : (
-          <Ghosts kind="shop" />
-        )}
-      </div>
-    );
-  }
+  if (problem === "gone") return <Nowhere title={t("shopGoneTitle")} line={t("shopGoneBody")} />;
+  if (!page) return <Coming problem={problem} onRetry={() => void load()} />;
 
   const shop = mirror ? { ...page.shop, ...mirror.worn } : page.shop;
   // 卫生许可 (T75): 1 registered, 2 checked by Van Finds
@@ -329,15 +360,16 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     setCart(next);
     saveCart(store.id, next);
   };
+  /** The first of it flies into the cart. */
+  const land = (good: ShopGood, from: Element) => {
+    flyToCart(from, good.photo ? photoUrl(good.photo, true) : null);
+    clearOfDock(from);
+  };
   const more = (good: ShopGood, from: Element | null) => {
     const qty = Math.max(good.least, (cart[good.id] ?? 0) + good.step);
     if (qty > good.most) return;
     put(good, qty);
-    // (the first one flies into the cart)
-    if (from) {
-      flyToCart(from, good.photo ? photoUrl(good.photo, true) : null);
-      clearOfDock(from);
-    }
+    if (from) land(good, from);
   };
   const less = (good: ShopGood) => {
     const qty = (cart[good.id] ?? 0) - good.step;
@@ -348,9 +380,20 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0) - centsOf(multiFor(inCart, (id) => cart[id] ?? 0));
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
-  const tiles = tilesOf(catalog?.goods.filter(good => !pickup.active || good.left) ?? []);
+  // 哪几天有 (T155): where some of its goods are had on some days only, the days as a row over them (a day picked on home already is said there instead)
+  const all = catalog?.goods ?? [];
+  const times = store ? page.windows?.[store.id]?.times : null;
+  const menuDays = store && !pickup.filter.day && all.some((good) => good.days) ? (times ? times.map((slot) => vancouverDay(slot.at)) : pickupDays(page.now).slice(0, 7)) : [];
+  const day = pickup.filter.day ?? menuDays.find((one) => one === menuDay);
+  const tiles = tilesOf(all.filter((good) => (!pickup.active || good.left) && (!day || (hadOn(good, weekdayOf(day)) && !good.full?.includes(day)))));
   // searching: what's found, on one shelf
   const shelves: Shelf[] = query ? [{ key: "found", name: "", tiles, as: "row" }] : shelvesOf(tiles, shop.kind);
+  /** Its menu has parts, whose names are a row of their own: the days go first in it (T159), else they're a row themselves. (By all it sells: a day with one part of it keeps the row.) */
+  const inParts = !query && (shelves.length > 1 || (menuDays.length > 1 && shelvesOf(tilesOf(all), shop.kind).length > 1));
+  const pickDay = (one: string | null) => {
+    setMenuDay(one);
+    askDay(slug, one);
+  };
 
   const parts: Record<Part, () => JSX.Element | null> = {
     // its own goods, while they're taking orders: by shelf, each to its own page, and into the cart from its picture's corner
@@ -358,7 +401,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       ? () => (
           <section class="shop-part" key="goods" data-part="goods">
             {/* (among shelves each says its own name, and the row of them which is where) */}
-            <h2 class={shelves.length > 1 ? "hidden-words" : "shop-part-title"}>{t("shopGoods")}</h2>
+            <h2 class={inParts ? "hidden-words" : "shop-part-title"}>{t("shopGoods")}</h2>
             {/* its own search, once there are a good many to look through */}
             {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
@@ -368,17 +411,44 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
             )}
             {/* (a day or a way remembered from home still holds here: said, with the way to clear it) */}
             {pickup.active && <PickupLine {...pickup} choices={choices} />}
+            {menuDays.length > 1 && !query && !inParts && <DayRow days={menuDays} day={day} onDay={pickDay} />}
             {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
-            {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
+            {inParts && (
+              <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")}>
+                {menuDays.length > 1 && <DayPick days={menuDays} day={day} goods={all} onDay={pickDay} />}
+              </SectionTabs>
+            )}
+            {day && !query && catalog && !catalog.next && !tiles.length && <p class="hint">{t("daysNone")}</p>}
             {shelves.map((shelf, nth) => (
-              <section key={shelf.key} id={`shelf-${shelf.key}`} class="shelf">
-                {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
+              <Fragment key={shelf.key}>
+              <section id={`shelf-${shelf.key}`} class="shelf">
+                {/* (the first is right under its own name in the row, T140) */}
+                {shelves.length > 1 && <h3 class={nth ? "shelf-title" : "hidden-words"}>{shelf.name}</h3>}
                 <ul class={shelf.as === "large" ? "goods goods-large" : shelf.as === "row" ? "goods goods-menu" : "goods"} data-scroll-row={shelf.as === "large" ? "large" : undefined}>
                   {shelf.tiles.map(({ good, options }, at) => (
-                    <Good key={good.id} as={shelf.as} good={good} options={options} offerId={store.id} first={nth === 0 && at < 2} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={store.rests ? undefined : (from) => more(good, from)} onLess={() => less(good)} />
+                    <CartGood
+                      key={good.id}
+                      filtered={false}
+                      as={shelf.as}
+                      good={good}
+                      options={options}
+                      offerId={store.id}
+                      color={look.color}
+                      first={nth === 0 && at < 2}
+                      qtyOf={(one) => cart[one.id] ?? 0}
+                      onSet={(one, qty, from) => {
+                        put(one, qty);
+                        if (from) land(one, from);
+                      }}
+                      onMore={store.rests ? undefined : (from) => more(good, from)}
+                      onLess={() => less(good)}
+                    />
                   ))}
                 </ul>
               </section>
+              {/* 定制: after its first goods, which are what the first screen is for; its pill is up there (T140) */}
+              {nth === 0 && !query && page.custom && <CustomCard slug={slug} plan={page.custom} small />}
+              </Fragment>
             ))}
             {failed || priceFailed ? (
               <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
@@ -460,6 +530,8 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
         : () => null,
   };
   const shown = look.parts.map((part) => parts[part]()).filter((part): part is JSX.Element => part !== null);
+  /** its own words on this page, any of which may be translated */
+  const words = [shop.name, shop.tagline, shop.about, shop.away?.say, shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)];
   // 店铺介绍 (Steve 2026-12-20: 相册、营业时间、关于我们、联系付款 sat below every good): what it tells of itself, a
   // button each on the first screen, whole in a sheet; the ones its order puts after its goods (the ones before
   // them are on the first screen already)
@@ -468,6 +540,11 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   const later = told.filter((part) => look.parts.indexOf(part) > goodsAt && goodsAt >= 0);
   const next = store ? available.offers.get(store.id)?.slot : null;
 
+  const address = `${location.origin}${BASE}/s/${slug}`;
+  /** 定制: what it costs from */
+  const madeFrom = page.custom ? leastFrom(page.custom) : null;
+  /** Its own goods are on its page now, 定制 among them. */
+  const shelved = !!store?.goods.length && look.parts.includes("goods");
   /** It has goods to sell now: what buyers say comes after them. A place that's only booked, or only makes to order, says it right after that. */
   const sells = !!page.store?.goods.length || page.offers.length > 0;
   /** what buyers say: the latest, and the way to the rest */
@@ -490,8 +567,12 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   return (
     <>
     {shop.demo && <DemoBanner slug={shop.slug} books={!!page.booking && !page.store && !page.offers.length} />}
-    <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
-      <TopBar />
+    <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length || page.waiting ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
+      <TopBar>
+        {!given && !previewing && !mirrored && (
+          <ShareDoor name={said(shop.name)} by="" link={address} color={look.color} page="shop" offerId={page.store && !page.store.rests ? page.store.id : undefined} parts={({ shopFlyer }) => shopFlyer(page, address, "friend", [...(page.custom ? makes(page.custom) : []), ...(page.booking ? bookable(page.booking.plan) : [])])} />
+        )}
+      </TopBar>
       {preview && <div class="preview-note" role="status">{preview()}</div>}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
@@ -525,10 +606,15 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
           </span>
           <div class="shop-who">
             <h1 ref={nameRef}>{shop.name}</h1>
-            {/* (said in another language, its own name beside it: what its sign and its WeChat say) */}
-            {translated(shop.name) && !asWritten() && (
-              <p class="shop-own" translate={false}>
-                {shop.name}
+            {/* (said in another language, its own name beside it: what its sign and its WeChat say; and the way to all of it as written) */}
+            {translated(...words) && (
+              <p class="shop-said">
+                {translated(shop.name) && !asWritten() && (
+                  <span class="shop-own" translate={false}>
+                    {shop.name}
+                  </span>
+                )}
+                <Translated of={words} brief />
               </p>
             )}
             {/* what buyers say (the way to their reviews), its kind, how many come back */}
@@ -557,13 +643,21 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
         {/* Group buys and a shelf hidden by the remembered filter still need a way to clear it. */}
         {(!store?.goods.length || !look.parts.includes("goods")) && (!page.booking || store || page.offers.length > 0) && <PickupLine {...pickup} choices={choices} />}
         {pickup.active && !store && !open.length && !page.booking && <p class="hint">{t("noPickupMatch")}</p>}
+        {invite !== null && <InviteFrom invite={invite} shop />}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         {/* 店铺公告: the line the shop hung, while it hangs */}
         <Rests away={shop.away} now={page.now} />
         <Announce notice={shop.notice} />
-        <Translated of={[shop.name, shop.tagline, shop.about, shop.away?.say, shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
         {/* what vouches for it (its permits, 卫生许可 checked or on file; the badges it has earned), then what it tells of itself */}
         <ul class="shop-chips" data-scroll-row="chips">
+          {page.custom && shelved && (
+            <li>
+              <a class="shop-chip shop-chip-made" href={`${BASE}/s/${slug}/custom`}>
+                <IconMade />
+                {madeFrom === null ? t("customTitle") : t("customPill", { m: plainDollars(madeFrom) })}
+              </a>
+            </li>
+          )}
           {(health > 0 || !!shop.permits?.kinds.length || !!shop.permit) && (
             <li>
               <HealthMark level={health}>
@@ -579,7 +673,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
           {later.map((part) => (
             <li key={part}>
               <button type="button" class="shop-chip" onClick={() => setIntroAt(part)}>
-                {part === "gallery" ? <IconPhoto size={18} /> : part === "hours" ? <IconClock size={18} /> : part === "about" ? <IconShopfront /> : <IconTalk />}
+                {part === "gallery" ? <IconPhoto size={18} /> : part === "hours" ? <IconClock size={18} /> : part === "about" ? <IconShopfront /> : <IconTalk size={18} />}
                 {t(TOLD_WORDS[part])}
               </button>
             </li>
@@ -595,8 +689,8 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       <div class="room-main">
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
-      {/* 定制 (T83): with goods to show, one line high; for a shop that only makes to order, all of it */}
-      {page.custom && <CustomCard slug={slug} plan={page.custom} small={sells} />}
+      {/* 定制 (T83): beside group buys, one line high; for a shop that only makes to order, all of it (among its own goods: after the first of them) */}
+      {page.custom && !shelved && <CustomCard slug={slug} plan={page.custom} small={sells} />}
 
       {!sells && reviews}
 
@@ -624,15 +718,17 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       )}
 
       <p class="foot">{t("footMoney")}</p>
-      <a class="link-btn foot-link" href={`${BASE}/sell`}>
-        {t("footOpen")}
-      </a>
+      {!page.waiting && (
+        <a class="link-btn foot-link" href={`${BASE}/sell`}>
+          {t("footOpen")}
+        </a>
+      )}
       </div>
 
-      {/* the cart, as on their page: to it, or straight to checkout */}
+      {/* the cart, as on a group buy's page: what's in it, or straight to checkout */}
       {store && !store.rests && inCart.length > 0 && (
         <div class="dock dock-ink">
-          <a class="dock-cart" href={`${BASE}/t/${store.id}`} aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`}>
+          <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} onClick={() => setCartOpen(true)}>
             <span class="dock-count">
               <Roll text={t("cartCount", { n: pieces })} />
             </span>
@@ -640,11 +736,26 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
             </span>
             <DockGoal deals={store.deals} goods={cartTotal} />
-          </a>
+          </button>
           <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
             {t("checkout")}
           </a>
         </div>
+      )}
+
+      {cartOpen && store && !store.rests && (
+        <ShopCart
+          store={store}
+          goods={prices}
+          shelf={catalog?.goods ?? store.goods}
+          cart={cart}
+          onQty={(good, qty) => put(good, qty < good.least ? 0 : Math.min(qty, good.most))}
+          onCart={(next) => {
+            setCart(next);
+            saveCart(store.id, next);
+          }}
+          onClose={() => setCartOpen(false)}
+        />
       )}
 
       <PickupSheet {...pickup} choices={choices} />
@@ -732,4 +843,4 @@ function Buy({ offer }: { offer: Offer }) {
   );
 }
 
-came("shop", { ShopView, shopWindow });
+came("shop", { ShopView, GivenShop, shopWindow });

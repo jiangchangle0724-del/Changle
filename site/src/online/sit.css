@@ -68,6 +68,7 @@
 /* ---------- pressed, and the table's own file isn't here yet: a slow line (door.ts) ---------- */
 .join[data-going="code"] .code-boxes span,
 .join[data-going="new"] .join-open,
+.join[data-going="tv"] .join-tv,
 .join[data-going="back"] .sit-back {
   opacity: 0.6;
   transition: opacity var(--dur-enter) var(--dur-emphasis);
@@ -75,6 +76,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .join[data-going="code"] .code-boxes span,
   .join[data-going="new"] .join-open,
+  .join[data-going="tv"] .join-tv,
   .join[data-going="back"] .sit-back {
     animation: sit-wait calc(2 * var(--dur-emphasis)) ease-in-out var(--dur-emphasis) infinite alternate;
   }
@@ -98,6 +100,12 @@
   width: 52px;
   margin: -12px -18px -4px -4px;
 }
+/* (a game's own room: its picture in their place) */
+.seated .ui-art {
+  width: 52px;
+  height: 52px;
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) calc(-1 * var(--space-1)) calc(-1 * var(--space-1));
+}
 .sit-back,
 .back-go {
   display: flex;
@@ -105,9 +113,11 @@
   gap: var(--space-2);
   color: var(--color-on-accent);
   text-align: left;
+  text-decoration: none;
 }
 .sit-back,
-.join-open {
+.join-open,
+.join-tv {
   position: relative;
 }
 .sit-back {

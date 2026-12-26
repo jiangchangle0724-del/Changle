@@ -1,0 +1,101 @@
+@import "./skin.css";
+/*
+ * 圣诞夜: the Christmas skin (Steve, 2026-12-24: 「能不能做一套圣诞节的皮肤和配套的音乐」), December 17 to the 29th.
+ * Its pictures are drawn by scripts/art/xmas.py (docs/ART.md). The music is lib/feasts.ts. How it's worn: skin.css.
+ */
+:root[data-skin="xmas"] {
+  --xmas-red: #e5263d;
+  --xmas-berry: #a30f2b;
+  --xmas-gold: #ffc65c;
+  --xmas-amber: #f08a1d;
+  --xmas-snow: #f4faff;
+
+  --skin-garland: url("/art/xmas/v1/garland.webp");
+  --skin-lights-a: url("/art/xmas/v1/lights-a.webp");
+  --skin-lights-b: url("/art/xmas/v1/lights-b.webp");
+  --skin-hat: url("/art/xmas/v1/hat.webp");
+  --skin-table: url("/art/xmas/v1/table.webp");
+  --skin-inlay: url("/art/xmas/v1/inlay.svg");
+  --skin-bulbs: url("/art/v1/table/bulbs-xmas.svg");
+  --skin-edge: url("/art/xmas/v1/snow.webp");
+  --skin-jar: url("/art/xmas/v1/jar/scene.webp");
+  --skin-jar-blur: url("data:image/webp;base64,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");
+  --skin-go: linear-gradient(180deg, color-mix(in oklab, var(--xmas-red) 90%, var(--xmas-snow)), var(--xmas-red) 42%, var(--xmas-berry));
+  --skin-go-text: var(--color-paper);
+  --skin-go-glow: color-mix(in oklab, var(--xmas-red) 75%, transparent);
+  --skin-tag: linear-gradient(180deg, color-mix(in oklab, var(--xmas-red) 84%, var(--night)), var(--xmas-berry));
+  --skin-tag-edge: color-mix(in oklab, var(--xmas-gold) 70%, transparent);
+  --skin-tag-small: var(--gel-honey);
+}
+/* a winter night: fir for violet, each as dark as the one it stands in for, so every word reads as it did */
+:root[data-skin="xmas"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page, .tv-lobby) {
+  --night: #071713;
+  --night-2: #0a1e18;
+  --dusk: #0c251e;
+  --dusk-2: #12342a;
+  --dusk-3: #1a4437;
+  --line: #2a5a49;
+  --line-soft: rgba(178, 222, 200, 0.15);
+  --haze: #bcd1c7;
+  --fog: #7d978b;
+}
+/* candle light above, a red and a green dark below */
+:root[data-skin="xmas"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page) .room-light {
+  background:
+    radial-gradient(90% 44% at 50% -8%, color-mix(in oklab, var(--xmas-gold) 34%, transparent), color-mix(in oklab, var(--xmas-gold) 9%, transparent) 48%, transparent 74%),
+    radial-gradient(80% 42% at 0% 104%, color-mix(in oklab, var(--xmas-red) 17%, transparent), transparent 70%),
+    radial-gradient(70% 40% at 100% 108%, color-mix(in oklab, var(--gel-jade) 14%, transparent), transparent 70%),
+    var(--night);
+}
+
+/* candle light round it for the violet */
+:root[data-skin="xmas"] .jar-glow {
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--xmas-gold) 24%, transparent), transparent 62%),
+    radial-gradient(closest-side, color-mix(in srgb, var(--xmas-red) 14%, transparent), transparent);
+}
+
+/* ---------- the way to a friend's table: a glass ball on the bar ---------- */
+@media (max-width: 899px) and (min-height: 521px) {
+  :root[data-skin="xmas"] .dock-join .dock-icon {
+    background: radial-gradient(circle at 33% 26%, var(--xmas-snow) 0 5%, transparent 17%), radial-gradient(circle at 38% 32%, var(--gel-honey), var(--xmas-amber) 66%, var(--xmas-berry) 118%);
+  }
+  :root[data-skin="xmas"] .dock-join .dock-icon::before {
+    content: "";
+    position: absolute;
+    bottom: calc(100% - 3px);
+    left: 50%;
+    width: 16px;
+    height: 9px;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(90deg, var(--xmas-amber), var(--gel-honey) 40%, var(--xmas-amber));
+    transform: translateX(-50%);
+  }
+  :root[data-skin="xmas"] .dock-join .dock-icon::after {
+    content: "";
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--gel-honey);
+    border-radius: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- the big screen's room (tv/room.css): the tree stands where the first two lanterns would hang, and glass balls hang for the others ---------- */
+:root[data-skin="xmas"] .room-lantern,
+:root[data-skin="xmas"] .room-lantern::before,
+:root[data-skin="xmas"] .room-lantern > i {
+  display: none;
+}
+:root[data-skin="xmas"] .room-lantern ~ .room-lantern ~ .room-lantern {
+  display: block;
+}
+:root[data-skin="xmas"] .room-lantern > img {
+  content: url("/art/xmas/v1/ball-red.webp");
+}
+:root[data-skin="xmas"] .room-lantern ~ .room-lantern ~ .room-lantern ~ .room-lantern > img {
+  content: url("/art/xmas/v1/ball-gold.webp");
+}

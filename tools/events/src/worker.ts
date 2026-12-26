@@ -213,16 +213,16 @@ async function status(env: Env): Promise<Response> {
       env.DB.prepare("SELECT max(run_id) AS run FROM fetch_log"),
       // how far the run has got: the step it goes on with (null once every source is done), the triggers so far
       env.DB.prepare(`SELECT next_source AS nextSource, next_part AS nextPart, steps, triggers, started_at AS startedAt, published_at AS publishedAt FROM runs WHERE run_id = ${LAST}`),
-      env.DB.prepare(`SELECT source, part, via, started_at, ms, http_status, not_modified, bytes, found, in_window, added, updated, error, note FROM fetch_log WHERE run_id = ${LAST} ORDER BY id`),
+      env.DB.prepare(`SELECT source, part, via, started_at, ms, http_status, bytes, found, in_window, added, updated, error, note FROM fetch_log WHERE run_id = ${LAST} ORDER BY id`),
       // for the daily health check (src/health.ts): how each source in the code's list last went (one
       // taken off the list keeps its row), and what the last runs published
       env.DB.prepare("SELECT id, name, enabled, last_ok_run AS lastOkRun, last_error AS lastError FROM sources ORDER BY id"),
       env.DB.prepare("SELECT run_id AS run, max(found) AS count FROM fetch_log WHERE source = 'publish' GROUP BY run_id ORDER BY run_id DESC LIMIT 8"),
       // how many events each source found in each of those runs (its parts added up), for the health
       // check to set each against its own usual (src/health.ts): a source that suddenly finds next to
-      // nothing. Only the runs that counted them: a page that said "not changed" (304) was never
-      // read, and a step that failed read part of it, so neither day has a number (Fortune's and
-      // Harbour's unchanged pages read as "0 events" on 7 and 8 December and opened issue #1343).
+      // nothing. Only the runs that counted them: a step that failed read part of it, so that day has no
+      // number; nor has one, up to 25 December 2026, when a page said "not changed" and wasn't read
+      // (Fortune's and Harbour's as "0 events" on 7 and 8 December opened issue #1343).
       env.DB.prepare(
         `SELECT run_id AS run, source, sum(coalesce(found, 0)) AS found FROM fetch_log
           WHERE run_id IN (SELECT DISTINCT run_id FROM fetch_log WHERE source = 'publish' ORDER BY run_id DESC LIMIT 8)

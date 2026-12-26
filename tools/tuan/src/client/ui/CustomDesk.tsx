@@ -26,10 +26,12 @@ import { Known, NoteForm, SaveNote } from "./CustomerNote";
 import { MadeTrack, Talk, Wanted } from "./CustomTalk";
 import { Calendar } from "./Calendar";
 import { CopyButton, IconCheck, IconDown, IconNext, IconPin, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { StubDay } from "./Ticket";
 import { ding } from "./ding";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { PrivatePicture } from "./PrivatePicture";
+import { ToBring } from "./ToBring";
 import { WriteSheet } from "./CustomWrite";
 
 /** 示例店: what's been done here, on this phone, until the page is loaded again; and what's been written; and the ones written down (记一单). */
@@ -212,6 +214,8 @@ function List({ slug, page, within, busy, newest, onMove, onWrite }: { slug: str
         {!within && page.demo && <p class="hint made-sample">{t("csSample")}</p>}
         {!within && !plan.on && <p class="made-newday">{t("csOff")}</p>}
       </section>
+      {/* (送货路线, T118: what's to be brought goes on a round, with the goods') */}
+      {page.bring && <ToBring slug={slug} n={page.bring.n} runs={page.bring.runs} looking={false} />}
       {answer.length > 0 && (
         <section class="wb-group" data-part="here">
           <h2 class="wb-part-title">
@@ -495,7 +499,6 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
   const [noting, setNoting] = useState(false);
   const lang = getLang();
   const { title, line } = stageOf(one, now);
-  const { top, date } = slotDayWords(one.day, vancouverDay(now));
   const image = imageOf(one.code);
   const over = customOver(status);
   const going = status === "agreed" || status === "making" || status === "ready";
@@ -535,10 +538,7 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
           {t("csWanted")}
         </h2>
         <div class="made-head">
-          <span class="ticket-day">
-            <strong>{top}</strong>
-            <span>{date}</span>
-          </span>
+          <StubDay day={one.day} now={now} />
           <span class="made-head-what">
             <strong>{one.what}</strong>
             <span class="hint">{t(one.how)}</span>

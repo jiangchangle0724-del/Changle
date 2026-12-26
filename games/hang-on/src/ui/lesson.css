@@ -1,0 +1,120 @@
+/* 叫陪练（12-24）：他从屏幕底下探头问；放的时候整块画面套一圈框，看得出这不是自己在玩 */
+
+/* ---------------------------------------------------------------- 探头 */
+.ask-coach {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 13;
+  display: flex;
+  align-items: flex-end;
+  width: 236px;
+  margin-left: -122px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--line);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 点得到的只有话泡和他的脸：旁边就是摇杆，空着的地方按下去还是摇杆 */
+.ask-coach .say { pointer-events: auto; }
+.ask-coach::after { content: ''; position: absolute; left: 20px; bottom: 0; width: 58px; height: calc(62px + var(--sb)); pointer-events: auto; }
+/* 两只手正好扒在屏幕的下边（look-preview.ts 的 peek：手在画布八成高的地方） */
+.ask-coach .ava { flex: none; margin: 0 -10px -17px 0; }
+.ask-coach .say {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  min-height: 50px;
+  align-content: center;
+  margin-bottom: calc(14px + var(--sb));
+  padding: 5px 15px 7px;
+  border: 3.5px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--line), 0 9px 16px rgba(20, 10, 34, 0.28);
+  white-space: nowrap;
+  transform-origin: 0 80%;
+}
+/* 话泡的尖角，指着他的嘴 */
+.ask-coach .say::before { content: ''; position: absolute; left: -9px; bottom: 13px; width: 12px; height: 12px; border: 3.5px solid var(--line); border-top: 0; border-right: 0; border-radius: 0 0 0 4px; background: var(--paper); transform: rotate(45deg); }
+.ask-coach b { font: 800 16.5px/1.25 var(--fd); }
+.ask-coach small { font: 600 12px/1.35 var(--fb); color: var(--soft); }
+.ask-coach:active .say { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+/* 话说完了，只剩一个头：头顶一个问号，点他还是一样 */
+.ask-coach .q { position: absolute; left: 62px; bottom: calc(58px); display: none; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 3px solid var(--line); border-radius: 50%; background: var(--sun); font: 800 14px/1 var(--fd); font-style: normal; }
+.ask-coach.mini .say { visibility: hidden; opacity: 0; transform: scale(0.4); pointer-events: none; }
+.ask-coach.mini .q { display: grid; }
+.ask-coach:focus-visible { outline: none; }
+.ask-coach:focus-visible .say, .ask-coach.mini:focus-visible .q { outline: 3.5px solid var(--sky); outline-offset: 3px; }
+
+/* ---------------------------------------------------------------- 正在放 */
+.lesson { position: absolute; inset: 0; z-index: 13; overflow: hidden; pointer-events: none; color: var(--line); }
+/* 一圈薄荷绿的框，四个角填满，像一台小电视 */
+.lesson .rim { position: absolute; inset: 7px; border-radius: 24px; box-shadow: 0 0 0 3.5px var(--line), 0 0 0 80px var(--mint); }
+.lesson .tab {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 2px;
+  box-sizing: border-box;
+  padding: calc(3px + var(--st)) 20px 9px 8px;
+  border: 3.5px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 22px 22px;
+  background: var(--mint);
+  white-space: nowrap;
+}
+.lesson .tab .ava { margin: -9px 2px -15px 0; }
+.lesson .tab .tx { display: flex; align-items: center; gap: 9px; }
+.lesson .tab b { font: 800 17px/1.2 var(--fd); }
+.lesson .rate { padding: 1px 9px 2px; border-radius: 999px; background: var(--line); color: var(--mint); font: 800 12.5px/1.4 var(--fd); }
+.lesson .rate.fast { background: var(--sun); color: var(--line); }
+.lesson .bar { grid-column: 2; height: 6px; margin-top: 4px; border-radius: 3px; background: rgba(42, 31, 58, 0.28); overflow: hidden; }
+.lesson .bar i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--line); }
+.lesson #lessonSkip { position: absolute; left: 50%; bottom: calc(18px + var(--sb)); transform: translateX(-50%); min-width: 128px; pointer-events: auto; }
+.lesson #lessonSkip:active { transform: translate(-50%, 4px); }
+
+/* 没有触屏：他按着哪几个键 */
+.lesson .caps { position: absolute; left: 34px; right: 34px; bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end; }
+.lesson .aim { display: grid; grid-template: '. w .' 46px 'a s d' 46px / 46px 46px 46px; gap: 6px; }
+.lesson .aim kbd:nth-child(1) { grid-area: w; }
+.lesson .aim kbd:nth-child(2) { grid-area: a; }
+.lesson .aim kbd:nth-child(3) { grid-area: s; }
+.lesson .aim kbd:nth-child(4) { grid-area: d; }
+.lesson .hands { display: flex; gap: 10px; }
+.lesson kbd { display: grid; place-items: center; box-sizing: border-box; border: 3px solid var(--line); border-radius: 12px; background: rgba(255, 246, 230, 0.62); color: var(--line); font: 800 19px/1 var(--fd); }
+.lesson .hands kbd { width: 62px; height: 62px; border-radius: 50%; font-size: 24px; }
+.lesson kbd.on { background: var(--sun); transform: translateY(3px) scale(0.96); }
+.lesson kbd.l.on { background: #4fb0f5; }
+.lesson kbd.r.on { background: #ffa53c; }
+.big-screen .lesson .tab b { font-size: 24px; }
+.big-screen .ask-coach b { font-size: 20px; }
+.big-screen .ask-coach small { font-size: 14px; }
+
+@container frame (max-height: 340px) {
+  .lesson .tab .ava { width: 50px !important; height: 50px !important; margin-block: -7px -11px; }
+  .lesson .tab b { font-size: 15.5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask-coach .ava { animation: ask-up 0.42s var(--pop) backwards, ask-look 3.6s 1.2s ease-in-out infinite; }
+  .ask-coach .say { animation: ask-say 0.3s 0.16s var(--pop) backwards; transition: transform 0.2s var(--out), opacity 0.2s, visibility 0.2s; }
+  .ask-coach.mini .q { animation: ask-say 0.3s var(--pop) backwards; }
+  .lesson .rim { animation: rim-in 0.3s var(--out) backwards; }
+  .lesson .tab { animation: tab-in 0.34s var(--pop) backwards; }
+  .lesson #lessonSkip { animation: skip-in 0.34s 0.1s var(--pop) backwards; }
+  .lesson kbd { transition: transform 0.06s, background 0.06s; }
+  @keyframes ask-up { from { transform: translateY(70px); } }
+  @keyframes ask-look { 0%, 62%, 100% { transform: none; } 70% { transform: translateY(5px) rotate(-3deg); } 80% { transform: translateY(-5px) rotate(3deg); } 90% { transform: translateY(0) rotate(0); } }
+  @keyframes ask-say { from { opacity: 0; transform: scale(0.5); } }
+  @keyframes rim-in { from { inset: -30px; } }
+  @keyframes tab-in { from { transform: translate(-50%, -110%); } }
+  @keyframes skip-in { from { opacity: 0; transform: translate(-50%, 30px); } }
+}

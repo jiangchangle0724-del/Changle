@@ -2,14 +2,14 @@ import { READ_DRESS, READ_KINDS } from "../../data/dramaReadingKinds";
 import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
 import { GALA_AFTER_PAY } from "../../shared/dramaTimes";
-import type { DramaView } from "../../shared/protocol";
+import type { DramaNgEnd, DramaView } from "../../shared/protocol";
 
 /*
  * 谢幕颁奖典礼 (Steve on Dec 2): the night's awards, worked out from its acts and the roses and
  * tomatoes thrown at the stage. Pure, so the big screen, the phones and the tests agree.
  */
 
-export type AwardKey = "busy" | "writer" | "tomato" | "detective" | "eagle" | "liar" | "fans" | "best";
+export type AwardKey = "busy" | "writer" | "tomato" | "detective" | "eagle" | "liar" | "fans" | "crew" | "best";
 export type Award = {
   key: AwardKey;
   title: T;
@@ -54,6 +54,8 @@ function tally(acts: ActLog[], pick: (a: ActLog) => string[]): Record<string, nu
   return out;
 }
 
+/** 黄金剧组: as many of a team as there's room for on the stage. */
+const CREW_MOST = 6;
 /** The most awards handed out in one night (the ceremony is a few seconds each). */
 export const AWARDS_MAX = 6;
 
@@ -90,10 +92,16 @@ export function nightAwards(v: Pick<DramaView, "acts" | "night">, ids: string[])
   for (const a of counted) if (a.culprit && !a.caught && a.fooled > 0) fooled[a.culprit] = (fooled[a.culprit] ?? 0) + a.fooled;
   add("liar", t("最佳骗子", "Master of Deception"), t("把大家骗得团团转的是……", "Fooled the whole room…"), fooled, 1, (n) => times(n, "骗过了 # 个人", "Fooled one", "Fooled # people"));
   add("fans", t("人气王", "Crowd Favourite"), t("收到玫瑰最多的是……", "Showered with roses…"), roses, 1, (n) => times(n, "收到 # 朵玫瑰", "One rose", "# roses"));
+  // 不 NG 挑战 is won together, so the award is too: everyone in the team that was quickest most often (two teams level: nobody's)
+  const races = counted.filter((a) => a.ng);
+  const wins = keep(tally(races, (a) => a.best));
+  const most = Math.max(0, ...Object.values(wins));
+  const crew = Object.keys(wins).filter((pid) => wins[pid] === most);
+  if (most && races[races.length - 1].ng!.teams.some((x) => crew.every((pid) => x.includes(pid)))) out.push({ key: "crew", title: t("黄金剧组", "Dream Team"), ask: t("今晚拍得最快的是……", "The fastest on set tonight…"), winners: crew.slice(0, CREW_MOST), n: most, nominees: crew.slice(0, CREW_MOST), stat: times(most, "最快 # 次", "Fastest once", "Fastest # times") });
   // level on trophies: the more stars all night
   const stars: Record<string, number> = {};
   for (const a of counted) for (const [pid, st] of Object.entries(a.stars)) stars[pid] = (stars[pid] ?? 0) + st;
-  add("best", t("最佳演员", "Best Actor"), t("今晚演得最好的是……", "The best of the night is…"), tally(counted, (a) => a.best), 1, (n) => times(n, "拿下 # 座小金人", "One trophy", "# trophies"), stars);
+  add("best", t("最佳演员", "Best Actor"), t("今晚演得最好的是……", "The best of the night is…"), tally(counted.filter((a) => !a.ng), (a) => a.best), 1, (n) => times(n, "拿下 # 座小金人", "One trophy", "# trophies"), stars);
 
   // too many for one ceremony: the detective goes first (the eagle eye says much the same), then the hardest working
   for (const key of ["detective", "busy", "writer"] as AwardKey[]) {
@@ -124,6 +132,14 @@ export function nightNumbers(v: Pick<DramaView, "acts" | "night">) {
   return { acts: acts.length, roses, tomatoes, actors: actors.size };
 }
 
+/** 不 NG 挑战: whoever takes the bow, of everybody who was on: the winners (nobody won: the last team there was). */
+export const bowing = <C extends { pid: string }>(ng: DramaNgEnd | undefined, cast: C[]): C[] => {
+  if (!ng) return cast;
+  const team = ng.teams[ng.win ?? ng.rows[ng.rows.length - 1]?.team ?? 0] ?? [];
+  const on = cast.filter((c) => team.includes(c.pid));
+  return on.length ? on : cast.slice(0, 4);
+};
+
 /** The part someone comes to the curtain call in: what it was, and what they wore, as a role's name (`palace`: in the palace's clothes, if it has none of its own). */
 export type Part = { role: T; wears: T; palace?: boolean };
 
@@ -133,7 +149,7 @@ export const HOUSE: Part = { role: { zh: "观众", en: "The audience" }, wears: 
 /** What someone had on in an act (a reader has no role: they dress for how they read). */
 export function partIn(a: ActLog, c: ActLog["cast"][number]): Part {
   const kind = a.mode === "read" ? READ_KINDS.find((k) => k.name.zh === c.role.zh)?.key : undefined;
-  return { role: c.role, wears: kind ? READ_DRESS[kind] : isDress(c.dress) ? dressRole(c.dress) : c.role, palace: a.palace };
+  return { role: c.role, wears: isDress(c.dress) ? dressRole(c.dress) : kind ? READ_DRESS[kind] : c.role, palace: a.palace };
 }
 
 /** The part each player was best in tonight, or else their last. */

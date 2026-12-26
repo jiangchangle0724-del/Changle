@@ -328,6 +328,91 @@
   color: var(--ink-soft);
 }
 
+/* with hints on it, it opens bigger than it lies there: set in the size it opens to (--open), and
+   scaled down till it's held (SecretCard.tsx, which measures how much: --up) */
+.uc-card.has-tips {
+  --open: min(clamp(292px, 46vh, 392px), 100dvh - 84px);
+}
+.uc-card.has-tips .uc-card-grow {
+  --card: var(--open);
+}
+.uc-card.has-tips:not(.is-mini) .uc-card-grow {
+  inset: auto auto 0 50%;
+  width: calc(var(--card) * 0.746);
+  height: var(--card);
+  margin-left: calc(var(--card) * -0.373);
+  transform-origin: 50% 100% !important;
+}
+.uc-card[data-open] {
+  z-index: 3;
+}
+.uc-card.has-tips:not(.is-mini) .uc-card-hint {
+  font-size: calc(var(--text-md) * var(--up));
+}
+:lang(en) .uc-card.has-tips:not(.is-mini) .uc-card-hint {
+  font-size: calc(max(var(--text-xs), var(--card) / var(--up) * 0.054) * var(--up));
+}
+/* the word and the hints sit high on it: the finger is on the lower half */
+.uc-card.has-tips .uc-card-side.is-face {
+  align-items: start;
+}
+.uc-card.has-tips .uc-card-word {
+  gap: calc(var(--card) * 0.011);
+  width: 82%;
+  padding-top: calc(var(--card) * 0.085);
+}
+.uc-card.has-tips .uc-card-word strong {
+  font-size: min(2.9rem, calc(var(--card) * 0.746 * 0.76 / var(--ems, 3)));
+}
+.uc-card-word > .uc-card-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  align-self: stretch;
+  margin-top: calc(var(--card) * 0.018);
+  padding-top: calc(var(--card) * 0.026);
+  border-top: 1.5px dashed color-mix(in oklab, var(--ink-soft) 45%, transparent);
+  color: var(--night);
+  font-size: max(14px, calc(var(--card) * 0.049));
+  font-weight: 700;
+}
+.uc-card-tips b {
+  color: var(--ink-soft);
+  font-size: max(12px, 0.75em);
+  font-weight: 700;
+}
+.uc-card-tips i {
+  font-style: normal;
+  text-wrap: balance;
+}
+:lang(en) .uc-card-word > .uc-card-tips {
+  font-size: max(13px, calc(var(--card) * 0.043));
+}
+
+/* two of them under whoever's turn it is */
+.uc-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-3);
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-shadow: 0 1px 10px var(--color-bg);
+}
+.uc-hints b {
+  color: var(--color-text);
+  font-weight: 700;
+}
+/* on the smallest phones the rule and the hints would leave the table no room: the first to speak has them on the card */
+@media (max-height: 620px) and (orientation: portrait) {
+  .uc-sub + .uc-hints {
+    display: none;
+  }
+}
+
 /* ---------- hold to arrest ---------- */
 .uc-hold {
   position: relative;
@@ -595,6 +680,19 @@
   .uc-card {
     --card: clamp(150px, 48vh, 220px);
   }
+  /* (as far up as the bar over it: the fingerprint sits lower, and on the open side there's only what's needed) */
+  .uc-card.has-tips:not(.is-mini) {
+    --open: min(270px, 100dvh - 134px);
+  }
+  .uc-card.has-tips:not(.is-mini) .uc-card-print {
+    margin: 30% 0 0;
+  }
+  .uc-card.has-tips:not(.is-mini) .uc-card-word :is(em, .uc-card-tips b) {
+    display: none;
+  }
+  .uc-card.has-tips:not(.is-mini) .uc-card-word strong {
+    font-size: min(2.2rem, calc(var(--card) * 0.746 * 0.76 / var(--ems, 3)));
+  }
 }
 
 .uc-peek {
@@ -605,6 +703,15 @@
 }
 .uc-peek .uc-head {
   text-shadow: none;
+}
+/* in its sheet there's no room above to open into: it lies there as big as it opens, with the
+   fingerprint low on it */
+.uc-peek .uc-card.has-tips {
+  --open: min(clamp(292px, 46vh, 372px), 100dvh - 240px);
+  --card: var(--open);
+}
+.uc-peek .uc-card.has-tips .uc-card-print {
+  margin: 34% 0 0;
 }
 /* beside a big button, a small one: no wider than its words */
 .game-actions > .uc-narrow {
@@ -639,6 +746,9 @@
   height: var(--card);
   transform-origin: 0 100% !important;
 }
+.uc-card.is-mini.has-tips {
+  --open: 336px;
+}
 .uc-card.is-mini::before {
   inset: -6%;
   filter: blur(12px);
@@ -650,6 +760,9 @@
   /* it is seen at 0.28 of this */
   font-size: 45px;
   line-height: 1;
+}
+.uc-card.is-mini.has-tips .uc-card-hint {
+  font-size: calc(12.6px * var(--up));
 }
 .uc-card.is-mini .uc-card-print {
   width: 54%;
@@ -739,6 +852,55 @@
     transform: translateY(8px);
   }
 }
+/* 快局: everyone's line at once, each one a way to vote */
+.uc-lines {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  max-height: max(152px, min(44vh, 100dvh - 400px));
+  margin: 0;
+  padding: 2px 2px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  /* more of them than fit: the last one in sight fades out, so it's plain there's more */
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+}
+.uc-lines button {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--color-sheet) 88%, transparent);
+  color: var(--color-text);
+  font: 600 var(--text-md) / 1.4 var(--font-text);
+  text-align: left;
+  cursor: pointer;
+}
+.uc-lines button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+}
+.uc-lines button:disabled {
+  cursor: default;
+}
+.uc-lines .uc-who {
+  flex: none;
+  max-width: 34%;
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.uc-lines button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .uc-quotes {
   display: flex;
   flex-direction: column;
@@ -805,5 +967,23 @@
 @media (prefers-reduced-motion: reduce) {
   .uc-log li {
     animation: none;
+  }
+}
+
+/* 忘词了 on its side: the card on the left, as tall as the sheet, whose it is and the button beside it */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .uc-peek:has(.has-tips) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    justify-items: center;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    padding-top: var(--space-3);
+  }
+  .uc-peek .uc-card.has-tips {
+    --open: min(270px, 100dvh - 124px);
+    --card: var(--open);
+    grid-row: 1 / 3;
+    grid-column: 1;
   }
 }

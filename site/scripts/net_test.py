@@ -14,7 +14,7 @@ BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", "/tmp/claude-0/-home-claude/9e141460-a70a-5df4-ae5a-70d27259d966/scratchpad/net")
 os.makedirs(OUT, exist_ok=True)
-ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"]
+ORDER = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext", "shot"]
 GAME_INDEX = {g: i for i, g in enumerate(ORDER)}
 
 fails = []
@@ -113,6 +113,7 @@ def seat_table(browser, names):
     # (the bar's 入座, a table of your own; the phone's own name goes with it)
     host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
     host.locator(".dock-join").click()
+    host.locator(".way.is-own").click()
     host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
@@ -387,7 +388,7 @@ def t_prompts(host, everyone):
     ok(until(lambda: stamps_up(yes), 5000), "[prompts] the ones who have get the stamp")
     clear_stamps(everyone)
     host.locator(".game-setup").click()
-    host.locator(".seg button", has_text="谁最有可能").click()
+    host.locator(".set-way", has_text="谁最有可能").click()
     ok(until(lambda: view(host)["mode"] == "likely"), "[prompts] host switched to Most Likely To")
     host.get_by_role("button", name="好了", exact=True).click()
     time.sleep(0.5)
@@ -402,6 +403,63 @@ def t_prompts(host, everyone):
     ok(view(host)["result"]["top"] == [me(target)], "[prompts] most votes drinks")
     ok(until(lambda: stamps_up([target]), 5000), "[prompts] the one voted for gets the stamp")
     clear_stamps(everyone)
+    # 谁干的: everyone hands in something they've done, and then who did it
+    host.locator(".game-setup").click()
+    host.locator(".set-way", has_text="谁干的").click()
+    hunt = lambda g: view(g).get("hunt") or {}
+    ok(until(lambda: hunt(host).get("phase") == "hand"), "[prompts] who did it: everyone hands something in")
+    host.get_by_role("button", name="好了", exact=True).click()
+    time.sleep(0.6)
+    for g in everyone:
+        g.locator(".pdn-answer").first.click()
+        time.sleep(0.45)
+        g.locator(".pdn-answer.nw-give").click()
+        time.sleep(0.2)
+    ok(until(lambda: len(hunt(host)["gave"]) == len(everyone)), "[prompts] a bag over every head")
+    shot(everyone[1], "prompts-who-in")
+    last = everyone[-1]
+    until(lambda: last.locator(".wd-write").count(), 3000)
+    last.locator(".wd-write").click()
+    ok(until(lambda: hunt(last)["given"] == 0 and len(hunt(host)["gave"]) == len(everyone) - 1), "[prompts] one takes theirs back")
+    time.sleep(0.5)
+    last.locator(".pdn-answer.nw-give").click()
+    ok(until(lambda: len(hunt(host)["gave"]) == len(everyone)), "[prompts] and hands in another")
+    time.sleep(0.8)
+    by_pid(everyone, view(host)["reader"]).locator(".pdn-foot .btn-primary").click()
+    ok(until(lambda: hunt(host)["phase"] == "guess"), "[prompts] one is read out")
+    time.sleep(0.8)
+    def did():
+        mine = [g for g in everyone if hunt(g)["yours"] is not None]
+        ok(len(mine) == 1 and all("by" not in hunt(g) and hunt(g)["verdict"] is None for g in everyone), "[prompts] only the phone it came from knows whose it is")
+        return mine[0]
+    face = lambda g, who: g.locator(".pd-one", has_text=who._name).first.click()
+    it = did()
+    rest = [g for g in everyone if g is not it]
+    for g in rest:
+        face(g, it if g is rest[0] else rest[0])
+        time.sleep(0.15)
+    face(it, rest[1])
+    ok(until(lambda: hunt(host)["phase"] == "told"), "[prompts] everyone has pointed")
+    ok(all(hunt(g)["verdict"]["how"] == "caught" and hunt(g)["verdict"]["by"] == me(it) for g in everyone), "[prompts] one was right")
+    ok(until(lambda: all(g.locator(".wd-suspect.is-off").count() == 1 and g.locator(".pd-card > .pd-stamp").count() == 1 for g in everyone), 7000), "[prompts] and the bag comes off on every phone")
+    ok(not stamps_up(everyone), "[prompts] nothing covers it")
+    shot(everyone[2], "prompts-who-caught")
+    by_pid(everyone, view(host)["next"]).locator(".pdn-foot .btn-primary").click()
+    ok(until(lambda: hunt(host)["phase"] == "guess" and hunt(host)["n"] == 2), "[prompts] the next one")
+    time.sleep(0.8)
+    it = did()
+    rest = [g for g in everyone if g is not it]
+    for g in rest:
+        face(g, rest[1] if g is rest[0] else rest[0])
+        time.sleep(0.15)
+    face(it, rest[0])
+    ok(until(lambda: hunt(host)["phase"] == "told" and hunt(host)["verdict"]["how"] == "cold"), "[prompts] nobody was right")
+    ok(all(hunt(g)["verdict"]["by"] is None for g in everyone), "[prompts] and no phone says who it was")
+    own = it.locator(".pdn-foot .btn", has_text="认了")
+    ok(until(lambda: own.count() == 1, 7000) and all(g.locator(".pdn-foot .btn", has_text="认了").count() == 0 for g in rest), "[prompts] only theirs can own up")
+    shot(it, "prompts-who-cold")
+    own.click()
+    ok(until(lambda: all(hunt(g)["verdict"]["how"] == "owned" and g.locator(".wd-suspect.is-off").count() == 1 for g in everyone), 4000), "[prompts] they own up, and it comes off")
     end_game(host, everyone)
 
 def t_wheel(host, everyone):

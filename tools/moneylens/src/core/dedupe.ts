@@ -13,7 +13,9 @@
  * - `likely`: same amount, a day within `window` of a line the account holds that nothing else
  *   matched, and a day the account's earlier imports already cover. This is what the same
  *   statement looks like when it arrives a second time in another format (the CSV after the QFX):
- *   the wording and the day differ a little. The user decides.
+ *   the wording and the day differ a little. The user decides. Two payments of an app's bill that both say their
+ *   minute (`ref` starting with "@", shots.ts) and not the same one are two, unless they can be one all the same
+ *   (`mayBeOne`): then the user decides too.
  * - `fresh`: new.
  */
 import { daysBetween, type Day } from "./dates";
@@ -33,6 +35,19 @@ export type Duplicates = {
   likely: { index: number; held: string; days: number }[];
 };
 
+/** Both say the very minute they were paid in, and not the same one (shots.ts): two payments, however alike. */
+export const twoMinutes = (a: { ref?: string }, b: { ref?: string }): boolean => !!a.ref?.startsWith("@") && !!b.ref?.startsWith("@") && a.ref !== b.ref;
+/** "@2026-12-22 16:48 2550" (shots.ts) as minutes. */
+const minuteOf = (ref = ""): number => Date.parse(`${ref.slice(1, 17).replace(" ", "T")}Z`) / 6e4;
+/**
+ * One payment can be put a few minutes apart by an app's own list and by the file it exports (when it was asked for,
+ * when it was paid), or a whole number of hours apart, by the clock of where the phone is and by Beijing's (never a
+ * whole day: that is the same ride tomorrow).
+ */
+const mayBeOne = (a: { ref?: string }, b: { ref?: string }): boolean => {
+  const apart = Math.abs(minuteOf(a.ref) - minuteOf(b.ref));
+  return apart > 0 && (apart <= 10 || (apart % 60 === 0 && apart <= 20 * 60));
+};
 const contentKey = (l: { posted: Day; amount: number; description: string }): string => `${l.posted}|${l.amount}|${fold(l.description)}`;
 
 export function findDuplicates(held: readonly Held[], incoming: readonly Incoming[], options: { window?: number } = {}): Duplicates {
@@ -68,8 +83,9 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
   }
   const unmatched: number[] = [];
   for (const index of rest) {
-    const h = byContent.get(contentKey(incoming[index]!))?.shift();
-    if (h) {
+    const line = incoming[index]!, same = byContent.get(contentKey(line)) ?? [], at = same.findIndex((held) => !twoMinutes(held, line));
+    if (at >= 0) {
+      const [h] = same.splice(at, 1) as [Held];
       used.add(h.id);
       out.exact.push({ index, held: h.id, by: "content" });
     } else unmatched.push(index);
@@ -90,7 +106,7 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
     if (covered === null || line.posted > covered) continue;
     for (const h of byAmount.get(line.amount) ?? []) {
       const days = Math.abs(daysBetween(h.posted, line.posted));
-      if (days <= window) candidates.push({ index, held: h, days });
+      if (days <= window && (!twoMinutes(h, line) || mayBeOne(h, line))) candidates.push({ index, held: h, days });
     }
   }
   candidates.sort((a, b) => a.days - b.days || a.index - b.index);

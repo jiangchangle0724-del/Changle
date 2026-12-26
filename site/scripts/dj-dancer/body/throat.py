@@ -33,7 +33,7 @@ def finer(v,q,A,inside):
 def line(pts,n=60): p=np.array(pts,float); d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; t=np.linspace(0,d[-1],n); return np.column_stack([PchipInterpolator(d,p[:,k])(t) for k in range(3)])
 COLLAR=[[.0135,1.4165,.0800],[.032,1.4155,.0830],[.055,1.4175,.0650],[.080,1.4215,.0490],[.105,1.4265,.0350],[.128,1.4300,.0200],[.146,1.4270,.0060]]
 MUSCLE=[[.0500,1.5320,-.0060],[.0440,1.5000,.0130],[.0350,1.4720,.0270],[.0240,1.4470,.0420],[.0130,1.4240,.0660]]
-G=dict(collar=.0056,knob=.0022,under=.0024,hollow=.0110,notch=.0110,muscle=.0032,groove=.0018)
+G=dict(trap=.0060,collar=.0056,knob=.0022,under=.0024,hollow=.0110,notch=.0110,muscle=.0032,groove=.0018)
 def near(p,L):
     """to a line: how far, how far along it (0 to 1), and the nearest place on it"""
     a,b=L[:-1],L[1:]; ab=b-a; t=np.clip(((p[:,None]-a[None])*ab[None]).sum(2)/np.maximum((ab*ab).sum(1),1e-10)[None],0,1); c=a[None]+ab[None]*t[...,None]; d=np.linalg.norm(p[:,None]-c,axis=2); i=d.argmin(1); r=np.arange(len(p)); return d[r,i],(i+t[r,i])/len(a),c[r,i]
@@ -41,7 +41,7 @@ def ss(a,lo,hi): x=np.clip((a-lo)/(hi-lo),0,1); return x*x*(3-2*x)
 def bump(x,s): return np.exp(-(x/s)**2)
 def depth(p,lay):
     """how far each place on her goes out (or in, below nothing); `lay`: puts a line on her skin"""
-    from scipy.ndimage import gaussian_filter1d as even; on_her=lay; lay=lambda L: even(on_her(L),1.5,axis=0,mode='nearest'); q=np.column_stack([np.abs(p[:,0]),p[:,1],p[:,2]]); o=np.zeros(len(p)); on=(q[:,1]>1.36)&(q[:,1]<1.55)&(q[:,0]<.17)&(q[:,2]>-.05)
+    from scipy.ndimage import gaussian_filter1d as even; on_her=lay; lay=lambda L: even(on_her(L),1.5,axis=0,mode='nearest'); q=np.column_stack([np.abs(p[:,0]),p[:,1],p[:,2]]); o=np.zeros(len(p)); on=(q[:,1]>1.36)&(q[:,1]<1.55)&(q[:,0]<.17)&(q[:,2]>-.10)
     if not on.any(): return o
     P=q[on]; C=lay(line(COLLAR)); M=lay(line(MUSCLE)); x,y,z=P.T; r=np.zeros(len(P))
     d,t,c=near(P,C); up=(P[:,1]-c[:,1])*.75-(P[:,2]-c[:,2])*.65; front=ss(z,-.02,.01)
@@ -51,6 +51,8 @@ def depth(p,lay):
     H=lay(line([[.036,1.4370,.0470],[.060,1.4360,.0390],[.085,1.4360,.0270],[.108,1.4370,.0150]])); dh,th,_=near(P,H); r-=G['hollow']*bump(dh,.0150)*(.55+.45*bump(th-.42,.40))*front
     r-=G['notch']*np.exp(-(x/.0125)**2-((y-1.4270)/.0150)**2)*(z>0)
     dm,tm,_=near(P,M); wide=.0085-.0030*ss(tm,.55,1.); r+=G['muscle']*bump(dm,wide)*ss(tm,.04,.30)*(1-ss(tm,.96,1.))*(.8+.5*ss(tm,.5,.9)); r-=G['groove']*bump(x-.0135,.0065)*ss(y,1.430,1.445)*(1-ss(y,1.468,1.482))*(z>.02)
+    # between her neck and the point of her shoulder: let down, so her neck goes up out of level shoulders
+    r-=G['trap']*bump(x-.078,.036)*ss(z,-.095,-.035)*(1-ss(z,.022,.046))*ss(y,1.385,1.430)
     o[on]=r; return o
 def shade(d):
     """how much of the light gets into what's carved: a hollow is darker"""

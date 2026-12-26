@@ -16,12 +16,12 @@ esbuild into `dist/client/when`; the Worker serves them and answers the API.
 
 | Folder | What |
 | --- | --- |
-| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days, slots and how a time is said (`slots.ts`), how the days are laid out (`blocks.ts`), the days a new gathering starts from (`picks.ts`), what it is for, read off its title (`activity.ts`), the best three (`rank.ts`), codes (`ids.ts`), where it is (`spot.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), a call between places (`call.ts`, `zone.ts`, `lay.ts`, `reader.ts`; below), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), reading a sentence about when someone is free (`sentence.ts`), times within a period to the minute (`minutes.ts`), what time to start (`start.ts`), who the host means to ask and who is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), what a link shows in a chat (`card.ts`), who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
+| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days, slots and how a time is said (`slots.ts`), how the days are laid out (`blocks.ts`), the days a new gathering starts from (`picks.ts`), what it is for, read off its title (`activity.ts`), the best three (`rank.ts`), codes (`ids.ts`), where it is (`spot.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), a call between places (`call.ts`, `places.ts`, `zone.ts`, `lay.ts`, `reader.ts`; below), the same time every week (`weekly.ts`), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), reading a sentence about when someone is free (`sentence.ts`), times within a period to the minute (`minutes.ts`), what time to start (`start.ts`), who the host means to ask and who is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), what a link shows in a chat (`card.ts`), who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
 | `src/room/event.ts` | One gathering: who answered what, what was set, who may change which part. Plain logic over a small store. |
 | `src/room/protocol.ts` | What the phones and the server say to each other. |
 | `src/ticket.ts` | What another tool may do with a ticket, on a phone that has it: 随便 puts its table there. |
 | `src/server/worker.ts` | The Worker: routes, the page's title and link picture, the Durable Object that wraps a gathering (`EventDO`, SQLite), the daily allowances (`GateDO`). |
-| `src/client/` | The phone pages. `ui/Home.tsx` with its turntable (`Wheel.tsx`); `ui/Event.tsx`, a gathering's page, and its three screens: my times (`Fill.tsx`), everyone's (`Everyone.tsx`, the best time over the table in `Hero.tsx` and `Table.tsx`) and the ticket (`Ticket.tsx`, with the bill in `Bill.tsx`); `Grid.tsx` has both grids. The sheets are in `Answers.tsx`, `Host.tsx`, `Me.tsx`, `Share.tsx`, `Picture.tsx`, `Spot.tsx`, `Start.tsx`, `Times.tsx`, on the sheet itself in `common.tsx`. `gathering.ts` is what this phone knows and has still to save; `eat.ts` what a table in 随便 says; `seats.ts` who sits where; `picture.ts` the pictures to pass around; `room.ts` how much height the browser leaves; `letgo.ts` how fast a finger let go; `track.ts` the site's counter; `i18n.ts` every word, Chinese and English. Styles: `tokens.css` (a copy of the site's), `styles.css`, and a sheet for each part in `styles/`, in the order of `styles/order.json`. `art/` draws the dishes and the table; `share/` holds the icons and the link pictures. |
+| `src/client/` | The phone pages. `ui/Home.tsx` with its turntable (`Wheel.tsx`) and the cities of a call (`Cities.tsx`); `ui/Event.tsx`, a gathering's page, and its three screens: my times (`Fill.tsx`), everyone's (`Everyone.tsx`, the best time over the table in `Hero.tsx` and `Table.tsx`) and the ticket (`Ticket.tsx`, with the bill in `Bill.tsx` and those to come in `Weeks.tsx`); `Grid.tsx` has both grids. The sheets are in `Answers.tsx`, `Host.tsx`, `Me.tsx`, `Share.tsx`, `Picture.tsx`, `Spot.tsx`, `Start.tsx`, `Times.tsx`, on the sheet itself in `common.tsx`. `gathering.ts` is what this phone knows and has still to save; `eat.ts` what a table in 随便 says; `seats.ts` who sits where; `picture.ts` the pictures to pass around; `room.ts` how much height the browser leaves; `letgo.ts` how fast a finger let go; `track.ts` the site's counter; `i18n.ts` every word, Chinese and English. Styles: `tokens.css` (a copy of the site's), `styles.css`, and a sheet for each part in `styles/`, in the order of `styles/order.json`. `art/` draws the dishes and the table; `share/` holds the icons and the link pictures. |
 | `scripts/` | `build.mjs` builds the pages; `og.mjs` draws `share/` (by hand, after changing the table's art). |
 | `tests/` | The rules, the room and the design rules (`npm test`), and phones in browsers (`tests/e2e`, `npm run test:e2e`; what every browser test starts from is in `tests/e2e/helpers.ts`). |
 
@@ -31,7 +31,9 @@ Each gathering is one Durable Object with its own SQLite database: the gathering
 what was set, where it is, the host's list of names or how many there will be, the deadline, and which ledger its
 bill is in, with the key that opens it) and one row per person (a name and their
 answers). Nothing else: no accounts, no email, no phone numbers. It deletes itself 60 days after it
-was made (an alarm, which also sets the time at a deadline). While a page is open, its socket carries the fingerprint of that phone's key
+was made (an alarm, which also sets the time at a deadline); one that is every week, 60 days after
+somebody last opened it, which its page says. What is said of one of those (who can't make it, another
+place) goes two weeks after it. While a page is open, its socket carries the fingerprint of that phone's key
 (below); it goes with the socket.
 
 The site's own counter gets daily totals (a visit, a gathering made, its link opened for the first time
@@ -47,7 +49,8 @@ sends it with each request in `x-when-key`. The server keeps only the key's SHA-
 - A row is changed only with the key it was made with. Sending someone else's row id is refused.
 - The phone that made the gathering is its host: it sets the time, marks who must be there, sets
   the least number of people, writes who it means to ask and when to answer by, fills in for
-  someone (below), removes a duplicate row.
+  someone (below), removes a duplicate row. Where it is every week it leaves one out, and says for anybody
+  that they can't make one of them (they may only have said so in the chat); they can say otherwise themselves.
 - A row a host filled in for someone is marked as such and has no key: no phone can take it over,
   only a host changes it, and a host changes no row someone filled in for themselves.
 - Another phone becomes a host with the link or the code under 管理 (the host's tools), "run it from
@@ -407,11 +410,29 @@ another clock (`offClock`) says so: "都是温哥华时间" over the grid, and b
 
 ### A call between places (跟外地的人视频)
 
-The world clock (世界时间, `/tools/clock`) finds the hours when everyone in its cities is awake. Its 投票
-comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
-found (`voteLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). The home page
-then has the phone's dish in front, the coming days on its calendar and the cities over the button; made
-from there, the gathering keeps `places`, and it is a call:
+There are two ways to one:
+
+- **The phone on the turntable** (视频聊天, the thirteenth dish, beside the hot pot and so in sight at once).
+  Tapped, it asks where everybody is (大家都在哪？, `ui/Cities.tsx`), as the pencil asks for a title; turned to
+  by hand, or brought round by words like 视频 in the title, it only asks in the line beside the button, and
+  the sheet comes when it's sent. This phone's own city is in the call already. The twelve usual ones are a
+  tap each, the rest are found by their own name, their country's or their province's (`src/engine/places.ts`,
+  also as Hong Kong and Taiwan write and call them) or under 全部城市, and with every tap a strip of the day
+  here shows when everyone is awake. The next call starts with the last one's cities. With nobody away
+  (大家都在温哥华) it is a gathering like any other. Cities belong to the phone: turned to another dish they're
+  put aside, but a title of one's own (跟爸妈聊天) keeps them, and the phone with them: `dishOf`
+  (`src/engine/activity.ts`) is the dish of a gathering, by its title and then by its cities. Everything that
+  draws one asks it, the picture a link carries into a chat too.
+- **The world clock** (世界时间, `/tools/clock`) finds the hours when everyone in its cities is awake, and its
+  约视频 comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
+  found (`callLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). People that far
+  apart aren't off to eat or to play, so there is no turntable then: the phone stands on the table alone
+  (`ui/CallTable.tsx`), under it the hours when everyone is awake, by the clock here, and all there is to pick is
+  the days. A call made again (再约一次) comes the same way. With its cities all taken off again the turntable is back.
+
+On a screen lower than 700 px (every iPhone in Safari but the largest) and on a wide one the line stands
+beside the button instead of over it: the days keep their room, and nothing moves when the phone comes to
+the front (`where.spec.ts`). The gathering made keeps `places`, and it is a call:
 
 - **It asks about the hours when all of them are awake**, seven in the morning to eleven at night by
   each one's own clock, and leaves out the periods that have none (`awakeHours` in `src/engine/call.ts`;
@@ -435,6 +456,46 @@ from there, the gathering keeps `places`, and it is a call:
 can be old (Vancouver, and Alberta and Manitoba, which stopped changing their clocks too). `cities.ts` is
 a copy of the clock's list, as `track.ts` is of the site's counter: this app is built on its own. A test
 holds the two together, and `when.yml` runs it when the site's list changes.
+
+### Every week
+
+每周都这个时间: under the two buttons of the ticket its host has a switch, for a call home on Sundays and for
+badminton on Saturdays alike (nobody's birthday has one). What is kept is the time that was set and
+`weekly`; the ticket, both calendars, the words, the picture and the list on each phone are about the one
+that is next, or on now, which `turnOf` (`src/engine/weekly.ts`) works out from it. So a ticket turns over by
+itself once that evening is over, on a page left open too.
+
+- **The people and the place stay the same.** What one of them has of its own is kept beside that (`once`, by
+  how many weeks after the first it is): who can't make it, or comes to that one alone (`who`); another place
+  (`spot`); that it isn't on (`off`). The rules are in `weekly.ts`; the room takes them from the last one, whose
+  bill goes by who was there, to eight weeks on. The weather is that day's.
+- **Those to come lie under the ticket** (`src/client/ui/Weeks.tsx`): a month of little tickets, each with how
+  many come. Everyone is there every week unless they say otherwise, so there is one thing to do: whoever
+  can't make one taps it (`POST …/come`). It is torn off, and its dashed place is left, as at the table.
+- Somebody the ticket doesn't count yet has two ways in: every week, or just this one, which is then the only
+  one in their calendar (`calendar.ics?alone=1`, with an id of its own). The host can say it for whoever only
+  said so in the chat (the heads on the ticket, then a name), and add somebody who has no phone to.
+- The host leaves one out with 这次不聚: the ticket goes on to the next, the words for the group say which is off,
+  and the calendar file has it as an `EXDATE` (Google's link has no way to say so). A tap on it puts it back.
+- Its place is for every week, or for this one alone (只有这次). A table in 随便 is always this one's.
+- **Each of them has a bill of its own**: the ledger on the ticket has the number of the one it is for (`n`,
+  `billedAt`), and its name in 两清 has the date. Once that one is over, its slip lies under the next one's ticket,
+  for whoever is in it, until everybody has paid; while there is none, the first little ticket is 算账, with
+  everyone who was there then. The next one's bill takes its place on the ticket; what somebody still owes of the
+  last one, 两清 offers to bring along (`site/src/split/carry.ts`).
+- **The same time is the same by the clock of its first place**, the city it was made in. Between Vancouver
+  and China nothing ever moves; a call made in Toronto stays at nine there when its clocks change, and
+  is an hour off for the others, on their own tickets too.
+- The calendar file says `RRULE:FREQ=WEEKLY` in UTC, which no phone's old table can get wrong; only where the
+  first place's clocks do change does it name that zone, with its rules (`VTIMEZONE`). Google is given the
+  reader's own zone as long as that keeps in step, or it would go by the reader's clock wherever they are.
+  `SEQUENCE` goes up with the gathering, so a calendar that has the one alone takes the new one for it.
+- Turned off, it stays at the one that is next (`weeks`), as a calendar does with the last of a series. It
+  can be turned on after the first one too: the ticket turns over to next week's.
+- After the first one the days it was chosen from say nothing any more: the grid under the ticket goes, and in
+  place of choosing again there's a way to find a new time with the same people. Its hours can still be changed.
+- A link in a chat has no date on it (每周六 19–20 点（温哥华时间）), so it is right for as long as they go on. The
+  words for the group do have one, from the second on, and who can't make it.
 
 ## Run it
 
@@ -473,7 +534,7 @@ what was found (none of them blocks a merge).
 | label | what | how long |
 | --- | --- | --- |
 | `android-finger` | Chrome on an Android phone (Google's emulator), with a finger: taps, drags, the phone's own keyboard, the phone on its side. Of every field and button it says where it was and whether the finger reached it, with a picture of each step (`scripts/android`) | 4 minutes |
-| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 30 minutes, and the wait for a Mac |
+| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 20 minutes, and the wait for a Mac, up to an hour |
 | `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them and how the bill prints (`scripts/ios`; an empty page stands in for 两清's) | 15 minutes, and the wait |
 | `webkit-when` | the last one in WebKit on Linux | 3 minutes |
 
@@ -506,6 +567,12 @@ Worker `when` is connected to this repository in Cloudflare (Workers Builds) wit
 `main`, build watch path `tools/when/*`, preview builds off, and the build token 随便 also uses. The
 routes (changle.ca/when and changle.ca/when/*) and the two Durable Objects are in `wrangler.jsonc`; there
 are no secrets. The build shows up as the check "Workers Builds: when" on the merge commit.
+
+A new version takes up to a minute to get around, and until then a phone can have the page from the one
+version and ask the other for its script or styles, which isn't there. The page opens itself again then, as
+changle.ca's own do: eight times in two minutes at most (`src/client/early.ts`). The styles are the script's
+to look for before it starts; in place of a script it doesn't have the server gives one that does only that
+(`assets/early.js`). `tests/e2e/early.spec.ts` plays an update.
 
 The bill's sums and its hand-over are 两清's files (`site/src/split/core`, `format.ts`, `table.ts`), built into this tool's
 page. The watch path doesn't cover them: a change to those alone is on the ticket from this tool's next change on.

@@ -60,6 +60,10 @@
   z-index: 61;
   overflow: hidden;
 }
+/* (a TV trying its 3D out behind the drawn court: the drawn one has the names) */
+.kg-court[data-mode="wait"] > .kg-tags {
+  visibility: hidden;
+}
 .kg-tag {
   position: absolute;
   left: 0;
@@ -327,8 +331,8 @@
 }
 .kg-heat {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  /* (特辣 18+ has the most to say, and three chilis) */
+  grid-template-columns: 1fr 1fr 1.46fr;
   gap: 4px;
   padding: 4px;
   border-radius: var(--r-pill);
@@ -370,6 +374,43 @@
 /* (a green one's stem is a darker green) */
 .kg-chili.is-1 .kg-stem {
   stroke: color-mix(in oklab, var(--gel-mint) 62%, var(--night));
+}
+/* where an order comes from: 日本 · 野球拳 */
+.kg-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 var(--text-sm) / 1.3 var(--font-text);
+}
+.kg-from img {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.kg-from b {
+  margin-right: 2px;
+  font-weight: 800;
+}
+.kg-offer .kg-from {
+  margin-bottom: 2px;
+  color: var(--kg-gold);
+}
+.kg-silk .kg-from {
+  justify-content: center;
+  color: var(--kg-ink);
+}
+.kg-silk .kg-from img {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.kg-from.is-fate svg {
+  flex: none;
+}
+.kg-silk .kg-from.is-fate {
+  color: color-mix(in oklab, var(--kg-seal) 82%, var(--kg-ink));
+}
+.kg-adults {
+  margin-block: calc(-1 * var(--space-1));
 }
 .kg-offers {
   display: grid;
@@ -670,6 +711,86 @@
 }
 .kg-nb {
   white-space: nowrap;
+}
+
+/* ---------- 天意 (Fate.tsx): what it teases, the reels and the sentence, one on top of the other ---------- */
+.kg-fate {
+  display: grid;
+}
+.kg-fate > span {
+  grid-area: 1 / 1;
+  align-self: center;
+  min-width: 0;
+}
+.kg-fate > .is-away {
+  visibility: hidden;
+}
+.kg-fate > .is-told {
+  animation: kg-told 420ms var(--ease-pop) both;
+}
+@keyframes kg-told {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.kg-reels {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.kg-reel {
+  --row: 1.62em;
+  position: relative;
+  display: block;
+  width: min(100%, 12.5em);
+  height: var(--row);
+  overflow: hidden;
+  border-radius: 0.42em;
+  background: linear-gradient(180deg, #7d0d26, var(--kg-seal) 50%, #7d0d26);
+  box-shadow:
+    0 0 0 2px #ffd676,
+    0 4px 10px -4px rgba(80, 20, 0, 0.6);
+  color: #fff3d6;
+  line-height: 1;
+}
+/* (it's a drum: dark where it turns away) */
+.kg-reel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(46, 2, 14, 0.62), transparent 34%, transparent 66%, rgba(46, 2, 14, 0.62));
+}
+.kg-reel.is-set {
+  animation: kg-set 460ms var(--ease-out);
+}
+.kg-reel.is-set::after {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+@keyframes kg-set {
+  from {
+    box-shadow:
+      0 0 0 3px #fff6d8,
+      0 0 26px 6px rgba(255, 196, 74, 0.95);
+    transform: scale(1.07);
+  }
+}
+.kg-strip {
+  display: block;
+  will-change: transform;
+}
+.kg-strip > b {
+  display: block;
+  height: var(--row);
+  line-height: var(--row);
+  white-space: nowrap;
+}
+.kg-reels:lang(en) .kg-strip > b {
+  font-size: 0.8em;
+  line-height: calc(var(--row) * 1.25);
+  height: calc(var(--row) * 1.25);
 }
 .kg-who {
   display: inline-flex;
@@ -1285,6 +1406,23 @@
   .kg:is(.is-order, .is-judge) > .kg-window {
     flex-basis: 56px;
   }
+  /* (three orders with a flag and a line about grown-ups over them, or a big table's rows of numbers: the court makes way.
+     And a flag stands in the line) */
+  .kg.is-order:has(.kg-offers, .is-many) > .kg-window {
+    flex-basis: 16px;
+  }
+  .kg-offers {
+    gap: 6px;
+  }
+  .kg-offer {
+    padding-block: 4px;
+    font-size: var(--text-sm);
+  }
+  .kg-offer .kg-from {
+    display: inline-flex;
+    margin: 0 6px 0 0;
+    vertical-align: bottom;
+  }
   /* calling the numbers says what it is by itself, and so do the names of who won't */
   .kg.is-order:has(.kg-numbers) > .kg-says,
   .kg.is-judge .kg-tip {
@@ -1338,6 +1476,70 @@
     grid-row: 1;
     min-height: 0;
     padding-top: var(--space-1);
+  }
+  /* (three orders say by themselves whose turn it is, and need the room) */
+  :where(html:not([data-turned])) .kg.is-order:has(.kg-offers) > .kg-says {
+    display: none;
+  }
+  /* (they lie side by side under the throne, the whole width; how hot they are, over them on the right) */
+  :where(html:not([data-turned])) .kg.is-order > .kg-panel:has(.kg-offers) {
+    grid-column: 1 / -1;
+    align-self: end;
+  }
+  :where(html:not([data-turned])) .kg-panel > :is(.kg-heat, .kg-adults) {
+    justify-self: end;
+    width: 46%;
+  }
+  :where(html:not([data-turned])) .kg-offers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :where(html:not([data-turned])) .kg-offers > li {
+    display: grid;
+  }
+  :where(html:not([data-turned])) .kg-offer {
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+  :where(html:not([data-turned])) .kg-offer .ui-art {
+    width: 34px;
+    height: 34px;
+  }
+  /* (calling the numbers: the edict before the throne; the numbers beside it, over their buttons) */
+  :where(html:not([data-turned])) .kg.is-order > .kg-panel:has(.kg-numbers) {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+    grid-template-rows: auto auto 1fr;
+    align-self: stretch;
+    column-gap: var(--space-4);
+  }
+  :where(html:not([data-turned])) .kg-panel:has(.kg-numbers) > :is(.kg-back, .kg-edict, .kg-own) {
+    grid-column: 1;
+  }
+  :where(html:not([data-turned])) .kg-panel > .kg-back {
+    margin-left: 0;
+  }
+  :where(html:not([data-turned])) .kg-panel > .kg-own {
+    align-self: start;
+  }
+  /* (low, so the face over it is seen; online the buttons are in the same page, and it goes down as far as they do) */
+  :where(html:not([data-turned])) .kg-panel:has(.kg-numbers):not(:has(.kg-own)) > .kg-edict {
+    grid-row: 2 / 4;
+    align-self: end;
+    margin-bottom: var(--space-2);
+  }
+  :where(html:not([data-turned])) .kg.is-net > .kg-panel:has(.kg-numbers):not(:has(.kg-own)) > .kg-edict {
+    margin-bottom: -56px;
+  }
+  :where(html:not([data-turned])) .kg-panel:has(.kg-numbers) > .kg-tip {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  :where(html:not([data-turned])) .kg-panel > .kg-numbers {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    align-content: start;
   }
   /* (the court is on the left here: its corner's beside the words, not under them) */
   :where(html:not([data-turned])) .kg .kg-keepit {

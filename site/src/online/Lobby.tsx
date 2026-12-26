@@ -7,6 +7,7 @@ import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 import { Tick } from "../lib/tick";
 import { track } from "../lib/track";
+import { Snowing } from "../season/Snowing";
 import { ONLINE_GAMES, ONLINE_MIN, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
@@ -15,7 +16,7 @@ import { loadScreen } from "./games/screens";
 import { amid, first } from "./names";
 import { NetFrame, useFrame } from "./NetFrame";
 import { read, write } from "./phone";
-import { useRoom } from "./RoomContext";
+import { useRoom, useRoomEvent } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
 import { EveCard } from "./fire/eve";
@@ -139,6 +140,15 @@ function LobbyTable() {
     return () => window.clearTimeout(serving.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // somebody said 想玩: the table turns to it by itself (shared/engine/room.ts), and the host, who only has to start it, hears that
+  useRoomEvent((e) => {
+    if (e.k !== "spin" || e.scope !== "lobby" || e.by === host) return;
+    window.clearTimeout(serving.current);
+    settled();
+    if (!isHost) return;
+    haptic([8, 30, 8]);
+    sfx.pop();
+  });
 
   // the first time: yours is the one you can dress up
   useEffect(() => {
@@ -155,6 +165,14 @@ function LobbyTable() {
   /* ---------- who, and enough of them ---------- */
   const players = seats.filter((s) => !s.watch);
   const need = Math.max(0, ONLINE_MIN[game.id] - players.length);
+  /** More people than the game seats at a time (尤克牌 with ten): the host hears it before picking it. */
+  const crowded = (id: GameId) => players.length > GAME_BY_ID[id].maxPlayers;
+  const turns = (id: GameId) =>
+    crowded(id) && (
+      <p className="hint dish-short">
+        {zh ? `一次最多 ${GAME_BY_ID[id].maxPlayers} 个人玩，你们 ${players.length} 个，轮着来` : `${GAME_BY_ID[id].maxPlayers} play at a time, and there are ${players.length} of you: take turns`}
+      </p>
+    );
   const hostName = nameOf(host);
   const casting = !!mine?.watch;
   const wish = mine?.want === game.id;
@@ -184,6 +202,11 @@ function LobbyTable() {
   const wishFor = (id: GameId) => {
     const next = mine?.want === id ? null : id;
     act({ a: "want", game: next });
+    // (everyone's table turns to it, this one at once)
+    if (next) {
+      setOwn(id !== front);
+      table.current?.go(place(id));
+    }
     haptic(next ? [8, 30, 8] : 6);
     if (next) sfx.pop();
     else sfx.tap();
@@ -228,10 +251,13 @@ function LobbyTable() {
           {zh ? `还差 ${short} 人，叫人来` : `${short} more to play. Invite`}
         </button>
       ) : (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => { setCard(null); start(); }}>
-          <Play size={19} aria-hidden="true" />
-          {had.includes(id) ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
-        </button>
+        <>
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => { setCard(null); start(); }}>
+            <Play size={19} aria-hidden="true" />
+            {had.includes(id) ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
+          </button>
+          {turns(id)}
+        </>
       );
     return (
       <>
@@ -252,6 +278,7 @@ function LobbyTable() {
           {zh ? "就玩这个" : "Let's play this"}
         </button>
         {short > 0 && <p className="hint dish-short">{zh ? `还差 ${short} 人，先选好也行` : `${short} more needed. You can pick it now`}</p>}
+        {turns(id)}
       </>
     );
   };
@@ -261,6 +288,7 @@ function LobbyTable() {
     <div className="lobby" style={{ ["--gel" as string]: game.gel }}>
       <div className="lobby-scene">
         <div className="lobby-light" aria-hidden="true" />
+        <Snowing />
         <RoundTable
           ref={table}
           seats={seats}
@@ -299,7 +327,7 @@ function LobbyTable() {
             {zh ? `${fans.map((s) => (s.id === me ? "你" : s.name)).slice(0, 2).join("、")}${fans.length > 2 ? ` 等 ${fans.length} 人` : ""}想玩` : fans.length === 1 ? (fans[0].id === me ? "You want this" : `${fans[0].name} wants this`) : `${fans.length} want this`}
           </p>
         )}
-        {mine && !calling && <Emotes seat={mine} onFire={frame.openFire} />}
+        {mine && !calling && <Emotes seat={mine} onFire={frame.openFire} onLoud={frame.openLoud} />}
       </div>
 
       {casting && (
@@ -330,7 +358,7 @@ function LobbyTable() {
           </p>
           <p className="pick-meta">
             <span lang={zh ? "en" : "zh-CN"}>{zh ? game.name.en : game.name.zh}</span>
-            <span className={need ? "is-off" : undefined}>{ui("playersCount", { n: people })}</span>
+            <span className={need || crowded(game.id) ? "is-off" : undefined}>{ui("playersCount", { n: people })}</span>
             <span>{zh ? `${game.minutes} 分钟` : `${game.minutes} min`}</span>
             {again && <span>{zh ? "今晚玩过" : "Played tonight"}</span>}
           </p>
@@ -370,7 +398,9 @@ function LobbyTable() {
               {zh ? "随便转" : "Surprise us"}
               <Tick />
             </button>
-            {need ? (
+            {/* (while the table turns it goes past games that want more people: 开始 waits, and is nothing else for that moment.
+                It changed into 叫人来 under the finger of whoever was already pressing it, and the QR code came up) */}
+            {need && still ? (
               <button type="button" className="btn btn-primary btn-lg is-short" onClick={frame.openInvite}>
                 <UserPlus size={19} aria-hidden="true" />
                 {zh ? `还差 ${need} 人，叫人来` : `${need} more to play. Invite`}
@@ -395,7 +425,7 @@ function LobbyTable() {
             <p className="lobby-wait">
               {own ? (
                 <button type="button" className="link-btn" onClick={() => { setOwn(false); table.current?.go(place(front)); }}>
-                  {zh ? `${first(hostName)}选的是${GAME_BY_ID[front].name.zh}，转回去` : `${hostName} has ${GAME_BY_ID[front].name.en} up. Go back`}
+                  {zh ? `大家在看${GAME_BY_ID[front].name.zh}，转回去` : `Everyone's at ${GAME_BY_ID[front].name.en}. Go back`}
                 </button>
               ) : zh ? (
                 `等${amid(hostName)}开始`
@@ -405,6 +435,7 @@ function LobbyTable() {
             </p>
           </>
         )}
+        <i className="foot-edge" />
       </div>
 
       <EveCard />

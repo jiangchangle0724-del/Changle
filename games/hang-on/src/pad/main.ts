@@ -17,6 +17,7 @@ import { rttLevel } from '../net/latency';
 import { CODE_RE, type Cast, type FatalKey, type Menu, type MenuPerson, type PadCmd, type PadStatus, type RoomView } from '../net/protocol';
 import { PLAYER_COLORS } from '../physics/config';
 import { installReports, watchCanvas, type ReportContext } from '../report';
+import { crowned, isFirst } from '../today';
 import { buzz, remember } from '../ui/dom';
 import { openCoach, taught, teachAgain, wayIn, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
@@ -37,6 +38,7 @@ import { closeSheets, guardBack, onBack, sheetHost, type Sheet } from '../ui/she
 import { mountThumb } from '../ui/thumb';
 import { bindControls } from './controls';
 import { Keep } from './keep';
+import { Presses, type Act } from './press';
 import type { PhoneView } from './view';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
@@ -449,15 +451,20 @@ const results = mountResults(
 );
 function resultsModel(m: Menu): ResultsModel | null {
   if (!m.results) return null;
+  // 今天的第一名就是自己：手柄上蹦的那一个也戴着皇冠
+  const mine = m.daily?.today && isFirst(m.daily.today) ? crowned(look) : look;
   return {
     r: m.results,
-    people: (m.names ?? []).map((n) => ({ name: n.name, color: n.color, look: n.seat === mySeat ? look : cleanLook(n.look ?? null), ...(n.seat === mySeat ? { me: true } : {}) })),
+    people: (m.names ?? []).map((n) => ({ name: n.name, color: n.color, look: n.seat === mySeat ? mine : cleanLook(n.look ?? null), ...(n.seat === mySeat ? { me: true } : {}) })),
     ...(m.par ? { par: m.par } : {}),
-    level: pickLang(m.level.title ?? m.level.name),
+    level: m.daily?.on ? `${tr('每日一关', 'Daily level')} · ${pickLang(m.level.name)}` : pickLang(m.level.title ?? m.level.name),
     hasNext: m.hasNext,
     ...(m.rain ? { rain: true } : {}),
     ...(m.replay ? { replay: m.replay } : {}),
     ...(m.daily?.on ? { board: true } : {}),
+    // 电视上一个人追今天的第一名：手柄上也写差几秒、第几名
+    ...(m.daily?.today ? { today: m.daily.today } : {}),
+    ...(m.chase ? { chase: m.chase } : {}),
     ...(m.party?.on ? { party: m.party, me: mySeat } : {}),
   };
 }
@@ -582,7 +589,7 @@ function openMenu(): void {
       keep.end(performance.now());
       controls.resume();
     },
-    ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => (backFrames = 12) } } : {}),
+    ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => press('back') } } : {}),
     lobby: () => send({ do: 'lobby' }),
     teach: () => {
       teachAgain();
@@ -600,7 +607,7 @@ function openMenu(): void {
   });
 }
 hud.pause.addEventListener('click', openMenu);
-hud.back.addEventListener('click', () => (backFrames = 12));
+hud.back.addEventListener('click', () => press('back'));
 onBack(() => {
   if (!playing()) return false;
   openMenu();
@@ -638,15 +645,13 @@ function showPlay(): void {
 const keys = new Set<string>();
 addEventListener('keydown', (e) => {
   keys.add(e.code);
-  if (e.code === 'KeyF' && !e.repeat && link) itemFrames = 12;
+  if (e.code === 'KeyF' && !e.repeat && link) press('item');
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 
-/** 道具、召唤要连发几帧，不可靠通道丢一两条也送得到；主机 1 秒内只算一次。 */
-let itemFrames = 0;
-let actFrames = 0;
-/** 回检查点（菜单里的键）：连发几帧，保证送到主机。 */
-let backFrames = 0;
+/** 回检查点、道具、召唤：连发一小会儿，保证送到主机；照时间算，不留到下一局（press.ts）。 */
+const presses = new Presses();
+const press = (act: Act): void => presses.press(act, performance.now());
 const { aim, grab } = controls;
 
 /** 大厅里拖着场景：往手指那边伸手。手机局从自己的人在画面上的位置算，电视局从中间那个大的算。 */
@@ -671,6 +676,7 @@ function tick(now: number): void {
   if (homeDirty || now - homeAt > 1000) sync(now);
   if (link && entered) {
     if (!playing()) {
+      presses.clear();
       link.send({ ...reachInput(), gl: false, gr: false });
     } else {
       let ax = aim.x;
@@ -682,18 +688,14 @@ function tick(now: number): void {
         if (keys.has('KeyS')) ay += 1;
       }
       if (controls.takeItem()) {
-        itemFrames = 12;
+        press('item');
         buzz(20);
       }
       if (controls.takeSummon()) {
-        actFrames = 12;
+        press('summon');
         buzz(20);
       }
-      // 道具和召唤同时按：先发道具，召唤跟在后面
-      const act = backFrames > 0 ? 'back' : itemFrames > 0 ? 'item' : actFrames > 0 ? 'summon' : undefined;
-      if (backFrames > 0) backFrames--;
-      else if (itemFrames > 0) itemFrames--;
-      else if (actFrames > 0) actFrames--;
+      const act = presses.next(now);
       const [gl, gr] = keep.apply(grab.l || keys.has('KeyQ'), grab.r || keys.has('KeyE'), myGrips(), now);
       link.send({ ax, ay, gl, gr, act });
     }
@@ -735,8 +737,8 @@ document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: 
     if (input.ay !== undefined) aim.y = input.ay;
     if (input.gl !== undefined) grab.l = input.gl;
     if (input.gr !== undefined) grab.r = input.gr;
-    if (input.summon) actFrames = 12;
-    if (input.item) itemFrames = 12;
+    if (input.summon) press('summon');
+    if (input.item) press('item');
   },
   /** 换道具（检查脚本用，和在换装那张纸里点一样）。 */
   setItem: (id: ItemId) => setItem(cleanItem(id)),

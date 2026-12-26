@@ -41,10 +41,10 @@ async function slow(page: Page, id: string, inspected?: Promise<void>) {
   });
 }
 
-test("the home cover and logo are visible on insertion in the shop, without another fade", async ({ page }) => {
+test("a shop's cover and logo from its card are visible on insertion in the shop, without another fade", async ({ page }) => {
   // (cards and the shop's cover show the medium copy, T61)
   await slow(page, cover + "/m");
-  await page.goto("/tuan/");
+  await page.goto("/tuan/shops");
   const card = page.locator(".store-cell", { has: page.locator(`a.store[href="/tuan/s/${slug}"]`) }).last();
   await card.scrollIntoViewIfNeeded();
   await expect(card.locator(".store-wide img")).toHaveAttribute("data-in");

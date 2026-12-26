@@ -1,5 +1,12 @@
 /* ---------- quick sort (Sort.tsx): what nothing has filed, one line at a time ---------- */
-/* how many are left, said, and a line filled as far as the filing has come */
+/* how many are left, said; beside it a flower with a petal for each line, those filed in their category's colour, from
+   the heart out (LoneFlower.tsx). It stands up beside the screen's name. Where it cannot be drawn: a line, filled as far as
+   the filing has come */
+.sort-progress { --bloom: min(calc(var(--space-12) * 2.25), 28vw); position: relative; isolation: isolate; }
+.sort-progress:has(.sort-bloom) { padding-inline-end: var(--bloom); }
+.sort-bloom { position: absolute; z-index: -1; inset-block-start: calc(var(--space-12) * -1 - var(--space-3)); inset-inline-end: 0; inline-size: var(--bloom); block-size: var(--bloom); pointer-events: none; }
+.sort-bloom > canvas, .sort-bouquet > canvas { display: block; inline-size: 100%; block-size: 100%; }
+.sort-bouquet { justify-self: center; inline-size: min(100%, calc(var(--space-12) * 7)); block-size: calc(var(--space-12) * 6); touch-action: pan-y pinch-zoom; }
 .sort-progress, .sort-guess {
   display: grid;
   gap: var(--space-2);
@@ -77,9 +84,6 @@
   letter-spacing: -0.02em;
   line-height: var(--leading-tight);
   overflow-wrap: anywhere;
-}
-.sort-what:focus {
-  outline: none;
 }
 .sort-words {
   color: var(--color-text-2);
@@ -169,10 +173,6 @@
   display: grid;
   justify-items: start;
   gap: var(--space-3);
-}
-.sort-done .sub:focus,
-.sort-rule .sub:focus {
-  outline: none;
 }
 /* from one line to the next: this card leaves to the left, the next comes in from the right */
 html.moving-sort::view-transition-old(sort-card) {

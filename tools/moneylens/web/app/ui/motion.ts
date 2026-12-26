@@ -33,7 +33,15 @@ function preview() {
   layer.setAttribute("aria-hidden", "true");
   const shadow = layer.attachShadow({ mode: "closed" });
   const copy = main().parentElement!.cloneNode(true) as HTMLElement;
+  // (a canvas is copied without its picture)
+  const from = main().querySelectorAll("canvas");
+  copy.querySelectorAll("canvas").forEach((to, i) => {
+    from[i]!.dispatchEvent(new Event("redraw"));
+    to.getContext("2d")!.drawImage(from[i]!, 0, 0);
+  });
   copy.querySelector(".nav")?.remove();
+  // (a rule that starts at <html> does not reach in here: the way back that the page itself does not show is taken out)
+  if (!main().querySelector<HTMLElement>(".back-btn")?.offsetParent) copy.querySelector(".back-btn")?.remove();
   copy.querySelectorAll("input, textarea").forEach(el => (el as HTMLInputElement).value = "");
   copy.querySelectorAll<HTMLElement>(".count-frame").forEach(el => {
     el.parentElement!.style.webkitTextFillColor = "";
@@ -179,7 +187,9 @@ export function navigation() {
       // Tab replacement does not add a step or change its parent's scroll.
       if (level === old && steps.has(level - 1)) steps.get(level - 1)!.pair = undefined;
     }
-    const top = traversing ? steps.get(level)?.top ?? 0 : 0;
+    // (opened anew since, the page has only what the browser's history kept: the report writes its place there)
+    const written: unknown = (history.state as { report?: { top?: unknown } } | null)?.report?.top;
+    const top = traversing ? steps.get(level)?.top ?? (typeof written === "number" ? written : 0) : 0;
     const morph = !fade && (kind === "push" || kind === "pop") ? pair : undefined;
     const mark = (home: boolean) => {
       const el = morph && (endpoint(morph, home) ?? (!home ? main().querySelector("h1") : null));

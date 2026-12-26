@@ -2,11 +2,16 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { art } from "../../lib/art";
 import { haptic } from "../../lib/homeAudio";
 import { reduced } from "../../lib/motion";
+import { skin } from "../../lib/skin";
 import { afterTap, Tick } from "../../lib/tick";
+import { hostHat } from "../../online/table/season";
+import { nyeNow } from "../../router";
+import { Snowing } from "../../season/Snowing";
 import { JarStage, type JarStar } from "./jar/stage";
 import { starNote } from "./notes";
 
-const PICTURES = "/art/v1/jar";
+/** the table and the glass: on a feast the jar stands on that feast's table, dressed for it (scripts/art/xmas.py, newyear.py) */
+const pictures = () => (skin() ? `/art/${skin()}/v1/jar` : "/art/v1/jar");
 /** the table's picture has been on this page before: it doesn't come up again each time somebody looks in */
 let seen = false;
 type Mood = "idle" | "blink" | "left" | "wave" | "cheer" | "dizzy" | "wow" | "point";
@@ -66,6 +71,8 @@ export const Jar = forwardRef<
   /** the star is in the hand: its button stays, though its paper has folded away */
   const [held, setHeld] = useState(false);
   const [mood, setMood] = useState<Mood>("idle");
+  /** what he wears in the middle of the front page's table, he wears here */
+  const [hat] = useState(() => (skin() === "xmas" ? "santa" : hostHat(nyeNow())));
   const moodEnds = useRef(0);
   const says = useRef({ onOut, onOff, onIn, onShaken });
   says.current = { onOut, onOff, onIn, onShaken };
@@ -124,7 +131,7 @@ export const Jar = forwardRef<
     img.decoding = "async";
     img.onload = () => s.glass(img);
     // (after the table: clear glass on a table still out of focus looks wrong, and a slow line is the table's first)
-    const front = () => (img.src = `${PICTURES}/front.webp`);
+    const front = () => (img.src = `${pictures()}/front.webp`);
     scene.current?.decode().then(front, front);
     if (!reduced()) s.listen(typeof DeviceMotionEvent !== "undefined" && !("requestPermission" in DeviceMotionEvent));
     return () => {
@@ -305,8 +312,8 @@ export const Jar = forwardRef<
   return (
     <div className={plain ? "jar is-plain" : "jar"} data-laid={laid || undefined} ref={box}>
       <div className="jar-glow" aria-hidden="true" />
-      <img className="jar-scene" ref={scene} src={`${PICTURES}/${plain && stars?.length ? "pile" : "scene"}.webp`} alt="" width={1296} height={956} decoding="sync" draggable={false} />
-      {plain && !stars?.length && <img className="jar-scene" src={`${PICTURES}/front.webp`} alt="" width={1296} height={956} draggable={false} />}
+      <img className="jar-scene" ref={scene} src={`${pictures()}/${plain && stars?.length ? "pile" : "scene"}.webp`} alt="" width={1296} height={956} decoding="sync" draggable={false} />
+      {plain && !stars?.length && <img className="jar-scene" src={`${pictures()}/front.webp`} alt="" width={1296} height={956} draggable={false} />}
       <span className="jar-shade" aria-hidden="true" />
       <canvas className="jar-stars" ref={canvas} aria-hidden="true" />
       {plain && out !== null && <span className="star-pic jar-star-pic" style={{ ["--n" as string]: stars?.find((s) => s.id === out)?.paper ?? 0 } as CSSProperties} aria-hidden="true" />}
@@ -317,7 +324,11 @@ export const Jar = forwardRef<
         <i />
         <i />
       </span>
-      <img className="jar-mascot" data-mood={mood} src={art("mascot", mood)} alt="" width={300} height={300} decoding="sync" draggable={false} />
+      <Snowing />
+      <span className="jar-mascot" data-mood={mood}>
+        <img src={art("mascot", mood)} alt="" width={300} height={300} decoding="sync" draggable={false} />
+        {hat && <img className="jar-hat" src={art("guest", `hat-${hat}`)} alt="" draggable={false} />}
+      </span>
       <button type="button" className="jar-glass" data-copy-off aria-label={label} {...glass}>
         <Tick />
       </button>

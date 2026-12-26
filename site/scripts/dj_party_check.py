@@ -49,12 +49,17 @@ def yt_api(route):
         searched.append(words)
         if mode["search"] == "quota":
             return route.fulfill(status=200, body=json.dumps({"quota": True}), headers=hdr)
+        if words == "The World Richard Cheese":  # (网易云 stars out a word of it; YouTube has it for signed-in adults only, and others of his)
+            other = [{"id": vid(t), "t": f'Richard Cheese "{t}" from the album "Aperitif"', "a": "Richard Cheese"} for t in ("We Are The World", "Down With It")]
+            return route.fulfill(status=200, body=json.dumps({"hits": other, "out": [{"t": 'Richard Cheese "Funk The World" (2006)', "a": "Richard Cheese", "why": "age"}]}), headers=hdr)
         hits = [] if mode["search"] == "none" else [{"id": vid(words + str(i)), "t": f"{words} {k}", "a": a} for i, (k, a) in enumerate([("(Official MV)", "Official"), ("Live", "Live Channel")])]
         return route.fulfill(status=200, body=json.dumps({"hits": hits}), headers=hdr)
     if "/yt/bpm" in url:
         return route.fulfill(status=200, body=json.dumps({"bpm": 104}), headers=hdr)
     if "/yt/info" in url:
         return route.fulfill(status=200, body=json.dumps({"id": q.get("id", ["x" * 11])[0], "t": "Luis Fonsi - Despacito (Official Video)", "a": "LuisFonsiVEVO"}), headers=hdr)
+    if "/yt/other" in url and "/track/" in q.get("url", [""])[0]:
+        return route.fulfill(status=200, body=json.dumps({"from": "sp", "one": {"t": "Redbone", "a": "Childish Gambino / Someone Else"}}), headers=hdr)
     if "/yt/list" in url or "/yt/other" in url:
         songs = [("晴天", "周杰伦"), ("江南", "林俊杰"), ("十年", "陈奕迅")]
         if "/yt/list" in url:
@@ -171,26 +176,27 @@ with sync_playwright() as p:
     tv.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s); window.__djAnyGl = true; window.__ytConf = { length: 200 };" % json.dumps(json.dumps({"lang": LANG, "sound": True, "music": False, "customPenalty": "", "players": []})))
     tv.set_default_timeout(60000)
 
-    print("== the TV, before anyone presses anything")
+    print("== the TV opens straight into the party")
     tv.goto(BASE + "dj", wait_until="domcontentloaded")
     tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
     code = re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)
-    ok(until(lambda: tv.locator(".tvx-disc-label svg").count() == 1, 15000), "the code to scan is on the record")
-    tv.wait_for_timeout(1200)
-    top = tv.evaluate("() => { const r = document.querySelector('.tvx-disc-label .tvx-qr').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e.closest('.tvx-qr'); }")
-    ok(top, "nothing stands over it")
-    ok(tv.locator(".tvx-code b").inner_text() == code, f"the table's code beside it ({code})")
-    try:
+
+    def reads():
+        """what a camera reads off the TV's picture"""
         import cv2
         import numpy as np
         img = cv2.imdecode(np.frombuffer(tv.screenshot(), np.uint8), cv2.IMREAD_COLOR)
-        said, _, _ = cv2.QRCodeDetector().detectAndDecode(img)
-        ok(said.endswith(f"/t/{code}?from=qr"), f"a camera reads it off the TV's picture ({said})")
+        return cv2.QRCodeDetector().detectAndDecode(img)[0]
+    ok(until(lambda: (deck(tv).get("song") or {}).get("yt") and tv.evaluate("() => window.__yt?.state") == 1, 20000), "a song of the DJ's plays, nobody having pressed anything")
+    ok(tv.locator(".tvx-start").count() == 0 and tv.locator(".dj-wake").count() == 0, "nothing to press")
+    ok(tv.locator(".tvx-join svg").count() == 1 and code in tv.locator(".tvx-join").inner_text(), f"the code to scan is there from the start ({code})")
+    try:
+        got = reads()
+        ok(got.endswith(f"/t/{code}?from=qr"), f"a camera reads it off the TV's picture ({got})")
     except ImportError:
         print("   (no cv2 here: the code isn't read back)")
-    ok(tv.evaluate("() => document.activeElement?.classList.contains('tvx-start')"), "开始 is what a remote's OK would press")
-    shot(tv, "01-tv-before")
-    axe(tv, "the TV before the start")
+    shot(tv, "01-tv-open")
+    axe(tv, "the TV as it opens")
 
     phones = []
     for name in ("Amy", "Ben", "Cat"):
@@ -201,9 +207,16 @@ with sync_playwright() as p:
         ok(until(lambda: g.locator(".djr-tabs").count() == 1, 20000), f"{name} sits down: the three tabs")
         phones.append(g)
     amy, ben, cat = phones
-    ok(until(lambda: tv.locator(".dj-dancer, .dj-f3-tag").count() == 3, 15000), "each of them a 团子 on the TV, before the music")
-    tv.keyboard.press("Enter")
-    ok(until(lambda: deck(tv).get("grid"), 30000), "OK pressed: the night starts")
+
+    print("== the DJ's own picks turned off, none on: the record")
+    ben.evaluate("() => { for (const x of [{ x: 'autonext', on: false }, { x: 'next' }]) window.__ws.send(JSON.stringify({ t: 'act', a: { a: 'g', g: x } })); }")
+    ok(until(lambda: tv.locator(".tvx-disc-label svg").count() == 1, 15000), "the code to scan is on the record")
+    tv.wait_for_timeout(1200)
+    top = tv.evaluate("() => { const r = document.querySelector('.tvx-disc-label .tvx-qr').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e.closest('.tvx-qr'); }")
+    ok(top, "nothing stands over it")
+    ok(tv.locator(".tvx-code b").inner_text() == code, f"the table's code beside it ({code})")
+    ok(until(lambda: tv.locator(".dj-dancer, .dj-f3-tag").count() == 3, 15000), "each of them a 团子 on the TV")
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the DJ plays")
     ok(until(lambda: tv.evaluate("() => window.__floor3dIs") == "on", 30000), f"the crowd in 3D ({tv.evaluate('() => window.__floor3dIs')})")
     ok(until(lambda: tv.locator(".dj-f3-tag").count() == 3 and tv.locator(".dj-floor").count() == 0, 8000), "the drawn ones give way")
     tv.wait_for_timeout(1500)
@@ -281,10 +294,31 @@ with sync_playwright() as p:
     box.fill("https://youtu.be/kJQP7kiw5Fk")
     ok(until(lambda: ben.locator(".djr-found .djr-song").count() == 1 and "Despacito" in ben.locator(".djr-found .djr-song-t").inner_text(), 9000), "a link pasted: its song, by its plain name")
     ok(ben.locator(".djr-found .djr-song-t").inner_text() == "Despacito" and ben.locator(".djr-found .djr-song-a").inner_text() == "Luis Fonsi", "without (Official Video), the singer apart")
-    ben.locator(".djr-found .djr-song").click()
-    ok(until(lambda: sum(r["by"] == me(ben) for r in line(ben)) == 2, 9000), "tapped: on the 歌单 too")
+    ok(until(lambda: sum(r["by"] == me(ben) for r in line(ben)) == 2, 9000), "and on the 歌单 by itself, nothing to tap (Steve on Dec 24: \"链接放进来也听不了？\")")
     ben.locator(".djr-asked .djr-act").nth(2).click()
     ok(until(lambda: sum(r["by"] == me(ben) for r in line(ben)) == 1, 5000), "撤回: gone again")
+    ben.wait_for_timeout(1500)
+    ok(sum(r["by"] == me(ben) for r in line(ben)) == 1, "and it stays off")
+    box.fill("https://open.spotify.com/track/0wXuerDYiBnERgIpbb3JBR?si=1a2b3c4d5e6f7a8b")
+    ok(until(lambda: any(r["by"] == me(ben) and "Redbone" in (r.get("text") or "") for r in line(ben)), 9000), f"a song's link from Spotify: its video found, on the 歌单 ({searched[-1]})")
+    ok(searched[-1] == "Redbone Childish Gambino", "looked for by its name and its first singer")
+    ben.wait_for_timeout(600)
+    shot(ben, "6b-spotify")
+    small(ben, "a link's song")
+    ben.locator(".djr-asked .djr-act").nth(2).click()
+    ok(until(lambda: sum(r["by"] == me(ben) for r in line(ben)) == 1, 5000), "taken back too")
+    # (the text Steve pasted: a name with a word starred out, and YouTube only has it for signed-in adults)
+    n = len(line(ben))
+    box.fill("分享Richard Cheese/Richard Cheese & Lounge Against The Machine的单曲《**** The World》https://y.music.163.com/m/song?id=1466774084 (@网易云音乐)")
+    why = L("YouTube 只给登录的成年人看这个视频", "only shows this video to signed-in adults")
+    ok(until(lambda: why in ben.locator(".djr-found").inner_text(), 9000), f"one no video plays of: why ({ben.locator('.djr-found').inner_text()[:140]!r})")
+    ok(ben.locator(".djr-found .djr-song").count() == 0 and len(line(ben)) == n, "none of the singer's other songs in its place, and nothing asked for")
+    shot(ben, "6c-starred")
+    axe(ben, "a song that can't play")
+    ben.locator(".djr-found .ui-empty button, .djr-found button").last.click()
+    ben.wait_for_timeout(900)
+    ok(box.input_value() == "" and ben.evaluate("() => { const r = document.querySelector('.djr-send').getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }"), "its button: to where a phone sends its own file")
+    ben.evaluate("() => window.scrollTo(0, 0)")
     box.fill("")
     ben.keyboard.press("Enter")
     ok(until(lambda: tv.locator(".djx-line li").count() == len(line(tv)), 5000), f"the TV lists whose songs come next ({tv.locator('.djx-line li').count()})")
@@ -358,11 +392,11 @@ with sync_playwright() as p:
     was = at()
     ben.locator(".djr-key.is-jump").first.click()
     ok(until(lambda: at() < was - 22, 5000), "快退 30 秒")
-    ben.locator(".djr-wide").click()
+    ben.locator(".djr-wide.is-video").click()
     ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 1, 5000), "视频铺满电视")
     tv.wait_for_timeout(700)
     shot(tv, "08-tv-full")
-    ben.locator(".djr-wide").click()
+    ben.locator(".djr-wide.is-video").click()
     ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 0, 5000), "and back to the stage")
     shut(ben)
     cur = deck(tv)["song"]["id"]
@@ -565,7 +599,21 @@ with sync_playwright() as p:
     tv.wait_for_timeout(900)
     ok(tv.evaluate("() => window.__stage.isConnected && document.querySelectorAll('.tvx-start').length === 0"), "and the page plays on (opened at /dj, it started over when its first sheet closed: router.ts readdress)")
 
-    print("== the host's switches, and the night's end")
+    print("== the switches, everybody's, and the night's end, the host's (Steve on Dec 24: \"应该所有人都能看到\")")
+    ben.locator(".djr-tabs button").nth(1).click()
+    ben.wait_for_timeout(500)
+    mine = ben.locator(".djr-head .djr-head-btn")
+    ok(mine.count() == amy.locator(".djr-head .djr-head-btn").count(), f"Ben, not the host, has the same buttons on his 歌单 ({mine.all_inner_texts()})")
+    mine.last.click()
+    ben.wait_for_timeout(600)
+    shot(ben, "15b-settings-guest")
+    small(ben, "派对设置, a guest's")
+    ok(ben.locator(".djr-switch").count() >= 4 and ben.get_by_text(L("散场，出今晚的海报", "End the night with a poster")).count() == 0, "派对设置: every switch, but not 散场")
+    ben.locator(".djr-switch").nth(3).click()
+    ok(until(lambda: view(amy).get("danmuOn") is False, 5000), "弹幕 off, by Ben")
+    ben.locator(".djr-switch").nth(3).click()
+    ok(until(lambda: view(amy).get("danmuOn") is not False, 5000), "and on")
+    ben.keyboard.press("Escape")
     amy.locator(".djr-head .djr-head-btn").last.click()
     amy.wait_for_timeout(600)
     shot(amy, "16-settings")

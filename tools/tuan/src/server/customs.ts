@@ -6,6 +6,7 @@ import { awayIn, shutWith } from "../engine/away";
 import { CUSTOM_NOTES_MAX, CUSTOM_TAKEN, customPlanIn, deskPart, sampleCustoms, type CustomAnswer, type CustomChange, type CustomNote, type CustomPlan, type CustomRequest, type CustomStatus, type NewCustom, type WrittenCustom } from "../engine/custom";
 import { MILLI } from "../engine/money";
 import type { ReportDay, ReportGood } from "../engine/report";
+import { vancouverDay } from "../engine/time";
 import type { MyShop } from "../api";
 
 type Row = Record<string, unknown>;
@@ -26,6 +27,9 @@ const COLS =
   "code, shop_id, kind, what, answers, words, likes, day, asked_day, how, address, name, phone, status, price, deposit, quote_words, quoted_at, quote_until, agreed_at, deposit_at, paid_at, by_shop, why, buyer_at, shop_at, buyer_seen, shop_seen, rev, created_at, updated_at";
 const TAKEN = `(${CUSTOM_TAKEN.map((one) => `'${one}'`).join(", ")})`;
 const OPEN = "('new', 'quoted', 'agreed', 'making', 'ready')";
+/** 送货路线 (T118): to be brought to somebody's door (src/engine/custom.ts customToBring; the index customs_to_bring), and by the day in ?2 or ready before it (customDue). */
+const TO_BRING = "how = 'delivery' AND status IN ('agreed', 'making', 'ready')";
+const DUE_THERE = `${TO_BRING} AND (day <= ?2 OR status = 'ready')`;
 
 /** One as it's kept, with who has something to look at: the shop did or wrote something its buyer hasn't seen (`forBuyer`), or the other way round. */
 export interface KeptCustom extends CustomRequest {
@@ -64,7 +68,13 @@ const customOf = (r: Row): KeptCustom => ({
 
 /** What a shop makes to order, on or off; null where it never said. */
 export async function customPlanOf(db: D1Database, shopId: string, now = Date.now()): Promise<CustomPlan | null> {
-  const row = await db.prepare("SELECT custom, away_from, away_until FROM shops WHERE id = ?").bind(shopId).first<Row>();
+  return planIn(await db.prepare("SELECT custom, away_from, away_until FROM shops WHERE id = ?").bind(shopId).first<Row>(), now);
+}
+/** …by the shop's address. */
+export async function customPlanAt(db: D1Database, slug: string, now = Date.now()): Promise<CustomPlan | null> {
+  return planIn(await db.prepare("SELECT custom, away_from, away_until FROM shops WHERE slug = ?").bind(slug).first<Row>(), now);
+}
+function planIn(row: Row | null, now: number): CustomPlan | null {
   const plan = customPlanIn(row?.custom);
   // (休息几天, T112: nothing for the days its shop is away, nor for so many after it's back as it needs to make one)
   return plan && { ...plan, shut: shutWith(plan.shut, awayIn(row?.away_from, row?.away_until, ""), now, plan.lead) };
@@ -169,6 +179,19 @@ export async function customsByCodes(db: D1Database, codes: readonly string[]): 
   return results.map(customOf);
 }
 
+/** 送货路线 (T118): what a shop is to bring to people's doors by today of what was made to order, and these of its whatever became of them (`also`: codes); the earliest day first. */
+export async function customsToBring(db: D1Database, shopId: string, today: string, also: readonly string[], limit: number): Promise<KeptCustom[]> {
+  const { results } = await db
+    .prepare(`SELECT ${COLS} FROM customs WHERE shop_id = ?1 AND code IN (SELECT code FROM customs WHERE shop_id = ?1 AND ${DUE_THERE} UNION SELECT value FROM json_each(?3)) ORDER BY day, created_at LIMIT ?4`)
+    .bind(shopId, today, JSON.stringify(also), limit)
+    .all<Row>();
+  return results.map(customOf);
+}
+/** …and how many that is. */
+export async function customsBring(db: D1Database, shopId: string, today: string): Promise<number> {
+  return num((await db.prepare(`SELECT COUNT(*) AS n FROM customs WHERE shop_id = ?1 AND ${DUE_THERE}`).bind(shopId, today).first<Row>())?.n);
+}
+
 // ---------- pictures and notes ----------
 
 /** What a picture came with: what it should look like. (Else a note's id, or "" while it hasn't been sent.) */
@@ -248,20 +271,20 @@ export async function customGoodsOf(db: D1Database, shopId: string, since: numbe
 
 // ---------- for the shop's home, and the site's ----------
 
-/** What of these shops' waits: how many want a price or an answer (`fresh`), and how many are to be made or handed over by the end of a day (`due`), an example shop's made-up ones too. Only shops that make things to order. */
-export async function customSums(db: D1Database, slugs: readonly string[], by: string, now: number): Promise<Map<string, NonNullable<MyShop["custom"]>>> {
-  const out = new Map<string, NonNullable<MyShop["custom"]>>();
+/** What of these shops' waits: how many want a price or an answer (`fresh`), and how many are to be made or handed over by the end of a day (`due`), an example shop's made-up ones too; and `bring`: to people's doors by today (T118). Only shops that make things to order. */
+export async function customSums(db: D1Database, slugs: readonly string[], by: string, now: number): Promise<Map<string, NonNullable<MyShop["custom"]> & { bring: number }>> {
+  const out = new Map<string, NonNullable<MyShop["custom"]> & { bring: number }>();
   if (!slugs.length) return out;
   const { results } = await db.prepare(`SELECT id, slug, custom, demo, EXISTS (SELECT 1 FROM customs WHERE shop_id = shops.id) AS asked FROM shops WHERE custom != '' AND slug IN (${marks(slugs.length)})`).bind(...slugs).all<Row>();
-  for (const row of results) {
+  await Promise.all(results.map(async (row) => {
     const plan = customPlanIn(row.custom);
-    if (!plan) continue;
+    if (!plan) return;
     const sums = await db
       .prepare(
-        `SELECT COALESCE(SUM(status = 'new' OR buyer_at > shop_seen), 0) AS fresh, COALESCE(SUM(status IN ('agreed', 'making', 'ready') AND day <= ?2), 0) AS due, COUNT(*) AS open
+        `SELECT COALESCE(SUM(status = 'new' OR buyer_at > shop_seen), 0) AS fresh, COALESCE(SUM(status IN ('agreed', 'making', 'ready') AND day <= ?3), 0) AS due, COALESCE(SUM(${DUE_THERE}), 0) AS bring, COUNT(*) AS open
          FROM customs WHERE shop_id = ?1 AND status IN ${OPEN}`,
       )
-      .bind(text(row.id), by)
+      .bind(text(row.id), vancouverDay(now), by)
       .first<Row>();
     const made = num(row.demo) === 1 ? sampleCustoms(plan, text(row.id), now) : [];
     out.set(text(row.slug), {
@@ -271,8 +294,9 @@ export async function customSums(db: D1Database, slugs: readonly string[], by: s
       due: num(sums?.due) + made.filter(({ one }) => deskPart(one) === "make" && one.day <= by).length,
       open: num(sums?.open) + made.length,
       asked: num(row.asked) === 1 || made.length > 0,
+      bring: num(row.demo) === 1 ? 0 : num(sums?.bring),
     });
-  }
+  }));
   return out;
 }
 

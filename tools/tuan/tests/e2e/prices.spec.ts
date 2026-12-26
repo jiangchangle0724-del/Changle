@@ -116,7 +116,8 @@ test("a table that ran over two prices is billed for each, by the half hour; wha
   const [hour, minute] = clock.slice(11).split(":").map(Number);
   const turns = Math.min(1440, Math.ceil((hour * 60 + minute + 20) / 15) * 15);
   const today = new Date(`${clock.slice(0, 10)}T12:00:00Z`).getUTCDay();
-  const slug = await hall(request, { kinds: [{ ...HALL.kinds[0], rates: [{ days: [today], from: 0, to: turns, price: 1200 }] }], billStep: 30, billLeast: 60 }, true);
+  // (many tables: an example hall's are somebody's by the throw of a die, and once in a while all six were)
+  const slug = await hall(request, { kinds: [{ ...HALL.kinds[0], count: 16, rates: [{ days: [today], from: 0, to: turns, price: 1200 }] }], billStep: 30, billLeast: 60 }, true);
   const page = await phone(browser);
   // (an example hall is played with on this phone; its clock, and the server's as it hears of it, go on by hand)
   let ahead = 0;

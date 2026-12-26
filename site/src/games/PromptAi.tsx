@@ -154,12 +154,24 @@ export function PromptAi({ open, onClose, lang, family = false, left, off, busy,
       </Sheet>
     );
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} gel="var(--gel-periwinkle)" title={zh ? "AI 出题" : "AI cards"}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      lang={lang}
+      gel="var(--gel-periwinkle)"
+      title={zh ? "AI 出题" : "AI cards"}
+      // (at the sheet's foot, over the keyboard; Enter in the field does the same)
+      footer={
+        <Button tone="primary" size="lg" block busy={busy} disabled={why === "cap" || why === "key"} onClick={() => onDeal(theme)}>
+          {zh ? "写 10 张" : "Write ten"}
+        </Button>
+      }
+    >
       <form
         className="po"
         onSubmit={(e) => {
           e.preventDefault();
-          onDeal(theme);
+          if (!busy && why !== "cap" && why !== "key") onDeal(theme);
         }}
       >
         {/* (its picture loads when the sheet does) */}
@@ -178,9 +190,6 @@ export function PromptAi({ open, onClose, lang, family = false, left, off, busy,
         <label className="field">
           <input value={theme} maxLength={40} autoComplete="off" enterKeyHint="done" disabled={busy} aria-label={zh ? "自己说" : "In your own words"} placeholder={zh ? (family ? "或者自己说：外婆带着四个孙子" : "或者自己说：四个打麻将认识的") : "Or in your own words"} onChange={(e) => setTheme(e.target.value)} />
         </label>
-        <Button type="submit" tone="primary" size="lg" block busy={busy} disabled={why === "cap" || why === "key"}>
-          {zh ? "写 10 张" : "Write ten"}
-        </Button>
         <p className="po-note" role="status">
           {why ? WHY[why][lang] : busy ? (zh ? "正在写，几秒钟" : "Writing. A few seconds") : left === null ? (zh ? "会员不限次" : "Unlimited for members") : zh ? `今天还能写 ${left} 次` : `${left} left today`}
         </p>

@@ -15,6 +15,12 @@ export const shortMonth = (month: string): string => spaced(new Intl.DateTimeFor
 
 export { categoryClass };
 
+/** A part of a whole as it is said beside an amount: "55%", "<1%". */
+export const shareText = (amount: number, total: number): string => {
+  const pct = total > 0 ? amount / total * 100 : null;
+  return pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
+};
+
 /**
  * Where a month's money went, most first: each category's key, its name, its amount and share, and a thin bar under
  * them as long as its part beside the largest. Past `most` of them the rest are one row that leads to all of them
@@ -31,17 +37,13 @@ export function Spend({ rows, total, currency, categoryText, most = 6, open, res
   const top = Math.max(0, ...shown.map((r) => r.amount));
   useFlip(list, shown.map((r) => r.category).join());
   if (shown.length === 0) return <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>;
-  const share = (amount: number): string => {
-    const pct = total > 0 ? amount / total * 100 : null;
-    return pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
-  };
   return <div>
     {open && <span id={goHint} class="sr-only">{t("spendOpenHint")}</span>}
     <ul class="spend-list" ref={list}>{shown.map((r) => {
       const words = <>
         <Swatch category={r.category} />
         <span class="spend-name">{categoryText(r.category)}</span>
-        <span class="spend-amount">{amountText(r.amount, currency)}{r.amount > 0 && <small> · {share(r.amount)}</small>}</span>
+        <span class="spend-amount">{amountText(r.amount, currency)}{r.amount > 0 && <small> · {shareText(r.amount, total)}</small>}</span>
         {r.amount > 0 && <svg class="spend-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <rect class="spend-track" x={0} y={0} width={100} height={4} />
           <rect class={`spend-fill ${categoryClass(r.category)}`} x={0} y={0} width={Math.max(1.5, r.amount / top * 100)} height={4} />

@@ -1,11 +1,12 @@
 /** An expense as its row in the list says it, there and wherever one is about to be recorded (SayIt.tsx). */
-import { Paperclip } from "lucide-react";
+import { CornerDownRight, Diff, HandCoins, Paperclip } from "lucide-react";
 import type { Lang } from "../i18n";
+import { movesOf } from "./carry";
 import type { Entry, Expense, Ledger } from "./core";
 import { money, signedMoney } from "./format";
 import { rowPart } from "./glance";
 import { categoryOf } from "./kinds";
-import { calledOf, CATEGORY_WORD, extrasText, paidBy, sharedHow } from "./lines";
+import { calledOf, carriedLine, CATEGORY_WORD, extrasText, offsetLine, paidBy, sharedHow } from "./lines";
 import { KindMark } from "./parts";
 import { paidInOf } from "./rates";
 import { say } from "./words";
@@ -22,7 +23,9 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
     <span className="split-row-value">
       <span className="split-row-amount">
         {refund && <span className="ui-visually-hidden">{say(lang, "refund")} </span>}
-        {signedMoney(refund ? -e.amount : e.amount, ledger.currency, lang)}
+        {/* (a payment: with the interest paid on it, and how much that was) */}
+        {signedMoney(refund ? -e.amount : e.amount + (e.kind === "transfer" ? (e.late ?? 0) : 0), ledger.currency, lang)}
+        {e.kind === "transfer" && !!e.late && <small>{say(lang, "lateIn", { amount: money(e.late, ledger.currency, lang) })}</small>}
         {paid && <small>{signedMoney(refund ? -paid.amount : paid.amount, paid.currency, lang)}</small>}
       </span>
       {part && (
@@ -34,10 +37,33 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
   );
 }
 
+/** Of what was brought from another ledger, once some of it has been paid by itself: what is left, or that none is. */
+function leftOver(e: Expense, ledger: Ledger, lang: Lang): string {
+  const moves = movesOf(ledger, e);
+  if (!moves.some((m) => m.paid)) return "";
+  const left = moves.filter((m) => !m.paid && !m.squared).reduce((sum, m) => sum + m.amount, 0);
+  return ` · ${left ? say(lang, "partRow", { amount: money(left, ledger.currency, lang) }) : say(lang, "partAll")}`;
+}
+
 /** All an expense's row says. `day`: the day it was spent, where no heading over it says so (SayIt.tsx). */
 export function ExpenseRow({ e, ledger, me, lang, day }: { e: Expense; ledger: Ledger; me: string | undefined; lang: Lang; day?: string }) {
   const extras = extrasText(e.tip, e.tax, e.paidIn?.currency ?? ledger.currency, lang);
   const kind = categoryOf(e);
+  // (brought from another ledger, an amount changed between two people, or one paying for the other: nothing bought, so no kind; who is owed and who owes)
+  if (e.carried || e.offset)
+    return (
+      <>
+        <span className="split-kind-mark is-neutral" aria-hidden="true">{e.carried ? <CornerDownRight /> : e.covers ? <HandCoins /> : <Diff />}</span>
+        <span className="split-row-text">
+          <strong>{calledOf(e, lang)}</strong>
+          <span>
+            {e.carried ? carriedLine(e, ledger, me, lang) : offsetLine(e, ledger, me, lang)}
+            {e.carried && leftOver(e, ledger, lang)}
+          </span>
+        </span>
+        <RowValue e={e} ledger={ledger} me={me} lang={lang} />
+      </>
+    );
   return (
     <>
       {/* its kind of spending: picked, read off its receipt, or what its words say (kinds.ts) */}

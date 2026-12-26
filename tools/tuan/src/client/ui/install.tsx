@@ -12,6 +12,7 @@ import { getLang, inWeChat, onLang, t } from "../i18n";
 import { IconClose } from "./common";
 import type { Why } from "./InstallSheet";
 import { onBody } from "./onbody";
+import { useSoon } from "./soon";
 
 type Offer = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 let offer: Offer | null = null;
@@ -43,20 +44,22 @@ export function startApp(office = false): void {
 export const onHomeScreen = (): boolean => matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 export const onIPhone = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-/** How to put it on this phone's home screen: `teach` opens it, over the page `guide` is drawn in. */
-export function useGuide(why: Why, say: (text: string) => void) {
+/** How to put it on this phone's home screen: `teach` opens it, over the page `guide` is drawn in. `likely`: a button for it is on the page. */
+export function useGuide(why: Why, say: (text: string) => void, likely: boolean) {
   const [sheet, setSheet] = useState<typeof import("./InstallSheet") | null>(null);
+  const { coming, get } = useSoon(() => import("./InstallSheet"), likely);
   return {
-    teach: () => void import("./InstallSheet").then(setSheet, () => say(t("netDown"))),
+    coming,
+    teach: () => get(setSheet, () => say(t("netDown"))),
     guide: sheet && onBody(<sheet.InstallSheet why={why} onClose={() => setSheet(null)} />),
   };
 }
 
 /** On 我的: put the app on the home screen (a button where the browser offers it; the taps taught, on an iPhone), or not. */
 export function InstallCard({ say }: { say: (text: string) => void }) {
-  const { guide, teach } = useGuide("app", say);
   const [, redraw] = useState(0);
   const [no, setNo] = useState(installDeclined);
+  const { guide, teach, coming } = useGuide("app", say, !no && !offer && onIPhone() && !onHomeScreen() && !inWeChat());
   useEffect(() => {
     const again = () => redraw((n) => n + 1);
     told.add(again);
@@ -81,7 +84,7 @@ export function InstallCard({ say }: { say: (text: string) => void }) {
           {t("installTitle")}
         </h2>
         <p class="hint">{t("installLine")}</p>
-        <button type="button" class="btn btn-primary btn-sm" onClick={iphone ? teach : () => void install()}>
+        <button type="button" class="btn btn-primary btn-sm" aria-busy={coming ? "true" : undefined} onClick={iphone ? teach : () => void install()}>
           {t(iphone ? "installShow" : "installGo")}
         </button>
       </div>

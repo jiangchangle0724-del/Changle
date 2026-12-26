@@ -7,6 +7,8 @@ import type { Rank, Rule } from "../data/rogue13";
 import { PLACES } from "./roguePlaces";
 
 export const ROGUE_ART = "/art/v1/rogue";
+/** The cards drawn again since: 陪酒 has been 小姐 herself since Dec 24 (scripts/art/rogue_lady.py). */
+const AGAIN: Record<string, string> = { buddy: "/art/v2/rogue" };
 
 /** Each rank's own colour: the picture's floor and wall on its card, and its lamp on the table. */
 export const RANK_COLOR: Record<Rank, string> = {
@@ -50,7 +52,8 @@ export function sceneOf(rule: Pick<Rule, "id">, small = false): Scene {
   // (whatever stands in front of the floor's line stays clear of the words)
   const lift = small ? 0 : Math.max(0, floor + (a[3] - a[1]) * u - WORDS);
   const put = ([l, t, w]: readonly number[]): Place => ({ x: 50 + l * u, y: floor - t * u - lift, w: w * u });
-  return { actor: `${ROGUE_ART}/card/${id}.webp`, shade: `${ROGUE_ART}/shade/${id}.webp`, at: put(a), under: put(s) };
+  const from = AGAIN[id] ?? ROGUE_ART;
+  return { actor: `${from}/card/${id}.webp`, shade: `${from}/shade/${id}.webp`, at: put(a), under: put(s) };
 }
 
 /** How a 团子 at the table can look. */

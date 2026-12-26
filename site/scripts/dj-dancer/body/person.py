@@ -5,14 +5,16 @@ KEEP=['blinkL','blinkR','smile','soft','cheek','browUp','open','lookD']
 def hairbones(p,info_az=None): pass
 def build(hair=str(W/'web/hair')):
     h=Her(); w=Wear(h,'person'); H=head(h); m,A=read(HW/'head.json',HW/'head.bin'); R=lambda q,k: A(q).reshape(-1,k).astype(float); nb=len(BASE)
-    def neckw(p):
-        """her head moves her down to her jaw; her neck between; the seam goes as her body goes"""
-        y=(p[:,1]-HO[1])/HS; b=w.skinw(p); hd=np.zeros((len(p),nb)); hd[:,BONES.index('Head')]=1; nk=np.zeros((len(p),nb)); nk[:,BONES.index('Neck')]=1; jaw=ss(p[:,2],-.02,.055); k=ss(y,-8.2-1.2*jaw,-3.6-3.2*jaw)[:,None]; low=ss(-y,8.6,11.4)[:,None]; q=hd*k+nk*(1-k); return q*(1-low)+b*low
+    def neckw(p,low):
+        """her head moves her down to her jaw; her neck between; what lies on her body goes as her body goes"""
+        y=(p[:,1]-HO[1])/HS; b=w.skinw(p); hd=np.zeros((len(p),nb)); hd[:,BONES.index('Head')]=1; nk=np.zeros((len(p),nb)); nk[:,BONES.index('Neck')]=1; jaw=ss(p[:,2],-.02,.055); k=ss(y,-8.2-3.7*jaw,-3.6-5.7*jaw)[:,None]; low=ss(low,.05,.92)[:,None]; q=hd*k+nk*(1-k); return q*(1-low)+b*low
+    # how open her neck and shoulders are to the light, with her head over them (the same as every outfit's skin there: flesh.py)
+    import flesh; lv=(h.v[:,1]-HO[1])/HS; f=h.t[h.on[h.t].all(1)&~w.necked(lv)[h.t].any(1)&~(h.w('Head')[h.t]>.5).any(1)]; bu,bi=np.unique(f,return_inverse=True); op=np.ones(len(h.v)); op[bu]=flesh.light(w,bu,bi.reshape(-1,3)); open_=np.load(W/'web/body_ao.npy')*shade(h.sunk)*(.22+.78*op)
     for k in ('face','back'):
         x=H[k]; u,i=np.unique(x['t'],return_inverse=True); p=x['p'][u]; mo={}
         for mn in KEEP:
             if mn in x['morph']: mo['m_'+mn]=x['morph'][mn][u]; mo['n_'+mn]=x['mn'][mn][u]
-        _,_,ci,cb=closest(p,h.v,h.t,k=12); bo=((np.load(W/'web/body_ao.npy')*shade(h.sunk))[h.t[ci]]*cb).sum(1); low=ss(x['y'][u],8.8,11.8); hb=x['ho'][u]*(1-low)+low*bo; w.add(k,p,i.reshape(-1,3),k,x['uv'][u],w=neckw(p),n=x['n'][u],seam=x['seam'][u],ho=hb,**mo)
+        _,_,ci,cb=closest(p,h.v,f,k=12); bo=(open_[f[ci]]*cb).sum(1); low=ss(x['low'][u],.15,.85); hb=x['ho'][u]*(1-low)+low*bo; w.add(k,p,i.reshape(-1,3),k,x['uv'][u],w=neckw(p,x['low'][u]),n=x['n'][u],seam=x['seam'][u],ho=hb,**mo)
     hw=lambda n: np.tile(np.eye(nb)[BONES.index('Head')],(n,1))
     for k in ('lash','occ','tear','teeth'):
         x=m[k]; p=R(x['pos'],3)*HS+HO; I=A(x['idx']).reshape(-1,3); mo={}

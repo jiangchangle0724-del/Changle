@@ -8,5 +8,7 @@ type Word = "toast" | "drink" | "laugh" | "love";
 export const PLAIN: Record<Word, Exclude<Mood, Word>> = { toast: "cheer", drink: "wow", laugh: "squeeze", love: "happy" };
 export const plain = (m: Mood) => PLAIN[m as Word] ?? (m as Exclude<Mood, Word>);
 export const FACE: Record<Mood, string> = { idle: "smile", left: "left", right: "right", down: "down", happy: "happy", cheer: "happy", wave: "happy", wow: "wow", dizzy: "dizzy", squeeze: "squeeze", sleep: "blink", toast: "happy", drink: "wow", laugh: "squeeze", love: "happy" };
+/** nothing is happening to them: a mood they have put on shows on their face (feel.ts) */
+export const RESTS: readonly string[] = ["idle", "left", "right", "down"];
 /** hats that would poke out of the host's crown: they wait until it has gone to someone else */
 export const TUCKED: Hat[] = ["party", "chef", "sprout", "halo"];

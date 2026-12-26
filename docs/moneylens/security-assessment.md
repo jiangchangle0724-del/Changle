@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.49, 20 December 2026 / 版本 0.49，2026 年 12 月 20 日。It records the choices the requirements leave to this document
+Version 0.53, 26 December 2026 / 版本 0.53，2026 年 12 月 26 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -114,13 +114,29 @@ Version 0.48 retires waiting erasure (1.32, C49) and caps queued erasure confirm
 Version 0.49 adds the inbox (1.33): statements sent by email or from the iPhone share sheet, sealed on arrival to a key only the vault holds. Written by Claude; reviewed under SEC-9 on #1794 (Antigravity, Gemini Neon), its seven findings fixed there; its second look found them fixed, and one more (low) fixed as it said.
 版本 0.49 加入收账单（1.33）：用邮件或 iPhone 分享菜单发来的账单，一到就用只有保险库才有的钥匙封好。Claude 写，Antigravity（Gemini Neon）作为非作者按 SEC-9 在 #1794 审过，七条意见都改了；复查确认都改好，又提了一条小的，也照它说的改了。
 
+Version 0.50 adds exchange rates and lines written down by hand (1.34): one public route, and one more thing kept in the
+browser, neither with anything of a person's records in it. No sign-in, session, encryption or sync code changes.
+版本 0.50 加入汇率和手记的账（1.34）：多一条公开的路，浏览器里多存一样东西，都不带任何人的账。登录、会话、加密、同步的代码没有动。
+
+Version 0.51 adds bills read off pictures (1.35): a worker that runs WebAssembly under a policy of its own and can fetch
+nothing but the app's files. The page's policy is as it was, and no sign-in, session, encryption or sync code changes.
+版本 0.51 加入从截图读账单（1.35）：多一个在后台认字的 worker，只有它能运行 WebAssembly，除了应用自己的文件什么都取不了。页面的安全策略没有变，登录、会话、加密、同步的代码没有动。
+
+Version 0.52 adds Excel workbooks and zips, opened with their password where they have one (1.36), in the readers' worker
+as it is: no policy, no request and nothing kept that was not before.
+版本 0.52 加入 Excel 表格和压缩包（1.36），要密码的用密码打开，都在原来读文件的 worker 里：安全策略、请求、留下的东西都没有变。
+
+Version 0.53 adds the flowers (1.37): the person's months and year drawn on a canvas with WebGL, and a picture of a
+month's or the year's they can keep or send. No policy, no request and nothing kept that was not before.
+版本 0.53 加入花（1.37）：每个月和一整年用 WebGL 画在画布上，一个月或者一年的那朵花可以存成图或者发出去。安全策略、请求、留下的东西都没有变。
+
 ## 1. The vault
 
 ### 1.1 What is used
 
 Everything is the browser's own WebCrypto (`crypto.subtle`, `crypto.getRandomValues`). There is no
-cryptographic library and no home-made algorithm. The content security policy therefore needs no
-`'wasm-unsafe-eval'`.
+cryptographic library and no home-made algorithm. The page's content security policy therefore needs no
+`'wasm-unsafe-eval'` (the worker that reads pictures has it, in a policy of its own: 1.35).
 
 | Purpose | Algorithm | Parameters |
 |---|---|---|
@@ -1348,7 +1364,8 @@ main site's tools.
 screen builds markup from a string, and nothing a person or a server supplies is ever markup.
 
 **What the page keeps in the browser (VAULT-3, T-24).** In `localStorage`, the language
-(`moneylens.lang`) and nothing else. In IndexedDB, the cache of sealed chunks (1.6). The
+(`moneylens.lang`); how the offer to install the app stands (`moneylens.install`); and, for a vault with accounts in
+more than one currency, public exchange rates (`moneylens.rates`, 1.34); nothing else. In IndexedDB, the cache of sealed chunks (1.6). The
 session is a cookie the page's script cannot read (1.7). Not kept anywhere, on disk or after
 locking in memory: the passphrase, the recovery code, a wrapper, the key. A wrapper is asked of
 the server, used once and dropped (1.9).
@@ -3068,3 +3085,148 @@ turning off and erasing the vault each leave the secret letting nothing in. The 
 the platform by the tests (wrangler's local email trigger reaches the first Worker of the test run, the accounts
 stand-in); its reading of a message is tested on Node, and it hands files to the same `inboxDrop` as `/inbox`. A first
 real message, once Email Routing is on, is the check of that glue.
+
+### 1.34 Exchange rates, and lines written down by hand (IN-1, IN-4 and ACC-6 as amended)
+
+Steve asked on 24 December 2026 for bills in other currencies to be converted, and for lines he can add himself, for
+what is paid in cash. Written by Claude. It touches no sign-in, session, encryption, sync or authorization code, so SEC-9
+asks for no second reviewer; it adds one public route, and one thing the page keeps in the browser.
+
+**What stays as it was.** A line, a balance and a budget are kept in the vault in their own currency. Nothing converted
+is ever stored: `src/app/onemoney.ts` hands the sums a view of the book in which each amount is told in one currency, at
+the rate of its own day, on the device. Turning that off, or having no rates, leaves each currency added up by itself.
+
+**The route.** `GET /rates/<year>` (`src/server/rates.ts`) answers with a year of the Bank of Canada's daily average
+rates, ten currencies against the Canadian dollar. It is the one answer besides the app's own files that takes no
+session and no `Origin`: the figures are public and the same for everybody. The app asks for it with
+`credentials: "omit"`, so no cookie goes with it. The answer names no other origin that may read it. With the gate shut
+it is a 404 like everything else.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| Learning something of a person's records | The request says a year | It names no currency and no amount, carries no cookie, and is the same for everyone; a network log shows that an address asked for the rates of a year, so that somebody there has an account that is not in their main currency |
+| The Bank learning who asks | It is asked for rates | It is asked by Cloudflare's servers, never by the page, for every currency at once (T-8, OBS-2: the page talks to nobody but this origin) |
+| Using the route to flood the Bank, or the Worker | Asking again and again | An answer is kept at Cloudflare's edge (three hours for this year, a month for one gone by); a request that finds none kept is counted by the same limiter as the API; only years from 2017 to this one exist |
+| A false or broken answer from the Bank | Someone in between, or a mistake there | HTTPS, eight seconds and 400 KB at most; read into numbers (`read`), and read again on the device (`yearOf`: the year, days in order, every figure a positive number or none); nothing of it is ever markup. A wrong rate makes a wrong sum, never a wrong line: the amount as it was stands beside |
+
+**What the page keeps.** `moneylens.rates` in `localStorage`: those public figures, and when they were asked for. To
+someone with the device it says that this browser has shown a book in more than one currency, and since which year. It
+stays through locking and signing out, like the language, until the browser's data is cleared.
+
+**Lines written down by hand.** They were there before (Transactions); now from the home and the import page too, and
+cash has an account of its own (`wallet: "cash"` on an account record, which a version that knows of none reads as a
+chequing account). No new data leaves the device: the record is sealed and synced like any other.
+
+**Tests.** `tests/rates.test.ts` (the Bank's answer, a year refused, a day looked up, amounts told to the cent),
+`tests/onemoney.test.ts`, `tests/entry.test.ts`; `tests/platform/server.test.ts` (the route, and with the gate shut);
+`scripts/check-app.ts`: no rate is asked for with one currency, and for two only a year, with no cookie, and what is kept.
+
+### 1.35 Bills read off pictures (IN-5 as amended)
+
+Steve asked on 24 December 2026 to be able to bring in screenshots of his Alipay and WeChat Pay bills. Written by Claude.
+It touches no sign-in, session, encryption, sync or authorization code, so SEC-9 asks for no second reviewer; it adds
+one policy, for one script.
+
+**Where a picture goes.** Nowhere. The page opens it (`createImageBitmap`), hands its dots to a worker
+(`assets/ocr-<hash>.js`, `web/app/ocr.ts`), and gets back pieces of text and where they stand. The chosen files stay in
+the page's memory while their lines are looked at, to show the part of a picture a line was read from, and go with the
+screen. The lines that are saved are records like any other: sealed, with long numbers cut to their last four digits
+as the lines are made (`maskNumbers`, `src/core/shots.ts`), and with no picture and no file name.
+
+**What reads it.** Two small neural networks (PaddleOCR's PP-OCRv4 mobile, Apache-2.0) and ONNX Runtime 1.18.0 (MIT) in
+WebAssembly on one thread, all four files served from this origin and fetched the first time a picture is chosen. They
+turn dots into characters and do nothing else: no language model, no service of anybody's, no learning from what is read.
+The networks are files in the repository (`models/`; `scripts/ocr/halve.py` says how they were made); the runtime is an
+npm package pinned by the lock file, as everything shipped is.
+
+**The policy.** The page's is unchanged: no WebAssembly, no `eval`, workers from this origin only. A worker goes by the
+policy of its own script's answer, so `src/server/worker.ts` gives that one path (`/assets/ocr-<hash>.js`)
+`default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src https://money.changle.ca/assets/`: it can run
+WebAssembly, fetch the app's public files, and nothing more. It cannot reach `/api`, another origin, or load a script.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| A picture, or what is on it, leaves the device | A fault or a planted change in the runtime, a network, or our own code | The worker can ask only for paths under `/assets/` here, with no way to send a body anywhere that keeps one; the page's own policy is as before. The browser check chooses pictures and finds no request but for the app's files (`scripts/check-app.ts`) |
+| A picture made to harm what opens it | A malformed PNG or JPEG | It is decoded by the browser, as any picture on any page is; our code sees only its dots. The worker has no storage and no session, and is ended after the last picture, after 45 seconds of silence, or with the screen |
+| Text on a picture that acts | Words made to look like markup or instructions | Read as text, shown as text only (IMP-5); no model takes instructions from it |
+| Wrong figures believed | A digit misread, a row missed | The preview (IMP-6): the month's total the app itself prints is checked against the lines, rows cut by an edge are named and left out, a line read with doubt is shown beside its picture, every line can be. A doubtful digit is looked at three times and goes by two. On invented pictures (1,900 rows in ten kinds: other phones' letters, large text, the dark, English, squeezed by a chat, long ones) every amount and day was right. Real ones will be harder: the check and the person are what it rests on |
+| Pictures of other people's bills | A person chooses them | As for any statement (ALLOW-4): the terms ask that the accounts are one's own |
+| Seeing that someone reads pictures | The first time, eleven megabytes are fetched | A network log shows that an address fetched the files that read pictures; they are the same for everyone and nothing says what was read |
+
+**What the browser keeps.** The four files in its HTTP cache, as it keeps the app's others. Nothing in `localStorage`,
+nothing new in IndexedDB.
+
+**Tests.** `tests/shots.test.ts` (from pieces of text to payments: both apps, English, refunds, moves, cut rows,
+overlapping pictures, the month's total, a line put right), `tests/ocr.test.ts` (the reader around stand-ins for the
+networks, and the worker's loader), `tests/ledger.test.ts` (a bill, then the next picture of it), `tests/third-import.test.ts`
+(the policy, and what the code may touch), `scripts/check-app.ts` (two invented pictures through the real networks).
+
+### 1.36 Excel workbooks and zips (IN-1 and IN-5 as amended, 24 December 2026)
+
+A workbook is a zip of XML files, and Alipay and WeChat Pay email a person their own bill in a zip with a password.
+Written by Claude. It touches no sign-in, session, vault encryption, sync or authorization code, so SEC-9 asks for no
+second reviewer.
+
+**Where it runs.** In the readers' worker (`web/app/reader.ts`), whose policy is `default-src 'none'`, with the clock
+every reading has (30 seconds). `src/core/zip.ts` lists a zip and unpacks from it, `src/core/xlsx.ts` turns the first
+sheet into the CSV text any other file is, `src/core/walletfile.ts` reads the two apps' tables. No library was added.
+
+**The password.** Typed into a plain field of the import screen, handed to the worker with the file, used once, and let
+go with the message that carried it. It is in no record, no storage and no request. A browser is told not to keep it
+(`autocomplete="off"`), and it opens nothing of MoneyLens's: it is the one the app made for that one file.
+
+**Cryptography that is not the vault's.** `src/core/zippass.ts` has the old zip cipher, SHA-1, PBKDF2 and AES written
+out, because the browser's own cannot open these files (no ZipCrypto; AES counted from the other end) and answers later,
+where the readers answer at once. It only ever opens a file the person already has. The vault's own is
+`src/vault/crypto.ts`, on WebCrypto and nothing else, and shares no line with it. The tests hold each of the four against
+Node's (OpenSSL's) on random input.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| A zip that unpacks to gigabytes | Its size said small, or many files | What is unpacked is exactly as long as the zip says or it is refused; one that says more than 40 MB in all, 10 MB for a statement, or 2,000 files is refused before anything is unpacked; the clock ends the worker |
+| A damaged or hostile workbook | Sizes and places that point outside, broken codes, endless tags | Every number is checked against the bytes there are; rows stop at 60,000 and columns at 100; `tests/xlsx.test.ts` and `tests/zip.test.ts` read hundreds of damaged ones |
+| Formulas, links and macros in a sheet | A cell that calculates or fetches | None is worked out or followed: only the value last saved is read, as text (IMP-5) |
+| A wrong password that seems right | The old cipher lets one in 256 past its first byte | The file's own checksum is looked at after, and AES's ten bytes: another password is told it is wrong |
+| Someone else's bill | A file that was forwarded | As for any statement (ALLOW-4) |
+
+**What is kept.** The lines, like any other file's: the day, the amount, whom it was to, what for and the app's own kind.
+Not the person's name, the app's account, the order numbers or how a payment was made, all of which the files have.
+
+**Tests.** `tests/zip.test.ts`, `tests/xlsx.test.ts`, `tests/walletfile.test.ts`, `tests/batch.test.ts`,
+`tests/third-import.test.ts` (what the code may touch), `scripts/check-app.ts` (an invented bill in a locked zip, a wrong
+password first, then what the pictures of the same month did not have; nothing is asked for but the app's own files).
+
+### 1.37 The flowers, and the picture of one (26 December 2026)
+
+A month's spending is drawn as a flower on the home and over its review, the year as a story, and a savings goal as a
+plant as far grown as it has come; a month's and the year's can be kept as a picture (`web/app/ui/flower3d.ts` draws,
+`bloomstage.ts`, `yearstage.ts` and `goalstage.ts` move, `Bloom.tsx`, `Year.tsx` and `Goals.tsx` say, `Keep.tsx` and `poster.ts` make the picture, `src/app/bloom.ts` and `yearstory.ts` count). Written by Claude. It touches no sign-in, session, vault encryption, sync
+or authorization code, so SEC-9 asks for no second reviewer.
+
+**Where it runs.** In the page, with the browser's own WebGL 2 and no library. Its programs for the graphics chip are
+fixed text in the app's own files: nothing of a person's, and nothing typed or imported, is ever put into one. What the
+chip is given is numbers: how many petals, in which of the stylesheet's colours, and where. The page's policy is as it
+was: no picture, script or address was added to it, and nothing is fetched. Where there is no WebGL 2 the months are
+the bars they were.
+
+**What the chip could tell.** A page can tell machines apart by how they draw. This one reads its own canvas in two
+places: to paint that picture, and (`preview` in `motion.ts`) to keep the home on the screen while a finger drags
+it back. Neither is sent or kept.
+
+**The picture.** Drawn on the device, on a canvas: the month or the year, the flower, what it says and the app's name. No merchant is ever on it, and no amount unless the person ticks the box in front of the picture itself.
+It leaves the page only when they press Save (a file, as the exports are) or Share (their device's own sheet, which
+decides where it goes; MoneyLens is not told). How large each kind of spending was can be read off the petals by whoever
+sees the picture, which is what the person sends it for. It is not a copy of the records, so it is not written down as an
+export (SEC-17).
+
+| Threat | How | What stands against it |
+|---|---|---|
+| Amounts shown to others by mistake | A picture sent in a hurry | None on it from the start, every time; the box is not remembered |
+| A name shown to others | The place gone to most is in the story | In the story only, never on the picture; the story leaves out lines nothing has filed, which may be a person's name |
+| A canvas that stops the page | A chip that cannot keep up, or gives its memory back | It draws fewer points, then only what the finger asks for; a lost picture is made again, and a failed one is the bars |
+
+**What is kept.** In memory, how many petals each month last had, so that new ones are seen to grow; it goes with the
+page. Nothing is stored.
+
+**Tests.** `tests/bloom.test.ts` and `tests/yearstory.test.ts` (the counting), `scripts/check-app.ts` (a tap on a petal,
+the story to its end, the year's picture with and without amounts, a month's).

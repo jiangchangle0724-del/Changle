@@ -6,11 +6,12 @@
  */
 import type { Lang } from "../i18n";
 import type { Sent } from "./changes";
-import { alongside, balances, claimed, expensesOf, sinceSquare, type Expense, type Ledger, type Settlement, type Member, type Transfer } from "./core";
+import { alongside, balances, claimed, offsetEnds, expensesOf, lateOn, paidBy as paidOf, portionsOf, sinceSquare, type Expense, type Ledger, type Settlement, type Step, type Member, type Transfer } from "./core";
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
 import { currencyName, dayBefore, dayName, localDay, money, signedMoney, typed } from "./format";
+import { lateTerms } from "./interest";
 import { fillFrom, type Draft, type SaidPart } from "./draft";
 import type { Said } from "./sentence";
 import type { Rates } from "../tools/money";
@@ -38,8 +39,63 @@ export function seated(l: Ledger, me: string | undefined): Member[] {
 export const CATEGORY_WORD: Record<Category, Word> = { food: "catFood", groceries: "catGroceries", transport: "catTransport", lodging: "catLodging", fun: "catFun", shopping: "catShopping", other: "catOther" };
 
 /** What an expense is called: its note; with none, the business its receipt named; with neither, the kind it was given. Null when nothing was said of it. */
-export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category">, lang: Lang): string | null =>
-  e.note || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
+export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category" | "carried" | "offset" | "covers">, lang: Lang): string | null =>
+  (e.carried ? say(lang, "carriedTitle", { name: e.carried.name }) : "") || e.note || (e.offset ? say(lang, e.covers ? "coverTitle" : "offsetTitle") : "") || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
+
+/** Where a transfer went, for one that wasn't paid but taken to another ledger (carry.ts), by its id. */
+export const movedOf = (l: Ledger, id: string | undefined): Transfer["moved"] => {
+  const e = id === undefined ? undefined : l.entries.find((x) => x.id === id);
+  return e?.kind === "transfer" ? e.moved : undefined;
+};
+
+/** Which ledger's a payment was for, when it paid a part of what was brought from another by itself (Transfer.part). */
+export const partOf = (l: Ledger, id: string | undefined): string | undefined => {
+  const t = id === undefined ? undefined : l.entries.find((x) => x.id === id);
+  const whole = t?.kind === "transfer" && t.part !== undefined ? l.entries.find((x) => x.id === t.part) : undefined;
+  return whole?.kind === "expense" ? whole.carried?.name : undefined;
+};
+
+/** What was brought from another ledger, as its row says it: who is owed, and who owes, or how many do. */
+export function carriedLine(e: Expense, l: Ledger, me: string | undefined, lang: Lang): string {
+  const owes = Object.entries(portionsOf(e, l)).filter(([, n]) => n > 0).map(([id]) => id);
+  const who = Object.keys(paidOf(e)).map((id) => (id === me ? say(lang, "youInList") : nameOf(l, id))).join(say(lang, "nameAnd"));
+  return owes.length === 1 ? say(lang, "carriedLineOne", { from: nameFor(l, owes[0], me, lang), who }) : say(lang, "carriedLine", { who, n: owes.length });
+}
+
+/** An amount changed between two people (offset.ts), as its row says it: who makes it up, and to whom; or who pays for whom (cover.ts). */
+export function offsetLine(e: Pick<Expense, "payer" | "split" | "covers">, l: Ledger, me: string | undefined, lang: Lang): string {
+  const { from, to } = offsetEnds(e);
+  const who = (id: string) => (id === me ? say(lang, "youInList") : nameOf(l, id));
+  return say(lang, e.covers ? "coverLine" : "offsetLine", { from: who(from), to: who(to) });
+}
+
+/**
+ * What was changed on a transfer (offset.ts, cover.ts), in a few words: 减了 $20.00, 含小王的 $30.00. "" for nothing. Where all
+ * there is of it is there for a change of its amount, or it went the other way before, less or more would say nothing:
+ * then only that it was changed.
+ */
+export function changedText(l: Ledger, s: Pick<Step, "from" | "to" | "amount" | "changed">, me: string | undefined, lang: Lang): string {
+  const told = (s.changed ?? []).map((t) => ({ by: t.by, e: l.entries.find((e): e is Expense => e.id === t.id && e.kind === "expense") }));
+  const plain = told.filter((t) => !t.e?.covers);
+  const by = plain.reduce((sum, t) => sum + t.by, 0);
+  const before = s.amount - told.reduce((sum, t) => sum + t.by, 0);
+  return [
+    ...(by ? [before > 0 ? lessOrMore(by, l.currency, lang) : say(lang, "adjusted")] : []),
+    ...told.flatMap((t) => (t.e?.covers && t.by ? [coverSaid(l, t.e, s, t.by, me, lang)] : [])),
+  ].join(" · ");
+}
+
+/** What somebody paying for somebody else did to one transfer: whose is in it, whose was taken off it, or who paid some of it. */
+export function coverSaid(l: Ledger, e: Pick<Expense, "payer" | "split">, s: Pick<Step, "from" | "to">, by: number, me: string | undefined, lang: Lang): string {
+  const { from, to } = offsetEnds(e);
+  const amount = money(Math.abs(by), l.currency, lang);
+  const who = (id: string) => (id === me ? say(lang, "youInList") : nameOf(l, id));
+  if (s.from === from && by > 0) return say(lang, "coverIn", { who: who(to), amount });
+  if (s.to === from && by < 0) return say(lang, "coverLess", { who: who(to), amount });
+  if (s.from === to && by < 0) return say(lang, "coverOff", { who: who(from), amount });
+  return lessOrMore(by, l.currency, lang);
+}
+export const lessOrMore = (by: number, currency: string, lang: Lang) => say(lang, by < 0 ? "adjustedLess" : "adjustedMore", { amount: money(Math.abs(by), currency, lang) });
 
 /** What each little world is called (worlds.ts). */
 export const WORLD_WORD: Record<World, Word> = { table: "worldTable", dinner: "worldDinner", snow: "worldSnow", home: "worldHome", road: "worldRoad", sea: "worldSea", city: "worldCity", party: "worldParty", camp: "worldCamp", fly: "worldFly", christmas: "worldChristmas", newyear: "worldNewyear", games: "worldGames", shop: "worldShop", sport: "worldSport", music: "worldMusic" };
@@ -72,17 +128,20 @@ export function byDay<E extends Pick<Expense, "date" | "at">>(expenses: readonly
  * (how many expenses, or whose it is). Nothing while nothing has been spent; the tips and the tax
  * only when some expense has them. `me` is 你 on a page, and nobody on a picture the group reads.
  * When everyone in the ledger came to the most (a trip shared evenly throughout), naming them all
- * says nothing: it says 一样多, and what each came to.
+ * says nothing: it says 一样多, and what each came to; and of more than three, how many they are.
  */
 export function summaryLines(l: Ledger, me: string | undefined, lang: Lang): { term: string; value: string; more: string }[] {
   const s = summaryOf(l);
   if (!s.count) return [];
   const sum = (n: number) => money(n, l.currency, lang);
   const counted = (n: number, one: Word, many: Word) => (n === 1 ? say(lang, one) : say(lang, many, { n }));
+  const each = (m: Most) => say(lang, m.about ? "summaryEachAbout" : "summaryEach", { amount: sum(m.amount) });
   const most = (term: Word, m: Most) =>
     m.who.length > 1 && m.who.length === l.members.length
-      ? { term: say(lang, term), value: say(lang, "summaryAllSame"), more: say(lang, "summaryEach", { amount: sum(m.amount) }) }
-      : { term: say(lang, term), value: m.who.map((id) => nameFor(l, id, me, lang) || say(lang, "someone")).join(say(lang, "nameAnd")), more: sum(m.amount) };
+      ? { term: say(lang, term), value: say(lang, "summaryAllSame"), more: each(m) }
+      : m.who.length > 3
+        ? { term: say(lang, term), value: say(lang, "summarySomeSame", { n: m.who.length }), more: each(m) }
+        : { term: say(lang, term), value: m.who.map((id) => nameFor(l, id, me, lang) || say(lang, "someone")).join(say(lang, "nameAnd")), more: sum(m.amount) };
   return [
     { term: say(lang, "summarySpent"), value: signedMoney(s.spent, l.currency, lang), more: counted(s.count, "summaryCountOne", "summaryCount") },
     ...(s.refunded ? [{ term: say(lang, "summaryRefunds"), value: sum(s.refunds), more: counted(s.refunded, "summaryRefundCountOne", "summaryRefundCount") }] : []),
@@ -98,10 +157,10 @@ export function summaryLines(l: Ledger, me: string | undefined, lang: Lang): { t
  * or received only when there is some). Someone with nothing at all has 还没有账.
  */
 export function personLine(p: Person, currency: string, lang: Lang): string {
-  if (!p.paid && !p.share && !p.sent && !p.received) return say(lang, "personNothing");
+  if (!p.paid && !p.share && !p.sent && !p.received && !p.carried && !p.offset && !p.covers) return say(lang, "personNothing");
   // (paid and shared count refunds the other way round, so either can be below nothing)
   const part = (w: Word, n: number) => `${say(lang, w)} ${signedMoney(n, currency, lang)}`;
-  return [part("personPaid", p.paid), part("personShare", p.share), ...(p.sent ? [part("personSent", p.sent)] : []), ...(p.received ? [part("personReceived", p.received)] : [])].join(" · ");
+  return [part("personPaid", p.paid), part("personShare", p.share), ...(p.sent ? [part("personSent", p.sent)] : []), ...(p.received ? [part("personReceived", p.received)] : []), ...(p.carried ? [part(p.carried > 0 ? "personBroughtGets" : "personBroughtOwes", Math.abs(p.carried))] : []), ...(p.offset ? [part(p.offset > 0 ? "personOffsetGets" : "personOffsetOwes", Math.abs(p.offset))] : []), ...(p.covers ? [part(p.covers > 0 ? "personCoverGets" : "personCoverOwes", Math.abs(p.covers))] : [])].join(" · ");
 }
 
 /** Where one member stands, in a word and a sum: 该收 $12.50, 该给 $12.50, or 两清 with none. */
@@ -199,19 +258,40 @@ export function aroundLine(l: Ledger, t: Transfer, me: string | undefined, lang:
  * how each person still to be paid takes money, when they have said (收款方式). Real names
  * throughout, never 你: whoever reads it in the chat isn't the one who copied it.
  */
-export function planText(l: Ledger, plan: Settlement, lang: Lang): string {
+export function planText(l: Ledger, plan: Settlement, lang: Lang, now = Date.now()): string {
   const lines = [say(lang, "planTitle", { name: l.name })];
-  const line = (s: { from: string; to: string; amount: number }, paid: boolean) => lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount, l.currency, lang) }) + (paid ? say(lang, "planPaid") : ""));
-  for (const s of plan.steps) line(s, !!s.paid);
-  for (const t of alongside(l, plan)) line(t, true);
+  for (const s of plan.steps) lines.push(stepText(l, s, lang, now));
+  for (const t of alongside(l, plan)) lines.push(stepText(l, { ...t, paid: t.id }, lang, now));
   if (plan.clear) lines.push(say(lang, "planSquare"));
-  // (how the people still to be paid take money, a line each, when they have said: so the group has it where the transfers are)
-  const owed = [...new Set(plan.steps.filter((s) => !s.paid).map((s) => s.to))];
-  for (const id of owed) {
+  // (过几天没转加利息: by when there is none, or how late it is)
+  else if (l.late) lines.push(lateTerms(l, now, lang));
+  return [...lines, ...payText(l, plan.steps, lang)].join("\n");
+}
+
+/** One transfer on a line of its own, with the interest in it and what was changed on it, and marked when it has been paid. */
+function stepText(l: Ledger, s: Step, lang: Lang, now: number): string {
+  const late = lateOn(l, s, now);
+  const changed = s.paid ? "" : changedText(l, s, undefined, lang);
+  return say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount + late, l.currency, lang) }) + (late ? say(lang, "planLate", { amount: money(late, l.currency, lang) }) : "") + (changed ? say(lang, "planChanged", { what: changed }) : "") + (s.paid ? say(lang, movedOf(l, s.paid) ? "planMoved" : "planPaid") : "");
+}
+
+/** How the people still to be paid take money, a line each, when they have said: so the group has it where the transfers are. */
+const payText = (l: Ledger, steps: Step[], lang: Lang): string[] =>
+  [...new Set(steps.filter((s) => !s.paid).map((s) => s.to))].flatMap((id) => {
     const pay = l.members.find((m) => m.id === id)?.pay;
-    if (pay) lines.push(say(lang, "planPay", { who: nameOf(l, id), pay }));
-  }
-  return lines.join("\n");
+    return pay ? [say(lang, "planPay", { who: nameOf(l, id), pay })] : [];
+  });
+
+/** 在群里说一声 (RemindAll.tsx): the transfers still to be made, for the group chat, said kindly; and where to look at the ledger. Real names, as in planText. */
+export function askText(l: Ledger, steps: Step[], lang: Lang, now: number, link: string | null): string {
+  return [
+    steps.length === 1 ? say(lang, "groupAskOne", { ledger: l.name }) : say(lang, "groupAsk", { ledger: l.name, n: steps.length }),
+    ...steps.map((s) => stepText(l, s, lang, now)),
+    ...(l.late ? [lateTerms(l, now, lang)] : []),
+    ...payText(l, steps, lang),
+    say(lang, "groupAskEnd"),
+    ...(link ? [say(lang, "remindTextLink", { link })] : []),
+  ].join("\n");
 }
 
 const TROUBLE: Record<Trouble, Word> = { limit: "troubleLimit", gone: "troubleGone", key: "troubleKey", taken: "troubleTaken", stuck: "troubleStuck" };

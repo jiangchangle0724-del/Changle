@@ -47,9 +47,10 @@ export interface Api {
   /**
    * This action changed nothing the table needs to hear now: send nothing, store nothing (a tap the
    * game turned away, or one it keeps to add a moment later). Anything it did keep goes out with
-   * the next change.
+   * the next change. `keep`: store that now, all the same (a room nobody touches for ten seconds is
+   * put to sleep, and wakes up with what was stored).
    */
-  quiet(): void;
+  quiet(keep?: boolean): void;
 }
 
 export interface GameDef<S> {
@@ -57,6 +58,8 @@ export interface GameDef<S> {
   min: number;
   /** a big screen opening a table for this game starts it straight away (the DJ booth) */
   auto?: boolean;
+  /** it's played on a page of its own: nobody's line to this table is open meanwhile, and they are all still in the game */
+  out?: boolean;
   /** moves someone just watching may still make (木头人蹦迪: a phone on the table judging through its camera) */
   watcherActs?: readonly string[];
   init(api: Api): S;

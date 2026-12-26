@@ -154,6 +154,37 @@ export function nearFall(lean: number, target: number) {
   return fallLine(target) === null ? 0 : clamp01((lean - target - FALL_WARN_DEG) / (FALL_DEG - FALL_WARN_DEG));
 }
 
+// ---- walking under it
+
+/**
+ * Walking under (走过去): they lean to the bar's angle, and then walk. A body bobs as it walks, a few
+ * degrees every step, and nobody walks lower than they can lean, so from there on this much higher will
+ * do. Once they have taken a step they are under the bar, and coming up further than that is up in it...
+ */
+export const WALK_GIVE = 8;
+/** ...and up in the bar is up in it for this long (ms). */
+export const WALK_HIT_MS = 350;
+/** The coach calls them back down from this far over the bar's angle. */
+export const WALK_WARN = 3;
+/** The swing down to the bar isn't a step: they count from this long (ms) after getting there. */
+export const WALK_SETTLE_MS = 250;
+/**
+ * Some people walk so softly that the phone hardly feels it. The longer they have been down there without
+ * a step (ms), the less of one will do: from what steps.ts asks for down to nearly half of it.
+ */
+const SOFT_FROM_MS = 2500;
+const SOFT_TILL_MS = 6000;
+export const riseFor = (rise: number, waited: number) => rise * (1 - 0.45 * clamp01((waited - SOFT_FROM_MS) / (SOFT_TILL_MS - SOFT_FROM_MS)));
+
+/** Low enough to walk? Reached at the bar's angle, as any bar is; once there, left only WALK_GIVE above it. */
+export const underBar = (was: boolean, lean: number, target: number) => (was ? lean >= target - WALK_GIVE : atBar(false, lean, target));
+
+/** How long (ms) somebody walking under has been up in the bar, `dt` ms on: it counts up in it and back down twice as fast below. WALK_HIT_MS knocks it down. */
+export const hitAfter = (ms: number, lean: number, target: number, dt: number) => Math.max(0, lean < target - WALK_GIVE ? ms + dt : ms - 2 * dt);
+
+/** How near hitting it: 0 down to WALK_WARN over the bar's angle, 1 in the bar. */
+export const nearHit = (lean: number, target: number) => clamp01((target - lean - WALK_WARN) / (WALK_GIVE - WALK_WARN));
+
 // ---- the phone going onto the chest
 
 /**

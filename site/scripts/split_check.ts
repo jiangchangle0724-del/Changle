@@ -82,7 +82,8 @@
  *   npx tsx scripts/split_check.ts ticket   邀请图 (ticket.ts): the invitation as a picture, its code read back as the
  *                                           invitation itself; after 换邀请链接 a new one; shared, held in WeChat
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
- *                                           from 结清, and a new expense still comes into sight
+ *                                           from 结清, and a new expense still comes into sight; on an iPhone that thinks
+ *                                           its keyboard is still up, the buttons at the foot stay there
  *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
  *                                           重新来; nothing kept when nothing changed; saved, it's gone
  *   npx tsx scripts/split_check.ts tick     标成已转 from a transfer's row: a ring each, a finger ticks one (nothing opens),
@@ -95,6 +96,46 @@
  *                                           aside), from 结清's picture and from its list, each with a way back; whoever
  *                                           has paid stays where they were in the picture, one paid past whoever collects
  *                                           goes round them; everyone square, the picture is under the seal
+ *   npx tsx scripts/split_check.ts crowd    结清's picture of a table of fourteen: everybody in it and every transfer, nothing on
+ *                                           anything else, by a view link too, through one person too, one pushed across;
+ *                                           and 发结清图 of it on one screen
+ *   npx tsx scripts/split_check.ts adjust   改金额 on a transfer: less, more, or so much, said as it is typed; saved, only
+ *                                           that one changes, with 撤销; a line of its own under 账目, nothing spent; taken
+ *                                           off again; between two others, who makes it up; by a 查看链接, to read
+ *   npx tsx scripts/split_check.ts cover    替别人付 (Cover.tsx) on a transfer: whose too, said as they are ticked; saved, one
+ *                                           transfer of the two and nobody else's changed, with 撤销; taken off again; the
+ *                                           other way round, who pays it, or lets it go; from somebody's statement; on a
+ *                                           friend's phone; the next ledger remembers the two; in English at 320
+ *   npx tsx scripts/split_check.ts hub      都转给一个人: one tap, and it goes to who fronted the most (or has been collecting);
+ *                                           换人 has only those who should collect; one paid already changes nothing
+ *   npx tsx scripts/split_check.ts carry    what is unpaid in one ledger brought to the next (Carry.tsx): asked about over the
+ *                                           list, the old ledger's latest asked for first, one entry in the new one and ticks in
+ *                                           the old, on every phone; sent back from either end, with no signal, from ⋯, from a
+ *                                           phone without the old one, by deleting the new one; into another currency
+ *   npx tsx scripts/split_check.ts late     过几天没转加利息 (Late.tsx), on a ledger ten days old: off, chosen, on; a friend's phone
+ *                                           a week late, paid with its interest; the other let off; the record, a reminder,
+ *                                           the picture, a view link; in English on the narrowest phone
+ *   npx tsx scripts/split_check.ts thanks   大家的邮箱 (Mails.tsx): everyone's typed once and kept in the account, known in the
+ *                                           next ledger; money marked as received thanks whoever paid by mail two minutes
+ *                                           later, not when it is taken back; by hand from the payment; switched off; no
+ *                                           signal; two people of one name; signed out; in English on the narrowest phone
+ *   npx tsx scripts/split_check.ts everyone 提醒还没转的人 (RemindAll.tsx): everyone who hasn't paid mailed their own part in one
+ *                                           go, one left out, an email that isn't one, reminded today already, the site's
+ *                                           mails used up, no signal; the same for the group chat; money for somebody else,
+ *                                           for whoever started the ledger only; signed out; in English on the narrowest phone
+ *   npx tsx scripts/split_check.ts ownmail  朋友自己留的邮箱 (OwnMail.tsx): a friend who comes in by the link asked for theirs
+ *                                           once, over the ledger; left, on the phone of whoever started it, mailed at;
+ *                                           先不用; changed and taken back; whose aren't asked for; no signal; in English
+ *                                           on the narrowest phone, and over a keyboard
+ *   npx tsx scripts/split_check.ts auto     过几天没转，自动提醒一次 (AutoRemind.tsx): off until switched on; the day it comes to and
+ *                                           to whom; the account told the day before, by a mail that opens 结清; whoever is
+ *                                           ticked by then left alone, the rest mailed once; an old bill, one left out, one
+ *                                           reminded by hand, an address that is no good; changed, off, no signal; whose it
+ *                                           isn't; in English on the narrowest phone, and on a phone in China
+ *   npx tsx scripts/split_check.ts manual   怎么用 (Manual.tsx), in both languages, at 390 and 320: the way there from the first
+ *                                           page, a new ledger and its ⋯; every topic opened, with its steps and its
+ *                                           pictures; one by its address; the chips; its link sent on; back in one step
+ *                                           however much was opened; no signal
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -127,14 +168,17 @@ import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { localDay } from "../src/split/format";
+import { autoTime } from "../src/split/autoplan";
+import { bcDay } from "../src/split/core";
+import { dayName, localDay } from "../src/split/format";
+import { dayCounted } from "../src/split/interest";
 import { dayLabel } from "../src/split/lines";
 import { say, W, type Word } from "../src/split/words";
 
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "adjust", "cover", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "import", "manual", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -234,7 +278,17 @@ const ME = "changle.me";
  * "test-account-…" session is that account. Signing in through the site's own sheet signs the
  * phone in as a new account of its own. Anything else asked of it is a finding.
  */
+/** Phones made while this is on are asked for their owner's email as they come into a ledger (朋友自己留的邮箱, `own`). The rest have said 先不用 before: the question would lie over whatever they came to check. */
+let askOwn = false;
 const rooms = async (ctx: BrowserContext) => {
+  if (!askOwn)
+    await ctx.addInitScript(() => {
+      try {
+        if (!localStorage.getItem("changle.split.own.v1")) localStorage.setItem("changle.split.own.v1", '{"no":true}');
+      } catch {
+        /* (a page with no storage of its own) */
+      }
+    });
   await ctx.route(
     (url) => url.origin !== site && url.pathname.startsWith("/api/"),
     (route) => {
@@ -392,8 +446,12 @@ const speak = (ctx: BrowserContext, lang: Lang) =>
   ctx.addInitScript((settings) => {
     if (!localStorage.getItem("lazysusan.settings.v1")) localStorage.setItem("lazysusan.settings.v1", settings);
   }, JSON.stringify({ lang, players: [], sound: false, music: false, customPenalty: "" }));
+/** A line without its spaces and line breaks: where it is broken is the page's business (parts.tsx, Sentences). */
+const solid = (s: string) => s.replace(/\s/g, "");
 const re = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 /** Every sheet is shut (one sheet opening another leaves two open for a moment). */
+/** 结清's transfers, a line each, as they read. */
+const planOf = async (page: Page) => (await page.locator("#split-settle .split-due .split-row").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
 const closed = (page: Page) => page.waitForFunction(`!document.querySelector("dialog[open]")`);
 // 记一笔's note is in the 详情 sheet, which the line under 分摊 opens (Steve, 2026-11-19)
 const detailsLine = (page: Page) => page.locator(".split-details-line");
@@ -429,11 +487,23 @@ async function noteOf(page: Page) {
   await closed(page);
   return note;
 }
-/** A ledger just started comes up with its invitation open: closed, for what comes next. */
-const pastInvite = async (page: Page) => {
+/**
+ * On a ledger just started the phone asks by itself whether to bring over what an earlier one has left (Import.tsx): put
+ * away, for what comes next. (A dot on 导入账单 says there is something; with no signal it doesn't come up.)
+ */
+const notNow = async (page: Page) => {
+  if (!(await page.locator(".split-import-icon > i").count())) return;
+  const sheet = page.locator("dialog[open]", { has: page.locator(".split-carry") });
+  if (!(await sheet.waitFor({ timeout: 10_000 }).then(() => true, () => false))) return;
+  await sheet.locator(".ui-sheet-footer .ui-button-quiet").click();
+  await closed(page);
+};
+/** A ledger just started comes up with its invitation open: closed, for what comes next (`came`: which is the sheet that then comes up by itself). */
+const pastInvite = async (page: Page, came = false) => {
   await page.locator("dialog[open] .split-invite-all").waitFor();
   await page.keyboard.press("Escape");
   await closed(page);
+  if (!came) await notNow(page);
 };
 const key = (page: Page, d: string) => (d === "+" ? page.locator(".split-key.is-plus") : page.locator(".split-key", { hasText: new RegExp(`^${d === "." ? "\\." : d}$`) })).click();
 const type = async (page: Page, digits: string) => {
@@ -692,8 +762,22 @@ async function walk(lang: Lang, width: number, height: number) {
   // settling
   await page.getByRole("tab", { name: t("settle") }).click();
   await shot("09-settle");
+  // 提醒还没转的人, all of them in one go
+  await page.locator("#split-settle .split-all-row").click();
+  await page.getByRole("dialog").getByRole("heading", { name: t("askTitle") }).waitFor();
+  await shot("09a-remind-everyone");
+  await page.keyboard.press("Escape");
+  await closed(page);
+  // 过几天没转，自动提醒一次 (the site's to do: signed in, with the ledger on the server)
+  if (local) {
+    await page.locator("#split-settle .split-auto-row").click();
+    await page.getByRole("dialog").getByRole("heading", { name: t("autoRow") }).waitFor();
+    await shot("09b-remind-itself");
+    await page.keyboard.press("Escape");
+    await closed(page);
+  }
   // (one to send: money for you has a reminder in its place)
-  const toSend = page.locator(".split-rows").first().locator("button.split-row", { hasNotText: t("rowRemind") }).first();
+  const toSend = page.locator(".split-rows").first().locator("button.split-row:not(:has(.split-row-amount.is-owed))").first();
   const sum = ((await toSend.locator(".split-row-amount").innerText()).match(/[\d.,]+/)?.[0] ?? "").replace(/,/g, "");
   await toSend.click();
   await shot("10-step");
@@ -932,6 +1016,18 @@ async function walk(lang: Lang, width: number, height: number) {
   await shot("15b-people-open-new");
   await page.getByRole("button", { name: re(`${t("renamePerson")} 小王`) }).click();
   await shot("15c-people-open-fixed");
+  // 大家的邮箱, from its foot (signed in, with the ledger on the server: nobody else has the line): one that isn't an email, and what a mail says
+  if (local) {
+    await page.getByRole("dialog").locator(".split-mails-row").click();
+    const emails = page.locator("dialog[open] .split-mails-list input");
+    await emails.first().waitFor();
+    await emails.first().fill("xiaowang@");
+    await emails.first().blur();
+    await shot("15d-mails");
+    await page.getByRole("button", { name: t("mailsLook") }).click();
+    await page.locator("#split-mails-look").scrollIntoViewIfNeeded();
+    await shot("15e-mails-letter");
+  }
   await page.keyboard.press("Escape");
   await closed(page);
   await button("more").click();
@@ -1177,7 +1273,9 @@ async function walk(lang: Lang, width: number, height: number) {
     await button("start").waitFor();
 
     // someone else's phone, opening the invitation: asked which one they are, then in
+    askOwn = true;
     const guest = await phone(width, height, lang);
+    askOwn = false;
     await speak(guest, lang);
     const theirs = await guest.newPage();
     watch(theirs, true);
@@ -1204,6 +1302,20 @@ async function walk(lang: Lang, width: number, height: number) {
     await theirs.reload();
     await theirs.locator(".split-who").getByRole("button", { name: re("小王") }).click();
     await theirs.locator(".split-standing").waitFor();
+    // 朋友自己留的邮箱: asked for theirs over the ledger they are in; one that isn't an email; and once they would rather not, its line on 结清
+    if (local) {
+      const asks = theirs.locator("dialog[open]");
+      await asks.locator("input[type=email]").fill("xiaowang@");
+      await asks.getByRole("button", { name: t("ownLeave"), exact: true }).click();
+      await asks.getByText(t("mailWrong")).waitFor();
+      await shot("29f1-own-mail", theirs);
+      await asks.getByRole("button", { name: t("ownNo"), exact: true }).click();
+      await closed(theirs);
+      await theirs.getByRole("tab", { name: t("settle") }).click();
+      await theirs.locator("#split-settle .split-mails-row").scrollIntoViewIfNeeded();
+      await shot("29f2-settle-friend", theirs);
+      await theirs.getByRole("tab", { name: t("expenses") }).click();
+    }
     await shot("29f-joined", theirs);
     // nobody signed in on it, and enough in its ledger: under the list, a line on having it on any phone
     await theirs.getByRole("button", { name: t("back"), exact: true }).click();
@@ -1531,7 +1643,8 @@ const nameMe = async (sheet: Locator, name: string) => {
   if (!(await field.count())) await sheet.locator(".split-party-me button").click();
   await field.fill(name);
 };
-const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"]) => {
+/** `came`: that sheet is what is looked at next. */
+const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"], came = false) => {
   await button(page, "start").click();
   const sheet = page.getByRole("dialog");
   await sheet.locator("input").nth(0).fill(name);
@@ -1541,7 +1654,7 @@ const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"])
     await sheet.getByRole("button", { name: t("add"), exact: true }).click();
   }
   await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
-  await pastInvite(page);
+  await pastInvite(page, came);
   await button(page, "addExpense").waitFor();
 };
 /** 两清's list, on a phone signed in; `signed` false: on one that isn't */
@@ -5008,7 +5121,7 @@ async function sentencing() {
 /**
  * 一句话 at the ledger's foot (SayIt.tsx, 2026-12-22): over the ledger, ready to type into; the row it will be under the
  * words as they come; recorded from there and taken back; several at once, a line each, held against what the list says
- * they come to; 改一改 to 记一笔; no amount, another currency, no rates; shut in one step, however; what Enter does on a
+ * they come to; who owes whom from something else, which is no expense; 改一改 to 记一笔; no amount, another currency, no rates; shut in one step, however; what Enter does on a
  * phone and on a computer; over a small phone's keyboard the row still in sight; and what is recorded lands where it can
  * be seen, wherever the list was.
  */
@@ -5081,6 +5194,27 @@ async function sayingIt() {
   await pa.keyboard.press("Escape");
   await onLedger();
 
+  // who owes whom from something else (2026-12-25): no expense, the line 改金额 makes, and what was spent stays what it was
+  await way.click();
+  await field.fill("之前欠阿甲");
+  ok(!(await rows()).length && flat(await sheet.locator(".split-sentence-parts li").allInnerTexts()).join() === say("zh", "offsetLine", { from: "你", to: "阿甲" }) && (await notes()).join() === t("sayAmount") && !(await edit.count()), `之前欠阿甲: between whom, and how much is still to say (${(await notes()).join()}); it is nothing for 记一笔`);
+  await field.fill("打车 60 我付的 大家平分，之前欠阿甲 5，上次奶茶");
+  const owes = await rows();
+  ok(owes.length === 2 && owes[0].startsWith("打车 你付 · 3 人平分") && owes[1] === `上次奶茶 ${say("zh", "offsetLine", { from: "你", to: "阿甲" })} $5.00 借入 $5.00`, `said with something else, a line of its own: ${owes.join(" | ")}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-owes-zh-390x664.png") });
+  await save.click();
+  await pa.locator("#split-list .split-row", { hasText: "上次奶茶" }).waitFor();
+  await onLedger();
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator("#split-settle .split-row").first().waitFor();
+  const plan = flat(await pa.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts());
+  const spent = flat([await pa.locator(".split-summary").innerText()])[0];
+  ok(plan.some((x) => x.startsWith("阿甲 给 你") && x.includes(`$15.00 ${say("zh", "adjustedLess", { amount: "$5.00" })}`)) && plan.some((x) => x.startsWith("阿乙 给 你") && x.includes("$20.00")) && spent.includes("$60.00"), `结清: 阿甲 pays that much less, 阿乙 what they did, and $60 was spent (${plan.join(" | ")})`);
+  await pa.getByRole("tab", { name: t("expenses") }).evaluate((b: HTMLElement) => b.click());
+  await pa.getByRole("button", { name: t("undo"), exact: true }).click();
+  await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
+
   // several at once: a list as it stands in a chat
   await way.click();
   await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");
@@ -5117,6 +5251,9 @@ async function sayingIt() {
   await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
   ok(await onLedger(), "saved there: its row on the ledger, and nothing left open");
   await way.click();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "say-how-zh-390x664.png") });
+  ok((await notes()).length === 3 && (await notes())[2] === say("zh", "sayOwes", { who: "阿甲" }), `once there is something in it, that old debts can be said too: ${(await notes())[2]}`);
   await field.fill("停车 6");
   await edit.click();
   await pa.locator(".split-keys").waitFor();
@@ -5297,10 +5434,12 @@ async function monthing() {
     ok((await amountShown(pa)) === "$1,800.00" && fields[0] === "阿甲" && fields.some((f) => f.includes(now)), `into 记一笔 as it was, under this month's name: ${await amountShown(pa)}, ${fields.join(" / ")}`);
     await pa.getByRole("button", { name: W.done[lang], exact: true }).click();
     await pa.locator("#split-list .split-row", { hasText: now }).waitFor();
-    const kept = (await keptBy(pa)).held[0].server.entries as { note: string; date?: string; amount: number }[];
-    const waiting = (await keptBy(pa)).held[0].waiting as { change?: { expense?: { note: string; date?: string } } }[];
-    const saved = [...kept, ...waiting.map((w) => w.change?.expense)].filter((e) => e?.note === now);
-    ok(saved.length === 1 && saved[0]!.date === today, `saved on the day it was due (${saved.map((e) => e!.date).join()})`);
+    type Saved = { id: string; note: string; date?: string };
+    const kept = (await keptBy(pa)).held[0].server.entries as Saved[];
+    const waiting = (await keptBy(pa)).held[0].waiting as { change?: { expense?: Saved } }[];
+    // (for a moment one can be in both: the live line brings the ledger with it before what was sent is answered)
+    const saved = [...new Map([...kept, ...waiting.flatMap((w) => w.change?.expense ?? [])].filter((e) => e.note === now).map((e) => [e.id, e])).values()];
+    ok(saved.length === 1 && saved[0].date === today, `saved on the day it was due (${saved.map((e) => e.date).join()})`);
     ok((await asked()).length === 1 && (await asked())[0].startsWith(`${say(lang, "monthlyDue", { name: "网费" })} ${say(lang, "monthlyLast", { day: dayLabel(back, today, lang), amount: "$85.00" })}`), `then the next one: ${(await asked()).join(" | ")}`);
     await line.getByRole("button", { name: W.close[lang], exact: true }).click();
     ok(!(await line.count()), "left for this month: gone, and nothing asks for the hotpot");
@@ -5902,12 +6041,476 @@ async function graphing() {
   await a.close();
 }
 
+// ---------- crowd: 结清关系图 of a big table ----------
+/**
+ * A big table (Steve, 2026-12-25: fourteen of them, and only the six who pay him in the picture). Everybody is in it,
+ * whoever looks: names beside their faces, the amounts under each other, nothing on anything else, whole on a phone's
+ * screen; an amount pushed across is paid and stays; through one person the same; by a 查看链接 the same; in English on
+ * the narrowest phone; axe. And what 发结清图 sends of it is about a screen long, where it was more than two.
+ */
+async function crowding() {
+  if (!local) {
+    console.log("crowd: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(393, 852, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const pa = await open(a, true);
+  const others = ["小美", "阿杰", "老王", "小林", "阿强", "阿芳", "Kevin", "Jason", "Bartholomew", "欧阳娜娜", "小雨", "Leo", "小周"];
+  await start(pa, "跨年大餐", others);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "723");
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await pa.getByRole("dialog").locator("textarea").fill("晚饭 516.60 小美付的 大家平分");
+  await pa.getByRole("dialog").locator("textarea").press("Enter");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  /** who is drawn, the lines, and whatever lies on something else (as it is on the glass) */
+  const seen = (page: Page) =>
+    page.locator("svg.split-graph").evaluate((svg) => {
+      const boxes = [...svg.querySelectorAll(".split-graph-dot, .split-graph-name, .split-graph-label > rect:first-child")].map((e) => ({ e, r: e.getBoundingClientRect() }));
+      const on: string[] = [];
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = i + 1; j < boxes.length; j++) {
+          const [p, q] = [boxes[i].r, boxes[j].r];
+          if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) on.push(`${boxes[i].e.textContent || boxes[i].e.getAttribute("class")} / ${boxes[j].e.textContent || boxes[j].e.getAttribute("class")}`);
+        }
+      const all = svg.getBoundingClientRect();
+      return {
+        names: [...svg.querySelectorAll(".split-graph-name")].map((n) => n.textContent ?? ""),
+        lines: svg.querySelectorAll(".split-graph-edge").length,
+        paid: svg.querySelectorAll(".split-graph-label.is-paid").length,
+        on,
+        inside: boxes.every(({ r }) => r.left >= -0.5 && r.right <= window.innerWidth + 0.5),
+        tall: Math.round(all.height),
+        small: Math.round(Math.min(...[...svg.querySelectorAll("text")].map((x) => (parseFloat(getComputedStyle(x).fontSize) * all.width) / (svg as SVGSVGElement).viewBox.baseVal.width)) * 10) / 10,
+      };
+    });
+  await pa.locator("svg.split-graph").waitFor();
+  await nap(400);
+  const few = await seen(pa);
+  const rows = await pa.locator(".split-due").count();
+  ok(few.names.length === 14 && new Set(few.names).size === 14 && few.lines === rows && rows === 13, `fourteen at the table: all of them in the picture (${few.names.length}), and every one of its ${rows} transfers (${few.lines})`);
+  ok(!few.on.length && few.inside && few.tall < 600, `nothing on anything else${few.on.length ? `: ${few.on.slice(0, 4).join("; ")}` : ""}, inside the page, and whole on a phone's screen (${few.tall}px tall)`);
+  ok((await pa.getByText("图里只画").count()) === 0, "nothing under it says that somebody was left out");
+  await pa.screenshot({ path: join(out, "crowd-zh-393x852.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `nothing found by axe${found.length ? `\n     ${found.slice(0, 4).join("\n     ")}` : ""}`);
+  /** 发结清图: how large what goes to the group comes out, and it kept beside the screens */
+  const sent = async (name: string) => {
+    await button(pa, "sendPicture").click();
+    const picture = pa.getByRole("dialog").locator(".split-picture img");
+    await picture.waitFor({ timeout: 15_000 });
+    const png = (await picture.evaluate((img) => {
+      const { naturalWidth: w, naturalHeight: h } = img as HTMLImageElement;
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      canvas.getContext("2d")?.drawImage(img as HTMLImageElement, 0, 0);
+      return { src: canvas.toDataURL("image/png"), w, h, alt: (img as HTMLImageElement).alt };
+    })) as { src: string; w: number; h: number; alt: string };
+    writeFileSync(join(out, name), Buffer.from(png.src.slice(png.src.indexOf(",") + 1), "base64"));
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    return png;
+  };
+  const group = await sent("crowd-sent-zh.png");
+  ok(group.w === 1080 && group.h < 2.35 * group.w, `what goes to the group has all thirteen on about one screen of a phone (${group.w}x${group.h}; it was more than two)`);
+  // someone who only looks, by the link: the same picture (it was none at all)
+  await button(pa, "viewLink").click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("copyLink")) }).first().click();
+  const link = (await pa.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const b = await phone(360, 740, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(link);
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator("svg.split-graph").waitFor();
+  await nap(400);
+  const looked = await seen(pb);
+  ok(looked.names.length === 14 && looked.lines === 13 && !looked.on.length && looked.inside, `by a 查看链接, on a smaller phone: the same fourteen and thirteen (${looked.names.length}, ${looked.lines})${looked.on.length ? `: ${looked.on.slice(0, 4).join("; ")}` : ""}`);
+  await b.close();
+  // through one person
+  await pa.getByRole("button", { name: t("wayHub"), exact: true }).or(pa.getByRole("radio", { name: t("wayHub"), exact: true })).or(pa.getByRole("tab", { name: t("wayHub"), exact: true })).first().click();
+  await nap(1200);
+  const one = await seen(pa);
+  ok(one.names.length === 14 && one.lines === 13 && !one.on.length && one.inside && one.small >= 10, `都转给一个人: all fourteen again${one.on.length ? `: ${one.on.slice(0, 4).join("; ")}` : ""}, nothing smaller than ${one.small}px`);
+  const all = await sent("crowd-one-sent-zh.png");
+  ok(all.w === 1080 && all.h < 2.35 * all.w, `and what goes to the group (${all.w}x${all.h})`);
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await pa.screenshot({ path: join(out, "crowd-one-zh-393x852.png") });
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await nap(400);
+  const narrow = await seen(pa);
+  ok(!narrow.on.length && narrow.inside, `on the narrowest phone too${narrow.on.length ? `: ${narrow.on.slice(0, 4).join("; ")}` : ""}`);
+  await pa.screenshot({ path: join(out, "crowd-one-zh-320x568.png") });
+  await pa.setViewportSize({ width: 393, height: 852 });
+  await nap(300);
+  // an amount in the middle of them, pushed across by a finger: that one is paid, and everybody stays
+  const pill = pa.locator(".split-graph-label[data-push]").nth(6);
+  const key = await pill.getAttribute("data-push");
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  const at = (await pill.locator("rect").first().boundingBox())!;
+  const f = await finger(pa);
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+  await f.down(x, y);
+  await f.to(x + 12, y, 2, 16);
+  await f.to(x + 118, y + 4, 9, 16);
+  await pa.screenshot({ path: join(out, "crowd-push-zh-393x852.png") });
+  await nap(120);
+  await f.up();
+  await nap(900);
+  const after = await seen(pa);
+  ok(after.paid === 1 && after.names.length === 14 && after.lines === 13 && !after.on.length && (await pa.locator(`.split-graph-label[data-push='${key}']`).count()) === 0, `one of them pushed across: paid, checked, and all fourteen still there (${after.paid} paid, ${after.names.length})`);
+  await pa.screenshot({ path: join(out, "crowd-paid-zh-393x852.png") });
+  await a.close();
+}
+
+// ---------- adjust: 改金额 ----------
+/**
+ * 改金额 (Steve, 2026-12-25: 我之前在别的事情上欠了 20 刀，那我可以在这边抵消). On a transfer: less, more, or a sum, typed on
+ * 两清's own keys; what they then pay is said as it is typed; saved, that one line changes and 撤销 is in the toast.
+ * Under 账目 it is a line of its own that says who makes it up, counted in nothing that was spent; on the transfer it can
+ * be taken off again. Between two others, who makes it up is asked where it can be you. From somebody's face, all they
+ * pay. The picture for the group and a 查看链接 have it to read; a friend on the narrowest phone, in English, sees it
+ * and changes one too. Axe.
+ */
+async function adjusting() {
+  if (!local) {
+    console.log("adjust: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  const a = await phone(390, 844, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  const pa = await open(a, true);
+  await start(pa, "跨年大餐", ["小美", "阿杰", "老王", "小林"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "250");
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await pa.getByRole("dialog").locator("textarea").fill("甜点 100 小美付的 大家平分");
+  await pa.getByRole("dialog").locator("textarea").press("Enter");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  const tab = async (page: Page, to: "settle" | "expenses", lang: Lang = "zh") => {
+    await page.getByRole("tab", { name: W[to][lang] }).evaluate((b: HTMLElement) => b.click());
+    await nap(350);
+  };
+  const rowsOf = async (page: Page) => (await page.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts()).map(flat);
+  const rows = () => rowsOf(pa);
+  const row = (who: string) => pa.locator(".split-due .split-row", { hasText: who });
+  const drawnAs = async () => (await pa.locator("svg.split-graph .split-graph-label").allTextContents()).map(flat);
+  const sheet = pa.getByRole("dialog");
+  const axe = async (page: Page, what: string) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${what}: nothing found by axe${found.length ? `\n     ${found.slice(0, 4).join("\n     ")}` : ""}`);
+  };
+  const keys = async (page: Page, digits: string) => {
+    for (const d of digits) await page.getByRole("dialog").locator(".split-key", { hasText: d }).first().click();
+  };
+  const says = async (page = pa) => flat(await page.locator("dialog[open] .split-adjust-is").innerText());
+  /** the sheet's list: how much of it is out of sight, how small the smallest thing to tap is, and whether anything runs out at a side */
+  const room = (page: Page) =>
+    page.locator("dialog[open]").evaluate((d) => {
+      const list = d.querySelector(".ui-sheet-body")!;
+      const shown = [...d.querySelectorAll("button, input")].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
+      return { over: list.scrollHeight - list.clientHeight, small: Math.round(Math.min(...shown.map((r) => r.height))), wide: Math.max(0, ...shown.map((r) => Math.round(r.right - innerWidth)), list.scrollWidth - list.clientWidth) };
+    });
+  await tab(pa, "settle");
+  await pa.getByRole("radio", { name: t("wayHub") }).click();
+  await pa.locator(".split-hub-line").waitFor();
+  const before = await rows();
+  ok(before.length === 4 && before.filter((x) => x.includes("$70.00")).length === 3, `everyone pays you, $70 each (${before.join(" | ")})`);
+
+  // 1. less
+  await row("老王").click();
+  await sheet.getByRole("button", { name: t("adjust"), exact: true }).click();
+  await sheet.locator(".split-adjust").waitFor();
+  const save = sheet.getByRole("button", { name: t("adjustSave"), exact: true });
+  ok((await says()) === say("zh", "adjustWas", { amount: "$70.00" }) && (await save.isDisabled()), `改金额: what it is now, and nothing to save yet (${await says()})`);
+  await keys(pa, "20");
+  ok(flat(await sheet.locator(".split-figure").innerText()) === "\u2212$20" && (await says()) === `老王 给 你 $50.00 ${say("zh", "adjustWas", { amount: "$70.00" })}`, `20 less: what 老王 then pays, and what it was (${await says()})`);
+  const big = await room(pa);
+  ok(big.over <= 1 && big.small >= 44 && big.wide <= 0, `all of it on the sheet at once (${big.over}), nothing to tap under 44px (${big.small})`);
+  await pa.screenshot({ path: join(out, "adjust-zh-390x844.png") });
+  await axe(pa, "changing an amount");
+  // in a phone's browser, and on a small phone's: the amount, what comes of it and the keys together, whatever is under the sheet's edge
+  const seenAt = async (width: number, height: number) => {
+    await pa.setViewportSize({ width, height });
+    await nap(300);
+    await pa.screenshot({ path: join(out, `adjust-zh-${width}x${height}.png`) });
+    return pa.locator("dialog[open]").evaluate((d) => {
+      const list = d.querySelector(".ui-sheet-body")!.getBoundingClientRect();
+      const spots = [".split-figure", ".split-adjust-is", ".split-keys"].map((q) => d.querySelector(q)!.getBoundingClientRect());
+      return { cut: Math.round(Math.max(...spots.map((r) => Math.max(list.top - r.top, r.bottom - list.bottom, 0)))), over: d.querySelector(".ui-sheet-body")!.scrollHeight - d.querySelector(".ui-sheet-body")!.clientHeight };
+    });
+  };
+  const browser = await seenAt(390, 664);
+  const little = await seenAt(375, 553);
+  await pa.setViewportSize({ width: 390, height: 844 });
+  await nap(300);
+  ok(browser.over <= 1 && little.cut <= 1, `in a phone's browser all of it is there at once too (${browser.over}); on a small one the amount and its keys are (${little.cut} cut off, ${little.over} to scroll)`);
+  await sheet.getByRole("textbox", { name: t("adjustNote") }).fill("上次打车");
+  await save.click();
+  await closed(pa);
+  const toast = pa.locator(".ui-toast");
+  await toast.waitFor();
+  await nap(700);
+  const told = flat(await toast.innerText());
+  const less = await rows();
+  ok(told.includes(say("zh", "adjustDone", { line: "老王 给 你 $50.00" })) && less.find((x) => x.includes("老王"))!.includes(`$50.00 ${say("zh", "adjustedLess", { amount: "$20.00" })}`) && less.filter((x) => x.includes("$70.00")).length === 2, `saved: said, its row says so, and nobody else's changed (${told}; ${less.join(" | ")})`);
+  ok((await drawnAs()).filter((x) => x.includes("$50.00")).length === 1, `the picture too (${(await drawnAs()).join(", ")})`);
+  await pa.screenshot({ path: join(out, "adjust-saved-zh-390x844.png") });
+  await toast.getByRole("button", { name: t("undo") }).click();
+  await nap(500);
+  ok((await rows()).join() === before.join(), "撤销: as it was");
+
+  // 2. again, and under 账目
+  const change = async (who: string, way: "adjustLess" | "adjustMore" | "adjustTo", digits: string, why = "") => {
+    await row(who).first().click();
+    await sheet.getByRole("button", { name: t("adjust"), exact: true }).click();
+    await sheet.getByRole("radio", { name: t(way), exact: true }).click();
+    await keys(pa, digits);
+    if (why) await sheet.getByRole("textbox", { name: t("adjustNote") }).fill(why);
+    await save.click();
+    await closed(pa);
+    await nap(500);
+  };
+  await change("老王", "adjustLess", "20", "上次打车");
+  await tab(pa, "expenses");
+  const listed = pa.locator("button.split-row", { hasText: "上次打车" });
+  ok((await listed.count()) === 1 && flat(await listed.innerText()).includes(say("zh", "offsetLine", { from: "你", to: "老王" })), `账目 has a line of it, saying who makes it up (${flat(await listed.first().innerText())})`);
+  await pa.screenshot({ path: join(out, "adjust-list-zh-390x844.png") });
+  await listed.click();
+  await sheet.getByRole("button", { name: t("offsetRemove") }).waitFor();
+  await nap(350);
+  ok(flat(await sheet.innerText()).includes(t("offsetBody")), "opened: that it is nothing that was spent, and taking it off");
+  await pa.screenshot({ path: join(out, "adjust-line-zh-390x844.png") });
+  await axe(pa, "its line, opened");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await tab(pa, "settle");
+  const spentAll = flat(await pa.locator(".split-summary").innerText());
+  ok(spentAll.includes("$350.00") && spentAll.includes("2 笔"), `总结: what was spent is what it was (${spentAll.slice(0, 60)})`);
+
+  // 3. more, and so much in all; taken off on the transfer itself
+  await change("阿杰", "adjustMore", "5");
+  await change("小林", "adjustTo", "30");
+  const three = await rows();
+  ok(three.find((x) => x.includes("阿杰"))!.includes(`$75.00 ${say("zh", "adjustedMore", { amount: "$5.00" })}`) && three.find((x) => x.includes("小林"))!.includes(`$30.00 ${say("zh", "adjustedLess", { amount: "$40.00" })}`), `5 more, and set to 30 (${three.join(" | ")})`);
+  await row("小林").click();
+  const off = sheet.locator(".split-changed button");
+  await off.waitFor();
+  await nap(350);
+  await pa.screenshot({ path: join(out, "adjust-changed-zh-390x844.png") });
+  await off.click();
+  await sheet.locator(".split-changed").waitFor({ state: "detached" });
+  ok(flat(await sheet.locator(".split-figure").innerText()) === "$70.00", "taken off on the transfer: its amount goes back there and then");
+  // more than they owe: it goes the other way
+  await sheet.getByRole("button", { name: t("adjust"), exact: true }).click();
+  await keys(pa, "85");
+  ok((await says()).startsWith("你 给 小林 $15.00"), `more than they owe: you pay them (${await says()})`);
+  await sheet.getByRole("radio", { name: t("adjustTo"), exact: true }).click();
+  for (let i = 0; i < 2; i++) await sheet.getByRole("button", { name: t("backspace") }).click();
+  await keys(pa, "0");
+  ok((await says()).startsWith(t("adjustNoneHere")), `down to nothing: no need for it (${await says()})`);
+  // a computer's keyboard types it too; delete held on the keypad goes on deleting
+  for (const k of ["Backspace", "1", "2", ".", "5"]) await pa.keyboard.press(k);
+  const typed = flat(await sheet.locator(".split-figure").innerText());
+  await sheet.getByRole("button", { name: t("backspace") }).dispatchEvent("pointerdown", { button: 0, pointerId: 7 });
+  await nap(1500);
+  await sheet.getByRole("button", { name: t("backspace") }).dispatchEvent("pointerup", { button: 0, pointerId: 7 });
+  const held = flat(await sheet.locator(".split-figure").innerText());
+  const at = () => pa.evaluate("document.activeElement?.textContent ?? ''") as Promise<string>;
+  await sheet.getByRole("button", { name: t("adjustBack"), exact: true }).click();
+  await nap(200);
+  ok(typed === "$12.5" && held === "$0" && (await sheet.getByRole("button", { name: t("receivedIt") }).isVisible()) && (await at()).includes(t("adjust")), `typed on a computer's keyboard (${typed}), delete held down (${held}); 不改了: the transfer again, and a screen reader is where it was (${await at()})`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // turned round, and taken off where it turned: the sheet goes round with it
+  await change("小林", "adjustLess", "85");
+  const turned = (await rows()).find((x) => x.includes("小林")) ?? "";
+  await row("小林").click();
+  await off.waitFor();
+  const between = flat(await sheet.locator(".split-changed").innerText());
+  await off.click();
+  await sheet.locator(".split-changed").waitFor({ state: "detached" });
+  const round = flat(await sheet.innerText());
+  ok(turned.includes("你 给 小林") && turned.includes("$15.00") && turned.includes(t("adjusted")) && between.includes(`${say("zh", "offsetLine", { from: "你", to: "小林" })} $85.00`) && round.includes("小林 给 你") && round.includes("$70.00"), `turned round, it says between whom (${turned}; ${between}); taken off, the transfer on the sheet is theirs again`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // the picture for the group says it as well: whoever looks at it can tell why 老王 pays less than the others
+  await button(pa, "sendPicture").click();
+  await sheet.locator(".split-picture img").waitFor();
+  await nap(500);
+  const picture = flat((await sheet.locator(".split-picture img").getAttribute("alt")) ?? "");
+  ok(picture.includes(`老王 给 我 $50.00${say("zh", "planChanged", { what: say("zh", "adjustedLess", { amount: "$20.00" }) })}`), `发结清图: it says so there too (${picture.slice(0, 120)}…)`);
+  await sheet.locator(".split-picture img").screenshot({ path: join(out, "adjust-picture-zh.png") });
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // 4. by a 查看链接: there to read
+  await button(pa, "viewLink").click();
+  await sheet.getByRole("button", { name: re(t("copyLink")) }).first().click();
+  const look = (await pa.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const c = await phone(390, 664, "zh");
+  const pc = await c.newPage();
+  watch(pc, true);
+  await pc.goto(look);
+  await pc.getByRole("tab", { name: t("settle") }).click();
+  await pc.locator("#split-settle .split-row").first().waitFor();
+  const seen = await rowsOf(pc);
+  await pc.locator("#split-settle .split-row", { hasText: "老王" }).first().click();
+  await pc.getByRole("dialog").locator(".split-changed").waitFor();
+  const reads = [await pc.getByRole("dialog").getByRole("button", { name: t("adjust"), exact: true }).count(), await pc.getByRole("dialog").locator(".split-changed button").count()];
+  ok(seen.some((x) => x.includes("老王") && x.includes(`$50.00 ${say("zh", "adjustedLess", { amount: "$20.00" })}`)) && reads.join() === "0,0", `by a 查看链接: what was changed is there to read, and nothing to change (${seen.join(" | ")})`);
+  await c.close();
+
+  // 5. the fewest transfers, and one between two others, who pays you too: it is between the two of them
+  await pa.getByRole("radio", { name: t("wayFewest") }).click();
+  await nap(500);
+  const fewest = await rows();
+  const theirs = pa.locator(".split-due .split-row").filter({ hasNotText: "你" }).first();
+  const whose = flat(await theirs.innerText());
+  await theirs.click();
+  await sheet.getByRole("button", { name: t("adjust"), exact: true }).click();
+  await keys(pa, "10");
+  const byThem = await says();
+  ok(whose.startsWith("小林 给 小美") && (await sheet.getByRole("radiogroup", { name: t("adjustWho") }).count()) === 0 && byThem === `小林 给 小美 $20.00 ${say("zh", "adjustWas", { amount: "$30.00" })}`, `between two others (${whose}), and 小林 pays you as well: made up by whoever is paid, nothing to ask (${byThem})`);
+  await save.click();
+  await closed(pa);
+  await nap(500);
+  const after = await rows();
+  const others = (list: string[]) => list.filter((x) => !x.startsWith("小林 给 小美")).join();
+  ok(others(after) === others(fewest) && after.join() !== fewest.join(), `that one changes, and the others stay as they were (${after.join(" | ")})`);
+
+  // 6. from their face: all they pay; not from your own
+  await tab(pa, "expenses");
+  const seat = (name: string) => pa.locator(".split-seat", { hasText: name });
+  await seat("阿杰").click();
+  await sheet.locator(".split-statement").waitFor();
+  await nap(350);
+  await pa.screenshot({ path: join(out, "adjust-person-zh-390x844.png") });
+  await axe(pa, "somebody's statement");
+  await sheet.getByRole("button", { name: t("adjust"), exact: true }).click();
+  await sheet.getByRole("radio", { name: t("adjustTo"), exact: true }).click();
+  await keys(pa, "50");
+  const inAll = await says();
+  await save.click();
+  await closed(pa);
+  await nap(500);
+  ok(inAll.includes("$50.00") && flat(await seat("阿杰").innerText()).includes("\u2212$50.00"), `from a face: what they pay in all, set to 50 (${inAll}), and their seat says so (${flat(await seat("阿杰").innerText())})`);
+  await seat("阿杰").click();
+  await sheet.locator(".split-changed").waitFor();
+  const all = flat(await sheet.locator(".split-changed").innerText());
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.locator('.split-seat[data-seat="me"], .split-seat').first().click();
+  await sheet.locator(".split-statement").waitFor();
+  const own = await sheet.getByRole("button", { name: t("adjust"), exact: true }).count();
+  ok(all.includes("$25.00") && all.includes("$5.00") && own === 0, `their statement says what was changed (${all}); on your own there is nothing to change (${own})`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // 7. a friend, in English on the narrowest phone
+  await button(pa, "more").click();
+  await sheet.getByRole("button", { name: re(t("invite")) }).click();
+  await sheet.getByRole("button", { name: re(t("copyInvite")) }).click();
+  const invite = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const e = await phone(320, 568, "en");
+  await speak(e, "en");
+  const pe = await e.newPage();
+  watch(pe, true);
+  await pe.goto(invite);
+  await pe.locator(".split-who").getByRole("button", { name: re("老王") }).click();
+  await pe.locator(".split-standing").waitFor();
+  await tab(pe, "settle", "en");
+  const hers = pe.getByRole("dialog");
+  const mine = await rowsOf(pe);
+  ok(mine[0].includes("You pay") && mine[0].includes(say("en", "adjustedLess", { amount: "$20.00" })), `老王's own phone, in English: what they pay, and that it was changed (${mine[0]})`);
+  await pe.locator("#split-settle .split-row").first().click();
+  await hers.locator(".split-changed").waitFor();
+  await nap(350);
+  await pe.screenshot({ path: join(out, "adjust-changed-en-320x568.png") });
+  await hers.getByRole("button", { name: W.adjust.en, exact: true }).click();
+  await keys(pe, "12.5");
+  await nap(200);
+  const tight = await room(pe);
+  await pe.screenshot({ path: join(out, "adjust-en-320x568.png") });
+  ok(tight.small >= 44 && tight.wide <= 0 && (await says(pe)).includes("$37.50"), `on 320 by 568 too: nothing under 44px (${tight.small}) or out at the sides (${tight.wide}), ${tight.over}px to scroll (${await says(pe)})`);
+  await axe(pe, "in English");
+  await hers.getByRole("button", { name: W.adjustSave.en, exact: true }).click();
+  await pe.waitForFunction(`!document.querySelector("dialog[open]")`);
+  // one between two others, who pays somebody 老王 pays as well: who makes it up is asked, 老王 first
+  await pe.locator("#split-settle .split-row", { hasText: "阿杰 pays 我" }).first().click();
+  await hers.getByRole("button", { name: W.adjust.en, exact: true }).click();
+  const who = hers.getByRole("radiogroup", { name: W.adjustWho.en });
+  // (what comes of it is said over the keys, in a sheet as tall as the phone: they stay where they were, a finger is on its way to the next one)
+  const spot = async (k: string) => {
+    const r = (await hers.locator(".split-key", { hasText: k }).first().boundingBox())!;
+    return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)] as const;
+  };
+  const were = [await spot("1"), await spot("5")];
+  for (const [x, y] of were) {
+    await pe.touchscreen.tap(x, y);
+    await nap(150);
+  }
+  const are = [await spot("1"), await spot("5")];
+  const fig = flat(await hers.locator(".split-figure").innerText());
+  ok(fig === "\u2212$15" && were.every(([x, y], i) => Math.abs(x - are[i][0]) <= 1 && Math.abs(y - are[i][1]) <= 1), `the keys stay under the finger as more is said over them (${fig}; ${were.join(" ")} → ${are.join(" ")})`);
+  await hers.getByRole("button", { name: W.backspace.en }).click();
+  await keys(pe, "0");
+  const byYou = await says(pe);
+  const picks = (await who.getByRole("radio").allInnerTexts()).map(flat);
+  await nap(200);
+  await pe.screenshot({ path: join(out, "adjust-others-en-320x568.png") });
+  await who.getByRole("radio").nth(1).click();
+  const byThem2 = await says(pe);
+  ok(picks.join() === [W.adjustWhoYou.en, say("en", "adjustWhoThey", { who: "我" })].join() && byYou.includes("You pay 我") && !byThem2.includes("You pay 我") && byYou.includes("$40.00") && byThem2.includes("$40.00"), `between two others: who makes it up is asked (${picks.join(", ")}). ${byYou} / ${byThem2}`);
+  await hers.getByRole("button", { name: W.adjustBack.en, exact: true }).click();
+  await pe.keyboard.press("Escape");
+  await pe.waitForFunction(`!document.querySelector("dialog[open]")`);
+  await tab(pa, "settle");
+  await pa.locator(".split-due .split-row", { hasText: "老王" }).filter({ hasText: "$37.50" }).waitFor({ timeout: 15_000 });
+  ok((await rows()).find((x) => x.includes("老王"))!.includes(`$37.50 ${say("zh", "adjustedLess", { amount: "$32.50" })}`), "and your phone has it a moment later");
+  // (the record says who did it)
+  await button(pa, "more").click();
+  await sheet.getByRole("button", { name: re(t("history")) }).click();
+  await sheet.locator(".split-history-line").first().waitFor();
+  const first = flat(await sheet.locator(".split-history-line").first().innerText());
+  ok(first.includes("老王") && first.includes("$12.50"), `改动记录: ${first}`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // paid as it was changed: ticked, and the rest as they were
+  const rest = (await rows()).filter((x) => !x.includes("老王"));
+  await pa.locator(".split-due", { hasText: "老王" }).first().locator("button.split-due-ring").click();
+  await nap(700);
+  const paid = await rows();
+  ok(paid.some((x) => x.includes("老王") && x.includes("$37.50") && x.includes(t("paid"))) && paid.filter((x) => !x.includes("老王")).join() === rest.join(), `paid as it was changed: ticked off, and the others stay as they were (${paid.join(" | ")})`);
+  await e.close();
+  await a.close();
+}
+
 // ---------- hub: 都转给一个人 ----------
 /**
- * 都转给一个人 (Steve, 2026-12-20): under 结清's heading, 最少几笔 or 都转给一个人; the second asks who
- * collects (everyone, you first, each with where they stand, rows of 48px or more); then every
- * transfer is theirs, the picture puts them in the middle, the line says who everyone pays, with 换人;
- * the record says it; a reload keeps it; 换人; back to the fewest; axe; in English at 320 it fits.
+ * 都转给一个人 (Steve, 2026-12-20): under 结清's heading, 最少几笔 or 都转给一个人. One tap on the second and
+ * everyone pays whoever is owed the most (2026-12-24: only who it makes sense to pay); 换人 asks who
+ * collects, of those who are owed and nobody else, the best first and saying so (rows of 48px or more).
+ * Then every transfer is theirs, the picture puts them in the middle, the line says who everyone pays;
+ * the record says it; a reload keeps it; back to the fewest; axe; in English at 320 it fits. A tick made
+ * one way doesn't stay in the picture of another (his screenshot of 12-24: amounts over faces).
  */
 async function hubbing() {
   if (!local) {
@@ -5933,17 +6536,22 @@ async function hubbing() {
   const rows = async () => (await pa.locator(".split-rows").first().locator(".split-row").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
   const fewest = await rows();
   ok((await way.getByRole("radio", { name: t("wayFewest") }).getAttribute("aria-checked")) === "true" && fewest.length === 3 && (await pa.locator(".split-hub-line").count()) === 0, `结清: 最少几笔 to begin with, ${fewest.length} transfers (${fewest.join(" | ")})`);
-  // 都转给一个人: who collects?
+  // 都转给一个人: one tap, and it is you, who are owed the most
   await way.getByRole("radio", { name: t("wayHub") }).click();
+  await pa.locator(".split-hub-line").waitFor();
+  const best = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
+  ok(!(await pa.getByRole("dialog").count()) && best.includes(say("zh", "hubOnYou", { why: t("hubMost") })) && (await rows()).every((x) => x.includes("你")), `都转给一个人: nothing asked, everyone pays whoever is owed the most (${best})`);
+  // 换人: whoever else is owed, and nobody who isn't
+  await pa.locator(".split-hub-change").click();
   const sheet = pa.getByRole("dialog");
   await sheet.getByRole("heading", { name: t("hubPick") }).waitFor();
-  const people = await sheet.locator(".split-hub-person").evaluateAll((list) => list.map((r) => ({ name: r.querySelector(".split-hub-name")?.textContent, stands: r.querySelector(".split-hub-stands")?.textContent, tall: Math.round(r.getBoundingClientRect().height) })));
-  ok(people.length === 4 && people[0].name === "你" && people.every((p) => p.tall >= 48 && !!p.stands), `谁来收钱？ everyone, you first, each with where they stand, 48px or more (${people.map((p) => `${p.name} ${p.stands} ${p.tall}px`).join(", ")})`);
+  const people = await sheet.locator(".split-hub-person").evaluateAll((list) => list.map((r) => ({ name: r.querySelector(".split-hub-name")?.textContent, stands: r.querySelector(".split-hub-stands")?.textContent, best: !!r.querySelector(".split-hub-best"), on: r.classList.contains("is-on"), tall: Math.round(r.getBoundingClientRect().height) })));
+  ok(people.map((p) => p.name).join() === "你,阿甲" && people[0].best && people[0].on && !people[1].best && people.every((p) => p.tall >= 48 && p.stands?.startsWith(t("personGets"))), `谁来收钱？ only those who are owed, the one owed the most first and recommended, 48px or more (${people.map((p) => `${p.name} ${p.stands}${p.best ? " 推荐" : ""} ${p.tall}px`).join(", ")})`);
   await pa.waitForTimeout(300);
   await pa.screenshot({ path: join(out, "hub-pick-zh-390x664.png") });
   await sheet.locator(".split-hub-person", { hasText: "阿甲" }).click();
   await closed(pa);
-  await pa.locator(".split-hub-line").waitFor();
+  await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给阿甲")`);
   const through = await rows();
   ok(through.length === 3 && through.every((x) => x.includes("阿甲")) && (await way.getByRole("radio", { name: t("wayHub") }).getAttribute("aria-checked")) === "true", `都转给阿甲: every transfer is 阿甲's (${through.join(" | ")})`);
   // 转入、转出 (Steve, 2026-12-20): each amount's way (to you, from you, neither) and the colour it is drawn in
@@ -5959,7 +6567,7 @@ async function hubbing() {
   const plain = toned.find((x) => x.way === "-")?.color;
   ok(toned.length === 3 && toned.every((x) => (x.line === say("zh", "paysYou", { from: "阿甲" }) ? x.way === "in" : x.way === "-")) && !!comes && !!plain && comes !== plain, `转入: what comes to you in the colour of what you are owed, the others' as they were (${toned.map((x) => `${x.line} ${x.way} ${x.color}`).join(" | ")})`);
   const line = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
-  ok(line.includes(say("zh", "hubOn", { who: "阿甲" })) && line.includes(t("hubChange")), `the line says who everyone pays, and 换人 (${line})`);
+  ok(line.includes(say("zh", "hubOn", { who: "阿甲", why: "" })) && line.includes(t("hubChange")), `the line says who everyone pays, and 换人 (${line})`);
   const graph = pa.locator("svg.split-graph");
   await graph.waitFor();
   await pa.waitForTimeout(400);
@@ -6002,7 +6610,7 @@ async function hubbing() {
   const seen = await pb.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts();
   const viewLine = (await pb.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
   const choices = (await pb.getByRole("radiogroup").count()) + (await pb.locator(".split-hub-change").count());
-  ok(viewLine.includes(say("zh", "hubOn", { who: "阿甲" })) && !choices && seen.length === 3 && seen.every((x) => x.includes("阿甲")), `on a view link: everyone pays 阿甲, the same three transfers, and nothing there to change it (${viewLine}; ${seen.length} rows; ${choices} to change)`);
+  ok(viewLine.includes(say("zh", "hubOn", { who: "阿甲", why: "" })) && !choices && seen.length === 3 && seen.every((x) => x.includes("阿甲")), `on a view link: everyone pays 阿甲, the same three transfers, and nothing there to change it (${viewLine}; ${seen.length} rows; ${choices} to change)`);
   const coloured = await pb.locator("#split-settle .split-rows").first().locator(".split-row-amount.is-owed, .split-row-amount.is-owing").count();
   ok(coloured === 0, `on a view link no one is 你, so no amount takes the colour of coming or going (${coloured})`);
   await pb.screenshot({ path: join(out, "hub-view-zh-390x664.png") });
@@ -6029,11 +6637,30 @@ async function hubbing() {
   await pa.locator(".split-hub-line").waitFor({ state: "detached" });
   const again = await rows();
   ok(JSON.stringify(again) === JSON.stringify(fewest), `最少几笔 again: the same ${again.length} transfers as before`);
-  // in English, on the narrowest phone, through 阿乙
+  // through you, one of them ticked as paid; then through 阿甲 on the same visit: the tick goes to 已经转了 under the plan
+  // (in the picture it goes, faint, while there is room), and no amount sits on another or on a face
   await way.getByRole("radio", { name: t("wayHub") }).click();
-  await sheet.locator(".split-hub-person", { hasText: "阿乙" }).click();
+  await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给你")`);
+  await pa.locator(".split-due", { hasText: "阿乙 给 你" }).locator("button.split-due-ring:not(.is-paid)").click();
+  await pa.locator(".split-hub-change").click();
+  await sheet.getByRole("heading", { name: t("hubPick") }).waitFor();
+  const has = (await sheet.locator(".split-hub-person").first().innerText()).replace(/\s+/g, " ");
+  ok(has.includes("你") && has.includes(say("zh", "hubHas", { n: 1 })) && has.includes(t("hubBest")), `谁来收钱？ whoever has been collecting stays first (${has})`);
+  await sheet.locator(".split-hub-person", { hasText: "阿甲" }).click();
   await closed(pa);
-  await pa.locator(".split-hub-line").waitFor();
+  await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给阿甲")`);
+  await pa.waitForTimeout(1200);
+  const turned = await graph.evaluate((svg) => {
+    const boxes = [...svg.querySelectorAll(".split-graph-label > rect:first-child")].map((r) => r.getBoundingClientRect());
+    const faces = [...svg.querySelectorAll(".split-graph-dot")].map((r) => r.getBoundingClientRect());
+    let bad = 0;
+    for (const [i, p] of boxes.entries()) for (const [j, q] of [...boxes, ...faces].entries()) if (i !== j && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad++;
+    return { bad, amounts: boxes.length };
+  });
+  const plan = (await pa.locator(".split-plan .split-rows .split-row").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  ok(turned.bad === 0 && plan.every((x) => x.includes("阿甲")) && (await pa.locator("#split-settle .split-subhead", { hasText: t("alreadyPaid") }).count()) === 1, `换人 with one already ticked: ${turned.amounts} amounts, each clear of the rest (${turned.bad}); the plan is 阿甲's alone, the tick is under 已经转了 (${plan.join(" | ")})`);
+  await pa.screenshot({ path: join(out, "hub-turned-zh-390x664.png") });
+  // in English, on the narrowest phone
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
     const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
@@ -6046,7 +6673,1089 @@ async function hubbing() {
   await pa.screenshot({ path: join(out, "hub-en-320x568.png") });
   const fits = await pa.evaluate(() => [...document.querySelectorAll(".split-hub, .split-hub *, svg.split-graph *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && e.getBoundingClientRect().left >= -0.5 && (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 1));
   const en = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
-  ok(fits && en.includes(say("en", "hubOn", { who: "阿乙" })), `in English on a 320 phone it fits (${en})`);
+  ok(fits && en.includes("Everyone pays 阿甲") && en.includes(say("en", "hubChange")), `in English on a 320 phone it fits (${en})`);
+  await a.close();
+}
+
+// ---------- cover: 替别人付 ----------
+/**
+ * 替别人付 (Steve, 2026-12-25; Cover.tsx). Five at a dinner you paid: 阿甲 pays 阿乙's too, one transfer of the two; the other way
+ * round, 阿丁 pays 阿丙's; you let 阿丁's go. Each said before it is saved, seen on a friend's phone, and taken off again.
+ */
+async function covering() {
+  if (!local) {
+    console.log("cover: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  const a = await phone(390, 664, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  const pa = await open(a, true);
+  const synced = () => pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  await start(pa, "圣诞大餐", ["阿甲", "阿乙", "阿丙", "阿丁"]);
+  await synced();
+  await spend(pa, "250");
+  await synced();
+  const sheet = pa.getByRole("dialog");
+  const tab = async (page: Page, to: "settle" | "expenses", lang: Lang = "zh") => {
+    await page.getByRole("tab", { name: W[to][lang] }).evaluate((b: HTMLElement) => b.click());
+    await nap(350);
+  };
+  const rows = async (page = pa) => (await page.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts()).map(flat);
+  const row = (who: string, page = pa) => page.locator(".split-due .split-row", { hasText: who }).first();
+  const says = async () => flat(await pa.locator("dialog[open] .split-adjust-is").innerText());
+  const toast = pa.locator(".ui-toast");
+  const gone = async () => {
+    // (the mouse this check has instead of a finger is on the toast, which stays while it is)
+    await pa.mouse.move(200, 90);
+    await toast.waitFor({ state: "detached" });
+  };
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  /** the smallest thing to tap on the sheet, and whether anything runs out at a side */
+  const room = (page = pa) =>
+    page.locator("dialog[open]").evaluate((d) => {
+      const shown = [...d.querySelectorAll("button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
+      return { small: Math.round(Math.min(...shown.map((r) => r.height))), wide: Math.max(0, ...[...d.querySelectorAll("*")].map((e) => Math.round(e.getBoundingClientRect().right - innerWidth))) };
+    });
+  // a friend's phone, in it too
+  await button(pa, "more").click();
+  await sheet.getByRole("button", { name: re(t("invite")) }).click();
+  await sheet.getByRole("button", { name: re(t("copyInvite")) }).click();
+  const invite = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const b = await phone(390, 664, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(invite);
+  await pb.locator(".split-who").getByRole("button", { name: re("阿乙") }).click();
+  await pb.locator(".split-standing").waitFor();
+  await tab(pb, "settle");
+  await tab(pa, "settle");
+  const before = await rows();
+  ok(before.length === 4 && before.every((x) => x.includes("$50.00")), `four to pay you $50 each (${before.join(" | ")})`);
+
+  // 1. 阿甲 pays 阿乙's too
+  const begin = async (who: string) => {
+    await row(who).click();
+    await sheet.getByRole("button", { name: t("cover"), exact: true }).click();
+    await sheet.locator(".split-cover").waitFor();
+    await nap(350);
+  };
+  const save = sheet.getByRole("button", { name: t("coverSave"), exact: true });
+  const pick = (who: string) => sheet.locator(".split-pick", { hasText: who }).first();
+  await begin("阿甲");
+  ok((await says()) === t("coverPick") && (await save.isDisabled()) && (await sheet.locator(".split-pick").count()) === 3, `代付: the other three to tick, and nothing to save yet (${await says()})`);
+  await pick("阿乙").click();
+  const one = await says();
+  ok(one === `阿甲 给 你 $100.00 ${say("zh", "coverFree", { who: "阿乙" })}`, `阿乙 ticked: what 阿甲 then pays, and that 阿乙 has nothing to (${one})`);
+  await pick("阿丙").click();
+  ok((await says()).startsWith("阿甲 给 你 $150.00"), `two of them: all three in one (${await says()})`);
+  await pick("阿丙").click();
+  const size = await room();
+  ok(size.small >= 44 && size.wide <= 0, `nothing to tap under 44px, nothing out at a side (${size.small}, ${size.wide})`);
+  await pa.screenshot({ path: join(out, "cover-zh-390x664.png") });
+  await axe("whose to pay too");
+  await save.click();
+  await closed(pa);
+  await toast.waitFor();
+  await nap(600);
+  const told = flat(await toast.innerText());
+  const saved = await rows();
+  ok(told.includes(say("zh", "coverDone", { line: "阿甲 给 你 $100.00" })) && saved.length === 3 && saved.some((x) => x.includes("阿甲") && x.includes("$100.00") && x.includes(say("zh", "coverIn", { who: "阿乙", amount: "$50.00" }))) && saved.filter((x) => x.includes("$50.00") && !x.includes("$100.00")).length === 2, `saved: one transfer of the two, saying whose is in it, and the others' as they were (${told}; ${saved.join(" | ")})`);
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await nap(500);
+  await pa.screenshot({ path: join(out, "cover-saved-zh-390x664.png") });
+  await toast.getByRole("button", { name: t("undo"), exact: true }).click();
+  await nap(500);
+  ok((await rows()).join() === before.join(), "撤销: as it was");
+  await gone();
+  await begin("阿甲");
+  await pick("阿乙").click();
+  await save.click();
+  await closed(pa);
+  await gone();
+  await synced();
+  // on the friend's phone, who has nothing to pay any more
+  await pb.waitForFunction(`document.querySelectorAll("#split-settle .split-due").length === 3`);
+  const theirs = await rows(pb);
+  ok(theirs.some((x) => x.includes("$100.00") && x.includes(say("zh", "coverIn", { who: "你", amount: "$50.00" }))), `on 阿乙's own phone too: 含你的 (${theirs.join(" | ")})`);
+  // its line under 账目
+  await tab(pa, "expenses");
+  const listed = pa.locator("button.split-row", { hasText: t("coverTitle") });
+  ok((await listed.count()) === 1 && flat(await listed.innerText()).includes(say("zh", "coverLine", { from: "阿甲", to: "阿乙" })), `账目 has a line of it (${flat(await listed.first().innerText())})`);
+  await listed.click();
+  await sheet.getByRole("button", { name: t("coverRemove"), exact: true }).waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "cover-line-zh-390x664.png") });
+  await axe("its line, opened");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // taken off on the transfer itself, and put on again
+  await tab(pa, "settle");
+  await row("阿甲").click();
+  await sheet.locator(".split-changed button").waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "cover-on-zh-390x664.png") });
+  await sheet.locator(".split-changed button").click();
+  await sheet.locator(".split-changed").waitFor({ state: "detached" });
+  ok(flat(await sheet.locator(".split-figure").innerText()) === "$50.00", "taken off on the transfer: each pays their own again");
+  await sheet.getByRole("button", { name: t("cover"), exact: true }).click();
+  await pick("阿乙").click();
+  await save.click();
+  await closed(pa);
+  await gone();
+
+  // 2. the other way round: who pays 阿丙's; and you let 阿丁's go
+  await begin("阿丙");
+  await sheet.getByRole("radio", { name: say("zh", "coverBy", { who: "阿丙" }), exact: true }).click();
+  ok((await says()) === t("coverPickOne") && (await sheet.locator(".split-pick").count()) === 4, `别人替阿丙付: everyone else to pick from (${(await sheet.locator(".split-pick").allInnerTexts()).map(flat).join(" | ")})`);
+  await pick("阿丁").click();
+  ok((await says()) === `阿丁 给 你 $100.00 ${say("zh", "coverFree", { who: "阿丙" })}`, `阿丁 pays it (${await says()})`);
+  await pa.screenshot({ path: join(out, "cover-by-zh-390x664.png") });
+  await axe("who pays");
+  await save.click();
+  await closed(pa);
+  await gone();
+  const two = await rows();
+  ok(two.length === 2 && two.every((x) => x.includes("$100.00")), `two transfers of the four left (${two.join(" | ")})`);
+  await begin("阿丁");
+  await sheet.getByRole("radio", { name: say("zh", "coverBy", { who: "阿丁" }), exact: true }).click();
+  await sheet.locator(".split-pick", { hasText: t("coverSelf") }).click();
+  ok((await says()).includes(say("zh", "coverFree", { who: "阿丁" })), `you let it go (${await says()})`);
+  await save.click();
+  await closed(pa);
+  await gone();
+  ok((await rows()).length === 1, `one left (${(await rows()).join(" | ")})`);
+  // paid: ticked off as any other
+  await pa.locator(".split-due button.split-due-ring:not(.is-paid)").first().click();
+  await pa.locator(".split-square").waitFor();
+  await synced();
+  const people = (await pa.locator(".split-people .split-row").allInnerTexts()).map(flat);
+  ok(people.filter((x) => x.includes(t("personCoverGets"))).length === 3 && people.some((x) => x.includes(t("personCoverOwes"))), `每个人 says who was paid for, and who paid (${people.join(" | ")})`);
+  await nap(1200);
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await pa.screenshot({ path: join(out, "cover-square-zh-390x664.png") });
+
+  // 3. the next dinner: the two who came as one are ticked to begin with; from 阿甲's statement, in English on the narrowest phone
+  await pa.locator(".split-bar button").first().click();
+  await start(pa, "跨年", ["阿甲", "阿乙", "阿丙", "阿丁"]);
+  await synced();
+  await spend(pa, "100");
+  await synced();
+  await pa.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...settings, lang: "en" }));
+  });
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.reload();
+  await pa.locator(".split-seat", { hasText: "阿甲" }).click();
+  await sheet.getByRole("button", { name: W.cover.en, exact: true }).click();
+  await sheet.locator(".split-cover").waitFor();
+  await nap(400);
+  const ticked = (await sheet.locator('.split-pick[aria-pressed="true"]').allInnerTexts()).map(flat);
+  ok(ticked.length === 1 && ticked[0].includes("阿乙") && ticked[0].includes(W.coverAgain.en) && (await says()).startsWith("阿甲 pays you $40.00"), `the next ledger knows the two came as one (${ticked.join()}; ${await says()})`);
+  const narrow = await room();
+  ok(narrow.small >= 44 && narrow.wide <= 0, `in English at 320 nothing runs out at a side (${narrow.wide}), nothing to tap under 44px (${narrow.small})`);
+  await pa.screenshot({ path: join(out, "cover-en-320x568.png") });
+  await axe("in English, on the narrowest phone");
+  await b.close();
+  await a.close();
+}
+
+// ---------- carry: 上一本没转的带过来 ----------
+/**
+ * 上一本没转的带过来 (Steve, 2026-12-24). A dinner not settled, then the next ledger with the same people: over its list,
+ * how much is left in the last one; a look shows who is owed and who owes, after asking that ledger how it stands now
+ * (a friend has paid since). One tap: one row here, which counts in what everyone owes and not in what was spent; the old
+ * one is square, and says where it went, on the friend's phone too, who can't send it back from there. Sent back, both are as
+ * they were. With no signal it waits. Dismissed, it is still under ⋯. From a ledger in another money, at today's rate.
+ */
+async function carrying() {
+  if (!local) {
+    console.log("carry: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  const a = await phone(390, 664, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  const pa = await open(a, true);
+  const synced = () => pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  await start(pa, "生日聚餐", ["阿甲", "阿乙", "阿丙"]);
+  await synced();
+  // you paid 120 and 阿甲 80, for the four of them: you are owed 70, 阿甲 30; 阿乙 and 阿丙 owe 50 each
+  await spend(pa, "120");
+  await pa.locator(".split-dock .split-dock-way", { hasText: t("waySentence") }).click();
+  await pa.getByRole("dialog").locator("textarea").fill("蛋糕 80 阿甲付的 大家平分");
+  await pa.getByRole("dialog").locator(".ui-sheet-footer .ui-button-primary").click();
+  await closed(pa);
+  await synced();
+  const oldId = path(pa).split("/").pop()!;
+  /** a friend's phone, in the ledger open on this one */
+  const friend = async (who: string) => {
+    await button(pa, "more").click();
+    await pa.getByRole("dialog").getByRole("button", { name: re(t("invite")) }).click();
+    await pa.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
+    const invite = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    const theirs = await phone(390, 664, "zh");
+    const p = await theirs.newPage();
+    watch(p, true);
+    await p.goto(invite);
+    await p.locator(".split-who").getByRole("button", { name: re(who) }).click();
+    await p.locator(".split-standing").waitFor();
+    return { theirs, p };
+  };
+  const way = (page = pa) => page.locator(".split-dock .split-import-button");
+  const dot = (page = pa) => way(page).locator(".split-import-icon > i");
+  ok((await way().count()) === 0, "with one ledger, there is nothing to import from, and no button for it");
+  const { theirs: b, p: pb } = await friend("阿乙");
+  // the next one, with the same people: the sheet comes up by itself (Steve, 2026-12-25: 会给你一个弹窗提示)
+  await pa.locator(".split-bar button").first().click();
+  await start(pa, "圣诞大餐", ["阿甲", "阿乙", "阿丙"], true);
+  await synced();
+  const newId = path(pa).split("/").pop()!;
+  const sheet = pa.getByRole("dialog");
+  const bring = sheet.locator(".ui-sheet-footer .ui-button-primary");
+  const ready = () => pa.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+  await sheet.getByRole("heading", { name: t("importCame") }).waitFor();
+  await ready();
+  const cameWith = flat(await sheet.innerText());
+  ok(cameWith.includes("生日聚餐") && cameWith.includes(say("zh", "importLeft", { amount: "$100.00" })) && flat(await bring.innerText()) === say("zh", "carryDo", { amount: "$100.00" }), `the next ledger asks by itself about what is left in the last one (${cameWith})`);
+  await nap(400);
+  await pa.screenshot({ path: join(out, "carry-came-zh-390x664.png") });
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  await axe("the sheet, come up by itself");
+  await sheet.getByRole("button", { name: t("ownNo"), exact: true }).click();
+  await closed(pa);
+  await nap(1500);
+  const cameAgain = await pa.locator("dialog[open]").count();
+  await pa.reload();
+  await pa.locator(".split-dock").waitFor();
+  await nap(2000);
+  ok(!cameAgain && (await pa.locator("dialog[open]").count()) === 0 && (await dot().count()) === 1 && (await pa.locator(".split-settle-nudge", { hasText: "没转完" }).count()) === 0, "put away: it doesn't come up again, nor say it over the list; 导入账单 beside 记一笔 has a dot");
+  await pa.screenshot({ path: join(out, "carry-way-zh-390x664.png") });
+  // meanwhile the friend has paid you: this phone, on the new ledger, hasn't heard
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator(".split-due", { hasText: "你 给 我" }).locator("button.split-due-ring:not(.is-paid)").click();
+  await pb.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => !h.waiting.length)`);
+  await way().click();
+  await sheet.getByRole("heading", { name: t("carryTitle") }).waitFor();
+  await sheet.locator(".split-picks li").first().waitFor();
+  await ready();
+  const sides = (await sheet.locator(".split-picks li").allInnerTexts()).map(flat);
+  const paidBefore = (await planOf(pb)).filter((x) => x.includes("已转"));
+  ok(sides.length >= 1 && !sides.some((x) => x.includes("阿乙")) && flat(await bring.innerText()) === say("zh", "carryDo", { amount: "$50.00" }), `it asks the old ledger first: 阿乙 has paid, and what is left is $50.00 (${sides.join(" | ")}; ${flat(await bring.innerText())}; on the friend's phone: ${paidBefore.join()})`);
+  await nap(400);
+  await pa.screenshot({ path: join(out, "carry-sheet-zh-390x664.png") });
+  await axe("the sheet");
+  await bring.click();
+  await closed(pa);
+  const row = pa.locator("#split-list .split-row", { hasText: "《生日聚餐》没转的" });
+  await row.waitFor();
+  await synced();
+  const said = flat(await row.innerText());
+  ok(said.includes("$50.00") && said.includes("该给") && (await dot().count()) === 0, `one row in the new ledger (${said}), and the dot is gone`);
+  await pa.screenshot({ path: join(out, "carry-done-zh-390x664.png") });
+  const kept = await keptBy(pa);
+  const keyOf = (id: string) => kept.held.find((h) => h.server.id === id)!.key;
+  const there = (await onServer(pa, newId, keyOf(newId))).ledger.entries as { kind?: string; carried?: { from: string; name: string } }[];
+  const old = (await onServer(pa, oldId, keyOf(oldId))).ledger.entries as { kind?: string; moved?: { to: string; name: string } }[];
+  ok(there.length === 1 && there[0].carried?.from === oldId && old.filter((e) => e.moved?.to === newId && e.moved.name === "圣诞大餐").length >= 1, `the server has both ends of it (${JSON.stringify(there[0].carried)}; ${old.filter((e) => e.moved).length} ticked in the old one)`);
+  // an expense of its own: what was spent is that alone
+  await spend(pa, "200");
+  await synced();
+  const total = flat(await pa.locator(".split-standing").first().innerText());
+  ok(total.includes("$200.00") && !total.includes("$250.00"), `spent: only what was bought here (${total})`);
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator("svg.split-graph").waitFor();
+  await nap(400);
+  ok((await planOf(pa)).length === 3, `结清: the two dinners in one round (${(await planOf(pa)).join(" | ")})`);
+  await pa.screenshot({ path: join(out, "carry-settle-zh-390x664.png") });
+  // on the friend's phone the old ledger is square, and says where it went
+  await pb.waitForFunction(`document.querySelector(".split-square")`);
+  await nap(700);
+  const square = flat(await pb.locator(".split-square").innerText());
+  const plan = await planOf(pb);
+  ok(square.includes(say("zh", "movedAll", { name: "圣诞大餐" })) && plan.some((x) => x.includes(say("zh", "movedTo", { name: "圣诞大餐" }))), `the old one is square, and says where what was left went (${square}; ${plan.join(" | ")})`);
+  await pb.evaluate(() => window.scrollTo(0, 0));
+  await pb.screenshot({ path: join(out, "carry-old-zh-390x664.png") });
+  await axe("the old ledger, square", pb);
+  await pb.locator(".split-due", { hasText: "已导入" }).first().locator("button.split-row").click();
+  await pb.getByRole("dialog").waitFor();
+  ok(flat(await pb.getByRole("dialog").innerText()).includes(say("zh", "movedElsewhere", { name: "圣诞大餐" })) && (await pb.getByRole("dialog").locator(".ui-sheet-footer button").count()) === 0, "opened there: nobody paid, and it can't be sent back from a phone without the new ledger");
+  await pb.keyboard.press("Escape");
+  await closed(pb);
+  // sent back: the row opened, and both are as they were
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  await row.click();
+  await sheet.getByRole("heading", { name: "《生日聚餐》没转的" }).waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "carry-opened-zh-390x664.png") });
+  await axe("the row, opened");
+  // one of them paid by itself (Steve, 2026-12-25: 我导入了上一份账单，这个人临时给我转了上一份的钱): ticked, and 结清 has that much less
+  const parts = sheet.locator(".split-pick");
+  const theirs20 = parts.filter({ hasText: "$20.00" });
+  ok((await parts.count()) === 2 && (await theirs20.getAttribute("aria-pressed")) === "false", `opened: each transfer it stands for, to tick (${(await parts.allInnerTexts()).map(flat).join(" | ")})`);
+  await theirs20.click();
+  await sheet.getByText(say("zh", "partSome", { all: "$50.00", paid: "$20.00" })).waitFor();
+  ok(flat(await sheet.locator(".split-figure").innerText()) === "$30.00" && (await theirs20.getAttribute("aria-pressed")) === "true", `ticked: $30.00 left of it (${flat(await sheet.locator(".split-carry").innerText())})`);
+  await nap(400);
+  await pa.screenshot({ path: join(out, "carry-part-zh-390x664.png") });
+  await axe("one of them ticked");
+  await nap(1000);
+  await theirs20.click();
+  await pa.waitForFunction(`document.querySelector("dialog[open] .split-figure")?.textContent === "$50.00"`);
+  ok(true, "tapped again: taken back");
+  await theirs20.click();
+  await pa.waitForFunction(`document.querySelector("dialog[open] .split-figure")?.textContent === "$30.00"`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const listed = flat(await row.innerText());
+  const paidRow = pa.locator("#split-list .split-row", { hasText: say("zh", "paidPart", { name: "生日聚餐" }) });
+  ok(listed.includes(say("zh", "partRow", { amount: "$30.00" })) && (await paidRow.count()) === 1, `账目: what is left of it, and the payment on a row of its own (${listed}; ${flat(await paidRow.innerText())})`);
+  await pa.screenshot({ path: join(out, "carry-part-list-zh-390x664.png") });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await nap(500);
+  const less = await planOf(pa);
+  ok(less.some((x) => x.includes("阿丙") && x.includes("$80.00")) && !less.some((x) => x.includes("$100.00")), `结清: 阿丙 has that much less to pay (${less.join(" | ")})`);
+  await pa.screenshot({ path: join(out, "carry-part-settle-zh-390x664.png") });
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  await row.click();
+  await sheet.getByRole("heading", { name: "《生日聚餐》没转的" }).waitFor();
+  ok(flat(await sheet.innerText()).includes(t("carriedBackPaid")), "undoing it says what becomes of the one that was paid");
+  await sheet.getByRole("button", { name: t("carriedBack"), exact: true }).click();
+  await closed(pa);
+  await row.waitFor({ state: "detached" });
+  await pb.waitForFunction(`!document.querySelector(".split-square")`);
+  await pb.waitForFunction(`!document.querySelector("#split-settle .split-due")?.parentElement?.textContent.includes("已导入")`);
+  await pb.waitForFunction(`document.querySelector("#split-settle")?.textContent.match(/已转/g)?.length >= 2`);
+  ok((await planOf(pb)).filter((x) => !x.includes("已转")).length === 1, `undone: gone from here; there the one that was paid is paid, and the other is to be paid again (${(await planOf(pb)).join(" | ")})`);
+  // (taken back there, for the rest of this)
+  await pb.locator(".split-due", { hasText: "$20.00" }).locator("button.split-due-ring.is-paid").click();
+  await pb.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => !h.waiting.length)`);
+  await dot().waitFor();
+  // no signal: it waits
+  await nap(4000);
+  await a.setOffline(true);
+  await way().click();
+  await sheet.getByText(t("carryAway")).waitFor({ timeout: 15_000 });
+  ok((await sheet.getByRole("button", { name: t("retry"), exact: true }).count()) === 1 && (await bring.count()) === 0, "with no signal: it says why, and only 再试一次");
+  await a.setOffline(false);
+  await sheet.getByRole("button", { name: t("retry"), exact: true }).click();
+  await pa.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+  ok(true, "and again with one: ready");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // a friend who is in both and started neither: a line over the list says so, and nothing comes up by itself
+  await button(pa, "more").click();
+  await sheet.getByRole("button", { name: re(t("invite")) }).click();
+  await sheet.getByRole("button", { name: re(t("copyInvite")) }).click();
+  const second = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const oldPage = pb.url();
+  await pb.goto("about:blank");
+  await pb.goto(second);
+  await pb.locator(".split-who").getByRole("button", { name: re("阿乙") }).click();
+  const nudge = pb.locator(".split-settle-nudge", { hasText: "生日聚餐" });
+  await nudge.waitFor();
+  await nap(2000);
+  ok(flat(await nudge.innerText()).includes(say("zh", "carryNudge", { name: "生日聚餐", amount: "$50.00" })) && (await pb.locator("dialog[open]", { has: pb.locator(".split-carry") }).count()) === 0, `a friend in both: a line over the list, no sheet by itself (${flat(await nudge.innerText())})`);
+  await pb.screenshot({ path: join(out, "carry-nudge-zh-390x664.png") });
+  await axe("the word over the list", pb);
+  await nudge.getByRole("button", { name: t("close"), exact: true }).click();
+  await pb.reload();
+  await pb.locator(".split-dock").waitFor();
+  await nap(500);
+  ok((await nudge.count()) === 0 && (await dot(pb).count()) === 1, "dismissed: it isn't said again, and the button is there");
+  await pb.goto("about:blank");
+  await pb.goto(oldPage);
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator("#split-settle .split-due").first().waitFor();
+  await button(pa, "more").click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("carryRow")) }).click();
+  await sheet.getByRole("heading", { name: t("carryTitle") }).waitFor();
+  await pa.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+  await bring.click();
+  await closed(pa);
+  await row.waitFor();
+  // 撤销 on the toast
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).click();
+  await row.waitFor({ state: "detached" });
+  ok(true, "from ⋯ too, and 撤销 on the toast sends it back");
+  // (the mouse this check has instead of a finger is still on the toast, which stays while it is)
+  await pa.mouse.move(200, 640);
+  await pa.locator(".ui-toast").waitFor({ state: "detached" });
+  await synced();
+  // carried again. A phone that only has the new ledger: slid aside, it says what can be done there, and it can be deleted
+  const again = async () => {
+    await button(pa, "more").click();
+    await pa.getByRole("dialog").getByRole("button", { name: re(t("carryRow")) }).click();
+    await sheet.getByRole("heading", { name: t("carryTitle") }).waitFor();
+    await pa.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+    await bring.click();
+    await closed(pa);
+    await row.waitFor();
+    await synced();
+  };
+  await again();
+  const { theirs: c, p: pc } = await friend("阿丙");
+  const theirRow = pc.locator("#split-list .split-row", { hasText: "《生日聚餐》没转的" });
+  await theirRow.click();
+  const theirSheet = pc.getByRole("dialog");
+  await theirSheet.getByText(say("zh", "carriedAway", { name: "生日聚餐" })).waitFor();
+  ok((await theirSheet.getByRole("button", { name: t("carriedBack"), exact: true }).count()) === 0, "a phone without the old ledger can't send it back, and says who can");
+  await nap(300);
+  await pc.screenshot({ path: join(out, "carry-away-zh-390x664.png") });
+  await axe("there, opened", pc);
+  await theirSheet.getByRole("button", { name: t("deleteExpense"), exact: true }).click();
+  await closed(pc);
+  await theirRow.waitFor({ state: "detached" });
+  await row.waitFor({ state: "detached" });
+  ok((await pb.locator(".split-square").count()) === 1, "deleted there: gone from the new ledger, and the old one still says it went");
+  // from the old one it comes back all the same
+  await pb.locator(".split-due", { hasText: "已导入" }).first().waitFor();
+  await pa.locator(".split-bar button").first().click();
+  await pa.locator(".split-ledger", { hasText: "生日聚餐" }).click();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator(".split-due", { hasText: "已导入" }).first().locator("button.split-row").click();
+  await sheet.getByRole("button", { name: t("movedBack"), exact: true }).click();
+  await closed(pa);
+  await pb.waitForFunction(`!document.querySelector(".split-square")`);
+  ok((await planOf(pb)).filter((x) => !x.includes("已转")).length === 2, "and brought back from the old one, it is unpaid there again");
+  // the new ledger deleted for everyone: what had come to it goes back first
+  await pa.mouse.move(200, 640);
+  await pa.locator(".ui-toast").waitFor({ state: "detached" });
+  await pa.locator(".split-bar button").first().click();
+  await pa.locator(".split-ledger", { hasText: "圣诞大餐" }).click();
+  await pa.locator(".split-standing").first().waitFor();
+  await again();
+  await pb.waitForFunction(`document.querySelector(".split-square")`);
+  await pa.mouse.move(200, 640);
+  await pa.locator(".ui-toast").waitFor({ state: "detached" });
+  await button(pa, "more").click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("eraseIt")) }).click();
+  await pa.getByRole("dialog").getByText(say("zh", "eraseSendsBack", { name: "生日聚餐" })).waitFor();
+  await nap(600);
+  await pa.screenshot({ path: join(out, "carry-erase-zh-390x664.png") });
+  const yes = pa.getByRole("dialog").getByRole("button", { name: t("eraseYes"), exact: true });
+  const asked = await yes.boundingBox();
+  ok(!!asked && asked.y + asked.height <= 664, `deleting is asked about in sight, down to its buttons (${asked ? Math.round(asked.y + asked.height) : "?"} of 664)`);
+  await yes.click();
+  await pa.locator(".split-ledger").first().waitFor();
+  await pb.waitForFunction(`!document.querySelector(".split-square")`);
+  ok((await planOf(pb)).filter((x) => !x.includes("已转")).length === 2 && (await pa.locator(".split-ledger").count()) === 1, "the new ledger deleted for everyone: unpaid in the old one again");
+  await c.close();
+  // and a new one, with something left in it too
+  await start(pa, "跨年", ["阿甲", "阿乙", "阿丙"]);
+  await synced();
+  await spend(pa, "200");
+  await synced();
+  // a third ledger, in US dollars, in English on the narrowest phone: at today's rate
+  await pa.locator(".split-bar button").first().click();
+  await start(pa, "西雅图", ["阿甲", "阿乙", "阿丙"]);
+  await synced();
+  await pa.evaluate((id) => {
+    const kept = JSON.parse(localStorage.getItem("changle.split.v2")!);
+    for (const h of kept.held) if (h.server.id === id) h.server.currency = "USD";
+    localStorage.setItem("changle.split.v2", JSON.stringify(kept));
+    const settings = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...settings, lang: "en" }));
+  }, path(pa).split("/").pop()!);
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.reload();
+  // (two have something left now: the last one used comes first, and the sheet offers both)
+  await way().click();
+  const which = sheet.getByRole("list", { name: say("en", "carryWhich") }).getByRole("button");
+  await which.first().waitFor();
+  ok((await which.count()) === 2, `two ledgers with something left, to choose from (${(await which.allInnerTexts()).map(flat).join(" | ")})`);
+  await which.filter({ hasText: "生日聚餐" }).click();
+  await pa.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+  await nap(400);
+  const usd = flat(await sheet.innerText());
+  ok(usd.includes("At today's rate: 1 CAD = ") && /Import (US)?\$35\.\d\d/.test(usd), `from Canadian dollars to US ones, at today's rate (${usd.slice(-160)})`);
+  await pa.screenshot({ path: join(out, "carry-usd-en-320x568.png") });
+  const wide = await pa.evaluate(() => [...document.querySelectorAll("dialog[open] *")].filter((e) => { const r = e.getBoundingClientRect(); return !e.closest(".split-books") && r.width > 1 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).length);
+  ok(wide === 0, "in English at 320 nothing is wider than the phone (the ledgers slide in a row of their own)");
+  await b.close();
+  await a.close();
+}
+
+// ---------- import: 导入之前的账单, people under other names ----------
+/**
+ * 导入之前的账单 where the names don't agree (Steve, 2026-12-25: 人的名字在每个账单会有不同的情况…你要先问用户这个是上次那个账单的…吗;
+ * Import.tsx, alike.ts): the sheet that comes up by itself asks about each one, brings along who isn't there, leaves out what
+ * is ticked off, and remembers what it was told. Then with nothing left anywhere, with ten people, and in English on the
+ * narrowest phone.
+ */
+async function importing() {
+  if (!local) {
+    console.log("import: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  const a = await phone(390, 844, "zh");
+  const pa = await open(a, true);
+  const synced = (page = pa) => page.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  const sheet = pa.getByRole("dialog");
+  const bring = sheet.locator(".ui-sheet-footer .ui-button").last();
+  const ready = () => pa.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+  const back = async (page = pa) => page.locator(".split-bar button").first().click();
+  const picks = async () => (await sheet.locator(".split-pick").allInnerTexts()).map(flat);
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  /** the smallest thing to tap on the sheet, and whether anything runs out at a side (the ledgers' own row slides) */
+  const room = (page = pa) =>
+    page.locator("dialog[open]").evaluate((d) => {
+      const shown = [...d.querySelectorAll("button:not(.ui-sheet-handle), select")].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
+      const out = [...d.querySelectorAll("*")].filter((e) => !e.closest(".split-books")).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 1);
+      return { small: Math.round(Math.min(...shown.map((r) => r.height))), wide: Math.round(Math.max(0, ...out.map((r) => r.right - innerWidth), ...out.map((r) => -r.left))) };
+    });
+
+  // 1. five at the first dinner: four owe you $20. At the next, two of them under other names, and two who aren't there
+  await start(pa, "跨年大餐", ["Kevin", "Emma", "小林", "阿强"]);
+  await synced();
+  await spend(pa, "100");
+  await synced();
+  await back();
+  await start(pa, "圣诞大餐", ["Kevn", "艾玛", "小美"], true);
+  await sheet.getByRole("heading", { name: t("importCame") }).waitFor();
+  const same = sheet.locator(".split-same");
+  await same.first().waitFor();
+  const asked = (await same.allInnerTexts()).map(flat);
+  const ask = (here: string, there: string) => `${say("zh", "importSame", { here, name: "跨年大餐", there })} ${say("zh", "importSameToo", { due: say("zh", "dueYou", { amount: "$20.00" }) })}`;
+  ok(asked.length === 2 && asked[0].includes(ask("Kevn", "Kevin")) && asked[1].includes(ask("艾玛", "Emma")), `it asks about both, with what they still owe (${asked.join(" | ")})`);
+  ok((await sheet.locator(".split-pick").count()) === 0 && (await bring.isDisabled()) && flat(await bring.innerText()) === t("importPick"), `nobody is taken for anybody: nothing goes until one is answered (${flat(await bring.innerText())})`);
+  const line = flat(await sheet.locator(".split-absent-line").innerText());
+  ok(line.includes(say("zh", "carryStay", { who: "小林、阿强", n: 2 })), `who isn't here is said in a line (${line})`);
+  await nap(400);
+  await pa.screenshot({ path: join(out, "import-names-zh-390x844.png") });
+  await axe("asked about names");
+  const first = await room();
+  ok(first.small >= 44 && first.wide <= 0, `nothing to tap under 44px (${first.small}), nothing out at a side (${first.wide})`);
+  // one is; the other isn't, comes along by her own name, and is, after all
+  const answer = (i: number, yes: boolean) => same.nth(i).getByRole("button", { name: t(yes ? "importSameYes" : "importSameNo"), exact: true });
+  await answer(0, true).click();
+  await ready();
+  ok((await picks()).join() === `${say("zh", "paysYou", { from: "Kevn" })} ${say("zh", "importAka", { name: "跨年大餐", there: "Kevin" })} $20.00` && flat(await bring.innerText()) === say("zh", "carryDo", { amount: "$20.00" }), `是 TA: hers goes, under the name here (${(await picks()).join(" | ")})`);
+  await answer(1, false).click();
+  const else1 = same.nth(1).locator("select");
+  const choices = (await else1.locator("option").allInnerTexts()).map(flat);
+  ok(choices.join() === [t("importLeave"), t("importJoin"), say("zh", "importIs", { name: "小美" })].join(), `不是: left out, brought along, or somebody else here (${choices.join(", ")})`);
+  await else1.selectOption("+");
+  ok((await picks()).some((x) => x === `${say("zh", "paysYou", { from: "Emma" })} $20.00`) && flat(await same.nth(1).innerText()).includes(say("zh", "importJoinWhy", { who: "Emma" })), `brought along: said what that does (${flat(await same.nth(1).innerText())})`);
+  await answer(1, true).click();
+  ok((await picks()).some((x) => x.startsWith(say("zh", "paysYou", { from: "艾玛" }))) && (await else1.count()) === 0 && (await answer(1, true).getAttribute("aria-pressed")) === "true", `and changed back: 艾玛 is Emma (${(await picks()).join(" | ")})`);
+  // those who aren't here, one by one
+  await sheet.getByRole("button", { name: t("importSort"), exact: true }).click();
+  const absent = sheet.locator(".split-absent > li");
+  ok((await absent.count()) === 2, "one line each for who isn't here");
+  await absent.filter({ hasText: "小林" }).locator("select").selectOption("+");
+  ok((await picks()).length === 3 && flat(await bring.innerText()) === say("zh", "carryDo", { amount: "$60.00" }), `小林 comes along: three transfers, $60.00 (${flat(await bring.innerText())})`);
+  // one left out, and put back
+  const kevn = sheet.locator("button.split-pick", { hasText: "Kevn" });
+  await kevn.click();
+  ok((await kevn.getAttribute("aria-pressed")) === "false" && flat(await bring.innerText()) === say("zh", "carryDo", { amount: "$40.00" }), `one left out: $40.00 (${flat(await bring.innerText())})`);
+  await kevn.click();
+  await absent.first().scrollIntoViewIfNeeded();
+  await nap(400);
+  await pa.screenshot({ path: join(out, "import-along-zh-390x844.png") });
+  await axe("who comes along");
+  await bring.click();
+  await closed(pa);
+  const brought = pa.locator("#split-list .split-row", { hasText: say("zh", "carriedTitle", { name: "跨年大餐" }) });
+  await brought.waitFor();
+  await synced();
+  const seats = (await pa.locator(".split-seat-name").allInnerTexts()).map(flat);
+  ok(flat(await brought.innerText()).includes("$60.00") && seats.includes("小林") && !seats.includes("Emma") && !seats.includes("阿强"), `brought over: $60.00, and 小林 has a seat (${flat(await brought.innerText())}; ${seats.join(", ")})`);
+  await nap(400);
+  await pa.screenshot({ path: join(out, "import-done-zh-390x844.png") });
+  const secondId = path(pa).split("/").pop()!;
+  const kept = await keptBy(pa);
+  const held = kept.held.find((h) => h.server.id === secondId)!;
+  const there = (await onServer(pa, secondId, held.key)).ledger as { members: { name: string }[]; entries: { carried?: { moves?: unknown[] } }[] };
+  ok(there.members.length === 5 && there.entries.length === 1 && there.entries[0].carried?.moves?.length === 3, `the server has it so too (${there.members.map((m) => m.name).join(", ")}; ${there.entries[0].carried?.moves?.length} transfers)`);
+  // the old one: only 阿强's is left
+  await back();
+  await pa.locator(".split-ledger", { hasText: "跨年大餐" }).click();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator("#split-settle .split-due").first().waitFor();
+  const oldPlan = await planOf(pa);
+  ok(oldPlan.filter((x) => !x.includes(t("movedStatus")) && !x.includes("已导入")).length === 1 && oldPlan.some((x) => x.includes("阿强") && x.includes("$20.00")), `there, only 阿强's is still to be paid (${oldPlan.join(" | ")})`);
+  await back();
+
+  // 2. the third: Kevn is Kevin, which was said before, so it isn't asked again; and it can still be said that he isn't
+  await start(pa, "年夜饭", ["Kevin", "艾玛"], true);
+  await sheet.getByRole("heading", { name: t("importCame") }).waitFor();
+  await sheet.locator(".split-pick").first().waitFor();
+  const books = sheet.locator(".split-books button");
+  if (await books.count()) await books.filter({ hasText: "圣诞大餐" }).click();
+  await ready();
+  const known = (await picks()).join(" | ");
+  ok(known.includes(`${say("zh", "paysYou", { from: "Kevin" })} ${say("zh", "importAka", { name: "圣诞大餐", there: "Kevn" })}`) && (await same.count()) === 0, `said once, known from then on (${known})`);
+  await nap(400);
+  await pa.screenshot({ path: join(out, "import-known-zh-390x844.png") });
+  await axe("known from before");
+  await sheet.getByRole("button", { name: t("importNotThem"), exact: true }).click();
+  ok(!(await picks()).some((x) => x.includes("Kevin")) && (await absent.filter({ hasText: "Kevn" }).count()) === 1, `不是同一个人: his stays there, and he can be pointed out (${(await picks()).join(" | ")})`);
+  await absent.filter({ hasText: "Kevn" }).locator("select").selectOption({ label: say("zh", "importIs", { name: "Kevin" }) });
+  ok((await picks()).some((x) => x.includes("Kevin")), `and pointed out again (${(await picks()).join(" | ")})`);
+  await sheet.getByRole("button", { name: t("ownNo"), exact: true }).click();
+  await closed(pa);
+  // from the button beside 记一笔: the same, without 先不用; and the phone's back closes it
+  await pa.locator(".split-import-button").click();
+  await sheet.getByRole("heading", { name: t("carryTitle") }).waitFor();
+  ok((await sheet.getByRole("button", { name: t("ownNo"), exact: true }).count()) === 0 && (await sheet.locator(".split-pick").count()) > 0, "from the button: the same sheet, and nothing to put off");
+  await pa.goBack();
+  await closed(pa);
+  ok(path(pa).startsWith("/split/") && (await pa.locator(".split-dock").count()) === 1, "the phone's back closes it, and stays on the ledger");
+  // a ledger the server wouldn't make (today's allowance used up): nothing goes to it, or the others would be told it went where nobody can look
+  await a.route("**/split/api/ledgers", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "limit" }) }) : route.fallback()));
+  await back();
+  await start(pa, "周二晚饭", ["Kevn", "艾玛"], true);
+  await nap(2500);
+  const came = await pa.locator("dialog[open]").count();
+  await pa.locator(".split-import-button").click();
+  await sheet.locator(".split-pick").first().waitFor();
+  await sheet.getByText(t("notMade")).waitFor();
+  ok(came === 0 && (await bring.isDisabled()), "a ledger that isn't on the server yet: nothing comes up by itself, and from the button it says why nothing can go yet");
+  await a.close();
+
+  // 3. nothing left in any of them
+  const b = await phone(390, 664, "zh");
+  const pb = await open(b, true);
+  await start(pb, "火锅局", ["小林"]);
+  await synced(pb);
+  await spend(pb, "50");
+  await synced(pb);
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator("button.split-due-ring:not(.is-paid)").click();
+  await synced(pb);
+  await back(pb);
+  await start(pb, "早茶", ["小林"], true);
+  await nap(2500);
+  ok((await pb.locator("dialog[open]").count()) === 0 && (await pb.locator(".split-import-button").count()) === 1 && (await pb.locator(".split-import-icon > i").count()) === 0, "all paid there: nothing comes up, and the button has no dot");
+  await pb.locator(".split-import-button").click();
+  await pb.getByRole("dialog").getByText(t("importNone")).waitFor();
+  await nap(400);
+  await pb.screenshot({ path: join(out, "import-none-zh-390x664.png") });
+  await axe("nothing to import", pb);
+  await pb.getByRole("dialog").getByRole("button", { name: t("gotIt"), exact: true }).click();
+  await closed(pb);
+  await b.close();
+
+  // 4. ten at both, on the smallest phone, in English
+  const ten = ["Alex", "Bruno", "Chloe", "Dmitri", "Elena", "Farid", "Grace", "Hassan", "Ingrid"];
+  const c = await phone(320, 568, "zh");
+  const pc = await open(c, true);
+  await start(pc, "Friendsgiving", ten);
+  await synced(pc);
+  await spend(pc, "300");
+  await synced(pc);
+  await back(pc);
+  await start(pc, "New Year's Eve", ten.map((n, i) => (i === 3 ? "Dimitri" : n)));
+  await synced(pc);
+  await pc.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...settings, lang: "en" }));
+  });
+  await pc.reload();
+  await pc.locator(".split-dock").waitFor();
+  const dock = async (width: number, height: number) => {
+    await pc.setViewportSize({ width, height });
+    await nap(300);
+    return pc.locator(".split-page > .split-dock > .split-dock-row").evaluate((d) => {
+      const all = [...d.children].map((x) => x.getBoundingClientRect());
+      const add = d.querySelector(".ui-button-content")!;
+      return { small: Math.round(Math.min(...all.map((r) => Math.min(r.width, r.height)))), out: Math.round(Math.max(...all.map((r) => r.right)) - innerWidth), lines: Math.round(add.getBoundingClientRect().height / parseFloat(getComputedStyle(add).lineHeight)), n: all.length };
+    });
+  };
+  const [usual, less, least] = [await dock(390, 664), await dock(360, 640), await dock(320, 568)];
+  ok([usual, less, least].every((d) => d.n === 4 && d.small >= 44 && d.out <= 0) && usual.lines === 1 && less.lines === 1 && least.lines <= 2, `four at the thumb in English at 390, 360 and 320 (${JSON.stringify([usual, less, least])})`);
+  await pc.screenshot({ path: join(out, "import-dock-en-320x568.png") });
+  await pc.locator(".split-import-button").click();
+  const theirs = pc.getByRole("dialog");
+  await theirs.locator(".split-pick").first().waitFor();
+  await pc.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+  await nap(400);
+  await pc.screenshot({ path: join(out, "import-ten-en-320x568.png") });
+  const small = await room(pc);
+  ok((await theirs.locator(".split-pick").count()) === 8 && (await theirs.locator(".split-same").count()) === 1 && small.small >= 44 && small.wide <= 0, `ten people: eight go as they are, one is asked about (${await theirs.locator(".split-pick").count()}; ${JSON.stringify(small)})`);
+  await axe("ten people, in English", pc);
+  await theirs.getByRole("button", { name: say("en", "importSameYes"), exact: true }).click();
+  const all = theirs.locator(".ui-sheet-footer .ui-button-primary");
+  ok(flat(await all.innerText()) === say("en", "carryDo", { amount: "$270.00" }), `and all nine: ${flat(await all.innerText())}`);
+  await all.click();
+  await closed(pc);
+  await pc.getByRole("tab", { name: say("en", "settle") }).click();
+  await pc.locator("#split-settle .split-due").first().waitFor();
+  ok((await planOf(pc)).length === 9, `nine to pay (${(await planOf(pc)).length})`);
+  await c.close();
+}
+
+// ---------- manual: 怎么用 ----------
+/**
+ * 怎么用 (Steve, 2026-12-25: 做一个 user manual 来给新用户引导该怎么用这个软件; Manual.tsx, at /split/guide), on a phone that has never
+ * been here, in Chinese at 390 and in English at 320. What it says is manualWords.ts, and tests/split-manual.test.ts holds that to
+ * the words on the buttons; here it is the page: everything in it opens, is there and can be read, and there is a way in and out.
+ */
+async function manualing() {
+  const { ASKS, GUIDE } = await import("../src/split/manualWords");
+  const { SHOTS } = await import("../src/split/manualShots");
+  const topics = GUIDE.flatMap((p) => p.topics);
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (const [lang, width, height] of [["zh", 390, 844], ["en", 320, 568]] as const) {
+    const at = `${lang} ${width}x${height}`;
+    const w = (k: Word) => W[k][lang];
+    const a = await phone(width, height, lang);
+    await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const pa = await a.newPage();
+    watch(pa);
+    /** its pictures, as they come */
+    const came = new Map<string, number>();
+    pa.on("response", (r) => {
+      const file = /\/art\/split-manual\/([^/]+)$/.exec(new URL(r.url()).pathname)?.[1];
+      if (file) came.set(file, r.status());
+    });
+    const page = pa.locator(".split-manual");
+    const fold = (id: string) => page.locator(`#${id}`);
+    const isOpen = (id: string) => fold(id).evaluate((el) => el.classList.contains("is-open"));
+    /** where something is on the glass, against the foot of the chips; and which chip is lit */
+    const under = async (id: string) => {
+      await nap(500);
+      return pa.evaluate((x) => {
+        const chips = document.querySelector(".split-manual-chips")!.getBoundingClientRect();
+        return { by: Math.round(document.getElementById(x)!.getBoundingClientRect().top - chips.bottom), lit: document.querySelector('.split-manual-chips [aria-current="true"]')?.textContent ?? "" };
+      }, id);
+    };
+    const wrong = async (name: string) => {
+      const said = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id} ${v.nodes.slice(0, 3).map((n) => n.target).join(" ")}`);
+      const small = await pa.evaluate(() => [...document.querySelectorAll<HTMLElement>(".split-manual button")].filter((b) => b.getClientRects().length && Math.min(b.offsetHeight, b.offsetWidth) < 44).map((b) => b.textContent));
+      const wide = await pa.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      ok(!said.length && !small.length && wide <= 0, `${at}: ${name}: nothing found by axe, nothing too small to press, nothing too wide${said.length + small.length ? ` (${[...said, ...small].join("; ")})` : ""}`);
+    };
+
+    // from the first page, where nobody has a ledger yet
+    await pa.goto(`${base}/split`);
+    const way = pa.getByRole("button", { name: w("guide"), exact: true });
+    await way.click();
+    await page.waitFor();
+    ok(new URL(pa.url()).pathname === "/split/guide" && (await pa.locator(".split-manual-fold").count()) === topics.length + ASKS.length && (await pa.locator(".split-manual-fold.is-open").count()) === 0, `${at}: from the first page to ${topics.length} topics and ${ASKS.length} questions, all of them shut`);
+    ok((await page.locator(".split-manual-how").evaluateAll((all) => all.every((el) => (el as HTMLElement).inert && el.getBoundingClientRect().height < 1))) && came.size === 0, `${at}: what is in them is neither read out nor fetched`);
+    await pa.screenshot({ path: join(out, `manual-${lang}-${width}x${height}.png`) });
+    await wrong("shut");
+
+    // one of the three steps: its topic opens, under the chips
+    await page.locator(".split-manual-quick button").nth(1).click();
+    await nap(500);
+    const add = await under("add");
+    ok((await isOpen("add")) && add.by >= 0 && add.by < 120, `${at}: a tap on the second step opens 记一笔, in sight under the chips (${add.by}px)`);
+
+    // every topic, by a finger
+    const missing: string[] = [];
+    for (const t of topics) {
+      if (!(await isOpen(t.id))) await fold(t.id).locator("> button").click();
+      const [steps, pictures] = [await fold(t.id).locator(".split-manual-steps > li").count(), await fold(t.id).locator("svg image").count()];
+      if (!(await isOpen(t.id)) || steps !== t.how.length || pictures !== (t.shots ?? []).length || !pictures) missing.push(`${t.id}: ${steps} steps, ${pictures} pictures`);
+    }
+    for (let i = 1; i <= ASKS.length; i++) await fold(`ask${i}`).locator("> button").click();
+    ok(!missing.length && (await pa.locator(".split-manual-fold.is-open").count()) === topics.length + ASKS.length, `${at}: each opens, with its steps and its pictures${missing.length ? ` (not ${missing.join("; ")})` : ""}`);
+    const wanted = topics.flatMap((t) => t.shots ?? []).map((n) => SHOTS[n][lang].file);
+    for (let i = 0; i < 40 && wanted.some((f) => !came.has(f)); i++) await nap(250);
+    ok(wanted.every((f) => came.get(f) === 200), `${at}: ${wanted.length} pictures, every one of them there${wanted.every((f) => came.get(f) === 200) ? "" : ` (not ${wanted.filter((f) => came.get(f) !== 200).join(", ")})`}`);
+    const torn = await page.locator(".split-manual-steps b > span, .split-manual-note b > span").evaluateAll((all) => all.filter((el) => el.getClientRects().length > 1 || el.getBoundingClientRect().right > el.closest("li, p")!.getBoundingClientRect().right + 1).map((el) => el.textContent));
+    ok(!torn.length, `${at}: what a button says stays in one piece${torn.length ? ` (not ${torn.join("; ")})` : ""}`);
+    await wrong("everything open");
+
+    // the chips, and the way back in one step, however much was opened
+    await page.locator(".split-manual-chips button").last().click();
+    const asks = await under("asks");
+    ok(asks.lit === (await page.locator(".split-manual-chips button").last().innerText()) && asks.by < height / 2, `${at}: the last chip goes to the questions and is lit (${asks.lit}, ${asks.by}px)`);
+    await pa.goBack();
+    await page.waitFor({ state: "detached" });
+    ok(new URL(pa.url()).pathname === "/split", `${at}: the phone's back button leaves it in one step`);
+
+    // sent on: by its link, with the topic that is open
+    await pa.goto(`${base}/split/guide?from=friend#cover`);
+    await page.waitFor();
+    const cover = await under("cover");
+    ok((await isOpen("cover")) && cover.by >= 0 && cover.by < 40 && cover.lit === GUIDE.find((p) => p.topics.some((t) => t.id === "cover"))!.name[lang], `${at}: a topic by its address: open, right under the chips (${cover.by}px), and its part's chip lit (${cover.lit})`);
+    await pa.evaluate(() => void (location.hash = "import"));
+    const before = await under("before");
+    ok((await isOpen("import")) && before.by >= -20 && before.by < 60, `${at}: the first of its part comes with the part's name over it (${before.by}px)`);
+    await page.getByRole("button", { name: lang === "zh" ? "发给朋友" : "Send to a friend", exact: true }).click();
+    await pa.locator(".ui-toast").waitFor();
+    const link = await pa.evaluate(() => navigator.clipboard.readText());
+    ok(link === `${site}/split/guide?from=friend#import`, `${at}: sent on, the link opens there too (${link})`);
+    // (what was said lies over the bar until it has been read; a mouse left on it would hold it there)
+    await pa.mouse.move(width / 2, height / 2);
+    await pa.locator(".ui-toast").waitFor({ state: "detached" });
+    // opened by a link there is nothing to go back to in here: the arrow leads to 两清's own first page
+    await pa.getByRole("button", { name: w("back"), exact: true }).click();
+    await page.waitFor({ state: "detached" });
+    ok(new URL(pa.url()).pathname === "/split" && (await pa.getByRole("button", { name: w("start"), exact: true }).count()) > 0, `${at}: from a link, the arrow leads to 两清's first page`);
+    await a.close();
+  }
+
+  // started from its foot; from the new ledger and from its ⋯, and back on the ledger
+  if (local) {
+    const b = await phone(390, 664, "zh");
+    const pb = await b.newPage();
+    watch(pb);
+    await pb.goto(`${base}/split/guide`);
+    await pb.locator(".split-manual-end button").first().click();
+    const sheet = pb.getByRole("dialog");
+    await sheet.locator("input").nth(0).fill("聚餐");
+    await nameMe(sheet, "我");
+    await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+    await pastInvite(pb);
+    await button(pb, "addExpense").waitFor();
+    const ledger = new URL(pb.url()).pathname;
+    ok(/^\/split\/[\w-]{20,}/.test(ledger), "one started from the foot of it");
+    await pb.locator(".split-howto").click();
+    await pb.locator(".split-manual").waitFor();
+    await pb.locator(".split-manual-fold > button").nth(3).click();
+    await pb.goBack();
+    await button(pb, "addExpense").waitFor();
+    ok(new URL(pb.url()).pathname === ledger, "怎么用 under a new ledger's first steps, and back on the ledger");
+    await spend(pb, "30");
+    ok((await pb.locator(".split-howto").count()) === 0, "once something is recorded it is out of the way");
+    await button(pb, "more").click();
+    await pb.getByRole("dialog").getByRole("button", { name: re(t("guide")) }).click();
+    await pb.locator(".split-manual").waitFor();
+    await button(pb, "back").click();
+    await button(pb, "addExpense").waitFor();
+    ok(new URL(pb.url()).pathname === ledger && (await pb.locator("dialog[open]").count()) === 0, "and in its ⋯: the arrow leads back to the ledger, with nothing over it");
+    await b.close();
+  }
+
+  // no signal as it is asked for: said, and it opens by itself once there is one (the site's own guard)
+  const c = await phone(390, 664, "zh");
+  const pc = await c.newPage();
+  watch(pc, true);
+  await pc.goto(`${base}/split`);
+  await button(pc, "guide").waitFor();
+  await nap(600);
+  const asked = errors.length;
+  await c.setOffline(true);
+  await button(pc, "guide").click();
+  await pc.locator(".broken").waitFor({ timeout: 20_000 });
+  await pc.waitForFunction(`/没连上/.test(document.querySelector(".broken")?.textContent ?? "")`, undefined, { timeout: 20_000 });
+  await c.setOffline(false);
+  await pc.locator(".split-manual").waitFor({ timeout: 40_000 });
+  // (the browser says each time that the file didn't come: meant here)
+  errors.splice(asked);
+  ok(new URL(pc.url()).pathname === "/split/guide", "no signal: it says so, and opens by itself once there is one");
+  await c.close();
+}
+
+// ---------- late: 过几天没转加利息 ----------
+/**
+ * 过几天没转加利息 (Steve, 2026-12-24; Late.tsx) on a ledger that is ten days old: this phone's clock is ten days behind while
+ * the dinner is recorded and the interest switched on (three days, then 0.05% a day), and a friend's phone is on time: a week
+ * late, $100.00 is $100.35 everywhere it is said. Paid, it is kept beside what it squares; the one who is owed can let it off.
+ */
+async function lateness() {
+  if (!local) {
+    console.log("late: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  const TEN = 10 * 86_400_000;
+  const a = await phone(390, 664, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  await a.clock.setSystemTime(Date.now() - TEN);
+  const pa = await open(a, true);
+  const synced = () => pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  await start(pa, "圣诞大餐", ["阿甲", "阿乙"]);
+  await synced();
+  await spend(pa, "300");
+  await synced();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const row = pa.locator(".split-late");
+  await row.scrollIntoViewIfNeeded();
+  ok(flat(await row.innerText()) === `${t("lateRow")} ${t("lateRowOff")} ${t("lateOff")}` && ((await row.boundingBox())?.height ?? 0) >= 44, `off to begin with, a line under the list (${flat(await row.innerText())})`);
+  await pa.screenshot({ path: join(out, "late-off-zh-390x664.png") });
+  await row.click();
+  const sheet = pa.getByRole("dialog");
+  await sheet.getByRole("heading", { name: t("lateRow") }).waitFor();
+  await nap(300);
+  const shown = async () => (await sheet.locator(".split-late-set output").allInnerTexts()).map(flat).join(", ");
+  const day = (after: number, lang: Lang = "zh") => {
+    // (the days as the page counts them: in B.C., from the day the dinner was recorded there)
+    const n = Math.floor((Date.now() - TEN - 7 * 3_600_000) / 86_400_000) + after;
+    return dayName(new Date(n * 86_400_000).toISOString().slice(0, 10), lang, new Date(Date.now() - 7 * 3_600_000).getUTCFullYear());
+  };
+  const example = flat(await sheet.locator(".split-late-example").innerText());
+  ok((await shown()) === "3 天, 0.05%" && (await sheet.locator(".split-late-best").count()) === 1 && flat(await sheet.innerText()).includes("一年 18.25%") && example.includes("$101.50") && example.includes(day(3)), `opened at what we'd pick, with what it does to a transfer of this ledger (${example})`);
+  await pa.screenshot({ path: join(out, "late-sheet-zh-390x664.png") });
+  await axe("the sheet");
+  const press = async (w: Word, times: number) => {
+    for (let i = 0; i < times; i++) await sheet.getByRole("button", { name: t(w), exact: true }).click();
+  };
+  await press("lateHigher", 4);
+  const most = await sheet.getByRole("button", { name: t("lateHigher"), exact: true }).isDisabled();
+  await press("lateMore", 6);
+  ok(most && (await shown()) === "14 天, 0.09%" && flat(await sheet.innerText()).includes("一年 32.85%"), `no more than 0.09% a day, 32.85% a year; the days by one for a week, then by the ones people say (${await shown()})`);
+  await press("lateLower", 8);
+  ok(await sheet.getByRole("button", { name: t("lateLower"), exact: true }).isDisabled(), "and no less than 0.01%");
+  await sheet.getByRole("button", { name: say("zh", "lateUseBest", { days: 3, rate: "0.05%" }), exact: true }).click();
+  ok((await shown()) === "3 天, 0.05%", "one tap goes back to what we'd pick");
+  await sheet.getByRole("button", { name: t("lateTurnOn"), exact: true }).click();
+  await closed(pa);
+  await synced();
+  await pa.locator(".ui-toast", { hasText: say("zh", "lateIsOn", { day: day(3) }) }).waitFor();
+  ok(flat(await row.innerText()) === `${say("zh", "lateUntil", { day: day(3) })} ${say("zh", "lateAfter", { rate: "0.05%", year: "18.25%" })}`, `on: by when there is none, and what comes after (${flat(await row.innerText())})`);
+  const id = path(pa).split("/").pop()!;
+  const key = (await keptBy(pa)).held[0].key;
+  type There = { late?: { days: number; rate: number }; entries: { kind?: string; amount: number; late?: number; from?: string; gone?: number }[] };
+  const there = async () => (await onServer(pa, id, key)).ledger as unknown as There;
+  const kept = (await there()).late;
+  ok(kept?.days === 3 && kept.rate === 5, `for everyone: the server has it (${JSON.stringify(kept)})`);
+  await axe("结清 with it on");
+  // a friend, on time: a week late
+  await button(pa, "more").click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("invite")) }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
+  const invite = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const b = await phone(390, 664, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(invite);
+  await pb.locator(".split-who").getByRole("button", { name: re("阿甲") }).click();
+  await pb.locator(".split-standing").waitFor();
+  const word = pb.locator(".split-settle-nudge", { hasText: say("zh", "lateMany", { n: 7 }) });
+  await word.waitFor();
+  await pb.screenshot({ path: join(out, "late-list-zh-390x664.png") });
+  await word.getByRole("button", { name: t("settleSee"), exact: true }).click();
+  await pb.locator("svg.split-graph").waitFor();
+  await nap(700);
+  const plan = await planOf(pb);
+  const labels = (await pb.locator(".split-graph-label text").allTextContents()).map(flat);
+  const rowB = pb.locator(".split-late");
+  ok(plan.length === 2 && plan.every((x) => x.includes("$100.35") && x.includes(say("zh", "lateIn", { amount: "$0.35" }))) && labels.every((x) => x === "$100.35") && flat(await rowB.innerText()).startsWith(say("zh", "lateNow", { days: say("zh", "lateMany", { n: 7 }) })), `a friend's phone a week late: 35 cents on each, in the list and in the picture (${plan.join(" | ")}; ${labels.join()}; ${flat(await rowB.innerText())})`);
+  await pb.evaluate(() => window.scrollTo(0, 0));
+  await pb.screenshot({ path: join(out, "late-graph-zh-390x664.png") });
+  await rowB.scrollIntoViewIfNeeded();
+  await pb.screenshot({ path: join(out, "late-on-zh-390x664.png") });
+  await axe("a week late", pb);
+  // theirs, opened: what of it is interest; whoever pays can't let themselves off
+  await pb.locator(".split-due", { hasText: "你 给 我" }).locator("button.split-row").click();
+  const theirs = pb.getByRole("dialog");
+  await theirs.getByText(say("zh", "latePart", { amount: "$100.00", late: "$0.35", days: say("zh", "lateMany", { n: 7 }) })).waitFor();
+  ok((await theirs.getByRole("button", { name: say("zh", "lateWaive", { amount: "$100.00" }) }).count()) === 0, "their own, opened: $100.00 and 35 cents; and no letting oneself off");
+  await nap(300);
+  await pb.screenshot({ path: join(out, "late-theirs-zh-390x664.png") });
+  await theirs.getByRole("button", { name: t("sentIt"), exact: true }).click();
+  await closed(pb);
+  await pb.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => !h.waiting.length)`);
+  const paid = (await there()).entries.filter((e) => e.kind === "transfer");
+  ok(paid.length === 1 && paid[0].amount === 10_000 && paid[0].late === 35, `paid: $100.00 squared, and 35 cents kept beside it (${JSON.stringify(paid.map(({ amount, late }) => ({ amount, late })))})`);
+  // the ten days are over on this phone too: its page finds out as it comes back to the front
+  await a.clock.setSystemTime(Date.now());
+  await pa.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await pa.locator(".split-late.is-late").waitFor();
+  const mine = await planOf(pa);
+  ok(mine.some((x) => x.includes("阿甲") && x.includes("已转") && x.includes("$100.35")) && mine.some((x) => x.includes("阿乙") && x.includes("$100.35") && !x.includes("已转")), `on this phone: one paid with its 35 cents, one still growing (${mine.join(" | ")})`);
+  // the picture that goes to the group says it
+  await button(pa, "sendPicture").click();
+  const poster = pa.getByRole("dialog");
+  await poster.locator(".split-picture img").waitFor({ timeout: 20_000 });
+  const read = flat((await poster.locator(".split-picture img").getAttribute("alt")) ?? "");
+  ok(read.includes(say("zh", "lateTermsNow", { days: say("zh", "lateMany", { n: 7 }), today: day(10), rate: "0.05%", year: "18.25%" })), `the picture for the group says how late, and how much a day and a year (${read.slice(0, 160)}…)`);
+  await nap(500);
+  await pa.screenshot({ path: join(out, "late-picture-zh-390x664.png") });
+  writeFileSync(join(out, "late-poster-zh.png"), Buffer.from(await poster.locator(".split-picture img").evaluate(async (img) => [...new Uint8Array(await (await fetch((img as HTMLImageElement).src)).arrayBuffer())])));
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // through a 查看链接: it says how it stands, and there is nothing to press
+  await button(pa, "viewLink").click();
+  await pa.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
+  const link = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const c = await phone(390, 664, "zh");
+  const pc = await c.newPage();
+  watch(pc, true);
+  await pc.goto(link);
+  await pc.locator(".split-viewing").waitFor({ timeout: 15_000 });
+  await pc.getByRole("tab", { name: t("settle") }).click();
+  const read3 = await pc.locator(".split-late").evaluate((e) => ({ tag: e.tagName, text: (e as HTMLElement).innerText.replace(/\s+/g, " ").trim() }));
+  ok(read3.tag === "P" && read3.text.startsWith(say("zh", "lateNow", { days: say("zh", "lateMany", { n: 7 }) })), `through a 查看链接: said, and nothing to press (${read3.text})`);
+  await c.close();
+  // the other one: a reminder says it, and it can be let off
+  await pa.locator(".split-due", { hasText: "阿乙 给 你" }).locator("button.split-row").click();
+  await sheet.locator(".split-remind-text").waitFor();
+  const asked = flat(await sheet.locator(".split-remind-text").innerText());
+  ok(asked.includes("$100.35") && asked.includes(say("zh", "remindTextLate", { late: "$0.35", days: say("zh", "lateMany", { n: 7 }) })), `a reminder says how much of it is interest (${asked})`);
+  await nap(300);
+  await pa.screenshot({ path: join(out, "late-waive-zh-390x664.png") });
+  await axe("a late one, opened");
+  await sheet.getByRole("button", { name: say("zh", "lateWaive", { amount: "$100.00" }), exact: true }).click();
+  await closed(pa);
+  await synced();
+  await pa.locator(".split-square").waitFor();
+  const all = (await there()).entries.filter((e) => e.kind === "transfer" && e.gone === undefined);
+  ok(all.length === 2 && all.filter((e) => e.late).length === 1 && (await row.count()) === 0, `let off: just the $100.00, everyone is square, and nothing is left to say about interest (${JSON.stringify(all.map(({ amount, late }) => ({ amount, late })))})`);
+  // in 账目, and in the record
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  const list = (await pa.locator("#split-list .split-row").allInnerTexts()).map(flat);
+  ok(list.some((x) => x.includes("$100.35") && x.includes(say("zh", "lateIn", { amount: "$0.35" }))) && list.some((x) => x.includes("阿乙") && x.includes("$100.00") && !x.includes("利息")), `账目: what was paid, and how much of it was interest (${list.join(" | ")})`);
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("history")) }).click();
+  await pa.getByRole("dialog").locator(".split-history-line").first().waitFor({ timeout: 15_000 });
+  const record = (await pa.getByRole("dialog").locator(".split-history-line").allInnerTexts()).map(flat);
+  ok(record.some((x) => x.includes(say("zh", "historyLate", { days: "3 天", rate: "0.05%", year: "18.25%" }))) && record.some((x) => x.includes(say("zh", "planLate", { amount: "$0.35" }))), `改动记录 says both (${record.slice(0, 3).join(" | ")})`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // in English on the narrowest phone, with the last one taken back; and off again
+  await pb.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...settings, lang: "en" }));
+  });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator(".split-due", { hasText: "阿乙" }).locator("button.split-due-ring").click();
+  await pa.locator(".split-late.is-late").waitFor();
+  await synced();
+  await pb.setViewportSize({ width: 320, height: 568 });
+  await pb.reload();
+  await pb.locator("#split-tab-settle, [role=tab]").nth(1).click();
+  await rowB.scrollIntoViewIfNeeded();
+  ok(flat(await rowB.innerText()) === `${say("en", "lateNow", { days: say("en", "lateMany", { n: 7 }) })} ${say("en", "lateEach", { rate: "0.05%", year: "18.25%" })}`, `in English (${flat(await rowB.innerText())})`);
+  await nap(300);
+  await pb.screenshot({ path: join(out, "late-on-en-320x568.png") });
+  await rowB.click();
+  await pb.getByRole("dialog").getByRole("heading", { name: say("en", "lateRow") }).waitFor();
+  await nap(300);
+  await pb.screenshot({ path: join(out, "late-sheet-en-320x568.png") });
+  const wide = await pb.evaluate(() => [...document.querySelectorAll("dialog[open] *, .split-late, .split-late *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).length);
+  ok(wide === 0, "at 320 nothing is wider than the phone");
+  await pb.getByRole("dialog").getByRole("button", { name: say("en", "lateTurnOff"), exact: true }).click();
+  await closed(pb);
+  await pa.waitForFunction(`!document.querySelector(".split-late.is-late")`);
+  const off = await planOf(pa);
+  ok((await there()).late === undefined && off.some((x) => x.includes("阿乙") && x.includes("$100.00")) && off.some((x) => x.includes("阿甲") && x.includes("$100.35")), `switched off on one phone, off on the other: what is unpaid is what it was, what was paid stays (${off.join(" | ")})`);
+  await b.close();
   await a.close();
 }
 
@@ -6107,7 +7816,7 @@ async function worsting() {
   await start(pa, ledgerName, people);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
   await spend(pa, "99999999.99");
-  for (const line of [`滑雪票 1234.56 ${people[1]}付的 大家平分`, `咖啡 0.01 ${people[0]}付的 大家平分`, `油费 88.88 ${people[2]}付的 大家平分`]) {
+  for (const line of [`滑雪票 99999999.98 ${people[1]}付的 大家平分`, `咖啡 0.01 ${people[0]}付的 大家平分`, `油费 88.88 ${people[2]}付的 大家平分`]) {
     await button(pa, "addExpense").click();
     await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
     await pa.getByRole("dialog").locator("textarea").fill(line);
@@ -6147,6 +7856,7 @@ async function worsting() {
     await pa.locator("ul.split-rows.split-people").first().scrollIntoViewIfNeeded();
     await look(pa, "settle-people", lang, size);
     await pa.getByRole("radiogroup", { name: T("settleWay") }).getByRole("radio", { name: T("wayHub") }).click();
+    await pa.locator(".split-hub-change").click();
     await pa.getByRole("dialog").getByRole("heading", { name: T("hubPick") }).waitFor();
     await look(pa, "hub-pick", lang, size);
     await pa.getByRole("dialog").locator(".split-hub-person", { hasText: people[1] }).click();
@@ -6177,7 +7887,7 @@ async function worsting() {
   await spend(pb, "99999999.99");
   await button(pb, "addExpense").click();
   await pb.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
-  await pb.getByRole("dialog").locator("textarea").fill("油费 12345.67 W付的 大家平分");
+  await pb.getByRole("dialog").locator("textarea").fill("油费 99999999.98 W付的 大家平分");
   await pb.getByRole("dialog").locator("textarea").press("Enter");
   await closed(pb);
   await button(pb, "done").click();
@@ -6190,8 +7900,6 @@ async function worsting() {
     await look(pb, "graph", "zh", `${w}x${h}`);
   }
   await pb.getByRole("radiogroup", { name: t("settleWay") }).getByRole("radio", { name: t("wayHub") }).click();
-  await pb.getByRole("dialog").locator(".split-hub-person", { hasText: people[0] }).click();
-  await closed(pb);
   await pb.locator(".split-hub-line").waitFor();
   for (const [w, h] of [[390, 664], [320, 568]]) {
     await pb.setViewportSize({ width: w, height: h });
@@ -6623,12 +8331,13 @@ async function reviewing() {
 // ---------- remind: 催一下 ----------
 /**
  * 催一下 (2026-11-27): on a transfer still to come to you, a friendly reminder: what it says (your
- * 收款方式 and the 查看链接 in it), their phone and email kept on this phone, a text or an email
+ * 收款方式 and the 查看链接 in it), their email in sight and their phone folded away, a text or an email
  * that opens with it, copied, and when it was sent on the row.
  */
 /** The local 两清 server's stand-in mail door (tools/split/tests/rooms): what it was handed since last asked, and how it answers from now on. */
 const serverTest = async (what: string, body: unknown) => (await fetch(`${base}/split/api/test/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
-const mailsSent = async () => (await serverTest("mails", {})) as Record<string, unknown>[];
+/** `by`: only those this account asked for (the thank-yous of a check run just before come out two minutes later, in the middle of the next). */
+const mailsSent = async (by?: string) => ((await serverTest("mails", {})) as Record<string, unknown>[]).filter((m) => !by || m.by === by);
 const doorSays = (is: "open" | "full" | "down") => serverTest("door", { is });
 
 async function reminding() {
@@ -6636,9 +8345,13 @@ async function reminding() {
     console.log("remind: skipped (it starts a ledger, so it needs the server on this machine)");
     return;
   }
+  // (addresses of this run's own: one gets only so many mails a day, from this machine's server too)
+  const tag = Date.now().toString(36);
+  const [jia, jia3, yi, yi2] = ["jia", "jia3", "yi", "yi2"].map((x) => `${x}.${tag}@gmail.com`);
   const a = await phone(390, 664, "zh");
   await a.grantPermissions(["clipboard-read", "clipboard-write"]);
   const pa = await open(a, true);
+  const me = (await signedAs(pa))!;
   await start(pa, "生日", ["阿甲", "阿乙"]);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
   await spend(pa, "90");
@@ -6664,7 +8377,7 @@ async function reminding() {
     (await remind.getAttribute("aria-label")) === say("zh", "remindTitle", { who: "阿甲" }) && lines[0] === say("zh", "remindText", { who: "阿甲", ledger: "生日", amount: "$30.00" }) && lines[1] === say("zh", "remindTextPay", { pay: "steve@gmail.com" }) && /^账目在这里：http:\/\/127\.0\.0\.1:\d+\/split\/[A-Za-z0-9_-]+\/party\?from=friend#v=[A-Za-z0-9_-]+$/.test(lines[2] ?? ""),
     `提醒 阿甲: what it says, with your 收款方式 and the 查看链接 (${lines.join(" / ")})`,
   );
-  ok(!(await remind.getByPlaceholder(t("remindPhoneHint")).isVisible()) && (await remind.locator(".split-pair .ui-button").count()) === 1, "with no share sheet in this browser, one button: it is copied; texts and emails are folded under it");
+  ok(!(await remind.getByPlaceholder(t("remindPhoneHint")).isVisible()) && (await remind.getByPlaceholder(t("remindEmailHint")).isVisible()) && (await remind.locator(".split-pair .ui-button").count()) === 1, "with no share sheet in this browser, one button: it is copied; under it their email, and texts folded away");
   await fieldsIn(pa);
   const sms = remind.getByRole("link", { name: t("remindSms"), exact: true });
   const mail = remind.getByRole("button", { name: t("remindMail"), exact: true });
@@ -6674,28 +8387,28 @@ async function reminding() {
   ok(smsHref.startsWith("sms:6045550123?&body=") && decodeURIComponent(smsHref.split("&body=")[1]) === text, "a phone typed: 发短信 opens Messages to 6045550123 with the reminder written");
   await remind.getByPlaceholder(t("remindEmailHint")).fill("jia@gmail");
   ok(await mail.isDisabled(), "an email that isn't one yet: 发邮件 still can't be pressed");
-  await remind.getByPlaceholder(t("remindEmailHint")).fill("jia@gmail.com");
-  const notes = remind.locator(".split-note");
-  ok((await remind.getByRole("link", { name: t("remindMail"), exact: true }).count()) === 0 && !(await mail.isDisabled()) && (await notes.last().innerText()) === t("remindNoteSite"), "signed in, the ledger on the server: 发邮件 is the site's to send (not the phone's Mail), and the note says it goes from hello@changle.ca, a reply coming to you");
+  await remind.getByPlaceholder(t("remindEmailHint")).fill(jia);
+  const hint = remind.locator(".split-mail-one .split-note");
+  ok((await remind.getByRole("link", { name: t("remindMail"), exact: true }).count()) === 0 && !(await mail.isDisabled()) && solid(await hint.innerText()) === solid(say("zh", "mailThanks", { who: "阿甲" })), `signed in, the ledger on the server: 发邮件提醒 is the site's to send (not the phone's Mail), and under the field what else it is for (${await hint.innerText()})`);
   const tall = await remind.locator(".split-remind-send > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   ok(tall.length === 2 && tall.every((h) => h >= 48), `a text and an email, each a crowded target's height (${tall.map(Math.round).join(", ")})`);
   await pa.screenshot({ path: join(out, "remind-zh-390x664.png"), fullPage: false });
   // 发邮件: the site sends it (the local server's stand-in mail door keeps what it was handed)
   await doorSays("open");
   await mailsSent();
-  const status = remind.getByRole("status");
+  const status = remind.locator(".split-remind-said");
   await mail.click();
-  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind [role=status]")?.textContent === want, say("zh", "remindSentTo", { to: "jia@gmail.com" }));
-  const [went, ...more] = await mailsSent();
-  ok(!more.length && went?.app === "split" && went.to === "jia@gmail.com" && went.lang === "zh" && went.subject === say("zh", "remindSubject", { ledger: "生日" }) && String(went.text).startsWith(`${lines[0]}\n${lines[1]}\n\n`) && /^https:\/\/changle\.ca\/split\/[A-Za-z0-9_-]+#v=[A-Za-z0-9_-]+$/.test(String(went.link)), `发邮件: the site sent it, saying what the phone shows, the 查看链接 as its button; said under the buttons (${(await status.innerText()).trim()})`);
+  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind-said")?.textContent === want, say("zh", "remindSentTo", { to: jia }));
+  const [went, ...more] = await mailsSent(me);
+  ok(!more.length && went?.app === "split" && went.to === jia && went.lang === "zh" && went.subject === say("zh", "remindSubject", { ledger: "生日" }) && String(went.text).startsWith(`${lines[0]}\n${lines[1]}\n\n`) && /^https:\/\/changle\.ca\/split\/[A-Za-z0-9_-]+#v=[A-Za-z0-9_-]+$/.test(String(went.link)), `发邮件: the site sent it, saying what the phone shows, the 查看链接 as its button; said under the buttons (${(await status.innerText()).trim()})`);
   ok((await pa.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("lazysusan.split.reminded.v1") ?? "{}")).length)) === 1, "and it counts as reminded, on this phone");
   await pa.screenshot({ path: join(out, "remind-sent-zh-390x664.png"), fullPage: false });
   // again today: the server says so, and the phone's own Mail is there instead
   await mail.click();
-  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind [role=status]")?.textContent === want, say("zh", "remindAgain", { who: "阿甲" }));
+  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind-said")?.textContent === want, say("zh", "remindAgain", { who: "阿甲" }));
   const byPhone = remind.getByRole("link", { name: t("remindByPhone") });
   const phoneHref = (await byPhone.getAttribute("href")) ?? "";
-  ok(phoneHref.startsWith("mailto:jia@gmail.com?subject=") && decodeURIComponent(/subject=([^&]*)/.exec(phoneHref)?.[1] ?? "") === say("zh", "remindSubject", { ledger: "生日" }) && decodeURIComponent(/body=([^&]*)/.exec(phoneHref)?.[1] ?? "") === text && !(await mailsSent()).length, "again today: the site says it reminded 阿甲 today, and 用手机发邮件 opens Mail to jia@gmail.com with a subject and the reminder");
+  ok(phoneHref.startsWith(`mailto:${jia}?subject=`) && decodeURIComponent(/subject=([^&]*)/.exec(phoneHref)?.[1] ?? "") === say("zh", "remindSubject", { ledger: "生日" }) && decodeURIComponent(/body=([^&]*)/.exec(phoneHref)?.[1] ?? "") === text && !(await mailsSent(me)).length, "again today: the site says it reminded 阿甲 today, and 用手机发邮件 opens Mail to them with a subject and the reminder");
   ok(((await byPhone.boundingBox())?.height ?? 0) >= 48, "用手机发邮件 a crowded target's height too");
   await pa.screenshot({ path: join(out, "remind-again-zh-390x664.png"), fullPage: false });
   await remind.getByRole("button", { name: t("remindCopy") }).click();
@@ -6703,11 +8416,13 @@ async function reminding() {
   await pa.keyboard.press("Escape");
   await closed(pa);
   ok(/提醒过$/.test(await row.locator(".split-row-text > span").innerText()) && (await row.innerText()).includes("今天"), "its row: 今天 … 提醒过");
-  // opened again: the phone and email are still here (kept on this phone, by name)
+  // opened again: both are still here (the phone kept on this phone, by name; the email in the account)
   await row.click();
   await remind.waitFor();
-  ok((await remind.getByPlaceholder(t("remindPhoneHint")).inputValue()) === "604 555 0123" && (await remind.getByPlaceholder(t("remindEmailHint")).inputValue()) === "jia@gmail.com", "opened again: 阿甲's phone and email are kept");
-  ok((await remind.locator("[role=status]").innerText()) === "" && (await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 0, "and what came of the email before isn't said again");
+  ok((await remind.getByPlaceholder(t("remindPhoneHint")).inputValue()) === "604 555 0123" && (await remind.getByPlaceholder(t("remindEmailHint")).inputValue()) === jia, "opened again: 阿甲's phone and email are kept");
+  const lone = String(await pa.evaluate("localStorage.getItem('lazysusan.split.contacts.v1')"));
+  ok(lone.includes("604 555 0123") && !lone.includes("jia."), `the phone on this phone; the email not, it is the account's (${lone})`);
+  ok((await remind.locator(".split-remind-said").innerText()) === "" && (await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 0, "and what came of the email before isn't said again");
   await pa.keyboard.press("Escape");
   await closed(pa);
   const other = pa.locator(".split-rows:not(.split-people) .split-row", { hasText: "阿乙" });
@@ -6716,21 +8431,21 @@ async function reminding() {
   await other.click();
   await remind.waitFor();
   await fieldsIn(pa);
-  await remind.getByPlaceholder(t("remindEmailHint")).fill("yi@gmail.com");
+  await remind.getByPlaceholder(t("remindEmailHint")).fill(yi);
   await doorSays("full");
   await mail.click();
-  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind [role=status]")?.textContent === want, say("zh", "remindToday"));
+  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind-said")?.textContent === want, say("zh", "remindToday"));
   ok((await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 1, "the site's reminders for today used up: said so, with 用手机发邮件");
-  await remind.getByPlaceholder(t("remindEmailHint")).fill("yi2@gmail.com");
-  ok((await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 0 && (await remind.locator("[role=status]").innerText()) === "", "another address typed: what came of the last one is said no more");
+  await remind.getByPlaceholder(t("remindEmailHint")).fill(yi2);
+  ok((await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 0 && (await remind.locator(".split-remind-said").innerText()) === "", "another address typed: what came of the last one is said no more");
   await doorSays("down");
   await mail.click();
-  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind [role=status]")?.textContent === want, say("zh", "remindFailed"));
+  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind-said")?.textContent === want, say("zh", "remindFailed"));
   ok((await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 1, "the mail didn't go out: said so, try again, or 用手机发邮件");
   await doorSays("open");
   await pa.keyboard.press("Escape");
   await closed(pa);
-  ok(!/提醒过/.test(await other.innerText()) && !(await mailsSent()).length, "and 阿乙's row still says nothing: none of those went");
+  ok(!/提醒过/.test(await other.innerText()) && !(await mailsSent(me)).length, "and 阿乙's row still says nothing: none of those went");
   // in English, on the narrowest phone
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
@@ -6741,7 +8456,8 @@ async function reminding() {
   await pa.getByRole("tab", { name: say("en", "settle") }).click();
   await row.click();
   await remind.waitFor();
-  ok((await remind.getByPlaceholder(say("en", "remindPhoneHint")).inputValue()) === "604 555 0123" && (await remind.getByPlaceholder(say("en", "remindEmailHint")).inputValue()) === "jia@gmail.com", "after the page is opened again: still kept, on this phone");
+  await pa.waitForFunction((want) => document.querySelector<HTMLInputElement>("dialog[open] .split-mail-one input")?.value === want, jia);
+  ok((await remind.getByPlaceholder(say("en", "remindPhoneHint")).inputValue()) === "604 555 0123", "after the page is opened again: still kept, the email from the account");
   await remind.scrollIntoViewIfNeeded();
   await pa.screenshot({ path: join(out, "remind-en-320x568.png") });
   const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] .split-remind *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
@@ -6754,8 +8470,1221 @@ async function reminding() {
   await pa.getByRole("tab", { name: say("en", "settle") }).click();
   await row.click();
   await remind.waitFor();
+  const outField = remind.getByPlaceholder(say("en", "remindEmailHint"));
+  ok((await outField.inputValue()) === "" && solid(await remind.locator(".split-mail-one .split-note").innerText()) === solid(say("en", "mailHere", { who: "阿甲" })), "signed out: the account's email is gone from this phone with it, and the note says one typed now stays here");
+  await outField.fill(jia3);
   const outHref = (await remind.getByRole("link", { name: say("en", "remindMail"), exact: true }).getAttribute("href")) ?? "";
-  ok(outHref.startsWith("mailto:jia@gmail.com?subject=") && (await remind.locator(".split-note").last().innerText()) === say("en", "remindNote"), "signed out: 发邮件 opens the phone's own Mail again, and the note says so");
+  await outField.blur();
+  ok(outHref.startsWith(`mailto:${jia3}?subject=`) && String(await pa.evaluate("localStorage.getItem('lazysusan.split.contacts.v1')")).includes(jia3), "and the email opens the phone's own Mail again, kept on this phone");
+  await a.close();
+}
+
+// ---------- thanks: 大家的邮箱, and a mail to whoever paid ----------
+/**
+ * 大家的邮箱 (Steve, 2026-12-24: 我希望我可以填写每个人的email，并且系统会记录。这样以后我点了结清之后，他们也会收到email，说谢谢
+ * 已收到之类的). The two minutes a thank-you waits are the server's: it is asked to send as of later (its test hook), and the
+ * local server's stand-in mail door keeps what it was handed.
+ */
+async function thanking() {
+  if (!local) {
+    console.log("thanks: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  await doorSays("open");
+  await mailsSent();
+  const a = await phone(390, 844, "zh");
+  const pa = await open(a, true);
+  const me = (await signedAs(pa))!;
+  const tag = me.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(-8);
+  const at = (name: string) => `${name}.${tag}@example.com`;
+  const synced = () => pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  /** what the account has at the server; how its thank-yous in the ledger open stand there; and those due by `later` from now sent */
+  const asMe = async (path: string, init: RequestInit = {}) => (await fetch(`${base}/split/api${path}`, { ...init, headers: { authorization: `Bearer ${sessionOf(me)}`, "content-type": "application/json" } })).json();
+  const book = async () => (await asMe("/me/people")) as { people: { ledger: string; member: string; name: string; email: string }[]; on: boolean };
+  const here = () => path(pa).split("/").pop()!;
+  const stand = async () => Object.values(((await asMe(`/ledgers/${here()}/thank`)) as { thanks: Record<string, { state: string }> }).thanks).map((x) => x.state).sort().join();
+  const until = async (what: () => Promise<string>, want: string) => {
+    for (let i = 0; i < 100 && (await what()) !== want; i++) await nap(100);
+    return what();
+  };
+  const twoMinutesOn = (later = 121_000) => serverTest("thanks", { account: me, at: Date.now() + later }) as Promise<{ due: number }>;
+  const toastOf = async (page = pa) => flat(await page.locator(".ui-toast-message").innerText());
+
+  await start(pa, "圣诞大餐", ["阿甲", "阿乙", "阿丙"]);
+  await synced();
+  await spend(pa, "120");
+  await synced();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const line = pa.locator("#split-settle .split-mails-row");
+  await line.scrollIntoViewIfNeeded();
+  ok(flat(await line.innerText()) === `${t("mails")} ${t("mailsNone")}` && ((await line.boundingBox())?.height ?? 0) >= 44, `under the list on 结清, a line for everyone's email (${flat(await line.innerText())})`);
+  await nap(400);
+  await pa.screenshot({ path: join(out, "thanks-row-zh-390x844.png") });
+
+  // ----- everyone's, typed once -----
+  await line.click();
+  const sheet = pa.getByRole("dialog");
+  await sheet.getByRole("heading", { name: t("mails") }).waitFor();
+  const field = (name: string, lang: Lang = "zh") => sheet.getByLabel(say(lang, "mailOf", { who: name }), { exact: true });
+  const flip = sheet.getByRole("button", { name: t("mailsOn") });
+  ok((await sheet.locator(".split-mails-list input").count()) === 3 && (await flip.getAttribute("aria-pressed")) === "true", "it opens on everyone but you, and thanking them by itself is on");
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-sheet-zh-390x844.png") });
+  await axe("大家的邮箱, empty");
+  await field("阿甲").fill(` ${at("jia").toUpperCase()} `);
+  await field("阿乙").fill(`阿乙 <${at("yi")}>`);
+  await field("阿丙").fill("bing@");
+  await sheet.getByRole("button", { name: t("mailsSave"), exact: true }).click();
+  await sheet.getByText(t("mailWrong")).waitFor();
+  const cursor = await field("阿丙").evaluate((el) => el === document.activeElement);
+  ok(cursor && (await field("阿丙").getAttribute("aria-invalid")) === "true" && (await field("阿甲").inputValue()) === at("jia") && (await field("阿乙").inputValue()) === at("yi"), `one that isn't an email holds 记住 up, said under it, the cursor on it; the others are put right (${await field("阿甲").inputValue()}, ${await field("阿乙").inputValue()})`);
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-wrong-zh-390x844.png") });
+  await axe("大家的邮箱, one wrong");
+  await field("阿丙").fill("");
+  await sheet.getByRole("button", { name: t("mailsLook") }).click();
+  const letter = flat(await sheet.locator(".split-mails-look .split-remind-text").innerText());
+  ok(letter.includes(say("zh", "thanksSubject", { ledger: "圣诞大餐" })) && letter.includes("$30.00"), `what the mail says, on a payment of this very ledger (${letter})`);
+  await sheet.locator(".split-mails-look").scrollIntoViewIfNeeded();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-letter-zh-390x844.png") });
+  await sheet.getByRole("button", { name: t("mailsSave"), exact: true }).click();
+  await closed(pa);
+  ok((await toastOf()) === t("mailsKept") && flat(await line.innerText()) === `${t("mails")} ${say("zh", "mailsSome", { n: 2 })}`, `记住: said, and the line counts them (${flat(await line.innerText())})`);
+  const kept = await book();
+  ok(kept.on && kept.people.length === 2 && kept.people.every((p) => p.ledger === here()) && kept.people.map((p) => `${p.name} ${p.email}`).sort().join() === [`阿乙 ${at("yi")}`, `阿甲 ${at("jia")}`].sort().join(), "in the account, for them in this ledger");
+  ok(!JSON.stringify((await onServer(pa, here(), (await keptBy(pa)).held[0].key)).ledger).includes(tag) && !String(await pa.evaluate("JSON.stringify(localStorage)")).includes(at("jia")), "not in the ledger, which others open; nor left on this phone");
+
+  // ----- marked as received, by its ring; and taken back in time -----
+  const ring = (name: string) => pa.locator(".split-due", { hasText: name }).locator(".split-due-ring");
+  await ring("阿甲").click();
+  await pa.locator(".ui-toast-message", { hasText: say("zh", "receivedThanks", { who: "阿甲" }) }).waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-toast-zh-390x844.png") });
+  ok((await until(stand, "waiting")) === "waiting", `marked: 「${await toastOf()}」, and the server has it waiting`);
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).click();
+  await synced();
+  await twoMinutesOn();
+  ok(!(await mailsSent(me)).length && (await stand()) === "", "撤销 within the two minutes: no mail goes");
+  await ring("阿甲").click();
+  await until(stand, "waiting");
+  await synced();
+  await twoMinutesOn();
+  const [first, ...rest] = await mailsSent(me);
+  ok(
+    !rest.length && first?.to === at("jia") && first.by === me && first.lang === "zh" && first.subject === say("zh", "thanksSubject", { ledger: "圣诞大餐" }) && String(first.text).startsWith(`${say("zh", "thanksText", { who: "阿甲", ledger: "圣诞大餐", amount: "$30.00" })}\n${t("thanksSquare")}\n\n`) && first.link === undefined,
+    `marked again, and left: 阿甲 gets one mail (${flat(String(first?.text))})`,
+  );
+  // back on the page, the row and the payment say so
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const rowOf = (name: string) => pa.locator(".split-due", { hasText: name }).locator("button.split-row");
+  await rowOf("阿甲").getByText(t("paidThanked")).waitFor();
+  await rowOf("阿甲").click();
+  await sheet.getByText(say("zh", "thanksSent", { who: "阿甲" })).waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-sent-zh-390x844.png") });
+  await axe("a payment, its thank-you gone");
+  await sheet.getByRole("button", { name: t("undoPaid"), exact: true }).click();
+  await closed(pa);
+  ok((await toastOf()) === t("paidUndoneMailed"), `its row and its sheet say it was thanked for; taken back now, that it had gone (${await toastOf()})`);
+  await pa.locator(".ui-toast").getByRole("button", { name: t("paidAfterAll"), exact: true }).click();
+  await synced();
+
+  // ----- someone with no email: by hand, from the payment -----
+  await ring("阿丙").click();
+  await pa.locator(".ui-toast-message", { hasText: t("paidMarked") }).waitFor();
+  await synced();
+  ok((await stand()) === "sent", `阿丙, with none: marked as ever (${await toastOf()}), and nobody is written to`);
+  await rowOf("阿丙").click();
+  const thank = sheet.getByRole("button", { name: say("zh", "thanksSend", { who: "阿丙" }), exact: true });
+  await thank.waitFor();
+  const shut = await thank.isDisabled();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-byhand-zh-390x844.png") });
+  await axe("a payment not thanked for");
+  await field("阿丙").fill(at("bing"));
+  await thank.click();
+  await sheet.getByText(say("zh", "thanksSent", { who: "阿丙" })).waitFor();
+  const byHand = await mailsSent(me);
+  ok(shut && byHand.length === 1 && byHand[0].to === at("bing"), "its payment opened: their email, and the button that thanks them now; and it is kept for next time");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  ok((await book()).people.length === 3 && flat(await line.innerText()).endsWith(say("zh", "mailsSome", { n: 3 })), "all three are kept");
+
+  // ----- the last one, from its sheet: the seal, with the mail said under it -----
+  await rowOf("阿乙").click();
+  await sheet.locator(".split-remind").waitFor();
+  const hint = flat(await sheet.locator(".split-mail-one .split-note").innerText());
+  ok((await field("阿乙").inputValue()) === at("yi") && solid(hint) === solid(say("zh", "mailThanks", { who: "阿乙" })), `a transfer still to come, opened: their email in sight, and what 收到了 does (${hint})`);
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-transfer-zh-390x844.png") });
+  await axe("a transfer still to come");
+  await marking(pa).click();
+  await closed(pa);
+  await pa.locator(".split-square").waitFor();
+  const seal = flat(await pa.locator(".split-square").innerText());
+  ok(seal.includes(say("zh", "receivedThanks", { who: "阿乙" })) && seal.includes(t("undoLast")), `the last one: the seal, and under it that 阿乙 is about to be thanked, with 撤销 (${seal})`);
+  await nap(1200);
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await pa.screenshot({ path: join(out, "thanks-seal-zh-390x844.png") });
+  await until(stand, "sent,sent,waiting");
+  await synced();
+  await twoMinutesOn();
+  ok((await mailsSent(me)).map((m) => m.to).join() === at("yi"), "and 阿乙's goes");
+
+  // ----- the next ledger: 阿甲 is known by the name; another 阿乙 isn't the same one -----
+  await pa.goto(`${base}/split`);
+  await button(pa, "start").waitFor();
+  await start(pa, "跨年", ["阿甲", "阿乙", "小林"]);
+  await synced();
+  await spend(pa, "80");
+  await synced();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator("#split-settle .split-mails-row", { hasText: say("zh", "mailsSome", { n: 2 }) }).waitFor();
+  await line.click();
+  await field("阿乙").waitFor();
+  const lent = [await field("阿甲").inputValue(), await field("阿乙").inputValue(), await field("小林").inputValue()];
+  ok(lent.join() === [at("jia"), at("yi"), ""].join() && (await sheet.getByText(say("zh", "mailFromName", { who: "阿甲" })).count()) === 1, `the next ledger knows them by name, and says where from (${lent.join(", ")})`);
+  await field("阿乙").fill(at("another"));
+  await nap(200);
+  await pa.screenshot({ path: join(out, "thanks-next-zh-390x844.png") });
+  // (put away with a swipe or its ✕, what was typed is kept all the same)
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.locator(".ui-toast-message", { hasText: t("mailsKept") }).waitFor();
+  const two = (await book()).people.filter((p) => p.name === "阿乙").map((p) => p.email);
+  ok(two.join() === [at("another"), at("yi")].join(), `another 阿乙 here: each keeps their own (${two.join(", ")})`);
+  await ring("阿甲").click();
+  const lentToast = say("zh", "receivedThanksTo", { who: "阿甲", to: at("jia") });
+  await pa.locator(".ui-toast-message", { hasText: lentToast }).waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-lent-zh-390x844.png") });
+  ok(true, `an address that is only by the name is said as it is marked, in time to stop it (${lentToast})`);
+
+  // ----- no signal: kept on the phone, told when there is one -----
+  await until(stand, "waiting");
+  await a.setOffline(true);
+  await ring("阿乙").click();
+  await pa.locator(".ui-toast-message", { hasText: say("zh", "receivedThanks", { who: "阿乙" }) }).waitFor();
+  await line.click();
+  await field("小林").fill(at("lin"));
+  await sheet.getByRole("button", { name: t("mailsSave"), exact: true }).click();
+  await sheet.getByRole("alert").getByText(t("mailsAway")).waitFor();
+  await nap(200);
+  await pa.screenshot({ path: join(out, "thanks-away-zh-390x844.png") });
+  ok(true, "no signal: 记住 says it isn't saved yet, and the sheet stays");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await a.setOffline(false);
+  await pa.evaluate(() => window.dispatchEvent(new Event("online")));
+  ok((await until(async () => (await book()).people.map((p) => p.email).includes(at("lin")) + "", "true")) === "true" && (await until(stand, "waiting,waiting")) === "waiting,waiting", "a signal again: the email and the payment both get there by themselves");
+  await synced();
+  await twoMinutesOn();
+  ok((await mailsSent(me)).map((m) => m.to).sort().join() === [at("another"), at("jia")].sort().join(), "and each 阿乙 gets their own mail: this one goes to the one here");
+
+  // ----- switched off -----
+  await line.click();
+  await flip.click();
+  ok((await until(async () => String((await book()).on), "false")) === "false" && (await flip.getAttribute("aria-pressed")) === "false", "the switch: off at once, in the account");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  ok(flat(await line.innerText()) === `${t("mails")} ${say("zh", "mailsOff", { n: 3 })}`, `and the line says so (${flat(await line.innerText())})`);
+  await rowOf("小林").click();
+  await sheet.locator(".split-remind").waitFor();
+  ok(flat(await sheet.locator(".split-mail-one .split-note").innerText()) === t("mailKept"), "a transfer then promises nothing");
+  await marking(pa).click();
+  await closed(pa);
+  await synced();
+  await nap(600);
+  ok(flat(await pa.locator(".split-square").innerText()).includes(t("allSquareBody")) && !(await stand()).includes("waiting"), "money marked then: nobody is written to");
+
+  // ----- from 成员, in English on the narrowest phone; and signed out -----
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const was = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...was, lang: "en" }));
+  });
+  await pa.reload();
+  await openPeople(pa, "en");
+  await sheet.locator(".split-mails-row").click();
+  await pa.waitForFunction((title) => [...document.querySelectorAll("dialog[open] h2")].some((h) => h.textContent === title) && document.querySelectorAll("dialog[open]").length === 1, say("en", "mails"));
+  await field("小林", "en").waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "thanks-sheet-en-320x568.png") });
+  const fits = () => pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok((await fits()) && (await field("小林", "en").inputValue()) === at("lin"), "from 成员 too, in English on a 320 phone: it fits, and has what was typed");
+  await axe("in English");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await signTo(pa, null);
+  await pa.locator(".split-standing").waitFor();
+  await openPeople(pa, "en");
+  await sheet.locator(".split-people").waitFor();
+  ok((await sheet.locator(".split-mails-row").count()) === 0, "signed out: no line for it, and nothing of it left here");
+  await a.close();
+}
+
+// ---------- everyone: 提醒还没转的人, all of them in one go ----------
+/**
+ * 提醒还没转的人 (Steve, 2026-12-24, 一键提醒所有还没转的人; RemindAll.tsx): a line under the list once there is more than one to
+ * remind; their emails typed there or known already, one left out, the mail to look at, and one button that has the site
+ * mail each of them their own part. What the local server's stand-in mail door was handed is read back.
+ */
+async function askingEveryone() {
+  if (!local) {
+    console.log("everyone: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  await doorSays("open");
+  await mailsSent();
+  const a = await phone(390, 844, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const pa = await open(a, true);
+  const me = (await signedAs(pa))!;
+  const signed = me.slice(me.indexOf("_") + 1);
+  const tag = me.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(-8);
+  const at = (name: string) => `${name}.${tag}@example.com`;
+  const synced = (page = pa) => page.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  const line = (page = pa) => page.locator("#split-settle .split-all-row");
+  const says = async (page = pa) => flat(await line(page).innerText());
+  const sheet = pa.getByRole("dialog");
+  const field = (name: string, lang: Lang = "zh") => sheet.getByLabel(say(lang, "mailOf", { who: name }), { exact: true });
+  const flip = (name: string) => sheet.getByRole("button", { name: say("zh", "remindTitle", { who: name }), exact: true });
+  const on = async (name: string) => ((await flip(name).count()) ? await flip(name).getAttribute("aria-pressed") : "gone");
+  const lineOf = async (name: string) => flat(await sheet.locator(".split-all-list > li", { hasText: name }).innerText());
+  const go = sheet.locator(".ui-sheet-footer .ui-button").first();
+  const toast = async (text: string) => {
+    await pa.locator(".ui-toast-message", { hasText: text }).waitFor();
+    return flat(await pa.locator(".ui-toast-message").innerText());
+  };
+  const rowOf = (name: string) => pa.locator(".split-due", { hasText: name }).locator("button.split-row");
+  const settle = async (page = pa) => {
+    await page.getByRole("tab", { name: t("settle") }).click();
+    await page.locator("svg.split-graph").waitFor();
+    await nap(400);
+  };
+
+  await start(pa, "圣诞大餐", ["小美", "阿杰", "小林"]);
+  await synced();
+  await spend(pa, "120");
+  await synced();
+  await settle();
+  await line().scrollIntoViewIfNeeded();
+  ok((await says()) === `${say("zh", "askAll", { n: 3 })} ${t("askHow")}` && ((await line().boundingBox())?.height ?? 0) >= 44 && !flat(await pa.locator("#split-settle .split-rows").first().innerText()).includes(t("rowRemind")), `three owe you: one line for all of them under the list, and the list doesn't say it three times over (${await says()})`);
+  await nap(300);
+  await pa.screenshot({ path: join(out, "everyone-row-zh-390x844.png") });
+
+  // ----- who, how much, and where to -----
+  await line().click();
+  await sheet.getByRole("heading", { name: t("askTitle") }).waitFor();
+  await nap(300);
+  ok((await sheet.locator(".split-all-list > li").count()) === 3 && (await go.isDisabled()) && flat(await go.innerText()) === t("askNone") && (await flip("小美").isDisabled()) && (await lineOf("小美")).includes("$30.00"), `everyone, with their amount; no email yet, and nothing to press (${await lineOf("小美")}; ${flat(await go.innerText())})`);
+  await pa.screenshot({ path: join(out, "everyone-empty-zh-390x844.png") });
+  await axe("提醒还没转的人, no emails yet");
+  await field("小美").fill(at("mei"));
+  await field("阿杰").fill(`阿杰 <${at("jie").toUpperCase()}>`);
+  await field("小林").fill("lin@");
+  await field("小林").blur();
+  ok((await on("小美")) === "true" && (await on("阿杰")) === "true" && (await flip("小林").isDisabled()) && flat(await go.innerText()) === say("zh", "askSend", { n: 2 }), `an email typed switches theirs on by itself (${flat(await go.innerText())})`);
+  await go.click();
+  await nap(150);
+  ok((await field("小林").evaluate((el) => el === document.activeElement)) && (await lineOf("小林")).includes(t("mailWrong")) && !(await mailsSent(me)).length, "one that isn't an email holds it up, the cursor on it, and nothing goes");
+  await pa.screenshot({ path: join(out, "everyone-wrong-zh-390x844.png") });
+  await field("小林").fill("");
+  await flip("阿杰").click();
+  ok(flat(await go.innerText()) === say("zh", "askSendOne", { who: "小美" }), `阿杰 switched off: left out (${flat(await go.innerText())})`);
+  await flip("阿杰").click();
+  await sheet.getByRole("button", { name: t("mailsLook") }).click();
+  const letter = flat(await sheet.locator("#split-all-look .split-remind-text").innerText());
+  const first = (who: string, amount = "$30.00", ledger = "圣诞大餐") => say("zh", "remindText", { who, ledger, amount });
+  const by = say("zh", "remindMailBy", { from: signed });
+  ok(solid(letter) === solid(`${say("zh", "remindSubject", { ledger: "圣诞大餐" })}${first("小美")}${by}`), `the mail to look at: 小美's, word for word (${letter})`);
+  await nap(200);
+  await pa.screenshot({ path: join(out, "everyone-letter-zh-390x844.png") });
+  await axe("提醒还没转的人, filled in");
+  await sheet.getByRole("button", { name: t("mailsLook") }).click();
+  await go.click();
+  await closed(pa);
+  const told = await toast(say("zh", "askSent", { n: 2 }));
+  const went = await mailsSent(me);
+  ok(
+    went.length === 2 && went.map((m) => m.to).join() === [at("mei"), at("jie")].join() && went.every((m, i) => m.by === me && m.text === `${first(["小美", "阿杰"][i])}\n\n${by}` && /\/split\/[A-Za-z0-9_-]{22}#v=/.test(String(m.link))),
+    `one tap: each gets a mail of their own, with their own amount and a link to look at the ledger (${told}; ${went.map((m) => m.to).join(", ")})`,
+  );
+  await rowOf("小美").getByText("提醒过").waitFor();
+  ok(flat(await rowOf("阿杰").innerText()).includes("提醒过") && !flat(await rowOf("小林").innerText()).includes("提醒过") && (await says()) === `${say("zh", "askAll", { n: 3 })} ${say("zh", "askSome", { n: 2, left: 1 })}`, `the list says who was reminded, and the line how many (${await says()})`);
+  await nap(300);
+  await pa.screenshot({ path: join(out, "everyone-sent-zh-390x844.png") });
+
+  // ----- the ones reminded today wait; the server's day says no; the site's mails run out -----
+  await line().click();
+  await sheet.getByRole("heading", { name: t("askTitle") }).waitFor();
+  ok((await on("小美")) === "false" && (await field("小美").inputValue()) === at("mei") && (await lineOf("小美")).includes("提醒过") && flat(await go.innerText()) === t("remindMail") && (await go.isDisabled()), "again the same day: their emails are known, and they are off until you switch one on");
+  await field("小林").fill(at("lin"));
+  await doorSays("full");
+  await go.click();
+  await sheet.getByText(t("remindToday")).waitFor();
+  ok(!(await mailsSent(me)).length && flat(await go.innerText()) === t("ok"), `the site's mails for today used up: said on their line, the sheet stays, and the button is the way out (${await lineOf("小林")})`);
+  await nap(200);
+  await pa.screenshot({ path: join(out, "everyone-today-zh-390x844.png") });
+  await doorSays("open");
+  await flip("小林").click();
+  await flip("小美").click();
+  await go.click();
+  await sheet.getByText(say("zh", "remindSentTo", { to: at("lin") })).waitFor();
+  ok((await mailsSent(me)).map((m) => m.to).join() === at("lin") && (await lineOf("小美")).includes(say("zh", "remindAgain", { who: "小美" })) && (await on("小林")) === "gone" && flat(await go.innerText()) === t("ok"), `one goes and one was reminded today already: each line says its own (${await lineOf("小美")})`);
+  await nap(200);
+  await pa.screenshot({ path: join(out, "everyone-some-zh-390x844.png") });
+  await axe("some sent, some not");
+  await go.click();
+  await closed(pa);
+  ok((await says()) === `${say("zh", "askAll", { n: 3 })} ${t("askDone")}`, `all three reminded today: the line says so (${await says()})`);
+
+  // ----- the same, once, for the group chat -----
+  await line().click();
+  await sheet.getByRole("button", { name: t("askGroup") }).click();
+  await pa.waitForFunction(() => document.querySelector("#split-all-group .split-remind-text")?.textContent?.includes("#v="), undefined, { timeout: 15_000 });
+  await sheet.locator("#split-all-group").getByRole("button", { name: t("remindCopy") }).click();
+  const chat = String(await pa.evaluate("navigator.clipboard.readText()"));
+  const step = (from: string) => say("zh", "planLine", { from, to: "我", amount: "$30.00" });
+  ok(chat.split("\n").slice(0, 5).join("\n") === [say("zh", "groupAsk", { ledger: "圣诞大餐", n: 3 }), step("小美"), step("阿杰"), step("小林"), t("groupAskEnd")].join("\n") && /#v=[A-Za-z0-9_-]+$/.test(chat), `for the group: who still has to transfer what, and the link (${flat(chat)})`);
+  await sheet.locator("#split-all-group").scrollIntoViewIfNeeded();
+  await nap(200);
+  await pa.screenshot({ path: join(out, "everyone-group-zh-390x844.png") });
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // (one of them pays: two left; both do: one, reminded from their own transfer)
+  const ring = (name: string) => pa.locator(".split-due", { hasText: name }).locator(".split-due-ring");
+  await ring("小美").click();
+  await pa.waitForFunction((want) => document.querySelector("#split-settle .split-all-row strong")?.textContent === want, say("zh", "askAll", { n: 2 }));
+  await ring("阿杰").click();
+  await line().waitFor({ state: "detached" });
+  ok(true, "two have paid: with one left there is no line for all, their own transfer has it");
+
+  // ----- somebody else's money: whoever started the ledger reminds for it, and nobody else does -----
+  await pa.goto(`${base}/split`);
+  await button(pa, "start").waitFor();
+  await start(pa, "滑雪", ["小美", "阿杰", "小林"]);
+  await synced();
+  const h = (await keptBy(pa)).held.find((x) => x.server.name === "滑雪")!;
+  const ids = Object.fromEntries(h.server.members.map((m) => [m.name, m.id]));
+  const push = async (...changes: unknown[]) => {
+    const r = await fetch(`${base}/split/api/ledgers/${h.server.id}/changes`, { method: "POST", headers: { "content-type": "application/json", "x-split-key": h.key }, body: JSON.stringify({ changes: changes.map((change) => ({ id: `c-${randomBytes(12).toString("hex")}`, at: Date.now(), change })) }) });
+    if (!r.ok) throw new Error(`changes: ${r.status}`);
+  };
+  const spent = (id: string, payer: string, amount: number, among: string[]) => ({ do: "expense", expense: { kind: "expense", id, at: Date.now(), payer: ids[payer], amount, note: "缆车票", split: { how: "equal", among: among.map((n) => ids[n]) }, rot: 0 } });
+  // 小美 paid for everyone; I paid a little for 小林: 小林 has 小美 and nobody else to pay, 阿杰 too, and I have her as well
+  await push(spent("x1", "小美", 40_000, ["我", "小美", "阿杰", "小林"]), { do: "pay", member: ids["小美"], pay: "604 555 0123" });
+  await settle();
+  await line().waitFor();
+  ok((await says()).startsWith(say("zh", "askAll", { n: 2 })), `nothing of it is yours, and you owe too: the two others are still yours to remind, as whoever started it (${await says()})`);
+  await line().click();
+  await sheet.getByRole("heading", { name: t("askTitle") }).waitFor();
+  const lent = [await field("阿杰").inputValue(), await field("小林").inputValue()];
+  ok(lent.join() === [at("jie"), at("lin")].join() && (await lineOf("阿杰")).includes(say("zh", "askPart", { to: "小美" })) && (await lineOf("阿杰")).includes(say("zh", "mailFromName", { who: "阿杰" })) && (await on("阿杰")) === "true", `whom it is for is on their line, and an email from another ledger says so (${await lineOf("阿杰")})`);
+  await nap(300);
+  await pa.screenshot({ path: join(out, "everyone-others-zh-390x844.png") });
+  await axe("money for somebody else");
+  // no signal: it says so, and nothing is lost
+  await a.setOffline(true);
+  await go.click();
+  await sheet.getByText(t("askAway")).waitFor({ timeout: 20_000 });
+  await nap(200);
+  await pa.screenshot({ path: join(out, "everyone-away-zh-390x844.png") });
+  ok(!(await mailsSent(me)).length && flat(await go.innerText()) === say("zh", "askSend", { n: 2 }), "no signal: said, the sheet stays, and nothing went");
+  await a.setOffline(false);
+  await pa.evaluate(() => window.dispatchEvent(new Event("online")));
+  await nap(600);
+  await go.click();
+  await closed(pa);
+  const theirs = await mailsSent(me);
+  ok(theirs.length === 2 && theirs[0].text === `${say("zh", "remindTextFor", { who: "阿杰", ledger: "滑雪", amount: "$100.00", to: "小美" })}\n${say("zh", "planPay", { who: "小美", pay: "604 555 0123" })}\n\n${by}`, `the mail says who it is for and how she takes it (${flat(String(theirs[0]?.text))})`);
+  ok(flat(await pa.locator(".split-due", { hasText: "阿杰" }).innerText()).includes("提醒过"), "and the list says they were reminded");
+  // through one person who isn't me: they pass mine on once everyone has paid them, so nobody chases them before
+  await push(spent("x2", "我", 60_000, ["我", "小美", "阿杰", "小林"]), { do: "hub", member: ids["小美"] });
+  await pa.waitForFunction((want) => document.querySelector(".split-hub-line")?.textContent?.includes(want), "小美");
+  await nap(400);
+  const through = (await planOf(pa)).join(" | ");
+  ok(through.includes("小美 给 你") && (await says()).startsWith(say("zh", "askAll", { n: 2 })), `everything through 小美: the two who have to pay her, not her (${through}; ${await says()})`);
+  await push({ do: "hub", member: null });
+  await pa.waitForFunction(() => !document.querySelector(".split-hub-line"));
+
+  // 小美's phone: only those who owe her, whoever started it
+  const b = await phone(390, 844, "zh");
+  await signIn(b);
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(`${base}/split/${h.server.id}#k=${h.key}`);
+  await pb.locator(".split-who").getByRole("button", { name: re("小美") }).click();
+  await pb.locator(".split-standing").waitFor();
+  await settle(pb);
+  const plan = await planOf(pb);
+  const hers = plan.filter((x) => x.includes("给 你")).length;
+  ok(hers < plan.length && (hers > 1 ? (await says(pb)).startsWith(say("zh", "askAll", { n: hers })) : (await line(pb).count()) === 0), `on 小美's phone, only who owes her (${plan.join(" | ")}; ${(await line(pb).count()) ? await says(pb) : "no line"})`);
+  await b.close();
+
+  // ----- nobody signed in: the words for the group, and the way to have the site mail them -----
+  await signTo(pa, null);
+  await pa.locator(".split-standing").waitFor();
+  await settle();
+  ok((await says()).endsWith(t("askGroup")), `signed out: for the group chat (${await says()})`);
+  await line().click();
+  await sheet.getByRole("heading", { name: t("askTitle") }).waitFor();
+  await nap(400);
+  ok((await sheet.locator("input").count()) === 0 && (await sheet.getByRole("button", { name: t("remindCopy") }).count()) === 1 && (await sheet.getByRole("button", { name: t("signIn"), exact: true }).count()) === 1, "signed out: the words to send, and signing in to have each of them mailed");
+  await pa.screenshot({ path: join(out, "everyone-out-zh-390x844.png") });
+  await axe("signed out");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // ----- in English on the narrowest phone -----
+  await signTo(pa, me);
+  // (the page writes down its settings as it starts: what is set before that is written over)
+  await pa.locator(".split-standing").waitFor();
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const was = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...was, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.locator(".split-standing").waitFor();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await line().waitFor();
+  await line().scrollIntoViewIfNeeded();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "everyone-row-en-320x568.png") });
+  await line().click();
+  await field("小林", "en").waitFor();
+  await nap(300);
+  await pa.screenshot({ path: join(out, "everyone-sheet-en-320x568.png") });
+  const fits = () => pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(await fits(), "in English on a 320 phone it fits");
+  await axe("in English");
+  await a.close();
+}
+
+// ---------- auto: 过几天没转，自动提醒一次 ----------
+/**
+ * 过几天没转，自动提醒一次 (Steve, 2026-12-24; AutoRemind.tsx): off until it is switched on, on a line of its own; the day it
+ * comes to and whom it goes to; the account told by mail the day before, whoever is ticked by then left alone, and everybody
+ * else mailed once. The days go by on the server alone: it is asked to look at the ledgers as of eleven in the morning in
+ * B.C. so many days from now (POST /test/thanks), and what its stand-in mail door was handed is read back.
+ */
+async function remindingItself() {
+  if (!local) {
+    console.log("auto: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  await doorSays("open");
+  await mailsSent();
+  // (on B.C.'s time, whatever this machine's is)
+  const a = await phone(390, 844, "zh", "reduce", undefined, undefined, "Etc/GMT+7");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const pa = await open(a, true);
+  const me = (await signedAs(pa))!;
+  const signed = me.slice(me.indexOf("_") + 1);
+  const tag = me.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(-8);
+  const at = (name: string) => `${name}.${tag}@example.com`;
+  const today = bcDay(Date.now());
+  const day = (n: number, weekday = false, lang: Lang = "zh") => dayCounted(today + n, Date.now(), lang, weekday);
+  /** The server's look, as of eleven (and a minute) so many days from now; and the mails it then sent for this account (a thank-you to somebody ticked meanwhile goes as well, and isn't this check's). */
+  const elevenOn = async (n: number) => {
+    await serverTest("thanks", { account: me, at: autoTime(today + n) + 60_000 });
+    return ((await mailsSent(me)) as { to: string; subject: string; text: string; link?: string; lang: string }[]).filter((m) => m.subject !== say("zh", "thanksSubject", { ledger: "圣诞大餐" }));
+  };
+  const synced = (page = pa) => page.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  const shot = async (name: string, page = pa) => {
+    await nap(300);
+    await page.screenshot({ path: join(out, `auto-${name}.png`) });
+  };
+  const line = (page = pa) => page.locator("#split-settle .split-auto-row");
+  const says = async (page = pa) => flat(await line(page).innerText());
+  /** The line, once it says this. */
+  const until = async (want: string, page = pa) => {
+    const end = Date.now() + 10_000;
+    while (((await line(page).count()) ? await says(page) : "") !== want && Date.now() < end) await nap(100);
+    return (await line(page).count()) ? says(page) : "no line";
+  };
+  const sheet = pa.getByRole("dialog");
+  const field = (name: string, lang: Lang = "zh") => sheet.getByLabel(say(lang, "mailOf", { who: name }), { exact: true });
+  const flip = (name: string) => sheet.getByRole("button", { name: say("zh", "remindTitle", { who: name }), exact: true });
+  const on = async (name: string) => ((await flip(name).count()) ? await flip(name).getAttribute("aria-pressed") : "gone");
+  const lineOf = async (name: string) => flat(await sheet.locator(".split-all-list > li", { hasText: name }).innerText());
+  const goes = async () => ((await sheet.locator(".split-auto-day[aria-live]").count()) ? flat(await sheet.locator(".split-auto-day[aria-live]").innerText()) : "");
+  const goesOn = (d: string) => say("zh", "autoGoes", { day: d, hour: t("autoHour") });
+  const press = (w: Word) => sheet.getByRole("button", { name: t(w), exact: true }).click();
+  const isOff = (w: Word) => sheet.getByRole("button", { name: t(w), exact: true }).isDisabled();
+  const openSheet = async () => {
+    await line().click();
+    await sheet.getByRole("heading", { name: t("autoRow") }).waitFor();
+    await nap(300);
+  };
+  const toast = async (text: string) => {
+    await pa.locator(".ui-toast-message", { hasText: text }).waitFor();
+    return flat(await pa.locator(".ui-toast-message").innerText());
+  };
+  const settle = async (page = pa) => {
+    await page.getByRole("tab", { name: t("settle") }).click();
+    await page.locator("svg.split-graph").waitFor();
+    await nap(400);
+  };
+  const again = async () => {
+    await pa.reload();
+    await pa.locator(".split-standing").waitFor();
+    await settle();
+  };
+  const here = () => path(pa).split("/").pop()!;
+  type Has = { days: number | null; skip: string[]; marks: Record<string, Record<string, number>> };
+  const kept = async (id = here()) => (await pa.evaluate(`fetch("/split/api/ledgers/${id}/auto", { headers: { authorization: "Bearer " + localStorage.getItem(${JSON.stringify(SESSION)}) } }).then((r) => r.json())`)) as Has;
+
+  // ----- off, on a line of its own; opened, what it would do in this very ledger -----
+  await start(pa, "圣诞大餐", ["小美", "阿杰", "小林"]);
+  await synced();
+  await spend(pa, "120");
+  await synced();
+  await settle();
+  const off = `${t("autoRow")} ${t("autoRowOff")} ${t("lateOff")}`;
+  const boxes = [await pa.locator("#split-settle .split-all-row").boundingBox(), await line().boundingBox()];
+  ok((await until(off)) === off && (boxes[1]?.height ?? 0) >= 44 && Math.abs(boxes[1]!.y - (boxes[0]!.y + boxes[0]!.height) - 1) < 0.6, `off to begin with, a line of its own joined to 提醒还没转的人 (${await says()})`);
+  await line().scrollIntoViewIfNeeded();
+  await shot("row-off-zh-390x844");
+  await openSheet();
+  const days = async () => flat(await sheet.locator(".split-late-set output").innerText());
+  ok((await days()) === "3 天" && (await goes()) === goesOn(day(3, true)) && (await sheet.locator(".split-all-list > li").count()) === 3 && (await on("小美")) === "false" && !(await isOff("lateTurnOn")) && flat(await sheet.innerText()).includes(t("autoTold")), `opened: three days, and the day that is; nobody's email yet (${await goes()})`);
+  await shot("empty-zh-390x844");
+  await axe("no emails yet");
+  await press("lateMore");
+  const four = await goes();
+  for (let i = 0; i < 3; i++) await press("lateFewer");
+  ok(four === goesOn(day(4, true)) && (await days()) === "1 天" && (await isOff("lateFewer")) && (await goes()) === goesOn(t("autoTomorrow")) && flat(await sheet.innerText()).includes(t("autoToldSoon")), `a day more, a day later; one day is tomorrow, and then there is no mail before it: whoever has paid is to be ticked now (${four}; ${await goes()})`);
+  await press("lateMore");
+  await press("lateMore");
+  await field("小美").fill(at("mei"));
+  await field("阿杰").fill(`阿杰 <${at("jie").toUpperCase()}>`);
+  await field("阿杰").blur();
+  ok((await on("小美")) === "true" && (await on("阿杰")) === "true" && (await flip("小林").isDisabled()), "an email typed switches theirs on by itself");
+  await press("mailsLook");
+  const letter = await sheet.locator("#split-auto-look .split-remind-text").innerText();
+  const by = (n: number) => `${say("zh", "autoMailBy", { from: signed, days: say("zh", "lateDaysMany", { n }) })}\n${say("zh", "autoMailPaid", { from: signed })}`;
+  const asks = (who: string, amount = "$30.00", ledger = "圣诞大餐") => say("zh", "remindText", { who, ledger, amount });
+  ok(solid(letter) === solid(`${say("zh", "remindSubject", { ledger: "圣诞大餐" })}${asks("小美")}${by(3)}`), `the mail to look at: 小美's, as it will read on the day (${flat(letter)})`);
+  await sheet.locator("#split-auto-look").scrollIntoViewIfNeeded();
+  await shot("letter-zh-390x844");
+  await axe("filled in, the mail open");
+  await press("lateTurnOn");
+  await closed(pa);
+  const said = await toast(say("zh", "autoIsOn", { day: day(3), hour: t("autoHour") }));
+  const isOn = `${say("zh", "autoOnDay", { day: day(3) })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who: "小美、阿杰" })} ${say("zh", "autoOnBare", { who: "小林" })}`;
+  ok((await until(isOn)) === isOn, `on: said, and the line says when, to whom, and who has no email (${said}; ${await says()})`);
+  await shot("row-on-zh-390x844");
+  await axe("结清 with it on");
+  const has = await kept();
+  ok(has.days === 3 && !has.skip.length && !Object.keys(has.marks).length && !(await mailsSent(me)).length, "the server has it, and nothing has gone to anybody");
+
+  // ----- the days go by -----
+  const id = here();
+  const early = await elevenOn(1);
+  const [told, ...others] = await elevenOn(2);
+  ok(
+    !early.length && !others.length && told?.to === "self" && told.subject === say("zh", "autoTellSubject", { ledger: "圣诞大餐" }) && told.text.includes(`（${day(3, true)}）`) && told.text.includes(`\n${say("zh", "autoTellAt", { line: "小美 $30.00", email: at("mei") })}\n${say("zh", "autoTellAt", { line: "阿杰 $30.00", email: at("jie") })}\n${say("zh", "autoTellBare", { line: "小林 $30.00" })}\n`) && told.link === `https://changle.ca/split/${here()}#settle`,
+    `the day before, a mail to the account itself: who, how much, where to, and who has no email (${flat(String(told?.text))})`,
+  );
+  await pa.goto("about:blank");
+  await pa.goto(`${base}/split/${id}#settle`);
+  await pa.locator("#split-settle svg.split-graph").waitFor();
+  // (asked of the page itself: Safari's engine tells of an address changed in place a little late)
+  const address = () => pa.evaluate(() => window.location.pathname + window.location.search + window.location.hash);
+  for (const end = Date.now() + 3_000; (await address()) !== `/split/${id}` && Date.now() < end; ) await nap(100);
+  ok((await pa.getByRole("tab", { name: t("settle") }).getAttribute("aria-selected")) === "true" && (await address()) === `/split/${id}`, `its button opens the ledger on 结清, and the address is the ledger's again (${await address()})`);
+  const ring = (name: string) => pa.locator(".split-due", { hasText: name }).locator(".split-due-ring");
+  await ring("小美").click();
+  await synced();
+  const went = await elevenOn(3);
+  ok(went.length === 1 && went[0].to === at("jie") && went[0].text === `${asks("阿杰")}\n\n${by(3)}` && /\/split\/[A-Za-z0-9_-]{22}#v=/.test(String(went[0].link)), `小美 was ticked in time: only 阿杰 gets one, saying it went by itself (${went.map((m) => m.to).join(", ")}: ${flat(String(went[0]?.text))})`);
+  await again();
+  const bare = `${t("autoRow")} ${say("zh", "autoOnBare", { who: "小林" })}`;
+  ok((await until(bare)) === bare && flat(await pa.locator(".split-due", { hasText: "阿杰" }).innerText()).includes("提醒过"), `the list says 阿杰 was reminded, from any phone of yours; and 小林 still has no email (${await says()})`);
+  await openSheet();
+  const heads = (await sheet.locator(".split-auto-day").allInnerTexts()).map(flat);
+  const lists = await Promise.all((await sheet.locator(".split-all-list").all()).map(async (l) => (await l.locator("li input").all()).length));
+  ok((await lineOf("阿杰")).includes(say("zh", "autoSent", { day: day(3) })) && (await on("阿杰")) === "gone" && (await isOff("lateSave")) && heads.at(-1) === t("autoGone") && lists.join() === "1,1", `阿杰 has had his: under the rest, said on his line, with nothing to switch (${heads.join(" | ")}; ${await lineOf("阿杰")})`);
+  await shot("gone-zh-390x844");
+  await axe("one gone, one without an email");
+  await field("小林").fill(at("lin"));
+  await field("小林").blur();
+  ok(!(await isOff("lateSave")), "an email for 小林: there is something to save");
+  await press("lateSave");
+  await closed(pa);
+  const next = `${say("zh", "autoOnDay", { day: day(3) })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who: "小林" })}`;
+  ok((await until(next)) === next, `and theirs is the next to go (${await says()})`);
+  const late = await elevenOn(4);
+  const more = [...(await elevenOn(5)), ...(await elevenOn(9))];
+  await again();
+  const allGone = `${t("autoGone")} ${say("zh", "autoGoneWho", { day: day(4), who: "小林" })}`;
+  ok(late.map((m) => m.to).join() === at("lin") && late[0].text.includes(say("zh", "lateDaysMany", { n: 4 })) && !more.length && (await until(allGone)) === allGone, `小林 the day after, and nobody twice (${await says()})`);
+
+  // ----- an old bill: tomorrow; one left out, one reminded by hand meanwhile, an address that is no good -----
+  await pa.goto(`${base}/split`);
+  await button(pa, "start").waitFor();
+  await start(pa, "滑雪", ["小美", "阿杰", "小林"]);
+  await synced();
+  const h = (await keptBy(pa)).held.find((x) => x.server.name === "滑雪")!;
+  const ids = Object.fromEntries(h.server.members.map((m) => [m.name, m.id]));
+  const ago = Date.now() - 5 * 86_400_000;
+  const pushed = await fetch(`${base}/split/api/ledgers/${h.server.id}/changes`, { method: "POST", headers: { "content-type": "application/json", "x-split-key": h.key }, body: JSON.stringify({ changes: [{ id: `c-${randomBytes(12).toString("hex")}`, at: ago, change: { do: "expense", expense: { kind: "expense", id: "x1", at: ago, payer: ids["我"], amount: 40_000, note: "缆车票", split: { how: "equal", among: Object.values(ids) }, rot: 0 } } }] }) });
+  ok(pushed.ok, "(a ledger whose last expense is five days old)");
+  await pa.locator(".split-standing", { hasText: "$300.00" }).waitFor();
+  await settle();
+  await until(off);
+  await openSheet();
+  ok((await goes()) === goesOn(t("autoTomorrow")) && (await lineOf("小美")).includes(say("zh", "mailFromName", { who: "小美" })) && flat(await sheet.innerText()).includes(t("autoToldSoon")), `long due: tomorrow, not at once, and their emails are known from the other ledger (${await goes()})`);
+  await flip("阿杰").click();
+  await shot("tomorrow-zh-390x844");
+  await press("lateTurnOn");
+  await closed(pa);
+  const both = (who: string) => `${say("zh", "autoOnDay", { day: t("autoTomorrow") })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who })}`;
+  ok((await until(both("小美、小林"))) === both("小美、小林") && (await kept()).skip.join() === ids["阿杰"], `阿杰 is left out (${await says()})`);
+  await pa.locator(".split-due", { hasText: "小美" }).locator("button.split-row").click();
+  await sheet.getByRole("button", { name: t("remindMail"), exact: true }).click();
+  await sheet.getByText(say("zh", "remindSentTo", { to: at("mei") })).waitFor();
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await mailsSent(me);
+  ok((await until(both("小林"))) === both("小林"), `小美 reminded by hand just now: not tomorrow as well (${await says()})`);
+  await openSheet();
+  ok((await lineOf("小美")).includes("提醒过") && (await lineOf("小美")).includes(`${day(3)}再发`) && (await on("小美")) === "true" && (await on("阿杰")) === "false", `hers is three days from now, and her line says why (${await lineOf("小美")})`);
+  await shot("by-hand-zh-390x844");
+  await axe("one later than the rest");
+  await flip("阿杰").click();
+  await field("阿杰").fill("jie@refused.example");
+  await press("lateSave");
+  await closed(pa);
+  await until(both("阿杰、小林"));
+  const some = await elevenOn(1);
+  await again();
+  const refused = `${say("zh", "autoOnDay", { day: day(3) })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who: "小美" })} ${say("zh", "autoNo", { who: "阿杰" })}`;
+  ok(some.map((m) => m.to).join() === at("lin") && (await until(refused)) === refused, `阿杰's address is no good: the line says so (${await says()})`);
+  await openSheet();
+  ok((await lineOf("阿杰")).includes(say("zh", "autoSentNo", { day: t("autoTomorrow") })), `and so does his (${await lineOf("阿杰")})`);
+  await shot("refused-zh-390x844");
+  await field("阿杰").fill(at("jie"));
+  await field("阿杰").blur();
+  ok(!(await lineOf("阿杰")).includes(say("zh", "autoSentNo", { day: t("autoTomorrow") })) && (await on("阿杰")) === "true" && !(await isOff("lateSave")), "another one typed: his is to go again");
+  await press("lateSave");
+  await closed(pa);
+  ok((await elevenOn(2)).map((m) => m.to).sort().join() === [at("jie"), "self"].sort().join(), "and it does, at the next look (and the account is told of 小美, the day before hers)");
+
+  // ----- changed, and off -----
+  await again();
+  await openSheet();
+  await press("lateMore");
+  await press("lateMore");
+  const five = await goes();
+  await press("lateSave");
+  await closed(pa);
+  ok(five === goesOn(day(5, true)) && (await kept()).days === 5, `five days instead: 小美's goes two days later (${five})`);
+  await openSheet();
+  await press("lateTurnOff");
+  await closed(pa);
+  await toast(t("autoIsOff"));
+  ok((await until(off)) === off && (await kept()).days === null && !(await elevenOn(5)).length && !(await elevenOn(6)).length, `off: nothing more goes (${await says()})`);
+
+  // ----- no signal -----
+  await openSheet();
+  await a.setOffline(true);
+  await press("lateTurnOn");
+  await sheet.locator(".split-note.is-off", { hasText: t("autoNot") }).waitFor({ timeout: 20_000 });
+  await shot("away-zh-390x844");
+  await a.setOffline(false);
+  await pa.evaluate(() => window.dispatchEvent(new Event("online")));
+  await nap(800);
+  ok((await kept()).days === null, "no signal: said, the sheet stays, and nothing has changed");
+  await press("lateTurnOn");
+  await closed(pa);
+  ok((await kept()).days === 3, "back again: on");
+
+  // ----- on a phone in China: whose eleven o'clock it is -----
+  const c = await phone(390, 844, "zh", "reduce", undefined, undefined, "Asia/Shanghai");
+  await signIn(c, me);
+  const pc = await c.newPage();
+  watch(pc);
+  await pc.goto(`${base}/split/${here()}`);
+  await pc.locator(".split-standing").waitFor();
+  await settle(pc);
+  await line(pc).locator("strong", { hasText: /月/ }).waitFor();
+  ok((await says(pc)).includes(t("autoHourBc")) && !(await says(pc)).includes(t("autoTomorrow")), `your other phone, in China: the same, with the date and that it is Vancouver's hour (${await says(pc)})`);
+  await shot("row-china-zh-390x844", pc);
+  await c.close();
+  // (and on a small phone with its keyboard up for the last of them: what is at the foot steps aside, and the field is in sight over it)
+  const k = await phone(390, 664, "zh", "reduce", undefined, WEBKIT ? undefined : devices["Pixel 7"].userAgent, "Etc/GMT+7");
+  await signIn(k, me);
+  const pk = await k.newPage();
+  watch(pk);
+  await pk.goto(`${base}/split/${here()}`);
+  await pk.locator(".split-standing").waitFor();
+  await settle(pk);
+  await line(pk).click();
+  const lin = pk.getByRole("dialog").getByLabel(say("zh", "mailOf", { who: "小林" }), { exact: true });
+  await lin.waitFor();
+  await nap(400);
+  await lin.focus();
+  await pk.evaluate(() => {
+    const vv = window.visualViewport!;
+    Object.defineProperty(vv, "height", { configurable: true, value: document.documentElement.clientHeight - 300 });
+    vv.dispatchEvent(new Event("resize"));
+  });
+  await nap(800);
+  const over = await pk.evaluate(() => {
+    const [box, body] = [document.activeElement!.closest("label")!.getBoundingClientRect(), document.querySelector("dialog[open] .ui-sheet-body")!.getBoundingClientRect()];
+    const vv = window.visualViewport!;
+    return { ok: box.top >= body.top - 0.5 && box.bottom <= Math.min(body.bottom, vv.offsetTop + vv.height) + 0.5, at: `${Math.round(box.top)}–${Math.round(box.bottom)} of ${Math.round(vv.height)}` };
+  });
+  ok(over.ok && (await pk.locator("dialog[open] .ui-sheet-footer").count()) === 0, `a small phone's keyboard up: the field is in sight over it, and the buttons step aside (${over.at})`);
+  await shot("keyboard-zh-390x664", pk);
+  await k.close();
+
+  // ----- who doesn't have it: 小美 with nobody owing her, a 查看链接, a locked ledger, nobody signed in -----
+  const b = await phone(390, 844, "zh");
+  await signIn(b);
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(`${base}/split/${h.server.id}#k=${h.key}`);
+  await pb.locator(".split-who").getByRole("button", { name: re("小美") }).click();
+  await pb.locator(".split-standing").waitFor();
+  await settle(pb);
+  await nap(500);
+  ok((await line(pb).count()) === 0, "on 小美's phone there is nobody to remind, and no line for it");
+  await b.close();
+  await signTo(pa, null);
+  await pa.locator(".split-standing").waitFor();
+  await settle();
+  ok((await line().count()) === 0, "signed out: no line, the site has nobody to send for");
+
+  // ----- in English on the narrowest phone -----
+  await signTo(pa, me);
+  // (the page writes down its settings as it starts: what is set before that is written over)
+  await pa.locator(".split-standing").waitFor();
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const was = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...was, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.locator(".split-standing").waitFor();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await line().waitFor();
+  await line().scrollIntoViewIfNeeded();
+  await shot("row-en-320x568");
+  await line().click();
+  await field("小林", "en").waitFor();
+  await shot("sheet-en-320x568");
+  const fits = () => pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(await fits(), "in English on a 320 phone it fits");
+  await axe("in English");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // (this page can be a few minutes newer than the server: one that doesn't know of it yet has no line for it)
+  await pa.route("**/split/api/ledgers/*/auto", (r) => r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "notfound" }) }));
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await pa.locator("#split-settle .split-all-row").waitFor();
+  await line().waitFor({ state: "detached" });
+  await pa.unroute("**/split/api/ledgers/*/auto");
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await line().waitFor();
+  ok(true, "a server from before there was this: no line, until it is there");
+  // locked: nothing goes while it is, and there is no line for it
+  const lock = await fetch(`${base}/split/api/ledgers/${h.server.id}/lock`, { method: "POST", headers: { "content-type": "application/json", "x-split-owner": h.owner! }, body: JSON.stringify({ locked: true }) });
+  await line().waitFor({ state: "detached" });
+  ok(lock.ok && !(await elevenOn(1)).length && !(await elevenOn(2)).length, "locked: no line, and nothing goes");
+  await a.close();
+}
+
+// ---------- ownmail: 朋友自己留的邮箱 ----------
+/**
+ * 朋友自己留的邮箱 (Steve, 2026-12-24; OwnMail.tsx): a friend who comes in by the link is asked once, over the ledger they are
+ * already in, for an email of their own. It goes to whoever started the ledger, and to nobody else; 先不用 is for good; the
+ * line for it stays; once is enough for the same person's next ledger, and a name proves nothing; and it goes along when
+ * they say they are somebody else in the ledger after all.
+ */
+async function leavingMail() {
+  if (!local) {
+    console.log("ownmail: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  await doorSays("open");
+  const a = await phone(390, 844, "zh");
+  const pa = await open(a, true);
+  const me = (await signedAs(pa))!;
+  const from = me.slice(me.indexOf("_") + 1);
+  const tag = me.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(-8);
+  const at = (name: string) => `${name}.${tag}@example.com`;
+  const synced = (page: Page) => page.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  type Kept = { ledger: string; member: string; name: string; email: string; self?: true };
+  const asMe = async (path: string, who = me, init: RequestInit = {}) => (await fetch(`${base}/split/api${path}`, { ...init, headers: { authorization: `Bearer ${sessionOf(who)}`, "content-type": "application/json" } })).json();
+  const book = async (who = me) => ((await asMe("/me/people", who)) as { people: Kept[] }).people;
+  /** an account's emails for people of a ledger, by name (or of all its ledgers) */
+  const inBook = async (link?: string, who = me) => (await book(who)).filter((p) => p.email && (!link || p.ledger === idOf(link))).map((p) => `${p.name} ${p.email.split(".")[0]}${p.self ? "" : "*"}`).sort().join(", ");
+  const until = async (what: () => Promise<string>, want: string) => {
+    for (let i = 0; i < 80 && (await what()) !== want; i++) await nap(100);
+    return what();
+  };
+  const idOf = (link: string) => link.split("/split/")[1].split("?")[0];
+  const axe = async (where: string, page: Page) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  /** A phone starts one with these people, and pays for something for them all; its link. */
+  const starts = async (name: string, people: string[], page = pa, pays = true) => {
+    await page.goto(`${base}/split`);
+    await button(page, "start").waitFor();
+    await start(page, name, people);
+    await synced(page);
+    if (pays) await spend(page, String(30 * (people.length + 1)));
+    await synced(page);
+    const h = (await keptBy(page)).held.find((x) => x.server.name === name)!;
+    return `${base}/split/${h.server.id}?from=friend#k=${h.key}`;
+  };
+  /** A friend's phone, nobody signed in on it, that hasn't been asked before. */
+  const friends: Page[] = [];
+  const friend = async (width = 390, height = 844, lang: Lang = "zh", says?: string) => {
+    askOwn = true;
+    const ctx = await phone(width, height, lang, "reduce", undefined, says);
+    askOwn = false;
+    if (lang === "en") await speak(ctx, lang);
+    const page = await ctx.newPage();
+    watch(page, true);
+    friends.push(page);
+    return page;
+  };
+  const comesIn = async (page: Page, link: string, name: string) => {
+    await page.goto(link);
+    await page.locator(".split-who").getByRole("button", { name: re(name) }).click();
+    await page.locator(".split-standing").waitFor();
+  };
+  const sheet = (page: Page) => page.locator("dialog[open]");
+  const asked = (page: Page) => sheet(page).getByRole("heading", { name: t("ownTitle") }).waitFor();
+  const notAsked = async (page: Page) => (await nap(2500), (await sheet(page).count()) === 0);
+  const field = (page: Page) => sheet(page).locator("input[type=email]");
+  const end = (page: Page, e: string) => sheet(page).getByRole("button", { name: `@${e}`, exact: true });
+  const press = (page: Page, word: Parameters<typeof t>[0]) => sheet(page).getByRole("button", { name: t(word), exact: true }).click();
+  const row = (page: Page) => page.locator("#split-settle .split-mails-row");
+  const onSettle = async (page: Page) => {
+    await page.getByRole("tab", { name: t("settle") }).click();
+    await row(page).scrollIntoViewIfNeeded();
+    return flat(await row(page).innerText());
+  };
+  const toast = (page: Page, text: string) => page.locator(".ui-toast-message", { hasText: text }).waitFor();
+  /** says they are somebody else in the ledger after all: 成员, their name, 这是我 */
+  const isReally = async (page: Page, name: string) => {
+    await openPeople(page);
+    await sheet(page).locator(".split-person", { hasText: name }).click();
+    await press(page, "thisIsMe");
+  };
+
+  const dinner = await starts("圣诞大餐", ["小美", "阿杰", "小林", "老王", "Kevin", "阿强", "阿芳"]);
+
+  // ----- 小美 comes in, and leaves hers -----
+  const mei = await friend();
+  await comesIn(mei, dinner, "小美");
+  await asked(mei);
+  const words = flat(await sheet(mei).innerText());
+  ok([say("zh", "ownWhy", { from }), say("zh", "ownSeen", { from }), "小美"].every((x) => solid(words).includes(solid(x))) && (await sheet(mei).getByRole("button", { name: t("ownLeave"), exact: true }).isDisabled()), `the ledger open, and asked over it: for whom, and who sees it (${words})`);
+  ok(flat(await mei.locator(".split-standing").innerText()).includes("$30.00") && (await keptBy(mei)).held.length === 1, "she is in already: nothing waits for an answer");
+  await nap(400);
+  await mei.screenshot({ path: join(out, "ownmail-ask-zh-390x844.png") });
+  await axe("asked for her email", mei);
+  const quiet = await end(mei, "gmail.com").isDisabled();
+  await field(mei).pressSequentially(`Mei.${tag}`);
+  const before = (await end(mei, "gmail.com").boundingBox())!;
+  await end(mei, "gmail.com").click();
+  const typed = [await field(mei).inputValue(), await end(mei, "gmail.com").getAttribute("aria-pressed"), String(await field(mei).evaluate((el) => el === document.activeElement))];
+  await end(mei, "qq.com").click();
+  ok(quiet && before.height >= 44 && typed.join() === `Mei.${tag}@gmail.com,true,true` && (await field(mei).inputValue()) === `Mei.${tag}@qq.com`, `the ends of an email are a tap away, the keyboard stays, and another tap changes it (${typed[0]}, then ${await field(mei).inputValue()})`);
+  await field(mei).fill("mei@");
+  await press(mei, "ownLeave");
+  await sheet(mei).getByText(t("mailWrong")).waitFor();
+  ok(!(await book()).length, "one that isn't an email is looked at again, and nothing goes");
+  await nap(200);
+  await mei.screenshot({ path: join(out, "ownmail-wrong-zh-390x844.png") });
+  await field(mei).fill(`mei.${tag}@gmial.com`);
+  await press(mei, "ownLeave");
+  await sheet(mei).getByText(say("zh", "ownDoubt", { button: t("ownLeave") })).waitFor();
+  await nap(200);
+  await mei.screenshot({ path: join(out, "ownmail-slip-zh-390x844.png") });
+  const gone = (await book()).length;
+  await sheet(mei).getByRole("button", { name: say("zh", "ownNear", { end: "gmail.com" }), exact: true }).click();
+  const letters = await field(mei).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  ok(!gone && (await field(mei).inputValue()) === `mei.${tag}@gmail.com` && !(await sheet(mei).getByText(say("zh", "ownDoubt", { button: t("ownLeave") })).count()) && letters >= 16, "gmial.com: held up once, and what was meant is a tap away (letters big enough that an iPhone doesn't zoom in on them)");
+  await mei.context().setOffline(true);
+  await field(mei).fill(at("mei"));
+  await press(mei, "ownLeave");
+  await sheet(mei).getByText(t("ownAway")).waitFor({ timeout: 20_000 });
+  ok(!(await book()).length && (await field(mei).inputValue()) === at("mei"), "no signal: said, and what she typed is still there");
+  await mei.context().setOffline(false);
+  await press(mei, "ownLeave");
+  await closed(mei);
+  await toast(mei, t("ownDone"));
+  const kept = await book();
+  ok(kept.length === 1 && kept[0].email === at("mei") && kept[0].name === "小美" && kept[0].ledger === idOf(dinner) && kept[0].self === true, `left: it is with whoever started the ledger (${await inBook()})`);
+  ok(!JSON.stringify((await onServer(mei, idOf(dinner), (await keptBy(mei)).held[0].key)).ledger).includes(tag), "and not in the ledger, which everyone in it can read");
+  const line = await onSettle(mei);
+  ok(line === `${t("ownYours")} ${say("zh", "ownRowLeft", { email: at("mei"), from })}`, `a line for it on 结清 (${line})`);
+  await nap(300);
+  await mei.screenshot({ path: join(out, "ownmail-row-zh-390x844.png") });
+  await mei.reload();
+  ok(await notAsked(mei), "opened again: not asked again");
+
+  // ----- Steve sees it, and it is where his mails go -----
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator("#split-settle .split-all-row").click();
+  const steve = pa.getByRole("dialog");
+  const hers = steve.getByLabel(say("zh", "mailOf", { who: "小美" }), { exact: true });
+  await pa.waitForFunction((want) => [...document.querySelectorAll<HTMLInputElement>("dialog[open] .split-all-list input")].some((i) => i.value === want), at("mei"));
+  ok((await hers.inputValue()) === at("mei") && flat(await steve.innerText()).includes(say("zh", "mailFromSelf", { who: "小美" })) && flat(await steve.locator(".ui-sheet-footer").innerText()) === say("zh", "askSendOne", { who: "小美" }), "on Steve's phone it is there by itself, says she left it, and she can be reminded");
+  await nap(300);
+  await pa.screenshot({ path: join(out, "ownmail-steve-zh-390x844.png") });
+  await mailsSent();
+  await steve.locator(".ui-sheet-footer .ui-button").click();
+  await closed(pa);
+  ok((await mailsSent(me)).map((m) => m.to).join() === at("mei"), "and the reminder goes there");
+  await pa.locator("#split-settle .split-mails-row").click();
+  await steve.getByRole("heading", { name: t("mails") }).waitFor();
+  await nap(400);
+  await pa.screenshot({ path: join(out, "ownmail-mails-zh-390x844.png") });
+  // (Steve writes 小林's down himself)
+  await steve.getByLabel(say("zh", "mailOf", { who: "小林" }), { exact: true }).fill(at("lin"));
+  await press(pa, "mailsSave");
+  await closed(pa);
+
+  // ----- 阿杰 would rather not; 小林's is there already; somebody new puts their own name in -----
+  const jie = await friend();
+  await comesIn(jie, dinner, "阿杰");
+  await asked(jie);
+  await press(jie, "ownNo");
+  await closed(jie);
+  await jie.reload();
+  ok((await notAsked(jie)) && !(await inBook()).includes("阿杰"), "先不用: away, nothing left, and not asked again");
+  const change = await onSettle(jie);
+  ok(change === `${t("ownRow")} ${say("zh", "ownRowHow", { from })}`, `the line is there for a change of mind (${change})`);
+  const lin = await friend();
+  await comesIn(lin, dinner, "小林");
+  ok((await notAsked(lin)) && (await (async () => (await lin.getByRole("tab", { name: t("settle") }).click(), await nap(600), await row(lin).count()))()) === 0, "小林, whose Steve wrote down: not asked, and no line for it");
+  const fresh = await friend();
+  await fresh.goto(dinner);
+  await fresh.locator("#split-add-me").fill("新朋友");
+  await fresh.getByRole("button", { name: t("addMe"), exact: true }).click();
+  await asked(fresh);
+  await field(fresh).fill(`new.${tag}@hotmial.com`);
+  await field(fresh).press("Enter");
+  await sheet(fresh).getByText(say("zh", "ownDoubt", { button: t("ownLeave") })).waitFor();
+  await field(fresh).press("Enter");
+  await closed(fresh);
+  ok((await until(async () => String((await inBook()).includes("新朋友 new")), "true")) === "true", "someone who wasn't on the list, and put themselves in, is asked too; the keyboard's 完成 leaves it, and the second time one that looked like a slip");
+
+  // ----- one that didn't get through, and the sheet put away: that is no 先不用 -----
+  const kevin = await friend();
+  await comesIn(kevin, dinner, "Kevin");
+  await asked(kevin);
+  await kevin.context().setOffline(true);
+  await field(kevin).fill(at("kevin"));
+  await press(kevin, "ownLeave");
+  await sheet(kevin).getByText(t("ownAway")).waitFor({ timeout: 20_000 });
+  await kevin.keyboard.press("Escape");
+  await closed(kevin);
+  const left = await notAsked(kevin);
+  await kevin.context().setOffline(false);
+  await kevin.reload();
+  await asked(kevin);
+  ok(left && (await field(kevin).inputValue()) === at("kevin"), "no signal, and put away: left alone for now; asked again the next time, with what he typed there already");
+
+  // ----- left a moment ago, with Steve's phone lying open on the table: his payment is thanked for all the same -----
+  await press(kevin, "ownLeave");
+  await closed(kevin);
+  await pa.locator(".split-due", { hasText: "Kevin" }).locator(".split-due-ring").click();
+  const stand = async () => Object.values(((await asMe(`/ledgers/${idOf(dinner)}/thank`)) as { thanks: Record<string, { state: string }> }).thanks).map((x) => x.state).join();
+  const waiting = await until(stand, "waiting");
+  await mailsSent();
+  await serverTest("thanks", { account: me, at: Date.now() + 121_000 });
+  ok(waiting === "waiting" && (await mailsSent(me)).map((m) => m.to).join() === at("kevin"), "Kevin leaves his while Steve's page is open, and Steve ticks his payment: he is thanked, two minutes later");
+
+  // ----- the same person's next ledger: there by itself -----
+  const eve = await starts("跨年", ["小美", "阿杰"]);
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator("#split-settle .split-all-row").click();
+  await hers.waitFor();
+  ok((await hers.inputValue()) === at("mei") && flat(await steve.innerText()).includes(say("zh", "mailFromSelfThen", { who: "小美" })), "Steve's next ledger, before she has come in: hers by the name, and that she left it herself in another one");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await comesIn(mei, eve, "小美");
+  await toast(mei, say("zh", "ownKnown", { from }));
+  await nap(300);
+  await mei.screenshot({ path: join(out, "ownmail-known-zh-390x844.png") });
+  ok((await notAsked(mei)) && (await inBook(eve)) === "小美 mei", `小美 comes into it: told that ${from} has hers, not asked; and it is there for this ledger`);
+  await comesIn(jie, eve, "阿杰");
+  ok(await notAsked(jie), "阿杰, who said 先不用 before, isn't asked in the next one either");
+
+  // ----- somebody else's ledger, who goes by the same name: asked for, typed already -----
+  const b = await phone(390, 844, "zh");
+  const pb = await open(b, true);
+  const other = (await signedAs(pb))!;
+  const picnic = await starts("野餐", ["小美", "老王"], pb);
+  await comesIn(mei, picnic, "小美");
+  await asked(mei);
+  ok(other.endsWith(`_${from}`) && (await field(mei).inputValue()) === at("mei") && !(await book(other)).length, `another ${from}'s ledger: it goes nowhere by itself. She is asked, and it is typed already`);
+  await field(mei).fill(at("mei2"));
+  await press(mei, "ownLeave");
+  await closed(mei);
+  ok((await inBook(undefined, other)) === "小美 mei2" && (await inBook(eve)) === "小美 mei", "she leaves them another one: each has their own");
+
+  // ----- changed, and taken back -----
+  await mei.goto(`${base}/split/${idOf(eve)}`);
+  await openPeople(mei);
+  await sheet(mei).locator(".split-mails-row").click();
+  await sheet(mei).getByRole("heading", { name: t("ownYours") }).waitFor();
+  await nap(400);
+  await mei.screenshot({ path: join(out, "ownmail-change-zh-390x844.png") });
+  await axe("her email, to change", mei);
+  ok((await field(mei).inputValue()) === at("mei") && !(await sheet(mei).locator(".split-ends").count()), "from 成员: the one that is there, to change; an email that ends some other way takes no room for the usual ends");
+  await field(mei).fill(at("mei3"));
+  await press(mei, "ownSave");
+  await closed(mei);
+  ok((await inBook(eve)) === "小美 mei3" && (await inBook(dinner)).includes("小美 mei3") && (await inBook(undefined, other)) === "小美 mei2", `changed in one of ${from}'s ledgers: in the other too, and not at anybody else's`);
+  await mei.goto(`${base}/split/${idOf(dinner)}`);
+  const there = await onSettle(mei);
+  ok(there === `${t("ownYours")} ${say("zh", "ownRowThere", { from })}`, `there her phone says it is with ${from}, and not an old one (${there})`);
+  await row(mei).click();
+  await press(mei, "ownDrop");
+  await closed(mei);
+  await toast(mei, say("zh", "ownDropped", { from }));
+  ok(!(await inBook()).includes("小美") && (await inBook(undefined, other)) === "小美 mei2", `删掉: gone from every ledger of ${from}'s; the other one's stays (${await inBook()})`);
+  await mei.goto(`${base}/split/${idOf(eve)}`);
+  ok((await notAsked(mei)) && (await onSettle(mei)).startsWith(t("ownRow")), "and she isn't asked again: the line is there");
+
+  // ----- said they were somebody else at first -----
+  const wei = await friend();
+  await comesIn(wei, dinner, "老王");
+  await asked(wei);
+  await field(wei).fill(at("wei"));
+  await press(wei, "ownLeave");
+  await closed(wei);
+  const wrong = await inBook(dinner);
+  await isReally(wei, "阿强");
+  ok(wrong.includes("老王 wei") && (await until(async () => String((await inBook(dinner)).includes("阿强 wei") && !(await inBook(dinner)).includes("老王")), "true")) === "true", `left as 老王, and he is 阿强 after all: it goes along (${await inBook(dinner)})`);
+  await wei.keyboard.press("Escape");
+  await closed(wei);
+  ok((await notAsked(wei)) && (await onSettle(wei)).includes(at("wei")), "with nothing asked again");
+  const fang = await friend();
+  await comesIn(fang, dinner, "老王");
+  await asked(fang);
+  await press(fang, "ownNo");
+  await closed(fang);
+  await isReally(fang, "阿芳");
+  await nap(1200);
+  const held = (await sheet(fang).count()) === 1 && !(await sheet(fang).getByRole("heading", { name: t("ownTitle") }).count());
+  await fang.keyboard.press("Escape");
+  await asked(fang);
+  ok(held && flat(await sheet(fang).innerText()).includes("阿芳"), "先不用 said under a name that wasn't hers was no answer: asked once more, once what she has open is away");
+  await press(fang, "ownNo");
+  await closed(fang);
+  ok(await notAsked(fang), "and then no more");
+
+  // ----- where nobody is asked -----
+  const square = await starts("看电影", ["老王"]);
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator(".split-due-ring").first().click();
+  await synced(pa);
+  const wang = await friend();
+  await comesIn(wang, square, "老王");
+  ok(await notAsked(wang), "a ledger where nobody has anything to transfer any more: nobody is asked");
+  await openPeople(wang);
+  ok((await sheet(wang).locator(".split-mails-row").count()) === 1, "(and 成员 has the line)");
+  await wang.keyboard.press("Escape");
+  await asMe("/me/people", me, { method: "PUT", body: JSON.stringify({ on: false }) });
+  await comesIn(wang, dinner, "老王");
+  ok(await notAsked(wang), "thank-yous switched off on Steve's phone: nobody is asked");
+  const o = await phone(390, 844, "zh");
+  const po = await open(o, true, false);
+  const theirs = await starts("周末", ["老王"], po, false);
+  await comesIn(wang, theirs, "老王");
+  ok(await notAsked(wang), "started by someone who isn't signed in: nor there");
+  // (they sign in: whoever is in it already is asked, the next time they open it)
+  const amy = friendOf(me, "Amy");
+  await signTo(po, amy);
+  await po.goto(`${base}/split/${idOf(theirs)}`);
+  await po.locator(".split-page").waitFor();
+  await until(async () => String(((await asMe("/me/ledgers", amy)) as { ledgers: { id: string }[] }).ledgers.some((l) => l.id === idOf(theirs))), "true");
+  await nap(800);
+  await wang.reload();
+  await asked(wang);
+  ok(true, "until they sign in: then he is, though he has been in it a while and nothing is recorded yet");
+  await b.close();
+  await o.close();
+
+  // ----- in English on the narrowest phone, and over a keyboard -----
+  await asMe("/me/people", me, { method: "PUT", body: JSON.stringify({ on: true }) });
+  const en = await friend(320, 568, "en");
+  await en.goto(dinner);
+  await en.locator(".split-who").getByRole("button", { name: re("老王") }).click();
+  await sheet(en).getByRole("heading", { name: say("en", "ownTitle") }).waitFor();
+  await nap(400);
+  await en.screenshot({ path: join(out, "ownmail-ask-en-320x568.png") });
+  const fits = await en.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(fits, "in English on a 320 phone it fits");
+  await axe("in English", en);
+  /** a keyboard so high up: the part of the page that is seen (Chrome's own on Android lays it over the page), and what of the sheet is in it */
+  const over = (page: Page, up: number) =>
+    page.evaluate(async (up) => {
+      const vv = window.visualViewport!;
+      Object.defineProperty(vv, "height", { configurable: true, value: document.documentElement.clientHeight - up });
+      vv.dispatchEvent(new Event("resize"));
+      await new Promise((r) => setTimeout(r, 700));
+      const to = vv.offsetTop + vv.height;
+      const [list, ...rest] = [".ui-sheet-body", "input[type=email]", ".split-ends", ".ui-sheet-footer .ui-button-primary"].map((q) => document.querySelector(`dialog[open] ${q}`)!.getBoundingClientRect());
+      const [input, ends, leave] = rest;
+      return {
+        field: input.top >= list.top - 0.5 && input.bottom <= Math.min(list.bottom, to) + 0.5,
+        ends: ends.top >= list.top - 0.5 && ends.bottom <= Math.min(list.bottom, to) + 0.5,
+        leave: leave.bottom <= to + 0.5,
+        at: `field ${Math.round(input.top)}–${Math.round(input.bottom)}, ends to ${Math.round(ends.bottom)}, button ${Math.round(leave.top)}–${Math.round(leave.bottom)}, seen to ${Math.round(to)}`,
+      };
+    }, up);
+  await field(en).fill("wang");
+  await field(en).focus();
+  const narrow = await over(en, 260);
+  await en.screenshot({ path: join(out, "ownmail-keyboard-en-320x568.png"), clip: { x: 0, y: 0, width: 320, height: 308 } });
+  ok(narrow.field, `with a keyboard up, the field is in sight (${narrow.at})`);
+  const droid = await friend(412, 783, "zh", devices["Pixel 7"].userAgent);
+  await comesIn(droid, dinner, "老王");
+  await asked(droid);
+  await field(droid).fill("wang");
+  await field(droid).focus();
+  const android = await over(droid, 360);
+  await droid.screenshot({ path: join(out, "ownmail-keyboard-android-412x783.png"), clip: { x: 0, y: 0, width: 412, height: 423 } });
+  ok(android.field && android.ends && android.leave, `on Android it stands on the keyboard, whole: the field, the usual ends and 留下 (${android.at})`);
+  for (const p of friends) await p.context().close();
   await a.close();
 }
 
@@ -6825,7 +9754,7 @@ async function keyboarding() {
   await sheet.getByPlaceholder(t("remindEmailHint")).focus();
   await pa.waitForTimeout(700);
   const mail = await inSight();
-  ok((await mark.count()) === 0 && mail.ok, `from the phone to the email: 标成已转 still aside, the email field in sight (${mail.at})`);
+  ok((await mark.count()) === 0 && mail.ok, `from the phone up to the email: 标成已转 still aside, the email field in sight (${mail.at})`);
   // your 收款方式, saved with the keyboard up: the press lands, nothing having moved under it
   const pay = sheet.getByPlaceholder(t("payHint"));
   await pay.focus();
@@ -6901,7 +9830,9 @@ async function keyboarding() {
     ok((await whole("#split-who-else")) === 1 && (await whole(".split-party button[type=submit]")) === 1, `and with ${await pg.locator(".split-party li").count()} people in the box, the one being typed is whole over the button`);
     await pg.screenshot({ path: join(out, `keyboard-android-who-${lang}.png`), clip: { x: 0, y: 0, width: 412, height: 330 } });
     const after = await seen(783, 0);
-    ok(after.bottom === 783 && !after.own && (await pg.locator(".split-start-world").isVisible()), `and put away: at the foot of the page again, its picture back, nothing left on it (${after.top}–${after.bottom})`);
+    // (the picture comes back with the page's next drawing: in Safari's engine this looked before it, two times in three)
+    const pictured = await pg.locator(".split-start-world").waitFor({ timeout: 2000 }).then(() => true, () => false);
+    ok(after.bottom === 783 && !after.own && pictured, `and put away: at the foot of the page again, its picture back, nothing left on it (${after.top}–${after.bottom}${pictured ? "" : ", no picture"}${after.own})`);
     await g.close();
   }
 
@@ -8229,11 +11160,22 @@ async function entering() {
   await phoneField.fill("6045550123");
   const at = pa.url();
   await phoneField.press("Enter");
-  const toEmail = await has(emailField);
+  const phoneAway = !(await has(phoneField));
   await emailField.fill("a@example.com");
   await emailField.press("Enter");
   await nap(300);
-  ok(toEmail && !(await has(emailField)) && pa.url() === at && (await pa.locator(".ui-toast").count()) === 0 && (await phoneField.getAttribute("enterkeyhint")) === "next" && (await emailField.getAttribute("enterkeyhint")) === "done", "催一下: 下一项 goes from the phone to the email, 完成 puts the keyboard away, and nothing is sent");
+  ok(phoneAway && !(await has(emailField)) && pa.url() === at && (await pa.locator(".ui-toast").count()) === 0 && (await phoneField.getAttribute("enterkeyhint")) === "done" && (await emailField.getAttribute("enterkeyhint")) === "done", "催一下: 完成 on the phone and on the email puts the keyboard away, and nothing is sent");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // 大家的邮箱: 下一项 goes down everyone's, the last is 完成
+  await pa.locator("#split-settle .split-mails-row").click();
+  const everyone = pa.locator("dialog[open] .split-mails-list input");
+  await everyone.first().waitFor();
+  await everyone.nth(0).press("Enter");
+  const down = await has(everyone.nth(1));
+  await everyone.nth(1).press("Enter");
+  const mailHints = await everyone.evaluateAll((els) => els.map((e) => e.getAttribute("enterkeyhint")));
+  ok(down && !(await has(everyone.nth(1))) && mailHints.join() === "next,done", `大家的邮箱: 下一项 goes to the next one's, 完成 puts the keyboard away (${mailHints.join()})`);
   await a.close();
 
   // N1: a phone just signed in, with nothing on it
@@ -8313,6 +11255,169 @@ async function placing() {
   const tall = (await pa.evaluate("innerHeight")) as number;
   // (to the pixel: scrolled to its top, a row can sit a fraction of a pixel above the screen's edge)
   ok(!!box && box.y >= -1 && box.y + box.height <= tall, `an expense recorded from down there is in sight where it lands (${box ? Math.round(box.y) : "none"} of ${tall}, the page at ${await y()})`);
+  await a.close();
+  await stuckScreen();
+}
+
+/**
+ * An iPhone that goes on thinking its keyboard is up (lib/unstick.ts; Steve, 2026-12-25: 结清's two buttons in the middle of
+ * the list, and again an hour after they had been told how far off they were). No browser here has a keyboard, so the
+ * screen as Safari then says it is, is made up: a keyboard short, hanging at the foot of the page's own on the way down and
+ * at its top on the way up. What the glass shows is worked out from that, at every frame of a scroll. A second after the
+ * keyboard went the page is in its box (lib/ownScroll.ts), and the two stay at the foot whatever a finger does.
+ */
+async function stuckScreen() {
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(393, 852, "zh", "reduce", undefined, devices["iPhone 15 Pro"].userAgent);
+  await a.addInitScript(() => {
+    // (`short`: kept over a reload, as an iPhone's app keeps it)
+    const from = Number(sessionStorage.getItem("short") ?? 0);
+    // (the window's own word for how far down it is: the page's is the box's once it is in there. A method, not a function with
+    // a name of its own: that wouldn't run in the page)
+    const own = Object.getOwnPropertyDescriptor(window, "scrollY")!.get!;
+    const { windowY } = Object.assign(window, {
+      windowY() {
+        return own.call(window) as number;
+      },
+    });
+    // (`hang`: how far down it really is. Safari says so, `offsetTop`, only once the page is still)
+    const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: 0, short: from, hang: 0 });
+    // (asked for each time: a page's first moments have another idea of how tall the screen is)
+    Object.defineProperty(v, "height", {
+      get() {
+        return innerHeight - v.short;
+      },
+    });
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: v });
+    let was = 0;
+    let still = 0;
+    addEventListener("scroll", () => {
+      v.hang = Math.max(0, Math.min(v.short, v.hang + windowY() - was));
+      was = windowY();
+      clearTimeout(still);
+      still = window.setTimeout(() => {
+        v.offsetTop = v.hang;
+        v.pageTop = windowY();
+        // (and what is pinned to its top is that far above it: what lib/unstick.ts goes by)
+        const pin = document.querySelector<HTMLElement>(".screen-top");
+        if (pin) pin.style.marginTop = `${-v.hang}px`;
+        v.dispatchEvent(new Event("scroll"));
+      }, 60);
+    });
+    (window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => {
+      v.short = px;
+      v.offsetTop = v.hang = Math.min(v.hang, px);
+      v.dispatchEvent(new Event("resize"));
+    };
+  });
+  const pa = await open(a, true);
+  await start(pa, "长单", ["小美", "阿杰", "老王", "小林", "阿强", "阿芳"]);
+  for (let i = 1; i <= 9; i++) await spend(pa, String(10 + i));
+  /** on the glass: how far the dock's foot is from the screen's, and the toast's top from its top */
+  const glass = () =>
+    pa.evaluate(() => {
+      const { hang } = window.visualViewport as unknown as { hang: number };
+      const [dock, toast] = [".split-dock", ".ui-toast"].map((q) => document.querySelector(q)?.getBoundingClientRect());
+      return { dock: Math.round(innerHeight - (dock!.bottom - hang)), toast: toast ? Math.round(toast.top - hang) : null, off: Math.round(hang) };
+    });
+  /** the page pulled by so much, as a finger or a wheel does it: the furthest the dock's foot got from the screen's on the way, and where the page is after */
+  const pulled = async (by: number) => {
+    await pa.evaluate(`(() => {
+      window.worst = 0;
+      window.going = true;
+      const see = () => {
+        const dock = document.querySelector(".split-dock")?.getBoundingClientRect();
+        if (dock) window.worst = Math.max(window.worst, Math.abs(innerHeight - (dock.bottom - visualViewport.hang)));
+        if (window.going) requestAnimationFrame(see);
+      };
+      see();
+    })()`);
+    await pa.mouse.move(196, 420);
+    for (let i = 0; i < 8; i++) {
+      // (Safari's engine has no wheel on a phone)
+      if (WEBKIT) await pa.evaluate(`scrollBy(0, ${by / 8})`);
+      else await pa.mouse.wheel(0, by / 8);
+      await nap(40);
+    }
+    await nap(250);
+    return (await pa.evaluate(`(() => {
+      window.going = false;
+      return { worst: Math.round(window.worst), at: Math.round(scrollY), window: Math.round(windowY()), own: document.documentElement.classList.contains("is-boxed") };
+    })()`)) as { worst: number; at: number; window: number; own: boolean };
+  };
+  const well = await pulled(400);
+  // typed in the search, the keyboard up; then 结清, with the field gone while it was being typed in
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await button(pa, "search").click();
+  await pa.locator(".split-search input").fill("1");
+  await pa.evaluate("window.keyboard(329)");
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator("svg.split-graph").waitFor();
+  const soon = await pulled(360);
+  await pa.waitForFunction("document.documentElement.classList.contains('is-boxed')", undefined, { timeout: 6000 }).catch(() => undefined);
+  await nap(200);
+  const rested = await glass();
+  const down = await pulled(300);
+  const up = await pulled(-200);
+  ok(!well.own && well.worst === 0 && soon.worst > 100, `an iPhone that thinks its keyboard is still up: pulled just then, 结清's buttons go up with the page (${soon.worst}), as Steve's did`);
+  ok(rested.dock === 0 && down.own && down.at > up.at && !down.window && !down.worst && !up.worst, `a second later the page is in its box, and they stay at the foot while it is pulled down and up (${rested.dock}; ${down.worst}, ${up.worst}; ${soon.at} → ${down.at} → ${up.at}${down.own ? "" : ", the window's"})`);
+  await pa.screenshot({ path: join(out, "place-stuck-zh-393x852.png") });
+  await pa.locator(".split-due-ring").nth(1).evaluate((b: HTMLElement) => b.click());
+  await pa.locator(".ui-toast").waitFor();
+  await nap(300);
+  const told = await glass();
+  ok(told.toast !== null && told.toast >= 0 && told.toast < 80 && told.off === 0, `what is said, with its 撤销, is at the top of the glass (${told.toast})`);
+  // a transfer opened: its button is there, at the foot of the glass (the short screen isn't a keyboard); it steps aside for a field being typed in, and comes back
+  await pa.locator(".split-due .split-row").first().click();
+  const foot = pa.getByRole("dialog").locator(".ui-sheet-footer");
+  await foot.waitFor({ timeout: 5000 }).catch(() => undefined);
+  await nap(500);
+  const opened = (await foot.count()) ? await foot.evaluate((f) => Math.round(innerHeight - (f.getBoundingClientRect().bottom - (visualViewport as unknown as { hang: number }).hang))) : null;
+  const field = pa.getByRole("dialog").locator("input").first();
+  await field.focus();
+  await nap(200);
+  const typed = await foot.count();
+  await field.evaluate((f: HTMLElement) => f.blur());
+  await nap(1300);
+  ok(opened === 0 && !typed && (await foot.count()) === 1, `a transfer opened there: its button at the foot of the glass (${opened}), away while a field is typed in (${typed}), and back`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // each view where it was left, in there as well; 记一笔 from its own top, and back
+  const at = () => pa.evaluate("Math.round(scrollY)") as Promise<number>;
+  const left = await at();
+  await pa.getByRole("tab", { name: t("expenses") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator(".split-search button").first().click();
+  await nap(400);
+  const list = await pulled(260);
+  await pa.locator("button.split-row").nth(4).click();
+  await pa.locator(".split-keys").waitFor();
+  const entry = await at();
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await nap(300);
+  const listAgain = await at();
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await nap(400);
+  ok(list.own && entry <= 1 && Math.abs(listAgain - list.at) <= 2 && Math.abs((await at()) - left) <= 2, `each view is where it was left in there too: the list ${list.at} → ${listAgain}, 结清 ${left} → ${await at()}, an expense from its top (${entry})`);
+  // the list of ledgers, and out of 两清: every page of the site is in there now
+  await button(pa, "back").first().click();
+  await pa.locator("#split-list-tab").waitFor({ state: "detached" });
+  await nap(300);
+  const start0 = await pa.evaluate(() => [document.documentElement.classList.contains("is-boxed"), scrollY]);
+  await pa.evaluate(() => {
+    history.pushState(null, "", "/tools");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await pa.locator(".split-ledgers").waitFor({ state: "detached" });
+  await nap(500);
+  ok(start0[0] === true && start0[1] === 0 && (await pa.evaluate(() => document.documentElement.classList.contains("is-boxed"))), "the list of ledgers too, from its top; and so is another page of the site");
+  // the page opened again with its screen short already, and nothing typed on it
+  await pa.evaluate(() => sessionStorage.setItem("short", "216"));
+  await pa.goBack();
+  await pa.locator(".split-ledger-card, .split-ledger, a[href*='/split/']").first().waitFor();
+  await pa.reload();
+  await nap(1800);
+  ok(await pa.evaluate(() => document.documentElement.classList.contains("is-boxed")), "a page that comes up with the screen short already, nothing typed on it: in its box from then on");
   await a.close();
 }
 
@@ -8634,9 +11739,12 @@ async function undoing() {
   await nap(300);
   // then everyone through you, and another of them pays you
   await pa.getByRole("radio", { name: t("wayHub") }).click();
-  await pa.getByRole("dialog").locator(".split-hub-person").first().click();
+  await pa.locator(".split-hub-line", { hasText: "都转给阿甲" }).waitFor();
+  ok(true, "都转给一个人: 阿甲, whom one of them has paid already and who is owed the most");
+  await pa.locator(".split-hub-change").click();
+  await pa.getByRole("dialog").locator(".split-hub-person", { hasText: "你" }).click();
   await closed(pa);
-  await pa.locator(".split-hub-line").waitFor();
+  await pa.locator(".split-hub-line", { hasText: "都转给你" }).waitFor();
   await pa.evaluate(() => window.scrollTo(0, 0));
   await nap(300);
   const before = await scene();
@@ -9264,10 +12372,17 @@ if (what === "all" || what === "movein") await movingIn();
 if (what === "all" || what === "trips") await trips();
 if (what === "all" || what === "moment") await upToAFinger(momenting);
 if (what === "all" || what === "graph") await upToAFinger(graphing);
+if (what === "all" || what === "crowd") await upToAFinger(crowding);
+if (what === "all" || what === "adjust") await upToAFinger(adjusting);
+if (what === "all" || what === "cover") await upToAFinger(covering);
 if (what === "all" || what === "next") await upToAFinger(nexting);
 if (what === "all" || what === "code") await upToAFinger(coding);
 if (what === "all" || what === "review") await upToAFinger(reviewing);
 if (what === "all" || what === "remind") await upToAFinger(reminding);
+if (what === "all" || what === "thanks") await upToAFinger(thanking);
+if (what === "all" || what === "everyone") await upToAFinger(askingEveryone);
+if (what === "all" || what === "ownmail") await upToAFinger(leavingMail);
+if (what === "all" || what === "auto") await upToAFinger(remindingItself);
 if (what === "all" || what === "remind" || what === "keyboard") await upToAFinger(keyboarding);
 if (what === "all" || what === "sheet") await upToAFinger(sheeting);
 if (what === "all" || what === "keys") await upToAFinger(keysing);
@@ -9283,6 +12398,10 @@ if (what === "all" || what === "tick") await upToAFinger(ticking);
 if (what === "all" || what === "held") await upToAFinger(lingering);
 if (what === "all" || what === "undo") await upToAFinger(undoing);
 if (what === "all" || what === "hub") await upToAFinger(hubbing);
+if (what === "all" || what === "late") await upToAFinger(lateness);
+if (what === "all" || what === "carry") await upToAFinger(carrying);
+if (what === "all" || what === "import") await upToAFinger(importing);
+if (what === "all" || what === "manual") await manualing();
 if (what === "all" || what === "worst") await upToAFinger(worsting);
 if (what === "all" || what === "faces") await upToAFinger(facing);
 if (what === "all" || what === "push") await upToAFinger(pushing);

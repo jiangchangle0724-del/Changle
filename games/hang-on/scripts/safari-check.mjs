@@ -7,7 +7,7 @@
  *
  *   npx playwright install webkit      # 头一次
  *   npm run dev                        # 另一个终端
- *   npm run safari-check
+ *   npm run safari-check               # ONLY=lesson 只走叫陪练那一样
  *
  * 截图留在系统的临时目录。真的 iPhone 上手指、声音、震动这些它看不出来。
  */
@@ -24,10 +24,28 @@ const pw = await import(process.env.PLAYWRIGHT ?? 'playwright');
 const { webkit, devices } = pw.default ?? pw;
 const out = await mkdtemp(join(tmpdir(), 'hang-on-safari-'));
 const failures = [];
+/** ONLY=lesson,daily：只走这几样（改一处的时候不用等全套）。 */
+const only = process.env.ONLY?.split(',');
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
   if (!ok) failures.push(name);
 };
+
+/**
+ * 拍一张。CI 上的 WebKit 偶尔有一张怎么也拍不成（12-24：等了 30 秒；同一个画面本地连拍 14 次，每次 0.2 秒）：
+ * 页面还活着就再拍，三次都不行才算坏；页面没反应了马上算坏，那是真的卡死。
+ */
+async function snap(p, path) {
+  for (let n = 1; ; n++) {
+    try {
+      return await p.screenshot({ path, timeout: 12000 });
+    } catch (e) {
+      const alive = await Promise.race([p.evaluate(() => true).catch(() => false), new Promise((r) => setTimeout(() => r(false), 6000))]);
+      console.log(`     （第 ${n} 次没拍成，页面${alive ? '还活着，再拍' : '没反应了'}：${path}）`);
+      if (!alive || n === 3) throw e;
+    }
+  }
+}
 
 /** 看得见的键里，出了画面的、被外面的框切掉的、中心点不到的。横着能滑的一排（玩法、帽子）滑得到就不算。 */
 const trouble = () => {
@@ -79,8 +97,25 @@ const trouble = () => {
   return bad;
 };
 
-const browser = await webkit.launch();
+let browser = await webkit.launch();
 console.log(`WebKit ${browser.version()}，截图在 ${out}`);
+/**
+ * 走一样。半路断了（CI 上的 WebKit 偶尔拍着拍着整页没反应，本地怎么也弄不出来，12-24）：换一个浏览器从头再走这一样，
+ * 两遍都断才算坏——真卡死的，再走一遍还是卡死。
+ */
+async function part(name, walk, ...args) {
+  if (only && !only.includes(name)) return;
+  const had = failures.length;
+  try {
+    await walk(...args);
+  } catch (e) {
+    console.log(`     （${name} ${args.join(' ')} 半路断了，换一个浏览器再走一遍：${String(e.message).split('\n')[0]}）`);
+    failures.length = had;
+    await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
+    browser = await webkit.launch();
+    await walk(...args);
+  }
+}
 /** full：每张纸都打开看；不是的话只看大厅、邀请、玩和结算。 */
 async function walk(device, full, lang = 'zh') {
   const who = lang === 'zh' ? device : `${device} 英文`;
@@ -94,7 +129,7 @@ async function walk(device, full, lang = 'zh') {
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   p.on('request', (r) => asked.set(r.url(), (asked.get(r.url()) ?? 0) + 1));
   const see = async (name) => {
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-${String(++shot).padStart(2, '0')}.png`) });
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-${String(++shot).padStart(2, '0')}.png`));
     const bad = await p.evaluate(trouble);
     check(`${who}：${name}`, !bad.length, bad.join('；'));
   };
@@ -168,13 +203,13 @@ async function walk(device, full, lang = 'zh') {
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
-await walk('iPhone 15 Pro landscape', true);
-await walk('iPhone SE landscape', false);
-await walk('iPhone 15 Pro', false);
+await part('walk', walk, 'iPhone 15 Pro landscape', true);
+await part('walk', walk, 'iPhone SE landscape', false);
+await part('walk', walk, 'iPhone 15 Pro', false);
 // 英文的字长，也走一遍
-await walk('iPhone 15 Pro landscape', true, 'en');
-await walk('iPhone SE landscape', false, 'en');
-await walk('iPhone 15 Pro', false, 'en');
+await part('walk', walk, 'iPhone 15 Pro landscape', true, 'en');
+await part('walk', walk, 'iPhone SE landscape', false, 'en');
+await part('walk', walk, 'iPhone 15 Pro', false, 'en');
 
 /** 掉到下面几层、又没摔死（12-22 Steve 的第二张截图，汤圆填渠）：底下冒一个键，点一下回检查点，不压着别的键。 */
 async function fell(device, lang) {
@@ -193,7 +228,7 @@ async function fell(device, lang) {
   check(`${who}：掉到最底下，过几秒问要不要回检查点`, shown && !soon, soon ? '一掉下来就问' : '');
   if (shown) {
     await p.waitForTimeout(500);
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-fell.png`) });
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-fell.png`));
     const bad = await p.evaluate(trouble);
     check(`${who}：问的那个键不压着别的键`, !bad.length, bad.join('；'));
     await p.locator('#fellBtn').tap();
@@ -202,8 +237,50 @@ async function fell(device, lang) {
   }
   await ctx.close();
 }
-await fell('iPhone 15 Pro landscape', 'zh');
-await fell('iPhone SE landscape', 'en');
+await part('fell', fell, 'iPhone 15 Pro landscape', 'zh');
+await part('fell', fell, 'iPhone SE landscape', 'en');
+
+/** 叫陪练（12-24）：在一个地方摔了三次，他从屏幕底下探头问；点了他做一遍，放完换你。 */
+async function lesson(device, lang) {
+  const who = lang === 'zh' ? device : `${device} 英文`;
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+  await ctx.addInitScript(() => localStorage.setItem('hang-on:taught', '1'));
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const see = async (name, k) => {
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-lesson-${k}.png`));
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  await p.goto(`${BASE}/hang-on/?lang=${lang}&fest=none&level=table-04`);
+  await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
+  await p.locator('#startBtn').tap();
+  await p.waitForFunction(() => hangOn.phase === 'playing' && hangOn.teacher.can, null, { timeout: 40000 });
+  for (let k = 0; k < 3; k++) {
+    await p.evaluate(() => hangOn.sim.teleport(0, hangOn.sim.level.spawn.x, hangOn.sim.level.deathY + 30));
+    await p.waitForFunction((k) => hangOn.sim.players[0].deaths > k && !hangOn.sim.players[0].dead, k, { timeout: 20000 });
+  }
+  const asks = await p.waitForFunction(() => !document.getElementById('askCoach').hidden, null, { timeout: 8000 }).then(() => true, () => false);
+  check(`${who}：摔了三次，陪练探头问`, asks);
+  if (asks) {
+    await p.waitForTimeout(700);
+    await see('他探头问，不压着别的键', 'ask');
+    await p.locator('.ask-coach .say').tap();
+    const on = await p.waitForFunction(() => hangOn.teacher.lesson && document.querySelector('.zones.demo .cue.on'), null, { timeout: 8000 }).then(() => true, () => false);
+    check(`${who}：点了他就做一遍，拇指画在键上`, on);
+    await see('他正做着', 'show');
+    const done = await p.waitForFunction(() => !hangOn.teacher.lesson && hangOn.stage.prints.length > 0, null, { timeout: 60000 }).then(() => true, () => false);
+    check(`${who}：放完回到自己这一局，墙上留着手印`, done && (await p.locator('.lesson').isHidden()));
+    await p.waitForTimeout(900);
+    await see('看完接着玩', 'after');
+  }
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  await ctx.close();
+}
+await part('lesson', lesson, 'iPhone 15 Pro landscape', 'zh');
+await part('lesson', lesson, 'iPhone SE landscape', 'en');
+await part('lesson', lesson, 'iPhone 15 Pro', 'zh');
 
 /** 派对夜（12-23）：大厅的卡片、记分板、领奖台、出的图。rounds：打几局（5 是一晚打完，看得到领奖台）。 */
 async function evening(device, lang, rounds) {
@@ -224,7 +301,7 @@ async function evening(device, lang, rounds) {
   await host.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
   const pad = await page(`/hang-on/pad/?render=0&lang=${lang}&code=${await host.evaluate(() => hangOn.link.code)}`);
   const see = async (p, name) => {
-    await p.screenshot({ path: join(out, `${device.replaceAll(' ', '-')}-${lang}-night-${name}.png`) });
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-night-${name}.png`));
     const bad = await p.evaluate(trouble);
     check(`${who}：${name}`, !bad.length, bad.join('；'));
   };
@@ -268,9 +345,161 @@ async function evening(device, lang, rounds) {
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
-await evening('iPhone 15 Pro landscape', 'zh', 5);
-await evening('iPhone SE landscape', 'en', 1);
-await evening('iPhone 15 Pro', 'zh', 1);
+await part('evening', evening, 'iPhone 15 Pro landscape', 'zh', 5);
+await part('evening', evening, 'iPhone SE landscape', 'en', 1);
+await part('evening', evening, 'iPhone 15 Pro', 'zh', 1);
+
+/** 来追我（12-24）：到顶、起名字、出图；朋友点开链接、看谁追过、追完、回敬的图；发的人回来看到有人追过。 */
+async function chase(device, lang) {
+  const who = `${device}${lang === 'zh' ? '' : ' 英文'}：来追我`;
+  const errors = [];
+  const phone = async (name) => {
+    const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+    await ctx.addInitScript((name) => {
+      localStorage.setItem('hang-on:taught', '1');
+      if (name) localStorage.setItem('hang-on:name', name);
+    }, name);
+    const open = async (url) => {
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(`${BASE}${url}`);
+      await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot') && hangOn.home()?.menu.canStart, null, { timeout: 40000 });
+      await p.waitForTimeout(900);
+      return p;
+    };
+    return { ctx, open };
+  };
+  let n = 0;
+  const see = async (p, name) => {
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-chase-${++n}.png`));
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  const tap = async (p, sel, wait = 600) => {
+    await p.locator(sel).first().tap();
+    await p.waitForTimeout(wait);
+  };
+  const top = async (p, key, seconds) => {
+    await p.locator(key).tap();
+    await p.waitForFunction((t) => hangOn.phase === 'playing' && hangOn.sim.time > t, seconds, { timeout: 60000 });
+    await p.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2 - 50, g.y + g.h - 34); });
+    await p.waitForFunction(() => hangOn.phase === 'results' && !document.getElementById('results').hidden, null, { timeout: 30000 });
+    // 解锁了什么的条子收掉以后再量
+    await p.waitForTimeout(4200);
+  };
+  const picture = (p) => p.waitForFunction(() => document.querySelector('.card-img')?.naturalWidth > 1000 && !document.querySelector('.card-lead').hidden, null, { timeout: 20000 });
+  const A = await phone('');
+  const a = await A.open(`/hang-on/?lang=${lang}&fest=none&level=van-07`);
+  await top(a, '#startBtn', 6);
+  await see(a, '到顶以后能发给朋友');
+  await tap(a, '#chaseBtn');
+  await see(a, '朋友看到的名字');
+  await tap(a, '#chaseNameOk', 0);
+  await picture(a);
+  await see(a, '发出去的那一张');
+  const id = await a.evaluate(() => JSON.parse(localStorage.getItem('hang-on:sent'))[0].id);
+  await a.close();
+  const B = await phone(lang === 'zh' ? '小糯米' : 'Dumpling');
+  const b = await B.open(`/hang-on/c/${id}?lang=${lang}`);
+  await see(b, '点开链接的大厅');
+  check(`${who}：他的影子站在旁边`, await b.evaluate(() => hangOn.stage.ghost?.stand === true));
+  await tap(b, '#levelCard');
+  await see(b, '谁追过');
+  await tap(b, '.sheet > header > .disc', 350);
+  await top(b, '#startBtn', 3.4);
+  await see(b, '追上了');
+  await tap(b, '#chaseBtn', 0);
+  await picture(b);
+  await see(b, '回敬的那一张');
+  const back = await A.open(`/hang-on/?lang=${lang}&fest=none`);
+  await back.locator('#chaseNews').waitFor({ state: 'visible', timeout: 15000 });
+  await back.waitForTimeout(500);
+  await see(back, '有人来追过的大厅');
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  await A.ctx.close();
+  await B.ctx.close();
+}
+await part('chase', chase, 'iPhone 15 Pro landscape', 'zh');
+await part('chase', chase, 'iPhone SE landscape', 'en');
+await part('chase', chase, 'iPhone 15 Pro', 'zh');
+
+/** 追今天的第一名（12-24）：大厅那一条、陪练带路的卡片、坐上第一、排行榜、有第一名的卡片、没追上。榜是假的（真的归 daily-check 管）。 */
+async function daily(device, lang) {
+  const who = `${device}${lang === 'zh' ? '' : ' 英文'}：每日一关`;
+  const errors = [];
+  let n = 0;
+  const see = async (p, name) => {
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-daily-${++n}.png`));
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  for (const taken of [false, true]) {
+    const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+    // 12 月 28 日是碗沿小缝：没有照钟走的机关，陪练会停下来等
+    await ctx.addInitScript((name) => {
+      const off = Date.parse('2026-12-28T20:00:00Z') - Date.now();
+      const D = Date;
+      globalThis.Date = class extends D {
+        constructor(...a) {
+          if (a.length) super(...a);
+          else super(D.now() + off);
+        }
+        static now() {
+          return D.now() + off;
+        }
+      };
+      localStorage.setItem('hang-on:taught', '1');
+      if (name) localStorage.setItem('hang-on:name', name);
+    }, taken ? (lang === 'zh' ? '小糯米' : 'Dumpling') : '');
+    const solo = taken ? [{ names: [lang === 'zh' ? '芝麻汤圆' : 'Marshmallow'], players: 1, seconds: 5.5, falls: 0, at: 1 }, { names: ['Jo'], players: 1, seconds: 99.9, falls: 4, at: 2, assist: true }] : [];
+    const board = () => ({ day: '2026-12-28', level: 'table-02', solo, multi: [], count: { solo: solo.length, multi: 0 }, mine: { solo: solo.findIndex((e) => e.me) + 1 || null, multi: null } });
+    await ctx.route('**/hang-on/api/daily*', (r) => {
+      if (r.request().method() !== 'POST') return r.fulfill({ json: board() });
+      const q = r.request().postDataJSON();
+      const me = { names: q.names, players: 1, seconds: q.seconds, falls: q.falls, at: 3, look: q.look, me: true };
+      solo.push(me);
+      solo.sort((a, b) => a.seconds - b.seconds);
+      return r.fulfill({ json: { side: 'solo', rank: solo.indexOf(me) + 1, of: solo.length, best: true, solo, fastest: q.seconds } });
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${BASE}/hang-on/?lang=${lang}&fest=none`);
+    await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot') && hangOn.home()?.menu.canStart, null, { timeout: 40000 });
+    await p.waitForFunction((kind) => hangOn.home().strip?.kind === kind, taken ? 'first' : 'empty', { timeout: 15000 });
+    await p.waitForTimeout(700);
+    await see(p, taken ? '大厅那一条：第一名是谁' : '大厅那一条：第一名还空着');
+    await p.locator('#todayStrip').tap();
+    await p.waitForFunction(() => hangOn.level.id === 'table-02' && hangOn.stage.ghost?.stand && hangOn.home().menu.canStart, null, { timeout: 15000 });
+    await p.waitForTimeout(900);
+    await see(p, taken ? '第一名在旁边等' : '陪练在旁边等');
+    await p.locator('#startBtn').tap();
+    await p.waitForFunction(() => hangOn.phase === 'playing' && hangOn.sim.time > 6.5, null, { timeout: 60000 });
+    if (!taken) check(`${who}：陪练走在前面，停下来等`, await p.evaluate(() => hangOn.stage.ghost?.stand === true && hangOn.stage.ghost.p.body.x - hangOn.sim.players[0].body.x > 100));
+    await p.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2 - 50, g.y + g.h - 34); });
+    await p.waitForFunction(() => hangOn.phase === 'results' && !document.getElementById('results').hidden, null, { timeout: 30000 });
+    // 解锁了什么的条子收掉以后再量
+    await p.waitForTimeout(4200);
+    check(`${who}：${taken ? '没追上写差几秒' : '第一个到顶就是第一名'}`, await p.evaluate((taken) => !!document.querySelector('#winTitle .crown') !== taken && document.querySelectorAll('#deathList li').length === (taken ? 3 : 1), taken), await p.locator('#winTitle').textContent());
+    await see(p, taken ? '没追上' : '今天你第一');
+    if (!taken) {
+      await p.locator('#dailyBoardBtn').tap();
+      await p.locator('.sheet.board .faces li').first().waitFor({ state: 'visible', timeout: 8000 });
+      await p.waitForTimeout(500);
+      await see(p, '今天的排行榜');
+      await p.locator('.sheet > header > .disc').last().tap();
+      await p.waitForTimeout(350);
+      await p.locator('#lobbyBtn2').tap();
+      await p.waitForFunction(() => hangOn.phase === 'lobby' && hangOn.home()?.menu.daily.today?.top?.me && hangOn.home().menu.canStart, null, { timeout: 15000 });
+      await p.waitForTimeout(900);
+      await see(p, '自己是第一名的大厅');
+    }
+    await ctx.close();
+  }
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+}
+await part('daily', daily, 'iPhone 15 Pro landscape', 'zh');
+await part('daily', daily, 'iPhone SE landscape', 'en');
+await part('daily', daily, 'iPhone 15 Pro', 'zh');
 
 /** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
 async function updated() {
@@ -328,7 +557,7 @@ async function updated() {
   door.closeAllConnections();
   door.close();
 }
-await updated();
+await part('updated', updated);
 await browser.close();
 console.log(failures.length ? `safari-check: FAIL\n  ${failures.join('\n  ')}` : 'safari-check: PASS');
 process.exit(failures.length ? 1 : 0);

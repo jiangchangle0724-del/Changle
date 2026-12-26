@@ -1,6 +1,7 @@
 # 打碟的舞者：做她、做衣服、做舞
 
 做出 `site/public/models/dancer/` 里的文件：打碟电视左边那位跳舞带气氛的女生（打碟对话管，档案 `docs/briefs/dj.md`）。
+12 月 24 日起电视上先放提前画好的她：`film/README.md`。这份讲的是她本人（片子里的也是她），和片子放不了时页面自己画的那个。
 只在换她的样子、加衣服或者加舞的时候跑，CI 不跑（`tests/dancer.test.ts` 查做出来的文件）。
 
 2026 年 12 月 22 日晚起是这一版。Steve：「还是像一张纸一样，转身扭动，脸就会扭曲不像是3D捏出来的。模特还是要全面大改造」。
@@ -9,12 +10,13 @@
 ## 里面是什么
 
 - `fig/person.fig.gz`：她自己（头、眼睛、睫毛、牙、头发，约 0.8 MB），每套衣服共用。`fig/*.webp`：她的皮肤、眼睛、头发的图（共约 0.45 MB）
-- `fig/<衣服>.fig.gz`：一套衣服，加上这套衣服露出来的皮肤（各约 0.2 MB）：`party` 亮片吊带裙、`sweet` 雪纺裙、`gown` 缎面晚礼服、`club` 皮衣皮裙长靴、`qipao` 旗袍。
+- `fig/<衣服>.fig.gz`：一套衣服，加上这套衣服露出来的皮肤（各约 0.2 MB）：`cloud` 云裳（白渐变冰蓝的落地纱裙、水袖、头上的花和珍珠，12 月 24 日）、`party` 亮片吊带裙、`sweet` 短纱裙、`gown` 缎面晚礼服、`club` 皮衣皮裙长靴、`qipao` 旗袍。
+  手单独分三角形（`make.sh` 里的 `hands`），不然手指最先变方。
   **衣服一直盖着的皮肤不在文件里**：`wear.py` 的 `check()` 查到有就不写文件，测试再查一遍
 - 页面怎么把它们拼起来：`site/src/party/dj/dancer/figure.ts`。哪首歌穿哪套、什么颜色、跳哪些舞：`dances.ts` 的 `lookOf`、`OUTFITS`、`COLOURS`
 - `dance/<id>.bin.gz`：一支舞一个文件，是她骨架上的循环（整小节，在动作自己的拍子上剪），页面按音箱的拍子放：歌的一拍就是舞的一拍。
   文件里：头（JSON：id、每秒帧数、帧数、拍数、一拍几秒、bpm、能量、骨头的顺序）、每帧每根骨头的转动（4 个 16 位数）、胯的位置（毫米）
-- 哪支舞什么时候跳：`site/src/party/dj/dancer/dances.ts`（按当晚这一段和歌的速度挑，8 小节换一支；没歌的时候站着轻轻晃）
+- 哪支舞什么时候跳：`site/src/party/dj/dancer/dances.ts`（按当晚这一段和歌的速度挑，8 小节换一支；没歌的时候站着轻轻晃；还没人点歌、DJ 在暖场时穿云裳跳古典、伦巴、芭蕾，慢一半）
 
 | 文件 id | Mixamo 上的名字 |
 | --- | --- |
@@ -46,26 +48,31 @@ git clone --filter=blob:none https://github.com/makehumancommunity/mpfb2 <哪里
 cd head && bash make.sh                      # 她的头（一次就好，见 head/README.md）；之后 HEAD_WORK=<head/work>
 cd ../body && python3 fit.py                 # 身体：MakeHuman 的捏成她，套到她的骨架上（舞都是给这副骨架的）
 bash remake.sh                               # 妆、头发、她自己
-bash make.sh party sweet gown club qipao     # 衣服
+bash make.sh cloud party sweet gown club qipao   # 衣服
 ```
 
 | 脚本 | 做什么 |
 | --- | --- |
 | `mh`、`fit` | MakeHuman 的身体（亚洲人、瘦、匀称，`HER` 里写着腰、臀、胸、腿各改多少）按她的骨架一段一段转、放长、收细，脚放进十厘米的高跟鞋；一直被衣服盖着的地方抹平。骨架在 `joints-her.json` |
-| `throat` | 脖子、锁骨、肩膀那一片的网格先分细四倍，再雕：颈窝、锁骨、锁骨上面的凹、耳后到颈窝的两条肌肉。每样多深在 `G`，线条在 `COLLAR`、`MUSCLE`。身体和头的脖子用同一个函数雕，接缝才对得上 |
-| `neck`、`head` | 头放到脖子上（多大、多高：`neck.py` 的 `HS`、`HO`，脖子长短就在这里和 `joints-her.json`），接缝两边一个颜色 |
+| `throat` | 脖子、锁骨、肩膀那一片的网格先分细四倍，再雕：颈窝、锁骨、锁骨上面的凹、耳后到颈窝的两条肌肉。每样多深在 `G`（`trap` 是脖子到肩头那一段放低多少，肩线才平），线条在 `COLLAR`、`MUSCLE`。身体和头的脖子用同一个函数雕，接缝才对得上 |
+| `neck`、`head` | 头放到脖子上（多大、多高：`neck.py` 的 `HS`、`HO`，脖子长短就在这里和 `joints-her.json`），头的脖子从下巴底下慢慢落到身体上（`head.py` 的 `settle`），落稳了的地方身体自己的皮肤才开始（`wear.py` 的 `necked`），接缝两边一个颜色、一样的明暗。改了头的角度（`SEAT`）一定要把头发藏起来从侧面看一眼脖子 |
 | `tube`、`wear` | 做衣服的工具：身上任何一段当成一根管子，衣服就是离皮肤几毫米的另一层；直接从身体上裁一块（夹克、靴子、旗袍）；带子；裙子的网；衣服下面的皮肤去掉；每个点跟着哪几根骨头走 |
 | `outfits`、`shoes` | 每套衣服一个函数；凉鞋和靴子 |
+| `flesh` | 指甲；身上每一处能照到多少光（`sky`、`light`：下巴底下、胳膊窝、裙子里面暗一点，存在每个点的颜色里。胳膊只给自己挡光，不然抬起手背上还留着影子；透的纱不挡光） |
+| `jewels` | 珠子、花、头饰：耳后的一枝花和垂下来的珍珠（跟着头发的骨头走），分缝上垂到额头的水滴 |
 | `person` | 头、眼睛、牙、睫毛、头发拼在一起；头发就是 16 个大卷（`grow.py` 的 `curl` 分的，每个要么全在胸前要么全在背后），每个 6 节，页面上自己垂、自己甩（`springs.ts`）；她胸、背、肩膀的形状量成一格一格的给头发躺（`field`） |
 | `makeup` | 妆，画在皮肤图上：平一点的眉、细眼线、淡眼影、卧蚕、腮红、唇色 |
-| `hair/grow`、`hair/cards` | 头发从头皮一缕一缕长出来（`grow`），偏分；再收成 16 个大卷，每卷的头发一起弯（`curl`，以前每缕自己弯，到肩膀就揉成一团黑的），弯只往外弯，不会压进身体；三成半放到肩膀前面、垂到胸前，其余到背后；切成一片一片，每片画六十来根。里面两层（`under`）只画一遍，外面的（`hair`）多画一遍柔边 |
+| `hair/grow`、`hair/cards` | 头发从头皮一缕一缕长出来（`grow`），偏分；再收成 16 个大卷，每卷的头发一起弯（`curl`，以前每缕自己弯，到肩膀就揉成一团黑的），弯只往外弯，不会压进身体；前面的几卷从下巴边上往前，垂到胸前（她左边三卷、右边一卷，`split`），其余到背后；切成一片一片，每片画六十来根。里面两层（`under`）只画一遍，外面的（`hair`）多画一遍柔边 |
 | `pics` | 图缩小成 WebP |
-| `../settle.mts`、`../pack.mts` | 裙子先在她身上落好；三角形减少、压缩成页面读的文件 |
+| `../settle.mts`、`../pack.mts` | 裙子和水袖先在她身上落好；三角形减少、压缩成页面读的文件 |
+
+一套衣服可以有几块会动的布（12 月 24 日起，`cloth.ts`）：裙子挂在胯上，水袖（`wear.py` 的 `sleeve()`）挂在上臂上。布不穿过她的腿和脚，离多远是 `clear`（网眼粗的裙子要大一点，不然膝盖从两个点中间露出来）。
+透的布按从里到外的顺序画（`figure.ts` 的 `renderOrder`）：看着少了一层，先查这里。她身上最亮的地方会溢出一点柔光（`glow.ts`），电视慢的时候第一个关掉。
 
 想改样子：
 
-- 脸：眼睛大小、脸瘦、下巴、鼻翼在 `head/py/beauty.py` 第一行；眼睛睁多开在 `head/py/export.py` 的 `wide`；妆在 `body/makeup.py`。改完 `bash remake.sh`
-- 头发：长短、卷不卷、分缝、多少放到前面在 `hair/grow.py`（`WAVE` 弯多大、`LONG` 一个弯多长、`TURN` 每卷从哪儿开始弯、`PART`、`ASPLIT`）；颜色在 `figure.ts` 的 `tone`。改完 `bash remake.sh hair`
+- 脸：眼睛、脸瘦、下巴、鼻翼、头抬多少在 `head/py/beauty.py` 开头；眼睛睁多开在 `head/py/export.py` 的 `WIDE`；妆在 `body/makeup.py`（粉底、眉毛一根一根画、眼线、唇）。改完 `bash remake.sh`
+- 头发：长短、卷不卷、分缝、多少放到前面在 `hair/grow.py`（`WAVE` 弯多大、`LONG` 一个弯多长、`TURN` 每卷从哪儿开始弯、`PART` 分缝在哪、`split` 哪几卷在前面）；颜色在 `figure.ts` 的 `tone`。改完 `bash remake.sh hair`
 - 身材：`mh.py` 的 `HER`（腰、臀、胸、大腿……）和 `shape`，`fit.py` 的 `girth`、`arm`、`leg`，骨架 `joints-her.json`。`python3 size.py` 量给你看。改完全部重做一遍；胸的位置变了，领口（`outfits.py` 里每套衣服的高度）要跟着挪，不然 `check()` 不让写文件
 - 加一套衣服：`outfits.py` 加一个函数（照着 `party` 抄），`bash make.sh <名字>`，`dances.ts` 的 `OUTFITS` 写上
 - 只加一个颜色：`dances.ts` 的 `COLOURS` 加一行，不用重做文件

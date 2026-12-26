@@ -42,15 +42,13 @@ describe("the shows", () => {
         const last = sh.lead.at(-1)!;
         close(sh.leadMs, last.at + last.ms);
       }
-      // learn: the warm-up, then each move once, 8 beats to watch and 8 to follow (scored, not counted)
+      // learn: the warm-up, then each move a part at a time (tests/lesson.test.ts), scored only when it's all danced, and not counted
       const warm = dance.lead.length;
       assert.ok(dance.lead.every((b) => b.stage === "warmup" && b.move?.id === r.warmup && !b.score));
-      assert.equal(learn.lead.length, warm + 16 * taught);
       const teach = learn.lead.slice(warm);
+      assert.equal(teach.at(-1)!.of, taught);
       assert.deepEqual([...new Set(teach.map((b) => b.move!.id))], [...new Set(r.sections.map((s) => s.move))], "taught in the order they first come");
-      assert.ok(teach.every((b) => (b.stage === "watch" ? !b.score : b.stage === "follow" && b.score && b.danceBeat === null)));
-      // the teaching at 70% speed
-      close(teach[0]!.ms, 60000 / (r.bpm * 0.7));
+      assert.ok(teach.every((b) => b.danceBeat === null && b.score === (!b.ready && ["slow", "full", "link"].includes(b.part!)) && b.stage === (b.part === "look" ? "watch" : "follow")));
     });
   }
 
@@ -168,7 +166,7 @@ describe("the beats a page plans", () => {
     assert.equal(nx.beats, 0.5);
     assert.ok(nx.beats <= PREVIEW_BEATS);
     // in the middle of a move's 8 beats, its next change is further off
-    assert.ok(nextChange(run, firstWatch + 2)!.beats > PREVIEW_BEATS);
+    assert.ok(nextChange(run, run.findIndex((b) => b.stage === "watch" && !b.ready) + 2)!.beats > PREVIEW_BEATS);
     // the cool-down's last beat: nothing after it
     assert.equal(nextChange(run, run.length - 1), null);
   });

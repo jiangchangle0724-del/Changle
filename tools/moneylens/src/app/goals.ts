@@ -55,8 +55,8 @@ export function nameOf(name: unknown): string | null {
   return length >= 1 && length <= NAME_MAX ? trimmed : null;
 }
 const targetFits = (target: unknown): target is number => isMinor(target) && target > 0;
-/** The accounts a goal can be in: not closed, and not a credit card. */
-export const goalAccounts = (store: Store): Account[] => accounts(store).filter((a) => !a.closed && a.kind !== "credit");
+/** The accounts a goal can be in: not closed, and neither a credit card nor cash or a payment app, whose balance no statement says. */
+export const goalAccounts = (store: Store): Account[] => accounts(store).filter((a) => !a.closed && a.kind !== "credit" && !a.wallet);
 
 /** The goals that count, in the order they were made (the same time: by id). */
 export function goalsOf(store: Store): Goal[] {

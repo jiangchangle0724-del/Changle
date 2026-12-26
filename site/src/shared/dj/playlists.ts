@@ -76,7 +76,39 @@ export function sharedSong(text: string): NamedSong | null {
       .trim();
   const t = clean(m[2], 80);
   const a = clean(said(m[1]) || said(m[3]), 80);
-  return t ? { t, a: a.length > 40 ? "" : a } : null;
+  // (a long one is several of them, or a sentence)
+  return t ? { t, a: a.length <= 40 ? a : firstOf(a).length <= 40 ? firstOf(a) : "" } : null;
+}
+
+/** Who sings it, the first of them ("Richard Cheese / Richard Cheese & Lounge Against The Machine"). */
+export const firstOf = (a: string) => a.split(/\s*[/,，、;；]\s*|\s+(?:&|feat\.?|ft\.?|with|x)\s+/i)[0].trim();
+/** 网易云 stars out rude words ("**** The World"). */
+const STARS = /[^\s*]*\*{2,}[^\s*]*/;
+export const starred = (t: string) => STARS.test(t);
+/** What to look a named song up by on YouTube: its name and who sings it first (less a starred word: it's nobody's name for it). */
+export function wordsOf(s: NamedSong): string {
+  const a = firstOf(s.a);
+  return `${starred(s.t) ? s.t.replace(new RegExp(STARS, "g"), " ") : s.t} ${a}`.replace(/\s+/g, " ").trim();
+}
+/** What stands round a song's name in a video's title: quotes, brackets, dashes. */
+const ROUND = "[\"“”'‘’《》「」【】()（）\\[\\]|:：,，–—-]";
+/**
+ * Whether a video's title has this song's name in it, however it's written round it (Steve on Dec 24: a search for
+ * "**** The World" offered the news): what a name carries ((Live), feat. …, - Remastered) doesn't matter. A starred
+ * word is any word, so there the name has to stand by itself, after who sings it or between quotes or dashes: "We Are
+ * The World" isn't it. `fold`: traditional characters as simplified ones, where a page can.
+ */
+export function namesSong(title: string, song: NamedSong | string, fold: (x: string) => string = (x) => x): boolean {
+  const { t, a } = typeof song === "string" ? { t: song, a: "" } : song;
+  const flat = (x: string) => fold(x.normalize("NFKC").toLowerCase());
+  const loose = (x: string) => flat(x).replace(/[^\p{L}\p{N}]+/gu, "[^\\p{L}\\p{N}]*");
+  const core = t.replace(/\s*[(（[【].*$/, "").replace(/\s+[-–—]\s+.*$/, "").trim() || t;
+  const name = core.split(/\s+/).map((w) => (starred(w) ? "\\S+" : loose(w))).join("[^\\p{L}\\p{N}]*");
+  const who = loose(firstOf(a));
+  const [before, after] = starred(core)
+    ? [`(?:^\\s*|${ROUND}\\s*${who ? `|${who}\\s+` : ""})`, `\\s*(?:$|${ROUND})`]
+    : ["(?:^|[^\\p{L}\\p{N}]|\\p{Script=Han})", "(?:$|[^\\p{L}\\p{N}]|\\p{Script=Han})"];
+  return new RegExp(`${before}${name}${after}`, "u").test(flat(title).trim());
 }
 
 /** What one of the apps' page links opens (after any share link's redirects), and its id there; or null. */

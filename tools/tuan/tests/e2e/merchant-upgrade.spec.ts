@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { DECLARATION } from "../../src/engine/apply";
 import { SESSION } from "../accounts";
 import { sampleBook } from "../sample";
-import { fits, order, phone, putAway, start } from "./help";
+import { fits, order, phone, putAway, start, storeOf } from "./help";
 
 test.afterEach(putAway);
 
@@ -12,7 +12,8 @@ for (const en of [false, true]) for (const width of [320, 390]) {
   const me = { name: "Snow", email: "snow@example.test", owner: false };
   const now = Date.now();
   const shop = { ...sampleBook(now).shop, slug: "snow-pear", name: "Snow Pear", kind: "kitchen", role: "full",
-    since: now, listed: true, firstAt: null, offers: [], rights: ["page", "goods"] };
+    since: now, listed: true, firstAt: null, offers: [], rights: ["page", "goods"],
+    pulse: { days: [], week: { sales: 0, orders: 0 }, todo: { confirm: 0, pay: 0, hand: 0 }, best: [], low: [], next: [] } };
   const application = { shop, email: me.email, note: "Cloud market", state: "waiting", reply: "", sentAt: now - 7200000, revision: "pear-one" };
 
   test.describe(`T63 ${options.locale} ${width}`, () => {
@@ -46,6 +47,15 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       await expect(row).toContainText(en ? "1 order · $26.00 due" : "1 单 · 应收 $26.00");
       await expect(page.locator(".wb-sales-now")).toContainText("$26.00");
       expect(reads).toBe(0);
+    });
+
+    test("the orders of what's sold every day open with the chosen filter in sight", async ({ browser, request }) => {
+      const { slug } = await start(request);
+      const id = await storeOf(request, slug);
+      await order(request, id, { name: "Fog", phone: "6045550144" }, [["五常", 1000]]);
+      const page = await phone(browser, { ...options, session: SESSION.leader });
+      await page.goto(`/tuan/my/t/${id}`);
+      await expect(page.locator('.filters .tab[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
     });
 
     test("02 a pending draft survives approval and the tools stay reachable", async ({ browser }) => {

@@ -57,3 +57,6 @@ export const CLIPS: Record<string, Clip[]> = {
   "en-pretty-woman-big-mistake": [["HyQPUuGVXwM", 155], ["UgeiZY2H7zc", 43]],
   "en-the-proposal-ask-nicely": [["H-wdYsiJGFY", 281], ["ig6uQWjkYLo", 82]],
 };
+
+/** 不 NG 挑战 learns it by heart: the shortest there is first (one nobody has timed goes last). */
+export const clipsBriefly = (id: string): Clip[] => [...(CLIPS[id] ?? [])].sort((a, b) => (a[1] ?? 9999) - (b[1] ?? 9999));

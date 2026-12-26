@@ -36,6 +36,8 @@
   /* depth: a hairline at rest; a sheet lies on the ground; a card stands off it; a card held is lifted */
   --shadow-flat: inset 0 0 0 1px var(--color-line);
   --shadow-sheet: 0 1px 2px color-mix(in oklab, var(--night) 6%, transparent), 0 10px 28px -18px color-mix(in oklab, var(--night) 28%, transparent);
+  /* (a sheet that stands on the bottom edge has its own colour below it too: it settles from a little above, and gives a little when pulled up) */
+  --shadow-standing: 0 var(--space-12) 0 var(--color-bg), var(--shadow-sheet);
   --shadow-card: 0 2px 5px color-mix(in oklab, var(--night) 9%, transparent), 0 26px 44px -26px color-mix(in oklab, var(--night) 58%, transparent);
   --shadow-lift: 0 6px 14px color-mix(in oklab, var(--night) 12%, transparent), 0 34px 56px -26px color-mix(in oklab, var(--night) 62%, transparent);
   /* the shell: a bar along a phone's bottom, a rail down a computer's side */
@@ -99,6 +101,8 @@ body {
 /* the browser's own surfaces carry the palette too: what is selected in a field, the caret, scrollbars */
 ::selection { background: color-mix(in srgb, var(--color-accent) 24%, transparent); color: var(--color-text); }
 input, textarea { caret-color: var(--color-accent); }
+/* (what a field says while it is empty: Safari's own grey is too light to read) */
+::placeholder { color: color-mix(in oklab, var(--night) 58%, var(--color-paper)); opacity: 1; }
 html { scrollbar-color: color-mix(in srgb, var(--color-text-2) 45%, transparent) transparent; }
 h1,
 p {
@@ -154,8 +158,9 @@ textarea {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
-/* a title takes the focus when its screen appears, for the keyboard and the screen reader: no ring for that */
-.title:focus {
+/* a heading takes the focus when what it is over appears, for the keyboard and the screen reader, and nothing can be
+   done with one: no ring (Safari drew it round the import's, after a tap too) */
+:is(h1, h2, h3):focus {
   outline: none;
 }
 noscript {
@@ -452,7 +457,7 @@ html[data-standalone] .foot,
 /* A line runs as wide as its column, and the last one is never a lone character or a full stop (where the browser
    knows how: elsewhere it wraps as ever). Balancing the lines instead broke every Chinese paragraph halfway across. */
 :is(p, li, .check span, .note span) { text-wrap: pretty; }
-/* (a sentence of a line or two breaks between its parts, not inside a Chinese word) */
+/* (a sentence of a line or two breaks between its parts, not inside a Chinese word; ui/sentence.tsx says where to Safari) */
 :is(.month-story, .insight-words, .sort-prompt-text > :last-child) { word-break: keep-all; overflow-wrap: anywhere; }
 .insight-words:lang(zh) { text-wrap: wrap; } /* (its lines are too short to be evened out: a name would be cut in two) */
 /* what to know, or what went wrong: a sign and a line, never a color alone */
@@ -1162,12 +1167,14 @@ ul {
   width: var(--space-3);
   height: var(--space-3);
   border-radius: var(--r-pill);
-  background: currentColor;
+  background: var(--petal, currentColor);
 }
 .chart-category { display: inline-flex; align-items: center; gap: var(--space-2); }
 
-.chart-income { fill: var(--success-ink); }
-.chart-spending { fill: var(--cobalt); }
+/* (money in is mint and money out blue, wherever the two stand together) */
+.chart-income, .chart-income-key { --petal: color-mix(in oklab, var(--gel-mint) 70%, var(--gel-jade)); }
+.chart-spending, .chart-spending-key { --petal: color-mix(in oklab, var(--gel-blue) 80%, var(--cobalt)); }
+.chart-income, .chart-spending { fill: var(--petal); }
 .chart-bar-slot { fill: transparent; cursor: pointer; transition: fill var(--dur-enter) var(--ease-out); }
 .chart-bar-month.is-at .chart-bar-slot { fill: var(--color-raised); }
 .chart-bar-month:not(.is-now):not(.is-at) :is(.chart-income, .chart-spending) { opacity: 0.72; }
@@ -1176,8 +1183,6 @@ ul {
 .chart-month { pointer-events: none; }
 .chart-readout { margin: 0; color: var(--color-text); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; color: var(--color-text-2); }
-.chart-income-key { color: var(--success-ink); }
-.chart-spending-key { color: var(--cobalt); }
 /* Let the date and the signed amounts claim their own width. Scroll only the figures on a narrow phone. */
 .overview-flow tbody th { white-space: nowrap; }
 @media (max-width: 420px) {
@@ -1200,34 +1205,37 @@ ul {
 }
 .chart-details[open] > summary::before { transform: rotate(45deg); }
 /* The category id, not its index, picks a colour. The same hue is mixed toward paper for the soft light
-   on a card, toward ink everywhere else. These darker mixes also clear AA for text on white. */
-.category-unsorted { color: var(--color-text-2); }
-.category-housing { color: color-mix(in oklab, var(--gel-blue) 73%, var(--category-base)); }
-.category-utilities { color: color-mix(in oklab, var(--gel-cyan) 67%, var(--category-base)); }
-.category-groceries { color: color-mix(in oklab, var(--gel-lemon) 52%, var(--category-base)); }
-.category-dining { color: color-mix(in oklab, var(--gel-tangerine) 68%, var(--category-base)); }
-.category-transport { color: color-mix(in oklab, var(--gel-lime) 54%, var(--category-base)); }
-.category-shopping { color: color-mix(in oklab, var(--gel-orchid) 72%, var(--category-base)); }
-.category-health { color: color-mix(in oklab, var(--gel-rose) 57%, var(--category-base)); }
-.category-entertainment { color: color-mix(in oklab, var(--gel-periwinkle) 67%, var(--category-base)); }
-.category-subscriptions { color: color-mix(in oklab, var(--gel-violet) 78%, var(--category-base)); }
-.category-travel { color: color-mix(in oklab, var(--gel-cyan) 50%, var(--category-base)); }
-.category-education { color: color-mix(in oklab, var(--gel-pink) 58%, var(--category-base)); }
-.category-family { color: color-mix(in oklab, var(--gel-orchid) 51%, var(--category-base)); }
-.category-gifts { color: color-mix(in oklab, var(--gel-violet) 54%, var(--category-base)); }
-.category-insurance { color: color-mix(in oklab, var(--gel-blue) 48%, var(--category-base)); }
-.category-fees { color: color-mix(in oklab, var(--gel-honey) 51%, var(--category-base)); }
-.category-taxes { color: color-mix(in oklab, var(--gel-lemon) 37%, var(--category-base)); }
-.category-other { color: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--category-base)); }
+   on a card, toward ink for signs and words: these darker mixes also clear AA for text on white. --petal is
+   the hue at its brightest, as the flower has it (Bloom.tsx), for whatever is an area: bars, rings, keys. */
+/* (a petal is asked for its colour, and gone again: petals.ts) */
+.petal.petal { position: absolute; visibility: hidden; color: var(--petal); }
+.category-unsorted { color: var(--color-text-2); --petal: color-mix(in oklab, var(--gel-periwinkle) 34%, var(--haze)); }
+.category-housing { color: color-mix(in oklab, var(--gel-blue) 73%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-blue) 80%, var(--cobalt)); }
+.category-utilities { color: color-mix(in oklab, var(--gel-cyan) 67%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-cyan) 88%, var(--cobalt)); }
+.category-groceries { color: color-mix(in oklab, var(--gel-lemon) 52%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-lemon) 45%, var(--gel-amber)); }
+.category-dining { color: color-mix(in oklab, var(--gel-tangerine) 68%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-tangerine) 62%, var(--gel-coral)); }
+.category-transport { color: color-mix(in oklab, var(--gel-lime) 54%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-lime) 74%, var(--gel-jade)); }
+.category-shopping { color: color-mix(in oklab, var(--gel-orchid) 72%, var(--category-base)); --petal: var(--gel-orchid); }
+.category-health { color: color-mix(in oklab, var(--gel-rose) 57%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-rose) 55%, var(--gel-pink)); }
+.category-entertainment { color: color-mix(in oklab, var(--gel-periwinkle) 67%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-periwinkle) 88%, var(--cobalt)); }
+.category-subscriptions { color: color-mix(in oklab, var(--gel-violet) 78%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-violet) 84%, var(--cobalt)); }
+.category-travel { color: color-mix(in oklab, var(--gel-cyan) 50%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-cyan) 62%, var(--cobalt)); }
+.category-education { color: color-mix(in oklab, var(--gel-pink) 58%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-pink) 82%, var(--gel-coral)); }
+.category-family { color: color-mix(in oklab, var(--gel-orchid) 51%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-orchid) 62%, var(--gel-violet)); }
+.category-gifts { color: color-mix(in oklab, var(--gel-violet) 54%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-violet) 58%, var(--cobalt)); }
+.category-insurance { color: color-mix(in oklab, var(--gel-blue) 48%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-blue) 45%, var(--cobalt)); }
+.category-fees { color: color-mix(in oklab, var(--gel-honey) 51%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-honey) 55%, var(--gel-amber)); }
+.category-taxes { color: color-mix(in oklab, var(--gel-lemon) 37%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-lemon) 66%, var(--fog)); }
+.category-other { color: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--haze)); }
 /* Income: mint through teal. */
-.category-pay { color: color-mix(in oklab, var(--gel-mint) 58%, var(--category-base)); }
-.category-benefits { color: color-mix(in oklab, var(--gel-jade) 50%, var(--category-base)); }
-.category-interest { color: color-mix(in oklab, var(--gel-aqua) 61%, var(--category-base)); }
-.category-other-income { color: color-mix(in oklab, var(--gel-mint) 37%, var(--category-base)); }
+.category-pay { color: color-mix(in oklab, var(--gel-mint) 58%, var(--category-base)); --petal: var(--gel-mint); }
+.category-benefits { color: color-mix(in oklab, var(--gel-jade) 50%, var(--category-base)); --petal: var(--gel-jade); }
+.category-interest { color: color-mix(in oklab, var(--gel-aqua) 61%, var(--category-base)); --petal: var(--gel-aqua); }
+.category-other-income { color: color-mix(in oklab, var(--gel-mint) 37%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-mint) 60%, var(--gel-lime)); }
 /* Transfers: slate, kept apart from money in and money out. */
-.category-transfer { color: color-mix(in oklab, var(--fog) 90%, var(--category-base)); }
-.category-card-payment { color: color-mix(in oklab, var(--haze) 53%, var(--category-base)); }
-.category-investing { color: color-mix(in oklab, var(--haze) 35%, var(--category-base)); }
+.category-transfer { color: color-mix(in oklab, var(--fog) 90%, var(--category-base)); --petal: var(--haze); }
+.category-card-payment { color: color-mix(in oklab, var(--haze) 53%, var(--category-base)); --petal: color-mix(in oklab, var(--haze) 80%, var(--fog)); }
+.category-investing { color: color-mix(in oklab, var(--haze) 35%, var(--category-base)); --petal: color-mix(in oklab, var(--haze) 55%, var(--fog)); }
 
 /* ---------- monthly budgets ---------- */
 .budget-rows, .budget-editor, .budget-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
@@ -1256,7 +1264,7 @@ ul {
 .budget-meter > svg { grid-area: 1 / 1; display: block; width: 100%; }
 .budget-bar { height: var(--space-2); overflow: hidden; border-radius: var(--r-pill); background: var(--color-raised); }
 .budget-mark { height: var(--space-4); overflow: visible; }
-.budget-used { fill: currentColor; }
+.budget-used { fill: var(--petal, currentColor); }
 .budget-ahead .budget-used { fill: var(--color-warning); }
 .budget-over .budget-used { fill: var(--color-danger); }
 .budget-past { fill: color-mix(in oklab, var(--color-danger) 78%, var(--color-paper)); }
@@ -1492,6 +1500,11 @@ ul {
    Only the tapped title travels separately. Keep the tabs above both pages. */
 ::view-transition { pointer-events: none; }
 ::view-transition-group(nav) { z-index: 10; }
+/* (and still: one state gives way to the other at once. Faded, Safari showed an empty bar until the page was in) */
+::view-transition-old(nav) { display: none; animation-name: none; }
+::view-transition-new(nav), ::view-transition-old(synced), ::view-transition-new(synced) { animation-name: none; }
+/* (as does the word at the top right that all is in step, over the bar it stands on: the last screen's own, until the next has one) */
+::view-transition-group(synced) { z-index: 10; }
 .moving main :is(.wallet-front, .wallet-card, .sort-card) { view-transition-name: none !important; }
 .moving-tab { --duration: var(--dur-tab); }
 @keyframes push { from { transform: translateX(100vw); } }
@@ -1502,7 +1515,16 @@ ul {
 @keyframes lower { to { transform: translateY(100vh); } }
 html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .moving-css .page, .page:has(.swiping) { overflow-x: clip; }
-.moving-css.moving-push .main { position: relative; z-index: 3; background: var(--color-bg); }
+.moving-css.moving-push .main { position: relative; z-index: 3; }
+/* (the page that comes in covers the one it comes over, from edge to edge and all the way down, however short it is) */
+.moving-css.moving-push .main::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-4)) calc(-1 * var(--gutter)) auto;
+  height: max(100%, 100vh);
+  background: var(--color-bg);
+}
 .moving-css .previous-screen { animation: var(--old); }
 .moving-css .main { animation: var(--new); }
 .moving::view-transition-old(root) { animation: var(--old); }
@@ -1534,7 +1556,13 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .home-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); }
 .home-head > .title-quiet { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
 .home-head > .hint { grid-column: 1; }
-.home-head > .ask-entry { grid-area: 1 / 2 / span 2; }
+.home-ways { display: flex; grid-area: 1 / 2 / span 2; gap: var(--space-2); }
+.hero-head > .ask-entry { margin-inline-start: auto; }
+/* (on the narrowest phones the two are signs alone: their names are still said) */
+@media (max-width: 374px) {
+  .home-ways > .ask-entry { width: var(--tap-crowded); padding: 0; justify-content: center; }
+  .home-ways .ask-name { position: absolute; clip-path: inset(50%); }
+}
 .dashboard { position: relative; display: grid; gap: var(--space-4); min-width: 0; }
 .dash-main, .dash-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4); min-width: 0; }
 .dashboard > .start { grid-column: 1 / -1; }
@@ -1555,11 +1583,12 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   color: var(--color-accent);
   font-weight: 700;
 }
+.ask-entry[aria-busy="true"] { opacity: 0.5; }
 .ask-entry.is-small { border-radius: var(--r-pill); font-size: var(--text-sm); white-space: nowrap; }
 .ask-entry .glyph { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
-.ask-entry span { flex: 1; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; text-align: start; }
+.ask-entry > [aria-hidden]:not(.glyph) { flex: 1; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; text-align: start; }
 /* in step with the server: beside the name at the top, on every screen, out of the way of its own first line */
-.page .hero > .sync-state { inset-block-start: calc((var(--bar-h) - 32px) / 2 - var(--bar-h) - var(--space-4)); z-index: 7; }
+.page .hero > .sync-state { inset-block-start: calc((var(--bar-h) - 32px) / 2 - var(--bar-h) - var(--space-4)); z-index: 7; view-transition-name: synced; }
 .pull-sync {
   position: absolute;
   bottom: calc(100% + var(--space-2));
@@ -1624,20 +1653,8 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .currency-pick { display: flex; }
 .currency-pick button { min-width: var(--tap-crowded); min-height: var(--tap); border-radius: var(--r-pill); color: var(--color-text-2); font-size: var(--text-sm); font-weight: 700; }
 .currency-pick button[aria-pressed="true"] { background: var(--color-raised); color: var(--color-text); }
-/* (a finger running across runs along the months; up and down, it still scrolls the page) */
-.months { position: relative; margin: var(--space-4) calc(var(--space-2) * -1) 0; padding: var(--space-2) 0 var(--space-8); touch-action: pan-y pinch-zoom; }
-.months-plot { position: relative; display: block; width: 100%; height: calc(var(--space-12) * 2 + var(--space-3)); overflow: visible; pointer-events: none; }
-.months-bar { opacity: 0.32; transition: opacity var(--dur-enter) var(--ease-out); transform-box: fill-box; transform-origin: 50% 100%; }
-.months-bar.is-at { opacity: 1; }
-.months-bar rect { fill: currentColor; }
-.months-rest { color: color-mix(in oklab, var(--fog) 72%, var(--color-paper)); }
-.months-spot { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--r-field); background: color-mix(in oklab, var(--cobalt) 9%, transparent); transition: transform var(--dur-enter) var(--ease-out); }
-.months-row { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.months-row button { display: grid; align-content: end; justify-items: center; padding-bottom: var(--space-2); border-radius: var(--r-field); color: var(--color-text-2); font-size: var(--text-xs); font-weight: 600; line-height: var(--leading-tight); white-space: nowrap; }
-.months-row button[aria-pressed="true"] { color: var(--color-text); font-weight: 800; }
-.months-row button:focus-visible { outline-offset: -2px; }
-.wallet-strip { display: block; width: 100%; height: var(--space-3); margin-top: var(--space-4); border-radius: var(--r-pill); }
-.wallet-strip rect { fill: currentColor; }
+/* (the months as flowers come once the card has painted: Bloom.css. Their room is kept, so that nothing moves.) */
+.bloom { --stage: calc(var(--space-12) * 7.5); min-height: calc(var(--stage) + var(--tap) + var(--space-8) + var(--space-2)); margin-top: var(--space-2); }
 .wallet-totals { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); margin-top: var(--space-3); font-size: var(--text-sm); }
 .wallet-totals > div { justify-content: flex-start; }
 
@@ -1777,7 +1794,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .spend-pick.spend-flat { grid-template-areas: "key name amount go"; }
 .spend-rest > .spend-name { color: var(--color-text-2); }
 .spend-track { fill: var(--color-raised); }
-.spend-fill { fill: currentColor; }
+.spend-fill { fill: var(--petal, currentColor); }
 @media (max-width: 390px) {
   .spend-row:lang(en) { column-gap: var(--space-2); font-size: var(--text-sm); }
 }
@@ -1804,7 +1821,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--tap) * 1.6), 4rem), 1fr)); gap: var(--space-4) var(--space-2); list-style: none; }
 .plan { display: grid; justify-items: center; align-content: start; width: 100%; text-align: center; }
 .dial { width: calc(var(--tap) + var(--space-4)); height: calc(var(--tap) + var(--space-4)); }
-.dial .ring-fill { stroke: currentColor; }
+.dial .ring-fill { stroke: var(--petal, currentColor); }
 .dial-sign { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .dial-over .ring-fill { stroke: var(--color-danger); }
 .dial-ahead .ring-fill { stroke: var(--color-warning); }
@@ -1821,15 +1838,6 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .dash-arrive .wallet-light {
   animation: arrive-light calc(var(--dur-emphasis) * 3) var(--ease-out) both;
 }
-.dash-arrive .months-bar {
-  animation: months-grow calc(var(--dur-emphasis) * 1.5) var(--ease-out) backwards;
-}
-@keyframes months-grow { from { transform: scaleY(0); } }
-.dash-arrive .months-bar:nth-child(2) { animation-delay: calc(var(--dur-exit) * 0.25); }
-.dash-arrive .months-bar:nth-child(3) { animation-delay: calc(var(--dur-exit) * 0.5); }
-.dash-arrive .months-bar:nth-child(4) { animation-delay: calc(var(--dur-exit) * 0.75); }
-.dash-arrive .months-bar:nth-child(5) { animation-delay: calc(var(--dur-exit) * 1); }
-.dash-arrive .months-bar:nth-child(n + 6) { animation-delay: calc(var(--dur-exit) * 1.25); }
 .dash-arrive .wallet-amount .figure-chars > span {
   animation: figure-rise var(--dur-emphasis) var(--ease-out) both;
 }
@@ -1929,7 +1937,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   width: calc(var(--space-8) + var(--space-1));
   height: calc(var(--space-8) + var(--space-1));
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, currentColor 13%, var(--color-paper));
+  background: color-mix(in oklab, var(--petal, currentColor) 30%, var(--color-paper));
 }
 .swatch-sm {
   width: var(--space-6);
@@ -1967,32 +1975,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   from { opacity: 0; }
 }
 /* ---------- the home as a picture (art.tsx), before there is anything to show: a month's card over the accounts' ---------- */
-.door-art { position: relative; padding-top: calc(var(--space-12) + var(--space-3)); }
-.door-card {
-  position: absolute;
-  top: 0;
-  inset-inline: 7%;
-  height: 60%;
-  border-radius: var(--r-tile);
-  background: linear-gradient(135deg, color-mix(in oklab, var(--card) 84%, var(--color-paper)) 0%, var(--card) 48%, color-mix(in oklab, var(--card) 78%, var(--night)) 100%);
-  box-shadow: var(--shadow-card);
-  transform-origin: 50% 100%;
-  animation: door-fan var(--dur-push) var(--ease-out) both;
-}
-.door-card-3 { transform: translate(-3%, 9%) rotate(-7deg); animation-delay: calc(var(--dur-exit) * 0.9); }
-.door-card-2 { transform: translate(4%, 4%) rotate(5deg); animation-delay: calc(var(--dur-exit) * 0.5); }
-.door-card-1 { transform: translateY(7%) rotate(-2deg); }
-.door-art > .wallet-front { padding: var(--space-4) var(--space-6); box-shadow: var(--shadow-lift); }
-/* (an amount that is nobody's: dots for its figures) */
-.door-sum { display: flex; align-items: center; gap: 0.14em; }
-.door-sum i:first-of-type { margin-inline-start: 0.06em; }
-.door-sum i { width: 0.3em; height: 0.3em; border-radius: var(--r-pill); background: currentColor; }
-.door-months { display: block; width: 100%; margin-top: var(--space-3); overflow: visible; }
-.door-months path { fill: currentColor; }
-.door-spot { fill: color-mix(in oklab, var(--cobalt) 9%, transparent); }
-@keyframes door-fan {
-  from { opacity: 0; transform: translateY(42%) rotate(0deg); }
-}
+.door-art { height: calc(var(--space-12) * 7); }
 /* what it does, a sign and two lines each; and how to begin, numbered */
 .points { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .points li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: var(--space-3); }
@@ -2008,7 +1991,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   .page:has(.door) { max-width: var(--wide-max); }
   .door, .start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: calc(var(--space-12) * 1.5); }
   .door { padding-top: var(--space-12); }
-  .door > .door-art, .start > .door-art { grid-area: 1 / 2 / span 2; align-self: center; }
+  .door > .door-art, .start > .door-art { grid-area: 1 / 2 / span 2; align-self: center; height: calc(var(--space-12) * 11); }
 }
 
 /* ---------- a statement saved (Import.tsx): a tick that draws itself, and what came in, by category ---------- */
@@ -2052,8 +2035,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   }
   .dash-arrive .wallet-front,
   .dash-arrive .wallet-light,
-  .dash-arrive .wallet-amount .figure-chars > span,
-  .dash-arrive .months-bar {
+  .dash-arrive .wallet-amount .figure-chars > span {
     animation: none;
   }
   .saved-ring,
@@ -2061,10 +2043,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
     stroke-dasharray: none;
   }
   .saved-ring,
-  .saved-tick,
-  .door-card,
-  .door-card-2,
-  .door-card-3 {
+  .saved-tick {
     animation: none;
   }
   .chart-bar-slot,
@@ -2073,8 +2052,6 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   }
   .bar-brand, .bar-title,
   .nav-icon,
-  .months-bar,
-  .months-spot,
   .chart-details summary::before {
     transition: none;
   }

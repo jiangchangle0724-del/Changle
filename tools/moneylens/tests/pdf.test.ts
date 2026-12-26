@@ -52,6 +52,19 @@ test("a page's text is what reads the way most of it does: no code up the margin
   near((await pagesOf({ width: 792, height: 612, rotate: 90, runs: lines.map((run) => ({ ...run, x: run.y, y: 612 - run.x, turn: 90 })) }))[0], "shown turned");
 });
 
+test("a page that names a font, a picture or a look its file does not have is read on, every word of it", async () => {
+  const runs = [{ text: "Oct 02", x: 72, y: 114 }, { text: "CAFE MAPLE", x: 130, y: 114 }, { text: "4.50", x: 420, y: 114 }];
+  const texts = async (draws?: string) => {
+    const read = await pdfPages(lib, makePdf([{ runs, ...(draws ? { draws } : {}) }]));
+    assert.ok(read.ok, draws);
+    return read.pages[0]!.runs.map((run) => run.text);
+  };
+  const all = await texts();
+  assert.deepEqual(all, runs.map((run) => run.text));
+  for (const draws of ["/Lost gs", "/Lost Do", "/Lost sh", "/Lost cs 1 scn"]) assert.deepEqual(await texts(draws), all, draws);
+  assert.deepEqual(await texts("BT /Lost 9 Tf 1 0 0 1 72 700 Tm (KITEFIELD BOOKS) Tj ET"), ["KITEFIELD BOOKS", ...all]);
+});
+
 test("a PDF past the limits, or not readable, is refused (IMP-4, T-11)", async () => {
   const error = async (bytes: Uint8Array, limits = {}): Promise<string> => {
     const read = await pdfPages(lib, bytes, limits);

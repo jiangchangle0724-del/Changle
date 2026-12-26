@@ -10,9 +10,15 @@ export function screenStyles(file: string): string[] {
   // (the category tiles are chosen from on both)
   if (file === "Ledger") return ["CategoryPick", "Snack", file];
   if (file === "Sort") return ["CategoryPick", file];
+  if (file === "Ask") return ["Sheet", file];
+  // (what was saved is said as the transactions say it)
+  if (file === "Enter") return ["Sheet", "CategoryPick", "Snack", file];
   if (file === "Budgets") return ["Snack", "Stepper", file];
   if (file === "RulesNames") return ["CategoryPick", "Snack", file];
   if (file === "Goals") return ["Stepper", file];
+  // (the picture of a flower: a sheet over a month told, the last scene of a year's story)
+  if (file === "Keep") return ["Sheet", file];
+  if (file === "Year") return ["Keep", file];
   if (file === "Erase") return ["Stored"];
   if (file === "Privacy") return ["Stored", "Privacy"];
   if (file === "Owner") return ["Stored", "Owner"];

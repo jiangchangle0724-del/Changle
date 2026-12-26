@@ -3,6 +3,7 @@
 import { isAway, type Away } from "./away";
 import type { MealLine } from "./meal";
 import { vancouverDay, vancouverTime } from "./time";
+import { hadAt, perDay } from "./days";
 import { slotDays, slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
@@ -11,7 +12,7 @@ import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
-import { cleanLine, cleanLines } from "./text";
+import { asCompared, cleanLine, cleanLines } from "./text";
 import { goodTaxes, ratesOf, readTip, taxesOf, type Rates } from "./tax";
 import { fullName, weighed, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
 
@@ -36,6 +37,9 @@ export type OrderLimits = ReturnType<typeof orderLimits>;
 
 /** Made by the buyer's phone, one per order it sends: sending it twice makes one order (the server checks it, not takeOrder). */
 export const KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
+/** …and for an order that comes of a link (送礼物, 一起点) the server's own, of that link: everybody it was sent to knows it, so none of their phones may send one like it. */
+export const linkKey = (kind: "present" | "party", token: string): string => `${kind}-${token}`;
+export const isLinkKey = (key: string): boolean => /^(?:present|party)-/.test(key);
 
 export interface PricedLine {
   itemId: string;
@@ -154,18 +158,22 @@ export type RefusalCode =
   | "codeonce" // the code goes once a phone number, and this one has had it
   | "price" // a price that isn't what the phone showed: a sale started or over, or the merchant changed it (prices: what they are now)
   | "slot" // 预约时间: no time picked, or one the group buy doesn't have now
-  | "slotfull"; // 预约时间: a time that took as many orders as it takes
+  | "slotfull" // 预约时间: a time that took as many orders as it takes
+  | "dayfull" // 每天最多做几份: more of something than is left for that day (items: which, and how much is left of each)
+  | "less"; // 记一单 (write.ts): more taken off than its goods come to
 
 /** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
 export const TRACK_MAX = 60;
 
 /** What a merchant typed to find an order is in its name or its code, or, with no letters and three
- * digits or more, in its phone: a code's digits never find someone else's phone. */
-export function orderFound(typed: string, order: { name: string; code: string; phone: string }): boolean {
-  const words = typed.normalize("NFKC").trim().toLowerCase();
-  if (!words || order.name.normalize("NFKC").toLowerCase().includes(words) || order.code.toLowerCase().includes(words)) return true;
+ * digits or more, in its phone: a code's digits never find someone else's phone. `plain`: how texts are compared
+ * (陈 finds 陳: src/client/alike.ts). */
+export function orderFound(typed: string, order: { name: string; code: string; phone: string; /** 送礼物 (T158): or who it's for */ to?: { name: string; phone: string } }, plain: (text: string) => string = asCompared): boolean {
+  const words = plain(typed).trim();
+  const [names, phones] = [[order.name, order.to?.name ?? ""], [order.phone, order.to?.phone ?? ""]];
+  if (!words || names.some((name) => plain(name).includes(words)) || order.code.toLowerCase().includes(words)) return true;
   const digits = words.replace(/\D/g, "");
-  return !/\p{L}/u.test(words) && digits.length >= 3 && order.phone.replace(/\D/g, "").includes(digits);
+  return !/\p{L}/u.test(words) && digits.length >= 3 && phones.some((phone) => phone.replace(/\D/g, "").includes(digits));
 }
 
 /** A Canadian postal code, in any case, with or without its space: what a mailing address can't do without. */
@@ -225,6 +233,8 @@ export interface Before {
   /** 预约时间: how many orders that stand each time has (by its start), the order being changed aside; and the time that order has */
   slots?: ReadonlyMap<number, number>;
   previous?: BookedOrder;
+  /** 每天最多做几份 (T156): how much of each good the orders that stand hold for a day, the order being changed aside (heldFor, src/server/store.ts) */
+  held?: ReadonlyMap<string, ReadonlyMap<string, number>>;
   /** 集点卡: the terms of the coupon this number has to use at the shop (the order being changed aside), or none */
   stamp?: StampTerms | null;
   /** 商家发券: the shop's coupon this number was sent and asks to use (not used by another order, not run out), or none */
@@ -257,10 +267,10 @@ export const deliveryFee = (rule: Pick<DeliveryRule, "fee" | "freeFrom">, goods:
 export const leftOf = (item: Pick<Item, "stock" | "sold">): number | null => (item.stock === null ? null : Math.max(0, item.stock - item.sold));
 
 /**
- * Check and price what a phone sent. `had`: what this buyer (by phone number) already has in
- * orders that stand, for the limits on one buyer (the server looks it up: src/server/store.ts).
+ * The first half of taking an order: who's ordering, what, and what it comes to before how it gets there. Enough for a gift
+ * (送礼物, T158) as it's wrapped, whose when and where are still to be said.
  */
-export function takeOrder(input: unknown, book: OfferBook, now: number, had: Before = NOTHING): Taken | Refused {
+export function takeGoods(input: unknown, book: OfferBook, now: number, had: Before = NOTHING) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return refuse("bad");
   const raw = input as Record<string, unknown>;
   if (!isOpen(book, now)) return refuse("closed");
@@ -335,24 +345,57 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     if (code.once && uses.mine > 0) return refuse("codeonce");
   }
   const { off, applied } = dealsFor(book.deals, left, code);
+  const basics = { name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  return { ok: true as const, raw, basics, ordered, want, weighedGoods, tax };
+}
+
+/** 税 (T73): what's charged on goods like these, brought for `fee`, and the rates it's charged at. */
+export function taxesOn({ lines, off }: Pick<Taken, "lines" | "off">, tax: Parameters<typeof ratesOf>[0], fee: number) {
+  const rates = ratesOf(tax);
+  return { ...taxesOf(lines.map((line) => ({ amount: lineAmount(line.price, line.qty), taxed: line.taxed ?? 0 })), off, fee, rates), rates };
+}
+
+/**
+ * Check and price what a phone sent. `had`: what this buyer (by phone number) already has in
+ * orders that stand, for the limits on one buyer (the server looks it up: src/server/store.ts).
+ */
+export function takeOrder(input: unknown, book: OfferBook, now: number, had: Before = NOTHING): Taken | Refused {
+  const read = takeGoods(input, book, now, had);
+  if (!read.ok) return read;
+  const { raw, basics, ordered, want, weighedGoods, tax } = read;
+  const { goods, lines } = basics;
 
   // ---- how it gets to the buyer, and when (预约时间: none for what's mailed) ----
   const previous = had.previous;
   const kept = !!previous && raw.how === previous.how
     && (raw.how === "pickup" ? raw.pickupId === previous.pickupId : raw.ruleId === previous.ruleId)
     && (raw.slot === undefined || raw.slot === (previous.slotAt ?? null));
-  const taken = { kept, ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  const taken = { kept, ok: true as const, ...basics };
   // 小费 (T73): whole cents, at a shop that takes them, no more than the goods after what comes off
   const tip = readTip(raw.tip, tax, goods - taken.off);
   if (tip === "bad") return refuse("bad");
-  const rates = ratesOf(tax);
-  const charged = (fee: number) => ({ ...taxesOf(lines.map((line) => ({ amount: lineAmount(line.price, line.qty), taxed: line.taxed ?? 0 })), taken.off, fee, rates), tip, rates });
+  const charged = (fee: number) => ({ ...taxesOn(basics, tax, fee), tip });
   const when = (mailed: boolean): { at: number; end: number } | null | Refused => {
-    if (kept) return slotOf(previous);
+    // 哪几天有 (T155): a day all of it can be had; an order that keeps its time keeps what it has, and takes more of what's had then
+    const items = new Map(book.items.map((item) => [item.id, item]));
+    const fits = (at: number) => lines.every((line) => (kept && previous.lines.some((one) => one.itemId === line.itemId)) || hadAt(items.get(line.itemId) ?? {}, at));
+    // 每天最多做几份 (T156): by the day it's for; one that's posted, which has no time, by the day it's placed
+    const room = (slot: { at: number; end: number } | null) => {
+      const day = vancouverDay(slot?.at ?? now);
+      const short = ordered.flatMap((item) => {
+        const left = perDay(item) ? Math.max(0, item.daily! - (had.held?.get(item.id)?.get(day) ?? 0)) : Infinity;
+        return want(item) > left ? [{ id: item.id, left }] : [];
+      });
+      return short.length ? refuse("dayfull", { items: short }) : slot;
+    };
+    if (kept) {
+      const slot = slotOf(previous);
+      return slot && !fits(slot.at) ? refuse("slot") : room(slot);
+    }
     const plan = book.offer.slots;
-    if (!plan || mailed) return null;
+    if (!plan || mailed) return room(null);
     const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS, null, awayFor(book));
-    return typeof got === "string" ? refuse(got) : got;
+    return typeof got === "string" ? refuse(got) : fits(got.at) ? room(got) : refuse("slot");
   };
   if (raw.how === "pickup") {
     const point = (kept && previous.point) || book.points.find((p) => p.id === raw.pickupId);
@@ -391,9 +434,9 @@ export function without(book: OfferBook, order: Pick<Order, "status" | "lines">)
   return { ...book, items: book.items.map((item) => (held.has(item.id) ? { ...item, sold: Math.max(0, item.sold - held.get(item.id)!) } : item)) };
 }
 
-/** May the buyer still change or cancel this order themselves? Until the group buy closes, and until it's paid for or handed over. (Its shop being away is no reason to keep it.) */
-export const buyerMayChange = (book: Pick<OfferBook, "shop" | "offer">, order: Pick<Order, "status" | "paidAt" | "pickedAt">, now: number): boolean =>
-  onSale(book, now) && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null;
+/** May the buyer still change or cancel this order themselves? Until the group buy closes, and until it's paid for or handed over. (Its shop being away is no reason to keep it. One the shop wrote down at a price of its own is the shop's to change: 记一单, T146.) */
+export const buyerMayChange = (book: Pick<OfferBook, "shop" | "offer">, order: Pick<Order, "status" | "paidAt" | "pickedAt"> & Partial<Pick<Order, "deals">>, now: number): boolean =>
+  onSale(book, now) && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null && !order.deals?.some((deal) => deal.kind === "shop");
 
 /** The line amounts of an order, for showing: each line's cents as ordered. */
 export const amountOf = (line: Pick<PricedLine, "price" | "qty">): number => lineAmount(line.price, line.qty);

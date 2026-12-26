@@ -1,12 +1,12 @@
 # 游戏 · 一本正经（straightface）
 
-对话名「游戏 · 一本正经」。网址 changle.ca/g/in-all-seriousness（卡片）、changle.ca/g/in-all-seriousness/play（游戏）。简短状态在 `docs/status/straightface.md`。2026-12-22 重写过：改版前的细节在 git 里（`git log -p docs/briefs/straightface.md`）。
+对话名「游戏 · 一本正经」。网址 changle.ca/g/in-all-seriousness（卡片）、changle.ca/g/in-all-seriousness/play（游戏）、changle.ca/cidian（一个人当裁判，发帖用）。简短状态在 `docs/status/straightface.md`。2026-12-22 重写过：改版前的细节在 git 里（`git log -p docs/briefs/straightface.md`）。
 
 ## 它是什么
 
 「一本」就是一册书：每人一本 3D 词典，只有老实人那本印了释义，别人翻开是空白页。每轮一个裁判、一个冷门词。大家偷偷翻开自己的词典，轮流站上讲台一本正经地解释，裁判追问，可以把一个问号贴到一个人脸上，最后落槌指认老实人，词典一本本翻开。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，贴了问号又真在瞎编的喝一口，骗到裁判的人指定一个人喝。分最高的赢，同分看谁骗到裁判的次数多，再同一起喝。
 
-3 到 9 人（4 到 9 人最好玩）。一部手机传着玩；或者每人用自己的手机，电视当大屏。多出来的人当观众。
+3 到 9 人（4 到 9 人最好玩）。一部手机传着玩；或者每人用自己的手机，电视当大屏。多出来的人当观众。一个人也能玩：「一个人当裁判」（下面有一节）。
 
 同类游戏是 1965 年 BBC 的 Call My Bluff、桌游 Balderdash 和《瞎掰王 9UPPER》。玩法不受版权保护；名字、词库、美术全是我们自己的，一张卡都不许从别家抄。最早的方案在 `docs/straight-face.md`（画面和流程以这份档案为准）。
 
@@ -19,6 +19,21 @@
 
 结束是「今晚词典」：每个人都是一个词条（按今晚干了什么配词性、释义、例句），加上学到的词，能存成图，下面一行「换个游戏」同一桌人接着玩别的。
 
+## 一个人当裁判（2026-12-24）
+
+从帖子点进来的人，手里只有自己一部手机。所以有一个人的玩法：张三、李四、王五（英文 Tom、Nick、Harry）各说这个词是什么意思，只有一个是真的，你来当裁判。五个词，两分钟：听三个人说（点一下就说完）→ 点你信的那个 → 落槌 → 词典翻开 → 释义和冷知识。最后词典里有一条写你，按信对了几个来写。
+
+- 入口：游戏卡片上「一个人：你当裁判」；`/g/in-all-seriousness/play?c=solo`；从某个词开始 `?c=solo_pineapple-express`（几个词用 `_` 连着）；当天的五个温哥华的词 `?c=solo_vancouver`，帖子用 changle.ca/cidian 就到这里（`public/_redirects`，带 `from=xhs`）：看「住温哥华的，请答题」进来的人，该考他温哥华的。
+- 每天的头五个词，每部手机都一样（按手机自己的日期换），二十几天不重复；玩完「再来五个」是没见过的。
+- 「考考朋友」：发一张图，或者发个链接。图上是这五个词，释义涂黑，旁边红笔打勾打叉，所以不能写答案；「再来五个」的词朋友碰不上，才把释义印出来。图正好 3:4。图上那条写的是「我」，屏幕上写的是「你」。
+- 和朋友比：链接和图上的码都记着是哪天的五个词、我信对几个（`changle.ca/cidian/d20811zh3kqc`：第几天、中文、信对 3 个、三个字母核对是哪五个词；`soloRules.ts` 的 `addressFor`、`askedFor`）。朋友哪天点开都是同样五个词，第一屏写「朋友猜对了 3 个，看你的」，最后写谁赢了，再发回去。手机是另一种语言的，词就不一样，按当天的来，不比。以后加了卡，以前发出去的链接核对不上，也按当天的来。`public/_redirects` 把短地址转到 `?c=solo_…`：地址短，图上的码才好扫（整张图缩到 330 像素宽还认得出）。
+- 苹果手机发链接只给地址，话写在标题里（微信那一格只收地址）；安卓和微信里是一段话：一排 🟩⬛ 加地址，微信里点了就复制。
+- 链接在聊天里的样子是自己的（`scripts/postbuild.ts`）：「谁没瞎编？你来当裁判」，图是 `public/og/in-all-seriousness-solo.jpg`（`scripts/serious_og.mjs` 画的，换图时把地址后面的 `?v=` 加一）。这一页不让搜索引擎收，搜到的是游戏自己的页。
+- 真的那句不能露馅：`data/straightfaceBrief.ts` 给每个词写了一句短的真意思（中文局 288 个词，英文局 190 个），长短和瞎编的差不多。发牌时挑哪两句瞎编的来配，看的是长短，让真的那句最长、居中、最短都差不多常见。瞎编的里头碰巧沾边的 `NOT_HERE` 不用。加卡要加一句，再跑 `npx tsx scripts/serious_words.ts`，测试会说缺谁。
+- 从链接进来要快：第一屏在做网站时就画进页面里（`scripts/openingSerious.ts`，画的就是 `SoloHello.tsx`，两样东西差一个像素 `tests/visual/openings.spec.ts` 都会说），程序没到就先点「开庭」也算数；词按语言单独一份，只有一个人用得到的（`src/data/straightfaceSolo/`，`scripts/serious_words.ts` 生成，别手改）。慢的手机网络（1.6 Mbps、CPU 慢四倍）上，看到字从 5.2 秒到 1.8 秒，能开始从 9.8 秒到 5.6 秒，一共下载 1246 KB 到 665 KB。页面里先写样式，程序等第一屏画出来再要：苹果的引擎把点到名的文件一起下，样式没到就什么都不画，不这样排要 2.8 秒。iPhone 模拟器里第一屏出来以后，程序要六到二十秒才接手，别当成毛病：12-24 量了六遍（#2372），没有哪个文件卡住，是那种机器一次只下六个、一轮一两秒；提前要程序的比不提前要的快。
+- 释义长的词自己缩紧一两档再说滚动（`data-close`）：中文 288 个词、英文 190 个在 360×600 以上的手机都不用滚。
+- 一个人玩不报战绩（`/api/sf/round` 只记桌上的局），开始和再来一局照样数（`track`）。中途点大厅，小结写「五个词猜了几个，信对几个」（`GameShell` 的 `sofar`）。
+
 ## 文件
 
 - 规则（纯函数，一部手机和联机共用）：`site/src/shared/straightface/`：`types.ts`、`engine.ts`（`createGame`、`reduce`、`privateView`、`publicView`；选项 `maxRounds`，事件 `POINTED`、`FINISH`）、`scoring.ts`、`cards.ts`（校验和选卡）、`show.ts`（翻书的顺序和时间，手机、电视、服务器都照它）、`night.ts`（今晚干了什么 → 每人一条）
@@ -26,23 +41,26 @@
 - 画面：`site/src/party/straightface/`
   - `StraightFace.tsx` 一部手机，`NetStraightFace.tsx` 联机的手机，`TvStraightFace.tsx` 电视；`Round.tsx` 是前两个共用的一轮画面
   - `Dictionary.tsx` 词典（`DictBook`、按住翻开的 `usePeek`/`PeekBook`：翻开时凑到眼前，在顶栏和按钮之间能放多大就多大，`--near`），`PartPage.tsx` 翻开的那一页（字自己缩到放得下），`Entry.tsx` 印着词的纸条，`Stage.tsx` 讲台、问题牌、脸和问号、三二一、槌子，`Show.tsx` 翻书和分数（裁判点名的那本飞到台前、放大，掀开一条缝又合上，再翻开；飞多远、放多大现量，每种屏幕多大看 `--hero`，竖着的手机上占满屏幕），`Night.tsx` 今晚词典，`NextGame.tsx` 一部手机最后一屏的「换个游戏」（联机的是平台的 `NextDish.tsx`），`share.tsx`+`picture.ts` 存成图（最后一屏出来 3 秒后先画好，点了马上有；画图的代码第一轮就取好，中途网站更新也不怕），`own.tsx` 自己出题的表单，`parts.tsx` 设置、词包、报卡
+  - `SoloStraightFace.tsx`+`solo.css` 一个人当裁判，`SoloHello.tsx` 它的第一屏，`soloDeal.ts` 哪五个词、谁说什么，`soloRules.ts` 最后写你的那条；翻书用的还是 `Show.tsx`（`solo`：快一点），存图还是 `share.tsx`（`DictionaryPicture`）
   - `text.ts` 所有的字（中英成对），`things.ts` 3D 图的清单，`who.tsx` 脸和脸上戴的（电视上的人是联机桌的骰子团子：`stand` 是整个人，讲台上那位会挥手、眼睛左右瞟，冠军举着手戴学士帽；戴假发、光环、学士帽时先摘掉自己的帽子；登录的人有自己的公仔时站的就是公仔，`drawn`，大小另写），`fit.ts` 一个词大概多宽（按字母一个个量的，长名字缩小，不断开；看全部 400 张卡放不放得下：`proto/serious.html?s=pages|words|slips&w=word|side|result`），`sounds.ts` 音效
   - `song.ts` 词典印的字：思源宋体（开源，OFL，许可证在 `type/`）。iPhone 没有宋体，以前词典里的中文词在 iPhone 上都是界面的黑体。`site/scripts/serious_font.py` 从原字体裁：`type/song.woff2` 是全部卡片的词（559 个字，109 KB，游戏一打开就下），`song-01` 到 `song-50` 是人名、自己出的词、后台加的卡要的字，一份 150 个，简体繁体都有，用到哪份才下。加了卡重跑这个脚本，测试会说缺哪个字
   - `room.ts`+`short.css` 矮屏幕：按 Safari 上下栏都在时真正剩下的高度分四档（`.sf[data-room]`），SE 的 553 像素和横屏都放得下；要改矮屏只改这两个文件。`upright.ts` 竖着拿时不出「横过来玩」的提示、换一屏从最上面开始。`sheet.ts` 抽屉打开时把焦点给抽屉自己（苹果手机上那圈白线，平台 12-22 用 `data-finger` 在根上修了，这个文件可以不要了）
 - 词库：`site/src/data/straightface.ts`（400 张，21 个包）；包的清单单独在 `straightfacePacks.ts`，联机的手机和电视只加载这个，下载里没有释义。`straightfaceAsks.ts` 裁判的 46 个问题、瞎编的 16 条和老实人的 6 条小提示；`straightfaceNight.ts` 今晚词典的 18 条
 - 图：3D 的词典、讲台、槌子、假发、光环、胡子、问号、学士帽、骰子团子的各种表情在 `public/art/v1/prop/`，用 `site/scripts/art/serious.py`（Blender）画；卡片上的三张和发链接带的那张用 `site/scripts/art/serious_how.py` 拍（`proto/serious.html?s=how`）。词包图标在 `party/straightface/art/packs/`
 - 战绩和报卡：服务器 `site/worker/straightface.ts`（三张表，挂在 `hub.ts`），手机 `feedback.ts`，后台 `AdminCards.tsx`
+- 发帖的片子和图：`site/scripts/serious_film/`（README 有做法）：真的游戏、真的动画，换个词能重拍；配乐和音效是游戏自己的
 - 看零件：`npm run dev` 后开 `proto/serious.html?s=book|peek|lect|show…`；`?s=pages` 是 400 张卡在手里的每一页，`?s=slips` 是在电视上的每一张
 
 ## 测试
 
-- `cd site && npx tsx tests/straightface.test.ts`（46 组，CI 里跑）：规则、词库、两个视图不漏身份、联机、服务器、所有的字中英都有
+- `cd site && npx tsx tests/straightface.test.ts`（54 组，CI 里跑）：规则、词库、两个视图不漏身份、联机、服务器、所有的字中英都有
 - 下面这些要先把网站和房间服务器跑起来（HANDOFF「Run the site locally」），截图在 `site/local-shots/straightface*/`（不进仓库）：
   - `scripts/straightface_check.py` 一部手机：5 人中文整局、375×667 英文、横屏、9 人、3 人；按住才显示、等的时间一样、中途离开能接着玩、自己的惩罚不提喝酒
   - `scripts/straightface_net_check.py` 联机：4 部手机、一个只看的、电视，4 轮；释义不漏、罚则等演出放完、演出只放一遍（房间里有人进出、发表情都不重播）。`TV_LANG=en` 换英文电视
   - `scripts/straightface_own_check.py` 自己出题；`scripts/straightface_crowd_check.py` 观众；`scripts/straightface_admin_check.py` 后台那块
   - `scripts/straightface_styles_check.py` 把全站别的样式表（一百四十来个）都加载进来，逐屏量一遍，一样都不许动。一个页面用过的样式表不会走，两处重名就互相影响：12-22 查出最后一屏的 `.night` 和「我的」页面重名，登录的人先看过「我的」再玩，今晚词典塌成一小块。我的类名都带 `sf-`，或者先跑这个
-- 真 iPhone Safari：PR 贴 `ios-look` 标签，正文写一行 `ios-look: serious`；只要整局的片子就写 `ios-look: serious-wait serious-film`（刚开机的模拟器第一页要等一分半，`serious-wait` 就是让它热起来的）。整局由 `scripts/ios_look/serious.js` 自己打：三个人翻书、上讲台、故意指错（两本大书先后上台）、喝酒、释义、今晚词典、存图，角上报每秒几帧，最后一屏把每一秒都列出来，还有每一下点完页面停了多久、停在哪一步
+  - `scripts/straightface_solo_check.py` 一个人当裁判（苹果的引擎，中英文，五种屏幕：不滚、释义不提前进页面、判得对、考朋友的图不露答案、换五个不重复；拿着发出来的链接当两个朋友，一个今天赢、一个明天输）；`fit` 把每个词在四种手机上量一遍（一种语言十分钟）；`styles` 把全站别的样式表都加载进来再量
+- 真 iPhone Safari：PR 贴 `ios-look` 标签，正文写一行 `ios-look: serious`，再写一行 `ios-mac: xcode-27`（最新的 iPhone，几分钟就排到；不写的话 12-24 等了一小时没人接）；一个人的玩法写 `ios-look: serious-wait serious-solo`；只要整局的片子就写 `ios-look: serious-wait serious-film`（刚开机的模拟器第一页要等一分半，`serious-wait` 就是让它热起来的）。整局由 `scripts/ios_look/serious.js` 自己打：三个人翻书、上讲台、故意指错（两本大书先后上台）、喝酒、释义、今晚词典、存图，角上报每秒几帧，最后一屏把每一秒都列出来，还有每一下点完页面停了多久、停在哪一步
 - `scripts/straightface_live_check.py` 对着 changle.ca 跑整局，只看屏幕上的字；报数、计数器和访客统计都由脚本自己接住，不进线上的数
 
 ## 定过的事
@@ -86,17 +104,19 @@
 
 - 2026-12-22 大改版（升级 9）：上面写的就是它。以前每轮 28 下、裁判开口前要等 67 秒，现在 20 下、40 秒；以前刷新就没了，现在 12 小时内能接着玩；以前 9 个人停不下来，现在随时能停。
 - 上线以来还没有人打完过一轮（12-22 看过线上的数，全是 0）。
-- 真的 iPhone Safari 看过了（12-22，模拟器拍的整局，两遍）：3D 翻书、撕黑条、三二一的手、彩带、字都对，字是锐的。演出是最吃显卡的一段，量过：图层从 105 MB 减到 73 MB（飞回去的书恢复小图，光芒画一次只转）。12-23 又拍了三遍，逐帧看、逐个字体量。最后一页刚出来那一下，刚开机的模拟器停过 5 秒（那时中文词用的还是系统黑体的最粗一档），换上自己的宋体以后是 0.4 秒。存图也慢：在画布上量一个中文字（`measureText`），iPhone 要先把轮廓算出来，每个字号、每个粗细都重算，一页字就是两秒多。现在中文字不量（多高就多宽），只量英文；每种字体只用一个字号，画的时候缩放；每十几毫秒让一下页面。在画布上写中文都照 `picture.ts` 这样做。
+- 真的 iPhone Safari 看过了（12-22，模拟器拍的整局，两遍）：3D 翻书、撕黑条、三二一的手、彩带、字都对，字是锐的。演出是最吃显卡的一段，量过：图层从 105 MB 减到 73 MB（飞回去的书恢复小图，光芒画一次只转）。12-23 又拍了三遍，逐帧看、逐个字体量。拍的时候偶尔整个页面停几秒，每次停的地方都不一样（第一个词、落槌、喝酒都停过）：12-24 抓了页面主线程，停的时候它卡在 Safari 自己的小函数里（比如转换文字编码），是刚开机的模拟器在装自己的程序，不是我们的代码，不用再查。存图以前慢：在画布上量一个中文字（`measureText`），iPhone 要先把轮廓算出来，每个字号、每个粗细都重算，一页字就是两秒多。现在中文字不量（多高就多宽），只量英文；每种字体只用一个字号，画的时候缩放；每十几毫秒让一下页面。在画布上写中文都照 `picture.ts` 这样做。
 
 ## 还剩什么
 
 - 真机：Steve 和朋友用一部手机玩一局，再连电视玩一局。
+- 发帖：片子、封面、稿子在 Project 的 `claude/in-all-seriousness-2026-12.md`，哪天发也写在里面。
 - Steve：后台有一条测试报卡（petrichor），点「没问题」就行。
 - `art/roles/`、`art/verdict/`、`art/backdrop.webp`、`art/packs/all.webp` 改版后没用了，要不要删等 Steve 说。
 - 以后可以做：真玩几局以后，看后台每张卡的看穿率，换掉太容易和太难的。
 
 ## 交给别的对话
 
+- 你画我猜（12-24）：`tests/visual/guess-opening.spec.ts` 在 1280×720 那一条，CI 忙的时候等不到程序接手（`#shell` 只等 5 秒，那时候还在用软件画霓虹墙），一天里 main 失败过一次、我的 PR 失败过两次，重跑就过。给那一句 `toHaveCount` 加 `{ timeout: 15000 }` 就稳了。
 - 平台 · 首页与上线：`site/local-shots` 有 1380 张检查截图进了仓库（147 MB），拖慢下载和 CI，建议整个文件夹忽略掉（一本正经的已经忽略）。
 - 平台 · 首页与上线：`lib/confetti.ts` 清画布用的是第一次撒纸屑时的宽高，画布变大以后边上会留下几片，循环里换成 `canvas.width/height` 就好。
 - 平台 · 设计（12-22）：重名的样式可以这样一次查全：先加载这个页面，再把 `src` 里别的样式表全 `import` 进来，同一刻量「有」和「没有」两遍，变了的就是撞名（`scripts/straightface_styles_check.py`，一局两分钟）。比只看名字准，别的游戏也用得上。
@@ -107,6 +127,8 @@
 
 ## 最近的改动
 
+- 2026-12-24 和朋友比：把自己的五个词和信对几个发给朋友，朋友哪天点开都是同样五个，最后看谁赢；这个链接在聊天里有了自己的标题和图；图上的码大了一圈，更好扫
+- 2026-12-24 一个人当裁判：一个人也能玩，每天五个词大家一样，存的图能拿去考朋友；电脑和平板上，翻书时背后的光不再被切出两条直边
 - 2026-12-22 生僻字放大到看得清笔画；讲台那一屏在各种手机上都不用滚；存图画得快，逗号不再单独占一行
 - 2026-12-22 词典用上宋体，每台手机都一样（以前 iPhone 上是黑体）；名字在例句里不断成两行
 - 2026-12-22 今晚词典的图换了画法（样子不变）：画它的时候页面照常能点

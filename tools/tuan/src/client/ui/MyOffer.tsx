@@ -2,11 +2,16 @@
 // goes, what it comes to), with the merchant's marks (confirmed, paid, handed over, cancelled,
 // what the scale said), and the two sheets: what to get ready, and what goes where. Opening it
 // counts as having been told of its new orders (the server stops the mail for them).
+import { IconPresent } from "./Stamps";
+import { bagsOf } from "../../engine/party";
+import { comesFor, type PresentTo } from "../../engine/present";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
+import { plainOf, useAlike } from "../alike";
 import { cents, centsText } from "../cents";
 import { clearPacking, packingFor } from "../kept";
+import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
@@ -14,29 +19,44 @@ import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
+import { groupEarned } from "../../engine/cost";
+import type { Weekly } from "../../engine/rolls";
+import { type TalkState, readThrough } from "../../engine/talk";
 import { can, sheetOrder, type MerchantOrder } from "../../engine/helpers";
 import { hereFirst, waitingHere } from "../../engine/here";
 import type { Step } from "../../engine/timeline";
 import { lineAmount, WEIGHT_MAX } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
-import { phoneKey } from "../../engine/phone";
+import { phoneKey, tailOf } from "../../engine/phone";
 import { amountChanged, dueOf, grossOf, stopQuantities, summarize, weighPreview, type PlaceTotal } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
-import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { amountOf, inWeChat, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
-import type { PosterParts } from "./poster";
-import { PosterView } from "./PosterView";
-import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
+import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPeople, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
+import { flyerOf, PosterView } from "./PosterView";
+import type { FlyerParts } from "./flyer";
+import { buyFlyer } from "./flyers";
+import { posterGoods, ShopPoster } from "./ShopPoster";
+import { buyPost, MomentsButton, shopPost, useMoments } from "./MomentsDoor";
 import { XhsButton, XhsSheet } from "./XhsSheet";
-import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
-import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
+import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint, IconWeekly } from "./icons-my";
+import { onBody } from "./onbody";
+import { EarnedCard, useCosts } from "./Earned";
+import { useOwed } from "./OwedDoor";
+import type { OwedList } from "./OwedSheet";
+import { useShopTalk } from "./ShopTalk";
+import { notNews } from "./Desk";
+import { useWrite } from "./WriteDoor";
+import { useSoon } from "./soon";
+import { TalkStrip } from "./TalkStrip";
+import { WeeklyStrip, weekToast } from "./EveryWeek";
+import { BackLink, goodsSaid, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
 import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
@@ -58,6 +78,12 @@ const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup
 
 const paymentCheck = (order: Order): CheckedPayment => ({ code: order.code, expectedRev: order.rev, expectedDue: dueOf(order) });
 
+/** A row of chips opens with the chosen one in sight: on a narrow phone it can stand past the edge. */
+const chosenInSight = (row: HTMLElement | null) => {
+  const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (row && on && on.offsetLeft + on.offsetWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+};
+
 export function MyOfferView({ offerId }: { offerId: string }) {
   useLang();
   const { page: response, setPage, trouble, error, loading, load } = useMerchant(`/my/offers/${offerId}`, () => getMyOffer(offerId));
@@ -77,6 +103,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     place: "", slot: "", find: "", byTime: true, limit: PAGE_SIZE,
   });
   const { tools, place, slot, find, byTime, limit } = view;
+  useAlike(find);
   // Derive the default from the first answer. A store needn't draw "all" before "unpicked".
   const filter = view.filter ?? (page?.offer.kind === "store" ? "unpicked" : "all");
   const change = (patch: Partial<OrderView>) => setView(was => ({ ...was, limit: PAGE_SIZE, ...patch }));
@@ -113,6 +140,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     const pick = new URLSearchParams(location.search).get("pick");
     return pick === null ? null : tidyOrderCode(pick);
   });
+  // 订单留言 (T144): opened from a notice that its buyer wrote (?order=<code>&talk=1)
+  const toTalk = useRef(new URLSearchParams(location.search).get("talk") === "1");
   /** one order alone (?order=<code>): the address keeps it, so the page is the same after a reload */
   const [alone] = useState(() => tidyOrderCode(new URLSearchParams(location.search).get("order") ?? "") || null);
   // 开团三步: just put up (the editor's ?new), it opens on sending it to the group chats
@@ -121,6 +150,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     // (the address loses it, so a reload doesn't open the sheet again; nor a problem's order, ?issue=, nor ?new)
     const asks = new URLSearchParams(location.search);
     if (asks.has("pick") || asks.has("issue") || asks.has("new")) replaceAddress(location.pathname);
+    if (asks.has("talk")) replaceAddress(`${location.pathname}?order=${asks.get("order") ?? ""}`);
   }, []);
   const [toast, setToast] = useState<string | null>(null);
   // 订单动态: the order whose timeline is open
@@ -154,6 +184,66 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const hereSeen = useRef<Map<string, number> | null>(null);
   const skew = useRef(0);
   const shown = useRef(false);
+  // 订单留言 (T144): read, and written, over the list
+  const talk = useShopTalk({
+    likely: !!page && Object.values(page.talks ?? {}).some((one) => one.fresh),
+    say: (text) => setToast(text),
+    onRead: (code, got) => {
+      const state = readThrough(got.notes);
+      if (state) setPage((was) => was && { ...was, talks: { ...was.talks, [code]: state } });
+    },
+  });
+  // 记一单 (T146): written into this list; what's said of it has a button of its own while it's shown
+  const [tell, setTell] = useState<{ text: string; act: { word: string; go: () => void } } | null>(null);
+  const write = useWrite({
+    shop: { slug: page?.shop.slug ?? "", name: page?.shop.name ?? "" },
+    offerId: page?.offer.id,
+    say: (text, act) => {
+      setToast(text);
+      setTell(text && act ? { text, act } : null);
+    },
+    onWrote: (orders) => {
+      // (nobody has just ordered: it doesn't ring)
+      for (const order of orders) known.current?.add(order.code);
+      notNews(orders);
+      void load();
+    },
+  });
+  // 单子图 (T149): an order as a picture, to send to whoever it's for; asked for by its address, right after it was written down
+  const [bill, setBill] = useState<{ part: typeof import("./BillSheet"); code: string } | null>(null);
+  const { get: getBill } = useSoon(() => import("./BillSheet"), false);
+  const openBill = (code: string) => getBill((part) => setBill({ part, code }), () => setToast(t("netDown")));
+  const toBill = useRef(new URLSearchParams(location.search).get("bill") === "1");
+  useEffect(() => {
+    const order = toBill.current ? page?.orders.find((one) => one.code === alone) : undefined;
+    if (!order) return;
+    toBill.current = false;
+    if (order.final !== null) openBill(order.code);
+  }, [page !== null]);
+  // 催付款 (T148)
+  const owed = useOwed({ likely: false, say: (text) => setToast(text) });
+  const costs = useCosts({
+    likely: tab === "goods" && !!page?.costs,
+    say: (text) => setToast(text),
+    onSaved: ({ goods }) => setPage((was) => was && { ...was, costs: Object.fromEntries(goods.flatMap((good) => (good.cost === null ? [] : [[good.id, good.cost]]))) }),
+  });
+  // 发朋友圈 (T181): this group buy's, or the shop's whose own goods these are
+  const moments = useMoments(
+    () => {
+      if (!page || !response || page.offer.kind === "store") return shopPost(page?.shop.slug ?? "");
+      const link = `${location.origin}${BASE}/t/${page.offer.id}`;
+      return buyPost(page, buyParts({ ...page, points: response.points }, link), link);
+    },
+    !!page && (sendOn || tools || page.orders.length === 0),
+    (text) => setToast(text),
+  );
+  const talkOn = (order: Order) => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: orderLabel(order), phone: order.phone.length > 4 ? order.phone : undefined, last: page?.talks?.[order.code]?.last ?? null });
+  useEffect(() => {
+    const order = toTalk.current ? page?.orders.find((one) => one.code === alone) : undefined;
+    if (!order) return;
+    toTalk.current = false;
+    talkOn(order);
+  }, [page, alone]);
   useSoundReady();
   useTitle(page ? `${page.offer.kind === "store" ? t("shopGoods") : page.offer.title} · ${t("myTitle")}` : t("myTitle"));
 
@@ -209,7 +299,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   useEffect(() => {
     if (!toast) return;
     // (the one that can be taken back stays a little longer)
-    const timer = setTimeout(() => setToast(null), undo === toast ? 5000 : 3500);
+    const timer = setTimeout(() => setToast(null), undo === toast || tell?.text === toast ? 6000 : 3500);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -387,6 +477,19 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     setOpening(false);
     return done;
   }
+  /** 每周都开 (T154): turned on, a week left out, or no more of them. */
+  async function everyWeek(weekly: Weekly | null) {
+    setBusy("offer");
+    try {
+      const got = await moveOffer(offerId, { do: "weekly", weekly });
+      skew.current = got.now - Date.now();
+      setPage(got);
+      setToast(weekToast(got, !!page?.offer.weekly));
+    } catch (e) {
+      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+    }
+    setBusy(null);
+  }
   /** 现在截单 (暂停接单): done at once, and the toast takes it back for five seconds (it tells no one: open again, it's as it was). */
   async function closeNow() {
     if (!(await turn("close"))) return;
@@ -407,7 +510,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const working = page.orders.length > 0 && tab === "orders";
   const showTools = !working || tools;
   const reviewing = handle && preview !== null;
-  const link = `${location.origin}${BASE}/t/${offer.id}`;
+  // (its own goods are on the shop's page, which is what it sends people, T143)
+  const front = `${BASE}${offer.kind === "store" ? `/s/${page.shop.slug}` : `/t/${offer.id}`}`;
+  const link = `${location.origin}${front}`;
   const standing = page.orders.filter((order) => order.status !== "cancelled");
   const count: Record<Filter, number> = {
     all: standing.length,
@@ -429,6 +534,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       key={order.code}
       detail={detail}
       whole={alone !== null}
+      headed={grouped && !detail}
       order={order}
       warning={conflicts.get(order.code)}
       place={placeName(order)}
@@ -439,9 +545,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       note={can(page.rights, "customers") ? (page.notes[phoneKey(order.phone)] ?? null) : null}
       issue={page.issues[order.code] ?? null}
       onIssue={cancel ? () => setAnswering(order.code) : undefined}
+      talk={page.talks?.[order.code] ?? null}
+      talkComing={talk.coming}
+      // (with no number nobody can open it to read a message, or to follow it: 记一单)
+      onTalk={handle && order.phone ? () => talkOn(order) : undefined}
       onSteps={() => setTimeline(order.code)}
+      onBill={() => openBill(order.code)}
       brought={brought.get(order.code) ?? 0}
-      notice={order.how === "delivery" && order.pickedAt !== null && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
+      notice={order.how === "delivery" && order.pickedAt !== null && order.track && order.phone ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       handle={handle && (detail || (!bulk && !reviewing))}
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
@@ -475,7 +586,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
   const query = find.normalize("NFKC").trim();
   const passes = (order: Order): boolean =>
-    (!query || (query.startsWith("#") ? query === `#${order.seq}` : query === String(order.seq) || orderFound(query, order))) &&
+    (!query || (query.startsWith("#") ? query === `#${order.seq}` : query === String(order.seq) || orderFound(query, order, plainOf))) &&
     (filter === "issue"
       ? page.issues[order.code]?.closed === false
       : filter === "cancelled"
@@ -531,9 +642,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   // their sheets count the orders still to hand over, not every one there has ever been
   const store = offer.kind === "store";
   const sheet = store && tab !== "orders" ? pendingOf(page) : page;
+  // 打印标签: a shop's own goods, the orders still to hand over
+  const unpicked = store ? pendingOf(page) : page;
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   // what an order's card opens: its weights, its tracking number, its timeline, the answer to its problem, cancelling it
+  const billed = bill && page.orders.find((order) => order.code === bill.code);
   const orderSheets = (
     <>
       {handle && weighingOrder && (
@@ -561,6 +675,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           }}
         />
       )}
+
+      {talk.sheet}
+
+      {bill && billed && <bill.part.ShopBill page={page} order={billed} place={placeName(billed)} onClose={() => setBill(null)} />}
 
       {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
 
@@ -683,6 +801,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         <div class="acts">
           {shared && <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />}
           {shared && <CopyButton text={chainOf(publicPage, link)} label={t(store ? "storeChain" : "chainButton")} icon={<IconChat />} />}
+          {shared && <MomentsButton busy={moments.coming} onClick={moments.show} />}
           {shared && (
             <button type="button" class="act" onClick={() => setPoster(true)}>
               <IconPoster />
@@ -691,9 +810,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {shared && <XhsButton onClick={() => setXhs(true)} />}
           {shared && (
-            <a class="act" href={`${BASE}/t/${offer.id}`}>
+            <a class="act" href={front}>
               <IconEye />
-              <span>{t(store ? "storeView" : "viewPublic")}</span>
+              <span>{t(store ? "shopViewPublic" : "viewPublic")}</span>
             </a>
           )}
           {goods && shared && !offer.arrived && !store && (
@@ -721,6 +840,20 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t("editAgain")}</span>
             </a>
           )}
+          {goods && !store && !offer.weekly && (state === "open" || state === "soon") && (
+            <button type="button" class="act" disabled={busy !== null} onClick={() => void everyWeek({ opens: null })}>
+              <IconWeekly />
+              <span>{t("weeklyTag")}</span>
+            </button>
+          )}
+          {/* (an example shop's is tried on 订单, whose list takes it) */}
+          {handle && state !== "draft" && !lookingAt() && (
+            <button type="button" class="act" aria-busy={write.coming ? "true" : undefined} onClick={write.open}>
+              <IconPlus />
+              <span>{t("writeGo")}</span>
+            </button>
+          )}
+          {handle && unpicked.summary.orders > 0 && <LabelsButton page={unpicked} tile />}
           {numbers && (
             <button type="button" class="act" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
               <IconDownload />
@@ -730,6 +863,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </div>
         </>}
       </section>
+
+      {!store && <WeeklyStrip page={{ ...page, now }} may={goods} full={showTools} busy={busy !== null} onSet={(weekly) => void everyWeek(weekly)} />}
 
       {showTools && <>
       {/* buyers were told the goods are in: what they read, a note for the group, a change of words, or taking it back */}
@@ -807,7 +942,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <input type="search" disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => change({ find: event.currentTarget.value })} />
             </label>
           )}
-          <div class="filters tabs" role="group" aria-label={t("tabOrders")}>
+          <div class="filters tabs" role="group" aria-label={t("tabOrders")} ref={chosenInSight}>
             {(["all", "new", "unpaid", "unpicked", "issue", "cancelled"] as const)
               .filter((one) => one === "all" || count[one] > 0 || filter === one)
               .map((one) => (
@@ -847,6 +982,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                       {t("reconTile")}
                     </a>
                   )}
+                  {count.unpaid > 1 && (
+                    <button type="button" class="link-btn" aria-busy={owed.coming ? "true" : undefined} onClick={() => owed.open(page.shop, [owesOf(page)])}>
+                      {t("wbAskShort")}
+                    </button>
+                  )}
                   <button type="button" class="link-btn" onClick={() => setChoosing(true)}>
                     {t("bulkStart")}
                   </button>
@@ -856,7 +996,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {summary.places.length > 1 && (
             <label class="field">
-              <span class="field-label">{t("placeLabel")}</span>
+              <span class="hidden-words">{t("placeLabel")}</span>
               <select name="place" disabled={busy === "bulk"} value={place} onChange={(event) => change({ place: event.currentTarget.value })}>
                 <option value="">{t("placeAll")}</option>
                 {summary.places.map((one) => (
@@ -869,7 +1009,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {(times.length > 1 || slot) && (
             <label class="field">
-              <span class="field-label">{t("ordersSlot")}</span>
+              <span class="hidden-words">{t("ordersSlot")}</span>
               <select name="slot" disabled={busy === "bulk"} value={slot} onChange={event => change({ slot: event.currentTarget.value })}>
                 <option value="">{t("ordersAnySlot")}</option>
                 {times.map(group => (
@@ -901,7 +1041,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <p class="hint center">{t("noneMatch")}</p>
           ) : (
             <>
-              <p class="hint order-range" role="status">{t("ordersShowing", { end: drawn, n: listed.length })}</p>
+              <p class={drawn < listed.length ? "hint order-range" : "hidden-words"} role="status">{t("ordersShowing", { end: drawn, n: listed.length })}</p>
               {Array.from({ length: Math.ceil(drawn / PAGE_SIZE) }, (_, part) => (
                 <ul class="orders" key={part}>
                   {ordered.slice(part * PAGE_SIZE, (part + 1) * PAGE_SIZE).map(order => {
@@ -910,7 +1050,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                     const key = slotKey(head.slot);
                     return [
                       <li key={key} id={key} class={`slot-head${head.slot && head.slot.end <= now ? " slot-head-past" : ""}`}>
-                        <h3>{head.slot && <IconClock size={16} />}{timeName(head.slot)}</h3>
+                        <h2>{head.slot && <IconClock size={16} />}{timeName(head.slot)}</h2>
                         <span class="home-count">{head.count}</span>
                       </li>,
                       cardOf(order),
@@ -1001,6 +1141,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <CopyButton text={goodsText(sheet)} label={t("copySheet")} />
           </section>
         ))}
+      {/* 赚了多少 (T151): a group buy is over, so it adds up; a shop's own goods do in 销售报表 */}
+      {tab === "goods" && page.costs && summary.orders > 0 && <EarnedCard earned={groupEarned(page.orders, page.costs)} coming={costs.coming} onFill={() => costs.show(offer.id)} />}
 
       {tab === "places" &&
         (sheet.summary.orders === 0 ? (
@@ -1043,6 +1185,13 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           <div class="stack">
             <GroupMessage text={chainOf(publicPage, link)} />
             <div class="acts">
+              <MomentsButton
+                busy={moments.coming}
+                onClick={() => {
+                  setSendOn(false);
+                  moments.show();
+                }}
+              />
               <button
                 type="button"
                 class="act"
@@ -1063,7 +1212,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           </div>
         </Sheet>
       )}
-      {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: offerParts(page, link) }} onClose={() => setXhs(false)} />}
+      {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: buyParts(page, link) }} onClose={() => setXhs(false)} />}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
       {reviewing && (
         <div class="dock bulk-dock">
@@ -1109,6 +1258,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
         </div>
       )}
+      {write.sheet}
+      {moments.sheet}
+      {owed.sheet}
+      {costs.sheet}
       {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {numbers && elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>
@@ -1117,8 +1270,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
       <Toast
         text={toast}
-        action={see && see.text === toast ? t("dingSee") : goods && undo !== null && undo === toast ? t("undoButton") : undefined}
+        action={tell && tell.text === toast ? tell.act.word : see && see.text === toast ? t("dingSee") : goods && undo !== null && undo === toast ? t("undoButton") : undefined}
         onAction={() => {
+          if (tell && tell.text === toast) return tell.act.go();
           if (goods && undo !== null && undo === toast) {
             setToast(null);
             setUndo(null);
@@ -1145,6 +1299,52 @@ const LOOK_MS = 30_000;
 const BULK_LIMIT = 200; // BULK_MAX in the Worker
 
 const orderLabel = (order: Order): string => order.name || `#${order.seq}`;
+/** Whose it is as it's handed over: who it's for, and who gives it, where it's a gift (送礼物, T158). */
+const handLabel = (order: Order): string => (order.to?.name ? `${order.to.name} · ${t("giftBy", { name: order.name })}` : order.name);
+
+/** 一起点 (T169): several people filled it: what goes in whose bag. */
+function BagsNote({ order }: { order: Order }) {
+  const bags = bagsOf(order);
+  if (bags.length < 2) return null;
+  return (
+    <div class="gift-order bags-order">
+      <IconPeople size={18} />
+      <div class="fact">
+        <strong>{t("pyOrder", { n: bags.length })}</strong>
+        {bags.map(({ name, lines }, n) => (
+          <span key={n}>{t("pyHad", { name: name || t("pyNth", { n: n + 1 }), goods: goodsSaid(lines) })}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 送礼物 (T158): it's for somebody else: who, how to reach them, the card to write, what they asked for; and no price in it. */
+function GiftNote({ to }: { to: PresentTo }) {
+  return (
+    <div class="gift-order">
+      <IconPresent size={18} />
+      <div class="fact">
+        <strong>{to.name ? t("giftFor", { name: to.name }) : t("giftHid")}</strong>
+        {to.phone && (
+          <a class="link-btn" href={phoneLink(to.phone)} aria-label={t("giftCall", { phone: phoneText(to.phone) })}>
+            {phoneText(to.phone)}
+          </a>
+        )}
+        {to.words && <Lines text={t("giftCard", { words: to.words })} />}
+        {to.note && <Lines text={t("orderNote", { note: to.note })} />}
+        <span class="hint">{t("giftNoPrice")}</span>
+      </div>
+    </div>
+  );
+}
+
+/** 催付款: its list, as the text for its group is written from (a shop's own goods are sold for ever: only who's still to pay). */
+const owesOf = ({ offer, orders, talks }: Pick<MyOfferPage, "offer" | "orders" | "talks">): OwedList => ({
+  id: offer.id, title: offer.kind === "store" ? "" : offer.title, quiet: offer.roster !== "names", whole: offer.kind !== "store",
+  orders: orders.filter((order) => order.status !== "cancelled" && (order.paidAt !== null || dueOf(order) > 0)).sort((a, b) => a.seq - b.seq)
+    .map((order) => ({ n: order.seq, name: order.name, tail: tailOf(order.phone), due: dueOf(order), weigh: order.final === null, paid: order.paidAt !== null, claimed: order.final !== null && !!talks?.[order.code]?.saidPaid, lines: order.lines })),
+});
 
 function GroupMessage({ text }: { text: string }) {
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -1207,6 +1407,8 @@ const compactMoney = (amount: number) => money(amount).replace(/\.00$/, "");
 const handAction = (order: Order, post: boolean) => t(post ? "markSent" : order.how === "delivery" ? "markDelivered" : "handOver");
 const handStatus = (order: Order, post: boolean) => t(post ? "statSent" : order.how === "delivery" ? "statDelivered" : "statPicked");
 
+/** As many of a name as are offered to choose from. */
+const NAMED_MOST = 8;
 function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPicked, onWeigh, onClose }: {
   page: MyOfferPage;
   first: string;
@@ -1223,6 +1425,7 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
   const [choice, setChoice] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  useAlike(typed);
   const search = (value: string) => {
     setTyped(value);
     setChoice(null);
@@ -1230,14 +1433,17 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
   };
   const code = tidyOrderCode(typed);
   const digits = typed.replace(/[\s-]/g, "");
+  // (by name too, for whoever may see them: one the shop wrote down itself, 记一单, may have no number)
+  const names = page.orders.some(order => order.name);
+  const named = names && (/\p{Script=Han}/u.test(typed) || /\p{L}{2}/u.test(typed)) ? page.orders.filter(order => order.status !== "cancelled" && [order.name, order.to?.name ?? ""].some(name => plainOf(name).includes(plainOf(typed.trim())))) : [];
   const found = ORDER_RE.test(code) && page.orders.some(order => order.code === code)
     ? page.orders.filter(order => order.code === code)
     : /^\d{4,}$/.test(digits)
-      ? page.orders.filter(order => order.status !== "cancelled" && order.phone.endsWith(digits))
-      : null;
+      ? page.orders.filter(order => order.status !== "cancelled" && [order.phone, order.to?.phone].some(phone => phone?.endsWith(digits)))
+      : named.length ? named.slice(0, NAMED_MOST) : null;
   const order = found?.length === 1 ? found[0] : found?.find(one => one.code === choice);
   useSeenHere(order);
-  const identity = (one: Order) => t("pickIdentity", { n: one.seq, place: placeName(one), tail: one.phone.slice(-4) });
+  const identity = (one: Order) => [`#${one.seq}`, placeName(one), (named.length || !one.phone || one.to) && handLabel(one), one.phone && t("pickTail", { tail: one.phone.slice(-4) })].filter(Boolean).join(" · ");
   const post = !!order && wayOf(page, order.how, order.ruleId) === "post";
   return (
     <Sheet title={t("pickTitle")} onClose={onClose} footer={order && (
@@ -1268,13 +1474,13 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
       </div>
     )}>
       <label class="field">
-        {!order && <span class="field-label">{t("pickLabel")}</span>}
-        <input ref={input} type="text" name="pick" aria-label={t("pickLabel")} maxLength={12} autocomplete="off" autocapitalize="characters" value={typed} onInput={event => search(event.currentTarget.value)} />
+        {!order && <span class="field-label">{t(names ? "pickLabelName" : "pickLabel")}</span>}
+        <input ref={input} type="text" name="pick" aria-label={t(names ? "pickLabelName" : "pickLabel")} maxLength={12} autocomplete="off" autocapitalize="characters" value={typed} onInput={event => search(event.currentTarget.value)} />
         {!order && <span class="hint">{t("pickHint")}</span>}
       </label>
       {found && !order && (found.length ? (
         <>
-          <p>{t("choosePickup")}</p>
+          <p>{t(named.length ? "chooseNamed" : "choosePickup")}</p>
           {found.map(one => (
             <button type="button" key={one.code} class="btn btn-quiet" onClick={() => setChoice(one.code)}>
               {identity(one)} · {one.code} · {money(dueOf(one))}
@@ -1331,36 +1537,19 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
 // (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
 const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), Date.now());
 
-/**
- * A picture of the group buy to send on (src/client/ui/poster.ts, fetched when first asked for):
- * the first four goods that can still be had, and a code that opens the link. In WeChat it's saved
- * or sent by pressing and holding it; elsewhere also by a button.
- */
-function offerParts(page: MyOfferPage, link: string): PosterParts {
-  const now = Date.now();
-  const open = page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
-  return {
-    shop: posterHeading(page.shop.name, now),
-    title: page.offer.title,
-    // (定时开团: while it's still to open, the poster says when that is)
-    closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
-    items: open.map((item) => posterItem(fullName(item), item, now)),
-    more: (n) => t("posterMore", { n }),
-    link,
-    scan: t("posterScan"),
-    brand: t("posterBrand"),
-  };
-}
+/** A picture of the group buy to send on, or of any one of its goods: what can still be had. */
+const onHand = (page: MyOfferPage) => page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least).map((item) => ({ ...item, left: true }));
+const buyParts = (page: MyOfferPage, link: string): FlyerParts =>
+  buyFlyer({ ...page, goods: onHand(page), orders: page.offer.roster === "off" ? 0 : page.orders.filter((order) => order.status !== "cancelled").length, link, from: "poster" });
 
 function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string; onClose: () => void }) {
   return (
     <PosterView
       name={page.offer.title}
+      color={page.shop.look.color}
       onClose={onClose}
-      draw={async () => {
-        const { drawPoster } = await import("./poster");
-        return drawPoster(offerParts(page, link));
-      }}
+      goods={posterGoods(onHand(page), page, page.offer.closesAt, page.offer.id)}
+      draw={() => flyerOf(buyParts(page, link))}
     />
   );
 }
@@ -1370,6 +1559,26 @@ window.addEventListener("storage", (event) => {
   if (event.key === "changle.session" || event.key === null) clearPacking();
   if (event.key === "tuan.myshop" && event.newValue) clearPacking(event.newValue);
 });
+
+/** 打印标签 (T142): a label for each bag, of one place or (`place` left out) of them all; the sheet is a script of its own. */
+function LabelsButton({ page, place, tile = false }: { page: MyOfferPage; place?: PlaceTotal; tile?: boolean }) {
+  const [part, setPart] = useState<typeof import("./LabelSheet") | null>(null);
+  const [lost, setLost] = useState(false);
+  const { coming, get } = useSoon(() => import("./LabelSheet"), !tile);
+  return (
+    <>
+      <button type="button" class={tile ? "act" : "btn btn-quiet btn-sm"} aria-busy={coming} onClick={() => {
+        setLost(false);
+        get(setPart, () => setLost(true));
+      }}>
+        <IconPrint size={tile ? 24 : 18} />
+        <span>{t("labelsButton")}</span>
+      </button>
+      {lost && <p class="problem" role="alert">{t("netDown")}</p>}
+      {part && onBody(<part.LabelSheet page={page} place={place} onClose={() => setPart(null)} />)}
+    </>
+  );
+}
 
 const stopKey = (place: PlaceTotal) => place.how + ":" + place.id;
 
@@ -1432,7 +1641,10 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
           </li>
         ))}
       </ul>
-      <CopyButton key={stopKey(place)} text={placeText(page, place)} label={t("copySheet")} />
+      <div class="row">
+        <CopyButton key={stopKey(place)} text={placeText(page, place)} label={t("copySheet")} />
+        <LabelsButton page={page} place={place} />
+      </div>
       <ol class="who">
         {orders.map(order => (
           <li key={order.code} data-packed={done(order) || undefined}>
@@ -1449,10 +1661,12 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
               </button>
             </div>
             <div class="who-what">
-              <strong>{order.name} <span class="hint">{orderPhone(order, true)}</span></strong>
+              <strong>{handLabel(order)} <span class="hint">{orderPhone({ ...order, ...comesFor(order) }, true)}</span></strong>
               {order.lines.map(line => <span key={line.itemId}>{line.name} ×{amountOf(line.unit, line.qty)}</span>)}
               {order.how === "delivery" && order.address && <span class="hint">{order.address}</span>}
               {order.note && <span>{t("orderNote", { note: order.note })}</span>}
+              {order.to?.note && <span>{t("orderNote", { note: order.to.note })}</span>}
+              {order.to && <span>{[order.to.words && t("giftCard", { words: order.to.words }), t("giftNoPrice")].filter(Boolean).join(" · ")}</span>}
               {!done(order) && packed.ticks[order.code] != null && <strong role="status">{t("packCheck")}</strong>}
             </div>
           </li>
@@ -1493,6 +1707,7 @@ function changedLine(row: AmountChange): string {
 function OrderCard({
   detail,
   whole,
+  headed,
   order,
   warning,
   place,
@@ -1504,7 +1719,11 @@ function OrderCard({
   note,
   issue,
   onIssue,
+  talk,
+  talkComing,
+  onTalk,
   onSteps,
+  onBill,
   pick,
   notice,
   handle,
@@ -1523,6 +1742,8 @@ function OrderCard({
   detail: boolean;
   /** on a page of its own: everything it can do is out */
   whole: boolean;
+  /** in the list by time: its time stands over it already */
+  headed: boolean;
   order: BookedOrder;
   warning?: string;
   place: string;
@@ -1541,8 +1762,13 @@ function OrderCard({
   issue: Issue | null;
   /** 订单有问题: only with the right to cancel and refund. */
   onIssue?: () => void;
+  /** 订单留言 (T144): where the writing on it stands, or null for none; its sheet, for whoever works the orders, and whether that's on its way */
+  talk: TalkState | null;
+  talkComing: boolean;
+  onTalk?: () => void;
   /** 订单动态: opening its timeline */
   onSteps: () => void;
+  onBill: () => void;
   /** 订单批量操作: picked or not, while picking; null when not */
   pick: { locked: boolean; on: boolean; set: (on: boolean) => void } | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
@@ -1563,9 +1789,19 @@ function OrderCard({
   now: number;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // in the list it's brief (T137), as a card of 订单 is: who, what, where, what it comes to and what's next; 更多 has the rest
+  const listed = !detail && !whole;
+  const brief = listed && !expanded;
   const slot = slotOf(order);
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
+  const amount = compactMoney(dueOf(order));
+  const Where = detail ? "h3" : "h2";
+  const wait = t(post ? "sendFirst" : order.how === "delivery" ? "deliverFirst" : "handFirst");
+  // 我付好了 (T150): they say so, and it isn't marked; when that's the last they wrote, it's looked for, not read
+  const claims = !gone && order.paidAt === null && !!talk?.saidPaid;
+  const onlyPaid = !gone && !!talk?.last && !talk.last.byShop && talk.last.ready === "paid";
+  const unread = !!talk?.fresh && !(onlyPaid && order.paidAt !== null);
   return (
     <li id={detail ? undefined : `order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}${here ? " order-waiting" : ""}`} data-came={came && order.status === "new" ? "" : undefined}>
       <div class={pick ? "order-head order-head-pick" : "order-head"}>
@@ -1580,7 +1816,7 @@ function OrderCard({
         {!whole && <span class="order-n">{!order.name && "#"}{order.seq}</span>}
         <div class="order-who">
           {/* (on its own page, its name is the page's) */}
-          {!whole && <strong>{order.name || `···· ${order.phone.slice(-4)}`}</strong>}
+          {!whole && (order.name || order.phone) && <strong>{order.name || `···· ${order.phone.slice(-4)}`}</strong>}
           {here && (
             <span class="order-here">
               <span class="here-dot" aria-hidden="true" />
@@ -1604,16 +1840,48 @@ function OrderCard({
             {order.code} · {whenText(order.createdAt)}
           </span>
         </div>
-        <span class={`chip${gone ? " chip-bad" : order.status === "confirmed" ? " chip-good" : " chip-new"}`}>{t(gone ? "statusCancelled" : order.status === "confirmed" ? "doneConfirm" : "statFresh")}</span>
+        <div class="order-state">
+          {listed && (
+            <strong class="order-due">
+              {order.final === null && "≈ "}
+              {money(dueOf(order))}
+            </strong>
+          )}
+          <span class={`chip${gone ? " chip-bad" : order.status === "confirmed" ? " chip-good" : " chip-new"}`}>{t(gone ? "statusCancelled" : order.status === "confirmed" ? "doneConfirm" : "statFresh")}</span>
+        </div>
       </div>
       {/* 我到了: how its buyer said to find them */}
       {here?.note && <p class="order-here-note">{here.note}</p>}
 
-      {order.phone.length > 4 && <div class="row">
-        <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
-          <IconPhone />
-          {phoneText(order.phone)}
-        </a>
+      {/* 我付好了 (T150): what they say, till the shop has marked it */}
+      {claims && (
+        <p class="wb-claimed">
+          <span>{t("wbClaimed", { when: saidAt(talk!.saidPaid!) })}</span>
+          {onTalk && (
+            <button type="button" class="link-btn" aria-busy={talkComing ? "true" : undefined} onClick={onTalk}>
+              {t("wbNotSeen")}
+            </button>
+          )}
+        </p>
+      )}
+      {/* 订单留言: the last of it; in the list, only what nobody here has read */}
+      {onTalk && talk?.last && (unread || !brief) && !(claims && onlyPaid) && (
+        <TalkStrip who={unread ? t("saidPart") : talk.last.byShop ? t("saidYou") : orderLabel(order)} last={talk.last} fresh={unread} busy={talkComing} none={t("saidHid")} onOpen={onTalk} />
+      )}
+
+      {!brief && (order.phone.length > 4 || order.wechat || (onTalk && !talk?.last)) && <div class="row">
+        {order.phone.length > 4 && (
+          <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
+            <IconPhone />
+            {phoneText(order.phone)}
+          </a>
+        )}
+        {onTalk && !talk?.last && (
+          <button type="button" class="btn btn-quiet btn-sm" aria-busy={talkComing ? "true" : undefined} aria-label={t("saidOpen", { name: orderLabel(order) })} onClick={onTalk}>
+            <IconTalk />
+            {t("saidWrite")}
+          </button>
+        )}
         {order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} />}
       </div>}
 
@@ -1633,23 +1901,54 @@ function OrderCard({
         </div>
       )}
 
+      <div class={brief ? "order-facts" : undefined}>
       <div class="fact">
-        <h3>
+        <Where>
           {t(post ? "post" : order.how)} · {place}
-        </h3>
+        </Where>
         {/* 预约时间: the time the buyer booked */}
-        {order.point?.address && <Lines text={order.point.address} />}
+        {!brief && order.point?.address && <Lines text={order.point.address} />}
         {exact && !gone && order.pickedAt === null && (order.status === "new" || detail || whole) && <p class="hint">{t(order.status === "new" ? "doorNotYet" : "doorTold")}</p>}
         {!slot && (order.point?.hours || order.rule?.hours) && <p class="hint">{order.point?.hours || order.rule?.hours}</p>}
-        {slot && (
+        {slot && !(brief && headed) && (
           <p class="order-slot">
             <IconClock size={14} />
             {slotWords(slot)}
           </p>
         )}
-        {order.address && <Copyable text={order.address} label={t("copyAddress")} />}
+        {order.address &&
+          (brief ? (
+            <CopyButton
+              text={order.address}
+              label={`${t("copyAddress")} ${order.address}`}
+              class="order-address"
+              body={(done) => (
+                <>
+                  <span class="lines">{order.address}</span>
+                  {done ? <IconCheck size={18} /> : <IconCopy />}
+                </>
+              )}
+            />
+          ) : (
+            <Copyable text={order.address} label={t("copyAddress")} />
+          ))}
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
+        {order.to && <GiftNote to={order.to} />}
+        {order.party && <BagsNote order={order} />}
+      </div>
+      {/* (订单留言, T144: two ways to reach them at the most; one who left their WeChat has the message under 更多) */}
+      {brief && onTalk && !unread && !order.wechat && (
+        <button type="button" class="icon-btn" aria-label={t("saidOpen", { name: orderLabel(order) })} aria-busy={talkComing ? "true" : undefined} onClick={onTalk}>
+          <IconTalk />
+        </button>
+      )}
+      {brief && order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} class="icon-btn" body={(done) => (done ? <IconCheck size={20} /> : <IconChat />)} />}
+      {brief && order.phone.length > 4 && (
+        <a class="icon-btn" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
+          <IconPhone size={20} />
+        </a>
+      )}
       </div>
 
       <ul class="sum-lines">
@@ -1662,11 +1961,11 @@ function OrderCard({
                 {line.actual !== null && ` · ${t("weighed", { w: amountOf(line.unit, line.actual) })}`}
               </span>
             </span>
-            <span>{money(lineAmount(line.price, line.actual ?? line.qty))}</span>
+            {!brief && <span>{money(lineAmount(line.price, line.actual ?? line.qty))}</span>}
           </li>
         ))}
       </ul>
-      <dl class="sums">
+      {!brief && <dl class="sums">
         {order.fee > 0 && (
           <div>
             <dt>{t(post ? "postFee" : "fee")}</dt>
@@ -1687,64 +1986,72 @@ function OrderCard({
           <dt>{t(order.final === null ? "dueEstimate" : "due")}</dt>
           <dd>{money(dueOf(order))}</dd>
         </div>
-      </dl>
+      </dl>}
 
       {!detail && warning && <p role="alert" class="problem">{warning}</p>}
       {!gone && amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
-      {!gone && (
-        <div class="row">
-          {handle ? (
-            <>
-              {order.status === "new" && (
-                <button type="button" class="btn btn-primary btn-sm" disabled={busy} onClick={onConfirm}>
-                  {t("confirm")}
-                </button>
-              )}
-              {!detail && (order.paidAt !== null ? (
-                <span class="pick-paid"><IconCheck size={18} />{t("paidAmount", { amount: compactMoney(dueOf(order)) })}</span>
-              ) : order.final !== null && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>
-                  {t("markPaid", { amount: compactMoney(dueOf(order)) })}
-                </button>
-              ))}
-              {!detail && (order.pickedAt !== null ? (
-                <span class="chip chip-good">{handStatus(order, post)}</span>
-              ) : order.final !== null && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPicked}>
-                  {order.paidAt ? handAction(order, post) : t(post ? "sendFirst" : order.how === "delivery" ? "deliverFirst" : "handFirst")}
-                </button>
-              ))}
-              {post && order.pickedAt !== null && (
-                <button type="button" class="btn btn-quiet btn-sm" aria-pressed={!!order.receivedAt} disabled={busy || !!order.receivedAt} onClick={onReceived}>
-                  {order.receivedAt && <IconCheck size={18} />}
-                  {t("statReceived")}
-                </button>
-              )}
-              {order.how === "delivery" && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
-                  {t(order.track ? "trackButton" : "trackAdd")}
-                </button>
-              )}
-              {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
-              {byWeight && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
-                  {t(order.final === null ? "weighFirst" : "weigh")}
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              {order.paidAt !== null && <span class="chip chip-good">{t("statPaid")}</span>}
-              {order.pickedAt !== null && <span class="chip chip-good">{handStatus(order, post)}</span>}
-            </>
+      {(!gone || listed) && (
+        <div class="order-acts">
+          <div class="row">
+            {gone ? null : handle ? (
+              <>
+                {order.status === "new" && (
+                  <button type="button" class="btn btn-primary btn-sm" disabled={busy} onClick={onConfirm}>
+                    {t("confirm")}
+                  </button>
+                )}
+                {!detail && (order.paidAt !== null ? (
+                  <span class="pick-paid"><IconCheck size={18} />{brief ? t("statPaid") : t("paidAmount", { amount })}</span>
+                ) : order.final !== null && (
+                  <button type="button" class={claims && order.status !== "new" ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} disabled={busy} aria-label={brief ? `${t("markPaidNow")} ${amount}` : undefined} onClick={onPaid}>
+                    {brief ? t("markPaidNow") : t("markPaid", { amount })}
+                  </button>
+                ))}
+                {!detail && (order.pickedAt !== null ? (
+                  <span class="chip chip-good">{handStatus(order, post)}</span>
+                ) : order.final !== null && (
+                  <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={brief && !order.paidAt ? wait : undefined} onClick={onPicked}>
+                    {order.paidAt ? handAction(order, post) : brief ? t(post ? "sendNow" : order.how === "delivery" ? "deliverNow" : "handNow") : wait}
+                  </button>
+                ))}
+                {post && order.pickedAt !== null && (
+                  <button type="button" class="btn btn-quiet btn-sm" aria-pressed={!!order.receivedAt} disabled={busy || !!order.receivedAt} onClick={onReceived}>
+                    {order.receivedAt && <IconCheck size={18} />}
+                    {t("statReceived")}
+                  </button>
+                )}
+                {/* (a round the shop drives itself has a number only now and then: under 更多) */}
+                {order.how === "delivery" && (post || !brief) && (
+                  <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
+                    {t(order.track ? "trackButton" : "trackAdd")}
+                  </button>
+                )}
+                {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
+                {byWeight && (
+                  <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
+                    {t(order.final === null ? "weighFirst" : "weigh")}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {order.paidAt !== null && <span class="chip chip-good">{t("statPaid")}</span>}
+                {order.pickedAt !== null && <span class="chip chip-good">{handStatus(order, post)}</span>}
+              </>
+            )}
+          </div>
+          {listed && (
+            <button type="button" class="icon-btn" aria-label={t("orderMore")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              <IconDots />
+            </button>
           )}
         </div>
       )}
-      {!detail && !whole && (
-        <button type="button" class="link-btn order-steps" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t("orderMore")}</button>
-      )}
       {(detail || whole || expanded) && (
         <div class="row">
+          {!gone && order.final !== null && (
+            <button type="button" class="btn btn-quiet btn-sm" onClick={onBill}>{t(order.paidAt === null ? "orderBill" : "orderReceiptMake")}</button>
+          )}
           {!gone && handle && order.paidAt !== null && (
             <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>{t("undoPaid")}</button>
           )}
@@ -1771,7 +2078,7 @@ function stepWords(step: Step, post: boolean): string {
   const name = step.name || t("stepSomeone");
   switch (step.kind) {
     case "placed":
-      return t("stepPlaced");
+      return step.who === "shop" ? t("stepWritten", { name }) : t("stepPlaced");
     case "changed":
       return t("stepChanged");
     case "confirmed":
@@ -1782,6 +2089,8 @@ function stepWords(step: Step, post: boolean): string {
       return t("stepUnpaid", { name });
     case "picked":
       return t(post ? "stepSent" : "stepPicked", { name });
+    case "out":
+      return t("stepOut", { name });
     case "unpicked":
       return t(post ? "stepUnsent" : "stepUnpicked", { name });
     case "track":
@@ -1827,7 +2136,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
         <Skeleton />
       ) : (
         <>
-          <ol class="timeline">
+          <ol class="timeline-steps">
             {steps.map((step, at) => (
               <li key={`${step.at}:${at}`} class="timeline-step" data-who={step.who}>
                 <span class="timeline-dot" aria-hidden="true" />

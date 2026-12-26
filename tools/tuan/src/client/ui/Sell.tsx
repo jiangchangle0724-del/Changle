@@ -24,7 +24,9 @@ import openEn from "../media/open-en.mp4";
 import openEnStill from "../media/open-en.jpg";
 import openZh from "../media/open-zh.mp4";
 import openZhStill from "../media/open-zh.jpg";
-import { brandStyle, IconCalendar, IconCheck, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
+import { keepList } from "../list";
+import { brandStyle, IconCalendar, IconCheck, IconCopy, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
+import { SellFriend, SellShare } from "./SellShare";
 
 /** The three films, in the order the work goes: each in Chinese and English, its first picture shown until it plays. */
 const FILMS: { name: Key; line: Key; zh: Film; en: Film }[] = [
@@ -51,6 +53,7 @@ const IconCoupon = () => svg(22, <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 
 const IconPhone = () => svg(22, <path d="M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.5 17.5h3" />, 2);
 const IconRing = () => svg(22, <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0M3.5 9a8.5 8.5 0 0 1 2.5-4.5M20.5 9A8.5 8.5 0 0 0 18 4.5" />, 2);
 const IconBars = () => svg(22, <path d="M4 20h16M7 16.5V12M12 16.5V7M17 16.5V10" />, 2);
+const IconUp = () => svg(22, <path d="M9 20V10.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V20M9 20H5a1 1 0 0 1-1-1v-3.5a1 1 0 0 1 1-1h4M15 20h4a1 1 0 0 0 1-1v-1.5a1 1 0 0 0-1-1h-4M9 20h6M12 5v0" />, 2);
 const IconVan = () => svg(22, <path d="M3 7h11v9.5H3zM14 10.5h3.5l3.5 3.5v2.5h-7M7 19a1.75 1.75 0 1 0 0-3.5A1.75 1.75 0 0 0 7 19zM17 19a1.75 1.75 0 1 0 0-3.5A1.75 1.75 0 0 0 17 19z" />, 2);
 const IconWorld = () => svg(22, <path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3.5 12h17M12 3.2c2.4 2.6 3.6 5.5 3.6 8.8s-1.2 6.2-3.6 8.8c-2.4-2.6-3.6-5.5-3.6-8.8s1.2-6.2 3.6-8.8z" />, 2);
 const IconPlay = () => svg(30, <path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor" />, 2);
@@ -64,6 +67,7 @@ const GETS: [Key, () => VNode][] = [
   ["sellGetRing", IconRing],
   ["sellGetNumbers", IconBars],
   ["sellGetBack", IconCoupon],
+  ["sellGetAds", IconUp],
   ["sellGetMore", IconVan],
   ["sellGetLangs", IconWorld],
 ];
@@ -86,6 +90,9 @@ export function Sell() {
   const first = useRef<HTMLAnchorElement>(null);
   const last = useRef<HTMLElement>(null);
   const [dock, setDock] = useState(false);
+  /** a list tried here (Try, below): the way in goes on with it */
+  const [list, setList] = useState<{ text: string; n: number } | null>(null);
+  const [near, setNear] = useState(false);
   useEffect(() => {
     if (typeof IntersectionObserver !== "function" || !first.current || !last.current) return;
     const seen = new Map<Element, IntersectionObserverEntry>();
@@ -105,7 +112,9 @@ export function Sell() {
       if (event.target instanceof Element && event.target.closest("a")?.getAttribute("href") === APPLY)
         track({ kind: "sell", page: "sell", what: "open" });
     }}>
-      <TopBar />
+      <TopBar>
+        <SellShare of="sell" />
+      </TopBar>
       <section class="sell-hero">
         <h1 class="sell-h1">
           {t("sellHead1")}
@@ -129,6 +138,7 @@ export function Sell() {
         </ul>
       </section>
 
+      <Try onList={setList} onNear={setNear} />
       <Stage />
       <Demos />
 
@@ -197,6 +207,8 @@ export function Sell() {
         </div>
       </section>
 
+      <SellFriend of="sell" />
+
       <section ref={last} class="sell-end" aria-labelledby="sell-end">
         <h2 class="sell-h2" id="sell-end">
           {t("sellEndTitle")}
@@ -211,15 +223,92 @@ export function Sell() {
         </a>
       </section>
 
-      {dock && (
+      {dock && !near && (
         <div class="dock sell-dock">
-          <a class="btn btn-primary btn-block" href={APPLY}>
-            {t("sellApply")}
+          <a class="btn btn-primary btn-block" href={APPLY} onClick={() => list && keepList(list.text)}>
+            {list ? t("sellTryOpen", { n: list.n }) : t("sellApply")}
             <IconNext />
           </a>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * 先试试 (T121): the list a merchant has in a group chat, pasted here, is their shop at once, before any sign-up. What
+ * reads it and draws it comes when the box is first touched (TryList.tsx). Going on to open one keeps the list on this
+ * phone (saying.ts), for the shop's own editor to put in once it's open.
+ */
+function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | null) => void; onNear: (near: boolean) => void }) {
+  useLang();
+  const [text, setText] = useState("");
+  const [mod, setMod] = useState<typeof import("./TryList") | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const shown = useRef<HTMLDivElement>(null);
+  const load = () => void import("./TryList").then(setMod, () => undefined);
+  const n = mod && text.trim() ? mod.tried(text) : 0;
+  const write = (next: string) => {
+    load();
+    setText(next);
+  };
+  // (what it makes comes into view, where it's below the screen)
+  const seen = n > 0;
+  const open = useRef<HTMLAnchorElement>(null);
+  useEffect(() => onList(n ? { text, n } : null), [n, text]);
+  // (its own button on the screen: the one at the foot of the page waits)
+  useEffect(() => {
+    if (!open.current || typeof IntersectionObserver !== "function") return onNear(false);
+    const watch = new IntersectionObserver(([entry]) => onNear(entry.isIntersecting));
+    watch.observe(open.current);
+    return () => watch.disconnect();
+  }, [seen]);
+  useEffect(() => {
+    if (!seen) return;
+    track({ kind: "sell", page: "sell", what: "try" });
+    shown.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [seen]);
+  async function paste() {
+    load();
+    try {
+      write(await navigator.clipboard.readText());
+    } catch {
+      field.current?.focus();
+    }
+  }
+  return (
+    <section class="sell-block sell-try" aria-labelledby="sell-try">
+      <h2 class="sell-h2" id="sell-try">
+        {t("sellTry")}
+      </h2>
+      <p class="sell-try-line">{t("sellTryLine")}</p>
+      <div class="field">
+        <textarea ref={field} name="try" class="try-text" rows={4} aria-label={t("sellTryBox")} placeholder={t("sellTryHint")} spellcheck={false} value={text} onFocus={load} onInput={(event) => write(event.currentTarget.value)} />
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-quiet btn-sm" onClick={() => void paste()}>
+          <IconCopy size={16} />
+          {t("sellTryPaste")}
+        </button>
+        {!text.trim() && (
+          <button type="button" class="btn btn-quiet btn-sm" onClick={() => write(t("sellTryExample"))}>
+            {t("sellTryShow")}
+          </button>
+        )}
+        {text.trim() && mod && !n ? <span class="hint" role="status">{t("sellTryNone")}</span> : null}
+      </div>
+      {!text.trim() && <p class="hint">{t("sellTryPicture")}</p>}
+      {seen && mod && (
+        <div ref={shown} class="try-made">
+          <mod.TryList text={text} />
+          <a ref={open} class="btn btn-primary btn-lg btn-block" href={APPLY} onClick={() => keepList(text)}>
+            {t("sellTryOpen", { n })}
+            <IconNext />
+          </a>
+          <p class="hint">{t("sellTryKept")}</p>
+        </div>
+      )}
+    </section>
   );
 }
 

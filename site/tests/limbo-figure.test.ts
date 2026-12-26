@@ -6,6 +6,7 @@
  *  1. The bar's heights: over the head standing straight, knee-high flat out, lower every degree.
  *  2. Leaning at any bar's angle, the top of the body is a finger under that bar: never over its
  *     underside, never far below it (the figure is the gauge: at the bar's angle it just fits).
+ *     (Every bar there is: the two shallower ones of whoever has theirs two notches higher as well.)
  *  3. Going under, frame by frame as the stage plays it (the pose eased in from wherever the lean
  *     was, at 60 and at 30 frames a second, anywhere along the bar, front row and back): no point of
  *     the body is ever inside the bar, at every bar of the ladder; nor under a slanted bar (歪着过),
@@ -25,16 +26,19 @@
  *     frame by frame no corner of one is in the bar, and they stand up again after.
  * 10. Waving in the group photo (one row of two, three or four): from the hand going up to it being
  *     down again, it touches nobody else's head, hair or hat.
+ * 11. Walking under (走过去): a stretch of the way with every step, however quick or slow the steps come and
+ *     however far back they really are; out on the other side after the last one; and down on their back
+ *     where they are when they come up half way. Never through the bar or a stand, nor through the floor.
  *  As CI runs it (half a minute or so) it goes through the ends of the rows and a spread of the rest;
  *  `FULL=1 npx tsx tests/limbo-figure.test.ts` goes through every place and every way under (ten minutes).
  */
 import * as THREE from "three";
-import { ARM_CLEAR, BAR_R, FACE, FWD, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, fallTurn, jogging, leaning, makeParts, onBack, placesFor, planPass, roundTheStand, slantFor, standAt, standing, targetFor, tuckFor, type ArmRoom, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
-import { FALL_DEG, fallLine } from "../src/party/limbo/measure";
+import { ARM_CLEAR, BAR_R, FACE, FWD, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, fallTurn, jogging, leaning, makeParts, onBack, placesFor, planPass, roundTheStand, slantFor, standAt, standing, targetFor, tuckFor, walkedOut, wayAt, type ArmRoom, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
+import { FALL_DEG, WALK_GIVE, fallLine } from "../src/party/limbo/measure";
 import { DUCK, hatOn, press } from "../src/party/limbo/scene3d/hats";
 import { photo, type Place } from "../src/party/limbo/scene3d/places";
 import { cone, santa } from "../src/party/limbo/scene3d/shapes";
-import { LIMBO_ANGLES, TILT_SIDES } from "../src/shared/engine/games/limbo";
+import { EASE_FIRST, LIMBO_ANGLES, POSE_DEEPEST, TILT_SIDES, WALK_STEPS } from "../src/shared/engine/games/limbo";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -50,6 +54,8 @@ const cm = (m: number) => (m * 100).toFixed(1);
 const POLE_R = 0.04;
 const BAR_LEN = 2.5;
 const MAT = 1.95;
+/** Every angle a bar can lie at: everybody's, and the two that somebody whose own is two notches higher starts from (ease.ts). */
+const BARS = [...EASE_FIRST, ...LIMBO_ANGLES];
 /** Every place and every way under, or (as CI runs it) the ends of the rows and a spread of the rest. */
 const FULL = !!process.env.FULL;
 const uniq = (ps: { slot: number; depth: number }[]) => [...new Map(ps.map((p) => [`${p.slot.toFixed(3)}|${p.depth}`, p])).values()];
@@ -245,8 +251,8 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   let post = { d: -Infinity, part: "", t: 0, at: "" };
   let tucks = 0;
   let runs = 0;
-  const DEEP = [20, 38, 56, 70, 82, 90];
-  for (const bar of LIMBO_ANGLES) {
+  const DEEP = [14, 20, 38, 56, 70, 82, 90];
+  for (const bar of BARS) {
     // through at the bar's angle; and (a spread of bars) two degrees short of it, the give once you're there, or lying flat
     for (const from of FULL || DEEP.includes(bar) ? [bar, Math.max(0, bar - 2), 90] : [bar]) {
       // (at a spread of bars: every place at 60 frames a second at the bar's angle, a few of them the other ways, those at 30 too; at the bars between, a few)
@@ -282,7 +288,7 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   let back = 0;
   let tucked = 0;
   runs = 0;
-  for (const bar of LIMBO_ANGLES.filter((a) => a <= 82 && (FULL || [20, 45, 64, 76, 82].includes(a)))) {
+  for (const bar of BARS.filter((a) => a <= 82 && (FULL || [14, 20, 45, 64, 76, 82].includes(a)))) {
     for (const tilt of [TILT_SIDES[0], TILT_SIDES[TILT_SIDES.length - 1]]) {
       for (const sgn of [-1, 1]) {
         for (const row of [1, 3, 6].map((k) => placesFor(k).map((p) => p.slot))) {
@@ -404,7 +410,7 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   let top = 0;
   let runs = 0;
   let feet = 0;
-  for (const angle of LIMBO_ANGLES) {
+  for (const angle of BARS) {
     const line = fallLine(angle);
     if (line === null) continue;
     for (const lean of [line + 1, Math.min(90, line + 15)]) {
@@ -626,7 +632,7 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
     let flattest = 1;
     let after = 1;
     let free = -Infinity;
-    for (const bar of [20, 30, 38, 51, 60, 73, 90])
+    for (const bar of [14, 20, 30, 38, 51, 60, 73, 90])
       for (const fps of [60, 30]) {
         const y = barHeight(bar);
         const { slot, depth } = placesFor(1)[0];
@@ -660,7 +666,7 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
     // waiting behind the bar and going down to it, however low it is: nothing to duck under yet, and the hat isn't in it on the way
     let standing = { k: 1, bar: 0 };
     let going = { d: -Infinity, at: "" };
-    for (const bar of [20, 25, 30, 38, 45, 51, 60, 67, 73, 78, 82, 86, 90]) {
+    for (const bar of [14, 17, 20, 25, 30, 38, 45, 51, 60, 67, 73, 78, 82, 86, 90]) {
       const y = barHeight(bar);
       const { slot, depth } = placesFor(1)[0];
       for (let deg = 0; deg <= bar; deg++) {
@@ -746,6 +752,81 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
   }
   rig.root.rotation.y = FACE;
   ok(near.d > 0.01, `waving in the group photo, a hand is never nearer than ${cm(near.d)} cm to anyone else's head or hat (${near.at})`);
+}
+
+// 11. walking under
+{
+  /** Someone at the `bar`, really `live` degrees back, taking `steps` steps `gap` seconds apart as the stage plays it; then out, or down. */
+  const walk = (o: { bar: number; live: number; gap: number; steps?: number; slot?: number; depth?: number; fps?: number }) => {
+    const { bar, live, gap, steps = WALK_STEPS, slot = 0, depth = 0, fps = 60 } = o;
+    const y = barHeight(bar);
+    const cur = leaning(live, 0);
+    cur.z = Z_BEFORE;
+    const pass = planPass(bar, 0, slot, Z_BEFORE + depth, y, 0);
+    const worst = { bar: -Infinity, barAt: "", stand: -Infinity, standAt: "", low: Infinity, lowAt: "", back: 0 };
+    let t = 0;
+    const play = (st: FigureState, way: Pass, seconds: number) => {
+      for (let f = 1; f <= Math.ceil(seconds * fps); f++) {
+        t += 1 / fps;
+        const was = cur.z;
+        advance(cur, st, f / fps, t, 1.3, way, 1 / fps);
+        if (st.pose === "lean") worst.back = Math.max(worst.back, was - cur.z);
+        const now = touching(cur, slot, depth, y, 0);
+        const at = `the ${bar}° bar at ${live}°, ${st.pose} ${(f / fps).toFixed(2)} s in, ${steps} steps ${gap} s apart, at ${slot.toFixed(2)}${depth ? " in the back row" : ""}, ${fps} fps`;
+        if (now.bar > worst.bar) [worst.bar, worst.barAt] = [now.bar, `${now.barPart}, ${at}`];
+        if (now.stand > worst.stand) [worst.stand, worst.standAt] = [now.stand, `${now.standPart}, ${at}`];
+        // (coming up with a cheer is as after any bar: the feet dip into the water a little)
+        if (f % 6 || st.pose === "pass") continue;
+        const foot = points(cur, slot, depth).reduce((a, b) => (b.y < a.y ? b : a));
+        if (foot.y < worst.low) [worst.low, worst.lowAt] = [foot.y, `${foot.part}, ${at}`];
+      }
+    };
+    // (down there first, about to go)
+    play({ pose: "lean", lean: live, side: 0, go: 0 }, pass, 0.3);
+    for (let n = 1; n <= steps; n++) play({ pose: "lean", lean: live, side: 0, go: n / WALK_STEPS }, pass, n < steps ? gap : 1 / fps);
+    const from = cur.z;
+    if (steps === WALK_STEPS) play({ pose: "pass", lean: live, side: 0 }, walkedOut(pass, cur.z), 1.6);
+    else play({ pose: "fall", lean: live, side: 0, go: steps / WALK_STEPS }, pass, 1.6);
+    return { ...worst, pass, from, cur };
+  };
+  type Walk = ReturnType<typeof walk>;
+  const all = { bar: -Infinity, barAt: "", stand: -Infinity, standAt: "", low: Infinity, lowAt: "", back: 0 };
+  const keep = (r: Walk) => {
+    if (r.bar > all.bar) [all.bar, all.barAt] = [r.bar, r.barAt];
+    if (r.stand > all.stand) [all.stand, all.standAt] = [r.stand, r.standAt];
+    if (r.low < all.low) [all.low, all.lowAt] = [r.low, r.lowAt];
+    all.back = Math.max(all.back, r.back);
+  };
+  const DEEP = [14, 38, 70, 82];
+  let runs = 0;
+  let lying = true;
+  let aside = true;
+  for (const bar of BARS.filter((b) => b <= POSE_DEEPEST && (FULL || DEEP.includes(b))))
+    for (const { slot, depth } of FULL ? PLACES : SOME)
+      for (const live of [Math.max(0, bar - WALK_GIVE), bar, Math.min(90, bar + 14)])
+        for (const [gap, fps] of FULL ? [[0.29, 60], [0.29, 30], [0.6, 60], [1.5, 30]] : [[0.29, 60], [0.7, 30]]) {
+          keep(walk({ bar, live, gap, slot, depth, fps }));
+          runs++;
+          // and not all the way
+          for (let steps = 1; steps < WALK_STEPS; steps++) {
+            if (!FULL && (gap > 0.5 || live === bar)) continue;
+            const r = walk({ bar, live, gap, steps, slot, depth, fps });
+            keep(r);
+            runs++;
+            lying &&= top(points(r.cur, slot, depth)).y < barHeight(POSE_DEEPEST) - BAR_R - 0.02;
+            // (when they get up again it's from one side of the bar)
+            aside &&= Math.abs(standAt(r.cur, slot, 0).z) > 0.2;
+          }
+        }
+  ok(all.bar < -0.004, `walking under it, out or down half way (${runs} ways): nothing touches the bar; the nearest is ${cm(-all.bar)} cm (${all.barAt})`);
+  ok(all.stand < -0.005, `nor a stand: ${cm(-all.stand)} cm (${all.standAt})`);
+  ok(all.low > -0.03, `nor goes through the floor to speak of (${cm(Math.max(0, -all.low))} cm: ${all.lowAt})`);
+  ok(all.back < 0.004, "with every step they are further on, never back");
+  ok(lying, "who comes up half way ends flat on their back, under the lowest bar there is");
+  ok(aside, "and on one side of the bar or the other");
+  const r = walk({ bar: 45, live: 47, gap: 0.6 });
+  const steps = Array.from({ length: WALK_STEPS + 1 }, (_, n) => wayAt(r.pass, n / WALK_STEPS));
+  ok(steps[0] === Z_BEFORE && steps[WALK_STEPS] === r.pass.far && r.from > steps[WALK_STEPS - 1] - 0.05 && r.from < steps[WALK_STEPS], `the last step takes them from ${r.from.toFixed(2)} to ${r.pass.far.toFixed(2)}, and up`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

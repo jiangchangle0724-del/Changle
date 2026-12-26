@@ -9,6 +9,7 @@
  *
  * 契约见 games/hang-on/CONTRACTS.md「输入契约」「房间契约」。
  */
+import type { ChaseView } from '../chase';
 import type { CrowdIn, CrowdState } from '../crowd';
 import type { EmoteId } from '../emotes';
 import type { FestId } from '../fest';
@@ -19,6 +20,7 @@ import type { GachaId, Look } from '../look';
 import type { PartyView } from '../party';
 import type { GameMode, PadInput, SimEvent } from '../physics/world';
 import type { Side, Tier } from '../sides';
+import type { TodayView } from '../today';
 
 export type { PadInput };
 
@@ -62,6 +64,10 @@ export type HostAction =
 
 /** 转发的目标：某个座位、主机；观众（11-26）：某个观众、所有观众（只有主机能发给观众）。 */
 export type RelayTo = { seat: string } | 'host' | { watch: string } | 'audience';
+
+/** 页面问房间「这条还通吗」、房间自动回的（12-24，src/net/socket.ts）：不叫醒房间，也不算一条消息。 */
+export const LINE_ASK = '?';
+export const LINE_OK = '!';
 
 export type ClientMsg =
   | { t: 'ping'; id: number }
@@ -240,8 +246,8 @@ export type PadCmd =
   | { do: 'level'; d: -1 | 1 }
   /** 3.0：在关卡地图上直接点了哪一关（现在这一串里的）。 */
   | { do: 'pick'; id: string }
-  /** 3.0：去玩今天的每日一关、节日关、带来的自制关。 */
-  | { do: 'daily' }
+  /** 3.0：去玩今天的每日一关（on: false 是不玩了，回到原来那一串）、节日关、带来的自制关。 */
+  | { do: 'daily'; on?: boolean }
   | { do: 'fest' }
   | { do: 'custom' }
   | { do: 'mode'; mode: GameMode }
@@ -305,7 +311,17 @@ export interface Menu {
   people?: MenuPerson[];
   /** 每日一关：今天是哪一关、正在它上面没有；节日那几天的节日关；带来的自制关。没有就不写。 */
   /** day 是温哥华的日期（手机自己去拿排行榜）；结算时也带着（刚玩的就是今天这一关）。 */
-  daily?: { on: boolean; day: string; id: string; world: string; name: { zh: string; en: string } };
+  daily?: {
+    on: boolean;
+    day: string;
+    id: string;
+    world: string;
+    name: { zh: string; en: string };
+    /** 追今天的第一名（12-24，src/today.ts）：一个人在每日一关上的时候才有；结算时带着刚跑完的这一次。 */
+    today?: TodayView;
+    /** 地图上那一格写的：今天单人榜的第一名（还空着是 null，还没问到不写）。 */
+    lead?: { name: string; t: number; me?: true } | null;
+  };
   fest?: { on: boolean; id: FestId; name: { zh: string; en: string } };
   custom?: { on: boolean; name: { zh: string; en: string } };
   /**
@@ -313,6 +329,8 @@ export interface Menu {
    * 选着、正在打的时候每一步都带：今晚的五局、打到第几局、每个人的分。
    */
   party?: PartyView;
+  /** 来追我（12-24，src/chase.ts）：一个人在闯朋友发来的那一关时才有：谁的影子、几秒、谁追过；结算时带着刚追完的这一次。 */
+  chase?: ChaseView;
 }
 
 /** 关卡地图上的一关：名字、哪个世界、拿到过的星（「★★☆」，没有星的玩法不写）、是不是长关、哪个节日。 */

@@ -14,11 +14,11 @@ import { bandsOf, type Cut } from "./ScoreDisc";
 /** three by four: how 小红书 and 朋友圈 show a picture whole */
 export const POSTER_W = 1080;
 export const POSTER_H = 1440;
-const DISPLAY = '"Unbounded Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
-const TEXT = '"Figtree Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
-const NIGHT = "#0e0c22";
-const MOON = "#f5f4fd";
-const HAZE = "#b6b4d0";
+export const DISPLAY = '"Unbounded Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+export const TEXT = '"Figtree Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+export const NIGHT = "#0e0c22";
+export const MOON = "#f5f4fd";
+export const HAZE = "#b6b4d0";
 
 export type PosterGuest = { name: string; score: number; look: Look };
 export type PosterOf = {
@@ -41,12 +41,14 @@ export type PosterOf = {
   same: boolean;
 };
 
-const alpha = (hex: string, a: number) => {
+export const alpha = (hex: string, a: number) => {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   return m ? `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})` : hex;
 };
-async function picture(src: string): Promise<HTMLImageElement | null> {
+export async function picture(src: string, far = false): Promise<HTMLImageElement | null> {
   const img = new Image();
+  // (from another site: only with its leave, or the poster couldn't be read back)
+  if (far) img.crossOrigin = "anonymous";
   img.src = src;
   try {
     await img.decode();
@@ -56,7 +58,7 @@ async function picture(src: string): Promise<HTMLImageElement | null> {
   }
 }
 /** Someone as they look in the game (Guest.tsx's layers, laid over one another), 360 square, feet 86.7% down. */
-async function figure(look: Look, mood: Mood) {
+export async function figure(look: Look, mood: Mood) {
   const up = mood === "cheer";
   const hat = look.hat && !(look.crown && TUCKED.includes(look.hat)) ? `hat-${look.hat}` : null;
   const [arm, body, face, on, crown] = await Promise.all([up ? `arm-${look.c}` : null, `body-${look.c}`, `face-${FACE[mood]}`, hat, look.crown ? "hat-crown" : null].map((n) => (n ? picture(art("guest", n)) : null)));

@@ -12,6 +12,7 @@
  * Both load the first time a camera is turned on, so neither is in the site's first download.
  */
 import type { ImageSegmenter } from "@mediapipe/tasks-vision";
+import { bring, ENGINE_BYTES, Lost, WASM, WECHAT, type CamStatus } from "../camera/engine";
 import { canFilm } from "../../film/can";
 import { reduced } from "../../lib/anim";
 import { bodiesOf, outlineJudge, torsoIn, type Box, type Look } from "./camjudge";
@@ -20,57 +21,23 @@ import type { Clip, Shoot } from "./film/shoot";
 import { makeSteady, type Shift } from "./steady";
 import { makeWoodCam, type Lights, type WoodCam } from "./woodcam";
 
-const WASM = "/party/camera/wasm";
 const OUTLINES = "/models/freeze/selfie_segmenter.tflite";
-/** what the model runs on, unpacked (about 3 MB on the way here) */
-const ENGINE_BYTES = 11_153_617;
-/** nothing more of it for this long: the connection is gone */
-const STALL_MS = 15_000;
 
-/** in WeChat's own browser: a camera there is up to WeChat */
-export const WECHAT = typeof navigator !== "undefined" && /MicroMessenger/i.test(navigator.userAgent);
-
-/** "loading": the camera, and what sees people in its picture, are on their way; "lost": the second never came (the network) */
-export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "lost" | "on";
-
-class Lost extends Error {}
+export { WECHAT, type CamStatus };
 
 /** how much of the engine is here, 0 to 1, and who wants to know */
 let come = 0;
 let onCome: (() => void) | null = null;
 
-/** The engine, fetched here so the phone can say how far it's come: 3 MB is a second at home and half a minute in a basement bar. Its address in memory. */
+/** The engine, and how far it has come. Its address in memory. */
 async function fetchEngine(url: string): Promise<string> {
-  const stop = new AbortController();
-  let stall = 0;
-  const alive = () => {
-    window.clearTimeout(stall);
-    stall = window.setTimeout(() => stop.abort(), STALL_MS);
-  };
-  alive();
-  try {
-    const r = await fetch(url, { signal: stop.signal });
-    if (!r.ok || !r.body) throw new Error(String(r.status));
-    const reader = r.body.getReader();
-    const parts: Uint8Array<ArrayBuffer>[] = [];
-    let got = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      alive();
-      parts.push(value);
-      got += value.byteLength;
-      const now = Math.min(0.99, got / ENGINE_BYTES);
-      if (Math.floor(now * 100) === Math.floor(come * 100)) continue;
-      come = now;
-      onCome?.();
-    }
-    return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
-  } catch (e) {
-    throw new Lost(String(e));
-  } finally {
-    window.clearTimeout(stall);
-  }
+  const parts = await bring(url, (got) => {
+    const now = Math.min(0.99, got / ENGINE_BYTES);
+    if (Math.floor(now * 100) === Math.floor(come * 100)) return;
+    come = now;
+    onCome?.();
+  });
+  return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
 }
 
 let model: Promise<ImageSegmenter> | null = null;

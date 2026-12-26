@@ -7,6 +7,7 @@ import type { PostitClue, PostitReply, PostitView, SeatView } from "../../shared
 import { seatArt } from "../../games/rogueArt";
 import { paperOn, type PaperColor } from "./art";
 import { NoteSays, Who } from "./notes";
+import "./clues.css";
 
 /*
  * What the online game's phones and its big screen share: whoever is at the table with the note they

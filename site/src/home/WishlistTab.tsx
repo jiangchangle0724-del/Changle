@@ -4,6 +4,7 @@ import { isOwner, useAccount } from "../account/AccountContext";
 import { LateSheet, ScreenGuard } from "../components/ScreenGuard";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
+import { skin } from "../lib/skin";
 import { Tick } from "../lib/tick";
 import { nyeNow, readdress } from "../router";
 import type { Wish } from "../shared/wish";
@@ -437,7 +438,7 @@ function Wishes({ first, fresh }: { first?: number; fresh: boolean }) {
   // (signed in, the news is the account's: account/PerkNews.tsx)
   const news = me ? null : (mine.find((x) => x.news) ?? null);
   const landed = byId(after?.id);
-  const heading = title(nyeNow())[lang];
+  const heading = (skin() === "xmas" ? W.xmas : title(nyeNow()))[lang];
 
   const open = (x: Wish) => {
     sfx.tap();

@@ -2,8 +2,10 @@ import { Hand, Loader2, Pause } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
+import { appleTouch } from "./device";
+import { REFUSALS, REFUSED, THERES } from "./out";
 import type { Speaker } from "./speaker/speaker";
-import { loadYt, Tube, type TubeStatus } from "./tube";
+import { loadYt, tapFirst, Tube, type TubeStatus } from "./tube";
 import { EmptyState } from "../../ui/EmptyState";
 import "./states.css";
 
@@ -17,6 +19,10 @@ const SAME_HELD_S = 2.5;
 /** The video this far from where the room has it: the room's told, at most this often. */
 const APART_MS = 600;
 const PLACE_GAP_MS = 3000;
+/** The room still has a song on this long after it ended here: said again. */
+const OVER_AGAIN_MS = 4000;
+/** what the DJ gave way to, for a song on YouTube itself (out.ts): no video of this player's */
+const THERE = "there";
 
 /** The song playing or about to: its server time, and (a drop's) the bar it starts on. */
 type Target = { id: string; yt: string; by: string; at: number; bar?: number; room: boolean };
@@ -26,7 +32,8 @@ type Target = { id: string; yt: string; by: string; at: number; bar?: number; ro
  * from YouTube plays in YouTube's own player (never downloaded, never mixed). While it's up next it
  * waits in a corner of the TV, loaded and ready (tube.ts); on its drop's bar it starts and comes to
  * the middle, the DJ letting go with the drop's boom (Steve on Nov 4: the drop and the song should
- * meet). When it ends, or can't be played, the screen tells the room and the DJ comes back; any
+ * meet). When it ends, it goes straight on with the next (Steve on Dec 24: "不需要停顿"), or, none or one that
+ * can't be played, the screen tells the room and the DJ comes back; any
  * phone can pause it, carry it on, skip it or go back (the phones' player, Steve on Nov 12), and
  * hears from here when this browser wants a tap on the video first.
  */
@@ -42,8 +49,12 @@ export function TubePlayer({
   len,
   place,
   hand,
+  sounds,
+  asks,
+  quiet = false,
   stopped = false,
   low = false,
+  gone = false,
 }: {
   v: DjView;
   zh: boolean;
@@ -52,7 +63,8 @@ export function TubePlayer({
   /** the audio time the speaker plays bar `bar` of its stream at (null: it can't say) */
   barTime: (bar: number) => number | null;
   done: (id: string) => void;
-  nosong: (id: string) => void;
+  /** YouTube won't play it here (`there`: on its own site or in its app it does, out.ts) */
+  nosong: (id: string, there: boolean) => void;
   /** this browser wants a tap on the video before it plays with sound (or doesn't any more): the room tells the phones */
   tap: (on: boolean) => void;
   /** how long the song playing is, in seconds, once YouTube's player knows: the room's bar */
@@ -61,10 +73,18 @@ export function TubePlayer({
   place: (id: string, at: number, was: number) => void;
   /** someone paused the video at this screen, or played it on: the room, and every phone's player, with it */
   hand: (on: boolean) => void;
+  /** a song's video is heard here now, or isn't any more */
+  sounds?: (on: boolean) => void;
+  /** the video itself waits for this browser's tap, or doesn't any more: the page asks for no other */
+  asks?: (on: boolean) => void;
+  /** the night just opened, its first song on its way: the DJ doesn't start up for those two seconds */
+  quiet?: boolean;
   /** this page's own sound stopped (a phone's screen locked, a call): it wants a tap too */
   stopped?: boolean;
   /** the song's sound down under something else (the year's last seconds) */
   low?: boolean;
+  /** the song on plays on YouTube itself, opened there from this screen (out.ts) */
+  gone?: boolean;
 }) {
   const d = v.deck;
   const slot = useRef<HTMLDivElement>(null);
@@ -72,18 +92,22 @@ export function TubePlayer({
   const [{ status, armed }, setState] = useState<{ status: TubeStatus; armed: boolean }>({ status: "idle", armed: true });
   // the song playing (the room's), or the one the drop under way goes into: it plays from the drop's
   // bar once someone has pressed in time, or the DJ drops it itself
-  const up = d.up?.yt ? d.up : null;
+  // (a song only YouTube itself plays, `out`, isn't for this player: tv/OutScreen.tsx)
+  const up = d.up?.yt && !d.up.out ? d.up : null;
   const drop = d.drop;
   const coming: Target | null = !d.song && up && drop && (drop.hits.length > 0 || drop.auto) && drop.to !== onAir(d) ? { id: up.id, yt: up.yt!, by: up.by, at: drop.at, bar: drop.bar, room: false } : null;
   // (a song file from a phone plays in PhoneSong.tsx, not here)
-  const tubeSong = d.song?.yt ? { ...d.song, yt: d.song.yt } : null;
+  const tubeSong = d.song?.yt && !d.song.out ? { ...d.song, yt: d.song.yt } : null;
   const target: Target | null = tubeSong ? { ...tubeSong, room: true } : coming;
   // the song up next, got ready while the DJ plays
-  const next = !target && up ? up : null;
+  // (not under the button for a song on YouTube itself: an ad before it would play out of sight, and YouTube's rules are against that)
+  const next = !target && up && !d.song?.out ? up : null;
+  // while one plays: the one the room puts on the moment it ends (点歌模式; dj.ts `straight`)
+  const after = v.juke && d.song && up && !up.find && !d.drop ? up.yt! : null;
   // 暂停 (the phones' player): the song held where it is, the DJ quiet with it, till 播放
   const held = !!d.paused;
-  const latest = useRef({ target, next, speaker, now, barTime, done, nosong, tap, held, hand });
-  latest.current = { target, next, speaker, now, barTime, done, nosong, tap, held, hand };
+  const latest = useRef({ target, next, after, speaker, now, barTime, done, nosong, tap, held, hand, file: false });
+  latest.current = { target, next, after, speaker, now, barTime, done, nosong, tap, held, hand, file: !!d.song?.local };
   /** the song the DJ has given way to (or is set to, on its drop's bar) */
   const away = useRef<{ yt: string } | null>(null);
   /**
@@ -103,13 +127,24 @@ export function TubePlayer({
   const back = (seconds: number) => {
     if (!away.current) return;
     away.current = null;
-    // (paused: the DJ stays quiet till 播放)
-    if (latest.current.held) return;
+    // (paused: the DJ stays quiet till 播放; straight on with a song from a phone: it stays away)
+    if (latest.current.held || latest.current.file) return;
     latest.current.speaker?.giveWay(false, seconds);
+  };
+  /** The song's over here: the room's told, and again while it still has it on (the word lost with a connection). */
+  const over = (id: string, times = 5) => {
+    latest.current.done(id);
+    if (times > 1)
+      window.setTimeout(() => {
+        const on = latest.current.target;
+        if (tube.current && on?.room && on.id === id && !tube.current.playingNow(on.yt)) over(id, times - 1);
+      }, OVER_AGAIN_MS);
   };
   /** YouTube won't play this one here. (Still on a moment later, a rooms server that only knows it of a song up next: it's over.) */
   const refused = (t: Target) => {
-    latest.current.nosong(t.id);
+    const there = !!tube.current?.playsThere(t.yt);
+    if (there) THERES.add(t.yt);
+    latest.current.nosong(t.id, there);
     if (!t.room) return;
     window.setTimeout(() => {
       const on = latest.current.target;
@@ -132,6 +167,7 @@ export function TubePlayer({
       },
       playing: (yt) => {
         const L = latest.current;
+        REFUSALS.row = 0;
         // heard: the DJ gives way now, if it wasn't already set to on the drop's bar
         if (L.target?.yt !== yt || away.current?.yt === yt) return;
         away.current = { yt };
@@ -141,15 +177,25 @@ export function TubePlayer({
       blocked: () => back(0.6),
       ended: (yt) => {
         const L = latest.current;
-        if (L.target?.yt === yt && L.target.room) L.done(L.target.id);
+        if (L.target?.yt === yt && L.target.room) over(L.target.id);
       },
-      bad: (yt) => {
+      // straight on with the next, not waiting to hear it from the room (which puts the same one on)
+      next: (yt) => {
         const L = latest.current;
+        return L.target?.room && L.target.yt === yt && !L.held ? L.after : null;
+      },
+      bad: (yt, there) => {
+        const L = latest.current;
+        REFUSED.add(yt);
+        REFUSALS.row++;
         // YouTube won't play it here: the room has another video found for it, or goes on without it
         if (L.target?.yt === yt) {
           back(0.6);
           refused(L.target);
-        } else if (L.next?.yt === yt) L.nosong(L.next.id);
+        } else if (L.next?.yt === yt) {
+          if (there) THERES.add(yt);
+          L.nosong(L.next.id, there);
+        }
       },
       hand: (on, yt) => {
         const L = latest.current;
@@ -178,6 +224,8 @@ export function TubePlayer({
       window.setTimeout(() => {
         const at = document.activeElement;
         if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
+        // (a click on it: a stop right now is theirs, tube.ts)
+        tube.current?.touched();
         at.blur();
         window.focus();
         window.dispatchEvent(new PointerEvent("pointermove"));
@@ -187,7 +235,7 @@ export function TubePlayer({
   }, []);
 
   // YouTube's player loads as soon as a song from YouTube is asked for, not on its drop
-  const asked = !!up || !!tubeSong || d.reqs.some((r) => !!r.yt);
+  const asked = !!up || !!tubeSong || d.reqs.some((r) => !!r.yt && !r.out);
   useEffect(() => {
     if (asked) void loadYt().catch(() => {});
   }, [asked]);
@@ -278,13 +326,58 @@ export function TubePlayer({
     if (!speaker) return;
     if (held) speaker.giveWay(true, 0.4);
     else if (away.current) speaker.giveWay(true, 0.3);
+    else if (quiet) speaker.giveWay(true, 0);
     else if (!fileSong) speaker.giveWay(false, 0.8);
-  }, [held, speaker, fileSong]);
+  }, [held, speaker, fileSong, quiet]);
+
+  // a song on YouTube itself: the DJ's quiet from the tap that opened it there, and after it till the next one's heard
+  const wasGone = useRef(false);
+  useEffect(() => {
+    if (gone) {
+      away.current = { yt: THERE };
+      speaker?.giveWay(true, 0.3);
+    } else if (wasGone.current && !latest.current.target) back(0.6);
+    wasGone.current = gone;
+  }, [gone, speaker]);
+
+  const said = useRef({ sounds, asks });
+  said.current = { sounds, asks };
+  useEffect(() => said.current.sounds?.(status === "playing"), [status]);
+  const asking = status === "tap" || (status === "ready" && !armed && !!(next || target));
+  useEffect(() => said.current.asks?.(asking), [asking]);
+  useEffect(
+    () => () => {
+      said.current.sounds?.(false);
+      said.current.asks?.(false);
+    },
+    [],
+  );
+  // (any browser but Safari: a tap or a key anywhere on this page is the one it wants)
+  useEffect(() => {
+    if (status !== "tap") return;
+    const go = () => tube.current?.again();
+    document.addEventListener("click", go);
+    document.addEventListener("keydown", go);
+    return () => {
+      document.removeEventListener("click", go);
+      document.removeEventListener("keydown", go);
+    };
+  }, [status]);
+  // an iPhone's or iPad's one sound is the video's while it plays (speaker.ts `lend`)
+  // (or YouTube's own app's, a song there; and straight on from it to the next one's)
+  const theirs = appleTouch() && (status === "playing" || status === "starting" || status === "ad" || gone || (!!target?.room && away.current?.yt === THERE));
+  useEffect(() => {
+    if (!speaker) return;
+    speaker.lend(theirs);
+    return () => speaker.lend(false);
+  }, [speaker, theirs]);
 
   // this browser wants a tap on the video (Safari, an iPhone: the night's first song), or this
   // page's sound stopped: the room keeps it, the phones say so (said again whenever the room has it
   // otherwise)
-  const wants = stopped || status === "tap" || (status === "ready" && !armed && !!(next || target));
+  // (a song that's heard needs no tap, whatever this page's own sound, quiet under it, is doing)
+  // (a song on YouTube itself: the tap that opens it there)
+  const wants = d.song?.out ? !gone : (stopped && status !== "playing") || asking;
   const roomTap = !!d.tap;
   useEffect(() => {
     if (wants !== roomTap) latest.current.tap(wants);
@@ -358,7 +451,7 @@ function OnNote({ status, zh }: { status: TubeStatus; zh: boolean }) {
     return (
       <>
         <Hand size={18} aria-hidden="true" />
-        {zh ? "点一下视频开始放（这个浏览器要点一下才出声），DJ 先接着放" : "Tap the video to start it (this browser needs a tap for sound). The DJ plays on till then"}
+        {tapFirst() ? (zh ? "点一下视频，开始放歌" : "Tap the video to start the music") : zh ? "点一下屏幕，开始放歌" : "Tap the screen to start the music"}
       </>
     );
   if (status === "ad")

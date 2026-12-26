@@ -10,11 +10,14 @@ import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, C
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
 import type { MealLine } from "./engine/meal";
+import type { PresentRefusal, PresentState, Wrap } from "./engine/present";
+import type { PartyState, Share } from "./engine/party";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
 import type { Away } from "./engine/away";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
+import type { TalkNote, TalkState } from "./engine/talk";
 import type { VisitKind } from "./engine/review";
 import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
@@ -27,21 +30,32 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
-import type { Spot } from "./engine/top";
+import type { Place } from "./engine/route";
+import type { Run } from "./engine/run";
+import type { AdPlace, Spot } from "./engine/top";
+import type { Give } from "./engine/give";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
+import type { Weekly } from "./engine/rolls";
 import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
+import type { SeatWanted } from "./engine/seats";
+import type { StockGood } from "./engine/stock";
+import type { CostGood } from "./engine/cost";
+import type { BareGood } from "./engine/pictures";
+import type { FaultSeen } from "./engine/faults";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
-import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
+import type { Arrived, DeliveryRule, How, Item, KeptSource, Offer, OfferBook, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
+/** 送礼物 (T158): a gift's giver's phone says so with the key it made for it. */
+export const KEY_HEADER = "x-key";
 /**
  * 下单先登录 (Steve, 2026-12-22): the buyer's changle.ca sign-in rides in this header with an order, and as this phone
  * asks for the orders of its account. (Not in `authorization`: that says a merchant's own page is asking.)
@@ -88,6 +102,8 @@ export type ApiErrorCode =
   | "applied" // this account runs a shop already, or has asked for one before
   | "reply" // sending an application back needs a word on what to change
   | "decided" // the application was answered already
+  | "given" // 帮人开店: somebody has taken this shop already
+  | "over" // 帮人开店: its link's time is over
   | "stamps" // 集点卡 terms that don't hold (src/engine/stamps.ts)
   | "invite" // 邀请有礼 terms that don't hold (src/engine/invite.ts)
   | "notice" // 店铺公告: a notice that doesn't hold (src/engine/announce.ts)
@@ -99,6 +115,8 @@ export type ApiErrorCode =
   | "reviewed" // this order has its review already
   | "late" // 订单有问题: in its buyer's hands too long for a problem to be raised now (src/engine/issue.ts)
   | "issued" // 订单有问题: this order has its problem raised already
+  | PresentRefusal // 送礼物: who it's for, or its card, that doesn't hold (src/engine/present.ts)
+  | "crowd" // 一起点: as many people in it as one takes (src/engine/party.ts)
   | "photo" // not a picture this keeps: a JPEG or WebP, its two copies no bigger than allowed (src/server/photos.ts)
   | "down" // the accounts can't be reached just now
   | "failed"; // something went wrong on the server
@@ -185,6 +203,12 @@ export interface PublicItem {
   ordered?: number;
   /** 税 (T73): the taxes it's charged, GST 1, PST 2 (src/engine/tax.ts); absent: none */
   taxed?: number;
+  /** 哪几天有 (T155): the days of the week it can be had, 0 Sunday to 6 (src/engine/days.ts); absent: every day */
+  days?: number[];
+  /** 每天自动补 (T126): as much of it again every morning; absent: not */
+  daily?: number;
+  /** 每天最多做几份 (T156): with no `left`, `daily` is the most of it for each day; what's left on the days some of it is spoken for ("2026-12-26": 2000), the others have it all */
+  leftOn?: Record<string, number>;
 }
 
 /** One line of the public list of who's in. */
@@ -198,7 +222,7 @@ export interface RosterRow {
 export interface OfferPage {
   shop: ShopCard;
   /** `opensAt`: 定时开团, when it starts taking orders, while that's still ahead (else null) */
-  offer: { id: string; kind: OfferKind; title: string; note: string; closesAt: number; opensAt: number | null; state: OfferState; roster: Roster; arrived: Arrived | null };
+  offer: { id: string; kind: OfferKind; title: string; note: string; closesAt: number; opensAt: number | null; state: OfferState; roster: Roster; arrived: Arrived | null; /** 每周都开 (T154): there's one every week */ weekly?: true };
   items: PublicItem[];
   points: PickupPoint[];
   rules: DeliveryRule[];
@@ -213,6 +237,8 @@ export interface OfferPage {
   orders: number;
   /** 预约时间: the times that can be booked now, by day (full ones said so); null when there are none to pick */
   slots: SlotDay[] | null;
+  /** 下一团 (T154): one that has closed says where to go on: the one of its series that's on, or up and still to open (`opensAt`); `id` null: it comes by itself, about then */
+  next?: { id: string | null; closesAt: number; opensAt: number | null };
   /** the server's clock, for the countdown */
   now: number;
 }
@@ -311,11 +337,26 @@ export interface HomeTop {
   /** today's promoted ones, in no order that means anything */
   picks: TopGood[];
 }
-/** 推上首页 (GET /tuan/api/my/shops/<slug>/top): a merchant's side of it. */
+/** 类似商品 · 为你推荐 (GET /tuan/api/offers/<id>/goods/<good>/near), under a good: other shops' goods that can be had now, a good's options together. */
+export interface NearPage {
+  /** the promoted ones, those really like it first */
+  ads: TopGood[];
+  /** what nobody promotes, the likest first */
+  rest: TopGood[];
+  /** some of them really are like it */
+  alike: boolean;
+  /** an example shop's good: the other examples' goods, the first four as if they were promoted */
+  example?: true;
+  now: number;
+}
+/** 推广 (GET /tuan/api/my/shops/<slug>/top?at=): a merchant's side of it, at the top of home (推上首页) or under goods like its own. */
 export interface TopPage {
   name: string;
-  /** why this shop can't: an example; closed; or not shown on home */
-  why: "demo" | "closed" | "unlisted" | null;
+  place: AdPlace;
+  /** why this shop can't: closed; or not shown on home */
+  why: "closed" | "unlisted" | null;
+  /** an example shop's: nothing of it is anywhere, and its numbers are made up */
+  sample?: true;
   today: string;
   /** the days there are: the place it would get (null: none), how many are left for anybody, how many of its goods are there already; `away`: one of the shop's days off (休息几天) */
   days: { day: string; spot: Spot | null; left: number; mine: number; away?: true }[];
@@ -335,6 +376,24 @@ export interface TopPut {
   full: string[];
 }
 
+/** 今天's word on 推广 (T183; GET /tuan/api/my/shops/<slug>/promoted): what came of what the shop has there, a day at a time. */
+export interface PromoNews {
+  /** what was there yesterday, with that whole day's numbers; or what's there since today, with today's so far. `until`: its last day there */
+  goods: { place: AdPlace; offerId: string; itemId: string; name: string; photo: string | null; whole: boolean; until: string; seen: number; opened: number; sold: number }[];
+  /** nothing there for a while, and something to put there: how many places home has left today */
+  left: number | null;
+  today: string;
+  /** an example shop's: made up */
+  sample?: true;
+}
+
+/** 站长's 推广 (T179): what every shop has at the top of home or under goods like its own, from today on (its days, the soonest first), and what came of it in thirty days. */
+export interface PromosPage {
+  today: string;
+  goods: { place: AdPlace; shop: { slug: string; name: string }; offerId: string; itemId: string; name: string; photo: string | null; days: string[]; seen: number; opened: number; sold: number }[];
+  now: number;
+}
+
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
 export interface HomePage {
   /** what stands at the front of 为你推荐 (热门 15), where the whole of home is asked for */
@@ -346,7 +405,21 @@ export interface HomePage {
   goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
   /** 限时特价: goods on sale now at the shops shown on home (a group buy's, or a shop's own), the soonest to end first; a group buy's sale ends when it closes, if that's sooner */
   sales: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
+  /** 全部商品 (T129): the first page of every good that can be had now; not where home is read for the week's summary */
+  all?: GoodsPage & { /** the kinds of shop that have goods to be had now */ kinds: ShopKind[] };
   now: number;
+}
+
+/**
+ * 全部商品 on home, a page at a time (GET /tuan/api/goods?kind=&from=, and home's day, area and way): one of each shop's in
+ * turn, whole goods (a good's options together).
+ */
+export interface GoodsPage {
+  goods: SearchPage["goods"];
+  /** how many there are in all, a good with its options one */
+  total: number;
+  /** where the next page starts (`from`), while there's more */
+  next?: number;
 }
 
 /** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details (and on its page, into the cart). */
@@ -375,6 +448,11 @@ export interface ShopGood {
   multi: Multi | null;
   unit: Unit;
   photo: string | null;
+  /** 哪几天有 (T155), as PublicItem's; absent: every day */
+  days?: number[];
+  /** 每天最多做几份 (T156): the most of it there is for one day; and, on its shop's page, the days that can be booked with none left */
+  aDay?: number;
+  full?: string[];
   /** some left to order */
   left: boolean;
   /** thousandths of its unit: what one tap adds, the least an order takes, and the most one buyer can take now (what's left, the limit for each, 99) */
@@ -408,6 +486,8 @@ export interface ShopPage {
   booking?: BookingNow;
   /** 定制 (T83): what it makes to order, while it does */
   custom?: CustomPlan;
+  /** 帮人开店 (T122): got ready for somebody who hasn't taken it yet: shown to whoever has its link, and nothing can be had of it */
+  waiting?: true;
   now: number;
 }
 
@@ -544,10 +624,17 @@ export interface BoardPage {
   wants: TableWant[];
   /** the days that can be looked at, each with how many are booked */
   days: { day: string; n: number }[];
+  /** 有位告诉我 (T128): how many phones wait for a place that day, by when (`at` null: any time) and for what, the soonest first */
+  seats: SeatCount[];
   /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
   newest: { code: string; day: string; at: number; end: number; what: string; name: string } | null;
   rights: readonly Right[];
   now: number;
+}
+export interface SeatCount {
+  kind: string;
+  at: number | null;
+  n: number;
 }
 export interface BoardMoved {
   booking: Booking;
@@ -616,10 +703,14 @@ export interface CustomPage extends VisitSaid {
   /** 门牌 (T111): where exactly, once it's agreed and until they have it; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   words: string;
+  /** 送货路线 (T118): it's on its way: how many doors the driver has been to, and how many are before theirs */
+  run?: { gone: number; ahead: number };
   now: number;
 }
 /** 我的 and home: a phone's, each as its ticket shows it (POST /tuan/api/customs/mine). */
 export interface CustomCard extends Pick<CustomRequest, "code" | "what" | "day" | "status"> {
+  /** on its way (T118) */
+  run?: { gone: number; ahead: number };
   /** they have it, and haven't said how it was */
   mayReview?: boolean;
   /** its price, once the shop has named one (cents) */
@@ -663,6 +754,8 @@ export interface CustomsPage {
   demo: boolean;
   plan: CustomPlan | null;
   customs: ShopCustom[];
+  /** 送货路线 (T118): how much is to be brought to people's doors, goods and what was made to order; none: absent */
+  bring?: { n: number; runs?: RoundSaid[] };
   rights: readonly Right[];
   now: number;
 }
@@ -706,6 +799,10 @@ export interface MineCard {
   open: boolean;
   /** 预约时间: the time booked, or null */
   slot?: { at: number; end: number } | null;
+  /** 送货路线 (T115): it's on its way: the doors the driver has been to, and those before this one */
+  run?: { gone: number; ahead: number };
+  /** 订单留言 (T144): its shop wrote on it since its buyer looked */
+  told?: true;
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
@@ -795,6 +892,16 @@ export interface PayOrder {
   due: number;
   state: "unpaid" | "paid" | "cancelled";
   createdAt: number;
+  /** 我付好了 (T150): when its buyer said they've paid, while it isn't marked so */
+  claimed?: number;
+}
+
+/** 送货路线 (T115): a round of deliveries that's on, in a line: how many of its doors have been gone to; `mine`: this account drives it. */
+export interface RoundSaid {
+  who: string;
+  gone: number;
+  of: number;
+  mine: boolean;
 }
 
 /** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
@@ -803,9 +910,78 @@ export interface DeskPage {
   name: string;
   /** what its group buys are called, by their ids ("" for the shop's own goods) */
   offers: Record<string, string>;
+  /** 催付款 (T148): the ones whose list keeps its buyers' names to itself; and how the shop is paid */
+  quiet: string[];
+  paid: Pick<ShopCard, "pay" | "pays">;
   orders: DeskOrder[];
+  /** 送货路线 (T115): the rounds of deliveries on now; `mine`: this account drives it; `made`: how many made to order are to be brought too (T118) */
+  runs?: RoundSaid[];
+  made?: number;
   /** there are older ones than the list holds: each group buy's own page has them */
   more: boolean;
+  rights: readonly Right[];
+  now: number;
+}
+
+/** 订单留言 (T144, src/engine/talk.ts): what's written on an order, for whichever of the two asks, the oldest first. */
+export interface TalkPage {
+  notes: TalkNote[];
+  /** they may still write */
+  open: boolean;
+  /** the other of the two has looked since this one last wrote */
+  seen: boolean;
+  /** (for its shop) a phone of its buyer's is told as the shop writes */
+  hears?: boolean;
+  now: number;
+}
+
+/** 送货路线 (T115): something to bring to somebody's door, as whoever drives needs it. */
+export interface RunOrder {
+  /** an order's; something made to order goes by customRef (src/engine/custom.ts) */
+  code: string;
+  /** 定制 (T118): the day it was promised for ("2026-12-24") */
+  made?: { day: string };
+  offerId: string;
+  seq: number;
+  rev: number;
+  /** "" for someone who may not see it (店员账号): a driver needs the door and the number */
+  name: string;
+  phone: string;
+  address: string;
+  /** what its buyer wrote with it, and the shop's word for where it goes */
+  note: string;
+  area: string;
+  slotAt: number | null;
+  slotEnd: number | null;
+  /** cents due; `weigh`: something in it is still to be weighed */
+  due: number;
+  weigh: boolean;
+  paidAt: number | null;
+  pickedAt: number | null;
+  gone: boolean;
+  /** its group buy's goods are in (the shop's own always are); what was made to order is ready */
+  here: boolean;
+  lines: { name: string; unit: Unit; qty: number }[];
+  /** 送礼物 (T158): it's a gift: `name` and `phone` are whose door it is, and this is who gives it and pays, and the card */
+  gift?: { from: string; phone: string; words: string };
+}
+export interface RunPage {
+  name: string;
+  /** what's to be brought, the earliest first; and what's in the round this account drives, whatever became of it */
+  orders: RunOrder[];
+  /** what its group buys are called, by their ids ("" for the shop's own goods) */
+  offers: Record<string, string>;
+  /** about where a round may start from: where the shop has things picked up, its own goods' first; none it can place: none */
+  from: (Place & { name: string })[];
+  /** the round this account drives, on now or just over */
+  run: Run | null;
+  /** the shop's others that are on now */
+  others: { who: string; gone: number; of: number; codes: string[] }[];
+  /** deliveries nobody has confirmed yet: not among them */
+  fresh: number;
+  /** 示例店: what its made-up deliveries have in them, and what it makes to order (src/engine/run.ts sampleDrops) */
+  goods?: string[];
+  kinds?: string[];
   rights: readonly Right[];
   now: number;
 }
@@ -847,16 +1023,48 @@ export interface GrowthPage {
   now: number;
 }
 
+/** 站长's 增长 (T184; GET /tuan/api/owner/coming): the pages for merchants (开店, 台球厅) in thirty days, by phones and computers, and where they came from (the most first). */
+export interface NewcomersPage {
+  days: number;
+  seen: number;
+  /** pasted a list to see a shop made of it */
+  tried: number;
+  /** tapped 免费开店 */
+  opened: number;
+  /** asked for a shop */
+  applied: number;
+  sources: { source: Source; seen: number; tried: number; opened: number }[];
+}
+
+/** 记一单 (T146, src/engine/write.ts): the lists a shop's own people may write an order into, its own goods first. Their codes stay with those who run the shop. */
+export interface WritePage {
+  books: OfferBook[];
+  now: number;
+}
+/** …and the order, as the shop's list has it. `again`: it was there already, sent once before (a roster pasted twice, 贴名单). */
+export interface Wrote {
+  order: DeskOrder;
+  again?: true;
+}
+/** 贴名单 (T147): who's in a list already, each by name and by what's in their order, for a roster pasted again with more people in it. Only for those who may see the shop's customers; empty for the rest. */
+export interface WhoIsIn {
+  in: { seq: number; name: string; lines: [itemId: string, qty: number][] }[];
+}
+
 /** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */
 export interface ReportPage {
   name: string;
   report: Report;
   /** the goods sold in the report's periods, the most money first (REPORT_GOODS at most) */
   goods: ReportGood[];
+  /** 赚了多少 (T151): the list with the most of those whose cost nobody has said; absent: there's none */
+  lackIn?: string;
   /** 订单从哪来: the orders in the report's periods by where they came in from, the most first */
   sources: ReportSource[];
   /** what its tables came to; none where the shop never took bookings */
   floor?: FloorSales;
+  /** 示例店: all of it is made up, and the page says so */
+  demo?: true;
   now: number;
 }
 
@@ -872,7 +1080,7 @@ export interface FloorSales extends FloorReport {
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
 export interface ReportSource {
   handed: number;
-  source: Source | null;
+  source: KeptSource | null;
   orders: number;
   sales: number;
 }
@@ -943,7 +1151,7 @@ export interface InviteCard {
 /** More of a shop's reviews, older than the last shown. */
 /**
  * What a good's own page shows besides its group buy (GET /offers/<group buy>/goods/<good>): what
- * buyers who had it say, how many orders had it, the shop's stars. A good is known by its name, so
+ * buyers who had it say, and the shop's stars. A good is known by its name, so
  * every option of it counts, in every one of the shop's group buys.
  */
 /** 商品问答 (src/engine/questions.ts): an answer as anyone sees it: the shop's, or a buyer's who got the good (their name kept short). */
@@ -1012,8 +1220,6 @@ export interface GoodTalk {
   /** 大家晒的图: the latest of those reviews with pictures, newest first, and how many there are */
   shots: PublicReview[];
   shotCount: number;
-  /** how many orders had it, cancelled ones aside */
-  sold: number;
 }
 
 /**
@@ -1090,7 +1296,8 @@ export interface LookedGood {
   unit: Unit;
   /** can be had now: its group buy (or shop) takes orders and some of it is left */
   left: boolean;
-  shop: { slug: string; name: string };
+  /** (`demo`: an example shop, and its goods say so) */
+  shop: { slug: string; name: string; demo?: true };
 }
 
 /** A code a buyer typed at checkout, as the group buy has it (POST /offers/<id>/code): what it takes off, from how much goods. */
@@ -1129,6 +1336,10 @@ export interface MyShopPage {
   notice?: Announcement | null;
   /** 店员账号: its helpers, in the order they were added (src/engine/helpers.ts) */
   helpers?: Helper[];
+  /** 帮人开店 (T122): its link, while it waits to be taken (the site's owner alone) */
+  give?: Give;
+  /** for a helper: how the shop is paid isn't theirs to change (T171) */
+  helps?: true;
 }
 
 /** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */
@@ -1169,6 +1380,127 @@ export interface OrderInput {
   source?: Source;
   /** 热门 15: the goods in it that this phone opened from the front of 为你推荐 within the day (their ids), for its merchant's numbers */
   top?: string[];
+  /** …and those it opened under a good like them (类似商品, T175) */
+  near?: string[];
+  /** 送礼物 (T158): it's for somebody else, and the card that goes with it */
+  to?: ToInput;
+  /** 一起点 (T169): everybody's goods are ordered, as that one has them now, by the phone that started it (`key`); `lines` are what this page showed of them */
+  party?: { token: string; key: string };
+}
+
+/**
+ * 送礼物 (T158, src/engine/present.ts): one to wrap (POST /tuan/api/offers/<id>/presents): an order without when and where, and who
+ * it's for. `door`: it may be brought or posted too, the giver paying for that. (One whose giver says when and where is an order
+ * with `to` in it.)
+ */
+export interface PresentInput extends Pick<OrderInput, "key" | "name" | "phone" | "wechat" | "note" | "lines" | "code" | "tip" | "proof" | "gift" | "source" | "top"> {
+  to: ToInput;
+  door: boolean;
+}
+export interface ToInput {
+  name: string;
+  words: string;
+  wrap?: Wrap;
+  phone?: string;
+}
+/** Taking one (POST /tuan/api/presents/<token>): when, where, and how the shop reaches them. */
+export interface PresentTake extends Pick<OrderInput, "phone" | "how" | "pickupId" | "ruleId" | "address" | "note" | "slot"> {
+  name: string;
+}
+/** A gift by its link: what's in it, never what it cost. */
+export interface PresentPage {
+  token: string;
+  state: PresentState;
+  from: string;
+  to: string;
+  words: string;
+  wrap: Wrap;
+  /** until when it can be taken */
+  until: number;
+  goods: { name: string; unit: Unit; qty: number; photo: string | null }[];
+  shop: Pick<ShopCard, "slug" | "name" | "demo"> & { color: Color; logo: string | null; look?: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
+  offer: { id: string; kind: OfferKind };
+  /** while it can be taken: how, and when (null: no times are booked there); not what any of it costs */
+  take?: { points: PickupPoint[]; rules: Pick<DeliveryRule, "id" | "kind" | "label" | "hours">[]; slots: SlotDay[] | null };
+  /** …and why it can't just now: something in it has run out, or it isn't taking orders */
+  trouble?: "soldout" | "closed";
+  /** taken, for whoever did (x-tail: their number's last four): their ticket */
+  ticket?: PresentTicket;
+  /** for its giver (x-key): when it was opened and taken, its order, and cents its goods come to with what's off them */
+  mine?: { openedAt: number | null; takenAt: number | null; goods: number; order: { code: string; tail: string } | null };
+  now: number;
+}
+export interface PresentTicket extends Pick<BuyerOrder, "code" | "seq" | "status" | "how" | "address" | "slot" | "track" | "picked"> {
+  /** sent by post */
+  post: boolean;
+  name: string;
+  point: PickupPoint | null;
+  rule: { label: string; hours: string } | null;
+  /** a group buy's goods are in */
+  arrived: Arrived | null;
+  door?: string;
+  run?: OrderPage["run"];
+}
+
+/**
+ * 一起点 (T169, src/engine/party.ts): one order several people fill. POST /tuan/api/offers/<id>/parties starts one, with the part of
+ * whoever does; POST /tuan/api/parties/<token> puts one's part in (none of anything: takes it out). The key each phone made for it
+ * (x-key) says whose it is.
+ */
+export interface PartInput {
+  name: string;
+  lines: { itemId: string; qty: number }[];
+}
+/** What whoever started it does (POST /tuan/api/parties/<token>/<move>): calls it off, takes somebody's part out, or says they've had somebody's money (or not after all). */
+export type PartyMove = "end" | "out" | "paid";
+/** One by its link, as anybody who has it may see it. */
+export interface PartyPage {
+  token: string;
+  /** which state of it this is: asked with it (x-since), there's nothing to read while it hasn't changed */
+  rev: string;
+  state: PartyState;
+  /** until when parts can be put in */
+  until: number;
+  shop: Pick<ShopCard, "slug" | "name" | "demo"> & { color: Color; logo: string | null };
+  offer: { id: string; kind: OfferKind; title: string; photo: string | null };
+  /** whose phone this is: which part is theirs, and whether they started it; `missed`: it was ordered a moment before theirs came. null: nobody's in it */
+  me: { id: string; host: boolean; missed?: true } | null;
+  /** the first is whoever started it */
+  parts: PartView[];
+  /** everybody's goods, in cents, what comes off them, and how many things that is; an estimate where something is weighed */
+  goods: number;
+  off: number;
+  pieces: number;
+  estimate: boolean;
+  /** while it's being filled: what a little more would take off, from what's counted for that now */
+  more?: { deals: SpendDeal[]; left: number };
+  /** …and why it can't be ordered as it is: something in it has run out, no day has all of it (哪几天有, T155), or nothing is ordered there just now */
+  trouble?: "soldout" | "days" | "closed";
+  order?: PartyOrder;
+  now: number;
+}
+export interface PartView {
+  id: string;
+  name: string;
+  /** `short`: not so much of it is left as everybody wants */
+  goods: { itemId: string; name: string; unit: Unit; qty: number; amount: number; photo: string | null; short?: true }[];
+  /** cents: their goods, before what comes off */
+  sum: number;
+  /** once it's an order: what their part of it comes to; and whether they've paid whoever paid (said to those two) */
+  share?: Share;
+  paid?: boolean;
+}
+/** …and the order it became: how it stands, and nothing of its buyer's but to them (`mine`). */
+export interface PartyOrder extends Pick<BuyerOrder, "seq" | "status" | "how" | "slot" | "track" | "picked"> {
+  post: boolean;
+  /** where it's picked up (or the area it's brought to), its address for a pickup, and the shop's hours */
+  place: string;
+  address: string;
+  hours: string;
+  arrived: Arrived | null;
+  /** cents, what it all comes to */
+  total: number;
+  mine?: { code: string; tail: string };
 }
 
 /** An order as its buyer sees it. */
@@ -1186,6 +1518,8 @@ export interface BuyerOrder {
   note: string;
   status: OrderStatus;
   paid: boolean;
+  /** when the shop marked it paid: its receipt's date (T149); absent in a copy a phone kept from before */
+  paidAt?: number | null;
   picked: boolean;
   /** when it was handed over (or sent), or null */
   pickedAt?: number | null;
@@ -1214,6 +1548,8 @@ export interface BuyerOrder {
   here: number | null;
   /** 拼单: its public name, for the link that invites friends */
   ref?: string;
+  /** 送礼物 (T158): who it's for, and the card; `took`: they chose when and where themselves, and what they typed is between them and the shop */
+  to?: { name: string; words: string; phone: string; took: boolean };
 }
 
 export interface OrderPage {
@@ -1232,6 +1568,8 @@ export interface OrderPage {
     away?: Away | null;
   };
   point: PickupPoint | null;
+  /** 送货路线 (T115): it's on its way: how many doors the driver has been to, and how many are still before this one */
+  run?: { gone: number; ahead: number };
   /** 门牌 (T111): where exactly it's picked up, once the shop has confirmed it and until it's in their hands; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   rule: DeliveryRule | null;
@@ -1244,10 +1582,16 @@ export interface OrderPage {
   invited?: { count: number; names: string[]; rewarded?: number };
   /** 商品问答 (once in their hands): questions about its goods for its buyer to answer */
   asked?: AskedQuestion[];
+  /** 订单留言 (T144, on the buyer's own page): whether they and the shop may still write on it, and where that stands (null: nothing's been written) */
+  talk?: { open: boolean; state: TalkState | null };
+  /** 下一团 (T154): its group buy has closed, and the one of the same series that takes orders now (its id), to order from again */
+  next?: string;
   /** 订单有问题 (on the buyer's own page): the problem they raised with what the shop answered, or null; and whether they may raise one now */
   issue?: Issue | null;
   mayIssue?: boolean;
   joined?: string | null;
+  /** 一起点 (T169): several people filled it: its link, and how many they were */
+  party?: { token: string; people: number };
   now: number;
 }
 
@@ -1270,6 +1614,9 @@ export interface MyOffer {
   closesAt: number;
   /** 定时开团: when it starts taking orders (as kept: it may have come), or null */
   opensAt: number | null;
+  /** 每周都开 (T154); and it put itself up in the last three days */
+  weekly?: true;
+  rolled?: true;
   /** orders that stand, and how many of them nobody has confirmed yet */
   orders: number;
   fresh: number;
@@ -1344,14 +1691,29 @@ export interface MyShop {
   reviews: { stars: number | null; count: number; waiting: number };
   /** 商品问答: questions asked (not hidden), and how many the shop hasn't answered */
   questions: { count: number; waiting: number };
+  /** 订单留言 (T144): the orders whose buyer wrote something nobody at the shop has looked at, for whoever works its orders; absent: none */
+  talks?: number;
+  /** …of them, the ones that only say they've paid (我付好了, T150); absent: none */
+  claims?: number;
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
+  /** 帮人开店 (T122): got ready for somebody who hasn't taken it yet: its link (the site's owner alone) */
+  give?: Give;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
   /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
   booking?: ShopFloor;
+  /** 一次加好照片 (T132): how many of its goods have no picture, for whoever may change what it sells; absent: none */
+  bare?: number;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
+  /** 送货路线 (T115): what's agreed to and to be brought to people's doors, for whoever may handle orders, and the rounds of it on now; absent: nothing */
+  bring?: { n: number; runs?: RoundSaid[] };
   custom?: { on: boolean; fresh: number; due: number; open: number; /** anybody has asked it for something, ever */ asked: boolean };
+}
+
+/** 帮人开店 (T122): the shop as whoever has its link looks it over before taking it. */
+export interface TakePage {
+  shop: ShopCard;
 }
 
 /** Waiting for the site's owner; sent back to be changed; let in; turned down. */
@@ -1395,6 +1757,11 @@ export interface OwnerTask {
   ageMs: number;
 }
 
+/** 出错的地方 (T135), for the site's owner: what broke, the latest first. */
+export interface FaultsPage {
+  faults: FaultSeen[];
+}
+
 export interface OwnerTasks {
   counts: Record<OwnerTask["kind"], number>;
   oldest: OwnerTask[];
@@ -1418,6 +1785,8 @@ export interface PushKey {
 /** A phone asks to be told, or not any more: of a merchant's new orders (POST /tuan/api/my/push), of an order's moves (POST /tuan/api/orders/<code>/push). */
 export interface PushInput {
   do: "on" | "off";
+  /** 早上一条 (T119), for a merchant's phone: whether it hears each morning what's due too; left out: as it was */
+  morning?: boolean;
   /** as the browser gives it (PushSubscription.toJSON()) */
   sub: { endpoint: string; keys: { p256dh: string; auth: string } };
   lang: "zh" | "en";
@@ -1430,6 +1799,46 @@ export interface PushState {
   goods?: number;
   /** a phone's kept shops (POST /tuan/api/shops/push): how many it's told of (the live ones) */
   shops?: number;
+}
+/** 到货告诉我 (T126): a phone asks to hear when a sold-out good is back (POST /tuan/api/offers/<id>/goods/<good>/wait), takes it back, or asks whether it still waits. `sub`: where it can be told; one that can't be still counts. */
+export interface WaitInput {
+  do: "on" | "off" | "check";
+  /** what it was given when it asked */
+  token?: string;
+  sub?: PushInput["sub"];
+  lang?: "zh" | "en";
+}
+export interface WaitState {
+  on: boolean;
+  token?: string;
+  /** it can be had now: nothing to wait for */
+  here?: boolean;
+  /** an example shop's: nothing is kept, and nobody's told */
+  demo?: boolean;
+}
+/** 有位告诉我 (T128): a phone waits for a time that's full at a shop that takes bookings, or any time that day (`at` null), or no more (POST /tuan/api/shops/<slug>/booking/wait). The answer is a WaitState: `here`, it's free now. */
+export type SeatAsk = ({ do: "on"; sub?: PushInput["sub"]; lang?: "zh" | "en" } & (SeatWanted | { token: string })) | { do: "off"; tokens: string[] };
+/** How the times a phone waits for stand, in the order it asked ({ tokens }, POST /tuan/api/seats): null where there's nothing to wait for any more. */
+export interface SeatsPage {
+  seats: ("full" | "free" | null)[];
+}
+/** 一次加好照片 (T132): the goods of a shop that have no picture (GET /tuan/api/my/shops/<slug>/pictures), and what's left of them once some are put in ({ pictures: Pictured[] }). */
+export interface PicturesPage {
+  goods: BareGood[];
+}
+/** 现在有多少 (T126): a list's goods and what there is of each now (GET /tuan/api/my/offers/<id>/stock), the same answer once it's changed ({ changes: StockChange[] }). */
+export interface StockPage {
+  offer: { id: string; kind: OfferKind; title: string; /** a shop's own goods whose buyers book a time: so much a day is by the day they're for (T156) */ times?: true };
+  goods: StockGood[];
+  /** just changed: how many phones that waited are told, and whether at once or in the morning */
+  told?: { phones: number; now: boolean };
+}
+/** 成本 (T151): what a list's goods cost its shop (GET /tuan/api/my/offers/<id>/costs), for those who see its numbers; the same answer once it's changed ({ changes: CostChange[], past }). */
+export interface CostPage {
+  offer: { id: string; kind: OfferKind; title: string };
+  goods: CostGood[];
+  /** a group buy's: cents its deals took off and that were given back */
+  less: number;
 }
 /** What a merchant's notification says once its button was pressed (POST /tuan/api/push/act). */
 export interface PushActed {
@@ -1453,6 +1862,14 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   notes: Record<string, CustomerNote>;
   /** 订单有问题: the problems its buyers raised, by order code */
   issues: Record<string, Issue>;
+  /** 订单留言 (T144): where the writing on its orders stands, by order code, for those with any */
+  talks?: Record<string, TalkState>;
+  /** 成本 (T151): what a price unit of its goods costs, by their ids, for those who see the shop's numbers; absent for the rest, and for a shop's own goods */
+  costs?: Record<string, number>;
+  /** 每周都开 (T154, src/engine/rolls.ts): what the next one will be, for one that comes every week and whose next isn't up (why it waits, once this one has closed: heldOf) */
+  coming?: { title: string; closesAt: number; opensAt: number | null };
+  /** the one that came after it, by itself or by hand */
+  next?: { id: string; title: string; closesAt: number; opensAt: number | null };
   /** 开团提醒: the phones that asked to be told when it opens, while it's still to open (else 0) */
   reminders: number;
   /** 店员账号: this account's part in its shop (a helper confirms, marks paid and handed over, weighs and gives tracking numbers; the rest isn't theirs) */
@@ -1470,7 +1887,7 @@ export interface MyOfferDoc {
   revision: number;
   /** `tax`: 税和小费 (T73), what the shop charges, where it charges anything */
   shop: Pick<Shop, "slug" | "name" | "kind" | "status"> & { tax?: ShopTax };
-  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
+  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots"> & { /** 每周都开 (T154) */ weekly?: Weekly | null };
   items: (Item & { used: boolean; pack?: string })[];
   /** `door`: 门牌 (T111), what only the ticket of a confirmed order says */
   points: (PickupPoint & { used: boolean; door: string })[];
@@ -1505,7 +1922,7 @@ export type OrderMove =
 
 /** What a merchant does to a group buy. */
 /** What a merchant does to a group buy: open it, close it, say the goods are in (with a line on when and where), or take that back; `opennow`: 定时开团, open one put up ahead without waiting for its time. */
-export type OfferMove = { do: "open" } | { do: "close" } | { do: "opennow" } | { do: "arrived"; note: string } | { do: "unarrived" };
+export type OfferMove = { do: "open" } | { do: "close" } | { do: "opennow" } | { do: "arrived"; note: string } | { do: "unarrived" } | { do: "weekly"; weekly: Weekly | null };
 
 /** 订单动态: an order's timeline, the oldest first, for its shop's people (src/engine/timeline.ts). */
 export interface StepsPage {

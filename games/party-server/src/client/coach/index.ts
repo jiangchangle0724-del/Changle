@@ -40,8 +40,10 @@ export function glowOf(move: Move | null): CoachInput["glow"] {
   return { hands: 0.7, feet: 1 };
 }
 
-/** What the coach dances on a beat of a run: the move (where in its 8-count), or a clap on the beat. */
+/** What the coach dances on a beat of a run: the move (where in its 8-count; in a lesson maybe only its feet or its hands), getting everybody ready for it, or a clap on the beat. */
 export function doingAt(b: RunBeat, frac: number): { doing: Doing; p: number } {
-  if (b.move) return { doing: { kind: "move", id: b.move.id }, p: b.count - 1 + frac };
+  if (b.part && b.ready) return { doing: { kind: "ready", part: b.part }, p: b.count - 5 + frac };
+  if (b.move && (b.part === "feet" || b.part === "hands")) return { doing: { kind: "move", id: b.move.id, only: b.part }, p: b.count - 1 + frac };
+  if (b.move) return { doing: { kind: "move", id: b.move.id }, p: (b.over ?? 0) + b.count - 1 + frac };
   return { doing: { kind: "clap" }, p: frac };
 }

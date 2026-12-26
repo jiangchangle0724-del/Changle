@@ -6,6 +6,9 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { reminderOf } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
+import { txns } from "../../../src/app/ledger";
+import { tellingOf } from "../../../src/app/onemoney";
+import { storyYear } from "../../../src/app/storyyear";
 import { reviewDue } from "../../../src/app/reviewDue";
 import type { StatementDue } from "../../../src/app/statements";
 import { unsorted } from "../../../src/app/unsorted";
@@ -14,7 +17,7 @@ import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../first-words";
 import { Accounts, type Lifted } from "./Accounts";
 import { Ahead } from "./Ahead";
-import { WalletArt } from "./art";
+import { DoorArt } from "./art";
 import { Spend, monthName } from "./charts";
 import { todayHere, useLang } from "./common";
 import { Chevron, MARK, Sign, Swatch } from "./glyphs";
@@ -24,8 +27,9 @@ import { dayText, useSpendBars } from "./meters";
 import { MonthCard } from "./MonthCard";
 import { Plans } from "./Plans";
 import { standalone } from "./install";
-import { isDemo } from "./room";
+import { isDemo, useRates } from "./room";
 import { screen } from "./screen";
+import { parted } from "./sentence";
 
 /**
  * Whether the home has been drawn since the page was opened: the first time, it comes together (its first card rises
@@ -34,6 +38,8 @@ import { screen } from "./screen";
 let arrived = false;
 /** How long the coming together takes, all of it (styles.css: `.dash-arrive`), after which it is taken away. */
 const ARRIVAL = 1600;
+
+const PLUS = "M12 5v14M5 12h14";
 
 /** How to begin, with nothing in the vault yet. */
 const STEPS = [["start1", "start1Why"], ["start2", "start2Why"], ["start3", "start3Why"]] as const;
@@ -47,7 +53,7 @@ export function WayIn({ sign, said, why, go }: { sign?: string; said: string; wh
       {sign ? <Sign d={sign} /> : <Swatch category={null} />}
       <span class="sort-prompt-text">
         <span>{said}</span>
-        <span id={id} aria-hidden="true">{why}</span>
+        <span id={id} aria-hidden="true">{parted(why)}</span>
       </span>
       <Chevron />
     </button>
@@ -68,31 +74,68 @@ export function InsightSkeleton() {
 }
 
 const Noticed = screen(() => import("./Insights"), "Insights", (m) => m.Noticed, null, InsightSkeleton);
+const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, null, () => <p class="hint" aria-hidden="true">{"\u00a0"}</p>);
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
+const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
+export const Year = screen(() => import("./Year"), "Year", (m) => m.Year, "reportTitle");
 
-/** Shared by the home (`small`, beside its heading) and Transactions. Don't warm the sheet with the tabs. */
+/**
+ * What a button that opens a sheet needs. The sheet's code comes the first time it is asked for, from the moment the
+ * finger is down (it isn't warmed with the tabs); the screen stays as it is until then, with no page's outline drawn
+ * into the middle of it.
+ */
+function useSheetButton(sheet: { preload: () => Promise<void> }, open: () => void) {
+  const [coming, setComing] = useState(false);
+  const fetched = () => sheet.preload().catch(() => {});
+  return {
+    type: "button", "aria-haspopup": "dialog", "aria-busy": coming, onPointerDown: fetched,
+    onClick: () => { setComing(true); void fetched().then(() => { setComing(false); open(); }); },
+  } as const;
+}
+
+/** A way to write a line down by hand: a pill on the home and over the transactions, or a row that says why (the import page). */
+export function EnterEntry({ store, initial, saved, changed, row }: Omit<Parameters<typeof Enter>[0], "back"> & { row?: { said: string; why: string } }) {
+  const [open, setOpen] = useState(false), button = useSheetButton(Enter, () => setOpen(true));
+  return <>
+    {row ? <WayIn sign={PLUS} {...row} go={button.onClick} />
+      : <button {...button} class="ask-entry is-small" aria-label={t("ledgerEnter")}><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={PLUS} /></svg><span class="ask-name">{t("enterShort")}</span></button>}
+    {open && <Enter store={store} initial={initial} saved={saved} changed={changed} back={() => setOpen(false)} />}
+  </>;
+}
+
+/** Shared by the home (`small`, beside its heading) and Transactions. */
 export function AskEntry({ store, vault, spent, small = false }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; small?: boolean }) {
   // (the question it opens with: none, or the one whose lines the person has just come back from)
   const [open, setOpen] = useState<string | null>(() => askedLast.take(vault) ?? null);
   return <>
-    <button type="button" class={small ? "ask-entry is-small" : "ask-entry"} aria-haspopup="dialog" onClick={() => setOpen("")}>
+    <button {...useSheetButton(Ask, () => setOpen(""))} class={small ? "ask-entry is-small" : "ask-entry"}>
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M8 19 3.5 21l1-5A9 9 0 1 1 8 19ZM9.5 8.5a2.6 2.6 0 1 1 4 2.2Q12 11.6 12 13M12 16h.01" />
       </svg>
-      {t("askTitle")}
+      <span class="ask-name">{t("askTitle")}</span>
       {!small && <span aria-hidden="true">{t("askPrompt")}</span>}
     </button>
     {open !== null && <Ask store={store} vault={vault} first={open} spent={spent} back={() => setOpen(null)} />}
   </>;
 }
 
+/** What there is to do at once, beside the home's hello: write a line down, and ask (once there is something to ask about). */
+export function HomeWays({ store, vault, spent, changed }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; changed: () => void }) {
+  return <div class="home-ways">
+    <EnterEntry store={store} changed={changed} />
+    {txns(store).length > 0 && <AskEntry store={store} vault={vault} spent={spent} small />}
+  </div>;
+}
+
 /** The month the person last chose on the home, for coming back to it from a screen laid over it. No amounts. */
 let chosen: { vault: string; currency?: string; month?: string } | null = null;
 
-export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, invite }: {
+export function Dashboard({ store, coming, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, invite }: {
   store: Store | null; vault: OpenVault; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
+  /** A new device is still fetching the vault: nothing in it yet says nothing about it. */
+  coming?: boolean;
   /** C77: the month's calendar of pay and bills */
   calendar?: () => void;
   /** What we would like to ask the person, now and then: under all there is of their own money. It comes late, too: last, it moves nothing. */
@@ -112,11 +155,17 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   const [kept, keep] = useState(() => chosen?.vault === vault.id ? chosen : { vault: vault.id });
   const choose = (next: { currency?: string; month?: string }): void => keep(chosen = { vault: vault.id, ...next });
   // `changes`: the records changed (an import, a category, a sync), so everything is worked out again
-  const home = useMemo(() => store && homeOf(store, today, wide ? 12 : 6), [store, store?.changes, today, wide]);
+  // (and `telling`: exchange rates came, or are gone by another way: onemoney.ts)
+  const telling = store && tellingOf(store);
+  const home = useMemo(() => store && homeOf(store, today, wide ? 12 : 6), [store, store?.changes, telling, today, wide]);
   const unfiled = useMemo(() => store && sort ? unsorted(store).length : 0, [store, store?.changes]);
   const root = useRef<HTMLDivElement>(null);
   useSpendBars(root);
+  const [told, tell] = useState(false), yearly = useSheetButton(Year, () => tell(true));
   const [, redraw] = useState(0);
+  // (a line of where the money went, under the mouse: its petals come forward)
+  const [pointed, point] = useState<string | null>(null);
+  useRates(store);
   if (!store || !home) return <div class="dashboard" />;
 
   const zh = getLang() === "zh";
@@ -138,6 +187,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     return s.missing.length > 1 ? t("todoSince", { name, day, n: s.missing.length }) : t("todoOne", { name, day });
   };
   const due = review ? reviewDue(store, today) : null;
+  // (around the turn of the year, once there is enough of it to tell)
+  const year = storyYear(today), tale = year && of && of.months.filter((m) => m.month.startsWith(year) && m.lines > 9).length > 1 ? year : null;
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = home.lines > 0 && !isDemo() ? reminderOf(store) : null;
   const todo = [
@@ -145,11 +196,12 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     unfiled > 0 && sort && { key: "sort", said: t("sortPrompt", { n: unfiled }), why: t("sortPromptWhy"), go: sort },
     due && review && { key: "review", sign: MARK.month, said: t("reviewPrompt", { month: monthName(due) }), why: t("reviewPromptWhy"), go: () => review(due) },
     reminder && { key: "export", sign: MARK.lock, said: t("todoExport"), why: reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days }), go: privacy },
+    tale && { key: "year", sign: MARK.year, said: t("yearReady", { year: tale }), why: t("yearReadyWhy"), go: yearly.onClick },
   ].filter((x) => !!x);
   return <div ref={root} class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {standalone() && <PullSync store={store} refresh={() => redraw((n) => n + 1)} />}
     {/* (an empty vault: how to begin, and what it comes to) */}
-    {home.lines === 0 && <section class="start" aria-labelledby="start-title">
+    {home.lines === 0 && (coming ? <div class="skeleton" aria-hidden="true" /> : <section class="start" aria-labelledby="start-title">
       <div class="panel">
         <h2 class="sub" id="start-title">{t("startTitle")}</h2>
         <ol class="points">
@@ -159,10 +211,11 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
         {/* (what it looks like with statements in it, before bringing one: the demo, made-up figures, in this tab) */}
         {!isDemo() && <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>}
       </div>
-      <WalletArt />
-    </section>}
+      <DoorArt />
+    </section>)}
     <div class="dash-main">
-      {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview}
+      {of && month && <MonthCard of={vault.id} months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))} asked={pointed === null ? undefined : pointed || null}
+        note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
         pick={many && <div class="currency-pick" role="group" aria-label={t("currencyPick")}>
           {home.months.map((m) => <button type="button" key={m.currency} aria-pressed={m.currency === currency} onClick={() => choose({ currency: m.currency })}>{m.currency}</button>)}
         </div>} />}
@@ -179,7 +232,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           <span class="sub" id="dash-where">{t("whereTitle", { month: monthName(month) })}{many ? ` · ${currency}` : ""}</span>
           <span class="panel-more">{t("whereAll")}</span><Chevron />
         </button></h2>
-        <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
+        <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} onAt={point} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
       </section>}
       {home.lines > 0 && <Plans budgets={home.budgets} goals={home.goals} goalReady={home.goalReady} categoryText={categoryText} toBudgets={budgets} toGoals={goals} />}
       {/* (last of what is theirs: they come once the home has painted, and grow when all of them are asked for) */}
@@ -188,5 +241,6 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           open={(i) => i.kind === "copies" || !spent ? ledger(null) : spent(i.pick)} />}
       {invite}
     </div>
+    {told && tale && <Year store={store} year={tale} back={() => tell(false)} />}
   </div>;
 }

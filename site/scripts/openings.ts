@@ -1,7 +1,7 @@
 import { GAMES } from "../src/games/registry";
 import { hourAt, nearest, skyOver, sunOver } from "../src/tv/daylight";
 import { neonSize } from "../src/tv/NeonSign";
-import { BLUR, LANTERNS, roomArt } from "../src/tv/roomArt";
+import { BLUR, LANTERNS, roomArt, feastRoom } from "../src/tv/roomArt";
 import { FAIR } from "../src/tv/weather";
 
 /**
@@ -98,7 +98,8 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
           shell.querySelector(".room-air").style.setProperty("--sky", sky[dawn ? 2 : 1]);
           if (hour !== "night") shell.querySelector(".room-stars").remove();
           shell.querySelector(".room-city").src = ${JSON.stringify(roomArt("city-night"))}.replace("night", hour);
-          shell.querySelector(".room-walls").src = ${JSON.stringify({ night: roomArt("room-night"), dusk: roomArt("room-dusk"), day: roomArt("room-day") })}[hour];
+          var worn = document.documentElement.dataset.skin;
+          shell.querySelector(".room-walls").src = worn ? ${JSON.stringify(feastRoom("xmas", "night")).replace(/xmas/, '" + worn + "').replace(/\.webp"$/, '" + (hour === "night" ? "" : "-" + hour) + ".webp"')} : ${JSON.stringify({ night: roomArt("room-night"), dusk: roomArt("room-dusk"), day: roomArt("room-day") })}[hour];
           var blur = shell.querySelector(".room-soft > img");
           blur.style.background = "url(" + ${JSON.stringify(BLUR)}[hour] + ") 0 0 / 100% 100%";
           blur.src = hour === "night" ? ${JSON.stringify(roomArt("soft"))} : ${JSON.stringify(roomArt("soft-day"))}.replace("day", hour);`;

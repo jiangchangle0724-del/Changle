@@ -7,6 +7,10 @@
 /* ---------- the page ---------- */
 .tool-page.day {
   gap: 0;
+  /* where the page runs up behind the phone's own clock (opened from the home screen), an iPhone blurs what is under
+     that and a little of what follows: the header stands clear of it */
+  --dip: calc(var(--safe-top) * 0.3);
+  padding-top: var(--dip);
 }
 /* (a white round button is seen whole, so it stands on the page's edge with the rest) */
 .day .ui-game-header {
@@ -143,7 +147,7 @@
 .windows {
   /* as tall as the page has room for, never too small to tell what's in it */
   --rows: var(--n);
-  --high: clamp(var(--least), calc((100svh - var(--safe-top) - var(--safe-bottom) - var(--rest) - var(--card) - (var(--rows) - 1) * 10px) / var(--rows)), var(--tallest));
+  --high: clamp(var(--least), calc((100svh - var(--safe-top) - var(--dip) - var(--safe-bottom) - var(--rest) - var(--card) - (var(--rows) - 1) * 10px) / var(--rows)), var(--tallest));
   --card: 0px;
   --least: 84px;
   --tallest: 148px;
@@ -560,6 +564,13 @@ input.arrange-name:focus {
   box-shadow: var(--shadow-flat);
   color: var(--color-text-2);
 }
+.arrange-find:focus-within {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
+/* (Chrome's own × is blue) */
+.arrange-find input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
 .arrange-find input {
   flex: 1;
   min-width: 0;
@@ -584,6 +595,10 @@ input.arrange-name:focus {
 }
 .arrange-adds .day-chip {
   padding: 0 var(--space-3);
+}
+/* while one is looked for, there's room under the field for it to stand at the sheet's top */
+.arrange-found[data-looking] {
+  min-height: var(--screen-h, 88dvh);
 }
 .arrange-none {
   color: var(--color-text-2);
@@ -800,7 +815,7 @@ img.share-pic {
 .notes {
   /* what the header, the line above, the keypad and the row over it leave, shared out */
   --keys: calc(4 * clamp(40px, 6.6svh, 54px) + 21px);
-  --high: clamp(54px, calc((100svh - var(--safe-top) - var(--safe-bottom) - 206px - var(--keys) - (var(--n) - 1) * 8px) / var(--n)), 94px);
+  --high: clamp(54px, calc((100svh - var(--safe-top) - var(--dip) - var(--safe-bottom) - 206px - var(--keys) - (var(--n) - 1) * 8px) / var(--n)), 94px);
   --shadow-note: 0 1px 2px color-mix(in oklab, var(--night) 16%, transparent), 0 10px 18px -12px color-mix(in oklab, var(--night) 62%, transparent);
   display: grid;
   gap: var(--space-2);
@@ -1196,7 +1211,7 @@ img.share-pic {
     column-gap: var(--space-6);
   }
   .notes {
-    --high: clamp(54px, calc((100svh - var(--safe-top) - var(--safe-bottom) - 152px - (var(--n) - 1) * 8px) / var(--n)), 118px);
+    --high: clamp(54px, calc((100svh - var(--safe-top) - var(--dip) - var(--safe-bottom) - 152px - (var(--n) - 1) * 8px) / var(--n)), 118px);
     align-content: start;
   }
   .cash-year {

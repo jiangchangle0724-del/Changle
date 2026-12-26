@@ -137,7 +137,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       const { items } = await offerOf(request, id);
       await page.goto(url + "/" + items[0].id);
       await page.getByRole("radio", { name: "大盒" }).click();
-      await page.locator(".detail-acts .keep").click();
+      await page.locator(".detail-acts .keep[aria-pressed]").click();
       await page.goto("/tuan/me");
       const first = page.locator(".home-block h2").first();
       const title = zh ? "收藏的商品 · 1" : "Saved items · 1";
@@ -192,6 +192,9 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       const thanks = page.getByRole("heading", { name: zh ? "谢谢你的评价" : "Thanks for your review" });
       await expect(thanks).toBeVisible();
       await page.reload();
+      // (a reload stays where the page was; from its top, the thanks are on the first screen)
+      await expect(thanks).toBeVisible();
+      await page.evaluate(() => scrollTo(0, 0));
       await expect(thanks).toBeInViewport();
       await above(thanks, page.getByRole("button", { name: zh ? "再来一单" : "Order again" }));
       await above(thanks, page.locator(".invite"));
@@ -249,7 +252,8 @@ test("05 another phone earns one coupon on handover, before any review", async (
   await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
   await open(page, code);
   await expect(page.locator(".invite-reward")).toHaveText("朋友首单拿到货，你得 $5.25 券");
-  await page.getByRole("button", { name: "复制邀请链接" }).click();
+  await page.getByRole("button", { name: "发给朋友" }).click();
+  await page.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   const friend = await phone(browser);
   await friend.goto((await copied(page))!);
   await expect(friend.locator(".invite-from")).toContainText("小*");

@@ -19,7 +19,7 @@ import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/pro
 import type { NetStats } from "../line";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
-import { lookOf, peopleKit, Person, SCENE_PER_WORLD, setRim, setShine, type Mood, type PeopleKit } from "../people";
+import { lookOf, peopleKit, Person, SCENE_PER_WORLD, setRim, setShine, stanceOf, type Mood, type PeopleKit, type Stance } from "../people";
 import { addBike } from "./bike";
 import { addCinema, titleShot } from "./cinema";
 import { addCrackers } from "./crackers";
@@ -39,6 +39,8 @@ import { addModeFx, GIANT, type ModeFx, type ModeShow } from "./modeFx";
 import { lampFloor, night, setSpotlight, underLamps } from "./night";
 import { PLACE_FILES } from "../placeFiles";
 import { loadPlace, type Place } from "./place";
+import { letGoOfShared } from "./letGo";
+import { comparesDepth } from "./softShadows";
 import { addSky } from "./sky";
 import { onPhoto } from "./snapshot";
 import { addPartyLight, PARTY_FROM_MS, partySpots, partyStep, partyWay, type PartySpot } from "./party";
@@ -50,6 +52,9 @@ const HOUSE_DOWN = 0.62;
 /** Start fetching the people's files (with the arena's own code, while the lobby is up). */
 export function preloadPeople(): void {
   void peopleKit().catch(() => undefined);
+  // (while there's nothing else to do; a round that begins before then tries it itself)
+  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 300));
+  idle(() => void comparesDepth());
 }
 
 interface Props {
@@ -128,7 +133,8 @@ interface Visual {
   roll: number;
   /** knocked back: which way the body faces while it flies (towards the blow), or null */
   push: number | null;
-  pose: Pose;
+  /** (stunned: down on the floor; dizzy: a wrong punch of its own, and it sways where it stands) */
+  pose: Stance;
   poseStartedAt: number;
 }
 type FrameMetrics = { fps: number; avg: number; p95: number; slow: number; quality: RenderQuality; dpr: number; draws: number; js: number; trip: number; late: number };
@@ -946,7 +952,7 @@ export function Arena3D(props: Props) {
     // real shadows from the key light (2026-12-03, the look one step up again): soft, the same for
     // everyone; the map's size follows the quality (the shaders never change, so nothing is rebuilt)
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = comparesDepth() ? THREE.PCFShadowMap : THREE.BasicShadowMap;
 
     const palette = readPalette();
     const scene = new THREE.Scene();
@@ -1596,17 +1602,17 @@ export function Arena3D(props: Props) {
         const velocityX = on.vx;
         const velocityY = on.vy;
         let facing = avatar.f;
-        let pose = avatar.p;
+        let pose: Stance = stanceOf(avatar.p, avatar.z);
         if (mine && !over) {
           // (it faces the way it goes now, as the rules will turn it, not the way the room last saw)
           if (avatar.p !== "stunned" && Math.hypot(on.vx, on.vy) > 0.65) facing = Math.atan2(on.vy, on.vx);
-          pose = ownPose(avatar.p, frameNow);
+          pose = stanceOf(ownPose(avatar.p, frameNow), avatar.z);
         }
         let targetX = sceneX(worldX);
         let targetZ = sceneZ(worldY);
         // how fast the legs go: over the floor under the feet (the transit hall's walkway carries everyone on
         // it, so someone standing on it glides; the rules count the walkway in the body's speed)
-        let targetSpeed = pose === "stunned" || over ? 0 : Math.hypot(velocityX - drift.current.x, velocityY - drift.current.y);
+        let targetSpeed = pose === "stunned" || pose === "dizzy" || over ? 0 : Math.hypot(velocityX - drift.current.x, velocityY - drift.current.y);
         // (the ring round the winner: on the way to a place in it, then dancing there, facing them)
         const spot = over && !replay ? partyTo[index] : null;
         const start = partyFrom[index];
@@ -1654,7 +1660,7 @@ export function Arena3D(props: Props) {
           // (the stand-ins have no fall of their own: a burst where they were hit)
           if (pose === "stunned" && !kit && !reduced) burst(visual.x, visual.z, time, "spark");
           // a fist out: its swoosh, the same for everyone (a puncher who hit a passer-by is stopped mid-punch)
-          if (pose === "punch" || (pose === "stunned" && visual.pose === "windup")) effects.punch(visual.x, visual.z, visual.facing, time);
+          if (pose === "punch" || (pose === "dizzy" && visual.pose === "windup")) effects.punch(visual.x, visual.z, visual.facing, time);
           // the tagged player bursts into confetti as they go down
           if (pose === "stunned" && tagPop) {
             tagPop = false;
@@ -1664,7 +1670,8 @@ export function Arena3D(props: Props) {
           visual.poseStartedAt = time;
         }
         // knocked back, a body turns to face the blow and falls away from it (the rules push it, it doesn't steer)
-        if (pose !== "stunned") visual.push = null;
+        const staggered = pose === "stunned" || pose === "dizzy";
+        if (!staggered) visual.push = null;
         else if (Math.hypot(aheadX, aheadZ) > 0.02) visual.push = Math.atan2(-aheadX, -aheadZ);
         const yaw = visual.push ?? Math.PI / 2 - facing;
         const angularDelta = Math.atan2(Math.sin(yaw - visual.facing), Math.cos(yaw - visual.facing));
@@ -1676,10 +1683,9 @@ export function Arena3D(props: Props) {
         // a body leans into a start and into a turn (a turn to its left, a bigger facing, leans it left: a negative roll)
         visual.lean += ((reduced ? 0 : Math.max(-0.08, Math.min(0.1, accelerating * 0.0025))) - visual.lean) * (1 - Math.exp(-delta / 120));
         visual.roll += ((reduced ? 0 : Math.max(-0.12, Math.min(0.12, -(turning / Math.max(1, delta)) * visual.speed * 1.4))) - visual.roll) * (1 - Math.exp(-delta / 120));
-        const staggered = pose === "stunned";
         const ringPulse = staggered && !reduced ? 1 + Math.abs(Math.sin(clock * 12 + index)) * 0.55 : 0;
         if (ringPulse > 0) writeInstance(impactRings, activeImpactRings++, dummy, visual.x, 0.055, visual.z, 0, ringPulse, ringPulse, ringPulse);
-        writeInstance(shadows, index, dummy, visual.x + 0.12, SHADOW_Y, visual.z - 0.08, 0, staggered ? 1.0 : 0.78, 1, staggered ? 0.86 : 0.7);
+        writeInstance(shadows, index, dummy, visual.x + 0.12, SHADOW_Y, visual.z - 0.08, 0, pose === "stunned" ? 1.0 : 0.78, 1, pose === "stunned" ? 0.86 : 0.7);
         if (kit) {
           // (a level where everyone wears the same, or the one after it: other clothes)
           if (people[index] && dressed[index] !== alike.current) {
@@ -1695,7 +1701,7 @@ export function Arena3D(props: Props) {
           person.root.rotation.set(visual.lean, visual.facing, visual.roll, "YXZ");
           // (at the night market, anyone standing at a stall eats: the same rule as the tasting, for every body)
           const atStall = props.arena === "market" && stallAt(worldX, worldY) >= 0;
-          person.update((delta * pace) / 1000, time, visual.speed, pose, impactType.current, moodAt(visual.x, visual.z, time), reduced, atStall);
+          person.update((delta * pace) / 1000, time, visual.speed, pose, moodAt(visual.x, visual.z, time), reduced, atStall);
           // (the lights out: whoever looks at their phone lights it)
           if (phones && person.phoneLit > 0.02) phones.add(person.phonePosition(headAt), visual.facing, person.phoneLit, camera);
           if (person.hitFx) {
@@ -1729,6 +1735,7 @@ export function Arena3D(props: Props) {
           // body; landed, their name stands over it, its face as things go for them
           const seat = avatar.s ?? 0;
           const down = visual.pose === "stunned";
+          const reeling = down || visual.pose === "dizzy";
           let guest = guests.get(seat);
           if (!guest) {
             guest = { marker: addMarker(scene, { seat, label: "", font: palette.font, night: palette.onMe, paper: palette.ink, aim: palette.marking, guest: true }), seenAt: time };
@@ -1737,9 +1744,9 @@ export function Arena3D(props: Props) {
           }
           guest.seenAt = time;
           const shown = !titled.current || stageK > STAGE_NAMES;
-          guest.marker.update(time, shown ? { body: index, x: visual.x, z: visual.z, down } : null, down ? "dizzy" : "happy", reduced);
+          guest.marker.update(time, shown ? { body: index, x: visual.x, z: visual.z, down } : null, reeling ? "dizzy" : "happy", reduced);
           if (guest.marker.landed && !reduced) burst(guest.marker.landed.x, guest.marker.landed.z, time, "spark");
-          const mood: DangoMood = down ? "dizzy" : visual.pose === "windup" || visual.pose === "punch" ? "fierce" : "happy";
+          const mood: DangoMood = reeling ? "dizzy" : visual.pose === "windup" || visual.pose === "punch" ? "fierce" : "happy";
           const tag = tagAt(tagCount++);
           const key = `4${seat}${hatOf(seat)}${mood}${avatar.n}`;
           if (tag.painted !== key) {
@@ -2091,6 +2098,7 @@ export function Arena3D(props: Props) {
       noMorePhotos();
       photoAsked?.done(null);
       resizeObserver?.disconnect();
+      letGoOfShared(renderer, scene);
       // (the people's bodies and looks are kept for the next round: only their clocks go)
       for (const person of people) {
         if (!person) continue;
@@ -2103,6 +2111,7 @@ export function Arena3D(props: Props) {
       switches?.dispose();
       questSpots?.dispose();
       spot?.dispose();
+      kit?.letGo();
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.InstancedMesh) {
           object.geometry.dispose();
@@ -2134,9 +2143,9 @@ export function Arena3D(props: Props) {
       bloom?.dispose();
       key.shadow.map?.dispose();
       renderer.dispose();
-      // (and everything this canvas still holds on the graphics chip, at once: the people are kept for the
-      // next round, and each place used to leave their shapes and pictures behind there, a hundred and
-      // fifty buffers a round, until the page was closed)
+      // (and everything this canvas still holds on the graphics chip, at once: not whenever the browser gets
+      // round to it. Its picture first, which stays with a canvas that has lost its chip)
+      canvas.width = canvas.height = 1;
       renderer.forceContextLoss();
     };
   }, [props.arena, again]);

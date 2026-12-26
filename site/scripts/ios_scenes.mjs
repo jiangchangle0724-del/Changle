@@ -151,6 +151,13 @@ function never(up, next, { seats = 6, fingers = 0, ...more } = {}) {
   const t = { mode: "never", n: 8, up: lay(10, up), next: lay(11, next), picked: [], paid: null, drinks: { p0: 2, p3: 1 }, lost: {}, out: [], tally: {}, piles: { never: Array.from({ length: 90 }, (_, i) => i), likely: Array.from({ length: 90 }, (_, i) => i) }, own: none(), ai: none(), lastWho: null, twistAgo: 0, lastTwist: null, titlesAgo: 3, ...more };
   return { "changle.game.prompts": { v: 4, at: "now", table: people(seats).map((p) => `${p.id}:${p.name}`).join("|"), data: { t, packs: ["spicy", "life", "awk", "love", "party", "abroad", "work"], fingers, twists: true } } };
 }
+/** the same with 谁干的 under way (games/whoTable.ts `WhoTable`) */
+function whodid(more, { seats = 6 } = {}) {
+  const kept = never({ kind: "cover" }, { card: says.night }, { seats, n: 0, drinks: {} })["changle.game.prompts"];
+  const deed = (id, by, card) => ({ id, by, zh: card.zh, en: card.en, cat: card.cat });
+  const who = { phase: "guess", turn: seats, pile: [deed(2, "p3", says.gym), deed(3, "p4", says.night), deed(4, "p0", says.photo)], up: deed(1, "p1", says.ktv), n: 2, pointed: [], told: null, cold: [], tally: { p0: { a: 2 }, p1: { a: 1, s: 1 } }, drinks: { p0: 2, p3: 1 }, used: [], seq: 9, ...more };
+  return { "changle.game.prompts": { ...kept, data: { ...kept.data, who } } };
+}
 const top = ".pd-layer.is-up";
 const settle = ["wait", 900];
 
@@ -208,6 +215,10 @@ const scenes = [
   { name: "truth-lying", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 1], ["wait", 1800], ["click", ".td-dock button", 1]], seconds: 18 },
   { name: "truth-seats", path: TRUTH, players: 6, steps: [["wait", 2600], ["hold", ".td-seat-face", 0]], seconds: 8 },
   { name: "truth-extreme", path: TRUTH, players: 4, steps: [["wait", 2600], ["click", ".td-setup"], ["wait", 700], ["click", ".td-heat button", 2], ["wait", 500], ["click", ".game-setup-done button"]], seconds: 9 },
+  // the feasts: their lights, the hat on the bottle's label, one of their cards; and how smoothly it all turns
+  { name: "truth-xmas", path: TRUTH, players: 5, clock: "2026-12-24T21:00:00", steps: [...spun, ["click", "button.td-pick", 0]], seconds: 14 },
+  { name: "truth-nye", path: TRUTH, players: 5, clock: "2026-12-31T22:00:00", steps: [...spun, ["click", "button.td-pick", 1]], seconds: 14 },
+  { name: "truth-cny", path: TRUTH, players: 5, clock: "2027-02-06T20:00:00", steps: [["wait", 4500], ["fps", "at rest"], ["click", ".td-dock button"], ["wait", 300], ["fps", "turning"], ["report"]], seconds: 13 },
   // two rounds: a truth answered, then a dare refused
   { name: "truth-film", path: TRUTH, players: 6, steps: [...spun, ["click", "button.td-pick", 0], ["wait", 2600], ["click", ".td-dock button", 1], ["wait", 1800], ["click", ".td-dock button"], ["click", "button.td-pick:not(:empty)", 0, "look"], ["wait", 900], ["click", "button.td-pick", 1], ["wait", 2200], ["click", pay], ["wait", 2600]], seconds: 34, film: true },
   // 我从来没有: the cover, a card with two faces tapped, one that names somebody, the only one who has, its settings before and after the other game is picked, the gold card, a big table, and a few cards thrown both ways
@@ -216,11 +227,19 @@ const scenes = [
   { name: "prompts-named", path: NEVER, players: 6, store: never({ card: says.boast, who: "p3" }, { card: says.night }), steps: [goOn], seconds: 8 },
   { name: "prompts-only", path: NEVER, players: 6, store: never({ card: says.ktv }, { card: says.night }), steps: [goOn, settle, ["click", ".pd-one", 1], ["wait", 400], ["click", ".pd-main"]], seconds: 9 },
   { name: "prompts-set", path: NEVER, players: 6, store: never({ card: says.ktv }, { card: says.night }), steps: [goOn, settle, ["click", ".game-setup"]], seconds: 8 },
-  { name: "prompts-likely", path: NEVER, players: 6, store: never({ card: says.ktv }, { card: says.night }), steps: [goOn, settle, ["click", ".game-setup"], ["wait", 700], ["click", ".game-setup-body .seg button", 1]], seconds: 9 },
+  { name: "prompts-likely", path: NEVER, players: 6, store: never({ card: says.ktv }, { card: says.night }), steps: [goOn, settle, ["click", ".game-setup"], ["wait", 700], ["click", ".game-setup-body .set-way", 1]], seconds: 9 },
   { name: "prompts-own", path: NEVER, players: 6, store: never({ card: says.ktv }, { card: says.night }), steps: [goOn, settle, ["click", ".game-setup"], ["wait", 700], ["click", ".pd-pick.is-write"]], seconds: 9 },
   { name: "prompts-gold", path: NEVER, players: 6, store: never({ kind: "titles" }, { card: says.night }, { n: 15, tally: { p0: { y: 3, o: 1, v: 0, x: 0 }, p1: { y: 7, o: 0, v: 2, x: 0 }, p3: { y: 2, o: 2, v: 4, x: 0 }, p4: { y: 5, o: 0, v: 0, x: 0 } } }), steps: [goOn], seconds: 8 },
   { name: "prompts-many", path: NEVER, players: 15, store: never({ card: says.gym, twist: "flip" }, { card: says.night }, { seats: 15 }), steps: [goOn], seconds: 8 },
   { name: "prompts-fingers", path: NEVER, players: 6, lang: "en", store: never({ card: says.photo }, { card: says.night }, { fingers: 5, lost: { p0: 3, p1: 4, p4: 1 } }), steps: [goOn], seconds: 8 },
+  // 谁干的: its cover; whose turn it is to hand something in, and what they look through; one read out; off comes the bag, or not; the end of a round
+  { name: "prompts-who-cover", path: NEVER, players: 6, steps: [["wait", 2600], ["click", ".pd-ways button", 2]], seconds: 7 },
+  { name: "prompts-who-pass", path: NEVER, players: 6, store: whodid({ phase: "pass", turn: 1, n: 0, up: null, pile: [{ id: 1, by: "p0", ...says.ktv }], drinks: {} }), steps: [goOn], seconds: 7 },
+  { name: "prompts-who-pick", path: NEVER, players: 6, store: whodid({ phase: "pass", turn: 1, n: 0, up: null, pile: [{ id: 1, by: "p0", ...says.ktv }], drinks: {} }), steps: [goOn, settle, ["click", ".pd-main"]], seconds: 8 },
+  { name: "prompts-who-guess", path: NEVER, players: 6, store: whodid({ pointed: ["p1", "p4"] }), steps: [goOn], seconds: 7 },
+  { name: "prompts-who-caught", path: NEVER, players: 6, store: whodid({ pointed: ["p1", "p4"] }), steps: [goOn, settle, ["click", ".pd-main"], ["wait", 2600]], seconds: 11 },
+  { name: "prompts-who-cold", path: NEVER, players: 6, lang: "en", store: whodid({ pointed: ["p2", "p4"] }), steps: [goOn, settle, ["click", ".pd-main"], ["wait", 2600]], seconds: 11 },
+  { name: "prompts-who-over", path: NEVER, players: 6, store: whodid({ phase: "over", up: null, pile: [], n: 6, cold: [{ id: 2, by: "p3", ...says.gym }, { id: 4, by: "p0", ...says.photo }], tally: { p0: { a: 3 }, p1: { a: 1, s: 2 }, p4: { a: 3 } } }), steps: [goOn], seconds: 8 },
   {
     name: "prompts-film",
     path: NEVER,
@@ -231,12 +250,20 @@ const scenes = [
   },
   // 戏精大赏: a whole night on one phone, to the awards and the poster (ios_look/drama.js)
   { name: "drama-film", path: "/g/drama-queens/play", players: 4, drive: "drama", seconds: 175, film: true },
+  // ...and 朗读: one piece read with a finger on the words, one with a microphone nobody lets it have
+  { name: "drama-read", path: "/g/drama-queens/play", players: 4, drive: "drama-read", seconds: 130, film: true },
+  // 不 NG 挑战 on one phone: two teams, an NG, the board and the front page
+  { name: "drama-ng", path: "/g/drama-queens/play", players: 6, drive: "drama-ng", seconds: 80, film: true },
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
   { name: "undercover-vote", path: "/g/undercover/play", players: 7, store: kept("vote"), steps: [goOn, ["wait", 1200], ["click", ".uc-p-hit", 1]], seconds: 8 },
   // the front door's own: who is here (somebody chosen), what's next after a game, the settings
-  { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".crew-who"], ["wait", 1300], ["click", ".wr-seat", 1]], seconds: 9 },
+  { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"], ["wait", 900], ["click", ".way.is-one"], ["wait", 900], ["click", ".crew-who"], ["wait", 1300], ["click", ".wr-seat", 1]], seconds: 11 },
+  // 开局: the two ways to play, on one phone, and is there a TV
+  { name: "home-start", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"]], seconds: 5 },
+  { name: "home-start-one", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"], ["wait", 900], ["click", ".way.is-one"]], seconds: 6 },
+  { name: "home-start-tv", path: "/", players: 6, steps: [["wait", 2600], ["click", ".dock-join"], ["wait", 900], ["click", ".way.is-own"]], seconds: 6 },
   { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
   { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
   // the table as it opens (with the season's hat and snow, if there is one today), New Year's Eve and its poster, how to put the site on the home screen
@@ -246,6 +273,9 @@ const scenes = [
   { name: "home-cny", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0]], seconds: 9, film: true },
   { name: "home-cny-slip", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0], ["until", ".cny-sky[data-now=falls]"], ["wait", 1200], ["click", ".cny-tap", 0]], seconds: 11 },
   { name: "home-install", path: "/me", players: 4, steps: [["until", ".me-links button"], ["wait", 1500], ["click", ".me-links button", 1]], seconds: 11 },
+  // 画面更大: the line a game opens with and the sheet it opens, beside this Safari's own bar (its page menu button is drawn as the version draws it), in both languages
+  { name: "bigger-how", path: "/g/truth-or-dare/play", players: 5, steps: [["until", ".ui-hint-do"], ["wait", 2500], ["click", ".ui-hint-do"]], seconds: 90, film: true },
+  { name: "bigger-en", path: "/g/undercover/play", players: 7, lang: "en", steps: [["until", ".ui-hint-do"], ["wait", 1200], ["click", ".ui-hint-do"]], seconds: 60 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },
   { name: "undercover-judge", path: "/g/undercover/play", players: 7, store: kept("reveal", { wrote: 3, out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
@@ -310,6 +340,9 @@ const scenes = [
   // (a simulator that has just started takes a minute and a half over its first page: a film alone goes after this one)
   { name: "serious-wait", path: SERIOUS, players: 4, seconds: 100, asked: true },
   { name: "serious-film", path: SERIOUS, players: 4, drive: "serious", seconds: 105, film: true },
+  // 一个人当裁判, as somebody finds it who comes by a link; then all five words and the entry at the end
+  { name: "serious-hello", path: `${SERIOUS}?c=solo`, players: 0, seconds: 45, asked: true },
+  { name: "serious-solo", path: `${SERIOUS}?c=solo`, players: 0, drive: "serious", seconds: 80, film: true },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
   {

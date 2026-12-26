@@ -50,6 +50,22 @@ for (const { width, height, isMobile, lang } of sizes)
     expect(first.wide || app.wide, 'no wider than the screen').toBe(false);
   });
 
+test('at Christmas the first picture is the app\'s too, and only the jar with the ribbon is fetched', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', r => { if (/\/jar\/(scene|front|pile)/.test(r.url())) asked.push(new URL(r.url()).pathname); });
+  let come = () => {};
+  const waits = new Promise<void>(on => (come = on));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async route => { await waits; await route.continue(); });
+  await open(page, '/wish?skin=xmas', false);
+  await expect(page.locator('#shell .wish-title')).toHaveText('圣诞想玩什么？');
+  come();
+  await expect(page.locator('#root .wish-title')).toHaveText('圣诞想玩什么？');
+  await expect(page.locator('#root .jar-scene')).toHaveAttribute('src', '/art/xmas/v1/jar/scene.webp');
+  await expect(page.locator('#root .jar-hat'), 'and he has his hat on').toHaveAttribute('src', /hat-santa/);
+  await expect(page.locator('#root .jar[data-laid]')).toHaveCount(1);
+  expect(new Set(asked.map(a => a.replace(/[^/]+$/, '')))).toEqual(new Set(['/art/xmas/v1/jar/']));
+});
+
 test('nothing of it is seen before its words are', async ({ browser }) => {
   // (a phone may draw the page before it runs the script that puts them there: here none ever runs)
   const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });

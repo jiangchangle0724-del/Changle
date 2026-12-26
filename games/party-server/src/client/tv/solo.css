@@ -220,7 +220,62 @@ html:not(.is-here) .solo-phone {
   display: none;
 }
 
+/* a lesson's called words: the count that's on big, the rest as numbers beside it (a small screen, across a room) */
+.solo .calls {
+  --cell: 54px;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bar) + 12px);
+  display: flex;
+  gap: 5px;
+}
+.solo .calls li {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--cell);
+  padding: 0;
+  border-radius: 15px;
+}
+.solo .calls li:not(.is-now) b {
+  display: none;
+}
+.solo .calls i {
+  position: static;
+  width: 25px;
+  height: 25px;
+  font-size: 14px;
+}
+.solo .calls .is-now {
+  flex: 0 0 118px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 0 8px;
+  transform: none;
+}
+.solo .calls .is-now b {
+  font-size: 34px;
+}
+.solo:lang(en) .calls .is-now b {
+  font-size: 19px;
+}
+.solo .calls.is-ready .is-now {
+  flex: 1 1 0;
+  padding: 0;
+  grid-template-columns: 1fr;
+}
+.solo .calls.is-ready .is-now b {
+  display: none;
+}
+.solo .calls.is-ready .is-now i {
+  transform: scale(1.35);
+  transform-origin: center;
+}
+
 @media (orientation: landscape) {
+  .solo .calls {
+    left: calc(var(--edge) + max(calc(470 * var(--u)), 356px) + 14px);
+    right: var(--edge);
+    bottom: 12px;
+  }
   /* (getting ready: beside the song's video) */
   [data-cover="under"] .solo-phone {
     --by: calc(2 * var(--edge) + max(calc(470 * var(--u)), 356px));
@@ -249,6 +304,7 @@ html:not(.is-here) .solo-phone {
   @media (max-height: 480px) {
     .solo .steps-ready,
     .solo .steps-tip,
+    .solo .steps-slip,
     .solo .coach-steps li:not(.is-now) {
       display: none;
     }
@@ -256,6 +312,41 @@ html:not(.is-here) .solo-phone {
       padding: 4px 12px;
       font-size: 14px;
     }
+    /* (in a lesson: over the called words) */
+    .solo .lesson.is-called,
+    .solo body.has-tube .lesson.is-called {
+      left: calc(var(--edge) + max(calc(470 * var(--u)), 356px) + 14px);
+      right: var(--edge);
+      top: auto;
+      bottom: 74px;
+      width: auto;
+    }
+    .solo .lesson.is-called .coach-steps {
+      padding: 0;
+      background: none;
+      font-size: 16px;
+    }
+    .solo .lesson.is-called .coach-steps li {
+      margin: 0;
+      padding: 6px 14px;
+    }
+  }
+  /* what to do now: over the teacher, who stands clear of the phone's page */
+  .solo .now.is-part {
+    left: var(--clear-l, 0);
+    right: var(--clear-r, 0);
+    max-width: 100%;
+    padding: 6px 20px 8px;
+    border-radius: 24px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .solo .now.is-part .phase {
+    font-size: max(calc(50 * var(--u)), 20px);
+  }
+  .solo .now.is-part .now-hint {
+    font-size: max(calc(28 * var(--u)), 13px);
+    line-height: 1.3;
   }
 }
 
@@ -367,6 +458,27 @@ html:not(.is-here) .solo-phone {
     border-radius: 0;
   }
 
+  .solo .card.is-lesson {
+    grid-template-columns: 1fr;
+  }
+  .solo .card.is-lesson .next {
+    display: none;
+  }
+  .solo .card-n {
+    position: absolute;
+    right: 16px;
+    top: 14px;
+    font-size: 14px;
+  }
+  .solo .parts {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .solo .parts li {
+    padding: 3px 8px;
+    font-size: 14px;
+  }
+
   /* a lesson: whose turn it is under the move, and what to do on this count over the bar */
   .solo .now,
   .solo .gold-soon,
@@ -382,6 +494,13 @@ html:not(.is-here) .solo-phone {
   }
   .solo .now .phase {
     font-size: 16px;
+  }
+  .solo .now.is-part {
+    top: calc(var(--under) + 94px);
+    padding: 6px 16px;
+  }
+  .solo .now.is-part .phase {
+    font-size: 21px;
   }
   .solo .now-hint {
     display: none;
@@ -405,8 +524,14 @@ html:not(.is-here) .solo-phone {
     bottom: calc(var(--bar) + 12px);
     width: auto;
   }
+  /* (over the called words) */
+  .solo .lesson.is-called,
+  .solo body.has-tube .lesson.is-called {
+    bottom: calc(var(--bar) + 74px);
+  }
   .solo .steps-ready,
   .solo .steps-tip,
+  .solo .steps-slip,
   .solo .coach-steps li:not(.is-now) {
     display: none;
   }

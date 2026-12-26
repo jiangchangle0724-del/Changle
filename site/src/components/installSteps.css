@@ -1,0 +1,55 @@
+/* What to tap in a browser's own menus, one after the other (InstallSteps.tsx): in InstallSheet, BiggerSheet and ui/ScreenHints. */
+.install-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.install-steps li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 700;
+  line-height: var(--leading);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  counter-increment: step;
+}
+.install-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-raised);
+  font: 800 var(--text-md) / 1 var(--font-display);
+  transition: background-color var(--dur-enter) var(--ease-out);
+}
+/* the one a picture beside them is showing */
+.install-steps li[data-on]::before {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+/* a button by its name, and as it looks there */
+.install-name {
+  white-space: nowrap;
+}
+.install-glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -6px 2px;
+  border-radius: var(--r-small);
+  background: var(--color-text);
+  color: var(--color-bg);
+  vertical-align: middle;
+}
+.install-glyph svg {
+  width: 19px;
+  height: 19px;
+}

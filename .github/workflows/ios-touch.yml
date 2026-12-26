@@ -1,10 +1,10 @@
 # A game played through in a real iPhone's Safari, before it ships: put the label `ios-touch` on a pull
-# request and this drives Safari on Apple's iPhone simulator from outside, with real touches and the sound
-# on (site/scripts/ios_touch.mjs; each game's own script is in site/scripts/ios_touch/, that is where to add
+# request and a real finger plays it in Safari on Apple's iPhone simulator, with the sound on
+# (site/scripts/ios_touch.mjs; each game's own script is in site/scripts/ios_touch/, that is where to add
 # yours). `ios-look` photographs what a page can open by itself; this one does what only a finger can: start
 # the sound, press what is really on top, play a whole game. A line "ios-touch: tune" in the pull request's
 # text plays just that one. What is already on main can be played too, without a pull request, at an hour
-# when a Mac is free: `gh workflow run ios-touch.yml -f only=tune` (`-f mac=macos-latest` for the other kind of Mac). What it found is the run's log; pictures
+# when a Mac is free: `gh workflow run ios-touch.yml -f only=tune` (`-f mac=xcode-27` for the other kind of Mac). What it found is the run's log; pictures
 # and films are its artifact (`gh run download`). Free on a public repository. Nothing here blocks a merge.
 name: ios touch
 
@@ -18,9 +18,13 @@ on:
         type: string
         default: ""
       mac:
-        description: "which Mac: xcode-27 (iOS 27) or macos-latest"
+        description: "which Mac: macos-latest, or xcode-27 (iOS 27)"
         type: string
-        default: "xcode-27"
+        default: "macos-latest"
+      hand:
+        description: "finger (Apple's test runner presses), or driver (Safari's own driver)"
+        type: string
+        default: "finger"
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ concurrency:
 jobs:
   # built on Linux, as Cloudflare does (see ios-look.yml)
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'ios-touch' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'ios-touch' && github.event.pull_request.head.repo.full_name == github.repository)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -67,12 +71,13 @@ jobs:
           retention-days: 1
 
   touch:
+    if: ${{ !github.event.repository.private }}
     needs: build
-    # (xcode-27, found by the wish jar's chat on 2026-12-22, is an image of its own with the newest iPhone and a queue of
-    # its own; macos-latest is the one every other look at an iPhone here waits for: a line "ios-mac: latest" in the pull
+    # (macos-latest is where a finger got through a whole night of 打碟 on 2026-12-24; xcode-27, found by the wish jar's
+    # chat, is an image of its own with the newest iPhone and a queue of its own: a line "ios-mac: xcode-27" in the pull
     # request's text asks for that. Some evenings neither comes, and GitHub gives up after half an hour with "not acquired
     # by Runner": ask again. No Intel one: with no graphics chip a page like ours takes minutes to draw)
-    runs-on: "${{ inputs.mac || (contains(github.event.pull_request.body, 'ios-mac: latest') && 'macos-latest') || 'xcode-27' }}"
+    runs-on: "${{ inputs.mac || (contains(github.event.pull_request.body, 'ios-mac: xcode-27') && 'xcode-27') || 'macos-latest' }}"
     timeout-minutes: 45
     defaults:
       run:
@@ -102,6 +107,8 @@ jobs:
         env:
           TEXT: ${{ github.event.pull_request.body }}
           ASKED: ${{ inputs.only }}
+          HAND: ${{ inputs.hand || 'finger' }}
+          PATIENCE: "${{ (inputs.mac == 'xcode-27' || contains(github.event.pull_request.body, 'ios-mac: xcode-27')) && '5' || '2' }}"
       - if: always()
         run: cp -R ~/Library/Logs/com.apple.WebDriver ios-touch/driver-logs 2>/dev/null || true
       - uses: actions/upload-artifact@v4

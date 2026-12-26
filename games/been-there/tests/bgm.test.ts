@@ -31,7 +31,7 @@ test("the music's files are small, and the theme loops on exactly 64 bars at 125
 
 test("the music ships beside the game and is credited, with the instruments' licence in licences.txt", () => {
   const build = readFileSync("scripts/build.mjs", "utf8");
-  assert.match(build, /\["photos", "sounds", "map", "music"(, "[a-z0-9]+")*\]/);
+  assert.match(build, /\["photos", "sounds", "music"(, "[a-z0-9]+")*\]/);
   assert.match(build, /GeneralUser GS v2\.0\.3[\s\S]*scripts\/music\/GeneralUser-GS-LICENSE\.txt/);
   assert.match(readFileSync("scripts/music/GeneralUser-GS-LICENSE.txt", "utf8"), /use GeneralUser GS without restriction for your own music creation,\s+private or commercial/);
   assert.match(readFileSync("src/client/ui/Credits.tsx", "utf8"), /creditsMusic/);
@@ -68,6 +68,7 @@ function view(o: Opts = {}): RoomView {
     you: { id: "a1", name: "", team: "t1", role: "player", host: true, seats: [0], lang: "zh" },
     hostId: o.host ?? "a1",
     table: null,
+    places: null,
     settings: { mode: "target", party: false, hotseat: false },
     members: (o.members ?? [{ id: "a1", team: "t1", role: "player", online: true }, { id: "b1", team: "t2", role: "player", online: true }]).map((m) => ({ name: m.id!, score: 0, team: null, ...m })) as MemberView[],
     teams: (o.teams ?? [

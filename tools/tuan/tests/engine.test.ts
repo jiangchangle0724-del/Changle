@@ -680,7 +680,7 @@ describe("filling cases", () => {
 
 describe("T44 · a weighed quote", () => {
   it("estimates five 100 g units at the current price", async () => {
-    const { labelAt } = await import("../src/engine/label");
+    const { labelAt } = await import("../src/engine/quote");
     const good = { unit: "g" as const, price: 400, sale: { from: 1, until: 3, price: 300 } };
     expect(labelAt(good, 2, "zh").estimate(5000)).toBe("$3 / 100 克，500 克预估 $15");
     expect(labelAt(good, 2, "en").estimate(5000)).toBe("$3 / 100 g, 500 g estimated at $15");
@@ -836,6 +836,9 @@ describe("who is shown what", () => {
     expect(view).toMatchObject({ seq: 7, name: "王阿姨", tail: "0134", wechat: "wang_ayi", note: "下午来拿", status: "new", paid: false, picked: false, goods: 7600, fee: 0, final: 7600 });
     expect(view.lines).toEqual([{ itemId: "rice", name: "五常大米 10kg", unit: "bag", price: 3800, qty: 2000, actual: null, amount: 7600 }]);
     expect(JSON.stringify(view)).not.toContain("6045550134");
+    // (weighed, each line is what the scale says, so they add up to its total; and it's paid when the shop said so)
+    const weighed = buyerOrder({ ...mine, paidAt: NOW, final: 6270, lines: [{ ...mine.lines[0], unit: "lb", price: 3000, qty: 2000, actual: 2090 }] });
+    expect([weighed.lines[0].amount, weighed.paid, weighed.paidAt]).toEqual([6270, true, NOW]);
     const page = orderPage(b, mine, NOW);
     expect(page.point).toMatchObject({ id: "west", name: "温哥华西区" });
     expect(page.rule).toBeNull();

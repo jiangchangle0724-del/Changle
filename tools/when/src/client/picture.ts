@@ -36,8 +36,8 @@ export type Invitation = Common & {
 };
 export type Result = Common & {
   kind: "result";
-  /** "定了" */
-  tag: string;
+  /** it is every week: "每周六", on a tag under the dish, as the page's own ticket has it */
+  tag?: string;
   /** the day of the month, as large as it goes */
   num: string;
   /** beside it, each on a line: the month, the weekday, the part of the day, the hours */
@@ -188,6 +188,8 @@ function write(ctx: Ctx, text: string, x: number, y: number, color: string, styl
 }
 
 /** The page's own pin (lucide's MapPin), drawn on 24 by 24. */
+/** lucide's repeat, as on the page */
+const REPEAT = "m17 2 4 4-4 4 M3 11v-1a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v1a4 4 0 0 1-4 4H3";
 const PIN = "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0Z M15 10a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z";
 /** Where it is, on one line in the middle at `y`, no wider than `max`. */
 function writePlace(ctx: Ctx, { name, credit }: NonNullable<Common["place"]>, y: number, [ink, soft]: readonly [string, string], family: string, max: number) {
@@ -299,8 +301,8 @@ export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
   // ---------- the ticket ----------
   // under the date the forecast and where it is, whichever of them there are: the ticket grows with them
   const notes = (p.weather ? 1 : 0) + (p.place ? 1 : 0);
-  const TALL = TICKET.h + notes * 36;
-  const card = { ...TICKET_CARD, y: TICKET_CARD.y + notes * 25 };
+  const TALL = TICKET.h + notes * 36 + (p.tag ? 54 : 0);
+  const card = { ...TICKET_CARD, y: TICKET_CARD.y + notes * 25 + (p.tag ? 34 : 0) };
   ctx.fillStyle = WOOD.top;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = WOOD.edge;
@@ -340,7 +342,26 @@ export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
   ctx.drawImage(await drawn(PLATE + dishArt(p.activity), plate, plate, [0, 0, 96, 96]), W / 2 - plate / 2, TICKET.y - 172, plate, plate);
   ctx.restore();
 
-  const top = TICKET.y + 178;
+  let top = TICKET.y + 178;
+  if (p.tag) {
+    ctx.font = `800 36px ${body}`;
+    const words = ctx.measureText(p.tag).width;
+    const wide = words + 48 + 56;
+    ctx.fillStyle = ink;
+    rounded(ctx, W / 2 - wide / 2, top - 38, wide, 58, 29);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(W / 2 - wide / 2 + 28, top - 27);
+    ctx.scale(1.5, 1.5);
+    ctx.strokeStyle = WOOD.top;
+    ctx.lineWidth = 2.8;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.stroke(new Path2D(REPEAT));
+    ctx.restore();
+    ctx.fillStyle = WOOD.top;
+    ctx.fillText(p.tag, W / 2 + 24, top + 4);
+    top += 78;
+  }
   const under = write(ctx, p.title, W / 2, top, ink, { family: display, weight: 800, size: 64, min: 38, lines: 1, max: TICKET.w - 120 });
   // the date: the number as large as the lines beside it are tall, the two together in the middle
   const lines = p.side.map((line) => ({ ...line, size: line.small ? 44 : 78 }));

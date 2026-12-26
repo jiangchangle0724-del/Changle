@@ -34,7 +34,7 @@ async function promo(where: Promo, input: PushInput, action: PushInput["do"] | "
   return state;
 }
 
-export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
+export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | /** (送礼物, T158: its link's end, and how its own page sends it) */ { kind: "present"; code: string; send: (input: PushInput) => Promise<PushState> } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
 
 /** This phone: can be told; can once the app is on its home screen, or out of WeChat; can't (a browser without push, an iPhone too old for it). */
 export function pushCan(): "yes" | "install" | "no" {
@@ -50,8 +50,8 @@ const asked = (where: Exclude<PushWhere, Promo>): boolean => {
   return where.kind === "merchant" ? kept.merchant : where.kind === "mine" ? kept.all : where.kind === "goods" || where.kind === "good" ? kept.goods : kept.orders.includes(refOf(where));
 };
 /** A booking (T80), something made to order (T83) and a number in a line (T85) are noted beside the orders, under names no order's code can be. */
-type Coded = Extract<PushWhere, { kind: "order" | "booking" | "custom" | "line" }>;
-const REFS = { order: "", booking: "b:", custom: "c:", line: "q:" } as const;
+type Coded = Extract<PushWhere, { kind: "order" | "booking" | "custom" | "line" | "present" }>;
+const REFS = { order: "", booking: "b:", custom: "c:", line: "q:", present: "g:" } as const;
 const refOf = (where: Coded): string => REFS[where.kind] + where.code;
 const coded = (where: PushWhere): where is Coded => where.kind in REFS;
 function note(where: PushWhere, on: boolean): void {
@@ -92,7 +92,7 @@ function inputOf(sub: PushSubscription, on: boolean): PushInput {
 }
 function tell(where: PushWhere, input: PushInput) {
   if (where.kind === "promo") return promo(where, input);
-  if (where.kind === "merchant") return setMyPush(input);
+  if (where.kind === "merchant") return setMyPush({ ...input, morning: pushedHere().morning });
   if (where.kind === "mine") return setMinePush({ ...input, orders: where.orders });
   if (where.kind === "goods") return setGoodsPush({ ...input, goods: where.goods });
   if (where.kind === "good") return setGoodsPush({ ...input, goods: [{ offerId: where.offerId, itemId: where.itemId }] });
@@ -102,7 +102,21 @@ function tell(where: PushWhere, input: PushInput) {
   if (where.kind === "booking") return setBookingPush(where.code, where.tail, input);
   if (where.kind === "custom") return setCustomPush(where.code, where.tail, input);
   if (where.kind === "line") return setLinePush(where.code, where.tail, input);
+  if (where.kind === "present") return where.send(input);
   return setOrderPush(where.code, where.tail, input);
+}
+
+/** 早上一条 (T119): this phone, which hears of its shops' new orders, hears each morning what's due too, or no more; false where that couldn't be told. */
+export async function setMorning(on: boolean): Promise<boolean> {
+  const sub = await subscription().catch(() => null);
+  if (!sub) return false;
+  try {
+    await setMyPush({ ...inputOf(sub, true), morning: on });
+  } catch {
+    return false;
+  }
+  notePushed({ ...pushedHere(), morning: on });
+  return true;
 }
 
 /** A good kept or let go (its page's heart): with 收藏提醒 on, the Worker told, quietly (the phone said yes before); else nothing. */
@@ -130,8 +144,8 @@ async function turnOn(where: PushWhere): Promise<"on" | "denied" | "failed"> {
   );
 }
 
-/** The browser's subscription, made with the Worker's key, and the Worker told; it throws if any of that can't be done. */
-async function subscribe(where: PushWhere): Promise<void> {
+/** The browser's subscription, made with the Worker's key; it throws if it can't be made. */
+async function phone(): Promise<PushSubscription> {
   const worker = await within(navigator.serviceWorker.ready, 8000);
   const { key } = await getPushKey();
   const wanted = unb64u(key);
@@ -141,8 +155,16 @@ async function subscribe(where: PushWhere): Promise<void> {
     await sub.unsubscribe();
     sub = null;
   }
-  sub ??= await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted });
-  const told = await tell(where, inputOf(sub, true));
+  return sub ?? (await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted }));
+}
+/** Where this phone can be told, asked for from a tap (到货告诉我, Wait.tsx): its permission first, then its subscription; null where it can't be, or won't. */
+export async function phoneFrom(): Promise<PushInput["sub"] | null> {
+  if (pushCan() !== "yes" || (await Notification.requestPermission()) !== "granted") return null;
+  return phone().then((sub) => inputOf(sub, true).sub, () => null);
+}
+/** …and the Worker told; it throws if any of that can't be done. */
+async function subscribe(where: PushWhere): Promise<void> {
+  const told = await tell(where, inputOf(await phone(), true));
   // (开团提醒: a group buy that opened meanwhile kept nothing, and says so)
   const kept = where.kind !== "opens" || told.on;
   if (where.kind !== "promo") note(where, kept);
@@ -187,8 +209,8 @@ export function usePush(where: PushWhere, say: (text: string) => void) {
     });
     return () => void (gone = true);
   }, [key]);
-  const { guide, teach } = useGuide(where.kind === "merchant" ? "shop" : "push", say);
   const can = pushCan();
+  const { guide, teach, coming } = useGuide(where.kind === "merchant" ? "shop" : "push", say, can === "install");
   async function press() {
     if (can === "install") return teach();
     setBusy(true);
@@ -215,16 +237,16 @@ export function usePush(where: PushWhere, say: (text: string) => void) {
     }
     setBusy(false);
   }
-  return { can, on, busy, unknown, press, guide };
+  return { can, on, busy, coming, unknown, press, guide };
 }
 
 /** It, as a chip (pressed: on). */
-export function PushToggle({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) {
-  const { can, on, busy, unknown, press, guide } = usePush(where, say);
+export const PushToggle = ({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) => <PushChip push={usePush(where, say)} label={label} />;
+export function PushChip({ push: { can, on, busy, coming, unknown, press, guide }, label }: { push: ReturnType<typeof usePush>; label: string }) {
   if (can === "no") return null;
   return (
     <>
-      <button type="button" class="tab ding" aria-pressed={on} disabled={busy} onClick={() => void press()}>
+      <button type="button" class="tab ding" aria-pressed={on} aria-busy={coming ? "true" : undefined} disabled={busy} onClick={() => void press()}>
         <IconBell />
         {label}
         {unknown && t("promoRetry")}

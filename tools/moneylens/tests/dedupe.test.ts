@@ -87,3 +87,14 @@ test("nothing held, or nothing arriving", () => {
   assert.deepEqual(findDuplicates([], [line("2026-10-01", -1, "X")]), { fresh: [0], exact: [], likely: [] });
   assert.deepEqual(findDuplicates([held("2026-10-01", -1, "X")], []), { fresh: [], exact: [], likely: [] });
 });
+
+test("payments that say their minute: two of different minutes are two, however alike; one of the same minute is one, however it was read", () => {
+  // (two rides at one price in a day: the first is held, and a later picture shows only the second)
+  const first = [held("2026-12-22", -240, "地铁出行", "@2026-12-22 08:12 240")], ride = line("2026-12-22", -240, "地铁出行", "@2026-12-22 18:40 240");
+  assert.deepEqual(findDuplicates(first, [ride]), { fresh: [0], exact: [], likely: [] });
+  assert.deepEqual(findDuplicates(first, [ride, line("2026-12-22", -240, "地铁出仃", "@2026-12-22 08:12 240")]), { fresh: [0], exact: [{ index: 1, held: first[0]!.id, by: "ref" }], likely: [] });
+  assert.deepEqual(findDuplicates(first, [line("2026-12-21", -240, "地铁出行", "@2026-12-21 08:12 240")]).fresh, [0]);
+  // a line that says no minute (another kind of file, or one written down by hand) may be either, as before
+  assert.equal(findDuplicates(first, [line("2026-12-22", -240, "地铁出行")]).exact.length, 1);
+  assert.equal(findDuplicates(first, [line("2026-12-21", -240, "地铁")]).likely.length, 1);
+});

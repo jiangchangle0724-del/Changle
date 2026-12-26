@@ -40,8 +40,8 @@
  *    undo each other, and an edit to the lines keeps whoever had a line it still has.
  */
 import { isCategory } from "./categories";
-import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, type Expense, type Item, type Ledger, type Member, type Split, type Transfer } from "./core";
-import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
+import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, soundMoves, soundOffset, type CarriedMove, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
+import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
 import { isWorldName, type World } from "./worlds";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
@@ -88,7 +88,9 @@ export type Change =
   /** 都转给一个人: everyone settles up through this member; null, the fewest transfers again */
   | { do: "hub"; member: string | null }
   /** 小世界: the ledger shows this one (worlds.ts); null, the one its name asks for again */
-  | { do: "world"; world: World | null };
+  | { do: "world"; world: World | null }
+  /** 过几天没转加利息 (core/late.ts): these days and this rate, from this moment; null, none */
+  | { do: "late"; late: Late | null };
 
 /**
  * A change as it travels: with an id of its own, so it counts once, and when the phone made it.
@@ -117,6 +119,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       const lines = e.items ? keptLines(e.items) : undefined;
       if (l.entries.length >= MAX_ENTRIES || find(e.id) || !isTurn(e.rot) || !isTime(e.at) || problem({ ...e, items: lines }, roster) || !soundExtras(e) || (e.date !== undefined && !isDay(e.date))) return null;
       if (lines && linesIn(l) + lines.length > MAX_LINES) return null;
+      // (a ledger brings nothing over from itself)
+      if (e.carried?.from === l.id) return null;
       const kept: Expense = { kind: "expense", id: e.id, at: e.at, payer: e.payer, amount: e.amount, note: tidy(e.note, NOTE_MAX), split: e.split, rot: e.rot };
       if (e.paidIn) kept.paidIn = { currency: e.paidIn.currency, amount: e.paidIn.amount, rate: e.paidIn.rate };
       if (e.files?.length) kept.files = [...e.files];
@@ -133,6 +137,18 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       // (several who paid: problem() has seen that they come to it)
       if (e.payers) kept.payers = { ...e.payers };
       if (lines) kept.items = lines;
+      // (brought from another ledger; the transfers it stands for have to come to it)
+      if (e.carried) {
+        const { from, name, moves } = e.carried;
+        if (moves && !soundMoves(moves, e, l)) return null;
+        kept.carried = { from, name: tidy(name, LEDGER_NAME_MAX), ...(moves ? { moves: moves.map((m) => ({ tick: m.tick, from: m.from, to: m.to, amount: m.amount })) } : {}) };
+      }
+      // (an amount changed between two people; or one of them paying for the other)
+      if (e.offset) {
+        if (!soundOffset(e)) return null;
+        kept.offset = true;
+        if (e.covers) kept.covers = true;
+      } else if (e.covers) return null;
       return { ...l, entries: [...l.entries, kept] };
     }
     case "edit": {
@@ -140,6 +156,9 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       if (!was || was.kind !== "expense") return null;
       const next = editExpense(l, c.entry, c.to);
       if (next !== l && linesIn(next) > Math.max(MAX_LINES, linesIn(l))) return null;
+      // (an amount changed between two people stays between two)
+      const is = next.entries.find((e): e is Expense => e.id === c.entry && e.kind === "expense");
+      if (is?.offset && !soundOffset(is)) return null;
       return next === l || JSON.stringify(next.entries.find((e) => e.id === c.entry)) === JSON.stringify(was) ? null : next;
     }
     case "out": {
@@ -152,8 +171,11 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
     }
     case "transfer": {
       const t = c.transfer;
-      if (l.entries.length >= MAX_ENTRIES || !isTime(t.at)) return null;
-      return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount }));
+      if (l.entries.length >= MAX_ENTRIES || !isTime(t.at) || t.moved?.to === l.id) return null;
+      // (a part of what was brought from another ledger: only of one that is here, and paid, not taken on to a third)
+      const whole = t.part === undefined ? undefined : find(t.part);
+      if (t.part !== undefined && (whole?.kind !== "expense" || !whole.carried || whole.gone !== undefined || t.moved)) return null;
+      return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount, ...(t.late ? { late: t.late } : {}), ...(t.moved ? { moved: { to: t.moved.to, name: tidy(t.moved.name, LEDGER_NAME_MAX), as: t.moved.as } } : {}), ...(t.part === undefined ? {} : { part: t.part }) }));
     }
     case "member":
       return moved(addMember(l, { id: c.member.id, name: c.member.name }));
@@ -180,6 +202,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       return moved(settleThroughMember(l, c.member));
     case "world":
       return moved(setWorld(l, c.world));
+    case "late":
+      return moved(setLate(l, c.late));
   }
 }
 
@@ -284,6 +308,17 @@ function asItems(x: unknown): Item[] | null {
     items.push({ id: it.id, name: it.name, amount: it.amount, by });
   }
   return items;
+}
+
+/** The transfers that something brought from another ledger stands for, when what arrived is a list of them. (Whether they come to it is soundMoves's business.) */
+function asMoves(x: unknown): CarriedMove[] | null {
+  if (!Array.isArray(x) || !x.length || x.length > 2 * MAX_MEMBERS) return null;
+  const moves: CarriedMove[] = [];
+  for (const m of x) {
+    if (!isRecord(m) || !isId(m.tick) || !isId(m.from) || !isId(m.to) || !isTime(m.amount)) return null;
+    moves.push({ tick: m.tick, from: m.from, to: m.to, amount: m.amount });
+  }
+  return moves;
 }
 
 /** The four things every expense says, new or changed. */
@@ -397,7 +432,27 @@ function asExpense(x: unknown): Omit<Expense, "gone"> | null {
     if (!items) return null;
     expense = { ...expense, items };
   }
+  // (from another ledger: which, and its name. Anything else isn't a change: it would count as spent here)
+  if (x.carried !== undefined) {
+    const c = x.carried;
+    if (!isRecord(c) || !isId(c.from) || !isText(c.name)) return null;
+    const moves = c.moves === undefined ? undefined : asMoves(c.moves);
+    if (moves === null) return null;
+    expense = { ...expense, carried: { from: c.from, name: c.name, ...(moves ? { moves } : {}) } };
+  }
+  // (an amount changed between two people: true, or it isn't a change, for the same reason; and one of them paying for the other)
+  for (const k of ["offset", "covers"] as const) {
+    if (x[k] === true) expense = { ...expense, [k]: true };
+    else if (x[k] !== undefined) return null;
+  }
   return expense;
+}
+
+/** 过几天没转加利息 as it is kept; null when it isn't one, or its days or rate can't be chosen. */
+export function asLate(x: unknown): Late | null {
+  if (!isRecord(x) || !isTurn(x.days) || !isTurn(x.rate) || !isTurn(x.since)) return null;
+  const late = { days: x.days, rate: x.rate, since: x.since };
+  return soundLate(late) ? late : null;
 }
 
 function asChange(x: Record<string, unknown>): Change | null {
@@ -416,7 +471,16 @@ function asChange(x: Record<string, unknown>): Change | null {
       return isId(x.entry) ? { do: "back", entry: x.entry } : null;
     case "transfer": {
       const t = x.transfer;
-      return isRecord(t) && isId(t.id) && isTime(t.at) && isId(t.from) && isId(t.to) && isTime(t.amount) ? { do: "transfer", transfer: { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount } } : null;
+      if (!isRecord(t) || !isId(t.id) || !isTime(t.at) || !isId(t.from) || !isId(t.to) || !isTime(t.amount)) return null;
+      // (interest paid with it: a whole amount, no more than what it is on; anything else isn't a change, since it is money)
+      if (t.late !== undefined && !(isTurn(t.late) && t.late <= t.amount)) return null;
+      // (a part of what was brought from another ledger: which, or it isn't a change either)
+      if (t.part !== undefined && !isId(t.part)) return null;
+      const paid = { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount, ...(t.late ? { late: t.late } : {}), ...(t.part === undefined ? {} : { part: t.part }) };
+      if (t.moved === undefined) return { do: "transfer", transfer: paid };
+      // (to another ledger: which, its name, and the entry it is part of there. Anything else isn't a change: it would count as paid)
+      const m = t.moved;
+      return isRecord(m) && isId(m.to) && isText(m.name) && isId(m.as) ? { do: "transfer", transfer: { ...paid, moved: { to: m.to, name: m.name, as: m.as } } } : null;
     }
     case "member": {
       const m = x.member;
@@ -438,6 +502,11 @@ function asChange(x: Record<string, unknown>): Change | null {
       return x.member === null || isId(x.member) ? { do: "hub", member: x.member } : null;
     case "world":
       return x.world === null || isWorldName(x.world) ? { do: "world", world: x.world } : null;
+    case "late": {
+      // (days or a rate that can't be chosen aren't a change: no phone sends them, and a rate past the most isn't lawful)
+      const to = asLate(x.late);
+      return x.late === null || to ? { do: "late", late: to } : null;
+    }
     default:
       return null;
   }

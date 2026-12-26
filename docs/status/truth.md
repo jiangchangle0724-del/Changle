@@ -1,6 +1,7 @@
 # 真心话大冒险（truth）现状
 
-- 现状：12-22 整个重做的画面和操作上线（单机、联机、大屏同一张桌子、同两张牌），规则和题没动。玻璃瓶子躺在首页那张转桌上，每人一只 3D 团子（今晚全站同一个颜色），两张大牌，题目占满整屏，右滑做到了左滑认罚，悄悄话按住才看得到，一屏放得下不用滚。单机能换座位（瓶子真的指着人），能中途加人、走人、改名。联机时每个人都在自己手机的最下面，桌主拖一拖就把全桌排成真实的座位，题卡会写出「左边的人」是谁；大厅的帽子和自己的公仔都带进游戏（`TruthToy.tsx`）。题卡能存成图片（发给朋友的带二维码和名字，发小红书的都不带；能加现场照片）。题：真心话大冒险 325 张加悄悄话 91 张，三档尺度；圣诞、跨年、过年另有 173 张应景的，到日子自己混进来，桌子也跟着过节（`TruthFest.tsx`、`data/truthFestive.ts`、`shared/season.ts`）。
-- 决定：真心话蓝、大冒险黄、悄悄话紫，红色只给认罚；按钮永远在最下面，尺度和加题收进按钮上面那一行；题目是一整段字（Steve 能长按改），断行靠看不见的记号；慢手机把瓶子画粗一点，画不动换图片；这个游戏的代码不许用正则后行断言（旧 iPhone 打不开）；转到一半有人来有人走，单机这一转作废；晚来的人从被指到最少的人那里算起；应景题按日子来，没有开关。
-- 待办：找几个朋友拿真 iPhone 玩一晚；加新题时看一眼 limitsOf 认得对不对。
-- 详细档案：`docs/briefs/truth.md`。检查：`site/scripts/truth_check.py`（single、seats、online、chairs、toys、screens、small、cards、feasts、pictures），别的脚本用 `site/scripts/truth_play.py`；真 iPhone（模拟器）`site/scripts/ios_touch/truth.mjs`。
+- 现状：12-25 晚上 Steve 和朋友玩着提了五件事，都上线了：尺度挪到桌子上面三个大按钮；特辣又加 400 张更狠的；每个座位写着被抽中几次，桌主有「结束」，点了每块屏一起放结算动画（开瓶、大家漂在酒里、追光发称号），最后是记分板，能接着玩、再来一局、换个游戏；世界各地的玩法 160 张、73 个国家（现在一共 1149 张），像航空信，贴着国旗邮票，三张里有一张；联机也记住每部手机见过的题，下一局先出全桌没见过的。
+- 画面和操作是 12-22 重做的：单机、联机、大屏同一张桌子、同两张牌，玻璃瓶真的指着人，每人一只 3D 团子或自己的公仔，右滑做到了左滑认罚，题卡能存成图片。圣诞、跨年、过年另有 173 张应景的，到日子自己混进来。
+- 决定：真心话蓝、大冒险黄、悄悄话紫，红色只给认罚；特辣现在的线写在 `data/truthDare.ts` 开头；英文题中文说什么就说什么，最常见的词、短句子；加题只接在最后，题号不许动；世界各地的题先查出处再写（`docs/truth-world.md`）；这个游戏的代码不许用正则后行断言（旧 iPhone 打不开）；应景题按日子来，没有开关。
+- 待办：后台「数据 · 出错」里有没有 `motion's frames had stopped`、`a table that never came to rest`；英文没请母语的人看过；真 iPhone 没试过；小红书跨年、过年两条在 Project 的 `claude/xiaohongshu-truth-2026-12.md`。
+- 详细档案：`docs/briefs/truth.md`。检查：`site/scripts/truth_check.py`（single、seats、online、ending、stuck、chairs、toys、screens、small、cards、world、feasts、pictures），电视 `watch_test.py truth`；真 iPhone（模拟器）`site/scripts/ios_touch/truth.mjs`。

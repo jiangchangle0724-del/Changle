@@ -5,11 +5,11 @@ import { Dumpling, toyRise, type Face, type Wear } from "../../games/TruthDumpli
 import { WALK, type TableSeat } from "../../games/TruthTable";
 import { reduced } from "../../lib/motion";
 import type { Turntable } from "../../lib/useTurntable";
-import type { SeatView } from "../../shared/protocol";
+import type { SeatView, TruthView } from "../../shared/protocol";
 import { isSeated } from "../../shared/seat";
 import { SeatFace } from "../People";
 import { usePlayers } from "../players";
-import { useRoom } from "../RoomContext";
+import { useReached, useRoom } from "../RoomContext";
 import { moodsOf } from "../table/moods";
 import { TruthToy } from "./TruthToy";
 
@@ -26,12 +26,12 @@ const hasToy = (s: SeatView | undefined): s is Toyed => !!s?.uid && isSeated(s.f
 /** The color they have all over the table tonight. */
 export const hueOf = (s: SeatView | undefined) => AV_COLORS[s ? seatColor(s) : 0];
 /** What they have on: the hat they put on in the lobby, and the host's crown. */
-export const wearOf = (s: SeatView | undefined, host: string | undefined): Wear | undefined => s && { hat: s.h, crown: s.id === host };
+export const wearOf = (s: SeatView | undefined, host: string | undefined): Wear | undefined => s && { hat: s.h, crown: s.id === host, feel: s.feel };
 
 /** Somebody at this table, wherever it draws them: their own 公仔 or photo, else a dumpling in what they have on. */
 export function Sits({ seat, host, face, size }: { seat: SeatView | undefined; host: string | undefined; face?: Face; size?: number }) {
   const doll = <Dumpling color={hueOf(seat)} wear={wearOf(seat, host)} face={face} />;
-  if (hasToy(seat)) return <TruthToy uid={seat.uid} v={seat.fg} color={hueOf(seat)} crown={seat.id === host} face={face} instead={doll} />;
+  if (hasToy(seat)) return <TruthToy uid={seat.uid} v={seat.fg} color={hueOf(seat)} crown={seat.id === host} feel={seat.feel} face={face} instead={doll} />;
   return photoOf(seat, size) ?? doll;
 }
 /** ...and round the bottle (the table draws the dumplings itself). `size`: a photo's, in pixels */
@@ -61,6 +61,25 @@ export function useRises(seats: readonly SeatView[], host: string | undefined) {
     const top = toyOf(s)?.top;
     return top === undefined ? undefined : toyRise(top, s.id === host);
   });
+}
+
+/** How often the bottle has picked them, for their seat: the server counts it as it is thrown, and the seat only once the cork has landed (`up`). */
+export const timesOf = (v: Pick<TruthView, "picked" | "phase" | "chosen">, id: string, up: boolean) => (v.picked?.[id] ?? 0) - (v.phase === "choose" && v.chosen === id && !up ? 1 : 0);
+
+/** The longest turn the table takes (shared/engine/games/truth.ts), and a moment. */
+const TURNS_MS = 7000;
+/**
+ * The bottle has come to rest for the whole table: `at`, by the table's clock. A phone whose own clock was put right
+ * meanwhile could go on waiting for that; there, it has once the longest turn there is has gone by.
+ */
+export function useRested(at: number) {
+  const reached = useReached(at);
+  const [waited, setWaited] = useState<number | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWaited(at), TURNS_MS);
+    return () => window.clearTimeout(id);
+  }, [at]);
+  return reached || waited === at;
 }
 
 /** The table has a moment to say the new order back; after that this phone shows what the table has. */

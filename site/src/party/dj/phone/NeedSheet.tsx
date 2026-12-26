@@ -12,7 +12,7 @@ import { Button } from "../../../ui/Button";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Sheet } from "../../../ui/Sheet";
 import type { Ask, Need } from "./ask";
-import { ytInfo } from "./youtube";
+import { cant, NOT_HERE, ytInfo, type YtNot } from "./youtube";
 
 export function NeedSheet({ ask, zh, gel }: { ask: Ask; zh: boolean; gel?: string }) {
   const { lang } = useStore();
@@ -28,7 +28,7 @@ function Body({ need, ask, zh }: { need: Need; ask: Ask; zh: boolean }) {
   const { pick, why } = need;
   const [pasted, setPasted] = useState("");
   const [tries, setTries] = useState(0);
-  const [hit, setHit] = useState<YtHit | "none" | "finding" | "offline" | null>(null);
+  const [hit, setHit] = useState<YtHit | YtNot | "none" | "finding" | "offline" | null>(null);
   useEffect(() => {
     const id = ytIdOf(pasted);
     if (!id) {
@@ -38,7 +38,7 @@ function Body({ need, ask, zh }: { need: Need; ask: Ask; zh: boolean }) {
     let gone = false;
     setHit("finding");
     void ytInfo(id).then(
-      (h) => !gone && setHit(h ?? "none"),
+      (h) => !gone && setHit(h),
       () => !gone && setHit("offline"),
     );
     return () => {
@@ -47,7 +47,8 @@ function Body({ need, ask, zh }: { need: Need; ask: Ask; zh: boolean }) {
   }, [pasted, tries]);
   const canPaste = typeof navigator !== "undefined" && !!navigator.clipboard?.readText;
   const words = `${pick.t} ${pick.a}`.trim();
-  const ok = hit && typeof hit === "object" ? hit : null;
+  const ok = hit && typeof hit === "object" && !cant(hit) ? hit : null;
+  const not = hit && typeof hit === "object" && cant(hit) ? hit : null;
   if (why === "network")
     return (
       <EmptyState
@@ -100,7 +101,7 @@ function Body({ need, ask, zh }: { need: Need; ask: Ask; zh: boolean }) {
       ) : (
         hit && (
           <p className={ok ? "is-ok" : undefined} aria-live="polite">
-            {hit === "finding" ? (zh ? "在看这个链接…" : "Checking the link…") : ok ? (zh ? `找到了：${ok.t}` : `Found: ${ok.t}`) + (ok.s ? ` (${lengthOf(ok.s)})` : "") : zh ? "这个链接放不了，换一个试试" : "That link can't play here. Try another"}
+            {hit === "finding" ? (zh ? "在看这个链接…" : "Checking the link…") : ok ? (zh ? `找到了：${ok.t}` : `Found: ${ok.t}`) + (ok.s ? ` (${lengthOf(ok.s)})` : "") : not ? NOT_HERE[not.no][zh ? "zh" : "en"] : zh ? "这个链接放不了，换一个试试" : "That link can't play here. Try another"}
           </p>
         )
       )}

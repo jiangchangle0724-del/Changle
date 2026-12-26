@@ -111,9 +111,32 @@ export type Expense = {
    * no `items`.
    */
   items?: Item[];
+  /**
+   * 上一本带过来的 (Steve, 2026-12-24; carry.ts): nothing bought here. What was still to be paid in another ledger, brought to
+   * be settled in this one: whoever was owed there paid it, whoever owed bears it. That ledger's id, and its name when it
+   * was. It counts in what everyone owes, and never in what was spent (ledger.ts, boughtOf).
+   */
+  carried?: { from: string; name: string; /** the transfers it stands for, as that ledger had them; one from before they were kept has none (carry.ts, movesOf) */ moves?: CarriedMove[] };
+  /**
+   * 改金额 (Steve, 2026-12-25: 我之前在别的事情上欠了 20 刀，那我可以在这边抵消; offset.ts): nothing bought here. Two people agreed
+   * that one of them transfers less, or more, than their share comes to, for something else between them, and the other
+   * makes it up: `payer` is the one it goes to, and the one other person it is split to makes it up. It counts in what
+   * those two owe, and never in what was spent (ledger.ts, boughtOf), nor in how long anything has waited (late.ts); and
+   * it changes the transfer between them, not the others' (ledger.ts, settlement).
+   */
+  offset?: true;
+  /**
+   * 替别人付 (Steve, 2026-12-25: 他愿意把别人的一起付了; cover.ts): an `offset` that is somebody paying for somebody else, on top of
+   * their own: whoever makes it up makes `payer`'s transfers in their place, to whoever they were to (settle.ts, takeOver).
+   * Only on an offset.
+   */
+  covers?: true;
   /** when it was taken out, if it was: any number here means taken out (0 too), and it counts for nothing */
   gone?: number;
 };
+
+/** One of the transfers that something brought from another ledger stands for (Expense.carried): between whom, and how much of this ledger's money, interest and all; `tick` is the one it was given there (Transfer.moved). */
+export type CarriedMove = { tick: string; from: string; to: string; amount: number };
 
 /** One member paying another back (已转). */
 export type Transfer = {
@@ -123,10 +146,29 @@ export type Transfer = {
   from: string;
   to: string;
   amount: number;
+  /**
+   * 带到下一本了 (2026-12-24; carry.ts): nobody paid. It went to another ledger, to be settled there: that one's id, its name
+   * when it did, and the entry it is part of there. It counts here as paid does: nobody owes it here any more.
+   */
+  moved?: { to: string; name: string; as: string };
+  /**
+   * 上一本的单独转了 (Steve, 2026-12-25: 我导入了上一份账单，这个人临时给我转了上一份的钱; carry.ts): it pays one of the transfers that
+   * something brought here from another ledger stands for: that entry's id. It is none of this ledger's plan's own: whoever
+   * paid it has that much less to make (ledger.ts, settlement). It counts while that entry does.
+   */
+  part?: string;
+  /**
+   * 利息 paid with it (2026-12-24; late.ts), in smallest units, on top of `amount` and no more than it: `amount` alone is what
+   * it squares. One paid in time, or let off, has none.
+   */
+  late?: number;
   gone?: number;
 };
 
 export type Entry = Expense | Transfer;
+
+/** 过几天没转加利息 (late.ts): the days with nothing added, how much a day after them (ten-thousandths of what is unpaid), and when it was switched on or last changed (ms). */
+export type Late = { days: number; rate: number; since: number };
 
 export type Ledger = {
   id: string;
@@ -152,4 +194,10 @@ export type Ledger = {
    * doesn't know): the one its name asks for. Shown, and nothing more.
    */
   world?: string;
+  /**
+   * 过几天没转加利息 (Steve, 2026-12-24; late.ts): when set, what is still to be paid grows a little every day once it has
+   * waited long enough. Anyone in the ledger can set it, for everyone, or take it off. The plan and what everyone owes take
+   * no notice of it: it is worked out beside them.
+   */
+  late?: Late;
 };

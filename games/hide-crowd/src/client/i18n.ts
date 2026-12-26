@@ -12,7 +12,7 @@ const S = {
   rule1: ["每人用自己的手机控制人群里的一个人。人群里还有 18 个电脑带着走的路人。", "Everyone steers one person in the crowd from their own phone. The other 18 are passers-by the computer walks around."],
   rule2: ["走得像路人：他们走走停停、东张西望，有时跟着别人走，偶尔小跑几步，旁边有人被打倒会停下来看。跟上他们的节奏，别人就认不出你。按「融入」会放慢脚步、东张西望几秒。", "Walk like them: they stop and go, look around, tag along behind someone, now and then break into a run, and stop to stare when someone near them is knocked down. Keep to their rhythm and nobody can tell it's you. Blend in slows you down and looks around for a few seconds."],
   ruleDistract: ["每局两次「分心」：人群另一头的一个路人会突然挥一拳，大家的目光都被引过去，别人的画面也会转过去看一眼。", "Twice a round, Distract: a passer-by across the crowd suddenly throws a punch at nothing, every eye goes there, and everyone else's camera swings over for a look."],
-  rule3: ["打中玩家得 1 分，他会换进另一个身体接着藏。打到路人，你会愣一下，大家都看见了。", "Hit a player for a point: they slip into another body and hide again. Hit a passer-by and you're stunned for a moment, and everyone sees it."],
+  rule3: ["打中玩家得 1 分，他会换进另一个身体接着藏。打到路人，你会站在原地晕 2 秒，谁都能打你，拳头也要歇一会儿；连着打错，歇得更久。", "Hit a player for a point: they slip into another body and hide again. Hit a passer-by and you stand there dizzy for 2 seconds, where anyone can hit you, and your fist needs a rest: a longer one each time in a row."],
   rule4: ["先拿到 {n} 分的赢，或者 {m} 分钟后分最多的赢。", "First to {n} tags wins, or the most tags after {m} minutes."],
   rulePenalty: ["混战结束，被认出来次数最多的人喝一口；谁都没被认出来，全桌一起喝。", "At the end of each round, whoever got spotted most takes a sip. If nobody got spotted, the whole table drinks."],
   rulePenaltyCustom: ["混战结束，被认出来次数最多的人受罚；谁都没被认出来，全桌一起受罚。", "At the end of each round, whoever got spotted most takes the penalty. If nobody got spotted, the whole table takes it."],
@@ -299,6 +299,7 @@ const S = {
   secondsLeft: ["还剩 {n} 秒", "{n}s left"],
   firstTo: ["先到 {n} 分", "First to {n}"],
   punch: ["出拳", "Punch"],
+  punchIn: ["出拳，还要等 {n} 秒", "Punch, ready in {n} s"],
   blend: ["融入", "Blend in"],
   distract: ["分心", "Distract"],
   lights: ["关灯", "Lights"],
@@ -307,7 +308,8 @@ const S = {
   distractLeft: ["分心，还剩 {n} 次", "Distract, {n} left"],
   decoyDone: ["人群另一头有人挥了一拳，大家都在看那边", "Someone across the crowd swung at nothing. All eyes are there"],
   stick: ["移动", "Move"],
-  foul: ["打到路人了，愣一下", "That was a passer-by. Stunned!"],
+  // (how long till the next punch: a wrong one makes the fist sore, engine SORE_MS)
+  foul: ["打错人了！{n} 秒不能出拳", "Wrong one! No punching for {n} s"],
   crowdHit: ["路人一拳把你撂倒了", "A passer-by punched you!"],
   swing: ["没打中", "Missed"],
   spottedByAfter: ["认出你的是 {name}", "It was {name}"],
@@ -317,7 +319,7 @@ const S = {
   // a phone's first round: one line at a time, when it's needed, gone once you've done it (Coach.tsx)
   tipMove: ["推左边的摇杆，找到自己", "Push the stick: which one are you?"],
   tipWalk: ["走走停停才像路人，推到底会跑", "Stroll and stop. All the way out is a run"],
-  tipReach: ["圈住的人一拳就到。打错路人你会愣住", "The ring: who your punch hits. Not a passer-by!"],
+  tipReach: ["圈住的人一拳就到。打错了要晕 2 秒", "The ring: who your punch hits. Not a passer-by!"],
   tipQuest: ["后排四个点，各站一会儿，得 2 分", "Stand a moment at each of the four spots: +2"],
   watching: ["这一局你在看，下一局加入", "You're watching this round. You're in the next one."],
   marker: ["你", "You"],
@@ -383,7 +385,10 @@ const S = {
   homeTitle: ["iPhone 上全屏玩", "Full screen on an iPhone"],
   homeWhy: ["iPhone 的 Safari 不让网页自己全屏，有两个办法。", "Safari on an iPhone won't let a page go full screen by itself. There are two ways round it."],
   homeQuickTitle: ["最快：隐藏 Safari 的工具栏", "Quickest: hide Safari's toolbar"],
-  homeQuick: ["点地址栏左边的「页面菜单」（三条横线），选「隐藏工具栏」。旧版 iOS 是地址栏里的「aA」或「···」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap the page menu at the left of the address bar (three lines), then Hide Toolbar. On older iOS it's the aA or the ··· in the address bar. To bring the bars back, tap the little address at the edge of the screen."],
+  // (the button and the way from it are this Safari's own: device.ts pageMenu())
+  homeQuick: ["点地址栏左边的三条横线，选「隐藏工具栏」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap the three lines at the left of the address bar, then Hide Toolbar. To bring the bars back, tap the little address at the edge of the screen."],
+  homeQuickBox: ["点地址栏左边那个方框加两条线，再点 ···，选「隐藏工具栏」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap the box over two lines at the left of the address bar, then ···, then Hide Toolbar. To bring the bars back, tap the little address at the edge of the screen."],
+  homeQuickAa: ["点地址栏左边的「aA」，选「隐藏工具栏」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap aA at the left of the address bar, then Hide Toolbar. To bring the bars back, tap the little address at the edge of the screen."],
   homeFullTitle: ["完全全屏：加到主屏幕（只要一次）", "All the screen: add it to your Home Screen (once)"],
   homeSafari: ["先点右上角的 ···，选在 Safari 中打开。", "First tap ··· at the top right and open this page in Safari."],
   homeStep1: ["点 Safari 的「共享」：在地址栏旁边的 ··· 或菜单里（旧版 iOS 在底部工具栏）。", "Tap Share in Safari: it's in the ··· or the menu beside the address bar (on older iOS, in the bottom toolbar)."],
@@ -395,6 +400,7 @@ const S = {
   // in a round, while Safari's bars take part of the screen
   barsHintA: ["全屏玩：点地址栏左边的", "Full screen: tap"],
   barsHintB: ["，选「隐藏工具栏」", "at the left of the address bar, then Hide Toolbar"],
+  barsHintBox: ["，再点 ···，选「隐藏工具栏」", "at the left of the address bar, then ···, then Hide Toolbar"],
   barsMore: ["更多办法", "More ways"],
   homeGotIt: ["知道了", "Got it"],
   // (the guide's little iPhone, labelled as iOS labels it)
@@ -416,6 +422,7 @@ const S = {
   lineGood: ["很快", "quick"],
   lineFair: ["还行", "fine"],
   lineBad: ["有点慢", "slow"],
+  lineShaky: ["不稳", "unsteady"],
   lineMs: ["{ms} 毫秒", "{ms} ms"],
   lineHint: ["离路由器近一点，或者换成流量试试", "Move closer to the router, or try mobile data"],
   picture: ["画面", "Picture"],
@@ -425,8 +432,11 @@ const S = {
   pictureFps: ["每秒 {n} 张", "{n} a second"],
   pictureHint: ["关掉别的 App，省电模式也关掉试试", "Try closing other apps, and turn off power saving"],
   lineSlow: ["网络有点慢 · {ms} 毫秒", "Slow connection · {ms} ms"],
+  lineUneven: ["网络不稳，时快时慢", "Unsteady connection"],
   noRoom: ["这个游戏已经散了。回到桌上再开一局吧。", "This game has ended. Open a new one from the table."],
-  full: ["这个游戏满 8 人了。", "This game already has 8 players."],
+  // (a ninth phone at the door: it knocks again by itself, Room.tsx)
+  full: ["满 8 个人了。有人走了，你就自动进来。", "All 8 places are taken. You'll be in as soon as one is free."],
+  fullTv: ["大屏已经开满 6 块了。", "There are 6 big screens on already."],
   identity: ["这台设备进不了这个游戏，刷新一下再试。", "This device couldn't get into the game. Reload and try again."],
   ended: ["这个游戏结束了，正在回到桌上…", "This game is over. Going back to the table…"],
   // the computer's own start page (npm run dev, tests)

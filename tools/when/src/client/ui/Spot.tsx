@@ -1,7 +1,7 @@
 // 去哪儿: where it is. On the ticket a line that opens it on a map; while the table in 随便 is still
 // choosing, the way to it, so everyone on the ticket can have a say; and to the host, while there is
 // nothing yet, the place to write it. The sheet takes a name, an address or a map's link, all in one field.
-import { ChevronRight, Link2, MapPin, MapPinHouse, MapPinPlus, Utensils } from "lucide-preact";
+import { ChevronRight, ClipboardPaste, Link2, MapPin, MapPinHouse, MapPinPlus, Utensils } from "lucide-preact";
 import { useRef, useState } from "preact/hooks";
 import { eatLink, eatWhen, readSpot, sameSpot, SPOT_MAX, tableLink } from "../../engine";
 import type { Named } from "../../engine";
@@ -13,12 +13,12 @@ import type { View, Where } from "./view";
 const icon = { "aria-hidden": true, focusable: "false" } as const;
 
 /** 随便 from a ticket, where the host opens the table: it starts from the day and the time that were set (the minutes, where it was set to them). Null where it can't help. */
-export function eatFrom({ state: { code, places, settled }, today }: View): string | null {
-  return settled && !places && eatWhen(settled.day, today) === "open" ? eatLink({ code, day: settled.day, part: settled.part, from: settled.from }) : null;
+export function eatFrom({ state: { code, places }, set, today }: View): string | null {
+  return set && !places && eatWhen(set.day, today) === "open" ? eatLink({ code, day: set.day, part: set.part, from: set.from }) : null;
 }
 
-/** On the ticket. `onAdd`: this phone's to say, while nobody has. */
-export function SpotLine({ code, where, onAdd }: { code: string; where: Where | null; onAdd?: () => void }) {
+/** On the ticket. `only`: that is where this one is, and no other of those that are every week. `onAdd`: this phone's to say, while nobody has. */
+export function SpotLine({ code, where, only = false, onAdd }: { code: string; where: Where | null; only?: boolean; onAdd?: () => void }) {
   useLang();
   // what changes while the ticket lies here pops, as its hours do; what was there when it was opened just is
   const says = !where ? "" : where.kind === "known" ? `at ${where.name}` : where.asked ? null : "choosing";
@@ -60,7 +60,13 @@ export function SpotLine({ code, where, onAdd }: { code: string; where: Where | 
       <span>
         <b>{where.name}</b>
         {/* (a name that is Google's to give says whose it is) */}
-        {where.google && <small translate={false}>Google Maps</small>}
+        {(only || where.google) && (
+          <small>
+            {only && t("spotOnly")}
+            {only && where.google && " · "}
+            {where.google && <span translate={false}>Google Maps</span>}
+          </small>
+        )}
       </span>
     </>
   );
@@ -80,29 +86,40 @@ export function SpotLine({ code, where, onAdd }: { code: string; where: Where | 
 
 /** Text that came all at once (pasted, or the keyboard's own suggestion) is taken apart as soon as it's in; typing is left alone. */
 const ALL_AT_ONCE = 10;
+/** What was copied in a map can be had with one tap (the phone asks first, in its own words): few find the long press on an empty field. */
+const canRead = (): boolean => typeof navigator.clipboard?.readText === "function";
 
 /**
- * `now`: what the host wrote before. `onTicket`: the time is set, so it goes on the ticket. `eat`: 随便, for
- * whoever hasn't decided where; not there where it can't help. `onClear`: there's something to take off.
+ * `now`: what the host wrote before. `onTicket`: the time is set, so it goes on the ticket. `weekly`: on this one
+ * and every one after it, or on this one alone (`only`). `eat`: 随便, for whoever hasn't decided where; not
+ * there where it can't help. `onClear`: there's something to take off; `usual`: and then they're where they always are.
  */
-export function SpotSheet({ now, onTicket, eat, onSave, onClear, onClose }: { now: Named | null; onTicket: boolean; eat: string | null; onSave: (spot: Named) => void; onClear?: () => void; onClose: () => void }) {
+export function SpotSheet({ now, onTicket, weekly = false, usual = false, eat, onSave, onClear, onClose }: { now: Named | null; onTicket: boolean; weekly?: boolean; usual?: boolean; eat: string | null; onSave: (spot: Named, only?: boolean) => void; onClear?: () => void; onClose: () => void }) {
   useLang();
   const [text, setText] = useState(now?.name ?? "");
   const [link, setLink] = useState<string | null>(now?.link ?? null);
-  /** a link came along that isn't a map's */
+  /** a link came along that isn't a map's; and nothing came at all */
   const [other, setOther] = useState(false);
+  const [nothing, setNothing] = useState(false);
   const [before] = useState(() => spotsBefore().filter((spot) => !sameSpot(spot, now)));
   const take = (whole: string) => {
     const said = readSpot(whole);
     setText(said.name);
     if (said.link) setLink(said.link);
     setOther(said.other);
+    setNothing(false);
   };
   const typed = (event: Event) => {
     const next = (event.currentTarget as HTMLInputElement).value;
     if (next.length - text.length >= ALL_AT_ONCE && /https?:/i.test(next)) return take(next);
     setText(next);
     setOther(false);
+    setNothing(false);
+  };
+  const read = async () => {
+    const copied = await navigator.clipboard.readText().catch(() => "");
+    if (copied.trim()) take(copied);
+    else setNothing(true);
   };
   // (a field of one line would run a pasted address's lines into each other)
   const paste = (event: ClipboardEvent) => {
@@ -114,9 +131,10 @@ export function SpotSheet({ now, onTicket, eat, onSave, onClear, onClose }: { no
   };
   const { name, link: late } = readSpot(text);
   const map = link ?? late;
+  const spot: Named = map ? { name, link: map } : { name };
   const save = (event: Event) => {
     event.preventDefault();
-    if (name) onSave(map ? { name, link: map } : { name });
+    if (name) onSave(spot);
   };
   return (
     <Sheet title={t("spotTitle")} onClose={onClose}>
@@ -126,8 +144,9 @@ export function SpotSheet({ now, onTicket, eat, onSave, onClear, onClose }: { no
             {t("spotBefore")}
           </span>
           <div class="chips" role="group" aria-labelledby="spots-label">
+            {/* (where it is every week, for how many of them is still to be said) */}
             {before.map((spot) => (
-              <button key={spot.name} type="button" class="chip" onClick={() => onSave(spot)}>
+              <button key={spot.name} type="button" class="chip" onClick={() => (weekly ? (setText(spot.name), setLink(spot.link ?? null), setOther(false)) : onSave(spot))}>
                 <MapPin size={16} strokeWidth={2.4} {...icon} />
                 <span class="spot-chip">{spot.name}</span>
               </button>
@@ -136,10 +155,19 @@ export function SpotSheet({ now, onTicket, eat, onSave, onClear, onClose }: { no
         </div>
       )}
       <form class="who-form" onSubmit={save} noValidate>
-        <label class="field">
-          <span class="field-label">{t("spotHint")}</span>
-          <input type="text" data-autofocus={before.length > 0 ? undefined : ""} value={text} maxLength={SPOT_MAX} placeholder={t("spotPlaceholder")} autocomplete="off" enterkeyhint="done" onInput={typed} onPaste={paste} />
-        </label>
+        <div class="field spot-in">
+          <label class="field-label" for="spot-name">
+            {t("spotHint")}
+          </label>
+          <input id="spot-name" type="text" data-autofocus={before.length > 0 ? undefined : ""} value={text} maxLength={SPOT_MAX} placeholder={t("spotPlaceholder")} autocomplete="off" enterkeyhint="done" onInput={typed} onPaste={paste} />
+          {/* (the field keeps the keyboard it has) */}
+          {!text && canRead() && (
+            <button type="button" class="spot-paste" onMouseDown={(event) => event.preventDefault()} onClick={read}>
+              <ClipboardPaste size={18} strokeWidth={2.4} {...icon} />
+              {t("spotPaste")}
+            </button>
+          )}
+        </div>
         <div class="spot-says" aria-live="polite">
           {map && (
             <p class="spot-linked">
@@ -150,11 +178,22 @@ export function SpotSheet({ now, onTicket, eat, onSave, onClear, onClose }: { no
               </button>
             </p>
           )}
-          <p class="hint">{t(map && !name ? "spotNameIt" : other ? "spotOther" : "spotSeen")}</p>
+          <p class="hint">{t(map && !name ? "spotNameIt" : other ? "spotOther" : nothing ? "spotNoPaste" : "spotSeen")}</p>
         </div>
-        <button type="submit" class="btn btn-ink btn-block btn-lg" disabled={!name}>
-          {t(onTicket ? "spotSave" : "spotSaveEarly")}
-        </button>
+        {weekly ? (
+          <div class="pair">
+            <button type="submit" class="btn btn-ink btn-lg" disabled={!name}>
+              {t("spotWeekly")}
+            </button>
+            <button type="button" class="btn btn-quiet btn-lg" disabled={!name} onClick={() => onSave(spot, true)}>
+              {t("spotThis")}
+            </button>
+          </div>
+        ) : (
+          <button type="submit" class="btn btn-ink btn-block btn-lg" disabled={!name}>
+            {t(onTicket ? "spotSave" : "spotSaveEarly")}
+          </button>
+        )}
       </form>
       {eat && (
         <div class="rows">
@@ -170,7 +209,7 @@ export function SpotSheet({ now, onTicket, eat, onSave, onClear, onClose }: { no
       )}
       {onClear && (
         <button type="button" class="link-btn center" onClick={onClear}>
-          {t("spotClear")}
+          {t(usual ? "spotUsual" : "spotClear")}
         </button>
       )}
     </Sheet>

@@ -1,4 +1,4 @@
-import { ChevronRight, ListTree, MapPin, MoveHorizontal, PartyPopper, RotateCcw, Send, Users, Vote } from "lucide-react";
+import { ChevronRight, ListTree, MapPin, MoveHorizontal, PartyPopper, RotateCcw, Send, Users, Video } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import { reduced } from "../lib/motion";
@@ -10,8 +10,9 @@ import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Arrange } from "./Arrange";
 import { feastAt, momentText, relayOf, some, stopText, untilText, wishText, type Relay } from "./clock/feast";
+import { findCities } from "./clock/find";
 import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames, toAdd } from "./clock/list";
-import { clockLink, MAX_CITIES, readLink, voteLink } from "./clock/link";
+import { callLink, clockLink, MAX_CITIES, readLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
 import { Panes } from "./clock/panes";
 import { PER_PIXEL, Reel, snap } from "./clock/reel";
@@ -365,8 +366,8 @@ export function WorldClock({ q = "" }: { q?: string }) {
   /** how far the keyboard's drag goes, in minutes: two days either way, and past wherever it is */
   const far = Math.max(2880, Math.ceil(Math.abs((aim ?? now) - now) / 86_400_000 + 1) * 1440);
 
-  /** 投票: on to 约时间, with these cities and this day */
-  const vote = { href: voteLink(offer?.kind === "call" ? offer.all[offer.i].best : shown, ids), onClick: () => (handOff(lang), track("start", "clock-vote")) };
+  /** 约视频: on to 约时间, with these cities and this day, to ask everyone which day suits */
+  const call = { href: callLink(offer?.kind === "call" ? offer.all[offer.i].best : shown, ids), onClick: () => (handOff(lang), track("start", "clock-vote")) };
 
   const url = clockLink(at, ids, "friend");
   const moment = party.length ? momentText(party[0].feast!, party.map((l) => l.name), lang) : "";
@@ -520,12 +521,12 @@ export function WorldClock({ q = "" }: { q?: string }) {
             <ListTree size={22} aria-hidden="true" />
             {zh ? "城市" : "Cities"}
           </button>
-          {/* with a time found the main button shares it, and there is another way to settle on one */}
+          {/* with a time found the main button shares it, and beside it is the way to a call on a day that suits everyone */}
           {words && offer?.kind === "call" ? (
-            <a className="day-tool" {...vote}>
-              <Vote size={22} aria-hidden="true" />
-              {zh ? "投票" : "Vote"}
-              <span className="ui-visually-hidden">{zh ? "，让大家选哪天" : ": let everyone pick a day"}</span>
+            <a className="day-tool" {...call}>
+              <Video size={22} aria-hidden="true" />
+              {zh ? "约视频" : "Plan"}
+              <span className="ui-visually-hidden">{zh ? "，问大家哪天有空" : " a video call: ask everyone which day suits"}</span>
             </a>
           ) : (
             <button type="button" className="day-tool" onClick={() => (sober(), setSheet("share"))}>
@@ -562,6 +563,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
         onOrder={change}
         onRemove={(id) => change(ids.filter((x) => x !== id))}
         onAdd={(id) => change([...ids, id])}
+        onFind={(words) => findCities(words).map((c) => c.id)}
         onRename={(id, name) => {
           const next = { ...names };
           if (name && name !== CITY_BY_ID[id][lang]) next[id] = name;
@@ -572,8 +574,9 @@ export function WorldClock({ q = "" }: { q?: string }) {
         words={{
           hint: zh ? "按住左边拖动换顺序。名字可以改，比如把「中国」改成「爸妈家」。" : "Hold the grip to reorder. Names can be changed: call China “Mum and Dad”.",
           add: zh ? "加城市" : "Add a city",
-          find: zh ? "找城市" : "Find a city",
+          find: zh ? "找城市、国家或省份" : "Find a city or a country",
           none: zh ? "没有这个城市，挑一个同一时区的，再改名字。" : "Not here yet. Pick one in the same time zone and rename it.",
+          here: (name) => (zh ? `「${name}」已经在上面了。` : `${name} is on your list already.`),
           full: zh ? `最多 ${MAX_CITIES} 个，去掉一个再加` : `${MAX_CITIES} at most: remove one to add another`,
         }}
         foot={
@@ -621,9 +624,9 @@ export function WorldClock({ q = "" }: { q?: string }) {
           at !== null &&
           !party.length &&
           ids.length > 1 && (
-            <a className="share-more" {...vote}>
-              <Vote size={18} aria-hidden="true" />
-              {zh ? "定不下来？让大家投票选哪天" : "Can't settle it? Let everyone vote on a day"}
+            <a className="share-more" {...call}>
+              <Video size={18} aria-hidden="true" />
+              {zh ? "还没定哪天？约个视频，问问大家" : "No day yet? Ask everyone when they can call"}
               <ChevronRight size={16} aria-hidden="true" />
             </a>
           )

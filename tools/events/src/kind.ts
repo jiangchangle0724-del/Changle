@@ -15,10 +15,12 @@ const KINDS: readonly (readonly [Category, RegExp])[] = [
   // on a stage (before a game's "vs": "Stand-up vs Improv" is a show); classical and choral as src/music.ts has them
   ["shows", /\b(comedy|comedians?|stand[- ]?up|improv|musical|burlesque|drag (show|brunch|bingo)|magic show|magicians?|illusionists?|pantomime|panto|sing[- ]?along)\b|\bmagic!|喜剧|脱口秀|音乐剧|话剧|舞剧/i],
   ["shows", STAGE_NAME],
+  // a jigsaw's "Puzzle Jazz!" is no concert
+  ["social", /\b(jigsaws?|puzzles?)\b|拼图/i],
   // a game: two sides and "vs"; out of doors
   ["outdoors", /\b(vs?\.?|versus)\s+\S|\b(home game|hockey|lacrosse|basketball|volleyball|soccer|rugby|hik(e|es|ing)|run(ners)? club|fun run|5k|10k|skat(e|ing)|snowshoe(ing)?|bird(ing| walk)|nature walk|guided walk)\b|徒步|健行|比赛/i],
   ["concerts", /\b(tribute|live music|live band|jazz|blues|bluegrass|unplugged|album release)\b|演唱会|乐队/i],
-  ["nightlife", /\b(djs?|rave|night ?club|after ?party|dance party|club night|edm|techno|house music|silent disco)\b|夜店|电音/i],
+  ["nightlife", /\b((cruise|boat|yacht) party|party (cruise|boat)|guest ?list|free cover|no cover|djs?|rave|night ?club|after ?party|dance party|club night|edm|techno|house music|silent disco)\b|夜店|电音/i],
   ["food", /\b(tasting|brunch|wine|beer|cocktails?|whisk(e)?y|cooking|baking|dim sum|potluck|supper club|high tea|afternoon tea|farmers'? market|night market|food truck|buffet)\b|美食|品酒|点心|夜市|自助餐/i],
   ["festivals", /\b(festival|market|bazaar|parade|tree lighting|new year'?s eve|nye|lunar new year|hanukkah)\b|市集|灯会|嘉年华/i],
   ["arts", /\b(exhibit(ion)?s?|museum|artists?|painting|drawing|pottery|ceramics|crafts?|knitting|crochet(ing)?|embroidery|sewing|film|films|movie|movies|screening|cinema|book club|reading club|author|poetry|poets?|writers?|calligraphy|couplets|photography|origami)\b|展览|画展|电影|放映|读书会|书法|手工|编织/i],
@@ -32,6 +34,31 @@ export function kindFromName(title: string): Category | null {
 }
 
 /**
+ * The same of the name the AI wrote in Chinese, which says what a band's bare name doesn't: it wrote
+ * 「SHIELD / BRYNA MAEVE 音乐演出」 and 「日语与英语交流活动」, and answered no category for either
+ * (25 December 2026: 78 of 990 events had none, some 30 of them with one of these words). Only words
+ * that went one way in the rest of that day's list (the same category for 359 of 385).
+ */
+const KINDS_ZH: readonly (readonly [Category, RegExp])[] = [
+  ["family", /亲子|儿童|宝宝|幼儿|故事时间/],
+  ["shows", /喜剧|脱口秀|开放麦|音乐剧|话剧|舞剧|舞蹈|合唱|艺术表演/],
+  // (a match on a pub's screen, before the game itself)
+  ["social", /观赛/],
+  ["outdoors", /冰球|篮球|足球|球赛|滑雪|溜冰|徒步|健行/],
+  ["concerts", /音乐演出|音乐现场|现场演出|现场音乐|爵士乐|演唱会|乐队/],
+  ["social", /语言交换|英语交流|英语对话|英语练习|口语|会话|对话圈|对话小组|拼字|桌游|英语学习者游戏/],
+  ["food", /晚宴|晚餐|自助餐|品酒/],
+  ["festivals", /市集|灯会|嘉年华/],
+  ["arts", /读书|阅读|写作|展览|电影/],
+];
+
+/** The category an event's Chinese name says, or none. */
+export function kindFromChinese(titleZh: string | null): Category | null {
+  if (titleZh) for (const [kind, words] of KINDS_ZH) if (words.test(titleZh)) return kind;
+  return null;
+}
+
+/**
  * A story time, a baby time: for families, whatever its labels made of it. Richmond's library files
  * its "Family Storytime" under a type our reading of its labels takes for 文化展览 (12 of them on
  * 10 December 2026, among 88 story times in 亲子家庭).
@@ -39,11 +66,23 @@ export function kindFromName(title: string): Category | null {
 const STORY_TIME = /\b(story ?times?|baby ?times?|toddler ?times?)\b|故事时间/i;
 
 /**
- * The category an event with none gets from its name; one that has one keeps it, but a story time
- * filed elsewhere, by its source's labels or by the AI, is 亲子家庭. Steve's own choice (`by`
+ * What a seller's label takes for food or for the outdoors, and its name for a night out (Eventbrite,
+ * 24 December 2026): a club's guest list and a drag brunch under "Food & Drink", a cruise party
+ * under "Travel & Outdoor". A tasting or a hike says nothing of the kind, and stays.
+ */
+const NIGHT_OUT: Partial<Record<Category, readonly Category[]>> = { food: ["shows", "nightlife", "social"], outdoors: ["nightlife"] };
+
+/**
+ * The category an event with none gets from its name, else from its Chinese one; one that has one keeps it, but a story time
+ * filed elsewhere, by its source's labels or by the AI, is 亲子家庭, and a night out filed under food is what its
+ * name says. Steve's own choice (`by`
  * "steve") always stays.
  */
-export function withName(category: Category | null, title: string, by: string | null = null): Category | null {
-  if (category === null) return kindFromName(title);
+export function withName(category: Category | null, title: string, by: string | null = null, titleZh: string | null = null): Category | null {
+  if (category === null) return kindFromName(title) ?? kindFromChinese(titleZh);
+  if (by === "rule" && NIGHT_OUT[category]) {
+    const said = kindFromName(title);
+    if (said && NIGHT_OUT[category].includes(said)) return said;
+  }
   return by !== "steve" && category !== "family" && STORY_TIME.test(title) ? "family" : category;
 }

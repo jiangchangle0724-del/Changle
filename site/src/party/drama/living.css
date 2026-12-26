@@ -581,6 +581,8 @@
 .dm-hung-art .f-o { fill: #f08a3c; }
 .dm-hung-art .f-y { fill: #ffc93d; }
 .dm-hung-art .f-g { fill: #4fbf7f; }
+/* (展柜里的鸭子: the curator says it's a green one) */
+.dm-backdrop[data-set="scene-crime-museum-squeak"] [data-prop="duck"] .f-y { fill: #58c46c; }
 .dm-hung-art .f-t { fill: #2fa7a0; }
 .dm-hung-art .f-b { fill: #4a9bff; }
 .dm-hung-art .f-v { fill: #9a6bff; }
@@ -598,6 +600,7 @@
 .dm-hung-art .f-lk { fill: none; stroke: #2a2140; stroke-width: 3; }
 .dm-hung-art .f-lw { fill: none; stroke: #ffffff; stroke-width: 3; }
 .dm-hung-art .f-lo { fill: none; stroke: #d98a12; stroke-width: 3; }
+.dm-hung-art .f-lb { fill: none; stroke: #4a9bff; stroke-width: 3; }
 .dm-hung-art .f-lr { fill: none; stroke: #ee3f55; stroke-width: 3; }
 .dm-hung-art .f-lrr { fill: none; stroke: #ee3f55; stroke-width: 4.6; }
 .dm-hung-art .f-ly { fill: none; stroke: #ffc93d; stroke-width: 3.6; }
@@ -616,7 +619,7 @@
   stroke: var(--f-paper);
   stroke-width: 6;
 }
-.dm-hung-art .f-edge :is(.f-l, .f-lk, .f-lw, .f-lo, .f-lr, .f-lrr, .f-ly, .f-ry, .f-hh, .f-ring, .f-ringm, .f-ringr, .f-ringt, .f-ringy, .f-ringn, .f-ringb) {
+.dm-hung-art .f-edge :is(.f-l, .f-lk, .f-lw, .f-lo, .f-lb, .f-lr, .f-lrr, .f-ly, .f-ry, .f-hh, .f-ring, .f-ringm, .f-ringr, .f-ringt, .f-ringy, .f-ringn, .f-ringb) {
   fill: none;
   stroke-width: 11;
 }

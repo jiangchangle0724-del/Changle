@@ -5,6 +5,7 @@
 import { bookingWhen } from "./booking";
 import { amountIn } from "./label";
 import { dollars, MILLI } from "./money";
+import type { Paid, PayWay } from "./pay";
 import type { Pulse } from "./pulse";
 import type { VisitKind } from "./review";
 import { slotOf, slotText, dayWords } from "./slots";
@@ -89,6 +90,33 @@ export function bookingNotice(shop: string, one: { what: string; at: number; end
   };
 }
 
+const WAYS: Record<PayWay, readonly [string, string]> = { cash: ["现金", "Cash"], etransfer: ["e-Transfer", "e-Transfer"], wechat: ["微信", "WeChat Pay"], alipay: ["支付宝", "Alipay"], card: ["刷卡", "Card"] };
+/**
+ * 收款方式改了 (T171): for everyone who runs the shop, whoever changed it. Money sent to somebody else's account doesn't come
+ * back, so a change nobody there made has to be seen the same hour. `by`: whose account changed it.
+ */
+export function paidNotice(shop: string, by: string, { pay, pays }: Paid): { subject: string; text: string } {
+  const shown = (n: 0 | 1): string[] => {
+    const ways = (pays?.ways ?? []).map((way) => WAYS[way][n] + (way === "etransfer" && pays?.email ? ` ${pays.email}` : ""));
+    return [ways.join(n ? ", " : "、"), clip(pay, 300)].filter(Boolean);
+  };
+  const none = (lines: string[], word: string) => (lines.length ? lines : [word]);
+  return {
+    subject: clip(`温村好物 收款方式改了 · How you're paid has changed · ${shop}`, SUBJECT_MAX),
+    text: [
+      `「${shop}」的收款方式刚才改了，是 ${by} 改的。顾客现在看到的是：`,
+      ...none(shown(0), "（没写怎么付款）"),
+      "",
+      "是你们自己改的，就不用管。不是的话，马上点下面的链接改回来，再去 changle.ca「我的」里退出其他手机，换掉邮箱的密码。",
+      "",
+      `How ${shop} is paid was changed just now, by ${by}. Buyers now see:`,
+      ...none(shown(1), "(nothing on how to pay)"),
+      "",
+      "If it was one of you, there's nothing to do. If not, change it back from the link below right away, then sign out your other phones on changle.ca (Me) and change your mailbox's password.",
+    ].join("\n"),
+  };
+}
+
 /** 定制 (T83): someone asked for something to be made, or said yes to the price, for the shop's people whose phones aren't told. No name, no number, none of their words. */
 export function customNotice(shop: string, one: { what: string; day: string }, event: "new" | "agreed"): { subject: string; text: string } {
   const [zh, en] = [`${one.what}，${dayWords(one.day, "zh")}要`, `${one.what}, for ${dayWords(one.day, "en")}`];
@@ -127,11 +155,28 @@ export function reviewsNotice(shop: string, fresh: readonly Parameters<typeof re
 }
 
 
+// ---------- 订单留言 (T144): what buyers wrote on their orders and nobody at the shop has read ----------
+
+/** The most of them a mail names. */
+export const TALKS_NOTICE_MAX = 5;
+/** The notice of them: whose orders, never what was written. */
+export function talksNotice(shop: string, orders: readonly { seq: number; name: string }[]): { subject: string; text: string } {
+  const n = orders.length;
+  const some = orders.slice(0, TALKS_NOTICE_MAX);
+  const rest = n - some.length;
+  const subject = clip(`温村好物 有 ${n} 位顾客留言 · ${n} customer${n === 1 ? "" : "s"} wrote to you · ${shop}`, SUBJECT_MAX);
+  const zh = [`「${shop}」有 ${n} 位顾客在订单上留言，等你回一句。`, "", ...some.map((one) => `第 ${one.seq} 单：${clip(one.name, 30)}`), ...(rest > 0 ? [`还有 ${rest} 位没列出来。`] : []), "", "打开就能看，常用的回复点一下就发。在手机上打开通知，下次马上就知道。"];
+  const en = [`${n} customer${n === 1 ? "" : "s"} wrote to ${shop} on their order${n === 1 ? "" : "s"}, and wait${n === 1 ? "s" : ""} for a word.`, "", ...some.map((one) => `Order ${one.seq}: ${clip(one.name, 30)}`), ...(rest > 0 ? [`${rest} more not listed here.`] : []), "", "Open it to read them; the usual answers are a tap away. Turn on notices on your phone to hear at once next time."];
+  return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
+}
+
 // ---------- 每日小结: yesterday's business, each morning, for a shop that asked for it ----------
 
 /** What's left of a good: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
 const leftText = (good: Pulse["low"][number], zh: boolean): string => {
-  if (good.out) return zh ? `${clip(good.name, 20)} 卖完了` : `${clip(good.name, 20)} sold out`;
+  // (到货告诉我, T126: and how many wait for it)
+  const waits = good.waiting > 0 ? (zh ? `（${good.waiting} 人等到货）` : ` (${good.waiting} waiting for it)`) : "";
+  if (good.out) return zh ? `${clip(good.name, 20)} 卖完了${waits}` : `${clip(good.name, 20)} sold out${waits}`;
   if (!zh) return `${clip(good.name, 20)}: ${amountIn(good.unit, good.left, "en")} left`;
   return `${clip(good.name, 20)} 还剩 ${weighed(good.unit) ? `${quantity(good.unit, good.left)} ${WEIGHTS[good.unit].zh}` : amountIn(good.unit, good.left, "zh")}`;
 };

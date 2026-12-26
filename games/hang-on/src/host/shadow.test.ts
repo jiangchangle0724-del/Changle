@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Level } from '../physics/level';
 import type { PlayerView } from '../render/view';
-import { bestRun, HZ, keepRun, Recorder, Shadow, stamp, trim, type Run } from './shadow';
+import { CFG } from '../physics/config';
+import { beckon, bestRun, HZ, keepRun, Recorder, Shadow, stamp, trim, type Run } from './shadow';
 
 const store = new Map<string, string>();
 let room = Infinity;
@@ -116,5 +117,26 @@ describe('影子：存在这台设备上', () => {
     expect(bestRun(level)).toBeNull();
     store.set('hang-on:shadows', '[1]');
     expect(keepRun('table-01', ran(5), 1)).toBe(true);
+  });
+});
+
+describe('来追我：大厅里他的影子站在旁边挥手', () => {
+  const at = { x: 300, y: 500 };
+  it('歇着的时候站在台面上，手和胳膊都不画到台面底下；跳起来举着手，两张之间不跳', () => {
+    let last = beckon(at, 0);
+    let raised = 0;
+    for (let t = 0; t < 9.2; t += 1 / 60) {
+      const p = beckon(at, t);
+      for (const a of p.arms) for (const q of a.pts) expect(q.y, `t ${t.toFixed(2)}`).toBeLessThanOrEqual(at.y + CFG.bodyR);
+      expect(p.body.y).toBeLessThanOrEqual(at.y);
+      expect(Math.hypot(p.arms[0].hand.x - last.arms[0].hand.x, p.arms[0].hand.y - last.arms[0].hand.y)).toBeLessThan(14);
+      if (p.arms[0].hand.y < at.y - 50 && p.arms[1].hand.y < at.y - 50) raised++;
+      last = p;
+    }
+    expect(raised).toBeGreaterThan(60);
+  });
+  it('减弱动效：举着手，一直不动', () => {
+    expect(beckon(at, 1, true)).toEqual(beckon(at, 3.3, true));
+    expect(beckon(at, 1, true).arms[0].hand.y).toBeLessThan(at.y - 50);
   });
 });

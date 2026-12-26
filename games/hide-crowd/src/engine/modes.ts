@@ -26,6 +26,7 @@ import {
   gettingReady,
   givenBack,
   idHash,
+  isDown,
   momentAt,
   seeded,
   slipInto,
@@ -196,6 +197,8 @@ export const stillIn = (state: Pick<MatchState, "roster" | "fallen" | "home">) =
 
 const bodyOf = (state: MatchState, owner: string | null) => (owner ? state.characters.find((body) => body.ownerId === owner) : undefined);
 const onFeet = (body: Character | undefined, now: number): body is Character => !!body && now >= body.stunnedUntil && body.hideAt === null;
+/** On their feet, or dizzy on them (a wrong punch of their own): they can be hit. */
+const inReach = (body: Character | undefined, now: number): body is Character => !!body && !isDown(body, now) && body.hideAt === null;
 
 /** A round's own state for its mode, as it begins. */
 export function modeStart(mode: Mode, players: readonly string[], startedAt: number, options: { keep?: number; laps?: number; goalMs?: number | null; lives?: number; fuseMs?: number; quick?: number }): Partial<MatchState> {
@@ -218,7 +221,7 @@ function nearestOf(state: MatchState, now: number): { x: number; y: number; far:
   for (const owner of stillIn(state)) {
     if (owner === hot.holder || (owner === hot.from && now < hot.safeUntil)) continue;
     const body = bodyOf(state, owner);
-    if (!onFeet(body, now)) continue;
+    if (!inReach(body, now)) continue;
     const x = body.x - holder.x;
     const y = body.y - holder.y;
     const far = Math.hypot(x, y);
@@ -245,7 +248,7 @@ export function glowOf(state: MatchState, now: number): number | null {
   const hot = state.hot;
   if (!hot?.holder || now < hot.fuseAt - HOT_GLOW_MS) return null;
   const body = bodyOf(state, hot.holder);
-  return onFeet(body, now) ? state.characters.indexOf(body) : null;
+  return inReach(body, now) ? state.characters.indexOf(body) : null;
 }
 
 /** How fast a player can go, in the modes with a pace of their own (null: as in 混战). */
@@ -257,6 +260,7 @@ export function modeSpeed(state: Pick<MatchState, "mode" | "hot">, owner: string
 /** Down they go; `away`: and up again in another body. */
 function down(body: Character, by: Vector | null, now: number, away: boolean, lasts = STUN_MS): void {
   body.stunnedUntil = now + lasts;
+  body.dizzyUntil = undefined;
   body.hideAt = away ? now + lasts : null;
   body.blendUntil = 0;
   body.attackResolveAt = null;
@@ -400,7 +404,7 @@ function crownTick(state: MatchState, elapsed: number, now: number): void {
   const kept = (crown.kept[crown.holder] ?? 0) + elapsed;
   state.crown = { ...crown, kept: { ...crown.kept, [crown.holder]: kept } };
   if (body) body.score = Math.floor(kept / 1_000);
-  if (body && now >= crown.glintAt && onFeet(body, now)) {
+  if (inReach(body, now) && now >= crown.glintAt) {
     state.crown.glintAt = now + GLINT_EVERY_MS;
     addEvent(state, "glint", null, null, { body: state.characters.indexOf(body) });
   }

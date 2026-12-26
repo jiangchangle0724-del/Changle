@@ -1,7 +1,8 @@
 /**
  * 影子（12-22）：一个人闯关时，自己最快到顶的那一次变成一个淡淡的糯米团，从起点一起出发，过检查点说快几秒、慢几秒，
  * 又快了就换成新的这一次。记的是那一次每秒 12 张的位置和两只手，不是按键：回放不用再跑一份物理，关卡小改也放得出来。
- * 只存在这台设备上（localStorage），不上传。关卡改过（`stamp` 变了）那一次就不算了。
+ * 存在这台设备上（localStorage），只有自己按了「让朋友来追」才放一份到服务器上（来追我，12-24，src/chase.ts）；
+ * 朋友的影子也用这里的 `Shadow` 放。关卡改过（`stamp` 变了）那一次就不算了。
  */
 import type { Level, Pt } from '../physics/level';
 import type { PlayerView } from '../render/view';
@@ -23,6 +24,8 @@ export interface Run {
   d: string;
   /** 哪一版关卡。 */
   v: string;
+  /** 开着长辈小孩模式跑的（发给朋友追的时候写明白）。 */
+  easy?: true;
 }
 
 /** 关卡的指纹：摆法一变就变，改名字、改提示不变。 */
@@ -132,6 +135,32 @@ export class Shadow {
   }
 }
 
+/**
+ * 大厅里（来追我，12-24）：链接带来的那个人站在旁边，隔一会儿跳几下、举着手挥，像在喊「来追我」。
+ * at 是他站的地方（身子中心），t 是第几秒；still：减弱动效，举着手站着不动。
+ */
+export function beckon(at: Pt, t: number, still = false): PlayerView {
+  const [round, dur] = [4.6, 1.9];
+  const u = t % round;
+  const ease = (k: number): number => k * k * (3 - 2 * k);
+  const up = still ? 1 : u > dur ? 0 : ease(Math.min(1, u / 0.24)) * ease(Math.min(1, (dur - u) / 0.32));
+  const hop = still ? 0 : Math.abs(Math.sin((u / dur) * Math.PI * 4)) * 24 * up;
+  const wave = still ? 0 : Math.sin(u * 13) * 9 * up;
+  const breath = still ? 0 : Math.sin(t * 2.2) * 1.5;
+  const body = { x: at.x, y: at.y - hop, vx: 0, vy: 0 };
+  // 放下来：胳膊从两边弯出去，手搁在台面上（别像吊着那样往下坠，会画到台子里去）；举起来：伸直了晃
+  const one = (side: -1 | 1): PlayerView['arms'][0] => {
+    const down = [[17, 2], [33, -4 + breath], [44, 4 + breath], [46, 15]] as const;
+    const high = [[17, 2], [27, -20], [34, -44], [39, -68]] as const;
+    const pts = down.map(([x, y], i) => {
+      const [hx, hy] = high[i] as readonly [number, number];
+      return { x: body.x + side * (x + (hx - x) * up) + wave * (i / 3), y: body.y + y + (hy - y) * up };
+    });
+    return { side, hand: pts[3] as Pt, pts, grip: null };
+  };
+  return { id: 0, color: '#ffffff', body, arms: [one(-1), one(1)], aim: { x: 0, y: 0 }, dead: false, deadT: 9, deaths: 0, face: up > 0.4 ? 'win' : 'idle' };
+}
+
 // ---------------------------------------------------------------- 存在这台设备上
 
 type Kept = Record<string, Run & { at: number }>;
@@ -149,7 +178,7 @@ function load(): Kept {
 /** 这一关自己最快的一次；没有、关卡改过了是 null。 */
 export function bestRun(level: Level): Run | null {
   const r = load()[level.id];
-  return r && r.v === stamp(level) && typeof r.d === 'string' && r.t > 0 && Array.isArray(r.cp) ? { t: r.t, cp: r.cp, d: r.d, v: r.v } : null;
+  return r && r.v === stamp(level) && typeof r.d === 'string' && r.t > 0 && Array.isArray(r.cp) ? { t: r.t, cp: r.cp, d: r.d, v: r.v, ...(r.easy ? { easy: true as const } : {}) } : null;
 }
 
 /** 丢掉最久没玩的，直到放得下；`keep` 这一关不丢。 */

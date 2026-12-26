@@ -1,10 +1,8 @@
-import { Bot, Play, RadioTower, Send, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Gavel, RadioTower, Send, Smartphone, Sparkles, Tv } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { useReady } from "../games/ahead";
-import { fill } from "../i18n";
-import { afterTap, Tick } from "../lib/tick";
 import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
@@ -12,18 +10,12 @@ import { FRAMES } from "../games/rules/frames";
 import { RuleStrip } from "../games/rules/RuleStrip";
 import { usePenaltyText, useStore } from "../store";
 import { Guide } from "../ui/Guide";
-import { quickSeats, type ModeProps } from "./GameSheet";
+import type { ModeProps } from "./GameSheet";
+import { Ways } from "./Ways";
 
 const words = {
-  onePhone: { zh: "一部手机玩", en: "Play on this phone" },
-  onePhoneHint: { zh: "大家传着同一部手机", en: "Pass one phone around" },
-  everyonePhone: { zh: "每人用自己的手机", en: "Everyone on their own phone" },
+  everyonePhone: { zh: "大家用自己的手机玩", en: "Everyone on their own phone" },
   everyonePhoneHint: { zh: "开一桌，发链接或二维码", en: "Open a table, share the link or QR" },
-  quickStart: { zh: "马上开始", en: "Start now" },
-  quickStartHint: { zh: "不用填名字，按 1–{n} 号玩，一部手机传着玩", en: "No names needed: seats 1–{n}, one phone passed around" },
-  quickStartFill: { zh: "再补 {k} 个号码位就开始，一部手机传着玩", en: "Adds {k} numbered seats and starts, one phone passed around" },
-  addNames: { zh: "先写名字", en: "Add names first" },
-  addNamesHint: { zh: "名字写上，轮到谁一眼就知道", en: "With names, everyone sees whose turn it is" },
   soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去许愿罐说一声。", en: "This one is being built and lands soon. Want it sooner? Say so in the wish jar." },
 } as const;
 
@@ -55,12 +47,7 @@ export function Modes({
   primeAudio,
   tvHelp,
   toggleHelp,
-  need,
-  seats,
-  onPlay,
-  onQuickStart,
-  onOnline,
-  onAddPeople,
+  onWay,
   onWishlist,
 }: Props) {
   const { ui, tr, lang } = useStore();
@@ -151,7 +138,7 @@ export function Modes({
           </small>
         </span>
       </button>
-      <button type="button" className="mode-btn" onClick={() => onOnline(g.id)}>
+      <button type="button" className="mode-btn" onClick={() => onWay(g.id, "own")}>
         <RadioTower size={22} />
         <span>
           <strong>{tr(words.everyonePhone)}</strong>
@@ -161,50 +148,8 @@ export function Modes({
     </div>
   ) : g.ready ? (
     <div className="game-card-modes">
-      {need > 0 ? (
-        // two taps from the board to a running game: no names, numbered seats (names already
-        // typed stay, the numbers carry on after them); naming people is the second button
-        <>
-          <button type="button" className="mode-btn mode-primary" onClick={() => afterTap(() => onQuickStart(g.id))}>
-            <Tick />
-            <Play size={22} />
-            <span>
-              <strong>{tr(words.quickStart)}</strong>
-              <small>
-                {need === (g.solo?.min ?? g.minPlayers)
-                  ? fill(tr(g.unnamed ?? words.quickStartHint), { n: quickSeats(g, seats) })
-                  : fill(tr(words.quickStartFill), { k: quickSeats(g, seats) - ((g.solo?.min ?? g.minPlayers) - need) })}
-              </small>
-            </span>
-          </button>
-          <button type="button" className="mode-btn" onClick={onAddPeople}>
-            <UserPlus size={22} />
-            <span>
-              <strong>{tr(words.addNames)}</strong>
-              <small>{tr(words.addNamesHint)}</small>
-            </span>
-          </button>
-        </>
-      ) : (
-        <button type="button" className="mode-btn mode-primary" onClick={() => afterTap(() => onPlay(g.id))}>
-          <Tick />
-          <Smartphone size={22} />
-          <span>
-            <strong>{tr(words.onePhone)}</strong>
-            <small>{g.solo ? tr(g.solo.hint) : tr(words.onePhoneHint)}</small>
-          </span>
-        </button>
-      )}
-      {/* a game the rooms server can't run yet (一本正经) is one phone only */}
-      {(ONLINE_GAMES as readonly string[]).includes(g.id) && (
-        <button type="button" className="mode-btn" onClick={() => onOnline(g.id)}>
-          <RadioTower size={22} />
-          <span>
-            <strong>{tr(words.everyonePhone)}</strong>
-            <small>{tr(words.everyonePhoneHint)}</small>
-          </span>
-        </button>
-      )}
+      {/* (最后一张 is every hand for itself: no way to play it on one phone) */}
+      <Ways onOne={g.id === "lastcard" ? undefined : () => onWay(g.id, "one")} onOwn={(ONLINE_GAMES as readonly string[]).includes(g.id) ? () => onWay(g.id, "own") : undefined} />
       {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx), or a friend who gets the drawing as a link (party/draw/friend) */}
       {g.id === "draw" && (
         <div className="mode-pair">
@@ -225,6 +170,16 @@ export function Modes({
             </span>
           </button>
         </div>
+      )}
+      {/* 一本正经 for one: three of them explain, you are the judge (party/straightface/SoloStraightFace.tsx) */}
+      {g.id === "straightface" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "straightface", c: "solo" }))}>
+          <Gavel size={22} />
+          <span>
+            <strong>{zh ? "一个人：你当裁判" : "Solo: be the judge"}</strong>
+            <small>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</small>
+          </span>
+        </button>
       )}
       {g.id === "punchline" && (
         <button type="button" className="mode-btn" onClick={bigScreen} aria-expanded={tvHelp}>

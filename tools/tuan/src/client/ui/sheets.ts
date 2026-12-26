@@ -10,6 +10,8 @@ import type { MyOfferPage as OfferResponse } from "../../api";
 import type { CaseFill } from "../../engine/cases";
 import { dollars } from "../../engine/money";
 import { phoneText, tailOf } from "../../engine/phone";
+import { bagsOf } from "../../engine/party";
+import { askedOf, comesFor } from "../../engine/present";
 import { dueOf, type ItemTotal, type PlaceTotal } from "../../engine/summary";
 import { weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
 import { amountOf, t } from "../i18n";
@@ -63,9 +65,16 @@ export function placeText(page: MyOfferPage, place: PlaceTotal): string {
   const out = headOf(page, "tabPlaces", place.orders);
   out.push("", `【${t(wayOf(page, place.how, place.id))} · ${place.name}】${t("placeOrders", { n: place.orders })}`, ...place.items.map(totalLine), "");
   for (const order of ordersAt(page, place.how, place.id)) {
-    out.push(`${order.seq}. ${order.name ? order.name + " " : ""}${orderPhone(order)}：${order.lines.map(orderLine).join("、")}`);
+    // (送礼物, T158: whoever comes for it, or is home; and that it's a gift)
+    const who = { ...order, ...comesFor(order) };
+    const note = askedOf(order);
+    out.push(`${order.seq}. ${who.name ? who.name + " " : ""}${orderPhone(who)}：${order.lines.map(orderLine).join("、")}`);
+    if (order.to) out.push(`   ${[t("giftBy", { name: order.name || `#${order.seq}` }), order.to.words && t("giftCard", { words: order.to.words.replace(/\s*\n\s*/g, " ") }), t("giftNoPrice")].filter(Boolean).join(" · ")}`);
     if (place.how === "delivery" && order.address) out.push(`   ${t("sheetAddress")}：${order.address.replace(/\s*\n\s*/g, " ")}`);
-    if (order.note) out.push(`   ${t("orderNote", { note: order.note.replace(/\s*\n\s*/g, " ") })}`);
+    // (一起点, T169: whose bag each thing goes in)
+    const bags = bagsOf(order);
+    if (bags.length > 1) out.push(`   ${t("pyOrder", { n: bags.length })}`, ...bags.map(({ name, lines }, n) => `   · ${t("pyHad", { name: name || t("pyNth", { n: n + 1 }), goods: lines.map((line) => `${line.name} × ${amountOf(line.unit, line.qty)}`).join(t("homeAnd")) })}`));
+    if (note) out.push(`   ${t("orderNote", { note: note.replace(/\s*\n\s*/g, " ") })}`);
   }
   return out.join("\n");
 }

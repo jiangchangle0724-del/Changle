@@ -46,6 +46,11 @@ export type Meta = {
   ownerHash?: string;
   /** the fingerprint of its 查看链接's key, which lets people look and do nothing else; none until one is made */
   viewHash?: string;
+  /**
+   * the changle.ca account that started it, and what it is called there: whoever signed in with the owner's key. For
+   * what is meant for them alone (an email a friend leaves them); no phone is ever told.
+   */
+  by?: { id: string; name: string };
   madeAt: number;
   /** how many changes have counted: the last one's number */
   seq: number;
@@ -173,6 +178,35 @@ export class LedgerRoom {
   /** Is this the owner's key? (No key is, for a ledger with no owner.) */
   owns(ownerHash: string | null): boolean {
     return this.meta?.ownerHash !== undefined && ownerHash !== null && ownerHash === this.meta.ownerHash;
+  }
+
+  /** The account signed in with the owner's key: it started the ledger. Is it the owner's key? */
+  startedBy(ownerHash: string | null, account: { id: string; name: string }): boolean {
+    if (!this.owns(ownerHash) || !this.meta || !this.ledger) return false;
+    if (this.meta.by?.id !== account.id || this.meta.by.name !== account.name) {
+      this.meta = { ...this.meta, by: { id: account.id, name: account.name } };
+      this.store.save(this.meta, this.ledger);
+    }
+    return true;
+  }
+
+  /** That account is deleted: the ledger stays, and is nobody's there. */
+  leftBy(account: string): void {
+    if (!this.meta || !this.ledger || this.meta.by?.id !== account) return;
+    const { by: _gone, ...rest } = this.meta;
+    this.meta = rest;
+    this.store.save(this.meta, this.ledger);
+  }
+
+  /** For whoever holds the owner's key, which is about to delete it: its id, and the account that started it. Null when nobody signed in has, or it isn't theirs to delete. */
+  ownersOwn(ownerHash: string | null): { id: string; account: string } | null {
+    return this.owns(ownerHash) && this.meta?.by && this.ledger ? { id: this.ledger.id, account: this.meta.by.id } : null;
+  }
+
+  /** Who started it, for whoever holds its key: null when nobody signed in has said so. */
+  starter(keyHash: string | null): Ok<{ by: { id: string; name: string } | null; ledger: Ledger }> | Fail {
+    if (!this.meta || !this.ledger) return fail("gone");
+    return this.opens(keyHash) ? { ok: true, by: this.meta.by ?? null, ledger: this.ledger } : fail("key");
   }
 
   snapshot(): Snapshot | null {

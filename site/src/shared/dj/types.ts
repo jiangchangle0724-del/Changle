@@ -7,6 +7,7 @@ import type { T } from "../../i18n";
 import type { DanmuLine } from "./danmu";
 import type { FirstSong } from "./midnight";
 import type { Plan } from "./plan";
+import type { RelayPast, RelayState } from "./relay";
 
 /* ------------------------------------------------------------------ the night */
 
@@ -267,6 +268,9 @@ export type SongReq = {
   /** the video of it that wouldn't play here (Dec 22): the speaker finds another by its name (`find`),
    *  once a song */
   lost?: string;
+  /** (theirs to sing) videos of it refused so far: many a KTV version is kept to YouTube's own site, so the
+   *  next one is tried, `singTries` in all, the original last (find.ts) */
+  tries?: number;
   /** (a clip the DJ can play over its drums: no licensed source sets one now; LICENSES.md) */
   p?: string;
   /** one of the host's own songs (a night of them): its id in the room's `crate` */
@@ -285,6 +289,9 @@ export type SongReq = {
   to?: string;
   note?: string;
   bday?: true;
+  /** YouTube plays it only on its own site or in its app (for signed-in adults, or not on other sites; Steve on Dec 25:
+   *  "我希望这个网站可以放所有的音乐，不需要自己上传的那种"): when its turn comes, a tap on the big screen opens it there */
+  out?: true;
   /** 唱歌模式 (Steve on Dec 2): its player sings it. Its video is a karaoke one (the phone searched
    *  YouTube for it with KTV or karaoke), over the whole TV while it plays, the singer named on it
    *  and the table's cheers flying up */
@@ -392,6 +399,8 @@ export type DeckState = {
     video?: true;
     by: string;
     at: number;
+    /** it plays on YouTube itself, a tap on the big screen away (SongReq `out`) */
+    out?: true;
     /** 唱歌模式: its player sings it, `cheers` the table's so far; `full`, the room put its video
      *  over the whole TV for it (back in its corner after, unless a phone moved it meanwhile) */
     sing?: true;
@@ -541,6 +550,10 @@ export const DECK = {
   /** 导入歌单 from another app: how long a song up next waits for the speaker to find its video on
    *  YouTube before it plays as the DJ's remix (found: it starts as any other) */
   findMs: 8000,
+  /** a song to sing: this many of its videos are tried, one refused after another (they're all from one search), the
+   *  last the original; and it was sung (唱完了 on the big screen) once it's been on this long */
+  singTries: 4,
+  sungMs: 20_000,
   reqPlayMs: 90_000,
   /** a whole song from YouTube starts on its drop's bar (the big screen has it cued and buffered
    *  while it's up next, and the DJ lets go with the drop's boom), and plays at most this long (the
@@ -549,10 +562,10 @@ export const DECK = {
   /** after a whole song, the DJ plays at least this long before it drops into the next one by
    *  itself (Steve: "歌和 DJ 轮流"); the table can build up and drop into it sooner */
   songGapMs: 60_000,
-  /** 点歌模式: a song up next starts this soon (a moment for the big screen to load it), after a
-   *  song the DJ comes back for `jukeGapMs`, and the switch lands on the first bar at least
-   *  `jukeBeats` beats on (about 5 seconds of DJ between two songs at 125 BPM); `ctlBeats` after
-   *  切歌 or 上一曲 (2 to 4 seconds), the room taking one of those per `ctlGapMs` */
+  /** 点歌模式, a song coming on over the DJ: it starts this soon (a moment for the big screen to load it), and
+   *  the switch lands on the first bar at least `jukeBeats` beats on; `ctlBeats` after 上一曲. After another
+   *  song it's on at once (dj.ts `straight`, Dec 24), unless its video isn't known yet or the last one never
+   *  played: the DJ comes back for `jukeGapMs`, and the switch is set then. 切歌 and 上一曲: one per `ctlGapMs` */
   jukeWaitMs: 1500,
   jukeGapMs: 1000,
   jukeBeats: 8,
@@ -600,14 +613,14 @@ export type DjCommand =
   /** ask for a song by name (the deck): `song`, the song list's id when they picked it there;
    *  `yt`, its video on YouTube (a pasted link or a search): [video id, title, channel];
    *  on a night of the host's songs, `local`: one of them. `to`, `note`, `bday`: 点给谁 (SongReq) */
-  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean; auto?: boolean; key?: string }
+  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean; auto?: boolean; out?: boolean; key?: string }
   /** the host: 歌单空了自动续歌 on or off */
   | { x: "autonext"; on: boolean }
   /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel]; or another app's
-   *  (`from`), each [name, singer], their videos found later */
-  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" | "am" }
+   *  (`from`), each [name, singer], their videos found later; `sing`: theirs to sing, KTV versions */
+  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" | "am"; sing?: boolean }
   /** the speaker: the video it found on YouTube for the song up next named in another app's playlist (none: `yt` left out) */
-  | { x: "found"; id: string; yt?: [string, string, string] }
+  | { x: "found"; id: string; yt?: [string, string, string]; /** it plays on YouTube itself (SongReq `out`) */ out?: boolean }
   /** the speaker: a photo from player `by` is on the wall */
   | { x: "photo"; by: string }
   /** 唱歌模式: a cheer (CHEER's kind `k`) for whoever sings now */
@@ -704,7 +717,7 @@ export type DjCommand =
   | { x: "place"; id: string; at: number; was: number }
   /** the speaker: a song's video won't play here (YouTube's answer, getting it ready or as it came on):
    *  another is found by its name, once; none, and it plays as the DJ's remix alone */
-  | { x: "nosong"; id: string }
+  | { x: "nosong"; id: string; /** YouTube keeps it to its own site: it plays there */ out?: boolean }
   /** the speaker: its YouTube player wants a tap on the video (or doesn't any more) */
   | { x: "tap"; on: boolean }
   /** (Dec 23) a screen in the middle of the night that plays nothing yet: its page was opened again and waits for 接着放 */
@@ -806,6 +819,9 @@ export type RoomState = {
   /** DJ 配歌 (plan.ts, Dec 21): the DJ's list for tonight, what's left of it, played whenever no song
    *  asked for waits (empty once it's all played: its name stays for the ones still on) */
   plan: Plan | null;
+  /** 禁词接歌 (relay.ts, Dec 24): two teams singing in turn, the music held meanwhile */
+  relay: RelayState | null;
+  relayPast: RelayPast;
 };
 
 /**

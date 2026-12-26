@@ -166,8 +166,8 @@ describe("what a phone is told", () => {
 
   it("a merchant sees only the new order's number before opening it", () => {
     const order = orderOf();
-    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单", b: "#8", u: "/tuan/my/t/aaaa2222?order=ABC123", g: "order-ABC123" });
-    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order", b: "#8", u: "/tuan/my/t/aaaa2222?order=ABC123", g: "order-ABC123" });
+    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单", b: "#8", u: "/tuan/my/t/aaaa2222?order=ABC123", g: "order-ABC123", w: 1 });
+    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order", b: "#8", u: "/tuan/my/t/aaaa2222?order=ABC123", g: "order-ABC123", w: 1 });
     // its button pressed: what the notification says then
     expect(actedMessage("confirmed", "zh", book(), order)).toEqual({ t: "已确认", b: "#8" });
     expect(actedMessage("already", "en", book(), order)).toEqual({ t: "Already confirmed", b: "#8" });
@@ -215,6 +215,10 @@ describe("what a phone is told", () => {
     expect(reviewAskMessage("en", book(), order)).toMatchObject({ t: "How was your order?", b: "大米团（测试） · 本周大米团 · 周五到货 · Tap to review it" });
     expect(joinMessage("zh", book(), "ABC123", "李*")).toEqual({ t: "李* 跟你一起拼了", b: "大米团（测试） · 本周大米团 · 周五到货", u: "/tuan/o/ABC123", g: "join-ABC123" });
     expect(joinMessage("en", book(), "ABC123", "李*").t).toBe("李* joined your group buy");
+    // (a shop's own goods: nobody 拼 anything, T143)
+    const shop = book();
+    shop.offer.kind = "store";
+    expect(["zh", "en"].map((lang) => joinMessage(lang as "zh" | "en", shop, "ABC123", "李*").t)).toEqual(["李* 从你的链接下单了", "李* ordered from your link"]);
   });
 
   it("a good someone kept (收藏提醒): what it costs now and what it cost, where it's sold, how long a sale has left; its page on a tap", () => {

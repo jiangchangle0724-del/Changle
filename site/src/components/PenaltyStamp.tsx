@@ -25,6 +25,33 @@ export type PenaltyCall = {
 };
 
 /**
+ * Somebody who can be asked over while they drink (流氓十三张's 小姐, games/rogueLady.tsx): the button that
+ * asks, beside Continue, and she herself once she is here. She has the stage then; the words make room.
+ */
+export type Company = { button: ReactNode; stage: ReactNode | null };
+
+/** "Everyone but Mia": how a long list of names is said when only one or two of the table are spared (null: say the names). */
+export function allBut(who: string[], table: string[], zh: boolean): string | null {
+  const spared = table.filter((n) => !who.includes(n));
+  if (who.length < 4 || !spared.length || spared.length > 2) return null;
+  return zh ? `除了 ${spared.join(" 和 ")}，所有人` : `Everyone but ${spared.join(" and ")}`;
+}
+
+/** What makes room when company comes; the big words get smaller on their way. */
+const SHRINKS = [".stamp-big", ".stamp-second"];
+const MOVES = [".stamp-figure", ".stamp-names", ...SHRINKS, ".stamp-note", ".stamp-foot"];
+/** Where each of them is on the screen; given `each`, what it makes of each. */
+function places(root: HTMLElement | null): Map<string, DOMRect>;
+function places<T>(root: HTMLElement | null, each: (el: HTMLElement, at: DOMRect, sel: string) => T): T[];
+function places<T>(root: HTMLElement | null, each?: (el: HTMLElement, at: DOMRect, sel: string) => T) {
+  const found = MOVES.flatMap((sel) => {
+    const el = root?.querySelector<HTMLElement>(sel);
+    return el ? [{ sel, el, at: el.getBoundingClientRect() }] : [];
+  });
+  return each ? found.map(({ sel, el, at }) => each(el, at, sel)) : new Map(found.map(({ sel, at }) => [sel, at]));
+}
+
+/**
  * The moment every turn ends on: the room flashes, one huge word slams down, the glass slides
  * in and its level drops. Poster scale on purpose.
  */
@@ -38,12 +65,13 @@ export function PenaltyStamp({
   emptied = false,
   figure,
   scene = false,
+  company,
 }: {
   call: PenaltyCall | null;
   onDone: () => void;
   /** Online: the table's own penalty (set by the host) instead of this phone's setting. */
   customText?: string;
-  /** Online: names with a mark for each one who has already drunk. */
+  /** The names in other words: online, with a mark for each one who has already drunk; or everyone but one (`allBut`). */
   names?: ReactNode;
   /** Online: what this phone can do about it (I drank / call the buddy) instead of Continue. */
   actions?: ReactNode;
@@ -55,6 +83,8 @@ export function PenaltyStamp({
   figure?: ReactNode;
   /** The game shows the drinking itself, on the whole screen behind these words (七八九: the phone is the glass). */
   scene?: boolean;
+  /** Who can be asked over, with `figure` (online, `actions` holds the button). */
+  company?: Company;
 }) {
   const { ui, lang, sound } = useStore();
   const local = usePenaltyText();
@@ -65,6 +95,28 @@ export function PenaltyStamp({
   const layer = useRef<HTMLDivElement>(null);
   const sceneNow = useRef(scene);
   sceneNow.current = scene;
+  const entrance = useRef<gsap.core.Timeline | null>(null);
+
+  // Company has come: the words shrink and step aside for her from where they stood, so they are measured
+  // while the old picture is still up.
+  const joined = !!company?.stage;
+  const was = useRef({ joined, at: new Map<string, DOMRect>() });
+  if (joined !== was.current.joined) was.current = { joined, at: joined ? places(layer.current) : new Map() };
+  useLayoutEffect(() => {
+    const root = layer.current;
+    const { at } = was.current;
+    if (!joined || !root || !at.size || reduced()) return;
+    // (asked for before the stamp has finished coming down: it is down now)
+    entrance.current?.progress(1);
+    const tweens = places(root, (el, now, sel) => {
+      const old = at.get(sel);
+      if (!old || !now.height) return null;
+      const x = old.left + old.width / 2 - (now.left + now.width / 2);
+      const y = old.top + old.height / 2 - (now.top + now.height / 2);
+      return gsap.fromTo(el, { x, y, scale: SHRINKS.includes(sel) ? old.height / now.height : 1 }, { x: 0, y: 0, scale: 1, duration: 0.5, ease: "power3.out" });
+    });
+    return () => tweens.forEach((t) => t?.progress(1).kill());
+  }, [joined]);
 
   useEffect(() => {
     if (!call) return;
@@ -99,7 +151,7 @@ export function PenaltyStamp({
     const root = layer.current;
     if (!call || !root) return;
     const before = document.activeElement as HTMLElement | null;
-    root.querySelector<HTMLElement>(".stamp-foot button")?.focus({ preventScroll: true });
+    (root.querySelector<HTMLElement>(".stamp-foot .stamp-done") ?? root.querySelector<HTMLElement>(".stamp-foot button"))?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
@@ -138,8 +190,10 @@ export function PenaltyStamp({
       .fromTo(q(".stamp-note"), { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.5)
       .fromTo(q(".stamp-foot"), { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 0.7);
     if (!safe) tl.fromTo(q(".stamp-stage"), { x: -10 }, { x: 0, duration: 0.55, ease: "elastic.out(1.6, 0.18)" }, 0.14);
+    entrance.current = tl;
     return () => {
       tl.kill();
+      entrance.current = null;
     };
   }, [call]);
 
@@ -217,8 +271,17 @@ export function PenaltyStamp({
   return createPortal(
     <div className={`stamp-layer ${safe ? "is-safe" : ""} ${scene ? "is-scene" : ""}`} ref={layer} role="alertdialog" aria-live="assertive">
       <div className="stamp-flash" aria-hidden="true" />
-      <div className="stamp-stage">
-        {figure && !safe && <div className="stamp-figure">{figure}</div>}
+      <div className={`stamp-stage ${joined && !safe ? "has-company" : ""}`}>
+        {figure &&
+          !safe &&
+          (company ? (
+            <div className="stamp-cast">
+              {company.stage}
+              <div className="stamp-figure">{figure}</div>
+            </div>
+          ) : (
+            <div className="stamp-figure">{figure}</div>
+          ))}
         <div className="stamp-names">{nameNode ?? names}</div>
         <div className={`stamp-seal ${safe ? "stamp-safe" : ""} ${penalty.isCustom && !safe ? "stamp-custom" : ""}`}>
           <span className={`stamp-big ${lang === "zh" && !penalty.isCustom ? "zh-display" : "en-display"}`}>{big}</span>
@@ -234,9 +297,12 @@ export function PenaltyStamp({
           {actions ? (
             <div className="stamp-actions">{actions}</div>
           ) : (
-            <button className="btn btn-moon btn-lg stamp-done" onClick={onDone}>
-              {ui("continue")}
-            </button>
+            <>
+              {!safe && company?.button}
+              <button className="btn btn-moon btn-lg stamp-done" onClick={onDone}>
+                {ui("continue")}
+              </button>
+            </>
           )}
         </div>
       </div>

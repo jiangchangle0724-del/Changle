@@ -5,14 +5,35 @@
   line-height: var(--leading);
   text-align: center;
   text-wrap: balance;
+  /* (another way to play says something else) */
+  animation: pi-pitch-in var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-pitch-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+/* A push up or down moves nothing where there is nothing to scroll: on an iPhone the whole page gave some 57 points and
+   came back (Safari on iOS 27, 2026-12-24). It asks the root, not the body, which global.css tells the same. */
+:root:has(.pi) {
+  overscroll-behavior-y: none;
 }
 /* The site's card about hiding the browser's toolbar (ui/ScreenHints.tsx) keeps to the shelf. Only a real iPhone
    gets it, and no browser that a script drives: turned sideways on a forehead, it stood over the word for
    everybody, and whoever wore it couldn't know. */
-:root:has(.pi-hand, .heads-stage, .pi-haul, .pi-podium, .pi-replay, .pi-reveal) .ui-hint {
+:root:has(.pi-hand, .heads-stage, .pi-haul, .pi-podium, .pi-replay, .pi-reveal, .pi-camps, .pi-code, .pi-peek, .pi-board, .pi-outcome) :is(.ui-hint, .ui-hint-line) {
   display: none;
 }
-.pi-hand {
+/* "No sound yet: tap the screen" (components/SoundNudge.tsx) isn't said here either. To an iPhone a swipe is no tap: the
+   first one along the shelf, which is the first thing anybody does, dropped that line in over the pads and pushed them
+   all down, until something was tapped. Every screen here goes on with a tap, and that tap brings the sound. */
+.game-screen:has(.pi) > .sound-nudge {
+  display: none;
+}
+/* (the built site puts party.css after this file, whatever the order of the imports: a rule of the same weight would
+   lose to its .pass-curtain there, and only there) */
+.pass-curtain.pi-hand {
   gap: var(--space-1);
 }
 .pi-hand-who {
@@ -59,6 +80,25 @@
   background: color-mix(in oklab, var(--color-success) 20%, var(--color-surface));
   color: var(--color-success);
 }
+/* acting only: the one thing to know before it goes up (the picture makes room for the line) */
+@media (max-height: 740px) and (orientation: portrait), (min-height: 521px) and (max-height: 780px) {
+  .pi-hand:has(> .pi-hush) > .pi-hand-who {
+    width: max(96px, min(64vw, 30dvh, 100dvh - 512px));
+  }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .pi-hand:has(> .pi-hush) > .pi-hand-who {
+    width: clamp(72px, 100dvh - 490px, 23dvh);
+  }
+}
+.pi-hush {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-warning);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
 .pi-hand > .hint {
   max-width: 26em;
   text-wrap: balance;
@@ -67,7 +107,7 @@
    over the button. The next screen says to hold it up, with a picture; without a motion sensor it is only said here */
 @media (max-height: 740px) and (orientation: portrait), (min-height: 521px) and (max-height: 780px) {
   .pi-hand-who {
-    width: min(64vw, 30dvh, 100dvh - 474px);
+    width: min(64vw, 30dvh, 100dvh - 482px);
   }
   .pi-hand > .hint:not(.is-needed) {
     display: none;
@@ -79,9 +119,9 @@
   .pi-hand > .hint:not(.is-needed) {
     display: none;
   }
-  /* (the picture has room of its own over the head) */
+  /* (the picture has room of its own over the head; it gives way before the page is a little too tall and wobbles under a finger) */
   .pi-hand-who {
-    width: min(60vw, 23dvh);
+    width: clamp(88px, 100dvh - 460px, 23dvh);
     margin-top: calc(-1 * var(--space-4));
   }
   .pi-hand > .pi-how {
@@ -164,6 +204,7 @@
     translate var(--dur-enter) var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
+  .pi-pitch,
   .pi-hand-who,
   .pi-hand-who .pi-who-note {
     animation: none;

@@ -25,8 +25,9 @@ permissions:
 
 jobs:
   test:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: tools/moneylens

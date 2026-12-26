@@ -12,9 +12,15 @@
   text-wrap: balance;
 }
 
-/* the card being written, and the deck it drops into */
+/* (the button is at the sheet's foot, over the keyboard) */
+.ui-sheet:has(.po) > .ui-sheet-footer {
+  padding-block: var(--space-3) calc(var(--space-3) + var(--safe-bottom));
+}
+
+/* the card being written, and the deck it drops into. It gives way to the keyboard: --screen-h is what that leaves
+   (ui/screenAnchor), and the sheet's head and foot and the card's own margins take 232 of it */
 .po-deck {
-  height: 224px;
+  height: clamp(136px, var(--screen-h, 100dvh) - 232px, 224px);
   margin: var(--space-6) 0 var(--space-2);
 }
 /* (a card nobody throws takes no finger, PromptDecks.css; this one is written on) */
@@ -37,6 +43,10 @@
   resize: none;
   caret-color: var(--stop);
 }
+/* (a long one is on more lines) */
+.po-pen[data-size="5"] {
+  height: calc(4 * 1.22em + 4px);
+}
 .po-pen::placeholder {
   color: color-mix(in oklab, var(--ink) 38%, var(--c));
   opacity: 1;
@@ -45,6 +55,9 @@
   color: var(--mark);
   font-size: var(--text-xs);
   font-weight: 700;
+}
+.po-room.is-over {
+  color: color-mix(in oklab, var(--stop) 78%, var(--night));
 }
 .pd-card:has(.po-pen:focus) {
   outline: 3px solid var(--color-text);

@@ -4,6 +4,13 @@
 /hi /?from=xhs 302
 # ... and 谁是卧底 with 温哥华的词 on (卧底 in pinyin), for the post about them
 /wodi /g/undercover?words=van&from=xhs 302
+# ... and 一本正经 for one (词典 in pinyin), with the day's five words from Vancouver: whoever reads a post is alone with their phone
+/cidian /g/in-all-seriousness/play?c=solo_vancouver&from=xhs 302
+/cidian/ /g/in-all-seriousness/play?c=solo_vancouver&from=xhs 302
+# ... and somebody's five of a day, with how many they got (src/party/straightface/soloRules.ts addressFor): by a link to
+# a friend, or by the code on a picture (/p/), which is easier to scan the shorter it is
+/cidian/p/:five /g/in-all-seriousness/play?c=solo_:five&from=poster 302
+/cidian/:five /g/in-all-seriousness/play?c=solo_:five&from=friend 302
 
 # The apps that run on their own Workers, asked for with something after a "?" and no slash before it:
 # /eat?from=wx from a post, ?fbclid=… added by Facebook, ?from=singlemessage by WeChat. Cloudflare gives
@@ -18,6 +25,10 @@
 /hide /hide/ 302
 /party /party/ 302
 /hang-on /hang-on/ 302
+
+# 暗号上菜 was 接头暗号's first version, for some hours on 2026-12-24: its address goes on to the new game
+/g/order-up /g/passphrase 301
+/g/order-up/* /g/passphrase/:splat 301
 
 # An online table's own address (/t/ABCD, as invite links and QR codes have it) gets the table's page
 # (dist/t.html, scripts/postbuild.ts), so a chat app's link preview says 来坐 and not the home page.
@@ -46,6 +57,8 @@
 /split/:ledger/shop /split-in/shop 200
 /split/:ledger/sport /split-in/sport 200
 /split/:ledger/music /split-in/music 200
+# 怎么用, its manual, has a page of its own too, or a chat would say of its link what it says of a ledger's.
+/split/guide /split-in/guide 200
 /split/* /split 200
 
 # 许愿罐: one wish's own address (/wish/<id>, as shared) gets the wish page and its preview, the same way

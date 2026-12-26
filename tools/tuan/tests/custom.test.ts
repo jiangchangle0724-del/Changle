@@ -10,7 +10,7 @@ import { customMessage, shopCustomMessage } from "../src/engine/push";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
-import { sameAsCounted, talliesHold } from "./holds";
+import { sameAsCounted, talliesHold, triesAt } from "./holds";
 import { JPEG_BASE64 } from "./photo";
 
 const DAY = 86_400_000;
@@ -225,7 +225,7 @@ describe("an example shop, and what's said", () => {
 
   it("tells a phone what and for when, never whose nor what they wrote", () => {
     const one = request({ quote: { price: 8800, deposit: 4400, words: "", at: NOW, until: "2026-12-29" } });
-    expect(shopCustomMessage("new", "zh", "cakes", one)).toEqual({ t: "新的定制，等你报价", b: "定制蛋糕 · 1月2日 周六", u: "/tuan/my/s/cakes/customs/ABC234", g: "custom-ABC234" });
+    expect(shopCustomMessage("new", "zh", "cakes", one)).toEqual({ t: "新的定制，等你报价", b: "定制蛋糕 · 1月2日 周六", u: "/tuan/my/s/cakes/customs/ABC234", g: "custom-ABC234", w: 1 });
     expect(customMessage("quoted", "en", "Cloud Bakery", one)).toMatchObject({ t: "The shop named its price", b: "Cloud Bakery · 定制蛋糕 · $88.00", u: "/tuan/c/ABC234" });
     expect(customMessage("ready", "en", "Cloud Bakery", { ...one, how: "delivery" }).t).toBe("Ready: coming on the day");
     const mail = customNotice("云朵", one, "new");
@@ -364,6 +364,10 @@ describe("asking for a cake", () => {
     expect(said(await call("GET", `/customs/${code}`, undefined, { tail: "9999" }))).toBe("404 notfound");
     expect(said(await call("GET", `/customs/${code}`))).toBe("404 notfound");
     expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [{ code, tail: "9999" }] })).data.customs).toEqual([]);
+    expect(await triesAt(code)).toBe(3);
+    expect(said(await call("GET", `/customs/${code}`, undefined, { tail: "0101" }))).toBe("ok");
+    expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [{ code, tail: "0101" }] })).data.customs).toHaveLength(1);
+    expect(await triesAt(code)).toBe(3);
   });
 
   it("isn't there while the shop has it off", async () => {
@@ -540,7 +544,7 @@ describe("the shop's side", () => {
     const look: Sent = { session: `tuan-look--${slug}` };
     const list = (await call<CustomsPage>("GET", `/my/shops/${slug}/customs`, undefined, look)).data;
     expect(list.demo).toBe(true);
-    expect(list.customs[0]).toMatchObject({ code, hidden: true, words: "", name: "王**", phone: "••••••0101", answers: [{ name: "尺寸", value: "6 寸" }] });
+    expect(list.customs[0]).toMatchObject({ code, hidden: true, words: "", name: "王**", phone: "••••••••••", answers: [{ name: "尺寸", value: "6 寸" }] });
     expect(JSON.stringify(list)).not.toMatch(/小兔子|小雨|王小明/);
     expect((await call<ShopCustomPage>("GET", `/my/customs/${code}`, undefined, look)).data.notes).toEqual([]);
     expect(said(await shopDoes(code, price, look.session))).toBe("409 demo");

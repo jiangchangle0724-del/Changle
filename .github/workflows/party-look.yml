@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   look:
-    if: github.event.label.name == 'party-look' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'party-look' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: macos-latest
     timeout-minutes: 35
     defaults:

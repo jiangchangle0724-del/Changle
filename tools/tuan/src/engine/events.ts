@@ -1,10 +1,11 @@
 import { looksPersonal } from "./personal";
 import { ITEM_RE, OFFER_RE, SLUG_RE } from "./ids";
 
-// (topsee, topopen: a good at the top of home, 热门 15, on the screen for a moment, and opened)
-export const EVENT_KINDS = ["view", "search", "add", "checkout", "order", "keep", "share", "sell", "topsee", "topopen"] as const;
+// (topsee, topopen: a good at the top of home, 热门 15, on the screen for a moment, and opened; nearsee, nearopen: one promoted
+// under a good like it, 类似商品)
+export const EVENT_KINDS = ["view", "search", "add", "checkout", "order", "keep", "share", "sell", "topsee", "topopen", "nearsee", "nearopen"] as const;
 export type EventKind = typeof EVENT_KINDS[number];
-const PAGES = ["home", "shop", "buy", "good", "order", "sell", "privacy", "other"] as const;
+const PAGES = ["home", "shops", "shop", "buy", "good", "order", "sell", "privacy", "other"] as const;
 export interface NewEvent {
   kind: EventKind;
   page: typeof PAGES[number];
@@ -39,7 +40,7 @@ export function readEvents(input: unknown): NewEvent[] | null {
       if (row.kind === "order") event.n = row.n - row.n % 1000;
     }
     if (row.kind === "share" && ["link", "poster", "xhs"].includes(row.what)) event.what = row.what;
-    if (row.kind === "sell" && ["play", "open"].includes(row.what)) event.what = row.what;
+    if (row.kind === "sell" && ["play", "open", "try"].includes(row.what)) event.what = row.what;
     events.push(event);
   }
   return events;

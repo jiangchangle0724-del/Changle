@@ -3,8 +3,8 @@ import { FRAMES } from '../../src/games/rules/frames';
 import { expect, players, test } from './fixtures';
 
 const allAges = [
-  'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
-  'postit', 'prompts', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
+  'crack', 'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
+  'passphrase', 'postit', 'prompts', 'saynext', 'shot', 'spill', 'straightface', 'superlatives', 'topoff', 'trip', 'tune', 'undercover',
 ];
 const board = GAMES.filter(g => g.ready && !g.hidden);
 // (我从来没有 is a drinking game with an edition for the family: it's there, in another colour)
@@ -51,8 +51,8 @@ for (const lang of ['zh', 'en'] as const) {
     // the third rule frame's penalty version: words and a picture without a drink
     await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => (f.custom ?? f).say[lang]));
     await page.goto('/g/truth-or-dare/play');
-    // how spicy is in the sheet behind the line above the button
-    const heats = page.getByRole('group', { name: zh ? '尺度' : 'Heat' }).getByRole('button');
+    // how spicy has keys of its own over the table; a family has none, and the line above the button says mild
+    const heats = page.getByRole('group', { name: zh ? '尺度' : 'Level' }).getByRole('button');
     await expect(page.locator('.game-setup-says')).toContainText(zh ? '温和' : 'Mild');
     await page.locator('.game-setup').click();
     await expect(page.locator('.game-setup-body')).toBeVisible();
@@ -65,7 +65,6 @@ for (const lang of ['zh', 'en'] as const) {
     await page.goto('/g/draw-and-guess');
     await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => f.say[lang]));
     await page.goto('/g/truth-or-dare/play');
-    await page.locator('.game-setup').click();
     await expect(heats).toHaveCount(3);
   });
 }

@@ -62,10 +62,17 @@ export function visit(): void {
  * guest's phone has its link open for the first time. `join`: a guest fills in for the first time,
  * counted with everyone who sits down anywhere on the site; `fill`: the same, counted as this
  * tool's. `set`: the host sets the time. `share`: a link, words or a picture passed on.
+ * `call`: the gathering made is a call between places, counted once more by itself (`when-call`);
+ * one that becomes every week (每周都这个时间) is a `set` of its own, `when-weekly`.
  */
-export function track(e: "start" | "again" | "open" | "join" | "fill" | "set" | "share"): void {
+export function track(e: "start" | "again" | "open" | "join" | "fill" | "set" | "share", call = false): void {
   if (off()) return;
   send(e, e === "join" ? (from === "qr" ? "scan" : "link") : "when", "net", from || "direct");
+  if (call) send(e, "when-call", "net", from || "direct");
+}
+
+export function trackWeekly(): void {
+  if (!off()) send("set", "when-weekly", "net", from || "direct");
 }
 
 /** The gathering's address for passing on, saying how it will be opened. */

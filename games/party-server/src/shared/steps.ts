@@ -3,6 +3,7 @@
 // realsteps.ts; here the songs' own moves, worked out from the songs' videos. Mirrored like the coach: "right" is your right. The TV shows them
 // beside the coach, the count being danced lit up (client/words.ts); /party/moves shows them whole.
 import { REAL_STEPS, type Cue } from "./realsteps";
+import { SONG_PARTS, cueOf } from "./songcues";
 
 /** Counts `from` to `to` of an 8-count, and what to do on them. */
 export type Line = [from: number, to: number, zh: string, en: string];
@@ -17,15 +18,14 @@ export interface Steps {
   /** what the feet do and what the hands do, apart (the real steps: realsteps.ts); none: nothing for them */
   feet?: Line[];
   hands?: Line[];
-  /** the words a teacher calls, one a count, round and round (2, 4 or 8 of them) */
-  cue?: Cue[];
+  /** the words a teacher calls, one a count, round and round (1, 2, 4 or 8 of them); null: nothing new on that count */
+  cue?: (Cue | null)[];
   /** the mistake nearly everybody makes at first, and what puts it right */
   slip?: [string, string];
 }
 
-/** Each move's steps, by its id. */
-export const STEPS: Readonly<Record<string, Steps>> = {
-  ...REAL_STEPS,
+/** The songs' own moves whole; what a teacher calls in them, and their feet and hands apart, are in songcues.ts. */
+const OWN: Readonly<Record<string, Steps>> = {
   // 江南Style (the official video: the riding hall, the subway, the tour bus, the disco)
   "horse-ride": {
     ready: ["双脚比肩宽一点，脚尖微微朝外，膝盖弯下去，像骑在马背上；双手握拳，右手腕搭在左手腕上，放在胸口前，像握着缰绳", "Feet a little wider than your shoulders, toes slightly out, knees bent as if you're on a horse; make fists and cross your right wrist over the left in front of your chest, like holding the reins"],
@@ -250,7 +250,7 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [2, 2, "左脚往前，手收回胸前", "Left foot forward, hands back to your chest"],
       [3, 3, "右脚往前，再推", "Right foot forward, push again"],
       [4, 4, "左脚并上", "Bring your left foot in"],
-      [5, 7, "往后退三步，手照样一推一收", "Walk back three steps, pushing and pulling the same way"],
+      [5, 7, "右、左、右往后退三步，手照样一推一收", "Walk back three steps, pushing and pulling the same way"],
       [8, 8, "并脚", "Feet together"],
     ],
   },
@@ -420,7 +420,7 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [1, 2, "左脚往左跨一小步，右脚跟过去并拢", "Step your left foot out to the left, then bring the right in beside it"],
       [3, 4, "再来：左脚往左，右脚并过去", "Again: left foot out, right foot in"],
       [5, 6, "第三次：左、并", "A third time: left, together"],
-      [7, 8, "第四次：左脚往左，右脚并过来踩实；这时你正好回到原来的位置", "A fourth time: left foot out, right foot in with your weight on it; you're back where you started"],
+      [7, 8, "第四次：左脚往左；右脚这次只点一下地，别踩实（下一拍它要踢）；这时你正好回到原来的位置", "A fourth time: left foot out, and only tap the right (it kicks next); you're back where you started"],
     ],
     tip: ["「To the left, to the left…」：往左走四步，回到原位", "'To the left, to the left…': four steps to the left, back to your spot"],
   },
@@ -647,8 +647,8 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "wm-watch": {
     ready: ["双脚分开和肩一样宽，膝盖放松", "Feet as wide as your shoulders, knees soft"],
     counts: [
-      [1, 2, "双手食指指着自己的眼睛（「Watch me」：看我）", "Point both index fingers at your eyes ('watch me')"],
-      [3, 4, "双手往前指向大家", "Point both hands out at everyone"],
+      [1, 2, "右手两根手指指着自己的眼睛（看我），左手叉腰", "Point two fingers of your right hand at your eyes ('watch me'), left hand on your hip"],
+      [3, 4, "右手往前一指，指向大家", "Turn it round and point out at everyone"],
       [5, 8, "双手握拳放胸前，肩膀一拍一边地往上弹", "Fists at your chest, bounce your shoulders up, one side a beat"],
     ],
   },
@@ -734,22 +734,22 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "ketchup-hands": {
     ready: ["站好，双手手心朝下放在腰前", "Stand easy, hands in front of your waist, palms down"],
     counts: [
-      [1, 1, "「Aserejé」：双手在身前交叉，右手在上", "'Aserejé': cross your hands in front of you, the right on top"],
+      [1, 1, "副歌一开口：双手在身前交叉，右手在上", "As the chorus starts: cross your hands in front of you, the right on top"],
       [2, 2, "双手往两边分开", "Sweep them apart"],
       [3, 3, "再交叉，这次左手在上", "Cross again, the left on top this time"],
       [4, 4, "再分开", "Apart again"],
-      [5, 5, "「De jebe tu」：右手竖起大拇指，往右肩后面指，像在路边搭车", "'De jebe tu': right thumb up, pointing back over your right shoulder, like hitchhiking"],
+      [5, 5, "右手竖起大拇指，往右肩后面指，像在路边搭车", "Right thumb up, pointing back over your right shoulder, like hitchhiking"],
       [6, 6, "左手大拇指也往左肩后面指", "Left thumb back over your left shoulder too"],
-      [7, 8, "「Seibiunouva」：双手握拳，在胸前一个绕一个地往前转", "'Seibiunouva': fists in front of your chest, rolling round each other"],
+      [7, 8, "双手握拳，在胸前一个绕一个地往前转", "Fists in front of your chest, rolling round each other"],
     ],
     tip: ["副歌每句 12 拍：这 8 拍，加上下一个动作的 4 拍", "Each chorus line is 12 beats: these 8, then the next move's 4"],
   },
   "ketchup-head": {
     ready: ["接着上一个动作", "Straight on from the last move"],
     counts: [
-      [5, 5, "「An de bugui」：右手搭在额头上像遮太阳往远处看，左手叉腰，胯往右扭", "'An de bugui': right hand to your forehead as if shading your eyes, looking far off, left hand on your hip, hips to the right"],
+      [5, 5, "右手搭在额头上像遮太阳往远处看，左手叉腰，胯往右扭", "Right hand to your forehead as if shading your eyes, looking far off, left hand on your hip, hips to the right"],
       [6, 6, "胯往左扭", "Hips to the left"],
-      [7, 8, "「An de buididipí」：再右、左扭两下，头跟着转", "'An de buididipí': right, left again, your head turning with it"],
+      [7, 8, "再右、左扭两下，头跟着转", "Right, left again, your head turning with it"],
     ],
   },
 
@@ -766,73 +766,75 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "gee-crab": {
     ready: ["双脚分开比肩宽，脚尖朝外，膝盖往外弯下去；双手手心朝下，放在胯两边", "Feet wider than your shoulders, toes out, knees bent outwards; hands palms down at your hips"],
     counts: [
-      [1, 4, "「Gee Gee Gee Gee」：一拍挪一小步往右，像螃蟹横着走，手掌跟着一拍一拍往下拍", "'Gee gee gee gee': a little step to the right on every beat, like a crab going sideways, your palms patting down with each beat"],
-      [5, 8, "「Baby baby baby」：一样的样子往左挪回来", "'Baby baby baby': the same, back to the left"],
+      [1, 4, "一拍挪一小步往右，像螃蟹横着走，手掌跟着一拍一拍往下拍", "A little step to the right on every beat, like a crab going sideways, your palms patting down with each beat"],
+      [5, 8, "一样的样子往左挪回来", "The same, back to the left"],
     ],
     tip: ["这是《Gee》最有名的动作：膝盖一直弯着，头跟着轻轻晃", "Gee's most famous move: keep your knees bent the whole time, your head bobbing along"],
   },
   "gee-shy": {
     ready: ["双手捂住脸颊", "Hands on your cheeks"],
     counts: [
-      [1, 4, "身体往右摇，头往右歪，像不好意思", "Sway to the right, head tilting right, bashful"],
-      [5, 8, "往左摇", "Sway to the left"],
+      [1, 2, "身体往右摇，头往右歪，像不好意思", "Sway to the right, head tilting right, bashful"],
+      [3, 4, "往左摇，头往左歪", "Sway to the left, head tilting left"],
+      [5, 8, "再来一遍：右、左", "Again: right, left"],
     ],
   },
   "gee-sparkle": {
     ready: ["双手张开放在眼睛两边，手心朝前", "Hands open by your eyes, palms forward"],
     counts: [
-      [1, 4, "「너무 반짝반짝」（闪闪发光）：手指一张一合地闪，头往右转，像被晃到眼睛", "'반짝반짝' (sparkle, sparkle): flash your fingers open and shut, head turning right as if dazzled"],
-      [5, 8, "继续闪，头往左转", "Keep flashing, head turning left"],
+      [1, 2, "手指一张一合地闪，头往右转，像被晃到眼睛", "Flash your fingers open and shut, head turning right as if dazzled"],
+      [3, 4, "继续闪，头往左转", "Keep flashing, head turning left"],
+      [5, 8, "再来一遍：右、左", "Again: right, left"],
     ],
   },
   "gee-surprise": {
     ready: ["双手握拳放在下巴前", "Fists by your chin"],
     counts: [
-      [1, 2, "「깜짝」：小跳一下往后缩，双手捂住嘴，像吓了一跳", "'깜짝' (startled): a little jump back, hands to your mouth"],
+      [1, 2, "小跳一下往后缩，双手捂住嘴，像吓了一跳", "Startled: a little jump back, hands to your mouth"],
       [3, 4, "再吓一跳", "Startled again"],
       [5, 8, "一样再来两次", "Twice more"],
     ],
   },
   "gee-shiver": {
     ready: ["双手交叉抱住自己的胳膊", "Arms crossed, hugging yourself"],
-    counts: [[1, 8, "「짜릿짜릿」（浑身发麻）：肩膀和身体快速地抖，像过电", "'짜릿짜릿' (tingling): shiver your shoulders and body quickly, like a jolt of electricity"]],
+    counts: [[1, 8, "浑身发麻：肩膀和身体快速地抖，像过电", "Tingling all over: shiver your shoulders and body quickly, like a jolt of electricity"]],
   },
   // 海草舞
   "hc-seaweed": {
     ready: ["双脚分开，双手举到头的两边，手肘往外张", "Feet apart, hands up either side of your head, elbows out"],
     counts: [
-      [1, 4, "「像一棵海草海草海草海草」：手腕一拧一拧地转，像水里的海草；身体往右、往左、往右、往左摇", "'像一棵海草…': twist your wrists round and round like seaweed in the water, swaying right, left, right, left"],
-      [5, 8, "「随波飘摇」：双手放到身前，手心朝下，像水波一样左右摆", "'随波飘摇': bring your hands down in front, palms down, waving side to side like water"],
+      [1, 4, "手腕一拧一拧地转，像水里的海草；身体往右、往左、往右、往左摇", "Twist your wrists round and round like seaweed in the water, swaying right, left, right, left"],
+      [5, 8, "双手放到身前，手心朝下，像水波一样左右摆", "Bring your hands down in front, palms down, waving side to side like water"],
     ],
     tip: ["手要软，像在水里漂", "Keep your arms soft, as if floating in water"],
   },
   "hc-look": {
     ready: ["双脚分开站好", "Feet apart"],
     counts: [
-      [1, 4, "「人海啊」：右手放在额头上遮着眼睛，往右边远处看，左手叉腰", "'人海啊': right hand to your forehead shading your eyes, look far off to the right, left hand on your hip"],
-      [5, 8, "「茫茫啊」：换左手遮眼睛，往左边看", "'茫茫啊': swap hands and look off to the left"],
+      [1, 4, "右手放在额头上遮着眼睛，往右边远处看，左手叉腰", "Right hand to your forehead shading your eyes, look far off to the right, left hand on your hip"],
+      [5, 8, "换左手遮眼睛，往左边看", "Swap hands and look off to the left"],
     ],
   },
   "hc-float": {
     ready: ["双脚分开，膝盖放松", "Feet apart, knees soft"],
     counts: [
-      [1, 2, "「随波逐流」：双手在身前低低地往右摆，膝盖蹲一下", "'随波逐流': hands low in front, waving to the right as your knees dip"],
-      [3, 4, "往左摆，站起来", "Wave to the left as you come up"],
-      [5, 8, "「浮浮沉沉」：一样，一沉一浮", "'浮浮沉沉': the same, sinking and floating"],
+      [1, 1, "双手在身前低低地往右摆，膝盖蹲一下", "Hands low in front, waving to the right as your knees dip"],
+      [2, 2, "往左摆，站起来", "Wave to the left as you come up"],
+      [3, 8, "一拍一边，一沉一浮，像水面上的草", "One side a beat, sinking and floating like grass on the water"],
     ],
   },
   "hc-dream": {
     ready: ["双手合十", "Palms together"],
     counts: [
-      [1, 4, "「人生啊」：双手合起来贴在右脸边，头靠上去像睡觉，身体往右摇", "'人生啊': hands together against your right cheek, head resting on them as if asleep, sway right"],
-      [5, 8, "「如梦啊」：换到左脸边，往左摇", "'如梦啊': over to your left cheek, sway left"],
+      [1, 4, "双手合起来贴在右脸边，头靠上去像睡觉，身体往右摇", "Hands together against your right cheek, head resting on them as if asleep, sway right"],
+      [5, 8, "换到左脸边，往左摇", "Over to your left cheek, sway left"],
     ],
   },
   "hc-where": {
     ready: ["双手放在胸前", "Hands at your chest"],
     counts: [
-      [1, 4, "「亲爱的你」：双手在胸前比一个心", "'亲爱的你': make a heart with your hands at your chest"],
-      [5, 8, "「在哪里」：右手往前伸出去，左手叉腰，左右找一找", "'在哪里': reach your right hand out, left hand on your hip, looking around for them"],
+      [1, 4, "双手在胸前比一个心", "Make a heart with your hands at your chest"],
+      [5, 8, "右手往前伸出去，左手叉腰，左右找一找", "Reach your right hand out, left hand on your hip, looking around for them"],
     ],
   },
   "hc-bounce": {
@@ -847,8 +849,8 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "hc-hero": {
     ready: ["双脚并拢", "Feet together"],
     counts: [
-      [1, 4, "「你我都是这茫茫人海中…那一棵草」：膝盖弯下去，双手在身前捧着，像一棵小草", "'…渺小不起眼的那一棵草': bend your knees, hands cupped in front of you, like a little blade of grass"],
-      [5, 8, "「谁说小人物不可以做英雄」：站起来，双脚分开，右拳往天上举，像英雄", "'谁说小人物不可以做英雄': stand up tall, feet apart, right fist up to the sky, a hero"],
+      [1, 4, "膝盖弯下去，双手在身前捧着，像一棵小草", "Bend your knees, hands cupped in front of you, like a little blade of grass"],
+      [5, 8, "站起来，双脚分开，右拳往天上举，像英雄", "Stand up tall, feet apart, right fist up to the sky, a hero"],
     ],
   },
 
@@ -856,8 +858,8 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "gj-sway": {
     ready: ["双脚并拢，想象自己穿着和服，袖子很长", "Feet together; imagine you're in a kimono with long sleeves"],
     counts: [
-      [1, 2, "右脚往右一步，右手臂往右边平平地展开（像甩开袖子），左手放胸前，身体往右摇", "Step right, spreading your right arm out flat to the side (like flicking out a sleeve), left hand at your chest, swaying right"],
-      [3, 4, "左脚往左一步，换左手臂展开，右手放胸前", "Step left, the left arm spreads out, right hand at your chest"],
+      [1, 2, "右脚往右一步，右手臂往右边平平地展开（像甩开袖子），左手放胸前；左脚跟过来点一下地", "Step right, spreading your right arm out flat to the side (like flicking out a sleeve), left hand at your chest; the left foot follows and taps"],
+      [3, 4, "左脚往左一步，换左手臂展开，右手放胸前；右脚跟过来点地", "Step left, the left arm spreads out, right hand at your chest; the right foot follows and taps"],
       [5, 8, "再来一遍：右、左", "Again: right, left"],
     ],
     tip: ["动作要柔，手腕放松，像和服袖子在飘", "Soft and flowing, wrists loose, like kimono sleeves in the air"],
@@ -873,7 +875,7 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [7, 7, "这次抬左膝，双手到头边", "This time the left knee, hands by your head"],
       [8, 8, "放下，张开", "Down, wide"],
     ],
-    tip: ["歌里唱「月明かり昇る刻 灯る赤提灯」的地方", "It's the '月明かり昇る刻 灯る赤提灯' part"],
+    tip: ["膝盖抬到腰那么高，脚尖往下绷", "Lift the knee as high as your waist, toes pointing down"],
   },
   "gj-butterfly": {
     ready: ["双手放在身体两边，手肘弯一点", "Hands at your sides, elbows a little bent"],
@@ -881,23 +883,23 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [1, 4, "身体转向右边，一拍一步往前走，双手在两边轻轻上下扇，像蝴蝶的翅膀", "Turn to your right and walk, a step a beat, your hands fanning gently up and down at your sides like a butterfly's wings"],
       [5, 8, "转向左边，接着走、接着扇", "Turn to your left and keep walking and fluttering"],
     ],
-    tip: ["「ふわり 蝶が誘い出す」：轻飘飘的", "'ふわり 蝶が誘い出す': light as a butterfly"],
+    tip: ["轻飘飘的，像蝴蝶", "Light as a butterfly"],
   },
   "gj-peek": {
     ready: ["双脚分开站好", "Feet apart"],
     counts: [
-      [1, 4, "「ちょいと覗いて」：右手搭在额头上往右边偷看，身体往右歪，左手叉腰", "'ちょいと覗いて': right hand at your forehead, peeking off to the right, leaning right, left hand on your hip"],
+      [1, 4, "右手搭在额头上往右边偷看，身体往右歪，左手叉腰", "Right hand at your forehead, peeking off to the right, leaning right, left hand on your hip"],
       [5, 8, "换左手，往左边看", "Swap to the left hand and peek left"],
     ],
   },
   "gj-beckon": {
     ready: ["左手放在胸前，右手举到脸旁边，手心朝前", "Left hand at your chest, right hand up by your face, palm forward"],
-    counts: [[1, 8, "「おいでませ」（欢迎光临）：右手像招财猫一样，一拍往下弯一次招手，胯左右轻轻扭", "'おいでませ' (welcome!): beckon with your right hand like a lucky cat, curling it down on every beat, hips swaying a little"]],
+    counts: [[1, 8, "右手像招财猫一样，一拍往下弯一次招手，胯左右轻轻扭", "Beckon with your right hand like a lucky cat, curling it down on every beat, hips swaying a little"]],
   },
   "gj-sing": {
     ready: ["双脚并拢，双手放在身边", "Feet together, hands at your sides"],
     counts: [
-      [1, 1, "「歌えや歌え」：原地往左转一圈", "'歌えや歌え': spin round once to your left, on the spot"],
+      [1, 1, "原地往左转一圈", "Spin round once to your left, on the spot"],
       [2, 2, "转回来，双臂往两边张开", "Facing front again, arms wide"],
       [3, 3, "右膝抬高，双手举到头边", "Right knee up, hands by your head"],
       [4, 4, "放下，双臂张开", "Down, arms wide"],
@@ -910,15 +912,15 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "gj-voice": {
     ready: ["双脚分开站好", "Feet apart"],
     counts: [
-      [1, 4, "「アナタの声を」：右手放在右耳后面，像在仔细听，身体往右歪，左手放胸前", "'アナタの声を': right hand cupped behind your right ear as if listening hard, leaning right, left hand at your chest"],
-      [5, 6, "「さぁ聞かせて」：右手往前伸出去，像在说「唱给我听」", "'さぁ聞かせて': hold your right hand out in front, as if to say 'sing it to me'"],
+      [1, 4, "右手放在右耳后面，像在仔细听，身体往右歪，左手放胸前", "Right hand cupped behind your right ear as if listening hard, leaning right, left hand at your chest"],
+      [5, 6, "右手往前伸出去，像在说「唱给我听」", "Hold your right hand out in front, as if to say 'sing it to me'"],
       [7, 8, "手回到耳朵后面听", "Back behind your ear, listening"],
     ],
   },
   "gj-dance": {
     ready: ["双脚分开一点", "Feet a little apart"],
     counts: [
-      [1, 1, "「踊れや踊れ」：双手往上举成 V", "'踊れや踊れ': arms up in a V"],
+      [1, 1, "双手往上举成 V", "Arms up in a V"],
       [2, 2, "双臂张开放平，右膝抬高", "Arms out flat, right knee up"],
       [3, 3, "放下，双手再举成 V", "Down, arms up in a V again"],
       [4, 4, "双臂张开，左膝抬高", "Arms wide, left knee up"],
@@ -929,8 +931,8 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "gj-bloom": {
     ready: ["双手合在胸前，像一个花苞，膝盖微弯", "Hands together at your chest like a bud, knees a little bent"],
     counts: [
-      [1, 2, "「今宵 共に」：花苞合着，不动", "'今宵 共に': hold the bud"],
-      [3, 4, "「あゝ 狂い咲き」：双手慢慢往上打开，举过头顶成 V，像花开了", "'あゝ 狂い咲き': open your hands slowly up over your head into a V, the flower blooming"],
+      [1, 2, "花苞合着，不动", "Hold the bud"],
+      [3, 4, "双手慢慢往上打开，举过头顶成 V，像花开了", "Open your hands slowly up over your head into a V, the flower blooming"],
       [5, 6, "双臂张开放平，身体往右、往左摇", "Arms out wide, sway right, then left"],
       [7, 8, "再举起来成 V", "Up into the V again"],
     ],
@@ -951,9 +953,9 @@ export const STEPS: Readonly<Record<string, Steps>> = {
     ready: ["双手握拳放在胸前", "Fists in front of your chest"],
     counts: [
       [1, 1, "右脚往右一步，右手竖大拇指往前一推，左手叉腰", "Step right and push a thumbs-up forward with your right hand, left hand on your hip"],
-      [2, 2, "收回胸前", "Back to your chest"],
+      [2, 2, "左脚跟过来点一下地，手收回胸前", "Tap your left foot in beside it, fists back to your chest"],
       [3, 3, "左脚往左一步，左手大拇指往前推，右手叉腰", "Step left, thumbs-up forward with your left hand, right hand on your hip"],
-      [4, 4, "收回", "Back"],
+      [4, 4, "右脚跟过来点地，手收回", "Tap the right foot in, fists back"],
       [5, 8, "再来一遍：右、收、左、收", "Again: right, back, left, back"],
     ],
     tip: ["笑着给大家点赞！坐着的话不用迈步，只左右伸手", "Smile and give everyone a thumbs-up! Sitting down, no steps: just the hands, one side then the other"],
@@ -997,9 +999,9 @@ export const STEPS: Readonly<Record<string, Steps>> = {
     ready: ["左手手心朝上放在胸前，像捧着一个聚宝盆", "Left hand palm up in front of your chest, like holding a bowl for treasure"],
     counts: [
       [1, 1, "右脚往右一步，右手手心朝上往右前方伸出去", "Step right and reach out to the front right with your right hand, palm up"],
-      [2, 2, "右手往怀里一捞，把好运装进盆里", "Scoop it back into the bowl at your chest"],
+      [2, 2, "左脚跟过来点地，右手往怀里一捞，把好运装进盆里", "Tap your left foot in and scoop it back into the bowl at your chest"],
       [3, 3, "换边：左脚往左一步，左手伸出去（右手捧盆）", "Swap: step left and reach out with your left hand (the right holds the bowl)"],
-      [4, 4, "捞回来", "Scoop it in"],
+      [4, 4, "右脚跟过来点地，捞回来", "Tap the right foot in and scoop"],
       [5, 8, "再来一遍", "Again"],
     ],
     tip: ["招财进宝，一把一把往怀里捞", "Rake the luck in, a handful at a time"],
@@ -1047,8 +1049,8 @@ export const STEPS: Readonly<Record<string, Steps>> = {
   "ny-ribbon": {
     ready: ["双手举过头顶，像拿着两条红飘带", "Both hands up over your head, as if holding two red ribbons"],
     counts: [
-      [1, 2, "举着手往右摇过去，手腕转着甩飘带", "Sway over to your right, wrists twirling the ribbons"],
-      [3, 4, "摇到左边", "Sway over to your left"],
+      [1, 2, "右脚往右一步，左脚跟过来点地；举着的手往右摇，手腕转着甩飘带", "Step right and tap the left foot in, swaying your raised arms to the right, wrists twirling the ribbons"],
+      [3, 4, "左脚往左一步，右脚跟过来；手往左摇", "Step left and tap the right foot in, arms swaying left"],
       [5, 8, "再右、再左", "Right again, left again"],
     ],
   },
@@ -1099,4 +1101,15 @@ export const STEPS: Readonly<Record<string, Steps>> = {
     ],
     tip: ["敬长辈的时候双手捧杯", "Two hands on the cup when toasting the elders"],
   },
+};
+
+/** Each move's steps, by its id. */
+export const STEPS: Readonly<Record<string, Steps>> = {
+  ...REAL_STEPS,
+  ...Object.fromEntries(
+    Object.entries(OWN).map(([id, s]) => {
+      const { cue, ...parts } = SONG_PARTS[id] ?? {};
+      return [id, { ...s, ...parts, ...(cue ? { cue: cueOf(cue) } : {}) }];
+    }),
+  ),
 };

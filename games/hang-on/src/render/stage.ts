@@ -23,6 +23,7 @@ import { Dumpling, STINK } from './dumpling';
 import { Festive } from './festive';
 import type { FestId } from '../fest';
 import type { PlateId } from './plates';
+import { Prints, type PrintView } from './prints';
 import { drawStop, nextStop, Wayfind } from './wayfind';
 import { moodOf } from './mood';
 import { Foreground } from './fore';
@@ -38,7 +39,7 @@ import { drawCrafts } from './crafts';
 import { FACES, tint } from '../ui/pics';
 import { drawClaw, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
 import { clawHead } from '../physics/mechanics-c';
-import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
+import { ANCHOR, clearOf, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout, type ViewRect } from '../pad/camera';
 
 export interface Camera {
   x: number;
@@ -138,11 +139,19 @@ export class Stage {
   /** 手按下去会抓到哪（3.0）：左手蓝的半圈、右手橙的半圈。 */
   private readonly leadsG = new Graphics();
   private leadDots: { x: number; y: number; a: number }[] = [];
+  /** 看完陪练做的那一遍，他抓过的地方留着手印（12-24，src/host/teacher.ts），每帧给；没有就是空的。 */
+  prints: readonly PrintView[] = [];
+  /** 自己在爬：第一个手印是下一个该抓的。陪练正做着的时候不是。 */
+  printsLead = true;
+  private readonly printsG = new Graphics();
+  private readonly printed = new Prints();
   /** 手机局：画面外面的队友在边上点一个头。 */
   private readonly edgeG = new Graphics();
   private readonly wayfind = new Wayfind();
   /** 左右两边让开多少（刘海、摄像头那个黑条），CSS 像素。 */
   private notch = 0;
+  /** 手机上两只手套、道具键压着哪儿：边上的小牌子不放在它们底下。 */
+  private keys: ViewRect[] = [];
   /** 正在玩（不是大厅、倒数、回放）：好一会儿没往前走就指路（wayfind.ts）。 */
   guide = false;
   /** 几秒没往前走了：正在指路（下一盏灯也不在画面里）才算，不然是 0。 */
@@ -215,7 +224,7 @@ export class Stage {
       this.fx.cap = 150;
       this.screenFx.cap = 60;
     }
-    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.trailsG, this.playersC, this.leadsG, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
+    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.printsG, this.trailsG, this.playersC, this.leadsG, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
     this.root.addChild(this.screenFx.view, this.world, this.vignette, this.flash, this.fogG, this.edgeG);
     app.stage.addChild(this.root);
   }
@@ -349,6 +358,7 @@ export class Stage {
     a.rect(-3000, level.deathY - 8, level.w + 6000, 1400 + rise).fill(this.abyssGrad);
     this.abyssBody.y = 0;
     if (edit) return;
+    this.printed.clear(this.printsG);
     // 场地（坐不住、抢金元宝）只有一屏：镜头一开始就看全场，抢元宝每局换场地时不从边上摇过来
     if (level.arena) {
       this.cam.x = level.w / 2;
@@ -407,8 +417,12 @@ export class Stage {
     }
   }
 
-  /** 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。 */
-  ghost: { p: PlayerView; name: string; look: Look } | null = null;
+  /**
+   * 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。
+   * rival（来追我、今天的第一名、陪练，12-24）：陪着跑的是别人，看得清楚一点；stand：站着等人、挥手（大厅里、教新来的人的时候、
+   * 陪练停下来等你）；fade：0 是正淡掉、换个地方（陪练回去再做一遍）。
+   */
+  ghost: { p: PlayerView; name: string; look: Look; rival?: boolean; stand?: boolean; fade?: number } | null = null;
   private ghostD: Dumpling | null = null;
   private ghostKey = '';
   /** 整个人一起淡：胳膊、身子、描边叠着的地方才不会一块深一块浅。 */
@@ -416,7 +430,7 @@ export class Stage {
   private drawGhost(sim: SimView, dt: number): void {
     const g = this.ghost;
     const me = sim.players[0];
-    if (!g || !me || this.home) {
+    if (!g || !me || (this.home && !g.stand)) {
       this.ghostA.alpha = 0;
       if (this.ghostD) this.ghostD.view.visible = false;
       return;
@@ -435,8 +449,10 @@ export class Stage {
     d.update(g.p, dt, null, this.t);
     // 贴着自己的时候几乎看不见，离开了才看得清；摔死的那一会儿、到顶以后收掉
     const far = Math.hypot(g.p.body.x - me.body.x, g.p.body.y - me.body.y);
-    const want = sim.won || g.p.dead ? 0 : Math.max(0.05, Math.min(0.5, (far - 34) / 190));
-    this.ghostA.alpha += (want - this.ghostA.alpha) * Math.min(1, dt * 7);
+    // 来追我（12-24）：这一局就是来追他的，看得清楚一点
+    const [least, most, reach] = g.rival ? [0.16, 0.78, 150] : [0.05, 0.5, 190];
+    const want = g.fade === 0 ? 0 : g.stand ? (this.home || far > 60 ? 0.86 : 0.4) : sim.won || g.p.dead ? 0 : Math.max(least, Math.min(most, (far - 34) / reach));
+    this.ghostA.alpha += (want - this.ghostA.alpha) * Math.min(1, dt * (g.fade === 0 ? 14 : 7));
     d.view.visible = this.ghostA.alpha > 0.02;
   }
 
@@ -803,6 +819,7 @@ export class Stage {
     const me = phonePlayer ?? (hostPhone ? (this.hostAt ?? sim.players.length - 1) : -1);
     const root = this.compact && me >= 0 ? document.getElementById(hostPhone ? 'touch' : 'pad') : null;
     const phone = root ? readPhoneLayout(root) : null;
+    this.keys = phone?.controls.map((c) => c.rect) ?? [];
     const local = phone ? sim.players[me] : undefined;
     this.meNow = this.compact ? me : -1;
     // 镜头跟着还在路上的人（比谁先到了终点的、走开了的不算：等着一个没人管的身体，画面越拉越远）
@@ -937,7 +954,7 @@ export class Stage {
     const box = this.home!;
     this.introT = 0;
     this.meNow = -1;
-    const xs = sim.players.map((p) => p.body.x);
+    const xs = [...sim.players.map((p) => p.body.x), ...(this.ghost?.stand ? [this.ghost.p.body.x] : [])];
     const x0 = xs.length ? Math.min(...xs) : sim.level.spawn.x;
     const x1 = xs.length ? Math.max(...xs) : sim.level.spawn.x;
     // 站在一起的时候以起点为准（有人半路重生、从上面掉下来，镜头不跟着跳）
@@ -1031,6 +1048,7 @@ export class Stage {
     if (sim.level.peppers?.length) drawPeppers(this.mechanicsG, sim, this.reduced);
     if (sim.level.crafts?.length) drawCrafts(this.mechanicsG, sim, this.reduced);
     if (sim.level.claw) drawClaw(this.mechanicsG, sim);
+    this.printed.draw(this.printsG, this.prints, this.printsLead, dt, this.t, this.reduced);
     this.drawTrails(sim);
     this.syncPlayers(sim);
     this.drawLeads(sim, dt);
@@ -1174,8 +1192,9 @@ export class Stage {
     if (sim.players.length < 2) return;
     sim.players.forEach((p, i) => {
       if (i === this.meNow || p.dead || p.done) return;
-      const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: Math.max(34, this.notch + 22), top: 84, bottom: 30 });
-      if (!at) return;
+      const edge = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: Math.max(34, this.notch + 22), top: 84, bottom: 30 });
+      if (!edge) return;
+      const at = clearOf(edge, this.keys, this.W, 26);
       const c = Math.cos(at.angle);
       const s = Math.sin(at.angle);
       const tip = (d: number, w: number): number[] => [at.x + c * d, at.y + s * d, at.x + c * 4 - s * w, at.y + s * 4 + c * w, at.x + c * 4 + s * w, at.y + s * 4 - c * w];
@@ -1199,7 +1218,7 @@ export class Stage {
     const d = Math.min(...who.map((p) => Math.hypot(p.body.x - to.x, p.body.y - to.y)));
     const at = edgeSpot(this.toScreen(to), this.W, this.H, tv ? { x: 70, top: 120, bottom: 70 } : { x: Math.max(40, this.notch + 28), top: 96, bottom: 44 });
     const a = this.wayfind.update(`${sim.level.id}:${sim.checkpoint}`, d, !!at, dt);
-    if (at && a > 0.02) drawStop(g, at, to.goal, a, this.reduced ? 0 : this.t, hex(this.pal.lampOn), hex(this.pal.flag), tv ? 1.7 : 1);
+    if (at && a > 0.02) drawStop(g, clearOf(at, this.keys, this.W), to.goal, a, this.reduced ? 0 : this.t, hex(this.pal.lampOn), hex(this.pal.flag), tv ? 1.7 : 1);
   }
 
   /** 手机局：卷屏的追兵还在画面外面，边上告诉你它在哪、多近。 */

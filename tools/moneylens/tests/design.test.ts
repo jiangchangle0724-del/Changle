@@ -6,6 +6,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import type { ComponentChildren, VNode } from "preact";
+import { amounts, parted } from "../web/app/ui/sentence";
 
 const here = (path: string) => new URL(path, import.meta.url);
 const read = (path: string): string => readFileSync(here(path), "utf8");
@@ -44,6 +46,30 @@ test("corners, shadows and timings come from the tokens", () => {
   assert.deepEqual(corners, [], "corners use --r-*");
   const times = styles.match(/\b\d+(\.\d+)?m?s\b/g) ?? [];
   assert.deepEqual(times, [], "durations use --dur-*");
+});
+
+// Told to keep words whole, Safari ends a line at a space and nowhere else, and then cuts whatever does not fit wherever
+// it stands: an amount in two, a full stop on a line of its own. No other browser shows it (scripts/ios/webkit.mjs does).
+test("a sentence whose words are kept whole says where its lines may end", () => {
+  const kept = [...styles.matchAll(/([^{}]+)\{[^{}]*word-break: keep-all/g)].map((m) => m[1]!.trim());
+  assert.deepEqual(kept.sort(), [".import-destination > p", ".year-body", ":is(.month-story, .insight-words, .sort-prompt-text > :last-child)"], "give a new one's words to `parted` or `amounts` (ui/sentence.tsx), and add it here");
+  for (const [file, said] of [["MonthCard", "parted(t("], ["Answer", "amounts(t("], ["Insights", 'class="insight-words" id={id}>{amounts('], ["Dashboard", "{parted(why)}"], ["Year", '<p class="year-body">{parted(children)}</p>']]) assert.ok(read(`../web/app/ui/${file}.tsx`).includes(said!), file);
+  const flat = (x: unknown): unknown[] => (Array.isArray(x) ? x.flatMap(flat) : [x]);
+  const marks = (x: ComponentChildren): string => flat(x).map((part) => (typeof part === "string" ? part : (part as VNode).type === "wbr" ? "|" : `<${(part as VNode<{ children: string }>).props.children}>`)).join("");
+  assert.equal(marks(amounts("外食花了 $279.20，比平时这时多\u00a0-CA$1,146.13。")), "外食花了 <$279.20>，|比平时这时多\u00a0<-CA$1,146.13>。|");
+  assert.equal(marks(amounts("Eating out is at $279.20, $146.13 more than usual by now.")), "Eating out is at <$279.20>, <$146.13> more than usual by now.");
+  assert.equal(marks(parted("分好了，花在哪、预算才算得准。")), "分好了，|花在哪、|预算才算得准。|");
+});
+
+// Chrome shows none of this, and a picture leaves the bars out: scripts/ios/moves.ts films it in Safari's engine, where
+// a bar that fades from one state to the next is an empty strip until the page is in.
+test("the tabs and the word that all is in step stand still while one screen gives way to the next", () => {
+  const still = [...styles.matchAll(/([^{}]+)\{ animation-name: none; \}/g)].flatMap((m) => m[1]!.split(",").map((one) => one.trim()));
+  for (const one of ["::view-transition-new(nav)", "::view-transition-new(synced)", "::view-transition-old(synced)"]) assert.ok(still.includes(one), one);
+  // (hidden, yet told to move all the same, it left two dead animations behind there at every change)
+  assert.match(styles, /::view-transition-old\(nav\) \{ display: none; animation-name: none; \}/);
+  // and a page that comes in over another covers all of it, however short it is itself
+  assert.match(styles, /\.moving-css\.moving-push \.main::before \{[^}]*height: max\(100%, 100vh\);[^}]*background: var\(--color-bg\);/);
 });
 
 // The wallet (Steve's redesign of 2026-11-29, after C23's paper and ink): bright, near-black ink on a cool ground of
@@ -144,9 +170,12 @@ test("the fonts and the styles load from this origin and nowhere else", () => {
   assert.deepEqual([...new Set(outside)].sort(), ["https://changle.ca/tools", "https://changle.ca/tools/finance"]);
 });
 
-test("browser storage holds only language, install preference, encrypted cache and the visit source", () => {
+test("browser storage holds only language, install preference, encrypted cache, the visit source and public exchange rates", () => {
   const keeps = screens.concat(dictionaries).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
-  assert.deepEqual([...new Set(keeps)].sort(), ["first-words.ts: localStorage", "install.ts: localStorage", "usage.ts: sessionStorage"]);
+  assert.deepEqual([...new Set(keeps)].sort(), ["first-words.ts: localStorage", "install.ts: localStorage", "rates.ts: localStorage", "usage.ts: sessionStorage"]);
+  // (one key: the rates as the server gave them, and when. Nothing of the book: not which currencies are in it)
+  assert.deepEqual([...new Set(read("../web/app/ui/rates.ts").match(/localStorage\.\w+\([^,)]+/g))].sort(), ["localStorage.getItem(KEY", "localStorage.setItem(KEY"]);
+  assert.ok(read("../web/app/ui/rates.ts").includes('const KEY = "moneylens.rates";'));
   assert.deepEqual([...new Set(read("../web/app/ui/install.ts").match(/localStorage\.\w+\("[^"]+"/g))].sort(), ['localStorage.getItem("moneylens.install"', 'localStorage.setItem("moneylens.install"']);
   assert.deepEqual([...new Set(read("../web/app/ui/usage.ts").match(/sessionStorage\.\w+\("[^\"]+"/g))].sort(), ['sessionStorage.getItem("moneylens.from"', 'sessionStorage.setItem("moneylens.from"']);
   assert.deepEqual([...new Set(read("../web/app/first-words.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);

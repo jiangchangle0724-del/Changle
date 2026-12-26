@@ -107,12 +107,14 @@ test("a phone knows how late it sees the room, tells it at a round's start and w
   // a line that turns bad says so after two seconds of it, not at the first late frame
   assert.equal(frames(10, 230, () => 20).slow, false);
   const bad = frames(60, 230, () => 20);
-  assert.ok(bad.behind > SLOW_MS && bad.slow);
+  assert.ok(bad.behind > SLOW_MS && bad.slow && !bad.uneven);
   assert.equal(line.word(now, 2, 58)?.behind, 250);
   assert.equal(frames(40, 50, () => 10).slow, true, "not well again at once");
   assert.equal(frames(90, 50, () => 10).slow, false);
-  // (a short trip whose every eighth frame is held up a quarter of a second is a bad line too)
-  assert.equal(frames(120, 40, (index) => (index % 8 === 7 ? 220 : 10)).slow, true);
+  // (a short trip whose every eighth frame is held up a quarter of a second is a bad line too: an unsteady one,
+  // since its number would say it's quick. On an iPhone it read "slow · 10 ms", 2026-12-24)
+  const shaky = frames(120, 40, (index) => (index % 8 === 7 ? 220 : 10));
+  assert.deepEqual([shaky.slow, shaky.uneven, shaky.ms], [true, true, 50]);
   // (but a phone that draws ten pictures a second takes its frames in late by itself: that's no word on its line,
   // though its punches are given the time all the same)
   line.reset();

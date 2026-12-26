@@ -1,4 +1,6 @@
 import { tailOf } from "./phone";
+import type { PartyOf } from "./party";
+import type { PresentTo } from "./present";
 import type { Order, RuleKind } from "./types";
 
 /** An account's part in a shop: everything, or a helper's. */
@@ -27,23 +29,41 @@ export function orderDetails({ name, phone, wechat, address, how }: Details & Pi
   return how === "delivery" && kind === "area" ? { phone, address } : { tail: tailOf(phone) };
 }
 
+/** 送礼物 (T158): who it's for, as whoever reads it sees its buyer: their name where they see that one, their number where that one's. */
+const toSeen = (to: PresentTo, seen: VisibleDetails): PresentTo => ({ ...to, name: seen.name === undefined ? "" : to.name, phone: seen.phone === undefined ? "" : to.phone });
+
+/** 一起点 (T169): who had what, by name for whoever sees its buyer's; its link is between those who filled it. */
+const partySeen = ({ parts }: PartyOf, name: (name: string) => string): PartyOf => ({ token: "", parts: parts.map((part) => ({ ...part, name: name(part.name) })) });
+
 export function merchantOrder(order: Order, role: MemberRole, rights: readonly Right[], kind?: RuleKind): MerchantOrder {
-  const { name, phone, wechat, address, ...rest } = order;
-  return { ...rest, ...orderDetails(order, role, rights, kind) };
+  const { name, phone, wechat, address, to, party, ...rest } = order;
+  const seen = orderDetails(order, role, rights, kind);
+  return { ...rest, ...seen, ...(to ? { to: toSeen(to, seen) } : {}), ...(party ? { party: partySeen(party, (theirs) => (seen.name === undefined ? "" : theirs)) } : {}) };
 }
 
 /** 示例店的商家后台 (T72): a name as a visitor sees it there, its first letter only. */
 export const maskName = (name: string): string => (name.trim() ? `${Array.from(name.trim())[0]}**` : "");
+/** …and a number: not a digit of it, its last four neither, which are for whoever's it is. (Ten marks, as a number's ten digits: shown as •••-•••-••••) */
+export const maskPhone = (phone: string): string => (phone ? "••••••••••" : "");
 
 /**
  * 示例店的商家后台 (T72): an order as a visitor sees it. The shop's samples are shown in full; an
- * order a visitor placed keeps its name's first letter and its phone's last four, nothing else of theirs.
+ * order a visitor placed keeps its name's first letter, nothing else of theirs.
  */
 export function lookOrder(order: Order, kind?: RuleKind): MerchantOrder {
   if (order.sample) return merchantOrder(order, "full", RIGHTS, kind);
-  const { name, phone, address, ...rest } = order;
-  // (ten marks, as a number's ten digits: shown as •••-•••-0142)
-  return { ...rest, name: maskName(name), phone: `••••••${tailOf(phone)}`, wechat: "", address: address ? "•••" : "", note: "" };
+  const { name, phone, address, to, hereNote, party, ...rest } = order;
+  return {
+    ...rest,
+    name: maskName(name),
+    phone: maskPhone(phone),
+    wechat: "",
+    address: address ? "•••" : "",
+    note: "",
+    ...(hereNote === undefined ? {} : { hereNote: "" }),
+    ...(to ? { to: { name: maskName(to.name), phone: "", words: "", took: to.took, note: "" } } : {}),
+    ...(party ? { party: partySeen(party, maskName) } : {}),
+  };
 }
 
 /** Fill the string columns expected by the sheets and CSV with visible values only. */
@@ -63,7 +83,16 @@ export function rightForMove(move: string): Right | null {
   return ["confirm", "paid", "picked", "weigh", "track"].includes(move) ? "handle" : null;
 }
 
+/**
+ * 店认人，不认邮箱 (T170, src/server/whose.ts): how the row of an account that has moved to another email is named while somebody
+ * else has the one it had, till it's back. No email has a space in it.
+ */
+export const ASIDE = "was ";
+/** The email such a row had; null for any other. */
+export const wasEmail = (email: string): string | null => (email.startsWith(ASIDE) ? email.slice(ASIDE.length).split(" ")[0] : null);
+
 export interface Helper {
+  /** (or a row put aside: wasEmail) */
   email: string;
   addedAt: number;
   rights: readonly Right[];

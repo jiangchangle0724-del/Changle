@@ -30,6 +30,8 @@ interface Site extends Pick<ListAt, "home" | "places" | "placeOf" | "category" |
   pages?: { at: (page: number, w: Window) => string; perPart: number; parts: number };
   /** Its events are free, all of them (a library's). */
   free?: boolean;
+  /** Cloudflare can't reach it: the GitHub job reads its page and hands it over (src/handoff.ts). */
+  handedOver?: boolean;
   /** What only this site needs: a place told by the name, a series with no days of its own left out (null). */
   fix?: (e: NormalizedEvent) => NormalizedEvent | null;
 }
@@ -51,6 +53,7 @@ function site(s: Site): SourceDef {
     url: s.url,
     maxParts: s.pages?.parts ?? 1,
     ...(s.pages && s.pages.perPart > 1 ? { perStep: s.pages.perPart } : {}),
+    ...(s.handedOver ? { handoff: (raw: string) => [raw], isPage: (raw: string) => raw.includes(s.recipe.after ?? s.recipe.each) } : {}),
     request(page, _env, w) {
       return s.pages ? s.pages.at(page, w) : s.url;
     },
@@ -201,14 +204,20 @@ const CITIES: SourceDef[] = [
     url: "https://www.surrey.ca/news-events/events",
     pages: { at: (page) => `https://www.surrey.ca/news-events/events?page=${page}`, perPart: 2, parts: 4 },
     home: { name: null, city: "Surrey" },
-    places: true,
+    // its tags: the town centre, then one of the city's places or only the kind of thing it is
+    placeOf: (tags) => {
+      if (/\bcivic plaza\b/i.test(tags)) return { name: "Surrey Civic Plaza", address: "13450 104 Avenue", city: "Surrey", postalCode: "V3T 1V8" };
+      const centre = /\b(whalley and city centre|guildford|fleetwood|newton|cloverdale|south surrey)\b/i.exec(tags);
+      return { name: centre ? centre[1] : null, city: "Surrey" };
+    },
     recipe: {
       each: '<div class="events events__item',
       link: /<h3[^>]*><a href="([^"]+)"/,
       title: /<h3[^>]*><a [^>]*>([\s\S]*?)<\/a>/,
       when: /events__item-date">([\s\S]*?)<\/div>/,
       about: /<\/h3>\s*<p>([\s\S]*?)<\/p>/,
-      where: /<span class="tag">([^<]*)<\/span>/,
+      // (two spaces in the page's own markup: "<div  class")
+      where: /<div\s+class="tags">([\s\S]*?)<\/div>/,
     },
   }),
   site({
@@ -233,6 +242,7 @@ const CITIES: SourceDef[] = [
     url: "https://www.burnaby.ca/recreation-and-arts/events",
     pages: { at: (page) => `https://www.burnaby.ca/recreation-and-arts/events?page=${page}`, perPart: 2, parts: 1 },
     home: { name: null, city: "Burnaby" },
+    places: true,
     recipe: {
       each: '<article class="events-item">',
       link: /events-item__title">\s*<a href="([^"]+)"/,
@@ -240,6 +250,9 @@ const CITIES: SourceDef[] = [
       when: /events-item__date">([\s\S]*?<\/div>)\s*<\/div>\s*<\/div>/,
       about: /<\/h2>([\s\S]*?)<div class="events-item__details">/,
       label: /events-item__tags__tag">([^<]*)</,
+      where: /events-item__location">[\s\S]*?<\/svg>([\s\S]*?)<\/div>/,
+      // "Free admission", "Free tickets", "Register"
+      price: /events-item__cta__text">([^<]*)</,
       image: /<img [^>]*src="([^"]+)"/,
     },
     category: (label) => (/\b(exhibition|gallery|arts?)\b/i.test(label ?? "") ? "arts" : null),
@@ -267,6 +280,8 @@ const CITIES: SourceDef[] = [
     id: "aberdeen-centre",
     name: "Aberdeen Centre",
     url: "https://www.aberdeencentre.com/en/events.php",
+    // (its server and Cloudflare don't agree on a handshake: HTTP 525, 24 December 2026; from anywhere else it answers)
+    handedOver: true,
     home: { name: "Aberdeen Centre", address: "4151 Hazelbridge Way", city: "Richmond", postalCode: "V6X 4J7" },
     category: "festivals",
     recipe: {
@@ -383,9 +398,9 @@ function ubc(id: string, name: string, url: string, home: Place, category: Categ
   });
 }
 
-/** A stage's evening by its name and hour: comedy and drag are shows, music from 9 pm a club night. */
+/** A stage's evening by its name and hour: comedy and drag are shows (The Sunday Service is the Fox's improv), music from 9 pm a club night. */
 const nightOf = (title: string, start: string): Category =>
-  /\b(comedy|comedians?|improv|stand.?up|drag|burlesque|cabaret|sketch|theatre|podcast)\b/i.test(title) ? "shows" : start.slice(11, 13) >= "21" ? "nightlife" : "concerts";
+  /\b(comedy|comedians?|improv|stand.?up|drag|burlesque|cabaret|sketch|theatre|podcast|the sunday service)\b/i.test(title) ? "shows" : start.slice(11, 13) >= "21" ? "nightlife" : "concerts";
 
 const STAGES: SourceDef[] = [
   site({

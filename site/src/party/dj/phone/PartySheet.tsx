@@ -1,6 +1,7 @@
 /**
- * 派对设置 on the host's phone (Dec 21): the host's switches in one place, out of everyone's way (before,
- * a card at the page's very end), and the night's end: 散场 brings tonight's poster to the TV and every
+ * 派对设置 (Dec 21): the night's switches in one place, out of everyone's way (before, a card at the page's very
+ * end), on everybody's phone since Dec 24 (Steve: "为什么只有我能看到shuffle 和设置，应该所有人都能看到"); and, the
+ * host's alone, the night's end: 散场 brings tonight's poster to the TV and every
  * phone (till now it only came after four hours).
  */
 import { Hourglass, Megaphone, MessageSquareText, PartyPopper, PersonStanding, Repeat, Shuffle, type LucideIcon } from "lucide-react";
@@ -13,7 +14,7 @@ import { haptic } from "../../../lib/sfx";
 import { useMidnight } from "../midnight/clock";
 import type { G } from "./ask";
 
-export function PartySheet({ v, g, zh, gel, on, close }: { v: DjView; g: G; zh: boolean; gel?: string; on: boolean; close: () => void }) {
+export function PartySheet({ v, g, zh, gel, on, close, host }: { v: DjView; g: G; zh: boolean; gel?: string; on: boolean; close: () => void; /** (only the host ends the night) */ host: boolean }) {
   const { lang } = useStore();
   const [sure, setSure] = useState(false);
   const live = v.phase !== "wait" && v.phase !== "end";
@@ -60,6 +61,7 @@ export function PartySheet({ v, g, zh, gel, on, close }: { v: DjView; g: G; zh: 
           </button>
         ))}
         {live &&
+          host &&
           (sure ? (
             <div className="djr-party-sure" role="alertdialog" aria-label={zh ? "散场？" : "Call it a night?"}>
               <p>{zh ? "音乐会停，今晚的海报出现在电视和每台手机上。之后还能再来一场。" : "The music stops, and tonight's poster comes up on the TV and every phone. You can start another set after."}</p>

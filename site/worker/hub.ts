@@ -18,7 +18,7 @@ import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL
 import { eraseArgs, eraseFull, eraseSent, eraseTables, forgetErase, noteErase, type EraseFacts, type EraseWhat } from "./eraseMail";
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
-import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
+import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, SELF, type Sent } from "./notice";
 import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds, keep as keepPasskey, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, ticket, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
@@ -26,10 +26,12 @@ import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, gate, openCal
 import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
+import { openFree, purseOf, type Free, type FreeOff } from "./aiFree";
 import { aiGloss } from "./aiGloss";
 import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
+import { caught, letIn, ring, shutNow, SHUT_MOST, trapTables, type Hit } from "./traps";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
@@ -91,6 +93,8 @@ export type RoomReport = { code: string; game: string; screens: number; seats: {
 export type Admit = { who: Who | null; block?: "paused" | "banned"; owner?: boolean };
 
 const CODE_TTL = 10 * 60_000;
+/** Lines the traps write in a day, at most (traps.ts). */
+const TRAPS_A_DAY = 2000;
 // (an hour: the sign-up form now includes drawing an avatar)
 const TICKET_TTL = 60 * 60_000;
 /** how far back the back office shows email changes, and may put an address back (`/admin/email/revert`) */
@@ -170,6 +174,7 @@ const stripeWhy = (e: unknown) => {
 export class Hub extends DurableObject<HubEnv> {
   private sql: SqlStorage;
   private limits = new Map<string, Limit>();
+  private shut?: Map<string, number>;
   private pepper = "";
   /** the whole site paused by the owner (kept in meta; read once) */
   private paused = false;
@@ -239,6 +244,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (!this.sql.exec(`PRAGMA table_info(sessions)`).toArray().some((r) => r.name === "strong")) q(`ALTER TABLE sessions ADD COLUMN strong INTEGER NOT NULL DEFAULT 0`);
     passkeyTables(this.sql);
     logTable(this.sql);
+    trapTables(this.sql);
     q(`CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, status TEXT NOT NULL, by TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (a, b))`);
     q(`CREATE INDEX IF NOT EXISTS friends_b ON friends (b)`);
     q(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, a TEXT NOT NULL, b TEXT NOT NULL, from_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, read_at INTEGER)`);
@@ -1167,9 +1173,18 @@ export class Hub extends DurableObject<HubEnv> {
   /**
    * The same for a tool on its own address (tool.ts `aiOpen`): `session` is the site's sign-in or a
    * pass, and one that's over has to be brought again. Whose it is isn't told: the tool settles up
-   * with what it opened with (`toolClose`).
+   * with what it opened with (`toolClose`). Where a tool has some for everybody (`free`, aiFree.ts),
+   * whoever may not have a member's turn has one of those.
    */
-  async toolTurn(g: { phone: string; session: string }): Promise<{ off: Off | "signin" } | { ok: true }> {
+  async toolTurn(g: { phone: string; session: string; free?: Free }): Promise<{ off: Off | "signin" | FreeOff } | { ok: true; free?: string }> {
+    const theirs = await this.memberTurn(g);
+    if (!g.free || !("off" in theirs) || (theirs.off !== "limit" && theirs.off !== "signin")) return theirs;
+    if (this.paused) return { off: "error" };
+    const open = openFree(this.sql, this.env, g.free, Date.now(), 8_000, 60_000);
+    return "off" in open ? open : { ok: true, free: open.free };
+  }
+
+  private async memberTurn(g: { phone: string; session: string }): Promise<{ off: Off | "signin" } | { ok: true }> {
     // (nobody at all: not a member)
     if (!g.phone && !g.session) return { off: "limit" };
     const me = await this.toolUser(g.session);
@@ -1179,7 +1194,8 @@ export class Hub extends DurableObject<HubEnv> {
   }
 
   /** `aiSceneClose` for a tool's turn. One whose account signed out meanwhile has no use to count, but it was paid for. */
-  async toolClose(g: { phone: string; session: string; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }> {
+  async toolClose(g: { phone: string; session: string; free?: string; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }> {
+    if (g.free) return closeCall(this.sql, g.free, g.usage, g.ok, false, Date.now(), purseOf(g.free));
     const me = await this.toolUser(g.session);
     const lost = !!g.session && !me;
     const now = Date.now();
@@ -1241,6 +1257,31 @@ export class Hub extends DurableObject<HubEnv> {
   /** Is the site open? (Read by every phone now and then.) */
   async status(): Promise<{ paused: boolean }> {
     return { paused: this.paused };
+  }
+
+  /** Somebody came to a trap (traps.ts). The networks shut out, where that's another list now; null where it isn't. */
+  async trap(hit: Hit): Promise<string[] | null> {
+    // (so many lines a day, from one network and from all: a thousand machines at once would use up the day's
+    // writing, which the tables need)
+    if (!this.allow(`trap:${hit.net}`, 20, 86400_000) || !this.allow("traps", TRAPS_A_DAY, 86400_000)) return null;
+    const until = ring(this.sql, hit);
+    if (!until) return null;
+    this.shutOut().set(hit.net, until);
+    return this.shutNets();
+  }
+  /** The networks shut out now. (Kept here: every place asks every few minutes, and the day's reading is counted too.) */
+  async shutNets(): Promise<string[]> {
+    const nets = this.shutOut();
+    const now = Date.now();
+    for (const [net, until] of nets) if (until <= now) nets.delete(net);
+    return [...nets.keys()].slice(-SHUT_MOST);
+  }
+  private shutOut(): Map<string, number> {
+    return (this.shut ??= shutNow(this.sql));
+  }
+  /** Is this somebody's sign-in? (A network that's shut out is let in with one: index.ts.) */
+  async knows(token: string): Promise<boolean> {
+    return !!(await this.session(token));
   }
 
   /** Which tools ask for a sign-in at the door (src/shared/doors.ts). */
@@ -1782,12 +1823,14 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   async notice(raw: unknown): Promise<Sent> {
     const n = cleanNotice(raw, this.env.DEV_SHOW_CODES === "1");
     if (typeof n === "string") return { status: "failed", why: n };
+    let to = n.to;
     let replyTo: string | undefined;
     if (n.by) {
       const asker = this.one(`SELECT email, banned FROM users WHERE id = ?`, n.by);
       if (!asker || Number(asker.banned ?? 0) === 1) return { status: "failed", why: "by" };
-      if (this.isBanned(`e:${n.to}`)) return { status: "failed", why: "to" };
-      replyTo = String(asker.email);
+      if (n.to === SELF) to = String(asker.email);
+      else replyTo = String(asker.email);
+      if (this.isBanned(`e:${to}`)) return { status: "failed", why: "to" };
     } else {
       const who = this.one(`SELECT id, banned FROM users WHERE email = ?`, n.to);
       if (!who || Number(who.banned ?? 0) === 1) return { status: "failed", why: "to" };
@@ -1798,7 +1841,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     // counted before it goes out (two at once can't both take the last one), given back if it didn't
     this.sql.exec(`INSERT INTO mails (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN day = excluded.day THEN n + 1 ELSE 1 END, day = excluded.day`, n.app, day);
     try {
-      await this.deliver({ to: n.to, ...renderNotice(n), ...(replyTo ? { replyTo } : {}) });
+      await this.deliver({ to, ...renderNotice(n), ...(replyTo ? { replyTo } : {}) });
     } catch (e) {
       console.error("notice", n.app, e);
       this.sql.exec(`UPDATE mails SET n = MAX(0, n - 1) WHERE k = ? AND day = ?`, n.app, day);
@@ -2403,6 +2446,12 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (path === "/admin/ai" && m === "GET") return ok(aiReport(this.sql, this.env, now));
     if (path === "/admin/events" && m === "GET") return ok(eventReport(this.sql, b.days, now));
     if (path === "/admin/oops" && m === "GET") return ok(oopsReport(this.sql, now));
+    if (path === "/admin/traps" && m === "GET") return ok(caught(this.sql, now));
+    if (path === "/admin/traps/in" && m === "POST") {
+      if (!letIn(this.sql, b.net)) return err(404, "none");
+      this.shutOut().delete(String(b.net));
+      return ok(caught(this.sql, now));
+    }
     if (path === "/admin/oops/fixed" && m === "POST") {
       oopsFixed(this.sql, b.id);
       return ok(oopsReport(this.sql, now));

@@ -1,6 +1,7 @@
 // Where the events come from, and how each is fetched and read, part by part (a page of a listing).
 // Adding a source: an entry here, a parser in src/parsers/, a saved response in tests/fixtures/.
 import { feedParts, feedReaches, isLibraryFeed, moreAfter, parseLibraryFeed } from "./parsers/bibliocommons";
+import { NOT_FOR_EVERYONE } from "./quality";
 import { parseBpl, type BplFeed } from "./parsers/bpl";
 import { parseIcal } from "./parsers/ical";
 import { isLwPage, parseLiveWhale } from "./parsers/livewhale";
@@ -70,10 +71,12 @@ export interface SourceDef extends Source {
   /**
    * The site refuses the Worker's requests: each morning a GitHub job reads its answer before the run,
    * with the same request, and hands it over in the parts this cuts it into (src/handoff.ts). The run
-   * reads those, and asks the site itself only for a part nothing was handed over for. (The
-   * libraries' feeds, for now.)
+   * reads those, and asks the site itself only for a part nothing was handed over for. (Two
+   * libraries' feeds, and Aberdeen Centre's page.)
    */
   handoff?(raw: string, w: Window): string[];
+  /** Whether what's handed over for it is its page, looked at when it comes in; a library's feed when this isn't said. */
+  isPage?(raw: string): boolean;
   /** The answer goes on for months, the soonest first: it's read until this says the newest of it is past the window. */
   enough?(newest: string, w: Window): boolean;
 }
@@ -501,6 +504,9 @@ export const READ_BY_AI_IDS: ReadonlySet<string> = new Set(READ_BY_AI.map((s) =>
 /** Sources that give a day and no time: one of their events is one with a ticket seller's of the same name, place and day (src/merge.ts). */
 export const DAY_ONLY_IDS: ReadonlySet<string> = new Set([...READ_BY_AI_IDS, "civic-theatres", ...DAYS_ONLY_LISTS]);
 
+/** Tourism boards: what they list is somebody else's, who often lists it too (src/merge.ts). */
+export const TOURISM_BOARDS: ReadonlySet<string> = new Set(["north-shore-tourism", "new-west-tourism", "langley-tourism", "richmond-tourism", "discover-surrey", "visit-coquitlam"]);
+
 export const SOURCES: SourceDef[] = [
   {
     id: "luma-vancouver",
@@ -902,8 +908,6 @@ const EB_NOT_VISITORS = /\b(exhibitors?|sponsors?|vendors?|employers?)( and (exh
 
 /** A ticket with drinks for a night that has its own listing: "Saturday Party Pass @ cabana nightclub-No Line, No Cover + 3 Drinks!". */
 const EB_PASS = /\bparty pass\b/i;
-/** A sex or fetish night. The list is for everyone, children and the weekly pictures included. ("Kinky Boots" is a musical.) */
-const NOT_FOR_EVERYONE = /\b(fetish|bdsm|swingers?|play part(y|ies)|kinky?(?! boots))\b/i;
 
 /** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online), for those who come, whoever they are. */
 export function eventbriteOpen(events: NormalizedEvent[]): NormalizedEvent[] {

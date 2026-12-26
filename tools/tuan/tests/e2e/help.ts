@@ -4,6 +4,7 @@
 import { expect, type APIRequestContext, type APIResponse, type Browser, type BrowserContext, type Page, type Route, type Locator } from "@playwright/test";
 import type { Made, MyOfferDoc, MyOfferPage, OfferPage, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
+import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
 
 export const DAY = 86_400_000;
@@ -42,18 +43,49 @@ export async function shopOnly(request: APIRequestContext): Promise<{ slug: stri
   return { slug, name };
 }
 
+/** A shop of this kind whose own goods, each with a picture, are called these (`more`: on top of each, by its place; `of`: on top of the list's own). Run by the leader's account. */
+export async function shopOf(request: APIRequestContext, kind: string, names: string[], more: Record<number, Record<string, unknown>> = {}, of: Record<string, unknown> = {}): Promise<{ slug: string; name: string; id: string }> {
+  const slug = `shops-${word()}`;
+  const name = `好好小店 ${slug.slice(6)}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name, kind, contact: "微信 shops-test", pay: "现金", members: ["leader@example.com"] } });
+  expect(made.status(), await made.text()).toBe(200);
+  const headers = as(SESSION.leader);
+  const jpeg = { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") };
+  const photo = ((await (await request.post(`/tuan/api/my/shops/${slug}/photos`, { headers, multipart: { large: jpeg, small: jpeg } })).json()) as { id: string }).id;
+  const { id } = (await (await request.post(`/tuan/api/my/shops/${slug}/store`, { headers, data: {} })).json()) as Made;
+  const { offer } = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers })).json()) as MyOfferDoc;
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers, data: { ...offerDoc(Date.now() + DAY), title: offer.title, items: names.map((one, at) => ({ name: one, price: 1200, unit: "each", photo, ...more[at] })), ...of, open: true } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  return { slug, name, id };
+}
+/** Pictures that differ, as a phone's album has them: small squares, each of its own color. */
+export const pictures = (n: number) =>
+  Array.from({ length: n }, (_, at) => {
+    const side = 16;
+    const dots = Buffer.alloc(side * side * 3, Buffer.from([40 + at * 70, 200 - at * 60, 120]));
+    const head = Buffer.alloc(54);
+    head.write("BM");
+    head.writeUInt32LE(54 + dots.length, 2);
+    head.writeUInt32LE(54, 10);
+    head.writeUInt32LE(40, 14);
+    head.writeInt32LE(side, 18);
+    head.writeInt32LE(side, 22);
+    head.writeUInt16LE(1, 26);
+    head.writeUInt16LE(24, 28);
+    return { name: `${at}.bmp`, mimeType: "image/bmp", buffer: Buffer.concat([head, dots]) };
+  });
 /** Everything the merchant sees of a group buy. */
 export const sheets = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json()) as MyOfferPage;
 
 /** A shop's own goods, to order any day, started and opened with the sample's goods (and so many more, 小料 1, 小料 2…: a big enough list has its best sellers and its own search): their group buy's id. */
-export async function storeOf(request: APIRequestContext, slug: string, more = 0): Promise<string> {
+export async function storeOf(request: APIRequestContext, slug: string, more = 0, /** what some of its goods have besides, by name */ also: Record<string, object> = {}): Promise<string> {
   const made = await request.post(`/tuan/api/my/shops/${slug}/store`, { headers: as(SESSION.leader), data: {} });
   expect(made.ok(), await made.text()).toBe(true);
   const { id } = (await made.json()) as Made;
   const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
   const sample = offerDoc(Date.now() + DAY);
   const extra = Array.from({ length: more }, (_, n) => ({ section: "小料", name: `小料 ${n + 1}`, price: 300, unit: "each" as const }));
-  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...sample, items: [...sample.items, ...extra], title: doc.offer.title, open: true } });
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...sample, items: [...sample.items, ...extra].map((one) => ({ ...one, ...also[one.name] })), title: doc.offer.title, open: true } });
   expect(saved.ok(), await saved.text()).toBe(true);
   return id;
 }
@@ -94,8 +126,20 @@ export async function phone(browser: Browser, options: Parameters<Browser["newCo
     const ask = window.fetch;
     window.fetch = (what, how) => (String(what) === "https://rooms.changle.ca/api/doors" ? Promise.resolve(Response.json({ tuan, order })) : ask.call(window, what, how));
   }, [shut, first]);
+  // (what `turned` asks for)
+  await context.addInitScript(() => {
+    const turns: string[] = [];
+    Reflect.set(window, "turns", turns);
+    new MutationObserver(() => document.documentElement.dataset.flip && turns.push(document.documentElement.dataset.flip)).observe(document, { subtree: true, attributeFilter: ["data-flip"] });
+  });
   if (session) await context.addInitScript((token) => localStorage.setItem("changle.session", token), session);
   return context.newPage();
+}
+
+/** The page turned this way ("push", "pop", "tab") since this was last asked. Heard as it happens: a turn is over before a slow machine looks. */
+export async function turned(page: Page, how: "push" | "pop" | "tab"): Promise<void> {
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "turns") as string[])).toContain(how);
+  await page.evaluate(() => void (Reflect.get(window, "turns") as string[]).splice(0));
 }
 
 /** Keep what this page copies where the test can read it. (Reading the real clipboard needs a permission only Chromium can grant.) */
@@ -168,7 +212,7 @@ export async function unfold(page: Page, name: string): Promise<void> {
  * its own strip: the section chips, this phone's orders on home, home's finds once there are more
  * than a few, demo shops, the cart's 凑单, checkout's days to book, on a shop's page its chips, its
  * first shelf, its latest reviews and its next times to book, a hall's day across its tables, the
- * views of a merchant's orders, and what a shop made before).
+ * views of a merchant's orders, what a shop made before, the lines ready to send on an order, and those ready for a gift's card).
  */
 export async function fits(page: Page, where: string): Promise<void> {
   // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
@@ -185,7 +229,8 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];
-    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views, .made-shots, .made-like-row";
+    // (what slides under a finger, and the road a van goes along: each cuts off what's past its own edge)
+    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views, .made-shots, .made-like-row, .talk-lines, .gift-lines, .road-way, .pick-goods";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();

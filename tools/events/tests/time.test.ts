@@ -2,7 +2,7 @@
 // the clocks did not go back on 1 November 2026. Times come from the time-zone database, never a
 // fixed offset, so the last change (2 November 2025) still reads right too.
 import { describe, expect, it } from "vitest";
-import { addDays, fromVan, vanIso, vanParts, windowOf } from "../src/time";
+import { addDays, fromVan, nightsEnd, vanIso, vanParts, windowOf } from "../src/time";
 
 describe("Vancouver time", () => {
   it("writes an instant with the offset in force that day", () => {
@@ -29,5 +29,31 @@ describe("Vancouver time", () => {
     expect(w.fromMs).toBe(Date.parse("2026-10-31T07:00:00Z"));
     expect(w.toMs).toBe(Date.parse("2026-11-14T07:00:00Z"));
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("an end that can't be the night's", () => {
+  const end = (start: string, to: string | null, category: string | null = null, allDay = false) => nightsEnd({ start, end: to, allDay, category });
+  it("a month typed wrong is the morning after; a club's night a day long has no end said", () => {
+    expect(end("2026-12-31T21:30:00-07:00", "2027-01-31T00:30:00-07:00")).toBe("2027-01-01T00:30:00-07:00");
+    expect(end("2026-12-26T22:00:00-07:00", "2026-12-27T23:00:00-07:00", "nightlife")).toBeNull();
+  });
+  it("a show's end typed a day late is the same evening's", () => {
+    expect(end("2027-01-07T19:30:00-07:00", "2027-01-08T20:45:00-07:00", "shows")).toBe("2027-01-07T20:45:00-07:00");
+    expect(end("2027-01-07T20:00:00-07:00", "2027-01-08T23:30:00-07:00", "concerts")).toBe("2027-01-07T23:30:00-07:00");
+  });
+  it("the rest stays: a night, a night of lights for weeks, a weekend's fair, days without hours", () => {
+    for (const [a, b, c, d] of [
+      ["2026-12-18T18:00:00-07:00", "2026-12-19T21:00:00-07:00", "festivals", false],
+      ["2026-12-18T19:00:00-07:00", "2026-12-19T19:00:00-07:00", "shows", false],
+      ["2026-12-18T14:00:00-07:00", "2026-12-19T16:00:00-07:00", "shows", false],
+      ["2026-12-18T19:00:00-07:00", "2026-12-20T21:00:00-07:00", "shows", false],
+      ["2026-12-31T23:00:00-07:00", "2027-01-01T08:00:00-07:00", "nightlife", false],
+      ["2026-11-08T17:45:00-07:00", "2026-12-31T21:15:00-07:00", "arts", false],
+      ["2026-12-18T18:00:00-07:00", "2026-12-20T16:00:00-07:00", "festivals", false],
+      ["2026-12-11", "2026-12-31", "festivals", true],
+      ["2026-12-11T19:00:00-07:00", null, "concerts", false],
+    ] as [string, string | null, string, boolean][])
+      expect(end(a, b, c, d)).toBe(b);
   });
 });

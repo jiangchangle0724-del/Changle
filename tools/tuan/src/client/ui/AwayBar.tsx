@@ -9,6 +9,7 @@ import { dayWords } from "../../engine/slots";
 import { getLang, t, type Key } from "../i18n";
 import { awayWords, backWords, IconMoon, Phrases } from "./common";
 import { offerState } from "./My";
+import { useSoon } from "./soon";
 
 /** A holiday is asked about from so many days before. */
 const ASK_WITHIN = 10;
@@ -46,7 +47,8 @@ export function daysOf(shop: MyShop): string[] {
 /** The sheet, fetched when it's asked for. */
 export function useAwaySheet({ shop, now, say, load }: { shop: MyShop; now: number; say: (text: string | null) => void; load: () => unknown }) {
   const [open, setOpen] = useState<{ mod: typeof import("./AwaySheet"); start?: Pick<Away, "from" | "until"> } | null>(null);
-  const show = (start?: Pick<Away, "from" | "until">) => void import("./AwaySheet").then((mod) => setOpen({ mod, start }), () => say(t("netDown")));
+  const { coming, get } = useSoon(() => import("./AwaySheet"), can(shop.rights, "page") && (!!shop.away || !!nearOf(shop, now)));
+  const show = (start?: Pick<Away, "from" | "until">) => get((mod) => setOpen({ mod, start }), () => say(t("netDown")));
   const sheet = open && (
     <open.mod.AwaySheet
       slug={shop.slug}
@@ -62,11 +64,12 @@ export function useAwaySheet({ shop, now, say, load }: { shop: MyShop; now: numb
       }}
     />
   );
-  return { show, sheet };
+  return { show, sheet, coming };
 }
 
 export function AwayBar({ shop, now, say, load }: { shop: MyShop; now: number; say: (text: string | null) => void; load: () => unknown }) {
-  const { show, sheet } = useAwaySheet({ shop, now, say, load });
+  const { show, sheet, coming } = useAwaySheet({ shop, now, say, load });
+  const busy = coming ? "true" : undefined;
   const [asked, setAsked] = useState(askedOf);
   const mayChange = can(shop.rights, "page");
   if (shop.status !== "live") return null;
@@ -82,7 +85,7 @@ export function AwayBar({ shop, now, say, load }: { shop: MyShop; now: number; s
           {back && <span>{back}</span>}
         </div>
         {mayChange && (
-          <button type="button" class="btn btn-quiet btn-sm" onClick={() => show()}>
+          <button type="button" class="btn btn-quiet btn-sm" aria-busy={busy} onClick={() => show()}>
             {t("awayChange")}
           </button>
         )}
@@ -99,7 +102,7 @@ export function AwayBar({ shop, now, say, load }: { shop: MyShop; now: number; s
         <strong>{t("awayAsk", { name: t(HOLIDAYS[near.name]) })}</strong>
         <span>{t("awayAskLine")}</span>
         <div class="rests-acts">
-          <button type="button" class="btn btn-primary btn-sm" onClick={() => show(near)}>
+          <button type="button" class="btn btn-primary btn-sm" aria-busy={busy} onClick={() => show(near)}>
             {t("awayAskGo")}
           </button>
           <button

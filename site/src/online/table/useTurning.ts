@@ -9,9 +9,10 @@ import { dishes } from "./menu";
 
 /**
  * The lazy Susan every phone at a table (and the TV) sees turn together: the host's hand, a spin that
- * stops on the same game everywhere, and catching up after a dropped line. `own`: a guest has turned
- * their own table to look at another dish; it goes back as soon as the host's moves. `load`: fetches
- * what this screen shows once a game starts.
+ * stops on the same game everywhere, somebody's 想玩 (it turns to that game by itself), and catching up
+ * after a dropped line. `own`: a guest has turned their own table to look at another dish; it goes back as
+ * soon as the host's moves (somebody else's 想玩 leaves them to it). `load`: fetches what this screen shows
+ * once a game starts.
  */
 export function useTurning(landed: () => void, load: (id: GameId) => Promise<unknown>) {
   const { room, me } = useRoom();
@@ -34,9 +35,11 @@ export function useTurning(landed: () => void, load: (id: GameId) => Promise<unk
       setStill(false);
       table.current?.follow(place(e.g), e.f, e.v);
     } else if (e.k === "spin" && e.scope === "lobby") {
+      const wish = e.by !== room?.host;
+      if (wish && own && e.by !== me) return;
       spun.current = Date.now();
       const long = e.duration > 0.5;
-      if (e.by !== me) {
+      if (e.by !== me || wish) {
         setOwn(false);
         const i = place(ONLINE_GAMES[e.index]);
         if (long) table.current?.whirlTo(i);

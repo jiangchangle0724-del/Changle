@@ -17,6 +17,12 @@ const FILES: { [K in GameId]?: () => Promise<{ default: View<K> }> } = {
   punchline: () => import("../party/punchline/TvPunch"),
   superlatives: () => import("../party/superlatives/TvSuper"),
   undercover: () => import("../online/games/TvUndercover"),
+  passphrase: () => import("../online/games/TvPassphrase"),
+  spill: () => import("../online/games/TvSpill"),
+  shot: () => import("../online/games/TvShot"),
+  saynext: () => import("../online/games/TvSayNext"),
+  topoff: () => import("../online/games/TvTopOff"),
+  crack: () => import("../online/games/TvCrack"),
   tune: () => import("../party/tune/TvTune"),
   drama: () => import("../party/drama/TvDrama"),
   truth: () => import("../online/games/TvTruth"),
@@ -97,13 +103,16 @@ export function publicView(v: GameView): GameView {
       // the word only at the round's end (the drawer's own phone has it before)
       return { ...v, word: v.phase === "result" ? v.word : null };
     case "truth":
-      // (not one phone's, but not the room's yet either: the card is read out at the table first)
-      return { ...v, prompt: null };
+      // the card is everybody's (Steve, 2026-12-25); a whisper only once the coin has opened it
+      return { ...v, prompt: v.kind === "secret" && v.coin !== "open" ? null : v.prompt };
     case "punchline":
       return { ...v, mine: [], match: v.match ? { ...v.match, mine: null, myVotes: [], canVote: false, maxVotes: 0 } : null };
     case "lastcard":
       // nobody's hand, not even the card just drawn: only how many each holds and what's face up
       return { ...v, hand: [], legal: [], drawn: null };
+    case "passphrase":
+      // who is behind the words stays with the two captains
+      return { ...v, key: null };
     case "straightface":
       // nobody's part: not the judge's tag, not the honest one's meaning, not a bluffer's seeds
       return { ...v, me: null };

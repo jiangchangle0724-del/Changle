@@ -16,13 +16,14 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import type { StampTerms } from "../../engine/stamps";
 import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
 import type { InviteTerms } from "../../engine/invite";
+import { giveLink } from "../../engine/give";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
-import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "../../engine/helpers";
+import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, wasEmail, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, dropDraft, getHelpers, getMy, getMyShop, moveHelper, photoUrl, savedDraft, saveDraft, saveMyShop } from "../api";
 import { cents, centsText } from "../cents";
 import { t, type Key } from "../i18n";
-import { Announce, brandStyle, IconCheck, IconNext, IconTongues, kindWord, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
+import { Announce, brandStyle, IconCheck, IconNext, IconTongues, kindWord, PayHow, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { PhotoAlbum, PhotoField } from "./Editor";
 import { useWide } from "./Frame";
 import type { Worn } from "./Mirror";
@@ -167,6 +168,9 @@ export function ShopEdit({ slug }: { slug: string }) {
   );
   const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
   const trouble = saveTrouble ?? readTrouble;
+  // (帮人开店, T122: one that waits to be taken has its page by its link alone)
+  const give = page && "give" in page ? page.give : undefined;
+  const front = give ? `${giveLink(slug, give.key)}&own` : `${BASE}/s/${slug}`;
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const dirty = useRef(false);
@@ -277,7 +281,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
       if (shutOut(why)) setTrouble(why);
-      else if (code === "vouch" || code === "payemail") setSaid(t(code === "vouch" ? "shopErrVouch" : "shopErrPayEmail"));
+      else if (code === "vouch" || code === "payemail" || code === "payown") setSaid(t(code === "vouch" ? "shopErrVouch" : code === "payown" ? "shopPayOwn" : "shopErrPayEmail"));
       else setSaid(t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "notice" ? "shopNoticeErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed"));
     }
     setBusy(false);
@@ -558,7 +562,15 @@ export function ShopEdit({ slug }: { slug: string }) {
 
           <ShopSection title="shopPayPermits" caption={[...typed.pays.ways.map((way) => t(payLabels[way])), ...typed.permits.map((kind) => t(permitLabels[kind]))].join(lang === "zh" ? "、" : ", ") || typed.pay || typed.permit || t("shopUnset")}>
             <section class="panel stack">
-              <PayFields typed={typed} onChange={set} />
+              {last.current?.helps ? (
+                <div class="field">
+                  <span class="field-label">{t("shopPayWays")}</span>
+                  <PayHow shop={last.current.shop} heading={null} />
+                  <span class="hint">{t("shopPayOwn")}</span>
+                </div>
+              ) : (
+                <PayFields typed={typed} onChange={set} />
+              )}
               <PermitFields typed={typed} onChange={set} required={needsVouch(typed, original)} />
             </section>
           </ShopSection>
@@ -617,7 +629,7 @@ export function ShopEdit({ slug }: { slug: string }) {
             </section>
           </ShopSection>
 
-          <Toast text={said} action={!unsaved ? t("shopView") : undefined} onAction={() => location.assign(`${BASE}/s/${slug}`)} />
+          <Toast text={said} action={!unsaved ? t("shopView") : undefined} onAction={() => location.assign(front)} />
           {unsaved && <SaveBar busy={busy} onDrop={discard} />}
           {leaving}
         </form>
@@ -639,12 +651,12 @@ export function ShopEdit({ slug }: { slug: string }) {
         </a>
       )}
       {typed && !trouble && (
-        <a class="btn btn-quiet btn-block" href={`${BASE}/s/${slug}`}>
+        <a class="btn btn-quiet btn-block" href={front}>
           {t("shopViewPublic")}
         </a>
       )}
       </div>
-      {mirrored && <mirror.Mirror slug={slug} worn={worn!} at={shows.current} />}
+      {mirrored && <mirror.Mirror slug={slug} page={front} worn={worn!} at={shows.current} />}
       </div>
     </div>
   );
@@ -698,8 +710,14 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
           {helpers.map((one) => (
             <li key={one.email}>
               <span class="helper-email">
-                {one.email}
+                {wasEmail(one.email) ?? one.email}
                 <br />
+                {wasEmail(one.email) && (
+                  <>
+                    <span class="hint">{t("helperMoved")}</span>
+                    <br />
+                  </>
+                )}
                 <span class="chip">{t(one.rights.length === MANAGER.length ? "presetManager" : one.rights.length === 1 && one.rights.includes("handle") ? "presetClerk" : "presetCustom")}</span>
               </span>
               <button
@@ -713,7 +731,7 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
               >
                 {t("helperRights")}
               </button>
-              <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={t("helperRemoveOf", { email: one.email })} onClick={() => void move("remove", one.email)}>
+              <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={t("helperRemoveOf", { email: wasEmail(one.email) ?? one.email })} onClick={() => void move("remove", one.email)}>
                 {t("helperRemove")}
               </button>
             </li>
@@ -808,7 +826,7 @@ function RightsSheet({ helper, busy, error, onClose, onSave }: { helper: Helper;
         </>
       }
     >
-      <p class="helper-email">{helper.email}</p>
+      <p class="helper-email">{wasEmail(helper.email) ?? helper.email}</p>
       <div class="fields-two">
         <button type="button" class="btn btn-quiet" onClick={() => setRights(CLERK)}>{t("presetClerk")}</button>
         <button type="button" class="btn btn-quiet" onClick={() => setRights(MANAGER)}>{t("presetManager")}</button>

@@ -24,7 +24,7 @@ concurrency:
 jobs:
   # built on Linux, as Cloudflare does: a Mac's disk doesn't tell split/photos.ts from split/Photos.tsx
   build:
-    if: github.event.label.name == 'ios-look' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-look' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -56,6 +56,7 @@ jobs:
           retention-days: 1
 
   look:
+    if: ${{ !github.event.repository.private }}
     needs: build
     # (the arm Macs are few, and some evenings none comes at all, as on 2026-12-22. A line in the pull request's text asks
     # for another. "ios-mac: xcode-27": the newest iPhone, iOS 27, with a queue of its own; it came within three minutes

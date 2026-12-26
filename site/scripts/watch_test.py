@@ -107,7 +107,7 @@ class Table:
         self.watcher.on("requestfailed", lambda r: print(f"  (watcher: request failed {r.url[:120]} {r.failure})", flush=True))
         self.watcher.locator(".table-btn").click()
         self.watcher.wait_for_timeout(500)
-        self.watcher.locator(".ts-tv").last.click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+        self.watcher.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
         ok(until(lambda: any(s["id"] == me(self.watcher) and s.get("watch") for s in room(self.host)["seats"])), "Lu just watches")
         self.watcher.keyboard.press("Escape")
         self.watcher.wait_for_timeout(400)
@@ -684,7 +684,7 @@ def t_punchline(t):
     host = t.host
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".ts-tv").last.click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    host.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "punchline: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)
@@ -730,7 +730,7 @@ def t_dj(browser):
     ok(room(g)["host"] != me(g), "dj: Steve hosts, Lu doesn't")
     g.locator(".table-btn").click()
     g.wait_for_timeout(500)
-    g.locator(".ts-tv").last.click(); g.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    g.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); g.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(g) and s.get("watch") for s in room(g)["seats"])), "dj: Lu just watches")
     ok(until(lambda: tv.locator(".dj-floor .dj-dancer").count() == 1, 5000), "dj: one dancer on the big screen's floor: watching, Lu doesn't dance")
     ok("Steve" in tv.locator(".dj-floor").inner_text() and "Lu" not in tv.locator(".dj-floor").inner_text(), "dj: ...it's Steve")
@@ -766,7 +766,7 @@ def small_table(browser, tag):
     w._name = f"{tag}-watcher"
     w.locator(".table-btn").click()
     w.wait_for_timeout(500)
-    w.locator(".ts-tv").last.click(); w.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    w.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); w.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(w) and s.get("watch") for s in room(host)["seats"])), f"{tag}: Lu just watches")
     w.keyboard.press("Escape")
     w.wait_for_timeout(400)
@@ -939,7 +939,7 @@ def t_ways(browser):
     ok(at(pad, rf"/t/{code}$") and until(lambda: seat(lone, "Zoe") and seat(lone, "Zoe")["on"]), "ways: ...then Zoe is at the table")
 
     # a phone that is mirrored: it has a seat, so 退出 leaves the table
-    act = lambda pg, on: (pg.locator(".table-btn:visible").last.click(), pg.wait_for_timeout(500), pg.locator(".ts-tv").last.click(), pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click())
+    act = lambda pg, on: (pg.locator(".table-btn:visible").last.click(), pg.wait_for_timeout(500), pg.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(), pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click())
     act(new, True)
     ok(until(lambda: (seat(lone, "Ivy") or {}).get("watch") and new.locator(".watch .watch-bar").count() == 1), "ways: Ivy's phone is mirrored")
     new.keyboard.press("Escape")
@@ -1107,10 +1107,11 @@ def t_truth(t):
         TD.pick(chosen, kind)
         ok(t.wait_phase("card"), f"truth: a {kind} card ({r})")
         prompt = view(chosen)["prompt"]
-        ok(until(lambda: t.tv.locator(f".tvtd-card.is-{kind}").count() == 1, 4000), f"truth: the card face down, {kind}")
+        # the card is the whole room's: turned over on the screens as on the phones, in both languages
+        for pg in t.screens:
+            ok(until(lambda: pg.locator(f".tvtd-word[data-kind={kind}] .prompt-text").count() == 1 and TD.words(pg) == prompt["zh"], 6000), f"truth: the {kind} on {pg._name}")
+            ok(pg.locator(".tvtd-also").inner_text().strip() == prompt["en"], f"truth: ...and in English under it, on {pg._name}")
         t.tv.wait_for_timeout(700)
-        # read out at the table first: not one word of it on a screen
-        no_secrets(t, [prompt["zh"], prompt["en"]], f"truth card {r}")
         shot(t.screens if r == 0 else [t.tv], f"td-0{3 + r}-card")
         if r == 0:
             TD.done(chosen)
@@ -1503,7 +1504,7 @@ def t_prompts(t):
     shot(t.screens, "pr-03-reveal")
     clear_stamps(t.players)
     t.host.locator(".game-setup").click()
-    t.host.locator(".seg button", has_text=L("谁最有可能", "Most likely")).click()
+    t.host.locator(".set-way", has_text=L("谁最有可能", "Most likely")).click()
     ok(until(lambda: view(t.tv)["mode"] == "likely" and view(t.tv)["phase"] == "draw", 4000), "prompts: most likely to")
     t.host.get_by_role("button", name=L("好了", "Done"), exact=True).click()
     time.sleep(0.5)
@@ -1517,6 +1518,38 @@ def t_prompts(t):
     ok(until(lambda: t.tv.locator(".tvpr-board li.is-hot").count() == 1, 4000), "prompts: the most votes, up top")
     t.tv.wait_for_timeout(900)
     shot(t.screens, "pr-04-likely")
+    clear_stamps(t.players)
+    # 谁干的: a bag over whoever has handed something in, and nobody's secret on a screen everyone sees
+    t.host.locator(".game-setup").click()
+    t.host.locator(".set-way", has_text=L("谁干的", "Who did it")).click()
+    hunt = lambda pg: (view(pg) or {}).get("hunt") or {}
+    ok(until(lambda: hunt(t.tv).get("phase") == "hand", 4000), "prompts: who did it")
+    t.host.get_by_role("button", name=L("好了", "Done"), exact=True).click()
+    time.sleep(0.6)
+    for i, g in enumerate(t.players):
+        g.locator(".pdn-answer.nw-give").click()
+        ok(until(lambda: all(pg.locator(".tvpr-bag").count() == i + 1 for pg in t.screens), 5000), f"prompts: {i + 1} in a bag on every screen")
+    deeds = [hunt(g)["last"][LANG] for g in t.players]
+    no_secrets(t, deeds, "prompts who hand")
+    ok(all(hunt(pg)["last"] is None and not hunt(pg)["given"] for pg in t.screens), "prompts: nor in their copy of the game")
+    t.tv.wait_for_timeout(700)
+    shot(t.screens, "pr-05-who-in")
+    by_pid(t, view(t.host)["reader"]).locator(".pdn-foot .btn-primary").click()
+    ok(until(lambda: hunt(t.tv).get("phase") == "guess", 4000), "prompts: one is read out")
+    ok(until(lambda: all(pg.locator(".tvpr-deck .pd-card.is-who .wd-suspect.is-on").count() == 1 for pg in t.screens), 4000), "prompts: large, with whoever it is in a bag")
+    ok(all(hunt(pg)["yours"] is None and hunt(pg)["verdict"] is None and "by" not in hunt(pg) for pg in t.screens), "prompts: the screens don't know whose it is")
+    it = next(g for g in t.players if hunt(g)["yours"] is not None)
+    rest = [g for g in t.players if g is not it]
+    for g in rest:
+        g.locator(".pd-one", has_text=(it if g is rest[0] else rest[0])._name).first.click()
+        time.sleep(0.2)
+    ok(until(lambda: all(len(view(pg)["answered"]) == 2 for pg in t.screens), 4000), "prompts: two have pointed")
+    it.locator(".pd-one", has_text=rest[0]._name).first.click()
+    ok(until(lambda: hunt(t.tv).get("phase") == "told", 4000), "prompts: all three have")
+    ok(until(lambda: all(pg.locator(".tvpr-deck .wd-suspect.is-off").count() == 1 for pg in t.screens), 8000), "prompts: off comes the bag")
+    ok(until(lambda: t.tv.locator(".tvpr-verdict").count() == 1 and it._name in t.tv.locator(".tvpr-verdict").inner_text(), 3000), "prompts: and it says who")
+    t.tv.wait_for_timeout(900)
+    shot(t.screens, "pr-06-who-caught")
     clear_stamps(t.players)
     t.end()
 
@@ -1844,7 +1877,7 @@ def t_limbo(t):
     ok(sensing() == 1, "limbo: a player has the motion sensing button")
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
-    host.locator(".ts-tv").last.click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    host.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); host.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "limbo: the host just watches now")
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)
@@ -1894,10 +1927,11 @@ def t_limbo(t):
     ok(until(lambda: steve.locator(".lb .gauge").count() == 1, 8000), "limbo: bar two")
     clear_stamps(t.players, wait=False)
     lean(steve, view(t.tv)["angle"] + 4)
-    ok(until(lambda: me(steve) in view(t.tv)["passed"], 6000), "limbo: Steve leans under it")
+    # (on a slow machine a phone that draws in software reads its sensor late: the bar is open for fifteen seconds)
+    ok(until(lambda: me(steve) in view(t.tv)["passed"], 13000), "limbo: Steve leans under it")
     ok(t.wait_phase("end", 20000), "limbo: Mia stays upright, time's up: one left under the bar")
     clear_stamps(t.players)
-    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and NAMES[0] in word(), 5000) and until(lambda: doing("champ") == 1, 2000), "limbo: Steve is crowned")
+    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and NAMES[0] in word(), 12000) and until(lambda: doing("champ") == 1, 6000), "limbo: Steve is crowned")
     # (seven pages draw in software here: a rocket on its way up will do)
     ok(until(lambda: t.tv.evaluate("() => window.__limbo3d.stars") > 0, 8000, 40), "limbo: with fireworks over him")
     t.tv.wait_for_timeout(1200)

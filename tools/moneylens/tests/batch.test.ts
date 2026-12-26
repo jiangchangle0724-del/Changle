@@ -10,6 +10,7 @@ import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
 import { bankV1, bytesOf, cardV2 } from "./samples";
 import { testVault } from "./vaulthelp";
+import { alipayText, wechatText, type Row } from "./walletsamples";
 
 const today = "2026-12-21";
 const empty = async (): Promise<Store> => Store.open(await testVault(), new MemoryCache());
@@ -129,6 +130,10 @@ test("a question the file leaves open, a guess at the kind of account, lines tha
   assert.equal(lookOf(found(plain)), null);
   const [guess] = await listOf(store, [month("10")]);
   assert.equal(lookOf(found(guess)), "guessed");
+  // (a payment app's bill read off pictures with doubt: its lines are looked at beside them)
+  const bill: ParsedStatement = { parser: "wechat-shot", account: { kind: "chequing", currency: "CNY", wallet: "wechat" }, lines: [{ posted: "2026-12-20", amount: -800, description: "INVENTED", ref: "@2026-12-20 10:00 800" }], unread: 0, warnings: ["read-with-doubt"] };
+  assert.equal(lookOf(await ready(store, { from: "shots", statement: bill }, suggest(store), again)), "doubt");
+  assert.equal(lookOf(await ready(store, { from: "shots", statement: { ...bill, warnings: [] } }, suggest(store), again)), null);
   // not one of them is saved with the others
   const now = await saveTogether(store, [asks!, plain!, guess!].map((item, key) => ({ ...item, key })), suggest(store), again, here);
   assert.deepEqual(now.items.map((item) => item.at), ["found", "saved", "found"]);
@@ -137,6 +142,21 @@ test("a question the file leaves open, a guess at the kind of account, lines tha
   const [likely] = await listOf(store, [twin]);
   assert.equal(found(likely).shown.counts.likely, 1);
   assert.ok(isOpen(likely!));
+});
+
+test("two payment apps' own files, and two months of one, go in together with nothing to ask; one that is off its own totals waits", async () => {
+  const store = await empty();
+  const paid = (at: string, yuan: number, kind = "餐饮美食"): Row => ({ at: `${at} 12:05:00`, kind, who: "一碗半米粉", what: "午饭", way: "支出", yuan });
+  const months = [[paid("2026-12-03", 18), paid("2026-12-14", 21)], [paid("2026-11-05", 19), paid("2026-11-20", 23)]].map((rows, i) => alipayText(rows, { from: `2026-${12 - i}-01`, to: `2026-${12 - i}-20` }));
+  const items = await listOf(store, [...months, wechatText([paid("2026-12-09", 30, "商户消费")], { to: "2026-12-20" })]);
+  assert.ok(items.every(isPlain), JSON.stringify(items.map((item) => lookOf(found(item)))));
+  const now = await saveTogether(store, items, suggest(store), again, here);
+  assert.deepEqual(accounts(store).map((a) => [a.wallet, a.currency]).sort(), [["alipay", "CNY"], ["wechat", "CNY"]]);
+  assert.deepEqual([now.saved.length, txns(store).length], [3, 5]);
+  // (other lines on days the account has lines for are still its: the app keeps one account)
+  const [more, off] = await listOf(store, [alipayText([paid("2026-12-10", 44)]), alipayText([paid("2026-12-11", 45)], { top: [paid("2026-12-11", 45), paid("2026-12-12", 46)] })]);
+  assert.equal(lookOf(found(more)), null);
+  assert.equal(lookOf(found(off)), "mismatch");
 });
 
 test("a known account's file is read as that account's: its kind and the layout kept with it", async () => {
@@ -187,4 +207,19 @@ test("the rest are made ready for the vault as it is after each save, and keep w
   assert.ok("held" in other.target && other.target.held.name === "Maple");
   assert.ok(nothingNew(other));
   assert.equal(other.read, found(items[1]).read);
+});
+
+test("a file with lines nobody could read is looked at before it goes in, unless its sums agree without them", async () => {
+  const store = await empty();
+  await looked(store, month("08"), "Maple");
+  // (a name with a comma in it, not in quotes: a cell too many)
+  const odd = month("09").replace("2026-09-14,MAPLE TRANSIT", "2026-09-10,MAPLE BOOKS, SOUTH GATE,8.40,\n2026-09-14,MAPLE TRANSIT");
+  const [item, plain] = await listOf(store, [odd, month("10")]);
+  assert.deepEqual([found(item).statement.unread, found(item).statement.unreadWords], [1, ["2026-09-10 MAPLE BOOKS SOUTH GATE 8.40"]]);
+  assert.deepEqual([lookOf(found(item)), isOpen(item!), isPlain(item!), isPlain(plain!)], ["unread", true, false, true]);
+  // with balances on its lines that follow one from another, the row left out was none of the account's
+  const summed = "Date,Description,Debit,Credit,Balance\n2026-11-03,BIRCH CAFE,12.50,,987.50\nPage 2\n2026-11-14,BIRCH TRANSIT,3.15,,984.35\n2026-11-29,BIRCH PAYROLL,,1200.00,2184.35\n";
+  await looked(store, summed.replaceAll("2026-11", "2026-10").replace("Page 2\n", ""), "Birch");
+  const [agrees] = await listOf(store, [summed]);
+  assert.deepEqual([found(agrees).statement.unread, found(agrees).shown.reconciliation.status, lookOf(found(agrees))], [1, "reconciled", null]);
 });

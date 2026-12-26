@@ -4,13 +4,14 @@
  * languages, are in words.ts (KIND_SAYS), with everything else written in Chinese.
  */
 import { CATEGORIES, type Category } from "./categories";
-import { expensesOf, type Expense, type Ledger } from "./core";
+import { boughtOf, type Expense, type Ledger } from "./core";
+import { WORD_STARTS, anywhere, lengthOf, pattern } from "./older";
 import { KIND_HINTS, KIND_SAYS, KIND_TURNS } from "./words";
 
 type Says = typeof KIND_SAYS;
 const patterns = (says: Says) =>
   (Object.entries(says) as [Exclude<Category, "other">, { latin: string; zh: string }][]).map(
-    ([kind, { latin, zh }]) => [kind, new RegExp(`(?<![a-z])(?:${latin})(?![a-z])|${zh}`, "gi")] as const,
+    ([kind, { latin, zh }]) => [kind, pattern(`${WORD_STARTS}(?:${latin})(?![a-z])|${anywhere(zh)}`, "gi")] as const,
   );
 const SAYS = patterns(KIND_SAYS);
 const HINTS = patterns(KIND_HINTS);
@@ -21,10 +22,11 @@ const HINTS = patterns(KIND_HINTS);
  */
 function lastOf(words: string, says: typeof SAYS): Category | null {
   let found: { kind: Category; end: number; long: number } | null = null;
-  for (const [kind, pattern] of says)
-    for (const m of words.matchAll(pattern)) {
+  for (const [kind, said] of says)
+    for (const m of words.matchAll(said)) {
       const end = m.index + m[0].length;
-      if (m[0] && (!found || end > found.end || (end === found.end && m[0].length > found.long))) found = { kind, end, long: m[0].length };
+      const long = lengthOf(m);
+      if (long && (!found || end > found.end || (end === found.end && long > found.long))) found = { kind, end, long };
     }
   return found?.kind ?? null;
 }
@@ -51,7 +53,7 @@ export type KindSpent = { kind: Category; amount: number; count: number };
  */
 export function byKind(l: Ledger): KindSpent[] {
   const sums = new Map<Category, KindSpent>();
-  for (const e of expensesOf(l)) {
+  for (const e of boughtOf(l)) {
     const kind = categoryOf(e);
     const was = sums.get(kind) ?? { kind, amount: 0, count: 0 };
     sums.set(kind, { kind, amount: was.amount + (e.refund ? -e.amount : e.amount), count: was.count + 1 });

@@ -8,12 +8,15 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { backMessage, giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, visitAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import { morningNow, quietDay } from "../engine/morning";
+import { backMessage, giftMessage, GOODS_PER_PHONE, keptMessage, morningMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, visitAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
 import { lineIn } from "../engine/words";
+import { missed } from "./faults";
 import { backTomorrow, loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, membersOf, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
-import { demoGoods } from "./demo";
+import { vancouverDay } from "../engine/time";
+import { markMornings, morningsDue, morningsOf } from "./morning";
 import { wordsOn } from "./words";
 
 /** The record size this sends with: every message here is one record, well under it. */
@@ -159,14 +162,15 @@ const sinkOf = (env: Env): Fetcher | undefined => (env as Env & { PUSH_SINK?: Fe
 /** The one more host a phone may give: the stand-in's, where there is one. */
 export const testHostOf = (env: Env): string | undefined => (sinkOf(env) ? TEST_PUSH_HOST : undefined);
 
-/** A phone asks to be told of an account's new orders, or of an order: kept (again, with its keys and language as now), the oldest beyond the limits let go. */
-export async function keepSub(db: D1Database, kind: PushKind, ref: string, sub: PushSub, lang: PushLang, now: number): Promise<void> {
+/** A phone asks to be told of an account's new orders, or of an order: kept (again, with its keys and language as now), the oldest beyond the limits let go. `morning`: whether an account's hears each morning too (T119; not said: as it was, and yes to begin with). */
+export async function keepSub(db: D1Database, kind: PushKind, ref: string, sub: PushSub, lang: PushLang, now: number, morning?: boolean): Promise<void> {
   await db.batch([
     db
       .prepare("INSERT INTO push_subs (kind, ref, endpoint, p256dh, auth, lang, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (kind, ref, endpoint) DO UPDATE SET p256dh = ?4, auth = ?5, lang = ?6, created_at = ?7")
       .bind(kind, ref, sub.endpoint, sub.p256dh, sub.auth, lang, now),
     // (a browser that subscribed anew gave new keys: wherever else this phone is kept too)
     db.prepare("UPDATE push_subs SET p256dh = ?2, auth = ?3 WHERE endpoint = ?1").bind(sub.endpoint, sub.p256dh, sub.auth),
+    ...(morning === undefined ? [] : [db.prepare("UPDATE push_subs SET morning = ?4 WHERE kind = ?1 AND ref = ?2 AND endpoint = ?3").bind(kind, ref, sub.endpoint, morning ? 1 : 0)]),
     db
       .prepare("DELETE FROM push_subs WHERE kind = ?1 AND ref = ?2 AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE kind = ?1 AND ref = ?2 ORDER BY created_at DESC LIMIT ?3)")
       .bind(kind, ref, kind === "order" ? SUBS_PER_ORDER : SUBS_PER_ACCOUNT),
@@ -219,12 +223,12 @@ export async function dropSub(db: D1Database, kind: PushKind, ref: string, endpo
   await db.prepare("DELETE FROM push_subs WHERE kind = ? AND ref = ? AND endpoint = ?").bind(kind, ref, endpoint).run();
 }
 
-/** The phones kept for these accounts or orders. */
-export async function subsOf(db: D1Database, kind: PushKind, refs: readonly string[]): Promise<KeptSub[]> {
+/** The phones kept for these accounts or orders; `mornings`: only those that hear in the morning too (T119). */
+export async function subsOf(db: D1Database, kind: PushKind, refs: readonly string[], mornings = false): Promise<KeptSub[]> {
   if (!refs.length) return [];
   const marks = refs.map((_, at) => `?${at + 2}`).join(", ");
   const { results } = await db
-    .prepare(`SELECT ref, endpoint, p256dh, auth, lang FROM push_subs WHERE kind = ?1 AND ref IN (${marks}) ORDER BY created_at DESC`)
+    .prepare(`SELECT ref, endpoint, p256dh, auth, lang FROM push_subs WHERE kind = ?1 AND ref IN (${marks})${mornings ? " AND morning = 1" : ""} ORDER BY created_at DESC`)
     .bind(kind, ...refs)
     .all<{ ref: string; endpoint: string; p256dh: string; auth: string; lang: string }>();
   return results.map((row) => ({ ...row, lang: row.lang === "en" ? "en" : "zh" }));
@@ -286,7 +290,7 @@ export async function tellArrived(env: Env, now: number, offerId?: string, limit
  */
 export async function sendPushes(env: Env, sends: readonly Send[], now: number, urgent = false): Promise<void> {
   const once = [...new Map(sends.map((send) => [send.sub.endpoint, send])).values()].slice(0, PUSH_SENDS_MAX);
-  if (sends.length > PUSH_SENDS_MAX) console.error("tuan push: more phones than one go takes", sends.length);
+  if (sends.length > PUSH_SENDS_MAX) missed("push: more phones than one go takes", "", sends.length);
   await deliver(env, once, now, urgent);
 }
 
@@ -325,15 +329,16 @@ async function deliver(env: Env, made: readonly (Send & { id?: number })[], now:
         if (res.status === 404 || res.status === 410) gone.push(sub.endpoint);
         else if (!res.ok) {
           if (id !== undefined) retry.add(id);
-          console.error("tuan push", res.status, new URL(sub.endpoint).host);
+          missed(`push ${res.status} ${new URL(sub.endpoint).host}`);
         }
       } catch (e) {
         if (id !== undefined) retry.add(id);
-        console.error("tuan push", e);
+        missed("push", e);
       }
     }),
   );
-  if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+  // (a phone that's gone hears nothing any more, and stands in nobody's way: 到货告诉我, 有位告诉我)
+  if (gone.length) await env.DB.batch(["push_subs", "waits", "seat_waits"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone)));
   return retry;
 }
 
@@ -432,6 +437,37 @@ export async function remindBack(env: Env, now: number): Promise<number> {
   return sends.length;
 }
 
+// ---------- 早上一条 (T119): what's due today ----------
+
+/** Accounts looked at in one run of the timer, and the phones told in it. */
+const MORNING_ACCOUNTS = 6;
+const MORNING_PHONES = 20;
+
+/**
+ * Each run between eight and ten in the morning: a few accounts whose phones hear of new orders, each told once a day what's
+ * due at its shops, or nothing on a day with nothing in it (src/engine/morning.ts). How many phones that was.
+ */
+export async function tellMornings(env: Env, now: number): Promise<number> {
+  if (!morningNow(now)) return 0;
+  const today = vancouverDay(now);
+  const emails = await morningsDue(env.DB, today, MORNING_ACCOUNTS);
+  if (!emails.length) return 0;
+  const [days, subs] = [await morningsOf(env.DB, emails, now), await subsOf(env.DB, "merchant", emails, true)];
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const told: string[] = [];
+  for (const email of emails) {
+    const day = days.get(email);
+    const phones = day && !quietDay(day) ? subs.filter((sub) => sub.ref === email) : [];
+    if (phones.length && sends.length + phones.length > MORNING_PHONES) continue;
+    for (const sub of phones) sends.push({ sub, message: morningMessage(sub.lang, day!) });
+    told.push(email);
+  }
+  // (marked first: a run cut short tells no one twice)
+  await markMornings(env.DB, told, today);
+  await sendPushes(env, sends, now);
+  return sends.length;
+}
+
 // ---------- 评价提醒: an order in its buyer's hands a few hours ----------
 
 /** Orders looked at in one run of the timer, and phones asked. */
@@ -515,7 +551,7 @@ export async function tellGifts(env: Env, now: number): Promise<void> {
 // ---------- 收藏提醒: the goods phones kept ----------
 
 /** Phones told of their kept goods in one run of the timer (the run shares its requests with the mail). */
-const KEEPERS_PER_RUN = 10;
+export const KEEPERS_PER_RUN = 10;
 /** Phones' kept goods looked at in one run, the longest unlooked first (so the timer goes round them all). */
 const KEPT_LOOKED_MAX = 80;
 
@@ -525,7 +561,8 @@ const KEPT_LOOKED_MAX = 80;
  * that can be had again after it couldn't; then that's what it was told. A good that can't be had
  * just now is noted, silently; one that's gone (not public any more) lets its phones go.
  */
-export async function tellKeepers(env: Env, now: number): Promise<void> {
+export async function tellKeepers(env: Env, now: number, most = KEEPERS_PER_RUN): Promise<void> {
+  if (most <= 0) return;
   const db = env.DB;
   const { results } = await db
     .prepare("SELECT rowid AS at, ref, endpoint, p256dh, auth, lang, price, had FROM push_subs WHERE kind = 'good' ORDER BY looked_at, created_at LIMIT ?")
@@ -534,13 +571,13 @@ export async function tellKeepers(env: Env, now: number): Promise<void> {
   if (!results.length) return;
   await db.prepare(`UPDATE push_subs SET looked_at = ? WHERE rowid IN (${results.map(() => "?").join(", ")})`).bind(now, ...results.map((row) => row.at)).run();
   const wanted = [...new Set(results.map((row) => row.ref))].map((ref) => ({ offerId: ref.split(":")[0], itemId: ref.split(":")[1] ?? "" }));
-  const [looked, demo] = await Promise.all([lookGoods(db, wanted, now), demoGoods(db, wanted.map((good) => good.itemId))]);
+  const looked = await lookGoods(db, wanted, now);
   const sends: { sub: KeptSub; message: PushMessage }[] = [];
   const marks: D1PreparedStatement[] = [];
   for (const row of results) {
     const good = looked.get(row.ref);
     // (a 示例店's goods have no news; the phone keeps them)
-    if (good && demo.has(good.itemId)) continue;
+    if (good?.shop.demo) continue;
     if (!good) {
       marks.push(db.prepare("DELETE FROM push_subs WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
       continue;
@@ -548,7 +585,7 @@ export async function tellKeepers(env: Env, now: number): Promise<void> {
     const was = row.price ?? good.price;
     const news = !good.left ? null : !row.had ? "back" : good.price < was ? "cheaper" : null;
     // (one word a phone a run: a second good's news for it waits for the next run)
-    if (news && sends.length < KEEPERS_PER_RUN && !sends.some((send) => send.sub.endpoint === row.endpoint)) {
+    if (news && sends.length < most && !sends.some((send) => send.sub.endpoint === row.endpoint)) {
       const lang: PushLang = row.lang === "en" ? "en" : "zh";
       sends.push({ sub: { ref: row.ref, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, lang }, message: keptMessage(news, lang, good, was, now) });
       marks.push(db.prepare("UPDATE push_subs SET price = ?, had = 1 WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(Math.min(was, good.price), row.ref, row.endpoint));

@@ -103,13 +103,16 @@ that a band at a pub and a tribute band are `concerts`, classical, choral and ch
 recital `shows`, a DJ's late night `nightlife`); what it chose as `shows` or `nightlife` before the
 split is asked again (migration 0014), and its `concerts` once more (0015). Whoever filed it, a
 `concerts` whose name is classical or choral (a choir, a symphony, the Messiah, "classical"…) is
-published as `shows`.
+published as `shows`, but a quartet at a jazz club isn't (24 December 2026).
+A night out that a seller's label puts under `food` or `outdoors` (Eventbrite's organizers choose it: a
+club's guest list, a drag brunch, a cruise party; 24 December 2026) is what its name says (`withName`).
 An event nobody gave a category (the source's labels said nothing, the AI answered none: 42 of 812
 on 10 December 2026) is published in the one its name says, if it says (`src/kind.ts`, the first of:
 for children `family`; comedy, stand-up, improv, a musical, a choir `shows`; "vs", hockey, a hike, a
 run club `outdoors`; a tribute, live music, jazz `concerts`; a DJ, a rave `nightlife`; a tasting,
 brunch, dim sum `food`; a festival, a market, a parade `festivals`; an exhibition, a film, knitting,
-a book club `arts`; a language exchange, trivia, board games `social`). A class, a clinic or tech
+a book club `arts`; a language exchange, trivia, board games `social`), else in the one the Chinese
+name the AI wrote says (`kindFromChinese`, 25 December 2026: 「SHIELD / BRYNA MAEVE 音乐演出」). A class, a clinic or tech
 help says none and stays without; "holiday" and "Christmas" say nothing. And a story time or baby
 time filed elsewhere, by its source's labels or by the AI, is `family` (Steve's own choice stays). Nothing is written back: the stored category stays.
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
@@ -164,8 +167,8 @@ D1 (`migrations/`; the Worker applies new migration files itself, `src/schema.ts
 Where a venue is (0013, 3 December, `src/geo.ts`), for the map: a source's own coordinates stay
 (`geo_by` NULL); every other place the published list uses is asked once by the :05 cron, the most
 used first: a street address of the BC Address Geocoder (the province's, open data under the Open
-Government Licence - British Columbia; the street with its town, then alone; only a building or
-block, score 80 or more), otherwise its name, then the name alone, then an address that names a
+Government Licence - British Columbia; the street with its town, then alone; only a unit, a building
+or a block, score 80 or more), otherwise its name, then the name alone, then an address that names a
 building of OpenStreetMap's Nominatim (ODbL; one request a second, our user agent, bounded to the
 region; not a town, a road or a room). An answer counts only inside the region and in the venue's
 own area when that's known (a point in no area only for the Langley area, which reaches into the
@@ -174,7 +177,7 @@ written down (`KNOWN_PLACES` in `src/geo.ts`, 12 December 2026: Library Square P
 the Shipyards and its Pipe Shop, the Ferry Building Gallery, New Westminster's city hall,
 Metrotown, the Greater Vancouver Zoo, SFU's West Gym), each from the two geocoders' answers for its
 own name or street, and taken only where it fits as an answer would. `geo_by` 'bc', 'osm', 'known'
-or 'none' (asked again after 30 days; migration 0016 asked them all again once), `geo_at`. A published
+or 'none' (asked again after 30 days; migrations 0016 and 0019 asked them all again once), `geo_at`. A published
 event carries `lat`/`lon` when its place has them and they're inside the region (a merged event
 takes another listing's when it has none); `/go/api/status` counts `places` (used, located,
 notFound). On 3 December's list: 160 of 174 places found (131 by street, 29 by name).
@@ -285,6 +288,16 @@ VCC's (`vccPages`): part 0 reads its list of community events and keeps
 the pages of those coming up in KV (`vcc:pages:<date>`, 2 days) for the day's other parts, one page
 a part.
 
+A home game of a team here is called by its sport and both teams (`src/games.ts`, 25 December 2026):
+冰球赛：温哥华加人队对阵洛杉矶国王队. The home sides and the NHL's 32 are written down; a visitor that isn't keeps its
+own name. It's there from the morning's publish, before the AI has written anything.
+A film has the Chinese name it's known by, or its own (`src/films.ts`, 24 December 2026): what the cinemas (Rio,
+Cinematheque, Park, VIFF) file under `arts`, and another's "Film Screening: …". The AI made up names for those it didn't
+know. Applied when publishing, with three words of the stage it takes for others (哑剧, 素描喜剧, 脱衣舞).
+
+A place that's only a town or a part of one ("Burnaby", "West End"; `src/towns.ts`) gives the event its area and no place
+to go to: its page says the exact place is on the organiser's. A city's calendar that names no place gets its city so.
+
 One event listed by several sources (A4's first step, `src/merge.ts`) is published once: listings
 from different sources on the same day, starting within 90 minutes, in the same area, at places
 that share a word few places have (or, with none, most of the shorter name: "LEC" is the Langley
@@ -306,6 +319,9 @@ and another by a ticket seller (Fortune Sound Club's "PROPAGATE PRES. CRUSH3d" a
 Ticketmaster's "Crush3d (Free RSVP)" at 9): two sources, both `concerts` or `nightlife`, the same
 place, within 90 minutes, sharing a word of the name that isn't only the kind of night ("party",
 "christmas", "fridays", "free"…) or a number; only between listings nothing else was joined to.
+And since 24 December a tourism board's run of days (`TOURISM_BOARDS`) that the show's own people list, over
+other days or night by night ("Jack and the Beanstalk", five listings), is left out, its link under theirs; and a
+town for a place is no place to compare (the West End's Polar Bear Swim is English Bay's, and says so).
 A group with two listings from one source that aren't each other's twins (a doubleheader joined
 through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
 note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
@@ -320,6 +336,7 @@ rerun a parser without fetching again; a month of them would fill the free plan'
 
 ## The libraries' hand-over
 
+(Aberdeen Centre's page comes the same way since 24 December 2026: Cloudflare gets HTTP 525 from its server.)
 Vancouver's and Richmond's libraries (BiblioCommons) answer the Worker 403 since 2 November, and
 200 to the same request from anywhere else; such a source has a `handoff` (`src/sources.ts`). Since
 23 December 2026 what's read is each library's own events feed (`/events/rss/all`, RSS with
@@ -381,7 +398,12 @@ anything running more than 366 days (Showpass's "Candlelight" listings from 2025
 company's own party (a name ending "(TEAM)", "(STAFF)", "(GUESTS)", "(PRIVATE)"…, or a staff party:
 TicketWeb's "BP Holiday Mixer 2026 (TEAM)", 4 December), and a name with no letter or digit; an end
 before its start is dropped and the event kept. The publish
-row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). A venue or an
+row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). Since 24 December also: a sex, fetish
+or strip night whoever lists it, what's only online, a ticket seller's own test, and what's
+at a public library on a day they're all shut (a circle that meets "every Friday", on Christmas Day). An end that can't
+be the night's is put right when it's stored (`nightsEnd`, `src/time.ts`): a party "till 31 January 00:30" is over the
+morning after, a club night a day long has no end said, a show or a concert "19:30 to 20:45" tomorrow ends
+tonight. A venue or an
 address that names no place ("-", "???", "TBA", "N/A") is published as none (`placeText`).
 
 ## The API
@@ -505,8 +527,10 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   read to the end, and `lastError`) and `history` (the last 8 runs, newest first: `run`, `count`
   published) for the daily health check (`src/health.ts`), which reads it on the Worker's own address;
   `counts` (for those runs, each source's events found, its parts added up: `run`, `source`, `found`;
-  a run in which its page said "not changed" (304) or a step of it failed has no row: it wasn't
-  counted, and "0" there opened issue #1343 for Fortune and Harbour on 7 and 8 December),
+  a run in which a step of it failed has no row: it wasn't counted. Up to 25 December 2026 nor has
+  one in which its page said "not changed" (304), "0" there having opened issue #1343 for Fortune and
+  Harbour on 7 and 8 December; since then every page is asked for whole, so an unchanged one gives
+  the list the day that comes into the two weeks),
   which the check sets against the source's own usual: one read to the end that usually finds 8 or
   more and found under a quarter of its median of the 7 runs before is named ("few:<id>"; at least 3
   runs before it are needed); and `merged` (the last publish's merges, below, each with why).
@@ -521,7 +545,8 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   401 without a token that passes every check above, or the key, saying which check failed
   (`GitHub token: wrong ref`, `wrong key`, ...; never anything of the credential); 503 while GitHub's
   keys can't be fetched; 400 for another source, a date that isn't today in Vancouver, a part out of
-  range or a body that isn't an events page; 413 over 2 MB; otherwise kept (200), replacing that
+  range or a body that isn't the source's events page (a library's feed; Aberdeen Centre's page, `isPage`
+  in `src/sources.ts`); 413 over 2 MB; otherwise kept (200), replacing that
   day's page.
 
 ## The page

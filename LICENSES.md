@@ -8,8 +8,9 @@ from and on what terms. Update it with every new source. Last checked: 2026-11-0
 | The stand-in DJ (试音版 DJ): 12 styles, its songs and remixes | Written as code (`site/src/party/dj/fake/`) and recorded in the listener's browser by the site's own instruments (`site/src/lib/music.ts`). No samples, no recordings. | The site's own work. | Live |
 | The DJ's effects: the pads (the air horn, the record's crackle, the bass drop, the reverse cymbal, the whistle and the rest), the mixer, the build-up, the drop | Made in the browser (`speaker/fx.ts`, `speaker/club.ts`, `speaker/player.worklet.js`, `speaker/mixer.ts`). No samples. | The site's own work. | Live |
 | Lyria RealTime (A2) | Google's generated music, through the Gemini API and the rooms server's relay (the key stays in Cloudflare). Every stream carries Google's SynthID watermark. | Gemini API Terms of Service and its Additional Terms, and Google's Generative AI Prohibited Use Policy. The plan's day-one check (commercial use, price) is still open: read them before Lyria plays for anyone but the owner. | The owner's own tables only (a private test) |
-| A song asked for, the whole song | YouTube's own embedded player on the big screen (youtube-nocookie.com), playing the video a phone found: a pasted link (its title from YouTube's oEmbed) or a search (the YouTube Data API, with the owner's `YOUTUBE_API_KEY` in Cloudflare). Never downloaded, cached or mixed: the DJ gives way while it plays. One player all night (`party/dj/tube.ts`): while a song is up next it waits in sight in a corner of the TV, played muted for a moment to load its start and held at 0:00 (an ad YouTube shows first plays out there, muted, in sight); from its drop's bar it plays big in the middle. Between songs it's out of sight, paused, never playing. | YouTube's Terms of Service, its API Services Terms and Developer Policies: embedding through the IFrame player is allowed; the player is in sight whenever it plays (no player out of sight, III.I.09), plays only, its ads, links and branding untouched, and the search shows only videos that allow embedding. The corner it waits in is 440 px wide on the 1600 by 900 stage (its video about 410 by 230); a phone playing the speaker shrinks the whole stage, the player with it. | Live (since Nov 2; ready in a corner and on the drop's bar since Nov 5) |
+| A song asked for, the whole song | (A video YouTube keeps to its own site, for signed-in adults or by its owner's wish, isn't played here: since Dec 25 the big screen has a plain link that opens it there.) YouTube's own embedded player on the big screen (youtube-nocookie.com), playing the video a phone found: a pasted link (its title from YouTube's oEmbed) or a search (the YouTube Data API, with the owner's `YOUTUBE_API_KEY` in Cloudflare). Never downloaded, cached or mixed: the DJ gives way while it plays. One player all night (`party/dj/tube.ts`): while a song is up next it waits in sight in a corner of the TV, played muted for a moment to load its start and held at 0:00 (an ad YouTube shows first plays out there, muted, in sight); from its drop's bar it plays big in the middle. Between songs it's out of sight, paused, never playing. | YouTube's Terms of Service, its API Services Terms and Developer Policies: embedding through the IFrame player is allowed; the player is in sight whenever it plays (no player out of sight, III.I.09), plays only, its ads, links and branding untouched, and the search shows only videos that allow embedding. The corner it waits in is 440 px wide on the 1600 by 900 stage (its video about 410 by 230); a phone playing the speaker shrinks the whole stage, the player with it. | Live (since Nov 2; ready in a corner and on the drop's bar since Nov 5) |
 | (before: Apple's 30-second previews) | Removed on Nov 2. Apple's Promo Content terms for the Search API ([performance-partners.apple.com/search-api](https://performance-partners.apple.com/search-api)) keep previews to promoting the song ("not for entertainment purposes", streamed only, with a store badge and "provided courtesy of iTunes"); mixing them into the set went past that. | | Never went live |
+| 禁词接歌's hints: a listen to a song's best part (since Dec 25) | 12 seconds of Apple's 30-second preview, on the phone that taps the song, streamed from Apple's own server (`party/dj/relay/clip.ts`): never kept, never mixed, never on the big screen. Beside it "试听由 iTunes 提供 / Preview courtesy of iTunes" and a link to the song on Apple Music. Which songs have the word in them was found from their lyrics, which aren't in the site or the repository (`scripts/dj_songs/relay_hints.py`). | The same Promo Content terms as 猜歌's previews (below), which Steve chose to go on using on Nov 5, with the links. | Live once its PR is merged (2026-12-25) |
 | The host's own songs (我的歌) | Files on the host's own computer or phone. Played in the host's own browser; sent from the host's phone to the big screen in pieces through the rooms server, which passes them on and keeps nothing (`shared/dj/songwire.ts`, `worker/index.ts`). | The host's: like playing music from their own phone at their own party. The site never stores, lists or shares them. | Live (from the phone: PR #113) |
 | The song list | Titles, artists and Apple's ids and preview addresses (`site/src/data/songs.ts`). Names and links, no audio. | Facts and links. | Live |
 | The dancers on the floor (and 跟着跳's coach until Nov 14: then a robot made in code, `site/src/party/dj/coach/`, now only where the TV's dancer below can't be shown) | "Robot Expressive" by Tomás Laulhé (Quaternius), modified by Don McCurdy, as in the three.js examples (`site/public/models/robot.glb`, its own dance, wave, punch, jump and other animations; on the floor each player's copy is in their own colour). Not a sound, listed with the booth's other outside pieces. | CC0 1.0 (public domain). | Coach live (PR #129, Nov 5); the floor in its own PR (Nov 11) |
@@ -87,22 +88,42 @@ with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent a
 the wood drawn over it are the site's own code. The people in the tests' pictures
 (`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
 
+## The face model (憋住别笑)
+
+`site/public/models/crack/face_landmarker.task` is Google's
+[MediaPipe face landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (float 16, 3.6 MB,
+from Google's own `mediapipe-models` store), Apache License 2.0, run on the phone itself with the same
+`@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent anywhere. The dumplings, the tune and the
+words are ours.
+
+# 一起跳 · Dance Along: the teachers' voices
+
+What the two teachers say (`games/party-server/assets/voice/`, since 2026-12-24: the counts, the words called on
+them, how each move goes) was made by `games/party-server/scripts/voice.py` on our own computer the same way
+as 木头人蹦迪's above: the same two Kokoro models (Apache License 2.0), their own stock voices, no real
+person's voice cloned, the site's own words. To check them, each line was read back by
+[SenseVoice](https://github.com/FunAudioLLM/SenseVoice) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+(Apache License 2.0) on that computer; neither is on the site.
+
 # 流氓十三张 · Rogue Thirteen: the host's voice and the pictures
 
 The host's lines (`site/public/sounds/rogue/host-*.mp3`, since 2026-12-22) were made by
 `site/scripts/rogue_voice.py` the same way as 木头人蹦迪's above: the same two Kokoro models (Apache
-License 2.0), their own stock voices, the site's own words. `hi.mp3` beside them is a CC0 recording (the
-README there). The game's pictures (`site/public/art/v1/rogue/`) are the site's own, modelled and
-rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing bought, nothing borrowed.
+License 2.0), their own stock voices, the site's own words. 小姐's lines beside them (`lady2-*.mp3`,
+since 2026-12-24) were recorded with MiniMax's speech model on Steve's own account, two voices from its library
+(`wumei_yujie`, `English_AttractiveGirl`): the words are the site's, `site/scripts/rogue_lady_voices.ts` asks for
+them and `rogue_lady.py` puts them together (`lady-*.mp3`, her first afternoon, are the models' above). `hi.mp3` is a CC0 recording (the
+README there). The game's pictures (`site/public/art/v1/rogue/`, and 小姐 in `site/public/art/v2/rogue/`) are the site's own, modelled and
+rendered in Blender by `site/scripts/art/rogue.py`, `rogue_table.py` and `rogue_lady.py`: nothing bought, nothing borrowed.
 
 # 戏精大赏 · Drama Queens: the narrator
 
 The narrator's lines, every scene's story and twist, a famous scene's steps and the newsboy's shout
 (`site/public/sounds/drama/`, since 2026-12-22) are **AI voices**: recorded with MiniMax's speech model on
 Steve's own account (voices from its library: `Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`, and
-`English_Comedian` for the newsboy), the site's own words. The Chinese newsboy and the English of 43 famous
-scenes (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`) are still the first set, made the same way as
-木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The theme and the curtain's,
+`English_Comedian` for the newsboy), the site's own words. Two things are made the same way as 木头人蹦迪's above,
+with Kokoro models (Apache License 2.0) and their own stock voices: the woman who calls out the paper in Chinese
+(`zf_042`), and the director of 不 NG 挑战 (`ng.mp3`: `zm_065`, and `am_eric` in English). The theme and the curtain's,
 the twist's and the awards' own sounds are the site's own code.
 
 # 戏精大赏 · Drama Queens: the stories' music and sounds
@@ -128,7 +149,7 @@ Spring, Shenyang, Simple Duet, Skye Cuillin, Sneaky Adventure, Sneaky Snitch, St
 Chance, The Builder, The Show Must Be Go, There is Romance, Thinking Music, Touching Moments Two - Higher,
 Umbrella Pants, Undaunted, Vadodora, Vivacity, We Wish you a Merry Christmas, Zanzibar, NewsSting.
 
-**The places and most of the effects** (`place/` and `fx/`) are cut from 250 recordings on Freesound that their makers
+**The places and most of the effects** (`place/` and `fx/`) are cut from 302 recordings on Freesound that their makers
 gave to the public domain (CC0 1.0), as collected in FSD50K; which clip is which sound, and who recorded it, is in
 [docs/drama-foley-sources.md](docs/drama-foley-sources.md). The rest (the telephone's ding, the heartbeat, the loon, the
 mahjong tiles…: `MADE` in the script) are the site's own, added up from waves.

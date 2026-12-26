@@ -1,6 +1,7 @@
-"""戏精大赏's stage, filmed with its own sound: the big screen (16:9) or the host's phone (9:16), the page's clock, its
-animations and its audio held and moved on one picture at a time (../tune_film/tape.py). The table is in the page itself
-(table.js), so no rooms server is asked and any story can be put on.
+"""戏精大赏's stage, filmed with its own sound: the big screen (16:9) or the host's phone (9:16; the host has the story's
+first part, so it's their line, big, lit as they go), the page's clock, its animations and its audio held and moved on one
+picture at a time (../tune_film/tape.py). The table is in the page itself (table.js), so no rooms server is asked and any
+story can be put on.
 
     python3 scripts/drama_film/takes.py [tv|phone] [story ...]      # FPS=6 for a rough one; what is on is in STORIES
 """
@@ -34,8 +35,9 @@ CSS = """
 class Act(Take):
     """One story, from the curtain (or from the step before `at`) on."""
     def __init__(self, browser, story, before=12.0):
-        self.story, self.do = story, STORIES[story]
-        self.name, self.before, self.seconds, self.after = f"{WHERE}-{story}", before, self.do["secs"], 0.0
+        # ("twist:the-story": another piece of the same one)
+        self.story, self.do = story.split(":")[-1], STORIES[story]
+        self.name, self.before, self.seconds, self.after = f"{WHERE}-{story.replace(':', '-')}", before, self.do["secs"], 0.0
         self.total = self.before + self.seconds + self.after
         tv = WHERE == "tv"
         c = self.c = browser.new_context(viewport={"width": tape.W, "height": tape.H}, device_scale_factor=tape.S, has_touch=not tv, is_mobile=not tv, locale="zh-CN", timezone_id="America/Vancouver", service_workers="block")
@@ -45,6 +47,8 @@ class Act(Take):
         g.clock.install(time=time.time())
         put = {"lazysusan.settings.v1": {"lang": "zh", "sound": True, "music": True, "customPenalty": "", "players": []}}
         g.add_init_script("".join(f"localStorage.setItem({json.dumps(k)}, {json.dumps(json.dumps(v, ensure_ascii=False))});" for k, v in put.items()) + "sessionStorage.setItem('lazysusan.entered','1');")
+        if not tv:
+            g.add_init_script(f"localStorage.setItem('lazysusan.pid', 'p0'); localStorage.setItem('lazysusan.name', {json.dumps(PEOPLE[0]['name'])});")
         g.add_init_script("(() => { let seed = 11; Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296); })();")
         g.add_init_script(TAPE % (RATE, self.total + 1.0))
         g.add_init_script(open(os.path.join(HERE, "table.js"), encoding="utf8").read())
@@ -55,7 +59,7 @@ class Act(Take):
         g.goto(tape.BASE + "/", wait_until="domcontentloaded")
         g.evaluate("async (people) => { await __table.ready; __table.sit(people); }", PEOPLE)
         # (the same page: the table lives in it)
-        g.evaluate("(to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }", "/tv/QWEN" if WHERE == "tv" else "/r/QWEN")
+        g.evaluate("(to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }", "/tv/QWEN" if WHERE == "tv" else "/t/QWEN")
         g.wait_for_timeout(1500)
         g.evaluate("document.fonts.ready.then(() => 1)")
         g.add_style_tag(content=self.css)
@@ -64,13 +68,18 @@ class Act(Take):
         self.start()
         # the story is dealt, its sounds and pictures come (in this computer's own time), and up goes the curtain
         self.to(-self.before + 0.6)
-        print("  ", g.evaluate("([s, on]) => __table.play(s, on)", [self.story, [q["id"] for q in PEOPLE[1 : 1 + do["on"]]]]), flush=True)
-        self.to(-self.before + 5)
+        on = PEOPLE[1 : 1 + do["on"]] if WHERE == "tv" else PEOPLE[: do["on"]]
+        # (a community's own story: its two letters, and their stories are in tonight)
+        own = {"groups": [self.story[:2]]} if self.story[2] == "-" else {}
+        print("  ", g.evaluate("([s, on, c]) => __table.play(s, on, c)", [self.story, [q["id"] for q in on], own]), flush=True)
+        if WHERE == "phone":
+            g.evaluate("() => { const s = __table.s; s.cast = ['p0', ...s.cast.filter((x) => x !== 'p0')]; s.roles = [...s.roles].sort((a, b) => a - b); }")
+        self.to(-self.before + min(5, self.before))
         g.wait_for_timeout(5000)
         print("  ", g.evaluate("__table.action()"), flush=True)
         if do.get("at"):
             # on to the line before the twist
-            self.to(-self.before + 7)
+            self.to(-self.before + 6.5)
             for _ in range(do["at"] * do["on"] - 1):
                 g.evaluate("__table.next()"); self.one(); self.one()
         for s in do["next"]:
@@ -89,6 +98,6 @@ if __name__ == "__main__":
         b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
         for story in [a for a in sys.argv[1:] if a in STORIES] or list(STORIES):
             t0 = time.time(); print(WHERE, story, flush=True)
-            Act(b, story, before=9.5 if STORIES[story].get("at") else 5.2).go()
+            Act(b, story, before=9.5 if STORIES[story].get("at") else 5.0).go()
             print("  ", round(time.time() - t0), "s to make", flush=True)
         b.close()

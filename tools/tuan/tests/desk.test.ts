@@ -101,10 +101,10 @@ describe("an order as the list has it", () => {
       code: "K7M2QX", offerId: book.offer.id, seq: 3, name: "王阿姨", phone: "6045550134", wechat: "aunt-wang", how: "pickup", pickupId: "p1", ruleId: null, address: "", note: "门铃坏了", status: "new", paidAt: null, pickedAt: null, track: "",
       goods: 5000, fee: 0, final: 5000, refunded: 0, off: 500, deals: [], dealCode: "", pieces: 2, rev: 4, createdAt: now, updatedAt: now, lines: [{ itemId: "i1", name: "土鸡蛋", unit: "box", price: 2500, qty: 2000, actual: null }], slotAt: now + HOUR, slotEnd: now + 2 * HOUR,
     };
-    const got = deskOrder(full, "王阿姨", true, { name: "西区", hours: "周六" });
-    expect(got).toEqual({ code: "K7M2QX", offerId: book.offer.id, seq: 3, rev: 4, name: "王阿姨", tail: "0134", how: "pickup", post: false, place: "西区", hours: "周六", slotAt: now + HOUR, slotEnd: now + 2 * HOUR, status: "new", createdAt: now, due: 4500, weigh: false, recheck: false, paidAt: null, pickedAt: null, hereAt: null, issue: true, lines: [{ name: "土鸡蛋", unit: "box", qty: 2000 }] });
-    expect(JSON.stringify(got)).not.toMatch(/6045550134|aunt-wang|门铃/);
+    const got = deskOrder(full, { name: "王阿姨", note: "门铃坏了" }, true, { name: "西区", hours: "周六" });
+    expect(got).toEqual({ code: "K7M2QX", offerId: book.offer.id, seq: 3, rev: 4, name: "王阿姨", tail: "0134", how: "pickup", post: false, place: "西区", hours: "周六", slotAt: now + HOUR, slotEnd: now + 2 * HOUR, status: "new", createdAt: now, due: 4500, weigh: false, recheck: false, paidAt: null, pickedAt: null, hereAt: null, issue: true, note: "门铃坏了", lines: [{ name: "土鸡蛋", unit: "box", qty: 2000 }] });
+    expect(JSON.stringify(got)).not.toMatch(/6045550134|aunt-wang/);
     // (the place kept with it wins over what its group buy says now)
-    expect(deskOrder({ ...full, point: { id: "p1", name: "老地方", address: "1 Main St", hours: "周日" } }, "", false, { name: "西区", hours: "周六" })).toMatchObject({ name: "", place: "老地方", hours: "周日" });
+    expect(deskOrder({ ...full, point: { id: "p1", name: "老地方", address: "1 Main St", hours: "周日" } }, { name: "", note: "" }, false, { name: "西区", hours: "周六" })).toMatchObject({ name: "", place: "老地方", hours: "周日" });
   });
 });

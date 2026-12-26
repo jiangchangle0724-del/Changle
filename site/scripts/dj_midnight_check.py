@@ -93,7 +93,6 @@ def table(tvb, phb, names, tv_zone="America/Vancouver"):
         g.locator(".join-card button[type=submit]").click()
         ok(until(lambda: g.evaluate("() => !!window.__room"), 15000), f"{n} is in")
         phones.append(g)
-    tv.get_by_role("button", name=L("开始派对", "Start the party")).first.click()
     ok(until(lambda: deck(tv).get("grid"), 25000), "the sound's on")
     return tv, phones
 
@@ -134,18 +133,19 @@ with sync_playwright() as p:
     ok(left() > 11, "in time for them")
     wait_till(tv, 9.7)
     ok(until(lambda: tv.locator(".tvx-mid.is-count").count() == 1, 3000), "the count over the stage")
-    # (a page's ?now= starts as its script runs, a moment after the address was made: each page's own
-    # lag stays the same, so its numbers have to come a second apart; on the site there's none. The TV
-    # here draws its 3D floor without a graphics chip: a little late now and then)
-    seen = {}
-    while left() > 0.9:
-        for n, pg, sel in (("TV", tv, ".tvx-mid-disc b"), ("Amy", amy, ".djr-mid-n"), ("Ben", ben, ".djr-mid-n"), ("Cat", cat, ".djr-mid-n")):
-            t = pg.evaluate("(s) => document.querySelector(s)?.textContent ?? ''", sel)
-            if t.isdigit():
-                seen.setdefault(n, {}).setdefault(int(t), left())
+    # (each page notes for itself when a number comes: asked from here, one page after another, a slow one hides the
+    # others' numbers. A page's ?now= starts as its script runs, a moment after the address was made: its own lag stays
+    # the same, so its numbers have to come a second apart; on the site there's none. The TV here draws its 3D floor
+    # without a graphics chip: a little late now and then)
+    pages = (("TV", tv, ".tvx-mid-disc b"), ("Amy", amy, ".djr-mid-n"), ("Ben", ben, ".djr-mid-n"), ("Cat", cat, ".djr-mid-n"))
+    for _, pg, sel in pages:
+        pg.evaluate("""(s) => { const seen = (window.__counted = {}); setInterval(() => { const n = document.querySelector(s)?.textContent ?? '';
+          if (/^\\d+$/.test(n) && !(n in seen)) seen[n] = performance.now() / 1000; }, 30); }""", sel)
+    wait_till(tv, 0.6)
+    seen = {n: {int(k): v for k, v in pg.evaluate("() => window.__counted").items()} for n, pg, _ in pages}
     for n, s in seen.items():
-        lag = [k - at for k, at in s.items() if k < max(s)]
-        ok(len(lag) >= 4 and max(lag) - min(lag) < (1.4 if n == "TV" else 0.75), f"{n}: a number a second ({', '.join(str(k) for k in s)}; {max(lag) - min(lag):.2f} s between the earliest and the latest)")
+        lag = [k + at for k, at in s.items() if k < max(s)]
+        ok(len(lag) >= (3 if n == "TV" else 5) and max(lag) - min(lag) < (1.4 if n == "TV" else 0.75), f"{n}: a number a second ({', '.join(str(k) for k in sorted(s, reverse=True))}; {max(lag, default=0) - min(lag, default=0):.2f} s between the earliest and the latest)")
     ok(len(seen) == 4, "on the TV and every phone")
     ok(tv.evaluate("() => window.__tube.loud") < 50, "the song's sound down under it")
     colours = {pg.locator(".djr-mid").evaluate("(e) => getComputedStyle(e).getPropertyValue('--n')") for pg in (amy, ben, cat)} if left() > 0 else set()

@@ -100,7 +100,7 @@ test("a day gone by is what the accounts had then, beside what they have now", a
   const store = await demo(), home = homeOf(store, today, 6);
   const end = told(store, "上个月底我有多少钱", "have");
   assert.deepEqual([end.on, end.all, end.totals[0]!.amount, end.totals[0]!.now], ["2026-11-30", true, netWorth(store, today).totals[0]!.months.at(-1)!.amount, home.worth[0]!.today]);
-  assert.deepEqual(new Map(end.accounts.map((a) => [a.id, a.balance])), balancesOn(store, "2026-11-30"));
+  assert.deepEqual(new Map(end.accounts.map((a) => [a.id, a.balance])), new Map([...balancesOn(store, "2026-11-30")].map(([id, had]) => [id, had?.amount ?? null])));
   for (const [q, on] of [["12月5号账户里有多少钱", "2026-12-05"], ["昨天我有多少钱", "2026-12-21"], ["15号我有多少钱", "2026-12-15"], ["what was my balance at the end of November", "2026-11-30"], ["how much did I have on December 5", "2026-12-05"]] as const) assert.equal(told(store, q, "have").on, on, q);
   const one = told(store, "支票账户上个月底有多少钱", "have");
   assert.equal(one.accounts.length, 1);

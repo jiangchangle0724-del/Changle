@@ -214,7 +214,7 @@ async function merchant(browser: Browser, request: APIRequestContext) {
     });
     await step("商品", "点开一个团", async () => {
       await shop.getByRole("link", { name: "周末卖一批" }).click();
-      await expect(page.getByText("还没有商品。")).toBeVisible();
+      await expect(page.locator(".btn-primary", { hasText: "加商品" })).toBeVisible();
     });
     await step("团名", "填写周末饺子团", async () => enter(page, "title", "周末饺子团"));
     for (const [good, price] of [["韭菜饺子", "8"], ["葱油饼", "4"]]) {

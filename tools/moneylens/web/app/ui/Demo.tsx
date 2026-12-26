@@ -15,7 +15,7 @@ import { Budgets, type BudgetPosition } from "./Budgets";
 import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
 import { Report, type ReportPosition } from "./Report";
-import { AskEntry, Dashboard } from "./Dashboard";
+import { Dashboard, HomeWays, Year } from "./Dashboard";
 import { Worth } from "./WorthDetails";
 import { Coming } from "./Coming";
 import { netWorth } from "../../../src/app/balances";
@@ -111,7 +111,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
             ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />
         </Shell>
         : laid === "rules" ? <RulesNames {...props} />
-        : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} review={(m) => (setMonth(m), lay("review"))} />
+        : laid === "report" ? <Report {...props} Year={Year} at={reportPosition} remember={setReportPosition} spent={spent} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "review" ? <Review {...props} month={month} picked={setMonth} spent={spent} />
         : laid === "overview" ? <Overview {...props} at={overviewMonth} chosen={setOverviewMonth} spent={spent} report={() => (setReportPosition(undefined), lay("report"))} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
@@ -120,7 +120,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
           <div class="home-head">
             <Title quiet home>{homeHeading()}</Title>
             <p class="hint">{homeDay()}</p>
-            <AskEntry store={store} vault={vault} spent={spent} small />
+            <HomeWays store={store} vault={vault} spent={spent} changed={() => { redraw((n) => n + 1); void store.flush(); }} />
           </div>
           <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={(m) => (setOverviewMonth(m), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} calendar={() => lay("coming")} />
         </section>}

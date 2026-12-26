@@ -13,8 +13,11 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodeGot, decodePiece, encodeGot, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { songRows } from "./songRows";
 import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
+import { ShutOut } from "./shut";
+import { filled, hitOf, trapAt, type Trap } from "./traps";
 
 export { Hub };
 // the door other changle.ca Workers send mail through (a named entrypoint: service bindings only)
@@ -23,6 +26,7 @@ export { Handoff } from "./handoff";
 export { Member } from "./member";
 export { SignIn } from "./signIn";
 export { Tool } from "./tool";
+export { Traps } from "./trapsDoor";
 
 export interface Env extends LyriaEnv, SceneEnv, TagEnv {
   ROOMS: DurableObjectNamespace<Room>;
@@ -56,8 +60,7 @@ export interface Env extends LyriaEnv, SceneEnv, TagEnv {
 /** `screen`: a TV or computer showing the table, with no seat at it; `late`: a phone let in to its seat by its name (Room.opens) */
 type Attachment = { pid: string; screen?: boolean; late?: boolean };
 
-const IDLE_FORGET = 8 * 60 * 60 * 1000; // a table nobody has touched for eight hours is cleared
-const IDLE_RECHECK = 30 * 60 * 1000; // past that, while someone is still connected, check every half hour
+const IDLE_RECHECK = 30 * 60 * 1000; // a table that is over (RoomEngine.over: five hours without playing) but for someone still connected: check every half hour
 const LIGHT_SAVE_MS = 10_000; // a light change (a 🔥) is stored with the next save, or after this long
 const ALARM_SLACK_MS = 60_000; // an alarm wanted this little later than the one set is left where it is
 // what one phone may send: a finger drawing or turning the table sends 10 to 25 messages a second
@@ -201,6 +204,36 @@ async function fx(req: Request, ctx: ExecutionContext) {
   }
 }
 
+/* ---------------- the traps (traps.ts) ---------------- */
+
+const shutOut = new ShutOut("https://rooms.changle.ca/__shut/v1");
+const hubOf = (env: Env) => env.HUB.get(env.HUB.idFromName("hub"));
+const isShut = (net: string, env: Env, ctx: ExecutionContext) => shutOut.has(net, () => hubOf(env).shutNets(), (p) => ctx.waitUntil(p));
+
+/** Somebody came to one: written down, once a network while it's shut out. */
+async function rung(req: Request, env: Env, ctx: ExecutionContext, trap: Trap): Promise<void> {
+  const net = networkOf(req.headers.get("CF-Connecting-IP"));
+  const hit = hitOf(req, net, trap);
+  if (!hit || !(await mayPass(env.ASKS, net)) || (await isShut(net, env, ctx))) return;
+  const nets = await hubOf(env).trap(hit);
+  if (nets) await shutOut.learn(nets);
+}
+
+/** An address of changle.ca that brings nobody anywhere (wrangler.jsonc sends only those here): they get what the site gives for any address it doesn't know. */
+async function trapped(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  const trap = trapAt(url.pathname);
+  if (trap) ctx.waitUntil(rung(req, env, ctx, trap).catch((e) => console.error("trap", e)));
+  const res = await fetch(req).catch(() => null);
+  return res && res.status < 500 ? res : new Response("not found", { status: 404, headers: { ...ANSWER_HEADERS, "Cache-Control": "no-store" } });
+}
+
+/**
+ * What a network that's shut out still gets without a sign-in: what's the same for everyone (a page or a game opens as
+ * ever); people's pictures, which a browser asks for by themselves; the ways a sign-in comes back or ends; the links
+ * in our letters that undo what somebody else did; and Stripe, on nobody's network.
+ */
+const STILL = /^\/(status|copy|doors|time|live|fx|sky|songs|yt\/.*|(avatar|figure)\/u.*|auth\/(restore|keep|logout)|(delete|email)\/cancel|stripe\/webhook)$/;
+
 /* ---------------- the API ---------------- */
 
 async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
@@ -211,6 +244,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     if (!(await mayPass(env.ASKS, net))) return slowDown(req);
     if (/^\/auth\/(code|verify|signup|google)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
   }
+  const auth = req.headers.get("Authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!STILL.test(path) && (await isShut(net, env, ctx)) && !(token && (await hubOf(env).knows(token)))) return cors(json({ error: "shut-out" }, 403), req);
   if (path === "/fx" && req.method === "GET") return fx(req, ctx);
   // the weather outside the world clock's windows
   if (path === "/sky" && req.method === "GET") {
@@ -219,6 +255,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
   if (path === "/time" && req.method === "GET") return cors(json({ now: Date.now() }), req);
+  // 猜歌名's 一人一首 on one phone: the few songs its players found
+  if (path === "/songs" && req.method === "GET") return cors(songRows(url), req, "public, max-age=3600");
   // 打碟's songs from YouTube: a link's title, a search (the owner's key)
   if (path.startsWith("/yt/") && req.method === "GET") {
     const res = await youtube(path, url, env, ctx);
@@ -236,8 +274,6 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     return hub.fetch(req);
   }
   if (req.method !== "GET" && !originOk(req)) return new Response("forbidden", { status: 403 });
-  const auth = req.headers.get("Authorization") ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   const type = req.headers.get("Content-Type") ?? "";
   // (the largest body is a photo for drawing, as base64: about 1 MB)
   if (Number(req.headers.get("Content-Length") ?? 0) > 1_500_000) return cors(json({ error: "size" }, 413), req);
@@ -321,6 +357,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
       body = {};
     }
   }
+  // (a box nobody sees, on the sign-in form: a robot filled it in, and does so again; a person's page empties it and asks them once more)
+  if (path === "/auth/code" && filled(body)) {
+    ctx.waitUntil(rung(req, env, ctx, "sign-in"));
+    return cors(json({ error: "again" }, 400), req);
+  }
   // signing out ends the session in the cookie too, even when the phone had lost its own copy
   const kept = path === "/auth/logout" ? cookieOf(req, SESSION_COOKIE) : "";
   const signing = /^\/auth\/(code|verify|google|signup)$/.test(path);
@@ -347,6 +388,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     );
   if (path === "/admin/copy" && req.method === "POST" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(copyKey()));
   if (path === "/admin/doors" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(doorsKey()));
+  if (path === "/admin/traps/in" && r.status === 200) ctx.waitUntil(hub.shutNets().then((nets) => shutOut.learn(nets)));
   let res = json(r.json ?? {}, r.status);
   // a new session (signed in, or signed up) goes into the cookie as well; signing out clears it
   const fresh = (r.json as { token?: unknown } | undefined)?.token;
@@ -403,6 +445,7 @@ async function drawAvatar(req: Request, env: Env, hub: DurableObjectStub<Hub>, t
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    if (url.hostname === "changle.ca") return trapped(req, env, ctx, url);
     if (req.method === "OPTIONS") {
       return cors(
         new Response(null, {
@@ -757,8 +800,7 @@ export class Room extends DurableObject<Env> {
     const engine = await this.load();
     engine.due();
     const out = engine.flush();
-    const idle = Date.now() - engine.d.touched > IDLE_FORGET && engine.onlineCount() === 0 && !(engine.d.screens ?? 0);
-    if (idle && !out.changed) {
+    if (engine.over && !out.changed) {
       const code = engine.d.code;
       await this.ctx.storage.deleteAll();
       this.engine = null;
@@ -933,7 +975,7 @@ export class Room extends DurableObject<Env> {
       if (why) this.lyria.end(why);
     }
     const next = engine.nextAlarm();
-    let forget = engine.d.touched + IDLE_FORGET;
+    let forget = engine.overAt;
     // someone is still here (a phone, or a TV left on overnight): look again later instead of
     // re-arming the alarm in the past, which would fire it over and over
     if (forget <= Date.now()) forget = Date.now() + IDLE_RECHECK;

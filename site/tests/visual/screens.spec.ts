@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, NOW, players } from './fixtures';
+import { test, expect, NOW, onePhone, players } from './fixtures';
 import { axeKnown } from './axe-known';
 import { restyled } from './restyled';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'start' | 'start-one' | 'start-tv' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
 /**
  * What a game draws at random on its opening screen, by the game's address. Math.random is seeded here, but
  * when the loading shape's file lands while the game's first render is under way, React starts that render
@@ -19,12 +19,14 @@ const HIDE: Record<string, string[]> = { 'never-have-i-ever': ['.pd-layer.is-nex
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
 /** an online table's. `seat`: the name this phone sits down with; `at`: an hour of its own */
-type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; at?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' | 'dish' };
+type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; at?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' | 'dish' | 'loud' | 'voices' | 'moods' };
 const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
     { name: `home-desktop-${lang}`, path: '/', ready: '.board', lang, desktop: true },
-    { name: `home-empty-${lang}`, path: '/', ready: '.tonight', lang, empty: true },
+    { name: `home-empty-${lang}`, path: '/', ready: '.pick-go', lang, empty: true },
+    // 开局: the two ways to play
+    { name: `start-${lang}`, path: '/', ready: '.way', lang, action: 'start' as const },
     { name: `tools-${lang}`, path: '/tools', ready: '#tool-eat .ui-tile', lang },
     { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
     { name: `price-${lang}`, path: '/tools/price', ready: '.shop-main', lang },
@@ -51,7 +53,10 @@ const screens: TableScreen[] = [
   { name: 'currency-till', path: '/tools/currency', ready: '.till-total', action: 'currency-till' },
   { name: 'wishlist', path: '/wish', ready: '.wish-row:not(.is-blank)' },
   { name: 'wishlist-star-en', path: '/wish/3', ready: '.slip-flat .slip-text', lang: 'en' },
-  { name: 'players', path: '/', ready: '.sheet', action: 'players' },
+  { name: 'players', path: '/', ready: '.who-field', action: 'players' },
+  // … what to play and how many round one phone, and whether there is a TV
+  { name: 'start-one', path: '/', ready: '.start-go', action: 'start-one' },
+  { name: 'start-tv', path: '/', ready: '.start-rows', action: 'start-tv' },
   { name: 'settings', path: '/settings', ready: '.sheet' },
   { name: 'signin-code', path: '/login', ready: '.otp-input', action: 'code' },
   ...[
@@ -78,6 +83,10 @@ const screens: TableScreen[] = [
   // a game's card at the table: the host picks it there, anyone else says they'd like it
   { name: 'table-dish', path: '/t/HHHH', ready: '.dish-card .rule-strip', seat: '小明', action: 'dish' },
   { name: 'table-dish-guest', path: '/t/GGGG', ready: '.dish-card .rule-strip', seat: '小雨', lang: 'en', action: 'dish' },
+  // 闹一闹: a line, a line with a voice, a mood
+  { name: 'table-loud', path: '/t/HHHH', ready: '.ld-lines', seat: '小明', action: 'loud' },
+  { name: 'table-voices', path: '/t/GGGG', ready: '.ld-voices', seat: '小雨', lang: 'en', action: 'voices' },
+  { name: 'table-moods', path: '/t/HHHH', ready: '.ld-feels', seat: '小明', action: 'moods' },
   { name: 'table-night', path: '/t/HHHH', ready: '.tally-night', seat: '小明', action: 'night' },
   ...['Button', 'Tile', 'Sheet', 'Tabs', 'Pill', 'RosterChip', 'OTPInput', 'EmptyState', 'GameHeader', 'PenaltyCard']
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
@@ -117,7 +126,13 @@ for (const screen of screens) {
       localStorage.setItem('changle.price.book', JSON.stringify({ of: null, items: book }));
     }, screen.empty ? [] : BOOK);
     await page.goto(screen.path, { waitUntil: 'networkidle' });
+    if (screen.action === 'start') await page.locator('.dock-join').click();
+    if (screen.action === 'start-one' || screen.action === 'players') await onePhone(page);
     if (screen.action === 'players') await page.locator('.crew-who').click();
+    if (screen.action === 'start-tv') {
+      await page.locator('.dock-join').click();
+      await page.locator('.way.is-own').click();
+    }
     if (screen.action === 'code') {
       await page.locator('#si-email').fill('reader@example.test');
       await page.locator('.signin button[type=submit]').click();
@@ -125,6 +140,11 @@ for (const screen of screens) {
     if (screen.action === 'table') await page.locator('.table-btn').click();
     if (screen.action === 'dress') await page.locator('.rt-tag.is-me').click();
     if (screen.action === 'cast') await page.locator('.cast-btn').click();
+    if (screen.action === 'loud' || screen.action === 'voices' || screen.action === 'moods') {
+      await page.locator('.emotes-btn').click();
+      await page.locator('.emote-loud').click();
+      if (screen.action !== 'loud') await page.locator('.ld-tabs button').nth(screen.action === 'voices' ? 1 : 3).click();
+    }
     if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'dish') await page.locator('.lobby-all .board-cell button', { hasText: /国王游戏/ }).click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();

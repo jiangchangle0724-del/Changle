@@ -150,9 +150,13 @@ each has to keep doing:
   `scripts/photo.cjs` from the game itself) with 开始 on it: all six travelers in a row, the islands behind
   them. They stand in the upright one's upper third and the wide one's left half, clear of the card, which
   is a size smaller in a phone's browser with its bars up (under 780 px) and the picture a little higher
-  (`hud.css`; `boot.html`, the first thing anyone sees, moves its own the same). How many people and how
-  many computers play is two counters; the rules, the length and the big screen are one tap away
-  (玩法设置). A phone that opens the room's link is a player at once.
+  (`hud.css`; `boot.html`, the first thing anyone sees, moves its own the same). On the card, in one screen:
+  how long (15 minutes, about 40, an hour), who's playing, how many people and how many computers (two
+  counters), 邀请好友 beside 开始; the other rules are one tap away (玩法设置). A game left unfinished on this
+  phone is a gold bar over all that, 接着玩 on it, and 开始 says 开新的一局. In a room its host has the link first:
+  the code to scan and one white button that sends it, the brightest thing there but for 开始. A phone that
+  opens the link is a player at once. A game moved to a room from one phone waits with the same things in a sheet
+  over its own table (`ui/Gather.tsx`): the link, who's on which team so far, and 接着玩, always in reach.
 * **It teaches itself** (`ui/tips.ts`, `ui/Tip.tsx`): a new player gets a few words at the moment they
   matter (the throw, the goal, buying, building, a deal, an auction), each once or twice in a phone's life
   (`bt.told`). 怎么玩 is four pictures (`ui/HowTo.tsx`). No form, no manual, nothing to type.
@@ -199,7 +203,6 @@ each has to keep doing:
 | `src/client/art/characters.tsx`, `flat.ts`, `flat.json`, `src/client/media/flat/`, `scripts/toys/flat.*` | The six characters and their moods; the pictures of the toys, the islands and the landmarks for the board without 3D, where each goes, and what makes them. |
 | `src/client/art/posters*.tsx`, `stamps.tsx` | The 22 city posters and passport stamps. |
 | `src/client/art/RoundBoard.tsx`, `RouteMap.tsx` | The round board, and its middle: whose the cities are (plates, landmarks, flags), flights (and the drawn world a page without the game's files has there). |
-| `src/client/art/SatMap.ts`, `src/client/globe/`, `ui/GlobeLayer.tsx`, `src/client/media/map/`, `scripts/satellite.mjs` | The real world that was in the middle until 12-22. Nothing uses it now; kept until Steve says it can go. (`art/satellite.ts` also has where the sun is and `lightDevice`, which are used.) |
 | `src/client/art/dice.tsx`, `Passport.tsx`, `LandingCard.tsx`, `icons.tsx`, `texture.ts` | Dice, the passport, the arrival card, small icons, paper grain and stamp speckle. |
 | `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/toys/` | The board in 3D: the travelers (vinyl toys, their moves, their faces, their things: `toy.ts`), the toy sea and its islands in the middle (`isles.ts`), the room it sits in (`room.ts`: the table, the window's sun through the day, the lamp at night), the shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
 | `src/client/ui/` | The screens: `Game.tsx` and `Hud.tsx` (a player's), `Screen.tsx` (big screen), `frame.ts` and `floats.ts` (where the board stands among what floats), `Board.tsx` and `mapView.ts` (the board, and its size and drag on a phone), `Decision.tsx` (the questions a team answers; `aim.ts` the spaces they're about, lit on the board), `Trivia.tsx` (the waiting teams' quiz: the pop-up and the card to read), `TurnClock.tsx` (the turn clock's countdown), `Moments.tsx` (dice, banknotes, cards; `notes.ts` the bills a sum is paid in), `Ride.tsx` and `ridePlan.ts` (the first-person move), `Touchdown.tsx`, `Finale.tsx`, `Lobby.tsx`, `Home.tsx`, `Settings.tsx`, `Fullscreen.tsx`, `common.tsx` (team colours, chips, buttons). |
@@ -298,8 +301,7 @@ Each of these was measured or is tested. Check them again after a change.
 8. **Never colour alone.** Each region's cities have a shape (on the board, the stamps and the city
    lists) and each team a letter and a character, for colour-blind players (tokens sharing a space
    wear their letter too).
-9. **Our own work.** No photos, fonts, sounds or maps we can't license (the satellite pictures are NASA's,
-   public domain, credited as NASA asks). Posters leave out modern
+9. **Our own work.** No photos, fonts, sounds or maps we can't license. Posters leave out modern
    buildings whose designs are still protected, and trademarks. The credits page lists every source
    and licence.
 10. **The keyboard never covers what you type.** A phone's keyboard covers the bottom of the screen
@@ -394,6 +396,8 @@ fills the screen). The big screen always fits the whole board.
   over where the token landed (`adopt`). One camera, no jump at either end, and nothing is drawn again
   at the throw. Flat (reduced motion, first-person off) the view goes along with the token as it walks;
   with reduced motion it holds still and is over the landing once the token is there.
+* **Which way to hold it.** It plays either way, and is best sideways: a phone held upright is told so
+  once a visit, as a game starts (`ui/Turn.tsx`); on Android a tap on that turns the page.
 * **Where else it shows.** Held sideways, the board is in what the card on the right leaves. Other teams'
   tokens walk and stamp on the bigger map (their stamp is inside the frame that moves). The one-phone demo
   plays the same.
@@ -823,8 +827,8 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
 * **The sea goes on round it, printed** (`print.ts` `paintChart`, `--chart-*`): where the travelers walk
   the board was black; it's a sailor's chart now, deep blue, its depths in thin lines, a compass's points
   round the tray and little waves. Only on the 3D board, which prints its own face.
-* **The globe that was there** (`world3d/globe.ts`: the real world day and night, clouds, great circles) isn't
-  used by anything now, and is kept until Steve says it can go.
+* **What was there before** (the globes, the satellite map, the realistic travelers' models) went on 12-24,
+  Steve's call. The last commit with them is `b6778c2a`.
 * **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
@@ -1030,11 +1034,8 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   battery), which used to get every other one, 15 a second. The lamp's shadow map, the scene drawn
   a second time (144 of a frame's 285 draw calls with four teams), is drawn again once in four of
   those frames, and every frame as soon as anything moves (`renderer.shadowMap.autoUpdate` is off:
-  the frame loop asks). A traveler's six parts (body, eyes, eyebrows, hair, clothes, shoes) share
-  one skeleton (`world3d/skeletons.ts`): the file gives each part its own, the same 52 joints with
-  that part's unpacking folded into the rest pose, so each figure worked its bones out six times a
-  frame and sent six bone textures (24 a frame with four teams, now 4). The pins go to the graphics
-  card when one moves or who owns what changes, not every frame.
+  the frame loop asks). The pins go to the graphics card when one moves or who owns what changes, not
+  every frame.
 * **How it runs on real phones** (`ui/frames.ts`). Nobody can measure a player's phone from here.
   The layer counts how long each frame took to come after a drawn one (on a move, and otherwise),
   after one it held back (the browser's own pace) and the script's share, and tells the server once
@@ -1105,10 +1106,10 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   the cache warm: 0.98 s and 0.63 s; 0.49 s and 0.23 s; 0.42 s and 0.21 s. Waiting for programs:
   3.65 s, 0.60 s, 0.06 s. The layer shows about half a second later than it did, the drawn board
   there meanwhile. On the big screen the board's layer then held the page for nothing over 50 ms;
-  what was left was the globe's (above, "The big screen's globe").
+  what was left was the globe's, gone since.
 * **Making them.** `scripts/toys/README.md`: everything about a toy is a formula (how far a point is
-  from its surface), meshed, painted and weighed by a script; nothing comes from outside. The realistic
-  travelers' files and tools are kept in `scripts/travelers/` and not shipped.
+  from its surface), meshed, painted and weighed by a script; nothing comes from outside. How the
+  realistic travelers before them were made is in `scripts/travelers/`.
 
 ## The moments, and the phone in your hand
 

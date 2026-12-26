@@ -37,14 +37,46 @@ describe("the last look before publishing", () => {
     ]);
     expect(events.map((e) => e.id)).toEqual(["k1", "k2", "k3", "k4", "k5", "k6", "e1"]);
     expect(events.find((e) => e.id === "e1")!.end).toBeNull();
-    expect(held).toEqual({ noName: 1, overAYear: 1, pass: 5, own: 2, endDropped: 1 });
+    expect(held).toEqual({ noName: 1, overAYear: 1, pass: 5, own: 2, adult: 0, online: 0, trial: 0, shut: 0, endDropped: 1 });
     expect(heldNote(held)).toBe("held back 9: 5 passes or packages, 1 over a year, 1 with no name, 2 for a company's own people; 1 end before its start dropped");
+  });
+
+  it("no strip night whoever lists it, and nothing on a screen", () => {
+    const start = "2026-12-26T21:00:00-07:00";
+    const { events, held } = gate([
+      ev("a1", "RENT CHEQUE - AMATEUR STRIP NIGHT", start),
+      ev("a2", "FUNHOUSE - Kinky Circus", start),
+      { ...ev("o1", "2026 Digital Festival", start), venue: "Virtual event" },
+      { ...ev("o2", "Literature Club for Seniors", start), venue: "Online" },
+      ev("t1", "Samantha Test prepub vis edit 09-Apr", start),
+      ev("k1", "Kinky Boots", start),
+      ev("k5", "Test Pattern: An Evening of Improv", start),
+      ev("k2", "The Cheesecake Burlesque Revue", start),
+      ev("k3", "Comic Strip Show and Tell", start),
+      { ...ev("k4", "Virtual Reality Night", start), venue: "Virtual Reality Lounge" },
+    ]);
+    expect(events.map((e) => e.id)).toEqual(["k1", "k5", "k2", "k3", "k4"]);
+    expect(heldNote(held)).toBe("held back 5: 2 not for everyone, 2 online, 1 a seller's test");
+  });
+
+  it("a circle that meets at a library every Friday doesn't on Christmas Day", () => {
+    const at = (id: string, day: string, venue: string, end: string | null = null) => ({ ...ev(id, "English Conversation Circle", `${day}T13:30:00-07:00`, end), venue });
+    const { events, held } = gate([
+      at("s1", "2026-12-25", "New Westminster Public Library"),
+      at("s2", "2027-01-01", "New Westminster Public Library"),
+      at("k1", "2026-12-29", "New Westminster Public Library"),
+      at("k2", "2026-12-25", "Waves Coffee House"),
+      // an exhibition that opens that week is on for the others
+      at("k3", "2026-12-26", "Central Library", "2027-01-15T17:00:00-07:00"),
+    ]);
+    expect(events.map((e) => e.id)).toEqual(["k1", "k2", "k3"]);
+    expect(heldNote(held)).toBe("held back 2: 2 at a library that's shut that day");
   });
 
   it("says nothing when nothing was held back", () => {
     const { events, held } = gate([ev("k", "Jazz Night", "2026-12-05T20:00:00-07:00", "2026-12-05T23:00:00-07:00")]);
     expect(events).toHaveLength(1);
     expect(heldNote(held)).toBeNull();
-    expect(heldNote({ noName: 0, overAYear: 2, pass: 1, own: 0, endDropped: 2 })).toBe("held back 3: 1 pass or package, 2 over a year; 2 ends before their starts dropped");
+    expect(heldNote({ noName: 0, overAYear: 2, pass: 1, own: 0, adult: 0, online: 0, trial: 0, shut: 0, endDropped: 2 })).toBe("held back 3: 1 pass or package, 2 over a year; 2 ends before their starts dropped");
   });
 });

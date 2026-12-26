@@ -29,19 +29,24 @@ export function useScreenAnchor(ref: RefObject<HTMLElement | null>, active: bool
     const s = el.style;
     const root = document.documentElement;
     const place = () => {
-      for (const own of ["position", "inset", "height", "--screen-h"]) s.removeProperty(own);
-      if (root.dataset.turned || (!IOS && innerHeight - vv.height * vv.scale < 1)) return;
       // (what Safari says of the visual viewport counts while the keyboard is up, and only then: once it has been
       // up, that can stay wrong for good, and a sheet stands a keyboard's height off. Steve, 2026-12-22)
       const typing = !IOS || document.activeElement?.matches("input, textarea, select");
       const h = typing ? vv.height : window.innerHeight;
+      // (asked before anything is changed: asking has the page laid out, and with the layer's height not written yet
+      // a sheet was as tall as its list for that moment, and a list scrolled down was back at its top)
+      // (a page that scrolls in its box, lib/ownScroll.ts: a sheet laid into it goes by the box, one in the top layer doesn't move with it)
+      const box = root.matches(".is-boxed") && (el.matches("dialog") ? 0 : document.body.scrollTop);
+      const y = !IOS ? vv.offsetTop : typing ? vv.pageTop + +box : box === false ? window.scrollY : box;
+      for (const own of ["position", "inset", "height", "--screen-h"]) s.removeProperty(own);
+      if (root.dataset.turned || (!IOS && innerHeight - vv.height * vv.scale < 1)) return;
       if (IOS) s.position = "absolute";
       s.bottom = "auto";
       s.setProperty("--screen-h", h + "px");
       // (its own height counted off, not a `translate` of -100%: with that left out for a moment, as while a sheet's
       // way in plays on an iPhone, the sheet stands under the screen and only the dimmed page is seen)
-      s.top = (!IOS ? vv.offsetTop : typing ? vv.pageTop : window.scrollY) + (bottom ? h - el.offsetHeight : 0) + "px";
       if (!bottom) s.height = h + "px";
+      s.top = y + (bottom ? h - el.offsetHeight : 0) + "px";
     };
     const grown = bottom && "ResizeObserver" in window ? new ResizeObserver(place) : null;
     grown?.observe(el);

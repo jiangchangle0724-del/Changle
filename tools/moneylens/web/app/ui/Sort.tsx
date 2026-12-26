@@ -5,7 +5,8 @@ import { countUsage } from "./usage";
 // is the ledger's own (`choose`, `makeRule`, `takeBack`) and is kept and sent as the ledger's are. Vault lifetime
 // follows Goals and Budgets.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { bookOf } from "../../../src/app/ledger";
+import { linePetals } from "../../../src/app/bloom";
+import { bookOf, txns } from "../../../src/app/ledger";
 import { ownNames } from "../../../src/app/names";
 import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { SavedMark } from "./SavedMark";
@@ -15,7 +16,7 @@ import { lineTitle } from "../../../src/app/overview";
 import { filedBy, offeredFor, queued, sortSure, undoSure, type SortBatch, type Waiting } from "../../../src/app/sorting";
 import { usualOf, type Usual } from "../../../src/app/usual";
 import { choose, chooseAndLearn, makeRule, shownOf, takeBack, type Offer, type Shown } from "../../../src/app/transactions";
-import type { Rule } from "../../../src/core/classify";
+import { classify, type Rule } from "../../../src/core/classify";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -24,6 +25,7 @@ import { CategoryPick } from "./CategoryPick";
 import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Glyph } from "./glyphs";
 import { dayName } from "./Ledger";
+import { LoneFlower } from "./LoneFlower";
 import { dayText } from "./meters";
 import { moveTo } from "./move";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
@@ -180,6 +182,17 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   // (the merchant with the most unfiled lines first: one choice files them all)
   const waiting = useMemo(() => (room && typeof room === "object" ? queued(room.store) : []), [room, version]);
   const left = waiting.map((w) => w.row);
+  // (the lines of this pass as petals: from the heart out in the order they were filed, those that wait round the outside)
+  const pass = useRef<{ seen: Set<string>; filed: string[] }>({ seen: new Set(), filed: [] });
+  const petals = useMemo(() => {
+    if (!room || typeof room !== "object") return [];
+    const { seen, filed } = pass.current, still = new Set(waiting.map((w) => w.row.txn.id)), book = bookOf(room.store);
+    for (const id of still) seen.add(id);
+    const of = new Map(txns(room.store).filter((txn) => seen.has(txn.id) && !still.has(txn.id)).map((txn) => [txn.id, classify(txn, book).category]));
+    const more = [...of.keys()].filter((id) => !filed.includes(id)).sort((a, b) => (of.get(a) ?? "").localeCompare(of.get(b) ?? ""));
+    const now = pass.current.filed = [...filed.filter((id) => of.has(id)), ...more];
+    return linePetals([...now.map((id) => of.get(id)!), ...waiting.map(() => null)]);
+  }, [room, waiting]);
   useEffect(() => {
     if (room && typeof room === "object" && most.current > 0 && !completed.current && step.at === "pick" && waiting.every((w) => skipped.has(w.row.txn.id))) {
       completed.current = true; countUsage("sort-done");
@@ -335,7 +348,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
         <>
           <div class="sort-progress">
             {status}
-            <progress class="sort-bar" value={filed} max={Math.max(1, total)} aria-hidden="true" />
+            <LoneFlower class="sort-bloom" petals={petals} without={<progress class="sort-bar" value={filed} max={Math.max(1, total)} aria-hidden="true" />} />
           </div>
           <SortCard row={current} chosen={step.at === "rule" ? step.category : null} own={own} heading={heading} suggested={guess?.category} chosenName={step.at === "rule" ? nameOf(step.category) : ""} alike={alike} />
           <div class="sort-ways">
@@ -371,7 +384,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
             </button>
           )}
           {step.at === "rule" ? (
-            <section class="panel sort-rule" aria-labelledby="sort-rule-ask">
+            <section class="panel" aria-labelledby="sort-rule-ask">
               <h3 class="sub" id="sort-rule-ask" ref={ask} tabIndex={-1}>
                 {t("sortRuleAsk", { words: step.offer.rule.text ?? "", category: nameOf(step.category) })}
               </h3>
@@ -401,7 +414,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
         </>
       ) : (
         <div class="sort-done">
-          {filed > 0 && <SavedMark />}
+          {filed > 0 && <LoneFlower class="sort-bouquet" petals={petals} without={<SavedMark />} />}
           <h2 class="sub" ref={heading} tabIndex={-1}>
             {t(left.length > 0 ? "sortPausedTitle" : filed > 0 ? "sortDoneTitle" : "sortNoneTitle")}
           </h2>

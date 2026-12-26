@@ -1,10 +1,10 @@
-import { COMMANDS, commandText, offerThree, OWN_MAX, ownText, seasonOf, type Command, type Heat } from "../../../data/king";
+import { COMMANDS, commandText, fateText, offerThree, OWN_MAX, ownText, seasonOf, type Command, type Heat } from "../../../data/king";
 import { fill, type T } from "../../../i18n";
 import type { KingOffer, KingView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
 
-/** The crown is in the air this long after a revolt before anyone's told to drink. */
-export const KING_TOSS_MS = 3400;
+/** The crown is in the air this long after a revolt before anyone's told to drink (with a big screen at the table it's down on the phones a second after that one: party/king/behind.ts). */
+export const KING_TOSS_MS = 4400;
 
 type S = {
   /** 2 since King's Game 2.0; a game saved before that has none (`mend`) */
@@ -23,11 +23,14 @@ type S = {
   king: string | null;
   last: string | null;
   heat: Heat;
-  /** the orders offered (ids), those given tonight, and those seen lately */
+  /** the orders offered (ids), those given tonight, and those offered tonight */
   offer: string[];
   used: string[];
   seen: string[];
-  cmd: { c?: string | number; own?: string; nums: number[] } | null;
+  /** what the phones at this table have heard on other nights (ids): those come after all the others */
+  met?: string[];
+  /** `fate`: where the reels stop, for an order left to them (thrown when it's given, told when they've turned) */
+  cmd: { c?: string | number; own?: string; nums: number[]; fate?: number[] } | null;
   stepped: Record<string, string>;
   refused: string[];
   revolt: { who: string; wins: boolean; at: number } | null;
@@ -95,9 +98,10 @@ function deal(s: S, api: Api) {
 const count = (s: S) => Math.max(Object.keys(s.tokens).length, s.spare, ...Object.values(s.tokens).map((x) => (x === "K" ? 0 : x)));
 
 function offer(s: S, api: Api) {
-  const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand(), seasonOf(api.now));
+  const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand(), seasonOf(api.now), s.met);
   s.offer = three.map((c) => c.id);
-  s.seen = [...s.seen, ...s.offer].slice(-9);
+  // (a night's worth: what a king passed over doesn't come back a few rounds later)
+  s.seen = [...s.seen, ...s.offer].slice(-240);
 }
 
 function take(s: S, pid: string, want: number | null) {
@@ -127,6 +131,8 @@ function holder(s: S, n: number): string | null {
 
 function issue(s: S, cmd: NonNullable<S["cmd"]>, api: Api) {
   s.cmd = cmd;
+  const reels = typeof cmd.c === "string" ? byId.get(cmd.c)?.fate?.reels : undefined;
+  if (reels) cmd.fate = reels.map((reel) => api.int(reel.length));
   if (typeof cmd.c === "string") s.used = [...s.used, cmd.c].slice(-120);
   s.offer = [];
   s.refused = [];
@@ -157,15 +163,23 @@ function numbers(s: S, raw: unknown, want: number | null): number[] | null {
 function words(s: S, custom: boolean): T | null {
   if (!s.cmd) return null;
   if (s.cmd.own !== undefined) return ownText(s.cmd.own, s.cmd.nums.length);
-  return commandText(orderOf(s.cmd.c), custom);
+  const c = orderOf(s.cmd.c);
+  return c.fate ? fateText(c.fate, s.cmd.fate ?? []) : commandText(c, custom);
 }
+
+/** What goes with the words: the picture it had among the three and the country it comes from, or that they're the king's own. */
+const about = (cmd: NonNullable<S["cmd"]>) => {
+  if (cmd.own !== undefined) return { own: true };
+  const { id, toy, from, fate, zh, en } = orderOf(cmd.c);
+  return { id, toy, ...(from ? { from } : {}), ...(fate ? { fate: { tease: { zh, en }, reels: fate.reels, at: fate.reels.map((_, i) => cmd.fate?.[i] ?? 0) } } : {}) };
+};
 
 /** The ones called, as they were found (one who has left since isn't there any more). */
 const called = (s: S) => (s.cmd ? s.cmd.nums.map((n) => ({ n, id: s.stepped[String(n)] })).filter((c) => !!c.id) : []);
 
 const offered = (id: string, custom: boolean): KingOffer => {
   const c = orderOf(id);
-  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy };
+  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy, ...(c.from ? { from: c.from } : {}), ...(c.fate ? { fate: true } : {}) };
 };
 
 export const king: GameDef<S> = {
@@ -244,6 +258,13 @@ export const king: GameDef<S> = {
         const c = typeof g.id === "string" && s.offer.includes(g.id) ? byId.get(g.id) : undefined;
         const nums = c && numbers(s, g.nums, c.people);
         if (c && nums) issue(s, { c: c.id, nums }, api);
+        return;
+      }
+      // a phone says which orders it has heard on other nights
+      case "met": {
+        if (!Array.isArray(g.ids)) return;
+        const known = g.ids.filter((x): x is string => typeof x === "string" && byId.has(x));
+        s.met = [...new Set([...(s.met ?? []), ...known])];
         return;
       }
       // the old button, and the host's when the king has wandered off: any order, any numbers
@@ -327,7 +348,7 @@ export const king: GameDef<S> = {
       ready: s.ready,
       pulledIds: s.pulled,
       king: crowned ? s.king : null,
-      cmd: raw ? { text: { zh: fill(raw.zh, vars), en: fill(raw.en, vars) }, nums, raw, ...(s.cmd!.own !== undefined ? { own: true } : { toy: orderOf(s.cmd!.c).toy }) } : null,
+      cmd: raw ? { text: { zh: fill(raw.zh, vars), en: fill(raw.en, vars) }, nums, raw, ...about(s.cmd!) } : null,
       stepped: s.stepped,
       refused: s.refused,
       myToken: pulled ? s.tokens[pid] ?? null : null,

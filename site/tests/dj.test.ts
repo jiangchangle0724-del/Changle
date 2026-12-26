@@ -7,12 +7,12 @@ import type { Rendered } from "../src/party/dj/fake/render";
 import { beatFrames, SECTIONS, sectionFrames, type Section } from "../src/party/dj/fake/sections";
 import { ALL_SECTIONS, ANY_SECTION, BED, KITS, sectionById, sectionOf } from "../src/party/dj/fake/styles";
 import { CLIP_DB, ClipDeck, clipOf, loadClip, type Clip } from "../src/party/dj/clip/clip";
-import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
+import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, whyNot, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
 import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
 import { pickNext } from "../src/shared/dj/autonext";
-import { listIdOf, listLinkOf, neList, neSongs, qqSongs, sharedSong, spSongs, thingOf } from "../src/shared/dj/playlists";
+import { firstOf, listIdOf, listLinkOf, namesSong, neList, neSongs, qqSongs, sharedSong, spSongs, thingOf, wordsOf } from "../src/shared/dj/playlists";
 import { otherList } from "../worker/playlists";
 import { posterOf } from "../src/party/dj/poster";
 import { SHARED_BY } from "../src/shared/dj/types";
@@ -1278,6 +1278,7 @@ await test("youtube: how long a found video is, and only what plays in Canada (D
   const can = playableOf(about, "CA");
   ok([...can.keys()].join() === "aaaaaaaaaaa,ccccccccccc,ggggggggggg" && can.get("ccccccccccc") === 298, `not kept from Canada, from other sites, or for adults signed in (${[...can.keys()]})`);
   ok(playableOf(null, "CA").size === 0, "no answer: none");
+  ok(["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "zzzzzzzzzzz"].map((id) => whyNot(about, id, "CA")).join() === ",country,,gone", "why one can't: kept from Canada, or gone");
   const found = "abcdefgh".split("").map((c) => ({ id: c.repeat(11), t: c, a: "" }));
   ok(JSON.stringify(timed(found, can).map((h) => [h.t, h.s])) === JSON.stringify([["c", 298], ["g", null], ["a", 724]]), `the songs first, what's longer after them, one that's live without a length (${JSON.stringify(timed(found, can))})`);
 
@@ -1325,9 +1326,23 @@ test("a song nobody picks a video for: one of a song's length, its singer's if t
   const s2 = await ask("/yt/search?q=if+only", "k", (what, u) => (what === "videos" ? full() : fine(what, u)));
   ok(s2.body?.hits?.length === 3 && s2.body.hits[0].s === undefined, "not told how long they are: what was found, as before");
   ok((await ask("/yt/search?q=if+only", "k", full)).body?.quota === true && (await ask("/yt/search?q=if+only", undefined, fine)).body?.nokey === true, "the day used up, or no key: said so");
+  // what's asked of YouTube: as ever; to sing to (Dec 26: twice as many, for the same price); with nothing left out for its words; the ones YouTube keeps to itself too
+  const how = async (path: string) => {
+    let q = new URLSearchParams();
+    await ask(path, "k", (what, u) => (what === "search" && (q = u.searchParams), fine(what, u)));
+    return ["safeSearch", "videoEmbeddable", "maxResults"].map((k) => q.get(k) ?? "-").join();
+  };
+  const hows = [await how("/yt/search?q=if+only"), await how("/yt/search?q=if+only+karaoke"), await how("/yt/search?q=if+only&free=1"), await how("/yt/search?q=if+only&any=1")];
+  ok(JSON.stringify(hows) === JSON.stringify(["moderate,true,6", "moderate,true,12", "none,true,12", "none,-,6"]), `each search as it's meant (${hows.join(" | ")})`);
   const i1 = await ask("/yt/info?id=ccccccccccc", "k", fine);
   ok(i1.body?.s === 298 && i1.asked.join() === "oembed,videos", "a pasted link's length");
-  ok((await ask("/yt/info?id=bbbbbbbbbbb", "k", fine)).status === 404, "one kept from Canada: it can't play");
+  const i0 = (await ask("/yt/info?id=bbbbbbbbbbb", "k", fine)) as unknown as { status: number; body: { why?: string; t?: string; a?: string } };
+  ok(i0.status === 404 && i0.body.why === "country" && i0.body.t === "Song" && i0.body.a === "Band", `one kept from Canada: it can't play, why, and what it was (Steve on Dec 24) (${JSON.stringify(i0.body)})`);
+  const shut = (what: string) => (what === "oembed" ? new Response("Unauthorized", { status: 401 }) : Response.json({ items: [{ ...video("eeeeeeeeeee", "PT3M", {}, { embeddable: false }), snippet: { title: "Song &amp; Dance", channelTitle: "Band" } }] }));
+  const i3 = (await ask("/yt/info?id=eeeeeeeeeee", "k", shut)) as unknown as { status: number; body: { why?: string; t?: string } };
+  ok(i3.status === 404 && i3.body.why === "site" && i3.body.t === "Song & Dance", "one its owner keeps to YouTube: its name all the same");
+  const i4 = (await ask("/yt/info?id=fffffffffff", "k", (what) => (what === "oembed" ? new Response("", { status: 404 }) : Response.json({ items: [] })))) as unknown as { status: number; body: { why?: string } };
+  ok(i4.status === 404 && i4.body.why === "gone", "gone, or somebody's own");
   const i2 = await ask("/yt/info?id=bbbbbbbbbbb", undefined, fine);
   ok(i2.status === 200 && i2.asked.join() === "oembed", "without a key: as before");
   const l1 = await ask("/yt/look?ids=aaaaaaaaaaa,bbbbbbbbbbb,ccccccccccc", "k", fine);
@@ -1493,9 +1508,10 @@ class FakeYt {
     this.go(true);
   }
 }
+const seenBy = new Set<() => void>();
 const gw = globalThis as unknown as Record<string, unknown>;
 gw.window ??= globalThis;
-gw.document ??= { createElement: () => ({ remove() {} }), head: { appendChild() {} } };
+gw.document ??= { createElement: () => ({ remove() {} }), head: { appendChild() {} }, visibilityState: "visible", addEventListener: (k: string, f: () => void) => k === "visibilitychange" && seenBy.add(f), removeEventListener: (_k: string, f: () => void) => seenBy.delete(f) };
 gw.YT = { Player: FakeYt };
 const until = async (fn: () => boolean, ms = 3000) => {
   const end = performance.now() + ms;
@@ -1505,10 +1521,10 @@ const until = async (fn: () => boolean, ms = 3000) => {
   }
   return fn();
 };
-/** A TV's player: what it said (in order), and when it set a start and said the song was heard. */
+/** A TV's player: what it said (in order), and when it set a start and said the song was heard; `at.next`: the song up next. */
 function tvTube() {
   const said: string[] = [];
-  const at: { timed?: number; playing?: number } = {};
+  const at: { timed?: number; playing?: number; next?: string } = {};
   const t = new Tube({
     now: () => Date.now(),
     status: (s) => said.push(`status:${s}`),
@@ -1522,7 +1538,9 @@ function tvTube() {
     },
     blocked: (v) => said.push(`blocked:${v}`),
     ended: (v) => said.push(`ended:${v}`),
+    next: () => at.next ?? null,
     bad: (v) => said.push(`bad:${v}`),
+    hand: (on, v) => said.push(`hand:${on}:${v}`),
   });
   t.attach({ appendChild() {} } as unknown as HTMLElement);
   return { t, said, at };
@@ -1572,6 +1590,131 @@ await test("tube: a drop that may come into it rolls the video muted just before
   b.t.dispose();
 });
 
+await test("tube: one song straight after another (Steve on Dec 24: 我要每首歌结束后就自动放下一首歌，不需要停顿): the next one loaded the moment it ends, its sound on, the room asked for nothing; an ad before it out of earshot; 切歌 the same", async () => {
+  const { t, said, at, p } = await readied("sssssssss01");
+  t.play("sssssssss01", Date.now(), performance.now());
+  ok(await until(() => t.status === "playing"), "a song's on");
+  await sleep(60);
+  at.next = "sssssssss02";
+  p.heard.length = 0;
+  let ended = performance.now();
+  p.end();
+  ok(t.playingNow("sssssssss02") && p.video === "sssssssss02" && !p.muted, "it ends: the next is loading at once, its sound on");
+  ok(said.at(-1) === "ended:sssssssss01" && !said.slice(-3).includes("status:idle"), `the room's told the first one's over; never idle in between (${said.slice(-4).join(" ")})`);
+  // (the room puts it on a moment later: it's going already)
+  t.play("sssssssss02", Date.now(), performance.now());
+  ok(await until(() => p.heard.length > 0), "heard");
+  ok(p.heard[0].video === "sssssssss02" && p.heard[0].at - ended < FakeYt.conf.bufferMs + 60 && p.t < 0.2, `after its loading and no more (${Math.round(p.heard[0].at - ended)} ms; YouTube's ${FakeYt.conf.bufferMs}), from its start`);
+  ok(await until(() => t.status === "playing") && p.heard.length === 1, "once, not started over");
+  // the player's words come late: the video before's, playing far in, isn't this one heard
+  at.next = undefined;
+  p.t = 95;
+  const state = p.getPlayerState.bind(p);
+  const time = p.getCurrentTime.bind(p);
+  p.getPlayerState = () => 1;
+  p.getCurrentTime = () => 95;
+  const before = said.length;
+  p.heard.length = 0;
+  t.play("sssssssss03", Date.now(), performance.now());
+  await sleep(250);
+  ok(t.status === "starting" && !said.slice(before).some((x) => x.startsWith("playing")), "切歌 in the middle of a song: the old one's last words aren't taken for the new one's");
+  p.getPlayerState = state;
+  p.getCurrentTime = time;
+  ok(await until(() => said.includes("playing:sssssssss03")) && !p.muted, "then it's heard, from its start");
+  // an ad first
+  at.next = "sssssssss04";
+  p.adLeft.sssssssss04 = 1400;
+  await sleep(60);
+  p.heard.length = 0;
+  ended = performance.now();
+  p.end();
+  ok(await until(() => p.video === "sssssssss04" && p.state === 1 && p.muted, 1500), `an ad before the next: its sound off soon (${Math.round(performance.now() - ended)} ms)`);
+  at.next = undefined;
+  ok(await until(() => p.heard.length > 0, 3000) && p.heard[0].video === "sssssssss04" && p.t < 0.5 && !p.muted, "the song after it, heard from its start");
+  ok(await until(() => said.includes("playing:sssssssss04")), "and it says so");
+  p.end();
+  ok(await until(() => said.at(-1) === "ended:sssssssss04") && t.status === "idle", "nothing after it: over, and quiet");
+  t.dispose();
+  // a player nobody's heard yet waits for the room, as before
+  const b = await readied("sssssssss05");
+  b.at.next = "sssssssss06";
+  b.p.end();
+  await sleep(150);
+  ok(!b.t.playingNow("sssssssss06"), "one held ready that never played: nothing follows it");
+  b.t.dispose();
+});
+
+await test("tube: a browser that won't start the next song with its sound up: muted till its picture moves, as the night's first one, and so from then on; nobody's asked for a tap", async () => {
+  const { t, said, at, p } = await readied("ttttttttt01");
+  t.play("ttttttttt01", Date.now(), performance.now());
+  ok(await until(() => t.status === "playing"), "a song's on");
+  FakeYt.conf.sound = false;
+  const unMute = p.unMute.bind(p);
+  // (its sound may come on once it plays)
+  p.unMute = () => {
+    p.activated = p.state === 1;
+    unMute();
+  };
+  try {
+    p.activated = false;
+    at.next = "ttttttttt02";
+    p.heard.length = 0;
+    p.end();
+    ok(await until(() => p.heard.length > 0, 2000) && p.heard[0].video === "ttttttttt02" && p.t < 0.3, "the next one is heard all the same, from its start");
+    ok(await until(() => t.status === "playing") && !said.some((x) => x.startsWith("blocked")) && !said.includes("status:tap"), `nobody's asked for a tap (${said.slice(-5).join(" ")})`);
+    p.activated = false;
+    at.next = "ttttttttt03";
+    p.heard.length = 0;
+    p.end();
+    ok(p.muted, "the one after it: muted first right away");
+    ok(await until(() => p.heard.length > 0, 2000) && p.heard[0].video === "ttttttttt03" && (await until(() => t.status === "playing")), "and heard");
+  } finally {
+    FakeYt.conf.sound = true;
+    t.dispose();
+  }
+});
+
+await test("tube: a song that stops by itself plays on (Steve on Dec 24: 为什么放一会会自动停下来); stopped by a hand, the room's told", async () => {
+  const { t, said, p } = await readied("ccccccccc11");
+  const playing = () => until(() => p.state === 1 && t.status === "playing");
+  const stop = () => (p.halt(), p.set(2));
+  t.play("ccccccccc11", Date.now(), performance.now());
+  ok(await playing(), "a song's on");
+  stop();
+  ok(await until(() => p.state === 1, 2500), "stopped, nobody's hand on it: it plays on");
+  ok(!said.some((x) => x.startsWith("hand")), "and the room hears nothing of it");
+  await sleep(300);
+  stop();
+  ok(await until(() => said.includes("hand:false:ccccccccc11"), 2500) && p.state === 2, "stopped again at once: it's meant (a remote's key), so the room's paused");
+  t.pause();
+  t.play("ccccccccc11", Date.now(), performance.now());
+  ok(await playing(), "播放: on it goes");
+  // (long past the last time it was played on)
+  (t as unknown as { carriedAt: number }).carriedAt = -Infinity;
+  said.length = 0;
+  t.touched();
+  stop();
+  ok(await until(() => said.includes("hand:false:ccccccccc11"), 1500) && p.state === 2, "a click on the video: the room's paused at once, and it stays stopped");
+  t.pause();
+  t.play("ccccccccc11", Date.now(), performance.now());
+  ok(await playing(), "and on again");
+  // a phone locked: nothing plays till it's seen again
+  gw.__tubeTapFirst = true;
+  const go = p.playVideo;
+  p.playVideo = () => {};
+  (t as unknown as { carriedAt: number; touchedAt: number }).touchedAt = -Infinity;
+  (t as unknown as { carriedAt: number }).carriedAt = -Infinity;
+  said.length = 0;
+  stop();
+  ok(await until(() => said.includes("hand:false:ccccccccc11"), 8000), "it won't play on (a phone locked): the room's paused after a few seconds, so nobody's song goes by unheard");
+  t.pause();
+  p.playVideo = go;
+  for (const f of seenBy) f();
+  ok(said.includes("hand:true:ccccccccc11"), "seen again: the room plays on by itself");
+  delete gw.__tubeTapFirst;
+  t.dispose();
+});
+
 await test("tube: an ad first plays out muted, then it's ready; a video YouTube won't play here says so", async () => {
   FakeYt.conf.ads.ccccccccccc = 1900;
   const tv = tvTube();
@@ -1587,6 +1730,13 @@ await test("tube: an ad first plays out muted, then it's ready; a video YouTube 
   ok(await until(() => bad.said.includes("bad:ddddddddddd"), 3000) && bad.t.status === "bad", `won't play here: said (${bad.said.join(" ")})`);
   bad.t.play("ddddddddddd", Date.now(), performance.now());
   ok(bad.said.filter((x) => x === "bad:ddddddddddd").length === 2, "asked to play it anyway: said again, nothing starts");
+  ok(bad.t.playsThere("ddddddddddd"), "its owner keeps it to YouTube's own site: it plays there (out.ts)");
+  FakeYt.conf.bad.eeeeeeeeeee = 100;
+  const none = tvTube();
+  none.t.prepare("eeeeeeeeeee");
+  ok(await until(() => none.said.includes("bad:eeeeeeeeeee"), 3000) && !none.t.playsThere("eeeeeeeeeee"), "one that's gone doesn't, anywhere");
+  none.t.dispose();
+  delete FakeYt.conf.bad.eeeeeeeeeee;
   bad.t.dispose();
   delete FakeYt.conf.bad.ddddddddddd;
 });
@@ -1712,6 +1862,19 @@ await test("one song shared from another app (Steve on Dec 22: 网易云的歌�
   is("分享张学友的歌曲《吻别 (Live)》https://t1.kugou.com/abc (来自@酷狗音乐)", "吻别 (Live)", "张学友");
   is("《海屿你》@汽水音乐 https://qishui.douyin.com/s/iABC/", "海屿你", "");
   is("Share Groove Coverage's single “She”: https://163cn.tv/aBcD12e (@NetEase Cloud Music)", "She", "Groove Coverage");
+  // (Dec 24, the text Steve pasted: a long line of singers, the first of them; 网易云 stars out the rude word itself)
+  const starred = "分享Richard Cheese/Richard Cheese & Lounge Against The Machine的单曲《**** The World》https://y.music.163.com/m/song?id=1466774084&fx-wxqd= (@网易云音乐)";
+  is(starred, "**** The World", "Richard Cheese");
+  ok(wordsOf(sharedSong(starred)!) === "The World Richard Cheese" && wordsOf({ t: "Redbone", a: "Childish Gambino / Someone" }) === "Redbone Childish Gambino" && wordsOf({ t: "晴天", a: "" }) === "晴天", "looked for by its name and its first singer, less a starred word");
+  ok(firstOf("KAROL G / Judeline / rusowsky") === "KAROL G" && firstOf("Simon & Garfunkel") === "Simon" && firstOf("陈奕迅、王菲") === "陈奕迅" && firstOf("Jay-Z feat. Alicia Keys") === "Jay-Z", "the first of several singers");
+  const has = (title: string, t: string, a = "") => namesSong(title, { t, a }, (x) => x.replace(/風/g, "风").replace(/愛/g, "爱"));
+  const star = (title: string) => has(title, "**** The World", "Richard Cheese / Richard Cheese & Lounge Against The Machine");
+  ok(star('Richard Cheese "Funk The World" from the 2020 album "NUMBERS"') && star("Funk the World") && star("Richard Cheese - Funk The World (Live)") && star("Richard Cheese Funk The World") && star("Funk The World | Richard Cheese"), "a starred word is any word");
+  // (the two that came up for it, live)
+  ok(!star("We Are the World (2005)") && !star('Richard Cheese "We Are The World" from the album "Aperitif For Destruction" (2005)') && !star(`Richard Cheese "It's The End Of The World As We Know It" from the album`) && !star("Richard Cheese - Another Brick In The Wall"), "but the name stands by itself: We Are The World isn't it");
+  ok(has("【Official】因為愛情 陳奕迅 王菲", "因为爱情") === false && has("因为愛情 (Live)", "因为爱情") && has("周杰伦《东風破》MV", "东风破"), "Chinese names, folded as the page folds them, with no spaces round them");
+  ok(has("Mr. Brightside (Official Video)", "Mr Brightside") && has("The Killers - Mr Brightside", "Mr. Brightside") && has("Don't Stop Me Now (Remastered)", "Don’t Stop Me Now - 2011 Mix"), "marks don't matter, nor what comes after a dash or in brackets");
+  ok(!has("Redboned", "Redbone") && !has("She Will Be Loved", "He Will Be Loved"), "a word is a whole word");
   for (const other of ["分享Steve创建的歌单「派对」: https://163cn.tv/abc12XY (来自@网易云音乐)", "分享Steve的歌单《派对》: https://163cn.tv/abc12XY (来自@网易云音乐)", "分享周杰伦的专辑《叶惠美》: https://163cn.tv/abc12XY (来自@网易云音乐)", "https://163cn.tv/abc12XY", "《晴天》 周杰伦", "晴天"]) ok(sharedSong(other) === null, `not one song: ${other}`);
   const at = (from: "ne" | "qq" | "sp" | "am", link: string) => {
     const x = thingOf(from, link);

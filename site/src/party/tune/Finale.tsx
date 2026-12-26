@@ -6,6 +6,7 @@ import { reduced, setLight } from "../../lib/motion";
 import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { Buddy } from "./Buzzers";
+import { prizes } from "./ourWords";
 import { cutsOf, headline, mostOf, takes, type Finisher, type PlayedSong, type Result } from "./result";
 import { PTS_COLOR, ScoreDisc } from "./ScoreDisc";
 import "../../ui/base.css";
@@ -58,9 +59,10 @@ export function Finale({ r, note, foot }: { r: Result; /** a challenge's outcome
         </ul>
       )}
       {note}
+      {r.ours && <Prizes r={r} zh={zh} />}
       {r.songs.length > 0 && (
         <section className="fin-songs">
-          <h3>{zh ? "这张唱片放了" : "On this record"}</h3>
+          <h3>{r.ours ? (zh ? r.ours.theme.zh : `Everyone's ${r.ours.theme.en}`) : zh ? "这张唱片放了" : "On this record"}</h3>
           <ol>
             {r.songs.map((x) => (
               <SongRow key={x.key} song={x} r={r} zh={zh} />
@@ -97,11 +99,31 @@ export function Podium({ ranked }: { ranked: Finisher[] }) {
   );
 }
 
+/** 一人一首: who saw through the others most, and whose song nobody could place. */
+function Prizes({ r, zh }: { r: Result; zh: boolean }) {
+  const got = prizes(r);
+  if (!got.length) return null;
+  return (
+    <ul className="fin-prizes">
+      {got.map((g) => (
+        <li key={g.kind} style={{ ["--tc" as string]: g.who.look.color } as CSSProperties}>
+          <Buddy look={g.who.look} mood="win" small />
+          <span>
+            <small>{g.kind === "saw" ? (zh ? "最懂大家" : "Knows you all") : zh ? "藏得最深" : "Poker face"}</small>
+            <strong>{g.who.name}</strong>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SongRow({ song, r, zh }: { song: PlayedSong; r: Result; zh: boolean }) {
   const [bad, setBad] = useState(!song.art);
   const got = song.got.filter((g) => g.pts > 0);
   const best = got[0]?.pts ?? 0;
   const who = r.solo ? [] : got.map((g) => r.people.find((p) => p.id === g.id)).filter((p) => !!p);
+  const from = (song.from ?? []).map((id) => r.people.find((p) => p.id === id)).filter((p) => !!p);
   const inner = (
     <>
       {bad ? (
@@ -115,13 +137,22 @@ function SongRow({ song, r, zh }: { song: PlayedSong; r: Result; zh: boolean }) 
         <strong>{song.t}</strong>
         <small>{song.by}</small>
       </span>
-      {song.link && <ExternalLink className="fin-out" size={15} aria-hidden="true" />}
-      <span className={`fin-got ${best ? "" : "is-none"}`} style={{ ["--tc" as string]: r.solo ? PTS_COLOR[best] : who[0]?.look.color } as CSSProperties}>
+      {from.length > 0 && (
+        <span className="fin-from" style={{ ["--tc" as string]: from[0].look.color } as CSSProperties}>
+          {from.slice(0, 2).map((p) => (
+            <Buddy key={p.id} look={p.look} small />
+          ))}
+          <b>{from.map((p) => p.name).join(zh ? "和" : " & ")}</b>
+          <span className="ui-visually-hidden">{zh ? "放的" : " brought it"}</span>
+        </span>
+      )}
+      {song.link && !from.length && <ExternalLink className="fin-out" size={15} aria-hidden="true" />}
+      {!from.length && <span className={`fin-got ${best ? "" : "is-none"}`} style={{ ["--tc" as string]: r.solo ? PTS_COLOR[best] : who[0]?.look.color } as CSSProperties}>
         {who.slice(0, 3).map((p) => (
           <Buddy key={p.id} look={p.look} small />
         ))}
         <b className="tabular">{who.length > 3 ? (zh ? `${who.length} 人` : `×${who.length}`) : best ? `+${best}` : "0"}</b>
-      </span>
+      </span>}
     </>
   );
   return (

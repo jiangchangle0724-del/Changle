@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight, LayoutGrid } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { labelArt, sleeveArt, type Rec } from "../../data/records";
+import { isNewRec, labelArt, sleeveArt, type Rec } from "../../data/records";
 import { reduced } from "../../lib/motion";
-import { haptic, sfx } from "../../lib/sfx";
+import { audioRunning, haptic, sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import "../../ui/base.css";
@@ -14,7 +14,7 @@ export function Sleeve({ rec, title, small = false, now = false, discRef }: { re
   const zh = lang === "zh";
   const name = title || (zh ? rec.zh : rec.en);
   return (
-    <span className={`sl ${small ? "is-small" : ""} ${now ? "is-now" : ""}`} style={{ ["--sl-gel" as string]: rec.gel, ["--sl-deep" as string]: rec.deep }}>
+    <span className={`sl ${small ? "is-small" : ""} ${now ? "is-now" : ""} ${isNewRec(rec) ? "is-new" : ""}`} style={{ ["--sl-gel" as string]: rec.gel, ["--sl-deep" as string]: rec.deep }}>
       {!small && (
         <span className="sl-disc" ref={discRef} aria-hidden="true">
           <span className="sl-turn">
@@ -32,6 +32,7 @@ export function Sleeve({ rec, title, small = false, now = false, discRef }: { re
           {zh && !title && rec.zh !== rec.en && <small>{rec.en}</small>}
         </span>
         <img className="sl-toy" src={small ? labelArt(rec) : sleeveArt(rec)} alt="" draggable={false} loading={small ? "lazy" : "eager"} decoding="async" />
+        {isNewRec(rec) && <span className="sl-new">{small ? (zh ? "新" : "New") : zh ? "新玩法" : "New"}</span>}
         <span className="sl-shine" aria-hidden="true" />
       </span>
     </span>
@@ -121,7 +122,9 @@ export function Crate({ recs, at, onAt, onOpen, titles, discRef, disabled = fals
       if (k === undefined || k === shown.current) return;
       if (byHand.current) {
         shown.current = k;
-        sfx.tick(0.7);
+        // (never the page's first sound: a swipe can't start one on an iPhone, and one that's asked for and doesn't come
+        // is a sound that's stuck: "no sound yet" dropped in over the shelf)
+        if (audioRunning()) sfx.tick(0.7);
         haptic(6);
         onAt(recs[k].id);
       }

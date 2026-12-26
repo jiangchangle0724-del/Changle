@@ -20,7 +20,7 @@ export function modeNote(m: Mode, zh: boolean, custom: boolean, net = false): st
 }
 
 /** The rules sheet: only the ways this table can play. */
-export function Rules({ zh, custom, net = false }: { zh: boolean; custom: ReturnType<typeof usePenaltyText>["isCustom"]; net?: boolean }) {
+export function Rules({ zh, custom, net = false, real = false }: { /** 特辣 is on: its winners can prove it */ real?: boolean; zh: boolean; custom: ReturnType<typeof usePenaltyText>["isCustom"]; net?: boolean }) {
   const pays = zh ? (custom ? "受罚" : "喝一口") : custom ? "takes the penalty" : "drinks";
   return (
     <>
@@ -40,6 +40,14 @@ export function Rules({ zh, custom, net = false }: { zh: boolean; custom: Return
         {zh ? "。所有题目最后一起公布。" : ". Every title comes out at the end."}
       </p>
       <p>{zh ? `拿奖的人${pays}，平手一起。台下的人点自己的团子，往台上扔花。最后拍一张大合照，每个人都有一个称号。` : `Whoever wins ${pays}; a tie does it together. The rest tap themselves to throw things at the stage. The night ends with a group photo, and everyone goes home with a title.`}</p>
+      {real && (
+        <p>
+          <strong>{zh ? "来真的" : "For real"}</strong>{" "}
+          {zh
+            ? `特辣的奖，得奖的人可以当场证明：做到了，别人${custom ? "受罚" : "都喝一口"}；不敢，自己${custom ? "受罚两次" : "喝两口"}。碰到别人的，人家随时可以说不。`
+            : `Whoever wins an Extreme title can prove it on the spot. Done, and everybody else ${custom ? "takes the penalty" : "drinks"}. Too shy, and it's ${custom ? "the penalty, twice" : "two sips"} for them. Anyone they'd have to touch can say no.`}
+        </p>
+      )}
       <p>
         {zh
           ? `想换题库或玩法，${net ? "主人" : ""}随时点灯牌下面的「换题库」${net ? "" : "，或者右上角的 ⋯"}。拍完合照也能换了再来几个。`

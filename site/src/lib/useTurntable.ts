@@ -1,9 +1,17 @@
 import { animate, useMotionValue, type MotionValue } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { mindFrames } from "./frames";
+import { oops } from "./oops";
+import { safely } from "./safely";
 
 const DEG = 180 / Math.PI;
 
 export const expoOut = (p: number) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+
+/** A motion still not over this long after it should be (ms) won't be: the table is where it was going. */
+const LATE = 900;
+/** the springs here are at rest within this (seconds) */
+const SPRING = 1.6;
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 const normalize = (deg: number) => ((deg + 540) % 360) - 180;
@@ -90,20 +98,22 @@ export function useTurntable(opts: TurntableOptions): Turntable {
 
   useEffect(() => {
     lastTick.current = indexAt(rotation.get());
-    return rotation.on("change", (r) => {
-      const i = indexAt(r);
-      if (quiet.current) {
+    return rotation.on(
+      "change",
+      safely((r: number) => {
+        const i = indexAt(r);
+        if (i === lastTick.current) return;
         lastTick.current = i;
-        return;
-      }
-      if (i !== lastTick.current) {
-        lastTick.current = i;
-        cbs.current.onTick?.(i);
-      }
-    });
+        if (!quiet.current) cbs.current.onTick?.(i);
+      }),
+    );
   }, [rotation, indexAt]);
 
+  /** Set as a motion begins: when it should long have ended, and hasn't. */
+  const due = useRef(0);
+
   const finish = useCallback(() => {
+    window.clearTimeout(due.current);
     setSpinning(false);
     const i = indexAt(rotation.get());
     setFrontIndex(i);
@@ -116,8 +126,32 @@ export function useTurntable(opts: TurntableOptions): Turntable {
   );
 
   const stopAnim = () => {
+    window.clearTimeout(due.current);
     anim.current?.stop();
     anim.current = null;
+  };
+
+  /**
+   * What happens next in a game waits for the table to stand still, and a phone can stop drawing in the middle of a
+   * turn (frames.ts). Its clock goes on: `seconds` and a moment later the table is where it was going, settled like any
+   * other time. Whoever the bottle picked has their two cards, whatever their phone draws.
+   */
+  const inTheEnd = (target: number, seconds: number) => {
+    window.clearTimeout(due.current);
+    const at = performance.now() + seconds * 1000 + LATE;
+    due.current = window.setTimeout(() => {
+      anim.current?.stop();
+      anim.current = null;
+      // (a phone back from its lock screen is only late)
+      if (document.visibilityState === "visible" && performance.now() - at < 1000) {
+        oops("error", new Error("a table that never came to rest"));
+        mindFrames();
+      }
+      quiet.current = true;
+      rotation.set(target);
+      quiet.current = false;
+      finish();
+    }, seconds * 1000 + LATE);
   };
 
   const coast = useCallback(
@@ -134,6 +168,7 @@ export function useTurntable(opts: TurntableOptions): Turntable {
         setSpinning(true);
         cbs.current.onPlan?.({ index: indexAt(target), delta: target - current, duration: 0.6 });
         anim.current = animate(rotation, target, { type: "spring", stiffness: 180, damping: 22, onComplete: finish });
+        inTheEnd(target, SPRING);
         return;
       }
       const distance = v / friction;
@@ -144,6 +179,7 @@ export function useTurntable(opts: TurntableOptions): Turntable {
       setSpinning(true);
       cbs.current.onPlan?.({ index: indexAt(target), delta: target - current, duration });
       anim.current = animate(rotation, target, { duration, ease: expoOut, onComplete: finish });
+      inTheEnd(target, duration);
     },
     [finish, friction, rotation, snapTarget, indexAt, count, step, snap],
   );
@@ -162,7 +198,9 @@ export function useTurntable(opts: TurntableOptions): Turntable {
     dragged.current = false;
     travel.current = 0;
     lastAngle.current = angleOf(e);
-    samples.current = [{ t: performance.now(), a: lastAngle.current }];
+    // (when the finger did it, not when the page hears of it: a busy phone hears of a whole flick late and at once,
+    // and by its own clock that was a throw with all one's might, or none at all; found 2026-12-24)
+    samples.current = [{ t: e.timeStamp, a: lastAngle.current }];
     // capture only once it is really a drag: a plain tap must still reach the plate under the finger
     captured.current = false;
   };
@@ -185,28 +223,27 @@ export function useTurntable(opts: TurntableOptions): Turntable {
       }
     }
     rotation.set(rotation.get() + delta);
-    const now = performance.now();
+    const now = e.timeStamp;
     const s = samples.current;
     s.push({ t: now, a: s[s.length - 1].a + delta });
     while (s.length > 2 && now - s[0].t > 90) s.shift();
   };
 
-  const endDrag = (_e: ReactPointerEvent<Element>) => {
-    if (!dragging.current) return;
+  const letGo = (velocity: number) => {
     dragging.current = false;
-    const s = samples.current;
-    const now = performance.now();
-    let velocity = 0;
-    if (s.length >= 2) {
-      const first = s[0];
-      const last = s[s.length - 1];
-      const dt = Math.max(1, last.t - first.t);
-      // ignore a stale finger that paused before lifting
-      velocity = now - last.t > 80 ? 0 : ((last.a - first.a) / dt) * 1000;
-    }
     coast(Math.max(-2400, Math.min(2400, velocity)));
     if (dragged.current) window.setTimeout(() => (dragged.current = false), 0);
   };
+  const onPointerUp = (e: ReactPointerEvent<Element>) => {
+    if (!dragging.current) return;
+    const s = samples.current;
+    const first = s[0];
+    const last = s[s.length - 1];
+    // a finger that paused before lifting isn't throwing
+    letGo(s.length < 2 || e.timeStamp - last.t > 80 ? 0 : ((last.a - first.a) / Math.max(1, last.t - first.t)) * 1000);
+  };
+  // the finger was taken off it (the phone, or a seat that is lifted instead): not a throw either
+  const onPointerCancel = () => dragging.current && letGo(0);
 
   const spinTo = useCallback(
     (index: number) => {
@@ -225,6 +262,7 @@ export function useTurntable(opts: TurntableOptions): Turntable {
       setSpinning(true);
       cbs.current.onPlan?.({ index, delta: target - current, duration: 0.8 });
       anim.current = animate(rotation, target, { type: "spring", stiffness: 120, damping: 20, onComplete: finish });
+      inTheEnd(target, SPRING);
     },
     [finish, rotation, step],
   );
@@ -246,6 +284,7 @@ export function useTurntable(opts: TurntableOptions): Turntable {
       setSpinning(true);
       if (p.duration <= 0.9) anim.current = animate(rotation, target, { type: "spring", stiffness: 150, damping: 21, onComplete: finish });
       else anim.current = animate(rotation, target, { duration: p.duration, ease: expoOut, onComplete: finish });
+      inTheEnd(target, Math.max(SPRING, p.duration));
     },
     [count, finish, rotation, step],
   );
@@ -280,7 +319,7 @@ export function useTurntable(opts: TurntableOptions): Turntable {
     step,
     frontIndex,
     spinning,
-    handlers: { onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag },
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
     spinTo,
     flick,
     wasDragged: () => dragged.current,

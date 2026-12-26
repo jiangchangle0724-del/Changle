@@ -18,6 +18,8 @@ export const LOW_STEPS = 3;
 
 /** A good with a limit, on a list taking orders. */
 export interface StockedGood {
+  id: string;
+  offerId: string;
   name: string;
   variant: string;
   unit: Unit;
@@ -25,6 +27,8 @@ export interface StockedGood {
   sold: number;
   least: number;
   step: number;
+  /** how many wait to hear it's back (到货告诉我, T126) */
+  waiting: number;
 }
 
 /** What an order brings to the pulse. */
@@ -50,18 +54,18 @@ export interface Pulse {
   todo: { confirm: number; pay: number; hand: number };
   /** the goods in the most of the window's orders that stand, as they were ordered */
   best: { name: string; orders: number }[];
-  /** goods taking orders that are running low, the fewest left first: what's left in thousandths of its unit (sold out: less than an order takes) */
-  low: { name: string; unit: Unit; left: number; out: boolean }[];
+  /** goods taking orders that are running low, the most waited for first, then the fewest left: what's left in thousandths of its unit (sold out: less than an order takes), and which they are, for the stock sheet (T126) */
+  low: { id: string; offerId: string; name: string; unit: Unit; left: number; out: boolean; waiting: number }[];
   /** 接下来 (T81): the next booked times orders are to be handed over at, the soonest first */
   next: NextHand[];
 }
 
-/** Goods running low among these: sold out (less left than an order takes), or LOW_STEPS steps or fewer left; the fewest left first. */
+/** Goods running low among these: sold out (less left than an order takes), or LOW_STEPS steps or fewer left; the most waited for first, then the fewest left. */
 export function lowOf(goods: readonly StockedGood[]): Pulse["low"] {
   return goods
-    .map((good) => ({ name: fullName(good), unit: good.unit, left: Math.max(0, good.stock - good.sold), out: good.stock - good.sold < good.least, step: good.step }))
+    .map((good) => ({ id: good.id, offerId: good.offerId, name: fullName(good), unit: good.unit, left: Math.max(0, good.stock - good.sold), out: good.stock - good.sold < good.least, step: good.step, waiting: good.waiting }))
     .filter((good) => good.out || good.left <= LOW_STEPS * good.step)
-    .sort((a, b) => Number(b.out) - Number(a.out) || a.left / a.step - b.left / b.step)
+    .sort((a, b) => Number(b.out) - Number(a.out) || (a.out ? b.waiting - a.waiting : 0) || a.left / a.step - b.left / b.step)
     .slice(0, PULSE_LOW)
     .map(({ step: _step, ...good }) => good);
 }

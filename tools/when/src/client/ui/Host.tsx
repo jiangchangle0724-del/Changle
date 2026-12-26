@@ -19,26 +19,31 @@ export function ManageSheet({ state, say, late, place, onAct, onOpen, onClose }:
   return (
     <Sheet title={t("hostTitle")} onClose={onClose}>
       <ul class="rows">
-        <li>
-          <button type="button" class="row-btn row-icon" onClick={() => onOpen("invited")}>
-            <ListChecks {...icon} />
-            <span>
-              <b>{t("invitedTitle")}</b>
-              <small>{names || (state.seats ? t("seatsN", { n: state.seats }) : t("invitedWhy"))}</small>
-            </span>
-            <ChevronRight {...icon} />
-          </button>
-        </li>
-        <li>
-          <button type="button" class="row-btn row-icon" onClick={() => onOpen("deadline")}>
-            <CalendarX2 {...icon} />
-            <span>
-              <b>{t("deadlineTitle")}</b>
-              <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineAuto", { when: say.moment(state.deadline) }) : say.moment(state.deadline)}</small>
-            </span>
-            <ChevronRight {...icon} />
-          </button>
-        </li>
+        {/* (every week: who is asked, by when, and how many it takes is behind them) */}
+        {!state.weekly && (
+          <>
+            <li>
+              <button type="button" class="row-btn row-icon" onClick={() => onOpen("invited")}>
+                <ListChecks {...icon} />
+                <span>
+                  <b>{t("invitedTitle")}</b>
+                  <small>{names || (state.seats ? t("seatsN", { n: state.seats }) : t("invitedWhy"))}</small>
+                </span>
+                <ChevronRight {...icon} />
+              </button>
+            </li>
+            <li>
+              <button type="button" class="row-btn row-icon" onClick={() => onOpen("deadline")}>
+                <CalendarX2 {...icon} />
+                <span>
+                  <b>{t("deadlineTitle")}</b>
+                  <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineAuto", { when: say.moment(state.deadline) }) : say.moment(state.deadline)}</small>
+                </span>
+                <ChevronRight {...icon} />
+              </button>
+            </li>
+          </>
+        )}
         {/* (for a call nobody goes anywhere) */}
         {!say.call && (
           <li>
@@ -52,30 +57,32 @@ export function ManageSheet({ state, say, late, place, onAct, onOpen, onClose }:
             </button>
           </li>
         )}
-        <li>
-          <div class="row-btn row-icon">
-            <UsersRound {...icon} />
-            <span>
-              <b id="min-label">{t("minPeople")}</b>
-              <small>{t("minWhy")}</small>
-            </span>
-            <div class="stepper" role="group" aria-labelledby="min-label">
-              <button type="button" aria-label={t("fewer")} disabled={state.minPeople <= 1} onClick={() => onAct({ do: "edit", minPeople: state.minPeople - 1 })}>
-                −
-              </button>
-              <output aria-live="polite">{state.minPeople}</output>
-              <button type="button" aria-label={t("more")} disabled={state.minPeople >= 40} onClick={() => onAct({ do: "edit", minPeople: state.minPeople + 1 })}>
-                +
-              </button>
+        {!state.weekly && (
+          <li>
+            <div class="row-btn row-icon">
+              <UsersRound {...icon} />
+              <span>
+                <b id="min-label">{t("minPeople")}</b>
+                <small>{t("minWhy")}</small>
+              </span>
+              <div class="stepper" role="group" aria-labelledby="min-label">
+                <button type="button" aria-label={t("fewer")} disabled={state.minPeople <= 1} onClick={() => onAct({ do: "edit", minPeople: state.minPeople - 1 })}>
+                  −
+                </button>
+                <output aria-live="polite">{state.minPeople}</output>
+                <button type="button" aria-label={t("more")} disabled={state.minPeople >= 40} onClick={() => onAct({ do: "edit", minPeople: state.minPeople + 1 })}>
+                  +
+                </button>
+              </div>
             </div>
-          </div>
-        </li>
+          </li>
+        )}
         <li>
           <button type="button" class="row-btn row-icon" onClick={() => onOpen("proxy")}>
             <HandHelping {...icon} />
             <span>
-              <b>{t("proxyTitle")}</b>
-              <small>{t("proxyWhy")}</small>
+              <b>{t(state.weekly ? "weekAdd" : "proxyTitle")}</b>
+              <small>{t(state.weekly ? "weekAddWhy" : "proxyWhy")}</small>
             </span>
             <ChevronRight {...icon} />
           </button>
@@ -121,8 +128,8 @@ export function AdminSheet({ code, onClose }: { code: string; onClose: () => voi
   );
 }
 
-/** Someone at the table, to the host: what they gave, whether it can go on without them, and out. */
-export function PersonSheet({ person, tone, onAct, onFill, onOnly, onClose }: { person: Person; tone: number; onAct: (action: HostAction) => void; onFill: (id: string) => void; onOnly: () => void; onClose: () => void }) {
+/** Someone at the table, to the host: what they gave, whether it can go on without them, and out. `weekly`: where it is every week, whether they come every week, and to the next one. */
+export function PersonSheet({ person, tone, weekly, onAct, onFill, onOnly, onClose }: { person: Person; tone: number; weekly?: { every: 1 | 2 | undefined; comes: boolean; onComes: (comes: boolean) => void }; onAct: (action: HostAction) => void; onFill: (id: string) => void; onOnly: () => void; onClose: () => void }) {
   useLang();
   const [asking, setAsking] = useState(false);
   const n = Object.keys(person.answers).length;
@@ -131,23 +138,31 @@ export function PersonSheet({ person, tone, onAct, onFill, onOnly, onClose }: { 
       <p class="person-line">
         <Face name={person.name} tone={tone} size={52} />
         <span>
-          {n === 0 ? t("slotsNone") : n === 1 ? t("slotsPickedOne") : t("slotsPicked", { n })}
-          {person.proxy && <small>{t("proxyNote")}</small>}
+          {weekly ? t(weekly.every === 2 ? "personWeekly" : weekly.every === 1 ? "personMaybe" : "personSome") : n === 0 ? t("slotsNone") : n === 1 ? t("slotsPickedOne") : t("slotsPicked", { n })}
+          {person.proxy && !weekly && <small>{t("proxyNote")}</small>}
         </span>
       </p>
-      <button type="button" class="btn btn-quiet btn-block" onClick={onOnly}>
-        {t("onlyThem", { name: person.name })}
-      </button>
-      {person.proxy && (
-        <button type="button" class="btn btn-quiet btn-block" onClick={() => onFill(person.id)}>
-          {t("proxyEdit", { name: person.name })}
+      {weekly ? (
+        <button type="button" class="btn btn-ink btn-block btn-lg" onClick={() => weekly.onComes(!weekly.comes)}>
+          {t(weekly.comes ? "personOut" : "personIn")}
         </button>
+      ) : (
+        <>
+          <button type="button" class="btn btn-quiet btn-block" onClick={onOnly}>
+            {t("onlyThem", { name: person.name })}
+          </button>
+          {person.proxy && (
+            <button type="button" class="btn btn-quiet btn-block" onClick={() => onFill(person.id)}>
+              {t("proxyEdit", { name: person.name })}
+            </button>
+          )}
+          <button type="button" class="btn btn-quiet btn-block" aria-pressed={person.must} onClick={() => onAct({ do: "must", id: person.id, must: !person.must })}>
+            <IconStar size={16} />
+            {person.must ? t("unmarkMust") : t("markMust")}
+          </button>
+          <p class="hint">{t("mustNote")}</p>
+        </>
       )}
-      <button type="button" class="btn btn-quiet btn-block" aria-pressed={person.must} onClick={() => onAct({ do: "must", id: person.id, must: !person.must })}>
-        <IconStar size={16} />
-        {person.must ? t("unmarkMust") : t("markMust")}
-      </button>
-      <p class="hint">{t("mustNote")}</p>
       {asking ? (
         <div class="confirm" role="alert">
           <p>{t("removeAsk", { name: person.name })}</p>
@@ -169,8 +184,8 @@ export function PersonSheet({ person, tone, onAct, onFill, onOnly, onClose }: { 
   );
 }
 
-/** Fill in for someone (代填): whose times. A name filled in for before goes on with that row. */
-export function ProxySheet({ people, onStart, onClose }: { people: readonly Person[]; onStart: (name: string) => void; onClose: () => void }) {
+/** Fill in for someone (代填): whose times. A name filled in for before goes on with that row. `weekly`: there is nothing to fill in, they come every week. */
+export function ProxySheet({ people, weekly = false, onStart, onClose }: { people: readonly Person[]; weekly?: boolean; onStart: (name: string) => void; onClose: () => void }) {
   useLang();
   const [typed, setTyped] = useState("");
   const name = typed.trim();
@@ -178,7 +193,7 @@ export function ProxySheet({ people, onStart, onClose }: { people: readonly Pers
   const self = name ? people.find((p) => !p.proxy && sameName(p.name, name)) : undefined;
   const before = name ? people.find((p) => p.proxy && sameName(p.name, name)) : undefined;
   return (
-    <Sheet title={t("proxyTitle")} onClose={onClose}>
+    <Sheet title={t(weekly ? "weekAdd" : "proxyTitle")} onClose={onClose}>
       <form
         class="who-form"
         onSubmit={(event) => {
@@ -186,9 +201,9 @@ export function ProxySheet({ people, onStart, onClose }: { people: readonly Pers
           if (name && !self) onStart(name);
         }}
       >
-        <p class="hint">{t("proxyNote")}</p>
+        <p class="hint">{t(weekly ? "weekAddNote" : "proxyNote")}</p>
         <label class="field">
-          <span class="field-label">{t("proxyWho")}</span>
+          <span class="field-label">{t(weekly ? "weekAddWho" : "proxyWho")}</span>
           <input data-autofocus type="text" maxLength={16} value={typed} placeholder={t("proxyPlaceholder")} enterkeyhint="go" onInput={(event) => setTyped(event.currentTarget.value)} />
         </label>
         {self && (
@@ -197,7 +212,7 @@ export function ProxySheet({ people, onStart, onClose }: { people: readonly Pers
           </p>
         )}
         <button type="submit" class="btn btn-ink btn-block btn-lg" disabled={!name || !!self}>
-          {before ? t("proxyGoOn", { name: before.name }) : t("proxyGo")}
+          {weekly ? t("weekAddGo") : before ? t("proxyGoOn", { name: before.name }) : t("proxyGo")}
         </button>
       </form>
     </Sheet>

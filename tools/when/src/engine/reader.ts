@@ -2,10 +2,11 @@
 // period: "周六晚上", "12月26日 · 18–24 点". In a call between places (call.ts) by the reader's own
 // clock, and by the hour, since an evening here is a morning there: "周日 9–14 点", "12月27日 ·
 // 中国时间". What the screens show goes through here; what is kept doesn't.
-import { hoursSaid, periodOf, placesAt, slotThere, thereAt, thereDate, thereFull, thereShort } from "./call";
+import { hoursSaid, periodOf, placesAt, slotThere, thereAt, thereDate, thereEvery, thereFull, thereShort } from "./call";
 import { deadlineLabel, deadlineSoon } from "./deadline";
-import { spanLabel, whenLabel, type Span } from "./minutes";
-import { clock, dateLabel, hoursLabel, partHeading, partHeadingShort, partLabel, partRange, weekdayLabel } from "./slots";
+import { everyWhen, spanLabel, whenLabel, type Span } from "./minutes";
+import { clock, dateLabel, everyLabel, hoursLabel, partHeading, partHeadingShort, partLabel, partRange, weekdayLabel } from "./slots";
+import { capital } from "./text";
 import type { Day, EventState, Lang, Part } from "./types";
 import { timeName, VANCOUVER, wallAt } from "./zone";
 
@@ -57,6 +58,9 @@ export function readerOf(asked: Pick<EventState, "grain" | "hours" | "places">, 
       const said = thereFull(at(day, part, from, to), lang);
       return zh && from !== undefined && to === undefined ? `${said} 开始` : said;
     },
+    /** Where it is every week: "每周六", "Every Saturday"; and with its hours, "每周六 晚上 19–21 点", in a call "每周日 9–14 点". */
+    every: (day: Day, part: Part, from?: number): string => capital(everyLabel(call ? at(day, part, from).day : day, lang)),
+    everyFull: (day: Day, part: Part, from?: number, to?: number): string => capital(call ? thereEvery(at(day, part, from, to), lang) : everyWhen(day, part, lang, from, to)),
     /** The day it falls on, by this clock. */
     dayOf: (day: Day, part: Part, from?: number): Day => (call ? at(day, part, from).day : day),
     /** What part of the day it is: its period, or, in a call, what its hours are here. */
