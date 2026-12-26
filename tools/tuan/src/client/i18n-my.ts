@@ -1718,6 +1718,7 @@ export const MY_STRINGS = {
   printNext: { zh: "下一页", en: "The next page" },
   printWeChat: { zh: "微信里存不了 PDF。长按图片存到相册，或者点右上角「…」，用浏览器打开再存。", en: "WeChat can't save a PDF. Press and hold the picture to save it, or tap … at the top right and open this in your browser." },
   labelsButton: { zh: "打印标签", en: "Print labels" },
+  momentsButton: { zh: "发朋友圈", en: "Moments" },
   xhsButton: { zh: "发小红书", en: "RedNote" },
   xhsTitle: { zh: "发小红书", en: "Post on RedNote (Xiaohongshu)" },
   xhsTitleLabel: { zh: "标题", en: "Title" },

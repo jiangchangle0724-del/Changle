@@ -53,6 +53,26 @@ export function lines(ctx: CanvasRenderingContext2D, text: string, width: number
   return kept;
 }
 
+/** As large as `most`, or as fits `width`. */
+export function fit(ctx: CanvasRenderingContext2D, words: string, font: (size: number) => string, most: number, width: number) {
+  ctx.font = font(most);
+  const wide = ctx.measureText(words).width;
+  if (wide > width) ctx.font = font(Math.floor((most * width) / wide));
+}
+
+/** A row of round dots. */
+export function dotted(ctx: CanvasRenderingContext2D, from: number, to: number, y: number, ink: string) {
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.setLineDash([1, 17]);
+  ctx.beginPath();
+  ctx.moveTo(from, y);
+  ctx.lineTo(to, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
