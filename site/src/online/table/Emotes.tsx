@@ -59,7 +59,7 @@ export function Emotes({ seat, onFire }: { seat: SeatView; onFire?: () => void }
             }}
           >
             <Art name="rocket" />
-            {lang === "zh" ? "放烟花" : "Fireworks"}
+            {lang === "zh" ? "庆祝" : "Celebrate"}
             <Tick />
           </button>
         )}

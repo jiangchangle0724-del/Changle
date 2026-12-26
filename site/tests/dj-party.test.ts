@@ -6,9 +6,10 @@ import { typedAs } from "../src/data/pinyin";
 import { toSimplified } from "../src/data/t2s";
 import { albumOf } from "../src/party/dj/album";
 import { isXmas, JUMP_MS, jumpAt, moveAt, poseAt, propsOf, STEP_BEATS } from "../src/party/dj/crowd/moves";
+import { isKaraoke } from "../src/shared/dj/youtube";
 import { clockOf } from "../src/party/dj/now";
 import { FACE_FROM } from "../src/party/dj/phone/faces";
-import { folder, pickOf, saidSong, searchBook, singerTyped, tidy, wordsFor, type Book, type Entry } from "../src/party/dj/phone/songs";
+import { folder, pickOf, saidSong, searchBook, singerTyped, tidy, tidySung, wordsFor, type Book, type Entry } from "../src/party/dj/phone/songs";
 import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
 import { fitAlone, fitBeside } from "../src/party/dj/tv/fit";
@@ -139,6 +140,19 @@ test("a video's title as people say the song", () => {
     ["Flowers", "Miley Cyrus - Topic", ["Flowers", "Miley Cyrus"]],
   ] as const)
     eq(Object.values(tidy({ id: "x", t, a })), want, t);
+});
+
+test("KTV 模式 (Steve on Dec 25): which videos are made to be sung to, and what song one is", () => {
+  const h = (t: string, a = "", s?: number) => ({ id: "x", t, a, ...(s ? { s } : {}) });
+  for (const [t, a] of [["周杰倫【晴天】KTV 導唱"], ["Adele - Someone Like You (Karaoke Version)"], ["后来 刘若英 伴奏 高音质"], ["Yellow - Coldplay", "Sing King"], ["告白氣球 卡拉OK"], ["小幸運 (Instrumental)"], ["우리의 밤 노래방"], ["Lemon カラオケ"]] as [string, string?][]) ok(isKaraoke(h(t, a)), `${t} is`);
+  for (const [t, a, s] of [["周杰倫 Jay Chou【晴天 Sunny Day】Official MV", "周杰倫 Jay Chou"], ["Yellow (Official Video)", "Coldplay"], ["2026 KTV 必點歌曲串燒", "Hits", 5400]] as [string, string, number?][]) ok(!isKaraoke(h(t, a, s)), `${t} isn't`);
+  for (const [t, a, want] of [
+    ["周杰倫 Jay Chou - 晴天 Sunny Day【KTV導唱】", "KTV 歡唱", ["晴天 Sunny Day", "周杰倫 Jay Chou"]],
+    ["Adele - Someone Like You (Karaoke Version)", "Sing King", ["Someone Like You", "Adele"]],
+    ["陈奕迅《十年》KTV伴奏版", "伴奏网", ["十年", "陈奕迅"]],
+    ["KTV", "KTV", ["KTV", "KTV"]],
+  ] as const)
+    eq(Object.values(tidySung(h(t, a))), want, t);
 });
 
 test("a song's colours: the liveliest in its picture, light enough for night words; none in a grey one", () => {
