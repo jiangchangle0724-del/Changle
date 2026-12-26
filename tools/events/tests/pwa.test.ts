@@ -4,10 +4,12 @@ import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import names from "../dist/names.json";
+import { renderAdmin, renderSubmit } from "../src/forms";
 import { renderOffline, renderPage, TOKENS } from "../src/hub";
 import { KEEP_PAGES, KEPT_PAGE, SERVICE_WORKER } from "../src/pwa";
 import { LIVE_KEY } from "../src/publish";
 import type { Published } from "../src/types";
+import { renderWeekly } from "../src/weekly";
 
 const NOW = Date.parse("2026-12-03T17:00:00Z");
 const pub: Published = { runId: "2026-12-03", generatedAt: "2026-12-03T13:40:00Z", from: "2026-12-03", to: "2026-12-16", count: 0, events: [] };
@@ -59,8 +61,14 @@ describe("the manifest, the icons, the offline page", () => {
   });
 
   it("the page's script is asked for by what's in it, so a new page never runs an old one", () => {
-    expect(names).toEqual({ app: expect.stringMatching(/^app-[A-Z0-9]{8}\.js$/), weekly: expect.stringMatching(/^weekly-[A-Z0-9]{8}\.js$/) });
+    expect(names).toEqual({ app: expect.stringMatching(/^app-[A-Z0-9]{8}\.js$/), weekly: expect.stringMatching(/^weekly-[A-Z0-9]{8}\.js$/), plain: expect.stringMatching(/^plain-[A-Z0-9]{8}\.js$/) });
     expect(renderPage(pub, new URLSearchParams(), "zh", NOW)).toContain(`<script type="module" src="/go/a/${names.app}"></script>`);
+  });
+
+  it("whatever is pinned to an iPhone's screen stays where it is on every page: the app's script does that, and the small one where there's none of it", () => {
+    const has = (page: string) => [names.app, names.plain].filter((name) => page.includes(`<script type="module" src="/go/a/${name}"></script></head>`));
+    expect(has(renderPage(pub, new URLSearchParams(), "zh", NOW))).toEqual([names.app]);
+    for (const page of [renderPage(null, new URLSearchParams(), "zh", NOW), renderSubmit("zh"), renderSubmit("en"), renderAdmin(), renderWeekly(pub, "zh", NOW), renderWeekly(null, "en", NOW), renderOffline("zh")]) expect(has(page)).toEqual([names.plain]);
   });
 });
 
