@@ -1,13 +1,17 @@
 import { ART } from "../lib/art";
-import { festive } from "../lib/skin";
+import { skin } from "../lib/skin";
+import type { Skin } from "../shared/season";
 import type { Hour } from "./daylight";
 
 /** The room's pictures and where its lanterns hang: for Room.tsx, and for the page's own first picture (scripts/openings.ts). */
 type Name = `${"city" | "room" | "clouds" | "bank"}-${Hour}` | "soft" | "soft-dusk" | "soft-day" | "lantern" | "plane";
 /** (the room by night keeps the name it had when there was only the night: a page from before may still ask for it) */
-export const roomArt = (name: Name) => (festive() && name.startsWith("room") ? xmasRoom(name.slice(5) as Hour) : `${ART}/tv/${name === "room-night" ? "room" : name}.webp`);
-/** The room dressed for Christmas (scripts/art/xmas.py): red velvet, a tree by the window, greenery along the booth. */
-export const xmasRoom = (hour: Hour) => `/art/xmas/v1/room${hour === "night" ? "" : `-${hour}`}.webp`;
+export const roomArt = (name: Name) => {
+  const worn = name.startsWith("room") && skin();
+  return worn ? feastRoom(worn, name.slice(5) as Hour) : `${ART}/tv/${name === "room-night" ? "room" : name}.webp`;
+};
+/** The room dressed for a feast: a tree by the window (scripts/art/xmas.py), a tall clock and balloons (newyear.py). */
+export const feastRoom = (worn: Skin, hour: Hour) => `/art/${worn}/v1/room${hour === "night" ? "" : `-${hour}`}.webp`;
 
 /** Paper lanterns in front of the window: the middle of each one's paper on the stage, and how wide its picture is. */
 export const LANTERNS = [
