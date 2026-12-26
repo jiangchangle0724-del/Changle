@@ -23,8 +23,9 @@ const THIN = 6;
 
 /** Whether they have grown before the person's eyes since the page was opened: after that they are simply there. */
 let grown = false;
-/** The flowers as they were last drawn, and whose: what has come in since is seen to grow. */
+/** The flowers as they were last drawn, and whose: what has come in since is seen to grow, what was filed to take its colour. */
 let last: { whose: string; plants: Plant[] } | null = null;
+const said = ({ look }: Plant): string => [look.seeds, ...look.petals.map((p) => p.ink)].join();
 
 /** What of the flower is asked about: a category (null, the unsorted), or what was kept. */
 type Part = { category: string | null } | "kept";
@@ -78,7 +79,7 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
       });
       if (!scene.current) return setFlat(true);
       if (alone) return scene.current.plant(plants(), 0), alone(scene.current);
-      const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), was = grown && last?.whose === whose && last.plants.some((p, i) => p.look.petals.length !== here[i]!.look.petals.length || p.look.seeds !== here[i]!.look.seeds) ? last.plants : null;
+      const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), was = grown && last?.whose === whose && last.plants.some((p, i) => said(p) !== said(here[i]!)) ? last.plants : null;
       scene.current.plant(was ?? here, now.current.at);
       if (was) later = setTimeout(() => scene.current?.plant(plants(), now.current.at), 900);
       last = { whose, plants: here };
