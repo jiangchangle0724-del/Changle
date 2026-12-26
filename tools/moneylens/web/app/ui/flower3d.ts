@@ -15,7 +15,7 @@ export type View = { /** how high the eye stands, in degrees from the flower's s
 
 const TURN = Math.PI * (3 - Math.sqrt(5)); // the angle from one leaf, petal or seed to the next, in nature
 const MOST = 160, FIELDS = 16, SEED = 8;
-const [ANG, BASE, TILT, LEN, WID, CUP, CURL, PHASE, LIFT, RING, GROWN, FADE, INK, , , OPEN] = Array.from({ length: FIELDS }, (_, i) => i) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+const ANG = 0, BASE = 1, TILT = 2, LEN = 3, CURL = 6, LIFT = 8, RING = 9, GROWN = 10, FADE = 11, INK = 12, OPEN = 15; // (width, cup and the petal's own number are only read by the shader)
 
 // ---------- the shaders ----------
 /** Where a petal's point (u along it, v across) is. a: angle, base, tilt, length; b: width, cup, curl, phase; c: lift, ring (0 outside), grown, faded. */
@@ -38,43 +38,46 @@ vec3 petal(vec2 q,vec4 a,vec4 b,vec4 c,float open){
 }`;
 const HEAD = "#version 300 es\nprecision highp float;";
 const IN = "layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;layout(location=3)in vec4 c;layout(location=4)in vec4 k;uniform mat4 M,V,S;";
-const PETAL_VS = `${HEAD}${IN}out vec3 N,P,K;out vec2 U;out vec4 L;out vec3 C;${PETAL}
+/** Seen from above an inner petal lies over an outer one, and the seeds over all: drawn a little nearer than they are, they never cut through one another. */
+const OVER = `uniform vec3 E;uniform float O;vec4 over(vec4 w,float b){vec4 g=V*w,n=V*vec4(w.xyz+normalize(E-w.xyz)*b*O*length(M[0].xyz),1.);g.z=n.z/n.w*g.w;return g;}`;
+const PETAL_VS = `${HEAD}${IN}out vec3 N,P,K;out vec2 U;out vec4 L;out vec3 C;${OVER}${PETAL}
 void main(){vec3 p=petal(q,a,b,c,k.w);float h=.012,u=min(q.x,.965),v=q.y*mix(1.,.8,smoothstep(.9,1.,q.x));
  vec3 s=petal(vec2(u+h,v),a,b,c,k.w)-petal(vec2(max(u-h,0.),v),a,b,c,k.w),t=petal(vec2(u,v+h),a,b,c,k.w)-petal(vec2(u,v-h),a,b,c,k.w);
- N=mat3(M)*cross(s,t);vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;U=q;C=vec3(c.w,b.w,c.x);L=S*w;gl_Position=V*w;}`;
+ N=mat3(M)*cross(s,t);vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;U=q;C=vec3(c.w,b.w,c.x);L=S*w;gl_Position=over(w,c.y*smoothstep(.25,.8,k.w));}`;
 const PETAL_SHADE = `${HEAD}${IN}${PETAL}void main(){gl_Position=S*M*vec4(petal(q,a,b,c,k.w),1.);}`;
 /** What the light sees first is lit; soft at the edge, a little differently at every point. */
 const SHADE = (spread: string) => `uniform highp sampler2DShadow D;uniform vec3 E,Y;uniform float T;
-float lit(vec4 l,float off){vec3 s=l.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;s.z-=off;float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.283,n=0.;
+float lit(vec4 l,float off){vec3 s=l.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;s.z-=off*T;float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.283,n=0.;
  for(int i=0;i<16;i++){float d=sqrt((float(i)+.5)/16.)*${spread}*T,t=float(i)*2.399963+r;n+=texture(D,vec3(s.xy+d*vec2(cos(t),sin(t)),s.z));}return n/16.;}
 vec3 seen(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}`;
 const PETAL_FS = `${HEAD}in vec3 N,P,K;in vec2 U;in vec4 L;in vec3 C;out vec4 o;${SHADE(".012")}
 void main(){vec3 v=normalize(E-P),n=normalize(N);if(dot(n,v)<0.)n=-n;float u=U.x,e=abs(U.y),s=lit(L,.0024);
  // deep at the heart, clear in the middle, paler at the lip and the edge
- vec3 c=K;c=mix(c*c*vec3(.92,.80,1.)+c*.18,c,smoothstep(0.,.55,u));c=mix(c,vec3(1.),smoothstep(.40,1.,u)*.30+smoothstep(.70,1.,e)*.12*u);
+ vec3 c=K;c=mix(c*c*vec3(.92,.80,1.)+c*.18,c,smoothstep(0.,.55,u));c=mix(c,vec3(1.),smoothstep(.45,1.,u)*.20+smoothstep(.72,1.,e)*.10*u);
  float vein=sin(U.y*(1.+u*.35)*27.+sin(u*5.+C.y*20.)*1.4)*sin(U.y*11.+C.y*30.);c*=1.+.045*vein*smoothstep(.05,.3,u)*(1.-u);
  float d=dot(n,Y),w=clamp((d+.4)/1.4,0.,1.),in_=mix(.40,1.,smoothstep(.02,.6,u));
  vec3 sky=mix(vec3(.62,.62,.80),vec3(1.),n.z*.5+.5);
  vec3 r=c*sky*.54*in_+c*vec3(1.,.97,.91)*w*mix(.20,1.,s)*.74*mix(.72,1.,in_);
  r+=c*mix(c,vec3(1.),.25)*vec3(1.1,.95,.85)*(clamp(-d,0.,1.)*.45+.10)*s*smoothstep(.1,.8,u);
  r+=mix(vec3(1.),c,.4)*pow(1.-clamp(dot(n,v),0.,1.),2.6)*.20*in_+pow(clamp(dot(n,normalize(Y+v)),0.,1.),30.)*.06*s;
- r*=1.+.10*C.z;float g=dot(r,vec3(.3,.6,.1));r=mix(r,mix(vec3(g),vec3(1.),.66),C.x);
+ r*=1.+.10*C.z;// (what is not asked about pales, and keeps its hue: never a white flower)
+ float g=dot(r,vec3(.3,.6,.1));r=mix(r,mix(mix(vec3(g),r,.42),vec3(.93,.92,1.),.62),C.x);
  o=vec4(seen(r),1.);}`;
 /** Seeds and the head they sit in: `k.w` 0 is a seed (a little dome), 1 the head itself. */
-const BALL_VS = (dark: boolean) => `${HEAD}layout(location=0)in vec3 q;layout(location=1)in vec4 a;layout(location=2)in vec4 k;uniform mat4 M,V,S;out vec3 N,P,K;out vec4 L;out float H;
+const BALL_VS = (dark: boolean) => `${HEAD}layout(location=0)in vec3 q;layout(location=1)in vec4 a;layout(location=2)in vec4 k;uniform mat4 M,V,S;out vec3 N,P,K;out vec4 L;out float H;${dark ? "" : OVER}
 void main(){vec3 n=normalize(vec3(a.xy*2.,.32)),t=normalize(cross(n,vec3(.3,.9,.1))),b=cross(n,t);vec3 p=a.xyz+(t*q.x+b*q.y)*a.w+n*q.z*mix(1.25*a.w,.11,k.w),m=t*q.x+b*q.y+n*q.z;
- N=mat3(M)*m;vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;H=q.z;L=S*w;gl_Position=${dark ? "L" : "V*w"};}`;
+ N=mat3(M)*m;vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;H=q.z;L=S*w;gl_Position=${dark ? "L" : "over(w,1.)"};}`;
 const BALL_FS = `${HEAD}in vec3 N,P,K;in vec4 L;in float H;out vec4 o;${SHADE(".006")}
 void main(){vec3 n=normalize(N),v=normalize(E-P);float s=lit(L,.003),d=clamp((dot(n,Y)+.3)/1.3,0.,1.),w=mix(.38,1.,smoothstep(-.4,.9,H));
  vec3 r=K*mix(vec3(.62,.55,.62),vec3(1.),n.z*.5+.5)*.52*w+K*vec3(1.,.96,.88)*d*mix(.28,1.,s)*.86+K*.05;
  r+=vec3(1.,.95,.8)*pow(clamp(dot(n,normalize(Y+v)),0.,1.),42.)*.55*s;o=vec4(seen(r),1.);}`;
 /** A stem: along a curve from the flower's back to where it stands. */
-const STEM_VS = (dark: boolean) => `${HEAD}layout(location=0)in vec2 q;uniform mat4 V,S;uniform vec3 A,B,C;uniform float R;out vec3 N,P,K;out vec4 L;out float H;uniform vec3 G;
-void main(){float t=q.x;vec3 p=mix(mix(A,B,t),mix(B,C,t),t),d=normalize(mix(B-A,C-B,t)),x=normalize(cross(d,vec3(.2,.1,1.))),y=cross(d,x),n=x*cos(q.y)+y*sin(q.y);p+=n*R*(1.+.35*t);
+const STEM_VS = (dark: boolean) => `${HEAD}layout(location=0)in vec2 q;uniform mat4 V,S;uniform vec3 A,B,C,G;uniform vec2 R;out vec3 N,P,K;out vec4 L;out float H;
+void main(){float t=q.x;vec3 p=mix(mix(A,B,t),mix(B,C,t),t),d=normalize(mix(B-A,C-B,t)),x=normalize(cross(d,vec3(.2,.1,1.))),y=cross(d,x),n=x*cos(q.y)+y*sin(q.y);p+=n*mix(R.x,R.y,t);
  N=n;P=p;K=G;H=1.;vec4 w=vec4(p,1.);L=S*w;gl_Position=${dark ? "L" : "V*w"};}`;
 /** The wall or the ground the flowers stand before: nothing but their shadow. */
 const WALL_VS = `${HEAD}layout(location=0)in vec2 q;uniform mat4 V,S;uniform vec3 A,B,C;out vec4 L;out vec2 U;void main(){vec4 w=vec4(A+B*q.x+C*q.y,1.);U=q;L=S*w;gl_Position=V*w;}`;
-const WALL_FS = `${HEAD}in vec4 L;in vec2 U;out vec4 o;${SHADE(".06")}uniform vec3 G;void main(){float s=(1.-lit(L,.002))*.17*smoothstep(1.,.35,length(U));o=vec4(G*s,s);}`;
+const WALL_FS = `${HEAD}in vec4 L;in vec2 U;out vec4 o;${SHADE(".085")}uniform vec3 G;void main(){float s=(1.-lit(L,.002))*.15*smoothstep(.667,.48,abs(U.x))*smoothstep(.667,.48,abs(U.y));o=vec4(G*s,s);}`;
 const NONE = `${HEAD}void main(){}`;
 
 // ---------- a little of vectors ----------
@@ -102,7 +105,8 @@ const AMBER: Rgb = [1, 0.479, 0.027], ORANGE: Rgb = [0.913, 0.254, 0.01], HUSK: 
 export class Flower {
   /** Where its heart is, how large it is, how it is turned about its stem and how its face leans (radians). */
   place = { x: 0, y: 0, z: 0, size: 1, turn: 0, leanX: 0, leanY: 0 };
-  stem: { by: V3; to: V3; thick?: number } | null = null;
+  /** Its stem: past `by` to `to`, so thick at the top and at the foot, and a pair of leaves so large part of the way down. */
+  stem: { by: V3; to: V3; top: number; foot: number; leaf: number } | null = null;
   readonly now = new Float32Array(MOST * FIELDS);
   readonly seeds = new Float32Array((MOST + 1) * SEED);
   private readonly aim = new Float32Array(MOST * FIELDS);
@@ -118,14 +122,15 @@ export class Flower {
   private groups: number[] = [];
   private size = 0;
   private scale = 1;
-  private head = 0;
+  /** How wide its heart is, from the middle out. */
+  heart = 0;
   private chosen: number | null = null;
 
   /** How large it is drawn, with how many petals it has beside the others'. */
   get drawn(): number { return this.place.size * this.scale; }
 
-  /** `how`: "bloom" out of a bud, one ring after another; "turn", from what it was into this; "still", at once. */
-  set(look: Look, how: "bloom" | "turn" | "still"): void {
+  /** `how`: "bloom" out of a bud, one ring after another; "wake", open already and only stirring; "turn", from what it was into this; "still", at once. */
+  set(look: Look, how: "bloom" | "wake" | "turn" | "still"): void {
     const n = Math.min(MOST, look.petals.length), m = Math.min(MOST, Math.max(0, look.seeds)), { aim, now, wait } = this;
     const head = 0.115 + 0.0205 * Math.sqrt(m), first = between(1, 14, n), full = between(0, 60, n);
     const rings = n <= 8 ? [n] : n <= 21 ? [Math.ceil(n * 0.6), n - Math.ceil(n * 0.6)] : null;
@@ -142,7 +147,7 @@ export class Flower {
       const e = t ** 0.9;
       aim.set([
         angle, head * (1 - 0.3 * t), (0.06 + e * 1.06) * first + (1.12 + 0.1 * t) * (1 - first) + (k - 0.5) * 0.035, (1.02 - 0.56 * e) * (0.98 + 0.04 * j) * (0.72 + 0.28 * first),
-        (0.285 - 0.1 * e) * (1.1 - 0.1 * full) * (0.97 + 0.06 * k) * wide, 0.56 + 0.3 * t, 0.55 + 0.3 * t, j,
+        (0.285 - 0.1 * e) * (1.1 - 0.1 * full) * (0.97 + 0.06 * k) * wide, 0.56 + 0.3 * t, 0.4 + 0.45 * t, j,
         0, t, 1, 0, ...ink, 1,
       ], at);
       if (how === "bloom") {
@@ -164,27 +169,28 @@ export class Flower {
         now[at]! += Math.round(turned / (2 * Math.PI)) * 2 * Math.PI;
         wait[i] = t * 0.12;
       }
-      if (how === "still") now.set(aim.subarray(at, at + FIELDS), at), (wait[i] = 0), this.pace.fill(0, at, at + FIELDS);
+      if (how === "still" || how === "wake") now.set(aim.subarray(at, at + FIELDS), at), (wait[i] = 0), this.pace.fill(0, at, at + FIELDS);
+      if (how === "wake") now[at + OPEN] = 0.86 - 0.1 * t, (wait[i] = 0.08 * j);
     }
     for (let i = n; i < this.petals; i++) {
       aim[i * FIELDS + GROWN] = 0;
       aim[i * FIELDS + OPEN] = 0.3;
       wait[i] = 0.02 * rough(i);
-      if (how === "still") now[i * FIELDS + GROWN] = 0;
     }
-    this.petals = how === "still" ? n : Math.max(this.petals, n);
+    const atOnce = how === "still" || how === "wake";
+    this.petals = atOnce ? n : Math.max(this.petals, n);
     this.count = n;
     this.groups = look.petals.slice(0, n).map((p) => p.group);
     this.size = look.most ? 0.70 + 0.30 * Math.sqrt(Math.min(1, n / look.most)) : 1;
     if (how !== "turn") this.scale = this.size;
-    this.sow(m, head, how);
+    this.sow(m, head, atOnce ? "still" : how);
     this.focus(this.chosen !== null && this.groups.includes(this.chosen) ? this.chosen : null);
   }
 
   /** The seeds, from the middle out, on a low dome; the dome itself is the first of them. */
-  private sow(m: number, head: number, how: "bloom" | "turn" | "still"): void {
+  private sow(m: number, head: number, how: "bloom" | "turn" | "still" | "wake"): void {
     const { seeds, seedAim, seedWait } = this, top = (r: number): number => 0.055 + 0.115 * Math.sqrt(1 - 0.94 * r * r);
-    this.head = head;
+    this.heart = head;
     seeds.set([0, 0, 0.045, 0, ...(m ? HUSK : GREEN), 1], 0);
     seedAim[0] = head * (m ? 1.02 : 0.9);
     seedWait[0] = how === "bloom" ? 0.3 : 0;
@@ -255,15 +261,29 @@ export class Flower {
     return m.set([x, y, z, 1], 12), m;
   }
 
+  /** How far its innermost petal is open: until then, the bud hides the heart. */
+  get open(): number { return this.petals ? this.now[(this.petals - 1) * FIELDS + OPEN]! : 1; }
+
+  /** Where its leaves are, if it has any: two thirds of the way down the stem, facing as the flower does. */
+  leaves(): M4 | null {
+    if (!this.stem?.leaf) return null;
+    const { by, to, leaf: s } = this.stem, { x, y, z } = this.place, t = 0.64, a = (1 - t) ** 2, b = 2 * t * (1 - t), c = t * t;
+    return new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, a * x + b * by[0] + c * to[0], a * y + b * by[1] + c * to[1], a * z + b * by[2] + c * to[2], 1]);
+  }
+
   /** Where the middle of petal `i` is, in the flower's own space (near enough, for a finger to find it). */
   middle(i: number): V3 {
     const at = i * FIELDS, n = this.now, tilt = n[at + TILT]! + 0.25 * n[at + CURL]!, reach = 0.66 * n[at + LEN]!, r = n[at + BASE]! + Math.cos(tilt) * reach;
     return [r * Math.cos(n[at + ANG]!), r * Math.sin(n[at + ANG]!), Math.sin(tilt) * reach + n[at + RING]! * 0.085];
   }
 }
-void WID; void CUP; void PHASE;
 
-type Program = { it: WebGLProgram; at: Record<string, WebGLUniformLocation> };
+/** `at`: where its values go, known once it is made. */
+type Program = { it: WebGLProgram; at: Record<string, WebGLUniformLocation> | null };
+type Shape = { at: WebGLBuffer; order: WebGLBuffer; n: number };
+type Drawing = { set: WebGLVertexArrayObject; n: number };
+/** Drawn smaller than this, a flower is drawn coarsely. */
+const SMALL = 0.4;
 /** What draws them, on one canvas. Null where the browser has no WebGL 2, or will not give it. */
 export class Garden {
   readonly flowers: Flower[] = [];
@@ -271,59 +291,65 @@ export class Garden {
   /** How far from the middle of things shadows are worked out, and the wall or ground they fall on (a point, and two sides). */
   reach = 1.5;
   middle: V3 = [0, 0, 0.1];
-  wall: { at: V3; across: V3; up: V3 } | null = null;
+  wall: { at: V3; across: V3; up: V3; /** where the light that throws it comes from */ light: V3 } | null = null;
   /** Where the light comes from. */
   light: V3 = [-0.45, 0.62, 0.95];
   private seen: M4 = new Float32Array(16);
   private readonly kinds: Record<"petal" | "petalDark" | "ball" | "ballDark" | "stem" | "stemDark" | "wall", Program>;
-  private readonly sets = new WeakMap<Flower, { petals: WebGLVertexArrayObject; petalData: WebGLBuffer; balls: WebGLVertexArrayObject; ballData: WebGLBuffer }>();
-  private readonly blade: { at: WebGLBuffer; order: WebGLBuffer; n: number };
-  private readonly dome: { at: WebGLBuffer; order: WebGLBuffer; n: number };
+  private readonly sets = new WeakMap<Flower, { petals: Drawing[]; petalData: WebGLBuffer; balls: Drawing[]; ballData: WebGLBuffer }>();
+  /** Each fine, for one looked at, and coarse, for the small ones in a row. */
+  private readonly blade: [Shape, Shape];
+  private readonly dome: [Shape, Shape];
+  private readonly leaves: Drawing;
   private readonly tube: { set: WebGLVertexArrayObject; n: number };
   private readonly square: WebGLVertexArrayObject;
-  private readonly map: WebGLFramebuffer;
-  private readonly depth: WebGLTexture;
-  private static readonly SHADOWS = 1024;
+  /** What each light sees: the flowers' own, and the wall's. */
+  private readonly maps: { frame: WebGLFramebuffer; depth: WebGLTexture; wide: number }[];
 
-  static on(canvas: HTMLCanvasElement): Garden | null {
+  /** `shadows`: how many points wide the shadows are worked out. A browser that would draw on the processor, slowly, is one that cannot. */
+  static on(canvas: HTMLCanvasElement, shadows = 1024): Garden | null {
     try {
-      const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
-      return gl && new Garden(gl);
+      const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+      return gl && new Garden(gl, shadows);
     } catch {
       return null;
     }
   }
 
-  private constructor(readonly gl: WebGL2RenderingContext) {
+  private constructor(readonly gl: WebGL2RenderingContext, shadows: number) {
     this.kinds = {
       petal: this.program(PETAL_VS, PETAL_FS), petalDark: this.program(PETAL_SHADE, NONE), ball: this.program(BALL_VS(false), BALL_FS), ballDark: this.program(BALL_VS(true), NONE),
       stem: this.program(STEM_VS(false), BALL_FS), stemDark: this.program(STEM_VS(true), NONE), wall: this.program(WALL_VS, WALL_FS),
     };
-    this.blade = this.grid(18, 12, (i, j) => [Math.sin(i * Math.PI / 2), j * 2 - 1]);
-    this.dome = this.grid(6, 12, (i, j) => { const a = i * 1.9, t = j * 2 * Math.PI; return [Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t), Math.cos(a)]; });
-    const tube = this.grid(20, 10, (i, j) => [i, j * 2 * Math.PI]);
-    this.tube = { set: gl.createVertexArray()!, n: tube.n };
-    gl.bindVertexArray(this.tube.set);
-    this.feed(0, tube.at, 2, 0, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, tube.order);
+    const blade = (rows: number, columns: number): Shape => this.grid(rows, columns, (i, j) => [Math.sin(i * Math.PI / 2), j * 2 - 1]);
+    const dome = (rows: number, columns: number): Shape => this.grid(rows, columns, (i, j) => { const a = i * 1.9, t = j * 2 * Math.PI; return [Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t), Math.cos(a)]; });
+    this.blade = [blade(18, 12), blade(7, 4)];
+    this.dome = [dome(6, 12), dome(2, 6)];
+    this.tube = this.shaped(this.grid(24, 8, (i, j) => [i, j * 2 * Math.PI]), 2, null, 0, 0);
+    // (a pair of leaves, one to each side)
+    const pair = new Float32Array([0.12, 2.9].flatMap((side, i) => [side, 0.01, 0.62 - i * 0.12, 1, 0.21, 0.5, 0.95, i * 0.4, 0, 0, 1, 0, ...GREEN, 1]));
+    this.leaves = this.shaped(this.blade[0], 2, this.buffer(pair), 4, FIELDS);
     this.square = gl.createVertexArray()!;
     gl.bindVertexArray(this.square);
     this.feed(0, this.buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), 2, 0, 0, 0);
-    this.depth = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.depth);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, Garden.SHADOWS, Garden.SHADOWS);
-    for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]] as const) gl.texParameteri(gl.TEXTURE_2D, what, how);
-    this.map = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.map);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depth, 0);
+    this.maps = [shadows, 320].map((wide) => {
+      const depth = gl.createTexture()!, frame = gl.createFramebuffer()!;
+      gl.bindTexture(gl.TEXTURE_2D, depth);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, wide, wide);
+      for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]] as const) gl.texParameteri(gl.TEXTURE_2D, what, how);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+      return { frame, depth, wide };
+    });
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE || gl.getError() !== gl.NO_ERROR) throw new Error("no shadows");
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.enable(gl.DEPTH_TEST);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
+  /** Asked for, not waited for: a computer can take a second over all of them, and does it beside the page. */
   private program(vs: string, fs: string): Program {
-    const { gl } = this, it = gl.createProgram()!, at: Program["at"] = {};
+    const { gl } = this, it = gl.createProgram()!;
     for (const [kind, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
       const shader = gl.createShader(kind)!;
       gl.shaderSource(shader, text);
@@ -331,9 +357,20 @@ export class Garden {
       gl.attachShader(it, shader);
     }
     gl.linkProgram(it);
-    if (!gl.getProgramParameter(it, gl.LINK_STATUS)) throw new Error(`flower: ${gl.getProgramInfoLog(it)}${gl.getAttachedShaders(it)!.map((s) => gl.getShaderInfoLog(s)).join("")}`);
-    for (let i = gl.getProgramParameter(it, gl.ACTIVE_UNIFORMS) as number; i--; ) { const { name } = gl.getActiveUniform(it, i)!; at[name] = gl.getUniformLocation(it, name)!; }
-    return { it, at };
+    return { it, at: null };
+  }
+  /** Whether everything is there to draw with; asked again until it is. Throws where the browser could not make it. */
+  ready(): boolean {
+    const { gl } = this, beside = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null, all = Object.values(this.kinds);
+    if (beside && !gl.isContextLost() && !all.every(({ it }) => gl.getProgramParameter(it, beside.COMPLETION_STATUS_KHR))) return false;
+    for (const program of all) {
+      if (program.at) continue;
+      const { it } = program, at: Record<string, WebGLUniformLocation> = {};
+      if (!gl.getProgramParameter(it, gl.LINK_STATUS)) throw new Error(`flower: ${gl.getProgramInfoLog(it)}${(gl.getAttachedShaders(it) ?? []).map((s) => gl.getShaderInfoLog(s)).join("")}`);
+      for (let i = gl.getProgramParameter(it, gl.ACTIVE_UNIFORMS) as number; i--; ) { const { name } = gl.getActiveUniform(it, i)!; at[name] = gl.getUniformLocation(it, name)!; }
+      program.at = at;
+    }
+    return true;
   }
   private buffer(data: Float32Array | Uint16Array, kind: number = this.gl.ARRAY_BUFFER, use: number = this.gl.STATIC_DRAW): WebGLBuffer {
     const it = this.gl.createBuffer()!;
@@ -348,7 +385,7 @@ export class Garden {
     gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride * 4, offset * 4);
     gl.vertexAttribDivisor(at, each);
   }
-  private grid(rows: number, columns: number, point: (i: number, j: number) => number[]): { at: WebGLBuffer; order: WebGLBuffer; n: number } {
+  private grid(rows: number, columns: number, point: (i: number, j: number) => number[]): Shape {
     const points: number[] = [], order: number[] = [];
     for (let i = 0; i <= rows; i++) for (let j = 0; j <= columns; j++) points.push(...point(i / rows, j / columns));
     for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) { const a = i * (columns + 1) + j, b = a + columns + 1; order.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -356,21 +393,21 @@ export class Garden {
     this.gl.bindVertexArray(null);
     return { at: this.buffer(new Float32Array(points)), order: this.buffer(new Uint16Array(order), this.gl.ELEMENT_ARRAY_BUFFER), n: order.length };
   }
+  /** One shape's points, and what differs from one of them to the next: so many fours of numbers, `stride` apart. */
+  private shaped(shape: Shape, size: number, each: WebGLBuffer | null, fours: number, stride: number): Drawing {
+    const { gl } = this, set = gl.createVertexArray()!;
+    gl.bindVertexArray(set);
+    this.feed(0, shape.at, size, 0, 0, 0);
+    for (let i = 0; i < fours; i++) this.feed(i + 1, each!, 4, stride, i * 4, 1);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, shape.order);
+    gl.bindVertexArray(null);
+    return { set, n: shape.n };
+  }
   private setOf(flower: Flower) {
     let set = this.sets.get(flower);
     if (set) return set;
-    const { gl } = this, petals = gl.createVertexArray()!, balls = gl.createVertexArray()!;
-    gl.bindVertexArray(null);
-    const petalData = this.buffer(flower.now, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), ballData = this.buffer(flower.seeds, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
-    gl.bindVertexArray(petals);
-    this.feed(0, this.blade.at, 2, 0, 0, 0);
-    for (let i = 0; i < 4; i++) this.feed(i + 1, petalData, 4, FIELDS, i * 4, 1);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.blade.order);
-    gl.bindVertexArray(balls);
-    this.feed(0, this.dome.at, 3, 0, 0, 0);
-    for (let i = 0; i < 2; i++) this.feed(i + 1, ballData, 4, SEED, i * 4, 1);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.dome.order);
-    this.sets.set(flower, set = { petals, petalData, balls, ballData });
+    const { gl } = this, petalData = this.buffer(flower.now, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), ballData = this.buffer(flower.seeds, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
+    this.sets.set(flower, set = { petalData, ballData, petals: this.blade.map((s) => this.shaped(s, 2, petalData, 4, FIELDS)), balls: this.dome.map((s) => this.shaped(s, 3, ballData, 2, SEED)) });
     return set;
   }
 
@@ -380,43 +417,53 @@ export class Garden {
     const high = view.high * Math.PI / 180, eye: V3 = [view.at[0], view.at[1] - Math.cos(high) * view.far, view.at[2] + Math.sin(high) * view.far];
     const t = 1 / Math.tan((view.wide ?? 24) * Math.PI / 360), near = view.far * 0.2, end = view.far * 3;
     this.seen = times(new Float32Array([t / (w / h), 0, 0, 0, 0, t, 0, 0, 0, 0, (end + near) / (near - end), -1, 0, 0, 2 * end * near / (near - end), 0]), towards(eye, view.at));
-    const key = unit(this.light), r = this.reach, from: V3 = [this.middle[0] + key[0] * r * 2, this.middle[1] + key[1] * r * 2, this.middle[2] + key[2] * r * 2];
-    const shade = times(new Float32Array([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -2 / (r * 4), 0, 0, 0, -1, 1]), towards(from, this.middle));
-    const use = ({ it, at }: Program): Program["at"] => {
-      gl.useProgram(it);
+    const key = unit(this.light), r = this.reach, m = this.middle;
+    // (from so far off that all of it is before the light)
+    const from = (to: V3): M4 => { const l = unit(to); return times(new Float32Array([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -2 / (r * 4), 0, 0, 0, -1, 1]), towards([m[0] + l[0] * r * 2, m[1] + l[1] * r * 2, m[2] + l[2] * r * 2], m)); };
+    let shade = from(key);
+    const use = (program: Program): NonNullable<Program["at"]> => {
+      const at = program.at!;
+      gl.useProgram(program.it);
       if (at.V) gl.uniformMatrix4fv(at.V, false, this.seen);
       if (at.S) gl.uniformMatrix4fv(at.S, false, shade);
       if (at.E) gl.uniform3f(at.E, ...eye);
       if (at.Y) gl.uniform3f(at.Y, ...key);
       if (at.T) gl.uniform1f(at.T, 1.5 / r);
       if (at.D) gl.uniform1i(at.D, 0);
+      if (at.O) gl.uniform1f(at.O, 0.55 * between(30, 52, view.high));
       return at;
     };
-    const stems = (at: Program["at"]): void => {
-      gl.bindVertexArray(this.tube.set);
-      for (const f of this.flowers) if (f.stem) {
-        gl.uniform3f(at.A!, f.place.x, f.place.y, f.place.z);
-        gl.uniform3f(at.B!, ...f.stem.by);
-        gl.uniform3f(at.C!, ...f.stem.to);
-        gl.uniform1f(at.R!, (f.stem.thick ?? 0.034) * f.drawn);
-        if (at.G) gl.uniform3f(at.G, ...GREEN);
-        gl.drawElements(gl.TRIANGLES, this.tube.n, gl.UNSIGNED_SHORT, 0);
-      }
-    };
-    const matrices = this.flowers.map((f) => f.matrix());
-    const all = (petal: Program, ball: Program): void => {
+    const matrices = this.flowers.map((f) => f.matrix()), leaves = this.flowers.map((f) => f.leaves());
+    const all = (petal: Program, ball: Program, stem: Program, coarse = false): void => {
       let at = use(petal);
       this.flowers.forEach((f, i) => {
-        gl.bindVertexArray(this.setOf(f).petals);
+        const { set, n } = this.setOf(f).petals[coarse || f.drawn < SMALL ? 1 : 0]!;
+        gl.bindVertexArray(set);
         gl.uniformMatrix4fv(at.M!, false, matrices[i]!);
-        gl.drawElementsInstanced(gl.TRIANGLES, this.blade.n, gl.UNSIGNED_SHORT, 0, f.petals);
+        gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, f.petals);
+        if (!leaves[i]) return;
+        gl.bindVertexArray(this.leaves.set);
+        gl.uniformMatrix4fv(at.M!, false, leaves[i]!);
+        gl.drawElementsInstanced(gl.TRIANGLES, this.leaves.n, gl.UNSIGNED_SHORT, 0, 2);
       });
       at = use(ball);
       this.flowers.forEach((f, i) => {
-        gl.bindVertexArray(this.setOf(f).balls);
+        const { set, n } = this.setOf(f).balls[coarse || f.drawn < SMALL ? 1 : 0]!;
+        if (at.O) gl.uniform1f(at.O, 0.55 * between(30, 52, view.high) * between(0.25, 0.8, f.open));
+        gl.bindVertexArray(set);
         gl.uniformMatrix4fv(at.M!, false, matrices[i]!);
-        gl.drawElementsInstanced(gl.TRIANGLES, this.dome.n, gl.UNSIGNED_SHORT, 0, f.grains + 1);
+        gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, f.grains + 1);
       });
+      at = use(stem);
+      gl.bindVertexArray(this.tube.set);
+      for (const { place, stem } of this.flowers) if (stem) {
+        gl.uniform3f(at.A!, place.x, place.y, place.z);
+        gl.uniform3f(at.B!, ...stem.by);
+        gl.uniform3f(at.C!, ...stem.to);
+        gl.uniform2f(at.R!, stem.top, stem.foot);
+        if (at.G) gl.uniform3f(at.G, ...GREEN);
+        gl.drawElements(gl.TRIANGLES, this.tube.n, gl.UNSIGNED_SHORT, 0);
+      }
     };
     for (const f of this.flowers) {
       const set = this.setOf(f);
@@ -425,32 +472,38 @@ export class Garden {
       gl.bindBuffer(gl.ARRAY_BUFFER, set.ballData);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.seeds, 0, (f.grains + 1) * SEED);
     }
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.map);
-    gl.viewport(0, 0, Garden.SHADOWS, Garden.SHADOWS);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    all(kinds.petalDark, kinds.ballDark);
-    stems(use(kinds.stemDark));
+    const dark = ({ frame, wide }: { frame: WebGLFramebuffer; wide: number }, coarse: boolean): void => {
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.viewport(0, 0, wide, wide);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      all(kinds.petalDark, kinds.ballDark, kinds.stemDark, coarse);
+    };
+    const own = this.maps[0]!, walls = this.maps[1]!, { wall } = this;
+    dark(own, false);
+    const mine = shade;
+    if (wall) (shade = from(wall.light)), dark(walls, true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.bindTexture(gl.TEXTURE_2D, this.depth);
-    if (this.wall) {
+    if (wall) {
+      gl.bindTexture(gl.TEXTURE_2D, walls.depth);
       const at = use(kinds.wall);
       gl.enable(gl.BLEND);
       gl.depthMask(false);
-      gl.uniform3f(at.A!, ...this.wall.at);
-      gl.uniform3f(at.B!, ...this.wall.across);
-      gl.uniform3f(at.C!, ...this.wall.up);
-      gl.uniform3f(at.G!, 0.05, 0.04, 0.16);
+      gl.uniform3f(at.A!, ...wall.at);
+      gl.uniform3f(at.B!, ...wall.across);
+      gl.uniform3f(at.C!, ...wall.up);
+      gl.uniform3f(at.G!, 0.09, 0.08, 0.32);
       gl.bindVertexArray(this.square);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
+      shade = mine;
     }
-    all(kinds.petal, kinds.ball);
-    stems(use(kinds.stem));
+    gl.bindTexture(gl.TEXTURE_2D, own.depth);
+    all(kinds.petal, kinds.ball, kinds.stem);
   }
 
   /** Where a point is on the canvas, from 0 to 1 across and down, and how far off, by the last drawing. */

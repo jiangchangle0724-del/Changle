@@ -5,6 +5,14 @@ export { getLang, onLang, setLang, type Lang } from "./first-words";
 const STRINGS = {
   // shared by screens that open later: what the first download no longer needs (2026-12-21)
   dashStatements: { zh: "账单", en: "Statements" },
+  // the month as a flower, and the months to choose between (ui/Bloom.tsx)
+  monthsLabel: { zh: "选一个月看，金额以 {currency} 计", en: "Choose a month, amounts in {currency}" },
+  monthsOne: { zh: "{month}，花了 {amount}", en: "{month}, {amount} spent" },
+  bloomSpent: { zh: "一瓣花掉 {amount}", en: "a petal, {amount} spent" },
+  bloomSaved: { zh: "一籽留下 {amount}", en: "a seed, {amount} kept" },
+  bloomKept: { zh: "留下", en: "Kept" },
+  bloomLabel: { zh: "这个月花的钱画成一朵花：{list}", en: "This month's spending drawn as a flower: {list}" },
+  bloomNone: { zh: "这个月还没有花", en: "No flower for this month yet" },
   // amounts in other currencies, told in one (ui/Money.tsx)
   fxTitle: { zh: "汇率", en: "Exchange rates" },
   fxMixed: { zh: "其中 {parts}，按当天汇率换成 {told}。", en: "{parts} of it, at each day's rate, comes to {told}." },

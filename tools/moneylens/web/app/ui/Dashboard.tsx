@@ -204,8 +204,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
       <WalletArt />
     </section>}
     <div class="dash-main">
-      {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview}
- note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
+      {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))}
+        note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}
         pick={many && <div class="currency-pick" role="group" aria-label={t("currencyPick")}>
           {home.months.map((m) => <button type="button" key={m.currency} aria-pressed={m.currency === currency} onClick={() => choose({ currency: m.currency })}>{m.currency}</button>)}
         </div>} />}

@@ -183,7 +183,6 @@ export const FIRST = {
   morePrivacy: { zh: "存着什么、导出、更正记录", en: "What is kept, exports and corrections" },
   moreDevices: { zh: "登录着的设备，和最近发生的事", en: "Signed-in devices, and what happened lately" },
   chartMonthSaid: { zh: "{month}：收入 {in}，支出 {out}", en: "{month}: {in} in, {out} out" },
-  walletShares: { zh: "这个月的钱按分类：{list}", en: "This month by category: {list}" },
   importFirst: { zh: "导入第一份账单", en: "Bring in your first statement" },
   dashSeeDemo: { zh: "先看看演示", en: "See the demo first" },
   startTitle: { zh: "三步看清自己的钱", en: "Three steps to see your money" },
@@ -200,8 +199,6 @@ export const FIRST = {
   // the home's month, and the sentence under its figure (MonthCard.tsx)
   monthSpent: { zh: "{month}花了", en: "Spent in {month}" },
   monthNothing: { zh: "这个月还没有账。", en: "Nothing in the records for this month yet." },
-  monthsLabel: { zh: "选一个月看，金额以 {currency} 计", en: "Choose a month, amounts in {currency}" },
-  monthsOne: { zh: "{month}，花了 {amount}", en: "{month}, {amount} spent" },
   storyThen: { zh: "上个月这时", en: "this time last month" },
   storyThenSame: { zh: " {month}同期", en: "the same days of {month}" },
   storyThenWhole: { zh: " {month}", en: "{month}" },
