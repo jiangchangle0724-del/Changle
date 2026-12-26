@@ -84,12 +84,18 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
   const amount = (n: number) => money(n, now.currency, lang);
   const expense = (e: { note: string; amount: number; merchant?: string | null }) => `${tidy(e.note, NOTE_MAX) || e.merchant || say(lang, "noNote")} ${amount(e.amount)}`;
   // (with what was paid on top of it, 利息, if anything was)
-  const paid = (t: { from: string; to: string; amount: number; late?: number }) => say(lang, "planLine", { from: nameOf(t.from) || say(lang, "someone"), to: nameOf(t.to) || say(lang, "someone"), amount: amount(t.amount + (t.late ?? 0)) }) + (t.late ? say(lang, "planLate", { amount: amount(t.late) }) : "");
+  const pays = (t: { from: string; to: string; amount: number; late?: number }) => say(lang, "planLine", { from: nameOf(t.from) || say(lang, "someone"), to: nameOf(t.to) || say(lang, "someone"), amount: amount(t.amount + (t.late ?? 0)) }) + (t.late ? say(lang, "planLate", { amount: amount(t.late) }) : "");
+  // (a part of what was brought from another ledger: whose)
+  const paid = (t: { from: string; to: string; amount: number; late?: number; part?: string }) => {
+    const whole = t.part === undefined ? undefined : entries.get(t.part);
+    const line = pays(t);
+    return whole?.kind === "expense" && whole.carried ? say(lang, "historyPart", { what: line, name: whole.carried.name }) : line;
+  };
   // (an amount changed between two people, offset.ts: who makes it up, to whom, and how much)
-  const between = (e: Pick<Expense, "payer" | "split" | "amount">) => {
+  const between = (e: Pick<Expense, "payer" | "split" | "amount" | "covers">) => {
     const from = e.split.how === "equal" ? (e.split.among[0] ?? "") : "";
     const name = (id: string) => (id === me ? say(lang, "youInList") : nameOf(id) || say(lang, "someone"));
-    return { line: say(lang, "offsetLine", { from: name(from), to: name(e.payer) }), amount: amount(e.amount) };
+    return { line: say(lang, e.covers ? "coverLine" : "offsetLine", { from: name(from), to: name(e.payer) }), amount: amount(e.amount) };
   };
   const what = (e: Entry | undefined) => (!e ? say(lang, "noNote") : e.kind !== "expense" ? paid(e) : e.offset ? Object.values(between(e)).join(" ") : expense(e));
 
@@ -112,7 +118,7 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
           break;
         }
         if (c.expense.offset) {
-          lines.push(line(say(lang, "historyOffset", between(c.expense)), c.expense.note ? { detail: tidy(c.expense.note, NOTE_MAX) } : {}));
+          lines.push(line(say(lang, c.expense.covers ? "historyCover" : "historyOffset", between(c.expense)), c.expense.note ? { detail: tidy(c.expense.note, NOTE_MAX) } : {}));
           break;
         }
         lines.push(line(say(lang, c.expense.refund ? "historyRefund" : "historyExpense", { what: expense(c.expense) })));
@@ -150,7 +156,7 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         }
         const there = inNow(c.entry);
         const offer = !locked && e?.kind === "expense" && lastOut.get(c.entry) === s.key && there?.gone !== undefined && clock - s.at <= RESTORE_DAYS * DAY;
-        const said = e?.kind === "expense" && e.offset ? say(lang, "historyOffsetOff", between(e)) : say(lang, e?.kind === "transfer" ? "historyUnpaid" : "historyOut", { what: what(e) });
+        const said = e?.kind === "expense" && e.offset ? say(lang, e.covers ? "historyCoverOff" : "historyOffsetOff", between(e)) : say(lang, e?.kind === "transfer" ? "historyUnpaid" : "historyOut", { what: what(e) });
         lines.push(line(said, offer ? { action: { word: "restore", change: { do: "back", entry: c.entry } } } : {}));
         break;
       }

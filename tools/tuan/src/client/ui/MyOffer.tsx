@@ -3,6 +3,7 @@
 // what the scale said), and the two sheets: what to get ready, and what goes where. Opening it
 // counts as having been told of its new orders (the server stops the mail for them).
 import { IconPresent } from "./Stamps";
+import { bagsOf } from "../../engine/party";
 import { comesFor, type PresentTo } from "../../engine/present";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -37,7 +38,7 @@ import { amountOf, inWeChat, saidAt, slotDayWords, slotWords, t, unitName, whenT
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPeople, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
 import { flyerOf, PosterView } from "./PosterView";
 import type { FlyerParts } from "./flyer";
 import { buyFlyer } from "./flyers";
@@ -54,7 +55,7 @@ import { useWrite } from "./WriteDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { WeeklyStrip, weekToast } from "./EveryWeek";
-import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
+import { BackLink, goodsSaid, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
 import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
@@ -1281,6 +1282,23 @@ const orderLabel = (order: Order): string => order.name || `#${order.seq}`;
 /** Whose it is as it's handed over: who it's for, and who gives it, where it's a gift (送礼物, T158). */
 const handLabel = (order: Order): string => (order.to?.name ? `${order.to.name} · ${t("giftBy", { name: order.name })}` : order.name);
 
+/** 一起点 (T169): several people filled it: what goes in whose bag. */
+function BagsNote({ order }: { order: Order }) {
+  const bags = bagsOf(order);
+  if (bags.length < 2) return null;
+  return (
+    <div class="gift-order bags-order">
+      <IconPeople size={18} />
+      <div class="fact">
+        <strong>{t("pyOrder", { n: bags.length })}</strong>
+        {bags.map(({ name, lines }, n) => (
+          <span key={n}>{t("pyHad", { name: name || t("pyNth", { n: n + 1 }), goods: goodsSaid(lines) })}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** 送礼物 (T158): it's for somebody else: who, how to reach them, the card to write, what they asked for; and no price in it. */
 function GiftNote({ to }: { to: PresentTo }) {
   return (
@@ -1897,6 +1915,7 @@ function OrderCard({
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
         {order.to && <GiftNote to={order.to} />}
+        {order.party && <BagsNote order={order} />}
       </div>
       {/* (订单留言, T144: two ways to reach them at the most; one who left their WeChat has the message under 更多) */}
       {brief && onTalk && !unread && !order.wechat && (

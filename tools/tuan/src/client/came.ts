@@ -15,6 +15,7 @@ export interface PageScripts {
   custom: typeof import("./ui/Custom");
   table: typeof import("./ui/TableTop");
   present: typeof import("./ui/Present");
+  party: typeof import("./ui/Party");
   sell: typeof import("./ui/Sell");
   hall: typeof import("./ui/Hall");
 }

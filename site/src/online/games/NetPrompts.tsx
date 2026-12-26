@@ -2,7 +2,7 @@ import { Dices, Flag, PenLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
-import { FAMILY_ALL, isFamily, MILD } from "../../data/prompts";
+import { FAMILY_ALL, isFamily, isHot, MILD } from "../../data/prompts";
 import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
 import { CoverCard, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
@@ -62,7 +62,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const [aiOpen, setAiOpen] = useState(false);
   const askAi = async (theme: string) => {
     const mode = v.mode;
-    const cards = await ai.deal({ game: mode, spicy: packs.includes("spicy"), family: family || mine, theme, players: people.length });
+    const cards = await ai.deal({ game: mode, spicy: isHot(packs), family: family || mine, theme, players: people.length });
     if (!cards) return;
     g("ai", { mode, cards: cards.map((c) => ({ zh: c.zh, en: c.en })) });
     if (sound) sfx.shuffle();

@@ -2,6 +2,7 @@
 // link isn't: what there is, what it costs, whose it is and a code that opens its page (flyers.ts). In WeChat it goes out
 // with a long press; elsewhere by a button. A script of its own, fetched once the page with its button (ShareDoor.tsx) has
 // nothing else to do.
+import { BASE } from "../../base";
 import type { Color } from "../../engine/look";
 import { track, watchLink } from "../track";
 import { inWeChat, t } from "../i18n";
@@ -19,11 +20,13 @@ export interface SheetProps {
   /** the shop's, where the page knows it: where the picture comes waits in it */
   color?: Color;
   page: "good" | "buy" | "shop" | "order";
+  /** 一起点 (T169): the group buy (or the shop's own goods) friends may fill one order of */
+  offerId?: string;
   draw: () => Promise<Blob>;
   onClose: () => void;
 }
 
-export function ShareSheet({ name, by, link, words, color, page, draw, onClose }: SheetProps) {
+export function ShareSheet({ name, by, link, words, color, page, offerId, draw, onClose }: SheetProps) {
   useLang();
   const { made, failed, share } = useDrawing(name, draw);
   const chat = inWeChat();
@@ -67,6 +70,11 @@ export function ShareSheet({ name, by, link, words, color, page, draw, onClose }
           </div>
         )}
         {!failed && chat && <p class="hint center">{t("picHold")}</p>}
+        {offerId && (
+          <a class="link-btn center" href={`${BASE}/p/new/${offerId}`}>
+            {t("togShare")}
+          </a>
+        )}
       </div>
     </Sheet>
   );

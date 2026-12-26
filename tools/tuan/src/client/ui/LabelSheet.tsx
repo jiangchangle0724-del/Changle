@@ -8,6 +8,7 @@ import { PAPERS, PAPER_KINDS, pagesOf, type PaperKind, perPage } from "../../eng
 import { MILLI, plainDollars } from "../../engine/money";
 import type { BookedOrder } from "../../engine/order";
 import { tailOf } from "../../engine/phone";
+import { bagsOf } from "../../engine/party";
 import { askedOf, comesFor } from "../../engine/present";
 import { slotOf } from "../../engine/slots";
 import { dueOf, type PlaceTotal } from "../../engine/summary";
@@ -59,6 +60,28 @@ function labelOf(page: MyOfferPage, order: BookedOrder): Label {
   };
 }
 
+/** One's bag each, of an order several people filled (一起点, T169): its own things and its own name, and which of how many it is; what's owed is on the first. */
+function labelsOf(page: MyOfferPage, order: BookedOrder): Label[] {
+  const whole = labelOf(page, order);
+  const bags = bagsOf(order);
+  if (bags.length < 2) return [whole];
+  return bags.map(({ name, lines }, n) => ({
+    ...whole,
+    name,
+    tail: n ? "" : whole.tail,
+    goods: order.lines.flatMap((one) => {
+      const theirs = lines.find((line) => line.itemId === one.itemId && line.name === one.name);
+      if (!theirs) return [];
+      // (weighed, and only theirs: what the scale said)
+      const qty = one.actual !== null && theirs.qty === one.qty ? one.actual : theirs.qty;
+      return [{ name: one.name, qty: `× ${amountOf(one.unit, qty)}` }, ...(one.meal ?? []).map((part) => ({ name: `· ${part.name}`, qty: `× ${(part.qty * theirs.qty) / MILLI}` }))];
+    }),
+    note: [t("lbWith", { name: whole.name || `#${whole.no}`, all: bags.length, n: n + 1 }), !n && whole.note].filter(Boolean).join(" · "),
+    pay: n ? "" : whole.pay,
+    owed: !n && whole.owed,
+  }));
+}
+
 /** `place`: the one it was asked for from, whose orders are offered first; left out, all of them. */
 export function LabelSheet({ page, place, onClose }: { page: MyOfferPage; place?: PlaceTotal; onClose: () => void }) {
   useLang();
@@ -66,11 +89,12 @@ export function LabelSheet({ page, place, onClose }: { page: MyOfferPage; place?
   const [all, setAll] = useState(!place);
   const [kind, setKind] = useState(keptPaper);
   const [used, setUsed] = useState(0);
-  const here = place ? toHand(ordersAt(page, place.how, place.id)) : [];
-  const every = toHand(places.flatMap((one) => ordersAt(page, one.how, one.id)));
-  const orders = all ? every : here;
+  const bags = (some: readonly BookedOrder[]) => some.flatMap((order) => labelsOf(page, order).map((label) => ({ order, label })));
+  const here = bags(place ? toHand(ordersAt(page, place.how, place.id)) : []);
+  const every = bags(toHand(places.flatMap((one) => ordersAt(page, one.how, one.id))));
+  const orders = (all ? every : here).map(({ order }) => order);
   const gone = kind === "sheet" ? used : 0;
-  const labels = orders.map((order) => labelOf(page, order));
+  const labels = (all ? every : here).map(({ label }) => label);
   const pages = pagesOf(kind, labels.length, gone);
   const paper = PAPERS[kind].page;
   const name = `${page.offer.kind === "store" ? page.shop.name : page.offer.title} ${t("lbFile")}`;

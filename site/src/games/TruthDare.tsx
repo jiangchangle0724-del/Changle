@@ -34,7 +34,7 @@ import { TruthPeople } from "./TruthPeople";
 import { TruthRecap } from "./TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
-import { HeatChoice, heatName, TruthSetup } from "./TruthSetup";
+import { HeatBar, heatName, heatNote, TruthSetup, useGrownUps, useTurned } from "./TruthSetup";
 import { useShot, type Kept as ShotCard } from "./TruthShot";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
@@ -141,7 +141,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const setHeat = (h: Heat) => {
     setHeatTo(h);
     setWarm(0);
+    if (sound) truthSfx.beat(h);
   };
+  const { pick: pickHeat, gate } = useGrownUps(setHeat);
+  const newHeat = useTurned(heat);
   useEffect(() => {
     if (family) setHeatTo(1);
   }, [family]);
@@ -704,6 +707,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     >
       <TruthRoom heat={heat} mood={roomMood} flash={pop} />
       <div ref={whole} onClickCapture={guard} className="td" data-phase={phase} data-up={showing ? "" : undefined} data-heat={heat}>
+        {!family && <HeatBar heat={heat} away={phase !== "spin" || table.spinning} onPick={pickHeat} />}
         <div ref={stage} className="td-stage" inert={phase !== "spin" || undefined}>
           <TruthTable
             seats={seats}
@@ -730,8 +734,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         <div className="td-hint" aria-live="polite">
           {phase !== "spin" ? null : arranging ? (
             zh ? "手机放中间，瓶子就真的指着那个人" : "Put the phone in the middle. The bottle points at the real person"
+          ) : newHeat ? (
+            heatNote(heat, zh)
           ) : hotter ? (
-            <button type="button" className="td-hotter" onClick={() => setHeat(hotter)}>
+            <button type="button" className="td-hotter" onClick={() => pickHeat(hotter)}>
               <Flame aria-hidden="true" />
               {hotter === 2 ? (zh ? "热身够了？升到辣" : "Ready for more? Try Spicy") : zh ? "还不过瘾？升到特辣" : "Want more? Try Extreme"}
             </button>
@@ -753,9 +759,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         ) : (
           <TruthSetup
             away={phase !== "spin" || table.spinning}
-            says={[heatName(heat, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
+            says={[family && heatName(1, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
           >
-            {!family && <HeatChoice heat={heat} onPick={setHeat} />}
             <div className="set-list">
               <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Add people, remove people, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
               <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on && ai.status.left !== 0 ? (zh ? "说个主题让 AI 出，或者自己写" : "Give the AI a topic, or write your own") : zh ? "你们写的先抽到" : "Your own cards come up first"} count={extra} onOpen={ai.show} />
@@ -864,6 +869,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         </div>
       </div>
 
+      {gate}
       <TruthOwn
         open={ai.open}
         onClose={ai.close}
