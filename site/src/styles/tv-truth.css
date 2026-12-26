@@ -264,3 +264,21 @@
     transition: none;
   }
 }
+
+/* how hot it is, in the corner: as many flames as on the phones' keys, in the same color */
+.tvtd-flames {
+  display: inline-flex;
+  color: var(--gel);
+}
+.tvtd-flames[data-heat="2"] {
+  color: var(--gel-tangerine);
+}
+.tvtd-flames[data-heat="3"] {
+  color: var(--stop);
+}
+.tvtd-flames svg {
+  fill: currentColor;
+}
+.tvtd-flames svg + svg {
+  margin-left: -8px;
+}
