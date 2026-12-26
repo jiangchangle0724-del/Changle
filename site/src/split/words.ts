@@ -422,6 +422,7 @@ export const W = {
   // inviting friends on changle.ca: from the ledger, and while starting one
   inviteShort: { zh: "邀请", en: "Invite" },
   friendsHead: { zh: "网站上的好友", en: "Your friends on changle.ca" },
+  friendsAddHead: { zh: "点一下，把好友加进来", en: "Tap a friend to add them" },
   friendInvited: { zh: "已邀请", en: "Invited" },
   friendIn: { zh: "已在账本里", en: "Already in" },
   friendsMore: { zh: "还有 {n} 位", en: "{n} more" },

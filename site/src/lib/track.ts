@@ -58,6 +58,14 @@ export function visit(landing: string) {
     if (!navigator.webdriver) firstPage(landing);
   } catch { /* counting is optional */ }
 }
+/** Where this visit came from, for the phone's own count of them (visits.ts): nothing is sent. */
+export const cameFrom = (landing: string) => {
+  try {
+    return current || source(new URL(landing));
+  } catch {
+    return "other";
+  }
+};
 
 /** the game this page last started: what is on at a table, for whoever tells of trouble there (oopsSend.ts) */
 let playing = "";

@@ -9,6 +9,7 @@ import { go } from "../../router";
 import { isBirthday } from "../../shared/profile";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
+import { Switch } from "../../ui/Switch";
 import { useToast } from "../../ui/Toast";
 import { AgePicker, birthdayDone, BirthdayPicker, GenderPicker } from "../AboutYou";
 import type { Gender, SelfUser } from "../AccountContext";
@@ -208,6 +209,12 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
             <input id="ed-phone" value={v.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={24} inputMode="tel" autoComplete="tel" placeholder="+1 604 555 0123" />
           </div>
           {!phoneOk && <p className="form-error">{zh ? "这个号码不对，改一下或者清空" : "That number doesn't look right. Fix it or clear it"}</p>}
+          <div className="edit-findable">
+            <Switch on={v.findable} block onChange={(findable) => (sfx.tap(), set({ findable }))}>
+              {zh ? "朋友能用邮箱或手机号加我" : "Friends can add me by email or phone"}
+            </Switch>
+            <small>{zh ? "知道你邮箱或手机号的人能发好友请求，看不到它们是不是你的，要你通过才加上。" : "Whoever knows them can send a request. They never learn whether you're here until you say yes."}</small>
+          </div>
         </div>
         <AvatarMaker
           open={making}
@@ -227,4 +234,4 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
     </>
   );
 }
-const valuesOf = (me: SelfUser) => ({ name: me.name, phone: me.phone, city: me.city, gender: me.gender, bio: me.bio, ac: me.ac, age: me.age ?? "", birthday: me.birthday ?? "" });
+const valuesOf = (me: SelfUser) => ({ name: me.name, phone: me.phone, city: me.city, gender: me.gender, bio: me.bio, ac: me.ac, age: me.age ?? "", birthday: me.birthday ?? "", findable: me.findable !== false });

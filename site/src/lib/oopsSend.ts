@@ -1,7 +1,8 @@
 import { API } from "../config";
 import { hear, type Wrong } from "./oops";
 import { browserOf, told, where } from "./oopsWords";
-import { lastGame, visit } from "./track";
+import { cameFrom, lastGame, visit } from "./track";
+import { watchVisits } from "./visits";
 import { IOS } from "../ui/screenAnchor";
 
 /**
@@ -79,6 +80,7 @@ function watch() {
 /** After the first paint: this visit is counted, and from here on trouble is told of. */
 export function begin(landing: string) {
   visit(landing);
+  watchVisits(landing, cameFrom(landing));
   // (an iPhone loses track of its screen once a keyboard has been up, on this page, the one before it or in another app,
   // and stays so until the app is opened afresh)
   const tells = !navigator.webdriver && location.hostname === "changle.ca";

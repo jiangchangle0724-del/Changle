@@ -5,9 +5,9 @@ name: suibian
 on:
   push:
     branches: [main]
-    paths: ["tools/suibian/**", ".github/workflows/suibian.yml", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts", "site/src/account/google.ts"]
+    paths: ["tools/suibian/**", ".github/workflows/suibian.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts", "site/src/account/google.ts"]
   pull_request:
-    paths: ["tools/suibian/**", ".github/workflows/suibian.yml", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts", "site/src/account/google.ts"]
+    paths: ["tools/suibian/**", ".github/workflows/suibian.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts", "site/src/account/google.ts"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:

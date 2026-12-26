@@ -18,7 +18,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
     [
       "我们知道你什么",
       [
-        "不登录：所有派对游戏都能玩。昵称、设置和一个随机编号只存在你的手机上，断线了好坐回原来的座位。",
+        "不登录：所有派对游戏都能玩。昵称、设置、来过几次和一个随机编号只存在你的手机上，断线了好坐回原来的座位。",
         "登录以后：邮箱、昵称、年龄段、性别；愿意填的话，还有生日（只有几月几号）、城市、手机号、简介、头像和公仔。",
         "用 Google 登录：Google 只告诉我们你的邮箱、名字和一个编号。密码、通讯录和别的，我们看不到。",
         "你用的时候：玩过的游戏和同桌的人、好友和聊天、许的愿、投的稿、下的单、收藏的活动，还有在哪几台手机上登录过（好认出陌生的）。",
@@ -27,7 +27,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
         "页面出错的时候：哪一页、出了什么错、哪种手机和浏览器，好去修。不知道是谁，你写的字也不带。",
       ],
     ],
-    ["谁看得到", ["邮箱、手机号、年龄和生日，只有你自己。", "昵称、头像、城市、性别和简介，在你的主页上，登录了的人看得到。", "名片和合照上有你的昵称和公仔。你发给谁，谁扫码都看得到这两样，不用登录。", "不卖资料，不放广告。"]],
+    ["谁看得到", ["邮箱、手机号、年龄和生日，只有你自己。", "知道你邮箱或手机号的人，能用它给你发好友请求；有没有这个人，我们不告诉他。不想这样，在「编辑资料」里关掉。你用邮箱或手机号找朋友，我们只记一个认不回原样的记号，30 天后删掉。", "昵称、头像、城市、性别和简介，在你的主页上，登录了的人看得到。", "名片和合照上有你的昵称和公仔。你发给谁，谁扫码都看得到这两样，不用登录。", "不卖资料，不放广告。"]],
     [
       "替我们干活的公司",
       [
@@ -59,7 +59,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
     [
       "What we know about you",
       [
-        "Not signed in: every party game works. Your name, settings and a random number stay on your phone, so you get your seat back after a drop.",
+        "Not signed in: every party game works. Your name, settings, how often you've been here and a random number stay on your phone, so you get your seat back after a drop.",
         "Signed in: your email, name, age range and gender; and, if you like, your birthday (day and month only), city, phone number, bio, photo and Mini.",
         "With Google: it tells us your email, your name and a number for you. Not your password, contacts or anything else.",
         "As you use it: games you played and who was at the table, friends and chats, wishes, events you sent in or saved, orders, and which phones you've signed in on (so a strange one stands out).",
@@ -68,7 +68,7 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
         "When a page breaks: which page, what broke, and what kind of phone and browser, so that it gets fixed. Not whose, and nothing you wrote.",
       ],
     ],
-    ["Who sees it", ["Your email, phone number, age and birthday: only you.", "Your name, photo, city, gender and bio: they're on your page, for people who are signed in.", "Your card and a night's photo carry your name and your Mini. Whoever you send one to can scan it and see those two, signed in or not.", "We don't sell data, and there are no ads."]],
+    ["Who sees it", ["Your email, phone number, age and birthday: only you.", "Whoever knows your email or phone number can send you a friend request with it. We never tell them whether you're here, and you can turn it off under Edit profile. When you look for a friend that way, we keep only a mark that can't be turned back into the address, for 30 days.", "Your name, photo, city, gender and bio: they're on your page, for people who are signed in.", "Your card and a night's photo carry your name and your Mini. Whoever you send one to can scan it and see those two, signed in or not.", "We don't sell data, and there are no ads."]],
     [
       "Companies that work for us",
       [

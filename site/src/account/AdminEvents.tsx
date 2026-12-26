@@ -44,9 +44,11 @@ const tools: Record<string, T> = {
   "prompts-who": { zh: "我从来没有 · 谁干的", en: "Never Have I Ever · Who Did It" },
   // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
   "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
+  // (would you like an account? account/ThirdTime.tsx)
+  third: { zh: "第三次来，问要不要注册", en: "Third visit: an account?" },
 };
 /** whose toy stands for it, where that isn't its own id */
-const toys: Record<string, string> = { "hide-today": "hide", "prompts-who": "bag-left" };
+const toys: Record<string, string> = { "hide-today": "hide", "prompts-who": "bag-left", third: "king" };
 const toy = (id: string) => toys[id] ?? id;
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
@@ -77,6 +79,10 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
     fill: { zh: "猜完了", en: "Guessed it" },
     set: { zh: "画好一幅", en: "Drew one" },
     share: steps.share,
+  },
+  third: {
+    open: { zh: "问了", en: "Asked" },
+    fill: { zh: "去注册了", en: "Went to sign up" },
   },
 };
 /** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */

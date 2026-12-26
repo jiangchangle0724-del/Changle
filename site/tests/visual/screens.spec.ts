@@ -5,7 +5,7 @@ import { restyled } from './restyled';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'start' | 'start-one' | 'start-tv' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'start' | 'start-one' | 'start-tv' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till' | 'third'; hide?: string[] };
 /**
  * What a game draws at random on its opening screen, by the game's address. Math.random is seeded here, but
  * when the loading shape's file lands while the game's first render is under way, React starts that render
@@ -27,6 +27,8 @@ const screens: TableScreen[] = [
     { name: `home-empty-${lang}`, path: '/', ready: '.pick-go', lang, empty: true },
     // 开局: the two ways to play
     { name: `start-${lang}`, path: '/', ready: '.way', lang, action: 'start' as const },
+    // the third time somebody comes by themselves: would they like an account?
+    { name: `third-visit-${lang}`, path: '/', ready: '.third-ways', lang, action: 'third' as const },
     { name: `tools-${lang}`, path: '/tools', ready: '#tool-eat .ui-tile', lang },
     { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
     { name: `price-${lang}`, path: '/tools/price', ready: '.shop-main', lang },
@@ -125,6 +127,7 @@ for (const screen of screens) {
       localStorage.setItem('changle.price.mode', 'book');
       localStorage.setItem('changle.price.book', JSON.stringify({ of: null, items: book }));
     }, screen.empty ? [] : BOOK);
+    if (screen.action === 'third') await context.addInitScript(at => localStorage.setItem('changle.came', JSON.stringify({ n: 2, at, asked: 0 })), NOW - 86_400_000);
     await page.goto(screen.path, { waitUntil: 'networkidle' });
     if (screen.action === 'start') await page.locator('.dock-join').click();
     if (screen.action === 'start-one' || screen.action === 'players') await onePhone(page);
