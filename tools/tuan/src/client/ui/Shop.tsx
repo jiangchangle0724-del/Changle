@@ -16,6 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import { onReturn, useLookAgain } from "../back";
+import { go } from "../nav";
 import { hadOn } from "../../engine/days";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI, plainDollars } from "../../engine/money";
@@ -23,7 +24,7 @@ import { centsOf, multiFor } from "../../engine/multi";
 import { pickupDays, weekdayOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed, type How } from "../../engine/types";
-import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
+import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, lastAt, photoUrl, previewCart, saveCart, savedCart, type Cart } from "../api";
 import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { CartGood } from "./choose";
@@ -31,6 +32,7 @@ import { askDay, dayAsked, DayPick, DayRow } from "./Days";
 import { tilesOf } from "./Good";
 import { Nowhere } from "./NotFound";
 import { SectionTabs } from "./Tabs";
+import { LastTime, useLastTime } from "./LastTime";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
@@ -304,6 +306,9 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     seen.observe(name);
     return () => seen.disconnect();
   }, [page !== null]);
+  // 照上次的来一份 (T187)
+  const mine = page?.store && !page.store.rests && !given && !previewing && !mirrored ? page.store : null;
+  const last = useLastTime(mine && page ? { slug, offerId: mine.id, store: true, now: page.now } : null, mine?.goods, (good) => (good.left ? good.most : 0), !!mine && !Object.keys(savedCart(mine.id)).length);
   useTitle(problem === "gone" ? t("shopGoneTitle") : page ? page.shop.name : null);
 
   async function load() {
@@ -370,6 +375,22 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     if (qty > good.most) return;
     put(good, qty);
     if (from) land(good, from);
+  };
+  /** 照上次的来一份 (T187): all of it at once; where some of it isn't on this page yet, by way of 再来一单, which has all there is. */
+  const putLast = () => {
+    if (!store || !last) return;
+    if (store.next && last.gone.length) {
+      previewCart(store.id, lastAt(slug)?.lines ?? []);
+      return go(`${BASE}/t/${store.id}?go=again`);
+    }
+    const next = { ...cart };
+    for (const { good, qty } of last.lines) {
+      next[good.id] = Math.min(good.most, (next[good.id] ?? 0) + qty);
+      track({ kind: "add", page: "shop", shop: slug, offer: store.id, item: good.id });
+    }
+    setPrices((had) => [...had.filter((one) => !last.lines.some(({ good }) => good.id === one.id)), ...last.lines.map(({ good }) => good)]);
+    setCart(next);
+    saveCart(store.id, next);
   };
   const less = (good: ShopGood) => {
     const qty = (cart[good.id] ?? 0) - good.step;
@@ -687,6 +708,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
 
       {/* (on a computer beside its head, which stays in sight: T99) */}
       <div class="room-main">
+      {last && <LastTime again={last} more={!!store?.next && last.gone.length > 0} onPut={putLast} />}
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
       {/* 定制 (T83): beside group buys, one line high; for a shop that only makes to order, all of it (among its own goods: after the first of them) */}

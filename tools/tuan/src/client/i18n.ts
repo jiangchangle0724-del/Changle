@@ -475,6 +475,9 @@ const STRINGS = {
   againPriceReview: { zh: "价格变了，请再看一眼", en: "Prices changed. Review again" },
   againReplace: { zh: "替换购物车", en: "Replace cart" },
   againAdded: { zh: "已加入购物车", en: "Added to cart" },
+  // (T187: over a shop's goods, for whoever has ordered there before)
+  lastTime: { zh: "照上次的来一份", en: "Same as last time" },
+  lastGone: { zh: "{names}没有了", en: "{names}: not available" },
   againReplaced: { zh: "已替换购物车", en: "Cart replaced" },
   againRoom: { zh: "还能加 {add}，替换后共 {replace}", en: "Add up to {add}, or replace with {replace}" },
   againReview: { zh: "库存或价格有变，请再看一眼。", en: "Stock or prices changed. Please review the updates." },

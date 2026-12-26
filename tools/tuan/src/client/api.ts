@@ -13,6 +13,7 @@ import type { WriteInput } from "../engine/write";
 import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
+import type { LastOrder } from "../engine/again";
 import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
 import type { SeatWanted } from "../engine/seats";
@@ -437,6 +438,30 @@ export function rememberOrder(page: OrderPage, tail: string): void {
   };
   const mine: Mine = { code: order.code, tail, offerId: offer.id, title: offer.title, shop: shop.name, at: order.createdAt, card };
   write("tuan.orders", JSON.stringify([mine, ...myOrders().filter((o) => o.code !== mine.code)].slice(0, 30)));
+  noteLast(page);
+}
+
+// ---------- 照上次的来一份 (T187, src/engine/again.ts): what was in the last order at each shop, on this phone alone ----------
+
+type LastAt = LastOrder & { slug: string };
+const lastOrders = (): LastAt[] => readJson<LastAt[]>("tuan.last", []).filter((one) => one && typeof one.slug === "string" && typeof one.at === "number" && Array.isArray(one.lines));
+/** The latest one at its shop is kept, the shops ordered from latest first; one that's called off isn't. */
+function noteLast({ order, offer, shop }: OrderPage): void {
+  const all = lastOrders();
+  const had = all.find((one) => one.slug === shop.slug);
+  if (had && had.code !== order.code && (had.at > order.createdAt || order.status === "cancelled")) return;
+  const rest = all.filter((one) => one.slug !== shop.slug);
+  const lines = order.lines.map(({ itemId, name, unit, qty, price }) => ({ itemId, name, unit, qty, price }));
+  const last: LastAt = { slug: shop.slug, code: order.code, offerId: offer.id, at: order.createdAt, done: order.picked, lines };
+  write("tuan.last", JSON.stringify((order.status === "cancelled" ? rest : [last, ...rest]).slice(0, LAST_KEPT)));
+}
+const LAST_KEPT = 20;
+export const lastAt = (slug: string): LastOrder | null => lastOrders().find((one) => one.slug === slug) ?? null;
+/** An order from before this was kept: asked for once, for the next time its shop is looked at. */
+export async function recallLast(slug: string): Promise<void> {
+  if (lastAt(slug)) return;
+  const mine = myOrders().filter((one) => one.card?.shop.slug === slug && one.card.status !== "cancelled").sort((a, b) => b.at - a.at)[0];
+  if (mine) await getOrder(mine.code, mine.tail).then(noteLast, () => undefined);
 }
 /** The orders of the account signed in here that this phone hasn't got (placed from another one): kept with its own, newest first. True when there were any. */
 export function keepAccountOrders(orders: AccountOrders["orders"]): boolean {

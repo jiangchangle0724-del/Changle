@@ -47,6 +47,7 @@ import { NextOne, Opening } from "./Opens";
 import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
+import { LastTime, useLastTime } from "./LastTime";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, ruleText } from "./Ways";
 import { WaitBell, WaitButton, type Waiting } from "./Wait";
@@ -359,6 +360,15 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     seen.observe(title);
     return () => seen.disconnect();
   }, [page !== null, checkout]);
+
+  // 照上次的来一份 (T187): over its goods, for whoever ordered at this shop before (last week's group buy, by the goods' names)
+  const listed = page && !changeCode && !together && !goodId && !sent && !query.has("item") && !query.has("go") && page.offer.state === "open" ? page : null;
+  const last = useLastTime(listed && { slug: listed.shop.slug, offerId, store: listed.offer.kind === "store", now: listed.now }, listed?.items, (item) => most(item, 0), !Object.keys(cart).length);
+  const putLast = () => {
+    if (!page || !last) return;
+    for (const { good } of last.lines) track({ kind: "add", page: "buy", shop: page.shop.slug, offer: offerId, item: good.id });
+    setCart(mergeCart(cart, Object.fromEntries(last.lines.map(({ good, qty }) => [good.id, qty])), page.items));
+  };
 
   /** An item's details. Opened from its picture, the picture grows out of the row into the sheet. */
   const look = (item: PublicItem, from: HTMLElement | null) => {
@@ -901,6 +911,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
 
       {/* (on a computer beside what it is and how it's had, which stay in sight: T99) */}
       <div class="room-main">
+      {last && open && <LastTime again={last} onPut={putLast} />}
       {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
 
       {sections.map((name, at) => (
