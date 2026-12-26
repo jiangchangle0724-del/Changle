@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Sent } from "../../../site/src/split/changes";
-import type { Expense } from "../../../site/src/split/core";
+import { settlement, spent, type Expense } from "../../../site/src/split/core";
 import { AccountRoom, INVITE_DAYS, MAX_INVITES, MAX_MINE, memoryAccountStore, UPLOADS_PER_DAY, type Invite } from "../src/room/account";
 import { LedgerRoom, MAX_BATCH, MAX_LEDGER_FILES, MAX_SENT, memoryStore, SETTLING_MS, UNUSED_DAYS, usedFiles, type StoredFile } from "../src/room/ledger";
 import { nextNight } from "../src/room/nightly";
@@ -172,6 +172,24 @@ test("几个人一起付: what each of several paid is kept when it comes to the
   assert.deepEqual(paidOf(room.push("key", [edit({ payers: null })], NOW)), ["new", null], "an edit saying null: Steve paid it all");
   assert.deepEqual(paidOf(room.push("key", [edit({ payers: { s: 9300, w: 9300 } })], NOW)), ["new", { s: 9300, w: 9300 }], "and several again");
   assert.deepEqual(paidOf(room.push("key", [edit({ amount: 20000 })], NOW)), ["new", null], "a page from before changes the amount: they go, and Steve paid it all");
+});
+
+test("改金额: an amount changed between two people is kept as one, and nothing said any other way", () => {
+  const { room } = make();
+  const line = (id: string, over: Partial<Expense> = {}) => expense(id, { payer: "w", amount: 500, note: "上次打车", split: { how: "equal", among: ["s"] }, offset: true, ...over });
+  const offsetOf = (got: ReturnType<typeof room.push>) => (got.ok ? [got.took.join(), ...got.ledger.entries.map((e) => (e as Expense).offset ?? null)] : got.error);
+  assert.deepEqual(offsetOf(room.push("key", [expense("e1"), line("o1")], NOW)), ["new,new", null, true], "小王 pays Steve $5 less: kept as what it is");
+  const plan = settlement(room.snapshot()!.ledger);
+  assert.deepEqual([plan.steps.map((s) => [s.from, s.to, s.amount]), spent(room.snapshot()!.ledger)], [[["w", "s", 500], ["m", "s", 1000]], 3000], "theirs is less, 阿美's is as it was, and nothing more was spent");
+  assert.deepEqual(offsetOf(room.push("key", [line("o2", { split: { how: "equal", among: ["s", "m"] } }), line("o3", { split: { how: "equal", among: ["w"] } })], NOW)), ["nothing,nothing", null, true], "one that isn't between two people: taken, and nothing changes");
+  for (const offset of ["yes", false, 1]) {
+    assert.deepEqual(room.push("key", JSON.parse(JSON.stringify([line("o4", { offset: offset as true })])), NOW), { ok: false, error: "bad" }, `offset: ${JSON.stringify(offset)} isn't a change`);
+  }
+  // (a page from before has it as an expense like any other, and can try to share it out)
+  const edit = (to: Record<string, unknown>): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "edit", entry: "o1", to: { payer: "w", amount: 500, note: "上次打车", split: { how: "equal", among: ["s"] }, ...to } } });
+  assert.deepEqual(offsetOf(room.push("key", [edit({ split: { how: "equal", among: ["s", "w", "m"] } }), edit({ amount: 600 })], NOW)), ["nothing,new", null, true], "it stays between the two, whatever its amount");
+  const out = room.push("key", [{ id: `c${++n}`, at: NOW, change: { do: "out", entry: "o1", at: NOW + 1 } }], NOW);
+  assert.deepEqual(out.ok && settlement(out.ledger).steps.map((s) => s.amount), [1000, 1000], "taken off, both owe what they did");
 });
 
 test("a request with anything in it that isn't a change is turned away whole", () => {

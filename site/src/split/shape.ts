@@ -75,6 +75,11 @@ const knownKind = (e: Entry): Entry => {
     const { carried: _bad, ...rest } = e;
     return knownKind(rest);
   }
+  // (an amount changed between two people, as a refund: said by true alone)
+  if (e.offset !== undefined && e.offset !== true) {
+    const { offset: _unknown, ...rest } = e;
+    return knownKind(rest);
+  }
   // (a refund is said by true alone; anything else in its place is as good as nothing)
   if (e.refund !== undefined && e.refund !== true) {
     const { refund: _unknown, ...rest } = e;

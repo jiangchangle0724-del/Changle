@@ -40,7 +40,7 @@
  *    undo each other, and an edit to the lines keeps whoever had a line it still has.
  */
 import { isCategory } from "./categories";
-import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
+import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, soundOffset, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
 import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
 import { isWorldName, type World } from "./worlds";
 
@@ -139,6 +139,11 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       if (lines) kept.items = lines;
       // (brought from another ledger)
       if (e.carried) kept.carried = { from: e.carried.from, name: tidy(e.carried.name, LEDGER_NAME_MAX) };
+      // (an amount changed between two people)
+      if (e.offset) {
+        if (!soundOffset(e)) return null;
+        kept.offset = true;
+      }
       return { ...l, entries: [...l.entries, kept] };
     }
     case "edit": {
@@ -146,6 +151,9 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       if (!was || was.kind !== "expense") return null;
       const next = editExpense(l, c.entry, c.to);
       if (next !== l && linesIn(next) > Math.max(MAX_LINES, linesIn(l))) return null;
+      // (an amount changed between two people stays between two)
+      const is = next.entries.find((e): e is Expense => e.id === c.entry && e.kind === "expense");
+      if (is?.offset && !soundOffset(is)) return null;
       return next === l || JSON.stringify(next.entries.find((e) => e.id === c.entry)) === JSON.stringify(was) ? null : next;
     }
     case "out": {
@@ -411,6 +419,9 @@ function asExpense(x: unknown): Omit<Expense, "gone"> | null {
     if (!isRecord(c) || !isId(c.from) || !isText(c.name)) return null;
     expense = { ...expense, carried: { from: c.from, name: c.name } };
   }
+  // (an amount changed between two people: true, or it isn't a change, for the same reason)
+  if (x.offset === true) expense = { ...expense, offset: true };
+  else if (x.offset !== undefined) return null;
   return expense;
 }
 

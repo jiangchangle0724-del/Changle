@@ -88,7 +88,7 @@ const firstAt = (l: Ledger) => Math.min(Infinity, ...l.entries.filter((e) => e.g
 export function carriesTo(into: Ledger, others: { ledger: Ledger; me?: string }[], me: string | undefined, before = false): Carry[] {
   const began = firstAt(into);
   return others
-    .filter(({ ledger }) => !before || lastAt({ ...ledger, entries: expensesOf(ledger) }) < began)
+    .filter(({ ledger }) => !before || lastAt({ ...ledger, entries: expensesOf(ledger).filter((e) => !e.offset) }) < began)
     .flatMap(({ ledger, me: old }) => carryOf(ledger, into, { old, into: me }) ?? [])
     .sort((a, b) => lastAt(b.from) - lastAt(a.from));
 }

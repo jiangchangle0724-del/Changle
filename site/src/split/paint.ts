@@ -464,7 +464,7 @@ const CELL = { inset: 13 * U, r: 14 * U, gap: 7 * U, apart: 7 * U, head: 48 * U,
 
 const other = (g: PictureGroup, row: PictureRow) => (g.pays ? row.to : row.from);
 /** What is said of a transfer under its amount: the interest in it, or that it went to the next ledger. (Paid is a check on the face.) */
-const noted = (row: PictureRow) => (row.late || row.moved ? row.status : "");
+const noted = (row: PictureRow) => (row.late || row.moved || row.changed ? row.status : "");
 /** How wide a place is with so many side by side (`span`: someone who takes two), and how much of that is for words. */
 const wideOf = (across: number, span = 1) => ((INNER - 2 * CELL.inset - (across - 1) * CELL.apart) / across) * span + (span - 1) * CELL.apart;
 const wordsOf = (across: number, span = 1) => wideOf(across, span) - 2 * CELL.r - CELL.gap;

@@ -3,15 +3,18 @@
  * sheet, and how they take money (收款方式).
  */
 import { Check, Copy, Pencil } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
+import { AdjustButton, Changed, useAdjusting } from "./Adjust";
 import type { Ledger, Member } from "./core";
 import { localDay, money } from "./format";
+import { useDay } from "./Late";
 import { calledOf, dayLabel, nameFor, paysLine, personLine, personStands, spentOn } from "./lines";
+import { changedFor, OFFSETS_OPEN, sidesFor } from "./offset";
 import { PAY_MAX, tidy } from "./ops";
-import { copyText, Face } from "./parts";
+import { copyText, Face, useKeyboardUp } from "./parts";
 import { peopleOf, statementOf } from "./people";
 import { record } from "./syncing";
 import { say } from "./words";
@@ -77,8 +80,10 @@ export const toneOf = (net: number) => (net > 0 ? "is-owed" : net < 0 ? "is-owin
 /**
  * One person's statement, on a sheet: the sums as a sum, then every expense they paid or share in and
  * every transfer they made or got. Opened from 每个人, and by their face on the ledger's page (Seats.tsx).
+ * What they still pay, or get, can be changed here in all (改金额, Adjust.tsx; Steve, 2026-12-25: 修改他个人的总金额), but
+ * for your own: yours goes by each transfer.
  */
-export function PersonSheet({ ledger, who, onClose, me, lang, onEdit }: { ledger: Ledger; who: string | null; onClose: () => void; me: string | undefined; lang: Lang; /** on to the people's own sheet, where a name and 收款方式 are changed */ onEdit?: () => void }) {
+export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit }: { ledger: Ledger; who: string | null; onClose: () => void; me: string | undefined; lang: Lang; /** not a locked ledger, nor one opened to look at */ mayChange?: boolean; /** on to the people's own sheet, where a name and 收款方式 are changed */ onEdit?: () => void }) {
   // the person the sheet shows, kept while it slides away so it doesn't empty on its way out
   const last = useRef<string | null>(null);
   if (who) last.current = who;
@@ -90,9 +95,16 @@ export function PersonSheet({ ledger, who, onClose, me, lang, onEdit }: { ledger
   const paidCount = statement?.expenses.filter((x) => x.paid > 0).length ?? 0;
   const shareCount = statement?.expenses.filter((x) => x.share > 0).length ?? 0;
   const counted = (n: number) => (n === 1 ? say(lang, "personCountOne") : say(lang, "personCount", { n }));
+  const sides = useMemo(() => (OFFSETS_OPEN && shown && mayChange ? sidesFor(ledger, shown, me) : null), [ledger, shown, me, mayChange]);
+  const adjusting = useAdjusting({ ledger, sides, me, lang, now: useDay(), keyboard: useKeyboardUp(!!who), onSaved: onClose });
+  // (closed in the middle of a change, it comes up as itself again)
+  useLayoutEffect(() => {
+    if (who) adjusting.stop();
+  }, [who]);
   return (
-    <Sheet open={!!who} onClose={onClose} lang={lang} category="tool" title={shown ? nameFor(ledger, shown, me, lang) : ""}>
-      {person && statement && (
+    <Sheet open={!!who} onClose={onClose} lang={lang} category="tool" title={shown ? nameFor(ledger, shown, me, lang) : ""} footer={adjusting.ends}>
+      {adjusting.body}
+      {person && statement && !adjusting.on && (
         <div className="split-statement">
           <dl className="split-summary">
             <div>
@@ -127,12 +139,24 @@ export function PersonSheet({ ledger, who, onClose, me, lang, onEdit }: { ledger
                 <dd>{sum(Math.abs(person.carried))}</dd>
               </div>
             )}
+            {person.offset !== 0 && (
+              <div>
+                <dt>{say(lang, person.offset > 0 ? "personOffsetGets" : "personOffsetOwes")}</dt>
+                <dd>{sum(Math.abs(person.offset))}</dd>
+              </div>
+            )}
             <div className="is-total">
               <dt>{say(lang, personStands(person).word)}</dt>
               <dd>{sum(Math.abs(person.net))}</dd>
             </div>
           </dl>
-          <p className="split-note">{say(lang, "personHow")}</p>
+          <p className="split-note">{say(lang, person.offset ? "personHowOffset" : "personHow")}</p>
+          {sides && (
+            <div className="split-statement-change">
+              <AdjustButton lang={lang} onClick={adjusting.begin} />
+              <Changed ledger={ledger} told={changedFor(ledger, person.id)} amount={Math.abs(person.net)} me={me} lang={lang} mayChange />
+            </div>
+          )}
           {/* (a 查看链接's ledger has nobody's: the server keeps it back) */}
           {(() => {
             const m = ledger.members.find((x) => x.id === person.id);
@@ -213,7 +237,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, onEdit }: { ledger
  * 每个人: a row each, in the roster's order: their name and what they paid and shared (and sent and
  * received), and on the right where that leaves them. A row opens that person's statement.
  */
-export function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; lang: Lang }) {
+export function People({ ledger, me, lang, mayChange }: { ledger: Ledger; me: string | undefined; lang: Lang; mayChange?: boolean }) {
   const people = peopleOf(ledger);
   const [open, setOpen] = useState<string | null>(null);
   const sum = (n: number) => money(n, ledger.currency, lang);
@@ -266,7 +290,7 @@ export function People({ ledger, me, lang }: { ledger: Ledger; me: string | unde
           );
         })}
       </ul>
-      <PersonSheet ledger={ledger} who={open} onClose={() => setOpen(null)} me={me} lang={lang} />
+      <PersonSheet ledger={ledger} who={open} onClose={() => setOpen(null)} me={me} lang={lang} mayChange={mayChange} />
     </>
   );
 }
