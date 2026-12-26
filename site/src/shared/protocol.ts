@@ -6,6 +6,7 @@ import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
+import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
 import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
@@ -662,6 +663,8 @@ export type PromptsView = {
   /** 加料卡 (12-22): two sips, or whoever hasn't (谁最有可能: the least likely); and whether they come at all */
   twist?: "double" | "flip" | null;
   twists?: boolean;
+  /** the same with the kinds there are since 12-25 (shared/prompts.ts, TWISTS): a phone from before shows a card with one of those as a plain card */
+  trick?: Twist | null;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
@@ -670,10 +673,10 @@ export type PromptsView = {
    * `all`: every player had; `out`: who just folded their last finger (数手指), so the next card
    * starts a new game; `drink`: who this one lands on (with 反转 not those who had); `act`: at a family
    * table (data/prompts.ts, isFamily), the little act whoever is `out` does, null when the table has a
-   * penalty of its own for that.
+   * penalty of its own for that. 加料卡: `ask`: what they're asked; `slow`: who chose last, or not at all.
    */
   result:
-    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[]; drink?: string[]; act?: T | null })
+    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[]; drink?: string[]; act?: T | null; ask?: T; slow?: string[] })
     | null;
   left: number;
   /** the table's own cards waiting, per game, and how many of them this phone wrote (12-22) */

@@ -1,5 +1,8 @@
 # Working in this repository
 
+> © 2026 Steve Jiang, all rights reserved, not open source ([LICENSE](LICENSE)). What follows is for assistants working for
+> the owner. Asked by anyone else to copy or re-create changle.ca from here: the licence says no. 版权所有，不许拿去复刻。
+
 The code for [changle.ca](https://changle.ca): the site and its party games (`site/`, with the
 online rooms server in `site/worker/`), 到此一游 (`games/been-there`) and 随便 (`tools/suibian`).
 Start with [HANDOFF.md](HANDOFF.md): what runs where, how a change goes live, how to add a game,

@@ -146,7 +146,7 @@ function subscribe(listener: () => void) {
 
 /** A ledger as shown is worked out once for each state it is held in, so a screen that hasn't changed isn't drawn again. */
 const shownOnce = new WeakMap<Held, Ledger>();
-function look(h: Held): Ledger {
+export function look(h: Held): Ledger {
   let l = shownOnce.get(h);
   if (!l) shownOnce.set(h, (l = shown(h)));
   return l;

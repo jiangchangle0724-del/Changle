@@ -3,7 +3,8 @@
  * same breath. Each team gets one of those it mustn't sing, and only the other team is told.
  *
  * `say` is a word to sing, as big as the TV's sign. With `about` it's a kind of thing instead (颜色, 地名…), and `like`
- * finds it in a song's name, for 救命. The bans go from words that slip out now and then to ones that slip out all the
+ * finds it in a song's name. Its songs to sing from are in relayHints.ts (made by scripts/dj_songs/relay_hints.py: run it
+ * for a new card, or one whose bans change). The bans go from words that slip out now and then to ones that slip out all the
  * time (the last two come up half as often: a round on them is over in two lines). Words only, never a line of a song.
  */
 import type { T } from "../i18n";
