@@ -652,6 +652,18 @@
   white-space: nowrap;
   transform: translate(-50%, -50%);
 }
+/* (at the two sides: from the screen's edge to as far again beyond the seat, the name in its middle) */
+.eu-tag-side {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  transform: translateY(-50%);
+}
+.eu-tag-side > .eu-tag {
+  position: static;
+  transform: none;
+}
 .eu-tag.is-us {
   --eu-side: var(--eu-us);
 }
