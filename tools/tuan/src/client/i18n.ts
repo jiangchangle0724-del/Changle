@@ -416,6 +416,10 @@ const STRINGS = {
   goodCopyLink: { zh: "复制链接", en: "Copy link" },
   // ---------- a good, a group buy or a shop as a picture to send on (T166, T167, ui/ShareSheet.tsx, ui/flyers.ts) ----------
   shareTitle: { zh: "分享给朋友", en: "Share with a friend" },
+  // (friends on changle.ca, by their faces: ui/ToFriends.tsx)
+  toFriends: { zh: "点一下，发给好友", en: "Tap a friend to send it" },
+  toFriendsSent: { zh: "发了", en: "Sent" },
+  toFriendsAgain: { zh: "再点一次", en: "Try again" },
   picHold: { zh: "长按图片，发给朋友或存到手机", en: "Press and hold the picture to send or save it" },
   picBusy: { zh: "正在画图", en: "Drawing the picture" },
   picOf: { zh: "{name}的分享图", en: "A picture of {name} to share" },

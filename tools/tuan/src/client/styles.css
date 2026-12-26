@@ -1801,6 +1801,76 @@ a.shop-name {
   gap: var(--space-3);
 }
 /* the poster to send on (MyOffer.tsx): the one picture a long press may save or send, as WeChat does */
+/* 发给好友 (ToFriends.tsx): friends on changle.ca by their faces, in a row that slides; a tap sends it, and the face says so */
+.to-friends {
+  display: grid;
+  gap: var(--space-2);
+}
+.to-friends > h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.to-friends > ul {
+  position: relative;
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.to-friends button {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.to-friends [data-how="going"] {
+  opacity: 0.6;
+}
+.to-friends-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 40%, var(--color-paper));
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.to-friends-face > img {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+}
+.to-friends-face > svg {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-paper);
+}
+.to-friends-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .poster-img {
   display: block;
   width: 100%;

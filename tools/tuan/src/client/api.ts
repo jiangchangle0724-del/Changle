@@ -509,6 +509,30 @@ function accountToken(): string {
  */
 export const accountServer = (): string => (/(^|\.)changle\.ca$/.test(location.hostname) ? "https://rooms.changle.ca" : "");
 
+/** A friend on changle.ca, as the site's own list has them (site/src/account/me/people.ts). `av`: their picture's number, 0 without one. */
+export type SiteFriend = { id: string; name: string; av: number };
+/** Whoever is signed in here: their friends on the site, whoever they last wrote with first. None signed out, or when it can't be asked: it's one more way to pass something on. */
+export async function siteFriends(): Promise<SiteFriend[]> {
+  const token = accountToken();
+  if (!token) return [];
+  try {
+    const res = await fetch(`${accountServer()}/api/friends`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+    const { friends } = (await res.json()) as { friends?: SiteFriend[] };
+    return res.ok && Array.isArray(friends) ? friends : [];
+  } catch {
+    return [];
+  }
+}
+export const facePicture = ({ id, av }: SiteFriend): string | null => (av > 0 ? `${accountServer()}/api/avatar/${id}?v=${av}` : null);
+/** A message in the chat of two friends, from whoever is signed in here. */
+export async function tellFriend(id: string, body: string): Promise<boolean> {
+  try {
+    return (await fetch(`${accountServer()}/api/chat/${id}`, { method: "POST", headers: { authorization: `Bearer ${accountToken()}`, "content-type": "application/json" }, body: JSON.stringify({ body }) })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * No sign-in on this phone: Safari wipes a site's storage after a week away. The rooms server keeps
  * the sign-in in a cookie of its own too (site/worker/index.ts, `cs`), and gives it back, as the
