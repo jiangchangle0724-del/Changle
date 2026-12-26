@@ -248,6 +248,19 @@ describe("one ordered", () => {
     expect((await partyAt(env.DB, token))!.orderCode).toBe(both[0].data.order.code);
   });
 
+  it("nobody it was sent to can take its place with an order of their own", async () => {
+    const { id, cold, start, put, order, page, lines } = await kitchen();
+    const host = await start("小王", { [cold]: 1 });
+    const { token } = host.data;
+    await put(token, "小李", { [cold]: 1 });
+    const own = { name: "李小红", phone: "604-555-0101", how: "pickup", pickupId: (await page()).points[0].id, lines: lines({ [cold]: 1 }), code: "" };
+    expect(said(await call("POST", `/offers/${id}/orders`, { ...own, key: `party-${token}` }))).toBe("400 bad");
+    expect(said(await call("POST", `/offers/${id}/orders`, { ...own, key: newKey() }))).toBe("ok");
+    const placed = await order(token, host.key);
+    expect(said(placed)).toBe("ok");
+    expect(placed.data.order.lines.map(({ qty }) => qty)).toEqual([2000]);
+  });
+
   it("an empty one can't be ordered, nor one at another shop's", async () => {
     const at = await kitchen();
     const host = await at.start();

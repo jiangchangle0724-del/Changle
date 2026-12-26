@@ -71,12 +71,20 @@ How the game looks and moves, and what a design change has to keep: [DESIGN.md](
   every 3 seconds (`https://rooms.changle.ca/room/<table>/info`, `src/client/table.ts`); when the
   table is back in its lobby or on another game, it says so and goes back to the table. Not from
   the finale: the results stay to be read and saved, and its buttons lead back.
-* **One phone:** `changle.ca/trip/demo`, the whole game on one page.
+* **One phone:** `changle.ca/trip/demo`, the whole game on one page. It opens on its start page every time
+  (how long, how many people and computers, the rules, as they were last left), with the game that wasn't
+  finished there to carry on; only a page loaded again in the middle of a game goes straight on with it
+  (`src/local/demo.tsx`). Its clocks stand still while nobody's looking at the page.
+* **Friends somewhere else** (邀请好友, `src/client/invite.ts`): the start page, or the game's menu, opens a
+  room set up the same (`POST /trip/api/rooms` with `setup`, read by `src/room/setup.ts`), sends its link with
+  the phone's own share sheet (else copies it) and goes in. A friend who opens the link takes a computer
+  team's place (with six teams of people, they go in with the smallest); one who comes once the game is on
+  picks a computer team to play on for, or people to play along with (`ui/JoinIn.tsx`).
+  Whoever opened the room is its host whenever they're there.
 * **Addresses.** The Worker answers `changle.ca/trip` and `changle.ca/trip/*` (the routes in
   `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/trip` (what posters say) leads to
-  the one-phone game, its `?from=` along; 每人一部手机 in its lobby leads to the game's card on the
-  site, which opens a table. `/trip/tv` leads to the site's big screen. The old workers.dev address
-  forwards to changle.ca/trip.
+  the one-phone game, its `?from=` along. `/trip/tv` leads to the site's big screen. The old workers.dev
+  address forwards to changle.ca/trip.
 * **The site's side** (the game's card, opening it from a table, the way back) is in the site's
   code: `src/party/trip/` and `src/shared/engine/games/trip.ts`.
 * **The look** follows the site's: its night room around the game's printed things. See

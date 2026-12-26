@@ -367,7 +367,7 @@ export function GoodPage(props: GoodPageProps) {
   );
 }
 
-/** 类似商品 · 为你推荐 (T170, Near.tsx), and the foot of the page: fetched as somebody gets near its end. (A good's options share one: what's here doesn't change as one is picked.) */
+/** 类似商品 · 为你推荐 (T175, Near.tsx), and the foot of the page: fetched as somebody gets near its end. (A good's options share one: what's here doesn't change as one is picked.) */
 function NearSoon({ offerId, itemId }: { offerId: string; itemId: string }) {
   const foot = useRef<HTMLParagraphElement>(null);
   const [part, setPart] = useState<typeof import("./Near") | null>(null);

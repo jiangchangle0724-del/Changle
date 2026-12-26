@@ -13,6 +13,7 @@ import { Decision, isBare } from "./Decision";
 import { useSheetDrag } from "./drag";
 import { feedText } from "./feedText";
 import { PhoneFinale } from "./Finale";
+import { JoinIn, cameLate, openTeams } from "./JoinIn";
 import { ForfeitHold } from "./Forfeit";
 import { FullscreenButton, FullscreenGuide } from "./Fullscreen";
 import { useHeld, useRerenderAt } from "./held";
@@ -78,6 +79,9 @@ export function Game({ v }: { v: RoomView }) {
   const [place, setPlace] = useState(false);
   const [fsGuide, setFsGuide] = useState(false);
   const mySeat = useMySeat(v);
+  // Here since the game was on already, with no team: a computer one is there to be taken over.
+  const late = !v.settings.hotseat && !v.you.team;
+  const [watching, setWatching] = useState(() => !cameLate());
   const myMove =
     v.you.seats.some((x) => g.mustAct.includes(x)) ||
     (!!g.auction && v.you.seats.length > 0) ||
@@ -190,6 +194,10 @@ export function Game({ v }: { v: RoomView }) {
       <header class="top" data-hud="top">
         {mySeat !== undefined ? (
           <Wallet key={mySeat} v={v} seat={mySeat} until={holdUntil} onOpen={() => toggle("mine")} />
+        ) : late && openTeams(v).length ? (
+          <button type="button" class="watching join" onClick={() => setWatching(false)}>
+            {t("joinIn")}
+          </button>
         ) : (
           <b class="watching">{t("spectators")}</b>
         )}
@@ -290,6 +298,7 @@ export function Game({ v }: { v: RoomView }) {
         />
       )}
       {menu && <SettingsSheet v={v} onClose={() => setMenu(false)} />}
+      {late && !watching && <JoinIn v={v} onClose={() => setWatching(true)} />}
       {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
       {!ride && <RollMoment v={v} />}
       <SetCall v={v} />

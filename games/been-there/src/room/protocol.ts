@@ -144,10 +144,24 @@ export interface Settings {
   inOrder?: boolean;
 }
 
+/** The rules a host may change before a game (any of them). */
+export type Rules = Partial<Pick<Settings, "mode" | "party" | "news" | "trivia" | "cash" | "auctions" | "hideCash" | "world">>;
+
+/** A room opened by 邀请好友 on the one-phone game's start page: the table as it was set there. */
+export interface Setup {
+  rules: Rules;
+  /** How many teams it's for. Up to there somebody who comes in is one more; from there on they take a computer team's place. */
+  seats: number;
+  computers: { style: StyleId; color: number }[];
+}
+
 export type ClientMsg =
   | { t: "name"; name: string }
   | { t: "lang"; lang: Lang }
-  | { t: "team"; op: "create" }
+  /** `color`: the traveler it would like (a computer team that has it takes another). */
+  | { t: "team"; op: "create"; color?: number }
+  /** The game is on already: somebody without a team plays on for a computer one. */
+  | { t: "team"; op: "take"; team: string }
   | { t: "team"; op: "join"; team: string }
   | { t: "team"; op: "leave" }
   | { t: "team"; op: "rename"; name: string; team?: string }
@@ -159,7 +173,7 @@ export type ClientMsg =
   | { t: "bot"; op: "add"; style?: StyleId }
   | { t: "bot"; op: "remove"; team: string }
   | { t: "bot"; op: "style"; team: string; style: StyleId }
-  | { t: "settings"; mode?: Mode; party?: boolean; news?: boolean; trivia?: boolean; cash?: CashChoice; auctions?: boolean; hideCash?: boolean; world?: boolean }
+  | ({ t: "settings" } & Rules)
   | { t: "start" }
   | { t: "act"; d: number; a: Action; seat?: number }
   | { t: "manage"; k: ManageKind; at: number; seat?: number }
@@ -199,6 +213,8 @@ export type ServerMsg =
 export type FeedItem = { id: number; at: number } & (
   | { t: "game"; e: import("../engine").GameEvent }
   | { t: "joined" | "left"; name: string }
+  /** Somebody who came in during the game plays on for what was a computer team. */
+  | { t: "took"; seat: number }
   | { t: "autoplay"; seat: number; on: boolean; why?: "away" | "chosen" }
   | { t: "timeup" }
   | { t: "paused" | "resumed" }
@@ -456,6 +472,8 @@ export interface RoomView {
   hostId: string | null;
   /** The changle.ca table the game was started from (its 4-letter code), or null. */
   table: string | null;
+  /** How many teams it was opened for (Setup.seats), or null: as many as come. */
+  places: number | null;
   settings: Settings;
   members: MemberView[];
   teams: TeamView[];

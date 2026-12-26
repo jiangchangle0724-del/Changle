@@ -28,6 +28,7 @@ import {
 } from "./protocol";
 import { playMs } from "./beats";
 import { FORFEITS } from "./party";
+import { readSetup, setRules } from "./setup";
 import { LEGACY_ORDER, SEEN_KEEP, TRIVIA_BY_ID, cleanSeen, pickTrivia } from "./trivia";
 
 export interface RoomEnv {
@@ -230,6 +231,10 @@ export interface RoomState {
   hostId: string | null;
   /** Until when a host chosen at the start keeps the role before they arrive (see claimHost). */
   hostHold?: number;
+  /** Who opened the room, if it said: the role comes back to them when they do. Missing in rooms from before it. */
+  ownerId?: string;
+  /** How many teams it was opened for (Setup.seats). Missing: as many as come. */
+  places?: number;
   /** The changle.ca table this game was started from: where everyone goes back to. */
   table?: string | null;
   settings: Settings;
@@ -336,7 +341,8 @@ export class Room {
     }
   }
 
-  static create(code: string, env: RoomEnv, settings: Partial<Settings> = {}, opening: Opening = {}): Room {
+  /** `setup`: what the page that opens it says about the table (protocol.ts Setup), read with care. */
+  static create(code: string, env: RoomEnv, settings: Partial<Settings> = {}, opening: Opening = {}, setup?: unknown): Room {
     const now = env.now();
     const host = typeof opening.host === "string" && ID_RE.test(opening.host) ? opening.host : null;
     const table = typeof opening.table === "string" && TABLE_RE.test(opening.table) ? opening.table : null;
@@ -347,7 +353,7 @@ export class Room {
         createdAt: now,
         lastActive: now,
         hostId: host,
-        ...(host ? { hostHold: now + HOST_HOLD } : {}),
+        ...(host ? { hostHold: now + HOST_HOLD, ownerId: host } : {}),
         table,
         settings: { mode: "target", party: false, news: false, trivia: true, hotseat: false, ...settings },
         members: {},
@@ -358,6 +364,12 @@ export class Room {
       },
       env,
     );
+    const as = readSetup(setup);
+    if (as) {
+      setRules(room.st.settings, as.rules);
+      room.st.places = as.seats;
+      for (const c of as.computers) room.addComputer(c.style, c.color);
+    }
     // Not saved yet: the server must store it now, not wait for the first phone. (If the room's
     // server process were unloaded before anyone joined, the code would lead nowhere.)
     room.dirty = true;
@@ -562,10 +574,13 @@ export class Room {
 
   /**
    * The host is the first person in; if they've been gone two minutes, the next person who joins takes
-   * over. A room opened from a changle.ca table keeps the role for the table's host for a while, in
-   * case another phone gets here before theirs.
+   * over. A room that says who opened it (from a changle.ca table, or with 邀请好友) keeps the role for
+   * them for a while, in case another phone gets here before theirs; and they have it back whenever they
+   * are here: looking for more friends in another app takes longer than two minutes.
    */
   private claimHost() {
+    const owner = this.st.ownerId ? this.st.members[this.st.ownerId] : undefined;
+    if (owner && owner.role === "player" && owner.online > 0) return void (this.st.hostId = owner.id);
     const host = this.st.hostId ? this.st.members[this.st.hostId] : null;
     if (this.st.hostId && !host && this.now < (this.st.hostHold ?? 0)) return;
     if (host && host.role === "player" && (host.online > 0 || this.now - host.lastSeen < 120_000)) return;
@@ -663,14 +678,7 @@ export class Room {
       case "settings":
         if (!host) return this.toast(id, "hostOnly");
         if (g) return;
-        if (msg.mode === "target" || msg.mode === 15 || msg.mode === 60) this.st.settings.mode = msg.mode;
-        if (typeof msg.party === "boolean") this.st.settings.party = msg.party;
-        if (typeof msg.news === "boolean") this.st.settings.news = msg.news;
-        if (typeof msg.trivia === "boolean") this.st.settings.trivia = msg.trivia;
-        if (msg.cash === "low" || msg.cash === "normal" || msg.cash === "high") this.st.settings.cash = msg.cash;
-        if (typeof msg.auctions === "boolean") this.st.settings.auctions = msg.auctions;
-        if (typeof msg.hideCash === "boolean") this.st.settings.hideCash = msg.hideCash;
-        if (typeof msg.world === "boolean") this.st.settings.world = msg.world;
+        setRules(this.st.settings, msg);
         this.dirty = true;
         return;
       case "seen": {
@@ -690,7 +698,8 @@ export class Room {
         if (!host) return this.toast(id, "hostOnly");
         if (!g || !g.s.over) return;
         this.st.game = null;
-        this.st.teams = this.st.teams.filter((t) => t.bot || this.teamMembers(t.id).length > 0).map((t) => ({ ...t, autoplay: false }));
+        // (one phone's other teams of people have nobody of their own on them)
+        this.st.teams = this.st.teams.filter((t) => t.bot || this.st.settings.hotseat || this.teamMembers(t.id).length > 0).map((t) => ({ ...t, autoplay: false }));
         this.dirty = true;
         return;
       case "pause":
@@ -804,15 +813,31 @@ export class Room {
     if (m.role !== "player") return;
     if (msg.op === "create") {
       if (g) return this.toast(m.id, "gameRunning");
-      if (this.st.teams.length >= MAX_TEAMS) return this.toast(m.id, "tableFull");
-      const used = new Set(this.st.teams.map((t) => t.color));
-      const color = [0, 1, 2, 3, 4, 5].find((c) => !used.has(c)) ?? 0;
       // Single-device demo: one person plays several human teams, so extra teams start empty.
       const extra = this.st.settings.hotseat && m.team !== null;
+      // Somebody who comes in once the table is as big as it was set up for (or as it can be) takes the
+      // place of a computer team, the last one: the computers only keep the seats warm.
+      const most = Math.min(this.st.places ?? MAX_TEAMS, MAX_TEAMS);
+      const gives = !this.st.settings.hotseat && !m.team && this.st.teams.length >= most ? this.st.teams.filter((t) => t.bot).pop() : undefined;
+      if (!gives && this.st.teams.length >= MAX_TEAMS) {
+        // (six teams of people: one more plays along with the smallest of them)
+        const size = (t: Team) => this.teamMembers(t.id).length;
+        const mates = m.team || this.st.settings.hotseat ? [] : this.st.teams.filter((t) => size(t) < MAX_TEAM_SIZE).sort((a, b) => size(a) - size(b));
+        if (!mates.length) return this.toast(m.id, "tableFull");
+        this.moveTo(m, mates[0].id);
+        this.dirty = true;
+        return;
+      }
+      const color = this.lookFor(msg.color, gives);
       const n = this.st.teams.filter((t) => !t.bot).length + 1;
       const name = extra ? (m.lang === "en" ? `Team ${n}` : `第 ${n} 队`) : m.name;
       const team: Team = { id: `t${this.st.nextId++}`, name, bot: null, autoplay: false, color };
-      this.st.teams.push(team);
+      if (this.st.places !== undefined) {
+        // (whose table it is first, then their friends as they come, the computers after them)
+        this.st.teams = this.st.teams.filter((t) => t !== gives);
+        this.st.teams.splice(this.st.teams.filter((t) => !t.bot).length, 0, team);
+      } else if (gives) this.st.teams[this.st.teams.indexOf(gives)] = team;
+      else this.st.teams.push(team);
       if (!extra) this.moveTo(m, team.id);
     } else if (msg.op === "join") {
       const team = this.st.teams.find((t) => t.id === msg.team);
@@ -821,6 +846,18 @@ export class Room {
       if (m.team === team.id) return;
       if (this.teamMembers(team.id).length >= MAX_TEAM_SIZE) return this.toast(m.id, "teamFull");
       this.moveTo(m, team.id);
+    } else if (msg.op === "take") {
+      // The game is on: somebody who comes in late plays on for a computer team. Its money and its cities
+      // are theirs from here. (Its brain stays, for when their phone is away.)
+      const team = this.st.teams.find((t) => t.id === msg.team);
+      const seat = team ? this.seatOf(team.id) : -1;
+      if (!g || g.s.over || m.team || !team || seat < 0) return;
+      if (!team.bot || g.s.ps[seat].out) return this.toast(m.id, "takenAlready");
+      team.bot = null;
+      team.name = m.name;
+      this.moveTo(m, team.id);
+      this.push({ t: "took", seat });
+      this.stir([seat]);
     } else if (msg.op === "leave") {
       this.moveTo(m, null);
     } else if (msg.op === "rename") {
@@ -861,10 +898,7 @@ export class Room {
     const styles = Object.keys(E.STYLES) as E.StyleId[];
     if (msg.op === "add") {
       if (this.st.teams.length >= MAX_TEAMS) return;
-      const used = new Set(this.st.teams.map((t) => t.color));
-      const color = [0, 1, 2, 3, 4, 5].find((c) => !used.has(c)) ?? 0;
-      const style = msg.style && styles.includes(msg.style) ? msg.style : "balanced";
-      this.st.teams.push({ id: `t${this.st.nextId++}`, name: "", bot: style, autoplay: false, color });
+      this.addComputer(msg.style && styles.includes(msg.style) ? msg.style : "balanced");
     } else if (msg.op === "remove") {
       this.st.teams = this.st.teams.filter((t) => !(t.id === msg.team && t.bot));
     } else if (msg.op === "style") {
@@ -872,6 +906,24 @@ export class Room {
       if (team && styles.includes(msg.style)) team.bot = msg.style;
     }
     this.dirty = true;
+  }
+
+  private addComputer(style: E.StyleId, color?: number) {
+    this.st.teams.push({ id: `t${this.st.nextId++}`, name: "", bot: style, autoplay: false, color: this.lookFor(color) });
+  }
+
+  /** The traveler of a new team: the one it would like, if nobody's playing it (a computer team takes another),
+   * else that of the computer team that `gives` it its place, else the first that's free. */
+  private lookFor(wanted: unknown, gives?: Team): number {
+    const others = this.st.teams.filter((t) => t !== gives);
+    const free = [0, 1, 2, 3, 4, 5].filter((c) => !others.some((t) => t.color === c));
+    const next = gives && free.includes(gives.color) ? gives.color : (free[0] ?? 0);
+    if (!isInt(wanted) || wanted < 0 || wanted >= MAX_TEAMS) return next;
+    if (free.includes(wanted)) return wanted;
+    const has = others.find((t) => t.color === wanted);
+    if (!has?.bot) return next;
+    has.color = next;
+    return wanted;
   }
 
   // ---------- starting, pausing, saving ----------
@@ -1004,6 +1056,15 @@ export class Room {
     if (!g || g.s.over || g.paused === on) return;
     this.stopping(g, () => (g.paused = on));
     this.push({ t: on ? "paused" : "resumed" });
+  }
+
+  /** The one-phone game, opened again: the time since it was put away (`left`) doesn't count, on its clock
+   * or any other. (A paused one's stood still already.) */
+  cameBack(left: number) {
+    const g = this.st.game;
+    if (!g || g.s.over || this.stopped(g) || !(left < this.now)) return;
+    this.shiftTimers(g, this.now - left);
+    this.dirty = true;
   }
 
   /** Is the game standing still: paused by the host, or held by a party forfeit? */
@@ -1884,6 +1945,7 @@ export class Room {
       },
       hostId: st.hostId,
       table: st.table ?? null,
+      places: st.places ?? null,
       settings: {
         mode: st.settings.mode,
         party: st.settings.party,
