@@ -46,7 +46,9 @@ function coloursOf(ids: readonly string[]): (typeof COLOURS)[number][] {
 
 /** Their plants, at the end of each one's row, as far grown as it has come. Where they cannot be drawn, `flat` is called. */
 function Garden({ goals, flat }: { goals: readonly { id: string; share: number }[]; flat: () => void }) {
-  const host = useRef<HTMLDivElement>(null), scene = useRef<GoalStage | null>(null), ink = useRef<ReturnType<typeof inksOf>>();
+  const host = useRef<HTMLDivElement>(null);
+  const scene = useRef<GoalStage | null>(null);
+  const ink = useRef<ReturnType<typeof inksOf>>();
   const now = useRef(goals);
   now.current = goals;
   const plant = (): void => {
