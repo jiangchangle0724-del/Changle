@@ -1,7 +1,7 @@
 import { Component, Suspense, useState, type ErrorInfo, type ReactNode } from "react";
 import { readPlayed } from "../games/played";
 import { GAME_BY_ID } from "../games/registry";
-import { isStaleBuild, loadAfresh } from "../lib/freshness";
+import { isStaleBuild, loadAfresh, reload } from "../lib/freshness";
 import { oops } from "../lib/oops";
 import { Guest } from "../online/table/Guest";
 import { go, pathOf } from "../router";
@@ -70,7 +70,7 @@ export class ScreenGuard extends Component<Props, State> {
     const { children, quiet, compact, sheet, onHome } = this.props;
     if (!this.state.failed) return children;
     if (quiet) return null;
-    const retry = () => (isStaleBuild(this.state.error) ? location.reload() : this.setState(FINE));
+    const retry = () => (isStaleBuild(this.state.error) ? void reload(this.state.error) : this.setState(FINE));
     // (from the home page to the home page it's the same guard: it has to forget what broke)
     const home = onHome && (() => (this.setState(FINE), onHome()));
     const note = <Broken compact={compact || !!sheet} wait={this.state.wait} onRetry={retry} onHome={home} />;
