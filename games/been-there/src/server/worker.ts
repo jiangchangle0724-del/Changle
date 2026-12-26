@@ -2,7 +2,8 @@
 // changle.ca/trip (a route on the changle.ca zone); everything below is under /trip.
 //
 //   POST /api/rooms               → { code }        new room with a free 4-digit code; a changle.ca
-//                                                   table sends { host, table } (see Opening)
+//                                                   table sends { host, table } (see Opening), 邀请好友
+//                                                   on the one-phone game { host, setup } (see Setup)
 //   GET  /api/rooms/:code         → { exists, ... } check a code before joining
 //   GET  /api/rooms/:code/ws      → WebSocket       play (cid, key, name, lang, role in the query)
 //   POST /api/saves/:save/load    → { code }        continue a saved game in a new room
@@ -167,6 +168,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext, parts: stri
   if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
     const body = ((await smallBody(req)) ?? {}) as Partial<Settings> &
       Opening & {
+        setup?: unknown;
         test?: { speed?: number; testRounds?: number; dice?: unknown; inOrder?: unknown; triviaEvery?: unknown; worldEvery?: unknown; worldOrder?: unknown };
       };
     const settings: Partial<Settings> = {};
@@ -182,7 +184,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext, parts: stri
     }
     for (let i = 0; i < 40; i++) {
       const code = roomCode();
-      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, settings, { host: body.host, table: body.table })) return json({ code });
+      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, settings, { host: body.host, table: body.table }, body.setup)) return json({ code });
     }
     return json({ error: "busy" }, 503);
   }
@@ -241,9 +243,9 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   /** Claim this code for a new room. False if a live room already has it. */
-  async init(code: string, settings: Partial<Settings>, opening: Opening = {}): Promise<boolean> {
+  async init(code: string, settings: Partial<Settings>, opening: Opening = {}, setup?: unknown): Promise<boolean> {
     if (this.room && !this.room.expired()) return false;
-    this.room = Room.create(code, this.roomEnv, settings, opening);
+    this.room = Room.create(code, this.roomEnv, settings, opening, setup);
     await this.commit();
     return true;
   }

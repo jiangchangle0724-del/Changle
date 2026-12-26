@@ -96,7 +96,7 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
       </div>
       {s.beat === "call" && words && (
         <div className="tvk2-edict" ref={edict}>
-          <Edict lang={lang} sealed slam={!s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks : [])}>
+          <Edict lang={lang} sealed slam={!s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks : [])} from={v.cmd!.from}>
             <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks : []} />
           </Edict>
         </div>

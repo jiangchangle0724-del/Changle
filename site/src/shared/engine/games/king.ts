@@ -23,7 +23,7 @@ type S = {
   king: string | null;
   last: string | null;
   heat: Heat;
-  /** the orders offered (ids), those given tonight, and those seen lately */
+  /** the orders offered (ids), those given tonight, and those offered tonight */
   offer: string[];
   used: string[];
   seen: string[];
@@ -97,7 +97,8 @@ const count = (s: S) => Math.max(Object.keys(s.tokens).length, s.spare, ...Objec
 function offer(s: S, api: Api) {
   const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand(), seasonOf(api.now));
   s.offer = three.map((c) => c.id);
-  s.seen = [...s.seen, ...s.offer].slice(-9);
+  // (a night's worth: what a king passed over doesn't come back a few rounds later)
+  s.seen = [...s.seen, ...s.offer].slice(-240);
 }
 
 function take(s: S, pid: string, want: number | null) {
@@ -160,12 +161,19 @@ function words(s: S, custom: boolean): T | null {
   return commandText(orderOf(s.cmd.c), custom);
 }
 
+/** What goes with the words: the picture it had among the three and the country it comes from, or that they're the king's own. */
+const about = (cmd: NonNullable<S["cmd"]>) => {
+  if (cmd.own !== undefined) return { own: true };
+  const { toy, from } = orderOf(cmd.c);
+  return { toy, ...(from ? { from } : {}) };
+};
+
 /** The ones called, as they were found (one who has left since isn't there any more). */
 const called = (s: S) => (s.cmd ? s.cmd.nums.map((n) => ({ n, id: s.stepped[String(n)] })).filter((c) => !!c.id) : []);
 
 const offered = (id: string, custom: boolean): KingOffer => {
   const c = orderOf(id);
-  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy };
+  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy, ...(c.from ? { from: c.from } : {}) };
 };
 
 export const king: GameDef<S> = {
@@ -327,7 +335,7 @@ export const king: GameDef<S> = {
       ready: s.ready,
       pulledIds: s.pulled,
       king: crowned ? s.king : null,
-      cmd: raw ? { text: { zh: fill(raw.zh, vars), en: fill(raw.en, vars) }, nums, raw, ...(s.cmd!.own !== undefined ? { own: true } : { toy: orderOf(s.cmd!.c).toy }) } : null,
+      cmd: raw ? { text: { zh: fill(raw.zh, vars), en: fill(raw.en, vars) }, nums, raw, ...about(s.cmd!) } : null,
       stepped: s.stepped,
       refused: s.refused,
       myToken: pulled ? s.tokens[pid] ?? null : null,

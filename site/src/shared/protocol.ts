@@ -5,6 +5,7 @@
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
+import type { Had } from "../data/wheelNight";
 import type { Verdict, WhoTally } from "./whodid";
 import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
@@ -567,7 +568,9 @@ export const DRAW_GUESS_MAX = 40;
 export const DRAW_ROUND_MS = 60_000;
 
 /** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string };
+/** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
+export type KingFrom = { flag: string; place: T; name: T };
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -576,8 +579,8 @@ export type KingView = {
   ready: string[];
   pulledIds: string[];
   king: string | null;
-  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words */
-  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean } | null;
+  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from */
+  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean; from?: KingFrom } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
@@ -715,7 +718,8 @@ export type WheelView = {
   turn: string;
   slices: WheelSliceView[];
   /** fate: the disc has turned over to everyone's names, and a second spin picks one. write: everyone is writing the next wheel, each on their own phone */
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate" | "write";
+  /** ...end: the host has ended it, and the night's summary is up on every screen */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate" | "write" | "end";
   result: number | null;
   revealAt: number;
   /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
@@ -740,6 +744,10 @@ export type WheelView = {
   by?: string | null;
   /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
   due?: "hit" | "late" | null;
+  /** what came down on everybody tonight, by seat: whoever isn't here had nothing (data/wheelNight.ts) */
+  had?: Record<string, Had>;
+  /** when it ended (server time: every screen plays the same moment of the show), and how long it had gone on */
+  over?: { at: number; ms: number } | null;
   /** tonight so far, for the picture of this wheel: how many spins, which slice came up most, how often, and who put it there */
   night?: { spins: number; top: { i: number; n: number; by?: string } | null };
 };

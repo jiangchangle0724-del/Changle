@@ -582,6 +582,22 @@
   width: 100% !important;
   height: 100% !important;
 }
+/* where the film can't be played (DancerLoop.tsx): a picture as high as her place, wider than it, in a pool of light */
+.dj-coach-loop {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  translate: -50% 0;
+  opacity: 0;
+  background: radial-gradient(46% 7% at 50% 90%, color-mix(in oklab, var(--gel) 34%, transparent), transparent);
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.dj-coach-loop.is-here {
+  opacity: 1;
+}
 .dj-coach-svg.is-off {
   visibility: hidden;
 }

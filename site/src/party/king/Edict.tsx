@@ -2,6 +2,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { motion } from "motion/react";
 import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Lang, T } from "../../i18n";
+import type { KingFrom } from "../../shared/protocol";
 import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import { Tick } from "../../lib/tick";
@@ -63,6 +64,18 @@ export function OrderWords({ text, lang, nums = [], who = [], at }: { text: T; l
   );
 }
 
+/** Where an order comes from, over its words: the flag, the place, and what it's called there. */
+export function Origin({ from, lang }: { from: KingFrom; lang: Lang }) {
+  return (
+    <span className="kg-from">
+      <img src={`/art/flags/${from.flag}.svg`} alt="" width="20" height="20" decoding="async" draggable={false} />
+      <span>
+        <b>{from.place[lang]}</b> {from.name[lang]}
+      </span>
+    </span>
+  );
+}
+
 /** An edict that comes from elsewhere unrolls first; this long after, the seal comes down (seconds; king.css has it too). */
 export const UNROLL = 0.34;
 /** How much there is to read: a Chinese character takes the room of two letters. */
@@ -73,7 +86,7 @@ const bulk = (s: string) => [...s].reduce((n, c) => n + (c > "\u2e7f" ? 2 : 1), 
  * slammed on it. On the phone it was written on (`still`) it's open already: it glides from under the
  * king's hands to where it's read, and the seal comes straight down.
  */
-export function Edict({ lang, sealed = false, slam = false, still = false, children, foot, say }: { lang: Lang; sealed?: boolean; /** the seal lands now, not already there */ slam?: boolean; still?: boolean; children: ReactNode; foot?: ReactNode; say?: string }) {
+export function Edict({ lang, sealed = false, slam = false, still = false, children, foot, say, from }: { lang: Lang; sealed?: boolean; /** the seal lands now, not already there */ slam?: boolean; still?: boolean; children: ReactNode; foot?: ReactNode; say?: string; from?: KingFrom }) {
   const zh = lang === "zh";
   // (as it came: what happens later doesn't roll it up again)
   const [open] = useState(still);
@@ -86,7 +99,7 @@ export function Edict({ lang, sealed = false, slam = false, still = false, child
     <motion.section
       className={`kg-edict${sealed ? " is-sealed" : ""}${slam ? " is-slam" : ""}${open ? " is-still" : ""}`}
       data-long={say && bulk(say) > 64 ? true : undefined}
-      aria-label={say}
+      aria-label={say && from ? `${from.place[lang]}${zh ? "，" : ", "}${from.name[lang]}${zh ? "。" : ". "}${say}` : say}
       layoutId={glide ? "king-edict" : undefined}
       layout={glide ? "position" : undefined}
       transition={{ type: "spring", duration: 0.42, bounce: 0.14 }}
@@ -97,6 +110,7 @@ export function Edict({ lang, sealed = false, slam = false, still = false, child
           <p className="kg-proclaim" lang={zh ? "zh-CN" : "en"}>
             {zh ? "奉天承运，国王诏曰" : "By order of the king"}
           </p>
+          {from && <Origin from={from} lang={lang} />}
           <p className="kg-order" lang={zh ? "zh-CN" : "en"} aria-hidden={say ? true : undefined}>
             {children}
           </p>

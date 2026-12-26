@@ -1,5 +1,5 @@
 import { heatFor, LIMITS, limitsOf, promptText, type Heat, type Limit } from "../../../data/truthDare";
-import { cardAt, dealsNow, placesOf, woven, type CardKind as Kind } from "../../../data/truthFestive";
+import { cardAt, dealsNow, deckSizes, grown, placesOf, woven, type CardKind as Kind } from "../../../data/truthFestive";
 import { TRUTH_FLIP_MS, type TruthTally, type TruthView } from "../../protocol";
 import { seasonOf } from "../../season";
 import { headStart } from "../../truthFair";
@@ -29,6 +29,8 @@ type S = {
   rand: boolean;
   /** cards still to come, by kind and heat ("truth1", "dare2", "secret1"…), dealt from the end */
   decks: Record<string, number[]>;
+  /** how many cards there were when they were shuffled (a table that is going when more go up gets those too) */
+  sizes?: Record<Kind, number>;
   /** how often the bottle has picked each player this game (the spinning phone evens it out) */
   picked: Record<string, number>;
   /** what whoever sat down (or came back) in the middle of it starts level with */
@@ -86,6 +88,8 @@ function fill(s: S, api: Api) {
     delete s.tDeck;
     delete s.dDeck;
   }
+  s.decks = grown(s.decks, s.sizes, api.shuffle);
+  s.sizes = deckSizes();
 }
 
 const count = (s: S, pid: string, key: keyof TruthTally) => {
@@ -132,7 +136,7 @@ function deal(s: S, kind: Kind, to: string, api: Api) {
     const deck = s.decks[key];
     for (let at = deck.length - 1; at >= 0; at--) {
       const card = cardAt(kind, deck[at]);
-      if (dealsNow(card, heat as Heat, tonight) && (any || clear(limitsOf(card.zh, kind), limits))) return deck.splice(at, 1)[0];
+      if (dealsNow(card, heat as Heat, tonight) && (any || clear(limitsOf(card.zh, kind, card.love), limits))) return deck.splice(at, 1)[0];
     }
     return null;
   };
@@ -159,6 +163,7 @@ export const truth: GameDef<S> = {
       own: null,
       rand: false,
       decks: { truth1: deckFor("truth", 1, api), dare1: deckFor("dare", 1, api) },
+      sizes: deckSizes(),
       picked: {},
       head: Object.fromEntries(api.ids().map((id) => [id, 0])),
       swapped: [],
@@ -268,8 +273,9 @@ export const truth: GameDef<S> = {
       case "heat": {
         if (!host) return;
         s.heat = g.heat === 3 ? 3 : g.heat === 2 ? 2 : 1;
-        s.decks[`truth${s.heat}`] = deckFor("truth", s.heat, api);
-        s.decks[`dare${s.heat}`] = deckFor("dare", s.heat, api);
+        // (a pile they had been at already goes on where it was: nothing comes up twice)
+        s.decks[`truth${s.heat}`] ??= deckFor("truth", s.heat, api);
+        s.decks[`dare${s.heat}`] ??= deckFor("dare", s.heat, api);
         return;
       }
       case "skip": {

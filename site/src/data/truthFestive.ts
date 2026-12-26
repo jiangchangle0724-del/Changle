@@ -281,3 +281,24 @@ export function woven<X>(pile: X[], ofTonight: (x: X) => boolean): X[] {
   while (tonight.length || rest.length) out.push(...[tonight.pop(), rest.pop(), rest.pop()].filter((x) => x !== undefined));
   return out.reverse();
 }
+
+/** How many cards each kind has, the feasts' aside: a game under way keeps this with its piles (`grown`). */
+export const deckSizes = (): Record<CardKind, number> => ({ truth: TRUTHS.length, dare: DARES.length, secret: SECRETS.length });
+
+/**
+ * The piles of a game that was going when new cards went up ("truth3": places still to come): the new ones
+ * are shuffled into what's left of them, so nobody has to start again to get them. `was`: how many there
+ * were when the piles were made (a game from before 2026-12-25 doesn't know: from the last one in the pile).
+ */
+export function grown(piles: Record<string, number[]>, was: Record<CardKind, number> | undefined, shuffle: (a: number[]) => number[]): Record<string, number[]> {
+  const now = deckSizes();
+  if (was && was.truth === now.truth && was.dare === now.dare && was.secret === now.secret) return piles;
+  return Object.fromEntries(
+    Object.entries(piles).map(([key, pile]) => {
+      const kind = key.slice(0, -1) as CardKind;
+      const from = was?.[kind] ?? Math.max(-1, ...pile.filter((i) => i < FEASTS_FROM)) + 1;
+      const more = pile.length ? placesOf(kind, Number(key.slice(-1)) as Heat, undefined).filter((i) => i >= from) : [];
+      return [key, more.length ? woven(shuffle([...pile, ...more]), (i) => !!cardAt(kind, i)?.season) : pile];
+    }),
+  );
+}
