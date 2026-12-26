@@ -6536,6 +6536,12 @@ describe("税和小费 (T73)", () => {
     const both = await place(at, [["五常大米", 1000]]);
     // 5% and 7% of $38
     expect(both.data.order).toMatchObject({ gst: 190, pst: 266 });
+    // (T195: in the sales report, beside the sales, which are what the goods came to; one called off isn't in it)
+    const gone = (await place(at, [["五常大米", 1000]], { tip: 500 })).data.order;
+    expect((await move(gone.code, { do: "cancel" })).status).toBe(200);
+    const { report } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=month`, { session: SESSION.leader })).data;
+    expect(report.taxes).toEqual({ gst: 190, pst: 266, tip: 0 });
+    expect(report.periods[11]).toMatchObject({ sales: 3800, taxes: { gst: 190, pst: 266, tip: 0 } });
     const plain = await start();
     const order = (await place(plain, [["五常大米", 1000]])).data.order;
     expect(order.gst).toBeUndefined();

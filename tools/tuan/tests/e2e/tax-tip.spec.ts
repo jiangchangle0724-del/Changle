@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { SESSION } from "../accounts.ts";
-import { as, ORDER_URL, phone, putAway, sheets, start, unfold } from "./help.ts";
+import { as, fits, ORDER_URL, phone, putAway, sheets, start, unfold } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -58,6 +59,22 @@ test("checkout adds GST on the food and the tip picked; the order and the shop s
   // and on its card among this phone's orders
   await page.goto("/tuan/me");
   await expect(page.locator("body")).toContainText("$43.90");
+
+  // the shop's sales report has both, by quarter where it goes by month, and in its spreadsheet (T195)
+  const shop = await phone(browser, { session: SESSION.leader, viewport: { width: 320, height: 640 } });
+  await shop.goto(`/tuan/my/s/${at.slug}/report`);
+  const panel = shop.getByRole("region", { name: "代收的税和小费" });
+  await expect(panel.locator(".rep-taxes")).toHaveText("$1.90GST$4.00小费");
+  await expect(panel).toContainText("报税按季度看");
+  await expect(panel.locator(".rep-quarters")).toHaveCount(0);
+  await shop.getByRole("button", { name: "按月" }).click();
+  await expect(panel.locator(".rep-quarters li")).toHaveCount(1);
+  await expect(panel.locator(".rep-quarters li")).toHaveText(/^\d{4} 年第 [1-4] 季度 · 到现在销售额 \$38\.00 · GST \$1\.90 · 小费 \$4\.00$/);
+  await fits(shop, "the tax a shop collected");
+  const [file] = await Promise.all([shop.waitForEvent("download"), shop.getByRole("button", { name: "导出表格" }).first().click()]);
+  const rows = (await readFile(await file.path(), "utf8")).trim().split("\r\n");
+  expect(rows[0]).toBe("\ufeff时间,单数,销售额,客单价,GST,PST,小费");
+  expect(rows[12]).toMatch(/^\d{4}-\d\d,1,38\.00,38\.00,1\.90,0\.00,4\.00$/);
 });
 
 test("a shop that takes no tips shows no picker; in English the taxes read the same", async ({ browser, request }) => {

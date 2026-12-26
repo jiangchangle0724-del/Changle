@@ -1049,6 +1049,12 @@ export const MY_STRINGS = {
   growthComingNone: { zh: "还没有人看过。「开店」页右上角能拿到一张图，发给想开店的朋友。", en: "Nobody yet. The page for merchants has a picture at its top right: send it to somebody who might open a shop." },
   growthComingHint: { zh: "「开店」和「台球厅」两页，一台手机或电脑算一次。试过：贴一段接龙看自己的店。点了开店：点了「免费开店」。朋友发的：扫了那张图，或者点了朋友发的链接。", en: "The page for opening a shop and the one for halls, each phone or computer once. Tried it: pasted a list to see their shop. Tapped: the button that opens one. Sent by a friend: they scanned that picture or tapped a link." },
   reportNone: { zh: "这段时间还没有订单。开一个团，订单进来，这里就有数了。", en: "No orders in this period yet. Start a group buy, and the numbers show up here." },
+  // …代收的税和小费 (T195)
+  reportTax: { zh: "代收的税和小费", en: "Tax and tips collected" },
+  reportTaxLead: { zh: "结算时替你加在上面的，销售额里不含。按下单那天算，取消的不算；退回去的钱没从税里减。下面这些只管加总，怎么报税请问会计。", en: "What checkout added on top for you; sales don't include it. By the day of the order, cancelled ones left out. Money given back isn't taken off the tax. This only adds up: ask an accountant how to file." },
+  reportTaxMonths: { zh: "结算时替你加在上面的，销售额里不含。报税按季度看，点上面的「按月」。", en: "What checkout added on top for you; sales don't include it. For each quarter, tap Months above." },
+  reportQuarter: { zh: "{y} 年第 {q} 季度", en: "Q{q} {y}" },
+  reportSoFar: { zh: "到现在", en: "so far" },
   reportFile: { zh: "销售报表", en: "sales" },
   reportGoodsFile: { zh: "商品销量", en: "goods sold" },
   reportColPeriod: { zh: "时间", en: "Period" },
