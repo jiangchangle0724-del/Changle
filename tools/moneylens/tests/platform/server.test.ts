@@ -53,6 +53,8 @@ function checked(answer: Response): Response {
   assert.equal(answer.headers.get("Referrer-Policy"), "no-referrer");
   assert.equal(answer.headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
   assert.equal(answer.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(answer.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
+  assert.match(answer.headers.get("Permissions-Policy") ?? "", /^camera=\(\), microphone=\(\), geolocation=\(\), /);
   assert.match(answer.headers.get("Content-Security-Policy") ?? "", /default-src 'none'; frame-ancestors 'none'/);
   for (const [name] of answer.headers) assert.ok(!/^access-control-|^x-ml-/i.test(name), `an answer carries ${name}`);
   return answer;
@@ -668,6 +670,7 @@ async function got(from: Server, path: string, method = "GET"): Promise<{ status
   assert.equal(answer.headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains", path);
   assert.equal(answer.headers.get("X-Frame-Options"), "DENY", path);
   assert.equal(answer.headers.get("Cross-Origin-Resource-Policy"), "same-origin", path);
+  assert.equal(answer.headers.get("Cross-Origin-Opener-Policy"), "same-origin", path);
   assert.deepEqual(answer.headers.getSetCookie(), [], `${path} sets a cookie`);
   for (const [name] of answer.headers) assert.ok(!/^access-control-|^x-ml-|^etag$|^last-modified$/i.test(name), `${path} carries ${name}`);
   return { status: answer.status, type: answer.headers.get("Content-Type"), kept: answer.headers.get("Cache-Control"), policy: answer.headers.get("Content-Security-Policy"), body: new Uint8Array(await answer.arrayBuffer()) };

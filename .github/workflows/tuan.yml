@@ -8,9 +8,9 @@ name: tuan
 on:
   push:
     branches: [main]
-    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
+    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
   pull_request:
-    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
+    paths: ["tools/tuan/**", ".github/workflows/tuan.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs", "site/src/lib/door.ts", "site/src/shared/doors.ts"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:
@@ -28,6 +28,7 @@ jobs:
   # two halves, side by side (together they ran out of the half hour on 2026-12-22). Three quarters
   # of an hour, because fetching WebKit and what it needs has taken 13 minutes of it on a slow day.
   test:
+    if: ${{ !github.event.repository.private }}
     name: test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 45

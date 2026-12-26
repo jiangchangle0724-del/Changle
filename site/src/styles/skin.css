@@ -1,0 +1,253 @@
+/*
+ * What the site wears on a feast, whichever one it is: the frame of it. Each feast's own stylesheet (xmas.css,
+ * newyear.css) opens with this file and says what goes in it: its night colors, its pictures (scripts/art, docs/ART.md),
+ * the color of the one button that matters. index.html puts data-skin on the page on their days (shared/season.ts,
+ * skinOf) and asks for that one sheet, before anything is painted; the rest of the year none of this loads.
+ *
+ * The places round the games wear it: the front page and its tabs, an online table, one's own pages, signing in,
+ * and the big screen's room. A game's own stage keeps its light and its colors.
+ */
+
+/* ---------- along the top: garland, every other bulb taking its turn ---------- */
+:root[data-skin] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page) {
+  position: relative;
+}
+:root[data-skin] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::before,
+:root[data-skin] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+  /* two swags on a phone, seven on a computer: the knots land a quarter in from the sides */
+  --swag: max(50vw, 196px);
+  content: "";
+  position: absolute;
+  /* (behind everything on the page: .screen is a layer of its own) */
+  z-index: -1;
+  top: calc(-1 * var(--space-2) - var(--safe-top));
+  left: 50%;
+  width: 100vw;
+  height: calc(var(--swag) * 0.38);
+  margin-left: -50vw;
+  background: var(--skin-lights-a) 50% 0 / var(--swag) auto repeat-x, var(--skin-garland) 50% 0 / var(--swag) auto repeat-x;
+  pointer-events: none;
+}
+:root[data-skin] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+  background: var(--skin-lights-b) 50% 0 / var(--swag) auto repeat-x;
+}
+@media (min-width: 560px) {
+  :root[data-skin] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::before,
+  :root[data-skin] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+    --swag: max(100vw / 7, 200px);
+  }
+}
+/* the words up there stand in front of it, each with some of the dark round it */
+:root[data-skin] :is(.home-head .wordmark, .screen:is(.me, .signin-page, .member-page) > header) {
+  text-shadow: 0 0 var(--space-2) var(--night), 0 0 var(--space-1) var(--night), 0 1px 2px var(--night);
+}
+:root[data-skin] :is(.home-head, .screen:is(.signin-page, .member-page) > header) .icon-btn > svg {
+  filter: drop-shadow(0 0 2px var(--night)) drop-shadow(0 0 4px var(--night));
+}
+/* and the site's name wears a hat */
+:root[data-skin] .home-head .wordmark {
+  position: relative;
+}
+:root[data-skin] .home-head .wordmark::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: -11px;
+  width: 25px;
+  aspect-ratio: 1;
+  background: var(--skin-hat) 50% 100% / contain no-repeat;
+  transform: rotate(-20deg);
+}
+
+/* ---------- the table, and what hangs round its edge ---------- */
+:root[data-skin] .susan-base {
+  content: var(--skin-table);
+  /* (3.64 rings wide where the everyday one is 3.24: room for what hangs round the edge) */
+  width: calc(var(--u) * 546);
+  aspect-ratio: 3.64 / 2.72;
+}
+:root[data-skin] .susan-top > img {
+  content: var(--skin-inlay);
+}
+:root[data-skin] .susan-top > .susan-bulbs {
+  content: var(--skin-bulbs);
+}
+:root[data-skin] .susan-spot {
+  opacity: 0.5;
+}
+/* the words under the table stand clear of it, and the table gives them the room */
+@media (orientation: portrait) {
+  :root[data-skin] .hero .lazy-susan {
+    --u: min(100vw / 390, 560px / 390, max(0.63px, (100svh - 414px) / 338));
+  }
+  :root[data-skin] .hero .pick {
+    margin-top: 14px;
+  }
+}
+@media (orientation: portrait) and (min-height: 850px) {
+  :root[data-skin] .hero .pick {
+    margin-top: 24px;
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  :root[data-skin] .hero .lazy-susan {
+    --u: min(100vw / 390, 560px / 390, max(0.47px, (100svh - 356px) / 338));
+  }
+  :root[data-skin] .hero .pick {
+    margin-top: 12px;
+  }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  :root[data-skin] .hero .lazy-susan {
+    --u: 1.07px;
+  }
+  :root[data-skin] .hero .pick {
+    margin-top: 18px;
+  }
+}
+
+/* ---------- the wish page: its jar stands on the same table (home/wish/Jar.tsx) ---------- */
+/* until its picture has come: the same one, 72 pixels wide and out of focus (styles/wish.css) */
+:root[data-skin] .jar::before {
+  background-image: var(--skin-jar-blur);
+}
+/* (and what stands there while the page's own file is on its way: styles/home.css) */
+:root[data-skin] .tab-loading.is-jar {
+  background-image: var(--skin-jar);
+}
+/* what falls (season/Falling.tsx) comes from the top of the page down to the table: past it, and through the glass
+   behind the stars (on a wide screen the jar has a column to itself, and it thins out at its sides) */
+:root[data-skin] .jar .snow {
+  --fall: calc(var(--over, 0px) + var(--u) * 330);
+  z-index: 1;
+  top: calc(-1 * var(--over, 0px));
+}
+@media (min-width: 600px) {
+  :root[data-skin] .jar .snow {
+    mask-image: linear-gradient(transparent, black 9%, black 72%, transparent), linear-gradient(90deg, transparent, black 16%, black 84%, transparent);
+    mask-composite: intersect;
+  }
+}
+
+/* ---------- the one button that matters, and what has settled on things ---------- */
+:root[data-skin] :is(.hero, .wish-go) .pick-start {
+  position: relative;
+  background: var(--skin-go);
+  color: var(--skin-go-text);
+  box-shadow: 0 10px 30px -10px var(--skin-go-glow);
+}
+/* along the top edge of things: its ends as they are, its middle as many times over as it takes */
+:root[data-skin] :is(.hero, .wish-go) .pick-start::before,
+:root[data-skin] .dock::before {
+  --deep: 21px;
+  --ends: calc(var(--deep) * 2.78);
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--deep) * -0.44);
+  right: 24px;
+  left: 24px;
+  height: var(--deep);
+  border: solid transparent;
+  border-width: 0 var(--ends);
+  border-image: var(--skin-edge) 0 300 fill / 0 var(--ends) round;
+  pointer-events: none;
+}
+:root[data-skin] .dock::before {
+  --deep: 18px;
+  /* (behind the ball that hangs over it) */
+  z-index: 0;
+}
+
+/* ---------- the greeting in the top bar (home/SeasonTag.tsx): it plays the season's music ---------- */
+.season-tag.is-worn {
+  background: var(--skin-tag);
+  outline-color: var(--skin-tag-edge);
+  color: var(--color-text);
+}
+.season-tag.is-worn small {
+  color: var(--skin-tag-small);
+}
+/* (below this the second line is left out: home/table.css) */
+@media (min-width: 375px) {
+  .season-tag.is-worn small {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+}
+@media (max-width: 392px) {
+  .season-tag.is-worn {
+    padding-right: var(--space-2);
+    gap: 2px;
+  }
+  .season-tag.is-worn .ui-art {
+    width: 34px;
+  }
+}
+@media (max-width: 349px) {
+  .season-tag.is-worn {
+    font-size: var(--text-xs);
+  }
+}
+/* (a word there is no room for on a phone) */
+@media (max-width: 559px) {
+  .season-more {
+    display: none;
+  }
+}
+.season-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 9px;
+}
+.season-bars i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform: scaleY(0.4);
+  transform-origin: bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+    animation: skin-lights calc(9 * var(--dur-emphasis)) steps(1, end) infinite;
+  }
+  .season-bars i {
+    animation: season-bars calc(1.6 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+  .season-bars i:nth-child(2) {
+    animation-delay: calc(-0.7 * var(--dur-emphasis));
+  }
+  .season-bars i:nth-child(3) {
+    animation-delay: calc(-1.2 * var(--dur-emphasis));
+  }
+}
+/* (on most of the time, out for a breath, and a quick double wink) */
+@keyframes skin-lights {
+  0%,
+  46% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.12;
+  }
+  66%,
+  76% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.12;
+  }
+  84%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes season-bars {
+  to {
+    transform: scaleY(1);
+  }
+}

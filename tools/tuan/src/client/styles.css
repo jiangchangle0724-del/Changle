@@ -2730,6 +2730,25 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   opacity: 1;
   transform: none;
 }
+/* …and one that isn't this person's to tick (权限, T173): as it is, and grey */
+.choice-tick:has(input:disabled),
+html[data-merchant] .choice-tick:has(input:disabled) {
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-2);
+  cursor: default;
+  transform: none;
+}
+html[data-merchant] .choice-tick:has(input:disabled)::before {
+  opacity: 0;
+}
+.choice-tick input:disabled + .tick {
+  border-color: var(--color-line);
+}
+.choice-tick input:disabled:checked + .tick {
+  border-color: var(--color-text-3);
+  background: var(--color-text-3);
+}
 .choice-tick:has(input:focus-visible),
 .cust-pick:has(input:focus-visible) {
   outline: 2px solid var(--color-accent);

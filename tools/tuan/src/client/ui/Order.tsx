@@ -6,9 +6,12 @@ import { track as trackEvent } from "../track";
 // and, while the group buy is open, changing or cancelling it. It opens with the last four digits of
 // the phone number it was placed with: this phone remembers them for its own orders, anyone else is
 // asked. It keeps itself up to date while it can still move (asked again every 20 seconds it's in
-// sight, and as it comes back in sight): what changed is said, and its step fills in.
+// sight, and as it comes back in sight): what changed is said, and its step fills in. One placed from
+// an account says whose it is, and is changed, written on and reviewed, on a phone signed in to that
+// account (T174, `hidden`); any other with its code and four digits sees where it stands.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { TAIL_HEADER, type OrderPage, type TalkPage } from "../../api";
+import { signedIn, signInAt } from "../../../../../site/src/lib/door";
+import type { OrderPage, TalkPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
@@ -20,8 +23,8 @@ import { cardIn } from "../../engine/present";
 import { dueOf } from "../../engine/summary";
 import { readThrough } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
-import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, previewCart, tailOf } from "../api";
-import { answerQuestion, cancelOrder, getTalk, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
+import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, restoreSession, previewCart, tailOf } from "../api";
+import { answerQuestion, cancelOrder, getTalk, gotOrder, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
 import { waitText } from "./pace";
 import { confetti } from "./confetti";
@@ -262,6 +265,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       setKept(here);
       setTail(withTail);
       rememberOrder(got, withTail);
+      // (Safari forgets a sign-in after a week away; the site's own cookie may still have it)
+      if (got.hidden === "out" && !signedIn()) void restoreSession().then(() => void (signedIn() && open(withTail)));
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "notfound" ? "tailWrong" : why === "locked" ? "tailLocked" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed"));
@@ -298,7 +303,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       if (document.hidden || stopped) return;
       try {
         const { page: got, kept: here } = await getOrderHere(code, tail);
-        if (stopped) return;
+        // (open as its account's, it stays so while whose sign-in this is can't be told)
+        if (stopped || (got.hidden && shown.current && !shown.current.hidden)) return;
         setKept(here);
         const said = shown.current && changeOf(shown.current, got);
         setPage(got);
@@ -380,11 +386,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   async function gotParcel() {
     setBusy(true);
     try {
-      const response = await fetch(`${BASE}/api/orders/${code}/received`, {
-        method: "POST", headers: { "content-type": "application/json", [TAIL_HEADER]: tail }, body: "{}",
-      });
-      if (!response.ok) throw new Error();
-      setPage(await response.json() as OrderPage);
+      setPage(await gotOrder(code, tail));
     } catch {
       setToast(t("failed"));
     } finally {
@@ -473,7 +475,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         <div class="stage" data-state={gone ? "gone" : received ? "done" : undefined} aria-live="polite">
           <h1 class="stage-title" key={stage.title}>{t(stage.title)}</h1>
           {stageLine && <Lines key={stageLine} class="stage-line" text={stageLine} />}
-          {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
+          {!gone && !page.hidden && rule?.kind === "post" && order.picked && !order.receivedAt && (
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
           )}
           {/* (what's next is to pay, and how is a screen below on a phone: T150) */}
@@ -506,6 +508,18 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       <Ticket page={page} fresh={fresh}>
         {pickup && !order.to && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
+      {/* 你的单，只认你的账号 (T174): what this phone isn't shown, and how to be */}
+      {page.hidden && (
+        <section class="panel stack" aria-labelledby="hidden-title">
+          <h2 class="panel-title" id="hidden-title">{t("hiddenTitle")}</h2>
+          <p class="hint">{t(page.hidden === "out" ? "hiddenWhy" : page.hidden === "other" ? "hiddenOther" : "hiddenBusy")}</p>
+          {page.hidden === "out" && (
+            <a class="btn btn-quiet btn-block" href={signInAt(`${BASE}/o/${code}`)}>
+              {t("hiddenGo")}
+            </a>
+          )}
+        </section>
+      )}
       {/* 送礼物 (T158): who it's for, and what the card says */}
       {order.to && (
         <section class="panel gift-for">
@@ -734,7 +748,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         }}
       />
 
-      {!gone && !received &&
+      {!gone && !received && !page.hidden &&
         (page.mayChange ? (
           <div class="row">
             {/* (a gift somebody took by its link is theirs to say when and where) */}

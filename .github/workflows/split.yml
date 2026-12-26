@@ -6,9 +6,9 @@ name: split
 on:
   push:
     branches: [main]
-    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
+    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs"]
   pull_request:
-    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
+    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts", "site/worker/guard.ts", "site/worker/shut.ts", "site/worker/traps.ts", "site/worker/trapsTool.ts", "site/scripts/headers.mjs"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:
@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

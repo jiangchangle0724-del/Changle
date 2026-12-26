@@ -21,6 +21,8 @@ SIT=11 node scripts/autopilot/tables.mjs 40 谁是卧底  # with eleven more peo
 node scripts/autopilot/evening.mjs                 # one table all evening, game after game, its memory weighed
 node scripts/autopilot/accidents.mjs               # no signal, reloads, somebody late, the host gone
 node scripts/autopilot/bare.mjs                    # styles a screen asks for and never loads (it lists, you decide)
+node scripts/autopilot/film.mjs 60 kings-game      # a picture of every new screen of a one-phone game, on one sheet
+node scripts/autopilot/film.mjs first 国王游戏       # the first screen of a table's game: host, guest, big screen
 ```
 
 The first argument is the seconds for each game, the second the games (`accidents.mjs` takes only the
@@ -32,6 +34,9 @@ the smallest phone there is, `IN=en` a table that reads English.
 Quicker, and without this computer: put the label `autopilot` on a pull request, and GitHub's machines play all of it
 at once, about half an hour (`.github/workflows/autopilot.yml`; on a computer with two cores one round of the table
 games alone takes that long).
+
+`film.mjs` breaks nothing and judges nothing: it is for whoever looks (`local-shots/film/`, one sheet a game). Changed
+a game's screens? Film it before and after.
 
 `tables.mjs` leaves a picture of the big screen and of the host's phone
 for each game in `local-shots/autopilot/`: look at them, the script can't. Seven pages with 3D in them on a machine

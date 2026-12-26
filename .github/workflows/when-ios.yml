@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   look:
-    if: contains(fromJSON('["ios-when", "ios-finger"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (contains(fromJSON('["ios-when", "ios-finger"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: intel') && 'macos-15-intel' || 'xcode-27' }}"
     timeout-minutes: 40
     steps:
@@ -62,7 +62,7 @@ jobs:
 
   # the same way through in WebKit on Linux: a Mac can be a long time coming
   webkit:
-    if: contains(fromJSON('["ios-when", "webkit-when"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (contains(fromJSON('["ios-when", "webkit-when"]'), github.event.label.name) && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

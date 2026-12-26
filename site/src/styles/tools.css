@@ -44,8 +44,30 @@
   padding: 0 var(--gutter) var(--space-12);
   line-height: var(--leading);
 }
+/* what it makes of money: a flower, opening as the page does (tools/finance-flower.webp, drawn by the app's own code) */
+.finance-flower {
+  align-self: center;
+  width: min(86%, 24rem);
+  aspect-ratio: 1367 / 1197;
+  margin-block: var(--space-2) calc(-1 * var(--space-2));
+  background: url("../tools/finance-flower.webp") center / contain no-repeat;
+  animation: finance-open calc(var(--dur-emphasis) * 3) var(--ease-out) both;
+}
+@keyframes finance-open {
+  from {
+    opacity: 0;
+    transform: scale(0.72) rotate(-14deg);
+  }
+}
+.finance-intro .finance-title {
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
 .finance-intro .finance-lead {
-  margin: 0;
+  margin: calc(-1 * var(--space-3)) 0 0;
   color: var(--color-text);
   font-size: var(--text-lg);
 }
@@ -67,6 +89,17 @@
 }
 .finance-look-zh {
   background-image: url("../tools/finance-home-zh.webp");
+}
+/* the picture its year ends with, invented as the rest */
+.finance-year {
+  align-self: center;
+  width: min(78%, 18rem);
+  aspect-ratio: 3 / 4;
+  border-radius: var(--r-sheet);
+  background: url("../tools/finance-year-en.webp") center / cover no-repeat;
+}
+.finance-year-zh {
+  background-image: url("../tools/finance-year-zh.webp");
 }
 .finance-intro section {
   display: flex;

@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { CardArt, TruthCard, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { FeastPill } from "../../games/TruthFest";
+import { TruthFinale } from "../../games/TruthFinale";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
 import { meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
-import { SAY_NO, saysNo } from "../../data/truthDare";
+import { sayNo, saysNo } from "../../data/truthDare";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -17,7 +18,7 @@ import { Bi, RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
 import type { TvViewProps } from "../../tv/views";
 import { useReached, useRoom } from "../RoomContext";
-import { hueOf, Sits, sitting, useBottleAt, useRested, useRises, useSway } from "./truthSeat";
+import { hueOf, Sits, sitting, timesOf, useBottleAt, useRested, useRises, useSway } from "./truthSeat";
 import "../../styles/tv-truth.css";
 
 const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp: () => {}, onPointerCancel: () => {} };
@@ -34,7 +35,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const { zh, tx, tr, other } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, name } = useSeats();
-  const { room } = useRoom();
+  const { room, now } = useRoom();
   const host = room?.host;
   const custom = usePenaltyText().isCustom;
   const count = Math.max(2, players.length);
@@ -128,6 +129,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
     if (!sound) return;
     truthSfx.revealed(kind, v.heat);
     if (feast) truthSfx.feast(feast);
+    if (v.from) truthSfx.stamped(0.62);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [words?.zh]);
   /** 左边的人, 对面的人…: who that is, once the table knows how they really sit (with two there's only the other one) */
@@ -135,7 +137,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
 
   const rises = useRises(players, host);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const ring = useMemo(() => players.map((s, i) => ({ id: s.id, name: s.name, color: hueOf(s), ...sitting(s, host, 100), rise: rises[i], dots: v.tally?.[s.id]?.p, away: !s.on })), [players, v.tally, host, rises.join()]);
+  const ring = useMemo(() => players.map((s, i) => ({ id: s.id, name: s.name, color: hueOf(s), ...sitting(s, host, 100), rise: rises[i], dots: v.tally?.[s.id]?.p, times: timesOf(v, s.id, up), away: !s.on })), [players, v.tally, v.picked, v.phase, up, host, rises.join()]);
   const who = (id: string | null | undefined, face: Face, size: number) => {
     const i = players.findIndex((s) => s.id === id);
     if (i < 0) return null;
@@ -145,7 +147,14 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       </span>
     );
   };
-  const mood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : v.kind === "secret" && !v.named ? "secret" : "card";
+  /** 结算: the film, then the scoreboard in the table's place */
+  const over = v.phase === "end";
+  const [board, setBoard] = useState(false);
+  useEffect(() => {
+    if (!over) setBoard(false);
+  }, [over]);
+  const tableBox = useRef<HTMLDivElement>(null);
+  const mood: RoomMood = over || v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : v.kind === "secret" && !v.named ? "secret" : "card";
 
   /** 悄悄话: who said whose name */
   const named = v.kind === "secret" && v.named && (
@@ -212,6 +221,8 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           from={null}
           text={tr(words)}
           feast={feast}
+          world={v.from}
+          also
           tags={
             <>
               {v.rand && !feast && (
@@ -223,7 +234,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
               {feast && <FeastPill season={feast} lang={lang} />}
             </>
           }
-          note={kind === "dare" && saysNo(words.zh) ? tr(SAY_NO) : undefined}
+          note={kind === "dare" && saysNo(words.zh) ? tr(sayNo(words.zh)) : undefined}
           foot={other(words) !== tr(words) ? <p className="tvtd-also" lang={zh ? "en" : "zh"}>{other(words)}</p> : undefined}
         />
       </div>
@@ -275,27 +286,46 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
         </RoundTag>
       }
     >
-      <div className="td-stage tvtd-table">
-        <TruthTable
-          seats={ring}
-          slots={count}
-          rotation={table.rotation}
-          sway={sway}
+      {!board && (
+        <div ref={tableBox} className="td-stage tvtd-table">
+          <TruthTable
+            seats={ring}
+            slots={count}
+            rotation={table.rotation}
+            sway={sway}
+            heat={v.heat}
+            dry={custom}
+            lang={lang}
+            picked={v.phase === "card" || choosing ? v.chosen : null}
+            pop={pop}
+            onBonk={() => {
+              if (sound) truthSfx.bonk();
+              rise();
+            }}
+            grab={false}
+            handlers={NOTHING}
+            cheer={cheer}
+          />
+        </div>
+      )}
+      {!over && side}
+      {over && (
+        <TruthFinale
+          key={v.endAt}
+          tv
+          guests={ring.map((p, i) => ({ id: p.id, name: p.name, color: p.color, face: <Sits seat={players[i]} host={host} size={100} /> }))}
+          picked={v.picked ?? {}}
+          tally={v.tally ?? {}}
+          been={v.been}
           heat={v.heat}
           dry={custom}
           lang={lang}
-          picked={v.phase === "card" || choosing ? v.chosen : null}
-          pop={pop}
-          onBonk={() => {
-            if (sound) truthSfx.bonk();
-            rise();
-          }}
-          grab={false}
-          handlers={NOTHING}
-          cheer={cheer}
+          since={now() - (v.endAt ?? 0)}
+          sound={sound}
+          table={tableBox}
+          onBoard={() => setBoard(true)}
         />
-      </div>
-      {side}
+      )}
     </TvShow>
   );
 }

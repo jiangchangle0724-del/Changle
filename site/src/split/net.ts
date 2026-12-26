@@ -167,6 +167,9 @@ const listen: Net["listen"] = (id, key, on, down) => {
   };
 };
 
+/** The new ledger's form came back with something in the box nobody sees: told, and nothing made (Start.tsx, site/worker/traps.ts). */
+export const toldOfBox = (box: { subject?: string }): void => void ask("/ledgers", signedIn(), () => null, box);
+
 /** The real network. (The tests hand the syncer a made-up one: tests/split-sync.test.ts.) */
 export const net: Net = {
   // (signed in, the ledger goes into the account's list as it is made: the server does that)

@@ -1,0 +1,51 @@
+/* What the New Year puts by the big screen's window (RoomNewYear.tsx), on the room's own numbers (tv/room.css): fireworks outside it, the year in foil balloons inside. */
+.room-fire {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1080px;
+  height: 320px;
+  /* (drawn at half the size: a screen across the room doesn't show it, a TV's stick does) */
+  transform: scale(2);
+  transform-origin: 0 0;
+}
+.room-year {
+  position: absolute;
+  /* (clear of the buttons that come up over it: tv/ways.tsx) */
+  left: 1416px;
+  top: 324px;
+  display: flex;
+}
+.room-year > span {
+  position: relative;
+  width: 62px;
+  transform-origin: 50% 240%;
+}
+.room-year img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* the ribbon that holds it */
+.room-year > span::after {
+  content: "";
+  position: absolute;
+  top: 98%;
+  left: 50%;
+  width: 1px;
+  height: 118px;
+  background: linear-gradient(var(--ny-champagne), color-mix(in srgb, var(--ny-champagne) 20%, transparent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-year > span {
+    animation: year-floats 4.6s ease-in-out calc(var(--i) * -1.3s) infinite alternate;
+  }
+}
+@keyframes year-floats {
+  from {
+    transform: rotate(-1.6deg) translateY(2px);
+  }
+  to {
+    transform: rotate(1.6deg) translateY(-3px);
+  }
+}

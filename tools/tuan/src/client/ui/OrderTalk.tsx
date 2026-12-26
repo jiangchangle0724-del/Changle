@@ -4,11 +4,11 @@
 // it looks again every few seconds. The rules are src/engine/talk.ts's.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { TAIL_HEADER, type TalkPage } from "../../api";
+import type { TalkPage } from "../../api";
 import { BASE } from "../../base";
 import { READY, readyFor, readyWords, TALK_PICTURES, TALK_WORDS, type ReadyLine, type Said, type TalkNote, type TalkSide } from "../../engine/talk";
 import type { Order } from "../../engine/types";
-import { sendCopies, session, type TalkSent } from "../api";
+import { sendCopies, session, tailWords, type TalkSent } from "../api";
 import { ChatBox, ChatList, type ChatNote } from "./Chat";
 import { Sheet, useLang } from "./common";
 import { t } from "../i18n";
@@ -92,7 +92,7 @@ export function OrderTalk({ side, name, order, open, was, get, put, onPage, onCl
   // (only the two of them see its pictures: each asks for them as it asks for the rest)
   const at = `/orders/${order.code}/pictures`;
   async function keep(large: Blob, small: Blob, look: string) {
-    const made = await sendCopies(`${BASE}/api${side === "shop" ? "/my" : ""}${at}`, pictures?.tail ? { [TAIL_HEADER]: pictures.tail } : { authorization: `Bearer ${session()}` }, large, small);
+    const made = await sendCopies(`${BASE}/api${side === "shop" ? "/my" : ""}${at}`, pictures?.tail ? tailWords(pictures.tail) : { authorization: `Bearer ${session()}` }, large, small);
     drewSmall(`${at}/${made.id}`, look);
     return made;
   }

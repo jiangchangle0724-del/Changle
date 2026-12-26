@@ -21,7 +21,7 @@ concurrency:
 jobs:
   # built on Linux, as Cloudflare does: a Mac's disk doesn't tell split/photos.ts from split/Photos.tsx
   build:
-    if: github.event.label.name == 'ios-dj' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-dj' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -55,6 +55,7 @@ jobs:
           retention-days: 1
 
   finger:
+    if: ${{ !github.event.repository.private }}
     needs: build
     # (xcode-27: the newest iPhone, and a queue of its own, shorter than macos-latest's (Dec 24: twice nobody came for this in
     # an hour and a half). A line "ios-mac: latest" in the pull request's text asks for the other. Not an Intel one: with no

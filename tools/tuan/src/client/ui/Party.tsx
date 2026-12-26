@@ -19,7 +19,7 @@ import { go, replaceAddress } from "../nav";
 import { myParties } from "../going";
 import { calledHere, getParty, inParty, lookParty, moveParty, partyKey, partyOrdered, picked, putPart, startParty } from "../parties";
 import { DemoBanner } from "./ShopParts";
-import { brandStyle, CopyButton, EmptyArt, Ghosts, IconCheck, IconClock, IconDown, IconNext, IconPin, IconPlus, IconShare, Lines, money, qtyText, Roll, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { afterSheets, brandStyle, CopyButton, EmptyArt, Ghosts, IconCheck, IconClock, IconDown, IconNext, IconPin, IconPlus, IconShare, Lines, money, qtyText, Roll, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { SpendNudge } from "./Deals";
 import { tick as felt } from "./haptic";
 import { Nowhere } from "./NotFound";
@@ -38,9 +38,12 @@ const at = (token: string): string => `${BASE}/p/${token}`;
 /** Back to its page: to the one it was come from, else in this one's place. */
 function back(token: string, word?: string) {
   if (word) why = word;
-  const from: unknown = history.state?.previous;
-  if (typeof from === "string" && from.split("?")[0] === at(token)) history.back();
-  else go(at(token), { replace: true });
+  // (their name was asked for in a sheet, which may only just have closed)
+  afterSheets(() => {
+    const from: unknown = history.state?.previous;
+    if (typeof from === "string" && from.split("?")[0] === at(token)) history.back();
+    else go(at(token), { replace: true });
+  });
 }
 /** One by its link: read, and while `watch`, again and again. */
 function useParty(token: string, watch: boolean) {

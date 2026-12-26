@@ -20,6 +20,7 @@
  *   /nye              New Year's Eve on a phone               /nye/tv            midnight on the big screen
  *   /cny              Lunar New Year games                   /cny/tv            the dinner countdown
  *   /split, /split/<id>   两清: the ledgers on this phone, and one of them (its card is on the Tools tab)
+ *   /split/guide          怎么用: its manual
  *   /member           membership: what members get, the prices, your free uses left (docs/membership.md)
  *   /settings, /login open that sheet over home (the address then goes back to /)
  *   /en/…, /zh/…      the same page in one language, whatever the phone's (`inTongues`): what search
@@ -129,8 +130,6 @@ export function homeSeason(now: Date) {
   if (date >= 1220 || date === 101) return "nye";
   if (now.getFullYear() === 2027 && date >= 120 && date <= 220) return "cny";
 }
-/** Days from today to the day itself, the New Year's or the Lunar New Year's: 1 means tonight, 0 or less that it has come. */
-export const daysTo = (season: "nye" | "cny", now: Date) => Math.round(((season === "cny" ? Date.UTC(2027, 1, 6) : Date.UTC(now.getFullYear() + (now.getMonth() ? 1 : 0), 0, 1)) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
 
@@ -214,6 +213,8 @@ export function parse(pathname: string, search = ""): Route {
   if (p.toLowerCase() === "/dj/test") return { kind: "djtest" };
   // 两清: its own pages inside the site (only /split/api, later, is another Worker). A link that is sent
   // names the ledger's little world after its id, for the picture a chat shows with it (split/invite.ts).
+  // (its manual has an address of its own: too short a word to be a ledger's id)
+  if (p === "/split/guide") return { kind: "split", id: "guide" };
   if ((m = /^\/split(?:\/([A-Za-z0-9_-]{6,64})(?:\/[a-z]{2,12})?)?$/.exec(p))) return m[1] ? { kind: "split", id: m[1] } : { kind: "split" };
   if (p === "/dev/show" && DEV) return { kind: "dev", search };
   // an address that isn't a page: home (and the address bar says so)

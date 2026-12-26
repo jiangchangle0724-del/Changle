@@ -10,6 +10,7 @@ import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
 import { Serve, useCurtainFirst } from "../online/table/Serve";
 import { Fireworks } from "../online/fire/Fireworks";
+import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
@@ -201,6 +202,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   // (the DJ booth is drawn round a 16:9 video: its stage stays as it is, and its sky and its floor go on past it)
   return (
     <Fit
+      main
       outside={
         <>
           <TvUpright gate={gate} play={live} turn={!speaker} onWay={want} />
@@ -216,7 +218,8 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
         {room && <Serve room={room} ready={loadTvView} />}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room && <TvCorner room={room} on={on ?? null} chip={on !== "dj"} gel={light} sound={audio} />}
-        {room && <Shouts />}
+        {room && <Shouts screen />}
+        {room && <Loud screen />}
         {room && <Fireworks screen />}
         {room && <TvPenalties room={room} sound={audio} />}
         <TvControls gate={gate} full={full} at={stopped ? "notice" : room?.playing ? "game" : "lobby"} ask={room ? ask : null} play={live} onWay={want} />

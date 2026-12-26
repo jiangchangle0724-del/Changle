@@ -166,7 +166,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     const share = cup.current.left;
     if (sound) splashSound(0.8);
     haptic([40, 30, 40, 30, 40, 30, 40]);
-    cup.current.wave = 1;
+    cup.current.tip();
     const from = performance.now();
     const id = window.setInterval(() => {
       const k = Math.min(1, (performance.now() - from) / POUR_MS);
@@ -224,7 +224,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
   // (over the game's own frame: the whole screen is the glass, and a finger anywhere on it is felt)
   return createPortal(
     <div className="tio-carry" data-stage={stage} data-side={side} data-warned={(warned && stage === "run") || undefined} role="dialog" aria-label={zh ? "顶住了" : "Top It Off"} onPointerDown={down} onPointerUp={lift} onPointerCancel={lift} onPointerLeave={lift}>
-      <Water cup={cup} side={side} ml={full} label={zh ? "杯子里的水" : "What's in the glass"} />
+      <Water cup={cup} side={side} glass={glass} label={zh ? "杯子里的水" : "What's in the glass"} />
       <header>
         {stage !== "pour" && stage !== "over" && (
           <button type="button" className="tio-quit" onClick={onQuit} aria-label={zh ? "先不走了" : "Not this time"}>

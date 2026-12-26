@@ -18,7 +18,7 @@ import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
 import type { InviteTerms } from "../../engine/invite";
 import { giveLink } from "../../engine/give";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
-import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, wasEmail, type Helper, type Right } from "../../engine/helpers";
+import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, given, wasEmail, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, dropDraft, getHelpers, getMy, getMyShop, moveHelper, photoUrl, savedDraft, saveDraft, saveMyShop } from "../api";
 import { cents, centsText } from "../cents";
@@ -161,7 +161,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   // 店铺公告: the line hung at the top of its page
   const [notice, setNotice] = useState<NoticeTyped>(() => noticeTyped(null));
   // 店员账号: the accounts that help at it
-  const [helpers, setHelpers] = useState<Helper[]>();
+  const [staff, setStaff] = useState<HelpersPage>();
   const { page, trouble: readTrouble, load } = useMerchant<MyShopPage | HelpersPage>(
     `/my/shops/${slug}${helpersOnly ? "/helpers" : ""}`,
     () => helpersOnly ? getHelpers(slug) : getMyShop(slug),
@@ -225,7 +225,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   // looked at again: the kept answer may be older than somebody else's change).
   useLayoutEffect(() => {
     if (!page || dirty.current) return;
-    setHelpers(page.helpers);
+    setStaff(page.helpers && { helpers: page.helpers, me: page.me });
     if ("shop" in page) fill(page, savedDraft<LeftFields>(`${slug}.shop`));
   }, [page]);
   // by the time a change shows it is kept (a layout effect); what's said to be true is said again with the save
@@ -358,8 +358,8 @@ export function ShopEdit({ slug }: { slug: string }) {
         </div>
       ) : trouble ? (
         <TroublePanel trouble={trouble} onRetry={retry} />
-      ) : helpersOnly && helpers ? null : !typed && <Skeleton />}
-      {typed && !trouble && !(helpersOnly && helpers) && (
+      ) : helpersOnly && staff ? null : !typed && <Skeleton />}
+      {typed && !trouble && !(helpersOnly && staff) && (
         <form
           noValidate
           class="stack"
@@ -634,9 +634,9 @@ export function ShopEdit({ slug }: { slug: string }) {
           {leaving}
         </form>
       )}
-      {helpers && !trouble && (
-        <ShopSection title="helpersTitle" caption={String(helpers.length)} first={helpersOnly}>
-          <HelpersPanel slug={slug} helpers={helpers} onChange={(next) => { dirty.current = true; setHelpers(next); }} />
+      {staff && !trouble && (
+        <ShopSection title="helpersTitle" caption={String(staff.helpers.length)} first={helpersOnly}>
+          <HelpersPanel slug={slug} staff={staff} onChange={(next) => { dirty.current = true; setStaff(next); }} />
         </ShopSection>
       )}
       {/* 中英对照 (T82): how what's written here reads in the other language */}
@@ -665,9 +665,12 @@ export function ShopEdit({ slug }: { slug: string }) {
 /**
  * 店员账号 (src/engine/helpers.ts): the shop's helpers, each to take out, and one more by the email of
  * their changle.ca account. Kept at once, each by itself (not with the page's save); what a helper
- * may do, and that they see buyers' names, numbers and addresses, said before the field.
+ * may do, and that they see buyers' names, numbers and addresses, said before the field. A helper who
+ * manages them gives only the rights they have, and their own stay as they are (T173).
  */
-function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Helper[]; onChange: (helpers: Helper[]) => void }) {
+function HelpersPanel({ slug, staff: { helpers, me }, onChange }: { slug: string; staff: HelpersPage; onChange: (staff: HelpersPage) => void }) {
+  const mine = me?.rights ?? RIGHTS;
+  const any = mine.length === RIGHTS.length;
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -683,8 +686,8 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
     setBusy(true);
     setSaid(null);
     try {
-      const next = what === "add" ? (manager ? MANAGER : CLERK) : rights;
-      onChange((await moveHelper(slug, what, who, next)).helpers);
+      const next = what === "add" ? given(mine, manager ? MANAGER : CLERK) : rights;
+      onChange(await moveHelper(slug, what, who, next));
       if (what === "add") {
         setEmail("");
         setManager(false);
@@ -718,19 +721,27 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
                     <br />
                   </>
                 )}
+                {one.email === me?.email && (
+                  <>
+                    <span class="hint">{t("helperYou")}</span>
+                    <br />
+                  </>
+                )}
                 <span class="chip">{t(one.rights.length === MANAGER.length ? "presetManager" : one.rights.length === 1 && one.rights.includes("handle") ? "presetClerk" : "presetCustom")}</span>
               </span>
-              <button
-                type="button"
-                class="btn btn-quiet btn-sm"
-                disabled={busy}
-                onClick={() => {
-                  setSaid(null);
-                  setEditing(one);
-                }}
-              >
-                {t("helperRights")}
-              </button>
+              {one.email !== me?.email && (
+                <button
+                  type="button"
+                  class="btn btn-quiet btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setSaid(null);
+                    setEditing(one);
+                  }}
+                >
+                  {t("helperRights")}
+                </button>
+              )}
               <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={t("helperRemoveOf", { email: wasEmail(one.email) ?? one.email })} onClick={() => void move("remove", one.email)}>
                 {t("helperRemove")}
               </button>
@@ -767,18 +778,18 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
           <fieldset class="choices">
             <legend class="field-label">{t("helperRights")}</legend>
             <div class="fields-two">
-              <label class="choice" title={t("helpersLine")}>
+              <label class="choice" title={mine.includes("handle") ? t("helpersLine") : undefined}>
                 <input type="radio" name="helper-preset" value="clerk" checked={!manager} onChange={() => setManager(false)} />
                 <span class="choice-what">
                   {t("presetClerk")}
-                  <span class="hint">{t("presetClerkHint")}</span>
+                  <span class="hint">{t(mine.includes("handle") ? "presetClerkHint" : "presetLookHint")}</span>
                 </span>
               </label>
               <label class="choice">
                 <input type="radio" name="helper-preset" value="manager" checked={manager} onChange={() => setManager(true)} />
                 <span class="choice-what">
-                  {t("presetManager")}
-                  <span class="hint">{t("presetManagerHint")}</span>
+                  {t(any ? "presetManager" : "presetMine")}
+                  <span class="hint">{t(any ? "presetManagerHint" : "presetMineHint")}</span>
                 </span>
               </label>
             </div>
@@ -789,7 +800,7 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
         </>
       )}
       {editing ? (
-        <RightsSheet helper={editing} busy={busy} error={said} onClose={() => setEditing(null)} onSave={(rights) => void move("rights", editing.email, rights)} />
+        <RightsSheet helper={editing} mine={mine} busy={busy} error={said} onClose={() => setEditing(null)} onSave={(rights) => void move("rights", editing.email, rights)} />
       ) : said && (
         <p class="problem" role="alert">
           {said}
@@ -811,8 +822,9 @@ const RIGHT_WORDS: Record<Right, [Key, Key]> = {
   people: ["rightPeople", "rightPeopleHint"],
 };
 
-function RightsSheet({ helper, busy, error, onClose, onSave }: { helper: Helper; busy: boolean; error: string | null; onClose: () => void; onSave: (rights: readonly Right[]) => void }) {
+function RightsSheet({ helper, mine, busy, error, onClose, onSave }: { helper: Helper; mine: readonly Right[]; busy: boolean; error: string | null; onClose: () => void; onSave: (rights: readonly Right[]) => void }) {
   const [rights, setRights] = useState<readonly Right[]>(helper.rights);
+  const any = mine.length === RIGHTS.length;
   return (
     <Sheet
       title={t("helperRights")}
@@ -828,16 +840,17 @@ function RightsSheet({ helper, busy, error, onClose, onSave }: { helper: Helper;
     >
       <p class="helper-email">{wasEmail(helper.email) ?? helper.email}</p>
       <div class="fields-two">
-        <button type="button" class="btn btn-quiet" onClick={() => setRights(CLERK)}>{t("presetClerk")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => setRights(MANAGER)}>{t("presetManager")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => setRights(given(mine, CLERK, rights))}>{t("presetClerk")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => setRights(given(mine, MANAGER, rights))}>{t(any ? "presetManager" : "presetMine")}</button>
       </div>
+      {!any && <p class="hint">{t("rightsNotYours")}</p>}
       <div class="choices">
         {RIGHTS.map((right) => {
           const [label, hint] = RIGHT_WORDS[right];
           const checked = rights.includes(right);
           return (
             <label key={right} class="choice choice-tick">
-              <input type="checkbox" name={right} checked={checked} onChange={() => setRights(checked ? rights.filter((one) => one !== right) : [...rights, right])} />
+              <input type="checkbox" name={right} checked={checked} disabled={!mine.includes(right)} onChange={() => setRights(checked ? rights.filter((one) => one !== right) : [...rights, right])} />
               <span class="tick" aria-hidden="true">
                 <IconCheck size={14} />
               </span>

@@ -41,6 +41,9 @@ installs on its own. Node 22, as in CI.
    push stops the older run), and on `main` after each merge, not again for every push to a branch.
    Everyone waits for the same few machines, so a new workflow follows the same pattern
    (`branches: [main]` under `push`, and the `concurrency` block).
+   On a private repository none of them runs, because GitHub's machines cost money by the minute there: every job a pull
+   request, a push or a label starts has `!github.event.repository.private` in its `if`, and a new one needs it too.
+   `python3 scripts/check.py` runs the same commands on your own computer or in a cloud session (AGENTS.md).
 3. Green, then merge: the owner (Steve) doesn't have to be asked (his Project instructions, 2026-12).
    Ask him first about four things: deleting anything; keys, paid settings, the domain or DNS;
    anything that touches real people (mail to many, their data, pausing the site); and a choice that
@@ -115,6 +118,7 @@ npx tsx tests/draw.test.ts
 npx tsx tests/mail.test.ts      # the Mail entrypoint's checks on a notice and the mail it makes (worker/notice.ts)
 npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts   # the Tool entrypoint: what a tool on its own address may ask Claude, what it costs, the free ones, what is counted (worker/tool.ts, aiFree.ts)
 npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts   # the guard at the rooms server's door: how fast a network may ask, signing in, a seat's key (worker/guard.ts, worker/signGates.ts)
+npx tsx --import ./tests/support/cloudflare.mjs tests/traps.test.ts   # the addresses and the boxes nobody is led to: who is written down, who is shut out, and who never is (worker/traps.ts, worker/shut.ts)
 npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame by frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
@@ -263,12 +267,22 @@ and `node site/scripts/csp_check.mjs` opens every page and lists what was turned
 site writes its own in its build, with `site/scripts/headers.mjs` (`games/*/scripts`, `tools/suibian/scripts/build.mjs`);
 约时间, 温村好物, 玩什么 and MoneyLens set theirs in the Worker. Never load a script from another address without
 adding it there first.
+The site's own files (`/assets/`, `/art/`, sounds, models) don't carry that policy or a page's other headers: they are nobody's
+page, and over HTTP/3 it came along in full with every one of them (`site/public/_headers`, the rules after `/*`).
 
 Every server has the same guard at its door, `site/worker/guard.ts`: how often one network may ask, before
 a room is woken (`mayPass` with the `ratelimits` in its `wrangler.jsonc`; each `namespace_id` is used once
 across changle.ca: 7301-7302 MoneyLens, 7401-7403 the rooms server, 7501-7516 the others), how fast a live
 line may talk (`Pace`), the keys to a room's seats (`SeatKeys`), how long a body may be (`smallBody`), and
 what an answer says of itself (`sealed`). A new Worker starts with it: copy how `games/hide-crowd` does.
+
+A few addresses of changle.ca lead nowhere, and a form or two has a box nobody sees (`site/worker/traps.ts`):
+whoever goes there is written down in the back office (安全 → 陷阱), and their network is shut out of the
+servers for a while. A new page never takes one of those addresses (the test looks); a new form that writes
+to a server may have the box (`site/src/ui/BlankBox.tsx`). Somebody who can't sign in and shouldn't be shut
+out: 放行, in that list. 温村好物, 两清 and 玩什么 mind the same list (`site/worker/trapsTool.ts`, bound as
+`TRAPS`): such a network still looks at everything there, and does no more without a sign-in. A change to those
+shared files goes out for a tool with that tool's next deploy.
 
 The back office can be locked with a passkey (`site/worker/passkeys.ts`; the owner adds one in 后台 →
 安全): from then on a sign-in alone opens none of it, on any phone, till his face or fingerprint has,
@@ -328,7 +342,8 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
 * Once CI is green, merge the PR yourself and tell the owner (Steve) what went live.
 * Ask the owner first only for: anything that costs money, deletes data, changes Cloudflare or GitHub
   settings or keys, or makes the repository public or private.
-* No keys, secrets or tokens in code, commits, chat or screenshots: Cloudflare Secrets only.
+* No keys, secrets or tokens in code, commits, chat or screenshots: Cloudflare Secrets only. (Every pull request is
+  looked through for one: `site/scripts/keys.mjs`, the check `keys`.)
 * Stuck? Stop and say what is needed instead of working around it.
 
 ## Open items
@@ -373,6 +388,7 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   (`site/src/party/topoff/judge.ts`: leaning, splashing, falling, fingers; driven by made-up readings in
   `tests/topoff.test.ts`); at an online table it only says how much is left and how the trip ended
   (`site/src/shared/engine/games/topoff.ts`). A phone without the sensor still plays: everybody says how much is left.
+  The water on its screen is a small fluid (`flow.ts`) in the phone's own axes: it runs to whichever side is lowest.
   `scripts/topoff_check.cjs` plays a whole relay with four phones, made-up sensors and a big screen.
 
 * 憋住别笑 · Don't Crack (brief `docs/briefs/crack.md`): the front camera is the judge of a try-not-to-laugh game. A
