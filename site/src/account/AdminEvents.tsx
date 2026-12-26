@@ -87,6 +87,16 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
 };
 /** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */
 const inner: Record<string, T> = {
+  // 见山's rooms, as its front page has them
+  "jian-bazi": { zh: "进了命盘", en: "Opened the birth chart" },
+  "jian-bazi-done": { zh: "看到解读", en: "Got to its reading" },
+  "jian-coins": { zh: "进了问卦", en: "Opened the coins" },
+  "jian-coins-done": { zh: "问到一卦", en: "Got an answer" },
+  "jian-cards": { zh: "进了抽牌", en: "Opened the cards" },
+  "jian-cards-done": { zh: "牌翻开了", en: "Turned their cards" },
+  "jian-mirror": { zh: "进了照镜子", en: "Opened the mirror" },
+  "jian-mirror-done": { zh: "照完一面", en: "Got a result there" },
+  // and its mountain
   "jian-done": { zh: "画成了", en: "Mountain drawn" },
   "jian-hit": { zh: "一眼认出自己", en: "Knew their lines at once" },
   "jian-wrong": { zh: "第一次挑错", en: "Picked wrong the first time" },
@@ -94,8 +104,6 @@ const inner: Record<string, T> = {
   "jian-miss": { zh: "重写后还是挑错", en: "Picked wrong again" },
   "jian-claude": { zh: "让 Claude 写了", en: "Claude wrote" },
   "jian-poster": { zh: "做成一张图", en: "Made a picture" },
-  "jian-bazi": { zh: "打开八字", en: "Opened the birth chart" },
-  "jian-bazi-done": { zh: "看完八字", en: "Read it to the end" },
 };
 /** A step whose share tells more than its number: of it and this other one, how many were it. */
 const against: Record<string, string> = { "jian-hit": "jian-wrong" };
