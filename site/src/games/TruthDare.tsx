@@ -44,7 +44,7 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
 import { truthSfx } from "./truthSound";
-import { freshFirst, markSeen, meant, meantSays, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
+import { freshFirst, markMet, meant, meantSays, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
 import "./TruthDare.css";
 
 type Phase = "spin" | "choose" | "card";
@@ -98,14 +98,8 @@ type Kept = {
   been?: string[];
 };
 
-/** A fresh pile of a kind and heat, the feast's own among them (truthFestive.ts): the cards this phone hasn't dealt in earlier games come first. */
-const freshPile = (k: Kind, h: Heat) => {
-  const places = placesOf(k, h, tonight());
-  return freshFirst(
-    k,
-    places.map((i) => cardAt(k, i)!),
-  ).map((at) => places[at]);
-};
+/** A fresh pile of a kind and heat, the feast's own among them (truthFestive.ts): the cards this phone hasn't met in earlier games come first. */
+const freshPile = (k: Kind, h: Heat) => freshFirst(k, placesOf(k, h, tonight()));
 
 /** A game kept before the piles: its truths and dares were places among the cards of its heat. */
 const pilesFrom = (saved: Kept | null): Record<string, number[]> => {
@@ -475,25 +469,23 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       setPrompt(fresh);
     } else {
       const feast = tonight();
-      const take = (h: Heat, fresh: boolean, any = false): Card | null => {
+      const take = (h: Heat, fresh: boolean, any = false): number | null => {
         const key = `${k}${h}`;
         if (fresh || !piles.current[key]?.length) piles.current[key] = freshPile(k, h);
         const pile = piles.current[key];
         for (let at = pile.length - 1; at >= 0; at--) {
           const card = cardAt(k, pile[at]);
-          if (!dealsNow(card, h, feast) || !(any || clear(card.zh, card.love))) continue;
-          pile.splice(at, 1);
-          return card;
+          if (dealsNow(card, h, feast) && (any || clear(card.zh, card.love))) return pile.splice(at, 1)[0];
         }
         return null;
       };
       // their heat's pile, then the same reshuffled, then each milder heat; at worst the limits give way
-      let next: Card | null = null;
-      for (let at = h; at >= 1 && !next; at--) next = take(at as Heat, false) ?? take(at as Heat, true);
+      let next: number | null = null;
+      for (let at = h; at >= 1 && next === null; at--) next = take(at as Heat, false) ?? take(at as Heat, true);
       next ??= take(h, true, true)!;
-      markSeen(k, next);
+      markMet(k, next);
       setOwn(null);
-      setPrompt(next);
+      setPrompt(cardAt(k, next)!);
     }
     setKind(k);
     setDrawn((n) => n + 1);

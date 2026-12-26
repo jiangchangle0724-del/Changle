@@ -1,6 +1,6 @@
-import type { Prompt } from "../data/truthDare";
-import { woven, type Card } from "../data/truthFestive";
+import { cardAt, freshest, placeOf, placesOf, type CardKind } from "../data/truthFestive";
 import { shuffle } from "../lib/random";
+import { packMet, unpackMet, type Met } from "../shared/truthMet";
 
 /* ---------- where a card's words may break ---------- */
 
@@ -182,6 +182,8 @@ export const OWN_MAX = 40;
 export const OWN_TEXT = 60;
 const OWN_KEY = "changle.truth.own.v1";
 const SEEN_KEY = "changle.truth.seen.v1";
+const MET_KEY = "changle.truth.met.v2";
+const KINDS: CardKind[] = ["truth", "dare", "secret"];
 
 /** The table's own cards on this phone (kept for the next game too). */
 export function readOwn(): OwnCard[] {
@@ -204,53 +206,49 @@ export function writeOwn(list: OwnCard[]) {
   }
 }
 
-type SeenKind = "truth" | "dare" | "secret";
-type Seen = Record<SeenKind, string[]>;
+const NONE: Met = { truth: "", dare: "", secret: "" };
 
-function readSeen(): Seen {
+/** The cards this phone has met, playing on it or at a table online: as they're kept, and sent (shared/truthMet.ts). */
+export function readMet(): Met {
   try {
-    const s = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as Partial<Seen>;
-    const list = (k: SeenKind) => (Array.isArray(s[k]) ? (s[k] as string[]) : []);
-    return { truth: list("truth"), dare: list("dare"), secret: list("secret") };
+    const kept = JSON.parse(localStorage.getItem(MET_KEY) ?? "null") as Partial<Met> | null;
+    if (kept) return { ...NONE, ...Object.fromEntries(KINDS.filter((k) => typeof kept[k] === "string").map((k) => [k, kept[k]])) };
+    // before 2026-12-26 a phone kept them by their words, and only those of its own games
+    const old = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "null") as Partial<Record<CardKind, unknown>> | null;
+    if (!old) return NONE;
+    const met = { ...NONE };
+    for (const k of KINDS) {
+      const list: unknown = old[k];
+      if (Array.isArray(list)) met[k] = packMet(list.map((zh) => (typeof zh === "string" ? placeOf(k, zh) : undefined)).filter((at) => at !== undefined));
+    }
+    localStorage.setItem(MET_KEY, JSON.stringify(met));
+    localStorage.removeItem(SEEN_KEY);
+    return met;
   } catch {
-    return { truth: [], dare: [], secret: [] };
+    return NONE;
   }
 }
 
-/** A card this phone has dealt: the next games deal the others first. */
-export function markSeen(kind: SeenKind, card: Prompt) {
+/** A card this phone has met: the next games deal the others first. Once it has met all of a heat, it starts over with those. */
+export function markMet(kind: CardKind, at: number) {
   try {
-    const seen = readSeen();
-    if (!seen[kind].includes(card.zh)) seen[kind].push(card.zh);
-    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+    const all = readMet();
+    const met = unpackMet(all[kind]);
+    if (met.has(at)) return;
+    met.add(at);
+    const heat = cardAt(kind, at)?.heat;
+    const same = heat ? placesOf(kind, heat, undefined) : [];
+    if (same.length && same.every((i) => met.has(i))) for (const i of [...met]) if (cardAt(kind, i)?.heat === heat) met.delete(i);
+    localStorage.setItem(MET_KEY, JSON.stringify({ ...all, [kind]: packMet(met) }));
   } catch {
     /* nothing kept: the next game shuffles all of them again */
   }
 }
 
-/**
- * The order to deal `cards` in, for `Deck.restore` (places in the list; it deals from the end): the
- * ones this phone hasn't dealt in earlier games come first, so a table that plays every week doesn't
- * keep meeting the same cards. Once every card has come up, the phone forgets them and starts over.
- * A feast's cards and those from around the world are spread through the ones on top (`woven`).
- */
-export function freshFirst(kind: SeenKind, cards: readonly Card[]): number[] {
-  const tonight = (pile: number[]) => woven(pile, (i) => cards[i]);
-  const seen = new Set(readSeen()[kind]);
-  const places = cards.map((_, i) => i);
-  const fresh = places.filter((i) => !seen.has(cards[i].zh));
-  if (!fresh.length) {
-    try {
-      const all = readSeen();
-      const mine = new Set(cards.map((c) => c.zh));
-      all[kind] = all[kind].filter((zh) => !mine.has(zh));
-      localStorage.setItem(SEEN_KEY, JSON.stringify(all));
-    } catch {
-      /* as above */
-    }
-    return tonight(shuffle(places));
-  }
-  return [...shuffle(places.filter((i) => seen.has(cards[i].zh))), ...tonight(shuffle(fresh))];
+/** A fresh pile of these cards (places), dealt from its end: the ones this phone hasn't met first, so a table that plays every week doesn't keep getting the same. */
+export function freshFirst(kind: CardKind, places: readonly number[]): number[] {
+  const met = unpackMet(readMet()[kind]);
+  return freshest(kind, shuffle([...places]), (at) => Number(met.has(at)));
 }
 
 /* ---------- who sits where (one phone) ---------- */

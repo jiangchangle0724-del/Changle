@@ -31,7 +31,7 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "../../games/TruthTab
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../shared/truthFair";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
-import { meant, meantSays } from "../../games/truthRules";
+import { markMet, meant, meantSays, readMet } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
@@ -392,7 +392,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     if (sent.current || !v.limits) return;
     sent.current = true;
     if (!v.limits.length && mine.length) g("limits", { list: mine });
+    // ...and the cards this phone has met, on any evening: the table deals the others first
+    g("met", { list: readMet() });
   }, [v.limits, mine, g]);
+  // (whatever it shows it has met now, somebody else's too)
+  useEffect(() => {
+    if (v.kind && v.card !== undefined) markMet(v.kind, v.card);
+  }, [v.kind, v.card]);
   const setMyLimits = (list: Limit[]) => {
     setMine(list);
     writeLimits({ ...readLimits(), me: list });

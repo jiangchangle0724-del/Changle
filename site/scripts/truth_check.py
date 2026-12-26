@@ -1603,6 +1603,9 @@ def world(browser):
         if seen:
             break
     ok(seen, "one came up within five")
+    # every phone remembers what it has met, for the next evening (shared/truthMet.ts); a whisper only whoever read it
+    met = lambda x: x.evaluate("() => JSON.parse(localStorage.getItem('changle.truth.met.v2') ?? '{}')")
+    ok(bool(met(host).get("truth")) and all(met(x).get("truth") == met(host)["truth"] for x in everyone), f"every phone remembers the cards that were shown ({met(host)})")
     seen = False
     for _ in range(6):
         up = turn("secret")
@@ -1612,6 +1615,7 @@ def world(browser):
             ok(not any(x.locator(".td-from, .td-from-line, .td-airmail").count() for x in rest) and not up.locator(".td-airmail").count() and not any((T.view(x) or {}).get("from") for x in everyone if x is not up), "a whisper from elsewhere: nobody else hears where from")
             held = hold_to_read(up, "world-whisper")
             ok(len(held) > 4, f"held, it reads ({held[:16]})")
+            ok(bool(met(up).get("secret")) and len({met(x).get("secret") for x in everyone}) > 1, "and only that phone remembers it")
             break
         dock(up).first.click()  # (the penalty: on to the next)
         T.until(lambda: T.view(host)["phase"] == "spin", 9000)

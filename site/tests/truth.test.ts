@@ -2,7 +2,7 @@
  * Truth or dare on the phone (src/games/truthRules.ts). Run with `npx tsx tests/truth.test.ts`
  *  1. A fair bottle: who it may land on.
  *  2. Names on the ring: a long one gets smaller, then cut short.
- *  3. What one phone keeps between games: the table's own cards, and which cards it has dealt.
+ *  3. What one phone keeps between games: the table's own cards, and which cards it has met, on any evening.
  *  4. Each player's limits: which cards they skip.
  *  5. The table's soundtrack on one phone: a slow, quiet groove for each heat.
  *  8. Christmas, New Year's and Lunar New Year: when, how their cards are dealt, and what's on them.
@@ -16,7 +16,7 @@ const store = new Map<string, string>();
 };
 
 const { fairSeats, headStart } = await import("../src/shared/truthFair");
-const { freshFirst, fitLines, layLines, marked, unmarked, markSeen, meant, meantSays, OWN_MAX, phrasesOf, readOwn, readSeating, seatedTonight, writeOwn, writeSeating } = await import("../src/games/truthRules");
+const { freshFirst, fitLines, layLines, marked, unmarked, markMet, meant, meantSays, OWN_MAX, phrasesOf, readMet, readOwn, readSeating, seatedTonight, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
 const { FESTIVE, WORLD, cardAt, dealsNow, deckSizes, grown, placesOf, woven } = await import("../src/data/truthFestive");
 const { countries, fromOf, LANDS } = await import("../src/data/truthWorld");
@@ -165,21 +165,34 @@ store.set(
 ok(readOwn().length === 1 && readOwn()[0].id === "z", "only cards that make sense are read back");
 ok(OWN_MAX === SLIP_MAX && OWN_TEXT === SLIP_TEXT, "one phone and the rooms server take the same number and length of cards");
 
-// 3b. cards this phone dealt in earlier games come last
-const mild = DARES.filter((p) => p.heat === 1);
-const order = freshFirst("dare", mild);
-ok(order.length === mild.length && new Set(order).size === mild.length, "every card once");
-for (const i of [order.at(-1)!, order.at(-2)!, order.at(-3)!]) markSeen("dare", mild[i]);
-const next = freshFirst("dare", mild);
-const dealtFirst = next.slice(-(mild.length - 3)).map((i) => mild[i].zh);
-ok(!dealtFirst.some((zh) => [order.at(-1), order.at(-2), order.at(-3)].some((i) => mild[i!].zh === zh)), "the next game deals the other cards first");
-for (const p of mild) markSeen("dare", p);
-const again = freshFirst("dare", mild);
-ok(again.length === mild.length, "once every card has come up, it starts over with all of them");
-const seen = JSON.parse(store.get("changle.truth.seen.v1") ?? "{}") as {
-  dare?: string[];
-};
-ok((seen.dare ?? []).length === 0, "and forgets which it had dealt");
+// 3b. cards this phone has met, in its own games and at tables online, come last
+{
+  const { packMet, unpackMet } = await import("../src/shared/truthMet");
+  const some = [0, 7, 8, 341, 999, 1000, 1055, 2000, 2109];
+  ok([...unpackMet(packMet(some))].join() === some.join() && packMet([]) === "" && unpackMet("").size === 0, "places as a few letters, and back");
+  const full = ["truth", "dare", "secret"].map((k) => packMet([1, 2, 3].flatMap((h) => (["xmas", "nye", "cny"] as const).flatMap((s) => placesOf(k as "truth", h as 1, s)))));
+  ok(full.join().length < 1000, `every card there is: ${full.join().length} letters in one message`);
+  ok([null, 5, "!!", "a.b.c.d", "x".repeat(5000), {}].every((x) => unpackMet(x).size === 0) && unpackMet(packMet([-1, 1.5, 3000, 4])).size === 1, "anything else is no card at all");
+
+  const mild = placesOf("dare", 1, undefined);
+  const order = freshFirst("dare", mild);
+  ok(order.length === mild.length && new Set(order).size === mild.length, "every card once");
+  const had = order.slice(-3);
+  for (const at of had) markMet("dare", at);
+  const next = freshFirst("dare", mild);
+  ok(had.every((at) => next.slice(0, 3).includes(at)), "the next game deals the other cards first");
+  ok(!!cardAt("dare", next.at(-1)!)!.from && !cardAt("dare", next.at(-2)!)!.from, "with those from around the world spread among them");
+  markMet("truth", placesOf("truth", 3, undefined)[0]);
+  for (const at of mild) markMet("dare", at);
+  ok(unpackMet(readMet().dare).size === 0 && unpackMet(readMet().truth).size === 1, "once every card of a heat has come up it starts over with those, and with nothing else");
+  // a phone from before kept them by their words
+  store.delete("changle.truth.met.v2");
+  store.set("changle.truth.seen.v1", JSON.stringify({ truth: [TRUTHS[4].zh, "a card there isn't any more", 7], dare: [DARES[40].zh, FESTIVE.dare[2].zh] }));
+  ok([...unpackMet(readMet().truth)].join() === "4" && [...unpackMet(readMet().dare)].join() === "40,1002" && !store.has("changle.truth.seen.v1") && [...unpackMet(readMet().dare)].length === 2, "what it remembered then, it still does");
+  store.set("changle.truth.met.v2", "not json");
+  ok(readMet().truth === "" && freshFirst("dare", mild).length === mild.length, "a broken copy is an empty one");
+  store.delete("changle.truth.met.v2");
+}
 
 // 4. 每人底线: which cards each limit skips, read off their words
 const tags = (text: string, kind: "truth" | "dare" | "secret") => limitsOf(text, kind).join();
