@@ -398,6 +398,10 @@
   .nye-digit {
     animation: nye-tick var(--dur-enter) var(--ease-out);
   }
+  /* (they stood there already in the page's own first picture: they don't step in a second time. scripts/openingDrawn.ts) */
+  [data-opened] .nye-digit {
+    animation-duration: 0s;
+  }
   .nye-final,
   .nye-year {
     animation: nye-land var(--dur-emphasis) var(--ease-pop);
