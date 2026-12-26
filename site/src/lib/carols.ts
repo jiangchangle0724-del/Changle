@@ -160,7 +160,8 @@ export function playCarols(b: Bus, volume: number, over: () => void, ahead = fal
     src.stop(end + (slot.cut ? 0.05 : 0.1));
     src.onended = () => {
       lane.disconnect();
-      if (on?.src === src) onAir();
+      // (the last song of one that was stopped rings out after its successor has begun: that one is on the air by then)
+      if (!dead && on?.src === src) onAir();
     };
     on = { slot, src, lane, zero };
     onAir(`xmas:${slot.song.id}`);
