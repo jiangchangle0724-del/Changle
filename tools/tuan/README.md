@@ -1429,7 +1429,27 @@ draws them). Nothing of them is kept: they're read off what the shop has done, s
 of date or bought. A shop has the ones it can earn (T105): 订单, 陈列 and 图文俱全 for one that sells
 goods, 接待 for one that takes bookings (a visit counts once it's over, booked or opened on the spot),
 定制 for one that makes to order (once collected). 销售额 adds up all three; 回头客 are the numbers
-that had anything there twice. An example hall's visits are made up, as its board is.
+that had anything there twice. 回得快 is how soon it answers (below), from ten answers on. An example hall's visits
+are made up, as its board is.
+
+## 一般多久确认
+
+How soon a shop answers, for whoever is about to order and whoever is waiting (T188, 2026-12-26;
+`src/engine/answers.ts`, `ui/pace.ts`), as an ETA is on Uber.
+
+* What counts is the shop's first word on an order or a booking that waits for one: confirmed, called off, marked paid or
+  handed over, from its page, a notification or many at once (`noteWaits` in the worker). Not what its buyer calls off,
+  nor what the shop wrote down itself. An order its buyer changed waits from the change.
+* Only 9 in the morning to 9 at night counts, Vancouver: an order placed at midnight and answered at breakfast was
+  answered at once.
+* The shop's row keeps the latest, in minutes (`shops.answers`, "12,5,40,"): one short write an answer, and nothing to add
+  up when a page is read. It says what two in three of the latest twenty took, in round amounts (10 minutes, half an hour,
+  an hour, three, a day), from five answers on. Slower than a day, it says nothing.
+* Said at checkout beside 现在不用付钱, with the shop's contact, and while an order or a booking waits: 「一般半小时内确认，
+  大约 15:20 前」, worked out from when it was placed. Past that it says it's taking longer and to ask the shop (an example
+  shop never does: nobody's there).
+* 回得快 has three levels: within an hour, half an hour, ten minutes. A shop that gets slow loses them. An example shop's
+  answers are made up, and stay as they are.
 
 ## 单子再多也不慢
 
