@@ -225,7 +225,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
         {host ? (
           <div class={`lobby-go${ready ? " ready" : ""}${demo && served ? " with-friends" : ""}`}>
             {demo && served && <InviteButton v={v} />}
-            <Btn kind="primary" wide class="big" disabled={!ready} onClick={() => (demo && countStart(), send({ t: "start" }))}>
+            <Btn kind="primary" wide class="big" disabled={!ready} onClick={() => (table || countStart(demo ? "one" : v.members.some((m) => m.role === "screen" && m.online) ? "tv" : "net"), send({ t: "start" }))}>
               {t(kept ? "startNew" : "start")}
             </Btn>
             {!ready && <p class="hint center">{t("needTwo")}</p>}

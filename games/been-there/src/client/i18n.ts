@@ -57,7 +57,7 @@ const S = {
   openFailed: ["房间没开成，过一会儿再试一次", "Couldn't open a room. Try again in a moment"],
   // (opening the one-phone game with one left unfinished)
   keptTitle: ["上次没玩完", "Unfinished game"],
-  keptGoal: ["总资产 {amount}，目标 {goal}", "Worth {amount} of {goal}"],
+  keptGoal: ["总资产 {amount}，目标 {goal}", "Worth {amount}, goal {goal}"],
   keptLeft: ["总资产 {amount}，还剩 {mins} 分钟", "Worth {amount}, {mins} min left"],
   keptGo: ["接着玩", "Continue"],
   roomOpen: ["房间 {code} 还开着", "Room {code} is still open"],
