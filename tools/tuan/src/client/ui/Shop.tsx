@@ -570,7 +570,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length || page.waiting ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar>
         {!given && !previewing && !mirrored && (
-          <ShareDoor name={said(shop.name)} by="" link={address} color={look.color} page="shop" parts={({ shopFlyer }) => shopFlyer(page, address, "friend", [...(page.custom ? makes(page.custom) : []), ...(page.booking ? bookable(page.booking.plan) : [])])} />
+          <ShareDoor name={said(shop.name)} by="" link={address} color={look.color} page="shop" offerId={page.store && !page.store.rests ? page.store.id : undefined} parts={({ shopFlyer }) => shopFlyer(page, address, "friend", [...(page.custom ? makes(page.custom) : []), ...(page.booking ? bookable(page.booking.plan) : [])])} />
         )}
       </TopBar>
       {preview && <div class="preview-note" role="status">{preview()}</div>}

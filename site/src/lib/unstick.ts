@@ -1,20 +1,23 @@
-import { needOwnScroll, ownScroller } from "./ownScroll";
+import { boxed, boxPage, windowTo, windowY } from "./ownScroll";
 
 /**
- * An iPhone's screen, put right after the keyboard (Steve on Dec 22, the site opened from his home screen: the
- * player of 打碟 floated in the middle of the page). Since iOS 26, once the keyboard has gone Safari can go on
- * thinking the screen is where it was while it was up (`visualViewport` still pushed down, or still short), and lays
- * everything `position: fixed` that far off: WebKit bugs 297779 and 300523, mostly in web apps on the home screen.
- * No style undoes it; the page scrolled by a pixel and back does, as it's measured again.
- * So: whenever typing ends, the page has been scrolled, or the app comes back, look whether it's stuck, and nudge it.
- * And while it is stuck, a nudge or not (a screen that stays short as if the keyboard were still up doesn't mind one),
- * say how far off: `--screen-off`, on <html>. What is pinned to the screen counts that in (ui/Toast.css, 两清's dock),
- * and stands where it should once the page is still. (Steve, Dec 25: 两清's two buttons in the middle of its list,
- * a keyboard's height up: scrolled down, the short screen hangs at the foot of the one things are pinned to.)
- * While a finger scrolls Safari says nothing of where that is, and what is pinned goes up with the page all the same.
- * So where nudging doesn't help, a page that can scrolls by itself from then on, and the window stands still
- * (lib/ownScroll.ts).
- * Every page on an iPhone loads it once it's painted (oopsSend.ts): a keyboard that was up in another app will do.
+ * An iPhone's screen after its keyboard (Steve on Dec 22, the site opened from his home screen: the player of 打碟
+ * floated in the middle of the page). Since iOS 26, once the keyboard has gone Safari can go on thinking the screen is
+ * where it was while it was up (`visualViewport` still pushed down, or still short), and lays everything
+ * `position: fixed` that far off, for as long as the app is open: WebKit bugs 297779 and 300523, mostly in web apps on the
+ * home screen. While a finger scrolls it says nothing of it, so nothing that is pinned can be told where to go instead.
+ *
+ * What does help is a window that never moves (lib/ownScroll.ts): the whole page scrolls in a box, and stays there.
+ *  - Opened from the home screen, every page is in its box from the start. That is where this happens, and the first moment
+ *    after a keyboard is one too many. (Until Dec 25 only 两清's pages were, and only once stuck: the front page's bar stood
+ *    in the middle of the games, on the way back from 真心话大冒险.)
+ *  - In Safari itself, or a chat's own browser, once the screen is found stuck: whenever typing ends, the page has been
+ *    scrolled or the app comes back, look; nudge it, which can be enough; and if it stays so, in it goes, and so does every
+ *    page this tab opens after it. Everybody else's pages scroll as pages do: only then does Safari fold its bars away, and
+ *    a tap on the clock go to the top.
+ * Until it is in there, `--screen-off` on <html> says how far off a stuck screen is, for what can count it in (ui/Toast.css,
+ * 两清's dock). Every page on an iPhone loads this once it's painted (oopsSend.ts): a keyboard that was up in another app
+ * will do.
  */
 
 /** what the keyboard comes up for */
@@ -55,6 +58,17 @@ export function nudge(done?: () => void) {
 
 /** stuck this long with nobody typing, it isn't a keyboard on its way out */
 const FOR_GOOD = 900;
+/** this tab's screen was found stuck: its next page is in the box from the start as well */
+const STUCK = "changle.stuck";
+const stuckBefore = () => {
+  try {
+    return !!sessionStorage.getItem(STUCK);
+  } catch {
+    return false;
+  }
+};
+/** opened from an iPhone's home screen, as an app */
+const asApp = () => (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 let on = false;
 /** Watches from now on. `tell` hears, once, of a screen that stays stuck: its numbers, and nothing of what is on it. */
@@ -69,8 +83,10 @@ export function startUnstick(tell?: (what: string) => void) {
   /** when it was first found stuck; 0 while it isn't */
   let since = 0;
   let told = false;
-  // (a finger on the glass is let finish: a nudge would take the page out from under it)
+  // (a finger on the glass is let finish: a nudge would take the page out from under it, and so would the box)
   let held = false;
+  /** into the box as soon as the page is still */
+  const wanted = asApp() || stuckBefore();
   let typed = typing();
   let off = 0;
   // (something pinned to the top of the screen, to see where that is. It counts nothing in)
@@ -92,22 +108,23 @@ export function startUnstick(tell?: (what: string) => void) {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       say();
-      const own = ownScroller();
-      // (a page that scrolls by itself: the window has nowhere to be but its top, where a keyboard can leave it)
-      if (own && !held && !typing() && window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
-      if (!stuck(v, window.innerHeight, typing())) {
-        tries = since = 0;
-        if (!typing()) needOwnScroll(false);
-        return;
-      }
+      if (held) return;
+      // (in its box the page has the window at its top. A keyboard can leave it further down; two fingers put it there on purpose)
+      if (boxed() && !typing() && Math.abs(v.scale - 1) <= 0.01 && windowY()) windowTo(0);
+      if (wanted && !typing()) boxPage();
+      if (!stuck(v, window.innerHeight, typing())) return void (tries = since = 0);
       since ||= performance.now();
-      if (held || own) return;
-      if (tries++ < 3) return nudge(look);
+      if (!boxed() && tries++ < 3) return nudge(look);
       const left = since + FOR_GOOD - performance.now();
       if (left > 0) return void (timer = window.setTimeout(look, left));
-      if (!told) tell?.(`the screen stayed as the keyboard left it: ${Math.round(window.innerHeight)} tall, seen ${Math.round(v.offsetTop)}+${Math.round(v.height)}, pinned at ${Math.round(pin.getBoundingClientRect().top)}`);
+      if (!told) tell?.(`the screen stayed as the keyboard left it: ${Math.round(window.innerHeight)} tall, seen ${Math.round(v.offsetTop)}+${Math.round(v.height)}, pinned at ${Math.round(pin.getBoundingClientRect().top)}${boxed() ? ", in its box" : ""}`);
       told = true;
-      needOwnScroll(true);
+      try {
+        sessionStorage.setItem(STUCK, "1");
+      } catch {
+        /* the next page finds out for itself */
+      }
+      boxPage();
       say();
     }, 120);
   };

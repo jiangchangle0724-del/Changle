@@ -55,6 +55,7 @@ import { NO_PAY, readPayWays } from "../engine/pay";
 import { mealFits, mealOf, readMeal, type MealLine } from "../engine/meal";
 import { readPermitKinds } from "../engine/permits";
 import { toIn, type PresentTo } from "../engine/present";
+import { partyIn, type PartyOf } from "../engine/party";
 import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
 import { keptSource, legacyKind, WRITTEN, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferKind, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type RuleKind, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
 import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
@@ -329,7 +330,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 // The last unpaid step distinguishes a scale correction from an intentional unmark.
 // Both are recorded in the same transaction as the mark itself.
 const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
-const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, party, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual, meal, taxed";
 /** …read order by order, for many at once: `l`, after the orders they're of, however they come (withLines puts them in their places). */
 const LINES_OF = `${LINE_COLS}, pos`.replace(/\w+/g, "l.$&");
@@ -376,6 +377,7 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   post: num(r.is_post) === 1,
   ...(num(r.sample ?? 0) === 1 ? { sample: true } : {}),
   ...(r.present ? { to: toIn(r.present) ?? undefined } : {}),
+  ...(r.party ? { party: partyIn(r.party) ?? undefined } : {}),
   // (税和小费, T73: only where there are any)
   ...(num(r.gst ?? 0) || num(r.pst ?? 0) || num(r.tip ?? 0) || num(r.gst_rate ?? 0) || num(r.pst_rate ?? 0)
     ? { gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), rates: { gst: num(r.gst_rate), pst: num(r.pst_rate) } }
@@ -1274,15 +1276,15 @@ export function refusedByTable(e: unknown): false {
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, limits: OrderLimits, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null, book: OfferBook, sample = false, to: PresentTo | null = null): Promise<{ inserted: boolean; first: boolean }> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, limits: OrderLimits, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null, book: OfferBook, sample = false, to: PresentTo | null = null, party: (PartyOf & { rev: number }) | null = null): Promise<{ inserted: boolean; first: boolean }> {
   // (asked on its own, it's the last one of an index)
   const last = "(SELECT COALESCE(MAX(seq), 0) FROM orders WHERE offer_id = ?2)";
   try {
     const done = await db.batch([
       db
         .prepare(
-          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present)
-           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43
+          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present, party)
+           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44
            WHERE (?18 IS NULL OR ${last} < ?18)
              AND ${/* (a gift's was looked at as it was wrapped, T158) */ to?.took ? "1" : withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
              AND ${stillPriced("?2", "?36")}
@@ -1290,9 +1292,10 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND deal_code != '' AND status != 'cancelled') < ?22)
                AND (?23 = 0 OR NOT EXISTS (SELECT 1 FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND deal_code != '' AND phone_key = ?6 AND status != 'cancelled'))))
              AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
-             AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
+             AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)
+             AND (?45 IS NULL OR EXISTS (SELECT 1 FROM parties WHERE token = ?45 AND rev = ?46 AND order_code IS NULL AND over_at IS NULL))`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, to && JSON.stringify(to)),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, to && JSON.stringify(to), party && JSON.stringify({ token: party.token, parts: party.parts } satisfies PartyOf), party?.token ?? null, party?.rev ?? null),
       // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
       // before another order can arrive. Shops with older sales keep their null timestamp.
       // (What a shop wrote down itself, 记一单, isn't its first here.)
@@ -1304,6 +1307,8 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
       ).bind(code, now),
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
+      // (一起点, T169: from here on nobody puts anything in it any more)
+      ...(party ? [db.prepare("UPDATE parties SET order_code = ?1, ordered_at = ?3, rev = rev + 1 WHERE token = ?2 AND EXISTS (SELECT 1 FROM orders WHERE code = ?1)").bind(code, party.token, now)] : []),
     ]);
     return { inserted: done[0].meta.changes > 0, first: done[1].meta.changes > 0 };
   } catch (e) {
@@ -1505,7 +1510,8 @@ export async function unclaimNotice(db: D1Database, offerId: string, now: number
 
 /** The first accounts that run a shop, by email, in the order the owner listed them; `helpers`: its helpers too, after them (店员账号: src/engine/helpers.ts). */
 export async function membersOf(db: D1Database, shopId: string, limit: number, helpers = false): Promise<string[]> {
-  return (await db.prepare(`SELECT email FROM shop_members WHERE shop_id = ?${helpers ? "" : " AND role = 'full'"} ORDER BY role = 'helper', rowid LIMIT ?`).bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
+  // (none put aside, src/server/whose.ts: nobody's email has a space in it)
+  return (await db.prepare(`SELECT email FROM shop_members WHERE shop_id = ? AND instr(email, ' ') = 0${helpers ? "" : " AND role = 'full'"} ORDER BY role = 'helper', rowid LIMIT ?`).bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
 }
 
 /** Group buys with orders their merchant hasn't been told of, and no notice since `before`. */
@@ -2379,15 +2385,15 @@ export async function runsOrAsked(db: D1Database, email: string): Promise<boolea
 }
 
 /** A new application: its shop, still pending and run by the account that asked, and the asking. False when the shop's address is taken. */
-export async function insertApplication(db: D1Database, app: NewApplication, email: string, shopId: string, now: number): Promise<boolean> {
+export async function insertApplication(db: D1Database, app: NewApplication, who: { id: string; email: string }, shopId: string, now: number): Promise<boolean> {
   const { slug, words, note, declared } = app;
   try {
     await db.batch([
       db
         .prepare("INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at, pays, permits, look) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)")
         .bind(shopId, slug, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, now, ...factsOf(words), app.look ? storedLook(app.look) : ""),
-      db.prepare("INSERT INTO shop_members (shop_id, email, added_at) VALUES (?, ?, ?)").bind(shopId, email, now),
-      db.prepare("INSERT INTO applications (shop_id, email, note, declared, state, sent_at) VALUES (?, ?, ?, ?, 'waiting', ?)").bind(shopId, email, note, declared, now),
+      db.prepare("INSERT INTO shop_members (shop_id, email, uid, added_at) VALUES (?, ?, ?, ?)").bind(shopId, who.email, who.id, now),
+      db.prepare("INSERT INTO applications (shop_id, email, uid, note, declared, state, sent_at) VALUES (?, ?, ?, ?, ?, 'waiting', ?)").bind(shopId, who.email, who.id, note, declared, now),
     ]);
     return true;
   } catch (e) {

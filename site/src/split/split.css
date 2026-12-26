@@ -68,38 +68,6 @@
   background: linear-gradient(to top, var(--color-bg) 78%, transparent);
 }
 
-/* ---------- an iPhone that goes on thinking its keyboard is up: the page scrolls in #root, the window stands still (lib/ownScroll.ts) ---------- */
-html.is-own-scroll,
-html.is-own-scroll body {
-  overflow: hidden;
-}
-html.is-own-scroll #root {
-  position: fixed;
-  inset: 0;
-  height: auto;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-}
-/* (always a little more than the screen: on a page with nothing to scroll a finger would move the window instead) */
-html.is-own-scroll #root::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 1px;
-  height: calc(100% + 1px);
-  pointer-events: none;
-}
-/* under the phone's clock the page fades out, as Safari has it where the window scrolls */
-html.is-own-scroll body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 2;
-  height: var(--safe-top);
-  background: linear-gradient(to bottom, var(--color-bg) 60%, transparent);
-  pointer-events: none;
-}
-
 /* ---------- the figure: an amount at the page's largest size ---------- */
 .split-figure {
   margin: 0;
@@ -2469,45 +2437,92 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-carry > .split-note {
   margin: 0;
 }
-.split-carry > .split-note:empty {
+.split-carry .split-note:empty {
   display: none;
 }
-.split-carry > .split-figure {
+.split-carry .split-figure,
+.split-carry .split-figure + .split-note {
   margin: 0;
 }
-.split-carry-sides {
+/* a list to tick (Picks.tsx): each row a tap wherever it is touched, its ring at the start */
+.split-picks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
-  padding: var(--space-1) var(--space-3);
+  padding: 0;
   border-radius: var(--r-field);
   background: var(--color-raised);
   list-style: none;
 }
-.split-carry-sides > li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap);
-}
-.split-carry-sides > li + li {
+.split-picks > li + li {
   border-block-start: 1px solid var(--color-line);
 }
-.split-carry-sides strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.split-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: calc(var(--tap) + var(--space-2));
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--r-field);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
 }
-.split-carry-sides span:last-child {
+button.split-pick {
+  cursor: pointer;
+}
+button.split-pick:active {
+  background: var(--color-line-soft);
+}
+.split-pick-ring {
+  display: grid;
   flex: none;
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
+  color: var(--color-text-2);
 }
-.split-carry-sides .is-owed {
+.split-pick-ring svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.split-pick-ring[class*="is-tone-"] {
+  color: var(--tone);
+}
+.split-pick-ring.is-on {
   color: var(--color-success);
 }
-.split-carry-sides .is-owing {
+.split-pick-ring.is-fresh svg {
+  animation: split-pop var(--dur-emphasis) var(--ease-pop) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-pick-ring.is-fresh svg {
+    animation: none;
+  }
+}
+.split-pick-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.split-pick-text strong {
+  overflow-wrap: anywhere;
+  line-height: var(--leading-tight);
+}
+.split-pick-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.split-pick-amount {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.split-pick-amount.is-owed {
+  color: var(--color-success);
+}
+.split-pick-amount.is-owing {
   color: var(--gel-coral);
 }
 .split-carry-world {
@@ -3294,11 +3309,29 @@ html[data-split-turn="down"]::view-transition-new(root) {
   display: flex;
   gap: var(--space-2);
 }
-.split-adjust-open {
+.split-adjust-open,
+.split-cover-open {
   display: contents;
 }
 .split-adjust-ends > :first-child {
   flex: none;
+}
+/* ---------- 替别人付 (Cover.tsx): whose too, or who pays; what comes of it stands over the button ---------- */
+.split-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+.split-cover > :is(.split-subhead, .split-note) {
+  margin: 0;
+}
+.split-cover-ends {
+  display: grid;
+  gap: var(--space-3);
+}
+.split-cover-ends > .split-adjust-is {
+  margin: 0;
 }
 /* what has been changed so far, each with a way to take it off */
 .split-changed {
@@ -5986,6 +6019,24 @@ a.split-send-link {
 /* (a crowd's: a smaller face with the name beside it, your own the one you see first) */
 .split-graph-mark.is-small {
   font-size: var(--text-xs);
+}
+/* (替别人付: whoever a payer pays for, small at their face's edge) */
+.split-graph-with {
+  fill: var(--color-raised);
+  background: var(--color-raised);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+.split-graph-with[class*="is-tone-"] {
+  fill: var(--tone);
+  background: var(--tone);
+}
+.split-graph-mark.is-with {
+  font-size: calc(var(--text-xs) * 0.8);
+}
+.split-graph-mark.is-with.is-more {
+  fill: var(--color-text);
+  color: var(--color-text);
 }
 .split-graph-node .is-before {
   text-anchor: end;

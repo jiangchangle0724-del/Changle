@@ -263,6 +263,12 @@ export function shopTableMessage(lang: PushLang, slug: string, plan: BookingPlan
   return { t: tableSaid(lang, plan, one), b, u: `/tuan/my/s/${slug}/bookings`, g: `table-${slug}-${one.kind ?? "all"}-${one.place}` };
 }
 
+/** 收款方式改了 (T171): the phones of whoever runs the shop hear at once (the mail says the rest: src/engine/notice.ts). */
+export function paidMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? "收款方式改了" : "How you're paid has changed", b: `${shop.name} · ${zh ? "不是你们改的？马上点开看" : "Not one of you? Look right away"}`, u: `/tuan/my/s/${shop.slug}`, g: `paid-${shop.slug}` };
+}
+
 /** 休息几天 (T112): its own people hear, on the last day's afternoon, that it's open again tomorrow: in time to take one more. */
 export function backMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
   const zh = lang === "zh";

@@ -19,7 +19,7 @@ import type { Ledger, Settlement, Step } from "./core";
 import { flying, land } from "./fly";
 import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
-import { CHECK, drawable, GRAPH, graphOf, nameUnder, nameWide } from "./graph";
+import { CHECK, drawable, GRAPH, graphOf, nameUnder, nameWide, companions } from "./graph";
 export { mineFirst, pictured } from "./graph";
 import { dueNow } from "./interest";
 import { movedOf, nameFor } from "./lines";
@@ -478,6 +478,7 @@ export function SettleGraph({
   });
   if (!g) return null;
   const tones = tonesOf(ledger.members);
+  const together = companions(plan, ledger);
   const member = (id: string) => ledger.members.find((m) => m.id === id);
   // (until one has been pushed, the first of them leans the way it can go)
   const teach = live && !taught ? plan.steps.findIndex((s) => !s.paid) : -1;
@@ -506,6 +507,23 @@ export function SettleGraph({
             <text x={n.x} y={n.y} className={`split-graph-mark${n.r < GRAPH.r ? " is-small" : ""}`}>
               {markOf(member(n.id)?.name ?? "")}
             </text>
+            {/* (替别人付: whoever they pay for, small at their face's edge, away from where their curve leaves) */}
+            {n.side === "from" &&
+              (together.get(n.id) ?? []).slice(0, 2).map((id, i, all) => {
+                const small = n.r < GRAPH.r;
+                const at = { x: n.x - n.r * 0.85, y: n.y + n.r * 0.75 * (small === (i === 0) ? -1 : 1) };
+                const more = (together.get(n.id)?.length ?? 0) - all.length;
+                return (
+                  <g key={id}>
+                    <circle cx={at.x} cy={at.y} r={small ? 7 : 9} className={`split-graph-with${i && more ? "" : ` is-tone-${tones[id]}`}`} />
+                    {!small && (
+                      <text x={at.x} y={at.y} className={`split-graph-mark is-with${i && more ? " is-more" : ""}`}>
+                        {i && more ? `+${more + 1}` : markOf(member(id)?.name ?? "")}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
             {/* (under the face, or in a crowd beside it) */}
             <text
               x={n.x + (n.name === "before" ? -n.r - 6 : n.name === "after" ? n.r + 6 : 0)}

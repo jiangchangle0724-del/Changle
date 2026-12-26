@@ -14,11 +14,14 @@ const fetchParts = () => Promise.all([import("./ShareSheet"), import("./flyers")
 type Parts = Awaited<ReturnType<typeof fetchParts>>;
 
 /** `class` and `children`: another button than the round one at a page's top (an order's invitation, Order.tsx). */
-export function ShareDoor({ parts, class: look, children, ...of }: Omit<SheetProps, "draw" | "onClose"> & { /** what's on the picture */ parts: (words: Parts[1]) => FlyerParts | Promise<FlyerParts>; class?: string; children?: ComponentChildren }) {
+export function ShareDoor({ parts, class: look, children, open: atOnce = false, ...of }: Omit<SheetProps, "draw" | "onClose"> & { /** opened with the page (一起点, just started) */ open?: boolean; /** what's on the picture */ parts: (words: Parts[1]) => FlyerParts | Promise<FlyerParts>; class?: string; children?: ComponentChildren }) {
   const { coming, get } = useSoon(fetchParts, true);
   const [open, setOpen] = useState<Parts | null>(null);
   const [sheet, words, drawing] = open ?? [];
   const [down, setDown] = useState(false);
+  useEffect(() => {
+    if (atOnce) get(setOpen, () => {});
+  }, []);
   useEffect(() => {
     if (!down) return;
     const timer = setTimeout(() => setDown(false), 3_000);

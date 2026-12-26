@@ -111,6 +111,8 @@ jobs:
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
+      - run: npx tsx tests/prompts-hot.test.ts
+      - run: npx tsx tests/prompts-met.test.ts
       - run: npx tsx tests/truth.test.ts
       - run: npx tsx tests/whodid.test.ts
       - run: npx tsx tests/king.test.ts
@@ -147,6 +149,7 @@ jobs:
       - run: npx tsx tests/split-carry.test.ts
       - run: npx tsx tests/split-late.test.ts
       - run: npx tsx tests/split-offset.test.ts
+      - run: npx tsx tests/split-cover.test.ts
       - run: npx tsx tests/split-owing.test.ts
       - run: npx tsx tests/split-own-mail.test.ts
       - run: npx tsx tests/split-auto.test.ts

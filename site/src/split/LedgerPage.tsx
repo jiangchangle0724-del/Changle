@@ -40,7 +40,7 @@ import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, paysLine, spentOn, syncLine, transferLine } from "./lines";
+import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, partOf, paysLine, spentOn, syncLine, transferLine } from "./lines";
 import { nextPayer } from "./next";
 import { CarriedSheet, CarryNudge, CarrySheet, useCarries, useSendBack } from "./Carry";
 import { endsOf } from "./carrying";
@@ -269,9 +269,8 @@ export function LedgerPage({ id }: { id: string }) {
     const keep = () => {
       left.current[view] = pageY();
     };
-    // (on its way down: the page may be scrolling in a box of its own, lib/ownScroll.ts)
-    window.addEventListener("scroll", keep, { passive: true, capture: true });
-    return () => window.removeEventListener("scroll", keep, { capture: true });
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
   }, [covered, choosing, view]);
   useLayoutEffect(() => {
     if (choosing) {
@@ -1228,7 +1227,7 @@ function PaymentRow({ e, ledger, me, lang }: { e: Transfer; ledger: Ledger; me: 
       <span className="split-kind-mark is-neutral" aria-hidden="true">{e.moved ? <CornerUpRight /> : <ArrowRightLeft />}</span>
       <span className="split-row-text">
         <strong>{e.moved ? paysLine(ledger, e.from, e.to, me, lang) : transferLine(ledger, e, me, lang)}</strong>
-        <span>{e.moved ? say(lang, "movedTo", { name: e.moved.name }) : say(lang, "paid")}</span>
+        <span>{e.moved ? say(lang, "movedTo", { name: e.moved.name }) : partOf(ledger, e.id) ? say(lang, "paidPart", { name: partOf(ledger, e.id)! }) : say(lang, "paid")}</span>
       </span>
       <RowValue e={e} ledger={ledger} me={me} lang={lang} />
     </>

@@ -810,7 +810,6 @@
   position: absolute;
   inset: 0;
   z-index: 5;
-  overflow: hidden;
   color: var(--color-text);
   text-align: center;
   pointer-events: none;
@@ -824,7 +823,7 @@
 /* each team's own light, up while it sings */
 .rlt-wash {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--out-y, 0px)) calc(-1 * var(--out-x, 0px));
   opacity: 0.4;
   transition: opacity 600ms linear;
 }

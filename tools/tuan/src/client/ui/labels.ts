@@ -15,7 +15,7 @@ export interface Label {
   where: string;
   goods: { name: string; qty: string }[];
   note: string;
-  /** "未付 $38.00", in black where it's owed */
+  /** "未付 $38.00", in black where it's owed; "" on the bags of an order after its first */
   pay: string;
   owed: boolean;
 }
@@ -71,6 +71,7 @@ function noteBox(ctx: Ctx, c: Look, label: Label, x: number, bottom: number, w: 
 
 /** "未付 $38.00", its right edge at `right`: black where it's owed, an outline where it isn't. How wide it is. */
 function payTag(ctx: Ctx, c: Look, label: Label, right: number, y: number, font: Font, size: number): number {
+  if (!label.pay) return 0;
   ctx.font = font(size);
   const [w, h] = [ctx.measureText(label.pay).width + size, size * 1.7];
   rounded(ctx, right - w, y, w, h, size * 0.45);
