@@ -65,6 +65,25 @@ export function bend(moves: Move[], { from, to, amount }: Move, hub = -1): Move[
     .sort((a, b) => a.from - b.from || a.to - b.to);
 }
 
+/**
+ * 替别人付 (cover.ts) on a plan as it stands: `from` makes `to`'s transfers in their place, for as much as `amount` comes to:
+ * to whoever each was to, on top of what `from` pays them already (or less, where it is `from` who is paid). Nobody
+ * else's changes. The one of just that much goes first, then the biggest; past all that `to` had to make, the rest is as bend
+ * has it. In order as settle()'s.
+ */
+export function takeOver(moves: Move[], { from, to, amount }: Move, hub = -1): Move[] {
+  let left = amount;
+  let all = moves;
+  for (const m of moves.filter((x) => x.from === to).sort((a, b) => Number(b.amount === amount) - Number(a.amount === amount) || b.amount - a.amount)) {
+    const part = Math.min(m.amount, left);
+    if (!part) break;
+    all = push(all, m.to, to, part);
+    if (m.to !== from) all = push(all, from, m.to, part);
+    left -= part;
+  }
+  return left ? bend(all, { from, to, amount: left }, hub) : [...all].sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
 /** The people from one to another along the transfers there are, whichever way each goes, the fewest hops first; null when nothing joins them. */
 function between(moves: Move[], from: number, to: number): number[] | null {
   const before = new Map([[from, from]]);

@@ -53,7 +53,7 @@ test("a merchant puts a good at the front of 为你推荐, sees what came of it,
   await mine.goto(`/tuan/my/goods?shop=${slug}`);
   await mine.locator('[data-way="top"]').click();
   await expect(mine).toHaveURL(`/tuan/my/s/${slug}/top`);
-  await expect(mine.getByRole("heading", { level: 1 })).toHaveText("推上首页");
+  await expect(mine.getByRole("heading", { level: 1 })).toHaveText("推广商品");
   // (one button, and it says what's still to do)
   const go = mine.locator(".dock .btn");
   await expect(go).toHaveText("先选一样商品");

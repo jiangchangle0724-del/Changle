@@ -4,9 +4,9 @@ import { ALIKE, likeness, NEAR, NEAR_ADS, nearBy, type NearGood, type Ranked } f
 // 类似商品 · 为你推荐 (src/engine/near.ts): what's like what, and which six stand under a good. Made-up goods, as shops here call theirs.
 
 const good = (name: string, trade = "kitchen", section = "", price = 1500): NearGood => ({ name, section, trade, price });
-/** Which of these is like the first: the names of those that really are, the likest first. */
-const like = (name: string, others: string[]): string[] =>
-  others.map((other) => [other, likeness(good(name), good(other))] as const).filter(([, n]) => n >= ALIKE).sort((a, b) => b[1] - a[1]).map(([other]) => other);
+/** Which of these is like the first: the names of those that are at least so like it, the likest first (300: of its family). */
+const like = (name: string, others: string[], least = 300): string[] =>
+  others.map((other) => [other, likeness(good(name), good(other))] as const).filter(([, n]) => n >= least).sort((a, b) => b[1] - a[1]).map(([other]) => other);
 
 const SHELF = [
   "韭菜鸡蛋水饺", "手工鲜肉大馄饨 30 只", "梅菜扣肉", "红烧牛腩", "番茄牛腩面", "葱油拌面", "扬州炒饭", "冬瓜薏米排骨汤", "老母鸡汤", "奶黄包", "鲜肉小笼 12 个", "豆沙粽子", "北海道牛奶吐司", "黄油可颂",
@@ -45,6 +45,15 @@ describe("what is like what", () => {
     expect(like("酸菜鱼", ["酸菜水饺", "水煮牛肉", "三文鱼 1 磅"])).toEqual(["水煮牛肉"]);
   });
 
+  it("then what's in the same aisle; no further", () => {
+    expect(like("手工猪肉白菜水饺", SHELF, ALIKE).sort()).toEqual(["韭菜鸡蛋水饺", "手工鲜肉大馄饨 30 只", "奶黄包", "鲜肉小笼 12 个"].sort());
+    expect(like("菠菜", ["冬季胡萝卜", "本地番茄", "蓝莓 5 磅", "菠菜猪肉水饺"], ALIKE)).toEqual(["冬季胡萝卜", "本地番茄"].sort((a, b) => likeness(good("菠菜"), good(b)) - likeness(good("菠菜"), good(a))));
+    expect(like("五常大米 10kg", ["玉米油 3L", "生抽 1.8L", "高筋面粉", "冬瓜", "手工皂"], ALIKE).sort()).toEqual(["高筋面粉", "玉米油 3L", "生抽 1.8L"].sort());
+    expect(like("手工皂", ["日式美甲", "大豆蜡烛", "玫瑰面膜"], ALIKE)).toEqual(["玫瑰面膜"]);
+    // (the family before the aisle, whatever else they share)
+    expect(likeness(good("猪肉白菜水饺"), good("鲜虾云吞", "farm", "", 9000))).toBeGreaterThan(likeness(good("猪肉白菜水饺"), good("猪肉白菜包子")));
+  });
+
   it("what isn't known is like what ends the same, or stands on a shelf of the same name at the same kind of shop", () => {
     expect(like("南宁酸嘢", ["芒果酸嘢", "南宁老友粉"])).toEqual(["芒果酸嘢"]);
     const [beads, more, other] = [good("海蓝", "handmade", "水晶"), good("月光", "handmade", "水晶"), good("月光", "farm", "水晶")];
@@ -73,7 +82,8 @@ const WANT: Record<string, string[]> = {
   drink: ["手打柠檬茶", "珍珠奶茶", "现磨豆浆 1L", "正山小种红茶", "自酿梅酒", "Cold brew coffee", "武夷岩茶"],
   snack: ["四川牛肉干", "琥珀核桃", "麻辣花生", "Beef jerky", "炒瓜子", "海苔肉松"],
   pickle: ["韩式泡菜", "四川泡菜 1罐", "东北酸菜", "Kimchi 500g"],
-  sauce: ["油泼辣子", "XO酱", "Chili oil", "香菇牛肉酱", "火锅底料", "自制沙茶酱"],
+  oil: ["非转基因玉米油 3L", "花生油", "Olive oil", "芝麻香油"],
+  sauce: ["金兰生抽 1.8L", "镇江陈醋", "油泼辣子", "XO酱", "Chili oil", "香菇牛肉酱", "火锅底料", "自制沙茶酱"],
   honey: ["本地蜂蜜 1kg", "Raw honey", "草莓果酱"],
   beef: ["安格斯牛排", "雪花牛肉片", "牛腩 2磅", "Ribeye steak", "A5和牛"],
   pork: ["黑猪五花肉", "猪肋排骨", "猪蹄"], lamb: ["羔羊排", "手切羊肉", "羊蝎子"],
@@ -95,10 +105,10 @@ const WANT: Record<string, string[]> = {
   table: ["中式八球", "Snooker table", "自动麻将桌"], set: ["两人家宴套餐", "农场周末篮", "Family combo", "农场大礼包"], hotpot: ["鸳鸯火锅", "麻辣烫"],
   pet: ["猫咪冻干", "手工狗粮", "Dog treats"], baby: ["宝宝辅食泥"], tofu: ["卤水豆腐", "手工腐竹"], dairy: ["鲜牛奶 2L", "希腊酸奶"], west: ["玛格丽特披萨", "牛肉汉堡", "鸡肉三明治"],
 };
-const SAMPLE: Record<string, string> = { dumpling: "饺子", bun: "包子", pancake: "饼", noodle: "面条", rice: "米饭", soup: "汤", dish: "红烧", braised: "卤味", roast: "烧烤", bread: "面包", cake: "蛋糕", cookie: "饼干", sweet: "甜品", drink: "奶茶", snack: "零食", pickle: "泡菜", sauce: "酱料", honey: "蜂蜜", beef: "牛肉", pork: "猪肉", lamb: "羊肉", poultry: "鸡肉", egg: "鸡蛋", fish: "鱼", seafood: "海鲜", leaf: "青菜", root: "萝卜", gourd: "番茄", mushroom: "蘑菇", fruit: "水果", grain: "大米", dried: "干货", flower: "鲜花", candle: "蜡烛", soap: "皂", jewelry: "首饰", craft: "玩偶", wear: "衣服", nail: "美甲", table: "台球", set: "套餐", hotpot: "火锅", pet: "宠物", baby: "辅食", tofu: "豆腐", dairy: "牛奶", west: "汉堡" };
+const SAMPLE: Record<string, string> = { dumpling: "饺子", bun: "包子", pancake: "饼", noodle: "面条", rice: "米饭", soup: "汤", dish: "红烧", braised: "卤味", roast: "烧烤", bread: "面包", cake: "蛋糕", cookie: "饼干", sweet: "甜品", drink: "奶茶", snack: "零食", pickle: "泡菜", sauce: "酱料", oil: "食用油", honey: "蜂蜜", beef: "牛肉", pork: "猪肉", lamb: "羊肉", poultry: "鸡肉", egg: "鸡蛋", fish: "鱼", seafood: "海鲜", leaf: "青菜", root: "萝卜", gourd: "番茄", mushroom: "蘑菇", fruit: "水果", grain: "大米", dried: "干货", flower: "鲜花", candle: "蜡烛", soap: "皂", jewelry: "首饰", craft: "玩偶", wear: "衣服", nail: "美甲", table: "台球", set: "套餐", hotpot: "火锅", pet: "宠物", baby: "辅食", tofu: "豆腐", dairy: "牛奶", west: "汉堡" };
 
 describe("what a name says it is", () => {
-  const isLike = (name: string) => Object.entries(SAMPLE).filter(([, sample]) => likeness({ name, section: "", trade: "a", price: 1 }, { name: sample, section: "", trade: "b", price: 9 }) >= ALIKE).map(([family]) => family);
+  const isLike = (name: string) => Object.entries(SAMPLE).filter(([, sample]) => likeness({ name, section: "", trade: "a", price: 1 }, { name: sample, section: "", trade: "b", price: 9 }) >= 300).map(([family]) => family);
   it.each(Object.entries(WANT))("%s", (family, names) => {
     expect(names.map((name) => `${name}: ${isLike(name).join() || "?"}`)).toEqual(names.map((name) => `${name}: ${family}`));
   });

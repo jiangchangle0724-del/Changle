@@ -2065,7 +2065,7 @@ function Checkout({
                   </span>
                 )}
                 <span>
-                  {fullName(item)} <span class="hint">× {qtyText(item.unit, qty)}</span>
+                  {fullName(item)} <span class="hint">{`×\u00a0${qtyText(item.unit, qty)}`}</span>
                   <MealNote meal={item.meal} />
                 </span>
               </span>

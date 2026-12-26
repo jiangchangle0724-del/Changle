@@ -130,7 +130,8 @@ const STRINGS = {
   // under a good on its own page (ui/Near.tsx)
   nearTitle: { zh: "类似商品 · 为你推荐", en: "Similar goods, picked for you" },
   nearForYou: { zh: "为你推荐", en: "Picked for you" },
-  nearExample: { zh: "这里是示例：前 4 个当作商家推广的，都标着「推广」；后 2 个没推广，挑最像的。", en: "An example: the first 4 stand in for goods their shops promote, each marked Promoted. The last 2 aren't promoted, just the closest match." },
+  nearExample: { zh: "示例：前 4 个当作商家推广的，都标着「推广」；后 2 个没推广，挑最像的。", en: "An example: the first 4 stand in for goods their shops promote, each marked Promoted. The last 2 aren't promoted, just the most alike." },
+  nearExampleFew: { zh: "示例店不多，没有真的像的，先摆个样子：前 4 个当作商家推广的，都标着「推广」；后 2 个没推广。", en: "Too few example shops for a real match, so this shows how it looks: the first 4 stand in for goods their shops promote, each marked Promoted. The last 2 aren't promoted." },
   topExample: { zh: "示例", en: "Example" },
   topYours: { zh: "放你的商品", en: "Put yours here" },
   topYoursLine: { zh: "开店就能放，免费", en: "Open a shop, free" },

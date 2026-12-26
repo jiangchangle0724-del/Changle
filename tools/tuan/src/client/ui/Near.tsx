@@ -30,7 +30,7 @@ export function Near({ offerId, itemId }: { offerId: string; itemId: string }) {
       <h2 class="section-title" id="near-title">
         {t(page.alike ? "nearTitle" : "nearForYou")}
       </h2>
-      {page.example && <p class="hint">{t("nearExample")}</p>}
+      {page.example && <p class="hint">{t(page.alike ? "nearExample" : "nearExampleFew")}</p>}
       <ul class="goods goods-near" ref={row}>
         {all.map(({ good, options, ad }) => (
           <Good key={keyOf(good)} good={good} options={options} offerId={good.offerId} shop={said(good.shop.name)} wide {...(ad ? { aside: t("topAd"), mine: countedAs(good), onOpen: () => openedAt("near", good) } : {})} />

@@ -1,6 +1,6 @@
-import { CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, MILD, SHOWS, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
+import { CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, LISTED, MILD, SHOWS, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
+import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, joinIn, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
 import { clean, range, type Api, type GameDef } from "../api";
 import { WHO_PLAYERS } from "../../whodid";
 import { huntAct, huntLeave, huntView, newHunt, pauseHunt, tell, type Hunt } from "./whodid";
@@ -39,6 +39,8 @@ type S = {
   result: PromptsView["result"];
   /** the places (in CARDS) not dealt yet, per game: every category, dealt from the end */
   piles?: Partial<Record<Mode, number[]>>;
+  /** how long each list was the last time its pile was looked at (none in a room from before 12-25: LISTED) */
+  listed?: Partial<Record<Mode, number>>;
   /** 点名卡: the player the card that's out names (they sit it out), and the one named before */
   who?: string | null;
   lastWho?: string | null;
@@ -115,7 +117,10 @@ function draw(s: N, api: Api) {
     s.own = null;
     const cards = CARDS[s.mode];
     const piles = (s.piles ??= {});
-    const pile = (piles[s.mode] ??= api.shuffle(range(cards.length)));
+    const laid = piles[s.mode];
+    const pile = laid ?? (piles[s.mode] = api.shuffle(range(cards.length)));
+    if (laid) joinIn(pile, s.listed?.[s.mode] ?? LISTED[s.mode], cards.length, (n) => api.int(n));
+    s.listed = { ...s.listed, [s.mode]: cards.length };
     // 点名卡 only with three or more players: the one named sits the card out
     s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand() });
     s.who = hasWho(cards[s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
@@ -236,6 +241,7 @@ export const prompts: GameDef<S> = {
       votes: {},
       result: null,
       piles: {},
+      listed: { never: CARDS.never.length, likely: CARDS.likely.length },
       n: 0,
       slips: [],
       twists: true,

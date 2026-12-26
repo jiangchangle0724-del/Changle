@@ -16854,7 +16854,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-way .hint {
   color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
 }
-/* (推上首页: across both, its words beside its picture) */
+/* (推广商品: across both, its words beside its picture) */
 .wb-way-wide {
   grid-column: 1 / -1;
   flex-direction: row;
@@ -16870,7 +16870,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   display: grid;
   gap: 2px;
 }
-/* 推上首页 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
+/* 推广商品 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
 .up-goods {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));

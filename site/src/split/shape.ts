@@ -58,9 +58,17 @@ function isEntry(x: unknown): x is Entry {
 const isLines = (x: unknown): boolean =>
   Array.isArray(x) && x.every((it) => isRecord(it) && isText(it.id) && isText(it.name) && isCount(it.amount) && (it.by === undefined || (isRecord(it.by) && Object.values(it.by).every(isCount))));
 
+/** The transfers that something brought from another ledger stands for, in the shape of them. */
+const isMoves = (x: unknown): boolean => Array.isArray(x) && x.every((m) => isRecord(m) && isText(m.tick) && isText(m.from) && isText(m.to) && isCount(m.amount));
+
 /** An expense of a kind this phone doesn't know (one a later page added) is kept, without the kind; receipt lines out of shape are left out, and it is shared as its split says. */
 const knownKind = (e: Entry): Entry => {
   if (e.kind !== "expense") {
+    // (a part of what was brought from another ledger: which, or it is a payment like any other)
+    if (e.part !== undefined && !isText(e.part)) {
+      const { part: _bad, ...rest } = e;
+      return knownKind(rest);
+    }
     // (to another ledger: out of shape, it is one that was paid)
     if (e.moved === undefined || (isRecord(e.moved) && isText(e.moved.to) && isText(e.moved.name) && isText(e.moved.as))) return e;
     const { moved: _bad, ...rest } = e;
@@ -75,9 +83,15 @@ const knownKind = (e: Entry): Entry => {
     const { carried: _bad, ...rest } = e;
     return knownKind(rest);
   }
-  // (an amount changed between two people, as a refund: said by true alone)
+  // (the transfers it stands for: out of shape, it is as one from before they were kept)
+  if (e.carried?.moves !== undefined && !isMoves(e.carried.moves)) return knownKind({ ...e, carried: { from: e.carried.from, name: e.carried.name } });
+  // (an amount changed between two people, as a refund: said by true alone; and so one paying for the other)
   if (e.offset !== undefined && e.offset !== true) {
     const { offset: _unknown, ...rest } = e;
+    return knownKind(rest);
+  }
+  if (e.covers !== undefined && (e.covers !== true || !e.offset)) {
+    const { covers: _unknown, ...rest } = e;
     return knownKind(rest);
   }
   // (a refund is said by true alone; anything else in its place is as good as nothing)

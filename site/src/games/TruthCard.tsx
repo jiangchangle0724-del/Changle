@@ -468,7 +468,7 @@ export function TruthCard({
                 {NAMES[kind][lang]}
                 {heat > 1 && kind !== "secret" && (
                   <span className="td-flames" role="img" aria-label={heat === 3 ? (lang === "zh" ? "特辣" : "Extreme") : lang === "zh" ? "辣" : "Spicy"}>
-                    {Array.from({ length: heat - 1 }, (_, i) => (
+                    {Array.from({ length: heat }, (_, i) => (
                       <Flame key={i} aria-hidden="true" />
                     ))}
                   </span>

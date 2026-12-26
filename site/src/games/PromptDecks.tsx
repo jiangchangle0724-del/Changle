@@ -10,7 +10,7 @@ import { haptic, sfx } from "../lib/sfx";
 import { afterTap, Tick } from "../lib/tick";
 import { track } from "../lib/track";
 import type { Speed } from "../lib/trail";
-import { CARDS, CATS, FAMILY, FAMILY_ALL, MILD, SHOWS, type Cat, type Mode, type Way } from "../data/prompts";
+import { CARDS, CATS, FAMILY, FAMILY_ALL, isHot, MILD, SHOWS, type Cat, type Mode, type Way } from "../data/prompts";
 import { UI, type T } from "../i18n";
 import { Guest } from "../online/table/Guest";
 import { awardsOf, FAMILY_FINGERS, familyFingers, FINGERS, type Fingers } from "../shared/prompts";
@@ -18,7 +18,7 @@ import { WHO_PLAYERS } from "../shared/whodid";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle, Ways } from "./Setup";
-import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
+import { CatTiles, CoverCard, hotSays, HotNote, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
 import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { Countdown } from "./PromptCount";
 import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
@@ -29,7 +29,7 @@ import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from
 import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
 import { WhoDecks } from "./WhoDecks";
 import type { WhoTable } from "./whoTable";
-import { again, crown, fit, lay, pay, slip, stage, swap, tap, tear, turn, type Dealt, type House, type Paid, type Table } from "./promptsTable";
+import { again, crown, fit, kept, lay, pay, slip, stage, swap, tap, tear, turn, type Dealt, type House, type Paid, type Table } from "./promptsTable";
 import "./PromptDecks.css";
 
 /**
@@ -153,7 +153,8 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
 
   const [t, setT] = useState<Table>(() => {
     if (saved) {
-      const was = !saved.t.out.length || saved.t.up.kind !== "card" ? saved.t : family ? stage(saved.t, nextAct()) : crown(saved.t);
+      const old = kept(saved.t);
+      const was = !old.out.length || old.up.kind !== "card" ? old : family ? stage(old, nextAct()) : crown(old);
       return was.mode === start ? was : swap(was, start, house);
     }
     const mine = (m: Mode) => own.filter((c) => c.mode === m).map(ownCard).sort(() => Math.random() - 0.5);
@@ -464,7 +465,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   // AI 出题: for the game that's on, and next up
   const askAi = async (theme: string) => {
     const { mode } = live.current;
-    const cards = await ai.deal({ game: mode, spicy: packs.includes("spicy"), family, theme, players: Math.min(15, Math.max(1, players.length)) });
+    const cards = await ai.deal({ game: mode, spicy: isHot(packs), family, theme, players: Math.min(15, Math.max(1, players.length)) });
     if (!cards) return;
     setT(slip(live.current, "ai", mode, cards, house));
     if (sound) sfx.shuffle();
@@ -571,8 +572,8 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   const setup = {
     says: [
       wayName(t.mode, lang),
-      family ? (zh ? "全家版" : "Family") : packs.includes("spicy") ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy"),
-      packs.length < (family ? FAMILY_ALL : MILD).length && !packs.includes("spicy") && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
+      family ? (zh ? "全家版" : "Family") : hotSays(packs, lang) || (packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy")),
+      packs.length < (family ? FAMILY_ALL : MILD).length && !isHot(packs) && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
       fingers > 0 && (zh ? `${family ? "" : "数 "}${fingers} 根手指` : `${fingers} fingers`),
     ],
     children: (close: () => void) => (
@@ -606,7 +607,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
         <section className="set-item">
           <h3 className="set-label">{zh ? "抽哪些题" : "Which cards"}</h3>
           <CatTiles packs={packs} onToggle={togglePack} own={own.length} onWrite={() => setOwnOpen(true)} />
-          {packs.includes("spicy") && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
+          <HotNote packs={packs} />
           {family && <p className="set-note">{zh ? "全家模式开着：不喝酒，也没有大人的题" : "Family mode is on: no drinks, nothing for adults only"}</p>}
         </section>
         {ai.status?.on && (
