@@ -129,6 +129,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
     if (!sound) return;
     truthSfx.revealed(kind, v.heat);
     if (feast) truthSfx.feast(feast);
+    if (v.from) truthSfx.stamped(0.62);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [words?.zh]);
   /** 左边的人, 对面的人…: who that is, once the table knows how they really sit (with two there's only the other one) */
@@ -220,6 +221,8 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           from={null}
           text={tr(words)}
           feast={feast}
+          world={v.from}
+          also
           tags={
             <>
               {v.rand && !feast && (
@@ -313,6 +316,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           guests={ring.map((p, i) => ({ id: p.id, name: p.name, color: p.color, face: <Sits seat={players[i]} host={host} size={100} /> }))}
           picked={v.picked ?? {}}
           tally={v.tally ?? {}}
+          been={v.been}
           heat={v.heat}
           dry={custom}
           lang={lang}
