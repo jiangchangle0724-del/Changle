@@ -126,9 +126,9 @@ Version 0.52 adds Excel workbooks and zips, opened with their password where the
 as it is: no policy, no request and nothing kept that was not before.
 版本 0.52 加入 Excel 表格和压缩包（1.36），要密码的用密码打开，都在原来读文件的 worker 里：安全策略、请求、留下的东西都没有变。
 
-Version 0.53 adds the flowers (1.37): the person's months and year drawn on a canvas with WebGL, and a picture of the
-year they can keep or send. No policy, no request and nothing kept that was not before.
-版本 0.53 加入花（1.37）：每个月和一整年用 WebGL 画在画布上，一年的那朵花可以存成图或者发出去。安全策略、请求、留下的东西都没有变。
+Version 0.53 adds the flowers (1.37): the person's months and year drawn on a canvas with WebGL, and a picture of a
+month's or the year's they can keep or send. No policy, no request and nothing kept that was not before.
+版本 0.53 加入花（1.37）：每个月和一整年用 WebGL 画在画布上，一个月或者一年的那朵花可以存成图或者发出去。安全策略、请求、留下的东西都没有变。
 
 ## 1. The vault
 
@@ -3196,11 +3196,11 @@ Not the person's name, the app's account, the order numbers or how a payment was
 `tests/third-import.test.ts` (what the code may touch), `scripts/check-app.ts` (an invented bill in a locked zip, a wrong
 password first, then what the pictures of the same month did not have; nothing is asked for but the app's own files).
 
-### 1.37 The flowers, and the year's picture (26 December 2026)
+### 1.37 The flowers, and the picture of one (26 December 2026)
 
-A month's spending is drawn as a flower on the home, and the year as a story whose last scene is a picture to keep
-(`web/app/ui/flower3d.ts` draws, `bloomstage.ts` and `yearstage.ts` move, `Bloom.tsx` and `Year.tsx` say,
-`src/app/bloom.ts` and `yearstory.ts` count). Written by Claude. It touches no sign-in, session, vault encryption, sync
+A month's spending is drawn as a flower on the home and over its review, and the year as a story; a month's and the
+year's can be kept as a picture (`web/app/ui/flower3d.ts` draws, `bloomstage.ts` and `yearstage.ts` move, `Bloom.tsx`
+and `Year.tsx` say, `Keep.tsx` and `poster.ts` make the picture, `src/app/bloom.ts` and `yearstory.ts` count). Written by Claude. It touches no sign-in, session, vault encryption, sync
 or authorization code, so SEC-9 asks for no second reviewer.
 
 **Where it runs.** In the page, with the browser's own WebGL 2 and no library. Its programs for the graphics chip are
@@ -3210,11 +3210,10 @@ was: no picture, script or address was added to it, and nothing is fetched. Wher
 the bars they were.
 
 **What the chip could tell.** A page can tell machines apart by how they draw. This one reads its own canvas in two
-places: to paint the year's picture, and (`preview` in `motion.ts`) to keep the home on the screen while a finger drags
+places: to paint that picture, and (`preview` in `motion.ts`) to keep the home on the screen while a finger drags
 it back. Neither is sent or kept.
 
-**The year's picture.** Drawn on the device, on a canvas (`web/app/ui/poster.ts`): the year, the flower, what it says and
-the app's name. No merchant is ever on it, and no amount unless the person ticks the box in front of the picture itself.
+**The picture.** Drawn on the device, on a canvas: the month or the year, the flower, what it says and the app's name. No merchant is ever on it, and no amount unless the person ticks the box in front of the picture itself.
 It leaves the page only when they press Save (a file, as the exports are) or Share (their device's own sheet, which
 decides where it goes; MoneyLens is not told). How large each kind of spending was can be read off the petals by whoever
 sees the picture, which is what the person sends it for. It is not a copy of the records, so it is not written down as an
@@ -3230,4 +3229,4 @@ export (SEC-17).
 page. Nothing is stored.
 
 **Tests.** `tests/bloom.test.ts` and `tests/yearstory.test.ts` (the counting), `scripts/check-app.ts` (a tap on a petal,
-the story to its end, the picture with and without amounts).
+the story to its end, the year's picture with and without amounts, a month's).
