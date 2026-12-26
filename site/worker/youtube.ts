@@ -11,7 +11,9 @@
  *                              { quota: true } once the key's searches for the day are used up); `out`, the
  *                              ones found that can't play here, by id and name, and why (Dec 24). With
  *                              `&any=1` (Dec 25) the ones kept to YouTube's own site are looked for too
- *                              (the phones ask it when none that plays here came up: src/party/dj/out.ts)
+ *                              (the phones ask it when none that plays here came up: src/party/dj/out.ts); with `&free=1`
+ *                              (Dec 26) none is left out for its words, 12 of them: the same song in the place of a
+ *                              video for signed-in adults
  *   GET /api/yt/list?id=PLAYLIST   导入歌单 (Steve on Dec 2): a playlist's name and its first 50 videos that
  *                              can be embedded, in its order (three calls of the Data API, a unit each:
  *                              a search costs a hundred; { nokey } and { quota } as for a search)
@@ -102,11 +104,12 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   if (!env.YOUTUBE_API_KEY) return new Response(JSON.stringify({ nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   if (q.length < 2) return send({ error: "q" }, 400);
   const any = url.searchParams.get("any") === "1";
-  const at = any ? new Request(`${key.url}&any=1`) : key;
+  const free = url.searchParams.get("free") === "1";
+  const at = any || free ? new Request(`${key.url}&${any ? "any" : "free"}=1`) : key;
   const hit = await cache.match(at);
   // (kept before Dec 25, one that left some out didn't say their ids: asked again)
   if (hit && !((await hit.clone().json().catch(() => null)) as { out?: { id?: string }[] } | null)?.out?.some((x) => !x.id)) return hit;
-  const r = await dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: "moderate" }), maxResults: KTV.test(q) ? "12" : "6", q });
+  const r = await dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: free ? "none" : "moderate" }), maxResults: free || KTV.test(q) ? "12" : "6", q });
   if (!r.ok) {
     // the key's searches for the day are used up ({ quota }), or the key can't search at all (not a
     // key, or the YouTube Data API not switched on for it: as good as no key): answers the phones can
