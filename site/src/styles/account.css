@@ -318,6 +318,10 @@ form.email-change .ui-otp + .field-label {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (how somebody who asks found you: said whole, on a narrow phone too) */
+.asks .person-main small {
+  white-space: normal;
+}
 .person-main small.is-unread {
   color: var(--moon);
   font-weight: 700;
