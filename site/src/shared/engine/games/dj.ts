@@ -618,7 +618,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
  * 歌单, its video to be found on YouTube when it's up next (`find`). Both word-filtered: the whole
  * table reads them. Checked as a song asked for by name otherwise (room on the 歌单, theirs).
  */
-function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" | "am", api: Api): boolean {
+function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" | "am", sing: boolean, api: Api): boolean {
   if (!Array.isArray(one)) return false;
   const text = maskDanmu(cleanAsk(one[0], REQ_CHARS.max));
   const artist = maskDanmu(cleanAsk(one[1], 60));
@@ -626,7 +626,7 @@ function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" 
   const d = s.deck;
   const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
   if (s.phase === "end" || d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach) return false;
-  const r: SongReq = { id: trackId(s, api), by, text, ...(artist ? { artist } : {}), from, find: true, style: styleForRequest(`${text} ${artist}`), track: trackFor(text), at: api.now };
+  const r: SongReq = { id: trackId(s, api), by, text, ...(artist ? { artist } : {}), from, find: true, ...(sing ? { sing: true as const } : {}), style: styleForRequest(`${text} ${artist}`), track: trackFor(text), at: api.now };
   d.reqAt[by] = api.now;
   d.reqs.push(r);
   nextReq(s, api);
@@ -1288,7 +1288,7 @@ export const dj: GameDef<RoomState> = {
         const list = Array.isArray(g.yt) ? g.yt.slice(0, DECK.reqEach) : from && Array.isArray(g.names) ? g.names.slice(0, DECK.reqEach) : [];
         if (!list.length || (s.deck.reqAt[pid] ?? -Infinity) > api.now - DECK.reqGapMs) return api.quiet();
         let n = 0;
-        for (const one of list) if (from ? named(s, pid, one, from, api) : ask(s, pid, { yt: one }, api, DECK.reqEach, false, false)) n++;
+        for (const one of list) if (from ? named(s, pid, one, from, g.sing === true, api) : ask(s, pid, { yt: one }, api, DECK.reqEach, false, false)) n++;
         if (!n) return api.quiet();
         api.fx("req", pid);
         return;

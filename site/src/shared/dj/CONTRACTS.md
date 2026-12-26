@@ -609,6 +609,27 @@ keeps who sang it and the count (`sung`), and the big screen says 唱完了 for 
 our own would need a paid licence (Steve's to decide); the karaoke videos carry their own. With
 reduced motion the cheers don't fly (the count goes up), and nothing slides.
 
+**KTV 模式** (Dec 25). Steve at his party, of the phone's 点歌 page: "应该也要有一个KTV 模式这样搜索的每首歌都是ktv用的，如果没有搜到的话你要告诉用户没有找到ktv
+版本只能原版". A switch under the search box, on that phone, for that table's night (`useAsk`'s `ktv`, kept by the table's
+code). On:
+
+* Every song asked for goes on the 歌单 in its KTV version, theirs to sing (`sing`, so its video is over the whole TV with
+  their name on it). `ytKtv` (`phone/youtube.ts`): one search (the song, its singer and KTV, or karaoke for one that isn't
+  Chinese), and of what it finds a video that says it's made to be sung to (`isKaraoke`: its title or its channel; one song, not
+  an hour of them) and has the song's name on it, the singer's first. YouTube always finds something: none of it that, and
+  there's none.
+* None, and the original plays, sung over; the card after a song's tap says 没找到 KTV 版，只有原版 first. The day's searches
+  used up, or no connection: the original too, and which (`NO_KTV`). 我来唱 on any song goes the same way (before, it took
+  whatever came first).
+* A name typed that the site's list hasn't: YouTube is searched for versions to sing to, and only those are listed; none, it's
+  said over the originals, and a tap on one searches no more (`Pick.ktv`). A song shared from another app is asked for in its
+  KTV version at once; a pasted YouTube link plays as it is; a playlist from another app comes as `sing`, and the speaker
+  finds each one's KTV version as it's up next (`find.ts`), or its original.
+* A song on the 歌单 already in its original (the DJ's own pick, say) can still be asked for to sing.
+* It costs one of the day's searches a song (the rooms server keeps each answer). To do: the KTV versions of our own party
+  songs, found once and kept with them, so the songs people sing most cost nothing.
+* `scripts/dj_ktv_check.py [zh|en] [--axe]`; what counts as a KTV version, `tests/dj-party.test.ts`.
+
 **照片墙** (Steve on Dec 2). A phone's 照片上墙 (`phone/SendPhotos.tsx`, under 从手机传歌; while a big
 screen is on) takes a photo or picks a few (six at once), makes each smaller there (1280 px at most,
 a JPEG) and sends it in pieces through the table like a song file (songwire.ts, `type` image/jpeg:

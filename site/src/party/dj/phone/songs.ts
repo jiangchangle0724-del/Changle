@@ -4,12 +4,12 @@
  * the tests.
  */
 import { singersIn } from "../../../shared/dj/plan";
-import type { YtHit } from "../../../shared/dj/youtube";
+import { KARAOKE, type YtHit } from "../../../shared/dj/youtube";
 
 /** A song a phone can ask for: `yt`, its video, when it's known; `song`, its number on the site's list;
  *  `local`, a file on the big screen's computer; `again`, one played tonight (its id there). */
-/** `out`: YouTube plays it only on its own site or in its app (SongReq `out`) */
-export type Pick = { t: string; a: string; yt?: string; song?: number; local?: string; again?: string; out?: true };
+/** `out`: YouTube plays it only on its own site or in its app (SongReq `out`); `ktv`: its video is one to sing to already, or "none": looked for, and there's none */
+export type Pick = { t: string; a: string; yt?: string; song?: number; local?: string; again?: string; out?: true; ktv?: true | "none" };
 export const pickId = (p: Pick) => (p.local ? `f:${p.local}` : p.yt ? `y:${p.yt}` : p.song !== undefined ? `s:${p.song}` : `t:${p.t}|${p.a}`);
 
 /** A song on the site's list (or a file on the big screen's computer: `local`), folded for searching. */
@@ -76,6 +76,13 @@ export function tidy(h: YtHit): { t: string; a: string } {
   const a = (cut?.[1] ?? h.a.replace(/\s*-\s*Topic$|VEVO$/i, "")).trim();
   const t = (cut?.[2] ?? plain).replace(/^[《【「『"“]+|[》】」』"”]+$/g, "").trim();
   return { t: t || h.t, a: a || h.a };
+}
+
+const SINGS = new RegExp(`[([【「『〖[][^)\\]】」』〗]*(?:${KARAOKE})[^)\\]】」』〗]*[)\\]】」』〗]|(?:${KARAOKE})(?:\\s*(?:version|版本?|视频|影片))?`, "gi");
+/** The same for a version to sing to (KTV 模式), less what says it is one: "周杰倫【晴天】KTV 導唱" is 晴天. */
+export function tidySung(h: YtHit): { t: string; a: string } {
+  const t = h.t.replace(SINGS, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:：/]+|[\s\-–—:：/]+$/g, "");
+  return tidy({ ...h, t: t || h.t });
 }
 
 /** What was said, less how people ask for it: 我想听…, 来一首…, "play …" (a song that starts so, 听妈妈的话, stays whole). */

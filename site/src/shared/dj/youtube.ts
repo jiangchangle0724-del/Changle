@@ -140,6 +140,13 @@ export function songOf(hits: readonly YtHit[], artist: string, not?: string): Yt
   return (who && whole.find((h) => letters(h.t + h.a).includes(who))) || whole[0] || can[0];
 }
 
+/** What a title says of a video made to be sung to. */
+export const KARAOKE = "ktv|karaoke|kara\\s?oke|卡拉\\s*ok|伴奏|伴唱|导唱|導唱|消音|去人声|去人聲|カラオケ|노래방|instrumental|off vocal";
+const SUNG = new RegExp(`${KARAOKE}|sing[- ]?along`, "i");
+const SUNG_BY = /ktv|karaoke|karafun|sing king|卡拉\s*ok|カラオケ|노래방/i;
+/** A video made to be sung to, by its title or its channel's name (a KTV's, a karaoke one, the music without the singer), and one song, not an hour of them. */
+export const isKaraoke = (h: Pick<YtHit, "t" | "a" | "s">): boolean => (SUNG.test(h.t) || SUNG_BY.test(h.a)) && (h.s === undefined || h.s <= LONG_S);
+
 /** A length as a clock says it: 4:58, 1:02:33. */
 export const lengthOf = (s: number) => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor((s % 3600) / 60), s % 60].map((n, i) => (i ? String(n).padStart(2, "0") : String(n))).join(":");
 
