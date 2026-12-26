@@ -60,14 +60,22 @@ const store = (mode: IDBTransactionMode): Promise<IDBObjectStore> =>
     asked.onsuccess = () => done(asked.result.transaction("pictures", mode).objectStore("pictures"));
     asked.onerror = () => fail(asked.error);
   });
-/** In place of the ones that were there; none: they're let go. */
-export const keepPictures = (pictures: readonly Blob[]): Promise<void> => store("readwrite").then((kept) => void (pictures.length ? kept.put([...pictures], "last") : kept.clear())).catch(() => undefined);
-/** (none, too, where the phone has let them go: the file can be chosen again) */
+/** In place of the ones that were there; none: they're let go. (Their bytes, not the files: Safari won't keep those in a private window.) */
+export async function keepPictures(pictures: readonly Blob[]): Promise<void> {
+  try {
+    const bytes = await Promise.all(pictures.map(async (one) => ({ type: one.type, data: await one.arrayBuffer() })));
+    const kept = await store("readwrite");
+    if (bytes.length) kept.put(bytes, "last");
+    else kept.clear();
+  } catch {
+    // (no room, or none allowed: the file can be chosen again)
+  }
+}
 export const keptPictures = (): Promise<readonly Blob[]> =>
   store("readonly")
     .then((kept) => new Promise<readonly Blob[]>((done) => {
-      const asked = kept.get("last");
-      asked.onsuccess = () => done((asked.result as Blob[] | undefined) ?? []);
+      const asked = kept.get("last") as IDBRequest<{ type: string; data: ArrayBuffer }[] | undefined>;
+      asked.onsuccess = () => done((asked.result ?? []).map(({ type, data }) => new Blob([data], { type })));
       asked.onerror = () => done([]);
     }))
     .catch(() => []);
