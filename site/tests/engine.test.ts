@@ -2725,6 +2725,33 @@ test("king: private tokens, crown, called numbers", () => {
   ok(v().phase === "deal" && v().round === 2 && v().last === king && v().myToken === null, "new round dealt");
 });
 
+test("king: what the phones here have heard on other nights comes last", () => {
+  type V = Extract<GameView, { id: "king" }>;
+  const t = setup(6);
+  t.act("p0", { a: "start", game: "king" });
+  const v = (id = "p0") => t.view<V>(id);
+  // (no night of its own in July)
+  clock = Date.parse("2027-07-01T20:00:00-07:00");
+  const pool = KING_COMMANDS.filter((c) => !c.season && c.heat <= 2).map((c) => c.id);
+  const fresh = new Set(pool.filter((_, i) => i % 5 === 0));
+  const half = pool.filter((id) => !fresh.has(id));
+  t.g("p2", "met", { ids: [...half.slice(0, half.length / 2), "no-such-order", 7, null] });
+  t.g("p3", "met", { ids: half.slice(half.length / 2 - 3) });
+  t.g("p4", "met", { ids: "ki-lips" });
+  for (const id of t.ids) t.g(id, "pull");
+  for (const id of t.ids) t.g(id, "ready");
+  const king = v().king!;
+  const seen: string[] = [];
+  for (let k = 0; k < 8; k++) {
+    seen.push(...v(king).offer!.map((o) => o.id));
+    t.g(king, "reroll");
+  }
+  ok(seen.length === 24 && new Set(seen).size === 24 && seen.every((id) => fresh.has(id)), `eight times three, all of them new to everybody here (${seen.filter((id) => !fresh.has(id)).join()})`);
+  ok(!JSON.stringify(t.eng.view("p1")).includes('"met"'), "and nobody's told what the others have heard");
+  t.g(king, "issue", { id: v(king).offer![0].id, nums: [1, 2, 3].slice(0, v(king).offer![0].people) });
+  ok(!!v("p1").cmd?.id && pool.includes(v("p1").cmd!.id!), "the order says which one it is, so every phone can remember it");
+});
+
 test("king: whoever's called may refuse, or toss the crown for it", () => {
   type V = Extract<GameView, { id: "king" }>;
   let won = 0;

@@ -23,6 +23,7 @@ import { Rules } from "./Rules";
 import { Say } from "./Say";
 import { bodyOf, colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
+import { meet, metBefore } from "./met";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
 import { byHat, dress, letters, unnamed } from "./who";
@@ -195,7 +196,8 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
     });
 
   /* ——— the order ——— */
-  const give = (o: Given) =>
+  const give = (o: Given) => {
+    if ("id" in o) meet(o.id);
     patch((g) => {
       const calls = { ...g.calls };
       for (const x of o.nums) {
@@ -204,6 +206,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
       }
       return { phase: "call", order: o, calls, settled: [], revolt: null, used: "id" in o ? [...g.used, o.id].slice(-120) : g.used };
     });
+  };
   const cmd = g.order?.id ? byId.get(g.order.id) : undefined;
   const words: T | null = g.order ? (cmd ? commandText(cmd, pen.isCustom) : ownText(g.order.own ?? "", g.order.nums.length)) : null;
   const seconds = words ? durationOf(words) : null;
@@ -516,7 +519,7 @@ function Headcount({ n, zh, more, fewer }: Heads & { n: number; zh: boolean }) {
 
 /** Three new orders for this table, and the ones just seen remembered. */
 function offers(g: Pick<Kept, "heat" | "used" | "seen">, n: number) {
-  const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random, seasonOf(Date.now())).map((c) => c.id);
+  const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random, seasonOf(Date.now()), metBefore()).map((c) => c.id);
   // (a night's worth: what a king passed over doesn't come back a few rounds later)
   return { offer, seen: [...g.seen, ...offer].slice(-240) };
 }

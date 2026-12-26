@@ -40,21 +40,25 @@ export function poolFor(heat: Heat, most: number, season?: Season): Command[] {
 const kindOf = (c: Command) => /^([a-z]{2}|w)-/.exec(c.id)?.[1];
 
 /**
- * Three orders to choose from: ones not used tonight while there are any, at least two of them at the
+ * Three orders to choose from: ones nobody at the table has heard on any night (`met`: what they have,
+ * the latest last) while there are any, then ones not used tonight, at least two of them at the
  * table's own heat, and not three of a kind (one for a single number, one for two or more, and no two
  * of the same sort or with the same picture when it can help it). About every other time, one of the
  * three comes from another country. On a night with orders of its own, one of the three is the night's
  * until it has had them all.
  */
-export function offerThree(heat: Heat, most: number, used: readonly string[], rand: () => number, season?: Season): Command[] {
+export function offerThree(heat: Heat, most: number, used: readonly string[], rand: () => number, season?: Season, met: readonly string[] = []): Command[] {
   const all = poolFor(heat, most, season);
   const old = new Set(used);
   const recent = new Set(used.slice(-12));
+  const before = new Map(met.map((id, i) => [id, i]));
   const out: Command[] = [];
   const take = (ok: (c: Command) => boolean, abroad = false) => {
     const can = all.filter((c) => ok(c) && !out.includes(c));
-    // new tonight; else not lately; else anything
-    let list = can.filter((c) => !old.has(c.id));
+    // new to everybody; else new tonight, the ones from longest ago first; else not lately; else anything
+    const tonight = can.filter((c) => !old.has(c.id));
+    let list = tonight.filter((c) => !before.has(c.id));
+    if (!list.length) list = [...tonight].sort((a, b) => before.get(a.id)! - before.get(b.id)!).slice(0, Math.max(6, Math.ceil(tonight.length / 3)));
     if (!list.length) list = can.filter((c) => !recent.has(c.id));
     if (!list.length) list = can;
     const home = list.filter((c) => !c.from);

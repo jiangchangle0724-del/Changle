@@ -126,6 +126,25 @@ for (let k = 0; k < 60; k++) {
   night.push(...three.map((c) => c.id));
 }
 ok(twice === 0, `sixty rounds at 特辣, ${night.length} orders seen, none of them twice`);
+// next week, the same friends: what they've heard before waits until there's nothing new, then the longest ago comes first
+const heard: string[] = [];
+const back: number[] = [];
+for (let week = 0; week < 12; week++) {
+  const tonight: string[] = [];
+  let n = 0;
+  for (let k = 0; k < 30; k++) {
+    const three = offerThree(3, 3, tonight, rand, undefined, heard);
+    n += three.filter((c) => heard.includes(c.id)).length;
+    tonight.push(...three.map((c) => c.id));
+    heard.push(three[0].id);
+  }
+  back.push(n);
+}
+ok(back.slice(0, 8).every((n) => n === 0) && back.every((n) => n < 30), `twelve nights of thirty rounds at 特辣: how many of ninety had been heard on another night: ${back.join(" ")}`);
+const mildOnes = poolFor(1, 3).map((c) => c.id);
+let late = 0;
+for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && mildOnes.indexOf(c.id) > 50).length;
+ok(late === 0, "a table that has heard every mild one gets those from longest ago");
 // a night with orders of its own: one of the three is the night's, as long as there are any new ones
 const at = (date: string) => seasonOf(Date.parse(`${date}:00-07:00`));
 ok(

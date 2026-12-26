@@ -578,8 +578,8 @@ export type KingView = {
   ready: string[];
   pulledIds: string[];
   king: string | null;
-  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from */
-  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean; from?: KingFrom } | null;
+  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from; `id`: which order it is, for the phones to remember they've heard it */
+  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;

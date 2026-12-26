@@ -27,6 +27,8 @@ type S = {
   offer: string[];
   used: string[];
   seen: string[];
+  /** what the phones at this table have heard on other nights (ids): those come after all the others */
+  met?: string[];
   cmd: { c?: string | number; own?: string; nums: number[] } | null;
   stepped: Record<string, string>;
   refused: string[];
@@ -95,7 +97,7 @@ function deal(s: S, api: Api) {
 const count = (s: S) => Math.max(Object.keys(s.tokens).length, s.spare, ...Object.values(s.tokens).map((x) => (x === "K" ? 0 : x)));
 
 function offer(s: S, api: Api) {
-  const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand(), seasonOf(api.now));
+  const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand(), seasonOf(api.now), s.met);
   s.offer = three.map((c) => c.id);
   // (a night's worth: what a king passed over doesn't come back a few rounds later)
   s.seen = [...s.seen, ...s.offer].slice(-240);
@@ -164,8 +166,8 @@ function words(s: S, custom: boolean): T | null {
 /** What goes with the words: the picture it had among the three and the country it comes from, or that they're the king's own. */
 const about = (cmd: NonNullable<S["cmd"]>) => {
   if (cmd.own !== undefined) return { own: true };
-  const { toy, from } = orderOf(cmd.c);
-  return { toy, ...(from ? { from } : {}) };
+  const { id, toy, from } = orderOf(cmd.c);
+  return { id, toy, ...(from ? { from } : {}) };
 };
 
 /** The ones called, as they were found (one who has left since isn't there any more). */
@@ -252,6 +254,13 @@ export const king: GameDef<S> = {
         const c = typeof g.id === "string" && s.offer.includes(g.id) ? byId.get(g.id) : undefined;
         const nums = c && numbers(s, g.nums, c.people);
         if (c && nums) issue(s, { c: c.id, nums }, api);
+        return;
+      }
+      // a phone says which orders it has heard on other nights
+      case "met": {
+        if (!Array.isArray(g.ids)) return;
+        const known = g.ids.filter((x): x is string => typeof x === "string" && byId.has(x));
+        s.met = [...new Set([...(s.met ?? []), ...known])];
         return;
       }
       // the old button, and the host's when the king has wandered off: any order, any numbers
