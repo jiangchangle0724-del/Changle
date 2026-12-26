@@ -75,6 +75,15 @@ the shop), and 我的 on any phone signed in to that account has its orders (`PO
 held before it signed in join them). An account deleted at changle.ca unties them (`Internal.accountGone`). Bookings, a
 place in a line, a table's code and custom orders ask nobody to sign in.
 
+**你的单，只认你的账号** (T174, 2026-12-26: `findMine` and `strangersPage`, `orders.sealed` from `0104_sealed.sql`). An order placed
+from an account is that account's, and on a phone signed in to it its page is as it always was. Its code and the last four
+digits alone, which the shop's people have too and a friend who picks it up may be given, show where it stands, what's in it,
+how it's paid and where it's picked up; not whose it is (王**, no WeChat, address or note) nor what the two of them wrote.
+Changing it, calling it off, writing on it, a review, a problem and its pictures are refused; 我到了 and 通知我 are for whoever
+comes for it. Such a page says why (`hidden`: nobody's signed in, somebody else is, or it can't be told just now) and offers the
+sign-in, which the site's own cookie may still have (`restoreSession`). An order placed with nobody signed in (the switch off, an example shop's, one a shop wrote down) opens whole
+by its code and digits, as ever. One whose account was deleted is nobody's: it shows no more than that to anyone.
+
 Every page is in Chinese and English, with a switch at the top right. A phone starts in the
 language it last chose here (`tuan.lang`); else in Chinese inside WeChat, whatever the phone's
 own language (group buys go round WeChat groups); else in the phone's language. What a merchant
@@ -525,8 +534,9 @@ from it and the `sold` it saw, so an order that comes in while they type comes o
   from the group and the pages. A card says only what the group
   buy's own page already shows: the order count is left out where the list of who's in is off.
   The search and the kinds of shop work on the phone, over what came.
-- **A buyer** signs in to nothing. An order opens with its 6-character code and the last four
-  digits of the phone number it was placed with (sent in the `x-tail` header). A wrong code and a
+- **A buyer** who isn't signed in opens an order with its 6-character code and the last four
+  digits of the phone number it was placed with (sent in the `x-tail` header; one placed from an
+  account opens whole only to that account: 你的单，只认你的账号, above). A wrong code and a
   wrong number get the same answer. While the group buy is open, and until the order is marked
   paid or handed over, the buyer can change or cancel it.
 - **A merchant** signs in with their changle.ca account (email code), right on the merchant's
@@ -1728,7 +1738,7 @@ the shop gave either.
   their order's page has 发转账截图给店家: the picture picked there is in the sheet as it opens, a tap from being sent. The phone
   makes them ready (`ui/photos.ts`: smaller, and nothing of where they were taken goes along). Each is kept before its message
   goes (`POST …/pictures`, in KV under `talk/`) and belongs to one order, its sender and one message (`order_pictures`). No
-  address opens one: the buyer asks with their order's last four, the shop's people with their sign-in (`ui/PrivatePicture.tsx`).
+  address opens one: the buyer asks with their order's last four (and as the account it's from), the shop's people with their sign-in (`ui/PrivatePicture.tsx`).
   The lists say [图片] and a notice says 发来了图片; neither shows it. They go with the messages, out of KV too, and one whose
   message was never sent goes the next day. Tapped, a picture opens over the whole page (`PhotoSheet` is drawn on `<body>`), and
   a private one is as tall as there's room for: a phone's screenshot is there to be read.

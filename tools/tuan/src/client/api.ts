@@ -634,6 +634,12 @@ export function merchant<T>(path: string, fresh = false): Promise<T> {
   return request;
 }
 
+/**
+ * How a request says whose it is, about an order (or a booking, or what's made to order): the last four digits of the number
+ * it was placed with; and this phone's sign-in, if there is one, since an order placed from an account is that account's (T174).
+ */
+export const tailWords = (tail: string): Record<string, string> => ({ [TAIL_HEADER]: tail, ...(accountToken() ? { [ACCOUNT_HEADER]: accountToken() } : {}) });
+
 export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; /** 送礼物: the key a gift's giver's phone made for it */ key?: string; signedIn?: boolean; /** with the buyer's own sign-in, if there is one */ account?: boolean; signal?: AbortSignal; kept?: () => void; /** the count of changes the page has already (`merchant`) */ since?: string } = {}): Promise<T> {
   // 示例店的商家后台 only looks: a change isn't even sent (the server would refuse it too)
   if (init.method === "POST" && init.signedIn && lookingAt()) throw new ApiFail("demo");
@@ -644,7 +650,7 @@ export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body
       signal: init.signal,
       headers: {
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-        ...(init.tail ? { [TAIL_HEADER]: init.tail } : {}),
+        ...(init.tail ? tailWords(init.tail) : {}),
         ...(init.key ? { [KEY_HEADER]: init.key } : {}),
         // (a merchant's own pages only: a buyer's sign-in goes in a header of its own)
         ...(init.signedIn ? { authorization: `Bearer ${session()}` } : {}),

@@ -1318,11 +1318,15 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
 
 /** 下单先登录: an order is found again from any phone signed in to the account it was placed from. `own`: one of the shop's own people placed it (热门 15 doesn't count it). */
 export async function keepAccount(db: D1Database, code: string, account: string, own: boolean): Promise<void> {
-  await db.prepare("UPDATE orders SET account = ?2, own = ?3 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
+  await db.prepare("UPDATE orders SET account = ?2, own = ?3, sealed = 1 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
 }
-/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then). */
+/** The account an order was placed from, which it's sealed to (T174): "" where that's been deleted since; null for an order that isn't. */
+export async function sealedTo(db: D1Database, code: string): Promise<string | null> {
+  return db.prepare("SELECT COALESCE(account, '') AS account FROM orders WHERE code = ? AND sealed = 1").bind(code).first<string>("account");
+}
+/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then: never one whose account is gone). */
 export async function claimOrders(db: D1Database, codes: string[], account: string): Promise<void> {
-  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
+  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND sealed = 0 AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
 }
 /** An account deleted: its orders are no account's. Returns how many there were. */
 export async function forgetAccount(db: D1Database, account: string): Promise<number> {

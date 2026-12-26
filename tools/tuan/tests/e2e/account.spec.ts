@@ -1,8 +1,10 @@
 // 下单先登录 (Steve, 2026-12-22): everything can be looked at and put in the cart; checkout asks for a sign-in where the
 // owner's switch says so, comes back to the cart as it was, and the order is found from another phone of the same account.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { OrderPage } from "../../src/api.ts";
 import { SESSION } from "../accounts.ts";
-import { ELSEWHERE, fits, ORDER_URL, phone, putAway, start, typeWho } from "./help.ts";
+import { ELSEWHERE, fits, offerOf, ORDER_URL, phone, putAway, start, typeWho, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -81,4 +83,54 @@ test("a sign-in that ran out is asked for again as the order goes in, and nobody
   await add(open, "五常大米 10kg");
   await dock(open).getByRole("button", { name: "去结算" }).click();
   await expect(open.locator("form.page")).toBeVisible();
+});
+
+test("你的单，只认你的账号 (T174): its code and four digits show where it stands; signed in to the account it's from, whose it is too", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const { rules, items } = await offerOf(request, id);
+  const rule = rules.find((one) => one.kind === "area")!;
+  const sent = await request.post(`/tuan/api/offers/${id}/orders`, {
+    headers: { "x-account": SESSION.visitor },
+    data: { key: `${word()}${word()}${word()}`, name: "王小美", wechat: "xiaomei_w", phone: "604 555 0171", how: "delivery", ruleId: rule.id, address: "1234 Kingsway, Vancouver", note: "门禁 0420", lines: [{ itemId: items[0].id, qty: 10_000 }] },
+  });
+  expect(sent.status(), await sent.text()).toBe(201);
+  const { code } = ((await sent.json()) as OrderPage).order;
+
+  // somebody else's phone, or hers with nobody signed in on it
+  const page = await phone(browser, { first: true });
+  await page.goto(`/tuan/o/${code}`);
+  await page.locator('input[name="tail"]').fill("0171");
+  await page.getByRole("button", { name: "打开" }).click();
+  const ticket = page.locator(".ticket");
+  await expect(ticket).toContainText("王** · ···· 0171");
+  await expect(page.locator(".stage-title")).toBeVisible();
+  await expect(page.locator(".sum-lines-pics > li")).toHaveCount(1);
+  const all = page.locator("#app");
+  for (const word of ["王小美", "xiaomei_w", "Kingsway", "0420"]) await expect(all).not.toContainText(word);
+  for (const name of ["给店家留言", "取消订单", "我付好了"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  await expect(page.getByText("要改请联系商家。")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "是你的单吗？" })).toBeVisible();
+  const way = page.getByRole("link", { name: "登录", exact: true });
+  await expect(way).toHaveAttribute("href", `/signin?next=${encodeURIComponent(`/tuan/o/${code}`)}`);
+  await fits(page, "an order, nobody signed in");
+  const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(scan.violations.filter((one) => one.impact === "serious" || one.impact === "critical")).toEqual([]);
+
+  // signed in as somebody else: which account it was, not said; but that it was another
+  await page.evaluate((token) => localStorage.setItem("changle.session", token), SESSION.helper);
+  await page.reload();
+  await expect(page.getByText("它是用另一个账号下的")).toBeVisible();
+  await expect(way).toHaveCount(0);
+  await expect(all).not.toContainText("Kingsway");
+
+  // signed in to her own: all of it, and hers to change
+  await page.evaluate((token) => localStorage.setItem("changle.session", token), SESSION.visitor);
+  await page.reload();
+  await expect(ticket).toContainText("王小美 · ···· 0171 · xiaomei_w");
+  await expect(ticket).toContainText("1234 Kingsway, Vancouver");
+  await expect(ticket).toContainText("门禁 0420");
+  await expect(page.getByRole("heading", { name: "是你的单吗？" })).toHaveCount(0);
+  await page.getByRole("button", { name: "取消订单" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /取消/ }).last().click();
+  await expect(page.locator(".stage-title")).toContainText("取消");
 });

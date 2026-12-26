@@ -1,3 +1,4 @@
+import type { OrderPage } from "../api";
 import { tailOf } from "./phone";
 import type { PartyOf } from "./party";
 import type { PresentTo } from "./present";
@@ -63,6 +64,22 @@ export function lookOrder(order: Order, kind?: RuleKind): MerchantOrder {
     ...(hereNote === undefined ? {} : { hereNote: "" }),
     ...(to ? { to: { name: maskName(to.name), phone: "", words: "", took: to.took, note: "" } } : {}),
     ...(party ? { party: partySeen(party, maskName) } : {}),
+  };
+}
+
+/**
+ * 你的单，只认你的账号 (T174): an order's own page for whoever has its code and the last four digits, and isn't signed in to the
+ * account it was placed from (a friend picking it up; one of the shop's people who isn't shown its customers): where it is and
+ * what's in it, how it's paid and where it's picked up. Not whose it is, nor what they and the shop wrote; nothing to change.
+ */
+export function strangersPage(page: OrderPage, hidden: NonNullable<OrderPage["hidden"]>): OrderPage {
+  const { order: { ref: _ref, ...order }, party: _party, talk: _talk, invited: _invited, joined: _joined, ...rest } = page;
+  const { to } = order;
+  return {
+    ...rest,
+    hidden,
+    order: { ...order, name: maskName(order.name), wechat: "", address: "", note: "", ...(to ? { to: { name: maskName(to.name), words: "", phone: "", took: to.took } } : {}) },
+    mayChange: false, review: null, mayReview: false, asked: [], issue: null, mayIssue: false,
   };
 }
 

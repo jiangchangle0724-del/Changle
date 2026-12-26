@@ -1526,6 +1526,11 @@ export interface OrderPage {
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */
   mayChange: boolean;
+  /**
+   * 你的单，只认你的账号 (T174): it was placed from an account this phone isn't signed in to, so the page says where it is and what's
+   * in it, not whose it is. Nobody's signed in (`out`), somebody else is (`other`), or it can't be told just now (`busy`)
+   */
+  hidden?: "out" | "other" | "busy";
   /** (on the buyer's own page) their review of it, or null; and whether they may write one now: it's in their hands and has none */
   review?: { stars: number; words: string; reply: string; photos: string[]; at: number; ref?: string; helpful?: number } | null;
   mayReview?: boolean;
