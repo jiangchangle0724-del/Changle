@@ -235,6 +235,8 @@ export const FIRST = {
   overviewLink: { zh: "看板", en: "Overview" },
   // ---------- a month gone by, told (Review.tsx) ----------
   reviewTitle: { zh: "月度小结", en: "Month in review" },
+  yearReady: { zh: "你的 {year}，开成了一朵花", en: "Your {year} is in bloom" },
+  yearReadyWhy: { zh: "看看它是怎么长出来的", en: "Watch how it grew" },
   reviewPrompt: { zh: "{month}小结", en: "{month} in review" },
   reviewPromptWhy: { zh: "花了多少、钱去哪了、和平时有什么不一样。", en: "What you spent, where it went, what was unlike the usual." },
 

@@ -1207,6 +1207,8 @@ ul {
 /* The category id, not its index, picks a colour. The same hue is mixed toward paper for the soft light
    on a card, toward ink for signs and words: these darker mixes also clear AA for text on white. --petal is
    the hue at its brightest, as the flower has it (Bloom.tsx), for whatever is an area: bars, rings, keys. */
+/* (a petal is asked for its colour, and gone again: petals.ts) */
+.petal.petal { position: absolute; visibility: hidden; color: var(--petal); }
 .category-unsorted { color: var(--color-text-2); --petal: color-mix(in oklab, var(--gel-periwinkle) 34%, var(--haze)); }
 .category-housing { color: color-mix(in oklab, var(--gel-blue) 73%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-blue) 80%, var(--cobalt)); }
 .category-utilities { color: color-mix(in oklab, var(--gel-cyan) 67%, var(--category-base)); --petal: color-mix(in oklab, var(--gel-cyan) 88%, var(--cobalt)); }

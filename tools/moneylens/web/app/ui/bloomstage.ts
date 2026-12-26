@@ -1,7 +1,7 @@
 // The home's flowers on their canvas (flower3d.ts draws them): the months in a row on their stems, and the one chosen
 // risen out of it, large, in the middle. Everything moves on springs, so that a finger running along the months sends
 // them up and down as it goes.
-import { Flower, type Look, type View } from "./flower3d";
+import { Flower, type Look } from "./flower3d";
 import { craft, mix, on, rest, smooth, spring, type Spring } from "./stagecraft";
 
 /** `tall`: how high it stands beside the tallest, 0 to 1. */
@@ -14,8 +14,6 @@ export type Stage = {
   choose: (at: number) => void;
   /** One group of the large one's petals (or `HEART`) comes forward, the rest pale. */
   focus: (group: number | null) => void;
-  /** A picture of the large one alone, `w` by `h` pixels. */
-  picture: (w: number, h: number, view?: Partial<View>) => ImageData;
   /** `keep`: the canvas goes on (its picture was lost, and is made again). */
   stop: (keep?: boolean) => void;
 };
@@ -176,20 +174,6 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
       stir();
     },
     focus(group) { slots[at]?.flower.focus(group); if (shown) stir(); },
-    picture(across, down, other) {
-      const { garden } = it, kept = { view: garden.view, flowers: garden.flowers.splice(0), wall: garden.wall }, { flower } = slots[at]!, { stem } = flower, was = { ...flower.place };
-      flower.stem = null;
-      Object.assign(flower.place, { x: 0, y: 0, z: 0, size: 1, leanX: 0, leanY: 0 });
-      garden.flowers.push(flower);
-      garden.view = { ...kept.view, at: [0, 0, 0.1], ...other };
-      garden.wall = null;
-      const out = garden.still(across, down);
-      Object.assign(garden, { view: kept.view, wall: kept.wall });
-      Object.assign(flower, { stem });
-      Object.assign(flower.place, was);
-      garden.flowers.splice(0, 1, ...kept.flowers);
-      return out;
-    },
     stop(keep) { events.abort(); it.stop(keep); },
   };
 }

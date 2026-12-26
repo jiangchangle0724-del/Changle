@@ -43,9 +43,10 @@ export type Craft = {
 /**
  * `high`: how high the eye stands over a flower's side, in degrees. `begin`: it can be drawn and is in sight for the
  * first time. `step`: on by `dt` seconds, whether anything still moves; `place`: everything to where it is now. `failed`:
- * it cannot be drawn after all. Null where the browser says so at once.
+ * it cannot be drawn after all. `whole`: it is the whole screen while it is there (a dialog that slides in is not
+ * always told when it has come into sight). Null where the browser says so at once.
  */
-export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, place, failed, still }: { begin: () => void; step: (dt: number, now: number) => boolean; place: (now: number) => void; failed: () => void; /** everything to where it is going */ still: () => void }): Craft | null {
+export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, place, failed, still, whole = false }: { whole?: boolean; begin: () => void; step: (dt: number, now: number) => boolean; place: (now: number) => void; failed: () => void; /** everything to where it is going */ still: () => void }): Craft | null {
   const garden = Garden.on(canvas, canvas.clientWidth > 460 ? 2048 : 1024);
   if (!garden) return null;
   const less = matchMedia("(prefers-reduced-motion: reduce)"), tilt = high * Math.PI / 180, size = { w: 1, h: 1, per: 1 };
@@ -86,12 +87,13 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     const moving = step(dt, now);
     place(now);
     garden.draw();
-    if (moving) wake();
+    if (moving) wake(); else canvas.removeAttribute("data-moving");
   };
   const wake = (): void => {
     if (frame || !visible || !begun || document.hidden || !live) return;
     if (!last || performance.now() - last > 200) last = performance.now() - 16;
     frame = requestAnimationFrame(tick);
+    canvas.setAttribute("data-moving", "");
   };
   // (what draws it may still be on its way: asked for again with each frame, without holding the page up)
   const start = (): void => {
@@ -113,7 +115,7 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     fit();
     if (!asked) (asked = true), start(); else wake();
   }, { threshold: 0.12 });
-  sight.observe(canvas);
+  if (whole) (visible = asked = true), requestAnimationFrame(start); else sight.observe(canvas);
   const sized = new ResizeObserver(() => { fit(); draw(); });
   sized.observe(canvas);
   const seen = (): void => { if (!document.hidden) wake(); }, calmed = (): void => { if (less.matches && begun) still(), draw(); };

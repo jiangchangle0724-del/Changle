@@ -1,8 +1,5 @@
 /* The months as flowers (Bloom.tsx, bloomstage.ts): what a petal is worth, the flowers, and the months under them. */
 
-/* (asked for its colour, and gone again) */
-.petal { position: absolute; visibility: hidden; color: var(--petal); }
-
 /* what a petal is worth; or, once one is asked about, what it stands for (as high as each other, so that nothing moves) */
 .bloom-key { display: grid; place-items: center; min-height: var(--tap); text-align: center; }
 .bloom-worth { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-6); color: var(--color-text-2); font-size: var(--text-sm); }

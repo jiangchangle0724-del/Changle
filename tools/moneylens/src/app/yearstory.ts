@@ -5,7 +5,7 @@
  */
 import { summarize } from "../core/analytics";
 import { classify } from "../core/classify";
-import { addDays, daysBetween, dayNumber, type Day } from "../core/dates";
+import { daysBetween, dayNumber, type Day } from "../core/dates";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
 import { monthsOf, sharesOf, type MonthSum } from "./month";
@@ -126,10 +126,4 @@ function meaningOf(year: MonthSum): string {
   if (year.income > 0 && year.net * 5 >= year.income * 2) return "kept";
   const sum = chosen.reduce((sum, s) => sum + s.amount, 0);
   return chosen[0] && chosen[0].amount * 100 >= sum * 28 ? chosen[0].category : "mixed";
-}
-
-/** The year a story is told of on a day: this one from 10 December on, last year's through January; none in between. */
-export function storyYear(today: Day): string | null {
-  const day = today.slice(5);
-  return day >= "12-10" ? today.slice(0, 4) : day <= "01-31" ? addDays(`${today.slice(0, 4)}-01-01`, -1).slice(0, 4) : null;
 }

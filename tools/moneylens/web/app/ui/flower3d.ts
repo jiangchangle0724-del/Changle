@@ -16,13 +16,13 @@ export type View = { /** how high the eye stands, in degrees from the flower's s
 const TURN = Math.PI * (3 - Math.sqrt(5)); // the angle from one leaf, petal or seed to the next, in nature
 const MOST = 160, FIELDS = 24, SEED = 8;
 // (width, cup and the petal's own number are only read by the shader)
-const ANG = 0, BASE = 1, TILT = 2, LEN = 3, CURL = 6, LIFT = 8, RING = 9, GROWN = 10, FADE = 11, INK = 12, OPEN = 15, AWAY = 16, SIZE = 19, SPIN = 20;
+const ANG = 0, BASE = 1, TILT = 2, LEN = 3, CURL = 6, LIFT = 8, RING = 9, GROWN = 10, FADE = 11, INK = 12, OPEN = 15, AWAY = 16, SIZE = 19, SPIN = 20, AIR = 21;
 
 // ---------- the shaders ----------
 /**
  * Where a petal's point (u along it, v across) is. a: angle, base, tilt, length; b: width, cup, curl, phase; c: lift,
- * ring (0 outside), grown, faded; d: where the flower it belongs to has its heart, and how large that is; e.x: how far
- * it has tumbled about its own middle.
+ * ring (0 outside), grown, faded; d: where the flower it belongs to has its heart, and how large that is; e: how
+ * far it has tumbled about its own middle, and 1 in the open air, where nothing stands between it and the light.
  */
 const PETAL = `
 vec3 petal(vec2 q,vec4 a,vec4 b,vec4 c,float open){
@@ -49,32 +49,32 @@ const HEAD = "#version 300 es\nprecision highp float;";
 const IN = "layout(location=0)in vec2 q;layout(location=1)in vec4 a;layout(location=2)in vec4 b;layout(location=3)in vec4 c;layout(location=4)in vec4 k;layout(location=5)in vec4 d;layout(location=6)in vec4 e;uniform mat4 M,V,S;";
 /** Seen from above an inner petal lies over an outer one, and the seeds over all: drawn a little nearer than they are, they never cut through one another. */
 const OVER = `uniform vec3 E;uniform float O;vec4 over(vec4 w,float b){vec4 g=V*w,n=V*vec4(w.xyz+normalize(E-w.xyz)*b*O*length(M[0].xyz),1.);g.z=n.z/n.w*g.w;return g;}`;
-const PETAL_VS = `${HEAD}${IN}out vec3 N,P,K;out vec2 U;out vec4 L;out vec3 C;${OVER}${PETAL}${LOOSE}
+const PETAL_VS = `${HEAD}${IN}out vec3 N,P,K,U;out vec4 L;out vec3 C;${OVER}${PETAL}${LOOSE}
 void main(){mat3 f=tumbled();vec3 p=placed(petal(q,a,b,c,k.w),f);float h=.012,u=min(q.x,.965),v=q.y*mix(1.,.8,smoothstep(.9,1.,q.x));
  vec3 s=petal(vec2(u+h,v),a,b,c,k.w)-petal(vec2(max(u-h,0.),v),a,b,c,k.w),t=petal(vec2(u,v+h),a,b,c,k.w)-petal(vec2(u,v-h),a,b,c,k.w);
- N=mat3(M)*f*cross(s,t);vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;U=q;C=vec3(c.w,b.w,c.x);L=S*w;gl_Position=over(w,c.y*smoothstep(.25,.8,k.w)*d.w);}`;
+ N=mat3(M)*f*cross(s,t);vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;U=vec3(q,e.y);C=vec3(c.w,b.w,c.x);L=S*w;gl_Position=over(w,c.y*smoothstep(.25,.8,k.w)*d.w);}`;
 const PETAL_SHADE = `${HEAD}${IN}${PETAL}${LOOSE}void main(){gl_Position=S*M*vec4(placed(petal(q,a,b,c,k.w),tumbled()),1.);}`;
 /** What the light sees first is lit; soft at the edge, a little differently at every point. */
 const SHADE = (spread: string) => `uniform highp sampler2DShadow D;uniform vec3 E,Y;uniform float T;
 float lit(vec4 l,float off){vec3 s=l.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;s.z-=off*T;float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.283,n=0.;
  for(int i=0;i<16;i++){float d=sqrt((float(i)+.5)/16.)*${spread}*T,t=float(i)*2.399963+r;n+=texture(D,vec3(s.xy+d*vec2(cos(t),sin(t)),s.z));}return n/16.;}
 vec3 seen(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}`;
-const PETAL_FS = `${HEAD}in vec3 N,P,K;in vec2 U;in vec4 L;in vec3 C;out vec4 o;${SHADE(".012")}
-void main(){vec3 v=normalize(E-P),n=normalize(N);if(dot(n,v)<0.)n=-n;float u=U.x,e=abs(U.y),s=lit(L,.0024);
+const PETAL_FS = `${HEAD}in vec3 N,P,K,U;in vec4 L;in vec3 C;out vec4 o;${SHADE(".012")}
+void main(){vec3 v=normalize(E-P),n=normalize(N);if(dot(n,v)<0.)n=-n;float u=U.x,e=abs(U.y),a=U.z,s=mix(lit(L,.0024),1.,a*.6);
  // deep at the heart, clear in the middle, paler at the lip and the edge
- vec3 c=K;c=mix(c*c*vec3(.92,.80,1.)+c*.18,c,smoothstep(0.,.55,u));c=mix(c,vec3(1.),smoothstep(.45,1.,u)*.20+smoothstep(.72,1.,e)*.10*u);
+ vec3 c=K;c=mix(c*c*vec3(.92,.80,1.)+c*.18,c,max(a*.7,smoothstep(0.,.55,u)));c=mix(c,vec3(1.),smoothstep(.45,1.,u)*.20+smoothstep(.72,1.,e)*.10*u);
  float vein=sin(U.y*(1.+u*.35)*27.+sin(u*5.+C.y*20.)*1.4)*sin(U.y*11.+C.y*30.);c*=1.+.045*vein*smoothstep(.05,.3,u)*(1.-u);
- float d=dot(n,Y),w=clamp((d+.4)/1.4,0.,1.),in_=mix(.40,1.,smoothstep(.02,.6,u));
+ float d=dot(n,Y),w=clamp((d+.4)/1.4,0.,1.),in_=mix(mix(.40,.9,a),1.,smoothstep(.02,.6,u));
  vec3 sky=mix(vec3(.62,.62,.80),vec3(1.),n.z*.5+.5);
- vec3 r=c*sky*.54*in_+c*vec3(1.,.97,.91)*w*mix(.20,1.,s)*.74*mix(.72,1.,in_);
+ vec3 r=c*sky*(.54+.22*a)*in_+c*vec3(1.,.97,.91)*w*mix(.20,1.,s)*.74*mix(.72,1.,in_);
  r+=c*mix(c,vec3(1.),.25)*vec3(1.1,.95,.85)*(clamp(-d,0.,1.)*.45+.10)*s*smoothstep(.1,.8,u);
  r+=mix(vec3(1.),c,.4)*pow(1.-clamp(dot(n,v),0.,1.),2.6)*.20*in_+pow(clamp(dot(n,normalize(Y+v)),0.,1.),30.)*.06*s;
  r*=1.+.10*C.z;// (what is not asked about pales, and keeps its hue: never a white flower)
  float g=dot(r,vec3(.3,.6,.1));r=mix(r,mix(mix(vec3(g),r,.42),vec3(.93,.92,1.),.62),C.x);
  o=vec4(seen(r),1.);}`;
-/** Seeds and the head they sit in: `k.w` 0 is a seed (a little dome), 1 the head itself. */
+/** Seeds and the head they sit in: `k.w` 0 is a seed (a little dome), 1 the head itself, -1 a seed lying by itself. */
 const BALL_VS = (dark: boolean) => `${HEAD}layout(location=0)in vec3 q;layout(location=1)in vec4 a;layout(location=2)in vec4 k;uniform mat4 M,V,S;out vec3 N,P,K;out vec4 L;out float H;${dark ? "" : OVER}
-void main(){vec3 n=normalize(vec3(a.xy*2.,.32)),t=normalize(cross(n,vec3(.3,.9,.1))),b=cross(n,t);vec3 p=a.xyz+(t*q.x+b*q.y)*a.w+n*q.z*mix(1.25*a.w,.11,k.w),m=t*q.x+b*q.y+n*q.z;
+void main(){vec3 n=normalize(k.w<0.?vec3(0.,-.3,1.):vec3(a.xy*2.,.32)),t=normalize(cross(n,vec3(.3,.9,.1))),b=cross(n,t);vec3 p=a.xyz+(t*q.x+b*q.y)*a.w+n*q.z*mix(1.25*a.w,.11,max(0.,k.w)),m=t*q.x+b*q.y+n*q.z;
  N=mat3(M)*m;vec4 w=M*vec4(p,1.);P=w.xyz;K=k.rgb;H=q.z;L=S*w;gl_Position=${dark ? "L" : "over(w,1.)"};}`;
 const BALL_FS = `${HEAD}in vec3 N,P,K;in vec4 L;in float H;out vec4 o;${SHADE(".006")}
 void main(){vec3 n=normalize(N),v=normalize(E-P);float s=lit(L,.003),d=clamp((dot(n,Y)+.3)/1.3,0.,1.),w=mix(.38,1.,smoothstep(-.4,.9,H));
@@ -108,7 +108,9 @@ function towards(eye: V3, at: V3): M4 {
 const rough = (i: number): number => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const between = (from: number, to: number, x: number): number => Math.max(0, Math.min(1, (x - from) / (to - from)));
 
-const AMBER: Rgb = [1, 0.479, 0.027], ORANGE: Rgb = [0.913, 0.254, 0.01], HUSK: Rgb = [0.584, 0.188, 0.005], GREEN: Rgb = [0.397, 0.623, 0.112];
+const AMBER: Rgb = [1, 0.57, 0.06], ORANGE: Rgb = [0.95, 0.33, 0.015], HUSK: Rgb = [0.62, 0.22, 0.01], GREEN: Rgb = [0.397, 0.623, 0.112];
+/** What leaves are made of. */
+export const LEAF: Rgb = [0.33, 0.6, 0.1];
 
 /** One flower: what it is to look like, and how far it has come to it. */
 const headOf = (seeds: number): number => 0.115 + 0.0205 * Math.sqrt(seeds);
@@ -122,8 +124,9 @@ export class Flower {
   private readonly aim = new Float32Array(MOST * FIELDS);
   private readonly pace = new Float32Array(MOST * FIELDS);
   private readonly wait = new Float32Array(MOST);
-  private readonly seedAim = new Float32Array(MOST + 1);
-  private readonly seedPace = new Float32Array(MOST + 1);
+  /** (of each: where it is, and how large) */
+  private readonly seedAim = new Float32Array((MOST + 1) * 4);
+  private readonly seedPace = new Float32Array((MOST + 1) * 4);
   private readonly seedWait = new Float32Array(MOST + 1);
   /** How many of each are drawn: those there are, and those still on their way out. */
   petals = 0;
@@ -149,6 +152,7 @@ export class Flower {
     for (let i = 0; i < n; i++) {
       const j = rough(i), at = i * FIELDS, { ink, long = 1 } = look.petals[i]!, t = this.pose(i, i, n, head);
       aim[at + LEN]! *= long;
+      if (long !== 1) aim[at + LEN + 1]! *= 0.45 + 0.55 * long;
       aim.set([1, 0, ...ink, 1, 0, 0, 0, 1, 0], at + GROWN);
       if (how === "bloom") {
         now.set(aim.subarray(at, at + FIELDS), at);
@@ -209,43 +213,66 @@ export class Flower {
 
   /** The seeds, from the middle out, on a low dome; the dome itself is the first of them. */
   private sow(m: number, head: number, how: "bloom" | "turn" | "still" | "wake"): void {
-    const { seeds, seedAim, seedWait } = this, top = (r: number): number => 0.055 + 0.115 * Math.sqrt(1 - 0.94 * r * r);
+    const { seeds, seedAim, seedWait } = this;
     this.heart = head;
-    seeds.set([0, 0, 0.045, 0, ...(m ? HUSK : GREEN), 1], 0);
-    seedAim[0] = head * (m ? 1.02 : 0.9);
+    this.kept = m;
+    seedAim.set([0, 0, 0.045, head * (m ? 1.02 : 0.9)], 0);
+    seeds.set([...(m ? HUSK : GREEN), 1], 4);
     seedWait[0] = how === "bloom" ? 0.3 : 0;
     for (let j = 0; j < m; j++) {
-      const t = Math.sqrt((j + 0.6) / (m + 0.6)), r = head * 0.97 * t, at = (j + 1) * SEED;
-      seeds.set([r * Math.cos(j * TURN), r * Math.sin(j * TURN), top(t)], at);
+      const t = this.seat(j), at = (j + 1) * SEED;
       for (let c = 0; c < 3; c++) seeds[at + 4 + c] = AMBER[c]! * (1 - t * 0.55) + ORANGE[c]! * t * 0.55;
-      seedAim[j + 1] = head * 1.02 / Math.sqrt(m + 2) * (0.8 + 0.2 * t);
-      if (how === "bloom") seeds[at + 3] = 0, (this.seedPace[j + 1] = 0);
+      seeds[at + 7] = 0;
       seedWait[j + 1] = how === "bloom" ? 0.62 + 0.5 * j / Math.max(12, m) : 0.12 * t;
     }
-    for (let j = m; j < this.grains; j++) seedAim[j + 1] = 0, (seedWait[j + 1] = 0);
-    if (how === "bloom") seeds[3] = 0, (this.seedPace[0] = 0);
+    for (let j = m; j < this.grains; j++) seedAim[j * 4 + 7] = 0, (seedWait[j + 1] = 0);
+    // (a new seed grows where it sits)
+    for (let j = how === "turn" ? this.grains + 1 : 0; j <= m; j++) seeds.set([...seedAim.subarray(j * 4, j * 4 + 3), 0], j * SEED), this.seedPace.fill(0, j * 4, j * 4 + 4);
     this.grains = how === "still" ? m : Math.max(this.grains, m);
-    if (how === "still") for (let j = 0; j <= m; j++) seeds[j * SEED + 3] = seedAim[j]!, (seedWait[j] = 0), (this.seedPace[j] = 0);
+    if (how === "still") for (let j = 0; j <= m; j++) seeds[j * SEED + 3] = seedAim[j * 4 + 3]!, (seedWait[j] = 0);
+  }
+  /** How many seeds it has. */
+  private kept = 0;
+  /** Seed `j` to its place on the head; how far out that is, 0 to 1. */
+  private seat(j: number): number {
+    const m = this.kept, head = this.heart, t = Math.sqrt((j + 0.6) / (m + 0.6)), r = head * 0.97 * t;
+    this.seedAim.set([r * Math.cos(j * TURN), r * Math.sin(j * TURN), 0.055 + 0.115 * Math.sqrt(1 - 0.94 * t * t), head * 1.02 / Math.sqrt(m + 2) * (0.8 + 0.2 * t)], (j + 1) * 4);
+    return t;
+  }
+  /** Its seeds jump out of the head, each to a place (in the flower's own measure) and a size of its own; null: back into it. */
+  strew(of: ((j: number) => { at: V3; size: number; wait: number }) | null): void {
+    this.seedAim[3] = of ? 0 : this.heart * 1.02;
+    for (let j = 0; j < this.kept; j++) {
+      this.seeds[(j + 1) * SEED + 7] = of ? -1 : 0;
+      if (!of) { this.seat(j); this.seedWait[j + 1] = 0.3 * rough(j); continue; }
+      const { at, size, wait } = of(j);
+      this.seedAim.set([...at, size], (j + 1) * 4);
+      this.seedWait[j + 1] = wait;
+      // (out, and up, before it comes down)
+      this.seedPace[(j + 1) * 4 + 2] = 5 + 3 * rough(j);
+    }
   }
 
   /**
    * Each petal to a place in some flower: the `i`th of `n` round a heart with so many seeds, which is at `at` (from this
-   * flower's own heart, in its own measure) and so large. `grown` 0: gone from sight once it is there.
+   * flower's own heart, in its own measure) and so large. `grown` 0: gone from sight once it is there. `leaf`: no petal
+   * but one of a pair of leaves, to the right and to the left.
    */
-  arrange(of: (p: number) => { i: number; n: number; seeds: number; at: V3; size: number; wait: number; grown?: number; spin?: number }): void {
+  arrange(of: (p: number) => { i: number; n: number; seeds: number; at: V3; size: number; wait: number; grown?: number; spin?: number; /** 1: out in the open */ air?: number; leaf?: boolean }): void {
     const { aim, now } = this;
     for (let p = 0; p < this.count; p++) {
-      const { i, n, seeds, at, size, wait, grown = 1, spin = 0 } = of(p), f = p * FIELDS;
+      const { i, n, seeds, at, size, wait, grown = 1, spin = 0, air = 0, leaf } = of(p), f = p * FIELDS;
       this.pose(p, i, n, headOf(seeds));
+      if (leaf) aim.set([i * Math.PI + (rough(p) - 0.5) * 0.5, 0.02, 0.62 + 0.2 * rough(p + 3), 1, 0.27, 0.6, 0.85], f);
       now[f + ANG]! += Math.round((aim[f + ANG]! - now[f + ANG]!) / (2 * Math.PI)) * 2 * Math.PI;
       aim[f + GROWN] = grown;
-      aim.set([...at, size, spin], f + AWAY);
+      aim.set([...at, size, spin, air], f + AWAY);
       this.wait[p] = wait;
     }
   }
   /** Petal `p` is here, so large and so tumbled, and nowhere on its way: falling, or in the wind (yearstage.ts moves it). */
   loose(p: number, at: V3, size: number, spin: number): void {
-    for (const list of [this.now, this.aim]) list.set([...at, size, spin], p * FIELDS + AWAY);
+    for (const list of [this.now, this.aim]) list.set([...at, size, spin, 1], p * FIELDS + AWAY);
     this.pace.fill(0, p * FIELDS + AWAY, p * FIELDS + SPIN + 1);
   }
   /** Pushes petal `p`: so fast, in its flower's own measure a second. */
@@ -273,7 +300,8 @@ export class Flower {
     this.seedWait.fill(0);
     this.now.set(this.aim);
     this.pace.fill(0);
-    for (let j = 0; j <= this.grains; j++) (this.seeds[j * SEED + 3] = this.seedAim[j]!), (this.seedPace[j] = 0);
+    for (let j = 0; j <= this.grains; j++) this.seeds.set(this.seedAim.subarray(j * 4, j * 4 + 4), j * SEED);
+    this.seedPace.fill(0);
     this.scale = this.size;
     this.step(0.001);
   }
@@ -298,13 +326,15 @@ export class Flower {
     while (this.petals > this.count && now[(this.petals - 1) * FIELDS + GROWN]! < 0.015) this.petals--;
     for (let j = 0; j <= this.grains; j++) {
       if (this.seedWait[j]! > 0) { this.seedWait[j]! -= dt; moving = true; continue; }
-      const left = this.seedAim[j]! - this.seeds[j * SEED + 3]!;
-      if (Math.abs(left) < 2e-5 && Math.abs(this.seedPace[j]!) < 1e-4) { this.seeds[j * SEED + 3] = this.seedAim[j]!; continue; }
-      moving = true;
-      this.seedPace[j]! += (left * 160 - this.seedPace[j]! * 15) * dt;
-      this.seeds[j * SEED + 3]! += this.seedPace[j]! * dt;
+      for (let f = 0; f < 4; f++) {
+        const to = this.seedAim[j * 4 + f]!, left = to - this.seeds[j * SEED + f]!;
+        if (Math.abs(left) < 2e-5 && Math.abs(this.seedPace[j * 4 + f]!) < 1e-4) { this.seeds[j * SEED + f] = to; continue; }
+        moving = true;
+        this.seedPace[j * 4 + f]! += f === 3 ? (left * 160 - this.seedPace[j * 4 + f]! * 15) * dt : (left * 62 - this.seedPace[j * 4 + f]! * 9.5) * dt;
+        this.seeds[j * SEED + f]! += this.seedPace[j * 4 + f]! * dt;
+      }
     }
-    while (this.grains && !this.seedAim[this.grains] && this.seeds[this.grains * SEED + 3]! < 1e-4) this.grains--;
+    while (this.grains && !this.seedAim[this.grains * 4 + 3] && this.seeds[this.grains * SEED + 3]! < 1e-4) this.grains--;
     const left = this.size - this.scale;
     if (Math.abs(left) > 1e-4) { this.scale += left * (1 - Math.exp(-5 * dt)); moving = true; }
     return moving;

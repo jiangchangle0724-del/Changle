@@ -8,6 +8,7 @@ import { reminderOf } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
 import { txns } from "../../../src/app/ledger";
 import { tellingOf } from "../../../src/app/onemoney";
+import { storyYear } from "../../../src/app/storyyear";
 import { reviewDue } from "../../../src/app/reviewDue";
 import type { StatementDue } from "../../../src/app/statements";
 import { unsorted } from "../../../src/app/unsorted";
@@ -77,6 +78,7 @@ const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, n
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
 const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
+export const Year = screen(() => import("./Year"), "Year", (m) => m.Year, "reportTitle");
 
 /**
  * What a button that opens a sheet needs. The sheet's code comes the first time it is asked for, from the moment the
@@ -157,6 +159,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   const unfiled = useMemo(() => store && sort ? unsorted(store).length : 0, [store, store?.changes]);
   const root = useRef<HTMLDivElement>(null);
   useSpendBars(root);
+  const [told, tell] = useState(false), yearly = useSheetButton(Year, () => tell(true));
   const [, redraw] = useState(0);
   // (a line of where the money went, under the mouse: its petals come forward)
   const [pointed, point] = useState<string | null>(null);
@@ -182,6 +185,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     return s.missing.length > 1 ? t("todoSince", { name, day, n: s.missing.length }) : t("todoOne", { name, day });
   };
   const due = review ? reviewDue(store, today) : null;
+  // (around the turn of the year, once there is enough of it to tell)
+  const year = storyYear(today), tale = year && of && of.months.filter((m) => m.month.startsWith(year) && m.lines > 9).length > 1 ? year : null;
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = home.lines > 0 && !isDemo() ? reminderOf(store) : null;
   const todo = [
@@ -189,6 +194,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     unfiled > 0 && sort && { key: "sort", said: t("sortPrompt", { n: unfiled }), why: t("sortPromptWhy"), go: sort },
     due && review && { key: "review", sign: MARK.month, said: t("reviewPrompt", { month: monthName(due) }), why: t("reviewPromptWhy"), go: () => review(due) },
     reminder && { key: "export", sign: MARK.lock, said: t("todoExport"), why: reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days }), go: privacy },
+    tale && { key: "year", sign: MARK.year, said: t("yearReady", { year: tale }), why: t("yearReadyWhy"), go: yearly.onClick },
   ].filter((x) => !!x);
   return <div ref={root} class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {standalone() && <PullSync store={store} refresh={() => redraw((n) => n + 1)} />}
@@ -233,5 +239,6 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           open={(i) => i.kind === "copies" || !spent ? ledger(null) : spent(i.pick)} />}
       {invite}
     </div>
+    {told && tale && <Year store={store} year={tale} back={() => tell(false)} />}
   </div>;
 }

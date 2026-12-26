@@ -3352,6 +3352,7 @@ try {
       return pen.getImageData(0, 0, 60, 60).data.filter((a, i) => i % 4 === 3 && a > 200).length > 700;
     })()`, "the flower is drawn");
     await flower.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await until(home, '!document.querySelector(".bloom-stage").hasAttribute("data-moving")', "the flower is open and at rest");
     const bed = (await flower.boundingBox())!, touched = (x: number, y: number) => home.touchscreen.tap(bed.x + bed.width * x, bed.y + bed.height * y);
     await touched(0.27, 0.37);
     assert.equal(await asked.innerText(), "住房\n$1,750.00\n54%");
@@ -3365,6 +3366,39 @@ try {
     await home.goBack();
     await months.waitFor();
     await home.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    // the year told in petals: not offered in November on the home, but over the year's report; on by a tap anywhere and
+    // back by one on the left, a figure in each scene; and at its end a picture without an amount, until one is asked for
+    assert.equal(await home.getByText("你的 2026，开成了一朵花", { exact: true }).count(), 0);
+    await home.locator(".month-more").tap();
+    await home.getByRole("button", { name: "年度报告", exact: true }).first().tap();
+    await home.getByRole("button", { name: "看 2026 开成什么花", exact: true }).tap();
+    const tale = home.locator("dialog.year"), told = (words: string) => tale.locator(".year-words").getByText(words, { exact: true }).waitFor();
+    await tale.getByRole("heading", { name: "你的 2026", exact: true }).waitFor();
+    await tale.getByRole("button", { name: "看它们开花", exact: true }).tap();
+    await told("6 个月，一共花了");
+    await home.touchscreen.tap(300, 420);
+    await told("花得最多的一个月");
+    await home.touchscreen.tap(20, 420);
+    await told("6 个月，一共花了");
+    await home.keyboard.press("ArrowRight");
+    for (const words of ["合在一起，是这样一朵花", "去得最多的一家"]) { await tale.getByRole("button", { name: "下一张", exact: true }).tap(); await told(words); }
+    while (!await tale.locator(".year-poster").count()) await tale.getByRole("button", { name: "下一张", exact: true }).tap();
+    const poster = tale.locator(".year-poster"), drawn = (): Promise<number> => poster.evaluate((it: HTMLCanvasElement) => { const { data } = it.getContext("2d")!.getImageData(0, 0, it.width, it.height); let sum = 0; for (let i = 0; i < data.length; i += 41) sum = (sum * 31 + data[i]!) % 1_000_003; return it.width === 1080 && it.height === 1440 ? sum : 0; });
+    await until(home, `document.querySelector(".year-poster").width === 1080`, "the picture is drawn");
+    await home.waitForTimeout(400);
+    const plain = await drawn();
+    await tale.getByLabel("写上金额", { exact: true }).check();
+    await home.waitForTimeout(400);
+    assert.notEqual(await drawn(), plain, "the amounts are written on it when they are asked for");
+    const saved = home.waitForEvent("download");
+    await tale.getByRole("button", { name: "存成图片", exact: true }).tap();
+    assert.equal((await saved).suggestedFilename(), "moneylens-2026.png");
+    await home.goBack();
+    await tale.waitFor({ state: "detached" });
+    await home.getByRole("heading", { name: "年度报告", exact: true }).waitFor();
+    await home.goBack();
+    await home.goBack();
+    await months.waitFor();
     // the month's line on the overview: by the day under the finger, then back to all of it
     await home.locator(".month-more").tap();
     const line = home.locator(".overview-hero .month-line"), figure = home.locator(".overview-hero-amount");

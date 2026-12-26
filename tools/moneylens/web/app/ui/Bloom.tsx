@@ -6,48 +6,20 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bloomOf, worthOf, type Bloom } from "../../../src/app/bloom";
 import { namedOf, stackOf, type MonthSum } from "../../../src/app/month";
-import { exponentOf } from "../../../src/core/money";
 import { getLang, t } from "../i18n";
 import { HEART, stage, type Plant, type Stage } from "./bloomstage";
 import { categoryClass } from "./category";
 import { bar, monthText, shareText, shortMonth } from "./charts";
 import { amountText } from "./common";
-import type { Rgb } from "./flower3d";
 import { Chevron, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
 import { gestures } from "./motion";
+import { inksOf, PETAL, roundText } from "./petals";
 
 /** The space between two parts of a bar, and between a bar's top and the room above it. */
 const GAP = 2, HEAD = 4, BAR = 24;
 /** A part thinner than this is drawn with the rest. */
 const THIN = 6;
-
-const linear = (c: number): number => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
-/** The petals' colours, as the stylesheet has them (Bloom.css: `.petal`): asked for by painting a dot of each. */
-function inks(within: HTMLElement): (category: string | null) => Rgb {
-  const known = new Map<string | null, Rgb>(), dot = document.createElement("canvas");
-  dot.width = dot.height = 1;
-  const pen = dot.getContext("2d", { willReadFrequently: true })!;
-  return (category) => {
-    let ink = known.get(category);
-    if (ink) return ink;
-    const probe = document.createElement("span");
-    probe.className = `petal ${categoryClass(category)}`;
-    within.append(probe);
-    pen.fillStyle = getComputedStyle(probe).color;
-    pen.fillRect(0, 0, 1, 1);
-    probe.remove();
-    const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
-    known.set(category, ink = [linear(r!), linear(g!), linear(b!)]);
-    return ink;
-  };
-}
-
-/** "$50": what a petal is worth, which is always a round amount. */
-const roundText = (minor: number, currency: string): string => amountText(minor, currency).replace(exponentOf(currency) ? /\.0+$/ : /$^/, "");
-
-/** A petal, for the line that says what one is worth. */
-const PETAL = "M6 16C2.6 12.6.8 9.2.8 5.8.8 2.6 3 .4 6 .4s5.2 2.2 5.2 5.4c0 3.4-1.8 6.8-5.2 10.2Z";
 
 /** Whether they have grown before the person's eyes since the page was opened: after that they are simply there. */
 let grown = false;
@@ -66,7 +38,7 @@ export function Blooms({ months, month, choose, currency, categoryText, open, ru
   const canvas = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<Stage | null>(null);
-  const ink = useRef<ReturnType<typeof inks>>();
+  const ink = useRef<ReturnType<typeof inksOf>>();
   const [flat, setFlat] = useState(false);
   const [picked, pick] = useState<Part | null>(null);
   const [over, hover] = useState<Part | null>(null);
@@ -89,7 +61,7 @@ export function Blooms({ months, month, choose, currency, categoryText, open, ru
   useEffect(() => {
     const it = canvas.current!, partOf = (group: number | null): Part | null => (group === null ? null : group === HEART ? "kept" : { category: now.current.order[group] ?? null });
     let live = true;
-    ink.current = inks(root.current!);
+    ink.current = inksOf(root.current!);
     const start = (): void => {
       scene.current = stage(it, {
         grown, failed: () => setFlat(true),
