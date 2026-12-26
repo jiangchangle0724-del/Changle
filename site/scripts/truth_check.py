@@ -321,7 +321,7 @@ def single(browser):
     ok(pg.locator(".td-cardbox").count() == 1 and card_text(pg) == text, "after a reload, the card is still on the table")
     kept = pg.evaluate("() => Object.entries(localStorage).filter(([k]) => k.includes('truth')).map(([k, v]) => k + '=' + v.slice(0, 80))")
     ok(any("changle.truth.own.v1" in k for k in kept), "the table's own cards are kept on the phone")
-    ok(any("changle.truth.seen.v1" in k for k in kept), "and which cards this phone has dealt")
+    ok(any("changle.truth.met.v2" in k for k in kept), "and which cards this phone has met")
     dock(pg).last.click()
     ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000), "and the game goes on")
     ok(not pg._errs, f"no page errors {pg._errs[:3]}")
