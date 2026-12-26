@@ -526,6 +526,8 @@ try {
   const phone = await phones.newPage();
   const standalone = async (on: Page) => {
     await on.addInitScript(() => {
+      // (an iPhone's own word for it: from here on the page scrolls in a box of its own, site/src/lib/ownScroll.ts)
+      Object.defineProperty(navigator, "standalone", { value: true });
       const media = matchMedia.bind(window);
       window.matchMedia = (query) => {
         const result = media(query);
@@ -564,6 +566,12 @@ try {
   };
   await screen(phone, "standalone-home");
   await withinInsets(phone);
+  // Its tabs stay at the foot whatever the keyboard did: the page scrolls in a box, the window never.
+  await phone.waitForFunction(() => document.documentElement.classList.contains("is-boxed"));
+  await phone.evaluate(() => window.scrollTo(0, 200));
+  assert.deepEqual(await phone.evaluate(() => [document.body.scrollTop, scrollY, document.documentElement.getBoundingClientRect().top]), [200, 200, 0]);
+  await withinInsets(phone);
+  await phone.evaluate(() => window.scrollTo(0, 0));
   let checks = 0;
   const current = readFileSync("dist/app/version.txt", "utf8");
   await phone.route("**/version", (route) => route.fulfill({ contentType: "text/plain", body: ++checks === 1 ? current : "nextBuild" }));

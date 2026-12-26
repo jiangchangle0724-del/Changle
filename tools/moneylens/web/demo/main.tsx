@@ -8,11 +8,12 @@ import { Demo } from "../app/ui/Demo";
 import { Note, todayHere } from "../app/ui/common";
 import { t } from "../app/i18n";
 import { setDemoRoom } from "../app/ui/room";
-import { standalone } from "../app/ui/install";
+import { holdStill, standalone } from "../app/ui/install";
 import { followLetters } from "../app/ui/letters";
 
 document.documentElement.toggleAttribute("data-standalone", standalone());
 followLetters();
+holdStill();
 document.documentElement.addEventListener("click", () => {});
 
 const place = (): HTMLElement => {
