@@ -38,6 +38,8 @@ function keep(x: Open | null) {
 
 /** videos this screen's player was refused that play on YouTube itself: find.ts takes one when no other video of the song comes up */
 export const THERES = new Set<string>();
+/** videos this screen's player was refused, there or anywhere: not looked at again (find.ts) */
+export const REFUSED = new Set<string>();
 
 export const watchUrl = (yt: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(yt)}`;
 

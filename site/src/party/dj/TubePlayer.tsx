@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
 import { appleTouch } from "./device";
-import { THERES } from "./out";
+import { REFUSED, THERES } from "./out";
 import type { Speaker } from "./speaker/speaker";
 import { loadYt, tapFirst, Tube, type TubeStatus } from "./tube";
 import { EmptyState } from "../../ui/EmptyState";
@@ -185,6 +185,7 @@ export function TubePlayer({
       },
       bad: (yt, there) => {
         const L = latest.current;
+        REFUSED.add(yt);
         // YouTube won't play it here: the room has another video found for it, or goes on without it
         if (L.target?.yt === yt) {
           back(0.6);

@@ -625,6 +625,11 @@ code). On:
   KTV version at once; a pasted YouTube link plays as it is; a playlist from another app comes as `sing`, and the speaker
   finds each one's KTV version as it's up next (`find.ts`), or its original.
 * A song on the 歌单 already in its original (the DJ's own pick, say) can still be asked for to sing.
+* Many a KTV version is kept to YouTube's own site by whoever has the rights to the song, and only the player says so (error
+  150; the Data API and oEmbed both call it playable): the first one tried on the live site was. So the big screen tries the
+  song's next version, `DECK.singTries` videos in all, the original last (`tries`, `find.ts`, `REFUSED` in `out.ts`), and only
+  then opens it on YouTube. They're all from the one search, which looks at 12 videos instead of 6 for the same price.
+* 唱完了 and its applause only for a song that was on for 20 seconds (`DECK.sungMs`): one that wouldn't play had some too.
 * It costs one of the day's searches a song (the rooms server keeps each answer). To do: the KTV versions of our own party
   songs, found once and kept with them, so the songs people sing most cost nothing.
 * `scripts/dj_ktv_check.py [zh|en] [--axe]`; what counts as a KTV version, `tests/dj-party.test.ts`.
