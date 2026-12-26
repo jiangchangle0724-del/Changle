@@ -1187,6 +1187,10 @@ why, for whoever works here next:
   without signing in, and say how long the rest are (`YtHit.s`, seconds). A search puts what's longer than
   a song (`LONG_S`, ten minutes) after the songs, and names what it left out and why (`out`, Dec 24); the phones show each one's length, a long one in amber,
   and a pasted playlist's long ones start unticked. Answers kept from before have no lengths.
+- **Some names find nothing at all on YouTube's search**, whatever is asked with them and with nothing left out: 辣台妹, by
+  頑童MJ116 (Steve on Dec 26: "我搜辣台妹就没有，辣台 就能找到辣台妹的歌？"). `/yt/search` then asks once more by a little less
+  (`lessOf`: each Chinese word of three characters or more less its last), and what has the whole name comes first. Another
+  hundred units, only when the first found nothing.
 - **The page opened at /dj is the page at /tv/CODE** (`router.ts` `readdress`). Till Dec 21 the first
   sheet closed on it (the shared phone's 点歌) took the page for another one and started it over, the
   music with it.
