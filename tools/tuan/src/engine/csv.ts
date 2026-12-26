@@ -1,3 +1,4 @@
+import { bagsOf } from "./party";
 import { askedOf } from "./present";
 import { clockOf } from "./slots";
 import { lineAmount } from "./money";
@@ -39,8 +40,8 @@ function phone(value: string): string {
   return digits;
 }
 
-/** What was asked for with an order; and who it's for with the card, where it's a gift (送礼物, T158). */
-const noteOf = (order: Order): string => [order.to && [order.to.name, phone(order.to.phone)].filter(Boolean).join(" "), order.to?.words, askedOf(order)].filter(Boolean).join(" · ");
+/** What was asked for with an order; who it's for with the card, where it's a gift (送礼物, T158); and whose is what, where several people filled it (一起点, T169). */
+const noteOf = (order: Order): string => [bagsOf(order).length > 1 && bagsOf(order).map(({ name, lines }) => `${name}: ${lines.map((line) => `${line.name} ×${quantity(line.unit, line.qty)}`).join(", ")}`).join("; "), order.to && [order.to.name, phone(order.to.phone)].filter(Boolean).join(" "), order.to?.words, askedOf(order)].filter(Boolean).join(" · ");
 
 /** The orders of a group buy as the text of a CSV file. */
 export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvWords): string {

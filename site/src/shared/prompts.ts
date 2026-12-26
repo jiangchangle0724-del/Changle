@@ -61,10 +61,12 @@ export function awardsOf(people: readonly string[], tally: Readonly<Record<strin
 
 /**
  * 越玩越深: how deep the `n`th card of a game wants to be (DEPTH in data/prompts.ts: 1 is 日常, 4 is
- * 辣). It starts in the shallows, gets to the bottom by the twentieth or so, and every fourth card
- * comes up for air. A table that asked for 辣 starts a step further down.
+ * 辣, 5 is 特辣). It starts in the shallows, gets to the bottom by the twentieth or so, and every fourth
+ * card comes up for air. A table that asked for 辣 (`hot` 1) starts a step further down, one that asked
+ * for 特辣 (2) two steps, and goes all the way.
  */
-export const depthAt = (n: number, spicy = false) => (n % 4 === 3 ? 1.5 : Math.min(4, (spicy ? 2 : 1) + n / 6));
+export const depthAt = (n: number, hot: 0 | 1 | 2 = 0) => (n % 4 === 3 ? 1.5 : Math.min(hot === 2 ? 5 : 4, 1 + hot + n / 6));
+const heatOf = (packs: readonly string[]): 0 | 1 | 2 => (packs.includes("extreme") ? 2 : packs.includes("spicy") ? 1 : 0);
 /** How many of the next cards that fit are looked at for one of the right depth (a few would soon be only those passed over). */
 const LOOK = 40;
 /** How a game picks among them: how many cards it has dealt, how deep each place in the list goes, and its dice. */
@@ -107,13 +109,21 @@ export function deal(
   }
   let pick = next[0];
   if (pace && next.length > 1) {
-    const want = depthAt(pace.n, packs.includes("spicy"));
+    const want = depthAt(pace.n, heatOf(packs));
     // (far too deep for now isn't dealt at all, while there's anything else)
     const weight = next.map((k) => (pace.depth(pile[k]) - want > 2 ? 0 : Math.exp(-0.7 * Math.abs(pace.depth(pile[k]) - want))));
     let roll = (pace.random ?? Math.random)() * weight.reduce((sum, w) => sum + w, 0);
     pick = next.find((_, j) => (roll -= weight[j]) < 0) ?? pick;
   }
   return pile.splice(pick, 1)[0];
+}
+
+/**
+ * A pile knows the cards its list had when it was laid, and a table can go on for days: the ones written since
+ * (places `from` up to `to`) join it, anywhere among those left. `int(n)`: a number under n.
+ */
+export function joinIn(pile: number[], from: number, to: number, int: (n: number) => number) {
+  for (let i = from; i < to; i++) if (!pile.includes(i)) pile.splice(int(pile.length + 1), 0, i);
 }
 
 /** How many of `packs`' cards are still in `pile`. */

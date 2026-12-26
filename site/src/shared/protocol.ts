@@ -195,6 +195,7 @@ export type RoomEvent =
   | { k: "call"; pid: string; on: boolean }
   /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
   | { k: "turn"; by: string; g: GameId; f: number; v: number }
+  /** in the lobby `by` is the host, or whoever said 想玩: the table turns to their game by itself */
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
   | { k: "join"; pid: string }
   | { k: "left"; pid: string }

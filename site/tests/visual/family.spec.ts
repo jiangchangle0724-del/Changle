@@ -51,7 +51,7 @@ for (const lang of ['zh', 'en'] as const) {
     // the third rule frame's penalty version: words and a picture without a drink
     await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => (f.custom ?? f).say[lang]));
     await page.goto('/g/truth-or-dare/play');
-    // how spicy is in the sheet behind the line above the button
+    // how spicy has keys of its own over the table; a family has none, and the line above the button says mild
     const heats = page.getByRole('group', { name: zh ? '尺度' : 'Level' }).getByRole('button');
     await expect(page.locator('.game-setup-says')).toContainText(zh ? '温和' : 'Mild');
     await page.locator('.game-setup').click();
@@ -65,7 +65,6 @@ for (const lang of ['zh', 'en'] as const) {
     await page.goto('/g/draw-and-guess');
     await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => f.say[lang]));
     await page.goto('/g/truth-or-dare/play');
-    await page.locator('.game-setup').click();
     await expect(heats).toHaveCount(3);
   });
 }

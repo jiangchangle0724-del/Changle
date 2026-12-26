@@ -188,7 +188,8 @@ function head(c: Pen, s: Shot, x: number, right: number, y: number, k: number, p
   const kind = SAYS[s.kind][s.lang];
   c.fillText(kind, x + 72 * k, y + 3 * k);
   let end = x + 72 * k + c.measureText(kind).width + 14 * k;
-  for (let i = 1; i < s.heat; i++, end += 40 * k) icon(c, "flame", end, y - 25 * k, 46 * k, p.night, p.stop);
+  // (two flames and three, as on the card and on the keys)
+  for (let i = s.heat > 1 ? 0 : s.heat; i < s.heat; i++, end += 36 * k) icon(c, "flame", end, y - 25 * k, 46 * k, p.night, p.stop);
   if (!s.name) return;
   c.font = `800 ${40 * k}px ${p.text}`;
   const name = fitName(s.name, Math.max(120 * k, right - end - 90 * k), (t) => c.measureText(t).width);

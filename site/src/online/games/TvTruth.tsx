@@ -266,7 +266,11 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       set={<TruthRoom inline className="is-tv" heat={v.heat} mood={mood} flash={pop} />}
       round={
         <RoundTag>
-          {v.heat >= 2 ? <Flame size={26} strokeWidth={2.6} aria-hidden="true" /> : null}
+          <span className="tvtd-flames" data-heat={v.heat} aria-hidden="true">
+            {Array.from({ length: v.heat }, (_, i) => (
+              <Flame key={i} size={30} strokeWidth={2.4} />
+            ))}
+          </span>
           {v.heat === 3 ? tx("特辣", "Extreme") : v.heat === 2 ? tx("辣", "Spicy") : tx("温和", "Mild")}
         </RoundTag>
       }
