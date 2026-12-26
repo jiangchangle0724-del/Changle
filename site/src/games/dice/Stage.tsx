@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useReducedMotion } from "motion/react";
 import { Die } from "../../components/Dice";
 import { Glass } from "../../components/Glass";
@@ -98,6 +98,15 @@ const newSeed = () => Math.floor(Math.random() * 0xffffff);
 /** Thrown without a hand on it (the button, a shake): up the screen, a little to one side. */
 export const tossed = (): DiceFling => ({ x: Math.round(Math.random() * 90 - 45), z: -55 - Math.round(Math.random() * 40), seed: newSeed() });
 
+/** Where the still picture stands: in the middle of the box, as large as fits there. `u`: one of its units, in the page's own pixels. */
+function stillIn(el: HTMLElement, canvas: HTMLElement, tv: boolean): { u: number; x: number; y: number } | null {
+  const c = canvas.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  if (!c.width || !b.width) return null;
+  const at = tv ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height };
+  return { u: Math.min(at.w / FIT.wide, at.h / FIT.tall), x: at.x + at.w / 2, y: at.y + at.h / 2 };
+}
+
 export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label, dice, sweets, tag, drinker, tv = false, className = "", children }: StageProps) {
   const { tr } = useStore();
   const box = useRef<HTMLDivElement>(null);
@@ -125,6 +134,12 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     return () => window.clearTimeout(id);
   }, [deep]);
   const [flat, setFlat] = useState<{ shot: Shot; rolling: boolean; held: boolean; level: number; u: number; x: number; y: number }>({ shot: "table", rolling: false, held: false, level: 0.3, u: 40, x: 0, y: 0 });
+  // (before the first of it is painted: for a moment the table stood small in the corner of the screen, then jumped)
+  useLayoutEffect(() => {
+    const at = box.current && cv.current && stillIn(box.current, cv.current, tv);
+    if (at) setFlat((f) => ({ ...f, ...at }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const el = box.current;
@@ -168,10 +183,8 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
         }
         sized = k;
       }
-      const u = Math.min(want.w / FIT.wide, want.h / FIT.tall) / shown;
-      const x = (want.x + want.w / 2) / shown;
-      const y = (want.y + want.h / 2) / shown;
-      setFlat((f) => (Math.abs(f.u - u) < 0.05 && Math.abs(f.x - x) < 0.5 && Math.abs(f.y - y) < 0.5 ? f : { ...f, u, x, y }));
+      const at = stillIn(el, canvas, tv);
+      if (at) setFlat((f) => (Math.abs(f.u - at.u) < 0.05 && Math.abs(f.x - at.x) < 0.5 && Math.abs(f.y - at.y) < 0.5 ? f : { ...f, ...at }));
       dirty = true;
     };
     const settle = (dt: number) => {
