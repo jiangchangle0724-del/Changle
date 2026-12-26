@@ -75,6 +75,16 @@ export function SaveBar({ busy, onDrop }: { busy: boolean; onDrop: () => void })
   );
 }
 
+/** What was half written as its sheet was shut (halfway.ts) is back in it: said, with a way to begin again. */
+export const LeftHere = ({ onFresh }: { onFresh: () => void }) => (
+  <p class="hint row-between">
+    <span>{t("halfHere")}</span>
+    <button type="button" class="link-btn" onClick={onFresh}>
+      {t("halfFresh")}
+    </button>
+  </p>
+);
+
 /**
  * A tap on the way to another page with a change unsaved: held, and asked about, in the sheet this gives back.
  * `onSave` is told where they were going: true, and the page goes on there; false (it says why not), and it stays; or

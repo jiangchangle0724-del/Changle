@@ -16,8 +16,10 @@ async function renew(page: Page, forGood = false): Promise<() => number> {
     if (asked.isNavigationRequest()) opened++;
     const [file] = asked.url().split("?");
     if (!/\/assets\/[^/]+\.(?:js|css)$/.test(file!)) return route.fallback();
-    if (!opened) lost.add(file!);
-    return !opened || (forGood && lost.has(file!)) ? route.fulfill({ status: 404, contentType: "text/plain", body: "not found" }) : route.fallback();
+    // (HEAD: the page asking whether the script it came with is still there)
+    const looks = asked.method() === "HEAD";
+    if (!opened && !looks) lost.add(file!);
+    return !opened || (forGood && (looks || lost.has(file!))) ? route.fulfill({ status: 404, contentType: "text/plain", body: "not found" }) : route.fallback();
   });
   return () => opened;
 }

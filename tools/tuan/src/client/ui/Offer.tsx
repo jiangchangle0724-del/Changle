@@ -36,6 +36,7 @@ import { Options } from "./Options";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { LastTime, useLastTime } from "./LastTime";
 import { reopened } from "../again";
+import { halfway, leave } from "../halfway";
 import { checkoutPages } from "./lazy";
 import { SectionTabs } from "./Tabs";
 import { HowSheet } from "./Ways";
@@ -198,7 +199,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
-  const typed = useRef<Typed | null>(resume?.form ?? null);
+  const typed = useRef<Typed | null | undefined>();
+  // (and on this phone till it's ordered: halfway.ts. An order being changed has its own)
+  const typedAt = `order.${offerId}`;
+  if (typed.current === undefined) typed.current = resume?.form ?? (changeCode || together ? null : halfway<Typed>(typedAt));
 
   const held = useMemo(() => new Map((changing?.order.status === "cancelled" ? [] : (changing?.order.lines ?? [])).map((line) => [line.itemId, line.qty])), [changing]);
   const setCart = (next: Cart) => {
@@ -518,7 +522,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         }}
         changing={changing}
         typed={typed.current}
-        onTyped={(now) => (typed.current = now)}
+        onTyped={(now) => {
+          typed.current = now;
+          if (!changeCode && !together) leave(typedAt, now);
+        }}
         onBack={leaveCheckout}
         onAdjust={adjust}
         onClosed={async () => {
@@ -531,6 +538,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         onLook={load}
         onWrapped={(token, lines) => {
           removeOrdered(offerId, lines);
+          leave(typedAt, null);
           go(`${BASE}/g/${token}`, { replace: true });
         }}
         onDone={(order) => {
@@ -540,6 +548,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
           if (!changeCode && !together) {
             removeOrdered(offerId, order.order.lines);
             keepFrom(offerId, null);
+            leave(typedAt, null);
           }
           handOver(order);
           // (in checkout's own step: back from the order is the shop, or the group buy, not a checkout with nothing left in it)

@@ -20,6 +20,7 @@ import { LISTED } from "../../engine/words";
 import { ApiFail, photoUrl } from "../api";
 import { getCustoms, getShopCustom, moveShopCustom, sendShopCustomPhoto, writeShopCustom } from "../api-custom";
 import { cents, centsText } from "../cents";
+import { leave, useHalfway } from "../halfway";
 import { getLang, slotDayWords, t, whenText, type Key } from "../i18n";
 import { IconMade, STATUS_WORDS } from "./CustomCard";
 import { Known, NoteForm, SaveNote } from "./CustomerNote";
@@ -125,6 +126,7 @@ function useCustoms(slug: string) {
         played.set(one.code, { one: next, notes: played.get(one.code)?.notes ?? samplesOf({ plan: page.plan, slug, now: page.now }).find((each) => each.one.code === one.code)?.notes ?? [] });
         drawAgain((n) => n + 1);
       } else next = (await moveShopCustom(one.code, what)).custom;
+      if (what.do === "quote") leave(`quote.${one.code}`, null);
       setPage((was) => was && { ...was, customs: was.customs.map((each) => (each.code === one.code ? next : each)) });
       const said = DONE_WORDS[what.do];
       if (said) setToast(t(said));
@@ -410,6 +412,7 @@ export function CustomOne({ slug, code, query }: { slug: string; code: string; q
           real.setPage(got);
         }
       }
+      if (moves[0].do === "quote") leave(`quote.${code}`, null);
       const said = DONE_WORDS[moves[moves.length - 1].do];
       if (said) setToast(t(said));
       setAsking(null);
@@ -579,6 +582,7 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
           {t("talkTitle")}
         </h2>
         <Talk
+          code={one.code}
           notes={notes}
           mine="shop"
           theirs={one.name || t("csThey")}
@@ -714,7 +718,7 @@ function QuoteSheet({ one, plan, now, busy, onClose, onSend }: { one: ShopCustom
   const [day, setDay] = useState(one.day);
   const [picking, setPicking] = useState(false);
   const [holds, setHolds] = useState<number>(3);
-  const [words, setWords] = useState(one.quote?.words ?? "");
+  const [words, setWords] = useHalfway(`quote.${one.code}`, one.quote?.words ?? "");
   const [tried, setTried] = useState(false);
   const read = cents(price);
   const good = read !== null && read >= QUOTE_LEAST && read <= CUSTOM_PRICE_MAX ? read : null;
