@@ -444,6 +444,7 @@ export function rememberOrder(page: OrderPage, tail: string): void {
 // ---------- 照上次的来一份 (T187, src/engine/again.ts): what was in the last order at each shop, on this phone alone ----------
 
 type LastAt = LastOrder & { slug: string };
+const LAST_KEPT = 20;
 const lastOrders = (): LastAt[] => readJson<LastAt[]>("tuan.last", []).filter((one) => one && typeof one.slug === "string" && typeof one.at === "number" && Array.isArray(one.lines));
 /** The latest one at its shop is kept, the shops ordered from latest first; one that's called off isn't. */
 function noteLast({ order, offer, shop }: OrderPage): void {
@@ -455,8 +456,11 @@ function noteLast({ order, offer, shop }: OrderPage): void {
   const last: LastAt = { slug: shop.slug, code: order.code, offerId: offer.id, at: order.createdAt, done: order.picked, lines };
   write("tuan.last", JSON.stringify((order.status === "cancelled" ? rest : [last, ...rest]).slice(0, LAST_KEPT)));
 }
-const LAST_KEPT = 20;
-export const lastAt = (slug: string): LastOrder | null => lastOrders().find((one) => one.slug === slug) ?? null;
+export function lastAt(slug: string): LastOrder | null {
+  const last = lastOrders().find((one) => one.slug === slug);
+  // (我的 looks at how each order stands: in their hands by now, though its own page wasn't opened since)
+  return last ? { ...last, done: last.done || !!myOrders().find((one) => one.code === last.code)?.card?.picked } : null;
+}
 /** An order from before this was kept: asked for once, for the next time its shop is looked at. */
 export async function recallLast(slug: string): Promise<void> {
   if (lastAt(slug)) return;
