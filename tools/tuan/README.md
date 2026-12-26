@@ -305,7 +305,15 @@ it (and with the other usual pages, once the phone is idle), so it's there by th
 opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
 asked for again. That takes an address of its own (`src/client/again.ts`, which every page and every sheet fetched later goes
 through; a rule in `design.test.mjs` sees to it): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
-in 2026). `checkout-upgrade.spec.ts` holds both pages to a weight. The build (`scripts/build.mjs`) sorts out the rest:
+in 2026). `checkout-upgrade.spec.ts` holds both pages to a weight.
+
+A page can also be older than the site (T196): left open in WeChat for a day, it asks for scripts by names that went with
+the last deploy, and no asking again brings them. So when a script won't come, `again.ts` looks whether the page's own
+is still there (`HEAD`); where it isn't, the page is opened again, at the address the tap was going to, 去结算 too.
+Once a minute at most (`tuan.renewed`), and never for what nobody has tapped yet. What was being written is kept
+(写到一半的, below), and the cart is. `renewed.spec.ts`.
+
+The build (`scripts/build.mjs`) sorts out the rest:
 
 - what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
 - the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
@@ -2060,6 +2068,16 @@ Every settings page of the back office does the same with a change until it's sa
 save. A change is kept on this phone as it's made and is back when the page is opened again (上次改的还没保存), unless
 the shop has changed since: a plan is one thing (`useEdits`), 装修店铺 goes field by field (`LeftFields`). A tap on a
 link to another page is held and asked about (`useLeaving`): saved on the way, it goes on to where it was going.
+
+## 写到一半的
+
+What somebody is writing is on their phone till it's sent (T197, `src/client/halfway.ts`): checkout as a whole (who, where, a
+note, a gift's card), a message on an order or on something made to order, a review with its stars, a question about a good
+and an answer to one, a problem being told and the shop's answer, a price for something made to order, a booking, a gift
+being taken. A call, a stray tap beside the sheet, a page WeChat put away: opened again, the box has it. Sent, it's gone;
+left for two days, it goes by itself; twelve of them at most. Nothing of it is sent anywhere (the privacy page says so).
+What a shop writes down of somebody else, 记一单 with their name and number, is that tab's alone (`sessionStorage`), and the
+sheet says 上次写到一半的，还在 with 重新写 beside it. Pictures picked aren't kept. `halfway.spec.ts`.
 
 ## 定时开团和开团提醒
 
