@@ -190,20 +190,27 @@ function Coming() {
         <p class="hint">{t("growthComingNone")}</p>
       ) : (
         <>
-          <div class="rep-nums">
-            <Stat label="growthSaw" value={page.seen} />
-            <Stat label="growthTried" value={page.tried} />
-            <Stat label="growthTapped" value={page.opened} />
-            <Stat label="growthApplied" value={page.applied} />
-          </div>
-          <ol class="rep-goods">
-            {page.sources.map((row) => (
-              <li key={row.source}>
-                <span class="rep-good">{t(row.source === "friend" ? "growthFromFriend" : sourceLabels[row.source])}</span>
-                <span>{t("growthComingBy", { s: row.seen, t: row.tried, o: row.opened })}</span>
-              </li>
-            ))}
-          </ol>
+          <table class="sheet-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("growthFrom")}</th>
+                <th scope="col">{t("growthSaw")}</th>
+                <th scope="col">{t("growthTried")}</th>
+                <th scope="col">{t("growthTapped")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[{ ...page, source: null }, ...page.sources].map((row) => (
+                <tr key={row.source ?? ""}>
+                  <th scope="row">{t(row.source === null ? "growthAll" : row.source === "friend" ? "growthFromFriend" : sourceLabels[row.source])}</th>
+                  <td>{row.seen}</td>
+                  <td>{row.tried}</td>
+                  <td>{row.opened}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>{t("growthAsked", { n: page.applied })}</p>
         </>
       )}
       <p class="hint">{t("growthComingHint")}</p>

@@ -2186,6 +2186,11 @@ The whole tool's growth, for the site's owner only (Steve's "继续", 2026-12-12
   the same count as 开了店. While applications wait, a button to the owner's home to answer them.
   How many people see `/tuan/sell` is in Cloudflare's visitor statistics, not here.
 
+谁在看开店页 (T184; `newcomersOf` in `src/server/store.ts`, `GET /tuan/api/owner/coming`): the two pages for merchants, 开店 and the
+halls', over thirty days: how many phones and computers saw them, tried a list there and tapped 免费开店, what brought them
+(the picture sent to a friend, T180, and links are `friend`), and how many shops were asked for. It's asked by itself, after the
+page: D1's free plan allows fifty questions a request, and 增长 asks nearly that many.
+
 ## 帮人开店
 
 Someone wants a shop and doesn't know where to start (T122): the site's owner gets it ready and sends a link, and they take it.
