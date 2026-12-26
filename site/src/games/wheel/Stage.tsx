@@ -218,7 +218,7 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       el.style.setProperty("--wheel-r", `${r}px`);
       if (live.current.show && want && seen && !scrolled && !still && Math.hypot(x - want.x, y - want.y) + Math.abs(r - want.r) > 4) glide = { ...seen, t0: performance.now() };
       want = { x, y, r };
-      live.current.show?.place(b.height / 2, r);
+      live.current.show?.place(b.height / 2, r, b.width / 2);
       if (glide) {
         const k = arrived((performance.now() - glide.t0) / 1000);
         x = glide.x + (x - glide.x) * k;

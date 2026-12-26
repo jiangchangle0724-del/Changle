@@ -206,7 +206,8 @@ export function LedgerPage({ id }: { id: string }) {
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
   const [inviting, setInviting] = useState<"send" | "change" | null>(() => (wasStarted(id) ? "send" : null));
   useEffect(() => doneStarting(id), [id]);
-  const [people, setPeople] = useState(false);
+  /** 成员 is open; a person's id: on their line */
+  const [people, setPeople] = useState<boolean | string>(false);
   /** 大家的邮箱 is open, from 结清 or from 成员 (Mails.tsx) */
   const [mails, setMails] = useState(false);
   useBookOpen(account);
@@ -536,7 +537,7 @@ export function LedgerPage({ id }: { id: string }) {
               <SettleNudge ledger={ledger} me={me} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
           {!locked && <SoloNudge ledger={ledger} me={me} lang={lang} />}
-          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} mayChange={!locked} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : () => setPeople(true)} />
+          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} mayChange={!locked} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : setPeople} />
           {steps.show && !locked && (
             <Checklist
               lang={lang}

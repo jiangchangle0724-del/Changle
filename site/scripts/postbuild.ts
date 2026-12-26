@@ -191,12 +191,14 @@ for (const id of toolIds) {
 const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，最后用最少几笔转账两清。不用下载也不用注册，一天记几笔都行，Splitwise 的账本能整本搬过来。Split bills with friends and settle up in the fewest transfers. No app, no sign-up, no daily limit, and Splitwise groups can move in." };
 // (the number goes up when a picture changes: Cloudflare and the chat apps keep a picture by its address, and
 // a picture asked for before it was live is kept as the page that answered in its place, for a day)
-const splitCard = (world: World) => `${SITE}/og/split/${world}.jpg?v=1`;
+const splitCard = (world: World | "guide") => `${SITE}/og/split/${world}.jpg?v=1`;
 inEach("/split", { ...SPLIT, image: splitCard("table"), head: early("screens", "SplitApp") }, PAGES["/split"]);
 // (a link to a ledger names its little world, /split/<id>/snow, and a chat shows that world with it:
 // one page each, which nobody visits by its own address. The pictures: scripts/split_cards.ts)
 for (const world of WORLDS.filter((w) => w !== "table"))
   write(`split-in/${world}.html`, page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world), head: early("screens", "SplitApp") }));
+// (and 怎么用, its manual, at /split/guide: for search engines as well. Its picture is split_cards.ts's too)
+write("split-in/guide.html", page({ path: "/split/guide", title: "两清怎么用 · How All Square works", description: "每个功能是做什么的、怎么点，一步一步，都有图：记账、结清、代付、导入上一本、提醒。What everything in it is for and how to do it, step by step, with pictures.", image: splitCard("guide"), head: early("screens", "SplitApp", "Manual") }));
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const opening = openings(html, built);
@@ -322,7 +324,7 @@ for (const { id, seo } of COLLECTIONS) {
 }
 console.log(`postbuild: ${listed.length / 3} pages for search engines (${shown.length} games), each once in the reader's language, once in Chinese and once in English; and 许愿罐, 心里有数, 见山, the table and the big screen`);
 
-const paths = [...listed, "/wish", "/tools/finance", "/eat", "/trip", "/go", "/tuan/"];
+const paths = [...listed, "/split/guide", "/wish", "/tools/finance", "/eat", "/trip", "/go", "/tuan/"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
 // The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html, guess.html, 一本正经's play.html and the cards themselves and

@@ -56,8 +56,8 @@ export function useTitle(text: string | null) {
 export const money = dollars;
 /** "2", "1.5 lb": how much of something, as people say it. */
 export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : quantity(unit, qty));
-export const priceSuffix = (unit: Unit): string => (weighed(unit) ? `/${priceUnit(unit)}` : ` / ${unitName(unit)}`);
-/** "$38.00 / 袋", "$4.50/100 g" */
+export const priceSuffix = (unit: Unit): string => ` / ${weighed(unit) ? priceUnit(unit) : unitName(unit)}`;
+/** "$38.00 / 袋", "$4.50 / 100 g" */
 export const priceText = (price: number, unit: Unit): string => `${dollars(price)}${priceSuffix(unit)}`;
 
 /** A price as a shop sets it out: the dollars large, the sign and the cents smaller ("$12.50"); it reads as written. */
@@ -766,6 +766,9 @@ function sinkAway(scrim: HTMLElement) {
     field.value = was.value;
     if (field instanceof HTMLInputElement && was instanceof HTMLInputElement) field.checked = was.checked;
   });
+  // (what's drawn doesn't come along either)
+  const drawn = scrim.querySelectorAll("canvas");
+  ghost.querySelectorAll("canvas").forEach((canvas, at) => canvas.width && canvas.getContext("2d")?.drawImage(drawn[at], 0, 0));
   // Keep the visible position, but let the exit animations run even after a pull.
   const sheet = scrim.querySelector<HTMLElement>(".sheet");
   const copied = ghost.querySelector<HTMLElement>(".sheet");

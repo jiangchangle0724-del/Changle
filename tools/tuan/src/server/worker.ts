@@ -69,6 +69,7 @@
 //   GET  /tuan/api/owner/tasks                open work for the owner, oldest first (?cursor=)
 //   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
 //   GET  /tuan/api/owner/faults               出错的地方: what broke on people's phones and on the server, the last seven days (POST /tuan/api/oops tells of one)
+//   GET  /tuan/api/owner/promos               站长 · 推广: what every shop promotes, in either place, and what came of it; POST { place, offerId, name } takes one down
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
@@ -117,7 +118,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type NearPage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PartyMove, type PartyPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopGood, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState, type PresentPage } from "../api";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type NearPage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PartyMove, type PartyPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopGood, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type PromoNews, type NewcomersPage, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState, type PresentPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -144,7 +145,7 @@ import { hadOf, partyState, partyUntil, PARTY_PEOPLE, readPart, sharesOf, wholeO
 import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, PRESENTS_PER_PHONE, readTo, type PresentTo } from "../engine/present";
 import { readTip } from "../engine/tax";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
-import { pickedDays, type AdPlace } from "../engine/top";
+import { pickedDays, PLACES, type AdPlace } from "../engine/top";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
@@ -318,7 +319,7 @@ import {
   customersOf,
   notesAbout,
   deskOrdersOf,
-  ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts,
+  ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts, newcomersOf,
   reportDaysOf,
   reportCostsOf,
   reportGoodsOf,
@@ -373,7 +374,7 @@ import {
 import { cameAfter, keepNew, onNow, readAreas, readNew, rollOffers, seriesFrom, setWeekly, whyHeld } from "./rolls";
 import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, runsWithMade, saveRun, someGoods } from "./runs";
 import { nearGoods } from "./near";
-import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
+import { countBest, dropPromo, expireTop, homeTop, noteTopSale, promoNews, promosPage, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Asked, type Who } from "./who";
 import { settleAccount } from "./whose";
 
@@ -1412,6 +1413,13 @@ async function myTop(req: Request, db: D1Database, who: Who, slug: string, place
   const { got, full } = await putUp(db, shop, who, place, good.offerId, good.name, days.filter((day) => !shut.includes(day)), now);
   if (!got.length) return refuse("full");
   return json({ page: await page(), got, full: [...full, ...shut].sort() } satisfies TopPut);
+}
+
+/** 今天's word on what the shop promotes (T183), for whoever may promote. */
+async function myPromoted(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const here = await atShop(db, who, slug, "goods");
+  if (here instanceof Response) return here;
+  return json((await promoNews(db, { ...here.shop, listed: await shopListed(db, here.shop.id) }, now)) satisfies PromoNews);
 }
 
 /** 记一单 (T146): the lists an order may be written into, for whoever handles the shop's orders. (Its codes aren't said: they'd have to be typed.) */
@@ -5687,12 +5695,32 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (!who.owner) return refuse("forbidden");
     return json({ faults: await faultsOf(db, now) } satisfies FaultsPage);
   }
+  // 推广 (T179): what every shop promotes, and one of them taken down
+  if (n === 2 && a === "owner" && b === "promos" && (get || post)) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    if (post) {
+      const input = await body(req, 600);
+      const place = PLACES.find((one) => one === input?.place);
+      if (!place || typeof input?.offerId !== "string" || !OFFER_RE.test(input.offerId) || typeof input.name !== "string") return refuse("bad");
+      await dropPromo(db, place, input.offerId, input.name, now);
+    }
+    return json(await promosPage(db, now));
+  }
   if (n === 2 && a === "owner" && b === "tasks" && get) {
     const who = await signedIn(req, env, ctx, now);
     if (who instanceof Response) return who;
     if (!who.owner) return refuse("forbidden");
     const tasks = await ownerTasks(db, now, url.searchParams.get("cursor"));
     return tasks ? json(tasks) : refuse("bad");
+  }
+  // …and who looks at the pages for merchants (T184; asked by itself: D1's free plan answers fifty questions at a time, and 增长 asks nearly that many)
+  if (n === 2 && a === "owner" && b === "coming" && get) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    return json((await newcomersOf(db, now)) satisfies NewcomersPage);
   }
   if (n === 2 && a === "owner" && b === "growth" && get) {
     const who = await signedIn(req, env, ctx, now);
@@ -5815,6 +5843,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
     // 推广商品: 推上首页, 类似商品 (src/server/top.ts)
     if (b === "shops" && SLUG_RE.test(c ?? "") && d === "top" && ((n === 4 && (get || post)) || (n === 5 && parts[4] === "off" && post))) return myTop(req, db, who, c, url.searchParams.get("at") === "near" ? "near" : "home", n === 5, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "promoted" && get) return myPromoted(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "pictures" && (get || post)) return myPictures(req, db, who, c, post, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);

@@ -4,20 +4,16 @@ import { XHS_GOODS, type XhsInput, XHS_TITLE_MAX, xhsPost, xhsText, type XhsWord
 import { useMerchant } from "./My";
 import { ApiFail, getMy, getShop, writeXhs } from "../api";
 import { BASE } from "../../base";
-import { t, whenText } from "../i18n";
+import { t } from "../i18n";
 import { CopyButton, kindWord, Sheet, useLang } from "./common";
 import { IconLink, IconNote } from "./icons-my";
 import type { FlyerParts } from "./flyer";
 import { dated, shopLine } from "./flyers";
 import { flyerOf, PosterPicture } from "./PosterView";
-import { shopLink, shopParts } from "./ShopPoster";
+import { closesWords, shopLink, shopParts } from "./ShopPoster";
 
 /** A shop's page as words to type (a post's picture and text carry no link and no code): Steve, 2026-12-13. */
 export const addressOf = (slug: string): string => `changle.ca/tuan/s/${slug}`;
-
-/** "截单 11月21日 周五 20:00", or when one that's to open does */
-export const closesWords = ({ closesAt, opensAt }: { closesAt: number; opensAt?: number | null }, now: number): string =>
-  opensAt != null && now < opensAt ? t("posterOpens", { when: whenText(opensAt) }) : t("posterCloses", { when: whenText(closesAt) });
 
 /** A picture as 小红书 takes one: no code and no link on it, but the shop's address as words to type; and no word it takes amiss. */
 export const xhsFlyer = (parts: FlyerParts, slug: string): FlyerParts => ({

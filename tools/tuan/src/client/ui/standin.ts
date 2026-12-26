@@ -51,6 +51,8 @@ const PICTURES: [string, RegExp][] = [
   ["💅", /美甲|\bnails?\b|manicure|pedicure/i],
   ["💇", /剪发|理发|美发|染发|烫发|\bhair(cut)?\b/i],
   ["💆", /按摩|推拿|美容|massage|facial/i],
+  ["🎁", /礼盒|礼包|礼篮|hamper|gift (?:box|set)/i],
+  ["🍱", /套餐|便当|便當|拼盘|拼盤|家宴|bento|combo|platter|set (?:menu|meal)/i],
 ];
 /** Its first letter or character. */
 export const firstOf = (name: string): string => (name.match(/[\p{L}\d]/u)?.[0] ?? "·").toUpperCase();

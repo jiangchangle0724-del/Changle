@@ -12,6 +12,7 @@ import { InviteSheet } from "./Invite";
 import { ConnectionBanner, ReactionDock } from "./Edges";
 import { PersonSheet } from "./table/WhoSheet";
 import { DressUp } from "./table/DressUp";
+import { loadLoud } from "./loud/door";
 import { FireSheet } from "./fire/FireSheet";
 import { isOver } from "./table/menu";
 import { NextDish } from "./table/NextDish";
@@ -29,9 +30,10 @@ import { useActionsInView, useMoreBelow } from "./useActionsInView";
 import { canGrow } from "../lib/toolbar";
 
 const BiggerSheet = lazy(() => import("../components/BiggerSheet"));
+const LoudSheet = lazy(loadLoud);
 
-type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this phone's own look and name */ openDress: () => void; openPerson: (s: SeatView) => void; /** 投到电视 */ openTv: () => void; /** 放烟花, for the whole table */ openFire: () => void };
-const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {}, openTv: () => {}, openFire: () => {} });
+type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this phone's own look and name */ openDress: () => void; openPerson: (s: SeatView) => void; /** 投到电视 */ openTv: () => void; /** 放烟花, for the whole table */ openFire: () => void; /** 闹一闹: lines, sounds, moods */ openLoud: () => void };
+const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {}, openTv: () => {}, openFire: () => {}, openLoud: () => {} });
 export const useFrame = () => useContext(FrameCtx);
 
 /**
@@ -79,6 +81,8 @@ export function NetFrame({
   const [tvOpen, setTvOpen] = useState(false);
   /** 画面更大: the browser's bars away (undefined: not asked for yet, so not here yet) */
   const [bigger, setBigger] = useState<boolean>();
+  /** 闹一闹 (undefined: not asked for yet, so not here yet) */
+  const [loud, setLoud] = useState<boolean>();
   /** 放烟花, for this person or (null) everyone; undefined: not asked for */
   const [fireFor, setFireFor] = useState<string | null>();
   const online = room?.seats.filter((s) => s.on).length ?? 0;
@@ -109,7 +113,7 @@ export function NetFrame({
   }, [isHost, gid, bigScreen, lang]);
 
   return (
-    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson, openTv: () => setTvOpen(true), openFire: () => setFireFor(null) }}>
+    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson, openTv: () => setTvOpen(true), openFire: () => setFireFor(null), openLoud: () => setLoud(true) }}>
       <div
         ref={screenRef}
         className={`screen net-screen ${className}`}
@@ -163,7 +167,7 @@ export function NetFrame({
           {children}
         </div>
         {/* (你画我猜 has its own way back to the table on its last screen) */}
-        {dock && <ReactionDock more={more} next={isHost && !bigScreen && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} />}
+        {dock && <ReactionDock more={more} next={isHost && !bigScreen && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} onLoud={() => setLoud(true)} />}
         {/* on a phone: the browser's bars can go. Said in the lobby, while everybody waits; in the game to whoever comes straight into one */}
         {(gid || tv) && !bigScreen && <ScreenHints lang={lang} onMore={() => setBigger(true)} />}
       </div>
@@ -173,11 +177,16 @@ export function NetFrame({
           <div className="rules-text">{rules}</div>
         </Sheet>
       )}
-      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} onTv={() => setTvOpen(true)} onBigger={canGrow() ? () => setBigger(true) : undefined} onFire={room?.playing ? undefined : () => setFireFor(null)} />
+      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} onTv={() => setTvOpen(true)} onBigger={canGrow() ? () => setBigger(true) : undefined} onFire={room?.playing ? undefined : () => setFireFor(null)} onLoud={() => setLoud(true)} />
       <TvSheet open={tvOpen} onClose={() => setTvOpen(false)} />
       {bigger !== undefined && (
         <LateSheet open={bigger} onClose={() => setBigger(false)}>
           <BiggerSheet seated open={bigger} onClose={() => setBigger(false)} />
+        </LateSheet>
+      )}
+      {loud !== undefined && (
+        <LateSheet open={loud} onClose={() => setLoud(false)}>
+          <LoudSheet open={loud} onClose={() => setLoud(false)} />
         </LateSheet>
       )}
       <PersonSheet seat={person} onClose={() => setPerson(null)} onFire={room?.playing ? undefined : (s) => setFireFor(s.id)} />

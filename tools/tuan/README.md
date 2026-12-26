@@ -75,7 +75,7 @@ the shop), and 我的 on any phone signed in to that account has its orders (`PO
 held before it signed in join them). An account deleted at changle.ca unties them (`Internal.accountGone`). Bookings, a
 place in a line, a table's code and custom orders ask nobody to sign in.
 
-**你的单，只认你的账号** (T174, 2026-12-26: `findMine` and `strangersPage`, `orders.sealed` from `0104_sealed.sql`). An order placed
+**你的单，只认你的账号** (T174, 2026-12-26: `findMine` and `strangersPage`, `orders.sealed` from `0105_sealed.sql`). An order placed
 from an account is that account's, and on a phone signed in to it its page is as it always was. Its code and the last four
 digits alone, which the shop's people have too and a friend who picks it up may be given, show where it stands, what's in it,
 how it's paid and where it's picked up; not whose it is (王**, no WeChat, address or note) nor what the two of them wrote.
@@ -1840,6 +1840,9 @@ much there is of it, what changes most, near its foot.
 - **A good's sheet** the same way: its picture and name, how it's sold, its price beside how much there is, a line
   about it, allergens where the shop sells food (`sellsFood`); then 份量、分类、更多照片, 款式, 优惠, 套餐 and
   限购、整箱、税. Once it's ordered how it's sold can't change, so nothing about that is asked.
+- **套餐's photo** (T182): a set seldom has one of its own. Where two of the things in it at least have a photo, 用里面几样的照片
+  拼一张 makes one of theirs, on the phone: two side by side, a large one and two, or two by two (`ui/mosaic.ts`). It's then a photo
+  like any other. (The example shops' two sets have their shop's cover: `migrations/0104_example_sets.sql`.)
 - **It starts with the likely answer** (T138): a good is first sold by what its shop's kind mostly sells by (`usualUnit`: dishes
   by the portion, cakes, soap and beads by the piece, the rest by the box), the price typed holds from one such unit to another,
   and a pickup point's name or address says which area it's in (`src/engine/area-of.ts`: "本拿比 Metrotown", "V6Y 2B6"), until
@@ -1920,6 +1923,27 @@ without (`MyShop.bare`), and one sheet gives them theirs without the editor (`ui
 - 推上首页 with nothing it can put there leads straight to it (`/tuan/my/goods?open=pictures`).
 
 `tests/pictures.test.ts`, `tests/e2e/bare.spec.ts`.
+
+## 照片拍暗了也好看
+
+A shop is as good to look at as its photos, and most of them are taken in a kitchen at night (T178, 2026-12-26). A photo of
+the goods is made as light as it should be when it's added, on the merchant's phone, before it's sent.
+
+* **What it needs is read off it** (`toneOf` in `src/engine/tone.ts`, on a copy 64 dots across): it's dark when its middle
+  or its lightest is (72 and 182 of 255), or when it's behind a haze. Then it goes from its darkest to its lightest over
+  all there is, its middle most of the way to where a middle should be, and what's nearly white doesn't burn out. A lamp's
+  yellow is read off what's light and nearly gray (a plate, a table), and two thirds of it taken away. One that's light
+  enough, on black, or one color all over is left alone; so are a shop's cover and logo. How it was set: the example shops'
+  photos dimmed four ways and brought back.
+* **It says so** (`ui/PhotoLight.tsx`): "拍得有点暗，帮你提亮了", with 用原图, and then 提亮. In a good's sheet, its other
+  pictures, a shop's album, 加照片 and a pasted list, there for all of them at once ("3 张拍得有点暗"). What each came from
+  is remembered while the page is open (`sentAs` in `ui/photos-my.ts`), and the second of the two is sent only when it's
+  asked for.
+* **调照片** (`ui/Retouch.tsx`, a script of its own), from 调一下 or a tap on a good's photo: a square frame, the photo in it
+  dragged, pinched, or moved by the arrows and + − or a wheel, a quarter turn, and two sliders, 亮度 and 大小. It gives at
+  the edges and comes back (`src/engine/framing.ts`). Drawn on a canvas, the lightest over the plain one as strongly as the
+  slider says, so it moves with the finger. Only made lighter or turned, all of the photo is kept; moved or made larger,
+  the square is.
 
 ## 出错了我们自己知道
 
@@ -2171,6 +2195,11 @@ The whole tool's growth, for the site's owner only (Steve's "继续", 2026-12-12
   by when it was made) and made a first sale (`first_order_at`), and the 12 stretches' totals; 新店 is
   the same count as 开了店. While applications wait, a button to the owner's home to answer them.
   How many people see `/tuan/sell` is in Cloudflare's visitor statistics, not here.
+
+谁在看开店页 (T184; `newcomersOf` in `src/server/store.ts`, `GET /tuan/api/owner/coming`): the two pages for merchants, 开店 and the
+halls', over thirty days: how many phones and computers saw them, tried a list there and tapped 免费开店, what brought them
+(the picture sent to a friend, T180, and links are `friend`), and how many shops were asked for. It's asked by itself, after the
+page: D1's free plan allows fifty questions a request, and 增长 asks nearly that many.
 
 ## 帮人开店
 
@@ -2442,6 +2471,10 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   and take its first picture from a frame that shows the tool.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+- **发给开店的朋友** (T180, `ui/SellShare.tsx`, `openFlyer` in `ui/flyers.ts`): both pages for merchants, this one and the halls',
+  go out as a picture, from the round button at their top and from a line at their end: what opening a shop costs and what
+  it does, set out as a shop's price list ("开店 $0 · 每单抽成 $0 · 顾客付的钱 直接到你手里"), and a code that opens the page to try it.
+  Its words are in `i18n-refer.ts`; everything on it is something the tool keeps. Sent on, it counts as a share of `sell`.
 
 ## 台球厅的页
 
@@ -2490,6 +2523,11 @@ is this, **推上首页**; the other is 类似商品, below.
 - **What came of it**: seen (on the screen for a second), opened, and orders within a day of opening it
   (`promo_sales`: the order says what in it was opened from there, `OrderInput.top`), for the last 30 days, on the
   merchant's page. What comes after the front is counted for nobody.
+- **今天 says how it went** (T183; `ui/PromoNews.tsx`, `GET /tuan/api/my/shops/<slug>/promoted`, `promoNews` in
+  `src/server/top.ts`): each good that was at the front, or under goods like it, yesterday, with that whole day's numbers, or
+  since today, with today's so far; till when it's there; and once it has ended, 再放几天, which opens 推广商品 with it chosen
+  (`?good=`). A shop that sells and has had nothing there for two weeks is told how many places home has left, and may say
+  先不用, which this phone keeps for two weeks. Asked for once the page is drawn, by a script of its own.
 - Charging for a place, and members' free days carrying over to the next month, wait until the site earns (the plan's
   prices are with Steve, not here).
 
@@ -2516,6 +2554,9 @@ by two (`ui/Near.tsx`, a script of its own, asked for as somebody gets near the 
 - **At an example shop** (T176) whoever looks round its back office finds 推广商品 too, both sides of it, with numbers made up
   (`sampleOf` in `src/server/top.ts`; the page says that they are): a good can be put there and taken down, on that page alone;
   the server takes nothing for an example. The page for merchants (`/tuan/sell`) says that goods can be promoted.
+- **站长 sees them all** (T179): 推广中的商品 on the owner's page (`ui/Promos.tsx`, `GET /tuan/api/owner/promos`, `promosPage`) has
+  every good a shop has in either place from today on, how many of home's twelve are taken today, how often each was seen
+  and opened there and the orders that came of it in thirty days, and 拿下来, which takes all its days from today on.
 
 ## 每周好物合集
 
@@ -2532,6 +2573,28 @@ linked from the owner's panel). Steve posts it once a week, and every shop in it
 - **The words** (`weeklyPost`): a title that fits, a line a group buy (its shop, its title, when it
   closes or opens, its cities), the new shops, where to find them, and the tags; through `xhsText`
   and `citiesOf` as 发小红书's, so no address, link or contact goes out. Editable before copying.
+
+## 发朋友圈
+
+A micro shop sells in WeChat's Moments more than anywhere, and what works there is nine pictures: each good with its price, and a
+code in the middle. By hand that's an evening. (T181; `src/engine/moments.ts`, `ui/Moments.tsx`, `ui/squares.ts`.) 发朋友圈 stands
+beside 海报 on a group buy's page, in 开团了's sheet, and on the shop's card under 店铺:
+
+- **The pictures** are square, as Moments shows them side by side, and there are always as many as fill their rows: three, four
+  (two by two), six or nine. First the goods, eight at the most, those with a photo first, each with its name and its price on a
+  tag of the shop's colour; the code is the middle one of nine, else the last. What's left over is filled by the goods' other
+  photos and the shop's album, then a price list, then 怎么买 (`cellsOf`). A hall's say 预约 where a shop's say 下单.
+- **Which goods** are on it is chosen under it, one tap each; only what's new is drawn again. An example shop's pictures say it's
+  an example.
+- **The words** name five of them, how many more there are, when it closes, where it's had, and the address (`postText`). They
+  follow what's chosen until the merchant writes their own.
+- **Out**: a phone's browser sends them all at once, numbered in their order (its share sheet saves them to the album too); a
+  computer keeps them one after another; WeChat's own browser can do neither, so there each is saved with a long press, and a
+  line says how to have them all at once.
+
+All of it is drawn on the phone; nothing goes to a server, and no AI has a part in it. The code's visits count as 海报's (`from=poster`).
+
+On the shop's card 装修店铺 now stands beside 看店铺主页, so its four tiles are the four ways to send people there.
 
 ## 发小红书
 

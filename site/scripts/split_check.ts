@@ -132,6 +132,10 @@
  *                                           ticked by then left alone, the rest mailed once; an old bill, one left out, one
  *                                           reminded by hand, an address that is no good; changed, off, no signal; whose it
  *                                           isn't; in English on the narrowest phone, and on a phone in China
+ *   npx tsx scripts/split_check.ts manual   怎么用 (Manual.tsx), in both languages, at 390 and 320: the way there from the first
+ *                                           page, a new ledger and its ⋯; every topic opened, with its steps and its
+ *                                           pictures; one by its address; the chips; its link sent on; back in one step
+ *                                           however much was opened; no signal
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -174,7 +178,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "adjust", "cover", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "import", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "adjust", "cover", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "import", "manual", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -7402,6 +7406,162 @@ async function importing() {
   await c.close();
 }
 
+// ---------- manual: 怎么用 ----------
+/**
+ * 怎么用 (Steve, 2026-12-25: 做一个 user manual 来给新用户引导该怎么用这个软件; Manual.tsx, at /split/guide), on a phone that has never
+ * been here, in Chinese at 390 and in English at 320. What it says is manualWords.ts, and tests/split-manual.test.ts holds that to
+ * the words on the buttons; here it is the page: everything in it opens, is there and can be read, and there is a way in and out.
+ */
+async function manualing() {
+  const { ASKS, GUIDE } = await import("../src/split/manualWords");
+  const { SHOTS } = await import("../src/split/manualShots");
+  const topics = GUIDE.flatMap((p) => p.topics);
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (const [lang, width, height] of [["zh", 390, 844], ["en", 320, 568]] as const) {
+    const at = `${lang} ${width}x${height}`;
+    const w = (k: Word) => W[k][lang];
+    const a = await phone(width, height, lang);
+    await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const pa = await a.newPage();
+    watch(pa);
+    /** its pictures, as they come */
+    const came = new Map<string, number>();
+    pa.on("response", (r) => {
+      const file = /\/art\/split-manual\/([^/]+)$/.exec(new URL(r.url()).pathname)?.[1];
+      if (file) came.set(file, r.status());
+    });
+    const page = pa.locator(".split-manual");
+    const fold = (id: string) => page.locator(`#${id}`);
+    const isOpen = (id: string) => fold(id).evaluate((el) => el.classList.contains("is-open"));
+    /** where something is on the glass, against the foot of the chips; and which chip is lit */
+    const under = async (id: string) => {
+      await nap(500);
+      return pa.evaluate((x) => {
+        const chips = document.querySelector(".split-manual-chips")!.getBoundingClientRect();
+        return { by: Math.round(document.getElementById(x)!.getBoundingClientRect().top - chips.bottom), lit: document.querySelector('.split-manual-chips [aria-current="true"]')?.textContent ?? "" };
+      }, id);
+    };
+    const wrong = async (name: string) => {
+      const said = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id} ${v.nodes.slice(0, 3).map((n) => n.target).join(" ")}`);
+      const small = await pa.evaluate(() => [...document.querySelectorAll<HTMLElement>(".split-manual button")].filter((b) => b.getClientRects().length && Math.min(b.offsetHeight, b.offsetWidth) < 44).map((b) => b.textContent));
+      const wide = await pa.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      ok(!said.length && !small.length && wide <= 0, `${at}: ${name}: nothing found by axe, nothing too small to press, nothing too wide${said.length + small.length ? ` (${[...said, ...small].join("; ")})` : ""}`);
+    };
+
+    // from the first page, where nobody has a ledger yet
+    await pa.goto(`${base}/split`);
+    const way = pa.getByRole("button", { name: w("guide"), exact: true });
+    await way.click();
+    await page.waitFor();
+    ok(new URL(pa.url()).pathname === "/split/guide" && (await pa.locator(".split-manual-fold").count()) === topics.length + ASKS.length && (await pa.locator(".split-manual-fold.is-open").count()) === 0, `${at}: from the first page to ${topics.length} topics and ${ASKS.length} questions, all of them shut`);
+    ok((await page.locator(".split-manual-how").evaluateAll((all) => all.every((el) => (el as HTMLElement).inert && el.getBoundingClientRect().height < 1))) && came.size === 0, `${at}: what is in them is neither read out nor fetched`);
+    await pa.screenshot({ path: join(out, `manual-${lang}-${width}x${height}.png`) });
+    await wrong("shut");
+
+    // one of the three steps: its topic opens, under the chips
+    await page.locator(".split-manual-quick button").nth(1).click();
+    await nap(500);
+    const add = await under("add");
+    ok((await isOpen("add")) && add.by >= 0 && add.by < 120, `${at}: a tap on the second step opens 记一笔, in sight under the chips (${add.by}px)`);
+
+    // every topic, by a finger
+    const missing: string[] = [];
+    for (const t of topics) {
+      if (!(await isOpen(t.id))) await fold(t.id).locator("> button").click();
+      const [steps, pictures] = [await fold(t.id).locator(".split-manual-steps > li").count(), await fold(t.id).locator("svg image").count()];
+      if (!(await isOpen(t.id)) || steps !== t.how.length || pictures !== (t.shots ?? []).length || !pictures) missing.push(`${t.id}: ${steps} steps, ${pictures} pictures`);
+    }
+    for (let i = 1; i <= ASKS.length; i++) await fold(`ask${i}`).locator("> button").click();
+    ok(!missing.length && (await pa.locator(".split-manual-fold.is-open").count()) === topics.length + ASKS.length, `${at}: each opens, with its steps and its pictures${missing.length ? ` (not ${missing.join("; ")})` : ""}`);
+    const wanted = topics.flatMap((t) => t.shots ?? []).map((n) => SHOTS[n][lang].file);
+    for (let i = 0; i < 40 && wanted.some((f) => !came.has(f)); i++) await nap(250);
+    ok(wanted.every((f) => came.get(f) === 200), `${at}: ${wanted.length} pictures, every one of them there${wanted.every((f) => came.get(f) === 200) ? "" : ` (not ${wanted.filter((f) => came.get(f) !== 200).join(", ")})`}`);
+    const torn = await page.locator(".split-manual-steps b > span, .split-manual-note b > span").evaluateAll((all) => all.filter((el) => el.getClientRects().length > 1 || el.getBoundingClientRect().right > el.closest("li, p")!.getBoundingClientRect().right + 1).map((el) => el.textContent));
+    ok(!torn.length, `${at}: what a button says stays in one piece${torn.length ? ` (not ${torn.join("; ")})` : ""}`);
+    await wrong("everything open");
+
+    // the chips, and the way back in one step, however much was opened
+    await page.locator(".split-manual-chips button").last().click();
+    const asks = await under("asks");
+    ok(asks.lit === (await page.locator(".split-manual-chips button").last().innerText()) && asks.by < height / 2, `${at}: the last chip goes to the questions and is lit (${asks.lit}, ${asks.by}px)`);
+    await pa.goBack();
+    await page.waitFor({ state: "detached" });
+    ok(new URL(pa.url()).pathname === "/split", `${at}: the phone's back button leaves it in one step`);
+
+    // sent on: by its link, with the topic that is open
+    await pa.goto(`${base}/split/guide?from=friend#cover`);
+    await page.waitFor();
+    const cover = await under("cover");
+    ok((await isOpen("cover")) && cover.by >= 0 && cover.by < 40 && cover.lit === GUIDE.find((p) => p.topics.some((t) => t.id === "cover"))!.name[lang], `${at}: a topic by its address: open, right under the chips (${cover.by}px), and its part's chip lit (${cover.lit})`);
+    await pa.evaluate(() => void (location.hash = "import"));
+    const before = await under("before");
+    ok((await isOpen("import")) && before.by >= -20 && before.by < 60, `${at}: the first of its part comes with the part's name over it (${before.by}px)`);
+    await page.getByRole("button", { name: lang === "zh" ? "发给朋友" : "Send to a friend", exact: true }).click();
+    await pa.locator(".ui-toast").waitFor();
+    const link = await pa.evaluate(() => navigator.clipboard.readText());
+    ok(link === `${site}/split/guide?from=friend#import`, `${at}: sent on, the link opens there too (${link})`);
+    // (what was said lies over the bar until it has been read; a mouse left on it would hold it there)
+    await pa.mouse.move(width / 2, height / 2);
+    await pa.locator(".ui-toast").waitFor({ state: "detached" });
+    // opened by a link there is nothing to go back to in here: the arrow leads to 两清's own first page
+    await pa.getByRole("button", { name: w("back"), exact: true }).click();
+    await page.waitFor({ state: "detached" });
+    ok(new URL(pa.url()).pathname === "/split" && (await pa.getByRole("button", { name: w("start"), exact: true }).count()) > 0, `${at}: from a link, the arrow leads to 两清's first page`);
+    await a.close();
+  }
+
+  // started from its foot; from the new ledger and from its ⋯, and back on the ledger
+  if (local) {
+    const b = await phone(390, 664, "zh");
+    const pb = await b.newPage();
+    watch(pb);
+    await pb.goto(`${base}/split/guide`);
+    await pb.locator(".split-manual-end button").first().click();
+    const sheet = pb.getByRole("dialog");
+    await sheet.locator("input").nth(0).fill("聚餐");
+    await nameMe(sheet, "我");
+    await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+    await pastInvite(pb);
+    await button(pb, "addExpense").waitFor();
+    const ledger = new URL(pb.url()).pathname;
+    ok(/^\/split\/[\w-]{20,}/.test(ledger), "one started from the foot of it");
+    await pb.locator(".split-howto").click();
+    await pb.locator(".split-manual").waitFor();
+    await pb.locator(".split-manual-fold > button").nth(3).click();
+    await pb.goBack();
+    await button(pb, "addExpense").waitFor();
+    ok(new URL(pb.url()).pathname === ledger, "怎么用 under a new ledger's first steps, and back on the ledger");
+    await spend(pb, "30");
+    ok((await pb.locator(".split-howto").count()) === 0, "once something is recorded it is out of the way");
+    await button(pb, "more").click();
+    await pb.getByRole("dialog").getByRole("button", { name: re(t("guide")) }).click();
+    await pb.locator(".split-manual").waitFor();
+    await button(pb, "back").click();
+    await button(pb, "addExpense").waitFor();
+    ok(new URL(pb.url()).pathname === ledger && (await pb.locator("dialog[open]").count()) === 0, "and in its ⋯: the arrow leads back to the ledger, with nothing over it");
+    await b.close();
+  }
+
+  // no signal as it is asked for: said, and it opens by itself once there is one (the site's own guard)
+  const c = await phone(390, 664, "zh");
+  const pc = await c.newPage();
+  watch(pc, true);
+  await pc.goto(`${base}/split`);
+  await button(pc, "guide").waitFor();
+  await nap(600);
+  const asked = errors.length;
+  await c.setOffline(true);
+  await button(pc, "guide").click();
+  await pc.locator(".broken").waitFor({ timeout: 20_000 });
+  await pc.waitForFunction(`/没连上/.test(document.querySelector(".broken")?.textContent ?? "")`, undefined, { timeout: 20_000 });
+  await c.setOffline(false);
+  await pc.locator(".split-manual").waitFor({ timeout: 40_000 });
+  // (the browser says each time that the file didn't come: meant here)
+  errors.splice(asked);
+  ok(new URL(pc.url()).pathname === "/split/guide", "no signal: it says so, and opens by itself once there is one");
+  await c.close();
+}
+
 // ---------- late: 过几天没转加利息 ----------
 /**
  * 过几天没转加利息 (Steve, 2026-12-24; Late.tsx) on a ledger that is ten days old: this phone's clock is ten days behind while
@@ -11112,10 +11272,14 @@ async function stuckScreen() {
   await a.addInitScript(() => {
     // (`short`: kept over a reload, as an iPhone's app keeps it)
     const from = Number(sessionStorage.getItem("short") ?? 0);
-    // (the window's own word for how far down it is: the page's is the box's once it is in there)
+    // (the window's own word for how far down it is: the page's is the box's once it is in there. A method, not a function with
+    // a name of its own: that wouldn't run in the page)
     const own = Object.getOwnPropertyDescriptor(window, "scrollY")!.get!;
-    const windowY = () => own.call(window) as number;
-    Object.assign(window, { windowY });
+    const { windowY } = Object.assign(window, {
+      windowY() {
+        return own.call(window) as number;
+      },
+    });
     // (`hang`: how far down it really is. Safari says so, `offsetTop`, only once the page is still)
     const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: 0, short: from, hang: 0 });
     // (asked for each time: a page's first moments have another idea of how tall the screen is)
@@ -12237,6 +12401,7 @@ if (what === "all" || what === "hub") await upToAFinger(hubbing);
 if (what === "all" || what === "late") await upToAFinger(lateness);
 if (what === "all" || what === "carry") await upToAFinger(carrying);
 if (what === "all" || what === "import") await upToAFinger(importing);
+if (what === "all" || what === "manual") await manualing();
 if (what === "all" || what === "worst") await upToAFinger(worsting);
 if (what === "all" || what === "faces") await upToAFinger(facing);
 if (what === "all" || what === "push") await upToAFinger(pushing);
