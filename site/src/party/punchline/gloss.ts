@@ -16,10 +16,10 @@ export type Line = { text: string; ask: T };
 
 /** how long it has (the server gives it 8 s): after that the show does without */
 const WAIT_MS = 9500;
-/** (one that didn't come is asked for once more) */
+/** (one that came back without a line is asked for once more: the next time there mostly is one) */
 const TRIES = 2;
-/** How many go at once: few enough that the first are back before the show gets to them. */
-const AT_ONCE = 6;
+/** How many go at once, two prompts' worth: back before the show gets to them, and the fewer, the better they are. */
+const AT_ONCE = 4;
 
 /** Every phone may ask for them. (A preview on this computer has to point at a test server before it may spend anything, as the site's other AI.) */
 export const mayGloss = (): boolean => !(["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && new URL(API).hostname === "rooms.changle.ca");
@@ -71,7 +71,6 @@ export function useGloss(on: boolean, lines: Line[], names: readonly string[], g
       const has: Record<string, string> = {};
       for (const [i, l] of now.entries()) {
         const line = got?.[i];
-        if (typeof line === "string") tries.current.set(l.text, TRIES);
         if (!line) continue;
         had.current.set(l.text, line);
         has[l.text] = line;
