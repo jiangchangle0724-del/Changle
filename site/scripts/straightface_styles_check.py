@@ -19,8 +19,9 @@ from straightface_net_check import clear_stamps, hold, let_go, main_btn, me, pag
 BASE = os.environ.get("BASE", "http://127.0.0.1:5173/")
 SRC = os.path.join(HERE, "..", "src")
 SHEETS = sorted(os.path.relpath(os.path.join(d, f), SRC).replace(os.sep, "/") for d, _, fs in os.walk(SRC) for f in fs if f.endswith(".css") and "straightface" not in d and "preview" not in d)
-# (how a waiting dot glows is limbo.css's business: the dot is the platform's own)
-FINE = {"net-wait-dot"}
+# (how a waiting dot glows is limbo.css's business: the dot is the platform's own; and so is the big screen's word about
+# full screen, which makes way after a while where there is dancing, dj-tv.css)
+FINE = {"net-wait-dot", "tv-gate"}
 LOAD = """async (sheets) => {
   const had = new Set(document.querySelectorAll('style'));
   for (const p of sheets) await import('/src/' + p);

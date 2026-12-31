@@ -43,6 +43,15 @@
 .is-bluffer:has(> .seat-guest) > .worn-on {
   inset-block-start: calc(var(--ws) * 0.33);
 }
+.is-winner:has(> .seat-guest) > .worn-on {
+  inset-block-start: calc(var(--ws) * -0.71);
+}
+/* (the round behind a small face is for the dark, where it stands out from: on paper it is a stain, and under a hat it is a gap) */
+.sf-slip .worn > .seat-guest,
+.is-winner > .seat-guest {
+  background: none;
+  box-shadow: none;
+}
 .worn-tag {
   width: calc(var(--ws) * 0.56);
   height: calc(var(--ws) * 0.56);

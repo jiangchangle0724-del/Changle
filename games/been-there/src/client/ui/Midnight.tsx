@@ -98,7 +98,9 @@ export function MidnightCall({ v, big, mid }: { v: RoomView; big?: boolean; mid?
     if (big || !el) return;
     const bar = document.querySelector('[data-hud="top"]')?.getBoundingClientRect();
     const name = document.querySelector(".lobby-card > .logo")?.getBoundingClientRect();
-    if (bar) el.style.setProperty("--under", `${Math.round(bar.bottom + 10)}px`);
+    // (a question of the waiting teams' quiz hangs down over the bar: under that)
+    const quiz = document.querySelector(".quizpop:not(.closed)")?.getBoundingClientRect();
+    if (bar) el.style.setProperty("--under", `${Math.round(Math.max(bar.bottom, quiz && quiz.bottom < innerHeight * 0.62 ? quiz.bottom : 0) + 10)}px`);
     else if (name) {
       const x = name.x + name.width / 2;
       el.style.setProperty("--under", `${Math.round(name.top - 6)}px`);
