@@ -22,6 +22,8 @@ import { NetFrame } from "../NetFrame";
 import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
+import { useUnheard } from "../Unheard";
+import { bringIntoView } from "../useActionsInView";
 import { useYourTurn, Waiting } from "./common";
 
 /**
@@ -44,6 +46,15 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
   // (no big screen: every phone makes the short sounds, and the host's has the music and the voices)
   const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: !room?.screens, lead: isHost && !room?.screens, zh });
   const packs = v.packs ?? (v.van ? ["van" as const] : []);
+  // (before the game the start is over the reactions, on a phone on its side too, and again when the line about a big screen
+  // that can't be heard comes over the page and pushes all of it down)
+  const setup = v.phase === "setup";
+  const unheard = useUnheard();
+  const lobby = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const start = setup && lobby.current?.querySelector<HTMLElement>(".stand-foot > .btn");
+    if (start) bringIntoView([start]);
+  }, [setup, unheard]);
 
   /** three people, two captains: this phone guesses for whichever team is up */
   const both = !watching && v.shared === me;
@@ -102,7 +113,7 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
   const frame = { title: GAME_BY_ID.passphrase.name, rules, onLeave, ending: looking };
 
   /* ================================================================ the teams */
-  if (v.phase === "setup") {
+  if (setup) {
     const short = players.length < 2;
     const duel = !!v.shared;
     const agents = (team: Team | null) => (
@@ -125,7 +136,7 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
     return (
       <NetFrame {...frame}>
         <Night night={v.night} />
-        <div className="stand-lobby">
+        <div className="stand-lobby" ref={lobby}>
           <h2>{v.coop ? (zh ? "人少就合作" : "All on one team") : duel ? (zh ? "两个队长，一个队员" : "Two captains, one agent") : zh ? "分红蓝两队，选队长" : "Red and blue, a captain each"}</h2>
           <p className="stand-line">
             {v.coop
