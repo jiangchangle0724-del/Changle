@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useStore } from "../../store";
-import { glued, soft } from "../punchline/show/words";
+import { glued } from "../punchline/show/words";
+import { marks } from "./cut";
 
 const PLAIN = "sf-words is-plain";
 /** what has come onto the page and hasn't been looked at yet */
@@ -34,13 +35,13 @@ const onTurn = (go: () => void) => {
 
 /**
  * What a card or a slip says, in Chinese: a line of it ends between two words, never inside one (生鱼沙｜拉, on a phone),
- * unless that would take a line more. The marks for it have no width and are 神回复's (punchline/show/words.ts); a browser
- * that doesn't know Chinese words shows the text as it is. English needs none of it.
+ * unless that would take a line more. The marks for it have no width (cut.ts); a browser that doesn't know
+ * Chinese words shows the text as it is. English needs none of it.
  */
 export function Words({ children }: { children: string }) {
   const { lang } = useStore();
   const wide = useSyncExternalStore(onTurn, () => window.innerWidth);
-  const marked = lang === "zh" ? soft(children) : children;
+  const marked = lang === "zh" ? marks(children) : children;
   const how = glued(marked) ? "sf-words is-glued" : "sf-words";
   const at = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {

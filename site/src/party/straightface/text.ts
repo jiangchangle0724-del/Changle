@@ -7,6 +7,9 @@ export const S = {
   // the whole game in two lines, under its toy
   startLine: t("每人一本词典，只有一本印了释义。", "A dictionary each. One has the meaning."),
   startLine2: t("拿到空白的就现编，裁判来猜谁真的知道。", "The rest make it up. Can the judge tell?"),
+  /** on New Year's nights, both of them: the pack that is in then (parts.tsx, InSeason) */
+  nyeIn: t("这几天有跨年的词", "New Year’s words are in"),
+  cnyIn: t("这几天有过年的词", "Lunar New Year words are in"),
   // the word goes up
   barred: t("释义涂黑了，揭晓时才看得到。", "The meaning is blacked out until the reveal."),
   judgeSits: t("裁判是 {name}，不许偷看", "{name} judges. No peeking"),
@@ -87,7 +90,7 @@ export const S = {
   howLong: t("玩几轮", "How many rounds"),
   longAll: t("每人当一次裁判", "Everyone judges once"),
   longN: t("{n} 轮", "{n} rounds"),
-  aboutMins: t("{r} 轮，大约 {m} 分钟", "{r} rounds, about {m} minutes"),
+  aboutMins: t("{r} 轮，大约 {m} 分钟", "{r} rounds, about {m} min"),
   numbers: t("在这里出场 {n} 次，骗过裁判 {k} 次", "Played {n} times here, fooled the judge {k}"),
   levelNow: t("难度：{level}", "Difficulty: {level}"),
   levelSheet: t("下一轮的难度", "The next round’s difficulty"),
