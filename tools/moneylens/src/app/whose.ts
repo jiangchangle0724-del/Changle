@@ -193,7 +193,9 @@ function amongAlike(store: Store, statement: ParsedStatement, layout: CsvLayout,
   // that came in between two files, and are in neither, are likelier than a second account with the same shops.)
   const left = signs.filter((one) => one.is !== "other").sort((a, b) => b.seen - a.seen), open = left.filter((one) => one.is === null && (!one.gap || (found.length === 1 && one.seen >= 0.5))), [first] = open;
   if (crowd) return { several: left.map((one) => one.account), not };
-  if (first && found.length === 1 && (first.empty || first.seen > 0)) return { is: first.account, because: "layout", several: [], not };
+  // (new shops are no reason to doubt it; only a savings account's lines in a file laid out as a chequing account's are)
+  const any = statement.lines.every((line) => anyones(wordsOf(line)));
+  if (first && found.length === 1 && (first.empty || first.seen > 0 || (!any && !first.puts))) return { is: first.account, because: "layout", several: [], not };
   // (money put in and what the bank paid for it tell a savings account from another kind, and not from another one)
   if (first && found.length > 1 && first.seen >= 0.5 && left.every((one) => one === first || (one.seen * 3 <= first.seen && (first.telling > 1 || !one.puts))) && (first.telling > 1 || first.files > 1)) return { is: first.account, because: "lines", several: [], not };
   return { several: left.map((one) => one.account), not };
@@ -265,7 +267,7 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     if (own.length === 1) return { to: "existing", account: own[0]!.account, because: own[0]!.by! };
     not = [...not, ...signs.filter((one) => one.is === "other").map((one) => one.account)];
   }
-  const kind = statement.account.kind ?? (savings(statement) ? "savings" : kindOfCsv(statement));
+  const guess = statement.account.kind ?? kindOfCsv(statement), kind = guess === "chequing" && statement.parser === "csv" && savings(statement) ? "savings" : guess;
   // (cards are many, and each statement of one has its number: a new number is a new card. Of bank accounts most people
   // have one or two, and one kept from files that named no number may well be this one)
   const maybe = renewed ? carried : wallet ? [] : otherKind.length ? [...otherKind] : several.length ? several.filter((account) => (account.kind === "credit") === (kind === "credit"))

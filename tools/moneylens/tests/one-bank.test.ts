@@ -72,7 +72,8 @@ test("a person with one account is not asked, whatever a month brings; what does
   const closed = 50_000 + daily(8).reduce((n, l) => n + l[2], 0);
   assert.equal(said(asked(store, csv(daily(9), closed))), "Daily layout");
   assert.equal(said(asked(store, csv(daily(9), closed - 1_234))), "Daily layout", "a line between the two files came in too late for the first");
-  assert.equal(said(asked(store, csv([[month(9, 13), "KITEFIELD BOOKS", -2_200], [month(9, 19), "MOSSBANK FUEL", -5_100]], 90_000))), "? Daily", "nothing in it is like what the account has");
+  assert.equal(said(asked(store, csv([[month(9, 13), "KITEFIELD BOOKS", -2_200], [month(9, 19), "MOSSBANK FUEL", -5_100]], 90_000))), "Daily layout", "other shops than ever before");
+  assert.equal(said(asked(store, csv([[month(9, 13), "DEPOSIT", 2_200], [month(9, 19), "INTEREST PAID", 51]], 90_000))), "? Daily", "nothing in it is like what the account has, and it is what a savings account has");
   assert.equal(said(asked(store, csv([[month(8, 27), "DUSKFOG COFFEE", -575]], 90_000))), "? Daily", "one line, a day after the last the account has");
   assert.equal(said(asked(store, csv([[month(8, 12), "BILL PAYMENT PINWHEEL MOBILE", -5_500], [month(8, 28), "KITEFIELD BOOKS", -2_200]], 90_000))), "Daily layout", "one line it has, of an amount that is no round sum");
   assert.equal(said(asked(store, csv([[month(8, 18), "TRANSFER TO SAVINGS", -20_000], [month(8, 28), "KITEFIELD BOOKS", -2_200]], 90_000))), "? Daily", "a round sum the same day can be another account's");
