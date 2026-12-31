@@ -1,6 +1,6 @@
 import { motion, type MotionStyle } from "motion/react";
 import { Fragment, type CSSProperties, type ReactNode, type Ref } from "react";
-import { CATS, FAMILY, FESTS, HOT, isFamily, leadIn, type Cat, type Fest, type Mode, type Way } from "../data/prompts";
+import { CATS, deedIn, FAMILY, FESTS, HOT, isFamily, leadIn, type Cat, type Fest, type Mode, type Way } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
 import { Tick } from "../lib/tick";
@@ -19,8 +19,8 @@ import "./PromptCard.css";
  * whole room knows what's coming before anyone has read a word; 辣 is the black one, 特辣 the deep red one.
  */
 
-/** What a card reads on from (`season`: one of 限定's). 谁干的's are things somebody has done: the same words as 我从来没有's, owned up to. */
-const lead = (mode: Way, lang: Lang, season?: Fest) => (mode === "who" ? { zh: "我曾经", en: "I have" } : leadIn(mode, season))[lang];
+/** What a card reads on from (`season`: one of 限定's). */
+const lead = (mode: Way, lang: Lang, season?: Fest) => (mode === "who" ? deedIn(season) : leadIn(mode, season))[lang];
 export const leadOf = (mode: Way, lang: Lang, season?: Fest) => `${lead(mode, lang, season)}${lang === "zh" ? "……" : "…"}`;
 
 /** The whole card as said out loud, in `lang`, with the named player's name in a 点名卡. */
@@ -285,15 +285,20 @@ export function PromptCard({
   );
 }
 
+/** What a cover says in its corner, when there's something to say: 全家版, and whose nights these are. */
+export function CoverTag({ lang, family, fest }: { lang: Lang; family: boolean; fest?: Fest | null }) {
+  const says = [family && (lang === "zh" ? "全家版" : "Family"), fest && FESTS[fest][family ? "short" : "name"][lang]].filter(Boolean);
+  return says.length > 0 && <span className="pd-cat">{says.join(" · ")}</span>;
+}
+
 /** The deck's cover, before the first card: the game's name, and how it goes in a line (`family`: 全家版; `fest`: 限定's cards are in the deck tonight). */
 export function CoverCard({ mode, lang, how, family = false, fest = null, toyStyle }: { mode: Mode; lang: Lang; how?: ReactNode; family?: boolean; fest?: Fest | null; toyStyle?: MotionStyle }) {
   const zh = lang === "zh";
   const never = mode === "never";
-  const kinds = [family && (zh ? "全家版" : "Family"), fest && FESTS[fest][family ? "short" : "name"][lang]].filter(Boolean);
   return (
     <Stock look="cover" toy={never ? "prompts" : "count-1"} toyStyle={toyStyle}>
       <div className={`pd-face is-cover${never ? "" : " is-likely"}`}>
-        {kinds.length > 0 && <span className="pd-cat">{kinds.join(" · ")}</span>}
+        <CoverTag lang={lang} family={family} fest={fest} />
         <p className="pd-title">{never ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to"}</p>
         <p className="pd-title-2" lang={zh ? "en" : "zh-CN"}>
           {never ? (zh ? "Never Have I Ever" : "我从来没有") : zh ? "Most Likely To" : "谁最有可能"}
@@ -437,6 +442,21 @@ export function FestToggle({ fest, on, onChange }: { fest: Fest; on: boolean; on
       onChange={onChange}
     />
   );
+}
+
+/** ...and how it goes, among the rules while the nights last. */
+export function FestRule({ fest, lang }: { fest: Fest; lang: Lang }) {
+  const says: Record<Fest, T> = {
+    nye: {
+      zh: "跨年这几天，三张里有一张是限定的：我从来没有回头看，读作“过去这一年，我……”；谁最有可能往前猜，读作“新的一年，在座谁最有可能……”。不想要，在设置里关掉。",
+      en: "Until January 3 one card in three is New Year's own. Never Have I Ever looks back: “This past year, I have…” Most Likely To looks ahead: “In the new year, who's most likely to…” You can turn them off in the settings.",
+    },
+    cny: {
+      zh: "过年这几天，三张里有一张是限定的，从“过年的时候……”念起。不想要，在设置里关掉。",
+      en: "Until the Lantern Festival one card in three is Lunar New Year's own, and starts with “At Lunar New Year…” You can turn them off in the settings.",
+    },
+  };
+  return <p>{says[fest][lang]}</p>;
 }
 
 /** The chosen 分类 with `c` turned on or off, in the order they're shown in. */

@@ -306,10 +306,11 @@ PCM chunks → player (AudioWorklet) → master gain → glue compressor → lim
   key, which no page is told of), is meant: the room pauses. It won't play on (6 s on an iPhone, 45 s elsewhere:
   it may be an ad): the room pauses, and plays on by itself once the page is seen again (a phone unlocked).
   Nothing moving for 45 s with nothing said: loaded again from where it was, twice a song at most.
-- **A finger on an iPad's video** (Dec 26, Steve: "视频点了暂停过一会却会自动播放，正常播放的情况下过一会又会暂停"): the window
-  of an iPhone or iPad says nothing (`blur`) when a finger lands on YouTube's page inside ours, so a pause there was
-  taken for a stop by itself and undone a second later. `TubePlayer` looks instead whether the focus has gone in there,
-  every 120 ms. With that known, a stop with no finger is played on twice there before it counts as a headset's key; and
+- **A finger on an iPad's video** (Dec 26, Steve: "视频点了暂停过一会却会自动播放，正常播放的情况下过一会又会暂停"): a page
+  nobody has touched yet hasn't the focus on an iPhone or iPad, so a finger on YouTube's page inside it blurs nothing,
+  and nor does any after it (seen on Apple's simulators, Dec 31: no `blur`, `document.activeElement` the frame, till the
+  page takes the focus back). A pause there was taken for a stop by itself and undone a second later. `TubePlayer` looks
+  instead whether the focus has gone in there, every 120 ms, and takes it back. With that known, a stop with no finger is played on twice there before it counts as a headset's key; and
   a video that plays on by itself while the room's on 暂停 (its sound handed back after a call) is held again, unless a
   finger was on it, or it was a stop nobody meant that paused the room. The room's answer to a stop here that comes when
   somebody has pressed the video on again doesn't stop it once more: the room goes on with it (`toldAt`).

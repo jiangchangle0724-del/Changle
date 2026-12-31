@@ -241,7 +241,7 @@ export function TubePlayer({
     };
     const out = () => window.setTimeout(look, 0);
     window.addEventListener("blur", out);
-    // (an iPhone's or iPad's window says nothing when a finger lands in there, Dec 26: looked at instead)
+    // (a page nobody has touched hasn't the focus on an iPhone or iPad: a finger in there blurs nothing, Dec 26. Looked at instead)
     const id = appleTouch() ? window.setInterval(look, TOUCH_LOOK_MS) : 0;
     return () => {
       window.removeEventListener("blur", out);

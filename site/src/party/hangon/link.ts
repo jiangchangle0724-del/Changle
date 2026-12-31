@@ -39,7 +39,8 @@ export const HANGON: StageLink = {
     const res = await openRoom(`${HANG_ON}/api/rooms`, screen ? {} : { hostPlays: true }, CODE);
     return "code" in res ? { ...res, phone: !screen } : res;
   },
-  phoneUrl: (code, table, { host, phone }) => (host && phone ? `${HANG_ON}/?phone=1&room=${code}&table=${table}` : `${HANG_ON}/pad/?code=${code}&auto=1&table=${table}`),
+  // (`host=1`: the table's host, whose 回桌上 in there takes the big screen and everybody back with him: Steve, Dec 26)
+  phoneUrl: (code, table, { host, phone }) => (host && phone ? `${HANG_ON}/?phone=1&room=${code}&table=${table}` : `${HANG_ON}/pad/?code=${code}&auto=1&table=${table}${host ? "&host=1" : ""}`),
   stageUrl: (code, table) => `${HANG_ON}/?phone=0&room=${code}&table=${table}`,
   handOff: (_code, name, lang) => {
     const clean = name.replace(/\s+/g, " ").trim().slice(0, 16);

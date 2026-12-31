@@ -68,8 +68,10 @@ import { randomName } from '../ui/names';
 import { toast, withChaseCard, withShareCard } from '../ui/parts';
 import { mountRotation } from '../ui/rotate';
 import { secondFinger } from '../ui/second-finger';
-import { enterFullscreen } from '../ui/settings';
+import { canFullscreen, enterFullscreen, isFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
+import { mountSoundAsk } from '../ui/sound-ask';
+import { mountUpright } from '../ui/upright';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
 import type { PlayerView, SimView } from '../render/view';
@@ -84,6 +86,7 @@ import { Chaser, linksOf } from './chaser';
 import { Guide } from './guide';
 import { Teacher } from './teacher';
 import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
+import { TableWatch, type TableInfo } from './table';
 import { Today } from './today';
 import type { Results } from '../net/protocol';
 import { keepStill } from '../../../../site/src/lib/still';
@@ -364,7 +367,7 @@ function assistOf(i: number): boolean {
   return !!(id && link?.peers.get(id)?.assist);
 }
 
-sfx.attach(document);
+sfx.start(true);
 // 背景音乐（11-13）：只在开房这台设备上放（电视局是电视，手机局是房主的手机），接在音效上，静音一起管
 music.attach(() => sfx.audio());
 music.setPhase('lobby');
@@ -421,7 +424,7 @@ function openMenu(): void {
           },
         }
       : {}),
-    ...(tableNo ? { table: () => backToTable(true) } : {}),
+    ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
     ...(alone() ? {} : { code: () => link?.code ?? '' }),
   });
   if (paused()) music.setPhase('results');
@@ -1432,32 +1435,33 @@ function backToTable(end: boolean): void {
 }
 $('fatalTableBtn').addEventListener('click', () => backToTable(false));
 /**
- * 桌上把这局收了（主人在自己手机上回了桌子，按「结束这局」）：大屏和还在这儿的手机跟着回去。以前只有他一个人回去，
- * 电视和别人还在大厅里等他（12-25 照着线上的桌子走才看到）。五秒问一次桌子在玩什么，连着两次都不是抓紧了才算；
- * 没问到的、桌子没了的不算。十个人一桌，坐不下的留在桌上，主人不在时桌子临时归他们：他们按的也不算，这边还在玩。
- * 手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
+ * 桌上把这局收了（主人一个人先回了桌子，在那儿按「结束这局」）：大屏和还在这儿的手机跟着回去（host/table.ts）。
+ * 五秒问一次桌子在玩什么；看着像收了，马上再问一遍才算。手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
  */
 if (tableNo && !phoneMode) {
-  let owner: unknown;
-  let moved = 0;
-  setInterval(() => {
-    void fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' })
-      .then((r) => (r.ok ? (r.json() as Promise<{ exists?: unknown; game?: unknown; host?: unknown }>) : null))
-      .then((t) => {
-        if (!t || t.exists !== true || lastFatal) return;
-        if (t.game === 'hangon') {
-          owner ??= t.host;
-          moved = 0;
-        } else if (t.host === owner && ++moved === 2) backToTable(true);
-      })
-      .catch(() => undefined);
-  }, 5000);
+  const watch = new TableWatch();
+  const playing = (name: string): boolean => !!room?.seats.some((s) => s.connected && s.name === name);
+  const ask = async (): Promise<void> => {
+    let wait = 5000;
+    try {
+      const r = await fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' });
+      const said = lastFatal || !r.ok ? 'stay' : watch.hear((await r.json()) as TableInfo, playing);
+      if (said === 'go') return backToTable(true);
+      if (said === 'ask') wait = 1200;
+    } catch {
+      // 没问到：下次再问
+    }
+    setTimeout(() => void ask(), wait);
+  };
+  setTimeout(() => void ask(), 5000);
 }
 
 // ---------- 阶段 ----------
 function onPhase(next: Phase): void {
   const prev = phase;
   phase = next;
+  // 这一局开始了：平常是倒数，这一页玩到一半重开的，一进来就是在玩
+  const began = (next === 'countdown' || next === 'playing') && prev !== 'countdown' && prev !== 'playing';
   // 新的一局、回大厅：照座位重新排（下面要按人数摆关卡）
   if (next === 'lobby' || next === 'countdown') order = seated();
   // 精彩回放（11-26）：换阶段就不放了；新的一局重新录，一局完了收下还在录的
@@ -1468,7 +1472,7 @@ function onPhase(next: Phase): void {
   if (next === 'results') highlights.close();
   $('countdown').hidden = next !== 'countdown';
   if (next !== prev) closeSheets();
-  if (next === 'countdown') guardBack();
+  if (began) guardBack();
   // 手机局：倒数和玩的时候房主的摇杆、抓键压在画面上；页面的样式（横过来的提示）按阶段走
   $('touch').hidden = !phoneMode || (next !== 'countdown' && next !== 'playing');
   document.body.dataset.phase = next;
@@ -1497,7 +1501,8 @@ function onPhase(next: Phase): void {
   // 大厅里大家站在这一关的场景里动来动去（lobbyStep），开局、再来、下一关都从头摆一局新的
   if (next === 'lobby' || next === 'countdown') void resetSim();
   if (next === 'countdown') countdown();
-  if (next === 'countdown' && (phoneMode || touchHost)) rotation.play();
+  // 手机当大屏的不转（转了电视上就是横躺着的），竖着拿的由 ui/upright.ts 管
+  if (began && phoneMode) rotation.play();
   // 派对夜一晚只数一次（第一局）
   if (next === 'countdown' && !(partyOn && party?.at)) track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow(), partyOn ? 'hangon-party' : chaser.active ? 'hangon-chase' : king.on ? 'hangon-daily' : 'hangon');
   // 来追我：回到大厅，问问自己发出去的影子有没有人来追过；今天的第一名换人了没有
@@ -1547,6 +1552,7 @@ function countdown(): void {
   const kind = partyKind();
   $('countTeach').textContent = kind ? pickLang(kindHow(kind)) : mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
   showChips();
+  sfx.refresh();
   sfx.countdown(n);
   if (countTimer) clearInterval(countTimer);
   countTimer = setInterval(() => {
@@ -2332,7 +2338,7 @@ const front = mountFront($('frame'), {
       }),
     // 联机桌上手机局还是电视局是桌子定的（桌上有没有大屏），不在这里换
     ...(matchMedia('(pointer: coarse)').matches && !tableNo ? { swap: { tv: !phoneMode, go: swapKind } } : {}),
-    ...(tableNo ? { table: () => backToTable(true) } : {}),
+    ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
     // 自己做一关（12-22 起手机上也能做）：只有遥控器的电视点不了，联机桌上大家等着，不放
     ...(tableNo || matchMedia('(any-pointer: none)').matches ? {} : { editor: '/hang-on/editor/' }),
   },
@@ -2837,6 +2843,45 @@ function castFor(seat: string): Cast {
 
 // ---------- 手柄当遥控：给每个手柄发菜单，照手柄按的做 ----------
 let menuDirty = true;
+/**
+ * 大屏自己的事（12-26）：声音、全屏、别睡着。声音浏览器让不让响要看人点过没有，没响就在屏幕上说一声（ui/sound-ask.ts），
+ * 手柄的菜单里也写着。从桌子那页换过来的，电视上原来的全屏没了：第一下点在哪儿都顺手全屏回去，只这一次，退出去的人不再问。
+ */
+if (!phoneMode) {
+  let full = !!tableNo && canFullscreen() && !isFullscreen();
+  const show = (): void => {
+    ask.set(sfx.muted ? 'off' : sfx.blocked ? (full ? 'both' : 'sound') : full ? 'full' : null);
+    menuDirty = true;
+  };
+  const first = (): void => {
+    void keepAwake();
+    if (!full) return;
+    full = false;
+    void enterFullscreen();
+    show();
+  };
+  // 手机投到电视上、还竖着拿的
+  if (touchHost && Math.min(screen.width, screen.height) < 600) mountUpright();
+  const ask = mountSoundAsk(document.body, {
+    touch: touchHost,
+    go: (a) => {
+      if (a === 'off') sfx.muted = false;
+      first();
+    },
+  });
+  const busy = (e: Event): boolean => e.target instanceof Element && !!e.target.closest('button, a, input, textarea, label');
+  document.addEventListener('click', (e) => void (!busy(e) && first()));
+  document.addEventListener('keydown', (e) => void ((e.key === 'Enter' || e.key === ' ') && !busy(e) && first()));
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange'])
+    document.addEventListener(type, () => {
+      if (isFullscreen()) full = false;
+      show();
+    });
+  sfx.onState(show);
+  show();
+  // 电视开着没人碰，电脑、平板过几分钟就自己黑屏了
+  void keepAwake();
+}
 let menuAt = 0;
 /** 开局、下一关这种一按就换阶段的，1 秒里只算一次（几个人一起按、一个人连按，别跳过两关）。 */
 let cmdLockUntil = 0;
@@ -2925,6 +2970,7 @@ function menuFor(): Menu {
     gacha: { coins: coins(gacha, envelopeTotal()), price: GACHA_PRICE, got: gacha.got, left: leftToWin(gacha) },
     ...(!partyOn && (mode === 'climb' || mode === 'team') ? { escort: escortOn } : {}),
     slow: slowMode,
+    ...(phoneMode ? {} : { sound: sfx.muted ? ('off' as const) : sfx.blocked ? ('tap' as const) : ('on' as const) }),
     ...(pv ? { party: pv } : {}),
     ...(cv ? { chase: cv } : {}),
     ...(phase === 'lobby' ? lobbyMenu() : {}),
@@ -2953,6 +2999,14 @@ function runCmd(c: PadCmd): void {
       if (phase !== 'lobby') return;
       sfx.tick();
       setParty(!!c.on);
+      break;
+    case 'sound':
+      // 手柄上开关大屏的声音（12-26）；手机局的声音在房主手机上，他自己管
+      if (!phoneMode) sfx.muted = !c.on;
+      break;
+    case 'table':
+      // 联机桌的主人在自己手机上带大家回去（12-26）：和这台上按两下「回桌上」一样
+      backToTable(true);
       break;
     case 'start':
       if (phase !== 'lobby' || !canStart()) return;

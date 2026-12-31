@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { Cup } from "../src/party/topoff/cup";
+import { Far, TIPPED } from "../src/party/topoff/far";
 import { Flow, Shore, WET } from "../src/party/topoff/flow";
 import { GRACE, glassJudge, handJudge, HOLD, seenFrom, settling, tiltOf, type Reading, type Up } from "../src/party/topoff/judge";
 import { eulerOf } from "../src/party/sensors";
@@ -309,13 +310,77 @@ test("the line round it: one piece at rest, and it closes", () => {
   assert.ok(left > 1 && right < f.nx - 1 && right - left > f.nx * 0.7, `lying flat it stands a little off the walls: ${left} to ${right} of ${f.nx}`);
 });
 
+/* ---- the same glass on everybody else's screen: what its phone says of it, and the water there ---- */
+test("on the other screens the water runs to the side it runs to on the phone", () => {
+  for (const side of ["right", "top", "left", "bottom", "top right"]) {
+    const p = phone();
+    p.cup.listen();
+    const far = new Far();
+    const flow = new Flow(190, 411, 420);
+    flow.fill(0.7, far.pull(0.001));
+    assert.ok(along(flow, SIDE.bottom) > 0.95 && along(flow, SIDE.top) < 0.03, "a glass on a table, until it has said how it is held");
+    for (let k = 0; k < 30; k++) {
+      p.hold(40, SIDE[side], 0.12);
+      const [x, y] = p.cup.lean!;
+      far.hear([x, y, 1, 0, 0]);
+      for (let i = 0; i < 7; i++) flow.step(0.12 / 7, far.pull(0.12 / 7));
+    }
+    assert.ok(along(flow, SIDE[side]) > 0.95, `${side} is low: there is water there (${along(flow, SIDE[side])})`);
+    assert.ok(along(flow, SIDE[side] + 180) < 0.05, `and none on the other side (${along(flow, SIDE[side] + 180)})`);
+    p.cup.close();
+  }
+});
+test("a phone gone quiet is a glass on a table; one that is there is held over the tub and tipped out, by the clock", () => {
+  const far = new Far(0.8);
+  let there = 0;
+  far.arrives(() => there++);
+  far.hear([0.5, 0, 0.6, 0.7, 0]);
+  assert.ok(far.pull(0.5).x > 0.5 && far.danger > 0.6);
+  clock += 3000;
+  const { x, y } = far.pull(1);
+  assert.ok(Math.abs(x) < 1e-9 && y > 1 && far.danger < 0.01, "nothing heard for three seconds");
+  far.hear([0, 0, 0.6, 0, 1]);
+  far.hear([0, 0, 0.6, 0, 1]);
+  assert.equal(there, 1, "it is there, once");
+  far.hold();
+  far.hear([0.9, 0, 0.1, 1, 0]);
+  assert.equal(far.left, 0.6, "taken down and tipped out in somebody's hand: that isn't lost");
+  far.pour(1, 0.6);
+  clock += 150;
+  far.pull(0.016);
+  assert.equal(far.left, 0.6, "nothing comes out before it is tipped");
+  clock += 350;
+  assert.ok(far.pull(0.016).x > 1.2 && far.turn === TIPPED, "to the right of the page");
+  assert.ok(far.left > 0.3 && far.left < 0.5);
+  clock += 700;
+  far.pull(0.016);
+  assert.equal(far.left, 0, "empty, when the tub is done");
+  const calm = new Far();
+  calm.pour(-1, 1);
+  clock += 1200;
+  calm.pull(0.016, true);
+  assert.deepEqual([calm.turn, calm.left], [0, 0], "less motion: it empties where it is");
+  const fallen = new Far();
+  fallen.hear([0.1, 0.1, 1, 0, 0]);
+  fallen.fall(-1);
+  clock += 800;
+  fallen.pull(0.016);
+  assert.ok(fallen.turn < -2 && fallen.left === 0);
+});
+
 /* ---------------------------------------------------------------- at a table */
 const NAMES = ["Ana", "Bo", "Cy", "Dee", "Eli"];
 function table(n: number, set: object = {}) {
   let clock = 1_000_000;
   const eng = new RoomEngine(freshRoom("ABCD", clock), { now: () => clock, rand: dice(99) });
   const events: RoomEvent[] = [];
-  const keep = () => void events.push(...eng.flush().events);
+  /** what the last thing said to the table came to: sent to everybody again or not, and what else they heard */
+  let out = { all: false, stored: false, heard: [] as RoomEvent[] };
+  const keep = () => {
+    const o = eng.flush();
+    out = { all: o.changed || o.light, stored: o.changed, heard: o.events };
+    events.push(...o.events);
+  };
   const ids = NAMES.slice(0, n).map((x) => x.toLowerCase());
   ids.forEach((id, i) => assert.equal(eng.hello(id, NAMES[i], i === 0), null));
   const act = (pid: string, a: Action) => (eng.act(pid, a), keep());
@@ -338,7 +403,7 @@ function table(n: number, set: object = {}) {
   };
   const home = (pid: string, ml: number, ms = 9000) => g(pid, "end", { end: "home", ml, ms, heat: view().heat });
   const penalties = () => events.filter((e): e is PenaltyEvent => e.k === "penalty");
-  return { act, ids, g, at, view, up, lieDown, home, penalties, online: (p: string, on: boolean) => (eng.setOnline(p, on), keep()) };
+  return { act, ids, g, at, view, up, lieDown, home, penalties, out: () => out, online: (p: string, on: boolean) => (eng.setOnline(p, on), keep()) };
 }
 
 test("two teams, both at once: a runner each, the smaller team twice, the fuller tub wins", () => {
@@ -440,6 +505,30 @@ test("away: eight seconds, then nothing; back in time, it goes on; leaving hands
   assert.ok(!t.up().includes(other) && t.up().length === 2, "their mate lies down instead");
   t.g("ana", "skip");
   assert.equal(t.view().phase, "end");
+});
+test("how a glass is held is heard on every screen as it happens; what is left is sent again in steps, and stored later", () => {
+  const t = table(3);
+  t.g("ana", "go");
+  const [a] = t.up();
+  const idle = t.ids.find((p) => !t.up().includes(p))!;
+  const lean = (data: number[]) => [{ k: "fx", fx: "lean", pid: a, data }];
+  t.g(a, "w", { at: [0.42, -0.1, 0], left: 1 });
+  assert.deepEqual(t.out(), { all: false, stored: false, heard: lean([0.42, -0.1, 1, 0, 0]) }, "already while they lie down");
+  t.g(idle, "w", { at: [0.42, -0.1, 0], left: 0.2 });
+  assert.deepEqual(t.out(), { all: false, stored: false, heard: [] }, "whoever carries nothing says nothing");
+  t.lieDown();
+  t.g(a, "w", { at: [0.3, 0, 0.4], left: 0.99 });
+  assert.deepEqual(t.out(), { all: false, stored: false, heard: lean([0.3, 0, 0.99, 0.4, 0]) });
+  t.g(a, "w", { at: [9, 0, 1], left: 0.9 });
+  assert.deepEqual(t.out(), { all: true, stored: false, heard: lean([1, 0, 0.9, 1, 0]) }, "a step: for whoever comes in the middle");
+  assert.equal(t.view().up.find((r) => r.pid === a)!.left, 0.9);
+  t.g(a, "w", { at: [0, 0, 0], left: 0.9, home: true });
+  assert.deepEqual(t.out().heard, lean([0, 0, 0.9, 0, 1]), "there");
+  t.g(a, "w", { at: ["x", {}], left: 0.5 });
+  assert.deepEqual([t.out().heard, t.view().up.find((r) => r.pid === a)!.left], [[], 0.5], "a phone with yesterday's page says only what is left");
+  t.home(a, 200);
+  t.g(a, "w", { at: [0, 0, 0], left: 0.1 });
+  assert.deepEqual(t.out(), { all: false, stored: false, heard: [] }, "and nothing after it is in the tub");
 });
 test("made-up messages change nothing", () => {
   const t = table(2);
