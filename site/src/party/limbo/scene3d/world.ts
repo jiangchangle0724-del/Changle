@@ -11,7 +11,7 @@ import { DUCK, hatOn, press } from "./hats";
 import { BAR_R, FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, demoBack, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, walkedOut, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
 import { lookFor, type Look } from "./looks";
 import { makePainter } from "./painter";
-import { PLINTH_H, STEP_DEEP, TOP, photo, round, steps, watching, type Place, type Step } from "./places";
+import { ELBOWS, PLINTH_H, STEP_DEEP, TOP, abreastFor, photo, round, steps, watching, type Place, type Step } from "./places";
 import { HEAD, HEAD_Y } from "./shapes";
 import { MASCOT, SKY, type ShotName } from "./shots";
 import { BAR_LEN, makeStands, radial } from "./stands";
@@ -333,6 +333,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
 
   /** the lane is being kept clear for a lean (from the count-in to how it went) */
   let clearing = false;
+  /** the free part of the stage, and how many go side by side in the photo there */
+  let room = { w: 1, h: 1 };
+  let abreast = { n: 0, w: 0, most: 5 };
   const homes = () => {
     const live = figures.filter((f) => !f.leaving);
     const of = (at: FigureSpec["at"]) => live.filter((f) => f.spec.at === at);
@@ -347,9 +350,11 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const crowd = of("crowd");
     watching(crowd.length, crowd.map((f) => !!f.spec.sit), clearing).forEach((p, i) => go(crowd[i], p));
     const group = of("photo");
-    photo(group.length).forEach((p, i) => go(group[i], p));
-    steps(group.length).forEach((s, i) => (risers[i].for = s));
-    risers.slice(steps(group.length).length).forEach((r) => (r.for = null));
+    // (as wide as this stage has room for; and once they stand they stay, whatever comes and goes on the page)
+    if (abreast.n !== group.length || abreast.w !== size.w) abreast = { n: group.length, w: size.w, most: abreastFor(group.length, room.w, room.h) };
+    photo(group.length, abreast.most).forEach((p, i) => go(group[i], p));
+    const stand = steps(group.length, abreast.most);
+    risers.forEach((r, i) => (r.for = stand[i] ?? null));
     const near = of("round");
     round(near.length).forEach((p, i) => go(near[i], p));
     for (const f of of("top")) go(f, TOP);
@@ -468,7 +473,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const high = Math.max(0, ...group.map((p) => p.up ?? 0));
     const across = Math.max(0, ...group.map((p) => Math.abs(p.x)));
     const shots: Record<ShotName, Omit<Shot, "sky"> & { sky?: number }> = {
-      photo: { yaw: 9, at: [0, 0.95], eye: 2.06 + hat * 1.9 + Math.max(0, high - 0.2), foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : Math.max(1.36, across + 0.4), drift: 9, ease: 0.7 },
+      photo: { yaw: 9, at: [0, 0.95], eye: 2.06 + hat * 1.9 + Math.max(0, high - 0.2), foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : Math.max(1.36, across + ELBOWS), drift: 9, ease: 0.7 },
       ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95 + hat, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
       count: { yaw: 34, at: [x + 0.1, z], eye: 1.6, foot: 0.94, wide: 0.86, ease: 0.7 },
       // round to their side a little, and down with them as they go (more sky then): back is to the right of the picture
@@ -925,6 +930,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     resize(w, h, dpr, view) {
       sheet(w, h, dpr);
       director.size(w, h, view);
+      room = view;
+      // (a screen that has just been turned, or a window made wider)
+      if (abreast.n && abreast.w !== w) homes();
     },
     still(how, take) {
       const was = size;

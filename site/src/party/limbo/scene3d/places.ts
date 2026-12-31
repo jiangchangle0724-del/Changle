@@ -19,17 +19,22 @@ const STEP_UP = 0.32;
 /** and this far to the left of where it would be between them: the picture is taken from a little to the right. */
 const SEEN_FROM = 0.1;
 
-/** The rows of the photo, from the front, and how far each is moved over: everybody stands between two of the people in front. */
-function rowsOf(n: number): { count: number; sit: boolean; x: number; z: number; up: number }[] {
+/** What the last one in a row takes up on the outside, a sitter's hand on the floor included (metres). */
+export const ELBOWS = 0.48;
+/** So many side by side at the most: on a phone, and on a screen as wide as a television. */
+const ABREAST = [5, 6, 7, 8];
+
+/** The rows of the photo, from the front, `abreast` at the most in each, and how far each is moved over: everybody stands between two of the people in front. */
+function rowsOf(n: number, abreast: number): { count: number; sit: boolean; x: number; z: number; up: number }[] {
   const rows: number[] = [];
   if (n <= 3) rows.push(n);
   else {
-    // the front row sits: a third of them or so, or as many as it takes for the others to stand in one row of five; never more than four
-    const front = Math.min(4, Math.max(1, n - 5, Math.round(n * 0.36)));
+    // the front row sits: a third of them or so, or as many as it takes for the others to stand in one row; never as many as could stand
+    const front = Math.min(abreast - 1, Math.max(1, n - abreast, Math.round(n * 0.36)));
     rows.push(front);
     let left = n - front;
     while (left > 0) {
-      const most = left > 4 ? Math.min(5, Math.ceil(left / Math.ceil(left / 5))) : left;
+      const most = left > 4 ? Math.min(abreast, Math.ceil(left / Math.ceil(left / abreast))) : left;
       rows.push(most);
       left -= most;
     }
@@ -41,15 +46,34 @@ function rowsOf(n: number): { count: number; sit: boolean; x: number; z: number;
   return rows.map((count, r) => ({ count, sit: r === 0 && rows.length > 1, x: (r && moves ? (-side[r] * STANDING) / 4 : 0) - Math.max(0, r - 1) * SEEN_FROM, z: 1.35 - r * 0.62, up: Math.max(0, r - 1) * STEP_UP }));
 }
 
+/** How wide that photo is, from its middle to the side, and how tall (metres): what the camera has to get in (world.ts). */
+const sizeOf = (n: number, abreast: number) => {
+  const rows = rowsOf(n, abreast);
+  return { wide: Math.max(...rows.map((r) => Math.abs(r.x) + ((r.count - 1) / 2) * (r.sit ? SITTING : STANDING))) + ELBOWS, tall: 2.06 + Math.max(0, ...rows.map((r) => r.up - 0.2)) };
+};
+
 /**
- * The group photo, in front of the bar: rows of up to four or five, the front one sitting on the floor once there
- * are more than three people, and a big table's back rows on steps, each face between two of those in front.
+ * How many go side by side for everybody to be as big as can be on a stage of this shape (`w` to `h`): a phone's
+ * fifteen are in four rows, a television's in two long ones, where nobody's name lies over somebody else's face.
  */
-export function photo(n: number): Place[] {
+export function abreastFor(n: number, w: number, h: number): number {
+  if (n < 10) return ABREAST[0];
+  const big = (a: number) => {
+    const { wide, tall } = sizeOf(n, a);
+    return Math.min(w / (2 * wide), (0.66 * h) / tall);
+  };
+  return ABREAST.reduce((best, a) => (big(a) > big(best) * 1.02 ? a : best));
+}
+
+/**
+ * The group photo, in front of the bar: the front row sitting on the floor once there are more than three people,
+ * and a big table's back rows on steps, each face between two of those in front.
+ */
+export function photo(n: number, abreast = ABREAST[0]): Place[] {
   if (n <= 0) return [];
   if (n === 1) return [{ x: 0, z: 0.9, yaw: 0.12 }];
   const out: Place[] = [];
-  for (const row of rowsOf(n)) {
+  for (const row of rowsOf(n, abreast)) {
     for (let i = 0; i < row.count; i++) {
       const id = out.length;
       const x = row.x + (i - (row.count - 1) / 2) * (row.sit ? SITTING : STANDING) + (jig(id, 1) - 0.5) * 0.05;
@@ -63,7 +87,7 @@ export function photo(n: number): Place[] {
 export const STEP_DEEP = 0.52;
 
 /** What the back rows of that photo stand on. */
-export const steps = (n: number): Step[] => (n < 2 ? [] : rowsOf(n).filter((row) => row.up).map((row) => ({ x: row.x, z: row.z - 0.06, wide: row.count * STANDING + 0.1, up: row.up })));
+export const steps = (n: number, abreast = ABREAST[0]): Step[] => (n < 2 ? [] : rowsOf(n, abreast).filter((row) => row.up).map((row) => ({ x: row.x, z: row.z - 0.06, wide: row.count * STANDING + 0.1, up: row.up })));
 
 /**
  * The ones watching: loose rows well behind the stands, across the camera's usual view (from the

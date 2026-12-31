@@ -6684,6 +6684,17 @@ test("limbo walk under: down to the bar and four steps, told to the table as the
   t.advance(1600);
   const last = t.pens().at(-1)!;
   ok(last.who.join() === "p0" && last.note?.zh === "林波舞：走到一半，碰杆了" && t.pens()[0].note?.zh === "林波舞：没过去", `and the cards say how it went (${t.pens().map((p) => p.note?.zh).join(" / ")})`);
+  // (what took a step has tried, whatever its phone got to say of the lean)
+  const w = setup(2);
+  w.act("p0", { a: "start", game: "limbo" });
+  w.g("p0", "mode", { mode: "walk" });
+  for (const p of ["p0", "p1"]) w.g(p, "sensor", { on: true });
+  w.g("p0", "go");
+  countedIn(w);
+  w.g("p1", "step", { n: 1 });
+  w.g("p1", "fail", { deg: 2 });
+  w.advance(23_000);
+  ok(w.view<V<"limbo">>("p0").winner === "p1", "one step, and up into it at once: closer than somebody who stood there");
   // and steps are nothing at another bar
   const c = setup(2);
   c.act("p0", { a: "start", game: "limbo" });

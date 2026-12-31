@@ -322,8 +322,9 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setSteps((s) => ({ ...s, [alive[phase.i]]: n }));
     },
     // up into the bar half way under it: out
-    onHit: (deg) => {
-      if (phase.k === "try") verdict(phase.i, false, deg, false, true);
+    // (coming up is how it ended: how far down they had got is what counts between two who took as many steps)
+    onHit: () => {
+      if (phase.k === "try") verdict(phase.i, false, undefined, false, true);
     },
   });
   // the attempt clock reads these when time runs out, long after it captured `verdict`
@@ -497,7 +498,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     // nobody made it under: whoever came closest to their own bar wins and everyone else drinks (the
     // same bar for everybody: the deepest lean; walking, whoever got furthest under it); with no leans
     // measured (a real bar, or no motion sensor) they all drink and try this bar again
-    const tried = stay.length === 0 ? alive.filter((id) => (best[id] ?? 0) >= TRIED_DEG) : [];
+    const tried = stay.length === 0 ? alive.filter((id) => (best[id] ?? 0) >= TRIED_DEG || (walking && !!steps[id])) : [];
     const short = (id: string) => shortOf(bar, own(id), best[id], steps[id]);
     const lasted = (id: string) => took[id] ?? 0;
     const closest = tried.length ? tried.reduce((a, b) => (short(b) < short(a) || (short(b) === short(a) && lasted(b) > lasted(a)) ? b : a)) : null;

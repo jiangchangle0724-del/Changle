@@ -296,7 +296,7 @@ function settle(s: S, api: Api) {
   s.phase = "result";
   if (failed.length && failed.length === s.alive.length) {
     // nobody made it: whoever came closest to their own bar wins (the same bar for everyone: the deepest lean; at a walk, whoever got furthest under it)
-    const tried = failed.filter((pid) => (s.best[pid] ?? 0) >= TRIED_DEG);
+    const tried = failed.filter((pid) => (s.best[pid] ?? 0) >= TRIED_DEG || (barOf(s).kind === "walk" && !!s.steps?.[pid]));
     const short = (pid: string) => shortOf(barOf(s), angleOf(s, pid), s.best[pid] ?? 0, s.steps?.[pid]);
     if (!tried.length) {
       // and nobody leaned at all (no readings, nobody judged a pass): there's no closest, so

@@ -4296,6 +4296,31 @@ def bar_up(pg):
     return pg.evaluate("() => window.__limbo3d.bar")
 
 
+def t_limbo_any_way_up(browser):
+    # handed over and pressed on in a hurry the phone lands upside down or on its side as well: whoever stands straight stands
+    # straight (they read as lying flat, and went over backwards before they had moved)
+    pg = phone(browser, "way", players=PLAYERS[:3])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    for name, side, how in (("Steve", 180, "upside down"), ("Mia", 90, "on its side"), ("Jay", -90, "on its other side")):
+        ok(their_turn(pg, name), f"{name}'s turn")
+        pg.get_by_role("button", name="准备好了").click()
+        tilt_to(pg, 0, side)
+        pg.wait_for_selector(".lb .gauge", timeout=6000)
+        pg.wait_for_timeout(1200)
+        ok(pg.locator(".lb-verdict").count() == 0 and int(lean_read(pg).rstrip("°")) <= 2, f"the phone {how}: {name} stands there, and nothing happens")
+        tilt_to(pg, 24, side)
+        ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "a lean is a lean")
+        tilt_to(pg, 0, 0)
+        pg.wait_for_timeout(300)
+        pg.get_by_role("button", name=re.compile("下一个|这一杆结束")).click()
+    ok(until(lambda: "30°" in said(pg) or "38°" in said(pg), 6000), "all three are through: the next bar")
+    errors([pg])
+    pg.context.close()
+
+
 # A page out of sight: the phone's screen went off, or another app is in front of it.
 DARK = """(on) => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (on ? "hidden" : "visible") });
@@ -5861,7 +5886,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_mime, t_postit_face, t_postit_two, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_dark, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_line_online, t_limbo_tv_comes, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_dark, t_limbo_any_way_up, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_line_online, t_limbo_tv_comes, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_walk_single, t_limbo_walk_closest, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_walk_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],
