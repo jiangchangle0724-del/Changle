@@ -26,6 +26,7 @@ import { confetti } from "./confetti";
 import { Desk, isTaking, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
 import { goodsSaid, offerState, TroublePanel, useMerchant } from "./My";
 import { useShopTalk } from "./ShopTalk";
+import { useSome } from "./some";
 import { useWrite } from "./WriteDoor";
 import { TalkStrip } from "./TalkStrip";
 import { PrepRow } from "./PrepDoor";
@@ -35,7 +36,7 @@ import type { OwedList } from "./OwedSheet";
 
 export function MyOrders() {
   return (
-    <Desk at="orders" title={t("wbOrders")}>
+    <Desk at="orders" title="wbOrders">
       {(desk) => <OrdersAt key={desk.shop.slug} desk={desk} />}
     </Desk>
   );
@@ -179,6 +180,17 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   const looked = typed.trim() ? "all" : view;
   const groups = useMemo(() => deskGroups(typed.trim() ? standing.filter((order) => deskFinds(order, typed, plainOf)) : standing, looked, now), [standing, looked, typed, now, alike]);
   const counts = deskCounts(orders, now);
+  // (a long list is drawn a part at a time)
+  const long = groups.flatMap((group) => group.orders.map((order) => order.code));
+  const { some, end, need } = useSome<HTMLSpanElement>(typed.trim() ? "" : `${shop.slug} ${view}`, long.length);
+  const whole = useRef(long);
+  whole.current = long;
+  let room = some;
+  const drawn = groups.flatMap((group) => {
+    const part = group.orders.slice(0, room);
+    room -= part.length;
+    return part.length ? [{ group, part }] : [];
+  });
 
   // the last of the list done with, by hand: a little paper for it
   useEffect(() => {
@@ -219,7 +231,8 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       setArrived((had) => new Set([...had, ...orders.map((order) => order.code)]));
       follow();
       // (brought in sight, where this view has it: among many it would seem to have gone nowhere)
-      if (shown) setTimeout(() => document.getElementById(`desk-${orders[0].code}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
+      const see = () => document.getElementById(`desk-${orders[0].code}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (shown) setTimeout(() => (need(whole.current.indexOf(orders[0].code) + 1), setTimeout(see, 60)), 60);
     },
   });
 
@@ -378,7 +391,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
         </button>
       )}
 
-      {groups.map((group) => (
+      {drawn.map(({ group, part }) => (
         <section key={group.key} class="wb-group" data-part={group.part} data-done={group.orders.every((order) => settling.has(order.code)) ? "" : undefined}>
           <div class="wb-group-head">
             <h2 class="wb-part-title">
@@ -391,7 +404,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
             )}
           </div>
           <ul>
-            {group.orders.map((order) => (
+            {part.map((order) => (
               <Card
                 key={order.code}
                 order={order}
@@ -413,6 +426,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
           </ul>
         </section>
       ))}
+      {some < long.length && <span ref={end} aria-hidden="true" />}
 
       {!groups.length &&
         (typed.trim() ? (

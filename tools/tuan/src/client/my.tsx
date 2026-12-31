@@ -38,7 +38,7 @@ import { clearPacking, forget } from "./kept";
 import { knows, ownWords, t, type Key } from "./i18n";
 import "./oops";
 import "./saying";
-import { TopBar, useLang } from "./ui/common";
+import { Nothing, TopBar, useLang } from "./ui/common";
 import { holdStill, startApp } from "./ui/install";
 import { enterLook, lookAgainAt, lookingAt, stopLooking } from "./look";
 import { LookBar } from "./ui/LookBar";
@@ -209,10 +209,7 @@ function MyPage({ path }: { path: string }) {
     }, async () => { if (!gone && !(await reopened()) && !gone) setFailed(true); });
     return () => { gone = true; };
   }, []);
-  if (failed) return <div class="page"><TopBar /><div class="empty">
-    <p>{t("netDown")}</p>
-    <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>{t("retry")}</button>
-  </div></div>;
+  if (failed) return <div class="page"><TopBar /><Nothing say={t("netDown")} onAgain={() => location.reload()} /></div>;
 
   const ground = WHITE.has(route) ? "page" : "page page-grouped";
   if (!translated) return <div class={ground} data-waiting><p class="loading">{t("loading")}</p></div>;
@@ -223,7 +220,7 @@ function MyPage({ path }: { path: string }) {
   // (going from one page to another: the frame they share came with the one before. Only once it's known whose what's kept is)
   const desk = tab && signed && session() ? scriptMy<typeof import("./ui/Desk")>("Desk") : undefined;
   const my = history.state?.previous ? scriptMy<typeof import("./ui/My")>("My") : undefined;
-  if (!page && desk) return <div data-read=""><desk.Coming at={PLACE[route as keyof typeof PLACE]} title={t(title!)} /><p class="loading" role="status">{label}</p></div>;
+  if (!page && desk) return <div data-read=""><desk.Coming at={PLACE[route as keyof typeof PLACE]} title={title!} /><p class="loading" role="status">{label}</p></div>;
   if (!page) return <div class={tab ? "page page-grouped page-desk" : ground} data-waiting>
     {my && !tab ? <header class="bar"><my.BackLink or={`${BASE}/my`} /></header> : <TopBar />}
     {/* (编辑 says whose it is over its title: that line is there from the start, ShopName in My.tsx) */}

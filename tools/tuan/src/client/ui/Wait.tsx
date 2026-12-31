@@ -4,7 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { PublicItem } from "../../api";
 import { fullName } from "../../engine/types";
-import { ApiFail, askWait, keepGood, noteWait, waitHere } from "../api";
+import { askWait, failWord, keepGood, noteWait, waitHere } from "../api";
 import { getLang, t } from "../i18n";
 import { IconBell, IconCheck } from "./common";
 import { tick as felt } from "./haptic";
@@ -68,7 +68,7 @@ function useWait({ offerId, item, say, onKept, onBack }: Waiting) {
       noted = got.token;
     } catch (e) {
       setBusy(false);
-      return say(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      return say(t(failWord(e)));
     }
     noteWait(offerId, item.id, noted);
     keepGood({ offerId, itemId: item.id, name: fullName(item), photo: item.photo, price: item.price, unit: item.unit, out: true }, true);

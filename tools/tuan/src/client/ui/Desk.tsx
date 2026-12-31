@@ -291,7 +291,7 @@ const LOOK_MS = 60_000;
  * One of 商家后台's places. `title`: its heading (`line` under it); `children`: what it shows of the
  * shop; `without`: what it shows when the account has none.
  */
-export function Desk({ at, title, line, children, without }: { at: Place; title: string; line?: (desk: DeskAt) => ComponentChildren; children: (desk: DeskAt) => ComponentChildren; without?: (home: MyHome, load: () => Promise<void>, loading: boolean) => ComponentChildren }) {
+export function Desk({ at, title, line, children, without }: { at: Place; /** (its key: the words change with the language, and this draws them) */ title: Key; line?: (desk: DeskAt) => ComponentChildren; children: (desk: DeskAt) => ComponentChildren; without?: (home: MyHome, load: () => Promise<void>, loading: boolean) => ComponentChildren }) {
   useLang();
   const [toast, setToast] = useState<{ text: string; act?: { word: string; go: () => void } } | null>(null);
   const [came, setCame] = useState(rung);
@@ -380,7 +380,7 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
   // (a place this account can't go to for this shop: 今天 can be, always)
   const shut = !!home && !places.includes(at);
   // (nobody signed in, or no shop yet: it's 商家后台 as a whole, not one of its places)
-  const heading = trouble || (home && !desk && at === "today") ? t("myTitle") : title;
+  const heading = trouble || (home && !desk && at === "today") ? t("myTitle") : t(title);
   useTitle(heading === t("myTitle") ? heading : `${heading} · ${t("myTitle")}`);
   return (
     <div class="page page-grouped page-desk">
@@ -420,7 +420,7 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
 }
 
 /** A place whose script is still to come: its frame stands meanwhile, once one of them has brought it (my.tsx): whose shop it is and the places along the bottom, as they were last read. It reads nothing itself. */
-export function Coming({ at, title }: { at: Place; title: string }) {
+export function Coming({ at, title }: { at: Place; title: Key }) {
   const home = kept<MyHome>("/my");
   const shop = home ? shopShown(home.shops) : undefined;
   const { places, floor } = home ? { places: placesOf(home.me.owner, shop), floor: floorOf(shop) } : placesWere();
@@ -429,7 +429,7 @@ export function Coming({ at, title }: { at: Place; title: string }) {
       {home && shop ? <Head shops={home.shops} shop={shop} came={rung} onPick={keepMyShop} /> : <TopBar />}
       <div class="wb-body">
         <section class="wb-title">
-          <h1>{title}</h1>
+          <h1>{t(title)}</h1>
         </section>
         <Skeleton />
       </div>

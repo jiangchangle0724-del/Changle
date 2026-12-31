@@ -225,3 +225,33 @@ for (const en of [false, true])
     await other.goto(`/tuan/my/s/${slug}/words`);
     await expect(other.locator(".word-row")).toHaveCount(0);
   });
+
+// (2026-12-31, found by a script tapping at random: 今天, 订单, 商品 and 店铺 kept their titles in the last language till they were left)
+test("the language changed on a page: the back office's titles follow it, and a form's warnings don't stay in the last one", async ({ browser, request }) => {
+  const { slug, url } = await start(request);
+  const desk = await phone(browser, { session: SESSION.leader });
+  const title = desk.getByRole("heading", { level: 1 });
+  for (const [place, zh, en] of [["", "今天", "Today"], ["/orders", "订单", "Orders"], ["/goods", "商品", "Goods"], ["/shop", "店铺", "Shop"]]) {
+    await desk.goto(`/tuan/my${place}?shop=${slug}`);
+    await expect(title).toHaveText(zh);
+    await desk.getByRole("button", { name: "English" }).click();
+    await expect(title).toHaveText(en);
+    await expect(desk).toHaveTitle(new RegExp(`^${en} · `));
+    await desk.getByRole("button", { name: "中文" }).click();
+    await expect(title).toHaveText(zh);
+  }
+
+  const page = await phone(browser);
+  await page.goto(url);
+  await page.locator(".items button.add").first().click();
+  await page.locator(".dock .btn-primary").click();
+  const send = page.locator('form.page button[type="submit"]');
+  await send.click();
+  const warned = page.locator("form.page .problem");
+  await expect(warned.first()).toBeVisible();
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(warned).toHaveCount(0);
+  await send.click();
+  await expect(warned.first()).toBeVisible();
+  expect((await warned.allTextContents()).filter((said) => /\p{Script=Han}/u.test(said))).toEqual([]);
+});

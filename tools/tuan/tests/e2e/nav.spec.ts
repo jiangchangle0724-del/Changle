@@ -495,7 +495,7 @@ test.describe("T66 #14 merchant entry failure", () => {
       return route.abort();
     });
     await page.goto("/tuan/my");
-    await expect(page.locator(".empty p")).toHaveText("连不上，看看网络再试一次");
+    await expect(page.locator(".empty h1")).toHaveText("连不上，看看网络再试一次");
     expect(blocked).toBeGreaterThan(0);
     await page.unroute(script);
     await page.getByRole("button", { name: "再试一次" }).click();

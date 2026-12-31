@@ -30,6 +30,8 @@ export interface OpenOrder {
   /** cents it comes to */
   due: number;
   state: "unpaid" | "paid" | "cancelled";
+  /** cents they had paid before it was weighed again (T204): only the rest is still to come */
+  had?: number;
 }
 
 export type MatchKind = "sure" | "look" | "already" | "cancelled" | "twice" | "superseded" | "none";
@@ -259,7 +261,8 @@ export function nameAlike(a: string, b: string): boolean {
   return words(b).some(word => left.has(word));
 }
 
-export function matchNotices(notices: readonly Notice[], orders: readonly OpenOrder[]): Match[] {
+export function matchNotices(notices: readonly Notice[], all: readonly OpenOrder[]): Match[] {
+  const orders = all.map((one): OpenOrder => one.had === undefined || one.state !== "unpaid" ? one : one.had >= one.due ? { ...one, state: "paid" } : { ...one, due: one.due - one.had });
   const byCode = new Map<string, OpenOrder>();
   const ambiguous = new Set<string>();
   for (const order of orders) {

@@ -11,12 +11,12 @@ import { BASE } from "../../base";
 import type { ShopKind } from "../../engine/types";
 import { ASK_KINDS, CUSTOM_ASKS_MAX, CUSTOM_CHOICES_MAX, CUSTOM_KINDS_MAX, CUSTOM_MOST_MAX, CUSTOM_NOTE_MAX, CUSTOM_PHOTOS_MAX, CUSTOM_PRESETS, PRESET_NUMBERS, readCustomPlan, type AskKind, type CustomAsk, type CustomKind, type CustomPlan, type CustomPlanError, type CustomPreset } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
-import { vancouverDay } from "../../engine/time";
 import { ApiFail, photoUrl } from "../api";
 import { getCustomSetup, saveCustomSetup } from "../api-custom";
 import { cents, centsText } from "../cents";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts } from "./BookCard";
+import { useToday } from "./clock";
 import { IconCheck, IconClose, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
 import { fromText, IconMade } from "./CustomCard";
 import { DoorField } from "./DoorField";
@@ -243,7 +243,7 @@ function Form({ slug, page, plan, edits, onSaved, onPhoto, say }: { slug: string
   };
   const leaving = useLeaving(edits.changed && !busy, save, discard);
   const kind = plan.kinds.find((one) => one.id === editing) ?? null;
-  const today = vancouverDay(Date.now());
+  const today = useToday();
   const later = Array.from({ length: 180 }, (_, n) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10));
   const dayText = (day: string): string => {
     const { top, date } = slotDayWords(day, today);

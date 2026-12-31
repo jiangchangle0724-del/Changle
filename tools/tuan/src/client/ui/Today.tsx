@@ -45,7 +45,7 @@ export function Today() {
   return (
     <Desk
       at="today"
-      title={t("wbToday")}
+      title="wbToday"
       line={({ now, shop }) => {
         const shut = shutWord(shop);
         return shut ? <span class={shop.give ? "chip" : "chip chip-bad"}>{t(shut)}</span> : <p class="hint">{dayText(now)}</p>;

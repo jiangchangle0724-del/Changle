@@ -13,13 +13,13 @@ import { cardIn } from "../../engine/present";
 import { POSTCODE_RE } from "../../engine/order";
 import { vancouverDay } from "../../engine/time";
 import type { How } from "../../engine/types";
-import { ApiFail, booted, photoUrl, savedMe, saveMe } from "../api";
+import { ApiFail, booted, failWord, photoUrl, savedMe, saveMe } from "../api";
 import { useLookAgain } from "../back";
 import { came } from "../came";
 import { halfway, leave } from "../halfway";
 import { clockSpan, getLang, inWeChat, type Key, slotDayWords, t, whenText } from "../i18n";
 import { getPresent, justWrapped, myPresents, noteUnwrapped, openPresent, presentOrdered, seeMyPresent, setPresentPush, takeBackPresent, takePresent, unwrapped } from "../presents";
-import { brandStyle, CopyButton, Ghosts, IconCheck, IconCopy, IconNext, IconShare, initial, Lines, money, qtyText, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { brandStyle, CopyButton, Ghosts, IconCheck, IconCopy, IconNext, IconShare, initial, Lines, money, Nothing, qtyText, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { GiftBox } from "./GiftBox";
 import { tick as felt } from "./haptic";
@@ -49,7 +49,7 @@ export function PresentView({ token }: { token: string }) {
         setPage(got);
         setTrouble(null);
       },
-      (e) => setTrouble(e instanceof ApiFail && e.code === "notfound" ? "none" : e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"),
+      (e) => setTrouble(e instanceof ApiFail && e.code === "notfound" ? "none" : failWord(e)),
     );
   useEffect(() => void load(), [token]);
   useLookAgain(() => void load(), 5_000);
@@ -60,12 +60,7 @@ export function PresentView({ token }: { token: string }) {
       <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
-          <div class="empty">
-            <p>{t(trouble)}</p>
-            <button type="button" class="btn btn-quiet" onClick={() => void load()}>
-              {t("retry")}
-            </button>
-          </div>
+          <Nothing say={t(trouble)} onAgain={load} />
         ) : (
           <Ghosts kind="list" />
         )}
@@ -399,7 +394,7 @@ function Yours({ page, ticket }: { page: PresentPage; ticket: PresentTicket }) {
       <Inside page={page} />
       {page.shop.look && (
         <section class="panel">
-          <Reach look={page.shop.look} />
+          <Reach look={page.shop.look} heading="h2" />
         </section>
       )}
       <Too />
@@ -572,7 +567,7 @@ function Giver({ page, onPage, onAgain }: { page: PresentPage; onPage: (page: Pr
                     onPage(await takeBackPresent(page.token));
                     setBack(false);
                   } catch (e) {
-                    say(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+                    say(t(failWord(e)));
                     void onAgain();
                   }
                   setBusy(false);

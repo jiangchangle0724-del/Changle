@@ -1,17 +1,22 @@
 // Every main screen, buyer's and merchant's, read by axe (the same checker and rules as the site's,
-// site/tests/visual): nothing serious or critical (contrast, names, labels, roles), in either browser.
+// site/tests/visual): nothing serious or critical (contrast, names, labels, roles), in either browser; and
+// what a screen reader's own keys go by (T210): one main part with everything in it, headings in their
+// order, and a button called by the words that are seen on it.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { BoardMoved, CodesSetup } from "../../src/api.ts";
 import { SESSION } from "../accounts.ts";
 import { as, DAY, openDay, order, phone, start, still, storeOf, word } from "./help.ts";
 
+/** What axe calls moderate, or doesn't ask by itself, and these pages keep to as well. */
+const MORE = ["landmark-one-main", "region", "heading-order", "label-content-name-mismatch"];
+
 /** What axe finds serious or critical on the page once nothing is moving (a card rising in is faint for a moment), one line each. */
 async function serious(page: Page): Promise<string[]> {
   await still(page);
   // (a toast on its way out is fading by design; WebKit can be caught mid-fade, so it is left out)
-  const found = await new AxeBuilder({ page }).exclude(".toast[data-leaving]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  return found.violations.filter((one) => one.impact === "serious" || one.impact === "critical").flatMap((one) => one.nodes.map((node) => `${one.id}: ${node.target.join(" ")} — ${node.html.slice(0, 80)}`));
+  const found = await new AxeBuilder({ page }).exclude(".toast[data-leaving]").options({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, rules: Object.fromEntries(MORE.map((rule) => [rule, { enabled: true }])) }).analyze();
+  return found.violations.filter((one) => one.impact === "serious" || one.impact === "critical" || MORE.includes(one.id)).flatMap((one) => one.nodes.map((node) => `${one.id}: ${node.target.join(" ")} — ${node.html.slice(0, 80)}`));
 }
 
 test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and own page, the cart, checkout and an order", async ({ browser, request }) => {
