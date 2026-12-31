@@ -1,5 +1,5 @@
 import { AnimatePresence } from "motion/react";
-import { Armchair, Dices, Ear, PenLine, Play, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
+import { Armchair, Dices, Ear, Music2, PenLine, Play, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
 import { sayNo, saysNo, type Limit } from "../../data/truthDare";
@@ -16,6 +16,7 @@ import type { TruthShown, TruthTally, TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
+import { GuestList } from "../../games/guest/GuestList";
 import { GuestStage, type GuestHandle } from "../../games/guest/GuestStage";
 import { GuestFoot, watchSays } from "../../games/guest/TruthGuest";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
@@ -350,23 +351,28 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     // (stopped from another phone)
     else if (heard.current) setLent(null);
   }, [lent, onMine]);
+  /** 来一段, between two spins, for the host: the list, and which one */
+  const [listing, setListing] = useState(false);
+  const [want, setWant] = useState<Guest | null>(null);
   const lend = (guest: Guest, on = showsOn(guest)) => {
     haptic(12);
     if (on === "phone") {
       guestStage.current?.tap();
       setLent({ guest, at: Date.now() });
-    }
+    } else setWant(null);
     g("show", { on, guest });
   };
   const lentOver = (how: TruthShown) => {
     setLent(null);
+    setWant(null);
     g("showOver", { how });
   };
   /** may stop it, or have it get on with the dance */
   const runsIt = !!show && (chosenMe || isHost || show.by === me);
   const showSays = show && (show.on === "tv" && room?.mute ? (zh ? "电视还没声音，去电视上点一下" : "The TV has no sound yet. Click on it once") : watchSays(show, show.by === me ? (zh ? "你" : "you") : nameOf(show.by), zh));
   /** what waits behind the card, or plays, on this phone (a big screen has its own) */
-  const stageGuest = lent?.guest ?? (cardGuest && chosenMe && showsOn(cardGuest) === "phone" ? cardGuest : undefined);
+  const waits = cardGuest && chosenMe ? cardGuest : want;
+  const stageGuest = lent?.guest ?? (waits && showsOn(waits) === "phone" ? waits : undefined);
   /* the card as a picture, now or once its round is over (games/TruthShot.tsx), on any phone at the table;
      a whisper is nobody else's business */
   const shot = useShot();
@@ -726,10 +732,11 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         ) : (
           !board && (
             <TruthSetup
-              away={v.phase !== "spin" || table.spinning}
+              away={v.phase !== "spin" || table.spinning || !!show}
               says={[zh ? `${seats.length} 个人` : `${seats.length} people`, amongThem(feast, lang) ?? worldSays(lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : feast ? worldSays(lang) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
             >
               <div className="set-list">
+                {isHost && <More icon={<Music2 aria-hidden="true" />} label={zh ? "全桌来一段" : "Dance break"} note={zh ? "跳江南 Style、玩木头人，不用等抽到" : "Gangnam Style, freeze dance and more, any time"} onOpen={() => setListing(true)} />}
                 {v.slips && <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={zh ? "没人知道是谁写的，加的先抽到" : "Nobody knows who wrote them. They come up first"} count={waiting} onOpen={() => setOwnOpen(true)} />}
                 {v.limits && <More icon={<ShieldCheck aria-hidden="true" />} label={zh ? "我的底线" : "My limits"} note={zh ? "不想碰的，轮到你就跳过" : "You never get the cards you turn off"} count={mine.length} onOpen={() => setLimitsOpen(true)} />}
                 {v.limits && <More icon={<Trophy aria-hidden="true" />} label={zh ? "这局小结" : "This game so far"} note={zh ? "谁被转到最多，谁认罚最多" : "Who got picked the most, who took the most penalties"} onOpen={() => setRecapOpen(true)} />}
@@ -852,6 +859,21 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
           onOver={lentOver}
         />
       )}
+      <GuestList
+        open={listing}
+        onClose={() => {
+          setListing(false);
+          setWant(null);
+        }}
+        lang={lang}
+        season={feast}
+        want={want}
+        onWant={setWant}
+        onStart={(guest) => {
+          setListing(false);
+          lend(guest);
+        }}
+      />
       {gate}
       <TruthOwn
         open={ownOpen}

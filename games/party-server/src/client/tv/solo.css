@@ -649,6 +649,16 @@ html:not(.is-here) .solo-phone {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* a phone on its side: under the video, clear of the counts on the right */
+@media (orientation: landscape) {
+  .solo .bit-bar {
+    right: auto;
+    width: 45%;
+    justify-content: flex-start;
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    background: none;
+  }
+}
 /* the one tap an iPhone wants on the video: the video itself asks */
 .bit .tube-box.is-tap > :first-child {
   animation: bit-ask 1.1s ease-in-out infinite alternate;

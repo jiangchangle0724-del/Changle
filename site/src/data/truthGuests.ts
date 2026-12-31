@@ -97,11 +97,11 @@ export const GUEST_DARES: GuestCard[] = [
   ]),
   ...cards(3, [
     ["gangnam-style", "骑马舞要两个人骑！左边的人从后面搂着你的腰，一起跳完一段《江南 Style》。", "This horse needs two riders! The person on your left holds your waist from behind, and you dance “Gangnam Style” together to the end."],
-    ["gentleman", "对面的人坐好别动，你对着 TA 跳一段 Gentleman，越近越好，但不许碰到。TA 要是躲开了，你认罚。", "The person across from you sits still. Dance “Gentleman” for them, as close as you can without touching. If they pull away, you take the penalty."],
+    ["gentleman", "对面的人坐好别动，你对着 TA 跳一段 Gentleman，越近越好，但不许碰到。人家一躲，你认罚。", "The person across from you sits still. Dance “Gentleman” for them, as close as you can without touching. If they pull away, you take the penalty."],
     ["levitating", "和左边的人身体贴着身体，跳一段 Levitating，中间不许有一点缝。", "Dance “Levitating” with the person on your left, your bodies pressed together. No space between you."],
     ["yi-xiao-jiang-hu", "先脱掉身上的一件东西（袜子也算），再跳一段科目三，跳完才能穿回去。", "First take off one thing you're wearing. Socks count. Then dance Kemusan. You can put it back on when the dance is over."],
     ["waka-waka", "跳一段 Waka Waka。你扭的时候，旁边的人两只手要一直扶着你的腰。", "Dance to “Waka Waka.” The person next to you keeps both hands on your hips the whole time."],
-    ["apt", "和对面的人跳《APT.》，歌里每喊一次 APT.，就亲一下对方的手背。", "Dance “APT.” with the person across from you. Every time the song shouts “APT.,” kiss the back of each other's hand."],
+    ["apt", "和对面的人跳《APT.》，歌里每喊一次 APT.，就亲一下对方的手背。", "Dance “APT.” with the person across from you. Every time you hear “APT.” in the song, kiss the back of each other's hand."],
     ["gokuraku-jodo", "跳一段《极乐净土》，最后一个动作倒进右边的人怀里，TA 要搂住你。", "Dance to “Gokuraku Jodo.” On the last move, fall into the arms of the person on your right. They have to hold you."],
     ["uptown-funk", "跳一段 Uptown Funk，歌一停就坐到对面的人腿上，摆好结束动作。", "Dance to “Uptown Funk.” When the music stops, sit on the lap of the person across from you and hold your last pose."],
     ["freeze", "木头人，鼻尖版！音乐一停，你和旁边的人要鼻尖碰鼻尖定住。你先动，你认罚。", "Freeze, nose to nose! When the music stops, you and the person next to you touch noses and stay still. If you move first, take the penalty."],

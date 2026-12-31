@@ -89,8 +89,15 @@ export function GuestStage({
   }, [playing, guest.game]);
   const over = useRef(onOver);
   over.current = onOver;
-  // the phone's own back: stops it, and doesn't leave the game
-  useBackCloses(playing && !tv, () => over.current("done"));
+  // the phone's own back: stops it, and doesn't leave the game. (A moment later: the sheets it was started from close first, and whatever
+  // was opened over them would close with them)
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!playing) return setSettled(false);
+    const id = window.setTimeout(() => setSettled(true), 400);
+    return () => window.clearTimeout(id);
+  }, [playing]);
+  useBackCloses(playing && settled && !tv, () => over.current("done"));
 
   const stage = (
     <div className="tg-stage" data-on={playing || undefined} data-tv={tv || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>

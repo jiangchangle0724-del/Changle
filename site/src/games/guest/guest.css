@@ -240,6 +240,10 @@
 .td-guest-foot > .td-swap {
   flex: none;
 }
+/* (no room for the stage: none for a word about it either) */
+.td-face:has(.td-guest-line) .td-guest-foot:not([data-how]) {
+  display: none;
+}
 
 /* ---------- the other game itself, over the whole screen ---------- */
 .tg-stage {
@@ -440,6 +444,21 @@
 .tg-club.tvx {
   background: none;
 }
+/* (a phone on its side: its own game puts the words beside the floor, here they stay under it) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .tg-club > .fz-foot {
+    flex: none;
+    padding-bottom: 0;
+  }
+  .tg-club > .fz-foot::before {
+    position: absolute;
+    inset: calc(var(--space-6) * -1) calc(var(--gutter) * -1) calc(var(--space-6) * -1);
+    background: linear-gradient(to top, color-mix(in oklab, var(--color-bg) 92%, transparent) 62%, transparent);
+  }
+  .tg-club > .fz-splash {
+    right: 0;
+  }
+}
 .tg-club .tvfz-foot {
   gap: 20px;
 }
@@ -457,9 +476,27 @@
 .tg-crack > .ck-floor {
   flex: 1 0 auto;
 }
+/* (a small phone: the buttons stay in sight) */
+@media (max-height: 680px) {
+  .tg-crack .ck-mirror {
+    height: 36dvh;
+  }
+  .tg-crack .ck-floor {
+    gap: var(--space-2);
+  }
+  .tg-crack .ck-floor h2 {
+    font-size: var(--text-lg);
+  }
+}
 .tg-eyes {
   width: min(62vw, 34vh, 300px);
   height: auto;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .tg-crack .ck-mirror {
+    height: 60dvh;
+  }
 }
 
 /* held out, or not */
@@ -513,4 +550,84 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* ---------- 来一段: which one ---------- */
+.tg-list-says {
+  margin: 0 0 var(--space-3);
+  color: var(--haze);
+  line-height: var(--leading);
+}
+.tg-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-list-go,
+.tg-list-go > * {
+  width: 100%;
+}
+.tg-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  width: 100%;
+  height: 150px;
+  padding: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--r-field);
+  background:
+    radial-gradient(70% 46% at 74% 100%, color-mix(in oklab, var(--neon) 46%, transparent), transparent 76%),
+    linear-gradient(165deg, color-mix(in oklab, var(--b) 86%, var(--night)), color-mix(in oklab, var(--b) 34%, var(--night)));
+  color: var(--moon);
+  text-align: left;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.tg-tile:active {
+  transform: scale(0.97);
+}
+.tg-tile[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 3px var(--neon),
+    0 0 26px color-mix(in oklab, var(--neon) 42%, transparent);
+}
+.tg-tile > img {
+  position: absolute;
+  top: var(--space-1);
+  right: 0;
+  width: 108px;
+  height: 135px;
+  object-fit: contain;
+  object-position: 50% 0;
+}
+.tg-tile > img.is-toy {
+  width: 96px;
+  height: 96px;
+}
+/* (the words over them stay readable) */
+.tg-tile::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, color-mix(in oklab, var(--night) 82%, transparent) 78%);
+}
+.tg-tile > :is(b, small) {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+}
+.tg-tile > b {
+  font: 900 var(--text-md) / 1.2 var(--font-display);
+}
+.tg-tile > small {
+  overflow: hidden;
+  color: color-mix(in oklab, var(--moon) 80%, transparent);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
