@@ -2,7 +2,7 @@
 // dances), and each player's 团子 (shared/looks.ts). Only data: which pieces of the wardrobe
 // (art/wardrobe.py's groups), each colour, how the sleeves and legs are cut, what's printed on the
 // chest. The TV dresses its dancers from it, and art/covers.py the songs' covers and the portraits.
-import { LOOKS, lookAt, type Hat } from "../../shared/looks";
+import { LOOKS, lookAt, type Hat, type Look } from "../../shared/looks";
 
 export type SlotName =
   | "skin" | "ink" | "white" | "cheek" | "pip" | "tongue"
@@ -122,8 +122,8 @@ const HATS: Record<Hat, (c: string) => Dress["dye"]> = {
 const TEAM_TOPS = ["#ff3b57", "#1f9dff"] as const;
 
 /** A player's 团子: the head its flavour's colour, its own hat, clothes to match; in a team battle, its team's top. */
-export function playerDress(look: number, team?: 0 | 1): Dress {
-  const l = lookAt(look);
+export function playerDress(look: number | Pick<Look, "color" | "hat">, team?: 0 | 1): Dress {
+  const l = typeof look === "number" ? lookAt(look) : look;
   const c = l.color;
   return dress([l.hat], {
     ...HATS[l.hat](c),

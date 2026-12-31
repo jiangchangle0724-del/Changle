@@ -1,5 +1,6 @@
 import { deckFor, defaultPacks, freshFirst, inTurn, isPack, leads, packsFor, proveOf, TITLE_PACK, TITLES } from "../../../data/superlatives";
 import type { T } from "../../../i18n";
+import { AWARDS_AI } from "../../awardsAi";
 import type { SuperAward, SuperView } from "../../protocol";
 import { byPenalty, clean, t, type Api, type GameDef } from "../api";
 
@@ -14,8 +15,12 @@ import { byPenalty, clean, t, type Api, type GameDef } from "../api";
  * asks the next one. The ceremony shows every title at the end, seen or not. The packs and the way a
  * round goes can also change in the middle of the night, and before a few more awards at its end; and the
  * host can call the photograph before the last award (收场).
+ * AI 写你们的奖: titles about the people here (`made`), from the host's phone, come before the packs'. Whoever
+ * one is about stays unsaid until the winner has had their moment; if the table picked somebody else, that one drinks too.
  */
 export type SuperMode = "vote" | "whisper";
+/** a title written about somebody here (or about the whole table: null) */
+export type Made = T & { about: string | null };
 type S = {
   phase: "setup" | "vote" | "open" | "reveal" | "ceremony" | "ask" | "dare" | "peek";
   round: number;
@@ -41,6 +46,11 @@ type S = {
   met?: number[];
   title: T;
   custom: boolean;
+  /** AI 写你们的奖: what is still to come of them (null: one of the packs' in between), and the one that is up, if it is one of them */
+  made?: (Made | null)[];
+  ours?: { about: string | null } | null;
+  /** who that one is about has been said */
+  told?: boolean;
   /** counts up at every new ballot (a new round, a title skipped or written): a vote names the ballot it was cast on */
   ballot: number;
   votes: Record<string, string>;
@@ -89,6 +99,8 @@ export const STAMP_MS = 9000;
 /** 来真的: this long to say whether they will (then they won't), and this long at it before the table's silence is a yes */
 export const ASKED_MS = 45_000;
 export const AT_IT_MS = 120_000;
+/** AI 写你们的奖: the winner has had the stage this long, then everyone is told who the title was about; the host can ask sooner */
+export const TELL_MS = 7000;
 /** everyone reads the photograph, then the whole table's toast; the host can call it sooner */
 export const TOAST_MS = 15_000;
 
@@ -104,6 +116,18 @@ function dealt(s: S, api: Api, turns: readonly string[] = leads(s.packs ?? [])):
 }
 
 function draw(s: S, api: Api) {
+  s.ours = null;
+  s.told = false;
+  s.custom = false;
+  while (s.made?.length) {
+    const next = s.made.shift();
+    if (!next) break;
+    // (whoever has gone home takes theirs along)
+    if (next.about && !api.has(next.about)) continue;
+    s.title = { zh: next.zh, en: next.en };
+    s.ours = { about: next.about };
+    return;
+  }
   if (!s.deck.length) {
     s.had = [];
     s.deck = dealt(s, api);
@@ -111,8 +135,18 @@ function draw(s: S, api: Api) {
   const i = s.deck.pop()!;
   (s.had ??= []).push(i);
   s.title = TITLES[i];
-  s.custom = false;
 }
+
+/** The title that is up gives way before anybody has voted on it: one written about somebody here is kept, for after the others. */
+function putBack(s: S) {
+  if (!s.ours) return;
+  const left = s.made ?? [];
+  s.made = [...(left.length ? left : [null]), { ...s.title, about: s.ours.about }];
+}
+/** The host has asked for other packs: what is left of those written about the people here takes turns with them. */
+export const takeTurns = (made: readonly (Made | null)[] = []) => made.flatMap((m) => (m ? [null, m] : []));
+/** Who the title that is up was written about, if they are still here. */
+const aboutWhom = (s: S, api: Api) => (s.ours?.about && api.has(s.ours.about) ? s.ours.about : null);
 
 /** The host's packs, those on offer (at least one stays on): whether that is another choice, and which of them are new. */
 function takePacks(s: S, picked: unknown, api: Api): { changed: boolean; fresh: string[] } {
@@ -124,6 +158,8 @@ function takePacks(s: S, picked: unknown, api: Api): { changed: boolean; fresh: 
   return { changed: packs.length !== was.length || packs.some((p) => !was.includes(p)), fresh: packs.filter((p) => !was.includes(p)) };
 }
 const isMode = (m: unknown): m is SuperMode => m === "vote" || m === "whisper";
+/** nobody has voted on the title that is up, or named anyone for it: it can still be another */
+const untouched = (s: S) => (s.phase === "vote" && !Object.keys(s.votes).length) || s.phase === "ask";
 
 function openVote(s: S, api: Api) {
   s.phase = "vote";
@@ -198,6 +234,8 @@ function stampNow(s: S, api: Api) {
   if (s.stamped !== false) return;
   s.stamped = true;
   if (s.phase === "reveal") {
+    if (s.ours) s.told = true;
+    api.clear("tell");
     // (nobody said a word: that is a no; or, with somebody at it, a yes)
     if (s.real === "asked") s.real = "no";
     if (s.real === "on") s.real = "done";
@@ -206,7 +244,11 @@ function stampNow(s: S, api: Api) {
       for (const w of s.winners) s.proved[w] = (s.proved[w] ?? 0) + 1;
       const rest = api.ids().filter((pid) => !s.winners.includes(pid));
       if (rest.length) api.penalty(rest, "sip", byPenalty(api, t("来真的了，全场陪一口", "They proved it: everyone else drinks"), t("来真的了，别人受罚", "They proved it: a penalty for everyone else")));
-    } else api.penalty(s.winners, s.real === "no" ? "two" : "sip", s.title);
+    } else {
+      // (the table pointed at somebody else: the one it was written about drinks too)
+      const about = aboutWhom(s, api);
+      api.penalty(about && !s.winners.includes(about) ? [...s.winners, about] : s.winners, s.real === "no" ? "two" : "sip", s.title);
+    }
   }
   // (paranoia: the sip buys the title; the stamp doesn't say it, the one who paid reads it on their phone)
   if (s.phase === "peek" && s.seen && s.named) api.penalty([s.named], "sip", byPenalty(api, t("偷偷问：喝一口看题", "Paranoia: a sip to see it"), t("偷偷问：受罚才能看题", "Paranoia: the penalty buys a look")));
@@ -262,9 +304,23 @@ function reveal(s: S, api: Api) {
   api.clear("open");
   give(s);
   s.phase = "reveal";
-  s.real = !s.custom && proveOf(s.title) ? "asked" : "";
+  s.real = !s.custom && !s.ours && proveOf(s.title) ? "asked" : "";
   api.fx("award", s.winners[0]);
+  if (aboutWhom(s, api)) {
+    // (first who it was about, then the stamp)
+    api.timer("tell", api.now + TELL_MS);
+    return stampLater(s, api, TELL_MS + STAMP_MS);
+  }
   stampLater(s, api, s.real ? ASKED_MS : STAMP_MS);
+}
+
+/** AI 写你们的奖: everyone is told who the title was about, and has a moment to laugh before the stamp. */
+function tell(s: S, api: Api) {
+  if (s.phase !== "reveal" || s.told || s.stamped !== false || !aboutWhom(s, api)) return false;
+  api.clear("tell");
+  s.told = true;
+  stampLater(s, api, STAMP_MS);
+  return true;
 }
 
 function everyoneVoted(s: S, api: Api) {
@@ -294,11 +350,16 @@ export const superlatives: GameDef<S> = {
           const voice = typeof g.quiet === "boolean" && g.quiet !== !!s.quiet;
           if (voice) s.quiet = !s.quiet;
           const { changed, fresh } = takePacks(s, g.packs, api);
-          if (changed) s.deck = dealt(s, api, fresh.length ? fresh : undefined);
           const other = isMode(g.mode) && g.mode !== (s.mode ?? "vote");
           if (other) s.mode = g.mode as SuperMode;
           if (!voice && !changed && !other) api.quiet();
-          else if ((changed || other) && ((s.phase === "vote" && !Object.keys(s.votes).length) || s.phase === "ask")) {
+          const swaps = (changed || other) && untouched(s);
+          if (swaps) putBack(s);
+          if (changed) {
+            s.made = takeTurns(s.made);
+            s.deck = dealt(s, api, fresh.length ? fresh : undefined);
+          }
+          if (swaps) {
             draw(s, api);
             openRound(s, api, s.asker ?? pid);
           }
@@ -308,6 +369,8 @@ export const superlatives: GameDef<S> = {
           // (family mode has packs of its own to start with)
           s.family = g.family;
           s.packs = defaultPacks(g.family, api.now);
+          // (what was written for a table without children isn't for this one)
+          s.made = [];
         }
         takePacks(s, g.packs, api);
         if (typeof g.total === "number" && TOTALS.includes(g.total)) s.total = g.total;
@@ -325,6 +388,29 @@ export const superlatives: GameDef<S> = {
         s.deck = dealt(s, api);
         draw(s, api);
         openRound(s, api, pid);
+        return;
+      }
+      case "made": {
+        // AI 写你们的奖: titles about the people here, from the host's phone (worker/aiAwards.ts wrote them). They come next,
+        // instead of what is left of the last ones; at once if nobody has voted on the title that is up
+        const made = (Array.isArray(g.titles) ? g.titles.slice(0, AWARDS_AI.most) : []).flatMap((x: Partial<Made> | null) => {
+          const zh = clean(x?.zh, AWARDS_AI.zh * 2), en = clean(x?.en, AWARDS_AI.en * 2);
+          return zh && en ? [{ zh, en, about: typeof x?.about === "string" && api.has(x.about) ? x.about : null }] : [];
+        });
+        if (!host || !made.length) {
+          api.quiet();
+          return;
+        }
+        s.made = made;
+        if (untouched(s)) {
+          draw(s, api);
+          openRound(s, api, s.asker ?? pid);
+        }
+        return;
+      }
+      case "tell": {
+        // AI 写你们的奖: who was it about? (it is told by itself a little later)
+        if (!host || !tell(s, api)) api.quiet();
         return;
       }
       case "name": {
@@ -432,6 +518,7 @@ export const superlatives: GameDef<S> = {
         if (!text || (s.phase === "ask" ? !host && pid !== s.asker : !host || s.phase !== "vote")) return;
         s.title = t(text, text);
         s.custom = true;
+        s.ours = null;
         if (s.phase === "ask") openAsk(s, api, s.asker);
         else openVote(s, api);
         return;
@@ -455,7 +542,7 @@ export const superlatives: GameDef<S> = {
           api.quiet();
           return;
         }
-        for (const key of ["vote", "open", "stamp", "ask", "dare"]) api.clear(key);
+        for (const key of ["vote", "open", "tell", "stamp", "ask", "dare"]) api.clear(key);
         if (s.phase === "open") give(s);
         s.round = s.total = given;
         ceremony(s, api);
@@ -470,7 +557,10 @@ export const superlatives: GameDef<S> = {
         }
         stampNow(s, api);
         const { changed, fresh } = takePacks(s, g.packs, api);
-        if (changed) s.deck = dealt(s, api, fresh.length ? fresh : undefined);
+        if (changed) {
+          s.made = takeTurns(s.made);
+          s.deck = dealt(s, api, fresh.length ? fresh : undefined);
+        }
         if (isMode(g.mode)) s.mode = g.mode;
         s.total = s.round + (TOTALS.includes(g.n as number) ? (g.n as number) : ROUNDS);
         s.round += 1;
@@ -484,6 +574,7 @@ export const superlatives: GameDef<S> = {
   timer(s, key, _data, api) {
     if (key === "vote" && s.phase === "vote") seal(s, api);
     if (key === "open" && s.phase === "open") reveal(s, api);
+    if (key === "tell") tell(s, api);
     if (key === "stamp") stampNow(s, api);
     // paranoia: an asker who sat on the title hands it to the next seat; one named who didn't answer passes
     if (key === "ask" && s.phase === "ask") openAsk(s, api, seatAfter(api, s.asker));
@@ -495,6 +586,8 @@ export const superlatives: GameDef<S> = {
 
   leave(s, pid, api) {
     delete s.votes[pid];
+    // (what is up was written about them: now it is about nobody in particular)
+    if (s.ours?.about === pid) s.ours = { about: null };
     for (const [voter, target] of Object.entries(s.votes)) if (target === pid) delete s.votes[voter];
     if (s.phase === "vote" && Object.keys(s.votes).length && everyoneVoted(s, api)) seal(s, api);
     // whoever was to prove it has gone home: nothing lands on them, and the host goes on
@@ -533,6 +626,9 @@ export const superlatives: GameDef<S> = {
       seen: s.seen ?? null,
       title: hidden ? HIDDEN : s.title,
       custom: s.custom,
+      ours: s.ours && !hidden ? (s.ours.about ? "one" : "all") : "",
+      about: s.phase === "reveal" && s.told ? (s.ours?.about ?? null) : null,
+      made: (s.made ?? []).filter(Boolean).length,
       ballot: s.ballot,
       endsAt: s.endsAt,
       stampAt: s.stamped === false ? s.stampAt : 0,

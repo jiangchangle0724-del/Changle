@@ -20,13 +20,18 @@ const TIP_MS = 4500;
 const UNSURE_MS = 8000;
 /** a phone that can't feel, and nobody pressed: the table is asked how much is left (shares of a glass) */
 const TELL = [1, 0.75, 0.5, 0.25, 0];
+/** the other screens draw this glass too: how often they hear of it, and when there is nothing new */
+const NEWS_MS = 120;
+const SAME_MS = 900;
+/** How it is held, what is left in it, and whether it is there: `at` is how far it leans to its right edge and its bottom one, and how near it is to running over. */
+export type News = { at: [number, number, number]; left: number; home?: boolean };
 
 /**
  * One trip, on the phone that is the glass: laid down and still, 3, 2, 1, up, there, and into the tub. The screen
  * is for the people around; whoever carries it goes by ear. `goAt` (this phone's clock, 0 for not yet) comes from
  * outside: the one phone sets it as soon as it lies still, a table once both do.
  */
-export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLeft, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; onSettle: (on: boolean) => void; onLeft?: (share: number) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean }) {
+export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onNews, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; onSettle: (on: boolean) => void; onNews?: (x: News) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean }) {
   const cup = useRef<Cup>(null as unknown as Cup);
   cup.current ??= new Cup();
   const feels = useSensorStatus() === "on";
@@ -37,8 +42,8 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
   const [left, setLeft] = useState(limit);
   const [warned, setWarned] = useState(false);
   useWakeLock(true);
-  const say = useRef({ onSettle, onLeft, onEnd, onAway });
-  say.current = { onSettle, onLeft, onEnd, onAway };
+  const say = useRef({ onSettle, onNews, onEnd, onAway });
+  say.current = { onSettle, onNews, onEnd, onAway };
   const at = useRef<Stage>("place");
   const move = (s: Stage) => {
     at.current = s;
@@ -114,7 +119,27 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goAt]);
 
-  // on the way: the clock, the drips, a finger that stays, and what the others see
+  // what the others see of it, from the moment it is laid down until it is poured out
+  useEffect(() => {
+    if (!feels || !say.current.onNews) return;
+    let told = [9, 9, 9, 9, 9];
+    let at0 = 0;
+    const id = window.setInterval(() => {
+      const c = cup.current;
+      const lean = c.lean;
+      if (!lean || poured.current || at.current === "over") return;
+      const to = (v: number, n: number) => Math.round(v * n) / n;
+      const x = [to(lean[0], 100), to(lean[1], 100), to(c.danger, 100), to(c.left, 1000), at.current === "pour" ? 1 : 0];
+      const now = performance.now();
+      if (now - at0 < SAME_MS && x.every((v, i) => Math.abs(v - told[i]) < (i === 3 ? 0.002 : 0.015))) return;
+      told = x;
+      at0 = now;
+      say.current.onNews?.({ at: [x[0], x[1], x[2]], left: x[3], ...(x[4] && { home: true }) });
+    }, NEWS_MS);
+    return () => window.clearInterval(id);
+  }, [feels]);
+
+  // on the way: the clock, the drips, a finger that stays
   const hand = useRef(handJudge());
   useEffect(() => {
     if (stage !== "run") return;
@@ -123,7 +148,6 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     const quiet = sound ? drips(() => c.danger) : () => {};
     let ticked = limit;
     let splashed = c.splashedAt;
-    let told = 0;
     const id = window.setInterval(() => {
       const now = performance.now();
       const s = Math.max(0, Math.ceil(limit - (now - goAt) / 1000));
@@ -136,10 +160,6 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
       }
       if (hand.current.held(now)) lose.current("hand");
       else if (s <= 0) lose.current("late");
-      if (now - told > 330) {
-        told = now;
-        say.current.onLeft?.(Math.round(c.left * 1000) / 1000);
-      }
     }, 60);
     const see = () => say.current.onAway(document.visibilityState === "hidden");
     document.addEventListener("visibilitychange", see, true);

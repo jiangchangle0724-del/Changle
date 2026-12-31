@@ -10,15 +10,16 @@ import { haptic, sfx } from "../lib/sfx";
 import { afterTap, Tick } from "../lib/tick";
 import { track } from "../lib/track";
 import type { Speed } from "../lib/trail";
-import { CARDS, CATS, FAMILY, FAMILY_ALL, isHot, MILD, SHOWS, toDo, type Cat, type Mode, type Way } from "../data/prompts";
+import { CARDS, CATS, FAMILY, FAMILY_ALL, festAt, isHot, MILD, SHOWS, toDo, type Cat, type Mode, type Way } from "../data/prompts";
 import { UI, type T } from "../i18n";
+import { nyeNow } from "../router";
 import { Guest } from "../online/table/Guest";
 import { awardsOf, FAMILY_FINGERS, familyFingers, FINGERS, hasMore, type Fingers } from "../shared/prompts";
 import { WHO_PLAYERS } from "../shared/whodid";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle, Ways } from "./Setup";
-import { CatTiles, CoverCard, hotSays, HotNote, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
+import { CatTiles, CoverCard, FestToggle, hotSays, HotNote, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
 import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { Countdown } from "./PromptCount";
 import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
@@ -39,7 +40,7 @@ import "./PromptDecks.css";
  * whoever has done it taps their face; the card is thrown off either side, they drink, and the next
  * one is already there. What a card comes to and what's dealt next is in promptsTable.ts.
  */
-type Kept = { t: Table; packs: Cat[]; fingers: Fingers; twists: boolean; /** 谁干的 was on (WhoDecks.tsx), and this is how it stood */ who?: WhoTable };
+type Kept = { t: Table; packs: Cat[]; /** 限定 is in, on its nights (none on a table kept from before 12-30: it is) */ festive?: boolean; fingers: Fingers; twists: boolean; /** 谁干的 was on (WhoDecks.tsx), and this is how it stood */ who?: WhoTable };
 
 /** (a game kept from one kind of table isn't picked up at the other: 全家版 keeps under a number of its own) */
 const KEPT = { friends: 4, family: 1004 };
@@ -136,8 +137,12 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   const [packs, setPacks] = useState<Cat[]>(saved?.packs.length ? saved.packs : [...(family ? FAMILY_ALL : MILD)]);
   const [fingers, setFingers] = useState<Fingers>(saved?.fingers ?? (family ? FAMILY_FINGERS : 0));
   const [twists, setTwists] = useState(saved?.twists ?? true);
+  // 限定: whose nights these are (asked each time: a phone can lie on a table past the last of them), and whether they're in
+  const night = festAt(nyeNow().getTime());
+  const [festive, setFestive] = useState(saved?.festive ?? true);
+  const fest = festive ? night : null;
   const ids = useMemo(() => players.map((p) => p.id), [players]);
-  const house: House = { packs, fingers, twists, players: ids, custom: !!customPenalty.trim() };
+  const house: House = { packs, fest, fingers, twists, players: ids, custom: !!customPenalty.trim() };
 
   const [own, setOwn] = useState<OwnPrompt[]>(() => readOwn(family));
   const [ownOpen, setOwnOpen] = useState(false);
@@ -166,7 +171,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   // what the sounds, the stamp and the throws that come a moment later act on
   const live = useRef(t);
   live.current = t;
-  useKeepProgress<Kept>({ t, packs, fingers, twists }, t.n > 0);
+  useKeepProgress<Kept>({ t, packs, festive, fingers, twists }, t.n > 0);
 
   // the tables before this one, newest last: a card thrown by mistake comes back as it was
   const past = useRef<Table[]>([]);
@@ -435,7 +440,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
     if (m === "who") {
       // (the sheet goes first, then the table is another)
       close?.();
-      later(close ? 260 : 0, () => onWho({ t: live.current, packs, fingers, twists }));
+      later(close ? 260 : 0, () => onWho({ t: live.current, packs, festive, fingers, twists }));
       return;
     }
     if (m === t.mode) return;
@@ -462,6 +467,10 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   const switchTwists = (on: boolean) => {
     setTwists(on);
     change({ twists: on });
+  };
+  const switchFest = (on: boolean) => {
+    setFestive(on);
+    change({ fest: on ? night : null });
   };
 
   // 自己出题: on this phone for good, and in tonight's deck right away
@@ -636,6 +645,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
           <HotNote packs={packs} />
           {family && <p className="set-note">{zh ? "全家模式开着：不喝酒，也没有大人的题" : "Family mode is on: no drinks, nothing for adults only"}</p>}
         </section>
+        {night && <FestToggle fest={night} on={festive} onChange={switchFest} />}
         {ai.status?.on && (
           <div className="set-list">
             <More
@@ -705,6 +715,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
           mode={g.mode}
           lang={lang}
           family={family}
+          fest={fest}
           toyStyle={toy}
           how={
             g.mode === "never"

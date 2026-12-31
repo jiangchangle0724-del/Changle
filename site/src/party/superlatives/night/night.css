@@ -1031,6 +1031,16 @@ button.aw-star:disabled {
 .aw-said .is-quiet {
   color: var(--color-text-2);
 }
+/* AI 写你们的奖: who it was really about, as large as the news is */
+.aw-flavor.is-told {
+  padding: var(--space-1) var(--space-4);
+  background: var(--aw-gold);
+  box-shadow: 0 0 34px color-mix(in oklab, var(--aw-gold) 60%, transparent);
+  color: var(--aw-ink);
+  font: 800 var(--text-lg) / 1.35 var(--font-display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 
 /* ------------------------------------------------------------------ before the show: the front row, waiting in front of the curtain */
 .aw-house.aw-front {
@@ -1164,6 +1174,52 @@ button.aw-star:disabled {
 }
 .aw-fan:active .aw-back {
   scale: 1.06 0.92;
+}
+/* AI 写你们的奖: the light finds whoever it was about, sitting among the others */
+.aw-house:has([data-caught]) .aw-fan:not([data-caught]) > .aw-back {
+  filter: brightness(0.5);
+}
+.aw-house:has([data-caught]) > .aw-house-hint {
+  visibility: hidden;
+}
+.aw-fan[data-caught] {
+  isolation: isolate;
+}
+.aw-fan[data-caught]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: 0;
+  width: calc(var(--fan) * 1.7);
+  /* (as far as the line over them, which has gone by then) */
+  height: calc(var(--fan) * 1.55);
+  translate: -50% 0;
+  background: linear-gradient(to top, color-mix(in oklab, var(--aw-lamp) 74%, transparent), transparent 96%);
+  clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aw-flavor.is-told {
+    animation: aw-told var(--dur-emphasis) var(--ease-pop) both;
+  }
+  .aw-fan[data-caught]::before {
+    animation: aw-fade var(--dur-enter) var(--ease-out);
+  }
+  .aw-fan[data-caught] > .aw-back {
+    animation: aw-caught 0.5s ease-in-out 3;
+  }
+}
+@keyframes aw-told {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes aw-caught {
+  40% {
+    transform: translateY(-20px) scale(0.96, 1.06);
+  }
 }
 /* (from one side of them to the other: their arms are outside it) */
 .aw-back-name {

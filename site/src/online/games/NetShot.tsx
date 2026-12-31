@@ -10,9 +10,10 @@ import { camDown } from "../../party/camera/engine";
 import { useSecondsLeft } from "../../party/common";
 import { enableSensors, useWakeLock } from "../../party/sensors";
 import { loadBodies } from "../../party/shot/bodies";
-import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, Wall, wallShots, type Shot } from "../../party/shot/Parts";
+import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, useVerdict, Wall, wallShots, type Shot } from "../../party/shot/Parts";
 import { Filming, Who } from "../../party/shot/Poser";
 import { FIRST_NOTE, holdNote, HOW_TO_PICK, nextTurnSay, othersGel, othersSay, placeSay, POINTS_NOTE, poseSay, rulesText, squadGel, squadName, waitSteps } from "../../party/shot/say";
+import { hush, loadVoice, READY, saySoon, speaks, WIN } from "../../party/shot/voice";
 import { Demo, Roles, Steps } from "../../party/shot/Who";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stand } from "../../party/stand/Stand";
@@ -68,6 +69,16 @@ function Table({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
   const [shots, setShots] = useState<Shot[]>([]);
   const line = v.line ?? [];
   const judged = useJudged(pics, line);
+  /* ---- out loud: the phone that films says what it says on one phone (Parts.tsx); the rest is said once, by the big screen or else by the host's phone ---- */
+  useVerdict(judged, pics, sound && holding, lang);
+  const caller = sound && isHost && !room?.screens;
+  useEffect(() => void (sound && loadVoice(lang)), [sound, lang]);
+  useEffect(() => hush, []);
+  useEffect(() => {
+    if (caller && phase === "learn") return saySoon({ each: [READY[v.up], "copy"] }, lang, 0.2);
+    if (caller && phase === "end") return saySoon(losers(v.table).length ? WIN[v.table[0].squad] : "level", lang, 1.2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
   useEffect(() => {
     if (!holding && phase !== "judge") {
       setPics(null);
@@ -330,7 +341,7 @@ function Table({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
           </h2>
           <p className="sh-clock tabular">{Math.max(0, inLeft)}</p>
           <Lineup line={line} name={call} zh={zh} gel={gel} big />
-          {holding && <p className="sp-note">{holdNote(sound, zh)}</p>}
+          {holding && <p className="sp-note">{holdNote(v.still, sound ? (speaks(lang) ? "voice" : "music") : null, zh)}</p>}
           {stop}
         </div>
       </NetFrame>

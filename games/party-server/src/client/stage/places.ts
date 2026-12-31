@@ -17,6 +17,17 @@ const WING: readonly (readonly [number, number])[] = [
   [3.80, -1.50],
 ];
 
+/** The same on a screen too narrow for that (a phone held upright, act.ts): two side by side close by the coach, and those behind them between their shoulders. Shares of half the width in view. */
+const NARROW: readonly (readonly [number, number])[] = [
+  [0.57, 0.46],
+  [0.90, -0.10],
+  [0.80, -1.80],
+  [0.52, -2.60],
+  [1.12, -2.70],
+  [0.86, -4.20],
+  [1.24, -4.60],
+];
+
 export interface Spot {
   x: number;
   z: number;
@@ -34,7 +45,14 @@ export function wings(sides: readonly (1 | -1)[], wide: number): Spot[] {
   // (no taller than lets their names clear the card of moves over them)
   const s = most <= 1 ? 0.63 : most <= 4 ? 0.61 : 0.56;
   const far = Math.max(...WING.slice(0, Math.max(1, most)).map(([x, z]) => x / (1 + -z * 0.15)));
-  const k = Math.min(1.06, Math.max(0.42, (wide - 0.48) / far));
+  const room = (wide - 0.48) / far;
+  if (room < 0.42 && most > 1)
+    return sides.map((side) => {
+      const i = Math.min(NARROW.length - 1, side > 0 ? count.r++ : count.l++);
+      const [x, z] = NARROW[i]!;
+      return { x: side * x * wide, z, s: most > 2 ? 0.40 : 0.43 };
+    });
+  const k = Math.min(1.06, Math.max(0.42, room));
   return sides.map((side) => {
     const i = side > 0 ? count.r++ : count.l++;
     const [x, z] = WING[Math.min(i, WING.length - 1)]!;
@@ -42,8 +60,9 @@ export function wings(sides: readonly (1 | -1)[], wide: number): Spot[] {
   });
 }
 
-/** A lesson: everybody on the coach's right, in rows of three, each row between the shoulders of the one before it. */
+/** A lesson: everybody on the coach's right, in rows of three (of two, where three would run off the side), each row between the shoulders of the one before it. */
 export function rows(n: number, wide: number): Spot[] {
+  if (n > 2 && wide < 1.75) return Array.from({ length: n }, (_, i) => ({ x: Math.max(0.74, wide - 0.76) + (i % 2) * 0.42 - (Math.floor(i / 2) % 2) * 0.2, z: 0.34 - Math.floor(i / 2) * 0.95, s: 0.44 }));
   const from = 1.32;
   const each = Math.max(0.36, (wide * 0.97 - 0.26 - from) / 2);
   const s = Math.min(n <= 3 ? 0.64 : 0.56, each * 1.1);

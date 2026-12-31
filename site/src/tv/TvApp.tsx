@@ -35,6 +35,7 @@ import { useFullscreen } from "./fullscreen";
 import { JoinForm } from "./JoinForm";
 import { TvLoadingStage } from "./TvLoading";
 import { TvLobby } from "./TvLobby";
+import { useTellMute } from "./mute";
 import { AskWay, playHere, toHall, useAwake, useUnseen, Ways, type Way } from "./ways";
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
@@ -100,6 +101,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   const zh = lang === "zh";
   const gate = useSoundGate();
   const audio = gate.armed && sound;
+  useTellMute(!audio);
   const full = useFullscreen();
   // (the DJ booth asks for its own tap: it starts the speaker)
   const ask = askFor(gate, full, room?.playing === "dj");

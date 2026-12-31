@@ -32,6 +32,8 @@ const LEAD_MS = COUNT_MS + 700;
 /** pouring it out, after the last second */
 const TAIL_MS = 11_000;
 const NEXT_MS = 12_000;
+/** what is left is written down each time this much more has gone (shares of a glass) */
+const STEP = 0.02;
 const SEEN_MS = 3200;
 
 const heats = (s: S) => s.trips * (s.both ? 1 : 2);
@@ -159,9 +161,13 @@ export const topoffGame: GameDef<S> = {
         return;
       }
       case "w": {
-        // what is left in the glass, a few times a second: for the others to watch
+        // how they hold their glass and what is left in it, several times a second, for the others to watch: an event
+        // to every screen, and nothing stored. The table itself keeps up in steps, for whoever comes in the middle
         const left = num(g.left, 0, 1);
-        if (s.phase !== "run" || !mine || left === null) return api.quiet();
+        if (!mine || left === null) return api.quiet();
+        const [x, y, near] = Array.isArray(g.at) ? [num(g.at[0], -1, 1), num(g.at[1], -1, 1), num(g.at[2], 0, 1)] : [null, null, null];
+        if (x !== null && y !== null) api.fx("lean", pid, [x, y, left, near ?? 0, g.home ? 1 : 0]);
+        if (s.phase !== "run" || Math.abs(mine.left - left) < STEP) return api.quiet();
         mine.left = left;
         return api.light();
       }

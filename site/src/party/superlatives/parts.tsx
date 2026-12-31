@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { T } from "../../i18n";
 import { AV_COLORS } from "../../lib/people";
+import { haptic, sfx } from "../../lib/sfx";
 import { flavorOf } from "./flavor";
 import type { LastTitle, Won } from "./last";
 import type { Mood } from "./art";
@@ -9,6 +10,7 @@ import { Finale } from "./night/Finale";
 import { useRoom } from "./night/room";
 import { Sign } from "./night/Sign";
 import { paperFor, usePaper } from "./night/Theatre";
+import { play } from "./sounds";
 import { Winner, type WinnerHandle, type WinnerStar } from "./night/Winner";
 import { Called } from "./night/Words";
 
@@ -26,7 +28,7 @@ export function askLine(name: string, zh: boolean, you = false): string {
 }
 
 /** The winner on the podium with the house in front (`children`), and paper over all of it as they land. */
-export function WinScene({ winners, names, title, handle, said, quiet, children }: { winners: WinnerStar[]; names: string; title: string; handle: RefObject<WinnerHandle | null>; said?: ReactNode; quiet?: boolean; children?: ReactNode }) {
+export function WinScene({ winners, names, title, handle, said, again, quiet, children }: { winners: WinnerStar[]; names: string; title: string; handle: RefObject<WinnerHandle | null>; said?: ReactNode; again?: string; quiet?: boolean; children?: ReactNode }) {
   const paper = usePaper();
   const rain = () => {
     const colors = paperFor(AV_COLORS[winners[0]?.color ?? 0]);
@@ -35,7 +37,7 @@ export function WinScene({ winners, names, title, handle, said, quiet, children 
   };
   return (
     <>
-      <Winner ref={handle} stars={winners} names={names} title={title} said={said} quiet={quiet} onLand={rain} />
+      <Winner ref={handle} stars={winners} names={names} title={title} said={said} again={again} quiet={quiet} onLand={rain} />
       {children}
     </>
   );
@@ -56,6 +58,23 @@ export function Said({ zh, winners, counts, voted, streak, name, plain = true }:
     </>
   );
 }
+
+/** AI 写你们的奖: the table had them, and nobody else */
+export const hitBy = (winners: string[], about: string | null | undefined) => winners.length === 1 && winners[0] === about;
+/** AI 写你们的奖: who it was really about, in place of what the vote said (`you`: on their own phone). */
+export function Told({ zh, name, hit, you = false }: { zh: boolean; name: string; hit: boolean; you?: boolean }) {
+  const says = hit ? (zh ? `写的就是${you ? "你" : " TA"}，全场认出来了` : `Yes, it was about ${you ? "you" : "them"}!`) : zh ? `其实写的是${you ? "你" : ` ${name}`}！` : `It was about ${you ? "you" : name}!`;
+  return <span className="aw-flavor is-told">{says}</span>;
+}
+
+/** Who it was about is out: a hit on the drums for whoever is caught, or the house for a table that knew. */
+export function tellTitle(hit: boolean, quiet = false) {
+  if (!quiet) hit ? sfx.cheer() : play("point");
+  haptic(hit ? [12, 40, 12] : [30, 40, 90]);
+}
+
+/** Who drinks for an award: whoever the table gave it to, and whoever it was really about. */
+export const drinksFor = (winners: string[], about: string | null | undefined) => (about && !winners.includes(about) ? [...winners, about] : winners);
 
 /** A name as large as the screen takes: a long one is set smaller, never cut. */
 export function BigName({ children }: { children: string }) {
