@@ -149,7 +149,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
   hall.hidden = !!act.table;
   let sure: ReturnType<typeof setTimeout> | null = null;
   const goHome = (): void => {
-    if (sure || (last?.people.length ?? 0) < 2) return act.away ? act.away() : location.assign('/');
+    if (sure || (last?.people.length ?? 0) < (kind === 'tv' ? 1 : 2)) return act.away ? act.away() : location.assign('/');
     hall.classList.add('armed');
     label(hall, tr('再按一下', 'Tap again'));
     sure = setTimeout(() => {

@@ -254,6 +254,8 @@ let room: RoomView | null = null;
 /** 主人出去再回来（takeUp）：照着摆回来的那一份，房间还没说现在到哪一步；抢元宝打到第几局，等重新倒数了再写回去。 */
 let left: Carry | null = null;
 let goldLeft: Carry['gold'];
+/** 刚叫房间回大厅，还没听它说回了：这中间到的是旧话（连上来的时候会说两遍「正在玩」），不听。 */
+let recalled = false;
 /** 这台设备上自己玩的那个人（键盘的，或手机局的房主）在名单里的 key；别的人是座位 id。 */
 const LOCAL = 'local';
 /**
@@ -1316,8 +1318,10 @@ async function start(): Promise<void> {
           return;
         }
         room = r;
+        if (left && cameBack(r)) return;
+        if (recalled && r.phase !== 'lobby' && r.phase !== 'ended') return;
+        recalled = false;
         if (r.phase !== phase) onPhase(r.phase);
-        if (left) cameBack(r);
         syncPlayers();
         renderLobby();
         renderNote();
@@ -1414,23 +1418,30 @@ function takeUp(c: Carry): void {
   left = c;
 }
 /**
- * 房间说了现在到哪一步。在大厅的就在大厅；一局玩到一半、正倒数着的：这一局的场面没了，大家都在的话把这一关重新倒数一次，
+ * 房间说了现在到哪一步。在大厅的就在大厅；一局玩到一半、正倒数着的：这一局的场面没了，朋友还在就把这一关重新倒数一次，
  * 一个人的回大厅等他自己按（重新打开的页面，手指点过一下才有声音）；在结算的回大厅。
+ * 叫房间换了步的话是 true：等它说换好了再往下。
  */
-function cameBack(r: RoomView): void {
+function cameBack(r: RoomView): boolean {
   const c = left;
   left = null;
-  if (!c || r.phase === 'lobby' || r.phase === 'ended') return;
+  if (!c || r.phase === 'lobby' || r.phase === 'ended') return false;
+  recalled = true;
   link?.act({ type: 'LOBBY' });
-  if (r.phase === 'results' || !r.seats.length) return;
-  goldLeft = c.gold;
-  link?.act({ type: 'START' });
+  onPhase('lobby');
+  syncPlayers();
+  const n = playerCount();
+  if (r.phase !== 'results' && r.seats.some((s) => s.connected) && n >= leastNow() && n <= maxPlayers(side)) {
+    goldLeft = c.gold;
+    link?.act({ type: 'START' });
+  }
+  return true;
 }
 let carryAt = 0;
 /** 记一份：平常几秒一次，换了一步、切出去的那一下马上记。追别人影子的那一页是一个人跑一趟，不记。 */
 function keepCarry(force = false): void {
   const now = performance.now();
-  if (!link || !room || left || lastFatal || chased || (!force && now - carryAt < CARRY_MS)) return;
+  if (!link || !room || left || lastFatal || gone || phase === 'ended' || chased || (!force && now - carryAt < CARRY_MS)) return;
   carryAt = now;
   const byKey = (of: readonly number[]): Record<string, number> => Object.fromEntries(order.map((k, i) => [k, of[i] ?? 0]));
   putCarry({
@@ -1449,9 +1460,10 @@ function keepCarry(force = false): void {
   });
 }
 const CARRY_MS = 4000;
-for (const type of ['pagehide', 'visibilitychange'] as const) (type === 'pagehide' ? window : document).addEventListener(type, () => keepCarry(true));
-/** 主人按了左上角的大厅：房间跟着关，别人的手机马上知道，不用干等。 */
+/** 主人按了左上角的大厅：正往首页走。 */
 let gone = false;
+for (const type of ['pagehide', 'visibilitychange'] as const) (type === 'pagehide' ? window : document).addEventListener(type, () => keepCarry(true));
+/** 房间跟着关，别人的手机马上知道，不用干等。 */
 function leaveForGood(): void {
   if (gone) return;
   gone = true;

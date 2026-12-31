@@ -64,6 +64,7 @@ const harness = vi.hoisted(() => {
     /** 房间里一个别人都没有；回到自己房间的时候（没有另开），那是手机局的房间。 */
     nobody: false,
     plays: false,
+    twice: false,
     /** 页面切出去的时候要叫的。 */
     hides: [] as (() => void)[],
     /** 竖着拿的手机转过来：叫了几次。 */
@@ -108,12 +109,19 @@ vi.mock('../net/host-link', async () => {
           this.room.flush();
           this.ev.onRoom?.(this.room.view());
         };
-        queueMicrotask(() => this.ev.onRoom?.(this.room.view()));
+        // 真的房间连上来的时候会说两遍（自己连上了、又有人动了），第二遍说的还是那时候的样子，回话排在它后面
+        const first = this.room.view();
+        queueMicrotask(() => this.ev.onRoom?.(first));
+        if (harness.twice) queueMicrotask(() => this.ev.onRoom?.(first));
       }
       act(action: HostAction): void {
         this.room.handle({ role: 'host', seat: null }, { t: 'act', action });
         for (const out of this.room.flush().out) {
-          if ('msg' in out && out.msg.t === 'room') this.ev.onRoom?.(out.msg.room);
+          if ('msg' in out && out.msg.t === 'room') {
+            const r = out.msg.room;
+            if (harness.twice) queueMicrotask(() => this.ev.onRoom?.(r));
+            else this.ev.onRoom?.(r);
+          }
           if ('close' in out && out.close === 'host') this.ev.onFatal?.(out.key);
         }
       }
@@ -1176,10 +1184,10 @@ describe('主人的手机就是主机：网页被系统收掉、又打开', () =
   /** 重新打开这一页；room：房间那边现在怎么样。 */
   async function reopen(search: string, o: { midway?: boolean; nobody?: boolean; plays?: boolean } = {}): Promise<void> {
     host.sim.destroy();
-    Object.assign(harness, { midway: !!o.midway, nobody: !!o.nobody, plays: o.plays ?? true });
+    Object.assign(harness, { midway: !!o.midway, nobody: !!o.nobody, plays: o.plays ?? true, twice: true });
     await boot(search);
     await settle();
-    Object.assign(harness, { midway: false, nobody: false, plays: false });
+    Object.assign(harness, { midway: false, nobody: false, plays: false, twice: false });
   }
   beforeEach(() => {
     tab = new Store();
@@ -1229,6 +1237,8 @@ describe('主人的手机就是主机：网页被系统收掉、又打开', () =
     expect(host.phase).toBe('lobby');
     expect(host.level.id).toBe(was);
     expect(host.sim.players).toHaveLength(1);
+    // 大厅照手机怎么拿就怎么排，不横过来
+    expect(harness.turned).toBe(0);
   });
 
   it('派对夜打到一半：比分都在，接着打该打的那一局', async () => {

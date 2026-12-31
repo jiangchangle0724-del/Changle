@@ -116,5 +116,30 @@ await run('主人出去再回来', async () => {
   await phase(again, 'playing');
   await again.reload();
   await again.waitForFunction(() => window.hangOn?.link?.room, null, { timeout: 30000 });
-  check('一个人玩到一半重新打开：在大厅里，还是那一关，等他自己按', (await comes(again, () => hangOn.phase === 'lobby')) && (await again.evaluate(() => [hangOn.link.code, hangOn.level.id].join())) === [mine, solo].join());
+  check('一个人玩到一半重新打开：在大厅里，还是那一关，等他自己按', (await comes(again, () => hangOn.phase === 'lobby' && !document.getElementById('home').hidden)) && (await again.evaluate(() => [hangOn.link.code, hangOn.level.id].join())) === [mine, solo].join());
+  check('……大厅照手机怎么拿就怎么排，没有横过来', await again.evaluate(() => !document.body.classList.contains('rot')));
+  for (const p of [again, kev, bo]) await p.context().close();
+
+  // ---------------------------------------------------------------- 有大屏的：大屏那一页刷新了
+  const tvCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-CN' });
+  contexts.push(tvCtx);
+  const tv = await tvCtx.newPage();
+  tv.on('pageerror', (e) => errors.push(`大屏: ${e.message}`));
+  await tv.goto(`${BASE}/hang-on/?${DRAW}fest=none`);
+  await tv.waitForFunction(() => window.hangOn?.link?.room, null, { timeout: 30000 });
+  const room = await code(tv);
+  const [mia, jay] = [await open('Mia', `/hang-on/pad/?code=${room}&auto=1`), await open('Jay', `/hang-on/pad/?code=${room}&auto=1`)];
+  for (const p of [mia, jay]) await padPhase(p, 'lobby');
+  await tv.waitForFunction(() => hangOn.home()?.menu.players === 2 && hangOn.home().menu.canStart, null, { timeout: 15000 });
+  await tv.evaluate(() => (hangOn.setTier(1), hangOn.pickLevel(1)));
+  await tv.waitForFunction(() => hangOn.home()?.menu.canStart, null, { timeout: 15000 });
+  const wall = await tv.evaluate(() => hangOn.level.id);
+  await mia.locator('#startBtn').click();
+  await padPhase(mia, 'playing');
+  await tv.reload();
+  await tv.waitForFunction(() => window.hangOn?.link?.room, null, { timeout: 30000 });
+  check('大屏刷新了：还是原来的房间、原来那一关，两部手机都还在', (await comes(tv, () => hangOn.phase === 'playing' && hangOn.sim.players.length === 2, null, 20000)) && (await tv.evaluate(() => [hangOn.link.code, hangOn.level.id].join())) === [room, wall].join(), await tv.evaluate(() => [hangOn.link.code, hangOn.level.id, hangOn.phase].join()));
+  await tv.close();
+  check('大屏关了：手机上写着大屏断了', await comes(mia, () => /大屏断了/.test(document.querySelector('#note:not([hidden])')?.textContent ?? '')), await note(mia));
+  await shot(mia, '大屏断了');
 });
