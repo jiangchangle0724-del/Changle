@@ -408,9 +408,14 @@
   }
 }
 
-/* two people face to face: what they are told lies on the lane before each of them, not over their fires */
+/* two people face to face, or a short screen: what they are told lies on the lane before them, not over their fires */
 .sk[data-duo] > .sk-tip {
   bottom: 23dvh;
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .sk > .sk-tip {
+    bottom: 25dvh;
+  }
 }
 .sk[data-duo] > .sk-tip.is-far {
   top: calc(var(--safe-top) + var(--bar-h) + 19dvh);
