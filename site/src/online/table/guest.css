@@ -84,18 +84,20 @@
     transform-origin: 50% 88%;
     animation: guest-wake var(--dur-emphasis) var(--ease-pop);
   }
+  /* (eight breaths, and eight blinks, to a turn: the page is woken each time a turn is over, and has everything that moves
+     to look at again. Twenty people on a big screen turning over every breath kept it at that forty times a second) */
   .guest-body {
-    animation: guest-breathe 3.4s ease-in-out var(--own) infinite;
+    animation: guest-breathe 27.2s ease-in-out var(--own) infinite;
   }
   .guest[data-mood="sleep"] .guest-body {
-    animation-duration: 5.2s;
+    animation-duration: 41.6s;
   }
   /* eyes shut for a moment every few seconds: the open face goes as the shut one comes */
   .guest[data-mood="idle"] .guest-face:has(+ .guest-blink) {
-    animation: guest-open 4.7s linear var(--own) infinite;
+    animation: guest-open 37.6s linear var(--own) infinite;
   }
   .guest-blink {
-    animation: guest-shut 4.7s linear var(--own) infinite;
+    animation: guest-shut 37.6s linear var(--own) infinite;
   }
   .guest:is([data-mood="cheer"], [data-mood="happy"], [data-mood="toast"], [data-mood="love"]) .guest-body {
     animation: guest-hop calc(1.4 * var(--dur-emphasis)) var(--ease-out) 2;
@@ -121,34 +123,27 @@
   }
 }
 @keyframes guest-breathe {
-  50% {
+  0%, 12.5%, 25%, 37.5%, 50%, 62.5%, 75%, 87.5%, 100% {
+    transform: none;
+  }
+  6.25%, 18.75%, 31.25%, 43.75%, 56.25%, 68.75%, 81.25%, 93.75% {
     transform: scale(1.018, 0.978);
   }
 }
 @keyframes guest-open {
-  0%,
-  95.5% {
+  0%, 11.9375%, 12.3375%, 24.4375%, 24.8375%, 36.9375%, 37.3375%, 49.4375%, 49.8375%, 61.9375%, 62.3375%, 74.4375%, 74.8375%, 86.9375%, 87.3375%, 99.4375%, 99.8375%, 100% {
     opacity: 1;
   }
-  95.6%,
-  98.6% {
+  11.95%, 12.325%, 24.45%, 24.825%, 36.95%, 37.325%, 49.45%, 49.825%, 61.95%, 62.325%, 74.45%, 74.825%, 86.95%, 87.325%, 99.45%, 99.825% {
     opacity: 0;
-  }
-  98.7% {
-    opacity: 1;
   }
 }
 @keyframes guest-shut {
-  0%,
-  95.5% {
+  0%, 11.9375%, 12.3375%, 24.4375%, 24.8375%, 36.9375%, 37.3375%, 49.4375%, 49.8375%, 61.9375%, 62.3375%, 74.4375%, 74.8375%, 86.9375%, 87.3375%, 99.4375%, 99.8375%, 100% {
     opacity: 0;
   }
-  95.6%,
-  98.6% {
+  11.95%, 12.325%, 24.45%, 24.825%, 36.95%, 37.325%, 49.45%, 49.825%, 61.95%, 62.325%, 74.45%, 74.825%, 86.95%, 87.325%, 99.45%, 99.825% {
     opacity: 1;
-  }
-  98.7% {
-    opacity: 0;
   }
 }
 @keyframes guest-hop {
