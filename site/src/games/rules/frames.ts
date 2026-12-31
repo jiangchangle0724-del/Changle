@@ -462,7 +462,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   ],
   // (pictures of the table itself: scripts/strike_shots.py)
   strike: [
-    pages(
+    real(
       "strike-fire",
       f("按住就打，手指到哪就打到哪", "Hold to fire. It goes where you point.", {
         left: { mascot: "point", tint: 0 },
@@ -470,7 +470,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
         right: { mascot: "cheer", tint: 2, flip: true },
       }),
     ),
-    pages(
+    real(
       "strike-scoop",
       f("打空了松手，等珠子烧白了再舀", "Empty? Let go. Scoop when they glow white.", {
         left: { mascot: "cheer", tint: 1 },
@@ -478,7 +478,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
         right: { mascot: "hide", tint: 2, flip: true },
       }),
     ),
-    pages(
+    real(
       "strike-goal",
       f("把铁饼撞进对面的炉子就得分", "Knock the iron into the other fire to score.", {
         left: { mascot: "cheer", tint: 0 },
