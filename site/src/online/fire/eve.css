@@ -29,3 +29,29 @@
 .eve-card b {
   font: 900 var(--text-lg) / 1 var(--font-display);
 }
+/* 跨年 (NyeCard): what to do about it, in a row of its own */
+.eve-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-2);
+  padding-left: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.eve-acts button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  font-size: var(--text-md);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.eve-acts .is-first {
+  background: var(--gel-honey);
+  color: var(--color-on-accent);
+}

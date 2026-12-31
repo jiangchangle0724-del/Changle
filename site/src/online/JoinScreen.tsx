@@ -1,6 +1,7 @@
 import { Dices } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
+import { hush } from "../lib/audio/core";
 import { sfx } from "../lib/sfx";
 import { afterTap, Tick } from "../lib/tick";
 import { navigate } from "../router";
@@ -10,6 +11,7 @@ import { useStore } from "../store";
 import { CodeBoxes } from "./CodeBoxes";
 import { fetchInfo, newCode, savedName, saveName, setIntent, tablePid, type RoomInfo } from "./config";
 import { first } from "./names";
+import { useQuietDoor } from "./oneSound";
 import { helloLook, nameIdea, savedLook } from "./table/look";
 import { TablePage } from "./table/TablePage";
 import "./sit.css";
@@ -58,6 +60,15 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
 
   const gone = !!info && !info.exists;
   const full = !!info?.full;
+  // (as quiet as the phones that sit there already, when their big screen has the sound)
+  useQuietDoor(!gone);
+  // (till the table has said whether there is one, as if there were)
+  const tv = info ? !!info.screens : !failed;
+  useEffect(() => {
+    if (!tv) return;
+    hush(true);
+    return () => hush(false);
+  }, [tv]);
   // everyone there as they look, and a place for me in the colour the table will give me
   const { seats, host } = useMemo(() => {
     const table = info?.table ?? [];

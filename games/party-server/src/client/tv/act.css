@@ -205,6 +205,13 @@
 .act.solo .flat-coach {
   bottom: calc(var(--bottom, 14%) + 14%);
 }
+/* (while the song's name is up, theirs are under it) */
+.act.solo .flat-crowd {
+  transition: opacity 260ms;
+}
+.act.solo body:not(.is-run) .flat-crowd {
+  opacity: 0;
+}
 
 /* the next move's name has the room on a very small phone, and where there are no pictures of the moves */
 .act.solo .is-flat .next .pic {

@@ -19,6 +19,9 @@ the commands and the settings.
   `--only <part of a test file's name>` runs the ones it concerns). Put what it prints last in the PR; red there is red. The
   labels that start an iPhone or an Android phone do nothing then. The daily jobs go on, and Cloudflare builds and publishes
   every merge as before. Is it private? `gh api repos/jiangchangle0724-del/changle --jq .private`
+* Nothing goes live while people are playing: a red `keys` check that says "Not now" is a party on the site
+  (`site/scripts/quiet-hours.mjs` has the hours). Wait until it is over, run the check again, then merge.
+  An older green check doesn't count in those hours.
 * Once CI is green, merge the PR yourself and tell Steve what went live. Merging into `main` deploys
   (Cloudflare builds each part from GitHub, the rooms server too).
 * Ask Steve (the owner) first only for: anything that costs money, deletes data, changes Cloudflare
@@ -156,6 +159,10 @@ notices: `oops("error", e)`. A standalone app can send the same to `POST https:/
   box for that reason (`site/src/lib/ownScroll.ts`); a new page needs nothing for it, and `tests/visual/pinned.spec.ts` pulls
   every one. Ask a finger for its `clientY`, never its `pageY`. An app of its own does the same: docs/DESIGN.md.
 * Motion uses token durations and easings; with reduced motion, nothing slides or shakes.
+* One table, one loudspeaker (Steve, 2026-12-26): with a big screen at the table only the big screen makes a sound, and the
+  phones only buzz. Play every sound through `bus()` or `sfx`; what plays by itself (a voice, an `<audio>`, a film) asks
+  `isHushed()` or `useStore().tvSound` first; a sound the phones make needs its twin in the game's `Tv…` view. The rule and
+  its few exceptions are in `docs/DESIGN.md`; `tests/one-sound.test.ts` and `scripts/autopilot/ears.mjs` listen.
 * The home page's first download has a CI budget (`site/scripts/budget.ts`); load new parts later.
 * Motion on the home page uses the browser's own animations (`site/src/lib/motion.ts`); GSAP
   (`lib/anim.ts`) is for games only, so it stays out of the home page's download.

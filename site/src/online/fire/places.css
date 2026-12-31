@@ -219,6 +219,14 @@
 .fire-tray b {
   white-space: nowrap;
 }
+/* 零点节目: the host's own row has that corner (../eve) */
+.fire[data-runs] .fire-keep.fire-keep {
+  right: var(--space-3);
+  left: auto;
+  width: var(--tap-crowded);
+  padding: 0;
+  justify-content: center;
+}
 /* (they stand over the tray, and the keepsake is up in the other corner) */
 .fire:not(.is-screen) .fire-people {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 112px);

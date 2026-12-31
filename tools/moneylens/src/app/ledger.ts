@@ -31,7 +31,7 @@ import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { onceFor, turnAll } from "./once";
 import { reciprocal } from "./relationships";
-import { DICTIONARY } from "./shops";
+import { DICTIONARY, WORDS } from "./shops";
 import type { Changed } from "./transactions";
 
 /** The group of everything that is not a transaction: accounts, imports, rules, aliases, categories. */
@@ -151,6 +151,7 @@ export function bookOf(store: Store): Book {
     rules: read<Rule>(store, "rule", isRule).sort((a, b) => madeAt(b) - madeAt(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     aliases: aliasOrder(read<Alias>(store, "alias", isAlias)),
     dictionary: DICTIONARY,
+    words: WORDS,
     // (the credit cards kept, closed or not: a card's own line for a payment it received is told on them)
     reciprocal: (id, partner) => reciprocal(store, id, partner),
     pairedAccount: (id) => {

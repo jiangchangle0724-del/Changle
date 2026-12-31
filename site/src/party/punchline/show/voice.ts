@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { PunchView } from "../../../shared/protocol";
 import { reduced } from "../../../lib/anim";
+import { isHushed } from "../../../lib/audio/core";
 import { canSpeak, hush } from "../../drama/narrator";
 
 /*
@@ -56,7 +57,7 @@ const spoken = (text: string) => text.replace(/\p{Extended_Pictographic}|\uFE0F|
 /** Say it after whatever is being said. Chinese in an answer is read by a Chinese voice whatever the screen's language. */
 export function say(text: string, lang: Lang) {
   const line = spoken(text);
-  if (!line || !canSpeak()) return;
+  if (!line || !canSpeak() || isHushed()) return;
   const by: Lang = /[\u4e00-\u9fff]/.test(line) ? "zh" : /[a-z]{2}/i.test(line) ? "en" : lang;
   try {
     const u = new SpeechSynthesisUtterance(line);

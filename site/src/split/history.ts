@@ -155,7 +155,7 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
           break;
         }
         const there = inNow(c.entry);
-        const offer = !locked && e?.kind === "expense" && lastOut.get(c.entry) === s.key && there?.gone !== undefined && clock - s.at <= RESTORE_DAYS * DAY;
+        const offer = !locked && e?.kind === "expense" && lastOut.get(c.entry) === s.key && there?.gone !== undefined && clock - s.at <= RESTORE_DAYS * DAY && applyChange(now, { do: "back", entry: c.entry }) !== null;
         const said = e?.kind === "expense" && e.offset ? say(lang, e.covers ? "historyCoverOff" : "historyOffsetOff", between(e)) : say(lang, e?.kind === "transfer" ? "historyUnpaid" : "historyOut", { what: what(e) });
         lines.push(line(said, offer ? { action: { word: "restore", change: { do: "back", entry: c.entry } } } : {}));
         break;
@@ -200,8 +200,13 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         break;
       }
       case "remove": {
-        const name = nameOf(c.member);
+        const name = nameOf(c.member) || c.name;
         lines.push(line(name ? say(lang, "historyRemove", { who: name }) : say(lang, "historyRemoveSomeone")));
+        break;
+      }
+      case "away": {
+        const name = nameOf(c.member) || say(lang, "someone");
+        lines.push(line(say(lang, c.away ? "historyAway" : "historyAwayOff", { who: name })));
         break;
       }
       case "title": {
@@ -212,6 +217,12 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         // (都转给一个人: through whom, or back to the fewest transfers)
         const name = c.member === null ? "" : c.member === me ? say(lang, "youInList") : nameOf(c.member) || say(lang, "someone");
         lines.push(line(c.member === null ? say(lang, "historyHubOff") : say(lang, "historyHub", { who: name })));
+        break;
+      }
+      case "way": {
+        // (锁定怎么转: which way it is kept, or that anybody changes it again)
+        const name = c.member === null ? "" : c.member === me ? say(lang, "youInList") : nameOf(c.member) || say(lang, "someone");
+        lines.push(line(!c.kept ? say(lang, "historyWayOpen") : c.member === null ? say(lang, "historyWayFewest") : say(lang, "historyWayHub", { who: name })));
         break;
       }
       case "late": {

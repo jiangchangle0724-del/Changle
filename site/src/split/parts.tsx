@@ -12,7 +12,7 @@ import { typing } from "../lib/unstick";
 import { useRates, type FxState } from "../tools/fx";
 import { Button } from "../ui/Button";
 import { HallButton } from "../ui/HallButton";
-import type { Decimals, Ledger } from "./core";
+import { oneWith, type Decimals, type Ledger } from "./core";
 import { money } from "./format";
 import type { Key } from "./input";
 import { markOf, tonesOf } from "./people";
@@ -499,16 +499,32 @@ export function Face({ name, ledger, id }: { name: string; ledger?: Ledger; id?:
 }
 
 /**
+ * The face of those who are one here (代付, cover.ts), whoever pays on the left: one coin in the colours of both, each half
+ * with its letter; more than two, how many more. Somebody on their own has their own (Face).
+ */
+export function OneFace({ ledger, id }: { ledger: Ledger; id: string }) {
+  const [first, ...rest] = oneWith(ledger, id);
+  const nameOf = (x: string) => ledger.members.find((m) => m.id === x)?.name ?? "";
+  if (!rest.length) return <Face name={nameOf(first)} ledger={ledger} id={first} />;
+  const tones = tonesOf(ledger.members);
+  return (
+    <span className="split-face is-one" aria-hidden="true">
+      <span className={`is-tone-${tones[first]}`}>{markOf(nameOf(first))}</span>
+      {rest.length === 1 ? <span className={`is-tone-${tones[rest[0]]}`}>{markOf(nameOf(rest[0]))}</span> : <span className="is-more">+{rest.length}</span>}
+    </span>
+  );
+}
+
+/**
  * A transfer, opened: the face that pays, the face that is paid, and the line from one to the other,
  * drawn in as the sheet comes up, as it is on 结清's picture and on the ones sent. Never read out: the
  * sheet's title says who they are.
  */
 export function FromTo({ ledger, from, to }: { ledger: Ledger; from: string; to: string }) {
   const tones = tonesOf(ledger.members);
-  const nameOf = (id: string) => ledger.members.find((m) => m.id === id)?.name ?? "";
   return (
     <div className="split-from-to" aria-hidden="true">
-      <Face name={nameOf(from)} ledger={ledger} id={from} />
+      <OneFace ledger={ledger} id={from} />
       <svg viewBox="0 0 96 24">
         <g className={`is-tone-${tones[from] ?? 0}`}>
           <path d="M2 12H48" pathLength={1} />
@@ -518,7 +534,7 @@ export function FromTo({ ledger, from, to }: { ledger: Ledger; from: string; to:
           <path className="is-tip" d="M81 3 95 12 81 21Z" />
         </g>
       </svg>
-      <Face name={nameOf(to)} ledger={ledger} id={to} />
+      <OneFace ledger={ledger} id={to} />
     </div>
   );
 }

@@ -86,13 +86,12 @@ export type Draft = {
 };
 
 /**
- * A new expense as it starts: paid by you (or whoever `payer` says, as when 谁该付下一笔 starts it;
- * or else the first on the roster), shared equally by everyone,
+ * A new expense as it starts: paid by you (or else the first on the roster), shared equally by everyone,
  * and in the currency of the last expense in the ledger at that one's rate, while that is recent.
  * On a trip everything is paid in the one currency, so it is picked once; an expense in the
  * ledger's own currency puts the next one back.
  */
-export function blankDraft(l: Ledger, me: string | undefined, now: number, payer?: string): Draft {
+export function blankDraft(l: Ledger, me: string | undefined, now: number): Draft {
   const everyone = l.members.map((m) => m.id);
   const last = boughtOf(l).at(-1);
   const lead = last && now - last.at <= RECENT ? paidInOf(last, l) : null;
@@ -102,7 +101,7 @@ export function blankDraft(l: Ledger, me: string | undefined, now: number, payer
     rate: lead ? lead.rate : "",
     asking: false,
     untouched: false,
-    payer: payer && everyone.includes(payer) ? payer : me && everyone.includes(me) ? me : everyone[0],
+    payer: me && everyone.includes(me) ? me : everyone[0],
     how: "equal",
     among: everyone,
     shares: {},
