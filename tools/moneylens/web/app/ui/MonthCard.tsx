@@ -44,6 +44,17 @@ export function Story({ standing, month, currency, categoryText }: { standing: S
   </p>;
 }
 
+/** What a month's figure is: what was spent; or, when more was given back than went out, that. */
+export const spentWords = (month: string, amount: number): string => t(amount < 0 ? "monthBack" : "monthSpent", { month: monthName(month) });
+
+/** What came in, and what was left of it; or that the records do not say (reach.ts, `paidOver`). */
+export function CameIn({ sum, currency }: { sum: Pick<MonthSum, "income" | "net" | "known">; currency: string }) {
+  return sum.known === false ? <p class="month-blind">{parted(t("monthBlind"))}</p> : <dl class="overview-totals wallet-totals">
+    <div><dt>{t("overviewIn")}</dt><dd>{amountText(sum.income, currency)}</dd></div>
+    <div><dt>{t("overviewNet")}</dt><dd>{moneyText(sum.net, currency)}</dd></div>
+  </dl>;
+}
+
 /** The card's own light (C74): its periwinkle glow, and the month's largest category, faint, beside it (styles.css). */
 export function Light({ shares }: { shares: MonthSum["shares"] }) {
   const top = shares.find((s) => s.amount > 0 && s.category !== null);
@@ -68,20 +79,17 @@ export function MonthCard({ of, months, month, choose, currency, standing, categ
   return <section class={`wallet-front dashboard-month${run ? " is-running" : ""}`} aria-labelledby={heading}>
     <Light shares={shown.shares} />
     <div class="month-top">
-      <h2 class="month-name" id={heading}>{t("monthSpent", { month: monthName(shown.month) })}</h2>
+      <h2 class="month-name" id={heading}>{spentWords(shown.month, shown.spending)}</h2>
       {pick}
       <button type="button" class="more-link month-more" onClick={() => overview(shown.month)}><span>{t("overviewLink")}</span><Chevron /></button>
     </div>
     <p class="wallet-amount">
-      <Figure text={amountText(shown.spending, currency)} value={shown.spending} read="dashboard-amount" minor />
+      <Figure text={amountText(Math.abs(shown.spending), currency)} value={shown.spending} read="dashboard-amount" minor />
     </p>
     {standing ? <Story standing={standing} month={shown.month} currency={currency} categoryText={categoryText} />
       : shown.lines === 0 && <p class="month-story">{t("monthNothing")}</p>}
     {note}
     {months.some((m) => m.lines > 0) && <Blooms of={of} months={months} month={shown.month} choose={choose} currency={currency} categoryText={categoryText} open={open} asked={asked} running={setRun} />}
-    <dl class="overview-totals wallet-totals">
-      <div><dt>{t("overviewIn")}</dt><dd>{amountText(shown.income, currency)}</dd></div>
-      <div><dt>{t("overviewNet")}</dt><dd>{moneyText(shown.net, currency)}</dd></div>
-    </dl>
+    {(shown.known !== false || shown.lines > 0) && <CameIn sum={shown} currency={currency} />}
   </section>;
 }

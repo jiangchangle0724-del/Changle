@@ -80,7 +80,7 @@ export function bar(x: number, width: number, from: number, to: number): string 
 /**
  * Money in and out for each of a few months, as pairs of bars, this month's strongest. Pointing at or pressing a month
  * says its figures on the line under the chart, which otherwise says this month's; every month's figures are in the
- * table under it too.
+ * table under it too. Where no month's records say what came in, what went out stands by itself.
  */
 export function Bars({ rows, currency, folded = false }: { rows: Flow[]; currency: string; folded?: boolean }) {
   const [at, setAt] = useState<number | null>(null);
@@ -90,13 +90,13 @@ export function Bars({ rows, currency, folded = false }: { rows: Flow[]; currenc
   const y = (amount: number): number => 14 + (max - amount) / range * 150;
   const zero = y(0);
   const slot = 336 / Math.max(1, rows.length);
-  const said = rows[at ?? rows.length - 1];
+  const said = rows[at ?? rows.length - 1], both = rows.some((r) => r.known !== false);
   // (the numbers of every month, as a table: on the home, folded under its own line)
   const table = (
     <table class="overview-flow chart-table">
       <caption class="sub">{t("overviewFlow")}</caption>
-      <thead><tr><th scope="col">{t("overviewMonth")}</th><th scope="col">{t("overviewIn")}</th><th scope="col">{t("overviewOut")}</th><th scope="col">{t("overviewNet")}</th></tr></thead>
-      <tbody>{rows.map((r) => <tr key={r.month}><th scope="row">{monthText(r.month)}</th><td>{amountText(r.income, currency)}</td><td>{amountText(r.spending, currency)}</td><td>{moneyText(r.net, currency)}</td></tr>)}</tbody>
+      <thead><tr><th scope="col">{t("overviewMonth")}</th>{both && <th scope="col">{t("overviewIn")}</th>}<th scope="col">{t("overviewOut")}</th>{both && <th scope="col">{t("overviewNet")}</th>}</tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.month}><th scope="row">{monthText(r.month)}</th>{both && <td>{r.known === false ? "–" : amountText(r.income, currency)}</td>}<td>{amountText(r.spending, currency)}</td>{both && <td>{r.known === false ? "–" : moneyText(r.net, currency)}</td>}</tr>)}</tbody>
     </table>
   );
   return <div class="chart-block">
@@ -107,15 +107,15 @@ export function Bars({ rows, currency, folded = false }: { rows: Flow[]; currenc
         const width = Math.min(18, slot / 3.2);
         return <g key={r.month} class={`chart-bar-month${i === rows.length - 1 ? " is-now" : ""}${at === i ? " is-at" : ""}`}>
           <rect class="chart-bar-slot" x={12 + slot * i + 2} y={4} width={slot - 4} height={192} rx={12} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)} />
-          <path class="chart-income" d={bar(x - width - 2, width, zero, y(r.income))} />
-          <path class="chart-spending" d={bar(x + 2, width, zero, y(r.spending))} />
+          {both && <path class="chart-income" d={bar(x - width - 2, width, zero, y(r.income))} />}
+          <path class="chart-spending" d={bar(both ? x + 2 : x - width / 2, width, zero, y(r.spending))} />
           <text class="chart-month" x={x} y={188} text-anchor="middle">{shortMonth(r.month)}</text>
         </g>;
       })}
     </svg>
     {/* which bar is which, in words beside the colours (review); and the figures of the month pointed at, or this one */}
-    <p class="chart-legend"><span class="chart-category"><span class="chart-key chart-income-key" aria-hidden="true" />{t("overviewIn")}</span><span class="chart-category"><span class="chart-key chart-spending-key" aria-hidden="true" />{t("overviewOut")}</span></p>
-    {said && <p class="chart-readout">{t("chartMonthSaid", { month: monthText(said.month), in: amountText(said.income, currency), out: amountText(said.spending, currency) })}</p>}
+    <p class="chart-legend">{both && <span class="chart-category"><span class="chart-key chart-income-key" aria-hidden="true" />{t("overviewIn")}</span>}<span class="chart-category"><span class="chart-key chart-spending-key" aria-hidden="true" />{t("overviewOut")}</span></p>
+    {said && <p class="chart-readout">{t(said.known === false ? "chartMonthOut" : "chartMonthSaid", { month: monthText(said.month), in: amountText(said.income, currency), out: amountText(said.spending, currency) })}</p>}
     {folded ? <details class="chart-details"><summary>{t("chartMonths")}</summary>{table}</details> : table}
   </div>;
 }

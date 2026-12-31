@@ -13,11 +13,12 @@ import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { standingOf, type Standing } from "./month";
-import { reachOf } from "./reach";
+import { paidOver, reachOf } from "./reach";
 import { seriesOf, type Series } from "./series";
 
 export type Share = { category: string | null; amount: number };
-export type Flow = { month: string; income: number; spending: number; net: number };
+/** A month's money in and out. `known`: false where the records do not say what came in (month.ts, `MonthSum`). */
+export type Flow = { month: string; income: number; spending: number; net: number; known?: false };
 /** A merchant's month: money out less money back, and how many lines (the lines `listed` shows for its `MerchantPick`). */
 export type MerchantMonth = { merchant: string; amount: number; lines: number };
 export type CurrencyView = {
@@ -35,6 +36,8 @@ export type CurrencyView = {
   previous: number[];
   /** How the month stands against the one before it, as the home says it. */
   standing: Standing | null;
+  /** False where the month's records do not say what came in. */
+  known?: false;
 };
 export type Overview = { months: string[]; month: string | null; asOf: Day | null; currencies: CurrencyView[] };
 
@@ -63,6 +66,7 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
     if (!firstMonths.has(currency) || postedMonth < firstMonths.get(currency)!) firstMonths.set(currency, postedMonth);
   }
   const { entries, charges, kindOf } = overviewData(store, { from, to: last, asOf }, lines.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency })));
+  const paid = paidOver(store, reach, { entries, kindOf }), blind = (currency: string, month: string): { known?: false } => (paid(currency, `${month}-01`, addDays(addMonths(`${month}-01`, 1), -1)) ? {} : { known: false });
   const chosen = summarize(entries, kindOf, { from: first, to: last });
   const history = monthly(entries, kindOf);
   // (seen from the month's last day, or today; an account as far as its statements go, if that is less)
@@ -93,12 +97,12 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
     const earliest = monthOf(addMonths(first, -5));
     for (let m = firstMonths.get(currency)! > earliest ? firstMonths.get(currency)! : earliest; m <= month; m = monthOf(addMonths(`${m}-01`, 1))) {
       const t = history[m]?.[currency] ?? empty();
-      flow.push({ month: m, income: t.income, spending: t.spending, net: t.net });
+      flow.push({ month: m, income: t.income, spending: t.spending, net: t.net, ...blind(currency, m) });
     }
     const found = recurring.filter((r) => r.currency === currency);
     return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)), merchants: merchants(currency),
       current: paceOf(entries, kindOf, currency, first, asOf), previous: paceOf(entries, kindOf, currency, addMonths(first, -1), addDays(first, -1)),
-      standing: standingOf({ entries, kindOf }, currency, month, o.today, reach) };
+      standing: standingOf({ entries, kindOf }, currency, month, o.today, reach), ...blind(currency, month) };
   });
   return { months, month, asOf, currencies };
 }

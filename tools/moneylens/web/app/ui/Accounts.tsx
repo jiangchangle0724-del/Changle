@@ -29,15 +29,17 @@ export const standsUnder = (a: Pick<HomeAccount, "kind" | "wallet" | "asOf" | "d
 
 export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeAccount[]; worth: Net[]; today: Day; open: (id: string, card: Lifted) => void; go: () => void }) {
   const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null;
+  // (with nothing but cards here it is what is owed on them, not what the person has)
+  const owed = accounts.every((a) => a.kind === "credit"), way = owed ? -1 : 1;
   // (what to say under the heading: how far it has moved, how old it is, or what is missing)
   const said = !known.length ? t(worth.length ? "worthInvite" : "worthNone")
     : known.length < worth.length ? t("worthIncomplete")
-    : only ? only.asOf ? t("worthAsOf", { day: dayText(only.asOf, today) }) : only.change === null ? null : t("worthChange", { change: moneyText(only.change, only.currency) }) : null;
+    : only ? only.asOf ? t("worthAsOf", { day: dayText(only.asOf, today) }) : only.change === null ? null : t("worthChange", { change: moneyText(way * only.change, only.currency) }) : null;
   return <section class="accounts worth-card" aria-labelledby="dash-worth">
     <h2 class="panel-head">
       <button type="button" class="panel-go" onClick={go}>
-        <span class="sub"><span id="dash-worth">{t("worthTitle")}</span></span>
-        <span class="accounts-total">{known.map((net) => <span key={net.currency}>{amountText(net.today!, net.currency)}</span>)}</span>
+        <span class="sub"><span id="dash-worth">{t(owed ? "worthCards" : "worthTitle")}</span></span>
+        <span class="accounts-total">{known.map((net) => <span key={net.currency}>{amountText(way * net.today!, net.currency)}</span>)}</span>
         <Chevron />
       </button>
     </h2>

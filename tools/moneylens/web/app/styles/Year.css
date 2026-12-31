@@ -1,6 +1,8 @@
 /* ---------- the year told in petals (Year.tsx, yearstage.ts): the whole screen, a scene at a time ---------- */
 .year {
   --text-year: clamp(2.75rem, 13.5vw, 5.5rem);
+  --text-yearlong: clamp(2.25rem, 11vw, 4.5rem);
+  --text-yearlongest: clamp(1.85rem, 9.2vw, 3.75rem);
   --text-cover: clamp(5.5rem, 33vw, 13rem);
   width: 100%;
   max-width: none;
@@ -53,6 +55,8 @@
 .year-words :is(button, label) { pointer-events: auto; }
 .year-huge { font-size: var(--text-cover); font-weight: 800; letter-spacing: -0.06em; line-height: 0.96; }
 .year-big { font-size: var(--text-year); font-weight: 800; letter-spacing: -0.045em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-wrap: balance; }
+.year-big.is-long { font-size: var(--text-yearlong); }
+.year-big.is-longest { font-size: var(--text-yearlongest); }
 .is-place .year-big { display: -webkit-box; overflow: hidden; font-size: var(--text-3xl); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .year-small { color: var(--color-text-2); font-size: var(--text-lg); font-weight: 600; }
 .year-body { max-width: 24em; color: var(--color-text-2); font-size: var(--text-md); font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }

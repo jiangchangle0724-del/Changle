@@ -18,7 +18,7 @@ import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { monthsOf, monthShown, standingOf, type MonthSum, type Standing } from "./month";
 import { overviewData } from "./overview";
-import { inUse, reachOf } from "./reach";
+import { inUse, paidOver, reachOf } from "./reach";
 import { statementsDue, type StatementDue } from "./statements";
 
 export type HomeAccount = {
@@ -83,9 +83,10 @@ function draw(store: Store, today: Day, most: number): Home {
     perAccount.set(l.account, (perAccount.get(l.account) ?? 0) + 1);
     if (l.posted <= today) counts.set(of.get(l.account)!.currency, (counts.get(of.get(l.account)!.currency) ?? 0) + 1);
   }
+  const paid = paidOver(store, reach, data);
   // (the currency most lines are in comes first)
   const months = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([currency]): HomeMonths => {
-    const list = monthsOf(data, currency, today, most);
+    const list = monthsOf(data, currency, today, most, paid);
     const using = [...reach.values()].filter((r) => r.currency === currency && r.spending && !r.excluded && inUse(r, today));
     const known = new Map<string, Standing | null>();
     return {

@@ -1649,6 +1649,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .dashboard-month .month-story { min-height: calc(2em * var(--leading)); }
 .month-story { margin-top: var(--space-2); color: var(--color-text-2); }
 .month-story::first-letter { text-transform: uppercase; }
+.month-blind { margin-top: var(--space-3); color: var(--color-text-2); font-size: var(--text-sm); word-break: keep-all; overflow-wrap: anywhere; }
 .month-story .is-up { color: var(--danger-ink); }
 .month-story .is-down { color: var(--success-ink); }
 .currency-pick { display: flex; }

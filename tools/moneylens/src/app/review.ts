@@ -12,7 +12,7 @@ import { accounts, txns } from "./ledger";
 import { standingOf, type Standing } from "./month";
 import { inOne } from "./onemoney";
 import { overviewData, paceOf, type Share } from "./overview";
-import { reachOf } from "./reach";
+import { paidOver, reachOf } from "./reach";
 import { seriesOf } from "./series";
 
 export type Change = Extract<Insight, { kind: "rise" | "fall" }>;
@@ -21,6 +21,8 @@ export type MonthReview = {
   spending: number;
   income: number;
   net: number;
+  /** False where the month's records do not say what came in (month.ts, `MonthSum`). */
+  known?: false;
   /** The month before's spending, when it had any (otherwise there is nothing to set this month against). */
   before: number | null;
   /** How the month stands against the one before it, as the home says it. */
@@ -59,6 +61,7 @@ export function reviewOf(book: Store, month: string, today: Day = daysOf(month).
   const reach = reachOf(store, today);
   const before = addMonths(first, -1);
   const { entries, charges, kindOf } = overviewData(store, { from: addMonths(first, -14), to: last, asOf: last });
+  const knows = paidOver(store, reach, { entries, kindOf });
   const now = summarize(entries, kindOf, { from: first, to: last });
   const then = summarize(entries, kindOf, { from: before, to: addDays(first, -1) });
   // (as of the month's last day: the whole month against the three before it)
@@ -97,6 +100,7 @@ export function reviewOf(book: Store, month: string, today: Day = daysOf(month).
       spending: totals.spending,
       income: totals.income,
       net: totals.net,
+      ...(knows(currency, first, last) ? {} : { known: false as const }),
       before: (then[currency]?.spending ?? 0) > 0 ? then[currency]!.spending : null,
       standing: standingOf({ entries, kindOf }, currency, month, today, reach),
       shares,

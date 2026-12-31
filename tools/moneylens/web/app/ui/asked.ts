@@ -85,6 +85,7 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else if (told.about === "then") out.push(...(told.why === "enough" ? [ask("askQEndNext")] : [ask("askQEnough")]), ...(told.thens.some((x) => x.items.some((d) => d.kind === "card")) ? [ask("askQCard")] : []), ask("askQBills"), ask("askQLeft"));
     else if (told.about === "card") out.push(ask("askQOwe"), ask("askQEnough"), ask("askQBills"));
     else if (told.about === "budget") out.push(ask("askQWhere"), ask("askQLeft"));
+    else if (told.about === "blind") out.push(ask("askQWhere"), ask("askQLargest"), ask("askQSubscriptions"));
     else out.push(ask("askQKept"), ask("askQLeft"));
   } else {
     const { intent, when, results: [first] } = result, p = piecesOf(result.chips.filter((c) => c.kind !== "text" && c.kind !== "amount" && c.kind !== "account"), categoryText, today);

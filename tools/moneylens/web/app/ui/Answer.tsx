@@ -185,9 +185,10 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
       </Card>;
     case "where": {
       if (f.shares) {
-        const top = f.shares.find((s) => s.amount > 0)!;
+        // (what nothing has filed yet is no answer to where it went: how much that is stands beside it)
+        const up = f.shares.filter((s) => s.amount > 0), top = up.find((s) => s.category !== null) ?? up[0]!, unfiled = up.find((s) => s.category === null && s !== top && s.amount > top.amount);
         return <Card said={cap(f.least ? "askLeastOn" : "askMostOn", { name: inSentence(top.category, categoryText(top.category)) })} figure={money(top.amount)} value={top.amount} light={top.category}
-          story={amounts(t("askShare", { percent: percentOf(top.amount, f.value), total: money(f.value) }))} go={see}>{shares}</Card>;
+          story={amounts(together(top.amount <= f.value && t("askShare", { percent: percentOf(top.amount, f.value), total: money(f.value) }), unfiled && t("askUnfiled", { amount: money(unfiled.amount) })))} go={see}>{shares}</Card>;
       }
       const best = f.bars[0]!, spent = { said: cap(f.often ? "askShopOften" : f.top ? "askShopTop" : f.least ? "askShopLeast" : "askShopMost", { n: f.top ?? 0 }), light: best.category ?? null, go: see };
       return f.top ? <Card {...spent} figure={money(f.value)} value={f.value} story={of}>{shops}</Card>
@@ -255,7 +256,7 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
     case "kept": {
       const kept = f.value >= 0, each = f.months !== undefined;
       return <Card said={tidied(t(each ? (kept ? "askKeptEach" : "askShortEach") : kept ? "askKept" : "askShort", { time }))} figure={money(Math.abs(f.value))} value={f.value} tone={kept ? "down" : "up"} go={see}
-        story={amounts(together(kept && f.income! > 0 && t("askKeptShare", { percent: percentOf(f.value, f.income!) }), each && t("askMonths", { n: f.months! })))}>
+        story={amounts(together(kept && f.value <= f.income! && f.income! > 0 && t("askKeptShare", { percent: percentOf(f.value, f.income!) }), each && t("askMonths", { n: f.months! })))}>
         <Sides currency={currency} rows={[{ name: t("overviewIn"), value: f.income!, tone: "in" }, { name: t("overviewOut"), value: f.spending!, tone: "out" }]} />
         {f.chart === "months" && months(each ? { mean: f.value } : {})}
       </Card>;
@@ -300,9 +301,10 @@ function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; wor
         </Card>;
       })}</>;
     }
+    case "blind": return <Card said={told.part ? t("reportPart") + (getLang() === "zh" ? "。" : ".") : t("monthBlind")} />;
     case "left": {
       const go = goTo("coming", "comingTitle"), l = told.lefts[0];
-      if (!l) return <Card said={t("comingMissingPay")} {...go} />;
+      if (!l) return <Card said={told.none?.missing === "recent" ? t("askLeftOld", { day: dayText(told.none.through, today) }) : t(told.none?.missing === "history" ? "comingMissingHistory" : "comingMissingPay")} {...go} />;
       const cost = told.cost?.amount ?? 0, left = l.left - cost, over = left < 0, money = (n: number): string => amountText(n, l.currency), perDay = Math.max(0, Math.floor(left / l.daysLeft));
       const end = getLang() === "zh" ? "。" : ".";
       const day = l.perDay === null ? t("leftThrough", { day: dayText(l.through, today) }) + end : over ? "" : l.daysLeft === 1 ? t("leftLast") + end : t("askPerDay", { amount: money(perDay), n: l.daysLeft });
