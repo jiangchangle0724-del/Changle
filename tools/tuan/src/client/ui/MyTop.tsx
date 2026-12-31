@@ -6,7 +6,8 @@
 import { useEffect, useState } from "preact/hooks";
 import type { TopPage } from "../../api";
 import { BASE } from "../../base";
-import { type AdPlace, EACH_DAY, MEMBER_DAYS, PLACES } from "../../engine/top";
+import { plainDollars } from "../../engine/money";
+import { type AdPlace, COSTS, EACH_DAY, MEMBER_DAYS, PLACES } from "../../engine/top";
 import { ApiFail, getMyTop, photoUrl, putMyTop, takeMyTop, topPath } from "../api";
 import { slotDayWords, t } from "../i18n";
 import { IconCheck, money, Skeleton, Toast, useLang, useTitle } from "./common";
@@ -53,6 +54,7 @@ export function MyTop({ slug }: { slug: string }) {
           ))}
         </div>
         <p>{t(place === "near" ? "upNearLead" : "upLead")}</p>
+        <p class="hint">{t("upCost", { day: plainDollars(COSTS[place].day), week: plainDollars(COSTS[place].week), month: plainDollars(COSTS[place].month) })}</p>
         {page?.sample && <p class="hint">{t("upSample")}</p>}
       </section>
       {trouble ? <TroublePanel trouble={trouble} onRetry={load} /> : !page ? <Skeleton /> : page.why ? <Why slug={slug} why={page.why} /> : <Put key={place} slug={slug} page={page} onPage={setPage} onSay={setToast} />}

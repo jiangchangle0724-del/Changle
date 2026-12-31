@@ -1,7 +1,9 @@
 /** 最佳称号 · AI 写你们的奖: what leaves the phone, and the order the titles come in. npx tsx tests/superlatives-ours.test.ts */
 import assert from "node:assert/strict";
 import { dealOut, HABITS, lettered, LIKE } from "../src/party/superlatives/oursLines";
-import { AWARDS_AI } from "../src/shared/awardsAi";
+import { twoLines } from "../src/party/superlatives/poster";
+import { partsOf } from "../src/party/superlatives/words";
+import { AWARDS_AI, BREAK } from "../src/shared/awardsAi";
 
 const p = (id: string, name: string, line = "") => ({ id, name, line });
 {
@@ -37,3 +39,14 @@ console.log("ok   One about each person first, in no order anybody could guess."
 for (const h of [...HABITS, ...LIKE]) for (const l of [h.zh, h.en]) assert.ok(Array.from(l).length <= AWARDS_AI.line, l);
 assert.ok(HABITS.filter((h) => !h.grown).every((h) => !/酒|喝|恋|sip|love|drink/.test(h.zh + h.en)), "what a family table is offered");
 console.log("ok   What can be tapped fits, and a family table is offered nothing about drinking or love.");
+
+// where a title nobody has checked breaks: where it says so itself, or else never inside a word the dictionary stops in the middle of
+assert.deepEqual(partsOf(`再见专业户，${BREAK}一小时起`), ["再见专业户，", "一小时起"].flatMap((h) => (h.length > 5 ? partsOf(h)! : [h])));
+assert.equal(partsOf(`再见专业户，${BREAK}一小时起`)!.join(""), "再见专业户，一小时起", "and nothing of the mark is left");
+for (const [title, word] of [["再见专业户，一小时起", "专业户，"], ["手机壳收藏家", "手机壳"], ["麦克风临时监护人", "麦克风"], ["六十秒语音连载作家", "六十秒"], ["办公室最后关灯的人", "办公室"], ["冰箱门常客", "冰箱门"], ["副驾驶点歌权持有者", "点歌权"], ["方向盘哲学家", "方向盘"], ["点单前要开会", "点单前"], ["结账时在洗手间", "结账时"], ["晚安说了三遍还在线", "还在线"]])
+  assert.ok(partsOf(title)!.some((p) => p.endsWith(word) || p === word), `${title}: ${partsOf(title)!.join(" | ")}`);
+assert.deepEqual(partsOf("年度戏精奖"), ["年度", "戏精奖"], "the game's own are cut as they always were");
+const wide = (s: string) => Array.from(s).length;
+assert.deepEqual(twoLines(`麻将桌上的${BREAK}慈善家`, 6, wide), ["麻将桌上的", "慈善家"]);
+assert.deepEqual(twoLines(`麻将桌上的${BREAK}慈善家`, 20, wide), ["麻将桌上的慈善家"], "on one line in the photograph, without the mark");
+console.log("ok   A title breaks where whoever wrote it said, or at least never inside a word.");

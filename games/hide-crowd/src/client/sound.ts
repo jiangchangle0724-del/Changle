@@ -7,7 +7,8 @@
 // big dumpling's knocks), the last seconds' ticks, a whistle to start and a little fanfare at the end; on the big
 // screen (and in practice) a light loop for the place. Phones only allow sound after a tap, so the
 // first tap unlocks it. The menu's two switches turn the sounds off (hc.sound) and the music
-// (hc.music), and the game plays the same without.
+// (hc.music), and the game plays the same without. With a big screen in the room the phones make no
+// sound at all (setElsewhere).
 import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, SPOT_MS, type ArenaId } from "../engine";
 import { art } from "./base";
 import { FIREWORK_RISE_MS, FIREWORK_SHOTS } from "./fireworks";
@@ -40,6 +41,20 @@ function keepFlag(key: string, value: boolean): void {
 
 export const soundOn = () => on;
 export const musicOn = () => music;
+
+/** The room has a big screen, and the sound is there: this phone makes none, whatever its own switches say. */
+let elsewhere = false;
+/**
+ * One room, one loudspeaker (Steve, 2026-12-26: 「联机大屏模式下，只应该大屏有声音」): ten phones answering the big screen from ten
+ * places were noise. Until then a phone played its own things beside it, and everything beside one that couldn't be heard.
+ */
+export function setElsewhere(value: boolean): void {
+  if (elsewhere === value) return;
+  elsewhere = value;
+  if (!ctx) return;
+  if (value) void ctx.suspend().catch(() => undefined);
+  else unlockAudio();
+}
 
 /** Whether this screen can be heard now: its sound on, and unlocked by a touch, a click or a key. */
 export const audible = () => on && ctx?.state === "running";
@@ -79,6 +94,8 @@ export function setMusic(value: boolean): void {
 export function unlockAudio(): void {
   try {
     if (ctx) {
+      // (the big screen has the sound: this phone's waits)
+      if (elsewhere) return;
       // (not only "suspended": an iPhone leaves the sound "interrupted" after a call, the lock screen
       // or a moment in another app, and only a touch brings it back)
       if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
@@ -106,6 +123,8 @@ export function unlockAudio(): void {
     blip.buffer = ctx.createBuffer(1, 1, 22050);
     blip.connect(ctx.destination);
     blip.start(0);
+    // (this tap counts for when the big screen has gone: until then not a sound from here)
+    if (elsewhere) void ctx.suspend().catch(() => undefined);
     tellAudible();
     // (the announcer's lines, asked for before the sound could play: they load now)
     if (voicesAsked) loadVoices();
@@ -128,7 +147,7 @@ export function installAudioUnlock(): void {
 
 /** the audio clock, when sound may play now */
 function now(): number | null {
-  if (!on || !ctx || !master || ctx.state !== "running") return null;
+  if (!on || elsewhere || !ctx || !master || ctx.state !== "running") return null;
   return ctx.currentTime;
 }
 
