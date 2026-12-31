@@ -306,7 +306,7 @@ export function TubePlayer({
     const w = was.current;
     was.current = tubeSong ? { id: tubeSong.id, at: tubeSong.at, paused: held } : null;
     if (!tubeSong || !w || w.id !== tubeSong.id || w.at === tubeSong.at) return;
-    tube.current?.goTo(tubeSong.yt, ((d.paused || now()) - tubeSong.at) / 1000, w.paused === held ? SAME_S : SAME_HELD_S);
+    tube.current?.goTo(tubeSong.yt, ((d.paused || now()) - tubeSong.at) / 1000, w.paused === held ? SAME_S : SAME_HELD_S, w.paused === held);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tubeSong?.id, tubeSong?.at, held]);
 

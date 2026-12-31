@@ -51,8 +51,10 @@ window.YT = { Player: function (el, o) {
     }, S.loaded[S.video] ? C.againMs : C.bufferMs);
   };
   this.playVideo = () => { note('playVideo', S.muted ? 'muted' : 'sound'); play(false); };
-  this.pauseVideo = () => { note('pauseVideo', ''); halt(); if (S.state === 1 || S.state === 3) set(2); };
-  this.seekTo = (s) => { note('seekTo', s); S.t = s; };
+  // (YouTube's words: paused after this whatever it was doing, a cover too; and one sent to a place plays from there, unless it was
+  // paused, a cover too. Where the browser won't have that it's a stopped, black picture)
+  this.pauseVideo = () => { note('pauseVideo', ''); halt(); if ([1, 3, 5].includes(S.state)) set(2); };
+  this.seekTo = (s) => { note('seekTo', s); S.t = s; if (S.state === 5) { play(false); if (S.state === 5) set(2); } };
   this.mute = () => { S.muted = true; };
   this.unMute = () => {
     if (!S.muted) return;

@@ -23,7 +23,9 @@
 /** The player as YouTube's IFrame API makes it (the parts used here). */
 export type YtPlayer = {
   playVideo(): void;
+  /** paused after it, whatever it was doing, a cover too (YouTube's words) */
   pauseVideo(): void;
+  /** plays from there, unless it was paused: a cover too (YouTube's words), so never on one that waits for its tap */
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   mute(): void;
   unMute(): void;
@@ -246,6 +248,11 @@ const LOUD_MS = 3500;
 /** No picture moving, nothing said, for this long in the middle of a song (its connection went, its player fell over): loaded again from where it was, this many times a song. */
 const STUCK_MS = 45_000;
 const STUCK_TIMES = 2;
+/** A video put in starts loading within this long. */
+const LOADS_MS = 8000;
+/** Waiting for a tap, and its cover's gone (a stopped, black picture instead) with nobody's finger on it for this long: its cover again, this many times a song. */
+const COVER_MS = 2500;
+const COVER_TIMES = 5;
 
 export class Tube {
   status: TubeStatus = "idle";
@@ -308,8 +315,8 @@ export class Tube {
   private turnAt = -Infinity;
   private byFinger = false;
   private fingers: number[] = [];
-  /** what this page asked it to do itself, and when: that change is nobody's finger's */
-  private asked: { moves: boolean; at: number } | null = null;
+  /** what this page asked it to do itself, and till when that's what it does: that change is nobody's finger's */
+  private asked: { moves: boolean; till: number } | null = null;
   private ours = false;
   /** since when it's paused though its song plays, and when the room was last told */
   private handAt = 0;
@@ -334,6 +341,7 @@ export class Tube {
   /** when its picture last moved in this song, and how often it's been loaded again */
   private movedAt = 0;
   private reloads = 0;
+  private covers = 0;
   private timer = 0;
   private tick = 0;
   private broken = new Set<string>();
@@ -474,9 +482,11 @@ export class Tube {
    */
   play(video: string, at: number, when = performance.now() - (this.h.now() - at)) {
     if (this.gone) return;
+    let waited: number | null = null;
     if (this.step === "paused" && this.video === video && this.p && this.live) {
       // 播放 after the room's 暂停: heard before, it carries on from where it stopped (the DJ stays
-      // quiet: it gave way already); not heard yet, it starts over from where the room says it is
+      // quiet: it gave way already); not heard yet, it starts where it was to start before that (the
+      // room's clock ran on meanwhile, over a cover nobody had tapped)
       if (this.wasOn) {
         // (nothing to learn about how fast a start is from this one)
         this.askedAt = 0;
@@ -505,6 +515,7 @@ export class Tube {
         return;
       }
       this.going = false;
+      waited = this.from;
     }
     const late = this.h.now() - at;
     if (this.going && this.video === video) {
@@ -515,14 +526,14 @@ export class Tube {
       return;
     }
     window.clearTimeout(this.timer);
-    this.reloads = 0;
+    this.reloads = this.covers = 0;
     this.carriedAt = -Infinity;
     // (the bar a rolling video was started for, before this song's moment takes its place)
     const rolledFor = this.goAt;
     this.going = true;
     this.goAt = when;
     this.blockedSaid = false;
-    this.from = late > 3000 ? late / 1000 : 0;
+    this.from = waited ?? (late > 3000 ? late / 1000 : 0);
     if (this.broken.has(video)) {
       this.video = video;
       this.to("none", "bad");
@@ -565,6 +576,7 @@ export class Tube {
       p.unMute();
       p.setVolume(this.loud);
     }
+    this.asked = { moves: true, till: performance.now() + LOADS_MS };
     p.loadVideoById(this.video);
     this.to("start", "starting");
     this.stale = true;
@@ -590,7 +602,7 @@ export class Tube {
       this.going = true;
       this.goAt = performance.now();
       this.from = 0;
-      this.reloads = 0;
+      this.reloads = this.covers = 0;
       this.carriedAt = -Infinity;
       this.blockedSaid = false;
       this.note("straight on");
@@ -637,12 +649,21 @@ export class Tube {
   /**
    * 快退, 快进 or the bar dragged (the room's, from a phone): the song going is at `to` seconds now;
    * paused, it stays paused there; past its end, it ends. Within `slack` seconds of it already (the
-   * room only heard from here where it is): nothing to do.
+   * room only heard from here where it is): nothing to do. (`jumped`: a phone's own; else only the
+   * room's clock moved, as 播放 after 暂停 moves it.)
    */
-  goTo(video: string, to: number, slack: number) {
+  goTo(video: string, to: number, slack: number, jumped = true) {
     const p = this.p;
     if (this.gone || !p || !this.live || !this.going || this.video !== video) return;
     const want = Math.max(0, to);
+    if (this.step === "tap" || (this.step === "paused" && !this.wasOn)) {
+      // (under its cover: it starts there once it's tapped. Asked to go there, YouTube's player would play it, and an iPad stops
+      // that: a black picture)
+      if (!jumped) return;
+      this.from = want;
+      if (this.step === "tap") p.cueVideoById(video, want);
+      return;
+    }
     if (this.quiet) {
       // (from cold, or an ad first: it picks up from there once its own picture moves)
       this.from = want;
@@ -753,9 +774,14 @@ export class Tube {
             },
             onError: (e) => this.failed(e.data),
             onAutoplayBlocked: () => {
+              const at = this.stepAt;
               if (this.step !== "start") return;
-              if (this.loudStart) this.quieter(2);
-              else this.blocked();
+              // (or a finger stopped it as it was getting going, seen a moment later: that one's looked after in `look`)
+              window.setTimeout(() => {
+                if (this.gone || this.step !== "start" || this.stepAt !== at || (this.byFinger && !this.moves)) return;
+                if (this.loudStart) this.quieter(2);
+                else this.blocked();
+              }, TOUCH_LATE_MS);
             },
           },
         });
@@ -795,8 +821,14 @@ export class Tube {
     const now = performance.now();
     this.moves = moves;
     this.turnAt = now;
-    this.ours = this.asked?.moves === moves && now - this.asked.at < TOUCH_MS;
-    this.asked = null;
+    // (a video put in, its cover up, or at its end: no finger does that)
+    const put = !moves && st !== PAUSED;
+    this.ours = put || (this.asked?.moves === moves && now < this.asked.till);
+    if (put) {
+      this.byFinger = false;
+      return;
+    }
+    if (this.ours || !moves) this.asked = null;
     // (the first finger not answered yet: on and off again, each has its own)
     this.fingers = this.fingers.filter((at) => now - at < TOUCH_MS);
     this.byFinger = !this.ours && this.fingers.shift() !== undefined;
@@ -804,7 +836,7 @@ export class Tube {
 
   /** Played on, or stopped, by this page and not a finger. */
   private ask(moves: boolean) {
-    if (moves !== this.moves) this.asked = { moves, at: performance.now() };
+    if (moves !== this.moves) this.asked = { moves, till: performance.now() + TOUCH_MS };
     if (moves) this.p?.playVideo();
     else this.p?.pauseVideo();
   }
@@ -1116,6 +1148,14 @@ export class Tube {
       case "tap": {
         // (just asked to wait: what the player says is still from before)
         if (this.step === "tap" && age < 300) return;
+        if (this.step === "tap" && st === PAUSED && Math.min(age, now - this.turnAt, now - this.touchedAt) > COVER_MS && this.covers < COVER_TIMES) {
+          // (tried, and stopped by the browser: nothing to press on a black picture)
+          this.covers++;
+          this.note("stopped while it waits for its tap: its cover again");
+          p.cueVideoById(this.video, this.from);
+          this.stepAt = now;
+          return;
+        }
         if (this.stale) {
           // (it ended, or it plays further in than this one can have got: the video before's, still)
           if (st === ENDED || (st === PLAYING && t > age / 1000 + 1)) {
@@ -1161,8 +1201,15 @@ export class Tube {
         }
         // asked, and nothing: the browser won't start it by itself (a slow network gets longer)
         if (this.step !== "start") return;
-        // (a finger stopped it while it was getting going: theirs, `on` tells the room)
-        if (st === PAUSED && this.proved && !this.quiet && this.byFinger && this.turnAt > this.stepAt) return this.to("on", "playing");
+        // a finger on it while it was getting going, and YouTube's player stopped it for that
+        if (st === PAUSED && this.byFinger && this.turnAt > this.stepAt) {
+          // (songs have been heard here: it's meant, `on` tells the room)
+          if (this.proved) return this.to("on", "playing");
+          // (the night's first, nothing heard yet: the tap this browser wants, only early. On it goes)
+          this.note("tapped while it was getting going: on");
+          this.ask(true);
+          return this.to("start", "starting");
+        }
         if (this.loudStart && age > LOUD_MS && st !== BUFFERING) return this.quieter();
         // (its sound came on, and the browser stopped it there: the night's first, nobody having touched the page)
         if (!this.proved && !this.loudStart && st === PAUSED && age > STOPPED_MS) return this.blocked();
