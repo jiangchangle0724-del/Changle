@@ -360,7 +360,7 @@ instead, `site/src/party/dj/`.)
   `?behind`; `?still=<beat>` stops it there, and `window.coachShow(id, beat)` is for photographing it.
 - **`/party/join`**, a phone: `src/client/join.ts` is its clockwork (the clock, the sensors, the beats,
   what's true now as one `PhoneView`), `src/client/phone/` what it looks like (`ui.tsx`, `bits.tsx`,
-  `phone.css`). Coming in: pick a 团子 (16 of them, `src/shared/looks.ts`; its colour is yours all
+  `phone.css`). Coming in: pick a 团子 (21 of them, `src/shared/looks.ts`; its colour is yours all
   evening, here and on the TV), a name if you like, one button; that tap also turns the motion sensor
   on. Between dances: your 团子 moves as your hand does, so you see the phone follows you; the songs are
   shelves of pictures (`assets/covers`, the coach in each song's clothes). The host taps one and a
@@ -405,7 +405,7 @@ instead, `site/src/party/dj/`.)
   else (`phone/best.ts`); the results say 新纪录 when they beat it, and one phone by itself counts them
   all at the top.
 - **The pictures** are the stage's own dancers, photographed: `node scripts/covers.cjs [ids…]` (software
-  3D in Chromium, half a minute) draws `assets/covers/<song>.webp` and the 16 players' portraits,
+  3D in Chromium, half a minute) draws `assets/covers/<song>.webp` and the 21 players' portraits,
   `assets/people/<look>.webp` (face), `-a` (waving), `-b` (cheering), from `art/covers.ts`. Add a song:
   give it its two lobby moves and its cover pose in `src/shared/signature.ts`, then draw its cover.
 - **Our own counter** (`src/client/track.ts`, grow-C1): the TV counts a dance started (`start`, later

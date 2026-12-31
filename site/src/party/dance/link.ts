@@ -31,7 +31,7 @@ async function dancePhase(code: string): Promise<"lobby" | "playing" | "over" | 
 export const DANCE: StageLink = {
   id: "dance",
   icon: Footprints,
-  who: { zh: "1 到 15 人 · 每人一部手机，电视当舞台", en: "1 to 15 · a phone each, a TV for the stage" },
+  who: { zh: "1 到 20 人 · 每人一部手机，电视当舞台", en: "1 to 20 · a phone each, a TV for the stage" },
   rules: [
     {
       zh: "电视（或一台只看的手机）是舞台：3D 老师先一段一段教，再跟着音乐一起跳。每个人拿着自己的手机跳，手机知道你有没有踩在拍子上。",

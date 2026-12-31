@@ -1,7 +1,7 @@
 # 到此一游 · Been There, Bought That
 
 An online city-property party game, one of [changle.ca](https://changle.ca)'s games: 22 real
-cities, each with a rule drawn from a real fact. Up to 6 teams of 1 to 3 people; an optional big
+cities, each with a rule drawn from a real fact. Up to 6 teams of 1 to 4 people; an optional big
 screen (TV or laptop) shows the board. It plays at changle.ca/trip and starts from a table there.
 
 Step 4 made the full game playable online; step 5 gave it its look: the golden age of travel
