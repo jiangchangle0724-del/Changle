@@ -408,6 +408,15 @@ instead, `site/src/party/dj/`.)
   screens side by side shows the error); on a phone its button, on the speaker page `?timing`.
 
 The words the pages show are in `src/client/words.ts`.
+- **A dance lent to another game, `/party/act`** (2026-12-30, King's Game's first: an order can be a dance): `act.html`,
+  `src/client/act.tsx`, `src/client/tv/act.css`. The game shows it in a frame over its own page, with no room and nobody
+  scored: the title, two moves taught, the best 22 to 40 seconds of the song (`CUTS` in `src/shared/act.ts`; a song added to
+  `songs.ts` needs its line there, `tests/act.test.ts` says so), the last cheer, and it's gone. `?tv` is laid out for a big
+  screen, without it for a phone either way up. The people called dance beside the coach as their own 团子, in the colours and
+  hats the game gives. The two pages talk directly (`src/client/act-link.ts`): the game says what to dance, with whom, and lends
+  the sound it already has, so nobody taps for it. The song is YouTube's player in sight, from the middle of the song; no
+  YouTube within nine seconds, and the coach's own band plays its beat. By itself, to look at:
+  `/party/act?dance=song-gangnam-style&who=Ann,Ben,Cat` (`&lang=en`, `&quick`, `&tv`).
 
 ## Run it
 

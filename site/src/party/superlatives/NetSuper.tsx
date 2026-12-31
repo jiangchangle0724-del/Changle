@@ -1,4 +1,4 @@
-import { Crown, Eye, EyeOff, ImageDown, Layers, PenLine, Shuffle, SlidersHorizontal } from "lucide-react";
+import { Crown, Eye, EyeOff, Flag, ImageDown, Layers, PenLine, Shuffle, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { seatColor } from "../../account/Avatar";
 import { heatOf, packsFor, proveOf, type Pack } from "../../data/superlatives";
@@ -18,6 +18,7 @@ import type { Hat } from "../../shared/looks";
 import type { SuperView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
+import { tokenMs } from "../../ui/tokenTime";
 import { piece, seatArt, warm, warmNight } from "./art";
 import { hostTalks, letHostTalk, useNightHost } from "./host";
 import { bestOf, lastTitles, type Won } from "./last";
@@ -31,6 +32,8 @@ import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle, WinnerStar } from "./night/Winner";
+import { OursPill, OursRow, OursSheet } from "./Ours";
+import { useOursAi } from "./oursAi";
 import { Packs, packsSay } from "./Packs";
 import { PosterSheet } from "./PosterSheet";
 import { Offer, ProveScene, proveWords } from "./Prove";
@@ -38,7 +41,7 @@ import { Retune, samePacks, type Taste } from "./Retune";
 import { modeName, modeNote, Rules } from "./Rules";
 import { useSeatMemory } from "./seats";
 import { play } from "./sounds";
-import { askLine, FinaleScene, Named, payLine, Said, WinScene } from "./parts";
+import { askLine, drinksFor, FinaleScene, hitBy, Named, payLine, Said, tellTitle, Told, WinScene } from "./parts";
 import { onward, Parting, WrapRow } from "./Wrap";
 import "../../games/GameShell.css";
 import "../../styles/party.css";
@@ -84,6 +87,9 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const [settings, setSettings] = useState(false);
   /** the host's packs and way to play, in the middle of the night or at its end */
   const [retune, setRetune] = useState(false);
+  /** AI 写你们的奖: the host says a line about each of them, and what comes of it goes to the table */
+  const ai = useOursAi(isHost);
+  const [asking, setAsking] = useState(false);
   /** the host has tapped 收场 once: their foot asks whether the photograph really is next */
   const [sure, setSure] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -225,8 +231,12 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const spoken = (to: Taste) => ({ packs: to.packs, mode: to.mode === "whisper" ? "whisper" : "vote" });
   const missing = players.filter((p) => !voted.includes(p.id));
   /** 来真的: what whoever won this title can do about it, and whether that is still open */
-  const dare = v.phase === "reveal" && !v.custom ? proveOf(v.title) : null;
+  const dare = v.phase === "reveal" && !v.custom && !v.ours ? proveOf(v.title) : null;
   const real = dare && (v.real === "asked" || v.real === "on") ? v.real : null;
+  /** AI 写你们的奖: who the award on the stage was written about, once it has been told; `riddle`: it hasn't yet */
+  const about = v.phase === "reveal" ? (v.about ?? null) : null;
+  const riddle = v.phase === "reveal" && v.ours === "one" && !about && due;
+  const drinks = drinksFor(v.winners, about);
   const lastOne = v.round >= v.total;
   // 收场: the photograph before the last award, from the host's phone, once there is an award to show for it
   const given = v.phase === "vote" || v.phase === "ask" ? v.round - 1 : v.round;
@@ -273,8 +283,10 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
         if (real) return { line: <Waiting>{real === "on" ? (zh ? `看 ${and(v.winners)} 的！` : `Over to ${and(v.winners)}!`) : zh ? `${and(v.winners)} 敢不敢来真的？` : `Will ${and(v.winners)} prove it?`}</Waiting> };
         if (isHost)
           return {
-            actions: due ? (
-              btn(crowned(payLine(and(v.winners), v.winners.length, zh, pen.isCustom)), () => g("toast"))
+            actions: riddle ? (
+              btn(crowned(zh ? "写的到底是谁？" : "Who was it about?"), () => g("tell"))
+            ) : due ? (
+              btn(crowned(payLine(and(drinks), drinks.length, zh, pen.isCustom)), () => g("toast"))
             ) : lastOne ? (
               btn(crowned(zh ? "全场大合照" : "The group photo"), () => g("next"))
             ) : (
@@ -333,6 +345,14 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
     }
   })();
 
+  /** (from another sheet, which goes first) */
+  const askAbout = (leave: () => void) => {
+    leave();
+    window.setTimeout(() => setAsking(true), tokenMs("--dur-exit") + 20);
+  };
+  // (who it was about is out: heard where the show is heard)
+  useCue(!!about, () => tellTitle(hitBy(v.winners, about), tv));
+
   const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, packsSay(v.packs, !!v.family, zh)].join(" · ");
   const status =
     v.phase === "setup" ? null : zh ? (
@@ -368,7 +388,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           </small>
         </span>
       }
-      rules={<Rules zh={zh} custom={pen.isCustom} net real={v.packs.includes("extreme")} />}
+      rules={<Rules zh={zh} custom={pen.isCustom} net real={v.packs.includes("extreme")} ours={!!v.made || !!v.ours} />}
       onLeave={onLeave}
       dock={false}
       follow={false}
@@ -378,6 +398,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
         {v.phase === "setup" && (
           <div className="aw-wait">
             <GameToy id="superlatives">{v.mode === "whisper" ? modeNote("whisper", zh, pen.isCustom) : zh ? "在自己手机上偷偷投票，再轮流上台拆信封颁奖" : "Vote in secret on your own phone, then take turns opening the envelopes"}</GameToy>
+            {isHost && <OursPill ai={ai} zh={zh} waiting={v.made ?? 0} onOpen={() => setAsking(true)} />}
           </div>
         )}
 
@@ -396,11 +417,20 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
                     {zh ? "换一个" : "Another"}
                     <Tick />
                   </button>
-                  <button type="button" className="btn btn-ghost btn-sm" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
-                    <PenLine size={15} aria-hidden="true" />
-                    {zh ? "自己出" : "Write one"}
-                    <Tick />
-                  </button>
+                  {v.ours ? (
+                    // (not one to play: it goes, and we hear about it. Only its words do)
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => (ai.report(v.title), g("skip"))}>
+                      <Flag size={15} aria-hidden="true" />
+                      {zh ? "不合适" : "Not OK"}
+                      <Tick />
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-ghost btn-sm" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
+                      <PenLine size={15} aria-hidden="true" />
+                      {zh ? "自己出" : "Write one"}
+                      <Tick />
+                    </button>
+                  )}
                   {isHost && (
                     <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => setRetune(true)}>
                       <Layers size={15} aria-hidden="true" />
@@ -433,7 +463,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
 
         {v.phase === "vote" && (
           <>
-            <p className="aw-ask">{watching ? (zh ? "大家在自己手机上投票" : "Everyone is voting on their own phone") : v.myVote ? (zh ? `投给了 ${name(v.myVote)}，开奖前还能改` : `You picked ${name(v.myVote)}. You can still change it`) : zh ? "这个奖给谁？" : "Who gets it?"}</p>
+            <p className="aw-ask">{watching ? (zh ? "大家在自己手机上投票" : "Everyone is voting on their own phone") : v.myVote ? (zh ? `投给了 ${name(v.myVote)}，开奖前还能改` : `You picked ${name(v.myVote)}. You can still change it`) : v.ours === "one" ? (zh ? "写的是你们当中一个人，是谁？" : "It was written about one of you. Who?") : zh ? "这个奖给谁？" : "Who gets it?"}</p>
             <div className="aw-gap" />
             <Cast
               people={cast}
@@ -495,9 +525,10 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
             title={tr(v.title)}
             handle={winner}
             quiet={tv}
+            again={about ?? ""}
             said={
               <>
-                <Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />
+                {about ? <Told zh={zh} name={name(about)} hit={hitBy(v.winners, about)} you={about === me} /> : <Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />}
                 {real === "asked" && dare && <Offer dare={dare} zh={zh} />}
               </>
             }
@@ -509,6 +540,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
               target={winner}
               only={watching || v.winners.includes(me) ? "" : me}
               pad={!watching && !v.winners.includes(me)}
+              caught={about}
               label={zh ? "往台上扔东西" : "Throw something at the stage"}
               quiet={tv}
               onToss={(_, kind) => g("throw", { kind: KINDS.indexOf(kind) })}
@@ -595,6 +627,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           />
           <Choice label={zh ? "几个奖" : "How many awards"} value={v.total} onPick={(n) => g("config", { total: n })} options={TOTALS.map((n) => ({ value: n, label: n }))} />
           <Packs family={!!v.family} picked={v.packs as Pack[]} onChange={(packs) => g("config", { packs })} />
+          <OursRow ai={ai} zh={zh} waiting={v.made ?? 0} onOpen={() => askAbout(() => setSettings(false))} />
           {announcer}
         </div>
       </Sheet>
@@ -619,10 +652,33 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
           if (to.mode !== on.mode || !samePacks(to.packs, on.packs)) g("config", spoken(to));
         }}
         onClose={() => setRetune(false)}
+        ours={(leave) => <OursRow ai={ai} zh={zh} waiting={v.made ?? 0} onOpen={() => askAbout(leave)} />}
       >
         {announcer}
         {wrapping && <WrapRow {...wrapping} />}
       </Retune>
+      <OursSheet
+        open={asking && isHost}
+        onClose={() => {
+          setAsking(false);
+          // (at the end of the night: back to how many more)
+          if (v.phase === "ceremony" && v.made) window.setTimeout(() => setRetune(true), tokenMs("--dur-exit") + 20);
+        }}
+        ai={ai}
+        people={cast}
+        zh={zh}
+        family={!!v.family}
+        spicy={heatOf(v.packs) > 0}
+        onTitles={(made, spoken) => {
+          g("made", { titles: made });
+          // (before the show: everybody who was spoken of gets one)
+          const enough = TOTALS.find((n) => n >= spoken) ?? v.total;
+          if (v.phase !== "setup" || enough <= v.total) return;
+          g("config", { total: enough });
+          return enough;
+        }}
+        go={v.phase === "setup" && players.length >= 3 ? () => g("start", { met: metLately() }) : undefined}
+      />
     </NetFrame>
   );
 }

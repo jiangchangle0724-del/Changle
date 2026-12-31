@@ -64,7 +64,7 @@ import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
-import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
+import { deckFor, TITLE_PACK as SUPER_PACK, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -4314,6 +4314,103 @@ test("superlatives: 来真的, whoever wins a 特辣 title proves it and the oth
   ok(!see().real && !t.pens().slice(before).some((p) => p.who.length && !p.who.includes("p2")), "gone home in the middle of it: nobody drinks for that");
   t.g("p0", "next");
   ok(see().phase === "ceremony" && see().proved?.p2 === 2 && !see().proved?.p1, "the photograph knows who proved it, and how often");
+}));
+
+test("superlatives: AI 写你们的奖, titles about the people here come first; who one was about is told after the winner, and drinks if it wasn't them", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const t = setup(4);
+  const see = (pid = "p1") => t.view<V<"superlatives">>(pid);
+  const last = () => t.pens()[t.pens().length - 1];
+  const made = (zh: string, about: string | null) => ({ zh, en: `${zh} in English`, about });
+  const award = (to: string) => {
+    for (const pid of ["p0", "p1", "p2", "p3"]) if (see().phase === "vote") t.g(pid, "vote", { target: pid === to ? "p0" : to, ballot: see().ballot });
+    t.g("p0", "open");
+  };
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["daily"], total: 12 });
+  ok(nothing(t.g("p1", "made", { titles: [made("五分钟后到", "p2")] })) && nothing(t.g("p0", "made", { titles: "五分钟后到" })) && nothing(t.g("p0", "made", { titles: [null, { zh: "没有英文" }] })), "only the host's phone brings them, and only titles");
+  t.g("p0", "made", { titles: [made("五分钟后到", "p2"), made("外卖备注诗人", "p1"), made("全桌都不洗碗", null), made("手机壳收藏家", "nobody"), made("停车位雷达", "p3")] });
+  ok(see().phase === "setup" && see().made === 5, "they wait for the show");
+  t.g("p0", "start");
+  ok(see().title.zh === "五分钟后到" && see().title.en === "五分钟后到 in English" && see().ours === "one" && !see().custom && see().made === 4, "the first of them is up, in both languages");
+  ok(!JSON.stringify(see("p2")).includes('"about":"p2"') && see().about === null, "and nobody's phone is told who it is about");
+
+  // the table picks somebody else
+  award("p3");
+  ok(see().phase === "reveal" && see().winners.join() === "p3" && see().about === null && !see().real, "the winner first: not a word about who it was about");
+  t.advance(6900);
+  ok(see().about === null && !t.pens().length, "they have the stage");
+  t.advance(200);
+  ok(see().about === "p2" && !t.pens().length, "then everyone is told, before anyone drinks");
+  t.advance(8900);
+  ok(!t.pens().length, "and has time to laugh");
+  t.advance(300);
+  ok(t.pens().length === 1 && last().kind === "sip" && [...last().who].sort().join() === "p2,p3" && last().note.zh === "五分钟后到", "the winner drinks, and so does the one it was about");
+  ok(see().awards.p3?.length === 1 && !see().awards.p2, "the award stays with whoever the table picked");
+
+  // the table picks the right one, and the host asks
+  t.g("p0", "next");
+  ok(see().title.zh === "外卖备注诗人" && see().round === 2 && see().about === null, "on to the next of them");
+  award("p1");
+  ok(nothing(t.g("p1", "tell")), "the host asks, not the winner");
+  t.g("p0", "tell");
+  ok(see().about === "p1" && nothing(t.g("p0", "tell")), "told, once");
+  t.g("p0", "toast");
+  ok(t.pens().length === 2 && last().who.join() === "p1", "nobody else drinks");
+
+  // about the whole table: nothing to tell
+  t.g("p0", "next");
+  ok(see().title.zh === "全桌都不洗碗" && see().ours === "all", "one about all of them");
+  award("p2");
+  t.advance(9100);
+  ok(see().about === null && last().who.join() === "p2" && t.pens().length === 3, "the winner's sip after nine seconds, as ever");
+  t.g("p0", "next");
+  ok(see().title.zh === "手机壳收藏家" && see().ours === "all", "one about somebody who isn't here is about nobody in particular");
+  t.g("p0", "skip");
+  ok(see().title.zh === "停车位雷达" && see().made === 0, "another one: the next of them");
+
+  // other packs in the middle of it: they take turns
+  t.g("p0", "config", { packs: ["work"] });
+  ok(!see().ours && see().made === 1 && SUPER_PACK[SUPER_TITLES.findIndex((x) => x.zh === see().title.zh)] === "work", "other packs were asked for: one of theirs is up at once, and ours is kept");
+  t.g("p0", "skip");
+  ok(see().title.zh === "停车位雷达" && see().ours === "one", "then it is ours again");
+  t.g("p0", "custom", { text: "今晚最会点歌" });
+  ok(see().ours === "" && see().custom, "what the table writes itself is about whoever they like");
+  t.g("p0", "made", { titles: [made("雨天不打伞", "p3"), made("群里潜水员", "p2"), made("表情包批发商", "p3"), made("火锅底料鉴定师", "p1")] });
+  ok(see().title.zh === "雨天不打伞" && see().made === 3, "new ones in the middle of the night: at once, while nobody has voted");
+  award("p1");
+  t.act("p3", { a: "leave" });
+  ok(see().phase === "reveal" && see().ours === "all" && see().about === null, "the one it was about has gone home: nothing to tell");
+  t.g("p0", "toast");
+  ok(last().who.join() === "p1", "and nobody drinks for them");
+  t.g("p0", "next");
+  ok(see().title.zh === "群里潜水员", "on with the next");
+  t.g("p0", "skip");
+  ok(see().title.zh === "火锅底料鉴定师" && see().made === 0, "the ones about whoever left went with them");
+
+  // the photograph in the middle of it: nothing is told afterwards
+  for (const pid of ["p0", "p1", "p2"]) if (see().phase === "vote") t.g(pid, "vote", { target: pid === "p2" ? "p0" : "p2", ballot: see().ballot });
+  t.g("p0", "open");
+  t.g("p0", "photo");
+  const pens = t.pens().length;
+  t.advance(7500);
+  ok(see().phase === "ceremony" && see().about === null && t.pens().length === pens, "收场: the photograph, and no line from before it");
+
+  // paranoia: the title is the asker's alone, and so is that it was written about somebody here
+  const u = setup(3);
+  const at = (pid: string) => u.view<V<"superlatives">>(pid);
+  u.act("p0", { a: "start", game: "superlatives" });
+  u.g("p0", "config", { mode: "whisper" });
+  u.g("p0", "made", { titles: [made("五分钟后到", "p2")] });
+  u.g("p0", "start");
+  ok(at("p0").title.zh === "五分钟后到" && at("p0").ours === "one" && at("p1").ours === "" && at("p1").title.zh === "？？？", "who isn't to read it isn't told anything about it");
+  // family mode: what was written for another kind of table goes
+  const w = setup(3);
+  w.act("p0", { a: "start", game: "superlatives" });
+  w.g("p0", "made", { titles: [made("三杯就倒", "p2")] });
+  w.g("p0", "config", { family: true });
+  w.g("p0", "start");
+  ok(!w.view<V<"superlatives">>("p0").ours && w.view<V<"superlatives">>("p0").made === 0, "全家模式: not what was written before it was on");
 }));
 
 test("superlatives: the presenter leaves, or their phone is off: someone else has the envelope", ownDice(() => {

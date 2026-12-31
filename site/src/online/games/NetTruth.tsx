@@ -5,6 +5,7 @@ import { seatColor } from "../../account/Avatar";
 import { sayNo, saysNo, type Limit } from "../../data/truthDare";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
+import { refreshAudio } from "../../lib/audio/core";
 import { haptic } from "../../lib/sfx";
 import { UI } from "../../i18n";
 import { useWakeLock } from "../../party/sensors";
@@ -387,6 +388,8 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
   const [mine, setMine] = useState<Limit[]>(() => readLimits().me ?? []);
+  // (an iPhone may have lost the sound since the last game, lib/audio/core.ts: as GameShell does on one phone)
+  useEffect(() => void refreshAudio(), []);
   const sent = useRef(false);
   useEffect(() => {
     if (sent.current || !v.limits) return;

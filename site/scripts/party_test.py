@@ -1461,6 +1461,296 @@ def t_superlatives_real(browser):
     pg.context.close()
 
 
+SUP_MADE = [("五分钟后到的传说", "Legend of the Five-Minute Lie"), ("KTV 前两句歌神", "God of the First Two Lines"), ("点菜按钮保管员", "Keeper of the Usual Order"), ("外卖备注诗人", "Poet of Delivery Notes"), ("停车位雷达", "Human Parking Radar"), ("再见专业户，一小时起", "One Goodbye, Sixty Minutes"), ("表情包批发商", "Wholesale Stickers"), ("群里的潜水艇", "Submarine of the Group Chat")]
+
+
+def sup_ai(pg, left):
+    """The rooms server's AI, made up here: `left` as /ai/status has it (None: a member; 0: nobody's member). `off`: why it writes nothing this time."""
+    ai = {"asked": [], "flagged": [], "off": None}
+    head = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
+
+    def answer(route, body):
+        if route.request.method == "OPTIONS":
+            route.fulfill(status=204, headers=head)
+        else:
+            route.fulfill(status=200, headers=head, json=body)
+
+    def awards(route):
+        if route.request.method == "POST":
+            ai["asked"].append(route.request.post_data_json)
+        letters = [p["who"] for p in ai["asked"][-1]["people"]] if ai["asked"] else ["A"]
+        answer(route, {"off": ai["off"]} if ai["off"] else {"titles": [{"who": letters[i % len(letters)], "zh": zh, "en": en} for i, (zh, en) in enumerate(SUP_MADE)], "left": left})
+
+    def flag(route):
+        if route.request.method == "POST":
+            ai["flagged"].append(route.request.post_data_json)
+        answer(route, {"ok": True})
+
+    pg.route("**/api/ai/status", lambda route: answer(route, {"on": True, "left": left}))
+    pg.route("**/api/ai/awards", awards)
+    pg.route("**/api/ai/flag", flag)
+    return ai
+
+
+def sup_about(ai, title, crew):
+    """Whose title it is, as sup_ai hands them out (`crew`: who was spoken of, in seat order)."""
+    k = [re.sub(r"\s+", "", zh) for zh, _ in SUP_MADE].index(re.sub(r"\s+", "", title))
+    return crew[k % len(ai["asked"][-1]["people"])]
+
+
+def t_superlatives_ours(browser):
+    """AI 写你们的奖: a line about each of them, titles about exactly that; who one was about comes out after the winner."""
+    crew = ["Steve", "Mia", "Jay", "Kev"]
+    pg = phone(browser, "ours", players=PLAYERS)
+    ai = sup_ai(pg, None)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-front")
+    pill = pg.locator(".ours-pill")
+    ok(until(lambda: pill.count() == 1, 4000) and "AI 写你们的奖" in pill.inner_text(), "ours: a member finds it on the front page")
+    pg.wait_for_timeout(600)
+    pill.click()
+    pg.wait_for_selector(".ours-cast")
+    pg.wait_for_timeout(500)
+    write = pg.locator(".ui-sheet-footer .ui-button", has_text=re.compile("写 10 个奖|至少说两个人"))
+    ask = lambda: pg.locator(".ours-ask h3").inner_text()
+    ok("Steve" in ask() and write.is_disabled() and "名字不会送出去" in pg.locator(".ours-note").inner_text(), "ours: it asks about one of them at a time, and says what goes out")
+    # an answer with one tap lights up the next of them
+    pg.locator(".ours-ready .chip", has_text="老迟到").click()
+    ok(until(lambda: "Mia" in ask(), 1500) and pg.locator(".ours-one i").count() == 1 and write.is_disabled(), "ours: one tap about Steve, and Mia is in the light")
+    # in their own words, with a name in it; Enter goes on
+    field = pg.locator(".ours-ask input")
+    field.fill("唱歌只会前两句，还抢 Jay 的麦")
+    field.press("Enter")
+    ok(until(lambda: "Jay" in ask(), 1500) and write.is_enabled(), "ours: Mia's in their own words; two are enough")
+    # somebody who has been spoken of: one thing more, and not that after all
+    pg.locator(".ours-one", has_text="Steve").click()
+    pg.locator(".ours-ready .chip", has_text="路痴").click()
+    ok(until(lambda: field.input_value() == "老迟到，路痴", 1500) and "Steve" in ask(), "ours: another thing about Steve")
+    pg.locator(".ours-ready .chip", has_text="老迟到").click()
+    ok(until(lambda: field.input_value() == "路痴", 1500), "ours: ...and not that one")
+    pg.locator(".ours-one", has_text="Jay").click()
+    pg.locator(".ours-ready .chip", has_text="麦霸").click()
+    pg.wait_for_timeout(300)
+    shot(pg, "sup-ours-sheet")
+    # it can fail: what was said is still there
+    ai["off"] = "error"
+    write.click()
+    ok(until(lambda: "再试一次" in pg.locator(".ours-note").inner_text(), 3000) and pg.locator(".ours-one i").count() == 3, "ours: it didn't work out: it says so, and nobody has to say it again")
+    ai["off"] = None
+    write.click()
+    ok(until(lambda: pg.locator(".ours-letter.is-sealed").count() == 1, 4000) and "8 个奖封好了" in pg.locator(".ours-done").inner_text(), "ours: eight titles, sealed")
+    words = pg.locator(".ui-sheet[open]").inner_text() if pg.locator(".ui-sheet[open]").count() else pg.locator(".ours").inner_text()
+    ok(not any(zh in words for zh, _ in SUP_MADE), "ours: and nobody has read them")
+    sent = ai["asked"][-1]
+    ok(sent["people"] == [{"who": "A", "line": "路痴"}, {"who": "B", "line": "唱歌只会前两句，还抢 C 的麦"}, {"who": "C", "line": "麦霸"}] and sent["family"] is False and sent["spicy"] is False, f"ours: the lines went out with letters {sent['people']}")
+    ok(not any(n in json.dumps(ai["asked"], ensure_ascii=False) for n in crew), "ours: and nobody's name did")
+    pg.wait_for_timeout(700)
+    shot(pg, "sup-ours-sealed")
+    pg.locator(".ours-foot .ui-button", has_text="开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(1200)
+    title = sup_title(pg)
+    about = sup_about(ai, title, crew)
+    ok(about in crew[:3] and "当中一个人" in pg.locator(".aw-ask").inner_text() and "自己出" not in pg.locator(".aw-tags").inner_text(), f"ours: the first award is about one of them ({title}: {about})")
+    kept = lambda: pg.evaluate("() => { const dig = (x) => x && typeof x === 'object' ? (x.slate && x.title ? x : Object.values(x).map(dig).find(Boolean)) : null; for (const k of Object.keys(localStorage)) { try { const g = dig(JSON.parse(localStorage.getItem(k))); if (g) return g; } catch {} } return null; }")
+
+    def point(who):
+        sup_btn(pg, "三、二、一，指！").click()
+        until(lambda: pg.locator(".aw-count").count() == 0 and pg.locator("button.aw-star").count() == 4, 9000)
+        pg.wait_for_timeout(450)
+        pg.locator("button.aw-star", has_text=who).click()
+        pg.wait_for_selector(".aw-winner")
+        pg.wait_for_timeout(1200)
+
+    # the table points at somebody else
+    wrong = next(n for n in crew if n != about)
+    point(wrong)
+    ok(sup_btn(pg, "写的到底是谁？").count() == 1 and pg.locator(".aw-flavor.is-told").count() == 0 and sup_btn(pg, "喝一口").count() == 0, "ours: first the winner; who it was about is a button")
+    # a double tap asks once: it doesn't send them their sip too
+    double_tap(pg, sup_btn(pg, "写的到底是谁？"), gap=160)
+    ok(until(lambda: pg.locator(".aw-flavor.is-told").count() == 1, 2000) and f"其实写的是 {about}" in pg.locator(".aw-flavor.is-told").inner_text() and pg.locator(".stamp-layer").count() == 0, "ours: it was about somebody else all along")
+    ok(pg.locator(".aw-fan[data-caught]").count() == 1 and about in pg.locator(".aw-fan[data-caught]").inner_text(), "ours: and the light finds them in the house")
+    pg.wait_for_timeout(500)
+    ok(on_screen(pg, ".aw-fan")[0] == 0 and on_screen(pg, ".aw-flavor.is-told")[0] == 0, "ours: all of it over the buttons")
+    shot(pg, "sup-ours-told")
+    # a tap on the wrong one can still be taken back, and it is a riddle again
+    pg.locator(".game-foot .btn", has_text="点错了").click()
+    ok(until(lambda: pg.locator("button.aw-star").count() == 4, 2500), "ours: the wrong one is taken back")
+    pg.wait_for_timeout(500)
+    pg.locator("button.aw-star", has_text=wrong).click()
+    pg.wait_for_selector(".aw-winner")
+    ok(until(lambda: sup_btn(pg, "写的到底是谁？").count() == 1, 2500), "ours: ...and it is a riddle again")
+    pg.wait_for_timeout(700)
+    sup_btn(pg, "写的到底是谁？").click()
+    pay = pg.locator(".game-foot .btn-primary")
+    ok(until(lambda: wrong in pay.inner_text() and about in pay.inner_text(), 2000), "ours: the winner drinks, and so does the one it was about")
+    pg.wait_for_timeout(500)
+    pay.click()
+    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 3000) and all(n in pg.locator(".stamp-names").inner_text() for n in (wrong, about)), "ours: both on the stamp")
+    clear_stamps([pg])
+    ok(until(lambda: pg.locator(".aw-tags").count() == 1 and sup_title(pg) != title, 4000), "ours: on to the next")
+    # the page is reloaded in the middle of it: the same title, still about the same one
+    pg.wait_for_timeout(900)
+    title = sup_title(pg)
+    left = len(kept()["ours"]["left"])
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name="继续这局").click()
+    ok(until(lambda: pg.locator(".aw-tags").count() == 1 and sup_title(pg) == title and "当中一个人" in pg.locator(".aw-ask").inner_text(), 5000) and len(kept()["ours"]["left"]) == left == 6, "ours: a reload loses none of them")
+    # the table has them
+    about = sup_about(ai, title, crew)
+    pg.wait_for_timeout(700)
+    point(about)
+    sup_btn(pg, "写的到底是谁？").click()
+    ok(until(lambda: "写的就是 TA" in pg.locator(".aw-flavor.is-told").inner_text().replace("\u00a0", " "), 2000) and pg.locator(".aw-fan[data-caught]").count() == 0 and sup_btn(pg, f"{about} 喝一口").count() == 1, "ours: this time the table knew: one drinks")
+    pg.wait_for_timeout(500)
+    sup_btn(pg, f"{about} 喝一口").click()
+    until(lambda: pg.locator(".stamp-layer").count() == 1, 3000)
+    clear_stamps([pg])
+    ok(until(lambda: pg.locator(".aw-tags").count() == 1 and sup_title(pg) != title, 4000), "ours: the third")
+    # one that shouldn't have been written: it goes, and only its words are reported
+    pg.wait_for_timeout(700)
+    title = sup_title(pg)
+    pg.locator(".aw-tags").get_by_role("button", name="不合适").click()
+    ok(until(lambda: sup_title(pg) != title, 2500) and until(lambda: len(ai["flagged"]) == 1, 2000) and set(ai["flagged"][0]) == {"zh", "en"} and re.sub(r"\s+", "", ai["flagged"][0]["zh"]) == title, f"ours: not that one {ai['flagged']}")
+    # other packs in the middle of it: one of theirs is up at once, then ours in turn with them
+    pg.wait_for_timeout(700)
+    pg.locator(".aw-tags").get_by_role("button", name="换题库").click()
+    pg.wait_for_timeout(500)
+    ok("AI 写你们的奖" in pg.locator(".set-more").inner_text(), "ours: it is in the middle of the night too")
+    pg.locator(".picker").get_by_role("button", name="职场", exact=True).click()
+    sup_done(pg)
+    pack = lambda: pg.evaluate("async (title) => { const d = await import('/src/data/superlatives.ts'); const i = d.TITLES.findIndex((x) => x.zh.replace(/\\s+/g, '') === title); return i < 0 ? 'ours' : d.TITLE_PACK[i]; }", sup_title(pg))
+    ok(until(lambda: pack() == "work", 3000), "ours: other packs were asked for, and one of theirs is up at once")
+    pg.wait_for_timeout(700)
+    pg.locator(".aw-tags").get_by_role("button", name="换一个").click()
+    ok(until(lambda: pack() == "ours", 3000), "ours: then it is one about them again")
+    # new lines in the middle of the night (what was said before the reload is kept nowhere), and the title changes at once
+    pg.wait_for_timeout(700)
+    title = sup_title(pg)
+    pg.locator(".aw-tags").get_by_role("button", name="换题库").click()
+    pg.wait_for_timeout(500)
+    pg.locator(".set-more").click()
+    pg.wait_for_selector(".ours-cast")
+    pg.wait_for_timeout(500)
+    ok(pg.locator(".ours-one i").count() == 0 and write.is_disabled(), "ours: what was said about them went with the page")
+    pg.locator(".ours-one", has_text="Kev").click()
+    pg.locator(".ours-ready .chip", has_text="选择困难").click()
+    pg.wait_for_timeout(200)
+    pg.locator(".ours-ready .chip", has_text="话痨").click()
+    pg.wait_for_timeout(200)
+    write.click()
+    ok(until(lambda: pg.locator(".ours-done").count() == 1 and "封好了" in pg.locator(".ours-done").inner_text(), 4000) and len(ai["asked"][-1]["had"]) == 8, "ours: more of them, and it is told which they have had")
+    pg.locator(".ours-foot .ui-button", has_text="好了").click()
+    ok(until(lambda: pg.locator(".aw-tags").count() == 1 and pack() == "ours", 3000), "ours: the night goes on with them")
+    errors([pg])
+    pg.context.close()
+
+    # everybody who is spoken of gets an award: a table of six has eight
+    pg = phone(browser, "ours-six", players=[{"id": f"q{i}", "name": n} for i, n in enumerate(crew + ["Lily", "Ben"])])
+    ai = sup_ai(pg, None)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".ours-pill")
+    pg.wait_for_timeout(600)
+    pg.locator(".ours-pill").click()
+    pg.wait_for_selector(".ours-cast")
+    pg.wait_for_timeout(400)
+    for i in range(6):
+        pg.locator(".ours-ready .chip").nth(i).click()
+        pg.wait_for_timeout(150)
+    pg.locator(".ui-sheet-footer .ui-button", has_text="写 10 个奖").click()
+    ok(until(lambda: "今晚颁 8 个奖" in pg.locator(".ours-post").inner_text(), 4000), "ours: six people were spoken of, so there are eight awards")
+    pg.locator(".ours-foot .ui-button", has_text="先等等").click()
+    ok(until(lambda: "8 个奖" in pg.locator(".game-setup-says").inner_text() and "8 个写你们的奖" in pg.locator(".ours-pill").inner_text(), 2500), "ours: not yet: they wait on the front page")
+    # 悄悄投: the set is about them too, and nothing is told before the envelopes
+    sup_mode(pg, "悄悄投")
+    sup_btn(pg, "开始颁奖").click()
+    pg.wait_for_timeout(900)
+    sup_btn(pg, "我是 Steve").click()
+    ok(until(lambda: "这写的是谁" in pg.locator(".aw-ask").inner_text(), 3000), "ours: a ballot asks who it is about")
+    errors([pg])
+    pg.context.close()
+
+    # nobody's member: it is there in the settings, says whose it is, and what is free beside it
+    pg = phone(browser, "ours-guest", players=PLAYERS[:3])
+    sup_ai(pg, 0)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-front")
+    pg.wait_for_timeout(900)
+    ok(pg.locator(".ours-pill").count() == 0, "ours: nothing on the front page for whoever can't use it")
+    pg.locator(".game-setup").click()
+    pg.wait_for_timeout(500)
+    row = pg.locator(".set-more", has_text="AI 写你们的奖")
+    ok("会员专用" in row.inner_text(), "ours: in the settings it says whose it is")
+    row.click()
+    ok(until(lambda: pg.locator(".members-ai").count() == 1, 3000) and pg.locator(".members-ai-go").get_attribute("href") == "/member" and "免费的也有" in pg.locator(".ours").inner_text() and pg.locator(".ours-cast").count() == 0, "ours: what it does, the way in, and what is free")
+    pg.wait_for_timeout(400)
+    shot(pg, "sup-ours-member")
+    errors([pg])
+    pg.context.close()
+
+
+def t_superlatives_ours_net(browser):
+    """AI 写你们的奖 at a table: the host's phone alone has it; who a title was about comes out on every phone, by itself if nobody asks."""
+    crew = ["Steve", "Mia", "Jay"]
+    host, guests, _ = seat_table(browser, crew)
+    everyone = [host] + guests
+    ai = sup_ai(host, None)
+    asked = []
+    guests[0].on("request", lambda r: asked.append(r.url) if "/api/ai/" in r.url else None)
+    start_game(host, everyone, "superlatives")
+    ok(until(lambda: host.locator(".ours-pill").count() == 1, 4000) and guests[0].locator(".ours-pill").count() == 0 and not asked, "ours, online: the host's phone alone has it")
+    host.wait_for_timeout(500)
+    host.locator(".ours-pill").click()
+    host.wait_for_selector(".ours-cast")
+    host.wait_for_timeout(400)
+    for i in range(3):
+        host.locator(".ours-ready .chip").nth(i).click()
+        host.wait_for_timeout(200)
+    host.locator(".ui-sheet-footer .ui-button", has_text="写 10 个奖").click()
+    ok(until(lambda: view(host).get("made") == 8, 5000) and not any(zh in json.dumps(view(guests[0]), ensure_ascii=False) for zh, _ in SUP_MADE), "ours, online: eight of them wait at the table, and nobody's phone has them yet")
+    host.wait_for_timeout(800)
+    host.locator(".ours-foot .ui-button", has_text="开始颁奖").click()
+    ok(all(until(lambda g=g: (view(g) or {}).get("phase") == "vote" and view(g)["ours"] == "one", 5000) for g in everyone) and all(view(g)["about"] is None for g in everyone), "ours, online: the first is up, and nobody is told who it is about")
+    about = sup_about(ai, view(host)["title"]["zh"], crew)
+    wrong = next(n for n in crew if n != about)
+    other = next(n for n in crew if n != wrong)
+    host.wait_for_timeout(1300)
+    ok("当中一个人" in guests[0].locator(".aw-ask").inner_text(), "ours, online: every phone asks who")
+
+    def award(who, instead):
+        for g, n in zip(everyone, crew):
+            g.locator(".aw-star", has_text=who if n != who else instead).click()
+        until(lambda: view(host)["phase"] == "open", 6000)
+        host.wait_for_timeout(900)
+        sup_btn(by_pid(everyone, view(host)["opener"]), "拆开").click()
+        return until(lambda: view(host)["phase"] == "reveal", 9000)
+
+    ok(award(wrong, other) and view(host)["about"] is None, "ours, online: the winner first")
+    ok(until(lambda: sup_btn(host, "写的到底是谁？").count() == 1, 3000), "ours, online: the host can ask")
+    host.wait_for_timeout(900)
+    sup_btn(host, "写的到底是谁？").click()
+    ids = {n: me(g) for g, n in zip(everyone, crew)}
+    ok(all(until(lambda g=g: view(g)["about"] == ids[about] and g.locator(".aw-flavor.is-told").count() == 1, 3000) for g in everyone), "ours, online: it comes out on every phone at once")
+    theirs = everyone[crew.index(about)]
+    ok("其实写的是你" in theirs.locator(".aw-flavor.is-told").inner_text() and all(about in g.locator(".aw-flavor.is-told").inner_text() for g in everyone if g is not theirs) and all(g.locator(f'.aw-fan[data-caught][data-who="{ids[about]}"]').count() == 1 for g in everyone), "ours, online: by name, on their own phone as you, and the light is on them")
+    shot(theirs, "sup-net-ours-told")
+    host.wait_for_timeout(600)
+    host.locator(".aw-foot .btn-primary").click()
+    ok(until(lambda: theirs.locator(".stamp-layer").count() == 1, 3000) and all(n in host.locator(".stamp-names").inner_text() for n in (wrong, about)), "ours, online: the winner drinks, and so do they")
+    clear_stamps(everyone)
+    ok(until(lambda: sup_btn(host, "下一个奖").count() == 1 and sup_btn(host, "下一个奖").is_enabled(), 5000), "ours, online: then on")
+    sup_btn(host, "下一个奖").click()
+    ok(until(lambda: view(host)["phase"] == "vote" and view(host)["round"] == 2 and view(host)["ours"] == "one", 5000), "ours, online: the second")
+    host.wait_for_timeout(700)
+    # nobody asks: a few seconds, and it is told all the same
+    about = sup_about(ai, view(host)["title"]["zh"], crew)
+    award(about, next(n for n in crew if n != about))
+    ok(until(lambda: view(guests[1])["about"] == ids[about], 9500) and until(lambda: "写的就是" in guests[1].locator(".aw-flavor.is-told").inner_text(), 2000), "ours, online: nobody asked, and it was told by itself")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
 def t_superlatives_small(browser):
     """A small phone and eight people, and one held sideways: everyone is on the stage, whole, nothing to scroll."""
     eight = PLAYERS[:4] + [{"id": f"p{i}", "name": n} for i, n in enumerate(["Lily", "Christopher", "Ann", "欧阳小明"], start=4)]
@@ -1568,7 +1858,8 @@ def t_superlatives_online(browser):
     guests[1].locator(".topbar .ui-hall").click()
     guests[1].wait_for_timeout(400)
     guests[1].locator(".sheet").get_by_role("button", name="回大厅").click()
-    ok(until(lambda: len(room(host)["seats"]) == 3, 6000), "Jay left the table")
+    # (his seat is his for half a minute: he may be back, engine/room.ts)
+    ok(until(lambda: len(room(host)["seats"]) == 3, 36000), "Jay left the table")
     host.wait_for_timeout(500)
     ok(host.locator(".aw-win-name").inner_text() == "Jay" and "?" not in host.locator(".aw-winner").inner_text(), "the stage still names Jay, no question marks")
     everyone = [host, guests[0], guests[2]]
@@ -5415,7 +5706,7 @@ def t_drama(browser):
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
-    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_hot, t_superlatives_real, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
+    "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_hot, t_superlatives_real, t_superlatives_ours, t_superlatives_small, t_superlatives_online, t_superlatives_ours_net, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_mime, t_postit_face, t_postit_two, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],

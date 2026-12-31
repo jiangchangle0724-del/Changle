@@ -139,36 +139,52 @@ export class Cup {
   }
 
   /**
+   * How far it leans to its right edge and to its bottom one, 1 standing on it: before the count from what the ground
+   * says, and once it has settled from how it lay, as the judge counts it. So the side everybody sees the water run to
+   * is the side it is about to spill over. Null while the phone hasn't said how it is held.
+   */
+  get lean(): [number, number] | null {
+    if (!this.felt) return null;
+    const up = seenFrom(this.shown, this.up);
+    return [-up[0], up[1]];
+  }
+
+  /**
    * Which way the water runs, in the phone's own axes (flow.ts): to whichever edge is lowest, however the phone is held.
-   * Before the count that is what the ground says. Once it has settled, level is how it lay, as it is for the judge, so
-   * that the side everybody sees it run to is the side it is about to spill over. `calm`: it goes there without a wave.
+   * `calm`: it goes there without a wave.
    */
   pull(dt: number, calm = false): Pull {
-    // (a phone that doesn't feel is a glass on a table: down is down the page)
-    if (!this.felt) return { ...downThePage(), dish: 0, drag: calm ? 6 : 0.8 };
     const k = 1 - Math.exp(-dt / 0.3);
     const s = this.shown.map((v, i) => v + (this.level[i] - v) * k) as Up;
     const n = Math.hypot(...s);
     this.shown = [s[0] / n, s[1] / n, s[2] / n];
-    const up = seenFrom(this.shown, this.up);
-    let [x, y] = [-up[0], up[1]];
-    const lean = Math.hypot(x, y);
+    const held = this.lean;
+    // (a phone that doesn't feel is a glass on a table: down is down the page)
+    if (!held) return { ...downThePage(), dish: 0, drag: calm ? 6 : 0.8 };
+    const lean = Math.hypot(...held);
     if (this.tipped) {
-      const way = lean > 0.15 ? { x: x / lean, y: y / lean } : downThePage();
+      const way = lean > 0.15 ? { x: held[0] / lean, y: held[1] / lean } : downThePage();
       return { x: way.x * 1.3, y: way.y * 1.3, dish: 0, drag: 0.4 };
     }
-    // a few degrees are few, and have to be seen from across the room: they pull twice as hard as they would
-    const more = 2.2 - 1.2 * Math.min(1, lean);
-    [x, y] = [x * more, y * more];
-    // (and on somebody's head a step is a ripple, not a wave)
+    const run = pullOf(held[0], held[1], !!this.judge, calm);
+    // (on somebody's head a step is a ripple, not a wave)
     const much = calm ? 0 : this.judge ? 0.4 : 1;
-    [x, y] = [x + this.push.x * much, y + this.push.y * much];
+    run.x += this.push.x * much;
+    run.y += this.push.y * much;
     this.push.x *= Math.exp(-dt / 0.12);
     this.push.y *= Math.exp(-dt / 0.12);
-    // lying level it stands even, a little away from the walls; the further it leans, the less of that
-    const even = 1 - smooth((lean - 0.05) / 0.16);
-    return { x, y, dish: DISH * even, drag: calm ? 6 : this.judge ? 2.4 : 0.7 + 1.1 * even };
+    return run;
   }
+}
+
+/** How a lean pulls the water. `carried`: on somebody's head, where it calms down sooner. */
+export function pullOf(x: number, y: number, carried: boolean, calm = false): Pull {
+  const lean = Math.hypot(x, y);
+  // a few degrees are few, and have to be seen from across the room: they pull twice as hard as they would
+  const more = 2.2 - 1.2 * Math.min(1, lean);
+  // lying level it stands even, a little away from the walls; the further it leans, the less of that
+  const even = 1 - smooth((lean - 0.05) / 0.16);
+  return { x: x * more, y: y * more, dish: DISH * even, drag: calm ? 6 : carried ? 2.4 : 0.7 + 1.1 * even };
 }
 
 /** m/s² to shares of the earth's own, and less than all of it */
