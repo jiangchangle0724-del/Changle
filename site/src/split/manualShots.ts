@@ -267,28 +267,28 @@ export const SHOTS = {
  },
  "monthly": {
   "zh": {
-   "file": "monthly-zh-8869da3b.webp",
+   "file": "monthly-zh-58107e22.webp",
    "w": 390,
-   "h": 304,
+   "h": 340,
    "marks": [
     [
      71.3,
-     3.2,
+     2.9,
      11.3,
-     14.5
+     12.9
     ]
    ]
   },
   "en": {
-   "file": "monthly-en-da090508.webp",
+   "file": "monthly-en-1c67b834.webp",
    "w": 390,
-   "h": 297,
+   "h": 333,
    "marks": [
     [
      66.5,
-     2.9,
+     2.6,
      16.1,
-     14.8
+     13.2
     ]
    ]
   }
@@ -379,13 +379,13 @@ export const SHOTS = {
  },
  "slide": {
   "zh": {
-   "file": "slide-zh-7163068f.webp",
+   "file": "slide-zh-134c863d.webp",
    "w": 390,
    "h": 258,
    "marks": []
   },
   "en": {
-   "file": "slide-en-699f3384.webp",
+   "file": "slide-en-ba0add4d.webp",
    "w": 390,
    "h": 250,
    "marks": []
@@ -407,41 +407,53 @@ export const SHOTS = {
  },
  "hub": {
   "zh": {
-   "file": "hub-zh-a48303d8.webp",
+   "file": "hub-zh-6cdf23f8.webp",
    "w": 390,
-   "h": 354,
+   "h": 472,
    "marks": [
     [
      50.5,
-     82.6,
+     61.9,
      44.4,
-     13.6
+     10.2
+    ],
+    [
+     84.1,
+     89.1,
+     11.8,
+     5.9
     ]
    ]
   },
   "en": {
-   "file": "hub-en-7356b41c.webp",
+   "file": "hub-en-8d8851af.webp",
    "w": 390,
-   "h": 354,
+   "h": 470,
    "marks": [
     [
      50.5,
-     82.6,
+     62.2,
      44.4,
-     13.6
+     10.2
+    ],
+    [
+     84.1,
+     89,
+     11.8,
+     6
     ]
    ]
   }
  },
  "statement": {
   "zh": {
-   "file": "statement-zh-cb97f6db.webp",
+   "file": "statement-zh-f973478d.webp",
    "w": 390,
    "h": 545,
    "marks": []
   },
   "en": {
-   "file": "statement-en-f3b01583.webp",
+   "file": "statement-en-ac8b3091.webp",
    "w": 390,
    "h": 545,
    "marks": []
@@ -545,28 +557,28 @@ export const SHOTS = {
  },
  "cover": {
   "zh": {
-   "file": "cover-zh-f1e0fcd3.webp",
+   "file": "cover-zh-1b3efbe8.webp",
    "w": 390,
-   "h": 586,
+   "h": 577,
    "marks": [
     [
      4.1,
-     45.1,
+     44.8,
      91.8,
-     8.9
+     9.8
     ]
    ]
   },
   "en": {
-   "file": "cover-en-ff90b20f.webp",
+   "file": "cover-en-d6998c5a.webp",
    "w": 390,
-   "h": 593,
+   "h": 562,
    "marks": [
     [
      4.1,
-     46.9,
+     44.9,
      91.8,
-     8.8
+     9.7
     ]
    ]
   }
@@ -825,28 +837,28 @@ export const SHOTS = {
  },
  "person": {
   "zh": {
-   "file": "person-zh-bcb8eff9.webp",
+   "file": "person-zh-69ba392f.webp",
    "w": 390,
-   "h": 480,
+   "h": 285,
    "marks": [
     [
      4.1,
-     44,
+     39,
      91.8,
-     9.2
+     15.4
     ]
    ]
   },
   "en": {
-   "file": "person-en-64500b12.webp",
+   "file": "person-en-cfa117fe.webp",
    "w": 390,
-   "h": 480,
+   "h": 279,
    "marks": [
     [
      4.1,
-     43.5,
+     39.1,
      91.8,
-     9.2
+     15.8
     ]
    ]
   }
@@ -891,6 +903,46 @@ export const SHOTS = {
    "w": 390,
    "h": 545,
    "marks": []
+  }
+ },
+ "people": {
+  "zh": {
+   "file": "people-zh-43f38f92.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     73.8,
+     24.4,
+     20.5,
+     8.1
+    ],
+    [
+     84.6,
+     71.9,
+     11.3,
+     8.1
+    ]
+   ]
+  },
+  "en": {
+   "file": "people-en-ea781c72.webp",
+   "w": 390,
+   "h": 545,
+   "marks": [
+    [
+     74.2,
+     24.1,
+     20.2,
+     8.1
+    ],
+    [
+     84.6,
+     70.5,
+     11.3,
+     8.1
+    ]
+   ]
   }
  }
 } as Record<string, Record<"zh" | "en", Shot>>;

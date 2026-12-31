@@ -114,7 +114,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
       {covering.body}
       {person && statement && !adjusting.on && !covering.on && (
         <div className="split-statement">
-          <Together ledger={ledger} id={person.id} me={me} lang={lang} mayChange={mayChange} />
+          <Together ledger={ledger} id={person.id} me={me} lang={lang} mayChange={mayChange} onApart={onClose} />
           <dl className="split-summary">
             <div>
               <dt>{say(lang, "personPaid")}</dt>

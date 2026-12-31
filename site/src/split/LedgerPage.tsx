@@ -30,7 +30,9 @@ import { useToast } from "../ui/Toast";
 import { AddExpense } from "./AddExpense";
 import { OffsetSheet } from "./Adjust";
 import { ClaimSheet } from "./Claim";
-import { balances, daysLate, expensesOf, graceDay, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Transfer } from "./core";
+import { balances, daysLate, expensesOf, graceDay, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Member, type Transfer } from "./core";
+import { CountIn, countedSaid } from "./Everyone";
+import { earlier } from "./everyone";
 import { remember } from "./fly";
 import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
@@ -52,6 +54,7 @@ import { mayAsk, toldKnown, useOwnMail } from "./ownMail";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { Bar, bringIntoSight, useKeyboardUp, useRolling } from "./parts";
 import { PersonSheet } from "./People";
+import { staying } from "./ops";
 import { outlayOf } from "./people";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
@@ -67,6 +70,7 @@ import { SettleView, soonLine } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
 import { monthlyDue, renewed, settleTime, soloExpenses, type Bill } from "./smart";
+import { leaveSolo, soloLeft } from "./solo";
 import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { useSpoken } from "./spoken";
@@ -207,6 +211,8 @@ export function LedgerPage({ id }: { id: string }) {
   useEffect(() => doneStarting(id), [id]);
   /** 成员 is open; a person's id: on their line */
   const [people, setPeople] = useState<boolean | string>(false);
+  /** a friend who came by the link and wasn't on the list: whether they are in on what is there (Everyone.tsx, CountIn) */
+  const [newHere, setNewHere] = useState<Member[] | null>(null);
   /** 大家的邮箱 is open, from 结清 or from 成员 (Mails.tsx) */
   const [mails, setMails] = useState(false);
   useBookOpen(account);
@@ -364,7 +370,7 @@ export function LedgerPage({ id }: { id: string }) {
     return (
       <div className={pageClass} ref={page}>
         <Bar lang={lang} onBack={toList} title={ledger.name} />
-        {unheard ? <Arriving lang={lang} /> : <WhoStep ledger={ledger} lang={lang} onSkip={() => setAsking(false)} />}
+        {unheard ? <Arriving lang={lang} /> : <WhoStep ledger={ledger} lang={lang} onSkip={() => setAsking(false)} onCame={(who) => setNewHere([who])} />}
       </div>
     );
 
@@ -540,7 +546,7 @@ export function LedgerPage({ id }: { id: string }) {
               <SettleNudge ledger={ledger} me={me} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
           {!locked && <SoloNudge ledger={ledger} me={me} lang={lang} />}
-          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} mayChange={!locked} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : setPeople} />
+          <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} mayChange={!locked} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : setPeople} onAll={() => setPeople(true)} />
           {steps.show && !locked && (
             <Checklist
               lang={lang}
@@ -707,6 +713,19 @@ export function LedgerPage({ id }: { id: string }) {
       />
       <MailSheet open={mails} onClose={() => setMails(false)} ledger={ledger} me={me} lang={lang} />
       <OwnMailSheet open={!!owning} ask={owning === "ask"} onClose={() => setOwning(null)} ledger={ledger} me={me} own={own} lang={lang} />
+      <CountIn
+        ledger={ledger}
+        people={newHere && !locked && earlier(ledger, newHere.map((m) => m.id)).all.length ? newHere : null}
+        me={me}
+        lang={lang}
+        onClose={() => setNewHere(null)}
+        onLater={() => setNewHere(null)}
+        onCount={(who, both) => {
+          setNewHere(null);
+          for (const c of both.go) record(id, c);
+          toast(countedSaid(who, both, me, lang), { action: { label: say(lang, "undo"), onClick: () => both.back.forEach((c) => record(id, c)) } });
+        }}
+      />
       <LedgerMenu
         open={menu}
         onClose={() => setMenu(false)}
@@ -787,27 +806,17 @@ function SyncNote({ ledger, lost, line, lang }: { ledger: Ledger; lost: Held["lo
 
 /** 只算了你自己的 (smart.ts, soloExpenses): what was recorded before the others came in, shared with them in one tap, or left as it is. */
 function SoloNudge({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; lang: Lang }) {
-  const key = `changle.split.solo.${ledger.id}`;
-  const [no, setNo] = useState(() => {
-    try {
-      return !!localStorage.getItem(key);
-    } catch {
-      return false;
-    }
-  });
+  const [no, setNo] = useState(false);
   const alone = soloExpenses(ledger, me);
-  if (no || !alone.length) return null;
+  // (left once, here or where somebody was added: solo.ts)
+  if (no || !alone.length || soloLeft(ledger.id)) return null;
   const share = () => {
-    const among = ledger.members.map((m) => m.id);
+    const among = staying(ledger);
     for (const e of alone) record(ledger.id, { do: "edit", entry: e.id, to: { payer: e.payer, amount: e.amount, note: e.note, split: { how: "equal", among } } });
   };
   const leave = () => {
     setNo(true);
-    try {
-      localStorage.setItem(key, "1");
-    } catch {
-      // This visit only, on a phone that can't keep it.
-    }
+    leaveSolo(ledger.id);
   };
   return (
     <div className="split-settle-nudge">
@@ -1074,8 +1083,8 @@ function MyTotal({ ledger, me, lang, mayChange }: { ledger: Ledger; me: string |
           <span>
             {parts.map((part, i) => (
               <span key={i} className="split-part">
+                {i > 0 && <i>{" \u00b7 "}</i>}
                 {part}
-                {i < parts.length - 1 && " \u00b7 "}
               </span>
             ))}
           </span>

@@ -13,7 +13,7 @@ import { savedName } from "../online/config";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { FriendsToInvite } from "./Friends";
-import { MAX_MEMBERS, type Ledger } from "./core";
+import { MAX_MEMBERS, type Ledger, type Member } from "./core";
 import { inviteLink, inviteText, qrPath } from "./invite";
 import { NAME_MAX, nameTaken, tidy } from "./ops";
 import { lookOf, paintTicket } from "./paint";
@@ -250,7 +250,7 @@ export function InviteSheet({ open, onClose, ledger, me, inviteKey, ready, lang,
  * name answers it, and someone the ledger doesn't have yet adds themselves. Whoever only wants a
  * look can have one; the question is asked again the next time the ledger is opened.
  */
-export function WhoStep({ ledger, lang, onSkip }: { ledger: Ledger; lang: Lang; onSkip: () => void }) {
+export function WhoStep({ ledger, lang, onSkip, onCame }: { ledger: Ledger; lang: Lang; onSkip: () => void; /** they weren't on the list, and added themselves */ onCame: (who: Member) => void }) {
   // the name this phone's owner goes by on the site, unless someone in the ledger has it: then it is probably them, a tap away
   const [name, setName] = useState(() => {
     const known = tidy(savedName(), NAME_MAX);
@@ -294,7 +294,9 @@ export function WhoStep({ ledger, lang, onSkip }: { ledger: Ledger; lang: Lang; 
           if (!fresh || taken || full || locked) return;
           const member = newId();
           // (refused only when another phone took the name or the last place a moment ago: the note under the field says which)
-          if (record(ledger.id, { do: "member", member: { id: member, name: fresh } })) mine(member);
+          if (!record(ledger.id, { do: "member", member: { id: member, name: fresh } })) return;
+          mine(member);
+          onCame({ id: member, name: fresh });
         }}
       >
         <label htmlFor="split-add-me" className="field-label">
