@@ -145,6 +145,14 @@ ul {
   inset: auto 4% 2%;
   height: 24%;
 }
+/* (before a dance: over the song's name and the line under it, and beside the card to scan) */
+body[data-mood="lobby"] .flat-crowd {
+  inset: auto 31% 15% 2.5%;
+  height: 20%;
+}
+body[data-mood="lobby"] .flat-coach {
+  bottom: 37%;
+}
 .crowd-canvas {
   display: block;
 }

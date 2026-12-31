@@ -3,10 +3,10 @@
 // keyboard, the arrows move a row from its handle. And whenever the order changes some other way (worked out again, a row
 // put in or taken out), every row slides from where it was. Rows are marked data-row, their numbers data-n.
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { ms, token } from "./common";
 import { tick } from "./haptic";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /** How near the edge of what's seen the page begins to go along, and how fast it goes at the very edge (px a frame). */
 const EDGE = 88;
@@ -39,7 +39,7 @@ export function useArrange(ids: readonly string[], onOrder: (ids: string[]) => v
   const rowsIn = (el: ParentNode | null) => [...(el?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
   /** Each row to its place, from where it last was seen. */
   function settle() {
-    const [span, easing] = [parseFloat(token(quick.current ? "--dur-enter" : "--dur-emphasis")) || 200, token("--ease-out") || "ease-out"];
+    const [span, easing] = [ms(quick.current ? "--dur-enter" : "--dur-emphasis"), token("--ease-out") || "ease-out"];
     quick.current = false;
     const now = new Map<string, number>();
     for (const row of rowsIn(root.current)) {

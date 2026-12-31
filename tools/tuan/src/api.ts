@@ -696,7 +696,7 @@ export interface CustomOffer {
   now: number;
 }
 /** One as whoever asked for it sees it (its code and the phone's last four open it, as an order). */
-export interface MyCustom extends Pick<CustomRequest, "code" | "kind" | "what" | "answers" | "words" | "photos" | "like" | "day" | "askedDay" | "how" | "address" | "name" | "status" | "quote" | "depositAt" | "paidAt" | "byShop" | "why" | "createdAt"> {
+export interface MyCustom extends Pick<CustomRequest, "code" | "kind" | "what" | "answers" | "words" | "photos" | "like" | "day" | "askedDay" | "how" | "address" | "name" | "status" | "quote" | "depositAt" | "paidAt" | "got" | "backAt" | "byShop" | "why" | "createdAt"> {
   tail: string;
 }
 export interface CustomPage extends VisitSaid {
@@ -1561,6 +1561,8 @@ export interface BuyerOrder {
   to?: { name: string; words: string; phone: string; took: boolean };
   /** 有一样没货了 (T198): what its shop took off it since they last changed it, and what was too much on one that's paid for */
   short?: Short;
+  /** 称重后金额变了 (T204): cents they had paid, while its shop is looking at the difference */
+  had?: number;
   /** 万一没货 (T199): what they said they'd like then */
   ifOut?: IfOut;
 }

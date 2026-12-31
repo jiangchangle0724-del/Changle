@@ -24,7 +24,7 @@ const listOf = <T>(v: unknown): T[] => {
 const marks = (n: number): string => Array.from({ length: n }, () => "?").join(", ");
 
 const COLS =
-  "code, shop_id, kind, what, answers, words, likes, day, asked_day, how, address, name, phone, status, price, deposit, quote_words, quoted_at, quote_until, agreed_at, deposit_at, paid_at, by_shop, why, buyer_at, shop_at, buyer_seen, shop_seen, rev, created_at, updated_at";
+  "code, shop_id, kind, what, answers, words, likes, day, asked_day, how, address, name, phone, status, price, deposit, quote_words, quoted_at, quote_until, agreed_at, deposit_at, paid_at, got, back_at, by_shop, why, buyer_at, shop_at, buyer_seen, shop_seen, rev, created_at, updated_at";
 const TAKEN = `(${CUSTOM_TAKEN.map((one) => `'${one}'`).join(", ")})`;
 const OPEN = "('new', 'quoted', 'agreed', 'making', 'ready')";
 /** 送货路线 (T118): to be brought to somebody's door (src/engine/custom.ts customToBring; the index customs_to_bring), and by the day in ?2 or ready before it (customDue). */
@@ -57,6 +57,8 @@ const customOf = (r: Row): KeptCustom => ({
   agreedAt: numOrNull(r.agreed_at),
   depositAt: numOrNull(r.deposit_at),
   paidAt: numOrNull(r.paid_at),
+  got: numOrNull(r.got),
+  backAt: numOrNull(r.back_at),
   byShop: num(r.by_shop) === 1,
   why: text(r.why),
   rev: num(r.rev),
@@ -151,11 +153,11 @@ export async function changeCustom(db: D1Database, one: KeptCustom, change: Cust
   const next = { ...one, ...change };
   const done = await db
     .prepare(
-      `UPDATE customs SET agreed_at = CASE WHEN status = 'quoted' AND ?3 = 'agreed' THEN ?14 ELSE agreed_at END, status = ?3, day = ?4, price = ?5, deposit = ?6, quote_words = ?7, quoted_at = ?8, quote_until = ?9, deposit_at = ?10, paid_at = ?11, by_shop = ?12, why = ?13,
+      `UPDATE customs SET agreed_at = CASE WHEN status = 'quoted' AND ?3 = 'agreed' THEN ?14 ELSE agreed_at END, status = ?3, day = ?4, price = ?5, deposit = ?6, quote_words = ?7, quoted_at = ?8, quote_until = ?9, deposit_at = ?10, paid_at = ?11, got = ?17, back_at = ?18, by_shop = ?12, why = ?13,
          ${by === "shop" ? "shop_at = ?14, shop_seen = ?14" : "buyer_at = ?14, buyer_seen = ?14"}, rev = rev + 1, updated_at = ?14
        WHERE code = ?1 AND rev = ?2 AND (?15 = 0 OR (SELECT COUNT(*) FROM customs o WHERE o.shop_id = ?16 AND o.day = ?4 AND o.code != ?1 AND o.status IN ${TAKEN}) < ?15)`,
     )
-    .bind(one.code, one.rev, next.status, next.day, next.quote?.price ?? null, next.quote?.deposit ?? 0, next.quote?.words ?? "", next.quote?.at ?? null, next.quote?.until ?? null, next.depositAt, next.paidAt, next.byShop ? 1 : 0, next.why, now, most, one.shopId)
+    .bind(one.code, one.rev, next.status, next.day, next.quote?.price ?? null, next.quote?.deposit ?? 0, next.quote?.words ?? "", next.quote?.at ?? null, next.quote?.until ?? null, next.depositAt, next.paidAt, next.byShop ? 1 : 0, next.why, now, most, one.shopId, next.got ?? null, next.backAt ?? null)
     .run();
   return done.meta.changes > 0;
 }

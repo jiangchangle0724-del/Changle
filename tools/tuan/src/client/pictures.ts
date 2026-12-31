@@ -4,6 +4,37 @@ const address = (url: string) => new URL(url, document.baseURI).href;
 export const seen = (url: string) => ready.has(address(url));
 export const remember = (url: string) => ready.add(address(url));
 
+/**
+ * A picture fades in as it comes, but one this tab has shown before (`again`) is there with the page: no fade starts for an
+ * address that was ready before its picture went in. (The merchants' pages too, since 2026-12-31: their shop's own blinked
+ * at every tap on the bar along the bottom.) `other`: a picture whose address changes comes in anew. A load doesn't bubble, so it's caught on its way down.
+ */
+export function picturesCome(again: boolean, other: boolean): void {
+  document.addEventListener("load", (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    if (again) remember(img.src);
+    img.dataset.in ??= "";
+  }, true);
+  const inserted = (img: HTMLImageElement) => {
+    const complete = img.complete && img.naturalWidth > 0;
+    if (again && (complete || seen(img.src))) {
+      if (complete) remember(img.src);
+      img.dataset.in = "instant";
+    } else if (complete) img.dataset.in = "";
+    else if (other) delete img.dataset.in;
+  };
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      if (change.type === "attributes" && change.target instanceof HTMLImageElement) inserted(change.target);
+      for (const node of change.addedNodes) {
+        if (node instanceof HTMLImageElement) inserted(node);
+        else if (node instanceof Element) node.querySelectorAll("img").forEach(inserted);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, ...(other && { attributeFilter: ["src"] }) });
+}
+
 const requested = new Map<string, Promise<void>>();
 const waiting: { src: string; settle: () => void }[] = [];
 let active = 0;

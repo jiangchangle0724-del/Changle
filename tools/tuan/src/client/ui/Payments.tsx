@@ -14,7 +14,7 @@ import { saidAt, t } from "../i18n";
 import { IconCheck, IconNext, money, Toast, Skeleton, useLang, useTitle } from "./common";
 import { useWide } from "./Frame";
 import { sold } from "./ding";
-import { BackLink, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { BackLink, ShopName, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
 import { useSoundReady } from "./sound";
 
 /** The most codes one bulk move takes (the server's own limit). */
@@ -245,7 +245,7 @@ export function Payments({ slug }: { slug: string }) {
         <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {page && <p class="shop-name">{page.name}</p>}
+        <ShopName slug={slug} name={page?.name} none={!!trouble} />
         <h1>{t("reconTitle")}</h1>
         <p>{t("reconLead")}</p>
       </section>

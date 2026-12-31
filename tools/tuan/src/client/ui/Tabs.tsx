@@ -3,7 +3,8 @@
 // view that slides along to the next; tapped, the page goes to that section. The row alone moves to
 // keep the lit one in sight: the page keeps its place.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { inkTo } from "./common";
 
 const smooth = (): ScrollBehavior => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
@@ -50,11 +51,10 @@ export function SectionTabs({ names, ids, label, children }: { names: string[]; 
 
   const litOne = () => strip.current?.querySelector<HTMLElement>('[aria-current="true"]');
   // the line slides to the lit one (which moves along too, as what's before the names gets wider)…
-  useEffect(() => {
+  useLayoutEffect(() => {
     const on = litOne();
     if (!on) return;
-    ink.current?.style.setProperty("--ink-x", `${on.offsetLeft}px`);
-    ink.current?.style.setProperty("--ink-w", `${on.offsetWidth}px`);
+    inkTo(ink.current, on);
   });
   // …which its row keeps in sight
   useEffect(() => {
