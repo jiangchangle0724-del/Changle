@@ -19,7 +19,7 @@
  *   (`mayBeOne`): then the user decides too.
  * - `fresh`: new.
  */
-import { dayNumber, daysBetween, type Day } from "./dates";
+import { dayNumber, type Day } from "./dates";
 import { fold } from "./text";
 
 /** A line the account already holds. */
@@ -51,11 +51,12 @@ const mayBeOne = (a: { ref?: string }, b: { ref?: string }): boolean => {
 };
 /** The longest a purchase takes to be taken from the account: some days, a weekend and a holiday. */
 const LONGEST = 9;
-/** Do two wordings name the same shop: every word of the one in the other, or two of them (numbers left out)? */
-function sameName(a: string, b: string): boolean {
-  const [x, y] = [a, b].map((words) => new Set(fold(words).split(" ").filter((word) => word.length > 2 && !/\d/.test(word)))) as [Set<string>, Set<string>];
-  const common = [...x].filter((word) => y.has(word)).length;
-  return common > 1 || (common > 0 && common === Math.min(x.size, y.size));
+/** The words of a line that can name a shop: numbers and short ones left out. */
+const naming = (words: string): string[] => [...new Set(fold(words).split(" ").filter((word) => word.length > 2 && !/\d/.test(word)))];
+/** Do two lines name the same shop: every word of the one in the other, or two of them? */
+function sameName(x: readonly string[], y: readonly string[]): boolean {
+  const common = x.filter((word) => y.includes(word)).length;
+  return common > 1 || (common > 0 && common === Math.min(x.length, y.length));
 }
 const contentKey = (l: { posted: Day; amount: number; description: string }): string => `${l.posted}|${l.amount}|${fold(l.description)}`;
 
@@ -70,6 +71,13 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
     if (list) list.push(h);
     else byRef.set(h.ref, [h]);
   }
+
+  // (each day and each wording is worked out once: an account can hold tens of thousands of lines)
+  const day = new Map(held.map((h) => [h.id, dayNumber(h.posted)])), days = incoming.map((line) => dayNumber(line.posted)), names = new Map<string, string[]>();
+  /** How many days after the held line this one is; before it: less than none. */
+  const lag = (index: number, h: { id: string }): number => days[index]! - day.get(h.id)!;
+  const namesOf = (words: string): string[] => names.get(words) ?? (names.set(words, naming(words)), names.get(words)!);
+  const alike = (index: number, h: Held): boolean => sameName(namesOf(h.description), namesOf(incoming[index]!.description));
 
   // 1. the bank's own identifier, on the same day for the same amount
   const rest: number[] = [];
@@ -114,15 +122,15 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
     const line = incoming[index]!;
     if (covered === null || line.posted > covered) continue;
     for (const h of byAmount.get(line.amount) ?? []) {
-      const days = Math.abs(daysBetween(h.posted, line.posted));
-      if (days <= window && (!twoMinutes(h, line) || mayBeOne(h, line))) candidates.push({ index, held: h, days });
+      const apart = Math.abs(lag(index, h));
+      if (apart <= window && (!twoMinutes(h, line) || mayBeOne(h, line))) candidates.push({ index, held: h, days: apart });
     }
   }
   const matched = (from: typeof candidates, taken = new Map<number, { held: string; days: number }>(), gone = new Set(used)): typeof taken => {
     from.sort((a, b) => a.days - b.days || a.index - b.index);
     for (const c of from) {
       if (taken.has(c.index) || gone.has(c.held.id)) continue;
-      taken.set(c.index, { held: c.held.id, days: Math.abs(daysBetween(c.held.posted, incoming[c.index]!.posted)) });
+      taken.set(c.index, { held: c.held.id, days: Math.abs(lag(c.index, c.held)) });
       gone.add(c.held.id);
     }
     return taken;
@@ -133,17 +141,16 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
   // lines found so far say so, being apart the same way. Then each line is looked for as many days off as they mostly are,
   // and one that took longer (a long weekend), or that was taken after the last day the other file has, is found too,
   // where it names the same shop.
-  const lines = new Map(held.map((h) => [h.id, h])), lag = (index: number, h: Held): number => daysBetween(h.posted, incoming[index]!.posted);
-  const apart = [...taken].flatMap(([index, { held: id }]) => (sameName(lines.get(id)!.description, incoming[index]!.description) ? [lag(index, lines.get(id)!)] : [])).sort((a, b) => a - b);
-  const later = apart.filter((days) => days > 0).length, sooner = apart.filter((days) => days < 0).length, way = later > 2 && later >= sooner * 4 ? 1 : sooner > 2 && sooner >= later * 4 ? -1 : 0;
+  const lines = new Map(held.map((h) => [h.id, h]));
+  const apart = [...taken].flatMap(([index, { held: id }]) => (alike(index, lines.get(id)!) ? [lag(index, lines.get(id)!)] : [])).sort((a, b) => a - b);
+  const later = apart.filter((n) => n > 0).length, sooner = apart.filter((n) => n < 0).length, way = later > 2 && later >= sooner * 4 ? 1 : sooner > 2 && sooner >= later * 4 ? -1 : 0;
   if (way && covered !== null) {
-    const usual = apart[apart.length >> 1]!, slow: typeof candidates = [];
+    const usual = apart[apart.length >> 1]!, slow: typeof candidates = [], end = dayNumber(covered);
     for (const index of unmatched) {
-      const line = incoming[index]!;
-      if (daysBetween(covered, line.posted) > (way > 0 ? LONGEST : 0)) continue;
-      for (const h of byAmount.get(line.amount) ?? []) {
-        const days = lag(index, h);
-        if (days * way >= 0 && days * way <= LONGEST && sameName(h.description, line.description)) slow.push({ index, held: h, days: Math.abs(days - usual) });
+      if (days[index]! - end > (way > 0 ? LONGEST : 0)) continue;
+      for (const h of byAmount.get(incoming[index]!.amount) ?? []) {
+        const off = lag(index, h);
+        if (off * way >= 0 && off * way <= LONGEST && alike(index, h)) slow.push({ index, held: h, days: Math.abs(off - usual) });
       }
     }
     taken = matched(slow);
@@ -151,13 +158,13 @@ export function findDuplicates(held: readonly Held[], incoming: readonly Incomin
   }
   // 5. The same days once more in another kind of file: nearly every line of them is there, by its amount, its shop and a
   // day that fits. Then those lines are there, however the bank words them in the one and in the other.
-  const days = new Set(held.map((h) => dayNumber(h.posted))), near = (day: number, side: 1 | -1): boolean => [1, 2, 3, 4].some((n) => days.has(day + n * side));
-  const covers = (day: number): boolean => days.has(day) || (near(day, 1) && near(day, -1));
+  const kept = new Set(day.values()), near = (on: number, side: 1 | -1): boolean => [1, 2, 3, 4].some((n) => kept.has(on + n * side));
+  const covers = (on: number): boolean => kept.has(on) || (near(on, 1) && near(on, -1));
   const fits = new Set([...taken].flatMap(([index, { held: id }]) => {
-    const h = lines.get(id)!, line = incoming[index]!, off = lag(index, h);
-    return (way ? off * way >= 0 : off === 0) && sameName(h.description, line.description) && !(h.ref?.startsWith("@") || line.ref?.startsWith("@")) ? [index] : [];
+    const h = lines.get(id)!, off = lag(index, h);
+    return (way ? off * way >= 0 : off === 0) && alike(index, h) && !(h.ref?.startsWith("@") || incoming[index]!.ref?.startsWith("@")) ? [index] : [];
   }));
-  const there = incoming.reduce((n, line) => (covers(dayNumber(line.posted)) ? n + 1 : n), 0), again = fits.size > 2 && (fits.size + out.exact.length) * 10 >= there * 9;
+  const again = fits.size > 2 && (fits.size + out.exact.length) * 10 >= days.filter(covers).length * 9;
   for (const [index, found] of taken) {
     if (again && fits.has(index)) out.exact.push({ index, held: found.held, by: "kind" });
     else out.likely.push({ index, ...found });
