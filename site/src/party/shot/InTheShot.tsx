@@ -37,7 +37,7 @@ export function InTheShot({ onBack }: { onBack: () => void }) {
   const { players } = useStore();
   // (without four names they are numbers: 3 号 has a look too)
   const who = useMemo(() => {
-    const tonight = standers([...players.slice(0, 15), ...[1, 2, 3, 4].map((n) => ({ id: `n${n}`, name: "" }))]);
+    const tonight = standers([...players.slice(0, 20), ...[1, 2, 3, 4].map((n) => ({ id: `n${n}`, name: "" }))]);
     return (id: string) => tonight.find((p) => p.id === id);
   }, [players]);
   return (

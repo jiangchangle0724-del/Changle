@@ -535,15 +535,43 @@ if (!process.argv[2] || process.argv[2] === "table") {
     ok(t.view().match?.men.filter(Boolean).join() === "p0" && t.view().match?.men.length === 2, "the house stands at the other end");
   }
   {
-    const t = table(17);
-    ok(t.said.slice(0, 16).every((e) => e === null) && t.said[16] === "full", "sixteen chairs with this game at the front, and no more");
-    ok(table(16, false).said[15] === "full", "fifteen with any other");
+    const t = table(16);
     const v = t.view();
     ok(v.n === 8 && SIDES.every((s) => Object.values(v.sides).filter((x) => x === s).length === 8), "eight and eight");
     ok(new Set(v.lines).size === 16, "a line for each");
     t.g("p0", "go");
     ok(t.view().match!.men.every(Boolean) && new Set(t.view().match!.men).size === 16, "somebody at every spout");
     ok(t.view("p3").match!.seed === t.view().match!.seed && t.view("p3").line === 3, "the same table for all, each with their own line");
+  }
+  {
+    // a full table: sixteen at the spouts, and four who look on, in turn
+    const t = table(20);
+    const everyone = Array.from({ length: 20 }, (_, i) => `p${i}`);
+    const out = () => everyone.filter((p) => !t.view().sides[p]);
+    const even = () => t.view().n === 8 && SIDES.every((s) => Object.values(t.view().sides).filter((x) => x === s).length === 8);
+    ok(even() && out().join() === "p16,p17,p18,p19", `twenty people: eight and eight, the last to come look on first (${out()})`);
+    t.g("p0", "mix");
+    ok(even() && out().join() === "p16,p17,p18,p19", "mixed again: the same ones look on");
+    t.g("p16", "side", { side: "gold" });
+    ok(even() && out().includes("p16"), "nobody squeezes in");
+    const looked: string[] = [];
+    for (let k = 0; k < 5; k++) {
+      if (k === 0) t.g("p0", "go");
+      looked.push(...out());
+      const men = t.view().match!.men;
+      ok(men.every(Boolean) && new Set(men).size === 16 && out().every((p) => !men.includes(p)), `match ${k + 1}: somebody at every spout (looking on: ${out()})`);
+      t.wait(9 * 60_000 + 20_000);
+      if (t.view().phase === "end") t.g("p0", "again");
+      else t.g("p0", "go");
+    }
+    ok(new Set(looked).size === 20 && looked.length === 20, "nobody looks on twice before everybody has once");
+    const next = out()[0];
+    const gone = t.view().match!.men.find((p) => p && p !== "p0")!;
+    const at = t.view().match!.men.indexOf(gone);
+    t.act(gone, { a: "leave" } as Action);
+    ok(t.view().match!.men[at] === next && !!t.view().sides[next], "somebody leaves in the middle: one who was looking on has their spout");
+    t.g("p0", "stop");
+    ok(t.view().phase === "ready" && even() && everyone.filter((p) => p !== gone && !t.view().sides[p]).length === 3, "nineteen now: three look on");
   }
   {
     const t = table(3);

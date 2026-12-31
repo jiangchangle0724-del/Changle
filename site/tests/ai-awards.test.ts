@@ -83,13 +83,13 @@ const [asked, after] = JSON.parse(await requests.at(-1)!.clone().text()).message
 assert.deepEqual(JSON.parse(asked), { spicy: false, family: true, people: [{ who: "A", line: "每次都迟到" }, people[1]], order, had: things.slice(0, 2) });
 assert.ok(after.startsWith("They have had every title"), "and it is told so last, where it is heeded");
 console.log("ok   全家模式 is never spicy; what they have had already goes along.");
-assert.deepEqual([2, 8, 9, 13, 15].map(awardsFor), [10, 10, 11, 15, 15], "one for everybody, and some over");
-for (let n = 2; n <= 15; n++) {
-  const all = Array.from({ length: n }, (_, i) => ({ who: "ABCDEFGHIJKLMNO"[i], line: "长".repeat(1 + ((i * 7) % 15)) }));
+assert.deepEqual([2, 8, 9, 13, 15, 20].map(awardsFor), [10, 10, 11, 15, 17, 20], "one for everybody, and some over");
+for (let n = 2; n <= 20; n++) {
+  const all = Array.from({ length: n }, (_, i) => ({ who: "ABCDEFGHIJKLMNOPQRST"[i], line: "长".repeat(1 + ((i * 7) % 15)) }));
   const turns = places(all), times = all.map((p) => turns.filter((w) => w === p.who).length), any = turns.filter((w) => w === "any").length;
   assert.equal(turns.length, awardsFor(n));
   assert.deepEqual(turns.slice(0, n), all.map((p) => p.who), "everybody once, before anybody twice");
-  assert.ok(Math.max(...times) <= 3 && Math.max(...times) - Math.min(...times) <= 1 && any === Math.min(n === 2 ? 4 : 2, 15 - n), `${n}: ${turns}`);
+  assert.ok(Math.max(...times) <= 3 && Math.max(...times) - Math.min(...times) <= 1 && any === Math.min(n === 2 ? 4 : 2, 20 - n), `${n}: ${turns}`);
   // whoever most was said about comes round again first
   if (n > 3 && n < 8) assert.equal(turns[n], all.reduce((a, b) => (b.line.length > a.line.length ? b : a)).who);
 }

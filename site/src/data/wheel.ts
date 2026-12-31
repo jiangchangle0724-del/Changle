@@ -157,8 +157,8 @@ export const IDEAS: { toy: OwnToy; label: T }[] = [
   { toy: "star", label: { zh: "和对面击掌", en: "High-five across" } },
 ];
 
-/** A wheel the table wrote has at least this many slices, and at most fifteen people's and the way out. */
-export const WRITTEN = { least: 6, most: 16 } as const;
+/** A wheel the table wrote has at least this many slices, and at most twenty people's and the way out. */
+export const WRITTEN = { least: 6, most: 21 } as const;
 /**
  * What nobody needs offering any more, because somebody else has put it in: the ready-made ones only.
  * A line of somebody's own stays between them and the wheel till it turns over.

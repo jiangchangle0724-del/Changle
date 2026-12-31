@@ -65,7 +65,7 @@ Steve 的截图里炮筒往左、炮弹往右。逐帧看了一遍，找到的�
 - `node scripts/strike_check.cjs 5 duel 11`：真页面走一整晚，5 部手机、大屏，再加 11 部没有页面的凑满 16；掉线、回来、主人的手机走了、打完记分。
 - `npx tsx scripts/strike_relay.ts 16`：16 部全走服务器。
 - `node scripts/strike_live_check.cjs`：线上的 changle.ca 走一遍（卡片、一部手机、三部手机加大屏），不算进统计。上线当天全过：三部手机和大屏的比分看了 15 次，次次一样。刚发布的头几分钟别跑，新旧文件还在交替。
-- 苹果模拟器：`gh workflow run ios-touch.yml -f only=strike -f mac=xcode-27`。2026-12-31 在 iPhone 18 Pro（iOS 27）上一根手指打完一整局，每秒 55 帧，播报和鼓点听得见，没有报错。`macos-latest` 那种 Mac 太慢，常常排不上。
+- 苹果模拟器：`gh workflow run ios-touch.yml -f only=strike -f mac=xcode-27`。2026-12-31 大修以后在 iPhone 18 Pro（iOS 27）上一根手指打完一整局：全清晰度（一个点画四个像素），菜单后面每秒 60 帧，打的时候 59 帧，播报和鼓点听得见，没有报错。`macos-latest` 那种 Mac 太慢，常常排不上。
 - `node scripts/autopilot/ears.mjs 45 趁热打铁`：有大屏时只有大屏出声；`tables.mjs`、`accidents.mjs`、`solo.mjs` 也都过了（2026-12-31）。
 
 ## 还没试过的
@@ -81,5 +81,5 @@ Steve 的截图里炮筒往左、炮弹往右。逐帧看了一遍，找到的�
 ## 交给别的对话
 
 - 平台 · 声音：在最慢的那台模拟 iPhone 上见过一次，一个网页的第一下点没有变成 click。大概是声音 0.7 秒还没起来，「声音还没出来」那行字正好冒出来（`SoundNudge.tsx` 的 `COMES`）。真手机上点一下只要几十毫秒，应该碰不到；谁再见到，把 `COMES` 加长。
-- 平台 · 房间与联机：这个游戏上桌时有 16 把椅子（`protocol.ts` 的 `seatsAt`）。同一条线上除了打碟的歌，现在还有手机之间的信封（`isWire`）。
+- 平台 · 房间与联机：这个游戏上桌时有 16 把椅子（2026-12-31 起每桌都是 20 把，`seatsAt` 没了；这个游戏还是一边最多八个人，多出来的人看）。同一条线上除了打碟的歌，现在还有手机之间的信封（`isWire`）。
 - 平台 · 全站设计：圆台站 8 个人时，后排的名字不再压着队名（`stand.css`）；360 宽的手机上，主人最后一屏底下的五个按钮排成一行（`online.css`）。

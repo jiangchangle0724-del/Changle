@@ -1,4 +1,4 @@
-"""骰子团子 as the people at a table (docs/ART.md): one body for each of the 15 seat colours, and what goes on
+"""骰子团子 as the people at a table (docs/ART.md): one body for each of the 20 seat colours, and what goes on
 top of any of them, drawn in the same place under the same light, so the page lays them over one another:
 
     body   the body alone, without a face                          guest/body-<n>   (n: AV_COLORS, account/Avatar.tsx)
@@ -12,8 +12,8 @@ import numpy as np
 from kit import *
 from models import sdf_mesh, sd_cap, sd_box, sd_ell, smin, smax, INK, W
 
-# the site's 15 avatar colours, in order (site/src/account/Avatar.tsx: AV_COLORS)
-SKINS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"]
+# the seats' 20 colours, in order (site/src/shared/looks.ts: SEAT_COLORS)
+SKINS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5", "#f6f2ff", "#c07a3a", "#2fb53c", "#b9c6f6", "#2a9797"]
 MOODS = dict(smile=dict(mood="smile"), blink=dict(mood="blink"), left=dict(mood="smile", look=(-1.5, 0.1)), right=dict(mood="smile", look=(1.5, 0.1)), down=dict(mood="smile", look=(0, -1.3)),
              happy=dict(mood="happy"), wow=dict(mood="wow"), dizzy=dict(mood="dizzy"), squeeze=dict(mood="squeeze"))
 PX, ORTHO, AIM = 360, 2.14, (0, 0, 0.88)

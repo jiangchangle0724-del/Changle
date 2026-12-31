@@ -12,7 +12,7 @@ import { Stand, Stands } from "../../party/stand/Stand";
 import { enableSensors, sensorStatus, useWakeLock } from "../../party/sensors";
 import { Alone } from "../../party/strike/play";
 import { Facts, SharePicture } from "../../party/strike/Result";
-import { endLine, endTitle, HOUSE, modeLine, MODE_NAME, rulesText, SIDE_COLOR, sideName, sizeName } from "../../party/strike/say";
+import { endLine, endTitle, HOUSE, lookOn, modeLine, MODE_NAME, rulesText, SIDE_COLOR, sideName, sizeName } from "../../party/strike/say";
 import type { Ears } from "../../party/strike/scene";
 import { sizes } from "../../party/strike/sim";
 import { Size } from "../../party/strike/Strike";
@@ -195,7 +195,8 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
   if (v.phase === "ready") {
     const at = (side: "gold" | "jade") => players.filter((p) => v.sides[p.id] === side).map((p) => p.id);
     const fewest = Math.max(1, at("gold").length, at("jade").length);
-    const empty = 2 * v.n - players.length;
+    const out = players.filter((p) => !v.sides[p.id]);
+    const empty = 2 * v.n - (players.length - out.length);
     return (
       <NetFrame {...frame}>
         {view(
@@ -223,6 +224,7 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
                 />
               ))}
             </Stands>
+            {out.length > 0 && <p className="sk-note sk-out">{lookOn(out.map((p) => p.name), !watching && !mySide, zh)}</p>}
             <LobbyFoot
               zh={zh}
               says={[sizeName(v.n, together, zh), empty > 0 && house, v.sky && v.n > 1 && !together && (zh ? "会变天" : "Weather")]}

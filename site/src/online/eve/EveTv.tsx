@@ -373,7 +373,7 @@ function Singing({ show, status, armed, lead }: { show: EveShow; status: TubeSta
   const { room, on } = useRoom();
   const zh = useZh();
   const since = useSince(show.at, 1000);
-  const here = (room?.seats ?? []).filter((s) => !s.watch).slice(0, 15);
+  const here = (room?.seats ?? []).filter((s) => !s.watch);
   const row = useRef<HTMLDivElement>(null);
   useEffect(
     () =>
