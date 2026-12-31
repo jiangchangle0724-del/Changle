@@ -101,6 +101,11 @@ test("somebody back after months away: the home opens on the months that are kno
   const some = ask("9 月花了多少", store, TODAY);
   assert.ok(some.status === "answer" && some.results[0]!.value === 90_000 && some.known === undefined);
   const story = storyOf(store, "2026", TODAY)!;
+  // (one who went on writing down what they paid in cash was not away)
+  const cash = await empty();
+  bring(cash, CHEQUING, "2026-08-01", "2026-08-31", [pay(8), ...shopping(8)]);
+  bring(cash, { name: "Cash", kind: "chequing", last4: "0001", wallet: "cash" }, "2026-12-01", TODAY, [["2026-12-06", -4_000, "INVENTED NIGHT MARKET"]]);
+  assert.equal(homeOf(cash, TODAY, 6).months[0]!.months.at(-1)!.month, "2026-12");
   assert.deepEqual([story.months[0]!.month, story.months.at(-1)!.month, story.months.length], ["2026-03", "2026-09", 7], "a year's flowers end where its lines do");
 });
 

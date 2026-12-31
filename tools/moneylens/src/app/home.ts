@@ -76,8 +76,8 @@ function draw(store: Store, today: Day, most: number): Home {
   const lines = txns(store).filter((l) => of.has(l.account));
   const book = bookOf(store);
   const first = `${monthOf(today)}-01`, end = addDays(addMonths(first, 1), -1);
-  // (somebody back after months away sees the last months that are known, not a row of bare stems)
-  const reach = reachOf(store, today, lines), stopped = stoppedAt(reach, today), back = stopped === null ? null : `${monthOf(stopped)}-01`;
+  // (somebody back after months away sees the last months that are known, not a row of bare stems; one who went on writing down cash was not away)
+  const reach = reachOf(store, today, lines), stopped = stoppedAt(reach, today), back = stopped === null || lines.some((l) => l.posted <= today && monthOf(l.posted) > monthOf(stopped)) ? null : `${monthOf(stopped)}-01`;
   const data = overviewData(store, { from: addMonths(back ?? first, -LOOKBACK_MONTHS), to: end, asOf: today }, lines.map((txn) => ({ txn, currency: of.get(txn.account)!.currency })));
   const counts = new Map<string, number>(), perAccount = new Map<string, number>();
   for (const l of lines) {
