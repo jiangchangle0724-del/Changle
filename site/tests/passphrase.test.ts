@@ -686,7 +686,7 @@ test("the night the year turns is the 31st and the 1st in B.C., and somebody slo
   }
   assert.equal(slowSays("call", 19, false), null);
   assert.equal(slowSays("pick", 39, true), null);
-  assert.match(radioSays(slowSays("call", 80, true)!, true), /^总部：.*明年$/);
+  assert.match(radioSays(slowSays("call", 80, true)!, true), /^总部：.*明年了$/);
   assert.doesNotMatch(radioSays(slowSays("call", 80, false)!, true), /明年/);
   assert.equal(slowSays("call", 999, true), "slow-5");
   for (const n of [2, 3, 4, 5, 9]) for (const zh of [true, false]) assert.ok(streakSays(n, zh), `${n} in a row`);
