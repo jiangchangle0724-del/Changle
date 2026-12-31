@@ -1603,14 +1603,15 @@ try {
   await title(page, "预算").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "budgets");
   await page.getByText("已同步", { exact: true }).waitFor();
-  // October's one fee ($4.00, filed by hand above) over the three whole months before November: $1.33 a month.
+  // October's one fee ($4.00, filed by hand above). Nothing tells of the months before October: it is told as October's,
+  // and not as an average over months that nobody knows.
   const feesRow = page.locator(".budget-row").filter({ hasText: "手续费和利息" });
-  await feesRow.getByText("近三个月平均 $1.33", { exact: true }).waitFor();
+  await feesRow.getByText("10 月花了 $4.00", { exact: true }).waitFor();
   await feesRow.getByText("定预算", { exact: true }).waitFor();
   await feesRow.click();
   assert.equal(await feesRow.getAttribute("aria-expanded"), "true");
-  await page.getByRole("button", { name: "用平均值 $1.33", exact: true }).click();
-  assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "1.33");
+  await page.getByRole("button", { name: "照 10 月的 $4.00", exact: true }).click();
+  assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "4.00");
   // C48: the editor still edits; the separate quiet action opens this month's lines (none for fees in November).
   await page.getByLabel("手续费和利息每月预算", { exact: true }).fill("2.50");
   await page.getByRole("button", { name: /^看这个月的每一笔/ }).click();
@@ -1641,14 +1642,14 @@ try {
   await page.getByRole("button", { name: /^See this month's transactions/ }).waitFor();
   await screen(page, "budget-edit-en");
   await railLanguage(page, "中文");
-  await page.getByRole("button", { name: "用平均值 $1.33", exact: true }).click();
+  await page.getByRole("button", { name: "照 10 月的 $4.00", exact: true }).click();
   await screen(page, "budget-edit");
   await page.getByRole("button", { name: "保存", exact: true }).click();
-  await feesRow.getByText("花了 $0.00，预算 $1.33", { exact: true }).waitFor();
+  await feesRow.getByText("花了 $0.00，预算 $4.00", { exact: true }).waitFor();
   assert.equal(await feesRow.getAttribute("aria-expanded"), "false");
   await page.getByText("已同步", { exact: true }).waitFor();
   // C66: no education spending. Setting a budget moves it out of the folded group even at zero spent.
-  const otherCategories = page.getByRole("button", { name: /^还有 \d+ 类近三个月没花钱$/ });
+  const otherCategories = page.getByRole("button", { name: /^还有 \d+ 类那时候没花钱$/ });
   const education = page.locator(".budget-row").filter({ hasText: "教育" });
   assert.equal(await otherCategories.getAttribute("aria-expanded"), "false");
   assert.equal(await education.count(), 0);
@@ -1701,9 +1702,9 @@ try {
   await screen(page, "budgets");
   await railLanguage(page, "English");
   await title(page, "Budgets").waitFor();
-  await page.getByRole("button", { name: /^\d+ more with no spending in three months$/ }).waitFor();
+  await page.getByRole("button", { name: /^\d+ more with no spending in that time$/ }).waitFor();
   await page.locator(".budget-row").filter({ hasText: "Eating out" }).getByText("$0.00 of $300.00", { exact: true }).waitFor();
-  await page.locator(".budget-row").filter({ hasText: "Fees and interest" }).getByText("3-month average $1.33", { exact: true }).waitFor();
+  await page.locator(".budget-row").filter({ hasText: "Fees and interest" }).getByText("$4.00 in October", { exact: true }).waitFor();
   await screen(page, "budgets-en");
   await railLanguage(page, "中文");
   await page.goBack();

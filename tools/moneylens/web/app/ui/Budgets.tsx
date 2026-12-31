@@ -16,7 +16,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, joined, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { monthName } from "./charts";
+import { monthName, monthSaid } from "./charts";
 import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
 import { BudgetMeter, budgetSpent, budgetWords, percent, Ring } from "./meters";
@@ -123,7 +123,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     };
   }, [book, version, today, span]);
   // (one whole month is no average: it is said as that month's)
-  const once = span?.from === span?.to && span ? monthName(span.from) : null, lately = span ? t("budgetsSpan", { from: monthName(span.from), to: monthName(span.to) }) : t("budgetsLately");
+  const once = span && span.from === span.to ? monthSaid(span.from) : null, lately = span ? t("budgetsSpan", { from: monthName(span.from), to: monthName(span.to) }) : t("budgetsLately");
   if (!store || !book) return <Shell back={back} heading="budgetsTitle">
     {room === "taken" || room === "broken" ? <Note tone="error">{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note> : <p class="hint" role="status">{t("working")}</p>}
   </Shell>;
