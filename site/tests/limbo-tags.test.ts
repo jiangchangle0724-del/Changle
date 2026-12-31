@@ -2,7 +2,10 @@
  * 林波舞: the names over everybody's heads (src/party/limbo/scene3d/tags.ts). Run with `npx tsx tests/limbo-tags.test.ts`
  * Fifteen people under one bar have more name than there is room for in a line: the names stand in rows, and each
  * can be read. (On the big screen before the Christmas party of 2026 thirteen of them lay over one another.)
+ * And the group photo before a game (places.ts): with ten people or more there are three rows of them on a phone, and every
+ * face is to be seen (the third row stood right behind the second); on a television there is room for two long ones.
  */
+import { STEP_DEEP, abreastFor, photo, steps } from "../src/party/limbo/scene3d/places";
 import { arrange, type Sign } from "../src/party/limbo/scene3d/tags";
 
 let failed = 0;
@@ -54,6 +57,31 @@ for (let frame = 0; frame < 600; frame++) {
   if (covered(signs) > 0.3) ok(false, `frame ${frame}: ${covered(signs).toFixed(2)} covered`);
 }
 ok(hops <= 6, `ten seconds of jogging: ${hops} names changed their row`);
+
+// ---- the photo
+for (let n = 1; n <= 15; n++) {
+  const at = photo(n);
+  const standing = at.filter((p) => !p.sit);
+  const heights = [...new Set(standing.map((p) => p.up ?? 0))].sort((a, b) => a - b);
+  // (seen from 9 degrees to the right, where the picture is taken from: whoever is further back is that much more to the right)
+  const beside = (p: (typeof at)[0], q: (typeof at)[0]) => Math.abs(p.x - q.x + (q.z - p.z) * Math.tan((9 * Math.PI) / 180));
+  let near = Infinity;
+  heights.slice(1).forEach((h, i) => {
+    for (const p of standing.filter((x) => (x.up ?? 0) === h)) for (const q of standing.filter((x) => (x.up ?? 0) === heights[i])) near = Math.min(near, beside(p, q));
+  });
+  const under = steps(n);
+  const held = standing.every((p) => !p.up || under.some((s) => s.up === p.up && Math.abs(p.x - s.x) < s.wide / 2 && Math.abs(p.z - s.z) < STEP_DEEP / 2 + 0.1));
+  ok(at.length === n && (n >= 10 || heights.length <= 1) && near > 0.2 && held && under.length === heights.length - (heights.length ? 1 : 0), `${n}: ${heights.length < 2 ? "one row stands" : `${heights.length} rows stand, each on a step of its own, and nobody nearer than ${near.toFixed(2)} m to being right behind somebody`}`);
+}
+
+// (the part of the screen left free for them: a television's, the usual phone's, the smallest one's)
+for (let n = 10; n <= 15; n++) {
+  const tv = photo(n, abreastFor(n, 1520, 624));
+  const phone = abreastFor(n, 390, 400);
+  ok(tv.every((p) => !p.up) && tv.filter((p) => p.sit).length < 8 && Math.max(...tv.map((p) => Math.abs(p.x))) < 2, `${n} on a television: ${tv.filter((p) => p.sit).length} sit and ${tv.filter((p) => !p.sit).length} stand behind them, no third row`);
+  ok(phone <= 6 && new Set(photo(n, phone).map((p) => p.up ?? 0)).size === 2, `${n} on a phone: three rows, one of them on a step`);
+}
+ok(abreastFor(9, 1520, 624) === 5 && abreastFor(3, 1520, 624) === 5, "up to nine it's the same photo everywhere");
 
 if (failed) {
   console.log(`\n${failed} failed`);

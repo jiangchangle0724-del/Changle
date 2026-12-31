@@ -31,31 +31,33 @@ export const lineUrl = (lang: Lang, line: Line) => `/sounds/limbo/${lang}/${line
 /** The languages there are recordings in. Another one goes in here once `scripts/limbo_voices.py --only <lang>` has made its files. */
 export const RECORDED: readonly Lang[] = ["zh", "en"];
 
-type Clips = Partial<Record<Line, AudioBuffer>>;
-const loaded = new Map<string, Promise<Clips>>();
-
-/** The lines of this language, or English's when it has none recorded (it isn't asked for them: that was six files not found in every Chinese game, and English a moment later). */
-const clipsFor = (b: Bus, lang: Lang): Promise<Clips> => recorded(b, RECORDED.includes(lang) ? lang : "en");
-
-/** The lines of one language, decoded once (a line that isn't there is left out). */
-function recorded(b: Bus, lang: Lang): Promise<Clips> {
-  const key = `${lang}@${b.c.sampleRate}`;
-  let p = loaded.get(key);
+const kept = new Map<string, Promise<AudioBuffer | null>>();
+/**
+ * A recorded line, fetched and decoded once; null when it isn't there. One that a weak signal lost is asked for
+ * again the next time it's wanted: it used to be gone for as long as the page was open, a whole evening say.
+ */
+export function clipAt(b: Bus, url: string): Promise<AudioBuffer | null> {
+  const key = `${url}@${b.c.sampleRate}`;
+  let p = kept.get(key);
   if (!p) {
-    p = Promise.all(
-      (Object.keys(LINES) as Line[]).map(async (line): Promise<[Line, AudioBuffer | null]> => {
-        try {
-          const res = await fetch(lineUrl(lang, line));
-          if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return [line, null];
-          return [line, await b.c.decodeAudioData(await res.arrayBuffer())];
-        } catch {
-          return [line, null];
-        }
-      }),
-    ).then((pairs) => Object.fromEntries(pairs.filter(([, buf]) => buf)) as Clips);
-    loaded.set(key, p);
+    p = fetch(url)
+      .then(async (res) => (res.ok && /audio|octet/.test(res.headers.get("content-type") ?? "") ? b.c.decodeAudioData(await res.arrayBuffer()) : null))
+      .catch(() => {
+        kept.delete(key);
+        return null;
+      });
+    kept.set(key, p);
   }
   return p;
+}
+
+type Clips = Partial<Record<Line, AudioBuffer>>;
+
+/** The lines of this language, or English's when it has none recorded (it isn't asked for them: that was six files not found in every Chinese game, and English a moment later). */
+async function clipsFor(b: Bus, lang: Lang): Promise<Clips> {
+  const l = RECORDED.includes(lang) ? lang : "en";
+  const all = await Promise.all((Object.keys(LINES) as Line[]).map(async (line) => [line, await clipAt(b, lineUrl(l, line))] as const));
+  return Object.fromEntries(all.filter(([, buf]) => buf)) as Clips;
 }
 
 export type Speaker = {

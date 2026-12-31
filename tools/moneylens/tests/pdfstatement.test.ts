@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { ParsedStatement, ReadResult } from "../src/core/model";
+import { savings } from "../src/core/kinds";
 import { readPdfStatement } from "../src/core/pdfstatement";
 import type { PdfPage, PdfRun } from "../src/core/pdftext";
 import { reconcile } from "../src/core/reconcile";
@@ -261,14 +262,35 @@ test("a bank account's statement says whether it is chequing or savings by the n
     [["Everyday Savings Account 1234567"], "savings", "4567"],
     [["Compte d'epargne no 1234567"], "savings", "4567"],
     [["Chequing 1234567", "Ask about our savings accounts"], undefined, "4567"],
-    // every bank offers some savings on its first page, and some chequing: neither is proof
+    // what the account is called, whatever the bank's own name is and whatever it offers beside
+    [["Willow Savings Credit Union", "Everyday chequing account"], "chequing", undefined],
+    [["Willow Savings", "Statement of chequing account", "Ask about our savings accounts"], "chequing", undefined],
+    [["Willow Savings", "Account type: Chequing"], "chequing", undefined],
+    [["Willow Savings", "Student chequing", "Account number 00123-1234567"], "chequing", "4567"],
+    [["Personal e-Savings 00123-1234567"], "savings", "4567"],
+    // every bank offers some savings on its first page, and some chequing: neither is proof, and nor is a bank's own name
     [["High interest savings account"], undefined, undefined],
+    [["Everyday chequing", "High interest savings account"], undefined, undefined],
     [["Open a chequing account today"], undefined, undefined],
+    [["Linked chequing account"], undefined, undefined],
+    [["Chequing accounts"], undefined, undefined],
+    [["Willow Savings"], undefined, undefined],
+    [["Willow Savings Bank"], undefined, undefined],
     [["Savings and chequing"], undefined, undefined],
     // (an amount beside the name is no number)
     [["Chequing", "3,495.50"], "chequing", undefined],
     [["Chequing 1000000.00"], "chequing", undefined],
   ] as const) assert.deepEqual(accountIn(words), { currency: "CAD", ...(kind ? { kind } : {}), ...(last4 ? { last4 } : {}) }, words.join(" | "));
+});
+
+test("an account called savings over its table is one where its lines are such an account's; with nothing said, the lines give it its name", () => {
+  const put = (title: string, lines: readonly [string, string, string, string][]) => one(readPdfStatement([page(run("Willow Savings", 54, 30, 14), ...(title ? [run(title, 54, 52)] : []), run("Account number: 00123-1234567", 54, 66), run("For the period Oct. 1, 2026 to Oct. 31, 2026", 54, 82),
+    run("Date", 54, 120), run("Description", 110, 120), endingRun("Withdrawals ($)", 380, 120), endingRun("Deposits ($)", 470, 120), endingRun("Balance ($)", 560, 120),
+    ...lines.flatMap(([day, words, amount, balance], i) => [run(day, 54, 140 + i * 13), run(words, 110, 140 + i * 13), endingRun(amount, words.startsWith("Transfer to") || /[A-Z]{4}/.test(words) ? 380 : 470, 140 + i * 13), endingRun(balance, 560, 140 + i * 13)]))]));
+  const by = [["Oct. 2", "Transfer from chequing", "250.00", "1,250.00"], ["Oct. 9", "Transfer to chequing", "100.00", "1,150.00"], ["Oct. 31", "Interest paid", "1.10", "1,151.10"]] as const, shop = [["Oct. 2", "PEARBELL GROCER", "45.00", "955.00"], ["Oct. 9", "DUSKFOG COFFEE", "5.00", "950.00"], ["Oct. 31", "Interest paid", "1.10", "951.10"]] as const;
+  assert.equal(put("Primary savings account", by as never).account.kind, "savings");
+  assert.equal(put("High interest savings account", shop as never).account.kind, undefined, "an offer, over a table of shops");
+  assert.deepEqual([put("", by as never), put("", shop as never)].map((statement) => [statement.account.kind, savings(statement)]), [[undefined, true], [undefined, false]]);
 });
 
 test("two days side by side can be named without the word: Trans. and Post, whichever comes first", () => {

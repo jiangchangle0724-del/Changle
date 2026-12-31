@@ -11,9 +11,10 @@
  */
 import { dayNumber } from "../core/dates";
 import type { Account, CsvLayout, ParsedStatement } from "../core/model";
+import { anyones, savings, wordsOf } from "../core/kinds";
 import type { Store } from "../vault/sync";
 import { sameLayout } from "./layouts";
-import { anyones, carriesOn, heldBy, kindOfCsv, laidOut, readAs, savings, signOf, wordsOf, type Held } from "./whose";
+import { carriesOn, heldBy, kindOfCsv, laidOut, readAs, signOf, type Held } from "./whose";
 
 /** A file of those chosen, by its key in the list. */
 export type Loose = { key: number; statement: ParsedStatement; layout: CsvLayout };

@@ -117,7 +117,9 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           <h2 class="sub">{t("overviewSpending")}</h2>
           <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} month={view.month ?? undefined} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
         </section>
-        <section class="panel overview-days" aria-labelledby={`days-${c.currency}`}>
+        {/* (on a wide screen the cards of one side stand together, however tall the other side is) */}
+        <div class="overview-beside">
+        <section class="panel" aria-labelledby={`days-${c.currency}`}>
           <h2 class="sub" id={`days-${c.currency}`}>{t("overviewDays")}</h2>
           <Rhythm current={c.current} previous={c.previous} month={view.month!} currency={c.currency} ended={view.month !== monthOf(today) || c.current.length < Number(today.slice(8))} />
         </section>
@@ -134,14 +136,17 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           })}</ul>
           {spent && <span class="sr-only" id={`merchants-open-${c.currency}`}>{t("merchantsOpenHint")}</span>}
         </section>}
+        </div>
         {c.known !== false && <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
           open={(pick) => { pin(); spent?.(pick); }} />}
+        <div class="overview-beside">
         {(c.known !== false || c.income.length > 0) && <Shares heading="overviewIncome" rows={c.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />}
         <Moved out={c.totals.movedOut} into={c.totals.movedIn} currency={c.currency} />
         <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>
           <h2 class="sub" id={`flow-${c.currency}`}>{t("overviewFlow")}</h2>
           <Bars rows={c.flow} currency={c.currency} folded />
         </section>
+        </div>
         <section class="panel overview-again">
           <div class="info-head">
             <h2 class="sub">{t("overviewRecurring")}</h2>
