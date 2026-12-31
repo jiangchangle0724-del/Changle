@@ -804,7 +804,8 @@ export class Scene {
     }
     if ((this.looked += dt) > 0.12) {
       this.looked = 0;
-      if (play.own && this.here.length && covered()) this.hold();
+      // (a sheet that is still on its way out when they press 开炉 is none)
+      if (play.own && this.here.length && (this.phase === "play" || this.sinceStart > 0.7) && covered()) this.hold();
     }
     this.told(play.frame(this.held ? 0 : dt, this.hand));
     play.r.ease(dt);
