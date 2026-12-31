@@ -162,12 +162,29 @@ function signOf(store: Store, statement: ParsedStatement, account: Account): Sig
   return say(has.differ > has.agree || (both + inside > 0 && !shared) || !further ? "unlike" : null);
 }
 
+/** The layout a file of this account's is kept with: its own, or that of one put into it (src/app/relationships.ts). */
+const laidOut = (account: Account & { layout?: unknown }, layout: CsvLayout): CsvLayout | undefined =>
+  [account.layout, ...(Array.isArray(account.layouts) ? account.layouts : [])].find((kept) => sameLayout(kept, layout)) as CsvLayout | undefined;
+
+/**
+ * The statement as it reads in the layout kept with an account. A file can leave open which number is the day and which
+ * sign is money out; the person has said it for this account, and to be compared with its lines the file is read so too.
+ */
+function readAs(statement: ParsedStatement, read: CsvLayout, kept: CsvLayout): ParsedStatement {
+  const swap = read.dateStyle !== kept.dateStyle && [read, kept].every(({ dateStyle }) => dateStyle === "DMY" || dateStyle === "MDY");
+  const turn = read.amount.kind === "signed" ? kept.amount.kind === "signed" && read.amount.out !== kept.amount.out : read.amount.kind === "split" && kept.amount.kind === "split" && read.amount.out === kept.amount.in;
+  if (!swap && !turn) return statement;
+  const day = (posted: string): string => { const [year, month, date] = posted.split("-") as [string, string, string]; return swap && Number(date) <= 12 ? `${year}-${date}-${month}` : posted; };
+  // (what it opens and closes with went by the first reading: the balance on each line still says enough)
+  return { ...statement, opening: undefined, closing: undefined, lines: statement.lines.map((line) => ({ ...line, posted: day(line.posted), amount: turn ? -line.amount : line.amount })) };
+}
+
 /**
  * Of the accounts whose files are laid out as this one is: the one it is of, or those it may be (`several`), and those it
  * cannot be (`not`).
  */
-function amongAlike(store: Store, statement: ParsedStatement, found: readonly Account[]): { is?: Account; because?: "layout" | "balance" | "lines"; several: readonly Account[]; not: readonly Account[] } {
-  const signs = found.map((account) => ({ account, ...signOf(store, statement, account) }));
+function amongAlike(store: Store, statement: ParsedStatement, layout: CsvLayout, found: readonly Account[]): { is?: Account; because?: "layout" | "balance" | "lines"; several: readonly Account[]; not: readonly Account[] } {
+  const signs = found.map((account) => ({ account, ...signOf(store, readAs(statement, layout, laidOut(account, layout) ?? layout), account) }));
   const not = signs.filter((one) => one.is === "other").map((one) => one.account), same = signs.filter((one) => one.is === "same");
   if (same.length === 1) return { is: same[0]!.account, because: found.length === 1 ? "layout" : same[0]!.by!, several: [], not };
   if (same.length > 1) return { several: same.map((one) => one.account), not };
@@ -229,10 +246,7 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     if (learnt.length === 1) return { to: "existing", account: learnt[0]!, because: "number" };
     several = found.length ? found : learnt;
   } else if (statement.parser === "csv" && layout) {
-    // (its own layout, or one of an account put into it: `layouts`, src/app/relationships.ts)
-    const found = open.filter((account) => sameLayout((account as Account & { layout?: unknown }).layout, layout)
-      || (Array.isArray(account.layouts) && account.layouts.some((kept: unknown) => sameLayout(kept, layout))));
-    const alike = amongAlike(store, statement, found);
+    const alike = amongAlike(store, statement, layout, open.filter((account) => laidOut(account, layout)));
     if (alike.is) return { to: "existing", account: alike.is, because: alike.because! };
     several = alike.several;
     not = alike.not;

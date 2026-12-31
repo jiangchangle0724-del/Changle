@@ -78,6 +78,18 @@ test("a person with one account is not asked, whatever a month brings; what does
   assert.equal(said(asked(store, csv(daily(8), 50_000))), "Daily layout");
 });
 
+test("a file is compared as its account's own layout reads it: the day before the month, or money out without a sign", async () => {
+  // (every day of these can be a month, and nothing says that a purchase is money out: the person said both for the first)
+  const open_ended = (m: string, cents: number): string => `Date,Description,Amount\n${m}/01/2026,PEARBELL GROCER,${money(4_100 + cents)}\n${m}/02/2026,DUSKFOG COFFEE,${money(575 + cents)}\n${m}/05/2026,BRIGHT FOUNDRY PAYROLL,${money(250_000 + cents)}\n${m}/08/2026,KITEFIELD BOOKS,${money(1_999 + cents)}\n`;
+  const store = await open(), { layout } = readOf(open_ended("10", 0)), said_so: CsvLayout = { ...layout, dateStyle: "MDY", amount: { kind: "signed", columns: [{ column: 2 }], out: "plus" } };
+  assert.notEqual(layout.dateStyle === "MDY" && layout.amount.kind === "signed" && layout.amount.out === "plus", true, "read by itself it is something else");
+  const { statement } = readOf(open_ended("10", 0), "chequing", said_so);
+  assert.ok(save(store, preview(store, statement, ""), { account: { name: "Daily", kind: "chequing" }, layout: said_so }).ok);
+  assert.equal(said(asked(store, open_ended("10", 0))), "Daily layout", "the same file once more");
+  assert.equal(said(asked(store, open_ended("11", 7))), "Daily layout", "and the month after it");
+  assert.equal(said(asked(store, open_ended("10", 900))), "new chequing", "another account's, for the same days");
+});
+
 test("a file of another kind, or of a number nobody knows, is the account's that has its lines already", async () => {
   const store = await open();
   put(store, "Daily", csv(daily(8)));
