@@ -109,17 +109,22 @@ test("the same file chosen twice is saved once: the second is made ready again b
   assert.equal(txns(store).length, 11);
 });
 
-test("two accounts whose exports look alike are not put into one: the second waits to be looked at, and says why", async () => {
+test("two accounts whose exports look alike are not put into one: the second is a new one's, and waits to be looked at", async () => {
   const store = await empty();
   await looked(store, month("10"), "Maple");
   const [other, next] = await listOf(store, [month("10", "CEDAR", "75"), month("11")]);
-  assert.equal(lookOf(found(other)), "whose");
+  // (the first has other lines for those days, so nobody is asked whether it is that one)
+  assert.deepEqual([lookOf(found(other)), "fresh" in found(other).target, "maybe" in found(other).target], ["guessed", true, false]);
   assert.ok(isOpen(other!));
   // the next month of the first account shares no day with it, and is taken for what it is
   assert.equal(lookOf(found(next)), null);
   const now = await saveTogether(store, [other!, next!], suggest(store), again, here);
   assert.deepEqual(now.items.map((item) => item.at), ["found", "saved"]);
   assert.equal(txns(store).length, 6);
+  // once it is one, the months after it find their own of the two by their lines, and go in together
+  await looked(store, month("10", "CEDAR", "75"), "Cedar");
+  const later = await saveTogether(store, await listOf(store, [month("12", "CEDAR", "75"), month("12")]), suggest(store), again, here);
+  assert.deepEqual(later.items.map((item) => item.at === "saved" && accounts(store).find((a) => a.id === item.account)?.name), ["Cedar", "Maple"]);
 });
 
 test("a question the file leaves open, a guess at the kind of account, lines that do not add up and lines that may repeat each wait for the person", async () => {
