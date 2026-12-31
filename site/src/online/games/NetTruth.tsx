@@ -3,7 +3,7 @@ import { Armchair, Dices, Ear, Music2, PenLine, Play, Plus, RefreshCw, ShieldChe
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
 import { sayNo, saysNo, type Limit } from "../../data/truthDare";
-import { followed, forAll, GUESTS, type Guest } from "../../data/truthGuests";
+import { asKnown, followed, forAll, GUESTS, type Guest } from "../../data/truthGuests";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { refreshAudio } from "../../lib/audio/core";
@@ -57,7 +57,8 @@ const FOR_THEM_MS = 8000;
  * every phone at once. The one whose turn it is spins; whoever the bottle picks chooses on their own
  * phone, and the card turns over on all of them together.
  */
-export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) {
+export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => void }) {
+  const v = useMemo(() => asKnown(view), [view]);
   const { room, me, isHost, g, nameOf, now } = useRoom();
   const { ui, tr, lang, sound, tvSound } = useStore();
   const zh = lang === "zh";

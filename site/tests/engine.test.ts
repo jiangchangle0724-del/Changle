@@ -3490,8 +3490,8 @@ test("king: dealt again, started without someone, and the crown goes round", () 
   t.g(king, "heat", { n: 1 });
   ok(v().heat === 1 && v(king).offer!.every((o) => o.heat === 1), "mild: three mild orders at once");
   t.g(king, "heat", { n: 3 });
-  // (a dance is for any table, so it says it's mild)
-  ok(v().heat === 3 && v(king).offer!.every((o) => o.heat >= 2 || o.dance), "extra hot: nothing mild");
+  // (a dance and a piece of another game are for any table, so they say they're mild)
+  ok(v().heat === 3 && v(king).offer!.every((o) => o.heat >= 2 || o.dance || o.play), "extra hot: nothing mild");
   t.g(t.ids.find((id) => id !== king && id !== "p0")!, "heat", { n: 1 });
   t.g(king, "heat", { n: 7 });
   ok(v().heat === 3, "not for anyone else to change, and only three heats");

@@ -98,6 +98,8 @@ export const PLAYS: Record<string, Play> = {
   library: play("图书馆里的情书", "The Library Love Letter", "love-library-letter", "#e0954f", "#33201a", "#ffd98a"),
 };
 
+/** (Object.hasOwn itself isn't on an iPhone from before iOS 15.4, and this runs as the game opens) */
+const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 type Line = readonly [guest: string, zh: string, en: string];
 /** `guest`: a song without its "song-" (a practice dance has none), or one of the other games: `draw:` what there is to draw, `act:` which piece. (The space in 江南 Style is one a line can't end at.) */
 const cards = (heat: Heat, lines: readonly Line[], season?: Season): GuestCard[] => lines.map(([g, zh, en]) => ({ zh, en, heat, guest: lent(g), ...(season ? { season } : {}) }));
@@ -105,7 +107,7 @@ function lent(g: string): Guest {
   const [game, what, ask] = g.split(":");
   if (game === "draw") return { game, what: what as DrawWhat, ...(ask ? { ask } : {}) };
   if (game === "act") return { game, play: what };
-  return game === "freeze" || game === "crack" || game === "topoff" ? { game } : { game: "dance", song: Object.hasOwn(DANCE_SONGS, g) ? g : `song-${g}` };
+  return game === "freeze" || game === "crack" || game === "topoff" ? { game } : { game: "dance", song: has(DANCE_SONGS, g) ? g : `song-${g}` };
 }
 
 export const GUEST_DARES: GuestCard[] = [
@@ -233,14 +235,23 @@ export const GUEST_DARES: GuestCard[] = [
 /** One of them, as another phone names it (the rooms server checks what it is sent): null for anything that isn't. */
 export function guestOf(x: unknown): Guest | null {
   const g = x && typeof x === "object" ? (x as { game?: unknown; song?: unknown; what?: unknown; ask?: unknown; play?: unknown }) : {};
-  if (g.game === "dance") return typeof g.song === "string" && Object.hasOwn(DANCE_SONGS, g.song) ? { game: "dance", song: g.song } : null;
-  if (g.game === "act") return typeof g.play === "string" && Object.hasOwn(PLAYS, g.play) ? { game: "act", play: g.play } : null;
+  if (g.game === "dance") return typeof g.song === "string" && has(DANCE_SONGS, g.song) ? { game: "dance", song: g.song } : null;
+  if (g.game === "act") return typeof g.play === "string" && has(PLAYS, g.play) ? { game: "act", play: g.play } : null;
   if (g.game === "draw") {
     const what = (["word", "who", "look", "skin", "back"] as const).find((w) => w === g.what);
     if (what) return { game: "draw", what };
-    return g.what === "own" && typeof g.ask === "string" && Object.hasOwn(DRAW_ASKS, g.ask) ? { game: "draw", what: "own", ask: g.ask } : null;
+    return g.what === "own" && typeof g.ask === "string" && has(DRAW_ASKS, g.ask) ? { game: "draw", what: "own", ask: g.ask } : null;
   }
   return g.game === "freeze" || g.game === "crack" || g.game === "topoff" ? { game: g.game } : null;
+}
+/**
+ * What the table says, as far as this page knows it: a page opened before new pieces went up can't play one of those, and for it the card is
+ * one like any other, to be read and done.
+ */
+export function asKnown<V extends { guest?: Guest; show?: { guest: Guest } | null }>(v: V): V {
+  const card = !!v.guest && !guestOf(v.guest);
+  const stage = !!v.show && !guestOf(v.show.guest);
+  return card || stage ? { ...v, ...(card ? { guest: undefined } : {}), ...(stage ? { show: undefined } : {}) } : v;
 }
 /** Everybody plays it, so the biggest screen there is shows it; the others are for the phone of whoever was picked. */
 export const forAll = (g: Guest) => g.game === "dance" || g.game === "freeze";

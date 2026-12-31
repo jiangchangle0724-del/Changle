@@ -13,7 +13,7 @@ import { WhisperCoin } from "../../games/TruthWhisper";
 import { asideOf, meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { sayNo, saysNo } from "../../data/truthDare";
-import { followed, forAll } from "../../data/truthGuests";
+import { asKnown, followed, forAll } from "../../data/truthGuests";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -36,7 +36,8 @@ const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp:
  * the other (Steve, 2026-12-25; until then it lay face down here, to be read out). A whisper's name and
  * coin play out here too, and the question only once the coin has opened it.
  */
-export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
+export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
+  const v = useMemo(() => asKnown(sent), [sent]);
   const { zh, tx, tr, other } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, name } = useSeats();

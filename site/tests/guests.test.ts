@@ -14,7 +14,7 @@ import { DARES, limitsOf } from "../src/data/truthDare";
 import { FESTIVE, GUEST, WORLD } from "../src/data/truthFestive";
 import { FX, TUNES } from "../src/data/dramaFoley";
 import { isDress } from "../src/data/dramaSets";
-import { DANCE_SONGS, DRAW_ASKS, followed, forAll, GUEST_DARES, guestOf, GUESTS, PLAYS, saysOf } from "../src/data/truthGuests";
+import { asKnown, DANCE_SONGS, DRAW_ASKS, followed, forAll, GUEST_DARES, guestOf, GUESTS, PLAYS, saysOf } from "../src/data/truthGuests";
 import { SCRIPT_IDS, scriptOf } from "../src/data/truthPlays";
 
 let failed = 0;
@@ -137,6 +137,15 @@ ok(
   "anything else is none",
 );
 ok(forAll({ game: "dance", song: "song-gee" }) && forAll({ game: "freeze" }) && !forAll({ game: "crack" }) && !forAll({ game: "topoff" }), "dances and 木头人 are for everybody, the other two for one phone");
+
+// (a page opened before new pieces went up: what it can't play is a plain card for it)
+{
+  type V = Parameters<typeof asKnown>[0];
+  const psy = { guest: { game: "dance", song: "song-gee" }, show: { guest: { game: "crack" } } } as V;
+  const later = { guest: { game: "karaoke" }, show: { guest: { game: "act", play: "opera" } }, phase: "card" } as unknown as V & { phase: string };
+  ok(asKnown(psy) === psy && asKnown({ show: null }).show === null, "what the page knows is left as it is");
+  ok(!asKnown(later).guest && !asKnown(later).show && asKnown(later).phase === "card", "a piece from a newer version: the card is there, and nothing to play");
+}
 
 // 5. the frame it comes in
 const frames = csp([]).match(/frame-src ([^;]+)/)?.[1].split(" ") ?? [];
