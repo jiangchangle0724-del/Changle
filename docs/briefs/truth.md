@@ -154,7 +154,8 @@
 - 2026-12-26 Steve：「可以有一些大冒险的互动是从我们这个其他游戏里面来套用，比如可以有给大家来一个江南style，然后一起跳的相对应功能就能短暂的切过来教玩家跳，结束后还能继续真心话大冒险」（12-31 上线）。
   - 叫「串场」（Guest game）。卡片边上一圈剧院灯泡，题目上面一个小舞台，站着马上要来的那个人。大冒险六张里一张，新牌堆的第三张就是；三档都有，过年多 8 张。
   - 跳舞：21 支加过年 4 支（《江南 Style》、科目三、广播体操、闪身步……）。老师教两招，跳副歌，一分钟左右，再回到同一张卡，按「做到了」接着玩，也能「再来一遍」。木头人蹦迪、憋住别笑、顶住了各有几张。
-  - 在哪块屏上放：大家一起玩的（跳舞、木头人）有电视就在电视上，手机只写着「看电视」；没有电视，或者只考一个人的（憋笑、顶水杯），在被指到的人手机上。电视看不见的，可以点「用我的手机放」。手机当大屏的（投屏那台，`tv/Watch.tsx`），跳舞占满那台手机，用手机的排法，不是把电视画面缩小：视频才够大，也点得到。电视没人点过、放不出声的时候，手机上写着去点一下。
+  - 在哪块屏上放：大家一起玩的（跳舞、木头人）有电视就在电视上，手机只写着「看电视」；没有电视，或者只考一个人的（憋笑、顶水杯），在被指到的人手机上。电视看不见的，可以点「用我的手机放」。手机当大屏的（投屏那台，`tv/Watch.tsx`），跳舞占满那台手机，用手机的排法，不是把电视画面缩小：视频才够大，也点得到。
+  - 声音照全站的规矩（12-26「联机大屏模式下，只应该大屏有声音」，见 [DESIGN.md](../DESIGN.md)）：有大屏时只有大屏响，它没声时手机上写着「电视还没有声音，去点一下它」。手机上只留三样：点了「用我的手机放」的舞和木头人（大家看不见电视，没有音乐就没法玩），和顶住了在额头上的水声（看不见屏幕）；放完就收回（`GuestStage.tsx` 的 `openEar`，`lib/audio/core.ts` 的 `ownEar(true)`）。一台电视再加一部当大屏的手机：两边都跳，只有电视响。
   - 谁能停、谁能跳过教学：被指到的人、桌主、正在用自己手机放的人。
   - 「全桌来一段」：转瓶子之间随时来一段，在「这局怎么玩」里（联机只有桌主有）。
   - 特辣的串场也守特辣的规矩：只罚抽到卡的人，碰到谁都点名，那个人可以不做。
@@ -170,7 +171,7 @@
 2026-11-26 又做了悄悄话、每人底线、这局小结（见「定过的事」）。
 
 还可以做的：
-- 串场没在真的 iPhone、真电视和真的 YouTube 上放过（都是假的播放器）。iPhone 上每支舞要点一下上面的视频，歌才出声，这是苹果的规矩。一桌有两块大屏时，两块都会放歌；电视自己按了静音，歌照样有声。
+- 串场没在真的 iPhone、真电视和真的 YouTube 上放过（都是假的播放器）。iPhone 上每支舞要点一下上面的视频，歌才出声，这是苹果的规矩。一桌有两台电视时两台都放歌；电视自己按了静音，歌照样有声。
 - 一起跳还能借恰恰滑步、Celebration 和别的练习舞，想要就在 `truthGuests.ts` 里加歌和题（接在最后，题号不能动）。
 - 没在真的 iPhone 上试过（苹果的 iPhone 模拟器 12-24 拍过，见最后几条）；用手指点一遍的那趟（`site/scripts/ios_touch/truth.mjs`：甩瓶子、滑卡、长按悄悄话、拖座位、特辣、存图、刷新接着玩）12-24 头一次排到了 Mac 但卡死了，后来七次都没排到，在这边的 Safari 引擎里跑是全过的。有空的时候再排：`gh workflow run ios-touch.yml -f only=truth -f mac=xcode-27`；AI 出的题在换行和字号上没有一张张看过。
 - 联机抛到正面时，题目比硬币落地早最多 1.6 秒到手机（藏在数据里，画面上看不到）。要改就让房间服务器晚点发。
@@ -212,7 +213,7 @@
 ## 最近的改动
 
 - 2026-12-31 Truth or Dare: a dare can bring a piece of another game (Gangnam Style with 一起跳's teacher, 木头人, 憋住别笑, 顶住了), then the bottle goes on
-- 2026-12-30 The sounds of 闹一闹 are heard at a table whose TV nobody has clicked: the phones play them, and say where the sound is
+- 2026-12-30 The sounds of 闹一闹 are heard at a table whose TV nobody has clicked: the phones play them, and say where the sound is (since #2705, 12-31, only the big screen sounds, and the phones say to tap it)
 - 2026-12-26 Truth or Dare: a table online starts with the cards nobody there has met, on any evening
 - 2026-12-26 Truth or Dare: cards from 73 countries, each an airmail letter with its flag
 - 2026-12-25 Truth or Dare: how often the bottle picked everyone, on their seat; the host ends it with a finale on every screen
@@ -285,4 +286,5 @@
   - 右边的人不想，问右边下一个；一两个字单独占一行的少了（两条都见「定过的事」）；搜索页说了有 160 张来自 73 个国家的题。
   查过：engine（加了「全桌都没见过的先出」）、truth（加了见过的题怎么存、右边、单独占一行）、duration、tokens、rules、found、table-line；`truth_check.py` 的 small、cards、screens、world、pictures、single、online、ending、feasts；同一部手机连开三晚；25 秒没人动以后再发题。真 iPhone 没试过。
 - 2026-12-31 串场（见「定过的事」）。做完以后合并 main，才看到国王游戏刚上线了同样用途的 `/party/act`（#2708），比这边那页好（每个人的颜色和帽子都对，iPhone 先请人点视频），就把自己的删了，改用它的。顺手修的：中途刷新的手机回到卡上，不会停在「看你的手机」；电视的舞台上点一下，外面那页的声音也醒，手机上的提示跟着变；`truth_check.py` 和 `truth_play.py` 认得串场的卡。
-  查过：engine、truth、guests、duration、tokens、rules、found、table-line、guard；`guest.spec.ts` 七条；`truth_check.py` 十四段；56 张卡在三种手机大小、两种浏览器引擎、中英文都放得下。真 iPhone、真电视、真的 YouTube 没试过。
+  合上 main 的「一桌一个喇叭」（#2705）以后，串场也照它来（见「定过的事」）；12-30 那版「电视没声时闹一闹改从手机响」被它换掉了，现在手机上写着去点一下大屏。电视刷新回来，教过了就直接接着放歌；跳舞那页没加载出来马上就说，不用等 14 秒；「全桌来一段」里的图滑到才下载，不再一开局就下 21 张。
+  查过：engine、truth、guests、duration、tokens、rules、found、table-line、guard、one-sound；`guest.spec.ts` 七条，`one-sound.spec.ts` 加了一条（木头人放在手机上有声，放完那部手机又不出声）；`truth_check.py` 十四段；56 张卡在三种手机大小、两种浏览器引擎、中英文都放得下。真 iPhone、真电视、真的 YouTube 没试过。
