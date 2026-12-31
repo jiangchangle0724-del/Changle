@@ -1187,6 +1187,98 @@
 .roundboard .wf-boom .wf-big {
   fill: var(--coin-hi);
 }
+/* A city's New Year on the flat board (RoundBoard.tsx YearFires; ui/Board.tsx EveDark): the board and the
+   table go dark; a line of light up from its island, and a burst at the top of it in two colours; a
+   willow's hangs and sinks, a ring's has no spokes. */
+.year-dark {
+  opacity: 0;
+  pointer-events: none;
+  animation: year-dark var(--dark) linear var(--from) both;
+}
+div.year-dark {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--night-shade) 74%, transparent);
+}
+@keyframes year-dark {
+  16%,
+  89% {
+    opacity: 1;
+  }
+}
+.roundboard .yf-up {
+  stroke: var(--a);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.22 1;
+  stroke-dashoffset: 0.22;
+  opacity: 0;
+  animation: yf-up 0.7s cubic-bezier(0.2, 0.7, 0.4, 1) calc(var(--d) - 0.7s) both;
+}
+.roundboard .yf-burst {
+  opacity: 0;
+  animation: yf-burst 1.5s cubic-bezier(0.16, 1, 0.3, 1) var(--d) both;
+}
+.roundboard .yf-burst.willow {
+  animation-name: yf-willow;
+  animation-duration: 2.1s;
+}
+.roundboard .yf-burst line {
+  stroke: var(--a);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.roundboard .yf-burst circle {
+  fill: var(--a);
+}
+.roundboard .yf-burst g:nth-child(even) line {
+  stroke: var(--b);
+}
+.roundboard .yf-burst g:nth-child(even) circle {
+  fill: var(--b);
+}
+@keyframes yf-up {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0.22;
+  }
+  10%,
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+@keyframes yf-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  5%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@keyframes yf-willow {
+  0% {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  5%,
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(34px) scale(1.25, 1.35);
+  }
+}
 /* The AI: circuits spread out from the middle and light their ends. */
 .roundboard .wf-trace {
   fill: none;

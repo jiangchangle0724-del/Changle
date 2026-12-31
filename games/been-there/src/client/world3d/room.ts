@@ -82,6 +82,9 @@ const DAY: Hour[] = [
   { p: 1, el: 52, az: 38, sun: "#fff3e0", sunI: 2.6, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0, wall: "#cdb596", glow: "#fff6e2", out: "#dcecff", exposure: 1.05 },
 ];
 const LAMP = { color: "#ffd7a3", el: 78, az: 12, key: 2.1 };
+/** The lamp out: how much of its light on what stands on the table goes, how much of the air's, and how dark
+ * the room then lies on the table itself. */
+const DIM = { key: 0.9, air: 0.3, shade: 0.76 };
 /** The window the sun comes through, behind the viewer's right: which way it faces (degrees round, as
  * the sun's), how high its middle is over the table, half its width and height, and the bars between
  * its three panes across and two up. Its light is kept on the board, where a phone looks: low on the
@@ -385,7 +388,7 @@ void main() {
   float sunUp = clamp((sunCol.r + sunCol.g + sunCol.b) * 4.0, 0.0, 1.0);
   lit *= sunUp;
   halo *= sunUp;
-  float a = shade.a * (1.0 - 0.85 * max(pool * step(0.001, lampCol.r + lampCol.g), lit));
+  float a = shade.a * (1.0 - 0.85 * max(pool * smoothstep(0.0, 0.03, lampCol.r + lampCol.g), lit));
   vec3 add = (sunCol * (lit + halo * bloom) + lampCol * pool) * gain;
   // The wood and the board's lacquer are polished: seen low across them they show the room's far
   // window and its lamps (where the eye's ray, turned up off the table, meets the wall), stronger
@@ -638,7 +641,9 @@ export class Room {
    * scene's coordinates), `time` seconds on. Sets the scene's lights (the sun or the lamp as `key`,
    * the air as `hemi`), and says how it looks now.
    */
-  update(p: number, yaw: number, key: DirectionalLight, hemi: HemisphereLight, eye: Vector3, time: number): RoomNow & { exposure: number; keyI: number } {
+  /** (`dim`: how far the lamp over the table is turned down after dark, 0 to 1: for a New Year's fireworks,
+   * which light the table then. The board's own lamps and windows stay lit.) */
+  update(p: number, yaw: number, key: DirectionalLight, hemi: HemisphereLight, eye: Vector3, time: number, dim = 0): RoomNow & { exposure: number; keyI: number } {
     this.root.rotation.y = yaw;
     this.eye.copy(eye).applyAxisAngle(UP, -yaw);
     // (the tea's steam: each wisp in turn up off the cup, wider and fainter as it goes, a little to one side)
@@ -654,10 +659,10 @@ export class Room {
     // (the lights are the scene's, the room turned in it)
     key.position.copy(byLamp ? LAMP_DIR : l.sun).applyAxisAngle(UP, yaw).multiplyScalar(1400);
     key.color.copy(byLamp ? this.lamp : l.col.sun);
-    key.intensity = byLamp ? l.lampKey : l.sunI;
+    key.intensity = byLamp ? l.lampKey * (1 - DIM.key * dim) : l.sunI;
     hemi.color.copy(l.col.sky);
     hemi.groundColor.copy(l.col.ground);
-    hemi.intensity = l.hemiI;
+    hemi.intensity = l.hemiI * (1 - DIM.air * dim);
 
     const u = this.wash.uniforms;
     (u.sunDir.value as Vector3).copy(l.sun);
@@ -666,12 +671,12 @@ export class Room {
     (u.w0.value as Vector3).set(l.at[0] + l.sun.x * far, WINDOW.up, l.at[1] + l.sun.z * far);
     // (how much of the sun shows on the page's board: its panes read as light, never glare)
     (u.sunCol.value as Color).copy(l.col.sun).convertLinearToSRGB().multiplyScalar(0.16 * Math.min(1, l.sunI / 1.4));
-    (u.lampCol.value as Color).copy(this.lamp).convertLinearToSRGB().multiplyScalar(0.1 * l.lamp);
+    (u.lampCol.value as Color).copy(this.lamp).convertLinearToSRGB().multiplyScalar(0.1 * l.lamp * (1 - dim));
     const shade = this.shade.copy(l.col.shade).convertLinearToSRGB();
-    u.shade.value = [shade.r, shade.g, shade.b, l.shadeA];
+    u.shade.value = [shade.r, shade.g, shade.b, l.shadeA + Math.max(0, DIM.shade - l.shadeA) * dim];
     // (the room beyond the table: its wall in the day's light, the sky in its window and the town's
     // lights after dark, its lamps, and the low sun's panes on the wall toward sunset)
-    this.backdrop?.light({ wall: l.col.wall, sky: l.col.out, town: l.lamp, lamp: this.lamp, lampOn: l.lamp, sun: l.col.sun, sunOn: Math.min(1, Math.max(0, (l.low - 0.5) / 0.35)) * Math.min(1, l.sunI / 1.4) });
+    this.backdrop?.light({ wall: l.col.wall, sky: l.col.out, town: l.lamp, lamp: this.lamp, lampOn: l.lamp * (1 - dim), sun: l.col.sun, sunOn: Math.min(1, Math.max(0, (l.low - 0.5) / 0.35)) * Math.min(1, l.sunI / 1.4) });
 
     if (this.grade) {
       const g = this.grade.uniforms;

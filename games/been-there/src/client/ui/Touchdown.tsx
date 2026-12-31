@@ -22,6 +22,7 @@ import { serverNow } from "../store";
 import { useWeather, weatherLabel } from "../weather";
 import { flightToFly, reducedMotion } from "./Board";
 import { SeatChip } from "./common";
+import { yearLine } from "./Midnight";
 
 interface Landing {
   id: number;
@@ -142,6 +143,8 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   const city = CITIES.find((c) => c.id === show.city);
   if (!city) return null;
   const clock = localClock(city.id, serverNow());
+  // (within a day of its New Year, how long it has to go, in the weather's place)
+  const eve = yearLine(city.id);
   const kind = wx ? weatherKind(wx.code) : null;
   const lang = getLang();
   const hello = HELLO[city.id];
@@ -164,8 +167,8 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
           {say && <p class="pc-say">{t("helloSay", { say, means: hello!.means[lang] })}</p>}
           <p class="pc-meta">
             {clock && t("localTime", { time: clock.time })}
-            {clock && wx && " · "}
-            {wx && weatherLabel(wx)}
+            {clock && (eve || wx) && " · "}
+            {eve ?? (wx && weatherLabel(wx))}
           </p>
         </div>
         <div class="pc-stamp">
@@ -218,6 +221,7 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
         </p>
         <p class="td-meta">
           {clock && `${t("localTime", { time: clock.time })} · `}
+          {eve && `${eve} · `}
           {wx && `${weatherLabel(wx)} · `}
           {tx(city.currency)}
         </p>

@@ -54,6 +54,7 @@ import { INK, Stamp3D, type StampIn } from "./stamp";
 import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
 import { askOnly, askScene, askShadows, built, open, pictures, sliceFor } from "./warm";
+import { RISE, dimDuring, type Shell } from "./year";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
 export interface CamIn {
@@ -146,6 +147,10 @@ export interface FrameIn {
   /** A team has just completed a set: fireworks over the middle of the board (sparks.ts), in these
    * colours (the team's, the set's), from `at` (Date.now() ms; another `key`, another show). */
   cheer?: { key: string; colors: string[]; at: number } | null;
+  /** The real New Year has come to these cities, or is about to (client/midnight.ts): their landmarks are up
+   * on their islands and rockets go up from them. `t`: ms from midnight; `show`: how long it goes on (ms);
+   * another `key`, another midnight. */
+  year?: { key: number; t: number; cities: string[]; shells: Shell[]; show: number } | null;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
   /** The latest landing (stamp.ts): a rubber stamp comes down beside the token and leaves its ink. */
@@ -216,6 +221,8 @@ const WARM = { env: 4000, set: Infinity, isles: 6000, asked: 8000, drawn: 2000, 
 const RING_TOY = 0.8;
 /** The islands with no team on turn. */
 const NOWHERE: IslesIn = { on: null, flight: null };
+/** How long before a city's New Year its landmark comes up on its island (ms: as the room goes dark). */
+const YEAR_UP = 4200;
 /** A traveler taken by a ride steps over to the ride's line in this long (s), then is where the ride says. */
 const RIDE_ONTO = 0.45;
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
@@ -740,6 +747,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const sparks = new Sparks();
   scene.add(sparks.points);
   const cheered: string[] = [];
+  /** The midnight being shown, and how many of its fireworks have gone up. */
+  const midnight = { key: 0, gone: 0 };
   // The two decks on the table and the card drawn from one (cards.ts): where the table has things on it.
   const cards = room && o.colors.card ? new Cards(R, o.colors.card) : null;
   if (cards) {
@@ -948,7 +957,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
     at(Math.PI - 0.4, 0.5, 1400, rim.position);
     if (room) {
       // (the room's own light for this moment of its day: the sun through the window, or the lamp)
-      const r = room.update(f.day ?? 0, yaw, key, hemi, eye, clock / 1000);
+      const r = room.update(f.day ?? 0, yaw, key, hemi, eye, clock / 1000, f.year ? dimDuring(f.year.t, f.year.show) : 0);
+      // (a firework lights what's under it for a moment: a little, and never by day)
+      const lit = f.year ? sparks.glow(clock / 1000) : null;
+      if (lit?.k) {
+        hemi.intensity += 0.7 * lit.k * r.lamp;
+        hemi.color.lerp(lit.color, 0.45 * lit.k * r.lamp);
+      }
       // (the board's own lights answer the room's: its street lamps, its windows, its pins' heads)
       lamps.update(r.lamp, dt);
       lampNow = r.lamp;
@@ -980,9 +995,28 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const turn = f.tokens.find((t) => t.now);
       const at = turn && (travelers.get(turn.seat)?.pos ?? spot.set(turn.x, 0, turn.y));
       const on = turn && at ? { deg: (Math.atan2(at.x, -at.z) * 180) / Math.PI, kind: turn.kind } : null;
-      islesBusy = isles.update({ ...NOWHERE, ...f.isles, on }, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches, stage === "live");
+      const feast = f.year && f.year.t > -YEAR_UP && f.year.t < f.year.show ? f.year.cities : null;
+      islesBusy = isles.update({ ...NOWHERE, ...f.isles, on, up: feast }, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches, stage === "live");
       // (a landmark coming up blows a little sand about)
       for (const id of isles.born.splice(0)) if (isles.place(id, spot)) sparks.dust(spot.x, spot.z, 34, sand);
+    }
+    if (f.year) {
+      const { key, t, cities, shells } = f.year;
+      if (midnight.key !== key) {
+        midnight.key = key;
+        midnight.gone = 0;
+      }
+      for (let next = shells[midnight.gone]; next && t / 1000 >= next.t - RISE; next = shells[midnight.gone]) {
+        const n = midnight.gone++;
+        const left = next.t - t / 1000;
+        // (a page that has only just opened, or was asleep: what has burst has burst)
+        if (left < -0.5) continue;
+        const id = cities[next.city] ?? cities[0];
+        const at = isles?.ready ? isles.place(id, spot) : null;
+        // (the big screen has the whole board in view, and is seen from across the room: bigger ones)
+        sparks.rocket(at?.x ?? 0, at?.z ?? 0, next, n, left, o.big ? 1.3 : 1);
+        if (n % 2 === 0) isles?.hop(id);
+      }
     }
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
