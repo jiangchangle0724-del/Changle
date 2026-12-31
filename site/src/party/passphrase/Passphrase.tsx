@@ -6,25 +6,35 @@ import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
-import { Choice, Toggle } from "../../games/Setup";
+import { Choice, Several, Toggle } from "../../games/Setup";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { shuffle } from "../../lib/random";
 import { haptic, sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
-import { allow, call, CALL_MS, cover, covers, dealWords, flip, foul, newTable, other, PICK_MS, split, stop, TEAMS, timeUp, troubleWith, waiting, type Table, type Team, type WordLang } from "../../shared/passphrase/rules";
+import { countWords, EXTRAS, type Extra } from "../../data/passphrase";
+import { holdBackground } from "../../lib/music";
+import { allow, call, CALL_MS, cover, covers, dealWords, flip, foul, mixedIn, newTable, other, PICK_MS, split, stop, TEAMS, timeUp, troubleWith, waiting, type Table, type Team, type WordLang } from "../../shared/passphrase/rules";
 import { usePenaltyText, useStore } from "../../store";
 import { standers, Stands, Teaming } from "../stand/Stand";
 import { Agents, Pair } from "./Agents";
-import { Board, flipSound, Killer, useArt } from "./Board";
+import { Board, Killer, useArt } from "./Board";
 import { HoldKey } from "./HoldKey";
 import { KeyCode } from "./KeyCode";
 import { keyLink } from "./keycode";
-import { Clue, Clues, Count, Past, Score, ShareTable, SureButton } from "./Parts";
+import { Clue, Clues, Count, Op, Past, Score, ShareTable, SureButton } from "./Parts";
 import { doubtSays, rulesText, teamName, troubleSays, whySays, wonSays } from "./say";
+import { Night } from "./Scene";
+import { lookFor, useSeenFirst, useShow, type Scene } from "./useShow";
 
 type Teams = Record<Team, string[]>;
-type Kept = { table: Table; teams: Teams | null; words: WordLang; van: boolean; timer: boolean; endsAt: number };
+/** (`van`: kept by a version from before there were packs) */
+type Kept = { table: Table; teams: Teams | null; words: WordLang; van?: boolean; packs?: Extra[]; night?: boolean; timer: boolean; endsAt: number };
+
+/** Three knocks, and somebody comes to the window. */
+const KNOCK_MS = 1250;
+/** From the last window of a game to the stamp for whoever lost: the window, the end, and time to be glad (as in the rooms). */
+const STAMP_MS = 6000;
 
 /** The captains look at the key on this phone, not on their own (what they said last time). */
 const HERE = "changle.passphrase.here";
@@ -75,22 +85,27 @@ export function Passphrase({ onBack }: { onBack: () => void }) {
 }
 
 function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, lang } = useStore();
+  const { players, lang, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const penalty = usePenalty();
   const run = useGameRun();
-  useArt();
+  useEffect(() => holdBackground(), []);
 
-  const [table, setTable] = useState<Table | null>(saved?.table ?? null);
+  /** the game as it is. What is on the screen is `table`, a few lines down: a window is seen before anything says whose it was */
+  const [real, setReal] = useState<Table | null>(saved?.table ?? null);
   const [words, setWords] = useState<WordLang>(saved?.words ?? lang);
-  const [van, setVan] = useState(saved?.van ?? false);
+  const [packs, setPacks] = useState<Extra[]>(saved?.packs ?? (saved?.van ? ["van"] : []));
+  const [late, setLate] = useState(saved?.night ?? false);
+  /** 午夜场 (never in family mode, whatever was picked before) */
+  const night = late && !family;
   const [timer, setTimer] = useState(saved?.timer ?? false);
   const [together, setTogether] = useState<boolean | null>(null);
   /** whose names are in which team, its captain first (null: nobody wrote names, or too few for teams) */
   const [teams, setTeams] = useState<Teams | null>(() => saved?.teams ?? (players.length >= 4 ? split(shuffle(players).map((p) => p.id)) : null));
   const [endsAt, setEndsAt] = useState(saved && saved.endsAt > Date.now() ? saved.endsAt : 0);
-  useKeepProgress<Kept>({ table: table!, teams, words, van, timer, endsAt }, !!table && table.phase !== "end");
+  useKeepProgress<Kept>({ table: real!, teams, words, packs, night, timer, endsAt }, !!real && real.phase !== "end");
+  useArt(real ? real.night : night);
 
   const [here, setHere] = useState(wasHere);
   /** the code for the captains is up */
@@ -100,8 +115,10 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const [word, setWord] = useState("");
   const [n, setN] = useState(2);
   const [picked, setPicked] = useState<number | null>(null);
-  const [fresh, setFresh] = useState<number | null>(null);
-  const [killer, setKiller] = useState(false);
+  /** the window somebody is knocking at, and the one that was opened last */
+  const [knocking, setKnocking] = useState<Scene["flipping"]>(null);
+  const [last, setLast] = useState<Scene["last"]>(null);
+  const { v: table, looking } = useSeenFirst(real, real && { over: real.phase === "end", table: real.words.join("|"), turn: `${real.phase} ${real.team}`, last, turns: real.turns }, (before) => before && real && { ...before, up: real.up, turns: real.turns });
   const paper = useRef<HTMLCanvasElement>(null);
   const after = useRef<number[]>([]);
   useEffect(() => () => after.current.forEach((t) => window.clearTimeout(t)), []);
@@ -117,37 +134,42 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   };
 
   /** Whatever changes the table goes through here: a copy, the clock for whoever is up now, and the end when it is one. */
+  const now = useRef(real);
+  now.current = real;
   const change = (what: (t: Table) => unknown) => {
-    if (!table) return;
-    const next: Table = structuredClone(table);
+    const was = now.current;
+    if (!was) return;
+    const next: Table = structuredClone(was);
     what(next);
-    if (next.step === table.step) return;
-    if (next.phase !== table.phase || next.team !== table.team || next.turns.length !== table.turns.length) {
+    if (next.step === was.step) return;
+    // (one more window is open: everybody watches it)
+    const i = next.up.findIndex((x, k) => x && !was.up[k]);
+    if (i >= 0) setLast({ i, what: next.key[i], at: next.step });
+    if (next.phase !== was.phase || next.team !== was.team || next.turns.length !== was.turns.length) {
       setEndsAt(timer && next.phase !== "end" ? Date.now() + (next.phase === "call" ? CALL_MS : PICK_MS) : 0);
       setWord("");
       setN(2);
       setOpen(false);
     }
     setPicked(null);
-    setTable(next);
-    if (next.phase === "end" && table.phase !== "end") finish(next);
+    setReal(next);
+    now.current = next;
+    if (next.phase === "end" && was.phase !== "end") finish(next, i);
     return next;
   };
 
-  const finish = (t: Table) => {
+  const finish = (t: Table, i: number) => {
     const killed = t.why === "killer";
-    if (killed) later(700, () => setKiller(true));
     const lost = t.coop && t.winner !== "red";
     if (!lost)
-      later(killed ? 3800 : 900, () => {
-        sfx.win();
+      later((i < 0 ? 0 : lookFor({ i, what: t.key[i] }, t.turns)) + 300, () => {
         haptic([20, 40, 60]);
         if (reduced()) return;
         confetti(paper.current, { x: 0.1, y: 0.7, angle: -62, spread: 50, count: 80 });
         confetti(paper.current, { x: 0.9, y: 0.7, angle: -118, spread: 50, count: 80 });
       });
     if (t.coop && !lost) return;
-    later(killed ? 4000 : 1700, () => {
+    later(STAMP_MS, () => {
       const note = whySays(t, zh, waiting(t, "blue"));
       if (t.coop) penalty.show({ who: [], kind: "everyone", note });
       else penalty.show({ who: paying(other(t.winner!)), kind: killed ? "two" : "sip", note });
@@ -155,23 +177,26 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   };
 
   const deal = () => {
-    const dealt = dealWords({ lang: words, van, recent: seenWords(), rand: Math.random });
+    // (what was still to come of the game before)
+    after.current.forEach((t) => window.clearTimeout(t));
+    after.current = [];
+    const dealt = dealWords({ lang: words, extras: packs, night, recent: seenWords(), rand: Math.random });
     keepSeen(dealt, 100);
-    const t = newTable({ words: dealt, lang: words, coop, rand: Math.random });
+    const t = newTable({ words: dealt, lang: words, coop, night, rand: Math.random });
     // (a game later somebody else is captain)
-    if (table && teams) setTeams({ red: [...teams.red.slice(1), teams.red[0]], blue: [...teams.blue.slice(1), teams.blue[0]] });
-    if (table) track("again", "passphrase", "one");
-    setTable(t);
+    if (real && teams) setTeams({ red: [...teams.red.slice(1), teams.red[0]], blue: [...teams.blue.slice(1), teams.blue[0]] });
+    if (real) track("again", "passphrase", "one");
+    setReal(t);
     setPicked(null);
-    setFresh(null);
+    setKnocking(null);
+    setLast(null);
     setWord("");
     setN(2);
     // (the sand-glass waits for the captains to have their key)
     setEndsAt(timer && here ? Date.now() + CALL_MS : 0);
-    sfx.shuffle();
     haptic(12);
-    // (the cards are seen to be dealt first)
-    if (!here) later(650, () => setCode(true));
+    // (the lights come on first, and the operation has a name)
+    if (!here) later(2300, () => setCode(true));
   };
 
   /** The captains have the key: on their own phones, or here. */
@@ -179,20 +204,19 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     setCode(false);
     setHere(onThis);
     keepHere(onThis);
-    if (timer && !endsAt && table?.phase === "call") setEndsAt(Date.now() + CALL_MS);
+    if (timer && !endsAt && real?.phase === "call") setEndsAt(Date.now() + CALL_MS);
   };
 
-  const show = (i: number) => {
-    setFresh(i);
-    later(1700, () => setFresh((f) => (f === i ? null : f)));
-  };
+  /** Three knocks, somebody comes to the window, and the blind goes up. (The sand-glass waits as long.) */
   const flipIt = (i: number) => {
-    if (!table) return;
-    const was = table;
-    const next = change((t) => flip(t, i));
-    if (!next) return;
-    show(i);
-    flipSound(next.key[i], was.team, was.turns[was.turns.length - 1].hits.length);
+    if (!real || knocking || real.up[i]) return;
+    setKnocking({ i, at: Date.now() + KNOCK_MS });
+    setPicked(null);
+    if (endsAt) setEndsAt(endsAt + KNOCK_MS);
+    later(KNOCK_MS, () => {
+      setKnocking(null);
+      change((t) => flip(t, i));
+    });
   };
   const [wrong, setWrong] = useState(false);
   const coverIt = (i: number) => {
@@ -203,8 +227,6 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       return;
     }
     setWrong(false);
-    show(i);
-    sfx.flip();
   };
 
   // the sand-glass, when they asked for one. Seconds in the bar; at nothing the turn goes over
@@ -231,6 +253,11 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   }, [endsAt]);
 
   const trouble = useMemo(() => (table?.phase === "call" && word.trim() ? troubleWith(word, table) : null), [word, table]);
+  const shown = useMemo(() => table?.key.map((k, i) => (table.phase === "end" || table.up[i] ? k : null)) ?? [], [table]);
+  const show = useShow(
+    table && { phase: table.phase, coop: table.coop, night: !!table.night, team: table.team, words: table.words, shown, turns: table.turns, waiting: { red: waiting(table, "red"), blue: waiting(table, "blue") }, flipping: knocking, last, winner: table.winner, why: table.why },
+    { sounds: true, lead: true, zh },
+  );
   const rules = rulesText(lang, custom).map((line) => <p key={line}>{line}</p>);
   const shell = { title: GAME_BY_ID.passphrase.name, rules, onBack, penalty: penalty.call, onPenaltyDone: penalty.done };
 
@@ -240,12 +267,12 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       <GameShell
         {...shell}
         setup={{
-          says: [coop ? (zh ? "合作" : "Together") : zh ? "两队对战" : "Two teams", wordsSay(words, zh), van && (zh ? "加温哥华的词" : "Vancouver words too"), timer && (zh ? "有沙漏" : "Sand-glass")],
+          says: [coop ? (zh ? "合作" : "Together") : zh ? "两队对战" : "Two teams", wordsSay(words, zh), packsSay(packs, night, zh), timer && (zh ? "有沙漏" : "Sand-glass")],
           children: (
             <>
               <Choice
                 label={zh ? "怎么玩" : "How"}
-                note={coop ? (zh ? "2 到 3 个人：一个队长，其他人翻牌。每轮之后队长替对方盖掉一个特工" : "Two or three of you: one captain, the rest guess. After every turn the captain covers one enemy agent") : zh ? "4 个人以上。3 个人就两个队长，中间那个人两边都帮" : "Four or more. With three: two captains, and one agent who guesses for both"}
+                note={coop ? (zh ? "2 到 3 个人：一个队长，其他人敲窗。每轮之后队长替对方放走一个特工" : "Two or three of you: one captain, the rest knock. After every turn the captain lets one enemy agent get away") : zh ? "4 个人以上。3 个人就两个队长，中间那个人两边都帮" : "Four or more. With three: two captains, and one agent who guesses for both"}
                 value={coop}
                 options={[
                   { value: false, label: zh ? "两队对战" : "Two teams" },
@@ -253,17 +280,18 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
                 ]}
                 onPick={setTogether}
               />
-              <Words zh={zh} words={words} van={van} onWords={setWords} onVan={setVan} />
+              <Words zh={zh} words={words} packs={packs} night={night} family={family} onWords={setWords} onPacks={setPacks} onNight={setLate} />
               <Toggle label={zh ? "沙漏" : "Sand-glass"} note={zh ? "队长 2 分钟，队员 90 秒" : "Two minutes for the captain, 90 seconds for the team"} on={timer} onChange={setTimer} />
             </>
           ),
         }}
         actions={
           <button type="button" className="btn btn-primary btn-lg" onClick={deal}>
-            {zh ? "发牌" : "Deal"}
+            {zh ? "开始行动" : "Start"}
           </button>
         }
       >
+        <Night night={night} />
         <div className="stand-lobby">
           <p className="stand-line"><Clauses>{here
               ? coop
@@ -307,13 +335,11 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const { team, phase } = table;
   const turn = table.turns[table.turns.length - 1];
   const over = phase === "end";
-  const shown = table.key.map((k, i) => (over || table.up[i] ? k : null));
   const cap = captain(team);
-  const covering = covers(table);
+  const covering = looking ? null : covers(table);
   const status = over ? undefined : timer && endsAt ? ({ kind: "timer", secondsLeft: secs, urgentAt: 10 } as const) : ({ kind: "round", current: table.turns.length + (phase === "call" ? 1 : 0) } as const);
 
   const cryFoul = () => {
-    sfx.buzz();
     change((t) => foul(t));
   };
 
@@ -333,15 +359,14 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       )}
       {!asking && !open && (covering && (phase === "cover" || picked !== null) ? (
         <button type="button" className="btn btn-primary btn-lg psp-go" disabled={picked === null} onClick={() => picked !== null && coverIt(picked)}>
-          {picked === null ? (zh ? "点一张蓝队的" : "Tap a blue one") : zh ? `盖掉「${table.words[picked]}」` : `Cover "${table.words[picked]}"`}
+          {picked === null ? (zh ? "点一扇蓝队的" : "Tap a blue one") : phase === "cover" ? (zh ? `放走「${table.words[picked]}」` : `Let "${table.words[picked]}" go`) : zh ? `接走「${table.words[picked]}」` : `Get "${table.words[picked]}" out`}
         </button>
       ) : (
         <button
           type="button"
           className="btn btn-primary btn-lg"
-          disabled={!!trouble?.sure}
+          disabled={!!trouble?.sure || looking}
           onClick={() => {
-            sfx.woodblock(1.2);
             haptic(12);
             change((t) => call(t, word, n, trouble));
           }}
@@ -355,7 +380,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       <button type="button" className="btn btn-ghost btn-lg" onClick={cryFoul}>
         {zh ? "犯规" : "Foul"}
       </button>
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => (sfx.woodblock(1.2), change((t) => allow(t)))}>
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => (sfx.tap(), change((t) => allow(t)))}>
         {zh ? "同意" : "Allow it"}
       </button>
     </>
@@ -364,7 +389,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       <button
         type="button"
         className="btn btn-ghost btn-lg"
-        disabled={!turn.hits.length}
+        disabled={!turn.hits.length || !!knocking || looking}
         onClick={() => {
           sfx.woodblock(0.9);
           change((t) => stop(t));
@@ -372,12 +397,12 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       >
         {zh ? "就这些" : "That'll do"}
       </button>
-      <button type="button" className="btn btn-primary btn-lg psp-go" disabled={picked === null} onClick={() => picked !== null && flipIt(picked)}>
-        {picked === null ? (zh ? "点一张牌" : "Tap a card") : zh ? `翻开「${table.words[picked]}」` : `Turn "${table.words[picked]}"`}
+      <button type="button" className="btn btn-primary btn-lg psp-go" disabled={picked === null || !!knocking} onClick={() => picked !== null && flipIt(picked)}>
+        {knocking ? (zh ? "咚咚咚…" : "Knock, knock…") : picked === null ? (zh ? "点一扇窗" : "Tap a window") : zh ? `敲「${table.words[picked]}」` : `Knock on "${table.words[picked]}"`}
       </button>
     </>
   );
-  const tappable = phase === "pick" || (!!covering && !open && !asking);
+  const tappable = !looking && ((phase === "pick" && !knocking) || (!!covering && !open && !asking));
 
   // under the cards, always in the same place: what is going on, and what there is to do about it (as on everyone's own phone)
   const who = table.coop ? (zh ? "队长" : "Captain") : zh ? `${teamName(team, true)}${cap ? ` · ${cap}` : ""}` : `${teamName(team, false)}${cap ? ` · ${cap}` : ""}`;
@@ -387,14 +412,14 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     asking || open ? (
       <h2>{zh ? "其他人转头！" : "Everyone else, look away!"}</h2>
     ) : phase === "cover" ? (
-      <p>{wrong ? (zh ? "这张不是蓝队的，看清底牌再点" : "That one isn't blue. Look at the key again") : zh ? "队长替对方盖掉一个蓝队特工，盖哪个你挑" : "Captain, cover one blue agent for the other side: whichever you like"}</p>
+      <p>{wrong ? (zh ? "这扇不是蓝队的，看清底牌再点" : "That one isn't blue. Look at the key again") : zh ? "队长替对方放走一个蓝队特工，放哪个你挑" : "Captain, let one blue agent get away: whichever you like"}</p>
     ) : phase === "call" ? (
       trouble ? (
         <p className="psp-warn" role="alert">
           {trouble.sure || table.coop ? troubleSays(trouble, zh) : doubtSays(trouble, zh)}
         </p>
       ) : covering ? (
-        <p>{wrong ? (zh ? "这张不是你们队的，看清底牌再点" : "That one isn't yours. Look at the key again") : zh ? `对方犯规了。${who}：可以先点一张自己队的盖掉` : `They broke the rules. ${who}: you may first tap one of your own agents and cover it`}</p>
+        <p>{wrong ? (zh ? "这扇不是你们队的，看清底牌再点" : "That one isn't yours. Look at the key again") : zh ? `对方犯规了。${who}：可以先点一扇自己队的接走` : `They broke the rules. ${who}: you may first tap one of your own agents and get them out`}</p>
       ) : (
         <h2>{zh ? `${who} 报暗号` : `${who}, your clue`}</h2>
       )
@@ -403,7 +428,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
         <b>{zh ? `「${turn.word}」行吗？` : `Is "${turn.word}" allowed?`}</b> {turn.doubt && troubleSays(turn.doubt, zh)}
       </p>
     ) : (
-      <Clue turn={turn} left={table.left} zh={zh} />
+      <Clue turn={turn} left={looking ? undefined : table.left} zh={zh} />
     );
   const does =
     asking || open ? (
@@ -435,7 +460,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       past
     ) : (
       <>
-        {early ? <p className="hint">{zh ? "商量好，点一张，再翻开" : "Agree on a card, tap it, then turn it"}</p> : past}
+        {early ? <p className="hint">{zh ? "商量好，点一扇，再敲" : "Agree on a window, tap it, then knock"}</p> : past}
         {!table.coop && (
           <SureButton ask={zh ? "确定犯规？" : "Sure it's a foul?"} onSure={cryFoul}>
             <Flag size={16} aria-hidden="true" /> {zh ? "犯规" : "Foul"}
@@ -447,14 +472,30 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   return (
     <GameShell {...shell} status={status} actions={actions} recap={<Clues turns={table.turns} words={table.words} owners={shown} zh={zh} />}>
       <canvas ref={paper} className="psp-confetti" aria-hidden="true" />
-      <Score zh={zh} waiting={{ red: waiting(table, "red"), blue: waiting(table, "blue") }} first={table.first} turn={over ? null : team} />
-      <Board words={table.words} shown={shown} up={table.up} zh={zh} keyed={open && !over ? table.key : null} first={table.first} picked={picked} fresh={fresh} over={over} onTap={tappable ? (i) => (sfx.tap(), haptic(8), setWrong(false), setPicked(picked === i ? null : i)) : undefined} />
+      <Night night={table.night} />
+      <Board
+        words={table.words}
+        shown={shown}
+        up={table.up}
+        zh={zh}
+        night={table.night}
+        turns={table.turns}
+        keyed={open && !over ? table.key : null}
+        first={table.first}
+        picked={picked}
+        flipping={knocking?.i}
+        over={over}
+        show={show}
+        onTap={tappable ? (i) => (sfx.tap(), haptic(8), setWrong(false), setPicked(picked === i ? null : i)) : undefined}
+      />
+      <Score zh={zh} waiting={{ red: waiting(table, "red"), blue: waiting(table, "blue") }} onTheWay={show.onTheWay} first={table.first} turn={over ? null : team} />
       {over ? (
         <div className="psp-talk" data-team={table.winner!} aria-live="polite">
+          <Op words={table.words} night={table.night} zh={zh} />
           <h2>{wonSays(table, zh)}</h2>
           <p>{whySays(table, zh, waiting(table, "blue"))}</p>
           <Clues turns={table.turns} words={table.words} owners={shown} zh={zh} />
-          <ShareTable make={() => ({ lang, words: table.words, owners: table.key, up: table.up, turns: table.turns, winner: table.winner, why: table.why, coop: table.coop })} />
+          <ShareTable make={() => ({ lang, night: table.night, words: table.words, owners: table.key, up: table.up, turns: table.turns, winner: table.winner, why: table.why, coop: table.coop })} />
           {run && <NextUp after="passphrase" onStart={run.next} onAll={onBack} />}
         </div>
       ) : (
@@ -476,20 +517,35 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           gel={GAME_BY_ID.passphrase.gel}
         />
       )}
-      {killer && <Killer zh={zh} onDone={() => setKiller(false)} />}
+      {show.killer && <Killer zh={zh} onDone={() => show.setKiller(false)} />}
     </GameShell>
   );
 }
 
 export const wordsSay = (w: WordLang, zh: boolean) => (w === "mix" ? (zh ? "中英混合" : "Both languages") : w === "zh" ? (zh ? "中文词" : "Chinese words") : zh ? "英文词" : "English words");
 
-/** Which words: not the same question as the language of the buttons. */
-export function Words({ zh, words, van, onWords, onVan }: { zh: boolean; words: WordLang; van: boolean; onWords: (w: WordLang) => void; onVan: (on: boolean) => void }) {
+const PACKS: Record<Extra, { zh: string; en: string }> = {
+  van: { zh: "温哥华", en: "Vancouver" },
+  food: { zh: "吃喝", en: "Food" },
+  fun: { zh: "玩乐", en: "Fun & games" },
+  net: { zh: "网上", en: "Online" },
+  away: { zh: "出门", en: "Travel" },
+  tale: { zh: "神话江湖", en: "Myths" },
+  work: { zh: "上班上学", en: "Work & school" },
+};
+/** what is mixed in, for the line over the settings (nothing: nothing to say) */
+export const packsSay = (packs: readonly Extra[], night: boolean, zh: boolean) =>
+  night ? (zh ? "午夜场" : "After dark") : packs.length > 2 ? (zh ? `加 ${packs.length} 包词` : `${packs.length} more packs`) : packs.length ? `${zh ? "加" : "with "}${packs.map((p) => PACKS[p][zh ? "zh" : "en"]).join(zh ? "、" : " and ")}` : false;
+
+/** Which words: not the same question as the language of the buttons. `family`: the grown-ups' aren't offered. */
+export function Words({ zh, words, packs, night, family, onWords, onPacks, onNight }: { zh: boolean; words: WordLang; packs: readonly Extra[]; night: boolean; family: boolean; onWords: (w: WordLang) => void; onPacks: (p: Extra[]) => void; onNight: (on: boolean) => void }) {
+  const many = words === "mix" ? countWords("zh") + countWords("en") : countWords(words);
+  const n = mixedIn(packs.length);
   return (
     <>
       <Choice
-        label={zh ? "桌上的词" : "The words"}
-        note={words === "mix" ? (zh ? "每张卡一种语言，两种各一半。暗号用哪种都行，就是不能直接翻译" : "Half the cards in each. Clues in either language, but no translating a card") : zh ? "和界面用什么语言没关系" : "Whatever language the buttons are in"}
+        label={zh ? "窗上的词" : "The words"}
+        note={words === "mix" ? (zh ? "两种语言各一半。暗号用哪种都行，就是不能直接翻译" : "Half the windows in each. Clues in either language, but no translating a word") : zh ? "和界面用什么语言没关系" : "Whatever language the buttons are in"}
         value={words}
         options={[
           { value: "zh", label: "中文" },
@@ -498,7 +554,23 @@ export function Words({ zh, words, van, onWords, onVan }: { zh: boolean; words: 
         ]}
         onPick={onWords}
       />
-      <Toggle label={zh ? "加温哥华的词" : "Vancouver words"} note={zh ? "25 张里混进 8 张" : "Eight of the twenty-five"} on={van} onChange={onVan} />
+      {!family && (
+        <Toggle
+          label={zh ? "午夜场（成人版）" : "After dark (adults only)"}
+          note={zh ? "整栋楼变成午夜旅馆，25 个全是成人词。都成年、都愿意才玩" : "The building turns into a motel, and every word is for grown-ups. Only if all of you are, and want to"}
+          on={night}
+          onChange={onNight}
+        />
+      )}
+      {!night && (
+        <Several
+          label={zh ? "混进来的主题" : "Mix in"}
+          note={n ? (zh ? `25 扇窗里有 ${n} 扇是这些` : `${n} of the 25 windows`) : zh ? `不选就是日常词。一共 ${many} 个，一局换一批` : `None picked: everyday words. ${many} in all, new ones every game`}
+          picked={[...packs]}
+          options={EXTRAS.map((p) => ({ value: p, label: PACKS[p][zh ? "zh" : "en"] }))}
+          onToggle={(p) => onPacks(packs.includes(p) ? packs.filter((x) => x !== p) : [...packs, p])}
+        />
+      )}
     </>
   );
 }
