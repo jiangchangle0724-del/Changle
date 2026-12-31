@@ -101,9 +101,8 @@ function Glance({ c, year, now, many, categoryText, review }: { c: ReportCurrenc
   // (the least only of the months gone by: the one still going always looks small)
   const gone = months.filter((i) => `${year}-${String(i + 1).padStart(2, "0")}` < now);
   const least = gone.reduce((best, i) => (c.spending.months[i]! < c.spending.months[best]! ? i : best), gone[0]!);
-  // (the biggest category, or what has none when that is more)
-  const first = c.spendingRows[0];
-  const top = first && first.total >= c.unsortedOut.total ? { name: categoryText(first.category), total: first.total } : c.unsortedOut.total > 0 ? { name: categoryText(null), total: c.unsortedOut.total } : null;
+  // (what has no category is no category: it is named after the biggest one, and only where it is more)
+  const first = c.spendingRows[0], top = first && first.total > 0 ? first : null, unfiled = c.unsortedOut.total;
   const of = (r: Row): number => at === null ? r.total : r.months[at]!;
   const when = at === null ? t("reportWhole", { year }) : monthText(`${year}-${String(at + 1).padStart(2, "0")}`);
   const look = at === null ? undefined : review?.(at);
@@ -126,7 +125,8 @@ function Glance({ c, year, now, many, categoryText, review }: { c: ReportCurrenc
       {at === null ? <ul class="glance-facts">
         {peak > 0 && <li>{t("reportMost", { month: monthName(most), amount: amount(c.spending.months[most]!) })}</li>}
         {peak > 0 && gone.length > 1 && least !== most && <li>{t("reportLeast", { month: monthName(least), amount: amount(c.spending.months[least]!) })}</li>}
-        {top && c.spending.total > 0 && <li>{t("reportTop", { category: top.name, amount: amount(top.total), share: shareText(top.total, c.spending.total) })}</li>}
+        {top && c.spending.total > 0 && <li>{t("reportTop", { category: categoryText(top.category), amount: amount(top.total), share: shareText(top.total, c.spending.total) })}</li>}
+        {unfiled > (top?.total ?? 0) && c.spending.total > 0 && <li>{t("reportUnfiled", { amount: amount(unfiled), share: shareText(unfiled, c.spending.total) })}</li>}
         {!known && <li class="month-blind">{parted(t(some ? "reportPart" : "monthBlind"))}</li>}
       </ul> : <div class="row glance-facts">
         {look && <button type="button" class="btn btn-primary" onClick={look}>{t("reviewOpen", { month: monthName(at) })}</button>}

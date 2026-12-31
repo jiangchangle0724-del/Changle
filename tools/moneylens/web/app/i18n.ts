@@ -324,6 +324,7 @@ const STRINGS = {
   reportMost: { zh: "花得最多：{month}，{amount}", en: "Most spent: {month}, {amount}" },
   reportLeast: { zh: "花得最少：{month}，{amount}", en: "Least spent: {month}, {amount}" },
   reportTop: { zh: "最大的一类：{category}，{amount}（{share}）", en: "Biggest category: {category}, {amount} ({share})" },
+  reportUnfiled: { zh: "还没分类：{amount}（{share}）", en: "Not filed yet: {amount} ({share})" },
   budgetsOverCount: { zh: "{n} 类超了预算", en: "{n} {n:category|categories} over budget" },
   rulesHeading: { zh: "分类规则", en: "Category rules" },
   namesHeading: { zh: "商家名", en: "Merchant names" },
