@@ -44,6 +44,7 @@ export function GuestStage({
   go = false,
   tv = false,
   ref,
+  onGo,
   onOver,
   ...bit
 }: Omit<BitProps, "tv"> & {
@@ -51,6 +52,8 @@ export function GuestStage({
   playing: boolean;
   /** they know the moves: on with the dance */
   go?: boolean;
+  /** the lesson is over (by itself, or skipped) */
+  onGo?: () => void;
   /** on the big screen: inside its picture, nothing to press */
   tv?: boolean;
   ref?: Ref<GuestHandle>;
@@ -92,7 +95,7 @@ export function GuestStage({
   const stage = (
     <div className="tg-stage" data-on={playing || undefined} data-tv={tv || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
       {guest.game === "dance" ? (
-        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} tv={tv} playing={playing} go={go} onOver={(how) => over.current(how)} />
+        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} tv={tv} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
         playing && <Piece key={bit.seed} guest={guest} {...bit} tv={tv} onOver={(how) => over.current(how)} />
       )}
@@ -155,7 +158,7 @@ type BitIs = "here" | "on" | "dance" | "over" | "gone";
 /** nothing heard from it by then: it isn't coming */
 const LOST_MS = 14_000;
 
-function Dance({ song, guest, lang, people, tv, playing, go, onOver, ref }: { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; tv: boolean; playing: boolean; go: boolean; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> }) {
+function Dance({ song, guest, lang, people, tv, playing, go, onGo, onOver, ref }: { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; tv: boolean; playing: boolean; go: boolean; onGo?: () => void; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> }) {
   const frame = useRef<HTMLIFrameElement>(null);
   // (the page is asked for once: another language on the way would start it over)
   const [said] = useState(lang);
@@ -182,10 +185,13 @@ function Dance({ song, guest, lang, people, tv, playing, go, onOver, ref }: { so
 
   const over = useRef(onOver);
   over.current = onOver;
+  const going = useRef(onGo);
+  going.current = onGo;
   useEffect(() => {
     const hear = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
       const now = (e.data as { bit?: BitIs } | null)?.bit;
+      if (now === "dance") going.current?.();
       if (now === "here" || now === "on" || now === "dance") setIs(now);
       else if (now === "over" || now === "gone") over.current("done");
     };

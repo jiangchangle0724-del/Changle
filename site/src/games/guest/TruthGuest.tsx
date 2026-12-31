@@ -1,8 +1,8 @@
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, Smartphone } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { DANCE_SONGS, GUESTS, type Guest } from "../../data/truthGuests";
 import type { Lang } from "../../i18n";
-import type { TruthShown } from "../../shared/protocol";
+import type { TruthShow, TruthShown } from "../../shared/protocol";
 import { Art } from "../../ui/Art";
 import "./guest.css";
 
@@ -36,6 +36,7 @@ export function TruthGuest({ guest, lang, also = false }: { guest: Guest; lang: 
   const name = guestName(guest, lang);
   const other = guestName(guest, lang === "zh" ? "en" : "zh");
   const game = GUESTS[guest.game].name;
+  const by = [also && other !== name && other, guest.game === "dance" && DANCE_SONGS[guest.song].by].filter(Boolean).join(" · ");
   return (
     <div className="td-guest" style={lightOf(guest)}>
       <span className="td-guest-lights" aria-hidden="true" />
@@ -45,8 +46,7 @@ export function TruthGuest({ guest, lang, also = false }: { guest: Guest; lang: 
           {guest.game === "dance" && <span>{game[lang]}</span>}
         </p>
         <p className="td-guest-name">{name}</p>
-        {also && other !== name && <p className="td-guest-by" lang={lang === "zh" ? "en" : "zh-CN"}>{other}</p>}
-        {guest.game === "dance" && <p className="td-guest-by">{DANCE_SONGS[guest.song].by}</p>}
+        {by && <p className="td-guest-by">{by}</p>}
       </div>
       <GuestPic guest={guest} className="td-guest-pic" />
     </div>
@@ -64,9 +64,30 @@ export function TruthGuestLine({ guest, lang, kind }: { guest: Guest; lang: Lang
   );
 }
 
-/** Under the words: what the button brings; once it has been played, how it went, and the way to have it again. */
-export function GuestFoot({ guest, shown, lang, onAgain }: { guest: Guest; shown?: TruthShown; lang: Lang; onAgain?: () => void }) {
+/** While it plays somewhere else, what everybody else does. `by`: whose phone it is on. */
+export function watchSays({ guest, on }: TruthShow, by: string, zh: boolean): string {
+  if (guest.game === "crack") return zh ? `去逗 ${by} 笑！` : `Go make ${by} laugh!`;
+  if (guest.game === "topoff") return zh ? `盯着 ${by}，看水洒了没！` : `Watch ${by}. Is the water spilling?`;
+  const where = on === "tv" ? (zh ? "看电视" : "Watch the TV") : zh ? `看 ${by} 的手机` : `Watch ${by}'s phone`;
+  if (guest.game === "dance") return zh ? `${where}，跟着一起跳！` : `${where} and dance along!`;
+  return zh ? `${where}，音乐一停就别动！` : `${where}. When the music stops, don't move!`;
+}
+
+/** Under the words: what the button brings; while it plays somewhere else, where to look; once it has been played, how it went, and the way to have it again. */
+export function GuestFoot({ guest, shown, watch, lang, onAgain, onPhone }: { guest: Guest; shown?: TruthShown; /** it's on: what to do meanwhile (watchSays) */ watch?: string; lang: Lang; onAgain?: () => void; /** nobody can see it there: onto this phone */ onPhone?: () => void }) {
   const g = GUESTS[guest.game];
+  if (watch)
+    return (
+      <div className="td-guest-foot" data-how="on">
+        <p role="status">{watch}</p>
+        {onPhone && (
+          <button type="button" className="td-swap" onClick={onPhone}>
+            <Smartphone aria-hidden="true" />
+            {lang === "zh" ? "用我的手机放" : "On my phone"}
+          </button>
+        )}
+      </div>
+    );
   return (
     <div className="td-guest-foot" data-how={shown}>
       <p role={shown ? "status" : undefined}>{shown ? (g[shown] ?? g.done)[lang] : g.brings[lang]}</p>

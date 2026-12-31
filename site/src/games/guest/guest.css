@@ -3,13 +3,14 @@
 /* ---------- light bulbs along the card's edge ---------- */
 .td-bulbs {
   --wide: 15px;
+  --bulb: 19px;
   position: absolute;
   inset: 0;
   padding: var(--wide);
   border-radius: inherit;
   /* (as many as fit: the last one is as far from the corner as the first) */
   background:
-    radial-gradient(circle, var(--color-paper) 0 2.2px, var(--gel-lemon) 3px, color-mix(in oklab, var(--gel-honey) 55%, transparent) 3.8px, transparent 6.4px) 0 0 / 19px 19px round,
+    radial-gradient(circle, var(--color-paper) 0 calc(var(--bulb) * 0.116), var(--gel-lemon) calc(var(--bulb) * 0.158), color-mix(in oklab, var(--gel-honey) 55%, transparent) calc(var(--bulb) * 0.2), transparent calc(var(--bulb) * 0.337)) 0 0 / var(--bulb) var(--bulb) round,
     var(--night);
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -279,6 +280,11 @@
   position: absolute;
   z-index: 20;
 }
+/* (the table's code would lie over it) */
+:has(> .tvtd .tg-stage[data-on]) > .tv-corner {
+  opacity: 0;
+  pointer-events: none;
+}
 .tg-frame {
   position: absolute;
   inset: 0;
@@ -360,6 +366,9 @@
   inset: auto var(--gutter) max(var(--space-4), var(--safe-bottom));
   width: auto;
 }
+.tg-top > .tg-stops {
+  align-self: center;
+}
 .tg-top {
   position: relative;
   z-index: 3;
@@ -400,6 +409,7 @@
 /* 木头人: how many times it has stopped */
 .tg-stops {
   display: flex;
+  align-self: flex-start;
   gap: var(--space-2);
   margin: 0;
   padding: var(--space-2) var(--space-3);

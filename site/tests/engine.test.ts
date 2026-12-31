@@ -1066,7 +1066,7 @@ test("truth: 串场, a dare played with a piece of another game: on the TV or a 
   const at = v("p2").show!.at;
   ok(v("p2").show?.on === "tv" && v("p2").show?.by === "p1" && at === clock && !v("p2").show?.go, "the one picked starts it on the big screen, for everybody");
   clock += 1000;
-  t.g("p1", "show", { on: "phone" });
+  t.g("p1", "show", { on: "tv" });
   ok(v("p2").show?.on === "tv" && v("p2").show?.at === at, "a second tap starts nothing over");
   t.g("p2", "showGo");
   ok(!v("p2").show?.go, "only the one picked, or the host, may skip the lesson");
@@ -1079,8 +1079,16 @@ test("truth: 串场, a dare played with a piece of another game: on the TV or a 
   t.g("p1", "show", { on: "phone" });
   ok(v("p2").show?.on === "phone" && v("p2").shown === "done", "again, on their own phone");
   ok(!t.eng.screenAct("tv-one", { x: "showOver", at: clock }) && !!v("p2").show, "which a screen can't end");
-  t.g("p1", "showOver", { at: clock, how: "stop" });
-  ok(!v("p2").show && v("p2").shown === "done", "stopped halfway: it had been danced before");
+  t.g("p1", "showOver", { at: clock });
+  ok(!v("p2").show && v("p2").shown === "done", "stopped halfway: the card says it has been played, and they say whether that was it");
+  // on the big screen, and then not: nobody could see it there
+  t.g("p1", "show", { on: "tv" });
+  clock += 500;
+  t.g("p1", "show", { on: "phone" });
+  ok(v("p2").show?.on === "phone" && v("p2").show?.at === clock && v("p2").show?.by === "p1", "off the big screen, onto their own phone");
+  ok(!t.eng.screenAct("tv-one", { x: "showGo" }) && !v("p2").show?.go, "which the big screen has no say in any more");
+  t.g("p1", "show", { on: "tv" });
+  ok(v("p2").show?.on === "phone", "and not back again in the middle of it");
   t.g("p1", "done");
   ok(v("p2").phase === "spin" && v("p2").spinner === "p1" && v("p2").tally?.p1?.d === 1 && !v("p2").guest && !v("p2").shown, "and the bottle goes on, with the dare counted");
 
@@ -1129,9 +1137,10 @@ test("truth: 串场, a dare played with a piece of another game: on the TV or a 
   t.g(up, "show", { on: "phone" });
   t.g("tv", "showOver");
   ok(!!v("p0").show, "a watching phone doesn't end what another phone plays");
-  t.g(up, "showOver", { how: "stop" });
-  ok(!v("p0").show && !v("p0").shown, "stopped halfway the first time: not danced yet");
+  t.g(up, "showOver");
   t.g(up, "show", { on: "tv" });
+  t.g("tv", "showGo", { at: v("p0").show!.at });
+  ok(v("p0").show?.go === true, "it says when its lesson is over, so no phone offers to skip it any more");
   t.g("tv", "showOver", { at: v("p0").show!.at });
   ok(!v("p0").show && v("p0").shown === "done", "it ends what it showed itself");
   ({ seed, clock } = was);

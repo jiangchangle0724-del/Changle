@@ -430,13 +430,15 @@ function ResultsBoard({ v, r, fresh }: { v: HudView; r: Results; fresh: boolean 
 }
 
 /** A short turn on a phone: what there is to press, along the bottom (on a TV the phones have it). */
-function BitBar({ b, song }: { b: BitView; song: HudView["song"] }) {
+function BitBar({ b, song, mute }: { b: BitView; song: HudView["song"]; /** the page may not sound yet: any tap on it lets it (an iPhone, when no tap began this) */ mute: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => coverWith("bar", ref.current?.getBoundingClientRect().height ?? 0));
   return (
     <div class="bit-bar" ref={ref}>
       <button type="button" class="bit-btn" onClick={b.onStop}>{tr("不跳了", "Stop")}</button>
-      {b.loading ? (
+      {mute ? (
+        <button type="button" class="bit-btn is-main">{tr("打开声音", "Turn on the sound")}</button>
+      ) : b.loading ? (
         <button type="button" class="bit-btn is-late" onClick={b.onDrums}>{tr("不放歌，用鼓点跳", "No song, just drums")}</button>
       ) : b.lesson ? (
         <button type="button" class="bit-btn is-main" onClick={b.onSkip}>{tr("会了，直接跳", "Skip to the dance")}</button>
@@ -492,7 +494,7 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
         </div>
       )}
       {v.bit?.tap && <p class="bit-tap">{tr("点一下视频，歌才能出声", "Tap the video so the song can play")}</p>}
-      {v.bit && v.solo && (v.mood === "title" || running) && <BitBar b={v.bit} song={v.song} />}
+      {v.bit && v.solo && (v.mood === "title" || running) && <BitBar b={v.bit} song={v.song} mute={v.setup === "sound"} />}
       {v.solo && v.mood === "dance" && <div class="solo-line"><span class="solo-word" /><span class="tag-stars solo-stars"><i /></span></div>}
       {v.mood === "calibrating" && v.calibrate && !v.solo && (
         <Notice title={tr("量电视的延迟：跟着声音点", "Measuring the TV's delay: tap with the sound")} text={v.calibrate.text}>

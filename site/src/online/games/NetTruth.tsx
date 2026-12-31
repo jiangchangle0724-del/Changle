@@ -1,8 +1,9 @@
 import { AnimatePresence } from "motion/react";
-import { Armchair, Dices, Ear, PenLine, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
+import { Armchair, Dices, Ear, PenLine, Play, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
 import { sayNo, saysNo, type Limit } from "../../data/truthDare";
+import { forAll, GUESTS, type Guest } from "../../data/truthGuests";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { refreshAudio } from "../../lib/audio/core";
@@ -11,10 +12,12 @@ import { UI } from "../../i18n";
 import { useWakeLock } from "../../party/sensors";
 import { useBackCloses } from "../../router";
 import { heldCounts } from "../../split/held";
-import type { TruthTally, TruthView } from "../../shared/protocol";
+import type { TruthShown, TruthTally, TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
+import { GuestStage, type GuestHandle } from "../../games/guest/GuestStage";
+import { GuestFoot, watchSays } from "../../games/guest/TruthGuest";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { amongThem, FeastPill, useFeast } from "../../games/TruthFest";
@@ -35,6 +38,7 @@ import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { markMet, meant, meantSays, readMet } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { NetFrame } from "../NetFrame";
+import { onTv } from "../onTv";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { HostButton, useYourTurn, Waiting } from "./common";
@@ -86,7 +90,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   );
   /** the host is putting everyone where they really sit */
   const [arranging, setArranging] = useState(false);
-  const mySpin = v.phase === "spin" && v.spinner === me;
+  const mySpin = v.phase === "spin" && v.spinner === me && !v.show;
   const { table, weak, sent: onItsWay } = useNetSpin({ scope: "truth", count, canSpin: mySpin && !arranging, rest, friction: 1.1, tick: 0.55, pointer: true, still: reduced(), allow: (i) => fair.has(seats[i]?.id ?? "") });
   watched.current = table.spinning || (watched.current && v.phase !== "spin");
   const sway = useSway(table, seats.map((s) => s.id).join(), turn, rest);
@@ -329,6 +333,40 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   }, [v.phase]);
 
   const chosenSeat = chosenAt >= 0 ? seats[chosenAt] : undefined;
+
+  /* ---------- 串场: a dare played with a piece of another game (games/guest/) ---------- */
+  const cardGuest = open ? v.guest : undefined;
+  const show = v.show;
+  /** a big screen shows what everybody plays; what's for the one picked is on their own phone */
+  const showsOn = (guest: Guest) => (forAll(guest) && onTv(room) ? "tv" : "phone");
+  const guestStage = useRef<GuestHandle>(null);
+  /** it plays on this phone: from the tap itself on (an iPhone gives the sound to a tap only), whatever the line says meanwhile */
+  const [lent, setLent] = useState<{ guest: Guest; at: number } | null>(null);
+  const onMine = show?.on === "phone" && show.by === me;
+  const heard = useRef(false);
+  useEffect(() => {
+    if (!lent) heard.current = false;
+    else if (onMine) heard.current = true;
+    // (stopped from another phone)
+    else if (heard.current) setLent(null);
+  }, [lent, onMine]);
+  const lend = (guest: Guest, on = showsOn(guest)) => {
+    haptic(12);
+    if (on === "phone") {
+      guestStage.current?.tap();
+      setLent({ guest, at: Date.now() });
+    }
+    g("show", { on, guest });
+  };
+  const lentOver = (how: TruthShown) => {
+    setLent(null);
+    g("showOver", { how });
+  };
+  /** may stop it, or have it get on with the dance */
+  const runsIt = !!show && (chosenMe || isHost || show.by === me);
+  const showSays = show && (show.on === "tv" && room?.mute ? (zh ? "电视还没声音，去电视上点一下" : "The TV has no sound yet. Click on it once") : watchSays(show, show.by === me ? (zh ? "你" : "you") : nameOf(show.by), zh));
+  /** what waits behind the card, or plays, on this phone (a big screen has its own) */
+  const stageGuest = lent?.guest ?? (cardGuest && chosenMe && showsOn(cardGuest) === "phone" ? cardGuest : undefined);
   /* the card as a picture, now or once its round is over (games/TruthShot.tsx), on any phone at the table;
      a whisper is nobody else's business */
   const shot = useShot();
@@ -448,6 +486,21 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       <Button size="lg" onClick={seated}>
         {zh ? "坐好了" : "Done"}
       </Button>
+    ) : show ? (
+      runsIt ? (
+        <>
+          <Button tone="quiet" size="lg" onClick={() => g("showOver", { at: show.at })}>
+            {show.guest.game === "dance" ? (zh ? "不跳了" : "Stop dancing") : zh ? "不玩了" : "Stop"}
+          </Button>
+          {show.guest.game === "dance" && !show.go && (
+            <Button size="lg" onClick={() => g("showGo", { at: show.at })}>
+              {zh ? "会了，直接跳" : "Skip to the dance"}
+            </Button>
+          )}
+        </>
+      ) : (
+        <Waiting>{showSays}</Waiting>
+      )
     ) : v.phase === "spin" ? (
       mySpin ? (
         <Button size="lg" onClick={() => table.flick()} disabled={table.spinning}>
@@ -550,15 +603,21 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
           >
             {zh ? "放弃，认罚" : "Take the penalty"}
           </Button>
-          <Button
-            size="lg"
-            onClick={() => {
-              card.current?.fling(1);
-              done();
-            }}
-          >
-            {doneWord}
-          </Button>
+          {cardGuest && !v.shown ? (
+            <Button size="lg" icon={Play} onClick={() => lend(cardGuest)}>
+              {tr(GUESTS[cardGuest.game].go)}
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              onClick={() => {
+                card.current?.fling(1);
+                done();
+              }}
+            >
+              {doneWord}
+            </Button>
+          )}
         </>
       )
     ) : (
@@ -643,6 +702,8 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         <div className="td-hint" aria-live="polite">
           {v.phase !== "spin" || table.spinning ? null : arranging ? (
             zh ? "瓶子就真的指着那个人，每部手机上都是" : "Then the bottle points at the real person, on every phone"
+          ) : show ? (
+            showSays
           ) : newHeat ? (
             heatNote(v.heat, zh)
           ) : nudged ? (
@@ -734,6 +795,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 waits
                 feast={v.season}
                 world={!secret || coin === "open" ? v.from : undefined}
+                guest={cardGuest}
                 corner={
                   <span className="td-corner">
                     {chosenMe && v.swapLeft && !v.named && !asked && (
@@ -747,7 +809,20 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 }
                 who={whom && { faces: whom.who.map((s) => <Sits seat={s} host={host} />), says: meantSays(whom, zh, me), me: meansMe }}
                 note={v.kind === "dare" && v.prompt && saysNo(v.prompt.zh) ? tr(sayNo(v.prompt.zh)) : undefined}
-                foot={seconds !== null && v.prompt ? <TruthFuse key={v.prompt.zh} seconds={seconds} lang={lang} /> : undefined}
+                foot={
+                  cardGuest ? (
+                    <GuestFoot
+                      guest={cardGuest}
+                      shown={v.shown}
+                      watch={show ? showSays : undefined}
+                      lang={lang}
+                      onAgain={chosenMe ? () => lend(cardGuest) : undefined}
+                      onPhone={show?.on === "tv" && chosenMe ? () => lend(cardGuest, "phone") : undefined}
+                    />
+                  ) : seconds !== null && v.prompt ? (
+                    <TruthFuse key={v.prompt.zh} seconds={seconds} lang={lang} />
+                  ) : undefined
+                }
               >
                 {secret ? whisper : undefined}
               </TruthCard>
@@ -760,6 +835,23 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         </div>
       </div>
 
+      {stageGuest && (
+        <GuestStage
+          key={stageGuest.game === "dance" ? stageGuest.song : stageGuest.game}
+          ref={guestStage}
+          guest={stageGuest}
+          playing={!!lent}
+          go={onMine && show?.go}
+          onGo={() => onMine && g("showGo")}
+          lang={lang}
+          heat={v.heat}
+          who={nameOf(v.chosen)}
+          people={[...seats].sort((a, b) => Number(b.id === v.chosen) - Number(a.id === v.chosen)).map((s) => ({ id: s.id, name: s.name, color: hueOf(s), hat: s.h }))}
+          sound={sound}
+          seed={lent?.at ?? 0}
+          onOver={lentOver}
+        />
+      )}
       {gate}
       <TruthOwn
         open={ownOpen}

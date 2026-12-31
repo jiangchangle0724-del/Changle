@@ -147,7 +147,14 @@ function backToSpin(s: S, spinner: string) {
 function showOver(s: S, g: GameAction): boolean {
   if (!s.show || (g.at !== undefined && g.at !== s.show.at)) return false;
   s.show = null;
-  if (s.phase === "card") s.shown = g.how === "won" || g.how === "lost" ? g.how : g.how === "stop" ? s.shown : "done";
+  if (s.phase === "card") s.shown = g.how === "won" || g.how === "lost" ? g.how : "done";
+  return true;
+}
+
+/** On with it: they know the moves, or the lesson is over by itself. */
+function showGo(s: S, g: GameAction): boolean {
+  if (!s.show || s.show.go || (g.at !== undefined && g.at !== s.show.at)) return false;
+  s.show.go = true;
   return true;
 }
 
@@ -225,10 +232,11 @@ export const truth: GameDef<S> = {
       shown: null,
     };
   },
-  // (a phone that is the big screen says when what it showed is over)
-  watcherActs: ["showOver"],
+  // 串场: a big screen, or a phone that is one, says when the lesson is over and the dance begins, and when all of it is
+  watcherActs: ["showGo", "showOver"],
   screen(s, _sid, g) {
-    return g.x === "showOver" && s.show?.on === "tv" && showOver(s, g);
+    if (s.show?.on !== "tv") return false;
+    return g.x === "showOver" ? showOver(s, g) : g.x === "showGo" && showGo(s, g);
   },
   act(s, pid, g, api) {
     fill(s, api);
@@ -307,20 +315,19 @@ export const truth: GameDef<S> = {
       case "show": {
         // 串场: the card brings a piece of another game, or the host asks for one between two spins. What everybody plays is on
         // the big screen when there is one (their phone knows); what's for the one picked is on their own phone
-        if (s.show) return;
+        // (off the big screen and onto their own phone, should nobody see it there)
+        if (s.show && !(s.show.on === "tv" && g.on === "phone")) return;
         const onCard = s.phase === "card" && s.kind && s.prompt !== null ? (cardAt(s.kind, s.prompt)?.guest ?? null) : null;
         const guest = s.phase === "spin" && host ? guestOf(g.guest) : onCard;
         if (!guest || (s.phase === "card" && pid !== s.chosen && !(host && forAll(guest))) || (s.phase === "spin" && !forAll(guest))) return;
         s.show = { guest, on: g.on === "tv" && forAll(guest) ? "tv" : "phone", by: pid, at: api.now };
         return;
       }
-      case "showGo": {
-        if (s.show && (host || pid === s.chosen || pid === s.show.by)) s.show.go = true;
-        return;
-      }
+      case "showGo":
       case "showOver": {
-        const watching = !api.has(pid);
-        if (host || pid === s.chosen || pid === s.show?.by || (watching && s.show?.on === "tv")) showOver(s, g);
+        // whoever runs it, or the phone that is the big screen
+        if (!s.show || !(host || pid === s.chosen || pid === s.show.by || (!api.has(pid) && s.show.on === "tv"))) return;
+        (g.x === "showGo" ? showGo : showOver)(s, g);
         return;
       }
       case "add": {
