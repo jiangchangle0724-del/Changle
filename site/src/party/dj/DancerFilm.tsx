@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { DANCE_BEATS, type Look } from "./dancer/dances";
 import { gels, HIGH_M, makeScreen } from "./film/draw";
 import { fetchFilm, Reel } from "./film/reel";
-import { FILMS, filmAt, filmFile, filmRate, idleFilm, type FilmId } from "./film/films";
+import { FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, type FilmId } from "./film/films";
 import { anyGl, glOf, ratioFor, SLOW_MS, watchFrames } from "./robot3d";
 
 type Clock = { beat: () => number; energy: () => number; bpm: () => number };
@@ -14,6 +14,8 @@ const tell = (is: Is, more = {}) => {
 /** The flash of light one dance goes over to the next in, and the longer one she changes outfits in: seconds, and how bright. (Faded into each other, there were two of her for half a second.) */
 const NEXT = { s: 0.36, k: 0.8 };
 const CHANGE = { s: 0.5, k: 0.95 };
+/** How many beats before the next film comes on its first frames are read. */
+const SOON = 4;
 /** With no song, how much slower than danced she goes. */
 const EASY = 0.62;
 /** How often it's looked at whether the TV keeps up, and what's too slow: this share of frames shown late. */
@@ -32,14 +34,16 @@ const KEEP = 4;
  * The dancer on the big screen as a film (film/reel.ts says why): her films fetched as the music wants them, their frames
  * picked by the speaker's beat, drawn in the room's light (film/draw.ts). `onFail`, before she's shown or after: no WebGL,
  * a file that can't be had, no film for this music, or a TV that can't read her frames fast enough. The figure drawn on the
- * page (Dancer3D) goes on from there.
+ * page (Dancer3D) goes on from there. `first`: which of her dances this song starts with (any number, the song's own).
  */
-export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; light?: boolean; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
+export function DancerFilm({ clock, look, outfit, first, light = false, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; first?: () => number; light?: boolean; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   const fail = useRef(onFail);
   const lookNow = useRef(look);
   const outfitNow = useRef(outfit);
+  const firstNow = useRef(first);
+  firstNow.current = first;
   ready.current = onReady;
   fail.current = onFail;
   lookNow.current = look;
@@ -116,8 +120,18 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
     let prev = start;
     let readAt = -1e9;
     let shown = 0;
-    let cur: { film: FilmId; reel: Reel; /** the frames on the screen: where she is, and the one after */ frame: number; then: number } | null = null;
-    let next: { film: FilmId; reel: Reel; at: number; flash: typeof NEXT; swapped: boolean } | null = null;
+    // (`from`: the beat of the song she began this film on)
+    let cur: { film: FilmId; reel: Reel; from: number; /** the frames on the screen: where she is, and the one after */ frame: number; then: number } | null = null;
+    let next: { film: FilmId; reel: Reel; from: number; at: number; flash: typeof NEXT; swapped: boolean } | null = null;
+    /** The films longest here let go, but for the one that's on and the one after it. */
+    const tidy = (after?: string) => {
+      const old = [...reels.keys()].filter((id) => id !== cur?.film.id && id !== after);
+      for (const id of old.slice(0, Math.max(0, reels.size - (light ? 2 : KEEP)))) {
+        reels.get(id)!.dispose();
+        reels.delete(id);
+        loading.delete(id);
+      }
+    };
     // whether the TV keeps up
     let lookAt = start;
     let seen = 0;
@@ -148,27 +162,44 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       const on = Number.isFinite(b) && b >= 0;
       const bpm = clock.bpm() || 120;
       const only = import.meta.env.DEV ? (window as unknown as { __djFilm?: string }).__djFilm : undefined;
-      const want = (only && FILMS.find((f) => f.id === only)) || (on ? filmAt(Math.floor(b), lookNow.current(), bpm, outfitNow.current()) : idleFilm());
+      const pick = only ? FILMS.find((f) => f.id === only) : undefined;
+      const now = on && !pick ? filmOn(b, lookNow.current(), bpm, outfitNow.current(), firstNow.current?.() ?? 0) : null;
+      const want = pick ?? (on ? now?.film : idleFilm());
       if (!want && !cur) return stop("failed");
+      /** when the film that's wanted began */
+      const from = now ? b - now.beat / filmRate(now.film, bpm).rate : pick ? b - (b % ((pick.beats ?? DANCE_BEATS) / filmRate(pick, bpm).rate)) : 0;
       if (want) {
         if (!reels.has(want.id))
           void load(want).catch(() => {
             if (!cur) stop("failed");
           });
-        const then = on ? filmAt(Math.floor(b) + DANCE_BEATS, lookNow.current(), bpm, outfitNow.current()) : null;
-        if (then && cur && !reels.has(then.id)) void load(then).catch(() => {});
+        if (now && cur && now.next.id !== want.id && !reels.has(now.next.id)) void load(now.next).catch(() => {});
       }
       /** where a film is now: on the song's beat (half-time to one too fast for it), or slowly at its own tempo */
-      const beatOf = (f: FilmId, r: Reel) => (on ? b * filmRate(f, bpm).rate : (((t - start) / 60_000) * r.film.head.bpm) * EASY);
+      const beatOf = (f: FilmId, r: Reel, since: number) => (on ? (b - since) * filmRate(f, bpm).rate : (((t - start) / 60_000) * r.film.head.bpm) * EASY);
+      if (cur && want && cur.film.id === want.id) cur.from = from;
       if (want && (!cur || (!next && cur.film.id !== want.id))) {
         const r = reels.get(want.id);
-        if (r?.has(r.frameAt(beatOf(want, r)))) {
+        if (r?.has(r.frameAt(beatOf(want, r, from)))) {
           if (!cur) {
-            cur = { film: want, reel: r, frame: -1, then: -1 };
+            cur = { film: want, reel: r, from, frame: -1, then: -1 };
             shown = t;
             tell("on");
             ready.current();
-          } else next = { film: want, reel: r, at: t, flash: want.wears === cur.film.wears ? NEXT : CHANGE, swapped: false };
+          } else if (goesOn(cur.film, want)) {
+            // (the same dance's next eight bars: she's where she was, there's nothing to hide)
+            cur.reel.rest();
+            cur = { film: want, reel: r, from, frame: -1, then: -1 };
+            tidy(now?.next.id);
+          } else next = { film: want, reel: r, from, at: t, flash: want.wears === cur.film.wears ? NEXT : CHANGE, swapped: false };
+        }
+      } else if (now && cur && !next && now.next.id !== cur.film.id) {
+        // the one after: its first frames ready, and the flash begun so that it's brightest, and she's in the next dance, on the beat
+        const r = reels.get(now.next.id);
+        if (r && now.left < SOON) {
+          const here = r.has(0);
+          const flash = now.next.wears === cur.film.wears ? NEXT : CHANGE;
+          if (here && !goesOn(cur.film, now.next) && (now.left * 60) / bpm < flash.s / 2) next = { film: now.next, reel: r, from: b + now.left, at: t, flash, swapped: false };
         }
       }
       if (!cur) return;
@@ -177,25 +208,19 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
         const k = (t - next.at) / 1000 / next.flash.s;
         flash = Math.sin(Math.min(1, k) * Math.PI) * next.flash.k * (still.matches ? 0.4 : 1);
         // (its frames kept coming till it's on)
-        if (!next.swapped) next.reel.at(next.reel.frameAt(beatOf(next.film, next.reel)));
+        if (!next.swapped) next.reel.at(next.reel.frameAt(Math.max(0, beatOf(next.film, next.reel, next.from))));
         if (k >= 0.5 && !next.swapped) {
           next.swapped = true;
           cur.reel.rest();
-          cur = { film: next.film, reel: next.reel, frame: -1, then: -1 };
+          cur = { film: next.film, reel: next.reel, from: next.from, frame: -1, then: -1 };
         }
         if (k >= 1) {
           next = null;
-          // (the ones longest not worn let go)
-          for (const id of [...reels.keys()].slice(0, Math.max(0, reels.size - (light ? 2 : KEEP))))
-            if (id !== cur.film.id) {
-              reels.get(id)!.dispose();
-              reels.delete(id);
-              loading.delete(id);
-            }
+          tidy(now?.next.id);
         }
       }
-      const now = beatOf(cur.film, cur.reel);
-      const place = cur.reel.place(now);
+      const at = Math.max(on ? 0 : -Infinity, beatOf(cur.film, cur.reel, cur.from));
+      const place = cur.reel.place(at);
       const p = cur.reel.at(place.frame);
       if (p && p.frame !== cur.frame) {
         // (the one after is the one she's at now: it's on the screen already)
@@ -239,10 +264,10 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       const high = canvas.height * tall;
       const wide = (high * cur.reel.film.head.w) / cur.reel.film.head.h;
       // where the dance takes her: her canvas goes with her (it's only as wide as her arms), her feet stay on the floor
-      const aside = cur.reel.aside(now);
+      const aside = cur.reel.aside(at);
       const slide = aside ? `translate3d(${(aside * perM).toFixed(2)}px, 0, 0)` : "";
       if (slide !== slid) el.style.transform = slid = slide;
-      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, far: cur.reel.film.head.far, spotAt: ((SPOT - 1) * aside * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
+      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((SPOT - 1) * aside * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
       if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null });
     };
     raf = requestAnimationFrame(frame);
