@@ -30,6 +30,7 @@ import type { Best as StrikeBest, Outcome as StrikeOutcome, StrikeMode, StrikeSi
 import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
+import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -206,7 +207,9 @@ export type RoomEvent =
   /** 流氓十三张's 小姐: `pid`, who drew the 2, is her, has come over to whoever `pen` landed on, and says `line` (games/rogueLady.tsx). `by`: the drinker whose phone asked, if it wasn't hers */
   | { k: "lady"; pid: string; pen: string; line: string; by?: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
-  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
+  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string; /** that midnight only tried out beforehand (shared/eve.ts) */ test?: true; /** part of 零点节目: it comes over a game too */ over?: true }
+  /** 零点节目: `pid` has let their lantern go */
+  | { k: "lamp"; pid: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left), or `w` flies there */
   | { k: "spark"; pid: string; x: number; y: number; w?: Throw }
   /** 拍一拍: `by` tapped `pid` on the head */
@@ -626,9 +629,12 @@ export const DRAW_ROUND_MS = 60_000;
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
 export type KingFrom = { flag: string; place: T; name: T };
 /** `fate`: it's left to the reels (data/kingFate.ts), and its words only tease */
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean };
+/** `dance`: they dance it (data/kingDance.ts), taught on the spot; `all`: everyone does, and no numbers are called */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean; dance?: string; all?: boolean };
 /** 天意: what's said until the ones called are found, the reels, and where each of them stops (`cmd.raw` has it all written out). */
 export type KingFate = { tease: T; reels: readonly (readonly T[])[]; at: number[] };
+/** Where a borrowed dance is: being taught, being danced, done. */
+export type KingDancing = "learn" | "dance" | "over";
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -638,7 +644,7 @@ export type KingView = {
   pulledIds: string[];
   king: string | null;
   /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from; `id`: which order it is, for the phones to remember they've heard it */
-  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate } | null;
+  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate; dance?: string; all?: boolean } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
@@ -657,6 +663,11 @@ export type KingView = {
   offer?: KingOffer[] | null;
   /** who holds the numbers called, in the order they were called */
   called?: { n: number; id: string }[];
+  /**
+   * 一起跳: the stage is up over the court, since `at`: on the big screen (`tv`), or on `by`'s phone. `quick`: no teaching;
+   * `skip`: they've had enough of it, on with the music; `off`: that's it. `say`: how it's going, from whichever screen has it.
+   */
+  dance?: { at: number; by: string; tv?: boolean; quick?: boolean; skip?: boolean; off?: boolean; say?: KingDancing } | null;
   /** the last revolt this round: the crown tossed between the king and one who won't */
   revolt?: { who: string; wins: boolean; at: number } | null;
   /** the king of the hand before */
@@ -1107,6 +1118,8 @@ export type TuneView = {
   mode: "songs" | "melody" | "dj";
   /** songs mode: what the table listens to, "language:category" (see SongPool in shared/songs.ts) */
   pool: string;
+  /** who's here, by what their phones read: all Chinese, none of them, some of each ("" until one has said; missing from a server from before it) */
+  reads?: "zh" | "en" | "both" | "";
   /** everyone answers at once from four titles, no buzzer */
   quiz: boolean;
   /** songs mode: the four titles come without their singers, the wrong ones by the same singer */
@@ -1768,10 +1781,12 @@ export type RoomView = {
   placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
-  /** there is a big screen (or a phone that is one), and nothing can be heard from any: the phones sound what they'd leave to it */
+  /** there is a big screen (or a phone that is one), and nothing can be heard from any: the phones are silent all the same (online/oneSound.ts), and the host's says to go and tap it */
   mute?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
+  /** 零点节目, on New Year's Eve (shared/eve.ts) */
+  eve?: EveView;
   /** the evening so far; in the lobby only, and only once a game has been finished */
   night?: NightView;
   v: number;
@@ -1818,6 +1833,15 @@ export type Action =
   | { a: "spark"; x: number; y: number; w?: Throw }
   /** the host's phone, a few seconds before the year turns where they are (`key`: which midnight, `at`: when) */
   | { a: "eve"; key: string; at: number }
+  /** 零点节目 (shared/eve.ts): this phone's wish for the year to come ("": none after all); `up`, the lantern let go */
+  | { a: "lamp"; t?: string; up?: true }
+  /**
+   * the host's hand on it: tried out from the countdown on (`test`), on to the next step, to that one, no more of it; `rest`: the wishes still on their phones go up now. `n`: the
+   * step it is said of (EveShow.n: said twice, once). `song`: which version of the song
+   */
+  | { a: "show"; go?: "test" | "next" | "stop" | "rest" | EveStep; n?: number; song?: EveSong }
+  /** a big screen, of 零点节目: what it has ready (null: nothing any more), and that step `done` is over on it */
+  | { a: "tv"; has?: EveHas | null; done?: number; /** the wishes that haven't gone up by themselves go now */ rest?: true; /** midnight is this near, and nobody's phone has said so */ key?: string; at?: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */

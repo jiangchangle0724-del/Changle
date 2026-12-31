@@ -11,30 +11,11 @@
  */
 import { Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { audioRunning, bus, unlockAudio } from "../../lib/audio/engine";
+import { audioRunning, unlockAudio } from "../../lib/audio/engine";
 import { setSoundEnabled } from "../../lib/sound";
 import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { NowPlaying } from "./Music";
-
-/**
- * Stop and start the context, if it runs. Settles when it runs again, or after `ms`: an iPhone may
- * never settle these promises (WebKit bug 281566). A context that isn't running is left to the
- * engine (it wakes on the next tap, or when the page is back).
- */
-export function kickAudio(ms = 400): Promise<void> {
-  const b = bus();
-  if (!b || b.c.state !== "running" || document.visibilityState === "hidden") return Promise.resolve();
-  const c = b.c;
-  const cycle = c
-    .suspend()
-    .then(() => c.resume())
-    .then(
-      () => undefined,
-      () => undefined,
-    );
-  return Promise.race([cycle, new Promise<void>((ok) => window.setTimeout(ok, ms))]);
-}
 
 /** Whether the sound runs, polled while `on`: false once it has been stopped for a second (a kick in progress doesn't count). */
 export function useAudioAlive(on: boolean) {
@@ -62,7 +43,7 @@ export function useAudioAlive(on: boolean) {
  * the silent switch, the volume keys, Bluetooth or mirroring taking the sound elsewhere.
  */
 export function SoundLine({ playing, song, onRestart }: { playing: boolean; song?: string; onRestart?: () => void }) {
-  const { lang, sound, setSound } = useStore();
+  const { lang, sound, tvSound, setSound } = useStore();
   const zh = lang === "zh";
   const alive = useAudioAlive(sound && playing);
   const [tips, setTips] = useState(false);
@@ -72,6 +53,8 @@ export function SoundLine({ playing, song, onRestart }: { playing: boolean; song
     return () => window.clearTimeout(id);
   }, [tips]);
 
+  // (the big screen plays it: nothing to turn on here)
+  if (tvSound) return null;
   if (!sound) {
     return (
       <div className="fz-sound">

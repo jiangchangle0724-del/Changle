@@ -58,7 +58,7 @@ function Progress({ c }: { c: LiveCue }) {
 function Hear({ text, zh }: { text: string; zh: boolean }) {
   if (!canSpeak()) return null;
   return (
-    <button type="button" className="dm-cue-hear" onClick={() => speak(text.replace(/（[^）]*）|\([^)]*\)/g, " "), zh ? "zh" : "en")} aria-label={zh ? "先听一遍这句怎么念" : "Hear this line first"}>
+    <button type="button" className="dm-cue-hear" onClick={() => speak(text.replace(/（[^）]*）|\([^)]*\)/g, " "), zh ? "zh" : "en", false, true)} aria-label={zh ? "先听一遍这句怎么念" : "Hear this line first"}>
       <Volume2 size={20} strokeWidth={2.2} aria-hidden="true" />
     </button>
   );

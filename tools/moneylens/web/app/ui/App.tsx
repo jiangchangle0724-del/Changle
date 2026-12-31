@@ -4,6 +4,7 @@ import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
 import { DoorArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, sameAccounts, txns, unsureMoves } from "../../../src/app/ledger";
+import { shopsHere } from "../../../src/app/shops";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
@@ -26,7 +27,7 @@ import { AppNotices } from "./AppNotices";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
 import { SurveyInvite } from "./HomeNotices";
-import { screen, useNavigation, warmTabs } from "./screen";
+import { checkBuild, screen, useNavigation, warmTabs } from "./screen";
 
 // Transactions loads with its own script too (2026-12-20): search, swipes and running balances (C71)
 // outgrew the first download. It is warmed first among the tabs, so the tab opens at once.
@@ -69,6 +70,16 @@ type View =
 const ENTERED: Partial<Record<Entered, Key>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
 
 /**
+ * A vault is shown once the merchants the app knows are here (shops.ts): its lines are filed and named by them. Where
+ * they do not come there is no connection, or their file went with an older build than the one that is live now.
+ */
+async function shown(vault: OpenVault): Promise<View> {
+  if (await shopsHere()) return { at: "open", vault };
+  if ((await checkBuild()) === "changed") location.reload();
+  return { at: "trouble", why: "offline" };
+}
+
+/**
  * Where the page stands when it opens: a handoff code in the address is traded first, and taken out of the address
  * before anything else. `closing`: told whether MoneyLens is closing, and from when (ADM-5), as the server said.
  */
@@ -81,7 +92,11 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
     if (entered !== "ok") return { at: "signed-out", note: ENTERED[entered] };
   }
   const stands = await standing(ask);
-  if (stands.at === "no-vault" || stands.at === "vault") closing(stands.closing);
+  if (stands.at === "no-vault" || stands.at === "vault") {
+    closing(stands.closing);
+    // (fetched while the vault is still being opened, or made)
+    void shopsHere();
+  }
   if (stands.at === "trouble") return stands;
   if (stands.at === "signed-out") return { at: "signed-out", note: stands.why === "not-admitted" ? "outNotAdmitted" : stands.why === "closed" ? "outClosed" : undefined };
   const then = stands.at === "no-vault" ? ({ at: "new" } as const) : ({ at: "account", vault: stands.vault } as const);
@@ -90,7 +105,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
   if (stands.consent.length > 0) return { at: "consent", needed: stands.consent, then };
   if (then.at !== "account") return then;
   const opened = await open(ask, then.vault);
-  if (opened.ok) return { at: "open", vault: opened.vault };
+  if (opened.ok) return shown(opened.vault);
   if (opened.why === "signed-out") return { at: "signed-out" };
   return { at: "trouble", why: opened.why === "offline" ? "offline" : opened.why === "busy" ? "busy" : "server" };
 }
@@ -370,7 +385,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {/* (MoneyLens closing: every signed-in screen says so, and how to export first; no new vault is begun: ADM-5) */}
         {!over && closing !== null && (view.at === "open" || view.at === "consent") && <ClosingNotice at={closing} open={view.at === "open"} exportData={() => lay("privacy")} />}
         {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
-        {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => setView({ at: "open", vault })} again={start} signedOut={signedOut} signOut={signOut} />}
+        {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => void shown(vault).then(setView)} again={start} signedOut={signedOut} signOut={signOut} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
         {(!over || over === "worth" || over === "coming") && view.at === "open" && <Home ask={ask} worth={() => lay("worth")} balanceBack={over === "worth" ? unlay : undefined} calendar={() => lay("coming")} calendarBack={over === "coming" ? unlay : undefined} survey={() => lay("survey")} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => over === "worth" || over === "coming" ? lay("import") : go("import")} ledger={(account, card) => {
           if (account !== null || card) countUsage("lines-opened");

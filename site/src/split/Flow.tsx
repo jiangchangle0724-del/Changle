@@ -15,14 +15,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
-import type { Ledger, Settlement, Step } from "./core";
+import { headOf, oneWith, type Ledger, type Settlement, type Step } from "./core";
 import { flying, land } from "./fly";
 import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
-import { CHECK, drawable, GRAPH, graphOf, nameUnder, nameWide, companions } from "./graph";
+import { CHECK, cutTo, drawable, GRAPH, graphOf, nameUnder, textWide } from "./graph";
 export { mineFirst, pictured } from "./graph";
 import { dueNow } from "./interest";
-import { movedOf, nameFor } from "./lines";
+import { movedOf, nameFor, oneName } from "./lines";
 import { leave, settle, type Moving } from "./move";
 import { markOf, tonesOf } from "./people";
 import { change, timings } from "./reveal";
@@ -31,6 +31,9 @@ import { say } from "./words";
 /** One transfer on the screen: a step of the plan, or one already made that the plan no longer holds. */
 export type Line = Step;
 export const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
+
+/** The room two names have under one face (graph.ts, textWide): its half stays inside the picture at the edge. */
+const PAIR = 84;
 
 // A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.
 const drawn = new WeakSet<object>();
@@ -454,14 +457,22 @@ export function SettleGraph({
   onTap: (s: Line) => void;
 }) {
   const amounts = plan.steps.map((s) => money(dueNow(ledger, s, now), ledger.currency, lang));
+  /** where you are in it: at your own face, or at that of whoever pays for you */
+  const you = me === undefined ? undefined : headOf(ledger, me);
+  // (two who are one: both names, each cut on its own where the two are too long for the place)
+  const called = (id: string) => {
+    if (oneWith(ledger, id).length < 2) return nameUnder(nameFor(ledger, id, me, lang));
+    const both = oneName(ledger, id, me, lang);
+    return textWide(both) <= PAIR ? both : oneName(ledger, id, me, lang, false, (name) => cutTo(name, 6));
+  };
   // (an amount's pill as wide as its figures, in the picture's small bold type)
   const g = graphOf(
     plan,
     ledger.members.map((m) => m.id),
     // (a paid one has its check before it)
     (i) => 18 + [...amounts[i]].length * 7.2 + (plan.steps[i].paid ? CHECK : 0),
-    me,
-    (id) => nameWide(nameFor(ledger, id, me, lang)),
+    you,
+    (id) => textWide(called(id)),
   );
   const byKey = (key: string) => plan.steps.find((s) => !s.paid && stepKey(s) === key);
   // (said until it has been done once; read again as everyone is square, when the picture is all done and nothing under it moves for it)
@@ -478,8 +489,7 @@ export function SettleGraph({
   });
   if (!g) return null;
   const tones = tonesOf(ledger.members);
-  const together = companions(plan, ledger);
-  const member = (id: string) => ledger.members.find((m) => m.id === id);
+  const mark = (id: string) => markOf(ledger.members.find((m) => m.id === id)?.name ?? "");
   // (until one has been pushed, the first of them leans the way it can go)
   const teach = live && !taught ? plan.steps.findIndex((s) => !s.paid) : -1;
   // (one paid and one still to come between the same two can be the very same amount)
@@ -503,34 +513,43 @@ export function SettleGraph({
         {g.nodes.map((n) => (
           <g key={`${n.side}${n.id}`} className={`split-graph-node${n.side === "to" ? " is-payee" : ""}`} data-member={n.id}>
             {n.side === "to" && <circle cx={n.x} cy={n.y} r={n.r} className="split-graph-pulse" />}
-            <circle cx={n.x} cy={n.y} r={n.r} className={`split-graph-dot is-tone-${tones[n.id]}`} data-face={n.id} />
-            <text x={n.x} y={n.y} className={`split-graph-mark${n.r < GRAPH.r ? " is-small" : ""}`}>
-              {markOf(member(n.id)?.name ?? "")}
-            </text>
-            {/* (替别人付: whoever they pay for, small at their face's edge, away from where their curve leaves) */}
-            {n.side === "from" &&
-              (together.get(n.id) ?? []).slice(0, 2).map((id, i, all) => {
-                const small = n.r < GRAPH.r;
-                const at = { x: n.x - n.r * 0.85, y: n.y + n.r * 0.75 * (small === (i === 0) ? -1 : 1) };
-                const more = (together.get(n.id)?.length ?? 0) - all.length;
+            {(() => {
+              const [first, ...rest] = oneWith(ledger, n.id);
+              const small = n.r < GRAPH.r ? " is-small" : "";
+              if (!rest.length)
                 return (
-                  <g key={id}>
-                    <circle cx={at.x} cy={at.y} r={small ? 7 : 9} className={`split-graph-with${i && more ? "" : ` is-tone-${tones[id]}`}`} />
-                    {!small && (
-                      <text x={at.x} y={at.y} className={`split-graph-mark is-with${i && more ? " is-more" : ""}`}>
-                        {i && more ? `+${more + 1}` : markOf(member(id)?.name ?? "")}
-                      </text>
-                    )}
-                  </g>
+                  <>
+                    <circle cx={n.x} cy={n.y} r={n.r} className={`split-graph-dot is-tone-${tones[n.id]}`} data-face={n.id} />
+                    <text x={n.x} y={n.y} className={`split-graph-mark${small}`}>
+                      {mark(n.id)}
+                    </text>
+                  </>
                 );
-              })}
+              // (代付: those who are one, a coin in the colours of both, whoever pays on the left; more than two, how many more)
+              const half = (way: 0 | 1) => `M ${n.x} ${n.y - n.r} A ${n.r} ${n.r} 0 0 ${way} ${n.x} ${n.y + n.r} Z`;
+              return (
+                <>
+                  <g className={`split-graph-dot is-one is-tone-${tones[first]}`} data-face={n.id}>
+                    <path d={half(0)} className={`is-tone-${tones[first]}`} />
+                    <path d={half(1)} className={rest.length === 1 ? `is-tone-${tones[rest[0]]}` : "is-more"} />
+                    <path d={`M ${n.x} ${n.y - n.r} V ${n.y + n.r}`} className="is-seam" />
+                  </g>
+                  <text x={n.x - n.r * 0.46} y={n.y} className={`split-graph-mark is-half${small}`}>
+                    {mark(first)}
+                  </text>
+                  <text x={n.x + n.r * 0.46} y={n.y} className={`split-graph-mark is-half${small}${rest.length > 1 ? " is-more" : ""}`}>
+                    {rest.length === 1 ? mark(rest[0]) : `+${rest.length}`}
+                  </text>
+                </>
+              );
+            })()}
             {/* (under the face, or in a crowd beside it) */}
             <text
               x={n.x + (n.name === "before" ? -n.r - 6 : n.name === "after" ? n.r + 6 : 0)}
               y={n.y + (n.name === "under" ? n.r + 12 : 0)}
-              className={`split-graph-name${n.name === "under" ? "" : ` is-${n.name}`}${n.name !== "under" && n.id === me ? " is-me" : ""}`}
+              className={`split-graph-name${n.name === "under" ? "" : ` is-${n.name}`}${n.name !== "under" && n.id === you ? " is-me" : ""}`}
             >
-              {nameUnder(nameFor(ledger, n.id, me, lang))}
+              {called(n.id)}
             </text>
           </g>
         ))}

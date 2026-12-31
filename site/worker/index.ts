@@ -740,6 +740,9 @@ export class Room extends DurableObject<Env> {
         const took = engine.screenAct(att.pid, msg.a.g);
         const out = engine.flush();
         if (took) await this.commit(out);
+      } else if (msg.t === "act" && msg.a?.a === "tv") {
+        engine.screenEve(msg.a, att.pid);
+        await this.commit(engine.flush());
       }
       return;
     }

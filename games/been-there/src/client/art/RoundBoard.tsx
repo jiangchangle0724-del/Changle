@@ -11,7 +11,7 @@ import { perSpace } from "../../room/beats";
 import { CHARACTERS, CharacterArt, type Mood } from "./characters";
 import { bringAll } from "./flat";
 import { CityGlyph, SpaceGlyph } from "./icons";
-import { RouteMap, type Flight, type Held } from "./RouteMap";
+import { RouteMap, placeOf, type Flight, type Held } from "./RouteMap";
 import { MapLife } from "./MapLife";
 import { shapePath } from "./shapes";
 import { CODE_PATH, NEWS_PATH, OWNER_PATH, ZH_PATH } from "./boardType";
@@ -21,6 +21,7 @@ import { file, served } from "../base";
 import { savingData } from "../device";
 import { lineAt } from "../stride";
 import { stage } from "../ui/stage3d";
+import type { Shell } from "../world3d/year";
 
 export interface SpaceMark {
   /** Owner's team colour and letter. */
@@ -754,6 +755,12 @@ function BoardDefs() {
         <stop offset="0.45" style={{ stopColor: "var(--lamp)", stopOpacity: 0.05 }} />
         <stop offset="1" style={{ stopColor: "var(--lamp)", stopOpacity: 0 }} />
       </radialGradient>
+      {/* (the lamp out, for a city's New Year: the islands keep some light of their own) */}
+      <radialGradient id="rb-dark" gradientUnits="userSpaceOnUse" cx="0" cy="0" r={RO}>
+        <stop offset="0" style={{ stopColor: "var(--night-shade)", stopOpacity: 0.34 }} />
+        <stop offset={(RMAP / RO).toFixed(3)} style={{ stopColor: "var(--night-shade)", stopOpacity: 0.5 }} />
+        <stop offset={((RMAP + 30) / RO).toFixed(3)} style={{ stopColor: "var(--night-shade)", stopOpacity: 0.68 }} />
+      </radialGradient>
       <radialGradient id="rb-gloss" gradientUnits="userSpaceOnUse" cx="0" cy="0" r={RO}>
         <stop offset={((RB - 6) / RO).toFixed(3)} style={{ stopColor: "var(--board-ink)", stopOpacity: 0 }} />
         <stop offset={((RB + 8) / RO).toFixed(3)} style={{ stopColor: "var(--board-ink)", stopOpacity: 0.13 }} />
@@ -976,6 +983,66 @@ export interface LitSet {
   late?: boolean;
 }
 
+/** A city's New Year on the board (ui/Midnight.tsx): the cities having it, their landmarks up from a few
+ * seconds before (`on`), and their fireworks (world3d/year.ts), counted from `start` (performance.now() ms:
+ * midnight). The 3D board plays its own. */
+export interface YearFx {
+  key: number;
+  cities: string[];
+  shells: Shell[];
+  start: number;
+  on: boolean;
+  /** How long the fireworks go on (ms), and how big they're drawn. */
+  show: number;
+  by: number;
+}
+
+/** From how long before midnight the flat board goes dark for its fireworks (ms). */
+export const YEAR_DARK = 3400;
+/** The colours of the flat board's fireworks, two each. */
+const FIRES = [
+  ["#ffd27a", "#ff6f91"],
+  ["#7fdcff", "#fff6e0"],
+  ["#c79bff", "#ffd27a"],
+  ["#8dffb8", "#ffd27a"],
+  ["#ff9a5c", "#fff6e0"],
+];
+
+/** Those fireworks: the board in the dark, and each a line of light up from its island and a burst at the top of it. */
+function YearFires({ fx, rot, stand }: { fx: YearFx; rot: number; stand: number }) {
+  // (worked out once: the board is drawn again as they go on)
+  const [late] = useState(() => (performance.now() - fx.start) / 1000);
+  return (
+    <g class="year-fires" aria-hidden="true">
+      <circle class="year-dark" r={RO + 6} fill="url(#rb-dark)" style={{ "--dark": `${fx.show + YEAR_DARK}ms`, "--from": `${Math.round(-late * 1000 - YEAR_DARK)}ms` }} />
+      {fx.shells.map((s, i) => {
+        const [x, y] = placeOf(fx.cities[s.city] ?? fx.cities[0], RMAP);
+        const up = s.up * 0.6 * (1 + (fx.by - 1) * 0.4);
+        const [a, b] = FIRES[i % FIRES.length];
+        return (
+          <Up key={i} x={x} y={y} rot={rot} stand={stand}>
+            <g style={{ "--d": `${(s.t - late).toFixed(2)}s`, "--a": a, "--b": b }}>
+              <line class="yf-up" pathLength="1" x1="0" y1="-10" x2={(s.dx * 0.5).toFixed(0)} y2={(-up).toFixed(0)} />
+              <g transform={`translate(${(s.dx * 0.5).toFixed(0)} ${(-up).toFixed(0)})`}>
+                <g transform={`scale(${fx.by})`}>
+                <g class={`yf-burst ${s.kind}`}>
+                  {Array.from({ length: 20 }, (_, k) => (
+                    <g key={k} transform={`rotate(${k * 18})`}>
+                      {s.kind !== "ring" && <line x1="0" y1="-14" x2="0" y2={k % 2 ? -48 : -76} />}
+                      <circle cx="0" cy={k % 2 ? -58 : -90} r={k % 2 ? 4.6 : 6} />
+                    </g>
+                  ))}
+                </g>
+                </g>
+              </g>
+            </g>
+          </Up>
+        );
+      })}
+    </g>
+  );
+}
+
 /** The table turns 60 degrees a second at most (easing in and out); past this a fade is kinder. */
 const TURN_MAX = 60;
 const TURN_ACCEL = 300;
@@ -1007,6 +1074,7 @@ export function RoundBoard({
   lean = 0,
   lang = "en",
   lit,
+  year,
   fallen,
   visited,
   aim,
@@ -1060,6 +1128,8 @@ export function RoundBoard({
   lang?: "zh" | "en";
   /** Full sets just made (`LitSet`; not with reduced motion). */
   lit?: LitSet[];
+  /** A city's New Year, on the flat board (`YearFx`; its fireworks not with reduced motion). */
+  year?: YearFx | null;
   /** Teams gone broke a moment ago (`Fallen`): their tokens fall over (not with reduced motion), and
    * their cities go after their stamp. */
   fallen?: Fallen[];
@@ -1627,6 +1697,8 @@ export function RoundBoard({
     const city = m?.owner && CITY_AT[at];
     if (city) held[city.id] = { color: m!.owner!.color, down: !!m!.mortgaged };
   });
+  // (one having its New Year stands on its island, whoever has it, or nobody)
+  if (year?.on) for (const id of year.cities) held[id] ??= { color: "#ffc95c" };
   // (how the table comes to rest, for what stands on the islands: the nearer to the viewer, the further in front)
   const lies = focusAt - angleOf(focus);
   // (one is sent on, and this is the first it's drawn since: they're still where they stood)
@@ -1892,6 +1964,7 @@ export function RoundBoard({
         })}
         {/* (a world event as it comes: over the map, or on its city) */}
         {worldFx && !reduced && <WorldMoment key={worldFx.id} kind={worldFx.kind} at={worldFx.at} rot={r} />}
+        {year && pictures && !reduced && <YearFires key={year.key} fx={year} rot={r} stand={stand} />}
       </g>
       {/* (the lamp over the table: its light falls from the top left, where the board doesn't turn) */}
       <circle class="board-lamp" r={RO + 8} fill="url(#rb-lamp)" aria-hidden="true" />

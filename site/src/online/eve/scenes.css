@@ -1,0 +1,350 @@
+/* 零点节目's scenes (scenes.tsx), the same on the big screen and on a phone; their sizes there: eve-tv.css, eve-phone.css */
+.eve-night {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(var(--night) 0%, color-mix(in oklab, var(--night) 70%, var(--gel-violet)) 66%, var(--night) 88%);
+}
+.eve-night img {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 38%;
+  object-fit: cover;
+  object-position: 46% 100%;
+  -webkit-mask-image: linear-gradient(transparent, black 30%);
+  mask-image: linear-gradient(transparent, black 30%);
+  opacity: 0.86;
+}
+.eve-night i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--color-text);
+  opacity: calc(0.24 + 0.07 * var(--i));
+}
+
+/* ---------- a paper lantern ---------- */
+.eve-lamps {
+  position: absolute;
+  inset: 0;
+}
+.eve-lamp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+}
+.lantern {
+  --w: 300px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--w);
+  height: calc(var(--w) * 1.14);
+  color: var(--color-on-accent);
+}
+/* (its paper, lit from below) */
+.lantern i {
+  position: absolute;
+  inset: 0;
+  border-radius: 47% 47% 24% 24% / 36% 36% 13% 13%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), color-mix(in oklab, var(--gel-coral) 34%, transparent) calc(20% - 1px) 20%),
+    radial-gradient(62% 54% at 50% 92%, color-mix(in oklab, var(--color-paper) 88%, var(--gel-lemon)) 0%, var(--gel-honey) 36%, var(--gel-tangerine) 78%, var(--gel-coral) 100%);
+  --lit: 0 0 calc(var(--w) * 0.34) color-mix(in oklab, var(--gel-tangerine) 62%, transparent), inset 0 calc(var(--w) * -0.05) calc(var(--w) * 0.12) color-mix(in oklab, var(--color-paper) 55%, transparent);
+  box-shadow: var(--lit);
+}
+.lantern i::after {
+  content: "";
+  position: absolute;
+  right: 17%;
+  bottom: -3%;
+  left: 17%;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--color-paper), var(--gel-lemon) 60%, var(--gel-tangerine));
+}
+.lantern b {
+  position: relative;
+  width: 80%;
+  font: 900 calc(var(--w) * 0.158) / 1.22 var(--font-display);
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.lantern[data-long="1"] b {
+  font-size: calc(var(--w) * 0.126);
+}
+.lantern[data-long="2"] b {
+  width: 86%;
+  font-size: calc(var(--w) * 0.096);
+}
+.lantern small {
+  position: absolute;
+  top: 106%;
+  font-size: calc(var(--w) * 0.1);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---------- 结语 ---------- */
+.eve-words {
+  position: absolute;
+  inset: 0;
+}
+.eve-words p {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: grid;
+  gap: 0.45em;
+  justify-items: center;
+  margin: 0;
+  text-align: center;
+  white-space: pre-line;
+  font-size: var(--big);
+}
+.eve-words strong {
+  font: 900 var(--big) / 1.42 var(--font-zh);
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 0.6em color-mix(in oklab, var(--gel-honey) 46%, transparent);
+}
+.eve-words span {
+  color: var(--color-text);
+  font: 500 var(--little) / 1.5 var(--font-text);
+}
+.eve-words p[data-last] strong {
+  font-size: calc(var(--big) * 1.5);
+  color: var(--gel-honey);
+}
+
+/* ---------- everybody in a row ---------- */
+.eve-crowd {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+.eve-crowd > span {
+  /* (each a moment after the one before) */
+  --beat: calc(var(--i) * -0.13s);
+  --turn: calc(0.5s + var(--i) * 0.12s);
+  --step: min(var(--size) * 1.02, var(--room) / max(var(--n), 1));
+  position: relative;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  width: var(--step);
+}
+.eve-crowd .guest,
+.eve-crowd .mini {
+  width: var(--size);
+}
+.eve-crowd small {
+  text-shadow: 0 0 0.5em var(--color-bg), 0 0 0.2em var(--color-bg);
+  overflow: hidden;
+  max-width: calc(var(--step) * 1.04);
+  font-size: calc(var(--size) * 0.145);
+  font-weight: 800;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (a light in their hand, in their own color) */
+.eve-crowd i {
+  position: absolute;
+  right: 4%;
+  bottom: 44%;
+  width: calc(var(--size) * 0.085);
+  height: calc(var(--size) * 0.56);
+  border-radius: var(--r-pill);
+  background: linear-gradient(var(--color-paper), var(--c));
+  --lit: 0 0 calc(var(--size) * 0.16) var(--c);
+  box-shadow: var(--lit);
+  transform-origin: 50% 118%;
+  rotate: 12deg;
+}
+
+/* ---------- 合影 ---------- */
+.eve-bye {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+}
+.eve-year {
+  margin-top: 5svh;
+  font: 900 7rem / 1 var(--font-display);
+  letter-spacing: -0.05em;
+  color: var(--gel-honey);
+  text-shadow: 0 0 0.24em color-mix(in oklab, var(--gel-tangerine) 80%, transparent);
+}
+.eve-bye p {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+}
+.eve-bye p b {
+  font: 900 1em / 1.4 var(--font-display);
+}
+.eve-bye p span {
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+
+/* ---------- hearts from the phones ---------- */
+.eve-hearts {
+  position: absolute;
+  z-index: 376;
+  right: calc(20px - var(--out-x, 0px));
+  bottom: calc(20px - var(--out-y, 0px));
+  width: 220px;
+  height: 620px;
+  pointer-events: none;
+}
+.eve-hearts svg {
+  position: absolute;
+  bottom: 0;
+  left: calc(20% + 52% * var(--x));
+  width: 62px;
+  height: 62px;
+  opacity: 0;
+}
+
+@keyframes eve-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eve-night i {
+    animation: eve-star 3.4s ease-in-out calc(var(--i) * -0.7s) infinite alternate;
+  }
+  .lantern i {
+    animation: eve-flame 1.7s ease-in-out infinite alternate;
+  }
+  .eve-words p {
+    animation: eve-line var(--stay) linear both;
+  }
+  .eve-words p[data-last] {
+    animation: eve-last 1.6s var(--ease-out) both;
+  }
+  .eve-crowd.is-singing > span > :not(i) {
+    animation: eve-sway 1.3s ease-in-out var(--beat) infinite alternate;
+  }
+  .eve-crowd.is-singing i {
+    animation: eve-wave 1.3s ease-in-out var(--beat) infinite alternate;
+  }
+  .eve-bye .eve-crowd > span {
+    animation: eve-join 700ms var(--ease-pop) var(--turn) backwards;
+  }
+  .eve-year {
+    animation: eve-line-in 1.1s var(--ease-pop) backwards;
+  }
+  .eve-hearts svg {
+    animation: eve-heart 3.4s ease-out both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eve-hearts svg {
+    animation: eve-heart-still 3.4s linear both;
+  }
+}
+@keyframes eve-star {
+  from {
+    opacity: 0.16;
+  }
+}
+@keyframes eve-flame {
+  from {
+    filter: brightness(0.93);
+  }
+  to {
+    filter: brightness(1.06);
+  }
+}
+@keyframes eve-line {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(6px);
+  }
+  14%,
+  86% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes eve-last {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+    filter: blur(8px);
+  }
+}
+@keyframes eve-line-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes eve-sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes eve-wave {
+  from {
+    rotate: -16deg;
+  }
+  to {
+    rotate: 30deg;
+  }
+}
+@keyframes eve-join {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
+}
+@keyframes eve-heart {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-40px) scale(1.12);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--w) * 22px), -560px) scale(0.9);
+  }
+}
+@keyframes eve-heart-still {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

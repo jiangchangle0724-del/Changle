@@ -57,6 +57,8 @@ export interface From {
 export interface TableStatus {
   exists: boolean;
   phase: 'lobby' | 'playing' | 'over';
+  /** 主机不在，房间正等着它（12-31）：这台设备自己开的房间，换了个标签页也认得回来（src/host/carry.ts）。 */
+  waiting?: true;
 }
 
 /** 没有这个房间（从没开过，或者结束以后收掉了）。 */
@@ -101,12 +103,17 @@ export class Room {
 
   /**
    * 联机桌问「这局怎么样了」（`GET /hang-on/api/rooms/CODE`，A15）：还在大厅、在玩（倒数、玩、结算都算），
-   * 还是结束了（主机按了结束、主机 30 秒没回来、闲太久）。
+   * 还是结束了（主机按了结束、主机太久没回来、闲太久）。
    */
   status(): TableStatus {
     if (this.d.phase === 'ended') return { exists: true, phase: 'over' };
     if (this.expired()) return { exists: false, phase: 'over' };
-    return { exists: true, phase: this.d.phase === 'lobby' ? 'lobby' : 'playing' };
+    return { exists: true, phase: this.d.phase === 'lobby' ? 'lobby' : 'playing', ...(this.d.hostConnected ? {} : { waiting: true as const }) };
+  }
+
+  /** 主机不在，房间等它多久：有人在等是十分钟；一个别人都没有，他什么时候回来都行（闲太久才收）。 */
+  private grace(): number {
+    return this.d.seats.length || this.d.audience?.length ? HOST_GRACE_MS : IDLE_MS;
   }
 
   view(): RoomView {
@@ -180,7 +187,7 @@ export class Room {
     return role === 'watch' ? !!this.d.audience?.some((w) => w.id === id) : this.d.seats.some((s) => s.id === id);
   }
 
-  /** 最后一条连接断了。座位留着等它回来，主机 30 秒不回来房间作废。 */
+  /** 最后一条连接断了。座位留着等它回来，主机太久不回来（grace）房间作废。 */
   disconnect(from: From): void {
     if (from.role === 'host') {
       if (!this.d.hostConnected) return;
@@ -289,7 +296,7 @@ export class Room {
   /** 房间时钟到了某个期限：主机没回来、座位空太久。 */
   tick(): void {
     const now = this.now();
-    if (this.d.hostGoneAt !== null && now - this.d.hostGoneAt >= HOST_GRACE_MS && this.d.phase !== 'ended') {
+    if (this.d.hostGoneAt !== null && now - this.d.hostGoneAt >= this.grace() && this.d.phase !== 'ended') {
       this.d.hostGoneAt = null;
       this.d.phase = 'ended';
       this.touch();
@@ -304,7 +311,7 @@ export class Room {
   /** 下一个期限（房间时钟），没有就是 null。 */
   nextWake(): number | null {
     const times: number[] = [];
-    if (this.d.hostGoneAt !== null) times.push(this.d.hostGoneAt + HOST_GRACE_MS);
+    if (this.d.hostGoneAt !== null) times.push(this.d.hostGoneAt + this.grace());
     for (const s of this.d.seats) if (s.leftAt !== null) times.push(s.leftAt + PAD_GRACE_MS);
     times.push(this.d.lastActive + IDLE_MS);
     return Math.min(...times);

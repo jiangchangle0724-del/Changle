@@ -89,6 +89,44 @@
 .fire-count {
   font: 900 calc(2.6 * var(--text-4xl)) / 1.2 var(--font-display);
 }
+/* 跨年: the last minute, a clock running out; then everybody by name */
+.fire-last {
+  --d: min(64vw, 32svh);
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.fire-last svg {
+  width: var(--d);
+  height: var(--d);
+  rotate: -90deg;
+}
+.fire-last circle {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-text) 18%, transparent);
+  stroke-width: 7;
+}
+.fire-last circle + circle {
+  stroke: var(--gel-honey);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--go));
+}
+.fire-last b {
+  position: absolute;
+  top: calc(var(--d) / 2);
+  font: 900 calc(var(--d) * 0.36) / 1 var(--font-display);
+  translate: 0 -50%;
+}
+.fire-last > span {
+  margin-top: var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+.fire-words em {
+  margin-top: var(--space-2);
+  font: 900 var(--text-2xl) / 1.35 var(--font-display);
+}
 /* everyone on the shore, whoever it is for in the middle and a head taller; a big table stands in two rows on a phone */
 .fire-people {
   --size: min(104px, 16.5svh);
@@ -280,6 +318,15 @@
 .fire.is-screen .fire-toy {
   --toy: 214px;
 }
+.fire.is-screen .fire-last {
+  --d: 400px;
+}
+.fire.is-screen .fire-last > span {
+  font-size: calc(1.3 * var(--text-2xl));
+}
+.fire.is-screen .fire-words em {
+  font-size: calc(0.92 * var(--text-4xl));
+}
 /* (it can come as low as the lit windows: a dark ground of its own) */
 .fire.is-screen .fire-words small {
   padding: 0 var(--space-6);
@@ -316,6 +363,20 @@
   }
   .fire-words small {
     animation-delay: calc(2.4 * var(--dur-emphasis));
+  }
+  /* (written in the sky first, where there is one: the words come as it fades) */
+  .fire[data-big]:not([data-far]) :is(.fire-year, .fire-words strong) {
+    animation-delay: 3.1s;
+  }
+  .fire[data-big]:not([data-far]) .fire-words small {
+    animation-delay: 4.4s;
+  }
+  .fire-last circle + circle {
+    transition: stroke-dashoffset 1s linear;
+  }
+  .fire-last > span,
+  .fire-words em {
+    animation: fire-say calc(1.2 * var(--dur-emphasis)) var(--ease-pop) backwards;
   }
   .fire-hint {
     animation: fire-hint 1.8s ease-in-out calc(4 * var(--dur-emphasis)) infinite backwards;

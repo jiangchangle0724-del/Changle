@@ -5,14 +5,14 @@ export type Named = { n: number; name: string; color: string };
 
 /** The words with no 号 or No. round the blanks (names go in them), and no full stop: an edict isn't a sentence in a letter. */
 export function wordsOf(text: T, lang: Lang, named: boolean) {
-  const t = named ? (lang === "zh" ? text.zh.replace(/(\{[abc]\})号/g, "$1") : text.en.replace(/\bNos?\. (?=\{)/g, "")) : text[lang];
+  const t = named ? (lang === "zh" ? text.zh.replace(/(\{[a-f]\})号/g, "$1") : text.en.replace(/\bNos?\. (?=\{)/g, "")) : text[lang];
   return t.replace(/[。.]$/, "");
 }
 
 /** What's said out loud by a screen reader: the plain sentence. */
 export function plainWords(text: T, lang: Lang, nums: (number | undefined)[], who: (Named | undefined)[] = []) {
-  return wordsOf(text, lang, who.some(Boolean)).replace(/\{([abc])\}/g, (_, x: string) => {
-    const k = "abc".indexOf(x);
+  return wordsOf(text, lang, who.some(Boolean)).replace(/\{([a-f])\}/g, (_, x: string) => {
+    const k = "abcdef".indexOf(x);
     return who[k] ? who[k]!.name : nums[k] !== undefined ? String(nums[k]) : lang === "zh" ? "几" : "blank";
   });
 }
@@ -34,7 +34,9 @@ export function pieces(s: string): string[] {
     const alone = i > 0 && w.length === 1 && han.test(w) && (i === all.length - 1 || /^[，。！？、：；”》）]/.test(all[i + 1])) && /[\u4e00-\u9fff]$/.test(all[i - 1]);
     // (and a little word doesn't end one: 不|说, 全|桌; nor does one that has only just begun the clause: ，举|一个例子)
     const led = i > 0 && han.test(w) && (/^[不没别全每各第最很太再就都只也还才一两三]$/.test(all[i - 1]) || (/^[\u4e00-\u9fff]$/.test(all[i - 1]) && i > 1 && /[，。！？、：；]$/.test(all[i - 2])));
-    if (alone || led) out[out.length - 1] += w;
+    // (nor is a title cut in two: 《第三|套广播体操》. One with spaces in it may be, there)
+    const titled = i > 0 && !/\s/.test(w) && /《[^》\s]*$/.test(out[out.length - 1]);
+    if (alone || led || titled) out[out.length - 1] += w;
     else out.push(w);
   });
   return out;
@@ -52,10 +54,10 @@ export function bitsOf(text: T, lang: Lang, named: boolean): Bit[] {
     out.push({ s, k, gap: gap && !!before, glue: !!before && !gap && (lang === "en" || !breaks(before.s, s)) });
     gap = false;
   };
-  for (const p of wordsOf(text, lang, named).split(/(\{[abc]\}(?:号|'s)?)/)) {
-    const m = /^\{([abc])\}(号|'s)?$/.exec(p);
+  for (const p of wordsOf(text, lang, named).split(/(\{[a-f]\}(?:号|'s)?)/)) {
+    const m = /^\{([a-f])\}(号|'s)?$/.exec(p);
     if (m) {
-      add("", "abc".indexOf(m[1]));
+      add("", "abcdef".indexOf(m[1]));
       if (m[2]) {
         add(m[2]);
         out[out.length - 1].glue = true;

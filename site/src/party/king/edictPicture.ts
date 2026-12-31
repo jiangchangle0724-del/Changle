@@ -29,6 +29,8 @@ export type EdictPicture = {
   still: Still | null;
   guests: Guest[];
   called: Summoned[];
+  /** everyone was: no numbers over their heads */
+  all?: boolean;
   /** a photo of it being done, instead of the court */
   photo?: CanvasImageSource & { width: number; height: number };
 };
@@ -128,9 +130,19 @@ async function paintCourt(c: Pen, p: EdictPicture) {
   };
   const on = p.called.some((x) => x.id === p.king.id);
   if (!on) one(p.king.id, W / 2, seat, 0.1063 * h, "giggle", true);
+  if (p.all) {
+    // (in rows of five, the back ones first, and the king out in front of them)
+    const them = p.called.filter((x) => x.id !== p.king.id).map((x) => x.id);
+    for (let row = Math.ceil(them.length / 5) - 1; row >= 0; row--) {
+      const here = them.slice(row * 5, row * 5 + 5);
+      here.forEach((id, i) => one(id, W / 2 + (i - (here.length - 1) / 2) * 184, 664 - row * 100, 164, "happy", false));
+    }
+    one(p.king.id, W / 2, 752, 178, "happy", true);
+    return;
+  }
   const n = p.called.length;
-  const size = n > 2 ? 236 : 262;
-  const gap = n > 2 ? 318 : 400;
+  const gap = n > 3 ? 960 / n : n > 2 ? 318 : 400;
+  const size = n > 3 ? Math.min(236, gap * 0.86) : n > 2 ? 236 : 262;
   p.called.forEach((x, i) => {
     const at = W / 2 + (i - (n - 1) / 2) * gap - (n === 1 ? 210 : 0);
     const king = x.id === p.king.id;

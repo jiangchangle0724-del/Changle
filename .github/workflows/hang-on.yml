@@ -99,6 +99,7 @@ jobs:
       - run: npm run daily-check
       - run: npm run lesson-check
       - run: npm run table-check
+      - run: npm run away-check
       - run: cat wrangler.log
         if: failure()
 
@@ -106,7 +107,7 @@ jobs:
   safari:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: games/hang-on
@@ -133,6 +134,9 @@ jobs:
           echo "wrangler dev 没起来"; cat wrangler.log; exit 1
       - run: npm run safari-check
       - run: npm run table-check
+        env:
+          ENGINE: webkit
+      - run: npm run away-check
         env:
           ENGINE: webkit
       - run: cat wrangler.log

@@ -13,7 +13,8 @@
 // Its owner is the phone that made it, which holds a second key nobody else is given. That key
 // opens three doors only: changing the invitation's key (the old one is turned away from then on),
 // locking the ledger (it can be read, and takes no changes, until the owner opens it again), and
-// deleting it. A deleted ledger is gone for everyone, and its id can't be used for another.
+// deleting it. A deleted ledger is gone for everyone, and its id can't be used for another. And one
+// kind of change is theirs alone (锁定怎么转, Steve, 2026-12-30): sent by anybody else it changes nothing.
 //
 // Receipt photos and files: the bytes are in the bucket (src/server/worker.ts), and the ledger
 // keeps a list of what is there, each with whose account sent it. Whoever holds the key reads them,
@@ -25,7 +26,7 @@
 // check lets it go after that. Its sender can let it go sooner, from their account (the storage
 // page), unless it was stored less than SETTLING_MS ago: then it may be on its way onto an expense
 // that is still being written. A deleted account's files all go.
-import { accept, parseSent, type Sent, type Took } from "../../../../site/src/split/changes";
+import { accept, isOwners, parseSent, type Sent, type Took } from "../../../../site/src/split/changes";
 import { MAX_MEMBERS, type Ledger, type Member } from "../../../../site/src/split/core";
 import { NAME_MAX, startLedger, tidy } from "../../../../site/src/split/ops";
 import { isKnown } from "../../../../site/src/split/currencies";
@@ -243,7 +244,7 @@ export class LedgerRoom {
     if (!this.shows(keyHash)) return fail("key");
     // a 查看链接 sees the ledger as its people do, but nobody's 收款方式 or 收款码: those are for the people paying them
     const { seq, ledger } = this.snapshot()!;
-    return { ok: true, seq, ledger: { ...ledger, members: ledger.members.map((m) => ({ id: m.id, name: m.name })) } };
+    return { ok: true, seq, ledger: { ...ledger, members: ledger.members.map((m) => ({ id: m.id, name: m.name, ...(m.away ? { away: m.away } : {}) })) } };
   }
 
   /**
@@ -267,9 +268,10 @@ export class LedgerRoom {
   /**
    * Take what one phone sent: its changes, oldest first. They are taken in that order, each one
    * counting once however often it is sent. A request with anything in it that isn't a change is
-   * turned away whole, so a phone never has half of what it sent taken.
+   * turned away whole, so a phone never has half of what it sent taken. `ownerHash`: the owner's key,
+   * when the phone sent it along, for what only the owner changes (changes.ts, isOwners).
    */
-  push(keyHash: string | null, raw: unknown, now: number): Ok<Snapshot & { took: Took[] }> | Fail {
+  push(keyHash: string | null, raw: unknown, now: number, ownerHash: string | null = null): Ok<Snapshot & { took: Took[] }> | Fail {
     if (!this.meta || !this.ledger) return fail("gone");
     if (!this.opens(keyHash)) return fail("key");
     if (!Array.isArray(raw) || raw.length > MAX_BATCH) return fail("bad");
@@ -293,7 +295,7 @@ export class LedgerRoom {
     const seen = { get: (id: string) => this.store.seen(id), set: () => undefined };
     for (const s of sent) {
       const before = this.store.seen(s.id) !== undefined;
-      const got = accept(ledger, seen, s);
+      const got = !before && isOwners(s.change) && !this.owns(ownerHash) ? { ledger, took: "nothing" as const } : accept(ledger, seen, s);
       took.push(got.took);
       if (before) continue;
       meta.sent += 1;
