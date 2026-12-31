@@ -92,6 +92,7 @@ const inner: Record<string, T> = {
   // 见山's rooms, as its front page has them
   "jian-mate": { zh: "进了正缘画像", en: "Opened the portrait" },
   "jian-mate-done": { zh: "看到画像", en: "Saw the portrait" },
+  "jian-mate-back": { zh: "做了背影图", en: "Painted them from behind" },
   "jian-bazi": { zh: "进了命盘", en: "Opened the birth chart" },
   // (and from there to the reading, or to the portrait)
   "jian-bazi-done": { zh: "排完命盘", en: "Finished the chart" },
