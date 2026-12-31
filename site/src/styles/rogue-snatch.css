@@ -24,9 +24,11 @@
 .rgf * {
   touch-action: none;
 }
-/* (their own half is the larger one: the other is only there to be watched) */
+/* (their own half is the larger one: the other is only there to be watched. And for the two who are at it this comes
+   before a penalty that is waiting for them, or one that lands meanwhile: .stamp-layer is at 70) */
 .rgf.is-mine {
   --seam: 34%;
+  z-index: 71;
 }
 @keyframes rgf-in {
   from {
