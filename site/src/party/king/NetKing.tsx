@@ -319,7 +319,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
               </button>
             ) : (
               <>
-                <HoldButton key="look" primary={!seen} label={zh ? "按住看签" : "Hold to look at your stick"} onHold={(on) => (out ? court.current?.peek(on) : (setPeek(on), on && setSeen(true)))}>
+                <HoldButton key="look" primary={!seen} label={seen ? (zh ? "按住再看一眼" : "Hold to look again") : zh ? "按住看签" : "Hold to look"} onHold={(on) => (out ? court.current?.peek(on) : (setPeek(on), on && setSeen(true)))}>
                   <ScanEye size={20} aria-hidden="true" />
                   {seen ? (zh ? "再看" : "Look") : zh ? "按住看签" : "Hold to look"}
                 </HoldButton>

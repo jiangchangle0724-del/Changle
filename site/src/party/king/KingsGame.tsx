@@ -484,7 +484,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
             </>
           ) : (
             <>
-              <HoldButton key="look" primary={!seen} label={zh ? "按住再看一眼" : "Hold to look again"} onHold={(on) => court.current?.peek(on)}>
+              <HoldButton key="look" primary={!seen} label={seen ? (zh ? "按住再看一眼" : "Hold to look again") : zh ? "按住看签" : "Hold to look"} onHold={(on) => court.current?.peek(on)}>
                 <Eye size={20} aria-hidden="true" />
                 {seen ? (zh ? "再看" : "Look") : zh ? "按住看签" : "Hold to look"}
               </HoldButton>
