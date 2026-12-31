@@ -62,13 +62,15 @@ export function SaidText({ said, most = 7, rows, quote = true, className = "" }:
   const zh = lang === "zh";
   const text = saidIn(said, zh);
   const { lines, w } = breakUp(text, most, rows);
-  const [a, b] = quote ? (zh ? ["「", "」"] : ["“", "”"]) : ["", ""];
+  // (what somebody wrote in English is quoted as English is, whoever reads it)
+  const han = /\p{Script=Han}/u.test(text);
+  const [a, b] = quote ? (han ? ["「", "」"] : ["“", "”"]) : ["", ""];
   return (
-    <span className={`dgp-said ${zh || /\p{Script=Han}/u.test(text) ? "zh-display" : "en-display"} ${className}`} style={{ "--w": (w + (quote ? (zh ? 1.1 : 0.9) : 0)).toFixed(2), fontSize: "min(var(--big), calc(var(--room) / var(--w)))" } as CSSProperties} data-lines={lines.length}>
+    <span className={`dgp-said ${zh || han ? "zh-display" : "en-display"} ${className}`} style={{ "--w": (w + (quote ? (han ? 1.1 : 0.9) : 0)).toFixed(2), fontSize: "min(var(--big), calc(var(--room) / var(--w)))" } as CSSProperties} data-lines={lines.length}>
       {lines.map((l, i) => (
         <span key={i}>
           {i === 0 && a}
-          {l}
+          {l.trim()}
           {i === lines.length - 1 && b}
         </span>
       ))}

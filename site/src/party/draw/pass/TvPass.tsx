@@ -15,6 +15,8 @@ import type { Neon } from "../neon/neon";
 import { Replay } from "../Replay";
 import { TvStreet } from "../TvStreet";
 import { glows, Wall } from "../Wall";
+import { Clink, useClink } from "./Clink";
+import { DangoFace } from "./Dango";
 import { Laughs, useLaughs, useOthersLaugh } from "./Ha";
 import { SaidText } from "./said";
 import { stand, useTelling } from "./Tell";
@@ -27,12 +29,11 @@ import "../../../styles/tv-pass.css";
 
 const NAME = { zh: "传画", en: "Pass It On" };
 const GEL = "#ff5fa2";
-const DANGO = "/art/v1/mascot/idle.webp";
 
 /** where the `i`th of `n` sits: round an oval table, the first at the top, and on clockwise (px from its middle on the 1600x900 stage) */
 function sits(i: number, n: number): [number, number] {
   const a = -Math.PI / 2 + (i / n) * 2 * Math.PI;
-  return [Math.cos(a) * 590, Math.sin(a) * 268];
+  return [Math.cos(a) * 640, Math.sin(a) * 288];
 }
 
 /** While everyone is busy: the table from above, a pane of glass before everybody, and with every step each pane goes on to the next. */
@@ -70,7 +71,7 @@ function RingOf({ v, seat, name }: { v: PassView; seat: (pid: string) => SeatVie
           const [x, y] = sits((book + v.step) % n, n);
           const on = v.done.includes(v.order[(book + v.step) % n]);
           return (
-            <span key={book} className="tvps-pane" data-on={on ? "" : undefined} style={{ transform: `translate(${(x * 0.72).toFixed(1)}px, ${(y * 0.62).toFixed(1)}px)`, transitionDelay: `${(book % 5) * 45}ms` }}>
+            <span key={book} className="tvps-pane" data-on={on ? "" : undefined} style={{ transform: `translate(${(x * 0.75).toFixed(1)}px, ${(y * 0.6).toFixed(1)}px)`, transitionDelay: `${(book % 5) * 45}ms` }}>
               {on ? <Check size={small ? 30 : 40} strokeWidth={3.2} /> : <Pencil size={small ? 26 : 34} strokeWidth={2.2} />}
             </span>
           );
@@ -82,14 +83,16 @@ function RingOf({ v, seat, name }: { v: PassView; seat: (pid: string) => SeatVie
         const done = v.done.includes(pid);
         return (
           <span key={pid} className="tvps-seat" data-done={done ? "" : undefined} style={{ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` }}>
-            {here ? <SeatFace seat={s} size={face} /> : <img src={DANGO} alt="" width={face} height={face} />}
+            {here ? <SeatFace seat={s} size={face} /> : <DangoFace size={face} />}
             <b>{here ? name(pid) : tx("团子", "Dumpling")}</b>
           </span>
         );
       })}
       <div className="tvps-middle">
-        <TvClock endsAt={v.endsAt} total={v.whole} sound={sound} size={150} />
-        <h1>{title}</h1>
+        <div>
+          <TvClock endsAt={v.endsAt} total={v.whole} sound={sound} size={126} />
+          <h1>{title}</h1>
+        </div>
         <p>{left ? line : tx("都好了！", "All done!")}</p>
         {v.phase !== "word" && (
           <span className="tvps-steps" aria-label={tx(`第 ${v.step + 1} 步，共 ${v.steps} 步`, `Step ${v.step + 1} of ${v.steps}`)}>
@@ -109,8 +112,8 @@ function RingOf({ v, seat, name }: { v: PassView; seat: (pid: string) => SeatVie
 let stageSound = false;
 const useStage = () => ({ sound: stageSound });
 
-/** A book as it is told, on the right of the board: every page as it goes up. */
-function Pages({ pages, off, seat, by }: { pages: PassPage[]; off: number; seat: (pid: string) => SeatView | undefined; by: (p: PassPage) => string }) {
+/** A book as it is told, on the right of the board: every page as it goes up. A drawing only once the board has finished with it (`lighting`): nothing here gives it away. */
+function Pages({ pages, off, lighting, seat, by }: { pages: PassPage[]; off: number; lighting: boolean; seat: (pid: string) => SeatView | undefined; by: (p: PassPage) => string }) {
   const { tx } = useLang();
   const list = useRef<HTMLOListElement>(null);
   return (
@@ -127,12 +130,20 @@ function Pages({ pages, off, seat, by }: { pages: PassPage[]; off: number; seat:
             animate={{ opacity: 1, x: 0 }}
             transition={{ type: "spring", stiffness: 300, damping: 26 }}
           >
-            {p.dango ? <img src={DANGO} alt="" width={58} height={58} /> : <SeatFace seat={seat(p.by)} size={58} />}
+            {p.dango ? <DangoFace size={58} /> : <SeatFace seat={seat(p.by)} size={58} />}
             <small>
               {by(p)}
               <i>{i === 0 ? tx("的词", "'s word") : p.ink ? (p.dango ? tx("描的", " traced") : tx("画的", " drew")) : tx("说是", " saw")}</i>
             </small>
-            {p.ink ? <Replay ink={linesOf(p.ink)} play={false} /> : <SaidText said={p.said ?? ""} most={9} rows={2} />}
+            {!p.ink ? (
+              <SaidText said={p.said ?? ""} most={9} rows={2} />
+            ) : lighting && i === pages.length - 1 ? (
+              <span className="tvps-busy">
+                <Pencil size={40} strokeWidth={2.2} aria-hidden="true" />
+              </span>
+            ) : (
+              <Replay ink={linesOf(p.ink)} play={false} />
+            )}
             {i === off && <em>{tx("从这儿歪了", "It went off here")}</em>}
           </motion.li>
         ))}
@@ -231,6 +242,8 @@ function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon 
   const last = s.pages[s.pages.length - 1];
   const owner = seat(s.owner);
   const guilty = off > 0 ? [s.pages[off - 1], s.pages[off]] : [];
+  const two = guilty.filter((p) => !p.dango && room?.seats.some((x) => x.id === p.by && !x.watch));
+  const hit = useClink(sound);
   return (
     <>
       <div ref={board} className="tvdr-board tvps-board">
@@ -254,14 +267,14 @@ function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon 
             <ArrowDown size={64} strokeWidth={3} aria-hidden="true" />
             <SaidText said={last.said ?? ""} most={6} rows={2} className="is-last" />
             {guilty.length ? (
-              <p>
-                {guilty.map((p, i) => (p.dango ? <img key={i} src={DANGO} alt="" width={76} height={76} /> : <SeatFace key={i} seat={seat(p.by)} size={76} />))}
-                <b>{custom ? tx("一起受罚", "Both pay") : tx("碰一杯", "Cheers, you two")}</b>
-              </p>
+              <div className="tvps-two">
+                <Clink who={guilty.map((p, i) => (p.dango ? <DangoFace key={i} size={96} /> : <SeatFace key={i} seat={seat(p.by)} size={96} />))} size={74} hit={hit} dry={custom || !two.length} />
+                <b>{!two.length ? tx("从这儿歪了", "This is where it went off") : custom ? tx("从这儿歪了，受罚", "It went off here: the penalty") : two.length > 1 ? tx("从这儿歪了，碰一杯", "It went off here. Cheers!") : tx("从这儿歪了，喝一口", "It went off here: a sip")}</b>
+              </div>
             ) : (
-              <p>
+              <div className="tvps-two">
                 <b>{tx("一路都传对了！", "It came through in one piece!")}</b>
-              </p>
+              </div>
             )}
           </div>
         )}
@@ -276,14 +289,14 @@ function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon 
               exit={{ opacity: 0, y: -40, scale: 0.8 }}
               transition={{ type: "spring", stiffness: 380, damping: 19 }}
             >
-              {took.dango ? <img src={DANGO} alt="" width={72} height={72} /> : <SeatFace seat={seat(took.by)} size={72} />}
+              {took.dango ? <DangoFace size={72} /> : <SeatFace seat={seat(took.by)} size={72} />}
               <SaidText said={took.said ?? ""} most={7} rows={2} />
               {took.ok && <Check size={44} strokeWidth={3.4} aria-hidden="true" />}
             </motion.p>
           )}
         </AnimatePresence>
       </div>
-      <Pages pages={s.pages} off={off} seat={seat} by={by} />
+      <Pages pages={s.pages} off={off} lighting={!s.over} seat={seat} by={by} />
     </>
   );
 }

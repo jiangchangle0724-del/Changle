@@ -57,5 +57,5 @@ export const passedWords = (round: number, books: number, zh: boolean): Passed =
   title: zh ? "这一轮传完了" : "All the way round",
   none: zh ? "这一轮谁也没笑出声" : "Not a single laugh",
   about: zh ? `第 ${round} 轮 · ${books} 本` : `Round ${round} · ${books} words`,
-  laughs: (n) => (zh ? `笑了 ${n} 次` : `${n} ${n === 1 ? "laugh" : "laughs"}`),
+  laughs: (n) => (zh ? `逗笑 ${n} 次` : `${n} ${n === 1 ? "laugh" : "laughs"}`),
 });

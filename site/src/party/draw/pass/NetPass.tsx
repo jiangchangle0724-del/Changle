@@ -27,6 +27,7 @@ import { useLights } from "../useLights";
 import { useTyping } from "../useTyping";
 import { Wall } from "../Wall";
 import { Word } from "../Word";
+import { DangoFace } from "./Dango";
 import { useHand } from "./hand";
 import { PassEndScreen } from "./PassEnd";
 import { SaidText } from "./said";
@@ -43,8 +44,6 @@ const SAVE_MS = 8000;
 const TYPED_MS = 1200;
 /** a drawing somebody else made lights up line by line in this long */
 const SEEN_MS = 2000;
-
-const FACE = "/art/v1/mascot/idle.webp";
 
 /** What each part of the screen is given. */
 type Part = {
@@ -130,7 +129,7 @@ function Round({ v, me, nameOf }: { v: PassView; me: string; nameOf: (pid: strin
           const body = (
             <>
               <span className="dg-face" key={hit?.pid === pid ? hit.n : 0} data-hit={hit?.pid === pid ? "" : undefined}>
-                {seat ? <SeatFace seat={seat} size={size} /> : <img src={FACE} alt="" width={size} height={size} />}
+                {seat ? <SeatFace seat={seat} size={size} /> : <DangoFace size={size} />}
                 <span className={`dg-brush ${done || !seat ? "is-done" : ""}`}>
                   {done || !seat ? <Check size={many ? 12 : 14} strokeWidth={3.4} aria-label={zh ? "好了" : "done"} /> : <Pencil size={many ? 10 : 12} strokeWidth={2.8} aria-label={zh ? "还没好" : "not done yet"} />}
                 </span>
@@ -162,18 +161,29 @@ function Round({ v, me, nameOf }: { v: PassView; me: string; nameOf: (pid: strin
   );
 }
 
-/** How many are still at it, in words; for a host who is tired of waiting, a way on. */
-function Others({ v, what }: { v: PassView; what: (n: number) => string }) {
+/** How many are still at it, in words, and what can be done about it. */
+function Others({ v, what, poke = true }: { v: PassView; what: (n: number) => string; poke?: boolean }) {
   const { room } = useRoom();
+  const zh = useStore().lang === "zh";
   const left = v.order.filter((pid) => !v.done.includes(pid) && room?.seats.some((s) => s.id === pid && !s.watch)).length;
-  return <Waiting>{what(left)}</Waiting>;
+  return (
+    <Waiting>
+      <span>
+        <span className="dgp-left">
+          {what(left)}
+          {poke && left > 0 && (zh ? "，" : ".")}
+        </span>{" "}
+        {poke && left > 0 && <span className="dgp-left">{zh ? "点头像催一催" : "Tap a face to hurry them"}</span>}
+      </span>
+    </Waiting>
+  );
 }
 
 /* ------------------------------------------------------------ a word to begin with */
 
 const KINDS: Record<1 | 2 | 3, T> = { 1: { zh: "好画", en: "Easy" }, 2: { zh: "难一点", en: "Harder" }, 3: { zh: "怪话", en: "Silly" } };
 
-function WordPage({ v, board, secs, me, nameOf }: Part) {
+function WordPage({ v, board, secs, typing, me, nameOf }: Part) {
   const { g, isHost } = useRoom();
   const { lang, tr } = useStore();
   const zh = lang === "zh";
@@ -200,6 +210,15 @@ function WordPage({ v, board, secs, me, nameOf }: Part) {
               <SaidText said={task.mine} most={6} />
               <small>{zh ? "大家都挑好，就一起画" : "Once everyone has theirs, you all draw"}</small>
             </div>
+          ) : typing ? (
+            // (with the keyboard up there is no room for three cards: what they are writing instead, as it will be read)
+            <div className="dgp-big">
+              {own.trim() ? (
+                <SaidText said={own.trim()} most={6} />
+              ) : (
+                <small>{zh ? "写个只有你们懂的梗" : "An inside joke works best"}</small>
+              )}
+            </div>
           ) : (
             <div className="dg-words">
               <div className="draw-choices">
@@ -222,7 +241,7 @@ function WordPage({ v, board, secs, me, nameOf }: Part) {
             <button type="button" className="btn btn-ghost" onClick={() => g("undo")}>
               {zh ? "换一个词" : "Another word"}
             </button>
-            {isHost ? <HostButton onClick={() => g("way", { w: "guess" })}>{zh ? "换回你画我猜" : "Back to Draw & Guess"}</HostButton> : <Others v={v} what={(n) => (zh ? `还有 ${n} 个人在挑` : `${n} still choosing`)} />}
+            {isHost ? <HostButton onClick={() => g("way", { w: "guess" })}>{zh ? "换回你画我猜" : "Back to Draw & Guess"}</HostButton> : <Others v={v} poke={false} what={(n) => (zh ? `还有 ${n} 个人在挑` : `${n} still choosing`)} />}
           </div>
         ) : (
           <form
@@ -234,7 +253,7 @@ function WordPage({ v, board, secs, me, nameOf }: Part) {
               g("word", { text: own });
             }}
           >
-            <input value={own} onChange={(e) => setOwn(e.target.value)} placeholder={zh ? "或者自己写：老王在跳舞" : "Or write your own"} maxLength={SAID_MOST} enterKeyHint="done" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} aria-label={zh ? "自己写一个词" : "Your own word"} />
+            <input value={own} onChange={(e) => setOwn(e.target.value)} placeholder={zh ? "或者自己写一个" : "Or write your own"} maxLength={SAID_MOST} enterKeyHint="done" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} aria-label={zh ? "自己写一个词" : "Your own word"} />
             <button type="submit" className="btn btn-primary" disabled={!own.trim()} onPointerDown={(e) => e.preventDefault()}>
               {zh ? "就它" : "Use it"}
             </button>
@@ -327,7 +346,7 @@ function DrawPage({ v, neon, board, secs, me, nameOf }: Part) {
                 <PencilLine size={18} aria-hidden="true" />
                 {zh ? "再改改" : "Fix it"}
               </button>
-              <Others v={v} what={(n) => (zh ? `还有 ${n} 个人在画，点头像催一催` : `${n} still drawing. Tap a face to hurry them`)} />
+              <Others v={v} what={(n) => (zh ? `还有 ${n} 个人在画` : `${n} still drawing`)} />
             </>
           )}
         </div>
@@ -370,6 +389,11 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
   const [text, setText] = useState(() => (task.mine ? saidIn(task.mine, zh) : ""));
   /** what 团子 takes it for, and everything it has said so far */
   const [says, setSays] = useState<{ key: number; text: string } | null>(null);
+  useEffect(() => {
+    if (!says) return;
+    const t = window.setTimeout(() => setSays(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [says]);
   const tried = useRef<number[]>([]);
   const helped = useRef(false);
   const sent = useRef(text);
@@ -419,7 +443,7 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
     <>
       <div className="dg-top">
         <Clock secs={secs} side />
-        <p className="dg-line dgp-line">{done ? (zh ? "你说这是" : "You say it's") : zh ? <><b>{nameOf(task.from)}</b> 画的是什么？</> : <>What did <b>{nameOf(task.from)}</b> draw?</>}</p>
+        <p className="dg-line dgp-line">{done ? (zh ? "你说这是" : "You say it's") : zh ? <><b>{nameOf(task.from)}</b> <span className="dgp-left">画的是什么？</span></> : <><span className="dgp-left">What did</span> <b>{nameOf(task.from)}</b> <span className="dgp-left">draw?</span></>}</p>
         <button type="button" className="icon-btn dgp-other" onClick={look} aria-label={zh ? "再看它画一遍" : "Watch it drawn again"}>
           <RotateCcw size={20} aria-hidden="true" />
         </button>
@@ -448,7 +472,7 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
               <PencilLine size={18} aria-hidden="true" />
               {zh ? "改一下" : "Change it"}
             </button>
-            <Others v={v} what={(n) => (zh ? `还有 ${n} 个人在想，点头像催一催` : `${n} still thinking. Tap a face to hurry them`)} />
+            <Others v={v} what={(n) => (zh ? `还有 ${n} 个人在想` : `${n} still thinking`)} />
           </div>
         ) : (
           <form
@@ -475,7 +499,7 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
                     (said) => {
                       helped.current = true;
                       setText(said);
-                      setSays((s) => ({ key: (s?.key ?? 0) + 1, text: said }));
+                      setSays({ key: tried.current.length, text: said });
                       drawSound.babble(said.length);
                     },
                     () => {},
@@ -484,10 +508,13 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
               }}
               aria-label={zh ? "想不出来？问团子" : "No idea? Ask Dumpling"}
             >
-              <img src={busy ? "/art/v1/mascot/point.webp" : FACE} alt="" width={48} height={48} />
-              <span className="dgp-hint" key={says?.key ?? 0} data-says={says ? "" : undefined}>
-                {says ? (zh ? `我看像${says.text}` : `Looks like: ${says.text}`) : zh ? "想不出来？问我" : "No idea? Ask me"}
-              </span>
+              <DangoFace size={34} pose={busy ? "point" : "idle"} />
+              <span>{zh ? "问我" : "Ask"}</span>
+              {says && (
+                <span className="dgp-hint" key={says.key}>
+                  {zh ? `我看像${says.text}` : `Looks like: ${says.text}`}
+                </span>
+              )}
             </button>
             <input
               value={text}
@@ -495,7 +522,7 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
                 helped.current = false;
                 setText(e.target.value);
               }}
-              placeholder={zh ? "看着像什么，就写什么" : "Write what you see"}
+              placeholder={zh ? "看着像……" : "What is it?"}
               maxLength={SAID_MOST}
               enterKeyHint="send"
               autoComplete="off"
@@ -505,7 +532,7 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
               aria-label={zh ? "这画的是什么" : "What is it?"}
             />
             <button type="submit" className="btn btn-primary" disabled={!text.trim()} onPointerDown={(e) => e.preventDefault()}>
-              {zh ? "就是它" : "That's it"}
+              {zh ? "就它" : "Done"}
             </button>
           </form>
         )}

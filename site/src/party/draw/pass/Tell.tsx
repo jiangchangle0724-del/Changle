@@ -14,6 +14,8 @@ import { lit, mainColor } from "../neon/show";
 import { Replay } from "../Replay";
 import { drawSound } from "../sound";
 import { sparks } from "../useLights";
+import { Clink, useClink } from "./Clink";
+import { DangoFace } from "./Dango";
 import { HaButton, Laughs, useLaughs, useOthersLaugh } from "./Ha";
 import { SaidText } from "./said";
 
@@ -125,7 +127,7 @@ export function Whole({ s, nameOf }: { s: PassShow; nameOf: (pid: string) => str
       <ol style={{ "--n": pages.length - 2 } as CSSProperties}>
         {pages.slice(1, -1).map((p, i) => (
           <li key={i} data-off={i + 1 === off || i + 2 === off ? "" : undefined} data-text={p.ink ? undefined : ""}>
-            {p.ink ? <Replay ink={linesOf(p.ink)} play={false} /> : <SaidText said={p.said ?? ""} most={4} rows={3} quote={false} />}
+            {p.ink ? <Replay ink={linesOf(p.ink)} play={false} /> : <SaidText said={p.said ?? ""} most={pages.length > 5 ? 3 : 4} rows={pages.length > 5 ? 4 : 3} quote={false} />}
             <small>{p.dango ? (zh ? "团子" : "Dumpling") : nameOf(p.by)}</small>
           </li>
         ))}
@@ -145,7 +147,7 @@ function By({ p, size, nameOf }: { p: PassPage; size: number; nameOf: (pid: stri
   const seat = room?.seats.find((x) => x.id === p.by);
   return (
     <span className="dgp-by">
-      {p.dango ? <img src="/art/v1/mascot/idle.webp" alt="" width={size} height={size} /> : <SeatFace seat={seat} size={size} />}
+      {p.dango ? <DangoFace size={size} /> : <SeatFace seat={seat} size={size} />}
       <b>{p.dango ? (zh ? "团子" : "Dumpling") : nameOf(p.by)}</b>
     </span>
   );
@@ -172,6 +174,16 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
   const more = s.book + 1 < s.of;
   const word = !drawing && !!was;
   const guilty = useMemo(() => (off > 0 ? [s.pages[off - 1], s.pages[off]] : []), [s.pages, off]);
+  // (团子 has nothing to drink, and whoever has gone neither)
+  const two = guilty.filter((p) => !p.dango && room?.seats.some((x) => x.id === p.by && !x.watch)).map((p) => p.by);
+  const hit = useClink(false);
+  const cheers = () => {
+    if (!two.length) return zh ? "从这儿歪了" : "This is where it went off";
+    const other = two.find((id) => id !== me);
+    if (custom) return two.includes(me) ? (two.length > 1 ? (zh ? `你和${nameOf(other!)}一起受罚` : `You and ${nameOf(other!)}: the penalty`) : zh ? "你带歪的，受罚" : "Your doing: the penalty") : zh ? "从这儿歪了，受罚" : "It went off here: the penalty";
+    if (two.includes(me)) return two.length > 1 ? (zh ? `你和${nameOf(other!)}，碰一杯！` : `You and ${nameOf(other!)}: cheers!`) : zh ? "你带歪的，喝一口" : "Your doing: have a sip";
+    return two.length > 1 ? (zh ? "从这儿歪了，碰一杯" : "It went off here. Cheers!") : zh ? "从这儿歪了，喝一口" : "It went off here: a sip";
+  };
   return (
     <>
       <div className="dg-top dgp-tell-top" key={s.over ? `${s.book}.over` : drawing ? at : `${s.book}.cover`}>
@@ -231,17 +243,14 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
         <div className="dgp-verdict" key={at}>
           {s.over ? (
             guilty.length ? (
-              <p>
-                <By p={guilty[0]} size={34} nameOf={nameOf} />
-                <small>{zh ? "画的" : "drew,"}</small>
-                <By p={guilty[1]} size={34} nameOf={nameOf} />
-                <small>{zh ? "猜的，从这儿歪了" : "read it: that's where it went off"}</small>
-                <strong>{custom ? (zh ? "一起受罚" : "Both pay") : zh ? "碰一杯" : "Cheers, you two"}</strong>
-              </p>
+              <div>
+                <Clink who={guilty.map((p) => <By key={p.by} p={p} size={36} nameOf={nameOf} />)} size={26} hit={hit} dry={custom || !two.length} />
+                <strong>{cheers()}</strong>
+              </div>
             ) : (
-              <p>
+              <div>
                 <strong className="is-well">{zh ? "一路都传对了！" : "It came through in one piece!"}</strong>
-              </p>
+              </div>
             )
           ) : (
             <span className="dgp-beads" aria-hidden="true">

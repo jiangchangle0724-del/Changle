@@ -3,17 +3,17 @@
 /* ---------- the table from above ---------- */
 .tvps-table {
   position: absolute;
-  top: 500px;
+  top: 490px;
   left: 50%;
   width: 0;
   height: 0;
 }
 .tvps-oval {
   position: absolute;
-  top: -224px;
-  left: -500px;
-  width: 1000px;
-  height: 448px;
+  top: -240px;
+  left: -550px;
+  width: 1100px;
+  height: 480px;
   border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in oklab, var(--night) 88%, transparent) 62%, color-mix(in oklab, var(--night) 60%, transparent));
   box-shadow:
@@ -83,10 +83,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  width: 640px;
+  gap: 8px;
+  width: 760px;
   text-align: center;
   translate: -50% -50%;
+}
+.tvps-middle > div {
+  display: flex;
+  align-items: center;
+  gap: 26px;
 }
 .tvps-middle h1 {
   margin: 0;
@@ -186,13 +191,16 @@
   --said: var(--ink);
   --big: 118px;
 }
-.tvps-over p {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 18px 0 0;
+.tvps-two {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin: 14px 0 0;
 }
-.tvps-over p b {
+.tvps-over .dgp-side {
+  gap: 12px;
+}
+.tvps-two b {
   color: var(--ink);
   font-size: 44px;
   font-weight: 900;
@@ -252,8 +260,24 @@
 }
 .tvps-pages .draw-replay {
   width: 122px;
+  margin: 0;
   border-radius: 16px;
   background: color-mix(in oklab, var(--night) 80%, transparent);
+}
+.tvps-busy {
+  display: grid;
+  place-items: center;
+  width: 122px;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--night) 80%, transparent);
+  color: color-mix(in oklab, var(--gel) 60%, white);
+}
+.tvps-pages[data-many] .tvps-busy {
+  width: 92px;
+}
+.tvps-pages li:first-child .dgp-said {
+  color: color-mix(in oklab, var(--gel-mint) 60%, white);
 }
 .tvps-pages li[data-pic] {
   border-radius: 28px;
@@ -271,6 +295,13 @@
 .tvps-pages[data-many] {
   gap: 7px;
 }
+/* (a long one takes two lines in the height of one) */
+.tvps-pages .dgp-said[data-lines="2"] {
+  --big: 29px;
+}
+.tvps-pages[data-many] .dgp-said[data-lines="2"] {
+  --big: 25px;
+}
 .tvps-pages li[data-ok="yes"] .dgp-said {
   color: var(--go);
 }
@@ -280,6 +311,7 @@
     0 0 34px -8px var(--gel-amber);
 }
 .tvps-pages li[data-ok="off"] .dgp-said {
+  --room: 310px;
   color: color-mix(in oklab, var(--gel-amber) 70%, white);
 }
 .tvps-pages em {
@@ -316,7 +348,8 @@
       box-shadow 400ms ease-out,
       color 400ms ease-out;
   }
-  .tvps-pane:not([data-on]) svg {
+  .tvps-pane:not([data-on]) svg,
+  .tvps-busy svg {
     animation: tvps-scribble 900ms ease-in-out infinite alternate;
   }
   .tvps-pane:nth-child(2n) svg {

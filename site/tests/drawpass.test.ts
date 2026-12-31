@@ -286,13 +286,16 @@ test("told: a page at a time, by itself; the host turns them, and whoever's book
   ok(s().book === 1, "its owner turns to the next");
   for (let i = 0; i < 200 && !s().over; i++) t.wait(250);
   t.wait(1500);
+  ok(!t.pens().length, "first everyone sees how it went");
+  t.wait(1100);
   const p = t.pens();
   ok(p.length === 1 && p[0].who.length === 2 && p[0].who.includes(order[1]) && p[0].who.includes(order[2]), `whoever drew it and whoever read it (${p[0]?.who})`);
+  ok(p[0].quiet === true, "told by the show itself: no sheet over the next book");
   ok(p[0].note!.zh.includes("披萨") && p[0].note!.en.includes("Pizza"), "and it says what became of what");
   // laughter
   const at = s().next;
   ok(at === s().next && at - clock < toldMs(4), "it stays up a while");
-  t.wait(toldMs(4) - 1500 - 900);
+  t.wait(toldMs(4) - 2600 - 900);
   const o = t.g("p2", "ha", { n: 5 });
   ok(!o.changed && !o.persist && o.events.some((e) => e.k === "fx" && e.fx === "ha" && e.data?.[0] === 5), "a laugh goes round without sending the table again");
   ok(s().next === clock + LAUGH_MS, "while people laugh it stays");

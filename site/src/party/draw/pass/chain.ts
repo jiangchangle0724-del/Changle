@@ -15,14 +15,16 @@ const GO = "#4be38f";
 const OFF = "#ffb82e";
 const NIGHT = "#0d0b1f";
 
-/** Text on as many lines as it needs, in light, about (x, y). Returns how tall it came out. */
-function block(ctx: Ctx, text: string, x: number, y: number, o: { face: string; big: number; room: number; most: number; rows?: number; color: string; blur?: number }): number {
+/** Text on as many lines as it needs, as big as its place lets it be. */
+function set(text: string, o: { face: string; big: number; room: number; tall: number; most: number; rows?: number }) {
   const { lines, w } = breakUp(text, o.most, o.rows ?? 2);
-  const size = Math.min(o.big, o.room / Math.max(1, w));
-  const step = size * 1.16;
-  ctx.font = `800 ${size}px ${o.face}`;
-  lines.forEach((l, i) => shining(ctx, l.trimEnd(), x, y + (i - (lines.length - 1) / 2) * step + size * 0.35, o.color, o.blur ?? size * 0.5));
-  return step * lines.length;
+  const size = Math.min(o.big, o.room / Math.max(1, w), o.tall / (lines.length * 1.16));
+  return { lines, size, face: o.face, tall: size * 1.16 * lines.length };
+}
+/** ...in light, about (x, y). */
+function block(ctx: Ctx, t: ReturnType<typeof set>, x: number, y: number, color: string) {
+  ctx.font = `800 ${t.size}px ${t.face}`;
+  t.lines.forEach((l, i) => shining(ctx, l.trim(), x, y + (i - (t.lines.length - 1) / 2) * t.size * 1.16 + t.size * 0.35, color, t.size * 0.5));
 }
 
 /** Bricks at night, lit a little from where the drawings are. */
@@ -61,7 +63,7 @@ function wall(ctx: Ctx, W: number, H: number, lights: { x: number; y: number; r:
   }
 }
 
-/** A drawing on its glass, in a tube of its own color. */
+/** A drawing on its glass, in a tube of its own color; the foot of the glass is left for whose it is. */
 function glass(ctx: Ctx, ink: string, x: number, y: number, size: number) {
   const lines = linesOf(ink);
   const color = mainColor(lines, PINK);
@@ -82,10 +84,11 @@ function glass(ctx: Ctx, ink: string, x: number, y: number, size: number) {
   }
   ctx.restore();
   const art = document.createElement("canvas");
-  art.width = art.height = size;
+  const side = Math.round(size - 52);
+  art.width = art.height = side;
   const a = art.getContext("2d");
-  if (a) paintLines(a, fitted(lines), size);
-  ctx.drawImage(art, x, y);
+  if (a) paintLines(a, fitted(lines), side);
+  ctx.drawImage(art, x + (size - side) / 2, y + 6);
 }
 
 /** A short arrow, from one thing to what became of it. */
@@ -158,15 +161,15 @@ export async function paintChain(chain: Chain, zh: boolean): Promise<{ canvas: H
     ctx.fillText(t, x, y);
     ctx.restore();
   };
-  small(zh ? "一开始是" : "It began as", W / 2, 74, 600, 34);
-  block(ctx, quoted(said[0] ?? ""), W / 2, 164, { face: display, big: 104, room: W - 150, most: 10, rows: 2, color: GO });
+  small(zh ? "一开始是" : "It began as", W / 2, 66, 600, 34);
+  block(ctx, set(quoted(said[0] ?? ""), { face: display, big: 104, room: W - 150, tall: 164, most: 10, rows: 2 }), W / 2, 168, GO);
 
   for (const [i, k] of pics.entries()) {
     const p = pages[k];
     const { x, y } = place(i);
     glass(ctx, p.ink!, x, y, size);
     await breath();
-    small(p.dango ? (zh ? "团子描的" : "traced by Dumpling") : zh ? `${p.name} 画的` : `by ${p.name}`, x + size / 2, y + size - 22, size - 60, 30, "#f5f4fd");
+    small(p.dango ? (zh ? "团子描的" : "traced by Dumpling") : zh ? `${p.name} 画的` : `by ${p.name}`, x + size / 2, y + size - 18, size - 60, 28, "#f5f4fd");
     // what it was taken for, beside it
     const after = pages[k + 1];
     if (!after) continue;
@@ -177,11 +180,13 @@ export async function paintChain(chain: Chain, zh: boolean): Promise<{ canvas: H
     const wrong = k + 1 === off;
     const last = k + 1 === pages.length - 1;
     const color = after.ok ? GO : wrong ? OFF : PINK;
-    small(after.dango ? (zh ? "团子猜" : "Dumpling saw") : zh ? `${after.name} 猜` : `${after.name} saw`, cx, cy - 92, room, 32);
-    const tall = block(ctx, saidIn(after.said ?? "", zh), cx, cy, { face: display, big: 72, room: room - 8, most: 4.6, rows: 3, color });
-    if (wrong) small(zh ? "从这儿歪了" : "It went off here", cx, cy + tall / 2 + 58, room, 30, OFF);
+    const words = set(saidIn(after.said ?? "", zh), { face: display, big: 72, room: room - 8, tall: size * 0.5, most: 4.6, rows: 3 });
+    const { tall } = words;
+    small(after.dango ? (zh ? "团子猜" : "Dumpling saw") : zh ? `${after.name} 猜` : `${after.name} saw`, cx, cy - tall / 2 - 26, room, 32);
+    block(ctx, words, cx, cy, color);
+    if (wrong) small(zh ? "从这儿歪了" : "It went off here", cx, cy + tall / 2 + 48, room, 30, OFF);
     // on to the next drawing, across and down
-    if (!last) arrow(ctx, cx, y + size * 0.5 + tall / 2 + (wrong ? 84 : 44), i % 2 ? -46 : 46, 54, color);
+    if (!last) arrow(ctx, cx, y + size * 0.5 + tall / 2 + (wrong ? 72 : 38), i % 2 ? -40 : 40, 46, color);
   }
 
   // what became of it
@@ -193,7 +198,7 @@ export async function paintChain(chain: Chain, zh: boolean): Promise<{ canvas: H
   ctx.fillRect(0, H - TAIL, W, TAIL);
   const end = H - TAIL + 60;
   small(well ? (zh ? "一路都传对了" : "It came through in one piece") : zh ? "最后成了" : "It ended as", W / 2, end, 700, 34, well ? GO : "#c9c6e2");
-  block(ctx, quoted(said[said.length - 1] ?? ""), W / 2, end + 74, { face: display, big: 92, room: W - 150, most: 11, rows: 2, color: well ? GO : OFF });
+  block(ctx, set(quoted(said[said.length - 1] ?? ""), { face: display, big: 92, room: W - 150, tall: 116, most: 11, rows: 2 }), W / 2, end + 76, well ? GO : OFF);
 
   code(ctx, W - 44 - 132, H - 36 - 132, 132, LINK);
   ctx.textAlign = "left";

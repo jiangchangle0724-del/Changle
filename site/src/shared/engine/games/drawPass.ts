@@ -184,12 +184,13 @@ function turn(p: Pass, api: Api) {
   s.from = api.now;
   s.next = api.now + toldMs(p.books.length);
   api.timer("pass", s.next);
-  // where it first went wrong: whoever drew it and whoever read it have one together
+  // where it first went wrong: whoever drew it and whoever read it have one together, once everyone has seen how it went
+  // (a quiet one: the telling shows the two of them clink, and nothing covers the next book)
   const k = pages.findIndex((x) => x.ok === false);
   if (k < 0) return api.fx("correct", p.books[s.book].owner);
   const two = [pages[k - 1], pages[k]].filter((x) => !x.dango && api.has(x.by)).map((x) => x.by);
   const [was, now] = [wanted({ owner: "", pages: pages.slice(0, k - 1) }), pages[k].said!];
-  api.penalty(two, "sip", t(`传画：「${saidIn(was, true)}」成了「${saidIn(now, true)}」，画的和猜的一起`, `Pass It On: "${saidIn(was, false)}" became "${saidIn(now, false)}". Artist and guesser together`), { delay: 1200 });
+  api.penalty(two, "sip", t(`传画：「${saidIn(was, true)}」成了「${saidIn(now, true)}」，画的和猜的一起`, `Pass It On: "${saidIn(was, false)}" became "${saidIn(now, false)}". Artist and guesser together`), { delay: 2400, quiet: true });
 }
 
 function finish(p: Pass, api: Api) {
