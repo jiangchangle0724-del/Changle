@@ -7014,6 +7014,47 @@ tuneTest("tune: real songs play in sync, never twice, and the reveal names the s
   ok(v.cards?.length === v.log?.length && !!v.cards?.length && v.cards.every((c, i) => c?.id === v.log![i].id && !!c?.t && !!c?.url), "at the end every phone gets the songs' names, to look back at");
 });
 
+tuneTest("tune: a table opens at songs everybody at it knows, by what their phones read, until the host picks", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "tune" });
+  const at = (p = "p0") => t.view<V<"tune">>(p);
+  ok(at().pool === "#hits" && at().reads === "", "nobody has said yet: 人人会唱");
+  t.g("p0", "reads", { zh: true });
+  t.g("p1", "reads", { zh: true });
+  ok(at().pool === "#hits" && at().reads === "zh", "all in Chinese: 人人会唱");
+  t.g("p2", "reads", { zh: false });
+  ok(at("p2").pool === "#both" && at().reads === "both", "one of them isn't: what both grew up with");
+  t.g("p0", "reads", { zh: false });
+  t.g("p1", "reads", { zh: false });
+  ok(at().pool === "#hits-en" && at().reads === "en", "none of them: the English one");
+  t.g("p1", "pool", { pool: "#ktv" });
+  t.g("p1", "reads", { zh: true });
+  ok(at().pool === "#both", "a phone turned to Chinese counts, a guest's pick doesn't");
+  t.g("p0", "pool", { pool: "#ktv" });
+  t.g("p1", "reads", { zh: false });
+  ok(at().pool === "#ktv" && at().reads === "en", "the host has picked: it stays, whoever sits down");
+  for (const pool of ["#hits-en", "#ktv-en", "#classic-en", "top:any"]) {
+    t.g("p0", "pool", { pool });
+    ok(at().pool === pool, `${pool} is a record`);
+  }
+  // (every song on a record has the same chance: the one Korean song on it used to come up in nine games of ten)
+  const n = new Map<number, number>();
+  for (let i = 0; i < 60; i++) {
+    const g = setup(2);
+    g.act("p0", { a: "start", game: "tune" });
+    g.g("p0", "pool", { pool: "#hits" });
+    g.g("p0", "total", { n: 8 });
+    for (let k = 0; k < 8; k++) {
+      g.g("p0", "go");
+      g.advance(40_000);
+      const id = g.view<V<"tune">>("p0").song?.id;
+      if (id) n.set(id, (n.get(id) ?? 0) + 1);
+      if (g.view<V<"tune">>("p0").phase !== "reveal") break;
+    }
+  }
+  ok(n.size > 60 && Math.max(...n.values()) < 20, `sixty first games: ${n.size} different songs, none in more than ${Math.max(...n.values())}`);
+});
+
 tuneTest("tune: the host's phone brings today's charts, and only good rows get in", () => {
   const t = setup(2);
   t.act("p0", { a: "start", game: "tune" });

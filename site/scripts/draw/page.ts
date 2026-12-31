@@ -18,14 +18,26 @@ const load = () =>
     return { StoreProvider, AccountProvider, Screen, Dock, Home, parse } as unknown as Awaited<NonNullable<typeof site>>;
   })());
 
-/** Whose phone it is drawn on: the page's address, the language, and what the phone keeps (nothing: somebody who comes for the first time). `dock`: one of the site's four places, with the bar at the bottom. */
-export type Phone = { path: string; lang: Lang; keeps?: Record<string, string>; dock?: Place };
+/**
+ * Whose phone it is drawn on: the page's address, the language, and what the phone keeps (nothing: somebody who comes for the first time). `dock`: one of
+ * the site's four places, with the bar at the bottom. `when`: what time it is on it, for a page that looks otherwise on some days; the hour it is built, if it says none.
+ */
+export type Phone = { path: string; lang: Lang; keeps?: Record<string, string>; dock?: Place; when?: () => number };
+
+/** A clock that has stopped at one moment. */
+const stopped = (ms: number) =>
+  class extends Date {
+    constructor(...at: []) {
+      super(...((at.length ? at : [ms]) as []));
+    }
+    static now = () => ms;
+  };
 
 /**
  * What a page of the site looks like before anything has happened on it: its HTML, drawn by the app's own components
  * while the site is built. (What a page does once it is up, its effects, never runs here; a sheet has no place on it.)
  */
-export async function drawn({ path, lang, keeps = {}, dock }: Phone): Promise<string> {
+export async function drawn({ path, lang, keeps = {}, dock, when }: Phone): Promise<string> {
   const { StoreProvider, AccountProvider, Screen, Dock, Home, parse } = await load();
   const nothing = () => {};
   const kept: Record<string, string> = { "lazysusan.settings.v1": JSON.stringify({ lang }), ...keeps };
@@ -45,6 +57,7 @@ export async function drawn({ path, lang, keeps = {}, dock }: Phone): Promise<st
     addEventListener: nothing,
     removeEventListener: nothing,
     window: globalThis,
+    ...(when ? { Date: stopped(when()) } : {}),
   };
   const draw = () => {
     const route = parse(at.pathname, at.search);

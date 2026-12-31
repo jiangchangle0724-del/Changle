@@ -27,6 +27,8 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
 `challenge`  a game sent on as a link and played on a friend's phone: the same songs and four titles;
              then the same from an online table.
 `daily`      today's record: the same five songs for everyone, once a day.
+`tongues`    a phone in English, alone and at a table with Chinese ones: whose songs it opens at, and whether
+             its owner can read every title that comes up.
 `own`        the host's own music: the table buzzes, the host judges.
 `ours`       一人一首: on one phone, passed round, everyone sneaks a song in (by its first letters, or from
              Apple's search, answered here), then who knows it, then whose it was; a reload in the middle.
@@ -39,7 +41,7 @@ real one. Today's charts are left out, so every song is in src/data/songs.ts and
 knows the right title. Works against the dev server (a table's state is read from window.__room);
 `solo`, `race`, `iphone` and `daily` work against a production build too (`vite preview`, or changle.ca).
 
-  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|reach|online|buzz|stress|levels|snap|specials|challenge|daily|own|ours|offline ...]
+  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|reach|online|buzz|stress|levels|snap|specials|challenge|daily|tongues|own|ours|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
   for a shorter run; SHOTS=dir for screenshots and the audio cache; HTTPS_PROXY is passed to the
   browser when set)
@@ -223,7 +225,7 @@ def renderers_mb():
 
 
 def phone(browser, name, players=None, lang="zh", **more):
-    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True, locale="zh-CN", **more)
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True, locale="zh-CN" if lang == "zh" else "en-CA", **more)
     # (visitor numbers count people, not this: AGENTS.md)
     ctx.route(re.compile(r"/cdn-cgi/rum|beacon\.min\.js"), lambda r: r.abort())
     ctx.route(re.compile(r"/api/(ev|oops)$"), lambda r: r.fulfill(status=204, body="", headers={"access-control-allow-origin": "*"}))
@@ -616,6 +618,86 @@ FEEL = """Object.defineProperty(navigator, 'userAgent', { get: () => '%s' });
     addEventListener('pointerup', () => __new.push(...seen().filter((e) => press(e) && !was.has(e)).map((e) => e.className || e.parentElement?.className || e.tagName))); }""" % IPHONE
 
 
+FOREIGN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
+def in_front(pg):
+    return pg.locator(".crate-pick[aria-checked=true]").first.get_attribute("aria-label")
+
+
+def four_on(pg):
+    return pg.locator("button.fo-one strong").all_inner_texts()
+
+
+def tongues(browser):
+    """Whose songs they are (Dec 30): a phone in English opens at songs its owner knows, and can read any title that comes up."""
+    pg = open_shelf(browser, "Sam", players=ALONE, lang="en")
+    ok(in_front(pg) == "Everybody Knows", f"[tongues] a phone in English opens at {in_front(pg)}")
+    shot(pg, "tongues-1-shelf")
+    pg.locator(".crate-all").click()
+    until(lambda: pg.locator(".crate-grid button").count() > 5, 4000)
+    names = [n.strip().split("\n")[0] for n in pg.locator(".crate-grid button").all_inner_texts()]
+    ours = [i for i, n in enumerate(names) if re.search("C-Pop|Mandopop|Cantopop|Chin", n)]
+    ok(len(set(names)) == len(names) and ours and min(ours) > 14, f"[tongues] {len(names)} records, the Chinese ones at the back: {', '.join(names)}")
+    pg.wait_for_timeout(500)
+    shot(pg, "tongues-2-all")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(600)
+    other = pg.locator("button:visible", has_text=re.compile("^\\s*中\\s*EN\\s*$")).first
+    other.click()
+    ok(until(lambda: in_front(pg) == "人人会唱", 4000) is not None, f"[tongues] the page turned to Chinese has {in_front(pg)} in front")
+    other.click()
+    ok(until(lambda: in_front(pg) == "Everybody Knows", 4000) is not None, "[tongues] and turned back, its English one")
+    pg.context.close()
+    for rec, song in (("Everybody Knows", False), ("Common Ground", False), ("New Year", False), ("J-Pop", True), ("C-Pop Hits", True), ("Cantopop", True)):
+        pg = open_shelf(browser, "Sam", players=ALONE, record=rec, lang="en")
+        main_button(pg).click() if main_button(pg).count() else pg.locator(".nt-acts .btn-primary").click()
+        ok(step(pg, "play", 25000) is not None, f"[tongues] {rec} plays")
+        titles = [t for tr in kept(pg)["tracks"] for t in [c["t"] for c in tr["four"]]]
+        written = sum(bool(FOREIGN.search(t.split(" · ")[-1])) for t in titles)
+        until(lambda: len(four_on(pg)) == 4, 5000)
+        pg.wait_for_timeout(700)
+        seen = four_on(pg)
+        ok(len(seen) == 4 and not any(FOREIGN.search(t) for t in seen), f"[tongues] {rec}: four titles anyone can read: {' | '.join(seen)}")
+        ok((written > 0) == song, f"[tongues] {rec}: {written} of {len(titles)} titles in its game are written in Chinese or Japanese")
+        shot(pg, f"tongues-3-{rec.split()[0].lower()}")
+        pg.context.close()
+
+    # at a table: what it opens at goes by who's there
+    for langs, want in ((["en", "en"], ["Everybody Knows"] * 2), (["zh", "zh"], ["人人会唱"] * 2), (["zh", "en"], ["中外都会", "Common Ground"]), (["en", "zh"], ["Common Ground", "中外都会"])):
+        host, guests = seat_table(browser, ["Hao", "Sam"], langs=langs)
+        pages = [host, *guests]
+        start_tune(host, pages)
+        ok(until(lambda: [in_front(g) for g in pages] == want, 6000) is not None, f"[tongues] {' and '.join(langs)}: the table opens at {[in_front(g) for g in pages]}")
+        shot(host, f"tongues-4-{'-'.join(langs)}")
+        if langs == ["zh", "en"]:
+            pick_record(host, "人人会唱")
+            ok(until(lambda: in_front(guests[0]) == "C-Pop Hits", 5000) is not None, f"[tongues] the host turns to 人人会唱: the other phone calls it {in_front(guests[0])}")
+            pill = host.locator(".shf-sub button", has_text="中外都会")
+            ok(until(lambda: pill.count() == 1, 4000) is not None, "[tongues] and the host is told somebody here won't follow")
+            shot(host, "tongues-5-told")
+            shot(guests[0], "tongues-5-guest")
+            pill.click()
+            ok(until(lambda: in_front(guests[0]) == "Common Ground" and in_front(host) == "中外都会", 5000) is not None, "[tongues] one tap, and it's the one both know")
+            pick_record(host, "KTV")
+            host.wait_for_timeout(600)
+            put_on(host)
+            ok(titles_up(pages) is not None, "[tongues] a Chinese record all the same")
+            until(lambda: not any(FOREIGN.search(t) for t in four_on(guests[0])), 5000)
+            ok(not any(FOREIGN.search(t) for t in four_on(guests[0])), f"[tongues] the phone in English can say its titles: {' | '.join(four_on(guests[0]))}  ({' | '.join(four_on(host))})")
+            shot(guests[0], "tongues-6-ktv")
+        if langs == ["en", "zh"]:
+            pick_record(host, "Pop Hits")
+            pill = host.locator(".shf-sub button", has_text="Common Ground")
+            ok(until(lambda: pill.count() == 1, 4000) is not None and in_front(guests[0]) == "欧美大热", "[tongues] a host in English is told too")
+            shot(host, "tongues-7-told")
+            pill.click()
+            ok(until(lambda: in_front(host) == "Common Ground", 4000) is not None, "[tongues] and it's one tap away")
+        ok(not errors_of(pages), f"[tongues] no errors {errors_of(pages)[:3]}")
+        for g in pages:
+            g.context.close()
+
+
 def rest(pg, el, ms):
     """A finger that comes down and doesn't lift at once."""
     box = el.bounding_box()
@@ -734,8 +816,9 @@ def me(pg):
     return pg.evaluate("() => window.__room && window.__room.you")
 
 
-def seat_table(browser, names, script=None):
-    host = phone(browser, names[0])
+def seat_table(browser, names, script=None, langs=()):
+    """`langs`: the language of each phone (all Chinese, unless it says)."""
+    host = phone(browser, names[0], lang=langs[0] if langs else "zh")
     if script:
         host.add_init_script(script)
     host.goto(BASE + "g/name-that-tune", wait_until="networkidle")
@@ -748,8 +831,8 @@ def seat_table(browser, names, script=None):
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     until(lambda: room(host))
     guests = []
-    for n in names[1:]:
-        g = phone(browser, n)
+    for i, n in enumerate(names[1:], 1):
+        g = phone(browser, n, lang=langs[i] if langs else "zh")
         if script:
             g.add_init_script(script)
         g.goto(BASE + f"t/{code}", wait_until="networkidle")
@@ -1025,6 +1108,7 @@ def levels(browser):
                 until(lambda: guests[0].locator(".bz.is-live").count() == 1, 15000)
                 guests[0].locator(".bz-pad").dispatch_event("pointerdown")
                 until(lambda: view(host)["phase"] == "answer", 4000)
+                guests[0].wait_for_timeout(600)  # (lifting.ts)
             ok(titles_up(everyone if quiz else [guests[0]]) is not None, f"[levels] song {n}: four titles")
             v = view(guests[0])
             ok(v["choices"] and all(c["a"] == "" and c["ae"] == "" for c in v["choices"]), f"[levels] song {n}: the table is sent titles only")
@@ -1146,6 +1230,7 @@ def snap(browser):
         until(lambda: guests[0].locator(".bz.is-live").count() == 1, 8000)
         guests[0].locator(".bz-pad").dispatch_event("pointerdown")
         if until(lambda: view(host)["phase"] == "answer", 3000):
+            guests[0].wait_for_timeout(600)  # (a title touched in the 0.45 s after a buzz doesn't count: lifting.ts)
             titles_up([guests[0]], 4000)
             v = view(guests[0])
             guests[0].locator(".fo-one").nth(ids_of(v).index(right_choice(v))).click()
@@ -1803,7 +1888,7 @@ def ours_net(browser):
         go_on(host)
     ok(until(lambda: all(g.locator(".fin-songs li").count() == 3 for g in everyone), 9000) is not None, "[ours net] the last screen, on every phone")
     ok(until(lambda: all(n in tv.locator(".tvt-songs").inner_text() for n in ("Mia", "Jay")), 5000) is not None, "[ours net] and on the TV, whose each was")
-    host.wait_for_timeout(3000)
+    until(lambda: host.locator(".stamp-layer").count() > 0, 5000)  # (last place's stamp comes 3.6 s after the game's end; a draw has none)
     clear_stamps(everyone)
     first = view(host)["ours"]["theme"]
     host.locator(".nt-acts .btn-primary").click()
@@ -1828,6 +1913,7 @@ ALL = {
     "specials": [specials],
     "challenge": [challenge, challenge_online],
     "daily": [daily],
+    "tongues": [tongues],
     "own": [own_one, own],
     "ours": [ours_one, ours_net],
     "offline": [offline, stalled],

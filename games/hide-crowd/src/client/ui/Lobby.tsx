@@ -167,6 +167,8 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
   // (混战 takes two people; in the other ways to play computers make up the number)
   const need = play === "classic" ? Math.max(0, MIN_PLAYERS - online) : 0;
   const own = view.players.find((player) => player.you);
+  // (the phones are silent for the big screen, sound.ts: one that still waits for its first tap is the host's to go and tap)
+  const silent = view.you.host && view.screens > 0 && view.speakers === 0;
   return (
     <>
       <div class="page-body lobby">
@@ -174,9 +176,11 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
           <p class="lobby-code">
             <span>{t(table ? "table" : "room")}</span>
             <b class="code">{table ?? view.code}</b>
-            <span class="lobby-tv">
-              <Icon name="tv" size={18} />
-              {view.screens > 0 ? (
+            <span class={`lobby-tv${silent ? " is-silent" : ""}`} role={silent ? "status" : undefined}>
+              <Icon name={silent ? "sound" : "tv"} size={18} />
+              {silent ? (
+                t("tvSilent")
+              ) : view.screens > 0 ? (
                 t("screensOn", { n: view.screens })
               ) : table ? (
                 t("tvAt", { host: location.host, table })
@@ -214,7 +218,7 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
       </div>
       <div class={`dock${view.stage ? " has-warm" : ""}`}>
         {/* (a big screen is up: everyone's already in its crowd, their stick and their fist either side of Start) */}
-        {view.stage && own && <WarmPad seat={own.seat} quiet={view.speakers === 0} send={send} listen={props.listen} />}
+        {view.stage && own && <WarmPad seat={own.seat} send={send} listen={props.listen} />}
         {/* (one short: the button does what's needed, it calls them) */}
         {view.you.host ? (
           <button type="button" class="btn btn-primary btn-lg btn-block" onClick={() => (need > 0 ? setInviting(true) : send({ t: "start" }))}>

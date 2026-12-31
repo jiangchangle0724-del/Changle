@@ -1079,6 +1079,8 @@ export type TuneView = {
   mode: "songs" | "melody" | "dj";
   /** songs mode: what the table listens to, "language:category" (see SongPool in shared/songs.ts) */
   pool: string;
+  /** who's here, by what their phones read: all Chinese, none of them, some of each ("" until one has said; missing from a server from before it) */
+  reads?: "zh" | "en" | "both" | "";
   /** everyone answers at once from four titles, no buzzer */
   quiz: boolean;
   /** songs mode: the four titles come without their singers, the wrong ones by the same singer */

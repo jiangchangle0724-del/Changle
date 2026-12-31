@@ -7,6 +7,9 @@ import { file } from "./base";
 
 let ctx: AudioContext | null = null;
 let muted = false;
+/** The room has a big screen, and the sound is there: this phone makes none, whatever its own switch says. */
+let elsewhere = false;
+const off = () => muted || elsewhere;
 /** It says it runs and its clock stands still (an iPhone back from another app): the next tap starts
  * it again. */
 let stale = false;
@@ -58,7 +61,8 @@ function prime(c: AudioContext) {
 export function unlockAudio() {
   try {
     if (ctx && ctx.state !== "closed") {
-      if (ctx.state === "running" && !stale) return;
+      // (the big screen has the sound: this phone's waits)
+      if (elsewhere || (ctx.state === "running" && !stale)) return;
       const c = ctx;
       prime(c);
       void restart(c).then(() => check(c));
@@ -69,6 +73,8 @@ export function unlockAudio() {
     ctx = new AC();
     stale = false;
     prime(ctx);
+    // (a phone sounds only once it has been tapped: this tap counts for when the big screen has gone)
+    if (elsewhere) void settle(ctx.suspend());
   } catch {
     ctx = null;
   }
@@ -78,7 +84,7 @@ export function unlockAudio() {
  * the phone allows it without a tap, else with the next tap. */
 function wakeAudio() {
   const c = ctx;
-  if (!c || c.state === "closed" || document.visibilityState === "hidden") return;
+  if (elsewhere || !c || c.state === "closed" || document.visibilityState === "hidden") return;
   if (c.state === "running") return check(c, true);
   void restart(c).then(() => check(c));
 }
@@ -107,10 +113,21 @@ export function installAudioUnlock() {
 }
 
 export const setMuted = (m: boolean) => (muted = m);
-export const isMuted = () => muted;
+export const isMuted = off;
+
+/**
+ * One room, one loudspeaker (Steve, 2026-12-26: only the big screen should sound): with a big screen in the room the phones
+ * make no sound (ui/App.tsx says when). Until then each phone sounded the game along with it.
+ */
+export function setElsewhere(on: boolean) {
+  if (elsewhere === on) return;
+  elsewhere = on;
+  if (!on) return wakeAudio();
+  if (ctx?.state === "running") void settle(ctx.suspend());
+}
 
 /** Whether sound can play now (a phone or TV needs a first tap before it may). */
-export const audioReady = () => !muted && !!ctx && ctx.state === "running" && !stale;
+export const audioReady = () => !off() && !!ctx && ctx.state === "running" && !stale;
 
 /** Seconds on the audio clock now (to schedule music against). */
 export const audioNow = () => ctx?.currentTime ?? 0;
@@ -169,7 +186,7 @@ function duck(until: number) {
 }
 
 function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; at?: number; slide?: number } = {}) {
-  if (muted || !ctx || ctx.state !== "running") return;
+  if (off() || !ctx || ctx.state !== "running") return;
   const t0 = ctx.currentTime + (opts.at ?? 0);
   duck(t0 + dur);
   const osc = ctx.createOscillator();
@@ -187,7 +204,7 @@ function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: nu
 
 /** A burst of filtered noise: paper, wood, wind. */
 function burst(dur: number, o: { vol?: number; at?: number; type?: BiquadFilterType; freq?: number; q?: number; sweep?: number } = {}) {
-  if (muted || !ctx || ctx.state !== "running") return;
+  if (off() || !ctx || ctx.state !== "running") return;
   const t0 = ctx.currentTime + (o.at ?? 0);
   duck(t0 + dur);
   const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
@@ -215,7 +232,7 @@ function bell(freq: number, o: { at?: number; vol?: number; dur?: number } = {})
 
 /** Noise that rises and falls: water, waves, wind, a crowd. */
 function swell(dur: number, o: { at?: number; vol?: number; type?: BiquadFilterType; freq?: number; q?: number; sweep?: number } = {}) {
-  if (muted || !ctx || ctx.state !== "running") return;
+  if (off() || !ctx || ctx.state !== "running") return;
   const t0 = ctx.currentTime + (o.at ?? 0);
   duck(t0 + dur);
   const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
@@ -239,7 +256,7 @@ function swell(dur: number, o: { at?: number; vol?: number; type?: BiquadFilterT
 
 /** Notes held together, swelling in: a bandoneón's bellows, a street organ, a ship's horn. */
 function chord(freqs: number[], dur: number, o: { at?: number; vol?: number; type?: OscillatorType; detune?: number } = {}) {
-  if (muted || !ctx || ctx.state !== "running") return;
+  if (off() || !ctx || ctx.state !== "running") return;
   const t0 = ctx.currentTime + (o.at ?? 0);
   duck(t0 + dur);
   const voices = freqs.length * (o.detune ? 2 : 1);
@@ -309,7 +326,7 @@ function decodeClip(id: string) {
 
 /** Play the city's recording if it's ready; false if not (the sketch plays instead). */
 function cityClip(id: string): boolean {
-  if (muted || !ctx || ctx.state !== "running") return false;
+  if (off() || !ctx || ctx.state !== "running") return false;
   const buf = clips.get(id);
   if (!buf) {
     decodeClip(id);
@@ -438,7 +455,7 @@ const CITY_SOUND: Record<string, () => void> = {
  * at once. Returns how to stop it (a pause, the page leaving the lesson).
  */
 export function samba(delay: number, beats: number, beat = 0.6): () => void {
-  if (muted || !ctx || ctx.state !== "running") return () => {};
+  if (off() || !ctx || ctx.state !== "running") return () => {};
   const audio = ctx;
   const t0 = audio.currentTime + delay;
   let next = Math.max(0, Math.ceil((-delay - 0.02) / beat));
@@ -463,7 +480,7 @@ export function samba(delay: number, beats: number, beat = 0.6): () => void {
     }
   };
   const ahead = () => {
-    if (muted || audio.state !== "running") return;
+    if (off() || audio.state !== "running") return;
     while (next <= beats && t0 + next * beat < audio.currentTime + 1.6) play(next++);
     if (next > beats) clearInterval(timer);
   };

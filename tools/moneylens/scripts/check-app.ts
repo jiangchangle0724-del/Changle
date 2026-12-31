@@ -4086,7 +4086,7 @@ try {
       await enterLine(demo, { day: "2026-11-" + day, amount: day + ".50", what, under });
     // (the other three come in a file: one written down by hand is filed at once by what the quick sort would offer)
     await demo.getByRole("button", { name: "导入账单", exact: true }).click();
-    await demo.setInputFiles("#statement-file", file("wispfog.csv", "Date,Description,Amount\n2026-11-26,WISPFOG TRANSIT,-26.50\n2026-11-27,PAPERRAIL GREEN,-27.50\n2026-11-28,VELVETSPOON HARBOUR,-28.50\n"));
+    await demo.setInputFiles("#statement-file", file("wispfog.csv", "Date,Description,Amount\n2026-11-26,WISPFOG MOTORS,-26.50\n2026-11-27,PAPERRAIL GREEN,-27.50\n2026-11-28,VELVETSPOON HARBOUR,-28.50\n"));
     await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
     await demo.getByLabel("叫它什么").fill("Wispfog 卡");
     await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
@@ -4121,7 +4121,7 @@ try {
     await review.click();
     await demo.locator(".sort-confirm").click();
     await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
-    assert.match(await demo.locator("#sort-what").innerText(), /Wispfog Transit/i);
+    assert.match(await demo.locator("#sort-what").innerText(), /Wispfog Motors/i);
     assert.equal(await review.count(), 0);
     const guesses = demo.locator(".sort-guess .chip-category");
     assert.equal(await guesses.count(), 3);
