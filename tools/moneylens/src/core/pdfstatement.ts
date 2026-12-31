@@ -44,7 +44,7 @@ import {
   amountOf, balanceOf, type Cell, cellsOf, type Columns, columnsOf, columnsOver, dayOf, endAmount, fullDates, leadingDates, lettered,
   type Money, type NumberRole, partedAt, plain, signed, WORD, type Written,
 } from "./pdfcells";
-import { anyones, COMES_IN, linesOfEach, PAID, wordsOf as saidIn } from "./kinds";
+import { anyones, COMES_IN, linesOfEach, PAID, whoPays, wordsOf as saidIn } from "./kinds";
 import { inRows, type Line } from "./pdfrows";
 import { linesOf, type PdfPage } from "./pdftext";
 import { reconcile, runningBalances } from "./reconcile";
@@ -306,6 +306,9 @@ type Said = { opening?: Money; closing?: Money; period?: Day[]; dated?: Day; las
 
 /** Which way a line went by its words: in, out as nearly all do, or not to be told: a card is paid, and a bill is. */
 const wayOf = (words: string): number => (PAID.test(words) || /\b(?:thank you|merci|refund|return|rembours\w*|credits?)\b/.test(words) ? 0 : COMES_IN.test(words) ? 1 : -1);
+
+/** Which way a line is printed to have gone, beside the others: under money out or in, or as a plain number (or "DR") against one with a minus or "CR". */
+const wayPrinted = ({ amount, out, in: into }: Row["money"]): number => (out ? 1 : into ? -1 : !amount ? 0 : amount.minus || amount.way === "CR" ? -1 : 1);
 
 /**
  * Whose the balances can only be: what an account has goes down by what is bought, and what is owed on a card goes up.
@@ -752,9 +755,10 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   /** Lines printed to have gone the way their words say, as an account's do; and the other way, as a card's do. */
   const [as, against] = [1, -1].map((way) => found.filter(({ row: { money: { amount } } }, i) => amount && !amount.way && ways[i]! * (amount.minus ? -1 : 1) === way).length) as [number, number];
   if (found.length && sections.length < 2) {
+    const pays = whoPays(found.map((one, i) => ({ words: words[i]!, amount: wayPrinted(one.row.money) })));
     const { banked: ofBank, carded } = linesOfEach(words), share = ofBank > carded ? ofBank / words.length : 0;
-    const account = (own && !/\b(?:debited|drawn|paid|payments?)\b/.test(beside4) ? 3 : 0) + (tableOf.has("account") ? 6 : 0) + (share > 1 / 3 ? 3 : share > 1 / 6 ? 2 : 0) + (as > 1 && as > against ? 2 : 0) + (everyTableBanked && !tableOf.size ? 1 : 0);
-    const card = (cardOnly ? 3 : 0) + (said.card ? 2 : 0) + (tableOf.has("card") ? 3 : 0) + (carded && carded >= ofBank ? 4 : 0) + (masked ? 1 : 0) + (against > 1 && against > as ? 2 : 0);
+    const account = (own && !/\b(?:debited|drawn|paid|payments?)\b/.test(beside4) ? 3 : 0) + (tableOf.has("account") ? 6 : 0) + (share > 1 / 3 ? 3 : share > 1 / 6 ? 2 : 0) + (pays === "account" ? 3 : 0) + (as > 1 && as > against ? 2 : 0) + (everyTableBanked && !tableOf.size ? 1 : 0);
+    const card = (cardOnly ? 3 : 0) + (said.card ? 2 : 0) + (tableOf.has("card") ? 3 : 0) + (carded && carded >= ofBank ? 4 : 0) + (pays === "card" ? 3 : 0) + (masked ? 1 : 0) + (against > 1 && against > as ? 2 : 0);
     // (what is overdrawn can be printed with no sign of it, and goes up like what is owed: of a table of withdrawals and deposits only a credit limit is proof)
     said.card = balances && !(balances === "card" && tableOf.has("account") && !cardOnly) ? balances !== "account" : card > account;
   } else if (everyTableBanked) said.card = false;
