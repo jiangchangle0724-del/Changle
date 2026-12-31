@@ -19,11 +19,12 @@ import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
-import { called, duesOf, fromBefore, isNew, leftIn, lookOver, stepKey, type Ask, type Carry, type How, type Told } from "./carry";
-import { carryOver, otherLedgers } from "./carrying";
+import { called, duesOf, fromBefore, hubAfter, isNew, leftIn, lookOver, stepKey, type Ask, type Carry, type How, type Told } from "./carry";
+import { PassedOn } from "./Carry";
+import { carryOver, otherLedgers, type Brought } from "./carrying";
 import { convert, expensesOf, MAX_MEMBERS, type Ledger, type Step } from "./core";
 import { decimalsOf, money } from "./format";
-import { nameFor, paysLine } from "./lines";
+import { inList, nameFor, paysLine } from "./lines";
 import { addMember, nameTaken } from "./ops";
 import { Face, Tick, TodaysRates } from "./parts";
 import { tonesOf } from "./people";
@@ -190,8 +191,17 @@ export function ImportButton({ dot, lang, onOpen }: { dot: boolean; lang: Lang; 
 type Said = { told: ReadonlyMap<string, Told>; leave: ReadonlySet<string> };
 const NOTHING: Said = { told: new Map(), leave: new Set() };
 
+/** A sum in one money as one in another, at a rate; none for the same money. */
+const acrossTo = (from: string, to: string, rate: string) => (from === to ? undefined : (n: number) => convert(n, decimalsOf(from), rate, decimalsOf(to)) ?? 0);
+
+/** 那本是大家都转给你，导入以后这本也一样: said where it will be so (carry.ts, hubAfter). `there`: this ledger with whoever comes along in it. */
+function SameWay({ c, ledger, there, rate, me, lang }: { c: Carry; ledger: Ledger; there: Ledger; rate: string; me: string | undefined; lang: Lang }) {
+  const hub = useMemo(() => hubAfter(c, ledger, acrossTo(c.from.currency, ledger.currency, rate)), [c, ledger, rate]);
+  return hub ? <p className="split-note">{say(lang, "carryHub", { who: inList(there, hub, me, lang) })}</p> : null;
+}
+
 /** `from`: the ledger to begin with, null for the last one used. `came`: it came up by itself. */
-export function ImportSheet({ open, came, from, imports, onClose, ledger, me, lang, onCarried }: { open: boolean; came: boolean; from: string | null; imports: Imports; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang; onCarried: (id: string) => void }) {
+export function ImportSheet({ open, came, from, imports, onClose, ledger, me, lang, onCarried }: { open: boolean; came: boolean; from: string | null; imports: Imports; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang; onCarried: (brought: Brought) => void }) {
   const toast = useToast();
   // (what it showed stays while the sheet slides away)
   const shown = useRef({ imports, came });
@@ -262,7 +272,7 @@ export function ImportSheet({ open, came, from, imports, onClose, ledger, me, la
 
   const abroad = c.from.currency !== ledger.currency;
   const rate = abroad ? todaysRate(fx?.rates, c.from.currency, ledger.currency) : "";
-  const across = abroad ? (n: number) => convert(n, decimalsOf(c.from.currency), rate, decimalsOf(ledger.currency)) ?? 0 : undefined;
+  const across = acrossTo(c.from.currency, ledger.currency, rate);
   const ready = made && heard === "heard" && c.amount > 0 && (!abroad || !!rate);
   const amount = across && rate ? across(c.amount) : c.amount;
   // (whoever comes along is in it already, as the lines say them)
@@ -285,11 +295,11 @@ export function ImportSheet({ open, came, from, imports, onClose, ledger, me, la
   const listOf = (all: string[]) => all.join(say(lang, "nameAnd"));
 
   const bring = () => {
-    const entry = carryOver(c, ledger, say(lang, "carriedTitle", { name: c.from.name }), across);
-    if (!entry) return toast(say(lang, "notSaved"), { tone: "warning" });
+    const brought = carryOver(c, ledger, say(lang, "carriedTitle", { name: c.from.name }), across);
+    if (!brought) return toast(say(lang, "notSaved"), { tone: "warning" });
     haptic(12);
     close();
-    onCarried(entry);
+    onCarried(brought);
   };
   const later = shown.current.came && (
     <Button tone="quiet" size="lg" onClick={close}>
@@ -359,7 +369,9 @@ export function ImportSheet({ open, came, from, imports, onClose, ledger, me, la
               </Button>
             </div>
           ))}
+        <PassedOn moves={c.steps.map((s) => ({ ...s, from: c.who.get(s.from)!, to: c.who.get(s.to)! }))} ledger={there} me={me} currency={c.from.currency} lang={lang} />
         {rows.length > 0 && <p className="split-note">{say(lang, "importBody")}</p>}
+        {(!abroad || rate) && <SameWay c={c} ledger={ledger} there={there} rate={rate} me={me} lang={lang} />}
         {c.late && <p className="split-note">{say(lang, "carryLate")}</p>}
         {strangers.length > 0 && <p className="split-note">{say(lang, "carrySeen", { who: listOf(strangers) })}</p>}
         {abroad && <p className="split-note">{rate ? say(lang, "carryRate", { from: c.from.currency, rate, to: ledger.currency }) : say(lang, "carryNoRate")}</p>}

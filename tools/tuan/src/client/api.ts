@@ -20,9 +20,11 @@ import type { SeatWanted } from "../engine/seats";
 import type { StockChange } from "../engine/stock";
 import type { CostChange } from "../engine/cost";
 import type { AdPlace } from "../engine/top";
+import type { ReportWhy } from "../engine/reports";
+import type { ReportAbout } from "./ui/ReportDoor";
 import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type NewcomersPage, type PromoNews, type PromosPage, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type NewcomersPage, type PromoNews, type PromosPage, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type ReportMove, type ReportSent, type ReportsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { LINES_MAX } from "../engine/order";
@@ -780,6 +782,11 @@ export function booted<T>(path: string): T | null {
 /** A good's own page's talk; with this phone's word for itself, its own questions waiting (商品问答). */
 export const getGood = buyerRead((offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}?asker=${voterId()}`));
 /** 商品问答: a question about a good, from this phone. */
+/** 告诉温村好物 (T201): something's wrong with a shop, a good of it, or an order it doesn't answer about. */
+export const sendReport = (about: ReportAbout, { why, words, reach }: { why: ReportWhy; words: string; reach: string }): Promise<unknown> =>
+  "order" in about
+    ? ask(`/orders/${about.order}/report`, { method: "POST", body: { why, words, reach } satisfies ReportSent, tail: about.tail })
+    : ask(`/shops/${about.shop}/report`, { method: "POST", body: { why, words, reach, ...(about.good && { good: about.good }) } satisfies ReportSent });
 export const askQuestion = (offerId: string, itemId: string, words: string): Promise<PublicQuestion> => ask(`/offers/${offerId}/goods/${itemId}/questions`, { method: "POST", body: { words, asker: voterId() } });
 /** 订单留言 (T144): what's written on an order, which its shop's part of is seen by that; and a message to the shop (a ready line; or words, pictures sent before it, or both). */
 export type TalkSent = { ready: ReadyLine } | { words: string; photos?: string[] };
@@ -1059,6 +1066,9 @@ export const getWords = (slug: string): Promise<WordsPage> => merchant(`/my/shop
 export const saveWord = (slug: string, text: string, said: string): Promise<WordsPage> => ask(`/my/shops/${slug}/words`, { method: "POST", body: { text, said }, signedIn: true });
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
 /** The site's owner only (T135): what broke on people's phones and on the server. */
+/** 告诉温村好物 (T201), for the site's owner: what buyers told of shops, still to be looked at; and what's done about one. */
+export const getReports = (): Promise<ReportsPage> => ask("/owner/reports", { signedIn: true });
+export const moveReport = (id: string, what: ReportMove["do"]): Promise<ReportsPage> => ask(`/owner/reports/${id}`, { method: "POST", body: { do: what } satisfies ReportMove, signedIn: true });
 export const getFaults = (): Promise<FaultsPage> => ask("/owner/faults", { signedIn: true });
 /** …and what every shop promotes (T179); one of them taken down. */
 export const getPromos = (): Promise<PromosPage> => ask("/owner/promos", { signedIn: true });

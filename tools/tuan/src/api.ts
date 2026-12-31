@@ -33,6 +33,8 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Place } from "./engine/route";
 import type { Run } from "./engine/run";
+import type { ReportSeen, ReportWhy } from "./engine/reports";
+import type { IfOut, Short, ShortAsk } from "./engine/short";
 import type { AdPlace, Spot } from "./engine/top";
 import type { Give } from "./engine/give";
 import type { Growth } from "./engine/growth";
@@ -806,6 +808,8 @@ export interface MineCard {
   run?: { gone: number; ahead: number };
   /** 订单留言 (T144): its shop wrote on it since its buyer looked */
   told?: true;
+  /** 有一样没货了 (T198): its shop changed what's in it, and it's still to come */
+  short?: true;
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
@@ -1387,6 +1391,8 @@ export interface OrderInput {
   near?: string[];
   /** 送礼物 (T158): it's for somebody else, and the card that goes with it */
   to?: ToInput;
+  /** 万一没货 (T199): what they'd like then; none for being asked */
+  ifOut?: IfOut;
   /** 一起点 (T169): everybody's goods are ordered, as that one has them now, by the phone that started it (`key`); `lines` are what this page showed of them */
   party?: { token: string; key: string };
 }
@@ -1553,6 +1559,10 @@ export interface BuyerOrder {
   ref?: string;
   /** 送礼物 (T158): who it's for, and the card; `took`: they chose when and where themselves, and what they typed is between them and the shop */
   to?: { name: string; words: string; phone: string; took: boolean };
+  /** 有一样没货了 (T198): what its shop took off it since they last changed it, and what was too much on one that's paid for */
+  short?: Short;
+  /** 万一没货 (T199): what they said they'd like then */
+  ifOut?: IfOut;
 }
 
 export interface OrderPage {
@@ -1576,8 +1586,9 @@ export interface OrderPage {
   /** 门牌 (T111): where exactly it's picked up, once the shop has confirmed it and until it's in their hands; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   rule: DeliveryRule | null;
-  /** the buyer may still change or cancel it themselves */
+  /** the buyer may still change or cancel it themselves; `mayCancel`: its shop changed it (T198), so they may call it off, its list closed or not */
   mayChange: boolean;
+  mayCancel?: true;
   /**
    * 你的单，只认你的账号 (T174): it was placed from an account this phone isn't signed in to, so the page says where it is and what's
    * in it, not whose it is. Nobody's signed in (`out`), somebody else is (`other`), or it can't be told just now (`busy`)
@@ -1770,6 +1781,20 @@ export interface FaultsPage {
   faults: FaultSeen[];
 }
 
+/** 告诉温村好物 (T201): what a buyer tells the site of a shop; of a good of it, `good`: the list it's on and its id there, with a dot between. */
+export interface ReportSent {
+  why: ReportWhy;
+  words: string;
+  reach: string;
+  good?: string;
+}
+/** …and those the site's owner still has to look at, the latest first. */
+export interface ReportsPage {
+  reports: ReportSeen[];
+}
+/** What's done about one: looked into and done with; its shop stopped, or put back. */
+export type ReportMove = { do: "close" | "stop" | "open" };
+
 export interface OwnerTasks {
   counts: Record<OwnerTask["kind"], number>;
   oldest: OwnerTask[];
@@ -1926,7 +1951,10 @@ export type OrderMove =
   | { do: "track"; track: string }
   | { do: "cancel" }
   /** what the scale said, for the weighed things in it (null: not weighed after all) */
-  | { do: "weigh"; lines: { itemId: string; actual: number | null }[] };
+  | { do: "weigh"; lines: { itemId: string; actual: number | null }[] }
+  /** 有一样没货了 (T198, src/engine/short.ts): how much of some of its goods there still is, and what goes in their place; and what was too much on a paid one, given back */
+  | ({ do: "short" } & ShortAsk)
+  | { do: "gaveback" };
 
 /** What a merchant does to a group buy. */
 /** What a merchant does to a group buy: open it, close it, say the goods are in (with a line on when and where), or take that back; `opennow`: 定时开团, open one put up ahead without waiting for its time. */

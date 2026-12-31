@@ -29,13 +29,14 @@ import { lineAmount, WEIGHT_MAX } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey, tailOf } from "../../engine/phone";
-import { amountChanged, dueOf, grossOf, stopQuantities, summarize, weighPreview, type PlaceTotal } from "../../engine/summary";
+import { amountChanged, dueOf, grossOf, owesBack, stopQuantities, summarize, weighPreview, type PlaceTotal } from "../../engine/summary";
+import type { IfOut, ShortAsk } from "../../engine/short";
 import { nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
 import { leave, useHalfway } from "../halfway";
-import { amountOf, clockSpan, inWeChat, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { amountOf, clockSpan, inWeChat, type Key, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
@@ -196,13 +197,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   });
   // 记一单 (T146): written into this list; what's said of it has a button of its own while it's shown
   const [tell, setTell] = useState<{ text: string; act: { word: string; go: () => void } } | null>(null);
+  const sayWith = (text: string | null, act?: { word: string; go: () => void }) => {
+    setToast(text);
+    setTell(text && act ? { text, act } : null);
+  };
   const write = useWrite({
     shop: { slug: page?.shop.slug ?? "", name: page?.shop.name ?? "" },
     offerId: page?.offer.id,
-    say: (text, act) => {
-      setToast(text);
-      setTell(text && act ? { text, act } : null);
-    },
+    say: sayWith,
     onWrote: (orders) => {
       // (nobody has just ordered: it doesn't ring)
       for (const order of orders) known.current?.add(order.code);
@@ -212,6 +214,24 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   });
   // 单子图 (T149): an order as a picture, to send to whoever it's for; asked for by its address, right after it was written down
   const [bill, setBill] = useState<{ part: typeof import("./BillSheet"); code: string } | null>(null);
+  // 有一样没货了 (T198): the order something ran out of, and the sheet that says what
+  const [ranOut, setRanOut] = useState<{ part: typeof import("./ShortSheet"); code: string } | null>(null);
+  const { coming: shortComing, get: getShort } = useSoon(() => import("./ShortSheet"), false);
+  // 有一样不够 (T200): all the orders there isn't enough of a good for
+  const [scarce, setScarce] = useState<{ part: typeof import("./NotEnough"); first?: string } | null>(null);
+  const { coming: scarceComing, get: getScarce } = useSoon(() => import("./NotEnough"), false);
+  // (opened on the way to telling everybody it's arrived, it goes back there)
+  const thenArrive = useRef(false);
+  const openScarce = (from: "arrive" | "goods" | "order", first?: string) =>
+    getScarce(
+      (part) => {
+        thenArrive.current = from === "arrive";
+        setArriving(false);
+        setRanOut(null);
+        setScarce({ part, first });
+      },
+      () => setToast(t("netDown")),
+    );
   const { get: getBill } = useSoon(() => import("./BillSheet"), false);
   const openBill = (code: string) => getBill((part) => setBill({ part, code }), () => setToast(t("netDown")));
   const toBill = useRef(new URLSearchParams(location.search).get("bill") === "1");
@@ -339,6 +359,35 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setToast(t(code === "busy" ? "errMoveBusy" : code === "cancelled" ? "errCancelled" : code === "network" ? "netDown" : "failed"));
       if (code !== "network") void load();
       return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** 有一样没货了 (T198): what ran out, off the order; its buyer's phone hears, and here's what to send them where it can't (WeChat). "gone": what was to go in its place ran out too. */
+  async function shorten(order: Order, ask: ShortAsk): Promise<"gone" | null> {
+    setBusy(order.code);
+    try {
+      const got = (await moveOrder(order.code, { do: "short", ...ask })).order;
+      put(got);
+      setRanOut(null);
+      void load(); // (the goods' stock has moved too)
+      const { lines, now: due } = got.short!;
+      const its = lines.slice(order.short?.lines.length ?? 0);
+      const words = t("soTell", {
+        shop: page!.shop.name,
+        what: its.map(({ name, now, unit, put }) => [now ? t("soFewerOf", { name, q: amountOf(unit, now) }) : t("soNoneOf", { name }), put && t("soPutOf", { name: put.name, q: amountOf(put.unit, put.qty) })].filter(Boolean).join(t("soThen"))).join(t("soAnd")),
+        m: money(due), link: `${location.origin}${BASE}/o/${order.code}`,
+      });
+      sayWith(t("soDone", { m: money(due) }), { word: t("writeCopy"), go: () => void copyText([ask.words, words].filter(Boolean).join("\n")).then((ok) => setToast(t(ok ? "copied" : "failed"))) });
+      return null;
+    } catch (e) {
+      const why = e instanceof ApiFail ? e.code : "failed";
+      if (why !== "network") void load();
+      if (why === "soldout" || why === "item") return "gone";
+      setRanOut(null);
+      setToast(t(why === "busy" ? "errMoveBusy" : why === "cancelled" ? "errCancelled" : why === "network" ? "netDown" : "failed"));
+      return null;
     } finally {
       setBusy(null);
     }
@@ -510,6 +559,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const numbers = can(page.rights, "numbers");
   const bulk = handle && choosing;
   const working = page.orders.length > 0 && tab === "orders";
+  /** Somebody's still waiting for what they ordered. */
+  const waiting = page.orders.some((order) => order.status !== "cancelled" && order.pickedAt === null);
   const showTools = !working || tools;
   const reviewing = handle && preview !== null;
   // (its own goods are on the shop's page, which is what it sends people, T143)
@@ -564,6 +615,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onPicked={() => hand(order)}
       onWeigh={() => setWeighing(order.code)}
       onCancel={cancel && (detail || (!bulk && !reviewing)) ? () => setCancelling(order.code) : undefined}
+      onShort={cancel && order.pickedAt === null && (detail || (!bulk && !reviewing)) ? () => getShort((part) => setRanOut({ part, code: order.code }), () => setToast(t("netDown"))) : undefined}
+      shortComing={shortComing}
+      onGaveBack={cancel ? () => void act(order, { do: "gaveback" }).then((ok) => ok && setToast(t("soGave", { name: orderLabel(order), m: money(owesBack(order)) }))) : undefined}
       came={came.has(order.code)}
       here={waitingHere(order, now) ? { at: order.hereAt ?? now, note: order.hereNote ?? "" } : null}
       now={now}
@@ -650,6 +704,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
   // what an order's card opens: its weights, its tracking number, its timeline, the answer to its problem, cancelling it
   const billed = bill && page.orders.find((order) => order.code === bill.code);
+  const missing = ranOut && page.orders.find((order) => order.code === ranOut.code);
   const orderSheets = (
     <>
       {handle && weighingOrder && (
@@ -679,6 +734,40 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
 
       {talk.sheet}
+
+      {cancel && scarce && (
+        <scarce.part.NotEnough
+          page={page}
+          first={scarce.first}
+          now={now}
+          label={orderLabel}
+          onMoved={put}
+          onMissed={() => void load()}
+          onClose={() => {
+            setScarce(null);
+            setArriving(thenArrive.current);
+            void load();
+          }}
+        />
+      )}
+
+      {cancel && ranOut && missing && (
+        <ranOut.part.ShortSheet
+          order={missing}
+          items={page.items}
+          shop={page.shop}
+          now={now}
+          busy={busy !== null}
+          others={(itemId) => page.orders.filter((one) => one.code !== missing.code && one.status !== "cancelled" && one.pickedAt === null && one.lines.some((line) => line.itemId === itemId)).length}
+          onAll={(itemId) => openScarce("order", itemId)}
+          onClose={() => setRanOut(null)}
+          onSave={(ask) => shorten(missing, ask)}
+          onCancel={() => {
+            setRanOut(null);
+            setCancelling(missing.code);
+          }}
+        />
+      )}
 
       {bill && billed && <bill.part.ShopBill page={page} order={billed} place={placeName(billed)} onClose={() => setBill(null)} />}
 
@@ -710,6 +799,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           }
         >
           <p>{t("cancelOrderBody")}</p>
+          {cancellingOrder.paidAt !== null && dueOf(cancellingOrder) + owesBack(cancellingOrder) > 0 && <p>{t("cancelOrderPaid", { m: money(dueOf(cancellingOrder) + owesBack(cancellingOrder)) })}</p>}
         </Sheet>
       )}
     </>
@@ -736,7 +826,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {t("wbWhole", { name: list })}
         </a>
         {orderSheets}
-        <Toast text={toast} />
+        <Toast text={toast} action={tell?.text === toast ? tell?.act.word : undefined} onAction={tell?.act.go} />
       </div>
     );
   }
@@ -1141,6 +1231,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               </div>
             </dl>
             <CopyButton text={goodsText(sheet)} label={t("copySheet")} />
+            {cancel && waiting && (
+              <button type="button" class="btn btn-quiet btn-block" aria-busy={scarceComing ? "true" : undefined} onClick={() => openScarce("goods")}>
+                {t("neOpen")}
+              </button>
+            )}
           </section>
         ))}
       {/* 赚了多少 (T151): a group buy is over, so it adds up; a shop's own goods do in 销售报表 */}
@@ -1264,7 +1359,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       {moments.sheet}
       {owed.sheet}
       {costs.sheet}
-      {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
+      {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} short={cancel && waiting ? { coming: scarceComing, go: () => openScarce("arrive") } : undefined} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {numbers && elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>
           <p>{t("csvWeChat")}</p>
@@ -1514,7 +1609,7 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
 }
 
 /** Telling buyers the goods are in, with a line on when and where if there's one to say. */
-function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: boolean; onSend: (note: string) => void; onClose: () => void }) {
+function ArriveSheet({ first, busy, short, onSend, onClose }: { first: string; busy: boolean; /** 有一样不够 (T200): some of it didn't come, and those orders are changed before anybody's told */ short?: { coming: boolean; go: () => void }; onSend: (note: string) => void; onClose: () => void }) {
   const [note, setNote] = useState(first);
   return (
     <Sheet
@@ -1531,6 +1626,11 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
         <textarea name="arrived-note" rows={3} maxLength={ARRIVED_NOTE_MAX} value={note} placeholder={t("arrivedNotePlaceholder")} onInput={(event) => setNote(event.currentTarget.value)} />
         <span class="hint">{t("arrivedNoteHint")}</span>
       </label>
+      {short && (
+        <button type="button" class="btn btn-quiet btn-block" aria-busy={short.coming ? "true" : undefined} onClick={short.go}>
+          {t("neOpenFirst")}
+        </button>
+      )}
     </Sheet>
   );
 }
@@ -1737,6 +1837,9 @@ function OrderCard({
   onPicked,
   onWeigh,
   onCancel,
+  onShort,
+  shortComing,
+  onGaveBack,
   came,
   here,
   now,
@@ -1784,6 +1887,10 @@ function OrderCard({
   onPicked: () => void;
   onWeigh: () => void;
   onCancel?: () => void;
+  /** 有一样没货了 (T198): saying what ran out, till it's handed over; and that what was too much has been given back */
+  onShort?: () => void;
+  shortComing: boolean;
+  onGaveBack?: () => void;
   /** it came in while the page was open (ringed until it's confirmed) */
   came: boolean;
   /** 我到了: its buyer is waiting at the pickup point: since when, and the line they added; or null */
@@ -1791,6 +1898,13 @@ function OrderCard({
   now: number;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // 有一样没货了 (T198): about to say the money's been given back
+  const [gave, setGave] = useState(false);
+  useEffect(() => {
+    if (!gave) return;
+    const timer = setTimeout(() => setGave(false), 4000);
+    return () => clearTimeout(timer);
+  }, [gave]);
   // in the list it's brief (T137), as a card of 订单 is: who, what, where, what it comes to and what's next; 更多 has the rest
   const listed = !detail && !whole;
   const brief = listed && !expanded;
@@ -1936,6 +2050,7 @@ function OrderCard({
           ))}
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
+        {!gone && order.pickedAt === null && order.ifOut && <p class="hint">{t(IF_OUT_WORDS[order.ifOut])}</p>}
         {order.to && <GiftNote to={order.to} />}
         {order.party && <BagsNote order={order} />}
       </div>
@@ -1990,6 +2105,23 @@ function OrderCard({
         </div>
       </dl>}
 
+      {/* 有一样没货了 (T198): what was changed, and what's to be given back till it has been */}
+      {order.short && !gone && !brief && (
+        <p class="hint">
+          {t("soChanged", { what: order.short.lines.map(({ name, now: left, unit, put }) => `${name} ${left ? `× ${amountOf(unit, left)}` : t("soNone")}${put ? ` → ${put.name} × ${amountOf(put.unit, put.qty)}` : ""}`).join(t("soAnd")) })}
+        </p>
+      )}
+      {owesBack(order) > 0 && (
+        <p class="wb-claimed wb-owes">
+          <span>{t("soOwes", { m: money(owesBack(order)) })}</span>
+          {/* (its buyer is told at once, so it's asked twice) */}
+          {onGaveBack && (
+            <button type="button" class="link-btn" disabled={busy} data-sure={gave ? "" : undefined} onClick={() => (gave ? onGaveBack() : setGave(true))}>
+              {t(gave ? "soGaveSure" : "soGaveBack")}
+            </button>
+          )}
+        </p>
+      )}
       {!detail && warning && <p role="alert" class="problem">{warning}</p>}
       {!gone && amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
       {(!gone || listed) && (
@@ -2054,6 +2186,9 @@ function OrderCard({
           {!gone && order.final !== null && (
             <button type="button" class="btn btn-quiet btn-sm" onClick={onBill}>{t(order.paidAt === null ? "orderBill" : "orderReceiptMake")}</button>
           )}
+          {!gone && onShort && (
+            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-busy={shortComing ? "true" : undefined} onClick={onShort}>{t("soGo")}</button>
+          )}
           {!gone && handle && order.paidAt !== null && (
             <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>{t("undoPaid")}</button>
           )}
@@ -2074,6 +2209,9 @@ function OrderCard({
     </li>
   );
 }
+
+/** 万一没货 (T199): what they said they'd like then. */
+const IF_OUT_WORDS: Record<Exclude<IfOut, "">, Key> = { drop: "ifOutDrop", swap: "ifOutSwap", cancel: "ifOutCancel" };
 
 /** 订单动态: a step in words: who did what ("团长 确认了订单", "顾客下单"); `post`: handed over is sent. */
 function stepWords(step: Step, post: boolean): string {
@@ -2099,6 +2237,10 @@ function stepWords(step: Step, post: boolean): string {
       return step.note ? t("stepTrack", { name, track: step.note }) : t("stepTrackOff", { name });
     case "weighed":
       return t("stepWeighed", { name });
+    case "short":
+      return t("stepShort", { name, what: step.note });
+    case "back":
+      return t("stepBack", { name, m: money(Number(step.note) || 0) });
     case "cancelled":
       return step.who === "buyer" ? t("stepCancelledBuyer") : t("stepCancelled", { name });
     case "issue":

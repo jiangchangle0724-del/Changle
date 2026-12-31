@@ -15,6 +15,12 @@ export function qrSvg(text: string): string {
   return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
 
+/** 手机分享面板拿到的：苹果的只给链接，话当标题（话和链接一起给，面板里的「拷贝」只拷走话，链接没了）；别的手机都给。 */
+export const withLink = (words: string, url: string, title = words): ShareData => {
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  return apple ? { title: words, url } : { title, text: words, url };
+};
+
 export async function copy(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -47,7 +53,7 @@ export function openInvite(o: { code: string; origin: string; seats: () => strin
     const link = url('friend');
     if (navigator.share) {
       try {
-        await navigator.share({ title: tr('抓紧了', 'Hang On'), text: tr(`来玩「抓紧了」，房间码 ${o.code}`, `Play Hang On with me. Room code ${o.code}`), url: link });
+        await navigator.share(withLink(tr(`来玩「抓紧了」，房间码 ${o.code}`, `Play Hang On with me. Room code ${o.code}`), link, tr('抓紧了', 'Hang On')));
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
