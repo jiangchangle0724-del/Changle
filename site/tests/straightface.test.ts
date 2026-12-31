@@ -15,10 +15,12 @@ import { SENSES } from "../src/data/straightfaceNight";
 import { careers, traits } from "../src/shared/straightface/night";
 import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show";
 import { inTwo, textEms } from "../src/party/straightface/fit";
+import { marks, NAMES as HELD, piecesOf } from "../src/party/straightface/cut";
 import { wrap } from "../src/party/straightface/lines";
 import { fiveMore, hearing, printOf, soloCards, todays } from "../src/party/straightface/soloDeal";
 import { addressFor, askedFor, dayOf, runAfter, runDue, SELVES, WORDS as FIVE, type Run } from "../src/party/straightface/soloRules";
 import { nightName } from "../src/party/straightface/tonight";
+import { plain } from "../src/party/punchline/show/words";
 import { parse } from "../src/router";
 import { BRIEF_EN, BRIEF_ZH, NOT_HERE } from "../src/data/straightfaceBrief";
 import { soloFile, soloPath } from "../scripts/serious_words";
@@ -117,6 +119,17 @@ await test("straightface: a line of the picture never starts with a comma, and n
         ok(!lines.some((x, i) => (i > 0 && /^[，。、；：！？）」』”’》〉…]/.test(x)) || /[（「『“‘《〈]$/.test(x)), `${c.id} (${l}, ${max}): ${lines.join(" / ")}`);
         ok(lines.join("").replace(/\s/g, "") === c.definition[l].replace(/\s/g, ""), `${c.id}: nothing lost`);
       }
+});
+
+await test("straightface: a line of Chinese may end after a word, never inside a name of the cards'", () => {
+  const texts = cards.flatMap((c) => [c.definition.zh, c.funFact?.zh ?? "", ...c.bluffSeeds.zh]).filter(Boolean);
+  const all = texts.join();
+  ok(HELD.every((n, i) => all.includes(n) && HELD.indexOf(n) === i), `each name once, and on a card (${HELD.filter((n) => !all.includes(n)).join()})`);
+  for (const text of texts) {
+    ok(piecesOf(text).join("") === text && plain(marks(text)) === text, `nothing lost: ${text}`);
+    ok(marks(text) === text || marks(text).split("\u200b").map(plain).join("|") === piecesOf(text).join("|"), `the same places on a page as in a picture: ${text}`);
+  }
+  ok(piecesOf("威尔士人过年")[0] === "威尔士人" && piecesOf("路易十四一边起床")[0].startsWith("路易十四"), piecesOf("威尔士人过年，路易十四一边起床").join("|"));
 });
 
 /* ---------- the type the dictionaries are printed in ---------- */
