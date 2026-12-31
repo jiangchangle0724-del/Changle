@@ -19,7 +19,7 @@ const SAME_HELD_S = 2.5;
 /** The video this far from where the room has it: the room's told, at most this often. */
 const APART_MS = 600;
 /** (Dec 31) and once its beats are known: near enough for a phone's record to pulse on them */
-const CLOSE_MS = 90;
+const CLOSE_MS = 40;
 /** where the video began, said anew when it's this far from what was said before (each look at it is a little off) */
 const STEADY_MS = 35;
 const PLACE_GAP_MS = 3000;
@@ -334,9 +334,11 @@ export function TubePlayer({
       if (started === null) return;
       const at = Math.round(latest.current.now() + (started - performance.now()));
       if (began && (began.current?.id !== playingId || Math.abs(began.current.at - at) > STEADY_MS)) began.current = { id: playingId, at };
-      if (performance.now() - last < PLACE_GAP_MS || Math.abs(at - roomAt) < near) return;
+      // (once it matters to a few hundredths: what was made of many looks, not this one)
+      const say = began?.current && near === CLOSE_MS ? began.current.at : at;
+      if (performance.now() - last < PLACE_GAP_MS || Math.abs(say - roomAt) < near) return;
       last = performance.now();
-      sayPlace.current(playingId, at, roomAt);
+      sayPlace.current(playingId, say, roomAt);
     }, 500);
     return () => window.clearInterval(id);
   }, [playingId, playingYt, roomAt, held, status, near, began]);

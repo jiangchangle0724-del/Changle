@@ -1991,7 +1991,7 @@ export const dj: GameDef<RoomState> = {
         if (!fromSpeaker(s, sid, api) || !song?.yt || song.id !== g.id || song.at !== g.was || at === null || s.deck.paused) return false;
         const start = Math.min(api.now, Math.round(at));
         // (Dec 31: its beats known, the phones pulse on them: to a few hundredths of a second then)
-        if (Math.abs(start - song.at) < (song.step ? 60 : 250)) return false;
+        if (Math.abs(start - song.at) < (song.step ? 30 : 250)) return false;
         s.deck.song = { ...song, at: start };
         api.timer("song", start + wholeMs(s));
         return true;

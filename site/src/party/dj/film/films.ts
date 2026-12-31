@@ -3,6 +3,7 @@
  * one dance (dances.ts) in one outfit, a loop of whole bars; played on the song's beat like the dances on the page.
  */
 import { cutOf, DANCE_BEATS, danceRate, DANCER_DIR, DANCES, type Look } from "../dancer/dances";
+import { beatAt, ownBeats, ownBpm, placeAt } from "./beats";
 
 export type FilmId = {
   id: string;
@@ -11,7 +12,7 @@ export type FilmId = {
   looks: readonly Look[];
   /** slowly, for when no song plays */
   idle?: boolean;
-  /** a dance only her films have (a real dancer's, made for her: scripts/dj-dancer/mocap/onto.py): its own tempo */
+  /** a dance only her films have (a real dancer's, made for her: scripts/dj-dancer/mocap/onto.py): the tempo they were cut on (her own: beats.ts) */
   bpm?: number;
   /**
    * A stretch of a longer dance, from 1 on: each goes on where the one before it stopped, hair and all, so they follow one
@@ -67,10 +68,10 @@ export const FILMS_MADE = "3d9ba2ef";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
 /** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
-/** A film's dance's own tempo. */
+/** A film's dance's own tempo: as she danced it, or as it was cut. */
 const danceOf = (dance: string): { bpm: number; slow?: number } => {
   const own = FILMS.find((f) => f.dance === dance && f.bpm);
-  return own ? { bpm: own.bpm! } : (DANCES.find((d) => d.id === dance) ?? { bpm: 120 });
+  return own ? { bpm: ownBpm(dance) ?? own.bpm! } : (DANCES.find((d) => d.id === dance) ?? { bpm: 120 });
 };
 export const filmBpm = (f: Pick<FilmId, "dance">) => danceOf(f.dance).bpm;
 
@@ -117,8 +118,8 @@ function dancesFor(look: Look, bpm: number, outfit: string): { dance: string; we
   }
   return go(own).map(({ dance }) => ({ dance, wears: mine.find((f) => f.dance === dance)!.wears }));
 }
-/** One turn of what she dances to a song: a film, how it goes to the song, and how many of the song's beats it's on. */
-type Turn = { film: FilmId; rate: 1 | 0.5; beats: number };
+/** One turn of what she dances to a song: a dance (all its films, one after another), how it goes to the song, and how many of the song's beats it's on. */
+type Turn = { films: readonly FilmId[]; rate: 1 | 0.5; beats: number };
 /** Her turns over a song at `bpm`, one after another and round again: all of a longer dance, one that goes round twice at the most (and eight bars at the most); in what this song wears (`outfit`, as dances.ts has it) where it's been filmed in that. */
 function turnsFor(look: Look, bpm: number, outfit: string): Turn[] {
   // (asked for every picture: worked out once for each song)
@@ -128,30 +129,42 @@ function turnsFor(look: Look, bpm: number, outfit: string): Turn[] {
 }
 let lastTurns: { key: string; turns: Turn[] } = { key: "", turns: [] };
 function workOut(look: Look, bpm: number, outfit: string): Turn[] {
-  return dancesFor(look, bpm, outfit).flatMap(({ dance, wears }) => {
+  return dancesFor(look, bpm, outfit).map(({ dance, wears }) => {
     const on = FILMS.filter((f) => f.dance === dance && f.wears === wears && f.looks.includes(look));
     const { rate } = filmRate({ dance }, bpm);
     // (a longer dance's eight bars are eight of its own: half-time they take the song sixteen)
-    if (on[0].part) return [...on].sort((a, b) => a.part! - b.part!).map((film) => ({ film, rate, beats: (film.beats ?? DANCE_BEATS) / rate }));
+    if (on[0].part) return { films: [...on].sort((a, b) => a.part! - b.part!), rate, beats: ownBeats(dance, on.reduce((s, f) => s + longOf(f), 0)) / rate };
     const round = (on[0].loop ?? DANCE_BEATS) / rate;
-    return [{ film: on[0], rate, beats: round * Math.max(1, Math.min(2, Math.floor(DANCE_BEATS / round))) }];
+    return { films: [on[0]], rate, beats: round * Math.max(1, Math.min(2, Math.floor(DANCE_BEATS / round))) };
   });
 }
+/** How long a film of a longer dance is, in the beats it was cut on. */
+const longOf = (f: FilmId) => f.beats ?? DANCE_BEATS;
 /**
- * What's on at beat `b` of a song at `bpm`: the film, how many beats into it she is, how many of the song's are left of it,
- * and the one after it. `first`: which of her dances this song starts with (any number: another for another song).
+ * What's on at beat `b` of a song at `bpm`: the film, how far into it she is (in the beats it was cut on: her own beats are on the song's, beats.ts), how
+ * many of the song's beats are left of it, and the one after it. `first`: which of her dances this song starts with (any number: another for another song).
  */
 export function filmOn(b: number, look: Look, bpm: number, outfit = "", first = 0): { film: FilmId; beat: number; left: number; next: FilmId } | null {
   const turns = turnsFor(look, bpm, outfit);
   if (!turns.length) return null;
-  const starts = turns.flatMap((t, i) => ((t.film.part ?? 1) === 1 ? [i] : []));
-  const from = starts[((Math.floor(first) % starts.length) + starts.length) % starts.length] ?? 0;
-  const list = [...turns.slice(from), ...turns.slice(0, from)];
-  const whole = list.reduce((s, t) => s + t.beats, 0);
+  const from = ((Math.floor(first) % turns.length) + turns.length) % turns.length;
+  const turn = (i: number) => turns[(from + i) % turns.length];
+  const whole = turns.reduce((s, t) => s + t.beats, 0);
   let at = ((b % whole) + whole) % whole;
   let i = 0;
-  while (i < list.length - 1 && at >= list[i].beats) at -= list[i++].beats;
-  return { film: list[i].film, beat: at * list[i].rate, left: list[i].beats - at, next: list[(i + 1) % list.length].film };
+  while (i < turns.length - 1 && at >= turn(i).beats) at -= turn(i++).beats;
+  const { films, rate, beats } = turn(i);
+  const [one] = films;
+  const next = turn(i + 1).films[0];
+  const place = placeAt(one.dance, at * rate, one.bpm ?? 0);
+  // (one that goes round: before its first beat she's at the end of a round, and there's no join to be seen)
+  if (!one.part) return { film: one, beat: place < 0 ? place + (one.loop ?? DANCE_BEATS) : place, left: beats - at, next };
+  // (a longer dance: which of its films she's in, and from which beat of the song she's in the one after)
+  let k = 0;
+  let start = 0;
+  while (k < films.length - 1 && place > start + longOf(films[k]) - 1e-6) start += longOf(films[k++]);
+  const last = k === films.length - 1;
+  return { film: films[k], beat: Math.max(0, place - start), left: last ? beats - at : beatAt(one.dance, start + longOf(films[k]), one.bpm ?? 0) / rate - at, next: last ? next : films[k + 1] };
 }
 /** Whether `b` goes on where `a` stopped: the same dance's next eight bars. */
 export const goesOn = (a: FilmId, b: FilmId) => a.dance === b.dance && a.wears === b.wears && !!a.part && b.part === a.part + 1;
