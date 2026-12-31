@@ -132,7 +132,11 @@ export class Match implements Play {
           line: v.line,
           now: () => performance.now(),
           at,
-          send: (b) => void ((star.direct(this.hubLine) && star.send(this.hubLine, b)) || star.through([this.hubLine], b)),
+          // straight whenever there is a line, and through the server too as long as nothing has come back on it
+          send: (b) => {
+            const sent = star.send(this.hubLine, b);
+            if (!sent || !star.direct(this.hubLine)) star.through([this.hubLine], b);
+          },
         });
         this.seat.heard = performance.now();
       }

@@ -4,7 +4,9 @@
  * goes, that somebody who drops off comes back into it, and that one who can't be reached plays through the server.
  *   npx wrangler dev -c worker/wrangler.jsonc --port 8787 --ip 127.0.0.1
  *   VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173
- *   node scripts/strike_check.cjs [phones] [mode]     BASE, CHROME (a browser of your own) and SHOTS (a folder) if need be
+ *   node scripts/strike_check.cjs [phones] [mode] [more]     BASE, CHROME (a browser of your own) and SHOTS (a folder) if need be
+ * `more`: phones without a page besides (scripts/strike_relay.ts), for a full table on a machine with little memory: all of
+ * theirs goes through the server.
  */
 const { chromium } = require("playwright");
 const S = (process.env.SHOTS ?? "local-shots/autopilot") + "/";
@@ -12,6 +14,7 @@ require("fs").mkdirSync(S, { recursive: true });
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173";
 const N = Number(process.argv[2]) || 6;
 const MODE = process.argv[3] ?? "duel";
+const MORE = Number(process.argv[4]) || 0;
 const TILE = 29;
 const bad = [];
 const all = [];
@@ -48,7 +51,7 @@ const MARKS = () => {
   const m = window.__net?.match;
   if (!m) return null;
   const out = {};
-  for (let k = m.r.final; k > m.r.final - 45 && k > 0; k--) out[k] = m.r.mark(k);
+  for (let k = m.r.final; k > m.r.final - 45 && k > 0; k--) if (m.r.mark(k) >= 0) out[k] = m.r.mark(k);
   return { out, final: m.r.final, k: m.r.g.k, hub: !!m.hub, links: window.__net.links, rtt: Math.round(m.seat?.rtt ?? 0), healed: m.seat?.healed ?? 0, over: m.r.g.over, score: m.r.g.score.join(":") };
 };
 (async () => {
@@ -91,6 +94,19 @@ const MARKS = () => {
     await sit(ps[15], names[15]);
     await h.waitForFunction((n) => window.__room?.seats?.length === n, N);
     ok(true, "sixteen are seated");
+  }
+  let bare = null;
+  if (MORE) {
+    bare = require("child_process").spawn("npx", ["tsx", "scripts/strike_relay.ts", "join", code, String(MORE)], { stdio: "inherit", detached: true });
+    process.on("exit", () => {
+      try {
+        process.kill(-bare.pid);
+      } catch {
+        /* gone */
+      }
+    });
+    await h.waitForFunction((n) => window.__room?.seats?.length === n, N + MORE);
+    ok(true, `${N + MORE} at the table, ${MORE} of them without a page`);
   }
   const tv = await open({ w: 1600, h: 900, touch: false });
   await tv.goto(BASE + "/tv/" + code);
@@ -135,6 +151,8 @@ const MARKS = () => {
   await h.waitForTimeout(5000);
   const first = await together([...ps, tv], "after a few seconds");
   ok(first[0].hub && first.slice(1).every((g) => !g.hub), "the host's phone hands the hands round");
+  const straight = await h.evaluate(() => [...window.__net.match.hub.lines.values()].filter((q) => q.direct).length);
+  ok(straight === N - 1, `it speaks straight to ${straight} of the other ${N + MORE}, and the rest through the server`);
   await shot("play");
 
   // somebody drops off for a while

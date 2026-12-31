@@ -975,6 +975,7 @@ export class Scene {
   private aspect() {
     // a phone held sideways sees the table from the side too: it fills the screen
     this.side = !this.duo && (this.forced || (this.asp > 1.1 && this.canvas.clientHeight < 560));
+    this.cams.side = fit(this.asp, "side", this.forced ? 0.87 : 0.95);
   }
 
   private lift(dt: number) {

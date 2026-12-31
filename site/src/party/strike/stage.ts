@@ -123,7 +123,8 @@ const MIRROR = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** Where to stand so that the whole lane fits between the margins, whatever the shape of the screen. */
-export function fit(asp: number, kind: View): Cam {
+/** `room`: how much of the width the table takes from the side (a big screen has names beside it). */
+export function fit(asp: number, kind: View, room = 0.95): Cam {
   if (kind === "side") {
     // from the side, for a big screen: neither fire is nearer
     const fov = (34 * Math.PI) / 180;
@@ -148,7 +149,7 @@ export function fit(asp: number, kind: View): Cam {
         y0 = Math.min(y0, y);
         y1 = Math.max(y1, y);
       }
-      d *= mix(1, Math.max(x1 / 0.95, (y1 - y0) / 1.42), 0.5);
+      d *= mix(1, Math.max(x1 / room, (y1 - y0) / 1.42), 0.5);
       tx += ((y1 + y0) / 2 + 0.2) * -d * Math.tan(fov / 2) * 0.5;
     }
     return { eye, at: [tx, 0, 0], up: [0, 1, 0], fov, yaw: -Math.PI / 2 };

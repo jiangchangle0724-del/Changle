@@ -4,13 +4,12 @@
  * never waits for it). Whoever can't be reached that way, or not yet, goes through the server: a little later, and rarer.
  */
 import { GAME, openWire, sealWire, TALK, WIRE_VERSION } from "../../shared/strike/wire";
+import { DUMB_MS } from "./net";
 
 /** Asked how a phone looks from outside, so that two in different homes can find each other (Cloudflare's, free, no account). On one Wi-Fi it isn't needed. */
 const ICE: RTCConfiguration = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
 /** Not through by then: once more, with longer to wait each time. */
 const TRY_MS = [8_000, 12_000, 20_000, 40_000, 90_000];
-/** A direct line that has said nothing for so long is not to be trusted: through the server until it speaks again. */
-const DUMB_MS = 900;
 
 type Talk = { n: number; o?: string; a?: string; c?: RTCIceCandidateInit | null };
 type Far = { line: number; n: number; pc: RTCPeerConnection; fast: RTCDataChannel; sure: RTCDataChannel; early: RTCIceCandidateInit[]; set: boolean; open: boolean; heard: number };

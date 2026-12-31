@@ -22,6 +22,8 @@ const NONE = 0xffff;
 /** Silent this long, a hand goes to rest; this long, and the house plays for it until it is back. */
 const QUIET_MS = 1500;
 export const GONE_MS = 4000;
+/** A straight line that has said nothing for so long is not to be trusted: through the server as well, until it speaks again. */
+export const DUMB_MS = 900;
 /** Told only once every hand up to then is known: nobody hears a goal that is taken back. */
 const SURE = new Set([
   "goal",
@@ -466,7 +468,7 @@ export class Seat {
   }
 }
 
-/** One of the others, as the hub sees it: which hands are its, up to where it knows everything, its clock and when that came, when it last spoke, which way its words come. */
+/** One of the others, as the hub sees it: which hands are its, up to where it knows everything, its clock and when that came, when it last spoke, and when straight; so which way it is spoken to. */
 type Far = {
   line: number;
   hands: number[];
@@ -474,6 +476,7 @@ type Far = {
   ping: number;
   at: number;
   seen: number;
+  straight: number;
   k: number;
   fire: number;
   direct: boolean;
@@ -531,7 +534,7 @@ export class HubSide {
     for (const { line, hands } of list) {
       const q = this.lines.get(line);
       if (q) q.hands = hands;
-      else this.lines.set(line, { line, hands, ack: this.r.final, ping: 0, at: t, seen: t, k: 0, fire: 0, direct: false, whole: false });
+      else this.lines.set(line, { line, hands, ack: this.r.final, ping: 0, at: t, seen: t, straight: -1e9, k: 0, fire: 0, direct: false, whole: false });
     }
     this.owner = new Map();
     for (const q of this.lines.values()) for (const i of q.hands) this.owner.set(i, q);
@@ -562,7 +565,9 @@ export class HubSide {
     const m = d.getUint8(15);
     if (d.byteLength !== 16 + m + 2 * n * m) return;
     const t = this.now();
-    q.direct = direct;
+    // (for a moment the same words may come both ways: link.ts)
+    if (direct) q.straight = t;
+    q.direct = t - q.straight < DUMB_MS;
     q.seen = t;
     q.ack = Math.min(Math.max(q.ack, d.getUint32(2)), this.r.final + KEEP);
     const ping = d.getUint32(6);

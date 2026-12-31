@@ -820,6 +820,9 @@ html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
 .sk-tv-stands > .stand {
   flex: 0 1 560px;
 }
+.sk-tv-lobby > .sk-tv-stands:has(li[data-back]) > .stand {
+  flex-basis: 500px;
+}
 .sk-tv-end > .sk-best {
   width: min(900px, 100%);
 }

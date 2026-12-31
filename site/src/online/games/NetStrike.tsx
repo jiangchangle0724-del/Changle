@@ -172,11 +172,11 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
         {zh ? "播报" : "Caller"}
       </Tile>
       {!watching && (
-        <Tile icon={Smartphone} on={tilt} onChange={askTilt} says={zh ? "倾斜手机来瞄准" : "Tilt the phone to aim"}>
+        <Tile icon={Smartphone} on={tilt} onChange={askTilt}>
           {zh ? "倾斜瞄准" : "Tilt to aim"}
         </Tile>
       )}
-      <Tile icon={ZapOff} on={calm} onChange={setCalm} says={zh ? "少闪一点" : "Fewer flashes"}>
+      <Tile icon={ZapOff} on={calm} onChange={setCalm}>
         {zh ? "少闪一点" : "Fewer flashes"}
       </Tile>
     </div>
@@ -315,7 +315,7 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
 }
 
 /** Something each phone sets for itself: on or off. */
-function Tile({ icon: Icon, on, onChange, says, children }: { icon: LucideIcon; on: boolean; onChange: (on: boolean) => void; says: string; children: string }) {
+function Tile({ icon: Icon, on, onChange, says, children }: { icon: LucideIcon; on: boolean; onChange: (on: boolean) => void; /** said for a screen reader, when the word on it is too short (it begins with that word) */ says?: string; children: string }) {
   return (
     <button type="button" aria-pressed={on} aria-label={says} onClick={() => (sfx.tap(), onChange(!on))}>
       <Icon size={20} aria-hidden="true" />

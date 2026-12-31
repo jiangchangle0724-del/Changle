@@ -81,7 +81,7 @@ async function main() {
   const tables = phones.flatMap((p) => p.net.match ?? []);
   if (!joins && tables.length) {
     await sleep(300);
-    const marks = tables.map((m) => new Map(Array.from({ length: 60 }, (_, i) => m.r.final - i).filter((k) => k > 0).map((k) => [k, m.r.mark(k)])));
+    const marks = tables.map((m) => new Map(Array.from({ length: 60 }, (_, i) => m.r.final - i).filter((k) => k > 0 && m.r.mark(k) >= 0).map((k) => [k, m.r.mark(k)])));
     const both = [...marks[0].keys()].filter((k) => marks.every((m) => m.has(k)));
     const same = both.filter((k) => marks.every((m) => m.get(k) === marks[0].get(k)));
     console.log(`${v?.mode}, ${v?.n} a side, ${took.toFixed(0)} s, ${(pictures / took).toFixed(0)} pictures a second: the same table in ${same.length} of ${both.length} moments, ${tables[0].r.g.score.join(":")}`);
