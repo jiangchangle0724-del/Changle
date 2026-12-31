@@ -90,7 +90,7 @@ test("the way there: each phone's and the stage's addresses, with this table's n
   ok(DANCE.stageUrl("WXY7", "ABCD") === "/party/screen?table=ABCD#WXY7", "the stage is /party/screen with the code in the hash");
   ok(DANCE.hostFirst && !HANGON.hostFirst, "the table's host joins 一起跳 first (its host is whoever joins first)");
   ok(HANGON.phoneUrl("K2M3", "ABCD", { host: false, phone: false }) === "/hang-on/pad/?code=K2M3&auto=1&table=ABCD", "a controller joins at /hang-on/pad by itself");
-  ok(HANGON.phoneUrl("K2M3", "ABCD", { host: true, phone: false }) === "/hang-on/pad/?code=K2M3&auto=1&table=ABCD", "the host too, when a big screen is the stage");
+  ok(HANGON.phoneUrl("K2M3", "ABCD", { host: true, phone: false }) === "/hang-on/pad/?code=K2M3&auto=1&table=ABCD&host=1", "the host too, when a big screen is the stage: known there for the host, whose way back takes everyone along");
   ok(HANGON.phoneUrl("K2M3", "ABCD", { host: true, phone: true }) === "/hang-on/?phone=1&room=K2M3&table=ABCD", "with no big screen, the host's phone is the stage and plays");
   ok(HANGON.stageUrl("K2M3", "ABCD") === "/hang-on/?phone=0&room=K2M3&table=ABCD", "the big screen is the host page");
   for (const link of [DANCE, HANGON])

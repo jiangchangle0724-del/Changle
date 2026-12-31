@@ -1,8 +1,10 @@
 /**
  * 音效（A3）：全部 WebAudio 现场合成，没有音频文件。抓、松、落地、摔死（每个人的尖叫音高不同）、
  * 掉进汤里、复活、检查点、弹簧、饼干碎、背叛（全场「哦——」）、召唤、过关、倒数。
- * 浏览器要用户点过一次才让出声：attach() 挂在第一次按键 / 点击上。静音记在 localStorage。
+ * 浏览器要用户点过一次才让出声：什么时候能响、怎么开、断了怎么接回来，归主站那一套（site/src/lib/audio/core.ts，12-26 起），
+ * 这里只把自己的总音量接到它的 AudioContext 上。静音记在 localStorage。
  */
+import { audioRunning, bus, initAudio, onAudioReset, onAudioState, refreshAudio, setEnabled, soundAs, soundBlocked, tryAudio, unlockAudio } from '../../../../site/src/lib/audio/core';
 import type { Voice } from '../look';
 import type { SimEvent } from '../physics/world';
 import type { SimView } from '../render/view';
@@ -70,6 +72,11 @@ class Sfx {
       // 记不住就记不住
     }
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(v ? 0 : 0.8, this.ctx.currentTime, 0.02);
+    // 静音的时候不算「浏览器不让响」，不提示人去点（blocked）
+    setEnabled(!v);
+    // 打开声音的这一下多半就是手指点的：顺手把声音开起来
+    if (!v && this.on) unlockAudio();
+    this.tell();
   }
 
   get ready(): boolean {
@@ -92,42 +99,84 @@ class Sfx {
     this.screamAs(voice, player, 0);
   }
 
-  /** 第一次按键 / 点击时开声音。 */
-  attach(target: Document | HTMLElement): void {
-    const unlock = (): void => {
-      void this.unlock();
-    };
-    for (const type of ['pointerdown', 'keydown', 'touchend'] as const) target.addEventListener(type, unlock, { passive: true });
+  /** 这一页放声音（start 叫过了）。电视局的手柄页不放：不去碰人家手机上正在放的歌。 */
+  private on = false;
+  private readonly heard = new Set<() => void>();
+  private tell(): void {
+    for (const f of this.heard) f();
   }
 
-  async unlock(): Promise<void> {
-    if (!this.ctx) {
-      const w = globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext };
-      const AC = typeof AudioContext !== 'undefined' ? AudioContext : w.webkitAudioContext;
-      if (!AC) return;
-      const ctx = new AC();
-      this.ctx = ctx;
-      const master = ctx.createGain();
-      master.gain.value = this.muted_ ? 0 : 0.8;
-      this.master = master;
-      // 总线上压一下，几个人同时尖叫也不破
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.ratio.value = 4;
-      master.connect(comp).connect(ctx.destination);
+  /**
+   * 这一页要放声音，页面一打开就叫。能不能自己响看浏览器：从桌子那页点过来的 Chrome、允许这个网站自动播放的 Safari 马上就响；
+   * 别的要等人点一下屏幕、按一下键（哪儿都行），这时候 blocked 是真的，大屏上就写着「点一下屏幕，打开声音」。
+   *
+   * main：放整场声音的那台（大屏、房主的手机）。iPhone 侧面的静音键关不掉它（12-26 Steve：大屏没有声音。他的 iPhone 一直静音，
+   * 当大屏投到电视上，点了也不响）。加入的手机跟着静音键走，也不打断它自己在放的歌。
+   */
+  start(main: boolean): void {
+    if (this.on) return;
+    this.on = true;
+    if (!main) soundAs('ambient');
+    setEnabled(!this.muted_);
+    initAudio();
+    // 旧的那个再也不响了，主站那套换了个新的：重新接
+    onAudioReset(() => {
+      this.ctx = null;
+      this.master = null;
+    });
+    onAudioState(() => {
+      this.take();
+      this.tell();
+    });
+    if (main) tryAudio();
+  }
+
+  /** 想响，浏览器不让：等人点一下。 */
+  get blocked(): boolean {
+    return this.on && !this.muted_ && soundBlocked();
+  }
+  /** blocked、静音变了就叫 f。 */
+  onState(f: () => void): void {
+    this.heard.add(f);
+  }
+
+  /** 新的一局开始：iPhone 收过通知以后会一直说在响、其实没声，趁倒数前停一下再起就好了（别的设备什么都不做）。 */
+  refresh(): void {
+    if (this.on && this.ready) void refreshAudio();
+  }
+
+  /** 主站那套的 AudioContext 能响了：把自己的总音量接上去。 */
+  private take(): void {
+    if (this.ctx && this.ctx.state !== 'closed') return;
+    if (!audioRunning()) return;
+    const ctx = bus()?.c;
+    if (!ctx) return;
+    this.ctx = ctx;
+    const master = ctx.createGain();
+    master.gain.value = this.muted_ ? 0 : 0.8;
+    this.master = master;
+    // 总线上压一下，几个人同时尖叫也不破
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 4;
+    master.connect(comp).connect(ctx.destination);
+    if (this.noiseBuf?.sampleRate !== ctx.sampleRate) {
       const len = ctx.sampleRate;
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = buf;
     }
-    const ctx = this.ctx;
-    if (ctx.state !== 'running') {
-      try {
-        await ctx.resume();
-      } catch {
-        // 还没点过
-      }
+  }
+
+  /** 在手指点的那一下里叫：开声音，等它真的能响（等不到就算了，最多半秒）。 */
+  async unlock(): Promise<void> {
+    if (!this.on) soundAs('ambient');
+    unlockAudio();
+    for (let i = 0; i < 12; i++) {
+      this.take();
+      if (this.ready) return;
+      await new Promise((r) => setTimeout(r, 40));
     }
   }
 

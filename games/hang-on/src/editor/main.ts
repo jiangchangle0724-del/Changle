@@ -968,7 +968,7 @@ new ResizeObserver(() => {
   // 转了屏、窗口大变样：重新看整关；只是挪了几个像素就留着
   if (Math.abs(had.W - W) + Math.abs(had.H - H) > 60) fit(true, opening);
 }).observe(canvas);
-sfx.attach(document);
+sfx.start(false);
 tip();
 requestAnimationFrame(loop);
 void Promise.race([stage.dressed, new Promise((r) => setTimeout(r, 900))]).then(() => {

@@ -73,7 +73,7 @@ export class PhoneView {
     private readonly podium: () => HomeBox,
   ) {
     this.sim = new RemoteSim((id) => levelById(id), LEVELS[0] as Level);
-    sfx.attach(document);
+    sfx.start(false);
     if (stage) sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / stage.width) * 2 - 1)) * 0.6;
     this.showLevel();
     requestAnimationFrame(() => this.frame());

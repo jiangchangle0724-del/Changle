@@ -41,7 +41,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `src/chase.ts`、`src/server/chase.ts`、`src/host/chaser.ts`、`chase-net.ts` | 来追我（12-24）：把自己最快一次的影子发给朋友。`chase.ts` 是主机页和服务器共用的（发什么、怎么收拾、怎么排、标题怎么写），`server/chase.ts` 存，`chaser.ts` 是主机页记的账，`chase-net.ts` 联网和记着自己发过哪几条；界面在 `src/ui/chase.ts`、`chase-sheets.ts`、`chase-card.ts`（出图）。见 CONTRACTS「来追我契约」 |
 | `src/render/` | 画面（A3，Pixi 8；A8 加了 2.5D）：`stage.ts` 镜头（开局从终点扫回起点、过关推近）、图层、事件→动效、慢动作、落地影子；`backdrop.ts` 两个世界的视差背景（远景画虚化、灯的斜光）；`depth.ts` 台子的侧面，跟着镜头透视；`fore.ts` 近景虚化的光斑和热气；`terrain.ts` 平台按材质贴图、饼干、蜡烛、灯、旗；`hazards.ts` 尖的和火锅、`boulder.ts` 大石头、`crafts.ts` 酱瓶和飞船、`chase.ts` 卷屏后面追过来的雪崩、黑影、蒸汽；`dark.ts` 黑屋子的光；`dumpling.ts` 糯米团（明暗和高光、脸、帽子、眼镜、挤压拉伸、复活掉落）；`fx.ts` 粒子池（纸屑会翻面）；`framewatch.ts` 掉帧就少画（画多细三级：电脑全画，手机不画近景光斑和斜光，再掉帧台子不画侧面）；`art.ts` 色板和贴图（`art/tex/` 里画好的图，用到哪种下哪种；没下来之前用程序画的顶着，地址在 `plates.ts`、`paints.ts`） |
 | `src/render/mood.ts`、`mood.test.ts` | 表情（A14）：物理给的五种之外，画面看处境加几种：被摆锤撞晕（转圈的眼睛、头上三颗星转）、底下的水离脚不到 230 像素吓（瞪眼、小圆嘴、冒汗）、手酸了累（耷拉眼皮、张嘴喘）、在刮着的风里眯眼（身子往风那边歪）、过检查点乐；谁先：晕 > 吓 > 累 > 风里 > 乐。镜头抖改成 trauma（出事往上加、每秒掉 1.5，幅度按平方，几个正弦叠起来，减弱动效时不抖） |
-| `src/audio/sfx.ts` | 音效（A3）：全部 WebAudio 现场合成，没有音频文件；每个人的尖叫音高不同 |
+| `src/audio/sfx.ts` | 音效（A3）：全部 WebAudio 现场合成，没有音频文件；每个人的尖叫音高不同。什么时候能响、断了怎么接回来归主站的 `site/src/lib/audio/core.ts` |
 | `src/audio/music.ts`、`themes.ts`、`composer.ts`、`tension.ts` | 背景音乐（11-13）：每个场景一首（难关是小调版），跟着局面紧张起来（有人快掉下去时更快、鼓更密）；全部现场合成。`music.test.ts` 测曲子、紧张和合成的音高 |
 | `music.html` + `src/dev/music.ts` | 背景音乐试听页：选场景、拖紧张、点事件，40 秒演示，能离线导出 WAV |
 | `src/look.ts` | 换装的选项（帽子、眼镜、眼睛、脸、袖子、嗓子）和中英名字，手柄页和主机共用 |
@@ -66,6 +66,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
 | `scripts/party-check.mjs` | 派对夜检查：三部手机走一晚五局，每部手机上的分和主机的账一样，打到一半回大厅能接着打，皇冠落在分最高的人头上，五种大小的屏幕上键都点得到；电视上再看一局 |
 | `scripts/chase-check.mjs` | 来追我检查：一部手机发影子、另一部点开链接追，没追上、追上、改名、回敬、发的人回来看到有人追过；链接过期、来了别人、电脑上点开；长名字、英文、宽字体，七种大小的屏幕上键都点得到 |
+| `scripts/table-check.mjs` | 联机桌和大屏检查（12-26）：浏览器不让响的时候大屏上说一声、点一下真的有声音、手机上开关得了；玩到一半页面重开，竖着拿的手机照样转过来、键不叠；桌子主人按「大家一起回桌上」，大屏和每部手机都回，别人按只是自己走；大屏关掉了、主人先一个人回了桌子也收得了；手机竖着当大屏；两种引擎都跑 |
 | `scripts/lesson-check.mjs` | 叫陪练检查：摔三次他探头问、这一局停着、两根拇指画在键上、抓着的手不松、手印、再看一遍放慢、过去了收掉；从暂停里叫、切出去、返回键、朋友进来、电脑按 C、英文、七种大小 |
 | `scripts/daily-check.mjs` | 追今天的第一名检查：第一名空着由陪练带路、坐上第一、改名、第二个人来追（慢了、断网、超过他）、原来的人看到被抢走了再抢回来；乱交的不收；第一次玩、来了别人、断网打开、电脑、长名字、英文、过了半夜。和 `chase-check` 合用的在 `scripts/check-kit.mjs` |
 | `scripts/lessons.mjs` | 示范（`npm run lessons`）：把一个人能过的每一关录好的回放在真的物理里跑一遍，整个局面一秒记 20 张，写 `src/lessons/`；改了关卡、换了回放就要再跑（`npm run lessons -- table-01` 只看不写） |
@@ -100,6 +101,7 @@ npm run phone-check # 同上：手机局（RENDER=1 房主也画画面，看截�
 npm run party-check # 同上：派对夜（一分多钟）
 npm run chase-check # 同上：来追我（四分钟）
 npm run daily-check # 同上：每日一关、追今天的第一名（五分钟）
+npm run table-check  # 同上：联机桌和大屏（声音、大家一起回桌上、玩到一半回来；一分钟；ENGINE=webkit 用 Safari 的引擎）
 npm run lesson-check # 同上：叫陪练（两分钟；SHOTS=1 画出来看截图）
                     # 背景音乐试听：npm run dev 以后开 http://localhost:8787/hang-on/music.html
 npm run safari-check # 同上：Safari 的引擎里走一遍每个界面（npx playwright install webkit）

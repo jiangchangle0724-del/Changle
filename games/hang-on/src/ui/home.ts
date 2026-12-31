@@ -23,6 +23,7 @@ import { chaseCard } from './chase';
 import { plates } from './party';
 import { nightArt } from './party-art';
 import { shot, shotUrl } from './shots';
+import { tableName, type TableWay } from './table-key';
 import { todayCard, todayStrip } from './today';
 
 export type HomeKind = 'host' | 'join' | 'pad' | 'tv';
@@ -71,8 +72,8 @@ export interface HomeActions {
   turn?(): void;
   /** 来追我（12-24）：看谁追过；不追了，自己玩；看有人来追过的那一条。 */
   chase?: { board(): void; leave(): void; news(): void };
-  /** 联机桌：回到桌上。ends：这一按会结束大家的这局（主机），要按两下。 */
-  table?: { go(): void; ends: boolean };
+  /** 联机桌：回到桌上。ends：大家一起回、这局结束（大屏、桌子主人的手机），要按两下。 */
+  table?: TableWay;
 }
 export interface Home {
   readonly el: HTMLElement;
@@ -153,7 +154,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
     }, 3000);
   };
-  // 回到桌上：主机按了是大家一起结束，第一下只变红
+  // 回到桌上：大屏、桌子主人的手机按了是大家一起回（12-26），第一下只变红
   const back = tool('exit', () => leave(), 'tableBtn');
   back.hidden = !act.table;
   let armed: ReturnType<typeof setTimeout> | null = null;
@@ -161,11 +162,11 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     if (!act.table) return;
     if (!act.table.ends || armed) return act.table.go();
     back.classList.add('armed');
-    label(back, tr('再按一下', 'Tap again'));
+    label(back, tr('再按一下', 'Tap again'), tr('再按一下，大家一起回', 'Tap again to take everyone'));
     armed = setTimeout(() => {
       armed = null;
       back.classList.remove('armed');
-      label(back, tr('回桌上', 'Table'));
+      label(back, tr('回桌上', 'Table'), tableName(true));
     }, 3000);
   };
   const tools = h('nav', { class: 'tools' }, hall, back, turn, daily, gacha, ...(kind === 'tv' ? [] : [trophies]), settings);
@@ -282,7 +283,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(settings, tr('设置', 'Settings'));
       label(trophies, tr('成就', 'Awards'));
       label(chat, tr('表情', 'Emotes'));
-      label(back, tr('回桌上', 'Table'), act.table?.ends ? tr('结束这局，回到桌上', 'End this game, back to the table') : tr('回到桌上', 'Back to the table'));
+      label(back, tr('回桌上', 'Table'), tableName(!!act.table?.ends));
       label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
       label(turn, tr('转回竖着', 'Upright'), tr('把画面转回竖着的', 'Turn the picture upright again'));
     });

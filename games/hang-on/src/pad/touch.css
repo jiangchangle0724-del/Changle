@@ -230,6 +230,11 @@
 #pad:not(.touch) .stick .knob { width: calc(var(--r) * 0.9); height: calc(var(--r) * 0.9); margin: calc(var(--r) * -0.45) 0 0 calc(var(--r) * -0.45); }
 #pad:not(.touch) .stick .arrows i { transform-origin: 7px calc(var(--r) - 11px); }
 .lefty #pad:not(.touch) .stick:not(.on) { left: 75cqw; }
+/* 竖着又没转过来（平板；手机把方向报错的那一会儿）：照窄的那边算，挤不到一起 */
+@container (orientation: portrait) {
+  #pad:not(.touch) .zones { --k: clamp(84px, 25cqw, 210px); }
+  #pad:not(.touch) .stick { --r: clamp(64px, 17cqw, 130px); }
+}
 
 /* 陪练做给你看（12-24）：他的两根拇指，跟第一次玩的时候教的那根一个样（ui/coach.css） */
 .zones .cue {

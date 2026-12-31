@@ -57,6 +57,14 @@ const harness = vi.hoisted(() => {
     /** 会玩了没有；手把手教的那一层开着没有。 */
     taught: true,
     coach: { open: false, frame() {}, pass() {}, close() {} },
+    /** 声音：浏览器让不让响、关着没有；大屏上「点一下屏幕，打开声音」那一条现在写什么。 */
+    sound: { blocked: false, muted: false, tell: () => {}, ask: null as string | null, go: null as ((a: string) => void) | null },
+    /** 连上的时候这一局已经在玩了（主机页玩到一半重开）。 */
+    midway: false,
+    /** 竖着拿的手机转过来：叫了几次。 */
+    turned: 0,
+    /** 结束这局以后去了哪儿。 */
+    went: [] as string[],
     /** 叫陪练那一层：他在不在探头问、正放着没有；点「看我做一遍」、「我来」。 */
     lesson: null as { asks: string | null; open: boolean; slow: boolean; call(): void; skip(): void } | null,
   };
@@ -87,6 +95,7 @@ vi.mock('../net/host-link', async () => {
       constructor(_code: string, private ev: { onRoom?(r: RoomView): void }) {
         this.room.connect({ role: 'host', seat: null });
         this.room.connect({ role: 'pad', seat: 'pad-00000001' }, '阿一');
+        if (harness.midway) for (const type of ['START', 'PLAY'] as const) this.room.handle({ role: 'host', seat: null }, { t: 'act', action: { type } });
         this.room.flush();
         harness.send = action => this.act(action);
         harness.addPad = (id) => {
@@ -122,7 +131,7 @@ vi.mock('../ui/chase', () => ({ chaseChip: () => new harness.Element(), chaseClo
 vi.mock('../ui/chase-sheets', () => ({ openChaseBoard() {}, openNamer() {} }));
 vi.mock('../i18n', () => ({ applyStatic() {}, langButton() {}, onLang() {}, getLang: () => 'zh',
   tr: (zh: string) => zh, pickLang: (name: { zh: string } | undefined, fallback: string) => name?.zh ?? fallback }));
-vi.mock('../audio/sfx', () => ({ sfx: { attach() {}, countdown() {}, tick() {}, crowned() {}, setVoice() {}, handleEvents() {}, audio: () => null, muted: true }, heardBy: () => true }));
+vi.mock('../audio/sfx', () => ({ sfx: { start() {}, onState: (f: () => void) => void (harness.sound.tell = f), refresh() {}, get blocked() { return harness.sound.blocked; }, get muted() { return harness.sound.muted; }, set muted(v: boolean) { harness.sound.muted = v; harness.sound.tell(); }, ready: false, countdown() {}, tick() {}, crowned() {}, setVoice() {}, handleEvents() {}, audio: () => null }, heardBy: () => true }));
 vi.mock('../pad/look-preview', () => ({ drawLook() {} }));
 // 界面的几块（3.0）：这里只测大厅的逻辑，画出来的样子归 phone-check / lobby-check
 vi.mock('../ui/dom', () => ({ h: () => new harness.Element(), reducedMotion: () => true }));
@@ -151,11 +160,12 @@ vi.mock('../ui/lesson', () => ({
   },
 }));
 vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {}, demo() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
-vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {} }));
+vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {}, canFullscreen: () => false, isFullscreen: () => false }));
+vi.mock('../ui/sound-ask', () => ({ mountSoundAsk: (_el: unknown, o: { go(a: string): void }) => ((harness.sound.go = o.go), { set: (a: string | null) => void (harness.sound.ask = a) }) }));
 vi.mock('../ui/sheet', () => ({ sheetHost() {}, closeSheets() {}, guardBack() {}, onBack() {}, sheetOpen: () => false }));
 vi.mock('../ui/front', () => ({ mountFront: (_el: unknown, o: unknown) => ((harness.front = o), { set() {}, scene: () => null, spin() {}, openBoard() {}, openInvite() {}, refresh() {}, remove() {} }) }));
 vi.mock('../ui/results', () => ({ mountResults: (_el: unknown, o: unknown) => ((harness.keys = o), { set: (m: unknown) => (harness.result = m), scene: () => null }) }));
-vi.mock('../ui/rotate', () => ({ mountRotation: () => ({ play() {}, on: false, toggle() {} }) }));
+vi.mock('../ui/rotate', () => ({ mountRotation: () => ({ play: () => void harness.turned++, on: false, toggle() {} }) }));
 vi.mock('../ui/party', () => ({ countChips: () => [] }));
 vi.mock('../ui/coach', () => ({ taught: () => harness.taught, teachAgain() {}, wayIn: () => 1, openCoach: () => ((harness.coach.open = !harness.taught), harness.coach) }));
 vi.mock('../ui/full-help', () => ({ needsFullHelp: () => false, openFullHelp() {} }));
@@ -187,6 +197,9 @@ async function boot(search: string): Promise<void> {
   harness.elements.clear();
   harness.bodyClasses.clear();
   harness.opened = null;
+  harness.turned = 0;
+  harness.went = [];
+  Object.assign(harness.sound, { blocked: false, muted: false, tell: () => {}, ask: null, go: null });
   vi.stubGlobal('document', {
     getElementById(id: string) {
       if (!harness.elements.has(id)) harness.elements.set(id, new harness.Element());
@@ -206,7 +219,7 @@ async function boot(search: string): Promise<void> {
   vi.stubGlobal('window', { addEventListener() {}, performance });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} });
   vi.stubGlobal('getComputedStyle', () => ({ gap: '8px' }));
-  vi.stubGlobal('location', { origin: 'http://localhost', search });
+  vi.stubGlobal('location', { origin: 'http://localhost', search, assign: (to: string) => void harness.went.push(to) });
   vi.stubGlobal('history', { state: null, replaceState() {}, pushState() {} });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal('screen', { width: 1920, height: 1080 });
@@ -295,6 +308,69 @@ it('手机局（?phone=1）：开的是房主也玩的房间，房主排在手�
   harness.send({ type: 'FINISH' });
   expect(host.phase).toBe('results');
   expect(harness.elements.get('touch')!.hidden).toBe(true);
+});
+
+it('手机局：倒数那一下把竖着拿的手机转过来；玩到一半重开这一页，一进来就是在玩，也要转', async () => {
+  host.sim.destroy();
+  await boot('?level=table-01&phone=1');
+  expect(harness.turned).toBe(0);
+  front().start();
+  expect(harness.turned).toBe(1);
+  harness.send({ type: 'PLAY' });
+  expect(harness.turned).toBe(1);
+  harness.send({ type: 'FINISH' });
+  keys().again();
+  expect(harness.turned).toBe(2);
+  // 重开：房间那边已经在玩了
+  host.sim.destroy();
+  harness.midway = true;
+  await boot('?level=table-01&phone=1');
+  harness.midway = false;
+  expect(host.phase).toBe('playing');
+  expect(harness.turned).toBe(1);
+});
+
+it('联机桌：主人在自己手机上「大家一起回桌上」，大屏结束这局、回桌子的大屏页；不是桌子开的房不理', async () => {
+  cmd({ do: 'table' });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(harness.went).toEqual([]);
+  host.sim.destroy();
+  await boot('?level=table-01&phone=0&room=ABCD&table=T1&fest=none');
+  front().start();
+  harness.send({ type: 'PLAY' });
+  expect(host.phase).toBe('playing');
+  cmd({ do: 'table' });
+  expect(host.link.room.view().phase).toBe('ended');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(harness.went).toEqual(['/tv/T1']);
+});
+
+it('大屏的声音：浏览器不让响就在屏幕上说、菜单里也写着；响了就收；手机上关得掉、开得了；手机局不说', async () => {
+  expect(harness.sound.ask).toBe(null);
+  expect(host.home()!.menu.sound).toBe('on');
+  harness.sound.blocked = true;
+  harness.sound.tell();
+  expect(harness.sound.ask).toBe('sound');
+  expect(host.home()!.menu.sound).toBe('tap');
+  harness.sound.blocked = false;
+  harness.sound.tell();
+  expect(harness.sound.ask).toBe(null);
+  cmd({ do: 'sound', on: false });
+  expect(harness.sound.ask).toBe('off');
+  expect(host.home()!.menu.sound).toBe('off');
+  cmd({ do: 'sound', on: true });
+  expect(host.home()!.menu.sound).toBe('on');
+  cmd({ do: 'sound', on: false });
+  harness.sound.go!('off');
+  expect(harness.sound.muted).toBe(false);
+  host.sim.destroy();
+  await boot('?level=table-01&phone=1');
+  harness.sound.blocked = true;
+  harness.sound.tell();
+  expect(harness.sound.ask).toBe(null);
+  expect(host.home()!.menu.sound).toBeUndefined();
+  cmd({ do: 'sound', on: false });
+  expect(harness.sound.muted).toBe(false);
 });
 
 it('电脑上打开不是手机局', () => {

@@ -106,6 +106,13 @@ body.phone .crowd-vote .vrow { font-size: 15px; }
 /* 画面横着、手机锁着竖屏：整块转过来（src/ui/rotate.ts） */
 body.rot #frame { inset: auto; left: 0; top: 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg);
   --st: env(safe-area-inset-right, 0px); --sr: env(safe-area-inset-bottom, 0px); --sb: env(safe-area-inset-left, 0px); --sl: env(safe-area-inset-top, 0px); }
+/* 手机当大屏、还竖着拿：整块照横着的样子缩小放中间，底下一句话（src/ui/upright.ts） */
+body.upright #frame { inset: auto; left: 0; top: var(--fit-top); width: 844px; height: 475px; transform-origin: 0 0; transform: scale(var(--fit)); --st: 0px; --sr: 0px; --sb: 0px; --sl: 0px; }
+.upright-word { position: fixed; left: 50%; top: calc(var(--fit-end) + 22px); z-index: 5; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 10px 18px 13px 14px; border: 3px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--line); box-shadow: 0 4px 0 var(--line); }
+.upright-word .ico { width: 34px; height: 34px; }
+.upright-word b { display: block; font: 800 18px/1.3 var(--fd); text-wrap: balance; }
+.upright-word small { font: 600 13.5px/1.45 var(--fb); color: var(--soft); }
+@media (prefers-reduced-motion: no-preference) { .upright-word .ico { animation: turn-tip 1.4s ease-in-out 3; } }
 .turn-hint { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgba(24, 14, 38, 0.66); color: var(--paper); font: 800 26px/1.3 var(--fd); pointer-events: none; animation: turn-out 0.35s ease-in 1.75s forwards; }
 .turn-hint .ico { width: 76px; height: 76px; animation: turn-tip 0.95s ease-in-out 2; }
 /* 提示在的时候倒数的字先收着：两层字叠在一起谁也看不清，手机也还没转过来 */

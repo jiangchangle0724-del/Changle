@@ -1,0 +1,60 @@
+/*
+ * 大屏的「点一下屏幕，打开声音」（sound-ask.ts）：大厅里在顶上正中，招牌和右边那几个键中间；玩着的时候在底下正中，不挡着看。
+ * 放在 body 上、不在 #frame 里：手机竖着拿当大屏的时候整块画面是缩小的（upright.ts），这一句要照原来的大小，手指点得到、看得清。
+ */
+/* （英文的招牌长，右边那几个键短：中间那一块偏右一点） */
+.sound-ask { position: fixed; left: 53%; top: calc(24px + env(safe-area-inset-top, 0px)); z-index: 23; transform: translateX(-50%); width: max-content; max-width: min(40vw, 640px); }
+.sound-ask button {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0.42em 1.1em 0.66em 0.85em;
+  border: 4px solid var(--line);
+  border-radius: 1.5em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sun) 55%, #fff) 0 6px, var(--sun) 6px);
+  box-shadow: inset 0 -6px 0 var(--sun-2), 0 5px 0 var(--line), 0 10px 20px rgba(20, 10, 34, 0.34);
+  color: var(--line);
+  font: 800 clamp(16px, 2.7vh, 34px)/1.25 var(--fd);
+  text-align: left;
+  text-wrap: balance;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sound-ask .ico { width: 1.5em; height: 1.5em; }
+.sound-ask small { display: block; font: 600 0.6em/1.4 var(--fb); }
+.sound-ask button:focus-visible { outline: 3.5px solid var(--sky); outline-offset: 3px; }
+/* 有人在这台上关的：说一声就行，不用追着人点 */
+.sound-ask[data-ask='off'] button { min-height: 44px; border-width: 3.5px; background: var(--paper); box-shadow: 0 3px 0 var(--line); font-size: clamp(14px, 1.9vh, 22px); padding-block: 0.4em 0.5em; }
+/* 玩着的时候（倒数也算）：只说声音，挪到底下；断线那一条在的时候让一让 */
+body:is([data-phase='countdown'], [data-phase='playing']) .sound-ask { left: 50%; right: auto; top: auto; transform: translateX(-50%); bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
+body:is([data-phase='countdown'], [data-phase='playing']) .sound-ask:is([data-ask='full'], [data-ask='off']) { display: none; }
+body:is([data-phase='countdown'], [data-phase='playing']) .sound-ask small { display: none; }
+body[data-phase='playing']:has(#note:not([hidden])) .sound-ask { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+/* 结算、房间没了、开着一张纸：先不说 */
+body:is([data-phase='results'], [data-phase='ended']) .sound-ask, body:has(.sheet-wrap) .sound-ask { display: none; }
+/* 窄一点的横屏（平板、小电脑、投屏的手机）：招牌和键中间放不下，挪到右边那几个键底下 */
+@media (orientation: landscape) and (max-width: 1240px) {
+  body[data-phase='lobby'] .sound-ask { left: auto; right: calc(36px + env(safe-area-inset-right, 0px)); top: calc(122px + env(safe-area-inset-top, 0px)); transform: none; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  body[data-phase='lobby'] .sound-ask { right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(94px + env(safe-area-inset-top, 0px)); }
+  .sound-ask button { padding: 5px 14px 9px 11px; border-width: 3.5px; border-radius: 20px; box-shadow: inset 0 -4px 0 var(--sun-2), 0 3px 0 var(--line); font-size: 15px; }
+  .sound-ask small { font-size: 11px; }
+}
+@media (orientation: portrait) {
+  .sound-ask { left: 50%; max-width: calc(100vw - 32px); }
+  .sound-ask button { font-size: 18px; }
+  .sound-ask small { font-size: 13px; }
+  /* 平板竖着当大屏：顶上一排是键，这一句放在招牌和人中间 */
+  body[data-phase='lobby']:not(.upright) .sound-ask { top: 31vh; }
+}
+/* 手机竖着拿：缩小的画面上面 */
+body.upright .sound-ask { top: auto !important; bottom: calc(100vh - var(--fit-top) + 18px) !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .sound-ask button { animation: sound-ask-in 0.35s var(--pop), sound-ask-nod 1.7s ease-in-out 0.9s infinite; }
+  .sound-ask[data-ask='off'] button { animation: sound-ask-in 0.35s var(--pop); }
+  @keyframes sound-ask-in { from { opacity: 0; transform: translateY(-14px) scale(0.85); } }
+  @keyframes sound-ask-nod { 50% { transform: scale(1.045); } }
+}
