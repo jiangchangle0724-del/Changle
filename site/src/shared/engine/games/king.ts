@@ -1,8 +1,13 @@
 import { COMMANDS, commandText, fateText, offerThree, OWN_MAX, ownText, seasonOf, type Command, type Heat } from "../../../data/king";
 import { danceById, DANCERS, danceText } from "../../../data/kingDance";
+import type { Play } from "../../../data/kingKit";
+import { isWay, RACERS, showId, showPlay, showText, type Show } from "../../../data/kingShow";
+import { isList } from "../../../data/records";
 import { fill, type T } from "../../../i18n";
-import type { KingDancing, KingOffer, KingView } from "../../protocol";
+import { crew, due, readsOf, recordFor } from "../../kingPlay";
+import type { GameAction, KingDancing, KingOffer, KingView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
+import { begin, end, gone, mayDraw, play, seen, tick, type Had, type Turn } from "./kingPlay";
 
 /** The crown is in the air this long after a revolt before anyone's told to drink (with a big screen at the table it's down on the phones a second after that one: party/king/behind.ts). */
 export const KING_TOSS_MS = 4400;
@@ -30,11 +35,16 @@ type S = {
   seen: string[];
   /** what the phones at this table have heard on other nights (ids): those come after all the others */
   met?: string[];
+  /** whether each phone here reads Chinese, as it says itself: a race for songs is over ones its racers know */
+  reads?: Record<string, boolean>;
   /** `fate`: where the reels stop, for an order left to them (thrown when it's given, told when they've turned) */
-  /** `dance`: one the king picked himself; `all`: everyone's called */
-  cmd: { c?: string | number; own?: string; dance?: string; all?: true; nums: number[]; fate?: number[] } | null;
+  /** `dance`, `show`: one the king picked himself; `all`: everyone's called */
+  cmd: { c?: string | number; own?: string; dance?: string; show?: Show; all?: true; nums: number[]; fate?: number[] } | null;
   /** 一起跳: the stage is up (KingView.dance) */
   dance?: { at: number; by: string; tv?: boolean; quick?: boolean; skip?: boolean; off?: boolean; say?: KingDancing } | null;
+  /** a turn of another game, on or just over (KingView.play), and what has been drawn and played tonight */
+  play?: Turn | null;
+  had?: Had;
   stepped: Record<string, string>;
   refused: string[];
   revolt: { who: string; wins: boolean; at: number } | null;
@@ -44,6 +54,11 @@ type S = {
 const REFUSE = t("国王游戏：抗旨不遵", "King's Game: defied the king");
 const LOST = t("国王游戏：造反失败", "King's Game: the revolt failed");
 const OVERTHROWN = t("国王游戏：造反成功", "King's Game: overthrown");
+const UNSEEN = t("国王游戏：没人猜中", "King's Game: nobody guessed it");
+const OUTSUNG = t("国王游戏：抢歌名输了", "King's Game: lost the race");
+const OUTDONE = t("国王游戏：国王输了", "King's Game: the king lost his bet");
+/** How it came out is read first, then whoever pays for it is told (the curtain's still opening: party/king/play/). */
+export const KING_DUE_MS = 2400;
 
 const byId = new Map(COMMANDS.map((c) => [c.id, c]));
 const orderOf = (c: string | number | undefined): Command => (typeof c === "string" ? byId.get(c) : COMMANDS[(c ?? 0) % COMMANDS.length]) ?? COMMANDS[0];
@@ -87,6 +102,7 @@ function deal(s: S, api: Api) {
   s.king = null;
   s.cmd = null;
   s.dance = null;
+  drop(s, api);
   s.offer = [];
   s.stepped = {};
   s.refused = [];
@@ -137,9 +153,10 @@ function holder(s: S, n: number): string | null {
 function issue(s: S, cmd: NonNullable<S["cmd"]>, api: Api) {
   s.cmd = cmd;
   s.dance = null;
+  drop(s, api);
   const reels = typeof cmd.c === "string" ? byId.get(cmd.c)?.fate?.reels : undefined;
   if (reels) cmd.fate = reels.map((reel) => api.int(reel.length));
-  const given = cmd.dance ? `dn-${cmd.dance}` : cmd.c;
+  const given = cmd.dance ? `dn-${cmd.dance}` : cmd.show ? undefined : cmd.c;
   if (typeof given === "string") s.used = [...s.used, given].slice(-120);
   s.offer = [];
   s.refused = [];
@@ -177,6 +194,7 @@ function words(s: S, custom: boolean): T | null {
   if (s.cmd.own !== undefined) return ownText(s.cmd.own, s.cmd.nums.length);
   const picked = danceById(s.cmd.dance);
   if (picked) return danceText(picked, s.cmd.all ? "all" : s.cmd.nums.length);
+  if (s.cmd.show) return showText(s.cmd.show, s.cmd.all ? "all" : s.cmd.nums.length, custom);
   const c = orderOf(s.cmd.c);
   return c.fate ? fateText(c.fate, s.cmd.fate ?? []) : commandText(c, custom);
 }
@@ -186,8 +204,9 @@ const about = (cmd: NonNullable<S["cmd"]>) => {
   if (cmd.own !== undefined) return { own: true };
   const dance = danceOf(cmd);
   if (cmd.dance) return { id: `dn-${cmd.dance}`, toy: "dance", dance, ...(cmd.all ? { all: true } : {}) };
-  const { id, toy, from, fate, zh, en, all } = orderOf(cmd.c);
-  return { id, toy, ...(dance ? { dance } : {}), ...(all ? { all: true } : {}), ...(from ? { from } : {}), ...(fate ? { fate: { tease: { zh, en }, reels: fate.reels, at: fate.reels.map((_, i) => cmd.fate?.[i] ?? 0) } } : {}) };
+  if (cmd.show) return { id: showId(cmd.show), toy: cmd.show.game, play: playOf(cmd), ...(cmd.all ? { all: true } : {}) };
+  const { id, toy, from, fate, zh, en, all, play } = orderOf(cmd.c);
+  return { id, toy, ...(dance ? { dance } : {}), ...(play ? { play } : {}), ...(all ? { all: true } : {}), ...(from ? { from } : {}), ...(fate ? { fate: { tease: { zh, en }, reels: fate.reels, at: fate.reels.map((_, i) => cmd.fate?.[i] ?? 0) } } : {}) };
 };
 
 /** The ones called, as they were found (one who has left since isn't there any more). */
@@ -195,8 +214,56 @@ const called = (s: S) => (s.cmd ? s.cmd.nums.map((n) => ({ n, id: s.stepped[Stri
 
 const offered = (id: string, custom: boolean): KingOffer => {
   const c = orderOf(id);
-  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy, ...(c.from ? { from: c.from } : {}), ...(c.fate ? { fate: true } : {}), ...(c.dance ? { dance: c.dance } : {}), ...(c.all ? { all: true } : {}) };
+  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy, ...(c.from ? { from: c.from } : {}), ...(c.fate ? { fate: true } : {}), ...(c.dance ? { dance: c.dance } : {}), ...(c.play ? { play: c.play } : {}), ...(c.all ? { all: true } : {}) };
 };
+
+/** The turn of another game an order asks for. */
+function playOf(cmd: S["cmd"]): Play | undefined {
+  if (!cmd || cmd.own !== undefined || cmd.dance) return undefined;
+  return cmd.show ? showPlay(cmd.show, cmd.all ? "all" : cmd.nums.length) : cmd.c === undefined ? undefined : orderOf(cmd.c).play;
+}
+
+/** The king runs it, or the host for him. */
+const runs = (s: S, api: Api) => (pid: string) => pid === s.king || api.isHost(pid);
+
+/** Whatever's on comes off: a new round, another order. */
+function drop(s: S, api: Api) {
+  if (!s.play) return;
+  end(s.play, (s.had ??= { words: [], songs: [] }), api, true);
+  s.play = null;
+  api.resetStrokes();
+}
+
+/** 开画, 开抢: the other game comes up, for the ones called who are still up for it. */
+function start(s: S, pid: string, api: Api) {
+  const rule = playOf(s.cmd);
+  if (!rule || !s.cmd || s.phase !== "command" || s.play?.s) return;
+  const up = called(s)
+    .map((c) => c.id)
+    .filter((id) => api.has(id) && !s.refused.includes(id));
+  const who = crew(rule, up, api.ids(), s.cmd.all ? "all" : s.cmd.nums.length);
+  if (!who) return;
+  const rec = rule.game === "tune" ? { rec: rule.rec ?? recordFor(readsOf(who, s.reads), new Date(api.now - 7 * 3600e3), () => api.rand()) } : {};
+  s.play = begin({ ...rule, ...rec }, { called: up, who, ...(s.cmd.all ? { all: true } : {}) }, (s.had ??= { words: [], songs: [] }), pid, runs(s, api), api);
+}
+
+/** It's over: whoever the order says pays, pays. */
+function reckon(s: S, api: Api) {
+  const p = s.play;
+  if (!p?.over) return;
+  const { pays, king } = due(p.rule, p.over);
+  const kind = p.rule.pay === 2 ? "two" : "sip";
+  if (pays.length) api.penalty(pays, kind, p.rule.game === "draw" ? UNSEEN : OUTSUNG, { delay: KING_DUE_MS });
+  if (king && s.king && api.has(s.king)) api.penalty([s.king], p.rule.king === 2 ? "two" : "sip", OUTDONE, { delay: KING_DUE_MS });
+}
+
+/** A show the king picked himself, as his phone says it. */
+function showOf(raw: unknown): Show | null {
+  const x = raw as { game?: unknown; way?: unknown; rec?: unknown } | null | undefined;
+  if (x?.game === "draw" && isWay(x.way)) return { game: "draw", way: x.way };
+  if (x?.game === "tune" && typeof x.rec === "string" && isList(x.rec)) return { game: "tune", rec: x.rec };
+  return null;
+}
 
 /** Whichever screen has the dance says how it's going. True when that's news. */
 function dancing(s: S, g: Record<string, unknown>): boolean {
@@ -286,6 +353,14 @@ export const king: GameDef<S> = {
           if (nums) issue(s, { dance: dance.id, nums, ...(g.all === true ? { all: true as const } : {}) }, api);
           return;
         }
+        // a turn of another game, the same: one or two for a drawing, up to six or everyone for a race
+        const show = showOf(g.show);
+        if (show) {
+          const all = show.game === "tune" && g.all === true;
+          const nums = all ? everyone(s) : numbers(s, g.nums, null, show.game === "tune" ? RACERS : 2);
+          if (nums) issue(s, { show, nums, ...(all ? { all: true as const } : {}) }, api);
+          return;
+        }
         const c = typeof g.id === "string" && s.offer.includes(g.id) ? byId.get(g.id) : undefined;
         const nums = c && (c.all ? everyone(s) : numbers(s, g.nums, c.people));
         if (c && nums) issue(s, { c: c.id, nums }, api);
@@ -305,8 +380,21 @@ export const king: GameDef<S> = {
         else if (s.dance.tv || pid === s.dance.by) dancing(s, g);
         return;
       }
-      // a phone says which orders it has heard on other nights
+      // another game's turn: up it comes (again, when they want their revenge), or it's called off
+      case "play": {
+        if (!rules) return;
+        if (g.go === true) start(s, pid, api);
+        else if (g.off === true && s.play?.s) end(s.play, (s.had ??= { words: [], songs: [] }), api, true);
+        return;
+      }
+      // a move in that game
+      case "in": {
+        if (s.play?.s && g.g && typeof g.g === "object" && play(s.play, pid, g.g as GameAction, (s.had ??= { words: [], songs: [] }), runs(s, api), api)) reckon(s, api);
+        return;
+      }
+      // a phone says which orders it has heard on other nights, and what it reads
       case "met": {
+        if (typeof g.zh === "boolean") (s.reads ??= {})[pid] = g.zh;
         if (!Array.isArray(g.ids)) return;
         const known = g.ids.filter((x): x is string => typeof x === "string" && byId.has(x));
         s.met = [...new Set([...(s.met ?? []), ...known])];
@@ -357,6 +445,12 @@ export const king: GameDef<S> = {
     }
   },
 
+  timer(s, key, data, api) {
+    if (s.play?.s && key.startsWith("p:") && tick(s.play, key.slice(2), data, (s.had ??= { words: [], songs: [] }), runs(s, api), api)) reckon(s, api);
+  },
+
+  canStroke: (s, pid) => mayDraw(s.play, pid),
+
   watcherActs: ["dance"],
   // (the big screen plays the dance when there is one)
   screen(s, _sid, g) {
@@ -367,6 +461,7 @@ export const king: GameDef<S> = {
     mend(s);
     // (the phone the dance was on has gone, and the dance with it)
     if (s.dance?.by === pid && !s.dance.tv) s.dance.off = true;
+    delete s.reads?.[pid];
     if (s.king === pid) {
       s.king = null;
       s.round += 1;
@@ -383,6 +478,7 @@ export const king: GameDef<S> = {
     s.pulled = s.pulled.filter((x) => x !== pid);
     s.ready = s.ready.filter((x) => x !== pid);
     for (const n of Object.keys(s.stepped)) if (s.stepped[n] === pid) delete s.stepped[n];
+    if (s.play?.s && gone(s.play, pid, (s.had ??= { words: [], songs: [] }), runs(s, api), api)) reckon(s, api);
     if (s.phase === "deal" && Object.keys(s.tokens).length && Object.keys(s.tokens).every((id) => s.ready.includes(id))) crown(s, api);
   },
 
@@ -415,6 +511,7 @@ export const king: GameDef<S> = {
       offer: s.phase === "crown" && (pid === s.king || api.isHost(pid)) ? s.offer.map((id) => offered(id, api.customPenalty)) : null,
       called: called(s),
       dance: s.dance ?? null,
+      play: s.play ? { at: s.play.at, game: s.play.rule.game, who: s.play.who, v: seen(s.play, pid, runs(s, api), api), ...(s.play.over ? { over: s.play.over } : {}) } : null,
       revolt: s.revolt,
       last: s.last,
     };

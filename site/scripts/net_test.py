@@ -597,6 +597,21 @@ def t_rogue(host, everyone):
         someone.get_by_role("button", name="我喝").click()
         ok(until(lambda: someone.locator(".stamp-layer").count(), 3000), "[rogue] somebody else has the bathroom pass: drink first")
         clear_stamps(everyone)
+        # or fight for it: its holder takes them on, both wait for the word, and the faster hand has it
+        v = view(host)
+        if not v["wcUsed"] and me(someone) not in v["tried"]:
+            holder = by_pid(everyone, v["holders"]["wc"])
+            someone.locator('[data-power="wc"] button').click()
+            someone.get_by_role("button", name="抢票", exact=True).click()
+            holder.get_by_role("button", name="接招").click()
+            ok(until(lambda: all(g.locator(".rgf.is-wait").count() for g in everyone), 3000), "[rogue] somebody comes for the pass: the whole table waits for the word")
+            shot(someone, "rogue-snatch-wait")
+            someone.wait_for_selector(".rgf.is-go", timeout=9000)
+            someone.locator(".rgf-hand").dispatch_event("pointerdown")
+            ok(until(lambda: view(host)["holders"]["wc"] == me(someone), 3000), "[rogue] the faster hand has it")
+            shot(holder, "rogue-snatch-lost")
+            ok(until(lambda: stamps_up([holder]), 6000), "[rogue] and the other one drinks")
+            clear_stamps(everyone)
     end_game(host, everyone)
 
 def t_lifecycle(host, everyone, browser, code):

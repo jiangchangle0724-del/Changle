@@ -1,0 +1,591 @@
+/*
+ * 抢票 (games/rogueSnatch.tsx): the whole screen in two, a half for each of the two who want the bathroom
+ * pass, lit in their own colour, and the pass on the line between. The halves meet on a slant. Upright they
+ * are one above the other (on one phone the far one is upside down: it is read from over there); on its side,
+ * and on the big screen, next to each other. Everything in a half is measured by the half.
+ */
+.rgf {
+  /* where the two meet, how much of a slant there is, and how thick the line is */
+  --seam: 50%;
+  --lean: 30px;
+  --edge: 5px;
+  /* (it measures itself, not the window: the big screen draws it on a stage of its own size) */
+  container-type: size;
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--moon);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: rgf-in var(--dur-enter) var(--ease-out) both;
+}
+.rgf * {
+  touch-action: none;
+}
+/* (their own half is the larger one: the other is only there to be watched. And for the two who are at it this comes
+   before a penalty that is waiting for them, or one that lands meanwhile: .stamp-layer is at 70) */
+.rgf.is-mine {
+  --seam: 34%;
+  z-index: 71;
+}
+@keyframes rgf-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- the halves ---------- */
+.rgf-half {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  background: radial-gradient(130% 100% at 50% 108%, color-mix(in oklab, var(--tc) 66%, var(--night)) 0%, color-mix(in oklab, var(--tc) 30%, var(--night)) 58%, color-mix(in oklab, var(--tc) 14%, var(--night)) 100%);
+  text-align: center;
+}
+/* all of it is there to be slapped */
+.rgf-hand {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline-offset: -8px;
+  -webkit-tap-highlight-color: transparent;
+}
+.rgf-half.is-far {
+  bottom: calc(100% - var(--seam) - var(--lean) / 2);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--lean)), 0 100%);
+}
+.rgf-half.is-near {
+  top: calc(var(--seam) - var(--lean) / 2);
+  clip-path: polygon(0 var(--lean), 100% 0, 100% 100%, 0 100%);
+}
+.rgf.is-side .rgf-half.is-near {
+  top: 0;
+  right: calc(100% - var(--split) - var(--lean) / 2);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
+}
+.rgf.is-side .rgf-half.is-far {
+  bottom: 0;
+  left: calc(var(--split) - var(--lean) / 2);
+  clip-path: polygon(var(--lean) 0, 100% 0, 100% 100%, 0 100%);
+}
+.rgf.is-side {
+  --lean: 7cqh;
+  --split: 50%;
+}
+.rgf.is-side.is-mine {
+  --split: 62%;
+}
+/* the light of a half comes up all at once, and goes out of the one who lost */
+.rgf-half::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tc);
+  opacity: 0;
+}
+.rgf.is-go .rgf-half::before,
+.rgf-half.is-in::before,
+.rgf-half.is-won::before {
+  opacity: 1;
+}
+.rgf.is-go .rgf-half,
+.rgf-half.is-in,
+.rgf-half.is-won {
+  color: var(--on-gel);
+}
+.rgf-half.is-lost {
+  color: var(--haze);
+}
+.rgf-half.is-lost::before {
+  background: var(--night);
+  opacity: 0.72;
+  transition: opacity var(--dur-emphasis);
+}
+/* whoever has it stands in the sun (just large enough to reach the corners as it turns: it is a layer of its own on the phone) */
+.rgf-half.is-won::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: 158cqmax;
+  height: 158cqmax;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in oklab, white 36%, transparent) 0 9deg, transparent 9deg 18deg);
+  mask: radial-gradient(closest-side, transparent 4%, #000 26%, transparent);
+  -webkit-mask: radial-gradient(closest-side, transparent 4%, #000 26%, transparent);
+}
+
+/* ---------- what is in one: the word, and who it is ---------- */
+.rgf-in {
+  /* how big whoever it is stands here */
+  --body: min(42cqh, 52cqw);
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 2cqh;
+  justify-items: center;
+  align-items: center;
+  padding: max(17cqh, 58px) var(--gutter) calc(var(--safe-bottom) + 3cqh);
+}
+/* one above the other: whoever is at the far end stands at the top, or, on a phone between the two, reads it from over there */
+.rgf:not(.is-side) .rgf-half.is-far .rgf-in {
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: calc(var(--safe-top) + 3cqh) var(--gutter) max(17cqh, 58px);
+}
+.rgf:not(.is-side) .rgf-half.is-far .rgf-who {
+  order: -1;
+}
+.rgf.is-between:not(.is-side) .rgf-half.is-far .rgf-in {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: max(17cqh, 58px) var(--gutter) calc(var(--safe-top) + 3cqh);
+  rotate: 180deg;
+}
+.rgf.is-between:not(.is-side) .rgf-half.is-far .rgf-who {
+  order: 0;
+}
+/* next to each other: both stand at the bottom, the pass between them, and the words above (clear of the slant) */
+.rgf.is-side .rgf-half {
+  --room: 72cqw;
+}
+.rgf.is-side .rgf-half .rgf-in {
+  padding: calc(var(--safe-top) + 6cqh) calc(var(--gutter) + var(--lean)) calc(var(--safe-bottom) + 4cqh);
+}
+/* (on a small phone the words are what matters) */
+@container (max-height: 350px) {
+  .rgf-in {
+    --body: min(36cqh, 46cqw);
+  }
+  .rgf.is-ready .rgf-half.is-near .rgf-in {
+    --body: 27cqh;
+  }
+}
+/* (it has left the line: there is room for the words up there, and it needs some over the winner's head) */
+.rgf.is-done .rgf-half .rgf-in {
+  --body: min(35cqh, 46cqw);
+  gap: 0;
+  padding-top: max(7cqh, 26px);
+}
+.rgf.is-done:not(.is-between, .is-side) .rgf-half.is-far .rgf-in {
+  padding-top: calc(var(--safe-top) + 3cqh);
+  padding-bottom: max(7cqh, 26px);
+}
+.rgf.is-done .rgf-half {
+  --tall: 24cqh;
+}
+.rgf.is-ready .rgf-half {
+  --tall: 17cqh;
+}
+.rgf.is-wait .rgf-half {
+  --tall: 25cqh;
+}
+.rgf.is-dare .rgf-half {
+  --tall: 21cqh;
+}
+.rgf.is-mine:not(.is-side) .rgf-half.is-far {
+  --tall: 21cqh;
+}
+/* (take them on, or let them have it: across the bottom, for a thumb) */
+.rgf-half .rgf-in:has(.rgf-ask) {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+.rgf-ask {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 460px;
+  padding-top: var(--space-2);
+}
+.rgf-ask > * {
+  flex: 1;
+  min-width: 0;
+}
+/* (how to hold the phone, and the way out, go under whoever is at this end) */
+.rgf.is-ready .rgf-half.is-near .rgf-in,
+.rgf.is-ready.is-side .rgf-half .rgf-in {
+  padding-bottom: calc(var(--safe-bottom) + var(--space-3) + var(--tap-crowded) + var(--space-2));
+}
+.rgf-say {
+  display: grid;
+  gap: 1.6cqh;
+  justify-items: center;
+  min-width: 0;
+}
+.rgf-say strong {
+  max-width: 100%;
+  font: 800 min(var(--tall, 30cqh), calc(var(--room, 86cqw) / var(--wide)), var(--most, 9.5rem)) / 1.08 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.rgf-say > span {
+  max-width: 24em;
+  font-size: clamp(var(--text-md), 6.4cqh, var(--fine, var(--text-xl)));
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.rgf-who {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.rgf-body {
+  width: var(--body);
+  height: var(--body);
+  /* (its picture has air all round) */
+  margin: calc(var(--body) * -0.19) 0 calc(var(--body) * -0.12);
+}
+.rgf-who b {
+  max-width: 78cqw;
+  overflow: hidden;
+  padding: 0.1em 0.75em 0.16em;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 78%, transparent);
+  color: var(--moon);
+  font-size: clamp(var(--text-md), 5.6cqh, var(--fine, var(--text-xl)));
+  font-weight: 800;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rgf-half.is-lost .rgf-body {
+  filter: saturate(0.5) brightness(0.8);
+}
+/* (nor may a long name run under the pass between the two) */
+.rgf.is-side .rgf-who b {
+  max-width: 52cqw;
+}
+.rgf.is-side.is-mine .rgf-half.is-far .rgf-who b {
+  max-width: 44cqw;
+}
+/* the pass, in the hands of whoever won it */
+.rgf-who:has(.rgf-prize) {
+  margin-top: 15cqh;
+}
+.rgf-prize {
+  position: absolute;
+  left: 50%;
+  top: -14cqh;
+  width: min(30cqh, 40cqw);
+  translate: -50% 0;
+  rotate: -7deg;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+}
+
+/* ---------- the line between, and the pass on it ---------- */
+.rgf::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: calc(var(--seam) - var(--lean) / 2 - var(--edge) / 2);
+  height: calc(var(--lean) + var(--edge));
+  background: var(--moon);
+  clip-path: polygon(0 calc(100% - var(--edge)), 100% 0, 100% var(--edge), 0 100%);
+  pointer-events: none;
+}
+.rgf.is-side::after {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--split) - var(--lean) / 2 - var(--edge) / 2);
+  right: auto;
+  width: calc(var(--lean) + var(--edge));
+  height: auto;
+  clip-path: polygon(calc(100% - var(--edge)) 0, 100% 0, var(--edge) 100%, 0 100%);
+}
+.rgf-line {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: var(--seam);
+  display: grid;
+  place-items: center;
+  width: min(46cqw, 22cqh, 230px);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.rgf.is-side .rgf-line {
+  left: calc(var(--split) - var(--lean) * 0.22);
+  top: 72%;
+  width: min(20cqw, 36cqh);
+}
+/* (this phone's buttons are down there) */
+.rgf.is-side:has(.rgf-ask) .rgf-line {
+  top: 56%;
+}
+.rgf-pass {
+  width: 100%;
+  rotate: -5deg;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+}
+.rgf-line > :not(.rgf-pass) {
+  position: absolute;
+  left: calc(100% + var(--space-2));
+  padding: var(--space-1);
+  border-radius: 50%;
+  background: var(--night);
+}
+.rgf.is-side .rgf-line > :not(.rgf-pass) {
+  left: auto;
+  bottom: calc(100% + var(--space-3));
+}
+.rgf.is-go .rgf-pass {
+  scale: 1.16;
+  transition: scale var(--dur-exit) var(--ease-pop);
+}
+.rgf.is-done .rgf-pass {
+  opacity: 0;
+}
+/* (nobody was quick enough to move it) */
+.rgf.is-done:not([data-to]) .rgf-pass {
+  opacity: 1;
+}
+
+/* the big screen is read from across the room */
+.rgf.is-tv {
+  --most: 300px;
+  --fine: 52px;
+  position: absolute;
+  z-index: 130;
+}
+
+/* ---------- before they begin ---------- */
+.rgf-tip {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  right: calc(var(--space-3) + var(--tap-crowded) + var(--space-2));
+  bottom: calc(var(--safe-bottom) + var(--space-3));
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-crowded);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.rgf-close {
+  position: absolute;
+  z-index: 3;
+  right: var(--space-3);
+  bottom: calc(var(--safe-bottom) + var(--space-3));
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--night) 60%, transparent);
+  color: var(--moon);
+}
+
+/* where a hand came down (still, it would only be a dot) */
+.rgf-hit {
+  position: absolute;
+  z-index: 2;
+  width: 30cqmin;
+  height: 30cqmin;
+  translate: -50% -50%;
+  border: 6px solid var(--moon);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: rgf-fade var(--dur-emphasis) var(--ease-out);
+}
+@keyframes rgf-fade {
+  from {
+    opacity: 0.9;
+  }
+}
+@keyframes rgf-hit {
+  from {
+    opacity: 0.9;
+    scale: 0.2;
+  }
+}
+
+/* ---------- how it moves ---------- */
+/* (which way the line between them is, seen from inside a half) */
+.rgf-half {
+  --dx: 0;
+  --dy: -1;
+}
+.rgf:not(.is-between, .is-side) .rgf-half.is-far {
+  --dy: 1;
+}
+.rgf.is-side .rgf-half.is-near {
+  --dx: 1;
+  --dy: 0;
+}
+.rgf.is-side .rgf-half.is-far {
+  --dx: -1;
+  --dy: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* they come at each other from both ends */
+  .rgf-half.is-near {
+    --from: 0 100%;
+  }
+  .rgf-half.is-far {
+    --from: 0 -100%;
+  }
+  .rgf.is-side .rgf-half.is-near {
+    --from: -100% 0;
+  }
+  .rgf.is-side .rgf-half.is-far {
+    --from: 100% 0;
+  }
+  .rgf-half {
+    animation: rgf-come 0.36s var(--ease-out) both;
+  }
+  .rgf-line {
+    animation: rgf-pop 0.42s 0.16s var(--ease-pop) both;
+  }
+  .rgf::after {
+    animation: rgf-in 0.12s 0.24s both;
+  }
+  /* a new word lands (the one that counts is there from its first frame) */
+  .rgf-say {
+    animation: rgf-word 0.24s var(--ease-pop) both;
+  }
+  .rgf.is-go .rgf-say {
+    animation: rgf-shout 0.2s var(--ease-out);
+  }
+  .rgf-hit {
+    animation-name: rgf-hit;
+  }
+  /* waiting for it: the pass can't keep still, and everybody's heart is in their mouth */
+  .rgf.is-wait .rgf-pass {
+    animation: rgf-shake 0.13s linear infinite alternate;
+  }
+  .rgf.is-wait .rgf-body {
+    transform-origin: 50% 80%;
+    animation: rgf-beat 0.82s ease-in-out infinite;
+  }
+  .rgf:is(.is-ready, .is-dare) .rgf-pass {
+    animation: rgf-float 1.6s ease-in-out infinite alternate;
+  }
+  .rgf.is-go .rgf-body {
+    animation: rgf-jump 0.3s var(--ease-pop) both;
+  }
+  .rgf-half.is-won::after {
+    animation: rgf-sun 26s linear infinite;
+  }
+  .rgf-half.is-won .rgf-body {
+    animation: rgf-hop 0.62s ease-out infinite;
+  }
+  .rgf-prize {
+    animation: rgf-prize 0.42s var(--ease-pop) both;
+  }
+  .rgf-half.is-lost .rgf-in {
+    animation: rgf-lose 0.42s var(--ease-out) both;
+  }
+}
+@keyframes rgf-come {
+  from {
+    translate: var(--from);
+  }
+}
+@keyframes rgf-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes rgf-word {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@keyframes rgf-shout {
+  from {
+    scale: 1.5;
+  }
+}
+@keyframes rgf-shake {
+  from {
+    rotate: -7.2deg;
+    translate: -2px 1px;
+  }
+  to {
+    rotate: -2.8deg;
+    translate: 2px -1px;
+  }
+}
+@keyframes rgf-float {
+  from {
+    translate: 0 -4px;
+    rotate: -6.5deg;
+  }
+  to {
+    translate: 0 5px;
+    rotate: -3.5deg;
+  }
+}
+@keyframes rgf-beat {
+  0%,
+  44%,
+  100% {
+    scale: 1;
+  }
+  12% {
+    scale: 1.045 0.965;
+  }
+  30% {
+    scale: 1.03 0.98;
+  }
+}
+@keyframes rgf-jump {
+  from {
+    scale: 0.86;
+  }
+}
+@keyframes rgf-sun {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes rgf-hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  28% {
+    translate: 0 -5%;
+  }
+}
+@keyframes rgf-prize {
+  from {
+    translate: calc(-50% + var(--dx) * 40cqw) calc(var(--dy) * 34cqh);
+    scale: 1.35;
+    rotate: 6deg;
+  }
+}
+@keyframes rgf-lose {
+  0% {
+    translate: 0 0;
+  }
+  20% {
+    translate: -9px 0;
+  }
+  45% {
+    translate: 7px 0;
+  }
+  70% {
+    translate: -4px 0;
+  }
+}
