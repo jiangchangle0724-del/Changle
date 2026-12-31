@@ -300,6 +300,26 @@ test("a ledger has an owner: the key only the phone that made it holds", () => {
   assert.ok(!("by" in store.load()!.meta), "that account deleted: nobody's");
 });
 
+test("which way everyone settles, kept as it is: only its owner says so, and with it kept nobody else changes it", () => {
+  const { room, store } = make({ ownerHash: "owner" });
+  const way = (member: string | null, kept: boolean): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "way", member, kept } });
+  const hub = (member: string | null): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "hub", member } });
+  const took = (got: ReturnType<typeof room.push>) => (got.ok ? [got.took.join(), got.ledger.hub ?? null, got.ledger.kept ?? false] : [got.error]);
+  const first = way("w", true);
+  assert.deepEqual(took(room.push("key", [hub("m"), first], NOW)), ["new,nothing", "m", false], "whoever has the invitation can say who everyone pays, and can't keep it so");
+  for (const who of ["wrong", "key", null]) assert.deepEqual(took(room.push("key", [way("w", true)], NOW, who)), ["nothing", "m", false], `nor with ${who ?? "no key"} in the owner's place`);
+  assert.deepEqual(took(room.push("key", [first], NOW, "owner")), ["nothing", "m", false], "one it was sent before is what it was");
+  assert.deepEqual(took(room.push("key", [expense("e1"), way("w", true)], NOW, "owner")), ["new,new", "w", true], "its owner can, along with anything else");
+  assert.deepEqual(took(room.push("key", [hub("m"), hub(null)], NOW)), ["nothing,nothing", "w", true], "then nobody changes it");
+  assert.deepEqual(took(room.push("key", [hub("m")], NOW, "owner")), ["nothing", "w", true], "its owner neither, but by the one that is theirs");
+  assert.deepEqual(took(room.push("key", [way(null, true)], NOW, "owner")), ["new", null, true]);
+  assert.deepEqual(took(room.push("key", [way(null, false)], NOW, "owner")), ["new", null, false], "and anybody's again");
+  assert.deepEqual(took(room.push("key", [hub("m")], NOW)), ["new", "m", false]);
+  assert.deepEqual(store.log.map((x) => ("sent" in x ? x.sent.change.do : "lock")), ["hub", "expense", "way", "way", "way", "hub"], "what counted is in the record");
+  const old = make();
+  assert.deepEqual(took(old.room.push("key", [way("w", true)], NOW, null)), ["nothing", null, false], "a ledger with no owner: nobody's to keep");
+});
+
 test("the owner changes the key: the old invitation is turned away", () => {
   const { room, store } = make({ ownerHash: "owner" });
   room.push("key", [expense("e1")], NOW + 1);

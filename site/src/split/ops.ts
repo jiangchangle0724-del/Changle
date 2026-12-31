@@ -299,16 +299,15 @@ export function setCode(l: Ledger, id: string, to: string): Ledger {
 /** A member without one of their own ways to be paid. */
 const without = (m: Member, what: "pay" | "code"): Member => Object.fromEntries(Object.entries(m).filter(([k]) => k !== what)) as Member;
 
-/** Does any entry, even one taken out, name this person? */
-export function inAnyEntry(l: Ledger, id: string): boolean {
-  return l.entries.some((e) => {
-    if (e.kind === "transfer") return e.from === id || e.to === id;
-    if (e.payer === id || (e.payers && id in e.payers)) return true;
-    if (e.items?.some((it) => it.by && id in it.by)) return true;
-    const s = e.split;
-    return s.how === "equal" ? s.among.includes(id) : s.how === "shares" ? id in s.shares : id in s.amounts;
-  });
+/** Everyone an entry names: whoever paid it, shares it or had a line of it, or the two a transfer is between. */
+export function whoIsIn(e: Entry): string[] {
+  if (e.kind === "transfer") return [e.from, e.to];
+  const s = e.split;
+  return [...new Set([e.payer, ...Object.keys(e.payers ?? {}), ...(e.items ?? []).flatMap((it) => Object.keys(it.by ?? {})), ...(s.how === "equal" ? s.among : Object.keys(s.how === "shares" ? s.shares : s.amounts))])];
 }
+
+/** Does any entry name this person? One taken out doesn't count: it can't come back without them (changes.ts, back). */
+export const inAnyEntry = (l: Ledger, id: string): boolean => l.entries.some((e) => e.gone === undefined && whoIsIn(e).includes(id));
 
 /** Someone taken off the roster: only someone no entry names, and never the last one. */
 export function removeMember(l: Ledger, id: string): Ledger {
@@ -326,6 +325,15 @@ export function settleThroughMember(l: Ledger, id: string | null): Ledger {
     return rest;
   }
   return l.members.some((m) => m.id === id) && l.hub !== id ? { ...l, hub: id } : l;
+}
+
+/** 锁定怎么转: through this member, or (null) in the fewest transfers, and whether only whoever started the ledger changes that from now on. Someone not on the roster changes nothing. */
+export function keepWay(l: Ledger, id: string | null, kept: boolean): Ledger {
+  if (id !== null && !l.members.some((m) => m.id === id)) return l;
+  const next = settleThroughMember(l, id);
+  if (kept === !!l.kept) return next;
+  const { kept: _was, ...rest } = next;
+  return kept ? { ...rest, kept } : rest;
 }
 
 /** 过几天没转加利息: these days and this rate, from this moment; or (null) none. The same days and rate again change nothing (the days go on being counted from when they were set). */

@@ -847,7 +847,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
 
   const key = req.headers.get(KEY_HEADER) ?? "";
   const keyHash = KEY_RE.test(key) ? await sha256(key) : null;
-  // the owner's key: on the request that makes the ledger, and on the owner's two
+  // the owner's key: on the request that makes the ledger, on the owner's two, and with changes that hold one only the owner makes
   const owner = req.headers.get(OWNER_HEADER);
   const ownerHash = owner !== null && KEY_RE.test(owner) ? await sha256(owner) : null;
 
@@ -919,7 +919,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts.length === 3 && parts[2] === "changes" && req.method === "POST") {
     const input = await body(req);
     if (!input) return refuse("bad", 400);
-    const got = await stub.push(keyHash, input.changes);
+    const got = await stub.push(keyHash, input.changes, ownerHash);
     return got.ok ? json({ seq: got.seq, ledger: got.ledger, took: got.took } satisfies Pushed) : failed(got);
   }
   if (parts.length === 3 && parts[2] === "key" && req.method === "POST") {
@@ -1094,8 +1094,8 @@ export class LedgerDO extends DurableObject<Env> {
     return this.room.view(keyHash, viewHash);
   }
 
-  async push(keyHash: string | null, changes: unknown): Promise<ReturnType<LedgerRoom["push"]>> {
-    const got = this.room.push(keyHash, changes, Date.now());
+  async push(keyHash: string | null, changes: unknown, ownerHash: string | null): Promise<ReturnType<LedgerRoom["push"]>> {
+    const got = this.room.push(keyHash, changes, Date.now(), ownerHash);
     if (got.ok && got.took.includes("new")) this.tell();
     return got;
   }

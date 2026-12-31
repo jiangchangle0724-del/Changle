@@ -186,9 +186,14 @@ export type Ledger = {
   /**
    * 都转给一个人 (Steve, 2026-12-20): when set, the plan to settle up goes through this member
    * (settleThrough): everyone who owes pays them, and they pay everyone who is owed. Unset (or no
-   * longer on the roster): the fewest transfers. Anyone in the ledger can set it, for everyone.
+   * longer on the roster): the fewest transfers. Anyone in the ledger can set it, for everyone, until it is `kept`.
    */
   hub?: string;
+  /**
+   * 锁定怎么转 (Steve, 2026-12-30: 作为房主可以锁定用哪种方案结算，别人点开链接就能看到房主选的那种): whoever started the ledger
+   * settled which way it is, through `hub` or in the fewest transfers, and only they change it (changes.ts, way).
+   */
+  kept?: true;
   /**
    * 小世界 (2026-12-21): the little world picked for it, one of worlds.ts's. Unset (or one this side
    * doesn't know): the one its name asks for. Shown, and nothing more.

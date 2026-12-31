@@ -123,6 +123,8 @@ export function asLedger(x: unknown): Ledger | null {
   if (isCount(x.locked)) ledger.locked = x.locked;
   // (都转给一个人: only someone on its roster)
   if (isText(x.hub) && members.some((m) => m.id === x.hub)) ledger.hub = x.hub;
+  // (锁定怎么转)
+  if (x.kept === true) ledger.kept = true;
   // (小世界: only one this side has a picture of)
   if (isWorld(x.world)) ledger.world = x.world;
   // (过几天没转加利息: only days and a rate that can be chosen)

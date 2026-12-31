@@ -45,7 +45,8 @@
 //
 // The phone that makes a ledger also sends a key of its own in the OWNER_HEADER, which no
 // invitation carries. The owner's three requests carry that one instead (and the new key for the
-// invitation in the NEXT_HEADER). A ledger made with no owner's key has no owner.
+// invitation in the NEXT_HEADER). A ledger made with no owner's key has no owner. Changes that hold
+// one only the owner makes (which way everyone settles, kept as it is: Steve, 2026-12-30) carry both.
 //
 // Making a ledger needs no sign-in (Steve, 2026-12-22; it did until then). Made signed in, it is
 // kept in "my ledgers" too, and counts against the account's day.

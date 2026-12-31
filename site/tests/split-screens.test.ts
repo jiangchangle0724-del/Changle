@@ -506,11 +506,17 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   eq(renameMember(l, "s", "小王") === l, true, "but not take someone else's name");
   eq(renameMember(l, "s", "   ") === l, true, "or none");
   eq([inAnyEntry(l, "w"), inAnyEntry(l, "m"), inAnyEntry(l, "nobody")], [true, true, false], "who an entry names: whoever paid, whoever shares");
-  eq(inAnyEntry(takeOut(addExpense(startLedger("z", "z", "CAD", five.members), exp("only", "l", 500, { how: "exact", amounts: { j: 500 } })), "only", 1), "j"), true, "even an entry taken out still names its people (it can come back)");
+  eq(inAnyEntry(takeOut(addExpense(startLedger("z", "z", "CAD", five.members), exp("only", "l", 500, { how: "exact", amounts: { j: 500 } })), "only", 1), "j"), false, "one taken out names nobody any more");
   eq(inAnyEntry(paid, "j"), true, "and so does a transfer");
   const withNew = addMember(l, { id: "c", name: "老陈" });
   eq(removeMember(withNew, "c").members.length, 5, "someone no entry names can be taken off");
   eq(removeMember(withNew, "w") === withNew, true, "someone with entries can't");
+  // (only in what was taken out: they can go, and what named them stays out)
+  const leaving = takeOut(addExpense(withNew, exp("gone", "c", 500, { how: "equal", among: ["c", "s"] })), "gone", 1);
+  const without = applyChange(leaving, { do: "remove", member: "c", name: "老陈" })!;
+  eq([without.members.some((m) => m.id === "c"), applyChange(leaving, { do: "back", entry: "gone" }) !== null, applyChange(without, { do: "back", entry: "gone" })], [false, true, null], "someone only a deleted expense names can go too; it can't come back without them");
+  const goneLog: Logged[] = [{ do: "out", entry: "gone", at: 1 } as Change, { do: "remove", member: "c", name: "老陈" } as Change].map((change, i) => ({ seq: i + 1, at: 5 + i, sent: { id: `g${i}`, at: 5 + i, change } }));
+  eq(historyOf(without, goneLog, [], "s", "zh", 10).map((x) => [x.text, x.action?.word]), [["去掉了一个人：老陈", undefined], ["删了一笔：没写备注", undefined]], "and the record still says who they were, and doesn't offer it");
   const two = startLedger("t", "t", "CAD", [{ id: "a", name: "A" }, { id: "b", name: "B" }]);
   const one = removeMember(two, "b");
   eq([one.members.length, removeMember(one, "a") === one], [1, true], "and a ledger keeps at least one person");

@@ -19,7 +19,7 @@
  * 一起认领: an expense kept with its receipt's lines; claims made on several phones at once all count.
  */
 import { balances, expensesOf, MAX_ITEMS, MAX_MEMBERS, nextRot, portionsOf, settlement, spent, type Entry, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
-import { accept, applyChange, MAX_ENTRIES, MAX_FILES, MAX_LINES, parseSent, rebase, type Change, type Sent, type Took } from "../src/split/changes";
+import { accept, applyChange, isOwners, MAX_ENTRIES, MAX_FILES, MAX_LINES, parseSent, rebase, type Change, type Sent, type Took } from "../src/split/changes";
 import { holds } from "../src/split/sync";
 import { addExpense, PAY_MAX, removeMember, renameMember, startLedger } from "../src/split/ops";
 import { worldOf } from "../src/split/worldname";
@@ -819,6 +819,21 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   eq([sentHub("b")?.change, sentHub(null)?.change, sentHub(undefined), sentHub(7), sentHub("a b")], [{ do: "hub", member: "b" }, { do: "hub", member: null }, null, null, null], "over the network: a person or nobody; anything else is no change");
   const served = serve(l, [sent({ do: "hub", member: "c" })]).ledger;
   eq([served.hub, asLedger(JSON.parse(JSON.stringify(served)))?.hub, asLedger({ ...served, hub: "zz" })?.hub], ["c", "c", undefined], "the server keeps it, a phone reads it back, someone not in the ledger is left out");
+
+  // 锁定怎么转 (Steve, 2026-12-30): whoever started the ledger keeps it one way, and nobody else changes it
+  const kept = applyChange(through, { do: "way", member: "b", kept: true })!;
+  eq([kept.hub, kept.kept, applyChange(kept, { do: "hub", member: "c" }), applyChange(kept, { do: "hub", member: null })], ["b", true, null, null], "kept as it is: whoever it goes through can't be changed the way anybody could");
+  const fewest = applyChange(kept, { do: "way", member: null, kept: true })!;
+  eq(["hub" in fewest, fewest.kept, applyChange(fewest, { do: "hub", member: "c" })], [false, true, null], "kept at the fewest transfers, by its owner");
+  const open = applyChange(fewest, { do: "way", member: null, kept: false })!;
+  eq(["kept" in open, applyChange(open, { do: "hub", member: "c" })?.hub], [false, "c"], "anybody's to change again: nothing left behind");
+  eq([applyChange(kept, { do: "way", member: "b", kept: true }), applyChange(l, { do: "way", member: "zz", kept: true }), applyChange(l, { do: "way", member: null, kept: false })], [null, null, null], "the same again, or through someone who isn't there, changes nothing");
+  eq([holds(kept, { do: "way", member: "b", kept: true }), holds(through, { do: "way", member: "b", kept: true }), holds(kept, { do: "way", member: null, kept: true })], [true, false, false], "a phone knows whether it is so already");
+  const sentWay = (member: unknown, k: unknown) => parseSent({ id: "h", at: 1, change: { do: "way", member, kept: k } })?.change ?? null;
+  eq([sentWay("b", true), sentWay(null, false), sentWay("b", undefined), sentWay("b", 1), sentWay(undefined, true)], [{ do: "way", member: "b", kept: true }, { do: "way", member: null, kept: false }, null, null, null], "over the network: which way, and whether it is kept");
+  eq([isOwners({ do: "way", member: null, kept: true }), isOwners({ do: "hub", member: null })], [true, false], "only whoever started it makes that one");
+  eq([asLedger(JSON.parse(JSON.stringify(kept)))?.kept, asLedger({ ...kept, kept: "yes" })?.kept], [true, undefined], "a phone reads it back");
+  eq(applyChange(kept, { do: "remove", member: "b" }), { ...l, members: l.members.filter((m) => m.id !== "b"), kept: true }, "whoever it went through taken off: the fewest, and still kept");
 }
 
 // ---------- 小世界 (2026-12-21) ----------
