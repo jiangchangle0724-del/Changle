@@ -302,6 +302,15 @@ test("late, with next to nothing left, it opens on tomorrow and says so; English
 test("the first visit: 团子 says the table turns, it turns a little, there and back", async ({ browser }) => {
   const page = await phone(browser, "/go/?lang=zh", { fresh: true });
   await expect(page.locator(".hint")).toBeVisible({ timeout: 20_000 });
+  // what it says is never over the clock, on a short phone neither (it's in two lines beside it there)
+  const clear = () =>
+    page.evaluate(() => {
+      const [said, clock] = [".hint", ".hour .t"].map((s) => document.querySelector(s)!.getBoundingClientRect());
+      return said.left >= clock.right || said.top >= clock.bottom - 1;
+    });
+  await expect.poll(clear).toBe(true);
+  await page.setViewportSize({ width: 375, height: 547 });
+  await expect.poll(clear).toBe(true);
   await expect(page.locator(".hint")).toHaveCount(0, { timeout: 12_000 });
   await settle(page);
   expect(await hour(page)).toContain("现在");

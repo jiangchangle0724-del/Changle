@@ -168,11 +168,14 @@ const LIBRARIES: SourceDef[] = [
     },
   }),
   site({
-    // Drupal, nine a page, every branch from Delta to Chilliwack, from now on: about 25 a day
+    // Drupal, nine a page, every branch from Delta to Chilliwack, from now on: about 25 a day, 40 on a school day. Its
+    // pages are kept by the site for hours, each from another moment, so the list had moved on between two of them and
+    // the events in the gap were on neither (six on 30 December 2026, eight on the 31st). The run's day in the address
+    // has the day's pages made in one go.
     id: "fraser-valley-library",
     name: "Fraser Valley Regional Library",
     url: "https://www.fvrl.bc.ca/events",
-    pages: { at: (page) => `https://www.fvrl.bc.ca/events?page=${page}`, perPart: 3, parts: 15 },
+    pages: { at: (page, w) => `https://www.fvrl.bc.ca/events?page=${page}&day=${firstDay(w)}`, perPart: 3, parts: 18 },
     home: { name: "Fraser Valley Regional Library", city: null },
     places: true,
     placeOf: FRASER_VALLEY_BRANCHES,
