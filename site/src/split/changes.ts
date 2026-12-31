@@ -71,8 +71,8 @@ export type Change =
   | { do: "back"; entry: string }
   /** one person has paid another back */
   | { do: "transfer"; transfer: Omit<Transfer, "kind" | "gone"> }
-  /** one more person, at the end of the roster */
-  | { do: "member"; member: Member }
+  /** one more person, at the end of the roster; or taken off it a moment ago and back where they were, right before this one */
+  | { do: "member"; member: Member; before?: string }
   /** someone renamed */
   | { do: "rename"; member: string; name: string }
   /** someone's 收款方式 set, or taken off (nothing) */
@@ -188,7 +188,7 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount, ...(t.late ? { late: t.late } : {}), ...(t.moved ? { moved: { to: t.moved.to, name: tidy(t.moved.name, LEDGER_NAME_MAX), as: t.moved.as } } : {}), ...(t.part === undefined ? {} : { part: t.part }) }));
     }
     case "member":
-      return moved(addMember(l, { id: c.member.id, name: c.member.name }));
+      return moved(addMember(l, { id: c.member.id, name: c.member.name }, c.before));
     case "rename": {
       const was = l.members.find((m) => m.id === c.member);
       return was && tidy(c.name, NAME_MAX) !== was.name ? moved(renameMember(l, c.member, c.name)) : null;
@@ -509,7 +509,7 @@ function asChange(x: Record<string, unknown>): Change | null {
     }
     case "member": {
       const m = x.member;
-      return isRecord(m) && isId(m.id) && isText(m.name) ? { do: "member", member: { id: m.id, name: m.name } } : null;
+      return isRecord(m) && isId(m.id) && isText(m.name) ? { do: "member", member: { id: m.id, name: m.name }, ...(isId(x.before) ? { before: x.before } : {}) } : null;
     }
     case "rename":
       return isId(x.member) && isText(x.name) ? { do: "rename", member: x.member, name: x.name } : null;

@@ -265,11 +265,14 @@ export function paidId(l: Ledger, step: { from: string; to: string; amount: numb
   return `paid-${fingerprint(`${l.id}|${expenses}|${step.from}|${step.to}|${step.amount}|${before}`)}`;
 }
 
-/** One more person, at the end of the roster. Refused when the ledger is full or the name is empty or taken. */
-export function addMember(l: Ledger, m: Member): Ledger {
+/** One more person, at the end of the roster, or right before somebody on it (`before`: put back where they were). Refused when the ledger is full or the name is empty or taken. */
+export function addMember(l: Ledger, m: Member, before?: string): Ledger {
   const name = tidy(m.name, NAME_MAX);
   if (!name || l.members.length >= MAX_MEMBERS || nameTaken(l, name) || l.members.some((x) => x.id === m.id)) return l;
-  return { ...l, members: [...l.members, { id: m.id, name }] };
+  const at = before === undefined ? -1 : l.members.findIndex((x) => x.id === before);
+  const members = [...l.members];
+  members.splice(at < 0 ? members.length : at, 0, { id: m.id, name });
+  return { ...l, members };
 }
 
 /** Someone renamed. Refused when the name is empty or someone else's. */
