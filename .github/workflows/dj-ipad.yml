@@ -1,5 +1,5 @@
 # 打碟's big screen on a real iPad's Safari, with the real YouTube: put the label `ios-ipad` on a pull request, and on Apple's
-# iPad simulator, lying on its side, a night opens by itself, a song is asked for from a phone, and a real finger taps the
+# iPad simulator (and an iPhone's), a night opens by itself, a song is asked for from a phone, and a real finger taps the
 # video and then 下一曲 (site/scripts/ios_dj/ipad/: serve.mjs is the walk). It plays main's page ("old") and the branch's
 # ("new") one after the other. The run's summary says what YouTube's player did at each step; its artifact has a picture of
 # each (`gh run download`). Only a Mac can show this: what a muted video, un-muting it and a touch do to the sound is Safari's
@@ -55,6 +55,8 @@ jobs:
           npm run build && mv dist ../dist-new
           git checkout "$(git merge-base HEAD origin/main)" -- src index.html public
           npm run build && mv dist ../dist-old
+          # (nothing here is in the walk, and it's two thirds of it)
+          rm -rf ../dist-*/{sounds,models,drama,og}
         env:
           VITE_ROOMS_URL: ws://127.0.0.1:4173/__rooms
       - uses: actions/upload-artifact@v4
@@ -71,8 +73,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # (two kinds of Mac, each with its own queue: whichever comes first answers)
-        mac: [xcode-27, macos-latest]
+        # (two kinds of Mac, each with its own queue)
+        include:
+          - { mac: xcode-27, device: ipad }
+          - { mac: macos-latest, device: iphone }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 58
     defaults:
@@ -101,40 +105,41 @@ jobs:
           nohup bash scripts/ios_dj/ipad/run.sh dj-ipad ipad-dist/dist-old ipad-dist/dist-new > dj-ipad/run.log 2>&1 &
           echo $! > walk.pid
         env:
+          DEVICE: ${{ matrix.device }}
           STEPS: "${{ contains(github.ref, 'hand') && 'glass,new-hand' || 'glass,old-asked,new-asked,lab-stop,lab-cue,old-alone,new-alone,lab-roll' }}"
       - run: bash scripts/ios_dj/ipad/wait.sh 540
       - uses: actions/upload-artifact@v4
         with:
-          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-1
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-1
           path: site/dj-ipad/
           retention-days: 14
       - run: bash scripts/ios_dj/ipad/wait.sh 300
       - uses: actions/upload-artifact@v4
         with:
-          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-2
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-2
           path: site/dj-ipad/
           retention-days: 14
       - run: bash scripts/ios_dj/ipad/wait.sh 300
       - uses: actions/upload-artifact@v4
         with:
-          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-3
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-3
           path: site/dj-ipad/
           retention-days: 14
       - run: bash scripts/ios_dj/ipad/wait.sh 420
       - uses: actions/upload-artifact@v4
         with:
-          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-4
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-4
           path: site/dj-ipad/
           retention-days: 14
       - run: bash scripts/ios_dj/ipad/wait.sh 540
       - uses: actions/upload-artifact@v4
         with:
-          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-5
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-5
           path: site/dj-ipad/
           retention-days: 14
       - run: bash scripts/ios_dj/ipad/wait.sh 600
       - uses: actions/upload-artifact@v4
         with:
-          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-6
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-6
           path: site/dj-ipad/
           retention-days: 14

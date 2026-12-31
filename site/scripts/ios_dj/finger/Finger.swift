@@ -93,8 +93,6 @@ final class Finger: XCTestCase {
   /// The big screen on an iPad (../ipad/run.sh): the walk opens its own pages.
   func test3BigScreen() {
     guard ProcessInfo.processInfo.environment["BIG"] != nil else { return }
-    XCUIDevice.shared.orientation = .landscapeLeft
-    sleep(2)
     _ = ask("/__open")
     serve("the big screen", minutes: 32)
   }

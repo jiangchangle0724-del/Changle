@@ -4,6 +4,7 @@
 # .github/workflows/dj-ipad.yml runs it.
 #   bash run.sh OUT OLD NEW     (in site/; OLD and NEW: the site built with VITE_ROOMS_URL=ws://127.0.0.1:4173/__rooms; `npm ci` done)
 #   STEPS=glass,new-asked …     the walk's pages (serve.mjs), all of them without it
+#   DEVICE=iphone …             on an iPhone instead: a lighter one, whose Safari treats a video and a finger the same way
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); SITE=$(cd "$HERE/../../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd); OLD=$(cd "$2" && pwd); NEW=$(cd "$3" && pwd)
@@ -14,13 +15,16 @@ XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | 
 [ -z "$XCODE" ] || export DEVELOPER_DIR="$XCODE/Contents/Developer"
 xcodebuild -version | tr '\n' ' '; echo
 ID=$(xcrun simctl list devices available -j | python3 -c '
-import json, re, sys
+import json, os, re, sys
 found = []
 for runtime, devices in json.load(sys.stdin)["devices"].items():
     m = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if not m: continue
     for d in devices:
-        if d["name"].startswith("iPad"): found.append((int(m[1]), int(m[2]), "Pro 11" in d["name"], "Air 11" in d["name"], d["udid"], d["name"]))
+        if os.environ.get("DEVICE") == "iphone":
+            n = re.match(r"iPhone (\d+)$", d["name"])
+            if n: found.append((int(m[1]), int(m[2]), int(n[1]), 0, d["udid"], d["name"]))
+        elif d["name"].startswith("iPad"): found.append((int(m[1]), int(m[2]), "mini" in d["name"], "(A16)" in d["name"], d["udid"], d["name"]))
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 stamp "starting"
 ( while sleep 20; do date +%T; sysctl -n vm.swapusage; top -l 1 -o mem -n 7 -stats pid,command,cpu,mem 2>/dev/null | tail -7; done ) > "$OUT/load.log" 2>&1 &

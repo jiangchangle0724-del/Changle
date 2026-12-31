@@ -116,7 +116,6 @@ async function WALK() {
   if (!document.body) await new Promise((ok) => addEventListener("DOMContentLoaded", ok));
 
   // where the page lies on the glass, on a page of its own: a press on the site's own would be the tap this is about
-  // (three presses: it lies on its side, and the finger may count from another corner)
   if (s === "glass") {
     await sleep(4000);
     let hit = null;
@@ -304,7 +303,9 @@ const server = createServer((q, s) => {
   }
   // (no service worker: it would keep the first of the two sites)
   if (pathname === "/sw.js") return void s.writeHead(404).end();
-  const inject = `<script>(${SAID})();(${WALK})()</script>`;
+  // (it stands upright, the page's "turn it on its side" out of the way: turning a simulated iPad takes two gigabytes of its
+  // Mac, which then lost touch with GitHub, twice)
+  const inject = `<style>.dj-turn{display:none!important}</style><script>(${SAID})();(${WALK})()</script>`;
   if (pathname === "/zz-walk") return void s.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${inject}</head><body style="margin:0;height:100vh;background:#445"></body></html>`);
   const at = (d, p) => join(DIST[d], normalize(p).replace(/^(\.\.[/\\])+/, ""));
   const here = [use, ...Object.keys(DIST)];
