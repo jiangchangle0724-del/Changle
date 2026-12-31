@@ -213,7 +213,7 @@ test("a balance tells nothing where it is off by a cent, nothing at all, too lon
   const november = (opening: number, over: Partial<ParsedStatement> = {}) => monthOf("2026-11-01", "2026-11-30", opening, 402_000, over);
   assert.equal(byBalance(store, november(391_235)), "unsure");
   assert.equal(byBalance(store, monthOf("2026-12-01", "2026-12-31", 391_234, 402_000)), "unsure", "November is missing: it may be chance");
-  assert.equal(byBalance(store, november(391_234, { account: { currency: "CAD", kind: "savings" } })), "file");
+  assert.equal(byBalance(store, november(391_234, { account: { currency: "CAD", kind: "credit" } })), "file");
   assert.equal(byBalance(store, november(391_234, { account: { currency: "USD", kind: "chequing" } })), "file");
   const twin = save(store, preview(store, monthOf("2026-10-01", "2026-10-31", 100, 391_234), ""), { account: { name: "Another", kind: "chequing" } });
   assert.ok(twin.ok);
@@ -224,6 +224,20 @@ test("a balance tells nothing where it is off by a cent, nothing at all, too lon
     assert.equal(byBalance(bare, monthOf("2026-11-01", "2026-11-30", round, 7_000)), "unsure", String(round));
     assert.equal(byBalance(bare, monthOf("2026-10-01", "2026-10-31", 5_000, round)), "unsure", `${round}, once more`);
   }
+});
+
+test("chequing or savings: an account made as the one, on a guess, is still found by a statement that says it is the other", async () => {
+  const store = await empty(), account = add(store, 1, { kind: "chequing", last4: "4567", name: "Rainy day" });
+  const savings = statement({ parser: "pdf", account: { currency: "CAD", kind: "savings", last4: "4567" } });
+  assert.deepEqual(byBalance(store, savings), [account.id, "number"]);
+  // one that is a savings account comes first, and a card with the same four digits is never it
+  add(store, 2, { kind: "credit", last4: "4567" });
+  const own = add(store, 3, { kind: "savings", last4: "4567" });
+  assert.deepEqual(byBalance(store, savings), [own.id, "number"]);
+  assert.deepEqual(byBalance(store, statement({ parser: "pdf", account: { currency: "CAD", kind: "chequing", last4: "4567" } })), [account.id, "number"]);
+  // so by its balance
+  const { store: other, id } = await withOctober();
+  assert.deepEqual(byBalance(other, monthOf("2026-11-01", "2026-11-30", 391_234, 402_000, { account: { currency: "CAD", kind: "savings" } })), [id, "balance"]);
 });
 
 test("a new number with the old balance is a card replaced: said, and from then on known, until its import is undone", async () => {

@@ -98,20 +98,24 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   // readers' worker, which must not gain any runtime dependency on the vault or on the page).
   const all = store.list("account").filter((value) => !value.mergedInto && (value.kind === "chequing" || value.kind === "savings" || value.kind === "credit")
     && typeof value.currency === "string" && typeof value.name === "string") as unknown as Account[];
-  const { wallet, last4 } = statement.account;
+  const { wallet, last4, kind: told } = statement.account;
   const open = all.filter((account) => !account.closed && account.wallet === wallet);
   const bankOf = (account: Account): string | null => typeof account.institution === "string" && plain(account.institution) !== "" ? plain(account.institution) : null;
   const said = statement.institution ? plain(statement.institution) : "";
-  /** Those it can be of at all: in its currency, of its kind when it says one, and not another bank's. */
-  const fits = open.filter((account) => (!statement.account.currency || account.currency === statement.account.currency) && (!statement.account.kind || account.kind === statement.account.kind)
+  // Those it can be of at all: in its currency, not another bank's, and a card's where it is a card's. (Chequing or savings
+  // is no hindrance: which of the two an account was made as was often a guess, before more statements said it.)
+  const fits = open.filter((account) => (!statement.account.currency || account.currency === statement.account.currency) && (!told || (account.kind === "credit") === (told === "credit"))
     && (!said || bankOf(account) === null || bankOf(account) === said));
+  /** Of several, those of just its kind; and of those, the ones of the bank it names. */
+  const closest = (of: readonly Account[]): readonly Account[] => [(account: Account) => account.kind === told, (account: Account) => said !== "" && bankOf(account) === said]
+    .reduce<readonly Account[]>((left, so) => (left.some(so) ? left.filter(so) : left), of);
   /** Those of `among` with an import that is so. */
   const having = (among: readonly Account[], so: (one: Value) => boolean): Account[] => {
     const ids = new Set(among.length ? store.list("import").filter(so).map((one) => one.account) : []);
     return among.filter((account) => ids.has(account.id));
   };
   /** Where its number or its layout is that of several accounts: those, and the balance is asked which of them. */
-  let several: Account[] = [];
+  let several: readonly Account[] = [];
   if (wallet) {
     // (a payment app: there is one account of it in a currency, and its name says so)
     const same = open.filter((account) => account.currency === statement.account.currency);
@@ -121,11 +125,10 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     // (a CSV, many PDFs), and the account made from the first of them has none either: when a named bank was asked
     // for here, every later statement of the same card became a card of its own (the owner's vault, December 2026).
     // (or a number of an account the person put into this one: `also`, src/app/transactions.ts, `joinAccounts`)
-    const same = fits.filter((account) => account.last4 === last4 || (Array.isArray(account.also) && account.also.includes(last4)));
     // (a file that names a bank is never an account of another bank's; one that names none goes by the number alone)
-    const named = said ? same.filter((account) => bankOf(account) === said) : [], found = named.length ? named : same;
+    const found = closest(fits.filter((account) => account.last4 === last4 || (Array.isArray(account.also) && account.also.includes(last4))));
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "number" };
-    const learnt = found.length ? [] : having(fits, (one) => one.number === last4);
+    const learnt = found.length ? [] : closest(having(fits, (one) => one.number === last4));
     if (learnt.length === 1) return { to: "existing", account: learnt[0]!, because: "number" };
     several = found.length ? found : learnt;
   } else if (statement.parser === "csv" && layout) {
