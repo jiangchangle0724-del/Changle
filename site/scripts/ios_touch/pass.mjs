@@ -9,12 +9,17 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const site = fileURLToPath(new URL("../../", import.meta.url));
-const CODE = "PASS";
+// (a new table each time: a server that is already up keeps the last one, at its end)
+const CODE = `P${Array.from({ length: 3 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 23)]).join("")}`;
 const ROOMS = "127.0.0.1:8787";
 const ring = (x, y, r, n = 24) => Array.from({ length: n + 1 }, (_, i) => [Math.round(x + r * Math.cos((i / n) * 6.283)), Math.round(y + r * Math.sin((i / n) * 6.283))]);
 const on = (page) => `.dg.is-pass[data-page="${page}"]`;
-/** what sticks out of what can be seen of the page (less, with the keyboard up), or is too small for a finger */
-const misfits = `(() => { const v = visualViewport, w = document.documentElement.clientWidth; return [...document.querySelectorAll(".is-pass button, .is-pass input, .is-pass .dg-board")].filter((e) => e.getClientRects().length && !e.matches(".dg-skip, .dg-clock, .dgp-round button")).map((e) => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.left < -1 || r.right > w + 1 || r.top < v.offsetTop - 1 || r.bottom > v.offsetTop + v.height + 1 || (e.tagName !== "DIV" && r.height < 40)).map(([e, r]) => e.className + " " + [r.left, r.top, r.right, r.bottom].map(Math.round)); })()`;
+/**
+ * what sticks out of what can be seen of the page (less, with the keyboard up), or is too small for a finger. (With the
+ * keyboard up an iPhone says the page is pushed up by 310 and gives every place as if it weren't: 2026-12-31, iOS 26.5.
+ * The stage is laid over exactly the part that shows then, so it is measured against the stage, and the pictures show the rest)
+ */
+const misfits = `(() => { const v = visualViewport, w = document.documentElement.clientWidth, up = document.querySelector(".is-typing")?.getBoundingClientRect().top ?? v.offsetTop; return [...document.querySelectorAll(".is-pass button, .is-pass input, .is-pass .dg-board")].filter((e) => e.getClientRects().length && !e.matches(".dg-skip, .dg-clock, .dgp-round button")).map((e) => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.left < -1 || r.right > w + 1 || r.top < up - 1 || r.bottom > up + v.height + 1 || (e.tagName !== "DIV" && r.height < 40)).map(([e, r]) => e.className + " " + [r.left, r.top, r.right, r.bottom].map(Math.round)); })()`;
 
 export default async (h) => {
   // this copy of the site sits down at the server here, not at the real one
@@ -123,10 +128,15 @@ async function round(h) {
   await h.wait(1600);
   await h.shot("9-lighting-up");
   h.check(await h.seen(".dgp-took", 12000), "and what it was taken for");
+  // (a laugh is over before a picture of the glass is taken: the loudest since the first tap is kept)
+  await h.js(`(() => { window.passLoud = 0; const f = () => { passLoud = Math.max(passLoud, window.touchHeard?.lately() ?? 0); requestAnimationFrame(f); }; f(); })()`);
+  await h.wait(900);
+  const before = await h.js("passLoud");
   for (let i = 0; i < 4; i++) await h.tap(".dgp-ha");
+  await h.wait(300);
+  const loud = await h.js("passLoud");
+  h.check(loud > 0.002, `the laugh can be heard (${loud.toFixed(3)}; before it ${before.toFixed(3)}; ${await h.js(`window.touchHeard?.states().join() ?? ""`)})`);
   await h.shot("10-laughing");
-  const loud = await h.loud(1200);
-  h.check(loud > 0.002, `the laugh can be heard (${loud})`);
   h.check(await h.seen(".dgp-whole", 40000), "the whole of it");
   await h.wait(3200);
   await fits("the whole of it");
