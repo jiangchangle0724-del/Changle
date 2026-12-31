@@ -134,6 +134,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 真心话大冒险（2026-12-31，知会）：大冒险抽到「串场」时会用你们的墙、笔、灯光画一题，画的人自己手机上一分钟，电视和别人的手机跟着看（`site/src/games/guest/DrawBit.tsx`、`DrawWatch.tsx`，词用 `data/drawGuess.ts`）。你们的文件只动了 `party/draw/Wall.tsx`：多一个可以不写的 `bricks`（砖的大小）。改 `useLights`、`useFuse`、`WordCards`、`NetPlate`、`useDrawWire` 的用法时，跑一下 `site/tests/visual/guest.spec.ts`。
 - 平台 · 大屏、平台 · 首页与上线（2026-12-31，传画，知会一下）：`tv/show.tsx` 的 `TvShow` 多了 `name`（同一个游戏的另一种玩法有自己的名字），`tv/views.tsx` 的 `publicView` 把传画里只给一个人看的 `task` 拿掉；`home/GameModes.tsx` 你画我猜的卡片多了一个按钮；后台「数据」多了 `draw-pass`。
 - 来自 游戏 · 国王游戏（2026-12-31，知会，PR #2778）：国王能借你画我猜画一题，画完回到国王游戏。用的就是你们的规则和画面，只加了一个开关：`DrawView.once`（只有借走的时候有）。有它的时候 `online/games/NetDraw.tsx`、`TvDraw.tsx` 不写分数、不写第几轮、不写「下一个画」，揭晓以后写「回大殿」，自己回去；`party/draw/People.tsx` 多一个 `points`（不写就和以前一样），`styles/draw-wall.css` 多一小段 `.is-timed`。你们自己的牌局一个字都没变。服务器上 `engine/games/draw.ts` 没动，国王游戏把它装在里面跑。单机的那一题是 `party/king/play/OneDraw.tsx`，用你们的零件（盖子、三张词、霓虹画板、笔）另拼的一张，没有积分。以后改规则或者画面，跑一下 `tests/engine.test.ts` 里 `king: a turn of…` 和 `ONLY=draw python3 scripts/king_play_check.py net`。
 - 每个网页自己带第一张图的（`scripts/openings.ts`、`openingWish.ts`、`openingGuess.ts`）：Safari 在整页下载完以前不走任何动画，带 `backwards` 的入场动画会让字和按钮一直看不见，网越慢等得越久（2026-12-23 在 Safari 的引擎里看到的）。第一张图里的东西要 `animation: none`，像 `draw-friend.css` 的 `.is-glass`。

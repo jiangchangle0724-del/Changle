@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [world] [guests] [feasts] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [world] [guests] [follow] [feasts] [pictures]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -13,7 +13,8 @@ shows a 公仔 of their own there as it, on every screen and in the picture thei
 their phone goes through, or the host for them; the card on the big screen; how often each was picked, on their seat, and the
 finale the host ends it with (结算), on every screen at once, then on with the game or from nought; cards from around the world with
 their flag, country and custom, on phones, the big screen and the scoreboard; 串场, a dare that brings a piece of another game: on the big
-screen for everybody, on the phone of whoever was picked, or for the whole table between two spins; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+screen for everybody, on the phone of whoever was picked, or for the whole table between two spins; a drawing and a scene, which
+every other screen follows as they go; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -26,7 +27,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "world", "guests", "feasts", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "world", "guests", "follow", "feasts", "pictures"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -1820,6 +1821,132 @@ def guests(browser):
         x.context.close()
 
 
+DRAW, SCENE = 3056, 3063
+
+
+def follow(browser):
+    """串场 that one phone plays and the other screens follow as it goes: a drawing (你画我猜) and a scene (戏精大赏), with a TV and without."""
+    def on(pg):
+        return pg.locator(".tg-stage[data-on]").count() == 1
+
+    def button(pg, name):
+        return pg.locator(".td-dock").get_by_role("button", name=name)
+
+    def foot(pg):
+        return pg.locator(".tg-foot .ui-button")
+
+    def table(place, big):
+        host, others, code = T.seat_table(browser, ["小明", "Ann", "Ben"])
+        everyone = [host] + others
+        host.evaluate("m => localStorage.setItem('changle.truth.met.v2', JSON.stringify({ truth: '', dare: m, secret: '' }))", only(place))
+        tv = None
+        if big:
+            tv = browser.new_context(viewport={"width": 1600, "height": 900}, locale="zh-CN").new_page()
+            tv._errs = []
+            tv._name = "tv"
+            tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+            tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
+        T.start_game(host, everyone, "truth")
+        for x in everyone + ([tv] if tv else []):
+            ready(x)
+        by = {T.me(x): x for x in everyone}
+        spinner = by[T.view(host)["spinner"]]
+        T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+        TD.spin(spinner)
+        T.until(lambda: T.view(host)["phase"] == "choose", 20000)
+        up = by[T.view(host)["chosen"]]
+        T.until(lambda: TD.may_pick(up), 20000)
+        pick(up, "dare")
+        T.until(lambda: all(T.view(x)["phase"] == "card" for x in everyone), 6000)
+        up.wait_for_timeout(700)
+        return host, everyone, tv, by, up, [x for x in everyone if x is not up]
+
+    live = lambda x: ((T.view(x) or {}).get("show") or {}).get("live") or {}
+
+    def over(host, everyone, tv, what):
+        for x in everyone + ([tv] if tv else []):
+            ok(not x._errs, f"{what}: no page errors ({x._name}: {x._errs[:2]})")
+            x.context.close()
+
+    def draws(pg):
+        """a cross on the board: two lines"""
+        box = pg.locator(".tg-draw .dg-board").bounding_box()
+        for a, b in (((0.25, 0.25), (0.75, 0.75)), ((0.75, 0.25), (0.25, 0.75))):
+            pg.mouse.move(box["x"] + box["width"] * a[0], box["y"] + box["height"] * a[1])
+            pg.mouse.down()
+            pg.mouse.move(box["x"] + box["width"] * b[0], box["y"] + box["height"] * b[1], steps=8)
+            pg.mouse.up()
+
+    # a drawing, with a big screen: on it line by line, and the word nowhere but on the phone that draws
+    for big in (True, False):
+        what = "a drawing, on the TV" if big else "a drawing, no TV"
+        host, everyone, tv, by, up, rest = table(DRAW, big)
+        watching = [tv] if big else rest
+        button(up, "开始画").click()
+        ok(T.until(lambda: on(up) and up.locator(".draw-choice").count() == 3, 15000), f"{what}: three words on their own phone")
+        ok(T.until(lambda: all(on(x) and f"{up._name} 在挑词" in x.locator(".tg-stage").inner_text() for x in watching), 15000), f"{what}: the other screens wait for a word")
+        if big:
+            ok(not any(on(x) for x in rest) and all("看电视，大声猜" in x.locator(".td-guest-foot").inner_text() for x in rest), f"{what}: the other phones send everybody to the TV")
+        up.wait_for_timeout(700)
+        word = re.sub(r"\s", "", up.locator(".draw-choice-word").nth(0).inner_text())
+        up.locator(".draw-choice").nth(0).click()
+        ok(T.until(lambda: up.locator(".tg-draw").get_attribute("data-phase") == "draw", 15000), f"{what}: 3, 2, 1, and they draw")
+        ok(live(host).get("step") == "draw" and live(host).get("hint", {}).get("zh", 0) + live(host).get("hint", {}).get("latin", 0) > 0 and not any(word in json.dumps(T.view(x), ensure_ascii=False) for x in rest), f"{what}: the others know how long the word is, and not the word ({live(host)})")
+        draws(up)
+        # (the wall's own lines, in a dev build: party/draw/Wall.tsx. Elsewhere the last one is still being drawn until another begins)
+        lines = lambda x: x.evaluate("() => window.__neon ? window.__neon.lines.length + (window.__neon.live ? 1 : 0) : null")
+        ok(T.until(lambda: all(lines(x) == 2 for x in watching), 8000), f"{what}: two lines on every screen that follows ({[lines(x) for x in watching]}, {lines(up)} on their own)")
+        shot((watching or [up])[0], f"follow-draw-{'tv' if big else 'phone'}")
+        foot(up).nth(1).click()
+        ok(T.until(lambda: live(host).get("word", {}).get("zh", "").replace(" ", "") == word or not (T.view(host) or {}).get("show"), 6000), f"{what}: somebody got it: the word is for everybody now ({live(host)})")
+        ok(T.until(lambda: not (T.view(host) or {}).get("show") and T.view(host).get("shown") == "won", 20000), f"{what}: and by itself back to the card")
+        ok(T.until(lambda: all("猜中了" in x.locator(".td-guest-foot").inner_text() for x in everyone) and not any(on(x) for x in everyone + watching), 8000), f"{what}: which says so on every phone")
+        if big:
+            # again, and the host stops it
+            up.wait_for_timeout(600)
+            up.locator(".td-guest-foot button", has_text="再来一遍").click()
+            ok(T.until(lambda: on(tv) and on(up), 9000), f"{what}: once more")
+            if host is not up:
+                button(host, "不玩了").click()
+            else:
+                up.locator(".tg-quit").click()
+            ok(T.until(lambda: not on(tv) and not on(up) and button(up, "做到了").count() == 1, 8000), f"{what}: stopped: the card on every screen")
+        up.wait_for_timeout(500)
+        TD.done(up)
+        ok(T.until(lambda: T.view(host)["phase"] == "spin", 6000), f"{what}: on with the bottle")
+        over(host, everyone, tv, what)
+
+    # a scene: both players' phones have the words, the TV has the stage
+    what = "a scene"
+    host, everyone, tv, by, up, rest = table(SCENE, True)
+    button(up, "开演").click()
+    ok(T.until(lambda: up.locator(".tg-act[data-step=title]").count() == 1 and tv.locator(".tg-tvact", has_text="马上开演").count() == 1, 15000), f"{what}: the curtain is down on the big screen")
+    faces = up.locator(".tg-act-mates button")
+    raise_it = foot(up).last
+    if faces.count():
+        ok(not raise_it.is_enabled() and faces.count() == 2, f"{what}: nobody has said how the table sits, so they say who has the other part")
+        faces.last.click()
+    up.wait_for_timeout(300)
+    raise_it.click()
+    ok(T.until(lambda: live(host).get("step") == "play" and live(host).get("with"), 6000), f"{what}: up goes the curtain ({live(host)})")
+    mate = by[live(host)["with"]]
+    third = next(x for x in rest if x is not mate)
+    ok(T.until(lambda: on(mate) and not on(third), 9000), f"{what}: the other part's phone has the words too, and nobody else's")
+    line = lambda x: x.locator(".tg-act-now").inner_text() if x.locator(".tg-act-now").count() else ""
+    ok(T.until(lambda: "你别走" in line(up) and "你别走" in line(mate) and "你别走" in tv.locator(".tvd-sub-say").inner_text(), 6000), f"{what}: the same line on all three")
+    shot(tv, "follow-scene-tv")
+    shot(mate, "follow-scene-mate")
+    for n in range(1, 8):
+        (mate if n % 2 == 0 else up).locator(".tg-act-go .ui-button").click(force=True)
+        T.until(lambda: live(host).get("line") == n, 5000)
+        up.wait_for_timeout(450)
+    ok(live(host).get("line") == 7 and T.until(lambda: "蘸了蒜" in line(up) and "蘸了蒜" in line(mate), 4000), f"{what}: they move it on by turns, to the last line ({live(host)})")
+    mate.locator(".tg-act-go .ui-button").click(force=True)
+    ok(T.until(lambda: "演完了" in tv.locator(".tg-tvact").inner_text(), 6000), f"{what}: they bow on the big screen")
+    ok(T.until(lambda: not (T.view(host) or {}).get("show") and all("谁笑了" in x.locator(".td-guest-foot").inner_text() for x in everyone) and not on(tv), 15000), f"{what}: and the card asks who laughed")
+    over(host, everyone, tv, what)
+
+
 def feasts(browser):
     """On a feast its own cards come up too, one in three and the first one, and say so; the table and the room are dressed for it; the day after, nothing is."""
     lit = "() => ({ air: document.querySelector('.truth-room-air')?.dataset.feast ?? null, bits: document.querySelectorAll('.truth-room-air i').length })"
@@ -2170,6 +2297,8 @@ if __name__ == "__main__":
             world(browser)
         if "guests" in ONLY:
             guests(browser)
+        if "follow" in ONLY:
+            follow(browser)
         if "feasts" in ONLY:
             feasts(browser)
         if "pictures" in ONLY:

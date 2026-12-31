@@ -19,6 +19,17 @@ def add(t, kind, **k):
 def nodes(name):
     m = bpy.data.materials.new(name); t = m.node_tree; t.nodes.clear(); return m, t, t.nodes.new('ShaderNodeOutputMaterial')
 CAM = [0, 1.08, 5.77, 0, .98, 24]
+def strands(thin=4, front=.055):
+    """her film's hair: where every hair grows; which of them are drawn (one in `thin`, more over her forehead and on top of her head, where few would show as
+    lines) and for how many each stands; and those: their points, the two bones each point goes with, how much with the second. From strands.py's work,
+    or where that isn't (GitHub's machines) from strands.npz here, the drawn ones packed small (pack_strands)"""
+    import pathlib; own = pathlib.Path(WORK/'strands.npz')
+    pick = lambda p0: (e := np.where(p0[:, 2] > front, 1., np.where(p0[:, 1] > 1.655, max(1., thin/2), float(thin))), np.where((np.arange(len(p0)) % 24+np.random.default_rng(4).random(len(p0)//24+1)[np.arange(len(p0))//24]*4) % e < 1)[0])
+    if own.exists(): X = np.load(own, allow_pickle=True); p0 = X['p'][:, 0]; e, t = pick(p0); return p0, t, e[t], X['p'][t], X['b0'][t], X['b1'][t], X['w'][t], X['names']
+    X = np.load(HERE/'strands.npz'); mid = np.array([0, 1.2, 0], np.float32); p0 = X['roots']*4e-5+mid; t = np.cumsum(X['take'].astype(int)); e = np.where(p0[:, 2] > front, 1., np.where(p0[:, 1] > 1.655, 2., 4.)); q = np.concatenate([X['head'], X['bend']], 1).astype(np.int64); q[:, 1:] = np.cumsum(q[:, 1:], 1); q = np.cumsum(q, 1); return p0, t, e[t], (q*4e-5+mid).astype(np.float32), X['b0'], X['b1'], X['w'].astype(np.float32)/255, X['names']
+def pack_strands():
+    """`python3 -c "from her import *; pack_strands()"`: strands.py's work packed into strands.npz here (twentieths of a millimetre; each point by how the hair bends there)"""
+    p0, t, _, p, b0, b1, w, names = strands(); q = lambda x: np.round((x-np.array([0, 1.2, 0]))/4e-5).astype(np.int32); d = q(p); d[:, 1:] = np.diff(d, axis=1); d[:, 2:] = np.diff(d[:, 1:], axis=1); np.savez_compressed(HERE/'strands.npz', take=np.diff(t, prepend=0).astype(np.uint8), roots=q(p0).astype(np.int16), head=d[:, :2], bend=d[:, 2:].astype(np.int16), b0=b0.astype(np.uint8), b1=b1.astype(np.uint8), w=np.round(w*255).astype(np.uint8), names=names)
 def eyeball(r=1.361, seg=28, ring=22):
     """her eyeball as figure.ts makes it: its points, each one's angle from the front"""
     bul = lambda a: r*(1+.115*np.exp(-(a/19)**2.6)); P, A = [], []
@@ -28,8 +39,8 @@ def eyeball(r=1.361, seg=28, ring=22):
     return np.array(P), np.array(A)
 class Film:
     def __init__(s, take, gown, w, h, spp, O):
-        s.O = O; Z = s.Z = dict(np.load(take, allow_pickle=True)); s.G = dict(np.load(gown)) if gown else None; s.n = len(Z['bones']); s.M = json.loads(str(Z['meta'])); s.names = [m['name'] for m in s.M['parts']]; s.IMG = {}; s.MATS = {}; s.obs = {}
-        bpy.ops.wm.read_factory_settings(use_empty=True); S = s.S = bpy.context.scene; S.render.engine = 'CYCLES'; C = S.cycles; C.device = 'CPU'; C.samples = spp; C.use_adaptive_sampling = True; C.adaptive_threshold = O.get('noise', .015); C.adaptive_min_samples = O.get('least', 16); C.use_denoising = False; C.max_bounces = 12; C.diffuse_bounces = 3; C.glossy_bounces = 4; C.transmission_bounces = 10; C.transparent_max_bounces = 24; C.caustics_reflective = C.caustics_refractive = False; C.sample_clamp_indirect = 5; C.sample_clamp_direct = 0; C.use_light_tree = True
+        s.O = O; Z = s.Z = dict(np.load(take, allow_pickle=True)); s.G = dict(np.load(gown)) if gown else None; s.M = json.loads(str(Z['meta'])); s.own = bool(s.M.get('own')); s.n = len(Z['bones'])-s.own; s.names = [m['name'] for m in s.M['parts']]; s.IMG = {}; s.MATS = {}; s.obs = {}
+        bpy.ops.wm.read_factory_settings(use_empty=True); S = s.S = bpy.context.scene; S.render.engine = 'CYCLES'; C = S.cycles; C.device = 'CPU'; C.samples = spp; C.use_adaptive_sampling = True; C.adaptive_threshold = O.get('noise', .015); C.adaptive_min_samples = O.get('least', 16); C.use_denoising = False; C.max_bounces = 12; C.diffuse_bounces = 3; C.glossy_bounces = 4; C.transmission_bounces = 10; C.transparent_max_bounces = 24; C.caustics_reflective = C.caustics_refractive = False; C.sample_clamp_indirect = 5; C.sample_clamp_direct = 0; C.use_light_tree = True; C.debug_bvh_type = 'DYNAMIC_BVH'     # (this and the quick prefilter of layers(): five seconds of a frame's fifteen, and nothing to see)
         S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = w, h, 100; S.render.film_transparent = True; S.render.use_persistent_data = True; C.pixel_filter_type = 'BLACKMAN_HARRIS'; C.filter_width = O.get('filter', 1.5); S.render.use_motion_blur = False; S.render.fps = int(s.Z['fps'])
         s.person(); s.eyes(); s.rest(); s.hair(); s.gown(); s.light(); s.camera(); s.layers(); s.frame(0)
     # ------------------------------------------------------------ meshes
@@ -56,8 +67,8 @@ class Film:
         me.update()
     def fast(s, me, v): a = me.attributes.get('velocity') or me.attributes.new('velocity', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', up(v).astype(np.float32).ravel())
     def both(s, f, t):
-        """what f gives at frame t, and how fast it goes to where it is a frame later (the loop goes round)"""
-        p = f(t); return p, (f((t+1) % s.n)-p)*float(s.Z['fps'])
+        """what f gives at frame t, and how fast it goes to where it is a frame later (the loop goes round; a dance played once through has a frame more)"""
+        p = f(t); return p, (f(t+1 if s.own else (t+1) % s.n)-p)*float(s.Z['fps'])
     def person(s):
         """her head and body as one skin, joined at her neck, so light goes on under it"""
         R = [s.get(n, 'rest').astype(float) for n in ('face', 'back', 'body')]; F = [s.get(n, 'idx').astype(int) for n in ('face', 'back', 'body')]; off = np.cumsum([0]+[len(r) for r in R]); P, G, fi = weld(np.concatenate(R), np.concatenate([f+o for f, o in zip(F, off)]), 1.2e-4); which = np.repeat([0, 1, 2], [len(f) for f in F]); src = np.concatenate([f+o for f, o in zip(F, off)]); nk = P[(P[:, 1] > 1.42) & (P[:, 1] < 1.46) & (np.abs(P[:, 0]) < .07)]; c0 = np.array([0, 0, nk[:, 2].mean()]); ang = lambda q: np.arctan2(q[:, 0], q[:, 2]-c0[2])
@@ -88,7 +99,7 @@ class Film:
         T_ = np.array(T_); n_ = np.cross(P[T_[:, 1]]-P[T_[:, 0]], P[T_[:, 2]]-P[T_[:, 0]]); m_ = P[T_].mean(1)-c0*[1, 0, 1]; T_ = T_[:, ::-1] if ((n_*m_*[1, 0, 1]).sum(1)).sum() < 0 else T_     # (all of it one way round: a sliver turned by itself showed as a dark speck)
         uv = np.concatenate([s.get('face', 'uv'), s.get('back', 'uv'), np.zeros((len(R[2]), 2), np.float32)]); seam = np.concatenate([s.get('face', 'seam')[:, 0], s.get('back', 'seam')[:, 0], np.ones(len(R[2]), np.float32)]); low = np.concatenate([np.zeros(off[2], np.float32), s.get('body', 'low')[:, 0] if s.get('body', 'low') is not None else np.zeros(len(R[2]), np.float32)])
         left = edges(np.concatenate([G, T_])); q_ = P[left].mean(1); q_ = q_[(q_[:, 1] > 1.38) & (q_[:, 1] < 1.47) & (np.hypot(q_[:, 0], q_[:, 2]-c0[2]) < .10)]; print('open edges at her neck', len(q_), q_.round(3).tolist()[:12])
-        nT = len(T_); s.pfi = fi; F_ = np.concatenate([G, T_]); from scipy.spatial import cKDTree; roots = np.load(WORK/'strands.npz')['p'][:, 0]; near = np.array([len(x) for x in cKDTree(roots).query_ball_point(P, .0045)])/8.; ob = s.mesh('person', P, F_, np.concatenate([uv[src.ravel()], np.zeros((nT*3, 2), np.float32)]), {'seam': ('CORNER', np.concatenate([seam[src.ravel()], np.ones(nT*3, np.float32)])), 'rest': ('POINT', P), 'scalp': ('POINT', np.clip(near, 0, 1))}, [s.skin('face'), s.skin('back'), s.skin('body')], np.concatenate([which, np.full(nT, 2)]), s.O.get('sub', 1)); s.obs['person'] = ob
+        nT = len(T_); s.pfi = fi; F_ = np.concatenate([G, T_]); from scipy.spatial import cKDTree; roots = strands()[0]; near = np.array([len(x) for x in cKDTree(roots).query_ball_point(P, .0045)])/8.; ob = s.mesh('person', P, F_, np.concatenate([uv[src.ravel()], np.zeros((nT*3, 2), np.float32)]), {'seam': ('CORNER', np.concatenate([seam[src.ravel()], np.ones(nT*3, np.float32)])), 'rest': ('POINT', P), 'scalp': ('POINT', np.clip(near, 0, 1))}, [s.skin('face'), s.skin('back'), s.skin('body')], np.concatenate([which, np.full(nT, 2)]), s.O.get('sub', 1)); s.obs['person'] = ob
         # (the join evened out: a long edge of the ring cut a corner there, and it showed as a dark speck)
         from scipy.sparse import diags, identity, coo_matrix
         Sm = s.sub['person'] if s.sub['person'] is not None else identity(len(P), format='csr'); X = Sm@P; f = np.empty(len(ob.data.loops), np.int32); ob.data.loops.foreach_get('vertex_index', f); f = f.reshape(-1, 3); e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); Ad = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(X), len(X))).tocsr(); Ad.data[:] = 1; Ad = diags(1/np.maximum(np.asarray(Ad.sum(1)).ravel(), 1))@Ad
@@ -275,10 +286,9 @@ class Film:
         return s.cloth(f'{kind} {r}', body, (lambda t: s.gathers(t, .60)) if kind != 'veil' else None, see)
     # ------------------------------------------------------------ hair
     def hair(s):
-        O = s.O; X = np.load(WORK/'strands.npz', allow_pickle=True); thin = O.get('thin', 4); p0 = X['p'][:, 0]; r = np.random.default_rng(4)
-        # (one in `thin` of them drawn, thicker by as much; more of them where few would show as lines: over her forehead, and on top of her head)
-        each = np.where(p0[:, 2] > O.get('front', .055), 1., np.where(p0[:, 1] > 1.655, max(1., thin/2), float(thin))); take = np.where((np.arange(len(p0)) % 24+r.random(len(p0)//24+1)[np.arange(len(p0))//24]*4) % each < 1)[0]; each = each[take]
-        s.hp, s.b0, s.b1, s.hw = X['p'][take], X['b0'][take], X['b1'][take], X['w'][take][..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in X['names']]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); R_ = rad[None]*np.sqrt(each)[:, None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
+        O = s.O; p0, take, each, s.hp, s.b0, s.b1, w_, names = strands(O.get('thin', 4), O.get('front', .055)); r = np.random.default_rng(4); r.random(len(p0)//24+1)
+        # (one in `thin` of them drawn, thicker by as much)
+        s.hw = w_[..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in names]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); R_ = rad[None]*np.sqrt(each)[:, None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
         # (a guide's hairs are nearly of one colour and the next guide's a little darker or lighter: from across a room that's what says hair)
         at = take//24; lk = r.random(at.max()+1)[at]*.7+r.random((at.max()+1)*4)[at*4+np.arange(n) % 4]*.3; q_ = hc.attributes.new('lock', 'FLOAT', 'CURVE'); q_.data.foreach_set('value', lk.astype(np.float32))
         m, t, o = nodes('hair'); lk = add(t, 'Attribute', attribute_name='lock').outputs['Fac']; way = lambda mid, by: add(t, 'MapRange', i={0: lk, 1: 0., 2: 1., 3: mid-by, 4: mid+by}).outputs[0]; ml = O.get('melanin', .93); st = O.get('streak', .15)
@@ -313,7 +323,7 @@ class Film:
         """the two lights' pictures, each cleaned of its noise, as they are (linear)"""
         S = s.S; vl = S.view_layers[0]; vl.cycles.denoising_store_passes = True; soft = s.O.get('shutter', .4); vl.use_pass_vector = vl.use_pass_z = True; g = bpy.data.node_groups.new('c', 'CompositorNodeTree'); S.compositing_node_group = g; r = g.nodes.new('CompositorNodeRLayers'); r.scene = S; bpy.context.view_layer.update(); outs = {o.name: o for o in r.outputs}; s.fo = []
         for n in s.groups:
-            src = next(o for k, o in outs.items() if k.lower().replace(' ', '_') == f'combined_{n}'); d = g.nodes.new('CompositorNodeDenoise'); g.links.new(src, d.inputs['Image']); g.links.new(outs['Denoising Albedo'], d.inputs['Albedo']); g.links.new(outs['Denoising Normal'], d.inputs['Normal']); f = g.nodes.new('CompositorNodeOutputFile'); f.format.media_type = 'IMAGE'; f.format.file_format = 'OPEN_EXR'; f.format.color_mode = 'RGBA'; f.format.color_depth = '16'; f.format.exr_codec = 'ZIP'; f.file_output_items.new('RGBA', n); a = g.nodes.new('CompositorNodeSetAlpha'); a.mode if False else None
+            src = next(o for k, o in outs.items() if k.lower().replace(' ', '_') == f'combined_{n}'); d = g.nodes.new('CompositorNodeDenoise'); g.links.new(src, d.inputs['Image']); g.links.new(outs['Denoising Albedo'], d.inputs['Albedo']); g.links.new(outs['Denoising Normal'], d.inputs['Normal']); d.inputs['Prefilter'].default_value = 'Fast'; f = g.nodes.new('CompositorNodeOutputFile'); f.format.media_type = 'IMAGE'; f.format.file_format = 'OPEN_EXR'; f.format.color_mode = 'RGBA'; f.format.color_depth = '16'; f.format.exr_codec = 'ZIP'; f.file_output_items.new('RGBA', n); a = g.nodes.new('CompositorNodeSetAlpha'); a.mode if False else None
             g.links.new(d.outputs[0], a.inputs['Image']); g.links.new(outs['Alpha'], a.inputs['Alpha']); end = a.outputs[0]
             # (what a film camera's open shutter does to what moves: from how far each point went, not by tracing it, which takes twice as long)
             if soft: q = g.nodes.new('CompositorNodeVecBlur'); g.links.new(end, q.inputs['Image']); g.links.new(outs['Vector'], q.inputs['Speed']); g.links.new(next(o for k, o in outs.items() if k in ('Depth', 'Z')), q.inputs['Z']); q.inputs['Samples'].default_value = 32; q.inputs['Shutter'].default_value = soft; end = q.outputs[0]

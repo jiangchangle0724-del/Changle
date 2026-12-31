@@ -1,0 +1,122 @@
+# 打碟's dancer (site/scripts/dj-dancer/film/): a film of her is hundreds of pictures drawn ahead by Blender, ten seconds each
+# on two cores. This draws them on eight of GitHub's machines at once, in minutes. For dances whose motion may be passed on
+# (film/dances/, MIT) in clothes that need nothing of her own work on Steve's side (not the silk gown): the rest is drawn where
+# their files are. Push a branch named claude/dj-draw-… with film/draw.json saying which films (`{"films": ["sway"]}`, as in
+# film/films.json); the finished files are the run's artifact `films` (`gh run download`). Free on a public repository.
+# Nothing here goes live by itself.
+name: dj film
+
+on:
+  push:
+    branches: ["claude/dj-draw-*"]
+    paths: ["site/scripts/dj-dancer/film/draw.json"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dj-film-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FILM_WORK: ${{ github.workspace }}/dj-film
+
+defaults:
+  run:
+    working-directory: site/scripts/dj-dancer/film
+
+jobs:
+  # danced once, on the site's own figure, so every machine draws the same
+  take:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      films: ${{ steps.which.outputs.films }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - id: which
+        run: echo "films=$(python3 -c "import json; print(' '.join(json.load(open('draw.json'))['films']))")" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+        working-directory: site
+      - run: pip install -q numpy==2.5.3 pillow opencv-python-headless OpenEXR playwright==1.63.0 && python3 -m playwright install --with-deps chromium
+      - name: She dances them
+        run: |
+          (cd ../../.. && npx vite --port 5173 --host 127.0.0.1 --strictPort > /tmp/vite.log 2>&1 &)
+          timeout 60 sh -c 'until curl -sf -o /dev/null http://127.0.0.1:5173/scripts/dj-dancer/film/page.html; do sleep 1; done'
+          python3 make.py ${{ steps.which.outputs.films }} --take
+      - uses: actions/upload-artifact@v5
+        with:
+          name: take
+          path: dj-film/*.take.npz
+          retention-days: 3
+          compression-level: 1
+
+  draw:
+    needs: take
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libcairo2 > /dev/null
+          pip install -q bpy==5.3.1 numpy==2.5.3 scipy pillow opencv-python-headless OpenEXR playwright==1.63.0 cairocffi
+      - uses: actions/download-artifact@v5
+        with:
+          name: take
+          path: dj-film
+      - run: python3 make.py ${{ needs.take.outputs.films }} --draw ${{ matrix.k }}/8 | grep -v "Saved\|^$"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: frames-${{ matrix.k }}
+          # (with one film alone its folder would be the artifact's root: named from here, with what isn't a frame left out)
+          path: |
+            dj-film
+            !dj-film/*.npz
+          retention-days: 3
+          compression-level: 0
+
+  films:
+    needs: [take, draw]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy==2.5.3 scipy pillow opencv-python-headless OpenEXR playwright==1.63.0
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: "{take,frames-*}"
+          merge-multiple: true
+          path: dj-film
+      - run: |
+          for f in ${{ needs.take.outputs.films }}; do python3 make.py $f --films & done; wait
+          mkdir -p "$GITHUB_WORKSPACE/out" && for f in ${{ needs.take.outputs.films }}; do cp ../../../public/models/dancer/film/$f-*.film "$GITHUB_WORKSPACE/out/"; done; ls -la "$GITHUB_WORKSPACE/out"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: films
+          path: out/*.film
+          retention-days: 14

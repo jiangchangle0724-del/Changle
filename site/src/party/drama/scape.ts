@@ -251,8 +251,8 @@ class Place {
   }
 }
 
-/** One of the story's sounds, now. */
-function hit(name: string, gain: number): boolean {
+/** One of the story's sounds, now. (真心话大冒险's short pieces bring their own, line by line: games/guest/acting.tsx) */
+export function hit(name: string, gain: number): boolean {
   const b = bus();
   const at = foley?.FX[name];
   if (!b || !at) return false;
