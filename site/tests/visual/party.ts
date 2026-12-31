@@ -8,7 +8,8 @@ export const ME = 'visual-phone';
 /**
  * A table of four that goes by the real rules (src/shared/engine), for a phone or a TV of the tests: `does` is somebody at it
  * doing something on their own phone, `asked` what this one has asked for (that part isn't played: a test does it if it wants),
- * `says` what a big screen opened by the test tells the room. `tv`: there is one at the table already.
+ * `says` what a big screen opened by the test tells the room, `heard` whether anything can be heard from it (and `mutes` what it has
+ * said of that itself). `tv`: there is one at the table already.
  */
 export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
@@ -21,6 +22,7 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
   room.flush();
   const lines = new Map<WebSocketRoute, string>();
   const asked: Action[] = [];
+  const mutes: boolean[] = [];
   let big = '';
   const tell = (out = room.flush()) => {
     for (const [ws, pid] of lines) {
@@ -32,9 +34,10 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
   await page.routeWebSocket('**/*', ws => {
     ws.onMessage(raw => {
       if (raw === '?') return ws.send('!');
-      const m = JSON.parse(String(raw)) as { t: string; c?: number; pid: string; screen?: boolean; a?: Action };
+      const m = JSON.parse(String(raw)) as { t: string; c?: number; pid: string; screen?: boolean; a?: Action; on?: boolean };
       if (m.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: m.c, s: clock() }));
       if (m.t === 'act' && m.a) asked.push(m.a);
+      if (m.t === 'mute') mutes.push(!!m.on);
       if (m.t !== 'hello') return;
       if (m.screen) {
         room.screenHello(m.pid, false);
@@ -61,5 +64,10 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
     room.screenAct(big, g);
     tell();
   };
-  return { does, asked, says };
+  /** the big screen can be heard, or not (yet) */
+  const heard = (is: boolean) => {
+    room.setMute(!is);
+    tell();
+  };
+  return { does, asked, says, heard, mutes };
 }

@@ -1,5 +1,6 @@
 import { Film, Minus, Pause, Play, Plus, RotateCcw, Scissors, Tv, Volume2, VolumeX, X } from "lucide-react";
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { clipFrom, clipRuns, type Clip } from "../../data/dramaClips";
 import { pkSeeUrl } from "../../data/dramaKit";
 import { haptic } from "../../lib/sfx";
 import type { DramaView } from "../../shared/protocol";
@@ -27,7 +28,21 @@ export const FamousHere = createContext<Famous | null>(null);
 type Classic = NonNullable<DramaView["classic"]>;
 /** 1:05 */
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-export const minutes = (secs: number | undefined, zh: boolean) => (!secs ? "" : secs < 75 ? (zh ? "1 分钟" : "1 min") : zh ? `${Math.round(secs / 60)} 分钟` : `${Math.round(secs / 60)} min`);
+export const minutes = (secs: number | undefined, zh: boolean) => {
+  if (!secs) return "";
+  if (secs < 50) return `${Math.max(5, Math.round(secs / 5) * 5)} ${zh ? "秒" : "s"}`;
+  return `${Math.max(1, Math.round(secs / 60))} ${zh ? "分钟" : "min"}`;
+};
+/** 不 NG 挑战: how much of it they do, from its start (where that is in the upload is nobody's business): 32 秒, 1 分 5 秒 */
+export const lasting = (secs: number, zh: boolean) => {
+  const [m, s] = [Math.floor(secs / 60), Math.floor(secs % 60)];
+  if (!m) return zh ? `${s} 秒` : `${s} s`;
+  return zh ? `${m} 分${s ? ` ${s} 秒` : "钟"}` : `${m} min${s ? ` ${s} s` : ""}`;
+};
+/** 不 NG 挑战: they do the whole scene, not just the start of it. */
+export const wholeOf = (clips: Clip[] | undefined, to: number) => !!clips?.some((c) => Math.abs((clipRuns(c) ?? -9) - to) <= 1);
+/** What the player needs to know of a clip. `cut`: where 不 NG 挑战 stops, if it has said. */
+const played = (c: Clip, cut?: number | null) => ({ id: c[0], start: clipFrom(c), secs: clipRuns(c), to: cut ?? (c[3] ? clipRuns(c) : null) });
 
 /**
  * Before the act: 看原片 (how long it is, and where it'll play), and whether the steps are read out. `again`: after
@@ -38,7 +53,7 @@ export function FamousRow({ c, again }: { c: Pick<Classic, "clips">; again?: boo
   const zh = lang === "zh";
   const here = useContext(FamousHere);
   if (!here) return null;
-  const long = again ? "" : minutes(c.clips?.[0]?.[1], zh);
+  const long = again ? "" : minutes(clipRuns(c.clips?.[0]), zh);
   const what = again ? (zh ? "看看原版怎么演的" : "See how they did it") : here.tv ? (zh ? "电视放原片" : "Original on TV") : zh ? "先看原片" : "The original";
   const steps = again ? null : here.steps;
   if (!(here.open && c.clips?.length) && !steps) return null;
@@ -84,7 +99,7 @@ export function useFamous(v: DramaView, tv: boolean, send: (rest: Record<string,
               haptic(10);
               if (whole) send({ do: "whole" });
               if (tv) return send({ do: "open" });
-              send({ do: "mine", secs: Math.min(900, (whole ? null : cut) ?? c.clips?.[0]?.[1] ?? 300) });
+              send({ do: "mine", secs: Math.min(900, (whole ? null : cut) ?? clipRuns(c.clips?.[0]) ?? 300) });
               setMine(true);
             }
           : null,
@@ -150,13 +165,12 @@ function FilmSheet({ c, open, to = null, onHere, onClose }: { c: Classic; open: 
             <Suspense fallback={null}>
               <Player
                 key={clip[0]}
-                id={clip[0]}
-                secs={clip[1]}
+                {...played(clip, to)}
                 at={() => 0}
-                to={to}
                 clock={clock}
                 say={(x) => {
-                  if (x === "over") onClose();
+                  // (不 NG 挑战, all of it seen and nobody said stop: all of it is the scene)
+                  if (x === "over") onHere && to === null ? onHere(Math.round(clipRuns(clip) ?? clock.current?.() ?? 0)) : onClose();
                   else if (x === "bad") {
                     if (n + 1 < (c.clips?.length ?? 0)) setN(n + 1);
                     else setBad(true);
@@ -209,7 +223,7 @@ export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record
     asked.current = window.setTimeout(() => send({ do: "vol", vol: to }), 90);
   };
   const at = f.from + (f.paused ? 0 : Math.max(0, (now() - f.at) / 1000));
-  const all = f.to ?? clip?.[1];
+  const all = f.to ?? clipRuns(clip);
   return (
     <section className="dm-film-remote" aria-label={zh ? "电视上的原片" : "The original on the TV"}>
       <header>
@@ -283,7 +297,7 @@ export function TvFilm({ v, zh, now, say }: { v: DramaView; zh: boolean; now: ()
       <div className="tvd-film-screen">
         {clip && f.say !== "bad" && (
           <Suspense fallback={null}>
-            <Player key={clip[0]} id={clip[0]} secs={clip[1]} at={at} to={f.to} paused={f.paused} vol={f.vol} hops={f.hops} bare onAt={(secs) => live.current.say({ n: f.n, is: "at", secs })} say={(is) => live.current.say({ n: f.n, is })} />
+            <Player key={clip[0]} {...played(clip, f.to)} at={at} paused={f.paused} vol={f.vol} hops={f.hops} bare onAt={(secs) => live.current.say({ n: f.n, is: "at", secs })} say={(is) => live.current.say({ n: f.n, is })} />
           </Suspense>
         )}
         {f.say === "bad" && <p className="tvd-film-no">{zh ? "这段原片现在放不了，直接开演吧！" : "The original won't play right now. On with the show!"}</p>}

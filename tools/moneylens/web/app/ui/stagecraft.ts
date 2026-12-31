@@ -3,6 +3,8 @@
 import { Flower, Garden, type Look, type V3, type View } from "./flower3d";
 
 const FAR = 6.5, WIDE = 24;
+/** The most points a canvas is drawn with (a computer's whole screen has twice as many). */
+const MOST = 5e6;
 /** From a flower's heart to the tip of its widest petals, at its own size. */
 const SPAN = 1.12;
 
@@ -47,6 +49,35 @@ export function on(s: Spring, dt: number, k: number, c: number): boolean {
 }
 export const rest = (s: Spring): void => { s.now = s.to; s.pace = s.wait = 0; };
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+/**
+ * How sharp a picture may be while it moves, and whether it may move by itself. What counts is how long the device takes
+ * over a picture, the quickest of the last few, and not how long goes by between two: that is as often another
+ * program's doing, or the browser's own to save the battery, and then a coarser one comes no sooner. (On Steve's
+ * computer, 30 December 2026: 3 ms a picture, 30 ms between two and now and then 140; it was drawn at half its size.)
+ */
+export class Able {
+  /** How fine: 1 is as fine as the screen. */
+  fine = 1;
+  /** It does only what the finger asks for. */
+  calm = false;
+  /** What a picture takes (ms), as last found out. */
+  took = 0;
+  private lately: number[] = [];
+  /** One more, that took so long: whether it can go on as it is, has to be drawn coarser, or more have to be timed first. */
+  told(ms: number): "more" | "well" | "coarser" {
+    this.lately.push(ms);
+    const least = Math.min(...this.lately), slow = least > 120;
+    if (this.lately.length < (slow ? 3 : 5)) return "more";
+    this.lately = [];
+    this.took = least;
+    if (least <= 36) return "well";
+    if (slow || this.fine <= 0.6) this.calm = true;
+    if (this.fine <= 0.6) return "well";
+    this.fine *= slow ? 0.6 : 0.72;
+    return "coarser";
+  }
+}
+
 export const smooth = (t: number): number => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 
 export type Craft = {
@@ -88,20 +119,21 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   garden.view = { high, far: FAR, wide: WIDE, at: [0, 0, 0] };
   garden.middle = [0, 0, 0];
   let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0, time = 0, fresh = true;
-  // (a phone that cannot keep up draws fewer points, and then only what the finger asks for. How long a picture takes it
-  // is the middle one of its last five, so that one that was held up says nothing; and the first two are not counted,
-  // while what draws them is still being made ready)
-  let fine = 1, calm = false, gap = 0, frames = -2, sharp = false;
-  const lately: number[] = [];
+  // (one that cannot keep up draws fewer points, and then only what the finger asks for: five pictures are timed as soon
+  // as it moves, and five more each second. `sharp`: at rest, and as fine as the screen whatever it can do)
+  const able = new Able();
+  let sharp = false, timing = false, again = 0;
 
   const there = (x: number, y: number, near: number): [number, number, number] => {
     const s = size.per * (FAR - near) / FAR, across = (x - size.w / 2) * s, up = (size.h / 2 - y) * s;
     return [across, up * Math.sin(tilt) - near * Math.cos(tilt), up * Math.cos(tilt) + near * Math.sin(tilt)];
   };
   const fit = (): void => {
-    const box = canvas.getBoundingClientRect(), dense = Math.min(2, window.devicePixelRatio || 1) * (sharp ? 1 : fine);
+    const box = canvas.getBoundingClientRect();
     size.w = Math.max(1, box.width);
     size.h = Math.max(1, box.height);
+    // (a whole large screen would take hundreds of megabytes: no more than so many points)
+    const dense = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MOST / size.w / size.h)) * (sharp ? 1 : able.fine);
     size.per = 2 * Math.tan(WIDE * Math.PI / 360) * FAR / size.h;
     const across = Math.round(size.w * dense), down = Math.round(size.h * dense), { w, h, per } = size;
     if (canvas.width !== across || canvas.height !== down) (canvas.width = across), (canvas.height = down);
@@ -116,31 +148,36 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   const tick = (now: number): void => {
     frame = 0;
     if (!live) return;
-    const past = fresh ? 16 : now - last;
-    if (!fresh && frames >= 0) {
-      if (lately.push(past) > 5) lately.shift();
-      gap = [...lately].sort((a, b) => a - b)[lately.length >> 1]!;
-    }
-    const slow = gap > 120;
+    const past = fresh ? 16 : now - last, began = performance.now();
     fresh = false;
     last = now;
     if (sharp) (sharp = false), fit();
-    if (++frames > (slow ? 3 : 16) && gap > 42) {
-      frames = 0;
-      if (slow || fine <= 0.6) calm = true;
-      if (fine > 0.6) (fine *= slow ? 0.6 : 0.72), fit();
-    }
     // (as far as the time that has passed, in small steps: where a picture takes long there are fewer of them, but it
     // is all over as soon as anywhere)
     let moving = false;
     for (let left = Math.min(300, Math.max(1, past)); left > 0; left -= 34) moving = step(Math.min(34, left) / 1000, time += Math.min(34, left));
     place(time);
     garden.draw();
+    if (!timing && began >= again) clock(began);
     if (moving) return wake();
     fresh = true;
     canvas.removeAttribute("data-moving");
     // (at rest it is as sharp as the screen, unless that would hold the page up)
-    if (fine < 1 && gap < 120) (sharp = true), fit(), draw();
+    if (able.fine < 1 && able.took < 120) (sharp = true), fit(), draw();
+  };
+  /** Times the picture begun then, and draws the next ones coarser if it has to. */
+  const clock = (began: number): void => {
+    const { fine } = able;
+    timing = true;
+    garden.timed(began, (took) => {
+      timing = false;
+      // (what was timed was as fine as the ones to come)
+      if (!live || sharp || fine !== able.fine) return;
+      const so = able.told(took);
+      if (so === "well") again = performance.now() + 1000;
+      if (so !== "coarser") return;
+      if (frame) fit(), draw(); else sharp = true;
+    });
   };
   const wake = (): void => {
     if (frame) return;
@@ -160,7 +197,12 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     begun = true;
     fit();
     begin();
-    if (less.matches) still(), draw(); else wake();
+    if (less.matches) return still(), draw();
+    // (the first picture can take a computer many times as long as the next ones, while the last of what draws them is
+    // made: it stands until it has been drawn, and only then does anything begin to move)
+    draw();
+    canvas.setAttribute("data-moving", "");
+    garden.timed(0, wake);
   };
   const sight = new IntersectionObserver(([entry]) => {
     visible = !!entry?.isIntersecting;
@@ -178,7 +220,7 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   canvas.addEventListener("redraw", draw);
 
   return {
-    garden, size, less, there, wake, draw, calm: () => calm || less.matches, time: () => time,
+    garden, size, less, there, wake, draw, calm: () => able.calm || less.matches, time: () => time,
     soon() {
       if (asked || !garden.used) return;
       visible = asked = true;

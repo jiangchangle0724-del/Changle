@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { CARDS, catAt, FAMILY_ALL, festAt, FESTS, HOT, isTonights, leadIn, LISTED, MILD, type Cat, type Fest, type Mode, type Prompt } from "../src/data/prompts";
-import { fit, kept, lay, turn, type House, type Table } from "../src/games/promptsTable";
+import { fit, kept, lay, slip, swap, turn, type House, type Table } from "../src/games/promptsTable";
 import { FEST_EVERY, suits, WHO } from "../src/shared/prompts";
 
 const MODES: Mode[] = ["never", "likely"];
@@ -57,7 +57,8 @@ for (const m of MODES) assert.ok(CARDS[m].findIndex((c) => c.season) > LISTED[m]
 // ---------- which of them a table gets ----------
 const card = (over: Partial<Prompt>): Prompt => ({ zh: "字", en: "word", cat: "party", season: "nye", ...over });
 const friends: Cat[] = ["life"];
-assert.ok(isTonights(card({}), friends, "nye"), "a mild one at any friends' table, 派对 on or not");
+assert.ok(isTonights(card({}), friends, "nye") && isTonights(card({}), ["extreme", "life"], "nye"), "a mild one at any friends' table, 派对 on or not");
+assert.ok(!isTonights(card({}), ["extreme"], "nye") && !isTonights(card({}), ["spicy", "extreme"], "nye"), "but not where everything mild has been turned off");
 assert.ok(!isTonights(card({}), friends, "cny") && !isTonights(card({}), friends, null) && !isTonights(card({ season: undefined }), friends, "nye"), "on its own nights only, and only 限定's");
 assert.ok(!isTonights(card({ cat: "spicy" }), friends, "nye") && isTonights(card({ cat: "spicy" }), ["spicy"], "nye") && !isTonights(card({ cat: "extreme" }), ["spicy"], "nye"), "辣 and 特辣 each with its own on");
 assert.ok(!isTonights(card({}), FAMILY_ALL, "nye") && isTonights(card({ fam: "feast" }), ["home"], "nye"), "at a family table those for a family");
@@ -81,7 +82,7 @@ const row = (got: { card: Prompt }[]) => got.map((x) => (x.card.season ? "N" : "
 
 for (const fest of NIGHTS)
   for (const m of MODES)
-    for (const packs of [MILD, ["life"], [...MILD, "spicy"], ["extreme"], FAMILY_ALL] as Cat[][]) {
+    for (const packs of [MILD, ["life"], [...MILD, "spicy"], ["life", "extreme"], FAMILY_ALL] as Cat[][]) {
       const random = dice(m.length * 31 + packs.length);
       const h = house({ fest, packs });
       const { got } = play(lay(m, h, piles(random), own, random), h, 30, random);
@@ -96,6 +97,17 @@ for (const fest of NIGHTS)
         assert.equal(catAt(CARDS[m][at], packs), c.cat);
       }
     }
+
+// only 特辣 on: every one of the feast's is 特辣 too, for as long as there are any
+for (const fest of NIGHTS)
+  for (const m of MODES) {
+    const random = dice(m.length + fest.length);
+    const h = house({ fest, packs: ["extreme"] });
+    const { got } = play(lay(m, h, piles(random), own, random), h, 45, random);
+    const theirs = got.filter((x) => x.card.season);
+    const all = of(fest, m).filter((c) => c.cat === "extreme").length;
+    assert.ok(got.every((x) => x.card.cat === "extreme") && theirs.length === Math.min(15, all) && got[0].card.season === fest, `${fest}, ${m}: ${theirs.length} of its ${all} at a table with only 特辣 on`);
+  }
 
 // any other night, or with them turned off: none, ever, even once every card has been round
 for (const m of MODES) {
@@ -115,6 +127,18 @@ for (const m of MODES) {
   const { got } = play(lay("never", h, piles(random), own, random, met), h, 15, random);
   assert.equal(row(got), "N..N...........", "two of them left to meet, then none a second time");
   assert.deepEqual(got.filter((x) => x.card.season).map((x) => x.at).sort(), left.sort());
+}
+
+// the other way to play starts with one too, whenever the table goes over to it; and the table's own cards don't take their turn
+{
+  const random = dice(21);
+  const h = house();
+  const { t } = play(lay("never", h, piles(random), own, random), h, 8, random);
+  assert.equal(row(play(swap(t, "likely", h, random), h, 7, random).got), "N..N..N", "on to 谁最有可能 after eight cards");
+  const written = Array.from({ length: 6 }, (_, i): Prompt => ({ zh: `写${i}`, en: `写${i}`, cat: "life" }));
+  const { got } = play(slip(lay("never", h, piles(random), own, random), "own", "never", written, h, random), h, 13, random);
+  assert.equal(got.map((x) => (written.includes(x.card) ? "w" : x.card.season ? "N" : ".")).join("").replaceAll("w", ""), "N..N..N", "of the deck's own cards, one in three");
+  assert.equal(got.filter((x) => written.includes(x.card)).length, 6);
 }
 
 // turned off with one of them waiting under the card that's up: another takes its place; a change of 分类 leaves it there

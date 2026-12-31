@@ -90,6 +90,10 @@ export class Synth {
   private lines = new Set<AudioScheduledSourceNode>();
   private ear: AnalyserNode | null = null;
   private heard = new Float32Array(256);
+  /** the last thing before the speakers, music and voice: taken off again when the context was only borrowed (quit) */
+  private ends: AudioNode[] = [];
+  /** the context's own page began this much before this one (ms): a borrowed one tells the time by its owner's clock */
+  private ahead = 0;
   /** Rendering offline (scripts/tunes-preview.cjs): speaker time t (ms) is t / 1000 on its clock. */
   private offlineClock = false;
 
@@ -99,6 +103,23 @@ export class Synth {
     const ctx = new AC({ latencyHint: "interactive" });
     unlock(ctx);
     this.wire(ctx);
+  }
+
+  /**
+   * On a context that's sounding already: the page this one is shown in (act.ts) has had its tap, and a
+   * frame in it would have to ask an iPhone for another. `clock`: that page's performance.now().
+   */
+  startOn(ctx: AudioContext, clock: () => number): void {
+    this.ahead = clock() - performance.now();
+    this.wire(ctx);
+  }
+  /** Leaves a borrowed context as it was. */
+  quit(): void {
+    this.hush();
+    for (const n of this.ends) n.disconnect();
+    this.ends = [];
+    this.ctx = null;
+    this.out = null;
   }
 
   /** For scripts/tunes-preview.cjs: everything into an offline context, speaker time t at t / 1000 s. */
@@ -126,6 +147,7 @@ export class Synth {
     this.ear.fftSize = 256;
     this.talk.connect(ctx.destination);
     this.talk.connect(this.ear);
+    this.ends = [comp, this.talk];
     // a second of noise for the hi-hats, claps and cymbals
     const n = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = n.getChannelData(0);
@@ -204,7 +226,7 @@ export class Synth {
     const ctx = this.ctx as AudioContext;
     const p = t - PAGE_ORIGIN;
     const ts = ctx.getOutputTimestamp?.();
-    if (ts && ts.performanceTime && ts.contextTime) return ts.contextTime + (p - ts.performanceTime) / 1000;
+    if (ts && ts.performanceTime && ts.contextTime) return ts.contextTime + (p + this.ahead - ts.performanceTime) / 1000;
     // (no output timestamp: schedule ahead by the latency the browser reports)
     return ctx.currentTime + (p - performance.now()) / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
   }

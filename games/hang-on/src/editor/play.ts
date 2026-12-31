@@ -33,7 +33,7 @@ export const warmUp = (): void => void engine().catch(() => {});
 
 export async function startPlay(stage: Stage, frame: HTMLElement, level: Level, touchy: boolean, hooks: PlayHooks): Promise<Play> {
   const [w, c] = await engine();
-  sfx.attach(document);
+  sfx.start(false);
   const make = async (): Promise<Sim> => {
     const s = await w.createSim({ ...level, id: 'custom-test' }, 1, { mode: 'climb' });
     s.live = true;

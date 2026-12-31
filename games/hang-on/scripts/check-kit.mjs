@@ -8,7 +8,7 @@ import { join } from 'node:path';
 export const BASE = process.env.BASE ?? 'http://127.0.0.1:8787';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const text = (page, sel) => page.locator(sel).first().textContent();
-export const phase = (page, want, timeout = 25000) => page.waitForFunction((w) => hangOn.phase === w, want, { timeout });
+export const phase = (page, want, timeout = 25000) => page.waitForFunction((w) => window.hangOn?.phase === w, want, { timeout });
 
 /** 开局、一路走到顶（用了 seconds 秒以后才进终点）。path：照着一条录好的路走（[x, y] 一张一张的）；不给就从一个检查点直直走到下一个。 */
 export async function climb(page, seconds, { key = '#startBtn', path = null, settle = 1500 } = {}) {
@@ -62,11 +62,11 @@ export const fits = (page, root) =>
 export const unfull = (page) => page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null));
 export const SIZES = [[932, 430], [844, 390], [812, 340], [667, 375], [568, 320], [390, 844], [320, 568]];
 
-export async function kit(name) {
+export async function kit(name, { engine = 'chromium' } = {}) {
   assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname), 'Use the local npm run dev server.');
   const pw = await import(process.env.PLAYWRIGHT ?? 'playwright');
   const out = await mkdtemp(join(tmpdir(), `hang-on-${name}-`));
-  const browser = await (pw.default ?? pw).chromium.launch();
+  const browser = await (pw.default ?? pw)[engine].launch();
   const contexts = [];
   const failures = [];
   const errors = [];
@@ -144,5 +144,5 @@ export async function kit(name) {
     console.log(`${name}-check: ${failures.length ? `FAIL (${failures.length})` : 'PASS'}; screenshots: ${out}`);
     process.exitCode = failures.length ? 1 : 0;
   }
-  return { check, shot, device, everySize, run, errors };
+  return { check, shot, device, everySize, run, errors, browser, contexts };
 }
