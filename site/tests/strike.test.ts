@@ -64,7 +64,7 @@ if (!netOnly) {
   console.log("Strike While Hot: the rules");
   // one table, to the last bit, for good: a phone with an older page and one with a newer must not disagree about what
   // happened. If a rule is changed on purpose, put in what this prints, and count WIRE_VERSION up (shared/strike/wire.ts).
-  const KNOWN = [1675607171, 3842069508, 1168463162, 2278455789, 3465640990, 126564999, 984491112, 979803257, 1309656837, 689691105];
+  const KNOWN = [1675607171, 3842069508, 1168463162, 2278455789, 1899704607, 3548600661, 984491112, 979803257, 1309656837, 689691105];
   const marks = [0, 1, 2, 3, 4].flatMap((mode) => [1, 8].map((n) => scripted(7 + mode, n, mode, 1800)));
   ok(marks.join() === KNOWN.join(), `the same table as ever: ${marks.join(", ")}`);
   ok(
@@ -73,6 +73,32 @@ if (!netOnly) {
   );
   for (const x of [-20, -3.2, -1.6, -0.4, 0, 0.7, 1.6, 3.1, 9, 200])
     ok(Math.abs(S.sin(x) - Math.sin(x)) < 1e-9 && Math.abs(S.cos(x) - Math.cos(x)) < 1e-9, `sin and cos of ${x}`);
+  {
+    // lanterns: one bead lights one and has nothing left; a cold one lights none; a minute isn't decided by its last five seconds
+    const g = S.newGame({ seed: 6, n: 1, mode: S.LAMP });
+    const minds = g.men.map((_, i) => newMind(50 + i));
+    const lit = new Map<number, number>();
+    let twice = 0;
+    let cold = 0;
+    let all = 0;
+    let end = 0;
+    while (g.over < 0 && g.k < 6000) {
+      S.tick(
+        g,
+        g.men.map((_, i) => think(g, i, minds[i], 0.3, S.TICK)),
+      );
+      for (const e of g.events.splice(0)) {
+        if (e.k === "shot") lit.delete(e.b!);
+        if (e.k !== "lamp" || !e.took) continue;
+        all++;
+        if (g.left < 5) end++;
+        if (e.T! <= 0.12) cold++;
+        if (lit.has(e.b!)) twice++;
+        lit.set(e.b!, 1);
+      }
+    }
+    ok(all > 30 && !twice && !cold && end < all * 0.25, `one bead lights one lantern, a cold one none (${all} lit, ${end} of them in the last five seconds, ${twice} twice, ${cold} cold)`);
+  }
   {
     // held down for good: it runs dry, waits a moment, scoops by itself and fires on; let go, and it scoops sooner
     const until = (what: string, held: (t: number, empty: number) => boolean) => {

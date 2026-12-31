@@ -56,6 +56,7 @@ const ease = (x: number) => {
  */
 const SKILL = [0.08, 0.3, 0.95];
 const SKILL_DUEL = [-0.1, 0.1, 0.85];
+const SKILL_LAMP = [0.08, 0.6, 0.95];
 const SKILL_MILL = [-0.06, 0.08, 0.5];
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
@@ -326,7 +327,7 @@ export class Scene {
     if (this.thought[i] !== g.k) {
       const dt = this.thought[i] < 0 ? TICK : clamp(g.k - this.thought[i], 1, 12) * TICK;
       this.thought[i] = g.k;
-      const skill = this.phase === "attract" ? 0.5 : (g.mode === DUEL ? SKILL_DUEL : g.n === 1 && g.mode === MILL ? SKILL_MILL : SKILL)[this.who];
+      const skill = this.phase === "attract" ? 0.5 : (g.mode === DUEL ? SKILL_DUEL : g.mode === LAMP ? SKILL_LAMP : g.n === 1 && g.mode === MILL ? SKILL_MILL : SKILL)[this.who];
       think(g, i, mind, skill, dt);
     }
     return hand(mind.want, mind.fire);
