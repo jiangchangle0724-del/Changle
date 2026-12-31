@@ -200,7 +200,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
 
 function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: Rec; song: ReturnType<typeof useNetSong>; looks: Map<string, Look>; playing: SeatView[]; /** the answer has had its moment */ told: boolean; from: { current: From | null } }) {
   const { room, me, isHost, g, nameOf, offset } = useRoom();
-  const { lang, setSound } = useStore();
+  const { lang, tvSound, setSound } = useStore();
   const zh = lang === "zh";
   const say = useSaid();
   const penalty = usePenaltyText();
@@ -376,7 +376,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   const unknown = !!o && reveal && !winners.length;
 
   let line: ReactNode;
-  if (song.audio.status === "muted" && !reveal)
+  if (song.audio.status === "muted" && !tvSound && !reveal)
     line = (
       <button type="button" className="tb-unmute" onClick={() => setSound(true)}>
         <Volume2 size={18} aria-hidden="true" />

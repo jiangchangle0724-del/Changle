@@ -14,7 +14,9 @@ import { loadScreen } from "./games/screens";
 import { Serve, useCurtainFirst } from "./table/Serve";
 import { Fireworks } from "./fire/Fireworks";
 import { Loud } from "./loud/Loud";
+import { useOneSound, useQuietDoor } from "./oneSound";
 import { isTv } from "./onTv";
+import { SoundElsewhere } from "./SoundElsewhere";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
@@ -25,6 +27,8 @@ import { navigate } from "../router";
 
 // a phone that is mirrored to a TV shows the big screen's lobby between games (NetGame has it for the games)
 const Watch = lazy(() => import("../tv/Watch"));
+// New Year's Eve only (online/eve)
+const EvePhone = lazy(() => import("./eve/EvePhone").catch(() => ({ default: () => null })));
 // a penalty only ever comes out of a game
 const NetPenaltyLayer = lazy(() => import("./Overlays").then((m) => ({ default: m.NetPenaltyLayer })));
 
@@ -88,6 +92,8 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
   const played = useRef(false);
   if (room?.playing) played.current = true;
   const up = useCurtainFirst(room?.game?.id ?? null);
+  const quiet = useOneSound(room, me);
+  useQuietDoor(!room && !stopped);
   useTableSounds();
   useLit(room);
   useEffect(() => { if (room) onSeat(); }, [!!room, onSeat]);
@@ -173,6 +179,7 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
   }
 
   return (
+    <SoundElsewhere on={quiet}>
     <MotionConfig reducedMotion="user">
       {/* every phone at the table plays for the host's penalty, whatever its own settings say; at 我从来没有's 全家版 nobody drinks */}
       <TablePenalty value={room.penalty || (room.game?.id === "prompts" && room.game.family ? ui("familyPenalty") : "")}>
@@ -191,6 +198,11 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
         {!mirrored && <Shouts />}
         {!mirrored && <Loud />}
         {!mirrored && <Fireworks />}
+        {!mirrored && room.eve?.show && (
+          <Suspense fallback={null}>
+            <EvePhone />
+          </Suspense>
+        )}
         <ToastLayer />
         {played.current && (
           <Suspense fallback={null}>
@@ -199,5 +211,6 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
         )}
       </TablePenalty>
     </MotionConfig>
+    </SoundElsewhere>
   );
 }

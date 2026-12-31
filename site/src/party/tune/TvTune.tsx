@@ -18,6 +18,7 @@ import { looksOfSeats, type Look } from "./looks";
 import { poolWords } from "./ChallengeParts";
 import { Crate } from "./Crate";
 import { Deck, type DeckMood } from "./Deck";
+import { sleeveSlide } from "./deckSound";
 import { Podium, stepsOf } from "./Finale";
 import { Four } from "./Four";
 import { levelName, songsWord } from "./How";
@@ -120,6 +121,8 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
   /** 一人一首: whose songs are all in */
   const inNow = useMemo(() => (gather && o ? floor.filter((s) => (o.count[s.id] ?? 0) >= o.each).map((s) => s.id) : []), [gather, o, floor]);
   useArrivals(gather ? inNow : v.answered, sound);
+  // (the record is out of its sleeve, as the phones show it)
+  useCue(v.phase === "listen" && v.round === 1, () => sound && sleeveSlide());
   const answered = useRef(0);
   useEffect(() => {
     v.answered.slice(answered.current).forEach(hop);

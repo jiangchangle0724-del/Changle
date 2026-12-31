@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -6,13 +6,19 @@ import { expect, test, type Page } from '@playwright/test';
  * the page itself, there before any script (scripts/openingDrawn.ts): what the app's own components draw, while the site is built. It has to be
  * in the same places as what the app shows a moment later, on every kind of screen, or everything jumps.
  */
-const NOON = '2026-12-28T12:00:00-07:00';
+/**
+ * Noon on the day the site was built. The pictures are of that day: what a season has on its first table and the word 新 on a card change overnight, and
+ * for somebody who came on another day than that they would differ from the app's (until 2026-12-31 this was December 28, whatever day it was).
+ */
+const NOON = `${statSync('dist/index.html').mtime.toLocaleDateString('en-CA', { timeZone: 'America/Vancouver' })}T12:00:00-07:00`;
+/** (a countdown has its days on it, and is drawn so whenever the site is built: seen well before its day) */
+const BEFORE = '2026-12-28T12:00:00-07:00';
 type Spot = { path: string; file: string; parts: string[]; /** (what only the app knows: their places are measured, not their words) */ silent?: string[]; at?: string; /** somebody is signed in on this phone */ signedIn?: boolean };
 const NYE = ['.ui-hall', '.ui-game-header h1', '.ui-lang', '.nye-until', '.nye-days b', '.nye-days span', '.nye-hms', '.nye-digit:first-child', '.nye-shore > :first-child', '.nye-shore > :last-child', '.nye-games h2', '.nye-board > :first-child', '.nye-board > :nth-child(3) .ui-tile-title'];
 const LEDGER = '/split/k3x9q2mzab/snow#k=abcdefghijklmnopqrstuv';
 const spots: Spot[] = [
-  { path: '/nye', file: 'nye', parts: NYE },
-  { path: '/cny', file: 'cny', parts: NYE },
+  { path: '/nye', file: 'nye', parts: NYE, at: BEFORE },
+  { path: '/cny', file: 'cny', parts: NYE, at: BEFORE },
   { path: '/split', file: 'split', parts: ['.ui-hall', '.split-bar-title', '.split-show-one.is-on', '.split-show-one.is-on strong', '.split-first h2', '.split-first li:first-child', '.split-first li:last-child', '.split-first-actions > .ui-button', '.split-first-more > :last-child'] },
   { path: LEDGER, file: 'split-in/snow', parts: ['.split-bar .ui-button', '.split-bar-title', '.split-arriving .ui-skeleton-shape', '.split-arriving > :last-child .ui-skeleton-shape:last-child'] },
   { path: '/tools', file: 'tools', parts: ['.wordmark', '.home-music', '.ui-lang', '.tool-when .ui-tile', '.tool-go .ui-tile-title', '.tool-split .ui-tile-line', '.tools > :last-child', '.dock-join', '.dock-item[aria-current]'] },
@@ -53,7 +59,7 @@ for (const spot of spots)
         const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch: isMobile, locale: lang === 'zh' ? 'zh-CN' : 'en-CA', timezoneId: 'America/Vancouver', reducedMotion: 'reduce', serviceWorkers: 'block', baseURL: 'http://127.0.0.1:4173' });
         const page = await context.newPage();
         if (spot.signedIn) await page.addInitScript(() => localStorage.setItem('changle.session', 'x'.repeat(40)));
-        await open(page, spot, { held: app ? undefined : never });
+        await open(page, spot, { at: spot.at, held: app ? undefined : never });
         const where = app ? '#root' : '#shell';
         await expect(page.locator(`${where} ${spot.parts[0]}`).first()).toBeAttached();
         // (a font is asked for once something is laid out in it: only then is there anything to wait for)
@@ -61,7 +67,9 @@ for (const spot of spots)
         const seen = await page.evaluate(([where, ...parts]) => parts.map(part => {
           const el = document.querySelector(`${where} ${part}`);
           const box = el?.getBoundingClientRect();
-          return { part, box: box ? [box.left, box.top, box.width, box.height].map(Math.round) : null, says: (el?.textContent ?? '').trim() };
+          // (新 on a game's card goes by the real day: on a page that is seen before the day it was built on, it may be there or not)
+          const isNew = el?.querySelector('.ui-tile-tag')?.textContent ?? '';
+          return { part, box: box ? [box.left, box.top, box.width, box.height].map(Math.round) : null, says: (el?.textContent ?? '').replace(isNew, '').trim() };
         }), [where, ...spot.parts]);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
         const light = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--light').trim());
@@ -85,9 +93,49 @@ test('on the last evening of the year the hours are what is large, in the first 
   await expect(page.locator('#shell .nye-days')).toHaveCount(0);
 });
 
+// (on December 31, 2026 /nye had no first picture: the site had been built that day, and there were no days in it to write into)
+for (const [path, at] of [
+  ['/nye', '2026-12-31T00:20:00-07:00'],
+  ['/nye', '2026-12-31T23:59:54-07:00'],
+  ['/nye', '2027-01-01T00:00:05-07:00'],
+  ['/nye', '2027-01-02T09:00:00-07:00'],
+  ['/cny', '2027-02-05T20:00:00-07:00'],
+  ['/cny', '2027-02-06T00:00:05-07:00'],
+  ['/cny', '2027-02-07T09:00:00-07:00'],
+])
+  test(`${path} at ${at}: its picture goes, and the page is there`, async ({ page }) => {
+    const wrong: string[] = [];
+    page.on('pageerror', e => wrong.push(String(e)));
+    await open(page, { path, file: path.slice(1) }, { at });
+    await expect(page.locator('#shell')).toHaveCount(0);
+    await expect(page.locator('#root .nye-clock')).toBeVisible();
+    expect(wrong).toEqual([]);
+  });
+
+test('a picture that something is wrong with goes at once, and the page is there', async ({ page }) => {
+  const wrong: string[] = [];
+  page.on('pageerror', e => wrong.push(String(e)));
+  // (its clock without the hours: there is nothing to write this phone's time into)
+  const lame = readFileSync('dist/nye.html', 'utf8').replace(/<span class="nye-digit">/g, '<span>');
+  // (Playwright's own clock keeps what goes wrong in a timer to itself)
+  await page.addInitScript(ahead => {
+    const Real = Date;
+    window.Date = class extends Real {
+      constructor(...when: []) { super(...((when.length ? when : [Real.now() + ahead]) as [])); }
+      static now() { return Real.now() + ahead; }
+    } as DateConstructor;
+  }, Date.parse(BEFORE) - Date.now());
+  await page.route(url => url.pathname === '/nye', route => route.fulfill({ body: lame, contentType: 'text/html' }));
+  await page.goto('/nye');
+  await expect(page.locator('#shell')).toHaveCount(0);
+  await expect(page.locator('#root .nye-clock')).toBeVisible();
+  // (and it isn't kept quiet)
+  expect(wrong.length).toBe(1);
+});
+
 test('whoever plays on this phone is on the shore', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', sound: false, players: [{ id: 'a', name: '小明', c: 6, h: 'crown' }, { id: 'b', name: '阿杰', c: 2, h: 'cat' }] })));
-  await open(page, { path: '/nye', file: 'nye' }, { held: never });
+  await open(page, { path: '/nye', file: 'nye' }, { at: BEFORE, held: never });
   await expect(page.locator('#shell .nye-shore .guest')).toHaveCount(2);
   const asked = await page.locator('#shell .nye-shore img').evaluateAll(all => all.map(i => i.getAttribute('data-src')).filter(src => /body|hat/.test(src ?? '')));
   expect(asked).toEqual(['/art/v1/guest/body-6.webp', '/art/v1/guest/hat-crown.webp', '/art/v1/guest/body-2.webp', '/art/v1/guest/hat-cat.webp']);

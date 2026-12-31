@@ -20,7 +20,7 @@ const HOST_FIRST_MS = 1200;
  */
 export function NetStage({ v, link, onLeave }: { v: DanceView | HangOnView; link: StageLink; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, ownSound } = useStore();
   const zh = lang === "zh";
   const pick = (t: { zh: string; en: string }) => (zh ? t.zh : t.en);
   const name = pick(GAME_BY_ID[link.id].name);
@@ -35,7 +35,7 @@ export function NetStage({ v, link, onLeave }: { v: DanceView | HangOnView; link
   const asked = useRef(false);
 
   const go = (code: string) => {
-    link.handOff(code, nameOf(me), lang, sound);
+    link.handOff(code, nameOf(me), lang, ownSound);
     markWent(link.id, code);
     window.location.assign(link.phoneUrl(code, table, { host: isHost, phone }));
   };
