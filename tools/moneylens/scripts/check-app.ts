@@ -2051,14 +2051,14 @@ try {
   const glance = page.locator(".report-currency .glance").first();
   assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[ran], yearOut[ran]]);
   const mostMonth = yearOut.slice(0, ran).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
-  await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1} 月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
+  await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1}\\s月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
   await glance.getByText(/^最大的一类：.+（\d+%）$/).waitFor();
   // a month picked from the bars is told in the year's place: with the keys, and with a press on its column
   const bars = glance.getByRole("slider");
   await bars.focus();
   await bars.press("Home");
   for (let i = 0; i < 9; i++) await bars.press("ArrowRight");
-  await glance.getByText(/^2026 年 10 月(留下|多花)了$/).waitFor();
+  await glance.getByText(/^2026\s年\s10\s月(留下|多花)了$/).waitFor();
   assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[9], yearOut[9]]);
   await glance.getByRole("button", { name: "看 10 月的小结", exact: true }).waitFor();
   await bars.press("Escape");
