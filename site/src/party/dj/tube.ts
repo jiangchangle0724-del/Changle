@@ -83,9 +83,27 @@ export function tapFirst(): boolean {
   const w = window as unknown as { __tubeTapFirst?: boolean };
   if (typeof w.__tubeTapFirst === "boolean") return w.__tubeTapFirst;
   const ua = navigator.userAgent;
-  const ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const safari = /Safari\//.test(ua) && !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)\//.test(ua);
-  return ios || safari;
+  return ios() || safari;
+}
+
+/** An iPhone or iPad, in any browser (an iPad says it's a Mac, with a touch screen). (The unit tests ask for it: `__tubeIos`.) */
+function ios(): boolean {
+  const w = window as unknown as { __tubeIos?: boolean };
+  if (typeof w.__tubeIos === "boolean") return w.__tubeIos;
+  const ua = navigator.userAgent;
+  return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/** Whether this iPhone or iPad stopped a night's first song not long ago, for want of a tap (`now`: it just did; false: it doesn't any more). */
+function stopsToday(now?: boolean): boolean {
+  try {
+    if (now) localStorage.setItem(STOPS_KEY, String(Date.now()));
+    else if (now === false) localStorage.removeItem(STOPS_KEY);
+    return Date.now() - Number(localStorage.getItem(STOPS_KEY) ?? 0) < STOPS_FOR_MS;
+  } catch {
+    return false;
+  }
 }
 
 /** YouTube's errors that mean this video won't play here whatever we do: a bad id (2), removed or
@@ -187,8 +205,22 @@ const TOUCH_MS = 1500;
  * locked, another app's sound, a browser saving power): it's asked to play on, as often as this.
  */
 const ON_AGAIN_MS = 1000;
-/** Stopped again this soon after it was played on: it's meant (a remote's or a headset's pause, which no page is told of). */
+/**
+ * Stopped again this soon after it was played on: it's meant (a remote's or a headset's pause, which no page is told of). An
+ * iPhone or iPad shows a finger on the video, and stops videos for reasons of its own: there it's played on twice first.
+ */
 const MEANT_MS = 6000;
+const MEANT_AFTER = 1;
+const MEANT_AFTER_IOS = 2;
+/** A finger or a click on the video, and it plays this soon after: theirs. */
+const PRESS_MS = 2500;
+/** The room's 暂停 this soon after it was told of a stop here is its answer to that. */
+const ANSWER_MS = 3000;
+/** A tap on a video that waits for one, and it still doesn't play after this long: asked to, which the tap has allowed. */
+const NUDGE_MS = 700;
+/** An iPhone or iPad that stopped a night's first song today would stop the next one too: it isn't tried again for this long (the cover to tap comes at once). */
+const STOPS_KEY = "changle.dj.tap";
+const STOPS_FOR_MS = 12 * 3600_000;
 /** It won't play on for this long: the room's paused after all. A browser that wants a tap says so soon; elsewhere it may be an ad, which takes its time. */
 const GIVE_UP_MS = 6000;
 const GIVE_UP_AD_MS = 45_000;
@@ -260,10 +292,16 @@ export class Tube {
   /** since when it's paused though its song plays, and when the room was last told */
   private handAt = 0;
   private handSaid = 0;
+  /** when the room was last told of a stop here, whatever's happened since */
+  private toldAt = -Infinity;
+  /** when a song the room had paused went on here with nobody's hand on it, and was held again */
+  private heldAt = -Infinity;
   /** when someone here last clicked the video; when it was last asked to play on, and last did */
   private touchedAt = -Infinity;
   private onAgainAt = 0;
   private carriedAt = -Infinity;
+  /** how often in a row it's been played on, each stop right after the last */
+  private carried = 0;
   /** the room was paused for a stop nobody meant: seen again, it plays on */
   private lost = false;
   /** when its picture last moved in this song, and how often it's been loaded again */
@@ -278,12 +316,25 @@ export class Tube {
 
   constructor(private h: Hooks) {
     this.armed = !tapFirst();
+    this.refused = ios() && stopsToday();
     document.addEventListener("visibilitychange", this.seen);
   }
 
-  /** Someone clicked the video here (a stop right then is theirs). */
+  /** Someone clicked the video here, or put a finger on it (a stop right then is theirs). */
   touched() {
     this.touchedAt = performance.now();
+    // (it waits for this very tap. YouTube's player may only bring up its buttons for it: asked to play as well, which the tap
+    // has allowed it from now on)
+    if (this.step !== "tap") return;
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
+      const p = this.p;
+      if (this.gone || !p || this.step !== "tap") return;
+      const st = p.getPlayerState();
+      if (st === PLAYING || st === BUFFERING) return;
+      this.note(`tapped, and it doesn't play (${st}): asked to`);
+      p.playVideo();
+    }, NUDGE_MS);
   }
 
   /** The page in sight again (a phone unlocked, back from another app): what stopped meanwhile plays on. */
@@ -502,6 +553,12 @@ export class Tube {
   /** 暂停 (the room's, from a phone): the song held where it is, quiet; `play` carries it on. */
   pause() {
     if (this.gone || !this.going || this.step === "paused") return;
+    // (the room's answer to a stop here, and somebody has pressed it on again meanwhile: the room goes on with it)
+    if (this.step === "on" && !this.handAt && performance.now() - this.toldAt < ANSWER_MS) {
+      this.toldAt = -Infinity;
+      this.note("paused by the room for a stop that's over: on");
+      return this.h.hand(true, this.video);
+    }
     window.clearTimeout(this.timer);
     this.wasOn = this.step === "on";
     this.p?.pauseVideo();
@@ -619,8 +676,7 @@ export class Tube {
             onReady: () => this.ready(),
             onStateChange: (e) => {
               if (e.data === ENDED) this.look();
-              // (held by the room, and it plays: someone clicked it here)
-              if (e.data === PLAYING && this.step === "paused" && this.wasOn && performance.now() - this.stepAt > 300) this.h.hand(true, this.video);
+              if (e.data === PLAYING && this.step === "paused" && this.wasOn && performance.now() - this.stepAt > 300) this.wentOn();
             },
             onError: (e) => this.failed(e.data),
             onAutoplayBlocked: () => {
@@ -638,6 +694,24 @@ export class Tube {
         if (this.video) this.to("none", "offline");
       },
     );
+  }
+
+  /**
+   * The room has it paused, and it plays: somebody pressed it on here, and the room goes on with it. On an iPhone or iPad only
+   * with a finger seen on it: those hand a video its sound back after a call or another sound, and it plays on by itself
+   * (Steve on Dec 26: "视频点了暂停过一会却会自动播放"). Held again then; on once more right after that, it's meant (a headset's key).
+   */
+  private wentOn() {
+    const at = performance.now();
+    // (a finger is seen a moment after it lands)
+    window.setTimeout(() => {
+      if (this.gone || !this.p || this.step !== "paused") return;
+      // (or it was a stop nobody meant that paused the room: over now)
+      if (!ios() || this.lost || this.touchedAt > at - PRESS_MS || at - this.heldAt < MEANT_MS) return this.h.hand(true, this.video);
+      this.heldAt = at;
+      this.note("played on by itself while paused: held again");
+      this.p.pauseVideo();
+    }, 300);
   }
 
   private ready() {
@@ -764,6 +838,7 @@ export class Tube {
     if (!p || this.step === "tap") return;
     this.armed = this.proved = false;
     this.refused = true;
+    if (ios()) stopsToday(true);
     // (one that was heard and wouldn't play on: from where it was)
     let t = 0;
     try {
@@ -979,7 +1054,8 @@ export class Tube {
         if (st === PAUSED) {
           if (!this.handAt) this.handAt = now;
           const stopped = now - this.handAt;
-          const meant = this.touchedAt > this.handAt - TOUCH_MS || this.handAt - this.carriedAt < MEANT_MS;
+          const again = this.handAt - this.carriedAt < MEANT_MS && this.carried >= (ios() ? MEANT_AFTER_IOS : MEANT_AFTER);
+          const meant = this.touchedAt > this.handAt - TOUCH_MS || again;
           const given = stopped > (tapFirst() ? GIVE_UP_MS : GIVE_UP_AD_MS);
           if (!meant && !given) {
             if (stopped < HAND_MS || now - this.onAgainAt < ON_AGAIN_MS) return;
@@ -989,14 +1065,17 @@ export class Tube {
             return;
           }
           if (stopped > HAND_MS && now - this.handSaid > HAND_AGAIN_MS) {
-            this.handSaid = now;
+            this.handSaid = this.toldAt = now;
             this.lost = !meant;
             this.h.hand(false, this.video);
           }
           return;
         }
         // (played on by itself: stopped again at once, it's someone's doing)
-        if (st === PLAYING && this.handAt && this.onAgainAt) this.carriedAt = now;
+        if (st === PLAYING && this.handAt && this.onAgainAt) {
+          this.carried = this.handAt - this.carriedAt < MEANT_MS ? this.carried + 1 : 1;
+          this.carriedAt = now;
+        }
         if (st === PLAYING) this.handAt = this.onAgainAt = 0;
         // (nothing moves and nothing's said: from where it was, muted till its picture moves)
         if (st !== PLAYING && now - this.movedAt > STUCK_MS && this.reloads < STUCK_TIMES && document.visibilityState === "visible") {

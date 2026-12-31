@@ -56,7 +56,7 @@ window.YT = { Player: function (el, o) {
   };
   this.isMuted = () => S.muted;
   this.setVolume = () => {};
-  this.cueVideoById = (id) => { halt(); S.video = id; S.t = 0; set(-1); setTimeout(() => set(5), 80); };
+  this.cueVideoById = (id, start) => { halt(); note('cue', id); S.video = id; S.t = start || 0; set(-1); setTimeout(() => set(5), 80); };
   // (what it says comes late, as the real one's messages do: for a moment it's still the video before's)
   let late = null;
   const said = () => (late && performance.now() < late.till ? late : { state: S.state, t: inAd() ? 0 : S.t });

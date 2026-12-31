@@ -19,6 +19,8 @@ const SAME_HELD_S = 2.5;
 /** The video this far from where the room has it: the room's told, at most this often. */
 const APART_MS = 600;
 const PLACE_GAP_MS = 3000;
+/** On an iPhone or iPad: how often it's looked at whether a finger has been on the video. */
+const TOUCH_LOOK_MS = 120;
 /** The room still has a song on this long after it ended here: said again. */
 const OVER_AGAIN_MS = 4000;
 /** what the DJ gave way to, for a song on YouTube itself (out.ts): no video of this player's */
@@ -220,18 +222,23 @@ export function TubePlayer({
   // a click on the video goes to YouTube's page inside it, and the keys would too from then on (F, M, a
   // remote's OK): this page has them back, and hears of the hand on the mouse (its buttons come up)
   useEffect(() => {
-    const out = () =>
-      window.setTimeout(() => {
-        const at = document.activeElement;
-        if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
-        // (a click on it: a stop right now is theirs, tube.ts)
-        tube.current?.touched();
-        at.blur();
-        window.focus();
-        window.dispatchEvent(new PointerEvent("pointermove"));
-      }, 0);
+    const look = () => {
+      const at = document.activeElement;
+      if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
+      // (a click on it: a stop right now is theirs, tube.ts)
+      tube.current?.touched();
+      at.blur();
+      window.focus();
+      window.dispatchEvent(new PointerEvent("pointermove"));
+    };
+    const out = () => window.setTimeout(look, 0);
     window.addEventListener("blur", out);
-    return () => window.removeEventListener("blur", out);
+    // (an iPhone's or iPad's window says nothing when a finger lands in there, Dec 26: looked at instead)
+    const id = appleTouch() ? window.setInterval(look, TOUCH_LOOK_MS) : 0;
+    return () => {
+      window.removeEventListener("blur", out);
+      window.clearInterval(id);
+    };
   }, []);
 
   // YouTube's player loads as soon as a song from YouTube is asked for, not on its drop

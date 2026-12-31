@@ -1503,10 +1503,10 @@ class FakeYt {
     return this.muted;
   }
   setVolume() {}
-  cueVideoById(id: string) {
+  cueVideoById(id: string, start = 0) {
     this.halt();
     this.video = id;
-    this.t = 0;
+    this.t = start;
     this.set(-1);
     setTimeout(() => this.set(5), 10);
   }
@@ -1796,6 +1796,58 @@ await test("tube: an ad before a song holds it back (Dec 22): where the song rea
   ok(await until(() => b.t.status === "playing", 5000) && Math.abs(FakeYt.last!.t - 45) < 0.6, `dragged while the ad's on: it picks up there once it's over (${FakeYt.last!.t.toFixed(1)} s)`);
   b.t.dispose();
   delete FakeYt.conf.ads.fffffffffff;
+});
+
+await test("tube: on an iPad (Steve on Dec 26: 会这样黑屏幕，点了电视那一端也不行; 视频点了暂停过一会却会自动播放): the first song waits under its own cover for the tap; what's paused stays so unless a finger pressed it on", async () => {
+  gw.__tubeTapFirst = gw.__tubeIos = true;
+  FakeYt.conf.sound = false;
+  const { t, said } = tvTube();
+  t.play("ffffffffff1", Date.now(), performance.now());
+  ok(await until(() => t.status === "tap", 4000), "the browser stops it: a tap's wanted");
+  const p = FakeYt.last!;
+  ok(await until(() => p.state === 5, 500) && !p.muted, `under YouTube's cover with its play button, its sound on, not a paused black picture (${p.state})`);
+  await sleep(500);
+  ok(t.status === "tap" && p.state === 5, "and it waits there");
+  // another one put on meanwhile: its cover, not a try that would only stop too
+  t.play("ffffffffff2", Date.now(), performance.now());
+  ok(await until(() => p.video === "ffffffffff2" && p.state === 5, 500) && t.status === "tap" && p.heard.length === 0, "a song asked for meanwhile: its own cover, at once");
+  // a tap that only brings up the player's buttons: it has let the player play all the same
+  p.activated = true;
+  t.touched();
+  ok(await until(() => said.includes("playing:ffffffffff2"), 2000), "tapped: it plays, even if the tap only brought up its buttons");
+  // the room's 暂停, and the video going on by itself (its sound handed back after a call)
+  await sleep(50);
+  (t as unknown as { touchedAt: number }).touchedAt = -Infinity;
+  t.pause();
+  ok(p.state === 2, "暂停");
+  await sleep(350);
+  said.length = 0;
+  p.playVideo();
+  ok(await until(() => p.state === 1, 500), "(it plays on by itself)");
+  ok(await until(() => p.state === 2, 1000) && !said.some((x) => x.startsWith("hand")), "held again: 暂停 stays 暂停");
+  // a finger on it: the room goes on with it
+  (t as unknown as { heldAt: number }).heldAt = -Infinity;
+  await sleep(350);
+  p.tap();
+  t.touched();
+  ok(await until(() => said.includes("hand:true:ffffffffff2"), 1000) && p.state === 1, "pressed with a finger: the room plays on");
+  t.play("ffffffffff2", Date.now(), performance.now());
+  ok(await until(() => t.status === "playing", 1000), "on");
+  // stopped by a finger and pressed on again before the room's answer comes
+  said.length = 0;
+  t.touched();
+  (p as unknown as { halt(): void }).halt();
+  (p as unknown as { set(n: number): void }).set(2);
+  ok(await until(() => said.includes("hand:false:ffffffffff2"), 1500), "paused with a finger: the room's told");
+  p.tap();
+  ok(await until(() => p.state === 1, 500), "(and pressed on again at once)");
+  await sleep(150);
+  t.pause();
+  ok(p.state === 1 && said.at(-1) === "hand:true:ffffffffff2", "the room's answer doesn't stop it again: the room goes on with it");
+  t.dispose();
+  delete gw.__tubeTapFirst;
+  delete gw.__tubeIos;
+  FakeYt.conf.sound = true;
 });
 
 await test("tube: a browser that wants a tap: one tap on it while it waits ready, and it starts by itself; untapped, it asks for a tap instead of starting (the DJ plays on)", async () => {
