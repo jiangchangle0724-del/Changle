@@ -42,6 +42,8 @@
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
+//   POST /tuan/api/orders/<code>/report       告诉温村好物 (T201): its shop is silent, or something else is wrong with it (x-tail; { why, words, reach }), for the site's owner
+//   POST /tuan/api/shops/<slug>/report        告诉温村好物: something's wrong with a shop, or a good of it ({ why, words, reach, good? }), for the site's owner alone (src/engine/reports.ts)
 //   POST /tuan/api/orders/<code>/issue        订单有问题: its buyer says what went wrong (x-tail; { kind, items, words, photos }), once, within two weeks of having it (src/engine/issue.ts)
 //   POST /tuan/api/orders/<code>/issue/photos a picture of what went wrong (x-tail), before the problem goes in
 //   GET  /tuan/api/orders/<code>/talk         订单留言: what's written on it (x-tail), and it's seen; POST: write ({ ready } or { words, photos }; src/engine/talk.ts)
@@ -69,6 +71,7 @@
 //   GET  /tuan/api/owner/tasks                open work for the owner, oldest first (?cursor=)
 //   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
 //   GET  /tuan/api/owner/faults               出错的地方: what broke on people's phones and on the server, the last seven days (POST /tuan/api/oops tells of one)
+//   GET  /tuan/api/owner/reports              告诉温村好物 (T201): what buyers told of shops, still to be looked at; POST …/<id> { do: close | stop | open }: done with it, its shop stopped, or put back
 //   GET  /tuan/api/owner/promos               站长 · 推广: what every shop promotes, in either place, and what came of it; POST { place, offerId, name } takes one down
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
@@ -180,7 +183,7 @@ import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
-import { contactHint, type AiItem, type AiXhs, type FaultsPage, type WhoIsIn, type WritePage, type Wrote } from "../api";
+import { contactHint, type AiItem, type AiXhs, type FaultsPage, type ReportsPage, type WhoIsIn, type WritePage, type Wrote } from "../api";
 import { copiesOf, customPhotoKey, dropTalkPhotos, talkPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
@@ -202,7 +205,7 @@ import { bareGoods, putPictures } from "./pictures";
 import { costGoods, costsIn, setCosts } from "./costs";
 import { addWait, dropWait, expireWaits, fillDaily, goodStands, letGo, phonesWaiting, setStock, stillWaits, stockOf, tellBack, wireWait } from "./stock";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanAt, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
-import { bookingNotice, customNotice, paidNotice } from "../engine/notice";
+import { bookingNotice, customNotice, paidNotice, reportNotice } from "../engine/notice";
 import { paidAnew, type Paid } from "../engine/pay";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
 import { callsOf, sampleCalls, waitingNos } from "../engine/screen";
@@ -214,6 +217,8 @@ import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customOwed, custom
 import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema, reading } from "./schema";
 import { anyMissed, expireFaults, faultsOf, missed, saveFaults, saveMissed } from "./faults";
+import { closeReport, expireReports, keepReport, reportsOf, stopShop } from "./reports";
+import { readReport } from "../engine/reports";
 import { browserOf, readFault } from "../engine/faults";
 import { goodWords, keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
@@ -410,6 +415,9 @@ const SIGNINS_PER_NETWORK = 60;
 const WRONG_PER_ORDER = 30;
 /** Sends of an application one network may make in a day (sending one again counts), and the new applications the whole tool takes in a day. */
 const APPLY_PER_NETWORK = 10;
+/** 告诉温村好物 (T201): how many a network may send in a day, and how many of a day's the owner is mailed of. */
+const REPORTS_PER_NETWORK = 6;
+const REPORTS_MAILED = 5;
 const APPLY_PER_DAY = 30;
 const APPLY_ALL = "apply:all";
 /** A new application is mailed to the owners seen here in the last half year, two at most. */
@@ -1363,6 +1371,26 @@ async function askOne(req: Request, env: Env, ctx: ExecutionContext | undefined,
   const question = await addQuestion(db, book.shop.id, item.name, input.words, input.asker, now);
   await afterwards(ctx, tellAsked(env, book.shop, question.id, item.name, input.words, now));
   return json(question satisfies PublicQuestion, 201);
+}
+
+/**
+ * 告诉温村好物 (T201): something's wrong with a shop, with a good of it, or with an order it's silent on. Kept for the site's owner, who's
+ * mailed of the day's first few (what it's about, and never who told). The shop hears nothing of it.
+ */
+async function tellSite(req: Request, env: Env, ctx: ExecutionContext | undefined, shop: Shop, order: string, now: number): Promise<Response> {
+  const db = env.DB;
+  if (shop.demo) return refuse("demo");
+  const sent = await body(req, REVIEW_BODY_MAX);
+  const report = sent && readReport(sent);
+  if (!report) return refuse("bad");
+  if ((await bump(db, `report:${await networkOf(req)}`, now)) > REPORTS_PER_NETWORK) return refuse("limit");
+  const [offerId, itemId] = typeof sent.good === "string" ? sent.good.split(".") : [];
+  const book = offerId && OFFER_RE.test(offerId) ? await publicBook(db, offerId) : null;
+  const item = book?.shop.id === shop.id ? book.items.find((one) => one.id === itemId) : undefined;
+  const kept = await keepReport(db, makeCode(rand, 12, true), { shopId: shop.id, order, ...(item ? { good: fullName(item), goodRef: `${offerId}.${item.id}` } : {}) }, report, now);
+  if (kept && (await bump(db, "report:mailed", now)) <= REPORTS_MAILED)
+    await afterwards(ctx, ownersSince(db, now - OWNER_SEEN_MS, OWNERS_TOLD).then((owners) => mailEach(env, owners, reportNotice(shop.name, report.why, item ? fullName(item) : ""), "/my/owner")));
+  return json({ ok: true }, 201);
 }
 
 /** 商品问答: the phones of a shop's people that asked to be told hear of a question. */
@@ -5600,6 +5628,10 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now, url);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
+  if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "report" && post) {
+    const shop = await shopBySlug(db, b);
+    return shop && shop.status !== "pending" ? tellSite(req, env, ctx, shop, "", now) : refuse("notfound");
+  }
   // 在线预约 (T80)
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "booking" && get) return seeBook(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "booking.ics" && get) return bookingCalendar(db, url, b, now);
@@ -5679,6 +5711,10 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "answers" && post) return answerMine(req, env, ctx, b, now);
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, ctx, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
+    if (n === 3 && c === "report" && post) {
+      const found = await findMine(req, env, ctx, b, now);
+      return found instanceof Response ? found : tellSite(req, env, ctx, found.book.shop, found.order.code, now);
+    }
     if (n === 3 && c === "talk") return get ? seeTalk(req, env, ctx, b, now) : post ? writeTalk(req, env, ctx, b, now) : refuse("notfound");
     if (n === 3 && c === "pictures" && post) return talkPhoto(req, env, ctx, b, now);
     if (get && c === "pictures" && (n === 4 || (n === 5 && parts[4] === "s"))) return talkPicture(req, env, ctx, b, d ?? "", n === 5, now);
@@ -5737,6 +5773,20 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (who instanceof Response) return who;
     if (!who.owner) return refuse("forbidden");
     return json({ faults: await faultsOf(db, now) } satisfies FaultsPage);
+  }
+  // 告诉温村好物 (T201): what buyers told of shops, and what's done about one
+  if ((n === 2 || n === 3) && a === "owner" && b === "reports" && (n === 2 ? get : post)) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    if (post) {
+      const input = await body(req, 100);
+      if (input?.do === "close") await closeReport(db, c, now);
+      else if (input?.do === "stop" || input?.do === "open") {
+        if (!(await stopShop(db, c, input.do === "stop"))) return refuse("notfound");
+      } else return refuse("bad");
+    }
+    return json({ reports: await reportsOf(db) } satisfies ReportsPage);
   }
   // 推广 (T179): what every shop promotes, and one of them taken down
   if (n === 2 && a === "owner" && b === "promos" && (get || post)) {
@@ -6067,6 +6117,7 @@ export default {
         await expireRuns(env.DB, Date.now()).catch((e) => missed("runs cleanup", e, "failed"));
         await expireWaits(env.DB, Date.now()).catch((e) => missed("waits cleanup", e, "failed"));
         await expireFaults(env.DB, Date.now()).catch((e) => missed("faults cleanup", e, "failed"));
+        await expireReports(env.DB, Date.now()).catch((e) => missed("reports cleanup", e, "failed"));
         await expireSeats(env.DB, Date.now()).catch((e) => missed("seats cleanup", e, "failed"));
         await Promise.all([clearTalks(env.DB, Date.now() - TALK_KEPT), clearUnsent(env.DB, Date.now())]).then((gone) => dropTalkPhotos(env, gone.flat())).catch((e) => missed("talks cleanup", e, "failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)

@@ -1239,7 +1239,8 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   const shared = await buyer.evaluate(() => (window as unknown as { shared?: ShareData }).shared);
   const link = `${new URL(buyer.url()).origin}/tuan/t/${id}?from=${mine.order.ref}`;
   expect(shared?.url).toBe(link);
-  expect(shared?.text).toBe("一起在 大米团（测试） 下单吧");
+  // (these phones are iPhones, and an iPhone gets the link alone: with words beside it, Copy in its share sheet leaves the link behind)
+  expect(shared?.text).toBeUndefined();
   await buyer.keyboard.press("Escape");
   await expect(buyer.locator(".sheet")).toHaveCount(0);
   await fits(buyer, "an order's page, inviting friends");
