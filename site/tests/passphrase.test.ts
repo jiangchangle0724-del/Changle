@@ -1,10 +1,10 @@
 /* 接头暗号: the words, the rules, and what each phone is told. Run with `npx tsx tests/passphrase.test.ts` */
 import assert from "node:assert/strict";
-import { PASS_WORDS } from "../src/data/passphrase";
+import { countWords, EXTRAS, PASS_WORDS, type Extra } from "../src/data/passphrase";
 import { keyCode, keyLink, readKey } from "../src/party/passphrase/keycode";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { FLIP_MS } from "../src/shared/engine/games/passphrase";
-import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, flip, foul, isZh, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table } from "../src/shared/passphrase/rules";
+import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, extrasOf, flip, foul, isZh, medals, mixedIn, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table } from "../src/shared/passphrase/rules";
 import type { Action, PassphraseView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { publicView } from "../src/tv/views";
 
@@ -20,30 +20,77 @@ const dice = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147
 test("the words: enough of them, none twice, short enough for a card", () => {
   for (const [lang, packs] of Object.entries(PASS_WORDS))
     for (const [pack, list] of Object.entries(packs)) {
-      assert.ok(list.length >= (pack === "all" ? 400 : 60), `${lang} ${pack}: ${list.length}`);
+      assert.ok(list.length >= { all: 1000, night: 240 }[pack as string]! || (pack !== "all" && pack !== "night" && list.length >= 100), `${lang} ${pack}: ${list.length}`);
       assert.equal(new Set(list.map((w) => w.toLowerCase())).size, list.length, `${lang} ${pack} has one twice`);
-      for (const w of list) assert.ok(lang === "zh" ? /^\p{Script=Han}{1,5}$/u.test(w) : w.split(" ").every((x) => x.length <= 10), w);
+      for (const w of list) assert.ok(lang === "zh" ? /^\p{Script=Han}{1,5}$/u.test(w) : w.split(" ").length <= 2 && w.split(" ").every((x) => /^[A-Za-z]{1,10}$/.test(x)), w);
+      // (the code for the captains writes a place in a list with eleven bits)
+      assert.ok(list.length < 2047, `${lang} ${pack}`);
     }
+  for (const lang of ["zh", "en"] as const) {
+    assert.ok(countWords(lang) >= 2000, `${lang}: ${countWords(lang)}`);
+    const mild = (["all", ...EXTRAS] as const).flatMap((p) => PASS_WORDS[lang][p]).map((w) => w.toLowerCase());
+    assert.equal(new Set(mild).size, mild.length, `${lang}: a word in two packs`);
+  }
+});
+
+test("the grown-ups' words: nobody young is in them, and nothing rude is in the others", () => {
+  const night = [...PASS_WORDS.zh.night, ...PASS_WORDS.en.night];
+  const young = /校服|学生|小孩|儿童|宝宝|少女|少年|萝莉|正太|幼|童|teen|school|student|child|kid|baby|\bgirl|\bboy|young|lolita|babysitter/i;
+  for (const w of night) assert.ok(!young.test(w), w);
+  const rude = /情趣|避孕|裸|内裤|丁字裤|床戏|性感|一夜|condom|lingerie|stripper|vibrator|nude|thong|lube|hookup|threesome/i;
+  for (const lang of ["zh", "en"] as const) for (const p of ["all", ...EXTRAS] as const) for (const w of PASS_WORDS[lang][p]) assert.ok(!rude.test(w), `${p}: ${w}`);
 });
 
 test("a table: 25 words, none like another, none from the last ones; nine, eight, seven and one", () => {
   for (const lang of ["zh", "en", "mix"] as const)
-    for (const van of [false, true]) {
+    for (const extras of [[], ["van"], ["food", "net", "tale"], [...EXTRAS]] as Extra[][]) {
+      const van = extras.length > 0;
       let seen: string[] = [];
       for (let k = 1; k <= 60; k++) {
-        const words = dealWords({ lang, van, recent: seen, rand: dice(k) });
+        const words = dealWords({ lang, extras, recent: seen, rand: dice(k) });
         assert.equal(new Set(words).size, 25, `${lang} ${van}`);
         if (!van) for (const w of words) assert.ok(!seen.includes(w), `${w} again`);
         for (let i = 0; i < 25; i++) for (let j = 0; j < i; j++) assert.ok(!tooClose(words[i], words[j]), `${words[i]} / ${words[j]}`);
         const n = (f: (w: string) => boolean) => words.filter(f).length;
         assert.ok(lang === "mix" ? [12, 13].includes(n(isZh)) : n(isZh) === (lang === "zh" ? 25 : 0));
-        assert.equal(n((w) => PASS_WORDS.zh.van.includes(w) || PASS_WORDS.en.van.includes(w)), van ? 8 : 0);
+        const from = (p: Extra) => n((w) => PASS_WORDS.zh[p].includes(w) || PASS_WORDS.en[p].includes(w));
+        assert.equal(EXTRAS.reduce((sum, p) => sum + from(p), 0), mixedIn(extras.length), `${lang} ${extras}`);
+        for (const p of EXTRAS) assert.ok(extras.includes(p) ? from(p) >= 1 : from(p) === 0, `${lang} ${extras}: ${p}`);
+        assert.equal(n((w) => (PASS_WORDS.zh.night.includes(w) && !PASS_WORDS.zh.all.includes(w)) && !EXTRAS.some((p) => PASS_WORDS.zh[p].includes(w))), 0);
         seen = [...seen.filter((w) => !words.includes(w)), ...words].slice(-75);
         const t = newTable({ words, lang, coop: k % 2 === 0, rand: dice(k + 7) });
         const c = (o: Owner) => t.key.filter((x) => x === o).length;
         assert.deepEqual([c(t.first), c(t.first === "red" ? "blue" : "red"), c("civil"), c("killer")], [9, 8, 7, 1]);
       }
     }
+});
+
+test("午夜场: the grown-ups' words and nothing else; packs from a phone: only those there are", () => {
+  for (const lang of ["zh", "en", "mix"] as const) {
+    let seen: string[] = [];
+    for (let k = 1; k <= 40; k++) {
+      const words = dealWords({ lang, night: true, extras: ["work"], recent: seen, rand: dice(k) });
+      assert.equal(words.length, 25);
+      for (const w of words) assert.ok((PASS_WORDS.zh.night.includes(w) || PASS_WORDS.en.night.includes(w)) && !seen.includes(w), w);
+      seen = [...seen, ...words].slice(-75);
+    }
+  }
+  assert.deepEqual(extrasOf(["work", "van", "van", "night", "all", 3, null]), ["van", "work"]);
+  assert.deepEqual(extrasOf("van"), []);
+  assert.deepEqual([0, 1, 2, 3, 4, 7].map(mixedIn), [0, 8, 11, 14, 16, 16]);
+});
+
+test("the medals: the best clue's captain, the sharpest ears, the wrong doors, the assassin's", () => {
+  const turns = [{ team: "red" as const, word: "x", n: 3, hits: [1, 2, 3] }, { team: "blue" as const, word: "y", n: 1, hits: [9] }];
+  const callers = { red: "a", blue: "b" };
+  assert.deepEqual(medals({ turns, callers, knocks: { c: { hit: 3, miss: 1 }, d: { hit: 1, miss: 2, killer: true } } }), [
+    { what: "caller", who: ["a"], n: 3 },
+    { what: "ears", who: ["c"], n: 3 },
+    { what: "killer", who: ["d"], n: 1 },
+    { what: "doors", who: ["d"], n: 2 },
+  ]);
+  assert.deepEqual(medals({ turns: [], callers, knocks: {} }), []);
+  assert.deepEqual(medals({ turns, callers, knocks: { c: { hit: 2, miss: 0 }, d: { hit: 2, miss: 0 }, e: { hit: 2, miss: 0 } } }).map((m) => m.what), ["caller"], "three with the same are no medal");
 });
 
 const T = (words: string[], up: number[] = []) => ({ words, up: words.map((_, i) => up.includes(i)) });
@@ -206,22 +253,27 @@ test("what the captain had in mind: their own cards that are still open, once ea
 test("the captains' code: the whole key, on any phone, and nothing wrong on one with other words", () => {
   for (let k = 0; k < 60; k++) {
     const lang = (["zh", "en", "mix"] as const)[k % 3];
-    const words = dealWords({ lang, van: k % 2 === 0, recent: [], rand: dice(k + 1) });
-    const t = newTable({ words, lang, coop: k % 5 === 0, rand: dice(k + 9) });
-    assert.deepEqual(readKey(keyCode(t)), { owners: t.key, words, first: t.first, coop: t.coop });
+    const night = k % 4 === 3;
+    const words = dealWords({ lang, extras: k % 2 === 0 ? [...EXTRAS] : [], night, recent: [], rand: dice(k + 1) });
+    const t = newTable({ words, lang, coop: k % 5 === 0, night, rand: dice(k + 9) });
+    assert.deepEqual(readKey(keyCode(t)), { owners: t.key, words, first: t.first, coop: t.coop, night });
     const link = new URL(keyLink(t));
     assert.equal(link.origin + link.pathname, "https://changle.ca/g/passphrase/play");
     assert.equal(link.searchParams.get("c"), keyCode(t));
     // (the router lets this through: router.ts)
     assert.match(link.searchParams.get("c")!, /^[A-Za-z0-9_-]{1,2400}$/);
-    assert.ok(link.href.length <= 110, "short enough to scan off a phone");
+    // (a code of 45 squares holds 122 letters: one more, and its squares are smaller)
+    assert.ok(link.href.length <= 122, "short enough to scan off a phone");
     // the other phone has another version of the lists: the colours, and no words rather than wrong ones
     const other = keyCode({ ...t, words: [...words.slice(1), words[0]] });
     const mixed = keyCode(t).slice(0, 2) + other.slice(2, 3) + keyCode(t).slice(3);
     if (mixed !== keyCode(t)) assert.deepEqual(readKey(mixed)?.words ?? null, null);
   }
-  const code = keyCode(newTable({ words: dealWords({ lang: "zh", van: false, recent: [], rand: dice(3) }), lang: "zh", coop: false, rand: dice(4) }));
-  for (const bad of ["", "A", code.slice(0, 40), `${code.slice(0, 20)}*${code.slice(21)}`, "Aa9".repeat(20), "A".repeat(61)]) assert.equal(readKey(bad), null, bad);
+  const code = keyCode(newTable({ words: dealWords({ lang: "zh", recent: [], rand: dice(3) }), lang: "zh", coop: false, rand: dice(4) }));
+  for (const bad of ["", "A", code.slice(0, 40), `${code.slice(0, 20)}*${code.slice(21)}`, "Aa9".repeat(20), "A".repeat(61), "Q".repeat(74)]) assert.equal(readKey(bad), null, bad);
+  // a code off a phone whose page has been open since before there were packs
+  const was = readKey("IZfaaqCWWaqqFAAAABAEAJAQAZAkAxBABJBkBxCACJCQCZCkCxDADJDQDZDkDx");
+  assert.ok(was === null || was.owners.length === 25);
 });
 
 /* ------------------------------------------------------------------ a table of phones */
@@ -488,6 +540,11 @@ test("the end: the losers pay, twice for the assassin; again has other captains"
 test("the sand-glass runs out on whoever is slow", () => {
   const t = table(4);
   t.g("p0", "how", { timer: true, lang: "en", van: true });
+  assert.deepEqual([t.view("p1").packs, t.view("p1").van, t.view("p1").night], [["van"], true, false], "from a phone that knows no packs");
+  t.g("p0", "how", { packs: ["tale", "food", "nonsense"] });
+  assert.deepEqual([t.view("p1").packs, t.view("p1").van], [["food", "tale"], false]);
+  t.g("p1", "how", { night: true });
+  assert.equal(t.view("p1").night, false, "only the host");
   t.g("p0", "deal");
   const team = t.view("p0").team;
   assert.equal(t.view("p0").lang, "en");
@@ -523,6 +580,38 @@ test("a phone goes dark, someone leaves, someone comes late", () => {
   // and with too few of them left it goes back to the teams, without breaking
   for (const p of [...t.ids]) if (p !== "p0") t.act(p, { a: "leave" });
   assert.ok(["setup", "call", "pick", "cover"].includes(t.view("late").phase));
+});
+
+test("午夜场 at a table: the host's switch, its own words, and everybody told; medals once it is over", () => {
+  const t = table(6);
+  t.g("p0", "how", { night: true });
+  t.g("p0", "deal");
+  const v = t.view("p3");
+  assert.equal(v.night, true);
+  assert.ok(v.words.every((w) => PASS_WORDS.zh.night.includes(w)));
+  assert.equal(v.medals, undefined, "none before it is over");
+  const team = v.team;
+  const cap = t.cap();
+  const key = t.view(cap).key!;
+  t.g(cap, "call", { word: CLUE, n: 3 });
+  const ours = key.flatMap((o, i) => (o === team ? [i] : []));
+  const guess = t.eat();
+  t.all(ours[0]);
+  t.all(ours[1]);
+  t.all(key.indexOf("killer"));
+  const w = t.view("p3");
+  assert.equal(w.phase, "end");
+  assert.deepEqual(w.medals, [
+    { what: "caller", who: [cap], n: 2 },
+    { what: "ears", who: guess, n: 2 },
+    { what: "killer", who: guess, n: guess.length },
+  ]);
+  // back to the teams: the switch stays as it was until the host turns it off
+  t.g("p0", "teams");
+  assert.equal(t.view("p0").night, true);
+  t.g("p0", "how", { night: false });
+  t.g("p0", "deal");
+  assert.equal(t.view("p0").night, false);
 });
 
 test("a whole game by phones that lift at random, two to twelve", () => {

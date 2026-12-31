@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""接头暗号's three pictures for its card (看图就会, src/games/rules/frames.ts): the game's own cards and people on
+"""接头暗号's three pictures for its card (看图就会, src/games/rules/frames.ts): the game's own windows and people on
 额头便利贴's stage (passphrase_stage.tsx).
 
-  python3 scripts/art/passphrase_how.py [address] [key call flip] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
+  python3 scripts/art/passphrase_how.py [address] [eyes word knock] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
 
-Writes public/art/v1/how/passphrase-{key,call,flip}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
+Writes public/art/v1/how/passphrase-{eyes,word,knock}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
 in place (docs/ART.md): give the new one a new name. DRAFT=<folder> puts them there instead, to look at.
 """
 import io, json, os, sys
@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173")
-WANT = [a for a in ARGS if a in ("key", "call", "flip")] or ["key", "call", "flip"]
+WANT = [a for a in ARGS if a in ("eyes", "word", "knock")] or ["eyes", "word", "knock"]
 LANGS = [a for a in ARGS if a in ("zh", "en")] or ["zh", "en"]
 OUT = os.environ.get("DRAFT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/art/v1/how")
 
@@ -24,13 +24,13 @@ KEY = ["civil", "red", "blue", "killer", "red", "red"]
 BEAM = [{"x": 270, "w": 280, "a": 0.42}]
 SHOTS = {
     # the captain has the key, the others look the other way
-    "key": {
+    "eyes": {
         "floor": 150, "beams": BEAM,
         "figures": [{"c": 14, "pose": "wow", "x": 118, "foot": 196, "size": 158}],
-        "cards": [{"x": 340, "y": 43, "w": 278, "cols": 3, "tall": 68, "words": WORDS, "keyed": KEY}],
+        "cards": [{"x": 340, "y": 36, "w": 290, "cols": 3, "tall": 62, "words": WORDS, "keyed": KEY}],
     },
     # one word and one number
-    "call": {
+    "word": {
         "floor": 150, "beams": BEAM,
         "figures": [
             {"c": 14, "pose": "cheer", "x": 112, "foot": 197, "size": 160},
@@ -41,10 +41,10 @@ SHOTS = {
         "clue": {"x": 262, "y": 70, "size": 31, "say": "海边|Beach", "n": 3},
     },
     # over they go: theirs, theirs, and the one nobody wants
-    "flip": {
+    "knock": {
         "floor": 150, "beams": BEAM,
         "figures": [{"c": 9, "pose": "cheer", "x": 112, "foot": 197, "size": 156}],
-        "cards": [{"x": 340, "y": 43, "w": 278, "cols": 3, "tall": 68, "words": WORDS, "shown": [None, "red", None, "killer", "red", None]}],
+        "cards": [{"x": 340, "y": 36, "w": 290, "cols": 3, "tall": 62, "words": WORDS, "shown": [None, "red", None, "killer", "red", None]}],
     },
 }
 

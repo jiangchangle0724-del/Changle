@@ -91,8 +91,8 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   passphrase: {
     how: t(
-      "桌上 25 个词，每个词后面藏着一个人：红队蓝队的特工、平民，还有一个刺客。谁是谁，只有两个队长看得到。队长一次只说一个词加一个数字，比如「海边，3」，队员来翻牌。翻错了换对方，翻到刺客当场输，先找齐自己特工的队赢。词有中文、英文、中英混合三种，2 到 3 个人也能玩。",
-      "Twenty-five words with somebody behind every one: red agents, blue agents, civilians and one assassin. Only the two captains know who is who. A captain says one word and one number (\"beach, 3\") and the team turns cards. A wrong one ends the turn, the assassin ends the game, and the first team to find all its agents wins. English words, Chinese words or both, and two or three people can play too.",
+      "雨夜里一栋楼 25 扇窗，每扇窗后面藏着一个人：红队蓝队的特工、睡不着的住户，还有一个刺客。谁是谁，只有两个队长看得到。队长一次只说一个词加一个数字，比如「海边，3」，队员去敲窗。敲错了换对方，敲到刺客当场输，先找齐自己特工的队赢。词有中文、英文、中英混合三种，还有只给成年人的午夜场。2 到 3 个人也能玩。",
+      "A building on a rainy night, with somebody behind each of its 25 windows: red agents, blue agents, neighbours who can't sleep and one assassin. Only the two captains know who is who. A captain says one word and one number (\"beach, 3\") and the team knocks. A wrong window ends the turn, the assassin ends the game, and the first team to find all its agents wins. English words, Chinese words or both, and an adults-only set called After dark. Two or three people can play too.",
     ),
   },
   spill: {

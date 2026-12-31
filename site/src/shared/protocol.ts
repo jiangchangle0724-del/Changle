@@ -20,7 +20,8 @@ import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Trac
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
-import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
+import type { Extra } from "../data/passphrase";
+import type { Medal, Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
 import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
 import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing as ShotStanding, Turn as ShotTurn } from "./shot/rules";
@@ -485,8 +486,11 @@ export type PassphraseView = {
   lang: WordLang;
   /** nobody has said which language yet: the host's phone says its own */
   fresh?: true;
-  /** some of 温哥华's words among them */
+  /** what is mixed in with the everyday words (missing: a rooms server from before 2026-12-31, which only says `van`) */
+  packs?: Extra[];
   van: boolean;
+  /** 午夜场: the grown-ups' words, and nothing else */
+  night?: boolean;
   timer: boolean;
   /** what three people play: one team, or two captains and one agent for both */
   three: Three;
@@ -513,6 +517,8 @@ export type PassphraseView = {
   turns: Turn[];
   winner: Team | null;
   why: "found" | "killer" | null;
+  /** once it's over: who did what best */
+  medals?: Medal[];
   /** who points at which card (-1: that'll do), and how many it takes */
   votes: Record<string, number>;
   need: number;

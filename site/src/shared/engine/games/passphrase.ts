@@ -1,18 +1,23 @@
 import type { PassphraseView } from "../../protocol";
-import { allow, ANY, CALL_MS, call, cover, covers, dealWords, flip, foul, modeOf, newTable, other, PICK_MS, split, stop, TEAMS, timeUp, troubleWith, waiting, type Owner, type Table, type Team, type Three, type WordLang } from "../../passphrase/rules";
+import type { Extra } from "../../../data/passphrase";
+import { allow, ANY, CALL_MS, call, cover, covers, dealWords, extrasOf, flip, foul, medals, modeOf, newTable, other, PICK_MS, split, stop, TEAMS, timeUp, troubleWith, waiting, type Knocks, type Owner, type Table, type Team, type Three, type WordLang } from "../../passphrase/rules";
 import { t, type Api, type GameDef } from "../api";
 
 /**
  * 接头暗号 · Passphrase at a table, every phone its own. The rules are shared/passphrase/rules.ts, the same as on one
  * phone; here is who may do what, the voting, and what each phone is told. Who is behind which word leaves the
  * server for the two captains only (`view().key`), until the game is over: not to the others' phones, not to
- * someone watching, not to the big screen.
+ * someone watching, not to the big screen. What it sounds like the screens make of the view themselves
+ * (party/passphrase/useShow.ts): no `fx` from here but the dealing of teams and the sand-glass.
  */
 
-/** From the vote that decides it to the card turning over: long enough to see it, and to take a slip of the thumb back. */
-export const FLIP_MS = 1100;
-/** The last card is seen, then the stamp. */
-const SEEN_MS = 3400;
+/**
+ * From the vote that decides it to the blind going up: three knocks and somebody coming to the window. Long enough to see
+ * which one it is, and to take a slip of the thumb back.
+ */
+export const FLIP_MS = 1400;
+/** The last window is seen, then the stamp. */
+const SEEN_MS = 4200;
 /** as many words as the last three tables had */
 const REMEMBER = 75;
 const STOP = ANY;
@@ -22,7 +27,8 @@ type S = {
   callers: Record<Team, string | null>;
   /** three people, two captains: the one who guesses for both */
   shared: string | null;
-  how: { lang: WordLang; van: boolean; timer: boolean; three: Three };
+  /** `van`: a table from before there were packs */
+  how: { lang: WordLang; packs?: Extra[]; night?: boolean; van?: boolean; timer: boolean; three: Three };
   /** somebody has said which language the words are in */
   said?: true;
   table: Table | null;
@@ -32,7 +38,11 @@ type S = {
   last: { i: number; what: Owner; at: number } | null;
   endsAt: number;
   recent: string[];
+  /** who knocked where (for the medals at the end) */
+  knocks?: Record<string, Knocks>;
 };
+
+const packsOf = (s: S): Extra[] => s.how.packs ?? (s.how.van ? ["van"] : []);
 
 const playing = (s: S) => !!s.table && s.table.phase !== "end";
 const members = (s: S, team: Team, api: Api) => api.ids().filter((p) => s.teams[p] === team || p === s.shared);
@@ -109,14 +119,12 @@ function onward(s: S, was: { phase: Table["phase"]; team: Team; turns: number },
     if (b.coop) {
       if (b.winner === "red") api.won(red);
       else api.penalty(red, "sip", killed ? t("撞上了刺客，全桌一起", "The assassin. All of you") : t("对方的特工先到齐了", "The other side got there first"), { delay: SEEN_MS });
-      api.fx(b.winner === "red" ? "win" : "out");
       return;
     }
     const lost = other(b.winner!);
     // (the one who guessed for both has neither won nor lost)
     const side = (team: Team) => members(s, team, api).filter((p) => p !== s.shared);
     api.won(side(b.winner!));
-    api.fx("win");
     api.penalty(side(lost), killed ? "two" : "sip", killed ? t("撞上了刺客", "Walked into the assassin") : t("对方的特工先到齐了", "The other side found all its agents first"), { delay: SEEN_MS });
     return;
   }
@@ -162,14 +170,15 @@ function count(s: S, api: Api) {
 }
 
 function deal(s: S, api: Api) {
-  const words = dealWords({ lang: s.how.lang, van: s.how.van, recent: s.recent, rand: () => api.rand() });
+  const night = !!s.how.night;
+  const words = dealWords({ lang: s.how.lang, extras: packsOf(s), night, recent: s.recent, rand: () => api.rand() });
   s.recent = [...s.recent.filter((w) => !words.includes(w)), ...words].slice(-REMEMBER);
-  s.table = newTable({ words, lang: s.how.lang, coop: modeOf(api.ids().length, s.how.three) === "coop", rand: () => api.rand() });
+  s.table = newTable({ words, lang: s.how.lang, coop: modeOf(api.ids().length, s.how.three) === "coop", night, rand: () => api.rand() });
+  s.knocks = {};
   s.votes = {};
   s.last = null;
   unflip(s, api);
   clock(s, api);
-  api.fx("start");
 }
 
 const mixed = (s: S, api: Api) => {
@@ -184,7 +193,7 @@ export const passphrase: GameDef<S> = {
   id: "passphrase",
   min: 2,
   init(api) {
-    const s: S = { teams: {}, callers: { red: null, blue: null }, shared: null, how: { lang: "zh", van: false, timer: false, three: "together" }, table: null, votes: {}, flipping: null, last: null, endsAt: 0, recent: [] };
+    const s: S = { teams: {}, callers: { red: null, blue: null }, shared: null, how: { lang: "zh", packs: [], night: false, timer: false, three: "together" }, table: null, votes: {}, flipping: null, last: null, endsAt: 0, recent: [] };
     if (api.ids().length >= 4) mixed(s, api);
     settle(s, api);
     return s;
@@ -203,7 +212,11 @@ export const passphrase: GameDef<S> = {
           s.how.lang = g.lang;
           s.said = true;
         }
-        if (typeof g.van === "boolean") s.how.van = g.van;
+        if (Array.isArray(g.packs)) s.how.packs = extrasOf(g.packs);
+        // (a phone from before there were packs)
+        else if (typeof g.van === "boolean") s.how.packs = [...packsOf(s).filter((p) => p !== "van"), ...(g.van ? (["van"] as const) : [])];
+        // (adults only: the host's phone asks for it, and never offers it in family mode)
+        if (typeof g.night === "boolean") s.how.night = g.night;
         if (g.three === "together" || g.three === "duel") {
           s.how.three = g.three;
           settle(s, api);
@@ -287,7 +300,6 @@ export const passphrase: GameDef<S> = {
         const aim = Array.isArray(g.aim) ? g.aim.slice(0, b.words.length).map(Number) : [];
         if (call(b, word, Number(g.n), trouble, aim)) {
           onward(s, was, api);
-          api.fx("called");
         }
         return;
       }
@@ -307,7 +319,6 @@ export const passphrase: GameDef<S> = {
         const was = mark(b);
         if (g.x === "allow" ? !allow(b) : !foul(b)) return;
         onward(s, was, api);
-        api.fx(g.x === "allow" ? "called" : "wrong");
         return;
       }
       case "cover": {
@@ -334,6 +345,8 @@ export const passphrase: GameDef<S> = {
     if (!b || b.phase === "end") return;
     const was = mark(b);
     if (key === "clock") {
+      // (they made up their minds in time: somebody is knocking at this very moment)
+      if (s.flipping) return api.timer("clock", s.flipping.at + 60);
       api.fx("timeup");
       hurry(s, api);
       return;
@@ -341,8 +354,16 @@ export const passphrase: GameDef<S> = {
     if (key === "flip" && s.flipping) {
       const { i } = s.flipping;
       s.flipping = null;
+      const team = b.team;
       const what = flip(b, i);
       if (!what) return;
+      for (const p of Object.keys(s.votes))
+        if (s.votes[p] === i) {
+          const k = ((s.knocks ??= {})[p] ??= { hit: 0, miss: 0 });
+          if (what === team) k.hit++;
+          else k.miss++;
+          if (what === "killer") k.killer = true;
+        }
       s.votes = {};
       s.last = { i, what, at: api.now };
       onward(s, was, api);
@@ -382,8 +403,12 @@ export const passphrase: GameDef<S> = {
     return {
       id: "passphrase",
       phase: b?.phase ?? "setup",
-      ...s.how,
-      ...(b && { lang: b.lang }),
+      lang: b?.lang ?? s.how.lang,
+      packs: packsOf(s),
+      van: packsOf(s).includes("van"),
+      night: b ? !!b.night : !!s.how.night,
+      timer: s.how.timer,
+      three: s.how.three,
       ...(!b && !s.said && { fresh: true as const }),
       coop: b ? b.coop : mode(s, api) === "coop",
       shared: s.shared,
@@ -402,6 +427,7 @@ export const passphrase: GameDef<S> = {
       turns: over ? b.turns : (b?.turns ?? []).map(({ aim: _, ...c }) => c),
       winner: b?.winner ?? null,
       why: b?.why ?? null,
+      ...(b && over && { medals: medals({ turns: b.turns, callers: s.callers, knocks: s.knocks ?? {} }) }),
       votes: { ...s.votes },
       need: b?.phase === "pick" ? needed(voters(s, api).length) : 0,
       flipping: s.flipping,

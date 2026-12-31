@@ -15,7 +15,7 @@ import { HEADS_DECKS } from "../src/data/postit";
 import { LIKELY, NEVER } from "../src/data/prompts";
 import { PUNCH_NAMED, PUNCH_PROMPTS } from "../src/data/punchline";
 import { RULES } from "../src/data/rogue13";
-import { PASS_WORDS } from "../src/data/passphrase";
+import { countWords, PASS_WORDS } from "../src/data/passphrase";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -574,31 +574,33 @@ const WORDS: Partial<Record<GameId, Found>> = {
   passphrase: {
     zh: {
       title: "接头暗号：特工主题的猜词对战，一个词加一个数字",
-      about: `25 个词后面藏着红蓝两队的特工，只有队长知道谁是谁，他一次只能说一个词加一个数字。先找齐的赢，别撞上刺客。${PASS_WORDS.zh.all.length} 个中文词、${PASS_WORDS.en.all.length} 个英文词，{min} 到 {max} 人，免费。`,
-      steps: ["分红蓝两队，每队一个队长。桌上 25 张词卡，排成五行五列。", "只有队长看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 个词跟海边有关。", "队员商量着翻牌。翻到自己人接着翻，翻到平民或对方的特工就换对方。", "先找齐自己特工的队赢。谁翻到刺客，那队当场输。"],
+      about: `一栋楼 25 扇窗，窗后藏着红蓝两队的特工，只有队长知道谁是谁，他一次只能说一个词加一个数字。先找齐的赢，别敲到刺客。${countWords("zh")} 个中文词、${countWords("en")} 个英文词，{min} 到 {max} 人，免费。`,
+      steps: ["分红蓝两队，每队一个队长。一栋楼 25 扇窗，每扇窗帘上写着一个词。", "只有队长看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 个词跟海边有关。", "队员商量着敲窗。敲到自己人接着敲，敲到住户或对方的特工就换对方。", "先找齐自己特工的队赢。谁敲到刺客，整栋楼停电，那队当场输。"],
       asks: [
         ["几个人最好玩？", "6 到 8 个人，分两队。2 个人可以合作；3 个人可以合作，也可以两个队长对决，中间那个人两边都帮。"],
-        ["要几部手机？", "一部就能玩：手机放桌子中间，两个队长扫一下码，底牌就在他们自己的手机上，队长想暗号的时候谁都不用转头。不扫也行，队长按住这一部看，松手就盖回去。人人都拿手机的话，词卡在每个人手里，还能投到电视上。"],
-        ["能用英文词玩吗？", "能。开局选中文、英文，或者中英混合：每张卡一种语言，两种各一半。界面是什么语言都行。"],
-        ["暗号有什么规矩？", "只能是一个词，按意思来。中文不能有桌上词里的字，也不能用谐音；英文不能是桌上词的变形。手机会当场提醒，拿不准的由对方队长说了算。"],
+        ["要几部手机？", "一部就能玩：手机放桌子中间，两个队长扫一下码，底牌就在他们自己的手机上，队长想暗号的时候谁都不用转头。不扫也行，队长按住这一部看，松手就盖回去。人人都拿手机的话，整栋楼在每个人手里，还能投到电视上，有音乐有配音。"],
+        ["有成人版吗？", `有，叫午夜场：整栋楼变成午夜旅馆，${PASS_WORDS.zh.night.length} 个中文词、${PASS_WORDS.en.night.length} 个英文词，都是约会、喝酒和床头那些事。默认关着，全家模式里不出现，都成年、都愿意才玩。`],
+        ["能用英文词玩吗？", "能。开局选中文、英文，或者中英混合：每扇窗一种语言，两种各一半。界面是什么语言都行。"],
+        ["暗号有什么规矩？", "只能是一个词，按意思来。中文不能有窗上词里的字，也不能用谐音；英文不能是窗上词的变形。手机会当场提醒，拿不准的由对方队长说了算。"],
       ],
     },
     en: {
       title: "Passphrase: a one-word clue spy game for two teams",
-      about: `Twenty-five words, agents hiding behind them, and one word to go on. Your captain knows who is who. {min} to {max} players, English or Chinese, free, no app.`,
-      steps: ["A red team and a blue, a captain each, and twenty-five word cards on the table.", 'Only the captains see the key. One word and one number: "Beach, 3" means three of your agents have to do with the beach.', "The team talks it over and turns cards. Your own agent: go on. A civilian or one of theirs: the turn goes over.", "The first team to find all its agents wins. Turn over the assassin and you lose on the spot."],
+      about: `Twenty-five windows, agents hiding behind them, and one word to go on. Your captain knows who is who. ${countWords("en")} English words, {min} to {max} players, free, no app.`,
+      steps: ["A red team and a blue, a captain each, and a building with twenty-five windows, a word on every blind.", 'Only the captains see the key. One word and one number: "Beach, 3" means three of your agents have to do with the beach.', "The team talks it over and knocks. Your own agent: go on. A neighbour or one of theirs: the turn goes over.", "The first team to find all its agents wins. Knock on the assassin's window and the lights go out: you lose on the spot."],
       asks: [
         ["How many people is best?", "Six to eight, in two teams. Two can play together; three can too, or be two captains with one agent guessing for both."],
-        ["Do we need a phone each?", "One is enough. It lies on the table, and the two captains scan a code to get the key on their own phones, so nobody has to look away while they think. Or they hold a button on that one phone to see it. With a phone each, everyone has the cards in hand, and they can go on a TV too."],
-        ["Can we play in two languages?", "Yes: English cards, Chinese cards, or half and half. The buttons stay in each phone's own language."],
-        ["What counts as a clue?", "One word, by its meaning. No form of a word on the table and no compound with one inside. The phone checks as you type, and close calls go to the other captain."],
+        ["Do we need a phone each?", "One is enough. It lies on the table, and the two captains scan a code to get the key on their own phones, so nobody has to look away while they think. Or they hold a button on that one phone to see it. With a phone each, everyone has the building in hand, and it can go on a TV too, with a band and voices."],
+        ["Is there an adult version?", `Yes, After dark: the building turns into a motel, and all the words are about dates, drinks and what happens after (${PASS_WORDS.en.night.length} in English). It is off until you turn it on, and never offered in family mode. Only for tables where everybody is an adult and wants to.`],
+        ["Can we play in two languages?", "Yes: English words, Chinese words, or half and half. The buttons stay in each phone's own language."],
+        ["What counts as a clue?", "One word, by its meaning. No form of a word on a blind and no compound with one inside. The phone checks as you type, and close calls go to the other captain."],
       ],
     },
     like: ["undercover", "draw", "postit"],
     some: {
-      title: t("桌上的词", "Words on the table"),
+      title: t("窗上的词", "Words on the blinds"),
       items: few(PASS_WORDS.zh.all, 8).map((w, i) => t(w, few(PASS_WORDS.en.all, 8)[i])),
-      tail: t(`一共 ${PASS_WORDS.zh.all.length} 个，另有一包温哥华的。`, `${PASS_WORDS.en.all.length} of them, and a Vancouver set.`),
+      tail: t(`一共 ${countWords("zh")} 个，分日常、吃喝、玩乐、神话江湖、温哥华这些包。`, `${countWords("en")} of them, in sets: everyday, food, showbiz and sport, myths, Vancouver and more.`),
     },
   },
 

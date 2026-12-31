@@ -1,6 +1,6 @@
 /**
- * What stands on the stage in the pictures of 接头暗号 (passphrase_how.py) besides its people: the game's own cards
- * (party/passphrase/Board.tsx), and the clue as a ticket. The stage, the people and the bubbles are
+ * What stands on the stage in the pictures of 接头暗号 (passphrase_how.py) besides its people: a piece of the game's own
+ * building (party/passphrase/Board.tsx), and the clue as a strip off the telegraph. The stage, the people and the bubbles are
  * 额头便利贴's (postit_stage.tsx).
  */
 import { flushSync } from "react-dom";
@@ -27,12 +27,13 @@ export async function drawPass(shot: PassShot, zh: boolean) {
       <>
         {shot.cards.map((d, k) => (
           <div key={k} className="psp-shot" style={{ position: "absolute", left: d.x - d.w / 2, top: d.y, width: d.w, rotate: `${d.turn ?? 0}deg` }}>
-            <style>{`.psp-shot .psp-grid{grid-template-columns:repeat(${d.cols},minmax(0,1fr));gap:7px}.psp-shot .psp-card{height:${d.tall}px;opacity:1!important}`}</style>
-            <Board words={d.words.map((w) => pick(w, zh))} shown={d.shown ?? d.words.map(() => null)} up={d.words.map((_, i) => !!d.shown?.[i])} zh={zh} keyed={d.keyed} first="red" fresh={null} />
+            <style>{`.psp-shot .psp-board{--row:${d.tall}px!important;width:100%;margin:0}.psp-shot .psp-grid{grid-template-columns:repeat(${d.cols},minmax(0,1fr))}.psp-shot .psp-win{opacity:1!important}`}</style>
+            {/* (`over`: whoever has been found is still at the window) */}
+            <Board own over={!!d.shown} words={d.words.map((w) => pick(w, zh))} shown={d.shown ?? d.words.map(() => null)} up={d.words.map((_, i) => !!d.shown?.[i])} zh={zh} keyed={d.keyed} first="red" />
           </div>
         ))}
         {shot.clue && (
-          <div style={{ position: "absolute", left: shot.clue.x, top: shot.clue.y, translate: "-50% -50%", rotate: "-3deg", display: "flex", alignItems: "center", gap: shot.clue.size * 0.4, padding: `${shot.clue.size * 0.36}px ${shot.clue.size * 0.7}px`, borderRadius: shot.clue.size * 0.7, background: "#fffdf4", color: "#0e0c22", font: `900 ${shot.clue.size}px/1.1 var(--font-display)`, boxShadow: "0 10px 26px rgba(8,6,20,.6)", whiteSpace: "nowrap" }}>
+          <div style={{ position: "absolute", left: shot.clue.x, top: shot.clue.y, translate: "-50% -50%", rotate: "-3deg", display: "flex", alignItems: "center", gap: shot.clue.size * 0.4, padding: `${shot.clue.size * 0.36}px ${shot.clue.size * 0.7}px`, borderRadius: 5, borderInline: "4px dashed rgba(14,12,34,.7)", background: "#fff6dd", color: "#0e0c22", font: `900 ${shot.clue.size}px/1.1 var(--font-display)`, boxShadow: "0 10px 26px rgba(8,6,20,.6)", whiteSpace: "nowrap" }}>
             {pick(shot.clue.say, zh)}
             <b style={{ display: "grid", placeItems: "center", width: shot.clue.size * 1.35, height: shot.clue.size * 1.35, borderRadius: "50%", background: "var(--gel-coral)", font: `900 ${shot.clue.size}px/1 var(--font-display)` }}>{shot.clue.n}</b>
           </div>
