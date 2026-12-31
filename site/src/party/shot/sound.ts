@@ -3,7 +3,7 @@ import { midiHz } from "../../lib/audio/core";
 import { audioRunning, bus, clap, hat, kick, note, tone } from "../../lib/audio/engine";
 
 const BASS = [45, 45, 57, 45, 48, 48, 60, 50];
-export function chase(up: () => number, vol = 1): () => void {
+export function chase(up: () => number, loud: () => number = () => 1): () => void {
   const beat = 60_000 / 148 / 2;
   let i = 0;
   let next = performance.now() + 60;
@@ -11,6 +11,7 @@ export function chase(up: () => number, vol = 1): () => void {
     const b = bus();
     if (!b || !audioRunning()) return;
     const now = performance.now();
+    const vol = loud();
     if (next < now - 200) next = now;
     while (next < now + 120) {
       const at = Math.max(0, (next - now) / 1000);

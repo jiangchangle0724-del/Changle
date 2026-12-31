@@ -532,6 +532,13 @@
   font: 700 var(--text-lg) / 1.5 var(--font-text);
   text-wrap: balance;
 }
+/* two quiet buttons side by side, or one over the other */
+.sh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
 /* the first screen: how it goes, who does what in the first turn, and then the rest */
 .sh-way {
   display: grid;
