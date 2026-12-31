@@ -34,6 +34,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `read.ts` | The front door for a file: sniff, hand it to the reader for its format, or refuse with a reason |
 | `zip.ts`, `zippass.ts` | A zip's list and what is in it, and the two ways one is locked with a password |
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
+| `xls.ts` | The same of an old Excel workbook, and of a web page's table given out as one |
 | `qif.ts` | A QIF, which some credit unions still offer, as the CSV text any other bank's file is |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `walletpdf.ts` | The PDF the two apps make of the same payments for others to see: its ruled table put back in cells, then read as those files are |
@@ -845,7 +846,9 @@ before 2025), each in a zip with a password that the app sends the person in a m
    among the files chosen, so everything after goes as if they had been chosen themselves. `.csv`, `.xlsx`, `.ofx`,
    `.qfx`, `.pdf`, `.txt` and the names below are taken out of one, nothing else. Both kinds of lock are opened (`zippass.ts`; assessment 1.36).
 2. **A workbook** (`src/core/xlsx.ts`) becomes the CSV text of its first sheet, days and times written out, and is then
-   read as any bank's CSV is: `textOf` in `read.ts` is where the two meet. An old `.xls` is not read.
+   read as any bank's CSV is: `textOf` in `read.ts` is where the two meet. An old `.xls`
+   (`src/core/xls.ts`: records in a small file system of its own, Excel 95 to 2003) becomes the same, and so do a web page's
+   table and Excel 2003's XML, which some banks give out under that name; a page with no day and amount in a row is none.
 3. **The apps' tables** (`src/core/walletfile.ts`) have a reader of their own, tried before the general one: which way the
    money went is a word in a column, some rows only move money, and what was paid back whole is left out with its
    refund. The totals at the top of the file are what the lines are checked against (`off`: 0 when they agree).

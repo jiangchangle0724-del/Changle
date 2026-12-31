@@ -91,6 +91,7 @@ const REFUSED: Record<Refusal, Key> = {
   empty: "refusedEmpty",
   "too-big": "refusedTooBig",
   "not-a-statement": "refusedNotStatement",
+  "locked-sheet": "refusedLockedSheet",
   archive: "refusedArchive",
   "pdf-not-yet": "refusedMalformed",
   "no-parser": "refusedNoParser",
@@ -873,7 +874,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
 }
 
 /** The kinds of file read, as the picker names them. */
-const KINDS_READ = ["CSV", "XLSX", "OFX", "QFX", "PDF"] as const;
+const KINDS_READ = ["CSV", "Excel", "OFX", "QFX", "PDF"] as const;
 
 /**
  * The file: chosen, or dropped on the picker from a computer's own file window (the same way in). While it is shown, a
@@ -947,7 +948,7 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         class="file"
         type="file"
         multiple
-        accept=".csv,.tsv,.xlsx,.ofx,.qfx,.qbo,.aso,.qif,.pdf,.txt,.zip,text/csv,application/pdf,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".csv,.tsv,.xlsx,.xls,.ofx,.qfx,.qbo,.aso,.qif,.pdf,.txt,.zip,text/csv,application/pdf,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
         onChange={(e) => {
           const files = [...(e.currentTarget.files ?? [])];
           // (the same file can be chosen again after a refusal)
