@@ -11,6 +11,7 @@
 //   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
 //   assets/reader-<hash>.js     the readers' worker, where a file is read, with a clock (IMP-4, UX-7: the readers'
 //                               code is in it alone, loaded when a file is first read; src/web/readerload.ts)
+//   assets/shops-<hash>.txt     the merchants the app knows, fetched beside the opening of a vault (pack.mjs)
 //   assets/fonts/               the site's two fonts
 //   assets/icon.svg             the tab's icon
 //   manifest.webmanifest        the installed app's name, start page and icons
@@ -26,7 +27,7 @@
 import { checkBudget, firstScripts } from "./budget.mjs";
 import { spelling } from "./spelled.mjs";
 import { mixer } from "./mix.mjs";
-import { packed } from "./pack.mjs";
+import { later, shops } from "./pack.mjs";
 import * as esbuild from "esbuild";
 import sharp from "sharp"; // already pinned in the build toolchain by Miniflare
 import { execFileSync } from "node:child_process";
@@ -81,6 +82,8 @@ async function page(metafile, cssName, styles, demo = false) {
   if (inputs.has("src/app/ask.ts") || inputs.has("web/app/ui/Ask.tsx")) throw new Error("Ask must load with its sheet");
   // Discover static dependencies with the entry, without preloading lazy screens.
   const links = shared.map((file) => '<link rel="modulepreload" href="/assets/' + file + '" />');
+  // (the demo opens its vault at once: the merchants are asked for with its script)
+  if (demo) links.push(`<link rel="preload" href="/assets/${shopsName}" as="fetch" crossorigin />`);
   // Link only the demo's static screens. Its Ask sheet uses the app's on-demand loader too.
   if (demo) for (const file of styles) {
     const name = file.split(/[-.]/)[0];
@@ -104,7 +107,7 @@ async function page(metafile, cssName, styles, demo = false) {
 // The worker says that it is up once it has started (src/web/pdfload.ts). They are the build for browsers that are not
 // the newest, as on the statement check (scripts/build-check.mjs), with what it leaves to a phone some years old
 // (web/app/older.ts) and none of the newer grammar such a phone cannot read (a static block, before iOS 16.4).
-const hashed = (name, code) => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.js`;
+const hashed = (name, code, kind = "js") => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.${kind}`;
 const plain = (entry) => esbuild.build({ entryPoints: [entry], loader: { ".txt": "text" }, plugins: [spelling], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
 const pdfCode = (await plain("web/app/pdfjs.ts")).outputFiles[0].text;
 const workerCode = `${(await plain("web/app/pdfworker.ts")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
@@ -116,6 +119,10 @@ await writeFile(`${out}/assets/${workerName}`, workerCode);
 const readerCode = (await plain("web/app/reader.ts")).outputFiles[0].text;
 const readerName = watch ? "reader.js" : hashed("reader", readerCode);
 await writeFile(`${out}/assets/${readerName}`, readerCode);
+
+const shopsText = await shops();
+const shopsName = watch ? "shops.txt" : hashed("shops", shopsText, "txt");
+await writeFile(`${out}/assets/${shopsName}`, shopsText);
 
 // Reading pictures (web/app/ocr.ts): the worker, and what it fetches when a picture is first chosen. The runtime is the
 // last one that comes for a single thread, with memory of its own: the newer ones want memory shared between threads
@@ -144,7 +151,7 @@ await writeFile(`${out}/version.txt`, appVersion);
 
 const options = {
   entryPoints: { app: "web/app/main.tsx", ...sheets },
-  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
+  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), SHOPS: JSON.stringify(`/assets/${shopsName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
   // (the documents a person agrees to, legal/*.md, taken in as their text: web/app/legal.ts)
   loader: { ".md": "text" },
   outdir: `${out}/assets`,
@@ -158,7 +165,7 @@ const options = {
   jsxImportSource: "preact",
   legalComments: "none",
   logLevel: "warning",
-  plugins: [packed, mixed],
+  plugins: [later, mixed],
 };
 
 // Building the demo separately keeps its in-memory server out of the app,
@@ -171,8 +178,8 @@ if (watch) {
     await writeFile(`${out}/assets/app.css`, await css());
     await page(metafile, "app.css", sheetNames(metafile));
   };
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [packed, mixed, { name: "pages", setup: (build) => build.onEnd(pages) }] });
-  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [packed, mixed, { name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [later, mixed, { name: "pages", setup: (build) => build.onEnd(pages) }] });
+  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [later, mixed, { name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
   await Promise.all([ctx.watch(), demo.watch()]);
   console.log("watching…");
 } else {
