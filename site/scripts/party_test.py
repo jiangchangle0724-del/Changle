@@ -4296,6 +4296,52 @@ def bar_up(pg):
     return pg.evaluate("() => window.__limbo3d.bar")
 
 
+# A page out of sight: the phone's screen went off, or another app is in front of it.
+DARK = """(on) => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (on ? "hidden" : "visible") });
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => on });
+  document.dispatchEvent(new Event("visibilitychange"));
+}"""
+
+
+def t_limbo_dark(browser):
+    # the side button against a chest, a call: the screen goes off in the middle of a turn, and nobody can see or hear the phone.
+    # It doesn't count, whoever it was is still up, and nothing goes on by itself in the dark
+    pg = phone(browser, "dark", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    at = lambda: pg.locator(".lb").get_attribute("data-phase")
+    pg.get_by_role("button", name="放音乐，开始").click()
+    ok(their_turn(pg, "Steve"), "Steve's turn")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".lb .gauge", timeout=6000)
+    lean_to(pg, 15)
+    pg.wait_for_timeout(600)
+    pg.evaluate(DARK, True)
+    ok(until(lambda: at() == "ready", 1500), "the screen goes off as he leans: his turn stops there")
+    pg.evaluate(DARK, False)
+    lean_to(pg, 2)
+    pg.wait_for_timeout(700)
+    ok(at() == "ready" and "刚才黑屏了" in said(pg) and their_turn(pg, "Steve"), "back again: that one doesn't count, and it's still his turn")
+    shot(pg, "lb-dark")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".lb-count")
+    pg.evaluate(DARK, True)
+    pg.wait_for_timeout(3200)
+    ok(at() == "ready", "off again while it counts him in: the count doesn't go on in the dark")
+    pg.evaluate(DARK, False)
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".lb .gauge", timeout=6000)
+    lean_to(pg, 24)
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "the third time he gets through")
+    lean_to(pg, 0)
+    pg.get_by_role("button", name=re.compile("下一个")).click()
+    ok(their_turn(pg, "Mia") and "黑屏" not in said(pg), "and then it's Mia's turn, like any other")
+    errors([pg])
+    pg.context.close()
+
+
 def t_limbo_ease(browser):
     # for whoever is stiff, small or old: a bar two notches higher, picked with a tap on them before the game (ease.ts)
     pg = phone(browser, "ease", players=PLAYERS[:3])
@@ -5203,6 +5249,109 @@ def t_limbo_moving_online(browser):
         g.context.close()
 
 
+# A phone's line to the rooms server, which can go (window.__line): "dead" hangs up and lets nobody dial, "mute" swallows
+# whatever is said either way while the line looks up.
+LINE = """(() => {
+  const Real = WebSocket;
+  window.__line = "up";
+  const lines = [];
+  window.WebSocket = class extends Real {
+    constructor(...a) {
+      super(...a);
+      // (not the dev server's own: the page loads itself again when that one goes)
+      if (!new URL(a[0]).pathname.startsWith("/ws")) return;
+      lines.push(this);
+      if (window.__line === "dead") setTimeout(() => super.close(), 5);
+    }
+    send(d) { if (window.__line === "up") super.send(d); }
+    set onmessage(fn) { super.onmessage = (e) => window.__line === "up" && fn(e); }
+  };
+  window.__cut = () => { window.__line = "dead"; lines.splice(0).forEach((l) => l.close()); };
+})()"""
+
+
+def t_limbo_line_online(browser):
+    # Wi-Fi goes for a moment just as somebody gets under: their phone says it again once there is a line
+    host, guests, everyone = online_limbo(browser, "经典", "classic", (True, True, True), ("Steve", "Mia", "Jay"))
+    mia, jay = guests
+    mia.add_init_script(LINE)
+    mia.reload(wait_until="networkidle")
+    fake_sensor(mia)
+    mia.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: mia.locator(".lb-foot").inner_text().count("开启动作感应") == 0, 4000), "Mia is back in her seat, with a line that can go")
+    line = lambda how: mia.evaluate("(h) => { window.__line = h; }", how)
+    through = lambda: me(mia) in view(host)["passed"]
+    host.get_by_role("button", name="开始", exact=True).click()
+    for g in everyone:
+        g.wait_for_selector(".lb .gauge", timeout=14000)
+    mia.evaluate("window.__cut()")
+    lean_to(mia, 24)
+    # (the others' leans change the game meanwhile: a move is only made again by itself if nothing has changed)
+    for k in range(6):
+        lean_to(jay, 8 + k % 3 * 3)
+        host.wait_for_timeout(500)
+    ok(not through() and "撑住" in mia.locator(".gauge-note").inner_text(), "no line for three seconds, and Mia is down there: the table knows nothing")
+    line("up")
+    ok(until(through, 9000), "a line again: she is through")
+    ok(until(lambda: "过了" in said(mia), 3000), "and her phone says so")
+    lean_to(host, 24)
+    lean_to(jay, 24)
+    ok(until(lambda: view(host)["phase"] == "result", 6000), "all three are")
+    for g in everyone:
+        lean_to(g, 0)
+    ok(until(lambda: view(host)["phase"] == "go", 12000), "the next bar")
+    for g in everyone:
+        g.wait_for_selector(".lb .gauge", timeout=14000)
+    line("mute")
+    lean_to(mia, view(host)["angle"] + 4)
+    mia.wait_for_timeout(2400)
+    ok(not through(), "a line that is up and carries nothing: her phone has said it, and nobody has heard")
+    line("up")
+    ok(until(through, 4000), "so it says it again")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
+# How many sounds a page has started (window.__heard has when).
+EARS = """(() => {
+  window.__heard = [];
+  for (const C of [AudioScheduledSourceNode, AudioBufferSourceNode, OscillatorNode]) {
+    if (!Object.hasOwn(C.prototype, "start")) continue;
+    const start = C.prototype.start;
+    C.prototype.start = function (...a) { window.__heard.push(performance.now()); return start.apply(this, a); };
+  }
+})()"""
+
+
+def t_limbo_tv_comes(browser):
+    # one table, one loudspeaker, from the moment a big screen is there: in the middle of a bar too, and when it goes the phones have the band again
+    host, guests, _ = seat_table(browser, ["Steve", "Mia"], loud=True)
+    everyone = [host] + guests
+    for g in everyone:
+        g.add_init_script(EARS)
+        g.reload(wait_until="networkidle")
+        g.touchscreen.tap(195, 420)
+    start_game(host, everyone, "limbo")
+    for g in everyone:
+        fake_sensor(g)
+        g.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: len(view(host)["sensors"]) == 2), "motion sensing on")
+    heard = lambda g: g.evaluate("() => window.__heard.filter((t) => performance.now() - t < 1500).length")
+    host.get_by_role("button", name="开始", exact=True).click()
+    for g in everyone:
+        g.wait_for_selector(".lb .gauge", timeout=14000)
+    host.wait_for_timeout(1500)
+    ok(all(heard(g) > 30 for g in everyone), f"no big screen: every phone has the band ({[heard(g) for g in everyone]})")
+    tv = limbo_tv(browser, host)
+    ok(until(lambda: all(heard(g) < 30 for g in everyone), 8000), f"a big screen comes in the middle of a bar: on the phones only the coach is left ({[heard(g) for g in everyone]})")
+    tv.close()
+    ok(until(lambda: all(heard(g) > 30 for g in everyone), 30000, 400), f"it goes, and they have the band again ({[heard(g) for g in everyone]})")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
 def t_limbo_steady_online(browser):
     host, guests, everyone = online_limbo(browser, "稳住", "steady")
     auto(host)
@@ -5275,12 +5424,13 @@ def t_limbo_walk_online(browser):
     drawn = lambda pg, who: next((x.get("go") or 0) for x in pg.evaluate("() => window.__limbo3d.poses") if x["id"] == me(who))
     ok(until(lambda: all(drawn(tv, g) == 0.25 for g in everyone), 3000, 40), "on the big screen they are on their way under")
     lean_to(mia, 2)
+    # (her phone says it for a moment only, and then shows her the others)
+    ok(until(lambda: "碰杆了" in said(mia), 4000, 40), "Mia comes up, and her own phone says why it's over")
+    ok(until(lambda: view(host)["failed"] == [me(mia)], 3000), "she is out")
     for n in (2, 3):
         step(host)
         until(lambda: steps_of(host) == n, 3000, 40)
     shot(tv, "lb-walk-tv")
-    ok(until(lambda: view(host)["failed"] == [me(mia)], 3000), "Mia comes up: out")
-    ok(until(lambda: "碰杆了" in said(mia), 1500), "her own phone says why")
     step(host)
     ok(until(lambda: view(host)["passed"] == [me(host)], 4000), "Steve goes on to the fourth: through")
     lean_to(jay, 50)
@@ -5711,7 +5861,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_mime, t_postit_face, t_postit_two, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_dark, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_line_online, t_limbo_tv_comes, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_walk_single, t_limbo_walk_closest, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_walk_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],

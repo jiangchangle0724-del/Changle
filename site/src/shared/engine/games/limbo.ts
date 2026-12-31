@@ -107,6 +107,7 @@ type S = {
   /** who, of the failed, went over backwards (a table saved before there was such a thing has none) */
   fell?: string[];
   out: string[];
+  /** the deepest each has leaned under this bar, to a tenth of a degree: when nobody gets under it, that decides the game */
   best: Record<string, number>;
   /** Moving bar: mean distance from the bar in degrees, to a hundredth (older phones send none; shown to a tenth). */
   gap?: Record<string, number>;
@@ -229,6 +230,9 @@ export function barWindowMs(bar: LimboBar) {
  */
 export const shortOf = (bar: LimboBar, angle: number, best: number, steps = 0) => (bar.kind === "walk" ? Math.max(0, (bar.steps ?? WALK_STEPS) - steps) * 100 : 0) + angle - best;
 
+/** Less of a lean than this (degrees) is somebody standing there: they haven't tried, and can't be the closest. */
+export const TRIED_DEG = 4;
+
 /** The bar now (a table saved before there were variants has none: a classic one). */
 const barOf = (s: S) => s.bar ?? classicBar();
 
@@ -285,12 +289,14 @@ const missed = (s: S, pids: string[]) =>
 
 function settle(s: S, api: Api) {
   api.clear("end");
+  /** those who went out before the time was up, in that order */
+  const gone = s.failed;
   const failed = s.alive.filter((pid) => !s.passed.includes(pid));
   s.failed = failed;
   s.phase = "result";
   if (failed.length && failed.length === s.alive.length) {
     // nobody made it: whoever came closest to their own bar wins (the same bar for everyone: the deepest lean; at a walk, whoever got furthest under it)
-    const tried = failed.filter((pid) => (s.best[pid] ?? 0) > 0);
+    const tried = failed.filter((pid) => (s.best[pid] ?? 0) >= TRIED_DEG);
     const short = (pid: string) => shortOf(barOf(s), angleOf(s, pid), s.best[pid] ?? 0, s.steps?.[pid]);
     if (!tried.length) {
       // and nobody leaned at all (no readings, nobody judged a pass): there's no closest, so
@@ -301,7 +307,11 @@ function settle(s: S, api: Api) {
       return;
     }
     const least = Math.min(...tried.map(short));
-    const winners = tried.filter((pid) => short(pid) === least);
+    const level = tried.filter((pid) => short(pid) === least);
+    // (just as close: whoever lasted longer; two who both followed a moving bar all the way down, say, and then lost it)
+    const lasted = (pid: string) => (gone.includes(pid) ? gone.indexOf(pid) : Infinity);
+    const longest = Math.max(...level.map(lasted));
+    const winners = level.filter((pid) => lasted(pid) === longest);
     s.out.push(...failed.filter((pid) => !winners.includes(pid)));
     s.alive = winners;
     s.phase = "end";
@@ -418,8 +428,12 @@ export const limbo: GameDef<S> = {
       }
       case "best": {
         // (once someone is under or out their bar is over: a deepest lean that turns up late doesn't undo a fall's 0)
-        if (s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid)) return;
-        s.best[pid] = Math.max(s.best[pid] ?? 0, deg);
+        if (s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid)) return api.quiet();
+        const fine = Math.round(Math.max(0, Math.min(90, Number(g.deg) || 0)) * 10) / 10;
+        if (fine <= (s.best[pid] ?? 0)) return api.quiet();
+        s.best[pid] = fine;
+        // (nobody's screen needs it before the bar is over: it is kept, and goes out with whatever is next)
+        api.quiet(true);
         return;
       }
       case "lean": {
@@ -527,11 +541,15 @@ export const limbo: GameDef<S> = {
     s.fell = s.fell?.filter((p) => p !== pid);
     if (s.looks) delete s.looks[pid];
     s.ease = s.ease?.filter((p) => p !== pid);
-    if (s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1 && s.out.length) {
+    // (the last one standing, whether the others are out or have gone home: nobody plays on alone, or with nobody there at all)
+    if (s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1) {
       api.clear("end");
       api.clear("next");
       s.phase = "end";
       s.winner = s.alive[0] ?? null;
+      if (!s.winner) return;
+      api.won(s.alive);
+      api.fx("win", s.winner);
       return;
     }
     check(s, api);
@@ -557,7 +575,7 @@ export const limbo: GameDef<S> = {
       failed: s.failed,
       fell: s.fell ?? [],
       out: s.out,
-      best: s.best,
+      best: Object.fromEntries(Object.entries(s.best).map(([pid, deg]) => [pid, Math.round(deg)])),
       gap: s.gap ?? {},
       leans: s.leans ?? {},
       steps: s.steps ?? {},

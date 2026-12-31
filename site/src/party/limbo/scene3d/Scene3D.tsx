@@ -84,6 +84,8 @@ const LOOK = 45;
 const SLOW_MS = 24;
 const DRAWN_SLOW_MS = 52;
 const HOPELESS_MS = 55;
+/** The phone has taken the 3D away (it keeps few such pictures, and fewer for a page that was out of sight) and hasn't given it back in this long with the page in front: the drawn stage takes over. */
+const LOST_MS = 2000;
 
 type Dev = { __limboManual?: boolean; __limboRun?: (seconds: number, fps?: number) => unknown; __limboSlow?: number; __limbo3d?: unknown };
 
@@ -112,6 +114,14 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
     let raf = 0;
     let world: World | null = null;
     let ro: ResizeObserver | null = null;
+    let lost = 0;
+    const taken = () => {
+      window.clearTimeout(lost);
+      lost = window.setTimeout(() => (document.visibilityState === "hidden" ? taken() : cb.current.onFail()), LOST_MS);
+    };
+    const given = () => window.clearTimeout(lost);
+    cv.addEventListener("webglcontextlost", taken);
+    cv.addEventListener("webglcontextrestored", given);
     const dev = import.meta.env.DEV ? (window as unknown as Dev) : null;
     void (async () => {
       try {
@@ -275,6 +285,9 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
+      given();
+      cv.removeEventListener("webglcontextlost", taken);
+      cv.removeEventListener("webglcontextrestored", given);
       ro?.disconnect();
       handle.current = null;
       world?.dispose();

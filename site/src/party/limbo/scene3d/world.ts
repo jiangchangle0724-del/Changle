@@ -11,7 +11,7 @@ import { DUCK, hatOn, press } from "./hats";
 import { BAR_R, FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, demoBack, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, walkedOut, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
 import { lookFor, type Look } from "./looks";
 import { makePainter } from "./painter";
-import { PLINTH_H, TOP, photo, round, watching, type Place } from "./places";
+import { PLINTH_H, STEP_DEEP, TOP, photo, round, steps, watching, type Place, type Step } from "./places";
 import { HEAD, HEAD_Y } from "./shapes";
 import { MASCOT, SKY, type ShotName } from "./shots";
 import { BAR_LEN, makeStands, radial } from "./stands";
@@ -248,6 +248,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   plinth.position.set(TOP.x, -PLINTH_H - 0.05, TOP.z);
   plinth.visible = false;
   scene.add(plinth);
+  // the steps a big table's back rows stand on in the photo, under the water until they're wanted as well: a block and a lit edge each
+  const stepGeo = new THREE.BoxGeometry(1, 1, STEP_DEEP);
+  stepGeo.translate(0, -0.5, 0);
+  const edgeGeo = new THREE.BoxGeometry(1, 0.022, 0.022);
+  edgeGeo.translate(0, -0.011, STEP_DEEP / 2);
+  const risers = [0, 1].map(() => {
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(stepGeo, blockMat), new THREE.Mesh(edgeGeo, hoopMat));
+    group.visible = false;
+    scene.add(group);
+    return { group, for: null as Step | null };
+  });
+  /** How high somebody at the back of the photo stands just now: as high as the step has come up. */
+  const stepAt = (up: number) => Math.max(0, risers.find((r) => r.for?.up === up)?.group.position.y ?? 0);
   const crown = makeCrown();
   crown.group.visible = false;
   crown.group.matrixAutoUpdate = false;
@@ -334,6 +348,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     watching(crowd.length, crowd.map((f) => !!f.spec.sit), clearing).forEach((p, i) => go(crowd[i], p));
     const group = of("photo");
     photo(group.length).forEach((p, i) => go(group[i], p));
+    steps(group.length).forEach((s, i) => (risers[i].for = s));
+    risers.slice(steps(group.length).length).forEach((r) => (r.for = null));
     const near = of("round");
     round(near.length).forEach((p, i) => go(near[i], p));
     for (const f of of("top")) go(f, TOP);
@@ -447,8 +463,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     // the word has the sky to itself. The count's number is so big that a head in front only sets it back.)
     // (a hat is a hand taller than hair, and the names go over it)
     const hat = opts.festive ? HAT_UP[opts.festive] : 0;
+    // (the photo: from higher still when somebody stands on the second step, and wide enough for a row of five)
+    const group = figures.filter((g) => !g.leaving && g.spec.at === "photo").map((g) => g.home);
+    const high = Math.max(0, ...group.map((p) => p.up ?? 0));
+    const across = Math.max(0, ...group.map((p) => Math.abs(p.x)));
     const shots: Record<ShotName, Omit<Shot, "sky"> & { sky?: number }> = {
-      photo: { yaw: 9, at: [0, 0.95], eye: 2.06 + hat * 1.9, foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : 1.36, drift: 9, ease: 0.7 },
+      photo: { yaw: 9, at: [0, 0.95], eye: 2.06 + hat * 1.9 + Math.max(0, high - 0.2), foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : Math.max(1.36, across + 0.4), drift: 9, ease: 0.7 },
       ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95 + hat, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
       count: { yaw: 34, at: [x + 0.1, z], eye: 1.6, foot: 0.94, wide: 0.86, ease: 0.7 },
       // round to their side a little, and down with them as they go (more sky then): back is to the right of the picture
@@ -700,7 +720,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       if (Number.isNaN(f.yaw)) f.yaw = facing;
       f.yaw += turnTo(f.yaw, facing) * (1 - Math.exp(-12 * dt));
       f.rig.root.rotation.y = f.yaw;
-      const up = f.spec.at === "top" && !f.walk ? PLINTH_H * clamp01((plinth.position.y + PLINTH_H) / PLINTH_H) : 0;
+      const up = f.walk ? 0 : f.spec.at === "top" ? PLINTH_H * clamp01((plinth.position.y + PLINTH_H) / PLINTH_H) : f.home.up ? stepAt(f.home.up) : 0;
       f.lift += (up - f.lift) * (1 - Math.exp(-14 * dt));
       const breath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now * 2.3 + f.phase);
       // the strain of a deep lean: a shake that grows past 30° (two tremors, 5 and 7 a second, so it never settles into a rhythm; none with reduced motion)
@@ -760,6 +780,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     if (top) plinth.visible = true;
     plinth.position.y += (rise - plinth.position.y) * (reduced || snap ? 1 : 1 - Math.exp(-5 * dt));
     if (!top && plinth.position.y < -PLINTH_H) plinth.visible = false;
+    for (const { group, for: s } of risers) {
+      if (!s) {
+        if (group.visible) group.position.y += (-0.1 - group.position.y) * (reduced || snap ? 1 : 1 - Math.exp(-7 * dt));
+        if (group.position.y < -0.04) group.visible = false;
+        continue;
+      }
+      if (!group.visible) group.position.y = -0.1;
+      group.visible = true;
+      group.position.set(s.x, group.position.y + (s.up - group.position.y) * (reduced || snap ? 1 : 1 - Math.exp(-5 * dt)), s.z);
+      // (as tall as it stands: nothing of it hangs in the reflection)
+      group.scale.set(s.wide, Math.max(0.01, group.position.y), 1);
+    }
     crown.group.visible = top;
     // (and the stands down out of the picture: it's the champion's)
     const down = top ? -2.6 : 0;
@@ -856,7 +888,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       stats.calls = renderer.info.render.calls;
       stats.tris = renderer.info.render.triangles;
     }
-    painter?.draw({ camera, t: now, horizon: director.horizon(), gel: gelHex, bar: barGroup, stands: stands.group, plinth, plinthH: PLINTH_H, crown: crown.group, bits: bits.group.children as THREE.InstancedMesh[], fire, tags: tags.mesh, line, rings: water.rings, mirror: mirrored, still: reduced, float, festive: opts.festive ?? null });
+    painter?.draw({ camera, t: now, horizon: director.horizon(), gel: gelHex, bar: barGroup, stands: stands.group, plinth, plinthH: PLINTH_H, risers: risers.map((r) => r.group), crown: crown.group, bits: bits.group.children as THREE.InstancedMesh[], fire, tags: tags.mesh, line, rings: water.rings, mirror: mirrored, still: reduced, float, festive: opts.festive ?? null });
     stats.figures = figures.filter((f) => f.spec.at !== "crowd").length;
     stats.crowd = figures.length - stats.figures;
     stats.bar = barAngle;
@@ -1070,7 +1102,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         if (f.leaving) continue;
         f.walk = null;
         [f.x, f.z, f.yaw] = [f.home.x, f.home.z, f.home.yaw];
-        f.lift = f.spec.at === "top" ? PLINTH_H : 0;
+        f.lift = f.spec.at === "top" ? PLINTH_H : (f.home.up ?? 0);
         f.cur = standing();
         f.cur.z = Z_BEFORE;
         f.cur.scale = 1;
@@ -1174,7 +1206,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       fire.dispose();
       crown.dispose();
       shades.dispose();
-      for (const d of [shadeTex, shadeGeo, shadeMat, block, blockMat, hoop, hoopMat]) d.dispose();
+      for (const d of [shadeTex, shadeGeo, shadeMat, block, blockMat, hoop, hoopMat, stepGeo, edgeGeo]) d.dispose();
       renderer?.dispose();
       // the graphics context back at once (a phone keeps few)
       renderer?.forceContextLoss();

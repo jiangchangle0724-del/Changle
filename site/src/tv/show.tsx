@@ -221,13 +221,14 @@ export function useBeat(build: (tl: gsap.core.Timeline, q: (sel: string) => Elem
  * A soft sound for each name new to a list (a vote in, a card read), on the screen that plays the
  * show. Nothing for the names already there when the screen arrived.
  */
-export function useArrivals(ids: string[], sound: boolean, play: () => void = () => sfx.pop()) {
+export function useArrivals(ids: string[], sound: boolean, play: (fresh: string[]) => void = () => sfx.pop()) {
   const seen = useRef<Set<string> | null>(null);
   const key = ids.join(",");
   useEffect(() => {
     const before = seen.current;
     seen.current = new Set(ids);
-    if (before && sound && ids.some((id) => !before.has(id))) play();
+    const fresh = before && sound ? ids.filter((id) => !before.has(id)) : [];
+    if (fresh.length) play(fresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }

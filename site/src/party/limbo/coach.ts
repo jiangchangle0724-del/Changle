@@ -3,6 +3,7 @@ import { bus, clave, ctxTimeAt, isHushed, ownEar, tone, tryAudio, voice, type Bu
 import { haptic } from "../../lib/sfx";
 import { FOLLOW_DEG } from "../../shared/engine/games/limbo";
 import type { LimboKind } from "../../shared/protocol";
+import { useSoundTurn } from "./music";
 import { speaker, type Lang, type Line } from "./voice";
 
 /**
@@ -290,9 +291,10 @@ export function useOwnCoach(on: boolean, ready: boolean) {
 export function useCoach(on: boolean, now: Coaching, grid?: RefObject<Grid | null>, lang: Lang = "zh") {
   const latest = useRef(now);
   latest.current = now;
+  const turn = useSoundTurn();
   useEffect(() => {
     if (!on) return;
     const c = startCoach(() => latest.current, grid?.current ?? undefined, lang);
     return () => c.stop();
-  }, [on, grid, lang]);
+  }, [on, grid, lang, turn]);
 }
