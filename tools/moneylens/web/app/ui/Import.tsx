@@ -947,7 +947,7 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         class="file"
         type="file"
         multiple
-        accept=".csv,.xlsx,.ofx,.qfx,.pdf,.txt,.zip,text/csv,application/pdf,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".csv,.tsv,.xlsx,.ofx,.qfx,.qbo,.aso,.qif,.pdf,.txt,.zip,text/csv,application/pdf,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(e) => {
           const files = [...(e.currentTarget.files ?? [])];
           // (the same file can be chosen again after a refusal)

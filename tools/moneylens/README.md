@@ -34,6 +34,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `read.ts` | The front door for a file: sniff, hand it to the reader for its format, or refuse with a reason |
 | `zip.ts`, `zippass.ts` | A zip's list and what is in it, and the two ways one is locked with a password |
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
+| `qif.ts` | A QIF, which some credit unions still offer, as the CSV text any other bank's file is |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `walletpdf.ts` | The PDF the two apps make of the same payments for others to see: its ruled table put back in cells, then read as those files are |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
@@ -493,8 +494,9 @@ and another's is new. So "nothing has come" is only ever said as far as the acco
 ## Any bank's file
 
 There is no list of banks: people upload the statement their own bank gives them (the operator's
-decision of 19 November 2026, recorded at IN-2). The readers are by format. An OFX or QFX file
-says what it holds. A CSV file doesn't, so `anycsv.ts` works its layout out of the file: where
+decision of 19 November 2026, recorded at IN-2). The readers are by format. An OFX file (QFX, QBO and
+ASO are the same under the names of the programs it was made for) says what it holds. A QIF, older than
+that, says its kind of account and which way the money went (`qif.ts`), and goes on as a CSV. A CSV file doesn't, so `anycsv.ts` works its layout out of the file: where
 the table is, which column is the day and in which order its numbers are written, where the money
 is and which way it went, and which column is the balance after each line. A balance that follows
 from the amounts is the strongest evidence a file gives. Nothing is saved before the person has
@@ -841,7 +843,7 @@ before 2025), each in a zip with a password that the app sends the person in a m
 
 1. **The zip** (`src/core/zip.ts`; `web/app/ui/Unzip.tsx` asks for the password): the statements in it take its place
    among the files chosen, so everything after goes as if they had been chosen themselves. `.csv`, `.xlsx`, `.ofx`,
-   `.qfx`, `.pdf` and `.txt` are taken out of one, nothing else. Both kinds of lock are opened (`zippass.ts`; assessment 1.36).
+   `.qfx`, `.pdf`, `.txt` and the names below are taken out of one, nothing else. Both kinds of lock are opened (`zippass.ts`; assessment 1.36).
 2. **A workbook** (`src/core/xlsx.ts`) becomes the CSV text of its first sheet, days and times written out, and is then
    read as any bank's CSV is: `textOf` in `read.ts` is where the two meet. An old `.xls` is not read.
 3. **The apps' tables** (`src/core/walletfile.ts`) have a reader of their own, tried before the general one: which way the
