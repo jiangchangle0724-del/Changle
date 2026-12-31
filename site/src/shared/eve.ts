@@ -51,8 +51,14 @@ export type EveView = {
   show?: EveShow;
 };
 
-/** as long as a wish may be: two lines on a lantern */
-export const LAMP_CHARS = 30;
+/** as long as a wish may be, for what fits a lantern: thirty characters, or sixty letters (each half as wide) */
+export const LAMP_CHARS = 60;
+export function lampCut(text: string): string {
+  let room = LAMP_CHARS;
+  const said = [...text];
+  const over = said.findIndex((c) => (room -= c > "\u2e7f" ? 2 : 1) < 0);
+  return over < 0 ? text : said.slice(0, over).join("").trimEnd();
+}
 /** a film no longer than this, s */
 export const FILM_MOST = 20 * 60;
 /** a tried-out one begins this long after somebody asks for it: into the last ten seconds */
