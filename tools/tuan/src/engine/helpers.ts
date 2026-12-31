@@ -73,12 +73,12 @@ export function lookOrder(order: Order, kind?: RuleKind): MerchantOrder {
  * what's in it, how it's paid and where it's picked up. Not whose it is, nor what they and the shop wrote; nothing to change.
  */
 export function strangersPage(page: OrderPage, hidden: NonNullable<OrderPage["hidden"]>): OrderPage {
-  const { order: { ref: _ref, ...order }, party: _party, talk: _talk, invited: _invited, joined: _joined, ...rest } = page;
+  const { order: { ref: _ref, short, ...order }, party: _party, talk: _talk, invited: _invited, joined: _joined, mayCancel: _mayCancel, ...rest } = page;
   const { to } = order;
   return {
     ...rest,
     hidden,
-    order: { ...order, name: maskName(order.name), wechat: "", address: "", note: "", ...(to ? { to: { name: maskName(to.name), words: "", phone: "", took: to.took } } : {}) },
+    order: { ...order, name: maskName(order.name), wechat: "", address: "", note: "", ...(to ? { to: { name: maskName(to.name), words: "", phone: "", took: to.took } } : {}), ...(short ? { short: { ...short, words: "" } } : {}) },
     mayChange: false, review: null, mayReview: false, asked: [], issue: null, mayIssue: false,
   };
 }
@@ -103,7 +103,8 @@ export const given = (mine: readonly Right[], asked: readonly Right[], was: read
   RIGHTS.filter((right) => can(can(mine, right) ? asked : was, right));
 
 export function rightForMove(move: string): Right | null {
-  if (move === "cancel") return "cancel";
+  // (有一样没货了, T198: some of an order called off, and what was too much given back)
+  if (move === "cancel" || move === "short" || move === "gaveback") return "cancel";
   return ["confirm", "paid", "picked", "weigh", "track"].includes(move) ? "handle" : null;
 }
 
