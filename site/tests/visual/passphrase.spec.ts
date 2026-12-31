@@ -126,6 +126,14 @@ for (const { width, height, lang } of phones) {
       expect(b[1]).toBeLessThan(width + 30);
       expect(Math.abs((a[0] + b[1]) / 2 - width / 2)).toBeLessThan(3);
     }
+    // a big screen nobody has tapped yet: the line about it pushes all of this down, and the start is over the reactions again
+    const hidden = () => page.locator('.stand-foot > .btn').evaluate(b => Math.max(0, Math.round(b.getBoundingClientRect().bottom - document.querySelector('.react-dock')!.getBoundingClientRect().top)));
+    await expect.poll(hidden, { message: 'the start behind the reactions, by so many pixels' }).toBe(0);
+    at.big(true, true);
+    await expect(page.locator('.is-unheard')).toBeVisible();
+    await expect.poll(hidden, { message: 'the same under the line about the big screen' }).toBe(0);
+    at.big(false);
+    await expect(page.locator('.is-unheard')).toHaveCount(0);
     // this phone is the captain of the team that starts
     g(ME, 'how', { lang });
     const view = () => page.evaluate(() => [...document.querySelectorAll('.psp-card')].map(c => (c as HTMLElement).dataset.owner));
