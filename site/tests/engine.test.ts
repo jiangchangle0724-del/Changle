@@ -247,13 +247,15 @@ test("looks: a colour nobody else at the table has, a hat from the list", () => 
   ok(seat("b").c !== 4 && seat("b").h === undefined, "pink is taken; a hat that isn't one is none");
   // the next colour looks nothing like the first (pink's neighbours are rose, orchid and coral)
   ok(![14, 10, 6].includes(seat("b").c!), "and the colour given instead looks nothing like it");
-  for (let i = 0; i < 13; i++) ok(eng.hello(`n${i}`, `N${i}`, false) === null, `n${i} sits`);
+  for (let i = 0; i < 18; i++) ok(eng.hello(`n${i}`, `N${i}`, false) === null, `n${i} sits`);
   const all = eng.view("a").seats.map((s) => s.c);
-  ok(all.length === 15 && new Set(all).size === 15, "fifteen people, fifteen colours");
+  ok(all.length === 20 && new Set(all).size === 20, "twenty people, twenty colours");
+  ok(all.slice(0, 15).every((c) => c! < 15), "and the first fifteen have the ones furthest apart");
+  ok(eng.hello("late", "Late", false) !== null && eng.view("a").seats.length === 20, "the twenty-first finds the table full");
   eng.act("b", { a: "look", c: 4 });
   ok(seat("b").c !== 4, "nobody takes a colour someone has");
   eng.act("n0", { a: "leave" });
-  const free = [...Array(15).keys()].find((c) => !eng.view("a").seats.some((s) => s.c === c))!;
+  const free = [...Array(20).keys()].find((c) => !eng.view("a").seats.some((s) => s.c === c))!;
   eng.act("b", { a: "look", c: free, h: "cat" });
   ok(seat("b").c === free && seat("b").h === "cat", "a free one, and a hat");
   eng.act("b", { a: "look", h: null });
@@ -261,7 +263,7 @@ test("looks: a colour nobody else at the table has, a hat from the list", () => 
   eng.hello("b", "B", false, null, { c: 4, h: "ram" });
   ok(seat("b").c === free && seat("b").h === undefined, "back after a drop: the seat keeps its looks");
   const { table } = eng.info();
-  ok(table.length === 14 && table.filter((x) => x.host).length === 1 && !JSON.stringify(table).includes("name"), "the place card sees who is there, without names");
+  ok(table.length === 19 && table.filter((x) => x.host).length === 1 && !JSON.stringify(table).includes("name"), "the place card sees who is there, without names");
   // a table stored before seats had colours
   const old = freshRoom("OLDE", clock);
   old.host = "x";

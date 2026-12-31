@@ -233,7 +233,7 @@ export function useArrivals(ids: string[], sound: boolean, play: () => void = ()
 }
 
 /** Faces popping in as people do something (vote, answer), never saying what they did. */
-export function FacesIn({ seats, size = 52, max = 15 }: { seats: (SeatView | undefined)[]; size?: number; max?: number }) {
+export function FacesIn({ seats, size = 52, max = 20 }: { seats: (SeatView | undefined)[]; size?: number; max?: number }) {
   return (
     <span className="tvx-faces">
       {seats.slice(0, max).map((s, i) =>

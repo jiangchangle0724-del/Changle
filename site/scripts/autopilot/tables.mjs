@@ -1,5 +1,5 @@
 // Every game of a table, each at a table of its own with a big screen: node scripts/autopilot/tables.mjs [seconds=60] [谁是卧底,尤克牌]
-// PHONES=4 of them play, SIT=0 more only sit (11 makes a full table of fifteen).   (README.md)
+// PHONES=4 of them play, SIT=0 more only sit (16 makes a full table of twenty).   (README.md)
 import { NAMES, TABLE_GAMES, asked, bigScreen, finish, open, play, sit, sitters, start } from "./pilot.mjs";
 
 const { ms, games } = asked(60, TABLE_GAMES);

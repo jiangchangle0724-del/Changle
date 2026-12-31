@@ -18,7 +18,7 @@ cd site
 node scripts/autopilot/solo.mjs                    # every one-phone game, a minute each
 node scripts/autopilot/ways.mjs                    # every way out of a one-phone game: back, 大厅, and is the front page alive
 node scripts/autopilot/tables.mjs                  # every game of a table: a big screen and four phones
-SIT=11 node scripts/autopilot/tables.mjs 40 谁是卧底  # with eleven more people who only sit: a full table of fifteen
+SIT=16 node scripts/autopilot/tables.mjs 40 谁是卧底  # with sixteen more people who only sit: a full table of twenty
 node scripts/autopilot/evening.mjs                 # one table all evening, game after game, its memory weighed
 SAY=1 node scripts/autopilot/ears.mjs              # who makes a sound with a big screen at the table: only the big screen may; what each played
 node scripts/autopilot/accidents.mjs               # no signal, reloads, somebody late, the host gone
