@@ -176,8 +176,178 @@ test("the row of names says which column is money out, money in and the balance"
   ]);
   // the two balances are lines of the table here, and are read as what they are
   assert.deepEqual([statement.opening, statement.closing, statement.from, statement.to, statement.unread, statement.warnings], [100000, -10450, "2026-10-01", "2026-10-31", 0, []]);
-  assert.deepEqual(statement.account, { currency: "CAD", last4: "7890" });
+  // (its first page names it a chequing account's: said, and not asked)
+  assert.deepEqual(statement.account, { currency: "CAD", kind: "chequing", last4: "7890" });
   assert.equal(reconcile(statement.lines, statement.opening, statement.closing).status, "reconciled");
+});
+
+/** What a statement says of its account: `words` side by side on a row near the top of its page, over a bank account's table or a card's. */
+const accountIn = (words: readonly string[], card = false, under: PdfRun[] = []): ParsedStatement["account"] => one(readPdfStatement([page(
+  // (in columns 200 apart, or further where one is longer than that)
+  run(card ? "Sample credit card" : "Sample Bank", 54, 30), ...words.reduce<PdfRun[]>((row, text, i) => [...row, run(text, Math.max(54 + i * 200, i ? row[i - 1]!.x + row[i - 1]!.w + 24 : 0), 58)], []), ...under,
+  run("For the period Oct. 1, 2026 to Oct. 31, 2026", 54, 82),
+  run("Date", 54, 120), run("Description", 110, 120), ...(card ? [endingRun("Amount ($)", 560, 120)] : [endingRun("Withdrawals ($)", 380, 120), endingRun("Deposits ($)", 470, 120), endingRun("Balance ($)", 560, 120)]),
+  run("Oct. 2", 54, 140), run("CAFE MAPLE #12", 110, 140), endingRun("4.50", card ? 560 : 380, 140), ...(card ? [] : [endingRun("995.50", 560, 140)]),
+)])).account;
+
+test("a number is what its label names, and nothing else of the row: not a page's, a day's, a branch's or a telephone's", () => {
+  // (read with the rest of the row, a card had another number every month, or two cards one: the day beside them)
+  for (const [words, last4] of [
+    [["Card number: 4510 55** **** 1234", "Page 1 of 3"], "1234"],
+    [["Card number", "4510 55** **** 1234", "Page 2 of 3"], "1234"],
+    [["Account number: XXXX XXXX XXXX 1234", "Statement date Oct. 31, 2026"], "1234"],
+    [["Account number XXXX-XXXXXX-X1234", "2026-10-31"], "1234"],
+    [["Card number", "October 31, 2026"], undefined],
+    // the four figures it ends in, where that is all there is; not those of the account it is paid from
+    [["Sample Visa Card ending in 1234", "Payment from account ending in 1111"], "1234"],
+    [["Account Ending 1-01234"], "1234"],
+    [["Payment from account ending in 1111"], undefined],
+    [["Chequing 1111111 will be debited"], undefined],
+  ] as const) assert.deepEqual(accountIn(words, true), { currency: "CAD", kind: "credit", ...(last4 ? { last4 } : {}) }, words.join(" | "));
+  for (const [words, last4] of [
+    [["Account number: 1234567", "December 31, 2026"], "4567"],
+    [["Account number: 1234567", "31/12/2026"], "4567"],
+    [["Account number", "1234567", "1 of 4"], "4567"],
+    [["Account number 1234567 Transit 00123"], "4567"],
+    [["Transit 00123 Account number 1234567"], "4567"],
+    [["Account number: 00123 1234567", "1 800 555-0199"], "4567"],
+    // set in groups far apart, it goes on in the cells after
+    [["Account number: 00123", "1234567"], "4567"],
+    [["Branch 00123", "Account 1234567"], "4567"],
+    [["Acct # 1234-567"], "4567"],
+    [["Folio 1234567"], "4567"],
+    [["Numero de compte : 1234567"], "4567"],
+    [["账号：1234567", "2026-10-31"], "4567"],
+    [["Your account", "604 555 0199"], undefined],
+    [["Account activity to 2026-10-31"], undefined],
+    [["Account 604 555 0199"], undefined],
+    [["Debit card ending in 9876", "Account ending in 4567"], "4567"],
+    [["Visa Debit ending in 9876"], undefined],
+  ] as const) assert.equal(accountIn(words).last4, last4, words.join(" | "));
+  // under its label, where nothing of a number stands beside it
+  assert.equal(accountIn(["Account number", "Statement date"], false, [run("1234567", 54, 69), run("Oct. 31, 2026", 254, 69)]).last4, "4567");
+});
+
+test("on two thousand invented first pages the number is right, or is not given: never another one", () => {
+  // the number said in many ways and places, among pages, days, telephones, branches, codes and limits
+  const random = seeded(20261231), int = (a: number, b: number): number => a + Math.floor(random() * (b - a + 1)), pick = <T,>(of: readonly T[]): T => of[Math.floor(random() * of.length)]!;
+  const digits = (n: number): string => Array.from({ length: n }, () => int(0, 9)).join("");
+  const day = (): string => pick([`October ${int(1, 28)}, 2026`, `Nov. ${int(1, 28)}, 2026`, `2026-1${int(0, 2)}-${int(10, 28)}`, `0${int(1, 9)}/${int(10, 28)}/2026`, `${int(1, 28)} Dec 2026`, `${int(1, 28)}-Jan-2026`]);
+  const other = (): string => pick([`Page ${int(1, 9)} of ${int(1, 9)}`, `${int(1, 9)} of ${int(2, 9)}`, `Page ${int(1, 9)}`, day(), `Statement date ${day()}`, `1 800 555 0${digits(3)}`, `(604) 555-0${digits(3)}`, `Call 604 555 0${digits(3)}`, `Branch ${digits(5)}`, `Credit limit $${int(1, 20)},000.00`, `V${int(1, 9)}N ${int(1, 9)}K${int(1, 9)}`, `${digits(6)}/${digits(3)}`]);
+  const tally = { right: 0, none: 0 };
+  for (let n = 0; n < 2_000; n++) {
+    const card = random() < 0.5, last4 = `${int(3, 9)}${digits(3)}`, long = digits(int(3, 8)) + last4;
+    const number = card ? pick([`XXXX XXXX XXXX ${last4}`, `${digits(4)} ${digits(2)}** **** ${last4}`, `XXXX-XXXXXX-X${last4}`, `${digits(4)} ${digits(4)} ${digits(4)} ${last4}`, `•••• ${last4}`]) : pick([long, `${digits(5)}-${long}`, `${digits(5)} ${long}`, `${digits(3)}-${digits(5)}-${long}`]);
+    const label = card ? pick(["Card number", "Account number:", "Your card number", "Card no.", "Account #"]) : pick(["Account number:", "Account no.", "Account #", "Chequing account number", "Numero de compte :", "Acct no.", "Everyday Chequing Account", "Savings account no."]);
+    // beside its label, in the next cell, under it, or with something else after it in its cell
+    const way = int(0, 3), beside = way === 0 ? [`${label} ${number}`, other()] : way === 1 ? [label, number, other()] : way === 2 ? [label, other()] : [`${label} ${number} ${pick([`Transit ${digits(5)}`, "Page 1 of 4", day()])}`, other()];
+    const under = [...(way === 2 ? [run(number, 54, 69)] : []), run(other(), 454, 69), run(other(), 54, 96)];
+    const got = accountIn(beside, card, under).last4;
+    assert.ok(got === undefined || got === last4, `${got} for ${last4}: ${beside.join(" | ")} / ${under.map((r) => r.text).join(" | ")}`);
+    tally[got ? "right" : "none"]++;
+  }
+  assert.ok(tally.none <= 20, `not given ${tally.none} times`);
+});
+
+test("a bank account's statement says whether it is chequing or savings by the name beside its number, or by calling itself chequing", () => {
+  for (const [words, kind, last4] of [
+    [["Chequing account number 00123-1234567"], "chequing", "4567"],
+    [["Everyday Chequing Account 00123-1234567"], "chequing", "4567"],
+    [["Chequing 1234-5678-901"], "chequing", "8901"],
+    [["Personal chequing"], "chequing", undefined],
+    [["Account type", "Everyday Chequing"], "chequing", undefined],
+    [["Compte-cheques 1234567"], "chequing", "4567"],
+    [["支票账户 1234567"], "chequing", "4567"],
+    [["Everyday Savings Account 1234567"], "savings", "4567"],
+    [["Compte d'epargne no 1234567"], "savings", "4567"],
+    [["Chequing 1234567", "Ask about our savings accounts"], undefined, "4567"],
+    // every bank offers some savings on its first page, and some chequing: neither is proof
+    [["High interest savings account"], undefined, undefined],
+    [["Open a chequing account today"], undefined, undefined],
+    [["Savings and chequing"], undefined, undefined],
+    // (an amount beside the name is no number)
+    [["Chequing", "3,495.50"], "chequing", undefined],
+    [["Chequing 1000000.00"], "chequing", undefined],
+  ] as const) assert.deepEqual(accountIn(words), { currency: "CAD", ...(kind ? { kind } : {}), ...(last4 ? { last4 } : {}) }, words.join(" | "));
+});
+
+test("two days side by side can be named without the word: Trans. and Post, whichever comes first", () => {
+  for (const [names, posted, date] of [[["Trans.", "Post"], "2026-10-03", "2026-10-02"], [["Posted", "Trans"], "2026-10-02", "2026-10-03"], [["Transaction", "Posting"], "2026-10-03", "2026-10-02"]] as const) {
+    const statement = one(readPdfStatement([page(run("Sample credit card", 54, 30), run("Statement period Oct. 1, 2026 to Oct. 31, 2026", 54, 50),
+      run(names[0], 54, 100), run(names[1], 115, 100), run("Description", 200, 100), endingRun("Amount ($)", 560, 100),
+      run("Oct 2", 54, 120), run("Oct 3", 115, 120), run("CAFE MAPLE #12", 200, 120), endingRun("4.50", 560, 120))]));
+    assert.deepEqual(statement.lines, [{ posted, date, amount: -450, description: "CAFE MAPLE #12" }], names.join(" "));
+  }
+  // (a column of wording can be called "Transaction" too: with one day before it, it is that)
+  const statement = one(readPdfStatement([page(run("Sample credit card", 54, 30), run("Statement period Oct. 1, 2026 to Oct. 31, 2026", 54, 50),
+    run("Posted", 54, 100), run("Transaction date", 115, 100), run("Transaction", 200, 100), endingRun("Amount ($)", 560, 100), run("Oct 3", 54, 120), run("Oct 2", 115, 120), run("CAFE MAPLE #12", 200, 120), endingRun("4.50", 560, 120))]));
+  assert.equal(statement.lines[0]!.description, "CAFE MAPLE #12");
+});
+
+test("a table that keeps a balance can give its day once, with one column for both ways too; a cheque's number in a column of its own is no wording", () => {
+  const statement = one(readPdfStatement([page(run("Sample Bank", 54, 30), run("For the period Oct. 1, 2026 to Oct. 31, 2026", 54, 50),
+    run("Date", 54, 100), run("Cheque no.", 100, 100), run("Description", 170, 100), endingRun("Amount ($)", 460, 100), endingRun("Balance ($)", 560, 100),
+    run("Oct 1", 54, 113), run("Opening balance", 170, 113), endingRun("1,000.00", 560, 113),
+    run("Oct 2", 54, 126), run("CAFE MAPLE #12", 170, 126), endingRun("-4.50", 460, 126), endingRun("995.50", 560, 126),
+    run("0123", 100, 139), run("Cheque", 170, 139), endingRun("-95.50", 460, 139), endingRun("900.00", 560, 139),
+    run("PAYROLL ACME WIDGETS", 170, 152), endingRun("2,000.00", 460, 152), endingRun("2,900.00", 560, 152),
+    run("Oct 9", 54, 165), run("0124", 100, 165), run("Cheque", 170, 165), endingRun("-900.00", 460, 165), endingRun("2,000.00", 560, 165),
+    run("Closing balance", 170, 178), endingRun("2,000.00", 560, 178))]));
+  assert.deepEqual(statement.lines, [
+    { posted: "2026-10-02", amount: -450, description: "CAFE MAPLE #12", balance: 99550 }, { posted: "2026-10-02", amount: -9550, description: "Cheque", balance: 90000 },
+    { posted: "2026-10-02", amount: 200000, description: "PAYROLL ACME WIDGETS", balance: 290000 }, { posted: "2026-10-09", amount: -90000, description: "Cheque", balance: 200000 },
+  ]);
+  assert.deepEqual([statement.opening, statement.closing, statement.unread], [100000, 200000, 0]);
+});
+
+/** A statement of two accounts, each under its name: over a table of its own, or between the lines of one. Money moves from the first to the second. */
+const twoIn = (names: readonly [string, string], own: boolean, cut = false): ParsedStatement[] => {
+  const pages: PdfRun[][] = [[run("Sample Credit Union", 54, 30), run("Member statement October 1, 2026 to October 31, 2026", 54, 50), run("Member number 99887766", 54, 64)]];
+  let y = 110;
+  const put = (...runs: PdfRun[]): void => void pages.at(-1)!.push(...runs), head = (): void => put(run("Date", 54, y), run("Description", 120, y), endingRun("Withdrawals", 380, y), endingRun("Deposits", 470, y), endingRun("Balance", 560, y));
+  if (!own) head(), (y += 14);
+  for (const [name, opening, lines] of [[names[0], "1,000.00", [["Oct 2", "CAFE MAPLE #12", "4.50", "", "995.50"], ["Oct 20", "TRANSFER TO SAVINGS 7654321", "900.00", "", "95.50"]]], [names[1], "5,000.00", [["Oct 20", "TRANSFER FROM CHEQUING", "", "900.00", "5,900.00"], ["Oct 31", "INTEREST", "", "5.12", "5,905.12"]]]] as const) {
+    put(run(name, 54, (y += 14)));
+    if (cut && name === names[1]) pages.push([run("Sample Credit Union", 54, 30)]), (y = 50), head();
+    if (own) (y += 16), head();
+    put(run("Oct 1", 54, (y += 14)), run("Opening balance", 120, y), endingRun(opening, 560, y));
+    for (const [day, words, out, into, left] of lines) put(run(day, 54, (y += 13)), run(words, 120, y), ...(out ? [endingRun(out, 380, y)] : []), ...(into ? [endingRun(into, 470, y)] : []), endingRun(left, 560, y));
+    put(run("Oct 31", 54, (y += 13)), run("Closing balance", 120, y), endingRun(lines[1][4], 560, y));
+  }
+  const read = readPdfStatement(pages.map((runs) => page(...runs)));
+  return read.ok ? read.statements : [];
+};
+
+test("two accounts in one statement are two, whichever way each is named, over its own table or between the lines of one", () => {
+  const sums = [[100000, 9550, [-450, -90000]], [500000, 590512, [90000, 512]]];
+  for (const [first, second, numbers] of [
+    ["Everyday Chequing 1234567", "High Interest Savings 7654321", ["4567", "4321"]],
+    ["Everyday Chequing # 1234567", "High Interest Savings # 7654321", ["4567", "4321"]],
+    ["Chequing account number 1234567", "Savings account number 7654321", ["4567", "4321"]],
+    ["Account 1234567 Everyday Chequing", "Account 7654321 Rainy Day Savings", ["4567", "4321"]],
+    ["1234567 Everyday Chequing", "7654321 Rainy Day Savings", ["4567", "4321"]],
+    ["Everyday Chequing (1234567)", "Rainy Day Savings (7654321)", ["4567", "4321"]],
+    // one member's number for both, and none
+    ["Everyday Chequing 1234567", "Rainy Day Savings 1234567", ["4567", "4567"]],
+    ["CHEQUING", "SAVINGS", [undefined, undefined]],
+  ] as const) for (const own of [true, false]) for (const cut of [false, true]) {
+    const read = twoIn([first, second], own, cut), told = `${first} ${own ? "own" : "one"} ${cut ? "cut" : ""}`;
+    assert.deepEqual(read.map((one) => [one.opening, one.closing, one.lines.map((line) => line.amount)]), sums, told);
+    assert.deepEqual(read.map((one) => one.account.last4), numbers, told);
+    assert.deepEqual(read.map((one) => one.account.kind), ["chequing", "savings"], told);
+  }
+});
+
+test("one account stays one: its name again on every page, a line that names another account, a card's holders each with a table", () => {
+  const head = (y: number): PdfRun[] => [run("Date", 54, y), run("Description", 120, y), endingRun("Withdrawals", 380, y), endingRun("Deposits", 470, y), endingRun("Balance", 560, y)];
+  const read = readPdfStatement([
+    page(run("Everyday Chequing 1234567", 54, 30), run("October 1, 2026 to October 31, 2026", 54, 50), ...head(100), run("Oct 1", 54, 113), run("Opening balance", 120, 113), endingRun("1,000.00", 560, 113), run("Oct 2", 54, 126), run("Transfer to", 120, 126), endingRun("4.50", 380, 126), endingRun("995.50", 560, 126), run("Rainy Day Savings 7654321", 120, 136)),
+    page(run("Everyday Chequing 1234567 (continued)", 54, 80), ...head(100), run("Oct 9", 54, 113), run("PAYROLL ACME WIDGETS", 120, 113), endingRun("100.00", 470, 113), endingRun("1,095.50", 560, 113)),
+  ]);
+  assert.deepEqual(one(read).lines.map((line) => line.amount), [-450, 10000]);
+  assert.equal(one(read).account.last4, "4567");
+  const card = (y: number, name: string, amount: string): PdfRun[] => [run(name, 54, y), run("Date", 54, y + 14), run("Description", 120, y + 14), endingRun("Amount ($)", 560, y + 14), run("Oct 2", 54, y + 27), run("CAFE MAPLE #12", 120, y + 27), endingRun(amount, 560, y + 27)];
+  assert.equal(one(readPdfStatement([page(run("Sample credit card, October 1, 2026 to October 31, 2026", 54, 30), run("Account number XXXX XXXX XXXX 1111", 54, 44), ...card(100, "MIRA FERNSBY Account 5555666", "4.50"), ...card(160, "TOBIAS WREN Account 7777888", "5.50"))])).lines.length, 2);
 });
 
 test("one column for both ways: a minus, brackets, CR and DR say which way; with none of them it is said to be assumed", () => {

@@ -80,8 +80,8 @@ const MONTHS: Readonly<Record<string, number>> = {
   apr: 4, april: 4, avr: 4, avril: 4,
   may: 5, mai: 5,
   jun: 6, june: 6, juin: 6,
-  jul: 7, july: 7, juil: 7, juillet: 7,
-  aug: 8, august: 8, aout: 8,
+  jul: 7, july: 7, juil: 7, juill: 7, juillet: 7,
+  aug: 8, august: 8, aou: 8, aout: 8,
   sep: 9, sept: 9, september: 9, septembre: 9,
   oct: 10, october: 10, octobre: 10,
   nov: 11, november: 11, novembre: 11,
@@ -95,11 +95,12 @@ const fullYear = (text: string): number => (text.length <= 2 ? (Number(text) < 8
  * A date as a statement writes it; null for anything that isn't one real day. With numbers only,
  * `style` says which comes first: "2026-10-31", "2026/10/31", "20261031" (YMD), "10/31/2026",
  * "10-31-26" (MDY), "31/10/2026", "31.10.2026" (DMY). A date with the month's name reads the same
- * whatever the style: "Oct 31, 2026", "31 Oct 2026", "31-OCT-26", "2026-Oct-31", "31 déc. 2026".
+ * whatever the style: "Oct 31, 2026", "31 Oct 2026", "31-OCT-26", "2026-Oct-31", "31 déc. 2026", "1er août 2026".
  */
 export function parseDay(text: string, style: DateStyle): Day | null {
   if (typeof text !== "string" || text.length > 40) return null;
-  const s = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  // (the first of a month is "1er" in French)
+  const s = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/^1er(?=[ -])/, "1");
   const named = /^(?:(\d{1,4})[\s\-/.,]*)?([a-z]{3,9})\.?[\s\-/.,]*(\d{1,4})(?:[\s\-/.,]+(\d{1,4}))?$/.exec(s);
   if (named) {
     const month = MONTHS[named[2]!];

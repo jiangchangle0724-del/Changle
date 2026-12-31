@@ -12,18 +12,24 @@ import type { PdfPage } from "../core/pdftext";
 import type { Store } from "../vault/sync";
 import { questionsOf, type Question } from "./answers";
 import type { Reading, Refusal, Table } from "./importing";
-import { preview, save, storedTxns, type Preview, type Saved } from "./ledger";
+import { accounts, preview, save, storedTxns, type Preview, type Saved } from "./ledger";
 import { sameLayout } from "./layouts";
 import type { Whose } from "./whose";
 
-/** The account a statement goes into: one the vault holds, or a new one to make. */
-export type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id"> }) & { because?: Whose["because"] };
+/** The account a statement goes into: one the vault holds, or a new one to make (`maybe`: the ones held that it may be). */
+export type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id">; maybe?: readonly Account[] }) & { because?: Whose["because"] };
 export const kindOf = (target: Target): AccountKind => ("held" in target ? target.held.kind : target.fresh.kind);
 export const currencyOf = (target: Target): string => ("held" in target ? target.held.currency : target.fresh.currency);
 export const nameOf = (target: Target): string => ("held" in target ? target.held.name : target.fresh.name);
 
-/** A statement as its file was first read: what it is made ready from each time, whatever was saved meanwhile. */
-export type Read = { from: "csv" | "ofx" | "pdf" | "shots"; statement: ParsedStatement; layout?: CsvLayout; text?: string; pages?: readonly PdfPage[] };
+/** What the person says of an account that may be one they have (`askedOnce`), where it is not: a new one is made. */
+export const NEW = "new";
+
+/**
+ * A statement as its file was first read: what it is made ready from each time, whatever was saved meanwhile. `into`: the
+ * account the person said it is of, by its id, or `NEW`.
+ */
+export type Read = { from: "csv" | "ofx" | "pdf" | "shots"; statement: ParsedStatement; layout?: CsvLayout; text?: string; pages?: readonly PdfPage[]; into?: string };
 
 /** A statement made ready: the account it goes into, and what saving it would do. */
 export type Found = {
@@ -57,10 +63,14 @@ export type FoundItem = Item & { at: "found" };
 /** Why a statement is looked at before it goes in: a question the file leaves, a guess, or something that does not agree. */
 export type Look = "failed" | "asks" | "whose" | "guessed" | "mismatch" | "unread" | "doubt" | "likely";
 
+/** Is it a new account that may be one the person has, which they have not said yet? */
+const isAsked = (target: Target): target is Target & { fresh: Omit<Account, "id">; maybe?: readonly Account[] } => "fresh" in target && (target.because === "unsure" || target.because === "renewed");
+
 export function lookOf(found: Found): Look | null {
   if (found.failed) return "failed";
   if (found.questions.length) return "asks";
-  if (found.stray) return "whose";
+  // (a new account is made for it only where it can be no other's: one more of the same is a bother to put right)
+  if (found.stray || isAsked(found.target)) return "whose";
   // (a CSV file never says what kind of account it is: once the first of a new account's is looked at and saved, the
   // rest are found to be that account's, and go in together)
   if (found.odd || ("fresh" in found.target && (found.target.because === "guess" || (found.read.from === "csv" && !found.statement.account.wallet)))) return "guessed";
@@ -100,7 +110,38 @@ function isStray(store: Store, account: string, statement: ParsedStatement, show
   return from !== undefined && to !== undefined && storedTxns(store, account).some((t) => t.importId !== undefined && t.posted > from && t.posted < to);
 }
 
+/**
+ * The question of a new account, where it can be asked once for all of its statements (`maybe`: those it may be): they
+ * name one number, or there is one of them. (Those that name none stand together because their new account would have the
+ * same name, and nothing else.)
+ */
+export function askedOnce(items: readonly Item[]): Target | null {
+  const of = items.filter((item): item is FoundItem => item.at === "found"), target = of[0]?.target, last4 = of[0]?.statement.account.last4;
+  if (!target || !isAsked(target)) return null;
+  return of.length === 1 || (last4 && of.every((item) => item.statement.account.last4 === last4)) ? target : null;
+}
+
+/**
+ * What is asked of one statement is asked of every one that names its number: a card's new number carries on from the old
+ * one's last balance in its first month only, and the months after it wait for the same answer.
+ */
+export function alike(items: readonly Item[]): Item[] {
+  const key = ({ statement: { account } }: Found): string => `${account.kind} ${account.currency} ${account.last4}`;
+  const asked = new Map(items.flatMap((item) => (item.at === "found" && item.statement.account.last4 && isAsked(item.target) ? [[key(item), item.target] as const] : [])));
+  return items.map((item) => {
+    const as = item.at === "found" && "fresh" in item.target && item.target.because === "file" && item.read.into === undefined ? asked.get(key(item)) : undefined;
+    return as && item.at === "found" ? { ...item, target: as } : item;
+  });
+}
+
 type Suggest = (statement: ParsedStatement, layout?: CsvLayout) => Target;
+/** The account it goes into: the one the person said, or the one its number, its layout or its balance says. */
+function targetOf(store: Store, read: Read, suggest: Suggest): Target {
+  const found = suggest(read.statement, read.layout);
+  if (read.into === NEW) return isAsked(found) ? { fresh: found.fresh, because: "file" } : found;
+  const held = read.into === undefined ? undefined : accounts(store).find((account) => account.id === read.into && !account.closed);
+  return held ? { held } : found;
+}
 /** Reads a CSV file's text again: as this kind of account, in this currency, with this layout. */
 type Again = (text: string, as: { kind: AccountKind; currency: string; layout?: CsvLayout }) => Promise<Reading>;
 
@@ -110,13 +151,13 @@ type Again = (text: string, as: { kind: AccountKind; currency: string; layout?: 
  * web/app/ui/Import.tsx, `took`).
  */
 export async function ready(store: Store, read: Read, suggest: Suggest, again: Again): Promise<Found> {
-  const target = suggest(read.statement, read.layout);
+  const target = targetOf(store, read, suggest);
   let { statement, layout } = read;
   let odd = false;
   if (read.from === "csv" && read.text !== undefined && "held" in target) {
     const { held, because } = target;
-    // (found by its number, a file laid out another way, a bank's new export say, is read as itself)
-    const kept = held.layout && (because !== "number" || (read.layout !== undefined && sameLayout(held.layout, read.layout))) ? (held.layout as CsvLayout) : undefined;
+    // (found by its number or its balance, a file laid out another way, a bank's new export say, is read as itself)
+    const kept = held.layout && (because === "layout" || (read.layout !== undefined && sameLayout(held.layout, read.layout))) ? (held.layout as CsvLayout) : undefined;
     if (kept || statement.account.kind !== held.kind) {
       const reading = await again(read.text, { kind: held.kind, currency: held.currency, ...(kept ? { layout: kept } : {}) });
       const all = reading.is === "read" ? reading.statements : [];
@@ -151,9 +192,13 @@ export async function saveTogether(store: Store, items: readonly Item[], suggest
   const saved: FoundItem[] = [];
   const first = (item: FoundItem): string => spanOf(item.statement).from ?? "";
   const go = items.filter(isPlain).sort((a, b) => (first(a) < first(b) ? -1 : first(a) > first(b) ? 1 : a.key - b.key));
+  /** The accounts made on the way, by the names they had in the list. */
+  const made = new Map<string, string>();
   for (const was of go) {
     if (!here()) break;
-    const item: FoundItem = { ...was, ...(await ready(store, was.read, suggest, again)) };
+    let item: FoundItem = { ...was, ...(await ready(store, was.read, suggest, again)) };
+    // (shown as two new accounts, they are two: a member's number can be that of a chequing and of a savings account both)
+    if (isAsked(item.target) && item.target.maybe?.every(({ id }) => made.has(id) && made.get(id) !== nameOf(was.target))) item = { ...was, ...(await ready(store, { ...was.read, into: NEW }, suggest, again)) };
     if (!here()) break;
     now.set(item.key, item);
     if (!isPlain(item)) continue;
@@ -162,6 +207,7 @@ export async function saveTogether(store: Store, items: readonly Item[], suggest
       now.set(item.key, { ...item, failed: true });
       continue;
     }
+    if ("fresh" in item.target) made.set(done.account, nameOf(was.target));
     now.set(item.key, savedItem(item, done.account, item.statement, done));
     saved.push(item);
   }
@@ -173,7 +219,7 @@ export async function readyAgain(store: Store, items: readonly Item[], suggest: 
   const out: Item[] = [];
   for (const item of items)
     out.push(item.at === "found" ? { key: item.key, ...(item.drop ? { drop: item.drop } : {}), ...(item.failed ? { failed: item.failed } : {}), at: "found", ...(await ready(store, item.read, suggest, again)) } : item);
-  return out;
+  return alike(out);
 }
 
 /** The inbox's files all of whose statements are in the vault: they need not wait on the server any more. */

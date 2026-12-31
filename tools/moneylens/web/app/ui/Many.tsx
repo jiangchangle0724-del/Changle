@@ -4,12 +4,13 @@
 // says what, and is opened and saved from there. A file's name is said only where nothing else tells which file it was,
 // and is never kept.
 import type { ComponentChildren } from "preact";
-import { isOpen, isPlain, lookOf, nameOf, nothingNew, spanOf, type FoundItem, type Item, type Look } from "../../../src/app/batch";
+import { askedOnce, isOpen, isPlain, lookOf, nameOf, nothingNew, spanOf, type FoundItem, type Item, type Look } from "../../../src/app/batch";
 import type { Refusal } from "../../../src/app/importing";
 import { accounts } from "../../../src/app/ledger";
 import type { Store } from "../../../src/vault/sync";
 import { t, type Key } from "../i18n";
 import { accountColour } from "./Accounts";
+import { MaybeHeld } from "./MaybeHeld";
 import { heldName } from "./MerchantName";
 import { IconCheck, Note } from "./common";
 import { Chevron } from "./glyphs";
@@ -38,7 +39,7 @@ function groupsOf(store: Store, items: readonly Item[]): Group[] {
   return [...groups.values()].map((group) => ({ ...group, items: group.items.sort((a, b) => (first(a) < first(b) ? -1 : first(a) > first(b) ? 1 : a.key - b.key)) }));
 }
 
-export function Many({ items, reading, done, store, refused, look, keep, finish, other }: {
+export function Many({ items, reading, done, store, refused, look, settle, keep, finish, other }: {
   items: Item[];
   /** which of them is being read, while they are */
   reading?: { n: number; of: number };
@@ -48,11 +49,16 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
   /** why a file was not read, in words */
   refused: Record<Refusal, Key>;
   look: (item: Item) => void;
+  /** the account these are of, by its id, or `NEW`: asked once for all of them */
+  settle: (of: readonly Item[], into: string) => void;
   keep: () => void;
   finish: () => void;
   other: () => void;
 }) {
   const plain = items.filter(isPlain), open = items.filter(isOpen);
+  const groups = groupsOf(store, items).map((group) => ({ ...group, asked: reading ? null : askedOnce(group.items) }));
+  /** those that wait for their account's answer, and not to be looked at each */
+  const waits = groups.reduce((n, { asked, items: of }) => n + (asked ? of.filter((item) => item.at === "found" && lookOf(item) === "whose").length : 0), 0);
   const lines = plain.reduce((n, item) => n + item.shown.counts.fresh, 0), fills = plain.reduce((n, item) => n + item.shown.fills.length, 0);
   /** a row: its words, what it waits for at its end, and pressed where there is something to look at */
   const row = (item: Item, main: ComponentChildren, sub: ComponentChildren, end: ComponentChildren) => {
@@ -62,13 +68,14 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
     </li>;
   };
   const check = <span class="many-check">{t("manyCheck")}</span>;
-  const statement = (item: Of) => {
+  /** `asked`: whose it is stands over it, for all of the account's at once. */
+  const statement = (item: Of, asked: boolean) => {
     if (item.at === "saved") return row(item, spanText(item), null, <span class="many-in"><IconCheck />{item.added === 0 && item.filled > 0 ? t("manyFilled", { n: item.filled }) : t("manySaved", { n: item.added })}</span>);
     const { counts } = item.shown;
     if (nothingNew(item)) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyAllHeld")}</span>);
-    const why = lookOf(item), held = counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>;
+    const looks = lookOf(item), why = asked && looks === "whose" ? null : looks, held = counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>;
     return why
-      ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(why === "unread" && item.read.from === "shots" ? "manyCut" : why === "mismatch" && item.statement.off ? "manySumsOff" : LOOKS[why], { n: why === "unread" ? item.statement.unread : counts.likely })}</span>{held}</>, check)
+      ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(why === "unread" && item.read.from === "shots" ? "manyCut" : why === "mismatch" && item.statement.off ? "manySumsOff" : why === "whose" && "fresh" in item.target ? "manyWhoseHeld" : LOOKS[why], { n: why === "unread" ? item.statement.unread : counts.likely })}</span>{held}</>, check)
       : row(item, spanText(daysOf(item)), held, <strong class="many-count">{counts.fresh === 0 ? t("manyFills", { n: item.shown.fills.length }) : t("manyFresh", { n: counts.fresh })}</strong>);
   };
   const files = items.filter((item) => item.at === "unclear" || item.at === "refused");
@@ -78,10 +85,11 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
       <section class="panel many" aria-labelledby="many-title" aria-busy={!!reading}>
         <div role="status"><h2 class="sub" id="many-title">{reading ? t("manyReading", { n: reading.n, of: reading.of }) : t("manyTitle", { n: items.length })}</h2></div>
         {done.statements > 0 && <Note tone="done">{t("manyDone", { n: done.statements, added: done.added })}</Note>}
-        {groupsOf(store, items).map((group) => (
+        {groups.map((group) => (
           <section class="many-account" key={group.key} aria-label={group.name}>
             <h3 class="many-name"><span class={`statement-card ${group.colour}`} aria-hidden="true" /><span>{heldName(group.name)}{group.fresh && <> <span class="many-new">{t("manyNewAccount")}</span></>}</span></h3>
-            <ul class="many-list">{group.items.map(statement)}</ul>
+            {group.asked && <MaybeHeld target={group.asked} say={(into) => settle(group.items, into)} />}
+            <ul class="many-list">{group.items.map((item) => statement(item, !!group.asked))}</ul>
           </section>
         ))}
         {files.length > 0 && <ul class="many-list">
@@ -89,7 +97,7 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
             : item.at === "refused" && row(item, item.name || t("manyFile"), <span class="many-why is-refused">{t(refused[item.why])}</span>, null))}
         </ul>}
         {waiting > 0 && <div class="many-waits" aria-hidden="true">{Array.from({ length: Math.min(waiting, 4) }, (_, n) => <span key={n} class="skeleton many-wait" />)}</div>}
-        {!reading && plain.length > 0 && open.length > 0 && <p class="hint">{t("manyLead")}</p>}
+        {!reading && (waits > 0 || (plain.length > 0 && open.length > 0)) && <p class="hint">{open.length > waits && plain.length > 0 && t("manyLead")}{open.length > waits && plain.length > 0 && waits > 0 && " "}{waits > 0 && t("manyAskLead")}</p>}
       </section>
       {/* (over a phone's bar while the list is longer than the screen) */}
       {!reading && (plain.length > 0

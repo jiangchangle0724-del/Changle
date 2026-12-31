@@ -30,7 +30,7 @@ import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { onceFor, turnAll } from "./once";
-import { reciprocal } from "./relationships";
+import { numbers, reciprocal } from "./relationships";
 import { DICTIONARY, WORDS } from "./shops";
 import type { Changed } from "./transactions";
 
@@ -323,6 +323,7 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     ...(to ? { to } : {}),
     ...(statement.opening !== undefined ? { opening: statement.opening } : {}),
     ...(statement.closing !== undefined ? { closing: statement.closing } : {}),
+    ...(statement.account.last4 && (!numbers(account as unknown as Value).includes(statement.account.last4) || (statement.account.kind && statement.account.kind !== account.kind)) ? { number: statement.account.last4 } : {}),
   };
   records.push({ kind: "import", group: BOOK, value: without(record) });
   // Everything is looked at before anything is added, so that a file is saved whole or not at all.

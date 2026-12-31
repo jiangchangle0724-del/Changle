@@ -909,3 +909,13 @@ test("a column of numbers that isn't the amount doesn't pass for it", () => {
   // with their names, the one called the amount is the amount
   same(one(readAnyCsv(["Date,Description,Original Amount,Amount", ...MONTH.map(([day, amount, words]) => `${day},${words},${money(Math.round(amount * 0.73))},${money(amount)}`)].join("\n"))), MONTH);
 });
+
+test("without a row of names, a column of nothing but the kinds of lines is not the wording, however few the lines are", () => {
+  const rows: [string, string, string, string][] = [["2026-10-02", "DEBIT", "CAFE MAPLE #12", "-4.50"], ["2026-10-09", "DEBIT", "NORTH SHORE GROCER", "-82.17"], ["2026-10-15", "CREDIT", "PAYROLL DEPOSIT ACME WIDGETS", "2500.00"]];
+  for (const order of [[0, 1, 2, 3], [0, 2, 1, 3], [1, 0, 3, 2]]) {
+    const read = readAnyCsv(rows.map((row) => order.map((c) => row[c]).join(",")).join("\n"), { kind: "chequing" });
+    assert.deepEqual(one(read).lines.map((line) => [line.description, line.memo, line.type]), rows.map(([, kind, words]) => [words, undefined, kind]), order.join(""));
+  }
+  // where there is nothing else to call a line by, it is called that
+  assert.deepEqual(one(readAnyCsv("2026-10-02,DEBIT,-4.50\n2026-10-15,CREDIT,2500.00", { kind: "chequing" })).lines.map((line) => line.description), ["DEBIT", "CREDIT"]);
+});

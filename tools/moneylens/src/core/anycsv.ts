@@ -241,6 +241,9 @@ export function csvPreview(text: string, delimiter?: Delimiter, most = 20): { de
 // Working the layout out
 // ---------------------------------------------------------------------------------------------
 
+/** What some exports call the kind of a line, in a column of its own. */
+const LINE_KINDS = /^(?:debits?|credits?|purchases?|payments?|refunds?|returns?|withdrawals?|deposits?|transfers?|fees?|interest|sales?|pos|atm|eft|dr|cr)$/;
+
 type Role = "skip" | "kind" | "trade" | "status" | "currency" | "balance" | "cheque" | "ref" | "account" | "posted" | "date" | "out" | "in" | "amount" | "type" | "description";
 
 const UNIT = "( (cad|usd)| \\$)?";
@@ -628,7 +631,10 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
   }
   if (description.length === 0) {
     const worded = all.filter((c) => !taken.has(c) && columns[c]!.filled > 0 && columns[c]!.worded * 2 >= columns[c]!.filled);
-    const lines = worded.filter((c) => telling(c) && !few(c));
+    // (a column of nothing but "DEBIT" and "CREDIT" names nobody, in a file of a few lines too)
+    const sorts = worded.filter((c) => sample.every((row) => row[c] === "" || LINE_KINDS.test(plain(row[c]!))));
+    const lines = worded.filter((c) => telling(c) && !few(c) && !sorts.includes(c));
+    if (type === undefined && sorts.length === 1 && lines.length) type = sorts[0]!;
     description = (lines.length ? lines : worded.slice(0, 1)).slice(0, 3);
   }
 

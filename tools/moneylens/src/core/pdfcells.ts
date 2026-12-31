@@ -130,9 +130,9 @@ export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolea
   { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:(?!\d)|(?=\d{4}[-/.]\d\d[-/.]\d\d(?!\d)))/, full: true, numbers: true },
   { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?:(?!\d)|(?=\d\d[-/.]\d\d[-/.]\d{4}(?!\d)))/, full: true, numbers: true },
   { form: new RegExp(`^${WORD}\\.? ?\\d{1,2},? \\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^\\d{1,2}[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
   { form: new RegExp(`^${WORD}\\.? ?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
-  { form: new RegExp(`^\\d{1,2}[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
+  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
   { form: /^\d{1,2}\/\d{1,2}(?![\d/]|[.,]\d)/, full: false, numbers: true },
 ];
 
@@ -215,6 +215,8 @@ export type Columns = {
   after: boolean;
   /** Columns that say something else of a line, what kind of merchant it is (`trade`) or a rate: what stands in them is no part of its wording. */
   aside: { x: number; right: number; trade: boolean }[];
+  /** Where a column of cheques' or other numbers starts, between the date and the wording: no part of it either. */
+  coded?: number;
 };
 
 export const numberRole = (text: string): NumberRole | null =>
@@ -276,11 +278,17 @@ export function namesApart(cell: Cell): Cell[] {
   return parts.length < 2 ? [cell] : parts.flatMap((runs) => cellsOf({ runs }, 9));
 }
 
+const DAYS_PAIRED = /^trans(?:action)?\.?(?: date)? post(?:ed|ing)?\.?(?: date)?$|^post(?:ed|ing)?\.?(?: date)? trans(?:action)?\.?(?: date)?$/;
+const DESCRIBED = /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/;
+
 /** A row of column names: short cells, a date first, and a column of money to its right. `above` is the line over it, which may finish the names ("POSTING" over "DATE"). */
 export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns | null {
   const cells = row.flatMap(datesApart);
   if (cells.length < 3) return null;
-  const columns: Columns = { dates: [], description: null, numbers: [], after: false, aside: [] };
+  // (two days side by side can be named without the word: "Trans.  Post  Description  Amount")
+  const pair = [0, 1].find((i) => cells.length > i + 3 && DAYS_PAIRED.test(`${plain(cells[i]!.text)} ${plain(cells[i + 1]!.text)}`));
+  if (pair !== undefined) for (const i of [pair, pair + 1]) if (!/date/i.test(cells[i]!.text)) cells[i] = { ...cells[i]!, text: `${cells[i]!.text} date` };
+  const columns: Columns = { dates: [], description: null, numbers: [], after: false, aside: [] }, { dates } = columns;
   for (const cell of cells) {
     const text = plain(cell.text);
     if (text.length > 32) continue;
@@ -294,11 +302,12 @@ export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns
     const role = numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
     if (/\bdate\b|日期/.test(text) && !role) columns.dates.push({ x: cell.x, posted: /post|inscri|report|入账|记账/.test(`${over} ${text}`) });
     else if (role) columns.numbers.push({ role, x: cell.x, right: cell.right });
-    else if (columns.description === null && /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text)) columns.description = cell.x;
+    else if (columns.description === null && DESCRIBED.test(text)) columns.description = cell.x;
     else if (cell === cells[0] && /^(?:ref|reference|item|line|no|n°|#)\b[ .#]*(?:no|number|#)?\.?$|^#$/.test(text)) columns.numbered = cell.x;
+    else if (columns.description === null && dates.length && /^(?:cheque|check|chq|ref(?:erence)?|serial|code)\b[ ./#]*(?:cheque|ref|no|number|#)?[ .:#]*$/.test(text)) columns.coded = cell.x;
     else if (columns.description !== null) columns.aside.push({ x: cell.x, right: cell.right, trade: /categor|类别|分类/.test(`${over} ${text}`) });
   }
-  const { dates, numbers } = columns;
+  const { numbers } = columns;
   if (dates.length < 1 || dates.length > 2 || !numbers.length) return null;
   // the dates come first, or after the lines' numbers; or there is one, after the amounts of a table that begins with the wording
   if (dates[0]!.x !== cells[columns.numbered === undefined ? 0 : 1]!.x) {
