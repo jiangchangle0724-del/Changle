@@ -87,6 +87,11 @@ const plus = (a: Record<string, unknown>, o?: { family?: boolean; had?: string[]
 assert.deepEqual(plus({ who: "b", zh: "“KTV前两句歌神。”", en: "first Two Lines Only." })[0], { who: "B", zh: "KTV 前两句歌神", en: "First Two Lines Only" }, "without its quotation marks and full stop, a space round the Latin word, a capital in front");
 assert.equal(plus({ who: "all", zh: "全桌都不洗碗", en: "Nobody Does the Dishes" })[0].who, "", "about the whole table");
 assert.equal(plus({ who: "C", zh: "谁都不认识", en: "Nobody We Know" })[0].who, "", "a letter nobody has is nobody");
+const B = "\u200b";
+assert.equal(plus({ who: "A", zh: "再见专业户，|一小时起", en: "One Goodbye, Sixty Minutes" })[0].zh, `再见专业户，${B}一小时起`, "where the sign may break it, between two words");
+assert.equal(plus({ who: "A", zh: "「唱 K 前两句｜歌神附体。」", en: "Two Lines In" })[0].zh, `唱 K 前两句${B}歌神附体`, "however it was typed");
+for (const [zh, clean] of [["KTV|前两句歌神", "KTV 前两句歌神"], ["五分钟|后到|传说", "五分钟后到传说"], ["五分钟后到的传|说", "五分钟后到的传说"], ["|五分钟后到传说", "五分钟后到传说"]])
+  assert.equal(plus({ who: "A", zh, en: "Any Other Way" })[0].zh, clean, `not a place to break it: ${zh}`);
 const out: [string, Record<string, unknown>, { family?: boolean; had?: string[] }?][] = [
   ["no Chinese", { who: "A", zh: "Always Late", en: "Always Late" }],
   ["Chinese in the English", { who: "A", zh: "永远在路上", en: "永远 on the Way" }],
@@ -95,6 +100,10 @@ const out: [string, Record<string, unknown>, { family?: boolean; had?: string[] 
   ["too long for the sign", { who: "A", zh: "长".repeat(17), en: "Too Long" }],
   ["a word that can't be set without cutting it", { who: "A", zh: "睡觉冠军", en: "Hyperprocrastinationist" }],
   ["copied from the instructions", { who: "A", zh: "鸟语八级", en: "Fluent in Parrot" }],
+  ["copied, with its line break", { who: "A", zh: "麻将桌上的|慈善家", en: "Mahjong Table Philanthropist" }],
+  ["blocked, with a line break in the middle of it", { who: "A", zh: "随身带的手|枪收藏家", en: "Collector" }],
+  ["had already, broken somewhere else", { who: "A", zh: "上次|那个", en: "Last Time's" }, { had: ["上次那个"] }],
+  ["twice, one of them with its line break", { who: "A", zh: "五分钟|后到", en: "Another One" }],
   ["one the game has already", { who: "A", zh: TITLES[0].zh, en: "Something Else" }],
   ["blocked", { who: "A", zh: "家里有把手枪", en: "Keeps a Gun" }],
   ["twice", { who: "A", zh: "五分钟后到", en: "Another One" }],

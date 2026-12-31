@@ -5,7 +5,7 @@ import { playMelody, type TuneHandle } from "../../lib/music";
 import { isDead, isLost, loadPreview, playElement, playPreview, type PreviewHandle } from "../../lib/preview";
 import { curveAt, type BeatMap } from "../../lib/beats";
 import { isSfxEnabled } from "../../lib/sfx";
-import { CATS, DEFAULT_HOOK_MS, DEFAULT_POOL, ERAS, HOOK_MAX_MS, parsePool, poolOf, SNAP_SECONDS, SOURCES, type CatKey, type EraKey, type SongPool, type SourceKey } from "../../shared/songs";
+import { CATS, DEFAULT_HOOK_MS, ERAS, firstMix, HOOK_MAX_MS, parsePool, poolOf, SNAP_SECONDS, SOURCES, type CatKey, type EraKey, type SongPool, type SourceKey } from "../../shared/songs";
 import { useStore } from "../../store";
 import { perfAt } from "../sensors";
 import "./parts.css";
@@ -159,7 +159,9 @@ export function useSnippetOn(on: boolean, stageAt: number[], endsAt: number, now
 export function PoolPicker({ pool, onPick }: { pool: string; onPick: (p: SongPool) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const cur = parsePool(pool) ?? parsePool(DEFAULT_POOL)!;
+  const cur = parsePool(pool) ?? parsePool(firstMix(zh))!;
+  // (its own language first)
+  const sources = SOURCES.filter((x) => !x.aside).sort((a, b) => Number(!zh && b.key === "en") - Number(!zh && a.key === "en"));
   const withCats = cur.srcs.filter((k) => SOURCES.find((x) => x.key === k)?.cats);
   const offered = CATS.filter((c) => withCats.some((k) => !POOL_CATS[k] || POOL_CATS[k].includes(c.key)));
   const keep = cur.cats.filter((c) => offered.some((o) => o.key === c));
@@ -171,7 +173,7 @@ export function PoolPicker({ pool, onPick }: { pool: string; onPick: (p: SongPoo
   useEffect(() => {
     if (fix) pick.current(fix);
   }, [fix]);
-  const everything = cur.srcs.length === SOURCES.length;
+  const everything = cur.srcs.length === sources.length;
   const toggleSrc = (k: string) => {
     const on = cur.srcs.includes(k as SourceKey);
     if (on && cur.srcs.length === 1) return; // something always plays
@@ -182,12 +184,12 @@ export function PoolPicker({ pool, onPick }: { pool: string; onPick: (p: SongPoo
   return (
     <div className="tn-pool">
       <Ask of={zh ? "语言" : "Languages"}>
-        {SOURCES.map((x) => (
+        {sources.map((x) => (
           <button key={x.key} type="button" className="chip" aria-pressed={cur.srcs.includes(x.key)} onClick={() => toggleSrc(x.key)}>
             {zh ? x.zh : x.en}
           </button>
         ))}
-        <button type="button" className="chip chip-all" aria-pressed={everything} onClick={() => onPick(everything ? DEFAULT_POOL : poolOf(SOURCES.map((x) => x.key), cur.cats, cur.eras))}>
+        <button type="button" className="chip chip-all" aria-pressed={everything} onClick={() => onPick(everything ? firstMix(zh) : poolOf(sources.map((x) => x.key), cur.cats, cur.eras))}>
           {zh ? "全选" : "All"}
         </button>
       </Ask>

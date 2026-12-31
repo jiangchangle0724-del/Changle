@@ -1,6 +1,8 @@
 // The brief's "联机稳定" acceptance row, run on every code change:
 //   4 people play a whole game · a phone locked for 60 s comes back to its seat · two simultaneous bids don't break anything
+// and a phone whose line goes dead without a word finds out by itself.
 import { expect, test } from "@playwright/test";
+import { LINE_OK } from "../../src/room/protocol";
 import { closeAll, createRoom, gate, joinWithTeam, newPhone, playUntil, watch, type Gate, type Phone } from "./phones";
 
 test.describe.configure({ mode: "serial" });
@@ -75,6 +77,38 @@ test("手机锁屏 60 秒后回来，回到原来的座位", async ({ browser, r
   const before = locked.taps;
   await playUntil(phones, async () => locked.taps > before, 120_000);
   expect(errorsOf(phones)).toEqual([]);
+});
+
+test("线断了却没人说（Wi-Fi 边上、换网络）：十几秒里自己换一条，还是原来的座位，别人做了什么照样看得到", async ({ browser, request, contextOptions }) => {
+  test.setTimeout(120_000);
+  const code = await createRoom(request, {});
+  const [a] = await table(browser, contextOptions, code, ["山"]);
+  const b = await newPhone(browser, "海", contextOptions);
+  // (each line this phone opens: dead or not, and how often the server has said it's up)
+  const lines: { dead: boolean; ok: number }[] = [];
+  await b.ctx.routeWebSocket(/\/api\/rooms\/[^/]+\/ws/, (ws) => {
+    const line = { dead: false, ok: 0 };
+    lines.push(line);
+    const server = ws.connectToServer();
+    ws.onMessage((m) => void (line.dead || server.send(m)));
+    server.onMessage((m) => {
+      if (m === LINE_OK) line.ok++;
+      if (!line.dead) ws.send(m);
+    });
+  });
+  await joinWithTeam(b, code);
+  await expect(b.page.locator(".teams li:not(.add)")).toHaveCount(2);
+  await expect.poll(() => lines[0].ok, { timeout: 20_000, message: "the server answers for itself" }).toBeGreaterThan(1);
+  expect(lines).toHaveLength(1);
+  lines[0].dead = true;
+  const name = a.page.locator(".lobby .field input");
+  await name.fill("大山");
+  await name.blur();
+  await expect(b.page.locator(".teams"), "what the others did meanwhile").toContainText("大山", { timeout: 25_000 });
+  expect(lines).toHaveLength(2);
+  await expect(b.page.locator(".teams li.mine b")).toHaveText("海");
+  await expect(b.page.locator(".teams li:not(.add)")).toHaveCount(2);
+  expect(errorsOf([a, b])).toEqual([]);
 });
 
 test("两人同时出价不出错", async ({ browser, request, contextOptions }) => {

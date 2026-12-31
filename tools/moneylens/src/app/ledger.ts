@@ -31,7 +31,7 @@ import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { onceFor, turnAll } from "./once";
 import { reciprocal } from "./relationships";
-import { DICTIONARY } from "./dictionary";
+import { DICTIONARY } from "./shops";
 import type { Changed } from "./transactions";
 
 /** The group of everything that is not a transaction: accounts, imports, rules, aliases, categories. */
