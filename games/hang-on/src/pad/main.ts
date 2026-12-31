@@ -470,6 +470,8 @@ function homeModel(m: Menu, r: RoomView, now: number): HomeModel {
     audience: r.watchers,
     ...(offline(now) ? { offline: true } : !r.hostConnected ? { offline: 'host' as const } : {}),
     ...(rotation.on ? { turned: true } : {}),
+    // 大屏的浏览器要人点过一下才肯响：没点之前写在主人的手机上（没有桌子的，写在第一个进来的人手机上）
+    ...(m.sound === 'tap' && (tableNo ? tableHost : r.seats.find((s) => s.connected)?.id === mySeat) ? { silent: true } : {}),
   };
 }
 
@@ -538,9 +540,10 @@ function sync(now = performance.now()): void {
   front?.set(menu && room && phase === 'lobby' && menu.phase === 'lobby' ? homeModel(menu, room, now) : null);
   results.set(menu && phase === 'results' && menu.phase === 'results' ? resultsModel(menu) : null);
   const note = $('note');
-  const line = leading ? tr('大家一起回桌上…', 'Taking everyone back to the table…') : !link || !entered ? '' : offline(now) ? tr('断线了，正在重连…', 'Connection dropped. Reconnecting…') : room && !room.hostConnected ? tr('房主断线了，等他回来…', 'The host dropped out. Waiting for them…') : '';
+  const bad = leading || !link || !entered ? '' : offline(now) ? tr('断线了，正在重连…', 'Connection dropped. Reconnecting…') : room && !room.hostConnected ? tr('房主断线了，等他回来…', 'The host dropped out. Waiting for them…') : '';
+  const line = leading ? tr('大家一起回桌上…', 'Taking everyone back to the table…') : bad;
   note.hidden = !line;
-  note.className = `note${leading ? '' : ' bad'}${play ? '' : ' top'}`;
+  note.className = `note${bad ? ' bad' : ''}${play ? '' : ' top'}`;
   if (note.textContent !== line) note.textContent = line;
 }
 

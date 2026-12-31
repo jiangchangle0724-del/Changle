@@ -82,6 +82,13 @@ class Sfx {
   get ready(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
   }
+  /**
+   * 这一页现在出得了声。没叫过 start 的（电视局的手柄页）只有自己点的试听响，别的键一声不响：
+   * 桌上有大屏，声音就只从大屏出来（Steve 12-26，docs/DESIGN.md「一桌只有一个喇叭」）。
+   */
+  private get open(): boolean {
+    return this.on && this.ready && !this.muted_;
+  }
 
   /** 背景音乐（`music.ts`）接在这里：同一个 AudioContext，接在音效的总音量后面，静音一起管。 */
   audio(): { ctx: AudioContext; bus: GainNode } | null {
@@ -183,7 +190,7 @@ class Sfx {
   // ---------------------------------------------------------------- 事件 → 声音
 
   handleEvents(sim: SimView, events: readonly SimEvent[]): void {
-    if (!this.ready || this.muted_) return;
+    if (!this.open) return;
     for (const ev of events) {
       switch (ev.type) {
         case 'bell': {
@@ -618,7 +625,7 @@ class Sfx {
 
   /** 倒数：3、2、1 一声，开始一声高的。 */
   countdown(n: number): void {
-    if (!this.ready || this.muted_) return;
+    if (!this.open) return;
     if (n > 0) this.tone({ freq: 880, wave: 'sine', dur: 0.08, vol: 0.25 });
     else {
       this.tone({ freq: 1320, wave: 'sine', dur: 0.3, vol: 0.3 });
@@ -628,7 +635,7 @@ class Sfx {
 
   /** 亮起一颗星、教学过了一步：叮的一声，一颗比一颗高。 */
   star(i: number): void {
-    if (!this.ready || this.muted_) return;
+    if (!this.open) return;
     const f = [784, 988, 1319, 1568][Math.max(0, Math.min(3, i))] as number;
     this.tone({ freq: f, wave: 'triangle', dur: 0.32, vol: 0.2 });
     this.tone({ freq: f * 2, wave: 'sine', dur: 0.42, vol: 0.09 });
@@ -640,14 +647,14 @@ class Sfx {
   }
   /** 派对夜的记分板：往上爬一格一声，一声比一声高（五声音阶）。 */
   climb(k: number): void {
-    if (!this.ready || this.muted_) return;
+    if (!this.open) return;
     const f = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349][Math.max(0, Math.min(11, k))] as number;
     this.tone({ freq: f, wave: 'triangle', dur: 0.2, vol: 0.17 });
     this.tone({ freq: f * 2, wave: 'sine', dur: 0.14, vol: 0.05 });
   }
   /** 皇冠落到头上：咚的一声，跟着一串往上的，最后一个大和弦。 */
   crowned(): void {
-    if (!this.ready || this.muted_) return;
+    if (!this.open) return;
     this.tone({ freq: 196, to: 98, wave: 'triangle', dur: 0.28, vol: 0.3 });
     this.noise({ dur: 0.9, vol: 0.12, filter: { type: 'highpass', freq: 5200 } });
     [523, 659, 784, 1047].forEach((freq, i) => this.tone({ freq, wave: 'triangle', dur: 0.22, vol: 0.17, delay: 0.1 + i * 0.09 }));
@@ -655,7 +662,7 @@ class Sfx {
   }
   /** 界面的小声。 */
   tick(): void {
-    if (!this.ready || this.muted_) return;
+    if (!this.open) return;
     this.tone({ freq: 1200, to: 900, wave: 'sine', dur: 0.04, vol: 0.12 });
   }
 
