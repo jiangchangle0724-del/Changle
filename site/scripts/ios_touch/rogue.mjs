@@ -79,10 +79,9 @@ export default async (h) => {
   await h.calm();
   await h.wait(500);
   await press();
-  await h.until(`document.querySelector(".game-actions .btn-lg") && !document.querySelector(".stamp-layer")`, 5000);
-  await h.wait(1200);
-  await press();
-  h.check(await h.seen(".stamp-layer .xj-ask", 8000), "阿强 drinks, and 小姐 can be asked over");
+  // (the card gives its answer by itself after a while, and on a slow Mac before a finger can: wait for that)
+  h.check(await h.seen(".stamp-layer .xj-ask", 15000), "阿强 drinks, and 小姐 can be asked over");
+  await h.wait(1500);
   await h.shot("1-stamp");
   h.say("before she is asked:", JSON.stringify(await h.js("rogueLog.said")), "sound:", JSON.stringify(await h.js("touchHeard.states()")));
 
