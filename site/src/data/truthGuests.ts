@@ -78,7 +78,7 @@ export const GUEST_DARES: GuestCard[] = [
     ["freeze", "木头人！音乐响的时候全桌一起跳，音乐一停，全部定住。谁先动，谁认罚。", "Freeze! Everyone dances while the music plays. When it stops, nobody moves. The first one to move takes the penalty."],
     ["freeze", "木头人，你当裁判！音乐一停，你走到每个人面前盯着看。谁动了，谁认罚。", "Freeze, and you are the judge! When the music stops, walk up to everyone and watch them closely. Anyone who moves takes the penalty."],
     ["crack", "憋住别笑！镜头盯着你的脸，全桌轮流来逗你。你一笑，就认罚。", "Don't laugh! The camera watches your face while everyone takes turns trying to make you laugh. If you do, take the penalty."],
-    ["topoff", "仰起头，把手机平放在额头上，它现在是一杯水。站起来转一圈，不许用手扶。洒光了，认罚。", "Lean your head back and put the phone flat on your forehead. It's a glass of water now. Stand up and turn around once. No hands! If you spill it all, take the penalty."],
+    ["topoff", "仰起头，把手机平放在额头上，它现在是一杯水。站起来转一圈，不许用手扶。洒光了，认罚。", "Lean back and put the phone flat on your forehead. It's a glass of water now. Stand up and turn around once. No hands! If you spill it all, take the penalty."],
   ]),
   ...cards(2, [
     ["gentleman", "挑一个人坐好当观众，对着 TA 跳一段 Gentleman，眼睛一刻都不许离开 TA。", "Pick one person to sit down and watch. Dance “Gentleman” just for them, and never take your eyes off them."],
@@ -97,14 +97,14 @@ export const GUEST_DARES: GuestCard[] = [
   ]),
   ...cards(3, [
     ["gangnam-style", "骑马舞要两个人骑！左边的人从后面搂着你的腰，一起跳完一段《江南 Style》。", "This horse needs two riders! The person on your left holds your waist from behind, and you dance “Gangnam Style” together to the end."],
-    ["gentleman", "让对面的人坐好别动。你对着 TA 跳一段 Gentleman，越近越好，就是不许碰到。TA 先躲，TA 认罚。", "The person across from you sits still. Dance “Gentleman” for them, as close as you can without touching. If they pull away, they take the penalty."],
+    ["gentleman", "对面的人坐好别动，你对着 TA 跳一段 Gentleman，越近越好，但不许碰到。TA 要是躲开了，你认罚。", "The person across from you sits still. Dance “Gentleman” for them, as close as you can without touching. If they pull away, you take the penalty."],
     ["levitating", "和左边的人身体贴着身体，跳一段 Levitating，中间不许有一点缝。", "Dance “Levitating” with the person on your left, your bodies pressed together. No space between you."],
-    ["yi-xiao-jiang-hu", "先脱掉一件衣服，再跳一段科目三，跳完才能穿回去。", "First take off one piece of clothing. Then dance Kemusan. You can put it back on when the dance is over."],
+    ["yi-xiao-jiang-hu", "先脱掉身上的一件东西（袜子也算），再跳一段科目三，跳完才能穿回去。", "First take off one thing you're wearing. Socks count. Then dance Kemusan. You can put it back on when the dance is over."],
     ["waka-waka", "跳一段 Waka Waka。你扭的时候，旁边的人两只手要一直扶着你的腰。", "Dance to “Waka Waka.” The person next to you keeps both hands on your hips the whole time."],
     ["apt", "和对面的人跳《APT.》，歌里每喊一次 APT.，就亲一下对方的手背。", "Dance “APT.” with the person across from you. Every time the song shouts “APT.,” kiss the back of each other's hand."],
     ["gokuraku-jodo", "跳一段《极乐净土》，最后一个动作倒进右边的人怀里，TA 要搂住你。", "Dance to “Gokuraku Jodo.” On the last move, fall into the arms of the person on your right. They have to hold you."],
     ["uptown-funk", "跳一段 Uptown Funk，歌一停就坐到对面的人腿上，摆好结束动作。", "Dance to “Uptown Funk.” When the music stops, sit on the lap of the person across from you and hold your last pose."],
-    ["freeze", "木头人，鼻尖版！音乐一停，你和旁边的人要鼻尖碰鼻尖定住。谁先躲开，谁认罚。", "Freeze, nose to nose! When the music stops, you and the person next to you touch noses and stay still. The first one to pull away takes the penalty."],
+    ["freeze", "木头人，鼻尖版！音乐一停，你和旁边的人要鼻尖碰鼻尖定住。你先动，你认罚。", "Freeze, nose to nose! When the music stops, you and the person next to you touch noses and stay still. If you move first, take the penalty."],
     ["crack", "憋住别笑！镜头盯着你的脸，左边的人对着你的脖子和耳朵吹气。你一笑，就认罚。", "Don't laugh! The camera watches your face while the person on your left blows on your neck and ears. If you laugh, take the penalty."],
   ]),
   // Lunar New Year's, on those nights only
@@ -123,6 +123,15 @@ export const GUEST_DARES: GuestCard[] = [
     ["bai-xin-nian", "和对面的人跳一段《拜新年》，每拜一次，就亲一下 TA 的脸。", "Dance “Bai Xin Nian,” a New Year song, with the person across from you. Every time you bow, kiss them on the cheek."],
   ], "cny"),
 ];
+
+/** One of them, as another phone names it (the rooms server checks what it is sent): null for anything that isn't. */
+export function guestOf(x: unknown): Guest | null {
+  const g = x && typeof x === "object" ? (x as { game?: unknown; song?: unknown }) : {};
+  if (g.game === "dance") return typeof g.song === "string" && Object.hasOwn(DANCE_SONGS, g.song) ? { game: "dance", song: g.song } : null;
+  return g.game === "freeze" || g.game === "crack" || g.game === "topoff" ? { game: g.game } : null;
+}
+/** Everybody plays it, so the biggest screen there is shows it; the other two are for the phone of whoever was picked. */
+export const forAll = (g: Guest) => g.game === "dance" || g.game === "freeze";
 
 /** What each game is called when it drops in, what it brings (a line on the card), and what the button says. */
 export const GUESTS: Record<GuestGame, { name: T; brings: T; go: T; done: T }> = {
