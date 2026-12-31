@@ -200,6 +200,11 @@
 .stands-row:has(li[data-back]) {
   --box: 84;
 }
+/* (eight on one: every other name of the back row stands a step higher, where the team's own would be) */
+.stand:has(li[data-back][data-off]),
+.stands-row:has(li[data-back][data-off]) {
+  --box: 98;
+}
 /* three or four teams: two and two */
 .stands-row:has(> .stand:nth-child(3)) {
   --stand: min(50cqw, 50cqh);

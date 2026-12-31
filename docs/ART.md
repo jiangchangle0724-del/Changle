@@ -121,6 +121,7 @@
   顶住了的三张也一样（`scripts/art/topoff_how.py`）；顶着水杯的、躺着的和摔了杯子的团子，还有装水的玻璃桶 `tub`（水是网页画在它后面的，`party/topoff/Tubs.tsx`）在 `topoff/`（`scripts/art/topoff.py`）。
   憋住别笑的三张也一样（`scripts/art/crack_how.py`）；它的几种脸、石头脸和立着的手机在 `crack/`（`scripts/art/crack.py`）。
   神回复的三张是它自己的两个演员和舞台摆的（`scripts/art/punchline_how.py`，十秒，2026-12-22）。
+  趁热打铁的三张和它的分享图（`public/og/strike-while-hot.jpg`）是游戏自己的 3D 桌子打到那一刻拍的（`scripts/strike_shots.py`，没有显卡也能跑，半分钟，2026-12-31）；玩具上的「天」用的是游戏自己的毛笔字（`fonts.py` 的 `BRUSH`）。
   到此一游、神回复、七八九、打碟的分享图是 `scripts/art/link_pictures.py` 摆的（各自的桌子、演员、骰子、唱机，一分钟，2026-12-22）。微信只露正中间一块方的，名字和主角都要在里面。
 - `prop/` 里一本正经的东西（`scripts/art/serious.py`；名字带 `-big` 的两个占满一部手机的屏幕，所以画成 1200）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
