@@ -26,7 +26,7 @@ const TELL = [1, 0.75, 0.5, 0.25, 0];
  * is for the people around; whoever carries it goes by ear. `goAt` (this phone's clock, 0 for not yet) comes from
  * outside: the one phone sets it as soon as it lies still, a table once both do.
  */
-export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLeft, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; onSettle: (on: boolean) => void; onLeft?: (share: number) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean }) {
+export function Carry({ zh, glass, side, team, name, limit, goAt, run, onSettle, onLeft, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; /** what to do once it stands, when it isn't this game's own walk to the table (真心话大冒险's dares, games/guest/TopoffBit.tsx) */ run?: string; onSettle: (on: boolean) => void; onLeft?: (share: number) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean }) {
   const cup = useRef<Cup>(null as unknown as Cup);
   cup.current ??= new Cup();
   const feels = useSensorStatus() === "on";
@@ -215,7 +215,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
       : stage === "run"
         ? warned
           ? zh ? "别碰屏幕！再碰就算扶" : "Off the screen! Once more counts as holding"
-          : zh ? "走到终点，手先碰桌子" : "Get there. Touch the table first"
+          : (run ?? (zh ? "走到终点，手先碰桌子" : "Get there. Touch the table first"))
         : stage === "pour"
           ? zh ? "往桶里一斜" : "Tip it over the tub"
           : stage === "tell"

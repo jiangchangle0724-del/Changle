@@ -1,5 +1,5 @@
 import { AnimatePresence } from "motion/react";
-import { Armchair, Dices, Ear, Flame, PenLine, Plus, RefreshCw, Sparkles, UsersRound, X } from "lucide-react";
+import { Armchair, Dices, Ear, Flame, PenLine, Play, Plus, RefreshCw, Sparkles, UsersRound, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { pick, shuffle } from "../lib/random";
@@ -12,8 +12,9 @@ import { useBackCloses } from "../router";
 import { heldCounts } from "../split/held";
 import { heatFor, limitsOf, promptText, sayNo, saysNo, type Heat, type Limit } from "../data/truthDare";
 import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
+import { GUESTS } from "../data/truthGuests";
 import { fromOf } from "../data/truthWorld";
-import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
+import { TRUTH_FLIP_MS, type TruthShow, type TruthShown, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -26,6 +27,8 @@ import { AV_COLORS } from "../lib/people";
 import { joined, renamed } from "../lib/roster";
 import { UI } from "../i18n";
 import { Button, Pill } from "../ui";
+import { GuestStage, type GuestHandle } from "./guest/GuestStage";
+import { GuestFoot } from "./guest/TruthGuest";
 import { useTruthAi, type AiCard } from "./truthAi";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "./TruthCard";
 import { Dumpling, type Face } from "./TruthDumpling";
@@ -163,6 +166,11 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const custom = usePenaltyText().isCustom;
   /** ...or comes from another country: from where (TruthFrom.tsx) */
   const world = phase === "card" && prompt && "from" in prompt ? fromOf(prompt, custom) : undefined;
+  /** 串场: ...or is played with a piece of another game (guest/): which, whether it's on now, and how it went */
+  const cardGuest = phase === "card" && prompt && "guest" in prompt ? prompt.guest : undefined;
+  const [show, setShow] = useState<Pick<TruthShow, "guest" | "at"> | null>(null);
+  const [shown, setShown] = useState<TruthShown | undefined>();
+  const guestStage = useRef<GuestHandle>(null);
   const [own, setOwn] = useState<OwnCard | null>(saved?.own ?? null);
   const [rand, setRand] = useState(saved?.rand ?? false);
   const [picked, setPicked] = useState<Record<string, number>>(saved?.picked ?? {});
@@ -349,7 +357,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   useSpinSound(table.rotation);
   // while it crawls toward its last seat, a heartbeat; the soundtrack sits back while it spins
   const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(heat));
-  useTruthBed(music && sound, heat, (phase === "spin" && spinMood !== "still") || (over && !board));
+  useTruthBed(music && sound && !show, heat, (phase === "spin" && spinMood !== "still") || (over && !board));
   const canSpin = phase === "spin" && !arranging && !over && !table.spinning && players.length > 1;
   useEffect(() => {
     if (!wantSeats || phase !== "spin" || table.spinning) return;
@@ -383,7 +391,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const stage = useRef<HTMLDivElement>(null);
   const seatEl = (id: string) => stage.current?.querySelectorAll<HTMLElement>(".td-seat")[players.findIndex((p) => p.id === id)];
   // the second tap of a double tap does nothing (答完了 twice would spin the bottle)
-  const { early, guard } = useNoDoubleTap(`${phase}-${drawn}-${asked}-${named}-${flipping}-${arranging}-${board}`);
+  const { early, guard } = useNoDoubleTap(`${phase}-${drawn}-${asked}-${named}-${flipping}-${arranging}-${board}-${!!show}`);
   // a tap on the bottle spins it, a tap on someone pokes them
   const start = useRef({ x: 0, y: 0, early: false });
   const hands = {
@@ -488,6 +496,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       setPrompt(cardAt(k, next)!);
     }
     setKind(k);
+    setShow(null);
+    setShown(undefined);
     setDrawn((n) => n + 1);
     setSeen(false);
     setAsked(false);
@@ -594,6 +604,13 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     count(who.id, "p");
     setPayer(who.id);
     penalty.show({ who: [who.name], kind: "sip" }, () => nextRound("hit", "paid"));
+  };
+  /** 串场: in the tap itself, for the sound */
+  const lend = () => {
+    if (!cardGuest) return;
+    guestStage.current?.tap();
+    haptic(12);
+    setShow({ guest: cardGuest, at: Date.now() });
   };
   const done = () => {
     if (!who) return;
@@ -714,15 +731,21 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         >
           {zh ? "放弃，认罚" : "Take the penalty"}
         </Button>
-        <Button
-          size="lg"
-          onClick={() => {
-            card.current?.fling(1);
-            done();
-          }}
-        >
-          {doneWord}
-        </Button>
+        {cardGuest && !shown ? (
+          <Button size="lg" icon={Play} onClick={lend}>
+            {tr(GUESTS[cardGuest.game].go)}
+          </Button>
+        ) : (
+          <Button
+            size="lg"
+            onClick={() => {
+              card.current?.fling(1);
+              done();
+            }}
+          >
+            {doneWord}
+          </Button>
+        )}
       </>
     );
 
@@ -859,6 +882,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 onSwipe={kind === "secret" ? undefined : (dir) => (dir > 0 ? done() : pass())}
                 feast={feastCard}
                 world={readOut ? world : undefined}
+                guest={cardGuest}
                 corner={
                   <span className="td-corner">
                     {aiCard && (
@@ -885,7 +909,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 }
                 who={whom && { faces: whom.who.map((p) => <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} />), says: meantSays(whom, zh) }}
                 note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(sayNo(own ? own.text : words.zh)) : undefined}
-                foot={seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
+                foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} lang={lang} onAgain={lend} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >
                 {kind === "secret" ? (
                   named ? (
@@ -922,6 +946,25 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         </div>
       </div>
 
+      {cardGuest && who && (
+        <GuestStage
+          key={drawn}
+          ref={guestStage}
+          guest={cardGuest}
+          playing={!!show}
+          lang={lang}
+          heat={heat}
+          who={who.name}
+          // (whoever is up comes on first, beside the teacher)
+          people={[who, ...players.filter((p) => p.id !== who.id)].map((p) => ({ id: p.id, name: p.name, color: colorOf(p.id), hat: p.h }))}
+          sound={sound}
+          seed={show?.at ?? 0}
+          onOver={(how) => {
+            setShow(null);
+            setShown(how);
+          }}
+        />
+      )}
       {gate}
       <TruthOwn
         open={ai.open}

@@ -25,7 +25,7 @@ export type DanceSong = { name: T; by: string; a: string; b: string; neon: strin
 const song = (zh: string, en: string, by: string, bpm: number, a: string, b: string, neon: string, cny?: true): DanceSong => ({ name: { zh, en }, by, bpm, a, b, neon, ...(cny ? { cny } : {}) });
 /** The songs 一起跳 can lend, the ones everybody knows first. */
 export const DANCE_SONGS: Record<string, DanceSong> = {
-  "song-gangnam-style": song("江南 Style", "Gangnam Style", "PSY", 132, "#ff5fa2", "#7a1f9e", "#7ff0ff"),
+  "song-gangnam-style": song("江南 Style", "Gangnam Style", "PSY", 132, "#ff5fa2", "#7a1f9e", "#7ff0ff"),
   "song-yi-xiao-jiang-hu": song("科目三", "Kemusan", "一笑江湖", 130, "#ff6a3d", "#8f1030", "#ffe14a"),
   "song-macarena": song("Macarena", "Macarena", "Los del Río", 103, "#22c9c0", "#6a2fb8", "#ffd23d"),
   "song-apt": song("APT.", "APT.", "ROSÉ & Bruno Mars", 74.5, "#ff7ab0", "#b3123f", "#ffe14a"),
@@ -51,13 +51,13 @@ export const DANCE_SONGS: Record<string, DanceSong> = {
 };
 
 type Line = readonly [guest: string, zh: string, en: string];
-/** `guest`: a song without its "song-", or one of the other games. */
+/** `guest`: a song without its "song-", or one of the other games. (The space in 江南 Style is one a line can't end at.) */
 const cards = (heat: Heat, lines: readonly Line[], season?: Season): GuestCard[] =>
   lines.map(([g, zh, en]) => ({ zh, en, heat, guest: g === "freeze" || g === "crack" || g === "topoff" ? { game: g } : { game: "dance", song: `song-${g}` }, ...(season ? { season } : {}) }));
 
 export const GUEST_DARES: GuestCard[] = [
   ...cards(1, [
-    ["gangnam-style", "全桌起立，你来领舞！跟老师学两招，一起跳一段《江南 Style》。谁坐着不动，谁认罚。", "Everybody up, and you lead! Learn two moves from the coach, then dance “Gangnam Style” together. Anyone who stays in their seat takes the penalty."],
+    ["gangnam-style", "全桌起立，你来领舞！跟老师学两招，一起跳一段《江南 Style》。谁坐着不动，谁认罚。", "Everybody up, and you lead! Learn two moves from the coach, then dance “Gangnam Style” together. Anyone who stays in their seat takes the penalty."],
     ["yi-xiao-jiang-hu", "全桌跳科目三！你站最前面，跟老师学两招，音乐一响就开始。谁先笑场，谁认罚。", "Everyone dances Kemusan, a famous dance from China! You stand in front. Learn two moves, then start with the music. The first one to laugh takes the penalty."],
     ["macarena", "带全桌跳 Macarena，手上的动作一个都不能错。谁先做错，谁认罚。", "Lead everyone in the “Macarena.” Every arm move has to be right. The first one to get it wrong takes the penalty."],
     ["apt", "全桌围成一圈跳《APT.》，歌里喊什么，你们就跟着喊什么。谁喊得最小声，谁认罚。", "Stand in a circle and dance to “APT.” When the song shouts, you all shout too. Whoever is the quietest takes the penalty."],
@@ -82,7 +82,7 @@ export const GUEST_DARES: GuestCard[] = [
   ]),
   ...cards(2, [
     ["gentleman", "挑一个人坐好当观众，对着 TA 跳一段 Gentleman，眼睛一刻都不许离开 TA。", "Pick one person to sit down and watch. Dance “Gentleman” just for them, and never take your eyes off them."],
-    ["gangnam-style", "和对面的人斗舞！一起跳一段《江南 Style》，跳完全桌投票，输的人认罚。", "Dance battle with the person across from you! Both of you dance “Gangnam Style.” Then everyone votes, and the loser takes the penalty."],
+    ["gangnam-style", "和对面的人斗舞！一起跳一段《江南 Style》，跳完全桌投票，输的人认罚。", "Dance battle with the person across from you! Both of you dance “Gangnam Style.” Then everyone votes, and the loser takes the penalty."],
     ["yi-xiao-jiang-hu", "和左边的人面对面跳科目三，眼睛要一直看着对方。谁先笑，谁认罚。", "Dance Kemusan face to face with the person on your left. Keep looking into each other's eyes. The first one to laugh takes the penalty."],
     ["ai-ni", "对着在座你觉得最可爱的人跳一段《爱你》，最后给 TA 比一个大大的心。", "Dance “Ai Ni” for the person here you think is the cutest. At the end, make a big heart for them with your arms."],
     ["macarena", "和旁边的人背对背贴着，跳一段 Macarena。谁的背先离开，谁认罚。", "Stand back to back with the person next to you, your backs touching, and dance the “Macarena.” The first one to pull away takes the penalty."],
@@ -96,7 +96,7 @@ export const GUEST_DARES: GuestCard[] = [
     ["topoff", "额头上顶着这杯水，走到对面的人面前，请 TA 帮你拿下来。洒光了，认罚。", "Balance this glass of water on your forehead and walk to the person across from you. Ask them to take it off for you. If you spill it all, take the penalty."],
   ]),
   ...cards(3, [
-    ["gangnam-style", "骑马舞要两个人骑！左边的人从后面搂着你的腰，一起跳完一段《江南 Style》。", "This horse needs two riders! The person on your left holds your waist from behind, and you dance “Gangnam Style” together to the end."],
+    ["gangnam-style", "骑马舞要两个人骑！左边的人从后面搂着你的腰，一起跳完一段《江南 Style》。", "This horse needs two riders! The person on your left holds your waist from behind, and you dance “Gangnam Style” together to the end."],
     ["gentleman", "对面的人坐好别动，你对着 TA 跳一段 Gentleman，越近越好，但不许碰到。TA 要是躲开了，你认罚。", "The person across from you sits still. Dance “Gentleman” for them, as close as you can without touching. If they pull away, you take the penalty."],
     ["levitating", "和左边的人身体贴着身体，跳一段 Levitating，中间不许有一点缝。", "Dance “Levitating” with the person on your left, your bodies pressed together. No space between you."],
     ["yi-xiao-jiang-hu", "先脱掉身上的一件东西（袜子也算），再跳一段科目三，跳完才能穿回去。", "First take off one thing you're wearing. Socks count. Then dance Kemusan. You can put it back on when the dance is over."],
@@ -133,10 +133,10 @@ export function guestOf(x: unknown): Guest | null {
 /** Everybody plays it, so the biggest screen there is shows it; the other two are for the phone of whoever was picked. */
 export const forAll = (g: Guest) => g.game === "dance" || g.game === "freeze";
 
-/** What each game is called when it drops in, what it brings (a line on the card), and what the button says. */
-export const GUESTS: Record<GuestGame, { name: T; brings: T; go: T; done: T }> = {
-  dance: { name: { zh: "一起跳", en: "Dance Along" }, brings: { zh: "老师先教两招，再一起跳，一分多钟", en: "The coach shows you two moves first. About a minute" }, go: { zh: "开始跳", en: "Start the dance" }, done: { zh: "跳完了", en: "We danced" } },
-  freeze: { name: { zh: "木头人蹦迪", en: "Freeze Dance" }, brings: { zh: "音乐会停三次，一停就别动", en: "The music stops three times. Then don't move" }, go: { zh: "放音乐", en: "Play the music" }, done: { zh: "玩完了", en: "We did it" } },
-  crack: { name: { zh: "憋住别笑", en: "Don't Crack" }, brings: { zh: "前置摄像头当裁判，画面不上传", en: "The front camera is the judge. Nothing is uploaded" }, go: { zh: "开始憋", en: "Start" }, done: { zh: "没笑", en: "I didn't laugh" } },
-  topoff: { name: { zh: "顶住了", en: "Top It Off" }, brings: { zh: "手机感应得到有没有洒", en: "The phone can feel when you spill" }, go: { zh: "顶上去", en: "Start" }, done: { zh: "没洒光", en: "Still some left" } },
+/** What each game is called when it drops in, what it brings (a line on the card), what the button says, and what the card says once it has been played. */
+export const GUESTS: Record<GuestGame, { name: T; brings: T; go: T; done: T; won?: T; lost?: T }> = {
+  dance: { name: { zh: "一起跳", en: "Dance Along" }, brings: { zh: "老师先教两招，再放歌一起跳", en: "Learn two moves, then dance to the song" }, go: { zh: "开始跳", en: "Start the dance" }, done: { zh: "跳完了！", en: "What a dance!" } },
+  freeze: { name: { zh: "木头人蹦迪", en: "Freeze Dance" }, brings: { zh: "音乐会停三次，一停就别动", en: "The music stops three times. Don't move when it does" }, go: { zh: "放音乐", en: "Play the music" }, done: { zh: "谁动了？认罚！", en: "Who moved? Take the penalty!" } },
+  crack: { name: { zh: "憋住别笑", en: "Don't Crack" }, brings: { zh: "前置摄像头当裁判，画面不上传", en: "The front camera is the judge. Nothing is uploaded" }, go: { zh: "开始憋", en: "Start" }, done: { zh: "没憋完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "憋住了，没笑！", en: "Not even a smile!" }, lost: { zh: "笑了！认罚", en: "You laughed! Take the penalty" } },
+  topoff: { name: { zh: "顶住了", en: "Top It Off" }, brings: { zh: "手机歪了，水就洒出来", en: "Tilt the phone and the water spills" }, go: { zh: "顶上去", en: "Start" }, done: { zh: "没走完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "没洒光，厉害！", en: "There's still some left. Nice!" }, lost: { zh: "洒光了！认罚", en: "All spilled! Take the penalty" } },
 };
