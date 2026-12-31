@@ -1,0 +1,147 @@
+import type { Page } from '@playwright/test';
+import QRCode from 'qrcode';
+import { keyLink } from '../../src/party/passphrase/keycode';
+import type { Table } from '../../src/shared/passphrase/rules';
+import type { Action } from '../../src/shared/protocol';
+import { expect, players, test } from './fixtures';
+import { ME, table } from './party';
+
+/**
+ * 接头暗号's cards stay where they are from the first clue to the last card, on every phone: until 2026-12-30 they went up
+ * and down with every step, by as much as a card, under whoever was about to tap one; and at a table the captain's button
+ * was behind the reactions. Everything there is to press is in view, without scrolling. And the code the captains scan off
+ * the phone in the middle of the table opens this very game's key on theirs.
+ */
+const phones = [
+  { width: 390, height: 664, lang: 'zh' }, // an iPhone, Safari's bars up
+  { width: 390, height: 844, lang: 'en' },
+  { width: 375, height: 553, lang: 'zh' }, // the small one, Safari's bars up
+  { width: 320, height: 568, lang: 'en' },
+] as const;
+const settings = (page: Page, lang: string, names: readonly { id: string; name: string }[]) =>
+  page.addInitScript(({ lang, names }) => localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang, sound: false, music: false, customPenalty: '', players: names })), { lang, names });
+/** Where each card is on the page. (One that somebody points at stands up a little: only without motion it doesn't.) */
+const cards = (page: Page) => page.locator('.psp-card').evaluateAll(all => all.map(c => { const r = c.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round).join(' '); }));
+/** The page is one screen, and nothing to press is off it or under what lies along the bottom. */
+const inView = (page: Page) => page.evaluate(() => {
+  const over = document.querySelector('.react-dock, .game-foot')?.getBoundingClientRect().top ?? innerHeight;
+  const mine = [...document.querySelectorAll('.psp-foot button, .psp-foot input, .psp-card')].filter(e => { const r = e.getBoundingClientRect(); return !e.closest('.psp-past') && (r.top < 0 || r.bottom > over + 1 || r.left < 0 || r.right > innerWidth + 1); }).map(e => e.textContent);
+  const foot = [...document.querySelectorAll('.game-actions button')].filter(e => e.getBoundingClientRect().bottom > innerHeight).map(e => e.textContent);
+  const root = document.documentElement;
+  return [...mine, ...foot, ...(root.scrollHeight > innerHeight + 1 ? [`${root.scrollHeight} high`] : []), ...(root.scrollWidth > innerWidth ? [`${root.scrollWidth} wide`] : [])];
+});
+
+for (const { width, height, lang } of phones) {
+  test(`one phone, ${width} by ${height}, ${lang}: the captains' code is this game's key, and no card moves`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width, height });
+    await settings(page, lang, players);
+    await page.goto('/g/passphrase/play');
+    await page.locator('.game-actions .btn-primary').click();
+    await expect(page.locator('.psp-qr svg')).toBeVisible();
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('changle.game.passphrase')!).data.table as Table);
+    const link = keyLink(kept, baseURL);
+    const drawn = await QRCode.toString(link, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
+    expect(await page.locator('.psp-qr path').last().getAttribute('d')).toBe(/ d="([^"]+)"[^>]*\/><\/svg>/.exec(drawn)![1]);
+    // a captain's own phone
+    const own = await context.newPage();
+    await own.setViewportSize({ width, height });
+    await settings(own, lang, []);
+    await own.goto(link);
+    await expect(own.locator('.psp-card .psp-word')).toHaveText(kept.words);
+    expect(await own.locator('.psp-card').evaluateAll(all => all.map(c => (c as HTMLElement).dataset.owner))).toEqual(kept.key);
+    expect(await inView(own)).toEqual([]);
+    const theirs = await cards(own);
+    await own.locator('.psp-card').first().click();
+    await expect(own.locator('.psp-card').first()).toHaveAttribute('aria-pressed', 'true');
+    expect(await cards(own)).toEqual(theirs);
+    await own.reload();
+    await expect(own.locator('.psp-card').first()).toHaveAttribute('aria-pressed', 'true');
+    await own.close();
+    // the game
+    await page.locator('.psp-code .btn-primary').click();
+    await expect(page.locator('.psp-qr')).toHaveCount(0);
+    await expect(page.locator('.psp-card .psp-word')).toHaveText(kept.words);
+    const first = await cards(page);
+    const still = async (when: string) => {
+      expect(await cards(page), when).toEqual(first);
+      expect(await inView(page), when).toEqual([]);
+    };
+    await still('a clue is due');
+    const at = (who: string, n = 0) => kept.key.flatMap((o, i) => (o === who ? [i] : []))[n];
+    const [us, them] = kept.first === 'red' ? ['red', 'blue'] : ['blue', 'red'];
+    const box = page.locator('.psp-form input');
+    await box.fill(kept.words[0]);
+    await expect(page.locator('.psp-warn')).toBeVisible();
+    await still('that word is on the table');
+    await box.fill('ㄅㄆ');
+    await page.locator('.game-actions .btn-primary').click();
+    await still('they guess');
+    const turn = async (i: number) => {
+      await page.locator('.psp-card').nth(i).click();
+      await still('a card is meant');
+      await page.locator('.psp-go').click();
+      await expect(page.locator('.psp-card').nth(i)).toHaveAttribute('data-up', '');
+    };
+    await turn(at(us));
+    await still('one of theirs');
+    await turn(at(them));
+    await still('one of the others');
+    await page.locator('.game-actions .btn-primary').click();
+    await turn(at('killer'));
+    await expect(page.locator('.psp-talk h2')).toBeVisible();
+    expect(await cards(page), 'the end').toEqual(first);
+  });
+
+  test(`at a table, ${width} by ${height}, ${lang}: no card moves, and nothing lies behind the reactions`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await settings(page, lang, []);
+    const at = await table(page, 'PSPS');
+    let done = 0;
+    /** what this phone asked for happens (tests/visual/party.ts leaves that to the test) */
+    const played = async (x: string) => {
+      await expect.poll(() => at.asked.slice(done).some(a => a.a === 'g' && a.g.x === x), { message: `this phone says ${x}` }).toBe(true);
+      for (const a of at.asked.splice(0)) at.does(ME, a);
+      done = 0;
+    };
+    const g = (pid: string, x: string, more: object = {}) => at.does(pid, { a: 'g', g: { x, ...more } } as Action);
+    at.does(ME, { a: 'start', game: 'passphrase' });
+    await page.goto('/t/PSPS');
+    await expect(page.locator('.stand-lobby')).toBeVisible();
+    // the two agents over the teams: whole, side by side (in Safari the blue one was half off the screen)
+    if (await page.locator('.psp-pair').isVisible()) {
+      const [a, b] = await page.locator('.psp-pair img').evaluateAll(all => all.map(i => { const r = i.getBoundingClientRect(); return [r.left, r.right]; }));
+      expect(a[0]).toBeGreaterThan(-30);
+      expect(b[1]).toBeLessThan(width + 30);
+      expect(Math.abs((a[0] + b[1]) / 2 - width / 2)).toBeLessThan(3);
+    }
+    // this phone is the captain of the team that starts
+    g(ME, 'how', { lang });
+    const view = () => page.evaluate(() => [...document.querySelectorAll('.psp-card')].map(c => (c as HTMLElement).dataset.owner));
+    g(ME, 'team', { team: 'red' });
+    g(ME, 'caller');
+    g(ME, 'deal');
+    await expect(page.locator('.psp-board[data-keyed]')).toBeVisible();
+    const first = await cards(page);
+    const still = async (when: string) => {
+      expect(await cards(page), when).toEqual(first);
+      expect(await inView(page), when).toEqual([]);
+    };
+    if (!(await page.locator('.psp-form').count())) {
+      await still('the others start');
+      g(ME, 'skip', { step: 0 });
+    }
+    await expect(page.locator('.psp-form')).toBeVisible();
+    await still('this captain is up');
+    const key = await view();
+    const mine = key.flatMap((o, i) => (o === 'red' ? [i] : []));
+    for (const i of mine.slice(0, 3)) await page.locator('.psp-card').nth(i).click();
+    await expect(page.locator('.psp-count output')).toHaveText('3');
+    await still('three cards in mind');
+    await page.locator('.psp-form input').fill('ㄅㄆ');
+    await page.locator('.psp-form .btn').click();
+    await played('call');
+    await expect(page.locator('.psp-foot .psp-clue')).toBeVisible();
+    await still('the team guesses');
+    await expect(page.locator('body')).not.toContainText(lang === 'zh' ? '其实还有' : 'also meant');
+  });
+}

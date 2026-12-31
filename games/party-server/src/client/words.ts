@@ -80,6 +80,11 @@ export function danceName(id: string): string {
   const s = songById(id);
   return s ? songTitle(s) : "";
 }
+/** The same on a card with room for `most` letters: a longer one goes without what's in brackets after it, "The Ketchup Song (Aserejé)". */
+export function cardName(id: string, most: number): string {
+  const name = danceName(id);
+  return name.length > most ? name.replace(/\s*[（(][^（(]*$/, "") : name;
+}
 
 export function bodyHint(m: Move): string {
   if (m.body === "arms") return m.seated_ok ? tr("只动手臂，坐着也行", "Arms only, sitting is fine") : tr("只动手臂", "Arms only");

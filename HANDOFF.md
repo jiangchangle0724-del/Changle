@@ -378,6 +378,9 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   (`site/src/party/passphrase/Passphrase.tsx`) and the rooms server (`site/src/shared/engine/games/passphrase.ts`).
   Who is behind which word leaves the server for the two captains' phones only, never for the others or the
   big screen (`tests/passphrase.test.ts` and `scripts/passphrase_check.cjs`, which reads what each phone receives).
+  With one phone the captains scan a code and have the key on theirs: all of it is in that link
+  (`party/passphrase/keycode.ts`, no server; new words go at the end of a list). While a game goes on it is one page and the
+  cards never move (`--rest` in `board.css`; `tests/visual/passphrase.spec.ts` measures it).
   It was 暗号上菜 · Order Up for some hours on 2026-12-24; `/g/order-up` goes to it (`public/_redirects`).
 
 * 端稳了 · Don't Spill (brief `docs/briefs/spill.md`): every phone is a bowl of soup, judged on that phone

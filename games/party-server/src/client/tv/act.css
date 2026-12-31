@@ -205,11 +205,23 @@
 .act.solo .flat-coach {
   bottom: calc(var(--bottom, 14%) + 14%);
 }
+/* (on a TV without it: no pictures of the move to leave room for; the row is beside the steps and the song's
+   name, and over the counts while they learn, not under any of them) */
+.act:not(.solo) .is-flat .strip,
+.act:not(.solo) .is-flat .next .pic {
+  display: none;
+}
+.act:not(.solo) .flat-crowd {
+  left: 31%;
+}
+.act:not(.solo) .is-lesson .flat-crowd {
+  bottom: 14%;
+}
 /* (while the song's name is up, theirs are under it) */
-.act.solo .flat-crowd {
+.act .flat-crowd {
   transition: opacity 260ms;
 }
-.act.solo body:not(.is-run) .flat-crowd {
+.act body:not(.is-run) .flat-crowd {
   opacity: 0;
 }
 

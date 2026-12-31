@@ -32,7 +32,8 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（249 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（251 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
+- 手机上每个能点的东西都在屏幕里、字不断成一个一个的：`games/party-server/scripts/fit-check.cjs`（主人、别人、一台手机自己跳，每个画面 × 6 种屏幕 × 中英文，6 分钟）。改了手机页的字或样式就跑一遍
 - 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone 的 Safari：PR 上贴标签 `party-look`
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
 - 对时：`games/party-server/scripts/timing-check.cjs`（本地，或 `BASE=https://changle.ca` 测线上）
@@ -270,6 +271,7 @@
 - 12-24 凌晨合并上线 #2357（教学拆细、老师开口喊拍）。合并前七个浏览器检查、苹果 WebKit 的截图都过。上线后在正式站上跑过（一次性的脚本，没进仓库，不计数）：声音文件都在；练习舞「先学再跳」，电视依次是只练脚（镜头在脚上，地上有脚印）、只练手、慢慢合，老师喊「右、点、左、点」，手机上有「再来一遍」「会了，下一个」；`/party/solo` 先学再跳、动作页的「只练脚」「老师喊拍」都能用；结束房间。日志里两条「inline script」是 Cloudflare 自己的防机器人脚本被我们的 CSP 挡下的，不是我们的。
 - 12-24 凌晨合并上线 #2365（开着的旧页面自己换新、长句在标点后面断、入口页写明一步一步教）。上线后在正式站上又跑了一遍一样的，都对。
 - 12-24 合并上线 #2374（喊到的那个字从第一刻就看得清）。
+- 12-31 凌晨合并上线 #2729（科目三照原版视频重做、闪身步·浪子踢球、第三套广播体操整套）。合并前 249 个测试、八个浏览器检查、苹果 WebKit 的全部场景都过；贴标签的 iPhone 模拟器两次都在打开第一个网址（一个纯文字文件）时没应，还没轮到我们的页面。上线后在正式站上查过（一次性的脚本，没进仓库，不计数）：选歌最上面一排就是这三个；47 个新文件（声音、封面、衣服）都在，大小和仓库里一样；闪身步在一台手机上、在电视上都能一步一步学；练动作页的新动作画得出来；国王游戏借的那一页也能放；没有我们的报错。
 - 12-22 傍晚合并 #2085（就是上面那条）、#2096：从 `/party` 进来的人，点进 `/party/solo` 以后来源都记成了「站内」；现在入口页先记下来（微信、打字进来的都对了）。
 
 ## 还剩什么
@@ -302,8 +304,8 @@
 ## 交给别的对话
 
 - 给 游戏 · 国王游戏（2026-12-30）：一起跳多了两支舞，`src/shared/act.ts` 的 `CUTS` 里我加好了，各跳半分钟、教两个动作：`flash-step`（闪身步·浪子踢球 · Flash Step，安徽花鼓灯 · Anhui Huagudeng，练习舞，自己的曲子）和 `song-qi-cai-yang-guang`（第三套广播体操 · Morning Exercises，七彩阳光）。科目三照原版重做了，借去的那一段改成鞠躬加整整一轮（56 拍）。你们的 `site/src/data/kingDance.ts` 合并时要多两行，不然 `king.test.ts` 会提醒；广播体操适合「全体」。（国王游戏 12-31：两行都加了，#2725；点舞的那张纸也学你们，最上面多一排「全网都在跳」放这三支）
-- 来自 游戏 · 国王游戏（2026-12-30，Steve 要的：国王下旨让几号一起跳江南Style，短暂切过来教、跳，再回去接着玩）：加了借给别的游戏用的一页 `/party/act`（README「A dance lent to another game」；`src/client/act.tsx`、`act-link.ts`、`act.html`、`tv/act.css`、`src/shared/act.ts`、`tests/act.test.ts`）。以后加一首歌，在 `src/shared/act.ts` 的 `CUTS` 写一行（从第几拍跳到第几拍、教哪两个动作），`site/src/data/kingDance.ts` 也加一行，测试会提醒。动了你们几个文件，一起跳自己的样子没变：`stage/dress.ts`、`troupe.ts`（团子可以直接给颜色和帽子）、`stage/places.ts`（很窄的屏幕上三个人以上怎么站）、`stage/show.ts`（同上时镜头退一步；`dressed()`）、`synth.ts`（可以用别的页面借来的声音）、`tube.ts`（可以从歌的中间开始）。`tube.ts` 里还修了一个一起跳自己也有的问题：Safari 和 iPhone 上，视频要了 30 秒以后才点那一下，或者一支舞停下来重新找开头，会当成「没有网」把原曲丢掉、换成伴奏；现在从点的那一刻重新算时间。四个用到歌的检查（`song-yt-check`、`solo-check`、`song-check` 和测试）都过了。接上以后（#2725）又加了三样：`tube.ts` 的 `quiet`（旁边另一块屏幕静音跟着放）；国王戴的皇冠亮一点（只给借来的人，你们自己的皇冠没动）；`party-look` 那次 Safari 实拍也会自己跳一遍 `/party/act`（真 iPhone 模拟器里 3D 正常；那台 Mac 上电视页的截图全是黑的，`/party/screen` 也一样，是截图拍不到，不是页面坏了）。12-31 再加两处小的，都只在 `/party/act`：画不了 3D 的手机上，歌名亮着的时候先不画下面那排小人（名字叠在一起了）；闪身步的歌名下面写「安徽花鼓灯」，不写「练习舞」。
-- 来自 游戏 · 藏在人群里（2026-12-24，请你们看一眼）：断线以后，重新连接的那一下要是卡住了（有网但不通：走到 Wi-Fi 边上、Wi-Fi 换流量），浏览器自己要一两分钟才说，手机就一直停在「正在重连」。`games/party-server/src/client/common.ts` 没有管这个。做法：6 秒没接通就放弃、重来，接连几次的话等 9 秒、14 秒（网真的很慢的也接得进来）。照 `site/src/online/socket.ts` 的 `KNOCK_MS` 抄，十来行，测试在 `site/tests/table-line.test.ts`。
+- 来自 游戏 · 国王游戏（2026-12-30，Steve 要的：国王下旨让几号一起跳江南Style，短暂切过来教、跳，再回去接着玩）：加了借给别的游戏用的一页 `/party/act`（README「A dance lent to another game」；`src/client/act.tsx`、`act-link.ts`、`act.html`、`tv/act.css`、`src/shared/act.ts`、`tests/act.test.ts`）。以后加一首歌，在 `src/shared/act.ts` 的 `CUTS` 写一行（从第几拍跳到第几拍、教哪两个动作），`site/src/data/kingDance.ts` 也加一行，测试会提醒。动了你们几个文件，一起跳自己的样子没变：`stage/dress.ts`、`troupe.ts`（团子可以直接给颜色和帽子）、`stage/places.ts`（很窄的屏幕上三个人以上怎么站）、`stage/show.ts`（同上时镜头退一步；`dressed()`）、`synth.ts`（可以用别的页面借来的声音）、`tube.ts`（可以从歌的中间开始）。`tube.ts` 里还修了一个一起跳自己也有的问题：Safari 和 iPhone 上，视频要了 30 秒以后才点那一下，或者一支舞停下来重新找开头，会当成「没有网」把原曲丢掉、换成伴奏；现在从点的那一刻重新算时间。四个用到歌的检查（`song-yt-check`、`solo-check`、`song-check` 和测试）都过了。接上以后（#2725）又加了三样：`tube.ts` 的 `quiet`（旁边另一块屏幕静音跟着放）；国王戴的皇冠亮一点（只给借来的人，你们自己的皇冠没动）；`party-look` 那次 Safari 实拍也会自己跳一遍 `/party/act`（真 iPhone 模拟器里 3D 正常；那台 Mac 上电视页的截图全是黑的，`/party/screen` 也一样，是截图拍不到，不是页面坏了）。12-31 再加几处小的，都只在 `/party/act`（`tv/act.css`、`act.tsx`）：画不了 3D 的时候，歌名亮着先不画下面那排小人（名字叠在一起了），电视上那排小人让开左边的步骤和歌名、学动作时站到口令上面，右上角不留动作图的空位；闪身步的歌名下面写「安徽花鼓灯」，不写「练习舞」。你们自己的电视页 `/party/screen` 没有 3D 时也有这几处重叠，我没动，要改照抄那几行就行。
+- 来自 游戏 · 藏在人群里（2026-12-24）：重新连接卡住时，手机一直停在「正在重连」。做好了（12-31，`common.ts` 的 `KNOCK_MS`，测试 `tests/line.test.ts`），不用再做。
 - 给 平台 · 首页与上线（2026-12-22）：带问号的短地址（`/eat?from=wx`、`/go?fbclid=…`、`/party?from=xhs`，八个独立应用都一样）原来开到网站首页，应用打不开：Cloudflare 只把不带问号的 `/eat` 交给应用。到此一游的对话下午交给你们的就是这件，一起跳要发帖，等不及先改了：`site/public/_redirects` 里八行（`/eat /eat/ 302`，问号后面的跟着走），`tests/routes.test.ts` 会查，新开的独立应用也要加一行（HANDOFF.md 写了）。你们不用再做。
 - 给 平台 · 首页与上线（2026-12-22）：Cloudflare 一次只发布一个 Worker，每次合并十来个 Worker 全排一遍，后来的合并又把前面没轮到的顶掉；一起跳排在最后，12-22 下午合并完等了 50 分钟才上线。每个 Worker 设「只在自己的文件夹和共用文件（`site/worker/guard.ts`、`site/scripts/headers.mjs`、`package-lock.json`）变了才发布」（Settings → Build → Build watch paths）就不用排了。这是 Cloudflare 设置，要先问 Steve。
 - 给 平台 · 首页与上线（2026-12-22，#1949）：你们那个 PR 和 #1970、#1970 之后的这个都改了 `games/party-server/scripts/build.mjs` 和 `src/client/join.ts`，合并 main 时会冲突。`build.mjs` 里请留住 `LOOK` 那两处（只在 `LOOK=1` 时给页面加一个脚本，给 Safari 截图用），`_headers` 用你们的 `pageHeaders`。`solo.html` 里有一小段定语言的脚本，要算进 `script-src` 的 hash（你们是照页面内容算的，应该自动就有）。`/party/solo` 里嵌着 `/party/join?solo`，`frame-ancestors` 要留 `'self'`，`Permissions-Policy` 不要挡 `camera`、`screen-wake-lock`、`web-share`。
@@ -320,7 +322,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-30 一起跳: 科目三 as its first video has it, 闪身步·浪子踢球, and the school exercises, every section of them（这个 PR）
+- 2026-12-31 一起跳: everything on the phones fits its screen, a lesson paused on one phone too; a reconnect that hangs is begun again（这个 PR）
+- 2026-12-30 一起跳: 科目三 as its first video has it, 闪身步·浪子踢球, and the school exercises, every section of them（#2729）
 - 2026-12-24 一起跳: the word being called is readable from the beat's first moment（#2374）
 - 2026-12-24 一起跳: a page left open while a new version goes live loads itself anew between dances（#2365）
 - 2026-12-24 一起跳: a lesson takes each move apart (watch, feet, hands, slowly, full speed), with footprints on the floor and a teacher who calls it（#2357）
@@ -420,3 +423,4 @@
 - 2026-12-24 上线后想到：每个页面自己算一支舞怎么走（`show.ts`），电视页要是上线前就开着，新手机、旧电视会各教各的课。加了 `src/client/fresh.ts`：上线会断开所有连接，连回来时页面重新问一次自己的地址，`src/shared` 变了就记下，等没在跳的时候（大厅，或者结算站了 20 秒，手指离开 5 秒）自己重新打开；十分钟里最多一次。从下一次上线开始管用。新检查 `scripts/fresh-check.cjs`。同一个 PR：步骤、口诀和学新动作时上面那行字太长要换行时，在标点后面断，不再把「点一下地」「第 2 个」断成两截；动作页的准备、口诀、容易错之间留出空；入口页写明一步一步教、没跳过舞也学得会。
 - 2026-12-24 把一个动作的课一格一格拍成 49 秒的视频（声音是另外算好的同一段：老师、乐队）发给 Steve。拍的时候看出来：喊到的那个字亮起来时，底色 90 毫秒才变白，字已经变黑，前一两格看不清，改成一起变。页面自己的钟换成假的钟就能这样拍：`performance.now`、`requestAnimationFrame`、定时器和 CSS 动画都按格走（脚本没进仓库）。
 - 2026-12-26 Steve 说「我还要最近很火的科目三， 闪身步浪子踢球。 还有童年回忆的第三套全国中小学生广播体操」；12-30 说「继续……先检查代码、PR 和线上现在是什么状态，再接着把我上一条要求做完……做完测试通过后上线」。查的时候这一条还没开始做，之前的都已经合并、在线上。做了什么见「定过的事」12-26 那条。第三套有好几个版本（小学《七彩阳光》《希望风帆》，中学《放飞理想》《舞动青春》），做的是最多人记得的《七彩阳光》；他要是中学那套再加。
+- 2026-12-31 #2729 上线后在正式站上看截图，发现两处老毛病，都是 12-24 教学拆细以后就在的：一台手机自己学的时候按暂停，四个按钮挤一排，中文断成一个一个的字，英文的最后一个（停下，回去选歌）在屏幕外面；热身时摄像头一说话，下面那排按钮被推出屏幕一截。写了一个把手机页每个画面在 6 种屏幕上量一遍的检查（`fit-check.cjs`），又找出：小 iPhone（SE、mini）准备页上，字被挤成一竖条（那条规矩本来给横放的手机，视频下面那一块在小手机上也一样矮）；跳完以后的小卡片上长歌名被截断；拿过星星的人用英文时，顶上的名字折成两行。都改了：暂停两个两个排，那一排的高度跟着内容走，准备页竖着放时字在画面下面；中文长句在逗号后面断（`src/client/whole.tsx`）；小卡片上长歌名去掉括号里的（`words.ts` 的 `cardName`）。

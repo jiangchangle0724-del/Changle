@@ -7,7 +7,8 @@ import { useRef, useState } from "preact/hooks";
 import { captionOf } from "../../shared/card";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
-import { awardName, danceBy, danceName, remindWords } from "../words";
+import { whole } from "../whole";
+import { awardName, cardName, danceBy, danceName, remindWords } from "../words";
 import { Slot, SongCard, Stars, cover, themeVars } from "./bits";
 import { Shelves } from "./ui";
 import { live, type Do, type PhoneView } from "./view";
@@ -38,7 +39,7 @@ export function SoloLobby({ v, d }: P) {
       <section class="solo-list">
         <div class="lobby-head">
           <h1>{tr("选一首，马上跳", "Pick one and dance")}</h1>
-          <p>{v.camera.can ? desk ? tr("摄像头看着你跳，给你打分", "Its camera watches and scores you") : tr("手机立起来，摄像头给你打分", "Stand the phone up: its camera scores you") : tr("跟着老师跳", "Dance with the coach")}</p>
+          <p>{whole(v.camera.can ? desk ? tr("摄像头看着你跳，给你打分", "Its camera watches and scores you") : tr("手机立起来，摄像头给你打分", "Stand the phone up: its camera scores you") : tr("跟着老师跳", "Dance with the coach"))}</p>
           <button type="button" class="btn dice" onClick={d.surprise}>{tr("随便来一首", "Surprise me")}</button>
         </div>
         <Shelves v={v} d={d} />
@@ -93,8 +94,8 @@ export function SoloReady({ v, d }: P) {
       {r.step === "ask" && (
         <div class="solo-ready-mid">
           <StandBack />
-          <h1>{desk ? tr("退后两三步，让我看到全身", "Step back so it sees all of you") : tr("手机立起来，退后两三步", "Stand the phone up and step back")}</h1>
-          <p>{tr("摄像头看着你跳，每一拍都给你打分。画面只在这台设备上，不录也不上传。", "The camera watches you dance and scores every beat. The picture stays on this device: nothing is recorded or sent.")}</p>
+          <h1>{whole(desk ? tr("退后两三步，让我看到全身", "Step back so it sees all of you") : tr("手机立起来，退后两三步", "Stand the phone up and step back"))}</h1>
+          <p>{whole(tr("摄像头看着你跳，每一拍都给你打分。画面只在这台设备上，不录也不上传。", "The camera watches you dance and scores every beat. The picture stays on this device: nothing is recorded or sent."))}</p>
           <button type="button" class="btn big" disabled={cam.opening} onClick={() => d.camera(true)}>{cam.opening ? tr("正在打开摄像头……", "Opening the camera…") : tr("打开摄像头", "Open the camera")}</button>
           <button type="button" class="btn quiet" onClick={d.noCamera}>{tr("不打分，直接跟着跳", "Just follow along, no score")}</button>
           {cam.wechat && <p class="hint">{tr("微信里可能打不开摄像头：点右上角「…」，选在浏览器打开。", "WeChat may not open the camera: tap … at the top right and open this page in your browser.")}</p>}
@@ -104,7 +105,7 @@ export function SoloReady({ v, d }: P) {
         <div class="solo-ready-mid">
           <span class={r.video === "soon" ? "tap-up is-soon" : "tap-up"} aria-hidden="true" />
           <h1>{r.video === "soon" ? tr("先别走开，视频马上来", "Stay here: the video is coming") : tr("点一下上面的视频", "Tap the video above")}</h1>
-          <p>{r.slow ? tr("网有点慢，视频还在路上……", "A slow connection: the video is still on its way…") : tr("点过一次，歌才能出声。只要这一次。", "One tap and the songs can play with sound. Just this once.")}</p>
+          <p>{whole(r.slow ? tr("网有点慢，视频还在路上……", "A slow connection: the video is still on its way…") : tr("点过一次，歌才能出声。只要这一次。", "One tap and the songs can play with sound. Just this once."))}</p>
         </div>
       )}
       {r.step === "look" && (
@@ -114,7 +115,7 @@ export function SoloReady({ v, d }: P) {
             <HandsUp part={r.up} />
           </div>
           <h1 class="cam-status" ref={set("camStatus")} />
-          <p>{r.seen ? tr("举起双手，不用碰手机就开始", "Raise both hands to start: no need to touch the phone") : tr("手机靠稳，屏幕朝着你", "Lean the phone on something, its screen facing you")}</p>
+          <p>{whole(r.seen ? tr("举起双手，不用碰手机就开始", "Raise both hands to start: no need to touch the phone") : tr("手机靠稳，屏幕朝着你", "Lean the phone on something, its screen facing you"))}</p>
           <button type="button" class="link" onClick={d.go}>{tr("不举手，直接开始", "Start without the sign")}</button>
         </div>
       )}
@@ -122,7 +123,7 @@ export function SoloReady({ v, d }: P) {
         <div class="solo-ready-mid is-wait">
           <img src={cover(r.id)} alt="" width="480" height="600" />
           <h1>{title}</h1>
-          <p>{r.slow ? tr("网有点慢，歌还在路上……", "A slow connection: the song is still on its way…") : tr("歌一来就开始，准备好……", "It starts the moment the song is here: get ready…")}</p>
+          <p>{whole(r.slow ? tr("网有点慢，歌还在路上……", "A slow connection: the song is still on its way…") : tr("歌一来就开始，准备好……", "It starts the moment the song is here: get ready…"))}</p>
         </div>
       )}
     </main>
@@ -150,7 +151,7 @@ export function SoloBar({ v, d }: P) {
         <p class="solo-says">{cam ? <span ref={set("camAlike")} /> : <span>{r.teach && !r.warm ? tr("跟着老师的口令", "Follow the teacher's call") : tr("跟着老师发光的手跳", "Follow the coach's glowing hand")}</span>}</p>
         <div class={`solo-tools${r.running && r.teach ? " is-lesson" : ""}`}>
           {r.running && r.teach && !r.warm && <button type="button" class="btn quiet" onClick={() => d.act({ type: "LESSON", to: "again" })}>{tr("再来一遍", "Once more")}</button>}
-          {r.running && r.teach && <button type="button" class="btn" onClick={() => d.act({ type: "LESSON", to: "next" })}>{r.warm ? tr("热身够了，开始学", "Teach me") : tr("会了，下一个", "Got it, next")}</button>}
+          {r.running && r.teach && <button type="button" class="btn" onClick={() => d.act({ type: "LESSON", to: "next" })}>{r.warm ? tr("直接开始学", "Teach me") : tr("会了，下一个", "Got it, next")}</button>}
           {r.running && <button type="button" class="btn quiet" onClick={() => d.act({ type: "PAUSE" })}>{tr("暂停", "Pause")}</button>}
           <span ref={set("finish")} hidden><button type="button" class="btn" onClick={() => d.act({ type: "FINISH_NOW" })}>{tr("看结果", "Results")}</button></span>
           <button type="button" class="btn quiet" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}>{tr("停下", "Stop")}</button>
@@ -175,7 +176,7 @@ function NextUp({ v, d }: P) {
         <button type="button" class="solo-go is-next" data-id={next} style={themeVars(next)} onClick={() => d.start(next, "dance")}>
           <img src={cover(next)} alt="" width="480" height="600" />
           {signs && <HandsUp part={signs.one} one />}
-          <b>{danceName(next)}</b>
+          <b>{cardName(next, 24)}</b>
           <small>{signs ? tr("下一首 · 举一只手", "Next · one hand up") : tr("下一首", "Next")}</small>
         </button>
       )}
@@ -221,8 +222,8 @@ export function SoloAfter({ v, d }: P) {
         {r?.remind && <p class="remind"><strong class="remind-title">{remindWords(r.remind).title}</strong><span class="remind-text">{remindWords(r.remind).text}</span></p>}
         <h2 class="shelf-title">{tr("或者跳这些", "Or one of these")}</h2>
         <div class="again-row">
-          {v.after.slice(1).map((id) => <SongCard key={id} id={id} onTap={() => d.pick(id)} />)}
-          <button type="button" class="pick is-all" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}><b>{tr("看全部的歌", "All the songs")}</b></button>
+          {v.after.slice(1).map((id) => <SongCard key={id} id={id} small onTap={() => d.pick(id)} />)}
+          <button type="button" class="pick is-all" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}><b>{tr("全部歌曲", "All the songs")}</b></button>
         </div>
       </section>
     </main>

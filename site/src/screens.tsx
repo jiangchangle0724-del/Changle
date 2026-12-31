@@ -23,6 +23,7 @@ const TopOff = lazy(() => import("./party/topoff/TopOff").then((m) => ({ default
 const Strike = lazy(() => import("./party/strike/Strike").then((m) => ({ default: m.Strike })));
 const Crack = lazy(() => import("./party/crack/Crack").then((m) => ({ default: m.Crack })));
 const Passphrase = lazy(() => import("./party/passphrase/Passphrase").then((m) => ({ default: m.Passphrase })));
+const PassphraseKey = lazy(() => import("./party/passphrase/KeyPage").then((m) => ({ default: m.KeyPage })));
 const DrawGuess = lazy(() => import("./games/DrawGuess").then((m) => ({ default: m.DrawGuess })));
 const KingsGame = lazy(() => import("./games/KingsGame").then((m) => ({ default: m.KingsGame })));
 const PromptDecks = lazy(() => import("./games/PromptDecks").then((m) => ({ default: m.PromptDecks })));
@@ -120,7 +121,8 @@ export function Screen({ route }: { route: Route }) {
       case "crack":
         return <Crack onBack={back} />;
       case "passphrase":
-        return <Passphrase onBack={back} />;
+        // (?c=: a captain's own phone, with the key of the game on the table)
+        return route.c ? <PassphraseKey key={route.c} code={route.c} onBack={back} onPlay={() => go({ kind: "game", id: "passphrase" })} /> : <Passphrase onBack={back} />;
       case "straightface":
         // (一个人当裁判, for one: ?c=solo, or with a word to begin with, ?c=solo_pineapple-express)
         return route.c?.startsWith("solo") ? <SoloStraightFace first={route.c.slice(5)} onBack={back} onMore={() => go({ kind: "home", tab: "party", game: "straightface" })} /> : <StraightFace onBack={back} />;
