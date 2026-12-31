@@ -132,9 +132,9 @@ SOCK = ("sock", "sock", S.sock, 0.0030, 240)
 INSTEP = ("instep", "sock", S.instep, 0.0030, 500)
 
 
-def track(who, whistle=True):
+def track(who, whistle=True, scarf=False):
     a, body, collar = C.track_jacket()
-    return a + (C.whistle(body, collar) if whistle else []) + C.joggers()
+    return a + (C.whistle(body, collar) if whistle else []) + ([C.red_scarf(body, collar)] if scarf else []) + C.joggers()
 
 
 def hat(h):
@@ -145,6 +145,8 @@ def hat(h):
 OUTFITS = {
     "track-g": ("girl", H.ponytail, [], lambda: track("girl"), S.TRAINER + [SOCK]),
     "track-b": ("boy", H.crop, [T.cap, T.phones], lambda: track("boy", False), S.TRAINER + [SOCK]),
+    # a school's tracksuit and its red scarf
+    "school-g": ("girl", H.ponytail, [], lambda: track("girl", False, True), S.TRAINER + [SOCK]),
     "pop-g": ("girl", H.twintails, [], lambda: C.tee(0.945, 0.105, 0.006, 0.0, True)[0] + C.bare_arms(0.045) + C.skirt(0.665, 0.250, 24) + C.bare_legs(0.05) + C.high_socks(), S.TRAINER),
     "jeans-g": ("girl", H.bob, [T.bow], lambda: C.tee(0.938, 0.115, 0.009, 0.0)[0] + C.bare_arms(0.055) + C.jeans(True), S.TRAINER + [SOCK]),
     "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.bare_arms(0.070) + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085) + C.bare_legs(0.05), S.SLIPPER),
@@ -160,6 +162,8 @@ OUTFITS = {
     "cowboy-b": ("boy", H.crop, [T.cowboy], lambda: (lambda sh: sh[0] + C.waistcoat(sh[1]) + [C.scarf(sh[1])] + C.jeans())(C.shirt(False, True)), S.boot(0.17, 0.014)),
     "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + [C.undershirt(0.066)] + C.bare_arms(0.09) + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [INSTEP]),
     "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.366, 0.082)), C.undershirt(0.052)] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True)), S.DERBY + [SOCK]),
+    # 花鼓灯's drummer: a plain jacket, a red sash and headband, loose trousers, cloth shoes
+    "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + [C.sash(t[1])] + C.joggers())(C.tang(0.850)), S.SLIPPER + [INSTEP]),
     "wealth-b": ("boy", H.crop, [T.wealth], lambda: (lambda t: t[0] + [C.sash(t[1])] + C.slacks())(C.tang(robe=True)), S.boot(0.06, 0.0)),
 }
 

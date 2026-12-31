@@ -190,6 +190,7 @@ export class Bones {
       const shin = this.twoBone(g(`th${s}`), g(`kn${s}`), THIGH, SHIN, target, pole);
       // the foot flat (or tipped by its pitch), turned by its yaw
       this.q.a.setFromAxisAngle(this.v.a.set(0, 1, 0), f.yaw).multiply(this.q.b.setFromAxisAngle(this.v.b.set(1, 0, 0), -f.pitch));
+      if (f.edge) this.q.a.multiply(this.q.b.setFromAxisAngle(this.v.b.set(0, 0, 1), -side * f.edge));
       const world = this.q.a.premultiply(rootQ);
       g(`foot${s}`).quaternion.copy(shin).invert().multiply(world);
     }

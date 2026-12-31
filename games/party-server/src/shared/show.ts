@@ -12,7 +12,7 @@ import type { Difficulty, RoomPhase } from "../../../party-base/src/index";
 import { METRONOME_ID, MOVES, moveById, routineById, type Move, type Routine } from "./catalog";
 import { lessonFor, lessonMs, type LessonBeat, type LessonPlan, type Part } from "./lesson";
 import type { RoutineInfo } from "./protocol";
-import { songBeat, songById, type Song } from "./songs";
+import { songBeat, songById, songTimes, type Song } from "./songs";
 
 /** learn: warm-up, teaching, dance, cool-down. dance: the same without the teaching. */
 export type Mode = "learn" | "dance";
@@ -76,7 +76,11 @@ export interface Show {
   song: Song | null;
   mode: Mode | null;
   difficulty: Difficulty;
-  /** the dance's tempo (the teaching runs at 70% of it, warm-up and cool-down at their move's own) */
+  /**
+   * the dance's tempo (the teaching runs at 70% of it, warm-up and cool-down at their move's own). A song
+   * whose parts go at speeds of their own (Song.tempos) starts at this one: where each of its beats is,
+   * msAt and beatAt say.
+   */
   bpm: number;
   beatMs: number;
   /** warm-up, then the teaching when mode is learn; empty for the metronome */
@@ -189,10 +193,11 @@ function makeSong(song: Song, mode: Mode): Show {
   const lesson = mode === "learn" ? lessonFor(song.teach ? new Map(song.teach.map((id) => [id, beats.get(id) ?? 8])) : beats, song.bpm, plan) : [];
   const lead = lesson.map((b) => taught(b, 0));
   const leadMs = lessonMs(lesson);
+  const at = songTimes(song);
   const dance: ShowBeat[] = withGold(
     Array.from({ length: song.beats }, (_, b) => {
       const { move, count, over } = songBeat(song, b);
-      return { stage: "dance", move: moveById(move), count, at: b * beatMs, ms: beatMs, score: true, danceBeat: b, ...(over ? { over } : {}) };
+      return { stage: "dance", move: moveById(move), count, at: at[b]!, ms: at[b + 1]! - at[b]!, score: true, danceBeat: b, ...(over ? { over } : {}) };
     }),
   );
   return {
@@ -209,10 +214,26 @@ function makeSong(song: Song, mode: Mode): Show {
     countIn: SONG_COUNT_IN,
     introMs: song.firstBeatMs,
     dance,
-    danceMs: song.beats * beatMs,
+    danceMs: at[song.beats]!,
     tail: [],
     tailMs: 0,
   };
+}
+
+/** When a beat of the dance is (ms from its first; the one after the last: where the dance ends). */
+export const msAt = (show: Show, beat: number): number => (beat < 0 ? beat * show.beatMs : (show.dance[beat]?.at ?? show.danceMs));
+
+/** Which beat of the dance is `ms` after its first one, and how far through it (before the first: below 0; after the last: past it at the show's own tempo). */
+export function beatAt(show: Show, ms: number): number {
+  if (ms < 0) return ms / show.beatMs;
+  if (ms >= show.danceMs) return show.dance.length + (ms - show.danceMs) / show.beatMs;
+  let lo = 0, hi = show.dance.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (show.dance[mid]!.at <= ms) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo + (ms - show.dance[lo]!.at) / show.dance[lo]!.ms;
 }
 
 /** Where a room is in a show: the two anchors (speaker time) and the beat the dance was restarted from. */
@@ -280,7 +301,7 @@ export function planRun(show: Show, a: Anchors, shiftMs = 0): RunBeat[] {
       out.push({ ...b, ms: Math.min(b.ms, countStart - t), t: t + shiftMs });
     }
   }
-  const zero = start - from * show.beatMs;
+  const zero = start - msAt(show, from);
   // a song's intro: its beats from where the video starts (the lead's end) to the count-in
   if (show.kind === "song" && from === 0) {
     const videoStart = start - introOf(show, a);
@@ -291,7 +312,7 @@ export function planRun(show: Show, a: Anchors, shiftMs = 0): RunBeat[] {
     }
   }
   for (let k = 0; k < show.countIn; k++) out.push({ stage: "countdown", move: null, count: show.countIn - k, at: (k - show.countIn) * show.beatMs, ms: show.beatMs, score: false, danceBeat: null, t: countStart + k * show.beatMs + shiftMs });
-  for (let b = from; b < show.dance.length; b++) out.push({ ...show.dance[b]!, t: zero + b * show.beatMs + shiftMs });
+  for (let b = from; b < show.dance.length; b++) out.push({ ...show.dance[b]!, t: zero + show.dance[b]!.at + shiftMs });
   for (const b of show.tail) out.push({ ...b, t: zero + b.at + shiftMs });
   return out;
 }

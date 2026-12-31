@@ -9,7 +9,7 @@ import { METRONOME_ID, TEST_ROUTINE } from "../shared/catalog";
 import { againAt, onAt } from "../shared/lesson";
 import { LOOKS, freeLook, lookName } from "../shared/looks";
 import { MAX_BEATS_PER_MSG, REST_AFTER_MS, SONG_SYNC_MS, WATER_EVERY, type ClientMsg, type HostAction, type Lang, type Person, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
-import { buildShow, introOf, phraseStart, type Anchors, type Show } from "../shared/show";
+import { beatAt, buildShow, introOf, msAt, phraseStart, type Anchors, type Show } from "../shared/show";
 import { addBeats, clearFrom, emptyScores, floorOf, learnedShift, liveTeams, resultsOf, type Scores } from "./tally";
 import { dealTeams, joinTeam, leaveTeam, swapTeam, teamSizes, type Teams } from "./teams";
 
@@ -476,7 +476,7 @@ export class Session {
       f = r.fromBeat;
     }
     // the rest: only beats of this run that the room has heard (a beat of slack for the clocks)
-    const heard = r.fromBeat + (this.speakerNow() - st.audioOffsetMs - st.routineStartAt) / (60000 / r.bpm);
+    const heard = this.beatHeard(this.speakerNow());
     if (list.length && f + list.length - 1 <= heard + 1) took = addBeats(this.scores, player.id, player.name, f, list, r.totalBeats, st.difficulty) || took;
     if (!took) return;
     this.scored = true;
@@ -637,7 +637,7 @@ export class Session {
         const st = this.d.state;
         if (!this.isHost(by)) return this.send(from, { t: "error", code: "not_host", message: `player ${by} is not the host` });
         if (st.phase !== "dancing" || !show || !r || st.routineStartAt === null) return this.send(from, { t: "error", code: "bad_phase", message: `FINISH_NOW not allowed in phase ${st.phase}` });
-        const danceOver = st.routineStartAt + (show.dance.length - r.fromBeat) * show.beatMs + st.audioOffsetMs + LAST_BAR_MS;
+        const danceOver = st.routineStartAt + show.danceMs - msAt(show, r.fromBeat) + st.audioOffsetMs + LAST_BAR_MS;
         if (at < danceOver) return this.send(from, { t: "error", code: "too_early", message: "the dance isn't over yet" });
         this.finish();
         return;
@@ -808,7 +808,7 @@ export class Session {
   private endOf(show: Show): number | null {
     const start = this.d.state.routineStartAt;
     if (start === null) return null;
-    return start + (show.dance.length - (this.d.routine?.fromBeat ?? 0)) * show.beatMs + show.tailMs + this.d.state.audioOffsetMs + FINISH_MARGIN_MS;
+    return start + show.danceMs - msAt(show, this.d.routine?.fromBeat ?? 0) + show.tailMs + this.d.state.audioOffsetMs + FINISH_MARGIN_MS;
   }
 
   /**
@@ -947,9 +947,17 @@ export class Session {
     const st = this.d.state;
     const r = this.d.routine;
     if (st.phase !== "dancing" || !r || st.routineStartAt === null) return 0;
-    const at = r.pausedAt ?? r.heldAt ?? this.speakerNow();
-    const beat = Math.floor(r.fromBeat + (at - st.audioOffsetMs - st.routineStartAt) / (60000 / r.bpm));
+    const beat = Math.floor(this.beatHeard(r.pausedAt ?? r.heldAt ?? this.speakerNow()));
     return Math.max(0, Math.min(r.totalBeats, beat));
+  }
+
+  /** Which beat of the dance (and how far through it) the room hears at speaker time `at`, while it's danced. */
+  private beatHeard(at: number): number {
+    const st = this.d.state;
+    const r = this.d.routine!;
+    const show = this.show();
+    const since = at - st.audioOffsetMs - (st.routineStartAt ?? 0);
+    return show ? beatAt(show, msAt(show, r.fromBeat) + since) : r.fromBeat + since / (60000 / r.bpm);
   }
 
   private resetScores(): void {

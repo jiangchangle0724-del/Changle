@@ -18,7 +18,7 @@ import { METRONOME_ID, routineById } from "../shared/catalog";
 import { lookAt } from "../shared/looks";
 import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
 import { partStart, partsRound } from "../shared/lesson";
-import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
+import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, msAt, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
 import { SONGS, festiveSeason, songById, songDrift, songMoves, type Song } from "../shared/songs";
 import { starsOf } from "../shared/stars";
 import { goldOk } from "../shared/taps";
@@ -621,7 +621,7 @@ function plan() {
   let next = 0;
   const now = pageClock();
   while (next < run.length && run[next]!.t < now - 5) next++;
-  playing = { key, show, run, zero: show && a && start !== null ? start - a.fromBeat * show.beatMs : null, next, phrase: 0, steps: run.some((b) => (b.stage === "watch" || b.stage === "follow") && !!b.move && !!moveSteps(b.move)) };
+  playing = { key, show, run, zero: show && a && start !== null ? start - msAt(show, a.fromBeat) : null, next, phrase: 0, steps: run.some((b) => (b.stage === "watch" || b.stage === "follow") && !!b.move && !!moveSteps(b.move)) };
   if (run.length) plans++;
 }
 

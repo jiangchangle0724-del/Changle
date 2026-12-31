@@ -403,7 +403,10 @@ export class Body {
     const a = f.pitch;
     const heel = ANKLE_Y * Math.cos(a) + 0.070 * Math.sin(a);
     const ball = ANKLE_Y * Math.cos(a) - 0.092 * Math.sin(a);
-    const low = Math.max(heel, ball);
+    // (tipped over on its outer edge, that edge is what it stands on)
+    const e = f.edge ?? 0;
+    const edge = e > 0 ? ANKLE_Y * Math.cos(e) + 0.042 * Math.sin(e) : 0;
+    const low = Math.max(heel, ball, edge);
     return Math.max(low, ANKLE_Y + f.lift);
   }
 
@@ -451,6 +454,7 @@ export class Body {
     const shin = this.v.a.copy(foot.p).sub(kn.p).normalize().applyQuaternion(this.q.a.copy(th.q).invert());
     kn.q.copy(th.q).multiply(this.q.b.setFromUnitVectors(DOWN, shin));
     foot.q.copy(rootQ).multiply(this.q.a.setFromAxisAngle(UP, f.yaw)).multiply(this.q.b.setFromAxisAngle(this.v.a.set(1, 0, 0), -f.pitch));
+    if (f.edge) foot.q.multiply(this.q.b.setFromAxisAngle(this.v.a.set(0, 0, 1), (s === "R" ? -1 : 1) * f.edge));
     // (a foot in the air lets its toes hang a little)
     const low = smooth(0.10, 0.02, f.lift);
     const bend = f.pitch < 0 ? Math.min(0.75, -f.pitch) * low : 0;

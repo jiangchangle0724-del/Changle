@@ -54,8 +54,8 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   "horse-ride": { len: 8, shown: true, falls: [R(0, "step", 0.26, 0, 0.42), L(1, "step", -0.26, 0, -0.42), R(2, "step", 0.26, 0, 0.42), R(3, "step", 0.26, 0, 0.42), L(4, "step", -0.26, 0, -0.42), R(5, "step", 0.26, 0, 0.42), L(6, "step", -0.26, 0, -0.42), L(7, "step", -0.26, 0, -0.42)] },
   "sexy-lady": { len: 2, falls: [R(0, "step", 0.23, 0, 0.14), L(0, "touch", -0.19, 0, 0.4), L(1, "step", -0.23, 0, -0.14), R(1, "touch", 0.19, 0, -0.4)], manner: { bounce: 0.01, hip: 1.9 }, lean: 0.7 },
   "gangnam-strut": { len: 4, falls: [R(0, "step", 0.26, 0, 0.2), L(1, "touch", 0.09, 0.02), L(2, "step", -0.26, 0, -0.2), R(3, "touch", -0.09, 0.02)], manner: { bounce: 0.024, hip: 0.9 } },
-  // ---------- 科目三: the ankle tips out, and home
-  "kms-guai": { len: 4, shown: true, falls: [R(0, "touch", 0.22, 0, 0.9), R(1, "step", 0.12), L(2, "touch", -0.22, 0, -0.9), L(3, "step", -0.12)] },
+  // ---------- 科目三: on every beat one ankle tips out while the other foot has the weight
+  ...Object.fromEntries(["kms-guai", "kms-swing", "kms-roll-throw", "kms-cross", "kms-open-up", "kms-open-guai", "kms-xiao"].map((id): [string, Footed] => [id, { len: 2, shown: true, falls: [R(0, "touch", 0.26, 0.02, 0.95), L(1, "touch", -0.26, 0.02, -0.95)] }])),
   // ---------- 最炫民族风
   "zx-raise": { len: 4, falls: outHome(0.32), manner: NOD },
   "zx-oath": { len: 4, falls: outHome(0.32), manner: NOD },

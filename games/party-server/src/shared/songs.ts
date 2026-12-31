@@ -59,6 +59,12 @@ export interface Song {
    * TV moves the dance's beat along with it (songDrift), as it does when a video drifts.
    */
   drift?: readonly (readonly [beat: number, ms: number])[];
+  /**
+   * A song whose parts each go at a speed of their own (the school exercises: the kicks slower, the jumps
+   * faster): a part's first beat, its tempo, and when it is in the video (ms). Every beat of the dance is
+   * where the part it's in puts it (songTimes); `bpm` is the first part's.
+   */
+  tempos?: readonly (readonly [beat: number, bpm: number, ms: number])[];
   /** a New Year song: listed first from December to February (跨年, 春节) */
   festive?: true;
   difficulty: Difficulty;
@@ -1020,6 +1026,27 @@ export const SONGS: readonly Song[] = [
 const byId = new Map(SONGS.map((s) => [s.id, s]));
 export const songById = (id: string): Song | null => byId.get(id) ?? null;
 export const isSongId = (id: string) => id.startsWith(SONG_PREFIX);
+
+/**
+ * When each beat of a song's dance comes (ms from its first), and where the last one ends. A steady song's
+ * are all the same length; one whose parts have tempos of their own keeps to each part's, and what's left
+ * over (or short) where two parts are joined goes to the two beats before.
+ */
+export function songTimes(song: Song): number[] {
+  const parts = song.tempos ?? [[0, song.bpm, song.firstBeatMs] as const];
+  const out: number[] = [];
+  parts.forEach(([from, bpm, ms], i) => {
+    const next = parts[i + 1];
+    const n = (next?.[0] ?? song.beats) - from;
+    const at = ms - song.firstBeatMs;
+    const beat = 60000 / bpm;
+    for (let b = 0; b < n; b++) out.push(at + b * beat);
+    if (!next) out.push(at + n * beat);
+    // (the second to last beat is where it was; the last one halfway from it to the next part)
+    else if (n > 2) out[out.length - 1] = (out[out.length - 2]! + next[2] - song.firstBeatMs) / 2;
+  });
+  return out;
+}
 
 /** How late (ms) the song's beat comes from its grid at a beat of its dance: 0 for a steady song (Song.drift). */
 export function songDrift(song: Song, beat: number): number {
