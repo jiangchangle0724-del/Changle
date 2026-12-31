@@ -3997,7 +3997,8 @@ try {
     assert.equal(await demoTable.locator("thead").getByRole("button").count(), 1, "the one month with a line opens its review");
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "订阅", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "支出", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
-    await demoTable.getByText("这一年没有。", { exact: true }).waitFor(); // (no income in 2025)
+    // (its one line is a card's: nothing in 2025 says what came in, and no row says that nothing did)
+    assert.equal(await demoTable.getByRole("rowheader", { name: "收入", exact: true }).count(), 0);
     await banner();
     await screen(demo, "demo-report");
     await demo.goBack();
