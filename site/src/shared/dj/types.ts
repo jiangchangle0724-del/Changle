@@ -425,6 +425,8 @@ export type DeckState = {
    *  waits for a press on 接着放, or it went and nobody came back. The room holds the music where it
    *  stopped (`paused`), and the phones say what to do; 播放 from the screen that plays ends it */
   still: boolean;
+  /** (Dec 26; the room's own) it was on 暂停 already when the screen went: it stays so when one is back */
+  keep?: true;
   /** the table's mixer on the speaker's output (混音台) */
   mixer: MixerState;
   /** the room's own bookkeeping (not sent to the phones): when each phone last had a pad, a pick,

@@ -243,14 +243,16 @@ export default function TvDj({ v }: { v: DjView }) {
   // the night's on and this page plays nothing (2026-12-23): it was opened again, or takes the place of a
   // TV that went. The room holds the music where it stopped, so nobody's song goes by unheard (said again
   // until the room has it; another screen that plays, it isn't taken), and plays on from there once this
-  // page does: at once, since Dec 25; where it can't by itself (`alone`), the phones say to press 接着放
+  // page does: at once, since Dec 25; where it can't by itself (`alone`), the phones say to press 接着放.
+  // (On 暂停 already when the page went: it stays so, unless a finger pressed 接着放 here: Dec 26)
   const midSet = v.phase !== "wait" && v.phase !== "end";
   const still = !!v.deck?.still;
   const asleep = midSet && !still && (booth.status === "idle" || booth.status === "error");
   const back = midSet && still && booth.status === "on";
+  const pressed = useRef(false);
   useEffect(() => {
     if (!asleep && !back) return;
-    const say = () => g(back ? "play" : "still");
+    const say = () => (back ? g("play", { press: pressed.current }) : g("still"));
     say();
     const id = window.setInterval(say, back ? 2000 : 4000);
     return () => window.clearInterval(id);
@@ -502,7 +504,7 @@ export default function TvDj({ v }: { v: DjView }) {
           zh={zh}
           players={dancers.length}
           nameOf={nameOf}
-          start={live || (booth.status !== "error" && (alone === "yes" || alone === null)) ? null : { status: booth.status, midSet: v.phase !== "wait", there: v.other ? "screen" : alone === "tab" ? "tab" : null, go: () => booth.start() }}
+          start={live || (booth.status !== "error" && (alone === "yes" || alone === null)) ? null : { status: booth.status, midSet: v.phase !== "wait", there: v.other ? "screen" : alone === "tab" ? "tab" : null, go: () => { pressed.current = true; booth.start(); } }}
         />
       )}
       {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
