@@ -27,8 +27,8 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
 (async () => {
   const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
   const errors = [];
-  const open = async (userAgent, noYouTube) => {
-    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: "zh-CN", ...(userAgent ? { userAgent } : {}) });
+  const open = async (userAgent, noYouTube, locale = "zh-CN") => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale, ...(userAgent ? { userAgent } : {}) });
     if (!noYouTube) await c.addInitScript(FAKE_YT);
     await c.route(/youtube\.com/, (r) => r.abort());
     await c.addInitScript(() => localStorage.setItem("party:best", '{"song-apt":92,"song-ymca":40}'));
@@ -115,11 +115,31 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   await phone.locator(".solo-list").waitFor();
   said.kept = await phone.evaluate(() => [document.querySelector('.pick[data-id="song-apt"]').querySelectorAll(".pick-best .is-on").length, document.querySelector('.pick[data-id="song-ymca"]').querySelectorAll(".pick-best .is-on").length, document.querySelectorAll('.pick[data-id="song-macarena"] .pick-best').length, document.querySelector(".top-got").textContent]);
 
+  /** what of the strip under the stage can't be reached, has one character alone on its second line, or more than two lines: nothing */
+  const outOfReach = (phone) =>
+    phone.evaluate(() =>
+      [...document.querySelectorAll(".solo-bar .btn")]
+        .filter((b) => b.offsetParent)
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          const t = document.createRange();
+          t.selectNodeContents(b);
+          const lines = [...t.getClientRects()].filter((x) => x.width > 1);
+          const alone = lines.length > 1 && Math.min(...lines.map((x) => x.width)) < 1.5 * parseFloat(getComputedStyle(b).fontSize);
+          return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth || alone || lines.length > 2;
+        })
+        .map((b) => b.textContent),
+    );
+
   // ---- a lesson: on from the warm-up with a tap; the slow part, danced by nobody, comes once more by itself, and no more than once
   await phone.evaluate(() => window.partyDebug.camera({ still: true }));
   await phone.evaluate(() => window.partyDebug.act({ type: "START_LEARNING", routineId: "test-short", mode: "learn" }));
   await p.waitForFunction(() => window.partyDebug.state().phase === "learning" && window.partyDebug.run().length > 0);
-  await phone.getByRole("button", { name: "热身够了，开始学" }).click();
+  await phone.waitForFunction(() => document.querySelector(".solo-says")?.textContent, null, { timeout: 8000 });
+  await p.waitForTimeout(400);
+  await shot(p, "warm");
+  said.reach = await outOfReach(phone);
+  await phone.getByRole("button", { name: "直接开始学" }).click();
   /** the part being taught comes to this (`after`: its count-in over too) */
   const part = (want, after, timeout) =>
     p.waitForFunction(([want, after]) => {
@@ -129,7 +149,26 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     }, [want, after], { timeout, polling: 60 }).then(() => true, () => false);
   said.lesson = [await part("1 look", false, 4000), await part("1 slow", true, 20000)];
   await shot(p, "lesson");
+  said.reach.push(...(await outOfReach(phone)));
   said.lesson.push(await part("1 full", false, 12000), await part("1 slow", false, 5000), await part("1 full", true, 20000));
+  await phone.getByRole("button", { name: "暂停" }).click();
+  await phone.locator(".solo-bar.is-paused").waitFor();
+  await p.waitForTimeout(300);
+  await shot(p, "paused");
+  said.reach.push(...(await outOfReach(phone)));
+  // (English has the longer words)
+  const abroad = await open(undefined, false, "en-CA");
+  await abroad.phone.evaluate(() => window.partyDebug.act({ type: "START_LEARNING", routineId: "test-short", mode: "learn" }));
+  await abroad.phone.locator(".solo-tools.is-lesson").waitFor();
+  await abroad.p.waitForTimeout(300);
+  said.reach.push(...(await outOfReach(abroad.phone)));
+  await abroad.phone.getByRole("button", { name: "Pause" }).click();
+  await abroad.phone.locator(".solo-bar.is-paused").waitFor();
+  await abroad.p.waitForTimeout(300);
+  await shot(abroad.p, "paused-en");
+  said.reach.push(...(await outOfReach(abroad.phone)));
+  await abroad.p.context().close();
+  await phone.getByRole("button", { name: "继续" }).click();
   await phone.getByRole("button", { name: "停下" }).click();
   await p.waitForFunction(() => window.partyDebug.state().phase === "lobby");
   await phone.locator(".solo-list").waitFor();
@@ -218,6 +257,7 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     "one hand up: the next song, the one offered, by itself": !!said.offered && said.next === said.offered,
     "the stars each song has had are on its cover, and counted": JSON.stringify(said.kept) === JSON.stringify([5, 2, 0, "7"]),
     "a lesson: on with a tap, and a move nobody got comes slowly once more": said.lesson.length === 5 && said.lesson.every(Boolean),
+    "in a lesson every button of the strip can be reached, and none has a character alone on its second line": said.reach.length === 0,
     "a slow network: the sign counts before the song is there": said.early === true && said.startsWhenHere === true,
     "the songs are up before the room; one picked starts once it's there": said.beforeRoom === true && said.onceRoom === true,
     "a next song that won't play here: another, by itself": !!said.instead && said.instead !== said.refused,
