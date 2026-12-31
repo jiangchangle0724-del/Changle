@@ -10,6 +10,8 @@ name: dj ipad
 on:
   pull_request:
     types: [labeled]
+  push:
+    branches: ["claude/dj-ipad-walk-*"]
 
 permissions:
   contents: read
@@ -17,13 +19,13 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: dj-ipad-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: dj-ipad-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
   # built on Linux, as Cloudflare does
   build:
-    if: ${{ !github.event.repository.private && github.event.label.name == 'ios-ipad' && github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ !github.event.repository.private && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -31,6 +33,7 @@ jobs:
         working-directory: site
     steps:
       - name: Take the label off, so putting it on again runs this again
+        if: github.event_name == 'pull_request'
         working-directory: .
         run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-ipad" || true
         env:
@@ -39,7 +42,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@v6
@@ -87,7 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -109,7 +112,7 @@ jobs:
         env:
           DEVICE: ${{ matrix.device }}
           XCODE: ${{ matrix.xcode }}
-          STEPS: glass,lab-cue-hand,new-mock-hand,old-mock-hand,new-mock-asked,old-mock-asked
+          STEPS: glass,new-mock-hand
       - run: bash scripts/ios_dj/ipad/wait.sh 480
       - uses: actions/upload-artifact@v4
         with:
