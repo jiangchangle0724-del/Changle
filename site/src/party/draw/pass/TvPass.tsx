@@ -295,7 +295,8 @@ function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon 
           )}
         </AnimatePresence>
       </div>
-      <Pages pages={s.pages} off={off} lighting={!s.over} seat={seat} by={by} />
+      {/* (each book a list of its own: the last one's pages would still be on their way out as the next one's come in) */}
+      <Pages key={s.book} pages={s.pages} off={off} lighting={!s.over} seat={seat} by={by} />
     </>
   );
 }
