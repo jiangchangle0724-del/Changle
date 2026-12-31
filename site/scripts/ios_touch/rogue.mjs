@@ -54,6 +54,9 @@ export default async (h) => {
     h.check(await h.seen(".game-resume .ui-button-primary", 20000), "a game half way");
   };
   const drinks = async () => {
+    // (a page that is still busy takes a tap for a long press)
+    await h.calm();
+    await h.wait(1500);
     await h.tap(".game-resume .ui-button-primary");
     await h.calm();
     await h.wait(500);
