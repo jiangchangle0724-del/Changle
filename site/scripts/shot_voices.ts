@@ -12,6 +12,7 @@
  *   npx tsx scripts/shot_voices.ts --list               how many characters it is (asks for nothing)
  *   npx tsx scripts/shot_voices.ts --take zh,en         every line
  *   ... --names go1,fast2    only these
+ *   ... --takes 3            each three times over, to choose from (go1.wav, go1~2.wav, go1~3.wav)
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -69,7 +70,7 @@ export const WORDS: Record<string, Line> = {
 };
 
 /** Words the old man's drawl bends into others (绿队 came out as 驴队, the donkeys): how they are read, tone by tone. */
-const TONES = ["绿队/(lv4)(dui4)", "照着/(zhao4)(zhe5)", "开拍/(kai1)(pai1)", "收工/(shou1)(gong1)"];
+const TONES = ["绿队/(lv4)(dui4)", "照着摆/(zhao4)(zhe5)(bai3)", "开拍/(kai1)(pai1)", "收工/(shou1)(gong1)"];
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(name);
@@ -105,7 +106,7 @@ async function ask(path: string, body: unknown): Promise<Record<string, unknown>
   }
 }
 
-async function record(id: string, lang: Tongue) {
+async function record(id: string, lang: Tongue, take: number) {
   const { speed, emotion, [lang]: text } = WORDS[id];
   const tone = lang === "zh" ? TONES.filter((t) => text.includes(t.split("/")[0])) : [];
   const said = await ask("t2a_v2", {
@@ -122,8 +123,9 @@ async function record(id: string, lang: Tongue) {
   const extra = said.extra_info as { usage_characters?: number } | undefined;
   billed += extra?.usage_characters ?? 0;
   mkdirSync(join(OUT, lang), { recursive: true });
-  writeFileSync(join(OUT, lang, `${id}.wav`), Buffer.from(sound, "hex"));
-  console.log(`${lang}/${id}  ${text}  (${extra?.usage_characters ?? "?"})`);
+  const file = take > 1 ? `${id}~${take}` : id;
+  writeFileSync(join(OUT, lang, `${file}.wav`), Buffer.from(sound, "hex"));
+  console.log(`${lang}/${file}  ${text}  (${extra?.usage_characters ?? "?"})`);
 }
 
 async function main() {
@@ -132,7 +134,9 @@ async function main() {
   const lost = names.filter((n) => !ids.includes(n));
   if (lost.length) throw new Error(`no such line: ${lost.join(", ")}`);
   const langs = split(arg("--take")).filter((l): l is Tongue => l === "zh" || l === "en");
-  const want = (langs.length ? langs : (["zh", "en"] as const)).flatMap((lang) => (names.length ? names : ids).map((id) => ({ id, lang })));
+  const want = (langs.length ? langs : (["zh", "en"] as const)).flatMap((lang) =>
+    (names.length ? names : ids).flatMap((id) => Array.from({ length: Math.min(5, Math.max(1, Number(arg("--takes") ?? 1))) }, (_, i) => ({ id, lang, take: i + 1 }))),
+  );
   const n = want.reduce((sum, w) => sum + counted(WORDS[w.id][w.lang]), 0);
   console.log(`${want.length} lines, about ${n} characters as MiniMax counts them (US$${((n / 1e6) * 100).toFixed(3)} at $100 a million)`);
   if (has("--list")) return;
@@ -143,7 +147,7 @@ async function main() {
     Array.from({ length: 3 }, async () => {
       for (let w = queue.shift(); w; w = queue.shift()) {
         try {
-          await record(w.id, w.lang);
+          await record(w.id, w.lang, w.take);
         } catch (e) {
           failed.push(`${w.lang}/${w.id}: ${e instanceof Error ? e.message : String(e)}`);
           // (no balance: the rest would say the same)
