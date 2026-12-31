@@ -47,7 +47,7 @@ const TOOLS: [string, Thing][] = [
   ["世界时间|时差|time zone|world clock", tool("clock", PAGES.clock.zh, PAGES.clock.en, "/tools/clock")],
   ["单价|划算|单位换算|换单位|unit price|price per|better buy|unit converter", tool("price", PAGES.price.zh, PAGES.price.en, "/tools/price")],
   ["记账|存钱|看账单|budgeting|track spending", tool("finance", "心里有数", "MoneyLens", "/tools/finance")],
-  ["八字|算命|紫微|命盘|星盘|占星|塔罗|周易|易经|六爻|算卦|占卜|性格测试|测性格|依恋类型|大五人格|十六型|mbti|worth the climb|bazi|birth chart|natal chart|astrology|tarot|i ching|fortune telling|fortune teller|attachment style|big five|personality test|personality quiz", tool("jian", "见山", "Worth the Climb", `${JIAN}/`)],
+  ["正缘|姻缘|八字|算命|紫微|命盘|星盘|占星|塔罗|周易|易经|六爻|算卦|占卜|性格测试|测性格|依恋类型|大五人格|十六型|mbti|worth the climb|soulmate|bazi|birth chart|natal chart|astrology|tarot|i ching|fortune telling|fortune teller|attachment style|big five|personality test|personality quiz", tool("jian", "见山", "Worth the Climb", `${JIAN}/`)],
 ];
 
 /** everything here that isn't a game, for the owner to say what a wish became (Owner.tsx): an address on this site, as the server has it (madeAt in worker/wishes.ts) */
