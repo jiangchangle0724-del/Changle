@@ -174,6 +174,8 @@
     await until(() => $(".lb-board"), 90000);
     await wait(1500);
     log.push(`game over after ${(performance.now() / 1000).toFixed(0)}s, ${$(".lbs").className}`);
+    step = "the sound's packets";
+    log.push(await packets());
     step = "making the film";
     const t = performance.now();
     const took = () => ((performance.now() - t) / 1000).toFixed(0);
@@ -209,7 +211,6 @@
     };
     log.push(`film ${v.videoWidth}x${v.videoHeight}, ${v.duration.toFixed(1)}s, ${(bytes.length / 1e6).toFixed(1)} MB, ${["avc1", "hvc1", "vp09", "av01", "mp4a", "Opus"].filter(has).join(" ")}`);
     log.push(`writes AAC itself: ${typeof AudioEncoder === "function" ? (await AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 }).catch(() => ({}))).supported : "no AudioEncoder"}`);
-    log.push(await packets());
     const mix = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(bytes.buffer.slice(0)).catch((e) => String(e));
     log.push(typeof mix === "string" ? `sound: ${mix}` : `sound ${mix.duration.toFixed(1)}s, loudest ${Math.max(...mix.getChannelData(0).filter((_, i) => i % 7 === 0)).toFixed(2)}`);
     log.push(`shares it: ${navigator.canShare?.({ files: [new File([bytes], "a.mp4", { type: "video/mp4" })] })}`);
