@@ -119,6 +119,24 @@
     }
     return `${codec} ${width}x${height}${more ? ` ${Object.values(more)}` : ""}: ${out} of 30, ${Math.round(bytes / 1000)} KB, ${Math.round(performance.now() - t)} ms${bad && ` ${bad}`}`;
   };
+  /** When each packet of two seconds of a tone is to be heard, as Safari's own encoder says it (on Linux it says the same of all of them: src/film/pieces.ts). */
+  const packets = async () => {
+    if (typeof AudioEncoder !== "function") return "no AudioEncoder";
+    const times = [];
+    let bad = "";
+    try {
+      const enc = new AudioEncoder({ output: (x) => times.push(x.timestamp), error: (e) => (bad ||= String(e)) });
+      enc.configure({ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 });
+      const n = 96000;
+      const data = Float32Array.from({ length: n * 2 }, (_, i) => Math.sin((i % n) / 20) * 0.3);
+      enc.encode(new AudioData({ format: "f32-planar", sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: 0, data }));
+      await Promise.race([enc.flush(), wait(8000).then(() => (bad ||= "never ends"))]);
+      enc.close();
+    } catch (e) {
+      bad ||= String(e);
+    }
+    return `two seconds of sound at once: ${times.length} packets at ${new Set(times).size} different times${bad && ` ${bad}`}`;
+  };
   /** The film as Safari shows it, at three moments. */
   const seen = async (v) => {
     const pics = [];
@@ -191,6 +209,7 @@
     };
     log.push(`film ${v.videoWidth}x${v.videoHeight}, ${v.duration.toFixed(1)}s, ${(bytes.length / 1e6).toFixed(1)} MB, ${["avc1", "hvc1", "vp09", "av01", "mp4a", "Opus"].filter(has).join(" ")}`);
     log.push(`writes AAC itself: ${typeof AudioEncoder === "function" ? (await AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 }).catch(() => ({}))).supported : "no AudioEncoder"}`);
+    log.push(await packets());
     const mix = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(bytes.buffer.slice(0)).catch((e) => String(e));
     log.push(typeof mix === "string" ? `sound: ${mix}` : `sound ${mix.duration.toFixed(1)}s, loudest ${Math.max(...mix.getChannelData(0).filter((_, i) => i % 7 === 0)).toFixed(2)}`);
     log.push(`shares it: ${navigator.canShare?.({ files: [new File([bytes], "a.mp4", { type: "video/mp4" })] })}`);

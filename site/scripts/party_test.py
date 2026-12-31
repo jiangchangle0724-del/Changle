@@ -4163,7 +4163,8 @@ def t_limbo_single(browser):
     limbo_keep(pg, "one phone")
     ok(until(lambda: "回放" in said(pg), 9000), "and it goes on once the poster is away")
     pg.get_by_role("button", name="再来一局").click()
-    ok(until(lambda: "这部手机的纪录 20°" in said(pg), 3000), "which the start of the next game remembers")
+    # (it takes turns there with the hint about tapping somebody, not quite five seconds each)
+    ok(until(lambda: "这部手机的纪录 20°" in said(pg), 11000), "which the start of the next game remembers")
     errors([pg])
     pg.context.close()
 
