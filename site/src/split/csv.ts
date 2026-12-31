@@ -17,7 +17,7 @@
  * (tests/split-screens.test.ts).
  */
 import type { Lang } from "../i18n";
-import { balances, fromMinor, paidBy, portionsOf, spent, type Ledger } from "./core";
+import { balances, coveredBy, coverOf, fromMinor, headOf, offsetEnds, paidBy, portionsOf, spent, type Ledger } from "./core";
 import { decimalsOf, localDay, money } from "./format";
 import { categoryOf } from "./kinds";
 import { CATEGORY_WORD, spentOn, partOf } from "./lines";
@@ -69,17 +69,27 @@ export function csvOf(l: Ledger, lang: Lang): string {
     if (e.kind === "expense") {
       // (a refund the other way round: whoever got it holds everyone's part of it)
       const way = e.refund ? -1 : 1;
-      for (const [id, n] of Object.entries(paidBy(e))) add(id, way * n);
-      for (const [id, part] of Object.entries(portionsOf(e, l))) add(id, -way * part);
+      // (代付: what it comes to so far, from one of the two to the other; one that another took the place of, nothing)
+      const comes = !e.covers ? null : coverOf(l, e.payer) === e ? coveredBy(l, e) : 0;
+      if (comes === null) {
+        for (const [id, n] of Object.entries(paidBy(e))) add(id, way * n);
+        for (const [id, part] of Object.entries(portionsOf(e, l))) add(id, -way * part);
+      } else {
+        const { from, to } = offsetEnds(e);
+        add(to, comes);
+        add(from, -comes);
+      }
       const other = e.paidIn ? [e.paidIn.currency, fromMinor(e.paidIn.amount, decimalsOf(e.paidIn.currency)), e.paidIn.rate] : ["", "", ""];
       const tip = e.tip ? inLedger(e.tip, e) : 0;
       const tax = e.tax ? inLedger(e.tax, e) : 0;
       tips += tip;
       taxes += tax;
-      row = [spentOn(e), say(lang, e.carried ? "csvCarried" : e.covers ? "csvCover" : e.offset ? "csvOffset" : e.refund ? "refund" : "csvExpense"), text(e.note), say(lang, CATEGORY_WORD[categoryOf(e)]), ...(shopped ? [text(e.merchant ?? ""), text(e.place ?? ""), text(e.payment ?? "")] : []), text(l.members.filter((m) => m.id in paidBy(e)).map((m) => m.name).join(say(lang, "nameAnd"))), plain(way * e.amount), l.currency, ...(abroad ? other : []), ...(extras ? [tip ? plain(tip) : "", tax ? plain(tax) : ""] : [])];
+      row = [spentOn(e), say(lang, e.carried ? "csvCarried" : e.covers ? "csvCover" : e.offset ? "csvOffset" : e.refund ? "refund" : "csvExpense"), text(e.note), say(lang, CATEGORY_WORD[categoryOf(e)]), ...(shopped ? [text(e.merchant ?? ""), text(e.place ?? ""), text(e.payment ?? "")] : []), text(l.members.filter((m) => m.id in paidBy(e)).map((m) => m.name).join(say(lang, "nameAnd"))), plain(comes === null ? way * e.amount : Math.abs(comes)), l.currency, ...(abroad ? other : []), ...(extras ? [tip ? plain(tip) : "", tax ? plain(tax) : ""] : [])];
     } else {
-      add(e.from, e.amount);
-      add(e.to, -e.amount);
+      // (between two who are one: from hand to hand, and nothing to where they stand)
+      const between = headOf(l, e.from) === headOf(l, e.to);
+      add(e.from, between ? 0 : e.amount);
+      add(e.to, between ? 0 : -e.amount);
       row = [localDay(e.at), say(lang, e.moved ? "csvMoved" : "csvPayment"), text(say(lang, "pictureWho", { from: name(e.from), to: name(e.to) }) + (partOf(l, e.id) ? ` · ${say(lang, "carriedTitle", { name: partOf(l, e.id)! })}` : "") + (e.late ? ` · ${say(lang, "lateExtra", { amount: money(e.late, l.currency, lang) })}` : "")), "", ...(shopped ? blanks(3) : []), text(name(e.from)), plain(e.amount), l.currency, ...(abroad ? ["", "", ""] : []), ...(extras ? ["", ""] : [])];
     }
     rows.push([...row, ...l.members.map((m) => plain(parts.get(m.id) ?? 0))]);

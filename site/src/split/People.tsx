@@ -8,14 +8,14 @@ import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
-import type { Ledger, Member } from "./core";
-import { canCover, CoverButton, useCovering } from "./Cover";
+import { headOf, type Ledger, type Member } from "./core";
+import { canCover, CoverButton, Together, useCovering } from "./Cover";
 import { localDay, money } from "./format";
 import { useDay } from "./Late";
-import { calledOf, dayLabel, nameFor, paysLine, personLine, personStands, spentOn } from "./lines";
+import { calledOf, dayLabel, nameFor, oneName, paysLine, personLine, personStands, spentOn } from "./lines";
 import { changedFor, sidesFor } from "./offset";
 import { PAY_MAX, tidy } from "./ops";
-import { copyText, Face, useKeyboardUp } from "./parts";
+import { copyText, OneFace, useKeyboardUp } from "./parts";
 import { peopleOf, statementOf } from "./people";
 import { record } from "./syncing";
 import { say } from "./words";
@@ -82,13 +82,14 @@ export const toneOf = (net: number) => (net > 0 ? "is-owed" : net < 0 ? "is-owin
  * One person's statement, on a sheet: the sums as a sum, then every expense they paid or share in and
  * every transfer they made or got. Opened from 每个人, and by their face on the ledger's page (Seats.tsx).
  * What they still pay, or get, can be changed here in all (改金额, Adjust.tsx; Steve, 2026-12-25: 修改他个人的总金额), but
- * for your own: yours goes by each transfer.
+ * for your own: yours goes by each transfer. Those who are one (代付) have one between them, with whose is what on top.
  */
 export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit }: { ledger: Ledger; who: string | null; onClose: () => void; me: string | undefined; lang: Lang; /** not a locked ledger, nor one opened to look at */ mayChange?: boolean; /** on to their line on the people's own sheet, where a name and 收款方式 are changed */ onEdit?: (who: string) => void }) {
   // the person the sheet shows, kept while it slides away so it doesn't empty on its way out
   const last = useRef<string | null>(null);
   if (who) last.current = who;
-  const shown = who ?? last.current;
+  const open = who ?? last.current;
+  const shown = open && headOf(ledger, open);
   const person = shown ? peopleOf(ledger).find((p) => p.id === shown) : undefined;
   const statement = shown ? statementOf(ledger, shown) : null;
   const sum = (n: number) => money(n, ledger.currency, lang);
@@ -98,7 +99,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
   const counted = (n: number) => (n === 1 ? say(lang, "personCountOne") : say(lang, "personCount", { n }));
   const sides = useMemo(() => (shown && mayChange ? sidesFor(ledger, shown, me) : null), [ledger, shown, me, mayChange]);
   const adjusting = useAdjusting({ ledger, sides, me, lang, now: useDay(), keyboard: useKeyboardUp(!!who), onSaved: onClose });
-  // 替别人付 (Cover.tsx): they pay for others, or somebody else pays all of theirs
+  // 代付 (Cover.tsx): somebody else pays all of theirs
   const whose = useMemo(() => (shown && mayChange && canCover(ledger, { who: shown }) ? { who: shown } : null), [ledger, shown, mayChange]);
   const covering = useCovering({ ledger, whose, me, lang, now: useDay(), onSaved: onClose });
   // (closed in the middle of a change, it comes up as itself again)
@@ -108,11 +109,12 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
     covering.stop();
   }, [who]);
   return (
-    <Sheet open={!!who} onClose={onClose} lang={lang} category="tool" title={shown ? nameFor(ledger, shown, me, lang) : ""} footer={adjusting.ends ?? covering.ends}>
+    <Sheet open={!!who} onClose={onClose} lang={lang} category="tool" title={shown ? oneName(ledger, shown, me, lang) : ""} footer={adjusting.ends ?? covering.ends}>
       {adjusting.body}
       {covering.body}
       {person && statement && !adjusting.on && !covering.on && (
         <div className="split-statement">
+          <Together ledger={ledger} id={person.id} me={me} lang={lang} mayChange={mayChange} />
           <dl className="split-summary">
             <div>
               <dt>{say(lang, "personPaid")}</dt>
@@ -152,18 +154,12 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
                 <dd>{sum(Math.abs(person.offset))}</dd>
               </div>
             )}
-            {person.covers !== 0 && (
-              <div>
-                <dt>{say(lang, person.covers > 0 ? "personCoverGets" : "personCoverOwes")}</dt>
-                <dd>{sum(Math.abs(person.covers))}</dd>
-              </div>
-            )}
             <div className="is-total">
               <dt>{say(lang, personStands(person).word)}</dt>
               <dd>{sum(Math.abs(person.net))}</dd>
             </div>
           </dl>
-          <p className="split-note">{say(lang, person.offset || person.covers ? "personHowOffset" : "personHow")}</p>
+          <p className="split-note">{say(lang, person.offset ? "personHowOffset" : "personHow")}</p>
           {(sides || whose) && (
             <div className="split-statement-change">
               {sides && <AdjustButton lang={lang} onClick={adjusting.begin} />}
@@ -249,7 +245,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
 
 /**
  * 每个人: a row each, in the roster's order: their name and what they paid and shared (and sent and
- * received), and on the right where that leaves them. A row opens that person's statement.
+ * received), and on the right where that leaves them. A row opens that person's statement. Those who are one (代付) have one row.
  */
 export function People({ ledger, me, lang, mayChange }: { ledger: Ledger; me: string | undefined; lang: Lang; mayChange?: boolean }) {
   const people = peopleOf(ledger);
@@ -276,9 +272,9 @@ export function People({ ledger, me, lang, mayChange }: { ledger: Ledger; me: st
           return (
             <li key={p.id}>
               <button type="button" className="split-row is-person" onClick={() => setOpen(p.id)}>
-                <Face name={ledger.members.find((m) => m.id === p.id)?.name ?? ""} ledger={ledger} id={p.id} />
+                <OneFace ledger={ledger} id={p.id} />
                 <span className="split-row-text">
-                  <strong>{nameFor(ledger, p.id, me, lang)}</strong>
+                  <strong>{oneName(ledger, p.id, me, lang)}</strong>
                   {/* (it breaks between its parts, never inside one: 已收 stays one word, its dot at the line's end) */}
                   <span className="split-person-line">
                     {personLine(p, ledger.currency, lang)

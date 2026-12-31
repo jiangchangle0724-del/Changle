@@ -20,8 +20,8 @@ import { change, timings } from "./reveal";
 import { FirstTime, HowTo, toGuide } from "./FirstTime";
 import { SAMPLE } from "./sample";
 import { money, signedMoney } from "./format";
-import { balanceLabel, lastChange, overall } from "./glance";
-import { mine } from "./lines";
+import { lastChange, overall } from "./glance";
+import { whereYouAre } from "./lines";
 import { turn } from "./turns";
 import { Invitations, useInvitations } from "./Friends";
 import { Bar, FacePile } from "./parts";
@@ -239,13 +239,10 @@ function LedgerCard({ ledger, held, me, lang, now, below }: { ledger: Ledger; he
   const { status, tone, square, total } = useMemo(() => {
     const nets = balances(ledger);
     const hasEntries = expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0;
-    const who = mine(ledger, me);
-    const net = who ? nets[who] : 0;
-    const { words, tone } = balanceLabel(net, lang);
-    const line = net ? `${words} ${money(net, ledger.currency, lang)}` : words;
+    const at = whereYouAre(ledger, me, lang);
     return {
-      status: !hasEntries ? say(lang, "nothingYet") : who ? line : "",
-      tone,
+      status: !hasEntries ? say(lang, "nothingYet") : at ? `${at.words}${at.net ? ` ${money(at.net, ledger.currency, lang)}` : ""}` : "",
+      tone: at?.tone ?? "",
       square: hasEntries && Object.values(nets).every((n) => n === 0),
       total: signedMoney(spent(ledger), ledger.currency, lang),
     };

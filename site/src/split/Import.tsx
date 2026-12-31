@@ -276,7 +276,7 @@ export function ImportSheet({ open, came, from, imports, onClose, ledger, me, la
   const ready = made && heard === "heard" && c.amount > 0 && (!abroad || !!rate);
   const amount = across && rate ? across(c.amount) : c.amount;
   // (whoever comes along is in it already, as the lines say them)
-  const there = c.join.reduce(addMember, ledger);
+  const there = c.join.reduce((l, m) => addMember(l, m), ledger);
   const tones = tonesOf(there.members);
   const rows = c.all.filter((s) => c.who.has(s.from) && c.who.has(s.to));
   const nameThere = (x: string) => c.from.members.find((m) => m.id === x)?.name ?? "";

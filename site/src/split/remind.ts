@@ -21,6 +21,8 @@ export type Reminder = {
   to?: string;
   /** more than one transfer: each, to whom, how much, and how they take money (`amount` is all of it) */
   each?: { to: string; amount: string; pay?: string }[];
+  /** whose is in it, when they pay for somebody else too (owing.ts, withThem) */
+  with?: string;
   /** about 利息, when the ledger has it (interest.ts, lateAsk) */
   late?: string;
   pay?: string;
@@ -132,6 +134,7 @@ export function reminderText(r: Reminder, lang: Lang): string {
   return [
     r.each ? say(lang, "remindTextMany", { ...said, n: r.each.length }) : r.to ? say(lang, "remindTextFor", { ...said, to: r.to }) : say(lang, "remindText", said),
     ...(r.each ?? []).map(({ to, amount, pay }) => (pay ? say(lang, "remindTextEachPay", { to, amount, pay }) : say(lang, "remindTextEach", { to, amount }))),
+    ...(r.with ? [r.with] : []),
     ...(r.late ? [r.late] : []),
     ...(r.pay ? [r.to ? say(lang, "planPay", { who: r.to, pay: r.pay }) : say(lang, "remindTextPay", { pay: r.pay })] : []),
     ...(r.link ? [say(lang, "remindTextLink", { link: r.link })] : []),

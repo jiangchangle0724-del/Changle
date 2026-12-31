@@ -1,15 +1,8 @@
 import type { Lang } from "../i18n";
 import { CATEGORIES, CATEGORY_GEL } from "./categories";
-import { balances, paidBy, portionsOf, problem, soundTransfer, type Entry, type Ledger } from "./core";
+import { balances, coveredBy, coverOf, offsetEnds, paidBy, portionsOf, problem, soundTransfer, type Entry, type Ledger } from "./core";
 import { dayBefore, dayName, localDay } from "./format";
 import { say } from "./words";
-
-/** The words and colour for a signed balance, on the card and in the counting headline. */
-export function balanceLabel(net: number, lang: Lang) {
-  if (net > 0) return { words: say(lang, "youGet"), tone: "is-owed" };
-  if (net < 0) return { words: say(lang, "youOwe"), tone: "is-owing" };
-  return { words: say(lang, "youSquare"), tone: "" };
-}
 
 /** The amount is unsigned, in the ledger's smallest units. A transfer already shows it on the row. */
 type RowPart = {
@@ -29,6 +22,13 @@ export function rowPart(e: Entry, l: Ledger, me: string | undefined): RowPart | 
     return null; // between two others: the row says who and how much, and that's all
   }
   if (problem(e, roster)) return null;
+  // (代付: what it comes to so far, for whoever pays and for whoever is paid for)
+  if (e.covers) {
+    const { from, to } = offsetEnds(e);
+    if (coverOf(l, to)?.id !== e.id) return { word: "rowNone", amount: 0 };
+    const net = me === from ? -coveredBy(l, e) : me === to ? coveredBy(l, e) : 0;
+    return net ? { word: net > 0 ? "rowLent" : "rowBorrowed", amount: Math.abs(net) } : { word: "rowNone", amount: 0 };
+  }
   // As in balances(): use the recorded conversion and the receipt's actual portions, odd cents included.
   const paid = paidBy(e)[me] ?? 0;
   const share = portionsOf(e, l)[me] ?? 0;
