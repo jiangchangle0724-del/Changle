@@ -55,9 +55,17 @@ import {
   nextMatchWake,
   OVERTIME_CLEAR_MS,
   MIN_CROWD_LEFT,
+  FIELD,
+  FLOOR_FULL,
+  MAX_PLAYERS,
+  START_X,
+  cutNow,
+  fieldFor,
+  wildCard,
   DIZZY_MS,
   DIZZY_WARM_MS,
   PUNCH_COOLDOWN_MS,
+  SORE_CROWDED,
   SORE_LATELY_MS,
   SORE_MORE_MS,
   SORE_MOST_MS,
@@ -275,8 +283,8 @@ test("hitting a passer-by causes a short stun and does not award a tag", () => {
 });
 
 /** What a wrong punch after a wrong punch costs: the player hits a passer-by set in front of them, each time as soon as they can. */
-function wrongPunches(times: number, options: Parameters<typeof createMatch>[4] = {}, wait = 0) {
-  let match = createMatch(players, 0, 7, "plaza", { scoreToWin: null, ...options });
+function wrongPunches(times: number, options: Parameters<typeof createMatch>[4] = {}, wait = 0, field = players) {
+  let match = createMatch(field, 0, 7, "plaza", { scoreToWin: null, ...options });
   match.endsAt = Number.MAX_SAFE_INTEGER;
   let now = 1_000;
   const waits: number[] = [];
@@ -407,9 +415,71 @@ test("tricksters take passers-by's places, run at a player's pace on their phone
   assert.equal(characterForOwner(after, "trick-one")!.stunnedUntil, 0);
   assert.equal(after.events.at(-1)?.t, "swing");
   assert.equal(after.events.at(-1)?.actor, "trick-one");
-  // never more tricksters than leave the crowd most of its passers-by
-  const crowded = createMatch(players, 0, 9, "plaza", { tricksters: Array.from({ length: 12 }, (_, index) => ({ id: `trick-${index}`, name: `T${index}` })) });
-  assert.equal(crowded.characters.filter((body) => body.kind === "trickster").length, crowdFor(players.length) - MIN_CROWD_LEFT);
+  // however many tricksters, the crowd keeps most of its passers-by, and the floor holds no more than it has room for
+  for (const [playing, tricking] of [[2, 13], [4, 11], [8, 7], [6, 2]]) {
+    const full = createMatch(people(playing), 0, 9, "plaza", { tricksters: people(tricking, "trick") });
+    const kinds = (kind: string) => full.characters.filter((body) => body.kind === kind).length;
+    assert.equal(kinds("trickster"), tricking);
+    assert.ok(kinds("npc") >= MIN_CROWD_LEFT, `${kinds("npc")} passers-by`);
+    assert.ok(full.characters.length <= FLOOR_FULL);
+  }
+});
+
+const people = (count: number, name = "person") => Array.from({ length: count }, (_, index) => ({ id: `${name}-number-${index}`, name: `${name} ${index}` }));
+
+test("a round takes eight to hunt each other; 木头人 a whole table of fifteen", () => {
+  assert.equal(FIELD, 8);
+  for (const mode of ["classic", "hot", "crown"] as const) {
+    assert.equal(fieldFor(mode), FIELD);
+    assert.equal(createMatch(people(FIELD), 0, 3, "plaza", { mode }).characters.length, FIELD + crowdFor(FIELD));
+    assert.throws(() => createMatch(people(FIELD + 1), 0, 3, "plaza", { mode }), RangeError);
+  }
+  assert.equal(fieldFor("statues"), MAX_PLAYERS);
+  for (let count = 2; count <= MAX_PLAYERS; count++) {
+    const walk = createMatch(people(count), 0, count, "plaza", { mode: "statues" });
+    assert.ok(walk.characters.length <= FLOOR_FULL && walk.characters.filter((body) => body.kind === "npc").length >= 11);
+    // (nobody starts inside anybody, and every player at the start)
+    walk.characters.forEach((body, index) => {
+      if (body.kind === "player") assert.ok(body.x <= START_X + 1, `x ${body.x}`);
+      for (const other of walk.characters.slice(index + 1)) assert.ok(Math.hypot(body.x - other.x, body.y - other.y) > 1.5, "a place each");
+    });
+  }
+  assert.throws(() => createMatch(people(MAX_PLAYERS + 1), 0, 3, "plaza", { mode: "statues" }), RangeError);
+});
+
+test("the last place that goes through is for the trickster who drew the most punches, once one has drawn any", () => {
+  const field = people(6);
+  const out = people(3, "trick");
+  const wild = [...field, ...out].map((person) => person.id);
+  let match = createMatch(field, 0, 5, "plaza", { scoreToWin: null, cut: 4, wild, tricksters: out });
+  assert.equal(wildCard(match), null);
+  assert.equal(cutNow(match), 4);
+  const draw = (by: number, whom: number, at: number) => {
+    // (whoever was hit last is up again, in another body)
+    match = advanceMatch({ ...match, lastTickAt: at - 300 }, at - 250, {});
+    faceOff(match, field[by].id, out[whom].id);
+    match = advanceMatch(startPunch({ ...match, lastTickAt: at - 160 }, field[by].id, at - 160), at, {});
+  };
+  draw(0, 1, 1_000);
+  assert.equal(wildCard(match), out[1].id);
+  assert.equal(cutNow(match), 3, "one fewer of the players goes through");
+  // (as many: whoever had them first; one more, and it's theirs)
+  draw(1, 2, 3_000);
+  assert.equal(wildCard(match), out[1].id);
+  draw(2, 2, 5_000);
+  assert.equal(wildCard(match), out[2].id);
+  // nobody else's doing counts: not a computer that fell in the round, and not in a stage without it
+  assert.equal(wildCard({ ...match, wild: [out[0].id] }), null);
+  assert.equal(wildCard({ ...match, wild: undefined }), null);
+  assert.equal(cutNow({ ...match, wild: undefined }), 4);
+});
+
+test("in a full room a run of wrong punches costs more, and is remembered for longer", () => {
+  const { from, moreMs, mostMs, latelyMs } = SORE_CROWDED;
+  const waits = (count: number, wait = 0) => wrongPunches(5, {}, wait, [players[0], ...people(count - 1)]).waits;
+  assert.deepEqual(waits(from - 1), [SORE_MS, SORE_MS + SORE_MORE_MS, SORE_MOST_MS, SORE_MOST_MS, SORE_MOST_MS]);
+  assert.deepEqual(waits(from), [SORE_MS, SORE_MS + moreMs, SORE_MS + 2 * moreMs, mostMs, mostMs]);
+  assert.deepEqual(waits(from, latelyMs), [SORE_MS, SORE_MS, SORE_MS, SORE_MS, SORE_MS], "one now and then costs the least");
 });
 
 test("a punch a trickster draws: it goes down like a passer-by, the puncher's stunned, the trickster scores and slips away", () => {

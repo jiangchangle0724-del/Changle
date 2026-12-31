@@ -21,7 +21,7 @@
 // floor, and whoever it lands on freezes in its light. First to 5 points, or the most after 3 minutes
 // (Steve, 2026-11-13: 75 s and 3 points made each place feel too short). The other ways to play the same
 // crowd (烫手团子, 抢皇冠, 木头人) are in modes.ts.
-import { comeRound, marchStep, modeAfter, modeAway, modePunch, modeRanking, modeSpeed, modeStart, modeTick, modeTimeUp, proof, topOf, MODE_MS, STATUES_TOP, type CrownState, type HotState, type Mode, type StatuesState } from "./modes";
+import { NOT_YET, comeRound, fieldFor, goRound, marchStep, modeAfter, modeAway, modePunch, modeRanking, modeSpeed, modeStart, modeTick, modeTimeUp, proof, topOf, MODE_MS, STATUES_TOP, type CrownState, type HotState, type Mode, type StatuesState } from "./modes";
 
 export * from "./modes";
 
@@ -29,10 +29,23 @@ export const ARENA = { width: 100, height: 58, marginX: 5, marginY: 6 } as const
 export const MATCH_MS = 180_000;
 export const SCORE_TO_WIN = 5;
 export const NPC_COUNT = 18;
-/** A knockout's tricksters (捣蛋鬼) take passers-by's places, leaving at least this many passers-by. */
-export const MIN_CROWD_LEFT = 8;
+/** A round's tricksters (捣蛋鬼) take passers-by's places, leaving at least this many passers-by. */
+export const MIN_CROWD_LEFT = 11;
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 8;
+/**
+ * A room's most: everyone at a changle.ca table. (Steve's Christmas party was fifteen at one table, 2026-12-25; the
+ * game took eight, and nobody picked it.)
+ */
+export const MAX_PLAYERS = 15;
+/**
+ * How many hunt each other in a round, however many are here: with more of them in the crowd, a punch at whoever
+ * stands nearest finds a player every other time, and looking first is no use (DESIGN.md has the measuring). Everyone
+ * else is in the crowd too, as a trickster (捣蛋鬼), and they take turns (room.ts). 木头人, a race, takes them all
+ * (modes.ts fieldFor).
+ */
+export const FIELD = 8;
+/** the most bodies on the floor */
+export const FLOOR_FULL = 26;
 export const PLAYER_SPEED = 13;
 export const NPC_SPEED = 7.4;
 export const SIMULATION_STEP_MS = 50;
@@ -88,6 +101,13 @@ export const SORE_MS = 4_000;
 export const SORE_MORE_MS = 2_000;
 export const SORE_MOST_MS = 8_000;
 export const SORE_LATELY_MS = 20_000;
+/**
+ * The more hunt each other, the more often a punch at just anybody finds one of them (one in seven with four, one in
+ * three with eight), and at this price hitting everybody still won a room of eight more than twice as often as luck
+ * would (2026-12-30). So with this many or more in a round a run of wrong ones adds up faster and is remembered
+ * for longer: 4, 8, 12, 16 s.
+ */
+export const SORE_CROWDED = { from: 6, moreMs: 4_000, mostMs: 16_000, latelyMs: 40_000 } as const;
 /** the lobby's warm-up is for fooling about: a short daze, and no sore fist */
 export const DIZZY_WARM_MS = 620;
 export const BLEND_MS = 1_450;
@@ -126,10 +146,11 @@ export function knockoutPath(players: number): number[] {
 
 /**
  * How many passers-by a round has: fewer when more play, so a room of eight isn't packed (the floor
- * stays the same size: Steve, 2026-11-26). 2 to 4 players: 18; 8: 14.
+ * stays the same size: Steve, 2026-11-26). 2 to 4 players: 18; 8: 14. A whole table of them (木头人): what the
+ * floor has room for, 11 beside fifteen.
  */
 export function crowdFor(players: number): number {
-  return Math.max(14, Math.min(NPC_COUNT, 22 - players));
+  return Math.min(Math.max(14, Math.min(NPC_COUNT, 22 - players)), FLOOR_FULL - players);
 }
 /**
  * The crowd thins in a round's last half minute, as the Steam original's robots run out of battery:
@@ -523,6 +544,8 @@ export interface MatchState {
   scoreToWin?: number | null;
   /** a knockout's stage: how many of its players go through (a dead tie across it at the end: overtime) */
   cut?: number;
+  /** 淘汰挑战赛's stage: the last place that goes through is for a trickster who draws a punch: any of these (wildCard; the people here, never a computer) */
+  wild?: string[];
   /** when overtime began (OVERTIME_MS); how long it may run, if a test made it shorter */
   overtimeAt?: number;
   overtimeMs?: number;
@@ -737,9 +760,10 @@ export function createMatch(
   now = 0,
   seed = 1,
   arena: ArenaId = "plaza",
-  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number; lastsMs?: number; mode?: Mode; keep?: number; laps?: number; goalMs?: number | null; lives?: number; fuseMs?: number; quick?: number; crowd?: number; fists?: Record<string, number>; cuts?: number } = {}
+  options: { scoreToWin?: number | null; cut?: number; wild?: string[]; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number; lastsMs?: number; mode?: Mode; keep?: number; laps?: number; goalMs?: number | null; lives?: number; fuseMs?: number; quick?: number; crowd?: number; fists?: Record<string, number>; cuts?: number } = {}
 ): MatchState {
-  if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
+  const most = fieldFor(options.mode ?? "classic");
+  if (players.length < MIN_PLAYERS || players.length > most) throw new RangeError(`A match needs ${MIN_PLAYERS} to ${most} players`);
   return gather(players, now, seed, arena, options);
 }
 
@@ -770,14 +794,18 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
     }));
   });
   let nextSlot = 0;
-  // a knockout's tricksters take passers-by's places (as many bodies as ever: the floor is no fuller),
-  // always leaving the crowd most of its passers-by
-  const crowd = options.crowd ?? crowdFor(players.length);
+  // the tricksters take passers-by's places (as many bodies as ever: the floor is no fuller), always leaving the
+  // crowd most of its passers-by: with so many of them that it wouldn't, a few more come (seven beside eight players,
+  // or thirteen beside a final's two: 26 bodies, a full floor)
+  const wanted = options.tricksters?.length ?? 0;
+  const crowd = options.crowd ?? Math.min(Math.max(crowdFor(players.length), wanted ? wanted + MIN_CROWD_LEFT : 0), FLOOR_FULL - players.length);
   const tricksters = (options.tricksters ?? []).slice(0, Math.max(0, crowd - MIN_CROWD_LEFT));
+  // (木头人: as many of the crowd wait at the start as there's room for beside its players)
+  const atStart = Math.min(AT_THE_START, positions.length - players.length);
   for (let i = 0; i < crowd; i++) {
     while (occupied.has(nextSlot)) nextSlot++;
-    const ahead = mode === "statues" && i >= AT_THE_START;
-    const point = ahead ? onTheWay(i - AT_THE_START, crowd - AT_THE_START) : positions[mode === "statues" ? free.splice(Math.floor(random() * free.length), 1)[0] : nextSlot];
+    const ahead = mode === "statues" && i >= atStart;
+    const point = ahead ? onTheWay(i - atStart, crowd - atStart) : positions[mode === "statues" ? free.splice(Math.floor(random() * free.length), 1)[0] : nextSlot];
     if (mode !== "statues") occupied.add(nextSlot);
     const trickster = tricksters[i];
     characters.push(blankCharacter({
@@ -811,6 +839,7 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
     ...modeStart(mode, players.map((player) => player.id), startedAt, options),
     scoreToWin: mode !== "classic" ? null : options.scoreToWin === undefined ? SCORE_TO_WIN : options.scoreToWin,
     ...(options.cut !== undefined ? { cut: options.cut } : {}),
+    ...(options.wild?.length ? { wild: [...options.wild] } : {}),
     ...(options.overtimeMs !== undefined ? { overtimeMs: options.overtimeMs } : {}),
     ...(options.fists ? { fists: { ...options.fists } } : {}),
     ...(options.cuts ? { cuts: options.cuts } : {}),
@@ -1199,7 +1228,8 @@ export function driftAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | 
 
 /** Whether a light switch can be pulled now: in the transit hall, no moment on, the last pulled lights back on and reset. */
 export function switchReady(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "phase" | "overtimeAt">, now: number): boolean {
-  if (game.arena !== "metro" || game.phase !== "playing" || game.overtimeAt !== undefined || momentAt(game, now)) return false;
+  // (nor while everyone gets ready: nothing counts yet, and the lights used to go out in the middle of the count)
+  if (game.arena !== "metro" || game.phase !== "playing" || gettingReady(game, now) || game.overtimeAt !== undefined || momentAt(game, now)) return false;
   const dark = pulledDark(game);
   return !dark || now >= dark.to + SWITCH_RESET_MS;
 }
@@ -1584,9 +1614,11 @@ function wrongPunch(state: MatchState, attacker: Character, now: number): void {
   if (attacker.restAt) attacker.restAt = { ...attacker.restAt, at: attacker.restAt.at + dizzy };
   // (with the dumpling in their hands its fuse is price enough: they have to be rid of it)
   if (state.warmUp || (state.hot && state.hot.holder === attacker.ownerId)) return;
-  const lately = (attacker.wrongAt ?? []).filter((at) => now - at < SORE_LATELY_MS);
+  const crowded = state.characters.filter((body) => body.kind === "player").length >= SORE_CROWDED.from;
+  const { moreMs, mostMs, latelyMs } = crowded ? SORE_CROWDED : { moreMs: SORE_MORE_MS, mostMs: SORE_MOST_MS, latelyMs: SORE_LATELY_MS };
+  const lately = (attacker.wrongAt ?? []).filter((at) => now - at < latelyMs);
   attacker.wrongAt = [...lately, now];
-  attacker.cooldownUntil = Math.max(attacker.cooldownUntil, now + Math.min(SORE_MOST_MS, SORE_MS + SORE_MORE_MS * lately.length));
+  attacker.cooldownUntil = Math.max(attacker.cooldownUntil, now + Math.min(mostMs, SORE_MS + moreMs * lately.length));
 }
 
 function resolvePunch(state: MatchState, attacker: Character, now: number, thrown: { x: number; y: number; facing: number }): void {
@@ -1612,6 +1644,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number, throw
     // a trickster drew the punch: it goes down as a passer-by would, the puncher is stunned as for a
     // passer-by, and the trickster gets up somewhere else (like a tagged player) to fool someone again
     target.fooled = (target.fooled ?? 0) + 1;
+    target.scoredAt = now;
     target.stunnedUntil = now + STUN_MS;
     target.dizzyUntil = undefined;
     target.hideAt = now + STUN_MS;
@@ -1703,6 +1736,8 @@ function hideAway(state: MatchState, index: number, now: number): void {
     .filter(({ character }) => character.kind === "npc" && !character.gone && now >= character.stunnedUntil && character.attackResolveAt === null && !leavingNow(state, character, now) && character.x >= 0 && character.x <= ARENA.width);
   // (the other modes: 木头人 sends them back, or leaves them where they are; the rest away from where they are)
   const sent = state.mode && state.mode !== "classic" ? modeAway(state, index, npcs) : -1;
+  if (sent === NOT_YET) return;
+  tagged.backTo = undefined;
   if (sent === index || (sent < 0 && npcs.length === 0)) {
     tagged.hideAt = null;
     return;
@@ -1933,10 +1968,13 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
       rawInput = decoying ? { x: 0, y: 0 } : step.heading;
       pace = step.pace;
     } else rawInput = inputs[character.ownerId ?? ""] ?? { x: 0, y: 0 };
+    // (木头人: sent back to the start with nobody there to get up in: off they go by themselves)
+    const round = mode === "statues" && character.kind !== "npc" && character.hideAt !== null && now >= character.hideAt ? goRound(next, character, now) : null;
+    if (round) rawInput = round;
     const vector = normalizeVector(rawInput);
     const blended = character.kind !== "npc" && now < character.blendUntil;
     const usual = characterMaxSpeed(character, state.arena, now) * pace;
-    const speed = mode === "classic" || character.kind === "npc" ? usual : modeSpeed(next, character.ownerId, usual);
+    const speed = round ? PLAYER_SPEED : mode === "classic" || character.kind === "npc" ? usual : modeSpeed(next, character.ownerId, usual);
     const separation = crowdSeparationVelocity(character, state.characters);
     const desired = { x: vector.x * speed + laneDrift + separation.x, y: vector.y * speed + separation.y };
     const desiredSpeed = Math.hypot(desired.x, desired.y);
@@ -1965,7 +2003,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     const nextY = character.y + moveY * dt;
     // (walking off at the end of a round: past the sides, and gone once out of the picture)
     // (a body already past an edge and not leaving this tick, stopped by a moment, stays where it is)
-    character.x = step?.leaving ? bounded(nextX, -EXIT_PAST - 2, ARENA.width + EXIT_PAST + 2) : edgeX(character, nextX);
+    character.x = step?.leaving || (round && round.x > 0) ? bounded(nextX, -EXIT_PAST - 2, ARENA.width + EXIT_PAST + 2) : edgeX(character, nextX);
     // (木头人: off the far side, and on again from the near one)
     if (mode === "statues" && character.kind === "npc") character.x = comeRound(character.x);
     else if (step?.leaving && (character.x <= -EXIT_PAST || character.x >= ARENA.width + EXIT_PAST)) {
@@ -2007,11 +2045,11 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     return next;
   }
   // time up in a knockout's stage with a dead tie across its cut: overtime, until the tie breaks
-  if (next.phase === "playing" && now >= next.endsAt && next.cut !== undefined && next.overtimeAt === undefined && deadTie(next, next.cut)) {
+  if (next.phase === "playing" && now >= next.endsAt && next.cut !== undefined && next.overtimeAt === undefined && deadTie(next, cutNow(next))) {
     next.overtimeAt = next.endsAt;
     addEvent(next, "overtime", null, null);
   }
-  const overtimeUp = next.overtimeAt === undefined || now >= next.overtimeAt + (next.overtimeMs ?? OVERTIME_MS) || !deadTie(next, next.cut ?? 1);
+  const overtimeUp = next.overtimeAt === undefined || now >= next.overtimeAt + (next.overtimeMs ?? OVERTIME_MS) || !deadTie(next, cutNow(next));
   if (next.phase === "playing" && now >= next.endsAt && overtimeUp) {
     const players = next.characters.filter((character) => character.kind === "player");
     const maxScore = Math.max(...players.map((player) => player.score));
@@ -2096,6 +2134,26 @@ export function nextMatchWake(state: MatchState): number | null {
   const end = state.overtimeAt !== undefined ? state.overtimeAt + (state.overtimeMs ?? OVERTIME_MS) : state.endsAt;
   return Math.min(end, state.lastTickAt + SIMULATION_STEP_MS, nextPunch(state) ?? Infinity);
 }
+
+/**
+ * The way back for whoever's out of 淘汰挑战赛 (2026-12-30, for a whole table: after its first stage half of fifteen are
+ * tricksters, and it goes on for eight minutes more): a stage's last place that goes through is for whichever
+ * trickster drew the most punches in it, if any of them drew one. Who has it as things stand: the most drawn, then
+ * whoever had that many first, then a flip of the seed's.
+ */
+export function wildCard(state: Pick<MatchState, "characters" | "seed" | "wild">): string | null {
+  if (!state.wild) return null;
+  let best: Character | null = null;
+  for (const body of state.characters) {
+    if (body.kind !== "trickster" || !body.fooled || !state.wild.includes(body.ownerId ?? "")) continue;
+    const ahead = !best ? 1 : body.fooled - best.fooled! || (best.scoredAt ?? 0) - (body.scoredAt ?? 0) || idHash(best.ownerId + ":" + state.seed) - idHash(body.ownerId + ":" + state.seed);
+    if (ahead > 0) best = body;
+  }
+  return best && best.ownerId;
+}
+
+/** How many of its own players a stage lets through as things stand: one fewer once a trickster has a place. */
+export const cutNow = (state: Pick<MatchState, "characters" | "seed" | "wild" | "cut" | "keep">): number => (state.keep ?? state.cut ?? 1) - (wildCard(state) ? 1 : 0);
 
 /**
  * Whether a round's players at its cut (the last one through and the first one not) are a dead tie:

@@ -30,8 +30,9 @@ test("a punch the room has taken still lands if its phone drops out as it winds 
   assert.equal(room.view("player-2", "player", 4 * SIMULATION_STEP_MS).players[0].score, 1);
 });
 
-// Two phones, three with two TVs on the production clock, and a full knockout.
-const fixed = [7, 9, 4];
+// Nine phones; three with two TVs on the production clock; six in a full knockout; a table of fifteen; and five
+// on the production clock, one of them by a light switch as the round counts down.
+const fixed = [7, 9, 5, 4, 6];
 const { STRESS_SEED, STRESS_ROUNDS } = process.env;
 const seeds = STRESS_SEED !== undefined ? [Number(STRESS_SEED)]
   : STRESS_ROUNDS ? Array.from({ length: Number(STRESS_ROUNDS) }, (_, i) => i + 1) : fixed;

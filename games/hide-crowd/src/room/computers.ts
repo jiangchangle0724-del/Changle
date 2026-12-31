@@ -111,8 +111,8 @@ export interface Computer {
 
 /** They're called by their flavours (the same words as the client's flavour0 to flavour7; tests/strings.test.ts checks). */
 export const COMPUTER_NAMES = {
-  zh: ["草莓", "汽水", "芒果", "抹茶", "香芋", "橘子", "椰蓉", "巧克力"],
-  en: ["Strawberry", "Soda", "Mango", "Matcha", "Taro", "Orange", "Coconut", "Cocoa"]
+  zh: ["草莓", "汽水", "芒果", "抹茶", "香芋", "橘子", "椰蓉", "巧克力", "蓝莓", "山楂", "薄荷", "毛豆", "黄豆粉", "薰衣草", "芝麻"],
+  en: ["Strawberry", "Soda", "Mango", "Matcha", "Taro", "Orange", "Coconut", "Cocoa", "Blueberry", "Hawthorn", "Mint", "Edamame", "Kinako", "Lavender", "Sesame"]
 } as const;
 
 /** What a computer player does: the stick, a punch, a distraction. */

@@ -19,10 +19,13 @@
 import {
   ARENA,
   EXIT_PAST,
+  FIELD,
+  MAX_PLAYERS,
   RUN_PACE,
   STUN_MS,
   addEvent,
   asPasserBy,
+  cutNow,
   gettingReady,
   givenBack,
   idHash,
@@ -38,6 +41,9 @@ import {
 
 export type Mode = "classic" | "hot" | "crown" | "statues";
 export const MODES: readonly Mode[] = ["classic", "hot", "crown", "statues"];
+
+/** The most players a round of it takes: 木头人, a race, a whole room of them; anything else, FIELD, and everyone else is a trickster. */
+export const fieldFor = (mode: Mode): number => (mode === "statues" ? MAX_PLAYERS : FIELD);
 
 /** a round in each of the other modes runs this long at the most (they nearly always end by themselves) */
 export const MODE_MS: Record<Exclude<Mode, "classic">, number> = { hot: 270_000, crown: 180_000, statues: 180_000 };
@@ -167,7 +173,9 @@ export function marchStep(body: Pick<Character, "id" | "x" | "y" | "plan" | "fac
   if (body.x < -12 || body.x > ARENA.width + 12) return { ...still, heading: { x: 1, y: 0 }, pace: RUN_PACE, face: null };
   const beat = statueBeat(game.seed, game.startedAt, now, game.statues?.quick);
   const dice = seeded(Math.imul(own, 131) + beat.n * 97 + game.seed);
-  const late = dice();
+  // (over the line they hurry off, and stop the sooner for it: there's always someone on their way round to get up in, modeAway)
+  const over = body.x > FINISH_X + 1;
+  const late = dice() * (over ? 0 : 1);
   // (some hang about at the start for a turn or three: there's always a crowd there to get up in)
   const early = body.x > 5 + ((own >>> 3) % 14) && body.x < START_X;
   const sits = dice() < (early ? 0.55 : body.x < 5 ? 0 : 0.12);
@@ -176,7 +184,7 @@ export function marchStep(body: Pick<Character, "id" | "x" | "y" | "plan" | "fac
   if (beat.phase === "stop" && now >= beat.since + 90 + late * 360) return still;
   if (beat.phase === "call" && careful && now >= beat.since + 250 + late * 700) return still;
   if (beat.phase === "go" && (sits || now < beat.since + 100 + late * 650)) return { ...still, glance: sits };
-  const pace = 0.44 + ((own >>> 5) % 100) / 100 * 0.2;
+  const pace = over ? 1 : 0.44 + ((own >>> 5) % 100) / 100 * 0.2;
   // (each keeps to a line of its own across the floor, wandering a little either side of it)
   const lane = STATUES_TOP + 3 + ((own >>> 12) % 1000) / 1000 * (ARENA.height - ARENA.marginY - STATUES_TOP - 6) + Math.sin(body.x / 13 + own) * 3;
   const y = Math.max(-0.4, Math.min(0.4, (lane - body.y) / 14));
@@ -310,6 +318,7 @@ export function modePunch(state: MatchState, attacker: Character, target: Charac
   // nothing to hand over or to take: down they go where they stand, and everyone sees who that was (in the
   // walk across: up again in someone further back)
   target.tagged++;
+  if (state.statues) target.backTo = target.x - 16;
   down(target, by, now, !!state.statues, state.statues ? STUN_MS : STUN_MS * 0.85);
   target.proofUntil = now + PROOF_MS;
   addEvent(state, "shove", hunter, hunted);
@@ -318,14 +327,16 @@ export function modePunch(state: MatchState, attacker: Character, target: Charac
 /** Someone just knocked down for nothing can't be again for a moment: a punch goes through them. */
 export const proof = (body: Pick<Character, "proofUntil">, now: number) => now < (body.proofUntil ?? 0);
 
-/** Which passer-by a player gets up in (their number in the crowd), or -1: anyone a way off (index.ts hideAway's own choice). */
+/** nobody suits yet: they stay in the body they have, and it's looked at again the next tick */
+export const NOT_YET = -2;
+
+/** Which passer-by a player gets up in (their number in the crowd), or -1: anyone a way off (index.ts hideAway's own choice), or NOT_YET. */
 export function modeAway(state: MatchState, index: number, free: readonly { character: Character; at: number }[]): number {
   if (!state.statues) return -1;
   // the walk across: seen moving, or across once with another lap to go, back to the start; knocked down, a
   // way back. Never further on than they were
   const body = state.characters[index];
   const back = body.backTo ?? body.x - 16;
-  body.backTo = undefined;
   const behind = free.filter(({ character }) => character.x < body.x - 2);
   // (and not in the near corner, if there's anyone else: a phone's stick is over it)
   const cost = ({ x, y }: Character) => Math.abs(x - back) + Math.max(0, y - 40) * 1.2;
@@ -338,7 +349,29 @@ export function modeAway(state: MatchState, index: number, free: readonly { char
     state.characters[round].velocity = { x: 0, y: 0 };
     return round;
   }
-  return nearest ? nearest.at : index;
+  // (nobody there either, when several are across at once: they set off by themselves, goRound, till somebody is.
+  // They used to get up in whoever was nearest behind, or stay at the far side and be across again at once: one
+  // time across in nine with eight people, 2026-12-30)
+  return NOT_YET;
+}
+
+/**
+ * 木头人, and nobody to get up in yet (NOT_YET): whoever is across runs on, off the far side as everyone does and in
+ * again at the near one; anyone sent back goes back on foot. Which way they're headed (their stick has no say), or
+ * null once they're there and it's theirs again. Everyone sees them stop when the dumpling looks, like anyone.
+ */
+export function goRound(state: MatchState, body: Character, now: number): Vector | null {
+  if (body.x > ARENA.width + 12) body.x = 1;
+  const back = Math.max(ARENA.marginX + 1, (body.backTo ?? 0) + 9);
+  if (body.x <= back) {
+    body.hideAt = null;
+    body.backTo = undefined;
+    addEvent(state, "hide", body.ownerId, null);
+    return null;
+  }
+  const beat = statueBeat(state.seed, state.startedAt, now, state.statues?.quick);
+  if (beat.phase === "stop" && now >= beat.since + 250) return { x: 0, y: 0 };
+  return { x: body.x >= FINISH_X - 1 ? 1 : -1, y: 0 };
 }
 
 /** One tick of a mode, before anyone moves. */
@@ -387,7 +420,7 @@ function hotTick(state: MatchState, now: number): void {
     }
   }
   if (lives === 0) state.fallen = [...(state.fallen ?? []), owner];
-  if (stillIn(state).length <= (state.keep ?? 1)) modeOver(state);
+  if (stillIn(state).length <= cutNow(state)) modeOver(state);
 }
 
 function crownTick(state: MatchState, elapsed: number, now: number): void {
@@ -465,11 +498,10 @@ export function modeAfter(state: MatchState, inputs: Record<string, Vector>, ela
     addEvent(state, "home", owner, null, { n: state.home.length });
     // (home: their body walks on as anyone's)
     asPasserBy(state, body);
-    if (state.home.length >= (state.keep ?? 1)) {
-      modeOver(state);
-      return;
-    }
+    if (state.home.length >= cutNow(state)) break;
   }
+  // (as many home as go through: looked at every tick, since a trickster may only now have taken the last place)
+  if (state.home?.length && state.home.length >= cutNow(state)) modeOver(state);
 }
 
 /**
@@ -478,7 +510,7 @@ export function modeAfter(state: MatchState, inputs: Record<string, Vector>, ela
  */
 export function modeTimeUp(state: MatchState, now: number): void {
   const crown = state.crown;
-  const keep = state.keep ?? 1;
+  const keep = cutNow(state);
   if (crown && crown.goal === null) {
     const order = modeRanking(state);
     const kept = (owner: string | undefined) => Math.round((crown.kept[owner ?? ""] ?? 0) / 100);
