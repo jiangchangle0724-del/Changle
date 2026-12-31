@@ -48,6 +48,8 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
   const family = isFamily(packs);
   const ids = players.map((s) => s.id);
   const n = ids.length;
+  // 限定: whose cards are among those to look through, if any
+  const fest = v.festive !== false ? (v.fest ?? null) : null;
   const line = (drink: T, custom: T, fold: T) => (family ? fold[lang] : pen.line(drink, custom));
 
   /* ---------- handing in ---------- */
@@ -78,7 +80,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
     if (sound) window.setTimeout(() => sfx.sit(1, 0.9), 240);
   };
   const deck = useRef<HTMLDivElement>(null);
-  const hand = useWhoHand({ deck, packs, share: [Math.max(0, ids.indexOf(me)), n], not: mine, on: choosing, lang, sound, still, onHand: (at) => handIn({ at }) });
+  const hand = useWhoHand({ deck, packs, fest, share: [Math.max(0, ids.indexOf(me)), n], not: mine, on: choosing, lang, sound, still, onHand: (at) => handIn({ at }) });
 
   /* ---------- the reveal: whom each picked, the bag shaking, and off it comes, or not ---------- */
 
@@ -257,7 +259,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
                   )}
                 </WhoCard>
               ) : watching ? (
-                <WhoCover lang={lang} family={family} how={zh ? "每人交一件真干过的事，大家猜是谁" : "Everyone hands in something they've done. Guess whose it is"} />
+                <WhoCover lang={lang} family={family} fest={fest} how={zh ? "每人交一件真干过的事，大家猜是谁" : "Everyone hands in something they've done. Guess whose it is"} />
               ) : (
                 <WhoCover lang={lang} bag={h.given ? "kept" : "on"} title={{ zh: "交上去了", en: "It's in" }} how={zh ? "念到的时候别笑，谁也不知道是你" : "Keep a straight face when it's read out. Nobody knows it's you"} />
               )}

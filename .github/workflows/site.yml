@@ -78,6 +78,7 @@ jobs:
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
+      - run: npx tsx tests/superlatives-ours.test.ts
       - run: npx tsx tests/superlatives-titles.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
@@ -120,6 +121,7 @@ jobs:
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-awards.test.ts
       - run: npx tsx tests/prompts-hot.test.ts
       - run: npx tsx tests/prompts-met.test.ts
       - run: npx tsx tests/prompts-fest.test.ts

@@ -34,7 +34,7 @@ export const partBpm = (part: Part, bpm: number): number => Math.min(bpm, Math.m
 export const READY_BEATS = 4;
 
 /** Moves with words for both halves, where one of them is no work at all: drilling it apart would only take time. */
-const ONE_HALF = new Set(["march", "walk-swing", "hip-bump", "skater", "twist", "floss", "sprinkler", "body-roll", "cabbage-patch", "eight-step-sway", "t-step", "running-man", "gm-arrogant", "gm-snap", "gm-turn", "waka-hips", "swim", "shopping-cart", "lawnmower"]);
+const ONE_HALF = new Set(["march", "walk-swing", "hip-bump", "skater", "twist", "floss", "sprinkler", "body-roll", "cabbage-patch", "eight-step-sway", "t-step", "running-man", "gm-arrogant", "gm-snap", "gm-turn", "waka-hips", "swim", "shopping-cart", "lawnmower", "hg-sway"]);
 /** Whether a move's feet and hands are worth learning apart. */
 export function twoHalves(id: string): boolean {
   const s = STEPS[id];
@@ -89,7 +89,8 @@ function lay(moves: readonly Taught[], bpm: number): LessonBeat[] {
     const move = moveById(id)!;
     const parts = partsOf(id, bpm, known, apart);
     for (const part of parts) beats(part, k + 1, [...ready(move), ...eight(move)]);
-    if (parts.includes("feet")) known.add(stepsKey(id));
+    // (or it's nothing but its feet: 科目三's ankles, that all the rest of it is danced on)
+    if (parts.includes("feet") || !twoHalves(id)) known.add(stepsKey(id));
     if ((k + 1) % LINK_EVERY === 0) {
       const first = moveById(moves[k - 1]!.id)!;
       beats("link", k + 1, [...ready(first), ...eight(first), ...eight(move)]);

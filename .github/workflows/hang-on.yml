@@ -6,9 +6,9 @@ name: hang-on
 on:
   push:
     branches: [main]
-    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/scripts/styles-ahead.ts"]
+    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/src/lib/audio/core.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/scripts/styles-ahead.ts"]
   pull_request:
-    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/scripts/styles-ahead.ts"]
+    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/src/lib/audio/core.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/scripts/styles-ahead.ts"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:
@@ -98,6 +98,7 @@ jobs:
       - run: npm run chase-check
       - run: npm run daily-check
       - run: npm run lesson-check
+      - run: npm run table-check
       - run: cat wrangler.log
         if: failure()
 
@@ -131,5 +132,8 @@ jobs:
           done
           echo "wrangler dev 没起来"; cat wrangler.log; exit 1
       - run: npm run safari-check
+      - run: npm run table-check
+        env:
+          ENGINE: webkit
       - run: cat wrangler.log
         if: failure()

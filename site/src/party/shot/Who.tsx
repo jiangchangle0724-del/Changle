@@ -51,7 +51,7 @@ export function Demo({ up, by, zh, cast = [] }: { up: string; by: string; zh: bo
           <g className="sh-demo-one" data-who="b">
             <g transform="translate(220 0)">
               <Tag at={1} y={24} w={44}>+2</Tag>
-              <Tag at={2} y={56} w={zh ? 78 : 86}>{zh ? "没拍到 0" : "missed 0"}</Tag>
+              <Tag at={2} y={56} w={zh ? 78 : 104}>{zh ? "没拍到 0" : "missed 0"}</Tag>
             </g>
           </g>
           <g className="sh-demo-phone">

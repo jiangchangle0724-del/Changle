@@ -61,14 +61,29 @@ export async function enterFullscreen(): Promise<void> {
   }
 }
 
-/** 这几行。touch：这台设备有摇杆（没有就不出左手模式）；changed：有东西变了，外面跟着重画。 */
-export function settingRows(opts: { touch: boolean; changed?: () => void }): HTMLElement[] {
-  const rows = [
-    toggleRow('sound', tr('声音和音乐', 'Sound and music'), !sfx.muted, (on) => {
-      sfx.muted = !on;
-      opts.changed?.();
-    }),
-  ];
+/** 声音在别的设备上放（电视局的手柄：声音都在大屏上）：开着没有、说明一句、开关它。 */
+export interface FarSound {
+  on: boolean;
+  hint: string;
+  set(on: boolean): void;
+}
+
+export const soundRow = (far: FarSound): HTMLButtonElement => toggleRow('tv', tr('大屏的声音', 'Sound on the big screen'), far.on, (on) => far.set(on), far.hint);
+
+/** 这几行。touch：这台设备有摇杆（没有就不出左手模式）；changed：有东西变了，外面跟着重画。sound：声音不归这台放（null 是管不着，不出这一行）。 */
+export function settingRows(opts: { touch: boolean; changed?: () => void; sound?: FarSound | null }): HTMLElement[] {
+  const far = opts.sound;
+  const rows =
+    far === null
+      ? []
+      : [
+          far
+            ? soundRow(far)
+            : toggleRow('sound', tr('声音和音乐', 'Sound and music'), !sfx.muted, (on) => {
+                sfx.muted = !on;
+                opts.changed?.();
+              }),
+        ];
   if (opts.touch)
     rows.push(
       toggleRow('swap', tr('左手模式', 'Left-handed'), lefty(), setLefty, tr('摇杆放右边，手套放左边', 'Stick on the right, gloves on the left')),

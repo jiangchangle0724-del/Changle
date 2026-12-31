@@ -18,9 +18,10 @@ import { usePenaltyText, useStore } from "../../store";
 import { camDown } from "../camera/engine";
 import { enableSensors, useWakeLock } from "../sensors";
 import { loadBodies } from "./bodies";
-import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, Wall, wallShots, type Settings, type Shot } from "./Parts";
+import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, useVerdict, Wall, wallShots, type Settings, type Shot } from "./Parts";
 import { Filming, Who } from "./Poser";
 import { FIRST_NOTE, holdNote, holdSteps, HOW_TO_PICK, LOOK_AWAY, nextSay, nextTurnSay, othersGel, othersSay, othersTag, POINTS_NOTE, rulesText, SEATS_NOTE, squadGel, squadName } from "./say";
+import { AWAY, hush, loadVoice, LOOK, say, saySoon, speaks, WIN } from "./voice";
 import { Demo, Jobs, Roles, Steps } from "./Who";
 import { Stand, standers, Teaming } from "../stand/Stand";
 
@@ -72,6 +73,9 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const [pics, setPics] = useState<(HTMLCanvasElement | null)[] | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
   const judged = useJudged(pics, line);
+  useVerdict(judged, pics, sound, lang);
+  useEffect(() => void (sound && loadVoice(lang)), [sound, lang]);
+  useEffect(() => hush, []);
   useKeepProgress<Kept>({ set, squads, turns, line, phase }, phase !== "setup" && phase !== "end");
   useWakeLock(phase !== "setup" && phase !== "end");
   useEffect(() => void window.scrollTo(0, 0), [phase, turns.length]);
@@ -116,6 +120,15 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     setPhase("learn");
   };
 
+  /* ---- out loud: whoever is up has to look away now (once a turn, not again when they go back to change a pose) ---- */
+  const sent = useRef<Turn[] | null>(null);
+  useEffect(() => {
+    if (phase !== "arrange" || !sound || sent.current === turns) return;
+    sent.current = turns;
+    return saySoon(AWAY[up], lang, 0.35);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, turns]);
+
   /* ---- the phone is turned round, and then ten seconds to learn it ---- */
   const [turning, setTurning] = useState(0);
   const [left, setLeft] = useState(LEARN_MS / 1000);
@@ -124,21 +137,28 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     const from = performance.now() + TURN_MS;
     setTurning(TURN_MS / 1000);
     setLeft(LEARN_MS / 1000);
+    const calledOff = sound ? saySoon(LOOK[up], lang, 0.4, 1800) : () => {};
+    let hidden = true;
+    let last = LEARN_MS / 1000;
     const id = window.setInterval(() => {
       const t = performance.now() - from;
-      setTurning((was) => {
-        const s = Math.max(0, Math.ceil(-t / 1000));
-        if (was && !s && sound) sfx.reveal();
-        return s;
-      });
+      setTurning(Math.max(0, Math.ceil(-t / 1000)));
+      if (hidden && t >= 0 && sound) {
+        sfx.reveal();
+        say("copy", lang, 0.4);
+      }
+      hidden = t < 0;
       const s = Math.max(0, Math.min(LEARN_MS / 1000, Math.ceil((LEARN_MS - t) / 1000)));
-      setLeft((was) => {
-        if (s < was && s < 4 && s && sound) sfx.tick();
-        return s;
-      });
+      if (s < last && s < 4 && s && sound) sfx.tick();
+      last = s;
+      setLeft(s);
       if (!s) setPhase("shoot");
     }, 100);
-    return () => window.clearInterval(id);
+    return () => {
+      calledOff();
+      window.clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, sound]);
 
   const settle = () => {
@@ -165,7 +185,10 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     if (!over) return;
     const low = losers(table);
     const a = window.setTimeout(() => {
-      if (sound) sfx.win();
+      if (sound) {
+        sfx.win();
+        say(low.length ? WIN[table[0].squad] : "level", lang, 0.7);
+      }
       if (!reduced()) confetti(paper.current, { x: 0.5, y: 0.4, angle: -90, spread: 100, count: 130 });
     }, 500);
     const b = window.setTimeout(() => low.length && penalty.show({ who: low.flatMap((k) => squads[k]).map(name), kind: "sip", note: zh ? "镜头追丢了" : "The camera got away" }), 2300);
@@ -302,6 +325,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       </GameShell>
     );
   if (phase === "hand") {
+    const cue = sound ? (speaks(lang) ? "voice" : "music") : null;
     const down = camDown(cam.status);
     const asking = cam.status === "loading";
     return (
@@ -326,8 +350,8 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           <h2>{zh ? `${name(holder)}，你来拿手机` : `${name(holder)}, you hold the phone`}</h2>
           <Demo up={gel} by={squadGel((up + 1) % squads.length)} zh={zh} cast={squads[up]} />
           <CamNote cam={cam} zh={zh} />
-          <Steps lines={holdSteps(team, set.still, sound, zh)} gel={squadGel((up + 1) % squads.length)} />
-          <p className="sp-note"><Clauses>{holdNote(sound, zh)}</Clauses></p>
+          <Steps lines={holdSteps(team, set.still, cue, zh)} gel={squadGel((up + 1) % squads.length)} />
+          <p className="sp-note"><Clauses>{holdNote(set.still, cue, zh)}</Clauses></p>
           <div className="sh-row">
             <button type="button" className="sp-quiet" onClick={() => setPhase("arrange")}>
               <ChevronLeft size={16} aria-hidden="true" /> {zh ? "再改改动作" : "Change the poses"}
