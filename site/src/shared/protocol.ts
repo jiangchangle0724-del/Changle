@@ -35,9 +35,8 @@ import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
-export const MAX_SEATS = 15;
-/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
-export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
+/** Chairs at a table, whatever is on it (Steve, 2026-12-31: twenty; it was fifteen). A game may take fewer at a time: `maxPlayers` in games/registry.ts. */
+export const MAX_SEATS = 20;
 
 export type GameId =
   | "truth"

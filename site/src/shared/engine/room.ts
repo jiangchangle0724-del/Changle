@@ -11,7 +11,6 @@ import {
   FIRE_SAYS,
   THROWS,
   REACTIONS,
-  seatsAt,
   type Action,
   type ErrorCode,
   type Fx,
@@ -28,7 +27,7 @@ import { maskDanmu } from "../dj/danmu";
 import { midnightOk } from "../dj/midnight";
 import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_MOST, isNye, LAMP_CHARS, lampCut, STEP_IN_MS, stepAfter, TEST_IN_MS, type EveData, type EveHas, type EveStep } from "../eve";
 import { SFX, SFX_TIMES } from "../dj/sfx";
-import { freeColor, isHat, seedColor, type Hat } from "../looks";
+import { freeColor, isHat, SEAT_COLORS, seedColor, type Hat } from "../looks";
 import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
@@ -227,11 +226,6 @@ export class RoomEngine {
     if (d.game && !GAMES[d.game.id as GameId]) d.game = null;
   }
 
-  /** How many may sit down, with what is on the table or at its front. */
-  private get chairs() {
-    return seatsAt(this.d.game?.id ?? ONLINE_GAMES[this.d.front]);
-  }
-
   /** The colours of everyone at the table but this one. */
   private colorsBut(pid: string) {
     return this.d.seats.flatMap((s) => (s.id !== pid && s.c !== undefined ? [s.c] : []));
@@ -296,12 +290,12 @@ export class RoomEngine {
     let seat = d.seats.find((s) => s.id === pid);
     let back = false;
     if (!seat) {
-      if (d.seats.length >= this.chairs) return "full";
+      if (d.seats.length >= MAX_SEATS) return "full";
       seat = { id: pid, name: uniqueName(d.seats, pid, name), on: true, at: now };
       this.playing = true;
       if (who) Object.assign(seat, { uid: who.uid, av: who.av, ac: who.ac, fg: who.fg ?? 0, fr: who.fr });
       // the colour this phone wore last time, or its account's, if nobody here has it
-      seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, 14) ?? who?.ac ?? seedColor(pid));
+      seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, SEAT_COLORS.length - 1) ?? who?.ac ?? seedColor(pid));
       if (isHat(look?.h)) seat.h = look.h;
       d.seats.push(seat);
       // (someone who left and sits down again may have taken another chair)
@@ -637,7 +631,7 @@ export class RoomEngine {
       }
       case "look": {
         // a colour someone else has stays theirs
-        const c = a.c === undefined ? null : intIn(a.c, 0, 14);
+        const c = a.c === undefined ? null : intIn(a.c, 0, SEAT_COLORS.length - 1);
         if (c !== null && !this.colorsBut(pid).includes(c)) seat.c = c;
         if (a.h === null) delete seat.h;
         else if (isHat(a.h)) seat.h = a.h;
@@ -1190,7 +1184,7 @@ export class RoomEngine {
       online: this.onlineCount(),
       host: hostSeat?.name ?? "",
       game: d.game?.id ?? null,
-      full: d.seats.length >= this.chairs,
+      full: d.seats.length >= MAX_SEATS,
       screens: d.screens ?? 0,
       ...(this.gameDef()?.def.out ? { out: this.h.now() - d.touched } : {}),
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),

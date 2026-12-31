@@ -14,7 +14,7 @@ for (const at of [BASE, ROOMS]) if (!/^(http|ws):\/\/(127\.0\.0\.1|localhost)(:|
 
 export const NAMES = ["小明", "Amy", "老王", "豆豆", "Kevin", "思思", "阿强", "Lily"];
 /** People who only sit: names as long as they come. */
-const SITTERS = ["Charlotte Wong", "欧阳娜娜子", "大鹏展翅九万里", "Jo", "小雨", "Alexander", "妮妮", "老K", "阿May", "Sophie", "Carlos", "大雄"];
+const SITTERS = ["Charlotte Wong", "欧阳娜娜子", "大鹏展翅九万里", "Jo", "小雨", "Alexander", "妮妮", "老K", "阿May", "Sophie", "Carlos", "大雄", "Benjamin L", "思琪", "Vivian", "赵钱孙李", "Momo", "陈小春", "Priya"];
 
 /** PHONE=320x568: the smallest phone there is. IN=en: everybody reads English. */
 const [WIDTH, HEIGHT] = (process.env.PHONE ?? "393x793").split("x").map(Number);
@@ -83,7 +83,7 @@ export async function sit(browser, code, name, before) {
   return p;
 }
 
-/** People who sit down and do nothing (no browser: a table of fifteen is no more work than one of three). */
+/** People who sit down and do nothing (no browser: a table of twenty is no more work than one of three). */
 export async function sitters(code, count) {
   const all = [];
   for (const [i, name] of SITTERS.slice(0, count).entries()) {
@@ -92,7 +92,7 @@ export async function sitters(code, count) {
       ws.onopen = ok;
       ws.onerror = () => no(new Error(`no rooms server at ${ROOMS}`));
     });
-    ws.send(JSON.stringify({ t: "hello", pid: `sits${String(i).padStart(2, "0")}${Date.now().toString(36)}aaaa`, name, look: { c: (i + 3) % 15 } }));
+    ws.send(JSON.stringify({ t: "hello", pid: `sits${String(i).padStart(2, "0")}${Date.now().toString(36)}aaaa`, name, look: { c: (i + 3) % 20 } }));
     all.push(ws);
   }
   return () => all.forEach((ws) => ws.close());

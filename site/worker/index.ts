@@ -75,8 +75,8 @@ const PER_SECOND = 45;
 const HELLO_COST = 12;
 /** Among a seat's keys: its first phone was put out by one let in after it, and hasn't been back since. */
 const PUT_OUT = "put-out";
-/** The lines one table takes: fifteen phones and their big screens, with room for the ones coming back. */
-const LINES_MAX = 80;
+/** The lines one table takes: twenty phones and their big screens, with room for the ones coming back. */
+const LINES_MAX = 100;
 /** 趁热打铁 through here: messages a table may pass on in a day, and how many between two words with the hub (strikeWire). */
 const WIRES_TABLE = 300_000;
 const WIRES_TOLD = 4_000;
