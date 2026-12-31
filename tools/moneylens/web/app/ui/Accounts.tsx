@@ -45,8 +45,9 @@ export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeA
     </h2>
     {said && <p class="hint accounts-said">{said}</p>}
     <ul class="wallet-cards">{accounts.map((a, i) => {
-      const figure = amountText(a.balance ?? a.spent, a.currency);
-      const under = a.balance === null ? t("monthSpent", { month: monthName(a.month) }) : standsUnder(a, today);
+      // (with no balance known, what went out this month; or came back, where that was more)
+      const figure = a.balance === null && a.spent < 0 ? moneyText(-a.spent, a.currency) : amountText(a.balance ?? a.spent, a.currency);
+      const under = a.balance === null ? t(a.spent < 0 ? "monthReturned" : "monthSpent", { month: monthName(a.month) }) : standsUnder(a, today);
       const due = a.due && (a.due.missing.length > 0 || a.due.behind);
       const name = heldName(a.name);
       return <li key={a.id} class={`wallet-card ${cardClass(i)}`}>

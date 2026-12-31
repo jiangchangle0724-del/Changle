@@ -3,11 +3,11 @@ import type { CurrencyView, Share } from "../../../src/app/overview";
 import type { SharePick } from "../../../src/app/transactions";
 import type { Category } from "../../../src/core/classify";
 import { total as sum } from "../../../src/core/money";
-import { t } from "../i18n";
+import { getLang, t } from "../i18n";
 import { useState } from "preact/hooks";
 import { amountText } from "./common";
 import { categoryClass } from "./category";
-import { monthText, Spend } from "./charts";
+import { monthText, shareText, Spend, wholeOf } from "./charts";
 
 /**
  * The month's spending as a ring of its categories, and every category's figures in a list under it. Pointing at or
@@ -19,21 +19,16 @@ import { monthText, Spend } from "./charts";
 export function Ring({ rows, total, currency, categoryText, open, month }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void; month?: string }) {
   // the category brought forward ("" for what is not sorted), or none
   const [at, setAt] = useState<string | null>(null);
-  // A signed part cannot be represented as an arc of a whole. Show its exact net in the list instead.
-  const drawable = total > 0 && rows.every((r) => r.amount >= 0);
-  const parts = rows.filter((r) => r.amount > 0);
-  const percentOf = (amount: number): string => {
-    const pct = amount / total * 100;
-    return pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
-  };
+  // (a category that got back more than it spent is no part of a ring: it is said under it, and has its figure in the list)
+  const parts = rows.filter((r) => r.amount > 0), back = rows.filter((r) => r.amount < 0), whole = wholeOf(rows, total), middle = total > 0 ? total : whole;
   const forward = at === null ? undefined : rows.find((r) => (r.category ?? "") === at);
   let offset = 0;
   return <div class="chart-block">
-    {drawable ? <div class={`chart-ring-shell${forward ? " is-at" : ""}`}>
-      <svg class="chart-svg chart-ring" viewBox="0 0 240 240" role="img" aria-label={t("chartRing", { amount: amountText(total, currency) })} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
+    {parts.length > 0 ? <div class={`chart-ring-shell${forward ? " is-at" : ""}`}>
+      <svg class="chart-svg chart-ring" viewBox="0 0 240 240" role="img" aria-label={t("chartRing", { amount: amountText(middle, currency) })} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
         <circle class="chart-track" cx={120} cy={120} r={94} fill="none" stroke-width={24} />
         {parts.map((r) => {
-          const share = r.amount / total * 100;
+          const share = r.amount / whole * 100;
           const start = offset;
           offset += share;
           const key = r.category ?? "";
@@ -42,9 +37,10 @@ export function Ring({ rows, total, currency, categoryText, open, month }: { row
           return <circle key={key} class={`chart-segment ${categoryClass(r.category)}${at === null ? "" : at === key ? " is-at" : " is-dim"}`} cx={120} cy={120} r={94} fill="none" stroke-width={24} pathLength={100} stroke-dasharray={`${drawn} ${100 - drawn}`} stroke-dashoffset={-start} transform="rotate(-90 120 120)" onPointerEnter={(e) => { if (e.pointerType === "mouse") setAt(key); }} onPointerDown={() => setAt(at === key ? null : key)} />;
         })}
       </svg>
-      {forward ? <div class="chart-ring-total"><span class="hint">{categoryText(forward.category)}</span><strong>{amountText(forward.amount, currency)}</strong><span class="hint">{percentOf(forward.amount)}</span></div>
-        : <div class="chart-ring-total">{month && <span class="hint">{monthText(month)}</span>}<strong>{amountText(total, currency)}</strong><span class="hint">{t("overviewOut")}</span></div>}
-    </div> : <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>}
+      {forward ? <div class="chart-ring-total"><span class="hint">{categoryText(forward.category)}</span><strong>{amountText(forward.amount, currency)}</strong>{forward.amount > 0 && <span class="hint">{shareText(forward.amount, whole)}</span>}</div>
+        : <div class="chart-ring-total">{month && <span class="hint">{monthText(month)}</span>}<strong>{amountText(middle, currency)}</strong><span class="hint">{t("overviewOut")}</span></div>}
+    </div> : <p class="hint">{t(back.length ? "spendBack" : "overviewNoShares")}</p>}
+    {parts.length > 0 && back.length > 0 && <p class="hint">{t("chartRefunds", { list: back.map((r) => categoryText(r.category)).join(getLang() === "zh" ? "、" : ", ") })}</p>}
     {/* (every category, its own part of the ring lit as it is pointed at: a refund in another takes nothing from a line's
         way to its transactions, C47 finding 1) */}
     {rows.length > 0 && <div class="chart-list"><Spend rows={rows} total={total} currency={currency} categoryText={categoryText} most={Infinity} all open={open} at={at} onAt={setAt} /></div>}

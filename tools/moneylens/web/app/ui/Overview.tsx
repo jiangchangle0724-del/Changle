@@ -209,12 +209,14 @@ function FlowPanel({ month, view, store, categoryText, open }: FlowProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const sides = useMemo(() => moneyFlow(view, month, bookOf(store).categories), [view, month, store]);
   const selected = group && sides?.[group.side].find((b) => b.type === group.type);
+  // (nothing to draw between, where one side has nothing)
+  if (!sides) return null;
   return <section class="panel overview-money-flow" aria-labelledby={`money-flow-${view.currency}`}>
     <h2 class="sub" id={`money-flow-${view.currency}`} ref={heading} tabIndex={-1}>{t("moneyFlow")}</h2>
-    {sides ? <MoneyFlow sides={sides} month={month} currency={view.currency} categoryText={categoryText} open={(band, side) => {
+    <MoneyFlow sides={sides} month={month} currency={view.currency} categoryText={categoryText} open={(band, side) => {
       if (band.picks.length === 1) open(band.picks[0]!);
       else setGroup({ type: band.type, side });
-    }} /> : <p class="hint">{t("flowEmpty")}</p>}
+    }} />
     {selected && <FlowLines band={selected} store={store} categoryText={categoryText} open={open}
       close={() => { setGroup(undefined); heading.current?.focus(); }} />}
   </section>;

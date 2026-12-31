@@ -21,6 +21,7 @@ import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { bar, categoryClass, monthText, shareText } from "./charts";
 import { Moved } from "./Moved";
 import { Info } from "./Info";
+import { parted } from "./sentence";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1))));
@@ -125,8 +126,8 @@ function Glance({ c, year, now, many, categoryText, review }: { c: ReportCurrenc
       {at === null ? <ul class="glance-facts">
         {peak > 0 && <li>{t("reportMost", { month: monthName(most), amount: amount(c.spending.months[most]!) })}</li>}
         {peak > 0 && gone.length > 1 && least !== most && <li>{t("reportLeast", { month: monthName(least), amount: amount(c.spending.months[least]!) })}</li>}
-        {!known && <li>{t(some ? "reportPart" : "monthBlind")}</li>}
         {top && c.spending.total > 0 && <li>{t("reportTop", { category: top.name, amount: amount(top.total), share: shareText(top.total, c.spending.total) })}</li>}
+        {!known && <li class="month-blind">{parted(t(some ? "reportPart" : "monthBlind"))}</li>}
       </ul> : <div class="row glance-facts">
         {look && <button type="button" class="btn btn-primary" onClick={look}>{t("reviewOpen", { month: monthName(at) })}</button>}
         <button type="button" class="btn btn-quiet" onClick={() => setAt(null)}>{t("reportWholeAgain")}</button>

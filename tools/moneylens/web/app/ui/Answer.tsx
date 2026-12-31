@@ -180,7 +180,8 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
   switch (intent) {
     case "total":
       if (result.income) return <Card said={cap("askNamed", { name: p.name || t("askIncome") })} figure={money(f.value)} value={f.value} story={of} light="pay" go={see}>{f.chart === "months" ? months() : shops}</Card>;
-      return <Card said={cap(time ? "askSpent" : "askSpentAll")} figure={money(f.value)} value={f.value} story={<>{story}{!f.shares && <p>{of}</p>}</>} light={f.shares?.[0]?.category ?? only ?? f.bars[0]?.category ?? null} go={see}>
+      // (more came back than went out: said so, as the home says it, not as a sum below nothing)
+      return <Card said={cap(f.value < 0 ? "askBack" : time ? "askSpent" : "askSpentAll")} figure={money(Math.abs(f.value))} value={Math.abs(f.value)} story={<>{story}{!f.shares && <p>{of}</p>}</>} light={f.shares?.[0]?.category ?? only ?? f.bars[0]?.category ?? null} go={see}>
         {shares ?? (f.lines ? lines : f.chart === "months" ? months() : shops)}
       </Card>;
     case "where": {

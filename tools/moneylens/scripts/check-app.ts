@@ -2049,7 +2049,7 @@ try {
   assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[ran], yearOut[ran]]);
   const mostMonth = yearOut.slice(0, ran).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
   await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1} 月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
-  await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
+  await glance.getByText(/^最大的一类：.+（\d+%）$/).waitFor();
   // a month picked from the bars is told in the year's place: with the keys, and with a press on its column
   const bars = glance.getByRole("slider");
   await bars.focus();
