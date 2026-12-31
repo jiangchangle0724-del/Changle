@@ -2,6 +2,7 @@ import { Eye, PenLine, Plus, Share2, Sparkles, Trash2, Undo2 } from "lucide-reac
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Sheet } from "../../components/Sheet";
 import { EASE, play, reduced } from "../../lib/motion";
+import { withLink } from "../../lib/passOn";
 import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { MembersAi } from "../../member/MembersAi";
@@ -21,7 +22,7 @@ export async function sendDeck(d: OwnDeck, zh: boolean): Promise<boolean> {
   const url = linkTo(d);
   if (canShare()) {
     try {
-      await navigator.share({ title: zh ? "额头便利贴" : "Sticky Note", text, url });
+      await navigator.share(withLink(text, url));
       track("share", "postit", "one");
       return false;
     } catch (e) {

@@ -135,6 +135,28 @@ describe("more listings of one event (2 December 2026)", () => {
     expect(mergeDuplicates([nye("fox:1", "New Year's Eve", "21:00", "Fox Cabaret", "2321 Main St"), nye("eventbrite:f", "New Year's Eve at the Fox Cabaret", "21:00", "The Fox Cabaret", "2321 Main Street")]).events).toHaveLength(1);
   });
 
+  it("a tourism board's listing of the same hours, whatever it calls the event and its place (9 January 2027)", () => {
+    const at: Record<string, [number, number]> = { "Lafarge Lake": [49.2868, -122.7915], "Town Centre Park Community Plaza (outdoor stage)": [49.2909, -122.7921], "City Centre Library": [49.2869, -122.7925], "Poirier Library": [49.2484, -122.8422] };
+    const on = (source: string, title: string, from: string, to: string, venue: string, category: PublicEvent["category"] = "family"): PublicEvent => ({ ...base, id: `${source}:1`, title, start: `2027-01-09T${from}:00-07:00`, end: `2027-01-09T${to}:00-07:00`, venue, address: null, area: "tri-cities", category, sourceName: source, url: `https://${source}.example/1`, ...(at[venue] ? { lat: at[venue][0], lon: at[venue][1] } : {}) });
+    const lights = mergeDuplicates([on("visit-coquitlam", "Light up the Lake – Lights at Lafarge", "17:00", "20:00", "Lafarge Lake"), on("coquitlam", "Park Spark: Light up the Lake!", "17:00", "20:00", "Town Centre Park Community Plaza (outdoor stage)", "outdoors")]);
+    expect(lights.events.map((e) => [e.id, e.alsoOn?.[0].source])).toEqual([["coquitlam:1", "visit-coquitlam"]]);
+    const circus = mergeDuplicates([on("evergreen", "Family Series: Luminarium", "15:00", "16:00", "Evergreen Cultural Centre"), on("visit-coquitlam", "Luminarium: Presented by Cause & Effect Circus – Evergreen Arts", "15:00", "16:00", "Evergreen Arts")]);
+    expect(circus.events.map((e) => e.id)).toEqual(["evergreen:1"]);
+    // the organizer's own page is the one shown, whatever picture the board has (its words still fill in what's missing)
+    const pictured = mergeDuplicates([{ ...on("visit-coquitlam", "Light up the Lake – Lights at Lafarge", "17:00", "20:00", "Lafarge Lake"), imageUrl: "https://visit-coquitlam.example/lake.jpg", titleZh: "拉法叶湖灯光秀", isFree: true }, on("coquitlam", "Park Spark: Light up the Lake!", "17:00", "20:00", "Town Centre Park Community Plaza (outdoor stage)", "outdoors")]);
+    expect(pictured.events.map((e) => [e.id, e.imageUrl, e.titleZh, e.isFree])).toEqual([["coquitlam:1", "https://visit-coquitlam.example/lake.jpg", "拉法叶湖灯光秀", true]]);
+    // other hours; one word in common a walk apart; two branches with one story time; a place not on the map; two of the
+    // organizers' own
+    const plaza = "Town Centre Park Community Plaza (outdoor stage)";
+    for (const [a, b] of [
+      [on("visit-coquitlam", "Light up the Lake – Lights at Lafarge", "17:00", "21:00", "Lafarge Lake"), on("coquitlam", "Park Spark: Light up the Lake!", "17:00", "20:00", plaza)],
+      [on("visit-coquitlam", "Kin Club Tree Chipping", "09:00", "16:00", "Lafarge Lake"), on("coquitlam", "Holiday Tree Lighting", "09:00", "16:00", plaza)],
+      [on("visit-coquitlam", "Family Storytime", "10:30", "11:00", "City Centre Library"), on("coquitlam-library", "Family Storytime", "10:30", "11:00", "Poirier Library")],
+      [on("visit-coquitlam", "Light up the Lake", "17:00", "20:00", "Lafarge Lake"), on("coquitlam", "Park Spark: Light up the Lake!", "17:00", "20:00", "Town Centre Park")],
+      [on("evergreen", "Light up the Lake", "17:00", "20:00", "Lafarge Lake"), on("coquitlam", "Park Spark: Light up the Lake!", "17:00", "20:00", plaza)],
+    ]) expect(mergeDuplicates([a, b]).merges).toEqual([]);
+  });
+
   it("reads a street and its number the ways sellers write them", () => {
     for (const same of ["254 E Hastings St", "254 E. Hastings Street", "254 East Hastings Street, Vancouver, BC"]) expect(doorOf(same)).toBe("254 e hastings");
     expect(doorOf("200-116 W Hastings St")).toBe("116 w hastings");
