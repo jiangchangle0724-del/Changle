@@ -67,6 +67,8 @@ type RoomApi = {
   /** Send only (the plate already drew it). */
   sendStroke: (op: StrokeOp) => void;
   on: (fn: (e: RoomEvent) => void) => () => void;
+  /** A big screen, or a phone that is one: nothing can be heard from it, or now it can (tv/mute.ts). */
+  mute: (on: boolean) => void;
   /** Binary messages: send (false when the line is down), how many bytes are still waiting to go, and listen (the DJ booth's song files). */
   sendBytes: (data: ArrayBuffer) => boolean;
   bytesWaiting: () => number;
@@ -287,6 +289,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       listeners.current.delete(fn);
     };
   }, []);
+  const mute = useCallback((m: boolean) => void sock.current?.send({ t: "mute", on: m }), []);
   const sendBytes = useCallback((data: ArrayBuffer) => sock.current?.sendBytes(data) ?? false, []);
   const bytesWaiting = useCallback(() => sock.current?.buffered ?? 0, []);
   const onBytes = useCallback((fn: (data: ArrayBuffer) => void) => {
@@ -342,6 +345,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       stroke,
       sendStroke,
       on,
+      mute,
       sendBytes,
       bytesWaiting,
       onBytes,
@@ -354,7 +358,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       drank,
       dismissPen,
     }),
-    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
+    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
   );
 
   return (

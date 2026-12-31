@@ -218,7 +218,9 @@ export function InviteSheet({ code, close }: { code: string; close: () => void }
   };
   const share = async () => {
     try {
-      await navigator.share({ title: t("docTable", { code }), text: t("inviteText"), url });
+      // (an iPhone gets the link alone: with words beside it, Copy in its share sheet takes the words and leaves the link behind)
+      const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      await navigator.share({ title: t("docTable", { code }), ...(!iphone && { text: t("inviteText") }), url });
       track("share", "invite");
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") await copy();

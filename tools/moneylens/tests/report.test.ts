@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOOK, groupOf } from "../src/app/ledger";
 import { overviewData } from "../src/app/overview";
-import { reportCsv, reportName, reportOf, type ReportCurrency } from "../src/app/report";
+import { reportCsv, reportName, reportOf, yearToOpen, type ReportCurrency } from "../src/app/report";
 import { summarize } from "../src/core/analytics";
 import { parseCsv } from "../src/core/csv";
 import type { Txn } from "../src/core/model";
@@ -57,6 +57,9 @@ test("the years are those with lines in kept accounts, newest first; a year with
   assert.equal(reportOf(store).year, "2026");
   assert.equal(reportOf(store, "2023").year, "2023");
   assert.equal(reportOf(store, "2019").year, "2026");
+  // in January it opens on the year that is over, once there is one
+  assert.deepEqual(["2026-12-31", "2027-01-01", "2027-01-31", "2027-02-01"].map((day) => yearToOpen(day)), [undefined, "2026", "2026", undefined]);
+  assert.equal(reportOf(store, yearToOpen("2028-01-05")).year, "2026", "none of its own: the newest");
 });
 
 test("the totals are summarize's, for the year and for each month; lines of other years are left out", async () => {

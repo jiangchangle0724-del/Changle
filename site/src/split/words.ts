@@ -201,8 +201,12 @@ export const W = {
   carryLate: { zh: "里面有到今天的利息。", en: "That includes the interest up to today." },
   carryRate: { zh: "按今天的汇率换：1 {from} = {rate} {to}", en: "At today's rate: 1 {from} = {rate} {to}" },
   carryNoRate: { zh: "两本的钱不一样，今天的汇率还没拿到。", en: "The two ledgers are in different currencies, and today's rate isn't in yet." },
+  // (都转给一个人 there: some of the money is in two of the lines, to whoever collects and on from them)
+  passedOn: { zh: "有 {amount} 是先给{who}、再转给别人的，总数里只算一次。", en: "{amount} goes to {who} first and then on to someone else, so the total counts it once." },
+  carryHub: { zh: "那本是大家都转给{who}，导入以后这本也一样。", en: "Everyone pays {who} there, and will here too." },
   carryDo: { zh: "导入 {amount}", en: "Import {amount}" },
   carryDone: { zh: "导入了", en: "Imported" },
+  carryDoneHub: { zh: "导入了，这本也都转给{who}", en: "Imported. Everyone pays {who} here too" },
   carriedTitle: { zh: "《{name}》没转的", en: "Unpaid from {name}" },
   carriedLine: { zh: "{who}该收 · {n} 人该给", en: "Owed to {who} · owed by {n}" },
   carriedLineOne: { zh: "{from}该给{who}", en: "{from} to {who}" },
@@ -218,6 +222,8 @@ export const W = {
   partHint: { zh: "谁单独转了这份钱，点一下那一行", en: "Paid by itself? Tap its line" },
   partSquared: { zh: "和这本一起结清了", en: "Settled with this ledger" },
   partSome: { zh: "一共 {all}，已经转了 {paid}", en: "{paid} of {all} paid" },
+  // (where money goes through somebody: how many of the transfers)
+  partCount: { zh: "{n} 笔里转了 {paid} 笔", en: "{paid} of {n} transfers made" },
   partAll: { zh: "都转了", en: "All of it is paid" },
   partRow: { zh: "还剩 {amount}", en: "{amount} left" },
   paidPart: { zh: "已转 · 《{name}》那份", en: "Paid · for {name}" },

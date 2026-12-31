@@ -86,7 +86,7 @@ export function huntAct(s: Table, pid: string, g: GameAction, api: Api): boolean
       let deed: Omit<Deed, "id" | "by"> | null = null;
       if (typeof g.at === "number") {
         const card = CARDS.never[g.at];
-        if (card && !card.off && !hasWho(card) && !h.used.includes(g.at)) {
+        if (card && !card.off && !card.season && !hasWho(card) && !h.used.includes(g.at)) {
           deed = { zh: card.zh, en: card.en, at: g.at, cat: catAt(card, s.packs) };
           h.used.push(g.at);
         }

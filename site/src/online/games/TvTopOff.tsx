@@ -5,6 +5,7 @@ import { useSecondsLeft } from "../../party/common";
 import { AwardList, awardLines, Safety } from "../../party/topoff/Parts";
 import { seated } from "../../party/stand/LobbyFoot";
 import { Stand } from "../../party/stand/Stand";
+import { farGlasses, useFar } from "../../party/topoff/FarGlass";
 import { Runner } from "../../party/topoff/Runner";
 import { END, mlSay, SIDE_COLOR, sideName } from "../../party/topoff/say";
 import { Tubs, useTubs } from "../../party/topoff/Tubs";
@@ -30,8 +31,8 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
   const { players, name } = useSeats();
   const burst = useConfetti();
   useEffect(() => holdBackground(), []);
-  const full = GLASSES[v.glass].ml;
-  const most = Math.max(1, v.trips) * full;
+  const most = Math.max(1, v.trips) * GLASSES[v.glass].ml;
+  const far = useFar(v);
   const { ml, pouring } = useTubs(v.tubs, sound, most);
   const left = useSecondsLeft(v.phase === "run" ? v.goAt + v.limit * 1000 : null, now);
   const count = useSecondsLeft(v.phase === "place" && v.goAt ? v.goAt : null, now);
@@ -64,10 +65,7 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
         ) : v.phase === "place" ? (
           <em>{r!.st === "set" ? (zh ? "放稳了" : "Steady") : zh ? "正在躺下" : "Getting down"}</em>
         ) : (
-          <>
-            <i className="tio-cup" style={{ "--left": r!.left } as React.CSSProperties} />
-            <em className="tabular">{mlSay(Math.round(r!.left * full))}</em>
-          </>
+          v.away[pid] && <em>{zh ? "掉线了" : "Away"}</em>
         )}
       </div>
     );
@@ -98,7 +96,7 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
           <Safety zh={zh} pose={v.pose} />
         </>
       ) : (
-        <Tubs big zh={zh} ml={ml} most={most} pouring={pouring} win={shown ? v.winner : null} under={{ pink: lane("pink"), mint: lane("mint") }} />
+        <Tubs big zh={zh} ml={ml} most={most} pouring={pouring} win={shown ? v.winner : null} far={farGlasses({ far, v, ml, pouring, zh, name })} under={{ pink: lane("pink"), mint: lane("mint") }} />
       )}
       {over && shown && v.awards && <AwardList lines={awardLines(v.awards, (p) => name(p ?? "") || (zh ? "走了的人" : "someone"), zh)} />}
     </div>

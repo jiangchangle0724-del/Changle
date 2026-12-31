@@ -80,6 +80,9 @@ function draw(store: Store, year?: string): Report {
   return { years, year: chosen, currencies };
 }
 
+/** The year the report opens on: the newest, but in January the one that is over, since the new one has hardly begun. */
+export const yearToOpen = (today: Day): string | undefined => (today.slice(5, 7) === "01" ? String(Number(today.slice(0, 4)) - 1) : undefined);
+
 const WORDS = {
   zh: { header: ["币种", "收支", "分类"], total: "全年", totals: "合计", in: "收入", out: "支出", net: "结余", unsorted: "未分类" },
   en: { header: ["Currency", "In or out", "Category"], total: "Year", totals: "Totals", in: "Money in", out: "Money out", net: "Left over", unsorted: "Uncategorized" },
