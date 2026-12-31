@@ -12,7 +12,7 @@ const CHANGE_MS = 3600;
  * on its lit panel (the panel itself, its bulbs and the wall are the street's, neon/streetGlsl.ts).
  * Everything is in `--u`: as big as the house is, on a phone or on the big screen.
  */
-export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "awards" | "alone"> & { plan: Plan }>(function Cinema({ zh, top, awards, alone, plan }, ref) {
+export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "awards" | "alone" | "passed"> & { plan: Plan }>(function Cinema({ zh, top, awards, alone, passed, plan }, ref) {
   const { w, top: roof, bottom, panel, rows, two } = plan.cinema;
   const pages = rows ? Math.ceil(awards.length / rows) : 0;
   const [page, setPage] = useState(0);
@@ -27,7 +27,7 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
   return (
     <div ref={ref} className="st-cinema" style={{ width: w, top: roof, height: bottom - roof, opacity: 0, "--u": `${u}px` } as CSSProperties}>
       <div className="st-winners" style={{ top: CORNICE, height: wall }}>
-        <h2 className={zh ? "zh-display" : "en-display"}>{alone ? alone.title : zh ? "这一圈画完了" : "Everyone has drawn"}</h2>
+        <h2 className={zh ? "zh-display" : "en-display"}>{(alone ?? passed)?.title ?? (zh ? "这一圈画完了" : "Everyone has drawn")}</h2>
         {alone ? (
           <img className="st-host" src={`/art/v1/mascot/${alone.pose}.webp`} alt="" width={360} height={360} />
         ) : top.length > 0 ? (
@@ -41,7 +41,7 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
                     <b className="tabular">{k + 1}</b>
                   </span>
                   <span className="st-name">{p.name}</span>
-                  <span className="st-pts tabular">{zh ? `${p.pts} 分` : `${p.pts} ${p.pts === 1 ? "pt" : "pts"}`}</span>
+                  <span className="st-pts tabular">{passed ? passed.laughs(p.pts) : zh ? `${p.pts} 分` : `${p.pts} ${p.pts === 1 ? "pt" : "pts"}`}</span>
                 </li>
               ) : (
                 <li key={`none-${k}`} aria-hidden="true" />
@@ -49,7 +49,7 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
             })}
           </ol>
         ) : (
-          <p>{zh ? "这一圈谁也没猜中" : "Nobody guessed a thing"}</p>
+          <p>{passed ? passed.none : zh ? "这一圈谁也没猜中" : "Nobody guessed a thing"}</p>
         )}
       </div>
       {rows > 0 && (

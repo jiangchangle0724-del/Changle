@@ -84,9 +84,13 @@ export function useSensorStatus() {
   return s;
 }
 
+/** Which way up this phone is just now (`wayUp`): one phone, so one of these, whoever reads it. */
+const held = wayUp();
+
 /**
- * Live tilt while `on`: beta is front-back (90 = upright, 0 = flat facing up, ±180 = facing down).
- * With `smooth`, the readings go through `smoother()` first (every one of them, not only the twenty
+ * Live tilt while `on`, for a phone held against somebody: beta is front-back (90 = upright, 0 = flat facing up,
+ * ±180 = facing down), and both as if its top were up, whichever way up it is (`wayUp`).
+ * With `smooth`, the readings go through `smoother()` as well (every one of them, not only the twenty
  * a second that reach the screen): a body holding a lean shakes, and a game that measures the lean
  * shouldn't shake with it.
  */
@@ -99,7 +103,9 @@ export function useTilt(on: boolean, smooth = false) {
     const fn = (e: DeviceOrientationEvent) => {
       if (e.beta === null) return;
       const now = performance.now();
-      const r = sm ? sm(e.beta, e.gamma ?? 0, now / 1000) : { beta: e.beta, gamma: e.gamma ?? 0 };
+      const as = held(e.beta, e.gamma ?? 0, now);
+      if (!as) return;
+      const r = sm ? sm(as.beta, as.gamma, now / 1000) : as;
       if (now - last < 50) return;
       last = now;
       setTilt(r);
@@ -114,17 +120,58 @@ export function useTilt(on: boolean, smooth = false) {
   return on ? tilt : null;
 }
 
-/** How far back someone is leaning, holding the phone upright against their chest. */
-export function leanOf(beta: number) {
-  return Math.max(0, Math.min(90, 90 - beta));
-}
-
 const RAD = Math.PI / 180;
+
+/**
+ * How far back someone is leaning, holding the phone upright against their chest: how far it has turned about its
+ * own width. One that lies a little askew on the chest reads no lean for it (beta alone read 15° on somebody standing
+ * straight with the phone 15° askew), and flat is flat whichever side it rolls to.
+ */
+export function leanOf(beta: number, gamma = 0) {
+  const [, y, z] = upOf(beta, gamma);
+  return Math.max(0, Math.min(90, Math.atan2(z, y) / RAD));
+}
 
 /** Which way is up, in the phone's own axes (x to its right edge, y to its top, z out of the screen): a unit vector. */
 export function upOf(beta: number, gamma: number): [number, number, number] {
   const cb = Math.cos(beta * RAD);
   return [-cb * Math.sin(gamma * RAD), Math.sin(beta * RAD), cb * Math.cos(gamma * RAD)];
+}
+
+/** Standing up on one of its edges at all, rather than lying: this much of "up" is in the plane of the screen (a lean of less than 40°). */
+const STANDS = 0.77;
+/** That edge isn't the one we think from this far round (nobody tilts this far sideways: a tilt-through bar asks for 25° at the most)... */
+const ROUND = 60;
+/** ...once it has been so for this long (ms): shorter than it takes to fall over. */
+const ROUND_MS = 250;
+
+/**
+ * Which way up a phone is on somebody's chest. It is handed over, turned round and pressed on in a hurry, and it lands
+ * upside down or on its side often enough. Read as if its top were up, whoever stood there quite straight was lying
+ * flat: over backwards before they had moved, or under a deep bar standing up. This takes every reading and its time
+ * (ms), and gives it back as if the phone's top were up; null for the moment it takes to be sure it has been turned.
+ */
+export function wayUp() {
+  let way = 0; // quarter turns: 0 its top is up, 1 its left edge, 2 it's upside down, 3 its right edge
+  let other = 0;
+  let since = 0;
+  const as = ([x, y, z]: [number, number, number]): [number, number, number] => (way === 0 ? [x, y, z] : way === 1 ? [y, -x, z] : way === 2 ? [-x, -y, z] : [-y, x, z]);
+  return (beta: number, gamma: number, t: number): { beta: number; gamma: number } | null => {
+    const up = upOf(beta, gamma);
+    const [x, y] = as(up);
+    const off = Math.atan2(-x, y) / RAD;
+    if (Math.hypot(x, y) > STANDS && Math.abs(off) > ROUND) {
+      const quarters = (Math.round(off / 90) + 4) % 4;
+      if (quarters !== other) {
+        other = quarters;
+        since = t;
+      }
+      if (t - since < ROUND_MS) return null;
+      way = (way + other) % 4;
+    }
+    other = 0;
+    return way ? eulerOf(as(up)) : { beta, gamma };
+  };
 }
 
 /**

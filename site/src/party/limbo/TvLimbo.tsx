@@ -92,10 +92,10 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     if (call(320, () => cheerFor(angle + (walking ? WALK_CHEER : 0), lang))) crowdFor(level);
   });
   // (over backwards: down, the splash as the stage lands them; walking under, who came up half way hit the bar)
-  useArrivals(v.failed, sound, () => {
-    const who = v.failed[v.failed.length - 1];
-    const over = !!v.fell?.includes(who);
-    const down = over || (walking && !!v.steps?.[who]);
+  // (of several at once, the time being up, the one with the most to hear)
+  useArrivals(v.failed, sound, (fresh) => {
+    const over = fresh.some((id) => v.fell?.includes(id));
+    const down = over || (walking && fresh.some((id) => v.steps?.[id]));
     if (over) whoops();
     else if (down) clank();
     else sfx.sadTrombone(0.7);

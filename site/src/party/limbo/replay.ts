@@ -86,6 +86,11 @@ export function makeTape() {
       clips.push({ who, ...at, path, top, shook: shake(between(p, Math.max(p[0][0], t - KEEP_MS), t)) });
       if (clips.length > 90) clips.shift();
     },
+    /** That one doesn't count: it is as if it hadn't begun. */
+    drop(who: string) {
+      running.delete(who);
+      long.delete(who);
+    },
     clear() {
       running.clear();
       long.clear();

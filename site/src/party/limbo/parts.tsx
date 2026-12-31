@@ -99,9 +99,8 @@ export type Body = { standing?: number; onFall?: (deg: number) => void };
  * what the phone reads on the player `who` before they lean, the lowest steady reading of all their
  * count-ins. One phone passed round keeps one for each player. The readings are the sensor's own,
  * not smoothed: smoothed, a phone being waved about can look steady for the moment it takes (one
- * count-in in ten, in a simulation), and someone standing still reads steady either way. Standing
- * straight there is no sideways tilt to speak of, so the lean is read off beta alone (`leanOf`) for
- * every kind of bar. Returns it (0 until there is one) and `forget`, for a new game.
+ * count-in in ten, in a simulation), and someone standing still reads steady either way. It is the
+ * lean alone (`leanOf`), for every kind of bar. Returns it (0 until there is one) and `forget`, for a new game.
  */
 export function useStanding(watching: boolean, who: string) {
   const tilt = useTilt(watching);
@@ -113,7 +112,7 @@ export function useStanding(watching: boolean, who: string) {
   }, [watching, who]);
   useEffect(() => {
     if (!watching || !tilt) return;
-    const steady = watch.current.add(leanOf(tilt.beta), performance.now(), tilt.beta > 90 + BOW_DEG);
+    const steady = watch.current.add(leanOf(tilt.beta, tilt.gamma), performance.now(), tilt.beta > 90 + BOW_DEG);
     if (steady === null) return;
     const now = standingOf(known.current[who], steady);
     if (now === known.current[who]) return;
@@ -164,7 +163,7 @@ export function useLean(on: boolean, target: number, onPass: (deg: number) => vo
       done.current = false;
     }
   }, [on, target]);
-  const lean = tilt ? leanFrom(leanOf(tilt.beta), body.standing ?? 0) : 0;
+  const lean = tilt ? leanFrom(leanOf(tilt.beta, tilt.gamma), body.standing ?? 0) : 0;
   useEffect(() => {
     if (!on || done.current || !tilt) return;
     setBest((b) => Math.max(b, lean));
@@ -354,7 +353,7 @@ export function useWalk(on: boolean, target: number, onPass: (deg: number) => vo
     return () => window.removeEventListener("devicemotion", read);
   }, [on]);
 
-  const lean = tilt ? leanFrom(leanOf(tilt.beta), body.standing ?? 0) : 0;
+  const lean = tilt ? leanFrom(leanOf(tilt.beta, tilt.gamma), body.standing ?? 0) : 0;
   useEffect(() => {
     if (!on || done.current || !tilt) return;
     setBest((b) => Math.max(b, lean));
@@ -477,7 +476,7 @@ export function useBlindLock(on: boolean, onLock: (deg: number) => void, standin
       done.current = false;
     }
   }, [on]);
-  const lean = tilt ? leanFrom(leanOf(tilt.beta), standing) : 0;
+  const lean = tilt ? leanFrom(leanOf(tilt.beta, tilt.gamma), standing) : 0;
   useEffect(() => {
     if (!on || done.current || !tilt) return;
     const t = performance.now();

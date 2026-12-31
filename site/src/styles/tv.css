@@ -718,7 +718,7 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
   display: flex;
   align-items: center;
   gap: 18px;
-  max-width: 620px;
+  max-width: 680px;
   padding: 14px 30px 14px 20px;
   border-radius: 30px;
   background: var(--color-danger);

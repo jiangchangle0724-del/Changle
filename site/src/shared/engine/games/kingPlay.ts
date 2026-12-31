@@ -85,6 +85,8 @@ export function begin(rule: Play, { called, who, all }: { called: string[]; who:
 /** Somebody in it does something. True when that was the end of it. */
 export function play(t: Turn, pid: string, g: GameAction, had: Had, runs: (pid: string) => boolean, api: Api): boolean {
   if (!t.s || typeof g?.x !== "string") return false;
+  // (传画, 你画我猜's other way to play, takes a table and ten minutes: not in the court)
+  if (g.x === "way") return false;
   // (on from the answer: to the next one drawing there, back to the court here)
   if (t.rule.game === "draw" && g.x === "next") {
     const s = t.s as Drawing;

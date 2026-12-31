@@ -11,7 +11,7 @@ import type { Ink } from "./Replay";
 import { glows } from "./Wall";
 
 /** Where the code on every picture leads (and the count of who came from a poster): the game, or, from a game for one, straight into the same. */
-const LINK = "https://changle.ca/g/draw-and-guess?from=poster";
+export const LINK = "https://changle.ca/g/draw-and-guess?from=poster";
 const ALONE = "https://changle.ca/g/draw-and-guess/play?c=solo&from=poster";
 const PINK = "#ff5fa2";
 const W = 1080;
@@ -24,15 +24,17 @@ export type PosterOf = {
   /** the best three, for the whole street's picture */
   top: { name: string; pts: number }[];
   pieces: { ink: readonly Ink[] | null; word: T; by: string; got: string[] }[];
+  /** a round of 传画 */
+  passed?: { laughs: (n: number) => string };
   /** played alone: how many 团子 got */
   alone?: { score: number; of: number; today: boolean };
   at?: Date;
 };
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
 /** The largest size from `start` down at which the text fits on one line (cut short under `min`). */
-function fit(ctx: Ctx, text: string, weight: number, face: string, max: number, start: number, min: number): string {
+export function fit(ctx: Ctx, text: string, weight: number, face: string, max: number, start: number, min: number): string {
   for (let size = start; size >= min; size -= 2) {
     ctx.font = `${weight} ${size}px ${face}`;
     if (ctx.measureText(text).width <= max) return text;
@@ -43,7 +45,7 @@ function fit(ctx: Ctx, text: string, weight: number, face: string, max: number, 
 }
 
 /** Words in light: their glow in the color, then themselves, nearly white. */
-function shining(ctx: Ctx, text: string, x: number, y: number, color: string, blur: number) {
+export function shining(ctx: Ctx, text: string, x: number, y: number, color: string, blur: number) {
   ctx.save();
   ctx.fillStyle = color;
   ctx.shadowColor = color;
@@ -59,7 +61,7 @@ function shining(ctx: Ctx, text: string, x: number, y: number, color: string, bl
 }
 
 /** The code to scan, on a white plate. */
-function code(ctx: Ctx, x: number, y: number, size: number, link: string) {
+export function code(ctx: Ctx, x: number, y: number, size: number, link: string) {
   const q = QRCode.create(link, { errorCorrectionLevel: "M" });
   const n = q.modules.size;
   ctx.fillStyle = "#fff";
@@ -140,7 +142,7 @@ export async function paintPoster(p: PosterOf): Promise<{ canvas: HTMLCanvasElem
   const css = getComputedStyle(document.documentElement);
   const display = css.getPropertyValue("--font-display").trim() || "sans-serif";
   const text = css.getPropertyValue("--font-text").trim() || "sans-serif";
-  const all = p.pieces.map((q) => q.word.zh + q.word.en + q.by).join("") + p.top.map((t) => t.name).join("") + "你画我猜Draw & Guess第圈幅画冠军扫码来玩画给团子猜认出今天的六个词Draw for Dumpling0123456789";
+  const all = p.pieces.map((q) => q.word.zh + q.word.en + q.by).join("") + p.top.map((t) => t.name).join("") + "传画最好笑的是Pass It On你画我猜Draw & Guess第圈幅画冠军扫码来玩画给团子猜认出今天的六个词Draw for Dumpling0123456789";
   // (the letters first, or the first picture comes out in the fallback)
   await Promise.all([document.fonts?.load(`800 76px ${display}`, all), document.fonts?.load(`700 40px ${text}`, all)]).catch(() => {});
 
@@ -160,7 +162,7 @@ export async function paintPoster(p: PosterOf): Promise<{ canvas: HTMLCanvasElem
   // the name of the game over the roofs
   if (p.whole) {
     ctx.font = `800 92px ${display}`;
-    const name = p.alone ? (p.zh ? `团子认出 ${p.alone.score} / ${p.alone.of}` : `Dumpling got ${p.alone.score} of ${p.alone.of}`) : p.zh ? "你画我猜" : "Draw & Guess";
+    const name = p.alone ? (p.zh ? `团子认出 ${p.alone.score} / ${p.alone.of}` : `Dumpling got ${p.alone.score} of ${p.alone.of}`) : p.passed ? (p.zh ? "传画" : "Pass It On") : p.zh ? "你画我猜" : "Draw & Guess";
     shining(ctx, fit(ctx, name, 800, display, W - 160, 92, 60), W / 2, 122, PINK, 46);
     ctx.fillStyle = "#e9e6fb";
     const when = p.zh ? `${day.getMonth() + 1} 月 ${day.getDate()} 日` : day.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
@@ -169,7 +171,7 @@ export async function paintPoster(p: PosterOf): Promise<{ canvas: HTMLCanvasElem
       ...(p.alone ? [p.zh ? "画给团子猜" : "Draw for Dumpling"] : []),
       when,
       ...(p.alone ? (p.alone.today ? [p.zh ? "今天的六个词" : "today's six"] : []) : [p.zh ? `${p.pieces.length} 幅画` : `${p.pieces.length} drawings`]),
-      ...(best ? [p.zh ? `冠军 ${best.name} ${best.pts} 分` : `${best.name} won with ${best.pts}`] : []),
+      ...(best ? [p.passed ? (p.zh ? `最好笑的是 ${best.name}` : `${best.name} was the funniest`) : p.zh ? `冠军 ${best.name} ${best.pts} 分` : `${best.name} won with ${best.pts}`] : []),
     ].join("  ·  ");
     const said = fit(ctx, line, 700, text, W - 120, 36, 24);
     ctx.shadowColor = "#0d0b1f";
