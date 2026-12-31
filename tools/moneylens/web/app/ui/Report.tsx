@@ -34,9 +34,7 @@ function YearBars({ c, year, at, onAt }: { c: ReportCurrency; year: string; at: 
   const ref = useRef<HTMLDivElement>(null);
   const held = useRef<{ pointer: number; first: number; was: number | null; moved: boolean } | null>(null);
   const [width, height] = useSize(ref, [320, 132]);
-  // (where the records do not say what came in, a little interest is no answer: what went out stands alone)
-  const came = c.income.months.map((amount, i) => (c.known[i] ? amount : 0));
-  const top = Math.max(1, ...came, ...c.spending.months), base = height - 20, slot = width / 12;
+  const came = cameIn(c), top = Math.max(1, ...came.months, ...c.spending.months), base = height - 20, slot = width / 12;
   const y = (amount: number): number => base - Math.max(0, amount) / top * (base - 8);
   const over = (clientX: number): number => { const box = ref.current!.getBoundingClientRect(); return columnAt(clientX - box.left, box.width, 12); };
   const key = (event: KeyboardEvent): void => {
@@ -52,7 +50,7 @@ function YearBars({ c, year, at, onAt }: { c: ReportCurrency; year: string; at: 
   const said = at === null ? t("reportWhole", { year }) : monthText(`${year}-${String(at + 1).padStart(2, "0")}`);
   const row = (r: Row): number => at === null ? r.total : r.months[at]!;
   return <div class="glance-chart" ref={ref} role="slider" tabIndex={0} aria-label={t("reportMonths", { currency: c.currency })}
-    aria-valuemin={0} aria-valuemax={12} aria-valuenow={at === null ? 0 : at + 1} aria-valuetext={t(tellsIn(c, at) ? "chartMonthSaid" : "chartMonthOut", { month: said, in: amount(row(c.income)), out: amount(row(c.spending)) })}
+    aria-valuemin={0} aria-valuemax={12} aria-valuenow={at === null ? 0 : at + 1} aria-valuetext={t(tellsIn(c, at) ? "chartMonthSaid" : "chartMonthOut", { month: said, in: amount(row(came)), out: amount(row(c.spending)) })}
     onKeyDown={key}
     onPointerDown={(e) => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -75,7 +73,7 @@ function YearBars({ c, year, at, onAt }: { c: ReportCurrency; year: string; at: 
         const x = slot * (i + 0.5), wide = Math.min(26, slot * 0.72), thin = Math.min(12, slot * 0.34);
         return <g key={i} class={at === i ? "is-at" : at === null ? undefined : "is-dim"}>
           <rect class="glance-slot" x={slot * i + 1} y={0} width={slot - 2} height={height} rx={8} />
-          <path class="glance-in" d={bar(x - wide / 2, wide, base, y(came[i]!))} />
+          <path class="glance-in" d={bar(x - wide / 2, wide, base, y(came.months[i]!))} />
           <path class="glance-out" d={bar(x - thin / 2, thin, base, y(c.spending.months[i]!))} />
           <text class="glance-day" x={x} y={height - 5} text-anchor="middle">{i + 1}</text>
         </g>;
@@ -85,6 +83,11 @@ function YearBars({ c, year, at, onAt }: { c: ReportCurrency; year: string; at: 
 }
 
 const lived = (c: ReportCurrency): number[] => MONTHS.filter((i) => c.income.months[i] !== 0 || c.spending.months[i] !== 0);
+/** What came in, over the months whose records say it: in the others a little interest is no answer, and is not added up as one. */
+const cameIn = (c: ReportCurrency): Row => {
+  const months = c.income.months.map((amount, i) => (c.known[i] ? amount : 0));
+  return { months, total: months.reduce((sum, n) => sum + n, 0) };
+};
 /** Whether the records say what came in: in a month, or in every month of the year that has a line (report.ts, `known`). */
 const tellsIn = (c: ReportCurrency, at: number | null): boolean => (at === null ? lived(c).every((i) => c.known[i]) : c.known[at]!);
 
@@ -116,7 +119,7 @@ function Glance({ c, year, now, many, categoryText, review }: { c: ReportCurrenc
       {some && <dl class="glance-totals">
         <div>
           <dt><span class="chart-key chart-income-key" aria-hidden="true" />{t("overviewIn")}</dt>
-          <dd>{amount(of(c.income))}</dd>
+          <dd>{amount(of(cameIn(c)))}</dd>
         </div>
         <div>
           <dt><span class="chart-key chart-spending-key" aria-hidden="true" />{t("overviewOut")}</dt>
@@ -321,7 +324,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
         </button>}
       </div>
       {view.currencies.map((c) => {
-        const id = `report-${c.currency}`, many = view.currencies.length > 1, came = lived(c).some((i) => c.known[i]);
+        const id = `report-${c.currency}`, many = view.currencies.length > 1, came = lived(c).some((i) => c.known[i]), blind = lived(c).filter((i) => !c.known[i]);
         const canReview = (i: number): boolean => { const month = `${view.year}-${String(i + 1).padStart(2, "0")}`; return month < thisMonth && monthsWithLines.has(`${c.currency}:${month}`); };
         // Size the whole column for the longest figure, including sign and currency. Keep the cents.
         const rows = [c.income, c.spending, c.net, c.unsortedIn, c.unsortedOut, ...c.incomeRows, ...c.spendingRows];
@@ -329,14 +332,15 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
         const longest = moneyText(largest, c.currency).length, wide = longest > 13 ? "report-currency report-wide report-wider" : longest > 10 ? "report-currency report-wide" : "report-currency";
         // (a running year goes as far as it has come: its months still ahead have nothing to say)
         const columns = MONTHS.slice(0, 1 + Math.max(0, ...MONTHS.filter((i) => `${view.year}-${String(i + 1).padStart(2, "0")}` <= thisMonth || rows.some((row) => row.months[i] !== 0))));
-        const line = (label: string, row: Row, signed = false, kind = "", pick?: { category: string | null; kind?: "income" }) => <tr class={kind}>
+        // (`dark`: the months that do not say what came in; a dash there, and no sum of what is left over)
+        const line = (label: string, row: Row, signed = false, kind = "", pick?: { category: string | null; kind?: "income" }, dark: readonly number[] = []) => <tr class={kind}>
           <th scope="row">{label}</th>
           {/* (a month with nothing is drawn as a dash, so the months with something stand out: styles.css) */}
-          {columns.map((i) => <td key={i} class={row.months[i] === 0 ? "report-zero" : undefined}>{pick && spent && row.months[i] !== 0 ? <>
+          {columns.map((i) => dark.includes(i) ? <td key={i}>–</td> : <td key={i} class={row.months[i] === 0 ? "report-zero" : undefined}>{pick && spent && row.months[i] !== 0 ? <>
             <button type="button" class="report-month report-cell" aria-label={t("reportCellOpen", { category: label, month: monthText(`${view.year}-${String(i + 1).padStart(2, "0")}`), amount: amountText(row.months[i]!, c.currency) })} onClick={() => (pin(), spent({ month: `${view.year}-${String(i + 1).padStart(2, "0")}`, currency: c.currency, ...pick }))}>{amountText(row.months[i]!, c.currency)}</button>
             <span class="report-month-print">{amountText(row.months[i]!, c.currency)}</span>
           </> : signed ? moneyText(row.months[i]!, c.currency) : amountText(row.months[i]!, c.currency)}</td>)}
-          <td class={row.total === 0 ? "report-total report-zero" : "report-total"}>{signed ? moneyText(row.total, c.currency) : amountText(row.total, c.currency)}</td>
+          <td class={row.total === 0 ? "report-total report-zero" : "report-total"}>{signed && dark.length ? "–" : signed ? moneyText(row.total, c.currency) : amountText(row.total, c.currency)}</td>
         </tr>;
         const group = (heading: Key, rows: { label: string; row: Row; category: string | null; kind?: "income" }[]) => <tbody>
           {/* (the group's name stays in sight as the months scroll by, as the categories do) */}
@@ -370,9 +374,9 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
                 </> : monthName(i)}</th>;
               })}<th scope="col">{t("reportTotal")}</th></tr></thead>
               <tbody class="report-sums">
-                {came && line(t("overviewIn"), c.income)}
+                {came && line(t("overviewIn"), cameIn(c), false, "", undefined, blind)}
                 {line(t("overviewOut"), c.spending)}
-                {came && line(t("overviewNet"), c.net, true, "report-net")}
+                {came && line(t("overviewNet"), c.net, true, "report-net", undefined, blind)}
               </tbody>
               {(came || earned.length > 0) && group("reportIncome", earned)}
               {group("reportSpending", spending)}

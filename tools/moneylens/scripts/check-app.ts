@@ -2039,7 +2039,8 @@ try {
   // money in, out and left over first; then income by category, then spending by category
   const reportRow = (name: string) => yearTable.locator("tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) }).locator("td");
   assert.deepEqual((await yearTable.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["收入", "支出", "结余", "收入，按分类"]);
-  const dollars = (text: string): number => Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
+  // (a month whose statements do not say what came in has a dash there)
+  const dollars = (text: string): number => text === "–" ? 0 : Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
   const yearIn = await reportRow("收入").allInnerTexts(), yearOut = await reportRow("支出").allInnerTexts();
   assert.equal(yearIn.length, ran + 1);
   for (const [month, [money, spent]] of flowByMonth) assert.deepEqual([yearIn[month - 1], yearOut[month - 1]], [money, spent], `month ${month}: the overview's figures`);
@@ -2061,7 +2062,7 @@ try {
   assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[9], yearOut[9]]);
   await glance.getByRole("button", { name: "看 10 月的小结", exact: true }).waitFor();
   await bars.press("Escape");
-  await glance.getByText(/^2026 年(留下|多花)了$/).waitFor();
+  await glance.getByText("2026 年花了", { exact: true }).waitFor(); // (September's statement says nothing of what came in)
   const barsBox = (await bars.boundingBox())!;
   await page.mouse.click(barsBox.x + barsBox.width * 10.5 / 12, barsBox.y + barsBox.height / 2);
   assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[10], yearOut[10]]);
