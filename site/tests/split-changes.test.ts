@@ -21,7 +21,7 @@
 import { balances, expensesOf, MAX_ITEMS, MAX_MEMBERS, nextRot, portionsOf, settlement, spent, type Entry, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
 import { accept, applyChange, isOwners, MAX_ENTRIES, MAX_FILES, MAX_LINES, parseSent, rebase, type Change, type Sent, type Took } from "../src/split/changes";
 import { holds } from "../src/split/sync";
-import { addExpense, PAY_MAX, removeMember, renameMember, startLedger } from "../src/split/ops";
+import { addExpense, PAY_MAX, removeMember, renameMember, startLedger, staying } from "../src/split/ops";
 import { worldOf } from "../src/split/worldname";
 import { CODE_MAX, codeKind } from "../src/split/paycode";
 import { asLedger } from "../src/split/shape";
@@ -357,7 +357,8 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
         : roll < 0.76 ? { do: "transfer", transfer: { id: r() < 0.9 ? `t${i}` : entry(), at: i, from: who(), to: who(), amount: cost } }
         : roll < 0.86 ? { do: "member", member: { id: r() < 0.9 ? `n${i}` : who(), name: pick(names) } }
         : roll < 0.92 ? { do: "rename", member: who(), name: pick(names) }
-        : roll < 0.97 ? { do: "remove", member: who() }
+        : roll < 0.96 ? { do: "remove", member: who() }
+        : roll < 0.98 ? { do: "away", member: who(), away: r() < 0.7 }
         : { do: "title", name: pick(["", "周末", "x".repeat(50)]) };
       const before = l;
       const got = accept(l, seen, sent(c, i));
@@ -834,6 +835,26 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   eq([isOwners({ do: "way", member: null, kept: true }), isOwners({ do: "hub", member: null })], [true, false], "only whoever started it makes that one");
   eq([asLedger(JSON.parse(JSON.stringify(kept)))?.kept, asLedger({ ...kept, kept: "yes" })?.kept], [true, undefined], "a phone reads it back");
   eq(applyChange(kept, { do: "remove", member: "b" }), { ...l, members: l.members.filter((m) => m.id !== "b"), kept: true }, "whoever it went through taken off: the fewest, and still kept");
+}
+
+// ---------- 以后不算 TA (Steve, 2026-12-30: 可以一键删除…问你是不是要apply 到所有的账单里面) ----------
+{
+  const l = applyChange(startLedger("L", "x", "CAD", [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }]), { do: "pay", member: "b", pay: "b@example.com" })!;
+  const spent = applyChange(l, { do: "expense", expense: { kind: "expense", id: "e", at: 1, payer: "a", amount: 900, note: "", split: { how: "equal", among: ["a", "b", "c"] }, rot: 0 } })!;
+  const left = applyChange(spent, { do: "away", member: "b", away: true })!;
+  eq([left.members[1], staying(left), staying(spent)], [{ id: "b", name: "B", pay: "b@example.com", away: true }, ["a", "c"], ["a", "b", "c"]], "B left out from here on: still on the ledger, with everything said of them, and not among those a new expense starts with");
+  eq([balances(left), settlement(left)], [balances(spent), settlement(spent)], "what they are in so far stands, and so does what they have to pay");
+  const later = applyChange(left, { do: "expense", expense: { kind: "expense", id: "f", at: 2, payer: "a", amount: 200, note: "", split: { how: "equal", among: ["a", "b"] }, rot: 0 } });
+  eq(later?.entries.length, 2, "ticked all the same, they share it");
+  const again = applyChange(left, { do: "away", member: "b", away: false })!;
+  eq([again, applyChange(left, { do: "away", member: "b", away: true }), applyChange(spent, { do: "away", member: "b", away: false }), applyChange(spent, { do: "away", member: "zz", away: true })], [spent, null, null, null], "counted again: nothing left behind; the same again, or somebody who isn't there, changes nothing");
+  eq(staying({ ...left, members: left.members.map((m) => ({ ...m, away: true as const })) }), ["a", "b", "c"], "everybody left out: a new expense starts with all of them");
+  eq([holds(left, { do: "away", member: "b", away: true }), holds(spent, { do: "away", member: "b", away: true }), holds(spent, { do: "away", member: "zz", away: true }), holds(spent, { do: "away", member: "zz", away: false })], [true, false, true, false], "a phone knows whether it is so already; for somebody gone from the ledger it is");
+  const asSent = (member: unknown, away: unknown) => parseSent({ id: "h", at: 1, change: { do: "away", member, away } })?.change ?? null;
+  eq([asSent("b", true), asSent("b", false), asSent("b", undefined), asSent("b", 1), asSent(null, true)], [{ do: "away", member: "b", away: true }, { do: "away", member: "b", away: false }, null, null, null], "over the network: who, and whether");
+  eq([asLedger(JSON.parse(JSON.stringify(left)))?.members[1], asLedger({ ...left, members: [{ id: "b", name: "B", away: "yes" }] })?.members[0]], [left.members[1], { id: "b", name: "B" }], "a phone reads it back");
+  const renamed = applyChange(left, { do: "rename", member: "b", name: "Bea" })!;
+  eq(renamed.members[1].away, true, "renamed: still left out");
 }
 
 // ---------- 小世界 (2026-12-21) ----------

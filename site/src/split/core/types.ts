@@ -12,8 +12,10 @@
  * it), shown to whoever pays them; one line, and a member without one has none. `code` is the text
  * inside their 收款码 (2026-12-02: WeChat Pay, Alipay, UnionPay or PayPal; paycode.ts), drawn again
  * for whoever pays them. A 查看链接 gets neither (tools/split/src/room/ledger.ts, look).
+ * `away` (Steve, 2026-12-30: 可以一键删除…弹出一个选项问你是不是要apply 到所有的账单里面): not counted from here on. What
+ * they are in so far stands, and they settle up like anybody; what is recorded next starts without them (ops.ts, staying).
  */
-export type Member = { id: string; name: string; pay?: string; code?: string };
+export type Member = { id: string; name: string; pay?: string; code?: string; away?: true };
 
 /** Who an expense is shared between, and how. The ids are members' ids. */
 export type Split =

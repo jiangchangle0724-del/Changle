@@ -296,8 +296,21 @@ export function setCode(l: Ledger, id: string, to: string): Ledger {
   return { ...l, members: l.members.map((m) => (m.id !== id ? m : code ? { ...m, code } : without(m, "code"))) };
 }
 
-/** A member without one of their own ways to be paid. */
-const without = (m: Member, what: "pay" | "code"): Member => Object.fromEntries(Object.entries(m).filter(([k]) => k !== what)) as Member;
+/** A member without one of the things said of them. */
+const without = (m: Member, what: "pay" | "code" | "away"): Member => Object.fromEntries(Object.entries(m).filter(([k]) => k !== what)) as Member;
+
+/** 以后不算 TA: left out of what is recorded from here on, or counted again. Someone not on the roster changes nothing. */
+export function setAway(l: Ledger, id: string, away: boolean): Ledger {
+  const was = l.members.find((m) => m.id === id);
+  if (!was || away === !!was.away) return l;
+  return { ...l, members: l.members.map((m) => (m.id !== id ? m : away ? { ...m, away } : without(m, "away"))) };
+}
+
+/** Everyone a new expense is shared by to start with: all but those left out from here on (all of them, should that be everybody). */
+export function staying(l: Ledger): string[] {
+  const here = l.members.filter((m) => !m.away);
+  return (here.length ? here : l.members).map((m) => m.id);
+}
 
 /** Everyone an entry names: whoever paid it, shares it or had a line of it, or the two a transfer is between. */
 export function whoIsIn(e: Entry): string[] {

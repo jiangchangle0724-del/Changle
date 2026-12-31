@@ -112,6 +112,7 @@ const asMember = (m: Member): Member => ({
   name: m.name,
   ...(typeof m.pay === "string" && m.pay ? { pay: m.pay } : {}),
   ...(typeof m.code === "string" && codeKind(m.code) ? { code: m.code } : {}),
+  ...(m.away === true ? { away: true as const } : {}),
 });
 
 /** A ledger, with anything that isn't the shape of a member or an entry left out; null when it isn't a ledger, or has nobody in it. */

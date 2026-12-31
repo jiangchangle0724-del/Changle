@@ -204,6 +204,11 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         lines.push(line(name ? say(lang, "historyRemove", { who: name }) : say(lang, "historyRemoveSomeone")));
         break;
       }
+      case "away": {
+        const name = nameOf(c.member) || say(lang, "someone");
+        lines.push(line(say(lang, c.away ? "historyAway" : "historyAwayOff", { who: name })));
+        break;
+      }
       case "title": {
         lines.push(line(say(lang, "historyTitle", { name: c.name })));
         break;

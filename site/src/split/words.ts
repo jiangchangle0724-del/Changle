@@ -813,6 +813,8 @@ export const W = {
   codeWrong: { zh: "这不像微信、支付宝、云闪付或 PayPal 的收款码。", en: "That doesn't look like a WeChat, Alipay, UnionPay or PayPal payment code." },
   codeNote: { zh: "账本里的人付钱时看得到，查看链接看不到。", en: "People in the ledger see it when they pay. A view link doesn't." },
   historyRemoveSomeone: { zh: "去掉了一个人", en: "Removed someone" },
+  historyAway: { zh: "以后不算{who}", en: "{who} is left out from now on" },
+  historyAwayOff: { zh: "{who}又算进来了", en: "{who} is counted again" },
   historyTitle: { zh: "改了账本名：{name}", en: "Ledger renamed: {name}" },
   historyLate: { zh: "打开了利息：{days}以后没转的，每天加 {rate}（一年 {year}）", en: "Turned on interest: after {days}, {rate} a day ({year} a year)" },
   historyLateOff: { zh: "关掉了利息", en: "Turned off interest" },

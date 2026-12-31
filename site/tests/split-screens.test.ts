@@ -517,6 +517,8 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   eq([without.members.some((m) => m.id === "c"), applyChange(leaving, { do: "back", entry: "gone" }) !== null, applyChange(without, { do: "back", entry: "gone" })], [false, true, null], "someone only a deleted expense names can go too; it can't come back without them");
   const goneLog: Logged[] = [{ do: "out", entry: "gone", at: 1 } as Change, { do: "remove", member: "c", name: "老陈" } as Change].map((change, i) => ({ seq: i + 1, at: 5 + i, sent: { id: `g${i}`, at: 5 + i, change } }));
   eq(historyOf(without, goneLog, [], "s", "zh", 10).map((x) => [x.text, x.action?.word]), [["去掉了一个人：老陈", undefined], ["删了一笔：没写备注", undefined]], "and the record still says who they were, and doesn't offer it");
+  const awayLog: Logged[] = [{ do: "away", member: "w", away: true } as Change, { do: "away", member: "w", away: false } as Change].map((change, i) => ({ seq: i + 1, at: 5 + i, sent: { id: `h${i}`, at: 5 + i, change } }));
+  eq([historyOf(l, awayLog, [], "s", "zh", 10).map((x) => x.text), historyOf(l, awayLog, [], "s", "en", 10).map((x) => x.text)], [["小王又算进来了", "以后不算小王"], ["小王 is counted again", "小王 is left out from now on"]], "somebody left out from here on, and counted again, in the record");
   const two = startLedger("t", "t", "CAD", [{ id: "a", name: "A" }, { id: "b", name: "B" }]);
   const one = removeMember(two, "b");
   eq([one.members.length, removeMember(one, "a") === one], [1, true], "and a ledger keeps at least one person");

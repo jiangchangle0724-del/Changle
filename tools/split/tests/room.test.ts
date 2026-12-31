@@ -300,6 +300,18 @@ test("a ledger has an owner: the key only the phone that made it holds", () => {
   assert.ok(!("by" in store.load()!.meta), "that account deleted: nobody's");
 });
 
+test("somebody left out from here on: anybody in the ledger says so, a 查看链接 sees it, and it is there after a restart", () => {
+  const { room, store } = make();
+  const away = (member: string, away: boolean): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "away", member, away } });
+  room.view("key", "view");
+  const got = room.push("key", [away("w", true), away("w", true), away("nobody", true)], NOW);
+  assert.deepEqual(got.ok && [got.took, got.ledger.members.find((m) => m.id === "w")?.away], [["new", "nothing", "nothing"], true]);
+  const seen = new LedgerRoom(store).look("view");
+  assert.equal(seen.ok && seen.ledger.members.find((m) => m.id === "w")?.away, true, "whoever can only look at it");
+  const back = room.push("key", [away("w", false)], NOW);
+  assert.ok(back.ok && !("away" in back.ledger.members.find((m) => m.id === "w")!), "counted again: nothing left behind");
+});
+
 test("which way everyone settles, kept as it is: only its owner says so, and with it kept nobody else changes it", () => {
   const { room, store } = make({ ownerHash: "owner" });
   const way = (member: string | null, kept: boolean): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "way", member, kept } });

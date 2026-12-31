@@ -41,7 +41,7 @@
  */
 import { isCategory } from "./categories";
 import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, soundMoves, soundOffset, type CarriedMove, type Entry, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
-import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keepWay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, whoIsIn, type ExpenseEdit } from "./ops";
+import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keepWay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, setAway, settleThroughMember, setWorld, soundExtras, takeOut, tidy, whoIsIn, type ExpenseEdit } from "./ops";
 import { isWorldName, type World } from "./worlds";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
@@ -81,6 +81,8 @@ export type Change =
   | { do: "code"; member: string; code: string }
   /** someone no entry that counts names, taken off the roster; and who they were, which only the record says from then on */
   | { do: "remove"; member: string; name?: string }
+  /** 以后不算 TA (Steve, 2026-12-30): what is recorded from here on starts without them, and what they are in so far stands; or they are counted again */
+  | { do: "away"; member: string; away: boolean }
   /** the ledger renamed */
   | { do: "title"; name: string }
   /** 一起认领: someone had this much of a line of an expense's receipt (0: none of it) */
@@ -202,6 +204,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
     }
     case "remove":
       return l.members.some((m) => m.id === c.member) ? moved(removeMember(l, c.member)) : null;
+    case "away":
+      return moved(setAway(l, c.member, c.away));
     case "title":
       return tidy(c.name, LEDGER_NAME_MAX) !== l.name ? moved(renameLedger(l, c.name)) : null;
     case "claim":
@@ -515,6 +519,8 @@ function asChange(x: Record<string, unknown>): Change | null {
       return isId(x.member) && isText(x.code) ? { do: "code", member: x.member, code: x.code } : null;
     case "remove":
       return isId(x.member) ? { do: "remove", member: x.member, ...(isText(x.name) && x.name ? { name: tidy(x.name, NAME_MAX) } : {}) } : null;
+    case "away":
+      return isId(x.member) && typeof x.away === "boolean" ? { do: "away", member: x.member, away: x.away } : null;
     case "title":
       return isText(x.name) ? { do: "title", name: x.name } : null;
     case "claim":
