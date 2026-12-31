@@ -16,6 +16,7 @@ import { fold } from "../src/core/text";
 import { pairMoves, type Leg } from "../src/core/transfers";
 import { MemoryCache } from "../src/vault/memory";
 import type { Store } from "../src/vault/sync";
+import { dice } from "./seeded";
 import { idOf, testVault } from "./vaulthelp";
 
 const hay = (words: string): string => ` ${fold(words)} `;
@@ -134,18 +135,6 @@ test("said not to be one: twice is enough not to be asked again, and a pair the 
   assert.deepEqual([paired(store), unsureMoves(store).length], [0, 1]);
 });
 
-/** Numbers that are the same each time from the same seed (mulberry32). */
-function seeded(seed: number) {
-  const next = (): number => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const int = (a: number, b: number): number => a + Math.floor(next() * (b - a + 1));
-  return { next, int, pick: <T>(list: readonly T[]): T => list[int(0, list.length - 1)]! };
-}
-
 const TO_CARD = ["BILL PAYMENT VISA", "BILL PAYMENT MASTERCARD", "INTERNET BILL PAY 000000123456 CREDIT CARD", "TFR-TO C/C", "MB-CREDIT CARD/LOC PAY.", "PRE-AUTHORIZED PAYMENT CREDIT CARD", "WWW PAYMENT - 4242 VISA", "ONLINE TRANSFER TO CREDIT CARD-4821", "PAIEMENT CARTE DE CREDIT", "CREDIT CARD PYMT"];
 const IN_CARD = ["PAYMENT - THANK YOU", "PAYMENT THANK YOU/PAIEMENT MERCI", "TRSF FROM/DE ACCT/CPT 1234-XXXX-567", "AUTOMATIC PYMT RECEIVED", "PAIEMENT EN LIGNE - MERCI", "AUTOPAY PAYMENT"];
 const APART: readonly (readonly [string, string])[] = [
@@ -159,7 +148,7 @@ const ROUND = [5_000, 20_000, 50_000];
 test("eighty invented households: each move is left out, whether or not the other account is here, and nothing else is", async () => {
   let asked = 0;
   for (let k = 1; k <= 80; k++) {
-    const { next, int, pick } = seeded(k), store = await open(), ids = { bank: idOf(1), save: idOf(2), a: idOf(3), b: idOf(4) };
+    const { next, int, pick } = dice(k), store = await open(), ids = { bank: idOf(1), save: idOf(2), a: idOf(3), b: idOf(4) };
     for (const [name, kind] of [["bank", "chequing"], ["save", "savings"], ["a", "credit"], ["b", "credit"]] as const) store.add("account", BOOK, { id: ids[name], kind, name, currency: "CAD", last4: String(int(1000, 9999)) });
     const here = new Set<string>(["bank", "a", ...(next() < 0.7 ? ["b"] : []), ...(next() < 0.7 ? ["save"] : [])]), moves = new Set<string>();
     let serial = 100;

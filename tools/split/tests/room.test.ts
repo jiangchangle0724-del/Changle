@@ -852,6 +852,23 @@ test("a thank-you: two minutes later, once, and what becomes of one that can't g
   assert.equal(room.ask("ledger-0001", "paid-4", "zh", NOW + 60_000, true).state, "later", "by hand it can't go sooner either");
   room.settle(full, { is: "full" }, NOW + 73 * 3_600_000);
   assert.equal(room.get("ledger-0001", "paid-4")?.state, "failed");
+  // the mail door says when it has more: then, the same day; but in the night (ten to eight, in B.C.) not before eight, and with the next day's at the latest
+  const bc = (day: string, time: string) => Date.parse(`${day}T${time}:00-07:00`);
+  const dueAfter = (now: number, again: number) => {
+    const one = room.ask("ledger-0003", `paid-${now}-${again}`, "zh", now, true);
+    room.settle(one, { is: "full", again }, now);
+    const { state, due } = room.get("ledger-0003", one.transfer)!;
+    assert.equal(state, "later");
+    room.settle(room.get("ledger-0003", one.transfer)!, { is: "gone" }, now);
+    return due;
+  };
+  assert.equal(dueAfter(bc("2026-12-30", "19:00"), bc("2026-12-30", "20:24")), bc("2026-12-30", "20:24"));
+  assert.equal(dueAfter(bc("2026-12-30", "21:30"), bc("2026-12-30", "22:06")), bc("2026-12-31", "08:00"), "ten at night: at eight");
+  assert.equal(dueAfter(bc("2026-12-30", "23:50"), bc("2026-12-31", "02:30")), bc("2026-12-31", "08:00"));
+  assert.equal(dueAfter(bc("2026-12-31", "07:00"), bc("2026-12-31", "07:36")), bc("2026-12-31", "08:00"));
+  assert.equal(dueAfter(bc("2026-12-31", "11:00"), bc("2026-12-31", "17:01")), bc("2026-12-31", "17:01"), "tomorrow's, by the mail service's day");
+  assert.equal(dueAfter(bc("2026-12-31", "11:00"), bc("2027-01-02", "11:00")), bc("2026-12-31", "17:05"), "never later than that");
+  assert.equal(dueAfter(bc("2026-12-31", "11:00"), bc("2026-12-31", "10:59")), bc("2026-12-31", "11:01"), "nor over and over");
   // nothing answered: again in ten minutes, a few times
   room.ask("ledger-0001", "paid-5", "zh", NOW);
   for (let i = 1; i <= 4; i++) {
@@ -899,6 +916,13 @@ test("过几天没转，自动提醒一次: off until switched on, looked at onc
   assert.equal(room.next(at("2026-12-25")), at("2026-12-25", 17) + 5 * 60_000);
   room.looked("dinner", "full", at("2026-12-25", 17) + 5 * 60_000);
   assert.equal(room.next(at("2026-12-25", 18)), at("2026-12-26"), "still none: tomorrow at eleven");
+  // (the door says when it has more: then, unless it is in the night; and tomorrow at eleven it is looked at all the same)
+  room.looked("dinner", "full", at("2026-12-25", 18), at("2026-12-25", 20));
+  assert.equal(room.next(at("2026-12-25", 18)), at("2026-12-25", 20));
+  room.looked("dinner", "full", at("2026-12-25", 20), at("2026-12-26", 3));
+  assert.equal(room.next(at("2026-12-25", 20)), at("2026-12-26", 8));
+  room.looked("dinner", "full", at("2026-12-26", 8), at("2026-12-26", 13));
+  assert.equal(room.next(at("2026-12-26", 8)), at("2026-12-26"));
   // something didn't answer: again in ten minutes, a few times, then the next day; and afresh from there
   room.looked("skiing", "done", at("2026-12-26"));
   let now = at("2026-12-26");

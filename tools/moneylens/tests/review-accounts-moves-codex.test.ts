@@ -18,6 +18,7 @@ function file(last4: string, amount: number, description: string, institution = 
   return { parser: "csv", institution, account: { kind: "savings", currency: "CAD", last4 },
     lines: [{ posted: "2026-10-01", amount, description }], unread: 0, warnings: [] };
 }
+const later = (f: ParsedStatement): ParsedStatement => ({ ...f, lines: f.lines.map((line) => ({ ...line, posted: "2026-11-15" })) });
 function add(s: Store, f: ParsedStatement) {
   const r = save(s, preview(s, f, ""), { account: { name: "Lake " + f.account.last4, kind: "savings" } });
   assert.ok(r.ok);
@@ -222,7 +223,8 @@ test("a second CSV layout stays recognisable", async () => {
   assert.ok(s.change(a.account, { layout: { ...layout, names: ["Date", "Value", "Memo"] } }).ok);
   assert.ok(s.change(b.account, { layout }).ok);
   assert.ok(joinAccounts(s, a.account, b.account).ok);
-  const f = file("2222", 90, "CAFE");
+  // (of a month the account has nothing of yet, and worded like its lines: whose.test.ts has what else a file can be)
+  const f = later(file("2222", 90, "DEPOSIT"));
   delete f.account.last4;
   assert.equal(whose(s, f, layout).to, "existing");
 });
@@ -263,7 +265,7 @@ test("two devices put two accounts with their own layouts into one: after a sync
     const kept = (device.get(a.account)?.layouts ?? []) as CsvLayout[];
     assert.deepEqual(kept.map((l) => (l.names ?? []).join("/")).sort(), ["Day/Amount/Memo", "Posted/Sum/Text"]);
     for (const names of [["Date", "Value", "Memo"], ["Day", "Amount", "Memo"], ["Posted", "Sum", "Text"]]) {
-      const f = file("9999", 90, "CAFE");
+      const f = later(file("9999", 90, "DEPOSIT"));
       delete f.account.last4;
       assert.equal(whose(device, f, shape(names)).to, "existing", names.join("/"));
     }
