@@ -144,13 +144,14 @@ import { labelAt } from "../engine/quote";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { hadOf, partyState, partyUntil, PARTY_PEOPLE, readPart, sharesOf, wholeOf, withPart, type Part, type PartLine } from "../engine/party";
 import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, PRESENTS_PER_PHONE, readTo, type PresentTo } from "../engine/present";
-import { readTip } from "../engine/tax";
+import { goodTaxes, readTip } from "../engine/tax";
+import { readShort, shorten, shortNote, type Shelf } from "../engine/short";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
 import { pickedDays, PLACES, type AdPlace } from "../engine/top";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
-import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
+import { amountChanged, dueOf, grossOf, owesBack, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
@@ -219,6 +220,8 @@ import {
   applicationAt,
   before,
   cancelOrder,
+  gaveBack,
+  shortOrder,
   decideApplication,
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, goodsInTurn, kindsSelling, shopTurns, GOODS_PAGE, pickupAvailability,
@@ -2157,7 +2160,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     order: { ...page.order, receivedAt: order.receivedAt, hereSeen: order.hereSeen },
     ...(order.point && { point: order.point }),
     ...(order.rule && { rule: order.rule }),
-    ...(amountChanged(order) ? { mayChange: false, amountChanged: true } : {}),
+    ...(amountChanged(order) ? { mayChange: false, mayCancel: undefined, amountChanged: true } : {}),
     review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
     mayReview: !review && reviewReady(order, now) === null,
     invited: { count: invites.count, names: invites.names.map(shortName), rewarded: invites.rewarded },
@@ -2722,7 +2725,8 @@ async function cancelMine(req: Request, env: Env, ctx: ExecutionContext | undefi
     const { book, order } = at;
     if (order.status === "cancelled") return json((await withOwn(db, book, order, now)) satisfies OrderPage);
     const why = shut(book, order, now);
-    if (why) return refuse(why);
+    // (有一样没货了, T198: one its shop changed may be called off after its list has closed, too)
+    if (why && !(why === "closed" && order.short)) return refuse(why);
     const done = await cancelOrder(db, order, now);
     at = await reread(db, order);
     if (done && at) {
@@ -3433,6 +3437,9 @@ async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefin
   return myOffer(db, who, offerId, now);
 }
 
+/** 有一样没货了 (T198): what a list has to put in an order, each at its price now, taxed as its shop taxes it. */
+const shelfOf = ({ items, shop }: OfferBook, now: number): Map<string, Shelf> => new Map(items.map((item) => [item.id, { id: item.id, name: item.name, variant: item.variant, unit: item.unit, price: priceAt(item, now), meal: item.meal, taxed: goodTaxes(item.taxed, shop.pays?.tax, shop.kind) }]));
+
 /** What the scale said, checked against the order: only its weighed lines, each once. Null when it isn't that. */
 function readWeights(input: unknown, order: Order): { itemId: string; actual: number | null }[] | null {
   if (!Array.isArray(input) || input.length === 0 || input.length > LINES_MAX) return null;
@@ -3467,6 +3474,10 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
   if (input.do === "cancel") {
     if (order.status === "cancelled") return order;
     ok = await cancelOrder(db, order, now);
+  } else if (input.do === "gaveback") {
+    // (T198: what was too much on one that was paid for, or all of one called off since)
+    if (!owesBack(order)) return order;
+    ok = await gaveBack(db, order, now);
   } else if (order.status === "cancelled") {
     return "cancelled";
   } else if (input.do === "seen" && typeof input.here === "number") {
@@ -3497,6 +3508,15 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
     const goods = finalGoods(lines);
     const final = goods === null ? null : goods + order.fee;
     ok = await weighOrder(db, order, weights, { lines, final }, now, by);
+  } else if (input.do === "short") {
+    // 有一样没货了 (T198). Once it's handed over, what wasn't in it is a problem to settle (订单有问题)
+    const ask = readShort(input);
+    if (!ask || order.pickedAt !== null) return "bad";
+    const got = shorten(order, ask, shelfOf(book, now), now);
+    if (!got.ok) return got.why === "all" ? "empty" : got.why === "put" ? "item" : "bad";
+    const has = new Map(book.items.map((item) => [item.id, leftOf(item)]));
+    if (got.shelf.some(({ id, sold }) => sold > (has.get(id) ?? Infinity))) return "soldout";
+    ok = await shortOrder(db, order, got, ask.out, now);
   } else {
     return "bad";
   }
@@ -3504,11 +3524,12 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
   if (!fresh) return null;
   // 订单动态: what was done, and by whom
   const step: [StepKind, string] =
-    input.do === "cancel" ? ["cancelled", ""] : input.do === "confirm" ? ["confirmed", ""] : input.do === "picked" ? [input.on ? "picked" : "unpicked", ""] : input.do === "track" ? ["track", fresh.track] : ["weighed", ""];
+    input.do === "cancel" ? ["cancelled", ""] : input.do === "confirm" ? ["confirmed", ""] : input.do === "picked" ? [input.on ? "picked" : "unpicked", ""] : input.do === "track" ? ["track", fresh.track] : input.do === "short" ? ["short", shortNote(fresh.short, order.short)] : input.do === "gaveback" ? ["back", String(owesBack(order))] : ["weighed", ""];
+  if (input.do === "short" && order.status === "new") await stepped(db, fresh.code, "confirmed", by, now);
   await stepped(db, fresh.code, step[0], by, now, step[1]);
-  if (input.do === "confirm" || input.do === "cancel" || (input.do === "picked" && input.on)) waits.push(waitedFor(order, now));
+  if (input.do === "confirm" || input.do === "cancel" || input.do === "short" || (input.do === "picked" && input.on)) waits.push(waitedFor(order, now));
   // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
-  const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track && (!order.post || order.pickedAt === null) ? "sent" : null;
+  const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track && (!order.post || order.pickedAt === null) ? "sent" : input.do === "short" ? "short" : input.do === "gaveback" ? "back" : null;
   if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
   // (邀请有礼: a friend's order in their hands thanks the number whose link it came from)
   if (order.pickedAt === null && fresh.pickedAt !== null && fresh.invitedBy && book.shop.invite) await rewardInvite(db, fresh.code, book.shop.invite, now);
