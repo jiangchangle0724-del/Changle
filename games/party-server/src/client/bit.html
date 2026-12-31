@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN" class="solo bit" data-cover="bar">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e0c22" />
+    <meta name="robots" content="noindex" />
+    <meta name="show" content="__SHOW__" />
+    <title>一起跳 · Dance Along</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/party/solo.css?v=__SOLOCSS__" />
+    <!-- (the stage is asked for once it begins: on its way behind the game that opened this page) -->
+    <link rel="preload" href="/party/stage.js?v=__STAGE__" as="script" fetchpriority="low" />
+    <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/party/env.gz?v=__ENV__" as="fetch" crossorigin fetchpriority="low" />
+    <script>
+      // a big screen or a phone, and the language of the game around it, before anything is drawn
+      (function () {
+        var q = new URLSearchParams(location.search), l = q.get("lang"), h = document.documentElement;
+        if (q.has("tv")) h.classList.remove("solo");
+        if (l !== "zh" && l !== "en") l = /^zh/i.test(navigator.language) ? "zh" : "en";
+        h.lang = l === "zh" ? "zh-CN" : "en";
+      })();
+    </script>
+  </head>
+  <body class="is-screen" data-mood="connecting">
+    <div class="world">
+      <svg class="first-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+      </svg>
+    </div>
+    <div id="app"></div>
+    <script src="/party/bit.js?v=__BIT__"></script>
+  </body>
+</html>

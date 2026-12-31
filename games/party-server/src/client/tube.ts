@@ -2,7 +2,8 @@
 // TV the whole time (YouTube's rules: never hidden, never covered, never downloaded), the same way
 // 打碟 · DJ Booth plays guests' songs (site/src/party/dj/tube.ts, whose lessons this follows):
 //   - the video is loaded and its start buffered ahead, muted (an ad may play first, muted too),
-//     then held at 0:00 with its sound on, so it starts at once when the dance's moment comes;
+//     then held at 0:00 with its sound on, so it starts at once when the dance's moment comes (a
+//     song's short turn, shared/bits.ts: held where its part starts, and every time below counts from there);
 //   - Safari, and any browser on an iPhone or iPad, plays a video with sound only after a tap on the
 //     video itself (the first time): the TV asks for it;
 //   - the player's answers come late (it's another page), so this looks at it every few
@@ -129,6 +130,8 @@ export class Tube {
   /** which player is being made (one given up on may still turn up, and isn't wanted) */
   private maker = 0;
   private video = "";
+  /** where in the video it's held and starts (s): 0, or a short turn's part */
+  private from = 0;
   /** where it is in getting ready: none, cue, buffer, hold, ready, start, on; paused mid-song */
   private step: "none" | "cue" | "buffer" | "hold" | "ready" | "start" | "on" | "paused" = "none";
   private stepAt = 0;
@@ -153,10 +156,11 @@ export class Tube {
     this.box.className = "tube-slot";
   }
 
-  /** The video to have ready (buffered and held at 0:00). */
-  load(videoId: string) {
-    if (videoId === this.video && (!this.failed || this.failedLately)) return;
+  /** The video to have ready (buffered and held at 0:00, or `fromMs` into it). */
+  load(videoId: string, fromMs = 0) {
+    if (videoId === this.video && this.from === fromMs / 1000 && (!this.failed || this.failedLately)) return;
     this.video = videoId;
+    this.from = fromMs / 1000;
     this.askedAt = performance.now();
     this.goAt = null;
     this.clearTimer();
@@ -229,7 +233,7 @@ export class Tube {
     this.fadeFrom = null;
     if (!this.p || !this.live || !this.video) return;
     this.p.pauseVideo();
-    this.p.seekTo(0, true);
+    this.p.seekTo(this.from, true);
     this.p.setVolume(100);
     this.go("hold", "buffering");
   }
@@ -304,7 +308,8 @@ export class Tube {
    * `spanMs` of measuring (a second and a half; less to start a dance held for its video again).
    */
   zero(spanMs = 1500): number | null {
-    return this.status === "playing" ? this.clock.zero(spanMs) : null;
+    const z = this.status === "playing" ? this.clock.zero(spanMs) : null;
+    return z === null ? null : z + this.from * 1000;
   }
 
   /** Look at the player (every 25 ms or so): get it ready, start it, measure it. */
@@ -334,15 +339,20 @@ export class Tube {
         if (st === CUED || st === PAUSED || st === -1) {
           p.mute();
           p.playVideo();
+          if (this.from) p.seekTo(this.from, true);
           this.go("buffer", "buffering");
         }
         break;
       case "buffer":
         // playing muted till its own picture moves (past any ad), then back to its start
-        if (st === PLAYING && t > 0.25) {
+        if (st === PLAYING && t > this.from + 0.25) {
           p.pauseVideo();
-          p.seekTo(0, true);
+          p.seekTo(this.from, true);
           this.go("hold", "buffering");
+        } else if (this.from && st === PLAYING && t > 0.25 && t < this.from - 1 && local - this.stepAt > 700) {
+          // (it began at its top all the same: over to its part)
+          p.seekTo(this.from, true);
+          this.stepAt = local;
         } else if (local - this.stepAt > 1500 && st !== PLAYING && st !== BUFFERING) p.playVideo();
         break;
       case "ready":
@@ -351,18 +361,18 @@ export class Tube {
         if (st === PLAYING && !p.isMuted() && this.goAt === null) {
           this.armed = true;
           p.pauseVideo();
-          p.seekTo(0, true);
+          p.seekTo(this.from, true);
           this.go("hold", "buffering");
         }
         break;
       case "hold":
-        if ((st === PAUSED || st === CUED) && t < 0.3) {
+        if ((st === PAUSED || st === CUED) && Math.abs(t - this.from) < 0.3) {
           p.unMute();
           this.go("ready", "ready");
           this.arm();
         } else if (local - this.stepAt > 2000) {
           p.pauseVideo();
-          p.seekTo(0, true);
+          p.seekTo(this.from, true);
           this.stepAt = local;
         }
         break;
@@ -423,7 +433,7 @@ export class Tube {
         if (this.goAt === null || !this.p) return;
         const late = pageClock() - this.goAt;
         // (a moment gone by: from as far into the song as it should be)
-        if (late > 300) this.p.seekTo(late / 1000, true);
+        if (late > 300) this.p.seekTo(this.from + late / 1000, true);
         this.p.setVolume(100);
         this.p.unMute();
         this.p.playVideo();

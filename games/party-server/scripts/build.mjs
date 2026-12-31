@@ -61,13 +61,14 @@ async function styles() {
 }
 
 // ---------- the scripts. stage: the TV's 3D (three.js), which the TV loads behind its page; camera:
-// the phone's camera mode, loaded when a player turns it on
-const scripts = { start: "src/client/start.tsx", screen: "src/client/screen.ts", stage: "src/client/stage/main.ts", join: "src/client/join.ts", moves: "src/client/moves.tsx", camera: "src/client/camera.ts" };
-const pages = { "index.html": "src/client/index.html", "screen.html": "src/client/screen.html", "solo.html": "src/client/solo.html", "join.html": "src/client/join.html", "moves.html": "src/client/moves.html" };
+// the phone's camera mode, loaded when a player turns it on; bit: the TV's page with a room
+// of its own, for a song's short turn
+const scripts = { start: "src/client/start.tsx", screen: "src/client/screen.ts", bit: "src/client/bitpage.ts", stage: "src/client/stage/main.ts", join: "src/client/join.ts", moves: "src/client/moves.tsx", camera: "src/client/camera.ts" };
+const pages = { "index.html": "src/client/index.html", "screen.html": "src/client/screen.html", "solo.html": "src/client/solo.html", "bit.html": "src/client/bit.html", "join.html": "src/client/join.html", "moves.html": "src/client/moves.html" };
 async function finish() {
   await styles();
   // (in this order: a script that names another file's mark comes after it)
-  for (const name of ["camera", "stage", "join", "screen", "moves", "start"]) {
+  for (const name of ["camera", "stage", "join", "screen", "bit", "moves", "start"]) {
     const file = `${out}/${name}.js`;
     const text = marked(await readFile(file, "utf8"));
     await writeFile(file, text);
@@ -88,7 +89,7 @@ async function finish() {
       may: ["camera", "microphone", "gyroscope", "accelerometer"],
     });
   const forGood = "  cache-control: public, max-age=31536000, immutable\n";
-  const kept = ["fonts/*", "covers/*", "people/*", "coach/*", "voice/*", "dancer.gz", "env.gz", ...["stage", "screen", "join", "moves", "start", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
+  const kept = ["fonts/*", "covers/*", "people/*", "coach/*", "voice/*", "dancer.gz", "env.gz", ...["stage", "screen", "bit", "join", "moves", "start", "camera"].map((n) => `${n}.js`), ...Object.keys(sheets)];
   await writeFile(`${root}/_headers`, [...["/party", "/party/*"].map(say), ...kept.map((p) => `/party/${p}\n${forGood}`)].join("\n"));
 }
 

@@ -29,6 +29,7 @@ import { doingAt } from "./coach/index";
 import { footOn, sheetOf, type Doing } from "./coach/moves";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
 import { stayFresh } from "./fresh";
+import { TRACKSUIT, outfitOf, suitFile } from "./stage/outfits";
 import type { Moment, Scene, Show as Show3D } from "./stage/show";
 import { loadStage } from "./stage/load";
 import type { PlayerNow } from "./stage/troupe";
@@ -40,6 +41,7 @@ import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
 import { Hud, type HudView, type LessonView, type Mood } from "./tv/hud";
 import { manTeaches } from "./speech";
 import { TeacherVoice } from "./voice";
+import { BIT, framed, tell, type Guest, type Line, type OwnRoom } from "./tv/bit";
 import { SOLO, bootOff, columnShare, coverWith, heightTaken, meetPhone, over, phoneInto, phoneUp, roomCode, underShare, type SoloStage } from "./tv/solo";
 import { allPerfectText, awardName, calls, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
@@ -53,7 +55,9 @@ const CAL_MIN_OFFSET_MS = -100;
 
 const synth = new Synth();
 const awake = new ScreenAwake();
-let sock: RoomSocket | null = null;
+let sock: Line | null = null;
+/** A song's short turn (tv/bit.ts): the room it has in this page. */
+let own: OwnRoom | null = null;
 let code: string | null = null;
 let state: RoomState | null = null;
 let routine: RoutineInfo | null = null;
@@ -173,6 +177,8 @@ let songAtSent = 0;
 let stallSent = 0;
 /** The song's video hasn't played for this long though its moment has come: the dance waits for it. */
 const STALL_MS = 1200;
+/** ...and in a short turn it isn't waited for longer than this. */
+const BIT_HELD_MS = 7000;
 /** The video tapped once while this page sets itself up (an iPhone, Safari): any song's will do. */
 const SETUP_VIDEO = SONGS[0]!.videoId;
 
@@ -186,6 +192,10 @@ function setupStep(): "sound" | "video" | "done" | "none" {
   if (!tube.armed && !tube.failedLately) return "video";
   return "done";
 }
+
+/** A short turn has begun: the stage, heavy to make, is made then. */
+let bitGo: () => void = () => {};
+const bitOn = new Promise<void>((ok) => (bitGo = ok));
 
 /** One phone by itself (tv/solo.ts): the song it's about to start, and what this page does for the phone's page over it. */
 let soloSong: string | null = null;
@@ -245,7 +255,13 @@ function songTick() {
     if (tube.status !== "idle") tube.unload();
     return;
   }
-  tube.load(cur.song.videoId);
+  // (a short turn without its song: the teacher's own drums)
+  if (own?.drums) {
+    document.body.classList.remove("has-tube");
+    if (tube.status !== "idle") tube.unload();
+    return;
+  }
+  tube.load(cur.song.videoId, cur.show.videoFrom);
   const st = state!;
   const r = routine!;
   // 暂停: the video waits where it is
@@ -261,6 +277,7 @@ function songTick() {
   // held for the video (it stopped): it keeps trying to play; once it does, where it is goes to the
   // room, and the dance starts again from there
   if (r.heldAt !== undefined) {
+    if (own && pageClock() - r.heldAt > BIT_HELD_MS && tube.status !== "tap") return own.onWithDrums();
     const z = st.phase === "dancing" && tube.playing ? tube.zero(600) : null;
     const local = performance.now();
     if (z !== null && local - songAtSent > 600) {
@@ -330,7 +347,9 @@ function renderTube() {
   const loading = tube.status === "loading" || tube.status === "buffering";
   if (!song) tubeCaption.textContent = waiting ? tr("点一下这个视频（只要这一次），歌才能出声", "Tap this video (just this once) so the songs can play with sound") : loading ? tr("正在准备视频……", "Getting the video ready…") : text[tube.status];
   else tubeCaption.textContent = waiting ? tr("第一次放歌：在这台设备上点一下视频，让它能出声", "The first song: tap the video on this device so it can play with sound") : text[tube.status];
-  tubeCaption.classList.toggle("is-warn", waiting || tube.status === "tap" || tube.status === "bad" || tube.status === "offline");
+  const tap = waiting || tube.status === "tap";
+  tubeCaption.classList.toggle("is-warn", tap || tube.status === "bad" || tube.status === "offline");
+  if (BIT) tubeBox.classList.toggle("is-tap", tap);
 }
 
 // ---------- the room
@@ -341,6 +360,8 @@ function renderTube() {
  * elsewhere the first tap starts it (wake()).
  */
 async function begin() {
+  // (a short turn waits for the game around it, or here for a tap)
+  if (BIT) return bitHere();
   synth.start();
   void awake.on();
   const hash = location.hash.replace("#", "").toUpperCase();
@@ -361,7 +382,7 @@ function wake() {
   if (!awake.held) void awake.on();
   if (!turned && sock) {
     turned = true;
-    if (!SOLO) sideways();
+    if (!SOLO && !BIT) sideways();
   }
 }
 for (const type of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(type, wake, { capture: true, passive: true });
@@ -437,7 +458,7 @@ function onMsg(m: ServerMsg) {
       rejoining = false;
       if (state.phase === "ended") leaveForTable();
       // (a dance begins: the first, or another; from a table the site has counted the first)
-      if (state.phase === "dancing" && (before === "learning" || before === "results") && routine?.routineId !== METRONOME_ID) {
+      if (state.phase === "dancing" && (before === "learning" || before === "results") && routine?.routineId !== METRONOME_ID && !BIT) {
         if (danced++) track("again", SOLO ? "one" : "tv");
         else if (!TABLE) track("start", SOLO ? "one" : "tv");
       }
@@ -447,8 +468,10 @@ function onMsg(m: ServerMsg) {
       if (state.phase === "results" && before === "dancing") {
         synth.fanfare();
         endedAt = pageClock();
-        if (results?.players.length) setTimeout(() => stage?.world.fireworks(4), 500);
+        if (results?.players.length || BIT) setTimeout(() => stage?.world.fireworks(4), 500);
+        if (BIT) setTimeout(() => leaveBit("over"), BIT_BOW_MS);
       }
+      if (BIT && state.phase === "dancing" && before === "learning") tell("dance");
       if (state.phase === "results") starring = pickStar();
       if (state.phase === "learning" || (state.phase === "dancing" && before !== "dancing" && before !== "learning")) {
         tally.clear();
@@ -573,6 +596,56 @@ function leaveForTable() {
   setTimeout(() => backToTable(over, true), 1500);
 }
 
+// ---------- a song's short turn (tv/bit.ts), over another of changle.ca's games
+
+/** Its last pose and the fireworks, then back to the game. */
+const BIT_BOW_MS = 4200;
+
+/** The page is there: the game around it says when. Opened by itself: a tap anywhere. */
+function bitHere() {
+  setLang(document.documentElement.lang === "en" ? "en" : "zh", false);
+  window.partyBit = { start: (o) => startBit(o?.people ?? []), skip: () => skipLesson(), stop: () => leaveBit("gone") };
+  if (!framed) document.addEventListener("click", () => startBit([]), { once: true });
+  // (its teacher's clothes on their way before it begins: they change into them on the stage)
+  for (const suit of new Set([TRACKSUIT.suit, outfitOf(BIT!.song).suit])) fetch(suitFile(suit)).catch(() => {});
+  render();
+  tell("here");
+}
+function startBit(people: Guest[]) {
+  if (own || !BIT) return;
+  synth.start();
+  synth.resume();
+  void awake.on();
+  // (a phone held upright has room for two beside the teacher, as they all take a bow)
+  sock = own = window.partyRoom!(BIT.song, BIT.tv ? people : people.slice(0, 2), onMsg);
+  own.begin();
+  bitGo();
+  render();
+  tell("on");
+}
+function skipLesson() {
+  if (state?.phase === "learning") own?.host({ type: "START_DANCING" });
+}
+/** Over, or stopped: quiet here, and the game around it takes over. */
+let bitLeft = false;
+function leaveBit(is: "over" | "gone") {
+  if (bitLeft) return;
+  bitLeft = true;
+  own?.end();
+  synth.hush();
+  tube.unload();
+  tell(is);
+  if (!framed) location.replace("/party");
+}
+
+/** What a short turn says of itself (tv/hud.tsx BitBar, BitBow). */
+function bitView(mood: Mood): NonNullable<HudView["bit"]> {
+  const loading = state?.phase === "learning" && routine?.leadStartAt === null;
+  const tap = loading && !own?.drums && tube.ready && !tube.armed;
+  const lesson = state?.phase === "learning" && !loading;
+  return { key: `${mood}|${loading}|${tap}|${lesson}|${bitLeft}`, tap, loading, lesson, onStop: () => leaveBit("gone"), onSkip: skipLesson, onDrums: () => own?.send({ t: "songFailed", why: "offline" }) };
+}
+
 // ---------- calibration
 
 function startCalibration(attempt: number) {
@@ -656,7 +729,7 @@ function schedule() {
     const prev = i > 0 ? p.run[i - 1]! : null;
     if (b.count === 1 && b.stage !== "countdown" && prev) p.phrase++;
     // (a song's own music plays from its intro on: the synth only teaches its moves)
-    const song = p.show.kind === "song" && (b.stage === "intro" || b.stage === "countdown" || b.stage === "dance");
+    const song = p.show.kind === "song" && (b.stage === "intro" || b.stage === "countdown" || b.stage === "dance") && !own?.drums;
     const tune = tuneFor(p.show.routine?.id);
     if (b.t >= now - 5 && !song) playBeat(synth, b, prev, p.phrase, p.show.kind === "metronome", tune ?? (p.show.kind === "song" ? bandFor(p.show.id) : null), !tune);
     // (a move learned: a firework, as the teacher says so)
@@ -831,6 +904,7 @@ function hudView(now: number): HudView {
     back: tableUrl(true),
     flat: stage === null,
     solo: SOLO,
+    bit: BIT ? bitView(mood) : null,
   };
 }
 
@@ -939,7 +1013,7 @@ let freshUntil = 0;
 
 /** What a frame looks at to know the page must be drawn again. */
 function keyOf(v: HudView): string {
-  return [v.mood, v.code, v.setup, v.card?.key, v.card?.count, v.lesson?.key, v.lesson?.title, v.lesson?.ready, v.next?.key, v.next && v.next.beats <= 4 ? Math.ceil(v.next.beats) : "", v.stage?.name, v.countdown, v.goldIn, v.clock, v.cheer, v.streak, v.note, v.players.length, getLang(), v.calibrate?.got, v.demo?.id].join("|");
+  return [v.mood, v.code, v.setup, v.bit?.key, v.card?.key, v.card?.count, v.lesson?.key, v.lesson?.title, v.lesson?.ready, v.next?.key, v.next && v.next.beats <= 4 ? Math.ceil(v.next.beats) : "", v.stage?.name, v.countdown, v.goldIn, v.clock, v.cheer, v.streak, v.note, v.players.length, getLang(), v.calibrate?.got, v.demo?.id].join("|");
 }
 
 /** The stars' sounds as they light up, a star at a time (hud.tsx's Stars, the same timing). */
@@ -1024,9 +1098,10 @@ function playersNow(local: number, now: number): PlayerNow[] {
       name: pl.name,
       look: people[pl.id]?.look ?? 0,
       ...(team !== undefined ? { team } : {}),
-      e: pu?.shown ?? 0,
+      // (a short turn's have no phone to follow: they dance along, each a little their own way)
+      e: BIT ? 0.62 + 0.3 * Math.sin(local / 900 + pl.id.length + 2.4 * (state?.players.indexOf(pl) ?? 0)) : (pu?.shown ?? 0),
       // (nodding off: the dance has been on a while and their phone lies still)
-      quiet: dancedFor > QUIET_MS && local - Math.max(pu?.at ?? -1e9, live?.at ?? -1e9) > QUIET_MS,
+      quiet: !BIT && dancedFor > QUIET_MS && local - Math.max(pu?.at ?? -1e9, live?.at ?? -1e9) > QUIET_MS,
       fan: adrift(pl.id),
       hitAt: pu?.hitAt ?? 0,
       goldAt: pu?.goldAt ?? 0,
@@ -1074,7 +1149,7 @@ function momentNow(now: number, local: number): Moment {
   const f = floor;
   const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : onNow();
   const lesson = playing.steps && (mood === "learn" || mood === "title");
-  const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, mouth: quiet ? 0 : synth.speaking(), sides: sidesNow(mood), heights: SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
+  const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, mouth: quiet ? 0 : synth.speaking(), sides: sidesNow(mood), heights: BIT && SOLO && mood === "results" && innerHeight > innerWidth ? { top: 0.2, bottom: 0.1 } : SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
   if (mood === "results") {
     const beatMs = (results && buildShow(results.routineId, "dance")?.beatMs) || 500;
     // (a song counted in long beats: its results at a livelier pace)
@@ -1246,7 +1321,7 @@ function goFlat() {
   flat.coach.attach(a);
   flat.crowd.attach(b);
 }
-void (SOLO ? phoneUp : Promise.resolve()).then(() => loadStage(reducedMotion)).then((s) => {
+void (BIT ? bitOn : SOLO ? phoneUp : Promise.resolve()).then(() => loadStage(reducedMotion)).then((s) => {
   stage = s;
   if (s) {
     s.attach(worldBox);
@@ -1302,5 +1377,5 @@ Object.assign(window, {
 setLang(getLang(), false);
 render();
 requestAnimationFrame(frame);
-if (SOLO) meetPhone(forPhone);
+if (SOLO && !BIT) meetPhone(forPhone);
 void begin();
