@@ -21,6 +21,7 @@ import { trip } from "./trip";
 import { hide } from "./hide";
 import { dance, hangon } from "./stage";
 import { spillGame as spill } from "./spill";
+import { strikeGame as strike } from "./strike";
 import { saynextGame as saynext } from "./saynext";
 import { shotGame as shot } from "./shot";
 import { topoffGame as topoff } from "./topoff";
@@ -30,4 +31,4 @@ import { undercover } from "./undercover";
 import { wheel } from "./wheel";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const GAMES: Record<GameId, GameDef<any>> = { truth, drama, rogue, trip, superlatives, king, postit, limbo, prompts, euchre, dice, freeze, wheel, undercover, tune, punchline, draw, dj, hide, lastcard, straightface, dance, hangon, passphrase, spill, crack, topoff, saynext, shot };
+export const GAMES: Record<GameId, GameDef<any>> = { truth, drama, rogue, trip, superlatives, king, postit, limbo, prompts, euchre, dice, freeze, wheel, undercover, tune, punchline, draw, dj, hide, lastcard, straightface, dance, hangon, passphrase, spill, crack, topoff, saynext, shot, strike };

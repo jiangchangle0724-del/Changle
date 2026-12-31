@@ -23,6 +23,7 @@ const FILES: { [K in GameId]?: () => Promise<{ default: View<K> }> } = {
   saynext: () => import("../online/games/TvSayNext"),
   topoff: () => import("../online/games/TvTopOff"),
   crack: () => import("../online/games/TvCrack"),
+  strike: () => import("../online/games/TvStrike"),
   tune: () => import("../party/tune/TvTune"),
   drama: () => import("../party/drama/TvDrama"),
   truth: () => import("../online/games/TvTruth"),

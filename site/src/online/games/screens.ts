@@ -25,6 +25,7 @@ const FILES: { [K in GameId]: () => Promise<NetScreen<K>> } = {
   saynext: () => import("./NetSayNext").then((m) => m.NetSayNext),
   topoff: () => import("./NetTopOff").then((m) => m.NetTopOff),
   crack: () => import("./NetCrack").then((m) => m.NetCrack),
+  strike: () => import("./NetStrike").then((m) => m.NetStrike),
   draw: () => import("./NetDraw").then((m) => m.NetDraw),
   king: () => import("./NetKing").then((m) => m.NetKing),
   prompts: () => import("./NetPrompts").then((m) => m.NetPrompts),
