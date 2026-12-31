@@ -23,10 +23,10 @@ const ACCOUNT = "utestaaaa1";
 // went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
 // file of everything, a chequing account and a card in one.
 const OPEN_CSV = "Date,Description,Amount\n10/01/2026,MAPLE BAKERY,4.50\n10/02/2026,NORTH SHORE PRODUCE,82.17\n10/05/2026,PAYROLL MAPLE CO,2500.00\n";
-const UNCLEAR_CSV = "2026-10-11,BOOKSHOP,-21.00,3400.00,3500.00\n2026-10-12,BAKERY,-6.25,3393.75,3493.75\n2026-10-13,REFUND,15.00,3408.75,3508.75\n";
+const UNCLEAR_CSV = "2026-10-11,PAPER STALL,-21.00,3400.00,3500.00\n2026-10-12,BAKERY,-6.25,3393.75,3493.75\n2026-10-13,REFUND,15.00,3408.75,3508.75\n";
 const LATER_CSV = "Date,Description,Amount\n11/02/2026,MAPLE BAKERY,4.50\n11/03/2026,TRANSIT PASS,98.00\n";
 // one statement imported on two devices before either sent it; two of its lines are two real purchases alike
-const TWICE_CSV = "Date,Description,Amount\n11/10/2026,BAKERY ON MAIN,6.75\n11/10/2026,BAKERY ON MAIN,6.75\n11/12/2026,HARDWARE STORE,23.10\n";
+const TWICE_CSV = "Date,Description,Amount\n11/10/2026,BAKERY ON MAIN,6.75\n11/10/2026,BAKERY ON MAIN,6.75\n11/12/2026,LADDER AND NAIL,23.10\n";
 const CARD_OFX = cardV2();
 const TWO_ACCOUNTS = bankV1().replace("</OFX>", `${CARD_OFX.slice(CARD_OFX.indexOf("<CREDITCARDMSGSRSV1>"), CARD_OFX.indexOf("</OFX>"))}</OFX>`);
 const file = (name: string, text: string) => ({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "text/csv", buffer: Buffer.from(text, "latin1") });
@@ -1465,7 +1465,7 @@ try {
   await page.getByRole("button", { name: "看看重复的" }).click();
   assert.deepEqual(
     (await page.locator(".copy-list li").allInnerTexts()).map((line) => line.replace(/\s+/g, " ")).sort(),
-    ["Bakery On Main -$6.75 11 月 10 日", "Bakery On Main -$6.75 11 月 10 日", "Hardware Store -$23.10 11 月 12 日"],
+    ["Bakery On Main -$6.75 11 月 10 日", "Bakery On Main -$6.75 11 月 10 日", "Ladder and Nail -$23.10 11 月 12 日"],
   );
   await screen(page, "ledger-twice");
   await page.getByRole("button", { name: "删掉这些重复的" }).click();
@@ -2700,8 +2700,8 @@ try {
   await title(page, "Transactions").waitFor();
   await only.getByRole("heading").getByText("Eating out", { exact: true }).waitFor();
   await only.getByText("October 2026", { exact: true }).waitFor();
-  // The earlier invented cafe line contributes $4.50 alongside the new $400 dinner.
-  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$404.50");
+  // The bakery's line of before contributes $4.50 alongside the new $400 dinner, and the sample's one at an A&W, which the app knows by itself, $9.75.
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$414.25");
   await page.goBack();
   await title(page, "Month in review").waitFor();
   await railLanguage(page, "中文");

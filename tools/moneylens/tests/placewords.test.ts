@@ -33,6 +33,8 @@ test("a line that names no merchant the app knows is filed by such a word, and s
   assert.equal(filed("Nuthatch Dental"), "health");
   assert.equal(filed("NUTHATCH RENT A CAR"), "travel");
   assert.equal(filed("NUTHATCH TOYOTA RICHMOND"), "transport");
+  assert.equal(filed("NUTHATCH COURT RENT"), "housing");
+  assert.equal(filed("STRATA PLAN BCS1234"), "housing");
   // whole words only
   assert.equal(filed("NUTHATCH SUSHIMAN TRADING"), null);
   assert.equal(filed("NUTHATCH TRADING"), null);
@@ -54,7 +56,7 @@ test("two that say the same are sure; of two that say two things, the one that e
   assert.equal(filed("CAFE AT THE MUSEUM"), null);
   assert.equal(filed("PARKING HOTEL NUTHATCH"), null);
   // people file what they spend on their animals apart, and a kitchen's supplies are no meal
-  for (const text of ["NUTHATCH ANIMAL HOSPITAL", "NUTHATCH VETERINARY HOSPITAL", "PET HOTEL NUTHATCH", "NUTHATCH DOG DAYCARE", "NUTHATCH RESTAURANT SUPPLY"]) assert.equal(filed(text), null, text);
+  for (const text of ["NUTHATCH ANIMAL HOSPITAL", "NUTHATCH VETERINARY HOSPITAL", "PET HOTEL NUTHATCH", "NUTHATCH DOG DAYCARE", "NUTHATCH RESTAURANT SUPPLY", "RENT A TOOL NUTHATCH"]) assert.equal(filed(text), null, text);
   assert.equal(filed("NUTHATCH HOT DOGS"), "dining");
 });
 
