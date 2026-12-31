@@ -1276,6 +1276,13 @@
     grid-column: 2;
   }
 }
+/* (two buttons on the narrowest phones: a word stays in one piece) */
+@media (max-width: 340px) {
+  .tg-foot .ui-button {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+}
 /* on the big screen: that game's own stage and subtitles (styles/tv-drama.css), the whole line at once */
 .tg-tvact .tg-act-title > strong {
   padding: 18px 48px;
