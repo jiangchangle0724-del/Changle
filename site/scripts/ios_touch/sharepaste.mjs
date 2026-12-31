@@ -17,8 +17,8 @@ const simctl = (...a) => run("xcrun", ["simctl", ...a], a[0] === "pbcopy" ? "not
 
 export default async (h) => {
   for (const [name, data] of [
-    ["link-alone", { title: "来坐 ABCD 这桌", url }],
     ["words-and-link", { title: "changle", text: "来坐 ABCD 这桌，点开就能玩", url }],
+    ["link-alone", { title: "来坐 ABCD 这桌", url }],
   ]) {
     await h.open("/g/draw-and-guess/guess");
     h.check(await h.seen(".draw-choice", 20000), `${name}: a page to share from`);
@@ -57,12 +57,17 @@ export default async (h) => {
     await h.wait(5000);
     h.say(`${name}: PASTED INTO A PAGE'S FIELD:`, JSON.stringify(await h.js("document.querySelector('.paste-in').value").catch((e) => String(e).slice(0, 80))));
     await h.shot(`${name}-2-page`);
-    // into a phone app's own field
+    if (name !== "link-alone") continue;
+    // into a phone app's own field, as a person does it: a long press, then Paste; and a line of plain words after it, to
+    // know that pasting there works at all
     h.say(`${name}: Messages:`, simctl("openurl", "booted", "sms:6045550123").trim() || "asked for");
     await h.wait(20000);
+    await h.finger({ do: "native", note: "the link" }, 300_000);
     await h.shot(`${name}-3-messages`);
-    await h.finger({ do: "key", key: "v", app: "com.apple.MobileSMS" });
-    await h.wait(8000);
-    await h.shot(`${name}-4-pasted`);
+    simctl("openurl", "booted", "sms:6045550199");
+    await h.wait(12000);
+    run("xcrun", ["simctl", "pbcopy", "booted"], "plain words");
+    await h.finger({ do: "native", note: "plain words" }, 300_000);
+    await h.shot(`${name}-4-plain`);
   }
 };

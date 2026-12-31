@@ -62,6 +62,25 @@ final class Finger: XCTestCase {
     glass.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: x, dy: y))
   }
 
+  /// Pasted as a person does: a long press in the app's own field, then Paste. What the field held before and after goes to the log.
+  func native(_ id: String, _ note: String) {
+    let app = XCUIApplication(bundleIdentifier: id)
+    let any = app.descendants(matching: .any)
+    let field = [app.textViews.firstMatch, app.textFields["messageBodyField"].firstMatch, app.textFields.firstMatch].first { $0.waitForExistence(timeout: 12) }
+    guard let field else { return print("NATIVE \(note): no field in \(id), state \(app.state.rawValue)") }
+    print("NATIVE \(note): the field before:", field.value ?? "nil", field.frame)
+    field.press(forDuration: 1.3)
+    let paste = any.matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
+    if paste.waitForExistence(timeout: 15) {
+      print("NATIVE \(note): Paste is there at", paste.frame)
+      paste.tap()
+    } else {
+      print("NATIVE \(note): no Paste; the menu has", app.menuItems.allElementsBoundByIndex.map(\.label))
+    }
+    sleep(6)
+    print("NATIVE \(note): the field after:", field.value ?? "nil")
+  }
+
   func testWork() {
     continueAfterFailure = true
     let end = Date().addingTimeInterval(40 * 60)
@@ -76,6 +95,7 @@ final class Finger: XCTestCase {
       case "hold": here.press(forDuration: number("s"))
       // (an experiment: Command-V in the app that's named, and what kinds of thing the clipboard holds)
       case "key": XCUIApplication(bundleIdentifier: want["app"] as? String ?? "com.apple.mobilesafari").typeKey(want["key"] as? String ?? "v", modifierFlags: .command)
+      case "native": native(want["app"] as? String ?? "com.apple.MobileSMS", want["note"] as? String ?? "")
       case "types": print("THE CLIPBOARD HOLDS", UIPasteboard.general.types, "a link:", UIPasteboard.general.hasURLs, "words:", UIPasteboard.general.hasStrings)
       case "pull": here.press(forDuration: number("s"), thenDragTo: place(number("tx"), number("ty")), withVelocity: XCUIGestureVelocity(rawValue: CGFloat(number("speed"))), thenHoldForDuration: number("end"))
       default: break
