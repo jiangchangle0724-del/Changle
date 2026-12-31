@@ -1,6 +1,7 @@
 import type { T } from "../i18n";
 import type { Season } from "../shared/season";
 import { DARES, SECRETS, TRUTHS, type Heat, type Prompt } from "./truthDare";
+import { GUEST_DARES, type Guest, type GuestCard } from "./truthGuests";
 import { WORLD_DARES, WORLD_SECRETS, WORLD_TRUTHS, type From, type WorldCard } from "./truthWorld";
 
 /*
@@ -251,50 +252,60 @@ const FESTIVE_SECRETS: Festive[] = [
 ];
 
 export type CardKind = "truth" | "dare" | "secret";
-export type Card = Prompt & { season?: Season; from?: From; dry?: T };
+export type Card = Prompt & { season?: Season; from?: From; dry?: T; guest?: Guest };
 
 const DECK: Record<CardKind, Card[]> = { truth: TRUTHS, dare: DARES, secret: SECRETS };
 export const FESTIVE: Record<CardKind, readonly (Prompt & { season: Season })[]> = { truth: FESTIVE_TRUTHS, dare: FESTIVE_DARES, secret: FESTIVE_SECRETS };
 /** From around the world (truthWorld.ts). */
 export const WORLD: Record<CardKind, readonly WorldCard[]> = { truth: WORLD_TRUTHS, dare: WORLD_DARES, secret: WORLD_SECRETS };
-/** The festive ones' places start here, and the world's here, out of the deck's way: a game under way keeps its cards as places, and the deck still grows. */
+/** Played with a piece of another game (truthGuests.ts). */
+export const GUEST: Record<CardKind, readonly GuestCard[]> = { truth: [], dare: GUEST_DARES, secret: [] };
+/** The festive ones' places start here, the world's here, and the guests' here, out of the deck's way: a game under way keeps its cards as places, and the deck still grows. */
 const FEASTS_FROM = 1000;
 const WORLD_FROM = 2000;
+const GUESTS_FROM = 3000;
 
 /** The card at this place in its kind's list: how a game keeps a card, and a pile the cards to come. */
-export const cardAt = (kind: CardKind, at: number): Card | undefined => (at < FEASTS_FROM ? DECK[kind][at] : at < WORLD_FROM ? FESTIVE[kind][at - FEASTS_FROM] : WORLD[kind][at - WORLD_FROM]);
+export const cardAt = (kind: CardKind, at: number): Card | undefined => (at < FEASTS_FROM ? DECK[kind][at] : at < WORLD_FROM ? FESTIVE[kind][at - FEASTS_FROM] : at < GUESTS_FROM ? WORLD[kind][at - WORLD_FROM] : GUEST[kind][at - GUESTS_FROM]);
 
 /** The places of the cards a table may be dealt at this heat, on this night. */
 export const placesOf = (kind: CardKind, heat: Heat, season: Season | undefined): number[] => [
   ...DECK[kind].flatMap((c, i) => (c.heat === heat ? [i] : [])),
   ...FESTIVE[kind].flatMap((c, i) => (c.heat === heat && c.season === season ? [FEASTS_FROM + i] : [])),
   ...WORLD[kind].flatMap((c, i) => (c.heat === heat ? [WORLD_FROM + i] : [])),
+  ...GUEST[kind].flatMap((c, i) => (c.heat === heat && (!c.season || c.season === season) ? [GUESTS_FROM + i] : [])),
 ];
 
 /** Whether a card kept in a pile is still one to deal: of its heat, and of tonight if it's a feast's (a pile outlives the feast, and a new version). */
 export const dealsNow = (card: Card | undefined, heat: Heat, season: Season | undefined): card is Card => card?.heat === heat && (!card.season || card.season === season);
 
+/** One card in this many is played with a piece of another game: a minute each, so a treat and not every time. */
+const GUEST_EVERY = 6;
+
 /**
  * A shuffled pile, dealt from its end, with the cards that aren't everyday ones spread through it, in
  * threes: tonight's feast's, one from around the world, an everyday one. When the feast's have all been
- * dealt (or it's no feast), one from around the world and two everyday ones. A pile without any of the
- * two stays as it is.
+ * dealt (or it's no feast), one from around the world and two everyday ones. Every other three, the last
+ * of them is a guest's. A pile without any of the three stays as it is.
  */
 export function woven<X>(pile: X[], cardOf: (x: X) => Card | undefined): X[] {
   const feast: X[] = [];
   const world: X[] = [];
+  const guests: X[] = [];
   const rest: X[] = [];
   for (const x of pile) {
     const card = cardOf(x);
-    (card?.season ? feast : card?.from ? world : rest).push(x);
+    (card?.guest ? guests : card?.season ? feast : card?.from ? world : rest).push(x);
   }
-  if (!feast.length && !world.length) return pile;
+  if (!feast.length && !world.length && !guests.length) return pile;
   const out: X[] = [];
-  while (feast.length || world.length || rest.length) {
+  for (let three = 0; feast.length || world.length || guests.length || rest.length; three++) {
     const first = feast.length ? [feast.pop()] : [];
     // (an everyday one in the place of each that has run out)
     const next = [...first, world.length ? world.pop() : rest.pop()];
-    while (next.length < 3) next.push(rest.pop());
+    const guest = guests.length && three % (GUEST_EVERY / 3) === 0 ? guests.pop() : undefined;
+    while (next.length < (guest === undefined ? 3 : 2)) next.push(rest.pop());
+    next.push(guest);
     out.push(...next.filter((x) => x !== undefined));
   }
   return out.reverse();
@@ -323,9 +334,9 @@ export const placeOf = (kind: CardKind, zh: string): number | undefined => {
   return feast >= 0 ? FEASTS_FROM + feast : undefined;
 };
 
-type Sizes = Record<CardKind, number> & { /** (a game from before 2026-12-26 has none of them) */ world?: Record<CardKind, number> };
+type Sizes = Record<CardKind, number> & { /** (a game from before 2026-12-26 has none of them) */ world?: Record<CardKind, number>; /** (...and one from before the 31st none of these) */ guest?: number };
 /** How many cards each kind has, the feasts' aside: a game under way keeps this with its piles (`grown`). */
-export const deckSizes = (): Sizes => ({ truth: TRUTHS.length, dare: DARES.length, secret: SECRETS.length, world: { truth: WORLD_TRUTHS.length, dare: WORLD_DARES.length, secret: WORLD_SECRETS.length } });
+export const deckSizes = (): Sizes => ({ truth: TRUTHS.length, dare: DARES.length, secret: SECRETS.length, world: { truth: WORLD_TRUTHS.length, dare: WORLD_DARES.length, secret: WORLD_SECRETS.length }, guest: GUEST_DARES.length });
 
 /**
  * The piles of a game that was going when new cards went up ("truth3": places still to come): the new ones
@@ -335,13 +346,14 @@ export const deckSizes = (): Sizes => ({ truth: TRUTHS.length, dare: DARES.lengt
 export function grown(piles: Record<string, number[]>, was: Sizes | undefined, shuffle: (a: number[]) => number[]): Record<string, number[]> {
   const now = deckSizes();
   const kinds: CardKind[] = ["truth", "dare", "secret"];
-  if (was && kinds.every((k) => was[k] === now[k] && was.world?.[k] === now.world?.[k])) return piles;
+  if (was && was.guest === now.guest && kinds.every((k) => was[k] === now[k] && was.world?.[k] === now.world?.[k])) return piles;
   return Object.fromEntries(
     Object.entries(piles).map(([key, pile]) => {
       const kind = key.slice(0, -1) as CardKind;
       const from = was?.[kind] ?? Math.max(-1, ...pile.filter((i) => i < FEASTS_FROM)) + 1;
       const abroad = WORLD_FROM + (was?.world?.[kind] ?? 0);
-      const more = pile.length ? placesOf(kind, Number(key.slice(-1)) as Heat, undefined).filter((i) => (i < FEASTS_FROM ? i >= from : i >= abroad)) : [];
+      const lent = GUESTS_FROM + (was?.guest ?? 0);
+      const more = pile.length ? placesOf(kind, Number(key.slice(-1)) as Heat, undefined).filter((i) => (i < FEASTS_FROM ? i >= from : i < GUESTS_FROM ? i >= abroad : i >= lent)) : [];
       return [key, more.length ? woven(shuffle([...pile, ...more]), (i) => cardAt(kind, i)) : pile];
     }),
   );
