@@ -67,6 +67,8 @@ export type RoomData = {
   tv?: { id: string; at: number } | null;
   /** big screens connected right now */
   screens?: number;
+  /** none of them can be heard (setMute) */
+  mute?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
   v: number;
@@ -432,6 +434,13 @@ export class RoomEngine {
       def.screenGone(this.d.game!.s, gone!, this.api());
       this.out.changed = true;
     }
+  }
+
+  /** Whether nothing can be heard from any big screen here: they say so themselves (worker/index.ts counts them, and the phones that are one). */
+  setMute(on: boolean) {
+    if (!!this.d.mute === on) return;
+    this.d.mute = on || undefined;
+    this.out.changed = true;
   }
 
   /** Whether this table's big screen can show another table instead: there is one (else "screen"), and nobody is at the table it shows (else "taken"; who was there last week doesn't count). */
@@ -1008,6 +1017,7 @@ export class RoomEngine {
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
+      ...(d.mute ? { mute: true } : {}),
       ...(d.hush ? { hush: true } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),

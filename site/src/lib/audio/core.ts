@@ -314,6 +314,17 @@ export function unlockAudio() {
 }
 
 /**
+ * Somebody says there is no sound, though all looks well from here: a new context, made inside their tap. (An iPhone that plays into
+ * nothing says it runs: see the top of this file. This is what 「没声音？」 does.)
+ */
+export function renewAudio() {
+  if (!enabled || lent) return;
+  rebuild();
+  arm();
+  onGesture();
+}
+
+/**
  * On an iPhone or iPad: the sound is YouTube's player's from now on (打碟 on the phone that is the TV), ours stays
  * stopped till it's given back. Steve on Dec 24, his iPhone on the TV: "为什么放一会会自动停下来": a tap on the
  * page, the window's focus coming back, or the little sound of someone sitting down started ours again, the

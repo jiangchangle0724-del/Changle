@@ -22,8 +22,10 @@ import type { LINE_STRINGS } from "./i18n-line";
 import type { PRESENT_STRINGS } from "./i18n-present";
 import type { PARTY_STRINGS } from "./i18n-party";
 import type { REFER_STRINGS } from "./i18n-refer";
+import type { REPORT_STRINGS } from "./i18n-report";
 import type { FILE_STRINGS } from "./i18n-file";
 import type { MOMENT_STRINGS } from "./i18n-moments";
+import type { SHORT_STRINGS } from "./i18n-short";
 import type { MAKE_STRINGS } from "./i18n-make";
 import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
@@ -202,6 +204,10 @@ const STRINGS = {
   noteLess: { zh: "收起", en: "Show less" },
   joinedSee: { zh: "，看名单", en: ", see the list" },
   joinedCount: { zh: "{n} 单跟团", en: "{n} joined" },
+  rpShop: { zh: "这家店有问题？告诉温村好物", en: "Report this shop" },
+  rpGood: { zh: "这样东西有问题？告诉温村好物", en: "Report this item" },
+  rpSilent: { zh: "店家两天没回？告诉温村好物", en: "No answer in two days? Tell Van Finds" },
+  privacyTold: { zh: "你告诉温村好物哪家店有问题，写的话和留的联系方式只有温村好物的人看得到，店家看不到，半年后删掉。", en: "If you tell Van Finds that something's wrong with a shop, only Van Finds reads what you write and how to reach you. The shop doesn't. It's deleted after six months." },
   footOpen: { zh: "想开一家自己的小店？温村好物不抽成", en: "Want a shop of your own? Van Finds takes no cut" },
   notFoundTitle: { zh: "没有这一页", en: "No such page" },
   notFoundBody: { zh: "链接可能不全。回到商家发的那条消息，再点一次。", en: "The link may be incomplete. Go back to the merchant's message and tap it again." },
@@ -963,6 +969,24 @@ const STRINGS = {
   livePaid: { zh: "商家收到了你的付款", en: "The merchant got your payment" },
   liveArrived: { zh: "到货了！", en: "The goods are in!" },
   liveDone: { zh: "订单完成了", en: "Your order is done" },
+  liveShort: { zh: "店家改了这一单", en: "The shop changed your order" },
+  liveBack: { zh: "店家说钱退给你了", en: "The shop says it's given you your money back" },
+  shortTitle: { zh: "有东西没货了，店家改了这一单", en: "Something ran out, so the shop changed your order" },
+  shortNone: { zh: "没货了", en: "ran out" },
+  shortFewer: { zh: "只有 {q}（你点了 {was}）", en: "only {q} left (you ordered {was})" },
+  shortPut: { zh: "换成了 {name} × {q}", en: "Instead: {name} × {q}" },
+  shortNow: { zh: "现在一共 {m}，原来 {was}", en: "Now {m}, was {was}" },
+  shortGive: { zh: "你多付了 {m}，店家会退给你。", en: "You've paid {m} too much. The shop will give it back." },
+  shortGave: { zh: "你多付的 {m}，店家说已经退给你了。", en: "The shop says it's given back the {m} you paid too much." },
+  shortChip: { zh: "店家改过", en: "Changed by the shop" },
+  goneGive: { zh: "你付过的 {m}，店家会退给你。", en: "You paid {m}. The shop will give it back." },
+  goneGave: { zh: "你付过的 {m}，店家说已经退给你了。", en: "The shop says it's given back the {m} you paid." },
+  shortNot: { zh: "不想要了，取消这一单", en: "Cancel the order instead" },
+  ifOut: { zh: "万一有一样没货", en: "If something runs out" },
+  ifOutAsk: { zh: "先问我", en: "Ask me first" },
+  ifOutLeave: { zh: "去掉它", en: "Leave it out" },
+  ifOutAlike: { zh: "换差不多的", en: "Swap in something similar" },
+  ifOutNone: { zh: "整单不要了", en: "Cancel the order" },
   liveCancelled: { zh: "订单被取消了", en: "Your order was cancelled" },
   seq: { zh: "第 {n} 位", en: "No. {n}" },
   statusCancelled: { zh: "已取消", en: "Cancelled" },
@@ -1156,7 +1180,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof REFER_STRINGS | keyof typeof FILE_STRINGS | keyof typeof MOMENT_STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof REPORT_STRINGS | keyof typeof SHORT_STRINGS | keyof typeof REFER_STRINGS | keyof typeof FILE_STRINGS | keyof typeof MOMENT_STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts), 送礼物's (src/client/i18n-present.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */

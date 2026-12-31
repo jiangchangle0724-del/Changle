@@ -2,7 +2,7 @@
 // the clocks did not go back on 1 November 2026. Times come from the time-zone database, never a
 // fixed offset, so the last change (2 November 2025) still reads right too.
 import { describe, expect, it } from "vitest";
-import { addDays, fromVan, nightsEnd, vanIso, vanParts, windowOf } from "../src/time";
+import { bookedAllDay, addDays, fromVan, nightsEnd, vanIso, vanParts, windowOf } from "../src/time";
 
 describe("Vancouver time", () => {
   it("writes an instant with the offset in force that day", () => {
@@ -29,6 +29,23 @@ describe("Vancouver time", () => {
     expect(w.fromMs).toBe(Date.parse("2026-10-31T07:00:00Z"));
     expect(w.toMs).toBe(Date.parse("2026-11-14T07:00:00Z"));
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("a place booked from morning till night", () => {
+  it("is a day, not hours (the PNE's Goldeneyes, 12 January 2027)", () => {
+    const booked = (start: string, end: string | null, allDay = false) => bookedAllDay({ start, end, allDay });
+    expect(booked("2027-01-12T07:00:00-07:00", "2027-01-12T22:00:00-07:00")).toBe(true);
+    // their other games; a plunge open all day; a sale from nine; a run of days; days without hours
+    for (const [a, b, c] of [
+      ["2027-01-05T19:30:00-07:00", "2027-01-05T22:30:00-07:00"],
+      ["2027-01-01T08:45:00-07:00", "2027-01-01T22:00:00-07:00"],
+      ["2027-01-09T09:00:00-07:00", "2027-01-09T16:00:00-07:00"],
+      ["2027-01-08T07:00:00-07:00", "2027-01-10T19:00:00-07:00"],
+      ["2027-01-12", "2027-01-12", true],
+      ["2027-01-12T07:00:00-07:00", null],
+    ] as [string, string | null, boolean?][])
+      expect(booked(a, b, c)).toBe(false);
   });
 });
 

@@ -13,9 +13,6 @@
   isolation: isolate;
   height: calc(var(--u) * 338);
   margin-inline: calc(-1 * var(--gutter));
-  overflow: hidden;
-  overflow: visible clip;
-  overflow: clip visible;
   outline: none;
   cursor: grab;
   /* a finger moving up or down scrolls the page; sideways it turns the table */
@@ -23,6 +20,14 @@
 }
 .lazy-susan[data-held] {
   cursor: grabbing;
+}
+/* It is wider than a phone, and the page cuts it off at its sides (#root, styles/global.css). Not this box: an iPhone cuts
+   a box with layers in it off at its foot as well, whatever the other axis says, and the balloons that hang under the table
+   on New Year's ended in a straight line (Steve, 2026-12-30). */
+@supports not (overflow: clip) {
+  .lazy-susan {
+    overflow: hidden;
+  }
 }
 .lazy-susan img {
   display: block;
@@ -350,15 +355,6 @@
   }
 }
 
-/* a tablet: room for the whole rim (the empty corners of the tilted picture reach past the page) */
-@media (min-width: 720px) {
-  .lazy-susan {
-    overflow: visible;
-  }
-  #root:has(.lazy-susan) {
-    overflow-x: clip;
-  }
-}
 /* a computer: the table in a column of its own */
 @media (min-width: 900px) and (min-height: 521px) {
   .lazy-susan {

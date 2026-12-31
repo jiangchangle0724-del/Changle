@@ -13,7 +13,7 @@ import { GHOST } from './chase';
 import { h } from './dom';
 import { glove } from './glyphs';
 import { icon } from './icons';
-import { copy } from './invite';
+import { copy, withLink } from './invite';
 import { box, CARD, drawBack, drawLogo, INK, openPicture, PAPER, picture, SUN, svgPicture, words } from './share-card';
 import type { Sheet } from './sheet';
 
@@ -144,7 +144,7 @@ export function openChaseCard(m: ChaseCard, o: { link: () => Promise<{ friend: s
     const w = chaseWords({ name: m.name, t: m.t, lang: getLang(), ...(m.beat ? { beat: m.beat } : {}) });
     if (canShare) {
       try {
-        await navigator.share({ title: w.title, text: w.title, url });
+        await navigator.share(withLink(w.title, url));
         o.sent();
         return;
       } catch (e) {

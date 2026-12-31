@@ -256,6 +256,121 @@
 .dm-type-paper h2 i.is-still {
   visibility: hidden;
 }
+/* what it tries before there's a title: a line typed, and struck out again */
+.dm-type-paper h2 em {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0.5em;
+  border-radius: 0.12em;
+  background: rgba(0, 0, 0, 0.16);
+  vertical-align: 0.08em;
+  animation: dm-draft 4.2s steps(1) both;
+}
+.dm-type-paper h2 em::after {
+  position: absolute;
+  top: 50%;
+  left: -2%;
+  width: 104%;
+  height: 0.11em;
+  border-radius: 0.06em;
+  background: var(--velvet);
+  content: "";
+  translate: 0 -50%;
+  scale: 0 1;
+  transform-origin: left;
+  animation: dm-struck 4.2s var(--ease-out) both;
+}
+@keyframes dm-draft {
+  8% {
+    width: calc(var(--w) * 0.12);
+  }
+  13% {
+    width: calc(var(--w) * 0.24);
+  }
+  17% {
+    width: calc(var(--w) * 0.4);
+  }
+  28% {
+    width: calc(var(--w) * 0.52);
+  }
+  32% {
+    width: calc(var(--w) * 0.66);
+  }
+  37% {
+    width: calc(var(--w) * 0.84);
+  }
+  46%,
+  92% {
+    width: var(--w);
+    opacity: 1;
+  }
+  93%,
+  to {
+    width: 0;
+    opacity: 0;
+  }
+}
+@keyframes dm-struck {
+  0%,
+  68% {
+    scale: 0 1;
+  }
+  78%,
+  to {
+    scale: 1 1;
+  }
+}
+/* a sheet that didn't make it: up out of the machine, and over its shoulder */
+.dm-type-ball {
+  position: absolute;
+  z-index: 2;
+  top: 22%;
+  left: 50%;
+  width: 15%;
+  overflow: visible;
+  opacity: 0;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  animation: dm-tossed 1.3s linear;
+}
+.dm-type-ball path {
+  fill: #fffaf0;
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.dm-type-ball .is-fold {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.22);
+}
+@keyframes dm-tossed {
+  0% {
+    transform: translate(-50%, 0) scale(2.6, 1.5);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(-50%, 0) scale(1.5) rotate(-20deg);
+    opacity: 1;
+  }
+  22% {
+    transform: translate(-50%, 0) rotate(20deg);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.6, 1);
+  }
+  52% {
+    transform: translate(110%, -250%) rotate(200deg);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  92% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(270%, 230%) rotate(430deg);
+    opacity: 0;
+  }
+}
 @keyframes dm-caret {
   to {
     opacity: 0;
@@ -527,8 +642,11 @@
   .dm-type-paper,
   .dm-type.is-done .dm-type-paper,
   .dm-type-paper h2 i,
+  .dm-type-paper h2 em,
+  .dm-type-paper h2 em::after,
   .dm-type-paper li.is-in .dm-type-face,
-  .dm-type-keys circle {
+  .dm-type-keys circle,
+  .dm-type-ball {
     animation: none;
   }
 }

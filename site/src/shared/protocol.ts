@@ -4,7 +4,7 @@
  */
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
-import type { Cat } from "../data/prompts";
+import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
@@ -673,7 +673,10 @@ export type PromptsView = {
   next?: string;
   /** cards dealt this game, with the one that's out (12-22) */
   n?: number;
-  card: (T & { cat?: Cat }) | null;
+  card: (T & { cat?: Cat; /** one of 限定's (12-30) */ season?: Fest }) | null;
+  /** 限定 (12-30): whose nights these are, if they have cards here, and whether the host lets them in */
+  fest?: Fest | null;
+  festive?: boolean;
   /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
   own?: boolean;
   ai?: boolean;
@@ -1724,6 +1727,8 @@ export type RoomView = {
   placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
+  /** there is a big screen (or a phone that is one), and nothing can be heard from any: the phones sound what they'd leave to it */
+  mute?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1803,6 +1808,8 @@ export type ClientMsg =
   | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
+  /** from a big screen: nothing can be heard from it (nobody has tapped it yet, or its sound is off), or now it can */
+  | { t: "mute"; on: boolean }
   | { t: "ping"; c: number };
 
 export type ErrorCode = "no-room" | "exists" | "full" | "kicked" | "bad" | "busy" | "paused" | "banned";
