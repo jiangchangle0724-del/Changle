@@ -156,8 +156,6 @@ test('a dare that is 木头人: the big screen plays it, or their own phone if t
   await page.goto('/t/EARS');
   await expect(page.locator('.lobby-actions .btn-primary')).toBeVisible();
   await touch(page);
-  // (from here on: in a browser that sounds without a tap, as this one does, the music's first beats can come before the table's page has it wait)
-  await heard(page);
   does(ME, { a: 'start', game: 'truth' });
   await expect(page.locator('.lobby')).toHaveCount(0, { timeout: 10_000 });
   lay({ phase: 'card', chosen: ME, kind: 'dare', prompt: 3000 + GUEST_DARES.findIndex(c => c.guest.game === 'freeze') });
@@ -209,6 +207,11 @@ test('at the door: no music before it sits, and not a sound when a big screen is
   await listen(page);
   await table(page, 'EARS', { tv: true });
   await page.addInitScript(() => (localStorage.removeItem('lazysusan.name'), sessionStorage.clear()));
+  // (the table's own page comes after the music could: its first beats used to slip out in between)
+  await page.route(/\/assets\/OnlineRoom-[^/]*\.js$/, async route => {
+    await new Promise(ok => setTimeout(ok, 900));
+    await route.fallback();
+  });
   await page.goto('/t/EARS');
   const dice = page.locator('.dress-dice');
   await expect(dice).toBeVisible();

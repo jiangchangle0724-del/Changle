@@ -59,6 +59,11 @@ export function useQuietDoor(waits: boolean) {
   }, [waits]);
 }
 
+/** The table's page is here: from now on it says when the music waits (`useQuietDoor` has had its turn by then). */
+export function useDoor() {
+  useEffect(() => void import("../lib/music").then((m) => window.setTimeout(m.openDoor)), []);
+}
+
 /** Keeps a phone at a table quiet while the big screen has the sound, and says whether it does. */
 export function useOneSound(room: RoomView | null, me: string): boolean {
   const picked = usePicked();
