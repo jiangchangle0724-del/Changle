@@ -12,7 +12,7 @@ import { firstBudgets } from "../src/app/budgetset";
 import { homeOf } from "../src/app/home";
 import { leftToSpend } from "../src/app/left";
 import { accounts, groupOf, preview, save, txns } from "../src/app/ledger";
-import { overviewData } from "../src/app/overview";
+import { overviewData, overviewOf } from "../src/app/overview";
 import { allKnown, paidOver, reachOf, stoppedAt } from "../src/app/reach";
 import { reportOf } from "../src/app/report";
 import { storyOf } from "../src/app/yearstory";
@@ -144,6 +144,8 @@ test("somebody new is told how much of a time the statements tell of: on the hom
   const home = homeOf(store, TODAY, 6).months[0]!;
   assert.deepEqual([home.standing("2026-11"), home.standing("2026-12")], [{ since: "2026-11-12" }, { to: "2026-12-12" }]);
   assert.equal(reportOf(store, "2026").currencies[0]!.since, "2026-11-12");
+  // (day by day it stops where they do, not on a level line to today)
+  assert.deepEqual([overviewOf(store, { month: "2026-12", today: TODAY }).currencies[0]!.current.length, overviewOf(store, { month: "2026-11", today: TODAY }).currencies[0]!.current.length], [12, 30]);
   const cover = (question: string) => { const it = ask(question, store, TODAY); assert.ok(it.status === "answer", question); return [it.results.length, it.cover]; };
   assert.deepEqual(cover("这个月花了多少"), [1, { to: "2026-12-12" }]);
   assert.deepEqual(cover("今年一共花了多少"), [1, { since: "2026-11-12", to: "2026-12-12" }]);

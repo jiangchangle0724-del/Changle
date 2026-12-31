@@ -99,9 +99,13 @@ export const begunOn = (store: Store, currency?: string): Day | null => onceFor(
   return first;
 });
 
+/** The last day that anything tells of: any account in use, or where they all stopped. */
+export const lastKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day =>
+  spent(reach, currency).filter((r) => inUse(r, today)).map((r) => r.seen).sort().at(-1) ?? allKnown(reach, today, currency);
+
 /** How far the statements go, seen from a day they may not reach: all of them, or some. */
 export function knownTo(reach: ReadonlyMap<string, Reach>, today: Day, from: Day, currency?: string): Cover | null {
-  const first = allKnown(reach, today, currency), last = spent(reach, currency).filter((r) => inUse(r, today)).map((r) => r.seen).sort().at(-1) ?? first;
+  const first = allKnown(reach, today, currency), last = lastKnown(reach, today, currency);
   return from > last ? { to: last } : from > first ? { to: first, some: true } : null;
 }
 
