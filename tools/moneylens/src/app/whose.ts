@@ -2,6 +2,7 @@
 import { dayNumber, isDay } from "../core/dates";
 import { plain } from "../core/marks";
 import type { Account, AccountKind, CsvLayout, ParsedStatement, Wallet } from "../core/model";
+import { anyones, BANKED, CARDED, PAID, savings, wordsOf } from "../core/kinds";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import type { Table } from "./importing";
@@ -20,20 +21,6 @@ export type Whose =
   | { to: "new"; account: Omit<Account, "id">; because: "file" | "guess" | "unsure" | "renewed"; maybe?: Account[] };
 
 const WALLET: Record<Wallet, string> = { cash: "Cash", alipay: "Alipay", wechat: "WeChat Pay" };
-
-/** Words of a bank account's own lines, in the plain words `plain` leaves. Shops bought with a card have none of them. */
-const BANKED = new RegExp("(?:^| )(?:" + [
-  "payroll|salary|direct deposit|salaire|depot (?:direct|de paie|de salaire)",
-  "interac|e ?transfer|e ?tfr|e?trnsfr|virement|tfr|funds transfer|(?:internet|online banking|branch) transfer",
-  "[ao]tm|abm|banking machine|guichet|(?:eft|internet) (?:withdrawal|deposit)|mobile deposit|cash withdrawal",
-  "point of sale|pos (?:purchase|merchandise)|[aof]pos|(?:retail|debit card|visa debit) purchase|achat interac",
-  "pre ?authori[sz]ed debit|retrait preautorise|bill (?:payment|pmt|pay)|(?:utility|telephone) bill|paiement (?:de )?facture|internet banking|online banking",
-  "cheque|chq|overdraft|nsf|service charge|(?:monthly|account|plan) fee|interest (?:paid|earned|received)|frais (?:mensuels|de service)",
-].join("|") + ")(?= |$)|工资|薪水|转账|代发");
-/** Words of a card's own lines: the thanks for a payment, and what only a card charges. */
-const CARDED = /\b(?:thank you|merci|payment received|paiement recu|preauthorized payment|cash advance|avance de fonds|purchase interest|interest charges?|annual fee|over ?limit)\b|谢谢|謝謝/;
-/** What a payment to a card is called when it says no more; a bill paid from a bank account can be called the same. */
-const PAID = /\b(?:payment|paiement)\b|还款/;
 
 /**
  * A kind for a CSV that does not say, on the best evidence it gives (`statement` was read without a kind, so as a bank
@@ -63,20 +50,6 @@ export function kindOfCsv(statement: ParsedStatement, table?: Table, layout?: Cs
   const purchases = Math.max(out, into);
   const other = Math.min(out, into);
   return purchases >= 4 && purchases >= Math.max(1, other) * 4 ? "credit" : "chequing";
-}
-
-/** A line's words without its numbers. */
-export const wordsOf = (line: { description: string; memo?: string }): string => plain(`${line.description} ${line.memo ?? ""}`).split(" ").filter((word) => !/\d/.test(word)).join(" ");
-
-/** What a savings account's lines are called: money put in or taken out, moved, and what the bank paid for it. */
-const PAID_INTEREST = /\b(?:interest|interets?|int (?:paid|earned|credit)|bonus)\b|利息/;
-const PUT_BY = /\b(?:transfers?|transfert|tfr|trf|trsf|xfer|virement|deposits?|depot|withdrawals?|retrait|tf)\b|转账|存款|取款/;
-/** Could this line be any savings account's? */
-export const anyones = (words: string): boolean => PAID_INTEREST.test(words) || PUT_BY.test(words);
-/** Is this a savings account's statement, by its lines: interest, and else nothing but money put in and taken out? */
-export function savings(statement: ParsedStatement): boolean {
-  const words = statement.lines.map(wordsOf);
-  return words.some((word) => PAID_INTEREST.test(word)) && words.every(anyones);
 }
 
 /** The days two statements one after the other can lie apart; and those the first line can come after them, where a file names no period. */
@@ -291,7 +264,7 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     if (own.length === 1) return { to: "existing", account: own[0]!.account, because: own[0]!.by! };
     not = [...not, ...signs.filter((one) => one.is === "other").map((one) => one.account)];
   }
-  const guess = statement.account.kind ?? kindOfCsv(statement), kind = guess === "chequing" && statement.parser === "csv" && savings(statement) ? "savings" : guess;
+  const guess = statement.account.kind ?? kindOfCsv(statement), kind = guess === "chequing" && (statement.parser === "csv" || !statement.account.kind) && savings(statement) ? "savings" : guess;
   // (cards are many, and each statement of one has its number: a new number is a new card. Of bank accounts most people
   // have one or two, and one kept from files that named no number may well be this one)
   const maybe = renewed ? carried : wallet ? [] : otherKind.length ? [...otherKind] : several.length ? several.filter((account) => (account.kind === "credit") === (kind === "credit"))
