@@ -54,6 +54,8 @@ test("a merchant puts a good at the front of 为你推荐, sees what came of it,
   await mine.locator('[data-way="top"]').click();
   await expect(mine).toHaveURL(`/tuan/my/s/${slug}/top`);
   await expect(mine.getByRole("heading", { level: 1 })).toHaveText("推广商品");
+  // (what it's to cost later is said beside that it's free)
+  await expect(mine.locator(".hero")).toContainText("现在免费。以后打算收 $4.99 一天，$28.99 一周，$99 一个月，开始前会先告诉你。");
   // (one button, and it says what's still to do)
   const go = mine.locator(".dock .btn");
   await expect(go).toHaveText("先选一样商品");
@@ -233,6 +235,7 @@ test("looking round an example shop, promoting a good can be tried, and nothing 
   await expect(page.locator(".up-one")).toHaveCount(2);
   await expect(page.locator(".up-one").first()).toContainText("看到 214 次 · 点开 31 次 · 卖了 5 单");
   await page.getByRole("button", { name: "放在类似商品下" }).click();
+  await expect(page.locator(".hero")).toContainText("现在免费。以后打算收 $1.99 一天，$11.99 一周，$39 一个月，开始前会先告诉你。");
   await expect(page.locator(".up-one").first()).toContainText("看到 96 次 · 点开 18 次 · 卖了 3 单");
   await page.locator(".up-good", { hasText: "曲奇" }).click();
   await page.locator(".slot-day", { hasText: "今天" }).click();

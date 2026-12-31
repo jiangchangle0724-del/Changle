@@ -2,7 +2,7 @@
 // since 2026-12-23, src/engine/foryou.ts homeRow). Three goods by what was really sold: what the most different people
 // bought in the last thirty days, the shop's own people not counted. And twelve that merchants put there themselves, a
 // day at a time (推上首页), each marked 推广 (promoted) and never given a place: a paid place that said "No. 5" would be a
-// lie. Free for now; when they're sold, this is where the prices go.
+// lie. Free for now (`COSTS`: what a place is to cost once the site takes money for one).
 // Pure rules: the server keeps them (src/server/top.ts), and the merchant's page says them (src/client/ui/MyTop.tsx).
 import { dayAfter } from "./time";
 
@@ -25,6 +25,11 @@ export const EACH_SHOP = 2;
 export const PLACES = ["home", "near"] as const;
 export type AdPlace = (typeof PLACES)[number];
 export const EACH_DAY: Record<AdPlace, number> = { home: EACH_SHOP, near: 3 };
+/** What one good's place is to cost, in cents, once the site earns enough to charge (home's: Steve, 2026-12-21; the other's, 2026-12-30). Nobody is charged yet: a merchant is told what's coming (MyTop.tsx), and is to be told again before it starts. */
+export const COSTS: Record<AdPlace, { day: number; week: number; month: number }> = {
+  home: { day: 499, week: 2899, month: 9900 },
+  near: { day: 199, week: 1199, month: 3900 },
+};
 /** The kept places one member may take in a calendar month. */
 export const MEMBER_DAYS = 3;
 
