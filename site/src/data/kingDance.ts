@@ -6,7 +6,7 @@
  */
 import type { T } from "../i18n";
 
-export type DanceKind = "famous" | "video" | "festive" | "steps";
+export type DanceKind = "hot" | "famous" | "video" | "festive" | "steps";
 export type Dance = {
   /** its id at changle.ca/party, and its cover's name there */
   id: string;
@@ -15,17 +15,23 @@ export type Dance = {
   kind: DanceKind;
   /** how many it's ordered for when it turns up among a king's three */
   for: 2 | 3 | "all";
+  /** exercises, not a dance: they're done (做), and the king leads them (领操) */
+  drill?: true;
 };
 
 const d = (kind: DanceKind) => (id: string, people: Dance["for"], zh: string, en: string, by: string, byEn = by): Dance => ({ id, name: { zh, en }, by: { zh: by, en: byEn }, kind, for: people });
+const hot = d("hot");
 const famous = d("famous");
 const video = d("video");
 const festive = d("festive");
 const steps = d("steps");
 
 export const DANCES: readonly Dance[] = [
+  // (一起跳's own first row: its songs.ts, HOT)
+  hot("song-yi-xiao-jiang-hu", 2, "科目三", "Kemusan", "闻人听書", "Wenren Tingshu"),
+  hot("flash-step", 2, "闪身步·浪子踢球", "Flash Step", "安徽花鼓灯", "Huagudeng"),
+  { ...hot("song-qi-cai-yang-guang", "all", "第三套广播体操", "Morning Exercises", "七彩阳光", "China's schools"), drill: true },
   famous("song-gangnam-style", 3, "江南Style", "Gangnam Style", "PSY"),
-  famous("song-yi-xiao-jiang-hu", 2, "科目三", "Kemusan", "闻人听書", "Wenren Tingshu"),
   famous("song-apt", 2, "APT.", "APT.", "ROSÉ & Bruno Mars"),
   famous("song-hai-cao-wu", "all", "海草舞", "Seaweed Dance", "萧全", "Sammy Chan"),
   famous("song-macarena", "all", "Macarena", "Macarena", "Los del Río"),
@@ -66,11 +72,12 @@ export const DANCERS = 6;
 /** The order's words: `n` numbers called (0: none yet), or everyone. */
 export function danceText(x: Dance, n: number | "all"): T {
   const zh = `《${x.name.zh}》`;
-  const en = `“${x.name.en}”`;
-  if (n === "all") return { zh: `全体起立，一起跳${zh}，国王领舞。`, en: `Everyone dances ${en}, and the king leads.` };
+  const en = `${x.drill ? "the " : ""}“${x.name.en}”`;
+  const [does, doThem, jump, lead] = x.drill ? ["does", "do", "做", "领操"] : ["dances", "dance", "跳", "领舞"];
+  if (n === "all") return { zh: `全体起立，国王${lead}，一起${jump}${zh}。`, en: `Everyone ${does} ${en}, and the king leads.` };
   const at = [..."abcdef"].slice(0, Math.max(1, n)).map((k) => `{${k}}`);
-  if (at.length === 1) return { zh: `${at[0]}号上台，跳一段${zh}。`, en: `No. ${at[0]} takes the stage and dances ${en}.` };
+  if (at.length === 1) return { zh: `${at[0]}号上台，${jump}一段${zh}。`, en: `No. ${at[0]} takes the stage and ${does} ${en}.` };
   // (four or more: the numbers alone, or the edict is all 号)
   const zhWho = at.length > 3 ? `${at.join("、")}号` : at.length === 2 ? `${at[0]}号和${at[1]}号` : at.map((k) => `${k}号`).join("、");
-  return { zh: `${zhWho}一起跳${zh}。`, en: `Nos. ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]} dance ${en} together.` };
+  return { zh: `${zhWho}一起${jump}${zh}。`, en: `Nos. ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]} ${doThem} ${en} together.` };
 }

@@ -13,7 +13,8 @@ import { breaks, pieces, wordsOf, type Named } from "./words";
 
 export { plainWords, type Named } from "./words";
 
-const flow = (s: string, lang: Lang, key: number) =>
+/** Words that break between words in Chinese too (with `word-break: keep-all`). */
+export const flow = (s: string, lang: Lang, key: number) =>
   lang === "zh" ? (
     <Fragment key={key}>
       {pieces(s).map((w, i, all) => (

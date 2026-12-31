@@ -6,6 +6,7 @@ import type { Lang, T } from "../../i18n";
 import { haptic } from "../../lib/sfx";
 import { Tick } from "../../lib/tick";
 import { Sheet } from "../../ui/Sheet";
+import { flow } from "./Edict";
 
 /** A dance's cover, drawn by its own stage. */
 export const coverOf = (id: string) => `/party/covers/${id}.webp`;
@@ -34,12 +35,13 @@ export function DanceAgain({ lang, onClick }: { lang: Lang; onClick: () => void 
 }
 
 const SHELVES: Record<DanceKind, T> = {
+  hot: { zh: "全网都在跳", en: "Viral right now" },
   famous: { zh: "一放歌大家都会", en: "The ones everybody knows" },
   video: { zh: "跳 MV 里的招牌动作", en: "Straight from the video" },
   festive: { zh: "过年过节", en: "For the holidays" },
   steps: { zh: "真舞步，我们自己的曲子", en: "Real steps, to our own tunes" },
 };
-const ORDER: DanceKind[] = ["famous", "video", "festive", "steps"];
+const ORDER: DanceKind[] = ["hot", "famous", "video", "festive", "steps"];
 
 export function DanceSheet({ open, lang, onClose, onPick }: { open: boolean; lang: Lang; onClose: () => void; onPick: (d: Dance) => void }) {
   const zh = lang === "zh";
@@ -66,7 +68,7 @@ export function DanceSheet({ open, lang, onClose, onPick }: { open: boolean; lan
                 <li key={d.id}>
                   <button type="button" onClick={() => pick(d)}>
                     <img src={coverOf(d.id)} alt="" width="480" height="600" loading="lazy" decoding="async" draggable={false} />
-                    <b lang={/[\u4e00-\u9fff]/.test(d.name[lang]) ? "zh-CN" : "en"}>{d.name[lang]}</b>
+                    <b lang={/[\u4e00-\u9fff]/.test(d.name[lang]) ? "zh-CN" : "en"}>{flow(d.name[lang], lang, 0)}</b>
                     <span>{d.by[lang]}</span>
                     <Tick />
                   </button>

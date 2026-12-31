@@ -199,10 +199,10 @@ export function Choose({
               {dance
                 ? all
                   ? zh
-                    ? "一个都不落下，你站最前面带着跳。"
+                    ? `一个都不落下，你站最前面带着${dance.drill ? "做" : "跳"}。`
                     : "Nobody sits this one out, and you're up front."
                   : zh
-                    ? `点一到${"一二三四五六"[want - 1]}个号，或者点全体，你来领舞。`
+                    ? `点一到${"一二三四五六"[want - 1]}个号，或者点全体，你来${dance.drill ? "领操" : "领舞"}。`
                     : `Call one to ${["one", "two", "three", "four", "five", "six"][want - 1]} numbers, or everyone, with you up front.`
                 : isOwn
                   ? zh

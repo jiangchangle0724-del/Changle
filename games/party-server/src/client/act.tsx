@@ -32,7 +32,7 @@ import { bandFor, tuneFor } from "./tunes";
 import { Hud, type HudView, type LessonView, type Mood } from "./tv/hud";
 import { SOLO, coverWith, heightTaken } from "./tv/solo";
 import { TeacherVoice } from "./voice";
-import { calls, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, routineName, songArtist, songTitle, stepsList } from "./words";
+import { calls, danceBy, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, routineName, songTitle, stepsList } from "./words";
 import type { ActAsk, ActHost, ActPage, ActStep } from "./act-link";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -338,7 +338,7 @@ function view(): HudView {
     teams: null,
     demo: null,
     note: step === "cue" ? (wantsTap() ? "" : tr("原曲马上来……", "The song's coming…")) : names(),
-    song: { id: `${act.id}${step === "cue" ? "@" : ""}`, title: title(), artist: step === "cue" ? tr("准备，跳！", "Get ready to dance!") : song ? songArtist(song) : tr("练习舞", "Practice dance"), about: ask.by ?? tr("一起跳", "Dance Along") },
+    song: { id: `${act.id}${step === "cue" ? "@" : ""}`, title: title(), artist: step === "cue" ? tr("准备，跳！", "Get ready to dance!") : danceBy(act.id), about: ask.by ?? tr("一起跳", "Dance Along") },
     through: into === null ? null : into / act.danceMs,
     clock: "",
     stage: mood === "learn" && b ? { name: "", hint: "", kind: b?.part === "look" ? "watch" : "follow" } : null,

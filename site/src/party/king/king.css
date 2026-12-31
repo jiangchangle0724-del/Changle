@@ -1107,8 +1107,12 @@
   font-size: var(--text-md);
   font-weight: 800;
   line-height: 1.3;
+  text-wrap: balance;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+.kg-dances li b:lang(zh) {
+  word-break: keep-all;
 }
 .kg-dances li button > span:not([class]) {
   display: block;

@@ -11,7 +11,7 @@ Without any of the four: all of them. Needs the site and its rooms server (HANDO
 YouTube doesn't play in a data centre: a pretend one stands in for it (games/party-server/scripts/song-yt-check.cjs's).
 Pictures go to $SHOTS.
 """
-import http.server, json, os, re, sys, threading, time, urllib.request
+import glob, http.server, json, os, re, sys, threading, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 import king_moves as K
@@ -23,6 +23,7 @@ WHAT = [a for a in ARGS if a in ("one", "tv", "phone", "watch")] or ["one", "tv"
 OUT = os.environ.get("SHOTS", "/tmp/king_dance_check")
 os.makedirs(OUT, exist_ok=True)
 PARTY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "games", "party-server")
+COVERS = os.path.join(PARTY, "assets", "covers", "*.webp")
 SONG = "song-gangnam-style"
 NAMES = ["小明", "Ann", "大熊", "小雨", "Cathy"]
 fails = []
@@ -124,7 +125,7 @@ def order(king, nums=(2, 3, 4), everyone=False, tag=None):
     btn(king, "点支舞", "A dance").click()
     king.wait_for_selector(".kg-dances")
     king.wait_for_timeout(700)
-    ok(king.locator(".kg-dances li").count() == 31, "every dance there is, by its cover")
+    ok(king.locator(".kg-dances li").count() == len(glob.glob(COVERS)), "every dance there is, by its cover")
     if tag:
         shot(king, tag + "-dances")
     king.locator(".kg-dances li button").filter(has=king.locator(f'img[src*="{SONG}"]')).click()
