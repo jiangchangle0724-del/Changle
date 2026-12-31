@@ -7,7 +7,7 @@ import { dueNow } from "../src/split/interest";
 import { askText } from "../src/split/lines";
 import { addExpense, addTransfer, setLate, startLedger } from "../src/split/ops";
 import { leftOf, owingMe, reminderOf, stillOwing } from "../src/split/owing";
-import { mailOf, reminderText } from "../src/split/remind";
+import { mailOf, mailsAgain, reminderText } from "../src/split/remind";
 import { asRemindedAll } from "../src/split/shape";
 import { TEXT_MAX } from "../worker/notice";
 import { randomLedger, rng } from "./split/ledgers";
@@ -126,7 +126,12 @@ for (let i = 0; i < 3000; i++) {
 ok(!wrong && asked > 1000, `in 6000 made-up cases (${asked} transfers): everybody once, only what is still to be made, nobody missing but one who is collecting ${wrong}`);
 
 // ---------- 7. what came of each, as the phone reads it ----------
-eq([asRemindedAll({ reminded: { m: "sent", j: "again", x: "odd" } }), asRemindedAll({ reminded: {} }), asRemindedAll({ sent: true }), asRemindedAll(null)], [{ m: "sent", j: "again" }, {}, null, null], "read by person; anything it doesn't know is left out");
+eq([asRemindedAll({ reminded: { m: "sent", j: "again", x: "odd" } }), asRemindedAll({ reminded: {} }), asRemindedAll({ sent: true }), asRemindedAll(null)], [{ came: { m: "sent", j: "again" } }, { came: {} }, null, null], "read by person; anything it doesn't know is left out");
+eq([asRemindedAll({ reminded: { m: "today" }, in: 60_000 }, 1000), asRemindedAll({ reminded: { m: "today" }, in: -1 }, 1000), asRemindedAll({ reminded: { m: "today" }, in: "soon" }, 1000)], [{ came: { m: "today" }, more: 61_000 }, { came: { m: "today" } }, { came: { m: "today" } }], "with no mails left, when there are more, by this phone's clock");
+{
+  const at = (time: string) => Date.parse(`2026-12-31T${time}Z`);
+  eq([mailsAgain(at("05:24:01"), at("05:00:00")), mailsAgain(at("05:25:00"), at("05:00:00")), mailsAgain(undefined, at("05:00:00"))], [at("05:25:00"), at("05:25:00"), Date.parse("2027-01-01T00:00:00Z")], "said to the five minutes after it; without the server's word, as the mail service's day turns");
+}
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

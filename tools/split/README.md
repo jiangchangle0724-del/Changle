@@ -239,21 +239,24 @@ email. The Resend key stays on the rooms server.
   make it, `site/src/split/viewKey.ts`). The address is passed to the door and kept nowhere (only a
   fingerprint of it, for its day's count).
 - A day: each person in a ledger once (429 `again`; B.C.'s day, UTC-7, so it doesn't turn at five
-  in the afternoon there); 10 from one account, 3 to one address from anyone (429 `limit`); 20 for
-  the whole site, the rooms server's allowance (429 `today`; these three by the UTC day, as the mail
-  service counts). A reminder that didn't go out gives back what it took. An address the site doesn't
-  mail is 400 `to`; the door not sending, 503 `mail`.
+  in the afternoon there); so many from one account, and to one address from anyone (`REMINDS_PER_DAY`,
+  `REMINDS_TO_ONE`; 429 `limit`); and as many as the rooms server has for this app: its own, then what
+  跟一单 has over that day (`site/worker/notice.ts`, `nextTurn`; Steve, 2026-12-31), 429 `today` with
+  `"in"`, in how many ms there are more. These three go by the UTC day, as the mail service counts. A
+  reminder that didn't go out gives back what it took. An address the site doesn't mail is 400 `to`;
+  the door not sending, 503 `mail`.
 - 提醒还没转的人, several in one go (Steve, 2026-12-24): the same address with `{ "people": [{ "member",
   "to" }], "lang" }`, up to a ledger's worth, answers 200 `{ "reminded": { "<person's id>": "sent" |
-  "again" | "limit" | "today" | "settled" | "to" | "mail" } }`, what came of each. Asked this way by
+  "again" | "limit" | "today" | "settled" | "to" | "mail" } }`, what came of each (and `"in"`, as
+  above, with a `today` among them). Asked this way by
   the account that started the ledger (its list has the owner's key), it is anyone who still has
   something to transfer, whoever that is for; by anyone else, those who owe them; `settled` for the
   rest (`site/src/split/owing.ts`, `stillOwing`, which the page asks too). One mail each, with all of
   theirs. They go one after the other, those the mail service didn't take once more at the end, and
   all of them even if the phone goes away meanwhile.
 - Locally the stand-in rooms server's `Mail` keeps what it is handed: `POST /test/mails` reads it
-  (and empties it), `POST /test/door` `{ "is": "full" | "down" | "once" | "open" }` says how it answers (`once`: the next one fails)
-  (with `ALLOW_TEST_SETTINGS` only).
+  (and empties it), `POST /test/door` `{ "is": "full" | "down" | "once" | "open" }` says how it answers (`once`: the next one fails;
+  `full` with `"in"`: it says it has more in so many ms) (with `ALLOW_TEST_SETTINGS` only).
 
 ### 收到钱，发邮件谢谢
 
@@ -273,11 +276,12 @@ Everyone's email is written down once, and whoever pays you is thanked by mail (
   thanked for. The words are the server's own (`thanksOf`), and there is no link in the mail (a
   namesake would see a ledger that isn't theirs). With `"hand": true`, from the payment itself, it
   goes at once, switched on or not.
-- `GET …/ledgers/<id>/thank`: how the account's in that ledger stand, by payment: `waiting`, `later` (the
-  day's mails are used up: it goes the next day), `sent`, `failed`. A door that doesn't answer is tried
-  again a few times. One payment is thanked for once, also when it is taken back and marked again.
+- `GET …/ledgers/<id>/thank`: how the account's in that ledger stand, by payment: `waiting`, `later` (no
+  mails are left for now: it goes once there are more, but not in the night), `sent`, `failed`. A door
+  that doesn't answer is tried again a few times. One payment is thanked for once, also when it is taken
+  back and marked again.
 - They are counted apart from reminders (`THANKS_PER_DAY`, `THANKS_TO_ONE`), and share the site's day
-  with them (the rooms server's allowance).
+  with them (the rooms server's allowance, and what is lent on top of it).
 - Locally, `POST /test/thanks` `{ "account", "at" }` sends the ones due by a time to come (`due`: how many).
 
 ### 过几天没转，自动提醒一次
@@ -299,7 +303,7 @@ expense (Steve, 2026-12-24). Off until a signed-in account switches it on, in on
   rooms server knows its address) of everybody after that: who, how much, and at which address.
 - The object's alarm looks at each such ledger once a day at that hour, as it then stands: whom the
   account could remind by hand (`stillOwing`), left out those it leaves out. The mail is a reminder's, but
-  for its last lines (`mailOf`, `after`). A day's mails used up: again when there are new ones. No
+  for its last lines (`mailOf`, `after`). No mails left: again once there are more, but not in the night. No
   answer: again a few times, then the next day. A locked ledger waits; one that is gone, or off the account's list, or
   has had nothing new and nobody to remind for sixty days, isn't looked at any more.
 - Locally, `POST /test/thanks` `{ "account", "at" }` looks as of a time to come as well (`looked`: how many
