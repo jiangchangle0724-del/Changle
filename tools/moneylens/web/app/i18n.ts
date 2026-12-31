@@ -655,6 +655,7 @@ const STRINGS = {
   importIntoNew: { zh: "存进：新账户「{name}」", en: "Into: new account “{name}”" },
   importIntoNumber: { zh: "存进：{name}（按卡号认出来的）", en: "Into: {name} (matched by account number)" },
   importIntoBalance: { zh: "存进：{name}（余额正好接得上）", en: "Into: {name} (its balance carries on)" },
+  importIntoLines: { zh: "存进：{name}（里面的交易对得上）", en: "Into: {name} (its transactions match)" },
   importRenewed: { zh: "号码是新的，但余额正好接着「{name}」。像是换了卡，是同一个账户吗？", en: "Its number is new, but it opens on exactly what “{name}” last closed with: a replaced card, perhaps. Is it the same account?" },
   importOtherNumber: { zh: "号码不一样，但余额正好接着「{name}」。是同一个账户吗？", en: "Its number is another one, but it opens on exactly what “{name}” last closed with. Is it the same account?" },
   importSame: { zh: "是，同一个", en: "Yes, the same" },

@@ -1023,15 +1023,14 @@ try {
   await homeTitle(page).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor({ state: "attached" });
-  // a file with two accounts in it (C80): both are in the list, each under its account. One is opened, named and saved
-  // there; back in the list it is ticked, and the other is left out
-  await page.getByRole("button", { name: "导入账单" }).click();
-  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
-  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
-  const inList = (name: string | RegExp) => page.getByRole("region", { name });
-  await inList(/·9012$/).getByText("5 笔新的", { exact: true }).waitFor();
+  // a file with two accounts in it (C80): both are in the list, each under its account. Of a month nothing is here of yet,
   // its chequing account may be the one kept from a file that named no number: asked once, over its statements, with that
   // account one press away; until it is said, only the other one goes in
+  const inList = (name: string | RegExp) => page.getByRole("region", { name });
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.setInputFiles("#statement-file", file("summer.ofx", TWO_ACCOUNTS.replaceAll("202610", "202607")));
+  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+  await inList(/·9012$/).getByText("5 笔新的", { exact: true }).waitFor();
   await page.getByRole("button", { name: "一起存进保险库（5 笔）", exact: true }).waitFor();
   const mayBe = inList(/·4567$/).getByRole("group", { name: "可能是你已经有的账户。是的话，点一下：", exact: true });
   await mayBe.getByRole("button", { name: "Maple 支票", exact: true }).waitFor();
@@ -1041,6 +1040,13 @@ try {
   await page.getByRole("button", { name: "一起存进保险库（16 笔）", exact: true }).waitFor();
   await mayBe.waitFor({ state: "detached" });
   await page.waitForFunction(() => document.activeElement?.hasAttribute("data-statement") === true); // (reading goes on from the statement the answer was for)
+  await page.getByRole("button", { name: "重新选文件", exact: true }).click();
+  // of a month that account has other lines for it is another's, and nobody is asked. One of the two is opened, named and
+  // saved there; back in the list it is ticked, and the other is left out
+  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+  await page.getByRole("button", { name: "一起存进保险库（16 笔）", exact: true }).waitFor();
+  assert.equal(await mayBe.count(), 0);
   await screen(page, "import-many");
   await inList(/·4567$/).getByRole("button", { name: /11 笔新的/ }).click();
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();

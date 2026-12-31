@@ -1130,7 +1130,7 @@ const readOn = (where: string): number => requestAnimationFrame(() => {
 });
 
 /** How each way of finding the account is said beside its name. */
-const INTO = { number: "importIntoNumber", layout: "importIntoLayout", balance: "importIntoBalance" } as const;
+const INTO = { number: "importIntoNumber", layout: "importIntoLayout", balance: "importIntoBalance", lines: "importIntoLines" } as const;
 
 function Into({ said, name }: { said: "importInto" | "importIntoNew" | (typeof INTO)[keyof typeof INTO]; name: string }) {
   const [, before, open, close, after] = /^(.*?)([「“]?)\n([」”]?)(.*)$/.exec(t(said, { name: "\n" }))!;
