@@ -63,6 +63,9 @@ export const HOUSE: T[] = [
 ];
 export const sizeName = (n: number, together: boolean, zh: boolean) =>
   together ? (zh ? `${2 * n} 个人一起` : `${2 * n} together`) : zh ? `${n} 对 ${n}` : `${n} v ${n}`;
+/** More people than spouts: who looks on this time (`you`: the one whose phone it is). */
+export const lookOn = (names: readonly string[], you: boolean, zh: boolean) =>
+  you ? (zh ? "这局你先看，下一局就有你" : "You're looking on this time. You're in the next one") : zh ? `这局先看：${names.join("、")}，下一局上` : `Looking on, then in the next one: ${names.join(", ")}`;
 
 export const TIPS: Record<Tip, T> = {
   hold: { zh: "按住发射，手指到哪就打到哪", en: "Hold to fire. It goes where your finger is" },

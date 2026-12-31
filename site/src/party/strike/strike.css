@@ -656,6 +656,12 @@
   font-size: var(--text-sm);
   text-align: center;
 }
+/* (who looks on this time: it stands on the lane, under the two stands) */
+.sk-out {
+  max-width: var(--page-max);
+  margin-inline: auto;
+  text-wrap: balance;
+}
 .sk-again {
   display: flex;
   gap: var(--space-3);
@@ -814,6 +820,10 @@ html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
   margin: 0;
   font-size: var(--text-2xl);
   font-weight: 700;
+}
+.sk-tv-lobby > .sk-tv-out {
+  color: var(--color-text-2);
+  font-size: var(--text-xl);
 }
 .sk-tv-stands {
   display: flex;
