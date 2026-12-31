@@ -2,7 +2,7 @@
 // penalty and the result. Back buttons lead to the changle.ca table the game came from; when the
 // host takes everyone back, every page follows by itself.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ARENAS } from "../../engine";
+import { ARENAS, MAX_PLAYERS } from "../../engine";
 import { readChallenge, type Challenge } from "../../room/challenge";
 import { dailyId, dayIn, dayOf } from "../../room/daily";
 import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/protocol";
@@ -315,7 +315,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
     return () => window.clearTimeout(timer);
   }, [view?.ended]);
 
-  const fatalText = session.fatal ? t(session.fatal === "full" && props.role === "screen" ? "fullTv" : session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
+  const fatalText = session.fatal ? t(session.fatal === "full" && props.role === "screen" ? "fullTv" : session.fatal, { n: MAX_PLAYERS }) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
   if (props.role === "screen") return <TvPage reconnecting={session.status === "offline"} online={online} generation={session.generation} view={view} receivedAt={session.receivedAt} net={session.net} send={session.send} listen={session.listen} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
   return <PhoneInRoom {...props} session={session} table={table} fatalText={fatalText} />;
 }
@@ -693,7 +693,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         )}
         {results && level?.end && solo && day === null && <LevelResult key={view.round} view={view} level={level} records={solo.records} before={solo.played?.round === view.round ? solo.played.before : solo.records[level.id - 1]} hat={solo.played?.round === view.round ? solo.played.hat : 0} send={send} />}
         {results && level?.end && solo && day !== null && <TodayResult key={view.round} view={view} level={level} day={day} days={solo.days} before={solo.lastGo?.round === view.round ? solo.lastGo.before : recordOf(solo.days, day)} dare={solo.dare} onGo={solo.goAt} send={send} />}
-        {results && !level?.end && <Result view={view} send={send} onTable={solo ? undefined : table ? leave : undefined} practice={!!solo} />}
+        {results && !level?.end && <Result view={view} receivedAt={session.receivedAt} send={send} onTable={solo ? undefined : table ? leave : undefined} practice={!!solo} />}
       </Play>
       {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} table={inRound(view)} custom={custom} onDone={() => setStampSeen(result.round)} />}
       {sheets}

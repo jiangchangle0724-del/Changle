@@ -99,6 +99,39 @@ export function noErrors(...pages: Page[]) {
 /** What the server last told this page. */
 export const view = (page: Page) => page.evaluate(() => (window as unknown as { __hide?: RoomView }).__hide ?? null);
 
+/**
+ * More people at the table, as lines from one page (`from`, already on the game's address): no need of a page
+ * each. They walk about and throw a punch now and then; across, in 木头人, and still while it's looking.
+ * Returns a way to hang one of them up.
+ */
+export async function moreAtTable(from: Page, code: string, names: readonly string[]): Promise<{ hangUp: (index: number) => Promise<void> }> {
+  await from.evaluate(
+    async ([room, people]) => {
+      const lines = ((window as unknown as { lines: WebSocket[] }).lines = []) as WebSocket[];
+      for (const [n, name] of (people as string[]).entries()) {
+        const query = new URLSearchParams({ cid: `player-at-table-${n}`, key: `key-of-the-player-number-${n}`, role: "player", name, lang: "zh" });
+        const line = new WebSocket(`${location.origin.replace("http", "ws")}/hide/api/rooms/${room}/ws?${query}`);
+        lines.push(line);
+        await new Promise((heard) => (line.onmessage = heard));
+        let last: RoomView | null = null;
+        line.onmessage = (event) => {
+          const message = JSON.parse(String(event.data));
+          if (message.t === "view") last = message.view;
+        };
+        window.setInterval(() => {
+          if (last?.phase !== "playing" || line.readyState !== line.OPEN) return;
+          const beat = last.game?.beat;
+          const way = Math.random() * 6.28;
+          line.send(JSON.stringify(beat ? { t: "move", x: beat.phase === "stop" ? 0 : 1, y: 0 } : { t: "move", x: Math.cos(way), y: Math.sin(way) }));
+          if (!beat && Math.random() < 0.2) line.send('{"t":"punch"}');
+        }, 300);
+      }
+    },
+    [code, names] as const
+  );
+  return { hangUp: (index) => from.evaluate((n) => (window as unknown as { lines: WebSocket[] }).lines[n].close(), index) };
+}
+
 /** Wait until the page's view passes the check. */
 export async function until(page: Page, check: (view: RoomView) => boolean, timeout = 15_000) {
   await expect.poll(async () => {

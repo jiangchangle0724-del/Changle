@@ -1,8 +1,10 @@
 // Everyone in the round along the top of the screen, each a 团子 in their own colour with their points
 // beside it (names would cover the crowd on a phone; the calls say them, and the big screen has room for
 // them). Their faces follow the round: glad for a moment after a tag, dizzy after being spotted, asleep
-// while their phone is away; points fly up into whoever they go to. The best so far wears the crown.
+// while their phone is away; points fly up into whoever they go to. The best so far wears the crown. A
+// whole table (more than eight, 淘汰挑战赛's walk across) stands closer: faces, with how far they've got under them.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { FIELD } from "../../engine";
 import type { EventView, GameView, PlayerView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { freshEvents } from "../fresh";
@@ -78,6 +80,9 @@ export function leader(players: readonly PlayerView[]): PlayerView | null {
   return top > 0 && best.length === 1 ? best[0] : null;
 }
 
+/** More of them than have room for a chip each. */
+const isTable = (players: number) => players > FIELD;
+
 /** `players`: part of the line-up (the big screen's two sides), `from` how many stand before them; `names`: with names and pips. */
 export function Heads(props: { view: RoomView; game: GameView; names?: boolean; players?: readonly PlayerView[]; from?: number; label?: string }) {
   const { view, game, names } = props;
@@ -88,9 +93,11 @@ export function Heads(props: { view: RoomView; game: GameView; names?: boolean; 
   const { mode, hot, crown, beat } = game;
   // (烫手团子: pips only when there's more than one life to lose)
   const lives = hot?.lives ?? 0;
+  const all = lineUp(view).length;
+  const table = isTable(all);
   const ahead = mode === "classic" ? leader(view.players.filter((player) => player.inRound)) : null;
   return (
-    <ol class={`heads${names ? " has-names" : ""}${players.length > 5 ? " is-many" : ""}`} aria-label={props.label ?? t("score")}>
+    <ol class={`heads${names ? " has-names" : ""}${table ? " is-table" : players.length > 5 ? " is-many" : ""}`} aria-label={props.label ?? t("score")}>
       {players.flatMap((player, index) => {
         const mood = faces.get(player.seat) ?? (player.fallen || !player.online ? "asleep" : "calm");
         // (the dumpling's in their hands, with its fuse burning down round them; the crown's on their head)
@@ -145,7 +152,8 @@ export function Heads(props: { view: RoomView; game: GameView; names?: boolean; 
         );
         // (a knockout's cut: a line after the last one going through as it stands)
         const place = index + (props.from ?? 0);
-        const cut = !!knockout && !knockout.final && place === knockout.through - 1 && place < lineUp(view).length - 1;
+        // (a whole table on the big screen: the clock stands there, between its two sides)
+        const cut = !!knockout && !knockout.final && place === knockout.through - 1 && place < all - 1 && !(table && names);
         return cut ? [head, <li key="cut" class="head-cut" role="separator" aria-label={t("koCut")} />] : [head];
       })}
     </ol>
