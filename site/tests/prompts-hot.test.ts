@@ -82,5 +82,6 @@ assert.ok(CARDS.never.every((_, i) => i < LISTED.never || now.piles.never.includ
 assert.equal(kept(now), now, "and then it has them");
 assert.equal(turn(turn(now, house), house).up.card?.cat, "extreme", "so 特辣 comes as soon as it's asked for");
 
-const count = (m: Mode) => CATS.map((k) => `${k.en} ${live(m).filter((c) => c.cat === k.id).length}`).join(", ");
+// (限定's, dealt a few nights a year, are counted in prompts-fest.test.ts)
+const count = (m: Mode) => CATS.map((k) => `${k.en} ${live(m).filter((c) => c.cat === k.id && !c.season).length}`).join(", ");
 console.log(`ok   never ${live("never").length}: ${count("never")}\n     likely ${live("likely").length}: ${count("likely")}`);
