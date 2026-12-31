@@ -54,7 +54,7 @@ export function Reports({ reports, onReports }: { reports: readonly ReportSeen[]
                   </>
                 )}
               </strong>
-              <a class="link-btn" href={one.goodRef ? `${BASE}/t/${one.goodRef.replace(".", "/")}` : `${BASE}/s/${one.shop.slug}`}>
+              <a class="link-btn told-shop" href={one.goodRef ? `${BASE}/t/${one.goodRef.replace(".", "/")}` : `${BASE}/s/${one.shop.slug}`}>
                 {[one.shop.name, one.good].filter(Boolean).join(" · ")}
               </a>
               {one.words && <Lines text={one.words} />}

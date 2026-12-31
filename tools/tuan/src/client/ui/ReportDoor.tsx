@@ -15,7 +15,7 @@ export function ReportDoor({ about, name, word }: { about: ReportAbout; name: st
     <>
       <button
         type="button"
-        class="link-btn foot-link"
+        class="link-btn foot-link told-link"
         aria-busy={coming ? "true" : undefined}
         onClick={() => {
           setLost(false);

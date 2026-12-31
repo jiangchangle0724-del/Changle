@@ -20441,6 +20441,15 @@ div:has(> .gift-stage) + .gift-hint {
   flex-shrink: 0;
   font-weight: 700;
 }
+/* 告诉温村好物 (T201): the way to it at a page's foot, there for whoever looks for it; and as the site's owner reads it, which shop, or which good of it */
+.told-link {
+  color: var(--color-text-2);
+  font-weight: 500;
+}
+.told-shop {
+  align-self: flex-start;
+  padding-left: 0;
+}
 /* on the buyer's page: what was changed, and the shop's own words about it */
 .short-lines {
   display: flex;
