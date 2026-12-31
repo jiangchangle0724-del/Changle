@@ -99,8 +99,8 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const sky = useRef<Sky | null>(null);
   const things = useRef<Things | null>(null);
   const calm = useMemo(reduced, []);
-  // a table with a TV hears it there; without one, from the phones
-  const loud = sound && !far;
+  // a table with a TV hears it there; without one, or one that nothing can be heard from, from the phones
+  const loud = sound && (!far || !!room?.mute);
   const heard = useRef(loud);
   heard.current = loud;
   const last = useRef({ spark: 0, mine: 0, flash: 0 });
