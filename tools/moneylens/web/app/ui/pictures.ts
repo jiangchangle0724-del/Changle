@@ -127,6 +127,7 @@ async function readAll(chosen: readonly File[], hints: Hints, here: () => boolea
             if (piece) sofar.push(down(piece));
             say({ fetching, part: (s + part) / slices.length, pieces: [...before, ...sofar] });
           }, (how) => {
+            fetching = null;
             if (how.turn) turn = how.turn;
             else if (slices.length === 1 && (how.by || how.more)) say({ fall: (fall = how) });
           })).map(down));
