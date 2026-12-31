@@ -129,3 +129,29 @@ test("closed, a tap makes a new one", () => {
   assert.equal(FakeContext.made.length, 2);
   assert.equal(sound.audioReady(), true);
 });
+
+// One room, one loudspeaker (Steve, 2026-12-26: 「联机大屏模式下，只应该大屏有声音」).
+test("a big screen comes on: this phone goes quiet, whatever its switch says and however often it's tapped", async () => {
+  assert.equal(sound.audioReady(), true);
+  sound.setElsewhere(true);
+  await later(10);
+  assert.equal(ctx().state, "suspended");
+  assert.equal(sound.audioReady(), false);
+  assert.equal(sound.isMuted(), true, "the music asks this before it plays");
+  sound.setMuted(false);
+  const asked = ctx().asked;
+  tap();
+  away();
+  back();
+  await later();
+  assert.equal(ctx().asked, asked, "nothing wakes it");
+  assert.equal(sound.audioReady(), false);
+  sound.setElsewhere(false);
+  await later();
+  assert.equal(sound.audioReady(), true, "gone again, the phone has its sound back");
+  sound.setMuted(true);
+  sound.setElsewhere(true);
+  sound.setElsewhere(false);
+  assert.equal(sound.isMuted(), true, "one its owner muted stays muted");
+  sound.setMuted(false);
+});

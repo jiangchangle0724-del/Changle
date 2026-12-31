@@ -25,6 +25,8 @@ export interface MenuProps {
   homeScreen?: boolean;
   /** this game's big screen, to open on this device */
   screenHref?: string | null;
+  /** the room has a big screen, and all the sound (sound.ts, setElsewhere): this phone's switches do nothing meanwhile */
+  tvSound?: boolean;
   /** the way out: back to the table (or the game's card); `ask` first when it ends the game for everyone (the host) */
   leave?: { label: string; ask: boolean; go: () => void };
   custom: string;
@@ -145,24 +147,33 @@ export function Menu(props: MenuProps) {
                 English
               </button>
             </div>
-            <Switch
-              label={t("sound")}
-              hint={t("soundHint")}
-              on={sound}
-              onChange={(value) => {
-                setSound(value);
-                setSoundOn(value);
-              }}
-            />
-            <Switch
-              label={t("music")}
-              hint={t("musicHint")}
-              on={music}
-              onChange={(value) => {
-                setMusic(value);
-                setMusicOn(value);
-              }}
-            />
+            {props.tvSound ? (
+              <p class="menu-tvsound">
+                <Icon name="tv" size={18} />
+                {t("soundOnTv")}
+              </p>
+            ) : (
+              <>
+                <Switch
+                  label={t("sound")}
+                  hint={t("soundHint")}
+                  on={sound}
+                  onChange={(value) => {
+                    setSound(value);
+                    setSoundOn(value);
+                  }}
+                />
+                <Switch
+                  label={t("music")}
+                  hint={t("musicHint")}
+                  on={music}
+                  onChange={(value) => {
+                    setMusic(value);
+                    setMusicOn(value);
+                  }}
+                />
+              </>
+            )}
             <Switch label={t("reduceMotion")} on={props.reduced} onChange={props.onReduced} />
             {!!props.line && <Measure icon="signal" label="line" is={t("lineMs", { ms: props.line })} grade={props.uneven ? "bad" : gradeLine(props.line)} words={props.uneven ? SHAKY : LINE} hint="lineHint" />}
             {!!props.pictures && <Measure icon="phone" label="picture" is={t("pictureFps", { n: props.pictures })} grade={gradePictures(props.pictures)} words={PICTURE} hint="pictureHint" />}

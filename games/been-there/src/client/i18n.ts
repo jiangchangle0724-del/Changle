@@ -315,6 +315,8 @@ const S = {
   sambaDone: ["跳完了，打分！", "That's the dance: score it!"],
   sambaWho: ["{team} 在跳桑巴", "{team} is dancing the samba"],
   soundTap: ["点一下屏幕打开声音", "Tap the screen to turn the sound on"],
+  soundOnTv: ["声音都从大屏出来", "All the sound is on the big screen"],
+  tvSilent: ["大屏还没有声音：去点一下大屏", "The big screen is silent: go and tap it once"],
   sambaWatch: ["先看 {team} 跳，跳完才能打分", "Watch {team} dance: scores open after"],
   sambaFollow: ["跟着老师跳：屏幕右边那只脚亮，就动右脚", "Follow the teacher: when the foot on the right lights up, move your right foot"],
   fullscreen: ["全屏", "Full screen"],
