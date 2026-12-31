@@ -170,9 +170,10 @@ A script, one thing to a line, each line starting with the word it starts with b
 after it, no other lines, no markdown, no remarks on your own writing. Whatever the players read is in ${NAME[g]}, whatever
 language the ideas are in.
 
-STORY: your notes, a few words: how the ideas become one situation, and what really happened
-CLUES: your notes: ${solo ? "for each of the three secrets, something about the actor that points to it" : "for each role in turn, something everyone can see that makes them look guilty → the embarrassing thing that really explains it"}
-GAG: your notes: the running joke, and how it pays off in step 4
+STORY: how the ideas become one situation, and what really happened, in a few words (the table never sees this one or the
+  next two)
+CLUES: ${solo ? "for each of the three secrets, something about the actor that points to it" : "for each role in turn, something everyone can see that makes them look guilty → the embarrassing thing that really explains it"}
+GAG: the running joke, and how it pays off in step 4
 TITLE: the show's name, like a headline that makes people laugh, short enough for a poster
 SETUP: what everybody in the room hears first: where we are, what has just happened, what nobody can explain
 CULPRIT: ${solo ? `what the audience is after: ${eg("家长的秘密", "The parent's secret")}` : `what to call whoever did it: ${eg("换致辞的人", "The speech switcher")}`}
@@ -374,6 +375,15 @@ function once(key: string, make: () => string): string {
   BRIEFS.set(key, text);
   return text;
 }
+/**
+ * The last thing the playwright is told, and only Sonnet: it can't be told not to think, only to hurry. (Left to itself it
+ * thought for 24 seconds before it wrote a word, on December 30, with the whole room looking at an empty sheet.)
+ */
+const SOON = `
+
+The whole room is waiting, phones in hand, in front of an empty sheet of paper. So hardly think at all, however long this
+brief is: trust your instinct, and write STORY straight away. Even one line of thinking keeps them waiting. The scene still
+has to be whole, every line in its place.`;
 const briefFor = ({ cast, lang }: SceneAsk) => once(`${cast === 1 ? "alone" : "ensemble"} ${lang}`, () => (cast === 1 ? alone(lang) : ensemble(lang)));
 
 /* ------------------------------------------------------------------ checking it */
@@ -701,10 +711,9 @@ async function model(env: SceneEnv, system: string, messages: Turn[], max: numbe
       model: by,
       max_tokens: max + (slow ? THINKS : 0),
       stream: true,
-      // (its notes come first in the script, where the table can see that it has begun)
       ...(slow ? { output_config: { effort: "low" } } : { thinking: { type: "disabled" } }),
       // (the playwright's brief is most of what a scene costs to ask for: kept an hour, a night of them pays for it once)
-      system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ...(slow ? { ttl: "1h" } : {}) } }],
+      system: [{ type: "text", text: slow ? system + SOON : system, cache_control: { type: "ephemeral", ...(slow ? { ttl: "1h" } : {}) } }],
       messages,
     }),
   }).catch((e: unknown) => {

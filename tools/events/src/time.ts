@@ -95,6 +95,15 @@ export function windowOf(runId: string, days = 14): { from: string; to: string; 
 }
 
 /**
+ * A place booked from early morning till night is a day, not hours: the PNE's calendar has the Vancouver Goldeneyes'
+ * game of 12 January 2027 from 07:00 to 22:00 (their others are three hours), and nobody knows from it when the puck drops.
+ */
+export function bookedAllDay(ev: { start: string; end?: string | null; allDay?: boolean }): boolean {
+  const { start, end, allDay } = ev;
+  return !allDay && !!end && start.slice(0, 10) === end.slice(0, 10) && start.slice(11, 16) <= "08:00" && Date.parse(end) - Date.parse(start) >= 14 * 3_600_000;
+}
+
+/**
  * When it ends, when what the source says can't be: a party "31 December 21:30 to 31 January 00:30" is
  * over at half past midnight (a month typed wrong; Eventbrite, 24 December 2026), and a club's night isn't on
  * till eleven the next evening (Fortune Sound Club's "22:00 to 23:00", a day later): when it ends isn't said.

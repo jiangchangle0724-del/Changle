@@ -9,7 +9,7 @@ import type { Said } from "./talk";
 import { tailOf } from "./phone";
 import { askedOf, type PresentTo } from "./present";
 import type { PartyOf } from "./party";
-import { dueOf } from "./summary";
+import { dueOf, owesBack } from "./summary";
 import { asCompared } from "./text";
 import { vancouverDay } from "./time";
 import type { How, OrderStatus, Unit } from "./types";
@@ -55,6 +55,8 @@ export interface DeskOrder {
   claimed?: number;
   /** what its buyer asked for with it (T152), as its reader may see it */
   note?: string;
+  /** 有一样没货了 (T198): cents its shop still has to give back, for what was paid for and isn't there */
+  owes?: number;
   /** 送礼物 (T158): who it's for ("" for someone who may not see it) with the end of their number, and the card */
   to?: { name: string; tail: string; words: string };
   /** 一起点 (T169): the names of those who filled it, its buyer's first ("" for someone who may not see them) */
@@ -77,8 +79,8 @@ export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?:
   };
 }
 /** What a move changes in it. */
-export const deskMoved = (order: Pick<BookedOrder, "rev" | "status" | "goods" | "fee" | "off" | "final" | "refunded" | "gst" | "pst" | "tip" | "paidAt" | "pickedAt"> & { amountChanged?: boolean }): Pick<DeskOrder, "rev" | "status" | "due" | "weigh" | "recheck" | "paidAt" | "pickedAt"> => ({
-  rev: order.rev, status: order.status, due: dueOf(order), weigh: order.final === null, recheck: order.amountChanged === true, paidAt: order.paidAt, pickedAt: order.pickedAt,
+export const deskMoved = (order: Pick<BookedOrder, "rev" | "status" | "goods" | "fee" | "off" | "final" | "refunded" | "gst" | "pst" | "tip" | "paidAt" | "pickedAt" | "short"> & { amountChanged?: boolean }): Pick<DeskOrder, "rev" | "status" | "due" | "weigh" | "recheck" | "paidAt" | "pickedAt" | "owes"> => ({
+  rev: order.rev, status: order.status, due: dueOf(order), weigh: order.final === null, recheck: order.amountChanged === true, paidAt: order.paidAt, pickedAt: order.pickedAt, owes: owesBack(order) || undefined,
 });
 
 /** What an order needs next, in the order it's done: confirmed, weighed, paid, handed over. */
@@ -93,10 +95,10 @@ export function stepOf(order: Pick<DeskOrder, "status" | "weigh" | "paidAt" | "p
 
 /**
  * The part of the to-do list an order stands in, the most pressing first: its buyer is waiting at the
- * pickup point; they wrote something (订单留言, T144); something went wrong with it; they say they've paid (T150); it's to be
+ * pickup point; they wrote something (订单留言, T144); something went wrong with it; there's money to give back (T198); they say they've paid (T150); it's to be
  * confirmed; weighed; handed over today (or should have been); paid; handed over later. null: nothing to do.
  */
-export const DESK_PARTS = ["here", "said", "issue", "claimed", "confirm", "weigh", "today", "paid", "later"] as const;
+export const DESK_PARTS = ["here", "said", "issue", "owes", "claimed", "confirm", "weigh", "today", "paid", "later"] as const;
 export type DeskPart = (typeof DESK_PARTS)[number];
 /** Its buyer says it's paid, and the shop still has to find it in the bank. */
 export const saysPaid = (order: Pick<DeskOrder, "claimed" | "status" | "paidAt" | "weigh">): boolean => !!order.claimed && order.paidAt === null && order.status !== "cancelled" && !order.weigh;
@@ -107,6 +109,7 @@ export function partOf(order: DeskOrder, now: number): DeskPart | null {
   if (waitingHere(order, now)) return "here";
   if (toRead(order)) return "said";
   if (order.issue) return "issue";
+  if (order.owes) return "owes";
   if (saysPaid(order)) return "claimed";
   const step = stepOf(order);
   if (step === null || step === "confirm" || step === "weigh") return step;
@@ -143,6 +146,7 @@ const IN_PART: Record<DeskPart, (a: DeskOrder, b: DeskOrder) => number> = {
   here: (a, b) => (a.hereAt ?? 0) - (b.hereAt ?? 0),
   said: (a, b) => (a.said?.at ?? 0) - (b.said?.at ?? 0),
   issue: oldest,
+  owes: oldest,
   claimed: (a, b) => (a.claimed ?? 0) - (b.claimed ?? 0),
   confirm: oldest,
   weigh: soonest,

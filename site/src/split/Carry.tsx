@@ -14,12 +14,12 @@ import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
-import { movesOf, type Carry, type MoveNow } from "./carry";
-import { endsOf, payPart, sendBack } from "./carrying";
+import { comesTo, movesOf, passing, type Carry, type MoveNow } from "./carry";
+import { endsOf, payPart, sendBack, withMoves } from "./carrying";
 import { lateOn, type Expense, type Ledger, type Transfer } from "./core";
 import { money } from "./format";
 import { useDay } from "./Late";
-import { paysLine } from "./lines";
+import { inList, paysLine } from "./lines";
 import { tonesOf } from "./people";
 import { Pick, Picks } from "./Picks";
 import { record } from "./syncing";
@@ -64,19 +64,16 @@ const PARTS: boolean = true;
 /** Another tap on a row this soon after the one that ticked it is the same finger again. */
 const AGAIN_MS = 1000;
 
-/** What some of the transfers come to: what they leave people owed. */
-const comesTo = (moves: Pick<MoveNow, "from" | "to" | "amount">[]): number => {
-  const nets = new Map<string, number>();
-  for (const m of moves) {
-    nets.set(m.to, (nets.get(m.to) ?? 0) + m.amount);
-    nets.set(m.from, (nets.get(m.from) ?? 0) - m.amount);
-  }
-  return [...nets.values()].reduce((sum, n) => sum + Math.max(0, n), 0);
-};
+/** 有 $30.00 是先给你、再转给别人的，总数里只算一次: why some transfers come to less than their lines added up, where they do (都转给一个人: whoever collects passes it on). */
+export function PassedOn({ moves, ledger, me, currency = ledger.currency, lang }: { moves: Parameters<typeof passing>[0]; /** whose people they are between */ ledger: Ledger; me: string | undefined; currency?: string; lang: Lang }) {
+  const { who, amount } = passing(moves);
+  if (!amount) return null;
+  return <p className="split-note">{say(lang, "passedOn", { who: who.map((id) => inList(ledger, id, me, lang)).join(say(lang, "nameAnd")), amount: money(amount, currency, lang) })}</p>;
+}
 
 /**
- * What was brought over, opened: from which ledger, and each transfer it stands for. Somebody may pay theirs by itself
- * after it was brought (Steve, 2026-12-25: 我导入了上一份账单，这个人临时给我转了上一份的钱): a tap on it marks it paid, another takes
+ * What was brought over, opened: from which ledger, and each transfer it stands for, as that ledger has them. Somebody may
+ * pay theirs by itself after it was brought (Steve, 2026-12-25: 我导入了上一份账单，这个人临时给我转了上一份的钱): a tap on it marks it paid, another takes
  * that back, and 结清 has them that much less to pay. And undoing it all. On a phone without that ledger it can only be
  * taken out of this one (that one may be gone for good), and says what that does.
  */
@@ -87,7 +84,8 @@ export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onPaid
   const found = ledger.entries.find((e): e is Expense => e.id === id && e.kind === "expense" && !!e.carried && e.gone === undefined);
   const last = useRef(found);
   if (found) last.current = found;
-  const e = last.current;
+  // (one from before it kept its transfers is told them as the page opens, carrying.ts; in a locked ledger, that takes nothing, only here)
+  const e = useMemo(() => last.current && withMoves(last.current, ledger), [last.current, ledger]);
   const name = e?.carried?.name ?? "";
   const moves = useMemo(() => (e ? movesOf(ledger, e) : []), [ledger, e]);
   const ends = e ? endsOf(e, ledger) : "away";
@@ -146,7 +144,8 @@ export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onPaid
             <p className={`split-figure ${sizeClass(sum(open.length ? comesTo(open) : e.amount))}`}>{sum(open.length ? comesTo(open) : e.amount)}</p>
             {/* (said as it changes: the figure over it is what is left) */}
             <p className="split-note" role="status">
-              {!open.length ? say(lang, "partAll") : paid.length ? say(lang, "partSome", { all: sum(e.amount), paid: sum(comesTo(paid)) }) : ""}
+              {/* (where money goes through somebody, what was paid and what is left don't add up to all of it: the transfers are counted) */}
+              {!open.length ? say(lang, "partAll") : !paid.length ? "" : passing(moves).amount ? say(lang, "partCount", { n: moves.length, paid: moves.length - open.length }) : say(lang, "partSome", { all: sum(e.amount), paid: sum(comesTo(paid)) })}
             </p>
           </div>
           <Picks label={say(lang, "carriedTitle", { name })}>
@@ -168,6 +167,7 @@ export function CarriedSheet({ ledger, id, me, lang, mayChange, onRemove, onPaid
               );
             })}
           </Picks>
+          <PassedOn moves={open} ledger={ledger} me={me} lang={lang} />
           {PARTS && mayChange && open.length > 0 && <p className="split-note">{say(lang, "partHint")}</p>}
           <p className="split-note">{say(lang, "carriedBody", { name })}</p>
           {mayChange && <p className="split-note">{typeof ends === "string" ? whyNot(e, ledger, lang) : `${say(lang, "carriedBackWhy", { name })}${paid.length ? `${lang === "en" ? " " : ""}${say(lang, "carriedBackPaid")}` : ""}`}</p>}

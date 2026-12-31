@@ -218,6 +218,19 @@ test("上一本的单独转了: a part of what came from another ledger, paid by
   assert.deepEqual(room.push("key", [pay("p4", { part: "bad id!" })], NOW), { ok: false, error: "bad" });
 });
 
+test("上一本的那几笔，后来才说的: an entry from before it kept its transfers is told them, once, and only what comes to it", () => {
+  const { room } = make();
+  const moves = [{ tick: "t1", from: "w", to: "s", amount: 700 }, { tick: "t2", from: "s", to: "m", amount: 1000 }];
+  const bare = expense("b1", { payer: "m", amount: 1000, note: "", split: { how: "exact", amounts: { w: 700, s: 300 } }, carried: { from: "ledger-old", name: "生日聚餐" } });
+  assert.equal(room.push("key", [bare, expense("e1")], NOW).ok, true);
+  const before = settlement(room.snapshot()!.ledger);
+  const tell = (over: object = {}): unknown => ({ id: `c${++n}`, at: NOW, change: { do: "moves", entry: "b1", moves, ...over } });
+  assert.deepEqual([room.push("key", [tell({ moves: moves.slice(1) }), tell({ entry: "e1" }), tell(), tell()], NOW)].map((x) => x.ok && x.took), [["nothing", "nothing", "new", "nothing"]]);
+  assert.deepEqual((room.snapshot()!.ledger.entries[0] as Expense).carried, { from: "ledger-old", name: "生日聚餐", moves });
+  assert.deepEqual(settlement(room.snapshot()!.ledger), before, "nobody owes anything else for it");
+  assert.deepEqual(room.push("key", [tell({ moves: "x" })], NOW), { ok: false, error: "bad" });
+});
+
 test("a request with anything in it that isn't a change is turned away whole", () => {
   const { room, store } = make();
   const good = expense("e1");
