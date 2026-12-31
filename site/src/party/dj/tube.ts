@@ -554,8 +554,9 @@ export class Tube {
   pause() {
     if (this.gone || !this.going || this.step === "paused") return;
     // (the room's answer to a stop here, and somebody has pressed it on again meanwhile: the room goes on with it)
-    if (this.step === "on" && !this.handAt && performance.now() - this.toldAt < ANSWER_MS) {
-      this.toldAt = -Infinity;
+    const answer = performance.now() - this.toldAt < ANSWER_MS;
+    this.toldAt = -Infinity;
+    if (answer && this.step === "on" && !this.handAt) {
       this.note("paused by the room for a stop that's over: on");
       return this.h.hand(true, this.video);
     }
@@ -986,6 +987,7 @@ export class Tube {
         // someone tapped the video in its corner (Safari's one tap): it may start by itself from now
         if (st === PLAYING) {
           this.armed = true;
+          this.refused = false;
           this.tapped = true;
           p.pauseVideo();
           p.seekTo(0, true);
@@ -1076,7 +1078,7 @@ export class Tube {
           this.carried = this.handAt - this.carriedAt < MEANT_MS ? this.carried + 1 : 1;
           this.carriedAt = now;
         }
-        if (st === PLAYING) this.handAt = this.onAgainAt = 0;
+        if (st === PLAYING) this.handAt = this.onAgainAt = this.handSaid = 0;
         // (nothing moves and nothing's said: from where it was, muted till its picture moves)
         if (st !== PLAYING && now - this.movedAt > STUCK_MS && this.reloads < STUCK_TIMES && document.visibilityState === "visible") {
           this.reloads++;

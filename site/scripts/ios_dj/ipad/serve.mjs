@@ -82,6 +82,9 @@ function SAID() {
       suspend() { say({ sound: `${this.__id} asked to stop (${this.state})` }); return super.suspend(); }
     };
   }
+  // (no 3D: the whole stage with YouTube's video on it was more than a Mac with a simulator on it could carry, four times)
+  const G = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl|webgpu/.test(kind) ? null : G.call(this, kind, ...a); };
   const M = HTMLMediaElement.prototype;
   for (const m of ["play", "pause"]) { const f = M[m]; M[m] = function () { say({ media: m, src: (this.currentSrc || this.src).slice(-40), muted: this.muted }); return f.call(this); }; }
 }
@@ -121,12 +124,12 @@ async function WALK() {
     let hit = null;
     document.addEventListener("pointerdown", (e) => (hit = [e.clientX, e.clientY]));
     const hits = [];
-    for (const [x, y] of [[300, 300], [500, 300], [300, 500]]) {
+    for (const [x, y] of [[100, 300], [300, 300], [100, 500]]) {
       hit = null;
       for (let k = 0; k < 5 && !hit; k++) { await want({ do: "tap", x, y }); await till(() => hit, 2500); }
       hits.push(hit);
     }
-    const g = hits.every(Boolean) ? { o: hits[0], a: [0, 1].map((k) => (hits[1][k] - hits[0][k]) / 200), b: [0, 1].map((k) => (hits[2][k] - hits[0][k]) / 200) } : { o: [300, 300 - 80], a: [1, 0], b: [0, 1] };
+    const g = hits.every(Boolean) ? { o: hits[0], a: [0, 1].map((k) => (hits[1][k] - hits[0][k]) / 200), b: [0, 1].map((k) => (hits[2][k] - hits[0][k]) / 200) } : { o: [100, 300 - 80], a: [1, 0], b: [0, 1] };
     say({ step: "the page on the glass", hits, screen: [screen.width, screen.height], inner: [innerWidth, innerHeight], ua: navigator.userAgent, touch: navigator.maxTouchPoints });
     await shot("");
     await send("/__glass", g);
@@ -138,7 +141,7 @@ async function WALK() {
     const { o, a, b } = glass;
     const d = a[0] * b[1] - a[1] * b[0];
     const [x, y] = [px - o[0], py - o[1]];
-    return { x: Math.round(300 + (x * b[1] - y * b[0]) / d), y: Math.round(300 + (y * a[0] - x * a[1]) / d) };
+    return { x: Math.round(100 + (x * b[1] - y * b[0]) / d), y: Math.round(300 + (y * a[0] - x * a[1]) / d) };
   };
   const slot = () => document.querySelector(".dj-tube-slot iframe, .dj-tube-frame iframe, iframe");
   const tap = async (what) => {
@@ -171,6 +174,16 @@ async function WALK() {
     await sleep(800);
     const p = window.__p;
     if (s.includes("cue")) { await shot("cued"); await press(); }
+    // what a finger on YouTube's page inside this one tells this one (SAID has it all), and what the player does with it
+    if (s.includes("hand")) {
+      for (const n of [1, 2, 3, 4, 5, 6]) {
+        if (n > 2) { window.focus(); await sleep(300); }
+        await tap(`hand ${n}${n > 2 ? ", this page in focus before" : ""}`);
+        await sleep(1200); await shot(`hand ${n}, 1 s`);
+        await sleep(4000);
+        say({ step: `hand ${n}, 5 s after: ${playing() ? "PLAYS" : "stands"}`, player: window.__how() });
+      }
+    }
     if (s.includes("roll")) { p.mute(); p.playVideo(); await till(() => (window.__how()?.[1] ?? 0) > 1, 9000); await shot("rolling, muted"); await press(); }
     if (s.includes("stop")) { p.mute(); p.playVideo(); await till(() => (window.__how()?.[1] ?? 0) > 0.05, 9000); p.seekTo(0, true); p.unMute(); await sleep(1200); await shot("its sound on: stopped"); p.pauseVideo(); p.unMute(); await sleep(1500); await shot("held"); await press(); }
     return onwards();
@@ -240,10 +253,10 @@ async function WALK() {
 /* ------------------------------------------------------------------ what's asked for, and by whom */
 let ids = 0;
 let use = "new";
-let glass = { o: [300, 220], a: [1, 0], b: [0, 1] };
+let glass = { o: [100, 220], a: [1, 0], b: [0, 1] };
 const wanted = [];
 const done = new Set();
-const walk = (process.env.STEPS || "glass,old-asked,new-asked,old-alone,new-alone,lab-stop,lab-roll,lab-cue").split(",");
+const walk = (process.env.STEPS || "glass,lab-cue-hand,lab-stop,new-asked,old-asked,new-hand").split(",");
 const note = (what) => appendFileSync(log, `${new Date().toISOString().slice(11, 21)} ${typeof what === "string" ? what : JSON.stringify(what)}\n`);
 const host = process.env.HOST_NAME ?? "127.0.0.1";
 const mac = (how, ...rest) => ipad && execFile("xcrun", ["simctl", how, ipad, ...rest], (e) => e && note({ mac: String(e).slice(0, 300) }));
@@ -305,7 +318,8 @@ const server = createServer((q, s) => {
   if (pathname === "/sw.js") return void s.writeHead(404).end();
   // (it stands upright, the page's "turn it on its side" out of the way: turning a simulated iPad takes two gigabytes of its
   // Mac, which then lost touch with GitHub, twice)
-  const inject = `<style>.dj-turn{display:none!important}</style><script>(${SAID})();(${WALK})()</script>`;
+  // (and none of what a simulator draws slowly: nothing here is about the looks of it)
+  const inject = `<style>.dj-turn,canvas{display:none!important}*,*::before,*::after{filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;box-shadow:none!important}</style><script>(${SAID})();(${WALK})()</script>`;
   if (pathname === "/zz-walk") return void s.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${inject}</head><body style="margin:0;height:100vh;background:#445"></body></html>`);
   const at = (d, p) => join(DIST[d], normalize(p).replace(/^(\.\.[/\\])+/, ""));
   const here = [use, ...Object.keys(DIST)];

@@ -1844,6 +1844,21 @@ await test("tube: on an iPad (Steve on Dec 26: 会这样黑屏幕，点了电视
   await sleep(150);
   t.pause();
   ok(p.state === 1 && said.at(-1) === "hand:true:ffffffffff2", "the room's answer doesn't stop it again: the room goes on with it");
+  // paused with a finger, the room's answer in time, pressed on: a phone's 暂停 a second later is one of its own
+  said.length = 0;
+  t.touched();
+  (p as unknown as { halt(): void }).halt();
+  (p as unknown as { set(n: number): void }).set(2);
+  ok(await until(() => said.includes("hand:false:ffffffffff2"), 1500), "paused with a finger again");
+  t.pause();
+  await sleep(350);
+  t.touched();
+  p.tap();
+  ok(await until(() => said.includes("hand:true:ffffffffff2"), 1000), "and pressed on");
+  t.play("ffffffffff2", Date.now(), performance.now());
+  ok(await until(() => t.status === "playing", 1000), "on");
+  t.pause();
+  ok(p.state === 2 && t.status === "paused", "a phone's 暂停 right after: paused");
   t.dispose();
   delete gw.__tubeTapFirst;
   delete gw.__tubeIos;

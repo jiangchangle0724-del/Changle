@@ -37,9 +37,6 @@ HOST_NAME=$NAME node "$HERE/serve.mjs" 4173 "old=$OLD,new=$NEW" "$OUT/said.log" 
 FINGER=(-project "$HERE/../finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
 xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" > "$OUT/build.log" 2>&1 & BUILD=$!
 xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the iPad is up"
-xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
-xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
-xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "up again, in Chinese"
 for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:4173/ && curl -s -o /dev/null http://127.0.0.1:8787/ && break; sleep 1; done
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
 TEST_RUNNER_BIG=1 xcodebuild test-without-building "${FINGER[@]}" -only-testing:Finger/Finger/test3BigScreen -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1

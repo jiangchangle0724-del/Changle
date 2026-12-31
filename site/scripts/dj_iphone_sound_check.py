@@ -71,11 +71,13 @@ with sync_playwright() as p:
     tv.wait_for_timeout(1500)
     right_place(tv, "and in its place")
 
-    print("== somebody pauses it: twice, so they mean it")
+    # (a finger on the video is seen here, dj_ipad_check.py; a headset's key isn't: twice it's taken for the phone's own doing)
+    print("== a headset's key pauses it: three times, so they mean it")
     tv.wait_for_timeout(6500)
-    tv.evaluate("() => window.__yt.userPause()")
-    ok(until(lambda: yt(tv)["state"] == 1, 5000), "(once: it goes on)")
-    tv.wait_for_timeout(800)
+    for k in (1, 2):
+        tv.evaluate("() => window.__yt.userPause()")
+        ok(until(lambda: yt(tv)["state"] == 1, 5000), f"({k}: it goes on)")
+        tv.wait_for_timeout(800)
     tv.evaluate("() => window.__yt.userPause()")
     ok(until(lambda: deck(ben).get("paused"), 5000), "again at once: the room's paused")
     ben.locator(".djr-mini .djr-key.is-main").click()
