@@ -7,13 +7,14 @@
  * There is no list of banks (IN-2, as the operator settled it on 2026-11-19). The readers are by
  * format: OFX and QFX say what they hold; a CSV file's layout is worked out from the file and
  * confirmed by the person in the preview (anycsv.ts). An Excel workbook's first sheet is read as a
- * CSV file (xlsx.ts). A parser written for one layout can still be registered, and is tried first,
+ * CSV file (xlsx.ts), and so is a QIF (qif.ts). A parser written for one layout can still be registered, and is tried first,
  * where the general reader would get an export wrong: the two payment apps' are (walletfile.ts).
  */
 import { readAnyCsv, readCsvAs, type CsvHints } from "./anycsv";
 import { CsvError, filled, parseCsv } from "./csv";
-import type { CsvLayout, ImportError, ParsedStatement, ReadResult } from "./model";
+import type { AccountKind, CsvLayout, ImportError, ParsedStatement, ReadResult } from "./model";
 import { MAX_LINES, readOfx } from "./ofx";
+import { qifText } from "./qif";
 import { sniff } from "./sniff";
 import { decodeText } from "./text";
 import { WALLET_PARSERS } from "./walletfile";
@@ -47,8 +48,8 @@ export type ReadOptions = CsvHints & {
   layout?: CsvLayout;
 };
 
-/** A table's text: a text file's own, or the first sheet of an Excel workbook as CSV; or why there is none. */
-export function textOf(bytes: Uint8Array): { ok: true; text: string } | { ok: false; error: ImportError } {
+/** A table's text: a text file's own, or a QIF's or the first sheet of an Excel workbook as CSV; or why there is none. `kind`: of the account, where the file says it. */
+export function textOf(bytes: Uint8Array): { ok: true; text: string; kind?: AccountKind } | { ok: false; error: ImportError } {
   const what = sniff(bytes);
   if (what.kind === "unsupported") {
     if (what.why !== "archive") return { ok: false, error: what.why === "empty" ? "empty" : what.why === "too-big" ? "too-big" : "not-a-statement" };
@@ -57,7 +58,8 @@ export function textOf(bytes: Uint8Array): { ok: true; text: string } | { ok: fa
   }
   if (what.kind === "pdf") return { ok: false, error: "pdf-not-yet" };
   try {
-    return { ok: true, text: decodeText(bytes) };
+    const text = decodeText(bytes);
+    return { ok: true, ...(qifText(text) ?? { text }) };
   } catch {
     return { ok: false, error: "malformed" };
   }
