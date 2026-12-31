@@ -102,6 +102,8 @@ export const WORLD_WORD: Record<World, Word> = { table: "worldTable", dinner: "w
 
 /** A member's name as this phone's owner reads it: 你 for themselves. */
 export const nameFor = (l: Ledger, id: string, me: string | undefined, lang: Lang) => (id === me ? say(lang, "you") : nameOf(l, id));
+/** The same inside a sentence: "you", not "You". */
+export const inList = (l: Ledger, id: string, me: string | undefined, lang: Lang) => (id === me ? say(lang, "youInList") : nameOf(l, id));
 
 /** The day an expense was spent: the one it says, or else the day it was recorded, on this phone's calendar. */
 export const spentOn = (e: Pick<Expense, "date" | "at">) => e.date ?? localDay(e.at);
