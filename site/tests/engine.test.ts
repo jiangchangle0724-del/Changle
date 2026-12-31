@@ -12199,6 +12199,23 @@ test("dj: the player's 快退 and 快进 30 秒 (Steve on Nov 18: \"手机控制
   ok(!sc("seek", { by: DECK.seekS }, "tv-sk2") && into() === 75, "another screen with the code can't jump it");
   ok(sc("seek", { by: DECK.seekS }) && into() === 105, "the shared phone can");
   ok(!sc("seek", { by: "x" }), "not with a jump that isn't a number");
+
+  // 教她踩拍子 (Dec 31): a phone's taps go to the big screen as they are; what it makes of them, every phone reads on the song
+  const id = dv("p1").deck.song!.id;
+  const beats = (n: number, from = clock - 5000) => Array.from({ length: n }, (_, i) => from + i * 500);
+  const heardTaps = (o: Output) => o.events.find((x) => x.k === "fx" && x.fx === "taps");
+  const sent = g("p2", "taps", { id, t: beats(8) });
+  ok(!sent.changed && JSON.stringify((heardTaps(sent) as { data?: number[] })?.data) === JSON.stringify(beats(8)), "Ben's eight taps: said to the screens, nothing of the room's changes");
+  ok(nothing(g("p2", "taps", { id, t: beats(8) })), "and again within the second: not");
+  clock += 1500;
+  ok(nothing(g("p2", "taps", { id, t: beats(7) })) && nothing(g("p2", "taps", { id: "no", t: beats(8) })) && nothing(g("p2", "taps", { id, t: [...beats(7), "x"] })), "too few, another song's, or not all of them times: nothing");
+  ok(nothing(g("p2", "taps", { id, t: beats(8).reverse() })) && nothing(g("p2", "taps", { id, t: beats(8, clock - 120_000) })) && nothing(g("p2", "taps", { id })), "back to front, from two minutes ago, or none: nothing");
+  ok(!sc("step", { id, bpm: 120, first: 300, taught: true }, "tv-sk2") && !sc("step", { id, bpm: 9, first: 300 }) && !sc("step", { id: "no", bpm: 120, first: 300 }), "another screen's word, no tempo at all, another song's: not kept");
+  ok(sc("step", { id, bpm: 120, first: 2300, taught: true }) && JSON.stringify(dv("p2").deck.song?.step) === '{"bpm":120,"first":300,"n":1}', "the big screen's answer: on the song, for every phone");
+  ok(!sc("step", { id, bpm: 120, first: 300 }) && sc("step", { id, bpm: 120, first: 300, taught: true }) && dv("p2").deck.song?.step?.n === 2, "the same again changes nothing, unless it was tapped again");
+  g("p2", "pause");
+  clock += 1500;
+  ok(nothing(g("p2", "taps", { id, t: beats(8) })), "paused: there's nothing to tap to");
 });
 
 test("dj: a song coming on (点歌模式's quiet switch): a speaker whose bars keep moving doesn't put it off, 切歌 skips it too, 上一曲 puts the last one in on its bar (Steve on Nov 12: \"播放下一首全程没办法使用\")", () => {

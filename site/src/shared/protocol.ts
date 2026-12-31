@@ -153,6 +153,8 @@ export type Fx =
   | "cold"
   | "toss"
   | "boil"
+  /** 打碟's 教她踩拍子: a player's taps along with the song, for the big screen (data: server times) */
+  | "taps"
   | "drop"
   | "ask"
   | "req"

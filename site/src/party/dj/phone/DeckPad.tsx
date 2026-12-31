@@ -34,6 +34,7 @@ import { Dock, NowSheet, type Tab } from "./Player";
 import { QueueList } from "./QueueList";
 import { SongBox } from "./SongBox";
 import { SoundBoard } from "./SoundBoard";
+import { canTeach, StepCard, StepSheet } from "./StepPad";
 import { TossPad } from "./TossPad";
 // the design tokens (docs/DESIGN.md) aren't loaded site-wide yet: the deck brings them (same values as global.css)
 import "../../../styles/tokens.css";
@@ -92,7 +93,7 @@ export function DeckPad({ v }: { v: DjView }) {
     window.scrollTo(0, places.current[tab]);
   }, [tab]);
 
-  const [sheet, setSheet] = useState<"now" | "party" | "plan" | "relay" | null>(null);
+  const [sheet, setSheet] = useState<"now" | "party" | "plan" | "relay" | "step" | null>(null);
   // DJ 配歌: a list just handed to the room, said here for a moment
   const [planned, setPlanned] = useState(0);
   useEffect(() => {
@@ -145,7 +146,9 @@ export function DeckPad({ v }: { v: DjView }) {
   // (the sheets in the song's colour too, as the page under them)
   const lit = tint?.main ?? gel;
   const beat = useBeat(v);
-  const { style: beatStyle } = useBeatStyle(beat, v.deck.song?.id ?? "dj");
+  // (its beat known, and where it began for certain: on it from then on)
+  const whole = v.deck.song;
+  const { style: beatStyle } = useBeatStyle(beat, whole ? `${whole.id}${whole.step ? `:${whole.at}:${whole.step.first}` : ""}` : "dj");
   const style = useMemo(() => ({ ...(tint ? { "--tint": tint.main, "--tint-2": tint.second } : {}), ...beatStyle }) as CSSProperties, [tint, beatStyle]);
 
   // 跨年 and 春节 (Dec 21): the new year's first song, picked together; the last ten seconds on every phone
@@ -193,6 +196,7 @@ export function DeckPad({ v }: { v: DjView }) {
       <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={playing || tab !== "vibe"}>
         {!relay && <RelayCard zh={zh} open={() => setSheet("relay")} />}
         <TossPad v={v} g={g} zh={zh} nameOf={nameOf} me={me} meter={meter} others={others} />
+        {!relay && canTeach(v) && !v.deck.song?.step && <StepCard zh={zh} open={() => setSheet("step")} />}
         <Composer v={v} g={g} zh={zh} />
         <SoundBoard g={g} zh={zh} nameOf={nameOf} here={noTv} />
       </div>
@@ -244,7 +248,8 @@ export function DeckPad({ v }: { v: DjView }) {
         <Dock v={v} me={me} g={g} zh={zh} nameOf={nameOf} tab={tab} go={go} count={ask.line.length} open={() => setSheet("now")} />
       </div>
 
-      <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={lit} on={sheet === "now"} close={() => setSheet(null)} />
+      <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={lit} on={sheet === "now"} close={() => setSheet(null)} teach={() => setSheet("step")} />
+      <StepSheet v={v} g={g} zh={zh} gel={lit} on={sheet === "step"} close={() => setSheet(null)} />
       <PartySheet v={v} g={g} zh={zh} host={isHost} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
       <RelaySetup g={g} zh={zh} gel={gel} on={sheet === "relay"} close={() => setSheet(null)} was={relay?.teams} />
       <PlanSheet v={v} g={g} zh={zh} gel={lit} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />

@@ -18,6 +18,7 @@ import { PLAN } from "../../dj/plan";
 import { relayHints } from "../../dj/relayHints";
 import { other, relayAct, relayLeave, relayTimer, relayView, type RelayHelp, type RelayState } from "../../dj/relay";
 import { SFX, SFX_TIMES } from "../../dj/sfx";
+import { okStep, TAPS } from "../../dj/step";
 import { aim, beatAt, beatMsOf, chargeNow, cued, deckWeights, freshDeck, grade, hasB, leader, offAir, onAir, reaim, reqOrder, rested, styleOn } from "../../dj/deck";
 import { hintOf, styleForRequest, trackFor } from "../../dj/requests";
 import {
@@ -911,6 +912,21 @@ function redo(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api): 
 }
 
 /**
+ * 教她踩拍子 (Dec 31): a player tapped along with the song playing whole. Said to the big screen as an event, nothing stored: it knows where its video
+ * is, works the step out (step.ts) and says it (`step`, below).
+ */
+function taps(s: RoomState, pid: string, g: { [k: string]: unknown }, api: Api) {
+  const song = s.deck.song;
+  if (!song || song.out || song.id !== g.id || s.deck.paused || !Array.isArray(g.t) || g.t.length < TAPS.known || g.t.length > TAPS.most) return;
+  // (one lot a second from each; the same clock as 甩表情's: nobody does both at once)
+  if ((s.tossAt[pid] ?? -Infinity) > api.now - 1000) return;
+  const t = g.t.map((x) => within(x, api.now - 60_000, api.now + 2000));
+  if (t.some((x, i) => x === null || (i > 0 && x <= t[i - 1]!))) return;
+  s.tossAt[pid] = api.now;
+  api.fx("taps", pid, t.map((x) => Math.round(x!)));
+}
+
+/**
  * 甩表情 (Dec 21): `n` faces flicked at the big screen. Said to every screen at once, nothing stored
  * and no view sent (a party throws a lot): the night's count, the DJ's reading of the floor and a
  * singer's cheers keep them in here till the next change. Together they fill the meter; full, 全场沸腾.
@@ -1346,6 +1362,11 @@ export const dj: GameDef<RoomState> = {
       case "redo": {
         if (!redo(s, pid, g, api)) return api.quiet();
         return;
+      }
+      case "taps": {
+        // (the change comes with the big screen's answer)
+        taps(s, pid, g, api);
+        return api.quiet();
       }
       case "toss": {
         // (the throw goes out as an event either way; only 全场沸腾 is a change)
@@ -1952,6 +1973,16 @@ export const dj: GameDef<RoomState> = {
         delete s.deck.lostN;
         return true;
       }
+      case "step": {
+        // (Dec 31) where the song's beats fall, from the table's taps or somebody's before
+        const song = s.deck.song;
+        const step = okStep(g.bpm, g.first);
+        if (!fromSpeaker(s, sid, api) || !song || song.id !== g.id || !step) return false;
+        const n = (song.step?.n ?? 0) + (g.taught === true ? 1 : 0);
+        if (song.step && song.step.n === n && song.step.bpm === step.bpm && song.step.first === step.first) return false;
+        song.step = { ...step, n };
+        return true;
+      }
       case "place": {
         // (Dec 22) where the video really is in the song: an ad or a slow start held it back, and the
         // phones' bar ran ahead of it. (A phone's jump just now changed `at`: this word is about before it)
@@ -1959,7 +1990,8 @@ export const dj: GameDef<RoomState> = {
         const at = within(g.at, api.now - 6 * 3_600_000, api.now + 1000);
         if (!fromSpeaker(s, sid, api) || !song?.yt || song.id !== g.id || song.at !== g.was || at === null || s.deck.paused) return false;
         const start = Math.min(api.now, Math.round(at));
-        if (Math.abs(start - song.at) < 250) return false;
+        // (Dec 31: its beats known, the phones pulse on them: to a few hundredths of a second then)
+        if (Math.abs(start - song.at) < (song.step ? 60 : 250)) return false;
         s.deck.song = { ...song, at: start };
         api.timer("song", start + wholeMs(s));
         return true;

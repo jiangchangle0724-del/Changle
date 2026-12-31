@@ -30,6 +30,8 @@ export function useBeat(v: DjView): Beat | null {
   }, [yt]);
   const live = v.phase !== "wait" && v.phase !== "end";
   if (!live || d.paused) return null;
+  // (Dec 31: on the song's own beat, once somebody has tapped it: 教她踩拍子)
+  if (song?.step) return { ms: 60_000 / danceBpm(song.step.bpm), at: song.at + song.step.first };
   if (song) return yt && tempo?.yt === yt && tempo.bpm ? { ms: 60_000 / danceBpm(tempo.bpm), at: song.at } : null;
   return d.grid ? { ms: 60_000 / d.grid.bpm, at: d.grid.at } : null;
 }
