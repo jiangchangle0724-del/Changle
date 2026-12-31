@@ -100,6 +100,10 @@ function rowOf(cells: readonly Cell[], columns: Columns, currency: string, decim
   return { dates: lead.dates, ...moneyOf(rest, columns, currency, decimal) };
 }
 
+/** Is it a number in a column of its own between the day and the wording, a cheque's? It is no part of a line. */
+const isCode = (cell: Cell, { coded, description }: Columns): boolean =>
+  coded !== undefined && cell.x >= coded - DATE_SLACK && cell.x < (description ?? Infinity) - DATE_SLACK && /^[\d-]+$/.test(cell.text);
+
 /** A line's wording and its amounts, from the right: each amount goes to the column of money whose right edge is nearest its own. */
 function moneyOf(cells: readonly Cell[], columns: Columns, currency: string, decimal: "." | ","): Omit<Row, "dates"> {
   // (a column after the last of the amounts is no part of the line's wording or of its money)
@@ -373,7 +377,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   /** Where the first table starts: what stands over it is what the statement says of itself. */
   let top: { page: number; y: number } | null = null;
   let everyTableBanked = true;
-  /** Is it a bank account's table, with a column of money out or in? A day there can stand for the lines after it. */
+  /** Is it a bank account's table, with a column of money out or in, or of what is left? A day there can stand for the lines after it. */
   let banked = false;
   let day: Written[] = [];
   let under: Found["under"] = "";
@@ -413,10 +417,11 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       const named = columnsOf(worded, above) ?? columnsOver(worded, above);
       if (named) {
         columns = named;
-        banked = named.numbers.some((number) => number.role === "out" || number.role === "in");
+        const twoWays = named.numbers.some((number) => number.role === "out" || number.role === "in");
+        banked = twoWays || named.numbers.some((number) => number.role === "balance");
         tables++;
         top ??= { page: sheet, y: line.y };
-        everyTableBanked &&= banked;
+        everyTableBanked &&= twoWays;
         closed = false;
         drop();
         at.last = null;
@@ -427,7 +432,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       const [from, to] = columns
         ? [Math.min(columns.numbered ?? Infinity, columns.description ?? Infinity, ...columns.dates.map((date) => date.x)) - 2, Math.max(...columns.numbers.map((number) => number.right), ...columns.dates.map((date) => date.x)) + DATE_SLACK]
         : [-Infinity, Infinity];
-      const cells = line.cells.filter((cell) => cell.right >= from && cell.x <= to), first = cells[0];
+      const cells = line.cells.filter((cell) => cell.right >= from && cell.x <= to && !(columns && isCode(cell, columns))), first = cells[0];
       if (!first) continue;
       const text = plain(cells.slice(Math.max(0, cells.findIndex(lettered))).map((cell) => cell.text).join(" "));
       if (PAYMENTS.test(text)) under = "payments";
@@ -503,7 +508,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
         at.last = null;
         continue;
       }
-      if (rest.money.balance && !rest.money.out && !rest.money.in) {
+      if (rest.money.balance && !rest.money.out && !rest.money.in && !rest.money.amount) {
         // the balance the table opens or closes with, on a line that needs no day
         drop();
         closed = isLabel(label, CLOSING);

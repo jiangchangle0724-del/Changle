@@ -346,7 +346,8 @@ export function inRows(pages: readonly (readonly Line[])[], currency: string, de
         const at = run.about ? [...days.slice(1), words].find((x) => Math.abs(run.x - x) < tall * 0.6 || (x === words && run.x > x && run.x < x + tall * 1.2)) : undefined;
         return at === undefined ? run : { ...run, x: at, w: run.w + run.x - at };
       });
-      const dates = days.map((x, k) => textOf(runs.filter((run) => run.x >= x - (k ? 1.5 : 3) && run.x < (days[k + 1] ?? words) - 1.5)));
+      // (a cheque's number, in a column of its own between the two, is neither the day nor the wording)
+      const dates = days.map((x, k) => textOf(runs.filter((run) => run.x >= x - (k ? 1.5 : 3) && run.x < (days[k + 1] ?? columns.coded ?? words) - 1.5)));
       const money = new Map<number, Cell>(), signs = new Map<number, string>(), used = new Set<PdfRun>();
       spans.forEach((span, k) => {
         if (!span) return;

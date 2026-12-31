@@ -284,6 +284,22 @@ test("two days side by side can be named without the word: Trans. and Post, whic
   assert.equal(statement.lines[0]!.description, "CAFE MAPLE #12");
 });
 
+test("a table that keeps a balance can give its day once, with one column for both ways too; a cheque's number in a column of its own is no wording", () => {
+  const statement = one(readPdfStatement([page(run("Sample Bank", 54, 30), run("For the period Oct. 1, 2026 to Oct. 31, 2026", 54, 50),
+    run("Date", 54, 100), run("Cheque no.", 100, 100), run("Description", 170, 100), endingRun("Amount ($)", 460, 100), endingRun("Balance ($)", 560, 100),
+    run("Oct 1", 54, 113), run("Opening balance", 170, 113), endingRun("1,000.00", 560, 113),
+    run("Oct 2", 54, 126), run("CAFE MAPLE #12", 170, 126), endingRun("-4.50", 460, 126), endingRun("995.50", 560, 126),
+    run("0123", 100, 139), run("Cheque", 170, 139), endingRun("-95.50", 460, 139), endingRun("900.00", 560, 139),
+    run("PAYROLL ACME WIDGETS", 170, 152), endingRun("2,000.00", 460, 152), endingRun("2,900.00", 560, 152),
+    run("Oct 9", 54, 165), run("0124", 100, 165), run("Cheque", 170, 165), endingRun("-900.00", 460, 165), endingRun("2,000.00", 560, 165),
+    run("Closing balance", 170, 178), endingRun("2,000.00", 560, 178))]));
+  assert.deepEqual(statement.lines, [
+    { posted: "2026-10-02", amount: -450, description: "CAFE MAPLE #12", balance: 99550 }, { posted: "2026-10-02", amount: -9550, description: "Cheque", balance: 90000 },
+    { posted: "2026-10-02", amount: 200000, description: "PAYROLL ACME WIDGETS", balance: 290000 }, { posted: "2026-10-09", amount: -90000, description: "Cheque", balance: 200000 },
+  ]);
+  assert.deepEqual([statement.opening, statement.closing, statement.unread], [100000, 200000, 0]);
+});
+
 test("one column for both ways: a minus, brackets, CR and DR say which way; with none of them it is said to be assumed", () => {
   const read = (kind: "chequing" | "credit" | undefined, ...money: string[]): ParsedStatement =>
     one(readPdfStatement([page(run("Sample statement", 54, 30), run("Statement date", 54, 60), run("Nov. 14, 2026", 200, 60), ...head(100), ...money.flatMap((amount, i) => line("Oct. 17", "CAFE MAPLE", amount, 120 + i * 13)))], kind ? { kind } : {}));
