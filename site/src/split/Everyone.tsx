@@ -17,7 +17,7 @@ import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import type { Change } from "./changes";
-import { headOf, MAX_MEMBERS, ownParts, transfersOf, type Ledger, type Member } from "./core";
+import { headOf, MAX_MEMBERS, ownParts, sinceSquare, type Ledger, type Member } from "./core";
 import { bears, cameIn, countIn, earlier, madeOf, takeOff, tiesOf, type Both, type Ties } from "./everyone";
 import { FriendsToInvite } from "./Friends";
 import { freshNames } from "./familiar";
@@ -393,7 +393,7 @@ export function CountIn({ ledger: now, people, me, lang, onClose, onCount, onLat
   const you = who.length === 1 && ids[0] === me;
   const comes = (which: string[]) => money(Math.abs(bears(madeOf(ledger, countIn(ledger, which, ids).go), ids) - bears(ledger, ids)), ledger.currency, lang);
   const today = localDay(Date.now());
-  const notes = [...(transfersOf(ledger).length ? [say(lang, "countInMoved")] : []), ...(typed ? [say(lang, typed === 1 ? "countInTypedOne" : "countInTyped", { n: typed })] : [])];
+  const notes = [...(sinceSquare(ledger).length ? [say(lang, "countInMoved")] : []), ...(typed ? [say(lang, typed === 1 ? "countInTypedOne" : "countInTyped", { n: typed })] : [])];
   return (
     <Sheet
       open={!!people}
