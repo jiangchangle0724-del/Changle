@@ -107,7 +107,9 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const store = room && typeof room === "object" ? room.store : null;
   // (what is added up is told in one currency; what is changed is the book itself: onemoney.ts)
   const book = store && inOne(store);
-  const [usual, span] = useMemo(() => store ? [usualOf(store, today), usualSpan(store, today)] as const : [[], null] as const, [store, version, today]);
+  const currencies = book ? [...new Set(accounts(book).filter((a) => !a.closed).map((a) => a.currency))].sort() : [];
+  const currency = currencies.includes(selected) ? selected : currencies[0] ?? "";
+  const [usual, span] = useMemo(() => store ? [usualOf(store, today), usualSpan(store, today, currency)] as const : [[], null] as const, [store, version, today, currency]);
   const { totals, recent } = useMemo(() => {
     if (!book) return { totals: {}, recent: {} };
     const first = `${monthOf(today)}-01` as Day;
@@ -118,12 +120,11 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
       recent: summarize(entries.filter((e) => e.amount < 0), kindOf),
     };
   }, [book, version, today, span]);
-  const lately = span ? t("budgetsSpan", { from: monthName(span.from), to: monthName(span.to) }) : t("budgetsLately");
+  // (one whole month is no average: it is said as that month's)
+  const once = span?.from === span?.to && span ? monthName(span.from) : null, lately = span ? t("budgetsSpan", { from: monthName(span.from), to: monthName(span.to) }) : t("budgetsLately");
   if (!store || !book) return <Shell back={back} heading="budgetsTitle">
     {room === "taken" || room === "broken" ? <Note tone="error">{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note> : <p class="hint" role="status">{t("working")}</p>}
   </Shell>;
-  const currencies = [...new Set(accounts(book).filter((a) => !a.closed).map((a) => a.currency))].sort();
-  const currency = currencies.includes(selected) ? selected : currencies[0] ?? "";
   const budgets = budgetsOf(book).filter((b) => b.currency === currency);
   const averages = new Map(usual.filter((u) => u.currency === currency).map((u) => [u.category, u.amount]));
   const amounts = new Map(budgets.map((b) => [b.category, b.amount]));
@@ -169,7 +170,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
           <Swatch category={c.id} />
           <span class="budget-name">{name(c)}</span>
           <span class="budget-words">{p ? budgetWords(p) : t("budgetsSetOne")}</span>
-          {(p || average !== undefined) && <span class="budget-spent">{p ? budgetSpent(p) : t("budgetsUsual", { lately, amount: amountText(average!, currency) })}</span>}
+          {(p || average !== undefined) && <span class="budget-spent">{p ? budgetSpent(p) : once ? t("budgetsOnce", { month: once, amount: amountText(average!, currency) }) : t("budgetsUsual", { lately, amount: amountText(average!, currency) })}</span>}
           {p && <BudgetMeter p={p} />}
         </button>
         {editing && <form class="budget-editor" id={panel} noValidate onSubmit={(e) => {
@@ -183,7 +184,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
             <Stepper id={panel + "-amount"} field={field} value={value} currency={currency} step={budgetStep} invalid={invalid} describedBy={invalid ? panel + "-error" : undefined} change={(v) => { setValue(v); setInvalid(false); }} />
             {invalid && <p class="field-error" id={panel + "-error"} role="alert">{t("budgetsInvalid")}</p>}
           </div>
-          {average !== undefined && <button type="button" class="budget-average" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
+          {average !== undefined && <button type="button" class="budget-average" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{once ? t("budgetsAsIn", { month: once, amount: amountText(average, currency) }) : t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
           {failed && <Note tone="error">{t("budgetsFailed")}</Note>}
           <div class="row">
             <button type="submit" class="btn btn-primary">{t("budgetsSave")}</button>

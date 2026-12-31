@@ -10,12 +10,13 @@ import { netWorth } from "../src/app/balances";
 import { firstBudgets, usualOf, usualSpan } from "../src/app/budgets";
 import { homeOf } from "../src/app/home";
 import { leftToSpend } from "../src/app/left";
-import { accounts, preview, save, txns } from "../src/app/ledger";
+import { accounts, groupOf, preview, save, txns } from "../src/app/ledger";
 import { overviewData } from "../src/app/overview";
 import { allKnown, paidOver, reachOf, stoppedAt } from "../src/app/reach";
 import { reportOf } from "../src/app/report";
 import { storyOf } from "../src/app/yearstory";
 import { addDays, addMonths, type Day } from "../src/core/dates";
+import { newId } from "../src/core/ids";
 import type { ParsedLine, Wallet } from "../src/core/model";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
@@ -89,10 +90,10 @@ test("somebody back after months away: the home opens on the months that are kno
   const home = homeOf(store, TODAY, 6).months[0]!;
   assert.deepEqual([home.first, home.months.map((x) => x.month)], ["2026-09", [4, 5, 6, 7, 8, 9].map(month)], "no bare stems for the months nobody has told of");
   // (of July to September, not of three months with nothing in them)
-  assert.deepEqual(usualSpan(store, TODAY), { from: "2026-07", to: "2026-09" });
+  assert.deepEqual(usualSpan(store, TODAY, "CAD"), { from: "2026-07", to: "2026-09" });
   assert.deepEqual(usualOf(store, TODAY).map((u) => [u.category, u.amount]).sort(), [["dining", 30_000], ["groceries", 60_000]]);
   assert.equal(firstBudgets(store, usualOf(store, TODAY), "CAD", TODAY).length, 2);
-  assert.equal(usualSpan(store, "2026-10-12"), null);
+  assert.equal(usualSpan(store, "2026-10-12", "CAD"), null);
   assert.deepEqual(leftToSpend(store, TODAY), [{ currency: "CAD", missing: "recent", through: "2026-09-30" }]);
   assert.deepEqual((told(store, "这个月还能花多少").told as { none?: unknown }).none, { missing: "recent", through: "2026-09-30" });
   for (const question of ["下个月底大约还有多少钱", "接下来要付哪些账单", "what bills are coming up"]) assert.deepEqual(told(store, question).known, { day: "2026-09-30" }, question);
@@ -108,6 +109,31 @@ test("somebody back after months away: the home opens on the months that are kno
   bring(cash, { name: "Cash", kind: "chequing", last4: "0001", wallet: "cash" }, "2026-12-01", TODAY, [["2026-12-06", -4_000, "INVENTED NIGHT MARKET"]]);
   assert.equal(homeOf(cash, TODAY, 6).months[0]!.months.at(-1)!.month, "2026-12");
   assert.deepEqual([story.months[0]!.month, story.months.at(-1)!.month, story.months.length], ["2026-03", "2026-09", 7], "a year's flowers end where its lines do");
+});
+
+test("somebody new: what is usual is of the whole months there are, and of none before there is one", async () => {
+  const two = await empty();
+  for (const m of [10, 11]) bring(two, CARD, `${month(m)}-01`, lastOf(month(m)), shopping(m));
+  bring(two, CARD, "2026-12-01", TODAY, shopping(12).filter(([d]) => d <= TODAY));
+  assert.deepEqual(usualSpan(two, TODAY, "CAD"), { from: "2026-10", to: "2026-11" });
+  assert.deepEqual(usualOf(two, TODAY).map((u) => [u.category, u.amount]).sort(), [["dining", 30_000], ["groceries", 60_000]], "over two months, not three with one that nobody told of");
+  assert.equal(firstBudgets(two, usualOf(two, TODAY), "CAD", TODAY).length, 2);
+
+  // one whole month is told as that month's, and is too little to set everything by
+  const one = await empty();
+  bring(one, CARD, "2026-11-03", "2026-12-02", [...shopping(11), ["2026-12-02", -4_000, "SAFEWAY 0012"]]);
+  assert.deepEqual(usualSpan(one, "2026-12-05", "CAD"), { from: "2026-11", to: "2026-11" });
+  assert.deepEqual(usualOf(one, "2026-12-05").map((u) => [u.category, u.amount]).sort(), [["dining", 30_000], ["groceries", 60_000]]);
+  assert.deepEqual(firstBudgets(one, usualOf(one, "2026-12-05"), "CAD", "2026-12-05"), []);
+
+  // begun in the middle of a month, there is no whole one yet; what was written down by hand before does not make one
+  const none = await empty();
+  bring(none, CARD, "2026-11-20", "2026-12-19", [...shopping(11), ...shopping(12)].filter(([d]) => d >= "2026-11-20" && d <= "2026-12-19"));
+  assert.deepEqual([usualOf(none, TODAY), usualSpan(none, TODAY, "CAD")], [[], null]);
+  const cash = newId();
+  assert.ok(none.add("account", "profile", { id: cash, kind: "chequing", name: "Cash", currency: "CAD", wallet: "cash" }).ok);
+  assert.ok(none.add("txn", groupOf(cash), { id: newId(), account: cash, posted: "2026-08-02", description: "Night market", amount: -1_500, category: "dining" }).ok);
+  assert.deepEqual([usualOf(none, TODAY), usualSpan(none, TODAY, "CAD")], [[], null]);
 });
 
 test("statements that end on days of their own: the last of them, or that one of them ends early", async () => {

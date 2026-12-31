@@ -82,8 +82,8 @@ export function setBudget(store: Store, b: { category: string; currency: string;
 /**
  * A first set of budgets, from what is usually spent (`usualOf`): each category that makes a fiftieth of it or more,
  * at its average rounded up, largest first. The small change of a dozen other categories is left alone: a budget for
- * it would only be one more bar to read. Categories that have a budget keep theirs. None while one of the three months
- * has no lines yet: its averages would be too low to live by.
+ * it would only be one more bar to read. Categories that have a budget keep theirs. None while one of the months has no
+ * lines yet, its averages would be too low to live by; and none from a single month (`usualKnown`).
  */
 export function firstBudgets(store: Store, usual: readonly Usual[], currency: string, today: Day): Usual[] {
   if (!usualKnown(store, today, currency)) return [];
