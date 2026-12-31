@@ -64,7 +64,7 @@ export type FoundItem = Item & { at: "found" };
 export type Look = "failed" | "asks" | "whose" | "guessed" | "mismatch" | "unread" | "doubt" | "likely";
 
 /** Is it a new account that may be one the person has, which they have not said yet? */
-const isAsked = (target: Target): target is Target & { fresh: Omit<Account, "id"> } => "fresh" in target && (target.because === "unsure" || target.because === "renewed");
+const isAsked = (target: Target): target is Target & { fresh: Omit<Account, "id">; maybe?: readonly Account[] } => "fresh" in target && (target.because === "unsure" || target.because === "renewed");
 
 export function lookOf(found: Found): Look | null {
   if (found.failed) return "failed";
@@ -192,9 +192,13 @@ export async function saveTogether(store: Store, items: readonly Item[], suggest
   const saved: FoundItem[] = [];
   const first = (item: FoundItem): string => spanOf(item.statement).from ?? "";
   const go = items.filter(isPlain).sort((a, b) => (first(a) < first(b) ? -1 : first(a) > first(b) ? 1 : a.key - b.key));
+  /** The accounts made on the way, by the names they had in the list. */
+  const made = new Map<string, string>();
   for (const was of go) {
     if (!here()) break;
-    const item: FoundItem = { ...was, ...(await ready(store, was.read, suggest, again)) };
+    let item: FoundItem = { ...was, ...(await ready(store, was.read, suggest, again)) };
+    // (shown as two new accounts, they are two: a member's number can be that of a chequing and of a savings account both)
+    if (isAsked(item.target) && item.target.maybe?.every(({ id }) => made.has(id) && made.get(id) !== nameOf(was.target))) item = { ...was, ...(await ready(store, { ...was.read, into: NEW }, suggest, again)) };
     if (!here()) break;
     now.set(item.key, item);
     if (!isPlain(item)) continue;
@@ -203,6 +207,7 @@ export async function saveTogether(store: Store, items: readonly Item[], suggest
       now.set(item.key, { ...item, failed: true });
       continue;
     }
+    if ("fresh" in item.target) made.set(done.account, nameOf(was.target));
     now.set(item.key, savedItem(item, done.account, item.statement, done));
     saved.push(item);
   }

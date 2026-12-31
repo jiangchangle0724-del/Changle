@@ -102,8 +102,8 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   const open = all.filter((account) => !account.closed && account.wallet === wallet);
   const bankOf = (account: Account): string | null => typeof account.institution === "string" && plain(account.institution) !== "" ? plain(account.institution) : null;
   const said = statement.institution ? plain(statement.institution) : "";
-  // Those it can be of at all: in its currency, not another bank's, and a card's where it is a card's. (Chequing or savings
-  // is no hindrance: which of the two an account was made as was often a guess, before more statements said it.)
+  // Those it can be of at all: in its currency, not another bank's, and a card's where it is a card's. (Which kind of bank
+  // account one was made as was often a guess, before more statements said it: chequing or savings rules none out here.)
   const fits = open.filter((account) => (!statement.account.currency || account.currency === statement.account.currency) && (!told || (account.kind === "credit") === (told === "credit"))
     && (!said || bankOf(account) === null || bankOf(account) === said));
   /** Of several, those of just its kind; and of those, the ones of the bank it names. */
@@ -116,6 +116,8 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   };
   /** Where its number or its layout is that of several accounts: those, and the balance is asked which of them. */
   let several: readonly Account[] = [];
+  /** Accounts with its number, and of the other kind: made so on a guess, or a member's other account. */
+  let otherKind: readonly Account[] = [];
   if (wallet) {
     // (a payment app: there is one account of it in a currency, and its name says so)
     const same = open.filter((account) => account.currency === statement.account.currency);
@@ -126,7 +128,9 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     // for here, every later statement of the same card became a card of its own (the owner's vault, December 2026).
     // (or a number of an account the person put into this one: `also`, src/app/transactions.ts, `joinAccounts`)
     // (a file that names a bank is never an account of another bank's; one that names none goes by the number alone)
-    const found = closest(fits.filter((account) => account.last4 === last4 || (Array.isArray(account.also) && account.also.includes(last4))));
+    const same = fits.filter((account) => account.last4 === last4 || (Array.isArray(account.also) && account.also.includes(last4)));
+    otherKind = same.filter((account) => told && account.kind !== told);
+    const found = closest(same.filter((account) => !otherKind.includes(account)));
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "number" };
     const learnt = found.length ? [] : closest(having(fits, (one) => one.number === last4));
     if (learnt.length === 1) return { to: "existing", account: learnt[0]!, because: "number" };
@@ -140,12 +144,12 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   }
   const numbered = (account: Account): boolean => !!account.last4 || having([account], (one) => !!one.number).length > 0;
   const carried = wallet ? [] : having(several.length ? several : fits, (one) => carriesOn(statement, one));
-  const renewed = carried.length === 1 && !!last4 && !several.length && numbered(carried[0]!);
+  const renewed = carried.length === 1 && !!last4 && !several.length && !otherKind.includes(carried[0]!) && numbered(carried[0]!);
   if (carried.length === 1 && !renewed) return { to: "existing", account: carried[0]!, because: "balance" };
   const kind = statement.account.kind ?? kindOfCsv(statement);
   // (cards are many, and each statement of one has its number: a new number is a new card. Of bank accounts most people
   // have one or two, and one kept from files that named no number may well be this one)
-  const maybe = renewed ? carried : wallet ? [] : (several.length ? several : fits).filter((account) => account.kind === kind && (!last4 || several.length > 0 || (kind !== "credit" && !numbered(account))));
+  const maybe = renewed ? carried : wallet ? [] : otherKind.length ? [...otherKind] : (several.length ? several : fits).filter((account) => account.kind === kind && (!last4 || several.length > 0 || (kind !== "credit" && !numbered(account))));
   const label = wallet ? WALLET[wallet] : { credit: "Credit card", chequing: "Chequing", savings: "Savings" }[kind];
   const base = `${statement.institution ? `${statement.institution} ${label.toLowerCase()}` : label}${statement.account.last4 ? ` ·${statement.account.last4}` : ""}`;
   let n = statement.institution || statement.account.last4 || wallet ? 0 : 1;

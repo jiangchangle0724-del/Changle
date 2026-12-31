@@ -498,13 +498,13 @@ Counting how many lines go each way comes last: a chequing account has mostly mo
 that alone its pay became spending and its shopping income.
 
 **Whose a statement is** (`whose`, the same file) goes by the last four digits it names, where one open
-account goes by them; then by those of a file the person put into an account before (`number` on the
-import: undone, it is forgotten); a CSV without a number, by its layout; and then by its balance. A
+account of its kind goes by them; then by those of a file the person put into an account before (`number`
+on the import: undone, it is forgotten); a CSV without a number, by its layout; and then by its balance. A
 statement that opens on exactly what an account's last one closed on, the day after or soon after, is
 that account's, and so is one that leads up to it (`carriesOn`; nothing, or a round sum, tells nothing).
 What none of these settle is a new account, and it is asked, once for all the statements with that
-number, where the person has one it may be: a bank account kept without a number, or a card whose
-balance this one carries on under a new number (`maybe`, `askedOnce`, `web/app/ui/MaybeHeld.tsx`). A
+number, where the person has one it may be: a bank account kept without a number, or with this number as the
+other kind of bank account, or a card whose balance this one carries on under a new number (`maybe`, `askedOnce`, `web/app/ui/MaybeHeld.tsx`). A
 second account made on the quiet counts the same money twice; a question is one press.
 
 **How a line's money moved is told apart from whom it went to** (`said`, `src/core/how.ts`). Many
@@ -572,6 +572,11 @@ deducted" over "from your account ($)"), which the reader did not know as money 
 every line was left unread. Now a column's name is read with the line above it, and each account
 under a heading with its number ("Chequing Account # …") comes back as a statement of its own
 (`tests/pdfsamples.ts`, invented, with the layout's words).
+
+An account need not have a "#" either: a name with a number or without ("Everyday Chequing 1234567",
+"SAVINGS") heads an account over a table of its own (`headOver`), or between the lines of one where the
+next of them opens a balance (`opensNext`); a credit union's statement of a member's accounts is set so.
+Two kinds under one member's number are two. A card's holders, each with a table, stay one account.
 
 The number a PDF gives is what follows its label and nothing else of that row (`printedAfter`): read
 with the page's number or the statement's date beside it, a card had another number every month, or two

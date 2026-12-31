@@ -227,7 +227,7 @@ test("a file with lines nobody could read is looked at before it goes in, unless
 });
 
 /** A month's statement in PDF of an account it calls chequing, with the balances it opens and closes on. */
-const paper = (month: number, opening: number, closing: number, last4?: string, kind: "chequing" | "credit" = "chequing"): ParsedStatement => {
+const paper = (month: number, opening: number, closing: number, last4?: string, kind: "chequing" | "savings" | "credit" = "chequing"): ParsedStatement => {
   const mm = String(month).padStart(2, "0");
   return { parser: "pdf", account: { kind, currency: "CAD", ...(last4 ? { last4 } : {}) }, from: `2026-${mm}-01`, to: `2026-${mm}-28`, opening, closing, unread: 0, warnings: [],
     lines: [{ posted: `2026-${mm}-05`, description: `MAPLE CAFE ${mm}`, amount: -500 }, { posted: `2026-${mm}-20`, description: `ACME WIDGETS ${mm}`, amount: closing - opening + 500 }] };
@@ -289,4 +289,17 @@ test("a card's new number with the old balance is asked of once, for all the sta
   assert.ok(fresh.every(isPlain));
   assert.equal((await saveTogether(other.store, fresh, suggest(other.store), again, here)).saved.length, 3);
   assert.deepEqual(accounts(other.store).map((account) => account.last4).sort(), ["1234", "5555", "9876"]);
+});
+
+test("a chequing and a savings account with one member's number, shown as two new accounts, are saved as two with one press", async () => {
+  const store = await empty();
+  const items = await papers(store, paper(7, 50_001, 61_111, "4567"), paper(7, 900_001, 910_007, "4567", "savings"), paper(8, 61_111, 70_007, "4567"), paper(8, 910_007, 920_009, "4567", "savings"));
+  const now = await saveTogether(store, items, suggest(store), again, here);
+  assert.equal(now.saved.length, 4);
+  assert.deepEqual(accounts(store).map((account) => [account.kind, account.last4]).sort(), [["chequing", "4567"], ["savings", "4567"]]);
+  for (const account of accounts(store)) assert.equal(txns(store, account.id).length, 4, account.kind);
+  // on another day, with the one kept and the other new, it is asked: which kind the first was made as may have been a guess
+  const other = await empty();
+  await saveTogether(other, await papers(other, paper(7, 50_001, 61_111, "4567")), suggest(other), again, here);
+  assert.equal(lookOf(found((await papers(other, paper(8, 900_001, 910_007, "4567", "savings")))[0])), "whose");
 });

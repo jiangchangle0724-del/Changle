@@ -150,7 +150,8 @@ const MASKED = /(?:^|\D)(?=[\d ]*[x*])[\dx*]{4}[ -]?[\dx*]{4}[ -]?[\dx*]{4}[ -]?
  * number further down can be anybody's.
  */
 const NUMBER_IN = /(?:^|[^a-z])(?:(?:account|acct|a\/c) ?(?:number|no\.?|#)|numero de compte|folio)\s*:?\s*([\dx*][\dx* -]{2,}\d)(?![\d-]|[.,]\d)/;
-const NUMBER_AFTER = /(?:^|[^a-z])(?:chequing|checking|cheques|savings|epargne|account|compte|支票账户|储蓄账户)\s*(?:no\.?|number|#)?\s*:?\s*(\d[\d -]{5,}\d)(?![\d-]|[.,]\d)/;
+const NUMBER_AFTER = /(?:^|[^a-z])(?:chequing|checking|cheques|savings|epargne|account|compte|支票账户|储蓄账户)\s*(?:no\.?|number|#)?\s*:?\s*\(?(\d[\d -]{5,}\d)(?![\d-]|[.,]\d)/;
+const NUMBER_BEFORE = /^(\d[\d -]{5,}\d)\s*[-:]?\s(?=[a-z\d ]{0,30}\b(?:chequing|checking|cheques|savings|epargne|account|compte)\b)/;
 /** The words such a number stands beside or under, and a cell that holds one and nothing else. */
 const NUMBER_NEXT = /(?:^|[^a-z])(?:chequing|checking|cheques|savings|epargne|account|acct|a\/c|compte|folio|支票账户|储蓄账户)(?: ?(?:number|no\.?|#))?\s*:?$/;
 const ALONE = /^[\dx*][\dx* -]{5,}\d$/;
@@ -226,6 +227,54 @@ function printedAfter(rest: string, after: readonly string[]): string {
 }
 /** The last four figures of a number as printed; none where what it ends in is masked. */
 const endOf = (printed: string): string => /\d{4}$/.exec(printed.replace(/[ -]/g, ""))?.[0] ?? "";
+
+/** A bank account's number said loosely in cell `at` of a row, or beside or under it (`under`) in a cell that holds nothing else, as printed; "" when there is none. */
+function looseNumber(cells: readonly Cell[], at: number, under: () => string): string {
+  const text = plain(cells[at]!.text), words = bare(text);
+  const next = NUMBER_NEXT.test(text) ? [cells[at + 1]?.text ?? "", under()].map((cell) => bare(plain(cell))).find((cell) => ALONE.test(cell)) : undefined;
+  const got = (NUMBER_IN.exec(words) ?? NUMBER_AFTER.exec(words) ?? NUMBER_BEFORE.exec(words))?.[1]?.trim() ?? next ?? "";
+  return lastFour(got).length === 4 && !NO_NUMBER.test(got) ? got : "";
+}
+const kindsIn = (text: string): AccountKind[] => [...(CHEQUING.test(text) ? ["chequing" as const] : []), ...(SAVINGS.test(text) ? ["savings" as const] : [])];
+/** Is it a name, a few words, and not a sentence of an offer? */
+const isName = (text: string): boolean => text.split(" ").length <= NAME_WORDS && !OFFER.test(text);
+
+/** What a line says of an account it names, its number or its kind: "Everyday Chequing 1234567", "SAVINGS". */
+function namedIn(cells: readonly Cell[]): Heading {
+  const said: Heading = {};
+  cells.forEach((cell, at) => {
+    const text = plain(cell.text);
+    if (text.length > 80 || !isName(text)) return;
+    // (a card's number is not the account's: a bank's statement can list what was bought with one)
+    const labelled = NUMBER.test(text) && !/^(?:your )?card|carte|卡/.test(text) ? endOf(printedAfter(text.replace(NUMBER, ""), cells.slice(at + 1).map((c) => plain(c.text)))) : "";
+    const four = labelled || lastFour(looseNumber(cells, at, () => "")), kinds = kindsIn(text);
+    if (four) said.last4 ??= four;
+    if (kinds.length === 1) said.kind ??= kinds[0]!;
+  });
+  return said;
+}
+
+/**
+ * The account a table's names stand under: a statement of several accounts says each one's name over its own table, with
+ * its number or without. Looked for on the few lines over the names, up to the first that has an amount: that is another
+ * table's.
+ */
+function headOver(page: readonly Line[], n: number, currency: string, decimal: "." | ","): Heading {
+  let said: Heading = {};
+  for (let k = n - 1, below = page[n]!; k >= Math.max(0, n - 5) && !(said.last4 && said.kind); below = page[k]!, k--) {
+    const line = page[k]!;
+    if (below.y - line.y > Math.max(line.h, below.h, 1) * 4.5 || line.cells.some((cell) => amountOf(cell, currency, decimal))) break;
+    said = { ...namedIn(line.cells), ...said };
+  }
+  return said;
+}
+
+/** Does the next line of a table with an amount give the balance an account opens with? It stands close under line `n`, or, where the page ends there, at the top of the next one. */
+function opensNext(page: readonly Line[], next: readonly Line[] | undefined, n: number, currency: string, decimal: "." | ","): boolean {
+  const amounts = ({ cells }: Line): boolean => cells.some((cell) => amountOf(cell, currency, decimal));
+  const here = page.slice(n + 1, n + 3).find(amounts), line = here ?? (page.slice(n + 1).some(amounts) ? undefined : next?.slice(0, 8).find(amounts));
+  return !!line && isLabel(plain(leadingDates(line.cells.filter((cell) => !amountOf(cell, currency, decimal)).map((cell) => cell.text).join(" "), 2).rest), OPENING);
+}
 
 type Said = { opening?: Money; closing?: Money; period?: Day[]; dated?: Day; last4?: string; card: boolean; kind?: AccountKind };
 
@@ -365,6 +414,24 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   /** The accounts the table goes through, by the headings that name them; the first stands for none named. */
   const sections: Heading[] = [{}];
   let section = 0;
+  /** What stands over the first table's names: of use once another table is another account's. */
+  let first: Heading | null = null;
+  const known = (n: number): Heading => (n === 0 ? { ...first, ...sections[0] } : sections[n]!);
+  /** The account a table is of, by what stands over its names: the one before it, where that says nothing else. `ended`: that one has said its closing balance. */
+  const accountUnder = (said: Heading, ended: boolean): number => {
+    if (first === null) return (first = said), section;
+    // (one member's number can be that of a chequing and of a savings account both)
+    const now = known(section), agree = (one: Heading): boolean => !said.kind || !one.kind || said.kind === one.kind;
+    const same = agree(now) && (!said.last4 || (now.last4 ? now.last4 === said.last4 : !ended));
+    if (same) {
+      // (what it had not said so far)
+      if (section === 0) first = { ...said, ...first };
+      else sections[section] = { ...said, ...sections[section] };
+      return section;
+    }
+    const at = sections.findIndex((_, n) => (said.last4 ? known(n).last4 === said.last4 && agree(known(n)) : known(n).kind === said.kind));
+    return at >= 0 ? at : sections.push(said) - 1;
+  };
   /** What the lines say that start like one and could not be read, under each account. */
   const unreadIn = new Map<number, string[]>();
   const unreadOne = (words: string): void => {
@@ -422,6 +489,8 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
         tables++;
         top ??= { page: sheet, y: line.y };
         everyTableBanked &&= twoWays;
+        // (a card's holders have a table each, and one account: only a bank's tables are told apart by what stands over them)
+        if (banked) section = accountUnder(headOver(page, n, currency, decimal), closed);
         closed = false;
         drop();
         at.last = null;
@@ -441,10 +510,11 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       else if (under && /charge|purchase|transaction|activit|credit|achat/.test(text) && first.x < (columns?.description ?? Infinity) - 4 && !(columns && rowOf(cells, columns, currency, decimal))) under = "";
       // a heading that names an account and its number: the lines under it are that account's, also after a page
       // that names it again ("(continued)")
-      const heading = headingOf(cells, currency, decimal);
-      if (heading) {
-        const known = sections.findIndex((one) => one.last4 === heading.last4);
-        section = known >= 0 ? known : sections.push(heading) - 1;
+      // (one without the sign of a number is a heading, and no wording, where an account opens under it)
+      const heading = headingOf(cells, currency, decimal), opens = !heading && banked && !cells.some((cell) => amountOf(cell, currency, decimal)) && opensNext(page, tabled[sheet + 1], n, currency, decimal) ? namedIn(cells) : null;
+      if (heading || opens?.last4 || opens?.kind) {
+        const seen = heading ? sections.findIndex((one) => one.last4 === heading.last4 && (!one.kind || !heading.kind || one.kind === heading.kind)) : -1;
+        section = !heading ? accountUnder(opens!, closed) : seen >= 0 ? seen : sections.push(heading) - 1;
         closed = false;
         drop();
         at.last = null;
@@ -542,7 +612,6 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   // that gave the number; and the kinds of bank account named there.
   let loose: string | undefined, beside4 = "";
   const ends: { card?: string; account?: string } = {}, kinds = new Set<AccountKind>();
-  const kindsIn = (text: string): AccountKind[] => [...(CHEQUING.test(text) ? ["chequing" as const] : []), ...(SAVINGS.test(text) ? ["savings" as const] : [])];
   laid.forEach((page, n) => {
     page.forEach((line, row) => {
       const whole = line.cells.map((c) => c.text).join(" "), over = n === 0 && (top!.page > 0 || line.y < top!.y);
@@ -593,15 +662,14 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
           if (four) said.last4 = four, beside4 = plain(whole);
         }
         if (over && !loose) {
-          const words = bare(text), next = NUMBER_NEXT.test(text) ? [line.cells[at + 1]?.text ?? "", under()].map((cell) => bare(plain(cell))).find((cell) => ALONE.test(cell)) : undefined;
-          const got = (NUMBER_IN.exec(words) ?? NUMBER_AFTER.exec(words))?.[1]?.trim() ?? next ?? "", digits = lastFour(got);
-          if (digits.length === 4 && !NO_NUMBER.test(got)) loose = digits, beside4 ||= plain(whole);
+          const got = looseNumber(line.cells, at, under);
+          if (got) loose = lastFour(got), beside4 ||= plain(whole);
         }
         if (over) {
           const [, what, four] = ENDING.exec(text) ?? [];
           if (what && four) ends[/^(?:card|mastercard|visa)$/.test(what) ? "card" : "account"] ??= four;
           // (savings count wherever they are named, chequing only as a name: an account is called chequing on the best evidence only)
-          for (const kind of kindsIn(text)) if (kind === "savings" || (text.split(" ").length <= NAME_WORDS && !OFFER.test(text))) kinds.add(kind);
+          for (const kind of kindsIn(text)) if (kind === "savings" || isName(text)) kinds.add(kind);
         }
       });
     });
@@ -624,6 +692,8 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   const groups = new Map<number, Found[]>();
   for (const one of found) groups.set(one.section, [...(groups.get(one.section) ?? []), one]);
   const several = groups.size > 1;
+  // (the one no heading named: by what stood over its table, or by the number the statement gives first)
+  if (several) sections[0] = { ...(sections.some((one) => one.last4 === said.last4) ? {} : { last4: said.last4 }), ...known(0) };
   const statements: ParsedStatement[] = [];
   let unread = [...unreadIn.values()].reduce((n, lines) => n + lines.length, 0);
   for (const [key, rows] of groups) {
