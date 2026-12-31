@@ -497,6 +497,16 @@ what is owed on a card goes up. Then the words the two have to themselves ("payr
 Counting how many lines go each way comes last: a chequing account has mostly money out too, and by
 that alone its pay became spending and its shopping income.
 
+**Whose a statement is** (`whose`, the same file) goes by the last four digits it names, where one open
+account goes by them; then by those of a file the person put into an account before (`number` on the
+import: undone, it is forgotten); a CSV without a number, by its layout; and then by its balance. A
+statement that opens on exactly what an account's last one closed on, the day after or soon after, is
+that account's, and so is one that leads up to it (`carriesOn`; nothing, or a round sum, tells nothing).
+What none of these settle is a new account, and it is asked, once for all the statements with that
+number, where the person has one it may be: a bank account kept without a number, or a card whose
+balance this one carries on under a new number (`maybe`, `askedOnce`, `web/app/ui/MaybeHeld.tsx`). A
+second account made on the quiet counts the same money twice; a question is one press.
+
 **How a line's money moved is told apart from whom it went to** (`said`, `src/core/how.ts`). Many
 banks begin with the first: "Contactless Interac purchase - 4821 PEARBELL GROCER", or "Point of sale
 purchase" with the name under it or in the next column. `whoOf(line)` gives the part that names
@@ -562,6 +572,21 @@ deducted" over "from your account ($)"), which the reader did not know as money 
 every line was left unread. Now a column's name is read with the line above it, and each account
 under a heading with its number ("Chequing Account # …") comes back as a statement of its own
 (`tests/pdfsamples.ts`, invented, with the layout's words).
+
+The number a PDF gives is what follows its label and nothing else of that row (`printedAfter`): read
+with the page's number or the statement's date beside it, a card had another number every month, or two
+cards had one. (On twelve thousand invented first pages with such things about, the reader before 31
+December 2026 gave another number for three in ten; this one gives the right one or, for two in a
+thousand, none.) A bank account's is also read where it is said more loosely ("Everyday Chequing
+1234567", "Transit 00123 Account no. 1234567"), and its kind from the name beside the number, or from
+a page that calls itself chequing and speaks of no savings. Both only from what stands over the
+table: further down, a number or a name can be anybody's.
+
+Its two balances are read beside their names, in one piece with them, or under them, in a box whose
+names stand over their amounts and may take two lines ("Previous" over "balance"); never the amount of
+another name ("Credit limit"), nor a sentence's. The period is what its own words say, whatever other
+day the row has. The names are known in English and French, with French months and "1er".
+`tests/pdf-summary.test.ts` has 2,500 invented first pages with all of these, and each is read as it says.
 
 A parser for one bank can still be registered in `CSV_PARSERS` (`read.ts`), and is tried first,
 for a bank whose export the general reader gets wrong. It is written from a synthetic sample

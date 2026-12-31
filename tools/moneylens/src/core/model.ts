@@ -250,4 +250,6 @@ export type ImportRecord = {
   reconciliation: "reconciled" | "mismatch" | "unchecked";
   opening?: number;
   closing?: number;
+  /** The last four digits its file named, where the account it went into does not go by them: the next file with them comes to it (whose.ts). */
+  number?: string;
 };

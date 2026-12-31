@@ -2118,9 +2118,13 @@ the demo; the Tools tab has its card. Its test holds it to two fixed links and n
 
 Written by Codex, reviewed by Claude (`reviews/import-first-claude.md`). The import page opens on the
 file. The account is found from it (an open account with the same institution and last four
-digits, or, for a CSV file with no number, the one account keeping the same columns), or made from
+digits, or, for a CSV file with no number, the one account keeping the same columns; since 31
+December 2026 also the one a file with those digits was put into before, or whose last statement
+closed on exactly the balance this one opens on), or made from
 it (kind, currency, institution and last four as the file gives them, a CSV's kind from its lines),
-and the preview says which and why, with one button to change it. The questions left are about the
+and the preview says which and why, with one button to change it. An import keeps the last four
+digits of its file's number where its account does not go by them, sealed with the rest of it, and
+they go when it is undone (IMP-6 as before: no more than four). The questions left are about the
 data (date order, sign). Saving is as before: the new account and its lines whole or not at all.
 
 ### 1.18 Bright, the dashboard and insights (card C23)

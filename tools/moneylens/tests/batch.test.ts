@@ -1,7 +1,7 @@
 // Several statements brought in together (src/app/batch.ts), read by the real readers. Everything here is invented (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { finishedDrops, isOpen, isPlain, lookOf, nothingNew, ready, readyAgain, saveTogether, savedItem, spanOf, type FoundItem, type Item, type Target } from "../src/app/batch";
+import { alike, askedOnce, finishedDrops, isOpen, isPlain, lookOf, NEW, nothingNew, ready, readyAgain, saveTogether, savedItem, spanOf, type FoundItem, type Item, type Target } from "../src/app/batch";
 import { readFile, type Reading } from "../src/app/importing";
 import { accounts, imports, preview, save, txns } from "../src/app/ledger";
 import { whose } from "../src/app/whose";
@@ -17,7 +17,7 @@ const empty = async (): Promise<Store> => Store.open(await testVault(), new Memo
 const again = async (text: string, as: { kind: "chequing" | "savings" | "credit"; currency: string; layout?: CsvLayout }): Promise<Reading> => readFile(bytesOf(text), { ...as, today });
 const suggest = (store: Store) => (statement: ParsedStatement, layout?: CsvLayout): Target => {
   const found = whose(store, statement, layout);
-  return found.to === "existing" ? { held: found.account, because: found.because } : { fresh: found.account, because: found.because };
+  return found.to === "existing" ? { held: found.account, because: found.because } : { fresh: found.account, because: found.because, ...(found.maybe ? { maybe: found.maybe } : {}) };
 };
 const here = (): boolean => true;
 
@@ -186,6 +186,8 @@ test("nothing more is saved once the screen has gone", async () => {
 test("the inbox's file goes once all of its statements are in the vault, and not before", async () => {
   const store = await empty();
   await looked(store, month("09"), "Maple");
+  // (with a number of its own the file's chequing account is not this one, and nothing is asked)
+  store.change(accounts(store)[0]!.id, { last4: "1111" });
   const items = await listOf(store, [twoAccounts, month("10"), month("11")], ["drop-two", undefined, "drop-one"]);
   assert.deepEqual(finishedDrops(items), []);
   const half = items.map((item, n) => (n === 0 ? savedItem(item, "account", found(item).statement, { added: 11, skipped: 0, filled: 0 }) : item));
@@ -222,4 +224,69 @@ test("a file with lines nobody could read is looked at before it goes in, unless
   await looked(store, summed.replaceAll("2026-11", "2026-10").replace("Page 2\n", ""), "Birch");
   const [agrees] = await listOf(store, [summed]);
   assert.deepEqual([found(agrees).statement.unread, found(agrees).shown.reconciliation.status, lookOf(found(agrees))], [1, "reconciled", null]);
+});
+
+/** A month's statement in PDF of an account it calls chequing, with the balances it opens and closes on. */
+const paper = (month: number, opening: number, closing: number, last4?: string, kind: "chequing" | "credit" = "chequing"): ParsedStatement => {
+  const mm = String(month).padStart(2, "0");
+  return { parser: "pdf", account: { kind, currency: "CAD", ...(last4 ? { last4 } : {}) }, from: `2026-${mm}-01`, to: `2026-${mm}-28`, opening, closing, unread: 0, warnings: [],
+    lines: [{ posted: `2026-${mm}-05`, description: `MAPLE CAFE ${mm}`, amount: -500 }, { posted: `2026-${mm}-20`, description: `ACME WIDGETS ${mm}`, amount: closing - opening + 500 }] };
+};
+const papers = async (store: Store, ...of: ParsedStatement[]): Promise<Item[]> => {
+  const items: Item[] = [];
+  for (const statement of of) items.push({ key: items.length, at: "found", ...(await ready(store, { from: "pdf", statement }, suggest(store), again)) });
+  return items;
+};
+
+test("months of an account that names no number go into one account with one press: each opens on what the last closed on", async () => {
+  const store = await empty();
+  // (periods that end on the 28th: the days between two are three, and four are allowed)
+  const items = await papers(store, paper(9, 70_007, 81_111), paper(7, 50_000, 61_111), paper(8, 61_111, 70_007));
+  assert.ok(items.every(isPlain), "its kind is said and there is no account it could be: nothing to ask");
+  const now = await saveTogether(store, items, suggest(store), again, here);
+  assert.deepEqual(now.items.map((item) => item.at), ["saved", "saved", "saved"]);
+  assert.equal(accounts(store).length, 1);
+  assert.deepEqual(imports(store).map((r) => r.reconciliation), ["reconciled", "reconciled", "reconciled"]);
+  // the next month is the same account's at once
+  const [next] = await papers(store, paper(10, 81_111, 90_000));
+  assert.ok(isPlain(next!) && "held" in found(next).target && found(next).target.because === "balance");
+  // with a month missing between, nothing says whose it is: it is asked, and no second account is made on the quiet
+  const [late] = await papers(store, paper(12, 95_000, 99_000));
+  assert.equal(lookOf(found(late)), "whose");
+  const target = found(late).target;
+  assert.deepEqual("fresh" in target && target.maybe?.map((account) => account.id), [accounts(store)[0]!.id]);
+  assert.equal((await saveTogether(store, [late!], suggest(store), again, here)).saved.length, 0);
+});
+
+test("a card's new number with the old balance is asked of once, for all the statements that name it; the answer is kept for each", async () => {
+  const start = async () => {
+    const store = await empty();
+    await saveTogether(store, await papers(store, paper(7, -10_000, -20_003, "1234", "credit")), suggest(store), again, here);
+    return { store, id: accounts(store)[0]!.id, items: alike(await papers(store, paper(8, -20_003, -31_000, "9876", "credit"), paper(9, -31_000, -40_000, "9876", "credit"), paper(9, -5_000, -6_000, "5555", "credit"))) };
+  };
+  const answered = (store: Store, items: readonly Item[], into: string) => readyAgain(store, items.map((item) => (item.at === "found" && item.statement.account.last4 === "9876" ? { ...item, read: { ...item.read, into } } : item)), suggest(store), again);
+  const { store, id, items } = await start();
+  // (the second month carries on from the first, which is not in yet: it waits for the same answer)
+  assert.deepEqual(items.map((item) => lookOf(found(item))), ["whose", "whose", null]);
+  const asked = askedOnce(items.slice(0, 2));
+  assert.ok(asked && "fresh" in asked && asked.because === "renewed");
+  assert.deepEqual(asked && "fresh" in asked && asked.maybe?.map((account) => account.id), [id]);
+  assert.equal(askedOnce(items.slice(2)), null);
+  assert.equal(askedOnce(items), null, "of two numbers nothing can be asked at once");
+  // left unanswered, the others go in and these stay; so does the question
+  const unsaid = await saveTogether(store, items, suggest(store), again, here);
+  assert.deepEqual(unsaid.items.map((item) => item.at), ["found", "found", "saved"]);
+  assert.deepEqual(unsaid.items.slice(0, 2).map((item) => lookOf(found(item))), ["whose", "whose"]);
+  // it is the same card: both go into it, and the next with that number needs no asking
+  const same = await answered(store, unsaid.items, id);
+  assert.ok(same.slice(0, 2).every(isPlain));
+  assert.equal((await saveTogether(store, same, suggest(store), again, here)).saved.length, 2);
+  assert.deepEqual(accounts(store).map((account) => account.last4).sort(), ["1234", "5555"]);
+  const [next] = await papers(store, paper(11, -50_000, -60_000, "9876", "credit")), target = found(next).target;
+  assert.ok(isPlain(next!) && "held" in target && target.held.id === id && target.because === "number");
+  // it is a new one: both go into one new account
+  const other = await start(), fresh = await answered(other.store, other.items, NEW);
+  assert.ok(fresh.every(isPlain));
+  assert.equal((await saveTogether(other.store, fresh, suggest(other.store), again, here)).saved.length, 3);
+  assert.deepEqual(accounts(other.store).map((account) => account.last4).sort(), ["1234", "5555", "9876"]);
 });

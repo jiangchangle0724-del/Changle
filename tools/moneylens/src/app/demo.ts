@@ -71,11 +71,12 @@ export function fillDemo(store: Store, today: Day): void {
     if (!store.add(kind, group, value).ok) throw new Error("demo record refused");
   };
   const chequing = id(), credit = id(), savings = id();
-  for (const [account, kind, name] of [
-    [chequing, "chequing", "演示支票 · Demo chequing"],
-    [credit, "credit", "演示信用卡 · Demo credit card"],
-    [savings, "savings", "演示储蓄 · Demo savings"],
-  ]) put("account", BOOK, { id: account!, kind: kind!, name: name!, currency: "CAD" });
+  // (each with a number, as from a statement that names one: a file of the visitor's own is then not asked whether it is of these)
+  for (const [account, kind, name, last4] of [
+    [chequing, "chequing", "演示支票 · Demo chequing", "0011"],
+    [credit, "credit", "演示信用卡 · Demo credit card", "0022"],
+    [savings, "savings", "演示储蓄 · Demo savings", "0033"],
+  ]) put("account", BOOK, { id: account!, kind: kind!, name: name!, currency: "CAD", last4: last4! });
   put("rule", BOOK, { id: id(), text: "绒云 Rufflecloud", category: "subscriptions", made: `${today}T00:00:00.000Z` });
   put("alias", BOOK, { id: id(), phrase: "芽灯 SPROUTLAMP", name: "芽灯 Sproutlamp", category: "groceries" });
 

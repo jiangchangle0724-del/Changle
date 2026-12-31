@@ -130,9 +130,9 @@ export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolea
   { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:(?!\d)|(?=\d{4}[-/.]\d\d[-/.]\d\d(?!\d)))/, full: true, numbers: true },
   { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?:(?!\d)|(?=\d\d[-/.]\d\d[-/.]\d{4}(?!\d)))/, full: true, numbers: true },
   { form: new RegExp(`^${WORD}\\.? ?\\d{1,2},? \\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^\\d{1,2}[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
   { form: new RegExp(`^${WORD}\\.? ?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
-  { form: new RegExp(`^\\d{1,2}[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
+  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
   { form: /^\d{1,2}\/\d{1,2}(?![\d/]|[.,]\d)/, full: false, numbers: true },
 ];
 

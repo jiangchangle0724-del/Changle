@@ -5,7 +5,8 @@ import { headerMark } from "../src/core/marks";
 import type { Account, CsvLayout, ParsedStatement } from "../src/core/model";
 import { readPdfStatement } from "../src/core/pdfstatement";
 import { readFile, reread, type Reading } from "../src/app/importing";
-import { accounts, BOOK, preview, save, txns } from "../src/app/ledger";
+import { accounts, BOOK, imports, preview, save, txns } from "../src/app/ledger";
+import { removeImport } from "../src/app/transactions";
 import { kindOfCsv, whose } from "../src/app/whose";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
@@ -180,4 +181,100 @@ test("a file that names a number and no bank goes to the account it made before:
   assert.equal(whose(store, file("2026-10-03", { institution: "Maple Bank" })).to, "new");
   assert.equal(whose(store, file("2026-10-03", { institution: "CEDAR BANK" })).to, "existing");
   assert.equal(whose(store, file("2026-10-03")).to, "existing");
+});
+
+/** A statement of a month, with the balances it opens and closes on, in cents. */
+const monthOf = (from: string, to: string, opening: number, closing: number, over: Partial<ParsedStatement> = {}): ParsedStatement => statement({ parser: "pdf", from, to, opening, closing,
+  account: { currency: "CAD", kind: "chequing" }, lines: [{ posted: from, description: "MAPLE GROCER", amount: closing - opening }], ...over });
+const OCTOBER = monthOf("2026-10-01", "2026-10-31", 320_456, 391_234);
+/** A vault with one account, made from October's statement. */
+const withOctober = async (file: ParsedStatement = OCTOBER) => {
+  const store = await empty(), saved = save(store, preview(store, file, ""), { account: { name: "Everyday", kind: "chequing" } });
+  assert.ok(saved.ok);
+  return { store, id: saved.ok ? saved.account : "", importId: saved.ok ? saved.importId! : "" };
+};
+const byBalance = (store: Store, file: ParsedStatement, layoutOf?: CsvLayout) => { const found = whose(store, file, layoutOf); return found.to === "existing" ? [found.account.id, found.because] : found.because; };
+
+test("a statement that names no number is the account's whose last one it carries on from, or leads up to, or is once more", async () => {
+  const { store, id } = await withOctober();
+  assert.equal(accounts(store)[0]!.last4, undefined);
+  assert.deepEqual(byBalance(store, monthOf("2026-11-01", "2026-11-30", 391_234, 402_000)), [id, "balance"]);
+  assert.deepEqual(byBalance(store, monthOf("2026-10-31", "2026-11-30", 391_234, 402_000)), [id, "balance"], "a period can begin on the day the last one ended");
+  assert.deepEqual(byBalance(store, monthOf("2026-09-01", "2026-09-30", 300_000, 320_456)), [id, "balance"], "an older one brought in later");
+  assert.deepEqual(byBalance(store, OCTOBER), [id, "balance"], "the same one again");
+  // (what a file does not say of its kind is no hindrance)
+  assert.deepEqual(byBalance(store, monthOf("2026-11-01", "2026-11-30", 391_234, 402_000, { account: { currency: "CAD" } })), [id, "balance"]);
+  // one that names no period begins with its first line, which can come some days into the month
+  assert.deepEqual(byBalance(store, { ...monthOf("2026-11-01", "2026-11-30", 391_234, 402_000), from: undefined, to: undefined, lines: [{ posted: "2026-11-12", description: "MAPLE GROCER", amount: 10_766 }] }), [id, "balance"]);
+});
+
+test("a balance tells nothing where it is off by a cent, nothing at all, too long after, of another kind or currency, or the same in two accounts", async () => {
+  const { store } = await withOctober();
+  const november = (opening: number, over: Partial<ParsedStatement> = {}) => monthOf("2026-11-01", "2026-11-30", opening, 402_000, over);
+  assert.equal(byBalance(store, november(391_235)), "unsure");
+  assert.equal(byBalance(store, monthOf("2026-12-01", "2026-12-31", 391_234, 402_000)), "unsure", "November is missing: it may be chance");
+  assert.equal(byBalance(store, november(391_234, { account: { currency: "CAD", kind: "savings" } })), "file");
+  assert.equal(byBalance(store, november(391_234, { account: { currency: "USD", kind: "chequing" } })), "file");
+  const twin = save(store, preview(store, monthOf("2026-10-01", "2026-10-31", 100, 391_234), ""), { account: { name: "Another", kind: "chequing" } });
+  assert.ok(twin.ok);
+  assert.equal(byBalance(store, november(391_234)), "unsure");
+  // (many an account closes on nothing, and two savings accounts can both hold 1,000.00)
+  for (const round of [0, 100_000, 25_000]) {
+    const { store: bare } = await withOctober(monthOf("2026-10-01", "2026-10-31", 5_000, round));
+    assert.equal(byBalance(bare, monthOf("2026-11-01", "2026-11-30", round, 7_000)), "unsure", String(round));
+    assert.equal(byBalance(bare, monthOf("2026-10-01", "2026-10-31", 5_000, round)), "unsure", `${round}, once more`);
+  }
+});
+
+test("a new number with the old balance is a card replaced: said, and from then on known, until its import is undone", async () => {
+  const store = await empty();
+  const card = (from: string, to: string, opening: number, closing: number, last4: string) => monthOf(from, to, opening, closing, { account: { currency: "CAD", kind: "credit", last4 } });
+  const first = save(store, preview(store, card("2026-09-15", "2026-10-14", -20_000, -54_321, "1234"), ""), { account: { name: "Maple card", kind: "credit" } });
+  assert.ok(first.ok);
+  const november = card("2026-10-15", "2026-11-14", -54_321, -61_000, "9876"), december = card("2026-11-15", "2026-12-14", -7_000, -8_000, "9876");
+  const asked = whose(store, november);
+  assert.deepEqual([asked.because, asked.to === "new" && asked.maybe?.map((account) => account.id), asked.to === "new" && asked.account.last4], ["renewed", [first.ok && first.account], "9876"], "asked, and a card of its own unless they say so");
+  assert.equal(byBalance(store, december), "file", "with neither its number nor its balance known it is a card of its own");
+  const second = save(store, preview(store, november, first.ok ? first.account : ""), { account: first.ok ? first.account : "" });
+  assert.ok(second.ok);
+  assert.deepEqual(imports(store).map((one) => one.number), [undefined, "9876"], "kept with the import, and only where the account does not go by it");
+  assert.equal(accounts(store)[0]!.last4, "1234");
+  assert.deepEqual(byBalance(store, december), [first.ok && first.account, "number"]);
+  assert.deepEqual(byBalance(store, card("2026-11-15", "2026-12-14", -7_000, -8_000, "1234")), [first.ok && first.account, "number"], "the old number too");
+  // an account that has the number for its own comes before one a file with it was put into
+  add(store, 7, { kind: "credit", last4: "9876" });
+  assert.deepEqual(byBalance(store, december), [idOf(7), "number"]);
+  store.change(idOf(7), { closed: true });
+  assert.ok(removeImport(store, second.ok ? second.importId! : "").ok);
+  assert.equal(byBalance(store, december), "file");
+});
+
+test("a bank account's number read for the first time: its balance finds the account kept without one; else it is asked, with that account at hand", async () => {
+  const { store, id } = await withOctober();
+  const numbered = { currency: "CAD", kind: "chequing", last4: "4567" } as const;
+  assert.deepEqual(byBalance(store, monthOf("2026-11-01", "2026-11-30", 391_234, 402_000, { account: numbered })), [id, "balance"]);
+  const later = monthOf("2026-12-01", "2026-12-31", 402_000, 410_000, { account: numbered }), found = whose(store, later);
+  assert.ok(found.to === "new" && found.because === "unsure");
+  assert.deepEqual(found.to === "new" && found.maybe?.map((account) => account.id), [id]);
+  // (put into it by the person, it is known by its number from then on)
+  assert.ok(save(store, preview(store, later, id), { account: id }).ok);
+  assert.deepEqual(byBalance(store, monthOf("2027-02-01", "2027-02-28", 1, 2, { account: numbered })), [id, "number"]);
+  // a second account of the bank's, with a number of its own, is a new one, and nothing is asked
+  assert.equal(byBalance(store, monthOf("2027-02-01", "2027-02-28", 1, 2, { account: { ...numbered, last4: "8901" } })), "file");
+  // a card's new number is a new card, whatever cards were kept without one
+  add(store, 8, { kind: "credit" });
+  assert.equal(byBalance(store, statement({ account: { currency: "CAD", kind: "credit", last4: "1111" } })), "file");
+  assert.equal(byBalance(store, statement({ parser: "pdf", account: { currency: "CAD", kind: "credit" } })), "unsure", "and one that names none is asked");
+});
+
+test("two accounts whose files are laid out alike: the balance says which of them a file is of, and no other", async () => {
+  const store = await empty();
+  const csv = (from: string, to: string, opening: number, closing: number) => ({ ...monthOf(from, to, opening, closing, { account: { currency: "CAD" } }), parser: "csv" as const });
+  const [first, second] = ["Everyday", "Rainy day"].map((name, n) => save(store, preview(store, csv("2026-10-01", "2026-10-31", 100, n ? 777_123 : 888_123), ""), { account: { name, kind: "chequing" }, layout }));
+  assert.ok(first?.ok && second?.ok);
+  add(store, 9, { name: "Elsewhere" });
+  assert.deepEqual(byBalance(store, csv("2026-11-01", "2026-11-30", 777_123, 5), layout), [second?.ok && second.account, "balance"]);
+  assert.deepEqual(byBalance(store, csv("2026-11-01", "2026-11-30", 888_123, 5), layout), [first?.ok && first.account, "balance"]);
+  const neither = whose(store, csv("2026-11-01", "2026-11-30", 999_123, 5), layout);
+  assert.deepEqual(neither.to === "new" && neither.maybe?.map((account) => account.name).sort(), ["Everyday", "Rainy day"]);
 });
