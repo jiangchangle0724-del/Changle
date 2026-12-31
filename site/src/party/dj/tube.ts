@@ -30,7 +30,7 @@ export type YtPlayer = {
   isMuted(): boolean;
   setVolume(v: number): void;
   cueVideoById(id: string): void;
-  loadVideoById(id: string): void;
+  loadVideoById(id: string | { videoId: string; startSeconds?: number }): void;
   getPlayerState(): number;
   getCurrentTime(): number;
   getDuration?(): number;

@@ -192,6 +192,7 @@
 
 ## 最近的改动
 
+- 2026-12-30 The sounds of 闹一闹 are heard at a table whose TV nobody has clicked: the phones play them, and say where the sound is
 - 2026-12-26 Truth or Dare: a table online starts with the cards nobody there has met, on any evening
 - 2026-12-26 Truth or Dare: cards from 73 countries, each an airmail letter with its flag
 - 2026-12-25 Truth or Dare: how often the bottle picked everyone, on their seat; the host ends it with a finale on every screen
