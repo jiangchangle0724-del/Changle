@@ -11,8 +11,8 @@ import { track } from "../../lib/track";
 import { INK_COLORS } from "../../shared/protocol";
 import { useStore } from "../../store";
 import type { Line } from "./awards";
-import { drawn, Eye } from "./eye";
-import eyeFile from "./eye.bin?url";
+import { drawn, type Eye } from "./eye";
+import { loadEye } from "./loadEye";
 import { LapEnd, type Alone, type Piece } from "./LapEnd";
 import { SOLO_FOR_MEMBERS } from "./members";
 import type { Neon } from "./neon/neon";
@@ -40,20 +40,6 @@ const DAY = "changle.draw.day";
 type Phase = "hello" | "word" | "draw" | "yes" | "no" | "end";
 type Mood = "idle" | "left" | "right" | "point" | "cheer" | "wow" | "dizzy" | "wave";
 type Done = { word: number; ink: readonly Ink[]; ms: number | null; said: number[] };
-
-let eye: Promise<Eye> | null = null;
-/** 团子's eye, fetched once (150 KB). */
-const loadEye = () =>
-  (eye ??= fetch(eyeFile)
-    .then((r) => {
-      if (!r.ok) throw new Error(`eye ${r.status}`);
-      return r.arrayBuffer();
-    })
-    .then((b) => new Eye(b))
-    .catch((e: unknown) => {
-      eye = null;
-      throw e;
-    }));
 
 /** the letters of the longest word in it: how big it can be written on the board */
 const longest = (text: string) => Math.max(...text.split(/[\s-]+/).map((w) => w.length));

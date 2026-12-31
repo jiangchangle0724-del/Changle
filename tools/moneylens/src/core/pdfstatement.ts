@@ -36,6 +36,7 @@
  * each account under a heading with its number ("Chequing Account # …"), so each comes back as a
  * statement of its own.
  */
+import { currencyNamed, currencySaid } from "./currency";
 import { dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import type { AccountKind, ParsedLine, ParsedStatement, ReadResult, Warning } from "./model";
 import { MAX_LINES } from "./ofx";
@@ -44,6 +45,7 @@ import {
   amountOf, balanceOf, type Cell, cellsOf, type Columns, columnsOf, columnsOver, dayOf, endAmount, fullDates, leadingDates, lettered,
   type Money, type NumberRole, partedAt, plain, signed, WORD, type Written,
 } from "./pdfcells";
+import { anyones, COMES_IN, linesOfEach, PAID, wordsOf as saidIn } from "./kinds";
 import { inRows, type Line } from "./pdfrows";
 import { linesOf, type PdfPage } from "./pdftext";
 import { reconcile, runningBalances } from "./reconcile";
@@ -150,10 +152,10 @@ const MASKED = /(?:^|\D)(?=[\d ]*[x*])[\dx*]{4}[ -]?[\dx*]{4}[ -]?[\dx*]{4}[ -]?
  * number further down can be anybody's.
  */
 const NUMBER_IN = /(?:^|[^a-z])(?:(?:account|acct|a\/c) ?(?:number|no\.?|#)|numero de compte|folio)\s*:?\s*([\dx*][\dx* -]{2,}\d)(?![\d-]|[.,]\d)/;
-const NUMBER_AFTER = /(?:^|[^a-z])(?:chequing|checking|cheques|savings|epargne|account|compte|支票账户|储蓄账户)\s*(?:no\.?|number|#)?\s*:?\s*\(?(\d[\d -]{5,}\d)(?![\d-]|[.,]\d)/;
-const NUMBER_BEFORE = /^(\d[\d -]{5,}\d)\s*[-:]?\s(?=[a-z\d ]{0,30}\b(?:chequing|checking|cheques|savings|epargne|account|compte)\b)/;
+const NUMBER_AFTER = /(?:^|[^a-z])(?:chequing|checking|cheques|(?:e-?)?savings|epargne|account|compte|支票账户|储蓄账户)(?: statement)?\s*(?:no\.?|number|#)?\s*:?\s*\(?(\d[\d -]{5,}\d)(?![\d-]|[.,]\d)/;
+const NUMBER_BEFORE = /^(\d[\d -]{5,}\d)\s*[-:]?\s(?=[a-z\d ]{0,30}\b(?:chequing|checking|cheques|e?savings|epargne|account|compte)\b)/;
 /** The words such a number stands beside or under, and a cell that holds one and nothing else. */
-const NUMBER_NEXT = /(?:^|[^a-z])(?:chequing|checking|cheques|savings|epargne|account|acct|a\/c|compte|folio|支票账户|储蓄账户)(?: ?(?:number|no\.?|#))?\s*:?$/;
+const NUMBER_NEXT = /(?:^|[^a-z])(?:chequing|checking|cheques|(?:e-?)?savings|epargne|account|acct|a\/c|compte|folio|支票账户|储蓄账户)(?: ?(?:number|no\.?|#))?\s*:?$/;
 const ALONE = /^[\dx*][\dx* -]{5,}\d$/;
 /** What looks like the number of an account, and is a telephone's or a day. */
 const NO_NUMBER = /^(?:1[ -])?\d{3}[ -]\d{3}[ -]\d{4}$|^(?:19|20)\d{2}[ -]?\d{2}[ -]?\d{2}(?!\d)/;
@@ -161,7 +163,15 @@ const TOLL_FREE = /^1[ -]\d{3}[ -]\d{3}[ -]\d{4}$/, IN_THREES = /^\d{3}[ -]\d{3}
 /** "Account ending in 4567", "Visa Card ending 1-01234": what it is, and its last four. Not the account something is paid from. */
 const ENDING = /^(?!.*\b(?:from|pay|paid|payments?|autopay|debit)\b)(?:.*[^a-z])?(card|mastercard|visa|account|acct|chequing|checking|savings)\b[^\d]{0,14}\bend(?:ing|s)\b[^\d]{0,8}(?:\d{1,2}-)?\d?(\d{4})(?!\d)/;
 /** The two kinds of bank account, where a statement names itself or its account: a few words, not a sentence of an offer. */
-const CHEQUING = /\b(?:chequing|checking|cheques)\b|支票账户/, SAVINGS = /\b(?:savings?|epargne)\b|储蓄/;
+const CHEQUING = /\b(?:chequing|checking|cheques)\b|支票账户/, SAVINGS = /\b(?:e-?savings|savings?|saver|epargne)\b|储蓄/;
+/** A bank can have "savings" in its own name: that says nothing of the account. */
+const BANK_NAME = /\bsavings (?:(?:federal )?credit union|bank|trust|institution|society|(?:and|&) (?:loan|credit union))\b/g;
+/** An account's own name ends in "account", or stands beside "Account type"; and the words of one that is only spoken of: the other end of a transfer, what is offered. */
+const NAMED = /(?:^|[^a-z])(?:account|acct|a\/c|compte)$|^compte\b|账户$/, TYPED = /^(?:account|product)(?: (?:type|name))?\s*:?$/;
+const NAME_TAIL = /(?:\s+(?:statement|summary|details|activity))?(?:\s*(?:number|no\.?|#))?\s*:?(?:\s*[\dx*][\dx* -]*)?$/;
+const SPOKEN_OF = /^(?!(?:account )?statement (?:for|of)\b).*\b(?:to|from|for|with|linked|other|another|and|or|free|every|each|any|protection|overdraft|rates?|fees?|accounts)\b/;
+/** A line that gives the account's number: what stands right over it, or before it, can be the account's name. */
+const NUMBERED = /^(?:account|acct|a\/c)(?: ?(?:number|no\.?|#))|^(?:account|acct|a\/c)\s*:?\s*[\dx*]/;
 const OFFER = /\b(?:open|get|earn|switch|apply|ask|offers?|save up|visit|learn|see|new|transfer)\b|[!?]|\$/;
 const NAME_WORDS = 9;
 
@@ -174,6 +184,9 @@ const INTEREST = /^(?:your )?interest(?: charges?)?$|^(?:vos )?interets?$/;
 /** A line of the table that is a sum of others, not one of them. */
 const TOTAL = /^(?:sub-?total|totals?|sous-?total|小计|合计|总计)\b/;
 const CARD = /mastercard|visa|american express|amex|credit card|credit limit|carte de credit|limite de credit|信用卡|信用额度/;
+/** What a card's statement alone has over its lines; and where a card is spoken of on any bank account's. */
+const CARD_ONLY = /^(?:your |new )?(?:credit limit|available credit|minimum (?:payment|amount)|limite de credit|credit disponible|paiement minimum)\b|信用额度|最低还款/;
+const NO_CARD = /\bdebit\b|\b(?:get|apply|ask|offers?|visit|learn|pay)\b|\b(?:credit )?cards\b|\b(?:loans?|mortgages?)\b/;
 
 /**
  * Is a cell that starts with one of these names the name and nothing more? A date may follow it ("Previous balance,
@@ -235,9 +248,22 @@ function looseNumber(cells: readonly Cell[], at: number, under: () => string): s
   const got = (NUMBER_IN.exec(words) ?? NUMBER_AFTER.exec(words) ?? NUMBER_BEFORE.exec(words))?.[1]?.trim() ?? next ?? "";
   return lastFour(got).length === 4 && !NO_NUMBER.test(got) ? got : "";
 }
-const kindsIn = (text: string): AccountKind[] => [...(CHEQUING.test(text) ? ["chequing" as const] : []), ...(SAVINGS.test(text) ? ["savings" as const] : [])];
+const kindsIn = (words: string): AccountKind[] => {
+  const text = words.replace(BANK_NAME, "");
+  return [...(CHEQUING.test(text) ? ["chequing" as const] : []), ...(SAVINGS.test(text) ? ["savings" as const] : [])];
+};
 /** Is it a name, a few words, and not a sentence of an offer? */
 const isName = (text: string): boolean => text.split(" ").length <= NAME_WORDS && !OFFER.test(text);
+/**
+ * The kind of account a cell calls its statement's own: "Everyday chequing account", "Statement of savings account";
+ * "Chequing" beside "Account type" (`before`); "Student chequing" over its number (`next`), but not what stands first on
+ * the page there (`first`): that can be the bank, and have "savings" in its name.
+ */
+function calledIn(text: string, before: string, next: string, first: boolean): AccountKind | undefined {
+  const [label, ...rest] = text.split(/\s*:\s*/), typed = TYPED.test(before) ? text : rest.length && TYPED.test(label!) ? rest.join(" ") : undefined;
+  const kinds = kindsIn(typed ?? text), own = typed !== undefined || NAMED.test(text.replace(NAME_TAIL, "")) || (NUMBERED.test(next) && !(first && kinds[0] === "savings"));
+  return own && kinds.length === 1 && isName(text) && !SPOKEN_OF.test(text) ? kinds[0] : undefined;
+}
 
 /** What a line says of an account it names, its number or its kind: "Everyday Chequing 1234567", "SAVINGS". */
 function namedIn(cells: readonly Cell[]): Heading {
@@ -250,6 +276,8 @@ function namedIn(cells: readonly Cell[]): Heading {
     const four = labelled || lastFour(looseNumber(cells, at, () => "")), kinds = kindsIn(text);
     if (four) said.last4 ??= four;
     if (kinds.length === 1) said.kind ??= kinds[0]!;
+    const currency = currencyNamed(cell.text);
+    if (currency) said.currency ??= currency;
   });
   return said;
 }
@@ -276,10 +304,39 @@ function opensNext(page: readonly Line[], next: readonly Line[] | undefined, n: 
   return !!line && isLabel(plain(leadingDates(line.cells.filter((cell) => !amountOf(cell, currency, decimal)).map((cell) => cell.text).join(" "), 2).rest), OPENING);
 }
 
-type Said = { opening?: Money; closing?: Money; period?: Day[]; dated?: Day; last4?: string; card: boolean; kind?: AccountKind };
+/** `called`: its kind is only what an account is called over the table, not beside the number. `turned`: a card's, that prints what was bought with a minus. */
+type Said = { opening?: Money; closing?: Money; period?: Day[]; dated?: Day; last4?: string; card: boolean; kind?: AccountKind; called?: boolean; turned?: boolean };
 
-/** An account a statement goes through, as its heading names it: its number's last four, and its kind when it says. */
-type Heading = { last4?: string; kind?: AccountKind };
+/** Which way a line went by its words: in, out as nearly all do, or not to be told: a card is paid, and a bill is. */
+const wayOf = (words: string): number => (PAID.test(words) || /\b(?:thank you|merci|refund|return|rembours\w*|credits?)\b/.test(words) ? 0 : COMES_IN.test(words) ? 1 : -1);
+
+/**
+ * Whose the balances can only be: what an account has goes down by what is bought, and what is owed on a card goes up.
+ * `turned`: a card's, its purchases printed with a minus. Null where they do not say: with one column of amounts, and only
+ * the first and the last balance, a card's go as an account's do, seen from the other side.
+ */
+function byBalances(lines: readonly Row["money"][], ways: readonly number[], opening: Money | undefined, closing: Money | undefined): "account" | "card" | "turned" | null {
+  const signs = lines.some(({ amount }) => amount?.minus || amount?.way);
+  /** What a line adds, as our books have it, when it is a card's (`credit`) or an account's. */
+  const adds = ({ amount, out, in: into }: Row["money"], credit: boolean): number => (amount ? signed(amount, "amount", credit) : 0) + (out ? signed(out, "out", credit) : 0) + (into ? signed(into, "in", credit) : 0);
+  // the balance beside each line, whichever end of the table is the newest: does it go the way the line's words say (1), as an account's does, or the other (-1)?
+  const steps = [0, 1].map((side) => lines.flatMap((line, i) => {
+    const before = lines[side ? i + 1 : i - 1]?.balance, now = line.balance, size = Math.abs(adds(line, false));
+    const step = before && now ? balanceOf(now, false) - balanceOf(before, false) : 0;
+    return step && Math.abs(step) === size ? [Math.sign(step) * ways[i]!] : [];
+  })).sort((a, b) => b.length - a.length)[0]!;
+  const [has, owes] = [1, -1].map((way) => steps.filter((step) => step === way).length) as [number, number];
+  if (has > 1 && has >= owes * 4) return "account";
+  if (opening && closing) {
+    const agree = ([["account", false, false], ["card", true, true], ["turned", true, false]] as const).filter(([name, owed, credit]) => (name !== "turned" || signs)
+      && balanceOf(opening, owed) + lines.reduce((sum, line) => sum + adds(line, credit), 0) === balanceOf(closing, owed));
+    if (agree.length === 1) return agree[0]![0];
+  }
+  return owes > 1 && owes >= has * 4 ? "card" : null;
+}
+
+/** An account a statement goes through, as its heading names it: its number's last four, and its kind and its currency when it says. */
+type Heading = { last4?: string; kind?: AccountKind; currency?: string };
 const HEADING = /\b(?:chequing|checking|savings|account|compte|cheques|epargne)\b[^#]{0,40}$/;
 
 /**
@@ -293,7 +350,8 @@ function headingOf(cells: readonly Cell[], currency: string, decimal: "." | ",")
   const number = printedAfter(words[at]!.slice(words[at]!.indexOf("#") + 1), words.slice(at + 1)), last4 = endOf(number);
   if (number.length < 7 || !last4) return null;
   const kind: AccountKind | undefined = /chequing|checking|cheques/.test(text) ? "chequing" : /savings|epargne/.test(text) ? "savings" : undefined;
-  return { last4, ...(kind ? { kind } : {}) };
+  const own = currencyNamed(cells.map((cell) => cell.text).join(" ").split("#")[0]!);
+  return { last4, ...(kind ? { kind } : {}), ...(own ? { currency: own } : {}) };
 }
 
 /** The period a text gives, when it gives one that a statement could cover; the first of its days can leave the year to the last. */
@@ -335,11 +393,12 @@ const THANKED = /\b(?:thank you|merci)\b/;
 
 /**
  * Gives amounts printed without a sign the one their balances give them: each is what takes the balance before it to
- * the one beside it, up or down. True when every line had its answer, and then they are changed; else none is.
+ * the one beside it, up or down. True when every line had its answer, and then they are changed; else none is. Where no
+ * opening balance is given, the first line's way is by its words: in where they say so, else out.
  */
 function signedBy(lines: ParsedLine[], opening: number | undefined): boolean {
-  const sizes: number[] = [];
-  let before = opening;
+  const sizes: number[] = [], [first] = lines;
+  let before = opening ?? (first?.balance === undefined || lines.length < 3 ? undefined : first.balance - (COMES_IN.test(saidIn(first)) ? 1 : -1) * Math.abs(first.amount));
   for (const line of lines) {
     if (before === undefined || line.balance === undefined || Math.abs(line.balance - before) !== Math.abs(line.amount)) return false;
     sizes.push(line.balance - before);
@@ -377,8 +436,11 @@ function worth(read: ReadResult): number[] {
 }
 
 export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}): ReadResult {
-  const currency = hints.currency ?? "CAD";
   const laid = pages.map((page): Line[] => linesOf(page).map((line) => ({ y: line.y, h: line.h, cells: cellsOf(line) })).filter((line) => line.cells.length));
+  // (what the person said of its account; else what it says itself; else what most are in. Where it goes through several
+  // accounts, each heading says its own: `statementOf`)
+  const { all, name } = currencySaid(laid), told = hints.kind ? { ...hints, each: hints.currency ?? "CAD" } : { ...hints, each: all ?? hints.currency ?? "CAD" };
+  const currency = hints.kind ? told.each : all ?? name ?? told.each;
   // how this statement writes its cents: with a point, or with a comma
   let [points, commas] = [0, 0];
   for (const line of laid.flat()) {
@@ -390,11 +452,11 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   const decimal = commas > points ? "," : ".";
   // As its lines stand; and, for a table set as a web page sets one, with its rows put together first (pdfrows.ts).
   // Which of the readings is right is seen in what comes of them, the first in case of doubt.
-  let best = readLines(laid, laid, currency, decimal, hints), good = worth(best);
+  let best = readLines(laid, laid, currency, decimal, told), good = worth(best);
   for (const lean of ["left", "right"] as const) {
     const rows = inRows(laid, currency, decimal, lean);
     if (!rows) break;
-    const read = readLines(rows.pages, laid, currency, decimal, hints), value = worth(read);
+    const read = readLines(rows.pages, laid, currency, decimal, told), value = worth(read);
     // (a table that had rows to put together is read better so, all else being the same, as long as no word is lost)
     const at = value.findIndex((n, i) => i < 5 && n !== (good[i] ?? 0));
     if (at >= 0 ? value[at]! > (good[at] ?? 0) : rows.folded > 0 && value[5]! >= good[5]! && good[0]) [best, good] = [read, value];
@@ -402,8 +464,8 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   return best;
 }
 
-/** `tabled`: the pages with the table's rows on a line each; `laid`: the pages as they are, for what the statement says of itself. */
-function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonly Line[])[], currency: string, decimal: "." | ",", hints: PdfHints): ReadResult {
+/** `tabled`: the pages with the table's rows on a line each; `laid`: the pages as they are, for what the statement says of itself. `each`: the currency of an account that says none, of several. */
+function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonly Line[])[], currency: string, decimal: "." | ",", hints: PdfHints & { each: string }): ReadResult {
   // --- the table: its rows of names, and the lines under each
   /**
    * A line of the table, the lines of wording under it, whether the first of its two dates is the day it was posted,
@@ -444,6 +506,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   /** Where the first table starts: what stands over it is what the statement says of itself. */
   let top: { page: number; y: number } | null = null;
   let everyTableBanked = true;
+  const tableOf = new Set<"card" | "account">();
   /** Is it a bank account's table, with a column of money out or in, or of what is left? A day there can stand for the lines after it. */
   let banked = false;
   let day: Written[] = [];
@@ -489,6 +552,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
         tables++;
         top ??= { page: sheet, y: line.y };
         everyTableBanked &&= twoWays;
+        if (named.whose) tableOf.add(named.whose);
         // (a card's holders have a table each, and one account: only a bank's tables are told apart by what stands over them)
         if (banked) section = accountUnder(headOver(page, n, currency, decimal), closed);
         closed = false;
@@ -611,7 +675,12 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   // Over the table: the number said more loosely; the four figures an account or a card ends in; the words of the line
   // that gave the number; and the kinds of bank account named there.
   let loose: string | undefined, beside4 = "";
-  const ends: { card?: string; account?: string } = {}, kinds = new Set<AccountKind>();
+  const ends: { card?: string; account?: string } = {}, kinds = new Set<AccountKind>(), called = new Set<AccountKind>();
+  /** What each line says, to tell it from what the page says around them; and does the page have what only a card's has? */
+  const lineWords = found.map((one) => plain([one.row.words, ...one.memo].join(" ")));
+  let cardOnly = false;
+  /** Where the first page's own first name ends: the bank's, most often. */
+  const head = 1 + (laid[0]?.findIndex((line) => line.cells.some((c) => /\p{L}{3}/u.test(c.text) && !/\d|\b(?:statement|account|page)\b/i.test(c.text))) ?? -1);
   laid.forEach((page, n) => {
     page.forEach((line, row) => {
       const whole = line.cells.map((c) => c.text).join(" "), over = n === 0 && (top!.page > 0 || line.y < top!.y);
@@ -622,8 +691,12 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       }
       line.cells.forEach((cell, at) => {
         const text = plain(cell.text);
-        // (the first page says what the statement is; the small print after it can name anything)
-        if (n === 0 && CARD.test(text)) said.card = true;
+        // (the first page says what the statement is; the small print after it can name anything. A bank account's lines
+        // name cards too, "Visa Debit purchase", a card paid; and its page offers some)
+        if (n === 0 && !NO_CARD.test(text) && !lineWords.some((words) => words.includes(text))) {
+          if (CARD.test(text)) said.card = true;
+          if (CARD_ONLY.test(text)) cardOnly = true;
+        }
         if (text.length > 80) return;
         /** What stands under a label, on the next line, where nothing stands beside it (something else can stand between, further along). */
         const under = (): string => page.slice(row + 1, row + 4).filter((next, i) => i === 0 || next.y - line.y <= Math.max(line.h, 1) * 2.5)
@@ -669,24 +742,41 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
           const [, what, four] = ENDING.exec(text) ?? [];
           if (what && four) ends[/^(?:card|mastercard|visa)$/.test(what) ? "card" : "account"] ??= four;
           // (savings count wherever they are named, chequing only as a name: an account is called chequing on the best evidence only)
-          for (const kind of kindsIn(text)) if (kind === "savings" || isName(text)) kinds.add(kind);
+          for (const kind of kindsIn(text)) if (kind === "savings" || (isName(text) && !SPOKEN_OF.test(text))) kinds.add(kind);
+          const own = calledIn(text, at ? plain(line.cells[at - 1]!.text) : "", plain(line.cells[at + 1]?.text ?? page[row + 1]?.cells[0]?.text ?? ""), row < head);
+          if (own) called.add(own);
         }
       });
     });
   });
   // (a period is a period without the word for it; the year of the lines' days can come from any other day the first page gives)
   said.period ??= ranged;
-  // a table with a column of money out or in is a bank account's, whatever cards its first page offers
-  const ofAccount = found.length > 0 && everyTableBanked;
-  if (ofAccount) said.card = false;
+  // --- a card's, or a bank account's? The balances tell, where only one of the two can have them; else what the page says
+  // of itself and what the lines are called, together with the way most of them are printed to have gone.
+  const named4 = kindsIn(beside4), own = named4.length === 1 ? named4[0] : called.size === 1 && !(called.has("savings") && kinds.has("chequing")) ? [...called][0] : undefined;
+  const words = found.map((one) => saidIn({ description: one.row.words, memo: one.memo.join(" ") })), ways = words.map(wayOf);
+  const balances = byBalances(found.map((one) => one.row.money), ways, said.opening, said.closing);
+  /** Lines printed to have gone the way their words say, as an account's do; and the other way, as a card's do. */
+  const [as, against] = [1, -1].map((way) => found.filter(({ row: { money: { amount } } }, i) => amount && !amount.way && ways[i]! * (amount.minus ? -1 : 1) === way).length) as [number, number];
+  if (found.length && sections.length < 2) {
+    const { banked: ofBank, carded } = linesOfEach(words), share = ofBank > carded ? ofBank / words.length : 0;
+    const account = (own && !/\b(?:debited|drawn|paid|payments?)\b/.test(beside4) ? 3 : 0) + (tableOf.has("account") ? 6 : 0) + (share > 1 / 3 ? 3 : share > 1 / 6 ? 2 : 0) + (as > 1 && as > against ? 2 : 0) + (everyTableBanked && !tableOf.size ? 1 : 0);
+    const card = (cardOnly ? 3 : 0) + (said.card ? 2 : 0) + (tableOf.has("card") ? 3 : 0) + (carded && carded >= ofBank ? 4 : 0) + (masked ? 1 : 0) + (against > 1 && against > as ? 2 : 0);
+    // (what is overdrawn can be printed with no sign of it, and goes up like what is owed: of a table of withdrawals and deposits only a credit limit is proof)
+    said.card = balances && !(balances === "card" && tableOf.has("account") && !cardOnly) ? balances !== "account" : card > account;
+  } else if (everyTableBanked) said.card = false;
+  // (a card's page of a bank's website can print what was bought with a minus, and what was paid without)
+  said.turned = balances === "turned" || (as > 1 && as > against * 3);
+  const ofAccount = found.length > 0 && !said.card;
   // (a card's own number is masked, has its label, or is said by its end: any other on its first page can be the account
   // it is paid from; and a card a bank account's first page names is not the account)
   said.last4 ??= masked ?? (ofAccount ? loose ?? ends.account : ends.card ?? ends.account);
-  // Which of the two kinds of bank account: the one named beside its number; or chequing, where the page speaks of no
-  // savings over the table. (Savings alone are no proof: every bank offers some there.)
+  // Which of the two kinds of bank account: the one named beside its number; the one an account is called there; or
+  // chequing, where the page speaks of no savings over the table. (Savings alone are little proof: every bank offers some
+  // there, and some have the word in their own name. So nothing there may be called chequing, and the lines have to agree.)
   if (ofAccount) {
-    const named = kindsIn(beside4);
-    said.kind = named.length === 1 ? named[0] : kinds.size === 1 && kinds.has("chequing") ? "chequing" : undefined;
+    said.kind = own ?? (kinds.size === 1 && kinds.has("chequing") ? "chequing" : undefined);
+    said.called = named4.length !== 1 && own === "savings";
   }
   // --- the lines: one statement for each account the table goes through
   const groups = new Map<number, Found[]>();
@@ -737,7 +827,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       }
       let value = 0;
       if (amount) {
-        value = signed(amount, "amount", credit);
+        value = signed(amount, "amount", credit && !says.turned);
         if (amount.way || amount.minus) ways++;
         else unsigned++;
         // (what a card says it was paid is money in, also where it prints it as a plain number under "Your payments")
@@ -782,9 +872,11 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
     if (unread.length) warnings.add("lines-left-out");
     const last4 = heading.last4 ?? said.last4;
     const begins = from ?? openedOn;
+    // (what is called savings over the table can be an offer: where most lines are none of a savings account's, it was)
+    const kept = kind === "savings" && says.called && !heading.kind && !hints.kind && lines.filter((line) => anyones(saidIn(line))).length * 2 < lines.length ? undefined : kind;
     const statement: ParsedStatement = {
       parser: "pdf",
-      account: { ...(kind ? { kind } : {}), currency, ...(last4 ? { last4 } : {}) },
+      account: { ...(kept ? { kind: kept } : {}), currency: (hints.kind ? undefined : heading.currency) ?? (several ? hints.each : currency), ...(last4 ? { last4 } : {}) },
       ...(begins ? { from: begins } : {}),
       ...(to ? { to, closingAsOf: to } : {}),
       ...(opening === undefined ? {} : { opening }),

@@ -10,6 +10,7 @@ import { useFuse } from "../../party/draw/useFuse";
 import { useLights } from "../../party/draw/useLights";
 import { Slots, slotsOf } from "../../party/draw/Slots";
 import { TvStreet } from "../../party/draw/TvStreet";
+import { TvPass } from "../../party/draw/pass/TvPass";
 import { glows, Wall } from "../../party/draw/Wall";
 import { Word } from "../../party/draw/Word";
 import { DRAW_ROUND_MS, type DrawView, type SeatView } from "../../shared/protocol";
@@ -32,6 +33,11 @@ const GEL = "#ff5fa2";
  * round is over: the lights go, run through the drawing, and the sign comes on with it.
  */
 export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
+  // (传画, everyone drawing at once: party/draw/pass)
+  return v.pass ? <TvPass v={v.pass} sound={sound} /> : <OneDraws v={v} sound={sound} />;
+}
+
+function OneDraws({ v, sound }: TvViewProps<DrawView>) {
   const { zh, tx, tr, other } = useLang();
   const { seats, players, seat, name } = useSeats();
   // the seats as last seen: a drawer who walks off mid-round is still shown, by face and name

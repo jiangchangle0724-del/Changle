@@ -82,7 +82,7 @@ export function useConfetti() {
  * stage beams, a floor where the players stand; the name in neon and, opposite, the round and
  * the clock. `set` dresses the room for the game (a lamp, a curtain); the scene goes in children.
  */
-export function TvShow({ game, round, clock, set, className = "", phase, gel, children }: { game: GameId; round?: ReactNode; clock?: ReactNode; set?: ReactNode; className?: string; phase?: string; /** the room's light, when it isn't the game's own (a song's cover) */ gel?: string; children: ReactNode }) {
+export function TvShow({ game, name, round, clock, set, className = "", phase, gel, children }: { game: GameId; /** another way of playing it, with a name of its own (传画) */ name?: T; round?: ReactNode; clock?: ReactNode; set?: ReactNode; className?: string; phase?: string; /** the room's light, when it isn't the game's own (a song's cover) */ gel?: string; children: ReactNode }) {
   const meta = GAME_BY_ID[game];
   const canvas = useRef<HTMLCanvasElement>(null);
   return (
@@ -96,7 +96,7 @@ export function TvShow({ game, round, clock, set, className = "", phase, gel, ch
           <i className="tvx-floor" />
         </div>
         <header className="tvx-top">
-          <Neon name={meta.name} />
+          <Neon name={name ?? meta.name} />
           <div className="tvx-round">
             {round}
             {clock}
@@ -221,13 +221,14 @@ export function useBeat(build: (tl: gsap.core.Timeline, q: (sel: string) => Elem
  * A soft sound for each name new to a list (a vote in, a card read), on the screen that plays the
  * show. Nothing for the names already there when the screen arrived.
  */
-export function useArrivals(ids: string[], sound: boolean, play: () => void = () => sfx.pop()) {
+export function useArrivals(ids: string[], sound: boolean, play: (fresh: string[]) => void = () => sfx.pop()) {
   const seen = useRef<Set<string> | null>(null);
   const key = ids.join(",");
   useEffect(() => {
     const before = seen.current;
     seen.current = new Set(ids);
-    if (before && sound && ids.some((id) => !before.has(id))) play();
+    const fresh = before && sound ? ids.filter((id) => !before.has(id)) : [];
+    if (fresh.length) play(fresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }

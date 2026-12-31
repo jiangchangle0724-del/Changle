@@ -19,6 +19,7 @@ import type { Plan } from "./dj/plan";
 import type { RelayView } from "./dj/relay";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
+import type { PassView } from "./drawPass";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
 import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
@@ -169,6 +170,8 @@ export type Fx =
   | "cheer"
   /** 打碟's 照片墙: a player's photo is on the big screen's wall */
   | "photo"
+  /** 你画我猜's 传画: somebody is laughing at the page that's up (data [so many times]) */
+  | "ha"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
   | "toss"
   /** 顶住了: how somebody's glass is held, several times a second (data: how far it leans to its right edge and to its bottom one, 1 standing on it; what is left in it; how near it is to running over; 1 once they are there) */
@@ -642,6 +645,8 @@ export type DrawView = {
   /** At the lap's end: its rounds, in order, and its awards. */
   rounds?: { round: number; drawer: string; word: T; solved: string[]; left: boolean }[] | null;
   awards?: DrawAward[] | null;
+  /** 传画 is on (everyone draws at once, drawPass.ts): this is all there is to look at, and the rest of the view waits */
+  pass?: PassView | null;
 };
 
 /** 你画我猜: the longest guess a phone sends and the rooms server keeps (every answer fits, with room to spare). */

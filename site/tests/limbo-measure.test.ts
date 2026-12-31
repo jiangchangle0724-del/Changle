@@ -14,7 +14,8 @@
  *  6. Too far: 20° past the bar is the fall line, 350 ms past it is a fall, a swing past and back
  *     isn't, the warning starts 14° past, and a bar within 20° of flat has no line.
  *  7. The phone going onto the chest (the game counts in by itself): read, turned round, upright and
- *     still, from whole simulated turns of a phone; and not when it's only read, shown or carried.
+ *     still, from whole simulated turns of a phone; and not when it's only read, shown or carried. And
+ *     whichever way up it lands there (or a little askew), standing straight reads straight.
  *  8. A bar two notches higher, for whoever wants one: a lean even for somebody whose chest slopes, the
  *     same judge at that angle, and at a table a body that is at its own angle is drawn at the table's bar.
  *  9. Who is asked after a game whether they want one: whoever was out early and sat through the rest.
@@ -27,7 +28,7 @@ import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLi
 import { outEarly } from "../src/party/limbo/tally";
 import { LINES, lineUrl, RECORDED, type Line } from "../src/party/limbo/voice";
 import { EASE_FIRST, easedAngle, limboAngle } from "../src/shared/engine/games/limbo";
-import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
+import { eulerOf, leanAndSide, leanOf, smoother, upOf, wayUp } from "../src/party/sensors";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -316,6 +317,66 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(back.onAt > 0 && back.offAt > back.began[3] && back.offAt < back.began[4] + 600, `turned back to look at it: off again ${(back.offAt - back.began[3]).toFixed(0)} ms after it starts to move`);
   const sway = run([reading, flip, chest, { ms: 3000, yaw: [184, 200], tip: [10, 30] }]);
   ok(sway.offAt < 0, "shifting about and leaning back 30° with it on: still on");
+
+  // turned over its top end instead of round: it lands on the chest upside down
+  {
+    const w = chestWatch();
+    let on = -1;
+    for (let t = 0; t < 4000; t += 1000 / 60) {
+      const h = t < 1500 ? held(noise(1), 40 + noise(1), noise(1)) : held(180 + noise(1), 8 + noise(1), 180 + noise(1));
+      if (w.add(h, t).on >= 1 && on < 0) on = t - 1500;
+    }
+    ok(on > 500 && on < 1000, `turned over its top end, upside down on the chest: it says so as well, ${on.toFixed(0)} ms after`);
+  }
+
+  // which way up it is there (sensors.ts wayUp): somebody stands straight for a second with the phone turned `roll` in its
+  // own plane, and leans back to `deep` in the next; the most the reading is off, and when the first one comes
+  const upTo = (roll: number, deep: number, shake = 1.2) => {
+    const as = wayUp();
+    let first = -1;
+    let off = 0;
+    let flips = 0;
+    for (let t = 0; t < 3000; t += 1000 / 60) {
+      const lean = t < 1000 ? 0 : Math.min(deep, ((t - 1000) / 1000) * deep);
+      const a = angles(phone(180 + noise(shake), lean + noise(shake), roll + noise(shake)));
+      const r = as(a.beta, a.gamma, t);
+      if (!r) {
+        if (first >= 0) flips++;
+        continue;
+      }
+      if (first < 0) first = t;
+      off = Math.max(off, Math.abs(leanOf(r.beta, r.gamma) - lean));
+    }
+    return { first, off, flips };
+  };
+  for (const [what, roll] of [["its top up", 0], ["15° askew", 15], ["upside down", 180], ["upside down and askew", 168], ["on its left side", -90], ["on its right side, askew", 78]] as const) {
+    const r = upTo(roll, 80);
+    ok(r.off < 4 && r.flips === 0 && r.first < 320, `${what}: standing straight reads straight, 80° back reads 80° (never more than ${r.off.toFixed(1)}° off), from ${r.first.toFixed(0)} ms on`);
+  }
+  const flat = upTo(8, 90, 3);
+  ok(flat.flips === 0 && flat.off < 7, `all the way back to flat with a bad shake: it goes on thinking of the same edge (${flat.off.toFixed(1)}° off at the most)`);
+  // a tilt-through bar: 30° back and 45° to the side is a tilt, not a phone turned round
+  const tilted = wayUp();
+  let lost = 0;
+  let side = 0;
+  for (let t = 0; t < 2000; t += 1000 / 60) {
+    const a = angles(phone(180, 30 + noise(1.2), 45 + noise(1.2)));
+    const r = tilted(a.beta, a.gamma, t);
+    if (r) side = leanAndSide(r.beta, r.gamma).side;
+    else lost++;
+  }
+  ok(lost === 0 && close(Math.abs(side), 45, 3), `tilted 45° to the side as well: a tilt (${side.toFixed(0)}°)`);
+  // the next one has it the other way up: nothing is read for a quarter of a second, and then it's right
+  const both = wayUp();
+  const seen: number[] = [];
+  let gap = 0;
+  for (let t = 0; t < 3000; t += 1000 / 60) {
+    const a = angles(phone(180, 0, t < 1000 ? 0 : 180));
+    const r = both(a.beta, a.gamma, t);
+    if (r) seen.push(leanOf(r.beta, r.gamma));
+    else gap += 1000 / 60;
+  }
+  ok(Math.max(...seen) < 1 && gap > 200 && gap < 300 && gap < FALL_MS, `handed to somebody who holds it upside down: ${gap.toFixed(0)} ms without a reading, shorter than a fall takes, and never a lean of 90°`);
 
   // from one player to the next: a lean, up again, and then somebody takes it off that chest
   const pass = (steps: Step[], same = false) => {
