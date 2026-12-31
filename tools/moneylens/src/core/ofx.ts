@@ -80,9 +80,10 @@ const child = (node: Node | undefined, name: string): Node | undefined => node?.
 const all = (node: Node | undefined, name: string): Node[] => node?.children.filter((c) => c.name === name) ?? [];
 const value = (node: Node | undefined, name: string): string => child(node, name)?.value ?? "";
 
-/** An OFX amount: digits with a point or a comma before the cents, no grouping. Null for anything else, and for a comma followed by more digits than the currency has (which would be a thousands mark misread). */
+/** An OFX amount: digits with a point or a comma before the cents. Null for anything else, and for a comma followed by more digits than the currency has (which would be a thousands mark misread). */
 function ofxAmount(text: string, currency: string): number | null {
-  const m = /^([+-]?)(\d*)(?:([.,])(\d+))?$/.exec(text.replace(/\s/g, ""));
+  // (some set thousands apart all the same, "1,234.56", or put the dollar sign: with a point before the cents neither leaves a doubt)
+  const plain = text.replace(/\s/g, "").replace(/^([+-]?)\$/, "$1"), m = /^([+-]?)(\d*)(?:([.,])(\d+))?$/.exec(/^[+-]?\d{1,3}(?:,\d{3})+\.\d+$/.test(plain) ? plain.replace(/,/g, "") : plain);
   if (!m || (!m[2] && !m[4])) return null;
   const places = exponentOf(currency);
   let cents = m[4] ?? "";
@@ -99,6 +100,11 @@ function ofxAmount(text: string, currency: string): number | null {
 
 const KINDS: Readonly<Record<string, AccountKind>> = { CHECKING: "chequing", SAVINGS: "savings", MONEYMRKT: "savings", CD: "savings", CREDITLINE: "credit" };
 
+const CALLED: Readonly<Record<string, string>> = {
+  INT: "Interest", DIV: "Dividend", FEE: "Service fee", SRVCHG: "Service charge", DEP: "Deposit", ATM: "ATM withdrawal", POS: "Point of sale purchase", XFER: "Transfer", CHECK: "Cheque", PAYMENT: "Payment",
+  CASH: "Cash withdrawal", DIRECTDEP: "Direct deposit", DIRECTDEBIT: "Pre-authorized debit", REPEATPMT: "Recurring payment", DEBIT: "Debit", CREDIT: "Credit",
+};
+
 function line(trn: Node, currency: string): ParsedLine | "other-currency" | null {
   const posted = ofxDay(value(trn, "DTPOSTED"));
   const amount = ofxAmount(value(trn, "TRNAMT"), currency);
@@ -108,16 +114,16 @@ function line(trn: Node, currency: string): ParsedLine | "other-currency" | null
   if (child(trn, "CURRENCY")) return "other-currency";
   const name = maskNumbers(value(trn, "NAME") || value(child(trn, "PAYEE"), "NAME"));
   const memo = maskNumbers(value(trn, "MEMO"));
-  const out: ParsedLine = { posted, amount, description: tidy(name || memo) };
+  const type = value(trn, "TRNTYPE").toUpperCase(), number = value(trn, "CHECKNUM").replace(/^0+(?=\d)/, "").slice(0, 20), cheque = /^\d+$/.test(number) && number !== "0" ? number : undefined;
+  // (a line that names nobody and says nothing is called by the kind it is of, a cheque by its number)
+  const out: ParsedLine = { posted, amount, description: tidy(name || memo) || (type === "CHECK" && cheque ? `${CALLED.CHECK!} ${cheque}` : CALLED[type] ?? "") };
   if (name && memo && fold(memo) !== fold(name)) out.memo = tidy(memo);
   const date = ofxDay(value(trn, "DTUSER"));
   if (date && date !== posted) out.date = date;
-  const type = value(trn, "TRNTYPE").toUpperCase();
   if (/^[A-Z]{1,20}$/.test(type)) out.type = type;
   const ref = value(trn, "FITID").slice(0, 80);
   if (ref) out.ref = ref;
-  const cheque = value(trn, "CHECKNUM").replace(/^0+(?=\d)/, "").slice(0, 20);
-  if (/^\d+$/.test(cheque) && cheque !== "0") out.cheque = cheque;
+  if (cheque) out.cheque = cheque;
   const original = child(trn, "ORIGCURRENCY");
   const symbol = value(original, "CURSYM").toUpperCase();
   if (original && isCurrency(symbol) && symbol !== currency) {

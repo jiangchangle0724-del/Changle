@@ -56,6 +56,51 @@ test("a PDF's amounts however they are printed, and a minus that only says again
   assert.deepEqual(amounts(pdf(OVER, [["Date", 0], ["Description", 0], ["Withdrawals", 380], ["Deposits", 470], ["Balance", 570]], back, (amount, left) => [amount < 0 ? plus(-amount) : minus(amount), null, plus(left)])), [-4_510, -575, 4_510]);
 });
 
+/** An account's page, or a card's, that says these balances over its table, each beside its amount, in one piece with it or over it. */
+function saying(card: boolean, balances: readonly (readonly [string, string])[], how: "beside" | "together" | "over" = "beside", lines = card ? CARD : ACCOUNT): ParsedStatement {
+  const said = balances.flatMap(([name, amount], i) => (how === "together" ? [run(`${name} ${amount}`, 40, 66 + i * 24)] : how === "over" ? [run(name, 40, 66 + i * 24), run(amount, 40, 77 + i * 24)] : [run(name, 40, 66 + i * 24), ending(amount, 330, 66 + i * 24)]));
+  const top = 90 + balances.length * 24;
+  const runs = [...(card ? VISA : OVER).map((text, i) => run(text, 40, 30 + i * 13)), ...said, run("Date", 40, top), run("Description", 150, top), ending("Amount", 500, top),
+    ...lines.flatMap(([day, words, amount], i) => [run(day, 40, top + 14 + i * 13), run(words, 150, top + 14 + i * 13), ending(card ? (amount > 0 ? minus(amount) : plus(-amount)) : amount < 0 ? minus(-amount) : plus(amount), 500, top + 14 + i * 13)])];
+  const got = readPdfStatement([{ width: 612, height: 792, runs }]);
+  assert.ok(got.ok);
+  return got.statements[0]!;
+}
+
+test("what the account began and ended with, whatever the page calls it, where the lines bear it out", () => {
+  const OPENS = ["Balance on December 1, 2026", "Your balance on December 1, 2026", "Balance as of December 1, 2026", "Balance December 1", "Start balance", "BROUGHT FORWARD", "Balance at the beginning of the period", "Balance last statement", "Opening total", "Amount owing from last statement"];
+  const CLOSES = ["Balance on December 31, 2026", "Balance as at December 31, 2026", "End balance", "Balance at the end of the period", "Current balance", "Balance this statement", "Your account balance", "Total amount owing", "Amount owing", "Balance due", "Outstanding balance", "Closing total"];
+  for (const card of [false, true]) {
+    const sum = (card ? CARD : ACCOUNT).reduce((all, line) => all + line[2], 0), first = card ? -80_000 : 100_000, last = first + sum;
+    const [open, close] = [`$${en(first)}`, `$${en(last)}`];
+    for (const how of ["beside", "together", "over"] as const) {
+      const both = (one: string, other: string): void => {
+        const s = saying(card, [[one, open], [other, close]], how);
+        assert.deepEqual([s.opening, s.closing, s.warnings.includes("no-closing-balance")], [first, last, false], `${one} / ${other}, ${how}, ${card ? "a card's" : "an account's"}`);
+      };
+      for (const name of OPENS) both(name, "Closing balance");
+      for (const name of CLOSES) both("Opening balance", name);
+      // neither by a name it knows
+      both("Balance on December 1, 2026", "Balance on December 31, 2026");
+    }
+  }
+  // what the lines do not bear out is no balance of the account's: one is not made up, and none is taken by its place
+  const sum = ACCOUNT.reduce((all, line) => all + line[2], 0), unsaid = (balances: [string, number][], lines = ACCOUNT): (number | undefined)[] => {
+    const s = saying(false, balances.map(([name, amount]) => [name, `$${en(amount)}`] as const), "beside", lines);
+    assert.equal(s.warnings.includes("no-closing-balance"), s.opening === undefined || s.closing === undefined);
+    return [s.opening, s.closing];
+  };
+  assert.deepEqual(unsaid([["Balance on December 1, 2026", 100_000], ["Balance on December 31, 2026", 100_000 + sum + 1]]), [undefined, undefined]);
+  assert.deepEqual(unsaid([["Opening balance", 100_000], ["Outstanding balance", 100_000]]), [100_000, undefined]);
+  // the limits, minimums and averages printed beside them are none either, though they came to the same
+  for (const name of ["Available balance", "Average daily balance", "Minimum balance", "Balance transfers", "Interest on cash advances owing"]) assert.deepEqual(unsaid([["Opening balance", 100_000], [name, 100_000 + sum]]), [100_000, undefined], name);
+  // two pairs that both fit leave it open, and lines that come to nothing prove no balance
+  assert.deepEqual(unsaid([["Balance on December 1, 2026", 100_000], ["Balance on December 31, 2026", 100_000 + sum], ["Balance owing", 500_000], ["Balance due", 500_000 + sum]]), [undefined, undefined]);
+  const nothing: Line[] = [["Dec 3", "PEARBELL GROCER", -4_510], ["Dec 9", "PEARBELL GROCER REFUND", 4_510]];
+  assert.deepEqual(unsaid([["Balance on December 1, 2026", 100_000]], nothing), [undefined, undefined]);
+  assert.deepEqual(unsaid([["Opening balance", 100_000]], nothing), [100_000, undefined]);
+});
+
 /** A CSV with these columns, and what is read from it: its amounts, and what it leaves to ask. */
 function csv(names: string, rows: readonly (readonly string[])[]): [number[], string[]] | string {
   const cell = (text: string): string => (/[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text), got = readFile(new TextEncoder().encode(`${names}\n${rows.map((row) => row.map(cell).join(",")).join("\n")}\n`), { currency: "CAD", today: "2027-01-05" });

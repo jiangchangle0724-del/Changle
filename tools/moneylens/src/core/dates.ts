@@ -131,6 +131,7 @@ export function parseDay(text: string, style: DateStyle): Day | null {
  * local), so shifting it into another zone would move some banks' lines to the day before.
  */
 export function ofxDay(text: string): Day | null {
-  const m = /^\s*(\d{4})(\d{2})(\d{2})/.exec(text ?? "");
+  // (a few write it with dashes, which the format has not)
+  const m = /^\s*(\d{4})-?(\d{2})-?(\d{2})/.exec(text ?? "");
   return m ? makeDay(Number(m[1]), Number(m[2]), Number(m[3])) : null;
 }
