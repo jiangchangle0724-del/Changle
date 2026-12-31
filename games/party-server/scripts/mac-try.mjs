@@ -32,19 +32,24 @@ const shot = async (name) => {
   say(k, name);
 };
 const about = () => js(`JSON.stringify({ at: location.pathname + location.search + location.hash, seen: document.visibilityState, size: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, canvas: [...document.querySelectorAll("canvas")].map((c) => c.width + "x" + c.height + " " + getComputedStyle(c).display + " " + getComputedStyle(c).opacity), gl: (() => { try { const g = document.createElement("canvas").getContext("webgl2"); const x = g.getExtension("WEBGL_debug_renderer_info"); return g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) } catch (e) { return String(e) } })(), stage: window.partyDebug?.stage?.(), body: document.body.className, html: document.documentElement.className, first: document.elementsFromPoint(innerWidth / 2, innerHeight / 2).slice(0, 6).map((e) => e.tagName + "." + e.className).join(" ") })`);
-await open("/party/licences.txt"); await wait(2500); await shot("text");
-await open("/party/"); await wait(5000); say(await about()); await shot("start");
-await open("/party/moves?gl=none"); await wait(6000); await shot("moves-flat");
-await open("/party/moves?gl=any"); await wait(9000); say(await about()); await shot("moves-3d");
-await open("/party/screen?gl=none"); await wait(7000); say(await about()); await shot("tv-flat");
-await open("/party/screen?gl=any"); await wait(2000); await shot("tv-3d-2s"); await wait(8000); say(await about()); await shot("tv-3d-10s");
-await js(`(document.body.style.setProperty("background", "red", "important"), document.documentElement.style.setProperty("background", "red", "important"), 1)`); await wait(1500); await shot("tv-3d-red");
-await js(`([...document.querySelectorAll("canvas")].forEach((c) => (c.style.display = "none")), 1)`); await wait(1500); await shot("tv-3d-no-canvas");
-await js(`([...document.querySelectorAll("canvas")].forEach((c) => (c.style.display = "")), 1)`); await wait(1500); await shot("tv-3d-canvas-back");
-await js(`(() => { const st = document.createElement("style"); st.textContent = "* { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; mix-blend-mode: normal !important; mask-image: none !important; -webkit-mask-image: none !important; animation: none !important; }"; document.head.append(st); return 1; })()`); await wait(2000); await shot("tv-3d-plain-css");
-await open("/party/screen?gl=any"); await wait(9000); await wd("POST", `${s}/window/rect`, { x: 0, y: 30, width: 900, height: 600 }).catch(() => {}); await wait(2500); await shot("tv-3d-resized");
-await open("/party/solo?gl=any"); await wait(12000); say(await about()); await shot("solo-3d");
-await open("/party/act?tv&gl=any&quick&lang=zh&dance=song-hai-cao-wu&who=Ann,Ben"); await wait(14000); say(await about()); await shot("act-3d");
+// canvases by themselves on an empty page: does this Safari put any on the screen?
+await wd("POST", `${s}/url`, { url: "about:blank" });
+await js(`(() => {
+  document.body.style.cssText = "margin:0;background:#ddd;font:16px sans-serif";
+  const add = (name, w, h) => { const b = document.createElement("div"); b.style.cssText = "display:inline-block;margin:6px"; b.textContent = name; const c = document.createElement("canvas"); c.width = w; c.height = h; c.style.display = "block"; b.append(c); document.body.append(b); return c; };
+  const two = (c, col) => { const g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.fillRect(20, 20, 40, 40); };
+  two(add("2d small", 120, 120), "green");
+  two(add("2d big", 700, 200), "blue");
+  const readsBack = add("2d, read back often", 300, 150); { const g = readsBack.getContext("2d", { willReadFrequently: true }); g.fillStyle = "purple"; g.fillRect(0, 0, 300, 150); }
+  const gl = (c, o) => { const g = c.getContext("webgl2", o); const f = () => { g.clearColor(1, 0, 1, 1); g.clear(g.COLOR_BUFFER_BIT); requestAnimationFrame(f); }; f(); };
+  gl(add("webgl2", 300, 150)); gl(add("webgl2, no alpha", 300, 150), { alpha: false }); gl(add("webgl2, kept", 300, 150), { preserveDrawingBuffer: true });
+  return 1;
+})()`);
+await wait(2500); await shot("canvases");
+await open("/party/screen?gl=none"); await wait(7000); await shot("tv-flat");
+await js(`(document.querySelector(".world").style.background = "none", 1)`); await wait(1200); await shot("tv-flat-no-backdrop");
+await open("/party/screen?gl=any"); await wait(9000); await shot("tv-3d");
+await js(`(() => { const c = document.querySelector("canvas.stage-canvas"); const o = document.createElement("canvas"); o.width = c.width; o.height = c.height; const g = o.getContext("2d", { willReadFrequently: true }); requestAnimationFrame(function f() { g.drawImage(c, 0, 0); }); const i = new Image(); setTimeout(() => { try { i.src = o.toDataURL("image/jpeg"); } catch (e) { i.alt = String(e); } i.style.cssText = "position:fixed;left:0;top:0;width:50%;z-index:99;border:4px solid lime"; document.body.append(i); }, 600); return 1; })()`); await wait(2500); await shot("tv-3d-as-a-picture");
 await wd("DELETE", s).catch(() => {});
 say("done");
 process.exit(0);
