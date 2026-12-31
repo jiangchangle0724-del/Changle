@@ -775,22 +775,22 @@ export class RoomEngine {
       }
       case "buddy": {
         const pen = d.pens.find((p) => p.id === a.pen);
-        if (!pen || !pen.who.includes(pid) || !pen.buddy || pen.buddyUsed) return;
+        if (!pen || !pen.who.includes(pid) || !pen.buddy) return;
         if (!d.seats.some((s) => s.id === pen.buddy)) return;
-        pen.buddyUsed = true;
-        this.fx("buddy", pen.buddy);
-        this.penalty([pen.buddy], "sip", (d.penalty ?? "").trim() ? BUDDY_NOTE_CUSTOM : BUDDY_NOTE);
-        this.out.persist = true;
+        // (another of them had called already: they get her next line, and nobody drinks twice)
+        if (!pen.buddyUsed) {
+          pen.buddyUsed = true;
+          this.fx("buddy", pen.buddy);
+          this.penalty([pen.buddy], "sip", (d.penalty ?? "").trim() ? BUDDY_NOTE_CUSTOM : BUDDY_NOTE);
+          this.out.persist = true;
+        }
+        this.lady(pen, a.line, pid);
         return;
       }
       case "lady": {
-        // anyone at the table may have her over, one line at a time; every screen says the same one
+        // whoever drew the 2 is her (Steve, 12-26): her own phone may, and those she drinks with, once they have called her
         const pen = d.pens.find((p) => p.id === a.pen);
-        const now = this.h.now();
-        if (d.game?.id !== "rogue" || !pen || typeof a.line !== "string" || !/^[a-z0-9]{2,12}$/.test(a.line) || now - this.lastLady < 600) return;
-        this.lastLady = now;
-        this.out.soon = true;
-        this.event({ k: "lady", pid, pen: pen.id, line: a.line });
+        if (pen && (pen.buddy === pid || (pen.buddyUsed && pen.who.includes(pid)))) this.lady(pen, a.line, pid);
         return;
       }
       case "penalty": {
@@ -1143,6 +1143,15 @@ export class RoomEngine {
 
   private clearGameTimers() {
     this.d.timers = this.d.timers.filter((x) => !x.key.startsWith("g:") && !x.key.startsWith("pen:"));
+  }
+
+  /** 流氓十三张's 小姐, whoever is her tonight, says this to whoever is drinking: one line at a time, the same on every screen. `by`: whose phone asked. */
+  private lady(pen: PenRecord, line: unknown, by: string) {
+    const now = this.h.now();
+    if (this.d.game?.id !== "rogue" || !pen.buddy || typeof line !== "string" || !/^[a-z0-9]{2,12}$/.test(line) || now - this.lastLady < 600) return;
+    this.lastLady = now;
+    this.out.soon = true;
+    this.event({ k: "lady", pid: pen.buddy, pen: pen.id, line, ...(by === pen.buddy ? {} : { by }) });
   }
 
   private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }) {
