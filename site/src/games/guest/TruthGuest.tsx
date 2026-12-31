@@ -58,7 +58,7 @@ export function TruthGuest({ guest, lang, also = false }: { guest: Guest; lang: 
           <b>{lang === "zh" ? "串场" : "Guest game"}</b>
           {(guest.game === "dance" || guest.game === "act") && <span>{game[lang]}</span>}
         </p>
-        <p className="td-guest-name">{lang === "zh" ? marked(name, 5) : name}</p>
+        <p className="td-guest-name">{lang === "zh" && guest.game === "act" ? marked(name, 5) : name}</p>
         {by && <p className="td-guest-by">{by}</p>}
       </div>
       <GuestPic guest={guest} className="td-guest-pic" />
