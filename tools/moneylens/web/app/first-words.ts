@@ -116,7 +116,8 @@ export const FIRST = {
   updateFailed: { zh: "还有改动没同步，暂时没有更新。请稍后重试。", en: "Some changes haven’t synced. Try updating again later." },
   // one account kept as several cards (App.tsx, SameCards)
   moveTitle: { zh: "这两笔是同一笔钱吗？", en: "Is this the same money?" },
-  moveWhy: { zh: "一个账户转出、另一个账户转入，金额一样，日子挨着，但只有一边写得像转账。是同一笔钱的话，两笔都不算收入，也不算支出。", en: "It left one account and the same amount reached another a few days apart, but only one side reads like a transfer. If it is the same money, neither counts as income or spending." },
+  moveWhy: { zh: "一个账户转出、另一个账户转入，金额一样，日子挨着，但看不准是不是一回事。是同一笔钱的话，两笔都不算收入，也不算支出；以后一样的两笔也照这样算，不再问你。", en: "It left one account and the same amount reached another a few days apart, but it isn’t certain that they are one. If it is the same money, neither counts as income or spending, and the next ones like it are treated the same without asking." },
+  moveTaught: { zh: "记住了。一样的 {n} 对也照这样算了。", en: "Got it. {n} more {n:pair|pairs} like it {n:was|were} treated the same." },
   moveMore: { zh: "还有 {n} 对等你看。", en: "{n} more {n:pair|pairs} to look at." },
   moveYes: { zh: "是同一笔钱", en: "Same money" },
   moveNo: { zh: "不是", en: "Not the same" },

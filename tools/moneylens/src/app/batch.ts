@@ -12,7 +12,8 @@ import type { PdfPage } from "../core/pdftext";
 import type { Store } from "../vault/sync";
 import { questionsOf, type Question } from "./answers";
 import type { Reading, Refusal, Table } from "./importing";
-import { accounts, preview, save, storedTxns, type Preview, type Saved } from "./ledger";
+import { accounts, storedTxns } from "./ledger";
+import { preview, save, type Preview, type Saved } from "./incoming";
 import { sameLayout } from "./layouts";
 import type { Whose } from "./whose";
 
