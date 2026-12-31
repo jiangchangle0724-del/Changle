@@ -3,7 +3,8 @@
 import type { Flow, Share } from "../../../src/app/overview";
 import { getLang, t } from "../first-words";
 import { useId, useRef, useState } from "preact/hooks";
-import { amountText, moneyText, spaced } from "./common";
+import { addMonths, monthOf, type Day } from "../../../src/core/dates";
+import { amountText, moneyText, spaced, todayHere } from "./common";
 import { categoryClass } from "./category";
 import { useFlip } from "./flip";
 import { Chevron, Sign, signOf, Swatch } from "./glyphs";
@@ -11,6 +12,8 @@ import { Chevron, Sign, signOf, Swatch } from "./glyphs";
 export const monthText = (month: string): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`)));
 /** A month's own name, without its year, as the days are named (meters.tsx `dayText`): "11 月", "November". */
 export const monthName = (month: string): string => getLang() === "zh" ? spaced(`${Number(month.slice(5, 7))}月`) : new Intl.DateTimeFormat("en-CA", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+/** The same where it stands by itself: with its year, for one that is neither this year's nor near. */
+export const monthSaid = (month: string, today: Day = todayHere()): string => (month.slice(0, 4) !== today.slice(0, 4) && month < monthOf(addMonths(`${monthOf(today)}-01`, -4)) ? monthText : monthName)(month);
 export const shortMonth = (month: string): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`)));
 
 export { categoryClass };

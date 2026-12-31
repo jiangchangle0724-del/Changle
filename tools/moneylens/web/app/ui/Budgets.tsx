@@ -13,7 +13,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
-import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, joined, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { monthName } from "./charts";
 import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
@@ -226,7 +226,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     {offered.length > 1 && <section class="wallet-front budget-start" aria-labelledby="budget-start">
       <span class="wallet-light" aria-hidden="true" />
       <h2 class="sub" id="budget-start">{t("budgetsStart")}</h2>
-      <p>{t("budgetsStartWhy", { lately, n: offered.length, amount: amountText(offered.reduce((sum, u) => sum + u.amount, 0), currency) })}</p>
+      <p>{joined(t("budgetsStartWhy", { lately, n: offered.length, amount: amountText(offered.reduce((sum, u) => sum + u.amount, 0), currency) }))}</p>
       <button type="button" class="btn btn-primary" onClick={() => {
         const set = offered.filter(({ category, amount }) => setBudget(store, { category, currency, amount }).ok).map((u) => u.category);
         setFailed(set.length < offered.length);

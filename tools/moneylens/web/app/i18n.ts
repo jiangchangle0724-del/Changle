@@ -290,7 +290,7 @@ const STRINGS = {
   budgetsStart: { zh: "照平时花的先定一套？", en: "Start from what you usually spend?" },
   budgetsLately: { zh: "近三个月", en: "3-month" },
   budgetsSpan: { zh: "{from}到 {to}", en: "{from} to {to}" },
-  budgetsStartWhy: { zh: "按{lately}的平均凑个整：{n} 类，一共 {amount} 一个月。哪个都能再改。", en: "The {lately} averages, rounded up: {n} categories, {amount} a month in all. Change any of them later." },
+  budgetsStartWhy: { zh: "按 {lately}的平均凑个整：{n} 类，一共 {amount} 一个月。哪个都能再改。", en: "The {lately} averages, rounded up: {n} categories, {amount} a month in all. Change any of them later." },
   budgetsStartGo: { zh: "一次定好 {n} 个", en: "Set all {n}" },
   budgetsStarted: { zh: "定好了 {n} 个预算。", en: "{n} {n:budget|budgets} set." },
   budgetsCurrency: { zh: "预算币种", en: "Budget currency" },

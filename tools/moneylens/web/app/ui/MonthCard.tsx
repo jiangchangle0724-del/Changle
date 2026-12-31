@@ -6,7 +6,7 @@ import { useId, useState } from "preact/hooks";
 import { monthBefore, type MonthSum, type Standing } from "../../../src/app/month";
 import { getLang, t, type Key } from "../first-words";
 import { categoryClass, inSentence } from "./category";
-import { monthName } from "./charts";
+import { monthName, monthSaid } from "./charts";
 import { amountText, moneyText } from "./common";
 import { Figure } from "./figure";
 import { Chevron } from "./glyphs";
@@ -45,7 +45,7 @@ export function Story({ standing, month, currency, categoryText }: { standing: S
 }
 
 /** What a month's figure is: what was spent; or, when more was given back than went out, that. */
-export const spentWords = (month: string, amount: number): string => t(amount < 0 ? "monthBack" : "monthSpent", { month: monthName(month) });
+export const spentWords = (month: string, amount: number): string => t(amount < 0 ? "monthBack" : "monthSpent", { month: monthSaid(month) });
 
 /** What came in, and what was left of it; or that the records do not say (reach.ts, `paidOver`). */
 export function CameIn({ sum, currency }: { sum: Pick<MonthSum, "income" | "net" | "known">; currency: string }) {
