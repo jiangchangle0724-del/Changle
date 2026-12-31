@@ -67,7 +67,7 @@ import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLE_PACK as SUPER_PACK, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { lastTitles } from "../src/party/superlatives/last";
-import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
+import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, SNATCH_MS, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { cardAt, FESTIVE, placesOf as truthPlaces, WORLD } from "../src/data/truthFestive";
 import { GUEST_DARES, type Guest } from "../src/data/truthGuests";
@@ -3098,6 +3098,211 @@ test("king: a dance for an order, on the big screen or on the king's phone", () 
     ok(v().cmd!.dance === o.dance && v().cmd!.nums.length === (o.all ? 8 : o.people), "and given as it stands, it's danced too");
   }
   ok(got, "a dance turns up among the three soon enough");
+});
+
+test("king: a turn of 你画我猜 or 猜歌名 inside the king's round, and what losing it costs", () => {
+  type V = Extract<GameView, { id: "king" }>;
+  type D = Extract<GameView, { id: "draw" }>;
+  type N = Extract<GameView, { id: "tune" }>;
+  const t = setup(6);
+  t.act("p0", { a: "start", game: "king" });
+  const v = (id = "p0") => t.view<V>(id);
+  const d = (id = "p0") => v(id).play!.v as D;
+  const n = (id = "p0") => v(id).play!.v as N;
+  const inside = <X>() => (t.eng.d.game!.s as { play: { s: X } }).play.s;
+  const clocks = () => t.eng.d.timers.filter((x) => x.key.startsWith("g:p:")).map((x) => x.key);
+  const pays = () => t.pens().filter((p) => !p.quiet).length;
+  const round = () => {
+    if (v().phase !== "deal") t.g("p0", "next");
+    for (const id of t.ids) if (v().inRound.includes(id)) t.g(id, "pull");
+    for (const id of t.ids) if (v().inRound.includes(id)) t.g(id, "ready");
+    return v().king!;
+  };
+  const holds = (id: string) => v(id).myToken as number;
+  const into = (id: string, x: string, rest: Record<string, unknown> = {}) => t.g(id, "in", { g: { x, ...rest } });
+
+  /* ———— a drawing ———— */
+  let king = round();
+  let [a, b, c] = t.ids.filter((id) => id !== king && id !== "p0");
+  for (const bad of [{ show: { game: "draw", way: "feet" }, nums: [1] }, { show: { game: "poker" }, nums: [1] }, { show: { game: "tune", rec: "nobody" }, nums: [1] }, { show: { game: "draw", way: "plain" }, nums: [] }, { show: { game: "draw", way: "plain" }, all: true }]) t.g(king, "issue", bad);
+  t.g(a, "issue", { show: { game: "draw", way: "plain" }, nums: [1] });
+  ok(v().phase === "crown", "a show there isn't, nobody called, or not the king: no order");
+  t.g(king, "issue", { show: { game: "draw", way: "eyes" }, nums: [holds(a)] });
+  ok(v().cmd!.play?.game === "draw" && v().cmd!.play?.pay === 1 && v().cmd!.id === "pd-own-eyes" && v().cmd!.toy === "draw" && v().cmd!.text.zh === `${holds(a)}号闭着眼睛画一幅，全桌来猜。没人猜中，${holds(a)}号喝一口。`, `the king's own order (${v().cmd!.text.zh})`);
+  t.g(a, "play", { go: true });
+  ok(!v().play, "not for the one who draws to start");
+  t.g(king, "play", { go: true });
+  ok(v().play?.game === "draw" && v().play!.who.length === 6 && d().once === true && d().phase === "pick" && d().drawer === a, "开画: 你画我猜 is on every screen, whoever was called draws");
+  ok(d(a).choices?.length === 3 && !d(king).choices && !(t.eng.view("tvscreen01").game as V).play!.v!.hasOwnProperty("bank") && !((t.eng.view("tvscreen01").game as V).play!.v as D).choices, "three words, on the drawer's own phone and no other screen");
+  t.eng.stroke(a, { o: "b", id: "s0", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
+  ok(!t.eng.d.strokes.length, "no ink before a word");
+  const word = d(a).choices![1];
+  into(b, "pick", { k: 1 });
+  ok(d().phase === "pick", "nobody else picks it");
+  into(a, "pick", { k: 1 });
+  t.eng.stroke(b, { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
+  t.eng.stroke(a, { o: "b", id: "s2", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
+  ok(d().phase === "draw" && d(a).word?.zh === word.zh && !d(b).word && !d(king).word && t.eng.d.strokes.length === 1, "only the drawer sees it, and only the drawer draws");
+  t.g(a, "guess", { text: word.zh });
+  ok(!d().solved.length, "the king's own game has no guesses: a move goes into the other one, or nowhere");
+  into(b, "guess", { text: word.zh });
+  ok(d().solved.join() === b && d(b).word?.zh === word.zh && !d(c).word, "a right guess is right there too");
+  t.advance(31_000);
+  ok(d().hint!.step >= 1 && clocks().includes("g:p:draw"), "its hints come, by its own clock");
+  for (const id of t.ids) if (id !== a && id !== b) into(id, "guess", { text: word.en });
+  ok(d().phase === "result" && !v().play!.over, "everybody has it: the word's out");
+  into(c, "next");
+  ok(!v().play!.over, "someone who only guessed doesn't end the look at it");
+  into(a, "next");
+  ok(v().play!.v === null && v().play!.over!.win[0] === b && v().play!.over!.win.length === 5 && !v().play!.over!.lose.length && v().play!.over!.word!.zh === word.zh, "and back to the court: who got it, the first one first, and what it was");
+  ok(!clocks().length && t.eng.d.strokes.length === 1, "its clocks are off; the drawing stays, for the court to look at");
+  const before = pays();
+  t.advance(8000);
+  ok(pays() === before, "somebody got it: nobody pays");
+  // once more, and nobody gets it
+  t.g(king, "play", { go: true });
+  ok(!v().play!.over && d().phase === "pick" && !t.eng.d.strokes.length && !d(a).choices!.some((x) => x.zh === word.zh), "once more, on a clean board, with other words");
+  into(king, "pick", { any: true });
+  ok(d().phase === "draw", "the king picks for one who's looking elsewhere");
+  t.advance(61_000);
+  ok(d().phase === "result" && pays() === before && clocks().join() === "g:p:back", "time's up; what it costs is for the court to say");
+  t.advance(12_000);
+  ok(v().play!.v === null && v().play!.over!.lose.join() === a && !v().play!.over!.win.length, "back by itself: that's on the one who drew it");
+  t.advance(3000);
+  ok(pays() === before + 1 && t.pens().slice(-1)[0].who.join() === a && t.pens().slice(-1)[0].kind === "sip", "and it costs a sip");
+  t.g(king, "next");
+  ok(v().phase === "deal" && !v().play && !t.eng.d.strokes.length, "the next round has none of it");
+
+  // two called: only the second may guess
+  king = round();
+  [a, b, c] = t.ids.filter((id) => id !== king && id !== "p0");
+  t.g(king, "issue", { show: { game: "draw", way: "plain" }, nums: [holds(b), holds(a)] });
+  ok(v().cmd!.play?.only === true && new RegExp(`^${holds(b)}号画，只许${holds(a)}号猜`).test(v().cmd!.text.zh), `two called (${v().cmd!.text.zh})`);
+  t.g(king, "play", { go: true });
+  ok(v().play!.who.join() === [b, a].join() && d().drawer === b, "the first one draws, only the second is in it");
+  into(b, "pick", { k: 0 });
+  const secret = d(b).word!;
+  into(c, "guess", { text: secret.zh });
+  ok(!d().solved.length && !d(c).word, "the others look on");
+  into(b, "giveup");
+  into(king, "next");
+  ok(v().play!.over!.lose.join() === [b, a].join(), "missed: it's on them both");
+  t.advance(3000);
+  ok(t.pens().slice(-1)[0].who.length === 2, "and they both pay");
+  // stopped, and one who leaves
+  t.g(king, "play", { go: true });
+  t.g(a, "play", { off: true });
+  ok(!v().play!.over, "not for just anyone to stop");
+  t.g(king, "play", { off: true });
+  let count = pays();
+  ok(v().play!.over!.off === true && !clocks().length, "called off");
+  t.advance(5000);
+  ok(pays() === count, "and it doesn't count");
+  t.g(king, "play", { go: true });
+  into(b, "pick", { k: 0 });
+  t.act(b, { a: "leave" });
+  ok(v().play!.over!.off === true && !clocks().length && v().phase === "command", "the drawer goes home: over, and it doesn't count");
+  t.ids.splice(t.ids.indexOf(b), 1);
+
+  /* ———— a race for songs ———— */
+  king = round();
+  [a, b, c] = t.ids.filter((id) => id !== king && id !== "p0");
+  if (!c) c = "p0";
+  t.g(king, "issue", { show: { game: "tune", rec: "ktv" }, nums: [holds(a), holds(b)] });
+  ok(v().cmd!.play?.pay === 2 && v().cmd!.id === "pt-own-ktv" && /抢歌名，三首定胜负，输的喝两口。$/.test(v().cmd!.text.zh), `a race (${v().cmd!.text.zh})`);
+  t.g(king, "play", { go: true });
+  ok(v().play?.game === "tune" && n().phase === "listen" && n().total === 3 && !n().quiz && n().pool === "#ktv" && !!n().audio && n().once === true, "开抢: three songs off the record he picked, and buzzers");
+  const song = () => inside<{ song: { id: number } }>().song.id;
+  const heard = [song()];
+  t.advance(4000);
+  into(c, "buzz");
+  ok(n().phase === "listen", "the others only listen");
+  into(a, "buzz");
+  ok(n().phase === "answer" && n().buzzer === a && n(a).choices?.length === 4, "a racer hits it, and has four titles");
+  into(a, "answer", { choice: n(a).choices!.find((x) => x.id !== song())!.id });
+  ok(n().phase === "listen" && n().locked.join() === a && t.pens().slice(-1)[0].who.join() === a && t.pens().slice(-1)[0].quiet === true, "wrong: out of this song, and a quiet sip, as in its own game");
+  into(b, "buzz");
+  into(b, "answer", { choice: song() });
+  ok(n().phase === "reveal" && n().correct === b && n().scores[b] > 0, "right: a point");
+  t.advance(7100);
+  ok(n().phase === "listen" && n().round === 2, "the next one comes by itself, a little sooner than there");
+  heard.push(song());
+  t.advance(33_000);
+  ok(n().phase === "reveal" && n().correct === null, "nobody knew the second");
+  into(king, "go");
+  heard.push(song());
+  ok(n().round === 3, "the king moves it on");
+  t.advance(3000);
+  into(b, "buzz");
+  into(b, "answer", { choice: song() });
+  count = pays();
+  t.advance(7100);
+  ok(v().play!.v === null && v().play!.over!.win.join() === b && v().play!.over!.lose.join() === a && !clocks().length, "three songs: back to the court, with who won and who lost");
+  ok(pays() === count, "no podium's stamp from there");
+  t.advance(3000);
+  ok(pays() === count + 1 && t.pens().slice(-1)[0].who.join() === a && t.pens().slice(-1)[0].kind === "two", "what it costs is the order's: two");
+  ok(!Object.keys(t.eng.d.play?.won ?? {}).length, "and it's nobody's win for tonight's record");
+  // one of the two won't: there's no race
+  t.g(a, "refuse");
+  t.g(king, "play", { go: true });
+  ok(!!v().play!.over, "one of two won't: nothing to race");
+
+  // alone: two of three
+  king = round();
+  [a, b] = t.ids.filter((id) => id !== king && id !== "p0");
+  t.g(king, "issue", { show: { game: "tune", rec: "hits" }, nums: [holds(a)] });
+  t.g(king, "play", { go: true });
+  ok(n().quiz && n(a).choices?.length === 4 && v().play!.who.join() === a, "one alone has the four titles from the start");
+  for (let k = 0; k < 3; k++) {
+    ok(!heard.includes(song()), "a song nobody has had tonight");
+    heard.push(song());
+    t.advance(3000);
+    into(a, "answer", { choice: k === 1 ? n(a).choices!.find((x) => x.id !== song())!.id : song() });
+    into(king, "go");
+  }
+  ok(v().play!.over!.win.join() === a && !v().play!.over!.lose.length, "two of three: through");
+
+  // everyone: whoever got none pays
+  king = round();
+  t.g(king, "issue", { show: { game: "tune", rec: "hits" }, all: true });
+  ok(v().cmd!.all === true && v().cmd!.play?.pay === 1 && !/[0-9{]/.test(v().cmd!.text.zh), `everyone (${v().cmd!.text.zh})`);
+  t.g(king, "play", { go: true });
+  ok(v().play!.who.length === t.ids.length, "the king too");
+  for (let k = 0; k < 3; k++) {
+    t.advance(3000);
+    into(t.ids[k % 2], "buzz");
+    into(t.ids[k % 2], "answer", { choice: song() });
+    into(king, "go");
+  }
+  ok(v().play!.over!.win.join() === t.ids.slice(0, 2).join() && v().play!.over!.lose.join() === t.ids.slice(2).join(), "two of them got some, the rest none");
+  // the king goes home in the middle of one: a new deal, and nothing of it left
+  t.g(king, "play", { go: true });
+  if (king !== "p0") {
+    t.act(king, { a: "leave" });
+    t.ids.splice(t.ids.indexOf(king), 1);
+    ok(v().phase === "deal" && !v().play && !clocks().length, "the king goes home: dealt again, its clocks off");
+  }
+
+  // a table that reads English races to songs it knows
+  for (const id of t.ids) t.g(id, "met", { ids: [], zh: false });
+  let raced = false;
+  let drew = false;
+  for (let k = 0; k < 200 && !(raced && drew); k++) {
+    king = round();
+    const o = v(king).offer!.find((x) => x.play && (x.play.game === "draw" ? !drew : !raced));
+    if (!o) continue;
+    ok(o.toy === o.play!.game && o.id.startsWith(o.play!.game === "draw" ? "pd-" : "pt-"), `offered among the three: ${o.text.zh}`);
+    t.g(king, "issue", { id: o.id, nums: [1, 2, 3].slice(0, o.people) });
+    ok(v().cmd!.play?.game === o.play!.game && v().cmd!.nums.length === (o.all ? v().count : o.people), "given as it stands");
+    t.g(king, "play", { go: true });
+    if (!v().play) continue; // (two numbers, one of them the slip nobody took and one whose holder has left: both the king's)
+    if (o.play!.game === "draw") drew = true;
+    else {
+      raced = true;
+      ok(/(-en|^#(en|throwback|xmas-en|nye-en))/.test(n().pool), `a record they know: ${n().pool}`);
+    }
+  }
+  ok(raced && drew, "both turn up among the three soon enough");
 });
 
 test("king: whoever's called may refuse, or toss the crown for it", () => {
@@ -14905,6 +15110,164 @@ test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song
   ok(nothing(b.g("p2", "plan", { songs: songs(5, 6) })), "none for a night that's over");
   b.g("p1", "again");
   ok(b.v().plan!.songs.length === 2, "another set goes on with it");
+});
+
+test("rogue: the bathroom pass can be snatched (Steve, 12-31)", () => {
+  type RV = Extract<GameView, { id: "rogue" }>;
+  const open = (n = 4) => {
+    const t = setup(n);
+    t.act("p0", { a: "start", game: "rogue" });
+    const s = t.eng.d.game!.s as { deck: number[]; holders: Record<string, string>; wcUsed: boolean; tried?: string[] };
+    s.holders.wc = "p1";
+    const rv = (pid = "p0") => t.view<RV>(pid);
+    const it = () => {
+      const i = rv().interrupt;
+      return i?.kind === "snatch" ? i : null;
+    };
+    /** somebody goes after it and the holder takes them on: both stand ready, and the word comes `opens - clock` from now */
+    const set = (by: string) => {
+      t.g(by, "snatch");
+      t.g(it()!.holder, "take");
+      return it()!;
+    };
+    const last = () => t.pens()[t.pens().length - 1];
+    return { t, s, rv, it, set, last };
+  };
+
+  // the 8 as it comes: its holder keeps the pass, the others may come for it
+  {
+    const { t, s, rv } = open();
+    s.holders = {};
+    s.wcUsed = true;
+    s.tried = ["p2>p0"];
+    s.deck.push(7); // the eight of spades
+    t.g("p0", "draw");
+    ok(rv().holders.wc === "p0" && !rv().wcUsed && rv().tried?.length === 0, "a new 8: a fresh pass, and everyone's one try with it");
+  }
+
+  // the challenger is faster by their own phone's clock, though their tap comes in after the holder's
+  {
+    const { t, s, rv, it, set, last } = open();
+    t.g("p1", "snatch");
+    ok(!it(), "nobody snatches their own pass");
+    t.g("p2", "snatch");
+    ok(it()?.by === "p2" && it()?.holder === "p1" && it()?.phase === "dare" && it()!.endsAt === clock + SNATCH_MS.dare, "p2 is after p1's pass: will p1 take them on?");
+    ok(rv().tried?.join() === "p2", "that was p2's one try at p1");
+    const turn = rv().turn;
+    t.g(turn, "draw");
+    t.g("p1", "wc");
+    t.g("p3", "snatch");
+    ok(rv().card === null && !rv().wcUsed && it()?.by === "p2", "the table waits: no card, no going now, nobody else cuts in");
+    t.g("p2", "take");
+    t.g("p2", "slap", { ms: 100 });
+    ok(it()?.phase === "dare", "only its holder can take it up, and nobody slaps before that");
+    t.g("p1", "take");
+    const w = it()!;
+    ok(w.phase === "set" && w.opens >= clock + SNATCH_MS.tense[0] && w.opens <= clock + SNATCH_MS.tense[1] && w.endsAt === w.opens + SNATCH_MS.slap, `the word comes when it comes (${w.opens - clock} ms)`);
+    const before = t.pens().length;
+    t.advance(w.opens - clock + 330);
+    t.g("p1", "slap", { ms: 310 });
+    ok(it()?.phase === "set" && !Object.keys(it()!.slaps).length, "one slap in: the other's may be on its way, and nobody is told how fast it was");
+    t.g("p3", "slap", { ms: 1 });
+    t.advance(200);
+    t.g("p2", "slap", { ms: 250 });
+    ok(it()?.phase === "done" && it()?.won === "p2" && it()?.why === "slow" && it()?.slaps.p1 === 310 && it()?.slaps.p2 === 250, "p2's hand was faster, whatever the lines did");
+    ok(s.holders.wc === "p2" && !rv().wcUsed && t.pens().length === before, "the pass is p2's, still good for a visit; the penalty waits until everyone has seen it");
+    ok(rv().tried?.length === 0, "nobody has tried p2 yet");
+    t.advance(SNATCH_MS.won + 20);
+    ok(!it() && last().who.join() === "p1" && last().kind === "sip" && last().note?.zh === "抢票：慢了一步", "then the slower one drinks, and the table goes on");
+    // p1 comes for it back: a new holder, so a new try. p2 can't then come for p1 again
+    const w2 = set("p1");
+    t.advance(w2.opens - clock + 260);
+    t.g("p1", "slap", { ms: 240 });
+    t.g("p2", "slap", { ms: 260 });
+    ok(s.holders.wc === "p1", "and back again");
+    t.advance(SNATCH_MS.won + 20);
+    ok(rv().tried?.join() === "p2", "p2 has had their go at p1");
+    t.g("p2", "snatch");
+    ok(!it(), "so they can't go on for ever");
+  }
+
+  // as fast as each other: it stays; too early: the other one's
+  {
+    const { t, s, it, set, last } = open();
+    let w = set("p2");
+    t.advance(w.opens - clock + 300);
+    t.g("p2", "slap", { ms: 280 });
+    t.g("p1", "slap", { ms: 280 });
+    ok(it()?.won === "p1" && s.holders.wc === "p1", "as fast as each other: its holder keeps it");
+    t.advance(SNATCH_MS.won + 20);
+    ok(last().who.join() === "p2", "and the challenger drinks");
+    w = set("p3");
+    t.advance(500);
+    t.g("p1", "slap", { early: true });
+    ok(it()?.phase === "done" && it()?.why === "early" && it()?.won === "p3" && s.holders.wc === "p3", "the holder couldn't wait for the word: the pass is gone");
+    t.g("p3", "slap", { early: true });
+    ok(it()?.won === "p3", "the first to jump the gun is the one who did");
+    t.advance(SNATCH_MS.won + 20);
+    ok(last().who.join() === "p1" && last().note?.zh === "抢票：抢跑了", "too early drinks too");
+    w = set("p0");
+    t.advance(w.opens - clock - 900);
+    t.g("p0", "slap", { ms: 5 });
+    ok(it()?.why === "early" && it()?.won === "p3", "a phone that says it was in time, a second before the word, was not");
+  }
+
+  // one slaps and the other never does; neither does; the holder never answers, or lets them have it
+  {
+    const { t, s, rv, it, set } = open();
+    const w = set("p2");
+    t.advance(w.opens - clock + 400);
+    t.g("p2", "slap", {});
+    ok(it()?.phase === "set", "a slap with no time on it goes by when it came in");
+    t.advance(SNATCH_MS.line + 20);
+    ok(it()?.won === "p2" && it()?.slaps.p2 === 400, "the other one's never came: the pass is p2's");
+    t.advance(SNATCH_MS.won + 20);
+    const n = t.pens().length;
+    const w2 = set("p3");
+    t.advance(w2.endsAt - clock + 20);
+    ok(it()?.why === "nobody" && it()?.won === "p2", "nobody slapped: it stays where it was");
+    t.advance(SNATCH_MS.won + 20);
+    ok(!it() && t.pens().length === n && rv().holders.wc === "p2", "and nobody drinks");
+    t.g("p1", "snatch");
+    t.advance(SNATCH_MS.dare + 20);
+    ok(it()?.why === "given" && s.holders.wc === "p1", "the holder never answers: it goes without a fight");
+    t.advance(SNATCH_MS.won + 20);
+    t.g("p0", "snatch");
+    t.g("p1", "take", { no: true });
+    ok(it()?.why === "given" && s.holders.wc === "p0", "or they let them have it");
+    t.advance(SNATCH_MS.won + 20);
+    ok(!it() && t.pens().length === n, "and nobody drinks for that either");
+  }
+
+  // when it can't be snatched
+  {
+    const { t, s, rv, it } = open();
+    s.wcUsed = true;
+    t.g("p2", "snatch");
+    ok(!it(), "a used pass isn't worth it");
+    s.wcUsed = false;
+    t.eng.setOnline("p1", false);
+    t.g("p2", "snatch");
+    ok(!it() && !rv().tried?.length, "nor can it be taken behind the back of a phone that is asleep");
+    t.eng.setOnline("p1", true);
+    t.g("p0", "house", { rank: "8", id: "wc" });
+    ok(rv().house?.["8"] === "wc" && s.holders.wc === "p1", "the host has the 8 played the old way: the pass stays with whoever has it");
+    t.g("p2", "snatch");
+    ok(!it(), "and nobody can take it");
+    t.g("p0", "house", { rank: "8", id: "snatch" });
+    ok(!rv().house?.["8"], "back to the usual way");
+    t.g("p2", "snatch");
+    ok(it()?.by === "p2", "and it can be again");
+    t.g("p0", "house", { rank: "8", id: "sides" });
+    ok(s.holders.wc === "p1" && it()?.phase === "dare", "the 8 waits with its other ways while two people are at it");
+    t.act("p1", { a: "leave" });
+    ok(!it() && !s.holders.wc, "the holder leaves: the fight is off, and the pass goes with them");
+    // a round with a clock isn't interrupted
+    s.holders.wc = "p2";
+    (t.eng.d.game!.s as { phase: string }).phase = "garden";
+    t.g("p3", "snatch");
+    ok(!it(), "nor while a round is on");
+  }
 });
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passed");

@@ -217,7 +217,11 @@ export type Columns = {
   aside: { x: number; right: number; trade: boolean }[];
   /** Where a column of cheques' or other numbers starts, between the date and the wording: no part of it either. */
   coded?: number;
+  /** Whose table it is, where its two columns of money are called what only one has: what was bought and paid (a card's), or taken out and put in (a bank account's). */
+  whose?: "card" | "account";
 };
+/** What a card's two columns are called. "Payments" beside anything else can be money out. */
+const BOUGHT = /^(?:charges?|purchases?|achats?)\b/, PAID_IN = /^(?:your )?payments?\b|^paiements?\b/;
 
 export const numberRole = (text: string): NumberRole | null =>
   /withdraw|debit|deduct|retrait|sortie|(?:paid|funds|money) out|支出|借方/.test(text)
@@ -289,6 +293,12 @@ export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns
   const pair = [0, 1].find((i) => cells.length > i + 3 && DAYS_PAIRED.test(`${plain(cells[i]!.text)} ${plain(cells[i + 1]!.text)}`));
   if (pair !== undefined) for (const i of [pair, pair + 1]) if (!/date/i.test(cells[i]!.text)) cells[i] = { ...cells[i]!, text: `${cells[i]!.text} date` };
   const columns: Columns = { dates: [], description: null, numbers: [], after: false, aside: [] }, { dates } = columns;
+  // (a card's two columns: what was bought, or its debits, and payments; an account's, where payments stand beside deposits, has them for money out)
+  const names = cells.map((cell) => plain(cell.text)), at = (is: (name: string) => boolean): number => names.findIndex(is);
+  const payments = at((name) => PAID_IN.test(name) && numberRole(name) !== "out"), bought = at((name) => BOUGHT.test(name)), out = bought >= 0 ? bought : at((name) => numberRole(name) === "out"), into = at((name) => numberRole(name) === "in" && !PAID_IN.test(name));
+  const two = into < 0 && out >= 0 && payments >= 0 ? [out, payments] : bought >= 0 && into >= 0 ? [bought, into] : out < 0 && into >= 0 && payments >= 0 ? [payments, into] : [];
+  if (two.length && two[0] !== payments) columns.whose = "card";
+  else if (names.some((name) => /withdraw|retrait|(?:paid|funds|money) out/.test(name))) columns.whose = "account";
   for (const cell of cells) {
     const text = plain(cell.text);
     if (text.length > 32) continue;
@@ -299,7 +309,7 @@ export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns
     // (a column's name can be set over two lines, "Amounts deducted" over "from your account ($)": what its own line
     // doesn't say, the two together may; never for the date or the descriptions, whose line above can say anything)
     const named = /\bdate\b|日期|description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text);
-    const role = numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
+    const role = cell === cells[two[0]!] ? "out" : cell === cells[two[1]!] ? "in" : numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
     if (/\bdate\b|日期/.test(text) && !role) columns.dates.push({ x: cell.x, posted: /post|inscri|report|入账|记账/.test(`${over} ${text}`) });
     else if (role) columns.numbers.push({ role, x: cell.x, right: cell.right });
     else if (columns.description === null && DESCRIBED.test(text)) columns.description = cell.x;

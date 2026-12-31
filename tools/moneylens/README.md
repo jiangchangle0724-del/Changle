@@ -39,6 +39,8 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
+| `currency.ts` | The currency a PDF statement says its amounts are in, by what its account is called or what it says of all of them |
+| `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called, and which way what is paid goes beside what is bought (`whoPays`) |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
@@ -681,11 +683,24 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   own lines show which. The line of the closing balance ends the table.
 - Money: a column of withdrawals or debits is money out, one of deposits or credits money in.
   With one column for both, "CR" is money in and "DR" money out; a plain number is money out on a
-  card's statement and money in on a bank account's; a minus or brackets turn it round. Whether
-  the statement is a card's is what the person said, or else what its first page says
-  ("Mastercard", "credit limit"); a table with money out and money in apart is never a card's. A
-  card's payments under a heading of their own are money in though they are plain numbers. Where a
-  balance stands after each line, a single column of amounts takes its signs from the balances.
+  card's statement and money in on a bank account's; a minus or brackets turn it round. A card's
+  payments under a heading of their own are money in though they are plain numbers. Where a
+  balance stands after each line, amounts printed without any sign take theirs from the balances.
+- Whether the statement is a card's or a bank account's is what the person said, or else what only
+  one of the two can be. First the balances: what is bought takes an account's down, and what is
+  owed on a card up (`byBalances`); that also tells a card's page that prints what was bought with a
+  minus. Then what the account is called, what only a card's page has ("credit limit", "minimum
+  payment"), what the columns are called ("Withdrawals", "Charges"), what the lines are
+  (`kinds.ts`: pay, fees and transfers are an account's, "thank you" is a card's), and the way what
+  was bought is printed to have gone. A card named in a line ("Visa Debit purchase", a card paid) or
+  offered beside is none: taken for one, a bank account's statement had all its signs the wrong way.
+- The amounts are in Canadian dollars unless the statement says otherwise: in its account's name ("U.S.
+  Dollar Chequing Account"), beside "Currency", in the names of its columns or in a line about all of
+  them (`currency.ts`). A purchase abroad, a rate and an offer say one too, and are not asked. A file
+  that says none goes to the account with its number, whatever that one is in (`whose.ts`).
+- Which kind of bank account it is, is what it is called there: beside its number, by a name that ends
+  in "account" or stands over the number, or beside "Account type". A bank can have "savings" in
+  its own name, and offers some.
 - The balances are read where the statement names them, a label and the amount beside it
   ("Previous balance", "New balance", "Total balance", "Opening balance"; a label, not a sentence
   that happens to start with one). A card's balance is what is owed: a balance below zero here,

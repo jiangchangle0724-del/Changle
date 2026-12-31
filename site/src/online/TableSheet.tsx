@@ -312,7 +312,7 @@ function Penalty({ open }: { open: boolean }) {
  * Anyone else is asked whether they want to leave the table, and told who can bring everybody back.
  */
 /** `children`: what the game still has for its host to do first (最佳称号: the group photo nobody has taken yet). */
-export function GameExitSheet({ open, onClose, onLeave, children }: { open: boolean; onClose: () => void; onLeave: () => void; children?: ReactNode }) {
+export function GameExitSheet({ open, onClose, onLeave, way, children }: { open: boolean; onClose: () => void; onLeave: () => void; /** a nearer way out: back to the game this one is a turn in */ way?: ReactNode; children?: ReactNode }) {
   const { ui, lang } = useStore();
   const { isHost, act, room } = useRoom();
   const zh = lang === "zh";
@@ -323,6 +323,7 @@ export function GameExitSheet({ open, onClose, onLeave, children }: { open: bool
         <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
           {KEPT[lang]}{zh ? `只是想换个游戏？叫主人${host ? `「${host}」` : ""}点左上角的「大厅」，选「带大家一起回」，不用离开。` : ` Only want a different game? Ask the host${host ? `, ${host},` : ""} to tap Home at the top left and bring everyone back to the table.`}
         </p>
+        {way && <div className="exit-ways">{way}</div>}
         <div className="row" style={{ gap: 10 }}>
           <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
             <House size={18} aria-hidden="true" />
@@ -340,6 +341,7 @@ export function GameExitSheet({ open, onClose, onLeave, children }: { open: bool
     <Sheet open={open} onClose={onClose} title={zh ? "回大厅？" : "Go back?"}>
       {children}
       <div className="exit-ways">
+        {way}
         <button
           type="button"
           className="btn btn-primary btn-block exit-way"
