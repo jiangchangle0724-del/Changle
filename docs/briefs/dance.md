@@ -293,6 +293,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 真心话大冒险（2026-12-31，Steve 要的：抽到「来一个江南style」，短暂切过来教、跳，再回去接着玩）：也用 `/party/act`，你们的文件一个没动。歌、卡片和颜色在 `site/src/data/truthGuests.ts`；以后改了一首歌在舞台上的颜色或者拍速，或者不借了，`site/tests/guests.test.ts` 会红，那里跟着改一行就好。加了新歌想让真心话也有，在同一个文件里加歌和题，接在最后。
 - 来自 游戏 · 国王游戏（2026-12-30，Steve 要的：国王下旨让几号一起跳江南Style，短暂切过来教、跳，再回去接着玩）：加了借给别的游戏用的一页 `/party/act`（README「A dance lent to another game」；`src/client/act.tsx`、`act-link.ts`、`act.html`、`tv/act.css`、`src/shared/act.ts`、`tests/act.test.ts`）。以后加一首歌，在 `src/shared/act.ts` 的 `CUTS` 写一行（从第几拍跳到第几拍、教哪两个动作），`site/src/data/kingDance.ts` 也加一行，测试会提醒。动了你们几个文件，一起跳自己的样子没变：`stage/dress.ts`、`troupe.ts`（团子可以直接给颜色和帽子）、`stage/places.ts`（很窄的屏幕上三个人以上怎么站）、`stage/show.ts`（同上时镜头退一步；`dressed()`）、`synth.ts`（可以用别的页面借来的声音）、`tube.ts`（可以从歌的中间开始）。`tube.ts` 里还修了一个一起跳自己也有的问题：Safari 和 iPhone 上，视频要了 30 秒以后才点那一下，或者一支舞停下来重新找开头，会当成「没有网」把原曲丢掉、换成伴奏；现在从点的那一刻重新算时间。四个用到歌的检查（`song-yt-check`、`solo-check`、`song-check` 和测试）都过了。
 - 来自 游戏 · 藏在人群里（2026-12-24，请你们看一眼）：断线以后，重新连接的那一下要是卡住了（有网但不通：走到 Wi-Fi 边上、Wi-Fi 换流量），浏览器自己要一两分钟才说，手机就一直停在「正在重连」。`games/party-server/src/client/common.ts` 没有管这个。做法：6 秒没接通就放弃、重来，接连几次的话等 9 秒、14 秒（网真的很慢的也接得进来）。照 `site/src/online/socket.ts` 的 `KNOCK_MS` 抄，十来行，测试在 `site/tests/table-line.test.ts`。
 - 给 平台 · 首页与上线（2026-12-22）：带问号的短地址（`/eat?from=wx`、`/go?fbclid=…`、`/party?from=xhs`，八个独立应用都一样）原来开到网站首页，应用打不开：Cloudflare 只把不带问号的 `/eat` 交给应用。到此一游的对话下午交给你们的就是这件，一起跳要发帖，等不及先改了：`site/public/_redirects` 里八行（`/eat /eat/ 302`，问号后面的跟着走），`tests/routes.test.ts` 会查，新开的独立应用也要加一行（HANDOFF.md 写了）。你们不用再做。

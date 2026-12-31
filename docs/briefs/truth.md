@@ -32,6 +32,11 @@
 - 自己的公仔（「我的」里打扮的那个）坐到瓶子旁边：`site/src/online/games/TruthToy.tsx` 和 `truthToy.css`（2026-12-22）。图是大厅那一张（`online/table/moods.ts`，十二个表情），表情和团子一一对应（`MOOD`）。桌子照旧在座位上写 `data-face`，平时再写 `data-look`（头转向瓶口：左、右、下、正面），它听着座位自己换画，React 不用重画
 - 内容：`site/src/data/truthDare.ts`；应景题 `site/src/data/truthFestive.ts`（圣诞、跨年、过年）
 - 世界各地的题（2026-12-26）：`site/src/data/truthWorld.ts`（160 张、73 个国家；怎么写和出处见 [truth-world.md](../truth-world.md)），卡片上的邮票、国旗、国家和当地人怎么玩 `site/src/games/TruthFrom.tsx` 和 `truthFrom.css`（手机、大屏都用；存图在 `truthPicture.ts` 的 `origin`、`stripes`）。国旗和国王游戏共用 `public/art/flags/`
+- 串场（2026-12-31，借别的游戏来当大冒险）：题和歌 `site/src/data/truthGuests.ts`（53 张，位置从 3000 起；`DANCE_SONGS` 是 23 首歌的名字、颜色、速度），画面都在 `site/src/games/guest/`：
+  - `TruthGuest.tsx` 卡片上的小舞台、灯泡边、卡片下面那一行；`GuestStage.tsx` 盖在桌子上面的那一层；`GuestList.tsx`「全桌来一段」；`guest.css`。电视那张在 `styles/tv-truth.css`
+  - 跳舞：一起跳借给所有游戏的那一页 `/party/act`（国王游戏先用的），放在一个框里。两边直接说话，约定在 `games/party-server/src/client/act-link.ts`；名字不写在网址里
+  - `FreezeBit.tsx`（木头人蹦迪停三次）、`CrackBit.tsx`（憋住别笑，手机盯一个人 30 秒）、`TopoffBit.tsx`（顶住了，一小杯）用的是那三个游戏自己的零件，要用时才下载
+  - 联机：规则 `engine/games/truth.ts` 的 `show`、`showGo`、`showOver`；`protocol.ts` 的 `TruthShow`。正在放的时候瓶子不能转，五分钟没人管自己结束
 - 过节的样子：`site/src/games/TruthFest.tsx` 和 `truthFest.css`（题卡的标签和灯串、房间里飘的东西），灯泡颜色和瓶子商标上的帽子在 `truthGlass.ts`（`BULB_COLORS`、`HATS`；画不动玻璃的手机用 `art/v1/table/bulbs-{xmas,nye,cny}.svg`，`scripts/art/inlay.py` 画的，颜色要一样），哪天算过节在 `site/src/shared/season.ts`（手机和房间服务器都用）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）；卡片里「看图就会」的三张图和发链接时的大图用 `site/scripts/art/truth_how.py` 拍（游戏自己的瓶子、人和牌；画面大改了就重拍，图要换新名字）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
@@ -49,10 +54,11 @@
 - `truth_check.py world`（2026-12-26）：世界各地的题。单机中英文各玩八轮（第一张就是，往后三张一张；刷新后还是那张；记分板写着去过几个国家），每种长短里最长的那张在四种手机上放得下、收起来的那段点得开，联机三部手机加大屏都写着哪个国家，悄悄话只有看题的人知道
 - 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
 - 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
+- 串场：`site/tests/guests.test.ts`（歌都是一起跳肯借的，颜色速度一样；题怎么写）、`engine.test.ts` 的「truth: 串场」、`tests/visual/guest.spec.ts`（一部手机，用一个假的跳舞页，CI 里跑）、`truth_check.py guests`（三部手机加电视：在电视上放、跳过教学、挪到手机上、中途刷新、全桌来一段；没有电视时在被指到的人手机上）。想看真的舞台：在 `games/party-server` 里 `npm run build && npx wrangler dev --port 8793`，网站的开发服务器会把 `/party` 转过去；没有显卡的浏览器要在 `/party/act` 后面加 `?gl=any` 才画 3D
 - `truth_check.py chairs`：联机的真实座位（四部手机加大屏，后来又来一个人）：每个人都在自己手机最下面、帽子和皇冠、桌主拖人、别人拖不动、题卡写出左边是谁、转到一半、刷新
 - `truth_check.py toys`：联机时自己的公仔（三个编的公仔，`tests/fixtures/seats`，在脚本里给座位换上；还有一个图下不来的，变回团子）：每块屏都在、头朝着瓶子、被指到和欢呼、题卡边上、存图（给朋友的是公仔，给陌生人的是团子）、点名、手机走了就睡着
 - `truth_check.py pictures`：存图那一段（二维码读回来、两种版本、照片、微信里长按、七种屏幕、联机三部手机；装了 OpenCV 才读二维码）
-- 别的脚本要玩这个游戏，用 `site/scripts/truth_play.py`（转、等停下、选牌、答完、认罚、瓶子指着第几个座位）；画面改了只改这一个文件
+- 别的脚本要玩这个游戏，用 `site/scripts/truth_play.py`（转、等停下、选牌、答完、认罚、瓶子指着第几个座位）；画面改了只改这一个文件。串场的卡没放过的时候主按钮不是「做到了」，`done` 会把卡往右扔
 - `keyboard_check.py`（只用键盘走一轮）、`dare_timer_check.py`（倒计时）、`net_test.py truth`、`watch_test.py zh truth`、`watch_players_check.py truth`
 
 ## 定过的事
@@ -145,6 +151,15 @@
   - 悄悄话是哪个国家的也保密，硬币开了才给大家看。
   - 结算多一行「今晚环游了几个国家」和国旗。
   - 按钮上面那一行写「73 国玩法」；过节时「能自己加题」让位给它（点开那一行里还有加题）。
+- 2026-12-26 Steve：「可以有一些大冒险的互动是从我们这个其他游戏里面来套用，比如可以有给大家来一个江南style，然后一起跳的相对应功能就能短暂的切过来教玩家跳，结束后还能继续真心话大冒险」（12-31 上线）。
+  - 叫「串场」（Guest game）。卡片边上一圈剧院灯泡，题目上面一个小舞台，站着马上要来的那个人。大冒险六张里一张，新牌堆的第三张就是；三档都有，过年多 8 张。
+  - 跳舞：19 首歌加过年 4 首。老师教两招，跳副歌，一分钟左右，再回到同一张卡，按「做到了」接着玩，也能「再来一遍」。木头人蹦迪、憋住别笑、顶住了各有几张。
+  - 在哪块屏上放：大家一起玩的（跳舞、木头人）有电视就在电视上，手机只写着「看电视」；没有电视，或者只考一个人的（憋笑、顶水杯），在被指到的人手机上。电视看不见的，可以点「用我的手机放」。电视没人点过、放不出声的时候，手机上写着去点一下。
+  - 谁能停、谁能跳过教学：被指到的人、桌主、正在用自己手机放的人。
+  - 「全桌来一段」：转瓶子之间随时来一段，在「这局怎么玩」里（联机只有桌主有）。
+  - 特辣的串场也守特辣的规矩：只罚抽到卡的人，碰到谁都点名，那个人可以不做。
+  - 跳舞用一起跳借给大家的那一页，不自己另做：开工时这边做过一页，合并时发现国王游戏同一天做好了一样的，就用它的，自己的没上线。以后借一起跳的都用 `/party/act`。
+- 换行（2026-12-31）：iPhone 上一行不会停在《或者“后面，也不会从》”开头（`truthRules.ts` 的 `glue`：前后粘一个看不见的 `U+2060`；读页面上的字要连它一起去掉）。
 
 ## 还剩什么
 
@@ -155,12 +170,16 @@
 2026-11-26 又做了悄悄话、每人底线、这局小结（见「定过的事」）。
 
 还可以做的：
+- 串场没在真的 iPhone、真电视和真的 YouTube 上放过（都是假的播放器）。iPhone 上每支舞要点一下上面的视频，歌才出声，这是苹果的规矩。一桌有两块大屏时，两块都会放歌；电视自己按了静音，歌照样有声。
+- 一起跳还能借恰恰滑步、Celebration 和 6 支练习舞，想要就在 `truthGuests.ts` 里加歌和题（接在最后，题号不能动）。
 - 没在真的 iPhone 上试过（苹果的 iPhone 模拟器 12-24 拍过，见最后几条）；用手指点一遍的那趟（`site/scripts/ios_touch/truth.mjs`：甩瓶子、滑卡、长按悄悄话、拖座位、特辣、存图、刷新接着玩）12-24 头一次排到了 Mac 但卡死了，后来七次都没排到，在这边的 Safari 引擎里跑是全过的。有空的时候再排：`gh workflow run ios-touch.yml -f only=truth -f mac=xcode-27`；AI 出的题在换行和字号上没有一张张看过。
 - 联机抛到正面时，题目比硬币落地早最多 1.6 秒到手机（藏在数据里，画面上看不到）。要改就让房间服务器晚点发。
 - 底线按字认，新写的题如果说法很特别可能认不出来；`site/tests/truth.test.ts` 第 4 部分列了几张典型的题，加题时看一眼。
 
 ## 交给别的对话
 
+- 国王游戏（2026-12-31）：你们的 `/party/act` 真心话大冒险也用了，一行没改。一件小事请你们看一眼：iPhone 同一时刻只让一个页面出声，打碟 12-24 查到，歌在放的时候我们自己的声音一醒，歌就停。这边放舞的时候先 `lendSound(true)`（`lib/audio/core.ts`），`audio()` 在 iPhone 上就交不出去，跳舞那页用自己的声音，和一起跳自己一样；完了再 `lendSound(false)`。你们的 `DanceAct.tsx` 把我们的声音借过去，跳的时候点一下别处可能会停歌，真 iPhone 上留意。
+- 每个对话（2026-12-31）：想借一起跳的一支舞，看 `site/src/games/guest/GuestStage.tsx` 的 `Dance`；想借木头人、憋住别笑、顶住了的一小段，同一个文件夹里各有一个。
 - 每个对话（2026-12-26）：规则里记了一样东西、又不用马上告诉大家，用 `api.quiet(true)`（`shared/engine/api.ts`）：不发，但是存。不带 `true` 的不存，房间十秒没人动会睡着，醒来就忘了。
 - 命运转盘（2026-12-26）：碰到右边的人的题，「TA 不想」那一句可以换成 `tr(sayNo(text.zh))`（`data/truthDare.ts`），会写「问右边下一个」；你们的 `parts.tsx` 还是写死的 `SAY_NO`。
 - 房间与联机、大屏（2026-12-25）：真心话大冒险现在有最后一屏了（`phase` 是 `end`），桌主的「换个游戏」会在那里出来（`online/table/menu.ts` 的 `isOver`）。
@@ -192,6 +211,7 @@
 
 ## 最近的改动
 
+- 2026-12-31 Truth or Dare: a dare can bring a piece of another game (Gangnam Style with 一起跳's teacher, 木头人, 憋住别笑, 顶住了), then the bottle goes on
 - 2026-12-30 The sounds of 闹一闹 are heard at a table whose TV nobody has clicked: the phones play them, and say where the sound is
 - 2026-12-26 Truth or Dare: a table online starts with the cards nobody there has met, on any evening
 - 2026-12-26 Truth or Dare: cards from 73 countries, each an airmail letter with its flag
@@ -264,3 +284,5 @@
   - 同一部手机连开三晚联机（每晚换两个朋友），90 张题没有一张是见过的；两部手机见过的题不一样时，先出两边都没见过的。房间服务器十秒没人动会睡着，收到的单子要当场存下来，不然第一转之前就忘了。
   - 右边的人不想，问右边下一个；一两个字单独占一行的少了（两条都见「定过的事」）；搜索页说了有 160 张来自 73 个国家的题。
   查过：engine（加了「全桌都没见过的先出」）、truth（加了见过的题怎么存、右边、单独占一行）、duration、tokens、rules、found、table-line；`truth_check.py` 的 small、cards、screens、world、pictures、single、online、ending、feasts；同一部手机连开三晚；25 秒没人动以后再发题。真 iPhone 没试过。
+- 2026-12-31 串场（见「定过的事」）。做完以后合并 main，才看到国王游戏刚上线了同样用途的 `/party/act`（#2708），比这边那页好（每个人的颜色和帽子都对，iPhone 先请人点视频），就把自己的删了，改用它的。顺手修的：中途刷新的手机回到卡上，不会停在「看你的手机」；电视的舞台上点一下，外面那页的声音也醒，手机上的提示跟着变；`truth_check.py` 和 `truth_play.py` 认得串场的卡。
+  查过：engine、truth、guests、duration、tokens、rules、found、table-line、guard；`guest.spec.ts` 七条；`truth_check.py` 十四段；53 张卡在三种手机大小、两种浏览器引擎、中英文都放得下。真 iPhone、真电视、真的 YouTube 没试过。
