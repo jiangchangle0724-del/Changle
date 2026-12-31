@@ -400,7 +400,8 @@ export const GAMES: GameMeta[] = [
     name: t("藏在人群里", "Hide in the Crowd"),
     blurb: t("混进人群，认出对手先出拳", "Blend into the crowd. Spot a rival, punch first."),
     minPlayers: 2,
-    maxPlayers: 8,
+    // (eight in a round; the others trick them, and take the next one: games/hide-crowd, Steve's party of 2026-12-25)
+    maxPlayers: 15,
     gel: "#7be55c",
     category: "online",
     minutes: 10,

@@ -66,7 +66,7 @@ export type ServerMsg =
 
 export interface PlayerView {
   name: string;
-  /** their colour: which 团子 they are (0 to 7, src/client/dango.ts), the same for as long as they're in the room */
+  /** their colour: which 团子 they are (0 to 14, src/client/dango.ts), the same for as long as they're in the room */
   seat: number;
   online: boolean;
   host: boolean;
@@ -89,10 +89,12 @@ export interface PlayerView {
   /** in a knockout: the stage they went out in */
   out?: number;
   /**
-   * a knockout's trickster (捣蛋鬼) this round: out of it (or come during it), in a passer-by's body;
-   * the punches they've drawn
+   * a trickster (捣蛋鬼) this round, in a passer-by's body: out of a knockout (or come during it), or waiting for
+   * their turn with more people here than a round takes; the punches they've drawn
    */
   trickster?: number;
+  /** 淘汰挑战赛: as it stands, the trickster who drew the most punches: the last place that goes through is theirs */
+  wild?: true;
   /** a computer, filling an empty place (room/computers.ts) */
   bot?: true;
   /** the hat their 团子 has on (闯关's, client/dango.ts: 1 to 4; missing: none) */
@@ -213,7 +215,7 @@ export interface CrackerView {
 }
 
 export interface MeView {
-  /** this phone plays the round as a knockout's trickster (捣蛋鬼): its punches are feints, it scores by drawing them */
+  /** this phone plays the round as a trickster (捣蛋鬼): its punches are feints, it scores by drawing them */
   trickster?: true;
   punchReadyAt: number;
   blendReadyAt: number;
@@ -336,8 +338,10 @@ export interface PlaceView {
   n: number;
   /** a stage: they go through */
   through?: boolean;
-  /** 淘汰挑战赛: someone who came back in this computer's place, or the computer who lost its place to them (gauntlet.ts comebacks): the other's name */
+  /** 淘汰挑战赛: someone who came back in this one's place, or who lost their place to them (gauntlet.ts comebacks): the other's name ("" when nobody lost one) */
   swap?: string;
+  /** with it: by the punches they drew as a trickster (missing: in a computer's place, once a gauntlet) */
+  wild?: true;
   /** 淘汰挑战赛's last table: the stage they went out in (missing: its champion) */
   out?: number;
 }
@@ -353,8 +357,8 @@ export interface ResultView {
   penalty: PenaltyView | null;
   /** it went to overtime (a knockout's stage, tied at its cut) */
   overtime?: boolean;
-  /** a knockout's stage: its tricksters (捣蛋鬼), by name, and the punches each drew, most first */
-  tricksters?: { name: string; seat: number; n: number; you: boolean }[];
+  /** its tricksters (捣蛋鬼), by name, and the punches each drew, most first; the one who comes back for it */
+  tricksters?: { name: string; seat: number; n: number; you: boolean; back?: true }[];
   awards: AwardView[];
   /** a player's own round: who spotted them and whom they spotted, most first (a big screen: null) */
   mine?: { by: TallyView[]; got: TallyView[] } | null;
@@ -376,8 +380,9 @@ export interface ResultView {
     nextMode?: Mode;
     nextInMs?: number;
     table?: PlaceView[];
-    /** how many will play the next stage as tricksters (everyone here who's out) */
+    /** how many will play the next stage as tricksters (everyone here who's out), and whether its last place is for one of them who draws punches */
     nextTricksters?: number;
+    nextWild?: true;
     done: boolean;
     champion: string | null;
     championSeat: number | null;
@@ -422,7 +427,9 @@ export interface RoomView {
    * a knockout under way or just won: the stage on or just played (1 the first) of how many, how many
    * go through from it (1 in the final), the road (8, 5, 3, 1), and this phone: out in which stage, if it is
    */
-  knockout: { stage: number; stages: number; through: number; final: boolean; path: number[]; out: number | null; done: boolean; /** 淘汰挑战赛: how each stage is played */ modes?: Mode[]; /** and whether this phone's player can still come back once (missing: nothing to say of it) */ spare?: boolean } | null;
+  knockout: { stage: number; stages: number; through: number; final: boolean; path: number[]; out: number | null; done: boolean; /** 淘汰挑战赛: how each stage is played */ modes?: Mode[]; /** and whether this phone's player can still come back once (missing: nothing to say of it) */ spare?: boolean; /** this stage's last place that goes through is for a trickster who draws punches */ wild?: true } | null;
+  /** between rounds, with more people here than the next one takes: the colours of whoever hunts in it (the others are its tricksters, and next) */
+  turns?: number[];
   /** 闯关 (practice only, room/levels.ts): the level that's on, or just over */
   level?: LevelView;
   game: GameView | null;

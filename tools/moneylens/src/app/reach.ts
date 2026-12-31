@@ -2,6 +2,7 @@
  * How far each account is known. Statements come in late, so today is no measure of it: an account is known as far as
  * its last line or its last statement goes, and what went out after that is not "nothing".
  */
+import type { Entry } from "../core/analytics";
 import { addDays, addMonths, daysBetween, isDay, monthOf, type Day } from "../core/dates";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import type { Store } from "../vault/sync";
@@ -65,8 +66,30 @@ export function reachOf(store: Store, today: Day, lines: readonly Txn[] = txns(s
 /** An account with a line or a statement in the last two months is in use. */
 export const inUse = (reach: Reach, today: Day): boolean => daysBetween(reach.to, today) <= IN_USE_DAYS;
 
-/** The day that every account in use is known to (chequing accounts and cards; in one currency, or in all): today, when there is none. */
+const spent = (reach: ReadonlyMap<string, Reach>, currency?: string): Reach[] => [...reach.values()].filter((r) => (currency === undefined || r.currency === currency) && r.spending && !r.excluded);
+/**
+ * Somebody is back after months away: none of the accounts money is spent from has been heard of for two, and this is
+ * the last day that any of them tells of. Null while one is in use, or where there is none.
+ */
+export function stoppedAt(reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day | null {
+  const held = spent(reach, currency);
+  return held.some((r) => inUse(r, today)) ? null : held.map((r) => r.to).sort().at(-1) ?? null;
+}
+/** The day that every account in use is known to (chequing accounts and cards; in one currency, or in all); with none in use, where they all stopped; today, when there is none. */
 export const allKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day =>
-  [...reach.values()].filter((r) => (currency === undefined || r.currency === currency) && r.spending && !r.excluded && inUse(r, today)).map((r) => r.seen).sort()[0] ?? today;
+  spent(reach, currency).filter((r) => inUse(r, today)).map((r) => r.seen).sort()[0] ?? stoppedAt(reach, today, currency) ?? today;
 /** Whether a month that is over is in the records to its end, when they go as far as `known`. */
 export const wholeBy = (month: string, known: Day): boolean => addDays(addMonths(`${month}-01`, 1), -1 - FRESH_DAYS) <= known;
+
+/** Whether what came in is known between two days, in one currency (`paidOver`). */
+export type Paid = (currency: string, from: Day, to: Day) => boolean;
+/**
+ * A person is paid into an account at a bank. Where none of theirs is here, only their cards, or where its statements do
+ * not reach those days yet, the lines say nothing of what came in: "$0.00", and all that was spent as what was spent too
+ * much, would be said of money nobody has told of. (Money back on a card, a red packet, or a little interest is no pay.)
+ */
+export function paidOver(store: Store, reach: ReadonlyMap<string, Reach>, { entries, kindOf }: { entries: readonly (Entry & { account: string })[]; kindOf: (id: string) => string | undefined }): Paid {
+  const banks = new Set(accounts(store).filter((a) => a.kind !== "credit" && !a.wallet).map((a) => a.id));
+  const paid = new Set(entries.filter((e) => banks.has(e.account) && e.amount > 0 && e.pair === undefined && (e.category === null || (e.category !== "interest" && kindOf(e.category) === "income"))).map((e) => e.account));
+  return (currency, from, to) => [...paid].some((id) => { const r = reach.get(id); return r !== undefined && r.currency === currency && r.since <= to && r.to >= from; });
+}

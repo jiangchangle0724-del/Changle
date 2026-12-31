@@ -38,8 +38,8 @@ export const DANCE: StageLink = {
       en: "The TV (or a phone that only watches) is the stage: a 3D coach teaches a few moves, then everyone dances to the music, phone in hand. The phone knows whether you're on the beat.",
     },
     {
-      zh: "6 支练习舞，还有一串热歌，零基础也能跳完一首。跳完了回到这桌，主人收桌。",
-      en: "Six practice dances and a set of hit songs; anyone can finish a song. When it's done, come back to this table and the host ends it here.",
+      zh: "科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞，零基础也能跳完一首。跳完了回到这桌，主人收桌。",
+      en: "Kemusan, the flash step, Gangnam Style: 26 songs and seven practice dances; anyone can finish one. When it's done, come back to this table and the host ends it here.",
     },
   ],
   stageName: { zh: "舞台", en: "stage" },

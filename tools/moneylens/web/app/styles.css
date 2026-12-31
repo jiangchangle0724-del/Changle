@@ -458,7 +458,7 @@ html[data-standalone] .foot,
    knows how: elsewhere it wraps as ever). Balancing the lines instead broke every Chinese paragraph halfway across. */
 :is(p, li, .check span, .note span) { text-wrap: pretty; }
 /* (a sentence of a line or two breaks between its parts, not inside a Chinese word; ui/sentence.tsx says where to Safari) */
-:is(.month-story, .insight-words, .sort-prompt-text > :last-child) { word-break: keep-all; overflow-wrap: anywhere; }
+:is(.month-story, .insight-words, .sort-prompt-text > *, .accounts-said) { word-break: keep-all; overflow-wrap: anywhere; }
 .insight-words:lang(zh) { text-wrap: wrap; } /* (its lines are too short to be evened out: a name would be cut in two) */
 /* what to know, or what went wrong: a sign and a line, never a color alone */
 .note {
@@ -1649,6 +1649,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .dashboard-month .month-story { min-height: calc(2em * var(--leading)); }
 .month-story { margin-top: var(--space-2); color: var(--color-text-2); }
 .month-story::first-letter { text-transform: uppercase; }
+.month-blind { margin-top: var(--space-3); color: var(--color-text-2); font-size: var(--text-sm); word-break: keep-all; overflow-wrap: anywhere; }
 .month-story .is-up { color: var(--danger-ink); }
 .month-story .is-down { color: var(--success-ink); }
 .currency-pick { display: flex; }
@@ -1709,6 +1710,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   flex-direction: column;
   overflow: hidden;
   width: 100%;
+  height: 100%; /* (one with a long name is no taller than those beside it) */
   min-height: calc(var(--tap) * 2.3);
   padding: var(--space-3);
   border-radius: var(--r-field);

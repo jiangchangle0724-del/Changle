@@ -2,7 +2,7 @@
 // picks), where to hide (four pictures to vote on), the host's switches, how to play in little films, and
 // the host's Start under the thumb. Practice has its own: what to play, and the four places to start in.
 import { useEffect, useState } from "preact/hooks";
-import { ARENAS, knockoutPath, MATCH_PLACES, MAX_PLAYERS, MIN_PLAYERS, type ArenaId, type Mode } from "../../engine";
+import { ARENAS, FIELD, knockoutPath, MATCH_PLACES, MIN_PLAYERS, type ArenaId, type Mode } from "../../engine";
 import type { ClientMsg, RoomView } from "../../room/protocol";
 import { art, screenUrl } from "../base";
 import { t } from "../i18n";
@@ -72,6 +72,8 @@ export function PracticePick(props: { view: RoomView; send: (message: ClientMsg)
   );
 }
 
+const VOTERS_SHOWN = 5;
+
 /**
  * The four places to vote for: a picture each, its name and one line on it, and on its corner the 团子 of
  * everyone who wants to go there.
@@ -96,7 +98,9 @@ export function ArenaVote(props: { view: RoomView; onVote?: (arena: ArenaId) => 
                 <small>{clauses(t(ARENA_SHORT[arena]))}</small>
               </span>
               <span class="arena-voters">
-                {view.arenaVoters[arena].map((seat) => (
+                {/* (a whole table's: the first few, and how many there are; laid out from the right) */}
+                {votes > VOTERS_SHOWN && <b class="arena-voters-more tabular" aria-hidden="true">{votes}</b>}
+                {view.arenaVoters[arena].slice(0, votes > VOTERS_SHOWN ? VOTERS_SHOWN - 1 : VOTERS_SHOWN).map((seat) => (
                   <Dango key={seat} seat={seat} mood="happy" />
                 ))}
                 {votes > 0 && <span class="sr-only">{t("votes", { n: votes })}</span>}
@@ -140,12 +144,14 @@ export function HowTo(props: { view: RoomView }) {
 
 /**
  * What the whole-match switch means for the players here: four or more, a knockout down to one
- * (8 → 5 → 3 → 1); two or three, places in a row; off, one place at a time.
+ * (8 → 5 → 3 → 1); two or three, places in a row; more than eight, all four places, eight at a time in turns; off,
+ * one place at a time.
  */
 export function matchLine(view: RoomView): string {
   if (!view.settings.match) return t("matchOff");
   const here = view.players.filter((player) => player.online).length;
-  if (here >= 4) return t("koOn", { path: knockoutPath(Math.min(here, MAX_PLAYERS)).join(" → ") });
+  if (here > FIELD) return t("matchTable", { n: ARENAS.length });
+  if (here >= 4) return t("koOn", { path: knockoutPath(here).join(" → ") });
   return t("matchOn", { n: MATCH_PLACES });
 }
 
