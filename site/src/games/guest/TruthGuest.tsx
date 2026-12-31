@@ -93,7 +93,7 @@ export function watchSays({ guest, on }: TruthShow, by: string, zh: boolean, tv 
 }
 
 /** Under the words: what the button brings; while it plays somewhere else, where to look; once it has been played, how it went, and the way to have it again. */
-export function GuestFoot({ guest, shown, watch, lang, onAgain, onPhone }: { guest: Guest; shown?: TruthShown; /** it's on: what to do meanwhile (watchSays) */ watch?: string; lang: Lang; onAgain?: () => void; /** nobody can see it there: onto this phone */ onPhone?: () => void }) {
+export function GuestFoot({ guest, shown, out, watch, lang, onAgain, onPhone }: { guest: Guest; shown?: TruthShown; /** ...said better than by the piece itself: who won, by name (TruthTune.tsx) */ out?: string; /** it's on: what to do meanwhile (watchSays) */ watch?: string; lang: Lang; onAgain?: () => void; /** nobody can see it there: onto this phone */ onPhone?: () => void }) {
   if (watch)
     return (
       <div className="td-guest-foot" data-how="on">
@@ -109,7 +109,7 @@ export function GuestFoot({ guest, shown, watch, lang, onAgain, onPhone }: { gue
   const says = saysOf(guest);
   return (
     <div className="td-guest-foot" data-how={shown}>
-      <p role={shown ? "status" : undefined}>{(shown ? (says[shown] ?? says.done) : says.brings)[lang]}</p>
+      <p role={shown ? "status" : undefined}>{(shown && out) || (shown ? (says[shown] ?? says.done) : says.brings)[lang]}</p>
       {shown && onAgain && (
         <button type="button" className="td-swap" onClick={onAgain}>
           <RotateCcw aria-hidden="true" />

@@ -13,6 +13,7 @@ import { Table, type RoundLog } from "../../tune/Table";
 import { dealSongs, type Track } from "../../tune/tracks";
 import type { Person } from "../../../lib/crowd";
 import { PlayFrame } from "./Frame";
+import { COURT, type Home } from "./lending";
 import "../../../styles/party.css";
 
 /**
@@ -20,7 +21,7 @@ import "../../../styles/party.css";
  * 团子 (one alone picks from four titles). The game's own table (party/tune/Table.tsx), nobody else on it, and then back
  * to the court.
  */
-export function OneTune({ people, rec, onWrong, onDone, onStop }: { people: Person[]; rec: RecordId; /** a wrong title is a sip, as in its own game */ onWrong: (name: string, then: () => void) => void; onDone: (r: { scores: Record<string, number>; named: number }) => void; onStop: () => void }) {
+export function OneTune({ people, rec, home = COURT, onWrong, onDone, onStop }: { home?: Home; people: Person[]; rec: RecordId; /** a wrong title is a sip, as in its own game */ onWrong: (name: string, then: () => void) => void; onDone: (r: { scores: Record<string, number>; named: number }) => void; onStop: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -68,6 +69,7 @@ export function OneTune({ people, rec, onWrong, onDone, onStop }: { people: Pers
       game="tune"
       gel={r.gel}
       onStop={onStop}
+      home={home}
       center={
         <span className="kp-bar">
           <strong className="tabular">{zh ? `第 ${Math.min(round, total)} 首` : `Song ${Math.min(round, total)}`}</strong>
@@ -88,12 +90,12 @@ export function OneTune({ people, rec, onWrong, onDone, onStop }: { people: Pers
       {lost ? (
         <p className="kp-lost" role="status">
           {zh ? "歌没放出来，网好像断了。" : "The songs didn't load. The connection may be down."}
-          <small>{zh ? "点左上角的箭头，可以先回大殿" : "The arrow at the top left takes you back to the court"}</small>
+          <small>{home.lost[lang]}</small>
         </p>
       ) : (
         <Unkept>
           <TuneActionHost.Provider value={host}>
-            <Table rec={r} tracks={tracks} rounds={total} dealt={dealt} way="whole" people={people} scores={scores} setScores={setScores} saved={null} keepWith={() => null} from={null} onRound={setRound} onWrong={onWrong} onDead={onDead} onEnd={end} back={zh ? "回大殿" : "Back to court"} />
+            <Table rec={r} tracks={tracks} rounds={total} dealt={dealt} way="whole" people={people} scores={scores} setScores={setScores} saved={null} keepWith={() => null} from={null} onRound={setRound} onWrong={onWrong} onDead={onDead} onEnd={end} back={home.back[lang]} />
           </TuneActionHost.Provider>
         </Unkept>
       )}

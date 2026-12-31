@@ -30,6 +30,7 @@ import { Button, Pill } from "../ui";
 import { GuestList } from "./guest/GuestList";
 import { GuestStage, type GuestHandle } from "./guest/GuestStage";
 import { dareOf, GuestFoot } from "./guest/TruthGuest";
+import { racedSays } from "./guest/TruthTune";
 import { useTruthAi, type AiCard } from "./truthAi";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "./TruthCard";
 import { Dumpling, type Face } from "./TruthDumpling";
@@ -171,6 +172,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const cardGuest = phase === "card" && prompt && "guest" in prompt ? prompt.guest : undefined;
   const [show, setShow] = useState<Pick<TruthShow, "guest" | "at"> | null>(null);
   const [shown, setShown] = useState<TruthShown | undefined>();
+  /** ...and who won it, by name (猜歌名) */
+  const [raced, setRaced] = useState<{ win: string[]; lose: string[] } | undefined>();
   const guestStage = useRef<GuestHandle>(null);
   /** 来一段, between two spins: the list, and which one (it waits behind the list) */
   const [listing, setListing] = useState(false);
@@ -917,7 +920,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 }
                 who={whom && { faces: whom.who.map((p) => <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} />), says: meantSays(whom, zh) }}
                 note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(sayNo(own ? own.text : words.zh)) : undefined}
-                foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} lang={lang} onAgain={() => lend()} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
+                foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} out={raced && cardGuest.game === "tune" ? racedSays(cardGuest.how, raced, lang) : undefined} lang={lang} onAgain={() => lend()} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >
                 {kind === "secret" ? (
                   named ? (
@@ -970,10 +973,11 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           aside={words ? asideOf(words.zh) : undefined}
           sound={sound}
           seed={show?.at ?? 0}
-          onOver={(how) => {
+          onOver={(how, by) => {
             setShow(null);
             setWant(null);
             setShown(how);
+            setRaced(by);
           }}
         />
       )}

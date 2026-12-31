@@ -1,5 +1,5 @@
 import { Check, ChevronRight, ListPlus, Mic, Play as PlayIcon, SkipForward, UserPlus, Volume2, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { themeBy, themesFor } from "../../data/ourThemes";
 import { labelArt, oneSided, REC, recOf, shelf, sleeveArt, type Rec, type RecordId } from "../../data/records";
 import { TUNES } from "../../data/tunes";
@@ -10,7 +10,7 @@ import { setLight } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { heardSongs, loadPreview, rememberSong } from "../../lib/preview";
 import { haptic, sfx } from "../../lib/sfx";
-import { NetFrame, useFrame } from "../../online/NetFrame";
+import { NetFrame, useFrame, Within } from "../../online/NetFrame";
 import { usePlayers, useWatching } from "../../online/players";
 import { useCue, useRoom } from "../../online/RoomContext";
 import { NextDish } from "../../online/table/NextDish";
@@ -204,6 +204,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
 function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: Rec; song: ReturnType<typeof useNetSong>; looks: Map<string, Look>; playing: SeatView[]; /** the answer has had its moment */ told: boolean; from: { current: From | null } }) {
   const { room, me, isHost, g, nameOf, offset } = useRoom();
   const { lang, tvSound, setSound } = useStore();
+  const within = useContext(Within);
   const zh = lang === "zh";
   const say = useSaid();
   const penalty = usePenaltyText();
@@ -576,7 +577,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
         {reveal && isHost && !whose?.open && (
           // (the host's own songs wait for the host)
           <button type="button" className={`btn btn-primary btn-lg btn-block nt-next tb-next ${(last && !v.once) || dj ? "" : "is-running"}`} onClick={() => g(last ? "end" : "go")}>
-            {last && v.once ? (zh ? "回大殿" : "Back to court") : last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
+            {last && v.once ? (within?.back?.[lang] ?? (zh ? "回大殿" : "Back to court")) : last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         )}

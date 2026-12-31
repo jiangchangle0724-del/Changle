@@ -6,6 +6,7 @@ import type { Play } from "../../../data/kingKit";
 import { setLight } from "../../../lib/motion";
 import { useBackCloses } from "../../../router";
 import { useStore } from "../../../store";
+import { COURT, type Home } from "./lending";
 import { LangSwitch } from "../../../ui/LangSwitch";
 import "../../../games/GameShell.css";
 import "./play.css";
@@ -14,7 +15,7 @@ import "./play.css";
  * On one phone, the screen a borrowed game has for its turn: the same bar, middle and foot as any game's
  * (games/GameShell.tsx, which is still the court's, out of sight), except that the way back is an arrow, to the court.
  */
-export function PlayFrame({ game, gel, center, actions, onStop, children }: { game: Play["game"]; gel?: string; center?: ReactNode; actions?: ReactNode; /** back to the court: it doesn't count */ onStop: () => void; children: ReactNode }) {
+export function PlayFrame({ game, gel, center, actions, home = COURT, onStop, children }: { home?: Home; game: Play["game"]; gel?: string; center?: ReactNode; actions?: ReactNode; /** back to the court: it doesn't count */ onStop: () => void; children: ReactNode }) {
   const { lang, setLang, sound, setSound } = useStore();
   const zh = lang === "zh";
   const screen = useRef<HTMLDivElement>(null);
@@ -26,12 +27,12 @@ export function PlayFrame({ game, gel, center, actions, onStop, children }: { ga
   useEffect(() => {
     setLight(color);
   }, [color]);
-  useEffect(() => () => setLight(GAME_BY_ID.king.gel), []);
+  useEffect(() => () => setLight(home.gel), [home.gel]);
   return (
     <div ref={screen} className={`screen game-screen kp-frame${actions ? " has-actions" : ""}`} style={{ "--gel": color } as React.CSSProperties}>
       <header className="topbar topbar-fit">
         <div className="topbar-side">
-          <button type="button" className="icon-btn" onClick={onStop} aria-label={zh ? "不玩了，回大殿" : "Stop, back to the court"}>
+          <button type="button" className="icon-btn" onClick={onStop} aria-label={home.stop[lang]}>
             <ArrowLeft size={22} aria-hidden="true" />
           </button>
           <LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />

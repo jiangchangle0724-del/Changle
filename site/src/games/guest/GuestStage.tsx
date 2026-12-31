@@ -52,7 +52,8 @@ export type BitProps = {
   aside?: T;
   tell?: Tell;
   live?: TruthLive;
-  onOver: (how: TruthShown) => void;
+  /** `raced`: who won and who lost it, by name (猜歌名) */
+  onOver: (how: TruthShown, raced?: { win: string[]; lose: string[] }) => void;
 };
 
 const PARTS = {
@@ -61,8 +62,9 @@ const PARTS = {
   topoff: () => import("./TopoffBit"),
   draw: () => import("./DrawBit"),
   act: () => import("./ActBit"),
+  tune: () => import("./TuneBit"),
 };
-const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: lazy(PARTS.topoff), draw: lazy(PARTS.draw), act: lazy(PARTS.act) };
+const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: lazy(PARTS.topoff), draw: lazy(PARTS.draw), act: lazy(PARTS.act), tune: lazy(PARTS.tune) };
 
 /*
  * At a table with a big screen the phones are silent (online/oneSound.ts). What is heard from one all the same, while it plays: a dance or
@@ -72,7 +74,7 @@ const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: laz
  */
 let ear: (() => void) | null = null;
 function openEar(guest: Guest) {
-  if (ear || guest.game === "crack" || guest.game === "draw" || guest.game === "act") return;
+  if (ear || guest.game === "crack" || guest.game === "draw" || guest.game === "act" || guest.game === "tune") return;
   if (guest.game === "topoff") {
     ear = ownEar();
     return;
@@ -190,7 +192,7 @@ export function GuestStage({
       {guest.game === "dance" ? (
         <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} big={big} second={second} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
-        playing && <Piece key={bit.seed} guest={guest} {...bit} sound={beside && guest.game === "freeze" ? ownSound : bit.sound} tv={tv} onOver={(how) => over.current(how)} />
+        playing && <Piece key={bit.seed} guest={guest} {...bit} sound={beside && guest.game === "freeze" ? ownSound : bit.sound} tv={tv} onOver={(how, raced) => over.current(how, raced)} />
       )}
     </div>
   );
