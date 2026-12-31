@@ -48,8 +48,7 @@
 .line-rail.right { inset: 0 auto 0 0; }
 .line-rail[aria-hidden="true"] { visibility: hidden; }
 .line-balance { text-align: end; }
-/* (its ground is painted: .info-sheet, styles.css) */
-.line-menu { width: var(--page-max); margin: auto auto var(--space-4); border: 0; color: var(--color-text); background: linear-gradient(var(--color-sheet), var(--color-sheet)); }
+.line-menu { width: var(--page-max); margin: auto auto var(--space-4); border: 0; color: var(--color-text); }
 @media (max-width: 899px) {
   .line-menu strong {
     position: relative;
