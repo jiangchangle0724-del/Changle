@@ -25,21 +25,40 @@ export function screenStyles(file: string): string[] {
   return [file];
 }
 
+/**
+ * When the page's own styles are in. Safari starts a page's script before that (other browsers wait): the first screen
+ * would be measured with no styles at all, and its title, a page and more down by then, scrolled to. (Five seconds at most:
+ * one that failed before anybody listened says nothing more.)
+ */
+export const styled = (): Promise<unknown> => Promise.race([
+  new Promise((late) => setTimeout(late, 5000)),
+  Promise.all([...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map((link) => link.sheet || new Promise((done) => { link.onload = link.onerror = done; }))),
+]);
+
 const sheets = new Map<string, Promise<void>>();
+/**
+ * A file of styles for a screen. Safari draws nothing new on a page while a style sheet of the page's is on its way: on
+ * a slow line, whatever was to appear meanwhile (a notice, the rest of the home) would be missing until it had come. So
+ * the file is fetched first and goes in, in the same place, once it is here. A browser that cannot do that adds it at once.
+ */
 export function stylesheet(path: string): Promise<void> {
   const pending = sheets.get(path);
   if (pending) return pending;
   const loaded = new Promise<void>((resolve, reject) => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "/assets/" + path;
-    link.onload = () => resolve();
-    link.onerror = () => {
-      link.remove();
+    const ahead = document.createElement("link"), sheet = document.createElement("link");
+    ahead.rel = "preload";
+    ahead.as = "style";
+    sheet.rel = "stylesheet";
+    ahead.href = sheet.href = "/assets/" + path;
+    ahead.onload = ahead.onerror = () => ahead.before(sheet);
+    sheet.onload = () => { ahead.remove(); resolve(); };
+    sheet.onerror = () => {
+      ahead.remove();
+      sheet.remove();
       sheets.delete(path);
       reject(new Error("Screen stylesheet unavailable"));
     };
-    document.head.append(link);
+    document.head.append(ahead.relList.supports("preload") ? ahead : sheet);
   });
   sheets.set(path, loaded);
   return loaded;

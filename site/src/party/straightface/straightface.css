@@ -361,6 +361,9 @@
   .sf-lobby:has(> .sf-aside:not(.sf-handed)) .game-toy-art {
     width: clamp(104px, 100svh - 590px, min(260px, 78vw));
   }
+  .net-screen:has(.net-banner) .sf-lobby:has(> .sf-aside) .game-toy-art {
+    width: clamp(72px, 100svh - 640px, min(260px, 78vw));
+  }
 }
 /* (the reactions are under the books here) */
 .sf-net .show {
