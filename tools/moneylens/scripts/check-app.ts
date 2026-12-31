@@ -4425,7 +4425,7 @@ try {
     // among the others, with the days it covers, and it is among what there is to do (Steve, 2026-12-20).
     const now = new Date(), ends = [5, 4, 3, 2, 1].map((back) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - back, 12)));
     const inWords = (d: Date): string => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
-    const willow = ends.map((end, i) => {
+    const months = ends.map((end, i) => {
       const first = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 1, 13)), mid = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 2)), before = 200 + i * 30;
       return { name: `willow-${i}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: [
         text("Willow Mastercard", 50, 40, 16), text("Card number XXXX XXXX XXXX 6604", 50, 70), text(`Statement period ${inWords(first)} to ${inWords(end)}`, 50, 86),
@@ -4435,7 +4435,7 @@ try {
       ] }])) };
     });
     await demo.getByRole("button", { name: "导入账单", exact: true }).click();
-    await demo.setInputFiles("#statement-file", willow.filter((_, i) => i !== 2));
+    await demo.setInputFiles("#statement-file", months.filter((_, i) => i !== 2));
     await demo.getByRole("heading", { name: "4 份账单", exact: true }).waitFor();
     await demo.locator(".import-go").getByRole("button", { name: /^一起存进保险库/ }).click();
     await demo.getByRole("heading", { name: "存好了", exact: true }).waitFor();
@@ -4443,11 +4443,11 @@ try {
     await homeTitle(demo).waitFor();
     assert.match(await demo.locator(".todo").innerText(), /信用卡 ·6604/);
     await demo.getByRole("button", { name: "导入账单", exact: true }).click();
-    const willowRow = demo.locator(".statement-list > li").filter({ hasText: "·6604" });
-    await willowRow.getByText(/^中间漏了一份：/).waitFor();
-    assert.match(said(await willowRow.locator(".is-missing").first().innerText()), new RegExp(`^${ends[2]!.getUTCMonth() + 1}\\s?月\\n缺$`));
-    assert.equal(await willowRow.locator(".is-here").count(), 4);
-    await willowRow.getByText("该导入", { exact: true }).waitFor();
+    const ofCard = demo.locator(".statement-list > li").filter({ hasText: "·6604" });
+    await ofCard.getByText(/^中间漏了一份：/).waitFor();
+    assert.match(said(await ofCard.locator(".is-missing").first().innerText()), new RegExp(`^${ends[2]!.getUTCMonth() + 1}\\s?月\\n缺$`));
+    assert.equal(await ofCard.locator(".is-here").count(), 4);
+    await ofCard.getByText("该导入", { exact: true }).waitFor();
     await screen(demo, "demo-statement-missing-zh");
     await demo.getByRole("button", { name: "首页", exact: true }).click();
     await homeTitle(demo).waitFor();
