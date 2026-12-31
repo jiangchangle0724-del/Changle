@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { CARDS, FAMILY_ALL, isFamily, isHot, MILD } from "../../data/prompts";
 import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
-import { CoverCard, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
+import { CoverCard, FestToggle, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople } from "../../games/PromptPeople";
 import { PromptSay } from "../../games/PromptSay";
@@ -139,6 +139,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     <NetFrame title={UI.gamePrompts} rules={v.hunt ? <>{whoRules}{rules}</> : <>{rules}{whoRules}</>} onLeave={onLeave} className="pdn-screen">
       <div className={`pd-table pdn${people.length > 6 ? " is-many" : ""}`}>
         <PromptsTop v={v} people={people} setup={setup} own={slips.never + slips.likely} onWrite={() => setOwnOpen(true)}>
+          {v.fest && <FestToggle fest={v.fest} on={v.festive !== false} onChange={(on) => g("festive", { on })} />}
           {ai.status?.on && (
             <div className="set-list">
               <More
@@ -387,7 +388,7 @@ function NetCards({ v, onWrite, onFlag }: { v: PromptsView; /** 自己出题 */ 
                   )}
                 </PromptCard>
               ) : (
-                <CoverCard mode={v.mode} lang={lang} family={family} how={never ? (zh ? "偷偷选做过没做过，一张脸一张脸翻开" : "Answer in secret, then the faces turn over one by one") : zh ? "偷偷点一个人，看谁点了谁" : "Secretly tap someone, then see who picked whom"} />
+                <CoverCard mode={v.mode} lang={lang} family={family} fest={v.festive !== false ? v.fest : null} how={never ? (zh ? "偷偷选做过没做过，一张脸一张脸翻开" : "Answer in secret, then the faces turn over one by one") : zh ? "偷偷点一个人，看谁点了谁" : "Secretly tap someone, then see who picked whom"} />
               )}
             </motion.div>
           </AnimatePresence>

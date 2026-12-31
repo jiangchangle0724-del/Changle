@@ -1,6 +1,6 @@
 import { motion, type MotionStyle } from "motion/react";
 import { Fragment, type CSSProperties, type ReactNode, type Ref } from "react";
-import { CATS, FAMILY, HOT, isFamily, type Cat, type Mode, type Way } from "../data/prompts";
+import { CATS, FAMILY, FESTS, HOT, isFamily, leadIn, type Cat, type Fest, type Mode, type Way } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
 import { Tick } from "../lib/tick";
@@ -9,6 +9,7 @@ import { awardsOf, fillWho, WHO, type Twist } from "../shared/prompts";
 import { useStore } from "../store";
 import { PromptSay } from "./PromptSay";
 import { TwistTag } from "./PromptTwist";
+import { Toggle } from "./Setup";
 import "./PromptCard.css";
 
 /*
@@ -18,19 +19,14 @@ import "./PromptCard.css";
  * whole room knows what's coming before anyone has read a word; 辣 is the black one, 特辣 the deep red one.
  */
 
-/** The line a card reads on from. (谁干的's are things somebody has done: the same words as 我从来没有's, owned up to.) */
-export function leadOf(mode: Way, lang: Lang) {
-  if (mode === "who") return lang === "zh" ? "我曾经……" : "I have…";
-  if (mode === "never") return lang === "zh" ? "我曾经……" : "Never have I ever…";
-  return lang === "zh" ? "在座谁最有可能……" : "Who's most likely to…";
-}
+/** What a card reads on from (`season`: one of 限定's). 谁干的's are things somebody has done: the same words as 我从来没有's, owned up to. */
+const lead = (mode: Way, lang: Lang, season?: Fest) => (mode === "who" ? { zh: "我曾经", en: "I have" } : leadIn(mode, season))[lang];
+export const leadOf = (mode: Way, lang: Lang, season?: Fest) => `${lead(mode, lang, season)}${lang === "zh" ? "……" : "…"}`;
 
 /** The whole card as said out loud, in `lang`, with the named player's name in a 点名卡. */
-export function sayOf(mode: Way, card: T, lang: Lang, name = "") {
+export function sayOf(mode: Way, card: T & { season?: Fest }, lang: Lang, name = "") {
   const text = fillWho(lang === "zh" ? card.zh : card.en, name || (lang === "zh" ? "TA" : "them"), lang);
-  if (mode === "who") return lang === "zh" ? `我曾经${text}` : `I have ${text}`;
-  if (mode === "never") return lang === "zh" ? `我曾经${text}` : `Never have I ever ${text}`;
-  return lang === "zh" ? `在座谁最有可能${text}` : `Who's most likely to ${text}`;
+  return `${lead(mode, lang, card.season)}${lang === "zh" ? "" : " "}${text}`;
 }
 
 /** Chinese words that hang on the one before: no line starts with one (nor with a comma). */
@@ -112,8 +108,8 @@ export const catName = (cat: Cat, lang: Lang) => {
   return k ? (lang === "zh" ? k.zh : k.en) : "";
 };
 
-/** What a card looks like: its 分类, the table's own, the AI's, the deck's cover, the gold one with the titles, 全家版's stage, or whoever did it with a bag over their head (谁干的). */
-export type Look = Cat | "own" | "ai" | "cover" | "titles" | "show" | "who";
+/** What a card looks like: its 分类, 限定's, the table's own, the AI's, the deck's cover, the gold one with the titles, 全家版's stage, or whoever did it with a bag over their head (谁干的). */
+export type Look = Cat | Fest | "own" | "ai" | "cover" | "titles" | "show" | "who";
 /** The toy standing on each (public/art/v1, docs/ART.md). */
 export const TOY: Record<Look, string> = {
   spicy: "fire",
@@ -129,6 +125,8 @@ export const TOY: Record<Look, string> = {
   feast: "gift",
   out: "trip",
   school: "desk",
+  nye: "nye",
+  cny: "cny",
   own: "pencil",
   ai: "oracle",
   cover: "prompts",
@@ -251,7 +249,7 @@ export function PromptCard({
   children,
 }: {
   mode: Way;
-  card: T & { cat?: Cat };
+  card: T & { cat?: Cat; season?: Fest };
   lang: Lang;
   /** 点名卡: who it names */
   name?: string;
@@ -262,15 +260,18 @@ export function PromptCard({
   children?: ReactNode;
 }) {
   const zh = lang === "zh";
-  const look: Look = from === "deck" ? (card.cat ?? "life") : from;
+  // (限定 has a look of its own, but not for its 辣 ones: a room should see those coming. On a family table they're among 过节's)
+  const fest = from === "deck" ? card.season : undefined;
+  const look: Look = from !== "deck" ? from : fest && card.cat === "party" ? fest : (card.cat ?? "life");
   const label = onCard(name || (zh ? "TA" : "them"));
-  const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : card.cat ? catName(card.cat, lang) : "";
+  const cat = card.cat ? catName(card.cat, lang) : "";
+  const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : !fest ? cat : card.cat && HOT.includes(card.cat) ? `${FESTS[fest].short[lang]} · ${cat}` : FESTS[fest].name[lang];
   return (
     <Stock look={look} toyStyle={toyStyle}>
       <div className="pd-face">
         {kind && <span className="pd-cat">{kind}</span>}
         {twist && mode !== "who" && <TwistTag mode={mode} twist={twist} lang={lang} />}
-        <p className="pd-lead">{leadOf(mode, lang)}</p>
+        <p className="pd-lead">{leadOf(mode, lang, fest)}</p>
         <Line text={zh ? card.zh : card.en} name={label} lang={lang} />
         {/* (what the table wrote is in one language only) */}
         {card.zh !== card.en && (
@@ -284,14 +285,15 @@ export function PromptCard({
   );
 }
 
-/** The deck's cover, before the first card: the game's name, and how it goes in a line (`family`: 全家版). */
-export function CoverCard({ mode, lang, how, family = false, toyStyle }: { mode: Mode; lang: Lang; how?: ReactNode; family?: boolean; toyStyle?: MotionStyle }) {
+/** The deck's cover, before the first card: the game's name, and how it goes in a line (`family`: 全家版; `fest`: 限定's cards are in the deck tonight). */
+export function CoverCard({ mode, lang, how, family = false, fest = null, toyStyle }: { mode: Mode; lang: Lang; how?: ReactNode; family?: boolean; fest?: Fest | null; toyStyle?: MotionStyle }) {
   const zh = lang === "zh";
   const never = mode === "never";
+  const kinds = [family && (zh ? "全家版" : "Family"), fest && FESTS[fest][family ? "short" : "name"][lang]].filter(Boolean);
   return (
     <Stock look="cover" toy={never ? "prompts" : "count-1"} toyStyle={toyStyle}>
       <div className={`pd-face is-cover${never ? "" : " is-likely"}`}>
-        {family && <span className="pd-cat">{zh ? "全家版" : "Family"}</span>}
+        {kinds.length > 0 && <span className="pd-cat">{kinds.join(" · ")}</span>}
         <p className="pd-title">{never ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to"}</p>
         <p className="pd-title-2" lang={zh ? "en" : "zh-CN"}>
           {never ? (zh ? "Never Have I Ever" : "我从来没有") : zh ? "Most Likely To" : "谁最有可能"}
@@ -417,6 +419,24 @@ export function HotNote({ packs }: { packs: readonly Cat[] }) {
   if (packs.includes("extreme"))
     return <p className="set-note">{zh ? "特辣只给大人玩，床上的事直接说。认不认随自己，谁也别逼谁" : "Extreme is for adults only and doesn't hold back. Own up or don't: nobody pushes anybody"}</p>;
   return HOT.some((c) => packs.includes(c)) && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>;
+}
+
+/** 限定 (`fest`: whose nights these are), under the tiles: in or out. */
+export function FestToggle({ fest, on, onChange }: { fest: Fest; on: boolean; onChange: (on: boolean) => void }) {
+  const { lang } = useStore();
+  const says: Record<Fest, { name: T; note: T }> = {
+    nye: { name: { zh: "跨年限定", en: "New Year's cards" }, note: { zh: "三张来一张：盘点过去这一年，再猜猜新的一年。到 1 月 3 号", en: "One card in three: the year behind you and the one ahead. Until January 3" } },
+    cny: { name: { zh: "过年限定", en: "Lunar New Year cards" }, note: { zh: "三张来一张：红包、年夜饭、亲戚。到元宵节", en: "One card in three: red envelopes, big dinners, relatives. Until the Lantern Festival" } },
+  };
+  return (
+    <Toggle
+      icon={<img className="pd-more-toy" src={art("thumb", TOY[fest])} alt="" width={288} height={288} draggable={false} />}
+      label={says[fest].name[lang]}
+      note={<PromptSay lang={lang}>{says[fest].note[lang]}</PromptSay>}
+      on={on}
+      onChange={onChange}
+    />
+  );
 }
 
 /** The chosen 分类 with `c` turned on or off, in the order they're shown in. */

@@ -78,7 +78,9 @@ export function shareEvent(e: Ev, day: string, w: World, o: Tools) {
     if (!b) return;
     if ("s1" in b.dataset) {
       try {
-        await navigator.share({ title: e.t, text, url: link });
+        // (an iPhone gets the link alone: with words beside it, Copy in its share sheet takes the words and leaves the link behind)
+        const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+        await navigator.share({ title: e.t, ...(!iphone && { text }), url: link });
         track("share");
       } catch (err) {
         if ((err as Error).name !== "AbortError" && (await copy(`${text}\n${link}`))) o.say(t("已复制，去微信粘贴", "Copied: paste it in a chat"));

@@ -1820,6 +1820,38 @@ app's shop takes the one good off, or puts something else in, and the rest goes 
 `POST /tuan/api/my/orders/<code>` with `{ do: "short", lines: [{ itemId, qty, put? }], words, out }`, `qty` how much there still is and
 `put` what goes in its place, and `{ do: "gaveback" }`. 订单动态 has both.
 
+### 有一样不够
+
+The same for every order at once (T200; `src/engine/enough.ts`, `ui/NotEnough.tsx`): 25 bags were ordered and 17 came. Which good,
+and how much of it there is; it goes to whoever ordered first (`waitFor`, `without`), someone in the middle gets what's left, and
+those after are listed with what each comes to then: less of it, 换成别的 as far as that goes, or, with nothing else in it, called off.
+What each of them said they'd like (万一没货) comes first. Any of them can be left as it is by a tap. Orders booked for several
+days are asked about a day at a time.
+
+* **The ways in**: 备货单, under the sheet of goods; 货到了, before anybody's told (it goes back there after); and an order's own
+  缺货，改这一单, where a good that ran out says how many other orders have it.
+* The phone sends them one by one, as each from its own card, so there's nothing new on the server. Those done leave the list; one
+  that didn't go through stays on it, to be tried again, and those done want nothing more (told again of the same amount, nobody's
+  left without). After it there's a text for the group chat, with their places in the list and no names.
+
+## 告诉温村好物
+
+A buyer tells the site itself that something's wrong with a shop, as on any marketplace (T201; `src/engine/reports.ts`,
+`src/server/reports.ts`, `migrations/0108_reports.sql`). What's wrong with an order is the shop's to put right (订单有问题); this is for
+what the shop won't, or can't: it isn't who it says it is, it took money and sent nothing, its photos are somebody else's, what it
+sells isn't safe, it's abusive, or it doesn't answer.
+
+* **The ways in** (`ui/ReportDoor.tsx`): a quiet line at the foot of a shop's page and of a good's, not on an example's; and under a
+  problem with an order that its shop hasn't answered in two days. One reason, a few words (needed for 别的), and how to be answered,
+  if they'd like to be.
+* **Who sees it**: the site's owner alone, under 站长 (有人反映), and an email says that there is one, about which shop and why, without
+  the words or who sent them. The shop isn't told. They're deleted after half a year.
+* **What's done about it**: 处理好了 takes it off the list. 先停掉这家店, asked twice, stops the shop there and then: its page stays and
+  nobody can order; its own people see that it's been stopped and where to write; 让它重新开张 puts it back.
+
+`POST /tuan/api/shops/<slug>/report` and `POST /tuan/api/orders/<code>/report` (`{ why, words, reach, good? }`); the owner's are
+`GET /tuan/api/owner/reports` and `POST …/<id>` with `{ do: "close" | "stop" | "open" }`.
+
 ## 订单留言
 
 As a delivery app's order has a way to write to the other side (Steve's "继续", 2026-12-24, T144; `src/engine/talk.ts`,
