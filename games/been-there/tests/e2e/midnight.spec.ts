@@ -74,7 +74,8 @@ test("跨年，减弱动态效果：倒数和字都在，没有烟花，也不�
   test.setTimeout(120_000);
   const p = await newPhone(browser, "跨年", { ...iphone, locale: "en-CA", reducedMotion: "reduce" });
   await p.page.clock.install();
-  await p.ctx.addInitScript(`window.__yearShift = ${NY} - 30 * 60000 - Date.now(); try { localStorage.setItem("bt.muted", "1"); } catch {}`);
+  // (with dice of the test's own our team throws first)
+  await p.ctx.addInitScript(`window.__yearShift = ${NY} - 30 * 60000 - Date.now(); window.__demoTest = { dice: [2, 1] }; try { localStorage.setItem("bt.muted", "1"); } catch {}`);
   await p.page.goto("/trip/demo");
   await expect(p.page.locator(".year-next")).toHaveText(/^New Year on the board: New York in (30|29) min$/, { timeout: 20_000 });
   await p.page.getByRole("button", { name: "Start", exact: true }).click();
