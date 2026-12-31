@@ -138,6 +138,7 @@
 
 ## 交给别的对话
 
+- 来自 真心话大冒险（2026-12-31，请你们看一眼）：GitHub 上 Safari 那一项（`safari` 里的 `table-check`、`away-check`）一天红了三次，都只有一句「页面无脚本错误 (… Error sending string through RTCDataChannel.)」，main 上也红过一次，重跑就过。看起来是直连那条线正在断的时候还往里发。别的对话只要改了 `site/src/lib/audio/core.ts`、`site/worker/guard.ts` 这些你们也用的文件，就会碰上，每次多等半小时。
 - 来自 游戏 · 你画我猜（2026-12-30，知会）：邀请和「来追我」（`invite.ts` 的 `withLink`、`chase-card.ts`）在 iPhone 上只给链接，不带话。话和链接一起给，苹果的模拟器里试出来（iOS 26.5），分享面板的「拷贝」只拷走话，链接没了。安卓照旧都给。
 - 一起跳（/party）、藏在人群里（/hide）、随便（/eat）、约时间（/when）：没有的文件现在回的是 404 加「记一年」（`_headers` 的 `immutable` 连 404 也盖上了，2026-12-22 线上一个个问过）。网站更新的那几秒里，手机要的新文件要是还没铺到那个机房，就把「没有」记一年，那个小程序在那部手机上再也打不开。改法一行：Worker 里的 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 - 平台 · 房间与联机（11-26，可做可不做）：抓紧了有观众页了（A24）：`/hang-on/watch/?code=CODE&auto=1` 直接进房当观众（名字读 `hang-on:name`，和手柄一样）。联机桌上「只看」的座位现在去开大屏；桌上已经有大屏时，「只看」的手机可以改成去这个地址，就能押谁先掉、投票、起哄。要改的话在 `site/src/party/hangon/link.ts` 的 `phoneUrl`。
