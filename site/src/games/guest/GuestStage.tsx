@@ -1,10 +1,10 @@
 import { ChevronLeft, LoaderCircle } from "lucide-react";
-import { Component, lazy, Suspense, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { Component, lazy, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import type { Heat } from "../../data/truthDare";
 import type { Guest } from "../../data/truthGuests";
 import type { Lang } from "../../i18n";
-import { lendSound, refreshAudio, unlockAudio } from "../../lib/audio/core";
+import { audioRunning, bus, lendSound, refreshAudio, unlockAudio } from "../../lib/audio/core";
 import { holdBackground } from "../../lib/music";
 import type { Hat } from "../../shared/looks";
 import type { TruthShown } from "../../shared/protocol";
@@ -19,9 +19,10 @@ import "./guest.css";
  * 串场: the piece of another game itself, over the whole screen, and gone again when it's over: the card (or the bottle) is where it was
  * (Steve, 2026-12-26: "短暂的切过来教玩家跳，结束后还能继续真心话大冒险").
  *
- * A dance is 一起跳's own page (changle.ca/party/bit, games/party-server/src/client/tv/bit.ts) in a frame. It waits behind the card
- * from the moment the card is turned over, so that it can begin inside the tap: an iPhone lets sound out only there. The other three
- * are this site's, each in a file of its own.
+ * A dance is 一起跳's own page in a frame, the one it lends to every game that asks (changle.ca/party/act:
+ * games/party-server/src/client/act.tsx; 国王游戏's half of it is party/king/DanceAct.tsx). It waits behind the card from the moment the
+ * card is turned over, so that it can begin inside the tap: an iPhone lets sound out only there. The other three are this site's, each in
+ * a file of its own.
  */
 
 /** Somebody at the table, for whoever comes on with them. */
@@ -41,6 +42,7 @@ const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: laz
 export function GuestStage({
   guest,
   playing,
+  by,
   go = false,
   tv = false,
   ref,
@@ -50,6 +52,8 @@ export function GuestStage({
 }: Omit<BitProps, "tv"> & {
   guest: Guest;
   playing: boolean;
+  /** whose dare it is, over the dance's title (nobody's: the whole table wanted one) */
+  by?: string;
   /** they know the moves: on with the dance */
   go?: boolean;
   /** the lesson is over (by itself, or skipped) */
@@ -98,11 +102,21 @@ export function GuestStage({
     return () => window.clearTimeout(id);
   }, [playing]);
   useBackCloses(playing && settled && !tv, () => over.current("done"));
+  // (whoever plays with a keyboard is in here too, and back at their button after)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!playing || tv) return;
+    const from = document.activeElement as HTMLElement | null;
+    box.current?.focus({ preventScroll: true });
+    return () => {
+      if (from?.isConnected) from.focus({ preventScroll: true });
+    };
+  }, [playing, tv]);
 
   const stage = (
-    <div className="tg-stage" data-on={playing || undefined} data-tv={tv || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
+    <div ref={box} className="tg-stage" tabIndex={tv ? undefined : -1} data-on={playing || undefined} data-tv={tv || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
       {guest.game === "dance" ? (
-        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} tv={tv} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
+        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} sound={bit.sound} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
         playing && <Piece key={bit.seed} guest={guest} {...bit} tv={tv} onOver={(how) => over.current(how)} />
       )}
@@ -132,25 +146,26 @@ class Safe extends Component<{ children: ReactNode; fallback: ReactNode }, { bro
   }
 }
 
-/** Before it is there; or it won't come. */
-function Wait({ guest, lang, tv, lost = false, onAgain, onQuit }: { guest: Guest; lang: Lang; tv: boolean; lost?: boolean; onAgain?: () => void; onQuit: () => void }) {
+/** Before it is there; or it won't come; or it came after their tap, and a phone wants another for the sound. */
+function Wait({ guest, lang, tv, lost = false, onAgain, onStart, onQuit }: { guest: Guest; lang: Lang; tv: boolean; lost?: boolean; onAgain?: () => void; onStart?: () => void; onQuit: () => void }) {
   const zh = lang === "zh";
+  const on = lost ? onAgain : onStart;
   return (
     <div className="tg-wait" role="status">
       <GuestPic guest={guest} />
       <h2>{guestName(guest, lang)}</h2>
       <p>
-        {!lost && <LoaderCircle aria-hidden="true" />}
-        {lost ? (zh ? "没加载出来，看看网络" : "It didn't load. Check your internet") : zh ? "马上上场……" : "Coming on…"}
+        {!lost && !onStart && <LoaderCircle aria-hidden="true" />}
+        {lost ? (zh ? "没加载出来，看看网络" : "It didn't load. Check your internet") : onStart ? (zh ? "准备好了" : "It's ready") : zh ? "马上上场……" : "Coming on…"}
       </p>
       {!tv && (
         <div className="tg-foot">
           <Button tone="quiet" size="lg" onClick={onQuit}>
             {zh ? "不玩了" : "Never mind"}
           </Button>
-          {lost && onAgain && (
-            <Button size="lg" onClick={onAgain}>
-              {zh ? "再试一次" : "Try again"}
+          {on && (
+            <Button size="lg" onClick={on}>
+              {lost ? (zh ? "再试一次" : "Try again") : zh ? "开始" : "Start"}
             </Button>
           )}
         </div>
@@ -159,90 +174,117 @@ function Wait({ guest, lang, tv, lost = false, onAgain, onQuit }: { guest: Guest
   );
 }
 
-/** What 一起跳's page puts on its window (games/party-server/src/client/tv/bit.ts: PartyBit), and what it says of itself. */
-type PartyBit = { start: (o?: { people?: { name: string; color: string }[] }) => void; skip: () => void; stop: () => void };
-type BitIs = "here" | "on" | "dance" | "over" | "gone";
+/**
+ * What 一起跳's page and the page it's in say to each other (games/party-server/src/client/act-link.ts: the two are built apart). It asks
+ * `window.partyAct` here what to dance and who with, and says how far it is; `window.partyActPage` in there is what it can be told.
+ */
+type ActStep = "wait" | "title" | "learn" | "cue" | "dance" | "over" | "gone";
+type ActAsk = { dance: string; who: { id: string; name: string; color: string; hat?: string }[]; lang: Lang; sound: boolean; by?: string };
+type ActHost = { ask(): ActAsk; on(): boolean; audio(): { ctx: AudioContext; clock: () => number } | null; at(step: ActStep): void };
+type ActPage = { go(): void; skip(): void; stop(): void; speak(lang: Lang): void };
+type Linked = Window & { partyAct?: ActHost; partyActPage?: ActPage };
 /** nothing heard from it by then: it isn't coming */
 const LOST_MS = 14_000;
+/** more than this many names lie over each other on a phone's stage; a big screen has room for a whole table */
+const ON_A_PHONE = 8;
+/** a page that has played is changed for a fresh one this long after (making its stage is heavy, and the card is just coming back) */
+const FRESH_MS = 1500;
 
-function Dance({ song, guest, lang, people, tv, playing, go, onGo, onOver, ref }: { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; tv: boolean; playing: boolean; go: boolean; onGo?: () => void; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> }) {
+type DanceProps = { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; by?: string; tv: boolean; sound: boolean; playing: boolean; go: boolean; onGo?: () => void; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> };
+
+function Dance({ song, guest, lang, people, by, tv, sound, playing, go, onGo, onOver, ref }: DanceProps) {
   const frame = useRef<HTMLIFrameElement>(null);
-  // (the page is asked for once: another language on the way would start it over)
-  const [said] = useState(lang);
-  /** a page plays once: a new one waits for the next time */
   const [take, setTake] = useState(0);
-  const [is, setIs] = useState<BitIs | "coming" | "lost">("coming");
-  const begun = useRef(false);
+  const [is, setIs] = useState<ActStep | "coming" | "lost">("coming");
+  const live = useRef({ song, lang, people, by, sound, playing, onGo, onOver });
+  live.current = { song, lang, people, by, sound, playing, onGo, onOver };
   const page = () => {
     try {
-      return (frame.current?.contentWindow as (Window & { partyBit?: PartyBit }) | null | undefined)?.partyBit;
+      return (frame.current?.contentWindow as Linked | null | undefined)?.partyActPage;
     } catch {
       // (what came in its place isn't ours to look into: the browser's own "can't be reached")
       return undefined;
     }
   };
-  const start = () => {
-    const bit = page();
-    if (begun.current || !bit) return;
-    begun.current = true;
-    // (no names in its address: they're handed over)
-    bit.start({ people: people.map(({ name, color }) => ({ name, color })) });
-  };
+  const start = () => page()?.go();
   useImperativeHandle(ref, () => ({ tap: start }));
 
-  const over = useRef(onOver);
-  over.current = onOver;
-  const going = useRef(onGo);
-  going.current = onGo;
-  useEffect(() => {
-    const hear = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
-      const now = (e.data as { bit?: BitIs } | null)?.bit;
-      if (now === "dance") going.current?.();
-      if (now === "here" || now === "on" || now === "dance") setIs(now);
-      else if (now === "over" || now === "gone") over.current("done");
+  // what it asks of this page: here before its script runs
+  useLayoutEffect(() => {
+    const here = window as Linked;
+    const host: ActHost = {
+      ask: () => {
+        const { song, people, lang, sound, by } = live.current;
+        return { dance: song, who: (tv ? people : people.slice(0, ON_A_PHONE)).map(({ id, name, color, hat }) => ({ id, name, color, hat })), lang, sound, by };
+      },
+      // (it came after their tap: it may begin by itself where sound can. An iPhone's is lent to the song by now, lendSound, and the page's
+      // own wants a tap, which Wait has a button for)
+      on: () => live.current.playing && (tv || !live.current.sound || audioRunning()),
+      audio: () => {
+        const b = audioRunning() ? bus() : null;
+        return b && { ctx: b.c, clock: () => performance.now() };
+      },
+      at: (step) => {
+        setIs(step);
+        if (step === "cue" || step === "dance") live.current.onGo?.();
+        if (step === "gone" && live.current.playing) live.current.onOver("done");
+      },
     };
-    window.addEventListener("message", hear);
-    return () => window.removeEventListener("message", hear);
-  }, []);
-  // it wasn't there yet when they tapped, or no tap started it (a big screen)
+    here.partyAct = host;
+    return () => {
+      if (here.partyAct === host) delete here.partyAct;
+    };
+  }, [tv]);
+
+  // a big screen has no tap of its own to begin in
   useEffect(() => {
-    if (playing && is === "here") start();
+    if (playing && tv && is === "wait") start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, is]);
+  }, [playing, tv, is]);
   useEffect(() => {
-    if (playing && go && is === "on") page()?.skip();
+    if (playing && go && (is === "title" || is === "learn")) page()?.skip();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, go, is]);
+  useEffect(() => page()?.speak(lang), [lang]);
   useEffect(() => {
     if (!playing || is !== "coming") return;
     const id = window.setTimeout(() => setIs("lost"), LOST_MS);
     return () => window.clearTimeout(id);
   }, [playing, is]);
   const fresh = () => {
-    begun.current = false;
     setIs("coming");
     setTake((n) => n + 1);
   };
-  const was = useRef(playing);
+  // a page plays once. It's over, or somebody stopped it: the song fades as the card comes back, and a new page waits for the next time
+  const was = useRef(false);
   useEffect(() => {
-    if (was.current && !playing) fresh();
-    was.current = playing;
+    if (playing) {
+      was.current = true;
+      if (is === "gone" || is === "lost") fresh();
+      return;
+    }
+    if (!was.current) return;
+    was.current = false;
+    page()?.stop();
+    const id = window.setTimeout(fresh, FRESH_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing]);
 
-  const up = is === "on" || is === "dance";
+  const up = is !== "coming" && is !== "lost" && is !== "wait";
   return (
     <>
       <iframe
         key={take}
         ref={frame}
         className="tg-frame"
-        src={`/party/bit?song=${song}&lang=${said}${tv ? "&tv" : ""}`}
+        // (no names in its address: it asks for them)
+        src={`/party/act${tv ? "?tv" : ""}`}
         title={guestName(guest, lang)}
         allow="autoplay; fullscreen; encrypted-media; screen-wake-lock"
         data-up={up || undefined}
       />
-      {playing && !up && <Wait guest={guest} lang={lang} tv={tv} lost={is === "lost"} onAgain={fresh} onQuit={() => over.current("done")} />}
+      {playing && !up && <Wait guest={guest} lang={lang} tv={tv} lost={is === "lost"} onAgain={fresh} onStart={is === "wait" && !tv ? start : undefined} onQuit={() => onOver("done")} />}
     </>
   );
 }

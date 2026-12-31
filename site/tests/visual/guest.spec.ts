@@ -5,32 +5,38 @@ import { expect, NOW, players, test } from './fixtures';
 
 /*
  * 真心话大冒险, 串场 (src/games/guest/): a card brings a piece of another game over the table, and the card is there again after it. 一起跳's
- * page (changle.ca/party/bit) isn't on this server: a stand-in says what it says, and remembers what it was asked.
+ * page (changle.ca/party/act) isn't on this server: a stand-in says what it says (games/party-server/src/client/act-link.ts), and
+ * remembers what it was asked.
  */
 const PAGE = `<!doctype html><title>stand-in</title><script>
   window.asked = [];
-  const tell = (is) => parent.postMessage({ bit: is, song: '' }, location.origin);
-  window.partyBit = {
-    start: (o) => { asked.push({ what: 'start', inTap: navigator.userActivation.isActive, people: o.people }); tell('on'); },
-    skip: () => { asked.push({ what: 'skip' }); tell('dance'); },
-    stop: () => tell('gone'),
+  let step = '';
+  window.to = (s) => { step = s; parent.partyAct.at(s); };
+  window.partyActPage = {
+    go: () => { if (step !== 'wait') return; asked.push({ what: 'go', inTap: navigator.userActivation.isActive, ...parent.partyAct.ask() }); to('title'); },
+    skip: () => { asked.push({ what: 'skip' }); to('cue'); },
+    stop: () => { if (step && step !== 'wait' && step !== 'over' && step !== 'gone') to('gone'); },
+    speak: () => {},
   };
-  tell('here');
+  to('wait');
+  if (parent.partyAct.on()) partyActPage.go();
 </script>`;
-type Asked = { what: string; inTap?: boolean; people?: { name: string; color: string }[] };
+type Asked = { what: string; inTap?: boolean; dance?: string; by?: string; who?: { name: string; color: string }[] };
+const ACT = /\/party\/act(\?|$)/;
 
 /** The game as this phone kept it, with this dare on the table: Ann is up. Null: the bottle is there to be spun. */
-async function table(page: Page, guest: Guest | null, heat = 1) {
+async function table(page: Page, guest: Guest | null, { heat = 1, sound = false } = {}) {
   const prompt = guest && GUEST_DARES.find(c => c.heat === heat && !c.season && JSON.stringify(c.guest) === JSON.stringify(guest));
   const kept = {
     v: 1, at: NOW, table: players.map(p => `${p.id}:${p.name}`).join('|'),
     data: { heat, phase: prompt ? 'card' : 'spin', kind: 'dare', prompt, chosen: 1, last: 'p1', picked: { p1: 1 }, swapped: [], ownLeft: [], piles: { dare1: [1, 2, 3] }, sizes: deckSizes(), tally: {}, been: [] },
   };
-  await page.addInitScript(([people, game]) => {
-    localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', sound: false, music: false, players: people }));
+  await page.addInitScript(([people, game, sound]) => {
+    if (window !== parent) return;
+    localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', sound, music: false, players: people }));
     localStorage.setItem('changle.game.truth', game as string);
-  }, [players, JSON.stringify(kept)] as const);
-  await page.route('**/party/bit?*', route => route.fulfill({ contentType: 'text/html', body: PAGE }));
+  }, [players, JSON.stringify(kept), sound] as const);
+  await page.route(ACT, route => route.fulfill({ contentType: 'text/html', body: PAGE }));
   await page.goto('/g/truth-or-dare/play');
   await page.getByRole('button', { name: '继续这局' }).click();
   await expect(page.locator('.td')).toBeVisible();
@@ -38,11 +44,12 @@ async function table(page: Page, guest: Guest | null, heat = 1) {
 const stage = (page: Page) => page.locator('.tg-stage');
 const dance = async (page: Page) => (await page.locator('.tg-frame').elementHandle())!.contentFrame();
 const asked = async (page: Page) => (await dance(page))!.evaluate(() => (window as unknown as { asked: Asked[] }).asked);
-/** the page in the frame says how far it is */
-const says = async (page: Page, bit: string) => (await dance(page))!.evaluate(is => parent.postMessage({ bit: is, song: '' }, location.origin), bit);
+/** the page in the frame is this far now */
+const says = async (page: Page, ...steps: string[]) => (await dance(page))!.evaluate(all => all.forEach(s => (window as unknown as { to: (s: string) => void }).to(s)), steps);
 /** (for 0.4 s after a change a tap does nothing: the second one of a double tap) */
 const settled = (page: Page) => page.waitForTimeout(550);
-const there = (page: Page) => expect.poll(async () => (await dance(page))?.evaluate(() => 'partyBit' in window)).toBe(true);
+/** a page that hasn't been used waits in the frame */
+const there = (page: Page) => expect.poll(async () => (await dance(page))?.evaluate(() => 'partyActPage' in window && (window as unknown as { asked: Asked[] }).asked.length).catch(() => null)).toBe(0);
 
 test('Gangnam Style comes over the table in the tap, and the card is back after it', async ({ page }) => {
   await table(page, { game: 'dance', song: 'song-gangnam-style' });
@@ -52,13 +59,14 @@ test('Gangnam Style comes over the table in the tap, and the card is back after 
   await page.getByRole('button', { name: '开始跳' }).click();
   await expect(stage(page)).toBeVisible();
   const [first] = await asked(page);
-  // (an iPhone lets the song out only when it begins inside the tap itself)
-  expect(first).toMatchObject({ what: 'start', inTap: true });
-  expect(first.people!.map(p => p.name), 'whoever is up comes on first').toEqual(['Ann', '小明', 'Ben', '小雨', 'Cathy']);
-  expect(first.people!.every(p => /^#[0-9a-f]{6}$/i.test(p.color))).toBe(true);
+  // (an iPhone lets sound out only when it begins inside the tap itself)
+  expect(first).toMatchObject({ what: 'go', inTap: true, dance: 'song-gangnam-style', by: 'Ann 的大冒险' });
+  expect(first.who!.map(p => p.name), 'whoever is up comes on first').toEqual(['Ann', '小明', 'Ben', '小雨', 'Cathy']);
+  expect(first.who!.every(p => /^#[0-9a-f]{6}$/i.test(p.color))).toBe(true);
   expect(page.locator('.tg-frame'), 'no names in its address').not.toHaveAttribute('src', /Ann/);
-  await says(page, 'dance');
-  await says(page, 'over');
+  await says(page, 'learn', 'cue', 'dance', 'over');
+  await expect(stage(page), 'the last cheer is part of it').toBeVisible();
+  await says(page, 'gone');
   await expect(stage(page)).toBeHidden();
   await expect(page.locator('.td-guest-foot')).toContainText('跳完了');
   // once more, with a page that hasn't been used; and the phone's own back stops it without leaving the game
@@ -66,7 +74,7 @@ test('Gangnam Style comes over the table in the tap, and the card is back after 
   await settled(page);
   await page.getByRole('button', { name: '再来一遍' }).click();
   await expect(stage(page)).toBeVisible();
-  expect((await asked(page)).map(a => a.what)).toEqual(['start']);
+  expect((await asked(page)).map(a => a.what)).toEqual(['go']);
   await page.waitForTimeout(600);
   await page.goBack();
   await expect(stage(page)).toBeHidden();
@@ -80,20 +88,40 @@ test('Gangnam Style comes over the table in the tap, and the card is back after 
 test('a page that never comes says so, and there is a way on', async ({ page }) => {
   await table(page, { game: 'dance', song: 'song-macarena' });
   // (this server's own page is what comes for an address it doesn't have)
-  await page.route('**/party/bit?*', route => route.fulfill({ status: 404, contentType: 'text/html', body: 'nothing here' }));
+  await page.route(ACT, route => route.fulfill({ status: 404, contentType: 'text/html', body: 'nothing here' }));
   await page.locator('.td-swap', { hasText: '换一张' }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: '继续这局' }).click();
   await page.getByRole('button', { name: '开始跳' }).click();
   await expect(stage(page)).toContainText('马上上场');
   await expect(stage(page)).toContainText('没加载出来', { timeout: 20_000 });
-  await page.route('**/party/bit?*', route => route.fulfill({ contentType: 'text/html', body: PAGE }));
+  await page.route(ACT, route => route.fulfill({ contentType: 'text/html', body: PAGE }));
   await page.getByRole('button', { name: '再试一次' }).click();
   // it begins by itself as soon as it is there
   await expect.poll(async () => (await asked(page).catch(() => [])).length).toBe(1);
   await says(page, 'gone');
   await expect(stage(page)).toBeHidden();
   await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
+});
+
+test('on an iPhone, a page that comes after the tap asks for another: sound starts in a tap', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1' }));
+  let send = () => {};
+  const coming = new Promise<void>(ok => (send = ok));
+  await table(page, { game: 'dance', song: 'song-ymca' }, { sound: true });
+  await page.route(ACT, async route => {
+    await coming;
+    await route.fulfill({ contentType: 'text/html', body: PAGE });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '继续这局' }).click();
+  await page.getByRole('button', { name: '开始跳' }).click();
+  await expect(stage(page)).toContainText('马上上场');
+  send();
+  await expect(stage(page)).toContainText('准备好了');
+  await stage(page).getByRole('button', { name: '开始' }).click();
+  await expect(page.locator('.tg-frame')).toHaveAttribute('data-up', 'true');
+  expect((await asked(page))[0]).toMatchObject({ what: 'go', inTap: true });
 });
 
 test('全桌来一段: any time between two spins, and the bottle goes on', async ({ page }) => {
@@ -112,8 +140,10 @@ test('全桌来一段: any time between two spins, and the bottle goes on', asyn
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.waitForTimeout(700);
   await expect(stage(page), 'the sheets it was started from close without it').toBeVisible();
-  expect((await asked(page))[0]).toMatchObject({ what: 'start', inTap: true });
-  await says(page, 'over');
+  const [first] = await asked(page);
+  expect(first).toMatchObject({ what: 'go', inTap: true, dance: 'song-yi-xiao-jiang-hu' });
+  expect(first.by, "nobody's dare: the whole table's").toBeUndefined();
+  await says(page, 'dance', 'over', 'gone');
   await expect(stage(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Ann 来转' })).toBeEnabled();
 });

@@ -3,8 +3,8 @@
  * 我们这个其他游戏里面来套用，比如可以有给大家来一个江南style，然后一起跳的相对应功能就能短暂的切过来教玩家跳，结束后还能继续真心话大冒险").
  * The card says what to do; its button brings the other game over the table for a minute (games/guest/), and then the bottle goes on.
  *
- *   dance   一起跳: its teacher teaches two moves, then the song's chorus (games/party-server/src/shared/bits.ts has the songs;
- *           tests/guests.test.ts keeps the two lists the same)
+ *   dance   一起跳: its teacher teaches two moves, then the song's chorus (games/party-server/src/shared/act.ts: every song it can lend,
+ *           and which part; tests/guests.test.ts looks for each of these there)
  *   freeze  木头人蹦迪: the music stops three times
  *   crack   憋住别笑: the phone's camera watches the one who was picked while everybody tries to make them laugh
  *   topoff  顶住了: the phone is a glass of water on their forehead

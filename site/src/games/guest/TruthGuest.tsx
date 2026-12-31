@@ -21,6 +21,9 @@ export function lightOf(guest: Guest): CSSProperties {
 }
 export const guestName = (guest: Guest, lang: Lang) => (guest.game === "dance" ? DANCE_SONGS[guest.song].name : GUESTS[guest.game].name)[lang];
 
+/** Over the dance's title: whose dare it is. */
+export const dareOf = (name: string, lang: Lang) => (lang === "zh" ? `${name} 的大冒险` : `${name}'s dare`);
+
 /** Who comes on: a song's teacher in the clothes for it (一起跳's own pictures; its toy if they're out of reach), or the game's toy. */
 export function GuestPic({ guest, className }: { guest: Guest; className?: string }) {
   const [lost, setLost] = useState(false);

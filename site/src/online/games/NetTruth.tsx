@@ -18,7 +18,7 @@ import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
 import { GuestList } from "../../games/guest/GuestList";
 import { GuestStage, type GuestHandle } from "../../games/guest/GuestStage";
-import { GuestFoot, watchSays } from "../../games/guest/TruthGuest";
+import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { amongThem, FeastPill, useFeast } from "../../games/TruthFest";
@@ -847,6 +847,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
           key={stageGuest.game === "dance" ? stageGuest.song : stageGuest.game}
           ref={guestStage}
           guest={stageGuest}
+          by={cardGuest ? dareOf(nameOf(v.chosen), lang) : undefined}
           playing={!!lent}
           go={onMine && show?.go}
           onGo={() => onMine && g("showGo")}

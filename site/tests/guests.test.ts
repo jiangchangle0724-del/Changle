@@ -1,12 +1,12 @@
 /*
  * 真心话大冒险's dares played with a piece of another game (src/data/truthGuests.ts). Run with `npx tsx tests/guests.test.ts`
- *  1. The songs are the ones 一起跳 has a short turn of (games/party-server/src/shared/bits.ts), under its own names and colours.
+ *  1. The songs are ones 一起跳 lends (games/party-server/src/shared/act.ts), in its stage's colours and at their own speed, and none takes long.
  *  2. The cards: whole sentences in both languages, short enough for a card with a stage on it, and what each heat may ask.
  *  3. What another phone names is one of them, or nothing.
  *  4. The site's pages may have 一起跳's page in a frame, and only there.
  */
 import { existsSync } from "node:fs";
-import { BIT_SONGS } from "../../games/party-server/src/shared/bits";
+import { actOf } from "../../games/party-server/src/shared/act";
 import { songById } from "../../games/party-server/src/shared/songs";
 import { themeOf } from "../../games/party-server/src/shared/themes";
 import { csp } from "../scripts/csp";
@@ -25,11 +25,13 @@ function ok(cond: unknown, msg: string) {
 
 // 1. the songs
 const songs = Object.keys(DANCE_SONGS);
-ok([...songs].sort().join() === [...BIT_SONGS].sort().join(), `${songs.length} songs, the ones 一起跳 can lend (only here: ${songs.filter((s) => !BIT_SONGS.includes(s))}; only there: ${BIT_SONGS.filter((s) => !DANCE_SONGS[s])})`);
 for (const id of songs) {
   const mine = DANCE_SONGS[id];
   const theirs = songById(id)!;
   const theme = themeOf(id);
+  const act = actOf(id);
+  const all = act ? (act.lessonMs + act.danceMs) / 1000 : 0;
+  ok(!!act?.video && all > 35 && all < 85, `${mine.name.en}: 一起跳 lends it, ${all.toFixed(0)} s of it`);
   ok(mine.a === theme.a && mine.b === theme.b && mine.neon === theme.neon, `${mine.name.en}: lit as on 一起跳's stage`);
   ok(Math.abs(mine.bpm - theirs.bpm) < 0.6, `${mine.name.en}: at its own speed (${mine.bpm}, ${theirs.bpm})`);
   ok(existsSync(new URL(`../../games/party-server/assets/covers/${id}.webp`, import.meta.url)), `${mine.name.en}: its dancer has a picture`);

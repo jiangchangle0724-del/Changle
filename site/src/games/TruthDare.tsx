@@ -29,7 +29,7 @@ import { UI } from "../i18n";
 import { Button, Pill } from "../ui";
 import { GuestList } from "./guest/GuestList";
 import { GuestStage, type GuestHandle } from "./guest/GuestStage";
-import { GuestFoot } from "./guest/TruthGuest";
+import { dareOf, GuestFoot } from "./guest/TruthGuest";
 import { useTruthAi, type AiCard } from "./truthAi";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "./TruthCard";
 import { Dumpling, type Face } from "./TruthDumpling";
@@ -958,6 +958,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           key={cardGuest ? drawn : stageGuest.game === "dance" ? stageGuest.song : stageGuest.game}
           ref={guestStage}
           guest={stageGuest}
+          by={cardGuest && who ? dareOf(who.name, lang) : undefined}
           playing={!!show}
           lang={lang}
           heat={heat}

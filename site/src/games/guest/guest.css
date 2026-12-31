@@ -255,6 +255,7 @@
   overflow: hidden;
   background: radial-gradient(120% 76% at 50% 104%, color-mix(in oklab, var(--b) 74%, var(--night)), var(--night) 74%);
   color: var(--moon);
+  outline: none;
   opacity: 0;
   visibility: hidden;
   transition:

@@ -1,7 +1,7 @@
 import { Dices, Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GuestStage } from "../../games/guest/GuestStage";
-import { GuestFoot, watchSays } from "../../games/guest/TruthGuest";
+import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
 import { CardArt, TruthCard, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { FeastPill } from "../../games/TruthFest";
@@ -344,6 +344,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           key={lent.game === "dance" ? lent.song : lent.game}
           tv
           guest={lent}
+          by={v.phase === "card" ? dareOf(name(v.chosen), lang) : undefined}
           playing={show?.on === "tv"}
           go={show?.go}
           onGo={() => g("showGo", { at: show?.at })}
