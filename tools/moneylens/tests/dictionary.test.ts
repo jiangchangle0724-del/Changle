@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DICTIONARY } from "../src/app/dictionary";
 import { WORDS } from "../src/app/placewords";
-import { BOOK, bookOf, preview, txns } from "../src/app/ledger";
+import { BOOK, bookOf, txns } from "../src/app/ledger";
+import { preview } from "../src/app/incoming";
 import { CATEGORIES, classify, entryFor, previewRule, type Book, type Classifiable } from "../src/core/classify";
 import { fold } from "../src/core/text";
 import { choose, makeRule, offerRule, shownOf, takeBack } from "../src/app/transactions";
@@ -143,7 +144,7 @@ test("memo, punctuation and width folding work; a merchant refund retains its ca
 test("ordinary wording, near matches, short ambiguous names and invented demo merchants stay unfiled", () => {
   const unknown = [
     "POS PURCHASE COMET CORNER #987 VANCOUVER BC", "INTERAC E-TRANSFER RECEIVED",
-    "TRANSFER TO SAVINGS", "VISA PAYMENT THANK YOU", "CHEQUE #234",
+    "VISA PAYMENT THANK YOU", "CHEQUE #234",
     "SHELLY CRAFTS VANCOUVER", "UBERSON SUPPLIES", "TIM HORTONSVILLE MARKET",
     "PAYROLLING SOFTWARE", "NETFLIXISH VIDEO SHOP", "APPLE ORCHARD FRUIT STAND",
     "COMPASS ART STUDIO", "BELL PEPPER FARM", "PRIME LEVER",

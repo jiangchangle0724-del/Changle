@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house|-cup|-cam].mp3 and src/games/rogueHostLines.ts.
+"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house|-cup|-cam|-wc].mp3 and src/games/rogueHostLines.ts.
 
 He (a 团子, by the sound of him) calls every card as it lands, so nobody has to lean over the phone to
 read it, and referees the rounds. Three files a language, fetched only when a table needs them: the
 thirteen cards as they come (and the calls), the same for a table with its own penalty (`pay`: nobody is
 told to drink), and the other ways of playing a rank (`house`); the king's cup (`cup`) has one of its own,
-and so has what the camera saw (`cam`).
+and so have what the camera saw (`cam`) and the fight for the bathroom pass (`wc`).
 
 Made the way scripts/freeze_voice.py makes 木头人蹦迪's voice, with its helpers: Kokoro (Apache-2.0, a
 small open speech model that runs on this computer; LICENSES.md). Set-up and models: see there. Then:
@@ -105,6 +105,13 @@ LINES = {
             "both": ("抓到了，两个！别想赖！", 1.1),
             "steady": ("可以啊，没人动！", 1.12),
         },
+        # 抢票: the 8 whose pass can be snatched, somebody after it, and who has it in the end (nobody drinks in these)
+        "wc": {
+            "snatch": "厕所票！拿稳了，小心被抢！",
+            "duel": ("抢票！手放好！", 1.14),
+            "stolen": ("抢到了！票换人了！", 1.12),
+            "kept": ("没抢到！票还在！", 1.12),
+        },
     },
     "en": {
         "base": {
@@ -178,6 +185,12 @@ LINES = {
             "caught": "Gotcha! You moved!",
             "both": "Gotcha! Both of you!",
             "steady": "Wow! Nobody moved!",
+        },
+        "wc": {
+            "snatch": "Bathroom pass! Hold on tight, they'll grab it!",
+            "duel": "Pass fight! Hands ready!",
+            "stolen": "Snatched! It's yours now!",
+            "kept": "Nice try! It stays right here!",
         },
     },
 }
@@ -295,7 +308,7 @@ def main():
         return
     with open(TS, "w") as f:
         f.write("/** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */\n")
-        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\" | \"cup\" | \"cam\", HostFile>> = {\n")
+        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\" | \"cup\" | \"cam\" | \"wc\", HostFile>> = {\n")
         for lang, files in table.items():
             f.write(f"  {lang}: {{\n")
             for part, (file, where) in files.items():

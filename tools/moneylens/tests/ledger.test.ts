@@ -1,7 +1,8 @@
 // A statement's way into the store: the preview, then what the person confirmed (IMP-6). Every value is invented.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOOK, accounts, bookOf, groupOf, imports, preview, save, txns } from "../src/app/ledger";
+import { BOOK, accounts, bookOf, groupOf, imports, txns } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { overviewOf } from "../src/app/overview";
 import { whose } from "../src/app/whose";
 import { choose, makeRule, offerRule, removeImport, removeTwice, setUnpaired, shownOf, splitLine } from "../src/app/transactions";

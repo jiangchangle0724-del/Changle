@@ -143,5 +143,10 @@ for (const { width, height, lang } of phones) {
     await expect(page.locator('.psp-foot .psp-clue')).toBeVisible();
     await still('the team guesses');
     await expect(page.locator('body')).not.toContainText(lang === 'zh' ? '其实还有' : 'also meant');
+    // a big screen nobody has tapped yet: a line over the game says so, and the cards make room for it
+    if (height < 600) return;
+    at.big(true, true);
+    await expect(page.locator('.is-unheard')).toBeVisible();
+    await expect.poll(() => inView(page)).toEqual([]);
   });
 }

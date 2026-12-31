@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { DANCE_BEATS, type Look } from "./dancer/dances";
-import { gels, makeScreen } from "./film/draw";
+import { gels, HIGH_M, makeScreen } from "./film/draw";
 import { fetchFilm, Reel } from "./film/reel";
 import { FILMS, filmAt, filmFile, filmRate, idleFilm, type FilmId } from "./film/films";
 import { anyGl, glOf, ratioFor, SLOW_MS, watchFrames } from "./robot3d";
@@ -23,6 +23,8 @@ const LATE = 0.3;
 const SETTLE_MS = 10_000;
 /** Too slow twice running, she's shown every second frame, then every third, every fourth at the most (what's between is drawn all the same); still too slow, the drawn figure. */
 const EVERY = 4;
+/** The follow spot goes this much of the way with her (its pool wider than she goes): she moves in the light, not the floor under her. */
+const SPOT = 0.45;
 /** How many films are kept (each four or five megabytes). */
 const KEEP = 4;
 
@@ -103,6 +105,9 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       return Number.isFinite(v) ? v : or;
     };
     let tall = 1;
+    /** the stage's pixels to a metre of hers */
+    let perM = 310;
+    let slid = "";
     let gel = "";
     let lamps = gels("#b072ff");
     let beamK = 0.9;
@@ -137,6 +142,7 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
         if (w && h && (canvas.width !== w || canvas.height !== h)) Object.assign(canvas, { width: w, height: h });
         // (her frame as high as her place on the stage; the canvas goes on below it, for the floor. Measured once a second: every frame it made the page lay itself out)
         tall = (coach?.clientHeight || el.clientHeight) / (el.clientHeight || 1);
+        perM = (coach?.clientHeight || el.clientHeight) / HIGH_M;
       }
       const b = clock.beat();
       const on = Number.isFinite(b) && b >= 0;
@@ -188,7 +194,8 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
             }
         }
       }
-      const place = cur.reel.place(beatOf(cur.film, cur.reel));
+      const now = beatOf(cur.film, cur.reel);
+      const place = cur.reel.place(now);
       const p = cur.reel.at(place.frame);
       if (p && p.frame !== cur.frame) {
         // (the one after is the one she's at now: it's on the screen already)
@@ -231,7 +238,11 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       const { width: w } = canvas;
       const high = canvas.height * tall;
       const wide = (high * cur.reel.film.head.w) / cur.reel.film.head.h;
-      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, far: cur.reel.film.head.far, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
+      // where the dance takes her: her canvas goes with her (it's only as wide as her arms), her feet stay on the floor
+      const aside = cur.reel.aside(now);
+      const slide = aside ? `translate3d(${(aside * perM).toFixed(2)}px, 0, 0)` : "";
+      if (slide !== slid) el.style.transform = slid = slide;
+      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, far: cur.reel.film.head.far, spotAt: ((SPOT - 1) * aside * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
       if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null });
     };
     raf = requestAnimationFrame(frame);

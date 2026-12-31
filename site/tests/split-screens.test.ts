@@ -38,7 +38,7 @@ import { inLedger, summaryOf } from "../src/split/summary";
 import { addExpense, addMember, addTransfer, editExpense, inAnyEntry, LEDGER_NAME_MAX, NAME_MAX, nameTaken, NOTE_MAX, paidId, putBack, removeMember, renameLedger, renameMember, startLedger, takeOut, tidy } from "../src/split/ops";
 import { asRateText, lastPaidIn, paidInOf, rateText, RECENT, settled, startingRate, todaysRate } from "../src/split/rates";
 import { SESSION_KEY } from "../src/split/net";
-import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/history";
+import { historyOf, RESTORE_DAYS, whenInLine, whenText, type Logged } from "../src/split/history";
 import { dayText, gathered, isStale, pictureOf, POSTER_URL, stepsPrint, type Made, type Picture } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
@@ -1106,6 +1106,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // when, as the record says it
   const at = (d: number, h: number, mi: number, y = 2026, mo = 10) => new Date(y, mo, d, h, mi).getTime();
   eq([whenText(at(14, 9, 5), clock, "zh"), whenText(at(13, 21, 30), clock, "zh"), whenText(at(2, 8, 0), clock, "zh"), whenText(at(30, 18, 0, 2025, 11), clock, "zh")], ["今天 09:05", "昨天 21:30", "11月2日 08:00", "2025年12月30日 18:00"], "when, in 中文: today, yesterday, a day this year, a day another year");
+  eq([whenText(at(15, 17, 5), clock, "zh"), whenInLine(at(15, 17, 5), clock, "en").replace(/\s/g, " "), whenInLine(at(14, 22, 25), clock, "en").replace(/\s/g, " "), whenInLine(at(2, 8, 0), clock, "en").replace(/\s/g, " ")], ["明天 17:05", "tomorrow 5:05 p.m.", "today 10:25 p.m.", "Nov 2 8:00 a.m."], "and tomorrow, of what is still to come; small in the middle of a line in English");
   eq([whenText(at(14, 9, 5), clock, "en"), whenText(at(13, 21, 30), clock, "en"), whenText(at(2, 8, 0), clock, "en")].map((x) => x.replace(/\s/g, " ")), ["Today 9:05 a.m.", "Yesterday 9:30 p.m.", "Nov 2 8:00 a.m."], "and in English");
 
   // the record as the server answers it
@@ -1930,18 +1931,18 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
 
 // ---------- 29. 催一下: a friendly reminder, its words, where it goes, and what this phone keeps ----------
 {
-  const r = { who: "Koto", ledger: "Ashley 生日", amount: "$41.44" };
-  eq(reminderText(r, "zh"), "Hi Koto，Ashley 生日的账还有 $41.44 没转给我，方便的时候转一下就好，谢谢！", "the reminder: the debt, friendly");
+  const r = { who: "Nora", ledger: "Emma 生日", amount: "$36.50" };
+  eq(reminderText(r, "zh"), "Hi Nora，Emma 生日的账还有 $36.50 没转给我，方便的时候转一下就好，谢谢！", "the reminder: the debt, friendly");
   eq(
     reminderText({ ...r, pay: "steve@gmail.com", link: "https://changle.ca/split/abc#v=xyz" }, "en").split("\n"),
-    ["Hi Koto, a friendly reminder about Ashley 生日: $41.44 still to send my way, whenever it suits you. Thanks!", "You can send it to: steve@gmail.com", "All the details: https://changle.ca/split/abc#v=xyz"],
+    ["Hi Nora, a friendly reminder about Emma 生日: $36.50 still to send my way, whenever it suits you. Thanks!", "You can send it to: steve@gmail.com", "All the details: https://changle.ca/split/abc#v=xyz"],
     "with how to pay and the 查看链接, each on a line of its own, in English",
   );
   eq(reminderText({ ...r, link: null }, "zh").includes("\n"), false, "no 收款方式 and no link: the one line");
   // the site's email (tools/split, remind): the subject, the reminder without the link (the mail's button has it), and who it is from
   eq(
     mailOf({ ...r, from: "Steve", pay: "steve@gmail.com", link: "https://changle.ca/split/abc#v=xyz" }, "zh"),
-    { subject: "Ashley 生日的账", text: "Hi Koto，Ashley 生日的账还有 $41.44 没转给我，方便的时候转一下就好，谢谢！\n收款方式：steve@gmail.com\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。" },
+    { subject: "Emma 生日的账", text: "Hi Nora，Emma 生日的账还有 $36.50 没转给我，方便的时候转一下就好，谢谢！\n收款方式：steve@gmail.com\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。" },
     "the site's email: the reminder, then who it is from and that a reply reaches them; the link left to the button",
   );
   eq(mailOf({ ...r, from: "Steve" }, "en").text.split("\n\n")[1], "Steve sent you this through All Square on changle.ca. Reply to this email to reach Steve.", "and in English");
@@ -1952,7 +1953,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     "a phone: seven to fifteen digits, with spaces, dots, dashes, brackets and a + in front; not five digits, a letter, too many, or none",
   );
   eq(
-    [isEmail("koto@gmail.com"), isEmail(" Koto.Li+split@mail.co.uk "), isEmail("koto@gmail"), isEmail("koto gmail.com"), isEmail("a@b.com?cc=x@y.com"), isEmail("")],
+    [isEmail("nora@gmail.com"), isEmail(" Nora.Li+split@mail.co.uk "), isEmail("nora@gmail"), isEmail("nora gmail.com"), isEmail("a@b.com?cc=x@y.com"), isEmail("")],
     [true, true, false, false, false, false],
     "an email: the plain kind; not one without a domain, with a space, or with anything an address line could take as more",
   );
@@ -1960,24 +1961,24 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const text = reminderText({ ...r, pay: "e-Transfer & co" }, "zh");
   eq(smsHref("604 555 0123", text), `sms:6045550123?&body=${encodeURIComponent(text)}`, "a text: to the number, with the reminder written (as iPhone and Android both take it)");
   eq(decodeURIComponent(smsHref("604 555 0123", text).split("&body=")[1]), text, "and what it carries is the reminder, & and new lines and all");
-  const mail = mailHref(" koto@gmail.com ", "Ashley 生日的账", text);
-  eq([mail.split("?")[0], decodeURIComponent(/subject=([^&]*)/.exec(mail)![1]), decodeURIComponent(/body=([^&]*)/.exec(mail)![1])], ["mailto:koto@gmail.com", "Ashley 生日的账", text], "an email: to the address, with a subject and the reminder");
+  const mail = mailHref(" nora@gmail.com ", "Emma 生日的账", text);
+  eq([mail.split("?")[0], decodeURIComponent(/subject=([^&]*)/.exec(mail)![1]), decodeURIComponent(/body=([^&]*)/.exec(mail)![1])], ["mailto:nora@gmail.com", "Emma 生日的账", text], "an email: to the address, with a subject and the reminder");
   // kept on this phone only, by name
   const kept = new Map<string, string>();
   const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-  eq(contactOf("Koto", store), { phone: "", email: "" }, "nobody kept yet: empty");
-  keepContact(" koto ", { phone: " 604 555 0123 ", email: "koto@gmail.com" }, store);
-  eq([contactOf("Koto", store), contactOf("KOTO", store), contactOf("Oscar", store)], [{ phone: "604 555 0123", email: "koto@gmail.com" }, { phone: "604 555 0123", email: "koto@gmail.com" }, { phone: "", email: "" }], "kept by name, however it is spaced or cased (so it carries over to Koto's other ledgers)");
-  keepContact("Koto", { phone: "", email: "" }, store);
-  eq([contactOf("Koto", store), JSON.parse(kept.get("lazysusan.split.contacts.v1")!)], [{ phone: "", email: "" }, {}], "both emptied: forgotten");
+  eq(contactOf("Nora", store), { phone: "", email: "" }, "nobody kept yet: empty");
+  keepContact(" nora ", { phone: " 604 555 0123 ", email: "nora@gmail.com" }, store);
+  eq([contactOf("Nora", store), contactOf("NORA", store), contactOf("Leo", store)], [{ phone: "604 555 0123", email: "nora@gmail.com" }, { phone: "604 555 0123", email: "nora@gmail.com" }, { phone: "", email: "" }], "kept by name, however it is spaced or cased (so it carries over to Nora's other ledgers)");
+  keepContact("Nora", { phone: "", email: "" }, store);
+  eq([contactOf("Nora", store), JSON.parse(kept.get("lazysusan.split.contacts.v1")!)], [{ phone: "", email: "" }, {}], "both emptied: forgotten");
   for (let i = 0; i < 305; i++) keepContact(`p${i}`, { phone: "6045550123", email: "" }, store);
   eq([Object.keys(JSON.parse(kept.get("lazysusan.split.contacts.v1")!)).length, contactOf("p0", store).phone, contactOf("p304", store).phone], [300, "", "6045550123"], "at most 300 people kept: the oldest go");
   eq(remindedAt("L1", "k", store), null, "never reminded: nothing to say");
   markReminded("L1", "k", 1764300000000, store);
   eq([remindedAt("L1", "k", store), remindedAt("L2", "k", store)], [1764300000000, null], "reminded: when, for that ledger only");
   kept.set("lazysusan.split.contacts.v1", "not json");
-  eq(contactOf("Koto", store), { phone: "", email: "" }, "kept words that aren't JSON: as if none");
-  eq(contactOf("Koto", null), { phone: "", email: "" }, "and a browser that keeps nothing: none");
+  eq(contactOf("Nora", store), { phone: "", email: "" }, "kept words that aren't JSON: as if none");
+  eq(contactOf("Nora", null), { phone: "", email: "" }, "and a browser that keeps nothing: none");
 }
 
 // ---------- 29b. 大家的邮箱: whose is whose, and what a mail to whoever paid says ----------

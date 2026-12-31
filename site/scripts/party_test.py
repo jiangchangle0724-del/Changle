@@ -1464,8 +1464,8 @@ def t_superlatives_real(browser):
 SUP_MADE = [("五分钟后到的传说", "Legend of the Five-Minute Lie"), ("KTV 前两句歌神", "God of the First Two Lines"), ("点菜按钮保管员", "Keeper of the Usual Order"), ("外卖备注诗人", "Poet of Delivery Notes"), ("停车位雷达", "Human Parking Radar"), ("再见专业户，一小时起", "One Goodbye, Sixty Minutes"), ("表情包批发商", "Wholesale Stickers"), ("群里的潜水艇", "Submarine of the Group Chat")]
 
 
-def sup_ai(pg, left):
-    """The rooms server's AI, made up here: `left` as /ai/status has it (None: a member; 0: nobody's member). `off`: why it writes nothing this time."""
+def sup_ai(pg, left, said=None):
+    """The rooms server's AI, made up here: `left` as /ai/status has it (None: a member; 0: nobody's member). `off`: why it writes nothing this time. `said`: what it wrote, as the owner's phone alone is told."""
     ai = {"asked": [], "flagged": [], "off": None}
     head = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
 
@@ -1479,7 +1479,8 @@ def sup_ai(pg, left):
         if route.request.method == "POST":
             ai["asked"].append(route.request.post_data_json)
         letters = [p["who"] for p in ai["asked"][-1]["people"]] if ai["asked"] else ["A"]
-        answer(route, {"off": ai["off"]} if ai["off"] else {"titles": [{"who": letters[i % len(letters)], "zh": zh, "en": en} for i, (zh, en) in enumerate(SUP_MADE)], "left": left})
+        wrote = {"off": ai["off"]} if ai["off"] else {"titles": [{"who": letters[i % len(letters)], "zh": zh, "en": en} for i, (zh, en) in enumerate(SUP_MADE)], "left": left}
+        answer(route, {**wrote, "said": {"awards": said}} if said else wrote)
 
     def flag(route):
         if route.request.method == "POST":
@@ -1540,7 +1541,7 @@ def t_superlatives_ours(browser):
     write.click()
     ok(until(lambda: pg.locator(".ours-letter.is-sealed").count() == 1, 4000) and "8 个奖封好了" in pg.locator(".ours-done").inner_text(), "ours: eight titles, sealed")
     words = pg.locator(".ui-sheet[open]").inner_text() if pg.locator(".ui-sheet[open]").count() else pg.locator(".ours").inner_text()
-    ok(not any(zh in words for zh, _ in SUP_MADE), "ours: and nobody has read them")
+    ok(not any(zh in words for zh, _ in SUP_MADE) and pg.locator(".ours-in").count() == 0, "ours: and nobody has read them, nor can")
     sent = ai["asked"][-1]
     ok(sent["people"] == [{"who": "A", "line": "路痴"}, {"who": "B", "line": "唱歌只会前两句，还抢 C 的麦"}, {"who": "C", "line": "麦霸"}] and sent["family"] is False and sent["spicy"] is False, f"ours: the lines went out with letters {sent['people']}")
     ok(not any(n in json.dumps(ai["asked"], ensure_ascii=False) for n in crew), "ours: and nobody's name did")
@@ -1667,6 +1668,40 @@ def t_superlatives_ours(browser):
     pg.wait_for_timeout(900)
     sup_btn(pg, "我是 Steve").click()
     ok(until(lambda: "这写的是谁" in pg.locator(".aw-ask").inner_text(), 3000), "ours: a ballot asks who it is about")
+    errors([pg])
+    pg.context.close()
+
+    # the site's owner can open the envelope, to say what is wrong with what it writes: all of it, and what was left out
+    pg = phone(browser, "ours-owner", players=PLAYERS)
+    ai = sup_ai(pg, None, said=[{"who": "A", "seen": "说在路上，还没出门", "zh": "五分钟|后到的传说", "en": "Legend of the Five-Minute Lie"}, {"who": "B", "seen": "话筒不撒手", "zh": "麦霸大王", "en": "King of the Mic"}])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".ours-pill")
+    pg.wait_for_timeout(600)
+    pg.locator(".ours-pill").click()
+    pg.wait_for_selector(".ours-cast")
+    pg.wait_for_timeout(400)
+    for i in range(2):
+        pg.locator(".ours-ready .chip").nth(i).click()
+        pg.wait_for_timeout(200)
+    look = pg.locator(".ours-in")
+    ai["off"] = "error"
+    write = pg.locator(".ui-sheet-footer .ui-button", has_text="写 10 个奖")
+    write.click()
+    ok(until(lambda: look.count() == 1 and "再试一次" in pg.locator(".ours-note").inner_text(), 4000), "ours: it didn't work out: the owner can see what it wrote")
+    ai["off"] = None
+    write.click()
+    ok(until(lambda: pg.locator(".ours-letter.is-sealed").count() == 1 and look.count() == 1, 4000) and not look.locator("li").first.is_visible(), "ours: sealed, for the owner too, until he opens it")
+    pg.wait_for_timeout(500)
+    look.locator("summary").click()
+    ok(until(lambda: look.locator("li").count() == 2 and look.locator("li").first.is_visible(), 2000), "ours: he opens it")
+    rows = look.locator("li")
+    ok("五分钟后到的传说" in rows.nth(0).inner_text() and "Steve · 说在路上" in rows.nth(0).inner_text() and rows.nth(0).get_attribute("class") is None and "没用上 · Mia" in rows.nth(1).inner_text() and rows.nth(1).get_attribute("class") == "is-out", f"ours: whom each is about and why, and which one the night won't have {rows.all_inner_texts()}")
+    pg.evaluate("() => { window.__said = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (s) => { window.__said = s; } } }); }")
+    look.locator(".ui-button").click()
+    said = lambda: pg.evaluate("window.__said")
+    ok(until(lambda: "复制好了" in look.locator(".ui-button").inner_text(), 2000) and "A：老迟到" in said() and "麦霸大王 = King of the Mic（没用上）" in said() and not any(n in said() for n in crew), f"ours: copied, with letters for names {said()!r}")
+    pg.wait_for_timeout(300)
+    shot(pg, "sup-ours-owner")
     errors([pg])
     pg.context.close()
 

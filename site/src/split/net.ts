@@ -14,7 +14,7 @@
 import { isOwners } from "./changes";
 import { KINDS } from "./photos";
 import type { Address } from "./remind";
-import { asAuto, asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asOwnMail, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
+import { asAuto, asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asOwnMail, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, moreOf, type Mine, type Since } from "./shape";
 import type { Net, Reply } from "./syncer";
 
 const API = "/split/api";
@@ -194,8 +194,8 @@ export const viewNet = {
 /** The ledger's record after change `seq` (0: from the start), at most a batch of it (the server's MAX_BATCH, 500). */
 export const recordNet = (id: string, key: string, seq: number): Promise<Reply<Since>> => ask(`/ledgers/${id}?since=${seq}`, { [KEY_HEADER]: key }, asSince);
 
-/** A file's request: what the server said (its status, and the error it named when it said no), and the answer. 0: no answer. */
-export type FileReply<T> = { status: number; error?: string; data?: T };
+/** A file's request: what the server said (its status, and the error it named when it said no; with no mails left, when there are more), and the answer. 0: no answer. */
+export type FileReply<T> = { status: number; error?: string; more?: number; data?: T };
 
 /** One request about a ledger's files, the key (and the sign-in, to store one) in headers. Only the server's own answers count. */
 async function fileAsk<T>(path: string, method: string, keys: Record<string, string>, read: (res: Response) => Promise<T | null>, body?: Blob, type?: string, patience = PATIENCE): Promise<FileReply<T>> {
@@ -209,7 +209,7 @@ async function fileAsk<T>(path: string, method: string, keys: Record<string, str
     }
     const said: unknown = await res.json().catch(() => null);
     if (res.status >= 500 || !isRecord(said) || !isText(said.error) || ![...REFUSALS, "quota", "big", "friends", "off", "member", "budget", ...REMINDING].includes(said.error)) return { status: 0 };
-    return { status: res.status, error: said.error };
+    return { status: res.status, error: said.error, ...moreOf(said) };
   } catch {
     return { status: 0 };
   } finally {
