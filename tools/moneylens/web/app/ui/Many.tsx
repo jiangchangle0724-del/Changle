@@ -12,7 +12,7 @@ import { t, type Key } from "../i18n";
 import { accountColour } from "./Accounts";
 import { MaybeHeld } from "./MaybeHeld";
 import { heldName } from "./MerchantName";
-import { IconCheck, Note } from "./common";
+import { IconCheck, Note, sentences } from "./common";
 import { Chevron } from "./glyphs";
 import { spanText } from "./span";
 
@@ -101,7 +101,7 @@ export function Many({ items, reading, done, store, refused, look, settle, keep,
             : item.at === "refused" && row(item, item.name || t("manyFile"), <span class="many-why is-refused">{t(refused[item.why])}</span>, null))}
         </ul>}
         {waiting > 0 && <div class="many-waits" aria-hidden="true">{Array.from({ length: Math.min(waiting, 4) }, (_, n) => <span key={n} class="skeleton many-wait" />)}</div>}
-        {!reading && (waits > 0 || (plain.length > 0 && open.length > 0)) && <p class="hint">{open.length > waits && plain.length > 0 && t("manyLead")}{open.length > waits && plain.length > 0 && waits > 0 && " "}{waits > 0 && t("manyAskLead")}</p>}
+        {!reading && (waits > 0 || (plain.length > 0 && open.length > 0)) && <p class="hint">{sentences(...(open.length > waits && plain.length > 0 ? [t("manyLead")] : []), ...(waits > 0 ? [t("manyAskLead")] : []))}</p>}
       </section>
       {/* (over a phone's bar while the list is longer than the screen) */}
       {!reading && (plain.length > 0

@@ -31,7 +31,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
+import { amountText, Head, kindText, moneyText, Note, sentences, Title, todayHere, useLang } from "./common";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { EnterEntry } from "./Dashboard";
@@ -749,7 +749,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             </section>
           )}
           <Note tone={(step.sent === "savedSent" || step.sent === "demoSaved") ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
-          {step.unread && <Note tone="warn">{t("manyUnread", { n: step.unread.length })} {[...new Set(step.unread)].map((why) => t(REFUSED[why])).join(" ")}</Note>}
+          {step.unread && <Note tone="warn">{sentences(t("manyUnread", { n: step.unread.length }), ...[...new Set(step.unread)].map((why) => t(REFUSED[why])))}</Note>}
           {/* (lines left to sort: sorting them is what makes the charts tell the truth, so it is the way on; done is quiet) */}
           {kept && left > 0 && sort ? <>
             <button type="button" class="btn btn-primary btn-block" onClick={sort}>{t("importSortNow", { n: left })}</button>
@@ -1201,7 +1201,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       {statement.unread > 0 && !shots && <Unread statement={statement} adds={r.status === "reconciled"} />}
       {statement.warnings.includes("pending-left-out") && <p class="hint">{t("previewPending")}</p>}
       {statement.warnings.includes("investment-left-out") && <p class="hint">{t("previewInvestment")}</p>}
-      <p class="hint">{countsText(shown.counts)}{taking > 0 && shown.fills.length > 0 && <> {t("previewFillsToo", { n: shown.fills.length })}</>}</p>
+      <p class="hint">{sentences(countsText(shown.counts), ...(taking > 0 && shown.fills.length > 0 ? [t("previewFillsToo", { n: shown.fills.length })] : []))}</p>
       {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
       {shots && <p class="hint">{t("shotsTap")}</p>}
