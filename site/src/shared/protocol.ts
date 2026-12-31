@@ -195,8 +195,8 @@ export type RoomEvent =
   | { k: "loud"; pid: string; s: Style; t?: string; r?: [string, number]; v?: string; at?: number }
   /** `pid` has put a mood on (SeatView.feel keeps it) */
   | { k: "feel"; pid: string; f: Feel }
-  /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
-  | { k: "lady"; pid: string; pen: string; line: string }
+  /** 流氓十三张's 小姐: `pid`, who drew the 2, is her, has come over to whoever `pen` landed on, and says `line` (games/rogueLady.tsx). `by`: the drinker whose phone asked, if it wasn't hers */
+  | { k: "lady"; pid: string; pen: string; line: string; by?: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
   | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left), or `w` flies there */
@@ -1783,8 +1783,9 @@ export type Action =
   /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }
-  | { a: "buddy"; pen: string }
-  /** 流氓十三张: have 小姐 over to whoever is drinking, with this to say (RoomEvent "lady") */
+  /** a drinker calls their buddy, who drinks too; in 流氓十三张 the buddy is 小姐, and this is what she says as she comes (RoomEvent "lady") */
+  | { a: "buddy"; pen: string; line?: string }
+  /** 流氓十三张: she says something, asked by whoever is her, or by those she drinks with once they have called her */
   | { a: "lady"; pen: string; line: string }
   | { a: "penalty"; text: string }
   | { a: "g"; g: GameAction };

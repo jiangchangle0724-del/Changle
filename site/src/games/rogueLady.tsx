@@ -1,3 +1,4 @@
+import { VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { reduced } from "../lib/anim";
 import { haptic, sfx } from "../lib/sfx";
@@ -9,10 +10,11 @@ import { hushLady, ladyLine, ladySays, lineHeard, nextLine, warmLady } from "./r
 import "../styles/rogue-lady.css";
 
 /**
- * 小姐 (Steve, 12-24): whoever has to drink, anyone can have her over. She comes on beside them, says
- * something nice, and strikes a pose; asked again, she has another line and another pose. On one phone it
- * is a button beside 继续 (Rogue13.tsx); online any phone with the stamp up can ask, and they all see her
- * (online/Overlays.tsx, tv/TvLady.tsx).
+ * 小姐 (Steve, 12-24; and 12-26: 「小姐不需要一直出现。只有抽到牌的玩家可以当小姐」): whoever drew the 2 (陪酒) is her.
+ * While somebody else has to drink she can be had over: she comes on beside them under that player's name, says
+ * something nice, strikes a pose, and drinks along, as the card has it; asked again, she has another line and another
+ * pose. On one phone it is a button beside 继续 (Rogue13.tsx). Online it is on her own phone, and whoever is drinking
+ * has her over by calling their buddy; every screen sees her (online/Overlays.tsx, tv/TvLady.tsx).
  *
  * Her moves are drawn frame by frame (scripts/art/rogue_lady.py), each one sheet of 24 that comes round to
  * where it began.
@@ -54,9 +56,9 @@ export function warmMove(id: string) {
   reel(ladyLine(id)?.move ?? "wink");
 }
 
-/** One move, over and over. `kiss`: when she lets one go, for the move that has one; it starts over with every line (`n`). `onReady`: there is something of her to see. */
-function Film({ move, kiss, n, onReady }: { move: LadyMove; kiss: number; n: number; onReady: () => void }) {
-  const turn = move === "kiss" ? n : 0;
+/** One move, over and over. `kiss`: when she lets one go, for the move that has one; it starts over with every line (`take`). `onReady`: there is something of her to see. */
+function Film({ move, kiss, take, onReady }: { move: LadyMove; kiss: number; take: string; onReady: () => void }) {
+  const turn = move === "kiss" ? take : "";
   const ref = useRef<HTMLCanvasElement>(null);
   const ready = useRef(onReady);
   ready.current = onReady;
@@ -113,8 +115,8 @@ const HEARTS = [
   { x: 93, s: 0.45, d: 2.1, r: 16 },
 ];
 
-/** She, on: her line in a bubble, the move that goes with it. `n` counts what she has said on this stamp. */
-export function Lady({ id, n, lang }: { id: string; n: number; lang: "zh" | "en" }) {
+/** She, on: her line in a bubble under the name of whoever is her tonight, and the move that goes with it. */
+export function Lady({ id, n, take, mute, lang, name }: Pick<LadyNow, "id" | "n" | "take" | "mute"> & { lang: "zh" | "en"; name: string }) {
   const line = ladyLine(id);
   // (she walks on once there is something of her to see)
   const [here, setHere] = useState(false);
@@ -123,7 +125,11 @@ export function Lady({ id, n, lang }: { id: string; n: number; lang: "zh" | "en"
   return (
     <div className={`xj ${here ? "is-here" : ""}`} data-move={move}>
       <p className="xj-says" key={n}>
+        <b className="xj-who">
+          {lang === "zh" ? "小姐" : "Hostess"} · {name}
+        </b>
         {line[lang]}
+        {mute && <VolumeX className="xj-mute" role="img" aria-label={lang === "zh" ? "这句没放出声音" : "No sound came out"} />}
       </p>
       <div className="xj-her" aria-hidden="true">
         <i className="xj-light" />
@@ -132,11 +138,11 @@ export function Lady({ id, n, lang }: { id: string; n: number; lang: "zh" | "en"
         ))}
         <div className="xj-in">
           <div className="xj-hop" key={n}>
-            <Film move={move} kiss={kissAt(id, lang)} n={n} onReady={() => setHere(true)} />
+            <Film move={move} kiss={kissAt(id, lang)} take={`${n}.${take}`} onReady={() => setHere(true)} />
           </div>
         </div>
       </div>
-      {move === "kiss" && here && <img key={`k${n}`} className="xj-blown" src={`${HER}/lips.webp`} alt="" draggable={false} aria-hidden="true" style={{ "--at": `${kissAt(id, lang)}s`, "--flies": `${KISS.flies}s` } as CSSProperties} />}
+      {move === "kiss" && here && <img key={`k${n}.${take}`} className="xj-blown" src={`${HER}/lips.webp`} alt="" draggable={false} aria-hidden="true" style={{ "--at": `${kissAt(id, lang)}s`, "--flies": `${KISS.flies}s` } as CSSProperties} />}
     </div>
   );
 }
@@ -144,20 +150,25 @@ export function Lady({ id, n, lang }: { id: string; n: number; lang: "zh" | "en"
 /** The kiss, once it has crossed over: on the cheek of whoever is drinking, for as long as the stamp is up. */
 export const KissMark = () => <img className="xj-kissed" src={`${HER}/lips.webp`} alt="" draggable={false} aria-hidden="true" />;
 
-/** The button that has her over, and has her say another once she is here. */
-export function LadyButton({ here, onAsk, small = false }: { here: boolean; onAsk: () => void; small?: boolean }) {
+export const LadyFace = () => <img className="xj-face" src={`${HER}/face.webp`} alt="" width={44} height={44} draggable={false} />;
+
+/** The button that has her over, and has her say another once she is here. `name`: who she is, where the phone is everybody's. */
+export function LadyButton({ here, onAsk, name, small = false }: { here: boolean; onAsk: () => void; name?: string; small?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
     <button type="button" className={`btn xj-ask ${small ? "" : "btn-lg"} ${here ? "is-here" : ""}`} onClick={onAsk}>
-      <img src={`${HER}/face.webp`} alt="" width={44} height={44} draggable={false} />
-      {here ? (zh ? "再来一句" : "One more") : zh ? "小姐" : "Hostess"}
+      <LadyFace />
+      <span>
+        {here ? (zh ? "再来一句" : "One more") : zh ? "小姐" : "Hostess"}
+        {name && <small>{name}</small>}
+      </span>
     </button>
   );
 }
 
-/** What is on for one stamp: what she says now, which one it is, and whether she is still saying it. */
-export type LadyNow = { id: string; n: number; talking: boolean; kissed: boolean };
+/** What is on for one stamp: what she says now, which one it is (`take`: begun again, her voice came late), whether she is still saying it, and whether it was to be heard at all (`mute`: it wasn't). */
+export type LadyNow = { id: string; n: number; take: number; talking: boolean; kissed: boolean; mute: boolean };
 
 /** Keeps what she says to one stamp (`pen`: whatever tells one from the next), and the voice to the phone that has it. */
 export function useLady(pen: unknown) {
@@ -173,22 +184,29 @@ export function useLady(pen: unknown) {
     },
     [pen],
   );
-  /** Have her say this one; `aloud` on the phone that speaks. How long it takes her, in seconds. */
+  /** Have her say this one; `aloud` on the phone that speaks. */
   const say = useCallback(
     (id: string, aloud: boolean) => {
       const line = ladyLine(id);
-      if (!line) return 0;
-      clear();
-      const long = ladySays(id, lang, aloud);
+      if (!line) return;
+      const change = (to: Partial<LadyNow>) => setNow((was) => was && { ...was, ...to });
+      const begins = (long: number) => {
+        clear();
+        timers.current.push(window.setTimeout(() => change({ talking: false }), long * 1000 + 300));
+        if (line.move === "kiss") timers.current.push(window.setTimeout(() => change({ kissed: true }), (kissAt(id, lang) + KISS.flies) * 1000));
+      };
+      const long = ladySays(id, lang, aloud, (how) => {
+        if (how === "mute") return change({ mute: true });
+        setNow((was) => was && { ...was, take: was.take + 1, talking: true });
+        begins(long);
+      });
       setNow((was) => {
         const here = was && was.pen === pen ? was : null;
-        return { pen, id, n: (here?.n ?? 0) + 1, talking: true, kissed: !!here?.kissed };
+        return { pen, id, n: (here?.n ?? 0) + 1, take: 0, talking: true, kissed: !!here?.kissed, mute: false };
       });
+      begins(long);
       if (aloud) sfx.whoosh(0.25);
       haptic([8, 30, 8]);
-      timers.current.push(window.setTimeout(() => setNow((was) => was && { ...was, talking: false }), long * 1000 + 300));
-      if (line.move === "kiss") timers.current.push(window.setTimeout(() => setNow((was) => was && { ...was, kissed: true }), (kissAt(id, lang) + KISS.flies) * 1000));
-      return long;
     },
     [pen, lang],
   );
@@ -213,19 +231,23 @@ export function ladyHeard(id: string, custom: boolean) {
   if (next?.id === id) ladySaid(custom);
 }
 
-/** One phone: the button beside 继续, and she herself once somebody has asked. */
-export function useLadyHere(pen: unknown, custom: boolean): { company: Company | undefined; now: LadyNow | null } {
-  const { lang, sound, family } = useStore();
+/**
+ * One phone: the button beside 继续, and she herself once somebody has asked. `name`: who holds the 2 (null: nobody,
+ * and there is no 小姐); `comes`: she may come to this stamp, it is somebody else's.
+ */
+export function useLadyHere(pen: unknown, custom: boolean, name: string | null, comes: boolean): { company: Company | undefined; now: LadyNow | null } {
+  const { lang, sound } = useStore();
   const { now, say } = useLady(pen);
   const asked = useRef(0);
-  const up = !!pen && !family;
+  // (as soon as there is one, and before anybody drinks: she speaks at the first tap)
+  const there = !!name;
   useEffect(() => {
-    if (!up) return;
+    if (!there) return;
     ladyNext(custom);
     if (sound) warmLady(lang, "more");
-  }, [up, sound, lang, custom]);
+  }, [there, sound, lang, custom]);
   const company = useMemo<Company | undefined>(() => {
-    if (!up) return undefined;
+    if (!pen || !name || !comes) return undefined;
     const ask = () => {
       // (one tap, one line: the second half of a quick double tap is the same tap)
       if (performance.now() - asked.current < 350) return;
@@ -233,7 +255,7 @@ export function useLadyHere(pen: unknown, custom: boolean): { company: Company |
       say(ladyNext(custom), sound);
       ladySaid(custom);
     };
-    return { button: <LadyButton here={!!now} onAsk={ask} />, stage: now ? <Lady id={now.id} n={now.n} lang={lang} /> : null };
-  }, [up, now, custom, sound, lang, say]);
+    return { button: <LadyButton here={!!now} onAsk={ask} name={name} />, stage: now ? <Lady {...now} lang={lang} name={name} /> : null };
+  }, [pen, name, comes, now, custom, sound, lang, say]);
   return { company, now };
 }

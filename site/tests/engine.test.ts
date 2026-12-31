@@ -3790,28 +3790,48 @@ test("buddy: penalized player calls the 2-holder", () => {
   ok(t.pens().filter((p) => p.who[0] === "p2").length === 1, "buddy only once");
 });
 
-test("小姐: anyone at the table has her over to whoever is drinking, and every screen hears the same line", () => {
-  const t = setup(3);
+test("小姐: whoever drew the 2 is her and nobody else; a drinker has her over by calling them, and every screen hears the same line", () => {
+  const t = setup(4);
   t.act("p0", { a: "start", game: "rogue" });
   const s = t.eng.d.game!.s as { holders: Record<string, string> };
   s.holders.trouble = "p0";
-  t.g("p0", "trouble", { target: "p1" });
-  const pen = t.pens().slice(-1)[0];
-  const lady = (by: string, line: unknown, id = pen.id) => t.act(by, { a: "lady", pen: id, line } as never).events.filter((e) => e.k === "lady");
+  const land = (who: string) => (t.g("p0", "trouble", { target: who }), t.pens().slice(-1)[0]);
+  const on = (o: Output) => o.events.flatMap((e) => (e.k === "lady" ? [e] : []));
+  const ask = (by: string, id: string, line: unknown = "blush") => ((clock += 1000), on(t.act(by, { a: "lady", pen: id, line } as never)));
+  const none = land("p1");
+  ok(["p0", "p1", "p2", "p3"].every((p) => !ask(p, none.id).length), "nobody has drawn the 2: there is no 小姐");
+
+  s.holders.buddy = "p2";
+  const pen = land("p1");
+  ok(!ask("p0", pen.id).length && !ask("p3", pen.id).length && !ask("p1", pen.id).length, "p2 has it: not from anybody else's phone, the drinker's included");
+  const [e] = ask("p2", pen.id);
+  ok(e && e.pid === "p2" && e.pen === pen.id && e.line === "blush" && !e.by, "from p2's own");
+  ok(!on(t.act("p2", { a: "lady", pen: pen.id, line: "slow" })).length, "one line at a time");
+  ok(!ask("p2", "nobody").length, "not without a stamp");
+  ok(!ask("p2", pen.id, "<b>hi</b>").length && !ask("p2", pen.id, 7).length && !ask("p2", pen.id, "x".repeat(40)).length, "a line is a name, not words");
+  const pens = t.pens().length;
+  ok(ask("p2", pen.id, "here").length === 1 && t.pens().length === pens, "and nothing else happens at the table");
+
+  // the drinker calls their buddy: she comes with a line of the caller's phone, and drinks too
   clock += 1000;
-  const [e] = lady("p2", "blush");
-  ok(e && e.k === "lady" && e.pid === "p2" && e.pen === pen.id && e.line === "blush", "somebody who isn't drinking may ask");
-  ok(!lady("p1", "slow").length, "one line at a time");
+  const called = t.act("p1", { a: "buddy", pen: pen.id, line: "slow" });
+  ok(on(called).length === 1 && on(called)[0].pid === "p2" && on(called)[0].by === "p1" && on(called)[0].line === "slow", "called by the drinker: still p2");
+  ok(called.events.some((x) => x.k === "penalty" && x.who.join() === "p2"), "who drinks along");
+  ok(ask("p1", pen.id).length === 1 && !ask("p3", pen.id).length, "then the drinker may have another, and the rest still may not");
   clock += 1000;
-  ok(lady("p1", "slow").length === 1, "and the one who drinks may, too");
+  const again = t.act("p1", { a: "buddy", pen: pen.id, line: "boss" });
+  ok(on(again).length === 1 && !again.events.some((x) => x.k === "penalty"), "called twice, nobody drinks twice");
+
+  // an older phone calls without a line; whoever is her drinks alone
+  const old = land("p3");
   clock += 1000;
-  ok(!lady("p0", "slow", "nobody").length, "not without a stamp");
-  ok(!lady("p0", "<b>hi</b>").length && !lady("p0", 7).length && !lady("p0", "x".repeat(40)).length, "a line is a name, not words");
-  ok(t.act("p0", { a: "lady", pen: pen.id, line: "here" }).events.length === 1 && t.pens().length === 1, "and nothing else happens at the table");
+  const mute = t.act("p3", { a: "buddy", pen: old.id });
+  ok(!on(mute).length && mute.events.some((x) => x.k === "penalty"), "a phone that knows nothing of her calls as before");
+  const own = land("p2");
+  ok(!ask("p2", own.id).length && !ask("p1", own.id).length, "nobody comes over to herself");
   t.act("p0", { a: "end" });
   t.act("p0", { a: "start", game: "wheel" });
-  clock += 1000;
-  ok(!lady("p2", "blush").length, "she is 流氓十三张's");
+  ok(!ask("p2", pen.id).length, "she is 流氓十三张's");
 });
 
 

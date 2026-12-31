@@ -1,7 +1,8 @@
 /**
  * 流氓十三张 in Safari with a real finger (../ios_touch.mjs): 小姐, who has to be heard. Steve on his iPhone, 12-26:
- * 「我听不到这些声音，线上也没有」. What to look for: does Apple's own decoder read every tape; is she heard the first
- * time she is asked, each time after that, after the page has been left and come back to; and who may be her.
+ * 「我听不到这些声音，线上也没有。小姐不需要一直出现。只有抽到牌的玩家可以当小姐」. What to look for: does Apple's own
+ * decoder read every tape; is she heard the first time she is asked over, and each time after that; does she come under
+ * the name of whoever holds the 2, and not at all while nobody does.
  */
 const NAMES = ["阿强", "小美", "老王", "Kelly"];
 const HER = `document.querySelector(".xj-says")?.textContent ?? ""`;
@@ -47,14 +48,22 @@ export default async (h) => {
       return { tape: s.tape, from: s.from, long: s.long, state: s.state, after: Math.round(s.at - rogueTap), most: Math.round(Math.max(0, ...l) * 1000) / 1000, sounds: l.filter((x) => x > 0.02).length + "/" + l.length }; })()`);
     h.check(it && last?.most > 0.05, `${what}: 「${await h.js(HER)}」 ${JSON.stringify(last)} ${JSON.stringify(await h.js("touchHeard.states()"))}`);
   };
-  const press = async () => {
+  /** the game half way, and a jack: whoever is up drinks (the card gives its answer by itself, on a slow Mac before a finger could) */
+  const play = async (lang, two) => {
+    await h.open("/g/rogue-thirteen/play", { players: 4, lang, store: { "changle.game.rogue": kept([10, 23, 36], two) } });
+    h.check(await h.seen(".game-resume .ui-button-primary", 20000), "a game half way");
+  };
+  const drinks = async () => {
+    await h.tap(".game-resume .ui-button-primary");
+    await h.calm();
+    await h.wait(500);
     await h.tap(".game-actions .btn-lg", -1);
-    await h.wait(600);
+    h.check(await h.seen(".stamp-layer .stamp-done", 15000), "somebody drinks");
+    await h.wait(1500);
   };
 
-  // ---- 小美 holds the 2, 阿强 draws a jack: he drinks, she may come
-  await h.open("/g/rogue-thirteen/play", { players: 4, store: { "changle.game.rogue": kept([10, 23, 36], 1) } });
-  h.check(await h.seen(".game-resume .ui-button-primary", 20000), "a game half way");
+  // ---- 小美 holds the 2, and somebody else drinks: she may come
+  await play("zh", 1);
   // Apple's own decoder on every tape of hers and the host's: is it all there?
   const tapes = await h.js(`(async () => {
     const c = new OfflineAudioContext(1, 1, 48000), out = [];
@@ -75,24 +84,27 @@ export default async (h) => {
   })()`);
   for (const [f, long, most, ms] of tapes) h.check(most > 0.2, `${f}.mp3: ${long} s, as loud as ${most}, read in ${ms} ms`);
   await listen();
-  await h.tap(".game-resume .ui-button-primary");
-  await h.calm();
-  await h.wait(500);
-  await press();
-  // (the card gives its answer by itself after a while, and on a slow Mac before a finger can: wait for that)
-  h.check(await h.seen(".stamp-layer .xj-ask", 15000), "阿强 drinks, and 小姐 can be asked over");
-  await h.wait(1500);
+  await drinks();
+  h.check((await h.js(`document.querySelector(".xj-ask")?.textContent`)) === "小姐小美", "小姐 can be asked over, and she is 小美");
   await h.shot("1-stamp");
   h.say("before she is asked:", JSON.stringify(await h.js("rogueLog.said")), "sound:", JSON.stringify(await h.js("touchHeard.states()")));
 
   let had = await count();
   await h.tap(".xj-ask");
   await heard("asked for the first time", had);
+  h.check((await h.js(HER)).startsWith("小姐 · 小美"), "under 小美's name");
   await h.shot("2-she-is-here");
   for (let k = 2; k < 5; k++) {
     had = await count();
     await h.tap(".xj-ask");
     await heard(`asked again (${k})`, had);
   }
+  await quiet();
+
+  // ---- nobody has drawn the 2
+  await play("zh", null);
+  await drinks();
+  h.check(!(await h.js(`!!document.querySelector(".xj-ask")`)), "nobody holds the 2: no 小姐");
+  await h.shot("3-nobody");
   await quiet();
 };
