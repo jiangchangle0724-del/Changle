@@ -1040,7 +1040,7 @@ try {
   await mayBe.getByRole("button", { name: "不是，是新的", exact: true }).click();
   await page.getByRole("button", { name: "一起存进保险库（16 笔）", exact: true }).waitFor();
   await mayBe.waitFor({ state: "detached" });
-  await page.waitForFunction("document.activeElement?.hasAttribute('data-statement')"); // (reading goes on from the statement the answer was for)
+  await page.waitForFunction(() => document.activeElement?.hasAttribute("data-statement") === true); // (reading goes on from the statement the answer was for)
   await screen(page, "import-many");
   await inList(/·4567$/).getByRole("button", { name: /11 笔新的/ }).click();
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
