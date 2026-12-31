@@ -9,8 +9,8 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PublicReview } from "../../api";
-import { getShopReviews, keepVote, photoUrl, reviewedHere, votedHelpful, voteHelpful } from "../api";
-import { dayText, listSaid, t } from "../i18n";
+import { failWord, getShopReviews, keepVote, photoUrl, reviewedHere, votedHelpful, voteHelpful } from "../api";
+import { dayText, type Key, listSaid, t } from "../i18n";
 import { IconStar, Lines, Sheet, Stars, svg } from "./common";
 import { onBody } from "./onbody";
 
@@ -50,7 +50,7 @@ function Helpful({ review, count }: { review: PublicReview; count: boolean }) {
     setBusy(false);
   }
   return (
-    <button type="button" class="helpful" aria-pressed={on} aria-label={t("helpfulLabel", { n })} onClick={() => void toggle()}>
+    <button type="button" class="helpful" aria-pressed={on} onClick={() => void toggle()}>
       <IconThumb filled={on} />
       <span>{n > 0 ? t("helpfulN", { n }) : t("helpful")}</span>
     </button>
@@ -139,7 +139,7 @@ function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: 
   return onBody(
     <Sheet title={title} onClose={onClose}>
       <div class="gallery">
-        <div class="gallery-track" ref={track} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
+        <div class="gallery-track" role="group" aria-label={title} tabIndex={shots.length > 1 ? 0 : undefined} ref={track} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
           {shots.map((shot) => (
             <div key={`${shot.review.at}:${shot.photo}`} class="look-frame gallery-slide" style={shot.image ? undefined : { "--look-bg": `url("${photoUrl(shot.photo, true)}")` }}>
               {shot.image ? shot.image(shot.photo, false, t("reviewPhotoOf", { name: byWhom(shot.review), n: nth(shot) })) : <img class="look-photo" src={photoUrl(shot.photo, false)} alt={t("reviewPhotoOf", { name: byWhom(shot.review), n: nth(shot) })} decoding="async" />}
@@ -224,16 +224,21 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
   const [reviews, setReviews] = useState(first);
   const [more, setMore] = useState(count > first.length);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Key | null>(null);
+  // (another way of looking tapped before this one's answer came: only the last one's counts)
+  const turn = useRef(0);
   async function next(had: PublicReview[], pictures: boolean, by: "new" | "helpful") {
+    const mine = ++turn.current;
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       const page = await getShopReviews(slug, by === "helpful" ? { skip: had.length } : { before: had[had.length - 1]?.at ?? Date.now() + 1 }, pictures);
+      if (mine !== turn.current) return;
       setReviews([...had, ...page.reviews]);
       setMore(page.more);
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      if (mine !== turn.current) return;
+      setFailed(failWord(e));
     }
     setBusy(false);
   }
@@ -246,6 +251,9 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
       setReviews([]);
       void next([], pictures, by);
     } else {
+      turn.current++;
+      setBusy(false);
+      setFailed(null);
       setReviews(first);
       setMore(count > first.length);
     }
@@ -281,12 +289,12 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
       </ul>
       {failed && (
         <p class="problem" role="alert">
-          {t("failed")}
+          {t(failed)}
         </p>
       )}
-      {more && (
+      {(more || failed || (busy && !reviews.length)) && (
         <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void next(reviews, only, sort)}>
-          {t(busy ? "loading" : "reviewsMore")}
+          {t(busy ? "loading" : failed ? "retry" : "reviewsMore")}
         </button>
       )}
     </Sheet>

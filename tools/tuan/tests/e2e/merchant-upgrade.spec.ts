@@ -186,11 +186,12 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       await next.click();
       const card = page.locator("article#review-snow-pear");
       const approve = card.getByRole("button", { name: en ? "Approve" : "通过", exact: true });
-      const change = card.getByRole("button", { name: en ? "Request changes" : "请店主补资料" });
       const decline = card.getByRole("button", { name: en ? "Decline" : "拒绝申请", exact: true });
       await fits(page, "owner");
-      expect((await change.boundingBox())!.y).toBe((await approve.boundingBox())!.y);
-      expect((await decline.boundingBox())!.y).toBeGreaterThan((await approve.boundingBox())!.y);
+      // (all in one frame: the page may still be on its way to the card)
+      const tops = await card.evaluate((el, words) => words.map((word) => [...el.querySelectorAll("button")].find((one) => one.textContent!.trim() === word)!.getBoundingClientRect().y), en ? ["Request changes", "Approve", "Decline"] : ["请店主补资料", "通过", "拒绝申请"]);
+      expect(tops[0]).toBe(tops[1]);
+      expect(tops[2]).toBeGreaterThan(tops[1]);
       await decline.click();
       await card.getByRole("button", { name: en ? "Not now" : "先不" }).click();
       expect(attempts).toBe(0);

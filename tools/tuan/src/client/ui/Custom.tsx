@@ -20,13 +20,14 @@ import { whereTo } from "../../engine/place";
 import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, customTail, getCustom, getCustomOffer, newKey, photoUrl, pickupIcsUrl, savedMe, saveMe } from "../api";
+import { useLookAgain } from "../back";
 import { askCustom, changeCustom, customDraft, keepCustomDraft, rememberCustom, reviewCustom, sendCustomPhoto, sendCustomShot, writeCustom, type CustomInput } from "../api-custom";
 import { came } from "../came";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { Calendar } from "./Calendar";
-import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, money, PayHow, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, lost, money, Nothing, PayHow, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useUnsaid, useWide } from "./common";
 import { confetti } from "./confetti";
 import { fromText } from "./CustomCard";
 import { PickPictures, readyAll, type Ready } from "./Chat";
@@ -70,17 +71,17 @@ export function CustomView({ slug, query }: { slug: string; query: URLSearchPara
       setTrouble(TROUBLES[why] ?? "failed");
     });
   useEffect(() => void load(), [slug]);
+  useLookAgain(() => void load());
   if (!page)
     return (
       <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
-          <div class="empty">
-            <p>{t(trouble)}</p>
+          <Nothing say={t(trouble)} onAgain={lost(trouble) && load}>
             <a class="btn btn-quiet" href={`${BASE}/s/${slug}`}>
               {t("toShop")}
             </a>
-          </div>
+          </Nothing>
         ) : (
           <Ghosts kind="list" />
         )}
@@ -151,6 +152,11 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
   const [phone, setPhone] = useState(me.phone);
   const [whoOpen, setWhoOpen] = useState(() => !me.name.trim() || !phoneDigits(me.phone));
   const [problems, setProblems] = useState<Troubles>({});
+  useUnsaid(() => setProblems({}));
+  // (read again after a while: a day that has filled up since, or come too near, isn't picked any more)
+  useEffect(() => {
+    if (form.day && !days.some((one) => one.day === form.day && one.state === "open")) setForm((had) => ({ ...had, day: "" }));
+  }, [days]);
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -853,7 +859,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
         </section>
         {(shop.contact || shop.look.wechat || shop.look.phone) && (
           <section class="panel">
-            <Reach look={shop.look} contact={shop.contact} />
+            <Reach look={shop.look} contact={shop.contact} heading="h2" />
           </section>
         )}
         {(custom.status === "new" || custom.status === "agreed") && (

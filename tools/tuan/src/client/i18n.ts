@@ -711,7 +711,6 @@ const STRINGS = {
   meStamps: { zh: "集点卡", en: "Stamp cards" },
   helpful: { zh: "有用", en: "Helpful" },
   helpfulN: { zh: "有用 {n}", en: "Helpful · {n}" },
-  helpfulLabel: { zh: "觉得有用（{n} 人觉得有用）", en: "Helpful ({n} found it helpful)" },
   helpfulCount: { zh: "{n} 人觉得有用", en: "{n} found this helpful" },
   reviewsSort: { zh: "怎么排", en: "Order" },
   reviewsNewest: { zh: "最新", en: "Newest" },

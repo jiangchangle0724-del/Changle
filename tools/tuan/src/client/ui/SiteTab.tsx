@@ -6,6 +6,7 @@ import type { MyHome, PromosPage } from "../../api";
 import type { FaultSeen } from "../../engine/faults";
 import type { ReportSeen } from "../../engine/reports";
 import { getFaults, getPromos, getReports } from "../api";
+import { useLookAgain } from "../back";
 import { t } from "../i18n";
 import { Desk } from "./Desk";
 import { Faults } from "./Faults";
@@ -20,11 +21,13 @@ export function SiteTab() {
   const [faults, setFaults] = useState<FaultSeen[] | null>(null);
   const [promos, setPromos] = useState<PromosPage | null>(null);
   const [reports, setReports] = useState<ReportSeen[] | null>(null);
-  useEffect(() => {
+  const read = () => {
     void getReports().then((page) => setReports(page.reports), () => undefined);
     void getFaults().then((page) => setFaults(page.faults), () => undefined);
     void getPromos().then(setPromos, () => undefined);
-  }, []);
+  };
+  useEffect(read, []);
+  useLookAgain(read);
   const site = (home: MyHome, load: () => Promise<void>, loading: boolean) => (
     <>
       <FirstThings home={home} loading={loading} focusNext={focusNext} />
@@ -49,7 +52,7 @@ export function SiteTab() {
     </>
   );
   return (
-    <Desk at="site" title={t("wbSite")} without={site}>
+    <Desk at="site" title="wbSite" without={site}>
       {({ home, load, loading }) => site(home, load, loading)}
     </Desk>
   );

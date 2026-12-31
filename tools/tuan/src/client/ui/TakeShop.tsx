@@ -10,7 +10,7 @@ import { getTake, takePath, takeShop } from "../api-give";
 import "../i18n-give";
 import { t, type Key } from "../i18n";
 import { Flow, Frame, type Taking } from "./Apply";
-import { Skeleton, useLang, useTitle } from "./common";
+import { Nothing, Skeleton, useLang, useTitle } from "./common";
 import { useMerchant } from "./My";
 import { shopLink } from "./ShopPoster";
 import { SignInForm } from "./SignIn";
@@ -49,12 +49,7 @@ export function TakeShop({ code }: { code: string }) {
     if (why === "over" || why === "notfound") return <Said title="takeOver" line="takeOverLine" />;
     return (
       <Frame>
-        <div class="empty">
-          <p>{t(why === "network" ? "netDown" : "failed")}</p>
-          <button type="button" class="btn btn-quiet" onClick={() => void load()}>
-            {t("retry")}
-          </button>
-        </div>
+        <Nothing say={t(why === "network" ? "netDown" : "failed")} onAgain={load} />
       </Frame>
     );
   }

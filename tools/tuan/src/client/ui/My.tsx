@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import type { MyHome, MyOffer } from "../../api";
 import { BASE } from "../../base";
 import { weighed, type Unit } from "../../engine/types";
-import { ApiFail, session } from "../api";
+import { answeredAll, ApiFail, session } from "../api";
 import { said, t, whenText, type Key } from "../i18n";
 import { cameMy } from "../came-my";
 import { kept } from "../kept";
 import { ApplyAsk } from "./Apply";
-import { IconBack, qtyText, useKept, useLang } from "./common";
+import { IconBack, money, qtyText, useKept, useLang, useOnline } from "./common";
 export { onReturn } from "../back";
 import { onHomeScreen } from "./install";
 import { SignInForm } from "./SignIn";
@@ -34,6 +34,21 @@ export function useMerchant<T>(path: string | null, read: () => Promise<T>) {
   useEffect(() => {
     if (trouble && shutOut(trouble)) setData(null);
   }, [trouble]);
+  // (收款 tapped, and the next page opened at once: what this one has just read may be from before that arrived)
+  useEffect(() => {
+    let here = true;
+    void (async () => {
+      let late = false;
+      for (let all = answeredAll(); all && here; all = answeredAll()) {
+        late = true;
+        await all;
+        // (one move can be two, one after the other: 收款, then 交货)
+        await new Promise((done) => setTimeout(done, 50));
+      }
+      if (late && here) void reload();
+    })();
+    return () => void (here = false);
+  }, [path]);
   const load = useCallback(() => {
     if (signedIn !== !!session()) return setSignedIn(!signedIn);
     if (signedIn) return reload();
@@ -50,6 +65,7 @@ export function ShopName({ slug, name, none = false }: { slug: string | null; na
 
 /** What a merchant's page says in place of its content. `home`: it's the merchant's home, where a shop is asked for. */
 export function TroublePanel({ trouble, onRetry, home = false }: { trouble: Trouble; onRetry: () => void; home?: boolean }) {
+  useOnline(() => trouble === "network" && onRetry());
   if (trouble === "signin" || trouble === "stale") {
     return (
       <>
@@ -111,6 +127,12 @@ export function BackLink({ or, word }: { or: string; word?: Key }) {
 
 // (a page whose script is still to come has its way back already: my.tsx)
 cameMy("My", { BackLink });
+
+/** 称重后金额变了 (T204): what they had paid, what it comes to now, and which way the difference goes; not known what they had paid, that it's to be looked at. */
+export function changedBy(had: number | undefined, due: number): string {
+  if (had === undefined) return t("amountToCheck");
+  return t(had > due ? "stillBack" : had < due ? "stillMore" : "stillEven", { had: money(had), due: money(due), d: money(Math.abs(had - due)) });
+}
 
 /** What's in an order, in a line: 土鸡蛋 ×2、豆浆 */
 export const goodsSaid = (lines: readonly { name: string; unit: Unit; qty: number }[]): string => lines.map(({ name, unit, qty }) => (!weighed(unit) && qty === 1000 ? said(name) : `${said(name)} ×${qtyText(unit, qty)}`)).join(t("homeAnd"));

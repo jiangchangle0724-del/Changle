@@ -220,6 +220,25 @@ still only looked at. Then it looks again for what's new: a merchant's page alwa
 five (`useLookAgain`). A page that listens for coming back uses `onReturn`, which says each return once.
 `tests/e2e/kept-page.spec.ts` runs in a Chrome of its own: Playwright's Chromium is told to keep none, and its WebKit never does.
 
+**A page left open into the next day is that day's** (T209): a tablet on a hall's counter sleeps through the night with the
+board open. What a page works out from the time takes it from `useClock` (`ui/clock.ts`: the server's, carried on by the
+phone's own hand; right at once when the page is looked at again, and by a new answer's own time from the first drawing
+with it), and what only needs the day from `useToday`. A day or a time picked that has gone by, or been taken, isn't picked
+any more. `overnight.spec.ts`.
+
+**With no network a page says so, and comes back by itself** (T208): one that couldn't be read is a sentence with what can
+be done about it (`Nothing` in `ui/common.tsx`): 再试一次 where asking again may help, and the same by itself once the phone
+is on a network again (`useOnline`). It asks again for all it needs, not only for what it asks for first (`begin` in
+`ui/Offer.tsx` and `ui/Book.tsx`: an order being changed, a booking being moved). What didn't go through is 连不上 when it was
+the network and 出了点问题 when it wasn't (`failWord` in `api.ts`). `lost.spec.ts`.
+
+**A merchant's move still on its way** as they go to another page (T213): that page may be read before the move arrives, so
+once it has (`answeredAll` in `api.ts`), the page is read again (`useMerchant`), not a minute later when it would have looked.
+
+**Listened to, or used by the keyboard** (T210): what a page holds is in its `<main>` (`index.html`); headings go down one
+level at a time; a button is called by the words seen on it; Tab, and the arrows over an iPhone's keyboard, stay in the
+sheet on top (`Sheet` in `ui/common.tsx`). `a11y.spec.ts` asks axe for these as well (`MORE`), on every main screen.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
@@ -1341,7 +1360,9 @@ first knowing which group buy it came in.
   one button, the next thing the order needs (确认, 收到 $26, 交货了; under 待交货, both at once for someone who pays
   as they pick up). Done, it ticks itself off and folds away; a payment or a hand-over is taken back from the
   toast. 全部确认 asks first. Search finds a name, a number's last four, an order's number or a good. A card opens
-  its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
+  its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was. A long list is drawn
+  forty at a time, more as its end comes near (`useSome` in `ui/some.ts`, T212; 顾客名单 too), and counted and searched whole:
+  three hundred cards drawn again for each letter typed were most of a second on a slow phone.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
 * **几种卖法** (`SellWays` in `ui/Lists.tsx`, T108): its goods any day, a group buy, 定制 and 预约, a tile each. A new shop
   has all four on 今天, the likely ones for its kind first (`LIKELY`), and so has one still waiting for the site's owner,
@@ -2294,7 +2315,8 @@ Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
   when the amount is what they come to together; otherwise it's one to check, and said why), then by
   the amount, and the name where several orders share it. A paid order says so, a cancelled one says
   the money may need to go back, a second payment for one order says it may be paid twice, and one
-  that can't be told apart says how many orders share its amount.
+  that can't be told apart says how many orders share its amount. An order paid for and then changed by weighing (T204) is
+  owed only the difference, so that's what a payment is held against (T211).
 - **The page** ticks the sure ones and leaves the ones to check unticked; one button marks the
   ticked ones paid, a group buy at a time through the bulk move (`POST /tuan/api/my/offers/<id>/orders`,
   so their buyers' phones are told and each step names who did it), and each turns to 已标过收款

@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { BookingSetup, Door } from "../../api";
 import { BASE } from "../../base";
 import { BILL_LEASTS, BILL_STEPS, charged, fitLabels, RATES_MAX, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingRate, type BookingUnit, type PlanError } from "../../engine/booking";
-import { vancouverDay } from "../../engine/time";
 import type { ShopKind } from "../../engine/types";
 import { fetched } from "../again";
 import { ApiFail, getShop } from "../api";
@@ -16,6 +15,7 @@ import { getBookSetup, saveBookSetup } from "../api-book";
 import { cents, centsText } from "../cents";
 import { getLang, minuteText, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
+import { useToday } from "./clock";
 import { BRAND_TOKENS, IconCalendar, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
 import { IconFloor } from "./Desk";
 import { DoorField } from "./DoorField";
@@ -631,7 +631,7 @@ function DoorSign({ slug, name, plan, onClose }: { slug: string; name: string; p
 function Hours({ plan, onChange }: { plan: BookingPlan; onChange: (next: Partial<BookingPlan>) => void }) {
   const [each, setEach] = useState(() => !plan.week.every((one) => same(one, plan.week[0])));
   const open = plan.week.find((one): one is BookingHours => one !== null) ?? { from: 12 * 60, to: DAY };
-  const today = vancouverDay(Date.now());
+  const today = useToday();
   const ahead = Array.from({ length: 75 }, (_, n) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10));
   const week = (at: number, hours: BookingHours | null) => onChange({ week: plan.week.map((one, n) => (n === at ? hours : one)) });
   const row = (hours: BookingHours, name: string, onHours: (hours: BookingHours) => void) => (

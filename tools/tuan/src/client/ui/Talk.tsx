@@ -4,28 +4,38 @@ import { useEffect, useState } from "preact/hooks";
 import type { MyQuestion, MyReview } from "../../api";
 import { ANSWER_MAX } from "../../engine/questions";
 import { REPLY_MAX } from "../../engine/review";
-import { answerReview, ApiFail, getMyQuestions, getMyReviews, hideAnswer, moveQuestion } from "../api";
+import { answerReview, failWord, getMyQuestions, getMyReviews, hideAnswer, moveQuestion } from "../api";
 import { useHalfway } from "../halfway";
-import { t, whenText } from "../i18n";
+import { t, whenText, type Key } from "../i18n";
 import { Sheet, Skeleton } from "./common";
 import { ReviewItem } from "./Reviews";
+
+/** The list didn't come: why, and the way to ask for it again. */
+const Lost = ({ why, onAgain }: { why: Key; onAgain: () => void }) => (
+  <div class="row center" role="alert">
+    <p class="problem">{t(why)}</p>
+    <button type="button" class="btn btn-quiet" onClick={onAgain}>
+      {t("retry")}
+    </button>
+  </div>
+);
 
 /** A shop's reviews for its people, the newest first: each with the way to answer it; the site's owner also takes one down. */
 export function ReviewsDesk({ slug, name, owner, onClose, onChange }: { slug: string; name: string; owner: boolean; onClose: () => void; onChange: () => void }) {
   const [reviews, setReviews] = useState<MyReview[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    getMyReviews(slug).then(
+  const [failed, setFailed] = useState<Key | null>(null);
+  const load = () => {
+    setFailed(null);
+    void getMyReviews(slug).then(
       (got) => setReviews(got.reviews),
-      () => setFailed(true),
+      (e) => setFailed(failWord(e)),
     );
-  }, []);
+  };
+  useEffect(load, []);
   return (
     <Sheet title={t("deskReviews", { shop: name })} onClose={onClose}>
       {failed ? (
-        <p class="problem" role="alert">
-          {t("failed")}
-        </p>
+        <Lost why={failed} onAgain={load} />
       ) : reviews === null ? (
         <Skeleton />
       ) : reviews.length === 0 ? (
@@ -52,13 +62,15 @@ export function ReviewsDesk({ slug, name, owner, onClose, onChange }: { slug: st
 /** 商品问答: a shop's questions, the latest first, each to answer (or change its answer), hide, or show again; buyers' answers each to hide. */
 export function QuestionsDesk({ slug, name, onClose, onChange }: { slug: string; name: string; onClose: () => void; onChange: () => void }) {
   const [questions, setQuestions] = useState<MyQuestion[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    getMyQuestions(slug).then(
+  const [failed, setFailed] = useState<Key | null>(null);
+  const load = () => {
+    setFailed(null);
+    void getMyQuestions(slug).then(
       (got) => setQuestions(got.questions),
-      () => setFailed(true),
+      (e) => setFailed(failWord(e)),
     );
-  }, []);
+  };
+  useEffect(load, []);
   const done = (got: { questions: MyQuestion[] }) => {
     setQuestions(got.questions);
     onChange();
@@ -66,9 +78,7 @@ export function QuestionsDesk({ slug, name, onClose, onChange }: { slug: string;
   return (
     <Sheet title={t("askDesk", { shop: name })} onClose={onClose}>
       {failed ? (
-        <p class="problem" role="alert">
-          {t("failed")}
-        </p>
+        <Lost why={failed} onAgain={load} />
       ) : questions === null ? (
         <Skeleton />
       ) : questions.length === 0 ? (
@@ -95,16 +105,16 @@ function DeskQuestion({ question: one, onDone }: { question: MyQuestion; onDone:
   const ours = one.answers.find((answer) => answer.shop);
   const [answer, setAnswer, sent] = useHalfway(`said.${one.id}`, ours?.words ?? "");
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Key | null>(null);
   async function send(move: () => Promise<{ questions: MyQuestion[] }>, what?: "answer") {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       const got = await move();
       if (what === "answer") sent();
       onDone(got);
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(failWord(e));
     }
     setBusy(false);
   }
@@ -151,7 +161,7 @@ function DeskQuestion({ question: one, onDone }: { question: MyQuestion; onDone:
       </div>
       {failed && (
         <p class="problem" role="alert">
-          {t("failed")}
+          {t(failed)}
         </p>
       )}
     </li>
@@ -162,16 +172,16 @@ function DeskQuestion({ question: one, onDone }: { question: MyQuestion; onDone:
 function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolean; onDone: (review: MyReview) => void }) {
   const [reply, setReply, sent] = useHalfway(`reply.${review.code}`, review.reply);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Key | null>(null);
   async function send(move: { reply?: string; hidden?: boolean }) {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       const got = await answerReview(review.code, move);
       if (move.reply !== undefined) sent();
       onDone(got);
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(failWord(e));
     }
     setBusy(false);
   }
@@ -194,7 +204,7 @@ function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolea
       </div>
       {failed && (
         <p class="problem" role="alert">
-          {t("failed")}
+          {t(failed)}
         </p>
       )}
     </ReviewItem>

@@ -3,7 +3,7 @@
 // it is to be given back. Made-up shop and people.
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type DeskPage, type Made, type Moved, type MyOfferPage, type OfferPage, type OrderPage, type StepsPage, TAIL_HEADER } from "../src/api";
+import { type DeskPage, type Made, type Moved, type MyOfferPage, type OfferPage, type OrderPage, type PaymentsPage, type StepsPage, TAIL_HEADER } from "../src/api";
 import { dueOf } from "../src/engine/summary";
 import { ensureSchema } from "../src/server/schema";
 import worker from "../src/server/worker";
@@ -45,12 +45,13 @@ async function paidFor() {
     return move({ do: "paid", on, code, expectedRev: at.rev, expectedDue: dueOf(at) });
   };
   const desk = async () => (await mine<DeskPage>("GET", `/my/shops/${slug}/orders`)).data.orders.find((one) => one.code === code)!;
+  const bank = async () => (await mine<PaymentsPage>("GET", `/my/shops/${slug}/payments`)).data.orders.find((one) => one.code === code)!;
   const page = async () => (await call<OrderPage>("GET", `/orders/${code}`, { tail })).data;
   const steps = async () => (await mine<StepsPage>("GET", `/my/orders/${code}/steps`)).data.steps.map(({ kind }) => kind);
   await weigh(1500);
   const paid = await pay();
   expect([dueOf(paid), paid.had]).toEqual([3899, undefined]);
-  return { code, tail, move, weigh, pay, desk, page, steps, paidAt: paid.paidAt! };
+  return { code, tail, move, weigh, pay, desk, bank, page, steps, paidAt: paid.paidAt! };
 }
 
 describe("a paid order weighed again", () => {
@@ -63,6 +64,8 @@ describe("a paid order weighed again", () => {
     // (weighed once more, it's still what they paid)
     const more = await its.weigh(1600);
     expect([more.had?.cents, dueOf(more), (await its.desk()).still]).toEqual([3899, 4068, 169]);
+    // (收款对账 knows it too: the bank's notice of the rest is this one's)
+    expect((await its.bank())).toMatchObject({ state: "unpaid", due: 4068, had: 3899 });
     // the difference settled, it's paid for, and there's nothing more to say
     const settled = await its.pay();
     expect([settled.paidAt !== null, settled.had, (await its.desk()).still, (await its.page()).order.had]).toEqual([true, undefined, undefined, undefined]);

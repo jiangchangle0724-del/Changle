@@ -6,7 +6,7 @@ import type { MyHome, MyShop } from "../../api";
 import { BASE } from "../../base";
 import { giveLink, type Give } from "../../engine/give";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { ApiFail, copyText } from "../api";
+import { ApiFail, copyText, failWord } from "../api";
 import { makeGive, renewGive } from "../api-give";
 import "../i18n-give";
 import { dayText, t, whenText, type Key } from "../i18n";
@@ -159,7 +159,7 @@ function SendSheet({ shop, give, now, say, load, onClose }: { shop: MyShop; give
       await load();
       say(t("giveNewDone"));
     } catch (e) {
-      say(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      say(t(failWord(e)));
     }
     setBusy(false);
   }

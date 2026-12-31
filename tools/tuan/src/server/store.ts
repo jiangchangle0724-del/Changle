@@ -643,7 +643,7 @@ const HAD_OF = `SELECT o.phone_key, o.name, o.phone, o.wechat, 'order' AS had, o
 export async function payOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<PayOrder[]> {
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, o.rev, o.final,
+      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, o.rev, o.final, o.had,
               CASE WHEN o.paid_at IS NULL THEN ${recheck("o.code")} END AS recheck, MAX(0, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off) + o.gst + o.pst + o.tip - o.refunded) AS due, o.created_at,
               (SELECT said_paid_at FROM order_talks t WHERE o.paid_at IS NULL AND t.code = o.code) AS claimed
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
@@ -663,6 +663,7 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
     state: r.status === "cancelled" ? "cancelled" : r.paid_at === null ? "unpaid" : "paid",
     createdAt: num(r.created_at),
     ...(num(r.claimed) && { claimed: num(r.claimed) }),
+    ...(r.had === null ? {} : { had: num(r.had) }),
   }));
 }
 

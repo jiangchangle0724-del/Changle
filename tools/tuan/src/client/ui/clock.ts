@@ -1,6 +1,7 @@
 // Time, as the booking pages say it: how long, when, and the clock on a page that goes on by itself.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
+import { onReturn } from "../back";
 import { clockText, getLang, slotDayWords, t } from "../i18n";
 
 /** "1.5 小时", "45 minutes" */
@@ -24,17 +25,40 @@ export function dayIn(day: string, today: string): string {
   return top === t("slotToday") || top === t("slotTomorrow") ? (getLang() === "en" ? top.toLowerCase() : top) : `${top} ${date}`;
 }
 
-/** The server's clock as this page goes on: read once, then this phone's own hand moves it. */
+/**
+ * The server's clock as this page goes on: read once, then this phone's own hand moves it. A page looked at again
+ * has the time right at once (a tablet that slept through the night: it's another day), and one that was just read
+ * goes by its own time from the first drawing, never by what the clock said before it.
+ */
 export function useClock(now: number, every = 30_000): number {
-  const ahead = useRef(now - Date.now());
-  const [at, setAt] = useState(now);
+  const hand = useRef({ now, at: now, ahead: now - Date.now() });
+  if (hand.current.now !== now) hand.current = { now, at: now, ahead: now - Date.now() };
+  const [, turn] = useState(0);
   useEffect(() => {
-    ahead.current = now - Date.now();
-    setAt(now);
-  }, [now]);
-  useEffect(() => {
-    const timer = setInterval(() => setAt(Date.now() + ahead.current), every);
-    return () => clearInterval(timer);
+    const tick = () => {
+      hand.current.at = Date.now() + hand.current.ahead;
+      turn((n) => n + 1);
+    };
+    const timer = setInterval(tick, every);
+    const stop = onReturn(tick);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
   }, [every]);
-  return at;
+  return hand.current.at;
+}
+/** What day it is in Vancouver, on a page that may be left open into the next one. */
+export function useToday(): string {
+  const [day, setDay] = useState(() => vancouverDay(Date.now()));
+  useEffect(() => {
+    const look = () => setDay(vancouverDay(Date.now()));
+    const timer = setInterval(look, 60_000);
+    const stop = onReturn(look);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
+  }, []);
+  return day;
 }
