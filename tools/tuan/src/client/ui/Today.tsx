@@ -12,6 +12,7 @@ import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
 import { booksFirst } from "../../engine/shop";
 import { vancouverDay } from "../../engine/time";
+import { SITE_MAIL } from "../../engine/reports";
 import { fetched } from "../again";
 import { clockSpan, clockText, dayText, type Key, slotDayWords, t } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
@@ -197,6 +198,12 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   );
   return (
     <>
+      {/* 告诉温村好物 (T201): the site's owner has stopped it, and nobody can order */}
+      {shop.status === "paused" && (
+        <p class="wb-claimed wb-owes" role="status">
+          {t("shopStopped", { mail: SITE_MAIL })}
+        </p>
+      )}
       {wide ? <Columns main={[work, onSale]} side={[sales, mind]} /> : [work, sales, onSale, mind]}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {stock.sheet}

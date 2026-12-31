@@ -157,6 +157,7 @@ const wordFiles = {
   file: ["../src/client/i18n-file.ts", "FILE_STRINGS"],
   moments: ["../src/client/i18n-moments.ts", "MOMENT_STRINGS"],
   short: ["../src/client/i18n-short.ts", "SHORT_STRINGS"],
+  report: ["../src/client/i18n-report.ts", "REPORT_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -197,11 +198,13 @@ const referFiles = ["ui/SellShare.tsx"];
 const tableTextFiles = ["ui/table-text.ts"];
 /** 发朋友圈 (T181): a sheet of the merchant's, fetched when it's asked for. */
 const momentFiles = ["ui/Moments.tsx", "ui/squares.ts"];
-/** 有一样没货了 (T198): the same way. */
-const shortFiles = ["ui/ShortSheet.tsx"];
+/** 有一样没货了 (T198) and 有一样不够 (T200): the same way. */
+const shortFiles = ["ui/ShortSheet.tsx", "ui/NotEnough.tsx"];
+/** 告诉温村好物 (T201): a buyer's sheet, fetched when it's asked for, and the site's owner's list. */
+const reportFiles = ["ui/ReportSheet.tsx", "ui/Reports.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
-const buyerFiles = ["ui/InstallSheet.tsx", "ui/ShareSheet.tsx", "ui/ToFriends.tsx", "ui/ShareDoor.tsx", "ui/flyer.ts", "ui/flyers.ts", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Checkout.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/AllGoods.tsx", "ui/Quick.tsx", "ui/Guard.tsx", "ui/choose.tsx", "ui/ChooseSheet.tsx", "ui/Options.tsx", "ui/NextCart.tsx", "ui/Cards.tsx", "ui/Shops.tsx", "ui/Top.tsx", "ui/seen.ts", "ui/Near.tsx", "ui/LastTime.tsx", "ui/pace.ts", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Days.tsx", "ui/SlotPicker.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/ShopCart.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/TalkStrip.tsx", "ui/soon.ts", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
+const buyerFiles = ["ui/ReportDoor.tsx", "ui/ReportSheet.tsx", "ui/InstallSheet.tsx", "ui/ShareSheet.tsx", "ui/ToFriends.tsx", "ui/ShareDoor.tsx", "ui/flyer.ts", "ui/flyers.ts", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Checkout.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/AllGoods.tsx", "ui/Quick.tsx", "ui/Guard.tsx", "ui/choose.tsx", "ui/ChooseSheet.tsx", "ui/Options.tsx", "ui/NextCart.tsx", "ui/Cards.tsx", "ui/Shops.tsx", "ui/Top.tsx", "ui/seen.ts", "ui/Near.tsx", "ui/LastTime.tsx", "ui/pace.ts", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Days.tsx", "ui/SlotPicker.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/ShopCart.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/TalkStrip.tsx", "ui/soon.ts", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
@@ -283,6 +286,7 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "present").flatMap(([, { keys }]) => keys), giving), [], "a gift's page asks for a word it never downloads");
   assert.deepEqual(asked(words.party.keys, but(...partyFiles)), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual(asked(words.moments.keys, but(...momentFiles)), [], "move these to i18n-my.ts: they come with the sheet that says them");
+  assert.deepEqual(asked(words.report.keys, but(...reportFiles)), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual(asked(words.file.keys, but(...tableTextFiles)), [], "move these: they come with what reads a file");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "file").flatMap(([, { keys }]) => keys), tableTextFiles.map(client).join("\n")), [], "what reads a file asks for a word it never downloads");
   assert.deepEqual(asked(words.refer.keys, but(...referFiles)), [], "move these: they come with 开店's picture to send on");

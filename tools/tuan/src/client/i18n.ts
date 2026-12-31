@@ -22,6 +22,7 @@ import type { LINE_STRINGS } from "./i18n-line";
 import type { PRESENT_STRINGS } from "./i18n-present";
 import type { PARTY_STRINGS } from "./i18n-party";
 import type { REFER_STRINGS } from "./i18n-refer";
+import type { REPORT_STRINGS } from "./i18n-report";
 import type { FILE_STRINGS } from "./i18n-file";
 import type { MOMENT_STRINGS } from "./i18n-moments";
 import type { SHORT_STRINGS } from "./i18n-short";
@@ -203,6 +204,10 @@ const STRINGS = {
   noteLess: { zh: "收起", en: "Show less" },
   joinedSee: { zh: "，看名单", en: ", see the list" },
   joinedCount: { zh: "{n} 单跟团", en: "{n} joined" },
+  rpShop: { zh: "这家店有问题？告诉温村好物", en: "Report this shop" },
+  rpGood: { zh: "这样东西有问题？告诉温村好物", en: "Report this item" },
+  rpSilent: { zh: "店家两天没回？告诉温村好物", en: "No answer in two days? Tell Van Finds" },
+  privacyTold: { zh: "你告诉温村好物哪家店有问题，写的话和留的联系方式只有温村好物的人看得到，店家看不到，半年后删掉。", en: "If you tell Van Finds that something's wrong with a shop, only Van Finds reads what you write and how to reach you. The shop doesn't. It's deleted after six months." },
   footOpen: { zh: "想开一家自己的小店？温村好物不抽成", en: "Want a shop of your own? Van Finds takes no cut" },
   notFoundTitle: { zh: "没有这一页", en: "No such page" },
   notFoundBody: { zh: "链接可能不全。回到商家发的那条消息，再点一次。", en: "The link may be incomplete. Go back to the merchant's message and tap it again." },
@@ -1175,7 +1180,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof SHORT_STRINGS | keyof typeof REFER_STRINGS | keyof typeof FILE_STRINGS | keyof typeof MOMENT_STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof REPORT_STRINGS | keyof typeof SHORT_STRINGS | keyof typeof REFER_STRINGS | keyof typeof FILE_STRINGS | keyof typeof MOMENT_STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts), 送礼物's (src/client/i18n-present.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */

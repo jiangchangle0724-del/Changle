@@ -4,7 +4,7 @@
  */
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
-import type { Cat } from "../data/prompts";
+import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
@@ -673,7 +673,10 @@ export type PromptsView = {
   next?: string;
   /** cards dealt this game, with the one that's out (12-22) */
   n?: number;
-  card: (T & { cat?: Cat }) | null;
+  card: (T & { cat?: Cat; /** one of 限定's (12-30) */ season?: Fest }) | null;
+  /** 限定 (12-30): whose nights these are, if they have cards here, and whether the host lets them in */
+  fest?: Fest | null;
+  festive?: boolean;
   /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
   own?: boolean;
   ai?: boolean;

@@ -33,6 +33,7 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Place } from "./engine/route";
 import type { Run } from "./engine/run";
+import type { ReportSeen, ReportWhy } from "./engine/reports";
 import type { IfOut, Short, ShortAsk } from "./engine/short";
 import type { AdPlace, Spot } from "./engine/top";
 import type { Give } from "./engine/give";
@@ -1779,6 +1780,20 @@ export interface OwnerTask {
 export interface FaultsPage {
   faults: FaultSeen[];
 }
+
+/** 告诉温村好物 (T201): what a buyer tells the site of a shop; of a good of it, `good`: the list it's on and its id there, with a dot between. */
+export interface ReportSent {
+  why: ReportWhy;
+  words: string;
+  reach: string;
+  good?: string;
+}
+/** …and those the site's owner still has to look at, the latest first. */
+export interface ReportsPage {
+  reports: ReportSeen[];
+}
+/** What's done about one: looked into and done with; its shop stopped, or put back. */
+export type ReportMove = { do: "close" | "stop" | "open" };
 
 export interface OwnerTasks {
   counts: Record<OwnerTask["kind"], number>;

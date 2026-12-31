@@ -8,6 +8,7 @@ import { track, watchLink } from "../track";
 import { inWeChat, t } from "../i18n";
 import { brandStyle, CopyButton, Sheet, useLang } from "./common";
 import { sendsPictures, useDrawing } from "./drawing";
+import { onIPhone } from "./install";
 import { ToFriends } from "./ToFriends";
 
 export interface SheetProps {
@@ -35,6 +36,8 @@ export function ShareSheet({ name, by, link, words, price, photo, color, page, o
   const { made, failed, share } = useDrawing(name, draw);
   const chat = inWeChat();
   const told = (what: "poster" | "link") => track({ kind: "share", page, what });
+  // (an iPhone gets the link alone: with words beside it, Copy in its share sheet takes the words and leaves the link behind)
+  const beside = words && !onIPhone() && { text: words };
   return (
     <Sheet
       title={t("shareTitle")}
@@ -51,7 +54,7 @@ export function ShareSheet({ name, by, link, words, price, photo, color, page, o
             </a>
           ))}
           {!chat && typeof navigator.share === "function" ? (
-            <button type="button" class="btn btn-quiet grow" onClick={() => void navigator.share({ title: [name, by].filter(Boolean).join(" · "), ...(words && { text: words }), url: link }).then(() => told("link"), () => undefined)}>
+            <button type="button" class="btn btn-quiet grow" onClick={() => void navigator.share({ title: [name, by].filter(Boolean).join(" · "), ...beside, url: link }).then(() => told("link"), () => undefined)}>
               {t("picLink")}
             </button>
           ) : (

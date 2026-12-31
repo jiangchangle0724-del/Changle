@@ -7,6 +7,7 @@ import { amountIn } from "./label";
 import { dollars, MILLI } from "./money";
 import type { Paid, PayWay } from "./pay";
 import type { Pulse } from "./pulse";
+import type { ReportWhy } from "./reports";
 import type { VisitKind } from "./review";
 import { slotOf, slotText, dayWords } from "./slots";
 import { dueOf } from "./summary";
@@ -217,4 +218,28 @@ export function summaryNotice(shop: string, day: string, pulse: Pulse): { subjec
     "To stop these, open My shop, then Shop, Dress your shop, and untick the daily summary.",
   ];
   return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
+}
+
+const REPORT_SAID: Record<ReportWhy, readonly [string, string]> = {
+  fake: ["不像真的店，或者冒充别人", "not a real shop, or posing as someone else"],
+  scam: ["付了钱，拿不到东西", "took money and sent nothing"],
+  photos: ["照片或文字是别人的", "its photos or words are someone else's"],
+  unsafe: ["东西不安全，或者不许卖", "unsafe, or not allowed to be sold"],
+  rude: ["骚扰人，或者说话难听", "harassment or abuse"],
+  silent: ["订单有问题，店家一直不回", "an order went wrong and the shop doesn't answer"],
+  other: ["别的问题", "something else"],
+};
+/** 告诉温村好物 (T201): the site's owner hears that somebody told of a shop: what's wrong, and nothing of who said so. */
+export function reportNotice(shop: string, why: ReportWhy, good: string): { subject: string; text: string } {
+  const [zh, en] = REPORT_SAID[why];
+  return {
+    subject: clip(`温村好物 有人反映一家店 · Somebody reported a shop · ${shop}`, SUBJECT_MAX),
+    text: [
+      `有人反映「${shop}」${good ? `的「${good}」` : ""}：${zh}。`,
+      "点下面的链接，在「站长」里看他写了什么，处理好了点一下。",
+      "",
+      `Somebody reported ${good ? `${good} at ` : ""}${shop}: ${en}.`,
+      "Open the link below to read what they wrote, and mark it done once it is.",
+    ].join("\n"),
+  };
 }
