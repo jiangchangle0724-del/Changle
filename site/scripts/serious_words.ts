@@ -14,7 +14,7 @@ import type { SoloCard } from "../src/party/straightface/soloRules";
 
 export const soloWords = (lang: Lang): SoloCard[] => {
   const brief = lang === "zh" ? BRIEF_ZH : BRIEF_EN;
-  return CARDS.filter((c) => c.id in brief).map(({ id, pack, level, term, definition, funFact, bluffSeeds }) => ({
+  return CARDS.filter((c) => c.id in brief).map(({ id, pack, level, term, definition, funFact, bluffSeeds, when }) => ({
     id,
     pack,
     level,
@@ -23,6 +23,7 @@ export const soloWords = (lang: Lang): SoloCard[] => {
     fact: funFact[lang],
     honest: brief[id],
     lies: bluffSeeds[lang].filter((_, i) => !NOT_HERE[id]?.includes(i)),
+    ...(when ? { when } : {}),
   }));
 };
 

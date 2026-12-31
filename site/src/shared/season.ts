@@ -3,8 +3,8 @@ export type Season = "xmas" | "nye" | "cny";
 
 const dateOf = (here: Date) => (here.getUTCMonth() + 1) * 100 + here.getUTCDate();
 
-/** Lunar New Year's Day. */
-const CNY = ["2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23", "2032-02-11"].map((d) => Date.parse(d) / 864e5);
+/** Lunar New Year's Day, as a number of days. */
+export const CNY = ["2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23", "2032-02-11"].map((d) => Date.parse(d) / 864e5);
 
 /**
  * What the site wears, and what its music plays, by the same date (Steve, 2026-12-24): its Christmas skin from

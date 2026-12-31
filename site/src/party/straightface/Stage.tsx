@@ -21,6 +21,7 @@ import { cue } from "./sounds";
 import { S } from "./text";
 import { THING } from "./things";
 import { Worn, type Who } from "./who";
+import { Words } from "./Words";
 import "./stage.css";
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
@@ -110,7 +111,9 @@ export function AskCard({ seed }: { seed: number }) {
           aria-label={`${say(S.askLead)}${q[lang]} ${say(S.askAnother)}`}
         >
           <small>{say(S.askLead)}</small>
-          <span>{q[lang]}</span>
+          <span>
+            <Words>{q[lang]}</Words>
+          </span>
           <RefreshCw className="ask-more" size={18} aria-hidden="true" />
           <Tick />
         </motion.button>
