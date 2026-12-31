@@ -17,8 +17,11 @@ const CELL_GAP = 0.7;
 /** The least a space is of the type's height: a quarter in the narrowest of the usual fonts, a hair less as it is measured. */
 const SPACE = 0.2;
 
+/** A Chinese character printed as the radical it is made of, which some files name instead ("⽀" for 支): those whose own name does not say so, each before its character. */
+const RADICALS = "⼾户⺒巳⺝月⺟母⺠民⺩王⺫目⺬示⺮竹⺶羊⻁虎⻄西⻅见⻆角⻉贝⻋车⻑長⻓长⻔门⻗雨⻘青⻙韦⻚页⻛风⻜飞⻝食⻢马⻣骨⻤鬼⻥鱼⻦鸟⻧卤⻨麦⻩黄⻪黾⻬齐⻮齿⻰龙⻱龜⻳龟";
+const asWritten = (radical: string): string => { const at = RADICALS.indexOf(radical); return at < 0 ? radical.normalize("NFKC") : RADICALS[at + 1]!; };
 /** Print has many dashes ("–$200.00", "Dec 1 — Dec 31") and letters set as one ("ﬁ"): read as the plain ones. */
-export const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC"));
+export const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC")).replace(/[\u2e80-\u2fdf]/g, asWritten);
 
 export function cellsOf(line: Pick<PdfLine, "runs">, gap = CELL_GAP): Cell[] {
   const cells: (Cell & { runs: PdfRun[] })[] = [];

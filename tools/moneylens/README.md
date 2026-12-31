@@ -35,6 +35,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `zip.ts`, `zippass.ts` | A zip's list and what is in it, and the two ways one is locked with a password |
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
+| `walletpdf.ts` | The PDF the two apps make of the same payments for others to see: its ruled table put back in cells, then read as those files are |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
@@ -843,11 +844,18 @@ before 2025), each in a zip with a password that the app sends the person in a m
 3. **The apps' tables** (`src/core/walletfile.ts`) have a reader of their own, tried before the general one: which way the
    money went is a word in a column, some rows only move money, and what was paid back whole is left out with its
    refund. The totals at the top of the file are what the lines are checked against (`off`: 0 when they agree).
-4. **The same payment in a picture and in the file is one**, by its minute and amount (`ref`). The two can differ by a few
+4. **The PDF for others to see** ("用于材料证明") is chosen as easily as the file for one's own books, and is read as well
+   (`src/core/walletpdf.ts`, 31 December 2026). Its table is ruled and its columns are narrow: an order number takes two or
+   three lines, the time stands under the day. The columns are found by the empty strips between their names, the rows by
+   the widest gap between one day and the next, whichever way the cells are set; the rows are then read as the other file's.
+   It says neither what became of a payment nor of what sort it is: a whole refund is known by what came back. One that
+   cannot be read is refused with a word on which to choose instead.
+5. **The same payment in a picture, in the file and in the PDF is one**, by its minute and amount (`ref`). The two can differ by a few
    minutes, or by whole hours where the phone is not on Beijing's clock: such a pair is shown as a likely repeat and the
    person says (`mayBeOne` in `dedupe.ts`).
 
-`tests/walletsamples.ts` makes both files, and `tests/workbook.ts` the workbook, the zip and the GBK, out of invented rows.
+`tests/walletsamples.ts` makes both files, and `tests/workbook.ts` the workbook, the zip and the GBK, out of invented rows;
+`tests/walletpdf.test.ts` sets the PDF's table 300 ways.
 Their columns are as public descriptions of the files have them; no real one was seen here (SEC-12).
 
 ## Run it
