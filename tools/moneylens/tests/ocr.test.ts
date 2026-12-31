@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { drawPart } from "../src/web/part";
 import { linesOn, partsOf, readPicture, slicesOf, squared, wordsOf, type Picture, type Run } from "../src/ocr/reader";
 
 const blank = (width: number, height: number): Picture => ({ data: new Uint8ClampedArray(width * height * 4).fill(255), width, height });
@@ -111,6 +112,21 @@ test("a line with a digit it is not sure of is looked at twice more: two that ag
   assert.deepEqual(await of([["-16.27", 0.85], ["-16.21", 0.9], ["-16.21", 0.9]]), ["-16.21", false, 3]);
   assert.deepEqual(await of([["-16.27", 0.85], ["-16.21", 0.9], ["-16.27", 0.9]]), ["-16.27", false, 3]);
   assert.deepEqual(await of([["-16.27", 0.6], ["-16.21", 0.9], ["-16.24", 0.9]]), ["-16.27", true, 3]);
+});
+
+test("a part of a picture is never asked for past the picture's edge: Safari would draw nothing of it", () => {
+  const picture = { width: 1978, height: 2560 } as ImageBitmap, asked = (part: readonly [number, number, number, number], onto: readonly [number, number, number, number]): number[][] => {
+    const drawn: number[][] = [];
+    drawPart({ drawImage: (_, ...how) => drawn.push(how) }, picture, part, onto);
+    return drawn.map((how) => how.map((n) => Math.round(n * 1000) / 1000));
+  };
+  // a photograph made smaller, whose height does not come out even: 2560.42 of its 2560 rows
+  assert.deepEqual(asked([0, 0, 1978, 1864 / (1440 / 1978)], [0, 0, 1440, 1864]), [[0, 0, 1978, 2560, 0, 0, 1440, 1863.701]]);
+  assert.deepEqual(asked([100, 200, 300, 50], [10, 0, 150, 25]), [[100, 200, 300, 50, 10, 0, 150, 25]]);
+  // a line at the very top, or the foot, and the end of one at the right
+  assert.deepEqual(asked([1900, -20, 100, 60], [0, 0, 200, 120]), [[1900, 0, 78, 40, 0, 40, 156, 80]]);
+  assert.deepEqual(asked([0, 2540, 100, 40], [0, 0, 100, 40]), [[0, 2540, 100, 20, 0, 0, 100, 20]]);
+  assert.deepEqual(asked([0, 2600, 100, 40], [0, 0, 100, 40]), []);
 });
 
 test("a long picture goes in parts that cover it, each row's line read in one of them", () => {

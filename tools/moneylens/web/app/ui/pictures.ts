@@ -11,6 +11,7 @@ import type { Scan } from "../../../src/core/scans";
 import { dayTaken, keyOf, readShots, statementOf, type Bill, type Piece, type Shot, type Where } from "../../../src/core/shots";
 import { slicesOf, type Fall } from "../../../src/ocr/reader";
 import { NoReading, startOcr, type Ocr } from "../../../src/web/ocrload";
+import { drawPart } from "../../../src/web/part";
 import { readIn } from "../../../src/web/readerload";
 import { todayHere } from "./common";
 import type { Whole } from "./reading";
@@ -60,7 +61,7 @@ function dots(picture: ImageBitmap, width: number, from: number, to: number, sca
   // (a picture you can see through is on white, as it is shown)
   draw.fillStyle = "white";
   draw.fillRect(0, 0, width, height);
-  draw.drawImage(picture, 0, from / scale, picture.width, height / scale, 0, 0, width, height);
+  drawPart(draw, picture, [0, from / scale, picture.width, height / scale], [0, 0, width, height]);
   const { data } = draw.getImageData(0, 0, width, height);
   // (an iPhone counts a canvas against the page until it is let go of)
   canvas.width = canvas.height = 0;

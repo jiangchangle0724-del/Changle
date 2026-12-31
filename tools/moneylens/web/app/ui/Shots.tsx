@@ -10,6 +10,7 @@ import { parseAmount, toDecimalString } from "../../../src/core/money";
 import { missingOf, type Piece, type Where } from "../../../src/core/shots";
 import { moneyOf, toldOn } from "../../../src/app/onemoney";
 import type { Store } from "../../../src/vault/sync";
+import { drawPart } from "../../../src/web/part";
 import { getLang, t } from "../i18n";
 import { monthName } from "./charts";
 import { amountText, Note, todayHere } from "./common";
@@ -157,7 +158,7 @@ function Strip({ files, where }: { files: readonly File[]; where: Where }) {
         for (const [x, x1] of cuts) {
           // (each part from where the row is there: a page that leans is put level again)
           const y = where.y + (where.lean ?? 0) * ((x + x1) / 2 - 0.5);
-          draw.drawImage(picture, x * width, y * width, (x1 - x) * width, tall * width, at * by, 0, (x1 - x) * by, view.height);
+          drawPart(draw, picture, [x * width, y * width, (x1 - x) * width, tall * width], [at * by, 0, (x1 - x) * by, view.height]);
           at += x1 - x + BETWEEN;
         }
       }
