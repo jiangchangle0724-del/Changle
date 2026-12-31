@@ -1,8 +1,9 @@
 /**
- * 打碟: how fast each song on our list goes (beats a minute, as it's felt), so the TV's dancer, its lights and the phones go with it. (Dec 31: Deezer's
- * catalogue, where they were looked up, knew a quarter of them, and she danced to the rest at 120 whatever they were.) Made by scripts/dj_songs/tempo
- * (README there) from the thirty seconds Apple's shop lets anyone hear: a video's id, its number, and what it is to dance to (`s` slow, `p` cheerful,
- * `c` for a club), which its tempo alone doesn't always say: 青花瓷 is counted at 108.
+ * 打碟: how fast each song on our list goes (beats a minute, as it's felt), so the TV's dancer, its lights and the phones go with it. (Dec 31: the
+ * catalogue they were looked up in knew a quarter of them, and she danced to the rest at 120 whatever they were.) A video's id, its number, and what it
+ * is to dance to (`s` slow, `p` cheerful, `c` for a club), which its tempo alone doesn't always say: 青花瓷 is counted at 108. Counted once, by ear and
+ * by machine; only the numbers are here (LICENSES.md). A new song's: count it (tap along for half a minute) and add it at the end;
+ * tests/dj-tempo.test.ts says when too many have none.
  */
 import type { Look } from "../../party/dj/dancer/dances";
 const LIST =

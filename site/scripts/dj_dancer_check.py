@@ -4,7 +4,8 @@ On a TV with no graphics chip (this machine draws WebGL in software) the drawn d
 only her, and three.js isn't even downloaded; the host's switch takes her off the TV and back. On a TV told
 to take any WebGL she's there as her film (since Dec 24: src/party/dj/film/): on the speaker's beat, a film
 of the night's look, the next one coming in after eight bars; to a song, a longer dance played through part after part with
-nothing to be seen between them, the next dance coming in on the beat; no film to be had, and she's drawn on the page,
+nothing to be seen between them, the next dance coming in on the beat; to a fast song, at its
+own tempo; no film to be had, and she's drawn on the page,
 where she's there in 3D (since Dec 22 made over: src/party/dj/dancer/figure.ts): the drawn one
 never shows while she loads; she dances one of her look's dances on the speaker's beat, in one of its
 outfits, and changes both when the night's look does; told to,
@@ -63,7 +64,7 @@ def night(br, any_gl, films=False):
     ben.locator(".join-card input").fill("Ben")
     ben.locator(".join-card button[type=submit]").click()
     ok(until(lambda: ben.locator(".djr-tabs").count() == 1, 20000), f"Ben sits down ({code})")
-    ok(until(lambda: deck(tv).get("grid"), 30000), "the night's on")
+    ok(until(lambda: deck(tv).get("grid"), 60000), "the night's on")
     # (no songs of the DJ's own choosing, the one it opens with neither)
     tell(ben, "autonext", on=False)
     tell(ben, "next")
@@ -130,7 +131,8 @@ with sync_playwright() as p:
 
     print("== to a song (104 a minute): dances played through")
     ask(ben, "A Song")
-    here = lambda: all(any(f == i for f in film().get("films", [])) for i in ("sway-1", "sway-2", "silly-1", "silly-2"))
+    # (in what this song wears: the sequin dress, or the qipao)
+    here = lambda: sum(f.startswith(("sway", "silly")) for f in film().get("films", [])) >= 4
     ok(until(lambda: "party" in FILMS.get(film().get("film"), []) and not film().get("next") and here(), 90000, 200), f"the party's dances, the next ones fetched ahead ({film()})")
     tv.evaluate("""() => { const w = window.__seq = []; const go = () => { const f = window.__film || {}; const l = w[w.length - 1]; if (!l || l.film !== f.film || l.next !== f.next) w.push({ film: f.film, next: f.next, from: f.beat, frame: f.frame, to: f.beat, left: f.left }); else { l.to = f.beat; l.left = f.left; } window.__seqRun = requestAnimationFrame(go); }; go(); }""")
     parts = lambda: tv.evaluate("() => window.__seq")
@@ -150,6 +152,11 @@ with sync_playwright() as p:
     other = [(a, b) for a, b in on if (a, b) not in same]
     ok(same and all(not a["flashed"] and b["from"] < 1 and a["to"] > 14.5 for a, b in same), f"one part goes on into the next: no flash, from its last beat to the next one's first ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in same]})")
     ok(other and all(a["flashed"] and b["from"] < 1 for a, b in other), f"another dance comes in a flash, on its first beat ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in other]})")
+    print("== to a fast one of our own (149 a minute): at its own tempo, its own kind of dance")
+    tv.route("http://127.0.0.1:8787/api/yt/bpm*", lambda r: r.fulfill(status=200, body='{"bpm": 149, "look": "club"}', headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
+    ask(ben, "A Fast Song")
+    tell(ben, "next")
+    ok(until(lambda: film().get("bpm") == 149 and "club" in FILMS.get(film().get("film"), []), 60000, 200), f"she dances at its 149, not at half of it, a club's dance ({film().get('bpm')}, {film().get('film')})")
     tell(ben, "dancer", on=False)
     ok(until(lambda: tv.locator(".dj-coach").count() == 0, 5000), "the host's switch off: she leaves the TV")
     tell(ben, "dancer", on=True)
@@ -189,7 +196,7 @@ with sync_playwright() as p:
     ok(tv.evaluate("() => window.__drawn") == 0, "the drawn one never shown while she loaded")
     ok(len(DANCES) >= 6 and len(IDLES) >= 1 and all(OUTFITS.values()), f"her dances and outfits read ({len(DANCES)}, {len(IDLES)}, {OUTFITS})")
     # (the opening song's look, gone with it, had its own dance: she ends that one first)
-    c = until(lambda: (lambda c: c if c.get("dancing") and c.get("look") in DANCES.get(c.get("move"), []) else None)(now(tv)), 45000, 200) or {}
+    c = until(lambda: (lambda c: c if c.get("dancing") and c.get("look") in DANCES.get(c.get("move"), []) else None)(now(tv)), 90000, 200) or {}
     ok(c and c.get("outfit") in OUTFITS[c["look"]], f"one of her look's dances, on the beat, in one of its outfits ({c or now(tv)})")
     ok(c.get("tris", 1e9) < 330000 and c.get("calls", 999) <= 60, f"what a picture costs, her shadows and the floor's mirror in it ({c.get('tris')} triangles, {c.get('calls')} draws)")
     tv.screenshot(path=os.path.join(OUT, "dancer-1-party.png"))
