@@ -65,7 +65,7 @@ import {
 } from "../engine";
 import { COMPUTER_NAMES, Computers, type Level } from "./computers";
 import { heartsLeft, isLimit, judge, judgeGauntlet, levelAt, levelRules, settled, starsOf, type GoalNow, type LevelSpec } from "./levels";
-import { GAUNTLET_SEATS, NEXT_STAGE_MS, comebacks, fillLevels, gauntletCut, gauntletLevels, gauntletModes, gauntletPath, stageRules, wildStage, type Comeback } from "./gauntlet";
+import { GAUNTLET_SEATS, NEXT_STAGE_MS, NEXT_STAGE_TV_MS, comebacks, fillLevels, gauntletCut, gauntletLevels, gauntletModes, gauntletPath, stageRules, wildStage, type Comeback } from "./gauntlet";
 import type { AvatarView, ClientMsg, EventView, GameView, Lang, LevelView, PlaceView, Play, Role, RoomInfo, RoomView, ServerMsg, TallyView } from "./protocol";
 
 const ROOM_TTL_MS = 3 * 60 * 60_000;
@@ -1047,7 +1047,7 @@ export class Room {
           if (through > 1 && !knockout.alive.some((owner) => this.member(owner)?.bot === undefined)) {
             knockout.champion = order[0];
             knockout.done = true;
-          } else if (through > 1) knockout.nextAt = now + NEXT_STAGE_MS;
+          } else if (through > 1) knockout.nextAt = now + (this.st.members.some((member) => member.role === "screen" && member.online) ? NEXT_STAGE_TV_MS : NEXT_STAGE_MS);
         } else addUp(knockout.stats, next);
         if (through <= 1) {
           knockout.champion = order[0] ?? null;
@@ -1347,7 +1347,8 @@ export class Room {
       ? {
           stage: koStage,
           stages: koPath.length - 1,
-          through: koThrough,
+          // (as it stands: one fewer of its own once a trickster has the last place)
+          through: game?.phase === "playing" ? cutNow(game) : koThrough,
           final: koThrough <= 1,
           path: koPath,
           out: asPlayer ? knockout.out[id] ?? null : null,
@@ -1463,6 +1464,7 @@ export class Room {
                           this.st.members.filter((member) => person(member) && member.online && !knockout.alive.includes(member.id)).length,
                           Math.max(0, MAX_PLAYERS - knockout.alive.length)
                         ),
+                    ...(knockout.modes && !knockout.done && wildStage(cutOf(knockout, knockout.alive.length)) ? { nextWild: true as const } : {}),
                     done: knockout.done,
                     champion: nameOf(knockout.champion),
                     championSeat: knockout.champion ? seatOf(knockout.champion) : null,
@@ -1507,12 +1509,12 @@ export class Room {
     const whose = (owner: string | null) => ({ name: nameOf(owner), seat: this.seatOf(owner) ?? 0, you: asPlayer && owner === id });
     if (game.hot) {
       const { holder, fuseAt, lasts } = game.hot;
-      return { keep: game.keep ?? 1, hot: { ...whose(holder), leftMs: holder ? Math.max(0, fuseAt - now) : 0, lastsMs: lasts, body: glowOf(game, now), lives: game.hot.began ?? livesFor(game.roster?.length ?? 2) } };
+      return { keep: cutNow(game), hot: { ...whose(holder), leftMs: holder ? Math.max(0, fuseAt - now) : 0, lastsMs: lasts, body: glowOf(game, now), lives: game.hot.began ?? livesFor(game.roster?.length ?? 2) } };
     }
-    if (game.crown) return { keep: game.keep ?? 1, crown: { ...whose(game.crown.holder), goalMs: game.crown.goal } };
+    if (game.crown) return { keep: cutNow(game), crown: { ...whose(game.crown.holder), goalMs: game.crown.goal } };
     if (!game.statues) return {};
     const beat = statueBeat(game.seed, game.startedAt, at, game.statues.quick);
-    return { keep: game.keep ?? 1, beat: { phase: beat.phase, n: beat.n, sinceMs: at - beat.since, ...(beat.phase === "call" ? { callMs: beat.endsAt - beat.since } : {}), laps: game.statues.laps } };
+    return { keep: cutNow(game), beat: { phase: beat.phase, n: beat.n, sinceMs: at - beat.since, ...(beat.phase === "call" ? { callMs: beat.endsAt - beat.since } : {}), laps: game.statues.laps } };
   }
 
   expired(now: number): boolean {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clearSide, focusOf, type Frame } from "../src/client/ui/replay";
+import { BRIEF_REPLAY_MS, brief, clearSide, focusOf, type Clip, type Frame } from "../src/client/ui/replay";
+import { BRIEF_STAMP_MS, LANDING_WINNER_MS } from "../src/client/ui/useLanded";
+import { NEXT_STAGE_TV_MS } from "../src/room/gauntlet";
 import type { AvatarView } from "../src/room/protocol";
 
 const body = (x: number, y: number, p: AvatarView["p"] = "walk"): AvatarView => ({ x, y, f: 0, vx: 0, vy: 0, p });
@@ -61,4 +63,18 @@ test("the replay looks from the blow's clearest side", () => {
   // by the floor's right edge the camera never swings out past the trees
   const edge: Frame[] = deep.map((frame) => ({ at: frame.at, avatars: frame.avatars.map((avatar) => ({ ...avatar, x: 92 })) }));
   assert.ok(side(edge) <= 0.25);
+});
+
+test("between two stages of a gauntlet the big screen has time for its results, whatever it shows before them", () => {
+  // (found 2026-12-30: with a replay and the penalty in front of them, the next stage began before they ever came up)
+  assert.ok(LANDING_WINNER_MS + BRIEF_REPLAY_MS + BRIEF_STAMP_MS + 6_000 <= NEXT_STAGE_TV_MS);
+  // the shorter replay is the part right round the blow
+  const frames = Array.from({ length: 80 }, (_, index) => ({ at: 1_000 + index * 50, avatars: [] }));
+  const clip = { frames, hitAt: 3_600 } as unknown as Clip;
+  const short = brief(clip);
+  assert.ok(short.frames[0].at >= 2_300 && short.frames[0].at < 2_400);
+  assert.ok(short.frames.at(-1)!.at <= 4_400 && short.frames.at(-1)!.at > 4_300);
+  assert.ok(short.frames.some((frame) => frame.at >= short.hitAt), "the blow is in it");
+  // (too few frames round it, on a slow line: all of it)
+  assert.equal(brief({ ...clip, frames: frames.filter((_, index) => index % 40 === 0) }).frames.length, 2);
 });

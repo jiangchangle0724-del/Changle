@@ -17,6 +17,8 @@ export function useFlatMarks(show: ModeShow | null | undefined): Map<number, Mar
   const list = show?.marks ?? [];
   const last = list.length ? list[list.length - 1].id : 0;
   const seen = useRef(last);
+  // (each lot goes in its own time: a timer cleared by the next one left its marks up for good)
+  const timers = useRef(new Set<number>());
   const [shown, setShown] = useState<Map<number, MarkKind>>(new Map());
   useEffect(() => {
     // (a new round counts its events on from the one before's; back in the lobby there are none)
@@ -24,17 +26,17 @@ export function useFlatMarks(show: ModeShow | null | undefined): Map<number, Mar
     seen.current = last;
     if (!fresh.length) return;
     setShown((now) => new Map([...now, ...fresh.map((mark) => [mark.body, mark.kind] as const)]));
-    const timer = window.setTimeout(
-      () =>
-        setShown((now) => {
-          const left = new Map(now);
-          for (const mark of fresh) if (left.get(mark.body) === mark.kind) left.delete(mark.body);
-          return left;
-        }),
-      MARK_MS
-    );
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      setShown((now) => {
+        const left = new Map(now);
+        for (const mark of fresh) if (left.get(mark.body) === mark.kind) left.delete(mark.body);
+        return left;
+      });
+    }, MARK_MS);
+    timers.current.add(timer);
   }, [last]);
+  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
   return shown;
 }
 

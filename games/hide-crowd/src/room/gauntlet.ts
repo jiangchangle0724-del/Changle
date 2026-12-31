@@ -13,6 +13,8 @@ import type { Level } from "./computers";
 export const GAUNTLET_SEATS = 8;
 /** a breath after a stage's results before the next starts by itself (the host can start it sooner) */
 export const NEXT_STAGE_MS = 16_000;
+/** and with a big screen up, which has the best moment to play again and the penalty to show before them (client/ui/Tv.tsx) */
+export const NEXT_STAGE_TV_MS = 20_000;
 
 /** How many go through from a stage of this many. `table`: one that began with more than eight, so that it's no longer: from four, two. */
 export const gauntletCut = (players: number, table = players > FIELD): number =>

@@ -2,10 +2,10 @@
 // breath, with a little film of it, before the camera comes down and the count begins (engine CARD_MS). And
 // the pictures to choose what to play from, for the lobby, practice and the big screen.
 import { useEffect } from "preact/hooks";
-import { CARD_MS, READY_MS, type Mode } from "../../engine";
+import { CARD_MS, FIELD, READY_MS, fieldFor, type Mode } from "../../engine";
 import type { ClientMsg, GameView, Play, RoomView } from "../../room/protocol";
 import { art } from "../base";
-import { other, t } from "../i18n";
+import { other, t, type Key } from "../i18n";
 import { wallNow } from "../now";
 import { sfx } from "../sound";
 import { Icon } from "./chrome";
@@ -86,14 +86,26 @@ export function ModeCard(props: { view: RoomView; game: GameView; receivedAt: nu
         <p class="mode-card-how">{t(MODE_HOW[game.mode])}</p>
         <p class="mode-card-foot">
           <b class="mode-card-goal">{goal(view, game)}</b>
-          {/* (this phone's own comeback: still to be had, or gone) */}
-          {stage?.spare !== undefined && <span class={`mode-card-spare${stage.spare ? "" : " is-spent"}`}>{t(stage.spare ? "gauntletSpare" : "gauntletSpent")}</span>}
+          <CardNote view={view} />
         </p>
       </div>
       )}
       <i class="mode-card-left" style={{ animationDuration: `${CARD_MS}ms` }} aria-hidden="true" />
     </div>
   );
+}
+
+/**
+ * Beside it, what's this phone's own: that it's a trickster (and can come back), or its one comeback, still to be
+ * had or gone; or for whoever's still in, and on the big screen, that a trickster may take a place.
+ */
+function CardNote(props: { view: RoomView }) {
+  const { knockout, players } = props.view;
+  const stage = knockout?.modes ? knockout : null;
+  const note = (key: Key, extra = "") => <span class={`mode-card-spare${extra}`}>{t(key)}</span>;
+  if (players.find((player) => player.you)?.trickster !== undefined) return note(stage?.wild ? "cardTrick" : "cardTrickPlain", " is-trick");
+  if (stage?.spare !== undefined) return note(stage.spare ? "gauntletSpare" : "gauntletSpent", stage.spare ? "" : " is-spent");
+  return stage?.wild && players.some((player) => player.trickster !== undefined) ? note("cardWild", " is-trick") : null;
 }
 
 /** 淘汰挑战赛's road: a mark for each stage, how it's played, the one that's on lit. */
@@ -112,6 +124,19 @@ export function Road(props: { view: RoomView }) {
       ))}
     </span>
   );
+}
+
+/** How many people are here (computers aside). */
+export const peopleHere = (view: RoomView) => view.players.filter((player) => player.online && !player.bot).length;
+
+/** What's picked, in a line; and with more people here than a round of it takes, how they all get to play. */
+export function playLines(view: RoomView): string[] {
+  const { play } = view.settings;
+  const n = peopleHere(view);
+  if (n <= FIELD) return [t(PLAY_LINE[play])];
+  if (play === "gauntlet") return [t("playGauntletTable", { n })];
+  const k = n - fieldFor(play);
+  return k > 0 ? [t(PLAY_LINE[play]), t(k === 1 ? "playTurnsOne" : "playTurns", { n, k })] : [t(PLAY_LINE[play])];
 }
 
 /**
@@ -149,7 +174,11 @@ export function PlayPick(props: { view: RoomView; send?: (message: ClientMsg) =>
           );
         })}
       </div>
-      <p class="play-line">{t(PLAY_LINE[picked])}</p>
+      {playLines(view).map((line, index) => (
+        <p key={index} class={`play-line${index ? " is-turns" : ""}`}>
+          {line}
+        </p>
+      ))}
     </section>
   );
 }

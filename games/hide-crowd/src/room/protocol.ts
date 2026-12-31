@@ -380,8 +380,9 @@ export interface ResultView {
     nextMode?: Mode;
     nextInMs?: number;
     table?: PlaceView[];
-    /** how many will play the next stage as tricksters (everyone here who's out) */
+    /** how many will play the next stage as tricksters (everyone here who's out), and whether its last place is for one of them who draws punches */
     nextTricksters?: number;
+    nextWild?: true;
     done: boolean;
     champion: string | null;
     championSeat: number | null;
