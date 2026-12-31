@@ -1,0 +1,80 @@
+/**
+ * 底牌 as a link: with one phone in the middle of the table, the two captains scan a code and have the key on their own
+ * phones, the way each of them has the card in front of them in the board game. All of it is in the code: nothing is
+ * kept anywhere, nobody signs in, and it works the moment the page is open.
+ *
+ * In the link is who is behind each card, and which word it is by its place in the lists (data/passphrase.ts). Two phones
+ * can have two versions of the site for a while, and then a place is another word: `sum`, of the words themselves, tells,
+ * and the captain gets the colours alone, which are right whatever the words are.
+ */
+import { PASS_WORDS } from "../../data/passphrase";
+import { CARDS, type Owner, type Table, type Team } from "../../shared/passphrase/rules";
+
+const VERSION = 1;
+const OWNERS: Owner[] = ["red", "blue", "civil", "killer"];
+/** (new lists go at the end, and new words at the end of a list: then a phone a version behind still finds the old ones) */
+const LISTS = [PASS_WORDS.zh.all, PASS_WORDS.zh.van, PASS_WORDS.en.all, PASS_WORDS.en.van];
+const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/** Twelve bits of what the words say. */
+function sum(words: readonly string[]): number {
+  let h = 7;
+  for (const c of words.join("|")) h = (Math.imul(h, 31) + c.codePointAt(0)!) >>> 0;
+  return (h ^ (h >>> 12) ^ (h >>> 24)) & 4095;
+}
+
+const placeOf = (word: string): [number, number] => {
+  for (let l = 0; l < LISTS.length; l++) {
+    const i = LISTS[l].indexOf(word);
+    if (i >= 0) return [l, i];
+  }
+  return [0, 1023];
+};
+
+/** What a captain's phone knows. `words` null: this phone's lists are not that phone's. */
+export type Key = { owners: Owner[]; words: string[] | null; first: Team; coop: boolean };
+
+export function keyCode(t: Pick<Table, "words" | "key" | "coop">): string {
+  const bits: number[] = [];
+  const put = (n: number, size: number) => {
+    for (let i = size - 1; i >= 0; i--) bits.push((n >> i) & 1);
+  };
+  put(VERSION, 3);
+  put(t.coop ? 1 : 0, 1);
+  put(sum(t.words), 12);
+  for (const o of t.key) put(OWNERS.indexOf(o), 2);
+  for (const w of t.words) {
+    const [l, i] = placeOf(w);
+    put(l, 2);
+    put(i, 10);
+  }
+  let out = "";
+  for (let i = 0; i < bits.length; i += 6) out += ABC[parseInt(bits.slice(i, i + 6).join("").padEnd(6, "0"), 2)];
+  return out;
+}
+
+/** The other way round. Null: that is no key (somebody's chat cut the link short, say). */
+export function readKey(code: string): Key | null {
+  const bits: number[] = [];
+  for (const c of code) {
+    const n = ABC.indexOf(c);
+    if (n < 0) return null;
+    for (let i = 5; i >= 0; i--) bits.push((n >> i) & 1);
+  }
+  let at = 0;
+  const get = (size: number) => {
+    let n = 0;
+    for (let i = 0; i < size; i++) n = n * 2 + (bits[at++] ?? 0);
+    return n;
+  };
+  if (bits.length < 16 + CARDS * 14 || get(3) !== VERSION) return null;
+  const coop = get(1) === 1;
+  const says = get(12);
+  const owners = Array.from({ length: CARDS }, () => OWNERS[get(2)]);
+  const words = Array.from({ length: CARDS }, () => LISTS[get(2)][get(10)] ?? "");
+  const count = (o: Owner) => owners.filter((x) => x === o).length;
+  if (count("killer") !== 1 || Math.abs(count("red") - count("blue")) !== 1) return null;
+  return { owners, words: words.every(Boolean) && sum(words) === says ? words : null, first: count("red") > count("blue") ? "red" : "blue", coop };
+}
+
+export const keyLink = (t: Pick<Table, "words" | "key" | "coop">, origin = "https://changle.ca") => `${origin}/g/passphrase/play?c=${keyCode(t)}&from=qr`;
