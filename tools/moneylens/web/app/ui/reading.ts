@@ -5,14 +5,31 @@ import type { Hints, Reading, Refusal } from "../../../src/app/importing";
 import type { PdfPage } from "../../../src/core/pdftext";
 import { MAX_FILE_BYTES } from "../../../src/core/sniff";
 import { pdfPages } from "../../../src/web/pdf";
+import { isScan, pdfPictures } from "../../../src/web/pdfdraw";
 import { saysUsDollars } from "../../../src/app/batch";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { readIn } from "../../../src/web/readerload";
+import { widestOf } from "./pictures";
 
-/** What a file holds; a PDF's comes with its pages' text, to be read again as another kind of account or currency. */
-export type Whole = { reading: Reading; pages?: readonly PdfPage[] };
+/** What a file holds; a PDF's comes with its pages' text, to be read again as another kind of account or currency; a scan's, with its pages as pictures, still to be read. */
+export type Whole = { reading: Reading; pages?: readonly PdfPage[]; pictures?: readonly File[] };
 
 const refused = (why: Refusal): Whole => ({ reading: { is: "refused", why } });
+
+/** A scan's pages, drawn by a worker that opens what scanners write; it is put away as soon as it has. */
+async function drawn(file: File, bytes: Uint8Array, here: () => boolean, password?: string): Promise<Whole | null> {
+  let made;
+  try {
+    const lib = await pdfReader(true);
+    if (!here()) return null;
+    made = await pdfPictures(lib, bytes, file, { wide: widestOf, password, here });
+  } catch {
+    return here() ? refused("no-pdf-reader") : null;
+  }
+  endPdfReader();
+  if (!here()) return null;
+  return made.ok ? { ...refused("no-text"), pictures: made.pictures } : refused(made.error);
+}
 
 /** For PDFs that ask for a password: those that opened one before, while the screen is there, and how the person is asked for another (`wrong`: the last one given was not it; null: it stays shut). */
 export type Keys = { had: string[]; ask: (name: string, wrong: boolean) => Promise<string | null> };
@@ -45,22 +62,25 @@ export async function readWhole(file: File, hints: Hints, here: () => boolean, p
   }
   // (the screen went while PDF.js was coming up: the file is not handed to a worker nobody waits for)
   if (!here()) return null;
-  let pages = await pdfPages(lib, bytes);
+  let pages = await pdfPages(lib, bytes), key: string | undefined;
   const shut = (): boolean => !pages.ok && pages.error === "locked" && here();
   // (several of one bank's have one password: what opened the last is tried before the person is asked again)
-  for (const password of [...(keys?.had ?? [])]) if (shut()) pages = await pdfPages(lib, bytes, {}, password);
+  for (const password of [...(keys?.had ?? [])]) if (shut()) pages = await pdfPages(lib, bytes, {}, (key = password));
   for (let wrong = false; keys && shut(); wrong = true) {
     const password = await keys.ask(file.name, wrong);
     if (password === null || !here()) break;
-    pages = await pdfPages(lib, bytes, {}, password);
-    if (pages.ok) keys.had.unshift(password);
+    pages = await pdfPages(lib, bytes, {}, (key = password));
+    if (pages.ok || pages.error === "no-text") keys.had.unshift(password);
   }
   if (!pages.ok) {
     // (one that ran past its time may still be busy with the file, and would keep the next one waiting: IMP-4)
     if (pages.error === "too-slow") endPdfReader();
-    return here() ? refused(pages.error) : null;
+    if (!here()) return null;
+    return pages.error === "no-text" ? drawn(file, bytes, here, key) : refused(pages.error);
   }
   if (!here()) return null;
   const reading = await readIn({ op: "pages", pages: pages.pages, hints });
+  // (what it says is no statement: it can be a scan with a few words the scanner put there, or with what it took the page to say)
+  if (here() && reading.is === "refused" && reading.why !== "for-others" && (await isScan(lib, bytes, key)) && here()) return drawn(file, bytes, here, key);
   return here() ? { reading, pages: pages.pages } : null;
 }

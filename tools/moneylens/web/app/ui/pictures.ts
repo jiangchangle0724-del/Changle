@@ -45,6 +45,8 @@ export type Went = { n: number; of: number; part: number; fetching: number | nul
 
 /** Wider than any phone's own screen: a larger picture is made smaller first. One wider than it is high can be a computer's screen, with small text all over it. */
 const WIDEST = 1440, WIDE_SCREEN = 2560;
+/** How many dots across a picture of this shape is read at, at most. */
+export const widestOf = (width: number, height: number): number => (width > height ? WIDE_SCREEN : WIDEST);
 /** The day a moment falls on here. */
 const dayAt = (time: number): Day => {
   const at = new Date(time);
@@ -93,7 +95,7 @@ async function readAll(files: readonly File[], hints: Hints, here: () => boolean
         return here() ? refused("no-picture") : null;
       }
       if (!here()) return null;
-      const width = Math.min(picture.width > picture.height ? WIDE_SCREEN : WIDEST, picture.width), scale = width / picture.width, slices = slicesOf(width, Math.round(picture.height * scale)), pieces: Piece[] = [];
+      const width = Math.min(widestOf(picture.width, picture.height), picture.width), scale = width / picture.width, slices = slicesOf(width, Math.round(picture.height * scale)), pieces: Piece[] = [];
       // (nothing is fetched for a picture that cannot be opened)
       if (!ocr) started((ocr = startOcr((part) => { if (fetching !== null) say({ fetching: (fetching = part) }); })));
       const day = dayTaken({ name: file.name, lastModified: file.lastModified, bytes: new Uint8Array(await file.slice(0, 65_536).arrayBuffer()) }, today, dayAt);
