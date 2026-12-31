@@ -125,7 +125,7 @@ ok(cardsOf((g) => g.game === "tune" && g.how === "duel").filter((c) => c.heat ==
   const out = (how: "solo" | "duel" | "all", win: string[], lose: string[]) => [racedSays(how, { win, lose }, "zh"), racedSays(how, { win, lose }, "en")].join(" | ");
   ok(out("solo", ["A"], []) === " | ", "one alone: the usual words, two of three or not");
   ok(out("duel", ["A"], ["B"]) === "A 赢了，B 输了！ | A won, B lost!" && out("duel", ["A", "B"], []) === "打平了！ | It's a tie!" && out("duel", [], ["A", "B"]) === "一首都没人猜出来！ | Nobody got a single one!", "two: who won and who lost, level, or neither knew any");
-  ok(out("all", ["A"], ["B", "C"]) === "一首都没抢到：B、C | Didn't get one: B and C" && out("all", ["A"], ["B", "C", "D", "E"]) === "4 个人一首都没抢到！ | 4 of you didn't get one!" && out("all", ["A", "B"], []) === "人人都抢到了！ | Everybody got one!", "everybody: whoever got none, by name while there are few");
+  ok(out("all", ["A"], ["B", "C"]) === "没抢到：B、C | Didn't get one: B and C" && out("all", ["A"], ["B", "C", "D", "E"]) === "4\u00a0个人没抢到！ | 4 of you didn't get one!" && out("all", ["A", "B"], []) === "人人都抢到了！ | Everybody got one!", "everybody: whoever got none, by name while there are few");
 }
 
 // 4. what a phone may name

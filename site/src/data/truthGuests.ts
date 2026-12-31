@@ -237,7 +237,7 @@ export const GUEST_DARES: GuestCard[] = [
   ...cards(1, [
     ["tune:solo", "听前奏猜歌名！一共三首，至少猜中两首。没做到，认罚。", "Name that tune! Three songs play. Get at least two right, or take the penalty."],
     ["tune:duel", "和对面的人抢答猜歌名，一共三首。谁输了，谁认罚。", "Race the person across from you to name three songs. Whoever loses takes the penalty."],
-    ["tune:all", "全桌抢答猜歌名，一共三首！一首都没抢到的人，全部认罚。", "The whole table races to name three songs. Anyone who doesn't get a single one takes the penalty."],
+    ["tune:all", "全桌抢答猜歌名，一共三首！谁一首都没抢到，谁认罚。", "The whole table races to name three songs. Anyone who doesn't get a single one takes the penalty."],
     ["tune:solo", "听前奏猜歌名，一共三首。猜中不到两首，就让右边的人大声念出你最近听过的歌。不给看，认罚。", "Three songs play. Name at least two. If you can't, the person on your right reads out the last songs you listened to. Won't show them? Take the penalty."],
   ]),
   ...cards(2, [
@@ -315,6 +315,6 @@ export function racedSays(how: TuneHow, { win, lose }: { win: readonly string[];
   const list = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : zh ? names.join("、") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
   if (!win.length) return zh ? "一首都没人猜出来！" : "Nobody got a single one!";
   if (!lose.length) return how === "all" ? (zh ? "人人都抢到了！" : "Everybody got one!") : zh ? "打平了！" : "It's a tie!";
-  if (how === "all") return lose.length > 3 ? (zh ? `${lose.length} 个人一首都没抢到！` : `${lose.length} of you didn't get one!`) : zh ? `一首都没抢到：${list(lose)}` : `Didn't get one: ${list(lose)}`;
+  if (how === "all") return lose.length > 3 ? (zh ? `${lose.length}\u00a0个人没抢到！` : `${lose.length} of you didn't get one!`) : zh ? `没抢到：${list(lose)}` : `Didn't get one: ${list(lose)}`;
   return zh ? `${list(win)} 赢了，${list(lose)} 输了！` : `${list(win)} won, ${list(lose)} lost!`;
 }

@@ -565,9 +565,9 @@
   --face: calc(min(76vw, 420px) / var(--cols) * 0.5);
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  align-content: center;
   gap: var(--space-2);
-  height: 100%;
+  /* (in the middle of the wall; a list longer than the wall starts at its top and scrolls) */
+  max-height: 100%;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -601,6 +601,8 @@
   white-space: nowrap;
 }
 .dg-board .cloche-content:has(.tg-draw-who) {
+  display: grid;
+  align-content: center;
   height: 100%;
 }
 /* the word and where it goes, when it isn't the board */
@@ -873,7 +875,8 @@
   border-radius: var(--r-field);
   background: color-mix(in oklab, var(--night) 66%, transparent);
   color: var(--marquee, #fff1c9);
-  font: 900 var(--text-2xl) / 1.2 var(--font-display);
+  /* (《最后一个饺子》 in one line on the narrowest phone) */
+  font: 900 min(var(--text-2xl), 7.8vw) / 1.2 var(--font-display);
   text-shadow: 0 0 22px color-mix(in oklab, var(--neon) 80%, transparent);
   text-wrap: balance;
 }
@@ -983,6 +986,10 @@
   grid-template-columns: repeat(auto-fit, minmax(74px, 96px));
   justify-content: center;
   gap: var(--space-2);
+}
+/* (a full table: closer together) */
+.tg-act-mates > div:has(> :nth-child(7)) {
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
 }
 .tg-act-mates button {
   display: grid;
