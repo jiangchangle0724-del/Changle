@@ -20,7 +20,7 @@ export type Way = (typeof WAYS)[number];
 export const WAY_NAMES: Record<Way, T> = {
   plain: { zh: "好好画", en: "Fair and square" },
   eyes: { zh: "闭着眼睛画", en: "Eyes shut" },
-  hand: { zh: "用另一只手画", en: "Wrong hand" },
+  hand: { zh: "换只手画", en: "Wrong hand" },
 };
 export const isWay = (x: unknown): x is Way => (WAYS as readonly unknown[]).includes(x);
 
@@ -36,8 +36,8 @@ export const showPlay = (x: Show, n: number | "all"): Play => (x.game === "draw"
 const list = (n: number, zh: boolean) => {
   const at = [..."abcdef"].slice(0, n).map((k) => `{${k}}`);
   if (!zh) return at.length === 1 ? `No. ${at[0]}` : `Nos. ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]}`;
-  // (four or more: the numbers alone, or the edict is all 号)
-  return at.length > 3 ? `${at.join("、")}号` : at.length === 2 ? `${at[0]}号和${at[1]}号` : at.map((k) => `${k}号`).join("、");
+  // (three or more: the numbers alone, or the edict is all 号)
+  return at.length === 2 ? `${at[0]}号和${at[1]}号` : `${at.join("、")}号`;
 };
 
 /** The order's words for a show the king picked, as this table pays (`custom`: its own penalty). `n` numbers called, or everyone. */
@@ -95,11 +95,11 @@ const TUNE: readonly Row[] = [
   [1, "pt-teacher", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的管赢的叫老师，叫到下一轮。", "Nos. {a} and {b} race to name three songs. The loser calls the winner “Professor” until the next round."],
   [1, "pt-encore", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的把最后那首唱两句。", "Nos. {a} and {b} race to name three songs. The loser sings two lines of the last one."],
   [1, "pt-jukebox", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的当点唱机，国王点什么就哼什么。", "Nos. {a} and {b} race to name three songs. The loser is the jukebox and hums whatever the king asks for."],
-  [1, "pt-echo", { then: "lose" }, "{a}号、{b}号、{c}号抢歌名，三首歌，垫底的学第一名说话，学到下一轮。", "Nos. {a}, {b} and {c} race to name three songs. Last place repeats everything the winner says until the next round."],
+  [1, "pt-echo", { then: "lose" }, "{a}、{b}、{c}号抢歌名，三首歌，垫底的学第一名说话，学到下一轮。", "Nos. {a}, {b} and {c} race to name three songs. Last place repeats everything the winner says until the next round."],
   [1, "pt-alone", { then: "lose" }, "{a}号一个人听三首歌，猜对两首算过关，过不了就跟着最后一首跳一段。", "No. {a} hears three songs and has to name two. Can't? Then dance to the last one."],
 
   [2, "pt-two", { pay: 2 }, "{a}号和{b}号抢歌名，三首定胜负，输的喝两口。", "Nos. {a} and {b} race to name three songs. The loser takes two sips.", "{a}号和{b}号抢歌名，三首定胜负，输的受罚。", "Nos. {a} and {b} race to name three songs. The loser pays."],
-  [2, "pt-three", { pay: 2 }, "{a}号、{b}号、{c}号抢歌名，三首歌，垫底的喝两口。", "Nos. {a}, {b} and {c} race to name three songs. Last place takes two sips.", "{a}号、{b}号、{c}号抢歌名，三首歌，垫底的受罚。", "Nos. {a}, {b} and {c} race to name three songs. Last place pays."],
+  [2, "pt-three", { pay: 2 }, "{a}、{b}、{c}号抢歌名，三首歌，垫底的喝两口。", "Nos. {a}, {b} and {c} race to name three songs. Last place takes two sips.", "{a}、{b}、{c}号抢歌名，三首歌，垫底的受罚。", "Nos. {a}, {b} and {c} race to name three songs. Last place pays."],
   [2, "pt-bet", { pay: 2, king: 2 }, "{a}号一个人听三首歌。猜对两首，国王喝两口；猜不对，自己喝两口。", "No. {a} hears three songs. Name two and the king takes two sips. Can't? Then they're yours.", "{a}号一个人听三首歌。猜对两首，国王受罚；猜不对，自己受罚。", "No. {a} hears three songs. Name two and the king pays. Can't? Then you do."],
   [2, "pt-shoulders", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的给赢的捏肩一分钟。", "Nos. {a} and {b} race to name three songs. The loser gives the winner a one-minute shoulder rub."],
   [2, "pt-hug", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的抱赢的十秒，全桌数数。", "Nos. {a} and {b} race to name three songs. The loser hugs the winner for ten seconds while everyone counts."],
@@ -111,7 +111,7 @@ const TUNE: readonly Row[] = [
   [3, "pt-kiss", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的亲赢的一下，亲哪里赢的说了算。", "Nos. {a} and {b} race to name three songs. The loser owes the winner a kiss, and the winner says where."],
   [3, "pt-neck", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的亲赢的脖子，停三秒。", "Nos. {a} and {b} race to name three songs. The loser kisses the winner's neck and stays there for three seconds."],
   [3, "pt-layer", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的脱一件，外套、袜子、首饰都算。", "Nos. {a} and {b} race to name three songs. The loser takes one thing off: a jacket, a sock or a ring all count."],
-  [3, "pt-matchmaker", { then: "lose" }, "{a}号、{b}号、{c}号抢歌名，三首歌，第一名点一个人，垫底的去亲他的脸。", "Nos. {a}, {b} and {c} race to name three songs. The winner points at someone, and last place kisses them on the cheek."],
+  [3, "pt-matchmaker", { then: "lose" }, "{a}、{b}、{c}号抢歌名，三首歌，第一名点一个人，垫底的去亲他的脸。", "Nos. {a}, {b} and {c} race to name three songs. The winner points at someone, and last place kisses them on the cheek."],
   [3, "pt-slow", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，输的贴着赢的慢舞二十秒。", "Nos. {a} and {b} race to name three songs. The loser slow dances with the winner, close, for twenty seconds."],
   [3, "pt-truth", { then: "lose" }, "{a}号和{b}号抢歌名，三首定胜负，赢的问一件最想知道的，输的不许撒谎。", "Nos. {a} and {b} race to name three songs. The winner asks what they've always wanted to know, and the loser can't lie."],
 ];

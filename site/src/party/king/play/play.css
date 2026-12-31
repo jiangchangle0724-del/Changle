@@ -1,0 +1,476 @@
+/*
+ * 国王游戏's borrowed turns (party/king/play/): the curtain between the court and the other game, the king's order over
+ * that game's own screen, and how it came out in the edict. Loaded with the king's game.
+ */
+
+/* ---------- the curtain ---------- */
+.kp-cloth {
+  /* (velvet and gold: a thing of the game's own, as docs/DESIGN.md has it) */
+  --kp-deep: #4a0616;
+  --kp-red: #9c1030;
+  --kp-lit: #d0284a;
+  --kp-gold: #ffc24a;
+  position: fixed;
+  inset: 0;
+  z-index: 105;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.kp-cloth.is-tv {
+  position: absolute;
+}
+.kp-cloth > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.34), transparent 24%, transparent 70%, rgb(0 0 0 / 0.5)),
+    repeating-linear-gradient(90deg, var(--kp-deep) 0, var(--kp-red) 5.5%, var(--kp-lit) 8.5%, var(--kp-red) 12%, var(--kp-deep) 16.66%);
+  transition: transform 420ms cubic-bezier(0.22, 0.72, 0.24, 1);
+  will-change: transform;
+}
+.kp-cloth > .is-l {
+  left: 0;
+  transform-origin: 0 50%;
+}
+.kp-cloth > .is-r {
+  right: 0;
+  transform-origin: 100% 50%;
+}
+/* a gold hem where the two meet */
+.kp-cloth > .is-l::after,
+.kp-cloth > .is-r::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  background: linear-gradient(90deg, #8a5a12, var(--kp-gold) 38%, #fff0c9 52%, var(--kp-gold) 66%, #8a5a12);
+  box-shadow: 0 0 22px rgb(0 0 0 / 0.5);
+  /* (not through what's written there) */
+  mask: linear-gradient(#000 0 24%, transparent 34% 70%, #000 80%);
+}
+.kp-cloth > .is-l::after {
+  right: 0;
+}
+.kp-cloth > .is-r::after {
+  left: 0;
+}
+/* and a pelmet across the top, hung in swags */
+.kp-cloth > .is-top {
+  bottom: auto;
+  left: 0;
+  width: 100%;
+  height: calc(env(safe-area-inset-top, 0px) + 74px);
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.42), transparent 60%),
+    repeating-linear-gradient(90deg, var(--kp-red) 0, var(--kp-lit) 3%, var(--kp-red) 6%, var(--kp-deep) 9%, var(--kp-red) 12.5%);
+  mask: radial-gradient(circle farthest-side at 50% -8%, #000 96%, transparent 97%) 50% 100% / 25% 34px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 33px) no-repeat;
+  filter: drop-shadow(0 3px 0 var(--kp-gold)) drop-shadow(0 10px 14px rgb(0 0 0 / 0.5));
+}
+.kp-cloth:is([data-at="open"], [data-at="parting"]) > .is-l {
+  transform: translateX(-104%) scaleX(0.6);
+}
+.kp-cloth:is([data-at="open"], [data-at="parting"]) > .is-r {
+  transform: translateX(104%) scaleX(0.6);
+}
+.kp-cloth:is([data-at="open"], [data-at="parting"]) > .is-top {
+  transform: translateY(-130%);
+}
+.kp-cloth[data-at="parting"] {
+  pointer-events: none;
+}
+.kp-cloth[data-at="parting"] > i {
+  transition: transform 520ms cubic-bezier(0.6, 0, 0.3, 1);
+}
+
+/* what's on tonight, written across it */
+.kp-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  isolation: isolate;
+  padding: var(--space-6);
+  color: #fff4dc;
+  text-align: center;
+  text-shadow: 0 2px 14px rgb(40 0 12 / 0.85);
+  transition: opacity 160ms var(--ease-out), transform 260ms var(--ease-out);
+}
+/* (a shadow for the words to stand on, over the gold hem) */
+.kp-card::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: -1;
+  width: min(92%, 34em);
+  height: 420px;
+  background: radial-gradient(closest-side, rgb(52 0 16 / 0.82), rgb(52 0 16 / 0.56) 52%, transparent);
+  transform: translate(-50%, -50%);
+}
+.kp-card > img {
+  width: 148px;
+  height: 148px;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgb(40 0 12 / 0.6));
+}
+.kp-card > .kp-crown {
+  width: 116px;
+  height: auto;
+}
+.kp-card > b {
+  color: var(--kp-gold);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 900;
+  line-height: 1.15;
+}
+.kp-card > b:lang(en) {
+  font-size: var(--text-2xl);
+}
+.kp-card > span {
+  max-width: 22em;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-wrap: balance;
+}
+.kp-cloth[data-at="shut"] .kp-card > * {
+  animation: kp-card 420ms cubic-bezier(0.2, 1.3, 0.4, 1) 260ms backwards;
+}
+.kp-cloth[data-at="shut"] .kp-card > b {
+  animation-delay: 330ms;
+}
+.kp-cloth[data-at="shut"] .kp-card > span {
+  animation-delay: 390ms;
+}
+.kp-cloth[data-going="back"][data-at="shut"] .kp-card > * {
+  animation-delay: 180ms;
+}
+.kp-cloth:is([data-at="open"], [data-at="parting"]) .kp-card {
+  opacity: 0;
+}
+.kp-cloth[data-at="parting"] .kp-card {
+  transform: scale(1.06);
+}
+@keyframes kp-card {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.82);
+  }
+}
+.kp-cloth.is-tv .kp-card {
+  gap: 14px;
+}
+.kp-cloth.is-tv .kp-card::before {
+  width: 1200px;
+  height: 860px;
+}
+.kp-cloth.is-tv .kp-card > img {
+  width: 300px;
+  height: 300px;
+}
+.kp-cloth.is-tv .kp-card > .kp-crown {
+  width: 240px;
+  height: auto;
+}
+.kp-cloth.is-tv .kp-card > b {
+  font-size: 104px;
+}
+.kp-cloth.is-tv .kp-card > b:lang(en) {
+  font-size: 84px;
+}
+.kp-cloth.is-tv .kp-card > span {
+  font-size: 44px;
+}
+.kp-cloth.is-tv > .is-top {
+  height: 150px;
+  mask: radial-gradient(circle farthest-side at 50% -8%, #000 96%, transparent 97%) 50% 100% / 12.5% 66px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 65px) no-repeat;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kp-cloth {
+    transition: opacity 180ms linear;
+  }
+  .kp-cloth:is([data-at="open"], [data-at="parting"]) {
+    opacity: 0;
+  }
+  .kp-cloth > i,
+  .kp-cloth[data-at="parting"] > i,
+  .kp-card {
+    transition: none;
+  }
+  .kp-cloth:is([data-at="open"], [data-at="parting"]) > :is(.is-l, .is-r, .is-top),
+  .kp-cloth[data-at="parting"] .kp-card {
+    transform: none;
+  }
+  .kp-cloth:is([data-at="open"], [data-at="parting"]) .kp-card {
+    opacity: 1;
+  }
+  .kp-cloth[data-at="shut"] .kp-card > * {
+    animation: none;
+  }
+}
+
+/* ---------- the court, while another game is up ---------- */
+/* (the page goes; the court keeps its size, or it would have to be built again when it's back) */
+.net-screen.is-king.is-away,
+.game-screen[data-away] {
+  display: none;
+}
+.kg-court.is-away,
+.tvx.tvk2.is-away {
+  visibility: hidden;
+}
+
+/* ---------- the king's order, over the other game's screen ---------- */
+.kp-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 7px 7px 7px var(--space-4);
+  border-radius: var(--r-field);
+  background: linear-gradient(100deg, #ffd98a, #ffe9b8 46%, #f7c25a);
+  box-shadow: var(--shadow-flat);
+  color: #2a1322;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.kp-strip > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block: 3px;
+  text-wrap: pretty;
+}
+.kp-strip > p:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.kp-strip .kg-who {
+  font-weight: 900;
+}
+.kp-strip > button {
+  flex: none;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: #a30f2c;
+  color: #fff4dc;
+  font: inherit;
+  font-weight: 800;
+}
+.kp-strip > button:active {
+  transform: scale(0.96);
+}
+/* (猜歌名's record player gives up the room it takes: net-tune.css has the sum) */
+.net-screen:has(.kp-strip) .tb.is-net {
+  --tt-w: min(var(--tb-wide), max(130px, 100svh - 64px - 40px - 14px - var(--nt-low) - 46px - 74px - var(--safe-bottom)));
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .net-screen:has(.kp-strip) .tb.is-net {
+    --tt-w: min(38vw, 100svh - 62px - 58px - var(--safe-bottom));
+  }
+}
+
+/* ---------- how it came out, in the edict ---------- */
+/* (what it asked for is done with: small now, and what came of it isn't) */
+.kg-edict:has(.kp-played) .kg-order {
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.kg-edict:has(.kp-played) :is(.kg-proclaim, .kg-from) {
+  display: none;
+}
+.kp-played {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.kp-played > .draw-replay {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #a30f2c, 0 6px 14px rgb(90 30 0 / 0.34);
+}
+.kp-played-side {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kp-played[data-drawn] > .kp-played-side {
+  justify-items: start;
+}
+/* (no picture beside them: the rematch and the clock share a row) */
+.kp-played:not([data-drawn]) > .kp-played-side {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.kp-played:not([data-drawn]) > .kp-played-side > p {
+  flex-basis: 100%;
+  justify-content: center;
+}
+.kp-played-side > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+  color: #2a1322;
+}
+.kp-played-side > p > small {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  opacity: 0.78;
+}
+.kp-played-side > p > b {
+  font-size: var(--text-lg);
+  font-weight: 900;
+  line-height: 1.2;
+}
+.kp-played .kg-clock {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: var(--space-4);
+  white-space: nowrap;
+}
+/* on the big screen it hangs in the court, beside the edict: a gold frame and a plate under it */
+.kp-hung {
+  position: absolute;
+  bottom: 74px;
+  left: 34px;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  width: 244px;
+  margin: 0;
+  animation: kp-hung 620ms cubic-bezier(0.2, 1.2, 0.4, 1) 460ms backwards;
+}
+.kp-hung > .draw-replay {
+  width: 244px;
+  height: 244px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 5px #8a5a12, 0 0 0 13px #ffc24a, 0 0 0 16px #8a5a12, 0 26px 40px rgb(0 0 0 / 0.55);
+}
+.kp-hung > figcaption {
+  position: relative;
+  max-width: 300px;
+  margin-top: 26px;
+  padding: 6px 24px 8px;
+  border-radius: 10px;
+  background: linear-gradient(#ffe9b8, #f5b843);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.42);
+  color: #2a1322;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+@keyframes kp-hung {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) rotate(-5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kp-hung {
+    animation: none;
+  }
+}
+
+/* ---------- 点个节目: the ways to draw, and the records ---------- */
+.kg-dances .kp-ways {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.kg-dances .kp-ways button {
+  height: 100%;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  text-align: center;
+}
+.kg-dances .kp-ways img {
+  width: 76px;
+  margin: 0 auto;
+  aspect-ratio: 1;
+  background: none;
+  object-fit: contain;
+}
+.kg-dances .kp-ways button > span:not([class]) {
+  overflow: visible;
+  white-space: normal;
+  text-wrap: balance;
+}
+/* (one row of them, under a thumb: the dances aren't to be a long way down) */
+.kg-dances .kp-recs {
+  display: flex;
+  gap: var(--space-3);
+  margin-inline: calc(var(--space-4) * -1);
+  padding: 2px var(--space-4) var(--space-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-4);
+  scrollbar-width: none;
+}
+.kg-dances .kp-recs::-webkit-scrollbar {
+  display: none;
+}
+.kg-dances .kp-recs > li {
+  --slot: 122px;
+  flex: none;
+  width: var(--slot);
+  scroll-snap-align: start;
+}
+.kg-dances .kp-recs .sl-card {
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.36), inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+.kg-dances .kp-recs img {
+  border-radius: 0;
+  background: none;
+}
+
+/* ---------- on one phone ---------- */
+.kp-bar {
+  display: grid;
+  justify-items: center;
+  line-height: 1.2;
+}
+.kp-bar > strong {
+  font-size: var(--text-md);
+  font-weight: 900;
+}
+.kp-bar > small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.kp-lost {
+  display: grid;
+  gap: var(--space-2);
+  margin: auto;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  text-align: center;
+  text-wrap: balance;
+}
+.kp-lost > small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

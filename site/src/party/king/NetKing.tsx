@@ -1,6 +1,6 @@
-import { ArrowRight, Drum, Flag, GlassWater, Music, ScanEye, ThumbsDown } from "lucide-react";
+import { ArrowRight, Drum, Flag, GlassWater, Music, Palette, ScanEye, ThumbsDown, Zap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Heat } from "../../data/king";
 import { danceById } from "../../data/kingDance";
@@ -11,9 +11,10 @@ import { durationOf } from "../../lib/duration";
 import { Tick } from "../../lib/tick";
 import { HostButton, HostRow, joinNames, useYourTurn } from "../../online/games/common";
 import { NetFrame } from "../../online/NetFrame";
-import { useWatching } from "../../online/players";
+import { usePlayers, useWatching } from "../../online/players";
 import { useRoom } from "../../online/RoomContext";
-import type { KingView } from "../../shared/protocol";
+import { crew } from "../../shared/kingPlay";
+import type { DrawView, KingView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Choose } from "./Choose";
 import { useBehind, useHeld } from "./behind";
@@ -30,6 +31,12 @@ import { FateMark, FateWords, useTold } from "./Fate";
 import { bodyOf } from "./colors";
 import { meet, metBefore } from "./met";
 import { OWN } from "./sound";
+import { Curtain } from "./play/Curtain";
+import { Lent, useLentScreen } from "./play/Lent";
+import { outcome } from "./play/outcome";
+import { castLine, Played, PlayMark } from "./play/Played";
+import { useInk } from "./play/useInk";
+import { useSwap } from "./play/useSwap";
 import { useKingShow } from "./useKingShow";
 import { useTheirDance } from "./useTheirDance";
 import { useWakeLock } from "../sensors";
@@ -37,7 +44,7 @@ import "./king.css";
 
 /** 国王游戏 online: everyone pulls on their own phone, and all the phones and the TV play one show (the TV first, where there is one: behind.ts). */
 export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => void }) {
-  const { me, g, nameOf, now } = useRoom();
+  const { me, g, nameOf, now, isHost } = useRoom();
   const { ui, lang, sound, family } = useStore();
   const pen = usePenaltyText();
   const zh = lang === "zh";
@@ -90,9 +97,9 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
   useEffect(() => {
     if (handedIn.current || watching) return;
     handedIn.current = true;
-    const ids = metBefore();
-    if (ids.length) g("met", { ids });
-  }, [g, watching]);
+    // (and what this phone reads: a race for songs is over ones its racers know)
+    g("met", { ids: metBefore(), zh });
+  }, [g, watching, zh]);
   const heard = v.phase === "command" ? v.cmd?.id : undefined;
   useEffect(() => {
     if (heard) meet(heard);
@@ -123,6 +130,23 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
   const stageOf = theirs.on && !d!.tv && d!.by !== me ? d!.by : null;
   const goDance = () => g("dance", { go: true, tv: behind > 0, quick: theirs.taught });
 
+  /* ——— or a turn of 你画我猜 or 猜歌名: that game's own screen, on every phone, and then the court again (play/) ——— */
+  const play = v.cmd?.play;
+  const p = latest.play ?? null;
+  const seats = usePlayers();
+  /** the game that's borrowed, or has just been (a round that's gone takes its order with it, and the curtain's still shutting) */
+  const [lent, setLent] = useState(play?.game);
+  if (play && play.game !== lent) setLent(play.game);
+  const swap = useSwap(!!p?.v, useLentScreen(lent));
+  /** enough of them are still up for it */
+  const canPlay = !!play && !!crew(play, s.called.map((c) => c.id).filter((id) => !v.refused.includes(id)), seats.map((x) => x.id), all ? "all" : v.cmd!.nums.length);
+  const goPlay = () => g("play", { go: true });
+  /** it's been on (while the curtain shuts on the court, the court stays as it is) */
+  const played = !!p && (swap.away || !!p.over);
+  /** how it came out (said once the court's in sight again) */
+  const over = play && swap.back ? (p?.over ?? null) : null;
+  const ink = useInk(p?.over?.word ? p.at : null);
+
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: c.id === me ? ui("you") : nameOf(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;
   /** who goes in which blank (someone called who has left since leaves theirs to the number) */
@@ -132,10 +156,18 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
   const fate = v.cmd?.fate;
   const [told, tell] = useTold(`${v.at}`, fate, s.found, now() - (v.at ?? 0) > 20_000);
   const spoken = fate && !told ? fate.tease : words;
-  const left = [...new Set(s.called.map((c) => c.id))].filter((id) => !v.refused.includes(id));
+  const still = [...new Set(s.called.map((c) => c.id))].filter((id) => !v.refused.includes(id));
   const Name = ({ id }: { id: string | null | undefined }) => <b style={{ color: s.colorOf(id) }}>{id === me ? ui("you") : nameOf(id)}</b>;
 
+  /** (these begin a line) */
+  const Names = (ids: readonly string[]) => ids.map((id, i) => <span key={id}>{i > 0 && (zh ? "、" : " & ")}{id === me && !zh && !i ? <b style={{ color: s.colorOf(id) }}>You</b> : <Name id={id} />}</span>);
+  const ended = over && play ? outcome({ play, over, called: s.called.map((c) => c.id), king: v.king, all, lang, custom: pen.isCustom, name: Names, me }) : null;
+  // (once a game has settled it, only whoever the order now has something for is still on the hook)
+  const left = ended ? still.filter((id) => ended.owes.includes(id)) : still;
+
   const onWhich = behind ? (zh ? "在大屏幕上跳" : "It plays on the big screen") : zh ? "手机立起来，让大家都看得见" : "Prop your phone up where everyone can see";
+
+  const playHint = !amKing ? (zh ? "国王一喊开始，大家的手机一起切过去" : "When the king says go, every phone switches over") : play?.game === "tune" ? (zh ? "你一喊开抢，大家的手机一起切过去" : "Say go and every phone switches over") : zh ? "你一喊开画，大家的手机一起切过去" : "Say go and every phone switches over";
 
   /* ——— what's said at the top ——— */
   let say: ReactNode;
@@ -203,6 +235,16 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
     sayKey = "danced";
     say = theirs.lost ? NO_STAGE.say[lang] : zh ? "跳得怎么样？" : "How was that?";
     hint = theirs.lost ? NO_STAGE.hint[lang] : amKing ? (zh ? "算不算数，你说了算" : "You say if it counts") : zh ? "算不算数，国王说了算" : "The king says if it counts";
+  } else if (s.found && ended) {
+    sayKey = `played-${p!.at}`;
+    big = true;
+    say = ended.say;
+    hint = ended.hint;
+  } else if (all && play) {
+    sayKey = s.found ? "found" : "hunt";
+    big = true;
+    say = s.found ? (zh ? "人人有份！" : "Everyone's in!") : zh ? "全体竖起耳朵！" : "Everyone, ears up!";
+    if (s.found && amKing && !played && canPlay) hint = zh ? "你一喊开抢，大家的手机一起切过去" : "Say go and every phone switches over";
   } else if (all) {
     sayKey = s.found ? "found" : "hunt";
     big = true;
@@ -220,12 +262,28 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
     big = true;
     say = amKing ? (zh ? "点到了你自己！" : "You called yourself!") : zh ? "是你！" : "It's you!";
     if (dance && amKing && !d) hint = onWhich;
+    if (play && !played && canPlay) hint = playHint;
   } else {
     sayKey = "found";
     const ids = [...new Set(s.called.map((c) => c.id))];
     say = ids.length === 1 && ids[0] === v.king ? (zh ? "国王点到了自己！" : "The king's own number!") : <>{ids.map((id, i) => <span key={id}>{i > 0 && (zh ? "、" : " & ")}<Name id={id} /></span>)}{zh ? "，接旨！" : ", you're up!"}</>;
     if (dance && amKing && !d && left.length) hint = onWhich;
+    if (play && !played && amKing && canPlay) hint = playHint;
   }
+
+  const order = useMemo(() => (words && v.cmd ? { words, nums: v.cmd.nums, who: s.found ? inBlanks(people) : [] } : null), [v.at, s.found, lang, words?.zh, s.called.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ——— at the foot of the edict: a clock, or once more ——— */
+  const clock = seconds !== null && told ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined;
+  const foot = dance ? (
+    amKing && told && !!d && !theirs.on && left.length > 0 && <DanceAgain lang={lang} onClick={goDance} />
+  ) : !play ? (
+    clock
+  ) : ended ? (
+    <Played lang={lang} word={over!.word} ink={ink} off={over!.off} onAgain={amKing && canPlay ? goPlay : undefined}>
+      {left.length > 0 && clock}
+    </Played>
+  ) : undefined;
 
   const look = typeof v.myToken === "number" || v.myToken === "K";
   const peeking = (label: string, primary = false) => (
@@ -236,13 +294,14 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
   );
 
   return (
-    <NetFrame title={UI.gameKing} rules={<Rules custom={pen.isCustom} zh={zh} />} onLeave={onLeave} className="is-king" dock={!choosing}>
+    <>
+    <NetFrame title={UI.gameKing} rules={<Rules custom={pen.isCustom} zh={zh} />} onLeave={onLeave} className={`is-king${swap.away ? " is-away" : ""}`} dock={!choosing}>
       <div className={`kg is-net is-${s.beat === "call" && judging ? "judge" : s.beat}`}>
         <div className="kg-says" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: big ? 0.42 : 0.12 }}>
               <Say className={`kg-say${big ? " is-big" : ""}`}>{say}</Say>
-              {hint && <p className={dance ? "kg-hint is-dance" : "kg-hint"}>{hint}</p>}
+              {hint && <p className={dance || play ? "kg-hint is-dance" : "kg-hint"}>{hint}</p>}
             </motion.div>
           </AnimatePresence>
           {s.beat === "deal" && (
@@ -259,7 +318,8 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
         <Court
           ref={court}
           guests={s.guests}
-          show={s.show}
+          show={ended && s.show.at === "call" && !over!.off ? { ...s.show, won: ended.glad } : s.show}
+          away={swap.away}
           open={pulling && !v.pulled && !out}
           mark={mark}
           drums={s.beat === "drum" || s.beat === "crown"}
@@ -290,7 +350,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
           />
         )}
         {s.beat === "call" && words && !judging && (
-          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(spoken!, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={dance ? amKing && told && !!d && !theirs.on && left.length > 0 && <DanceAgain lang={lang} onClick={goDance} /> : seconds !== null && told ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined} from={v.cmd!.from} over={fate ? <FateMark lang={lang} /> : dance && <DanceMark lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
+          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(spoken!, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={foot} from={v.cmd!.from} over={fate ? <FateMark lang={lang} /> : dance ? <DanceMark lang={lang} /> : play && <PlayMark game={play.game} lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
             {fate ? <FateWords fate={fate} words={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} found={s.found} told={told} quiet={!sound || behind > 0} onTold={tell} /> : <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} />}
           </Edict>
         )}
@@ -383,6 +443,12 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
                         {zh ? "开跳！" : "Dance!"}
                         <Tick />
                       </button>
+                    ) : play && !played && canPlay ? (
+                      <button key="go" type="button" className="btn btn-primary btn-lg kg-wide" onClick={goPlay}>
+                        {play.game === "draw" ? <Palette size={21} aria-hidden="true" /> : <Zap size={21} aria-hidden="true" />}
+                        {play.game === "draw" ? (zh ? "开画！" : "Draw!") : zh ? "开抢！" : "Go!"}
+                        <Tick />
+                      </button>
                     ) : (
                       <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => g("next")}>
                         {left.length ? (zh ? "做到了，下一轮" : "Done. Next round") : zh ? "下一轮" : "Next round"}
@@ -390,7 +456,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
                     )}
                   </>,
                 )
-              : mineCalled && !settled && !theirs.done
+              : mineCalled && !settled && !theirs.done && (!played || left.includes(me))
                 ? inDock(
                     <>
                       <button key="pay" type="button" className="btn btn-quiet btn-lg" onClick={() => g("refuse")}>
@@ -433,5 +499,8 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
       </HostRow>
       )}
     </NetFrame>
+    {swap.away && <Lent play={p} runs={amKing || isHost} order={order} onLeave={onLeave} />}
+    {lent && <Curtain at={swap.cloth} game={lent} going={swap.going} lang={lang} who={p && castLine({ game: lent, who: p.who, lead: (p.v as DrawView | null)?.drawer, only: play?.only, all, lang, me, name: (id) => (id !== me ? nameOf(id) : zh ? "你" : "You") })} />}
+    </>
   );
 }

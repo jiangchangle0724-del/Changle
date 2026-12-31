@@ -14,6 +14,7 @@ import { NetFrame, useFrame } from "../../online/NetFrame";
 import { usePlayers, useWatching } from "../../online/players";
 import { useCue, useRoom } from "../../online/RoomContext";
 import { NextDish } from "../../online/table/NextDish";
+import { NEXT_MS } from "../../shared/kingPlay";
 import { eachFor, OURS_LEAST } from "../../shared/ours";
 import type { SeatView, TuneView } from "../../shared/protocol";
 import { firstMix, type SongRow } from "../../shared/songs";
@@ -52,7 +53,7 @@ import "./net-tune.css";
 for (const part of ["base", "vinyl", "arm"]) new Image().src = `/art/v1/deck/${part}.webp`;
 
 /** how long the reveal stays before the next song, as the server counts it (engine/games/tune.ts) */
-const NEXT = { songs: 9500, melody: 7500, ours: 6500 };
+const NEXT = { songs: 9500, melody: 7500, ours: 6500, once: NEXT_MS };
 
 /**
  * 猜歌名 at a table of phones (made over Dec 21 2026): the same record on the same second everywhere.
@@ -63,6 +64,8 @@ const NEXT = { songs: 9500, melody: 7500, ours: 6500 };
  * 一人一首 (`v.ours`): first everyone sneaks a song in (NetGather.tsx). On your own song you can't win: tap any
  * title, and don't give yourself away. When it's out, the titles make way for everyone else at the table: whose
  * was it?
+ *
+ * `v.once`: three songs in the middle of 国王游戏 (party/king/play/), and then back to the court. Whoever isn't in it listens.
  */
 export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf } = useRoom();
@@ -494,7 +497,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
       data-step={v.phase}
       data-told={told || undefined}
       data-host={isHost || undefined}
-      style={{ ["--gel" as string]: rec.gel, ["--nt-all" as string]: Math.max(1, n), ["--nt-half" as string]: Math.ceil(n / 2), ["--nt-cols" as string]: two ? Math.ceil(n / 2) : Math.max(1, n), ["--next" as string]: `${whose ? NEXT.ours : song.melody ? NEXT.melody : NEXT.songs}ms`, ["--beat" as string]: `${song.beat?.len ?? 0.6}s`, ["--since" as string]: `${-(song.beat?.since ?? 0)}s` } as CSSProperties}
+      style={{ ["--gel" as string]: rec.gel, ["--nt-all" as string]: Math.max(1, n), ["--nt-half" as string]: Math.ceil(n / 2), ["--nt-cols" as string]: two ? Math.ceil(n / 2) : Math.max(1, n), ["--next" as string]: `${v.once ? NEXT.once : whose ? NEXT.ours : song.melody ? NEXT.melody : NEXT.songs}ms`, ["--beat" as string]: `${song.beat?.len ?? 0.6}s`, ["--since" as string]: `${-(song.beat?.since ?? 0)}s` } as CSSProperties}
     >
       <div className="nt-line">
         <p className="tb-line" role="status" aria-live="polite">
@@ -558,8 +561,8 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
           )
         ) : fours ? (
           <Four key={v.round} choices={choices} right={right} mine={mine} blank={!song.started && !reveal && !answering} disabled={!open || lifting} onPick={pick} />
-        ) : inGame && look ? null : (
-          <p className="nt-wait">{zh ? "你在旁观" : "You're watching"}</p>
+        ) : (inGame && look) || (v.once && reveal) ? null : (
+          <p className="nt-wait">{v.once ? (zh ? "听着就好，别说出来" : "Just listen. No hints!") : zh ? "你在旁观" : "You're watching"}</p>
         )}
         {!judging && !(naming && whose) && (!fours || lifting) && inGame && look && (
           <Buzzers
@@ -572,8 +575,8 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
         )}
         {reveal && isHost && !whose?.open && (
           // (the host's own songs wait for the host)
-          <button type="button" className={`btn btn-primary btn-lg btn-block nt-next tb-next ${last || dj ? "" : "is-running"}`} onClick={() => g(last ? "end" : "go")}>
-            {last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
+          <button type="button" className={`btn btn-primary btn-lg btn-block nt-next tb-next ${(last && !v.once) || dj ? "" : "is-running"}`} onClick={() => g(last ? "end" : "go")}>
+            {last && v.once ? (zh ? "回大殿" : "Back to the court") : last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         )}
