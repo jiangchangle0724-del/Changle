@@ -6,6 +6,7 @@ import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import type { Table } from "./importing";
 import { sameLayout } from "./layouts";
+import { onceFor } from "./once";
 
 /**
  * `balance`: the statement carries on from one of the account's (`carriesOn`), or has the balance that one closed with on
@@ -107,6 +108,33 @@ export function carriesOn(statement: ParsedStatement, one: Value): boolean {
 /** The days at the end of what a file covers that can have got lines since; how far apart one line's day can be in two exports; and how far a line is from days that are covered when it is of others. */
 const SETTLES = 5, SHIFTS = 3, BEYOND = 7;
 
+/** What an account holds, as `signOf` asks for it: gathered once, for all the files that are asked about (once.ts). */
+export type Held = {
+  lines: readonly { posted: string; amount: number; description: string; memo?: string; importId?: string }[];
+  imports: readonly Value[];
+  files: readonly { from: string; to: string; closing?: number }[];
+  card: boolean;
+  /** the days of its lines, by their amount (a card's file read without its kind can have its signs the other way round) */
+  days: ReadonlyMap<number, readonly number[]>;
+  words: ReadonlySet<string>;
+  puts: boolean;
+};
+export const heldBy = (store: Store, account: Account): Held => onceFor(store, `held ${account.id}`, () => {
+  const its = onceFor(store, "held", () => {
+    const by = new Map<unknown, Held["lines"][number][]>();
+    for (const line of store.list("txn")) { const at = by.get(line.account); if (at) at.push(line as unknown as Held["lines"][number]); else by.set(line.account, [line as unknown as Held["lines"][number]]); }
+    return by;
+  }).get(account.id) ?? [];
+  const card = account.kind === "credit", days = new Map<number, number[]>(), words = new Set(its.map(wordsOf)), imports = store.list("import").filter((one) => one.account === account.id);
+  for (const line of its) {
+    const size = card ? Math.abs(line.amount) : line.amount, at = days.get(size);
+    if (at) at.push(dayNumber(line.posted));
+    else days.set(size, [dayNumber(line.posted)]);
+  }
+  return { lines: its, imports, card, days, words, puts: [...words].every(anyones),
+    files: imports.flatMap(({ from, to, closing }) => (isDay(from) && isDay(to) ? [{ from, to, ...(typeof closing === "number" ? { closing } : {}) }] : [])) };
+});
+
 /**
  * What an account has to say of whether a file that names none is its own. Two accounts at one bank have exports that look
  * the same, and a file of the second must not go into the first.
@@ -119,18 +147,14 @@ const SETTLES = 5, SHIFTS = 3, BEYOND = 7;
  * any savings account can have; `files`: how many brought them; `empty`: it has none.
  */
 export type Sign = { is: "same" | "other" | "unlike" | null; by?: "balance" | "lines"; gap: boolean; seen: number; telling: number; puts: boolean; files: number; empty: boolean };
-export function signOf(store: Store, statement: ParsedStatement, account: Account): Sign {
-  const lines = statement.lines, held = store.list("txn").filter((t) => t.account === account.id) as unknown as { posted: string; amount: number; description: string; memo?: string }[];
-  const files = store.list("import").flatMap(({ account: of, from, to, closing }) => (of === account.id && isDay(from) && isDay(to) ? [{ from, to, closing: typeof closing === "number" ? closing : undefined }] : []));
+export function signOf(book: Held, statement: ParsedStatement): Sign {
+  const { lines: held, files, card, days } = book, lines = statement.lines, left = new Map<number, number[]>();
   // the file's lines on days a file of the account's covers, and those of them the account has too, each for one
-  // (a card's file read without its kind can have its signs the other way round)
-  const card = account.kind === "credit", size = (amount: number): number => (card ? Math.abs(amount) : amount), days = new Map<number, number[]>();
-  for (const t of held) days.set(size(t.amount), [...(days.get(size(t.amount)) ?? []), dayNumber(t.posted)]);
   const count = { both: 0, shared: 0, late: 0, odd: 0 };
   for (const line of lines) {
     if (!files.some((one) => line.posted >= one.from && line.posted <= one.to)) continue;
-    const day = dayNumber(line.posted), of = days.get(size(line.amount)) ?? [], at = of.findIndex((other) => Math.abs(other - day) <= SHIFTS);
-    if (at >= 0) of.splice(at, 1);
+    const day = dayNumber(line.posted), size = card ? Math.abs(line.amount) : line.amount, of = left.get(size) ?? [...(days.get(size) ?? [])], at = of.findIndex((other) => Math.abs(other - day) <= SHIFTS);
+    left.set(size, at >= 0 ? of.filter((_, i) => i !== at) : of);
     count.both++;
     if (at >= 0) { count.shared++; if (line.amount % ROUND_SUM !== 0) count.odd++; }
     else if (!files.some((one) => line.posted >= one.from && day <= dayNumber(one.to) - SETTLES)) count.late++;
@@ -149,13 +173,13 @@ export function signOf(store: Store, statement: ParsedStatement, account: Accoun
     // (or the one that a file from the next days on opens with)
     if (on[0]! > to && dayNumber(on[0]!) - dayNumber(to) <= SETTLES + 1 && statement.opening !== undefined && statement.opening !== closing) gap = true;
   }
-  const known = new Set(held.map(wordsOf)), like = lines.map(wordsOf).filter((words) => known.has(words));
+  const like = lines.map(wordsOf).filter((words) => book.words.has(words));
   const say = (is: Sign["is"], by?: Sign["by"]): Sign => ({ is, ...(by ? { by } : {}), gap, seen: like.length / Math.max(1, lines.length), telling: like.filter((words) => !anyones(words)).length,
-    puts: [...known].every(anyones), files: files.length, empty: held.length === 0 });
+    puts: book.puts, files: files.length, empty: held.length === 0 });
   // (and the account's lines of days inside the file's own, which the file would have)
   const inside = held.filter((t) => t.posted > on[0]! && t.posted < on.at(-1)!).length;
   const { both, shared, late, odd } = count, sure = both - late;
-  if (has.agree > has.differ || store.list("import").some((one) => one.account === account.id && carriesOn(statement, one))) return say("same", "balance");
+  if (has.agree > has.differ || book.imports.some((one) => carriesOn(statement, one))) return say("same", "balance");
   if ((shared >= 3 && shared * 4 >= sure * 3) || (odd > 0 && shared === both)) return say("same", "lines");
   if ((sure >= 2 && shared * 4 < sure) || (!shared && (inside >= 3 || (has.differ >= 2 && !has.agree)))) return say("other");
   const further = !files.length || on.some((day) => files.every((one) => dayNumber(day) - dayNumber(one.to) >= BEYOND || dayNumber(one.from) - dayNumber(day) >= BEYOND));
@@ -185,7 +209,7 @@ export function readAs(statement: ParsedStatement, read: CsvLayout, kept: CsvLay
  * balances count.
  */
 function amongAlike(store: Store, statement: ParsedStatement, layout: CsvLayout, found: readonly Account[], crowd: boolean): { is?: Account; because?: "layout" | "balance" | "lines"; several: readonly Account[]; not: readonly Account[] } {
-  const signs = found.map((account) => ({ account, ...signOf(store, readAs(statement, layout, laidOut(account, layout) ?? layout), account) }));
+  const signs = found.map((account) => ({ account, ...signOf(heldBy(store, account), readAs(statement, layout, laidOut(account, layout) ?? layout)) }));
   const not = signs.filter((one) => one.is === "other").map((one) => one.account), same = signs.filter((one) => one.is === "same");
   if (same.length === 1) return { is: same[0]!.account, because: found.length === 1 ? "layout" : same[0]!.by!, several: [], not };
   if (same.length > 1) return { several: same.map((one) => one.account), not };
@@ -263,7 +287,7 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   // Laid out as none is, or of a number none has: the account that has its lines already, from another kind of file; and
   // those that have other lines for its days are not it.
   if (!wallet && !carried.length && !several.length && !otherKind.length) {
-    const signs = fits.filter((account) => !not.includes(account) && !(last4 && numbered(account))).map((account) => ({ account, ...signOf(store, statement, account) })), own = signs.filter((one) => one.is === "same");
+    const signs = fits.filter((account) => !not.includes(account) && !(last4 && numbered(account))).map((account) => ({ account, ...signOf(heldBy(store, account), statement) })), own = signs.filter((one) => one.is === "same");
     if (own.length === 1) return { to: "existing", account: own[0]!.account, because: own[0]!.by! };
     not = [...not, ...signs.filter((one) => one.is === "other").map((one) => one.account)];
   }

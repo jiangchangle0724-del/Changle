@@ -13,7 +13,7 @@ import { dayNumber } from "../core/dates";
 import type { Account, CsvLayout, ParsedStatement } from "../core/model";
 import type { Store } from "../vault/sync";
 import { sameLayout } from "./layouts";
-import { anyones, carriesOn, kindOfCsv, laidOut, readAs, savings, signOf, wordsOf } from "./whose";
+import { anyones, carriesOn, heldBy, kindOfCsv, laidOut, readAs, savings, signOf, wordsOf, type Held } from "./whose";
 
 /** A file of those chosen, by its key in the list. */
 export type Loose = { key: number; statement: ParsedStatement; layout: CsvLayout };
@@ -34,7 +34,7 @@ type Is = "same" | "other" | "doubt" | null;
 /** A file's lines by their wording: the amounts of each. */
 type Bag = ReadonlyMap<string, readonly number[]>;
 /** `bags`: one for a file; for an account one for each file it has. */
-type Node = { file?: Loose; account?: Account; bags: readonly Bag[] };
+type Node = { file?: Loose; laid?: Laid; account?: Account; bags: readonly Bag[] };
 
 function bagOf(lines: readonly { description: string; memo?: string; amount: number }[]): Bag {
   const bag = new Map<string, number[]>();
@@ -74,45 +74,51 @@ function alikeOf(a: Bag, b: Bag): number {
   }
   return all ? same / all : 0;
 }
-/** Could these lines be any savings account's? */
-const puts = (bags: readonly Bag[]): boolean => bags.every((bag) => [...bag.keys()].every(anyones));
-const alike = (a: readonly Bag[], b: readonly Bag[]): number => Math.max(0, ...a.flatMap((one) => b.map((other) => alikeOf(one, other))));
+/** A file as `between` compares it: its lines, the first of its days and the last. */
+type Laid = { statement: ParsedStatement; from: string; to: string };
+const laid = (statement: ParsedStatement): Laid => { const days = statement.lines.map((line) => line.posted).sort(); return { statement, from: days[0]!, to: days.at(-1)! }; };
 
 /** Two files' lines and balances: one account's, two accounts', or neither said. */
-function between(a: ParsedStatement, b: ParsedStatement): Is {
-  const days = [a, b].map(({ lines }) => lines.map((line) => line.posted).sort()), from = days.map((of) => of[0] ?? "").sort()[1]!, to = days.map((of) => of.at(-1) ?? "").sort()[0]!;
-  const [mine, its] = [a, b].map(({ lines }) => lines.filter((line) => line.posted >= from && line.posted <= to)) as [ParsedStatement["lines"], ParsedStatement["lines"]];
-  if (mine.length + its.length > 0 && from <= to) {
-    const left = [...its];
+function between(a: Laid, b: Laid): Is {
+  const from = a.from > b.from ? a.from : b.from, to = a.to < b.to ? a.to : b.to;
+  if (from <= to) {
+    const [mine, its] = [a, b].map((one) => one.statement.lines.filter((line) => line.posted >= from && line.posted <= to)) as [ParsedStatement["lines"], ParsedStatement["lines"]], left = [...its];
     let shared = 0;
     for (const line of mine) {
       const at = left.findIndex((other) => other.amount === line.amount && Math.abs(dayNumber(other.posted) - dayNumber(line.posted)) <= SHIFTS);
       if (at >= 0) { left.splice(at, 1); shared++; }
     }
     const most = Math.max(mine.length, its.length);
-    if (shared * 4 >= most * 3) return shared >= 3 || shared === a.lines.length || shared === b.lines.length ? "same" : "doubt";
+    if (most > 0 && shared * 4 >= most * 3) return shared >= 3 || shared === a.statement.lines.length || shared === b.statement.lines.length ? "same" : "doubt";
     // (a line each that the other does not have is enough: both would have both)
     return (most > 1 && shared * 4 < most) || Math.min(mine.length, its.length) > shared ? "other" : "doubt";
   }
-  const [first, then] = days[0]!.at(-1)! < days[1]![0]! ? [a, b] : [b, a], end = first.lines.map((line) => line.posted).sort().at(-1)!, start = then.lines.map((line) => line.posted).sort()[0]!;
-  if (first.closing === undefined || then.opening === undefined) return null;
-  if (carriesOn(then, { id: "", closing: first.closing, to: end })) return "same";
-  return dayNumber(start) - dayNumber(end) <= NEXT && first.closing !== then.opening ? "doubt" : null;
+  const [first, then] = a.to < b.from ? [a, b] : [b, a], { closing } = first.statement, { opening } = then.statement;
+  if (closing === undefined || opening === undefined) return null;
+  if (carriesOn(then.statement, { id: "", closing, to: first.to })) return "same";
+  return dayNumber(then.from) - dayNumber(first.to) <= NEXT && closing !== opening ? "doubt" : null;
 }
 
-const laidOutBy = (account: Account | undefined, layout: CsvLayout): CsvLayout | undefined => (account ? laidOut(account, layout) : undefined);
-
-/** An account's lines, by the file that brought them; the last year's, which are enough. */
-function filesOf(store: Store, account: Account): { description: string; memo?: string; amount: number }[][] {
-  const by = new Map<unknown, { description: string; memo?: string; amount: number }[]>();
-  for (const line of store.list("txn")) if (line.account === account.id && line.importId !== undefined) by.set(line.importId, [...(by.get(line.importId) ?? []), line as unknown as { description: string; amount: number }]);
-  return [...by.values()].slice(-12);
+/** The files an account has, as bags: the last year's, which are enough. */
+function bagsOf(held: Held): Bag[] {
+  const by = new Map<string, Held["lines"][number][]>();
+  for (const line of held.lines) {
+    if (line.importId === undefined) continue;
+    const at = by.get(line.importId);
+    if (at) at.push(line);
+    else by.set(line.importId, [line]);
+  }
+  return [...by.values()].slice(-12).map(bagOf);
 }
+/** Of two relations, the one that holds for all: that they are two accounts' before that they are one's. */
+const ORDER: readonly Is[] = ["other", "same", "doubt", null];
+const strongest = (a: Is, b: Is): Is => ORDER[Math.min(ORDER.indexOf(a), ORDER.indexOf(b))]!;
 
 /** Which of these files belong together, by their keys. Only files of one currency that name no account are asked about. */
 export function kinOf(store: Store, files: readonly Loose[]): Map<number, Kin> {
-  const kin = new Map<number, Kin>(), open = (store.list("account") as unknown as (Account & { mergedInto?: unknown })[]).filter((account) => !account.closed && !account.mergedInto && !account.wallet);
-  const left = files.filter((file) => file.statement.lines.length > 0);
+  const kin = new Map<number, Kin>(), left = files.filter((file) => file.statement.lines.length > 0);
+  if (!left.length) return kin;
+  const open = (store.list("account") as unknown as (Account & { mergedInto?: unknown })[]).filter((account) => !account.closed && !account.mergedInto && !account.wallet);
   while (left.length) {
     const { layout, statement: { account: { currency } } } = left[0]!, of = left.filter((file) => sameLayout(file.layout, layout) && file.statement.account.currency === currency);
     for (const file of of) left.splice(left.indexOf(file), 1);
@@ -121,45 +127,56 @@ export function kinOf(store: Store, files: readonly Loose[]): Map<number, Kin> {
     // What one file leaves open another says: each is read as an account's own layout reads it, or as the first of them that
     // leaves nothing open. (A card's file can count the other way from a bank account's.)
     const opened = (file: Loose): boolean => file.statement.warnings.some((warning) => warning.endsWith("-guessed")), card = (file: Loose): boolean => !savings(file.statement) && kindOfCsv(file.statement) === "credit";
-    const settled = (as: boolean): CsvLayout | undefined => laidOutBy(held.find((account) => (account.kind === "credit") === as), layout) ?? of.find((file) => card(file) === as && !opened(file))?.layout;
-    const kept = settled(false) ?? settled(true) ?? of[0]!.layout;
-    const read = new Map(of.map((file) => [file.key, readAs(file.statement, file.layout, kept)]));
-    const nodes: Node[] = [...held.map((account): Node => ({ account, bags: filesOf(store, account).map(bagOf) })), ...of.map((file): Node => ({ file, bags: [bagOf(read.get(file.key)!.lines)] }))];
-    const is = nodes.map((a, i) => nodes.map((b, j): Is => {
-      if (j <= i) return null;
-      if (a.account && b.account) return "other";
-      if (a.account && b.file) { const sign = signOf(store, readAs(b.file.statement, b.file.layout, laidOut(a.account, layout)!), a.account); return sign.is === "unlike" || (sign.is === null && sign.gap) ? "doubt" : sign.is; }
-      return between(read.get(a.file!.key)!, read.get(b.file!.key)!);
-    }));
-    const rel = (i: number, j: number): Is => (i < j ? is[i]![j]! : is[j]![i]!);
-    // (two savings accounts whose interest is about the same: nothing in their files tells one's from the other's)
-    const paid = nodes.map((node) => (puts(node.bags) ? node.bags.flatMap((bag) => [...bag].flatMap(([words, amounts]) => (INTEREST.test(words) ? amounts : []))) : []));
-    const twins = is.some((row, i) => row.some((one, j) => one === "other" && paid[i]!.some((a) => paid[j]!.some((b) => near(a, b) > 0.4))));
-    const groups = nodes.map((node, i) => ({ of: [i], bags: node.bags }));
-    /** The groups' relation: what any two of theirs are, "other" before all else. */
-    const both = (a: number[], b: number[]): Is => { const all = a.flatMap((i) => b.map((j) => rel(i, j))); return all.includes("other") ? "other" : all.includes("same") ? "same" : all.includes("doubt") ? "doubt" : null; };
-    const join = (a: number, b: number): void => {
-      groups[a] = { of: [...groups[a]!.of, ...groups[b]!.of], bags: [...groups[a]!.bags, ...groups[b]!.bags] };
-      groups.splice(b, 1);
+    const settled = (as: boolean): CsvLayout | undefined => {
+      const account = held.find((one) => (one.kind === "credit") === as);
+      return account ? laidOut(account, layout) : of.find((file) => card(file) === as && !opened(file))?.layout;
     };
-    for (let a = 0; a < groups.length; a++) for (let b = a + 1; b < groups.length; b++) if (both(groups[a]!.of, groups[b]!.of) === "same") { join(a, b); b = a; }
-    for (;;) {
-      let best: { a: number; b: number; like: number } | null = null;
-      const table = groups.map((one, a) => groups.map((other, b) => (a < b ? { is: both(one.of, other.of), like: alike(one.bags, other.bags) } : null))), at = (a: number, b: number) => (a < b ? table[a]![b]! : table[b]![a]!);
-      for (let a = 0; a < groups.length; a++) for (let b = a + 1; b < groups.length; b++) {
-        const { is: known, like } = at(a, b);
-        const any = puts(groups[a]!.bags) && puts(groups[b]!.bags), clearly = any ? SAVINGS.clearly : CLEARLY;
-        if (known !== null || (any && twins) || like < (any ? SAVINGS.like : LIKE) || (best && like <= best.like)) continue;
-        // (another account's that would do nearly as well, for either of the two)
-        const rival = groups.some((_, c) => c !== a && c !== b && ((at(b, c).is === "other" && at(a, c).is === null && at(a, c).like * clearly > like) || (at(a, c).is === "other" && at(b, c).is === null && at(b, c).like * clearly > like)));
-        if (!rival) best = { a, b, like };
-      }
-      if (!best) break;
-      join(best.a, best.b);
-    }
+    const kept = settled(false) ?? settled(true) ?? of[0]!.layout;
+    const nodes: Node[] = [...held.map((account): Node => ({ account, bags: bagsOf(heldBy(store, account)) })), ...of.map((file): Node => { const its = laid(readAs(file.statement, file.layout, kept)); return { file, laid: its, bags: [bagOf(its.statement.lines)] }; })];
+    // what any two of them are to each other, and how alike
+    const is = nodes.map(() => nodes.map((): Is => null)), like = nodes.map(() => nodes.map(() => 0));
+    nodes.forEach((a, i) => nodes.forEach((b, j) => {
+      if (j <= i) return;
+      if (a.account && b.account) is[i]![j] = "other";
+      else if (a.account) {
+        const { statement, layout: read } = b.file!, sign = signOf(heldBy(store, a.account), readAs(statement, read, laidOut(a.account, layout)!));
+        is[i]![j] = sign.is === "unlike" || (sign.is === null && sign.gap) ? "doubt" : sign.is;
+      } else is[i]![j] = between(a.laid!, b.laid!);
+      is[j]![i] = is[i]![j]!;
+      like[i]![j] = like[j]![i] = is[i]![j] === "other" ? 0 : Math.max(0, ...a.bags.flatMap((one) => b.bags.map((other) => alikeOf(one, other))));
+    }));
     const crowd = is.some((row) => row.includes("other"));
-    for (const group of groups) {
-      const keys = group.of.flatMap((i) => (nodes[i]!.file ? [nodes[i]!.file!.key] : [])), account = group.of.map((i) => nodes[i]!.account).find((one) => one);
+    // (two savings accounts whose interest is about the same: nothing in their files tells one's from the other's)
+    const any = nodes.map((node) => node.bags.every((bag) => [...bag.keys()].every(anyones))), paid = nodes.map((node, i) => (any[i] ? node.bags.flatMap((bag) => [...bag].flatMap(([words, amounts]) => (INTEREST.test(words) ? amounts : []))) : []));
+    const twins = is.some((row, i) => row.some((one, j) => one === "other" && paid[i]!.some((a) => paid[j]!.some((b) => near(a, b) > 0.4))));
+    // put together, each group under the place of its first
+    const groups = new Map(nodes.map((_, i) => [i, [i]]));
+    const join = (a: number, b: number): void => {
+      groups.set(a, [...groups.get(a)!, ...groups.get(b)!]);
+      groups.delete(b);
+      any[a] = any[a]! && any[b]!;
+      for (const c of groups.keys()) if (c !== a) {
+        is[a]![c] = is[c]![a] = strongest(is[a]![c]!, is[b]![c]!);
+        like[a]![c] = like[c]![a] = Math.max(like[a]![c]!, like[b]![c]!);
+      }
+    };
+    /** The two groups that are the surest to be one's: those that are known to be; then the likeliest that no other account's group comes near. */
+    const next = (): [number, number] | null => {
+      const all = [...groups.keys()], two = all.flatMap((a) => all.filter((b) => b > a).map((b): [number, number] => [a, b]));
+      const known = two.find(([a, b]) => is[a]![b] === "same");
+      if (known) return known;
+      let best: { two: [number, number]; like: number } | null = null;
+      for (const [a, b] of two) {
+        const how = like[a]![b]!, both = any[a]! && any[b]!, clearly = both ? SAVINGS.clearly : CLEARLY;
+        if (is[a]![b] !== null || (both && twins) || how < (both ? SAVINGS.like : LIKE) || (best && how <= best.like)) continue;
+        const rival = all.some((c) => c !== a && c !== b && ((is[b]![c] === "other" && is[a]![c] === null && like[a]![c]! * clearly > how) || (is[a]![c] === "other" && is[b]![c] === null && like[b]![c]! * clearly > how)));
+        if (!rival) best = { two: [a, b], like: how };
+      }
+      return best && best.two;
+    };
+    for (let two = next(); two; two = next()) join(...two);
+    for (const group of groups.values()) {
+      const keys = group.flatMap((i) => (nodes[i]!.file ? [nodes[i]!.file!.key] : [])), account = group.map((i) => nodes[i]!.account).find((one) => one);
       for (const key of keys) {
         const file = of.find((one) => one.key === key)!, sure = opened(file) ? settled(card(file)) : undefined;
         kin.set(key, { group: Math.min(...keys), crowd, ...(account ? { account: account.id } : {}), ...(sure ? { layout: sure } : {}) });
