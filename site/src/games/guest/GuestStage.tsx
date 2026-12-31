@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Heat } from "../../data/truthDare";
 import type { Guest } from "../../data/truthGuests";
 import type { Lang } from "../../i18n";
-import { audioRunning, bus, lendSound, ownEar, refreshAudio, unlockAudio } from "../../lib/audio/core";
+import { audioRunning, bus, lendSound, ownEar, refreshAudio, soundLent, unlockAudio } from "../../lib/audio/core";
 import { holdBackground } from "../../lib/music";
 import type { Hat } from "../../shared/looks";
 import type { TruthShown } from "../../shared/protocol";
@@ -40,6 +40,39 @@ const PARTS = {
 };
 const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: lazy(PARTS.topoff) };
 
+/*
+ * At a table with a big screen the phones are silent (online/oneSound.ts). What is heard from one all the same, while it plays: 木头人,
+ * which somebody has just put on their phone because nobody can see the TV, and which is nothing without its music; and 顶住了, which tells
+ * whoever has the glass on their forehead how full it is. 憋住别笑 is quiet there. (A dance brings its own sound: Dance.)
+ */
+let ear: (() => void) | null = null;
+function openEar(guest: Guest) {
+  if (ear || (guest.game !== "freeze" && guest.game !== "topoff")) return;
+  const everything = guest.game === "freeze";
+  // (its own music, and not the table's: that is the TV's still)
+  const hold = everything ? holdBackground() : null;
+  const end = ownEar(everything);
+  ear = () => {
+    end();
+    hold?.();
+  };
+}
+function closeEar() {
+  ear?.();
+  ear = null;
+}
+
+/** In the tap that starts a piece on this phone, whether its stage is there already or not: sound and the motion sensor are given to a tap only. `beside`: a big screen has the table's sound. */
+export function startsHere(guest: Guest, beside: boolean) {
+  if (beside) openEar(guest);
+  unlockAudio();
+  if (guest.game === "dance") return lendSound(true);
+  void refreshAudio();
+  if (guest.game !== "topoff") return;
+  primeVoice();
+  void enableSensors();
+}
+
 export function GuestStage({
   guest,
   playing,
@@ -67,49 +100,19 @@ export function GuestStage({
   ref?: Ref<GuestHandle>;
 }) {
   const dance = useRef<GuestHandle>(null);
-  // At a table with a big screen the phones are silent (online/oneSound.ts). What is heard from one all the same, while it plays: 木头人,
-  // which somebody has just put on their phone because nobody can see the TV, and which is nothing without its music; and 顶住了, which tells
-  // whoever has the glass on their forehead how full it is. 憋住别笑 is quiet there. (A dance brings its own sound: Dance.)
   const { tvSound, ownSound } = useStore();
-  const aloud = tvSound && !tv && guest.game === "freeze";
-  const ear = useRef<(() => void) | null>(null);
-  const openEar = () => {
-    if (ear.current || !tvSound || tv) return;
-    if (guest.game === "topoff") ear.current = ownEar();
-    if (!aloud) return;
-    // (its own music, and not the table's: that is the TV's still)
-    const hold = holdBackground();
-    const end = ownEar(true);
-    ear.current = () => {
-      end();
-      hold();
-    };
-  };
-  const closeEar = () => {
-    ear.current?.();
-    ear.current = null;
-  };
+  const beside = tvSound && !tv;
   // (a big screen may come, or go, in the middle of it)
   useEffect(() => {
-    if (!playing) return;
-    openEar();
+    if (!playing || !beside) return;
+    openEar(guest);
     return closeEar;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, tvSound]);
-  useEffect(() => closeEar, []);
+  }, [playing, beside]);
   useImperativeHandle(ref, () => ({
     tap: () => {
-      openEar();
-      unlockAudio();
-      if (guest.game === "dance") {
-        lendSound(true);
-        dance.current?.tap();
-        return;
-      }
-      void refreshAudio();
-      if (guest.game !== "topoff") return;
-      primeVoice();
-      void enableSensors();
+      startsHere(guest, beside);
+      dance.current?.tap();
     },
   }));
   // (its file, while they read the card)
@@ -161,7 +164,7 @@ export function GuestStage({
       {guest.game === "dance" ? (
         <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} big={big} second={second} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
-        playing && <Piece key={bit.seed} guest={guest} {...bit} sound={aloud ? ownSound : bit.sound} tv={tv} onOver={(how) => over.current(how)} />
+        playing && <Piece key={bit.seed} guest={guest} {...bit} sound={beside && guest.game === "freeze" ? ownSound : bit.sound} tv={tv} onOver={(how) => over.current(how)} />
       )}
     </div>
   );
@@ -263,9 +266,9 @@ function Dance({ song, guest, lang, people, by, tv, big, second, playing, go, on
         // that was being danced already doesn't teach it again)
         return { dance: song, who: (big ? people : people.slice(0, ON_A_PHONE)).map(({ id, name, color, hat }) => ({ id, name, color, hat })), lang, sound: !second, quick: go, by };
       },
-      // (it came after their tap: it may begin by itself where sound can. An iPhone's is lent to the song by now, lendSound, and the page's
-      // own wants a tap, which Wait has a button for)
-      on: () => live.current.playing && (big || live.current.second || audioRunning()),
+      // (it came after their tap: it begins by itself, but on an iPhone. That one's sound is lent to the song by now, and the page's own
+      // wants a tap, which Wait has a button for)
+      on: () => live.current.playing && (big || live.current.second || !soundLent()),
       audio: () => {
         const b = audioRunning() ? bus() : null;
         return b && { ctx: b.c, clock: () => performance.now() };
@@ -284,8 +287,8 @@ function Dance({ song, guest, lang, people, by, tv, big, second, playing, go, on
     };
   }, [big]);
 
-  // a big screen has no tap of its own to begin in (a phone that is one asks for it, when its sound can't start without)
-  const byItself = tv && (big || second || audioRunning());
+  // a big screen has no tap of its own to begin in (an iPhone that is one asks for it: see above)
+  const byItself = tv && (big || second || !soundLent());
   useEffect(() => {
     if (playing && byItself && is === "wait") start();
     // eslint-disable-next-line react-hooks/exhaustive-deps

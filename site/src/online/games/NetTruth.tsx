@@ -17,7 +17,7 @@ import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
 import { GuestList } from "../../games/guest/GuestList";
-import { GuestStage, type GuestHandle } from "../../games/guest/GuestStage";
+import { GuestStage, startsHere, type GuestHandle } from "../../games/guest/GuestStage";
 import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
@@ -58,7 +58,7 @@ const FOR_THEM_MS = 8000;
  */
 export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, now } = useRoom();
-  const { ui, tr, lang, sound } = useStore();
+  const { ui, tr, lang, sound, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const feast = useFeast();
@@ -362,7 +362,9 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const lend = (guest: Guest, on = showsOn(guest)) => {
     haptic(12);
     if (on === "phone") {
-      guestStage.current?.tap();
+      // (off the TV and onto this phone: its stage isn't here yet)
+      if (guestStage.current) guestStage.current.tap();
+      else startsHere(guest, tvSound);
       begunHere.current = true;
       setLent({ guest, at: Date.now() });
     } else setWant(null);

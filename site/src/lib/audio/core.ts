@@ -362,6 +362,9 @@ export function lendSound(on: boolean) {
   tell();
 }
 
+/** ...and it is, just now: a page in here that wants to sound needs a tap of its own. */
+export const soundLent = () => lent;
+
 /** The sound may be heard again after all: at once where the page is allowed to, else with the next tap. */
 function resound() {
   arm();
