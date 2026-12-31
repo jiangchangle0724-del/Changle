@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
 import { spentPetals } from "../../../src/app/bloom";
-import { alike, currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
+import { currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
 import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
 import { sameLayout } from "../../../src/app/layouts";
 import { whose } from "../../../src/app/whose";
@@ -220,8 +220,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     today: today(),
   });
 
-  const suggest = (statement: ParsedStatement, layout?: CsvLayout): Target => {
-    const found = whose(store, statement, layout);
+  const suggest = (statement: ParsedStatement, layout?: CsvLayout, crowd?: boolean): Target => {
+    const found = whose(store, statement, layout, crowd);
     if (found.to === "existing") return { held: found.account, because: found.because };
     // Generate the default in this page's language, checking translated names for collisions too.
     const account = found.account;
@@ -402,7 +402,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       if (!made) return;
       items = items.flatMap((item) => (item.key === places[n]!.key ? made : [item]));
     }
-    list(alike(items));
+    // (all of them read: what they say of each other, too)
+    items = await readyAgain(store, items, suggest, again);
+    if (here()) list(items);
   };
 
   /** One of the list, opened to be looked at: its question, its columns, or its lines; saved from there, or gone back from. */
@@ -448,7 +450,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (!was) return toList();
     const made = await itemsOf(whole, { key: was.key, ...(was.drop ? { drop: was.drop } : {}), ...(was.name ? { name: was.name } : {}) }, () => alive.current);
     if (!made) return;
-    many.current = { ...many.current!, items: alike(items.flatMap((item) => (item === was ? made : [item]))) };
+    const now = await readyAgain(store, items.flatMap((item) => (item === was ? made : [item])), suggest, again);
+    if (!alive.current) return;
+    many.current = { ...many.current!, items: now };
     toList();
   };
 
