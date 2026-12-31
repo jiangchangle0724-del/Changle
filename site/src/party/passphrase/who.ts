@@ -8,38 +8,71 @@ import type { Owner, Team, Turn } from "../../shared/passphrase/rules";
 
 const t = (zh: string, en: string): T => ({ zh, en });
 
-/** Everybody who can open the door, by the name of their picture, and what they say. (sound/voice.ts has them say it.) */
+/**
+ * Everybody who can open the door, by the name of their picture, and what they say (sound.ts has them say it). A second line
+ * (`b`, `c`) is for another evening, or for the next agent who looks the same.
+ */
 export const LINES = {
   // the building
   mask: t("别逗我笑，面膜要裂了！", "Don't make me laugh, my mask will crack!"),
+  maskb: t("还有十分钟，别让我说话。", "Ten more minutes. Don't make me talk."),
   noodle: t("有事快说，面要坨了。", "Make it quick, my noodles are going soggy."),
+  noodleb: t("要不要来一口？", "Want a bite?"),
   gamer: t("等一下！正在打团！", "Not now! I'm fighting the boss!"),
+  gamerb: t("妈，我马上就睡！", "I'm going to bed, Mom! Five minutes!"),
   catlady: t("特工没有，猫有六只。", "Agents? No. Cats? Six."),
+  catladyb: t("进来可以，别踩到猫。", "Come in, but mind the cats."),
   singer: t("我还没唱完呢！", "I wasn't finished singing!"),
+  singerb: t("下一首你来点！", "You pick the next song!"),
   lifter: t("九十八，九十九，谁啊？", "Ninety-eight, ninety-nine, WHAT?"),
+  lifterb: t("数到哪儿了？重来。", "Now I've lost count. Start again."),
   worker: t("别敲了，我还在加班。", "Stop knocking. I'm still at work."),
+  workerb: t("是我的外卖到了吗？", "Is that my takeout?"),
   cook: t("来都来了，吃个蛋再走。", "You're here now. Stay for an egg."),
+  cookb: t("先洗手，再说话。", "Wash your hands, then we'll talk."),
   sleeper: t("你知道现在几点吗？", "Do you know what time it is?"),
+  sleeperb: t("五分钟，再睡五分钟。", "Five more minutes."),
   nosy: t("我什么都没看见，真的。", "I saw nothing. Nothing at all."),
+  nosyb: t("他往那边跑了！大概吧。", "He went that way! I think."),
   granny: t("大点声，我听不见！", "Speak up, dear, I can't hear you!"),
+  grannyb: t("孩子，你吃饭了没有？", "Have you eaten yet, dear?"),
   planter: t("嘘，它们刚睡着。", "Shh. The plants just fell asleep."),
+  planterb: t("小声点，它要开花了。", "Keep it down. She's about to bloom."),
   // the motel
   robe: t("客房服务？酒放门口。", "Room service? Leave the bottle at the door."),
+  robeb: t("我没点这个。留下吧。", "I didn't order that. Leave it anyway."),
   movie: t("我在看纪录片！动物的！", "It's a documentary! About animals!"),
+  movieb: t("你什么都没看见！", "You didn't see anything!"),
   hiding: t("别出声，她先生回来了。", "Quiet! The husband is back."),
+  hidingb: t("他走了没有？", "Is he gone yet?"),
   disco: t("要么进来跳，要么关门！", "Come in and dance, or shut the door!"),
+  discob: t("关小声？不可能！", "Turn it down? Never!"),
   charmer: t("我等的不是你，不过也行。", "I was expecting someone else. But hello."),
+  charmerb: t("门没锁，一直没锁。", "The door was open all along."),
   cop: t("我不是警察，这是制服。", "I'm not a real cop. It's that kind of party."),
+  copb: t("举起手来！开玩笑的。", "Hands up! Just kidding."),
   grump: t("隔壁能不能小点声？", "Can you tell next door to keep it down?"),
+  grumpb: t("又是你们？", "You again?"),
   tub: t("水还热着呢，转过去！", "Eyes up. The water's still warm."),
+  tubb: t("毛巾，快递我一条毛巾！", "Towel! Somebody pass me a towel!"),
   // the two teams, whoever they were waiting for
   agent1: t("暗号正确！", "Password accepted!"),
+  agent1b: t("自己人，自己人！", "Friend! I'm a friend!"),
+  agent1c: t("今晚月亮真圆。走吧。", "The moon is full tonight. Let's move."),
   agent2: t("你们可算来了！", "What took you so long?"),
+  agent2b: t("我的茶都凉了。", "My tea's gone cold."),
+  agent2c: t("等得我腿都麻了。", "My leg fell asleep waiting."),
   agent3: t("快撤！", "Let's go!"),
+  agent3b: t("降落伞哪头朝上？", "Which way up is this parachute?"),
+  agent3c: t("我跳，我跳，别推我！", "I'm jumping, I'm jumping! Don't push!"),
   wrong1: t("谢啦，帮大忙了。", "Thanks! That's one for us."),
+  wrong1b: t("找错人了，不过谢谢。", "Wrong agent. Thanks anyway."),
   wrong2: t("敲错门了吧？", "Wrong door, my friend."),
+  wrong2b: t("你们队长要哭了。", "Your captain is going to cry."),
   wrong3: t("多谢带路。", "Much obliged."),
+  wrong3b: t("还送上门，太客气了。", "Door-to-door service? How kind."),
   killer: t("晚上好。", "Good evening."),
+  killerb: t("终于轮到我了。", "My turn, at last."),
 } satisfies Record<string, T>;
 export type Line = keyof typeof LINES;
 
@@ -105,8 +138,19 @@ export const whoIs = (o: Owner, i: number, who?: Neighbour) => pic(o === "killer
 /** the room behind it: five in the building, three at the motel, and the assassin's */
 export const roomOf = (o: Owner, i: number, night?: boolean) => pic(`room${o === "killer" ? 6 : night ? 7 + (i % 3) : 1 + ((i * 3 + Math.floor(i / 5)) % 5)}`);
 
-/** What is said as the blind goes up: by whom depends on whose turn it was. */
-export const lineOf = (what: Owner, team: Team, i: number, who?: Neighbour): Line => (what === "killer" ? "killer" : what === "civil" ? (who ?? "noodle") : `${what === team ? "agent" : "wrong"}${agentOf(i)}` as Line);
+/**
+ * What is said as the blind goes up: by whom depends on whose turn it was, and which of their lines on the table (the
+ * neighbours) or on how many who look the same have been found before (the agents: two in a row don't say the same).
+ */
+export function lineOf(o: { what: Owner; team: Team; i: number; who?: Neighbour; words: readonly string[]; shown: readonly (Owner | null)[] }): Line {
+  const many = (name: string) => ["", "b", "c"].filter((x) => name + x in LINES);
+  const pick = (name: string, n: number) => (name + many(name)[n % many(name).length]) as Line;
+  const evening = seedOf(o.words) >>> 3;
+  if (o.what === "killer") return pick("killer", evening);
+  if (o.what === "civil") return pick(o.who ?? "noodle", evening);
+  const same = o.shown.filter((x, k) => k !== o.i && (x === "red" || x === "blue") && agentOf(k) === agentOf(o.i)).length;
+  return pick(`${o.what === o.team ? "agent" : "wrong"}${agentOf(o.i)}`, same);
+}
 
 /* ------------------------------------------------------------------ the operation's name */
 const HOW: T[] = [t("午夜", "Midnight"), t("静音", "Silent"), t("霓虹", "Neon"), t("失眠", "Sleepless"), t("第三", "Third"), t("隐形", "Invisible"), t("会说话的", "Talking"), t("倒立的", "Upside-Down"), t("迟到的", "Late"), t("双面", "Two-Faced"), t("打折", "Half-Price"), t("过期", "Expired"), t("半熟", "Half-Baked"), t("丝绒", "Velvet"), t("假胡子", "False"), t("漏雨的", "Leaking")];

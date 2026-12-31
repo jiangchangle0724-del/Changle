@@ -34,7 +34,7 @@ export function Bubble({ i, line, zh }: { i: number; line: Line; zh: boolean }) 
   const col = i % 5;
   const row = Math.floor(i / 5);
   return (
-    <p className="psp-bubble" data-low={row < 2 || undefined} data-side={col < 2 ? "start" : col > 2 ? "end" : "mid"} data-from={line.replace(/\d$/, "")} style={{ "--col": col, "--floor": row } as React.CSSProperties} aria-hidden="true">
+    <p className="psp-bubble" data-low={row < 2 || undefined} data-side={col < 2 ? "start" : col > 2 ? "end" : "mid"} data-from={/^(agent|wrong)/.exec(line)?.[1]} style={{ "--col": col, "--floor": row } as React.CSSProperties} aria-hidden="true">
       <span>{LINES[line][zh ? "zh" : "en"]}</span>
     </p>
   );

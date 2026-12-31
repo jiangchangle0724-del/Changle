@@ -104,9 +104,10 @@ def main():
         for key, said in lines.items():
             if only and key not in only:
                 continue
-            voice, semis, speed = CAST[lang]["radio" if said["radio"] else key]
+            # (somebody's second line is theirs too: maskb, agent1c)
+            voice, semis, speed = CAST[lang]["radio" if said["radio"] else key if key in CAST[lang] else key[:-1]]
             raw = up(speak(lang, said[lang], voice, speed), semis) if semis else speak(lang, said[lang], voice, speed)
-            x = trim(ff(raw, OVER if said["radio"] else WELL if key == "killer" else CLOSE))
+            x = trim(ff(raw, OVER if said["radio"] else WELL if key.startswith("killer") else CLOSE))
             loud = np.sqrt((x**2).mean())
             x = np.clip(x * min((0.15 if said["radio"] else 0.18) / loud, 0.93 / np.abs(x).max()), -0.95, 0.95)
             x[-int(0.02 * RATE) :] *= np.linspace(1, 0, int(0.02 * RATE))

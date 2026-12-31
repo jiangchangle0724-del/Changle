@@ -208,7 +208,8 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
       if (on) sound.blackout();
       later(120, () => setDark(true));
       later(850, () => setKiller(true));
-      later(1300, () => say("killer"));
+      const line = lineOf({ what, team, i, words: v.words, shown: v.shown });
+      later(1300, () => say(line));
       later(4300, () => setDark(false));
       return;
     }
@@ -217,7 +218,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
       return;
     }
     const who = what === "civil" ? neighbours({ words: v.words, shown: v.shown, turns: v.turns, night: v.night }).get(i) : undefined;
-    const line = lineOf(what, team, i, who);
+    const line = lineOf({ what, team, i, who, words: v.words, shown: v.shown });
     later(380, () => {
       setBubble({ i, line });
       say(line);

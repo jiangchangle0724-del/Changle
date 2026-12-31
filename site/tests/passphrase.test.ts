@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { countWords, EXTRAS, PASS_WORDS, type Extra } from "../src/data/passphrase";
 import { keyCode, keyLink, readKey } from "../src/party/passphrase/keycode";
+import { VOICE } from "../src/party/passphrase/voice";
+import { agentOf, lineOf, LINES, neighbours, RADIO } from "../src/party/passphrase/who";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { FLIP_MS, SEEN_MS } from "../src/shared/engine/games/passphrase";
-import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, extrasOf, flip, foul, isZh, medals, mixedIn, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table } from "../src/shared/passphrase/rules";
+import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, extrasOf, flip, foul, isZh, medals, mixedIn, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table, type Turn } from "../src/shared/passphrase/rules";
 import type { Action, PassphraseView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { publicView } from "../src/tv/views";
 
@@ -632,6 +634,38 @@ test("a whole game by phones that lift at random, two to twelve", () => {
     }
     const v = t.view("p0");
     assert.ok(v.why && v.winner);
+  }
+});
+
+test("whoever opens has a line and a voice for it, and two in a row who look the same don't say the same", () => {
+  for (const lang of ["zh", "en"] as const)
+    for (const line of [...Object.keys(LINES), ...Object.keys(RADIO)] as (keyof typeof LINES | keyof typeof RADIO)[]) {
+      const [from, long] = VOICE[lang].at[line];
+      assert.ok(from >= 0 && long > 0.4 && long < 4.5, `${lang} ${line}: ${from} ${long}`);
+    }
+  const r = dice(5);
+  for (let game = 0; game < 40; game++) {
+    const words = dealWords({ lang: "zh", recent: [], rand: r });
+    const night = game % 3 === 0;
+    const key = newTable({ words, lang: "zh", coop: false, rand: r }).key;
+    const shown = words.map((): Owner | null => null);
+    const turns: Turn[] = [];
+    const said = new Map<string, string>();
+    const home = new Set<string>();
+    const order = words.map((_, i) => i).sort(() => r() - 0.5);
+    for (const i of order) {
+      const team = r() < 0.5 ? "red" : "blue";
+      shown[i] = key[i];
+      turns.push({ team, word: "x", n: 1, hits: key[i] === team ? [i] : [], ...(key[i] !== team && { miss: i }) });
+      const who = neighbours({ words, shown, turns, night }).get(i);
+      const line = lineOf({ what: key[i], team, i, who, words, shown });
+      assert.ok(line in LINES, line);
+      const from = key[i] === "civil" ? who! : key[i] === "killer" ? "killer" : `${key[i] === team ? "agent" : "wrong"}${agentOf(i)}`;
+      assert.ok(line.startsWith(from), `${line} isn't ${from}'s`);
+      if (key[i] === "civil") assert.ok(!home.has(who!) && home.add(who!), `${who} lives there twice`);
+      if (/agent/.test(line)) assert.notEqual(said.get(`${agentOf(i)}`), line);
+      if (/agent|wrong/.test(line)) said.set(`${agentOf(i)}`, line);
+    }
   }
 });
 
