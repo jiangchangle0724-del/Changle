@@ -95,9 +95,10 @@ test("somebody back after months away: the home opens on the months that are kno
   assert.equal(usualSpan(store, "2026-10-12"), null);
   assert.deepEqual(leftToSpend(store, TODAY), [{ currency: "CAD", missing: "recent", through: "2026-09-30" }]);
   assert.deepEqual((told(store, "这个月还能花多少").told as { none?: unknown }).none, { missing: "recent", through: "2026-09-30" });
-  for (const question of ["下个月底大约还有多少钱", "接下来要付哪些账单", "what bills are coming up"]) assert.equal(told(store, question).known, "2026-09-30", question);
+  for (const question of ["下个月底大约还有多少钱", "接下来要付哪些账单", "what bills are coming up"]) assert.deepEqual(told(store, question).known, { day: "2026-09-30" }, question);
   const nothing = ask("这个月花了多少", store, TODAY);
-  assert.ok(nothing.status === "answer" && nothing.results.length === 0 && nothing.known === "2026-09-30");
+  assert.ok(nothing.status === "answer" && nothing.results.length === 0);
+  assert.deepEqual(nothing.known, { day: "2026-09-30" });
   const some = ask("9 月花了多少", store, TODAY);
   assert.ok(some.status === "answer" && some.results[0]!.value === 90_000 && some.known === undefined);
   const story = storyOf(store, "2026", TODAY)!;
@@ -107,6 +108,17 @@ test("somebody back after months away: the home opens on the months that are kno
   bring(cash, { name: "Cash", kind: "chequing", last4: "0001", wallet: "cash" }, "2026-12-01", TODAY, [["2026-12-06", -4_000, "INVENTED NIGHT MARKET"]]);
   assert.equal(homeOf(cash, TODAY, 6).months[0]!.months.at(-1)!.month, "2026-12");
   assert.deepEqual([story.months[0]!.month, story.months.at(-1)!.month, story.months.length], ["2026-03", "2026-09", 7], "a year's flowers end where its lines do");
+});
+
+test("statements that end on days of their own: the last of them, or that one of them ends early", async () => {
+  const store = await empty();
+  bring(store, CARD, "2026-11-05", "2026-12-04", shopping(11).slice(2));
+  bring(store, { name: "Second card", kind: "credit", last4: "9077" }, "2026-11-20", "2026-12-19", shopping(12).filter(([d]) => d <= "2026-12-19"));
+  const said = (question: string, today: Day) => { const it = ask(question, store, today); assert.ok(it.status === "answer" && it.results.length === 0, question); return it.known; };
+  // (each is a download, fetched the day after its last line: it tells of that day too)
+  assert.deepEqual(said("今天花了多少", TODAY), { day: "2026-12-20" }, "after the last of them");
+  assert.deepEqual(said("12 月 7 日花了多少", TODAY), { day: "2026-12-05", some: true }, "between the two");
+  assert.equal(said("11 月 5 日花了多少", TODAY), undefined, "both tell of that day: nothing was spent");
 });
 
 test("back after more than a year, there is still a home", async () => {
