@@ -4,14 +4,14 @@ import { seatColor } from "../../account/Avatar";
 import { holdBackground } from "../../lib/music";
 import { tapFirst, Tube, type TubeStatus } from "../../party/dj/tube";
 import { SEAT_COLORS } from "../../shared/looks";
-import type { EveShow, EveSong } from "../../shared/eve";
+import { FILM_LATE_S, SOON_S, type EveShow, type EveSong } from "../../shared/eve";
 import { playSong } from "../fire/music";
 import { useRoom } from "../RoomContext";
 import { Sitter } from "../table/Sitter";
 import { dropFilm, keepFilm, keptFilm, type Film } from "./film";
 import { Bye, Hearts, Lamps, Night, Words } from "./scenes";
 import { SONG, VIDEOS } from "./sing";
-import { STEP_NAMES, useNye, useRuns, useSince, useZh } from "./useNye";
+import { filmFrom, STEP_NAMES, useNye, useRuns, useSince, useStep, useZh } from "./useNye";
 import "../../tv/eve-tv.css";
 
 /** its player is loaded by itself this long before midnight, s: whoever never opened the panel has the song all the same */
@@ -22,15 +22,17 @@ const STUCK_MS = 14_000;
 const TRY_MS = 5000;
 
 /**
- * 零点节目 on the big screen (shared/eve.ts): the lanterns, the film, the words, the song, the last picture; the countdown, the
- * fireworks and the toast are online/fire's. Before midnight, in the lobby, the two things only this screen can do: choose the
- * film, which stays in this browser, and give the song's player the one tap that Safari wants of it.
+ * 零点节目 on the big screen (shared/eve.ts): the film, which this screen begins so long before midnight that it ends with the
+ * year; the words, the song, the lanterns, the last picture; the countdown, the fireworks and the toast are online/fire's.
+ * Before midnight, in the lobby, the two things only this screen can do: choose the film, which stays in this browser, and give
+ * the song's player the one tap that Safari wants of it.
  * `audio`: this screen may sound. `lead`: it is the one that runs the program (a phone that shows the table too isn't).
  */
 export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; lobby: boolean; lead?: boolean }): ReactNode {
   const { room, act, status } = useRoom();
   const nye = useNye();
   const show = room?.eve?.show;
+  const step = useStep(show);
   const [prep, setPrep] = useState(false);
   const film = useFilm();
   const song = useSong(room?.eve?.song ?? "voice", lead && (prep || !!show || (!!nye && nye.left < LOAD_S)));
@@ -38,7 +40,7 @@ export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; l
   const seated = !!room?.seats.length;
 
   // what is ready here, for the host's phone and for what comes after what
-  const mine = JSON.stringify({ ...(film.len ? { film: Math.round(film.len) } : {}), ...(song.ready ? { sing: true } : {}) });
+  const mine = JSON.stringify({ ...(film.len ? { film: Math.round(film.len * 100) / 100 } : {}), ...(song.ready ? { sing: true } : {}) });
   const told = useRef("{}");
   useEffect(() => {
     if (status !== "open") return void (told.current = told.current === "{}" ? "{}" : "?");
@@ -47,13 +49,23 @@ export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; l
     act({ a: "tv", has: JSON.parse(mine) });
   }, [mine, status, seated, lead, act]);
 
+  // the film, so long before midnight that its last second is the old year's (once: the host may have had enough of it)
+  const asked = useRef(0);
+  const left = nye?.left ?? 0;
+  useEffect(() => {
+    if (!lead || !seated || status !== "open" || !nye || !film.len || film.bad || (show && !show.test)) return;
+    if (left > film.len + SOON_S || left < FILM_LATE_S || Math.abs((room?.eve?.rolled ?? 0) - nye.at) < 600_000 || performance.now() - asked.current < 2500) return;
+    asked.current = performance.now();
+    act({ a: "tv", roll: film.len, key: nye.key, at: nye.at });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left, film.len, status, seated, !!show]);
+
   useEffect(() => {
     if (show) setPrep(false);
   }, [!!show]);
   // (nothing else of this screen's sounds under it)
   useEffect(() => (show ? holdBackground() : undefined), [!!show]);
 
-  const step = show?.step;
   // the lanterns have slow music, and the last picture; a film and the song bring their own
   const music = step === "lamps" || step === "words" ? "slow" : step === "bye" ? "newyear" : null;
   const { now } = useRoom();
@@ -76,13 +88,15 @@ export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; l
           {step === "words" && <Words key={show.n} show={show} />}
           {step === "sing" && <Singing show={show} status={song.status} armed={song.armed} lead={lead} />}
           {step === "bye" && <Bye key={show.n} show={show} />}
+          {step === "film" && !filmOn && <Elsewhere lead={lead} />}
         </div>
       )}
+      {filmOn && <Soon key={show!.n} show={show!} />}
       {lead && film.url && <FilmPlayer film={film} show={filmOn ? show! : null} prep={prep && !show} audio={audio} onDone={done} />}
       {lead && <SongPlayer song={song} show={songOn ? show! : null} prep={prep && !show} onDone={done} />}
-      {show && (step === "film" || step === "sing") && <Hearts />}
+      {show && (filmOn || step === "sing") && <Hearts />}
       {show?.test && <TestTag show={show} />}
-      {lead && nye && lobby && !show && !prep && <PrepKey film={film.len > 0} song={song.ready} loaded={song.status !== "idle"} onOpen={() => setPrep(true)} />}
+      {lead && nye && lobby && !show && !prep && <PrepKey film={film.len} before={nye.left > 0} song={song.ready} loaded={song.status !== "idle"} onOpen={() => setPrep(true)} />}
       {prep && !show && <Prep film={film} song={song} onClose={() => setPrep(false)} />}
     </>
   );
@@ -90,10 +104,35 @@ export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; l
 
 function TestTag({ show }: { show: EveShow }) {
   const zh = useZh();
+  const step = useStep(show)!;
   return (
     <p className="eve-tag" role="status">
-      {zh ? `彩排：${STEP_NAMES[show.step].zh}` : `Rehearsal: ${STEP_NAMES[show.step].en}`}
+      {zh ? `彩排：${STEP_NAMES[step].zh}` : `Rehearsal: ${STEP_NAMES[step].en}`}
     </p>
+  );
+}
+
+/** The film is about to begin: time to sit down. */
+function Soon({ show }: { show: EveShow }) {
+  const zh = useZh();
+  const since = useSince(show.at, 100);
+  if (since >= 0) return null;
+  return (
+    <div className="eve-soon" role="status">
+      <strong>{zh ? "短片马上开始" : "The film is about to start"}</strong>
+      <span>{zh ? "都坐过来，杯子倒上" : "Come and sit down, and fill your glasses"}</span>
+      <b className="tabular">{Math.ceil(-since)}</b>
+    </div>
+  );
+}
+
+/** A second big screen, without the film. */
+function Elsewhere({ lead }: { lead: boolean }) {
+  const zh = useZh();
+  return (
+    <div className="eve-soon is-still" role="status">
+      <strong>{lead ? (zh ? "短片在另一块大屏上" : "The film is on the other big screen") : zh ? "短片在大屏上" : "The film is on the big screen"}</strong>
+    </div>
   );
 }
 
@@ -180,11 +219,15 @@ function FilmPlayer({ film, show, prep, audio, onDone }: { film: FilmState; show
   }, [film.url]);
 
   const n = show?.n;
+  /** its first picture is up */
+  const [up, setUp] = useState(false);
   useEffect(() => {
     const v = el.current;
     if (!v) return;
+    setUp(!!show && now() >= show.at);
     if (!show) {
       v.pause();
+      v.playbackRate = 1;
       if (v.readyState > 0) v.currentTime = 0;
       setMute(false);
       return;
@@ -196,8 +239,10 @@ function FilmPlayer({ film, show, prep, audio, onDone }: { film: FilmState; show
     const start = () => {
       if (gone) return;
       const into = (now() - show.at) / 1000;
-      // (opened again in the middle of it: where it would be by now)
-      v.currentTime = into > 4 && film.len && into < film.len - 2 ? into : 0;
+      // (joined, or opened again, in the middle of it: where it is by now)
+      v.currentTime = into > 0.6 && film.len && into < film.len ? into : 0;
+      v.playbackRate = 1;
+      setUp(true);
       v.muted = !audio;
       v.play().catch(() => {
         if (gone) return;
@@ -210,6 +255,15 @@ function FilmPlayer({ film, show, prep, audio, onDone }: { film: FilmState; show
     // one that won't go on doesn't hold up the night
     id = window.setInterval(() => {
       if (now() < show.at || v.ended) return void (moved.at = performance.now());
+      // its last second is somebody's midnight: it goes a hair faster or slower until it is where the table's clock has it
+      if (show.zero && !v.paused && v.readyState > 2) {
+        const off = (now() - show.at) / 1000 - v.currentTime;
+        const far = Math.abs(off);
+        if (far > 1.5) v.currentTime += off + 0.1;
+        // (it begins at a tenth of a second and goes on until there is nothing to see of it: not one small step after another)
+        const rate = far > 1.5 || far < 0.04 || (v.playbackRate === 1 && far < 0.1) ? 1 : off > 0 ? 1.05 : 0.95;
+        if (v.playbackRate !== rate) v.playbackRate = rate;
+      }
       if (v.currentTime !== moved.t) moved = { t: v.currentTime, at: performance.now() };
       else if (performance.now() - moved.at > STUCK_MS) {
         moved.at = Infinity;
@@ -240,7 +294,7 @@ function FilmPlayer({ film, show, prep, audio, onDone }: { film: FilmState; show
     };
   }, [trying]);
   return (
-    <div className="eve-film" data-at={show ? "show" : prep ? "prep" : "off"} aria-hidden={!show && !prep}>
+    <div className="eve-film" data-at={show && up ? "show" : prep ? "prep" : "off"} aria-hidden={!show && !prep}>
       <video
         ref={el}
         src={film.url}
@@ -406,13 +460,13 @@ function Singing({ show, status, armed, lead }: { show: EveShow; status: TubeSta
 /* ------------------------------------------------------------------ beforehand, in the lobby */
 
 /** The lobby's way in: what is ready, and what still wants a hand here. */
-function PrepKey({ film, song, loaded, onOpen }: { film: boolean; song: boolean; loaded: boolean; onOpen: () => void }) {
+function PrepKey({ film, before, song, loaded, onOpen }: { /** how long it is, s */ film: number; before: boolean; song: boolean; loaded: boolean; onOpen: () => void }) {
   const zh = useZh();
   return (
     <button type="button" className="eve-key" onClick={onOpen}>
       <PartyPopper size={28} aria-hidden="true" />
       <b>{zh ? "零点节目" : "Midnight program"}</b>
-      <span data-on={film || undefined}>{film ? <Check size={20} aria-hidden="true" /> : <FilmIcon size={20} aria-hidden="true" />}{zh ? "短片" : "Film"}</span>
+      <span data-on={film > 0 || undefined}>{film ? <Check size={20} aria-hidden="true" /> : <FilmIcon size={20} aria-hidden="true" />}{film && before ? (zh ? `短片 ${filmFrom(film)} 开始` : `Film at ${filmFrom(film)}`) : zh ? "短片" : "Film"}</span>
       <span data-on={song || undefined}>{song ? <Check size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}{song || !loaded ? (zh ? "歌" : "Song") : zh ? "歌，点一下" : "Song: tap"}</span>
     </button>
   );
@@ -444,7 +498,7 @@ function Prep({ film, song, onClose }: { film: FilmState; song: SongState; onClo
         <X size={34} aria-hidden="true" />
       </button>
       <h2>{zh ? "零点节目" : "The midnight program"}</h2>
-      <p className="eve-lead">{zh ? "零点一到自己开始：倒数、烟花、天灯、短片、干杯、大合唱。下面两样要在这台上弄。" : "It starts by itself at midnight: the countdown, fireworks, lanterns, the film, a toast, a song. These two are set up here."}</p>
+      <p className="eve-lead">{zh ? "短片会自己开始，正好放到零点。下面两样在这台上弄好就行。" : "The film starts by itself and ends at midnight. Get these two ready here."}</p>
       <section className="eve-card-tv is-film" data-on={film.len > 0 || undefined}>
         {!film.url && (
           <button type="button" className="eve-pick" onClick={pick}>
@@ -452,12 +506,12 @@ function Prep({ film, song, onClose }: { film: FilmState; song: SongState; onClo
             <b>{zh ? "选一个视频" : "Choose a video"}</b>
           </button>
         )}
-        <h3>{zh ? "2026 短片" : "Our 2026 film"}</h3>
+        <h3>{zh ? "我们的短片" : "Our film"}</h3>
         <p>
           {film.bad
             ? zh ? "这个视频放不出来，换一个试试" : "This video won't play. Try another"
             : film.len > 0
-              ? `${zh ? "放好了" : "Ready"} · ${lengthOf(film.len, zh)}${film.safe ? "" : zh ? "，这页别关" : ". Keep this page open"}`
+              ? `${zh ? `放好了，${filmFrom(film.len)} 自己开始` : `Ready. Starts by itself at ${filmFrom(film.len)}`} · ${lengthOf(film.len, zh)}${film.safe ? "" : zh ? "，这页别关" : ". Keep this page open"}`
               : zh ? "只留在这台机器里，不会上传到网上" : "It stays on this device. Nothing is uploaded"}
         </p>
         {film.url && (
