@@ -30,7 +30,7 @@ import { WordLine } from "./Entry";
 import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
 import { Night, type NightData, type NightRow } from "./Night";
 import { OwnForm } from "./own";
-import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds, type Choices } from "./parts";
+import { aboutMinutes, InSeason, levelName, LevelChoice, Options, useConfetti, usualRounds, type Choices } from "./parts";
 import { PartPage } from "./PartPage";
 import { Decide, Fan, Moment, Result, Talk, WordUp, type Word } from "./Round";
 import { useRoomSize } from "./room";
@@ -286,6 +286,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           <GameToy id="straightface">
             <strong className="sf-start">{say(S.startLine)}</strong>
             <span className="sf-start-more">{say(S.startLine2)}</span>
+            {!w?.mine && extra <= 0 && <InSeason packs={v.setup.packs} />}
           </GameToy>
           <Fan people={seated.slice(0, MAX_PLAYERS).map((s) => who(s.id))} />
           {extra > 0 && <p className="sf-aside">{say(choices.vote ? S.crowdOverflow : S.crowdOverflowQuiet, { k: extra })}</p>}
