@@ -72,6 +72,7 @@ export const TIPS: Record<Tip, T> = {
   white: { zh: "等珠子烧白了再舀，又快又重", en: "Wait until they glow white: they hit harder" },
   side: { zh: "按住自己这半边发射，松手舀珠子", en: "Hold your half to fire. Let go to scoop" },
   mine: { zh: "亮着白圈的炉口是你的", en: "The spout with the white light is yours" },
+  back: { zh: "停着呢，按一下接着打", en: "Paused. Touch the table to go on" },
 };
 
 export const BEST: Record<Best, { name: T; say: (v: number, zh: boolean) => string }> = {
@@ -126,7 +127,7 @@ export function rulesText(lang: Lang, custom: boolean): string[] {
   return lang === "zh"
     ? [
         "一条石道，两头各一座炉子。按住屏幕，从你的炉口往外打烧红的铁珠；手指到哪，就打到哪。",
-        "珠子打完了就松手，从火里舀。等它烧白了再舀，打出去又快又重；凉了的软绵绵。",
+        "珠子打空了，炉口会自己到火里舀；松手舀得更快。等它烧白了再舀，打出去又快又重；凉了的软绵绵。",
         "抢天地：把圆的「天」和方的「地」撞进对面的炉子。推磨：一块大磨盘，两边对着推。点灯：碰到的灯就归你，60 秒后灯多的赢。",
         "打年兽和五行，两边是一伙的。年兽冲谁，谁就顶住，对面打它的背；五块石头要推回各自的圈，太快会冲过头。",
         "两边人数随意，最多 8 对 8，空着的炉口由铁匠铺的人补上。",
@@ -134,7 +135,7 @@ export function rulesText(lang: Lang, custom: boolean): string[] {
       ]
     : [
         "A stone lane with a forge at each end. Hold the screen to fire red-hot iron beads from your spout; they go where your finger is.",
-        "Out of beads? Let go to scoop some out of the fire. Wait until they glow white: they fly faster and hit harder. Cold ones barely push.",
+        "Out of beads? The spout scoops some out of the fire by itself; let go and it is quicker. Wait until they glow white: they fly faster and hit harder. Cold ones barely push.",
         "Duel: knock Heaven (round) and Earth (square) into the other fire. Mill: one big stone, pushed from both ends. Lamps: a lantern you hit is yours, most after 60 seconds wins.",
         "In Nian and Five both ends are on the same side. Whoever the Nian charges holds it while the others hit its back; five stones each go home to their own ring, and too fast slides past.",
         "Any number at each end, up to 8 v 8. The house plays the spouts nobody stands at.",

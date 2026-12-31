@@ -49,6 +49,8 @@ export class Pace {
   private back = 1e9;
   private probe = 0;
   private sum = 0;
+  /** pictures so far: in the first seconds one look is enough to take points away (they come back by themselves) */
+  private drawn = 0;
   private readonly onPoints: () => void;
 
   constructor(onPoints: () => void) {
@@ -69,6 +71,7 @@ export class Pace {
     if (this.off || ms >= 200) return;
     this.busy += (Math.min(1, took / ms) - this.busy) * 0.06;
     this.back++;
+    this.drawn++;
     if (this.probe) {
       this.sum += ms;
       if (!--this.probe && this.sum / PROBE < 20 && this.busy < 0.7) {
@@ -127,7 +130,7 @@ export class Pace {
     if (share > 0.2 || busy > 0.85) {
       this.good = 0;
       const far = mean > 45;
-      if (++this.bad < (far || this.risen < 3 ? 1 : 2)) return;
+      if (++this.bad < (far || this.risen < 3 || this.drawn < 300 ? 1 : 2)) return;
       // (it was too many: it waits longer before it tries again)
       if (this.risen < 4) this.patience = Math.min(MOST, this.patience * 3);
       const load = Math.max(mean / late, busy / 0.85);

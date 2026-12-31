@@ -16,6 +16,7 @@ import { BIG } from "./say";
 import {
   BEAST,
   COOP,
+  DUEL,
   EATEN,
   FIVE,
   hand,
@@ -39,7 +40,7 @@ import {
 } from "./sim";
 import { forge, type Forge } from "./sound";
 import { sparks } from "./sparks";
-import { fit, LAMP_AT, pick, shown, stage, turned, type Beast, type Cam, type Stage, type Word } from "./stage";
+import { fit, pick, shown, stage, turned, type Beast, type Cam, type Stage, type Word } from "./stage";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -48,13 +49,19 @@ const ease = (x: number) => {
   return k * k * (3 - 2 * k);
 };
 /** How well the house plays: 学徒, 师傅, 宗师; and against one person alone at the millstone, which is all pushing. */
+/**
+ * How good the apprentice, the smith and the master are. Somebody new, who only points at what comes and holds, beats the
+ * apprentice six times in ten, the smith twice; somebody who leads and lets go in time beats the smith and has a match with
+ * the master (measured with made-up players, 2026-12-31: the apprentice used to win three of four, and was the easiest one).
+ */
 const SKILL = [0.08, 0.3, 0.95];
+const SKILL_DUEL = [-0.1, 0.15, 0.85];
 const SKILL_MILL = [-0.06, 0.08, 0.5];
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
 /** attract: the house plays by itself behind the menu; ready: the count; play; over: the last goal and the words after it; done: time for the result. */
 export type Phase = "attract" | "ready" | "play" | "over" | "done";
-export type Tip = "hold" | "tilt" | "mouse" | "scoop" | "white" | "side" | "mine";
+export type Tip = "hold" | "tilt" | "mouse" | "scoop" | "white" | "side" | "mine" | "back";
 /** What the page around the picture shows. A new object whenever something in it changes. */
 export type Hud = {
   phase: Phase;
@@ -135,11 +142,13 @@ export class Scene {
   private lean = 0;
   private rest: number | null = null;
   private tilting = false;
+  /** the table stands still until a hand is back on it: see `hold` */
+  private held = false;
+  private looked = 0;
 
   /* the eye */
   private asp = 0.5;
   private roof = 0;
-  private hang = 0;
   private cams: { solo: Cam; duo: Cam; side: Cam };
   private cam: Cam;
   private fly = 1;
@@ -278,6 +287,7 @@ export class Scene {
     this.minds = g.men.map((_, i) => newMind(((g.a >>> 0) % 9973) + i * 17 + 3));
     this.thought = g.men.map(() => -1);
     this.want = [0, 0];
+    this.held = false;
     this.fingers.clear();
     this.muzzle = g.men.map(() => 0);
     this.lampFx.fill(0);
@@ -316,13 +326,31 @@ export class Scene {
     if (this.thought[i] !== g.k) {
       const dt = this.thought[i] < 0 ? TICK : clamp(g.k - this.thought[i], 1, 12) * TICK;
       this.thought[i] = g.k;
-      const skill = this.phase === "attract" ? 0.5 : (g.n === 1 && g.mode === MILL ? SKILL_MILL : SKILL)[this.who];
+      const skill = this.phase === "attract" ? 0.5 : (g.mode === DUEL ? SKILL_DUEL : g.n === 1 && g.mode === MILL ? SKILL_MILL : SKILL)[this.who];
       think(g, i, mind, skill, dt);
     }
     return hand(mind.want, mind.fire);
   };
 
   /* ---------------- the hands here ---------------- */
+
+  /**
+   * The rules, the menu or another app lie over a match that only this phone plays: it stands still, and goes on when a
+   * finger is back on it. (Somebody who looked something up used to find that the house had scored meanwhile.)
+   */
+  private hold() {
+    if (this.held || !this.play?.own || !this.here.length || (this.phase !== "play" && this.phase !== "ready")) return;
+    this.held = true;
+    this.letGo();
+    this.snd.calm();
+    this.tipFor = 0;
+    this.set({ tip: "back" });
+  }
+  private goOn() {
+    if (!this.held) return;
+    this.held = false;
+    this.tip("");
+  }
 
   /** The j-th person on this device holds the trigger. */
   private pressed(j: number) {
@@ -354,6 +382,7 @@ export class Scene {
       (e: PointerEvent) => {
         if (!playing()) return;
         e.preventDefault();
+        this.goOn();
         if (this.phase === "ready" && this.explain && this.g.lead - this.g.t > 0.5 && this.play.skip?.()) {
           // (heard it: straight to it)
           this.explain = false;
@@ -386,6 +415,7 @@ export class Scene {
         if (!playing() || (e.target as HTMLElement | null)?.closest?.("button, input, [role=dialog]")) return;
         if (![" ", "ArrowLeft", "ArrowRight", "ArrowUp", "a", "d"].includes(e.key)) return;
         e.preventDefault();
+        this.goOn();
         this.keys.add(e.key);
       },
       false,
@@ -394,6 +424,7 @@ export class Scene {
     on(window, "blur", () => this.letGo());
     on(document, "visibilitychange", () => {
       this.letGo();
+      if (document.visibilityState === "hidden") this.hold();
       if (document.visibilityState === "visible" && this.running) this.start();
       else cancelAnimationFrame(this.next);
     });
@@ -770,10 +801,14 @@ export class Scene {
       }
       if (this.tilting && !this.duo) this.want[0] = this.lean * turned;
     }
-    this.told(play.frame(dt, this.hand));
+    if ((this.looked += dt) > 0.12) {
+      this.looked = 0;
+      if (play.own && this.here.length && covered()) this.hold();
+    }
+    this.told(play.frame(this.held ? 0 : dt, this.hand));
     play.r.ease(dt);
     if (this.phase === "ready") this.counting();
-    if (this.phase === "play") this.smith.watch(g, this.mySide(), dt);
+    if (this.phase === "play" && !this.held) this.smith.watch(g, this.mySide(), dt);
     if (this.phase === "attract" && g.over >= 0 && !this.goal && g.q > 3) play.again?.();
     if (play.r.g !== g) {
       // (the house has begun another one)
@@ -785,7 +820,7 @@ export class Scene {
     this.celebrate(dt);
     this.fires(dt);
     this.things(dt);
-    this.noises(dt);
+    if (!this.held) this.noises(dt);
     this.lift(dt);
   }
 
@@ -1091,7 +1126,6 @@ export class Scene {
       win: g.mode === MILL ? 2 : g.size.win,
       glow: (calm ? 0.1 : 0.17) * (g.n > 3 ? 0.85 : 1),
       clear: !menu && !c,
-      hang: this.side ? 0 : this.hang,
     });
   }
 
@@ -1108,11 +1142,6 @@ export class Scene {
       this.asp = asp;
       this.roof = roof;
       this.cams = { solo: fit(asp, "solo"), duo: fit(asp, "duo", 1, roof), side: fit(asp, "side") };
-      // the score stands under the bar, and the lanterns below that
-      const under = 1 - 2 * (roof + 70 / h);
-      const [x, y, z] = LAMP_AT;
-      this.hang = 0;
-      while (this.hang < 3 && shown(this.cams.solo, asp, x, y - this.hang, z)[1] > under) this.hang += 0.1;
       if (this.g) this.aspect();
       if (this.hud.mine) this.where();
     }
@@ -1170,6 +1199,10 @@ export class Scene {
     this.art = null;
   }
 }
+
+const POPOVERS = typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
+/** Something of the page lies over the picture: a sheet, or the bar's menu. */
+const covered = () => !!document.querySelector('dialog[open], [aria-modal="true"]:not(dialog)') || (POPOVERS && !!document.querySelector("[popover]:popover-open"));
 
 function blend(a: Cam, b: Cam, k: number): Cam {
   if (k <= 0) return a;

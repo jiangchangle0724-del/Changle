@@ -59,8 +59,6 @@ export type Look = {
   glow: number;
   /** the front row of people is not drawn: it would stand before the table */
   clear: boolean;
-  /** how much lower the near string of lanterns hangs (the score stands there on a phone with a notch) */
-  hang: number;
 };
 /**
  * What a bead carries for the eyes alone: `px`, `pz` where it was last drawn on the lane; `sx`, `sy`, `sz` where it is drawn
@@ -87,9 +85,6 @@ const TROUGH = 1.7;
 const RAIL = 0.62;
 const HIGH = 0.46;
 const MAP = [6.4, 12.4];
-/** The near string of lanterns: how many, and where the middle one hangs. */
-const STRING = 9;
-export const LAMP_AT = [0, 5, -14.4];
 const VERT = `layout(location=0) in vec2 q; out vec2 uv; void main(){ uv=q*.5+.5; gl_Position=vec4(q,0.,1.); }`;
 
 // ---------- shared by every shader: the colours of hot metal, and the night around the table
@@ -144,6 +139,24 @@ const place = (x: number, y: number, z: number, a = 0, s = 1): M4 => {
   return new Float32Array([c, 0, q, 0, 0, s, 0, 0, -q, 0, c, 0, x, y, z, 1]);
 };
 const MIRROR = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+/**
+ * The projection for the table seen in its own stone: its near plane lies in the stone, so that nothing from under it is
+ * drawn (Lengyel's oblique near plane). A shader that threw those points away instead kept the phone from leaving out what is
+ * hidden, in the picture itself too.
+ */
+function above(proj: M4, view: M4): M4 {
+  const o = proj.slice() as M4;
+  // the plane y = 0, seen from below, in the eye's own frame
+  const n = [-view[4], -view[5], -view[6]];
+  const c = [...n, -(n[0] * view[12] + n[1] * view[13] + n[2] * view[14])];
+  const q = [(Math.sign(c[0]) + o[8]) / o[0], (Math.sign(c[1]) + o[9]) / o[5], -1, (1 + o[10]) / o[14]];
+  const k = 2 / (c[0] * q[0] + c[1] * q[1] + c[2] * q[2] + c[3] * q[3]);
+  o[2] = c[0] * k;
+  o[6] = c[1] * k;
+  o[10] = c[2] * k + 1;
+  o[14] = c[3] * k;
+  return o;
+}
 /**
  * Where a spout stands and which way it points: its mouth is at +z in its own frame, and its beads go exactly there (sim.ts,
  * `shoot`: sideways by the sine of the aim, down the lane by its cosine). Gold's once leant the other way, mirrored, and
@@ -270,6 +283,8 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
   if (!ctx || !(ctx.getExtension("EXT_color_buffer_float") || ctx.getExtension("EXT_color_buffer_half_float"))) return null;
   const gl: WebGL2RenderingContext = ctx;
 
+  gl.depthFunc(gl.LEQUAL); // (the sky lies as far away as anything can)
+
   // ---------- shaders, buffers, targets
   const HEAD = "#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n";
   type Uniforms = Record<string, { at: WebGLUniformLocation | null; type: number }>;
@@ -373,11 +388,14 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     if (s.index) gl.drawElementsInstanced(gl.TRIANGLES, s.count, gl.UNSIGNED_SHORT, 0, n);
     else gl.drawArraysInstanced(gl.TRIANGLES, 0, s.count, n);
   }
-  type Cloth = { hdr?: boolean; mips?: boolean; wrap?: number; tall?: boolean; data?: Uint8Array | HTMLCanvasElement | null };
-  function texture(w: number, h: number, { hdr = true, mips = false, wrap = gl.CLAMP_TO_EDGE, tall = false, data = null }: Cloth = {}) {
+  /** `slim`: three colours brighter than white in the room of four ordinary ones, where the phone can paint on that */
+  type Cloth = { hdr?: boolean; slim?: boolean; mips?: boolean; wrap?: number; tall?: boolean; data?: Uint8Array | HTMLCanvasElement | null };
+  let thin3 = !!ctx.getExtension("EXT_color_buffer_float");
+  function texture(w: number, h: number, { hdr = true, slim = false, mips = false, wrap = gl.CLAMP_TO_EDGE, tall = false, data = null }: Cloth = {}) {
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     if (data && !(data instanceof Uint8Array)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    else if (slim && thin3) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, w, h, 0, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV, null);
     else gl.texImage2D(gl.TEXTURE_2D, 0, hdr ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, data);
     if (mips) gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
@@ -413,8 +431,14 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
   };
   /** The same size with several samples a point, for smooth edges (null: this phone has none that hold this much light). */
   type Smooth = { fb: WebGLFramebuffer; w: number; h: number; color: WebGLRenderbuffer; rb: WebGLRenderbuffer };
+  if (thin3) {
+    const t = target(4, 4, { slim: true });
+    thin3 = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    drop(t);
+  }
+  const COLOUR = () => (thin3 ? gl.R11F_G11F_B10F : gl.RGBA16F);
   let samples = (() => {
-    const all = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array | null;
+    const all = gl.getInternalformatParameter(gl.RENDERBUFFER, COLOUR(), gl.SAMPLES) as Int32Array | null;
     return Math.min(4, Math.max(0, ...(all ?? [])));
   })();
   function smoothed(w: number, h: number): Smooth | null {
@@ -424,7 +448,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     const rb = gl.createRenderbuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.bindRenderbuffer(gl.RENDERBUFFER, color);
-    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA16F, w, h);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, COLOUR(), w, h);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
     gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
     gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
@@ -1049,9 +1073,9 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
   // ---------- programs
   const SOLIDV = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU; uniform mat4 uVP,uM; out vec3 vP,vN; out vec2 vU; void main(){ vec4 w=uM*vec4(aP,1.); vP=w.xyz; vN=mat3(uM)*aN; vU=aU; gl_Position=uVP*w; }`;
   const BALLV = `layout(location=0) in vec3 aP; layout(location=1) in vec4 aI; layout(location=2) in vec3 aH; uniform mat4 uVP; uniform vec3 uShape; out vec3 vP,vN; out vec3 vH; void main(){ vN=normalize(aP/uShape); vP=aP*uShape*aI.w+aI.xyz; vH=aH; gl_Position=uVP*vec4(vP,1.); }`;
-  const LIT = `uniform sampler2D uLight; uniform vec3 uEye; uniform float uMirror;
+  const LIT = `uniform sampler2D uLight,uWay; uniform vec3 uEye;
   // what the fires and the hot beads throw on a surface at p that faces n
-  vec3 lit(vec3 p,vec3 n,out vec3 dir){ vec2 u=lane(p.xz+n.xz*.3), e=vec2(.4)/MAP*.5; vec3 c=texture(uLight,u).rgb; float a=lum(texture(uLight,u+vec2(e.x,0.)).rgb)-lum(texture(uLight,u-vec2(e.x,0.)).rgb), b=lum(texture(uLight,u+vec2(0.,e.y)).rgb)-lum(texture(uLight,u-vec2(0.,e.y)).rgb), k=lum(c)+1e-3; dir=normalize(vec3(a/k*1.5,.75,b/k*1.5)); float w=dot(n,dir)*.6+.4; return c*max(w,0.)*exp(-max(p.y,0.)*.5); }`;
+  vec3 lit(vec3 p,vec3 n,out vec3 dir){ vec2 u=lane(p.xz+n.xz*.3); vec3 c=texture(uLight,u).rgb; vec2 a=texture(uWay,u).rg; dir=normalize(vec3(a.x,.75,a.y)); float w=dot(n,dir)*.6+.4; return c*max(w,0.)*exp(-max(p.y,0.)*.5); }`;
   const P = {
     // slabs of blue-grey stone, worn and wet: normal in xy, tone in z, wetness in w
     stone: make(
@@ -1066,6 +1090,11 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     decay: make(
       VERT,
       `in vec2 uv; out vec4 o; uniform sampler2D uMap; uniform float uDt; void main(){ vec2 e=1./vec2(textureSize(uMap,0)); vec4 c=texture(uMap,uv), b=(texture(uMap,uv+vec2(e.x,0.))+texture(uMap,uv-vec2(e.x,0.))+texture(uMap,uv+vec2(0.,e.y))+texture(uMap,uv-vec2(0.,e.y)))*.25; c=mix(c,b,min(.5,uDt*5.)); o=max(c*exp(-uDt*vec4(1.55,1.55,.35,1.))-uDt*.03,0.); }`,
+    ),
+    // which way the light comes from, for every spot of the lane: towards where there is more of it
+    way: make(
+      VERT,
+      `in vec2 uv; out vec4 o; uniform sampler2D uLight; const vec2 MAP=vec2(${MAP}); float l(vec2 d){ return dot(texture(uLight,uv+d).rgb,vec3(.3,.55,.15)); } void main(){ vec2 e=vec2(.4)/MAP*.5; float k=l(vec2(0.))+1e-3; o=vec4((l(vec2(e.x,0.))-l(vec2(-e.x,0.)))/k*1.5,(l(vec2(0.,e.y))-l(vec2(0.,-e.y)))/k*1.5,0.,1.); }`,
     ),
     trail: make(
       `layout(location=0) in vec2 q; layout(location=1) in vec4 aS; layout(location=2) in vec3 aT; out vec2 vQ; out vec4 vS; out vec3 vT; const vec2 MAP=vec2(${MAP}); void main(){ vec2 m=(aS.xy+aS.zw)*.5, d=aS.zw-aS.xy; float l=length(d); vec2 x=l>1e-4?d/l:vec2(1.,0.), y=vec2(-x.y,x.x); vQ=vec2(q.x*(l*.5+aT.x),q.y*aT.x); vS=vec4(l*.5,0.,0.,0.); vT=aT; gl_Position=vec4((m+x*vQ.x+y*vQ.y)/MAP,0.,1.); }`,
@@ -1083,8 +1112,8 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     ),
     ground: make(
       `layout(location=0) in vec3 aP; uniform mat4 uVP; out vec3 vP; void main(){ vP=aP; gl_Position=uVP*vec4(aP,1.); }`,
-      `in vec3 vP; out vec4 o; ${COMMON} ${NOISE} uniform vec3 uEye,uA,uB; uniform sampler2D uLight; uniform float uMirror;
-      void main(){ if(uMirror>.5) discard; vec2 p=vP.xz; float n=fbm(p*.09), g=fbm(p*.6); vec3 v=normalize(uEye-vP); float wet=smoothstep(.42,.62,fbm(p*.05+.4)); vec2 q=vec2(max(abs(p.x)-6.,0.),max(abs(p.y)-10.5,0.)); float edge=exp(-length(q)*.32);
+      `in vec3 vP; out vec4 o; ${COMMON} ${NOISE} uniform vec3 uEye,uA,uB;
+      void main(){ vec2 p=vP.xz; float n=fbm(p*.09), g=fbm(p*.6); vec3 v=normalize(uEye-vP); float wet=smoothstep(.42,.62,fbm(p*.05+.4)); vec2 q=vec2(max(abs(p.x)-6.,0.),max(abs(p.y)-10.5,0.)); float edge=exp(-length(q)*.32);
         vec3 c=vec3(.0065,.0075,.017)*(.7+.6*n)+(uA*exp(-length(p-vec2(0.,${L + 1})) *.24)+uB*exp(-length(p+vec2(0.,${L + 1}))*.24))*(.045+.045*g); c+=uFlash*(.020+.03*g)*exp(-length(p)*.07); vec3 r=reflect(-v,normalize(vec3((n-.5)*.10,1.,(g-.5)*.10))); float f=.05+.95*pow(max(1.-max(v.y,0.),0.),5.);
         c+=(night(r)*1.6+vec3(1.,.22,.045)*.16*exp(-abs(r.y-.24)*7.)*smoothstep(.2,-1.,r.z))*f*mix(.55,1.05,wet); c*=mix(1.,.32,edge*.8); float far=smoothstep(12.,40.,length(p-vec2(0.,-4.))); o=vec4(mix(c,vec3(.0050,.0056,.0165)+uFlash*.008,far),1.); }`,
     ),
@@ -1100,7 +1129,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
         vec4 l=texture(uLight,u); vec3 dir; lit(vec3(p.x,0.,p.y),vec3(0.,1.,0.),dir); float rel=max(dot(n,dir),0.)/max(dir.y,.3);
         vec3 c=vec3(.40,.47,.72)*tone*.040*uDim+l.rgb*tone*.42*mix(.35,1.5,clamp(rel*.75,0.,1.)); vec3 h=normalize(v+dir); c+=l.rgb*pow(max(dot(n,h),0.),mix(20.,120.,wet))*mix(.10,1.1,wet)*.55;
         float shade=1.-.82*min(l.a,1.); c*=shade; vec2 t=texture(uHeat,u).rg; float hold=.72+.65*gap; vec2 q=t*hold*mix(.62,1.12,s.x*.5+s.y*.5+(tone-.3)*.6); c+=ember(q.r,0.)*q.r*1.15+ember(q.g,1.)*q.g*1.15;
-        float f=.045+.955*pow(max(1.-max(dot(n,v),0.),0.),5.); vec2 ru=gl_FragCoord.xy/uRes+n.xz*vec2(.030,-.055); vec3 r=vec3(0.); float lod=mix(3.6,.9,wet); for(int i=0;i<5;i++){ float k=float(i)-1.6; r+=textureLod(uRefl,ru+vec2(0.,-k*mix(.020,.007,wet)),lod).rgb*(i==0||i==4?.6:1.); } r/=4.2; r=min(r,vec3(6.));
+        float f=.045+.955*pow(max(1.-max(dot(n,v),0.),0.),5.); vec2 ru=gl_FragCoord.xy/uRes+n.xz*vec2(.030,-.055); vec3 r=vec3(0.); float lod=mix(3.0,.3,wet); for(int i=0;i<5;i++){ float k=float(i)-1.6; r+=textureLod(uRefl,ru+vec2(0.,-k*mix(.020,.007,wet)),lod).rgb*(i==0||i==4?.6:1.); } r/=4.2; r=min(r,vec3(6.));
         c+=r*f*uGain*mix(.55,1.35,wet)*mix(1.,.25,gap)*mix(1.,shade,.6); o=vec4(c,1.); }`,
     ),
     pool: make(
@@ -1114,7 +1143,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     solid: make(
       SOLIDV,
       `in vec3 vP,vN; in vec2 vU; out vec4 o; ${COMMON} ${LIT} uniform sampler2D uPic; uniform float uKind,uHeat,uTint,uSide,uMat; uniform vec4 uInk,uScore;
-      void main(){ if(uMirror>.5&&vP.y<.0) discard; vec3 n=normalize(vN), v=normalize(uEye-vP), glow=vec3(0.); vec3 base=vec3(.30,.27,.27), f0=vec3(.20,.17,.16); float rough=.6;
+      void main(){ vec3 n=normalize(vN), v=normalize(uEye-vP), glow=vec3(0.); vec3 base=vec3(.30,.27,.27), f0=vec3(.20,.17,.16); float rough=.6;
         if(uKind<.5){ // rails: dark stone, a bronze fret let into the top
           float on=step(.5,n.y)*smoothstep(.10,.13,vU.y)*smoothstep(.53,.50,vU.y); float g=on*texture(uPic,vec2(vU.x*2.35,(vU.y-.115)/.395)).r; float s=smoothstep(3.,-3.,vP.z); float near=smoothstep(2.,10.,abs(vP.z)); float hole=0., ring=0., won=0.;
           if(uScore.z>.5&&n.y>.5){ // the score, on both rails: a stud for every goal it takes, lit when it is in
@@ -1132,7 +1161,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     ball: make(
       BALLV,
       `in vec3 vP,vN; in vec3 vH; out vec4 o; ${COMMON} ${NOISE} ${LIT} uniform float uLamp;
-      void main(){ if(uMirror>.5&&vP.y<.0) discard; vec3 n=normalize(vN), v=normalize(uEye-vP); float nv=max(dot(n,v),0.);
+      void main(){ vec3 n=normalize(vN), v=normalize(uEye-vP); float nv=max(dot(n,v),0.);
         if(uLamp>.5){ float a=atan(n.z,n.x), rib=.72+.28*abs(sin(a*7.)); float cap=smoothstep(.86,.93,abs(n.y)); float low=smoothstep(1.,-.6,n.y); vec3 c=mix(vec3(.62,.045,.012),vec3(1.,.23,.045)*1.35,pow(nv,1.5)*(.45+.55*low))*rib*vH.x*uDim; o=vec4(mix(c,vec3(.05,.03,.02),cap),1.); return; }
         // forged iron: grey and a little rough when it is cold, red at the edge and lighter at heart as it heats, white-hot through and through
         vec3 dir,l=lit(vP,n,dir); vec3 r=reflect(-v,n), h=normalize(v+dir); float T=vH.x, skin=fbm(n.xz*.19+vP.xz*.11), rim=pow(max(1.-nv,0.),3.);
@@ -1141,7 +1170,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     ),
     orb: make(
       `layout(location=0) in vec3 aP; layout(location=1) in vec4 aI; layout(location=2) in vec4 aC; layout(location=3) in vec4 aS; layout(location=4) in float aY; uniform mat4 uVP; out vec3 vP,vN,vL; out vec4 vC; out float vK; void main(){ float c=cos(aY), s=sin(aY); vec3 n=normalize(aP/aS.xyz), p=aP*aS.xyz*aI.w; vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)+aI.xyz; vL=aP; vC=aC; vK=aS.w; gl_Position=uVP*vec4(vP,1.); }`,
-      `in vec3 vP,vN,vL; in vec4 vC; in float vK; out vec4 o; ${COMMON} ${LIT} void main(){ if(uMirror>.5&&vP.y<.0) discard; vec3 n=normalize(vN), v=normalize(uEye-vP); float nv=max(dot(n,v),0.); vec3 dir,l=lit(vP,n,dir), amb=vec3(.42,.48,.74)*.06*(.5+.5*n.y);
+      `in vec3 vP,vN,vL; in vec4 vC; in float vK; out vec4 o; ${COMMON} ${LIT} void main(){ vec3 n=normalize(vN), v=normalize(uEye-vP); float nv=max(dot(n,v),0.); vec3 dir,l=lit(vP,n,dir), amb=vec3(.42,.48,.74)*.06*(.5+.5*n.y);
         if(vK>.5&&vK<1.5){ float a=atan(vL.z,vL.x), rib=.74+.26*abs(sin(a*6.)), cap=smoothstep(.86,.93,abs(vL.y)); o=vec4(mix(vC.rgb*vC.a*(.35+.9*pow(nv,1.4))*rib+vC.rgb*l*.25,vec3(.05,.035,.02)+l*.12,cap),1.); return; } // paper over a flame
         float shine=pow(max(dot(n,normalize(v+dir)),0.),vK>1.5?70.:9.)*(vK>1.5?1.6:.18); o=vec4(vC.rgb*(l*.62+amb*2.2)+l*shine+vC.rgb*vC.a+vC.rgb*pow(max(1.-nv,0.),2.5)*(vK>1.5?.1:.35)*(lum(l)+.25),1.); }`,
     ),
@@ -1157,7 +1186,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     flame: make(
       // one tongue of flame, turned to the eye: it licks up out of the coals, sways, and is gone at both ends (a sheet of fire right across had a white line where it stood in them)
       `layout(location=0) in vec2 q; layout(location=1) in vec4 aA; layout(location=2) in vec3 aB; uniform mat4 uVP; uniform vec3 uEye; out vec2 vQ; out vec3 vB; void main(){ vQ=vec2(q.x,q.y*.5+.5); vB=aB; vec3 p=vec3(aA.x,-.26,aA.y); vec2 d=normalize(uEye.xz-p.xz+vec2(0.,1e-3)); p+=vec3(d.y,0.,-d.x)*q.x*aA.w+vec3(0.,vQ.y*aA.z,0.); gl_Position=uVP*vec4(p,1.); }`,
-      `in vec2 vQ; in vec3 vB; out vec4 o; ${COMMON} ${NOISE} uniform float uMirror;
+      `in vec2 vQ; in vec3 vB; out vec4 o; ${COMMON} ${NOISE}
       void main(){ float y=vQ.y, t=uTime, a=fbm(vec2(vQ.x*.09+vB.z*.37,y*.15-t*.31+vB.z)), b=fbm(vec2(vQ.x*.21+vB.z*.71,y*.33-t*.59+vB.z*2.)); float x=vQ.x+((a-.5)*1.5+(b-.5)*.8)*(.25+y); float w=.74*pow(1.-y,.8)*(.45+.55*smoothstep(0.,.3,y)); float f=smoothstep(w,w*.1,abs(x))*smoothstep(0.,.34,y)*smoothstep(1.,.5,y+(b-.5)*.7); o=vec4(ember(f*(.74-.34*y),vB.x)*f*.42*vB.y,0.); }`,
     ),
     streak: make(
@@ -1183,9 +1212,10 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     ),
     post: make(
       VERT,
-      `in vec2 uv; out vec4 o; uniform sampler2D uPic,uBloom; ${NOISE} uniform float uTime,uGlow,uHurt,uHaze; uniform vec2 uRes; uniform vec4 uHeatA; uniform vec2 uHeatW; uniform vec3 uWash;
+      `in vec2 uv; out vec4 o; uniform sampler2D uPic,uBloom,uNear,uNoise; float wave(vec2 p){ return textureLod(uNoise,p,0.).r*.6+textureLod(uNoise,p*2.03+.31,0.).g*.4; } uniform float uTime,uGlow,uHurt,uHaze; uniform vec2 uRes; uniform vec4 uHeatA; uniform vec2 uHeatW; uniform vec3 uWash;
       vec3 film(vec3 x){ x=max(x-.0035,0.);  return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-      void main(){ vec2 u=uv; vec2 far=(uv.yy-uHeatA.xz)/uHeatA.yw; vec2 beside=smoothstep(uHeatW,uHeatW*.6,vec2(abs(uv.x-.5))); float near=exp(-far.x*far.x)*beside.x+exp(-far.y*far.y)*beside.y; vec2 w=vec2(fbm(uv*vec2(1.6,1.)+vec2(0.,-uTime*.32))-.5,fbm(uv*vec2(1.3,.8)+vec2(.4,-uTime*.27))-.5); u+=w*near*uHaze; vec2 k=(uv-.5)*uHurt; vec3 c=vec3(texture(uPic,u+k).r,texture(uPic,u).g,texture(uPic,u-k).b)+texture(uBloom,u).rgb*uGlow; c+=uWash; vec2 q=(uv-.5)*vec2(min(uRes.x/uRes.y,1.),1.); c*=1.-dot(q,q)*.95; c=film(c); c=pow(c,vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5)-.5)*.022; o=vec4(c,1.); }`,
+      void main(){ vec2 u=uv; if(uHaze>0.){ vec2 far=(uv.yy-uHeatA.xz)/uHeatA.yw; vec2 beside=smoothstep(uHeatW,uHeatW*.6,vec2(abs(uv.x-.5))); float near=exp(-far.x*far.x)*beside.x+exp(-far.y*far.y)*beside.y; if(near>.03) u+=(vec2(wave(uv*vec2(1.6,1.)+vec2(0.,-uTime*.32)),wave(uv*vec2(1.3,.8)+vec2(.4,-uTime*.27)))-.5)*near*uHaze; }
+        vec3 c=texture(uPic,u).rgb; if(uHurt>0.){ vec2 k=(uv-.5)*uHurt; c.r=texture(uPic,u+k).r; c.b=texture(uPic,u-k).b; } c+=(texture(uNear,u).rgb+texture(uBloom,u).rgb*.92)*uGlow; c+=uWash; vec2 q=(uv-.5)*vec2(min(uRes.x/uRes.y,1.),1.); c*=1.-dot(q,q)*.95; c=film(c); c=pow(c,vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5)-.5)*.022; o=vec4(c,1.); }`,
     ),
   };
 
@@ -1196,6 +1226,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
   const HEATH = 400;
   const heat = [target(HEATW, HEATH), target(HEATW, HEATH)];
   const light = target(104, 200);
+  const way = target(104, 200);
   const stone = (() => {
     const t = target(1024, 1984, { hdr: false });
     into(t);
@@ -1222,8 +1253,8 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       S.bloom.forEach(drop);
     }
     const smooth = smoothed(w, h);
-    S = { w, h, smooth, main: target(w, h, { depth: !smooth }), refl: target(w / 2, h / 2, { depth: true, mips: true }), bloom: [] };
-    for (let i = 1, bw = w / 2, bh = h / 2; i <= 6 && Math.min(bw, bh) > 6; i++, bw /= 2, bh /= 2) S.bloom.push(target(bw, bh));
+    S = { w, h, smooth, main: target(w, h, { depth: !smooth, slim: true }), refl: target(w / 3, h / 3, { depth: true, mips: true, slim: true }), bloom: [] };
+    for (let i = 1, bw = w / 2, bh = h / 2; i <= 6 && Math.min(bw, bh) > 6; i++, bw /= 2, bh /= 2) S.bloom.push(target(bw, bh, { slim: true }));
   }
 
   // ---------- words cast in metal: a distance field of the brushwork
@@ -1304,14 +1335,18 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
   }
 
   const LAMPS: V3[] = [];
-  for (const [n, z, y, span, sag] of [
-    [STRING, LAMP_AT[2], LAMP_AT[1], 11.5, 1.5],
-    [11, -21, 11.2, 20, 2.4],
-  ])
-    for (let i = 0; i < n; i++) {
-      const t = (i / (n - 1)) * 2 - 1;
-      LAMPS.push([t * span, y - sag * (1 - t * t), z + Math.abs(t) * 2.5, 0.46]);
-    }
+  const string = (z: number, y: number, span: number, sag: number, at: number[]) => {
+    for (const t of at) LAMPS.push([t * span, y - sag * (1 - t * t), z + Math.abs(t) * 2.5, 0.46]);
+  };
+  // the near string has nothing in its middle: the score stands there, and what the smith says
+  string(-14.4, 5, 11.5, 1.5, [-1, 1, -0.78, 0.78, -0.57, 0.57]);
+  string(
+    -21,
+    11.2,
+    20,
+    2.4,
+    Array.from({ length: 11 }, (_, i) => i / 5 - 1),
+  );
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) LAMPS.push([s * (12.5 + (i % 2) * 0.8), 4.4 + Math.cos(i * 1.7) * 0.4, -9 + i * 4.6, 0.46]);
   const FIRE = [
     [3.4, 1.05, 0.22],
@@ -1422,7 +1457,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       }
     }
     const VP = mul(proj, view);
-    const VM = mul(VP, MIRROR);
+    const VM = mul(mul(above(proj, view), view), MIRROR);
     const flick = [0.92 + 0.08 * Math.sin(time * 11) * Math.sin(time * 7.3), 0.92 + 0.08 * Math.sin(time * 12.7 + 2) * Math.sin(time * 6.1)];
     const yaw = cam.yaw || 0;
     const spin = side ? mul(place(0, 0, 0, yaw), place(0, 0, 5.4)) : place(0, 0, 0, yaw);
@@ -1437,8 +1472,8 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       uNoise: noise,
       uEye: cam.eye,
       uLight: light.tex,
+      uWay: way.tex,
       uRoar: [roar[0] * flick[0], roar[1] * flick[1]],
-      uMirror: 0,
       uDim: dim,
     };
 
@@ -1653,10 +1688,8 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
           for (const e of [-1, 1]) put(splats, e * (W - 0.1), (s ? -1 : 1) * (0.75 + i * studs), 1.7, 0, ...FIRE[s].map((c) => c * 0.2), 0);
     for (const f of v.lights) put(splats, f.x, f.z, f.r, 0, f.c[0], f.c[1], f.c[2], 0);
     LAMPS.forEach((l, i) => {
-      // (from the side the score stands in the middle of the string, the name of the game at its end)
-      if (side && i < STRING && (i % (STRING - 1) === 0 || Math.abs(i - (STRING - 1) / 2) < 2)) return;
-      const y = l[1] - (i < STRING ? v.hang : 0);
-      put(lamps, l[0] + Math.sin(time * 0.9 + l[0]) * 0.08, y, l[2], l[3], 0.85 + 0.15 * Math.sin(time * 2.1 + l[0] * 3), 0, 0);
+      if (side && i < 2) return; // (the name of the game stands before that one)
+      put(lamps, l[0] + Math.sin(time * 0.9 + l[0]) * 0.08, l[1], l[2], l[3], 0.85 + 0.15 * Math.sin(time * 2.1 + l[0] * 3), 0, 0);
     });
     const sp = v.sparks;
     const l = streaks.live!;
@@ -1690,12 +1723,15 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     blend("add");
     use(P.splat);
     paint(splats);
+    blend();
+    into(way);
+    use(P.way);
+    paint(full);
 
-    const things = (vp: M4, mirror: boolean) => {
-      const m = mirror ? 1 : 0;
+    const things = (vp: M4) => {
       depth(true, true);
       blend();
-      use(P.solid, { uVP: vp, uM: place(0, 0, 0), uKind: 0, uPic: fret, uMirror: m, uInk: NOINK });
+      use(P.solid, { uVP: vp, uM: place(0, 0, 0), uKind: 0, uPic: fret, uInk: NOINK });
       paint(rails);
       g.pucks.forEach((p, i) => {
         if (p.out >= 0 || p.kind === BEAST) return;
@@ -1710,7 +1746,6 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
           uPic: relief[p.kind],
           uHeat: p.heat,
           uTint: p.tint,
-          uMirror: m,
           uMat: p.kind === STONE ? 1 : p.kind === ICE ? 2 : 0,
           uInk: el ? [...ELEMENT[p.kind - METAL].map((c) => c * (p.lock ? 2.6 : 0.95)), 1] : NOINK,
         });
@@ -1722,17 +1757,17 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
         const c = Math.cos(dip * 0.62);
         const q = Math.sin(dip * 0.62);
         const T = new Float32Array([1, 0, 0, 0, 0, c, q, 0, 0, -q, c, 0, 0, 0, 0, 1]);
-        use(P.solid, { uVP: vp, uM: mul(spout(s, Z.k), T), uKind: 2, uHeat: b ? b.T : 0, uSide: s.s, uMirror: m, uPic: fret, uInk: NOINK });
+        use(P.solid, { uVP: vp, uM: mul(spout(s, Z.k), T), uKind: 2, uHeat: b ? b.T : 0, uSide: s.s, uPic: fret, uInk: NOINK });
         paint(barrel);
       }
       if (orbs.live!.n) {
-        use(P.orb, { uVP: vp, uMirror: m });
+        use(P.orb, { uVP: vp });
         paint(orbs);
       }
-      use(P.ball, { uVP: vp, uShape: [1, 1, 1], uLamp: 0, uMirror: m });
+      use(P.ball, { uVP: vp, uShape: [1, 1, 1], uLamp: 0 });
       paint(beads);
       if (!duo) {
-        use(P.ball, { uVP: mul(vp, spin), uEye: eyeL, uShape: [1, 1.12, 1], uLamp: 1, uMirror: m });
+        use(P.ball, { uVP: mul(vp, spin), uEye: eyeL, uShape: [1, 1.12, 1], uLamp: 1 });
         paint(lamps);
       }
     };
@@ -1740,7 +1775,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       depth(true, false);
       blend("add");
       if (!duo) {
-        use(P.flame, { uVP: vp, uMirror: mirror });
+        use(P.flame, { uVP: vp });
         paint(fires);
       }
       use(P.streak, { uVP: vp, uMirror: mirror, uPx: [2 / w, 2 / h], uScale: (h / 2) * proj[5], uTail: v.tail, uThin: Math.max(0.55, h / 1500) });
@@ -1748,21 +1783,24 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     };
 
     into(refl, true);
-    things(VM, true);
+    things(VM);
     glows(VM, 1, refl.w, refl.h);
     gl.bindTexture(gl.TEXTURE_2D, refl.tex);
     gl.generateMipmap(gl.TEXTURE_2D);
 
+    // from the front to the back: what the table hides of the ground and the sky is never worked out
     into(smooth ?? main, true);
-    depth(false, false);
-    blend();
+    things(VP);
+    use(P.pool, { uVP: VP });
+    paint(pools);
+    use(P.floor, { uVP: VP, uStone: stone, uHeat: heat[0].tex, uRefl: refl.tex, uRes: [wide, high], uGain: duo ? 3.4 : 2.5 });
+    paint(floor);
+    use(P.ground, { uVP: VP, uA: FIRE[0].map((c) => c * roar[0]), uB: FIRE[1].map((c) => c * roar[1]) });
+    paint(ground);
     const ty = Math.tan(cam.fov / 2);
     const row = (i: number) => [view[i], view[4 + i], view[8 + i]];
     use(P.sky, { uX: row(0).map((c) => c * ty * asp), uY: row(1).map((c) => c * ty), uZ: row(2) });
     paint(full);
-    depth(true, true);
-    use(P.ground, { uVP: VP, uA: FIRE[0].map((c) => c * roar[0]), uB: FIRE[1].map((c) => c * roar[1]) });
-    paint(ground);
     if (!duo) {
       const back = mul(VP, spin);
       const far = side ? 0.5 : 1;
@@ -1800,10 +1838,6 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       });
       blend();
     }
-    use(P.pool, { uVP: VP });
-    paint(pools);
-    use(P.floor, { uVP: VP, uStone: stone, uHeat: heat[0].tex, uRefl: refl.tex, uRes: [wide, high], uGain: duo ? 3.4 : 2.5 });
-    paint(floor);
     if (g.sockets.length || me >= 0) {
       depth(true, false);
       blend("add");
@@ -1846,7 +1880,6 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
         paint(decal);
       });
     }
-    things(VP, false);
     glows(VP, 0, wide, high);
     depth(false, false);
     blend("over");
@@ -1881,7 +1914,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
           dropSmooth(smooth);
           drop(main);
           S.smooth = null;
-          S.main = target(wide, high, { depth: true });
+          S.main = target(wide, high, { depth: true, slim: true });
           return;
         }
       }
@@ -1894,7 +1927,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       from = b;
     });
     blend("add");
-    for (let i = bloom.length - 1; i > 0; i--) {
+    for (let i = bloom.length - 1; i > 1; i--) {
       into(bloom[i - 1]);
       use(P.up, { uPic: bloom[i].tex, uK: 0.92 });
       paint(full);
@@ -1909,7 +1942,8 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     const e = seat ? -1 : 1;
     use(P.post, {
       uPic: main.tex,
-      uBloom: bloom[0].tex,
+      uBloom: bloom[1].tex,
+      uNear: bloom[0].tex,
       uGlow: v.glow,
       uHurt: v.hurt,
       uHaze: duo || side ? 0 : 0.0032,
