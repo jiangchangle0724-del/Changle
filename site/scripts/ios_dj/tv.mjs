@@ -39,7 +39,8 @@ const ctx = {
   waitUntil: () => {},
 };
 // (the accounts' server: nobody here has one)
-const hub = new Proxy({}, { get: (_, what) => async () => (what === "admit" ? { who: null } : {}) });
+// (no `then`: a hub given back by an async function would be waited for, for ever)
+const hub = new Proxy({}, { get: (_, what) => (what === "then" ? undefined : async () => (what === "admit" ? { who: null } : {})) });
 const room = new Room(ctx, { HUB: { idFromName: () => "hub", get: () => hub } });
 
 /** one thing at a time, as a Durable Object takes them */

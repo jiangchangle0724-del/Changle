@@ -12,7 +12,8 @@ const held = (line) => {
   let note = null;
   return { send: (d) => line.send(d), close: (code, why) => line.close(code, why), serializeAttachment: (a) => void (note = structuredClone(a)), deserializeAttachment: () => structuredClone(note) };
 };
-const hub = new Proxy({}, { get: (_, what) => async () => (what === "admit" ? { who: null } : {}) });
+// (no `then`: a hub given back by an async function would be waited for, for ever)
+const hub = new Proxy({}, { get: (_, what) => (what === "then" ? undefined : async () => (what === "admit" ? { who: null } : {})) });
 
 const tables = new Map();
 function tableOf(code) {
@@ -74,6 +75,7 @@ const server = createServer((q, s) => {
     if (what === "ask") act(t, { x: "req", yt: ["M7lc1UVf-VE", "告白气球", "周杰伦"] });
     if (what === "next" || what === "pause" || what === "play") act(t, { x: what });
     if (what === "on") act(t, { x: "seek", by: 30 });
+    if (what === "sfx") act(t, { x: "sfx", i: 0 });
     return void t.next(async () => { const d = t.deck; say({ song: d?.song && [d.song.text, d.song.yt, !!d.song.auto], up: d?.up && [d.up.text, d.up.yt], tap: !!d?.tap, paused: !!d?.paused, still: !!d?.still }); });
   }
   if (pathname.startsWith("/api/yt/")) return void say({ hits: [], out: [] });

@@ -52,6 +52,7 @@ function SAID() {
     W.__seen = true;
     window.YT.Player = W;
   };
+  window.__wrap = wrap;
   window.__how = () => {
     try { return [window.__p.getPlayerState(), Math.round((window.__p.getCurrentTime() || 0) * 10) / 10, window.__p.isMuted(), window.__p.getVideoData?.()?.video_id]; } catch { return null; }
   };
@@ -87,6 +88,71 @@ function SAID() {
   HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl|webgpu/.test(kind) ? null : G.call(this, kind, ...a); };
   const M = HTMLMediaElement.prototype;
   for (const m of ["play", "pause"]) { const f = M[m]; M[m] = function () { say({ media: m, src: (this.currentSrc || this.src).slice(-40), muted: this.muted }); return f.call(this); }; }
+}
+
+/* a player in YouTube's place (pages called …mock…): YouTube plays nothing for GitHub's machines ("Sign in to confirm you're not
+   a bot", Dec 31), only shows its cover. A page of another origin with a real video in it, sound and all, that takes the same
+   orders and says the same words, so what Safari does to the sound and to a finger is still Safari's own */
+function MOCK(from) {
+  window.YT = {
+    Player: function (el, o) {
+      const f = document.createElement("iframe");
+      Object.assign(f, { allow: "autoplay; encrypted-media; picture-in-picture", src: `${from}/zz-player`, title: "YouTube", width: "100%", height: "100%" });
+      f.style.border = "0";
+      el.replaceWith(f);
+      const S = { state: -1, t: 0, muted: false, d: 0, id: o.videoId };
+      addEventListener("message", (e) => {
+        const m = e.data;
+        if (!m?.zz || e.source !== f.contentWindow) return;
+        if (m.ready) { tell("cueVideoById", o.videoId); o.events.onReady?.({ target: this }); }
+        if ("t" in m) Object.assign(S, { t: m.t, d: m.d });
+        if ("state" in m) { S.state = m.state; o.events.onStateChange?.({ data: m.state }); }
+        if (m.no) { window.__say({ refused: m.no }); o.events.onAutoplayBlocked?.({}); }
+        if (m.said) window.__say({ inside: m.said });
+      });
+      const tell = (what, ...a) => f.contentWindow.postMessage({ do: what, a }, "*");
+      for (const m of ["playVideo", "pauseVideo", "seekTo", "mute", "unMute", "setVolume", "cueVideoById", "loadVideoById"])
+        this[m] = (...a) => {
+          if (/mute/i.test(m)) S.muted = m === "mute";
+          if (/ById/.test(m)) S.id = a[0]?.videoId ?? a[0];
+          tell(m, ...a);
+        };
+      this.getPlayerState = () => S.state;
+      this.getCurrentTime = () => S.t;
+      this.getDuration = () => S.d;
+      this.isMuted = () => S.muted;
+      this.getVideoData = () => ({ video_id: S.id });
+      this.destroy = () => f.remove();
+    },
+  };
+  window.__wrap();
+}
+/* …and what's inside its frame: a press on the picture plays or stops it, as on YouTube's */
+function PLAYER() {
+  const v = document.querySelector("video");
+  const cover = document.querySelector("b");
+  const say = (m) => parent.postMessage({ zz: 1, ...m }, "*");
+  let state = -1;
+  const set = (s) => { if (s !== state) { state = s; say({ state }); } };
+  const covered = (on) => (cover.hidden = !on);
+  for (const k of ["playing", "pause", "waiting", "ended", "stalled", "suspend", "error", "emptied"])
+    v.addEventListener(k, () => {
+      say({ said: `${k} at ${v.currentTime.toFixed(1)}${v.muted ? ", muted" : ""}` });
+      if (k === "playing") { covered(false); set(1); }
+      if (k === "pause" && !v.ended && state !== 5 && state !== -1) set(2);
+      if (k === "waiting" && !v.paused) set(3);
+      if (k === "ended") set(0);
+    });
+  setInterval(() => say({ t: v.currentTime, d: v.duration || 0 }), 200);
+  const play = () => { if (!v.paused) return; set(3); v.play().catch((e) => { say({ no: e.name }); set(2); }); };
+  const put = (id, at = 0) => { state = -1; v.pause(); v.src = `/zz-video.mp4?${id?.videoId ?? id}`; v.currentTime = at || 0; };
+  const does = {
+    playVideo: play, pauseVideo: () => v.pause(), seekTo: (t) => (v.currentTime = t), mute: () => (v.muted = true), unMute: () => (v.muted = false), setVolume: () => {},
+    cueVideoById: (id, at) => { put(id, at); covered(true); set(5); }, loadVideoById: (id) => { put(id); covered(false); play(); },
+  };
+  addEventListener("message", (e) => does[e.data?.do]?.(...(e.data.a ?? [])));
+  document.addEventListener("click", () => { say({ said: `pressed (${v.paused ? "stopped" : "playing"})` }); if (v.paused) play(); else v.pause(); });
+  say({ ready: 1 });
 }
 
 /* the walk */
@@ -235,6 +301,7 @@ async function WALK() {
     await phone("pause"); await see("a phone's pause", 45);
     await phone("play"); await see("a phone's play", 9);
     await phone("on"); await see("a phone's 30 s on", 12);
+    await phone("sfx"); await see("a sound from a phone", 9);
     // (a finger on this page's own buttons, as on an iPad that is the TV: its sound wakes)
     const b = document.querySelector(".dj-share button, .tv-controls button, button");
     if (b) { const r = b.getBoundingClientRect(); say({ step: `a finger on ${b.className} ${b.innerText?.slice(0, 20)}` }); await want({ do: "tap", ...onGlass(r.left + r.width / 2, r.top + r.height / 2) }); await see("the page's own button", 12); }
@@ -257,7 +324,7 @@ let use = "new";
 let glass = { o: [100, 220], a: [1, 0], b: [0, 1] };
 const wanted = [];
 const done = new Set();
-const walk = (process.env.STEPS || "glass,lab-stop,lab-cue-hand,new-hand,new-asked,old-asked").split(",");
+const walk = (process.env.STEPS || "glass,lab-cue-hand,new-mock-hand,old-mock-hand,new-mock-asked,old-mock-asked").split(",");
 const note = (what) => appendFileSync(log, `${new Date().toISOString().slice(11, 21)} ${typeof what === "string" ? what : JSON.stringify(what)}\n`);
 const host = process.env.HOST_NAME ?? "127.0.0.1";
 const mac = (how, ...rest) => ipad && execFile("xcrun", ["simctl", how, ipad, ...rest], (e) => e && note({ mac: String(e).slice(0, 300) }));
@@ -317,10 +384,11 @@ const server = createServer((q, s) => {
   }
   // (no service worker: it would keep the first of the two sites)
   if (pathname === "/sw.js") return void s.writeHead(404).end();
+  if (pathname === "/zz-player") return void s.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%}b{position:fixed;inset:0;display:grid;place-items:center;background:#246;color:#fff;font:700 60px sans-serif}b[hidden]{display:none}</style></head><body><video playsinline></video><b>\u25b6</b><script>(${PLAYER})()</script></body></html>`);
   // (it stands upright, the page's "turn it on its side" out of the way: turning a simulated iPad takes two gigabytes of its
   // Mac, which then lost touch with GitHub, twice)
   // (and none of what a simulator draws slowly: nothing here is about the looks of it)
-  const inject = `<style>.dj-turn,canvas{display:none!important}*,*::before,*::after{filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;box-shadow:none!important}</style><script>(${SAID})();(${WALK})()</script>`;
+  const inject = `<style>.dj-turn,canvas{display:none!important}*,*::before,*::after{filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;box-shadow:none!important}</style><script>(${SAID})();if((window.__s??"").includes("mock"))(${MOCK})("http://${host === "127.0.0.1" ? "localhost" : "127.0.0.1"}:${port}");(${WALK})()</script>`;
   if (pathname === "/zz-walk") return void s.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${inject}</head><body style="margin:0;height:100vh;background:#445"></body></html>`);
   const at = (d, p) => join(DIST[d], normalize(p).replace(/^(\.\.[/\\])+/, ""));
   const here = [use, ...Object.keys(DIST)];
@@ -329,6 +397,14 @@ const server = createServer((q, s) => {
   if (!file) return void s.writeHead(404).end();
   s.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
   s.setHeader("cache-control", "no-store");
+  // (Safari asks for a video a piece at a time, or not at all)
+  const piece = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? "");
+  if (piece) {
+    const size = statSync(file).size;
+    const [from, to] = [Number(piece[1]), Math.min(size - 1, Number(piece[2] || size - 1))];
+    s.writeHead(206, { "accept-ranges": "bytes", "content-range": `bytes ${from}-${to}/${size}`, "content-length": to - from + 1 });
+    return void createReadStream(file, { start: from, end: to }).pipe(s);
+  }
   if (!file.endsWith(".html")) return void createReadStream(file).pipe(s);
   s.end(readFileSync(file, "utf8").replace("<head>", `<head>${inject}`));
 });
