@@ -520,7 +520,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does every step spill it?", "No. Footsteps don't count, and however the phone lay when it settled is level. Lean well away from that and it runs. The small glass is the easiest."],
       ],
     },
-    like: ["spill", "limbo", "shot"],
+    like: ["spill", "strike", "shot"],
   },
 
   crack: {
@@ -785,7 +785,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Is it always co-op?", "No. Before you start you can pick Race, where the first to the top wins, or Last one hanging, with no second chances."],
       ],
     },
-    like: ["hide", "trip", "dance"],
+    like: ["strike", "hide", "dance"],
   },
 };
 

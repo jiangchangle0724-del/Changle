@@ -50,6 +50,8 @@ export class Rewind {
   readonly g: Table;
   /** Every hand is known up to this tick. */
   final = 0;
+  /** The first tick it knows for sure: where the whole table was given to it (`at`). */
+  since = 0;
   /** The last run: ticks played again, and how far a puck was put right. */
   again = 0;
   jump = 0;
@@ -84,7 +86,7 @@ export class Rewind {
     this.bx = new Float64Array(g.beads.length);
     this.bz = new Float64Array(g.beads.length);
     this.on = new Uint8Array(g.beads.length);
-    this.final = g.k;
+    this.final = this.since = g.k;
     save(g, this.snaps[g.k % KEEP]);
   }
 
@@ -228,7 +230,7 @@ export class Rewind {
 
   /** One number for the table at a settled tick: two phones that agree have the same. -1: too long ago. */
   mark(k = this.final) {
-    return k <= this.g.k - KEEP || k > this.g.k ? -1 : mark(this.snaps[k % KEEP]);
+    return k <= this.g.k - KEEP || k > this.g.k || k < this.since ? -1 : mark(this.snaps[k % KEEP]);
   }
   /** The whole table at the last settled tick. */
   row() {
@@ -237,7 +239,7 @@ export class Rewind {
   /** The whole table as somebody else has it at tick k: go on from there. */
   at(k: number, row: ArrayLike<number>) {
     load(this.g, row);
-    this.final = k;
+    this.final = this.since = k;
     this.dirty = Infinity;
     save(this.g, this.snaps[k % KEEP]);
     this.rows.fill(-1);
@@ -255,7 +257,7 @@ export class Rewind {
 // ---------- what goes over the air: the first byte says what it is
 /** A seat to the hub: [1, 1 when it needs the whole table, up to where it knows everything (4), its own clock in ms (4), first tick (4), ticks, hands, whose (1 each), then the hands (2 each), tick by tick]. */
 const HANDS = 1;
-/** The hub to one seat, or to several at once: [2, echoes (and 128: everything they haven't said they have, not just the newest), people, ticks, the hub's clock in ticks (8), first tick (4), then for each echo: whose line, its clock come back (4), how long it lay there in ms (2); then everyone's hands (2 each), tick by tick]. */
+/** The hub to one seat, or to several at once: [2, echoes (and 128: everything they haven't said they have, not just the newest), people, ticks, the hub's clock in ticks (8), first tick (4), then for each echo: whose line, its clock come back (4), how long it lay there in ms (2); then everyone's hands (2 each), tick by tick; then single hands of earlier ticks that have only just come: whose, how many ticks before the first, the hand (2)]. */
 const ROWS = 2;
 /** The hub to a seat: the whole table at a settled tick, in pieces: [4, piece, pieces, 0, tick (4), the numbers]. */
 const WHOLE = 4;
@@ -266,6 +268,10 @@ const PIECE = 14_336;
 /** The newest ticks go in every message, so each goes several times; what still didn't get there goes again in every sixth. */
 const NEWEST = 8;
 const FULL_EVERY = 6;
+/** Older ones than that go by themselves, twice, as soon as the hub has them: the most in one message. */
+const SINGLES = 48;
+/** The most ticks in one: all that can still be played again. */
+const MOST = KEEP - 4;
 /** Ticks between two marks. */
 const MARK_EVERY = 150;
 
@@ -330,7 +336,8 @@ export class Seat {
     const e = d.getUint8(1) & 127;
     const N = d.getUint8(2);
     const n = d.getUint8(3);
-    if (N !== this.r.g.men.length || d.byteLength !== 16 + 7 * e + 2 * N * n) return;
+    const size = 16 + 7 * e + 2 * N * n;
+    if (N !== this.r.g.men.length || d.byteLength < size || (d.byteLength - size) % 4) return;
     const t = this.now();
     this.heard = t;
     this.company = e;
@@ -349,6 +356,7 @@ export class Seat {
         const v = d.getUint16(at);
         if (v !== NONE) this.r.put(i, from + j, v);
       }
+    for (let at = size; at < d.byteLength; at += 4) if (d.getUint8(at) < N) this.r.put(d.getUint8(at), from - d.getUint8(at + 1), d.getUint16(at + 2));
   }
 
   private set(rtt: number, hub: number, t: number) {
@@ -491,7 +499,7 @@ export class HubSide {
   private owner = new Map<number, Far>();
   private marked = 0;
   private told = 0;
-  private toldSlow = 0;
+  private late: { i: number; k: number; left: number }[] = [];
   private t0: number;
   private readonly now: Clock;
   private readonly send: (line: number, bytes: ArrayBuffer, sure: boolean) => void;
@@ -539,6 +547,13 @@ export class HubSide {
     return (this.now() - this.t0) / 1000 / TICK;
   }
 
+  /** A hand the hub has just been told, or fills in. It is never taken back: some have settled it as soon as they hear it. */
+  private know(i: number, k: number, v: number) {
+    if (k <= this.r.final || this.r.has(i, k) >= 0) return;
+    this.r.put(i, k, v);
+    if (k < this.last - NEWEST + 2 * this.every) this.late.push({ i, k, left: 2 });
+  }
+
   hear(line: number, bytes: ArrayBuffer, direct: boolean) {
     const q = this.lines.get(line);
     const d = new DataView(bytes);
@@ -563,7 +578,7 @@ export class HubSide {
       for (let j = 0; j < n; j++) {
         const v = d.getUint16(16 + m + 2 * (j * m + h));
         if (v >= 4096) continue;
-        this.r.put(i, from + j, v);
+        this.know(i, from + j, v);
         if (from + j > q.k) {
           q.k = from + j;
           if (v >> 11 !== q.fire) {
@@ -591,7 +606,7 @@ export class HubSide {
     for (let i = 0; i < N; i++) {
       if (!this.plays(i)) continue;
       const v = hand(i);
-      for (let k = Math.max(from, r.final + 1); k <= K; k++) r.put(i, k, v);
+      for (let k = Math.max(from, r.final + 1); k <= K; k++) this.know(i, k, v);
       if (v >> 11 !== this.held[i]) {
         this.held[i] = v >> 11;
         this.due = true;
@@ -605,7 +620,7 @@ export class HubSide {
       for (let k = r.final + 1; k <= by; k++)
         if (r.has(i, k) < 0) {
           const v = r.has(i, k - 1);
-          r.put(i, k, v < 0 || (q && this.now() - q.seen > QUIET_MS) ? REST : v);
+          this.know(i, k, v < 0 || (q && this.now() - q.seen > QUIET_MS) ? REST : v);
         }
     }
     const out = r.run(Math.max(K, r.g.k), this.again);
@@ -620,11 +635,13 @@ export class HubSide {
       this.due = false;
       const full = this.told++ % FULL_EVERY === 0;
       for (const q of this.lines.values()) if (q.direct) this.tell([q], K, full);
+      if (!full) this.late = this.late.filter((x) => --x.left > 0 && x.k > this.r.final - KEEP);
     }
     if (K - this.lastSlow >= this.slow) {
       for (const q of this.lines.values()) if (!q.direct && this.now() - q.seen < 20_000) slow.push(q);
       this.lastSlow = K;
-      if (slow.length) this.tell(slow, K, this.toldSlow++ % FULL_EVERY === 0);
+      // (rarer, and nothing is lost on that way: each time everything they haven't said they have)
+      if (slow.length) this.tell(slow, K, true);
     }
     for (const q of this.lines.values())
       if (q.whole) {
@@ -654,11 +671,12 @@ export class HubSide {
     const { r } = this;
     const N = r.g.men.length;
     const t = this.now();
-    const newest = to[0].direct ? NEWEST : Math.max(NEWEST, this.slow * 2);
-    const from = Math.max(Math.min(...to.map((q) => q.ack)) + 1, full ? K - 60 : K - newest, 1);
-    const n = Math.max(0, Math.min(60, K - from + 1));
+    const ack = Math.min(...to.map((q) => q.ack));
+    const from = Math.max(ack + 1, full ? K - MOST : K - NEWEST, 1);
+    const n = Math.max(0, Math.min(MOST, K - from + 1));
     const e = to.length;
-    const b = new ArrayBuffer(16 + 7 * e + 2 * N * n);
+    const single = full ? [] : this.late.filter((x) => x.k < from && x.k > ack).slice(-SINGLES);
+    const b = new ArrayBuffer(16 + 7 * e + 2 * N * n + 4 * single.length);
     const d = new DataView(b);
     d.setUint8(0, ROWS);
     d.setUint8(1, e | (full ? 128 : 0));
@@ -678,6 +696,12 @@ export class HubSide {
         const v = r.has(i, from + j);
         d.setUint16(at, v < 0 ? NONE : v);
       }
+    for (const { i, k } of single) {
+      d.setUint8(at, i);
+      d.setUint8(at + 1, from - k);
+      d.setUint16(at + 2, r.has(i, k));
+      at += 4;
+    }
     if (to[0].direct) {
       this.send(to[0].line, b, false);
       this.bytes += b.byteLength;

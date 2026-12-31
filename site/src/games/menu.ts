@@ -29,7 +29,7 @@ const kind = (g: GameMeta) => (g.category === "online" ? "brain" : g.category);
  * have just had, while there are others; and of different kinds, another kind than the last one first.
  */
 export function nextUp(after: GameId, n: number, played: GameId[], family: boolean, many = 3): GameMeta[] {
-  const can = menu(onTheTable(family), n, played).filter((g) => g.id !== after && fits(g, n) && !g.speaker && !g.stage);
+  const can = menu(onTheTable(family), n, played).filter((g) => g.id !== after && fits(g, n) && n <= (g.solo?.max ?? n) && !g.speaker && !g.stage);
   const fresh = can.filter((g) => !played.includes(g.id));
   const left = fresh.length >= many ? fresh : can;
   const kinds = [kind(GAME_BY_ID[after])];

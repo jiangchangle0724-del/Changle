@@ -1,9 +1,14 @@
 /* 趁热打铁 · Strike While Hot: the rules (the same table on every phone, nothing lost, every way to play comes to an
-   end), and sixteen phones on every kind of network, in virtual time with the real code.
+   end), sixteen phones on every kind of network, in virtual time with the real code, and a table of them (who stands
+   where, whose phone hands the hands round, how it ended).
    Run with `npx tsx tests/strike.test.ts`; with `npx tsx tests/strike.test.ts net 40` the figures of each network. */
 import { newMind, think } from "../src/party/strike/bots";
 import { HubSide, Rewind, Seat, type Shown } from "../src/party/strike/net";
 import * as S from "../src/party/strike/sim";
+import { freshRoom, RoomEngine } from "../src/shared/engine/room";
+import { ONLINE_GAMES, type Action, type PenaltyEvent, type StrikeView } from "../src/shared/protocol";
+import { SIDES } from "../src/shared/strike/rules";
+import { GAME, isWire, openWire, sealWire, signWire, TALK, WIRE_VERSION } from "../src/shared/strike/wire";
 
 let failures = 0;
 function ok(cond: unknown, msg: string) {
@@ -142,8 +147,9 @@ type Night = {
   /** a phone that opens the page only now; one whose table is spoiled at this moment */
   late?: { who: number; at: number };
   spoil?: { who: number; at: number };
-  /** a phone too slow to play again every frame */
+  /** a phone too slow to play again every frame, and one that manages fewer pictures (ms between two) */
   slow?: number;
+  few?: { who: number; ms: number };
   sky?: boolean;
 };
 type Device = {
@@ -159,7 +165,7 @@ type Device = {
   odd: boolean;
 };
 
-function evening({ kind = "same Wi-Fi", n = 8, mode = 0, seconds = 40, seed = 1, odd, away, through = [], gone, late, spoil, slow, sky = false }: Night = {}) {
+function evening({ kind = "same Wi-Fi", n = 8, mode = 0, seconds = 40, seed = 1, odd, away, through = [], gone, late, spoil, slow, few, sky = false }: Night = {}) {
   const N = 2 * n;
   const rand = S.rng(seed * 77 + 5);
   const wire: { at: number; to: number; from: number; bytes: ArrayBuffer; direct: boolean }[] = [];
@@ -265,7 +271,7 @@ function evening({ kind = "same Wi-Fi", n = 8, mode = 0, seconds = 40, seed = 1,
       }
     for (const d of devices) {
       if (t < d.next) continue;
-      d.next += 1000 / 60;
+      d.next += few?.who === d.i ? few.ms * (0.5 + rand()) : 1000 / 60;
       if (out(d.i)) continue;
       const { r } = d;
       if (spoil?.who === d.i && t >= spoil.at && !spoilt) {
@@ -277,9 +283,9 @@ function evening({ kind = "same Wi-Fi", n = 8, mode = 0, seconds = 40, seed = 1,
       if (r.g.over < 0) d.hand = think(r.g, d.i, d.mind, 0.45, S.TICK);
       const k0 = r.g.k;
       const s0 = r.g.score[0] + r.g.score[1];
-      if (slow === d.i && d.seat) {
+      if (slow === d.i) {
         d.odd = !d.odd;
-        d.seat.again = d.odd;
+        (d.seat ?? d.hub)!.again = d.odd;
       }
       const a = performance.now();
       const shown: Shown = d.hub
@@ -394,7 +400,177 @@ if (netOnly) {
   good(ill, "a phone whose table went wrong");
   ok(ill.healed >= 1, "it found out by itself");
   good(evening({ n, slow: 4, seconds: 10 }), "a phone that plays again every other frame");
+  // (what the hub has said once it never takes back: a hand that comes after it was filled in is too late)
+  for (const seed of [1, 2, 3]) {
+    const weak = evening({ n, kind: "a bad line", slow: 0, few: { who: 0, ms: 45 }, seconds: 10, seed });
+    good(weak, "a hub that can hardly keep up, on a bad line");
+    ok(weak.healed === 0, `and nobody's table goes wrong for it (put right ${weak.healed} times)`);
+  }
   for (const mode of [1, 2, 3, 4]) good(evening({ kind: "phones on 5G", mode, n, sky: mode < 3, seconds: 10, seed: 7 }), NAMES[mode]);
+}
+
+/* ---------------- at a table: who stands where, whose phone is the hub, how it ended (shared/engine/games/strike.ts) ---------------- */
+if (!process.argv[2] || process.argv[2] === "table") {
+  const dice = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const table = (people: number, front = true) => {
+    let clock = 1_000_000;
+    const eng = new RoomEngine(freshRoom("ABCD", clock), { now: () => clock, rand: dice(5) });
+    const penalties: { pids: string[]; say: string }[] = [];
+    const flush = () => {
+      for (const e of eng.flush().events) if (e.k === "penalty") penalties.push({ pids: (e as PenaltyEvent).who, say: (e as PenaltyEvent).note?.en ?? "" });
+    };
+    const said = [eng.hello("p0", "P0", true)];
+    if (front) eng.act("p0", { a: "spin", scope: "lobby", index: ONLINE_GAMES.indexOf("strike"), delta: 0, duration: 0.2 });
+    for (let i = 1; i < people; i++) said.push(eng.hello(`p${i}`, `P${i}`, false));
+    const act = (pid: string, a: Action) => (eng.act(pid, a), flush());
+    const g = (pid: string, x: string, more: object = {}) => act(pid, { a: "g", g: { x, ...more } } as Action);
+    const wait = (ms: number) => {
+      const to = clock + ms;
+      while (clock < to) {
+        clock = Math.min(to, clock + 100);
+        eng.due();
+      }
+      flush();
+    };
+    const view = (pid = "p0") => eng.view(pid).game as StrikeView;
+    act("p0", { a: "start", game: "strike" });
+    return { eng, act, g, wait, view, penalties, said, online: (pid: string, on: boolean) => (eng.setOnline(pid, on), flush()) };
+  };
+  const deeds = (n: number) => Array.from({ length: 2 * n }, (_, i) => [30 + i, 10, 8, i === 0 ? 3 : 0, 1, 0]);
+
+  {
+    const t = table(1);
+    ok(t.view().phase === "ready" && t.view().n === 1 && t.view().hub === "p0" && t.view().term === 1, "one person: the host's phone is the hub");
+    t.g("p0", "go");
+    ok(t.view().match?.men.filter(Boolean).join() === "p0" && t.view().match?.men.length === 2, "the house stands at the other end");
+  }
+  {
+    const t = table(17);
+    ok(t.said.slice(0, 16).every((e) => e === null) && t.said[16] === "full", "sixteen chairs with this game at the front, and no more");
+    ok(table(16, false).said[15] === "full", "fifteen with any other");
+    const v = t.view();
+    ok(v.n === 8 && SIDES.every((s) => Object.values(v.sides).filter((x) => x === s).length === 8), "eight and eight");
+    ok(new Set(v.lines).size === 16, "a line for each");
+    t.g("p0", "go");
+    ok(t.view().match!.men.every(Boolean) && new Set(t.view().match!.men).size === 16, "somebody at every spout");
+    ok(t.view("p3").match!.seed === t.view().match!.seed && t.view("p3").line === 3, "the same table for all, each with their own line");
+  }
+  {
+    const t = table(3);
+    t.g("p1", "mode", { mode: "nian" });
+    t.g("p1", "set", { many: 5 });
+    ok(t.view().mode === "duel" && t.view().n === 2, "only the host says how it is played");
+    t.g("p0", "set", { many: 5, who: 2, sky: true });
+    ok(t.view().n === 5 && t.view().who === 2 && t.view().sky, "the host does");
+    t.g("p0", "set", { many: 1 });
+    const mine = t.view().sides.p1;
+    const other = mine === "gold" ? "jade" : "gold";
+    t.g("p1", "side", { side: other });
+    ok(t.view().sides.p1 === other, "somebody goes over to the other end");
+  }
+  {
+    // the hub: the host's phone; another when it goes; and no going back and forth
+    const t = table(5);
+    t.g("p0", "go");
+    t.g("p0", "hide", { on: true });
+    const next = t.view().hub;
+    ok(next !== "p0" && t.view().term === 2, "the host's page out of sight: another phone at once");
+    t.g("p0", "hide", { on: false });
+    ok(t.view().hub === next && t.view().term === 2, "the host is back: it stays with that one");
+    t.wait(6000);
+    t.online(next, false);
+    const third = t.view().hub;
+    ok(third !== next && t.view().term === 3, "that one drops off: a third");
+    const others = ["p0", "p1", "p2", "p3", "p4"].filter((p) => p !== third && p !== next);
+    t.g(others[0], "lost", { term: 3 });
+    t.g(others[1], "lost", { term: 3 });
+    ok(t.view().term === 3, "a new one is given a while to be found");
+    t.wait(6000);
+    t.g(others[0], "lost", { term: 2 });
+    t.g(others[0], "lost", { term: 3 });
+    ok(t.view().term === 3, "one who can't hear it is no reason to change");
+    t.g(others[1], "lost", { term: 3 });
+    ok(t.view().term === 4 && t.view().hub !== third, "half of them are");
+  }
+  {
+    // everybody's page out of sight, then somebody's in it again
+    const t = table(2);
+    t.g("p0", "go");
+    t.g("p0", "hide", { on: true });
+    t.g("p1", "hide", { on: true });
+    t.g("p1", "hide", { on: false });
+    ok(t.view().hub === "p1", "whoever looks at it is the hub");
+  }
+  {
+    // how it ended: the hub says it, once, about this match, in numbers that can be
+    const t = table(4);
+    t.g("p0", "go");
+    const round = t.view().match!.round;
+    const o = { round, over: 1, score: [3, 5], rounds: 0, secs: 70, men: deeds(2) };
+    t.g("p1", "over", o);
+    t.g("p0", "over", { ...o, round: round + 1 });
+    t.g("p0", "over", { ...o, men: deeds(3) });
+    t.g("p0", "over", { ...o, over: 2 });
+    t.g("p0", "over", { ...o, score: [3, "many"] });
+    ok(t.view().phase === "play", "only the hub's word counts, and only if it can be");
+    t.g("p0", "over", o);
+    const v = t.view();
+    ok(v.phase === "end" && v.result?.over === 1 && v.wins.jade === 1 && v.wins.gold === 0, "jade takes it");
+    t.wait(5000);
+    const gold = v.match!.men.slice(0, 2) as string[];
+    ok(t.penalties.length === 1 && [...t.penalties[0].pids].sort().join() === [...gold].sort().join() && /Gold/.test(t.penalties[0].say), "and gold has a sip");
+    ok(v.result!.best[0].k === "goals" && v.result!.best[0].i === 0 && v.result!.best[0].v === 3, "the most goals are praised first");
+    t.g("p0", "again");
+    ok(t.view().phase === "play" && t.view().match!.round === round + 1 && t.view().match!.seed !== v.match!.seed, "again: a new table");
+    t.wait(10 * 60_000);
+    ok(t.view().phase === "ready", "one that never ends is put away");
+  }
+  {
+    // all against the Nian: won together, or everybody drinks
+    const t = table(3);
+    t.g("p0", "mode", { mode: "nian" });
+    t.g("p0", "go");
+    const v = t.view();
+    const o = { round: v.match!.round, score: [0, 0], rounds: 0, secs: 100, men: deeds(v.n) };
+    t.g("p0", "over", { ...o, over: 0 });
+    ok(t.view().phase === "play", "no end of it can win there");
+    t.g("p0", "over", { ...o, over: 3 });
+    t.wait(5000);
+    ok(t.penalties[0]?.pids.length === 3 && t.view().wins.both === 0, "eaten: all three");
+    t.g("p0", "again");
+    t.g(t.view().hub, "over", { ...o, round: v.match!.round + 1, over: 2 });
+    t.wait(5000);
+    ok(t.penalties.length === 1 && t.view().wins.both === 1, "slain: nobody");
+  }
+  {
+    // somebody comes in the middle, and somebody goes
+    const t = table(3);
+    t.g("p0", "go");
+    const empty = t.view().match!.men.indexOf(null);
+    ok(empty >= 0, "three people: the house plays one spout");
+    ok(t.eng.hello("p9", "Late", false) === null && t.view("p9").match!.men[empty] === "p9", "whoever comes takes it, in the middle of the match");
+    t.act("p1", { a: "leave" });
+    t.wait(40_000);
+    ok(!t.view().match || !t.view().match!.men.includes("p1"), "whoever goes leaves theirs to the house");
+  }
+  {
+    // the big screen has a line too, and nobody learns its id
+    const t = table(2);
+    t.eng.screenHello("tv-secret", false);
+    t.eng.screenAct("tv-secret", { x: "line" });
+    ok(t.view("tv-secret").line === 2 && t.view().lines.length === 3 && t.view().lines[2] === "", "a screen has a line, not a name");
+  }
+}
+
+/* ---------------- the messages between them (shared/strike/wire.ts) ---------------- */
+if (!process.argv[2] || process.argv[2] === "wire") {
+  const body = new Uint8Array([1, 2, 3, 250]);
+  const w = openWire(signWire(sealWire(GAME, 259, [0, 5, 31], body), 7));
+  ok(w?.kind === GAME && w.version === WIRE_VERSION && w.term === 3 && w.from === 7 && w.to.join() === "0,5,31" && [...new Uint8Array(w.body)].join() === "1,2,3,250", "a message comes out as it went in, with who sent it");
+  ok(openWire(sealWire(TALK, 1, [1], body, 9))?.version === 9, "and with the version it was written in");
+  ok(isWire(sealWire(TALK, 1, [1], body)) && !isWire(new Uint8Array([0x53, 1, 2, 3, 4, 5, 6, 7, 8]).buffer), "ours are told from the DJ's songs");
+  ok(openWire(sealWire(3, 1, [1], body)) === null && openWire(new ArrayBuffer(0)) === null && openWire(new Uint8Array([0x54, 1]).buffer) === null, "anything else is none");
+  ok(openWire(sealWire(GAME, 1, [1], new Uint8Array(16_384))) !== null && openWire(sealWire(GAME, 1, [1], new Uint8Array(16_385))) === null && openWire(sealWire(TALK, 1, [1], new Uint8Array(6_001))) === null, "nor one that is too long");
 }
 
 if (failures) {

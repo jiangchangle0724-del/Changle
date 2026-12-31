@@ -95,9 +95,10 @@ export type GameMeta = {
   newUntil?: string;
   /**
    * one-phone play needs a different number of names (0: none, the game asks for itself), or works differently:
-   * what it then says under the button is in hints.ts, which loads with the card
+   * what it then says under the button is in hints.ts, which loads with the card. `max`: more than that can't at once
+   * (it isn't what more people round one phone are told to play next)
    */
-  solo?: { min: number };
+  solo?: { min: number; max?: number };
   /** 马上开始's line where people without a name aren't called 1号, 2号… (`{n}`: how many it starts with) */
   unnamed?: T;
 };
@@ -490,7 +491,7 @@ export const GAMES: GameMeta[] = [
     minutes: 5,
     ready: true,
     newUntil: "2027-01-31",
-    solo: { min: 0 },
+    solo: { min: 0, max: 2 },
   },
   {
     // 接头暗号 (2026-12-24): one phone in the middle, or every phone its own (rules: src/shared/passphrase/rules.ts)
