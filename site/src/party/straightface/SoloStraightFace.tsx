@@ -35,6 +35,7 @@ import { CAST, THING, warmSolo, warmVerdict } from "./things";
 import { tonight } from "./tonight";
 import { useFromTheTop } from "./fromTheTop";
 import { Worn, type Who } from "./who";
+import { Words } from "./Words";
 import "../../styles/party.css";
 import "./straightface.css";
 import "./night.css";
@@ -394,10 +395,12 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
                 <i>{self.kind[lang]}</i>
               </span>
             </span>
-            <p className="entry-def">{self.means[lang]}</p>
+            <p className="entry-def">
+              <Words>{self.means[lang]}</Words>
+            </p>
             <p className="sf-slip-use">
               <b>{say(S.nightUse)}</b>
-              {self.use[lang]}
+              <Words>{self.use[lang]}</Words>
             </p>
           </article>
         </div>
@@ -451,7 +454,11 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
       )}
       <div className="sf-side side-picture">
         <Entry term={card.term} pack={card.pack} level={card.level} definition={out ? { zh: card.means, en: card.means } : null} wiping={out} shown={out} className="is-dealt">
-          {out && card.fact && <p className="entry-fact">{card.fact}</p>}
+          {out && card.fact && (
+            <p className="entry-fact">
+              <Words>{card.fact}</Words>
+            </p>
+          )}
         </Entry>
       </div>
       {out ? (

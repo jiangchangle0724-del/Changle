@@ -363,6 +363,15 @@
     background-size: 100% 100%;
   }
 }
+/* a card's Chinese ends its lines between words (Words.tsx has marked where) */
+.sf-words {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* (with a quote in it, it says where a line may not end as well: Safari's keep-all ends one after a 「) */
+.sf-words:is(.is-glued, .is-plain) {
+  word-break: normal;
+}
 .entry-fact {
   padding-top: var(--space-2);
   border-top: 1px solid var(--entry-rule);

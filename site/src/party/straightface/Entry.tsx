@@ -15,6 +15,7 @@ import { serifEms } from "./fit";
 import { moreSong } from "./song";
 import { S } from "./text";
 import { THING } from "./things";
+import { Words } from "./Words";
 import "./dictionary.css";
 
 const isPack = (p: string | null | undefined): p is Pack => !!p && (PACKS as readonly string[]).includes(p);
@@ -140,7 +141,9 @@ export function Entry({
       )}
       <p className="entry-def">
         {definition ? (
-          <span className="entry-run">{definition[lang]}</span>
+          <span className="entry-run">
+            <Words>{definition[lang]}</Words>
+          </span>
         ) : (
           <>
             <span className="entry-run" aria-hidden="true">

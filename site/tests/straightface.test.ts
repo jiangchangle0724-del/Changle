@@ -104,6 +104,7 @@ await test("straightface: a line of the picture never starts with a comma, and n
   const cases: [string, number, string[]][] = [
     ["一二三，四五「六七」", 3, ["一二三，", "四五", "「六七」"]],
     ["字底的「鬲」是古代的锅，两边的", 11, ["字底的「鬲」是古代的锅，", "两边的"]],
+    ["过年吃的生鱼沙拉", 7, ["过年吃的生鱼", "沙拉"]],
     ["A flat quick bread, baked", 12, ["A flat quick", "bread, baked"]],
     ["Pneumonoultramicroscopic", 10, ["Pneumonoul", "tramicrosc", "opic"]],
     ["", 5, []],
@@ -1470,6 +1471,8 @@ await test("for one: a line that doesn't fit goes in two where it breaks best", 
   ok(inTwo("粤语的「没有」", 11).length === 1, "short: one line");
   ok(inTwo("下半句「住下不走了」，赖着不动", 11).join("|") === "下半句「住下不走了」，|赖着不动", "after the comma");
   ok(inTwo("one who washed wool in stale urine", 12).join("|") === "one who washed |wool in stale urine", "between words, near the middle");
+  ok(inTwo("一个姓何的秃头和尚献的方子", 10).join("|") === "一个姓何的秃头|和尚献的方子", "a Chinese word stays whole");
+  ok(inTwo("花最少的钱一天跑遍景点", 10).join("|") === "花最少的钱|一天跑遍景点", "and what belongs together, if it can");
   for (const lang of ["zh", "en"] as const)
     for (const c of await soloCards(lang))
       for (const says of [...c.lies, c.honest]) {

@@ -9,6 +9,7 @@ import type { T } from "../../i18n";
 import { useStore } from "../../store";
 import { beside, few, fitOf, headword } from "./Entry";
 import { S } from "./text";
+import { settle, Words } from "./Words";
 
 export function PartPage({ honest, term, definition, seeds, round, seat, wrote = false }: { honest: boolean; term: T; definition: T | null; seeds: T[] | null; round: number; seat: number; wrote?: boolean }) {
   const { lang } = useStore();
@@ -19,6 +20,7 @@ export function PartPage({ honest, term, definition, seeds, round, seat, wrote =
   useLayoutEffect(() => {
     const el = page.current;
     if (!el) return;
+    settle();
     const fits = (k: number, tips: boolean) => {
       el.style.setProperty("--k", String(k));
       el.classList.toggle("is-full", !tips);
@@ -37,7 +39,7 @@ export function PartPage({ honest, term, definition, seeds, round, seat, wrote =
         {S[honest ? "onlyYours" : "misprint"][lang]}
       </p>
       {honest ? (
-        <p className="part-main">{definition?.[lang]}</p>
+        <p className="part-main">{definition && <Words>{definition[lang]}</Words>}</p>
       ) : (
         <p className="part-main">
           {S.blufferDo[lang]}
@@ -45,18 +47,24 @@ export function PartPage({ honest, term, definition, seeds, round, seat, wrote =
             <>
               <br />
               {S.seedOne[lang]}
-              <em>{seeds[0][lang]}</em>
+              <em>
+                <Words>{seeds[0][lang]}</Words>
+              </em>
               {seeds[1] && (
                 <>
                   {S.seedTwo[lang]}
-                  <em>{seeds[1][lang]}</em>
+                  <em>
+                    <Words>{seeds[1][lang]}</Words>
+                  </em>
                 </>
               )}
             </>
           )}
         </p>
       )}
-      <p className="part-tip">{honest ? S.honestDo[lang] : tip}</p>
+      <p className="part-tip">
+        <Words>{honest ? S.honestDo[lang] : tip}</Words>
+      </p>
       {wrote && <p className="part-tip">{S.ownYours[lang]}</p>}
     </div>
   );

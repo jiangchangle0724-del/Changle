@@ -29,6 +29,7 @@ import { GavelDown, Lectern } from "./Stage";
 import { S } from "./text";
 import { CAST, COSTUME, THING, warmThings, warmVerdict } from "./things";
 import { Worn, type Who } from "./who";
+import { Words } from "./Words";
 import "./straightface.css";
 import "./night.css";
 import "./tv-straightface.css";
@@ -353,7 +354,7 @@ function Reveal({ v, t, who, sound }: Round) {
             {(fact || t.own) && (
               <p className="entry-fact">
                 {t.own && <b><Said t={S.ownBy} name={who(t.authorId).name} /></b>}
-                {fact}
+                <Words>{fact}</Words>
               </p>
             )}
           </Entry>
@@ -480,7 +481,9 @@ function Finale({ v, t, who, sound }: Round) {
                 <i>{page.kind}</i>
               </span>
             </span>
-            <p className="entry-def">{page.means}</p>
+            <p className="entry-def">
+              <Words>{page.means}</Words>
+            </p>
             <p className="sf-slip-use">
               <b>{say(S.nightUse)}</b>
               {inOnePiece(page.use, page.name)}

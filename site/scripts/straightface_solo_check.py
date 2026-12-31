@@ -67,7 +67,7 @@ def five(g, lang, tag, fits, pictures=False, believe=(0, 2, 4)):
         g.wait_for_timeout(1500)
         got = g.locator(".sf-title-art.is-right").count() == 1
         ok(got == (n in believe), f"[{tag}] {card['id']}: the verdict is right ({got})")
-        ok(card["means"][:12] in g.locator(".entry-def").inner_text(), f"[{tag}] {card['id']}: what it means")
+        ok(card["means"][:12] in re.sub("[\u200b\u2060]", "", g.locator(".entry-def").inner_text()), f"[{tag}] {card['id']}: what it means")
         down, side = over(g)
         ok(side <= 0 and (down <= 0 or not fits), f"[{tag}] {card['id']}: the meaning on one screen ({down}, {side})")
         if pictures and n < 2:

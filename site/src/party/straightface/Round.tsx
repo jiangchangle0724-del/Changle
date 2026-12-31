@@ -17,6 +17,7 @@ import { Standings, type Standing } from "./Show";
 import { AskCard, Lectern, Speakers } from "./Stage";
 import { S } from "./text";
 import { CAST, type Costume } from "./things";
+import { Words } from "./Words";
 import { Worn, type Who } from "./who";
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
@@ -202,7 +203,7 @@ export function Result({
           {(fact[lang] || author) && (
             <p className="entry-fact">
               {author && <b><Said t={S.ownBy} name={author} /></b>}
-              {fact[lang]}
+              <Words>{fact[lang]}</Words>
               {plays >= 3 && <small className="tabular">{say(S.numbers, { n: plays, k: fooled })}</small>}
             </p>
           )}
