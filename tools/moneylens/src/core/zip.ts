@@ -86,7 +86,7 @@ export type Unzipped =
   /** There is nothing in it to read, or it is damaged. */
   | { is: "none" };
 /** The kinds of file that are taken out of a zip, by name: their bytes say what they are when they are read (sniff.ts). */
-const TAKEN = /\.(?:csv|tsv|xlsx|ofx|qfx|qbo|aso|qif|pdf|txt)$/i;
+const TAKEN = /\.(?:csv|tsv|xlsx|xls|ofx|qfx|qbo|aso|qif|pdf|txt)$/i;
 /** Opens a zip a person chose, for the statements in it. */
 export function unzip(bytes: Uint8Array, password?: string): Unzipped {
   try {
