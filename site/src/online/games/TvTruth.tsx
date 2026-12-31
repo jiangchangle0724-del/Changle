@@ -1,5 +1,6 @@
 import { Dices, Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { fetchFollow, GuestFollow } from "../../games/guest/GuestFollow";
 import { GuestStage } from "../../games/guest/GuestStage";
 import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
 import { CardArt, TruthCard, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
@@ -9,10 +10,10 @@ import { TruthFinale } from "../../games/TruthFinale";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
-import { meant, meantSays } from "../../games/truthRules";
+import { asideOf, meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { sayNo, saysNo } from "../../data/truthDare";
-import { forAll } from "../../data/truthGuests";
+import { asKnown, followed, forAll } from "../../data/truthGuests";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -35,7 +36,8 @@ const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp:
  * the other (Steve, 2026-12-25; until then it lay face down here, to be read out). A whisper's name and
  * coin play out here too, and the question only once the coin has opened it.
  */
-export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
+export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
+  const v = useMemo(() => asKnown(sent), [sent]);
   const { zh, tx, tr, other } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, name } = useSeats();
@@ -172,6 +174,12 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const lent = show?.on === "tv" ? show.guest : words && v.guest && forAll(v.guest) ? v.guest : null;
   /** this is somebody's phone, and there is a TV as well: the TV is what's heard (online/oneSound.ts) */
   const second = isTv(room, me) && (room?.screens ?? 0) > 0;
+  // 你画我猜, 戏精大赏: their own phone plays it, and this screen follows
+  const follows = words && v.guest && followed(v.guest) ? v.guest : null;
+  useEffect(() => {
+    if (follows) fetchFollow(follows, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!follows]);
 
   /** 悄悄话: who said whose name */
   const named = v.kind === "secret" && v.named && (
@@ -256,7 +264,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           foot={
             <>
               {other(words) !== tr(words) && <p className="tvtd-also" lang={zh ? "en" : "zh"}>{other(words)}</p>}
-              {v.guest && (v.shown || show) && <GuestFoot guest={v.guest} shown={v.shown} watch={show ? watchSays(show, name(show.by), zh) : undefined} lang={lang} />}
+              {v.guest && (v.shown || show) && <GuestFoot guest={v.guest} shown={v.shown} watch={show ? watchSays(show, name(show.by), zh, true) : undefined} lang={lang} />}
             </>
           }
         />
@@ -347,6 +355,23 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           sound={sound}
           table={tableBox}
           onBoard={() => setBoard(true)}
+        />
+      )}
+      {show && followed(show.guest) && (
+        <GuestFollow
+          key={show.at}
+          me={me ?? ""}
+          show={show}
+          lang={lang}
+          heat={v.heat}
+          by={name(show.by)}
+          face={who(show.by, "idle", 60)}
+          people={[...players].sort((a, b) => Number(b.id === show.by) - Number(a.id === show.by)).map((s) => ({ id: s.id, name: s.name, color: hueOf(s), hat: s.h }))}
+          aside={words ? asideOf(words.zh) : undefined}
+          tell={() => {}}
+          tv
+          sound={sound && !second}
+          second={second}
         />
       )}
       {lent && (

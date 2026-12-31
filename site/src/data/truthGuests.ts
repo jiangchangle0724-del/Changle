@@ -8,6 +8,9 @@
  *   freeze  木头人蹦迪: the music stops three times
  *   crack   憋住别笑: the phone's camera watches the one who was picked while everybody tries to make them laugh
  *   topoff  顶住了: the phone is a glass of water on their forehead
+ *   draw    你画我猜: whoever was picked draws, on that game's own wall, and everybody shouts what it is (Steve, 2026-12-31: "这边大冒险也可以
+ *           像国王游戏一样接入你画我猜，跳舞，戏精大赏之类的游戏")
+ *   act     戏精大赏: a short piece with the words given, on one of that game's own sets (data/truthPlays.ts has the words)
  *
  * Written like all the others (truthDare.ts: how, and how far 特辣 goes). Their places start at 3000 (truthFestive.ts: cardAt), so new
  * ones go at the end here too. How long it takes is the game's own business: no card names a time.
@@ -16,8 +19,14 @@ import type { T } from "../i18n";
 import type { Season } from "../shared/season";
 import type { Heat, Prompt } from "./truthDare";
 
-export type GuestGame = "dance" | "freeze" | "crack" | "topoff";
-export type Guest = { game: "dance"; song: string } | { game: Exclude<GuestGame, "dance"> };
+export type GuestGame = "dance" | "freeze" | "crack" | "topoff" | "draw" | "act";
+/**
+ * What there is to draw: a word of the game's own, one of three (`word`); somebody here, whom they choose (`who`); something the card asks
+ * them for, which only they know (`own`, with `ask`); somebody's portrait, and nothing to guess (`look`); a word again, with a finger on
+ * somebody instead of on the board (`skin`), or on the board against somebody's back, who alone may guess (`back`).
+ */
+export type DrawWhat = "word" | "who" | "own" | "look" | "skin" | "back";
+export type Guest = { game: "dance"; song: string } | { game: "draw"; what: DrawWhat; ask?: string } | { game: "act"; play: string } | { game: "freeze" | "crack" | "topoff" };
 export type GuestCard = Prompt & { guest: Guest; season?: Season };
 
 /** A song as the card and the list name it, and its colours on 一起跳's stage (games/party-server/src/shared/themes.ts). `cny`: a New Year song. */
@@ -52,10 +61,54 @@ export const DANCE_SONGS: Record<string, DanceSong> = {
   "song-huan-le-zhong-guo-nian": song("欢乐中国年", "Huan Le Zhong Guo Nian", "孙悦", 129.3, "#ff6d5a", "#8f1450", "#ffc83d", true),
 };
 
+/** What a drawing without a word is about (`own`), for everybody who is guessing. */
+export const DRAW_ASKS: Record<string, T> = {
+  animal: { zh: "TA 画的是什么动物？", en: "Which animal is it?" },
+  ex: { zh: "他们为什么分手？", en: "Why did they break up?" },
+  kiss: { zh: "TA 上次接吻是在哪里？", en: "Where was their last kiss?" },
+  spot: { zh: "TA 最想被亲哪里？", en: "Where do they want to be kissed?" },
+  drawer: { zh: "TA 床头抽屉里有什么？", en: "What is in their bedside drawer?" },
+  night: { zh: "那天晚上发生了什么？", en: "What happened that night?" },
+};
+
+/** A piece of 戏精大赏: its title, whose set it is played on (one of that game's scenes, data/dramaSets.ts), and the light on it. `two`: somebody else has lines in it too. */
+export type Play = { name: T; set: string; two?: true; a: string; b: string; neon: string; /** what the card asks once it has been played, where that isn't who laughed */ done?: T; /** ...and what it brings, where that isn't a script */ brings?: T };
+const play = (zh: string, en: string, set: string, a: string, b: string, neon: string, two?: true, done?: T, brings?: T): Play => ({ name: { zh, en }, set, a, b, neon, ...(two ? { two } : {}), ...(done ? { done } : {}), ...(brings ? { brings } : {}) });
+/** the same line another way each time: the phone says how */
+const EACH_WAY: T = { zh: "每一遍怎么演，手机告诉你", en: "Your phone tells you how to play each one" };
+export const PLAYS: Record<string, Play> = {
+  dumpling: play("最后一个饺子", "The Last Dumpling", "love-rainy-umbrella", "#ff8f5a", "#5a1226", "#ffd27a", true),
+  mom: play("几点了", "What Time Is It?", "family-mom-phone-locked", "#f2a65a", "#1f3a33", "#ffd98a", true),
+  wild: play("客厅里的野生动物", "Wildlife of the Living Room", "ca-cottage-canoe", "#ff9d5c", "#16284a", "#ffc46b"),
+  sell: play("直播间清仓", "Everything Must Go", "solo-livestream-shampoo", "#3fc9a0", "#0c3b33", "#ffd36b", undefined, { zh: "谁要买？举手！", en: "Who wants to buy? Hands up!" }),
+  statue: play("镇馆之宝", "The Museum's Treasure", "solo-museum-guide", "#d9a35a", "#2c1626", "#9fe6c8", undefined, { zh: "TA 动了没有？", en: "Did they move?" }),
+  faces: play("一句话，三种演法", "One Line, Three Ways", "pk", "#ff6f91", "#3a1250", "#ffd23d", undefined, { zh: "演得像不像，全桌说了算", en: "Was it good? Everyone decides" }, EACH_WAY),
+  boss: play("霸总和秘书", "The Boss and the Secretary", "office-boardroom-earring", "#8fb6e8", "#1c2f52", "#ffd98a", true),
+  train: play("坐过站", "Missed My Stop", "office-skytrain-laptop", "#8f9fe0", "#1d2347", "#ff9ec9", true),
+  wedding: play("前任的婚礼", "My Ex's Wedding", "love-wedding-plus-one", "#f0a7b8", "#2a1d4a", "#ffe0a3", true),
+  hairpin: play("贵妃的簪子", "The Lost Hairpin", "palace-garden-love-letter", "#e87fc0", "#35124f", "#ffc46b", true),
+  weather: play("今晚体温预报", "Tonight's Temperature", "solo-weather-report", "#5fb4ff", "#122a5c", "#ffb45a"),
+  hotel: play("只剩一间房", "Only One Room Left", "love-hotel-welcome-back", "#5fc79a", "#0f3a2c", "#ffd98a", true),
+  duel: play("演技 PK", "Acting Duel", "pk", "#ff6f91", "#3a1250", "#ffd23d", true, { zh: "投票！谁演得好？", en: "Vote! Who was better?" }, EACH_WAY),
+  blackout: play("停电了", "Blackout", "family-building-blackout", "#5fc9a8", "#0c1f2a", "#ff9d5c", true),
+  vampire: play("别咬脖子", "Not the Neck", "crime-manor-recording", "#d8465a", "#23101f", "#ffb45a", true),
+  kissing: play("吻戏重拍", "The Kissing Scene", "show-rehearsal-leak", "#ff7f6b", "#4a1426", "#ffd27a", true, { zh: "谁先躲开的？", en: "Who moved away first?" }),
+  coach: play("私教课", "Personal Training", "solo-live-workout", "#ff9a5c", "#4a2140", "#ffd36b", true),
+  pool: play("最后一晚", "The Last Night", "show-villa-two-kisses", "#3fd0d0", "#123a52", "#ff9ec9", true),
+  library: play("图书馆里的情书", "The Library Love Letter", "love-library-letter", "#e0954f", "#33201a", "#ffd98a"),
+};
+
+/** (Object.hasOwn itself isn't on an iPhone from before iOS 15.4, and this runs as the game opens) */
+const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 type Line = readonly [guest: string, zh: string, en: string];
-/** `guest`: a song without its "song-" (a practice dance has none), or one of the other games. (The space in 江南 Style is one a line can't end at.) */
-const cards = (heat: Heat, lines: readonly Line[], season?: Season): GuestCard[] =>
-  lines.map(([g, zh, en]) => ({ zh, en, heat, guest: g === "freeze" || g === "crack" || g === "topoff" ? { game: g } : { game: "dance", song: Object.hasOwn(DANCE_SONGS, g) ? g : `song-${g}` }, ...(season ? { season } : {}) }));
+/** `guest`: a song without its "song-" (a practice dance has none), or one of the other games: `draw:` what there is to draw, `act:` which piece. (The space in 江南 Style is one a line can't end at.) */
+const cards = (heat: Heat, lines: readonly Line[], season?: Season): GuestCard[] => lines.map(([g, zh, en]) => ({ zh, en, heat, guest: lent(g), ...(season ? { season } : {}) }));
+function lent(g: string): Guest {
+  const [game, what, ask] = g.split(":");
+  if (game === "draw") return { game, what: what as DrawWhat, ...(ask ? { ask } : {}) };
+  if (game === "act") return { game, play: what };
+  return game === "freeze" || game === "crack" || game === "topoff" ? { game } : { game: "dance", song: has(DANCE_SONGS, g) ? g : `song-${g}` };
+}
 
 export const GUEST_DARES: GuestCard[] = [
   ...cards(1, [
@@ -132,16 +185,78 @@ export const GUEST_DARES: GuestCard[] = [
   ...cards(2, [
     ["qi-cai-yang-guang", "站到左边的人身后，贴着 TA 的背，一起做一段广播体操，两个人要像一个人。谁先做错，谁认罚。", "Stand behind the person on your left, up against their back, and do “Morning Exercises” together like one person. The first one to get it wrong takes the penalty."],
   ]),
+  // 你画我猜 and 戏精大赏 (2026-12-31)
+  ...cards(1, [
+    ["draw:word", "抽一个词画出来，让全桌猜。不许写字，不许说话。没人猜中，认罚。", "Pick a secret word and draw it for everyone to guess. No letters and no talking. If nobody gets it, take the penalty."],
+    ["draw:word", "换一只手画！用平时不写字的那只手，把抽到的词画出来。没人猜中，认罚。", "Switch hands! Draw your secret word with the hand you don't write with. If nobody guesses it, take the penalty."],
+    ["draw:word", "看清楚要画什么，然后闭上眼睛画，画完之前不许睁开。没人猜中，认罚。", "Look at your secret word, then close your eyes and draw it. Don't open them until you're done. If nobody guesses it, take the penalty."],
+    ["draw:word", "一笔画完！把抽到的词画出来，手一落下去就不许离开屏幕。没人猜中，认罚。", "One line only! Draw your secret word without lifting your finger off the screen. If nobody guesses it, take the penalty."],
+    ["draw:who", "在座挑一个人画出来，让全桌猜是谁。只许画，不许指。没人猜中，认罚。", "Choose someone here and draw them. Everyone guesses who it is. No pointing! If nobody gets it, take the penalty."],
+    ["draw:own:animal", "左边的人像什么动物？画出来让全桌猜。没人猜中，认罚。", "Which animal is the person on your left most like? Draw it and let everyone guess. If nobody gets it, take the penalty."],
+    ["draw:look", "给左边的人画一张头像。TA 看了说不像，你认罚。", "Draw a picture of the person on your left, then show it to them. If they say it doesn't look like them, you take the penalty."],
+    ["act:dumpling", "和对面的人演一段苦情戏《最后一个饺子》，越惨越好，全程不许笑。谁先笑，谁认罚。", "Act out a sad love story with the person across from you: “The Last Dumpling.” Make it as sad as you can. The first one to laugh takes the penalty."],
+    ["act:mom", "和旁边的人演一段《几点了》：你是半夜等门的妈妈，TA 是晚归的孩子。谁先笑，谁认罚。", "Act out “What Time Is It?” with the person next to you. You're the mom waiting up at night, and they come home late. The first one to laugh takes the penalty."],
+    ["act:wild", "当野生动物纪录片的解说员，解说左边的人。你说什么，TA 就演什么。谁先笑，谁认罚。", "You are the voice of a wildlife film, and the person on your left is the animal. They act out whatever you say. The first one to laugh takes the penalty."],
+    ["act:sell", "开直播，把右边的人当商品卖出去！演完全桌举手，没人要，你认罚。", "Go live and sell the person on your right! At the end, anyone who wants to buy puts a hand up. If nobody does, you take the penalty."],
+    ["act:statue", "当博物馆讲解员，介绍一件展品：对面的人。TA 先动或者先笑，TA 认罚；一直没动，你认罚。", "You are a museum guide, and the person across from you is a statue. If they move or laugh, they take the penalty. If they never do, you take it."],
+    ["act:faces", "同一句台词，用三种状态各演一遍，一遍比一遍夸张。全桌说哪一遍不像，哪一遍重来。", "Say the same line in three different ways, each one bigger than the last. If everyone says one of them wasn't right, do it again."],
+  ]),
+  ...cards(2, [
+    ["draw:who", "画出在座你觉得最有魅力的人，让全桌猜是谁。没人猜中，认罚。", "Draw the person here you find the most attractive. Everyone guesses who it is. If nobody gets it, take the penalty."],
+    ["draw:own:ex", "画一幅画，告诉大家你和前任为什么分手。全桌来猜，没人猜中，认罚。", "Draw the reason you and your ex broke up. Everyone guesses what happened. If nobody gets it, take the penalty."],
+    ["draw:own:kiss", "画出你上次接吻的地方，让全桌猜是哪里。没人猜中，认罚。", "Draw the place where you had your last kiss. Everyone guesses where it was. If nobody gets it, take the penalty."],
+    ["draw:word", "右边的人握着你的手一起画，但 TA 不知道你要画什么。没人猜中，你认罚。", "The person on your right holds your hand while you draw, but they don't know the secret word. If nobody guesses it, you take the penalty."],
+    ["draw:back", "把手机贴在左边的人背上画，只有 TA 能猜。猜不中，你认罚。", "Hold the phone against the back of the person on your left and draw on it. Only they can guess, just by the feel. If they can't, you take the penalty."],
+    ["act:boss", "和对面的人演一段《霸总和秘书》，你是霸总，要多霸道有多霸道。谁先笑，谁认罚。", "Act out “The Boss and the Secretary” with the person across from you. You're the boss, so be as cool as you can. The first one to laugh takes the penalty."],
+    ["act:train", "和旁边的人演两个在天车上偷看对方的陌生人，眼睛不许躲。谁先笑，谁认罚。", "You and the person next to you are strangers on the SkyTrain who can't stop looking at each other. Don't look away. The first one to laugh takes the penalty."],
+    ["act:wedding", "和对面的人演一段《前任的婚礼》：今天 TA 结婚，你是不请自来的前任。谁先笑，谁认罚。", "Act out “My Ex's Wedding” with the person across from you. It's their big day, and you're the ex nobody invited. The first one to laugh takes the penalty."],
+    ["act:hairpin", "和左边的人演一段宫斗戏《贵妃的簪子》，你是贵妃，TA 是侍卫。谁先笑，谁认罚。", "Act out “The Lost Hairpin,” set in an old Chinese palace. You're the Emperor's wife, and the person on your left is a guard. The first one to laugh takes the penalty."],
+    ["act:weather", "用播新闻的语气，给对面的人播一段体温预报，要看着 TA 的眼睛播。谁先笑，谁认罚。", "You host the weather on TV, and tonight it's all about the person across from you. Look into their eyes as you read. The first one to laugh takes the penalty."],
+    ["act:hotel", "和右边的人演一段《只剩一间房》：你们一起出差，酒店只有一张床。谁先笑，谁认罚。", "Act out “Only One Room Left” with the person on your right. You're on a work trip, and the hotel has one bed. The first one to laugh takes the penalty."],
+    ["act:duel", "和对面的人演技 PK！同一句台词，一人一种演法。演完全桌投票，输的人认罚。", "Acting duel with the person across from you! You both say the same line, each in a different way. Everyone votes, and the loser takes the penalty."],
+    ["act:faces", "对着对面的人，把同一句话用三种状态各说一遍，要让 TA 脸红。TA 没脸红，你认罚。", "Say the same line to the person across from you in three different ways. Try to make their face go red. If it doesn't, you take the penalty."],
+  ]),
+  ...cards(3, [
+    ["draw:who", "画出在座你最想亲的人，让全桌猜是谁。没人猜中，认罚。", "Draw the person here you most want to kiss. Everyone guesses who it is. If nobody gets it, take the penalty."],
+    ["draw:own:spot", "画出你最想被亲的地方，让全桌猜。猜中了，左边的人亲那里一下。不敢画，就认罚。", "Draw where you most want to be kissed, and everyone guesses. If someone gets it, the person on your left kisses you there. Too shy to draw it? Take the penalty."],
+    ["draw:own:drawer", "画一样你床头抽屉里的东西，让全桌猜是什么。没人猜中，认罚。", "Draw one thing that's in your bedside drawer. Everyone guesses what it is. If nobody gets it, take the penalty."],
+    ["draw:own:night", "画出你最疯狂的一个晚上，让全桌猜发生了什么。没人猜中，认罚。", "Draw the wildest night of your life. Everyone guesses what happened. If nobody gets it, take the penalty."],
+    ["draw:word", "坐到对面的人腿上画，画完才许下来。没人猜中，你认罚。", "Sit on the lap of the person across from you and draw your secret word from there. If nobody guesses it, you take the penalty."],
+    ["draw:skin", "看一眼抽到的词，用手指画在左边的人的大腿上，TA 闭着眼睛猜。猜不中，你认罚。", "Look at your secret word, then draw it with your finger on the thigh of the person on your left. They close their eyes and guess. If they can't, you take the penalty."],
+    ["act:blackout", "和左边的人演一段《停电了》，该抱的时候要真的抱上去，不许笑。你先笑，你认罚。", "Act out “Blackout” with the person on your left. When it says to hold them, really do it. No laughing! If you laugh first, you take the penalty."],
+    ["act:vampire", "和对面的人演一段《别咬脖子》：你是吸血鬼，要真的凑到 TA 的脖子上。你先笑，你认罚。", "Act out “Not the Neck” with the person across from you. You're the vampire, so you really have to get close to their neck. If you laugh first, you take the penalty."],
+    ["act:kissing", "和对面的人排一场吻戏，脸贴到最近，但不许真的亲上。你先躲，你认罚。", "Practise a kissing scene with the person across from you. Get your faces as close as you can, but don't kiss. If you move away first, you take the penalty."],
+    ["act:coach", "和右边的人演一段《私教课》：你是教练，双手要真的扶着 TA 的腰。你先笑，你认罚。", "Act out “Personal Training” with the person on your right. You're the coach, so you really have to hold their waist. If you laugh first, you take the penalty."],
+    ["act:pool", "和旁边的人肩膀贴着肩膀，演一段《最后一晚》，最后要真的捧住 TA 的脸。你先笑，你认罚。", "Sit shoulder to shoulder with the person next to you and act out “The Last Night.” At the end, really hold their face. If you laugh first, you take the penalty."],
+    ["act:library", "贴着左边的人的耳朵，把一封情书念给 TA 听，只许用最轻的声音。你先笑，你认罚。", "Put your mouth close to the ear of the person on your left and read them a love letter, as softly as you can. If you laugh first, you take the penalty."],
+  ]),
 ];
 
 /** One of them, as another phone names it (the rooms server checks what it is sent): null for anything that isn't. */
 export function guestOf(x: unknown): Guest | null {
-  const g = x && typeof x === "object" ? (x as { game?: unknown; song?: unknown }) : {};
-  if (g.game === "dance") return typeof g.song === "string" && Object.hasOwn(DANCE_SONGS, g.song) ? { game: "dance", song: g.song } : null;
+  const g = x && typeof x === "object" ? (x as { game?: unknown; song?: unknown; what?: unknown; ask?: unknown; play?: unknown }) : {};
+  if (g.game === "dance") return typeof g.song === "string" && has(DANCE_SONGS, g.song) ? { game: "dance", song: g.song } : null;
+  if (g.game === "act") return typeof g.play === "string" && has(PLAYS, g.play) ? { game: "act", play: g.play } : null;
+  if (g.game === "draw") {
+    const what = (["word", "who", "look", "skin", "back"] as const).find((w) => w === g.what);
+    if (what) return { game: "draw", what };
+    return g.what === "own" && typeof g.ask === "string" && has(DRAW_ASKS, g.ask) ? { game: "draw", what: "own", ask: g.ask } : null;
+  }
   return g.game === "freeze" || g.game === "crack" || g.game === "topoff" ? { game: g.game } : null;
 }
-/** Everybody plays it, so the biggest screen there is shows it; the other two are for the phone of whoever was picked. */
+/**
+ * What the table says, as far as this page knows it: a page opened before new pieces went up can't play one of those, and for it the card is
+ * one like any other, to be read and done.
+ */
+export function asKnown<V extends { guest?: Guest; show?: { guest: Guest } | null }>(v: V): V {
+  const card = !!v.guest && !guestOf(v.guest);
+  const stage = !!v.show && !guestOf(v.show.guest);
+  return card || stage ? { ...v, ...(card ? { guest: undefined } : {}), ...(stage ? { show: undefined } : {}) } : v;
+}
+/** Everybody plays it, so the biggest screen there is shows it; the others are for the phone of whoever was picked. */
 export const forAll = (g: Guest) => g.game === "dance" || g.game === "freeze";
+/** One phone plays it and every other screen follows, live: the drawing as it is drawn, the play line by line. */
+export const followed = (g: Guest): g is Extract<Guest, { game: "draw" | "act" }> => g.game === "draw" || g.game === "act";
 
 /** What each game is called when it drops in, what it brings (a line on the card), what the button says, and what the card says once it has been played. */
 export const GUESTS: Record<GuestGame, { name: T; brings: T; go: T; done: T; won?: T; lost?: T }> = {
@@ -149,4 +264,19 @@ export const GUESTS: Record<GuestGame, { name: T; brings: T; go: T; done: T; won
   freeze: { name: { zh: "木头人蹦迪", en: "Freeze Dance" }, brings: { zh: "音乐会停三次，一停就别动", en: "The music stops three times. Don't move when it does" }, go: { zh: "放音乐", en: "Play the music" }, done: { zh: "谁动了？认罚！", en: "Who moved? Take the penalty!" } },
   crack: { name: { zh: "憋住别笑", en: "Don't Crack" }, brings: { zh: "前置摄像头当裁判，画面不上传", en: "The front camera is the judge. Nothing is uploaded" }, go: { zh: "开始憋", en: "Start" }, done: { zh: "没憋完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "憋住了，没笑！", en: "Not even a smile!" }, lost: { zh: "笑了！认罚", en: "You laughed! Take the penalty" } },
   topoff: { name: { zh: "顶住了", en: "Top It Off" }, brings: { zh: "手机歪了，水就洒出来", en: "Tilt the phone and the water spills" }, go: { zh: "顶上去", en: "Start" }, done: { zh: "没走完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "没洒光，厉害！", en: "There's still some left. Nice!" }, lost: { zh: "洒光了！认罚", en: "All spilled! Take the penalty" } },
+  draw: { name: { zh: "你画我猜", en: "Draw & Guess" }, brings: { zh: "你画，大家大声猜", en: "You draw, everyone shouts what it is" }, go: { zh: "开始画", en: "Draw it!" }, done: { zh: "没画完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "猜中了！", en: "They got it!" }, lost: { zh: "没猜中！认罚", en: "Nobody got it! Take the penalty" } },
+  act: { name: { zh: "戏精大赏", en: "Drama Queens" }, brings: { zh: "台词一句一句给你，照着演", en: "You get the lines one by one. Just act" }, go: { zh: "开演", en: "Action!" }, done: { zh: "演完了！谁笑了？", en: "What a show! Who laughed?" } },
 };
+/** ...and a drawing that isn't for the whole table to guess: somebody's portrait, or drawn on them. */
+const ON_THEM = { brings: { zh: "只有 TA 能猜，别人不许提醒", en: "Only they may guess. No hints!" }, won: { zh: "TA 猜中了！", en: "They got it!" }, lost: { zh: "TA 没猜中！认罚", en: "They didn't get it! Take the penalty" } };
+const DRAWN: Partial<Record<DrawWhat, { brings: T; won: T; lost: T }>> = {
+  look: { brings: { zh: "给你一分钟，画得越像越好", en: "You have a minute. Make it look like them" }, won: { zh: "画得真像！", en: "It looks just like them!" }, lost: { zh: "一点也不像！认罚", en: "Nothing like them! Take the penalty" } },
+  skin: ON_THEM,
+  back: ON_THEM,
+};
+/** What a card says under its words, before it is played and after. */
+export function saysOf(g: Guest): { brings: T; done: T; won?: T; lost?: T } {
+  const { brings, done, won, lost } = GUESTS[g.game];
+  const own = g.game === "draw" ? DRAWN[g.what] : g.game === "act" ? PLAYS[g.play] : undefined;
+  return { brings: own?.brings ?? brings, done: (own && "done" in own && own.done) || done, won: (own && "won" in own && own.won) || won, lost: (own && "lost" in own && own.lost) || lost };
+}
