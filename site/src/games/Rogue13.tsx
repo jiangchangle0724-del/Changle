@@ -830,7 +830,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     const action =
       power === "camera" ? (zh ? "拍照" : "Shoot") : power === "nose" ? (zh ? "喊摸鼻子" : "Call it") : power === "wc" ? (zh ? "上厕所" : "WC") : power === "trouble" ? tr(ruleFor(rank, house).action ?? { zh: "谁接话了", en: "Got one" }) : undefined;
     const live = power !== "buddy" && !(spent && power !== "wc");
-    return { power, rank, who: p.name, color: colorOf(p.id), used: spent, risky: power === "wc" && risky, action: live ? action : power === "buddy" ? (zh ? "陪着喝" : "Buddy") : undefined, onTap: live ? () => use(power) : undefined, disabled: busy };
+    return { power, rank, who: p.name, color: colorOf(p.id), used: spent, risky: power === "wc" && risky, action: live ? action : power === "buddy" ? (zh ? (custom ? "陪着罚" : "陪着喝") : "Buddy") : undefined, onTap: live ? () => use(power) : undefined, disabled: busy };
   });
 
   const victims = penalty.call ? players.filter((p) => (penalty.call!.who.length ? penalty.call!.who.includes(p.name) : true)) : [];

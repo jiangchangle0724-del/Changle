@@ -9,6 +9,8 @@
   --seam: 50%;
   --lean: 30px;
   --edge: 5px;
+  /* (it measures itself, not the window: the big screen draws it on a stage of its own size) */
+  container-type: size;
   position: fixed;
   inset: 0;
   z-index: 66;
@@ -71,7 +73,7 @@
   clip-path: polygon(var(--lean) 0, 100% 0, 100% 100%, 0 100%);
 }
 .rgf.is-side {
-  --lean: 7vh;
+  --lean: 7cqh;
   --split: 50%;
 }
 .rgf.is-side.is-mine {
@@ -103,18 +105,18 @@
   opacity: 0.72;
   transition: opacity var(--dur-emphasis);
 }
-/* whoever has it stands in the sun */
+/* whoever has it stands in the sun (just large enough to reach the corners as it turns: it is a layer of its own on the phone) */
 .rgf-half.is-won::after {
   content: "";
   position: absolute;
   left: 50%;
   top: 60%;
-  width: 260vmax;
-  height: 260vmax;
+  width: 158cqmax;
+  height: 158cqmax;
   translate: -50% -50%;
-  background: repeating-conic-gradient(from 0deg, color-mix(in oklab, white 34%, transparent) 0 9deg, transparent 9deg 18deg);
-  mask: radial-gradient(circle, transparent 0, #000 6%, transparent 34%);
-  -webkit-mask: radial-gradient(circle, transparent 0, #000 6%, transparent 34%);
+  background: repeating-conic-gradient(from 0deg, color-mix(in oklab, white 36%, transparent) 0 9deg, transparent 9deg 18deg);
+  mask: radial-gradient(closest-side, transparent 4%, #000 26%, transparent);
+  -webkit-mask: radial-gradient(closest-side, transparent 4%, #000 26%, transparent);
 }
 
 /* ---------- what is in one: the word, and who it is ---------- */
@@ -305,14 +307,14 @@
   top: var(--seam);
   display: grid;
   place-items: center;
-  width: min(46vw, 22vh, 230px);
+  width: min(46cqw, 22cqh, 230px);
   translate: -50% -50%;
   pointer-events: none;
 }
 .rgf.is-side .rgf-line {
   left: calc(var(--split) - var(--lean) * 0.22);
   top: 72%;
-  width: min(20vw, 36vh);
+  width: min(20cqw, 36cqh);
 }
 /* (this phone's buttons are down there) */
 .rgf.is-side:has(.rgf-ask) .rgf-line {
@@ -391,8 +393,8 @@
 .rgf-hit {
   position: absolute;
   z-index: 2;
-  width: 30vmin;
-  height: 30vmin;
+  width: 30cqmin;
+  height: 30cqmin;
   translate: -50% -50%;
   border: 6px solid var(--moon);
   border-radius: 50%;

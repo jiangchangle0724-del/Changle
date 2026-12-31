@@ -367,7 +367,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     if (p === "camera") return used ? {} : { words: zh ? "拍照" : "Shoot", onTap: () => setArming("open"), off: wait || !!arming };
     if (p === "nose") return used ? {} : { words: zh ? "喊摸鼻子" : "Call it", onTap: () => g("nose"), off: wait };
     if (p === "trouble") return { words: tr(ruleFor(POWER_RANK.trouble, house).action ?? t("谁接话了", "Got one")), onTap: () => setAsk((a) => (a === "trouble" ? null : "trouble")) };
-    return { words: zh ? "你陪着喝" : "You're it" };
+    return { words: zh ? (custom ? "你陪着罚" : "你陪着喝") : "You're it" };
   };
   const cards: Held[] = held.map((h) => {
     const a = action(h.power, h.who, h.used);
