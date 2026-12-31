@@ -94,10 +94,17 @@ export function MidnightCall({ v, big, mid }: { v: RoomView; big?: boolean; mid?
   // a game, where the game's name is, which steps aside: styles.css)
   const at = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const bar = big ? null : document.querySelector('[data-hud="top"]');
-    const name = big ? null : document.querySelector(".lobby-card > .logo");
-    const y = bar ? bar.getBoundingClientRect().bottom + 10 : name ? name.getBoundingClientRect().top - 6 : null;
-    if (y !== null) at.current?.style.setProperty("--under", `${Math.round(y)}px`);
+    const el = at.current;
+    if (big || !el) return;
+    const bar = document.querySelector('[data-hud="top"]')?.getBoundingClientRect();
+    const name = document.querySelector(".lobby-card > .logo")?.getBoundingClientRect();
+    if (bar) el.style.setProperty("--under", `${Math.round(bar.bottom + 10)}px`);
+    else if (name) {
+      const x = name.x + name.width / 2;
+      el.style.setProperty("--under", `${Math.round(name.top - 6)}px`);
+      el.style.setProperty("--over", `${Math.round(x)}px`);
+      el.style.setProperty("--wide", `${Math.round(2 * Math.min(x, innerWidth - x) - 20)}px`);
+    }
   });
   const [text, setText] = useState(!served);
   useEffect(() => {
