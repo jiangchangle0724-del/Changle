@@ -242,7 +242,8 @@ function songTick(now: number) {
   if (step === "over") return;
   tube.load(act.video!.id, act.video!.from);
   if (tube.failed) return byBand();
-  if (wantsTap()) askedAt = now;
+  // (a phone has its button for going on without; at a TV there may be nobody near enough to tap: a few seconds more, and the band plays)
+  if (wantsTap() && (SOLO || !synth.running || now - since < 3000)) askedAt = now;
   if (step === "cue") {
     if (tube.ready && tube.armed && !cued) {
       cued = true;

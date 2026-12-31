@@ -17,7 +17,7 @@ import { Tick } from "../../lib/tick";
 import { PlayersAs, usePenaltyText, useStore } from "../../store";
 import { Choose, type Given } from "./Choose";
 import { Court, type CourtRef, type Show } from "./Court";
-import { castOf, DanceAct } from "./DanceAct";
+import { castOf, DanceAct, NO_STAGE } from "./DanceAct";
 import { DanceAgain, DanceMark } from "./DanceSheet";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
@@ -240,7 +240,9 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
   // (the moves have been taught: once more is straight to the music)
   const [taught, setTaught] = useState("");
   const dancing = showing && g.phase === "call" && !!dance;
-  const danceOff = () => {
+  const [lost, setLost] = useState(false);
+  const danceOff = (how: "done" | "lost") => {
+    setLost(how === "lost");
     setShowing(false);
     setTake((n) => n + 1);
     patch({ danced: true });
@@ -339,8 +341,8 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
   } else if (g.phase === "call") {
     sayKey = found ? (dance && g.danced ? "danced" : "found") : "hunt";
     if (dance && g.danced && found) {
-      say = zh ? "跳得怎么样？" : "How was that?";
-      hint = zh ? "算不算数，国王说了算" : "The king says if it counts";
+      say = lost ? NO_STAGE.say[lang] : zh ? "跳得怎么样？" : "How was that?";
+      hint = lost ? NO_STAGE.hint[lang] : zh ? "算不算数，国王说了算" : "The king says if it counts";
     } else if (all) say = found ? (zh ? "跟着国王跳！" : "Follow the king!") : zh ? "全体起立！" : "Everyone up!";
     else if (!found) say = zh ? `谁是 ${called.map((c) => c.n).join("、")} 号？` : called.length > 1 ? `Who are ${called.map((c) => c.n).join(" and ")}?` : `Who's No. ${called[0]?.n}?`;
     else if (self) say = zh ? "国王点到了自己！" : "The king's own number!";

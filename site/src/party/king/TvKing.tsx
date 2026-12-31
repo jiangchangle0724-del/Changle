@@ -8,7 +8,7 @@ import { usePenaltyText } from "../../store";
 import { RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Court } from "./Court";
-import { castOf, DanceAct } from "./DanceAct";
+import { castOf, DanceAct, NO_STAGE } from "./DanceAct";
 import { DanceMark } from "./DanceSheet";
 import { Edict, OrderWords, plainWords, type Named } from "./Edict";
 import { FateMark, FateWords, useTold } from "./Fate";
@@ -97,8 +97,8 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
     }
   } else if (s.found && theirs.done && left) {
     key = "danced";
-    say = tx("跳得怎么样？", "How was that?");
-    hint = tx("算不算数，国王说了算", "The king says if it counts");
+    say = theirs.lost ? NO_STAGE.say[lang] : tx("跳得怎么样？", "How was that?");
+    hint = theirs.lost ? NO_STAGE.hint[lang] : tx("算不算数，国王说了算", "The king says if it counts");
   } else if (all) {
     key = s.found ? "found" : "hunt";
     big = true;

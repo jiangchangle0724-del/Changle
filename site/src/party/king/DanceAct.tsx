@@ -7,7 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Lang } from "../../i18n";
+import type { Lang, T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { audioRunning, bus } from "../../lib/audio/core";
 import { holdBackground } from "../../lib/music";
@@ -22,9 +22,12 @@ type ActPage = { go(): void; skip(): void; stop(): void; speak(lang: Lang): void
 type Linked = Window & { partyAct?: ActHost; partyActPage?: ActPage };
 
 /** The page has said nothing for this long since it was wanted: it isn't coming (no network), and they dance it without. */
-const LOST_MS = 14_000;
+const LOST_MS = 11_000;
 /** The way in and out (king.css has it too: kg-act). */
 const SWEEP_MS = 560;
+
+/** Said once the court is back, when the stage never came. */
+export const NO_STAGE: { say: T; hint: T } = { say: { zh: "自己放歌跳！", en: "Dance it anyway!" }, hint: { zh: "网络不太好，舞台没打开", en: "The stage didn't load. Play the song yourselves" } };
 
 /** Who goes on: the ones called who haven't got out of it, in their own colours and hats; the king wears the crown, and when it's everyone he's at the front. */
 export function castOf(called: readonly { n: number; id: string }[], o: { all?: boolean; king: string | null; guests: readonly Guest[]; name: (id: string) => string; out?: readonly string[] }): ActWho[] {
@@ -72,9 +75,19 @@ export function DanceAct({
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [leaving, setLeaving] = useState(false);
+  /** the page in there has said something (one that failed to load is a browser's own page: nobody needs to see that) */
+  const [came, setCame] = useState(false);
+  const failed = useRef(false);
   const live = useRef({ dance, who, lang, sound, quick, by, open, onStep, onClose });
   live.current = { dance, who, lang, sound, quick, by, open, onStep, onClose };
-  const page = () => (frame.current?.contentWindow as Linked | null)?.partyActPage;
+  // (a page that didn't load is somebody else's, and asking it anything is an error)
+  const page = () => {
+    try {
+      return (frame.current?.contentWindow as Linked | null)?.partyActPage;
+    } catch {
+      return undefined;
+    }
+  };
   const heard = useRef<ActStep>("wait");
   const closing = useRef(0);
   const close = (how: "done" | "lost") => {
@@ -97,6 +110,7 @@ export function DanceAct({
       },
       at: (step) => {
         heard.current = step;
+        setCame(true);
         live.current.onStep?.(step);
         if (step === "gone") close("done");
       },
@@ -107,6 +121,12 @@ export function DanceAct({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Something has loaded in there: if it isn't the stage, it won't be. */
+  const arrived = () => {
+    failed.current = !page();
+    if (failed.current && live.current.open) close("lost");
+  };
 
   const was = useRef(false);
   useEffect(() => {
@@ -120,7 +140,7 @@ export function DanceAct({
     was.current = true;
     const music = holdBackground();
     page()?.go();
-    const id = window.setTimeout(() => heard.current === "wait" && close("lost"), LOST_MS);
+    const id = window.setTimeout(() => heard.current === "wait" && close("lost"), failed.current ? 900 : LOST_MS);
     // (whoever plays with a keyboard is in there with everyone else, and back at their button after)
     const from = document.activeElement as HTMLElement | null;
     if (!tv && !box) frame.current?.focus({ preventScroll: true });
@@ -139,8 +159,10 @@ export function DanceAct({
   useBackCloses(open && !tv && !box && !leaving, () => (page() ? page()!.stop() : close("done")));
 
   return createPortal(
-    <div className={`kg-act${open || leaving ? " is-open" : ""}${leaving ? " is-leaving" : ""}${box ? " is-in" : ""}`} inert={!open} aria-hidden={!open || undefined}>
-      <iframe ref={frame} src={`/party/act${tv ? "?tv" : ""}`} title={lang === "zh" ? "一起跳" : "Dance Along"} allow="autoplay; screen-wake-lock; encrypted-media" />
+    <div className={`kg-act${open || leaving ? " is-open" : ""}${leaving ? " is-leaving" : ""}${came ? " is-here" : ""}${box ? " is-in" : ""}`} inert={!open} aria-hidden={!open || undefined}>
+      {/* (seen only while the page in there is still on its way) */}
+      <i className="kg-act-wait" />
+      <iframe ref={frame} src={`/party/act${tv ? "?tv" : ""}`} title={lang === "zh" ? "一起跳" : "Dance Along"} allow="autoplay; screen-wake-lock; encrypted-media" onLoad={arrived} />
     </div>,
     box ?? document.body,
   );

@@ -18,7 +18,7 @@ import { usePenaltyText, useStore } from "../../store";
 import { Choose } from "./Choose";
 import { useBehind, useHeld } from "./behind";
 import { Court, type CourtRef, type Cue, type Mark } from "./Court";
-import { castOf, DanceAct } from "./DanceAct";
+import { castOf, DanceAct, NO_STAGE } from "./DanceAct";
 import { DanceAgain, DanceMark } from "./DanceSheet";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
@@ -201,8 +201,8 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
     hint = d!.say === "dance" ? null : zh ? "老师先教两个动作" : "First, two moves from the coach";
   } else if (s.found && theirs.done && left.length) {
     sayKey = "danced";
-    say = zh ? "跳得怎么样？" : "How was that?";
-    hint = amKing ? (zh ? "算不算数，你说了算" : "You say if it counts") : zh ? "算不算数，国王说了算" : "The king says if it counts";
+    say = theirs.lost ? NO_STAGE.say[lang] : zh ? "跳得怎么样？" : "How was that?";
+    hint = theirs.lost ? NO_STAGE.hint[lang] : amKing ? (zh ? "算不算数，你说了算" : "You say if it counts") : zh ? "算不算数，国王说了算" : "The king says if it counts";
   } else if (all) {
     sayKey = s.found ? "found" : "hunt";
     big = true;

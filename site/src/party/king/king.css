@@ -1139,6 +1139,31 @@
   height: 100%;
   border: 0;
 }
+.kg-act-wait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border: 5px solid color-mix(in oklab, var(--gel-honey) 24%, transparent);
+  border-top-color: var(--gel-honey);
+  border-radius: 50%;
+}
+.kg-act.is-open .kg-act-wait {
+  animation: kg-act-turn 900ms linear infinite;
+}
+@keyframes kg-act-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.kg-act iframe {
+  position: relative;
+}
+.kg-act:not(.is-here) iframe {
+  visibility: hidden;
+}
 .kg-act.is-open {
   visibility: visible;
   pointer-events: auto;
@@ -1458,6 +1483,9 @@
   .kf-late,
   .kf-slip,
   .kf-tossed {
+    animation: none;
+  }
+  .kg-act.is-open .kg-act-wait {
     animation: none;
   }
   .kg-act.is-open {

@@ -17,6 +17,7 @@ export function useTheirDance(v: KingView, mine: (d: Dancing) => boolean, tells 
   const [shut, setShut] = useState(() => (d?.say === "over" ? d.at : 0));
   /** which stage this is, of those that have been up here */
   const [take, setTake] = useState(0);
+  const [lost, setLost] = useState(0);
   const here = !!d && !d.off && shut !== d.at && mine(d);
   // (asked for again while the last one still takes its bow: that one goes first, then comes a new one)
   const serving = useRef(0);
@@ -40,8 +41,11 @@ export function useTheirDance(v: KingView, mine: (d: Dancing) => boolean, tells 
       const say = step === "learn" || step === "dance" ? step : step === "over" || step === "gone" ? "over" : null;
       if (open && say && tells) g("dance", { at: serving.current, say });
     },
-    onClose: () => {
+    /** it never came up here (no network): they're told, and may dance it all the same */
+    lost: !!d && lost === d.at,
+    onClose: (how: "done" | "lost") => {
       const at = serving.current;
+      if (how === "lost") setLost(at);
       serving.current = 0;
       if (at) setShut(at);
       if (tells && d && d.at === at && !d.off && d.say !== "over") g("dance", { at, say: "over" });
