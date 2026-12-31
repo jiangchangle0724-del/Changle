@@ -8899,7 +8899,10 @@ async function reviewing() {
 const serverTest = async (what: string, body: unknown) => (await fetch(`${base}/split/api/test/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
 /** `by`: only those this account asked for (the thank-yous of a check run just before come out two minutes later, in the middle of the next). */
 const mailsSent = async (by?: string) => ((await serverTest("mails", {})) as Record<string, unknown>[]).filter((m) => !by || m.by === by);
-const doorSays = (is: "open" | "full" | "down") => serverTest("door", { is });
+/** (full: with none left, and more in so many ms) */
+const doorSays = (is: "open" | "full" | "down", more?: number) => serverTest("door", { is, ...(more === undefined ? {} : { in: more }) });
+/** With no mails left: from when one can go again, to five minutes. */
+const NONE_NOW = /^网站的邮件发完了，(今天|明天) \d\d:\d[05] 以后再发$/;
 
 async function reminding() {
   if (!local) {
@@ -8993,10 +8996,11 @@ async function reminding() {
   await remind.waitFor();
   await fieldsIn(pa);
   await remind.getByPlaceholder(t("remindEmailHint")).fill(yi);
-  await doorSays("full");
+  await doorSays("full", 90 * 60_000);
   await mail.click();
-  await pa.waitForFunction((want) => document.querySelector("dialog[open] .split-remind-said")?.textContent === want, say("zh", "remindToday"));
-  ok((await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 1, "the site's reminders for today used up: said so, with 用手机发邮件");
+  await remind.locator(".split-remind-said", { hasText: NONE_NOW }).waitFor();
+  ok((await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 1, `the site has no mails left: said so, and from when it has (${await remind.locator(".split-remind-said").innerText()}), with 用手机发邮件`);
+  await pa.screenshot({ path: join(out, "remind-none-zh-390x664.png"), fullPage: false });
   await remind.getByPlaceholder(t("remindEmailHint")).fill(yi2);
   ok((await remind.getByRole("link", { name: t("remindByPhone") }).count()) === 0 && (await remind.locator(".split-remind-said").innerText()) === "", "another address typed: what came of the last one is said no more");
   await doorSays("down");
@@ -9395,9 +9399,9 @@ async function askingEveryone() {
   await sheet.getByRole("heading", { name: t("askTitle") }).waitFor();
   ok((await on("小美")) === "false" && (await field("小美").inputValue()) === at("mei") && (await lineOf("小美")).includes("提醒过") && flat(await go.innerText()) === t("remindMail") && (await go.isDisabled()), "again the same day: their emails are known, and they are off until you switch one on");
   await field("小林").fill(at("lin"));
-  await doorSays("full");
+  await doorSays("full", 90 * 60_000);
   await go.click();
-  await sheet.getByText(t("remindToday")).waitFor();
+  await sheet.getByText(NONE_NOW).waitFor();
   ok(!(await mailsSent(me)).length && flat(await go.innerText()) === t("ok"), `the site's mails for today used up: said on their line, the sheet stays, and the button is the way out (${await lineOf("小林")})`);
   await nap(200);
   await pa.screenshot({ path: join(out, "everyone-today-zh-390x844.png") });
@@ -9562,7 +9566,8 @@ async function remindingItself() {
   const tag = me.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(-8);
   const at = (name: string) => `${name}.${tag}@example.com`;
   const today = bcDay(Date.now());
-  const day = (n: number, weekday = false, lang: Lang = "zh") => dayCounted(today + n, Date.now(), lang, weekday);
+  /** `on`: read on that day (days from now): one in another year than that says so */
+  const day = (n: number, weekday = false, lang: Lang = "zh", on = 0) => dayCounted(today + n, Date.now() + on * 86_400_000, lang, weekday);
   /** The server's look, as of eleven (and a minute) so many days from now; and the mails it then sent for this account (a thank-you to somebody ticked meanwhile goes as well, and isn't this check's). */
   const elevenOn = async (n: number) => {
     await serverTest("thanks", { account: me, at: autoTime(today + n) + 60_000 });
@@ -9666,7 +9671,7 @@ async function remindingItself() {
   const early = await elevenOn(1);
   const [told, ...others] = await elevenOn(2);
   ok(
-    !early.length && !others.length && told?.to === "self" && told.subject === say("zh", "autoTellSubject", { ledger: "圣诞大餐" }) && told.text.includes(`（${day(3, true)}）`) && told.text.includes(`\n${say("zh", "autoTellAt", { line: "小美 $30.00", email: at("mei") })}\n${say("zh", "autoTellAt", { line: "阿杰 $30.00", email: at("jie") })}\n${say("zh", "autoTellBare", { line: "小林 $30.00" })}\n`) && told.link === `https://changle.ca/split/${here()}#settle`,
+    !early.length && !others.length && told?.to === "self" && told.subject === say("zh", "autoTellSubject", { ledger: "圣诞大餐" }) && told.text.includes(`（${day(3, true, "zh", 2)}）`) && told.text.includes(`\n${say("zh", "autoTellAt", { line: "小美 $30.00", email: at("mei") })}\n${say("zh", "autoTellAt", { line: "阿杰 $30.00", email: at("jie") })}\n${say("zh", "autoTellBare", { line: "小林 $30.00" })}\n`) && told.link === `https://changle.ca/split/${here()}#settle`,
     `the day before, a mail to the account itself: who, how much, where to, and who has no email (${flat(String(told?.text))})`,
   );
   await pa.goto("about:blank");
@@ -10057,6 +10062,8 @@ async function leavingMail() {
   await fresh.goto(dinner);
   await fresh.locator("#split-add-me").fill("新朋友");
   await fresh.getByRole("button", { name: t("addMe"), exact: true }).click();
+  // (first whether they are in on what is there already, Everyone.tsx; their email once that is answered)
+  await sheet(fresh).getByRole("button", { name: re(t("countInLater")) }).click();
   await asked(fresh);
   await field(fresh).fill(`new.${tag}@hotmial.com`);
   await field(fresh).press("Enter");

@@ -93,11 +93,13 @@ jobs:
       - run: npx tsx tests/drawstreet.test.ts
       - run: npx tsx tests/draweye.test.ts
       - run: npx tsx tests/drawfriend.test.ts
+      - run: npx tsx tests/drawpass.test.ts
       - run: npx tsx tests/rules.test.ts
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/table-line.test.ts
+      - run: npx tsx tests/twenty.test.ts
       - run: npx tsx tests/loud.test.ts
       - run: npx tsx tests/eve.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/one-sound.test.ts
@@ -172,6 +174,7 @@ jobs:
       - run: npx tsx tests/split-auto.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
+      - run: npx tsx tests/limbo-voice.test.ts
       - run: npx tsx tests/limbo-steps.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/limbo-film.test.ts

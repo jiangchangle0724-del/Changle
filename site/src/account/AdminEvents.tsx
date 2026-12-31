@@ -44,6 +44,8 @@ const tools: Record<string, T> = {
   "prompts-who": { zh: "我从来没有 · 谁干的", en: "Never Have I Ever · Who Did It" },
   // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
   "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
+  // (你画我猜 with everyone drawing at once: party/draw/pass)
+  "draw-pass": { zh: "传画", en: "Pass It On" },
   // (would you like an account? account/ThirdTime.tsx)
   third: { zh: "第三次来，问要不要注册", en: "Third visit: an account?" },
 };
@@ -88,8 +90,11 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
 /** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */
 const inner: Record<string, T> = {
   // 见山's rooms, as its front page has them
+  "jian-mate": { zh: "进了正缘画像", en: "Opened the portrait" },
+  "jian-mate-done": { zh: "看到画像", en: "Saw the portrait" },
   "jian-bazi": { zh: "进了命盘", en: "Opened the birth chart" },
-  "jian-bazi-done": { zh: "看到解读", en: "Got to its reading" },
+  // (and from there to the reading, or to the portrait)
+  "jian-bazi-done": { zh: "排完命盘", en: "Finished the chart" },
   "jian-coins": { zh: "进了问卦", en: "Opened the coins" },
   "jian-coins-done": { zh: "问到一卦", en: "Got an answer" },
   "jian-cards": { zh: "进了抽牌", en: "Opened the cards" },

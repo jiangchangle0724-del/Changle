@@ -154,15 +154,15 @@ for (let week = 0; week < 12; week++) {
     const three = offerThree(3, 3, tonight, rand, undefined, heard);
     n += three.filter((c) => heard.includes(c.id)).length;
     tonight.push(...three.map((c) => c.id));
-    // (met.ts: one left to the reels isn't remembered)
-    if (!three[0].fate) heard.push(three[0].id);
+    // (met.ts: one left to the reels isn't remembered, nor a turn of another game: it's another one every time)
+    if (!three[0].fate && !three[0].play) heard.push(three[0].id);
   }
   back.push(n);
 }
 ok(back.slice(0, 8).every((n) => n === 0) && back.every((n) => n < 30), `twelve nights of thirty rounds at 特辣: how many of ninety had been heard on another night: ${back.join(" ")}`);
 const mildOnes = poolFor(1, 3).map((c) => c.id);
 let late = 0;
-for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && !c.dance && mildOnes.indexOf(c.id) > 50).length;
+for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && !c.dance && !c.play && mildOnes.indexOf(c.id) > 50).length;
 ok(late === 0, "a table that has heard every mild one gets those from longest ago");
 // a night with orders of its own: one of the three is the night's, as long as there are any new ones
 const at = (date: string) => seasonOf(Date.parse(`${date}:00-07:00`));
@@ -204,7 +204,20 @@ for (const heat of HEATS) {
     had.push(three[0].id);
     danced.push(...own);
   }
-  ok(good && danced.length >= 7 && danced.length <= 26, `heat ${heat}: a dance among the three ${danced.length} times in sixty, never two, and none of them twice`);
+  ok(good && danced.length >= 5 && danced.length <= 24, `heat ${heat}: a dance among the three ${danced.length} times in sixty, never two, and none of them twice`);
+  // a drawing or three songs, the same: at the table's own heat, and never beside another of the borrowed ones
+  const played = { draw: 0, tune: 0 };
+  const seen: string[] = [];
+  let sound = true;
+  for (let k = 0; k < 120; k++) {
+    const three = offerThree(heat, 3, k % 40 ? seen : [], rand);
+    const own = three.filter((c) => c.play);
+    if (own.length + three.filter((c) => c.dance).length > 1 || own.some((c) => c.heat !== heat)) sound = false;
+    if (own[0]) played[own[0].play!.game]++;
+    if (!(k % 40)) seen.length = 0;
+    seen.push(...three.map((c) => c.id));
+  }
+  ok(sound && Object.values(played).every((n) => n >= 6 && n <= 30), `heat ${heat}: ${played.draw} times in a hundred and twenty a drawing, ${played.tune} times three songs, at that heat`);
 }
 const gangnam = danceById("song-gangnam-style")!;
 ok(danceText(gangnam, 1).zh === "{a}号上台，跳一段《江南Style》。" && danceText(gangnam, 3).zh === "{a}号、{b}号、{c}号一起跳《江南Style》。" && danceText(gangnam, 5).zh === "{a}、{b}、{c}、{d}、{e}号一起跳《江南Style》。", "one, three or five numbers dance, in Chinese");
@@ -253,13 +266,13 @@ const titled = (x: string) => pieces(x).filter((w) => /[《》]/.test(w)).join("
 ok(titled("国王领操，一起做《第三套广播体操》") === "《第三套广播体操》" && titled("一起跳《闪身步·浪子踢球》，跳完再说") === "《闪身步·浪子踢球》" && titled("一起跳《The Ketchup Song》") === "《The|》", `a title isn't cut in two, unless it has spaces: ${titled("一起跳《The Ketchup Song》")}`);
 
 // 6. colours and hats
-const crowd = people(15).map((id) => ({ id }));
-ok(new Set(PEOPLE).size === 15 && new Set(Object.values(spread(crowd, () => PEOPLE[3]))).size === 15, "fifteen people who'd all be one colour: fifteen colours");
+const crowd = people(20).map((id) => ({ id }));
+ok(new Set(PEOPLE).size === 20 && new Set(Object.values(spread(crowd, () => PEOPLE[3]))).size === 20, "twenty people who'd all be one colour: twenty colours");
 const two = spread([{ id: "x", c: PEOPLE[4] }, { id: "y", c: PEOPLE[7] }, { id: "z", c: PEOPLE[4] }], (p) => p.c);
 ok(two.x === PEOPLE[4] && two.y === PEOPLE[7] && two.z !== PEOPLE[4] && two.z !== PEOPLE[7], "someone keeps the colour their face has on the site; whoever would look like them gets another");
 
 ok(HATS.every((h) => (WEARS as readonly string[]).includes(h)), "every hat a guest can choose for a table is there at court");
-ok(new Set(Object.values(dress(crowd))).size === 15, "fifteen who chose nothing: fifteen hats");
+ok(new Set(Object.values(dress(crowd))).size === 20, "twenty who chose nothing: twenty hats");
 const hats = dress([{ id: "x" }, { id: "y", h: "bow" }, { id: "z", h: "santa" }, { id: "w", h: "no-such-hat" }]);
 ok(hats.y === "bow" && hats.z === "santa" && new Set(Object.values(hats)).size === 4, `whoever chose one wears it, and nobody else does ${JSON.stringify(hats)}`);
 
@@ -271,10 +284,10 @@ ok(marks("小明", "小雨", "小雨儿", "老王", "Amy", "amy") === "明小儿
 const seated = byHat(["Steve", "2号", "3号", "Seat 4", "5号楼的老王"].map((name, i) => ({ id: `p${i}`, name })), "zh").map((p) => p.name);
 ok(seated.join() === "Steve,小猫,兔兔,豆苗,5号楼的老王", `seats without names go by their hats: ${seated.join()}`);
 const seats = (n: number) => byHat(Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), "zh").map((p) => p.name).join();
-ok(Array.from({ length: 12 }, (_, i) => i + 3).every((n) => seats(n + 1).startsWith(`${seats(n)},`)), "one more sits down, and nobody else is called anything new");
+ok(Array.from({ length: 17 }, (_, i) => i + 3).every((n) => seats(n + 1).startsWith(`${seats(n)},`)), "one more sits down, and nobody else is called anything new");
 for (const lang of ["zh", "en"] as const) {
-  const all = byHat(Array.from({ length: 15 }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), lang).map((p) => p.name);
-  ok(new Set(all).size === 15 && all.every((x) => !/\d/.test(x) && x.length <= 9), `${lang}: fifteen of them, all different: ${all.join()}`);
+  const all = byHat(Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), lang).map((p) => p.name);
+  ok(new Set(all).size === 20 && all.every((x) => !/\d/.test(x) && x.length <= 9), `${lang}: twenty of them, all different: ${all.join()}`);
 }
 
 // 7. a slow screen

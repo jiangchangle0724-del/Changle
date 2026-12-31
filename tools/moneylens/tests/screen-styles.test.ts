@@ -66,7 +66,7 @@ test("each lazy screen has its classes before any other screen opens", () => {
     "Import.line", "Import.lines", "Import.saved-came", "Insights.insight",
     "Ledger.account-tools-open", "Ledger.ledger-chips",
     "Ledger.line-note", "Ledger.near-copies",
-    "Overview.is-running", "Overview.month-line-area", "Overview.overview-money-flow", "Overview.recurring", "Overview.recurring-pick",
+    "Overview.is-running", "Overview.month-line-area", "Overview.overview-merchants", "Overview.overview-money-flow", "Overview.overview-shares", "Overview.recurring", "Overview.recurring-pick",
     "Report.is-running", "Review.budget-progress", "Review.chart-table", "Review.rhythm", "Sort.sort-confirm", "Sort.sort-reason", "Sort.sort-undo",
     "WorthDetails.field-error", "WorthDetails.is-running",
   ]);

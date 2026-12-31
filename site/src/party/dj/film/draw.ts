@@ -15,7 +15,7 @@ const VERT = `#version 300 es
 in vec2 at; out vec2 uv; void main() { uv = vec2( at.x * .5 + .5, .5 - at.y * .5 ); gl_Position = vec4( at, 0., 1. ); }`;
 const FRAG = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D a, b; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform float tween, apart, far, lift, beam, flash, foot, span, time, shows; uniform vec3 left, right, spot;
+uniform sampler2D a, b; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform float tween, apart, far, lift, beam, flash, foot, span, time, shows, spotAt; uniform vec3 left, right, spot;
 // a picture's strips (scripts/dj-dancer/film/develop.py): her; half as big, the lights behind her and how solid she is; a quarter as big, how far each place goes
 const vec3 cut = vec3( 4., 2., 1. ) / 7.;
 // her frame at p (0 to 1 each way): c what she adds to the screen, w how solid she is there
@@ -28,26 +28,37 @@ vec4 her( sampler2D t, vec2 p ) {
   const float dust = 3. / 255.; c = max( c - dust, 0. ) / ( 1. - dust ); r = max( r - dust, 0. ) / ( 1. - dust ); w = clamp( ( w - 2. * dust ) / ( 1. - 3. * dust ), 0., 1. );
   vec3 l = r * mix( left, right, smoothstep( .36, .64, p.x ) ) * ( 1. + .35 * lift ); return vec4( 1. - ( 1. - c ) * ( 1. - min( l, .98 ) ), w );
 }
-// how far what's at p goes till the next frame (in frames' widths and heights)
-vec2 goes( vec2 p ) {
-  vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ), clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, 1. - h.y ) );
+// how far what's at p goes till the next frame (in frames' widths and heights); from .5 on in the strip, how far the quickest thing goes that passes p on its way there
+vec2 goes( vec2 p, float at ) {
+  vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ) + at, clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, 1. - h.y ) );
   vec2 u = ( vec2( texture( a, q ).g, texture( a, q + vec2( .25, 0. ) ).g ) * 255. - 128. ) / 127.; return sign( u ) * u * u * far * apart / ( tex * vec2( 1., cut.x ) );
 }
-// her now: between two frames, each brought to where she is by then
+float unlike( vec4 A, vec4 B ) { return smoothstep( .18, .55, max( abs( A.a - B.a ), dot( abs( A.rgb - B.rgb ), vec3( .8 ) ) ) ); }
+// her now: between two frames, each brought to where she is by then. (Dec 31: laid over each other, a hand that goes further than its own size in a frame
+// was there twice, half see-through: still where it had been, and already where it was going)
 vec4 now( vec2 p ) {
   if ( tween <= 0. ) return her( a, p );
-  vec2 v = goes( p ); v = goes( p - tween * v ); return mix( her( a, p - tween * v ), her( b, p + ( 1. - tween ) * v ), tween );
+  // something quick passes here: is it here just now?
+  vec2 v = goes( p, .5 ); float fast = length( v * frame.zw );
+  if ( fast > 4. ) {
+    vec2 s = p - tween * v;
+    if ( length( ( goes( s, 0. ) - v ) * frame.zw ) < 2. + .3 * fast ) { vec4 A = her( a, s ), B = her( b, p + ( 1. - tween ) * v ); return mix( A, B, mix( tween, smoothstep( .3, .7, tween ), unlike( A, B ) ) ); }
+  }
+  // what's here from the first frame has gone by now: only the second knows what was behind it. And what's here in the second alone hasn't come yet
+  v = goes( p, 0. ); v = goes( p - tween * v, 0. ); vec4 A = her( a, p - tween * v ), B = her( b, p + ( 1. - tween ) * v );
+  float gone = smoothstep( 3., 9., length( ( goes( p - tween * v, 0. ) - v ) * frame.zw ) );
+  return mix( A, B, mix( mix( tween, smoothstep( .8, 1., tween ), unlike( A, B ) ), 1., gone ) );
 }
 void main() {
   vec2 px = uv * size; vec2 p = ( px - frame.xy ) / frame.zw; float mid = frame.x + frame.z * .5; float m = frame.w / ${HIGH_M};   // (m: pixels to a metre)
   // the beam behind her: from a lamp above down to the floor round her, the haze drifting through it
-  float along = clamp( px.y / foot, 0., 1. ); float r = mix( .07, .47, along ) * m; float k = clamp( 1. - pow( ( px.x - mid ) / r, 2. ), 0., 1. );
+  float lit = mid + spotAt; float along = clamp( px.y / foot, 0., 1. ); float r = mix( .07, .47, along ) * m; float k = clamp( 1. - pow( ( px.x - lit ) / r, 2. ), 0., 1. );
   float haze = .82 + .18 * sin( along * 9. - time * .7 ) * sin( along * 4. + time * .45 + k * 3. );
   float side = smoothstep( 0., size.x * .12, px.x ) * smoothstep( size.x, size.x * .88, px.x );
   vec3 glow = spot * ( pow( k, 1.4 ) * mix( 1., .22, along ) * haze * step( px.y, foot ) * smoothstep( 0., foot * .16, px.y ) * .26 * beam * ( 1. + .5 * lift ) );
   // its pool on the floor, and the soft dark right under her
-  vec2 e = ( px - vec2( mid, foot ) ) / ( vec2( .66, .125 ) * m ); float d = length( e ); glow += spot * ( exp( - d * d * 2.6 ) * .30 * beam * ( 1. + .6 * lift ) );
-  float under = exp( - dot( e, e ) * 7. ) * .5 * shows;
+  vec2 e = ( px - vec2( lit, foot ) ) / ( vec2( .66, .125 ) * m ); float d = length( e ); glow += spot * ( exp( - d * d * 2.6 ) * .30 * beam * ( 1. + .6 * lift ) );
+  e.x = ( px.x - mid ) / ( .66 * m ); float under = exp( - dot( e, e ) * 7. ) * .5 * shows;
   vec4 c = vec4( glow * side, under * side );
   // the floor: she's mirrored in it, blurrier and fainter the further down (no beam: a video fills the TV, and there's no floor)
   float f = ( px.y - foot ) / span;
@@ -92,6 +103,8 @@ export type Light = {
   tween: number;
   apart: number;
   far: number;
+  /** where the follow spot is from her, pixels to the right */
+  spotAt: number;
   /** the lights' lift on this beat, the beam's strength, the flash she changes in (0 to 1 each) */
   lift: number;
   beam: number;
@@ -131,7 +144,7 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(prog, name);
-  const at_ = Object.fromEntries(["a", "b", "size", "frame", "tex", "tween", "apart", "far", "lift", "beam", "flash", "foot", "span", "time", "shows", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
+  const at_ = Object.fromEntries(["a", "b", "size", "frame", "tex", "tween", "apart", "far", "lift", "beam", "flash", "foot", "span", "time", "shows", "spotAt", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
   const tex = [0, 1].map(() => {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -179,6 +192,7 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
       gl.uniform1f(at_.span, (l.frame[3] / HIGH_M) * 0.62);
       gl.uniform1f(at_.time, l.seconds % 1000);
       gl.uniform1f(at_.shows, l.shows);
+      gl.uniform1f(at_.spotAt, l.spotAt);
       gl.uniform3f(at_.left, l.left[0], l.left[1], l.left[2]);
       gl.uniform3f(at_.right, l.right[0], l.right[1], l.right[2]);
       gl.uniform3f(at_.spot, l.spot[0], l.spot[1], l.spot[2]);

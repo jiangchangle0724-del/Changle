@@ -192,8 +192,9 @@ function LobbyTable() {
     window.clearTimeout(serving.current);
     const others = games.filter((g) => g.id !== game.id);
     const enough = others.filter((g) => servable(g, players.length));
-    // several wishes: it lands on one of them, the more often wished the likelier; else on something new tonight
-    const wished = seats.flatMap((s) => enough.filter((g) => g.id === s.want));
+    // several wishes: it lands on one of them, the more often wished the likelier (the one in front too: the table has
+    // turned to the last of them by itself); else on something new tonight
+    const wished = seats.flatMap((s) => games.filter((g) => g.id === s.want && servable(g, players.length)));
     const fresh = enough.filter((g) => !had.includes(g.id));
     const pool = new Set(wished).size > 1 ? wished : fresh.length ? fresh : enough.length ? enough : others.filter(plain);
     const g = pool[Math.floor(Math.random() * pool.length)];

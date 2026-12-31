@@ -82,7 +82,7 @@ export function useConfetti() {
  * stage beams, a floor where the players stand; the name in neon and, opposite, the round and
  * the clock. `set` dresses the room for the game (a lamp, a curtain); the scene goes in children.
  */
-export function TvShow({ game, round, clock, set, className = "", phase, gel, children }: { game: GameId; round?: ReactNode; clock?: ReactNode; set?: ReactNode; className?: string; phase?: string; /** the room's light, when it isn't the game's own (a song's cover) */ gel?: string; children: ReactNode }) {
+export function TvShow({ game, name, round, clock, set, className = "", phase, gel, children }: { game: GameId; /** another way of playing it, with a name of its own (传画) */ name?: T; round?: ReactNode; clock?: ReactNode; set?: ReactNode; className?: string; phase?: string; /** the room's light, when it isn't the game's own (a song's cover) */ gel?: string; children: ReactNode }) {
   const meta = GAME_BY_ID[game];
   const canvas = useRef<HTMLCanvasElement>(null);
   return (
@@ -96,7 +96,7 @@ export function TvShow({ game, round, clock, set, className = "", phase, gel, ch
           <i className="tvx-floor" />
         </div>
         <header className="tvx-top">
-          <Neon name={meta.name} />
+          <Neon name={name ?? meta.name} />
           <div className="tvx-round">
             {round}
             {clock}
@@ -221,19 +221,20 @@ export function useBeat(build: (tl: gsap.core.Timeline, q: (sel: string) => Elem
  * A soft sound for each name new to a list (a vote in, a card read), on the screen that plays the
  * show. Nothing for the names already there when the screen arrived.
  */
-export function useArrivals(ids: string[], sound: boolean, play: () => void = () => sfx.pop()) {
+export function useArrivals(ids: string[], sound: boolean, play: (fresh: string[]) => void = () => sfx.pop()) {
   const seen = useRef<Set<string> | null>(null);
   const key = ids.join(",");
   useEffect(() => {
     const before = seen.current;
     seen.current = new Set(ids);
-    if (before && sound && ids.some((id) => !before.has(id))) play();
+    const fresh = before && sound ? ids.filter((id) => !before.has(id)) : [];
+    if (fresh.length) play(fresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }
 
 /** Faces popping in as people do something (vote, answer), never saying what they did. */
-export function FacesIn({ seats, size = 52, max = 15 }: { seats: (SeatView | undefined)[]; size?: number; max?: number }) {
+export function FacesIn({ seats, size = 52, max = 20 }: { seats: (SeatView | undefined)[]; size?: number; max?: number }) {
   return (
     <span className="tvx-faces">
       {seats.slice(0, max).map((s, i) =>
@@ -252,9 +253,11 @@ export function FacesIn({ seats, size = 52, max = 15 }: { seats: (SeatView | und
 export type PersonState = "idle" | "voted" | "ready" | "dim" | "out" | "spot" | "win" | "lose" | "speaking" | "done";
 export type Person = { seat: SeatView; state?: PersonState; badge?: ReactNode; tag?: ReactNode; under?: ReactNode };
 
+/** More than this many stand in two rows. */
+const TWO_ROWS = 14;
 /** How tall the people stand for how many there are (a crowd stands smaller). */
 export function figureHeight(n: number, big = 250) {
-  return n <= 4 ? big : n <= 6 ? Math.round(big * 0.86) : n <= 8 ? Math.round(big * 0.74) : n <= 11 ? Math.round(big * 0.6) : Math.round(big * 0.5);
+  return n <= 4 ? big : n <= 6 ? Math.round(big * 0.86) : n <= 8 ? Math.round(big * 0.74) : n <= 11 ? Math.round(big * 0.6) : n <= TWO_ROWS ? Math.round(big * 0.5) : Math.round(big * 0.42);
 }
 
 /** What someone's face and arms say about where they are in the game. */
@@ -279,12 +282,12 @@ function useGlance(n: number) {
   return look;
 }
 
-/** Everyone in a row on the floor, their names on plates under their feet. */
+/** Everyone in a row on the floor (a full table in two), their names on plates under their feet. */
 export function TvLineup({ people, big = 250, className = "" }: { people: Person[]; big?: number; className?: string }) {
   const h = figureHeight(people.length, big);
   const look = useGlance(people.length);
   return (
-    <div className={`tvx-line ${people.length > 8 ? "is-crowded" : people.length === 1 ? "is-solo" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px` } as CSSProperties}>
+    <div className={`tvx-line ${people.length > TWO_ROWS ? "is-crowded is-two" : people.length > 8 ? "is-crowded" : people.length === 1 ? "is-solo" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px`, ["--across" as string]: Math.ceil(people.length / 2) } as CSSProperties}>
       {people.map((p, i) => (
         <TvPerson key={p.seat.id} p={p} i={i} look={look?.i === i ? look.mood : undefined} />
       ))}

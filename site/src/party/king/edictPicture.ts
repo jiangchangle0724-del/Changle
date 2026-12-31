@@ -2,13 +2,15 @@
  * 国王游戏 · an edict as one picture to send to the group chat: the court as it stood when it was
  * asked for (photographed by the stage, or painted where there's no 3D), or a photo somebody has
  * just taken of it being done; over it the gold silk with everyone's names in the order and the red
- * seal, and at its foot the day and a code to come and play. Painted on this phone, and it goes
- * nowhere until its owner sends it (Keep.tsx).
+ * seal (and, where the order was for a drawing, that), and at its foot the day and a code to come
+ * and play. Painted on this phone, and it goes nowhere until its owner sends it (Keep.tsx).
  */
 import QRCode from "qrcode";
 import { recapDate, recapLink } from "../../games/recapPoster";
 import type { Lang, T } from "../../i18n";
 import type { KingFrom } from "../../shared/protocol";
+import { paintLines } from "../draw/ink";
+import type { Ink } from "../draw/Replay";
 import crownPic from "./art/crown.webp";
 import litTall from "./art/lit-tall.webp";
 import { PICTURE, type Guest, type Still, type Summoned } from "./Court";
@@ -31,6 +33,10 @@ export type EdictPicture = {
   called: Summoned[];
   /** everyone was: no numbers over their heads */
   all?: boolean;
+  /** it's done with, and these are glad of how it came out (nobody: a turn of another game they lost) */
+  glad?: readonly string[];
+  /** what a turn of 你画我猜 has left: the drawing, and what it was meant to be */
+  drawing?: { ink: readonly Ink[]; word: T };
   /** a photo of it being done, instead of the court */
   photo?: CanvasImageSource & { width: number; height: number };
 };
@@ -135,9 +141,9 @@ async function paintCourt(c: Pen, p: EdictPicture) {
     const them = p.called.filter((x) => x.id !== p.king.id).map((x) => x.id);
     for (let row = Math.ceil(them.length / 5) - 1; row >= 0; row--) {
       const here = them.slice(row * 5, row * 5 + 5);
-      here.forEach((id, i) => one(id, W / 2 + (i - (here.length - 1) / 2) * 184, 664 - row * 100, 164, "happy", false));
+      here.forEach((id, i) => one(id, W / 2 + (i - (here.length - 1) / 2) * 184, 664 - row * 100, 164, p.glad && !p.glad.includes(id) ? "sad" : "happy", false));
     }
-    one(p.king.id, W / 2, 752, 178, "happy", true);
+    one(p.king.id, W / 2, 752, 178, p.glad && !p.glad.includes(p.king.id) ? "sad" : "happy", true);
     return;
   }
   const n = p.called.length;
@@ -146,7 +152,7 @@ async function paintCourt(c: Pen, p: EdictPicture) {
   p.called.forEach((x, i) => {
     const at = W / 2 + (i - (n - 1) / 2) * gap - (n === 1 ? 210 : 0);
     const king = x.id === p.king.id;
-    one(x.id, at, 704, size, king ? "dizzy" : i ? "sad" : "worried", king);
+    one(x.id, at, 704, size, p.glad ? (p.glad.includes(x.id) ? "happy" : "sad") : king ? "dizzy" : i ? "sad" : "worried", king);
     const g = p.guests.find((y) => y.id === x.id);
     if (g) tag(c, g.name, g.color, at, 712, gap - 12, x.n);
   });
@@ -325,6 +331,74 @@ function edict(c: Pen, p: EdictPicture, flag: HTMLImageElement | null) {
   return y;
 }
 
+/** The drawing a turn of 你画我猜 has left, hung up beside the throne: a gold frame, and on a brass plate what it was meant to be. */
+function hang(c: Pen, { ink, word }: NonNullable<EdictPicture["drawing"]>, lang: Lang, s: number) {
+  const place = () => {
+    c.translate(W - 44 - s / 2, 40 + s / 2);
+    c.rotate(0.045);
+  };
+  const box = (out: number, r: number, fill: string | CanvasGradient) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.roundRect(-s / 2 - out, -s / 2 - out, s + out * 2, s + out * 2, r);
+    c.fill();
+  };
+  c.save();
+  place();
+  c.save();
+  c.shadowColor = "rgba(0, 0, 0, 0.6)";
+  c.shadowBlur = 46;
+  c.shadowOffsetY = 22;
+  box(19, 30, "#8a5a12");
+  c.restore();
+  const gold = c.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+  for (const [k, col] of [[0, "#ffe9b0"], [0.34, "#f5b843"], [0.55, "#ffdf94"], [1, "#d28a1c"]] as const) gold.addColorStop(k, col);
+  box(15, 26, gold);
+  box(5, 18, "#8a5a12");
+  box(0, 14, "#15122e");
+  // (on a sheet of its own: the eraser takes ink off, not the wall behind it)
+  const [cv, pen] = sheet(s * 2, s * 2);
+  pen.setTransform(2, 0, 0, 2, 0, 0);
+  paintLines(pen, ink, s);
+  c.clip();
+  c.drawImage(cv, -s / 2, -s / 2, s, s);
+  c.restore();
+
+  c.save();
+  place();
+  // (a few in English are a sentence long: two lines of it)
+  const most = s - 18;
+  let lines = [word[lang]];
+  let size = 40;
+  for (;;) {
+    c.font = `900 ${size}px ${TEXT}`;
+    if (Math.max(...lines.map((l) => c.measureText(l).width)) <= most || size <= 20) break;
+    size -= 2;
+    if (size >= 28 || lines.length > 1 || !lines[0].includes(" ")) continue;
+    const words = lines[0].split(" ");
+    const halves = words.slice(1).map((_, k) => [words.slice(0, k + 1).join(" "), words.slice(k + 1).join(" ")]);
+    lines = halves.reduce((a, b) => (Math.max(b[0].length, b[1].length) < Math.max(a[0].length, a[1].length) ? b : a));
+    size = 32;
+  }
+  lines = lines.map((l) => fit(c, l, most));
+  const w = Math.max(132, Math.max(...lines.map((l) => c.measureText(l).width)) + 44);
+  const h = lines.length > 1 ? size * 2.3 + 20 : 62;
+  const y = s / 2 + 5;
+  const brass = c.createLinearGradient(0, y, 0, y + h);
+  brass.addColorStop(0, "#fff1c4");
+  brass.addColorStop(1, "#f0ad35");
+  c.shadowColor = "rgba(0, 0, 0, 0.5)";
+  c.shadowBlur = 20;
+  c.shadowOffsetY = 8;
+  c.fillStyle = brass;
+  c.beginPath();
+  c.roundRect(-w / 2, y, w, h, 14);
+  c.fill();
+  c.shadowColor = "transparent";
+  lines.forEach((l, n) => say(c, l, 0, y + h / 2 + (n - (lines.length - 1) / 2) * size * 1.15, c.font, INK, "center"));
+  c.restore();
+}
+
 /** The night under it: what this is, the day, and a code to come and play. */
 async function foot(c: Pen, p: EdictPicture) {
   const zh = p.lang === "zh";
@@ -362,6 +436,8 @@ export async function paintEdict(p: EdictPicture): Promise<HTMLCanvasElement> {
   c.fillStyle = dusk;
   c.fillRect(0, 0, W, H);
   if (p.still && !p.photo) for (const t of p.still.tags) tag(c, t.name, t.color, t.x, t.y, p.still.tags.length > 1 ? 300 : 460);
+  // (somebody stands under it when two are called, or may in a photo)
+  if (p.drawing) hang(c, p.drawing, p.lang, p.photo || p.called.some((x) => x.id !== p.called[0].id) ? 248 : 296);
   edict(c, p, p.from ? await load(`/art/flags/${p.from.flag}.svg`).catch(() => null) : null);
   if (p.photo) {
     // it was the king's idea: the crown hangs on the corner of the photo

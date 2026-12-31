@@ -14,7 +14,8 @@ export default async (h) => {
   await h.calm();
   await h.wait(5000);
   await h.shot("1-menu");
-  h.say(`behind the menu: ${await h.fps(3000)} pictures a second`);
+  const pace = async (when) => h.say(`${when}: ${await h.fps(3000)} pictures a second, ${await h.js(`document.querySelector(".sk-view > canvas").width + " points on " + innerWidth`)}`);
+  await pace("behind the menu");
 
   // (the first press on a page also wakes the sound, which takes a slow Mac long enough for the line about it to come up
   // before the click does: then an iPhone sends none. So the first one goes where nothing changes)
@@ -40,15 +41,13 @@ export default async (h) => {
     left = await h.js(full);
   }
   await h.shot("3-fired");
+  await pace("while they play");
   h.check(left < had, `a finger that stays fires (${had} beads, then ${left})`);
   h.check(await h.js("scrollY === 0 && getSelection().isCollapsed"), "and neither scrolls nor selects anything");
   // from one side to the other while firing, and a rest to scoop, until it is over
   for (let k = 0; k < 40 && !(await h.js(phase("end"))); k++) {
     await h.drag(".sk-view > canvas", k % 2 ? [[-120, -40], [110, -60]] : [[120, -40], [-110, -60]], 1800, [0, -0.1]);
-    if (k === 3) {
-      await h.shot("4-play");
-      h.say(`while they play: ${await h.fps(3000)} pictures a second`);
-    }
+    if (k === 1) await h.shot("4-play");
     await h.wait(900);
   }
   h.check(await h.until(phase("end"), 60000), "a match comes to its end");

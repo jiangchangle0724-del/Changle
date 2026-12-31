@@ -8,7 +8,14 @@ import "./night.css";
 const MOST = 20;
 const LEAST = 4.6;
 
-/** Words as large as their box takes: set at the top size, then taken down a step at a time until nothing sticks out. */
+/** the sizes there are, each a twentieth smaller than the one before */
+const SIZES = Array.from({ length: Math.ceil(Math.log(LEAST / MOST) / Math.log(0.95)) + 1 }, (_, i) => (MOST * 0.95 ** i).toFixed(2));
+
+/**
+ * Words as large as their box takes: the first of the sizes at which nothing sticks out, looked for half way and half way
+ * again. (Each look has the whole page laid out anew. A step at a time from the top was twenty of them, twice over: with
+ * twenty people in the house the big screen stood still for a third of a second under every sign, 2026-12-31.)
+ */
 function useFit(ref: RefObject<HTMLElement | null>, words: string) {
   useLayoutEffect(() => {
     const el = ref.current;
@@ -16,15 +23,23 @@ function useFit(ref: RefObject<HTMLElement | null>, words: string) {
     // (each line against its own box: the panel's would count the margin at its right as room, and the words would lean
     // that way. A ？ with half its box left out always sticks out of it: three of those are never too wide)
     const over = () => el.scrollHeight > el.clientHeight + 1 || Array.from(el.children).some((c) => !c.querySelector(".aw-mark") && c.scrollWidth > c.clientWidth + 1);
+    let done = "";
     const fit = () => {
-      let size = MOST;
+      // (nothing has changed since)
+      const as = `${el.clientWidth}x${el.clientHeight} ${document.fonts?.status}`;
+      if (as === done) return;
+      done = as;
       // (a word wider than the panel means a smaller size, not a word cut in two: Smoothe / st. Only at the smallest may it be)
       el.style.setProperty("--cut", "normal");
-      el.style.setProperty("--fs", `${size}cqw`);
-      while (size > LEAST && over()) {
-        size *= 0.95;
-        el.style.setProperty("--fs", `${size.toFixed(2)}cqw`);
+      const set = (i: number) => el.style.setProperty("--fs", `${SIZES[i]}cqw`);
+      let [from, to] = [0, SIZES.length - 1];
+      while (from < to) {
+        const half = (from + to) >> 1;
+        set(half);
+        if (over()) from = half + 1;
+        else to = half;
       }
+      set(to);
       if (over()) el.style.removeProperty("--cut");
     };
     fit();

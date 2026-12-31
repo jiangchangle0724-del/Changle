@@ -122,6 +122,7 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
 
   // ---- the film: not asked for (undefined), being made (how much of it is, in hundredths), couldn't be, or made
   const [film, setFilm] = useState<Film>(undefined);
+  const [silent, setSilent] = useState(false);
   const screen = useRef<HTMLCanvasElement>(null);
   const work = useRef<AbortController | null>(null);
   const url = useRef("");
@@ -138,12 +139,13 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
     const c = new AbortController();
     work.current = c;
     setFilm(0);
+    setSilent(false);
     try {
       const [{ makeFilm }] = await Promise.all([import("./film/film"), settled()]);
       const r = asked.current?.reel;
       if (c.signal.aborted) return;
       if (!r || !screen.current) throw new Error("nothing to film");
-      const blob = await makeFilm(r, screen.current, { signal: c.signal, progress: (p) => !c.signal.aborted && setFilm(Math.floor(p * 100)) });
+      const blob = await makeFilm(r, screen.current, { signal: c.signal, progress: (p) => !c.signal.aborted && setFilm(Math.floor(p * 100)), silent: () => !c.signal.aborted && setSilent(true) });
       if (c.signal.aborted) return;
       url.current = URL.createObjectURL(blob);
       setFilm({ file: new File([blob], named("mp4"), { type: "video/mp4" }), url: url.current });
@@ -236,7 +238,7 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
           )}
           {both && (
             <div hidden={shown !== "film"}>
-              <FilmView film={film} why={why.current} zh={zh} on={open && shown === "film"} screen={screen} onAgain={() => void roll()} onPoster={() => show("poster")} />
+              <FilmView film={film} silent={silent} why={why.current} zh={zh} on={open && shown === "film"} screen={screen} onAgain={() => void roll()} onPoster={() => show("poster")} />
             </div>
           )}
           <div hidden={shown !== "poster"}>
@@ -276,7 +278,7 @@ function PosterFoot({ send, zh }: { send: Send; zh: boolean }) {
 }
 
 /** The film's place: what it shows as it is being made, going by at whatever speed this phone draws it; then the film. */
-function FilmView({ film, why, zh, on, screen, onAgain, onPoster }: { film: Film; /** what went wrong, for whoever looks into it */ why: string; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onAgain: () => void; onPoster: () => void }) {
+function FilmView({ film, silent, why, zh, on, screen, onAgain, onPoster }: { film: Film; /** nothing here writes sound */ silent: boolean; /** what went wrong, for whoever looks into it */ why: string; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onAgain: () => void; onPoster: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   // (at a table with a big screen nothing on a phone sounds by itself, this neither; its own button still turns it on)
   const { tvSound } = useStore();
@@ -337,7 +339,7 @@ function FilmView({ film, why, zh, on, screen, onAgain, onPoster }: { film: Film
         {made && !blank && (
           <>
             <video ref={video} src={made.url} width={1080} height={1920} loop playsInline preload="auto" controls={still} onError={() => setBlank(true)} aria-label={zh ? "这一局的精彩回放" : "The best of this game"} />
-            {!still && (
+            {!still && !silent && (
               <button
                 type="button"
                 className="lb-film-sound"
@@ -357,7 +359,7 @@ function FilmView({ film, why, zh, on, screen, onAgain, onPoster }: { film: Film
           </>
         )}
       </div>
-      {!none && <p className="hint">{zh ? "只存在这部手机上，你不发谁也看不到" : "It stays on this phone until you send it"}</p>}
+      {!none && <p className="hint">{silent ? (zh ? "这个浏览器写不了声音，视频是静音的" : "This browser can't write sound, so the video is silent") : zh ? "只存在这部手机上，你不发谁也看不到" : "It stays on this phone until you send it"}</p>}
       <span className="ui-visually-hidden" role="status">
         {made ? (zh ? "视频做好了" : "The video is ready") : none ? "" : zh ? "正在做视频" : "Making the video"}
       </span>

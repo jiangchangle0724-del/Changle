@@ -114,6 +114,10 @@
   --one: calc(690px / 8);
   row-gap: 6px;
 }
+/* (more than sixteen: ten across, so that a third row doesn't come down on the table's code) */
+.tvw-side .wheel-crew:has(> :nth-child(17)) {
+  --one: calc(690px / 10);
+}
 .tvw-side .wheel-crew-face {
   --size: calc(var(--one) * 1.24);
 }

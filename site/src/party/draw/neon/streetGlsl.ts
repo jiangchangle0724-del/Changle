@@ -30,7 +30,7 @@ float noise(vec2 p) {
 `;
 
 /** how many signs can be on at once in one picture */
-export const SLOTS = 20;
+export const SLOTS = 24;
 /** the brickwork repeats after this many street px, and has this many of its own pixels to one of them */
 export const TILE: [number, number] = [496, 504];
 export const TILE_PX = 2;

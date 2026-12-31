@@ -18,7 +18,7 @@ import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL
 import { eraseArgs, eraseFull, eraseSent, eraseTables, forgetErase, noteErase, type EraseFacts, type EraseWhat } from "./eraseMail";
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
-import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, SELF, type Sent } from "./notice";
+import { ALL, cleanNotice, esc, mailDay, mailsADay, nextTurn, NOTICES_A_DAY, renderNotice, SELF, tomorrow, usedUp, type Sent, type Went } from "./notice";
 import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds, keep as keepPasskey, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, ticket, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
@@ -712,7 +712,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/me/history" && m === "POST") {
       if (!this.allow(`h:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       const game = String(b.game ?? "").slice(0, 20);
-      const players = Array.isArray(b.players) ? b.players.map((x) => clean(x, 20)).filter(Boolean).slice(0, 15) : [];
+      const players = Array.isArray(b.players) ? b.players.map((x) => clean(x, 20)).filter(Boolean).slice(0, 20) : [];
       const minutes = Math.max(0, Math.min(600, Math.round(Number(b.minutes) || 0)));
       if (!/^[a-z]{2,20}$/.test(game)) return err(400, "bad");
       this.sql.exec(`INSERT INTO history (user_id, game, mode, room, players, drinks, minutes, created_at) VALUES (?, ?, 'single', '', ?, 0, ?, ?)`, me.id, game, JSON.stringify(players), minutes, Date.now());
@@ -1832,24 +1832,48 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     await this.deliver({ to, subject, html, text: `${zh}\n${en}\n\n${code}\n\n${note}` });
   }
 
-  /** One mail out through Resend (or, locally, DEV_MAIL_URL). Throws "no-mail" without a key, "resend …" when Resend says no. */
+  /**
+   * One mail out through Resend (or, locally, DEV_MAIL_URL). Throws "no-mail" without a key, "resend …" when Resend says no.
+   * Every one is counted, the codes too, before it goes and given back if it didn't: what 两清 may borrow hangs on it (notice.ts).
+   */
   private async deliver(m: Mail) {
     const key = this.env.RESEND_API_KEY;
     const url = this.env.DEV_MAIL_URL || "https://api.resend.com/emails";
     if (!key && !this.env.DEV_MAIL_URL) throw new Error("no-mail");
-    // (Resend turns away any request without a User-Agent, and a Worker's fetch sends none)
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key ?? ""}`, "Content-Type": "application/json", "User-Agent": "changle/1.0 (+https://changle.ca)" },
-      body: JSON.stringify({ from: this.env.MAIL_FROM || "changle <hello@changle.ca>", to: [m.to], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
-    });
-    if (!res.ok) throw new Error(`resend ${res.status} ${(await res.text()).slice(0, 200)}`);
+    const day = mailDay();
+    this.countMail(ALL, day);
+    try {
+      // (Resend turns away any request without a User-Agent, and a Worker's fetch sends none)
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key ?? ""}`, "Content-Type": "application/json", "User-Agent": "changle/1.0 (+https://changle.ca)" },
+        body: JSON.stringify({ from: this.env.MAIL_FROM || "changle <hello@changle.ca>", to: [m.to], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
+      });
+      if (!res.ok) throw new Error(`resend ${res.status} ${(await res.text()).slice(0, 200)}`);
+    } catch (e) {
+      this.uncountMail(ALL, day);
+      // (Resend's own count says there are none left: nobody borrows any more today)
+      if (usedUp(e)) this.sql.exec(`UPDATE mails SET n = MAX(n, ?) WHERE k = ? AND day = ?`, mailsADay(this.env.MAILS_A_DAY), ALL, day);
+      throw e;
+    }
+  }
+
+  private countMail(k: string, day: string) {
+    this.sql.exec(`INSERT INTO mails (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN day = excluded.day THEN n + 1 ELSE 1 END, day = excluded.day`, k, day);
+  }
+  private uncountMail(k: string, day: string) {
+    this.sql.exec(`UPDATE mails SET n = MAX(0, n - 1) WHERE k = ? AND day = ?`, k, day);
+  }
+  /** what went out on a day: each app's notices, and all of the site's mail (notice.ts, ALL) */
+  private mailsOn(day: string): Went {
+    return Object.fromEntries((this.sql.exec(`SELECT k, n FROM mails WHERE day = ? ORDER BY k`, day).toArray() as Row[]).map((r) => [String(r.k), Number(r.n)]));
   }
 
   /**
    * A notice another Worker sends through the Mail door (worker/mail.ts, worker/notice.ts): to an
-   * account here, within the app's allowance for the day, in the sign-in mail's frame. The answer is
-   * one of three: sent, full (the day's allowance is used up), failed (and why).
+   * account here, within the app's allowance for the day (and for 两清, what 跟一单 has over), in the
+   * sign-in mail's frame. The answer is one of three: sent, full (none for this app now, and when to
+   * ask again), failed (and why).
    * An app that may mail anyone (notice.ts, TO_ANYONE: 两清's reminders) names the account that asked
    * instead: it has to be one in good standing, the reply goes to its email, and an address shut out
    * here gets nothing.
@@ -1869,16 +1893,18 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       const who = this.one(`SELECT id, banned FROM users WHERE email = ?`, n.to);
       if (!who || Number(who.banned ?? 0) === 1) return { status: "failed", why: "to" };
     }
-    const day = new Date().toISOString().slice(0, 10);
-    const used = Number(this.one(`SELECT n FROM mails WHERE k = ? AND day = ?`, n.app, day)?.n ?? 0);
-    if (used >= NOTICES_A_DAY[n.app]) return { status: "full" };
+    const now = Date.now();
+    const day = mailDay(now);
+    const again = nextTurn(n.app, this.mailsOn(day), now, mailsADay(this.env.MAILS_A_DAY));
+    if (again > now) return { status: "full", again };
     // counted before it goes out (two at once can't both take the last one), given back if it didn't
-    this.sql.exec(`INSERT INTO mails (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN day = excluded.day THEN n + 1 ELSE 1 END, day = excluded.day`, n.app, day);
+    this.countMail(n.app, day);
     try {
       await this.deliver({ to, ...renderNotice(n), ...(replyTo ? { replyTo } : {}) });
     } catch (e) {
       console.error("notice", n.app, e);
-      this.sql.exec(`UPDATE mails SET n = MAX(0, n - 1) WHERE k = ? AND day = ?`, n.app, day);
+      this.uncountMail(n.app, day);
+      if (usedUp(e)) return { status: "full", again: tomorrow(now) };
       return { status: "failed", why: String((e as Error).message) === "no-mail" ? "no-mail" : "mail" };
     }
     return { status: "sent" };
@@ -2434,7 +2460,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   /** The table server reports a finished online game. */
   recordGame(rec: GameRecord) {
     const minutes = Math.max(0, Math.round((rec.ended - rec.started) / 60000));
-    const names = rec.players.map((p) => p.name).slice(0, 15);
+    const names = rec.players.map((p) => p.name).slice(0, 20);
     for (const p of rec.players) {
       if (!p.uid || !this.userById(p.uid)) continue;
       this.sql.exec(
@@ -2637,8 +2663,9 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
         },
         Date.now() - REVERT_WITHIN,
       );
-      // the mail the other apps sent through the Mail door today (notice.ts), by app
-      const mails = each(`SELECT k, n FROM mails WHERE day = ? ORDER BY k`, (r) => ({ app: String(r.k), n: Number(r.n) }), new Date().toISOString().slice(0, 10));
+      // the mail that went out today: what the other apps sent through the Mail door (notice.ts), by app; and all of the site's, of how many it may send
+      const { [ALL]: sent = 0, ...apps } = this.mailsOn(mailDay());
+      const mails = Object.entries(apps).map(([app, n]) => ({ app, n, own: NOTICES_A_DAY[app] ?? 0 }));
       return ok({
         paused: this.paused,
         counts: { users, online: online.length, rooms: rooms.length, guests },
@@ -2647,6 +2674,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
         banned: { users: banned, devices },
         waiting: { deleting, moving, moved },
         mails,
+        mailed: { sent, most: mailsADay(this.env.MAILS_A_DAY) },
         // what waits for the owner, on top of the back office
         todo: {
           scenes: Number(this.one(`SELECT COUNT(*) AS n FROM scenes WHERE status = 'new'`)?.n ?? 0),

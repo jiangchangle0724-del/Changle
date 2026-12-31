@@ -58,7 +58,7 @@ function useSoloHistory(route: Route) {
       sent = true;
       // keepalive: the page is often going away right now (the tab closed, another address typed),
       // and an ordinary request would be dropped with it
-      void api("/me/history", { body: { game: r.game, players: names.current.slice(0, 15), minutes: Math.round(ms / 60_000) }, keepalive: true }).catch(() => {});
+      void api("/me/history", { body: { game: r.game, players: names.current.slice(0, 20), minutes: Math.round(ms / 60_000) }, keepalive: true }).catch(() => {});
     };
     window.addEventListener("pagehide", finish);
     return () => {

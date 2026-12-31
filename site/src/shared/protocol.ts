@@ -6,6 +6,7 @@ import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
+import type { Play } from "../data/kingKit";
 import type { Clip } from "../data/dramaClips";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
@@ -18,6 +19,7 @@ import type { Plan } from "./dj/plan";
 import type { RelayView } from "./dj/relay";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
+import type { PassView } from "./drawPass";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
 import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
@@ -35,9 +37,8 @@ import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
-export const MAX_SEATS = 15;
-/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
-export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
+/** Chairs at a table, whatever is on it (Steve, 2026-12-31: twenty; it was fifteen). A game may take fewer at a time: `maxPlayers` in games/registry.ts. */
+export const MAX_SEATS = 20;
 
 export type GameId =
   | "truth"
@@ -169,6 +170,8 @@ export type Fx =
   | "cheer"
   /** 打碟's 照片墙: a player's photo is on the big screen's wall */
   | "photo"
+  /** 你画我猜's 传画: somebody is laughing at the page that's up (data [so many times]) */
+  | "ha"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
   | "toss"
   /** 顶住了: how somebody's glass is held, several times a second (data: how far it leans to its right edge and to its bottom one, 1 standing on it; what is left in it; how near it is to running over; 1 once they are there) */
@@ -230,6 +233,8 @@ export type RoomEvent =
 
 export type RoguePhase = "draw" | "pick" | "judge" | "done" | "garden-pick" | "garden" | "grab" | "sevens-start" | "sevens";
 export type RogueHolders = { buddy?: string; camera?: string; nose?: string; wc?: string; trouble?: string };
+/** 抢票, how it ended: one hand was slower, one was too early, nobody slapped at all, or the holder let them have it (or never answered). */
+export type SnatchEnd = "slow" | "early" | "nobody" | "given";
 export type RogueView = {
   id: "rogue";
   turn: string;
@@ -239,6 +244,8 @@ export type RogueView = {
   phase: RoguePhase;
   holders: RogueHolders;
   wcUsed: boolean;
+  /** 抢票: who has already been after the pass of whoever has it now (one try each; rooms from before it: nobody can) */
+  tried?: string[];
   reshuffled: boolean;
   /** the camera and the nose go once per card: which ones their current holder has used */
   used?: { camera?: boolean; nose?: boolean };
@@ -265,7 +272,12 @@ export type RogueView = {
   /** `opens`: when the number may be tapped */
   grab: { next: number; claimed: Record<string, number>; opens?: number; endsAt: number } | null;
   sevens: { n: number; speaker: string; endsAt: number; log: { pid: string; n: number; pass: boolean }[] } | null;
-  interrupt: { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number } | { kind: "nose"; by: string; endsAt: number; tapped: string[] } | null;
+  interrupt:
+    | { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number }
+    | { kind: "nose"; by: string; endsAt: number; tapped: string[] }
+    /** 抢票: `by` is after the pass `holder` had. "dare": will they take it up? "set": the word comes at `opens`; "done": `won` has it, and how fast each was (ms after the word) */
+    | { kind: "snatch"; by: string; holder: string; phase: "dare" | "set" | "done"; opens: number; endsAt: number; slaps: Record<string, number>; won?: string; why?: SnatchEnd }
+    | null;
 };
 
 /** 悄悄话: how long the coin spins before everyone sees how it landed (ms). */
@@ -276,7 +288,24 @@ export type TruthTally = { t?: number; d?: number; s?: number; p?: number; n?: n
  * 串场: a piece of another game, played in the middle of this one (data/truthGuests.ts): which, where it plays (the big screens, or the
  * phone of `by`), since when, and whether somebody has asked it to get on with it (the lesson skipped).
  */
-export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean };
+export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean; /** whatever is left to chance in it, the same on every screen */ seed?: number; live?: TruthLive };
+/**
+ * ...and one that their phone plays while every other screen follows (你画我猜, 戏精大赏): how far along it is, as that phone says.
+ * `draw`: they are drawing, until `ends`; `won`, `lost`: somebody has got it, or nobody did. `play`: the play is on; `bow`: it's over, and they take their bow.
+ */
+export type TruthLive = {
+  step: "draw" | "won" | "lost" | "play" | "bow";
+  /** since when, on the table's clock */
+  at: number;
+  ends?: number;
+  /** how long the word is, while they guess: its characters (and letters among them), and the English as blanks */
+  hint?: { zh: number; latin: number; en: string };
+  /** ...and the word, once it's out */
+  word?: T;
+  /** the line the play is on, and who has the other part */
+  line?: number;
+  with?: string;
+};
 /** How it went: over, or (憋住别笑, 顶住了) held out or not. */
 export type TruthShown = "done" | "won" | "lost";
 export type TruthView = {
@@ -628,26 +657,37 @@ export type DrawView = {
   drew?: string[];
   /** After a round, who draws next (null: that was the lap's last round). */
   upnext?: string | null;
+  /** One word in the middle of another game (国王游戏): no laps, no points, and then back to it. */
+  once?: boolean;
   /** At the lap's end: its rounds, in order, and its awards. */
   rounds?: { round: number; drawer: string; word: T; solved: string[]; left: boolean }[] | null;
   awards?: DrawAward[] | null;
+  /** 传画 is on (everyone draws at once, drawPass.ts): this is all there is to look at, and the rest of the view waits */
+  pass?: PassView | null;
 };
 
 /** 你画我猜: the longest guess a phone sends and the rooms server keeps (every answer fits, with room to spare). */
 export const DRAW_GUESS_MAX = 40;
 /** 你画我猜: one round's clock, online as on one phone (the game's card says a minute). */
 export const DRAW_ROUND_MS = 60_000;
+/** ...and in 真心话大冒险, where it is borrowed for a dare: 3, 2, 1 before the clock runs, which starts with the count. */
+export const TRUTH_DRAW_COUNT_MS = 2100;
 
 /** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
 export type KingFrom = { flag: string; place: T; name: T };
 /** `fate`: it's left to the reels (data/kingFate.ts), and its words only tease */
-/** `dance`: they dance it (data/kingDance.ts), taught on the spot; `all`: everyone does, and no numbers are called */
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean; dance?: string; all?: boolean };
+/** `dance`: they dance it (data/kingDance.ts), taught on the spot; `play`: it's a turn of another game (data/kingPlay.ts); `all`: everyone does, and no numbers are called */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean; dance?: string; all?: boolean; play?: Play };
 /** 天意: what's said until the ones called are found, the reels, and where each of them stops (`cmd.raw` has it all written out). */
 export type KingFate = { tease: T; reels: readonly (readonly T[])[]; at: number[] };
 /** Where a borrowed dance is: being taught, being danced, done. */
 export type KingDancing = "learn" | "dance" | "over";
+/**
+ * How a turn of another game came out: who won it and who lost it (nobody lost: it went right, or they drew level).
+ * `word`: what was drawn. `off`: it was called off, or whoever it was about has left: it doesn't count.
+ */
+export type KingPlayed = { win: string[]; lose: string[]; word?: T; off?: boolean };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -657,7 +697,7 @@ export type KingView = {
   pulledIds: string[];
   king: string | null;
   /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from; `id`: which order it is, for the phones to remember they've heard it */
-  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate; dance?: string; all?: boolean } | null;
+  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate; dance?: string; all?: boolean; play?: Play } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
@@ -681,6 +721,11 @@ export type KingView = {
    * `skip`: they've had enough of it, on with the music; `off`: that's it. `say`: how it's going, from whichever screen has it.
    */
   dance?: { at: number; by: string; tv?: boolean; quick?: boolean; skip?: boolean; off?: boolean; say?: KingDancing } | null;
+  /**
+   * A turn of another game, on every screen since `at`: `v` is that game as this phone sees it, played by `who` (the
+   * others look on) and run by the king. Then how it came out (`over`, and `v` is gone).
+   */
+  play?: { at: number; game: Play["game"]; who: string[]; v: DrawView | TuneView | null; over?: KingPlayed } | null;
   /** the last revolt this round: the crown tossed between the king and one who won't */
   revolt?: { who: string; wins: boolean; at: number } | null;
   /** the king of the hand before */
@@ -1201,6 +1246,8 @@ export type TuneView = {
   mood: string;
   /** the pool the host picked has no songs: pick another */
   noSongs: boolean;
+  /** a few songs in the middle of another game (国王游戏), and then back to it */
+  once?: boolean;
   /** quiz: who has answered (not what), this phone's own pick, and at the reveal everyone who got it */
   answered: string[];
   mine: number | null;
@@ -1883,8 +1930,11 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
+  /**
+   * `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint.
+   * `many`: this page takes several messages at once, a list of them in one (a page from before 2026-12-31 gets each by itself).
+   */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string; many?: boolean }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   /** from a big screen: nothing can be heard from it (nobody has tapped it yet, or its sound is off), or now it can */

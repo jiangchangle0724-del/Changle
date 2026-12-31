@@ -24,12 +24,12 @@
 | 猜歌名 Name That Tune | 手机放旋律，或者当抢答器 | 2+ |
 | 神回复 Punchline | 两人对决，大家投票，手机上整场演出 | 3+（超过 8 人的当观众） |
 | 你画我猜 Draw & Guess | 在手机上画 | 2+ |
-| 接头暗号 Passphrase | 25 张词卡后面藏着红蓝两队的特工，队长只说一个词加一个数字，先找齐的赢，别撞上刺客；2 到 3 人合作 | 2–12 |
-| 端稳了 Don't Spill | 每人的手机是一碗汤，端平别洒，音乐快了去碰别人的手，最后一碗赢；一部手机就传碗 | 2–10 |
-| 追着镜头跑 In the Shot | 对手给每人挑一个动作，拿着手机到处走，全队摆着动作追着入镜；手机随时拍三张，照片不上传；一部手机或每人一部 | 4–15 |
-| 接得上 Say Next | 两队中间一根引线：接上一个，拍给对面，越接越快；成语接龙、叠词、首字母造句，英文另有三种；一部手机或每人一部 | 2–12 |
-| 顶住了 Top It Off | 手机是一杯水，平放额头不许扶，站起来走到终点倒进自己队的桶，桶更满的队赢；一部手机接力，或者两队同时走；一个人破纪录 | 1–10 |
-| 憋住别笑 Don't Crack | 两个人对着手机坐好，其他人照提示逗，谁先笑谁输，前置摄像头当裁判，画面不出手机；一对全场；或者每人的手机看自己的脸 | 2–10 |
+| 接头暗号 Passphrase | 25 张词卡后面藏着红蓝两队的特工，队长只说一个词加一个数字，先找齐的赢，别撞上刺客；2 到 3 人合作 | 2–20 |
+| 端稳了 Don't Spill | 每人的手机是一碗汤，端平别洒，音乐快了去碰别人的手，最后一碗赢；一部手机就传碗 | 2–20 |
+| 追着镜头跑 In the Shot | 对手给每人挑一个动作，拿着手机到处走，全队摆着动作追着入镜；手机随时拍三张，照片不上传；一部手机或每人一部 | 4–20 |
+| 接得上 Say Next | 两队中间一根引线：接上一个，拍给对面，越接越快；成语接龙、叠词、首字母造句，英文另有三种；一部手机或每人一部 | 2–20 |
+| 顶住了 Top It Off | 手机是一杯水，平放额头不许扶，站起来走到终点倒进自己队的桶，桶更满的队赢；一部手机接力，或者两队同时走；一个人破纪录 | 1–20 |
+| 憋住别笑 Don't Crack | 两个人对着手机坐好，其他人照提示逗，谁先笑谁输，前置摄像头当裁判，画面不出手机；一对全场；或者每人的手机看自己的脸 | 2–20 |
 | 趁热打铁 Strike While Hot | 按住手机打烧红的铁珠，把铁饼撞进对面的炉子；五种玩法，每边 1 到 8 个炉口，空的电脑打；一部手机一个人或两个人，每人一部最多 16 个人 | 1–16 |
 | 一本正经 In All Seriousness | 一个冷门词，每人一本词典，只有老实人那本印了释义，其他人现编，裁判找老实人。400 张卡、21 个词包，中文局 11 个、英文局 6 个、都能玩 4 个，开局按桌上的语言选好；词典、讲台和团子是自己画的 3D。一部手机传着玩，或者联机每人一部、电视当大屏 | 3 到 9 |
 | 最后一张 Last Card | 没有单机，只能每人用自己的手机：每人 7 张，跟颜色、数字或符号出牌，有跳过、反转、+2、变色、+4，剩一张要喊「最后一张！」，先出完的赢。还没上首页：手机打开 `changle.ca/g/last-card/play` 开一桌 | 2 到 10 |
@@ -58,7 +58,7 @@
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
 - `src/data/passphrase.ts` 接头暗号的词（日常和温哥华两包，中英文各写各的，另有一张同义对照给混合局用；`tests/passphrase.test.ts` 查数量、重复和长短）
-- `src/data/king.ts` 国王的圣旨（三档尺度，一共 774 道：连着 `kingHot.ts` 特辣 18+、`kingWorld.ts` 各国玩法、`kingFate.ts` 天意转轮、`kingDance.ts` 一起跳的舞；画面、3D 大殿和声音在 `src/party/king/`）
+- `src/data/king.ts` 国王的圣旨（三档尺度，一共 822 道：连着 `kingHot.ts` 特辣 18+、`kingWorld.ts` 各国玩法、`kingFate.ts` 天意转轮、`kingDance.ts` 一起跳的舞、`kingPlay.ts` 借你画我猜和猜歌名玩一轮；画面、3D 大殿和声音在 `src/party/king/`）
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
@@ -116,7 +116,7 @@ npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的
 npx tsx tests/drama-stage.test.ts   # 戏精大赏：每个角色都有戏服、画得出来，每种表情都有脸；联机的手机和大屏不带着整个剧本库
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts # 现编一出：AI 交的剧本怎么读、怎么查、第二稿和用量
 npx tsx tests/duration.test.ts      # 带时间的大冒险和国王命令：读出几秒，中英文说的时间一样
-npx tsx tests/king.test.ts          # 国王游戏：774 道圣旨和天意的每一种结果（三档、几个人、中英文、不许有的词、哪国的）、发签（多一支是国王自己的）、三选一、留影图上的断行
+npx tsx tests/king.test.ts          # 国王游戏：822 道圣旨和天意的每一种结果（三档、几个人、中英文、不许有的词、哪国的）、发签（多一支是国王自己的）、三选一、留影图上的断行
 npx tsx tests/hide.test.ts          # 藏在人群里在桌上的替身规则：主人开局、只开一次
 npx tsx tests/split.test.ts         # 两清的算账：尾差、净额、最少转账，1 万个随机账本
 npx tsx tests/split-second.test.ts  # 两清的算账再算一遍：Codex 只照规则另写的一份（tests/split/second.ts），同一批 1 万个账本上和 core 逐项对比
@@ -143,6 +143,7 @@ python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
 python3 scripts/wheel_picture_check.py # 命运转盘的图（今晚的转盘）：几张难画的桌子，码用扫码的库读回来，再走一遍发出去、扫开；加 --webkit 是 Safari 的引擎
 python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
+python3 scripts/king_play_check.py # 国王游戏借你画我猜、猜歌名玩一轮：一部手机、五部手机、加电视、只看的手机当大屏，从点节目到下一轮；加 ENGINE=webkit 是 Safari 的引擎
 python3 scripts/ui_inventory.py     # 盘点裸写的颜色、字号、阴影（docs/ui-inventory.md），清理后再跑看数字
 python3 scripts/net_test.py         # 模拟几部手机把联机游戏玩一遍
 python3 scripts/watch_players_check.py # 三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人

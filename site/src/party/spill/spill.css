@@ -456,7 +456,7 @@
   width: 236px;
   font-size: 30px;
 }
-/* two rows at most: up to ten people, and up to fifteen; and before the start there are the words below as well */
+/* two rows at most: up to ten people, up to fifteen, and a full table; and before the start there are the words below as well */
 .sp-tv-bowls[data-many] li {
   width: 200px;
   font-size: 26px;
@@ -470,6 +470,14 @@
 .sp-tv .sp-tv-bowls[data-crowd] li {
   width: 158px;
   font-size: 23px;
+}
+.sp-tv .sp-tv-bowls[data-crowd][data-full] {
+  gap: 14px 8px;
+  max-width: 1500px;
+}
+.sp-tv[data-phase] .sp-tv-bowls[data-many][data-full] li {
+  width: 142px;
+  font-size: 22px;
 }
 /* somebody standing there with their bowl, a light on the floor under them */
 .sp-tv-who {

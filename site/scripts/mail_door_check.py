@@ -1,7 +1,8 @@
 """
 The Mail door (worker/mail.ts), end to end on this machine: a notice from another Worker goes in
-through a service binding, is checked, counted against the day's allowance, and reaches the
-stand-in Resend as a mail; nothing on the public address leads to it.
+through a service binding, is checked, counted against the day's allowance (and 两清's, past its
+own, against what 跟一单 has over), and reaches the stand-in Resend as a mail; nothing on the public
+address leads to it.
 
 Needs three things running, all from the site folder, and worker/.dev.vars with DEV_SHOW_CODES=1,
 MASTER_EMAIL=master@example.test and DEV_MAIL_URL=http://127.0.0.1:8791/emails:
@@ -10,15 +11,20 @@ MASTER_EMAIL=master@example.test and DEV_MAIL_URL=http://127.0.0.1:8791/emails:
   npx wrangler dev -c worker/wrangler.jsonc --port 8787 --ip 127.0.0.1       # the rooms server
   npx wrangler dev -c scripts/mail_door/wrangler.jsonc --port 8788 --ip 127.0.0.1   # a Worker that binds the door
 
+(With tools/split's own `npm run dev` going, its stand-in answers to the same name: give both of
+these CLOUDFLARE_DEV_REGISTRY_PATH=/tmp/some-folder, and they only find each other.)
+
 The day's count lives in the hub's storage, so a second run the same day starts where the first
 left off: to count from zero again, stop the rooms server and delete worker/.wrangler/state first.
 
   python3 scripts/mail_door_check.py
 """
 import json
+import math
 import random
 import string
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -29,7 +35,8 @@ API = "http://127.0.0.1:8787/api"
 DOOR = "http://127.0.0.1:8788/"
 FAKE = "http://127.0.0.1:8791"
 MASTER = "master@example.test"
-A_DAY = 60  # 跟一单's allowance (worker/notice.ts, NOTICES_A_DAY)
+A_DAY = 60  # 跟一单's allowance (worker/notice.ts, NOTICES_A_DAY), and 两清's
+SPLIT_A_DAY = 20
 fails: list[str] = []
 
 
@@ -94,7 +101,8 @@ def main():
 
     # ---- turned away before anything is sent ----
     check(door(None) == {"status": "failed", "why": "app"}, "nothing at all: failed, app")
-    check(door({**base, "app": "split"}) == {"status": "failed", "why": "app"}, "an app not on the list: failed, app")
+    check(door({**base, "app": "spam"}) == {"status": "failed", "why": "app"}, "an app not on the list: failed, app")
+    check(door({**base, "app": "split"}) == {"status": "failed", "why": "by"}, "两清, not saying who asked: failed, by")
     check(door({**base, "to": "nobody.here@example.com"}) == {"status": "failed", "why": "to"}, "an address with no account: failed, to")
     check(door({**base, "link": "https://example.com/x"}) == {"status": "failed", "why": "link"}, "a link elsewhere: failed, link")
     check(door({**base, "subject": "x" * 121}) == {"status": "failed", "why": "subject"}, "a subject too long: failed, subject")
@@ -128,18 +136,32 @@ def main():
     check(door(base) == {"status": "failed", "why": "mail"}, "Resend says no: failed, mail")
     http(FAKE + "/fail/0")
 
-    # ---- the day's allowance, then full ----
-    sent = 2
-    while sent < A_DAY:
-        r = door({**base, "subject": f"第 {sent + 1} 封"})
-        if r.get("status") != "sent":
-            break
-        sent += 1
-    check(sent == A_DAY, f"{A_DAY} notices went out today ({sent}; fewer means an earlier run today used some: see the top of this file)")
-    r = door(base)
-    check(r == {"status": "full"}, f"one more: full ({r})")
-    check(door(base) == {"status": "full"}, "and it stays full")
-    check(len(mails()) == sent, f"the stand-in Resend holds exactly the ones that went out ({len(mails())}): the failed one wasn't counted")
+    # ---- 两清: its own of the day, then what 跟一单 has over at this hour (worker/notice.ts, nextTurn), then full, and until when ----
+    def many(notice: dict, most: int):
+        n = 0
+        while n < most:
+            r = door({**notice, "subject": f"第 {n + 1} 封"})
+            if r.get("status") != "sent":
+                return n, r
+            n += 1
+        return n, {}
+
+    left = 1 - (time.time() % 86400) / 86400
+    over = min(A_DAY - 2 - 20, math.floor(A_DAY - 2 - 40 * left))
+    split, r = many({**base, "app": "split", "to": "nora@nowhere.example", "by": user["id"]}, 100)
+    check(split in (SPLIT_A_DAY + over, SPLIT_A_DAY + over + 1), f"两清: its own {SPLIT_A_DAY} and {over} of 跟一单's ({split}; fewer means an earlier run today used some: see the top of this file)")
+    now = time.time() * 1000
+    check(r.get("status") == "full" and now < r.get("again", 0) <= (now // 86_400_000 + 1) * 86_400_000 + 60_000, f"one more: full, and when to ask again ({r})")
+
+    # ---- 跟一单: what is left of its own, then full till tomorrow ----
+    sent, r = many(base, 100)
+    sent += 2
+    check(sent == A_DAY + SPLIT_A_DAY - split, f"跟一单: {A_DAY} less what was borrowed ({sent})")
+    check(r == {"status": "full", "again": (int(now) // 86_400_000 + 1) * 86_400_000 + 60_000}, f"one more: full, till tomorrow ({r})")
+    check(door(base).get("status") == "full", "and it stays full")
+    check(len(mails()) == sent + split == A_DAY + SPLIT_A_DAY, f"the stand-in Resend holds exactly the ones that went out ({len(mails())}): the failed one wasn't counted")
+    st, o = http(API + "/admin/overview", token=mtoken)
+    check(st == 200 and o.get("mailed") == {"sent": sent + split, "most": 100}, f"the back office: {o.get('mailed')} today, {o.get('mails')}")
 
     # ---- no public way in ----
     for path in ("/notice", "/mail"):

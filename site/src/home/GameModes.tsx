@@ -1,9 +1,10 @@
-import { Bot, Gavel, RadioTower, Send, Smartphone, Sparkles, Tv } from "lucide-react";
+import { Bot, Gavel, RadioTower, Repeat, Send, Smartphone, Sparkles, Tv } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { useReady } from "../games/ahead";
 import { SOLO_FOR_MEMBERS } from "../party/draw/members";
+import { wantPass } from "../party/draw/pass/want";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
 import { FRAMES } from "../games/rules/frames";
@@ -152,7 +153,17 @@ export function Modes({
   ) : g.ready ? (
     <div className="game-card-modes">
       {/* (最后一张 is every hand for itself: no way to play it on one phone) */}
-      <Ways onOne={g.id === "lastcard" ? undefined : () => onWay(g.id, "one")} onOwn={(ONLINE_GAMES as readonly string[]).includes(g.id) ? () => onWay(g.id, "own") : undefined} />
+      <Ways onOne={g.id === "lastcard" ? undefined : () => onWay(g.id, "one")} onOwn={(ONLINE_GAMES as readonly string[]).includes(g.id) ? () => (g.id === "draw" && wantPass(false), onWay(g.id, "own")) : undefined} />
+      {/* 你画我猜 with everyone drawing at once (party/draw/pass): a table like any other, which begins with it */}
+      {g.id === "draw" && (
+        <button type="button" className="mode-btn" onClick={() => (wantPass(true), onWay(g.id, "own"))}>
+          <Repeat size={22} />
+          <span>
+            <strong>{zh ? "传画：所有人一起画" : "Pass It On: everyone draws"}</strong>
+            <small><Clauses>{zh ? "3 个人起，每人一部手机。一幅画传一圈，看它变成什么" : "3 or more, a phone each. See what a drawing turns into on its way round"}</Clauses></small>
+          </span>
+        </button>
+      )}
       {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx), or a friend who gets the drawing as a link (party/draw/friend) */}
       {g.id === "draw" && (
         <div className="mode-pair">

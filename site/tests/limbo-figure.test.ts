@@ -59,10 +59,10 @@ const BARS = [...EASE_FIRST, ...LIMBO_ANGLES];
 /** Every place and every way under, or (as CI runs it) the ends of the rows and a spread of the rest. */
 const FULL = !!process.env.FULL;
 const uniq = (ps: { slot: number; depth: number }[]) => [...new Map(ps.map((p) => [`${p.slot.toFixed(3)}|${p.depth}`, p])).values()];
-/** Every place anyone stands, one player to fifteen (the same place twice is one). */
-const EVERY = uniq(Array.from({ length: 15 }, (_, i) => placesFor(i + 1)).flat());
-/** One, two, three and six players' places, and both ends of both rows of fifteen. */
-const PLACES = FULL ? EVERY : uniq([...placesFor(1), ...placesFor(2), ...placesFor(3), ...placesFor(6), placesFor(15)[0], placesFor(15)[1], placesFor(15)[13], placesFor(15)[14]]);
+/** Every place anyone stands, one player to twenty (the same place twice is one). */
+const EVERY = uniq(Array.from({ length: 20 }, (_, i) => placesFor(i + 1)).flat());
+/** One, two, three and six players' places, and both ends of both rows of fifteen and of twenty. */
+const PLACES = FULL ? EVERY : uniq([...placesFor(1), ...placesFor(2), ...placesFor(3), ...placesFor(6), placesFor(15)[0], placesFor(15)[1], placesFor(15)[13], placesFor(15)[14], placesFor(20)[1], placesFor(20)[18], placesFor(20)[19]]);
 /** A few of them: the middle, both ends of the longest row, the back row's left end. */
 const SOME = [placesFor(1)[0], placesFor(15)[0], placesFor(15)[14], placesFor(15)[1]];
 

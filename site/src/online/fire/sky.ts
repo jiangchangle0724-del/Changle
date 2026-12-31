@@ -2,7 +2,7 @@
  * The sky over the table (放烟花): rockets climb from whoever sent them to where they pointed, and open
  * into a ball, a ring, a golden willow, a star, a heart or a word in that person's colour, over the city and
  * again in its water. Everything a burst does follows from its age, so a burst is one path a colour and
- * not eighty: fifteen people can tap at once on a phone.
+ * not eighty: twenty people can tap at once on a phone.
  */
 export type Shape = "ball" | "ring" | "willow" | "star" | "heart" | "text";
 export type Launch = { /** in the canvas's own CSS px */ from: [number, number]; to: [number, number]; color: string; shape?: Shape; /** 1: as big as they come here (a `text`: as wide as the sky) */ size?: number; /** what a `text` says: 2027 */ text?: string };

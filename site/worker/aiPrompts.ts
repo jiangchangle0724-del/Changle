@@ -99,7 +99,7 @@ export async function aiPrompts(
   if (!s.member && !s.master && s.left.ai === 0) return ok({ off: "limit" });
   const { game, spicy, family, theme, players } = body;
   if ((game !== "never" && game !== "likely") || typeof spicy !== "boolean" || typeof family !== "boolean" ||
-      typeof players !== "number" || !Number.isInteger(players) || players < 1 || players > 15 ||
+      typeof players !== "number" || !Number.isInteger(players) || players < 1 || players > 20 ||
       typeof theme !== "string" || Array.from(theme).length > 40) return bad(400, "bad");
   const result = await ask(sql, g, master, now,
     { system: SYSTEM, tool, maxTokens: 1400, content: JSON.stringify({ game, spicy: spicy && !family, family, theme: theme.trim(), players }) },

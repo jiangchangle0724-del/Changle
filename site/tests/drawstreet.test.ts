@@ -38,7 +38,7 @@ test("the street, on every screen and for every number of drawings", () => {
     { name: "big screen", w: 1600, h: 900, top: 104, foot: 874 },
   ];
   for (const v of screens)
-    for (let n = 0; n <= 15; n++)
+    for (let n = 0; n <= 20; n++)
       for (const [rows, wordy] of [[0, false], [4, false], [5, false], [4, true]] as const) {
         const at = `${v.name}, ${n} drawings, ${rows} awards${wordy ? " in English" : ""}`;
         const p = streetPlan(n, { ...v, rows, wordy });
@@ -65,11 +65,11 @@ test("the street, on every screen and for every number of drawings", () => {
 });
 
 test("the poster: every drawing on it, none over another, clear of the title and the code", () => {
-  for (let n = 1; n <= 15; n++) {
+  for (let n = 1; n <= 20; n++) {
     const p = posterPlan(n, 1080, 1440);
     const q = p.signs.map((s) => ({ x: s.x * p.px, y: s.y * p.px, size: s.size * p.px }));
     ok(q.length === n && n < SLOTS, `${n}: all there`);
-    ok(q.every((s) => s.size > 150), `${n}: big enough (${Math.round(q[0].size)})`);
+    ok(q.every((s) => s.size > (n > 15 ? 135 : 150)), `${n}: big enough (${Math.round(q[0].size)})`);
     ok(q.every((s) => s.x >= 0 && s.x + s.size <= 1080 && s.y >= 215 && s.y + s.size < 1440 - 270 - 60), `${n}: under the title, over the road (${Math.round(Math.min(...q.map((s) => s.y)))})`);
     for (let i = 0; i < n; i++) for (let k = 0; k < i; k++) ok(Math.abs(q[i].x - q[k].x) >= q[i].size - 1 || Math.abs(q[i].y - q[k].y) >= q[i].size * 1.2, `${n}: ${k} and ${i} apart`);
   }

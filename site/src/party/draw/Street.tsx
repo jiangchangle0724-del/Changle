@@ -36,7 +36,7 @@ type Own = { is: "dark" | "strike" | "on" | "run"; t0: number; done?: boolean };
  * are; from there it is a finger's to walk along. A sign that is tapped plays its tune again. Below:
  * what is being looked at, the picture to keep, and what comes next (`actions`).
  */
-export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArrive, onFlat }: LapProps & { onArrive: () => void; onFlat: () => void }) {
+export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, passed, onArrive, onFlat }: LapProps & { onArrive: () => void; onFlat: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const walk = useRef<HTMLDivElement>(null);
@@ -352,7 +352,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   const seen = at > 0 ? pieces[at - 1] : null;
   const names = (list: string[]) => list.join(zh ? "、" : ", ");
   const by = (p: LapProps["pieces"][number]) => (zh ? `${p.by} 画` : `by ${p.by}`);
-  const pictureOf = (what: Picture["what"]): Picture => ({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const pictureOf = (what: Picture["what"]): Picture => ({ what, zh, lap, alone, passed, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
   const keep = (what: Picture["what"]) => setPicture(pictureOf(what));
 
   // the picture of the street is made before anyone asks for it: the walk is over, no finger has been down for a
@@ -387,7 +387,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
         {plan?.stops.map((x, i) => <i key={i} className="st-stop" style={{ left: x }} />)}
       </div>
 
-      {plan && <Cinema ref={cinema} zh={zh} top={top} awards={awards} alone={alone} plan={plan} />}
+      {plan && <Cinema ref={cinema} zh={zh} top={top} awards={awards} alone={alone} passed={passed} plan={plan} />}
 
       <div ref={foot} className="st-foot">
         <div className="st-about" key={at} aria-live="polite">
@@ -395,7 +395,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
             <>
               <p>
                 <b>{by(seen)}</b>
-                <span>{!seen.ink ? (zh ? "这幅画没留下来" : "This drawing wasn't kept") : seen.got.length ? (zh ? `${names(seen.got)} 猜中` : `got it: ${names(seen.got)}`) : zh ? "没人看出来" : "nobody saw it"}</span>
+                <span>{!seen.ink ? (zh ? "这幅画没留下来" : "This drawing wasn't kept") : seen.note ? seen.note : seen.got.length ? (zh ? `${names(seen.got)} 猜中` : `got it: ${names(seen.got)}`) : zh ? "没人看出来" : "nobody saw it"}</span>
               </p>
               {seen.ink && (
                 <>
@@ -410,7 +410,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
             </>
           ) : (
             <p>
-              <b>{alone ? (alone.today ? (zh ? "今天的六个词" : "Today's six") : zh ? "画给团子猜" : "Draw for Dumpling") : zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</b>
+              <b>{passed ? passed.about : alone ? (alone.today ? (zh ? "今天的六个词" : "Today's six") : zh ? "画给团子猜" : "Draw for Dumpling") : zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</b>
               <span>{zh ? "往左划，看每一幅" : "Swipe to see them"}</span>
             </p>
           )}
@@ -429,9 +429,15 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
           </button>
         </div>
         <div className="st-actions">
-          <button type="button" className="btn btn-lg btn-ghost st-keep" onClick={() => keep("street")} aria-label={zh ? "整条街存成图" : "Keep the street as a picture"}>
+          {/* (in 传画 the picture people want is a whole book, from its word to what became of it: the one they stand in front of) */}
+          <button
+            type="button"
+            className="btn btn-lg btn-ghost st-keep"
+            onClick={() => keep(seen?.chain ? at - 1 : "street")}
+            aria-label={seen?.chain ? (zh ? "这一本从头到尾存成图" : "Keep this book as a picture") : zh ? "整条街存成图" : "Keep the street as a picture"}
+          >
             <ImageDown size={20} aria-hidden="true" />
-            <span>{zh ? "存成图" : "Picture"}</span>
+            <span>{seen?.chain ? (zh ? "存这一本" : "This book") : zh ? "存成图" : "Picture"}</span>
             <span className="st-short">{zh ? "存图" : "Save"}</span>
           </button>
           {actions}
@@ -442,7 +448,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       <ul className="ui-visually-hidden">
         {pieces.map((p) => (
           <li key={p.key}>
-            {zh ? p.word.zh : p.word.en}, {by(p)}, {p.got.length ? (zh ? `${names(p.got)} 猜中` : `got it: ${names(p.got)}`) : zh ? "没人猜中" : "nobody got it"}
+            {zh ? p.word.zh : p.word.en}, {by(p)}, {p.note ? p.note : p.got.length ? (zh ? `${names(p.got)} 猜中` : `got it: ${names(p.got)}`) : zh ? "没人猜中" : "nobody got it"}
           </li>
         ))}
       </ul>
