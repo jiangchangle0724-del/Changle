@@ -70,6 +70,7 @@ import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { cardAt, FESTIVE, placesOf as truthPlaces, WORLD } from "../src/data/truthFestive";
+import { GUEST_DARES, type Guest } from "../src/data/truthGuests";
 import { packMet } from "../src/shared/truthMet";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
@@ -955,8 +956,8 @@ test("truth: each heat deals only its own cards", () => {
   const decks = () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks;
   const heats = (heat: number) => [...new Set((["truth", "dare"] as const).flatMap((k) => decks()[`${k}${heat}`].map((i) => cardAt(k, i)!.heat)))].join();
   const count = (list: readonly { heat: number }[], heat: number) => list.filter((p) => p.heat === heat).length;
-  /** all there are of a heat: the deck's own and those from around the world */
-  const every = (heat: number) => decks()[`truth${heat}`].length === count(TRUTHS, heat) + count(WORLD.truth, heat) && decks()[`dare${heat}`].length === count(DARES, heat) + count(WORLD.dare, heat);
+  /** all there are of a heat: the deck's own, those from around the world and those played with a piece of another game */
+  const every = (heat: number) => decks()[`truth${heat}`].length === count(TRUTHS, heat) + count(WORLD.truth, heat) && decks()[`dare${heat}`].length === count(DARES, heat) + count(WORLD.dare, heat) + count(GUEST_DARES.filter((c) => !c.season), heat);
   ok(heats(1) === "1", "mild: only mild cards");
   ok(every(1), "mild: every mild card");
   t.g("p0", "heat", { heat: 2 });
@@ -976,7 +977,7 @@ test("truth: each heat deals only its own cards", () => {
     ok(count(list, 1) >= least && count(list, 2) >= least && count(list, 3) >= hottest, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy, ${count(list, 3)} extreme`);
   }
   // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
-  for (const p of [...DARES, ...FESTIVE.dare, ...WORLD.dare].filter((d) => d.heat === 3)) {
+  for (const p of [...DARES, ...FESTIVE.dare, ...WORLD.dare, ...GUEST_DARES].filter((d) => d.heat === 3)) {
     if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|亲热|飞吻|吻戏|想亲 TA|最想亲的人/g, ""))) {
       ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
       ok(/左边|右边|左右|对面|旁边|在座|大家(?:悄悄|投票|.*说的人)|愿意被亲|鞋的主人|碰到谁|最上面的两颗扣子/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
@@ -984,9 +985,9 @@ test("truth: each heat deals only its own cards", () => {
     }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
-  ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat(), ...Object.values(WORLD).flat()].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
+  ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat(), ...Object.values(WORLD).flat(), ...GUEST_DARES].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
   // a willing partner can always back out without paying for it: only the one who drew the card is penalized
-  ok(![...DARES, ...FESTIVE.dare, ...WORLD.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚|TA 认罚|都认罚/.test(p.zh)), "no extreme dare penalizes the partner");
+  ok(![...DARES, ...FESTIVE.dare, ...WORLD.dare, ...GUEST_DARES].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚|TA 认罚|都认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
   const whispers = [...SECRETS, ...FESTIVE.secret, ...WORLD.secret];
   ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
@@ -1043,6 +1044,111 @@ test("truth: the host ends it, everyone sees how it went, and it goes on or star
   ({ seed, clock } = was);
 });
 
+test("truth: 串场, a dare played with a piece of another game: on the TV or a phone, stopped, over, and the bottle goes on", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  type S = { decks: Record<string, number[]>; show: unknown };
+  const s = () => t.eng.d.game!.s as S;
+  const v = (pid: string) => t.view<TV>(pid);
+  /** p{by} spins, it picks p{to}, and the dare they turn over is played with `guest` */
+  const dare = (by: number, to: number, guest: Guest) => {
+    const at = 3000 + GUEST_DARES.findIndex((c) => c.heat === 1 && !c.season && JSON.stringify(c.guest) === JSON.stringify(guest));
+    s().decks.dare1 = [...s().decks.dare1.filter((i) => i !== at), at];
+    t.act(`p${by}`, { a: "spin", scope: "truth", index: to, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind: "dare" });
+  };
+  const psy: Guest = { game: "dance", song: "song-gangnam-style" };
+  dare(0, 1, psy);
+  ok(v("p2").guest?.game === "dance" && JSON.stringify(v("p1").guest) === JSON.stringify(psy) && !v("p2").show && !v("p2").shown && /江南/.test(v("p2").prompt?.zh ?? ""), "the card brings Gangnam Style, on every phone");
+  t.g("p2", "show", { on: "tv" });
+  ok(!v("p1").show, "somebody else can't start it");
+  t.g("p1", "show", { on: "tv" });
+  const at = v("p2").show!.at;
+  ok(v("p2").show?.on === "tv" && v("p2").show?.by === "p1" && at === clock && !v("p2").show?.go, "the one picked starts it on the big screen, for everybody");
+  clock += 1000;
+  t.g("p1", "show", { on: "tv" });
+  ok(v("p2").show?.on === "tv" && v("p2").show?.at === at, "a second tap starts nothing over");
+  t.g("p2", "showGo");
+  ok(!v("p2").show?.go, "only the one picked, or the host, may skip the lesson");
+  t.g("p0", "showGo");
+  ok(v("p2").show?.go === true, "the host does");
+  ok(!t.eng.screenAct("tv-one", { x: "showOver", at: at - 1 }) && !!v("p2").show, "a word about an earlier one ends nothing");
+  ok(!t.eng.screenAct("tv-one", { x: "done" }) && v("p2").phase === "card", "a screen says nothing else to this game");
+  ok(t.eng.screenAct("tv-one", { x: "showOver", at }) && !v("p2").show && v("p2").shown === "done" && v("p2").phase === "card", "the screen says it's over: the card is there again, and says so");
+  // once more, on their own phone this time, and stopped halfway: it still has been danced
+  t.g("p1", "show", { on: "phone" });
+  ok(v("p2").show?.on === "phone" && v("p2").shown === "done", "again, on their own phone");
+  ok(!t.eng.screenAct("tv-one", { x: "showOver", at: clock }) && !!v("p2").show, "which a screen can't end");
+  t.g("p1", "showOver", { at: clock });
+  ok(!v("p2").show && v("p2").shown === "done", "stopped halfway: the card says it has been played, and they say whether that was it");
+  // on the big screen, and then not: nobody could see it there
+  t.g("p1", "show", { on: "tv" });
+  clock += 500;
+  t.g("p1", "show", { on: "phone" });
+  ok(v("p2").show?.on === "phone" && v("p2").show?.at === clock && v("p2").show?.by === "p1", "off the big screen, onto their own phone");
+  ok(!t.eng.screenAct("tv-one", { x: "showGo" }) && !v("p2").show?.go, "which the big screen has no say in any more");
+  t.g("p1", "show", { on: "tv" });
+  ok(v("p2").show?.on === "phone", "and not back again in the middle of it");
+  t.g("p1", "done");
+  ok(v("p2").phase === "spin" && v("p2").spinner === "p1" && v("p2").tally?.p1?.d === 1 && !v("p2").guest && !v("p2").shown, "and the bottle goes on, with the dare counted");
+
+  // what is for one phone is on the phone of whoever was picked, whatever they ask for
+  dare(1, 2, { game: "crack" });
+  t.g("p0", "show", { on: "phone" });
+  ok(!v("p1").show, "憋住别笑 is started by the one it watches, not by the host");
+  t.g("p2", "show", { on: "tv" });
+  ok(v("p1").show?.on === "phone" && v("p1").show?.by === "p2", "and is on their phone, TV or not");
+  t.g("p1", "showOver", { how: "won" });
+  ok(!!v("p1").show, "nobody else says how it went");
+  t.g("p2", "showOver", { at: clock, how: "lost" });
+  ok(v("p1").shown === "lost" && v("p1").phase === "card", "they laughed: every phone says so");
+  t.g("p2", "swap");
+  ok(!v("p1").shown && v("p1").phase === "card", "another card: nothing of the last one is left");
+  t.g("p2", "pass");
+
+  // between two spins the host may ask for one, and the bottle waits
+  t.g("p1", "show", { on: "tv", guest: psy });
+  ok(!v("p1").show, "between spins only the host asks for one");
+  t.g("p0", "show", { on: "tv", guest: { game: "dance", song: "song-nope" } });
+  t.g("p0", "show", { on: "tv", guest: { game: "topoff" } });
+  t.g("p0", "show", { on: "tv", guest: "song-gangnam-style" });
+  ok(!v("p1").show, "a song that isn't there, a game for one, nonsense: nothing");
+  t.g("p0", "show", { on: "tv", guest: psy });
+  ok(v("p1").show?.on === "tv" && v("p1").phase === "spin", "来一段: it's on, with the bottle lying there");
+  t.act("p2", { a: "spin", scope: "truth", index: 0, delta: 720, duration: 1 });
+  ok(v("p1").phase === "spin" && v("p1").chosen === null, "nobody spins meanwhile");
+  clock += 6 * 60_000;
+  ok(!v("p1").show, "a screen that was shut in the middle of it holds nobody up for good");
+  // the phone it's on leaves, the host skips the card: over as well
+  dare(2, 1, { game: "freeze" });
+  t.g("p1", "show", { on: "phone" });
+  ok(v("p2").show?.guest.game === "freeze", "木头人蹦迪 on a phone");
+  t.g("p0", "skip", { at: "card:p1" });
+  ok(!v("p2").show && v("p2").phase === "spin", "the host skips it");
+  dare(1, 2, { game: "freeze" });
+  t.g("p2", "show", { on: "phone" });
+  t.act("p2", { a: "leave" });
+  ok(!v("p1").show && v("p1").phase === "spin", "whoever was playing it leaves the table");
+  // a phone that is the big screen says when it's over; one that just watches says nothing of a phone's
+  t.eng.hello("tv", "TV", false);
+  t.act("tv", { a: "watch", on: true });
+  dare(v("p1").spinner === "p1" ? 1 : 0, v("p1").spinner === "p1" ? 0 : 1, psy);
+  const up = v("p0").chosen!;
+  t.g(up, "show", { on: "phone" });
+  t.g("tv", "showOver");
+  ok(!!v("p0").show, "a watching phone doesn't end what another phone plays");
+  t.g(up, "showOver");
+  t.g(up, "show", { on: "tv" });
+  t.g("tv", "showGo", { at: v("p0").show!.at });
+  ok(v("p0").show?.go === true, "it says when its lesson is over, so no phone offers to skip it any more");
+  t.g("tv", "showOver", { at: v("p0").show!.at });
+  ok(!v("p0").show && v("p0").shown === "done", "it ends what it showed itself");
+  ({ seed, clock } = was);
+});
+
 test("truth: a table that was going when cards went up gets them too", () => {
   const was = { seed, clock };
   const t = setup(3);
@@ -1061,7 +1167,7 @@ test("truth: a table that was going when cards went up gets them too", () => {
     t.view("p1");
   };
   // (those from around the world were there already, and have all been dealt)
-  put({ truth: TRUTHS.length, dare: DARES.length - 100, secret: SECRETS.length, world });
+  put({ truth: TRUTHS.length, dare: DARES.length - 100, secret: SECRETS.length, world, guest: GUEST_DARES.length });
   const more = s().decks.dare3;
   const fresh = all.filter((i) => i >= DARES.length - 100 && i < 2000).length;
   ok(more.length === left.length + fresh && new Set(more).size === more.length && left.every((i) => more.includes(i)), `what was left of the pile and the ${fresh} new ones (${more.length})`);
@@ -1071,6 +1177,9 @@ test("truth: a table that was going when cards went up gets them too", () => {
   // before 2026-12-26 there were none from around the world: they are new too
   put({ truth: TRUTHS.length, dare: DARES.length, secret: SECRETS.length });
   ok(s().decks.dare3.length === left.length + all.filter((i) => i >= 2000).length && s().decks.dare3.some((i) => i >= 2000), "a table from before there were cards from around the world gets those");
+  // ...and before the 31st none played with a piece of another game
+  put({ truth: TRUTHS.length, dare: DARES.length, secret: SECRETS.length, world });
+  ok(s().decks.dare3.length === left.length + all.filter((i) => i >= 3000).length && s().decks.dare3.some((i) => i >= 3000), "a table from before there were cards from other games gets those");
   put(undefined);
   ok(s().decks.dare3.length > more.length && s().decks.dare3.some((i) => i >= DARES.length - 100 && i < 1000), "a table from before they were counted too");
   ({ seed, clock } = was);
@@ -1434,7 +1543,7 @@ test("truth: each player's own limits, and the tally", () => {
     clock += 1200;
     t.g("p1", "pick", { kind: i % 2 ? "truth" : "dare" });
     const v = t.view<TV>("p1");
-    const list = v.kind === "truth" ? [...TRUTHS, ...WORLD.truth] : [...DARES, ...WORLD.dare];
+    const list = v.kind === "truth" ? [...TRUTHS, ...WORLD.truth] : [...DARES, ...WORLD.dare, ...GUEST_DARES];
     ok(list.find((p) => promptText(p, false).zh === v.prompt!.zh)?.heat === 1, `mild only: ${v.prompt!.zh}`);
     t.g("p1", "done");
     t.act("p1", { a: "spin", scope: "truth", index: 0, delta: 720, duration: 1 });
@@ -1448,7 +1557,7 @@ test("truth: each player's own limits, and the tally", () => {
   // 不要特辣: spicy cards at an extreme table, while everyone else gets extreme ones
   t.g("p0", "heat", { heat: 3 });
   t.g("p1", "limits", { list: ["hot"] });
-  const heatOf = (zh: string) => [...TRUTHS, ...DARES, ...WORLD.truth, ...WORLD.dare].find((p) => promptText(p, false).zh === zh)?.heat;
+  const heatOf = (zh: string) => [...TRUTHS, ...DARES, ...WORLD.truth, ...WORLD.dare, ...GUEST_DARES].find((p) => promptText(p, false).zh === zh)?.heat;
   for (let i = 0; i < 8; i++) {
     t.act("p0", { a: "spin", scope: "truth", index: 1, delta: 720, duration: 1 });
     clock += 1200;

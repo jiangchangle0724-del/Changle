@@ -530,6 +530,17 @@ export function holdBackground(): () => void {
 }
 
 /**
+ * A page that opens at a table (/t/CODE) holds it from the start: whose the music is there, the table's own page knows
+ * (online/oneSound.ts), and that comes a moment after this. In a browser that sounds without a tap the first beats had
+ * slipped out in between, on a phone beside a big screen too. `openDoor`: the table's page is here, and holds it itself.
+ */
+let door = typeof location !== "undefined" && location.pathname.startsWith("/t/") ? holdBackground() : null;
+export function openDoor() {
+  door?.();
+  door = null;
+}
+
+/**
  * A show's own quiet stretch, 神回复 while everybody writes: in a season with songs of its own they are its music too,
  * through every hold, the same as on every other screen in the room. It ends with what this gives back. Null on any
  * other day: the show plays its own.

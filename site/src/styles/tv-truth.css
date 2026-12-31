@@ -248,6 +248,69 @@
   text-wrap: balance;
 }
 
+/* 串场 (games/guest/): the stage stands beside the words, with whoever is about to come on as tall as the card */
+.tvtd-word .td-face[data-guest] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 270px minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 10px 34px;
+  padding: 40px 48px 40px 44px;
+}
+.tvtd-word .td-face[data-guest] > :is(.td-face-top, .td-words, .td-note, .tvtd-also, .td-guest-foot) {
+  grid-column: 2;
+}
+.tvtd-word .td-bulbs {
+  --wide: 26px;
+  --bulb: 34px;
+}
+.tvtd-word .td-guest {
+  --pic: 262px;
+  grid-area: 1 / 1 / span 5 / 2;
+  align-items: flex-start;
+  margin: 0;
+  padding: 22px 18px;
+  border-radius: 30px;
+}
+.tvtd-word .td-guest-lights {
+  background:
+    radial-gradient(60% 18% at 50% 100%, color-mix(in oklab, var(--neon) 70%, transparent), transparent 74%),
+    conic-gradient(from 160deg at 24% -12%, transparent 0 4deg, color-mix(in oklab, var(--a) 70%, transparent) 12deg 22deg, transparent 32deg),
+    conic-gradient(from 172deg at 86% -12%, transparent 0 4deg, color-mix(in oklab, var(--neon) 36%, transparent) 12deg 20deg, transparent 30deg);
+}
+.tvtd-word .td-guest-tag {
+  gap: 6px 12px;
+  font-size: 22px;
+}
+.tvtd-word .td-guest-tag b {
+  padding: 2px 14px;
+}
+.tvtd-word .td-guest-name,
+:root:lang(en) .tvtd-word .td-guest-name {
+  margin-top: 8px !important;
+  font-size: 38px;
+}
+.tvtd-word .td-guest-by {
+  font-size: 22px;
+}
+.tvtd-word .td-guest-says {
+  text-align: left;
+}
+.tvtd-word .td-guest-pic {
+  right: 0;
+  height: 60%;
+}
+/* (《江南 Style》 in one piece) */
+.tvtd-word .td-face[data-guest] .tvtd-also:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tvtd-word .td-guest-pic.is-toy {
+  height: 58%;
+}
+.tvtd-word .td-guest-foot > p {
+  font-size: 32px;
+}
+
 /* 悄悄话: the coin, larger */
 .tvtd-coin .whisper-coin {
   width: 170px;

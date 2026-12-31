@@ -14,7 +14,7 @@ import { loadScreen } from "./games/screens";
 import { Serve, useCurtainFirst } from "./table/Serve";
 import { Fireworks } from "./fire/Fireworks";
 import { Loud } from "./loud/Loud";
-import { useOneSound, useQuietDoor } from "./oneSound";
+import { useDoor, useOneSound, useQuietDoor } from "./oneSound";
 import { isTv } from "./onTv";
 import { SoundElsewhere } from "./SoundElsewhere";
 import { Shouts } from "./table/Shouts";
@@ -41,6 +41,7 @@ type Session = { name: string; create: boolean; n: number };
 export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void }) {
   const via = useRef<ReturnType<typeof takeJoinVia> | null>(null);
   useEffect(() => { via.current ??= takeJoinVia(); }, []);
+  useDoor();
   const [session, setSession] = useState<Session | null>(() => {
     const intent = readIntent(code);
     if (intent?.name) return { name: intent.name, create: intent.create, n: 0 };

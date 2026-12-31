@@ -117,10 +117,19 @@ ok(
     ["你跟家里人撒过最大的谎是什么？", "家里人"],
     ["在座谁发红包最大方？", "最大方"],
     ["和对面的人一起把《铃儿响叮当》唱完一遍。", "把《铃儿响叮当》"],
-  ].every(([t, word]) => marked(t, 6).split("\u200b").some((x) => x.includes(word))),
+  ].every(([t, word]) => marked(t, 6).split("\u200b").some((x) => unmarked(x).includes(word))),
   "nor a feast's (圣诞｜节 on two lines, seen on 2026-12-24), nor what a card says often",
 );
-ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => x.includes("“我没生气”")), "a few words somebody says stay on one line");
+ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => unmarked(x).includes("“我没生气”")), "a few words somebody says stay on one line");
+{
+  // Safari with keep-all ends a line right after 《 or “, and starts one with 》 or the stop after it: those texts say where not to
+  const { glued } = await import("../src/games/truthRules");
+  const { GUEST_DARES } = await import("../src/data/truthGuests");
+  const quoted = [...every, ...GUEST_DARES.map((c) => c.zh)].filter((t) => /[《》“”（）]/.test(t));
+  const loose = quoted.filter((t) => [6, 9, 14].some((k) => !glued(marked(t, k)) || /[《“（][^\u2060]|[^\u2060][》”）]|[》”）][，。！？；：]/.test(marked(t, k)) || unmarked(marked(t, k)) !== t));
+  ok(quoted.length > 60 && !loose.length, `${quoted.length} cards with a quote or a title in them: no line ends inside its marks (${loose.slice(0, 2)})`);
+  ok(!glued(marked("你最近一次心软，答应了吗？", 7)), "...and the others need nothing said");
+}
 {
   // the same words as lines for a brush (a card kept as a picture): all of them, in order, none too wide
   const em = (t: string) => [...t].reduce((w, c) => w + (/[\u2e80-\uffef“”…]/.test(c) ? 1 : 0.55), 0);
@@ -172,11 +181,11 @@ ok(OWN_MAX === SLIP_MAX && OWN_TEXT === SLIP_TEXT, "one phone and the rooms serv
 // 3b. cards this phone has met, in its own games and at tables online, come last
 {
   const { packMet, unpackMet } = await import("../src/shared/truthMet");
-  const some = [0, 7, 8, 341, 999, 1000, 1055, 2000, 2109];
+  const some = [0, 7, 8, 341, 999, 1000, 1055, 2000, 2109, 3000, 3041];
   ok([...unpackMet(packMet(some))].join() === some.join() && packMet([]) === "" && unpackMet("").size === 0, "places as a few letters, and back");
   const full = ["truth", "dare", "secret"].map((k) => packMet([1, 2, 3].flatMap((h) => (["xmas", "nye", "cny"] as const).flatMap((s) => placesOf(k as "truth", h as 1, s)))));
   ok(full.join().length < 1000, `every card there is: ${full.join().length} letters in one message`);
-  ok([null, 5, "!!", "a.b.c.d", "x".repeat(5000), {}].every((x) => unpackMet(x).size === 0) && unpackMet(packMet([-1, 1.5, 3000, 4])).size === 1, "anything else is no card at all");
+  ok([null, 5, "!!", "a.b.c.d.e", "x".repeat(5000), {}].every((x) => unpackMet(x).size === 0) && unpackMet(packMet([-1, 1.5, 4000, 4])).size === 1, "anything else is no card at all");
 
   const mild = placesOf("dare", 1, undefined);
   const order = freshFirst("dare", mild);
@@ -187,7 +196,8 @@ ok(OWN_MAX === SLIP_MAX && OWN_TEXT === SLIP_TEXT, "one phone and the rooms serv
   ok(had.every((at) => next.slice(0, 3).includes(at)), "the next game deals the other cards first");
   ok(!!cardAt("dare", next.at(-1)!)!.from && !cardAt("dare", next.at(-2)!)!.from, "with those from around the world spread among them");
   markMet("truth", placesOf("truth", 3, undefined)[0]);
-  for (const at of mild) markMet("dare", at);
+  // (the three it has met already aren't dealt again: one of them last in the list would be the first of the new round)
+  for (const at of mild.filter((x) => !had.includes(x))) markMet("dare", at);
   ok(unpackMet(readMet().dare).size === 0 && unpackMet(readMet().truth).size === 1, "once every card of a heat has come up it starts over with those, and with nothing else");
   // a phone from before kept them by their words
   store.delete("changle.truth.met.v2");
@@ -302,8 +312,12 @@ for (const kind of ["truth", "dare", "secret"] as const)
     // any other night, dealt from the end: one from around the world, two everyday ones, while they last
     const usual = woven(plain, (i) => cardAt(kind, i)).reverse();
     const abroad = usual.flatMap((i, n) => (cardAt(kind, i)!.from ? [n] : []));
+    const everyday = (i: number) => !cardAt(kind, i)!.from && !cardAt(kind, i)!.guest && !cardAt(kind, i)!.season;
     /** (for as long as there are everyday ones to go between) */
-    const until = usual.length - [...usual].reverse().findIndex((i) => !cardAt(kind, i)!.from);
+    const until = usual.length - [...usual].reverse().findIndex(everyday);
+    // ...and a piece of another game (data/truthGuests.ts) every sixth
+    const lent = usual.flatMap((i, n) => (cardAt(kind, i)!.guest ? [n] : []));
+    ok(kind === "dare" ? lent.length >= 8 && lent.every((n, k) => n === k * 6 + 2 || n >= until) : !lent.length, `${kind} ${heat}: ${lent.length} played with a piece of another game${kind === "dare" ? ", one card in six" : ""}`);
     ok(new Set(usual).size === plain.length && usual.length === plain.length && abroad.every((n, k) => n === k * 3 || n >= until), `${kind} ${heat}: one card in three comes from elsewhere, the first one too`);
     for (const s of ["xmas", "nye", "cny"] as const) {
       const places = placesOf(kind, heat, s);
@@ -312,11 +326,13 @@ for (const kind of ["truth", "dare", "secret"] as const)
       ok(places.length === plain.length + own.length && own.length >= least && own.every((i) => cardAt(kind, i)!.season === s && cardAt(kind, i)!.heat === heat), `${kind} ${heat}: ${own.length} for ${s}`);
       // dealt from the end: the first is the feast's, then one in three while they last, and every card once
       const pile = woven(places, (i) => cardAt(kind, i)).reverse();
-      const at = pile.flatMap((i, n) => (cardAt(kind, i)!.season ? [n] : []));
+      const at = pile.flatMap((i, n) => (cardAt(kind, i)!.season && !cardAt(kind, i)!.guest ? [n] : []));
+      const treats = pile.flatMap((i, n) => (cardAt(kind, i)!.guest ? [n] : []));
+      ok(treats.every((n, k) => n === k * 6 + 2 || n >= pile.length - [...pile].reverse().findIndex(everyday)), `${kind} ${heat} ${s}: a piece of another game one in six (${treats.length})`);
       ok(new Set(pile).size === places.length && pile.length === places.length && at.every((n, k) => n === k * 3), `${kind} ${heat} ${s}: one card in three, the first one too`);
       const far = pile.flatMap((i, n) => (cardAt(kind, i)!.from ? [n] : []));
-      const last = pile.length - [...pile].reverse().findIndex((i) => !cardAt(kind, i)!.from);
-      ok(far.every((n, k) => n >= last || (k < own.length ? n === k * 3 + 1 : k === 0 || n - far[k - 1] >= 2)), `${kind} ${heat} ${s}: and one from around the world right after it, never two running`);
+      const last = pile.length - [...pile].reverse().findIndex(everyday);
+      ok(far.every((n, k) => n >= last || (k < at.length ? n === k * 3 + 1 : k === 0 || n - far[k - 1] >= 2)), `${kind} ${heat} ${s}: and one from around the world right after it, never two running`);
     }
   }
 ok(woven([1, 2, 3], () => undefined).join() === "1,2,3", "a pile without any stays as it was shuffled");

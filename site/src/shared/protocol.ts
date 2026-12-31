@@ -10,6 +10,7 @@ import type { Clip } from "../data/dramaClips";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
 import type { From } from "../data/truthWorld";
+import type { Guest } from "../data/truthGuests";
 import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
@@ -271,6 +272,13 @@ export type RogueView = {
 export const TRUTH_FLIP_MS = 1600;
 /** Truth or dare, this game so far, per player: truths answered, dares done, whispers answered, passes, times named in a whisper. */
 export type TruthTally = { t?: number; d?: number; s?: number; p?: number; n?: number };
+/**
+ * 串场: a piece of another game, played in the middle of this one (data/truthGuests.ts): which, where it plays (the big screens, or the
+ * phone of `by`), since when, and whether somebody has asked it to get on with it (the lesson skipped).
+ */
+export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean };
+/** How it went: over, or (憋住别笑, 顶住了) held out or not. */
+export type TruthShown = "done" | "won" | "lost";
 export type TruthView = {
   id: "truth";
   /** 1 mild, 2 spicy, 3 extreme (特辣) */
@@ -298,6 +306,11 @@ export type TruthView = {
   season?: Season;
   /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
   from?: From;
+  /** ...or one played with a piece of another game: which, and, once it has been played, how it went */
+  guest?: Guest;
+  shown?: TruthShown;
+  /** the piece that is playing now (for a card, or because the host asked for one between two spins) */
+  show?: TruthShow;
   /** its place in its kind's list, for the phones that see it to remember they've met it (shared/truthMet.ts) */
   card?: number;
   /** 结算: the countries this game's cards came from, by flag */

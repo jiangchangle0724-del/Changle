@@ -128,6 +128,7 @@ jobs:
       - run: npx tsx tests/prompts-met.test.ts
       - run: npx tsx tests/prompts-fest.test.ts
       - run: npx tsx tests/truth.test.ts
+      - run: npx tsx tests/guests.test.ts
       - run: npx tsx tests/whodid.test.ts
       - run: npx tsx tests/king.test.ts
       - run: npx tsx tests/rogue-eye.test.ts

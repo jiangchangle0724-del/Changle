@@ -71,6 +71,8 @@ export interface HudView {
   qr: string;
   /** what this device still needs, once */
   setup: "sound" | "video" | "done" | "none";
+  /** a page that is new for every dance (act.tsx) wants the video's tap every time, and says so in a line of its own */
+  tapSays?: string;
   players: HudPlayer[];
   teams: [number, number] | null;
   /** the song the coach is showing in the lobby */
@@ -472,7 +474,10 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
         <div class="ask"><b>{tr("点一下屏幕，打开声音", "Tap the screen to turn the sound on")}</b><span>{tr("这台设备只当舞台，点这一下就好。选歌、开始都在手机上。", "This device is only the stage: one tap, and everything else is on the phones.")}</span></div>
       )}
       {v.setup === "video" && !v.solo && (
-        <div class="ask is-video"><b>{tr("再点一下左上角的视频", "Now tap the video in the top left")}</b><span>{tr("iPhone、iPad 和 Safari 要在视频上点过一次，歌才能出声。只要这一次。", "iPhones, iPads and Safari play a video's sound only after a tap on it. Just this once.")}</span></div>
+        <div class="ask is-video">
+          <b>{v.tapSays ?? tr("再点一下左上角的视频", "Now tap the video in the top left")}</b>
+          {!v.tapSays && <span>{tr("iPhone、iPad 和 Safari 要在视频上点过一次，歌才能出声。只要这一次。", "iPhones, iPads and Safari play a video's sound only after a tap on it. Just this once.")}</span>}
+        </div>
       )}
       {v.back && <a class="chip back" href={v.back}>{tr("回到桌子", "Back to the table")}</a>}
       {!v.solo && <div class="rotate">
