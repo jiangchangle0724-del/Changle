@@ -237,7 +237,7 @@ already routes email (above), so no DNS record changes. In the Cloudflare dashbo
 1. Settings: turn on **Subaddressing**, so that `money+<anything>@changle.ca` follows the rule for `money@changle.ca`.
 2. Routing rules, Custom addresses, **Create address**: `money@changle.ca`, action **Send to a Worker**, destination
    `moneylens`. The catch-all stays as it is (drop).
-3. Check: in MoneyLens, turn the inbox on (Import), mail an invented PDF to the address shown, and see it listed.
+3. Check: in MoneyLens, turn the inbox on (Import), mail an invented PDF, and an invented zip, to the address shown, and see them listed.
 
 To stop all email to the inbox at once: disable or delete that rule (the Shortcut way keeps working). One person's
 address is stopped by that person making a new one, or turning the inbox off. A message turned away is rejected with a

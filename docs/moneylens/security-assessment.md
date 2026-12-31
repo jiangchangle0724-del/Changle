@@ -3009,22 +3009,31 @@ only once it has taken the hash as this account's (`finishInboxStart`): a hash t
 given up (a new address, turning off, the account gone: `inbox_retired`), is refused with 409, so that nobody who
 learns an address, or its hash, can take it over and receive what is still sent to it (review finding 1). The person is
 shown `money+<secret>@changle.ca` and the steps for a
-Shortcut that posts a PDF to `https://<host>/inbox` with `Authorization: Bearer <secret>`.
+Shortcut that posts a file to `https://<host>/inbox` with `Authorization: Bearer <secret>`.
 
 **A file coming in.** By the Shortcut: `POST /inbox` (no cookie, no Origin; worker.ts `inboxPost`): refused unless the
-gate is open, the secret is one (`[a-z2-7]{32}`), the type is `application/pdf` (or octet-stream) and the body is at
-most 4 MB and starts with `%PDF-`; counted by the address's limiter (`ASKS`) before the registry is asked; the hash
+gate is open, the secret is one (`[a-z2-7]{32}`), the body is the file itself (not a form, JSON or a page), at most 4 MB,
+and a kind of file the app reads (below); counted by the address's limiter (`ASKS`) before the registry is asked; the hash
 must find an account on the gate's list. By email: Cloudflare Email Routing hands a message for `money+<secret>@changle.ca`
 (subaddressing, and a rule sending `money@changle.ca` to the Worker) to the Worker's `email` handler (`mailIn`), which first counts it on one count for all mail (`ASKS`, key `inbox-mail`,
 failing closed: mail has no address to count by; finding 2), finds the account the same way, asks that account's object
 whether a file would come in now (`inboxRoom`) before reading anything, and only then reads the message with postal-mime
-(`mailin.ts`; at most 30 MB, at most 5 PDFs, a PDF being what starts with `%PDF-`, whatever its name or type) and
+(`mailin.ts`; at most 30 MB, at most 5 files of the kinds the app reads) and
 rejects with a plain reason what is not taken, so that the sender's mail server tells the sender. Either way the
 account's object (`VaultDO.inboxDrop`) checks again that the account is let in as for a session (`admitted`: the gate,
 the owner's mark) and is not being emptied, that the vault exists and the hash is its inbox's (finding 3), and the limits
-(at most 30 waiting, 20 arriving in any 24 hours whatever became of them, 4 MB each), seals the PDF with its name, how
+(at most 30 waiting, 20 arriving in any 24 hours whatever became of them, 4 MB each), seals the file with its name, how
 it came and, for email, the sender (`src/core/inbox-seal.ts`), checks it all again after sealing (the key may have
 changed meanwhile), and keeps the sealed bytes in pieces of 1 MB (a Durable Object's row is at most 2 MB).
+
+**What is taken** (since 30 December 2026; before, PDFs only). `isStatement` (`src/server/inbox.ts`) goes by the first
+bytes, as the app does when it reads (`src/core/sniff.ts`): a PDF or an OFX file, whatever it is called; text (a CSV) and
+what starts as a zip (an Excel workbook, or a zip as Alipay and WeChat Pay mail them) from a Shortcut, which sends no
+name, and by email only under a name that says so (`.csv`, `.xlsx`, `.zip`): mail brings much else that is text or packed.
+Pictures, web pages, old `.xls` files and anything else are refused with the reason. The server looks at the first 4 KB
+and no further: it unpacks nothing, and does not know whether a zip has a password. A zip is opened on the device, in the
+readers' worker, with the password the person types there, under the limits it has for a chosen one (1.36); each
+statement in it is looked at before it is saved, and the zip leaves the inbox once all of it is in.
 
 **The seal.** For each file a new ECDH P-256 key pair; HKDF-SHA-256 over the shared secret, with both public keys as
 salt and a fixed label as info; AES-256-GCM with a random 96-bit IV and the drop's id as additional data (so a sealed
@@ -3053,15 +3062,15 @@ request; nothing of it is logged (OBS-1: only the kind of an error).
 
 | Threat | What happens | What limits it |
 | --- | --- | --- |
-| The address or the Shortcut's value gets out | Anyone can send PDFs to the inbox | They can only add files, never read or delete them; 30 waiting and 20 a day; each is shown with how it came and its sender before it is imported; the person decides; "make a new address" stops the old secret at once |
-| A PDF made to harm the reader | Opened in the browser like a chosen file | The same readers, in their worker, with their limits (IMP-4, IMP-5); nothing is imported before the preview |
+| The address or the Shortcut's value gets out | Anyone can send files to the inbox | They can only add files, never read or delete them; 30 waiting and 20 a day; each is shown with how it came and its sender before it is imported; the person decides; "make a new address" stops the old secret at once |
+| A file made to harm the reader (a PDF, a zip that unpacks without end) | Opened in the browser like a chosen file | The same readers, in their worker, with their limits (IMP-4, IMP-5; 1.36 for zips); nothing is imported before the preview; the server unpacks nothing |
 | Mail in transit | The message is plain email until the Worker seals it: the person's mail provider and Cloudflare's email service handle it, and may keep records (Email Routing's activity log shows who sent what to whom) | Said in the privacy notice (version 5); the Shortcut way does not pass through email |
 | Someone guesses a secret, or floods the mail | 160 bits; mail to random addresses | The address limiter counts `/inbox`; one count for all mail before the registry is asked; the room asked before a message is read |
 | Taking an address over | Someone who learns an address, or its hash, asks `inbox/start` with it and their own key | The registry takes a hash for one account only, and never one given up; the object keeps a key only after that (finding 1) |
 | A stale registry entry | The hash finds an account whose inbox changed | The account's object decides: its own key and hash, checked before and after sealing |
 | Turning on races a lock or a sign-out | Between the registry taking the new hash (and retiring the old one) and the object keeping the key, the session is locked or ends | The object refuses and keeps the old key, so a new address asked for at that moment leaves the old one retired; accepted (a few milliseconds, and the person is told it did not work): asking again for a new address mends it |
 | Filling Cloudflare's free allowances | Each file is a few rows and a few megabytes | 30 waiting and 20 a day per account; 30 days at most |
-| CPU on the Free plan (LIM-1) | Reading a large message or sealing 4 MB | Native WebCrypto for the seal; at most 5 PDFs and 30 MB a message; a message cut off is rejected, and the sender told |
+| CPU on the Free plan (LIM-1) | Reading a large message or sealing 4 MB | Native WebCrypto for the seal; at most 5 files and 30 MB a message; a message cut off is rejected, and the sender told |
 
 **Requirements and texts that change.** IMP-7 (a file sent to the inbox is kept, sealed, for at most 30 days) and the
 new IMP-10. The privacy notice, version 5: statement files chosen on the device are never uploaded, those sent to the

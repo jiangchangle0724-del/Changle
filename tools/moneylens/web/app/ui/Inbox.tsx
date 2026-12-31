@@ -1,7 +1,7 @@
 // The inbox on the Import screen (assessment 1.33; src/app/inbox.ts): statements sent by email or from the iPhone share
 // sheet, waiting to be imported; turning it on, its address, the Shortcut's steps, a new address, turning it off.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { addressOf, deleteDrops, inboxOf, listDrops, openWaiting, startInbox, stopInbox, type Drop, type Failed } from "../../../src/app/inbox";
+import { addressOf, deleteDrops, inboxOf, listDrops, nameOf, openWaiting, startInbox, stopInbox, type Drop, type Failed } from "../../../src/app/inbox";
 import type { DropHead } from "../../../src/core/inbox-seal";
 import type { Ask } from "../../../src/app/door";
 import type { Store } from "../../../src/vault/sync";
@@ -38,11 +38,11 @@ function CopyField({ id, label, value }: { id: string; label: Key; value: string
 const sizeText = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 /**
- * `open`: a waiting statement goes into the import as a chosen file does; once saved, the screen deletes it from the
- * server (Import.tsx). `openAll`: all of them do, together (one that cannot be opened comes without its file). Turning the inbox on or off is synced at once, so that the record of its key reaches the
- * person's other devices.
+ * `take`: what waits goes into the import as chosen files do, one or all of it (one that cannot be opened comes without
+ * its file); once saved, the screen deletes it from the server (Import.tsx). Turning the inbox on or off is synced at
+ * once, so that the record of its key reaches the person's other devices.
  */
-export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Store; open: (file: File, drop: string) => void; openAll: (all: { file: File | null; drop: string }[]) => void }) {
+export function InboxPanel({ ask, store, take }: { ask: Ask; store: Store; take: (all: { file: File | null; drop: string }[]) => void }) {
   const [state, setState] = useState<{ on: boolean; drops: Drop[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ tone: "error" | "done"; key: Key } | null>(null);
@@ -85,23 +85,23 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
   const fileOf = async (drop: Drop): Promise<File | null> => {
     const ahead = opened[drop.id];
     const it = ahead && ahead !== "failed" ? ahead : inbox && (await openWaiting(inbox, drop.id));
-    return it ? new File([new Uint8Array(it.file)], it.head.name || "statement.pdf", { type: "application/pdf" }) : null;
+    return it ? new File([new Uint8Array(it.file)], nameOf(it.head, it.file)) : null;
   };
-  const take = async (drop: Drop): Promise<void> => {
+  const takeOne = async (drop: Drop): Promise<void> => {
     if (!inbox) return;
     setBusy(true);
     const file = await fileOf(drop);
     if (!alive.current) return;
     setBusy(false);
     if (!file) return void setSaid({ tone: "error", key: "inboxNotOpened" });
-    open(file, drop.id);
+    take([{ file, drop: drop.id }]);
   };
   const takeEvery = async (drops: Drop[]): Promise<void> => {
     if (!inbox) return;
     setBusy(true);
     const all: { file: File | null; drop: string }[] = [];
     for (const drop of drops) all.push({ file: await fileOf(drop), drop: drop.id });
-    if (alive.current) openAll(all);
+    if (alive.current) take(all);
   };
 
   // (on here and on the server: on; the record without the server's half, or the other way round, is put right by turning it on again)
@@ -132,7 +132,7 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
                     {it === "failed" ? " · " + t("inboxCantOpen") : ""}
                   </span>
                   <span class="inbox-drop-ways">
-                    <button type="button" class={state.drops.length > 1 ? "btn btn-quiet btn-small" : "btn btn-primary btn-small"} disabled={busy} onClick={() => void take(drop)}>{t("inboxImport")}</button>
+                    <button type="button" class={state.drops.length > 1 ? "btn btn-quiet btn-small" : "btn btn-primary btn-small"} disabled={busy} onClick={() => void takeOne(drop)}>{t("inboxImport")}</button>
                     <button type="button" class="btn btn-quiet btn-small" disabled={busy} onClick={() => void run(() => deleteDrops(ask, [drop.id]), "inboxDeleted")}>{t("inboxDelete")}</button>
                   </span>
                 </li>;

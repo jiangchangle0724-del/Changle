@@ -976,13 +976,31 @@ try {
   await homeTitle(page).waitFor();
   await page.getByRole("button", { name: "导入账单" }).click();
   await inboxPanel.getByText("还没收到账单。").waitFor();
+  // (what a payment app mails: a zip with a password, sent on from the phone without a name. Left out for now it still
+  // waits; opened, what is in it is looked at as from a chosen zip, and it goes from the inbox by the person's hand)
+  const bill = zipOf([{ name: "微信支付账单流水文件.xlsx", lock: { password: "482913", bits: 256 }, from: wechatFile([{ at: "2026-11-27 16:48:09", kind: "商户消费", who: "云朵咖啡", what: "拿铁", way: "支出", yuan: 25.5 }], { from: "2026-11-01", to: "2026-11-28" }) }]);
+  assert.equal(await page.evaluate(async ([secret, bytes]) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/zip", Authorization: `Bearer ${secret}` }, body: new Uint8Array(bytes as number[]) })).status, [inboxSecret, [...bill]] as const), 201);
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await waiting.getByRole("button", { name: "导入", exact: true }).click();
+  await page.getByRole("heading", { name: "这个压缩包要密码", exact: true }).waitFor();
+  await page.getByRole("button", { name: "不开这一份", exact: true }).click();
+  await waiting.getByRole("button", { name: "导入", exact: true }).click();
+  await page.locator("#unzip-password").fill("482913");
+  await page.keyboard.press("Enter");
+  await page.getByText("存进：微信支付", { exact: true }).waitFor();
+  await page.getByText("和文件里写的收支合计对上了。", { exact: true }).waitFor();
+  await back(page);
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await waiting.getByRole("button", { name: "删除", exact: true }).click();
+  await inboxPanel.getByText("还没收到账单。").waitFor();
   await inboxPanel.getByRole("button", { name: "关掉", exact: true }).click();
   await inboxPanel.getByText("关掉后地址和快捷指令都会失效，还没导入的账单会被删除。").waitFor();
   await inboxPanel.getByRole("group").getByRole("button", { name: "关掉", exact: true }).click();
   await inboxPanel.getByText("关掉了。").waitFor();
   assert.equal(await page.evaluate(async (secret) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}` }, body: "%PDF-1.4 invented" })).status, inboxSecret), 401);
   await page.getByRole("button", { name: "首页", exact: true }).click();
-  console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, two taken together, turned off");
+  console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, two taken together, a payment app's zip opened with its password, turned off");
   // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
   // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
   await page.getByRole("button", { name: "导入账单" }).click();

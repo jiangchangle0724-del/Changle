@@ -1128,7 +1128,9 @@ test("the inbox on the platform: a secret lets a PDF in, sealed at once; only it
     assert.deepEqual(await said(await post({})), [401, "no-inbox"]);
     assert.deepEqual(await said(await post({ Authorization: `Bearer ${newInboxToken()}` })), [401, "no-inbox"]);
     assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}`, "Content-Type": "text/html" })), [415, "content-type"]);
-    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` }, new TextEncoder().encode("<html>not a pdf</html>"))), [415, "not-pdf"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` }, new TextEncoder().encode("<html>not a statement</html>"))), [415, "not-statement"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}`, "Content-Type": "image/png" }, new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]))), [415, "not-statement"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data; boundary=x" })), [415, "content-type"]);
     assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` }, new Uint8Array(4 * 1024 * 1024 + 1).fill(37))), [413, "too-big"]);
     assert.equal((await send(run, "/inbox", null, new Map(), { method: "GET", origin: null })).status, 405);
     assert.equal((await post({ Authorization: `Bearer ${token}`, "X-Name": encodeURIComponent("invented 账单.pdf") })).status, 201);
@@ -1160,7 +1162,9 @@ test("the inbox on the platform: a secret lets a PDF in, sealed at once; only it
     for (const file of files) assert.equal(readFileSync(file).indexOf(Buffer.from(MARKER, "utf8")), -1, `${file} holds the statement`);
     // deleted, then the inbox turned off: the secret lets nothing in
     assert.deepEqual(((await (await call("inbox/delete", owner.jar, { ids: [id] })).json()) as { deleted: number }).deleted, 1);
-    assert.equal((await post({ Authorization: `Bearer ${token}` })).status, 201);
+    // (a bank's table and a payment app's zip are taken as a PDF is, by what they are and not by what the phone calls them)
+    assert.equal((await post({ Authorization: `Bearer ${token}`, "Content-Type": "text/csv" }, new TextEncoder().encode("Date,Description,Amount\n2026-11-02,INVENTED SHOP,-4.50\n"))).status, 201);
+    assert.equal((await post({ Authorization: `Bearer ${token}`, "Content-Type": "application/x-invented" }, new Uint8Array([0x50, 0x4b, 3, 4, 20, 0, 1, 0]))).status, 201);
     assert.equal((await call("inbox/stop", owner.jar)).status, 200);
     assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` })), [401, "no-inbox"]);
     assert.deepEqual(((await (await call("inbox", owner.jar)).json()) as { on: boolean; drops: unknown[] }), { ok: true, on: false, drops: [], limits: { fileBytes: 4 * 1024 * 1024, waiting: 30, keepDays: 30 } });

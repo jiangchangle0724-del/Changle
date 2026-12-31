@@ -14,6 +14,7 @@
 import type { Db } from "./chunks";
 import { isInboxHash, isPublicKey } from "../core/inbox-seal";
 import { isId } from "../core/ids";
+import { sniff } from "../core/sniff";
 
 export const INBOX = {
   /** The largest file taken (a bank's statement is a few hundred kilobytes; a scanned one a few megabytes). */
@@ -29,6 +30,19 @@ export const INBOX = {
 } as const;
 
 const DAY = 86_400_000;
+
+/**
+ * Is it a file the app reads statements from (src/core/sniff.ts)? A PDF or an OFX file says so in its first bytes,
+ * whatever it is called. A table as text (CSV), a spreadsheet and a zip do not: mail brings much else that is text or
+ * packed (a signature's note, a calendar's entry, a letter), so where the file has a `name` that has to say it too. Told
+ * from the first bytes and the name alone: nothing is unpacked or read here, a zip with a password least of all.
+ */
+export function isStatement(bytes: Uint8Array, name?: string): boolean {
+  const what = sniff(bytes);
+  if (what.kind === "pdf" || what.kind === "ofx") return true;
+  if (what.kind === "text") return name === undefined || /\.csv$/i.test(name);
+  return what.kind === "unsupported" && what.why === "archive" && (name === undefined || /\.(?:zip|xlsx)$/i.test(name));
+}
 
 export function inboxTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_key (one INTEGER PRIMARY KEY CHECK (one = 1), public BLOB NOT NULL, hash TEXT NOT NULL, made INTEGER NOT NULL)`);
