@@ -6,6 +6,7 @@ import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
+import type { Play } from "../data/kingKit";
 import type { Clip } from "../data/dramaClips";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
@@ -640,6 +641,8 @@ export type DrawView = {
   drew?: string[];
   /** After a round, who draws next (null: that was the lap's last round). */
   upnext?: string | null;
+  /** One word in the middle of another game (国王游戏): no laps, no points, and then back to it. */
+  once?: boolean;
   /** At the lap's end: its rounds, in order, and its awards. */
   rounds?: { round: number; drawer: string; word: T; solved: string[]; left: boolean }[] | null;
   awards?: DrawAward[] | null;
@@ -656,12 +659,17 @@ export const DRAW_ROUND_MS = 60_000;
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
 export type KingFrom = { flag: string; place: T; name: T };
 /** `fate`: it's left to the reels (data/kingFate.ts), and its words only tease */
-/** `dance`: they dance it (data/kingDance.ts), taught on the spot; `all`: everyone does, and no numbers are called */
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean; dance?: string; all?: boolean };
+/** `dance`: they dance it (data/kingDance.ts), taught on the spot; `play`: it's a turn of another game (data/kingPlay.ts); `all`: everyone does, and no numbers are called */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean; dance?: string; all?: boolean; play?: Play };
 /** 天意: what's said until the ones called are found, the reels, and where each of them stops (`cmd.raw` has it all written out). */
 export type KingFate = { tease: T; reels: readonly (readonly T[])[]; at: number[] };
 /** Where a borrowed dance is: being taught, being danced, done. */
 export type KingDancing = "learn" | "dance" | "over";
+/**
+ * How a turn of another game came out: who won it and who lost it (nobody lost: it went right, or they drew level).
+ * `word`: what was drawn. `off`: it was called off, or whoever it was about has left: it doesn't count.
+ */
+export type KingPlayed = { win: string[]; lose: string[]; word?: T; off?: boolean };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -671,7 +679,7 @@ export type KingView = {
   pulledIds: string[];
   king: string | null;
   /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from; `id`: which order it is, for the phones to remember they've heard it */
-  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate; dance?: string; all?: boolean } | null;
+  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate; dance?: string; all?: boolean; play?: Play } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
@@ -695,6 +703,11 @@ export type KingView = {
    * `skip`: they've had enough of it, on with the music; `off`: that's it. `say`: how it's going, from whichever screen has it.
    */
   dance?: { at: number; by: string; tv?: boolean; quick?: boolean; skip?: boolean; off?: boolean; say?: KingDancing } | null;
+  /**
+   * A turn of another game, on every screen since `at`: `v` is that game as this phone sees it, played by `who` (the
+   * others look on) and run by the king. Then how it came out (`over`, and `v` is gone).
+   */
+  play?: { at: number; game: Play["game"]; who: string[]; v: DrawView | TuneView | null; over?: KingPlayed } | null;
   /** the last revolt this round: the crown tossed between the king and one who won't */
   revolt?: { who: string; wins: boolean; at: number } | null;
   /** the king of the hand before */
@@ -1215,6 +1228,8 @@ export type TuneView = {
   mood: string;
   /** the pool the host picked has no songs: pick another */
   noSongs: boolean;
+  /** a few songs in the middle of another game (国王游戏), and then back to it */
+  once?: boolean;
   /** quiz: who has answered (not what), this phone's own pick, and at the reveal everyone who got it */
   answered: string[];
   mine: number | null;

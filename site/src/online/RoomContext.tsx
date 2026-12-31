@@ -82,6 +82,8 @@ type RoomApi = {
   pens: PenaltyEvent[];
   drank: Record<string, string[]>;
   dismissPen: (id: string) => void;
+  /** the table as it is, for a screen that sees it changed (RoomAs) */
+  real?: RoomApi;
 };
 
 const Ctx = createContext<RoomApi | null>(null);
@@ -372,6 +374,22 @@ export function useRoom() {
   const c = useContext(Ctx);
   if (!c) throw new Error("useRoom outside RoomProvider");
   return c;
+}
+
+/**
+ * Another game's screens inside this one's, as if it were on at this table: 国王游戏 borrows 你画我猜 and 猜歌名 for a turn
+ * (party/king/play/). `as`: what they see changed (whose turn it is to play or look on, where their moves go).
+ */
+export function RoomAs({ as, children }: { as: Partial<RoomApi>; children: ReactNode }) {
+  const room = useRoom();
+  const value = useMemo(() => ({ ...room, ...as, real: room }), [room, as]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** In there, whatever is about the table itself (who sits here, who hosts, the way out) has it as it is. */
+export function RoomReal({ children }: { children: ReactNode }) {
+  const room = useRoom();
+  return room.real ? <Ctx.Provider value={room.real}>{children}</Ctx.Provider> : children;
 }
 
 /** The room, or null on a page that plays on one phone without one (戏精大赏's one-phone game reuses room screens). */

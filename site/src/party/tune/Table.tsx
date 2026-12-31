@@ -75,6 +75,8 @@ type Props = {
   /** this song won't play: another in its place */
   onDead: (round: number) => void;
   onEnd: (log: RoundLog[]) => void;
+  /** a few songs in the middle of another game (国王游戏): after the last one it goes back there, by itself too */
+  back?: string;
 };
 
 /**
@@ -87,7 +89,7 @@ type Props = {
  * yourself away, and drink). When the title is out, whoever got it guesses whose it was, on the same pads: a
  * point if they're right, one for its owner if they're not. Nobody knew it: that's on the owner, who drinks.
  */
-export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, setScores, saved, eager = false, keepWith, from, onRound, onWrong, onDead, onEnd }: Props) {
+export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, setScores, saved, eager = false, keepWith, from, onRound, onWrong, onDead, onEnd, back }: Props) {
   const { lang, setSound } = useStore();
   const zh = lang === "zh";
   const say = useSaid();
@@ -499,7 +501,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
   const go = useRef(onward);
   go.current = onward;
   useEffect(() => {
-    if (step !== "reveal" || !auto || last || !over) return;
+    if (step !== "reveal" || !auto || (last && !back) || !over) return;
     const id = window.setTimeout(() => (covered() ? setAuto(false) : go.current()), own.length ? NEXT_MS - 1500 : NEXT_MS);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -720,9 +722,9 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
       {step === "reveal" ? (
         <>
           {/* (staying with this one: then the whole of it is a tap away) */}
-          {over && ((!last && auto) || track?.link) ? (
+          {over && (((!last || back) && auto) || track?.link) ? (
             <TuneAction>
-              {!last && auto ? (
+              {(!last || back) && auto ? (
                 <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={() => setAuto(false)}>
                   {zh ? "多听一会儿" : "Keep it playing"}
                 </button>
@@ -740,8 +742,8 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
                 {zh ? "猜不出，直接看" : "No idea, show us"}
               </button>
             ) : (
-              <button type="button" className={`btn btn-primary btn-lg btn-block tb-next ${auto && !last && over ? "is-running" : ""}`} style={{ ["--next" as string]: `${own.length ? NEXT_MS - 1500 : NEXT_MS}ms` } as CSSProperties} disabled={!over} onClick={() => afterTap(onward)}>
-                {last ? (zh ? "看结果" : "Scores") : zh ? "下一首" : "Next song"}
+              <button type="button" className={`btn btn-primary btn-lg btn-block tb-next ${auto && (!last || back) && over ? "is-running" : ""}`} style={{ ["--next" as string]: `${own.length ? NEXT_MS - 1500 : NEXT_MS}ms` } as CSSProperties} disabled={!over} onClick={() => afterTap(onward)}>
+                {last ? (back ?? (zh ? "看结果" : "Scores")) : zh ? "下一首" : "Next song"}
                 <ChevronRight size={20} aria-hidden="true" />
                 {over && <Tick />}
               </button>

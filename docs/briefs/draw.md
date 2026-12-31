@@ -135,6 +135,7 @@
 ## 交给别的对话
 
 - 平台 · 大屏、平台 · 首页与上线（2026-12-31，传画，知会一下）：`tv/show.tsx` 的 `TvShow` 多了 `name`（同一个游戏的另一种玩法有自己的名字），`tv/views.tsx` 的 `publicView` 把传画里只给一个人看的 `task` 拿掉；`home/GameModes.tsx` 你画我猜的卡片多了一个按钮；后台「数据」多了 `draw-pass`。
+- 来自 游戏 · 国王游戏（2026-12-31，知会，PR #2778）：国王能借你画我猜画一题，画完回到国王游戏。用的就是你们的规则和画面，只加了一个开关：`DrawView.once`（只有借走的时候有）。有它的时候 `online/games/NetDraw.tsx`、`TvDraw.tsx` 不写分数、不写第几轮、不写「下一个画」，揭晓以后写「回大殿」，自己回去；`party/draw/People.tsx` 多一个 `points`（不写就和以前一样），`styles/draw-wall.css` 多一小段 `.is-timed`。你们自己的牌局一个字都没变。服务器上 `engine/games/draw.ts` 没动，国王游戏把它装在里面跑。单机的那一题是 `party/king/play/OneDraw.tsx`，用你们的零件（盖子、三张词、霓虹画板、笔）另拼的一张，没有积分。以后改规则或者画面，跑一下 `tests/engine.test.ts` 里 `king: a turn of…` 和 `ONLY=draw python3 scripts/king_play_check.py net`。
 - 每个网页自己带第一张图的（`scripts/openings.ts`、`openingWish.ts`、`openingGuess.ts`）：Safari 在整页下载完以前不走任何动画，带 `backwards` 的入场动画会让字和按钮一直看不见，网越慢等得越久（2026-12-23 在 Safari 的引擎里看到的）。第一张图里的东西要 `animation: none`，像 `draw-friend.css` 的 `.is-glass`。
 - 每个把链接交给手机分享面板的（2026-12-24；在苹果的模拟器里用手指试出来的）：`navigator.share` 里 `text` 和 `url` 一起给，iPhone 面板里的「拷贝」放进剪贴板的是两样，第一样是话，粘贴出来就只有话，链接没了（iOS 26.5）。只给链接，粘贴出来就是链接：网页的输入框里试了（iOS 26.5 和 27），「信息」里长按再点粘贴也试了，是一张链接卡片（26.5）。没在真的微信里试过。全站都改好了（#2561、#2692）。以后新写的：主站用 `site/src/lib/passOn.ts` 的 `withLink(话, 链接)`，别的应用照样 iPhone 只给链接、话当标题。
 - 每个全屏的画面（2026-12-22，在苹果的模拟器里试出来的，Safari 26）：状态栏和工具栏的颜色是网页 `html`、`body` 的底色，`position: fixed` 的东西不会画到它们下面，所以画面顶上容易有一条硬边。上下各压一道渐变到 `var(--night)` 就没有了，照 `site/src/styles/draw-wall.css` 的 `.dg-edges`。点了才用到的文件（`import()`）在模拟器里要等 3 到 4 秒，大家还在看别的时候先拿好。
