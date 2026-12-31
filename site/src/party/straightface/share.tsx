@@ -10,9 +10,11 @@ import { haptic } from "../../lib/sfx";
 import { personColor } from "../../lib/people";
 import { trackShare } from "../../lib/track";
 import { canShare as sharesLinks, copyText } from "../../online/share";
+import { nyeNow } from "../../router";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
+import { PACK_ART } from "./art";
 import { headword } from "./Entry";
 import { pagesOf, type NightData, type NightRow } from "./Night";
 import type { NightPage } from "./picture";
@@ -20,6 +22,7 @@ import { points, useSay } from "./say";
 import { useCalmSheet } from "./sheet";
 import { moreSong } from "./song";
 import { S } from "./text";
+import { nightName } from "./tonight";
 import type { Who } from "./who";
 import { byFinger, inWeChat } from "../../split/share";
 
@@ -69,7 +72,7 @@ const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.
 type Link = { url: string; called: string; words: string };
 
 /** A button, and the sheet with the picture in it. `of`: what is on the picture; when that changes, it is another one. */
-export function DictionaryPicture({ of: on, label, title, page, link }: { of: string; label: string; title: string; page: () => Omit<NightPage, "lang" | "game" | "title" | "date" | "site" | "gel">; link?: Link }) {
+export function DictionaryPicture({ of: on, label, title, page, link }: { of: string; label: string; title: string; page: () => Omit<NightPage, "lang" | "game" | "title" | "date" | "badge" | "site" | "gel">; link?: Link }) {
   const say = useSay();
   const { lang } = useStore();
   const [open, setOpen] = useState(false);
@@ -87,14 +90,15 @@ export function DictionaryPicture({ of: on, label, title, page, link }: { of: st
     drawing.current = of;
     setFailed(false);
     try {
-      const now = new Date();
+      const now = nyeNow();
       const { drawNight } = await import("./picture");
       const canvas = await drawNight({
         ...page(),
         title,
         lang,
         game: game.name[lang],
-        date: now.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric" }),
+        date: nightName(now, lang) ?? now.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric" }),
+        badge: nightName(now, lang) && PACK_ART.newyear,
         site: "changle.ca",
         gel: game.gel,
       });

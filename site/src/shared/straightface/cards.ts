@@ -30,6 +30,8 @@ export function validateCard(c: Card): string[] {
   if (c.source && c.source !== "editorial" && !/^https?:\/\//.test(c.source)) errs.push(`${c.id}: source must be a URL or 'editorial'`);
   if (/\(|（/.test(c.term?.en ?? "") || /\(|（/.test(c.term?.zh ?? "")) errs.push(`${c.id}: term must not carry a gloss in brackets`);
   if (!c.pack) errs.push(`${c.id}: pack required`);
+  // it is printed like a dictionary: ‘ ’ and “ ”, never the typewriter's
+  for (const s of [c.term, c.definition, c.funFact, ...(c.bluffSeeds?.en ?? []), ...(c.bluffSeeds?.zh ?? [])].flatMap((x) => (typeof x === "string" ? [x] : [x?.zh ?? "", x?.en ?? ""]))) if (/['"]/.test(s)) errs.push(`${c.id}: ‘ ’ and “ ” instead of ' and ": ${s}`);
   return errs;
 }
 

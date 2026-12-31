@@ -4,7 +4,7 @@
 PR after the online one). Kept for the rules: the next cards follow the same ones.
 **2026-11-11 (upgrade 8):** 400 cards. Four new packs of 25 (Steve chose new packs): yueyu 粤语俚语
 and hangdang 老行当 for Chinese tables, animals 动物冷知识 for any table, oldjobs for English tables;
-each with its icon. The list below is the 17 packs of 2026-11-05; `PACKS` has all 21.
+each with its icon. **2026-12-30:** 37 more in a pack of their own, `newyear` 新年 (437 cards). The list below is the 17 packs of 2026-11-05; `PACKS` has all 22.
 
 **Files:** `site/src/data/straightface.ts` only (the `CARDS` array; `PACKS`, `PACK_NAMES` and
 `PACK_AUDIENCE` stay). A new pack also needs a picture in `site/src/party/straightface/art/packs/`
@@ -42,6 +42,9 @@ The cards there are the model: copy their shape, their length and their tone. Th
 - `source`: a page that opens (Wikipedia, Wiktionary, Oxford's word-of-the-year pages, a city or
   museum page); when there is none (Chinese internet slang often), `"editorial"`, and list those
   ids in the PR.
+- Quotes are a printer's: ‘ ’ and “ ”, never the keyboard's (the validator refuses those).
+- `when: "nye" | "cny"` only in the pack `newyear` (2026-12-30): which New Year the word is about. On those days
+  (`site/src/shared/season.ts`) the pack is on by itself, and the other New Year's words wait for theirs.
 - `adult: true` only for sexual or drug content. Alcohol vocabulary (Mickey, Two-four, Caesar) is
   not adult.
 - Never: a real private person's name; politics; religion; jokes at a region or an ethnic group;

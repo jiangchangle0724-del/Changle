@@ -1,11 +1,12 @@
 """Seven pictures (3:4, 1242 x 1656): cover, solo, blank, talk, caught, night, answer (README.md).
 
 usage: python3 scripts/serious_film/pictures.py [names]
+       CARD=gn-touqing python3 scripts/serious_film/pictures.py    (the post before the Lunar New Year: POSTS)
 """
 import os
 import sys
 
-from stage import OUT, page
+from stage import CARD, OUT, page
 from camera import Kit
 
 W, H, S = 480, 640, 1242 / 480
@@ -26,7 +27,21 @@ def screen(k, state, big, small, css="", rest=372, wait=2300):
     return g
 
 
-ANSWERS = ["开去西雅图的火车", "一款本地精酿啤酒", "一家水果货运公司", "连下几天的暴雨"]
+# what is said about the word of each post. `solo`: another word, for whoever plays alone, and the number that deals who says what about it
+POSTS = {
+    "pineapple-express": {
+        "ask": "住温哥华的，<em>请答题</em>", "word": "菠萝快车", "sub": "Pineapple Express",
+        "answers": ["开去西雅图的火车", "一款本地精酿啤酒", "一家水果货运公司", "连下几天的暴雨"],
+        "bluff": "一款本地精酿，喝着有点酸", "means": "从夏威夷一路吹过来的暴雨", "solo": ("vc-vancouver-special", 58), "css": "",
+    },
+    "gn-touqing": {
+        "ask": "过年的词，<em>先答题</em>", "word": "偷青", "sub": "tōu qīng",
+        "answers": ["天没亮去山里挖竹笋", "偷偷把白头发染黑", "考试偷看同桌的卷子", "元宵夜偷菜，盼着挨骂"],
+        "bluff": "天没亮上山挖竹笋，嫩得很", "means": "被骂得越凶，这一年越走运", "solo": ("gn-laoshu", 58),
+        "css": ".quiz{background:radial-gradient(80% 60% at 50% 62%,rgba(255,132,66,.6),transparent 72%),linear-gradient(#a3121f,#3a0614 82%)}.quiz li i{background:#c8302f}",
+    },
+}
+POST = POSTS[CARD]
 COVER = """
 .quiz{position:fixed;inset:0;z-index:130;color:#f7f3ff;background:radial-gradient(80%% 60%% at 50%% 62%%,rgba(150,110,255,.62),transparent 72%%),linear-gradient(#1d0f4d,#0d0b20 80%%)}
 .quiz>*{position:absolute;margin:0}
@@ -46,16 +61,16 @@ COVER = """
 
 
 def cover(k):
-    g = page(k, {"phase": "peek"}, clock=False, css=COVER, w=W, h=H, scale=S)
-    rows = "".join(f"<li><i>{x}</i>{t}</li>" for x, t in zip("ABCD", ANSWERS))
-    g.evaluate("(h) => { const d = document.createElement('div'); d.className = 'quiz'; d.innerHTML = h; document.body.append(d); }", f'<h1>住温哥华的，<em>请答题</em></h1><div class="slip"><b>菠萝快车</b><small>Pineapple Express</small><ul>{rows}</ul></div><i class="mate b"></i><i class="mate a"></i><i class="mate c"></i>')
+    g = page(k, {"phase": "peek"}, clock=False, css=COVER + POST["css"], w=W, h=H, scale=S)
+    rows = "".join(f"<li><i>{x}</i>{t}</li>" for x, t in zip("ABCD", POST["answers"]))
+    g.evaluate("(h) => { const d = document.createElement('div'); d.className = 'quiz'; d.innerHTML = h; document.body.append(d); }", f'<h1>{POST["ask"]}</h1><div class="slip"><b>{POST["word"]}</b><small>{POST["sub"]}</small><ul>{rows}</ul></div><i class="mate b"></i><i class="mate a"></i><i class="mate c"></i>')
     g.wait_for_timeout(1500)
     return g
 
 
 def solo(k):
     """what whoever follows the link comes to: another word, and no answer to it here"""
-    g = page(k, solo=("vc-vancouver-special", 58), clock=False, css=CSS % 372 + ".solo{--fig:66px}.solo-word{gap:20px!important;padding-top:18px}.solo-stand{gap:10px!important}.solo-says{font-size:21px!important;padding:13px 20px 14px!important}.game-foot{display:none!important}", w=W, h=H, scale=S, head=TOP)
+    g = page(k, solo=POST["solo"], clock=False, css=CSS % 372 + ".solo{--fig:66px}.solo-word{gap:20px!important;padding-top:18px}.solo-stand{gap:10px!important}.solo-says{font-size:21px!important;padding:13px 20px 14px!important}.game-foot{display:none!important}", w=W, h=H, scale=S, head=TOP)
     g.evaluate("(h) => window.__cap(h)", f"<b>一个人：{GOLD % '你当裁判'}</b><small>三个人都说知道，只有一个没瞎编</small>")
     g.wait_for_selector(".solo-stand.is-heard", timeout=30000)
     g.wait_for_timeout(900)
@@ -64,7 +79,7 @@ def solo(k):
 
 def talk(k):
     g = screen(k, {"phase": "explain", "speaker": 2, "seen": True}, f"轮流{GOLD % '上台'}瞎编", "脸不红，心不跳，裁判随便问", ".sf-talk{transform:translateY(8px)}.sf-talk .wordline,.speakers-hint{visibility:hidden}")
-    g.evaluate("() => { const r = document.querySelector('.lect-up').getBoundingClientRect(); window.__bub('一款本地精酿，喝着有点酸', r.top - 12, r.left + r.width / 2); }")
+    g.evaluate("(said) => { const r = document.querySelector('.lect-up').getBoundingClientRect(); window.__bub(said, r.top - 12, r.left + r.width / 2); }", POST["bluff"])
     g.wait_for_timeout(700)
     return g
 
@@ -97,7 +112,7 @@ def night(k):
 
 
 def answer(k):
-    return screen(k, {"phase": "reveal", "seen": True}, f"答案是 {GOLD % 'D'}", "从夏威夷一路吹过来的暴雨", ".sf-result .sf-note,.standings small{display:none!important}")
+    return screen(k, {"phase": "reveal", "seen": True}, f"答案是 {GOLD % 'D'}", POST["means"], ".sf-result .sf-note,.standings small{display:none!important}")
 
 
 ALL = {"cover": cover, "solo": solo, "blank": blank, "talk": talk, "caught": caught, "night": night, "answer": answer}

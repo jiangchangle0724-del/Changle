@@ -71,10 +71,10 @@ for (const { path, file } of pages)
 // 一个人当裁判 (scripts/openingSerious.ts): its first page is the app's own, drawn while the site is built
 const ALONE = '/g/in-all-seriousness/play?c=solo';
 const ALONE_PARTS = ['.solo-bench > img', '.solo-bench i:nth-child(1)', '.solo-bench i:nth-child(3)', '.solo-hello .sf-title', '.solo-hello .sf-lead', '.solo-hello .sf-note', '.game-actions .btn'];
-// (and with Vancouver's words, where changle.ca/cidian leads; and by a friend's link, whose line only the app knows: it
+// (and with Vancouver's words, where changle.ca/cidian leads, and the New Year's, /guonian; and by a friend's link, whose line only the app knows: it
 // has room for one there, which is enough from 360 wide)
 const DARED = `${ALONE}_vancouver_d20811zh3000`;
-for (const at of [ALONE, `${ALONE}_vancouver`, DARED])
+for (const at of [ALONE, `${ALONE}_vancouver`, `${ALONE}_newyear`, DARED])
  for (const { width, height, isMobile, lang } of sizes.filter(({ width }) => at !== DARED || width >= 360))
   test(`${at} at ${width} by ${height}: the first picture is the app's`, async ({ browser }) => {
     const look = async (app: boolean) => {

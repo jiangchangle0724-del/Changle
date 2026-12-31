@@ -9,7 +9,7 @@ Needs Python with `playwright` and `Pillow`, `ffmpeg`, a Chinese font (Noto Sans
 
 ```
 cd site && npx vite --port 5173 --host 127.0.0.1 &
-python3 scripts/serious_film/pictures.py            # the seven pictures, a minute
+python3 scripts/serious_film/pictures.py            # the seven pictures, a minute (CARD=gn-touqing: those for the Lunar New Year)
 python3 scripts/serious_film/takes.py 60            # films the six takes, nine minutes (10 instead of 60: a rough one, two minutes)
 python3 scripts/serious_film/cut.py film.mp4        # cuts them together with the sound
 ```

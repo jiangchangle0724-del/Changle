@@ -18,6 +18,7 @@ import { inTwo, textEms } from "../src/party/straightface/fit";
 import { wrap } from "../src/party/straightface/lines";
 import { fiveMore, hearing, printOf, soloCards, todays } from "../src/party/straightface/soloDeal";
 import { addressFor, askedFor, dayOf, SELVES, WORDS as FIVE } from "../src/party/straightface/soloRules";
+import { nightName } from "../src/party/straightface/tonight";
 import { parse } from "../src/router";
 import { BRIEF_EN, BRIEF_ZH, NOT_HERE } from "../src/data/straightfaceBrief";
 import { soloFile, soloPath } from "../scripts/serious_words";
@@ -223,6 +224,33 @@ await test("straightface: a Chinese table starts with the Chinese packs, an Engl
   const g = reduce(createGame(mk(4), { ...DEFAULT_OPTIONS, packs: ["chengyu"] }, 7), { type: "START_ROUND" }, deps);
   const pub = publicView(g, deps);
   ok(pub.pack === "chengyu", `the public view carries the pack (${pub.pack})`);
+});
+
+await test("straightface: the picture kept of a New Year's night says which night it was", () => {
+  const on = (y: number, m: number, d: number) => (["zh", "en"] as const).map((lang) => nightName(new Date(y, m - 1, d, 23, 40), lang) ?? "-").join(" / ");
+  for (const [day, said] of [
+    [[2026, 12, 30], "- / -"],
+    [[2026, 12, 31], "2026年跨年夜 / New Year’s Eve 2026"],
+    [[2027, 1, 1], "2027年元旦 / New Year’s Day 2027"],
+    [[2027, 1, 2], "- / -"],
+    [[2027, 2, 4], "- / -"],
+    [[2027, 2, 5], "2027年除夕 / Lunar New Year’s Eve 2027"],
+    [[2027, 2, 6], "2027年大年初一 / Lunar New Year’s Day 2027"],
+    [[2027, 2, 7], "2027年正月初二 / Lunar New Year 2027, day 2"],
+    [[2027, 2, 15], "2027年正月初十 / Lunar New Year 2027, day 10"],
+    [[2027, 2, 16], "2027年正月十一 / Lunar New Year 2027, day 11"],
+    [[2027, 2, 20], "2027年元宵节 / Lantern Festival 2027"],
+    [[2027, 2, 21], "- / -"],
+    [[2028, 1, 25], "2028年除夕 / Lunar New Year’s Eve 2028"],
+  ] as const) ok(on(...(day as [number, number, number])) === said, `${day.join("-")}: ${on(...(day as [number, number, number]))}`);
+});
+
+await test("straightface: whatever a player reads has a printer's quotes, never a typewriter's", () => {
+  const said = (x: unknown): string[] => (typeof x === "string" ? [x] : Array.isArray(x) ? x.flatMap(said) : x && typeof x === "object" ? Object.values(x).flatMap(said) : []);
+  for (const [name, all] of Object.entries({ text: WORDS, asks: ASKS, tips: [BLUFF_TIPS, HONEST_TIPS], night: SENSES, brief: [BRIEF_ZH, BRIEF_EN] })) {
+    const typed = said(all).filter((s) => /['"]/.test(s));
+    ok(!typed.length, `${name}: ${typed.length} with a straight quote ${typed.slice(0, 3).join(" | ")}`);
+  }
 });
 
 await test("straightface: on New Year's nights its words come up first, and the other New Year's wait for theirs", () => {
@@ -1386,7 +1414,7 @@ await test("for one: five more are new ones; a link's word comes first", async (
 
 await test("for one: a link brings a friend's five, whenever it is opened", async () => {
   // (as Cloudflare does: the first line of _redirects that fits, :five put in where it goes)
-  const lines = readFileSync(new URL("../public/_redirects", import.meta.url), "utf8").split("\n").map((l) => l.split(" ")).filter(([from]) => from.startsWith("/cidian"));
+  const lines = readFileSync(new URL("../public/_redirects", import.meta.url), "utf8").split("\n").map((l) => l.split(" ")).filter(([from]) => /^\/(cidian|guonian)/.test(from));
   const leads = (address: string) => {
     const path = new URL(address).pathname;
     for (const [from, to] of lines) {
@@ -1418,6 +1446,7 @@ await test("for one: a link brings a friend's five, whenever it is opened", asyn
     ok(cards.every((c) => !askedFor(c.id).dare && askedFor(c.id).ids[0] === c.id), `${lang}: no card is taken for a friend's five`);
   }
   ok(leads("https://changle.ca/cidian").searchParams.get("c") === "solo_vancouver", "changle.ca/cidian: the day's own, of Vancouver's");
+  for (const at of ["guonian", "guonian/"]) ok(leads(`https://changle.ca/${at}`).searchParams.get("c") === "solo_newyear", `changle.ca/${at}: the day's own, of the New Year's`);
   ok(JSON.stringify(askedFor("")) === JSON.stringify({ ids: [], dare: null }), "nothing asked: the day's own");
   ok(askedFor("vancouver").pack === "vancouver" && !askedFor("vancouver").ids.length, "Vancouver's");
   ok(askedFor("newyear").pack === "newyear" && !askedFor("newyear").ids.length, "the New Year's");
