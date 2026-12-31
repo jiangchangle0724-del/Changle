@@ -74,6 +74,9 @@ final class Finger: XCTestCase {
       case "tap": here.tap()
       case "look": _ = send("/__look?id=\(id)", look())
       case "hold": here.press(forDuration: number("s"))
+      // (an experiment: Command-V in the app that's named, and what kinds of thing the clipboard holds)
+      case "key": XCUIApplication(bundleIdentifier: want["app"] as? String ?? "com.apple.mobilesafari").typeKey(want["key"] as? String ?? "v", modifierFlags: .command)
+      case "types": print("THE CLIPBOARD HOLDS", UIPasteboard.general.types, "a link:", UIPasteboard.general.hasURLs, "words:", UIPasteboard.general.hasStrings)
       case "pull": here.press(forDuration: number("s"), thenDragTo: place(number("tx"), number("ty")), withVelocity: XCUIGestureVelocity(rawValue: CGFloat(number("speed"))), thenHoldForDuration: number("end"))
       default: break
       }
