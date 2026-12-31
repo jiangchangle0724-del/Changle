@@ -259,7 +259,7 @@ export function Choose({
               <PenLine size={19} aria-hidden="true" />
               {zh ? "我自己说" : "My own"}
             </button>
-            <button key="dance" type="button" className="btn btn-quiet btn-lg kg-stack" onClick={() => setDances(true)}>
+            <button key="dance" type="button" className="btn btn-quiet btn-lg kg-stack" onClick={() => early() || setDances(true)}>
               <Music size={19} aria-hidden="true" />
               {zh ? "点支舞" : "A dance"}
             </button>

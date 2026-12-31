@@ -78,8 +78,9 @@ export function DanceAct({
   /** the page in there has said something (one that failed to load is a browser's own page: nobody needs to see that) */
   const [came, setCame] = useState(false);
   const failed = useRef(false);
-  const live = useRef({ dance, who, lang, sound, quick, by, open, onStep, onClose });
-  live.current = { dance, who, lang, sound, quick, by, open, onStep, onClose };
+  // (taught enough already when a TV comes back to it: then there too)
+  const live = useRef({ dance, who, lang, sound, quick: quick || skip, by, open, onStep, onClose });
+  live.current = { dance, who, lang, sound, quick: quick || skip, by, open, onStep, onClose };
   // (a page that didn't load is somebody else's, and asking it anything is an error)
   const page = () => {
     try {
