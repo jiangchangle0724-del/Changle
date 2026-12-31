@@ -19,6 +19,9 @@
  *
  * An iPhone gives its sound to one of two pages at a time, a page inside this one too: while YouTube's
  * player has it (打碟's big screen), ours isn't started at all, or its song would stop (`lendSound`).
+ *
+ * And at a table with a big screen a phone makes no sound at all: the big screen has it (`hush`). Everything
+ * the site plays asks here first, one way or the other (tests/one-sound.test.ts looks for what doesn't).
  */
 
 export type Bus = { c: AudioContext; out: GainNode; verb: GainNode; music: GainNode; dry: GainNode };
@@ -98,6 +101,11 @@ const GESTURES = ["touchend", "pointerup", "click", "keydown"] as const;
 let armed = false;
 /** another page's player inside this one has the phone's sound (`lendSound`): ours keeps quiet */
 let lent = false;
+/** the table's big screen has the sound (`hush`): this device keeps quiet; and what it says to its owner alone all the same (`ownEar`) */
+let hushed = false;
+let ears = 0;
+/** nothing here may sound at all */
+const shut = () => hushed && !ears;
 
 /** Who wants to know when sound can or can't play (the "tap for sound" line, the TV's gate). */
 const watchers = new Set<() => void>();
@@ -116,13 +124,13 @@ export function onAudioState(f: () => void) {
 let swiping = false;
 
 function onGesture(e?: Event) {
-  if (!enabled || lent || (swiping && e?.type === "touchend")) return;
+  if (!enabled || lent || shut() || (swiping && e?.type === "touchend")) return;
   askForPlaybackSession();
   startKeepAlive();
   // the last tap couldn't bring this context back: a new one, made inside this tap so it may start
   // (not more than once in a few seconds, should a new one not play either)
   if (stale && Date.now() - rebuiltAt > 5000) rebuild();
-  const b = bus();
+  const b = bus(true);
   if (!b) return;
   try {
     // a one-sample buffer played inside the gesture wakes Safari's output
@@ -224,8 +232,14 @@ function park() {
  * Stop the sound and start it again (an iPhone only: see the top of this file). Settles when it runs, or after
  * `ms`. For a moment when nothing plays, or when somebody says there is no sound: a game's next round, say.
  */
-export function refreshAudio(ms = 400): Promise<void> {
-  if (lent || !A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
+export const refreshAudio = (ms?: number) => (isIOS() && as !== "play-and-record" ? kickAudio(ms) : Promise.resolve());
+/**
+ * The same on whatever it is, before a dance game's first beat. Always this way and never by the context itself: while it
+ * is stopped the sound isn't lost (`restarting`). The big screen took it for that, asked for its click again, started the
+ * round over with the sound back, stopped it once more, and so on: 木头人蹦迪's music never came out of a TV (2026-12-30).
+ */
+export function kickAudio(ms = 400): Promise<void> {
+  if (lent || shut() || !A || A.c.state !== "running" || document.visibilityState === "hidden") return Promise.resolve();
   return settle(restart(A.c), ms);
 }
 
@@ -257,7 +271,7 @@ function wake() {
   const now = Date.now();
   if (now - wakeAt < 300) return;
   wakeAt = now;
-  if (lent) return;
+  if (lent || shut()) return;
   askForPlaybackSession();
   if (!A || !enabled) return;
   const c = A.c;
@@ -346,6 +360,49 @@ export function lendSound(on: boolean) {
   tell();
 }
 
+/** The sound may be heard again after all: at once where the page is allowed to, else with the next tap. */
+function resound() {
+  arm();
+  wakeAt = 0;
+  if (document.visibilityState === "visible") wake();
+}
+function silence() {
+  disarm();
+  park();
+}
+
+/**
+ * One table, one loudspeaker (Steve, 2026-12-26: 「联机大屏模式下，只应该大屏有声音」): with a big screen at the table the
+ * phones make no sound, whatever plays in the game they show. Ten of them answering it from ten places were noise,
+ * each a little late. Nothing starts, nothing is asked for ("tap for sound"), and it all comes back once the big screen
+ * is gone. Who is quiet when: online/oneSound.ts. (A phone's own switch, `setEnabled`, stays as its owner left it.)
+ */
+export function hush(on: boolean) {
+  if (hushed === on) return;
+  hushed = on;
+  if (!on) resound();
+  else if (!ears) silence();
+  tell();
+}
+
+/**
+ * What a phone says to its owner and nobody else while the big screen has the sound, where they can't see it: 林波舞's
+ * coach from their chest, 顶住了's glass from their forehead. The sound may be awake for as long as it's wanted (from
+ * before the tap it is to start in: an iPhone wants one), and only what asks for it by name (`bus(true)`) is heard.
+ * Gives back the way to end it.
+ */
+export function ownEar(): () => void {
+  if (!ears++ && hushed) resound();
+  let over = false;
+  return () => {
+    if (over) return;
+    over = true;
+    if (!--ears && hushed) silence();
+  };
+}
+/** The sound is the big screen's: not for this device to make. (`onAudioState` tells when that changes.) */
+export const isHushed = () => hushed;
+
 export function audioRunning() {
   return !!A && A.c.state === "running";
 }
@@ -356,7 +413,7 @@ export function audioRunning() {
  * game started silent until a tap). Any tap brings it back (the gestures armed above).
  */
 export function soundBlocked() {
-  return enabled && !lent && !!A && ((A.c.state !== "running" && !restarting) || stale);
+  return enabled && !lent && !shut() && !!A && ((A.c.state !== "running" && !restarting) || stale);
 }
 
 /**
@@ -364,7 +421,7 @@ export function soundBlocked() {
  * the site, Chrome once the site is a regular. Elsewhere it waits for a tap as before.
  */
 export function tryAudio() {
-  const b = bus();
+  const b = bus(true);
   if (!b) return;
   ticking(b.c, (ok) => {
     if (ok && A === b) {
@@ -381,7 +438,7 @@ export function setEnabled(on: boolean) {
   if (!A) return;
   if (!on) {
     if (A.c.state === "running") void settle(A.c.suspend());
-  } else if (A.c.state !== "running" && !lent) {
+  } else if (A.c.state !== "running" && !lent && !shut()) {
     void settle(A.c.resume());
     arm();
   }
@@ -408,8 +465,9 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number) {
   return buf;
 }
 
-export function bus(): Bus | null {
-  if (!enabled || lent || typeof window === "undefined") return null;
+/** The way in for every sound the site makes; null: none now. `own`: for this phone's owner alone, whatever the big screen plays (`ownEar`). */
+export function bus(own = false): Bus | null {
+  if (!enabled || lent || (hushed && !(own && ears)) || typeof window === "undefined") return null;
   try {
     if (!A) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -454,7 +512,7 @@ export function bus(): Bus | null {
       music.gain.value = 0.8;
       music.connect(out);
       c.onstatechange = () => {
-        if (c.state !== "running" && !lent) arm();
+        if (c.state !== "running" && !lent && !shut()) arm();
         tell();
       };
       A = { c, out, verb, music, dry };

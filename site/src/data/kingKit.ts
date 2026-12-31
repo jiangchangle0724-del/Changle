@@ -26,7 +26,8 @@ export type Fate = { order: T; reels: readonly (readonly T[])[] };
  * `toy`: the site's 3D toy that stands for it (public/art/v1/thumb). `custom`: the order when the table plays
  * for its own penalty instead of drinks. `season`: only on those nights. `fate`: its own words only tease.
  */
-export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: string; custom?: T; season?: Season; from?: From; fate?: Fate };
+/** `dance`: they dance it, taught on the spot (kingDance.ts); `all`: everyone at the table, whatever their number */
+export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: string; custom?: T; season?: Season; from?: From; fate?: Fate; dance?: string; all?: true };
 
 /**
  * One order as it's written down in kingHot.ts: id, picture, Chinese, English, and both again for a table with

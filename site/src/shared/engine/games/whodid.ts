@@ -1,4 +1,4 @@
-import { CARDS, catAt, isFamily, type Cat } from "../../../data/prompts";
+import { CARDS, catAt, deedIn, festAt, isFamily, isTonights, type Cat, type Fest } from "../../../data/prompts";
 import type { GameAction, HuntView } from "../../protocol";
 import { CARD_ROOM, fitCard, hasWho, promptsFlips } from "../../prompts";
 import { DEEDS_EACH, DEEDS_FROM, judge, payers, WHO_SHAKE, whoCounted, type Verdict, type WhoTally } from "../../whodid";
@@ -11,7 +11,7 @@ import { clean, type Api } from "../api";
  */
 
 /** Something someone at the table has done, as they handed it in. `at`: one of the deck's, by its place in CARDS.never. */
-type Deed = { id: number; by: string; zh: string; en: string; at?: number; cat?: Cat };
+type Deed = { id: number; by: string; zh: string; en: string; at?: number; cat?: Cat; season?: Fest };
 export type Hunt = {
   phase: "hand" | "guess" | "told" | "over";
   /** still to be read out, and the one that's out */
@@ -37,7 +37,7 @@ export const WHO_GUESS_MS = 60_000;
 export const newHunt = (used: number[] = []): Hunt => ({ phase: "hand", pile: [], up: null, given: {}, n: 0, seq: 0, used, votes: {}, verdict: null, cold: [], tally: {}, endsAt: 0 });
 
 /** What it needs from the game it belongs to (engine/games/prompts.ts): whose turn it is to read, and what the table plays with. */
-type Table = { hunt?: Hunt | null; reader: string; packs: Cat[] };
+type Table = { hunt?: Hunt | null; reader: string; packs: Cat[]; festive?: boolean };
 
 const everyoneIn = (h: Hunt, api: Api) => api.ids().every((id) => (h.phase === "hand" ? h.given[id] : h.votes[id]));
 /** Enough to begin with (or a round that was under way is picked up again). */
@@ -72,7 +72,8 @@ export function tell(s: Table, api: Api) {
   const who = payers(verdict, players);
   const delay = promptsFlips(players.length) + WHO_SHAKE + 1300;
   // (the card says who drinks, with the bag off and everyone talking: no big word over it, unless the table has to read what its own penalty is)
-  if (who.length) api.penalty(who, verdict.how === "cold" ? "everyone" : "sip", { zh: `我曾经${up.zh}`, en: `I have ${up.en}` }, { delay, quiet: !api.customPenalty });
+  const lead = deedIn(up.season);
+  if (who.length) api.penalty(who, verdict.how === "cold" ? "everyone" : "sip", { zh: `${lead.zh}${up.zh}`, en: `${lead.en} ${up.en}` }, { delay, quiet: !api.customPenalty });
 }
 
 /** One of 谁干的's own moves? Then it's done here (or turned away), and the cards' rules needn't look at it. */
@@ -86,8 +87,9 @@ export function huntAct(s: Table, pid: string, g: GameAction, api: Api): boolean
       let deed: Omit<Deed, "id" | "by"> | null = null;
       if (typeof g.at === "number") {
         const card = CARDS.never[g.at];
-        if (card && !card.off && !card.season && !hasWho(card) && !h.used.includes(g.at)) {
-          deed = { zh: card.zh, en: card.en, at: g.at, cat: catAt(card, s.packs) };
+        const tonight = card?.season ? isTonights(card, s.packs, s.festive === false ? null : festAt(api.now)) : true;
+        if (card && !card.off && tonight && !hasWho(card) && !h.used.includes(g.at)) {
+          deed = { zh: card.zh, en: card.en, at: g.at, cat: catAt(card, s.packs), ...(card.season && { season: card.season }) };
           h.used.push(g.at);
         }
       } else {

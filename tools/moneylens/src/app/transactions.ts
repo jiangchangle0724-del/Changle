@@ -10,7 +10,7 @@
  *
  * Nothing here touches the page or the network: tested on Node (tests/transactions.test.ts).
  */
-import { aliasFinder, classify, guessMerchant, haystack, phraseOf, previewRule, whoOf, type Classified, type Rule } from "../core/classify";
+import { aliasFinder, classify, entryFor, guessMerchant, haystack, phraseOf, previewRule, whoOf, type Classified, type Rule } from "../core/classify";
 import { isMove, moveName, said } from "../core/how";
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
@@ -23,12 +23,11 @@ import { fold, tidy } from "../core/text";
 import { lineMerchant } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
-import { DICTIONARY } from "./dictionary";
-import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns, unsureMoves } from "./ledger";
 import { onceFor } from "./once";
 import { tellerOf, type Told } from "./onemoney";
+import { DICTIONARY, ZH_NAMES } from "./shops";
 export { sameAccounts } from "./ledger";
 
 /**
@@ -93,15 +92,16 @@ export const matchesSearch = (txn: Txn, search: string, currency?: string): bool
   return holds(txn, words) && amountsHold(txn, amounts, currency);
 };
 
+/** The dictionary's names as a search reads them, English and Chinese (C29): worked out at the first search. */
+let known: ReadonlyMap<string, string> | undefined;
 /**
- * For a search, the dictionary's merchants whose names (English, and Chinese, C29) hold one of its words, as a finder
- * of the one that names a line: only these few are looked for in each line's words, not the whole dictionary.
+ * For a search, the names of the merchant a line is of, where the dictionary knows it: only where any merchant's name
+ * holds one of the words, so that most searches do not look at all.
  */
-function dictionaryFinder(words: readonly string[]): ((t: Txn) => { name: string } | undefined) | undefined {
-  if (!words.length) return undefined;
-  const named = DICTIONARY.map((e, i) => ({ id: String(i), phrase: e.phrase, name: `${e.name} ${ZH_NAMES[e.name] ?? ""}` }))
-    .filter((e) => { const names = searchable(e.name); return words.some((w) => names.includes(w)); });
-  return named.length ? aliasFinder(named) : undefined;
+function dictionaryFinder(words: readonly string[]): ((t: Txn) => string | undefined) | undefined {
+  const names = (known ??= new Map(DICTIONARY.map((e) => [e.name, searchable(`${e.name} ${ZH_NAMES[e.name] ?? ""}`)])));
+  if (!words.length || ![...names.values()].some((name) => words.some((w) => name.includes(w)))) return undefined;
+  return (t) => { const entry = entryFor(t, DICTIONARY); return entry && names.get(entry.name); };
 }
 
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -132,7 +132,7 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
   const dictionaryFor = dictionaryFinder(words);
   let found = txns(store, o.account)
     .filter((t) => kept.has(t.account))
-    .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)) || (dictionaryFor !== undefined && holds(t, words, dictionaryFor(t)?.name)))
+    .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)) || (dictionaryFor !== undefined && holds(t, words, dictionaryFor(t))))
     .filter((t) => amountsHold(t, amounts, kept.get(t.account)!.currency))
     .sort(newestFirst);
   let spent: number | undefined;

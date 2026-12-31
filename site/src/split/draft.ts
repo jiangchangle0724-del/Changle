@@ -86,13 +86,12 @@ export type Draft = {
 };
 
 /**
- * A new expense as it starts: paid by you (or whoever `payer` says, as when 谁该付下一笔 starts it;
- * or else the first on the roster), shared equally by everyone,
+ * A new expense as it starts: paid by you (or else the first on the roster), shared equally by everyone,
  * and in the currency of the last expense in the ledger at that one's rate, while that is recent.
  * On a trip everything is paid in the one currency, so it is picked once; an expense in the
  * ledger's own currency puts the next one back.
  */
-export function blankDraft(l: Ledger, me: string | undefined, now: number, payer?: string): Draft {
+export function blankDraft(l: Ledger, me: string | undefined, now: number): Draft {
   const everyone = l.members.map((m) => m.id);
   const last = boughtOf(l).at(-1);
   const lead = last && now - last.at <= RECENT ? paidInOf(last, l) : null;
@@ -102,7 +101,7 @@ export function blankDraft(l: Ledger, me: string | undefined, now: number, payer
     rate: lead ? lead.rate : "",
     asking: false,
     untouched: false,
-    payer: payer && everyone.includes(payer) ? payer : me && everyone.includes(me) ? me : everyone[0],
+    payer: me && everyone.includes(me) ? me : everyone[0],
     how: "equal",
     among: everyone,
     shares: {},
@@ -414,6 +413,9 @@ export function shareBy(d: Draft, how: How, l: Ledger, decimals: Decimals, rot =
   return { ...d, how, amounts: Object.fromEntries(everyone.flatMap((id, i) => (parts[i] ? [[id, fromMinor(parts[i], decimals)]] : []))), rest: everyone.filter((id) => who.includes(id)) };
 }
 
+/** Someone who came into the ledger while it is being recorded, in on it too, the way it is shared: one more who shares it equally, with one share, or with what the typed amounts leave. */
+export const withOneMore = (d: Draft, id: string): Draft => (d.how === "shares" ? { ...d, shares: { ...d.shares, [id]: 1 } } : d.how === "exact" ? { ...d, rest: [...(d.rest ?? []), id] } : { ...d, among: [...d.among, id] });
+
 /**
  * 按金额, with the figures nobody typed worked out: they share what the typed ones leave, evenly, so
  * one figure changed (or the total) still comes to the whole. When everyone's is typed, or what is
@@ -432,7 +434,8 @@ export function withRest(d: Draft, l: Ledger, rot = 0): Draft {
   everyone.forEach((id, i) => {
     if (rest.includes(id)) amounts[id] = parts[i] ? fromMinor(parts[i], decimals) : "";
   });
-  return { ...d, amounts, rest };
+  // (somebody added this moment isn't on the roster asked of here yet: they keep their place, for when they are)
+  return { ...d, amounts, rest: [...rest, ...d.rest.filter((id) => !everyone.includes(id))] };
 }
 
 /** 按金额: one person's figure typed; emptied, they share the rest again. */

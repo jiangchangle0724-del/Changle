@@ -251,6 +251,10 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
   last throw has played on the screens and no question is up (`dueWorld` in `src/room/room.ts`); the
   computer waits for it. Tests set `worldEvery` and `worldOrder` (rooms, with `ALLOW_TEST_SETTINGS`;
   the one-phone demo, `window.__demoTest`).
+* New Year on the board (December 31, as each real city has it): how long the count and the fireworks are
+  (`LEAD` in `src/client/midnight.ts`, `SHOW` in `src/client/world3d/year.ts`), how far each city's clock is
+  ahead of UTC then and what it says (`AHEAD`, `WISH`: a new city needs both). To see one, put
+  `window.__yearShift` (ms) on the page before it loads; `tests/e2e/midnight.spec.ts` shows how.
 * Prices, rents, target lines: `src/engine/config.ts`. After changing them, run `npm run sim`
   to see the effect; `npm test` will then (deliberately) fail until `tests/fixtures/report.json`
   is updated to the new numbers.

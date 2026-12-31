@@ -41,6 +41,8 @@ export const CAM = { z: 1.9, ax: 40, ay: 250, tilt: 52, lens: 1.6, grow: 1.25, l
  * 3D board in its room it comes down too, `low` degrees lower, and closer (`zLow`): a camera at the
  * table's edge, looking across the board at the travelers and into the room beyond. */
 const TV = { z: 1.4, pan: 0.55, low: 24, zLow: 1.7 };
+/** How long a move's camera takes to come along from where it was, where that's not at rest (ms). */
+const COME_ALONG = 700;
 /** The camera turns 60 degrees a second at most, and eases in and out of it. */
 export const TURN = { max: 60, accel: 300 };
 /** Where the stamp comes down: beside the token, on the plain band inside the ring. */
@@ -501,8 +503,11 @@ export function Ride({
       const [x, y] = onScreen(at, rot, lean);
       return hand ? hand.rest(x, y, z) : [x, y];
     };
+    // (the camera may be down at the table, for a city's New Year: ui/Midnight.tsx. It comes along from there.)
+    const was = stage.cam?.c ?? null;
+    const low = !reduced && was && lean && Math.abs(was.tilt - lean) > 0.5 ? was : null;
     // (shown at once, as the map was: the first frame is a moment away)
-    if (begin && rig.current) viewBoard(view ?? rig.current.svg, home(rig.current.rotation(), z0, c0[0], c0[1], lean), rig.current.rotation(), box.board);
+    if (begin && rig.current) viewBoard(view ?? rig.current.svg, low ?? home(rig.current.rotation(), z0, c0[0], c0[1], lean), rig.current.rotation(), box.board);
     let shift = 0;
     let skipTo: number | null = null;
     let flatCut = mode !== "fp";
@@ -779,6 +784,7 @@ export function Ride({
         flat[2] += (gz - flat[2]) * k;
         c = home(yaw, flat[2], flat[0], flat[1], lean);
       } else c = rest(yaw, lean);
+      if (low && into < COME_ALONG) c = mix(low, c, ease(into / COME_ALONG));
       const size = box.board;
       // Post-projection: three CSS pixels at every zoom, tilt and pixel ratio.
       if (shot?.down) c.my = shot.down * 1000 / size;

@@ -6,7 +6,7 @@
  */
 import { skinOf } from "../shared/season";
 import { onAir } from "./onAir";
-import { bus, clap, clave, crash, ctxTimeAt, hat, kick, midiHz, note, onAudioReset, shaker, snare, tom, burst, type Bus, type Inst } from "./audio/engine";
+import { bus, clap, clave, crash, ctxTimeAt, hat, isHushed, kick, midiHz, note, onAudioReset, onAudioState, shaker, snare, tom, burst, type Bus, type Inst } from "./audio/engine";
 
 type Hits = number[]; // 16 velocities (0 = silent)
 export const v = (s: string): Hits => s.split("").map((ch) => (ch === "." ? 0 : ch === "x" ? 1 : ch === "o" ? 0.55 : ch === "-" ? 0.3 : 0));
@@ -299,7 +299,7 @@ let starting = false;
 /** what couldn't be had is asked for again: how often in a row, and the timer */
 let missed = 0;
 let retry = 0;
-const unwanted = () => !!background || !wants.size || (holds > 0 && !beds);
+const unwanted = () => !!background || !wants.size || (holds > 0 && !beds) || isHushed();
 /** the set's level on the music bus: these songs are busier than the lofi loop (0.4 x 0.8) was */
 const SET_VOLUME = 0.42;
 /** ...and a feast's songs', which are recordings, mixed and mastered: as loud to the ear (scripts/feast_songs/README.md) */
@@ -484,6 +484,15 @@ onAudioReset(() => {
   background.stop(0);
   background = null;
   resume();
+});
+
+// the table has a big screen now, and the music is there; it's gone, and this phone may play it again
+let away = isHushed();
+onAudioState(() => {
+  if (away === isHushed()) return;
+  away = !away;
+  if (away) quiet(0);
+  else resume();
 });
 
 /** The music on (`by`: the site's setting, or the big screen, which plays it without one). */

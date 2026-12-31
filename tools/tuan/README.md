@@ -2704,15 +2704,16 @@ is this, **推上首页**; the other is 类似商品, below.
   since today, with today's so far; till when it's there; and once it has ended, 再放几天, which opens 推广商品 with it chosen
   (`?good=`). A shop that sells and has had nothing there for two weeks is told how many places home has left, and may say
   先不用, which this phone keeps for two weeks. Asked for once the page is drawn, by a script of its own.
-- Charging for a place, and members' free days carrying over to the next month, wait until the site earns (the plan's
-  prices are with Steve, not here).
+- Charging for a place, and members' free days carrying over to the next month, wait until the site earns. What a place is to
+  cost then is `COSTS` in `src/engine/top.ts` (home's: Steve, 2026-12-21; under similar goods, 2026-12-30), and the merchant's
+  page says it beside 现在免费, and that they'll be told before it starts.
 
 ## 类似商品
 
 At the foot of a good's own page, after its shop's other goods (Steve, 2026-12-25: 「在一个商品下面会有一个类似商品为你推荐，下面
 会有6个产品，4个是客户充了钱推广的产品标明promoted真的类似的优先排前面，2个是真的类似的没有充钱的」): six of other shops' goods, two
 by two (`ui/Near.tsx`, a script of its own, asked for as somebody gets near the foot; `GET /tuan/api/offers/<id>/goods/<good>/near`,
-`src/server/near.ts`). Free for now, like 热门 15; what a place costs is Steve's to say once the site takes money.
+`src/server/near.ts`). Free for now, like 热门 15. Whoever comes by a merchant's own link sees it too (Steve, 2026-12-30).
 
 - **Four promoted**, each marked 推广: those really like the good first, and among those as like it as each other a new order
   each time, so whoever promotes there takes turns; two of one shop's at the most while others have some. **Then two nobody

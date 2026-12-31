@@ -1,12 +1,16 @@
-/** 顶住了 by ear: whoever carries the glass is looking at the ceiling, so everything they need to know is heard. */
+/**
+ * 顶住了 by ear: whoever carries the glass is looking at the ceiling, so everything they need to know is heard. With a big
+ * screen at the table the game is heard there, and from the phone on their forehead only the glass itself (`bus(true)`:
+ * it lies still, it drips, a finger is on it).
+ */
 import { audioRunning, burst, bus, note, tone } from "../../lib/audio/engine";
-import { midiHz } from "../../lib/audio/core";
+import { isHushed, midiHz } from "../../lib/audio/core";
 import { voiceFor, voiceSafe } from "../dj/announce";
 import type { End } from "../../shared/topoff/rules";
 
 /** It lies still: two soft notes up. It moved: one down. */
 export function settledSound(on: boolean) {
-  const b = bus();
+  const b = bus(true);
   if (!b) return;
   if (on) [76, 83].forEach((n, i) => note(b, "musicbox", { f: midiHz(n), peak: 0.22, at: i * 0.09, dur: 0.5 }));
   else tone(b, { f: midiHz(55), f2: midiHz(48), glide: 0.18, type: "triangle", peak: 0.22, decay: 0.25 });
@@ -24,7 +28,7 @@ export function goSound(zh: boolean) {
     tone(b, { f: 704, f2: 1912, glide: 0.32, type: "sine", peak: 0.2, attack: 0.01, decay: 0.42, wet: 0.2 });
     burst(b, { dur: 0.2, decay: 0.25, type: "highpass", f: 5000, peak: 0.1, at: 0.28 });
   }
-  const voice = voiceSafe() ? voiceFor(zh) : null;
+  const voice = voiceSafe() && !isHushed() ? voiceFor(zh) : null;
   if (!voice) return;
   const u = new SpeechSynthesisUtterance(zh ? "起！" : "Up!");
   u.voice = voice;
@@ -40,7 +44,7 @@ export function drips(danger: () => number, vol = 1): () => void {
   const id = window.setInterval(() => {
     const d = danger();
     const now = performance.now();
-    const b = bus();
+    const b = bus(true);
     if (!b || !audioRunning() || d < 0.06 || now < next) return;
     next = now + 60 + 950 * (1 - d) ** 2.2;
     const f = 620 + 500 * d + Math.random() * 180;
@@ -50,7 +54,7 @@ export function drips(danger: () => number, vol = 1): () => void {
   return () => window.clearInterval(id);
 }
 export function splashSound(vol = 1) {
-  const b = bus();
+  const b = bus(true);
   if (!b) return;
   burst(b, { dur: 0.22, decay: 0.28, type: "bandpass", f: 2400, f2: 800, q: 0.8, peak: 0.34 * vol, wet: 0.2 });
 }
@@ -61,7 +65,7 @@ export function lateTick(left: number) {
 }
 /** A finger on the glass. */
 export function warnSound() {
-  const b = bus();
+  const b = bus(true);
   if (!b) return;
   for (let i = 0; i < 2; i++) tone(b, { f: 196, type: "square", peak: 0.13, attack: 0.004, decay: 0.16, at: i * 0.2, wet: 0.05 });
 }

@@ -3,12 +3,13 @@
  * of somebody. Which words, and who says what about them, is soloDeal.ts.
  */
 import type { Lang, T } from "../../i18n";
+import type { Season } from "../../shared/season";
 import type { Level } from "../../shared/straightface/types";
 
 export const WORDS = 5;
 
 /** A word as somebody alone needs it, in one language: what the dictionary has, and what the three may say it is (scripts/serious_words.ts). */
-export type SoloCard = { id: string; pack: string; level: Level; term: T; means: string; fact: string; honest: string; lies: string[] };
+export type SoloCard = { id: string; pack: string; level: Level; term: T; means: string; fact: string; honest: string; lies: string[]; /** a New Year's word: which one's (shared/straightface/types.ts) */ when?: Season };
 /** What one of the three says it is, and whether that is what is in the dictionary. */
 export type Claim = { says: string; honest: boolean };
 export type Hearing = { card: SoloCard; claims: readonly [Claim, Claim, Claim] };
@@ -16,23 +17,31 @@ export type Hearing = { card: SoloCard; claims: readonly [Claim, Claim, Claim] }
 /** The day as a number, in this phone's own time: one more every midnight. */
 export const dayOf = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 
-/** A link may ask for the day's five out of this pack (?c=solo_vancouver, where changle.ca/cidian leads) */
-export const LOCAL = "vancouver";
+/** Days in a row on which somebody judged five words on this phone: the last of them, and how many it makes. */
+export type Run = { day: number; days: number };
+/** What it is after five on this day. (Whoever has flown to where it is still yesterday keeps what they had.) */
+export const runAfter = (was: Run | null, day: number): Run => (was && (day === was.day || day === was.day - 1) ? was : { day, days: was && day === was.day + 1 ? was.days + 1 : 1 });
+/** Which day in a row today would be, once five are judged; 0 when there is nothing to keep up, or today has had its five. */
+export const runDue = (was: Run | null, day: number) => (was && day === was.day + 1 ? was.days + 1 : 0);
+
+/** A link may ask for the day's five out of one of these packs (?c=solo_vancouver, where changle.ca/cidian leads; ?c=solo_newyear) */
+const BY_THE_DAY = ["vancouver", "newyear"] as const;
+export type DayPack = (typeof BY_THE_DAY)[number];
 
 /** A friend's five, as a link or the code on a picture has them: the day they were dealt for and in which language, how many the friend got right, and which five they are (soloDeal.ts printOf). */
 export type Dare = { day: number; lang: Lang; right: number; print: string };
 
-/** What a link asks for, by what stands after its ?c=solo_: words to begin with, by their cards' ids; or Vancouver's; and a friend's five. */
-export function askedFor(first: string): { local: boolean; ids: string[]; dare: Dare | null } {
+/** What a link asks for, by what stands after its ?c=solo_: words to begin with, by their cards' ids; or a pack's; and a friend's five. */
+export function askedFor(first: string): { pack: DayPack | undefined; ids: string[]; dare: Dare | null } {
   const ids = first.split("_").filter(Boolean);
   const m = /^d(\d{5})(zh|en)([0-5])([0-9a-z]{3})$/.exec(ids.at(-1) ?? "");
   if (m) ids.pop();
-  const local = ids[0] === LOCAL;
-  return { local, ids: local || m ? [] : ids, dare: m ? { day: Number(m[1]), lang: m[2] as Lang, right: Number(m[3]), print: m[4] } : null };
+  const pack = BY_THE_DAY.find((p) => p === ids[0]);
+  return { pack, ids: pack || m ? [] : ids, dare: m ? { day: Number(m[1]), lang: m[2] as Lang, right: Number(m[3]), print: m[4] } : null };
 }
 
 /** The address of somebody's five: in a link to a friend, or in the code on a picture. (public/_redirects sends it on to ?c=solo_…: this one is half as long.) */
-export const addressFor = (where: "link" | "picture", local: boolean, { day, lang, right, print }: Dare) => `https://changle.ca/cidian/${where === "picture" ? "p/" : ""}${local ? `${LOCAL}_` : ""}d${day}${lang}${right}${print}`;
+export const addressFor = (where: "link" | "picture", pack: DayPack | undefined, { day, lang, right, print }: Dare) => `https://changle.ca/cidian/${where === "picture" ? "p/" : ""}${pack ? `${pack}_` : ""}d${day}${lang}${right}${print}`;
 
 /** What somebody is who believed the right one this often out of five: their entry in the dictionary. */
 export type Self = { kind: T; means: T; use: T };

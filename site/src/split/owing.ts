@@ -7,7 +7,7 @@
  * comingMail is what the account itself is told the day before its automatic ones go (autoplan.ts).
  */
 import type { Lang } from "../i18n";
-import { bcDay, settlement, type Ledger, type Member, type Step } from "./core";
+import { bcDay, headOf, hubOf, settlement, type Ledger, type Member, type Step } from "./core";
 import { money } from "./format";
 import { dayCounted, dueNow, lateAsk } from "./interest";
 import type { Reminder } from "./remind";
@@ -33,13 +33,28 @@ export const owingMe = (l: Ledger, me: string): Owing[] => byPerson(l, settlemen
  */
 export function stillOwing(l: Ledger, me: string | undefined, everyone: boolean): Owing[] {
   const left = settlement(l).steps.filter((s) => !s.paid);
-  const collecting = left.some((s) => s.to === l.hub);
-  const steps = left.filter((s) => s.from !== me && (everyone || s.to === me) && !(collecting && s.from === l.hub));
+  const hub = hubOf(l);
+  const collecting = left.some((s) => s.to === hub);
+  const steps = left.filter((s) => s.from !== me && (everyone || s.to === me) && !(collecting && s.from === hub));
   return byPerson(l, [...steps.filter((s) => s.to === me), ...steps.filter((s) => s.to !== me)]);
 }
 
 /** All that one of them has left to transfer now, interest and all. */
 export const leftOf = (l: Ledger, o: Owing, now: number) => o.steps.reduce((sum, s) => sum + dueNow(l, s, now), 0);
+
+/** 代付 (cover.ts): of what somebody is asked to transfer, whose is in it, or that it all is; nothing to say otherwise. */
+export function withThem(l: Ledger, steps: Step[], lang: Lang): string | undefined {
+  const theirs = new Map<string, number>();
+  for (const s of steps)
+    for (const { id, by } of s.changed ?? []) {
+      const e = l.entries.find((x) => x.id === id);
+      if (by > 0 && e?.kind === "expense" && e.covers && headOf(l, e.payer) === s.from) theirs.set(e.payer, (theirs.get(e.payer) ?? 0) + by);
+    }
+  if (!theirs.size) return undefined;
+  const who = [...theirs.keys()].map((id) => l.members.find((m) => m.id === id)?.name ?? "").join(say(lang, "nameAnd"));
+  const amount = [...theirs.values()].reduce((sum, n) => sum + n, 0);
+  return amount < steps.reduce((sum, s) => sum + s.amount, 0) ? say(lang, "remindTextWith", { who, amount: money(amount, l.currency, lang) }) : say(lang, "remindTextTheirs", { who });
+}
 
 /** The most transfers a reminder says how to pay, each: past it a mail could be longer than the site's mail door takes. */
 const PAYS_MOST = 10;
@@ -49,7 +64,7 @@ export function reminderOf(l: Ledger, o: Owing, me: string | undefined, from: st
   const sum = (n: number) => money(n, l.currency, lang);
   const payee = (s: Step) => l.members.find((m) => m.id === s.to);
   const name = (s: Step) => (s.to === me ? from : (payee(s)?.name ?? ""));
-  const said = { who: o.who.name, ledger: l.name, amount: sum(leftOf(l, o, now)), late: lateAsk(l, o.steps, now, lang) };
+  const said = { who: o.who.name, ledger: l.name, amount: sum(leftOf(l, o, now)), with: withThem(l, o.steps, lang), late: lateAsk(l, o.steps, now, lang) };
   const [one, ...more] = o.steps;
   if (more.length) return { ...said, each: o.steps.map((s) => ({ to: name(s), amount: sum(dueNow(l, s, now)), pay: o.steps.length > PAYS_MOST ? undefined : payee(s)?.pay })) };
   return { ...said, pay: payee(one)?.pay, ...(one.to === me ? {} : { to: name(one) }) };

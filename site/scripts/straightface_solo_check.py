@@ -67,7 +67,7 @@ def five(g, lang, tag, fits, pictures=False, believe=(0, 2, 4)):
         g.wait_for_timeout(1500)
         got = g.locator(".sf-title-art.is-right").count() == 1
         ok(got == (n in believe), f"[{tag}] {card['id']}: the verdict is right ({got})")
-        ok(card["means"][:12] in g.locator(".entry-def").inner_text(), f"[{tag}] {card['id']}: what it means")
+        ok(card["means"][:12] in re.sub("[\u200b\u2060]", "", g.locator(".entry-def").inner_text()), f"[{tag}] {card['id']}: what it means")
         down, side = over(g)
         ok(side <= 0 and (down <= 0 or not fits), f"[{tag}] {card['id']}: the meaning on one screen ({down}, {side})")
         if pictures and n < 2:
@@ -132,11 +132,13 @@ def walk(b):
         g.wait_for_timeout(1200)
         ok(over(g)[1] <= 0, f"[{tag}] the first page is no wider than the screen")
         g.screenshot(path=os.path.join(OUT, f"{tag}-hello.png"))
+        ok(g.evaluate("() => { const s = document.querySelector('.ui-game-header h1 > span'); return s.scrollWidth <= s.clientWidth; }"), f"[{tag}] the game's name is whole in the bar")
         g.locator(MAIN).click()
         fits = w >= 360 and h >= 600
         had, right = five(g, lang, tag, fits, pictures=True)
         g.screenshot(path=os.path.join(OUT, f"{tag}-end.png"))
         ok(right == 3 and str(right) in g.locator(".sf-slip-score").inner_text(), f"[{tag}] three of five right")
+        ok(g.locator(".solo-end .entry-pack").inner_text() == {"zh": "明天还有五个新的", "en": "Five new ones tomorrow"}[lang], f"[{tag}] and tomorrow there are others")
         ok(g.locator(".solo-words li[data-right]").count() == 3, f"[{tag}] three ticks, two crosses")
         if (lang, w) == ("zh", 390):
             # leaving halfway says how it went, not who drank
@@ -175,6 +177,21 @@ def walk(b):
         g.wait_for_selector(".solo-hello")
         g.wait_for_timeout(900)
         ok(g.locator(".solo-hello .sf-note").inner_text().count("3") == 2, f"[{tag}] and with a friend's beside them ({g.locator('.solo-hello .sf-note').inner_text()})")
+        if w == 390:
+            # the third day in a row
+            g.evaluate("""() => { const d = new Date(), day = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+              localStorage.setItem('changle.sf.run', JSON.stringify({ day: day - 1, days: 2 })); localStorage.removeItem('changle.sf.day'); }""")
+            g.goto(AT)
+            g.wait_for_selector(".solo-hello")
+            g.wait_for_timeout(900)
+            note = g.locator(".solo-hello .sf-note").inner_text()
+            ok("3" in note and over(g)[1] <= 0, f"[{tag}] two days in a row: the first page says today is the third ({note})")
+            g.screenshot(path=os.path.join(OUT, f"{tag}-third-hello.png"))
+            g.locator(MAIN).click()
+            five(g, lang, tag + "-third", fits)
+            said = g.locator(".solo-end .entry-pack").inner_text()
+            ok("3" in said and g.evaluate("JSON.parse(localStorage.getItem('changle.sf.run')).days") == 3, f"[{tag}] and so does the last ({said})")
+            g.screenshot(path=os.path.join(OUT, f"{tag}-third-end.png"))
         ok(not g._errs, f"[{tag}] no errors ({g._errs[:3]})")
         ok(not [x for x in g._sf if x[0] == "/sf/round"], f"[{tag}] somebody alone doesn't count for the cards")
         g.context.close()

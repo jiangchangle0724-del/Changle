@@ -25,6 +25,8 @@
     "chase-check": "node scripts/chase-check.mjs",
     "daily-check": "node scripts/daily-check.mjs",
     "lesson-check": "node scripts/lesson-check.mjs",
+    "table-check": "node scripts/table-check.mjs",
+    "away-check": "node scripts/away-check.mjs",
     "safari-check": "node scripts/safari-check.mjs",
     "perf": "node scripts/perf.mjs",
     "reports": "node scripts/reports.mjs",

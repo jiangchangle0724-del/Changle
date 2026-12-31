@@ -1,12 +1,12 @@
 import type { MotionStyle } from "motion/react";
 import type { ReactNode } from "react";
-import type { Cat } from "../data/prompts";
+import type { Cat, Fest } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
 import { afterTap, Tick } from "../lib/tick";
 import type { Mood } from "../online/table/Guest";
 import { whoAwards, type WhoTally } from "../shared/whodid";
-import { leadOf, Line, sayOf, Stock } from "./PromptCard";
+import { CoverTag, leadOf, Line, sayOf, Stock } from "./PromptCard";
 import { PromptSay } from "./PromptSay";
 import "./WhoCard.css";
 
@@ -46,13 +46,13 @@ function Suspect({ bag, who }: { bag: Bagged; who?: ReactNode }) {
 }
 
 /** Something somebody here has done, to be read out. `who`: them, for when the bag comes off. */
-export function WhoCard({ card, lang, tag, bag = "on", who, toyStyle, children }: { card: T & { cat?: Cat }; lang: Lang; tag: string; bag?: Bagged; who?: ReactNode; toyStyle?: MotionStyle; children?: ReactNode }) {
+export function WhoCard({ card, lang, tag, bag = "on", who, toyStyle, children }: { card: T & { cat?: Cat; season?: Fest }; lang: Lang; tag: string; bag?: Bagged; who?: ReactNode; toyStyle?: MotionStyle; children?: ReactNode }) {
   const zh = lang === "zh";
   return (
     <Stock look="who" figure={<Suspect bag={bag} who={who} />} toyStyle={toyStyle}>
       <div className="pd-face">
         <span className="pd-cat">{tag}</span>
-        <p className="pd-lead">{leadOf("who", lang)}</p>
+        <p className="pd-lead">{leadOf("who", lang, card.season)}</p>
         <Line text={zh ? card.zh : card.en} name="" lang={lang} />
         {/* (what somebody typed is in one language only) */}
         {card.zh !== card.en && (
@@ -67,13 +67,13 @@ export function WhoCard({ card, lang, tag, bag = "on", who, toyStyle, children }
 }
 
 /** The cover: the name of it, and how it goes in a line; or, once this phone has handed something in, that nobody can tell which it is. */
-export function WhoCover({ lang, how, title, bag = "on", figure, family = false, toyStyle }: { lang: Lang; how?: ReactNode; title?: T; bag?: Bagged; /** somebody without a bag: whoever the phone goes to next */ figure?: ReactNode; family?: boolean; toyStyle?: MotionStyle }) {
+export function WhoCover({ lang, how, title, bag = "on", figure, family = false, fest, toyStyle }: { lang: Lang; how?: ReactNode; title?: T; bag?: Bagged; /** somebody without a bag: whoever the phone goes to next */ figure?: ReactNode; family?: boolean; /** 限定's cards are among those to look through */ fest?: Fest | null; toyStyle?: MotionStyle }) {
   const zh = lang === "zh";
   const name = title ?? { zh: "谁干的", en: "Who did it?" };
   return (
     <Stock look="who" figure={figure ? <span className="wd-them">{figure}</span> : <Suspect bag={bag} />} toyStyle={toyStyle}>
       <div className="pd-face is-cover">
-        {family && <span className="pd-cat">{zh ? "全家版" : "Family"}</span>}
+        <CoverTag lang={lang} family={family} fest={fest} />
         <p className="pd-title">{name[lang]}</p>
         {!title && (
           <p className="pd-title-2" lang={zh ? "en" : "zh-CN"}>

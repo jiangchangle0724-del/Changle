@@ -100,7 +100,7 @@ export const GUIDE: Part[] = [
         why: { zh: "谁先付了钱就记下来，最后才算得清。", en: "Note who paid as you go, so the end is easy." },
         how: [
           { zh: "点「记一笔」，输金额。能用 + 加起来。", en: "Tap “Add expense” and type the amount. The + key adds things up." },
-          { zh: "「谁付的」点付钱的人。「分给谁」本来就是所有人，没份的点一下去掉。", en: "Under “Paid by”, tap who paid. “Shared by” starts with everyone: tap whoever isn't in on it to take them out." },
+          { zh: "「谁付的」点付钱的人。「分给谁」本来就是所有人，没份的点一下去掉；还没进账本的人，点「加人」。", en: "Under “Paid by”, tap who paid. “Shared by” starts with everyone: tap whoever isn't in on it to take them out. Someone not in the ledger yet? Tap “Add”." },
           { zh: "点「记好了」。", en: "Tap “Save”." },
         ],
         shots: ["add"],
@@ -239,6 +239,7 @@ export const GUIDE: Part[] = [
         how: [
           { zh: "在账目里点一个人的头像。", en: "On the ledger's page, tap someone's face." },
           { zh: "上面是一共「付了」多少、「摊」了多少、还差多少，往下是「每一笔」。", en: "At the top: how much they “Paid”, their “Share”, and the difference. Below that, under “Expenses”, every one of them." },
+          { zh: "想看自己一共要付多少，看你该给、该收下面那一行，替别人付的、替大家垫的都算在里面。", en: "What you pay in all is on the line under what you owe or are owed, with what you pay for someone else and what you laid out for the rest in it." },
         ],
         shots: ["statement"],
       },
@@ -277,14 +278,14 @@ export const GUIDE: Part[] = [
       },
       {
         id: "cover",
-        name: { zh: "代付：一个人替别人一起付", en: "One person pays for another too" },
+        name: { zh: "代付：一个人替另一个人付", en: "One person pays for another" },
         why: { zh: "情侣、室友、兄妹，一个人愿意把两份一起转了，就不用转两次。", en: "Couples, flatmates, siblings: one of them pays for both, in one transfer." },
         how: [
-          { zh: "在结清里点开他的那一笔，点「代付」。", en: "Open their transfer and tap “Pay for someone”." },
-          { zh: "勾上他要一起付谁的，几笔就合成一笔。也能反过来，选谁来替他付。", en: "Tick whose part they're paying too, and it becomes one transfer. It works the other way round as well: choose who pays for them." },
-          { zh: "点「就这样」。", en: "Tap “Save”." },
+          { zh: "在结清里点开要别人替付的那一笔，点「代付」。", en: "Open the transfer someone else will pay, and tap “Pay for someone”." },
+          { zh: "点一下谁来付，再点「就这样」。", en: "Tap who pays, then “Save”." },
+          { zh: "从这以后两个人合成一个：一个头像、一个数、一笔转账，后面记的账也算在一起。想分开，点那个头像，再点「拆开」。", en: "From then on the two count as one: one face, one sum, one transfer, for whatever is added later too. To undo it, tap that face, then “Split up”." },
         ],
-        note: { zh: "之后他们两个人还不还，自己商量，这里不记。", en: "Whether they pay each other back is up to them. It isn't kept here." },
+        note: { zh: "他们两个人之间还不还，自己商量，这里不记。", en: "Whether they pay each other back is up to them. It isn't kept here." },
         shots: ["cover"],
       },
       {

@@ -10,7 +10,7 @@ import { holdOn, onPress, type At } from "../fingers";
 import { t } from "../i18n";
 import { wallNow } from "../now";
 import { SOON_MS, turned } from "../stick";
-import { buzz, sfx } from "../sound";
+import { buzz } from "../sound";
 import { boxOf } from "../turned";
 import { clauses, Icon } from "./chrome";
 import { push } from "./Controls";
@@ -31,7 +31,7 @@ type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
 const ARROWS: Record<string, Vec> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
-export function WarmPad(props: { seat: number; quiet: boolean; send: (message: ClientMsg) => boolean | void; listen: Listen }) {
+export function WarmPad(props: { seat: number; send: (message: ClientMsg) => boolean | void; listen: Listen }) {
   const { seat, send, listen } = props;
   const [thumb, setThumb] = useState<Vec>(ZERO);
   const [held, setHeld] = useState(false);
@@ -120,16 +120,13 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
       window.clearTimeout(timers.current.said);
     };
   }, []);
-  // you got someone, or they got you: your 团子's face, a buzz, a line on it (and the bonk, if no big screen can be heard)
-  const quiet = useRef(props.quiet);
-  quiet.current = props.quiet;
+  // you got someone, or they got you: your 团子's face, a buzz, a line on it (the bonk is the big screen's)
   useEffect(
     () =>
       listen((message) => {
         if (message.t !== "bonk") return;
         face(message.down ? "dizzy" : "happy", message.down ? STUN_MS : SAID_MS);
         buzz(message.down ? [40, 50, 90] : [18, 40, 28]);
-        if (quiet.current) sfx.bonk();
         setSaid({ id: wallNow(), down: message.down, name: message.name, seat: message.seat });
         window.clearTimeout(timers.current.said);
         timers.current.said = window.setTimeout(() => setSaid(null), SAID_MS);

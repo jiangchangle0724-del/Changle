@@ -32,7 +32,7 @@ import { bandFor, tuneFor } from "./tunes";
 import { Hud, type HudView, type LessonView, type Mood } from "./tv/hud";
 import { SOLO, coverWith, heightTaken } from "./tv/solo";
 import { TeacherVoice } from "./voice";
-import { calls, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, routineName, songArtist, songTitle, stepsList } from "./words";
+import { calls, danceBy, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, routineName, songTitle, stepsList } from "./words";
 import type { ActAsk, ActHost, ActPage, ActStep } from "./act-link";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -242,7 +242,8 @@ function songTick(now: number) {
   if (step === "over") return;
   tube.load(act.video!.id, act.video!.from);
   if (tube.failed) return byBand();
-  if (wantsTap()) askedAt = now;
+  // (a phone has its button for going on without; at a TV there may be nobody near enough to tap: a few seconds more, and the band plays)
+  if (wantsTap() && (SOLO || !synth.running || now - since < 3000)) askedAt = now;
   if (step === "cue") {
     if (tube.ready && tube.armed && !cued) {
       cued = true;
@@ -337,10 +338,10 @@ function view(): HudView {
     teams: null,
     demo: null,
     note: step === "cue" ? (wantsTap() ? "" : tr("原曲马上来……", "The song's coming…")) : names(),
-    song: { id: `${act.id}${step === "cue" ? "@" : ""}`, title: title(), artist: step === "cue" ? tr("准备，跳！", "Get ready to dance!") : song ? songArtist(song) : tr("练习舞", "Practice dance"), about: ask.by ?? tr("一起跳", "Dance Along") },
+    song: { id: `${act.id}${step === "cue" ? "@" : ""}`, title: title(), artist: step === "cue" ? tr("准备，跳！", "Get ready to dance!") : danceBy(act.id), about: ask.by ?? tr("一起跳", "Dance Along") },
     through: into === null ? null : into / act.danceMs,
     clock: "",
-    stage: mood === "learn" ? { name: "", hint: "", kind: b?.part === "look" ? "watch" : "follow" } : null,
+    stage: mood === "learn" && b ? { name: "", hint: "", kind: b?.part === "look" ? "watch" : "follow" } : null,
     card: move ? { key: `${move.id}@${spot!.i - (b!.count - 1)}`, name: moveName(move), other: moveOther(move), move: move.id, count: b!.count, gold: !!b!.gold } : null,
     next: news?.move ? { key: `${news.move.id}@${news.t}`, name: moveName(news.move), move: news.move.id, beats: nx!.beats } : lead?.move ? { key: `${lead.move.id}@first`, name: moveName(lead.move), move: lead.move.id, beats: (lead.t - now) / act.beatMs } : null,
     steps: mood === "learn" ? steps.el : null,
@@ -392,7 +393,10 @@ function Tags({ v }: { v: HudView }) {
 
 const keyOf = (v: HudView) => [step, v.mood, v.setup, v.card?.key, v.card?.count, v.lesson?.key, v.lesson?.title, v.lesson?.ready, v.lesson?.count, v.next?.key, v.next && v.next.beats <= 4 ? Math.ceil(v.next.beats) : "", v.countdown, v.goldIn, v.note, v.cheer, v.players.length, getLang(), v.through === null ? "" : Math.round(v.through * 60), tube.status, wantsTap()].join("|");
 
+const gone = () => step === "gone";
 function render() {
+  // (once it's gone, the game takes it off the screen: as it was, not with its title up again)
+  if (gone()) return;
   const v = view();
   shown = keyOf(v);
   document.body.dataset.mood = v.mood;
@@ -521,6 +525,7 @@ const page: ActPage = {
   go() {
     if (step !== "wait") return;
     ask = host?.ask() ?? ask;
+    tube.quiet = !ask.sound;
     soundOn();
     void awake.on();
     to("title");

@@ -23,6 +23,7 @@ import { chaseCard } from './chase';
 import { plates } from './party';
 import { nightArt } from './party-art';
 import { shot, shotUrl } from './shots';
+import { tableName, type TableWay } from './table-key';
 import { todayCard, todayStrip } from './today';
 
 export type HomeKind = 'host' | 'join' | 'pad' | 'tv';
@@ -53,6 +54,8 @@ export interface HomeModel {
   news?: { text: string; look: Look };
   /** 追今天的第一名（12-24）：一个人在平常的大厅里，卡片上面一条说今天的每日一关：第一名是谁、被谁抢走了。 */
   strip?: Strip;
+  /** 大屏还没出声（12-30）：开始键下面写一句去点一下它，说法和站里别的游戏一样。 */
+  silent?: boolean;
 }
 export interface HomeActions {
   start(): void;
@@ -71,8 +74,10 @@ export interface HomeActions {
   turn?(): void;
   /** 来追我（12-24）：看谁追过；不追了，自己玩；看有人来追过的那一条。 */
   chase?: { board(): void; leave(): void; news(): void };
-  /** 联机桌：回到桌上。ends：这一按会结束大家的这局（主机），要按两下。 */
-  table?: { go(): void; ends: boolean };
+  /** 去首页（主机页：房间跟着关，别人的手机马上知道）；不写就是直接走，别人接着玩。 */
+  away?(): void;
+  /** 联机桌：回到桌上。ends：大家一起回、这局结束（大屏、桌子主人的手机），要按两下。 */
+  table?: TableWay;
 }
 export interface Home {
   readonly el: HTMLElement;
@@ -144,7 +149,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
   hall.hidden = !!act.table;
   let sure: ReturnType<typeof setTimeout> | null = null;
   const goHome = (): void => {
-    if (sure || (last?.people.length ?? 0) < 2) return location.assign('/');
+    if (sure || (last?.people.length ?? 0) < (kind === 'tv' ? 1 : 2)) return act.away ? act.away() : location.assign('/');
     hall.classList.add('armed');
     label(hall, tr('再按一下', 'Tap again'));
     sure = setTimeout(() => {
@@ -153,7 +158,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
     }, 3000);
   };
-  // 回到桌上：主机按了是大家一起结束，第一下只变红
+  // 回到桌上：大屏、桌子主人的手机按了是大家一起回（12-26），第一下只变红
   const back = tool('exit', () => leave(), 'tableBtn');
   back.hidden = !act.table;
   let armed: ReturnType<typeof setTimeout> | null = null;
@@ -161,11 +166,11 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     if (!act.table) return;
     if (!act.table.ends || armed) return act.table.go();
     back.classList.add('armed');
-    label(back, tr('再按一下', 'Tap again'));
+    label(back, tr('再按一下', 'Tap again'), tr('再按一下，大家一起回', 'Tap again to take everyone'));
     armed = setTimeout(() => {
       armed = null;
       back.classList.remove('armed');
-      label(back, tr('回桌上', 'Table'));
+      label(back, tr('回桌上', 'Table'), tableName(true));
     }, 3000);
   };
   const tools = h('nav', { class: 'tools' }, hall, back, turn, daily, gacha, ...(kind === 'tv' ? [] : [trophies]), settings);
@@ -282,7 +287,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(settings, tr('设置', 'Settings'));
       label(trophies, tr('成就', 'Awards'));
       label(chat, tr('表情', 'Emotes'));
-      label(back, tr('回桌上', 'Table'), act.table?.ends ? tr('结束这局，回到桌上', 'End this game, back to the table') : tr('回到桌上', 'Back to the table'));
+      label(back, tr('回桌上', 'Table'), tableName(!!act.table?.ends));
       label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
       label(turn, tr('转回竖着', 'Upright'), tr('把画面转回竖着的', 'Turn the picture upright again'));
     });
@@ -422,6 +427,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const line =
       kind === 'tv' && lost.length
         ? tr(`${lost.join('、')} 掉线了，等他回来`, `${lost.join(', ')} dropped out. Waiting for them`)
+        : m.silent
+        ? tr('大屏还没有声音：去点一下大屏', 'The big screen is silent: go and tap it once')
         : s.act === 'keys' || s.act === 'here'
         ? tr('或者用手机扫码，几个人一起玩', 'Or scan the code with your phones to play together')
         : kind === 'tv' && m.keyboard && menu.players === 1
@@ -432,6 +439,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
           ? tr('谁按都行，大家一起开始', 'Anyone can press it. Everyone starts together')
           : '';
     if (why.textContent !== line) why.textContent = line;
+    why.classList.toggle('hey', !!m.silent);
 
     if (join) {
       when('qr', [m.qr], () => (qr.innerHTML = m.qr ?? ''));

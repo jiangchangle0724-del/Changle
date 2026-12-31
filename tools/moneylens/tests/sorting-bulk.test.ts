@@ -28,7 +28,7 @@ async function sample() {
   const skipped = add("QUILLWORT VELVETSPOON #23");
   const credit = add("QUILLWORT VELVETSPOON #12", undefined, 1200);
   const goods = add("CLOUDFINCH ORBITLOOM");
-  const hint = add("PONDLEAF CAFE");
+  const hint = add("PONDLEAF BAKERY");
   return { store, meal, goods, skipped, credit, hint };
 }
 

@@ -16,6 +16,10 @@ export type NightPage = {
   game: string;
   title: string;
   date: string;
+  /** which day in a row it is, for whoever plays alone (soloRules.ts runAfter) */
+  run?: string;
+  /** a night of its own (New Year's, tonight.ts nightName): its picture, stuck on beside the title like a sticker */
+  badge?: string;
   people: { name: string; kind: string; means: string; use: string; score: string; color: string; first: boolean }[];
   /** `quiz`: its meaning is blacked out, for whoever is sent this and has yet to guess; `right`: red pencil beside it, as in a school book */
   words: { main: string; sub: string; means: string; quiz?: boolean; right?: boolean }[];
@@ -122,7 +126,7 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
   const display = css.getPropertyValue("--font-display").trim() || "sans-serif";
   const serif = css.getPropertyValue("--sf-serif").trim() || "serif";
   const printed = [p.title, ...p.people.map((x) => `${x.name}〔${x.kind}〕`), ...p.words.map((w) => w.main)].join("");
-  const [paper, cap, toy] = await Promise.all([load(THING.page), load(THING.mortar), load(art("hero", "straightface")), songReady(printed)]);
+  const [paper, cap, toy, badge] = await Promise.all([load(THING.page), load(THING.mortar), load(art("hero", "straightface")), p.badge ? load(p.badge) : null, songReady(printed)]);
 
   const X = EDGE + PAD;
   const inner = W - EDGE - RIGHT - X;
@@ -154,14 +158,29 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
     ctx.textBaseline = "alphabetic";
     let y = EDGE + 118;
     ctx.fillStyle = INK;
-    // (a curly apostrophe out of a Chinese font is as wide as a character)
-    const title = p.title.replace("’", "'");
-    put("serif", type.fit("serif", title, inner - 250, 92, 54), title, X, y);
+    // (what stands at the right of it: the toy, and on a New Year's night the sticker beside that)
+    const aside = badge ? 336 : 250;
+    put("serif", type.fit("serif", p.title, inner - aside, 92, 54), p.title, X, y);
     // 骰子团子 with its book, sitting on the line under the title
     if (ink) ctx.drawImage(toy, X + inner - 232, y - 142, 250, 250);
+    if (ink && badge) {
+      ctx.save();
+      ctx.translate(X + inner - 236, y + 12);
+      ctx.rotate(-0.16);
+      ctx.beginPath();
+      ctx.arc(0, 0, 58, 0, Math.PI * 2);
+      ctx.fillStyle = GOLD;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(badge, -58, -58, 116, 116);
+      ctx.restore();
+    }
     y += 54;
     ctx.fillStyle = INK2;
-    put("strong", 30, `${p.game} · ${p.date}`, X, y);
+    const under = [p.game, p.date, p.run].filter(Boolean).join(" · ");
+    put("strong", type.fit("strong", under, inner - aside - 12, 30, 22), under, X, y);
     y += 34;
     line(y, 4);
     line(y + 9, 2);
@@ -328,8 +347,11 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
   type.put(loud, type.fit(loud, p.scan, room, 46, 28), p.scan, fx, fy + 50);
   ctx.fillStyle = INK2;
   let ly = fy + 98;
-  for (const l of wrap((t) => type.width("text", 28, t), p.about, room).slice(0, 2)) {
-    type.put("text", 28, l, fx, ly);
+  // (nothing is left over for a second line of its own: a little smaller, and all of it is on the first)
+  const set = [28, 27, 26].map((px) => ({ px, lines: wrap((t) => type.width("text", px, t), p.about, room) }));
+  const about = set.find(({ lines }) => lines.length < 2 || lines.at(-1)!.length > 4) ?? set[0];
+  for (const l of about.lines.slice(0, 2)) {
+    type.put("text", about.px, l, fx, ly);
     ly += 40;
   }
   ctx.fillStyle = INK;

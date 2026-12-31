@@ -19,7 +19,7 @@ import { LOBBY_BEAT_MS, demoAt, demoOrder } from "../src/client/tv/demo";
 import { LOOKS } from "../src/shared/looks";
 import { COVERED, signatureOf } from "../src/shared/signature";
 import { ROUTINES } from "../src/shared/catalog";
-import { SONGS, songMoves } from "../src/shared/songs";
+import { HOT, SONGS, songMoves } from "../src/shared/songs";
 import { HOUSE, themeOf, themed } from "../src/shared/themes";
 
 const file = (p: string) => new URL(`../${p}`, import.meta.url);
@@ -169,7 +169,10 @@ describe("the lobby's show", () => {
 
   it("starts the New Year's songs in their season", () => {
     assert.equal(demoOrder(true, [])[0], "song-gong-xi-fa-cai");
-    assert.equal(demoOrder(false, [])[0], "song-gangnam-style");
+    assert.deepEqual(demoOrder(false, []).slice(0, 4), [...HOT, "song-gangnam-style"]);
+    // (each of them once, every one with something to show)
+    for (const season of [true, false]) assert.equal(new Set(demoOrder(season, [])).size, demoOrder(season, []).length);
+    for (const id of HOT) assert.ok(signatureOf(id) && (SONGS.some((s) => s.id === id) || ROUTINES.some((r) => r.id === id)), id);
     assert.ok(!demoOrder(false, []).some((id) => SONGS.find((s) => s.id === id)?.festive));
   });
 

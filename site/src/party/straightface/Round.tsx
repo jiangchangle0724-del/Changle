@@ -12,11 +12,12 @@ import { useStore } from "../../store";
 import { DictBook, useOpening } from "./Dictionary";
 import { Entry, WordLine } from "./Entry";
 import { ReportCard } from "./parts";
-import { useSay } from "./say";
+import { Said, useSay } from "./say";
 import { Standings, type Standing } from "./Show";
 import { AskCard, Lectern, Speakers } from "./Stage";
 import { S } from "./text";
 import { CAST, type Costume } from "./things";
+import { Words } from "./Words";
 import { Worn, type Who } from "./who";
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
@@ -131,7 +132,7 @@ export function Decide({ word, judge, people, tagged, pick, onPick }: { word: Wo
         <WordLine term={word.term} />
         <h2 className="sf-title sf-title-face">
           <Worn who={judge} as="judge" size={56} />
-          <span>{say(S.accuseWho, { name: judge.name })}</span>
+          <span><Said t={S.accuseWho} name={judge.name} /></span>
         </h2>
       </div>
       <PlayerPicker
@@ -145,7 +146,7 @@ export function Decide({ word, judge, people, tagged, pick, onPick }: { word: Wo
           haptic(8);
         }}
       />
-      <p className="sf-lead">{tagged && all.has(tagged) ? say(S.accuseNotTagged, { name: all.get(tagged)!.name }) : say(S.accuseHint)}</p>
+      <p className="sf-lead">{tagged && all.has(tagged) ? <Said t={S.accuseNotTagged} name={all.get(tagged)!.name} /> : say(S.accuseHint)}</p>
     </div>
   );
 }
@@ -201,8 +202,8 @@ export function Result({
         <Entry term={word.term} pack={word.pack} level={word.level} definition={definition} wiping={fresh} shown>
           {(fact[lang] || author) && (
             <p className="entry-fact">
-              {author && <b>{say(S.ownBy, { name: author })}</b>}
-              {fact[lang]}
+              {author && <b><Said t={S.ownBy} name={author} /></b>}
+              <Words>{fact[lang]}</Words>
               {plays >= 3 && <small className="tabular">{say(S.numbers, { n: plays, k: fooled })}</small>}
             </p>
           )}

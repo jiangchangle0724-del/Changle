@@ -51,6 +51,14 @@
 .sf[data-room~="less"] .sf-night-top:has(.worn + .worn) h2 {
   font-size: var(--text-lg);
 }
+/* (three are smaller again, or their names stand one to a line) */
+.sf[data-room~="less"] .sf-night-faces:has(> :nth-child(3)) > .worn {
+  --ws: 40px !important;
+}
+.sf[data-room~="less"] .sf-night-faces:has(> :nth-child(3)) > .worn > .avatar {
+  width: 40px !important;
+  height: 40px !important;
+}
 .sf[data-room~="less"] .sf-night-deck {
   padding-block: var(--space-2);
 }

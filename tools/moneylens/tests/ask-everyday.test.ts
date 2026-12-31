@@ -178,7 +178,7 @@ test("a chip says what each answer was narrowed to, and a name nobody was paid i
   };
   assert.deepEqual(chips("除了房租，上个月吃饭花了多少").chips, ["-category:除了房租", "time:上个月", "category:吃饭"]);
   assert.deepEqual(chips("QZX 花了多少"), { chips: ["text:QZX"], results: 1 });
-  for (const q of ["大统华花了多少", "How much did I spend at Safeway last month?", "奶茶花了多少"]) assert.equal(chips(q).results, 0, q);
+  for (const q of ["大统华花了多少", "How much did I spend at Safeway last month?", "奶茶花了多少", "H&M 花了多少", "霸王茶姬花了多少"]) assert.equal(chips(q).results, 0, q);
   // a short word is not looked for inside a longer one of the statement's
   assert.equal(ask("star 花了多少", store, today).status, "unknown");
   const lost = ask("上个月外星花了多少", store, today);

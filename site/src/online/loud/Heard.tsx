@@ -4,7 +4,7 @@ import { renewAudio, unlockAudio } from "../../lib/audio/core";
 import { sfx } from "../../lib/sfx";
 import { setSoundEnabled } from "../../lib/sound";
 import { useStore } from "../../store";
-import { hears, onTv } from "../onTv";
+import { hasNoise, onTv } from "../onTv";
 import { useRoom } from "../RoomContext";
 
 /** the new sound has its first moment, and then something to hear it by */
@@ -12,7 +12,8 @@ const clink = () => window.setTimeout(() => sfx.clink(1.6), 120);
 
 /**
  * At the foot of 闹一闹's voices and sounds: where what is pressed is heard, and what to do when it isn't. Steve, 2026-12-26: 「里面放不了任何音效」.
- * It is on the TV when there is one, on the phones while nothing can be heard from the TV (tv/mute.ts), and nowhere on a phone whose sound is off.
+ * It is on the TV when there is one, and nowhere else (「联机大屏模式下，只应该大屏有声音」): while nothing can be heard from the TV
+ * (tv/mute.ts) this says to go and tap it. Without one it is on the phones, but for one whose sound is off.
  */
 export function Heard() {
   const { room, me } = useRoom();
@@ -20,7 +21,7 @@ export function Heard() {
   const zh = lang === "zh";
   /** what to try has been asked for */
   const [help, setHelp] = useState(false);
-  const here = hears(room, me);
+  const here = hasNoise(room, me);
   const tv = onTv(room);
   if (here && !sound)
     return (
@@ -46,13 +47,11 @@ export function Heard() {
   const said = !tv
     ? zh ? "每部手机都会响" : "It plays on every phone"
     : room?.mute
-      ? zh ? "电视还没开声音，先从手机响" : "No sound from the TV yet, so the phones play it"
+      ? zh ? "电视还没有声音，去点一下它" : "The TV is silent. Go and tap it once"
       : zh ? "声音从电视出来" : "It plays on the TV";
   const tips = !here
     ? zh ? "把电视的音量调大，再在电视上点一下。" : "Turn the TV up, then click once on the TV."
-    : room?.mute
-      ? zh ? "在电视上点一下，就从电视响。" : "Click once on the TV and it plays there."
-      : zh ? "声音重开了，刚才碰了一下杯。还是没有：关掉手机的静音，再按音量加。连着蓝牙，声音在那边。" : "The sound has started again: that was a clink. Still nothing? Turn off silent mode, then press volume up. With Bluetooth on, it plays there.";
+    : zh ? "声音重开了，刚才碰了一下杯。还是没有：关掉手机的静音，再按音量加。连着蓝牙，声音在那边。" : "The sound has started again: that was a clink. Still nothing? Turn off silent mode, then press volume up. With Bluetooth on, it plays there.";
   return (
     <div className="ld-heard" data-tv={(tv && !room?.mute) || undefined}>
       <p role="status">
