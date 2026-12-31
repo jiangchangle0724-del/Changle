@@ -1,35 +1,12 @@
-// 第三套全国中小学生广播体操《七彩阳光》: what each figure is called, how it's done, what's called on the counts,
-// and on which of them you stand still. The figures themselves are in client/coach/exercise.ts, from the film.
-// Written here once, started to the left as the school does it; the same figure started to the right (`…-r`)
-// is this one with its lefts and rights changed over. The words are this site's own.
+// 第三套全国中小学生广播体操《七彩阳光》, the primary schools' set, in words (figure.ts says how they're written); and
+// all three sets turned into what the rest of the game asks for: moves, steps, halves, held counts. The figures
+// themselves are in client/coach/exercise.ts, from the film. The words are this site's own.
 import type { Move } from "./catalog";
+import { DREAMS_FLY } from "./exercise-ff";
+import { DANCING_YOUTH } from "./exercise-wd";
+import { BACK, DOWN, FRONT, STAND, WIDE, type ExerciseSet, type Figure } from "./figure";
 import { otherWay, real, swapCue, swapped, type Cue } from "./realsteps";
 import type { Steps } from "./steps";
-
-type Words = readonly [zh: string, en: string];
-interface Figure {
-  name: Words;
-  /** in one line (a teacher says it) */
-  how: Words;
-  ready: Words;
-  lines: Parameters<typeof real>[2];
-  /** called on the counts: of all of it, of the feet alone, of the hands alone */
-  cue: string;
-  feet: string;
-  hands: string;
-  /** the counts to stand still on */
-  held: readonly number[];
-  tip?: Words;
-  slip?: Words;
-  /** it's the same to both sides, or it goes to both: there's no other way round */
-  once?: true;
-}
-
-const DOWN: Words = ["手放下", "arms down"];
-const BACK: Words = ["收回来站好", "back to standing"];
-const STAND: Words = ["双脚并拢站直，手放在身体两边", "Feet together, standing tall, arms at your sides"];
-const FRONT: Words = ["双臂往前伸平", "both arms straight out in front"];
-const WIDE: Words = ["双臂往两边伸平", "both arms straight out to the sides"];
 
 const FIGURES: Readonly<Record<string, Figure>> = {
   "gb-ready-1": {
@@ -376,15 +353,19 @@ const FIGURES: Readonly<Record<string, Figure>> = {
 
 // ---------- the other way round
 
-/** Every figure by its move's id, and whether it's the one started to the right. */
-const ALL = Object.entries(FIGURES).flatMap(([id, f]): { id: string; f: Figure; right: boolean }[] => [{ id, f, right: false }, ...(f.once ? [] : [{ id: `${id}-r`, f, right: true }])]);
+const COLORFUL_SUNSHINE: ExerciseSet = { figures: FIGURES, tempo: { ready: 130, stretch: 130, chest: 130, kick: 124, side: 134, twist: 130, bend: 130, jump: 146, calm: 117 } };
+/** Every figure of all three by its move's id, whether it's the one started to the right, and how fast its film goes there (BPM). */
+const ALL = [COLORFUL_SUNSHINE, DANCING_YOUTH, DREAMS_FLY].flatMap(({ figures, tempo }) =>
+  Object.entries(figures).flatMap(([id, f]): { id: string; f: Figure; right: boolean; bpm: number }[] => {
+    const bpm = tempo[id.split("-")[1]!]!;
+    return [{ id, f, right: false, bpm }, ...(f.once ? [] : [{ id: `${id}-r`, f, right: true, bpm }])];
+  }),
+);
 const by = <T>(of: (f: Figure, right: boolean, id: string) => T): Readonly<Record<string, T>> => Object.fromEntries(ALL.map(({ id, f, right }) => [id, of(f, right, id)]));
 
-/** Which tempo each section goes at in the film (BPM). */
-const TEMPO: Readonly<Record<string, number>> = { ready: 130, stretch: 130, chest: 130, kick: 124, side: 134, twist: 130, bend: 130, jump: 146, calm: 117 };
 const cues = (line: string): (Cue | null)[] => line.split(" ").map((c) => (c === "_" ? null : (c as Cue)));
 
-export const EXERCISE_MOVES: readonly Move[] = ALL.map(({ id, f, right }) => {
+export const EXERCISE_MOVES: readonly Move[] = ALL.map(({ id, f, right, bpm }) => {
   const [name_zh, name_en] = right ? swapped(f.name) : f.name;
   return {
     id,
@@ -397,11 +378,16 @@ export const EXERCISE_MOVES: readonly Move[] = ALL.map(({ id, f, right }) => {
     icon: "",
     clip: "",
     template: [0.8, 0.5, 0.8, 0.5, 0.8, 0.5, 0.8, 0.5],
-    native_bpm: TEMPO[id.split("-")[1]!]!,
+    native_bpm: bpm,
   };
 });
 export const EXERCISE_STEPS = by((f, right): Steps => (right ? otherWay : real)(f.cue, [...f.ready], f.lines, f.tip && [...f.tip], f.slip && [...f.slip]));
-export const EXERCISE_HALVES = by((f, right) => ({ feet: cues(right ? swapCue(f.feet) : f.feet), hands: cues(right ? swapCue(f.hands) : f.hands) }));
+/** (not the one that's all arms) */
+export const EXERCISE_HALVES = Object.fromEntries(
+  Object.entries(by((f, right) => (f.lines.some((l) => l[2]) ? { feet: cues(right ? swapCue(f.feet) : f.feet), hands: cues(right ? swapCue(f.hands) : f.hands) } : null))).flatMap(([id, h]) => (h ? [[id, h] as const] : [])),
+);
 export const EXERCISE_HOW = by((f, right): [string, string] => (right ? swapped(f.how) : [...f.how]));
+/** The same figure started to the other side: the one that's alike both ways is its own. */
+export const otherSide = (id: string): string => (EXERCISE_HELD[`${id}-r`] ? `${id}-r` : id);
 /** The counts of each to stand still on (held.ts). */
 export const EXERCISE_HELD = by((f) => f.held);

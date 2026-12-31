@@ -169,7 +169,7 @@ describe("the lobby's show", () => {
 
   it("starts the New Year's songs in their season", () => {
     assert.equal(demoOrder(true, [])[0], "song-gong-xi-fa-cai");
-    assert.deepEqual(demoOrder(false, []).slice(0, 4), [...HOT, "song-gangnam-style"]);
+    assert.deepEqual(demoOrder(false, []).slice(0, 4), [...HOT, "song-qi-cai-yang-guang", "song-gangnam-style"]);
     // (each of them once, every one with something to show)
     for (const season of [true, false]) assert.equal(new Set(demoOrder(season, [])).size, demoOrder(season, []).length);
     for (const id of HOT) assert.ok(signatureOf(id) && (SONGS.some((s) => s.id === id) || ROUTINES.some((r) => r.id === id)), id);

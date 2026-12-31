@@ -225,7 +225,7 @@ ok(danceText(gangnam, 2).en === "Nos. {a} and {b} dance “Gangnam Style” toge
 ok(plainWords(danceText(gangnam, 4), "zh", [2, 3, 4, 7]) === "2、3、4、7号一起跳《江南Style》" && plainWords(danceText(gangnam, 4), "zh", [2, 3], [{ n: 2, name: "小明", color: "" }, { n: 3, name: "Ann", color: "" }, undefined, undefined]).startsWith("小明、Ann、几、几一起跳"), "with their numbers in, and with their names");
 ok(!/[{}]/.test(danceText(gangnam, "all").zh + danceText(gangnam, "all").en), "everyone: no numbers at all");
 const drill = danceById("song-qi-cai-yang-guang")!;
-ok(danceText(drill, "all").zh === "全体起立，国王领操，一起做《第三套广播体操》。" && danceText(drill, 2).zh === "{a}号和{b}号一起做《第三套广播体操》。" && danceText(drill, 1).en === "No. {a} takes the stage and does the “Morning Exercises”.", "exercises are done, not danced");
+ok(danceText(drill, "all").zh === "全体起立，国王领操，一起做广播体操《七彩阳光》。" && danceText(drill, 2).zh === "{a}号和{b}号一起做广播体操《七彩阳光》。" && danceText(drill, 1).en === "No. {a} takes the stage and does the “Colorful Sunshine” exercises.", "exercises are done, not danced");
 const small = offerThree(3, 1, [], rand);
 ok(small.length === 3 && small.every((c) => c.people === 1), "a table with one number to call gets orders for one");
 
@@ -263,7 +263,7 @@ for (const lang of ["zh", "en"] as const) {
 const even = linesOf(["a", "b", "c", "d", "e"].map((s) => ({ s, glue: false, gap: false })), [3, 3, 3, 3, 3], 0, 12);
 ok(even.length === 2 && even[0].length === 3, `two lines, as even as they go: ${JSON.stringify(even)}`);
 const titled = (x: string) => pieces(x).filter((w) => /[《》]/.test(w)).join("|");
-ok(titled("国王领操，一起做《第三套广播体操》") === "《第三套广播体操》" && titled("一起跳《闪身步·浪子踢球》，跳完再说") === "《闪身步·浪子踢球》" && titled("一起跳《The Ketchup Song》") === "《The|》", `a title isn't cut in two, unless it has spaces: ${titled("一起跳《The Ketchup Song》")}`);
+ok(titled("国王领操，一起做广播体操《七彩阳光》") === "《七彩阳光》" && titled("一起跳《闪身步·浪子踢球》，跳完再说") === "《闪身步·浪子踢球》" && titled("一起跳《The Ketchup Song》") === "《The|》", `a title isn't cut in two, unless it has spaces: ${titled("一起跳《The Ketchup Song》")}`);
 
 // 6. colours and hats
 const crowd = people(20).map((id) => ({ id }));

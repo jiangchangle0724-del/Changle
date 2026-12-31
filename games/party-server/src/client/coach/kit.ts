@@ -64,6 +64,8 @@ export interface MoveAnim {
   feet?: Feet;
   /** the steps a lesson shows on the floor, when the feet themselves are key frames' (songfeet.ts) */
   prints?: Feet;
+  /** it goes on from the move before it (drill.ts): never danced twice over */
+  joins?: true;
 }
 
 export const add = (v: V3, x: number, y: number, z: number): V3 => [v[0] + x, v[1] + y, v[2] + z];

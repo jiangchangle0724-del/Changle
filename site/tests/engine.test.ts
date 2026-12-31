@@ -3139,8 +3139,10 @@ test("king: what the phones here have heard on other nights comes last", () => {
   const v = (id = "p0") => t.view<V>(id);
   // (no night of its own in July)
   clock = Date.parse("2027-07-01T20:00:00-07:00");
-  const pool = KING_COMMANDS.filter((c) => !c.season && c.heat <= 2).map((c) => c.id);
-  const fresh = new Set(pool.filter((_, i) => i % 5 === 0));
+  const orders = KING_COMMANDS.filter((c) => !c.season && c.heat <= 2);
+  const pool = orders.map((c) => c.id);
+  // (one in five is new to them; another game's turns are only a few at one heat: one in two of those)
+  const fresh = new Set(orders.filter((c, i) => i % (c.play ? 2 : 5) === 0).map((c) => c.id));
   const half = pool.filter((id) => !fresh.has(id));
   t.g("p2", "met", { ids: [...half.slice(0, half.length / 2), "no-such-order", 7, null] });
   t.g("p3", "met", { ids: half.slice(half.length / 2 - 3) });
