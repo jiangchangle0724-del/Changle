@@ -1,4 +1,4 @@
-import { Crown, Eye, EyeOff } from "lucide-react";
+import { Crown, Eye, EyeOff, Flag, SkipForward } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Choice, Toggle } from "../../games/Setup";
@@ -8,21 +8,26 @@ import { haptic, sfx } from "../../lib/sfx";
 import { Agents, Pair } from "../../party/passphrase/Agents";
 import { Board, Killer, useArt } from "../../party/passphrase/Board";
 import { Words, wordsSay } from "../../party/passphrase/Passphrase";
-import { Clue, Clues, Count, Score, ShareTable, SureButton } from "../../party/passphrase/Parts";
-import { doubtSays, rulesText, teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
+import { Clue, Clues, Count, Past, Score, ShareTable, SureButton } from "../../party/passphrase/Parts";
+import { doubtSays, rulesText, teamName, teamShort, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
 import { useTable } from "../../party/passphrase/useTable";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stands } from "../../party/stand/Stand";
-import { CALL_MS, covers, other, PICK_MS, TEAMS, troubleWith, type Team } from "../../shared/passphrase/rules";
+import { CALL_MS, covers, MOST, other, PICK_MS, TEAMS, troubleWith, type Team } from "../../shared/passphrase/rules";
 import type { PassphraseView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
 import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
-import { HostButton, HostRow, useYourTurn, Waiting } from "./common";
+import { useYourTurn, Waiting } from "./common";
 
-/** 接头暗号 with a phone each: the captains' have the key on them, the rest point at the cards together (rules: shared/engine/games/passphrase.ts). */
+/**
+ * 接头暗号 with a phone each: the captains' have the key on them, the rest point at the cards together (rules:
+ * shared/engine/games/passphrase.ts). While a game goes on it is one page on every phone: the score, the cards, and under
+ * them two lines that are always in the same place and as high as each other (what is going on, and what this phone has
+ * to do about it), so no card moves under a finger and no button lies behind the reactions.
+ */
 export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf } = useRoom();
   const { lang } = useStore();
@@ -52,12 +57,19 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
   const [word, setWord] = useState("");
   const [n, setN] = useState(2);
   const [hidden, setHidden] = useState(false);
-  const [aim, setAim] = useState<number | null>(null);
+  /** the card this captain is about to cover */
+  const [spot, setSpot] = useState<number | null>(null);
+  /** the ones they have in mind for their clue: the number goes along */
+  const [aim, setAim] = useState<number[]>([]);
+  /** they broke the rules, and this captain covers nobody for it */
+  const [kept, setKept] = useState(false);
   useEffect(() => {
     setWord("");
     setN(2);
+    setAim([]);
+    setKept(false);
   }, [calling]);
-  useEffect(() => setAim(null), [v.step]);
+  useEffect(() => setSpot(null), [v.step]);
   // the words are in the language of whoever opened the game, until they pick one
   useEffect(() => {
     if (isHost && v.fresh) g("how", { lang });
@@ -173,24 +185,214 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
       </span>
     ) : null;
   };
+  const score = (
+    <Score
+      zh={zh}
+      waiting={v.waiting}
+      first={v.first}
+      turn={over ? null : v.team}
+      mine={watching || both ? null : mine}
+      captain={caller}
+      between={
+        v.key && !over ? (
+          <button type="button" className="psp-eye" data-follow="no" aria-label={hidden ? (zh ? "看底牌" : "Show the key") : zh ? "盖住底牌" : "Cover the key"} onClick={() => (setHidden(!hidden), haptic(8))}>
+            {hidden ? <Eye size={20} aria-hidden="true" /> : <EyeOff size={20} aria-hidden="true" />}
+          </button>
+        ) : undefined
+      }
+    />
+  );
+
+  if (over)
+    return (
+      <NetFrame {...frame}>
+        <canvas ref={paper} className="psp-confetti" aria-hidden="true" />
+        {score}
+        <Board own words={v.words} shown={v.shown} up={v.up} zh={zh} fresh={fresh} over />
+        <div className="psp-talk" data-team={v.winner!} aria-live="polite">
+          <h2>{wonSays(v, zh)}</h2>
+          <p>{whySays(v, zh, v.waiting.blue)}</p>
+          {isHost ? (
+            <div className="psp-buttons">
+              <button type="button" className="btn btn-ghost btn-lg" onClick={() => g("teams")}>
+                {zh ? "换分队" : "Teams"}
+              </button>
+              <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
+                {zh ? "再来一局" : "Play again"}
+              </button>
+            </div>
+          ) : (
+            <Waiting>{zh ? `等主人 ${hostName} 再开一局` : `Waiting for ${hostName}`}</Waiting>
+          )}
+          <Clues turns={v.turns} words={v.words} owners={v.shown} zh={zh} />
+          <ShareTable make={() => ({ lang, words: v.words, owners: v.shown.map((x) => x ?? "civil"), up: v.up, turns: v.turns, winner: v.winner, why: v.why, coop: v.coop })} />
+        </div>
+        {killer && <Killer zh={zh} onDone={() => setKiller(false)} />}
+      </NetFrame>
+    );
+
   const enough = here.filter((p) => v.votes[p.id] === -1).length;
-  const stuck = !over && away(v.callers[v.team]);
+  const cap = callerOf(v.team);
+  /** the captain who is up has gone: nothing goes on until somebody else is */
+  const stuck = (v.phase === "call" || v.phase === "cover") && away(v.callers[v.team]);
+  const heir = stuck ? here.find((p) => p.id !== v.shared && !away(p.id)) : undefined;
+  /** covering comes first; after a foul it needn't */
+  const covers1 = !!covering && !kept;
+  const writing = calling && !covers1;
+  const rules1 = ruling && (judge === me || away(judge));
+  const past = <Past turns={v.phase === "call" || v.phase === "cover" ? v.turns : v.turns.slice(0, -1)} zh={zh} />;
+  // (the first clues of a game: what to do, in words. Later on everybody knows, and asks what the one before was)
+  const early = v.turns.length <= 2;
+  const mark = (i: number) => {
+    if (v.key?.[i] !== mine) return sfx.wrong();
+    sfx.tap();
+    haptic(8);
+    const next = aim.includes(i) ? aim.filter((x) => x !== i) : [...aim, i].slice(0, MOST);
+    setAim(next);
+    setN(next.length || 2);
+  };
+  const aimed = aim.map((i) => v.words[i]);
+
+  /** what is going on */
+  const says = stuck ? (
+    <Waiting>{heir && isHost ? (zh ? `队长 ${cap} 掉线了` : `${cap}, the captain, has gone`) : zh ? `队长 ${cap} 掉线了，等一下` : `${cap}, the captain, has gone. One moment`}</Waiting>
+  ) : covers1 ? (
+    <p>{v.phase === "cover" ? (zh ? "替对方盖掉一个蓝队特工，盖哪个你挑" : "Cover one blue agent for the other side: whichever you like") : zh ? "对方犯规了：你可以先盖掉一个自己队的特工" : "They broke the rules: you may first cover one of your own agents"}</p>
+  ) : v.phase === "cover" ? (
+    <Waiting>{zh ? `${cap} 在替对方盖一个特工` : `${cap} is covering an enemy agent`}</Waiting>
+  ) : writing ? (
+    trouble ? (
+      <p className="psp-warn" role="alert">
+        {trouble.sure || v.coop ? troubleSays(trouble, zh) : doubtSays(trouble, zh)}
+      </p>
+    ) : (
+      <p>
+        {!aim.length
+          ? zh
+            ? `轮到你：点几张${v.team === "red" ? "红" : "蓝"}的，写一个词把它们串起来`
+            : `Your turn: tap the ${v.team} ones you mean, then write one word for them`
+          : aim.length > 3
+            ? zh
+              ? `写一个词，把这 ${aim.length} 张串起来`
+              : `One word for all ${aim.length} of them`
+            : zh
+              ? `写一个词，${aim.length > 1 ? "串起" : "说的是"}「${aimed.join("、")}」`
+              : `One word for ${aimed.join(", ").replace(/, ([^,]*)$/, " and $1")}`}
+      </p>
+    )
+  ) : v.phase === "call" ? (
+    <Waiting>{zh ? `${teamName(v.team, true)}的 ${cap} 在想暗号` : `${cap} (${teamShort(v.team, false)}) is thinking of a clue`}</Waiting>
+  ) : v.phase === "rule" && rules1 ? (
+    <p>
+      <b>{zh ? `「${turn.word}」行吗？` : `Is "${turn.word}" allowed?`}</b> {turn.doubt && troubleSays(turn.doubt, zh)}
+    </p>
+  ) : (
+    <Clue turn={turn} left={v.phase === "pick" ? v.left : undefined} zh={zh} />
+  );
+
+  /** what this phone has to do about it; nothing: the clues before this one */
+  const does = stuck ? (
+    heir && isHost ? (
+      <button type="button" className="btn btn-primary" onClick={() => g("caller", { pid: heir.id })}>
+        {heir.id === me ? (zh ? "我来当队长" : "I'll be captain") : zh ? `让 ${heir.name} 当队长` : `Make ${heir.name} the captain`}
+      </button>
+    ) : (
+      past
+    )
+  ) : covers1 ? (
+    <>
+      {v.phase === "call" && (
+        <button type="button" className="btn btn-ghost" onClick={() => setKept(true)}>
+          {zh ? "不盖" : "Don't"}
+        </button>
+      )}
+      <button type="button" className="btn btn-primary" disabled={spot === null} onClick={() => spot !== null && g("cover", { i: spot })}>
+        {spot === null ? (zh ? "在上面点一张" : "Tap one above") : zh ? `盖掉「${v.words[spot]}」` : `Cover "${v.words[spot]}"`}
+      </button>
+    </>
+  ) : writing ? (
+    <form
+      className="psp-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!word.trim() || trouble?.sure) return;
+        haptic(12);
+        g("call", { word: word.trim(), n, aim });
+      }}
+    >
+      <input value={word} onChange={(e) => setWord(e.target.value)} maxLength={20} placeholder={zh ? "一个词" : "One word"} aria-label={zh ? "暗号" : "Clue"} aria-invalid={!!trouble} autoComplete="off" autoCapitalize="off" enterKeyHint="send" />
+      <Count n={n} onChange={setN} zh={zh} />
+      <button type="submit" className="btn btn-primary" disabled={!word.trim() || !!trouble?.sure}>
+        {zh ? "报出去" : "Say it"}
+      </button>
+    </form>
+  ) : v.phase === "rule" ? (
+    rules1 ? (
+      <>
+        <button type="button" className="btn btn-ghost" onClick={() => (sfx.buzz(), g("foul"))}>
+          {zh ? "犯规" : "Foul"}
+        </button>
+        <button type="button" className="btn btn-primary" onClick={() => (sfx.woodblock(1.2), g("allow"))}>
+          {zh ? "同意" : "Allow it"}
+        </button>
+      </>
+    ) : (
+      <Waiting>{zh ? `等 ${callerOf(other(v.team))} 说行不行` : `${callerOf(other(v.team))} decides if it's allowed`}</Waiting>
+    )
+  ) : picking ? (
+    <>
+      {early || v.need < 1 ? <p className="hint">{v.need > 1 ? (zh ? `${v.need} 个人点同一张就翻` : `${v.need} of you on the same card turns it`) : zh ? "点一张就翻" : "Tap a card to turn it"}</p> : past}
+      <button type="button" className="btn btn-ghost" disabled={!turn.hits.length} aria-pressed={v.votes[me] === -1} onClick={() => (sfx.tap(), g("vote", { i: -1 }))}>
+        {zh ? "就这些" : "That'll do"}
+        {enough > 0 && ` ${enough}/${v.need}`}
+      </button>
+    </>
+  ) : v.phase === "pick" ? (
+    <>
+      {early ? <p className="hint">{myTurn ? (zh ? "别出声，也别使眼色" : "Not a word, not a wink") : zh ? `${teamName(v.team, true)}在商量` : `${teamName(v.team, false)} is talking it over`}</p> : past}
+      {rules1 && (
+        <SureButton ask={zh ? "确定犯规？" : "Sure it's a foul?"} onSure={() => g("foul")}>
+          <Flag size={16} aria-hidden="true" /> {zh ? "犯规" : "Foul"}
+        </SureButton>
+      )}
+    </>
+  ) : v.turns.some((c) => !c.quiet) ? (
+    past
+  ) : watching ? null : (
+    <p className="hint">
+      {both
+        ? zh
+          ? "你两边都帮，轮到谁就替谁翻"
+          : "You guess for whichever team is up"
+        : caller
+          ? zh
+            ? "先看看底牌，下一个轮到你"
+            : "Have a look at the key: you're next"
+          : mine === v.team
+            ? zh
+              ? "他会说一个词加一个数字，你们来翻牌"
+              : "You'll get one word and a number, then you turn the cards"
+            : zh
+              ? "下一个就轮到你们队"
+              : "Your team is next"}
+    </p>
+  );
 
   return (
     <NetFrame {...frame}>
-      <canvas ref={paper} className="psp-confetti" aria-hidden="true" />
-      <Score zh={zh} waiting={v.waiting} first={v.first} turn={over ? null : v.team} names={over ? undefined : { red: callerOf("red"), blue: v.coop ? undefined : callerOf("blue") }} mine={watching || both ? null : mine} />
+      {score}
       <Board
+        own
         words={v.words}
         shown={v.shown}
         up={v.up}
         zh={zh}
-        keyed={hidden || over ? null : v.key}
+        keyed={hidden ? null : v.key}
         first={v.first}
-        picked={picking ? (v.votes[me] ?? null) : aim}
+        picked={picking ? (v.votes[me] ?? null) : spot}
+        aim={writing ? aim : undefined}
         flipping={v.flipping?.i}
         fresh={fresh}
-        over={over}
         on={v.phase === "pick" ? on : undefined}
         onTap={
           picking
@@ -199,137 +401,30 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
                 haptic(8);
                 g("vote", { i });
               }
-            : covering
+            : covers1
               ? (i) => {
                   if (v.key?.[i] !== covering) return sfx.wrong();
                   sfx.tap();
                   haptic(8);
-                  setAim(aim === i ? null : i);
+                  setSpot(spot === i ? null : i);
                 }
-              : undefined
+              : writing
+                ? mark
+                : undefined
         }
       />
-      <div className="psp-talk" data-team={over ? (v.winner!) : v.team} aria-live="polite">
-        {over ? (
-          <>
-            <h2>{wonSays(v, zh)}</h2>
-            <p>{whySays(v, zh, v.waiting.blue)}</p>
-            {isHost ? (
-              <div className="psp-buttons">
-                <button type="button" className="btn btn-ghost btn-lg" onClick={() => g("teams")}>
-                  {zh ? "换分队" : "Teams"}
-                </button>
-                <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
-                  {zh ? "再来一局" : "Play again"}
-                </button>
-              </div>
-            ) : (
-              <Waiting>{zh ? `等主人 ${hostName} 再开一局` : `Waiting for ${hostName}`}</Waiting>
-            )}
-            <Clues turns={v.turns} words={v.words} owners={v.shown} zh={zh} />
-            <ShareTable make={() => ({ lang, words: v.words, owners: v.shown.map((x) => x ?? "civil"), up: v.up, turns: v.turns, winner: v.winner, why: v.why, coop: v.coop })} />
-          </>
-        ) : (
-          <>
-            {v.endsAt > 0 && <Glass endsAt={v.endsAt} total={v.phase === "call" ? CALL_MS : PICK_MS} zh={zh} />}
-            {covering && (
-              <div className="psp-cover">
-                <p>{v.phase === "cover" ? (zh ? "替对方盖掉一个蓝队特工，盖哪个你挑" : "Cover one blue agent for the other side. Which one is up to you") : zh ? "对方犯规了：可以先盖一个自己队的特工" : "They broke the rules: you may first cover one of your own agents"}</p>
-                <button type="button" className="btn btn-primary" disabled={aim === null} onClick={() => aim !== null && g("cover", { i: aim })}>
-                  {aim === null ? (zh ? "在上面点一张" : "Tap one above") : zh ? `盖掉「${v.words[aim]}」` : `Cover "${v.words[aim]}"`}
-                </button>
-              </div>
-            )}
-            {v.phase === "cover" ? (
-              !covering && <Waiting>{zh ? `${callerOf(v.team)} 在替对方盖一个特工` : `${callerOf(v.team)} is covering an enemy agent`}</Waiting>
-            ) : v.phase === "rule" ? (
-              <>
-                <Clue turn={turn} zh={zh} />
-                {ruling && (judge === me || away(judge)) ? (
-                  <>
-                    <h2>{zh ? "这个暗号行吗？" : "Is that allowed?"}</h2>
-                    {turn.doubt && <p>{troubleSays(turn.doubt, zh)}</p>}
-                    <div className="psp-buttons">
-                      <button type="button" className="btn btn-ghost btn-lg" onClick={() => (sfx.buzz(), g("foul"))}>
-                        {zh ? "犯规" : "Foul"}
-                      </button>
-                      <button type="button" className="btn btn-primary btn-lg" onClick={() => (sfx.woodblock(1.2), g("allow"))}>
-                        {zh ? "同意" : "Allow it"}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <Waiting>{zh ? `等 ${callerOf(other(v.team))} 说行不行` : `${callerOf(other(v.team))} decides if it's allowed`}</Waiting>
-                )}
-              </>
-            ) : v.phase === "call" ? (
-              calling ? (
-                <>
-                  <h2>{zh ? "轮到你报暗号" : "Your clue"}</h2>
-                  <form
-                    className="psp-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!word.trim() || trouble?.sure) return;
-                      haptic(12);
-                      g("call", { word: word.trim(), n });
-                    }}
-                  >
-                    <input value={word} onChange={(e) => setWord(e.target.value)} maxLength={20} placeholder={zh ? "一个词" : "One word"} aria-label={zh ? "暗号" : "Clue"} aria-invalid={!!trouble} autoComplete="off" autoCapitalize="off" enterKeyHint="send" />
-                    <Count n={n} onChange={setN} zh={zh} />
-                    <button type="submit" className="btn btn-primary btn-lg" disabled={!word.trim() || !!trouble?.sure}>
-                      {zh ? "报出去" : "Say it"}
-                    </button>
-                  </form>
-                  {trouble && (
-                    <p className="psp-warn" role="alert">
-                      {trouble.sure || v.coop ? troubleSays(trouble, zh) : doubtSays(trouble, zh)}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <Waiting>{zh ? `${teamName(v.team, true)}的 ${callerOf(v.team)} 在想暗号` : `${callerOf(v.team)} (${teamName(v.team, false)}) is thinking of a clue`}</Waiting>
-              )
-            ) : (
-              <>
-                <Clue turn={turn} left={v.left} zh={zh} />
-                {picking ? (
-                  <>
-                    <p className="hint">{v.need > 1 ? (zh ? `${v.need} 个人点同一张就翻` : `${v.need} of you on the same card turns it`) : zh ? "点一张就翻" : "Tap a card to turn it"}</p>
-                    <button type="button" className="btn btn-ghost" disabled={!turn.hits.length} aria-pressed={v.votes[me] === -1} onClick={() => (sfx.tap(), g("vote", { i: -1 }))}>
-                      {zh ? "就这些" : "That'll do"}
-                      {enough > 0 && ` ${enough}/${v.need}`}
-                    </button>
-                  </>
-                ) : (
-                  <p className="hint">{myTurn ? (zh ? "别出声，也别使眼色" : "Not a word, not a wink") : zh ? `${teamName(v.team, true)}在商量` : `${teamName(v.team, false)} is talking it over`}</p>
-                )}
-                {ruling && (judge === me || away(judge)) && (
-                  <SureButton ask={zh ? "确定犯规？" : "Sure it was a foul?"} onSure={() => g("foul")}>
-                    {zh ? "这个暗号犯规" : "That clue breaks the rules"}
-                  </SureButton>
-                )}
-              </>
-            )}
-            {v.key && (
-              <button type="button" className="psp-quiet" data-follow="no" aria-pressed={!hidden} onClick={() => (setHidden(!hidden), haptic(8))}>
-                {hidden ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} {hidden ? (zh ? "看底牌" : "Show the key") : zh ? "盖住底牌" : "Cover the key"}
-              </button>
-            )}
-            {watching || !mine ? null : (
-              <p className="psp-you" data-team={mine}>
-                {both ? (zh ? "你两边都帮" : "You guess for both teams") : zh ? `你是${teamName(mine, true)}${caller ? "队长" : "的"}` : `You're ${caller ? "captain of" : "on"} the ${teamName(mine, false).toLowerCase()}`}
-              </p>
-            )}
-            {/* (nothing here has to be pressed, except when a captain has gone: the cards and the score stay in view) */}
-            <div data-follow={stuck ? undefined : "no"}>
-              <HostRow>
-                {stuck && here[0] && here[0].id !== v.shared && <HostButton onClick={() => g("caller", { pid: here[0].id })}>{zh ? `让 ${here[0].name} 当队长` : `Make ${here[0].name} captain`}</HostButton>}
-                <HostButton onClick={() => g("skip", { step: v.step })}>{zh ? "跳过这手" : "Skip this turn"}</HostButton>
-              </HostRow>
-            </div>
-          </>
-        )}
+      <div className="psp-talk psp-foot" data-team={v.team} data-glass={v.endsAt > 0 || undefined}>
+        {v.endsAt > 0 && <Glass endsAt={v.endsAt} total={v.phase === "call" ? CALL_MS : PICK_MS} zh={zh} />}
+        <div className="psp-says" data-host={(isHost && !writing) || undefined} aria-live="polite">
+          {says}
+          {/* (the host's, for a table that waits for somebody who isn't coming back to it) */}
+          {isHost && !writing && (
+            <SureButton ask={zh ? "跳过这手？" : "Skip this turn?"} label={zh ? "跳过这手" : "Skip this turn"} onSure={() => g("skip", { step: v.step })}>
+              <SkipForward size={20} aria-hidden="true" />
+            </SureButton>
+          )}
+        </div>
+        <div className="psp-does">{does}</div>
       </div>
       {killer && <Killer zh={zh} onDone={() => setKiller(false)} />}
     </NetFrame>

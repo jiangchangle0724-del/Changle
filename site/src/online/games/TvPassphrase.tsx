@@ -78,6 +78,7 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
   return (
     <div className="psp-tv-table">
       <Board
+        own
         words={v.words}
         shown={v.shown}
         up={v.up}
@@ -96,13 +97,13 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
           ) : null;
         }}
       />
-      <aside className="psp-talk" data-team={over ? (v.winner!) : v.team}>
+      <aside className="psp-talk" data-over={over || undefined} data-team={over ? (v.winner!) : v.team}>
         <Score zh={zh} waiting={v.waiting} first={v.first} turn={over ? null : v.team} names={{ red: cap("red"), blue: v.coop ? undefined : cap("blue") }} big />
         {over ? (
           <>
             <h2>{wonSays(v, zh)}</h2>
             <p>{whySays(v, zh, v.waiting.blue)}</p>
-            <Clues turns={v.turns.slice(-9)} words={v.words} owners={v.shown} zh={zh} />
+            <Clues turns={v.turns} words={v.words} owners={v.shown} zh={zh} />
           </>
         ) : v.phase === "call" ? (
           <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
@@ -116,9 +117,12 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
         ) : (
           <>
             <Clue turn={turn} left={v.left} zh={zh} />
-            <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一张` : `${teamName(v.team, false)}: agree, then tap the same card on your phones`}</p>
+            {/* (each team is told once; then the room is for what was said before) */}
+            {v.turns.length <= 2 && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一张` : `${teamName(v.team, false)}: agree, then tap the same card on your phones`}</p>}
           </>
         )}
+        {/* (somebody always asks what the one before was) */}
+        {!over && <Clues brief turns={v.phase === "pick" || v.phase === "rule" ? v.turns.slice(0, -1) : v.turns} words={v.words} owners={v.shown} zh={zh} />}
       </aside>
       {killer && <Killer zh={zh} onDone={() => setKiller(false)} />}
     </div>

@@ -1,13 +1,15 @@
 /*
  * 接头暗号 with four phones and a big screen, a whole game, reading every message each of them gets: the key (who
- * is behind which word) must reach the two captains only.
+ * is behind which word) must reach the two captains only, and the cards a captain has in mind nobody at all.
  *   npx wrangler dev -c worker/wrangler.jsonc --port 8787 --ip 127.0.0.1
  *   VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173
- *   node scripts/passphrase_check.cjs [people=4]          BASE, CHROME (a browser of your own) and SHOTS (a folder) if need be
+ *   node scripts/passphrase_check.cjs [people=4]          BASE, CHROME (a browser of your own) and SHOTS (a folder, or
+ *                                                         none: no pictures, much faster) if need be
  */
 const { chromium } = require("playwright");
+const blind = process.env.SHOTS === "none";
 const S = (process.env.SHOTS ?? "local-shots/autopilot") + "/";
-require("fs").mkdirSync(S, { recursive: true });
+if (!blind) require("fs").mkdirSync(S, { recursive: true });
 const launch = (o) => chromium.launch({ ...o, ...(process.env.CHROME && { executablePath: process.env.CHROME }) });
 const open = async (b, { w = 390, h = 844, lang = "zh", touch = true } = {}) => {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
@@ -75,6 +77,7 @@ const bad = [];
   }
   await h.waitForTimeout(900);
   const all = async (t) => {
+    if (blind) return;
     await Promise.all([...ps.slice(0, 4).map((p, i) => p.screenshot({ path: S + `net-${t}-${i}.png` })), tv.screenshot({ path: S + `net-${t}-tv.png` })]);
   };
   await all("a");
@@ -86,13 +89,17 @@ const bad = [];
   await all("b");
   let v = await V(h),
     key = (await V(P(v.callers.red))).key;
+  // (the captain points at the ones they mean on their own phone: the number goes along)
   const capt = async (word, n) => {
     v = await V(h);
     const c = P(v.callers[v.team]);
+    const own = key.map((o, i) => (o === v.team && !v.up[i] ? i : -1)).filter((i) => i >= 0);
+    for (const i of own.slice(0, n)) await c.locator(".psp-card").nth(i).click();
     await c.locator(".psp-form input").fill(word);
-    for (let k = 2; k < n; k++) await c.locator(".psp-count button").last().click();
     await c.locator(".psp-form .btn").click();
     await h.waitForFunction(() => window.__room.game.phase === "pick");
+    const said = (await V(h)).turns.at(-1).n;
+    if (said !== n) bad.push(`${n} cards in mind, and the number said was ${said}`);
     await h.waitForTimeout(400);
   };
   const tap = async (i) => {
@@ -109,14 +116,14 @@ const bad = [];
     await h.waitForTimeout(500);
     if ((await V(h)).phase === "rule") {
       await all("rule");
-      await j.locator(".psp-buttons .btn-ghost").click();
+      await j.locator(".psp-does .btn-ghost").click();
       await h.waitForFunction(() => window.__room.game.gift);
       await h.waitForTimeout(500);
       v = await V(h);
       await j.locator(".psp-card").nth(key.indexOf(v.team)).click();
       await h.waitForTimeout(300);
       await all("gift");
-      await j.locator(".psp-cover .btn").click();
+      await j.locator(".psp-does .btn-primary").click();
       await h.waitForFunction(() => !window.__room.game.gift);
     } else bad.push("the long clue wasn't in doubt");
   }
@@ -137,6 +144,7 @@ const bad = [];
     if (has !== caps.includes(id)) bad.push(names[i]);
   }
   console.log("big screen", wire.tv.length, "messages, key in them:", told("tv"));
+  for (const [n, got] of Object.entries(wire)) if (got.some((x) => /"aim":\[/.test(x))) bad.push(`${n} was told what a captain has in mind`);
   if (told("tv") || !wire.tv.length) bad.push("tv");
   // a guesser reloads
   const g = ids.find((p) => !caps.includes(p));

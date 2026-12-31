@@ -3,6 +3,8 @@ import type { Lang } from "../../i18n";
 import { FIRST, SECOND, type Owner, type Problem, type Team } from "../../shared/passphrase/rules";
 
 export const teamName = (team: Team, zh: boolean) => (team === "red" ? (zh ? "红队" : "Red team") : zh ? "蓝队" : "Blue team");
+/** (in its own colour, on a phone) */
+export const teamShort = (team: Team, zh: boolean) => (zh ? teamName(team, true) : team === "red" ? "Red" : "Blue");
 /** On the card itself, so that it isn't told by colour alone. */
 export const mark = (o: Owner, zh: boolean) => (o === "red" ? (zh ? "红" : "R") : o === "blue" ? (zh ? "蓝" : "B") : o === "killer" ? "!" : "–");
 export const ownerName = (o: Owner, zh: boolean) => (o === "civil" ? (zh ? "平民" : "a civilian") : o === "killer" ? (zh ? "刺客" : "the assassin") : o === "red" ? (zh ? "红队特工" : "a red agent") : zh ? "蓝队特工" : "a blue agent");
@@ -47,7 +49,7 @@ export const whySays = (o: { coop: boolean; winner: Team | null; why: "found" | 
 export function rulesText(lang: Lang, custom: boolean): string[] {
   return lang === "zh"
     ? [
-        `桌上 25 个词，每个词后面藏着一个人：先手队的特工 ${FIRST} 个，后手队 ${SECOND} 个，平民 7 个，刺客 1 个。谁是谁，只有两个队长看得到。`,
+        `桌上 25 个词，每个词后面藏着一个人：先手队的特工 ${FIRST} 个，后手队 ${SECOND} 个，平民 7 个，刺客 1 个。谁是谁，只有两个队长看得到，底牌在他们自己的手机上。`,
         "分红蓝两队，每队一个队长。轮到哪队，队长说一个词加一个数字：「海边，3」就是有 3 个词跟海边有关。除此之外什么都不能说，表情也收一收。",
         "队员商量好就翻牌，至少翻一张，最多翻「数字加 1」张。翻到自己人可以接着翻，想停就停。",
         "翻到平民或对方的特工，换对方。翻到刺客，这队当场输。",
@@ -59,7 +61,7 @@ export function rulesText(lang: Lang, custom: boolean): string[] {
         custom ? "输的那队受罚；撞上刺客输的，罚两次。" : "输的那队喝一口；撞上刺客输的，喝两口。",
       ]
     : [
-        `Twenty-five words, and somebody behind every one: ${FIRST} agents of the team that starts, ${SECOND} of the other, 7 civilians and 1 assassin. Only the two captains can see who is who.`,
+        `Twenty-five words, and somebody behind every one: ${FIRST} agents of the team that starts, ${SECOND} of the other, 7 civilians and 1 assassin. Only the two captains can see who is who: the key is on their own phones.`,
         'Two teams, a captain each. On your turn the captain says one word and one number: "Beach, 3" means three of the words have to do with the beach. Nothing else, and mind your face.',
         "The team talks it over and turns cards: at least one, at most the number plus one. Find your own agent and you may go on, or stop whenever you like.",
         "A civilian or one of theirs, and the turn goes over. The assassin, and you lose on the spot.",

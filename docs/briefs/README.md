@@ -36,7 +36,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 游戏 · 神回复 | [punchline.md](punchline.md) | changle.ca/g/punchline |
 | 游戏 · 你画我猜 | [draw.md](draw.md) | changle.ca/g/draw-and-guess |
 | 游戏 · 一本正经 | [straightface.md](straightface.md) | changle.ca/g/in-all-seriousness（简短状态在 `docs/status/straightface.md`） |
-| 游戏 · 接头暗号 | [passphrase.md](passphrase.md) | changle.ca/g/passphrase |
+| 游戏 · 接头暗号 | [passphrase.md](passphrase.md) | changle.ca/g/passphrase（简短状态在 `docs/status/passphrase.md`） |
 | 游戏 · 端稳了 | [spill.md](spill.md) | changle.ca/g/dont-spill |
 | 游戏 · 追着镜头跑 | [shot.md](shot.md) | changle.ca/g/in-the-shot |
 | 游戏 · 接得上 | [saynext.md](saynext.md) | changle.ca/g/say-next |
