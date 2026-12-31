@@ -151,6 +151,9 @@ export class Store {
   /** Chunks whose `sent` copy went out in a request that got no answer: it may be on the server, or still on its way. */
   private readonly unanswered = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
+  /** The flushes asked for and not yet done, and how a sync that waits for the server is told of one. */
+  private readonly asked: [done: () => void, failed: (why: unknown) => void][] = [];
+  private tell: () => void = () => undefined;
   private spoiled = 0;
   /** What a sync has still to tell the app: records found doubled in the cache when the store was opened. */
   private owed: Clash[] = [];
@@ -421,11 +424,22 @@ export class Store {
 
   // ---- keeping and sending
 
-  /** Seals what changed and writes it to the cache, so that closing the page loses nothing. */
+  /**
+   * Seals what changed and writes it to the cache, so that closing the page loses nothing. In turn; or sooner, by a sync
+   * that is waiting for the server, which does it at once and goes on waiting (`page`): on a poor line that can take
+   * minutes, and what a person notes down in a shop has to be on the phone when it goes back into the pocket.
+   */
   flush(): Promise<void> {
-    return this.inTurn(async () => {
-      await this.seal();
-    });
+    const written = new Promise<void>((...ends) => void this.asked.push(ends));
+    this.tell();
+    void this.inTurn(() => this.write());
+    return written;
+  }
+
+  /** Does the flushes that are asked for, if any still are. It does not fail: they do. */
+  private async write(): Promise<void> {
+    const asked = this.asked.splice(0);
+    if (asked.length) await this.seal().then(() => asked.forEach(([done]) => done()), (why: unknown) => asked.forEach(([, failed]) => failed(why)));
   }
 
   /** Brings this device and the server to the same state: receives what changed there, merges, sends what changed here. */
@@ -552,6 +566,21 @@ export class Store {
     }
   }
 
+  /**
+   * A page of what changed on the server. While it is waited for, nothing this sync goes by is in the making (it seals
+   * before it asks, and looks at the chunks again once it has the answer), so what changes here is sealed and written as
+   * if it had changed just before.
+   */
+  private async page(remote: Remote, since: number): Promise<Pulled> {
+    let over = false;
+    const answer = this.ask(() => remote.pull(this.vault.id, since)), ended = answer.then(() => void (over = true), () => void (over = true));
+    while (!over) {
+      if (this.asked.length) await this.write();
+      else await Promise.race([ended, new Promise<void>((resolve) => (this.tell = resolve))]);
+    }
+    return answer;
+  }
+
   private async run(remote: Remote, recovering = false): Promise<Synced> {
     const clashes: Clash[] = this.owed.splice(0);
     let received = 0;
@@ -573,7 +602,7 @@ export class Store {
       for (let since = from, pages = 0, bytes = 0, count = 0; ; ) {
         let page: Pulled;
         try {
-          page = await this.ask(() => remote.pull(this.vault.id, since));
+          page = await this.page(remote, since);
         } catch {
           return fail("offline");
         }

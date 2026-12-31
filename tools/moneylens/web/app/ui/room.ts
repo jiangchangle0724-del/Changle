@@ -8,18 +8,20 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import { MemoryCache } from "../../../src/vault/memory";
 import type { Store } from "../../../src/vault/sync";
 import { holdCache } from "../../../src/web/idbcache";
-import { HttpRemote } from "../../../src/web/remote";
-import type { Remote } from "../../../src/vault/sync";
+import { remoteUntil } from "../../../src/web/remote";
+import type { Remote, Synced } from "../../../src/vault/sync";
 
 /**
  * Has the exchange rates ready that a book in more than one currency is told in one by (rates.ts), and, for one with a
  * payment app's bill in it, what tells the cards' lines that only put money into the app (funds.ts); nothing for any
- * other. Whatever comes of it, the book can be shown: without them, each currency is added up by itself.
+ * other. Whatever comes of it, the book can be shown: without them, each currency is added up by itself. It never fails.
  */
 export async function priced(store: Store): Promise<void> {
-  if (accounts(store).some((a) => a.wallet && a.wallet !== "cash")) await import("../../../src/app/funds").then(({ fundsOf }) => { if (goByFunds(fundsOf)) dispatchEvent(new Event("rates")); }).catch(() => undefined);
-  // (which years: the day in London does)
-  if (yearsWanted(store, new Date().toISOString().slice(0, 10)).length) await import("./rates").then(({ ratesFor }) => ratesFor(store)).catch(() => undefined);
+  try {
+    if (accounts(store).some((a) => a.wallet && a.wallet !== "cash")) await import("../../../src/app/funds").then(({ fundsOf }) => { if (goByFunds(fundsOf)) dispatchEvent(new Event("rates")); }).catch(() => undefined);
+    // (which years: the day in London does)
+    if (yearsWanted(store, new Date().toISOString().slice(0, 10)).length) await import("./rates").then(({ ratesFor }) => ratesFor(store)).catch(() => undefined);
+  } catch { /* (as above) */ }
 }
 
 /** For a screen that is up while a first line in another currency is saved or comes from another device: the rates are fetched, and it is drawn again with them. */
@@ -51,7 +53,10 @@ export function setDemoRoom(value: NonNullable<typeof demo>): void {
   demo = value;
 }
 export const isDemo = (): boolean => demo !== null;
-export const roomRemote = (): ScreenRemote => demo?.remote ?? new HttpRemote();
+/** Ends what the screens of the open vault still ask of the server, once it is open no more (`closeRoom`). */
+let asking = new AbortController();
+/** The server, for a screen of the open vault. */
+export const roomRemote = (): ScreenRemote => demo?.remote ?? remoteUntil(asking.signal);
 export const sampleStatement = (): File => {
   if (!demo) throw new Error("no sample outside the demo");
   return demo.sample();
@@ -69,6 +74,9 @@ export type Room = { store: Store; cache: "ok" | "none"; release: () => void };
  * between one and the next it stays open: the next is drawn at once, from the same records, and does not wait for what
  * the last one was still sending (on a dead network that took ten seconds, and then called this very page "another
  * tab"). Nothing is held that the open vault does not hold already: its key is there for as long as it is open.
+ *
+ * What a screen changed and this device would not write (a full disk) stays in these records: the next screen's own
+ * look at the server tries to write it again first, and says so when it cannot.
  */
 type Opening = {
   vault: OpenVault;
@@ -77,10 +85,12 @@ type Opening = {
   screens: number;
   /** runs while none does (`LINGER_MS`) */
   idle?: ReturnType<typeof setTimeout>;
-  /** it could not be written when the last screen let go of it */
-  stale?: true;
+  /** its records are being put anew (`renewing`): over once they are, or once that failed */
+  renewed?: Promise<void>;
 };
 let open: Opening | null = null;
+/** How many times a vault has closed here: a screen that was still waiting for its copy then does not open it after all. */
+let closings = 0;
 /** How long the copy stays open once no screen holds it (a menu, a page of words): then another tab may take it. */
 export const LINGER_MS = 30_000;
 
@@ -89,7 +99,6 @@ async function take(vault: OpenVault): Promise<Room | "taken"> {
   if (held === "taken") return "taken";
   try {
     const store = await openLedger(vault, held === "unavailable" ? new MemoryCache() : held.cache);
-    await priced(store);
     return { store, cache: held === "unavailable" ? "none" : "ok", release: held === "unavailable" ? () => undefined : () => held.release(store.flush()) };
   } catch (e) {
     if (held !== "unavailable") held.release();
@@ -104,9 +113,26 @@ function close(which: Opening): void {
   void which.got.then((room) => room !== "taken" && room.release(), () => undefined);
 }
 
-/** Closes the copy at once, for a vault that locked, was signed out of or erased: its records do not wait in memory. */
+/**
+ * Closes the copy at once, for a vault that locked, was signed out of or erased: its records do not wait in memory, nor
+ * for an answer from the server. (A request that is cut off is one whose answer is not known, as on a lost connection.)
+ */
 export function closeRoom(): void {
+  closings++;
+  asking.abort();
+  asking = new AbortController();
   if (open) close(open);
+}
+
+type Renewal = Promise<Synced>;
+/**
+ * Work that puts all the records of the open copy anew (the server's taken in place of this device's, or the two put
+ * together). A screen that comes while it goes on waits for its end, and it and every later one opens the copy afresh:
+ * what it changed in the records as they were would be gone with them (the review of #1856, finding 1).
+ */
+export function renewing(work: Renewal): Renewal {
+  if (open) open.renewed = work.then(() => undefined, () => undefined);
+  return work;
 }
 
 /** Opens this device's copy of the vault. "taken": another tab of this browser has it open. Nothing is asked of the server. */
@@ -117,8 +143,15 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
     await priced(demo.store);
     return { store: demo.store, cache: "none", release: () => void demo!.store.flush() };
   }
-  if (open && (open.vault !== vault || open.stale)) close(open);
-  const before = open !== null, mine = (open ??= { vault, got: take(vault), screens: 0 });
+  const closed = closings;
+  while (open?.vault === vault && open.renewed) {
+    const was: Opening = open;
+    await was.renewed;
+    if (closed !== closings) throw new Error("vault closed");
+    if (open === was) close(was);
+  }
+  if (open && open.vault !== vault) close(open);
+  const joined = open !== null, mine = (open ??= { vault, got: take(vault), screens: 0 });
   mine.screens++;
   clearTimeout(mine.idle);
   const forget = (): void => {
@@ -127,18 +160,22 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
   let room: Room | "taken";
   try {
     room = await mine.got;
+    // (another tab has it, or this window keeps nothing: each screen asks for itself, as each always did, and one that
+    // came while the first was asking has a copy of its own in memory too)
+    if (room === "taken" || room.cache === "none") {
+      forget();
+      if (joined && room !== "taken") room = await take(vault);
+      if (room !== "taken") await priced(room.store);
+      return room;
+    }
   } catch (e) {
     forget(); // (the next screen tries afresh)
     throw e;
   }
-  // (another tab has it, or this window keeps nothing: each screen asks for itself, as each always did)
-  if (room === "taken" || room.cache === "none") {
-    forget();
-    return room;
-  }
   const { store, cache } = room;
-  // (open already: a first line in another currency may have come since)
-  if (before) await priced(store);
+  // (not while the copy is being taken: a vault that closes then would wait for the rates before it could let go of it.
+  // And for every screen: a first line in another currency may have come since the copy was opened)
+  await priced(store);
   let gone = false;
   return {
     store,
@@ -146,9 +183,8 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
     release: () => {
       if (gone) return;
       gone = true;
-      // What this screen changed is written now. A copy that will not be written (a full disk; a phone that closed the
-      // storage of a page left for long) is opened anew for the next screen, as every screen used to do.
-      void store.flush().then(() => void delete mine.stale, () => void (mine.stale = true));
+      // (what this screen changed is written now, not when the copy closes)
+      void store.flush().catch(() => undefined);
       if (--mine.screens === 0 && open === mine) mine.idle = setTimeout(() => close(mine), LINGER_MS);
     },
   };

@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { openCache } from "../src/web/idbcache";
 import { BOOK } from "../src/app/ledger";
-import { MemoryCache } from "../src/vault/memory";
-import { Store, type Remote } from "../src/vault/sync";
-import { closeRoom, LINGER_MS, openRoom, type Room } from "../web/app/ui/room";
+import { MemoryCache, MemoryRemote } from "../src/vault/memory";
+import { Store, type Remote, type Synced } from "../src/vault/sync";
+import { closeRoom, LINGER_MS, openRoom, priced, renewing, roomRemote, type Room } from "../web/app/ui/room";
 import { idOf, testVault } from "./vaulthelp";
 
 const turns = async (n = 4): Promise<void> => { for (let i = 0; i < n; i++) await new Promise((resolve) => setImmediate(resolve)); };
@@ -23,11 +23,14 @@ const until = async (holds: () => Promise<boolean>, what: string): Promise<void>
 };
 const account = (n: number) => ({ id: idOf(n), kind: "chequing", currency: "CAD", name: `Invented ${n}` });
 
-/** A browser with locks and storage of its own; `disk` is what the storage holds, and `refuse` makes it refuse to be read or written. */
-async function inBrowser(t: TestContext, run: (it: { locks: Set<string>; disk: MemoryCache; opens: () => number; closes: () => number; refuse: (now: "save" | "load" | null) => void }) => Promise<void>): Promise<void> {
+/**
+ * A browser with locks and storage of its own; `disk` is what the storage holds, `refuse` makes it refuse to be read or
+ * written, and with `hold` it takes until then to be emptied.
+ */
+async function inBrowser(t: TestContext, run: (it: { locks: Set<string>; disk: MemoryCache; opens: () => number; closes: () => number; refuse: (now: "save" | "load" | null) => void; hold: (until: Promise<void>) => void }) => Promise<void>): Promise<void> {
   const before = [Object.getOwnPropertyDescriptor(globalThis, "navigator"), Object.getOwnPropertyDescriptor(globalThis, "indexedDB")];
   const locks = new Set<string>();
-  let opens = 0, closes = 0, refusing: "save" | "load" | null = null;
+  let opens = 0, closes = 0, refusing: "save" | "load" | null = null, held: Promise<void> | null = null;
   class Disk extends MemoryCache {
     override async load(): ReturnType<MemoryCache["load"]> {
       if (refusing === "load") throw new Error("invented: the storage is broken");
@@ -36,6 +39,10 @@ async function inBrowser(t: TestContext, run: (it: { locks: Set<string>; disk: M
     override async save(...args: Parameters<MemoryCache["save"]>): Promise<void> {
       if (refusing === "save") throw new DOMException("invented: the disk is full", "QuotaExceededError");
       return super.save(...args);
+    }
+    override async clear(): Promise<void> {
+      await held;
+      return super.clear();
     }
   }
   const disk = new Disk();
@@ -57,7 +64,7 @@ async function inBrowser(t: TestContext, run: (it: { locks: Set<string>; disk: M
   const realOpen = Store.open.bind(Store);
   const opening = t.mock.method(Store, "open", (vault: Parameters<typeof Store.open>[0]) => realOpen(vault, disk));
   try {
-    await run({ locks, disk, opens: () => opens, closes: () => closes, refuse: (now) => (refusing = now) });
+    await run({ locks, disk, opens: () => opens, closes: () => closes, refuse: (now) => (refusing = now), hold: (until) => (held = until) });
   } finally {
     refusing = null;
     closeRoom();
@@ -160,28 +167,123 @@ test("a copy another tab has, or one that will not open, is asked for again by t
   });
 });
 
-test("a copy that will not be written is opened anew for the next screen, so that what it shows is what this device holds", async (t) => {
-  await inBrowser(t, async ({ refuse }) => {
-    const vault = await testVault();
+test("what this device would not write is there on the next screen, which is told so as it looks at the server, and it is written once the device lets it", async (t) => {
+  await inBrowser(t, async ({ disk, refuse }) => {
+    const vault = await testVault(), remote = new MemoryRemote(vault.id);
     const first = got(await openRoom(vault));
     first.store.add("account", BOOK, account(1));
     refuse("save");
     first.release();
-    await first.store.flush().catch(() => undefined); // (in turn: after the one the screen's going asked for)
-    await turns();
-    const next = got(await openRoom(vault));
-    assert.notEqual(next.store, first.store);
-    assert.equal(next.store.list("account").length, 0);
+    // (whether the refusal is known yet or not: the review of #1856, finding 4)
+    for (const known of [false, true]) {
+      if (known) await turns();
+      const next = got(await openRoom(vault));
+      assert.equal(next.store, first.store);
+      assert.equal(next.store.list("account").length, 1);
+      await assert.rejects(next.store.sync(remote), /the disk is full/, "nothing is sent that is not on this device, and the screen can say why");
+      next.release();
+    }
+    assert.equal(await disk.load(), null);
     refuse(null);
-    // it takes writes again: kept, and shared again
-    next.store.add("account", BOOK, account(2));
-    next.release();
-    await next.store.flush();
-    await turns();
-    const third = got(await openRoom(vault));
-    assert.equal(third.store, next.store);
-    third.release();
+    const later = got(await openRoom(vault));
+    const synced = await later.store.sync(remote);
+    assert.deepEqual([synced.ok, synced.sent, later.store.status().pending], [true, 1, 0]);
+    assert.equal((await disk.load())!.chunks.length, 1);
+    later.release();
   });
+});
+
+test("while the records are put anew no other screen has them: one that comes waits for the end, and it and every later one opens the copy afresh", async (t) => {
+  await inBrowser(t, async ({ hold, opens, locks }) => {
+    const vault = await testVault(), remote = new MemoryRemote(vault.id);
+    const privacy = got(await openRoom(vault));
+    privacy.store.add("account", BOOK, account(1));
+    assert.ok((await privacy.store.sync(remote)).ok);
+    let go!: () => void;
+    hold(new Promise((resolve) => (go = resolve)));
+    const renewal = renewing(privacy.store.useServer(remote));
+    // the person goes on to other screens before it is done (the review of #1856, finding 1)
+    privacy.release();
+    let came = 0;
+    const coming = [openRoom(vault), openRoom(vault)].map((room) => room.finally(() => came++));
+    await turns(20);
+    assert.deepEqual([came, opens()], [0, 1]);
+    go();
+    assert.ok((await renewal).ok);
+    const [budgets, home] = (await Promise.all(coming)).map(got) as [Room, Room];
+    assert.equal(budgets.store, home.store);
+    assert.notEqual(budgets.store, privacy.store);
+    assert.deepEqual([budgets.store.list("account").length, opens(), locks.size], [1, 2, 1]);
+    // what is changed there stays
+    budgets.store.add("account", BOOK, account(2));
+    budgets.release();
+    home.release();
+    closeRoom();
+    const later = got(await openRoom(vault));
+    assert.equal(later.store.list("account").length, 2);
+    later.release();
+  });
+});
+
+test("a screen still waiting for its copy when the vault closes does not open it after all", async (t) => {
+  await inBrowser(t, async ({ hold, opens, locks }) => {
+    const vault = await testVault(), remote = new MemoryRemote(vault.id);
+    const privacy = got(await openRoom(vault));
+    let go!: () => void;
+    hold(new Promise((resolve) => (go = resolve)));
+    const renewal = renewing(privacy.store.useServer(remote)).catch(() => null);
+    privacy.release();
+    const coming = assert.rejects(openRoom(vault), /vault closed/);
+    await turns();
+    closeRoom();
+    go();
+    await renewal;
+    await coming;
+    await until(async () => locks.size === 0, "let go of");
+    assert.equal(opens(), 1);
+  });
+});
+
+test("a vault that closes does not wait for the server: all its screens still ask is cut off, and the copy is let go of with everything written", async (t) => {
+  await inBrowser(t, async ({ locks, disk, closes }) => {
+    const asked: AbortSignal[] = [];
+    t.mock.method(globalThis, "fetch", (_: unknown, init: RequestInit) => new Promise((_, reject) => {
+      const signal = init.signal!, cut = (): void => reject(new DOMException("invented: cut off", "AbortError"));
+      asked.push(signal);
+      if (signal.aborted) cut();
+      else signal.addEventListener("abort", cut); // (a dead line: no answer else)
+    }));
+    const vault = await testVault();
+    const outcomes: Promise<string>[] = [];
+    const look = (room: Room): void => void outcomes.push(room.store.sync(roomRemote()).then((synced: Synced) => (synced.ok ? "ok" : synced.why), () => "refused"));
+    // three screens, one after the other, each looking at the server as it opens (the review of #1856, finding 3)
+    for (let n = 1; n <= 3; n++) {
+      const room = got(await openRoom(vault));
+      look(room);
+      await turns();
+      room.store.add("account", BOOK, account(n));
+      room.release();
+    }
+    assert.equal(asked.length, 1);
+    await until(async () => (await disk.load())?.chunks.length === 1, "what was changed is written while the server is silent");
+    const last = got(await openRoom(vault));
+    last.store.add("account", BOOK, account(4));
+    closeRoom();
+    await until(async () => locks.size === 0 && closes() === 1, "let go of at once");
+    assert.ok(asked.every((signal) => signal.aborted));
+    for (const outcome of await Promise.all(outcomes)) assert.notEqual(outcome, "ok");
+    const again = got(await openRoom(vault));
+    assert.equal(again.store.list("account").length, 4);
+    // (and the next vault's screens ask as ever)
+    look(again);
+    await turns();
+    assert.equal(asked.at(-1)!.aborted, false);
+    again.release();
+  });
+});
+
+test("whatever comes of the exchange rates, a screen gets its records", async () => {
+  await priced({ list: () => { throw new Error("invented"); } } as unknown as Store);
 });
 
 test("a window that keeps nothing: each screen has a copy of its own in memory, as it always had", async () => {
@@ -195,6 +297,10 @@ test("a window that keeps nothing: each screen has a copy of its own in memory, 
     const next = got(await openRoom(vault));
     assert.notEqual(next.store, first.store);
     next.release();
+    // two at once too (the review of #1856, finding 7)
+    const [one, two] = (await Promise.all([openRoom(vault), openRoom(vault)])).map(got) as [Room, Room];
+    assert.deepEqual([one.cache, two.cache], ["none", "none"]);
+    assert.notEqual(one.store, two.store);
   } finally {
     closeRoom();
     if (had) Object.defineProperty(globalThis, "navigator", had);

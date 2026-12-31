@@ -130,8 +130,6 @@ export const FIRST = {
   sameCopies: { zh: "有 {n} 笔在两份账单里都有，现在算作重复。到「流水」里可以一次删掉。", en: "{n} {n:line was|lines were} in two of the statements and {n:shows|show} as {n:a copy|copies} now. Transactions can remove them at once." },
   sameSee: { zh: "去流水", en: "Open Transactions" },
   sameFailed: { zh: "没合并成。再试一次；合并好的那些不会变回去。", en: "Some could not be merged. Try again; those already merged stay merged." },
-  pullSync: { zh: "下拉同步", en: "Pull to sync" },
-  pullReady: { zh: "松开同步", en: "Release to sync" },
   syncDone: { zh: "已同步", en: "Synced" },
   syncResolve: { zh: "服务器的账倒退后怎么办", en: "Recover after the server went back" },
   syncing: { zh: "同步中", en: "Syncing" },

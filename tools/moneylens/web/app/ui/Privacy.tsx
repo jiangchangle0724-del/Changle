@@ -18,7 +18,7 @@ import { WayIn } from "./Dashboard";
 import { MARK } from "./glyphs";
 import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
-import { isDemo, openRoom, roomRemote, type Room } from "./room";
+import { isDemo, openRoom, renewing, roomRemote, type Room } from "./room";
 
 type Undo = { removed: Txn[]; record: ImportRecord };
 /** How many imports the page lists before it is asked for the rest. */
@@ -129,7 +129,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     ++round.current;
     const remote = roomRemote();
     try {
-      const result = await (takeServer ? store.useServer(remote) : store.putBack(remote));
+      const result = await renewing(takeServer ? store.useServer(remote) : store.putBack(remote));
       if (!alive.current) return;
       if (takeServer) setUndos([]);
       if (remote.signedOut !== null) return ends.current.signedOut();

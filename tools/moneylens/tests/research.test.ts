@@ -86,6 +86,24 @@ test("sends only after recorded consent; digest skips unchanged months, retries 
   forgetResearch(store);assert.equal(store.list("research-digest").length,0);
 });
 
+test("leaving while a contribution is on its way: what was sent is not noted again, and nothing more is sent (the review of #1856, finding 5)",async()=>{
+  const store=await Store.open(await testVault(),new MemoryCache());store.add("account",BOOK,{id:idOf(1),name:"Invented",kind:"savings",currency:"CAD"});
+  store.add("account",BOOK,{id:idOf(2),name:"Invented too",kind:"savings",currency:"USD"}); // (24 months to send: more than one request)
+  const id=newId();let sends=0,answer!:()=>void;const slow=new Promise<void>(done=>(answer=done));
+  const ask:Ask=async action=>{
+    if(action==="research")return {status:200,json:{ok:true,id,since:"2026-12",answers:{age:"25-34"}}};
+    sends++;await slow;return {status:200,json:{ok:true}};
+  };
+  const contributing=contributeResearch(store,ask,NOW);
+  while(!sends)await new Promise(done=>setTimeout(done,1));
+  forgetResearch(store); // (on the Privacy page, which shares the records with the home that was sending)
+  answer();await contributing;
+  assert.equal(store.list("research-digest").length,0);assert.equal(sends,1);
+  // joined again, it goes on as before
+  await contributeResearch(store,ask,NOW);
+  assert.equal(store.list("research-digest").length,24);assert.equal(sends,3);
+});
+
 test("survey demographic deletion is queued independently; stale profile deliveries and stale sends cannot undo it",()=>{
   const db=sqlite(),registry=sqlite();joinResearch(db,join,NOW);const id=researchOf(db)!.id;
   storeResearch(registry,id,rows(),NOW);

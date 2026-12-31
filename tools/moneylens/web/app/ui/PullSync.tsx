@@ -1,7 +1,7 @@
 // Pull down on the installed home to sync it. Loaded only there (Dashboard.tsx): a browser's own page has its own pull.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Store } from "../../../src/vault/sync";
-import { t } from "../first-words";
+import { t } from "../i18n";
 import { SyncLine, type Sync } from "./common";
 import { milliseconds } from "./meters";
 import { isDemo, roomRemote } from "./room";
