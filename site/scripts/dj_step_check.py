@@ -131,7 +131,7 @@ with sync_playwright() as p:
     # (between two pictures of the same film: how much further she got than the song did, ms)
     jumps = [abs((b1 - b0) * BEAT - (t1 - t0)) for (t0, b0, f0), (t1, b1, f1) in zip(run, run[1:]) if f0 == f1 and t1 - t0 < 400]
     ok(jumps and max(jumps) < 60, f"without a jump (at most {max(jumps or [0]):.0f} ms between two of {len(run)} pictures)")
-    pulse = amy.evaluate("""() => { const r = document.querySelector('.dst-pad.is-known .dst-ring'); const a = r && r.getAnimations().find((x) => x.animationName === 'dst-beat'); if (!a) return null; const t = a.effect.getComputedTiming(); return { at: performance.timeOrigin + performance.now(), into: t.progress * t.duration, every: t.duration }; }""")
+    pulse = amy.evaluate("""() => { const r = document.querySelector('.dst-pad.is-known .dst-ring'); const a = r && r.getAnimations().find((x) => x.animationName === 'dst-beat'); if (!a) return null; const t = a.effect.getComputedTiming(); return { at: performance.timeOrigin + document.timeline.currentTime, into: t.progress * t.duration, every: t.duration }; }""")
     began = tv.evaluate(BEGAN)
     d = ((pulse["at"] - pulse["into"] - began - FIRST) + BEAT / 2) % BEAT - BEAT / 2 if pulse else 999
     ok(pulse and abs(d) < 60, f"the pad pulses on it too ({d:.0f} ms off; {pulse})")

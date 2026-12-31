@@ -38,7 +38,9 @@ export function StepSheet({ v, g, zh, gel, on, close }: { v: DjView; g: G; zh: b
 }
 
 function StepPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
-  const { now } = useRoom();
+  const { now, clock } = useRoom();
+  // (its clock as near the TV's as it gets: taps are told by it)
+  useEffect(() => clock(), [clock]);
   const song = v.deck.song;
   const id = song?.id ?? null;
   const yt = song?.yt ?? null;
@@ -91,8 +93,8 @@ function StepPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
   const pad = useRef<HTMLButtonElement>(null);
   const tap = (stamp: number) => {
     if (!can || !id) return;
-    const late = performance.now() - stamp;
-    const t = now() - (late > 0 && late < LATE_MS ? late : 0);
+    const here = performance.now();
+    const t = here - (here > stamp && here - stamp < LATE_MS ? here - stamp : 0);
     const l = taps.current;
     const first = !l.length || t - l[l.length - 1] > TAPS.gapMs || l.length >= TAPS.most;
     taps.current = first ? [t] : [...l, t];
@@ -119,7 +121,9 @@ function StepPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
       haptic([30, 60, 30]);
       return again("uneven");
     }
-    g("taps", { id, t: taps.current.map(Math.round) });
+    // (on the server's clock, as well as this phone knows it by now)
+    const server = now() - performance.now();
+    g("taps", { id, t: taps.current.map((x) => Math.round(x + server)) });
     if (at !== "done") setAt("sent");
     window.clearTimeout(wait.current);
     wait.current = window.setTimeout(() => setAt((was) => (was === "sent" ? "lost" : was)), ANSWER_MS);
@@ -128,12 +132,13 @@ function StepPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
   const known = !!song?.step;
   const beat = useBeat(v);
   const { key, style } = useBeatStyle(beat, `${id}:${song?.at ?? 0}:${song?.step?.first ?? ""}`);
-  // on that beat to the frame: whoever taught her tells by it whether it's right (a delay in the styles is worked out before the page has drawn it)
+  // on that beat to the frame: whoever taught her tells by it whether it's right (a delay in the styles counts from when the page gets to draw it; this
+  // is when the last beat was, on the same clock as the animation's)
   const pulsing = known && at !== "count" && at !== "sent";
   const ring = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const a = pulsing && beat ? ring.current?.getAnimations()[0] : null;
-    if (a) a.currentTime = (((now() - beat!.at) % beat!.ms) + beat!.ms) % beat!.ms;
+    if (a) a.startTime = performance.now() - ((((now() - beat!.at) % beat!.ms) + beat!.ms) % beat!.ms);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pulsing, key]);
   const left = Math.max(0, need - n);

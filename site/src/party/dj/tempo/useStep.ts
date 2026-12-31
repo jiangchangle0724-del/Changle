@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { API } from "../../../config";
-import { useRoomEvent } from "../../../online/RoomContext";
+import { useRoom, useRoomEvent } from "../../../online/RoomContext";
 import { okStep, stepOf, type Step } from "../../../shared/dj/step";
 import type { G } from "../phone/ask";
 import { Follow } from "./follow";
@@ -15,6 +15,8 @@ import { songTempo } from "./song";
 const KEY = "dj.steps";
 /** songs this browser keeps */
 const KEPT = 400;
+/** a song on for this long: the page has time to set its clock well (by it, a phone's taps are told) */
+const CLOCK_AFTER_MS = 4000;
 /** the taps over for this long: their last answer goes to the other tables */
 const TELL_MS = 6000;
 /** another table's tempo this near ours is the same song's; any other needs a second table to say so too */
@@ -83,6 +85,12 @@ export function useStep(song: Song | null, { began, now, g }: { /** when its vid
   // tapped before, here or at another table
   const id = song?.id ?? null;
   const yt = song?.yt ?? null;
+  const { clock } = useRoom();
+  useEffect(() => {
+    if (!id) return;
+    const t = window.setTimeout(clock, CLOCK_AFTER_MS);
+    return () => window.clearTimeout(t);
+  }, [id, clock]);
   useEffect(() => {
     if (!id || !yt) return;
     let gone = false;
