@@ -1,7 +1,7 @@
 import { SlidersHorizontal, Trophy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { FAMILY_ALL, isFamily, isHot, MILD, type Way } from "../../data/prompts";
-import { CatTiles, hotSays, HotNote, PromptsRecap, toggled } from "../../games/PromptCard";
+import { CatTiles, FestToggle, hotSays, HotNote, PromptsRecap, toggled } from "../../games/PromptCard";
 import type { One } from "../../games/PromptPeople";
 import { Ways } from "../../games/Setup";
 import { WAY_TOY, wayName } from "../../games/WayTabs";
@@ -89,6 +89,7 @@ export function PromptsTop({ v, people, setup: [setup, setSetup], own, onWrite, 
             <HotNote packs={packs} />
             {family && <p className="set-note">{zh ? "全家版：不喝酒，也没有大人的题" : "The family edition: no drinks, nothing for adults only"}</p>}
           </section>
+          {v.fest && <FestToggle fest={v.fest} on={v.festive !== false} onChange={(on) => g("festive", { on })} />}
           {way !== "who" && children}
         </div>
       </Sheet>

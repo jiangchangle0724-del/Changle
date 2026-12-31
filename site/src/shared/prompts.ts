@@ -81,6 +81,13 @@ type Listed = { cat: string; fam?: string; off?: boolean; season?: string };
 export const suits = (card: Listed, packs: readonly string[]) => !card.season && (packs.includes(card.cat) || (!!card.fam && packs.includes(card.fam)));
 /** 限定: one card in this many is the feast's, the first of a game included. */
 export const FEST_EVERY = 3;
+/** The same for cards in a row (谁干的's, to look through): one of `theirs` and then the others, for as long as there are any of theirs. */
+export function woven<X>(theirs: readonly X[], others: readonly X[]): X[] {
+  const row: X[] = [];
+  const [a, b] = [[...theirs].reverse(), [...others].reverse()];
+  while (a.length || b.length) row.push(((row.length % FEST_EVERY === 0 && a.length) || !b.length ? a : b).pop()!);
+  return row;
+}
 
 /**
  * 分类: the next card for the categories in `packs`. `pile` holds the places (in `cards`) not dealt

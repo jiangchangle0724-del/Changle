@@ -171,7 +171,8 @@ def play(browser):
             elif a == "reload":
                 pg.wait_for_timeout(300)
                 pg.reload()
-                pg.wait_for_timeout(700)
+                pg.wait_for_selector(".game-resume .game-actions button, .pd-table", timeout=30000)
+                pg.wait_for_timeout(300)
                 r = pg.locator(".game-resume .game-actions button")
                 if r.count():
                     r.nth(min(rnd.choice([0, 1, 1, 1]), r.count() - 1)).click()
@@ -345,9 +346,9 @@ MEASURE = """async ({ lang, names, family, fest, size, only }) => {
         for (const twist of who || family || only === 'hands' ? [null] : [null, mode === 'never' ? 'one' : lang === 'en' ? 'last' : 'eyes']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs), season: c.season }, lang, name, twist })]);
     }
   // 谁干的: the same cards read out with somebody standing on them, and the longest anyone can write
-  const deed = (c) => all.push([c, '', 'who', h(whoCard.WhoCard, { card: { zh: c.zh, en: c.en, cat: 'life' }, lang, tag: lang === 'zh' ? '匿名 · 15 / 15' : 'Anonymous · 15 of 15' })]);
-  if (only !== 'acts' && !fest) {
-    for (const c of data.CARDS.never) if (!c.off && !c.season && packs.includes(data.catAt(c, packs)) && !c.zh.includes('{who}')) deed(c);
+  const deed = (c) => all.push([c, '', 'who', h(whoCard.WhoCard, { card: { zh: c.zh, en: c.en, cat: 'life', season: c.season }, lang, tag: lang === 'zh' ? '匿名 · 15 / 15' : 'Anonymous · 15 of 15' })]);
+  if (only !== 'acts') {
+    for (const c of data.CARDS.never) if (!c.off && (!fest || c.season) && packs.includes(data.catAt(c, packs)) && !c.zh.includes('{who}')) deed(c);
     const long = lang === 'zh' ? '趁大家都睡着的时候偷偷把冰箱里最后一块蛋糕吃掉了，第二天还跟着一起找是谁吃的呢' : "told my mom I was at the library for three whole years and never set foot in it";
     deed({ zh: long, en: long });
   }
@@ -496,7 +497,8 @@ def who(browser):
             elif a == "reload":
                 pg.wait_for_timeout(300)
                 pg.reload()
-                pg.wait_for_timeout(700)
+                pg.wait_for_selector(".game-resume .game-actions button, .pd-table", timeout=30000)
+                pg.wait_for_timeout(300)
                 r = pg.locator(".game-resume .game-actions button")
                 if r.count():
                     r.last.click()

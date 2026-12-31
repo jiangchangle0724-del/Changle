@@ -4,10 +4,10 @@
  * middle: one is read out, everyone points at once, and whoever was pointed at is tapped. Each move gives back a
  * new table and leaves the old one alone.
  */
-import { CARDS, catAt, type Cat } from "../data/prompts";
+import { CARDS, catAt, type Cat, type Fest } from "../data/prompts";
 import { payers, type How, type WhoTally } from "../shared/whodid";
 
-export type Deed = { id: number; by: string; zh: string; en: string; at?: number; cat?: Cat };
+export type Deed = { id: number; by: string; zh: string; en: string; at?: number; cat?: Cat; /** one of 限定's: it's read out with words of its own */ season?: Fest };
 export type Told = { how: How; by: string | null; /** nobody pointed at these */ left: string[] };
 export type WhoTable = {
   /** `pass`: on its way to whoever is next; `pick`: in their hands; `middle`: everyone is in, and it goes on the table */
@@ -46,7 +46,7 @@ export function handIn(t: WhoTable, players: readonly string[], what: { at: numb
   if (t.phase !== "pick" || !by) return t;
   const card = "at" in what ? CARDS.never[what.at] : null;
   if (!card && !("text" in what && what.text)) return t;
-  const deed: Deed = { id: t.seq + 1, by, ...(card ? { zh: card.zh, en: card.en, at: (what as { at: number }).at, cat: catAt(card, packs) } : { zh: (what as { text: string }).text, en: (what as { text: string }).text }) };
+  const deed: Deed = { id: t.seq + 1, by, ...(card ? { zh: card.zh, en: card.en, at: (what as { at: number }).at, cat: catAt(card, packs), ...(card.season && { season: card.season }) } : { zh: (what as { text: string }).text, en: (what as { text: string }).text }) };
   return round({ ...t, pile: [...t.pile, deed], used: card ? [...t.used, deed.at!] : t.used, seq: deed.id }, players);
 }
 /** Whoever has just handed something in still has the phone: nobody has said they've got it. */

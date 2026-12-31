@@ -1,8 +1,9 @@
 import { Hand, PenLine, Undo2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { FAMILY_ALL, isHot, MILD, type Cat, type Mode, type Way } from "../data/prompts";
+import { FAMILY_ALL, festAt, isHot, MILD, type Cat, type Mode, type Way } from "../data/prompts";
 import { UI, type T } from "../i18n";
+import { nyeNow } from "../router";
 import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
 import { personHue } from "../lib/people";
@@ -13,7 +14,7 @@ import { Guest } from "../online/table/Guest";
 import { payers, WHO_PLAYERS, WHO_SHAKE, whoAwards } from "../shared/whodid";
 import { usePenaltyText, useStore } from "../store";
 import { GameShell, usePenalty } from "./GameShell";
-import { CatTiles, HotNote, hotSays, PromptDeck, Stamp, Titles, toggled } from "./PromptCard";
+import { CatTiles, FestToggle, HotNote, hotSays, PromptDeck, sayOf, Stamp, Titles, toggled } from "./PromptCard";
 import { Countdown } from "./PromptCount";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
@@ -35,7 +36,7 @@ const STAMP_AFTER = 520;
  * in something they've done (a paper bag drops over their head). Then it lies in the middle: one is read out,
  * everyone points on three, whoever was pointed at is tapped, and the bag shakes and comes off, or it doesn't.
  */
-export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks, onWay }: { onBack: () => void; saved: WhoTable | null; /** what the cards keep, with this beside it */ kept: K; packs: Cat[]; onPacks: (packs: Cat[]) => void; /** to the cards, and where this was */ onWay: (mode: Mode, now: WhoTable) => void }) {
+export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks, festive, onFestive, onWay }: { onBack: () => void; saved: WhoTable | null; /** what the cards keep, with this beside it */ kept: K; packs: Cat[]; onPacks: (packs: Cat[]) => void; /** 限定's are among the cards to look through, on their nights */ festive: boolean; onFestive: (on: boolean) => void; /** to the cards, and where this was */ onWay: (mode: Mode, now: WhoTable) => void }) {
   const { players, lang, sound, family } = useStore();
   const zh = lang === "zh";
   const still = useReducedMotion() ?? false;
@@ -78,13 +79,15 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
 
   /* ---------- the phone goes round ---------- */
 
+  const night = festAt(nyeNow().getTime());
+  const fest = festive ? night : null;
   const turn = ids[t.turn] ?? ids[0];
   const picking = t.phase === "pick";
   const give = (what: { at: number } | { text: string }) => {
     go(handIn(live.current, ids, what, packs));
     if (sound) later(200, () => sfx.sit(1, 0.9));
   };
-  const hand = useWhoHand({ deck, packs, share: [0, 1], not: t.used, on: picking, lang, sound, still, onHand: (at) => give({ at }) });
+  const hand = useWhoHand({ deck, packs, fest, share: [0, 1], not: t.used, on: picking, lang, sound, still, onHand: (at) => give({ at }) });
 
   /* ---------- the reveal ---------- */
 
@@ -130,7 +133,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
     });
     // a table with a penalty of its own has to read what it is
     if (pen.isCustom && !family)
-      later(hold + 1500, () => penalty.show({ who: v.how === "cold" ? [] : payers(v, ids).map(nameOf), kind: v.how === "cold" ? "everyone" : "sip", note: zh ? `我曾经${up.zh}` : `I have ${up.en}` }));
+      later(hold + 1500, () => penalty.show({ who: v.how === "cold" ? [] : payers(v, ids).map(nameOf), kind: v.how === "cold" ? "everyone" : "sip", note: sayOf("who", up, lang) }));
   };
   const next = () => {
     stop();
@@ -295,6 +298,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
           <HotNote packs={packs} />
           {family && <p className="set-note">{zh ? "全家模式开着：不喝酒，也没有大人的题" : "Family mode is on: no drinks, nothing for adults only"}</p>}
         </section>
+        {night && <FestToggle fest={night} on={festive} onChange={onFestive} />}
       </>
     ),
   };
@@ -362,7 +366,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
                 ) : t.phase === "middle" ? (
                   <WhoCover lang={lang} bag="kept" title={{ zh: "放桌子中间", en: "Put it in the middle" }} how={zh ? "一件一件念，猜猜是谁干的" : "Read them out one by one. Who did it?"} />
                 ) : (
-                  <WhoCover lang={lang} family={family} how={zh ? "每人偷偷交一件真干过的事，大家猜是谁" : "Everyone hands in something they've done. Guess whose it is"} />
+                  <WhoCover lang={lang} family={family} fest={fest} how={zh ? "每人偷偷交一件真干过的事，大家猜是谁" : "Everyone hands in something they've done. Guess whose it is"} />
                 )}
               </motion.div>
             )}
@@ -432,7 +436,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
           )}
         </div>
         <p className="ui-visually-hidden" aria-live="polite">
-          {t.phase === "guess" && card ? (zh ? `我曾经${card.zh}` : `I have ${card.en}`) : ""}
+          {t.phase === "guess" && card ? sayOf("who", card, lang) : ""}
         </p>
         <canvas ref={burst} className="pd-confetti" aria-hidden="true" />
         <AnimatePresence>

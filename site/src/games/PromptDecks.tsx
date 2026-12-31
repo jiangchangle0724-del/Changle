@@ -65,6 +65,7 @@ function Both({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
     setWay(to);
   };
   const [packs, setPacks] = useState<Cat[]>(saved?.packs ?? []);
+  const [festive, setFestive] = useState(saved?.festive ?? true);
   if (way === "who" && cards.current)
     return (
       <WhoDecks
@@ -75,6 +76,11 @@ function Both({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
         onPacks={(p) => {
           cards.current = { ...cards.current!, packs: p };
           setPacks(p);
+        }}
+        festive={festive}
+        onFestive={(on) => {
+          cards.current = { ...cards.current!, festive: on };
+          setFestive(on);
         }}
         onWay={(mode, now) => {
           who.current = now;
@@ -91,6 +97,7 @@ function Both({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
       onWho={(now) => {
         cards.current = now;
         setPacks(now.packs);
+        setFestive(now.festive ?? true);
         go("who");
       }}
     />

@@ -72,6 +72,8 @@ export const FESTS: Record<Fest, { /** on its cards */ name: T; /** ...and on a 
 const LEAD: Leads = { never: { zh: "我曾经", en: "Never have I ever" }, likely: { zh: "在座谁最有可能", en: "Who's most likely to" } };
 /** The words a card reads on from. */
 export const leadIn = (mode: Mode, season?: Fest): T => (season ? FESTS[season].lead : LEAD)[mode];
+/** ...and one of 谁干的's, which are things somebody has done: the same words as 我从来没有's, owned up to. */
+export const deedIn = (season?: Fest): T => (season ? leadIn("never", season) : { zh: "我曾经", en: "I have" });
 /** Whose nights these are, if they have cards here. */
 export function festAt(ms: number): Fest | null {
   const now = seasonOf(ms);
@@ -87,9 +89,13 @@ const c = (zh: string, en: string, cat: Cat, fam?: Cat): Prompt => ({ zh, en, ca
 const of = (season: Fest) => (zh: string, en: string, as?: "spicy" | "extreme" | "feast"): Prompt => ({ zh, en, season, cat: as && as !== "feast" ? as : "party", ...(as === "feast" && { fam: as }) });
 const nye = of("nye");
 const cny = of("cny");
-/** Whether 限定's `card` comes at this table tonight (`fest`: whose cards it plays with, if any): a mild one at any friends' table, 辣 and 特辣 where that's on, and the ones for them at a family one. */
+/**
+ * Whether 限定's `card` comes at this table tonight (`fest`: whose cards it plays with, if any). At a family table those
+ * for them; at a friends' one 辣 and 特辣 where that's on, and the mild ones unless there's nothing mild on (a table that
+ * has kept only 特辣 means it).
+ */
 export const isTonights = (card: Prompt, packs: readonly string[], fest: Fest | null) =>
-  !!fest && card.season === fest && (isFamily(packs) ? !!card.fam : !HOT.includes(card.cat) || packs.includes(card.cat));
+  !!fest && card.season === fest && (isFamily(packs) ? !!card.fam : HOT.includes(card.cat) ? packs.includes(card.cat) : packs.some((p) => !(HOT as readonly string[]).includes(p)));
 /** Too mild to get a table talking (12-22). */
 const off = (zh: string, en: string, cat: Cat): Prompt => ({ zh, en, cat, off: true });
 
@@ -1183,6 +1189,23 @@ export const NEVER: Prompt[] = [
   cny("在房间里做爱，隔壁一桌人在打麻将", "had sex in one room with a mahjong game going in the next", "extreme"),
   cny("初一起晚了，原因说不出口", "gotten up late on New Year's Day for a reason I couldn't say out loud", "extreme"),
   cny("饭吃到一半，跟人一起消失了二十分钟", "vanished with someone for twenty minutes in the middle of dinner", "extreme"),
+  // ...and more of the bold ones (12-30, late)
+  nye("暧昧了好几个月，最后什么都没发生", "flirted with someone for months and gotten nowhere", "spicy"),
+  nye("为了一次约会，准备了一整天", "spent a whole day getting ready for one date", "spicy"),
+  nye("半夜打车去见一个人", "taken a cab across town at midnight to see someone", "spicy"),
+  nye("睡了一个人，到现在不知道全名", "slept with someone whose full name I still don't know", "extreme"),
+  nye("学会了一个新姿势，当晚就用上了", "learned a new position and tried it the same night", "extreme"),
+  nye("订了一晚酒店，几乎没睡觉", "booked a hotel for one night and hardly slept", "extreme"),
+  nye("有一个只在半夜见面的人", "had someone I only ever saw after midnight", "extreme"),
+  nye("把“最后一次”说了三回，每次都在床上", "said “this is the last time” three times, in bed every time", "extreme"),
+  nye("买了一套只在床上穿的衣服", "bought an outfit that's only ever been worn in bed", "extreme"),
+  nye("说好只睡一次，后来睡了一整年", "agreed on one night together and kept it up all year", "extreme"),
+  nye("数过自己多少天没有性生活", "counted the days since I last had sex", "extreme"),
+  cny("视频拜年的时候，有人躲在镜头外面", "had somebody hide off camera during a New Year video call", "spicy"),
+  cny("收到一条新年祝福，心跳了一晚上", "gotten a New Year's text that kept my heart racing all night", "spicy"),
+  cny("守岁守到一半，跟人溜进了房间", "slipped off to a bedroom with someone before midnight", "extreme"),
+  cny("红包里装的不是钱，是一个套", "put a condom in a red envelope instead of money", "extreme"),
+  cny("老家的床一动就响，整晚没敢动", "not dared to move all night because the old bed creaked", "extreme"),
 ];
 
 /** Read as "在座谁最有可能……" / "Who's most likely to…". Everyone points; the most pointed-at drinks. */
@@ -2014,6 +2037,21 @@ export const LIKELY: Prompt[] = [
   cny("被亲戚看见脖子上的草莓", "have a relative notice the hickey on their neck", "spicy"),
   cny("七天假，有五天没下床", "spend five days of the holiday in bed, and not sleeping", "extreme"),
   cny("说“先回房睡了”，其实两个人都没睡", "say “we're off to bed” and not sleep at all", "extreme"),
+  // ...and more of the bold ones (12-30, late)
+  nye("第一个带着吻痕去上班", "be the first to show up at work with a hickey", "spicy"),
+  nye("一个季节换一个对象", "have a new partner every season", "spicy"),
+  nye("跟{who}的朋友在一起", "end up dating one of {who}'s friends", "spicy"),
+  nye("第一个用完一整盒套", "be the first to finish a whole box of condoms", "extreme"),
+  nye("跟在座的某个人睡了，还想瞒着大家", "sleep with someone here and try to hide it", "extreme"),
+  nye("换一张更结实的床", "have to buy a sturdier bed", "extreme"),
+  nye("情人节在酒店待到最后一分钟才退房", "stay in a hotel bed until the very last minute on Valentine's Day", "extreme"),
+  nye("给{who}发一张不该发的照片", "send {who} a photo they really shouldn't", "extreme"),
+  nye("午休溜回家，不是为了吃饭", "sneak home at lunchtime, and not to eat", "extreme"),
+  cny("半夜单独给一个人发大红包", "send one person a big red envelope in private at midnight", "spicy"),
+  cny("带对象来吃饭，介绍说是同事", "bring a date to dinner and introduce them as a coworker", "spicy"),
+  cny("给{who}的红包里塞一个套", "slip a condom into {who}'s red envelope", "extreme"),
+  cny("初一请假，理由是腰疼", "call in sick on New Year's Day with a sore back", "extreme"),
+  cny("拜年拜到一半，去开了个房", "get a hotel room in the middle of visiting relatives", "extreme"),
 ];
 
 export const CARDS: Record<Mode, readonly Prompt[]> = { never: NEVER, likely: LIKELY };

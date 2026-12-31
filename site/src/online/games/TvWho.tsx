@@ -154,7 +154,7 @@ export function TvWho({ v, h, sound }: { v: PromptsView; h: HuntView; sound: boo
         <div className="tvpr-main is-row">
           <div className="tvpr-deck">
             <PromptDeck>
-              <WhoCover lang={lang} family={family} how={tx("每人交一件真干过的事，大家猜是谁", "Everyone hands in something they've done. Guess whose it is")} />
+              <WhoCover lang={lang} family={family} fest={v.festive !== false ? v.fest : null} how={tx("每人交一件真干过的事，大家猜是谁", "Everyone hands in something they've done. Guess whose it is")} />
             </PromptDeck>
           </div>
           {says(all ? tx("都交了！", "All in!") : `${h.gave.length} / ${n}`, all ? tx(`${name(v.reader)} 来念第一件`, `${name(v.reader)} reads the first one`) : tx("在自己手机上挑一件，谁也看不到", "On your own phone. Nobody sees which is yours"), all ? "all" : "some")}

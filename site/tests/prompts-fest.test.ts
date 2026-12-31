@@ -57,7 +57,8 @@ for (const m of MODES) assert.ok(CARDS[m].findIndex((c) => c.season) > LISTED[m]
 // ---------- which of them a table gets ----------
 const card = (over: Partial<Prompt>): Prompt => ({ zh: "字", en: "word", cat: "party", season: "nye", ...over });
 const friends: Cat[] = ["life"];
-assert.ok(isTonights(card({}), friends, "nye"), "a mild one at any friends' table, 派对 on or not");
+assert.ok(isTonights(card({}), friends, "nye") && isTonights(card({}), ["extreme", "life"], "nye"), "a mild one at any friends' table, 派对 on or not");
+assert.ok(!isTonights(card({}), ["extreme"], "nye") && !isTonights(card({}), ["spicy", "extreme"], "nye"), "but not where everything mild has been turned off");
 assert.ok(!isTonights(card({}), friends, "cny") && !isTonights(card({}), friends, null) && !isTonights(card({ season: undefined }), friends, "nye"), "on its own nights only, and only 限定's");
 assert.ok(!isTonights(card({ cat: "spicy" }), friends, "nye") && isTonights(card({ cat: "spicy" }), ["spicy"], "nye") && !isTonights(card({ cat: "extreme" }), ["spicy"], "nye"), "辣 and 特辣 each with its own on");
 assert.ok(!isTonights(card({}), FAMILY_ALL, "nye") && isTonights(card({ fam: "feast" }), ["home"], "nye"), "at a family table those for a family");
@@ -81,7 +82,7 @@ const row = (got: { card: Prompt }[]) => got.map((x) => (x.card.season ? "N" : "
 
 for (const fest of NIGHTS)
   for (const m of MODES)
-    for (const packs of [MILD, ["life"], [...MILD, "spicy"], ["extreme"], FAMILY_ALL] as Cat[][]) {
+    for (const packs of [MILD, ["life"], [...MILD, "spicy"], ["life", "extreme"], FAMILY_ALL] as Cat[][]) {
       const random = dice(m.length * 31 + packs.length);
       const h = house({ fest, packs });
       const { got } = play(lay(m, h, piles(random), own, random), h, 30, random);
@@ -96,6 +97,17 @@ for (const fest of NIGHTS)
         assert.equal(catAt(CARDS[m][at], packs), c.cat);
       }
     }
+
+// only 特辣 on: every one of the feast's is 特辣 too, for as long as there are any
+for (const fest of NIGHTS)
+  for (const m of MODES) {
+    const random = dice(m.length + fest.length);
+    const h = house({ fest, packs: ["extreme"] });
+    const { got } = play(lay(m, h, piles(random), own, random), h, 45, random);
+    const theirs = got.filter((x) => x.card.season);
+    const all = of(fest, m).filter((c) => c.cat === "extreme").length;
+    assert.ok(got.every((x) => x.card.cat === "extreme") && theirs.length === Math.min(15, all) && got[0].card.season === fest, `${fest}, ${m}: ${theirs.length} of its ${all} at a table with only 特辣 on`);
+  }
 
 // any other night, or with them turned off: none, ever, even once every card has been round
 for (const m of MODES) {

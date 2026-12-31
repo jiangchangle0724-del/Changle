@@ -480,7 +480,7 @@ export const prompts: GameDef<S> = {
       mode: "never",
       phase: h.phase === "guess" ? "answer" : h.phase === "told" ? "reveal" : "draw",
       n: h.n,
-      card: up && (h.phase === "guess" || h.phase === "told") ? { zh: up.zh, en: up.en, ...(up.cat && { cat: up.cat }) } : null,
+      card: up && (h.phase === "guess" || h.phase === "told") ? { zh: up.zh, en: up.en, ...(up.cat && { cat: up.cat }), ...(up.season && { season: up.season }) } : null,
       own: !!up && up.at === undefined,
       ai: false,
       who: null,
