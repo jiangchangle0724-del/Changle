@@ -14,7 +14,7 @@ const MORE = [5, 8, 12];
 
 export const samePacks = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((p) => b.includes(p));
 
-type RetuneProps = { open: boolean; now: Taste; modes: readonly Mode[]; net?: boolean; family: boolean; /** when it takes over */ when?: string; more?: (to: Taste, n: number) => void; onDone: (to: Taste) => void; onClose: () => void; children?: ReactNode };
+type RetuneProps = { open: boolean; now: Taste; modes: readonly Mode[]; net?: boolean; family: boolean; /** when it takes over */ when?: string; more?: (to: Taste, n: number) => void; onDone: (to: Taste) => void; onClose: () => void; /** under the packs: the way to titles about the people here (Ours.tsx); `leave` puts this sheet away first, with what was picked on it */ ours?: (leave: () => void) => ReactNode; children?: ReactNode };
 
 /**
  * Other packs, or another way to play, with the night under way (Steve, 2026-12-22: 没有办法在中途或者结束后换题型),
@@ -28,7 +28,7 @@ export function Retune(props: RetuneProps) {
   return asked.current ? <TasteSheet {...props} /> : null;
 }
 
-function TasteSheet({ open, now, modes, net = false, family, when, more, onDone, onClose, children }: RetuneProps) {
+function TasteSheet({ open, now, modes, net = false, family, when, more, onDone, onClose, ours, children }: RetuneProps) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const pen = usePenaltyText();
@@ -56,6 +56,7 @@ function TasteSheet({ open, now, modes, net = false, family, when, more, onDone,
       <div className="game-setup-body">
         {when && <p className="set-note">{when}</p>}
         <Packs family={family} picked={to.packs} onChange={(packs) => setTo((x) => ({ ...x, packs }))} />
+        {ours?.(leave)}
         {more && <Choice label={zh ? "几个奖" : "How many"} value={n} onPick={setN} options={MORE.map((k) => ({ value: k, label: k }))} />}
         <Choice label={zh ? "怎么评" : "How to choose"} value={to.mode} onPick={(mode) => setTo((x) => ({ ...x, mode }))} note={modeNote(to.mode, zh, pen.isCustom, net)} options={modes.map((m) => ({ value: m, label: modeName(m, zh) }))} />
         {children}

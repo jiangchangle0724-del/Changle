@@ -25,6 +25,7 @@ import {
 } from "../protocol";
 import { maskDanmu } from "../dj/danmu";
 import { midnightOk } from "../dj/midnight";
+import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_MOST, isNye, LAMP_CHARS, lampCut, STEP_IN_MS, stepAfter, TEST_IN_MS, type EveData, type EveHas, type EveStep } from "../eve";
 import { SFX, SFX_TIMES } from "../dj/sfx";
 import { freeColor, isHat, seedColor, type Hat } from "../looks";
 import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
@@ -67,8 +68,12 @@ export type RoomData = {
   tv?: { id: string; at: number } | null;
   /** big screens connected right now */
   screens?: number;
+  /** none of them can be heard (setMute) */
+  mute?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
+  /** 零点节目, on New Year's Eve (shared/eve.ts) */
+  eve?: EveData;
   v: number;
   seq: number;
   created: number;
@@ -434,6 +439,13 @@ export class RoomEngine {
     }
   }
 
+  /** Whether nothing can be heard from any big screen here: they say so themselves (worker/index.ts counts them, and the phones that are one). */
+  setMute(on: boolean) {
+    if (!!this.d.mute === on) return;
+    this.d.mute = on || undefined;
+    this.out.changed = true;
+  }
+
   /** Whether this table's big screen can show another table instead: there is one (else "screen"), and nobody is at the table it shows (else "taken"; who was there last week doesn't count). */
   get handOver(): "ok" | "taken" | "screen" {
     return !(this.d.screens ?? 0) ? "screen" : this.onlineCount() ? "taken" : "ok";
@@ -656,7 +668,8 @@ export class RoomEngine {
       }
       case "fire": {
         const now = this.h.now();
-        if (d.game || now < this.nextFire || !FIRE_SAYS.includes(a.say) || (a.pid !== undefined && !d.seats.some((s) => s.id === a.pid))) return;
+        // (零点节目 has the sky, and every screen)
+        if (d.game || d.eve?.show || now < this.nextFire || !FIRE_SAYS.includes(a.say) || (a.pid !== undefined && !d.seats.some((s) => s.id === a.pid))) return;
         const at = now + FIRE_IN_MS;
         this.nextFire = at + FIRE_AGAIN_MS;
         this.out.soon = true;
@@ -665,13 +678,55 @@ export class RoomEngine {
       }
       case "eve": {
         // midnight is the host's; over a game too, except 打碟, which has a countdown of its own
-        const now = this.h.now();
-        if (pid !== d.host || d.game?.id === "dj" || !midnightOk(a.key, now, this.h.anyDay) || !(a.at > now + 1000 && a.at < now + 15_000) || this.nextFire === a.at + FIRE_AGAIN_MS) return;
-        this.nextFire = a.at + FIRE_AGAIN_MS;
-        this.out.soon = true;
-        this.event({ k: "fire", by: pid, say: "newyear", at: a.at, eve: a.key });
+        if (pid === d.host) this.midnight(pid, a);
         return;
       }
+      case "lamp": {
+        const show = d.eve?.show;
+        const mine = d.eve?.lamps[pid];
+        if (!eveKey(this.h.now(), this.h.anyDay) || mine?.up) return;
+        const t = a.t === undefined ? mine?.t : maskDanmu(lampCut(clean(a.t, LAMP_CHARS)));
+        // (it goes up when everybody's do, and not before)
+        const up = a.up === true && show?.step === "lamps" && !!t;
+        if (t === mine?.t && !up) return;
+        const e = (d.eve ??= { lamps: {} });
+        if (t) e.lamps[pid] = { t, ...(up ? { up: true as const } : {}) };
+        else delete e.lamps[pid];
+        if (up) this.event({ k: "lamp", pid });
+        this.out.changed = true;
+        return;
+      }
+      case "show": {
+        const key = eveKey(this.h.now(), this.h.anyDay);
+        if (!host || !key || (a.n !== undefined && a.n !== d.eve?.show?.n)) return;
+        const e = (d.eve ??= { lamps: {} });
+        if (a.song === "voice" || a.song === "music") {
+          if (e.song === a.song) return;
+          e.song = a.song;
+          this.out.changed = true;
+        }
+        if (a.go === "stop") this.showOver();
+        else if (a.go === "rest") this.lampsUp();
+        else if (a.go === "next") this.showOn(e.show ? stepAfter(e.show.step, e, this.bigScreen()) : null);
+        else if (a.go === "test") {
+          // (not over somebody's night at the decks, nor over the real one)
+          if (d.game?.id === "dj" || (e.show && !e.show.test)) return;
+          this.showOver();
+          const at = this.h.now() + TEST_IN_MS;
+          this.nextFire = at + FIRE_AGAIN_MS;
+          e.show = { key, step: "sky", at, n: this.showN(), test: true };
+          this.event({ k: "fire", by: pid, say: "newyear", at, eve: key, test: true });
+          this.out.changed = true;
+        } else if (a.go && EVE_STEPS.includes(a.go) && a.go !== "sky" && d.game?.id !== "dj") {
+          e.show ??= { key, step: "sky", at: this.h.now(), n: this.showN(), ...(e.done !== undefined && e.done < this.h.now() ? {} : { test: true as const }) };
+          this.showOn(a.go);
+        }
+        return;
+      }
+      case "tv":
+        // (a phone that is the big screen: it has a seat)
+        if (seat.watch) this.screenEve(a);
+        return;
       case "spark": {
         // a finger on the sky: passed on as it comes, nothing kept
         const x = num(a.x, 0, 1);
@@ -766,22 +821,22 @@ export class RoomEngine {
       }
       case "buddy": {
         const pen = d.pens.find((p) => p.id === a.pen);
-        if (!pen || !pen.who.includes(pid) || !pen.buddy || pen.buddyUsed) return;
+        if (!pen || !pen.who.includes(pid) || !pen.buddy) return;
         if (!d.seats.some((s) => s.id === pen.buddy)) return;
-        pen.buddyUsed = true;
-        this.fx("buddy", pen.buddy);
-        this.penalty([pen.buddy], "sip", (d.penalty ?? "").trim() ? BUDDY_NOTE_CUSTOM : BUDDY_NOTE);
-        this.out.persist = true;
+        // (another of them had called already: they get her next line, and nobody drinks twice)
+        if (!pen.buddyUsed) {
+          pen.buddyUsed = true;
+          this.fx("buddy", pen.buddy);
+          this.penalty([pen.buddy], "sip", (d.penalty ?? "").trim() ? BUDDY_NOTE_CUSTOM : BUDDY_NOTE);
+          this.out.persist = true;
+        }
+        this.lady(pen, a.line, pid);
         return;
       }
       case "lady": {
-        // anyone at the table may have her over, one line at a time; every screen says the same one
+        // whoever drew the 2 is her (Steve, 12-26): her own phone may, and those she drinks with, once they have called her
         const pen = d.pens.find((p) => p.id === a.pen);
-        const now = this.h.now();
-        if (d.game?.id !== "rogue" || !pen || typeof a.line !== "string" || !/^[a-z0-9]{2,12}$/.test(a.line) || now - this.lastLady < 600) return;
-        this.lastLady = now;
-        this.out.soon = true;
-        this.event({ k: "lady", pid, pen: pen.id, line: a.line });
+        if (pen && (pen.buddy === pid || (pen.buddyUsed && pen.who.includes(pid)))) this.lady(pen, a.line, pid);
         return;
       }
       case "penalty": {
@@ -813,6 +868,92 @@ export class RoomEngine {
     this.playing = true;
     this.out.changed = true;
     return true;
+  }
+
+  /** Midnight is near where the table is: every screen counts it in together, and on New Year's Eve there is more after it (shared/eve.ts). */
+  private midnight(pid: string, a: { key: string; at: number }) {
+    const { d } = this;
+    const now = this.h.now();
+    if (d.game?.id === "dj" || !midnightOk(a.key, now, this.h.anyDay) || !(a.at > now + 1000 && a.at < now + EVE_TOLD_MS) || this.nextFire === a.at + FIRE_AGAIN_MS || Math.abs((d.eve?.done ?? 0) - a.at) < 600_000) return;
+    this.nextFire = a.at + FIRE_AGAIN_MS;
+    this.out.soon = true;
+    if (isNye(a.key)) {
+      this.showOver();
+      const e = (d.eve ??= { lamps: {} });
+      e.done = a.at;
+      e.show = { key: a.key, step: "sky", at: a.at, n: this.showN() };
+      this.out.changed = true;
+    }
+    this.event({ k: "fire", by: pid, say: "newyear", at: a.at, eve: a.key });
+  }
+
+  private lastShow = 0;
+  /** A number no step here has had. */
+  private showN() {
+    this.lastShow = Math.max(this.lastShow, this.d.eve?.show?.n ?? 0, Math.floor(this.h.now() / 1000)) + 1;
+    return this.lastShow;
+  }
+
+  /** Is there a screen for everybody here: a TV, or a phone that is one? */
+  private bigScreen() {
+    return (this.d.screens ?? 0) > 0 || this.d.seats.some((s) => s.on && s.watch);
+  }
+
+  /** 零点节目 goes on to `step` (null: it is over). */
+  private showOn(step: EveStep | null) {
+    const e = this.d.eve;
+    if (!e?.show) return;
+    if (!step) return this.showOver();
+    const at = this.h.now() + STEP_IN_MS;
+    e.show = { ...e.show, step, at, n: this.showN() };
+    if (step === "toast") {
+      const from = at + FIRE_IN_MS - STEP_IN_MS;
+      this.nextFire = from + FIRE_AGAIN_MS;
+      this.event({ k: "fire", by: this.d.host, say: "toast", at: from, over: true });
+    }
+    this.out.changed = true;
+  }
+
+  /** A phone asleep, or in a pocket: its wish goes up with the last of them. */
+  private lampsUp() {
+    const e = this.d.eve;
+    if (e?.show?.step !== "lamps") return;
+    for (const [id, l] of Object.entries(e.lamps)) {
+      if (l.up) continue;
+      l.up = true;
+      this.event({ k: "lamp", pid: id });
+      this.out.changed = true;
+    }
+  }
+
+  private showOver() {
+    const e = this.d.eve;
+    if (!e?.show) return;
+    // (tried out: the wishes are still to go up)
+    if (e.show.test) for (const l of Object.values(e.lamps)) delete l.up;
+    this.showN();
+    delete e.show;
+    this.out.changed = true;
+  }
+
+  /** A big screen's word on 零点节目: what it has ready, that midnight is near, that the last wishes may go, that a step is over on it. */
+  screenEve(a: { key?: unknown; at?: unknown; has?: unknown; done?: unknown; rest?: unknown }, sid = "") {
+    const { d } = this;
+    if (sid && (!validPid(sid) || d.banned.includes(sid) || d.seats.some((s) => s.id === sid))) return;
+    if (!d.seats.length || !eveKey(this.h.now(), this.h.anyDay)) return;
+    if (typeof a.key === "string" && typeof a.at === "number") return this.midnight(d.host, { key: a.key, at: a.at });
+    if (a.has !== undefined) {
+      const h = (a.has ?? {}) as { film?: unknown; sing?: unknown };
+      const film = num(h.film, 1, FILM_MOST);
+      const has: EveHas = { ...(film ? { film: Math.round(film) } : {}), ...(h.sing === true ? { sing: true } : {}) };
+      if (JSON.stringify(has) !== JSON.stringify(d.eve?.has ?? {})) {
+        (d.eve ??= { lamps: {} }).has = has;
+        this.out.changed = true;
+      }
+    }
+    const show = d.eve?.show;
+    if (a.rest === true) this.lampsUp();
+    if (show && a.done === show.n) this.showOn(stepAfter(show.step, d.eve!, this.bigScreen()));
   }
 
   /** The game on now is one a big screen runs (it stays on with nobody seated). */
@@ -1008,7 +1149,9 @@ export class RoomEngine {
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
+      ...(d.mute ? { mute: true } : {}),
       ...(d.hush ? { hush: true } : {}),
+      ...(d.eve && eveKey(this.h.now(), this.h.anyDay) ? { eve: eveView(d.eve, pid) } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,
@@ -1133,6 +1276,15 @@ export class RoomEngine {
 
   private clearGameTimers() {
     this.d.timers = this.d.timers.filter((x) => !x.key.startsWith("g:") && !x.key.startsWith("pen:"));
+  }
+
+  /** 流氓十三张's 小姐, whoever is her tonight, says this to whoever is drinking: one line at a time, the same on every screen. `by`: whose phone asked. */
+  private lady(pen: PenRecord, line: unknown, by: string) {
+    const now = this.h.now();
+    if (this.d.game?.id !== "rogue" || !pen.buddy || typeof line !== "string" || !/^[a-z0-9]{2,12}$/.test(line) || now - this.lastLady < 600) return;
+    this.lastLady = now;
+    this.out.soon = true;
+    this.event({ k: "lady", pid: pen.buddy, pen: pen.id, line, ...(by === pen.buddy ? {} : { by }) });
   }
 
   private penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }) {

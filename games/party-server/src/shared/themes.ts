@@ -41,14 +41,18 @@ const THEMES: Record<string, Theme> = {
   "song-bai-xin-nian": { a: "#ff7a6d", b: "#a3123f", neon: "#ffd24a", weather: "snow", lanterns: true },
   "song-huan-le-zhong-guo-nian": { a: "#ff6d5a", b: "#8f1450", neon: "#ffc83d", weather: "confetti", lanterns: true },
   "song-celebration": { a: "#ff8fb8", b: "#5a2fd0", neon: "#ffd24a", weather: "confetti" },
+  // the school playground on a clear morning
+  "song-qi-cai-yang-guang": { a: "#7cc4ff", b: "#2a7a4f", neon: "#ffd84a", weather: "bubbles" },
   // the practice dances: a morning in the square, a sunny chair, a yangge fair, a pop class, the square at
-  // night, and a trip through the years
+  // night, a trip through the years, and 花鼓灯
   "square-easy": { a: "#54d8c4", b: "#1c5fa8", neon: "#ffe14a", weather: "petals" },
   "pop-easy": { a: "#ffcf4a", b: "#e2553f", neon: "#7ff0ff", weather: "bubbles" },
   "square-medium": { a: "#ff6f61", b: "#7a1050", neon: "#8dff9e", weather: "petals" },
   "pop-medium": { a: "#ff86c8", b: "#4f36d0", neon: "#ffe14a", weather: "confetti" },
   "square-hard": { a: "#37d67a", b: "#0d4a6b", neon: "#d9ff4a", weather: "sparks" },
   "pop-hard": { a: "#ff8f3d", b: "#4a1fa0", neon: "#3dffe0", weather: "stars" },
+  // drums and lanterns
+  "flash-step": { a: "#ff5a45", b: "#6e0f2a", neon: "#ffc23d", weather: "gold", lanterns: true },
 };
 
 /** A dance's (a song's id, or a practice dance's), or the game's own. */

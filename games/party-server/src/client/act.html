@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN" class="act">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e0c22" />
+    <meta name="robots" content="noindex" />
+    <title>一起跳 · Dance Along</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/party/act.css?v=__ACTCSS__" />
+    <link rel="preload" href="/party/stage.js?v=__STAGE__" as="script" fetchpriority="low" />
+    <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/party/env.gz?v=__ENV__" as="fetch" crossorigin fetchpriority="low" />
+    <script>
+      // a phone is laid out as one by itself is, a TV as the TV (tv/solo.ts reads it before anything's drawn)
+      if (!/[?&]tv\b/.test(location.search)) document.documentElement.classList.add("solo", "is-here");
+    </script>
+  </head>
+  <body class="is-screen" data-mood="connecting">
+    <div class="world">
+      <svg class="first-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+      </svg>
+    </div>
+    <div id="app"></div>
+    <script src="/party/act.js?v=__ACT__"></script>
+  </body>
+</html>

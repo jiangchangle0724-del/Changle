@@ -14,6 +14,8 @@
 
 3 个人起，人人会唱的左边多一张「一人一首」（2026-12-24 上线）：每人偷偷放一首自己的歌进去，题目一样，比如「今年单曲循环最多的一首」。照样先猜歌名；歌名出来以后，封面后面探出一个影子，再猜这首是谁放的。一部手机传一圈，或者每人用自己的手机。
 
+放什么歌看手机是什么语言（2026-12-30）：中文手机打开是「人人会唱」，英文手机打开是 Everybody Knows（Queen、ABBA、Taylor Swift），K 歌、情歌、影视、刷屏、儿歌、千禧、圣诞、跨年也各有一套英文的。一桌里两种手机都有，自动放「中外都会」（Common Ground）：中国人和外国朋友从小都听过的英文歌。
+
 歌是 Apple Music 的 30 秒试听。八音盒放机器自带的旋律，不用联网；「放你自己的歌」用你们的音乐 App 放，这里只管抢答和计分。
 
 ## 文件
@@ -26,7 +28,9 @@
   - 选歌和朋友的挑战：`parts.tsx`（自己调一张）、`SingerSheet.tsx`、`ChallengeParts.tsx`，样式在 `parts.css`；分享是 `Share.tsx`（微信里不能存图也不能分享，只留「发挑战」，图长按就能存）
   - 一人一首：`Gather.tsx`（一部手机传一圈）、`NetGather.tsx`（联机收歌）、`Pick.tsx`（找歌的画面）、`find.ts`（怎么找：歌名、歌手、首字母 qt = 晴天；没有再问 Apple）、`whole.ts`（找到的歌去拿试听和封面）、`OurDisc.tsx`、`Question.tsx`、`whose.ts`、`asked.ts`（问过的题轮到最后）、`ourWords.ts` 和 `ourPoster.ts`（奖和海报），样式 `gather.css`。规则在 `site/src/shared/ours.ts` 和 `engine/games/tune.ts`；题目在 `site/src/data/ourThemes.ts`；找歌的清单 `site/src/data/find.ts` 是脚本生成的
   - 不带画面的：`tracks.ts`（发歌）、`daily.ts`（今日唱片）、`challenge.ts`（挑战链接）、`result.ts`、`tint.ts`（封面的颜色）、`deckSound.ts`
-- 唱片：`site/src/data/records.ts`（25 张，名字、颜色、放什么；圣诞、跨年、新年到日子才上架）。17 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
+- 唱片：`site/src/data/records.ts`（37 张，名字、颜色、放什么；圣诞、跨年、新年到日子才上架）。28 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`。
+  名字带 `-en` 的是那张唱片的英文版（`hits-en` 之于 `hits`），`of` 写着这张是哪边人的歌，`shelf()` 按手机的语言排架子，`EN_SHELF` 是英文手机的顺序
+- 歌名写成看得懂的字母：`letters.ts`（哪儿显示歌名都用它的 `useSaid`），`site/src/data/sounds.ts`（`scripts/sounds.py` 生成）
 - 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
 - 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）。
   卡片上「看图就会」的三张和分享链接时的大图：开着 `npm run dev` 跑 `tune_shots.py` 拍游戏，再用 `how_tune.py` 画（Blender，一张两分钟）
@@ -38,7 +42,8 @@
 
 1. 在 `site/scripts/records/<唱片>.txt` 写「歌手: 歌名 | 歌名」。
 2. `python3 scripts/song_records.py <唱片>` 去 Apple 找（一分钟约 20 首，找不到的会列出来；别的唱片不动），再加 `--write` 写进歌单。新加的老歌看一眼年份：Apple 写的是专辑的年份，揭晓时会显示出来，拿不准就不放。
-3. `npx tsx scripts/records.ts`、`npx tsx scripts/song-pools.ts`、`python3 scripts/find_index.py`（一人一首找歌用的清单，忘了跑 CI 会红），然后 `npx tsx tests/tune.test.ts`、`npx tsx tests/find.test.ts`。
+   找到的是后来重录的，就写死是哪一个录音：`歌名 @苹果的编号`。
+3. `python3 scripts/sounds.py`（歌名怎么念、歌手的英文名，要先装的几个包写在文件开头；加中文、日文、韩文歌才用跑），再 `npx tsx scripts/records.ts`、`npx tsx scripts/song-pools.ts`、`python3 scripts/find_index.py`（一人一首找歌用的清单，忘了跑 CI 会红），然后 `npx tsx tests/tune.test.ts`、`npx tsx tests/find.test.ts`。
 4. 一人一首加一个题目：在 `site/src/data/ourThemes.ts` 加一行。中文前面能接上名字（「小美今年……」），`cut` 是标题分两行时在哪里断开。
 
 ## 测试
@@ -46,7 +51,7 @@
 - `site/tests/tune.test.ts`（每张唱片的歌、手机和服务器给出同样的四个歌名、今日唱片、挑战链接、每人的样子）
 - `site/tests/find.test.ts`（找歌）、`site/tests/ours.test.ts`（一人一首：发歌的顺序、四个歌名、题目、两个奖）
 - `site/tests/engine.test.ts` 里名字以 `tune` 开头的测试（联机规则）
-- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `reach` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `ours` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
+- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `reach` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `tongues` `own` `ours` `offline`，看报错和内存；`tongues` 是英文手机自己玩、和中文手机一桌玩；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
 - 真手指：PR 正文写一行 `ios-touch: tune mixtape`（两张普通唱片；一人一首），贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里真点、真出声地玩一遍，听得到歌才算过。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=mixtape`；`-f mac=xcode-27`（PR 里写一行 `ios-mac: xcode-27`）是另一种 Mac，iOS 27，自己排一队，慢得多。先在 Linux 上走一遍，同一套手指，用 WebKit 当手机：`HAND=finger PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs mixtape`。
@@ -60,7 +65,7 @@
 
 - 2026-11-05 Steve 定：继续用 Apple 试听，揭晓和歌单附 Apple Music 的链接。LICENSES.md 记着 Apple 的条款是用试听推广卖歌，他知道，照用。
 - 2026-12-21 Steve 要大升级（「我希望这是你见过世面的最惊艳的产品」），自己判断，做完再汇报。那次定的：
-  - 一打开就能玩：唱片架停在「人人会唱」（英文手机是 Pop Hits），两下就开始。以前设置页有 36 个以上的按钮。
+  - 一打开就能玩：唱片架停在「人人会唱」（英文手机是它自己的 Everybody Knows），两下就开始。以前设置页有 36 个以上的按钮。
   - 歌要是一桌人都听过的。以前从一万首里随机抽，48 次里只有四分之一大家认识；现在 17 张唱片一共两千多首，都是挑过的。想要整个歌库，还有「自己调一张」「歌手专场」「今日全球榜」。
   - 抢答不要裁判：拍自己的团子就停歌，点歌名就知道对错。
   - 难度只有三档：轻松（写歌手）、难（只写歌名，常常四首都是同一个歌手的）、一秒猜歌（一秒、三秒、一直放）。
@@ -76,7 +81,7 @@
   - 唱片架划过去的「哒」，只在声音已经开着的时候响（`Crate.tsx`，12-25）。iPhone 上划一下开不了声音，硬要响，就会冒出「声音还没出来」，把架子推下去。
   - 「放你自己的歌」：歌可能就在这部 iPhone 的音乐 App 里放着。以前我们一出声，它就停了；现在进了这个玩法，声音改成和别的 App 一起放（`lib/audio/core.ts` 的 `soundAs("ambient")`），出来再改回去。代价是手机开着静音时听不到抢答声。
   - 一张放完，最下面是全站的「下一道」（`NextUp`，同一桌人接着玩别的）；联机只有主人有，用的是「换个游戏」（`NextDish`），它会带大家回桌上，转到那一道。
-  - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
+  - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」（桌上有英文手机时不是，见 12-30）。
   - 老的舞台没有地方用了：`stage.tsx` `old-stage.css` `crew.tsx`、`scripts/stage_check.py`、`proto/stage-lab.*`。不进网页，留着不碍事，要删先问 Steve。会跳舞的小人（`performer.ts` `moves.ts`、`tests/performer.test.ts`）不能删：打碟的电视上还在用（`party/dj/Coach.tsx`）。
 - 2026-12-23 Steve 说「继续」，做了「一人一首」，12-24 上线。那次定的：
   - 3 个人才有（两个人没有谁好猜的）。3 个人默认每人 2 首，再多每人 1 首，可以自己改（1 到 3）；一张最多 20 首。
@@ -94,6 +99,13 @@
   - 没写名字的人（1号、2号）轮到手机时，可以当场写上名字（`Gather.tsx` 的 `NameIt`）：后面要猜是谁放的，「3号」没法猜。写的名字全站都认，下次还在。
   - 封套右上角贴着「新玩法」，到 2027-01-22 自己揭掉（`data/records.ts` 的 `newUntil`，以后哪张唱片是新的，写上日子就行）。从第一张往左看，正好露出这个角。
   - 英文的题目要短（「must-hear song」），「most-played」这样的词不拆成两行（`ourThemes.ts` 的 `unbroken`）。长的歌名换行，不写省略号：歌单是大家带走的东西。
+- 2026-12-30 按语言给歌，12-31 上线（#2718；Steve 12-26 说：不是中国人的人点了 Everybody Knows，进去都是中文歌，听不懂）。那次定的：
+  - 名字要老实。以前「人人会唱」的英文名就叫 Everybody Knows，里面六成是中文歌。现在中文唱片的英文名都说清楚（C-Pop Hits、Cantopop、Chinese Oldies），Everybody Knows 是英文手机自己的 189 首。
+  - 英文手机的架子上，前面没有一首中文歌；中文的排在最后（会听周杰伦的人也找得到），手机的第二语言是中文、韩文、日文、越南文的，那一张提到前面。`tests/tune.test.ts` 守着。
+  - 一桌人开局放什么，看每部手机的语言：每部手机进来说一声自己看不看中文（联机动作 `reads`），主人还没翻过架子之前，都是中文放「人人会唱」，都不是放 Everybody Knows，两种都有放「中外都会」。主人翻过了就不再动，只在他挑了一边听不懂的唱片时，架子下面提醒一句，点一下换。
+  - 中文、日文歌名在英文手机上写成念出来的样子（告白气球：Gao Bai Qi Qiu），下面小字是原来的字和歌手的英文名：听得见副歌里唱的那几个字，就能选对。粤语歌写粤语的音，日文歌用苹果美国区的叫法。歌手的英文名补了三千六百多处，以前一半写的是繁体中文，一半没有。
+  - 八音盒里只有中国学校教的两首（茉莉花、送别），桌上有英文手机时不出。
+  - 手挑的唱片上，每首歌机会一样。以前各种语言轮流来：「人人会唱」里唯一一首标成韩语的 Poker Face，第一局十次有九次会放到；三首 Beyond 十次有七次。错的歌名也不再因为语言少而露馅。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
 - 歌手专场：至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 201 位，`scripts/song-pools.ts` 生成。
 - 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。

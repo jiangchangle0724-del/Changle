@@ -1,11 +1,11 @@
 import { animate, motion, motionValue, useTransform, type MotionValue } from "motion/react";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { CARDS, catAt, type Cat } from "../data/prompts";
+import { CARDS, catAt, isTonights, type Cat, type Fest } from "../data/prompts";
 import type { Lang } from "../i18n";
 import { shuffle } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import type { Speed } from "../lib/trail";
-import { hasWho, suits } from "../shared/prompts";
+import { hasWho, suits, woven } from "../shared/prompts";
 import { PromptCard } from "./PromptCard";
 import { away, FLICK, Layer, useWidth, type Place } from "./PromptLayer";
 import "./WhoCard.css";
@@ -37,6 +37,7 @@ function Leaning({ x, lang }: { x: MotionValue<number>; lang: Lang }) {
 export function useWhoHand({
   deck,
   packs,
+  fest = null,
   share: [k, n],
   not,
   on,
@@ -47,6 +48,8 @@ export function useWhoHand({
 }: {
   deck: RefObject<HTMLDivElement | null>;
   packs: readonly Cat[];
+  /** 限定: whose cards are among them tonight, if any */
+  fest?: Fest | null;
   /** the k-th of n who are looking at once: each has a share of the deck, so no two hand in the same card */
   share: readonly [number, number];
   /** the ones handed in already */
@@ -63,17 +66,21 @@ export function useWhoHand({
   const kinds = packs.join();
   const pool = useMemo(
     () => {
-      const fits = CARDS.never.map((_, i) => i).filter((i) => !CARDS.never[i].off && !hasWho(CARDS.never[i]) && suits(CARDS.never[i], packs));
-      const mine = fits.filter((_, i) => i % Math.max(1, n) === k);
-      return shuffle(mine.length ? mine : fits);
+      const share = (fits: (i: number) => boolean) => {
+        const all = CARDS.never.map((_, i) => i).filter((i) => !CARDS.never[i].off && !hasWho(CARDS.never[i]) && fits(i));
+        const mine = all.filter((_, i) => i % Math.max(1, n) === k);
+        return shuffle(mine.length ? mine : all);
+      };
+      return { theirs: share((i) => isTonights(CARDS.never[i], packs, fest)), others: share((i) => suits(CARDS.never[i], packs)) };
     },
     // (the same 分类 in a new list is the same deck)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [kinds, k, n],
+    [kinds, fest, k, n],
   );
   const left = useMemo(() => {
-    const rest = not?.length ? pool.filter((i) => !not.includes(i)) : pool;
-    return rest.length ? rest : pool;
+    const still = (list: number[]) => (not?.length ? list.filter((i) => !not.includes(i)) : list);
+    const rest = woven(still(pool.theirs), still(pool.others));
+    return rest.length ? rest : woven(pool.theirs, pool.others);
   }, [pool, not]);
   // each card that comes up has a number of its own, one higher than the last
   const [up, setUp] = useState(1);
@@ -88,7 +95,8 @@ export function useWhoHand({
     }
     return p;
   };
-  const at = (key: number) => left[key % left.length];
+  // (the first that comes up is number one)
+  const at = (key: number) => left[(key - 1) % left.length];
 
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
   const live = useRef({ up, at, on, onHand, width });
@@ -134,9 +142,9 @@ export function useWhoHand({
       const card = CARDS.never[i];
       const x = place(key).x;
       return (
-        <Layer key={key} role={role} place={place(key)} above={place(key - 1)} width={width} fresh={key > 2} can={role === "up"} still={still} onThrow={onThrow} onTouch={onTouch} what={card} says={`${lang}:${kinds}`}>
+        <Layer key={key} role={role} place={place(key)} above={place(key - 1)} width={width} fresh={key > 2} can={role === "up"} still={still} onThrow={onThrow} onTouch={onTouch} what={card} says={`${lang}:${kinds}:${fest}`}>
           {(toy) => (
-            <PromptCard mode="who" card={{ zh: card.zh, en: card.en, cat: catAt(card, packs) }} lang={lang} toyStyle={toy}>
+            <PromptCard mode="who" card={{ zh: card.zh, en: card.en, cat: catAt(card, packs), season: card.season }} lang={lang} toyStyle={toy}>
               <Leaning x={x} lang={lang} />
             </PromptCard>
           )}

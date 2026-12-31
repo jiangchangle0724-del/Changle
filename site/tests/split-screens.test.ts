@@ -506,11 +506,19 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   eq(renameMember(l, "s", "小王") === l, true, "but not take someone else's name");
   eq(renameMember(l, "s", "   ") === l, true, "or none");
   eq([inAnyEntry(l, "w"), inAnyEntry(l, "m"), inAnyEntry(l, "nobody")], [true, true, false], "who an entry names: whoever paid, whoever shares");
-  eq(inAnyEntry(takeOut(addExpense(startLedger("z", "z", "CAD", five.members), exp("only", "l", 500, { how: "exact", amounts: { j: 500 } })), "only", 1), "j"), true, "even an entry taken out still names its people (it can come back)");
+  eq(inAnyEntry(takeOut(addExpense(startLedger("z", "z", "CAD", five.members), exp("only", "l", 500, { how: "exact", amounts: { j: 500 } })), "only", 1), "j"), false, "one taken out names nobody any more");
   eq(inAnyEntry(paid, "j"), true, "and so does a transfer");
   const withNew = addMember(l, { id: "c", name: "老陈" });
   eq(removeMember(withNew, "c").members.length, 5, "someone no entry names can be taken off");
   eq(removeMember(withNew, "w") === withNew, true, "someone with entries can't");
+  // (only in what was taken out: they can go, and what named them stays out)
+  const leaving = takeOut(addExpense(withNew, exp("gone", "c", 500, { how: "equal", among: ["c", "s"] })), "gone", 1);
+  const without = applyChange(leaving, { do: "remove", member: "c", name: "老陈" })!;
+  eq([without.members.some((m) => m.id === "c"), applyChange(leaving, { do: "back", entry: "gone" }) !== null, applyChange(without, { do: "back", entry: "gone" })], [false, true, null], "someone only a deleted expense names can go too; it can't come back without them");
+  const goneLog: Logged[] = [{ do: "out", entry: "gone", at: 1 } as Change, { do: "remove", member: "c", name: "老陈" } as Change].map((change, i) => ({ seq: i + 1, at: 5 + i, sent: { id: `g${i}`, at: 5 + i, change } }));
+  eq(historyOf(without, goneLog, [], "s", "zh", 10).map((x) => [x.text, x.action?.word]), [["去掉了一个人：老陈", undefined], ["删了一笔：没写备注", undefined]], "and the record still says who they were, and doesn't offer it");
+  const awayLog: Logged[] = [{ do: "away", member: "w", away: true } as Change, { do: "away", member: "w", away: false } as Change].map((change, i) => ({ seq: i + 1, at: 5 + i, sent: { id: `h${i}`, at: 5 + i, change } }));
+  eq([historyOf(l, awayLog, [], "s", "zh", 10).map((x) => x.text), historyOf(l, awayLog, [], "s", "en", 10).map((x) => x.text)], [["小王又算进来了", "以后不算小王"], ["小王 is counted again", "小王 is left out from now on"]], "somebody left out from here on, and counted again, in the record");
   const two = startLedger("t", "t", "CAD", [{ id: "a", name: "A" }, { id: "b", name: "B" }]);
   const one = removeMember(two, "b");
   eq([one.members.length, removeMember(one, "a") === one], [1, true], "and a ledger keeps at least one person");
@@ -1534,9 +1542,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const back = { kind: "transfer" as const, id: "t1", at: 5, from: "w", to: "s", amount: 2000 };
   const l: Ledger = { ...start, entries: [dinner, taxi, gone, back] };
   const [steve, wang, mei, jason] = peopleOf(l);
-  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, offset: 0, covers: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
-  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, offset: 0, covers: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
-  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, offset: 0, covers: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
+  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, offset: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
+  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, offset: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
+  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, offset: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
   eq(peopleOf(l).map((p) => p.net), l.members.map((m) => balances(l)[m.id]), "where each stands is the ledger's own balance");
   eq(personLine(steve, "CAD", "zh"), "付了 $120.00 · 摊 $55.00 · 已收 $20.00", "Steve's line: paid, share, received");
   eq(personLine(wang, "CAD", "en"), "Paid $30.00 · Share $55.00 · Sent $20.00", "小王's, in English: what he sent instead");
@@ -2362,9 +2370,6 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   square = addExpense(square, { id: "e1", at: 1, payer: "s", amount: 1000, note: "", split: { how: "equal", among: ["s", "w"] } });
   square = addTransfer(square, { id: "t1", at: 2, from: "w", to: "s", amount: 500 });
   eq(nextPayer(square), null, "everyone square: nobody to pay next");
-  // 记一笔 started from it: they paid, shared by everyone as ever
-  const d = blankDraft(l, "s", 10, "j");
-  eq([d.payer, d.among, blankDraft(l, "s", 10).payer, blankDraft(l, "s", 10, "nobody").payer], ["j", all, "s", "s"], "a new expense started from it is paid by them; without, or with someone not in the ledger, by you");
 }
 
 // ---------- 34. 账本回顾: a ledger's story, in numbers ----------

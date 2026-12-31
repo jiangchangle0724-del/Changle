@@ -41,7 +41,7 @@
  */
 import { isCategory } from "./categories";
 import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, soundMoves, soundOffset, type CarriedMove, type Entry, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
-import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
+import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keepWay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, setAway, settleThroughMember, setWorld, soundExtras, takeOut, tidy, whoIsIn, type ExpenseEdit } from "./ops";
 import { isWorldName, type World } from "./worlds";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
@@ -71,22 +71,26 @@ export type Change =
   | { do: "back"; entry: string }
   /** one person has paid another back */
   | { do: "transfer"; transfer: Omit<Transfer, "kind" | "gone"> }
-  /** one more person, at the end of the roster */
-  | { do: "member"; member: Member }
+  /** one more person, at the end of the roster; or taken off it a moment ago and back where they were, right before this one */
+  | { do: "member"; member: Member; before?: string }
   /** someone renamed */
   | { do: "rename"; member: string; name: string }
   /** someone's 收款方式 set, or taken off (nothing) */
   | { do: "pay"; member: string; pay: string }
   /** someone's 收款码 set (the text inside it), or taken off (nothing) */
   | { do: "code"; member: string; code: string }
-  /** someone no entry names taken off the roster */
-  | { do: "remove"; member: string }
+  /** someone no entry that counts names, taken off the roster; and who they were, which only the record says from then on */
+  | { do: "remove"; member: string; name?: string }
+  /** 以后不算 TA (Steve, 2026-12-30): what is recorded from here on starts without them, and what they are in so far stands; or they are counted again */
+  | { do: "away"; member: string; away: boolean }
   /** the ledger renamed */
   | { do: "title"; name: string }
   /** 一起认领: someone had this much of a line of an expense's receipt (0: none of it) */
   | { do: "claim"; entry: string; item: string; member: string; portion: number }
-  /** 都转给一个人: everyone settles up through this member; null, the fewest transfers again */
+  /** 都转给一个人: everyone settles up through this member; null, the fewest transfers again. Not while whoever started the ledger keeps it as it is */
   | { do: "hub"; member: string | null }
+  /** 锁定怎么转 (Steve, 2026-12-30): the same, and `kept`: from now on only whoever started the ledger changes it; or anybody again. Theirs alone (isOwners) */
+  | { do: "way"; member: string | null; kept: boolean }
   /** 小世界: the ledger shows this one (worlds.ts); null, the one its name asks for again */
   | { do: "world"; world: World | null }
   /** 过几天没转加利息 (core/late.ts): these days and this rate, from this moment; null, none */
@@ -102,6 +106,9 @@ export type Change =
  * phone that hasn't said, send none.
  */
 export type Sent = { id: string; at: number; change: Change; by?: string };
+
+/** Whoever started the ledger can make this one, and nobody else: the server takes it with the owner's key only (tools/split/src/room/ledger.ts). The rules here can't tell who asks. */
+export const isOwners = (c: Change): boolean => c.do === "way";
 
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const isTurn = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
@@ -169,7 +176,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
     }
     case "back": {
       const was = find(c.entry);
-      return was && was.gone !== undefined ? putBack(l, c.entry) : null;
+      // (somebody in it taken off the ledger since: it would come back counting for nothing)
+      return was && was.gone !== undefined && whoIsIn(was).every((id) => roster.includes(id)) ? putBack(l, c.entry) : null;
     }
     case "transfer": {
       const t = c.transfer;
@@ -180,7 +188,7 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount, ...(t.late ? { late: t.late } : {}), ...(t.moved ? { moved: { to: t.moved.to, name: tidy(t.moved.name, LEDGER_NAME_MAX), as: t.moved.as } } : {}), ...(t.part === undefined ? {} : { part: t.part }) }));
     }
     case "member":
-      return moved(addMember(l, { id: c.member.id, name: c.member.name }));
+      return moved(addMember(l, { id: c.member.id, name: c.member.name }, c.before));
     case "rename": {
       const was = l.members.find((m) => m.id === c.member);
       return was && tidy(c.name, NAME_MAX) !== was.name ? moved(renameMember(l, c.member, c.name)) : null;
@@ -196,12 +204,16 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
     }
     case "remove":
       return l.members.some((m) => m.id === c.member) ? moved(removeMember(l, c.member)) : null;
+    case "away":
+      return moved(setAway(l, c.member, c.away));
     case "title":
       return tidy(c.name, LEDGER_NAME_MAX) !== l.name ? moved(renameLedger(l, c.name)) : null;
     case "claim":
       return moved(claimLine(l, c.entry, c.item, c.member, c.portion));
     case "hub":
-      return moved(settleThroughMember(l, c.member));
+      return l.kept ? null : moved(settleThroughMember(l, c.member));
+    case "way":
+      return moved(keepWay(l, c.member, c.kept));
     case "world":
       return moved(setWorld(l, c.world));
     case "late":
@@ -497,7 +509,7 @@ function asChange(x: Record<string, unknown>): Change | null {
     }
     case "member": {
       const m = x.member;
-      return isRecord(m) && isId(m.id) && isText(m.name) ? { do: "member", member: { id: m.id, name: m.name } } : null;
+      return isRecord(m) && isId(m.id) && isText(m.name) ? { do: "member", member: { id: m.id, name: m.name }, ...(isId(x.before) ? { before: x.before } : {}) } : null;
     }
     case "rename":
       return isId(x.member) && isText(x.name) ? { do: "rename", member: x.member, name: x.name } : null;
@@ -506,13 +518,17 @@ function asChange(x: Record<string, unknown>): Change | null {
     case "code":
       return isId(x.member) && isText(x.code) ? { do: "code", member: x.member, code: x.code } : null;
     case "remove":
-      return isId(x.member) ? { do: "remove", member: x.member } : null;
+      return isId(x.member) ? { do: "remove", member: x.member, ...(isText(x.name) && x.name ? { name: tidy(x.name, NAME_MAX) } : {}) } : null;
+    case "away":
+      return isId(x.member) && typeof x.away === "boolean" ? { do: "away", member: x.member, away: x.away } : null;
     case "title":
       return isText(x.name) ? { do: "title", name: x.name } : null;
     case "claim":
       return isId(x.entry) && isItemId(x.item) && isId(x.member) && isTime(x.portion) ? { do: "claim", entry: x.entry, item: x.item, member: x.member, portion: x.portion } : null;
     case "hub":
       return x.member === null || isId(x.member) ? { do: "hub", member: x.member } : null;
+    case "way":
+      return (x.member === null || isId(x.member)) && typeof x.kept === "boolean" ? { do: "way", member: x.member, kept: x.kept } : null;
     case "world":
       return x.world === null || isWorldName(x.world) ? { do: "world", world: x.world } : null;
     case "late": {

@@ -2,6 +2,7 @@ import { Camera, Check, ChevronLeft, ChevronRight, Dices, Download, ImagePlus, S
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Choice, Toggle } from "../../games/Setup";
+import type { Lang } from "../../i18n";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
@@ -16,8 +17,9 @@ import { mark, mover, type Move } from "./judge";
 import { Drum } from "../stand/Stand";
 import { Poser, Who } from "./Poser";
 import { sharePoster, type Poster } from "./poster";
-import { poseSay, PRIVATE, SAFE, squadGel, squadName } from "./say";
+import { poseSay, PRIVATE, remark, SAFE, squadGel, squadName } from "./say";
 import { chase, nudgeSound } from "./sound";
+import { hush, say, talking } from "./voice";
 import "../spill/spill.css";
 import "./shot.css";
 
@@ -180,7 +182,11 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
       m.feed(performance.now(), Math.hypot(r?.alpha ?? 0, r?.beta ?? 0, r?.gamma ?? 0), Math.hypot(a?.x ?? 0, a?.y ?? 0, a?.z ?? 0));
     };
     window.addEventListener("devicemotion", feel);
-    const quiet = sound ? chase(() => count.current) : () => {};
+    // (the phone's screen is turned away from whoever holds it: they are told out loud)
+    const lang = zh ? "zh" : "en";
+    if (sound) say(still ? "goStill" : ["go1", "go2"], lang, 0.05);
+    let slower = 0;
+    const quiet = sound ? chase(() => count.current, () => (talking() ? 0.4 : 1)) : () => {};
     let end = 0;
     const id = window.setInterval(() => {
       const now = performance.now();
@@ -190,7 +196,12 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
       setWay(how);
       if (how === "still") {
         m.nudged(now);
-        if (sound) nudgeSound();
+        if (sound && !talking() && !say(still ? "turn1" : ["move1", "move2"], lang)) nudgeSound();
+        haptic([40, 60, 40]);
+      }
+      if (how === "fast" && sound && now - slower > 4000 && !talking()) {
+        slower = now;
+        say(["fast1", "fast2"], lang);
       }
       const due = plan[pics.length];
       if (due !== undefined && t >= due && (how !== "fast" || t >= due + PATIENCE)) {
@@ -203,10 +214,16 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
         haptic(60);
         snap.current?.();
         window.setTimeout(() => setFlash(null), 620);
+        if (sound && pics.length === PICS - 1) {
+          // (after what it is saying, and only if there's time for it before the third)
+          const wait = Math.max(0.45, talking() + 0.1);
+          if ((plan[PICS - 1] - t) / 1000 > wait + 1.4) say("last", lang, wait);
+        }
       }
       if (t >= SHOOT_MS && !end) {
         end = 1;
         quiet();
+        if (sound) say(pics.some(Boolean) ? ["done1", "done2"] : "doneEyes", lang, 0.15);
         done.current(pics);
       }
     }, 50);
@@ -214,6 +231,7 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
     document.addEventListener("visibilitychange", hide);
     return () => {
       quiet();
+      if (!end) hush();
       window.clearInterval(id);
       window.removeEventListener("devicemotion", feel);
       document.removeEventListener("visibilitychange", hide);
@@ -291,6 +309,7 @@ export function useJudged(pics: (HTMLCanvasElement | null)[] | null, line: reado
   useEffect(() => {
     if (!pics) {
       done.current = [];
+      setMarks([]);
       return;
     }
     let on = true;
@@ -320,6 +339,21 @@ export function useJudged(pics: (HTMLCanvasElement | null)[] | null, line: reado
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pics]);
   return { marks, setMarks, busy };
+}
+/** What the phone thinks of them, out loud: once for each lot of pictures, when it has looked and has finished talking. */
+export function useVerdict(judged: { marks: Pic[]; busy: boolean }, pics: (HTMLCanvasElement | null)[] | null, on: boolean, lang: Lang) {
+  const told = useRef(true);
+  useEffect(() => {
+    if (!pics) told.current = false;
+  }, [pics]);
+  const ready = on && !judged.busy && !!pics?.some(Boolean) && judged.marks.length > 0;
+  useEffect(() => {
+    if (!ready || told.current) return;
+    told.current = true;
+    const line = remark(judged.marks);
+    if (line) say(line, lang, talking() + 0.25);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 }
 /** in it and right → in it, not right → not in it → … */
 const turnOver = (m: Mark): Mark => (m.seen ? (m.ok ? { seen: true, ok: false, sure: true } : { seen: false, ok: false, sure: true }) : { seen: true, ok: true, sure: true });

@@ -15,6 +15,7 @@ import type {
   mountWorld,
 } from "../world3d/main";
 import type { OwnerIn } from "../world3d/pins";
+import { dayDuring } from "../world3d/year";
 import type { DiceIn } from "../world3d/dice";
 import type { DrawIn } from "../world3d/cards";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
@@ -527,7 +528,8 @@ export function World3D({
         buildings,
         scale: scaleRef.current,
         isles: { flight: fl && fl.kind !== undefined ? { ...fl, kind: fl.kind } : null, fresh },
-        day: roomDay(startedRef.current),
+        day: stage.year ? dayDuring(roomDay(startedRef.current), sNow - stage.year.at, stage.year.show) : roomDay(startedRef.current),
+        year: stage.year ? { key: stage.year.at, t: sNow - stage.year.at, cities: stage.year.cities, shells: stage.year.shells, show: stage.year.show } : null,
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
         dice: stage.dice ?? (stage.hand ? null : tossNow()),
         hand: stage.hand ?? heldForTest(),

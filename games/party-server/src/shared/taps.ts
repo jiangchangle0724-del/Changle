@@ -58,6 +58,8 @@ export class BeatJudge {
   private moves: number[] = [];
   private readonly decided = new Map<number, number | null>();
   private next = 0;
+  /** how the last beat with a move to it went: what a beat stood still on counts as (undefined: none yet) */
+  private before: number | null | undefined;
   private pending: Batch | null = null;
   private ready: Batch[] = [];
   private win: number;
@@ -90,7 +92,11 @@ export class BeatJudge {
     if (i >= this.next && (t === null || Number.isFinite(t))) this.decided.set(i, t);
   }
 
-  /** Every scored beat whose window has closed by `now` (speaker time), oldest first. */
+  /**
+   * Every scored beat whose window has closed by `now` (speaker time), oldest first. One the move stands
+   * still on (`held`) goes as the beat before it went: a jump landed and held is landed for as long as it's
+   * held (the camera sees the pose itself, and says so).
+   */
   settle(now: number): Judged[] {
     const out: Judged[] = [];
     while (this.next < this.run.length && this.run[this.next]!.t + this.win < now) {
@@ -99,7 +105,9 @@ export class BeatJudge {
       if (!beat.score || beat.t - this.win < this.since) continue;
       const said = this.decided.get(i);
       this.decided.delete(i);
-      const off = said === undefined ? nearestPeakOffset(this.moves, beat.t, this.win) : said !== null && Math.abs(said - beat.t) <= this.win ? said - beat.t : null;
+      if (said === undefined && beat.held && this.before === undefined) continue;
+      const off = said !== undefined ? (said !== null && Math.abs(said - beat.t) <= this.win ? said - beat.t : null) : beat.held ? this.before! : nearestPeakOffset(this.moves, beat.t, this.win);
+      this.before = off;
       const verdict: Verdict = off === null ? "miss" : Math.abs(off) <= WINDOW_MS[this.difficulty] ? "hit" : "close";
       if (off !== null) this.dancing = true;
       out.push({ i, beat, off: off === null ? null : Math.round(off), verdict });

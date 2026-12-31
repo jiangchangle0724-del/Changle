@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
 import { AwardList, awardLines, Lineup } from "../../party/shot/Parts";
 import { Filming, Who } from "../../party/shot/Poser";
+import { chase } from "../../party/shot/sound";
 import { nextTurnSay, othersGel, othersSay, othersTag, squadGel, squadName } from "../../party/shot/say";
+import { hush, loadVoice, READY, saySoon, WIN } from "../../party/shot/voice";
 import { Demo, Jobs, Roles } from "../../party/shot/Who";
 import { seated } from "../../party/stand/LobbyFoot";
 import { Stand } from "../../party/stand/Stand";
@@ -12,7 +14,7 @@ import type { ShotView } from "../../shared/protocol";
 import { losers, PICS, pointsOf } from "../../shared/shot/rules";
 import { RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { useRoom } from "../RoomContext";
+import { useCue, useRoom } from "../RoomContext";
 
 /** 追着镜头跑 on the big screen: the line, the clock and the points. The pictures stay on the phones. */
 export default function TvShot({ v, sound }: TvViewProps<ShotView>) {
@@ -39,6 +41,16 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
   const left = useSecondsLeft(v.until || null, now);
   const { phase } = v;
   const over = phase === "end";
+  // (the phone that films says the rest itself: Parts.tsx)
+  const lang = zh ? "zh" : "en";
+  useEffect(() => void (sound && loadVoice(lang)), [sound, lang]);
+  useEffect(() => hush, []);
+  useEffect(() => {
+    if (!sound) return;
+    if (phase === "learn") return saySoon({ each: [READY[v.up], "copy"] }, lang, 0.2);
+    if (phase === "end") return saySoon(losers(v.table).length ? WIN[v.table[0].squad] : "level", lang, 1.6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
   const [flash, setFlash] = useState(0);
   useEffect(() => {
     if (phase !== "shoot" || !v.snaps) return;
@@ -46,6 +58,16 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
     setFlash((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.snaps, phase]);
+  // the poses come up, and the last three seconds to learn them; then the chase, for as long as they run: the phone
+  // they run after is silent beside this screen (online/oneSound.ts)
+  useCue(phase === "learn", () => sound && sfx.reveal());
+  useEffect(() => {
+    if (sound && phase === "learn" && left > 0 && left < 4) sfx.tick();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left]);
+  const taken = useRef(0);
+  taken.current = v.snaps;
+  useEffect(() => (phase === "shoot" && sound ? chase(() => taken.current) : undefined), [phase, sound]);
   useEffect(() => {
     if (!over) return;
     const id = window.setTimeout(() => {

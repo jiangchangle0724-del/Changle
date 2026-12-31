@@ -1,4 +1,4 @@
-import { ChevronRight, Crown, House, Maximize, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
+import { ChevronRight, Crown, House, Maximize, MonitorSpeaker, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
@@ -29,7 +29,7 @@ const PENALTIES: T[] = [
  */
 export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onBigger, onFire, onLoud }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 画面更大, on a phone whose browser has its bars on */ onBigger?: () => void; /** 放烟花, between games */ onFire?: () => void; /** 闹一闹 */ onLoud: () => void }) {
   const { room, me, isHost, act } = useRoom();
-  const { ui, sound, setSound, music, setMusic, lang, setLang } = useStore();
+  const { ui, sound, tvSound, setSound, music, setMusic, lang, setLang } = useStore();
   const zh = lang === "zh";
   if (!room) return null;
   return (
@@ -73,22 +73,32 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
         <Penalty open={open} />
 
         <div className="ts-row">
-          <button
-            type="button"
-            className="ts-toggle"
-            aria-pressed={sound}
-            onClick={() => {
-              setSound(!sound);
-              setSoundEnabled(!sound);
-            }}
-          >
-            {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
-            {ui("sound")}
-          </button>
-          <button type="button" className="ts-toggle" aria-pressed={music && sound} disabled={!sound} onClick={() => setMusic(!music)}>
-            <Music aria-hidden="true" />
-            {zh ? ui("music") : "Music"}
-          </button>
+          {tvSound ? (
+            // (this phone's own switch does nothing meanwhile: online/oneSound.ts)
+            <p className="ts-tvsound">
+              <MonitorSpeaker aria-hidden="true" />
+              {zh ? "声音都从大屏出来" : "All the sound is on the big screen"}
+            </p>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="ts-toggle"
+                aria-pressed={sound}
+                onClick={() => {
+                  setSound(!sound);
+                  setSoundEnabled(!sound);
+                }}
+              >
+                {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+                {ui("sound")}
+              </button>
+              <button type="button" className="ts-toggle" aria-pressed={music && sound} disabled={!sound} onClick={() => setMusic(!music)}>
+                <Music aria-hidden="true" />
+                {zh ? ui("music") : "Music"}
+              </button>
+            </>
+          )}
           <span className="ts-lang">
             <LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />
           </span>

@@ -68,8 +68,10 @@ import { randomName } from '../ui/names';
 import { toast, withChaseCard, withShareCard } from '../ui/parts';
 import { mountRotation } from '../ui/rotate';
 import { secondFinger } from '../ui/second-finger';
-import { enterFullscreen } from '../ui/settings';
+import { canFullscreen, enterFullscreen, isFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
+import { mountSoundAsk } from '../ui/sound-ask';
+import { mountUpright } from '../ui/upright';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
 import type { PlayerView, SimView } from '../render/view';
@@ -80,10 +82,12 @@ import { track, type Where } from '../track';
 import { envelopeTotal, record, starsOf } from './progress';
 import { besideSpots, clearAbove, DROP, idleInput, standSpots, waitSpot } from './idle';
 import { arrived } from './chase-net';
+import { carried, dropCarry, mayTake, putCarry, stillOurs, type Carry } from './carry';
 import { Chaser, linksOf } from './chaser';
 import { Guide } from './guide';
 import { Teacher } from './teacher';
 import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
+import { TableWatch, type TableInfo } from './table';
 import { Today } from './today';
 import type { Results } from '../net/protocol';
 import { keepStill } from '../../../../site/src/lib/still';
@@ -247,6 +251,11 @@ syncStageLevel();
 let link: HostLink | null = null;
 let phase: Phase = 'lobby';
 let room: RoomView | null = null;
+/** 主人出去再回来（takeUp）：照着摆回来的那一份，房间还没说现在到哪一步；抢元宝打到第几局，等重新倒数了再写回去。 */
+let left: Carry | null = null;
+let goldLeft: Carry['gold'];
+/** 刚叫房间回大厅，还没听它说回了：这中间到的是旧话（连上来的时候会说两遍「正在玩」），不听。 */
+let recalled = false;
 /** 这台设备上自己玩的那个人（键盘的，或手机局的房主）在名单里的 key；别的人是座位 id。 */
 const LOCAL = 'local';
 /**
@@ -364,7 +373,7 @@ function assistOf(i: number): boolean {
   return !!(id && link?.peers.get(id)?.assist);
 }
 
-sfx.attach(document);
+sfx.start(true);
 // 背景音乐（11-13）：只在开房这台设备上放（电视局是电视，手机局是房主的手机），接在音效上，静音一起管
 music.attach(() => sfx.audio());
 music.setPhase('lobby');
@@ -421,7 +430,7 @@ function openMenu(): void {
           },
         }
       : {}),
-    ...(tableNo ? { table: () => backToTable(true) } : {}),
+    ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
     ...(alone() ? {} : { code: () => link?.code ?? '' }),
   });
   if (paused()) music.setPhase('results');
@@ -526,7 +535,8 @@ function relist(reset: boolean): void {
 }
 /** 没人点过单人多人：跟着人数走（一个人单人，两个人以上多人）。人数变了时大厅调它。 */
 function followCount(): void {
-  if (!sideAuto || phase !== 'lobby' || partyOn) return;
+  // 刚回到自己的房间、还没听它说谁在（takeUp）：先别照一个人算
+  if (!sideAuto || phase !== 'lobby' || partyOn || left) return;
   const want = sideFor(playerCount());
   if (want !== side) setSide(want, false);
 }
@@ -1281,7 +1291,7 @@ function setTeams(on: boolean): void {
 let roomCode = '';
 let joinUrl = '';
 let joinQr = '';
-/** 桌子带来的房只接管一次；结束以后「再开一个房间」开新的。 */
+/** 桌子带来的房、自己开着的房，只在这一页打开的时候接一次；结束以后「再开一个房间」开新的。 */
 let tableTaken = false;
 async function start(): Promise<void> {
   $('fatal').hidden = true;
@@ -1289,8 +1299,10 @@ async function start(): Promise<void> {
   document.body.dataset.phase = phase;
   link?.close();
   const fromTable = !!tableRoom && !tableTaken;
+  const had = tableTaken || chased ? null : carried(Date.now());
   tableTaken = true;
-  const code = fromTable && tableRoom ? tableRoom : await openRoom(location.origin, { hostPlays: phoneMode });
+  if (fromTable && had?.c.code === tableRoom) takeUp(had.c);
+  const code = fromTable && tableRoom ? tableRoom : ((had && (await ownRoom(had))) ?? (await openRoom(location.origin, { hostPlays: phoneMode })));
   roomCode = code;
   joinUrl = `${location.origin}/hang-on/r/${code}`;
   joinQr = qrSvg(`${joinUrl}?from=qr`);
@@ -1306,6 +1318,9 @@ async function start(): Promise<void> {
           return;
         }
         room = r;
+        if (left && cameBack(r)) return;
+        if (recalled && r.phase !== 'lobby' && r.phase !== 'ended') return;
+        recalled = false;
         if (r.phase !== phase) onPhase(r.phase);
         syncPlayers();
         renderLobby();
@@ -1359,6 +1374,106 @@ async function start(): Promise<void> {
   renderLobby();
 }
 
+// ---------- 主人出去再回来（12-31，src/host/carry.ts） ----------
+/** 自己开着的房间还在：回去。没了就擦掉，开新的。 */
+async function ownRoom(had: { c: Carry; mine: boolean }): Promise<string | null> {
+  if (!mayTake(had, { phone: phoneMode, search: location.search })) return null;
+  const { code } = had.c;
+  try {
+    const r = await fetch(`/hang-on/api/rooms/${code}`, { cache: 'no-store' });
+    if (r.ok && stillOurs((await r.json()) as { exists?: unknown }, had.mine)) {
+      takeUp(had.c);
+      return code;
+    }
+    dropCarry(code);
+  } catch {
+    // 没问到：照常开新的
+  }
+  return null;
+}
+/** 大厅里选着的、派对夜的账、红包雨以前在玩什么，照记着的摆回去。 */
+function takeUp(c: Carry): void {
+  const p = c.pick;
+  mode = p.mode;
+  teamsOn = p.teams;
+  side = p.side;
+  sideAuto = p.auto;
+  tier = p.tier;
+  dailyOn = p.daily && c.day === today;
+  customOn = p.custom && !!custom;
+  holidayOn = p.holiday && !!fest;
+  escortOn = p.escort;
+  lobbyPlayers = p.n;
+  rainFrom = c.rain ?? null;
+  if (c.party) {
+    party = Party.back(c.party);
+    partyOn = c.party.on;
+    partyFrom = c.party.from;
+    partyLead = leaders(party);
+  }
+  if (partyOn) level = levelById(p.level) ?? level;
+  const list = listNow();
+  levelIndex = Math.max(0, list.findIndex((l) => l.id === p.level));
+  level = list[levelIndex] ?? level;
+  left = c;
+}
+/**
+ * 房间说了现在到哪一步。在大厅的就在大厅；一局玩到一半、正倒数着的：这一局的场面没了，朋友还在就把这一关重新倒数一次，
+ * 一个人的回大厅等他自己按（重新打开的页面，手指点过一下才有声音）；在结算的回大厅。
+ * 叫房间换了步的话是 true：等它说换好了再往下。
+ */
+function cameBack(r: RoomView): boolean {
+  const c = left;
+  left = null;
+  if (!c || r.phase === 'lobby' || r.phase === 'ended') return false;
+  recalled = true;
+  link?.act({ type: 'LOBBY' });
+  onPhase('lobby');
+  syncPlayers();
+  const n = playerCount();
+  if (r.phase !== 'results' && r.seats.some((s) => s.connected) && n >= leastNow() && n <= maxPlayers(side)) {
+    goldLeft = c.gold;
+    link?.act({ type: 'START' });
+  }
+  return true;
+}
+let carryAt = 0;
+/** 记一份：平常几秒一次，换了一步、切出去的那一下马上记。追别人影子的那一页是一个人跑一趟，不记。 */
+function keepCarry(force = false): void {
+  const now = performance.now();
+  if (!link || !room || left || lastFatal || gone || phase === 'ended' || chased || (!force && now - carryAt < CARRY_MS)) return;
+  carryAt = now;
+  const byKey = (of: readonly number[]): Record<string, number> => Object.fromEntries(order.map((k, i) => [k, of[i] ?? 0]));
+  putCarry({
+    v: 1,
+    code: link.code,
+    phone: phoneMode,
+    ...(tableNo ? { table: true as const } : {}),
+    search: location.search,
+    at: Date.now(),
+    others: room.seats.length > 0 || !!room.audience?.length,
+    day: today,
+    pick: { mode, teams: teamsOn, side, auto: sideAuto, tier, daily: dailyOn, custom: customOn, holiday: holidayOn, escort: escortOn, level: level.id, n: lobbyPlayers },
+    ...(party ? { party: { ...party.keep(), on: partyOn, from: partyFrom } } : {}),
+    ...(rainFrom ? { rain: rainFrom } : {}),
+    ...(mode === 'gold' && !partyOn && phase === 'playing' ? { gold: { round: goldRound, time: goldPast.time, wins: byKey(roundWins), deaths: byKey(goldPast.deaths) } } : {}),
+  });
+}
+const CARRY_MS = 4000;
+/** 主人按了左上角的大厅：正往首页走。 */
+let gone = false;
+for (const type of ['pagehide', 'visibilitychange'] as const) (type === 'pagehide' ? window : document).addEventListener(type, () => keepCarry(true));
+/** 房间跟着关，别人的手机马上知道，不用干等。 */
+function leaveForGood(): void {
+  if (gone) return;
+  gone = true;
+  if (link) {
+    link.act({ type: 'END' });
+    dropCarry(link.code);
+  }
+  setTimeout(() => location.assign('/'), link ? 300 : 0);
+}
+
 let socketDown = false;
 /** 底下那一条：断线了说一声；电视上键盘加入以后写哪几个键。 */
 function renderNote(): void {
@@ -1391,7 +1506,10 @@ function fatalLine(key: FatalKey): string {
 }
 
 function fatal(key: FatalKey): void {
+  // 自己按了大厅：正往首页走，不用再说「房间已经结束」
+  if (gone) return;
   lastFatal = key;
+  if (link && (key === 'ended' || key === 'noRoom')) dropCarry(link.code);
   renderNote();
   $('fatalLine').textContent = fatalLine(key);
   $('fatal').hidden = false;
@@ -1432,32 +1550,33 @@ function backToTable(end: boolean): void {
 }
 $('fatalTableBtn').addEventListener('click', () => backToTable(false));
 /**
- * 桌上把这局收了（主人在自己手机上回了桌子，按「结束这局」）：大屏和还在这儿的手机跟着回去。以前只有他一个人回去，
- * 电视和别人还在大厅里等他（12-25 照着线上的桌子走才看到）。五秒问一次桌子在玩什么，连着两次都不是抓紧了才算；
- * 没问到的、桌子没了的不算。十个人一桌，坐不下的留在桌上，主人不在时桌子临时归他们：他们按的也不算，这边还在玩。
- * 手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
+ * 桌上把这局收了（主人一个人先回了桌子，在那儿按「结束这局」）：大屏和还在这儿的手机跟着回去（host/table.ts）。
+ * 五秒问一次桌子在玩什么；看着像收了，马上再问一遍才算。手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
  */
 if (tableNo && !phoneMode) {
-  let owner: unknown;
-  let moved = 0;
-  setInterval(() => {
-    void fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' })
-      .then((r) => (r.ok ? (r.json() as Promise<{ exists?: unknown; game?: unknown; host?: unknown }>) : null))
-      .then((t) => {
-        if (!t || t.exists !== true || lastFatal) return;
-        if (t.game === 'hangon') {
-          owner ??= t.host;
-          moved = 0;
-        } else if (t.host === owner && ++moved === 2) backToTable(true);
-      })
-      .catch(() => undefined);
-  }, 5000);
+  const watch = new TableWatch();
+  const playing = (name: string): boolean => !!room?.seats.some((s) => s.connected && s.name === name);
+  const ask = async (): Promise<void> => {
+    let wait = 5000;
+    try {
+      const r = await fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' });
+      const said = lastFatal || !r.ok ? 'stay' : watch.hear((await r.json()) as TableInfo, playing);
+      if (said === 'go') return backToTable(true);
+      if (said === 'ask') wait = 1200;
+    } catch {
+      // 没问到：下次再问
+    }
+    setTimeout(() => void ask(), wait);
+  };
+  setTimeout(() => void ask(), 5000);
 }
 
 // ---------- 阶段 ----------
 function onPhase(next: Phase): void {
   const prev = phase;
   phase = next;
+  // 这一局开始了：平常是倒数，这一页玩到一半重开的，一进来就是在玩
+  const began = (next === 'countdown' || next === 'playing') && prev !== 'countdown' && prev !== 'playing';
   // 新的一局、回大厅：照座位重新排（下面要按人数摆关卡）
   if (next === 'lobby' || next === 'countdown') order = seated();
   // 精彩回放（11-26）：换阶段就不放了；新的一局重新录，一局完了收下还在录的
@@ -1468,7 +1587,7 @@ function onPhase(next: Phase): void {
   if (next === 'results') highlights.close();
   $('countdown').hidden = next !== 'countdown';
   if (next !== prev) closeSheets();
-  if (next === 'countdown') guardBack();
+  if (began) guardBack();
   // 手机局：倒数和玩的时候房主的摇杆、抓键压在画面上；页面的样式（横过来的提示）按阶段走
   $('touch').hidden = !phoneMode || (next !== 'countdown' && next !== 'playing');
   document.body.dataset.phase = next;
@@ -1497,7 +1616,8 @@ function onPhase(next: Phase): void {
   // 大厅里大家站在这一关的场景里动来动去（lobbyStep），开局、再来、下一关都从头摆一局新的
   if (next === 'lobby' || next === 'countdown') void resetSim();
   if (next === 'countdown') countdown();
-  if (next === 'countdown' && (phoneMode || touchHost)) rotation.play();
+  // 手机当大屏的不转（转了电视上就是横躺着的），竖着拿的由 ui/upright.ts 管
+  if (began && phoneMode) rotation.play();
   // 派对夜一晚只数一次（第一局）
   if (next === 'countdown' && !(partyOn && party?.at)) track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow(), partyOn ? 'hangon-party' : chaser.active ? 'hangon-chase' : king.on ? 'hangon-daily' : 'hangon');
   // 来追我：回到大厅，问问自己发出去的影子有没有人来追过；今天的第一名换人了没有
@@ -1516,6 +1636,13 @@ function onPhase(next: Phase): void {
     goldRound = 1;
     roundWins = Array.from({ length: Math.max(1, playerCount()) }, () => 0);
     goldPast = { time: 0, deaths: [] };
+    if (goldLeft) {
+      const g = goldLeft;
+      goldRound = g.round;
+      roundWins = order.map((k) => g.wins[k] ?? 0);
+      goldPast = { time: g.time, deaths: order.map((k) => g.deaths[k] ?? 0) };
+    }
+    goldLeft = undefined;
   }
   if (next === 'countdown') {
     syncMusic();
@@ -1523,6 +1650,7 @@ function onPhase(next: Phase): void {
     timeTarget = partyOn ? limitNow() : goalTargets(level, Math.max(1, playerCount())).find((g) => g.key === 'time')?.target;
   }
   if (next === 'lobby' || next === 'countdown' || next === 'playing' || next === 'results') music.setPhase(next);
+  keepCarry(true);
 }
 
 /** 倒数时底下写的几句：派对夜写怎么记分、谁领先；追着谁就写他几秒；平常写三颗星怎么拿。 */
@@ -1547,6 +1675,7 @@ function countdown(): void {
   const kind = partyKind();
   $('countTeach').textContent = kind ? pickLang(kindHow(kind)) : mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
   showChips();
+  sfx.refresh();
   sfx.countdown(n);
   if (countTimer) clearInterval(countTimer);
   countTimer = setInterval(() => {
@@ -2295,6 +2424,7 @@ const front = mountFront($('frame'), {
   chase: { board: chaseBoard, leave: leaveChase, news: chaseNews },
   ...(touchHost || phoneMode ? {} : { keyboard: toggleKeyboard }),
   ...(touchHost && !tableNo ? { here: swapKind } : {}),
+  away: leaveForGood,
   ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
   wardrobe: {
     look: localLook,
@@ -2332,7 +2462,7 @@ const front = mountFront($('frame'), {
       }),
     // 联机桌上手机局还是电视局是桌子定的（桌上有没有大屏），不在这里换
     ...(matchMedia('(pointer: coarse)').matches && !tableNo ? { swap: { tv: !phoneMode, go: swapKind } } : {}),
-    ...(tableNo ? { table: () => backToTable(true) } : {}),
+    ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
     // 自己做一关（12-22 起手机上也能做）：只有遥控器的电视点不了，联机桌上大家等着，不放
     ...(tableNo || matchMedia('(any-pointer: none)').matches ? {} : { editor: '/hang-on/editor/' }),
   },
@@ -2837,6 +2967,45 @@ function castFor(seat: string): Cast {
 
 // ---------- 手柄当遥控：给每个手柄发菜单，照手柄按的做 ----------
 let menuDirty = true;
+/**
+ * 大屏自己的事（12-26）：声音、全屏、别睡着。声音浏览器让不让响要看人点过没有，没响就在屏幕上说一声（ui/sound-ask.ts），
+ * 手柄的菜单里也写着。从桌子那页换过来的，电视上原来的全屏没了：第一下点在哪儿都顺手全屏回去，只这一次，退出去的人不再问。
+ */
+if (!phoneMode) {
+  let full = !!tableNo && canFullscreen() && !isFullscreen();
+  const show = (): void => {
+    ask.set(sfx.muted ? 'off' : sfx.blocked ? (full ? 'both' : 'sound') : full ? 'full' : null);
+    menuDirty = true;
+  };
+  const first = (): void => {
+    void keepAwake();
+    if (!full) return;
+    full = false;
+    void enterFullscreen();
+    show();
+  };
+  // 手机投到电视上、还竖着拿的
+  if (touchHost && Math.min(screen.width, screen.height) < 600) mountUpright();
+  const ask = mountSoundAsk(document.body, {
+    touch: touchHost,
+    go: (a) => {
+      if (a === 'off') sfx.muted = false;
+      first();
+    },
+  });
+  const busy = (e: Event): boolean => e.target instanceof Element && !!e.target.closest('button, a, input, textarea, label');
+  document.addEventListener('click', (e) => void (!busy(e) && first()));
+  document.addEventListener('keydown', (e) => void ((e.key === 'Enter' || e.key === ' ') && !busy(e) && first()));
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange'])
+    document.addEventListener(type, () => {
+      if (isFullscreen()) full = false;
+      show();
+    });
+  sfx.onState(show);
+  show();
+  // 电视开着没人碰，电脑、平板过几分钟就自己黑屏了
+  void keepAwake();
+}
 let menuAt = 0;
 /** 开局、下一关这种一按就换阶段的，1 秒里只算一次（几个人一起按、一个人连按，别跳过两关）。 */
 let cmdLockUntil = 0;
@@ -2925,6 +3094,7 @@ function menuFor(): Menu {
     gacha: { coins: coins(gacha, envelopeTotal()), price: GACHA_PRICE, got: gacha.got, left: leftToWin(gacha) },
     ...(!partyOn && (mode === 'climb' || mode === 'team') ? { escort: escortOn } : {}),
     slow: slowMode,
+    ...(phoneMode ? {} : { sound: sfx.muted ? ('off' as const) : sfx.blocked ? ('tap' as const) : ('on' as const) }),
     ...(pv ? { party: pv } : {}),
     ...(cv ? { chase: cv } : {}),
     ...(phase === 'lobby' ? lobbyMenu() : {}),
@@ -2953,6 +3123,14 @@ function runCmd(c: PadCmd): void {
       if (phase !== 'lobby') return;
       sfx.tick();
       setParty(!!c.on);
+      break;
+    case 'sound':
+      // 手柄上开关大屏的声音（12-26）；手机局的声音在房主手机上，他自己管
+      if (!phoneMode) sfx.muted = !c.on;
+      break;
+    case 'table':
+      // 联机桌的主人在自己手机上带大家回去（12-26）：和这台上按两下「回桌上」一样
+      backToTable(true);
       break;
     case 'start':
       if (phase !== 'lobby' || !canStart()) return;
@@ -3207,6 +3385,7 @@ function frameBody(now: number): void {
   if (now - statusAt >= STATUS_MS) {
     statusAt = now;
     sendStatus();
+    keepCarry();
   }
 }
 requestAnimationFrame(frame);

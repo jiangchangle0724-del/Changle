@@ -63,7 +63,7 @@ giveItems();
 // 画按人数摆出来的那一版（关卡里有 players 范围的东西时，人数不同摆法不同）
 stage.setLevel(sim.level);
 stage.syncPlayers(sim);
-sfx.attach(document);
+sfx.start(false);
 
 // ---------- 输入 ----------
 const keys = new Set<string>();

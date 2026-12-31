@@ -129,3 +129,46 @@ test("closed, a tap makes a new one", () => {
   assert.equal(FakeContext.made.length, 2);
   assert.equal(sound.audioReady(), true);
 });
+
+// One room, one loudspeaker (Steve, 2026-12-26: 「联机大屏模式下，只应该大屏有声音」).
+test("a big screen comes on: this phone goes quiet, whatever its switch says and however often it's tapped", async () => {
+  assert.equal(sound.audioReady(), true);
+  sound.setElsewhere(true);
+  await later(10);
+  assert.equal(ctx().state, "suspended");
+  assert.equal(sound.audioReady(), false);
+  assert.equal(sound.isMuted(), true, "the music asks this before it plays");
+  sound.setMuted(false);
+  const asked = ctx().asked;
+  tap();
+  away();
+  back();
+  await later();
+  assert.equal(ctx().asked, asked, "nothing wakes it");
+  assert.equal(sound.audioReady(), false);
+  sound.setElsewhere(false);
+  await later();
+  assert.equal(sound.audioReady(), true, "gone again, the phone has its sound back");
+  sound.setMuted(true);
+  sound.setElsewhere(true);
+  sound.setElsewhere(false);
+  assert.equal(sound.isMuted(), true, "one its owner muted stays muted");
+  sound.setMuted(false);
+});
+
+test("a phone that sat down beside a big screen: its taps count for when that has gone, and not a sound before", async () => {
+  const late = (await import(`../src/client/sound.ts?${"late"}`)) as typeof sound;
+  const made = FakeContext.made.length;
+  late.setElsewhere(true);
+  late.unlockAudio();
+  await later(10);
+  assert.equal(FakeContext.made.length, made + 1, "the tap makes its sound");
+  assert.equal(ctx().state, "suspended", "and it waits");
+  assert.equal(late.audioReady(), false);
+  late.unlockAudio();
+  await later(10);
+  assert.equal(ctx().state, "suspended", "however often it is tapped");
+  late.setElsewhere(false);
+  await later();
+  assert.equal(late.audioReady(), true, "the big screen has gone: it plays without another tap");
+});

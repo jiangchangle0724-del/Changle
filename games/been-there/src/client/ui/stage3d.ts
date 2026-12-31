@@ -3,6 +3,7 @@
 // ridden token is. Written by the board, read by the layer (and the room's look, the other way);
 // nothing here draws.
 import type { Walk } from "../stride";
+import type { Shell } from "../world3d/year";
 import type { Free } from "./frame";
 import type { Cam } from "./Ride";
 
@@ -90,6 +91,15 @@ export interface StampNow {
   quiet?: boolean;
 }
 
+/** A New Year on the board (client/midnight.ts): the midnight, on the server's clock (`at`), the cities
+ * having it, their fireworks and how long those go on (ms). */
+export interface YearNow {
+  at: number;
+  cities: string[];
+  shells: Shell[];
+  show: number;
+}
+
 export const stage: {
   /** Only while this board's own print is showing. A ride turns the camera past the
    * table's drawn angle, standing up only the labels in its near window. */
@@ -138,6 +148,8 @@ export const stage: {
    * plays each on the board at the same moment, as coins from traveler to traveler (world3d/coins.ts).
    * Written by the page, read by the layer. */
   pays: PayNow[];
+  /** The midnight on the screens, from its countdown on. Written by the page (ui/Midnight.tsx), read by the layer. */
+  year?: YearNow | null;
 } = { cam: null, ride: null, stood: new Map(), walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, stamp: null, pays: [] };
 
 /** The page is about to play these payments, at `at` (the performance clock). Old ones are dropped. */

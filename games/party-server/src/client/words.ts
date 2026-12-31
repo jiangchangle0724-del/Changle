@@ -3,6 +3,7 @@
 // mixed room reads it off the TV.
 import type { Difficulty } from "../../../party-base/src/index";
 import { routineById, type Move, type Routine } from "../shared/catalog";
+import { EXERCISE_HOW } from "../shared/exercise";
 import { songById, type Song } from "../shared/songs";
 import { HALVES } from "../shared/halves";
 import type { Part } from "../shared/lesson";
@@ -63,6 +64,15 @@ export const moveOther = (m: Move) => (zh() ? m.name_en : m.name_zh);
 export const routineName = (r: Routine) => (zh() ? r.name_zh : r.name_en);
 export const songTitle = (s: Song) => (zh() ? s.title_zh : s.title_en);
 export const songArtist = (s: Song) => (zh() ? s.artist_zh : s.artist_en);
+/** Where a practice dance is from, when it's from somewhere (else null: it's this site's own). */
+export const routineFrom = (r: Pick<Routine, "id">): string | null => (r.id === "flash-step" ? tr("安徽花鼓灯", "Anhui Huagudeng") : null);
+/** Who a dance is by: a song's singer; a practice dance's home, or that it's one. */
+export function danceBy(id: string): string {
+  const s = songById(id);
+  if (s) return songArtist(s);
+  const r = routineById(id);
+  return r ? (routineFrom(r) ?? tr("练习舞", "Practice dance")) : "";
+}
 /** A dance's name by its id: one of the library's, or a song's title. */
 export function danceName(id: string): string {
   const r = routineById(id);
@@ -190,7 +200,16 @@ export const clockOf = (ms: number) => {
 };
 
 /** How to do each move, in one line (the coach shows it; this says it). Mirrored like the coach: "right" is your right. */
-const HOW: Record<string, [string, string]> = {
+const HOW: Record<string, readonly [string, string]> = {
+  ...EXERCISE_HOW,
+  // 花鼓灯 (闪身步·浪子踢球)
+  "hg-cart": ["身体半转，一手在肚子前、一手在身后，双脚原地踩，像踩水车", "Half turned, one arm across your belly and one behind you, treading on the spot like a water wheel"],
+  "hg-flash": ["往右一蹿，左脚马上并过去，刹住两拍不动；再往左", "Shoot out to the right, snap the left foot in, and stop dead for two counts; then to the left"],
+  "hg-kick": ["蹲下看球，右脚往后勾，再贴着地往左前方一踢，停住", "Sink and look at the ball, cock your right foot, kick low across to the left, and hold it"],
+  "hg-kick-l": ["蹲下看球，左脚往后勾，再贴着地往右前方一踢，停住", "Sink and look at the ball, cock your left foot, kick low across to the right, and hold it"],
+  "hg-bear": ["双手举高落下来，脚跳开，浑身一抖；再举高，脚交叉，再抖", "Hands up and down past your face, jump your feet apart and shiver; then again with your feet crossed"],
+  "hg-sway": ["坐低，右手从脸前画大圈，头跟着转，两圈；再换左手", "Sit low, your right arm drawing big circles past your face, head going round with it; then the left"],
+  "hg-tiger": ["往右跨一大步坐下去，右拳举过头，头转左一瞪，停住；再往左", "A big step right and sink, right fist over your head, glare to the left and hold; then to the left"],
   // the arms alone
   "shoulder-roll": ["双肩往后绕圈，手臂放松", "Roll your shoulders back in circles, arms loose"],
   "open-arms": ["双臂张开挺胸，再收回胸前", "Open your arms wide, chest up, then bring them in"],
@@ -270,14 +289,13 @@ const HOW: Record<string, [string, string]> = {
   "macarena-arms": ["右手往前伸手心向下，左手也是；翻成手心向上；右手搭左肩，左手搭右肩；右手放脑后，左手也是", "Right arm out palm down, then the left; turn the palms up; right hand to left shoulder, left to right; right hand behind your head, then the left"],
   "macarena-hips": ["右手放左边胯前，左手放右边；右手放右后兜，左手放左后兜；扭三下胯，跳起来往左转（嘿！）", "Right hand to the front of your left hip, left to the right; hands to your back pockets; roll your hips three times, jump and turn left (hey!)"],
   "kms-bow": ["右拳包在左掌里，弯腰鞠躬，再起来", "Right fist in your left palm, bow, then come up"],
-  "kms-swing": ["双手在胸前一起往右摆，右脚踝往外一拐，再往左；手腕一直翻", "Both hands swing right at your chest as your right ankle rolls out, then left; keep the wrists flipping"],
-  "kms-roll-throw": ["双手在胸前绕两圈，第五拍往右甩出去", "Roll your hands round each other twice in front of your chest, then throw them out to the right"],
-  "kms-guai": ["右脚踝往外拐，膝盖跟着出去，再换左边；脚轻轻点，不要压上去", "Roll your right ankle out, knee with it, then the left; just tip it, don't put weight on it"],
-  "kms-open-up": ["双手打开左右拐两下，再举过头顶摇花手，脚交叉着拐", "Arms open, roll each ankle once, then hands up over your head twirling, feet crossing"],
-  "kms-open-guai": ["双手打开不动，左右拐腿四下", "Hold your arms open and roll your ankles four times"],
-  "kms-cross": ["手臂在胸前交叉成X再打开，每次配一个拐腿", "Cross your forearms in an X at your chest, then open them, an ankle roll each time"],
-  "kms-xiao": ["交叉打开两次，再拐脚把右手从上往下削，换左手", "Cross and open twice, then roll an ankle as your right hand sweeps down, then the left"],
-  "kms-slow-xiao": ["先拐左脚，右手慢慢往下削；再拐右脚，左手慢慢削", "Roll your left ankle as your right hand slowly sweeps down; then the right ankle and the left hand"],
+  "kms-guai": ["右脚踝往外一拐，膝盖跟着出去，再换左边；一拍一只脚，不踩实", "Tip your right ankle out, knee and all, then the left: a foot a beat, no weight on it"],
+  "kms-swing": ["双手低低地往右甩、往左甩，四下；再在胸前绕四圈，脚一直拐", "Swing both hands low, right, left, right, left, then roll them at your chest; the ankles never stop"],
+  "kms-roll-throw": ["双手从左下往右上一甩，停在上面；再放下来，跟着脚扇", "Throw both hands from low left to high right and leave them there; then let them drop and flap"],
+  "kms-cross": ["手腕交叉架在脖子前，头转右、转左，手翻开，再往两边打开", "Wrists crossed at your neck, look right, look left; let the hands bloom, then open your arms wide"],
+  "kms-open-up": ["双手举到下巴边，手腕挨着手腕翻，右边四下、左边四下", "Hands by your chin, wrist against wrist, turning over and over: four on the right, four on the left"],
+  "kms-open-guai": ["手心朝下往右前方按四下，像擦桌子，再划到左前方擦四下", "Palms down to your front right, wipe the table four times; sweep across, and four on the left"],
+  "kms-xiao": ["右、左、右、左擦四下，再双手往两边一摊，两次", "Wipe right, left, right, left; then fling your hands open to the sides, twice"],
   "zx-swing": ["双脚分开，重心左右换，拳头在胸前跟着甩", "Feet apart, shift your weight side to side, fists at your chest swinging with it"],
   "zx-raise": ["右脚往外一步双手直直举高，收回；再换左边", "Step out on the right with both arms straight up, come back; then the left"],
   "zx-push-walk": ["往前走三步双手往前推，并脚；再退回来", "Walk forward three steps pushing your hands forward, feet together; then walk back"],

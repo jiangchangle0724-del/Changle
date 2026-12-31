@@ -75,6 +75,99 @@ test('a TV at the table: the phone shows none of it, and says where it went', as
   await page.close();
 });
 
+/** Every clip this page starts (打碟's sounds and the voices are files; what the site makes itself isn't): [how long it is in seconds] */
+const clips = (page: Page) => page.addInitScript(() => {
+  const all: number[] = ((window as unknown as { clips: number[] }).clips = []);
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
+    // (the noise the site cuts its own sounds from is two seconds long)
+    if (this.buffer && this.buffer.duration > 0.25 && Math.abs(this.buffer.duration - 2) > 0.001 && !this.loop) all.push(+this.buffer.duration.toFixed(2));
+    return start.apply(this, a);
+  };
+});
+const played = (page: Page) => page.evaluate(() => (window as unknown as { clips: number[] }).clips.length);
+
+/** Steve, 2026-12-26: 「里面放不了任何音效」: a TV nobody had clicked kept them, and made no sound; and 「联机大屏模式下，只应该大屏有声音」 */
+test('a TV that nothing can be heard from: the phones are silent all the same, and the sheet says to go and tap it', async ({ browser, baseURL }) => {
+  test.slow();
+  const page = await screen(browser, baseURL);
+  await clips(page);
+  const { does, asked, heard } = await inGame(page, 'CHBR', '/t/CHBR', true);
+  await page.locator('.react-loud').tap();
+  await page.locator('.ld-tabs button').nth(2).tap();
+  const line = page.locator('.ld-heard');
+  await expect(line).toContainText('声音从电视出来');
+  does('p1', { a: 'sound', i: 0 });
+  await page.waitForTimeout(1500);
+  expect(await played(page)).toBe(0);
+  heard(false);
+  await expect(line).toContainText('去点一下它');
+  does('p2', { a: 'sound', i: 1 });
+  does('p3', { a: 'loud', v: 'case' });
+  await page.waitForTimeout(2500);
+  expect(await played(page)).toBe(0);
+  // (what there is to see is up there all the same, and this phone says no 上电视了 of what isn't)
+  await expect(page.locator('.loud')).toHaveCount(0);
+  await page.locator('.ld-sounds button').first().tap();
+  await expect.poll(() => asked.at(-1)).toMatchObject({ a: 'sound' });
+  await page.waitForTimeout(300);
+  await expect(page.locator('.ld-sent')).toHaveText('');
+  heard(true);
+  await expect(line).toContainText('声音从电视出来');
+  does('p1', { a: 'sound', i: 2 });
+  await page.waitForTimeout(1500);
+  expect(await played(page)).toBe(0);
+  await page.close();
+});
+
+test('no sound: this phone\'s is off and one tap turns it on; 没声音？ makes it anew, and what is pressed after that is heard', async ({ browser, baseURL }) => {
+  test.slow();
+  const page = await screen(browser, baseURL);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await clips(page);
+  await page.addInitScript(() => localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', sound: false, music: false, players: [] })));
+  const { does } = await inGame(page, 'CHBR', '/t/CHBR', false);
+  await page.locator('.react-loud').tap();
+  await page.locator('.ld-tabs button').nth(2).tap();
+  const line = page.locator('.ld-heard');
+  await expect(line).toContainText('这台手机的声音关着');
+  does('p1', { a: 'sound', i: 0 });
+  await page.waitForTimeout(1500);
+  expect(await played(page)).toBe(0);
+  await line.locator('button').tap();
+  await expect(line).toContainText('每部手机都会响');
+  does('p2', { a: 'sound', i: 1 });
+  await expect.poll(() => played(page), { timeout: 15_000 }).toBe(1);
+  await line.locator('button').tap();
+  await expect(line).toContainText('声音重开了');
+  await page.waitForTimeout(400);
+  does('p3', { a: 'sound', i: 2 });
+  await expect.poll(() => played(page), { timeout: 15_000 }).toBe(2);
+  // it stays at the foot of the sheet, whole, while the list goes by under it
+  // (from its top: to press the line, the test may have moved the list to its end, where the line has a place of its own)
+  await page.locator('.sheet-body').evaluate(el => el.scrollTo(0, 0));
+  const at = () => line.evaluate(el => { const r = el.getBoundingClientRect(); return [Math.round(innerHeight - r.bottom), Math.round(r.right - innerWidth)]; });
+  await expect.poll(at).toEqual([0, 0]);
+  await page.locator('.sheet-body').evaluate(el => el.scrollTo(0, 200));
+  await expect.poll(at).toEqual([0, 0]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+test('a TV says whether anything can be heard from it: with its sound off, and on again', async ({ browser, baseURL }) => {
+  test.slow();
+  const page = await screen(browser, baseURL, { tv: true });
+  const { mutes } = await inGame(page, 'CHBR', '/tv/CHBR', true);
+  await page.mouse.click(600, 300);
+  await expect.poll(() => mutes.at(-1), { timeout: 10_000 }).toBe(false);
+  await page.keyboard.press('m');
+  await expect.poll(() => mutes.at(-1), { timeout: 10_000 }).toBe(true);
+  await page.keyboard.press('m');
+  await expect.poll(() => mutes.at(-1), { timeout: 10_000 }).toBe(false);
+  await page.close();
+});
+
 test('…and the TV shows all of it: a line flies, a voice comes up from the edge, a mood too', async ({ browser, baseURL }) => {
   test.slow();
   const page = await screen(browser, baseURL, { tv: true });

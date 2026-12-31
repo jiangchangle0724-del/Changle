@@ -26,9 +26,10 @@ export type PenaltyCall = {
 
 /**
  * Somebody who can be asked over while they drink (流氓十三张's 小姐, games/rogueLady.tsx): the button that
- * asks, beside Continue, and she herself once she is here. She has the stage then; the words make room.
+ * asks, beside Continue, and she herself once she is here. She has the stage then; the words make room, and
+ * the line under them may be another one (`note`).
  */
-export type Company = { button: ReactNode; stage: ReactNode | null };
+export type Company = { button: ReactNode; stage: ReactNode | null; note?: string };
 
 /** "Everyone but Mia": how a long list of names is said when only one or two of the table are spared (null: say the names). */
 export function allBut(who: string[], table: string[], zh: boolean): string | null {
@@ -292,7 +293,7 @@ export function PenaltyStamp({
             <Glass level={level} size={84} />
           </div>
         )}
-        {call.note && <p className="stamp-note">{call.note}</p>}
+        {(company?.note ?? call.note) && <p className="stamp-note">{company?.note ?? call.note}</p>}
         <div className="stamp-foot">
           {actions ? (
             <div className="stamp-actions">{actions}</div>

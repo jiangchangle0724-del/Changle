@@ -14,6 +14,7 @@ import type { Hat } from "../../shared/looks";
 import { armArt, piece, seatArt, winArt } from "./art";
 import type { LastTitle, Won } from "./last";
 import { hatArt } from "./night/Hat";
+import { BREAK } from "../../shared/awardsAi";
 import { partsOf } from "./words";
 
 export type NightPoster = {
@@ -60,7 +61,7 @@ function fit(ctx: Ctx, words: string, face: (px: number) => string, width: numbe
 
 /** Two lines at most, broken between words, and evenly (no last character alone on a line). */
 export function twoLines(words: string, width: number, measure: (s: string) => number): string[] {
-  if (measure(words) <= width) return [words];
+  if (measure(words) <= width) return [words.replace(BREAK, "")];
   const parts = partsOf(words) ?? (words.includes(" ") ? words.split(" ") : Array.from(words));
   const glue = !partsOf(words) && words.includes(" ") ? " " : "";
   let best: string[] | null = null;

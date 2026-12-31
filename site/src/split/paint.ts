@@ -225,8 +225,24 @@ function panel(ctx: Ctx, look: Look, x: number, y: number, w: number, h: number)
   ctx.stroke();
 }
 
-/** One of the ledger's faces, by its middle. */
-function face(ctx: Ctx, look: Look, who: Pick<PictureFace, "mark" | "tone">, x: number, y: number, r: number) {
+/** One of the ledger's faces, by its middle; of two who are one (代付), a coin with a half for each. */
+function face(ctx: Ctx, look: Look, who: Pick<PictureFace, "mark" | "tone" | "with">, x: number, y: number, r: number) {
+  if (who.with) {
+    const half = (from: number, colour: string) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.arc(x, y, r, from, from + Math.PI);
+      ctx.fill();
+    };
+    half(Math.PI / 2, look.faces[who.tone]);
+    half(-Math.PI / 2, who.with.tone === undefined ? look.raised : look.faces[who.with.tone]);
+    ctx.fillStyle = look.surface;
+    ctx.fillRect(x - r * 0.04, y - r, r * 0.08, 2 * r);
+    ctx.font = `800 ${Math.round(r * 0.6)}px ${look.body}`;
+    write(ctx, who.mark, x - r * 0.48, y + r * 0.03, look.initial, "center");
+    write(ctx, who.with.mark, x + r * 0.48, y + r * 0.03, who.with.tone === undefined ? look.text : look.initial, "center");
+    return;
+  }
   ctx.fillStyle = look.faces[who.tone];
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -387,6 +403,17 @@ function foot(ctx: Ctx, look: Look, scan: string, site: string, y: number, size 
 const ROW = { tall: 82 * U, gap: 8 * U, r: 19 * U, inset: 16 * U };
 /** How large its world stands. */
 const PLAN_STAND = 186 * U;
+/** How wide a name under its face can be, and how much taller a transfer is with a line of its own for what is said of it. */
+const NAME = 100 * U;
+const SAID = 19 * U;
+
+/** Is what is said of a transfer (含小林的 $30.00) too long for the place between its two names? Then it has a line of its own under them. */
+function under(ctx: Ctx, look: Look, row: PictureRow): boolean {
+  ctx.font = font(700, 14, look.body);
+  const name = Math.max(...[row.from, row.to].map((who) => Math.min(NAME, ctx.measureText(who.name).width)));
+  ctx.font = font(600, 13, look.body);
+  return ctx.measureText(row.status).width / 2 > INNER / 2 - ROW.inset - name - 10 * U;
+}
 
 /**
  * A transfer, as 结清's own picture has it: from one face to the other, the amount on its way between
@@ -394,7 +421,8 @@ const PLAN_STAND = 186 * U;
  * one is `quiet` beside those still to make.
  */
 function flow(ctx: Ctx, look: Look, row: PictureRow, y: number, quiet: boolean) {
-  panel(ctx, look, PAD, y, INNER, ROW.tall);
+  const apart = under(ctx, look, row);
+  panel(ctx, look, PAD, y, INNER, ROW.tall + (apart ? SAID : 0));
   const at = y + 31 * U;
   const from = PAD + ROW.inset + ROW.r;
   const to = WIDTH - PAD - ROW.inset - ROW.r;
@@ -437,16 +465,16 @@ function flow(ctx: Ctx, look: Look, row: PictureRow, y: number, quiet: boolean) 
   // each name under its face, and between them whether it is paid
   const names = y + ROW.tall - 17 * U;
   ctx.font = font(700, 14, look.body);
-  const room = 100 * U;
-  write(ctx, fit(ctx, row.from.name, room), PAD + ROW.inset, names, look.text);
-  write(ctx, fit(ctx, row.to.name, room), WIDTH - PAD - ROW.inset, names, look.text, "right");
+  write(ctx, fit(ctx, row.from.name, NAME), PAD + ROW.inset, names, look.text);
+  write(ctx, fit(ctx, row.to.name, NAME), WIDTH - PAD - ROW.inset, names, look.text, "right");
   ctx.globalAlpha = 1;
   ctx.font = font(600, 13, look.body);
+  const said = names + (apart ? SAID : 0);
   if (row.paid && !row.moved) {
-    const said = ctx.measureText(row.status).width;
-    check(ctx, mid - said / 2 - 5 * U, names, 11 * U, look.success);
-    write(ctx, row.status, mid + 6 * U, names, look.success, "center");
-  } else write(ctx, row.status, mid, names, look.text2, "center");
+    const wide = ctx.measureText(row.status).width;
+    check(ctx, mid - wide / 2 - 5 * U, said, 11 * U, look.success);
+    write(ctx, row.status, mid + 6 * U, said, look.success, "center");
+  } else write(ctx, fit(ctx, row.status, INNER - 2 * ROW.inset), mid, said, look.text2, "center");
 }
 
 /**
@@ -710,7 +738,7 @@ function plan(ctx: Ctx, p: Picture, look: Look, world: HTMLImageElement | null, 
   else
     for (const row of p.rows) {
       if (draw) flow(ctx, look, row, y, row.paid && !p.clear);
-      y += ROW.tall + ROW.gap;
+      y += ROW.tall + (under(ctx, look, row) ? SAID : 0) + ROW.gap;
     }
   if (p.summary.length) y = summary(ctx, look, p, y, draw);
   // 过几天没转加利息: what everyone should know of it, louder than when it was made

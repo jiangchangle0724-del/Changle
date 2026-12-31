@@ -118,6 +118,7 @@
 .shot.night svg { display: block; width: 100%; height: 100%; }
 .home .why { margin: 0; min-height: 0; text-align: center; font: 700 13.5px/1.45 var(--fb); text-shadow: 0 1px 0 var(--line), 0 0 6px var(--line), 0 0 6px var(--line); }
 .home .why:empty { display: none; }
+.home .why.hey { color: var(--sun); }
 
 /* ---------------------------------------------------------------- 横着的手机：左边是人，右边是卡片和开始 */
 @container frame (orientation: landscape) {
@@ -152,9 +153,10 @@
 @container frame (orientation: landscape) and (max-width: 740px) {
   .level-card .plates { font-size: 8.2px; }
 }
-/* 最窄的老手机（568 宽）：右边的卡片让出一点，「邀请」小一号，两边才不叠 */
+/* 最窄的老手机（568 宽）：右边的卡片让出一点，「邀请」小一号，两边才不叠；手柄上多一个「表情」，来的人就不排头像了（电视上看得到） */
 @container frame (orientation: landscape) and (max-width: 620px) {
-  .home:not(.pad) { grid-template-columns: minmax(0, 1fr) 280px; column-gap: 10px; }
+  .home:not(.pad), .home.pad { grid-template-columns: minmax(0, 1fr) 280px; column-gap: 10px; }
+  .home.pad .party .seats { display: none; }
   .party { gap: 6px; }
   .party[data-n='0'] .crew .key { gap: 5px; padding: 7px 10px 12px; font-size: 14px; }
 }
@@ -171,6 +173,12 @@
   .party .tool .disc canvas { width: 54px !important; height: 54px !important; }
   .level-card { grid-template-columns: 132px minmax(0, 1fr) 20px; }
   .deck { width: 100%; max-width: 520px; justify-self: center; }
+}
+
+/* 最窄的手机竖着：来了四个人，「邀请」只留图标才不出去（满六个人就没有这个键了） */
+@container frame (orientation: portrait) and (max-width: 350px) {
+  .party[data-n='4'] .crew .key { gap: 0; padding: 7px 13px 12px; font-size: 0; }
+  .party[data-n='4'] .crew .key .ico { width: 24px; height: 24px; }
 }
 
 /* 很矮的竖屏（小手机的浏览器里）：招牌底下的小字省掉，中间多留点地方给人 */
@@ -232,9 +240,30 @@
   .home.tv .level-card .nm { font-size: 20px; }
   .home.tv .level-card .teach { display: none; }
 }
+/* 小手机投屏：两边各让一让，不然右边几个键出了屏幕 */
+@container frame (orientation: landscape) and (max-height: 560px) and (max-width: 760px) {
+  .home.tv { grid-template-columns: minmax(0, 44cqw) minmax(0, 1fr); column-gap: 10px; padding: 10px 12px; }
+  .home.tv .joinbox { grid-template-columns: 84px minmax(0, 1fr); width: 100%; }
+  .home.tv .joinbox b { font-size: 13.5px; }
+  .home.tv .joinbox .url { font-size: 10.5px; }
+  .home.tv .code-tiles { gap: 4px; }
+  .home.tv .code-tiles i { font-size: 18px; }
+  .home.tv .tools { gap: 6px; }
+  .home.tv .tools .disc { width: 48px; height: 48px; }
+  .home.tv .level-card { grid-template-columns: 84px minmax(0, 1fr); }
+}
+@container frame (orientation: landscape) and (max-height: 560px) and (max-width: 620px) {
+  .home.tv .joinbox { grid-template-columns: 66px minmax(0, 1fr); column-gap: 8px; }
+  .home.tv .code-tiles i { font-size: 15px; }
+  .home.tv .level-card { grid-template-columns: 58px minmax(0, 1fr); }
+  .home.tv .level-row .disc { width: 44px; height: 44px; }
+  .home.tv .deck .key.big { padding-inline: 14px; font-size: 20px; }
+}
 
 /* ---------------------------------------------------------------- 电视局的手柄：没有场景，中间是自己的糯米团 */
 .home.pad .scene { display: grid; place-items: center; container-type: size; }
+/* 中间没地方了：不画一个绿豆大的 */
+@container (max-height: 40px) { .home.pad .scene canvas { visibility: hidden; } }
 .home.pad .scene canvas { width: min(136cqh, 100cqw) !important; height: min(136cqh, 100cqw) !important; filter: drop-shadow(0 12px 0 rgba(24, 14, 38, 0.4)); }
 /* 背后是这一关的画面糊开：和电视上是一个地方 */
 .home.pad { background: #2c2148; }

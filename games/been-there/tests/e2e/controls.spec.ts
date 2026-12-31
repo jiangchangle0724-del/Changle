@@ -18,13 +18,15 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
   // (counted from its messages, not by visiting the log: a touchdown scene covers the tabs for a while).
   const answers: number[] = [];
   const rolls = new Set<number>();
+  // ("is the line up?", and that it is, aren't JSON: client/net.ts)
+  const read = (f: { payload: string | Buffer }) => (/^[?!]$/.test(String(f.payload)) ? { t: "" } : JSON.parse(String(f.payload)));
   p.page.on("websocket", (ws) => {
     ws.on("framesent", (f) => {
-      const m = JSON.parse(String(f.payload));
+      const m = read(f);
       if (m.t === "act") answers.push(m.d);
     });
     ws.on("framereceived", (f) => {
-      const m = JSON.parse(String(f.payload));
+      const m = read(f);
       if (m.t !== "view") return;
       for (const x of m.view.feed) if (x.t === "game" && x.e.t === "roll" && m.view.you.seats.includes(x.e.p)) rolls.add(x.id);
     });

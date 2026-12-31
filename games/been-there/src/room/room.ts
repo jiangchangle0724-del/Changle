@@ -51,6 +51,8 @@ interface Member {
   lang: Lang;
   /** Spectator betting score. */
   score: number;
+  /** A big screen that still waits for the tap that lets it be heard (`ears`). */
+  deaf?: boolean;
   /** The waiting teams' questions this phone has been asked (ids, oldest first): what it sent when it joined, and those asked here since. */
   seen?: string[];
 }
@@ -565,6 +567,8 @@ export class Room {
     }
     m.online += 1;
     m.lastSeen = now;
+    // (its page is a new one: it says again if it can't be heard)
+    delete m.deaf;
     this.claimHost();
     this.refreshAway();
     // (a phone of the team the game waits for, back: someone's there)
@@ -673,6 +677,12 @@ export class Room {
         return;
       case "react":
         return this.react(m, msg.r);
+      case "ears":
+        if (m.role !== "screen" || !!m.deaf === (msg.on === false)) return;
+        if (msg.on === false) m.deaf = true;
+        else delete m.deaf;
+        this.dirty = true;
+        return;
       case "name": {
         const name = clampName(msg.name, m.name);
         if (name !== m.name) {
@@ -2043,7 +2053,7 @@ export class Room {
         hideCash: !!st.settings.hideCash,
         world: st.settings.world !== false,
       },
-      members: members.map((x) => ({ id: x.id, name: x.name, team: x.team, role: x.role, online: x.online > 0, score: x.score })),
+      members: members.map((x) => ({ id: x.id, name: x.name, team: x.team, role: x.role, online: x.online > 0, score: x.score, ...(x.deaf ? { deaf: true } : {}) })),
       teams,
       game: g ? this.gameView(g, m) : null,
       feed: st.feed.slice(-FEED_SEND),

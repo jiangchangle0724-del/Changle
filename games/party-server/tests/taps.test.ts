@@ -48,6 +48,26 @@ describe("a phone's judge", () => {
     assert.equal(j.done, true);
   });
 
+  it("a beat the move stands still on counts as the one before it: nobody loses a beat for holding a pose", () => {
+    // (the dance's 2nd, 3rd, 6th and 8th beats are held)
+    const held = run().map((b) => (b.danceBeat !== null && [1, 2, 5, 7].includes(b.danceBeat) ? { ...b, held: true as const } : b));
+    const j = new BeatJudge(held, "easy", 0);
+    for (const t of [3020, 4510, 6010]) j.move(t);
+    const v = j.settle(6801).filter((x) => x.beat.danceBeat !== null);
+    assert.deepEqual(v.map((x) => x.off), [20, 20, 20, 10, null, null, 10, 10], "landed and held; missed and held is missed");
+    assert.deepEqual(j.take(true), [{ from: 0, offs: [20, 20, 20, 10] }, { from: 4, offs: [null, null, 10, 10] }]);
+    // someone who comes in on a held beat isn't asked about it: from the next one on
+    const late = new BeatJudge(held, "easy", 3300);
+    late.move(4500);
+    assert.deepEqual(late.settle(5001).map((x) => [x.beat.danceBeat, x.off]), [[3, 0]]);
+    // the camera sees the pose itself: what it says goes
+    const seen = new BeatJudge(held, "easy", 0);
+    seen.move(3000);
+    seen.decide(5, null);
+    seen.decide(6, 4040);
+    assert.deepEqual(seen.settle(4401).filter((x) => x.beat.danceBeat !== null).map((x) => x.off), [0, null, 40]);
+  });
+
   it("a phone sends nothing until its player moves; from then on, every beat", () => {
     const j = new BeatJudge(run(), "easy", 0);
     j.settle(5301);

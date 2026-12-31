@@ -10,6 +10,7 @@ import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
 import { Serve, useCurtainFirst } from "../online/table/Serve";
 import { Fireworks } from "../online/fire/Fireworks";
+import { nyeNear } from "../online/eve/useNye";
 import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
@@ -35,10 +36,13 @@ import { useFullscreen } from "./fullscreen";
 import { JoinForm } from "./JoinForm";
 import { TvLoadingStage } from "./TvLoading";
 import { TvLobby } from "./TvLobby";
+import { useTellMute } from "./mute";
 import { AskWay, playHere, toHall, useAwake, useUnseen, Ways, type Way } from "./ways";
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
 const TvDj = lazy(() => import("../party/dj/TvDj"));
+// New Year's Eve only
+const EveTv = lazy(() => import("../online/eve/EveTv").catch(() => ({ default: () => null })));
 
 /**
  * changle.ca/tv: a TV or a computer becomes the table's big screen. It opens a table (or shows
@@ -95,11 +99,14 @@ export function TvApp({ code: given, game }: { code?: string; game?: GameId }) {
 }
 
 function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean; back: boolean; onFresh: () => void; onJoin: (code: string) => void; onAgain: () => void }) {
-  const { room, stopped, code, status } = useRoom();
+  const { room, stopped, code, status, now } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
   const gate = useSoundGate();
   const audio = gate.armed && sound;
+  // (零点节目 is on: nothing of the game under it is heard)
+  const plays = audio && !room?.eve?.show;
+  useTellMute(!audio);
   const full = useFullscreen();
   // (the DJ booth asks for its own tap: it starts the speaker)
   const ask = askFor(gate, full, room?.playing === "dj");
@@ -108,7 +115,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   const on = room?.game?.id ?? room?.playing;
   // a game with a view of its own sounds its moments here too (a card dealt, a reveal, the win)
   const own = hasTvView(room?.game?.id);
-  useScreenFx(audio && own);
+  useScreenFx(plays && own);
   // (from the click that lets this screen make a sound)
   useRoomMusic(audio, on ?? null);
 
@@ -162,7 +169,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
     );
   else if (!room) body = <TvLoadingStage />;
   else if (room.game && !served) body = null;
-  else if (room.game && own) body = <TvView v={room.game} sound={audio} fallback={<TvNotice title={zh ? GAME_BY_ID[room.game.id].name.zh : GAME_BY_ID[room.game.id].name.en} spinning />} />;
+  else if (room.game && own) body = <TvView v={room.game} sound={plays} fallback={<TvNotice title={zh ? GAME_BY_ID[room.game.id].name.zh : GAME_BY_ID[room.game.id].name.en} spinning />} />;
   else if (room.game?.id === "trip") body = <TvTrip v={room.game} table={code} />;
   else if (room.game?.id === "hide") body = <TvHide v={room.game} table={code} Notice={TvNotice} />;
   else if (room.game?.id === "dance") body = <TvStage v={room.game} link={DANCE} table={code} Notice={TvNotice} />;
@@ -221,7 +228,12 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
         {room && <Shouts screen />}
         {room && <Loud screen />}
         {room && <Fireworks screen />}
-        {room && <TvPenalties room={room} sound={audio} />}
+        {room && !stopped && (nyeNear(now()) || room.eve?.show) && (
+          <Suspense fallback={null}>
+            <EveTv audio={audio} lobby={!room.playing} />
+          </Suspense>
+        )}
+        {room && <TvPenalties room={room} sound={plays} />}
         <TvControls gate={gate} full={full} at={stopped ? "notice" : room?.playing ? "game" : "lobby"} ask={room ? ask : null} play={live} onWay={want} />
       </TablePenalty>
     </Fit>

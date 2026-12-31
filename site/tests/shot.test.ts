@@ -1,11 +1,14 @@
 /** 追着镜头跑 · In the Shot: who's in it, who's right, the points, the table (npx tsx tests/shot.test.ts) */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, PenaltyEvent, RoomEvent, ShotView } from "../src/shared/protocol";
 import { jointsOf } from "../src/party/freeze/poses";
 import { mark, mover, off, STILL_MS, verdict, type Body } from "../src/party/shot/judge";
-import { firstJob, holdSteps, HOW_TO_PICK, LOOK_AWAY, nextSay, nextTurnSay, othersSay, placeSay, waitSteps } from "../src/party/shot/say";
+import { firstJob, holdNote, holdSteps, HOW_TO_PICK, LOOK_AWAY, nextSay, nextTurnSay, othersSay, placeSay, remark, SQUADS, waitSteps } from "../src/party/shot/say";
+import { VOICE } from "../src/party/shot/voiceLines";
 import { armsApart, flip, SHOT_POSES, type ShotPose } from "../src/shared/shot/poses";
+import { WORDS } from "../scripts/shot_voices";
 import { all, awards, losers, moments, mostOf, move, PATIENCE, PICS, pointsOf, randomLine, scoreOf, SHOOT_MS, split, squadsFor, standings, type Pic, type Spot, type Turn } from "../src/shared/shot/rules";
 
 let ran = 0;
@@ -152,12 +155,16 @@ test("everybody is told what to do, in both languages: whose turn it is, who pic
         for (const d of does) assert.ok(width(d) <= (zh ? 17 : 23), `two squads side by side on a phone: ${d}`);
       }
       assert.ok(firstJob(2, still, zh).does.length, "a third squad isn't left standing");
-      for (const sound of [true, false]) {
-        const steps = holdSteps(zh ? "蓝队" : "Blue", still, sound, zh);
+      for (const cue of ["voice", "music", null] as const) {
+        const steps = holdSteps(zh ? "蓝队" : "Blue", still, cue, zh);
         assert.equal(steps.length, 3);
         assert.ok(/蓝队|Blue/.test(steps[0]), "which way to turn the phone");
-        assert.equal(/音乐|music/.test(steps[2]), sound, "no music to wait for with the sound off");
+        assert.equal(/开拍|Action/.test(steps[2]), cue === "voice", "the word it says when it starts, if it can say it");
+        assert.equal(/音乐|music/.test(steps[2]), cue === "music", "no music to wait for with the sound off");
         assert.equal(/横着走|sideways/.test(steps[2]), !still, "on the spot nobody is told to walk");
+        const note = holdNote(still, cue, zh);
+        assert.equal(/喊你|嘀嘀|tells you off|beeps/.test(note), !!cue, "nothing hurries them with the sound off");
+        assert.ok(!cue || /停着不转|stop turning/.test(note) === still, "on the spot it is the turning that mustn't stop");
       }
       assert.equal(waitSteps(still, zh).length, 3);
       assert.ok(nextSay(still, zh));
@@ -171,6 +178,46 @@ test("everybody is told what to do, in both languages: whose turn it is, who pic
   assert.deepEqual(row(5, true), ["最左边", "左边第 2 个", "中间", "右边第 2 个", "最右边"]);
   assert.deepEqual(row(4, false), ["on the far left", "second from the left", "second from the right", "on the far right"]);
   for (let n = 1; n < 6; n++) for (const zh of [true, false]) assert.equal(new Set(row(n, zh)).size, n, "no two share a place");
+});
+
+/* ---------------------------------------------------------------- out loud */
+test("what it says is recorded, in both languages: every line once, none over another, and each squad by its own name", () => {
+  for (const lang of ["zh", "en"] as const) {
+    const { file, lines } = VOICE[lang];
+    assert.deepEqual(Object.keys(lines), Object.keys(WORDS), "the words changed: record them (scripts/shot_voices.ts)");
+    const mp3 = readFileSync(new URL(`../public${file}`, import.meta.url));
+    // (56 kbit/s all along)
+    const long = (mp3.length * 8) / 56_000;
+    let end = 0;
+    for (const [id, [from, secs]] of Object.entries(lines)) {
+      assert.ok(from >= end + 0.05, `${lang} ${id} starts before the last one is over`);
+      assert.ok(secs > 0.5 && secs < 5, `${lang} ${id} takes ${secs}s: people are running`);
+      end = from + secs;
+    }
+    assert.ok(end < long && end > long - 2, `${file} is ${long.toFixed(1)}s, its lines end at ${end.toFixed(1)}s`);
+    SQUADS.forEach((s, i) => {
+      for (const id of ["away", "look", "ready", "win"]) assert.ok(WORDS[`${id}${i}`][lang].includes(s[lang]), `${id}${i} calls ${s[lang]}`);
+    });
+  }
+  // (the holder waits for this word: say.ts promises it)
+  for (const id of ["go1", "go2", "goStill"]) assert.ok(WORDS[id].zh.startsWith("开拍") && WORDS[id].en.startsWith("Action!"), id);
+});
+
+test("what it says of the three pictures is never more than it knows", () => {
+  const [o, x, gone, hm] = [
+    { seen: true, ok: true, sure: true },
+    { seen: true, ok: false, sure: true },
+    { seen: false, ok: false, sure: true },
+    { seen: true, ok: true, sure: false },
+  ];
+  assert.equal(remark([[hm, hm], [hm, hm], [hm, hm]]), null, "it couldn't look, or couldn't tell");
+  assert.equal(remark([[gone, gone], [gone, gone], [gone, gone]]), "none");
+  assert.equal(remark([[o, o], [o, o], [o, o]]), "all");
+  assert.equal(remark([[o, o], [o, hm], [o, o]]), "full", "one of them is for people to decide: not three out of three yet");
+  assert.equal(remark([[o, gone], [o, o], [gone, gone]]), "full");
+  assert.equal(remark([[o, gone], [o, x], [o, x]]), "some");
+  assert.equal(remark([[hm, hm], [o, gone], [o, x]]), "some", "the first couldn't be looked at: no cheer for it");
+  assert.equal(remark([[o, x], [x, o], [x, x]]), "poses");
 });
 
 /* ---------------------------------------------------------------- at a table */

@@ -266,7 +266,11 @@ export type PadCmd =
   /** 慢一点（11-26，长辈小孩模式）：大厅里全场慢到 0.8 倍 / 照常。 */
   | { do: 'slow'; on: boolean }
   /** 派对夜（12-23）：大厅里选上（打到一半回来的接着打）/ 不玩了（这一晚的分不要了）。 */
-  | { do: 'party'; on: boolean };
+  | { do: 'party'; on: boolean }
+  /** 联机桌（12-26）：桌子的主人在自己手机上按了「大家一起回桌上」，主机就结束这局，大屏和所有手机跟着回去。 */
+  | { do: 'table' }
+  /** 大屏的声音（12-26）：手柄上开、关，电视边上不用留人。 */
+  | { do: 'sound'; on: boolean };
 
 /** 主机发给每个手柄的菜单：现在哪一步、玩法、关卡、人够不够、结算。变了就发、每 2 秒补一次（走房间）。 */
 export interface Menu {
@@ -329,6 +333,8 @@ export interface Menu {
    * 选着、正在打的时候每一步都带：今晚的五局、打到第几局、每个人的分。
    */
   party?: PartyView;
+  /** 大屏的声音（12-26，电视局才有）：开着、有人关了、tap 是开着但浏览器要人去点一下大屏才让响。 */
+  sound?: 'on' | 'off' | 'tap';
   /** 来追我（12-24，src/chase.ts）：一个人在闯朋友发来的那一关时才有：谁的影子、几秒、谁追过；结算时带着刚追完的这一次。 */
   chase?: ChaseView;
 }
@@ -428,8 +434,13 @@ export const MAX_SEATS = 6;
 export const MAX_AUDIENCE = 30;
 export const CROWD_RATE = 4;
 export const CROWD_BURST = 8;
-/** 主机断开多久房间作废（契约：30 秒）。 */
-export const HOST_GRACE_MS = 30_000;
+/**
+ * 主机断开多久房间作废，有人在等的时候（12-31 起十分钟，以前 30 秒：主人的手机就是主机，他切去微信回一句话，大家就散了）。
+ * 一个别人都没有的房间等得更久（src/server/room.ts 的 grace）。
+ */
+export const HOST_GRACE_MS = 600_000;
+/** 主机这么久没说一句话（平常一秒四声 ping）：手柄上写「出去了一下」。它的连接断没断，房间不一定马上知道。 */
+export const HOST_QUIET_MS = 5_000;
 /** 手柄断开多久座位让出来（锁屏、换 Wi-Fi 都要能回来）。 */
 export const PAD_GRACE_MS = 120_000;
 /** 没人用的房间多久清掉。 */

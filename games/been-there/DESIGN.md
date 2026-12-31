@@ -1245,6 +1245,26 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   (or on the dancer's phone when there's no big screen). A computer team, or one the computer is
   covering, has nobody to get ready or to teach: it dances a short one at once (10 s: two figures
   and the pose). The room's song is hushed from the ready card to the lesson's end.
+* **A city's New Year** (`client/midnight.ts` when, `ui/Midnight.tsx` the words, `world3d/year.ts` the
+  show). As the real clocks of a city on the board come to midnight on December 31, it has its New Year on
+  every screen, in a game, before one and after one: Sydney at six in a Vancouver morning, New York at ten at
+  night. The last ten seconds are counted under the bar along the top (on the big screen over the middle of
+  the board, a hand tall), a tick each; a phone's map turns to the island from five seconds before, the camera
+  comes down to the table, the room's day runs on into the night, the lamp goes out, and the city's landmark
+  comes up on its island whether anyone owns it or not. Then the hour strikes: the city's name and "Happy New
+  Year" as it's said there, the year in the site's own foil balloons (`media/year/`), its space lit gold, and
+  fireworks over the island for seven seconds (peonies, rings, gold willows that hang: `shellsOf`, the same on
+  every screen), each lighting the table in its own colour as it bursts, heard as it goes up, bursts and
+  crackles (`sfx.newYear`; for London and Vancouver the city's own recording, a clock striking). The morning
+  after comes up and the room is back at the time of day it had. The midnight the people at the screen have
+  themselves (`atHome`: by their device's time zone) goes on for fourteen seconds, with a crowd and the old
+  song on a musical box. The game goes on under it: nothing in it can be tapped, no rule knows of it. On the
+  flat board the photograph and the ring go dark and the fireworks are drawn; with reduced motion there are
+  only the count and the words. A throw made meanwhile takes the camera from wherever it is, and it goes
+  back to the island after (`COME_ALONG` in `ui/Ride.tsx`). Filmed at 30 frames a second of the page's clock,
+  Vancouver's, the longest: over a quarter of a 10-degree field at most 2 flashes a second on the big screen
+  and 3 on a phone (WCAG allows 3; four a second reach 11% of one). Test robots are half a year
+  away from it unless they set `window.__yearShift` (ms added to the clock it's told by).
 * **世界大动荡** (world upheaval, `engine/world.ts`, `ui/World.tsx`, the board's part `WorldMoment` in
   `art/RoundBoard.tsx`). Every 20 minutes (once, at 8, in a 15-minute game) something happens to the whole
   world, three bad and three good, each once before any comes round again: a financial crisis, a meteor,

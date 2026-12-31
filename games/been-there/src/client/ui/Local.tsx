@@ -13,6 +13,7 @@ import { isMuted } from "../sound";
 import { serverNow } from "../store";
 import { useWeather, weatherLabel } from "../weather";
 import { AFTER_STAMP, songCue, songHushed, songPlayer, songText, type SongCue } from "./localSong";
+import { yearLine } from "./Midnight";
 import { moveInPlay } from "./ridePlan";
 import { toggleMute } from "./Settings";
 
@@ -169,6 +170,7 @@ export function CityNow({ city: id }: { city: string }) {
   const wx = useWeather(id);
   useMinute();
   const clock = localClock(id, serverNow());
+  const eve = yearLine(id);
   const rate = rateLine(id, lang);
   return (
     <div class="city-now">
@@ -182,6 +184,7 @@ export function CityNow({ city: id }: { city: string }) {
         {clock && wx && " · "}
         {wx && <span class="arrival-wx">{t("wxNow", { wx: weatherLabel(wx) })}</span>}
       </p>
+      {eve && <p class="arrival-now arrival-eve">{eve}</p>}
       <p class="arrival-cur">
         {tx(city.currency)}
         {rate && <small class="local-money">{rate}</small>}
@@ -217,6 +220,7 @@ export function ArrivalLocal({ v, city: id, land, seat }: { v: RoomView; city: s
   const wx = useWeather(id);
   useMinute();
   const clock = localClock(id, serverNow());
+  const eve = yearLine(id);
   // (money shows with the decision window, as everywhere: moveInPlay)
   const ready = moveInPlay(v)?.ready ?? 0;
   useAt(ready);
@@ -231,6 +235,7 @@ export function ArrivalLocal({ v, city: id, land, seat }: { v: RoomView; city: s
           {wx && <span class="arrival-wx">{t("wxNow", { wx: weatherLabel(wx) })}</span>}
         </p>
       )}
+      {eve && <p class="arrival-now arrival-eve">{eve}</p>}
       {rent !== null && (
         <p class="arrival-rent">
           {t("rentPaidHere", { amount: money(rent) })}

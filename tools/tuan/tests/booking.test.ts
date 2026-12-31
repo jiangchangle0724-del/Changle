@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type BookPage, type HomePage, type Made, type MyBookingsPage, type MyHome, type PushState, type ShopPage } from "../src/api";
-import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, charged, dayNow, fitLabels, freeNow, freePlaces, heldBy, hoursOn, labelOf, lastEnd, lengthsOf, markOf, momentOf, moveBooking, openAt, piecesOf, priceAt, readBooking, readBookingPlan, readLabels, readMove, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
+import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, charged, dayNow, fitLabels, freeNow, freePlaces, heldBy, hoursOn, labelOf, lastEnd, lengthsOf, markOf, mindedOf, momentOf, moveBooking, openAt, piecesOf, priceAt, readBooking, readBookingPlan, readLabels, readMove, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
 import { bookingNotice } from "../src/engine/notice";
 import { bookingMessage, shopBookingMessage } from "../src/engine/push";
 import { makeCode } from "../src/engine/ids";
@@ -404,6 +404,17 @@ describe("what a shop does with one", () => {
     expect(markOf(booking(), HALL, at(19 * 60 + 16))).toBe("gone");
     expect(markOf(booking({ status: "here" }), HALL, at(21 * 60 + 1))).toBe("over");
     expect(markOf(booking({ status: "here", loose: true }), HALL, at(23 * 60))).toBeNull();
+  });
+  it("minds whoever is due or late by the clock, on both sides of midnight", () => {
+    const from = (minutes: number, more: Partial<Booking> = {}) => booking({ code: String(minutes), at: at(minutes), end: at(minutes + 60), ...more });
+    // due at 23:50, at 00:08 and at 02:00; and one that's come, one that's to be answered
+    const all = [from(1430), from(1448), from(1560), from(1431, { status: "here" }), from(1449, { status: "new" })];
+    const minded = (minutes: number) => mindedOf(all, HALL, at(minutes)).map((one) => one.code);
+    expect(minded(1438)).toEqual(["1430", "1448"]);
+    expect(minded(1445)).toEqual(["1430", "1448"]);
+    expect(minded(1300)).toEqual([]);
+    // (its time is over: there's nobody to wait for)
+    expect(minded(1495)).toEqual(["1448"]);
   });
 });
 

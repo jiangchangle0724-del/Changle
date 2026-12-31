@@ -6,6 +6,8 @@ import { onTv } from "../onTv";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { fetchFaces } from "../table/Guest";
 import { useStore } from "../../store";
+import { isNye } from "../../shared/eve";
+import { useRuns } from "../eve/useNye";
 import { useEve } from "./eve";
 import { warmSong } from "./music";
 import { PLACES, placePic, SAYS } from "./says";
@@ -26,7 +28,7 @@ export function warmFire(toy?: string, place?: string) {
 }
 
 /** `eve`: a new year's midnight, its key (shared/dj/midnight.ts) */
-export type Fire = { say: FireSay; at: number; by: string; pid?: string; eve?: string };
+export type Fire = { say: FireSay; at: number; by: string; pid?: string; eve?: string; /** that midnight tried out beforehand */ test?: true; /** 零点节目's toast: over a game too */ over?: true };
 
 /** the city it goes up over, the big screen's own */
 export const CITY = `${ART}/tv/city.webp`;
@@ -56,29 +58,42 @@ export function Fireworks({ screen = false }: { screen?: boolean }) {
   useRoomEvent((e) => {
     if (e.k !== "fire") return;
     last = e.at;
-    if (e.eve) {
+    if (e.eve && !e.test) {
       // (this screen started by itself a moment ago: it goes on)
       if (eve.current === e.eve) return;
       eve.current = e.eve;
     }
-    const told = { say: e.say, at: e.at, by: e.by, ...(e.pid ? { pid: e.pid } : {}), ...(e.eve ? { eve: e.eve } : {}) };
+    const told = { say: e.say, at: e.at, by: e.by, ...(e.pid ? { pid: e.pid } : {}), ...(e.eve ? { eve: e.eve } : {}), ...(e.test ? { test: e.test } : {}), ...(e.over ? { over: e.over } : {}) };
     warmFire((e.eve && midnightOf(e.eve)?.kind) || SAYS[e.say].art, !e.eve && PLACES[e.say].drawn ? placePic(e.say, !screen && window.innerHeight > window.innerWidth) : undefined);
-    if (!e.eve && hears.current) warmSong(e.say);
+    if (hears.current && (!e.eve || isNye(e.eve))) warmSong(e.say);
     // (up once this phone has the program for it; the others may be done by then)
     void load().then(
-      () => now() - told.at < MISSED_MS && (told.eve || !game.current) && setFire(told),
+      () => now() - told.at < MISSED_MS && (told.eve || told.over || !game.current) && setFire(told),
       () => {},
     );
   });
   useEve(screen, eve, setFire, () => warmFire());
   // (the host starts a game under it: that's what everyone is here for; midnight comes over a game)
   useEffect(() => {
-    if (playing) setFire((f) => (f?.eve ? f : null));
+    if (playing) setFire((f) => (f?.eve || f?.over ? f : null));
   }, [playing]);
+  // 零点节目 (../eve): this is one part of it. Over when the table has gone on to the next; and when it is over here, on the
+  // screen that runs it, the table hears so
+  const show = room?.eve?.show;
+  const part = fire?.over ? "toast" : fire?.eve && isNye(fire.eve) ? "sky" : null;
+  const runs = useRuns();
+  const seen = useRef(0);
+  if (!part) seen.current = 0;
+  else if (show?.step === part) seen.current = show.n;
+  const past = !!part && seen.current > 0 && (show?.step !== part || show.n !== seen.current);
+  const done = () => {
+    setFire(null);
+    if (part && show?.step === part && show.n === seen.current) runs?.done(show);
+  };
   if (!fire) return null;
   return (
     <Suspense fallback={null}>
-      <FireShow key={fire.at} fire={fire} screen={screen} onDone={() => setFire(null)} />
+      <FireShow key={fire.at} fire={fire} screen={screen} past={past} onDone={done} />
     </Suspense>
   );
 }

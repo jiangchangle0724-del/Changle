@@ -207,6 +207,10 @@ export class Show {
   }
 
   private asked: string | null | undefined;
+  /** This song's suit is here: its coach can walk on already dressed for it. */
+  dressed(song: string | null): boolean {
+    return this.wardrobe.has(song);
+  }
 
   /** Whoever teaches this song, where the last one stood. */
   private putOn(song: string | null) {
@@ -237,7 +241,9 @@ export class Show {
       const { top, bottom } = heights;
       const free = Math.max(0.2, 1 - top - bottom);
       const [low, need, across] = m.focus === "feet" ? [-0.14, 1.2, wide] : m.focus === "hands" ? [HIPS, hands.top - HIPS, 2 * hands.wide + 0.06] : m.scene === "lobby" ? [-0.1, 2.1, 1.74] : [-0.1, 2.28, 1.74];
-      const tall = Math.max(need / free, across / asp);
+      // (three or more beside the coach on an upright phone: a step back, so each of them shows)
+      const back = asp < 1 && m.focus === undefined && m.scene !== "lobby" && m.scene !== "title" ? (m.players.length > 4 ? 1.3 : m.players.length > 2 ? 1.22 : 1) : 1;
+      const tall = Math.max(need / free, across / asp) * back;
       return { tall, y: low + need / 2 + tall * (0.5 - bottom - free / 2), eye: m.focus === "feet" ? 2.1 : 1.5, pan: 0 };
     }
     if (asp < 1) return { tall: Math.max(3.1, 1.96 / asp), y: Math.max(3.1, 1.96 / asp) * 0.31 + 0.02, eye: 1.5, pan: 0 };
@@ -322,7 +328,9 @@ export class Show {
     // ---- everybody
     // (a small screen: the video takes the left side, so nobody stands behind it)
     const line: Line = m.scene === "results" ? "bow" : m.lesson || (m.sides[0] > 0.36 && m.scene !== "lobby") ? "class" : "wings";
-    const wide = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
+    const room = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
+    // (a phone on its side: two to a row in a lesson, near the coach, or the third would stand half off the screen)
+    const wide = line === "class" && this.h <= 480 && m.players.length > 2 ? Math.min(room, 1.74) : room;
     feet.push(...this.troupe.frame({ players: m.players, line, away: (m.scene === "title" && !this.reduced) || !!m.focus, star: m.star, scene: m.scene === "title" ? "still" : m.scene === "learn" ? "dance" : m.scene, doing: m.doing, p: m.p, move: this.flows.pose(m, this.secs), secs: this.secs, local: now, dt, wide, frac }));
     this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);
     this.stickers.tick();
