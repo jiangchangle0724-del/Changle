@@ -276,10 +276,16 @@ export function namesApart(cell: Cell): Cell[] {
   return parts.length < 2 ? [cell] : parts.flatMap((runs) => cellsOf({ runs }, 9));
 }
 
+const DAYS_PAIRED = /^trans(?:action)?\.?(?: date)? post(?:ed|ing)?\.?(?: date)?$|^post(?:ed|ing)?\.?(?: date)? trans(?:action)?\.?(?: date)?$/;
+const DESCRIBED = /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/;
+
 /** A row of column names: short cells, a date first, and a column of money to its right. `above` is the line over it, which may finish the names ("POSTING" over "DATE"). */
 export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns | null {
   const cells = row.flatMap(datesApart);
   if (cells.length < 3) return null;
+  // (two days side by side can be named without the word: "Trans.  Post  Description  Amount")
+  const pair = [0, 1].find((i) => cells.length > i + 3 && DAYS_PAIRED.test(`${plain(cells[i]!.text)} ${plain(cells[i + 1]!.text)}`));
+  if (pair !== undefined) for (const i of [pair, pair + 1]) if (!/date/i.test(cells[i]!.text)) cells[i] = { ...cells[i]!, text: `${cells[i]!.text} date` };
   const columns: Columns = { dates: [], description: null, numbers: [], after: false, aside: [] };
   for (const cell of cells) {
     const text = plain(cell.text);
@@ -294,7 +300,7 @@ export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns
     const role = numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
     if (/\bdate\b|日期/.test(text) && !role) columns.dates.push({ x: cell.x, posted: /post|inscri|report|入账|记账/.test(`${over} ${text}`) });
     else if (role) columns.numbers.push({ role, x: cell.x, right: cell.right });
-    else if (columns.description === null && /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text)) columns.description = cell.x;
+    else if (columns.description === null && DESCRIBED.test(text)) columns.description = cell.x;
     else if (cell === cells[0] && /^(?:ref|reference|item|line|no|n°|#)\b[ .#]*(?:no|number|#)?\.?$|^#$/.test(text)) columns.numbered = cell.x;
     else if (columns.description !== null) columns.aside.push({ x: cell.x, right: cell.right, trade: /categor|类别|分类/.test(`${over} ${text}`) });
   }

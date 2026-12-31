@@ -263,7 +263,7 @@ test("a bank account's number read for the first time: its balance finds the acc
   assert.equal(byBalance(store, monthOf("2027-02-01", "2027-02-28", 1, 2, { account: { ...numbered, last4: "8901" } })), "file");
   // a card's new number is a new card, whatever cards were kept without one
   add(store, 8, { kind: "credit" });
-  assert.equal(byBalance(store, statement({ account: { currency: "CAD", kind: "credit", last4: "1111" } })), "file");
+  assert.equal(byBalance(store, statement({ parser: "pdf", account: { currency: "CAD", kind: "credit", last4: "1111" } })), "file");
   assert.equal(byBalance(store, statement({ parser: "pdf", account: { currency: "CAD", kind: "credit" } })), "unsure", "and one that names none is asked");
 });
 
@@ -276,5 +276,6 @@ test("two accounts whose files are laid out alike: the balance says which of the
   assert.deepEqual(byBalance(store, csv("2026-11-01", "2026-11-30", 777_123, 5), layout), [second?.ok && second.account, "balance"]);
   assert.deepEqual(byBalance(store, csv("2026-11-01", "2026-11-30", 888_123, 5), layout), [first?.ok && first.account, "balance"]);
   const neither = whose(store, csv("2026-11-01", "2026-11-30", 999_123, 5), layout);
+  assert.equal(neither.because, "guess", "what kind a CSV's account is comes first of what there is to look at");
   assert.deepEqual(neither.to === "new" && neither.maybe?.map((account) => account.name).sort(), ["Everyday", "Rainy day"]);
 });

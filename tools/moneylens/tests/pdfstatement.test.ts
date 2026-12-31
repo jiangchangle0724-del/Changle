@@ -271,6 +271,19 @@ test("a bank account's statement says whether it is chequing or savings by the n
   ] as const) assert.deepEqual(accountIn(words), { currency: "CAD", ...(kind ? { kind } : {}), ...(last4 ? { last4 } : {}) }, words.join(" | "));
 });
 
+test("two days side by side can be named without the word: Trans. and Post, whichever comes first", () => {
+  for (const [names, posted, date] of [[["Trans.", "Post"], "2026-10-03", "2026-10-02"], [["Posted", "Trans"], "2026-10-02", "2026-10-03"], [["Transaction", "Posting"], "2026-10-03", "2026-10-02"]] as const) {
+    const statement = one(readPdfStatement([page(run("Sample credit card", 54, 30), run("Statement period Oct. 1, 2026 to Oct. 31, 2026", 54, 50),
+      run(names[0], 54, 100), run(names[1], 115, 100), run("Description", 200, 100), endingRun("Amount ($)", 560, 100),
+      run("Oct 2", 54, 120), run("Oct 3", 115, 120), run("CAFE MAPLE #12", 200, 120), endingRun("4.50", 560, 120))]));
+    assert.deepEqual(statement.lines, [{ posted, date, amount: -450, description: "CAFE MAPLE #12" }], names.join(" "));
+  }
+  // (a column of wording can be called "Transaction" too: with one day before it, it is that)
+  const statement = one(readPdfStatement([page(run("Sample credit card", 54, 30), run("Statement period Oct. 1, 2026 to Oct. 31, 2026", 54, 50),
+    run("Posted", 54, 100), run("Transaction date", 115, 100), run("Transaction", 200, 100), endingRun("Amount ($)", 560, 100), run("Oct 3", 54, 120), run("Oct 2", 115, 120), run("CAFE MAPLE #12", 200, 120), endingRun("4.50", 560, 120))]));
+  assert.equal(statement.lines[0]!.description, "CAFE MAPLE #12");
+});
+
 test("one column for both ways: a minus, brackets, CR and DR say which way; with none of them it is said to be assumed", () => {
   const read = (kind: "chequing" | "credit" | undefined, ...money: string[]): ParsedStatement =>
     one(readPdfStatement([page(run("Sample statement", 54, 30), run("Statement date", 54, 60), run("Nov. 14, 2026", 200, 60), ...head(100), ...money.flatMap((amount, i) => line("Oct. 17", "CAFE MAPLE", amount, 120 + i * 13)))], kind ? { kind } : {}));

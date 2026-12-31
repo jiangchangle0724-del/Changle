@@ -9,7 +9,7 @@ import { sameLayout } from "./layouts";
 
 /**
  * `balance`: the statement carries on from one of the account's (`carriesOn`). `guess`: the file does not say what kind
- * of account it is; `unsure`: it does, and the vault has one it may be, which neither a number nor a balance settles;
+ * of account it is (no CSV does); `unsure`: it does, and the vault has one it may be, which neither a number nor a balance settles;
  * `renewed`: its number is new, and yet it carries on from an account that goes by another: a card lost and replaced,
  * most likely. `maybe`: the accounts it may be, for the person to say.
  */
@@ -148,7 +148,9 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   let n = statement.institution || statement.account.last4 || wallet ? 0 : 1;
   let name = `${base}${n ? ` ${n}` : ""}`;
   while (all.some((account) => plain(account.name) === plain(name))) name = `${base} ${++n}`;
-  return { to: "new", because: renewed ? "renewed" : !statement.account.kind ? "guess" : maybe.length ? "unsure" : "file", ...(maybe.length ? { maybe } : {}), account: {
+  // (a CSV's kind is one the reader worked out, `kindOfCsv`: that comes first of what there is to look at)
+  const guessed = !statement.account.kind || (statement.parser === "csv" && !wallet);
+  return { to: "new", because: renewed ? "renewed" : guessed ? "guess" : maybe.length ? "unsure" : "file", ...(maybe.length ? { maybe } : {}), account: {
     name, kind, currency: statement.account.currency || "CAD", ...(wallet ? { wallet } : {}),
     ...(statement.institution ? { institution: statement.institution } : {}),
     ...(statement.account.last4 ? { last4: statement.account.last4 } : {}),
