@@ -740,6 +740,8 @@ const STRINGS = {
   manyAskLead: { zh: "点好上面的账户，账单就能一起存。", en: "Answer for the account above, and its statements can go in too." },
   manyWhoseHeld: { zh: "可能是你已经有的账户", en: "Perhaps an account you already have" },
   manyGuessed: { zh: "是哪种账户只是猜的", en: "The kind of account is a guess" },
+  manyFollow: { zh: "看着都是一个账户的。看好一份，另外 {n} 份就能一起存。", en: "These look like one account’s. Check one, and the other {n} can go in together." },
+  previewFollow: { zh: "另外 {n} 份看着也是它的，会跟着存进同一个账户。", en: "{n} more {n:looks|look} like the same account’s, and will follow this one into it." },
   manyMismatch: { zh: "和账单上的余额对不上", en: "It doesn't add up to its balances" },
   manySumsOff: { zh: "和文件里写的收支合计对不上", en: "It doesn't add up to the file's own totals" },
   manyUnreadLines: { zh: "有 {n} 行没读出来", en: "{n} {n:line|lines} could not be read" },
