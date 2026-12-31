@@ -137,7 +137,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     const from = performance.now() + TURN_MS;
     setTurning(TURN_MS / 1000);
     setLeft(LEARN_MS / 1000);
-    if (sound) say(LOOK[up], lang, 0.4);
+    const calledOff = sound ? saySoon(LOOK[up], lang, 0.4, 1800) : () => {};
     let hidden = true;
     let last = LEARN_MS / 1000;
     const id = window.setInterval(() => {
@@ -154,7 +154,10 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       setLeft(s);
       if (!s) setPhase("shoot");
     }, 100);
-    return () => window.clearInterval(id);
+    return () => {
+      calledOff();
+      window.clearInterval(id);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, sound]);
 

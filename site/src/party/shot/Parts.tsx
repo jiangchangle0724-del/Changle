@@ -222,7 +222,7 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
       if (t >= SHOOT_MS && !end) {
         end = 1;
         quiet();
-        if (sound) say(["done1", "done2"], lang, 0.15);
+        if (sound) say(pics.some(Boolean) ? ["done1", "done2"] : "doneEyes", lang, 0.15);
         done.current(pics);
       }
     }, 50);

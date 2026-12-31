@@ -13,7 +13,7 @@ import { loadBodies } from "../../party/shot/bodies";
 import { Arrange, AwardList, awardLines, Board, CamNote, JudgePics, Lineup, Private, Safety, SettingsRows, settingsSay, SharePoster, Shoot, useJudged, useShotCam, useVerdict, Wall, wallShots, type Shot } from "../../party/shot/Parts";
 import { Filming, Who } from "../../party/shot/Poser";
 import { FIRST_NOTE, holdNote, HOW_TO_PICK, nextTurnSay, othersGel, othersSay, placeSay, POINTS_NOTE, poseSay, rulesText, squadGel, squadName, waitSteps } from "../../party/shot/say";
-import { hush, loadVoice, READY, say, speaks, WIN } from "../../party/shot/voice";
+import { hush, loadVoice, READY, saySoon, speaks, WIN } from "../../party/shot/voice";
 import { Demo, Roles, Steps } from "../../party/shot/Who";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stand } from "../../party/stand/Stand";
@@ -75,8 +75,8 @@ function Table({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
   useEffect(() => void (sound && loadVoice(lang)), [sound, lang]);
   useEffect(() => hush, []);
   useEffect(() => {
-    if (caller && phase === "learn") say({ each: [READY[v.up], "copy"] }, lang, 0.2);
-    if (caller && phase === "end") say(losers(v.table).length ? WIN[v.table[0].squad] : "level", lang, 1.2);
+    if (caller && phase === "learn") return saySoon({ each: [READY[v.up], "copy"] }, lang, 0.2);
+    if (caller && phase === "end") return saySoon(losers(v.table).length ? WIN[v.table[0].squad] : "level", lang, 1.2);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
   useEffect(() => {

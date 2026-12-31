@@ -46,11 +46,12 @@ function linesOf(lang: Lang) {
 /** The voice is here and can be heard: the screen may send people by it. */
 export const speaks = (lang: Lang) => !!linesOf(lang);
 
-let now: { src: AudioBufferSourceNode; until: number }[] = [];
+let now: { c: AudioContext; src: AudioBufferSourceNode; until: number }[] = [];
 /** How much longer it is talking, in seconds. */
 export function talking(): number {
   const b = bus();
-  return b ? Math.max(0, ...now.map((x) => x.until - b.c.currentTime)) : 0;
+  // (a page back from another app can have a new context, with a clock of its own)
+  return b ? Math.max(0, ...now.filter((x) => x.c === b.c).map((x) => x.until - b.c.currentTime)) : 0;
 }
 export function hush() {
   for (const { src } of now)
@@ -91,7 +92,7 @@ export function say(what: One | { each: readonly One[] }, lang: Lang, after = 0)
     g.gain.value = 1.2;
     src.connect(g).connect(b.dry);
     src.start(b.c.currentTime + at, from, long);
-    const mine = { src, until: b.c.currentTime + at + long };
+    const mine = { c: b.c, src, until: b.c.currentTime + at + long };
     now.push(mine);
     src.onended = () => {
       g.disconnect();
@@ -104,7 +105,7 @@ export function say(what: One | { each: readonly One[] }, lang: Lang, after = 0)
   return at;
 }
 
-/** The same, but it waits for the voice to come (it is on its way), for this long at most. Returns how to call it off. */
+/** The same, but it waits for the voice to come (it is on its way, or an iPhone's sound is being woken), for this long at most. Returns how to call it off. */
 export function saySoon(what: One | { each: readonly One[] }, lang: Lang, after = 0, ms = 2500): () => void {
   const from = performance.now();
   let id = 0;
