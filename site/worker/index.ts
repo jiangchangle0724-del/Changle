@@ -63,7 +63,7 @@ export interface Env extends LyriaEnv, SceneEnv, TagEnv {
  * `screen`: a TV or computer showing the table, with no seat at it; `late`: a phone let in to its seat by its name (Room.opens);
  * `mute`: it says nothing can be heard from it (a big screen, or a phone that is one: Room.listen)
  */
-type Attachment = { pid: string; screen?: boolean; late?: boolean; mute?: boolean };
+type Attachment = { pid: string; screen?: boolean; late?: boolean; mute?: boolean; /** it takes a list of messages in one */ many?: boolean };
 
 const IDLE_RECHECK = 30 * 60 * 1000; // a table that is over (RoomEngine.over: five hours without playing) but for someone still connected: check every half hour
 const LIGHT_SAVE_MS = 10_000; // a light change (a 🔥) is stored with the next save, or after this long
@@ -75,6 +75,18 @@ const ALARM_SLACK_MS = 60_000; // an alarm wanted this little later than the one
  * back as it was one tap earlier.
  */
 const AT_ONCE = { allowUnconfirmed: true } as const;
+/**
+ * A big table (more lines than FEW) hears what comes thick and fast at most this often, all of it since the last time in one
+ * message: twenty votes in half a second, twenty fingers throwing roses. Everything else, and the first of those, goes out
+ * at once. On a home's Wi-Fi it is the number of messages that clogs, twenty-one for every tap, not their size: twenty
+ * people at the fireworks were four thousand a second.
+ */
+const BEAT_MS = 40;
+const FEW = 8;
+/** What only passes by: nothing on a screen waits for it, or goes by the order it comes in. */
+const PASSING = new Set<string>(["spark", "react", "loud", "turn", "poke", "drank", "toss", "throw", "cheer", "lean", "pull"]);
+/** With a big screen what is thrown at a celebration is seen there alone: a phone hears this often that it goes on (online/fire/FireShow.tsx). */
+const SPARK_MS = 700;
 // what one phone may send: a finger drawing or turning the table sends 10 to 25 messages a second
 const BURST = 160;
 const PER_SECOND = 45;
@@ -562,10 +574,10 @@ export class Room extends DurableObject<Env> {
   }
 
   private sockets() {
-    const out: { ws: WebSocket; pid: string; screen: boolean; late: boolean; mute: boolean }[] = [];
+    const out: { ws: WebSocket; pid: string; screen: boolean; late: boolean; mute: boolean; many: boolean }[] = [];
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment() as Attachment | null;
-      if (a?.pid) out.push({ ws, pid: a.pid, screen: !!a.screen, late: !!a.late, mute: !!a.mute });
+      if (a?.pid) out.push({ ws, pid: a.pid, screen: !!a.screen, late: !!a.late, mute: !!a.mute, many: !!a.many });
     }
     return out;
   }
@@ -591,11 +603,6 @@ export class Room extends DurableObject<Env> {
     } catch {
       /* socket already gone */
     }
-  }
-
-  private sayAll(lines: { ws: WebSocket; pid: string }[], msg: ServerMsg, but?: string) {
-    const words = JSON.stringify(msg);
-    for (const s of lines) if (s.pid !== but) this.say(s.ws, words);
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -671,6 +678,8 @@ export class Room extends DurableObject<Env> {
     const att = (ws.deserializeAttachment() as Attachment | null) ?? { pid: "" };
 
     if (msg.t === "ping") {
+      // (its answer says that whatever was on its way has come: socket.ts)
+      this.flush();
       this.send(ws, { t: "pong", c: Number(msg.c) || 0, s: Date.now() });
       return;
     }
@@ -721,7 +730,7 @@ export class Room extends DurableObject<Env> {
         return;
       }
       if (seat.fresh) engine.satDown(pid);
-      ws.serializeAttachment({ pid, screen, ...(seat.late ? { late: true } : {}), ...(att.mute ? { mute: true } : {}) } satisfies Attachment);
+      ws.serializeAttachment({ pid, screen, ...(seat.late ? { late: true } : {}), ...(att.mute ? { mute: true } : {}), ...(msg.many === true ? { many: true } : {}) } satisfies Attachment);
       const putsOut = !!seat.late && this.sockets().some((s) => s.pid === pid && s.ws !== ws && !s.late);
       if (!screen) await this.keepKeys(pid, putsOut ? [seat.keys[0], PUT_OUT, ...seat.keys.slice(1).filter((k) => k !== PUT_OUT)] : seat.keys);
       // one of the site owner's accounts (the DJ booth's private Lyria test listens to it)
@@ -1017,30 +1026,64 @@ export class Room extends DurableObject<Env> {
       });
   }
 
+  /** What is still to be said: how the table looks, if that has changed, and what happened, in order. */
+  private pile: { view: boolean; words: { json: string; but?: string; spark?: boolean }[] } = { view: false, words: [] };
+  /** when the table last spoke, and when the phones last heard of a spark */
+  private spoke = 0;
+  private sparked = 0;
+  private later: ReturnType<typeof setTimeout> | null = null;
+
   /** What came of it, to every line: who has to go, how the table looks to each of them now, what happened. */
-  private tell(engine: RoomEngine, out: Output) {
+  private tell(out: Output) {
     const socks = this.sockets();
-    if (out.kicked.length) {
-      for (const s of socks) if (out.kicked.includes(s.pid)) {
-        this.send(s.ws, { t: "error", code: "kicked" });
-        try {
-          s.ws.serializeAttachment({ pid: "" } satisfies Attachment);
-          s.ws.close(4001, "kicked");
-        } catch {
-          /* gone */
-        }
+    for (const s of socks) if (out.kicked.includes(s.pid)) {
+      this.send(s.ws, { t: "error", code: "kicked" });
+      try {
+        s.ws.serializeAttachment({ pid: "" } satisfies Attachment);
+        s.ws.close(4001, "kicked");
+      } catch {
+        /* gone */
       }
     }
-    const live = socks.filter((s) => !out.kicked.includes(s.pid));
+    if (out.changed || out.light) this.pile.view = true;
+    for (const e of out.events) this.pile.words.push({ json: `{"t":"event","e":${JSON.stringify(e)},"now":`, spark: e.k === "spark" });
+    for (const r of out.relay) this.pile.words.push({ json: JSON.stringify({ t: "stroke", op: r.op } satisfies ServerMsg), but: r.from });
+    if (out.strokesReset) this.pile.words.push({ json: JSON.stringify({ t: "strokes", list: [] } satisfies ServerMsg) });
+    const passing = out.events.every((e) => PASSING.has(e.k === "fx" ? e.fx : e.k));
+    const wait = this.spoke + BEAT_MS - Date.now();
+    if (!passing || out.kicked.length || out.strokesReset || socks.length <= FEW || wait <= 0 || wait > BEAT_MS) this.flush();
+    else this.later ??= setTimeout(() => this.flush(), wait);
+  }
+
+  /** Say what there is to say. */
+  private flush() {
+    if (this.later !== null) clearTimeout(this.later);
+    this.later = null;
+    const { view, words } = this.pile;
+    this.pile = { view: false, words: [] };
+    const engine = this.engine;
+    if (!engine || (!view && !words.length)) return;
     const now = Date.now();
-    if (out.changed || out.light) {
-      const views = engine.views();
-      for (const s of live) this.say(s.ws, `{"t":"room","room":${views(s.pid)},"now":${now}}`);
+    this.spoke = now;
+    // (what they all see alike, and what happened, is put into words once)
+    const views = view ? engine.views() : null;
+    const said = words.map((w) => (w.json.endsWith(":") ? `${w.json}${now}}` : w.json));
+    const lines = this.sockets();
+    const watching = new Set(engine.d.seats.filter((s) => s.watch && s.on).map((s) => s.id));
+    const big = (s: { screen: boolean; pid: string }) => s.screen || watching.has(s.pid);
+    // with a big screen the phones hear of one spark now and then, and none of the rest
+    let one = -1;
+    if (words.some((w) => w.spark) && lines.some(big)) {
+      one = now - this.sparked >= SPARK_MS ? words.findIndex((w) => w.spark) : words.length;
+      if (one < words.length) this.sparked = now;
     }
-    // (the same words to everybody: put into JSON once)
-    for (const e of out.events) this.sayAll(live, { t: "event", e, now });
-    for (const r of out.relay) this.sayAll(live, { t: "stroke", op: r.op }, r.from);
-    if (out.strokesReset) this.sayAll(live, { t: "strokes", list: [] });
+    for (const s of lines) {
+      const mine = views ? [`{"t":"room","room":${views(s.pid)},"now":${now}}`] : [];
+      const all = one < 0 || big(s);
+      for (const [i, w] of words.entries()) if (w.but !== s.pid && (all || !w.spark || i === one)) mine.push(said[i]);
+      if (mine.length > 1 && s.many) this.say(s.ws, `[${mine.join(",")}]`);
+      else for (const x of mine) this.say(s.ws, x);
+    }
   }
 
   /**
@@ -1054,7 +1097,7 @@ export class Room extends DurableObject<Env> {
     // nothing to send, store or re-arm
     if (!fired && !out.changed && !out.light && !out.persist && !out.soon && !out.events.length && !out.relay.length && !out.kicked.length && !out.strokesReset && !out.records.length) return;
     // everybody hears first; what the table keeps for itself, and what it tells the hub, comes after
-    this.tell(engine, out);
+    this.tell(out);
     // a light change (a 🔥) goes out at once but is stored at most every LIGHT_SAVE_MS: a party
     // pressing it all night mustn't write to storage every time
     const save = out.changed || out.persist || ((out.light || out.soon) && Date.now() - this.savedAt >= LIGHT_SAVE_MS);

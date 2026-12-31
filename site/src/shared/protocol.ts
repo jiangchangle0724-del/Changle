@@ -1882,8 +1882,11 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
+  /**
+   * `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint.
+   * `many`: this page takes several messages at once, a list of them in one (a page from before 2026-12-31 gets each by itself).
+   */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string; many?: boolean }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   /** from a big screen: nothing can be heard from it (nobody has tapped it yet, or its sound is off), or now it can */

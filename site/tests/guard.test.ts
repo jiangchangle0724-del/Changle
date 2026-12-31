@@ -175,9 +175,12 @@ assert.ok(validPid(strangerId()));
 type Sent = { t: string; pid?: string; code?: string; e?: { k: string; pid: string }; room?: { you: string; screens: number; mute?: boolean; seats: { id: string; name: string; on: boolean }[] } };
 class Line {
   sent: Sent[] = [];
+  /** how many messages that was: a list of them is one */
+  heard = 0;
   at: unknown = { pid: "" };
   closed = 0;
-  send(x: string) { this.sent.push(JSON.parse(x) as Sent); }
+  send(x: string) { this.heard++; this.sent.push(...([JSON.parse(x)].flat() as Sent[])); }
+  hush() { this.sent.length = this.heard = 0; }
   close(code: number) { this.closed = code || 1; }
   serializeAttachment(a: unknown) { this.at = a; }
   deserializeAttachment() { return this.at; }
@@ -333,29 +336,114 @@ const K = (x: string) => x.repeat(24);
 
 /* ---------------- twenty people tap, and nobody waits for the storage ---------------- */
 
+const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const last = (l: Line) => JSON.stringify(l.sent.filter((m) => m.t === "room").at(-1) ?? null);
+/** twenty phones and a big screen, all on a page of today */
+async function full(t: ReturnType<typeof table>, tvToo = true) {
+  const all: Line[] = [];
+  for (let i = 0; i < 20; i++) all.push(await t.hello(`id-${i}`, `N${i}`, K(String.fromCharCode(97 + i)), { create: i === 0, many: true }));
+  const tv = tvToo ? await t.hello("tv-1", "", undefined, { screen: true, many: true }) : null;
+  await rest(60);
+  for (const l of [...all, ...(tv ? [tv] : [])]) l.hush();
+  t.puts.length = 0;
+  return { all, tv: tv!, lines: tv ? [...all, tv] : all };
+}
+const act = (t: ReturnType<typeof table>, l: Line, a: Record<string, unknown>) => t.says(l, { t: "act", a });
+
 {
   const t = table();
-  const ann = await t.hello("ann-id", "Ann", K("a"), { create: true });
-  const all = [ann];
-  for (let i = 1; i < 20; i++) all.push(await t.hello(`id-${i}`, `N${i}`, K(String.fromCharCode(97 + i))));
-  assert.equal(all.at(-1)!.sent.filter((m) => m.t === "room").at(-1)!.room!.seats.length, 20);
+  const { all } = await full(t);
+  await act(t, all[1], { a: "want", game: "king" });
+  assert.equal((JSON.parse(last(all[0])) as Sent).room!.seats.length, 20);
   const extra = await t.hello("id-20", "Late", K("z"));
   assert.ok(extra.sent.some((m) => m.t === "error") && !extra.sent.some((m) => m.t === "room"));
   ok("twenty sit down, and the twenty-first is told the table is full");
-
-  const tv = await t.hello("tv-1", "", undefined, { screen: true });
-  for (const l of [...all, tv]) l.sent.length = 0;
-  t.puts.length = 0;
+}
+{
+  const t = table();
+  const { all, lines } = await full(t);
+  const g = (l: Line, x: string) => act(t, l, { a: "g", g: { x } });
+  /** 谁是卧底, everybody looking at their word: who has said that they've read it, on this screen */
+  const ready = (l: Line) => (JSON.parse(last(l)) as { room: { game: { ready: string[] } } }).room.game.ready.length;
+  await act(t, all[0], { a: "start", game: "undercover" });
+  await g(all[0], "deal");
+  await rest(60);
+  for (const l of lines) l.hush();
   const done = t.drag();
-  const saying = all.slice(1).map((l, i) => t.says(l, { t: "act", a: { a: "want", game: i % 2 ? "king" : "wheel" } }));
-  await new Promise((r) => setTimeout(r, 5));
-  assert.ok(t.puts.some((p) => p.k === "room") && !JSON.stringify(t.kept.get("room")).includes('"king"'), "the storage hasn't answered yet");
-  assert.ok([...all, tv].every((l) => JSON.stringify(l.sent.filter((m) => m.t === "room").at(-1)).includes('"king"')), "and everybody has heard");
+  const saying = [g(all[1], "ready")];
+  await rest(1);
+  assert.equal((t.kept.get("room") as { game: { s: { ready: string[] } } }).game.s.ready.length, 0, "the storage hasn't answered yet");
+  assert.ok(lines.every((l) => ready(l) === 1), "and everybody has heard");
+  ok("one tap: every phone and the TV hear of it at once, before the storage has answered");
+
+  for (const l of lines) l.hush();
+  saying.push(...all.slice(2).map((l) => g(l, "ready")));
+  await rest(60);
+  assert.ok(lines.every((l) => ready(l) === 19), "all of them, on every screen");
+  assert.ok(lines.every((l) => l.heard <= 3), `in ${Math.max(...lines.map((l) => l.heard))} messages each, not eighteen`);
   done();
   await Promise.all(saying);
-  assert.ok(JSON.stringify(t.kept.get("room")).includes('"king"'));
+  assert.equal((t.kept.get("room") as { game: { s: { ready: string[] } } }).game.s.ready.length, 19);
   assert.ok(t.puts.length > 0 && t.puts.every((p) => p.o?.allowUnconfirmed), "nothing the table keeps holds its words back");
-  ok("nineteen taps at once: every phone and the TV hear of them before the storage has answered, and then it is kept");
+  ok("eighteen more in the same moment come together, and then all of it is kept");
+
+  // what everybody waits for doesn't wait: it takes along whatever was about to go
+  await act(t, all[0], { a: "end" });
+  await rest(60);
+  for (const l of lines) l.hush();
+  await act(t, all[3], { a: "react", r: "cheers" });
+  await act(t, all[4], { a: "react", r: "cheers" });
+  assert.equal(all[7].sent.length, 1, "the second waits its moment");
+  await act(t, all[0], { a: "start", game: "king" });
+  assert.ok(lines.every((l) => (JSON.parse(last(l)) as { room: { playing: string } }).room.playing === "king"));
+  assert.equal(all[7].sent.filter((m) => m.t === "event" && m.e?.k === "react").length, 2);
+  ok("a game starts: that goes out at once, with what was waiting");
+  await rest(60);
+  for (const l of lines) l.hush();
+  await act(t, all[5], { a: "react", r: "cheers" });
+  await act(t, all[6], { a: "react", r: "cheers" });
+  all[8].hush();
+  await t.says(all[8], { t: "ping", c: 1 });
+  assert.deepEqual(all[8].sent.map((m) => m.t), ["event", "pong"], "asked whether that was all, the table says it first");
+  ok("a phone that asks is told everything before the answer");
+}
+{
+  // twenty fingers at the fireworks: seen on the big screen, so a phone only has to know that it goes on
+  const t = table();
+  const { all, tv } = await full(t);
+  const sparks = (l: Line) => l.sent.filter((m) => m.t === "event" && m.e?.k === "spark").length;
+  for (const l of all) await act(t, l, { a: "spark", x: 0.5, y: 0.5 });
+  await rest(60);
+  assert.equal(sparks(tv), 20);
+  assert.ok(tv.heard <= 3 && all.every((l) => sparks(l) === 1), `${tv.heard} messages, ${sparks(all[3])} sparks on a phone`);
+  await t.leave(tv);
+  await rest(60);
+  for (const l of all) l.hush();
+  await rest(60);
+  for (const l of all) await act(t, l, { a: "spark", x: 0.5, y: 0.5 });
+  await rest(60);
+  assert.ok(all.every((l) => sparks(l) === 20 && l.heard <= 3));
+  ok("twenty sparks: all of them on the TV and one on a phone; with no TV all of them on every phone, in a message or two");
+}
+{
+  // a page from before gets each by itself; and at a small table everything goes at once, as ever
+  const t = table();
+  const { all } = await full(t);
+  const old = await t.hello("id-7", "N7", K("h"));
+  await rest(60);
+  old.hush();
+  for (const l of all.slice(1, 5)) await act(t, l, { a: "react", r: "cheers" });
+  await act(t, all[5], { a: "want", game: "king" });
+  await rest(60);
+  assert.equal(old.heard, old.sent.length);
+  assert.equal(old.sent.filter((m) => m.t === "event" && m.e?.k === "react").length, 4);
+  const small = table();
+  const few: Line[] = [];
+  for (let i = 0; i < 6; i++) few.push(await small.hello(`id-${i}`, `N${i}`, K(String.fromCharCode(97 + i)), { create: i === 0, many: true }));
+  few[0].hush();
+  for (const l of few.slice(1)) await act(small, l, { a: "want", game: "king" });
+  assert.equal(few[0].sent.filter((m) => m.t === "room").length, 5);
+  ok("a page from before 2026-12-31 gets each by itself, and a small table hears each as it happens");
 }
 
 /* ---------------- a big screen that can't be heard ---------------- */
