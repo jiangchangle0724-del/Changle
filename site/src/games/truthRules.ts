@@ -37,6 +37,7 @@ const hanIn = (s: string) => s.replace(/[^\u4e00-\u9fff]/g, "").length;
  * card's words had better break: phrases (up to a comma or a stop), each a list of pieces to keep whole.
  * Null for a text with no Chinese in it: spaces do that job.
  */
+const OPENS = /^[《“「（]$/;
 export function phrasesOf(text: string): string[][] | null {
   if (!/[\u4e00-\u9fff]/.test(text)) return null;
   const phrases = text.match(/[，。！？；：]*[^，。！？；：]+[，。！？；：”」）]*/g) ?? [text];
@@ -48,7 +49,9 @@ export function phrasesOf(text: string): string[][] | null {
       const last = pieces[pieces.length - 1];
       const stays =
         last !== undefined &&
-        (!isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)) || (ALONE.test(before) && (hanIn(last) + hanIn(segment) <= 5 || segment.startsWith("《"))));
+        // (《 and “ belong to the word after them: no line ends with one)
+        !OPENS.test(segment) &&
+        (OPENS.test(last.slice(-1)) || !isWordLike || CLINGS.test(segment) || HANGS.test(last) || (segment.startsWith("人") && /[个位名的]$/.test(last)) || (ALONE.test(before) && (hanIn(last) + hanIn(segment) <= 5 || segment.startsWith("《"))));
       if (stays) pieces[pieces.length - 1] = last + segment;
       else pieces.push(segment);
       // (something that clings to the word before is the end of it, not a start)
@@ -73,10 +76,20 @@ const SOFT = "\u200b";
 export function marked(text: string, k: number): string {
   const phrases = phrasesOf(text);
   if (!phrases) return text;
-  return phrases.map((words) => words.join(emsOf(words.join("")) > k ? SOFT : "")).join(SOFT);
+  const whole = QUOTED.test(text) ? glue : (s: string) => s;
+  return phrases.map((words) => (emsOf(words.join("")) > k ? words.map(whole).join(SOFT) : whole(words.join("")))).join(SOFT);
 }
+/**
+ * Safari with `word-break: keep-all` ends a line right after 《 or “, and starts one with 》 or the stop after it. So a text with
+ * any of those says where a line may not end too, between every two characters that belong together, and is set without that rule
+ * (神回复 found this out first: party/punchline/show/words.ts).
+ */
+const HARD = "\u2060";
+const QUOTED = /[《》“”「」（）]/;
+const glue = (piece: string) => piece.replace(/([^\s\u2060])(?=([^\s\u2060]))/gu, (a: string, _a: string, b: string) => (/[a-z\d]/i.test(a) && /[a-z\d]/i.test(b) ? a : a + HARD));
+export const glued = (text: string) => text.includes(HARD);
 /** ...and without them. */
-export const unmarked = (text: string) => text.replace(/\u200b/g, "");
+export const unmarked = (text: string) => text.replace(/[\u200b\u2060]/g, "");
 
 /** one or two characters with a line to themselves before the last (拿起 / 左边的人的杯子): rather an eighth less size */
 const LONELY = 0.5;
@@ -153,7 +166,9 @@ export function fitLines(text: string, w: number, h: number, o: { max: number; m
  * truthPicture.ts): none wider than `room` by `measure`, broken only at a mark or a space, or anywhere in
  * a word longer than a whole line.
  */
-export function breakLines(text: string, room: number, measure: (s: string) => number): string[] {
+export function breakLines(marks: string, room: number, measure: (s: string) => number): string[] {
+  // (where a line may not end is a browser's business: here it only ends at a mark or a space)
+  const text = marks.replace(/\u2060/g, "");
   const out: string[] = [];
   let line = "";
   const wide = (s: string) => measure(unmarked(s).trimEnd());

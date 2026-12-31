@@ -13,7 +13,7 @@ import { Dumpling } from "./TruthDumpling";
 import { Garland } from "./TruthFest";
 import { Airmail, TruthFrom, TruthFromLine, useFolded } from "./TruthFrom";
 import { Bulbs, TruthGuest, TruthGuestLine } from "./guest/TruthGuest";
-import { fitLines, marked, phrasesOf, unmarked } from "./truthRules";
+import { fitLines, glued, marked, phrasesOf, unmarked } from "./truthRules";
 import { truthSfx } from "./truthSound";
 import "./TruthDare.css";
 
@@ -227,13 +227,19 @@ function useFit(text: string) {
       words.style.maxWidth = "";
       const set = (size: number) => (words.style.fontSize = `${size}px`);
       const fits = () => words.offsetHeight <= h + 1 && words.scrollWidth <= w + 1;
-      if (phrasesOf(says)) {
+      const chinese = !!phrasesOf(says);
+      // (a text with spaces needs no rule of its own, and Safari with that one parts a quote from its marks: truthRules.ts QUOTED)
+      words.style.wordBreak = chinese ? "" : "normal";
+      if (chinese) {
         set(hi);
         const leading = (parseFloat(getComputedStyle(words).lineHeight) || hi * 1.36) / hi;
         const { size, wide } = fitLines(says, w, h, { max: hi, min: least, leading });
         words.style.maxWidth = `min(100%, ${(wide + 0.15).toFixed(2)}em)`;
         const node = words.firstChild;
-        if (node && words.childNodes.length === 1) node.nodeValue = marked(says, wide);
+        if (node && words.childNodes.length === 1) {
+          node.nodeValue = marked(says, wide);
+          if (glued(node.nodeValue)) words.style.wordBreak = "normal";
+        }
         set(size);
         // (as good as the guess is, the browser has the last word)
         for (let s = size; !fits() && s > least; s--) set(s - 1);

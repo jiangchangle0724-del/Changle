@@ -117,10 +117,19 @@ ok(
     ["你跟家里人撒过最大的谎是什么？", "家里人"],
     ["在座谁发红包最大方？", "最大方"],
     ["和对面的人一起把《铃儿响叮当》唱完一遍。", "把《铃儿响叮当》"],
-  ].every(([t, word]) => marked(t, 6).split("\u200b").some((x) => x.includes(word))),
+  ].every(([t, word]) => marked(t, 6).split("\u200b").some((x) => unmarked(x).includes(word))),
   "nor a feast's (圣诞｜节 on two lines, seen on 2026-12-24), nor what a card says often",
 );
-ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => x.includes("“我没生气”")), "a few words somebody says stay on one line");
+ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => unmarked(x).includes("“我没生气”")), "a few words somebody says stay on one line");
+{
+  // Safari with keep-all ends a line right after 《 or “, and starts one with 》 or the stop after it: those texts say where not to
+  const { glued } = await import("../src/games/truthRules");
+  const { GUEST_DARES } = await import("../src/data/truthGuests");
+  const quoted = [...every, ...GUEST_DARES.map((c) => c.zh)].filter((t) => /[《》“”（）]/.test(t));
+  const loose = quoted.filter((t) => [6, 9, 14].some((k) => !glued(marked(t, k)) || /[《“（][^\u2060]|[^\u2060][》”）]|[》”）][，。！？；：]/.test(marked(t, k)) || unmarked(marked(t, k)) !== t));
+  ok(quoted.length > 60 && !loose.length, `${quoted.length} cards with a quote or a title in them: no line ends inside its marks (${loose.slice(0, 2)})`);
+  ok(!glued(marked("你最近一次心软，答应了吗？", 7)), "...and the others need nothing said");
+}
 {
   // the same words as lines for a brush (a card kept as a picture): all of them, in order, none too wide
   const em = (t: string) => [...t].reduce((w, c) => w + (/[\u2e80-\uffef“”…]/.test(c) ? 1 : 0.55), 0);

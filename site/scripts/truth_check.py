@@ -59,7 +59,7 @@ def phone(browser, lang="zh", w=390, h=844, players=PLAYERS, storage=None):
 
 def says(pg):
     """All a page holds, without the marks for where a card's lines may end."""
-    return pg.content().replace("\u200b", "")
+    return pg.content().replace("\u200b", "").replace("\u2060", "")
 
 
 def shot(pg, tag):
@@ -1423,12 +1423,12 @@ EVERY = """async (lang) => {
     const node = p.firstChild, t = node.data, size = parseFloat(getComputedStyle(p).fontSize), at = document.createRange();
     let last = null, lines = 1, bad = '';
     for (let i = 0; i < t.length; i++) {
-      if (/[\\s\\u200b]/.test(t[i])) continue;
+      if (/[\\s\\u200b\\u2060]/.test(t[i])) continue;
       at.setStart(node, i); at.setEnd(node, i + 1);
       const b = at.getClientRects()[0];
       if (last !== null && b.top - last > size * 0.6) {
         lines++;
-        if (!(/[\\s\\u200b\\-、，。！？；：”」）》…]/.test(t[i - 1]) || /[“「（《]/.test(t[i])) || /[，。！？；：、”」）]/.test(t[i])) bad = t.slice(Math.max(0, i - 4), i) + '|' + t.slice(i, i + 4);
+        if (!(/[\\s\\u200b\\-、，。！？；：”」）》…]/.test(t.slice(0, i).replace(/\\u2060/g, '').slice(-1)) || /[“「（《]/.test(t[i])) || /[，。！？；：、”」）]/.test(t[i])) bad = t.slice(Math.max(0, i - 4), i) + '|' + t.slice(i, i + 4);
       }
       last = b.top;
     }

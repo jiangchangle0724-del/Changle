@@ -124,7 +124,7 @@ def landed(pg):
 
 def words(pg):
     """What the card says (without the marks for where its lines may end)."""
-    return pg.locator(".td-face .prompt-text").inner_text().replace("\u200b", "").strip()
+    return pg.locator(".td-face .prompt-text").inner_text().replace("\u200b", "").replace("\u2060", "").strip()
 
 
 def done(pg):
