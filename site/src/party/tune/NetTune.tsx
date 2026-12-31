@@ -457,6 +457,8 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   else if (dj) line = judging ? (zh ? "放你的歌，谁抢到会亮在这里" : "Play your song. Whoever buzzes shows here") : locked ? (zh ? "这首你错过了，等下一首" : "You missed this one") : zh ? "听出来就拍！" : "Know it? Slap!";
   else if (!song.started) line = song.audio.status === "loading" ? (zh ? "歌在路上，马上就响" : "The song is on its way") : zh ? "听好了" : "Listen";
   else if (song.audio.dead || song.audio.lost) line = zh ? "这台手机没加载出来，听旁边的" : "It didn't load on this phone. Listen to theirs";
+  // (borrowed for one alone: the others have the four titles as well, and nothing to tap)
+  else if (v.once && v.quiz && !inGame && playing.length === 1) line = zh ? `${playing[0].name} 在猜，别说出来` : `${playing[0].name} is guessing. No hints!`;
   else if (own) line = v.quiz && mine === null ? (zh ? "这首是你放的，随便点一个" : "This one's yours. Tap any title") : zh ? "你放的这首，别露馅" : "It's yours. Don't let on";
   else if (mine !== null) line = <span className="tabular">{zh ? `选好了，等大家 ${v.answered.length}/${playing.length}` : `Picked. ${v.answered.length} of ${playing.length} in`}</span>;
   else if (locked) line = zh ? "这首你错过了，等下一首" : "You missed this one";

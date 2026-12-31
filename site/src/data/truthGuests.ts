@@ -15,7 +15,7 @@
  * Written like all the others (truthDare.ts: how, and how far 特辣 goes). Their places start at 3000 (truthFestive.ts: cardAt), so new
  * ones go at the end here too. How long it takes is the game's own business: no card names a time.
  */
-import type { T } from "../i18n";
+import type { Lang, T } from "../i18n";
 import type { Season } from "../shared/season";
 import type { Heat, Prompt } from "./truthDare";
 
@@ -243,7 +243,7 @@ export const GUEST_DARES: GuestCard[] = [
   ...cards(2, [
     ["tune:duel", "和右边的人抢答猜歌名，一共三首。输的人看着赢的人的眼睛，唱一句情歌。不敢唱，认罚。", "Race the person on your right to name three songs. The loser looks the winner in the eye and sings one line of a love song, or takes the penalty."],
     ["tune:duel", "和左边的人抢答猜歌名，一共三首。输的人给赢的人捏肩膀，捏到下一轮开始。不捏就认罚。", "Race the person on your left to name three songs. The loser rubs the winner's shoulders until the next round starts, or takes the penalty."],
-    ["tune:solo", "听前奏猜歌名，一共三首。猜中不到两首，就说出哪首歌会让你想起前任，为什么。不敢说，认罚。", "Three songs play. Name at least two. If you can't, tell everyone which song reminds you of your ex, and why. Or take the penalty."],
+    ["tune:solo", "听前奏猜歌名，一共三首。猜中不到两首，就告诉大家哪首歌会让你想起前任，为什么。不敢说，认罚。", "Three songs play. Name at least two. If you can't, tell everyone which song reminds you of your ex, and why. Or take the penalty."],
     ["tune:duel", "和对面的人抢答猜歌名，一共三首。输的人回答赢的人一个问题，问什么都行。不敢答，认罚。", "Race the person across from you to name three songs. The winner asks the loser anything they like. Answer it, or take the penalty."],
   ]),
   ...cards(3, [
@@ -306,4 +306,15 @@ export function saysOf(g: Guest): { brings: T; done: T; won?: T; lost?: T } {
   const { brings, done, won, lost } = GUESTS[g.game];
   const own = g.game === "draw" ? DRAWN[g.what] : g.game === "act" ? PLAYS[g.play] : undefined;
   return { brings: own?.brings ?? brings, done: (own && "done" in own && own.done) || done, won: (own && "won" in own && own.won) || won, lost: (own && "lost" in own && own.lost) || lost };
+}
+
+/** Who won and who lost, for the line under the card (`names`: theirs, in order). One alone: the usual words. */
+export function racedSays(how: TuneHow, { win, lose }: { win: readonly string[]; lose: readonly string[] }, lang: Lang): string | undefined {
+  const zh = lang === "zh";
+  if (how === "solo") return undefined;
+  const list = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : zh ? names.join("、") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+  if (!win.length) return zh ? "一首都没人猜出来！" : "Nobody got a single one!";
+  if (!lose.length) return how === "all" ? (zh ? "人人都抢到了！" : "Everybody got one!") : zh ? "打平了！" : "It's a tie!";
+  if (how === "all") return lose.length > 3 ? (zh ? `${lose.length} 个人一首都没抢到！` : `${lose.length} of you didn't get one!`) : zh ? `一首都没抢到：${list(lose)}` : `Didn't get one: ${list(lose)}`;
+  return zh ? `${list(win)} 赢了，${list(lose)} 输了！` : `${list(win)} won, ${list(lose)} lost!`;
 }

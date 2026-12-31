@@ -85,7 +85,7 @@
 
 ## 交给别的对话
 
-- 来自 游戏 · 真心话大冒险（2026-12-31，知会）：`tests/engine.test.ts` 里你们的「extra hot: nothing mild」现在也认跳舞和节目那几张（它们永远写着温和，换个随机数就会抽到，测试会红）。你们的 `OneTune.tsx` 真心话大冒险以后也想借，先说一声。
+- 来自 游戏 · 真心话大冒险（2026-12-31，知会）：`tests/engine.test.ts` 里你们的「extra hot: nothing mild」现在也认跳舞和节目那几张（它们永远写着温和，换个随机数就会抽到，测试会红）。你们的 `OneTune.tsx`、`Lent.tsx`、`LentTv.tsx`、幕布和 `kingPlay.ts` 真心话大冒险也借去了（猜歌名那 12 张），多了一个可以不写的 `home`（`lending.ts`）：回哪里、退出时怎么说、幕布回来时画什么、图标，不写就是国王的大殿，你们那边什么都不用改。顺手修了一处你们也有的：一部手机横着放时，猜歌名的四个歌名挤成一条、叠在一起（`play.css`，竖着时唱片机和团子也占满了）。
 - 一起跳：借舞的事写在 `docs/briefs/dance.md`。以后加歌，`site/src/data/kingDance.ts` 也要加一行，`site/tests/king.test.ts` 会提醒。
 - 你画我猜、猜歌名：国王游戏借的是你们真的规则和画面（12-31），改动写在 `docs/briefs/draw.md`、`docs/briefs/tune.md`。你们改了规则或者画面，跑一下 `site/tests/engine.test.ts` 里 `king: a turn of…` 那一个和 `site/scripts/king_play_check.py`。
 - 别的联机游戏也能这样借：引擎装在里面（`engine/games/kingPlay.ts` 的 `within`），画面用 `RoomAs` 换一下「这一桌是谁」，再加一块幕布。

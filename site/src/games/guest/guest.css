@@ -261,6 +261,11 @@
   font-size: var(--text-md);
   font-weight: 900;
 }
+/* (a line ends after a comma or between two words, not in the middle of 对面的人) */
+.td-guest-foot > p:lang(zh) {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
 .td-guest-foot > .td-swap {
   flex: none;
 }

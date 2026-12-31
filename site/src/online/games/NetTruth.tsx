@@ -3,7 +3,7 @@ import { Armchair, Dices, Ear, Music2, PenLine, Play, Plus, RefreshCw, ShieldChe
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
 import { sayNo, saysNo, type Limit } from "../../data/truthDare";
-import { asKnown, followed, forAll, GUESTS, type Guest } from "../../data/truthGuests";
+import { asKnown, followed, forAll, GUESTS, racedSays, type Guest } from "../../data/truthGuests";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { refreshAudio, unlockAudio } from "../../lib/audio/core";
@@ -20,7 +20,6 @@ import { fetchFollow, GuestFollow } from "../../games/guest/GuestFollow";
 import { GuestList } from "../../games/guest/GuestList";
 import { GuestStage, startsHere, type GuestHandle } from "../../games/guest/GuestStage";
 import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
-import { racedSays } from "../../games/guest/TruthTune";
 import { recordFor } from "../../shared/kingPlay";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";

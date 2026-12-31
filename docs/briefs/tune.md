@@ -133,6 +133,7 @@
 - 全站设计：Safari 底栏的颜色，心愿瓶的对话已经在全站做好（`.foot-edge`，`ui/footEdge.ts`），猜歌名自己那段（`parts.css` 的 `.game-foot::after`）留着，只是让按钮的光收得柔一点。
 - 平台（`lib/tick.tsx`，12-26，在模拟器里量的）：手指抬起来以后，普通按钮 23 到 49 毫秒收到点击（看了 3 下），带震的按钮要 47 到 183 毫秒（12 下）。Safari 见手指下面是 `<button>` 就马上算点；是盖在上面的 `<label>`，就先等 32 毫秒看有没有冒出新东西，按下时定的小闹钟（0.4 秒以内的）也要等完。给那个 `<label>` 加 `role="button"` 应该就走快的那条（WebKit 的 `WebPageCocoa.mm` 里的 `nodeTriggersFastPath`），它本来就 `aria-hidden`，读屏的人听不到。全站的按钮都用它，所以没动，留给你定；改完在模拟器上量一次：`said.log` 里「the hand feels it」的 `click +` 减 `pointerup +`。
 - 一本正经：`tests/visual/openings.spec.ts` 里「一个人当裁判」那条偶尔不过（页面有一瞬间两种语言都在），别的对话的合并也被它拦过两次；改成按列表比，就稳了（#2393）。
+- 来自 游戏 · 真心话大冒险（2026-12-31，知会）：大冒险也借你们玩三首（和国王游戏同一条路，`engine/games/kingPlay.ts`）。`TuneView` 多了 `free`：答错不罚，也不写「喝一口」（`NetTune.tsx` 两句话、`whose.ts` 的 `drinksTo`）；最后一首的按钮写回哪里由借的那边说（`Within` 的 `back`）。你们改了规则或画面，跑一下 `site/tests/engine.test.ts` 里 `truth: 串场, three songs…` 和 `site/scripts/truth_check.py songs`。
 - 要在 iPhone 模拟器里真点的对话：`ios-touch` 换成了苹果自己的手指（#2385），写法在上面「测试」里。真心话加的「先停一停再拉、从旁边抓、甩」也在里面。
 - 打碟（dj）：想让人打首字母找歌的话，`site/src/data/find.ts` 是一万多首的清单（歌名、歌手、年份），180 KB，比整个歌库（990 KB）小得多，`party/tune/find.ts` 的 `loadFinder` 拿来就能用。
 - 打碟（dj）：`Floor3D.tsx` 多了两个可以不写的参数，`wear`（每人头上戴什么）和 `stagger`（两排错开站）；大屏的 `TvShow` 多了一个可以不写的 `gel`。

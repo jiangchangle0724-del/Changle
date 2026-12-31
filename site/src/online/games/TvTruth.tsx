@@ -3,7 +3,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { fetchFollow, GuestFollow } from "../../games/guest/GuestFollow";
 import { GuestStage } from "../../games/guest/GuestStage";
 import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
-import { racedSays } from "../../games/guest/TruthTune";
 import { CardArt, TruthCard, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { FeastPill } from "../../games/TruthFest";
@@ -14,7 +13,7 @@ import { WhisperCoin } from "../../games/TruthWhisper";
 import { asideOf, meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { sayNo, saysNo } from "../../data/truthDare";
-import { asKnown, followed, forAll } from "../../data/truthGuests";
+import { asKnown, followed, forAll, racedSays } from "../../data/truthGuests";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
