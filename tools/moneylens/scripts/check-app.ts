@@ -3565,7 +3565,8 @@ try {
       assert.equal(await demo.locator(".dashboard-amount").innerText(), "$3,225.93");
       assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$1,676.42"]);
       assert.equal(await demo.locator(".month-story").innerText(), english ? "$289.15 more than this time last month." : "比上个月这时多花 $289.15。");
-      // (six months of bars, each a button that says its month and what it came to)
+      // (six months of bars, each a button that says its month and what it came to; they come with the flower's own script)
+      await demo.locator(".months-row button").nth(5).waitFor();
       assert.equal(await demo.locator(".months-row button").count(), 6);
       assert.equal(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label"), english ? "Nov 2026, $3,225.93 spent" : "2026 年 11 月，花了 $3,225.93");
       const noticed = demo.locator(".dashboard-insights");
