@@ -27,6 +27,8 @@ const song = (zh: string, en: string, by: string, bpm: number, a: string, b: str
 export const DANCE_SONGS: Record<string, DanceSong> = {
   "song-gangnam-style": song("江南 Style", "Gangnam Style", "PSY", 132, "#ff5fa2", "#7a1f9e", "#7ff0ff"),
   "song-yi-xiao-jiang-hu": song("科目三", "Kemusan", "一笑江湖", 130, "#ff6a3d", "#8f1030", "#ffe14a"),
+  "song-qi-cai-yang-guang": song("广播体操", "Morning Exercises", "七彩阳光", 130, "#7cc4ff", "#2a7a4f", "#ffd84a"),
+  "flash-step": song("闪身步", "Flash Step", "安徽花鼓灯", 126, "#ff5a45", "#6e0f2a", "#ffc23d"),
   "song-macarena": song("Macarena", "Macarena", "Los del Río", 103, "#22c9c0", "#6a2fb8", "#ffd23d"),
   "song-apt": song("APT.", "APT.", "ROSÉ & Bruno Mars", 74.5, "#ff7ab0", "#b3123f", "#ffe14a"),
   "song-zui-xuan-min-zu-feng": song("最炫民族风", "Zui Xuan Min Zu Feng", "凤凰传奇", 127, "#2fd08f", "#0f5c7a", "#ffc83d"),
@@ -44,8 +46,6 @@ export const DANCE_SONGS: Record<string, DanceSong> = {
   "song-levitating": song("Levitating", "Levitating", "Dua Lipa", 103, "#b072ff", "#1f1a78", "#2ed3d9"),
   "song-cant-stop-the-feeling": song("Can't Stop the Feeling", "Can't Stop the Feeling", "Justin Timberlake", 113, "#5fc8ff", "#2a4fd8", "#ffd23d"),
   "song-ketchup": song("The Ketchup Song", "The Ketchup Song", "Las Ketchup", 92.5, "#ff7a4d", "#a3123a", "#ffd23d"),
-  "song-qi-cai-yang-guang": song("广播体操", "Morning Exercises", "七彩阳光", 130, "#7cc4ff", "#2a7a4f", "#ffd84a"),
-  "flash-step": song("闪身步", "Flash Step", "安徽花鼓灯", 126, "#ff5a45", "#6e0f2a", "#ffc23d"),
   "song-gong-xi-fa-cai": song("恭喜发财", "Gong Xi Fa Cai", "刘德华", 132, "#ff8a3d", "#b3101f", "#ffd24a", true),
   "song-hao-yun-lai": song("好运来", "Hao Yun Lai", "祖海", 112, "#ffa24a", "#c21a3a", "#ffe08a", true),
   "song-bai-xin-nian": song("拜新年", "Bai Xin Nian", "凤凰传奇", 106, "#ff7a6d", "#a3123f", "#ffd24a", true),
