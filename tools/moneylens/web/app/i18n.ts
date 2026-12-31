@@ -303,7 +303,7 @@ const STRINGS = {
   budgetsOtherOld: { zh: "还有 {n} 类那时候没花钱", en: "{n} more with no spending in that time" },
   budgetsLabel: { zh: "{category}每月预算", en: "{category} monthly budget" },
   budgetsAverage: { zh: "用平均值 {amount}", en: "Use the average, {amount}" },
-  budgetsAsIn: { zh: "照{month}的 {amount}", en: "As in {month}, {amount}" },
+  budgetsAsIn: { zh: "照 {month}的 {amount}", en: "As in {month}, {amount}" },
   budgetsSave: { zh: "保存", en: "Save" },
   budgetsRemove: { zh: "删掉这个预算", en: "Remove this budget" },
   budgetsCancel: { zh: "取消", en: "Cancel" },
