@@ -67,7 +67,7 @@ import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLE_PACK as SUPER_PACK, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { lastTitles } from "../src/party/superlatives/last";
-import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
+import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, SNATCH_MS, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { cardAt, FESTIVE, placesOf as truthPlaces, WORLD } from "../src/data/truthFestive";
 import { GUEST_DARES, type Guest } from "../src/data/truthGuests";
@@ -14905,6 +14905,164 @@ test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song
   ok(nothing(b.g("p2", "plan", { songs: songs(5, 6) })), "none for a night that's over");
   b.g("p1", "again");
   ok(b.v().plan!.songs.length === 2, "another set goes on with it");
+});
+
+test("rogue: the bathroom pass can be snatched (Steve, 12-31)", () => {
+  type RV = Extract<GameView, { id: "rogue" }>;
+  const open = (n = 4) => {
+    const t = setup(n);
+    t.act("p0", { a: "start", game: "rogue" });
+    const s = t.eng.d.game!.s as { deck: number[]; holders: Record<string, string>; wcUsed: boolean; tried?: string[] };
+    s.holders.wc = "p1";
+    const rv = (pid = "p0") => t.view<RV>(pid);
+    const it = () => {
+      const i = rv().interrupt;
+      return i?.kind === "snatch" ? i : null;
+    };
+    /** somebody goes after it and the holder takes them on: both stand ready, and the word comes `opens - clock` from now */
+    const set = (by: string) => {
+      t.g(by, "snatch");
+      t.g(it()!.holder, "take");
+      return it()!;
+    };
+    const last = () => t.pens()[t.pens().length - 1];
+    return { t, s, rv, it, set, last };
+  };
+
+  // the 8 as it comes: its holder keeps the pass, the others may come for it
+  {
+    const { t, s, rv } = open();
+    s.holders = {};
+    s.wcUsed = true;
+    s.tried = ["p2>p0"];
+    s.deck.push(7); // the eight of spades
+    t.g("p0", "draw");
+    ok(rv().holders.wc === "p0" && !rv().wcUsed && rv().tried?.length === 0, "a new 8: a fresh pass, and everyone's one try with it");
+  }
+
+  // the challenger is faster by their own phone's clock, though their tap comes in after the holder's
+  {
+    const { t, s, rv, it, set, last } = open();
+    t.g("p1", "snatch");
+    ok(!it(), "nobody snatches their own pass");
+    t.g("p2", "snatch");
+    ok(it()?.by === "p2" && it()?.holder === "p1" && it()?.phase === "dare" && it()!.endsAt === clock + SNATCH_MS.dare, "p2 is after p1's pass: will p1 take them on?");
+    ok(rv().tried?.join() === "p2", "that was p2's one try at p1");
+    const turn = rv().turn;
+    t.g(turn, "draw");
+    t.g("p1", "wc");
+    t.g("p3", "snatch");
+    ok(rv().card === null && !rv().wcUsed && it()?.by === "p2", "the table waits: no card, no going now, nobody else cuts in");
+    t.g("p2", "take");
+    t.g("p2", "slap", { ms: 100 });
+    ok(it()?.phase === "dare", "only its holder can take it up, and nobody slaps before that");
+    t.g("p1", "take");
+    const w = it()!;
+    ok(w.phase === "set" && w.opens >= clock + SNATCH_MS.tense[0] && w.opens <= clock + SNATCH_MS.tense[1] && w.endsAt === w.opens + SNATCH_MS.slap, `the word comes when it comes (${w.opens - clock} ms)`);
+    const before = t.pens().length;
+    t.advance(w.opens - clock + 330);
+    t.g("p1", "slap", { ms: 310 });
+    ok(it()?.phase === "set" && !Object.keys(it()!.slaps).length, "one slap in: the other's may be on its way, and nobody is told how fast it was");
+    t.g("p3", "slap", { ms: 1 });
+    t.advance(200);
+    t.g("p2", "slap", { ms: 250 });
+    ok(it()?.phase === "done" && it()?.won === "p2" && it()?.why === "slow" && it()?.slaps.p1 === 310 && it()?.slaps.p2 === 250, "p2's hand was faster, whatever the lines did");
+    ok(s.holders.wc === "p2" && !rv().wcUsed && t.pens().length === before, "the pass is p2's, still good for a visit; the penalty waits until everyone has seen it");
+    ok(rv().tried?.length === 0, "nobody has tried p2 yet");
+    t.advance(SNATCH_MS.won + 20);
+    ok(!it() && last().who.join() === "p1" && last().kind === "sip" && last().note?.zh === "抢票：慢了一步", "then the slower one drinks, and the table goes on");
+    // p1 comes for it back: a new holder, so a new try. p2 can't then come for p1 again
+    const w2 = set("p1");
+    t.advance(w2.opens - clock + 260);
+    t.g("p1", "slap", { ms: 240 });
+    t.g("p2", "slap", { ms: 260 });
+    ok(s.holders.wc === "p1", "and back again");
+    t.advance(SNATCH_MS.won + 20);
+    ok(rv().tried?.join() === "p2", "p2 has had their go at p1");
+    t.g("p2", "snatch");
+    ok(!it(), "so they can't go on for ever");
+  }
+
+  // as fast as each other: it stays; too early: the other one's
+  {
+    const { t, s, it, set, last } = open();
+    let w = set("p2");
+    t.advance(w.opens - clock + 300);
+    t.g("p2", "slap", { ms: 280 });
+    t.g("p1", "slap", { ms: 280 });
+    ok(it()?.won === "p1" && s.holders.wc === "p1", "as fast as each other: its holder keeps it");
+    t.advance(SNATCH_MS.won + 20);
+    ok(last().who.join() === "p2", "and the challenger drinks");
+    w = set("p3");
+    t.advance(500);
+    t.g("p1", "slap", { early: true });
+    ok(it()?.phase === "done" && it()?.why === "early" && it()?.won === "p3" && s.holders.wc === "p3", "the holder couldn't wait for the word: the pass is gone");
+    t.g("p3", "slap", { early: true });
+    ok(it()?.won === "p3", "the first to jump the gun is the one who did");
+    t.advance(SNATCH_MS.won + 20);
+    ok(last().who.join() === "p1" && last().note?.zh === "抢票：抢跑了", "too early drinks too");
+    w = set("p0");
+    t.advance(w.opens - clock - 900);
+    t.g("p0", "slap", { ms: 5 });
+    ok(it()?.why === "early" && it()?.won === "p3", "a phone that says it was in time, a second before the word, was not");
+  }
+
+  // one slaps and the other never does; neither does; the holder never answers, or lets them have it
+  {
+    const { t, s, rv, it, set } = open();
+    const w = set("p2");
+    t.advance(w.opens - clock + 400);
+    t.g("p2", "slap", {});
+    ok(it()?.phase === "set", "a slap with no time on it goes by when it came in");
+    t.advance(SNATCH_MS.line + 20);
+    ok(it()?.won === "p2" && it()?.slaps.p2 === 400, "the other one's never came: the pass is p2's");
+    t.advance(SNATCH_MS.won + 20);
+    const n = t.pens().length;
+    const w2 = set("p3");
+    t.advance(w2.endsAt - clock + 20);
+    ok(it()?.why === "nobody" && it()?.won === "p2", "nobody slapped: it stays where it was");
+    t.advance(SNATCH_MS.won + 20);
+    ok(!it() && t.pens().length === n && rv().holders.wc === "p2", "and nobody drinks");
+    t.g("p1", "snatch");
+    t.advance(SNATCH_MS.dare + 20);
+    ok(it()?.why === "given" && s.holders.wc === "p1", "the holder never answers: it goes without a fight");
+    t.advance(SNATCH_MS.won + 20);
+    t.g("p0", "snatch");
+    t.g("p1", "take", { no: true });
+    ok(it()?.why === "given" && s.holders.wc === "p0", "or they let them have it");
+    t.advance(SNATCH_MS.won + 20);
+    ok(!it() && t.pens().length === n, "and nobody drinks for that either");
+  }
+
+  // when it can't be snatched
+  {
+    const { t, s, rv, it } = open();
+    s.wcUsed = true;
+    t.g("p2", "snatch");
+    ok(!it(), "a used pass isn't worth it");
+    s.wcUsed = false;
+    t.eng.setOnline("p1", false);
+    t.g("p2", "snatch");
+    ok(!it() && !rv().tried?.length, "nor can it be taken behind the back of a phone that is asleep");
+    t.eng.setOnline("p1", true);
+    t.g("p0", "house", { rank: "8", id: "wc" });
+    ok(rv().house?.["8"] === "wc" && s.holders.wc === "p1", "the host has the 8 played the old way: the pass stays with whoever has it");
+    t.g("p2", "snatch");
+    ok(!it(), "and nobody can take it");
+    t.g("p0", "house", { rank: "8", id: "snatch" });
+    ok(!rv().house?.["8"], "back to the usual way");
+    t.g("p2", "snatch");
+    ok(it()?.by === "p2", "and it can be again");
+    t.g("p0", "house", { rank: "8", id: "sides" });
+    ok(s.holders.wc === "p1" && it()?.phase === "dare", "the 8 waits with its other ways while two people are at it");
+    t.act("p1", { a: "leave" });
+    ok(!it() && !s.holders.wc, "the holder leaves: the fight is off, and the pass goes with them");
+    // a round with a clock isn't interrupted
+    s.holders.wc = "p2";
+    (t.eng.d.game!.s as { phase: string }).phase = "garden";
+    t.g("p3", "snatch");
+    ok(!it(), "nor while a round is on");
+  }
 });
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passed");
