@@ -2,30 +2,34 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DICTIONARY } from "../src/app/dictionary";
+import { WORDS } from "../src/app/placewords";
 import { BOOK, bookOf, preview, txns } from "../src/app/ledger";
-import { CATEGORIES, classify, previewRule, type Book, type Classifiable } from "../src/core/classify";
+import { CATEGORIES, classify, entryFor, previewRule, type Book, type Classifiable } from "../src/core/classify";
 import { fold } from "../src/core/text";
 import { choose, makeRule, offerRule, shownOf, takeBack } from "../src/app/transactions";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
-const book: Book = { categories: CATEGORIES, rules: [], aliases: [], dictionary: DICTIONARY };
+const book: Book = { categories: CATEGORIES, rules: [], aliases: [], dictionary: DICTIONARY, words: WORDS };
 const txn = (description: string, more: Partial<Classifiable> = {}): Classifiable => ({ account: idOf(1), amount: -1234, description, ...more });
 
-test("400–1100 distinct, sufficiently specific phrases in built-in expense or income categories", () => {
-  assert.ok(DICTIONARY.length >= 400 && DICTIONARY.length <= 1100);
+test("1000–4000 distinct, sufficiently specific phrases in built-in expense or income categories", () => {
+  assert.ok(DICTIONARY.length >= 1000 && DICTIONARY.length <= 4000);
   const allowed = new Set([
     "housing", "utilities", "groceries", "dining", "transport", "shopping", "health", "entertainment",
     "subscriptions", "travel", "education", "family", "gifts", "insurance", "fees", "taxes", "other",
-    "pay", "benefits", "interest", "other-income",
+    "pay", "benefits", "interest", "other-income", "-",
   ]);
   const phrases = new Set<string>();
   for (const entry of DICTIONARY) {
     assert.ok(allowed.has(entry.category), entry.phrase);
-    assert.ok(CATEGORIES.some((c) => c.id === entry.category && c.kind !== "transfer"), entry.phrase);
+    // ("-": its name is known, and people file it each their own way)
+    assert.ok(entry.category === "-" || CATEGORIES.some((c) => c.id === entry.category && c.kind !== "transfer"), entry.phrase);
     const phrase = fold(entry.phrase);
-    assert.ok(phrase.replace(/ /g, "").length >= 4, entry.phrase);
+    assert.equal(phrase, entry.phrase, "kept as it is compared");
+    // (a short name, or one that is a word or a person's too, is the merchant's only where the line names nothing else)
+    assert.ok(phrase.replace(/ /g, "").length >= (entry.whole ? 2 : 4), entry.phrase);
     assert.ok(entry.name.trim(), entry.phrase);
     assert.ok(!phrases.has(phrase), `duplicate folded phrase: ${phrase}`);
     phrases.add(phrase);
@@ -34,23 +38,27 @@ test("400–1100 distinct, sufficiently specific phrases in built-in expense or 
 
 test("every entry files its own statement line and identifies the exact deciding phrase", () => {
   for (const entry of DICTIONARY) {
-    const description = `POS PURCHASE ${entry.phrase.toLowerCase()} #987 VANCOUVER BC`;
-    assert.deepEqual(classify(txn(description), book), {
+    // ("PURCHASE INTEREST" is one of them)
+    const description = `${entry.phrase.startsWith("INTEREST") ? "VISA" : "POS PURCHASE"} ${entry.phrase.toLowerCase()} #987 VANCOUVER BC`;
+    assert.deepEqual(classify(txn(description), book), entry.category === "-" ? { category: null, source: "none", merchant: entry.name } : {
       category: entry.category, source: "dictionary", by: fold(entry.phrase), merchant: entry.name,
     }, entry.phrase);
     // Removing this very entry must lose its provenance: each data rule has an effective test.
-    const without = { ...book, dictionary: DICTIONARY.filter((other) => other !== entry) };
-    assert.notEqual(classify(txn(description), without).by, fold(entry.phrase), entry.phrase);
+    assert.equal(entryFor({ description }, DICTIONARY), entry, entry.phrase);
+    const without = DICTIONARY.filter((other) => other !== entry);
+    assert.notEqual(entryFor({ description }, without)?.phrase, entry.phrase);
   }
 });
 
 test("whole-word overlaps have a strictly longer winner, independent of dictionary order", () => {
-  for (const shorter of DICTIONARY) for (const longer of DICTIONARY) {
-    if (shorter === longer || !(` ${fold(longer.phrase)} `).includes(` ${fold(shorter.phrase)} `)) continue;
-    assert.ok(fold(longer.phrase).length > fold(shorter.phrase).length, `${shorter.phrase} / ${longer.phrase}`);
-    const expected = { category: longer.category, source: "dictionary", by: fold(longer.phrase), merchant: longer.name };
-    assert.deepEqual(classify(txn(longer.phrase), { ...book, dictionary: [shorter, longer] }), expected);
-    assert.deepEqual(classify(txn(longer.phrase), { ...book, dictionary: [longer, shorter] }), expected);
+  // (the phrases are stored folded: the test above)
+  for (const longer of DICTIONARY) for (const shorter of DICTIONARY) {
+    if (shorter === longer || !longer.phrase.includes(shorter.phrase) || !` ${longer.phrase} `.includes(` ${shorter.phrase} `)) continue;
+    assert.ok(longer.phrase.length > shorter.phrase.length, `${shorter.phrase} / ${longer.phrase}`);
+    // (a name taken only where it is the whole is looked for after all the others)
+    const expected = longer.whole && !shorter.whole ? shorter : longer;
+    assert.equal(entryFor(txn(longer.phrase), [shorter, longer]), expected, `${shorter.phrase} / ${longer.phrase}`);
+    assert.equal(entryFor(txn(longer.phrase), [longer, shorter]), expected, `${shorter.phrase} / ${longer.phrase}`);
   }
 });
 
@@ -88,7 +96,8 @@ const statements: readonly [string, string, string | undefined][] = [
   ["LONDON DRUGS #456 VANCOUVER BC", "shopping", "London Drugs"],
   ["LONDON DRUGS PHARMACY #456 VANCOUVER BC", "health", "London Drugs Pharmacy"],
   ["SHOPPERS DRUG MART #987 BURNABY", "health", "Shoppers Drug Mart"],
-  ["POS COMET DENTAL CLINIC VANCOUVER", "health", "Dental Clinic"],
+  // (a kind of place, not a merchant: placewords.ts)
+  ["POS COMET DENTAL CLINIC VANCOUVER", "health", undefined],
   ["ICBC AUTOPLAN PAP", "insurance", "ICBC"],
   ["SUN LIFE PREMIUM PAP", "insurance", "Sun Life"],
   ["RECEIVER GENERAL TAX PAYMENT", "taxes", "Receiver General"],
@@ -137,18 +146,50 @@ test("ordinary wording, near matches, short ambiguous names and invented demo me
     "TRANSFER TO SAVINGS", "VISA PAYMENT THANK YOU", "CHEQUE #234",
     "SHELLY CRAFTS VANCOUVER", "UBERSON SUPPLIES", "TIM HORTONSVILLE MARKET",
     "PAYROLLING SOFTWARE", "NETFLIXISH VIDEO SHOP", "APPLE ORCHARD FRUIT STAND",
-    "COMPASS ART STUDIO", "BELL PEPPER FARM", "PRIME HARDWARE", "CANADA POST",
-    "EI CPP OAS CCB CRA IGA T&T A&W", "绒云 Rufflecloud", "芽灯 Sproutlamp",
+    "COMPASS ART STUDIO", "BELL PEPPER FARM", "PRIME LEVER",
+    "EI CPP OAS CCB CRA IGA T&T A&W", "绒云 Rufflecloud", "TARGETED ADS", "METRO COMET ANTIQUES", "BELL TOWER GALLERY", "芽灯 Sproutlamp",
     // people who share a brand's name (review): an e-Transfer is never filed as the brand
     "INTERAC E-TRANSFER FROM JOEY CHEN", "E-TRANSFER TO ZARA WONG", "EMT SENT DANIEL ROGERS", "E-TFR KIM SHAW",
     "E-TRANSFER TO PAT MICHAELS", "E-TRANSFER FROM THIERRY DUBOIS",
+    // nor is one to somebody whose name is all of a brand's
+    "INTERAC E-TRANSFER TO JOEY", "E-TRANSFER SENT CORA", "E-TRANSFER FROM MARK S", "INTERNET TRANSFER TO BELL",
   ];
   assert.ok(unknown.length >= 10);
   for (const text of unknown) assert.deepEqual(classify(txn(text), book), { category: null, source: "none" }, text);
   // A phrase cannot match inside a larger word at either end.
   for (const entry of DICTIONARY) for (const text of [`X${fold(entry.phrase)}`, `${fold(entry.phrase)}X`]) {
-    assert.equal(classify(txn(text), { ...book, dictionary: [entry] }).source, "none", text);
+    assert.equal(classify(txn(text), { ...book, dictionary: [entry], words: [] }).source, "none", text);
   }
+});
+
+test("a name that is a word or a person's too is the merchant's where the line names nothing else, wherever the shop stands", () => {
+  const is = (description: string): [string | null, string | undefined] => { const { category, merchant } = classify(txn(description), book); return [category, merchant]; };
+  for (const line of ["TARGET 00012345 BELLINGHAM", "TARGET T-1234 SPOKANE WA", "POS PURCHASE TARGET", "VISA DEBIT PURCHASE - 4821 TARGET"]) assert.deepEqual(is(line), ["shopping", "Target"], line);
+  assert.deepEqual(is("A&W #0912 BURNABY BC"), ["dining", "A&W"]);
+  assert.deepEqual(is("A & W STORE 4312 METROTOWN"), ["dining", "A&W"]);
+  assert.deepEqual(is("H & M PACIFIC CENTRE VANCOUVER BC"), ["shopping", "H&M"]);
+  assert.deepEqual(is("SQ *JOEY BURRARD"), ["dining", "JOEY"]);
+  assert.deepEqual(is("ROGERS ******1234"), ["utilities", "Rogers"]);
+  assert.deepEqual(is("BILL PAYMENT ROGERS"), ["utilities", "Rogers"]);
+  assert.deepEqual(is("MEC NORTH VANCOUVER BC"), ["shopping", "MEC"]);
+  for (const line of ["TARGET PRACTICE RANGE", "MEC WELDING LTD", "JOEY THE PLUMBER VANCOUVER", "SIMONS AND SONS"]) assert.equal(is(line)[1], undefined, line);
+});
+
+test("a number run into a name, a shop within a shop, and merchants known by name alone", () => {
+  const is = (description: string, more: Partial<Classifiable> = {}) => classify(txn(description, more), book);
+  assert.equal(is("IMPARK00012345U VANCOUVER BC").merchant, "Impark");
+  assert.equal(is("SHOPPERSDRUGMART0212").merchant, "Shoppers Drug Mart");
+  // the part of a merchant that another kind of place is, by the word that ends the name
+  assert.deepEqual(is("COSTCO OPTICAL #54 BURNABY BC"), { category: "health", source: "kind", by: "OPTICAL", merchant: "Costco Optical" });
+  assert.deepEqual(is("RICHMOND HOSPITAL PARKADE"), { category: "transport", source: "kind", by: "PARKADE", merchant: "Richmond Hospital Parkade" });
+  assert.equal(is("LANGARA GOLF COURSE VANCOUVER").category, "entertainment");
+  assert.equal(is("COSTCO WHOLESALE W548 BURNABY BC").merchant, "Costco");
+  // (a gas station's shop is not told from its pumps)
+  assert.deepEqual([is("SHELL CONVENIENCE STORE").category, is("SHELL CONVENIENCE STORE").merchant], ["transport", "Shell"]);
+  // liquor and the post are filed by the person, by the merchant's own name
+  for (const [line, merchant] of [["BC LIQUOR STORE #213 VANCOUVER BC", "BC Liquor Store"], ["LCBO/RAO #0195 TORONTO ON", "LCBO"], ["CANADA POST 123456", "Canada Post"]]) assert.deepEqual(is(line!), { category: null, source: "none", merchant }, line);
+  // where the bank says what kind of merchant it is, that files them
+  assert.equal(is("CANADA POST", { trade: "Stationery Stores" }).category, "shopping");
 });
 
 test("personal choice, pairs, rules and aliases precede the shipped dictionary; AI is unnecessary", () => {
