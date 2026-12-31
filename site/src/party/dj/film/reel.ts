@@ -29,6 +29,18 @@ export type FilmHead = {
   far: number;
   /** each picture's bytes, in order */
   sizes: number[];
+  /**
+   * 1 when one picture more than `frames` comes after them, the first of the film that goes on
+   * from here (films.ts `part`): she moves from the last frame into it, not back to this one's start. A longer dance's last
+   * film has 0, and stands in its last frame till the next dance; a loop doesn't say.
+   */
+  over?: 0 | 1;
+  /**
+   * How far to the side her hips are in each frame, metres from the middle of the dance. The camera goes with them, so in the
+   * pictures her hips stay in the middle; put back where they were, it's her feet that stand still (Dec 31: without it they
+   * slid under her as her weight went from one to the other, 57 cm a second in the salsa). (With `over`, one more.)
+   */
+  travel?: number[];
 };
 export type FilmFile = { head: FilmHead; bytes: Uint8Array; at: number[] };
 
@@ -42,7 +54,7 @@ export function readFilm(buf: ArrayBuffer): FilmFile {
     at.push(o);
     o += s;
   }
-  if (o > buf.byteLength || head.sizes.length !== head.frames) throw new Error(`${head.id}: film short`);
+  if (o > buf.byteLength || head.sizes.length !== head.frames + (head.over ?? 0)) throw new Error(`${head.id}: film short`);
   return { head, bytes: new Uint8Array(buf), at };
 }
 export async function fetchFilm(url: string): Promise<FilmFile> {
@@ -84,13 +96,28 @@ export class Reel {
   frameAt(beat: number): number {
     return this.place(beat).frame;
   }
-  /** The frame at `beat`, how far she is from it to the one after (0 to 1), and which that is. */
-  place(beat: number): { frame: number; on: number; then: number } {
-    const { beats, frames } = this.film.head;
-    const x = Math.min(frames - 1e-6, ((((beat % beats) + beats) % beats) / beats) * frames);
+  /** The frame at `beat`, how far she is from it to the one after (0 to 1), which that is, and how many frames on from it (a film that's no loop: her last frame, once it's over). */
+  place(beat: number): { frame: number; on: number; then: number; apart: number } {
+    const { beats, frames, over } = this.film.head;
+    const once = over !== undefined;
+    const x = Math.min(frames - 1e-6, ((once ? Math.min(Math.max(beat, 0), beats) : ((beat % beats) + beats) % beats) / beats) * frames);
     const f = Math.floor(x);
     const frame = f - (f % this.step);
-    return { frame, on: (x - frame) / this.step, then: (frame + this.step) % frames };
+    const apart = Math.min(this.step, frames - frame);
+    const then = frame + apart;
+    if (then < frames || over) return { frame, on: (x - frame) / apart, then, apart };
+    return once ? { frame, on: 0, then: frame, apart } : { frame, on: (x - frame) / apart, then: 0, apart };
+  }
+  /** Whether it's danced to its end (a loop never is). */
+  over(beat: number): boolean {
+    return this.film.head.over !== undefined && beat >= this.film.head.beats;
+  }
+  /** How far to the side she is at `beat`, metres. */
+  aside(beat: number): number {
+    const t = this.film.head.travel;
+    if (!t) return 0;
+    const x = this.place(beat);
+    return (t[x.frame] ?? 0) + ((t[x.then] ?? 0) - (t[x.frame] ?? 0)) * x.on;
   }
   /** The picture of frame `i`, if it's ready. */
   get(i: number): Picture | null {
@@ -101,9 +128,11 @@ export class Reel {
    * next ones are asked for, the ones gone by let go.
    */
   at(i: number): { picture: Picture; frame: number; late: number } | null {
-    const n = this.film.head.frames;
+    const { frames: n, over } = this.film.head;
     const s = this.step;
-    for (let k = 0; k < AHEAD; k++) this.ask((i + k * s) % n);
+    // (past the end of one that's no loop there's only the picture it goes on into)
+    for (let k = 0; k < AHEAD; k++) if (over === undefined || i + k * s < n) this.ask((i + k * s) % n);
+    if (over && i + AHEAD * s > n) this.ask(n);
     let got: { picture: Picture; frame: number; late: number } | null = null;
     for (let back = 0; back < n && !got; back += 1) {
       const j = (i - back + n) % n;
@@ -112,7 +141,7 @@ export class Reel {
       if (back > 24) break;
     }
     for (const [j, p] of this.ready) {
-      const ahead = (j - i + n) % n;
+      const ahead = j === n ? n - i : (j - i + n) % n;
       if (ahead >= AHEAD * s && j !== got?.frame) {
         this.ready.delete(j);
         if ("close" in p) p.close();
@@ -122,10 +151,10 @@ export class Reel {
   }
   /** Whether the first frames from `i` on are ready (before she's shown, or changed to). */
   has(i: number, many = 3): boolean {
-    const n = this.film.head.frames;
+    const { frames: n, over } = this.film.head;
     let all = true;
     for (let k = 0; k < many; k++) {
-      const j = (i + k * this.step) % n;
+      const j = over === undefined ? (i + k * this.step) % n : Math.min(i + k * this.step, n - 1);
       if (!this.ready.has(j)) {
         all = false;
         this.ask(j);

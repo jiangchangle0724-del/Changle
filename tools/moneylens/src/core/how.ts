@@ -100,6 +100,8 @@ function takeApart(wording: string): Said {
   const first = /^[^\p{L}\p{N}]*([\p{L}\p{N}]+)/u.exec(whole.who);
   if (!first) return whole;
   const begins = unaccented(first[1]!), teller = /^[A-Z]{1,3}\d{2,4}$/.test(begins);
+  // (one bank's word for a move between two of its accounts: "TF 0004#1234-567")
+  if (begins === "TF" && /^[^\p{L}\p{N}]*TF\s+\d/iu.test(whole.who)) return { how: whole.who.trim(), who: "", itself: false };
   if (!teller && !MEANS.has(begins) && !DONE.has(begins) && begins !== "POINT" && begins !== "C" && begins !== "PAIE") return whole;
   const tokens = tokensOf(wording, start), at = (i: number): string => tokens[i]?.word ?? "";
   // a machine's or a teller's code before a transfer: "CN123 TFR-TO C/C"
@@ -142,6 +144,8 @@ function takeApart(wording: string): Said {
   if (ITSELF.has(at(next)) || ITSELF.has(at(next + 1))) return whole;
 
   const how = (upTo: number): string => wording.slice(tokens[from]!.from, tokens[upTo - 1]!.to);
+  // an account of the person's own, by its kind or its number: "TRSF FROM/DE ACCT/CPT 1234-XXXX-567"
+  if (MOVED.has(done) && next < tokens.length && tokens.slice(next).every((t) => isOwn(t.word))) return { how: wording.slice(tokens[from]!.from).trim(), who: "", itself: false };
   // ("C/C": a card of the person's own)
   if (next < tokens.length && tokens.slice(next).every((t) => t.word.length < 2)) return { how: wording.slice(tokens[from]!.from).trim(), who: "", itself: true };
   // cash from a machine is at a place, not from anybody; a payment's thanks name nobody
@@ -167,7 +171,11 @@ export const isKind = (wording: string): boolean => {
 export function howName(how: string): string {
   const tokens = tokensOf(how, 0).filter((t) => !t.number), at = (i: number): string => tokens.at(i)?.word ?? "";
   const point = tokens.findIndex((t, i) => t.word === "POINT" && tokens[i + 1]?.word === "OF" && tokens[i + 2]?.word === "SALE");
-  const some = point >= 0 ? tokens.slice(point, point + 3)
+  const moved = tokens.findIndex((t) => MOVED.has(t.word) || t.word === "TF"), own = moved >= 0 && tokens.every((t) => OWN.has(t.word));
+  // (to an account of the person's own: by what means, and all it says of that account; a bank's code by itself says nothing)
+  if (own && tokens.every((t) => CODES.has(t.word))) return "Transfer";
+  const some = own ? tokens.slice(Math.max(0, moved - (at(Math.max(0, moved - 1)) === "BANKING" ? 2 : moved && MEANS.has(at(moved - 1)) ? 1 : 0)), moved + 5)
+    : point >= 0 ? tokens.slice(point, point + 3)
     : MOVED.has(at(at(0) === "E" ? 1 : 0)) ? tokens.slice(0, 4)
     : tokens.slice(tokens.length > 3 && (at(-3) === "BANKING" || at(-3) === "MACHINE") ? -2 : -3);
   // ("TRANSFER TO ****4321": with the number left out, "to" says nothing)
@@ -181,3 +189,46 @@ export function moveName(how: string): string {
   if (at < 0) return how;
   return how.slice(tokens[at > 0 && tokens[at - 1]!.word === "E" ? at - 1 : at]!.from).trim();
 }
+
+/** A move, in a bank's words; "TF" is one bank's whole word for it, with an account's number after it. */
+const A_MOVE = / (?:TRANSFER|TRANSFERS|TRANSFERT|TFR|TRF|TRSF|TRNSF|TRSFR|XFER|XFR|VIREMENT|TF(?= \d)) /;
+/** Money sent to somebody by their address. */
+const E_TRANSFER = / (?:E (?:TRANSFER|TRANSFERT|TFR|TRF)|ETRANSFER|ETFR|ETRF|ETRNSFR|EMT|EMAIL (?:MONEY )?(?:TRANSFER|TFR|TRF|TRFS)|INTERAC (?:TRANSFER|TFR|TRF|VIREMENT)|VIREMENT INTERAC) /;
+/** Are these words (folded, a space at either end) an e-transfer's? */
+export const isETransfer = (hay: string): boolean => E_TRANSFER.test(hay);
+/**
+ * What can stand beside a move's word and still name nobody: which way, by what means, and the kinds of account a
+ * person has of their own. ("Electronic" is not among them: "electronic funds transfer" is how a bill is paid, and pay.)
+ */
+const OWN = set(
+  "TRANSFER TRANSFERS TRANSFERT TFR TRF TRSF TRNSF TRSFR XFER XFR VIREMENT TF TO FROM VERS DE DU A AU IN OUT BETWEEN ENTRE AND ET DR CR FR DEBIT CREDIT MEMO REF NO " +
+  "ONLINE INTERNET MOBILE TELEPHONE TEL BRANCH BANKING BANK FUNDS CUSTOMER SCHEDULED AUTOMATIC AUTO RECURRING MB PC WWW WITHDRAWAL DEPOSIT EN LIGNE ACCESD MY OWN MON MES LINKED OVERDRAFT PROTECTION " +
+  "SAVINGS SAVING SAV CHEQUING CHECKING CHQ CHEQ CHK EPARGNE CHEQUES ACCOUNT ACCOUNTS ACCT ACCTS ACC COMPTE COMPTES CPT FOLIO FOLIOS INVESTMENT INVESTMENTS INVESTING TFSA CELI RRSP REER RESP REEE " +
+  "FHSA CELIAPP GIC CPG LOC LINE OF MARGE HIGH INTEREST JOINT US USD DOLLAR SELF",
+);
+/** Is this one of those words, or a number of an account's, masked or not? */
+const isOwn = (word: string): boolean => OWN.has(word) || /\d/.test(word) || /^X+$/.test(word) || OWN.has(unaccented(word));
+const CODES = set("TF TFR TRF TRSF XFER XFR TO FROM FR");
+/** ("funds transfer pay", "funds transfer credit": what was done stands after it) */
+const BY_FUNDS = / FUNDS TRANSFER (?:PAY|PAYROLL|PAYMENT|PRE|PREAUTHORIZED|DEBIT|CREDIT|DEPOSIT) /;
+/**
+ * Do these words (folded, a space at either end) say that money went to another account of the person's own, or came
+ * from one: a move that names nobody, only accounts, by their kind or their number ("TRANSFER TO SAVINGS", "TFR-TO
+ * 1234567", "TRSF FROM/DE ACCT/CPT 1234-XXXX-567")? One sent to an address is none, unless it says "self"; one to a
+ * card is a card's payment (`paysACard`).
+ */
+export function betweenOwn(hay: string): boolean {
+  if (!A_MOVE.test(hay) || BY_FUNDS.test(hay)) return false;
+  const self = hay.includes(" SELF ");
+  if (!self && isETransfer(hay)) return false;
+  return hay.trim().split(" ").every((word) => isOwn(word) || (self && (word === "E" || word === "INTERAC")));
+}
+
+/** A credit card named; and that it is paid, or money moved to it. A debit card's purchases name a card too, and are not that. */
+const CARD_NAMED = / (?:VISA|MASTERCARD|MASTER CARD|MC|AMEX|AMERICAN EXPRESS|CREDIT CARD|CREDIT CARDS|CR CARD|CARTE DE CR[EÉ]DIT) |信用卡/;
+const CARD_PAYING = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|PAY|TRANSFER|TRANSFERT|TFR|TRF|TRSF|XFER|XFR|VIREMENT) |还款|還款|还卡|還卡/;
+const CARD_BY_C = / (?:TRANSFER|TFR|TRF|TRSF) TO C C /;
+const DEBIT_CARD = / (?:VISA DEBIT|DEBIT VISA|MASTERCARD DEBIT|DEBIT MASTERCARD|DEBIT CARD|PURCHASE|ACHAT) /;
+export const namesACard = (hay: string): boolean => (CARD_NAMED.test(hay) || CARD_BY_C.test(hay)) && !DEBIT_CARD.test(hay);
+/** Do these words (folded, a space at either end), of money out of another account, say that a credit card was paid? */
+export const paysACard = (hay: string): boolean => namesACard(hay) && (CARD_PAYING.test(hay) || CARD_BY_C.test(hay)) && !isETransfer(hay);

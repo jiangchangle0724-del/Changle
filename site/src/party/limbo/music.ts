@@ -1,5 +1,5 @@
-import { useEffect, useRef, type RefObject } from "react";
-import { burst, bus, crash, ctxTimeAt, isHushed, snare, tom, tone, type Bus } from "../../lib/audio/engine";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { burst, bus, crash, ctxTimeAt, isHushed, onAudioReset, onAudioState, snare, tom, tone, type Bus } from "../../lib/audio/engine";
 import { GROOVES, playStep, v, type Style } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import type { Grid } from "./coach";
@@ -119,12 +119,35 @@ export function startLimboMusic(level: number, opts: { startPerf?: number; volum
 }
 
 /**
+ * Goes up when what plays here has to start over: a big screen has just come to the table and has the sound from now on,
+ * or it has gone; or this phone's sound was made anew (an iPhone that had lost it: lib/audio/core.ts). In the middle of a
+ * bar the phones used to play on beside the big screen, or stay silent, until the next one.
+ */
+export function useSoundTurn(): number {
+  const [n, turn] = useState(0);
+  useEffect(() => {
+    let was = isHushed();
+    const undo = [
+      onAudioReset(() => turn((k) => k + 1)),
+      onAudioState(() => {
+        if (was === isHushed()) return;
+        was = !was;
+        turn((k) => k + 1);
+      }),
+    ];
+    return () => undo.forEach((f) => f());
+  }, []);
+  return n;
+}
+
+/**
  * The band while `playing`, at this bar's level (it changes gear when the level does), on the grid
  * from `anchor()` (performance time; online, the table's shared moment). Returns the grid, for the
  * coach.
  */
 export function useLimboMusic(playing: boolean, level: number, anchor: () => number): RefObject<Grid | null> {
   const grid = useRef<Grid | null>(null);
+  const turn = useSoundTurn();
   useEffect(() => {
     if (!playing) return;
     const startPerf = anchor();
@@ -133,7 +156,7 @@ export function useLimboMusic(playing: boolean, level: number, anchor: () => num
     grid.current = h?.grid ?? (isHushed() ? { originPerf: startPerf, beatMs: (60 / limboStyle(level).bpm) * 1000 } : null);
     return () => h?.stop(0.4);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, level]);
+  }, [playing, level, turn]);
   return grid;
 }
 

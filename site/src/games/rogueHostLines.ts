@@ -1,7 +1,7 @@
 /** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */
 export type HostFile = { file: string; lines: Record<string, [number, number]> };
 
-export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" | "cam", HostFile>> = {
+export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" | "cam" | "wc", HostFile>> = {
   zh: {
     base: {
       file: "/sounds/rogue/host-zh.mp3",
@@ -91,6 +91,15 @@ export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" |
         steady: [4.338, 1.476],
       },
     },
+    wc: {
+      file: "/sounds/rogue/host-zh-wc.mp3",
+      lines: {
+        snatch: [0.1, 2.588],
+        duel: [2.888, 1.556],
+        stolen: [4.643, 1.914],
+        kept: [6.757, 1.739],
+      },
+    },
   },
   en: {
     base: {
@@ -178,6 +187,15 @@ export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" |
         caught: [0.1, 1.112],
         both: [1.412, 1.119],
         steady: [2.731, 1.189],
+      },
+    },
+    wc: {
+      file: "/sounds/rogue/host-en-wc.mp3",
+      lines: {
+        snatch: [0.1, 2.113],
+        duel: [2.413, 1.263],
+        stolen: [3.876, 1.331],
+        kept: [5.408, 1.612],
       },
     },
   },

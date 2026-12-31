@@ -16,6 +16,7 @@ import { balances, bcDay, type Expense } from "../../../site/src/split/core";
 import { dayName } from "../../../site/src/split/format";
 import { viewKeyOf } from "../../../site/src/split/viewKey";
 import { FILE_MAX, KEY_HEADER, LIVE_PROTOCOL, NEXT_HEADER, OWNER_HEADER, VIEW_HEADER, type AutoReminds, type Files, type InviteSent, type MineBody, type MyFiles, type MyInvites, type MyLedgers, type MyPeople, type OwnMail, type ItemsReply, type Push, type Pushed, type ReadReply, type Reminded, type RemindedAll, type Since, type Snapshot, type Stored, type Thanking, type Thanks } from "../src/room/protocol";
+import { later } from "../src/room/thanks";
 import { SESSION, STRANGER } from "./accounts";
 
 const PORT = 8794;
@@ -856,7 +857,8 @@ test("the owner deletes a ledger: gone for everyone, and off the owner's list", 
 /** 催一下 by mail: a reminder asked for, and what the stand-in's mail door was handed since last asked. */
 const reminding = (id: string, key: string | null, body: unknown, headers: Record<string, string>) => call<Reminded>("POST", `/ledgers/${id}/remind`, key, body, headers);
 const mailsSent = async () => (await call<Record<string, unknown>[]>("POST", "/test/mails", null, {})).data;
-const doorIs = (is: "open" | "full" | "down" | "once") => call("POST", "/test/door", null, { is });
+/** How the stand-in's mail door answers from now on; full: with `more`, it says it has more in so many ms. */
+const doorIs = (is: "open" | "full" | "down" | "once", more?: number) => call("POST", "/test/door", null, { is, ...(more === undefined ? {} : { in: more }) });
 /** A ledger that owes Steve ("s"): $30 he paid for three, so 小王 and 阿美 owe him $10 each; kept by an account of its own as Steve. */
 async function owing() {
   const { id, key } = await make();
@@ -955,6 +957,10 @@ test("催一下 by mail: the day's allowances, and what didn't go out gives back
   const ask = { member: "w", to: `wang-${tag}@example.com`, lang: "zh" };
   await doorIs("full");
   assert.deepEqual(await reminding(id, key, ask, steve.headers), { status: 429, data: { error: "today" } }, "the site's reminders for today are used up");
+  await doorIs("full", 3_600_000);
+  const told = (await reminding(id, key, ask, steve.headers)) as { status: number; data: { error?: string; in?: number } };
+  assert.deepEqual([told.status, told.data.error], [429, "today"]);
+  assert.ok(told.data.in! > 3_500_000 && told.data.in! <= 3_600_000, "and in how long there are more");
   await doorIs("down");
   assert.deepEqual(await reminding(id, key, ask, steve.headers), { status: 503, data: { error: "mail" } }, "the mail didn't go out");
   await doorIs("open");
@@ -970,9 +976,9 @@ test("催一下 by mail: the day's allowances, and what didn't go out gives back
   const fourth = await owing();
   assert.deepEqual(await reminding(fourth.id, fourth.key, ask, fourth.steve.headers), { status: 429, data: { error: "limit" } }, "a fourth to that address today: no");
   assert.equal((await reminding(fourth.id, fourth.key, { ...ask, to: `wang2-${tag}@example.com` }, fourth.steve.headers)).status, 200, "and it didn't use up 小王's one a day in that ledger");
-  // an account sends ten a day
+  // an account sends twenty a day
   const many: { id: string; key: string }[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 11; i++) {
     const one = await make();
     await call("POST", `/ledgers/${one.id}/changes`, one.key, { changes: [expense("e1")] });
     assert.equal((await call("PUT", `/me/ledgers/${one.id}`, one.key, { me: "s" }, amy.headers)).status, 200);
@@ -982,12 +988,12 @@ test("催一下 by mail: the day's allowances, and what didn't go out gives back
   for (const one of many) {
     for (const member of ["w", "m"]) {
       const got = await reminding(one.id, one.key, { member, to: `a${sent}-${tag}@example.com`, lang: "zh" }, amy.headers);
-      assert.equal(got.status, sent < 10 ? 200 : 429, `the ${sent + 1}th from one account`);
-      if (sent >= 10) assert.deepEqual(got.data, { error: "limit" });
+      assert.equal(got.status, sent < 20 ? 200 : 429, `the ${sent + 1}th from one account`);
+      if (sent >= 20) assert.deepEqual(got.data, { error: "limit" });
       sent++;
     }
   }
-  assert.equal((await mailsSent()).length, 13, "three to 小王's address, one to another, and Amy's ten");
+  assert.equal((await mailsSent()).length, 23, "three to 小王's address, one to another, and Amy's twenty");
 });
 
 /** 提醒所有还没转的人: several asked for at once, and what came of each. */
@@ -1067,6 +1073,10 @@ test("提醒所有还没转的人: one that didn't go is tried again, and what d
   const { id, key, steve, to, ask } = await dinner();
   await doorIs("full");
   assert.deepEqual((await remindingAll(id, key, ask("m", "j"), steve.headers)).data, { reminded: { m: "today", j: "today" } }, "the site's mails for today are used up");
+  await doorIs("full", 1_800_000);
+  const told = (await remindingAll(id, key, ask("m", "j"), steve.headers)).data;
+  assert.deepEqual(told.reminded, { m: "today", j: "today" });
+  assert.ok(told.in! > 1_700_000 && told.in! <= 1_800_000, "and in how long there are more");
   await doorIs("down");
   assert.deepEqual((await remindingAll(id, key, ask("m", "j"), steve.headers)).data, { reminded: { m: "mail", j: "mail" } }, "nothing takes them");
   await doorIs("open");
@@ -1074,14 +1084,14 @@ test("提醒所有还没转的人: one that didn't go is tried again, and what d
   await doorIs("once");
   assert.deepEqual((await remindingAll(id, key, ask("m", "j"), steve.headers)).data, { reminded: { m: "sent", j: "sent" } }, "the first didn't go the first time: once more, and none of that used up anybody's one a day");
   assert.deepEqual((await mailsSent()).map((mail) => mail.to), [to("j"), to("m")]);
-  // past the account's ten a day: said of those past it, and the rest have gone
+  // past the account's twenty a day: said of those past it, and the rest have gone
   const all: Record<string, string>[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 10; i++) {
     const one = await dinner();
     assert.equal((await call("PUT", `/me/ledgers/${one.id}`, one.key, { me: "s" }, steve.headers)).status, 200);
     all.push((await remindingAll(one.id, one.key, one.ask("m", "j"), steve.headers)).data.reminded);
   }
-  assert.deepEqual(all, [...Array.from({ length: 4 }, () => ({ m: "sent", j: "sent" })), { m: "limit", j: "limit" }], "two before, and eight now");
+  assert.deepEqual(all, [...Array.from({ length: 9 }, () => ({ m: "sent", j: "sent" })), { m: "limit", j: "limit" }], "two before, and eighteen now");
 });
 
 /** 收到钱，发邮件谢谢: "I got this payment", the account's people, and its thank-yous sent as if `later` ms had gone by. */
@@ -1268,6 +1278,15 @@ test("收到钱，发邮件谢谢: a day's mails used up goes the next day; a do
     assert.equal((await thanking(other.id, other.key, { transfer: "paid-w", lang: "zh", hand: true }, other.steve.headers)).data.state, i < 4 ? "sent" : "later", `to that address, the ${i + 2}th today`);
   }
   assert.equal((await mailsSent()).length, 4);
+  // the door says when it has more: then, the same day (unless that is in the night)
+  await people({ people: book(id, { 阿美: `mei-${tag}@example.com` }) }, steve.headers);
+  await paying(id, key, { id: "paid-m5", from: "m", amount: 500 });
+  await doorIs("full", 1_800_000);
+  const now = Date.now();
+  const soon = (await thanking(id, key, { transfer: "paid-m5", lang: "zh", hand: true }, steve.headers)).data;
+  assert.equal(soon.state, "later");
+  assert.ok(Math.abs(soon.in - (later(now, now + 1_800_000) - now)) < 10_000, `in ${soon.in} ms`);
+  await doorIs("open");
   // the account deleted: its people go, and what was still to go
   await paying(id, key, { id: "paid-w9", from: "w", amount: 5 });
   assert.equal((await thanking(id, key, { transfer: "paid-w9", lang: "zh" }, steve.headers)).data.state, "waiting");
@@ -1429,6 +1448,14 @@ test("过几天没转，自动提醒一次: no email yet, one there is no sendin
   assert.deepEqual((await mailsSent()).map((m) => m.to), ["self"]);
   await lookAt(next.steve.id, eleven(4));
   assert.deepEqual((await mailsSent()).map((m) => m.to), [next.to("m"), next.to("j")]);
+  // and when the door says it has more the same day: then
+  const third = await mailed();
+  await auto(third.id, third.key, three_days, third.steve.headers);
+  await doorIs("full", eleven(2, 2 * 60) - Date.now());
+  await lookAt(third.steve.id, eleven(2));
+  await doorIs("open");
+  assert.deepEqual([await lookAt(third.steve.id, eleven(2, 2 * 60 - 1)), await lookAt(third.steve.id, eleven(2, 2 * 60 + 1))], [0, 1]);
+  assert.deepEqual((await mailsSent()).map((m) => m.to), ["self"]);
 });
 
 test("过几天没转，自动提醒一次: who may, for whom, and where it stops", async () => {

@@ -23,11 +23,30 @@ export type From = { flag: string; place: T; name: T };
 /** 天意 (kingFate.ts): what the order turns out to be, with {x} {y} {z} in it, and the reels they come off. */
 export type Fate = { order: T; reels: readonly (readonly T[])[] };
 /**
+ * A turn of another of the site's games (kingPlay.ts): one word of 你画我猜, or three songs of 猜歌名. Its own screens
+ * come up over the court, and the court is back when it's over (party/king/play/).
+ */
+export type Play = {
+  game: "draw" | "tune";
+  /** draw: nobody but {b} may guess. (Else everybody but the ones called: a second one is busy with the first) */
+  only?: true;
+  /** who pays when it goes wrong, by itself, and how much: a sip, or two (none: the order says what they do) */
+  pay?: 1 | 2;
+  /** and only this one of the ones called */
+  payer?: "a" | "b";
+  /** the king pays this much when it goes right */
+  king?: 1 | 2;
+  /** something is left to do once it's over: when it went wrong, when it went right, either way */
+  then?: "lose" | "win" | "any";
+  /** tune: the record (data/records.ts); none: the one everybody at this table knows */
+  rec?: string;
+};
+/**
  * `toy`: the site's 3D toy that stands for it (public/art/v1/thumb). `custom`: the order when the table plays
  * for its own penalty instead of drinks. `season`: only on those nights. `fate`: its own words only tease.
  */
-/** `dance`: they dance it, taught on the spot (kingDance.ts); `all`: everyone at the table, whatever their number */
-export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: string; custom?: T; season?: Season; from?: From; fate?: Fate; dance?: string; all?: true };
+/** `dance`: they dance it, taught on the spot (kingDance.ts); `play`: a turn of another game; `all`: everyone at the table, whatever their number */
+export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: string; custom?: T; season?: Season; from?: From; fate?: Fate; dance?: string; all?: true; play?: Play };
 
 /**
  * One order as it's written down in kingHot.ts: id, picture, Chinese, English, and both again for a table with

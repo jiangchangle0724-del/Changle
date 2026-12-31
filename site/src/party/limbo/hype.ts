@@ -1,5 +1,5 @@
 import { bus, type Bus } from "../../lib/audio/engine";
-import type { Lang } from "./voice";
+import { clipAt, type Lang } from "./voice";
 
 /**
  * The announcer (Steve, 2026-12-04: 「类似英雄联盟激情澎湃的声音，unbelievable、unstoppable、so
@@ -47,42 +47,20 @@ export const hypeTier = (angle: number): HypeTier => (angle >= 79 ? 4 : angle >=
 export const hypeUrl = (id: string, lang: Lang) => `/sounds/limbo/hype/${lang === "en" ? "" : `${lang}/`}${id}.mp3`;
 
 type Clips = Map<string, AudioBuffer>;
-const loaded = new Map<string, Promise<Clips>>();
-
-/** Every line of a language decoded once per sample rate (a line that isn't there is left out). */
-function clips(b: Bus, lang: Lang): Promise<Clips> {
-  const key = `${lang}@${b.c.sampleRate}`;
-  let p = loaded.get(key);
-  if (!p) {
-    p = Promise.all(
-      HYPE_LINES.map(async (l): Promise<[string, AudioBuffer | null]> => {
-        try {
-          const res = await fetch(hypeUrl(l.id, lang));
-          if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return [l.id, null];
-          return [l.id, await b.c.decodeAudioData(await res.arrayBuffer())];
-        } catch {
-          return [l.id, null];
-        }
-      }),
-    ).then((pairs) => new Map(pairs.filter((x): x is [string, AudioBuffer] => !!x[1])));
-    loaded.set(key, p);
-  }
-  return p;
-}
-
+/** the lines of each language that have come (one that isn't there is left out; what a weak signal lost is asked for again: `clipAt`) */
 const ready: Partial<Record<Lang, Clips>> = {};
 let lastId = "";
 
 function load(b: Bus, lang: Lang) {
-  void clips(b, lang).then((c) => {
-    ready[lang] = c;
+  void Promise.all(HYPE_LINES.map(async (l) => [l.id, await clipAt(b, hypeUrl(l.id, lang))] as const)).then((all) => {
+    ready[lang] = new Map(all.filter((x): x is [string, AudioBuffer] => !!x[1]));
   });
 }
 
 /** Start the lines loading (when the game starts, so the first shout isn't late). */
 export function preloadHype(lang: Lang) {
   const b = bus();
-  if (b && !ready[lang]) load(b, lang);
+  if (b) load(b, lang);
 }
 let playing: AudioBufferSourceNode | null = null;
 const MUSIC_GAIN = 0.8; // the engine's music bus at rest (coach.ts has the same)

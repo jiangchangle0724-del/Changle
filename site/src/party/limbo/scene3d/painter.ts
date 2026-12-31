@@ -6,6 +6,7 @@ import { SKIN, type Look } from "./looks";
 import type { Festive } from "../season";
 import type { Fireworks } from "./fireworks";
 import { pressed } from "./hats";
+import { STEP_DEEP } from "./places";
 import { CONE, HAT, HEAD } from "./shapes";
 import { BAR_LEN, PEGS, POLE_H } from "./stands";
 
@@ -23,7 +24,7 @@ export type Painter = {
   size(w: number, h: number, dpr: number): void;
   /** One person's picture, for this frame. */
   person(rig: Rig, look: Look, face: Face, phone: boolean, scale: number, /** how far up their hat stands (0: they have none) */ hat: number): void;
-  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; fire: Fireworks; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean; float: Float; festive: Festive }): void;
+  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; /** the steps at the back of the photo: as wide and as tall as they're scaled */ risers: THREE.Object3D[]; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; fire: Fireworks; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean; float: Float; festive: Festive }): void;
 };
 
 /** The outline round some points (the ones inside left out), in order. */
@@ -433,6 +434,27 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
               g.strokeStyle = o.gel;
               g.lineWidth = 0.022 * top.k;
               g.stroke();
+            },
+          });
+        }
+        for (const r of o.risers) {
+          if (!r.visible || r.position.y <= 0) continue;
+          const [half, front, back] = [r.scale.x / 2, r.position.z + STEP_DEEP / 2, r.position.z - STEP_DEEP / 2];
+          const at = (s: number, y: number, z: number) => spot(v.set(r.position.x + s * half, y, z));
+          const [a, b, c1, d, e, f] = [at(-1, 0, front), at(1, 0, front), at(1, r.position.y, front), at(-1, r.position.y, front), at(1, r.position.y, back), at(-1, r.position.y, back)];
+          const area = (g: CanvasRenderingContext2D, color: string, ...p: { x: number; y: number }[]) => {
+            g.fillStyle = color;
+            g.beginPath();
+            p.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+            g.closePath();
+            g.fill();
+          };
+          out.push({
+            d: a.d + STEP_DEEP + 0.4,
+            paint: (g) => {
+              area(g, shade(STEEL, 0.1), d, c1, e, f);
+              area(g, STEEL, a, b, c1, d);
+              line(g, d, c1, 0.011, o.gel);
             },
           });
         }

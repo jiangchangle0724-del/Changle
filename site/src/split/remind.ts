@@ -29,6 +29,13 @@ export type Reminder = {
   link?: string | null;
 };
 
+const MINUTE = 60_000;
+/**
+ * With no mails left, from when one can go again, as it is said: when the site has more (the server says; without that, as
+ * the mail service's next day begins, UTC's), and up to the five minutes after it.
+ */
+export const mailsAgain = (more: number | undefined, now: number) => Math.ceil((more ?? (Math.floor(now / (1440 * MINUTE)) + 1) * 1440 * MINUTE) / (5 * MINUTE)) * 5 * MINUTE;
+
 const CONTACTS = "lazysusan.split.contacts.v1";
 const REMINDED = "lazysusan.split.reminded.v1";
 /** The most people kept: past it, the ones least lately kept go. */

@@ -1,7 +1,8 @@
 // C17: every person, account, statement and word below is invented (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOOK, bookOf, groupOf, madeAt, preview, txns } from "../src/app/ledger";
+import { BOOK, bookOf, groupOf, madeAt, txns } from "../src/app/ledger";
+import { preview } from "../src/app/incoming";
 import { addLine, NOTE_MAX, putBack, removeLine, removeTwice, splitLine, twice, type Entered, type Part } from "../src/app/transactions";
 import { summarize } from "../src/core/analytics";
 import type { Txn } from "../src/core/model";

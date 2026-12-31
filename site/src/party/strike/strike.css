@@ -212,9 +212,9 @@
   justify-content: center;
   gap: var(--space-3);
   min-height: 40px;
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--r-pill);
-  background: var(--glass);
+  padding: var(--space-1) var(--space-6);
+  /* (a shade without an edge: a plate with one cut the lanterns behind it in half) */
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--night) 78%, transparent) 35%, transparent);
   color: var(--color-text);
   font-size: var(--text-md);
   font-weight: 700;
@@ -383,7 +383,7 @@
   --heat: var(--color-text-3);
 }
 .sk-load > [data-heat="warm"] {
-  --heat: color-mix(in oklab, var(--stop) 78%, var(--night));
+  --heat: color-mix(in oklab, var(--gel-tangerine) 52%, var(--night));
 }
 .sk-load > [data-heat="hot"] {
   --heat: var(--gel-tangerine);
@@ -401,7 +401,26 @@
   animation: sk-in var(--dur-enter) var(--ease-out);
 }
 
-/* two people face to face: the bar's buttons stay out of the far one's fire */
+/* (held sideways the table fills the screen, and the beads on its rail are easy to count) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .sk > .sk-load {
+    display: none;
+  }
+}
+
+/* two people face to face, or a short screen: what they are told lies on the lane before them, not over their fires */
+.sk[data-duo] > .sk-tip {
+  bottom: 23dvh;
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .sk > .sk-tip {
+    bottom: 25dvh;
+  }
+}
+.sk[data-duo] > .sk-tip.is-far {
+  top: calc(var(--safe-top) + var(--bar-h) + 19dvh);
+  bottom: auto;
+}
 .sk[data-duo][data-phase="play"] > .sk-line {
   top: 50%;
   translate: -50% -50%;

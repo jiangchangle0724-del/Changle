@@ -100,6 +100,16 @@ export const ROGUE_MS = {
   ready: 2400,
 };
 
+/**
+ * 抢票 (Dec 31)'s clocks, in ms. `dare`: how long the pass's holder has to take somebody on (online: they may not be
+ * looking); `tense`: the wait before the word 抢, at least and at most, so that nobody can count it out; `slap`: how
+ * long they have to answer it; `line`: how long one phone's answer waits for the other's, which may only be slower to
+ * arrive; `won`: how long everyone sees who has it before the loser's penalty lands.
+ */
+export const SNATCH_MS = { dare: 12000, tense: [1400, 4200] as const, slap: 4000, line: 700, won: 2600 };
+/** The wait before the word, for a random number from 0 to 1. */
+export const tenseFor = (r: number) => Math.round(SNATCH_MS.tense[0] + r * (SNATCH_MS.tense[1] - SNATCH_MS.tense[0]));
+
 /** The line under a penalty a power or a round handed out (the same words on one phone and online). */
 export const ROGUE_NOTES = {
   garden: { zh: "逛三园：说不出或重复", en: "Three Gardens: stalled or repeated" },
@@ -116,6 +126,8 @@ export const ROGUE_NOTES = {
   trouble: { zh: "神经病：接了话", en: "Troublemaker: you answered" },
   wc: { zh: "没有 WC 票：先喝再去", en: "No bathroom pass: drink first" },
   wcCustom: { zh: "没有 WC 票：先受罚再去", en: "No bathroom pass: penalty first" },
+  snatchSlow: { zh: "抢票：慢了一步", en: "Pass fight: a beat too slow" },
+  snatchEarly: { zh: "抢票：抢跑了", en: "Pass fight: too early" },
   cup: { zh: "国王杯：整杯喝掉", en: "King's Cup: every last drop" },
   cupCustom: { zh: "国王杯：攒的都归你", en: "King's Cup: all of them are yours" },
 } satisfies Record<string, T>;
@@ -256,22 +268,22 @@ export const RULES: Rule[] = [
     },
   },
   {
-    id: "wc",
+    id: "snatch",
     rank: "8",
     kind: "hold",
     power: "wc",
     title: { zh: "WC 票", en: "Bathroom Pass" },
     badge: { zh: "WC票", en: "WC pass" },
     rule: {
-      zh: "你拿到了唯一一张上厕所的票。其他人想去厕所，得先喝一口。",
-      en: "You hold the only bathroom pass. Anyone else who needs to go drinks first.",
+      zh: "你拿到了唯一一张上厕所的票。别人想去，先喝一口，或者来抢你的票：一喊“抢”，谁先拍到，票归谁，输的喝一口，抢跑算输。用掉的票不能抢，每个人只能抢你一次。",
+      en: "You hold the only bathroom pass. Anyone else who needs to go drinks first, or fights you for it: on GO, the faster slap wins the pass and the loser drinks. Too early loses. A used pass can't be snatched, and everyone gets one try at you.",
     },
-    line: { zh: "只有你能上厕所，别人先喝再去", en: "Only you may go. Anyone else drinks first." },
+    line: { zh: "只有你能上厕所，小心被抢", en: "Only you may go. Don't let them snatch it." },
     custom: {
-      line: { zh: "只有你能上厕所，别人先受罚再去", en: "Only you may go. Anyone else pays first." },
+      line: { zh: "只有你能上厕所，小心被抢", en: "Only you may go. Don't let them snatch it." },
       rule: {
-        zh: "你拿到了唯一一张上厕所的票。其他人想去厕所，得先受罚。",
-        en: "You hold the only bathroom pass. Anyone else who needs to go takes the penalty first.",
+        zh: "你拿到了唯一一张上厕所的票。别人想去，先受罚，或者来抢你的票：一喊“抢”，谁先拍到，票归谁，输的受罚，抢跑算输。用掉的票不能抢，每个人只能抢你一次。",
+        en: "You hold the only bathroom pass. Anyone else who needs to go takes the penalty first, or fights you for it: on GO, the faster slap wins the pass and the loser takes the penalty. Too early loses. A used pass can't be snatched, and everyone gets one try at you.",
       },
     },
   },
@@ -388,6 +400,27 @@ const WATERFALL: Omit<Rule, "rank"> = {
 };
 const ME: Omit<Rule, "rank"> = { id: "me", kind: "self-sip", title: { zh: "自己喝", en: "Me" }, rule: { zh: "自己喝一口。", en: "You take a sip." }, line: { zh: "自己喝一口", en: "You drink." }, custom: { line: { zh: "你自己受罚", en: "You take the penalty." }, title: { zh: "自罚", en: "On You" }, rule: { zh: "你自己受罚。", en: "You take the penalty." } } };
 
+/** The 8 as it was until Dec 31 (Steve: 厕所牌可以被别的玩家抢): the same pass, and nobody can take it off its holder. */
+const SAFE_PASS: Omit<Rule, "rank"> = {
+  id: "wc",
+  kind: "hold",
+  power: "wc",
+  title: { zh: "抢不走的票", en: "Safe Pass" },
+  badge: { zh: "WC票", en: "WC pass" },
+  rule: {
+    zh: "你拿到了唯一一张上厕所的票。其他人想去厕所，得先喝一口。",
+    en: "You hold the only bathroom pass. Anyone else who needs to go drinks first.",
+  },
+  line: { zh: "只有你能上厕所，别人先喝再去", en: "Only you may go. Anyone else drinks first." },
+  custom: {
+    line: { zh: "只有你能上厕所，别人先受罚再去", en: "Only you may go. Anyone else pays first." },
+    rule: {
+      zh: "你拿到了唯一一张上厕所的票。其他人想去厕所，得先受罚。",
+      en: "You hold the only bathroom pass. Anyone else who needs to go takes the penalty first.",
+    },
+  },
+};
+
 /**
  * 国王杯 (Dec 22), what the Kings Cup of the world is named after: a big empty cup stands in the middle of
  * the table, every king pours some of their own drink in, and whoever turns the deck's last king drinks
@@ -434,7 +467,7 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
                   : rank === "7"
                     ? [HEAVEN]
                     : rank === "8"
-                      ? [{ id: "sides", kind: "sides", title: { zh: "左右", en: "Neighbours" }, rule: { zh: "你左右两边的人各喝一口。", en: "Both your neighbours drink." }, line: { zh: "左右两边，一人一口", en: "Both your neighbours drink." }, custom: { line: { zh: "左右两边都受罚", en: "Both your neighbours pay." }, rule: { zh: "你左右两边的人都受罚。", en: "Both your neighbours take the penalty." } } }]
+                      ? [SAFE_PASS, { id: "sides", kind: "sides", title: { zh: "左右", en: "Neighbours" }, rule: { zh: "你左右两边的人各喝一口。", en: "Both your neighbours drink." }, line: { zh: "左右两边，一人一口", en: "Both your neighbours drink." }, custom: { line: { zh: "左右两边都受罚", en: "Both your neighbours pay." }, rule: { zh: "你左右两边的人都受罚。", en: "Both your neighbours take the penalty." } } }]
                       : rank === "9"
                         ? [RHYME]
                         : rank === "10"
@@ -490,6 +523,8 @@ export function ruleFor(rank: Rank, house?: House | null): Rule {
 
 /** Whether this table plays 国王杯: the cup stands on it. */
 export const hasCup = (house?: House | null) => ruleFor("K", house).kind === "cup";
+/** Whether this table's bathroom pass can be snatched off whoever has it (抢票). */
+export const canSnatch = (house?: House | null) => ruleFor("8", house).id === "snatch";
 /** The K's place in a deck's stock (how many of each rank are still in it, in RANKS order). */
 export const KING = RANKS.indexOf("K");
 /** The card of the king who has all of it coming has a scene of its own (games/roguePlaces.ts): the empty cup upside down on its head, to prove it. */

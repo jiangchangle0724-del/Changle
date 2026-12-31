@@ -1464,8 +1464,8 @@ def t_superlatives_real(browser):
 SUP_MADE = [("五分钟后到的传说", "Legend of the Five-Minute Lie"), ("KTV 前两句歌神", "God of the First Two Lines"), ("点菜按钮保管员", "Keeper of the Usual Order"), ("外卖备注诗人", "Poet of Delivery Notes"), ("停车位雷达", "Human Parking Radar"), ("再见专业户，一小时起", "One Goodbye, Sixty Minutes"), ("表情包批发商", "Wholesale Stickers"), ("群里的潜水艇", "Submarine of the Group Chat")]
 
 
-def sup_ai(pg, left):
-    """The rooms server's AI, made up here: `left` as /ai/status has it (None: a member; 0: nobody's member). `off`: why it writes nothing this time."""
+def sup_ai(pg, left, said=None):
+    """The rooms server's AI, made up here: `left` as /ai/status has it (None: a member; 0: nobody's member). `off`: why it writes nothing this time. `said`: what it wrote, as the owner's phone alone is told."""
     ai = {"asked": [], "flagged": [], "off": None}
     head = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
 
@@ -1479,7 +1479,8 @@ def sup_ai(pg, left):
         if route.request.method == "POST":
             ai["asked"].append(route.request.post_data_json)
         letters = [p["who"] for p in ai["asked"][-1]["people"]] if ai["asked"] else ["A"]
-        answer(route, {"off": ai["off"]} if ai["off"] else {"titles": [{"who": letters[i % len(letters)], "zh": zh, "en": en} for i, (zh, en) in enumerate(SUP_MADE)], "left": left})
+        wrote = {"off": ai["off"]} if ai["off"] else {"titles": [{"who": letters[i % len(letters)], "zh": zh, "en": en} for i, (zh, en) in enumerate(SUP_MADE)], "left": left}
+        answer(route, {**wrote, "said": {"awards": said}} if said else wrote)
 
     def flag(route):
         if route.request.method == "POST":
@@ -1540,7 +1541,7 @@ def t_superlatives_ours(browser):
     write.click()
     ok(until(lambda: pg.locator(".ours-letter.is-sealed").count() == 1, 4000) and "8 个奖封好了" in pg.locator(".ours-done").inner_text(), "ours: eight titles, sealed")
     words = pg.locator(".ui-sheet[open]").inner_text() if pg.locator(".ui-sheet[open]").count() else pg.locator(".ours").inner_text()
-    ok(not any(zh in words for zh, _ in SUP_MADE), "ours: and nobody has read them")
+    ok(not any(zh in words for zh, _ in SUP_MADE) and pg.locator(".ours-in").count() == 0, "ours: and nobody has read them, nor can")
     sent = ai["asked"][-1]
     ok(sent["people"] == [{"who": "A", "line": "路痴"}, {"who": "B", "line": "唱歌只会前两句，还抢 C 的麦"}, {"who": "C", "line": "麦霸"}] and sent["family"] is False and sent["spicy"] is False, f"ours: the lines went out with letters {sent['people']}")
     ok(not any(n in json.dumps(ai["asked"], ensure_ascii=False) for n in crew), "ours: and nobody's name did")
@@ -1667,6 +1668,40 @@ def t_superlatives_ours(browser):
     pg.wait_for_timeout(900)
     sup_btn(pg, "我是 Steve").click()
     ok(until(lambda: "这写的是谁" in pg.locator(".aw-ask").inner_text(), 3000), "ours: a ballot asks who it is about")
+    errors([pg])
+    pg.context.close()
+
+    # the site's owner can open the envelope, to say what is wrong with what it writes: all of it, and what was left out
+    pg = phone(browser, "ours-owner", players=PLAYERS)
+    ai = sup_ai(pg, None, said=[{"who": "A", "seen": "说在路上，还没出门", "zh": "五分钟|后到的传说", "en": "Legend of the Five-Minute Lie"}, {"who": "B", "seen": "话筒不撒手", "zh": "麦霸大王", "en": "King of the Mic"}])
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".ours-pill")
+    pg.wait_for_timeout(600)
+    pg.locator(".ours-pill").click()
+    pg.wait_for_selector(".ours-cast")
+    pg.wait_for_timeout(400)
+    for i in range(2):
+        pg.locator(".ours-ready .chip").nth(i).click()
+        pg.wait_for_timeout(200)
+    look = pg.locator(".ours-in")
+    ai["off"] = "error"
+    write = pg.locator(".ui-sheet-footer .ui-button", has_text="写 10 个奖")
+    write.click()
+    ok(until(lambda: look.count() == 1 and "再试一次" in pg.locator(".ours-note").inner_text(), 4000), "ours: it didn't work out: the owner can see what it wrote")
+    ai["off"] = None
+    write.click()
+    ok(until(lambda: pg.locator(".ours-letter.is-sealed").count() == 1 and look.count() == 1, 4000) and not look.locator("li").first.is_visible(), "ours: sealed, for the owner too, until he opens it")
+    pg.wait_for_timeout(500)
+    look.locator("summary").click()
+    ok(until(lambda: look.locator("li").count() == 2 and look.locator("li").first.is_visible(), 2000), "ours: he opens it")
+    rows = look.locator("li")
+    ok("五分钟后到的传说" in rows.nth(0).inner_text() and "Steve · 说在路上" in rows.nth(0).inner_text() and rows.nth(0).get_attribute("class") is None and "没用上 · Mia" in rows.nth(1).inner_text() and rows.nth(1).get_attribute("class") == "is-out", f"ours: whom each is about and why, and which one the night won't have {rows.all_inner_texts()}")
+    pg.evaluate("() => { window.__said = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (s) => { window.__said = s; } } }); }")
+    look.locator(".ui-button").click()
+    said = lambda: pg.evaluate("window.__said")
+    ok(until(lambda: "复制好了" in look.locator(".ui-button").inner_text(), 2000) and "A：老迟到" in said() and "麦霸大王 = King of the Mic（没用上）" in said() and not any(n in said() for n in crew), f"ours: copied, with letters for names {said()!r}")
+    pg.wait_for_timeout(300)
+    shot(pg, "sup-ours-owner")
     errors([pg])
     pg.context.close()
 
@@ -4128,7 +4163,8 @@ def t_limbo_single(browser):
     limbo_keep(pg, "one phone")
     ok(until(lambda: "回放" in said(pg), 9000), "and it goes on once the poster is away")
     pg.get_by_role("button", name="再来一局").click()
-    ok(until(lambda: "这部手机的纪录 20°" in said(pg), 3000), "which the start of the next game remembers")
+    # (it takes turns there with the hint about tapping somebody, not quite five seconds each)
+    ok(until(lambda: "这部手机的纪录 20°" in said(pg), 11000), "which the start of the next game remembers")
     errors([pg])
     pg.context.close()
 
@@ -4294,6 +4330,105 @@ def marks(pg):
 def bar_up(pg):
     """The angle the stage's bar is at."""
     return pg.evaluate("() => window.__limbo3d.bar")
+
+
+def t_limbo_any_way_up(browser):
+    # handed over and pressed on in a hurry the phone lands upside down or on its side as well: whoever stands straight stands
+    # straight (they read as lying flat, and went over backwards before they had moved)
+    pg = phone(browser, "way", players=PLAYERS[:3])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    for name, side, how in (("Steve", 180, "upside down"), ("Mia", 90, "on its side"), ("Jay", -90, "on its other side")):
+        ok(their_turn(pg, name), f"{name}'s turn")
+        pg.get_by_role("button", name="准备好了").click()
+        tilt_to(pg, 0, side)
+        pg.wait_for_selector(".lb .gauge", timeout=6000)
+        pg.wait_for_timeout(1200)
+        ok(pg.locator(".lb-verdict").count() == 0 and int(lean_read(pg).rstrip("°")) <= 2, f"the phone {how}: {name} stands there, and nothing happens")
+        tilt_to(pg, 24, side)
+        ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "a lean is a lean")
+        tilt_to(pg, 0, 0)
+        pg.wait_for_timeout(300)
+        pg.get_by_role("button", name=re.compile("下一个|这一杆结束")).click()
+    ok(until(lambda: "30°" in said(pg) or "38°" in said(pg), 6000), "all three are through: the next bar")
+    errors([pg])
+    pg.context.close()
+
+
+def t_limbo_last_second(browser):
+    # the clock runs out on somebody who is down there holding it: they may finish; and on somebody who lets go, it doesn't wait
+    pg = phone(browser, "last", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    left = lambda: re.search(r"(\d+) 秒", said(pg))
+    for name in ("Steve", "Mia"):
+        ok(their_turn(pg, name), f"{name}'s turn")
+        pg.get_by_role("button", name="准备好了").click()
+        pg.wait_for_selector(".lb .gauge", timeout=6000)
+        ok(until(lambda: left() and int(left().group(1)) <= 1, 17000, 40), "one second left")
+        pg.wait_for_timeout(350)
+        lean_to(pg, 24)
+        if name == "Steve":
+            ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 4000) and pg.locator(".lb-verdict.is-pass").count() == 1, "he gets down there in time and holds it: through, a moment after the clock")
+        else:
+            pg.wait_for_timeout(500)
+            lean_to(pg, 0)
+            ok(until(lambda: pg.locator(".lb-verdict.is-fail").count() == 1, 2500), "she comes up again: out, at once")
+        lean_to(pg, 0)
+        pg.wait_for_timeout(300)
+        pg.get_by_role("button", name=re.compile("下一个|这一杆结束")).click()
+    errors([pg])
+    pg.context.close()
+
+
+# A page out of sight: the phone's screen went off, or another app is in front of it.
+DARK = """(on) => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (on ? "hidden" : "visible") });
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => on });
+  document.dispatchEvent(new Event("visibilitychange"));
+}"""
+
+
+def t_limbo_dark(browser):
+    # the side button against a chest, a call: the screen goes off in the middle of a turn, and nobody can see or hear the phone.
+    # It doesn't count, whoever it was is still up, and nothing goes on by itself in the dark
+    pg = phone(browser, "dark", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    at = lambda: pg.locator(".lb").get_attribute("data-phase")
+    pg.get_by_role("button", name="放音乐，开始").click()
+    ok(their_turn(pg, "Steve"), "Steve's turn")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".lb .gauge", timeout=6000)
+    lean_to(pg, 15)
+    pg.wait_for_timeout(600)
+    pg.evaluate(DARK, True)
+    ok(until(lambda: at() == "ready", 1500), "the screen goes off as he leans: his turn stops there")
+    pg.evaluate(DARK, False)
+    lean_to(pg, 2)
+    pg.wait_for_timeout(700)
+    ok(at() == "ready" and "刚才黑屏了" in said(pg) and their_turn(pg, "Steve"), "back again: that one doesn't count, and it's still his turn")
+    shot(pg, "lb-dark")
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".lb-count")
+    pg.evaluate(DARK, True)
+    pg.wait_for_timeout(3200)
+    ok(at() == "ready", "off again while it counts him in: the count doesn't go on in the dark")
+    pg.evaluate(DARK, False)
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".lb .gauge", timeout=6000)
+    lean_to(pg, 24)
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "the third time he gets through")
+    lean_to(pg, 0)
+    pg.get_by_role("button", name=re.compile("下一个")).click()
+    ok(their_turn(pg, "Mia") and "黑屏" not in said(pg), "and then it's Mia's turn, like any other")
+    errors([pg])
+    pg.context.close()
 
 
 def t_limbo_ease(browser):
@@ -5203,6 +5338,109 @@ def t_limbo_moving_online(browser):
         g.context.close()
 
 
+# A phone's line to the rooms server, which can go (window.__line): "dead" hangs up and lets nobody dial, "mute" swallows
+# whatever is said either way while the line looks up.
+LINE = """(() => {
+  const Real = WebSocket;
+  window.__line = "up";
+  const lines = [];
+  window.WebSocket = class extends Real {
+    constructor(...a) {
+      super(...a);
+      // (not the dev server's own: the page loads itself again when that one goes)
+      if (!new URL(a[0]).pathname.startsWith("/ws")) return;
+      lines.push(this);
+      if (window.__line === "dead") setTimeout(() => super.close(), 5);
+    }
+    send(d) { if (window.__line === "up") super.send(d); }
+    set onmessage(fn) { super.onmessage = (e) => window.__line === "up" && fn(e); }
+  };
+  window.__cut = () => { window.__line = "dead"; lines.splice(0).forEach((l) => l.close()); };
+})()"""
+
+
+def t_limbo_line_online(browser):
+    # Wi-Fi goes for a moment just as somebody gets under: their phone says it again once there is a line
+    host, guests, everyone = online_limbo(browser, "经典", "classic", (True, True, True), ("Steve", "Mia", "Jay"))
+    mia, jay = guests
+    mia.add_init_script(LINE)
+    mia.reload(wait_until="networkidle")
+    fake_sensor(mia)
+    mia.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: mia.locator(".lb-foot").inner_text().count("开启动作感应") == 0, 4000), "Mia is back in her seat, with a line that can go")
+    line = lambda how: mia.evaluate("(h) => { window.__line = h; }", how)
+    through = lambda: me(mia) in view(host)["passed"]
+    host.get_by_role("button", name="开始", exact=True).click()
+    for g in everyone:
+        g.wait_for_selector(".lb .gauge", timeout=14000)
+    mia.evaluate("window.__cut()")
+    lean_to(mia, 24)
+    # (the others' leans change the game meanwhile: a move is only made again by itself if nothing has changed)
+    for k in range(6):
+        lean_to(jay, 8 + k % 3 * 3)
+        host.wait_for_timeout(500)
+    ok(not through() and "撑住" in mia.locator(".gauge-note").inner_text(), "no line for three seconds, and Mia is down there: the table knows nothing")
+    line("up")
+    ok(until(through, 9000), "a line again: she is through")
+    ok(until(lambda: "过了" in said(mia), 3000), "and her phone says so")
+    lean_to(host, 24)
+    lean_to(jay, 24)
+    ok(until(lambda: view(host)["phase"] == "result", 6000), "all three are")
+    for g in everyone:
+        lean_to(g, 0)
+    ok(until(lambda: view(host)["phase"] == "go", 12000), "the next bar")
+    for g in everyone:
+        g.wait_for_selector(".lb .gauge", timeout=14000)
+    line("mute")
+    lean_to(mia, view(host)["angle"] + 4)
+    mia.wait_for_timeout(2400)
+    ok(not through(), "a line that is up and carries nothing: her phone has said it, and nobody has heard")
+    line("up")
+    ok(until(through, 4000), "so it says it again")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
+# How many sounds a page has started (window.__heard has when).
+EARS = """(() => {
+  window.__heard = [];
+  for (const C of [AudioScheduledSourceNode, AudioBufferSourceNode, OscillatorNode]) {
+    if (!Object.hasOwn(C.prototype, "start")) continue;
+    const start = C.prototype.start;
+    C.prototype.start = function (...a) { window.__heard.push(performance.now()); return start.apply(this, a); };
+  }
+})()"""
+
+
+def t_limbo_tv_comes(browser):
+    # one table, one loudspeaker, from the moment a big screen is there: in the middle of a bar too, and when it goes the phones have the band again
+    host, guests, _ = seat_table(browser, ["Steve", "Mia"], loud=True)
+    everyone = [host] + guests
+    for g in everyone:
+        g.add_init_script(EARS)
+        g.reload(wait_until="networkidle")
+        g.touchscreen.tap(195, 420)
+    start_game(host, everyone, "limbo")
+    for g in everyone:
+        fake_sensor(g)
+        g.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: len(view(host)["sensors"]) == 2), "motion sensing on")
+    heard = lambda g: g.evaluate("() => window.__heard.filter((t) => performance.now() - t < 1500).length")
+    host.get_by_role("button", name="开始", exact=True).click()
+    for g in everyone:
+        g.wait_for_selector(".lb .gauge", timeout=14000)
+    host.wait_for_timeout(1500)
+    ok(all(heard(g) > 30 for g in everyone), f"no big screen: every phone has the band ({[heard(g) for g in everyone]})")
+    tv = limbo_tv(browser, host)
+    ok(until(lambda: all(heard(g) < 30 for g in everyone), 8000), f"a big screen comes in the middle of a bar: on the phones only the coach is left ({[heard(g) for g in everyone]})")
+    tv.close()
+    ok(until(lambda: all(heard(g) > 30 for g in everyone), 30000, 400), f"it goes, and they have the band again ({[heard(g) for g in everyone]})")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
 def t_limbo_steady_online(browser):
     host, guests, everyone = online_limbo(browser, "稳住", "steady")
     auto(host)
@@ -5275,14 +5513,15 @@ def t_limbo_walk_online(browser):
     drawn = lambda pg, who: next((x.get("go") or 0) for x in pg.evaluate("() => window.__limbo3d.poses") if x["id"] == me(who))
     ok(until(lambda: all(drawn(tv, g) == 0.25 for g in everyone), 3000, 40), "on the big screen they are on their way under")
     lean_to(mia, 2)
-    for n in (2, 3):
-        step(host)
-        until(lambda: steps_of(host) == n, 3000, 40)
-    shot(tv, "lb-walk-tv")
-    ok(until(lambda: view(host)["failed"] == [me(mia)], 3000), "Mia comes up: out")
-    ok(until(lambda: "碰杆了" in said(mia), 1500), "her own phone says why")
     step(host)
-    ok(until(lambda: view(host)["passed"] == [me(host)], 4000), "Steve goes on to the fourth: through")
+    # (her phone says it for a moment only, and then shows her the others)
+    ok(until(lambda: "碰杆了" in said(mia), 4000, 40), "Mia comes up, and her own phone says why it's over")
+    ok(until(lambda: view(host)["failed"] == [me(mia)], 3000, 40), "she is out")
+    for n in (2, 3):
+        until(lambda: steps_of(host) == n, 3000, 40)
+        step(host)
+    ok(until(lambda: view(host)["passed"] == [me(host)], 4000, 40), "Steve goes on to the fourth: through")
+    shot(tv, "lb-walk-tv")
     lean_to(jay, 50)
     ok(until(lambda: me(jay) in (view(host)["fell"] or []), 3000), "Jay leans much too far under there: over backwards")
     ok(until(lambda: view(host)["phase"] == "end" and view(host)["winner"] == me(host), 5000), "Steve wins")
@@ -5711,7 +5950,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_mime, t_postit_face, t_postit_two, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_dark, t_limbo_any_way_up, t_limbo_last_second, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_line_online, t_limbo_tv_comes, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_walk_single, t_limbo_walk_closest, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_walk_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],

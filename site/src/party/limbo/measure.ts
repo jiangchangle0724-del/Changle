@@ -216,7 +216,7 @@ const OFF_TURN = 65;
 const OFF_TIP = 46;
 const OFF_MS = 260;
 
-export type Held = { /** which way the screen faces along the ground (degrees, from wherever this phone counts), null when it faces straight up */ heading: number | null; /** how far up the screen faces (90: lying flat) */ tip: number; /** how upright the phone stands (1: straight up, 0: on its side) */ upright: number; /** the way the screen faces, in the room */ facing: [number, number, number] };
+export type Held = { /** which way the screen faces along the ground (degrees, from wherever this phone counts), null when it faces straight up */ heading: number | null; /** how far up the screen faces (90: lying flat) */ tip: number; /** how upright the phone stands (1: straight up, 0: on its side, -1: upside down) */ upright: number; /** the way the screen faces, in the room */ facing: [number, number, number] };
 
 /** How a phone is held, from its three angles (degrees): where its screen faces, worked out from the whole turn, because near upright the angles themselves jump about. */
 export function heldAt(alpha: number, beta: number, gamma: number): Held {
@@ -227,6 +227,9 @@ export function heldAt(alpha: number, beta: number, gamma: number): Held {
   const flat = Math.hypot(x, y);
   return { heading: flat < 0.2 ? null : Math.atan2(y, x) / RAD, tip: Math.asin(Math.max(-1, Math.min(1, z))) / RAD, upright: Math.sin(b), facing: [x, y, z] };
 }
+
+/** Standing on its end, either one: turned round over its top it lands on the chest upside down, and does as well (sensors.ts, `wayUp`). */
+const stands = (h: Held) => Math.abs(h.upright) >= 0.84;
 
 const between = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 const apart = (a: [number, number, number], b: [number, number, number]) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / RAD;
@@ -265,7 +268,7 @@ export function chestWatch() {
         return { on: 0, off: false };
       }
       facing = null;
-      const chest = h.heading !== null && h.tip <= CHEST_TIP && h.tip >= CHEST_BOW && h.upright >= 0.84;
+      const chest = h.heading !== null && h.tip <= CHEST_TIP && h.tip >= CHEST_BOW && stands(h);
       const turned = !!read && t - read.at < READ_KEPT_MS && h.heading !== null && between(read.heading, h.heading) >= CHEST_TURN;
       if (!chest || !turned) {
         still = null;
@@ -329,7 +332,7 @@ export function handover() {
         return { on: 0, off: false, taken: true };
       }
       away = 0;
-      if (!same || h.heading === null || h.tip > CHEST_TIP || h.tip < CHEST_BOW || h.upright < 0.84) {
+      if (!same || h.heading === null || h.tip > CHEST_TIP || h.tip < CHEST_BOW || !stands(h)) {
         still = null;
         return { on: 0, off: false };
       }

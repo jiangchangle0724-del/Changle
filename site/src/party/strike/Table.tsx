@@ -34,6 +34,7 @@ export function useTable(calm: boolean, ears: Ears) {
       calm: () => now.current.calm,
       ears: () => now.current.ears,
       onHud: () => !gone && setHud(s.hud),
+      roof: () => document.querySelector(".ui-game-header")?.getBoundingClientRect().bottom ?? 0,
       onBlind: () => !gone && setBlind(true),
     });
     const fonts = Promise.all([document.fonts.load('100px "Strike Brush"', BRUSH), document.fonts.load('800 100px "Unbounded Variable"', "HOT!")]).catch(() => {});

@@ -312,7 +312,7 @@ function changed(before: Expense, after: Expense, me: string | undefined, lang: 
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** When, as the record says it: the time today, yesterday, or the day (and the year, if not this one). */
+/** When, as the record says it: the time today, yesterday, or the day (and the year, if not this one); and tomorrow, of what is still to come. */
 export function whenText(at: number, clock: number, lang: Lang): string {
   const locale = lang === "zh" ? "zh-CN" : "en-CA";
   const day = new Date(at);
@@ -322,6 +322,9 @@ export function whenText(at: number, clock: number, lang: Lang): string {
   const daysAgo = Math.round((dayOf(today) - dayOf(day)) / DAY);
   if (daysAgo === 0) return say(lang, "today", { time });
   if (daysAgo === 1) return say(lang, "yesterday", { time });
+  if (daysAgo === -1) return say(lang, "tomorrow", { time });
   const date = new Intl.DateTimeFormat(locale, { ...(day.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}), month: lang === "zh" ? "long" : "short", day: "numeric" }).format(day);
   return `${date} ${time}`;
 }
+/** The same in the middle of a line: in English "today" is small there, and a month isn't. */
+export const whenInLine = (at: number, clock: number, lang: Lang): string => whenText(at, clock, lang).replace(/^(Today|Yesterday|Tomorrow)/, (w) => w.toLowerCase());

@@ -16,6 +16,7 @@ import { BIG } from "./say";
 import {
   BEAST,
   COOP,
+  DUEL,
   EATEN,
   FIVE,
   hand,
@@ -48,13 +49,20 @@ const ease = (x: number) => {
   return k * k * (3 - 2 * k);
 };
 /** How well the house plays: 学徒, 师傅, 宗师; and against one person alone at the millstone, which is all pushing. */
+/**
+ * How good the apprentice, the smith and the master are. Somebody new, who only points at what comes and holds, beats the
+ * apprentice six times in ten and the smith once; somebody who leads and lets go in time beats the smith and has a match
+ * with the master (made-up players, 2026-12-31: the apprentice used to win three in four, and was the easiest there is).
+ */
 const SKILL = [0.08, 0.3, 0.95];
+const SKILL_DUEL = [-0.1, 0.1, 0.85];
+const SKILL_LAMP = [0.08, 0.6, 0.95];
 const SKILL_MILL = [-0.06, 0.08, 0.5];
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
 /** attract: the house plays by itself behind the menu; ready: the count; play; over: the last goal and the words after it; done: time for the result. */
 export type Phase = "attract" | "ready" | "play" | "over" | "done";
-export type Tip = "hold" | "tilt" | "mouse" | "scoop" | "white" | "side" | "mine";
+export type Tip = "hold" | "tilt" | "mouse" | "scoop" | "white" | "side" | "mine" | "back";
 /** What the page around the picture shows. A new object whenever something in it changes. */
 export type Hud = {
   phase: Phase;
@@ -82,6 +90,7 @@ export type SceneOptions = {
   calm: () => boolean;
   ears: () => Ears;
   onHud: () => void;
+  /** how far down the page's own bar reaches (px) */ roof: () => number;
   /** the picture is lost and the phone won't give it back, or never could draw it */ onBlind: () => void;
 };
 export type Match = {
@@ -134,9 +143,13 @@ export class Scene {
   private lean = 0;
   private rest: number | null = null;
   private tilting = false;
+  /** the table stands still until a hand is back on it: see `hold` */
+  private held = false;
+  private looked = 0;
 
   /* the eye */
   private asp = 0.5;
+  private roof = 0;
   private cams: { solo: Cam; duo: Cam; side: Cam };
   private cam: Cam;
   private fly = 1;
@@ -155,6 +168,7 @@ export class Scene {
   private shake = 0;
   private linger = 0;
   private muzzle: number[] = [];
+  private guide: number[] = [];
   private readonly lampFx = new Float32Array(40);
   private beast: Beast = { hurt: 0, jaw: 0, look: 0, gone: 0, rage: 0 };
   private stepIn = 0;
@@ -274,6 +288,7 @@ export class Scene {
     this.minds = g.men.map((_, i) => newMind(((g.a >>> 0) % 9973) + i * 17 + 3));
     this.thought = g.men.map(() => -1);
     this.want = [0, 0];
+    this.held = false;
     this.fingers.clear();
     this.muzzle = g.men.map(() => 0);
     this.lampFx.fill(0);
@@ -306,20 +321,42 @@ export class Scene {
     const j = this.here.indexOf(i);
     if (j >= 0) {
       if (!live) return REST;
-      const pressed = [...this.fingers.values()].includes(j) || (j === 0 && !this.duo && (this.keys.has(" ") || this.keys.has("ArrowUp")));
-      return hand(this.want[j], pressed && this.phase === "play");
+      return hand(this.want[j], this.pressed(j) && this.phase === "play");
     }
     const mind = this.minds[i];
     if (this.thought[i] !== g.k) {
       const dt = this.thought[i] < 0 ? TICK : clamp(g.k - this.thought[i], 1, 12) * TICK;
       this.thought[i] = g.k;
-      const skill = this.phase === "attract" ? 0.5 : (g.n === 1 && g.mode === MILL ? SKILL_MILL : SKILL)[this.who];
+      const skill = this.phase === "attract" ? 0.5 : (g.mode === DUEL ? SKILL_DUEL : g.mode === LAMP ? SKILL_LAMP : g.n === 1 && g.mode === MILL ? SKILL_MILL : SKILL)[this.who];
       think(g, i, mind, skill, dt);
     }
     return hand(mind.want, mind.fire);
   };
 
   /* ---------------- the hands here ---------------- */
+
+  /**
+   * The rules, the menu or another app lie over a match that only this phone plays: it stands still, and goes on when a
+   * finger is back on it. (Somebody who looked something up used to find that the house had scored meanwhile.)
+   */
+  private hold() {
+    if (this.held || !this.play?.own || !this.here.length || (this.phase !== "play" && this.phase !== "ready")) return;
+    this.held = true;
+    this.letGo();
+    this.snd.calm();
+    this.tipFor = 0;
+    this.set({ tip: "back" });
+  }
+  private goOn() {
+    if (!this.held) return;
+    this.held = false;
+    this.tip("");
+  }
+
+  /** The j-th person on this device holds the trigger. */
+  private pressed(j: number) {
+    return [...this.fingers.values()].includes(j) || (j === 0 && !this.duo && (this.keys.has(" ") || this.keys.has("ArrowUp")));
+  }
 
   private wire() {
     const { canvas } = this;
@@ -334,7 +371,8 @@ export class Scene {
     const aim = (j: number, [x, y]: [number, number]) => {
       const M = this.g?.men[this.here[j]];
       if (!M) return;
-      const [px, pz] = pick(this.cam, this.asp, x, y);
+      // (as the table stands when nothing moves the eye: while it looked up after a goal, or shook, the same finger meant another aim)
+      const [px, pz] = pick(this.base(), this.asp, x, y);
       const d = Math.max(L + 0.75 - pz * (M.s ? -1 : 1), 2.4);
       this.want[j] = clamp(Math.atan2(px - M.x, d), -HAND_LIMIT, HAND_LIMIT);
     };
@@ -345,6 +383,7 @@ export class Scene {
       (e: PointerEvent) => {
         if (!playing()) return;
         e.preventDefault();
+        this.goOn();
         if (this.phase === "ready" && this.explain && this.g.lead - this.g.t > 0.5 && this.play.skip?.()) {
           // (heard it: straight to it)
           this.explain = false;
@@ -377,6 +416,7 @@ export class Scene {
         if (!playing() || (e.target as HTMLElement | null)?.closest?.("button, input, [role=dialog]")) return;
         if (![" ", "ArrowLeft", "ArrowRight", "ArrowUp", "a", "d"].includes(e.key)) return;
         e.preventDefault();
+        this.goOn();
         this.keys.add(e.key);
       },
       false,
@@ -385,6 +425,7 @@ export class Scene {
     on(window, "blur", () => this.letGo());
     on(document, "visibilitychange", () => {
       this.letGo();
+      if (document.visibilityState === "hidden") this.hold();
       if (document.visibilityState === "visible" && this.running) this.start();
       else cancelAnimationFrame(this.next);
     });
@@ -761,10 +802,15 @@ export class Scene {
       }
       if (this.tilting && !this.duo) this.want[0] = this.lean * turned;
     }
-    this.told(play.frame(dt, this.hand));
+    if ((this.looked += dt) > 0.12) {
+      this.looked = 0;
+      // (a sheet that is still on its way out when they press 开炉 is none)
+      if (play.own && this.here.length && (this.phase === "play" || this.sinceStart > 0.7) && covered()) this.hold();
+    }
+    this.told(play.frame(this.held ? 0 : dt, this.hand));
     play.r.ease(dt);
     if (this.phase === "ready") this.counting();
-    if (this.phase === "play") this.smith.watch(g, this.mySide(), dt);
+    if (this.phase === "play" && !this.held) this.smith.watch(g, this.mySide(), dt);
     if (this.phase === "attract" && g.over >= 0 && !this.goal && g.q > 3) play.again?.();
     if (play.r.g !== g) {
       // (the house has begun another one)
@@ -776,7 +822,7 @@ export class Scene {
     this.celebrate(dt);
     this.fires(dt);
     this.things(dt);
-    this.noises(dt);
+    if (!this.held) this.noises(dt);
     this.lift(dt);
   }
 
@@ -882,6 +928,9 @@ export class Scene {
     g.men.forEach((S, i) => {
       const to = S.fire && S.load.length && S.scoop < 0 ? 1 : 0;
       this.muzzle[i] += (to - this.muzzle[i]) * Math.min(1, dt * (to ? 16 : 6));
+      const j = this.phase === "play" ? this.here.indexOf(i) : -1;
+      const line = j < 0 ? 0 : this.pressed(j) ? 1 : 0.4;
+      this.guide[i] = (this.guide[i] ?? 0) + (line - (this.guide[i] ?? 0)) * Math.min(1, dt * 9);
     });
   }
 
@@ -911,7 +960,9 @@ export class Scene {
     }
     // a goal slows the flowers down for a moment
     const q = this.goal ? this.goal.q : 9;
-    fx.step(dt * (q < 0.11 ? 0 : q < 0.75 ? 1 : q < 1.9 && g.n < 3 ? mix(1, 0.34, ease((q - 0.75) / 0.35)) : mix(0.34, 1, ease((q - 1.9) / 0.5)) || 1));
+    // (and when play goes on they are out: a lane strewn with sparks hides the beads)
+    const tired = this.goal && !this.goal.last && q > 1.35 ? 2.4 : 0;
+    fx.step(dt * (q < 0.11 ? 0 : q < 0.75 ? 1 : q < 1.9 && g.n < 3 ? mix(1, 0.34, ease((q - 0.75) / 0.35)) : mix(0.34, 1, ease((q - 1.9) / 0.5)) || 1), dt * tired);
     this.shake *= Math.exp(-dt * 5.2);
     if (this.shake < 0.004) this.shake = 0;
     for (const w of this.words) w.age += dt;
@@ -1057,6 +1108,7 @@ export class Scene {
       roar: this.roar,
       dim: this.dim,
       muzzle: this.muzzle,
+      guide: this.guide,
       lampFx: this.lampFx,
       beast: this.beast,
       flash: lit(k * 1.1),
@@ -1085,11 +1137,13 @@ export class Scene {
     const { canvas, art } = this;
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
-    const most = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((w > 900 ? 2.5e6 : 1.7e6) / (w * h)));
+    const most = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((w > 900 ? 2.5e6 : 1.4e6) / (w * h)));
     const asp = w / h;
-    if (Math.abs(asp - this.asp) > 0.001) {
+    const roof = clamp(this.o.roof() / h, 0, 0.3);
+    if (Math.abs(asp - this.asp) > 0.001 || Math.abs(roof - this.roof) > 0.004) {
       this.asp = asp;
-      this.cams = { solo: fit(asp, "solo"), duo: fit(asp, "duo"), side: fit(asp, "side") };
+      this.roof = roof;
+      this.cams = { solo: fit(asp, "solo"), duo: fit(asp, "duo", 1, roof), side: fit(asp, "side") };
       if (this.g) this.aspect();
       if (this.hud.mine) this.where();
     }
@@ -1147,6 +1201,10 @@ export class Scene {
     this.art = null;
   }
 }
+
+const POPOVERS = typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
+/** Something of the page lies over the picture: a sheet, or the bar's menu. */
+const covered = () => !!document.querySelector('dialog[open], [aria-modal="true"]:not(dialog)') || (POPOVERS && !!document.querySelector("[popover]:popover-open"));
 
 function blend(a: Cam, b: Cam, k: number): Cam {
   if (k <= 0) return a;

@@ -12,7 +12,9 @@ import type { PdfPage } from "../core/pdftext";
 import type { Store } from "../vault/sync";
 import { questionsOf, type Question } from "./answers";
 import type { Reading, Refusal, Table } from "./importing";
-import { accounts, preview, save, storedTxns, type Preview, type Saved } from "./ledger";
+import { accounts, storedTxns } from "./ledger";
+import { preview, save, type Preview, type Saved } from "./incoming";
+import { kinOf, type Kin } from "./kin";
 import { sameLayout } from "./layouts";
 import type { Whose } from "./whose";
 
@@ -134,24 +136,52 @@ export function alike(items: readonly Item[]): Item[] {
   });
 }
 
-type Suggest = (statement: ParsedStatement, layout?: CsvLayout) => Target;
-/** The account it goes into: the one the person said, or the one its number, its layout or its balance says. */
-function targetOf(store: Store, read: Read, suggest: Suggest): Target {
-  const found = suggest(read.statement, read.layout);
+/** `crowd`: it came with another account's files, laid out the same (kin.ts). */
+type Suggest = (statement: ParsedStatement, layout?: CsvLayout, crowd?: boolean) => Target;
+/**
+ * The account it goes into: the one the person said, or the one its number, its layout or its balance says, or that of the
+ * files it belongs with.
+ */
+function targetOf(store: Store, read: Read, suggest: Suggest, kin?: Kin): Target {
+  const found = suggest(read.statement, read.layout, kin?.crowd), open = (id: string | undefined) => (id === undefined ? undefined : accounts(store).find((account) => account.id === id && !account.closed));
   if (read.into === NEW) return isAsked(found) ? { fresh: found.fresh, because: "file" } : found;
-  const held = read.into === undefined ? undefined : accounts(store).find((account) => account.id === read.into && !account.closed);
-  return held ? { held } : found;
+  const said = open(read.into), its = open(kin?.account);
+  if (said) return { held: said };
+  return its && !("held" in found && found.held.id === its.id) ? { held: its, because: "lines" } : found;
 }
+/** Those of a list's CSV files that say nothing of their account, and what they say of each other. */
+const kinIn = (store: Store, items: readonly Item[]): Map<number, Kin> => kinOf(store, items.flatMap((item) =>
+  (item.at === "found" && item.read.layout && item.read.into === undefined && !item.read.statement.account.last4 && !item.read.statement.account.wallet ? [{ key: item.key, statement: item.read.statement, layout: item.read.layout }] : [])));
+
+/** New accounts' files that belong together are one new account's, and those of two accounts have two names ("Chequing 1", "Chequing 2"). */
+function named(store: Store, items: readonly Item[], kin: ReadonlyMap<number, Kin>): Item[] {
+  const all = new Map<number, Omit<Account, "id">>(), used = new Set(accounts(store).map((account) => account.name));
+  const lines = (item: FoundItem): number => item.statement.lines.length, of = items.filter((item): item is FoundItem => item.at === "found" && "fresh" in item.target && kin.has(item.key));
+  // (what kind of account it is goes by the file that has the most to say)
+  for (const item of [...of].sort((a, b) => lines(b) - lines(a) || a.key - b.key)) {
+    const { group } = kin.get(item.key)!, { fresh } = item.target as Target & { fresh: Omit<Account, "id"> };
+    if (all.has(group)) continue;
+    const stem = fresh.name.replace(/ \d+$/, "");
+    let { name } = fresh;
+    for (let n = Number(/ (\d+)$/.exec(name)?.[1] ?? 1); used.has(name); ) name = `${stem} ${++n}`;
+    used.add(name);
+    all.set(group, { ...fresh, name });
+  }
+  return items.map((item) => (item.at === "found" && "fresh" in item.target && kin.has(item.key) ? { ...item, target: { ...item.target, fresh: all.get(kin.get(item.key)!.group)! } } : item));
+}
+/** Does the name of a file say its account is in US dollars? A CSV hardly ever does itself; some banks, and people, call the file so. */
+export const saysUsDollars = (name: string): boolean => /(?:^|[^a-z])(?:usd|us[ _-]?dollars?|us\$)(?![a-z])|美元|美金/i.test(name);
+
 /** Reads a CSV file's text again: as this kind of account, in this currency, with this layout. */
 type Again = (text: string, as: { kind: AccountKind; currency: string; layout?: CsvLayout }) => Promise<Reading>;
 
 /**
  * Makes a statement ready for the vault as it stands now. A CSV file of an account the vault knows is read again as
  * that account's, with the layout kept for it, or as its kind where the file does not say (as a file alone is:
- * web/app/ui/Import.tsx, `took`).
+ * web/app/ui/Import.tsx, `took`). `kin`: what the files it came with say of it.
  */
-export async function ready(store: Store, read: Read, suggest: Suggest, again: Again): Promise<Found> {
-  const target = targetOf(store, read, suggest);
+export async function ready(store: Store, read: Read, suggest: Suggest, again: Again, kin?: Kin): Promise<Found> {
+  const target = targetOf(store, read, suggest, kin);
   let { statement, layout } = read;
   let odd = false;
   if (read.from === "csv" && read.text !== undefined && "held" in target) {
@@ -166,7 +196,13 @@ export async function ready(store: Store, read: Read, suggest: Suggest, again: A
       else odd = true;
     }
   }
-  if ("fresh" in target) statement = { ...statement, account: { ...statement.account, currency: target.fresh.currency } };
+  // (what it leaves open, another of its bank's files that came with it says: read again as that one is)
+  if ("fresh" in target && kin?.layout && read.text !== undefined && questionsOf(statement).length) {
+    const reading = await again(read.text, { kind: target.fresh.kind, currency: target.fresh.currency, layout: kin.layout });
+    if (reading.is === "read" && reading.statements.length === 1) statement = reading.statements[0]!, layout = reading.layout;
+  }
+  // (what a file does not say of its currency, its account does)
+  statement = { ...statement, account: { ...statement.account, currency: currencyOf(target) } };
   // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
   const shown = preview(store, statement, "held" in target ? target.held.id : "");
   const questions = layout && read.text !== undefined ? questionsOf(statement) : [];
@@ -188,7 +224,7 @@ export const savedItem = (item: Item, account: string, statement: ParsedStatemen
  * looked at). `here`: whether the screen is still there; once it is not, nothing more is saved.
  */
 export async function saveTogether(store: Store, items: readonly Item[], suggest: Suggest, again: Again, here: () => boolean): Promise<{ items: Item[]; saved: FoundItem[] }> {
-  const now = new Map(items.map((item) => [item.key, item]));
+  const now = new Map(items.map((item) => [item.key, item])), kin = kinIn(store, items);
   const saved: FoundItem[] = [];
   const first = (item: FoundItem): string => spanOf(item.statement).from ?? "";
   const go = items.filter(isPlain).sort((a, b) => (first(a) < first(b) ? -1 : first(a) > first(b) ? 1 : a.key - b.key));
@@ -196,7 +232,7 @@ export async function saveTogether(store: Store, items: readonly Item[], suggest
   const made = new Map<string, string>();
   for (const was of go) {
     if (!here()) break;
-    let item: FoundItem = { ...was, ...(await ready(store, was.read, suggest, again)) };
+    let item: FoundItem = { ...was, ...(await ready(store, was.read, suggest, again, kin.get(was.key))) };
     // (shown as two new accounts, they are two: a member's number can be that of a chequing and of a savings account both)
     if (isAsked(item.target) && item.target.maybe?.every(({ id }) => made.has(id) && made.get(id) !== nameOf(was.target))) item = { ...was, ...(await ready(store, { ...was.read, into: NEW }, suggest, again)) };
     if (!here()) break;
@@ -214,12 +250,12 @@ export async function saveTogether(store: Store, items: readonly Item[], suggest
   return { items: here() ? await readyAgain(store, [...now.values()], suggest, again) : [...now.values()], saved };
 }
 
-/** The ones not saved yet, made ready for the vault as it stands now. */
+/** The ones not saved yet, made ready for the vault as it stands now, and by what they say of each other. */
 export async function readyAgain(store: Store, items: readonly Item[], suggest: Suggest, again: Again): Promise<Item[]> {
-  const out: Item[] = [];
+  const out: Item[] = [], kin = kinIn(store, items);
   for (const item of items)
-    out.push(item.at === "found" ? { key: item.key, ...(item.drop ? { drop: item.drop } : {}), ...(item.failed ? { failed: item.failed } : {}), at: "found", ...(await ready(store, item.read, suggest, again)) } : item);
-  return alike(out);
+    out.push(item.at === "found" ? { key: item.key, ...(item.drop ? { drop: item.drop } : {}), ...(item.failed ? { failed: item.failed } : {}), at: "found", ...(await ready(store, item.read, suggest, again, kin.get(item.key))) } : item);
+  return alike(named(store, out, kin));
 }
 
 /** The inbox's files all of whose statements are in the vault: they need not wait on the server any more. */

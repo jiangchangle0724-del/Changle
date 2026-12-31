@@ -9,7 +9,9 @@
  *   5. a payment to a credit card, told by the line's own words: on the card, money in that the
  *      card thanks for ("PAYMENT - THANK YOU"); on another account, where the vault holds a card,
  *      money out that names a card and paying it. Not income and not spending (ACC-4); and one that
- *      only puts money into a payment app whose own bill has what it paid for (app/funds.ts);
+ *      only puts money into a payment app whose own bill has what it paid for (app/funds.ts); and a move
+ *      to or from an account of the user's own that the line names by its kind or number and no more
+ *      ("TRANSFER TO SAVINGS"), though that account may not be here;
  *   6. what the statement itself says the payment is for: the code of an automatic payment, or its
  *      description ("PAY/PAY", "Insurance": aft.ts), and money in that says it is pay;
  *   7. the site's own merchant dictionary (curated by the operator from public information),
@@ -29,7 +31,7 @@
  * suggestions belong to one user and are never shared (ISO-5).
  */
 import { purposeOf } from "./aft";
-import { howName, isKind, isMove, said } from "./how";
+import { betweenOwn, howName, isKind, isMove, paysACard, said } from "./how";
 import type { Source, Wallet } from "./model";
 import { hanOf } from "./han";
 import { fold, swap } from "./text";
@@ -325,11 +327,6 @@ function wholeFor(t: { description: string; memo?: string }, dictionary: readonl
 
 /** A card's own line for a payment it received: "PAYMENT - THANK YOU", "PAIEMENT - MERCI", "PAYMENT RECEIVED", "AUTOPAY", "还款". */
 const CARD_PAID = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|AUTOPAY|THANK YOU|MERCI) |还款|還款|还卡|還卡/;
-/** A payment to a card, as the account it left says it: a card named, and paying it. A debit card's purchases name a card too, and are not one. */
-const CARD_NAMED = / (?:VISA|MASTERCARD|MASTER CARD|MC|AMEX|AMERICAN EXPRESS|CREDIT CARD|CREDIT CARDS|CR CARD|CARTE DE CREDIT) |信用卡/;
-const CARD_PAYING = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|PAY) |还款|還款|还卡|還卡/;
-const DEBIT_CARD = / (?:VISA DEBIT|DEBIT VISA|MASTERCARD DEBIT|DEBIT MASTERCARD|DEBIT CARD|PURCHASE|ACHAT) /;
-
 /** Cash taken out of a machine or over a counter, as the bank says it. */
 const CASH_OUT = / (?:ATM|ABM|CASH|GUICHET|BANKING MACHINE) (?:[A-Z0-9]+ ){0,3}(?:WITHDRAWAL|WITHDRAWALS|WDL|WD|W D|RETRAIT) | (?:WITHDRAWAL|RETRAIT) (?:[A-Z0-9]+ ){0,2}(?:ATM|ABM|CASH|GUICHET) |取现|取款/;
 /** The words that say this is money taken out in cash. Only where cash is kept track of: elsewhere it is all there is to see of what was paid with it. */
@@ -343,8 +340,9 @@ const onCard = (t: Classifiable, book: Book): boolean => t.card ?? book.cards?.h
  * payment is the only trace of what the card bought.
  */
 function paysCard(t: Classifiable, hay: string, book: Book): boolean {
-  if (onCard(t, book)) return t.amount > 0 && CARD_PAID.test(hay);
-  return t.amount < 0 && (book.cards?.size ?? 0) > 0 && CARD_NAMED.test(hay) && CARD_PAYING.test(hay) && !DEBIT_CARD.test(hay);
+  // (money moved into it from an account of the person's own pays it too, whatever it is called)
+  if (onCard(t, book)) return t.amount > 0 && (CARD_PAID.test(hay) || betweenOwn(hay));
+  return t.amount < 0 && (book.cards?.size ?? 0) > 0 && paysACard(hay);
 }
 
 /** "PAY" is the bank's own word where it ends a line of money in, or what says how that came; not where it is a wallet's name. */
@@ -422,6 +420,7 @@ export function classify(t: Classifiable, book: Book): Classified {
   if (app) return { category: TRANSFER, source: "funds", by: app, ...named };
   const cash = known.has(TRANSFER) ? takesCash(t, hay, book) : undefined;
   if (cash) return { category: TRANSFER, source: "kind", by: cash, ...named };
+  if (known.has(TRANSFER) && betweenOwn(hay)) return { category: TRANSFER, source: "move", by: hay.trim(), ...named };
   const purpose = purposeOf(t, fold(t.description)) ?? paid(t, hay, book);
   if (purpose && known.has(purpose.category)) return { ...purpose, source: "kind", ...named };
   if (part && known.has(part.category)) return { category: part.category, source: "kind", by: part.by, ...named };
