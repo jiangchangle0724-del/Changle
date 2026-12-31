@@ -199,6 +199,20 @@
   font-weight: 700;
 }
 
+/* (behind the first row the others stand higher, between two heads, their names over them) */
+.eve-bye .eve-crowd {
+  bottom: calc(var(--foot) + var(--r) * var(--size) * 0.74);
+}
+.eve-crowd.is-back[data-between] {
+  translate: calc(min(var(--size) * 1.02, var(--room) / var(--n)) / 2) 0;
+}
+.eve-crowd.is-back small {
+  order: -1;
+  /* (there is room over a head for a hat) */
+  margin-bottom: calc(var(--size) * -0.22);
+  z-index: 1;
+}
+
 /* ---------- hearts from the phones ---------- */
 .eve-hearts {
   position: absolute;

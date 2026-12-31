@@ -98,7 +98,8 @@ export default function Watch({ v }: { v?: GameView }) {
   else if (v.id === "dance") body = <StageAway v={v} link={DANCE} />;
   else if (v.id === "hangon") body = <StageAway v={v} link={HANGON} />;
   else if (v.id === "dj") body = <DjAway />;
-  else body = <TvView v={v} sound={showSound} fallback={<Loading />} />;
+  // (零点节目 is on: nothing of the game under it is heard, as on the big screen's own page)
+  else body = <TvView v={v} sound={showSound && !room?.eve?.show} fallback={<Loading />} />;
 
   return createPortal(
     <BigScreen.Provider value>

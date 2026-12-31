@@ -221,8 +221,9 @@
   font-size: var(--text-3xl);
 }
 .eve-phone .eve-bye {
-  --size: 84px;
+  --foot: calc(var(--safe-bottom) + var(--space-12));
   --room: calc(100vw - 2 * var(--gutter));
+  --size: min(84px, var(--room) / var(--n) * 1.16);
   padding-top: calc(var(--safe-top) + 12svh);
 }
 .eve-phone .eve-bye p {
@@ -230,14 +231,6 @@
 }
 .eve-phone .eve-bye p span {
   font-size: var(--text-md);
-}
-.eve-phone .eve-crowd {
-  bottom: calc(var(--safe-bottom) + var(--space-12));
-  flex-wrap: wrap;
-  row-gap: var(--space-2);
-}
-.eve-phone .eve-crowd > span {
-  --step: max(18vw, var(--size) * 0.86);
 }
 .eve-phone .eve-crowd small {
   font-size: var(--text-xs);

@@ -26,7 +26,7 @@ import {
 } from "../protocol";
 import { maskDanmu } from "../dj/danmu";
 import { midnightOk } from "../dj/midnight";
-import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_MOST, isNye, LAMP_CHARS, STEP_IN_MS, stepAfter, TEST_IN_MS, type EveData, type EveHas, type EveStep } from "../eve";
+import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_MOST, isNye, LAMP_CHARS, lampCut, STEP_IN_MS, stepAfter, TEST_IN_MS, type EveData, type EveHas, type EveStep } from "../eve";
 import { SFX, SFX_TIMES } from "../dj/sfx";
 import { freeColor, isHat, seedColor, type Hat } from "../looks";
 import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
@@ -691,7 +691,7 @@ export class RoomEngine {
         const show = d.eve?.show;
         const mine = d.eve?.lamps[pid];
         if (!eveKey(this.h.now(), this.h.anyDay) || mine?.up) return;
-        const t = a.t === undefined ? mine?.t : maskDanmu(clean(a.t, LAMP_CHARS));
+        const t = a.t === undefined ? mine?.t : maskDanmu(lampCut(clean(a.t, LAMP_CHARS)));
         // (it goes up when everybody's do, and not before)
         const up = a.up === true && show?.step === "lamps" && !!t;
         if (t === mine?.t && !up) return;

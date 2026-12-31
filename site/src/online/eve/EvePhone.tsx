@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { seatColor } from "../../account/Avatar";
 import { haptic } from "../../lib/sfx";
 import { SEAT_COLORS } from "../../shared/looks";
-import { LAMP_CHARS, type EveShow } from "../../shared/eve";
+import { LAMP_CHARS, lampCut, type EveShow } from "../../shared/eve";
 import { useWakeLock } from "../../party/sensors";
 import { useRoom } from "../RoomContext";
 import { onTv } from "../onTv";
@@ -141,7 +141,7 @@ function MyLamp({ show, tv }: { show: EveShow; tv: boolean }) {
               letGo();
             }}
           >
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={LAMP_CHARS} placeholder={zh ? `${show.key.slice(3)} 想要什么？` : `What do you want from ${show.key.slice(3)}?`} aria-label={zh ? "你的愿望" : "Your wish"} enterKeyHint="send" />
+            <input value={text} onChange={(e) => setText(lampCut(e.target.value))} maxLength={LAMP_CHARS} placeholder={zh ? `${show.key.slice(3)} 想要什么？` : `What do you want from ${show.key.slice(3)}?`} aria-label={zh ? "你的愿望" : "Your wish"} enterKeyHint="send" />
             <button type="submit" disabled={!text.trim()}>
               {zh ? "放飞" : "Let it go"}
             </button>
