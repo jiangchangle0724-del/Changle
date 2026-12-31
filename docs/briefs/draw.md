@@ -121,7 +121,7 @@
 ## 交给别的对话
 
 - 每个网页自己带第一张图的（`scripts/openings.ts`、`openingWish.ts`、`openingGuess.ts`）：Safari 在整页下载完以前不走任何动画，带 `backwards` 的入场动画会让字和按钮一直看不见，网越慢等得越久（2026-12-23 在 Safari 的引擎里看到的）。第一张图里的东西要 `animation: none`，像 `draw-friend.css` 的 `.is-glass`。
-- 每个把链接交给手机分享面板的（2026-12-24）：`navigator.share` 里 `text` 和 `url` 一起给，iPhone 面板里的「拷贝」可能只拷走话、丢下链接（adactio.com/journal/15972），微信那一格也只认链接（约时间的 `Share.tsx` 早就分开给了）。没在真手机上试过，分开给最稳：iPhone 只给 `title` 和 `url`，安卓三样都给，照 `site/src/party/draw/friend/send.ts`。现在还一起给的：`site/src/online/share.ts`（叫人来坐这桌，每个联机游戏都用它）、`home/wish/send.ts`、`home/Tip.tsx`、`party/tune/Share.tsx`、`party/postit/OwnSheet.tsx`、`split/Join.tsx`、`split/ViewLink.tsx`，和 `tools/events`、`tools/suibian`、`tools/tuan`、`games/been-there`、`games/hang-on`、`games/hide-crowd` 里发链接的地方。
+- 每个把链接交给手机分享面板的（2026-12-24；25 日在苹果的模拟器里试出来了，iOS 26.5）：`navigator.share` 里 `text` 和 `url` 一起给，iPhone 面板里的「拷贝」只拷走那句话，链接没了。主站的已经都改了，用 `site/src/lib/passOn.ts` 的 `withLink(话, 链接)`：iPhone 只给链接，话当标题。还一起给的是六个自己一套的：`tools/events`（`share.ts`）、`tools/suibian`（`Lobby.tsx`）、`tools/tuan`（`Order.tsx`）、`games/been-there`（`Lobby.tsx`）、`games/hang-on`（`invite.ts`）、`games/hide-crowd`（`InviteSheet.tsx`）。
 - 每个全屏的画面（2026-12-22，在苹果的模拟器里试出来的，Safari 26）：状态栏和工具栏的颜色是网页 `html`、`body` 的底色，`position: fixed` 的东西不会画到它们下面，所以画面顶上容易有一条硬边。上下各压一道渐变到 `var(--night)` 就没有了，照 `site/src/styles/draw-wall.css` 的 `.dg-edges`。点了才用到的文件（`import()`）在模拟器里要等 3 到 4 秒，大家还在看别的时候先拿好。
 - 平台 · 房间与联机（2026-12-22，#2128）：`NetGame.tsx` 里游戏的文件要是在不巧的那一刻到，手机会一直停在「网有点慢」，修好了，写在你们的档案里。
 - 2026-12-22 大升级以后：

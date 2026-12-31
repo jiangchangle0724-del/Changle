@@ -108,6 +108,37 @@ function InvitePanel({ page }: { page: OrderPage }) {
   );
 }
 
+/** 有一样没货了 (T198): what its shop took off it or put in, what it comes to now, what's to come back to them, and the way out. */
+function ShortPanel({ page, due, onCancel }: { page: OrderPage; due: number; onCancel: () => void }) {
+  const { short, final } = page.order;
+  if (!short || page.order.status === "cancelled") return null;
+  return (
+    <section class="panel" aria-labelledby="short-title">
+      <h2 class="panel-title" id="short-title">
+        {t("shortTitle")}
+      </h2>
+      <ul class="short-lines">
+        {short.lines.map((line, at) => (
+          <li key={at}>
+            <span>
+              <strong>{line.name}</strong> {line.now ? t("shortFewer", { q: amountOf(line.unit, line.now), was: amountOf(line.unit, line.was) }) : t("shortNone")}
+            </span>
+            {line.put && <span>{t("shortPut", { name: line.put.name, q: amountOf(line.put.unit, line.put.qty) })}</span>}
+          </li>
+        ))}
+      </ul>
+      {short.words && <Lines class="short-words" text={short.words} />}
+      {short.now !== short.was && <p>{t("shortNow", { m: `${final === null ? "≈ " : ""}${money(due)}`, was: money(short.was) })}</p>}
+      {short.back && <p>{t(short.backAt ? "shortGave" : "shortGive", { m: money(short.back) })}</p>}
+      {page.mayCancel && (
+        <button type="button" class="link-btn" onClick={onCancel}>
+          {t("shortNot")}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** 商品问答: once in their hands, questions others asked about its goods, each to answer once. */
 function AnswerPanel({ page, code, tail, onPage }: { page: OrderPage; code: string; tail: string; onPage: (page: OrderPage) => void }) {
   const asked = page.asked ?? [];
@@ -506,6 +537,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
 
       {/* (a word from the shop nobody here has read comes before anything else) */}
       {said?.fresh && strip}
+      <ShortPanel page={page} due={due} onCancel={() => setAsking(true)} />
       {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
       <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
@@ -857,7 +889,8 @@ const LIVE_MS = 20_000;
 function stageOf({ order, offer, rule, amountChanged, run, talk }: OrderPage): { title: Key; line: string } {
   // (说付过了, T150: it's the shop's turn)
   const claimed = !order.paid && !!talk?.state?.saidPaid;
-  if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
+  // (paid for already, T198: what's to come back to them)
+  if (order.status === "cancelled") return { title: "stageCancelled", line: order.short?.back ? t(order.short.backAt ? "goneGave" : "goneGive", { m: money(order.short.back) }) : "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked && post) return order.receivedAt ? { title: "parcelDelivered", line: t("stageThanks") } : { title: "stageSent", line: "" };
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : "stageDelivered", line: t("stageThanks") };
@@ -886,6 +919,9 @@ function changeOf(was: OrderPage, now: OrderPage): Key | null {
   if (now.run && !was.run) return now.run.ahead ? "liveOut" : "stageNext";
   if (now.run && !now.run.ahead && was.run?.ahead) return "stageNext";
   if (now.offer.arrived && !was.offer.arrived) return "liveArrived";
+  // (有一样没货了, T198: more to know than that it's confirmed, which it is by that)
+  if (now.order.short && now.order.short.at !== was.order.short?.at) return "liveShort";
+  if (now.order.short?.backAt && !was.order.short?.backAt) return "liveBack";
   if (now.order.paid && !was.order.paid) return "livePaid";
   if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";
   // 订单有问题: its shop answered (or answered again)
