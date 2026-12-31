@@ -2,6 +2,7 @@ import { Share2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { HeadsDeck } from "../../data/postit";
 import type { T } from "../../i18n";
+import { withLink } from "../../lib/passOn";
 import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { useQr } from "../../online/qr";
@@ -122,7 +123,7 @@ export function useTwo({
     tick();
     if (canShare()) {
       try {
-        await navigator.share({ title: zh ? "额头便利贴" : "Sticky Note", text: zh ? "和我面对面：打开，把手机举到额头上" : "Face off with me: open this and hold the phone to your forehead", url: link });
+        await navigator.share(withLink(zh ? "和我面对面：打开，把手机举到额头上" : "Face off with me: open this and hold the phone to your forehead", link));
         track("share", "postit", "one");
         return;
       } catch (e) {
