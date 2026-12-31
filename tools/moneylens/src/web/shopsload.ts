@@ -3,7 +3,7 @@
  * scripts/pack.mjs), fetched once the page knows that a vault is to be opened. Until they are here there is no list at
  * all, not an empty one: a line filed without it would be filed wrong, and nothing would show it.
  */
-import type { DictionaryEntry } from "../core/classify";
+import type { DictionaryEntry, Hint } from "../core/classify";
 import { unpacked } from "../core/packed";
 
 /** Put here by the build: the path of the packed list, under /assets/. */
@@ -11,6 +11,7 @@ declare const SHOPS: string;
 
 export let DICTIONARY: readonly DictionaryEntry[];
 export let ZH_NAMES: Readonly<Record<string, string>>;
+export let WORDS: readonly Hint[];
 
 let coming: Promise<boolean> | undefined;
 
@@ -22,8 +23,6 @@ export const shopsHere = (): Promise<boolean> => (coming ??= bring().catch(() =>
 async function bring(): Promise<boolean> {
   const answer = await fetch(SHOPS);
   if (!answer.ok) return Promise.reject(new Error(`shops: ${answer.status}`));
-  const { list, names } = unpacked(await answer.text());
-  DICTIONARY = list;
-  ZH_NAMES = names;
+  ({ list: DICTIONARY, names: ZH_NAMES, words: WORDS } = unpacked(await answer.text()));
   return true;
 }

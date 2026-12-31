@@ -272,6 +272,9 @@ const GESTURE: Record<string, Act> = {
  * talk lasts as many frames as on a quick one: long enough to turn to each other and say their piece.
  * (When one begins goes by the real clock, like every pause between a traveler's looks about.) */
 let clock = 0;
+/** The sparks' (s): the same, but by the wall's clock while a city has its New Year. Its fireworks go up by
+ * that one, and a screen that draws ten frames a second had one burst after another still hanging there. */
+let sparkClock = 0;
 /** How near (metres, at a traveler's size) another traveler stands for the two to talk now and then:
  * on the same space, or the next. */
 const CHAT_R = 1.6;
@@ -925,6 +928,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       o.canvas.style.visibility = "hidden";
       return;
     }
+    sparkClock += f.year ? wall : dt;
     // (a photograph of the table asks for its own: scripts/photo.cjs)
     const asked = (window as unknown as { __w3dSharp?: number }).__w3dSharp;
     if (f.w !== shownW || f.h !== shownH || (asked && asked !== dpr)) {
@@ -959,7 +963,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       // (the room's own light for this moment of its day: the sun through the window, or the lamp)
       const r = room.update(f.day ?? 0, yaw, key, hemi, eye, clock / 1000, f.year ? dimDuring(f.year.t, f.year.show) : 0);
       // (a firework lights what's under it for a moment: a little, and never by day)
-      const lit = f.year ? sparks.glow(clock / 1000) : null;
+      const lit = f.year ? sparks.glow(sparkClock) : null;
       if (lit?.k) {
         hemi.intensity += 0.7 * lit.k * r.lamp;
         hemi.color.lerp(lit.color, 0.45 * lit.k * r.lamp);
@@ -1044,14 +1048,14 @@ export function mountWorld(o: WorldOptions): WorldApi {
     if (f.cheer && Date.now() >= f.cheer.at && !cheered.includes(f.cheer.key)) {
       cheered.push(f.cheer.key);
       if (cheered.length > 12) cheered.shift();
-      sparks.fireworks(clock / 1000, f.cheer.colors.map((c) => new Color(c)));
+      sparks.fireworks(sparkClock, f.cheer.colors.map((c) => new Color(c)));
     }
     if (stamper.update(f.stamp ?? null, f.tokens, dice.lying, camYaw, dt) && f.stamp) {
       const at = stamper.debug().at;
       sparks.stamp(at[0], at[1], INK, inked.set(f.stamp.color));
     }
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dStamp: unknown }).__w3dStamp = stamper.debug();
-    sparks.update(clock / 1000, pxK, dpr);
+    sparks.update(sparkClock, pxK, dpr);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dSparks: unknown }).__w3dSparks = { ...sparks.count, busy: sparks.busy };
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, bigger)

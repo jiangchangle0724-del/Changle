@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { CARDS, defaultPacks, PACK_AUDIENCE, PACKS } from "../src/data/straightface";
 import { lintDeck, pickCard, validateCard, validateDeck } from "../src/shared/straightface/cards";
 import { awards, cleanOwn, createGame, currentSpeaker, DEFAULT_OPTIONS, GameError, HONEST_CATCHUP_WEIGHT, isOwn, leaderboard, OWN_PREFIX, privateView, publicView, reduce, roleOf, type Deps } from "../src/shared/straightface/engine";
+import { seasonOf } from "../src/shared/season";
 import { mulberry32 } from "../src/shared/straightface/rng";
 import type { Card, GameState, OwnCard, Player, RoundState, StraightFaceView } from "../src/shared/straightface/types";
 import { roundLines } from "../src/shared/straightface/scoring";
@@ -16,7 +17,8 @@ import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show"
 import { inTwo, textEms } from "../src/party/straightface/fit";
 import { wrap } from "../src/party/straightface/lines";
 import { fiveMore, hearing, printOf, soloCards, todays } from "../src/party/straightface/soloDeal";
-import { addressFor, askedFor, dayOf, SELVES, WORDS as FIVE } from "../src/party/straightface/soloRules";
+import { addressFor, askedFor, dayOf, runAfter, runDue, SELVES, WORDS as FIVE, type Run } from "../src/party/straightface/soloRules";
+import { nightName } from "../src/party/straightface/tonight";
 import { parse } from "../src/router";
 import { BRIEF_EN, BRIEF_ZH, NOT_HERE } from "../src/data/straightfaceBrief";
 import { soloFile, soloPath } from "../scripts/serious_words";
@@ -102,6 +104,7 @@ await test("straightface: a line of the picture never starts with a comma, and n
   const cases: [string, number, string[]][] = [
     ["一二三，四五「六七」", 3, ["一二三，", "四五", "「六七」"]],
     ["字底的「鬲」是古代的锅，两边的", 11, ["字底的「鬲」是古代的锅，", "两边的"]],
+    ["过年吃的生鱼沙拉", 7, ["过年吃的生鱼", "沙拉"]],
     ["A flat quick bread, baked", 12, ["A flat quick", "bread, baked"]],
     ["Pneumonoultramicroscopic", 10, ["Pneumonoul", "tramicrosc", "opic"]],
     ["", 5, []],
@@ -214,11 +217,75 @@ await test("straightface: a Chinese table starts with the Chinese packs, an Engl
   const en = defaultPacks("en");
   ok(zh.every((p) => PACK_AUDIENCE[p] !== "en") && zh.some((p) => PACK_AUDIENCE[p] === "zh"), `zh: ${zh.join(",")}`);
   ok(en.every((p) => PACK_AUDIENCE[p] !== "zh") && en.some((p) => PACK_AUDIENCE[p] === "en"), `en: ${en.join(",")}`);
-  ok(PACKS.filter((p) => PACK_AUDIENCE[p] === "both").every((p) => zh.includes(p) && en.includes(p)), "both tables get the packs for any table");
+  const any = PACKS.filter((p) => PACK_AUDIENCE[p] === "both");
+  ok(any.every((p) => (zh.includes(p) && en.includes(p)) === (p !== "newyear")), "both tables get the packs for any table, the New Year's on its own nights");
+  for (const season of ["nye", "cny"] as const) ok(any.every((p) => defaultPacks("zh", season).includes(p) && defaultPacks("en", season).includes(p)), `${season}: the New Year's among them`);
+  ok(!defaultPacks("zh", "xmas").includes("newyear"), "not at Christmas yet");
   // the public view says which pack the word came from (the picture on the card), nothing more
   const g = reduce(createGame(mk(4), { ...DEFAULT_OPTIONS, packs: ["chengyu"] }, 7), { type: "START_ROUND" }, deps);
   const pub = publicView(g, deps);
   ok(pub.pack === "chengyu", `the public view carries the pack (${pub.pack})`);
+});
+
+await test("straightface: the picture kept of a New Year's night says which night it was", () => {
+  const on = (y: number, m: number, d: number) => (["zh", "en"] as const).map((lang) => nightName(new Date(y, m - 1, d, 23, 40), lang) ?? "-").join(" / ");
+  for (const [day, said] of [
+    [[2026, 12, 30], "- / -"],
+    [[2026, 12, 31], "2026年跨年夜 / New Year’s Eve 2026"],
+    [[2027, 1, 1], "2027年元旦 / New Year’s Day 2027"],
+    [[2027, 1, 2], "- / -"],
+    [[2027, 2, 4], "- / -"],
+    [[2027, 2, 5], "2027年除夕 / Lunar New Year’s Eve 2027"],
+    [[2027, 2, 6], "2027年大年初一 / Lunar New Year’s Day 2027"],
+    [[2027, 2, 7], "2027年正月初二 / Lunar New Year 2027, day 2"],
+    [[2027, 2, 15], "2027年正月初十 / Lunar New Year 2027, day 10"],
+    [[2027, 2, 16], "2027年正月十一 / Lunar New Year 2027, day 11"],
+    [[2027, 2, 20], "2027年元宵节 / Lantern Festival 2027"],
+    [[2027, 2, 21], "- / -"],
+    [[2028, 1, 25], "2028年除夕 / Lunar New Year’s Eve 2028"],
+  ] as const) ok(on(...(day as [number, number, number])) === said, `${day.join("-")}: ${on(...(day as [number, number, number]))}`);
+  // (most of them end after midnight, and it is still the same night)
+  ok(nightName(new Date(2027, 0, 1, 0, 40), "zh") === "2026年跨年夜" && nightName(new Date(2027, 0, 1, 11), "zh") === "2027年元旦", "twenty to one: still New Year's Eve");
+  ok(nightName(new Date(2027, 1, 6, 2, 10), "en") === "Lunar New Year’s Eve 2027" && nightName(new Date(2027, 1, 21, 1), "zh") === "2027年元宵节", "and so for the Lunar New Year");
+});
+
+await test("straightface: whatever a player reads has a printer's quotes, never a typewriter's", () => {
+  const said = (x: unknown): string[] => (typeof x === "string" ? [x] : Array.isArray(x) ? x.flatMap(said) : x && typeof x === "object" ? Object.values(x).flatMap(said) : []);
+  for (const [name, all] of Object.entries({ text: WORDS, asks: ASKS, tips: [BLUFF_TIPS, HONEST_TIPS], night: SENSES, brief: [BRIEF_ZH, BRIEF_EN] })) {
+    const typed = said(all).filter((s) => /['"]/.test(s));
+    ok(!typed.length, `${name}: ${typed.length} with a straight quote ${typed.slice(0, 3).join(" | ")}`);
+  }
+});
+
+await test("straightface: on New Year's nights its words come up first, and the other New Year's wait for theirs", () => {
+  const nights = CARDS.filter((c) => c.when);
+  ok(nights.length >= 15 && nights.every((c) => c.pack === "newyear") && CARDS.every((c) => c.pack !== "newyear" || c.when), `${nights.length} words that know which New Year is theirs`);
+  for (const season of ["nye", "cny"] as const) {
+    const own = nights.filter((c) => c.when === season);
+    if (!own.length) continue;
+    for (const lvl of [1, 2, 3]) ok(own.filter((c) => c.level === lvl).length >= 3, `${season}: level ${lvl} has a few`);
+    for (let seed = 1; seed < 40; seed++) {
+      const packs = defaultPacks("zh", season);
+      let g = createGame(mk(4), { ...DEFAULT_OPTIONS, sideBets: false, maxRounds: 4, packs, season }, seed);
+      const dealt: Card[] = [];
+      for (let i = 0; i < 4; i++) {
+        g = reduce(g, { type: "START_ROUND", level: 2 }, { cards: CARDS });
+        dealt.push(CARDS.find((c) => c.id === g.current!.cardId)!);
+        for (const id of [...g.current!.peekQueue]) g = reduce(g, { type: "PEEKED", playerId: id }, { cards: CARDS });
+        while (g.phase === "explain") g = reduce(g, { type: "NEXT_SPEAKER" }, { cards: CARDS });
+        g = reduce(g, { type: "ACCUSE", byPlayerId: g.current!.judgeId, targetId: g.current!.honestId }, { cards: CARDS });
+        if (i < 3) g = reduce(g, { type: "NEXT_ROUND" }, { cards: CARDS });
+      }
+      ok(dealt[0].when === season && dealt[3].when === season && dealt.every((c) => !c.when || c.when === season), `${season}, game ${seed}: ${dealt.map((c) => c.when ?? "-").join(" ")}`);
+    }
+    // somebody who has had them all is dealt the others
+    ok(!pickCard(CARDS, { level: 2, packs: [], used: own.map((c) => c.id), allowAdult: true, season, festive: true }, mulberry32(5))!.when, `${season}: once they have all been seen, any other word`);
+  }
+  // any other day it is a pack like the others, for a table that picks it: both New Years'
+  const ids = new Set<string>();
+  const rng = mulberry32(11);
+  for (let i = 0; i < 400; i++) ids.add(pickCard(CARDS, { level: 2, packs: ["newyear"], used: [...ids], allowAdult: true }, rng)!.id);
+  ok(ids.size === nights.length, `picked in July: all ${ids.size} of them`);
 });
 
 await test("straightface: pickCard prefers the asked level, avoids used cards, falls back sanely, keeps adult cards out", () => {
@@ -1271,7 +1338,7 @@ await test("straightface online: tonight's dictionary is the game's last screen,
 await test("for one: what each word means, in no more words than the ideas made up about it", async () => {
   for (const lang of ["zh", "en"] as const) {
     const brief = lang === "zh" ? BRIEF_ZH : BRIEF_EN;
-    const dealt = CARDS.filter((c) => defaultPacks(lang).includes(c.pack));
+    const dealt = CARDS.filter((c) => defaultPacks(lang, "nye").includes(c.pack));
     const without = dealt.filter((c) => !brief[c.id]).map((c) => c.id);
     ok(!without.length, `${lang}: every word of this language's packs has one (not ${without.join(", ")})`);
     ok(Object.keys(brief).every((id) => dealt.some((c) => c.id === id)), `${lang}: and no others do`);
@@ -1311,7 +1378,10 @@ await test("for one: a day's five are the same for everyone, and the next day's 
     for (let d = day; d < day + 80; d++) {
       const five = todays(cards, lang, d);
       ok(five.length === FIVE && new Set(five.map((h) => h.card.id)).size === FIVE, `${lang} ${d}: five words`);
-      ok(five.map((h) => h.card.level).join() === "1,2,1,2,3", `${lang} ${d}: from half-known to unheard of`);
+      const season = seasonOf(d * 864e5 + 19 * 36e5);
+      const about = !!season && CARDS.some((c) => c.when === season);
+      ok(five.map((h, i) => (about && !i ? h.card.when : h.card.level)).join() === (about ? `${season},2,1,2,3` : "1,2,1,2,3"), `${lang} ${d}: from half-known to unheard of, on New Year's days one about those first (${five.map((h) => h.card.id).join()})`);
+      ok(five.slice(1).every((h) => !h.card.when), `${lang} ${d}: and no more than one`);
       for (const h of five) {
         ok(h.claims.length === 3 && h.claims.filter((c) => c.honest).length === 1 && new Set(h.claims.map((c) => c.says)).size === 3, `${lang} ${h.card.id}: three people, one of them honest`);
         seat[h.claims.findIndex((c) => c.honest)]++;
@@ -1348,7 +1418,7 @@ await test("for one: five more are new ones; a link's word comes first", async (
 
 await test("for one: a link brings a friend's five, whenever it is opened", async () => {
   // (as Cloudflare does: the first line of _redirects that fits, :five put in where it goes)
-  const lines = readFileSync(new URL("../public/_redirects", import.meta.url), "utf8").split("\n").map((l) => l.split(" ")).filter(([from]) => from.startsWith("/cidian"));
+  const lines = readFileSync(new URL("../public/_redirects", import.meta.url), "utf8").split("\n").map((l) => l.split(" ")).filter(([from]) => /^\/(cidian|guonian)/.test(from));
   const leads = (address: string) => {
     const path = new URL(address).pathname;
     for (const [from, to] of lines) {
@@ -1361,17 +1431,17 @@ await test("for one: a link brings a friend's five, whenever it is opened", asyn
     const cards = await soloCards(lang);
     const prints = new Set<string>();
     const sets = new Set<string>();
-    for (const local of [false, true])
+    for (const pack of [undefined, "vancouver", "newyear"] as const)
       for (let day = 20811; day < 20841; day++) {
-        const five = todays(cards, lang, day, local ? "vancouver" : undefined);
+        const five = todays(cards, lang, day, pack);
         const dare = { day, lang, right: day % 6, print: printOf(five) };
         for (const [where, from] of [["link", "friend"], ["picture", "poster"]] as const) {
-          const address = addressFor(where, local, dare);
+          const address = addressFor(where, pack, dare);
           const to = leads(address);
           const route = parse(to.pathname, to.search);
           const c = route.kind === "game" && route.id === "straightface" ? (route.c ?? "") : "";
           ok(address.length <= 50 && to.searchParams.get("from") === from, `${address}: short, and counted as ${from}`);
-          ok(c.startsWith("solo_") && JSON.stringify(askedFor(c.slice(5))) === JSON.stringify({ local, ids: [], dare }), `${address}: read as it was written`);
+          ok(c.startsWith("solo_") && JSON.stringify(askedFor(c.slice(5))) === JSON.stringify({ pack, ids: [], dare }), `${address}: read as it was written`);
         }
         prints.add(dare.print);
         sets.add(five.map((h) => h.card.id).join());
@@ -1380,16 +1450,32 @@ await test("for one: a link brings a friend's five, whenever it is opened", asyn
     ok(cards.every((c) => !askedFor(c.id).dare && askedFor(c.id).ids[0] === c.id), `${lang}: no card is taken for a friend's five`);
   }
   ok(leads("https://changle.ca/cidian").searchParams.get("c") === "solo_vancouver", "changle.ca/cidian: the day's own, of Vancouver's");
-  ok(JSON.stringify(askedFor("")) === JSON.stringify({ local: false, ids: [], dare: null }), "nothing asked: the day's own");
-  ok(askedFor("vancouver").local && !askedFor("vancouver").ids.length, "Vancouver's");
+  for (const at of ["guonian", "guonian/"]) ok(leads(`https://changle.ca/${at}`).searchParams.get("c") === "solo_newyear", `changle.ca/${at}: the day's own, of the New Year's`);
+  ok(JSON.stringify(askedFor("")) === JSON.stringify({ ids: [], dare: null }), "nothing asked: the day's own");
+  ok(askedFor("vancouver").pack === "vancouver" && !askedFor("vancouver").ids.length, "Vancouver's");
+  ok(askedFor("newyear").pack === "newyear" && !askedFor("newyear").ids.length, "the New Year's");
   ok(askedFor("pineapple-express_gong-show").ids.join() === "pineapple-express,gong-show", "words to begin with");
   for (const odd of ["d20811zh7abc", "d2081zh3abc", "d20811fr3abc", "d20811zh3ab"]) ok(!askedFor(odd).dare, `${odd}: nobody's five`);
+});
+
+await test("for one: days in a row, counted on the phone", () => {
+  let run: Run | null = null;
+  const seen: number[] = [];
+  // Monday, Tuesday, Tuesday again, Wednesday, nothing on Thursday, Friday
+  for (const day of [100, 101, 101, 102, 104]) seen.push((run = runAfter(run, day)).days);
+  ok(seen.join() === "1,2,2,3,1", `one more each day, once a day, from the start after a day without (${seen})`);
+  ok(runDue(null, 100) === 0 && runDue({ day: 99, days: 4 }, 100) === 5 && runDue({ day: 100, days: 5 }, 100) === 0 && runDue({ day: 97, days: 5 }, 100) === 0, "the first page counts today in only when yesterday was one");
+  const flown = runAfter({ day: 100, days: 6 }, 99);
+  ok(flown.days === 6 && flown.day === 100 && runAfter(flown, 101).days === 7, "from China to Vancouver it is yesterday again: nothing is lost");
+  ok(runAfter({ day: 5000, days: 9 }, 100).days === 1, "a clock that was years ahead doesn't hold it up");
 });
 
 await test("for one: a line that doesn't fit goes in two where it breaks best", async () => {
   ok(inTwo("粤语的「没有」", 11).length === 1, "short: one line");
   ok(inTwo("下半句「住下不走了」，赖着不动", 11).join("|") === "下半句「住下不走了」，|赖着不动", "after the comma");
   ok(inTwo("one who washed wool in stale urine", 12).join("|") === "one who washed |wool in stale urine", "between words, near the middle");
+  ok(inTwo("一个姓何的秃头和尚献的方子", 10).join("|") === "一个姓何的秃头|和尚献的方子", "a Chinese word stays whole");
+  ok(inTwo("花最少的钱一天跑遍景点", 10).join("|") === "花最少的钱|一天跑遍景点", "and what belongs together, if it can");
   for (const lang of ["zh", "en"] as const)
     for (const c of await soloCards(lang))
       for (const says of [...c.lies, c.honest]) {

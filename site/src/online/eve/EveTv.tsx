@@ -82,7 +82,7 @@ export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; l
       {lead && <SongPlayer song={song} show={songOn ? show! : null} prep={prep && !show} onDone={done} />}
       {show && (step === "film" || step === "sing") && <Hearts />}
       {show?.test && <TestTag show={show} />}
-      {lead && nye && lobby && !show && !prep && <PrepKey film={film.len > 0} song={song.ready} loaded={song.status !== "idle"} alone={!seated} onOpen={() => setPrep(true)} />}
+      {lead && nye && lobby && !show && !prep && <PrepKey film={film.len > 0} song={song.ready} loaded={song.status !== "idle"} onOpen={() => setPrep(true)} />}
       {prep && !show && <Prep film={film} song={song} onClose={() => setPrep(false)} />}
     </>
   );
@@ -406,10 +406,10 @@ function Singing({ show, status, armed, lead }: { show: EveShow; status: TubeSta
 /* ------------------------------------------------------------------ beforehand, in the lobby */
 
 /** The lobby's way in: what is ready, and what still wants a hand here. */
-function PrepKey({ film, song, loaded, alone, onOpen }: { film: boolean; song: boolean; loaded: boolean; /** nobody has sat down: 已经开了桌？ is under it */ alone: boolean; onOpen: () => void }) {
+function PrepKey({ film, song, loaded, onOpen }: { film: boolean; song: boolean; loaded: boolean; onOpen: () => void }) {
   const zh = useZh();
   return (
-    <button type="button" className="eve-key" data-up={alone || undefined} onClick={onOpen}>
+    <button type="button" className="eve-key" onClick={onOpen}>
       <PartyPopper size={28} aria-hidden="true" />
       <b>{zh ? "零点节目" : "Midnight program"}</b>
       <span data-on={film || undefined}>{film ? <Check size={20} aria-hidden="true" /> : <FilmIcon size={20} aria-hidden="true" />}{zh ? "短片" : "Film"}</span>
