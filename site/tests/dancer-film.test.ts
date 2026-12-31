@@ -206,6 +206,7 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
   const z = new Reel(stop, read);
   const q0 = z.place(7.95);
   ok(q0.frame === 47 && q0.then === 47 && q0.on === 0, "the last of a dance: she stands in its last frame till the next one");
+  ok(z.over(8) && !z.over(7.9) && !r.over(80), "and it says it's over (a loop never is)");
   z.dispose();
 }
 

@@ -26,17 +26,25 @@ export const FILMS: readonly FilmId[] = [
   { id: "cloud-ballet", dance: "ballet3", wears: "cloud", looks: ["sweet"] },
   { id: "silk-shenyun", dance: "shenyun5", wears: "silk-red", looks: ["sweet"] },
   { id: "cloud-shenyun", dance: "shenyun5", wears: "cloud", looks: ["sweet"] },
-  { id: "party-rumba", dance: "rumba", wears: "party", looks: ["party"] },
-  { id: "party-salsa", dance: "salsa_side", wears: "party", looks: ["party"] },
+  // (since Dec 31: real dancers' dances, whole stretches of them)
+  { id: "sway-1", dance: "sway", wears: "party", looks: ["party"], bpm: 100, part: 1, beats: 16 },
+  { id: "sway-2", dance: "sway", wears: "party", looks: ["party"], bpm: 100, part: 2, beats: 16 },
   { id: "party-samba", dance: "samba", wears: "party", looks: ["party"] },
+  { id: "silly-1", dance: "silly", wears: "party", looks: ["party"], bpm: 104.4, part: 1, beats: 16 },
+  { id: "silly-2", dance: "silly", wears: "party", looks: ["party"], bpm: 104.4, part: 2, beats: 16 },
+  { id: "sway-qipao-1", dance: "sway", wears: "qipao", looks: ["party"], bpm: 100, part: 1, beats: 16 },
+  { id: "sway-qipao-2", dance: "sway", wears: "qipao", looks: ["party"], bpm: 100, part: 2, beats: 16 },
+  { id: "silly-qipao-1", dance: "silly", wears: "qipao", looks: ["party"], bpm: 104.4, part: 1, beats: 16 },
+  { id: "silly-qipao-2", dance: "silly", wears: "qipao", looks: ["party"], bpm: 104.4, part: 2, beats: 16 },
+  { id: "sway-cloud-1", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 1, beats: 16 },
+  { id: "sway-cloud-2", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 2, beats: 16 },
+  { id: "cool-1", dance: "cool", wears: "club", looks: ["club"], bpm: 147.5, part: 1 },
   { id: "club-wave", dance: "bodywave", wears: "club", looks: ["club"] },
-  { id: "club-itsme", dance: "itsme4", wears: "club", looks: ["club"] },
-  { id: "club-itsme5", dance: "itsme5", wears: "club", looks: ["club"] },
 ];
-/** Films still in the folder that no song has any more. */
-export const RETIRED: readonly string[] = [];
+/** Films still in the folder that no song has any more: two seconds of a dance round and round, and two guessed from a video with their accents smoothed away. (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.) */
+export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5"];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
-export const FILMS_MADE = "64f8eb65";
+export const FILMS_MADE = "f378184a";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
 /** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
@@ -52,9 +60,10 @@ export function filmRate(f: Pick<FilmId, "dance">, bpm: number): { rate: 1 | 0.5
   const d = danceOf(f.dance);
   const own = d.bpm;
   const t = Number.isFinite(bpm) && bpm > 40 ? bpm : 120;
+  // (half-time and slower than danced as well: she'd stand about)
   const off = (r: number) => {
     const x = Math.log((t * r) / own);
-    return x > 0 ? 3.5 * x : -x;
+    return x > 0 ? 3.5 * x : -x + (r === 1 ? 0 : 0.05);
   };
   const natural = danceRate(d, t);
   const rate = natural ?? (off(0.5) < off(1) ? 0.5 : 1);
@@ -65,21 +74,24 @@ const wearsFor = (outfit: string): string[] => {
   const cut = cutOf(outfit);
   return WEARS[cut] ? [cut, WEARS[cut]] : [cut];
 };
+/** How much further from natural her dances may be so that she's in what the song wears (0.3: three quarters of the speed the look's nearest go at). */
+const NEAR = 0.3;
 /**
- * The dances for a song at `bpm`, never one all song: the look's that go naturally at its tempo (fewer than two of them, the
- * look's two nearest); of those the ones filmed in what this song wears, where there are two or more: she doesn't change in
- * the middle of it.
+ * The dances for a song at `bpm`, never one all song, and all of them in one outfit: she doesn't change in the middle of it.
+ * What the song wears, if two dances of the look's have been filmed in it that go about as well as any; or else the outfit
+ * most have. Of those the ones that go naturally at its tempo (fewer than two of them, the nearest).
  */
 function dancesFor(look: Look, bpm: number, outfit: string): { dance: string; wears: string }[] {
-  const own = [...new Set(FILMS.filter((f) => f.looks.includes(look)).map((f) => f.dance))].map((dance) => ({ dance, off: filmRate({ dance }, bpm).off }));
-  const can = own.filter((x) => !x.off);
-  const list = (can.length > 1 ? can : own.sort((x, y) => x.off - y.off).slice(0, 2)).map((x) => x.dance);
-  const filmed = (dance: string, w: string) => FILMS.some((f) => f.dance === dance && f.wears === w && f.looks.includes(look));
-  for (const w of wearsFor(outfit)) {
-    const in_ = list.filter((d) => filmed(d, w));
-    if (in_.length > 1) return in_.map((dance) => ({ dance, wears: w }));
+  const mine = FILMS.filter((f) => f.looks.includes(look));
+  const own = [...new Set(mine.map((f) => f.dance))].map((dance) => ({ dance, off: filmRate({ dance }, bpm).off })).sort((x, y) => x.off - y.off);
+  const go = (list: typeof own) => list.filter((x) => x.off <= (list[1]?.off ? list[1].off + 0.1 : 0) || list.length < 2);
+  const inIt = (w: string) => own.filter((x) => mine.some((f) => f.dance === x.dance && f.wears === w));
+  const most = [...new Set(mine.map((f) => f.wears))].sort((x, y) => go(inIt(y)).length - go(inIt(x)).length);
+  for (const wears of [...wearsFor(outfit), ...most]) {
+    const list = inIt(wears);
+    if (list.length > 1 && list[1].off <= own[1].off + NEAR) return go(list).map(({ dance }) => ({ dance, wears }));
   }
-  return list.map((dance) => ({ dance, wears: wearsFor(outfit).find((w) => filmed(dance, w)) ?? FILMS.find((f) => f.dance === dance && f.looks.includes(look))!.wears }));
+  return go(own).map(({ dance }) => ({ dance, wears: mine.find((f) => f.dance === dance)!.wears }));
 }
 /** One turn of what she dances to a song: a film, how it goes to the song, and how many of the song's beats it's on. */
 type Turn = { film: FilmId; rate: 1 | 0.5; beats: number };

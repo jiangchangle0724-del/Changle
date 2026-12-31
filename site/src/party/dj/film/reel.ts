@@ -108,6 +108,10 @@ export class Reel {
     if (then < frames || over) return { frame, on: (x - frame) / apart, then, apart };
     return once ? { frame, on: 0, then: frame, apart } : { frame, on: (x - frame) / apart, then: 0, apart };
   }
+  /** Whether it's danced to its end (a loop never is). */
+  over(beat: number): boolean {
+    return this.film.head.over !== undefined && beat >= this.film.head.beats;
+  }
   /** How far to the side she is at `beat`, metres. */
   aside(beat: number): number {
     const t = this.film.head.travel;
