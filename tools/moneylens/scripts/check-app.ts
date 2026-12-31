@@ -4710,7 +4710,7 @@ try {
     await bills([{ name: "IMG_2217.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/pictures/page.jpg") }, { name: "Screenshot_20261127-190000.png", mimeType: "image/png", buffer: readFileSync("tests/pictures/app.png") }]);
     await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor({ timeout: 90_000 });
     await screen(on, "bill-photo-and-app-zh");
-    await on.getByRole("region", { name: /4431/ }).getByRole("button").click();
+    await on.getByRole("region", { name: /4431/ }).locator(".many-row").click();
     await agrees.waitFor();
     await on.getByText("还没入账的交易先不算，等入账了再导入就有。", { exact: true }).waitFor();
     assert.deepEqual((await lines()).map((line) => line.replace(/^.* /, "")), ["-$88.90", "+$1,900.00", "-$5.75", "-$45.10"]);
