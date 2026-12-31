@@ -21,7 +21,9 @@ export const meaningText = (meaning: string): string => t(MEANINGS[meaning] ?? "
 export type Kept = Pick<Poster, "whose" | "large" | "meaning"> & {
   /** Whose flower: anything that can give a picture of it. */
   stage: Pick<Stage, "picture"> | null;
-  spending: number; net: number; currency: string;
+  spending: number; currency: string;
+  /** What was kept: said only when there was something, and it is known. */
+  net: number;
   /** The file's name, without its end. */
   file: string;
   /** What is read out in the picture's place. */
@@ -48,7 +50,7 @@ export function Keep({ stage, whose, large, meaning, spending, net, currency, fi
     const ink = (token: string): string => { probe.style.color = `var(${token})`; return getComputedStyle(probe).color; };
     const poster: Poster = {
       whose, large, saying: t("yearMeaning"), meaning, brand: getLang() === "zh" ? "心里有数 MoneyLens" : "MoneyLens 心里有数", place: "money.changle.ca",
-      figures: figures ? t("yearFigures", { spent: amountText(spending, currency), kept: amountText(net, currency) }) : null,
+      figures: figures ? t(net > 0 ? "yearFigures" : "yearFigureSpent", { spent: amountText(spending, currency), kept: amountText(net, currency) }) : null,
     };
     const draw = (): void => {
       drawPoster(it, flower, poster, ink, style.fontFamily);
@@ -84,7 +86,7 @@ export function Keep({ stage, whose, large, meaning, spending, net, currency, fi
 }
 
 /** A month's, on a sheet over its review. */
-export function MonthKeep({ stage, month, of, currency, back }: { stage: Kept["stage"]; month: string; of: Pick<MonthSum, "shares" | "income" | "net" | "spending">; currency: string; back: () => void }) {
+export function MonthKeep({ stage, month, of, currency, back }: { stage: Kept["stage"]; month: string; of: Pick<MonthSum, "shares" | "income" | "net" | "spending" | "known">; currency: string; back: () => void }) {
   useLang();
   const dialog = useRef<HTMLDialogElement>(null), title = useId(), name = monthName(month), year = month.slice(0, 4), meaning = meaningText(meaningOf(of));
   const close = useSheet(dialog, back, (sheet) => sheet.querySelector<HTMLElement>("h2")!.focus({ preventScroll: true }));
@@ -98,7 +100,7 @@ export function MonthKeep({ stage, month, of, currency, back }: { stage: Kept["s
         </button>
       </div>
       <div class="keep">
-        <Keep stage={stage} whose={t("yearMine") + " " + year} large={name} meaning={meaning} spending={of.spending} net={of.net} currency={currency} file={`moneylens-${month}`} said={t("keepSaid", { month: name, meaning })} />
+        <Keep stage={stage} whose={t("yearMine") + " " + year} large={name} meaning={meaning} spending={of.spending} net={of.known === false ? 0 : of.net} currency={currency} file={`moneylens-${month}`} said={t("keepSaid", { month: name, meaning })} />
       </div>
     </div>
   </dialog>;

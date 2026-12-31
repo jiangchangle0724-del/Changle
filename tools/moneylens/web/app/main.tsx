@@ -5,6 +5,7 @@ import { render } from "preact";
 import { App } from "./ui/App";
 import { holdStill, listenForInstall, standalone } from "./ui/install";
 import { followLetters } from "./ui/letters";
+import { styled } from "./screenStyles";
 
 document.documentElement.toggleAttribute("data-standalone", standalone());
 listenForInstall();
@@ -15,7 +16,9 @@ holdStill();
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
 
-const place = document.getElementById("app")!;
-// (what it says until the app starts: index.html)
-place.textContent = "";
-render(<App />, place);
+void styled().then(() => {
+  const place = document.getElementById("app")!;
+  // (what it says until the app starts: index.html)
+  place.textContent = "";
+  render(<App />, place);
+});

@@ -139,7 +139,8 @@ test("flow starts at each currency's first month, fills gaps and stops at six mo
     { month: "2026-10", income: 0, spending: 0, net: 0 }, { month: "2026-11", income: 0, spending: 30, net: -30 },
   ]);
   assert.deepEqual(result.currencies[1]!.flow.map((f) => f.month), ["2026-09", "2026-10", "2026-11"]);
-  assert.deepEqual(read(store, "2025-01").currencies[0]!.flow, [{ month: "2025-01", income: 0, spending: 10, net: -10 }]);
+  // (nothing had come in by then: what came in is not known, and is not said to be none)
+  assert.deepEqual(read(store, "2025-01").currencies[0]!.flow, [{ month: "2025-01", income: 0, spending: 10, net: -10, known: false }]);
 });
 
 test("recurring uses aliases or guessed merchants, whole splits, own currencies, active patterns and yearly ordering; weekly varying groceries and paired or transfer charges never count", async () => {

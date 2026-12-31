@@ -21,10 +21,11 @@ export type Bloom = {
 /** The most petals a flower has, and seeds: past this they can no longer be told apart on a phone. */
 export const MOST_PETALS = 90, MOST_SEEDS = 120;
 const spent = (m: Pick<MonthSum, "shares">): number => m.shares.reduce((sum, s) => sum + Math.max(0, s.amount), 0);
+const came = (m: Pick<MonthSum, "income" | "known">): boolean => m.income > 0 && m.known !== false;
 
 /** What a petal is worth for these months: a round amount (1, 2, 5 or 25, and noughts), the least that the fullest of them has room for. */
-export function worthOf(months: readonly Pick<MonthSum, "shares" | "net" | "income">[], least = 100): number {
-  const need = Math.max(least, ...months.map((m) => Math.max(spent(m) / MOST_PETALS, m.income > 0 ? m.net / MOST_SEEDS : 0)));
+export function worthOf(months: readonly Pick<MonthSum, "shares" | "net" | "income" | "known">[], least = 100): number {
+  const need = Math.max(least, ...months.map((m) => Math.max(spent(m) / MOST_PETALS, came(m) ? m.net / MOST_SEEDS : 0)));
   for (let ten = least; ; ten *= 10) for (const step of ten > least ? [1, 2, 2.5, 5] : [1, 2, 5]) if (ten * step >= need) return ten * step;
 }
 
@@ -39,7 +40,7 @@ export function bloomOf(month: MonthSum, worth: number): Bloom {
   const parts = rows.map(({ category, amount }) => ({ category, amount, petals: total ? Math.floor(amount / total * petals) : 0 }));
   const over = parts.map((p, i) => ({ i, left: p.amount / total * petals - p.petals })).sort((a, b) => b.left - a.left || a.i - b.i);
   for (let n = petals - parts.reduce((sum, p) => sum + p.petals, 0), k = 0; n > 0; n--, k++) parts[over[k % over.length]!.i]!.petals++;
-  const known = month.income > 0;
+  const known = came(month);
   return { month: month.month, worth, parts, petals, seeds: known ? Math.min(MOST_SEEDS, Math.max(0, Math.round(month.net / worth))) : 0, known };
 }
 

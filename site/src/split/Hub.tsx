@@ -5,12 +5,17 @@
  * core/ledger.ts, collectors): the one owed the most, or who has been collecting. 换人 is there only
  * while somebody else would do as well. It is for everyone (the change "hub"): the plan, its picture,
  * the list and every phone follow (settlement).
+ *
+ * 锁定这种转法 (Steve, 2026-12-30: 作为房主是可以锁定用哪种方案结算的，别人点开链接就能看到房主选的那种): whoever started the ledger
+ * can keep it the way it is (Ledger.kept). Then only they change it (the change "way", which the server takes with the
+ * owner's key alone), and everybody else sees which way it is, and that it was settled for them.
  */
-import { Check } from "lucide-react";
+import { Check, Lock, LockOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Sheet } from "../ui/Sheet";
+import { Switch } from "../ui/Switch";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { balances, collectors, hubOf, type Collector, type Ledger, type Settlement } from "./core";
@@ -46,8 +51,8 @@ function keepHub(ledger: string, who: string) {
   }
 }
 
-/** The choice under the plan's heading, and the line that says who everyone pays. */
-export function HubChoice({ ledger, me, lang, plan, mayChange }: { ledger: Ledger; me: string | undefined; lang: Lang; plan: Settlement; mayChange: boolean }) {
+/** The choice under the plan's heading, and the line that says who everyone pays. `owner`: this phone started the ledger, and can keep it one way. */
+export function HubChoice({ ledger, me, lang, plan, mayChange: may, owner }: { ledger: Ledger; me: string | undefined; lang: Lang; plan: Settlement; mayChange: boolean; owner?: boolean }) {
   const toast = useToast();
   const [picking, setPicking] = useState(false);
   const hub = ledger.members.find((m) => m.id === hubOf(ledger));
@@ -57,21 +62,37 @@ export function HubChoice({ ledger, me, lang, plan, mayChange }: { ledger: Ledge
   }, [ledger.id, hub?.id]);
   // (they pay someone on, too, unless they are the only one owed)
   const passesOn = !!hub && plan.steps.some((s) => s.from === hub.id);
+  const kept = !!ledger.kept;
+  // (kept as it is: nobody's to change but whoever started the ledger)
+  const mayChange = may && (!kept || !!owner);
   // (with two people there is nothing to choose, one pays the other either way; on a view link or a
-  // locked ledger, nothing to change, so only who everyone pays, if anyone)
-  if (!hub && (ledger.members.length < 3 || !mayChange)) return null;
+  // locked ledger, nothing to change, so only who everyone pays, if anyone, or that it was settled)
+  if (!hub && (ledger.members.length < 3 || (!mayChange && !kept))) return null;
   const who = collectors(ledger);
   const nets = balances(ledger);
   const most = Math.max(...Object.values(nets));
   const why = hub && most > 0 && nets[hub.id] === most ? say(lang, "hubMost") : "";
   const others = who.filter((c) => c.id !== hub?.id);
-  const choose = (member: string | null) => {
-    if (!record(ledger.id, { do: "hub", member })) {
+  const choose = (member: string | null, keep = kept) => {
+    if (!record(ledger.id, keep || kept ? { do: "way", member, kept: keep } : { do: "hub", member })) {
       toast(say(lang, "notSaved"));
       return;
     }
     haptic(10);
   };
+  const line = hub && (hub.id === me ? say(lang, passesOn ? "hubOnYou" : "hubAllYou", { why }) : say(lang, passesOn ? "hubOn" : "hubAll", { who: name, why }));
+  if (kept && !mayChange)
+    return (
+      <div className="split-hub">
+        <p className="split-hub-kept">
+          <Lock aria-hidden="true" />
+          <span>
+            <strong>{line || say(lang, "keptFewest")}</strong>
+            <small>{say(lang, owner ? "keptByYou" : "keptByOwner")}</small>
+          </span>
+        </p>
+      </div>
+    );
   return (
     <div className="split-hub">
       {mayChange && (
@@ -89,13 +110,24 @@ export function HubChoice({ ledger, me, lang, plan, mayChange }: { ledger: Ledge
       )}
       {hub && (
         <p className="split-hub-line">
-          <span>{hub.id === me ? say(lang, passesOn ? "hubOnYou" : "hubAllYou", { why }) : say(lang, passesOn ? "hubOn" : "hubAll", { who: name, why })}</span>
+          <span>{line}</span>
           {mayChange && others.length > 0 && (
             <button type="button" className="split-hub-change" onClick={() => setPicking(true)}>
               {say(lang, "hubChange")}
             </button>
           )}
         </p>
+      )}
+      {mayChange && owner && (
+        <div className="split-hub-keep">
+          <Switch block on={kept} onChange={(on) => choose(ledger.members.some((m) => m.id === ledger.hub) ? ledger.hub! : null, on)}>
+            {kept ? <Lock aria-hidden="true" /> : <LockOpen aria-hidden="true" />}
+            <span>
+              <strong>{say(lang, "keepWay")}</strong>
+              <small>{say(lang, "keepWayNote")}</small>
+            </span>
+          </Switch>
+        </div>
       )}
       <HubPicker open={picking} onClose={() => setPicking(false)} ledger={ledger} who={who} me={me} lang={lang} onPick={(id) => (setPicking(false), id !== hub?.id && choose(id))} />
     </div>

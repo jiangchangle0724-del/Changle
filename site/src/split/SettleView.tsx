@@ -88,7 +88,7 @@ export function SettleView({
   onServer?: boolean;
   /** a changle.ca account is signed in here: with the ledger on the server, the site sends a reminder's email, and a thank-you's */
   signedIn?: boolean;
-  /** this phone's owner started the ledger: they can remind everyone in it (RemindAll.tsx) */
+  /** this phone's owner started the ledger: they can remind everyone in it (RemindAll.tsx), and keep the way everyone settles (Hub.tsx) */
   owner?: boolean;
   /** a friend's own email, left for whoever started the ledger: its line (OwnMail.tsx) */
   ownMail?: ReactNode;
@@ -407,7 +407,7 @@ export function SettleView({
           onPush={(r) => markPaid(r, "picture")}
           onTap={openLine}
         />
-        {!square && <HubChoice ledger={ledger} me={me} lang={lang} plan={plan} mayChange={mayChange} />}
+        {!square && <HubChoice ledger={ledger} me={me} lang={lang} plan={plan} mayChange={mayChange} owner={owner} />}
         {!square && (
           <header className="split-plan-head">
             <h2>{shown.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: shown.steps.length })}</h2>

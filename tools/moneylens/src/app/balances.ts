@@ -19,6 +19,8 @@ export type Net = {
   months: { on: Day; amount: number | null }[];
   /** The oldest day an account's balance in `today` comes from, when any is older than today. */
   asOf?: Day;
+  /** How many of its accounts nobody has said a balance of: there is no total while there are any. */
+  missing?: number;
 };
 
 /**
@@ -132,6 +134,7 @@ export function netWorth(book: Store, today: Day): { holdings: Holding[]; totals
       currencies.set(currency, net);
     }
     net.today = plus(net.today, worthOn(current, today));
+    if (!current) net.missing = (net.missing ?? 0) + 1;
     if (current?.asOf && (!net.asOf || current.asOf < net.asOf)) net.asOf = current.asOf;
     for (const month of net.months) month.amount = plus(month.amount, worthOn(history.on(month.on), month.on));
   }

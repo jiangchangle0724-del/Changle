@@ -18,7 +18,7 @@ import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { monthsOf, monthShown, standingOf, type MonthSum, type Standing } from "./month";
 import { overviewData } from "./overview";
-import { inUse, reachOf } from "./reach";
+import { inUse, paidOver, reachOf, stoppedAt } from "./reach";
 import { statementsDue, type StatementDue } from "./statements";
 
 export type HomeAccount = {
@@ -76,16 +76,18 @@ function draw(store: Store, today: Day, most: number): Home {
   const lines = txns(store).filter((l) => of.has(l.account));
   const book = bookOf(store);
   const first = `${monthOf(today)}-01`, end = addDays(addMonths(first, 1), -1);
-  const data = overviewData(store, { from: addMonths(first, -LOOKBACK_MONTHS), to: end, asOf: today }, lines.map((txn) => ({ txn, currency: of.get(txn.account)!.currency })));
-  const reach = reachOf(store, today, lines);
+  // (somebody back after months away sees the last months that are known, not a row of bare stems; one who went on writing down cash was not away)
+  const reach = reachOf(store, today, lines), stopped = stoppedAt(reach, today), back = stopped === null || lines.some((l) => l.posted <= today && monthOf(l.posted) > monthOf(stopped)) ? null : `${monthOf(stopped)}-01`;
+  const data = overviewData(store, { from: addMonths(back ?? first, -LOOKBACK_MONTHS), to: end, asOf: today }, lines.map((txn) => ({ txn, currency: of.get(txn.account)!.currency })));
   const counts = new Map<string, number>(), perAccount = new Map<string, number>();
   for (const l of lines) {
     perAccount.set(l.account, (perAccount.get(l.account) ?? 0) + 1);
     if (l.posted <= today) counts.set(of.get(l.account)!.currency, (counts.get(of.get(l.account)!.currency) ?? 0) + 1);
   }
+  const paid = paidOver(store, reach, data);
   // (the currency most lines are in comes first)
   const months = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([currency]): HomeMonths => {
-    const list = monthsOf(data, currency, today, most);
+    const list = monthsOf(data, currency, back === null ? today : addDays(addMonths(back, 1), -1), most, paid);
     const using = [...reach.values()].filter((r) => r.currency === currency && r.spending && !r.excluded && inUse(r, today));
     const known = new Map<string, Standing | null>();
     return {

@@ -75,7 +75,7 @@ function Garden({ goals, flat }: { goals: readonly { id: string; share: number }
   return <div class="goal-garden" ref={host} aria-hidden="true" />;
 }
 
-export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Goals({ vault, back, importing, locked, gone, signedOut }: { vault: OpenVault; back: () => void; importing: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [, setVersion] = useState(0);
@@ -244,13 +244,18 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
   return <Shell back={back} heading="goalsTitle" aside={goals.length > 0 && <Info topic="goals" title={t("goalsTitle")}>{t("goalsIntro")}</Info>}>
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && typeof room === "object" && room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    {held.length === 0 ? <p class="hint">{t("goalsNoAccount")}</p> : <>
+    {held.length === 0 ? <section class="wallet-front goal-start">
+      <span class="wallet-light" aria-hidden="true" />
+      <p>{t("goalsNoAccount")}</p>
+      <button type="button" class="btn btn-primary" onClick={importing}>{t("importTitle")}</button>
+    </section> : <>
       {/* (none yet: three months of what is usually spent, for the day it is needed, is the one to start from) */}
       {goals.length === 0 && editing !== NEW && <section class="wallet-front goal-start" aria-labelledby="goal-start">
         <span class="wallet-light" aria-hidden="true" />
         <h2 class="sub" id="goal-start">{t(cushion ? "goalsStart" : "goalsEmpty")}</h2>
         <p>{cushion ? t("goalsStartWhy", { amount: amountText(cushion.amount, held[0]!.currency), month: amountText(cushion.month, held[0]!.currency) }) : t("goalsIntro")}</p>
-        {cushion && <button type="button" class="btn btn-primary" onClick={() => start(null, { name: t("goalsStartName"), amount: toDecimalString(cushion.amount, held[0]!.currency) })}>{t("goalsStartGo")}</button>}
+        {cushion ? <button type="button" class="btn btn-primary" onClick={() => start(null, { name: t("goalsStartName"), amount: toDecimalString(cushion.amount, held[0]!.currency) })}>{t("goalsStartGo")}</button>
+          : <button type="button" class="btn btn-primary" ref={remember(NEW)} onClick={() => start(null)}>{t("goalsNew")}</button>}
       </section>}
       {goals.length > 0 && <div class={flat ? "goal-beds" : "goal-beds is-planted"}><ul class="list goal-rows">{goals.map((g) => {
         const open = editing === g.id;
@@ -273,7 +278,7 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
           {open && editor(g.id)}
         </li>;
       })}</ul>{!flat && <Garden goals={goals.map((g) => ({ id: g.id, share: goalShare(progressOf(asTried(g), store, today)) }))} flat={() => setFlat(true)} />}</div>}
-      {editing === NEW ? editor(NEW) : <button type="button" class="btn btn-quiet goal-new" ref={remember(NEW)} onClick={() => start(null)}>{t("goalsNew")}</button>}
+      {editing === NEW ? editor(NEW) : (goals.length > 0 || cushion) && <button type="button" class="btn btn-quiet goal-new" ref={remember(NEW)} onClick={() => start(null)}>{t("goalsNew")}</button>}
     </>}
   </Shell>;
 }

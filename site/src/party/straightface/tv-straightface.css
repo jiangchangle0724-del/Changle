@@ -132,6 +132,18 @@
   justify-self: start;
   margin-top: 8px;
 }
+/* (on New Year's nights: the pack of those nights is in) */
+.tvsf-says .sf-season {
+  justify-self: start;
+  gap: 14px;
+  margin: 0;
+  padding: 6px 30px 6px 8px;
+  font-size: var(--text-sm);
+}
+.tvsf-says .sf-season img {
+  width: 48px;
+  height: 48px;
+}
 
 /* ---------- the word, and the judge on the bench ---------- */
 .tvsf-scene .entry-pack {

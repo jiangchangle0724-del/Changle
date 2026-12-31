@@ -29,6 +29,8 @@ const LATER_CSV = "Date,Description,Amount\n11/02/2026,MAPLE BAKERY,4.50\n11/03/
 const TWICE_CSV = "Date,Description,Amount\n11/10/2026,BAKERY ON MAIN,6.75\n11/10/2026,BAKERY ON MAIN,6.75\n11/12/2026,LADDER AND NAIL,23.10\n";
 const CARD_OFX = cardV2();
 const TWO_ACCOUNTS = bankV1().replace("</OFX>", `${CARD_OFX.slice(CARD_OFX.indexOf("<CREDITCARDMSGSRSV1>"), CARD_OFX.indexOf("</OFX>"))}</OFX>`);
+/** What stands on the page, with plain spaces: no line ends inside a date (common.tsx, `spaced`). */
+const said = (text: string | null): string => (text ?? "").replace(/\u00a0/g, " ");
 const file = (name: string, text: string) => ({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "text/csv", buffer: Buffer.from(text, "latin1") });
 // Chromium can acknowledge emulation before dispatching the media change.
 // Observe that same event as the app, without waiting for any animation to end.
@@ -798,7 +800,7 @@ try {
   await page.getByText("新的 3 笔，没有重复。").waitFor();
   await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
   // (money out, as the person said, and the date as it was read)
-  const shownLines = await page.locator("ul.lines").innerText();
+  const shownLines = said(await page.locator("ul.lines").innerText());
   assert.match(shownLines, /Maple Bakery\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /10 月 1 日/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
@@ -942,10 +944,10 @@ try {
   await page.getByText("余额对上了：期初加上这些交易，正好是期末。").waitFor();
   await page.getByText("存进：新账户「支票账户 ·1234」", { exact: true }).waitFor();
   const bankLines = page.locator("ul.lines > li");
-  assert.match(await bankLines.nth(1).innerText(), /^Pearbell Grocer\n-\$12\.34\nContactless Interac purchase - 4821 PEARBELL GROCER\n12 月 3 日/);
+  assert.match(said(await bankLines.nth(1).innerText()), /^Pearbell Grocer\n-\$12\.34\nContactless Interac purchase - 4821 PEARBELL GROCER\n12 月 3 日/);
   // (three on one day, printed once; what says no more than the name is not said again; cash is called what it is)
-  assert.match(await bankLines.nth(2).innerText(), /^e-Transfer sent Mira\n-\$50\.00\n12 月 3 日/);
-  assert.match(await bankLines.nth(3).innerText(), /^Duskfog Coffee\n[\s\S]*\n12 月 3 日/);
+  assert.match(said(await bankLines.nth(2).innerText()), /^e-Transfer sent Mira\n-\$50\.00\n12 月 3 日/);
+  assert.match(said(await bankLines.nth(3).innerText()), /^Duskfog Coffee\n[\s\S]*\n12 月 3 日/);
   assert.match(await bankLines.nth(7).innerText(), /^ATM withdrawal\n/);
   await screen(page, "import-bank-pdf");
   await page.getByRole("button", { name: "不存了" }).click();
@@ -1370,7 +1372,7 @@ try {
   await page.locator("li.rule-row").getByText(`TIM HORTONS · ${namedTim} 笔`, { exact: true }).waitFor();
   await screen(page, "rules-names-zh");
   await railLanguage(page, "English");
-  await title(page, "Rules and merchant names").waitFor();
+  await title(page, "Rules and names").waitFor();
   await ruleRow.click();
   assert.equal(await ruleTile("Shopping").getAttribute("aria-pressed"), "true");
   await screen(page, "rules-names-en");
@@ -1488,7 +1490,7 @@ try {
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "13 笔交易" }).waitFor({ state: "attached" });
   // The statements in so far tell less than half of November's days, so the home opens on October; November is a press away.
   const shownMonth = page.locator('.months-row button[aria-pressed="true"]');
-  assert.match(await shownMonth.getAttribute("aria-label") ?? "", /^2026 年 10 月，花了 \$/);
+  assert.match(said(await shownMonth.getAttribute("aria-label")), /^2026 年 10 月，花了 \$/);
   await homeMonth(page, "2026 年 11 月");
   // November's invented lines: 4.50 + 98.00 + 6.75 + 6.75 + 23.10; none is income.
   // The two equal bakery purchases stay two; the second imported copy of the statement was removed.
@@ -1498,7 +1500,7 @@ try {
     assert.equal(await page.locator(".dashboard-insights .insight").count(), 0, "five lines are too few for an insight");
     // (the flowers are pictures; each month's button under them says its figure)
     assert.equal(await page.locator(".months-row button").count(), 3, "September to November: the months from the first with a line");
-    assert.equal(await shownMonth.getAttribute("aria-label"), english ? "Nov 2026, $139.10 spent" : "2026 年 11 月，花了 $139.10");
+    assert.equal(said(await shownMonth.getAttribute("aria-label")), english ? "Nov 2026, $139.10 spent" : "2026 年 11 月，花了 $139.10");
     for (const bar of await page.locator(".months-row button").all()) assert.ok((await bar.boundingBox())!.height >= 44);
     const went = page.locator(".dashboard-spend .spend-row");
     assert.equal(await went.count(), 1);
@@ -1836,10 +1838,12 @@ try {
   assert.equal(await page.evaluate("history.state?.moneylens"), "overview");
   await page.getByText("已同步", { exact: true }).waitFor();
   const overviewMonth = page.getByLabel("月份", { exact: true });
-  assert.equal(await overviewMonth.inputValue(), "2026-11");
-  assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026 年 11 月");
+  // (it opens on the month the home does: of November's days too few are known yet)
+  assert.equal(await overviewMonth.inputValue(), "2026-10");
+  await overviewMonth.selectOption("2026-11");
+  assert.equal(said(await overviewMonth.locator("option:checked").innerText()), "2026 年 11 月");
   await overviewMonth.selectOption("2026-10");
-  assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026 年 10 月");
+  assert.equal(said(await overviewMonth.locator("option:checked").innerText()), "2026 年 10 月");
   // the month's spending leads (how it stands against the month before is the home's own sentence: checked in the demo,
   // below); the months can be stepped through one at a time
   assert.match(await page.locator(".overview-hero-amount").innerText(), /^\$[\d,]+\.\d\d$/);
@@ -2012,7 +2016,7 @@ try {
   await flow.getByRole("rowheader", { name: "2026 年 11 月", exact: true }).waitFor();
   // every month the overview shows, by its number: [money in, money out]
   const flowRows = await flow.locator("tbody tr").evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => (cell as HTMLElement).innerText)));
-  const flowByMonth = new Map(flowRows.map(([month, money, spent]) => [Number(/(\d+) 月/.exec(month!)![1]), [money!, spent!]]));
+  const flowByMonth = new Map(flowRows.map(([month, money, spent]) => [Number(/(\d+) 月/.exec(said(month!))![1]), [money!, spent!]]));
   assert.ok(flowByMonth.has(10) && flowByMonth.has(11));
   const reportButton = page.getByRole("button", { name: "年度报告", exact: true });
   assert.ok((await reportButton.boundingBox())!.height >= 44);
@@ -2033,11 +2037,12 @@ try {
   await yearTable.waitFor();
   // (the year is still running: it goes as far as this month, November, and then its total)
   const ran = 11;
-  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: ran }, (_, i) => `${i + 1} 月`), "全年"]);
+  assert.deepEqual((await yearTable.locator("thead th").allInnerTexts()).map(said), ["分类", ...Array.from({ length: ran }, (_, i) => `${i + 1} 月`), "全年"]);
   // money in, out and left over first; then income by category, then spending by category
   const reportRow = (name: string) => yearTable.locator("tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) }).locator("td");
   assert.deepEqual((await yearTable.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["收入", "支出", "结余", "收入，按分类"]);
-  const dollars = (text: string): number => Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
+  // (a month whose statements do not say what came in has a dash there)
+  const dollars = (text: string): number => text === "–" ? 0 : Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
   const yearIn = await reportRow("收入").allInnerTexts(), yearOut = await reportRow("支出").allInnerTexts();
   assert.equal(yearIn.length, ran + 1);
   for (const [month, [money, spent]] of flowByMonth) assert.deepEqual([yearIn[month - 1], yearOut[month - 1]], [money, spent], `month ${month}: the overview's figures`);
@@ -2048,18 +2053,18 @@ try {
   const glance = page.locator(".report-currency .glance").first();
   assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[ran], yearOut[ran]]);
   const mostMonth = yearOut.slice(0, ran).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
-  await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1} 月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
-  await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
+  await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1}\\s月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
+  await glance.getByText(/^最大的一类：.+（\d+%）$/).waitFor();
   // a month picked from the bars is told in the year's place: with the keys, and with a press on its column
   const bars = glance.getByRole("slider");
   await bars.focus();
   await bars.press("Home");
   for (let i = 0; i < 9; i++) await bars.press("ArrowRight");
-  await glance.getByText(/^2026 年 10 月(留下|多花)了$/).waitFor();
+  await glance.getByText(/^2026\s年\s10\s月(留下|多花)了$/).waitFor();
   assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[9], yearOut[9]]);
   await glance.getByRole("button", { name: "看 10 月的小结", exact: true }).waitFor();
   await bars.press("Escape");
-  await glance.getByText(/^2026 年(留下|多花)了$/).waitFor();
+  await glance.getByText("2026 年花了", { exact: true }).waitFor(); // (September's statement says nothing of what came in)
   const barsBox = (await bars.boundingBox())!;
   await page.mouse.click(barsBox.x + barsBox.width * 10.5 / 12, barsBox.y + barsBox.height / 2);
   assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[10], yearOut[10]]);
@@ -2110,7 +2115,7 @@ try {
     const cell = reportRow(rowName).nth(9).locator("button.report-cell");
     const amount = await cell.innerText();
     assert.ok((await cell.boundingBox())!.height >= 44);
-    assert.match((await cell.getAttribute("aria-label"))!, /2026 年 10 月/);
+    assert.match(said(await cell.getAttribute("aria-label")), /2026 年 10 月/);
     await cell.press("Enter");
     await title(page, "流水").waitFor();
     await only.getByRole("heading").getByText(rowName, { exact: true }).waitFor();
@@ -2146,7 +2151,7 @@ try {
   // printed, the page is the table alone
   await page.emulateMedia({ media: "print" });
   assert.equal(await yearTable.getByRole("button").count(), 0, "printed month headings are plain text");
-  assert.equal(await yearTable.locator("thead th").nth(10).innerText(), "10 月");
+  assert.equal(said(await yearTable.locator("thead th").nth(10).innerText()), "10 月");
   for (const hidden of [title(page, "年度报告"), page.locator(".bar"), reportYear, page.getByRole("button", { name: "导出这一年（CSV）", exact: true }), page.getByRole("button", { name: "返回", exact: true })]) assert.equal(await hidden.isVisible(), false);
   await yearTable.getByRole("rowheader", { name: "收入", exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.locator(".report-wrap").first().evaluate((el) => getComputedStyle(el).overflowX), "visible", "printed, the table does not scroll: it all goes on the paper");
@@ -3116,7 +3121,7 @@ try {
     const screens = [
       ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"], ["worth", "What you have"],
       ["devices", "Devices and activity"], ["erase", "Erase the vault"], ["sort", "Quick sort"],
-      ["goals", "Goals"], ["rules", "Rules and merchant names"], ["review", "Month in review"],
+      ["goals", "Goals"], ["rules", "Rules and names"], ["review", "Month in review"],
       ["overview", "Overview"], ["report", "Year report"], ["privacy", "Privacy and data"],
       ["feedback", "Send feedback"], ["survey", "Help us improve"], ["owner", "Owner"],
       ["doc-terms", "Terms and notices"], ["doc-privacy", "Terms and notices"], ["doc-disclaimers", "Terms and notices"],
@@ -3162,8 +3167,9 @@ try {
     assert.equal(await cold.evaluate("history.state?.moneylens"), "import");
     assert.equal((await header.boundingBox())?.y, top?.y, "the loading header moved");
 
-    // Failing just the stylesheet must also leave a retryable screen, with no broken link cached.
-    await cold.route("**/assets/Import-*.css", (route) => route.abort(), { times: 1 });
+    // Failing just the stylesheet must also leave a retryable screen, with no broken link cached. (It is asked for twice:
+    // ahead, and as a sheet of the page's. One of the two that fails is nothing anybody sees.)
+    await cold.route("**/assets/Import-*.css", (route) => route.abort(), { times: 2 });
     await cold.reload();
     await retry.waitFor();
     await retry.click();
@@ -3353,16 +3359,16 @@ try {
       touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     const bars = (await months.boundingBox())!, y = bars.y + 48;
     const over = (i: number): number => bars.x + bars.width * (i + 0.5) / 6;
-    assert.equal(await chosen.getAttribute("aria-label"), "2026 年 11 月，花了 $3,225.93");
+    assert.equal(said(await chosen.getAttribute("aria-label")), "2026 年 11 月，花了 $3,225.93");
     // across: the month under the finger as it goes, and the one it was let go on stays; the card and what is under it follow
     await finger("touchStart", over(5), y);
     await finger("touchMove", over(4), y + 4);
     await home.locator(".dashboard-month.is-running").waitFor();
-    assert.equal(await chosen.getAttribute("aria-label"), "2026 年 10 月，花了 $2,936.78");
+    assert.equal(said(await chosen.getAttribute("aria-label")), "2026 年 10 月，花了 $2,936.78");
     await finger("touchMove", over(2), y + 4);
     await finger("touchEnd");
     await home.locator(".dashboard-month:not(.is-running)").waitFor();
-    assert.match(await chosen.getAttribute("aria-label") ?? "", /^2026 年 8 月，花了 \$/);
+    assert.match(said(await chosen.getAttribute("aria-label")), /^2026 年 8 月，花了 \$/);
     assert.ok((await chosen.getAttribute("aria-label"))!.endsWith(await amount.innerText()));
     await home.getByRole("heading", { name: /^8 月花在哪/ }).waitFor();
     // up: the page scrolls, and the month stays
@@ -3370,7 +3376,7 @@ try {
     for (const up of [30, 80, 140]) await finger("touchMove", over(1) + 2, y - up);
     await finger("touchEnd");
     await until(home, "scrollY > 60", "a finger moving up over the bars scrolls the page");
-    assert.match(await chosen.getAttribute("aria-label") ?? "", /^2026 年 8 月/);
+    assert.match(said(await chosen.getAttribute("aria-label")), /^2026 年 8 月/);
     await home.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await home.locator(".months-row button").last().tap();
     assert.equal(await amount.innerText(), "$3,225.93");
@@ -3464,7 +3470,7 @@ try {
     await finger("touchMove", box.x + 14 + (box.width - 28) / 3, box.y + 36);
     await home.locator('.month-line[aria-valuenow="10"].is-running').waitFor();
     assert.equal(await figure.innerText(), "$2,371.09");
-    assert.equal(await home.locator(".overview-hero .month-line-key-then").innerText(), "10 月 $2,179.99");
+    assert.equal(said(await home.locator(".overview-hero .month-line-key-then").innerText()), "10 月 $2,179.99");
     assert.equal(await home.locator(".overview-hero .month-story").innerText(), "比上个月这时多花 $191.10");
     await finger("touchEnd");
     await home.locator('.month-line[aria-valuenow="28"]').waitFor();
@@ -3485,7 +3491,7 @@ try {
     await finger("touchStart", over(3), y);
     await finger("touchMove", over(3) - 23, y + 110);
     await home.locator('.pull-sync[data-phase="ready"]').waitFor();
-    assert.match(await chosen.getAttribute("aria-label") ?? "", /^2026 年 11 月/, "a diagonal pull cannot also choose a month");
+    assert.match(said(await chosen.getAttribute("aria-label")), /^2026 年 11 月/, "a diagonal pull cannot also choose a month");
     await finger("touchEnd");
     await home.locator('.pull-sync[data-phase="done"] .sync-state', { hasText: "已同步" }).waitFor();
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "pull settles back");
@@ -3568,7 +3574,7 @@ try {
       // (six months of bars, each a button that says its month and what it came to; they come with the flower's own script)
       await demo.locator(".months-row button").nth(5).waitFor();
       assert.equal(await demo.locator(".months-row button").count(), 6);
-      assert.equal(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label"), english ? "Nov 2026, $3,225.93 spent" : "2026 年 11 月，花了 $3,225.93");
+      assert.equal(said(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label")), english ? "Nov 2026, $3,225.93 spent" : "2026 年 11 月，花了 $3,225.93");
       const noticed = demo.locator(".dashboard-insights");
       await noticed.getByRole("heading", { name: english ? "MoneyLens noticed" : "心里有数发现了", exact: true }).waitFor();
       const found = noticed.locator(".insight");
@@ -3638,19 +3644,19 @@ try {
     await title(demo, "看板").waitFor();
     const running = demo.locator(".overview-hero .month-line"), hero = demo.locator(".overview-hero");
     assert.equal(await running.getAttribute("role"), "slider");
-    assert.equal(await running.getAttribute("aria-valuetext"), "11 月 28 日：这个月累计 $3,225.93，上个月同一天 $2,936.78");
+    assert.equal(said(await running.getAttribute("aria-valuetext")), "11 月 28 日：这个月累计 $3,225.93，上个月同一天 $2,936.78");
     assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $289.15。", "the overview says what the home says");
     await running.focus();
     await demo.keyboard.press("Home");
     assert.equal(await running.getAttribute("aria-valuenow"), "1");
-    assert.equal(await hero.locator(".month-name").innerText(), "到 11 月 1 日");
+    assert.equal(said(await hero.locator(".month-name").innerText()), "到 11 月 1 日");
     assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$1,872.00");
     assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $122.00");
     await demo.keyboard.press("ArrowRight");
     assert.equal(await running.getAttribute("aria-valuenow"), "2");
     await demo.keyboard.press("Escape");
     assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$3,225.93");
-    assert.equal(await hero.locator(".month-name").innerText(), "11 月花了");
+    assert.equal(said(await hero.locator(".month-name").innerText()), "11 月花了");
     await running.blur();
     await demo.getByText("查看每日金额", { exact: true }).click();
     const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });
@@ -3994,7 +4000,8 @@ try {
     assert.equal(await demoTable.locator("thead").getByRole("button").count(), 1, "the one month with a line opens its review");
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "订阅", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "支出", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
-    await demoTable.getByText("这一年没有。", { exact: true }).waitFor(); // (no income in 2025)
+    // (its one line is a card's: nothing in 2025 says what came in, and no row says that nothing did)
+    assert.equal(await demoTable.getByRole("rowheader", { name: "收入", exact: true }).count(), 0);
     await banner();
     await screen(demo, "demo-report");
     await demo.goBack();
@@ -4243,7 +4250,7 @@ try {
     await answer.filter({ hasText: "够。12 月 1 日付完房租，大约还有" }).waitFor();
     await question.fill("信用卡什么时候还");
     await question.press("Enter");
-    assert.equal(await answer.locator(".ask-word").innerText(), "12 月 8 日");
+    assert.equal(said(await answer.locator(".ask-word").innerText()), "12 月 8 日");
     // The calendar opens on that day; its whole month ends on the figure Ask gave, and Back finds the answer again.
     await askSheet.getByRole("button", { name: "进出日历", exact: true }).click();
     await title(demo, "进出日历").waitFor();
@@ -4309,7 +4316,7 @@ try {
     ]);
     await demo.getByRole("heading", { name: "7 份账单", exact: true }).waitFor();
     const mapleRows = demo.getByRole("region", { name: "Maple Test Bank 支票账户 ·4567", exact: true }).locator(".many-row");
-    assert.deepEqual(await mapleRows.locator(".many-words > span:first-child").allInnerTexts(), ["8 月 1 日 – 30 日", "9 月 1 日 – 30 日", "10 月 1 日 – 30 日"]);
+    assert.deepEqual((await mapleRows.locator(".many-words > span:first-child").allInnerTexts()).map(said), ["8 月 1 日 – 30 日", "9 月 1 日 – 30 日", "10 月 1 日 – 30 日"]);
     for (const row of await mapleRows.all()) assert.ok((await row.boundingBox())!.height >= 48);
     await demo.getByText("holiday.csv", { exact: true }).waitFor();
     await screen(demo, "demo-many-zh");
@@ -4353,7 +4360,7 @@ try {
     await demo.getByText("3 笔都已经有了。", { exact: true }).waitFor();
     await demo.getByText("这份账单写着每家店是做什么的。以前存的 2 笔还没分类，可以照它补上。", { exact: true }).waitFor();
     // (which lines, and what each becomes, before anything is changed)
-    assert.match(await demo.locator("ul.lines").innerText(), /Willow Corner[\s\S]*已经有了，补成「买菜」[\s\S]*Willow Nook[\s\S]*已经有了，补成「外食」[\s\S]*Willow Yard[\s\S]*10 月 5 日\s*已经有了\s*$/);
+    assert.match(said(await demo.locator("ul.lines").innerText()), /Willow Corner[\s\S]*已经有了，补成「买菜」[\s\S]*Willow Nook[\s\S]*已经有了，补成「外食」[\s\S]*Willow Yard[\s\S]*10 月 5 日\s*已经有了\s*$/);
     await screen(demo, "demo-import-fills-zh");
     await demo.getByRole("button", { name: "补上 2 笔的分类", exact: true }).click();
     await demo.getByText("给以前的 2 笔补上了分类。", { exact: true }).waitFor();

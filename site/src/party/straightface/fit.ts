@@ -1,4 +1,4 @@
-import { wordsOf } from "../punchline/show/words";
+import { inside, piecesOf } from "./cut";
 
 /**
  * How long a word will be, before it is drawn: about as many ems as it takes on one line, a little on the
@@ -34,9 +34,10 @@ export function inTwo(text: string, room: number): string[] {
   if (textEms(text) <= room) return [text];
   const letters = [...text];
   // (best where a phrase ends, as a line does on a page; next best, where any word does)
-  const phrases = new Set(endsOf(wordsOf(text)));
+  const phrases = new Set(endsOf(piecesOf(text)));
   const bits = cutter ? [...cutter.segment(text)].map((s) => s.segment) : letters;
-  const words = new Set(endsOf(bits).filter((_, i) => !LEADS.test(bits[i]) && !CLINGS.test(bits[i + 1] ?? "")));
+  const no = inside(text);
+  const words = new Set(endsOf(bits).filter((at, i) => !no.has(at) && !LEADS.test(bits[i]) && !CLINGS.test(bits[i + 1] ?? "")));
   let best = -1;
   let least = Infinity;
   for (let i = 1; i < letters.length; i++) {
