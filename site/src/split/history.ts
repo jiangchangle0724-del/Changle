@@ -246,6 +246,9 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         lines.push(line(say(lang, words, { items: named, ...(other ? { who: other } : {}) })));
         break;
       }
+      // (what the page told an entry by itself, of what it stands for: nobody did anything, and nobody owes anything else for it)
+      case "moves":
+        break;
     }
   }
   return lines.reverse();

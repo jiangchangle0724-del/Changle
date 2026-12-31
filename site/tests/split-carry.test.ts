@@ -13,6 +13,7 @@ import { peopleOf, statementOf } from "../src/split/people";
 import { asLedger } from "../src/split/shape";
 import { suggestNames } from "../src/split/smart";
 import { summaryOf } from "../src/split/summary";
+import { holds } from "../src/split/sync";
 import { randomLedger, rng } from "./split/ledgers";
 
 let failed = 0;
@@ -186,6 +187,31 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
   eq([applyChange(second, { do: "expense", expense: with_(moves) }) !== null, applyChange(second, { do: "expense", expense: with_(moves.slice(1)) }), applyChange(second, { do: "expense", expense: with_([...moves, moves[0]]) }), parseSent({ id: "s", at: 1, change: { do: "expense", expense: with_("x") } }), parseSent({ id: "s", at: 1, change: { do: "expense", expense: with_([]) } })], [true, null, null, null, null], "the transfers it says it stands for have to come to it");
   const kept = asLedger({ ...now, entries: [{ ...e, carried: { ...e.carried, moves: [{ tick: 1 }] } }, { ...one.transfer, kind: "transfer", part: 5 }] })!;
   eq([(kept.entries[0] as Expense).carried, (kept.entries[1] as Transfer).part, kept.entries.length], [{ from: "dinner-01", name: "生日聚餐" }, undefined, 2], "read off a damaged phone: the entries stay, without it");
+}
+
+// ---------- 5b. an entry from before it kept its transfers is told them (Steve, 2026-12-26: 新的账单的算法和旧账单的算法没有保持一致) ----------
+{
+  // everyone pays Steve, who pays Ann on: worked out from what each is owed, Cam would pay Ann straight
+  const lunch = { ...startLedger("lunch-01", "生日", "CAD", people([["s", "Steve"], ["a", "Ann"], ["c", "Cam"]])), hub: "s" } as Ledger;
+  const old = addExpense(lunch, { id: "e1", at: 100, payer: "a", amount: 9_000, note: "饭", split: { how: "exact", amounts: { s: 4_000, c: 5_000 } } });
+  const next = startLedger("lunch-02", "圣诞", "CAD", people([["p0", "Steve"], ["p1", "Ann"], ["p2", "Cam"]]));
+  const made = carryChanges(carryOf(old, next, {})!, next, { at: 200, note: "x" })!;
+  const moves = made.expense.expense.carried!.moves!;
+  const bare = { ...made.expense, expense: { ...made.expense.expense, carried: { from: "lunch-01", name: "生日" } } };
+  const into = take(next, [bare]);
+  const said = (l: Ledger) => movesOf(l, l.entries[0] as Expense).map((m) => `${m.from}>${m.to} ${m.amount}${m.paid ? " \u2713" : ""}`);
+  const tell: Change = { do: "moves", entry: bare.expense.id, moves };
+  eq([settlement(old).steps.map((s) => `${s.from}>${s.to} ${s.amount}`), said(into), said(take(into, [tell]))], [["s>a 9000", "c>s 5000"], ["p0>p1 4000", "p2>p1 5000"], ["p0>p1 9000", "p2>p0 5000"]], "told what it stands for, it says who pays whom as the old ledger does: Cam to Steve, Steve to Ann");
+  const now = take(into, [tell]);
+  eq([balances(now), settlement(now).steps, now.entries.length], [balances(into), settlement(into).steps, 1], "and nobody owes anything else for it");
+  eq([applyChange(now, tell), applyChange(into, { ...tell, moves: moves.slice(1) }), applyChange(into, { ...tell, entry: "nothing" }), applyChange(takeOut(into, bare.expense.id, 300), tell)], [null, null, null, null], "once; never what doesn't come to it; nor one that isn't here, or was taken out");
+  const straight = partPaid(into, into.entries[0] as Expense, movesOf(into, into.entries[0] as Expense)[1], 300);
+  eq([applyChange(take(into, [straight]), tell), said(take(take(into, [tell]), [partPaid(now, now.entries[0] as Expense, movesOf(now, now.entries[0] as Expense)[1], 300)]))], [null, ["p0>p1 9000", "p2>p0 5000 \u2713"]], "nor over a payment made meanwhile that isn't one of them; told first, Cam's is ticked as paid to Steve");
+  const read = (change: object) => !!parseSent({ id: "s1", at: 1, change });
+  eq([read(tell), read({ ...tell, moves: [] }), read({ ...tell, moves: "x" }), read({ do: "moves", moves }), read({ ...tell, entry: "bad id!" }), read({ ...tell, moves: [{ ...moves[0], tick: 5 }] })], [true, false, false, false, false, false], "out of shape: not a change");
+  const log = [bare, tell].map((change, i) => ({ seq: i + 1, at: 10 + i, sent: { id: `h${i}`, at: 10 + i, change: change as Change, by: undefined } }));
+  eq(historyOf(now, log, [], undefined, "zh", 1000).map((x) => x.text), ["导入《生日》没转的 $90.00"], "the record says nothing of it: nobody did anything");
+  ok(holds(now, tell) && holds(into, tell), "one that doesn't stick is nothing to tell anybody of");
 }
 
 // ---------- 6. people under other names ----------
