@@ -150,7 +150,8 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
         for (const b of [1, 31, 33, 100, 640.5]) if (filmAt(b, look, bpm, outfit)?.id !== [...song].reverse().find((x) => x.from <= b)?.film.id && b < song[23].from) bad.add(`${look} ${bpm}: not the film whose turn it is at ${b}`);
       }
   ok(!bad.size, `every song from 60 to 180, and the DJ in every stretch, has films: two dances or more of the look's own, near how they were danced, one outfit all song (${[...bad].slice(0, 6).join("; ") || "all"})`);
-  ok(FILMS.every((f) => seen.has(f.id)), `every film is on some time (${FILMS.filter((f) => !seen.has(f.id)).map((f) => f.id).join(", ") || "all"})`);
+  // (the one she goes slowly to when no song's on may be in none)
+  ok(FILMS.every((f) => seen.has(f.id) || f.idle), `every film is on some time (${FILMS.filter((f) => !seen.has(f.id)).map((f) => f.id).join(", ") || "all"})`);
   ok(idleFilm(), "one for when no song plays");
 }
 {

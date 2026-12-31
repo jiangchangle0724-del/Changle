@@ -27,7 +27,6 @@ export type FilmId = {
 export const FILMS: readonly FilmId[] = [
   { id: "silk-ballet", dance: "ballet3", wears: "silk-red", looks: ["sweet"], idle: true, loop: 8 },
   { id: "cloud-ballet", dance: "ballet3", wears: "cloud", looks: ["sweet"], loop: 8 },
-  { id: "silk-shenyun", dance: "shenyun5", wears: "silk-red", looks: ["sweet"], loop: 16 },
   { id: "cloud-shenyun", dance: "shenyun5", wears: "cloud", looks: ["sweet"], loop: 16 },
   // (since Dec 31: real dancers' dances, whole stretches of them)
   { id: "sway-1", dance: "sway", wears: "party", looks: ["party"], bpm: 100, part: 1, beats: 16 },
@@ -56,15 +55,20 @@ export const FILMS: readonly FilmId[] = [
   { id: "idol-1", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 1 },
   { id: "idol-2", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 2 },
   { id: "idol-3", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 3 },
+  { id: "idol-4", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 4 },
   { id: "cool-1", dance: "cool", wears: "club", looks: ["club"], bpm: 147.5, part: 1 },
   { id: "fierce-1", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 1, beats: 20 },
   { id: "fierce-2", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 2, beats: 20 },
   { id: "club-wave", dance: "bodywave", wears: "club", looks: ["club"], loop: 8 },
 ];
-/** Films still in the folder that no song has any more: two seconds of a dance round and round, and two guessed from a video with their accents smoothed away. (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.) */
-export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5"];
+/**
+ * Films still in the folder that no song has any more: two seconds of a dance round and round, two guessed from a video with their accents smoothed
+ * away, and one whose silk gown her leg had come through (Dec 31: a slow song in silk waits for the real dances in it, calm and tender; till then
+ * it's the white one). (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.)
+ */
+export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5", "silk-shenyun"];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
-export const FILMS_MADE = "3d9ba2ef";
+export const FILMS_MADE = "edcaaf3d";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
 /** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
