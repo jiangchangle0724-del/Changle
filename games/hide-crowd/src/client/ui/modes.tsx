@@ -299,7 +299,7 @@ export function CaughtList(props: { events: readonly EventView[] }) {
 /** The fuse's ticks: slow at first, then faster and faster (ms between them, with this long to go). */
 export const fuseGap = (leftMs: number) => (leftMs > 12_000 ? 1_000 : leftMs > 6_000 ? 500 : leftMs > 2_500 ? 250 : 125);
 
-/** `screen`: the big screen (everything); on a phone, its own things, and everything when it's the only screen (`alone`). */
+/** `screen`: the big screen (everything); on a phone the buzzes for its own things, and everything it sounds like when there is no big screen (`alone`). */
 export function useModeSounds(view: RoomView, game: GameView, receivedAt: number, options: { screen: boolean; alone: boolean }): void {
   const all = options.screen || options.alone;
   const playing = game.phase === "playing" && game.mode !== "classic";

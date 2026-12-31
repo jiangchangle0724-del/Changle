@@ -11,7 +11,7 @@
  * being changed.
  */
 import { CircleAlert, Plus, Wallet } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
@@ -187,7 +187,22 @@ export function Sharing({
 }
 
 /** 加一个人: a name, and they are in the ledger and in on this expense. */
-export function AddPersonSheet({ open, onClose, ledger, lang, onAdded }: { open: boolean; onClose: () => void; ledger: Ledger; lang: Lang; onAdded: (id: string) => void }) {
+export const AddPersonSheet = ({ open, onClose, ledger, lang, onAdded }: { open: boolean; onClose: () => void; ledger: Ledger; lang: Lang; onAdded: (ids: string[]) => void }) => (
+  <Sheet open={open} onClose={onClose} lang={lang} category="tool" title={say(lang, "addPerson")}>
+    <AddPerson
+      open={open}
+      ledger={ledger}
+      lang={lang}
+      onAdded={(ids) => {
+        onAdded(ids);
+        onClose();
+      }}
+    />
+  </Sheet>
+);
+
+/** The same, on a sheet that is open already (分给谁). Several names at once come in together; those the ledger wouldn't have are left out. */
+export function AddPerson({ open, ledger, lang, onAdded }: { open: boolean; ledger: Ledger; lang: Lang; onAdded: (ids: string[]) => void }) {
   const [name, setName] = useState("");
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -200,32 +215,28 @@ export function AddPersonSheet({ open, onClose, ledger, lang, onAdded }: { open:
   const fresh = freshNames(name, here, room);
   const taken = !fresh.length && !!tidy(name, NAME_MAX);
   const add = (names: string[]) => {
-    for (const one of names) {
-      const id = newId();
-      if (record(ledger.id, { do: "member", member: { id, name: one } })) onAdded(id);
-    }
-    if (names.length) onClose();
+    const people = names.map((one) => ({ id: newId(), name: one })).filter((member) => record(ledger.id, { do: "member", member }));
+    if (people.length) onAdded(people.map((m) => m.id));
   };
+  const said = useId();
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} category="tool" title={say(lang, "addPerson")}>
-      <form
-        className="split-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add(fresh);
-        }}
-      >
-        <span className="field">
-          <input ref={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX * 8} placeholder={say(lang, "nameHint")} aria-label={say(lang, "addPerson")} aria-describedby="split-add-here" enterKeyHint="done" autoComplete="off" />
-          <Button size="sm" type="submit" disabled={!fresh.length}>
-            {say(lang, "add")}
-          </Button>
-        </span>
-        <Known here={here} room={room} ledger={ledger.id} onAdd={add} lang={lang} />
-        <p className={`split-note${taken ? " is-off" : ""}`} id="split-add-here" role="status">
-          {say(lang, taken ? "nameTaken" : "addHere")}
-        </p>
-      </form>
-    </Sheet>
+    <form
+      className="split-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        add(fresh);
+      }}
+    >
+      <span className="field">
+        <input ref={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX * 8} placeholder={say(lang, "nameHint")} aria-label={say(lang, "addPerson")} aria-describedby={said} enterKeyHint="done" autoComplete="off" />
+        <Button size="sm" type="submit" disabled={!fresh.length}>
+          {say(lang, "add")}
+        </Button>
+      </span>
+      <Known here={here} room={room} ledger={ledger.id} onAdd={add} lang={lang} />
+      <p className={`split-note${taken ? " is-off" : ""}`} id={said} role="status">
+        {say(lang, taken ? "nameTaken" : "addHere")}
+      </p>
+    </form>
   );
 }

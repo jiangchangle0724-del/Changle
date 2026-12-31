@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { getLang, money, spaceName, t } from "../i18n";
 import { audioReady, isMuted, sfx } from "../sound";
-import { serverNow } from "../store";
+import { send, serverNow, useApp } from "../store";
 import { useWakeLock } from "../wake";
 import { Board, flightToFly, moodOf, reducedMotion } from "./Board";
 import { Countdown, GameTitle, TEAM_COLORS, moneyOrHidden, seatName, teamLabel, teamOf } from "./common";
@@ -53,6 +53,7 @@ export function Screen({ v }: { v: RoomView }) {
   // (a TV left on the board shouldn't go dark between turns)
   useWakeLock(true);
   useTvPage();
+  useEars();
   return (
     <>
       {v.phase === "lobby" ? <TvLobby v={v} /> : <TvGame v={v} />}
@@ -292,6 +293,25 @@ function TvGame({ v }: { v: RoomView }) {
       <SoundHint />
     </main>
   );
+}
+
+/**
+ * The phones are silent for this screen (App.tsx, useQuiet): while its browser still wants a tap nobody hears anything,
+ * so the room is told, and the host's phone says to go and tap it. (Each line starts from "it can be heard": room.ts)
+ */
+function useEars() {
+  const open = useApp().status === "open";
+  useEffect(() => {
+    if (!open) return;
+    let deaf = false;
+    const id = setInterval(() => {
+      const now = !isMuted() && !audioReady();
+      if (now === deaf) return;
+      deaf = now;
+      send({ t: "ears", on: !now });
+    }, 1_500);
+    return () => clearInterval(id);
+  }, [open]);
 }
 
 /**

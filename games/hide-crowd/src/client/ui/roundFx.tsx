@@ -354,11 +354,9 @@ function runName(streak: number): string {
  * tag since 2026-12-04): every tag is called on every screen for a moment with who got whom (first
  * blood, then by the tagger's tags this round: a clean run 二连杀 up to 五连杀, or by the count 大杀特杀
  * up to 天下无双, engine tagCall), a shutdown (终结) first when it ended someone's run, one call after
- * another; and said: the announcer's voice (`say`) on the big screen for every call, on a phone for
- * the calls about it (its tags, or a tag on it), or for every call when the room has no big screen
- * that can be heard (`hears.screens`: the view's `speakers`; a phone plays only its own things beside
- * one that can). Before the voice has loaded, the synthesised stinger instead. The one who made it
- * feels it too.
+ * another; and said: the announcer's voice (`say`) on the big screen, or on every phone when the room
+ * has none (`hears.screens`: beside one the phones are silent, sound.ts setElsewhere). Before the voice
+ * has loaded, the synthesised stinger instead. The one who made it feels it too.
  */
 export function useCallout(events: readonly EventView[], hears: { screen: boolean; screens: number }, round: number, session: number, finished: boolean): Callout | null {
   const last = events.length ? events[events.length - 1].id : 0;
