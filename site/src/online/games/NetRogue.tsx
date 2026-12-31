@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
-import { CUP_ALL, perRank, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
+import { canSnatch, CUP_ALL, perRank, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
 import { seatArt } from "../../games/rogueArt";
 import { BigCard } from "../../games/rogueBig";
 import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
@@ -35,6 +35,7 @@ import { useReached, useRoom, useRoomEvent } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, useYourTurn } from "./common";
 import { useCardSting, useHostOnline, useOnlineTable } from "./rogueOnline";
+import { NetSnatch } from "./rogueSnatchNet";
 import "../../games/GameShell.css"; // (the line above the first card and its sheet: `.game-setup`)
 import "../../styles/rogue-play.css";
 import "../../styles/rogue-net.css";
@@ -50,6 +51,7 @@ const ONLINE_HOW: Record<string, T> = {
   nose: t("摸鼻子牌在你手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的喝。", "The nose card is on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest drinks."),
   sevens: t("大家轮流在手机上报数，遇到 7 的倍数或带 7 的要按过。", "Everyone counts in turn on their phone; on a seven, tap pass."),
   wc: t("WC 票在你手机上。别人要去厕所，点一下那张票，喝一口再去。", "The pass is on your phone. Anyone else who needs the bathroom taps it on theirs and drinks first."),
+  snatch: t("WC 票在你手机上。别人点一下那张票，要么喝一口再去，要么来抢：你接招，你们俩的手机一喊“抢”就按，快的拿票。", "The pass is on your phone. Anyone else taps it on theirs and drinks first, or comes for it: take them on, and when both your phones say GO, the faster hand gets it."),
   trouble: t("神经病牌在你手机上。谁接了你的话，点那张牌，点他，他喝。", "The troublemaker card is on your phone. Whoever answers you: tap the card, touch them, and they drink."),
   question: t("问题大师牌在你手机上。谁答了你的问题，点那张牌，点他，他喝。", "The question master's card is on your phone. Whoever answers you: tap the card, touch them, and they drink."),
   rulemaker: t("规矩牌在你手机上。谁犯规了，点那张牌，点他，他喝。", "The rule's card is on your phone. Whoever breaks it: tap the card, touch them, and they drink."),
@@ -64,6 +66,7 @@ const ONLINE_HOW_CUSTOM: Record<string, T> = {
   grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都受罚；最后没抢到的也受罚。", "When the number lights up, everyone races to tap it. Two on the same number both take the penalty, and so does whoever is left."),
   nose: t("摸鼻子牌在你手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的受罚。", "The nose card is on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest takes the penalty."),
   wc: t("WC 票在你手机上。别人要去厕所，点一下那张票，受完罚再去。", "The pass is on your phone. Anyone else who needs the bathroom taps it on theirs and takes the penalty first."),
+  snatch: t("WC 票在你手机上。别人点一下那张票，要么受完罚再去，要么来抢：你接招，你们俩的手机一喊“抢”就按，快的拿票。", "The pass is on your phone. Anyone else taps it on theirs and takes the penalty first, or comes for it: take them on, and when both your phones say GO, the faster hand gets it."),
   trouble: t("神经病牌在你手机上。谁接了你的话，点那张牌，点他，他受罚。", "The troublemaker card is on your phone. Whoever answers you: tap the card, touch them, and they take the penalty."),
   question: t("问题大师牌在你手机上。谁答了你的问题，点那张牌，点他，他受罚。", "The question master's card is on your phone. Whoever answers you: tap the card, touch them, and they take the penalty."),
   rulemaker: t("规矩牌在你手机上。谁犯规了，点那张牌，点他，他受罚。", "The rule's card is on your phone. Whoever breaks it: tap the card, touch them, and they take the penalty."),
@@ -155,6 +158,11 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   );
 
   const nose = v.interrupt?.kind === "nose" ? v.interrupt : null;
+  // 抢票: somebody else has the pass, unused, and this is this phone's one go at them (a phone that is asleep isn't robbed)
+  const risky = canSnatch(house) && !!v.tried && !!v.holders.wc && !v.wcUsed;
+  const mayTake = risky && !watching && v.holders.wc !== me && !v.tried!.includes(me) && !!sat.find((p) => p.id === v.holders.wc)?.on;
+  // (a timed round's buttons would be covered while its clock ran on)
+  const wait = busy || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
   if (ask === "trouble") {
     const cousin = ruleFor(POWER_RANK.trouble, house).id;
     say = zh ? (cousin === "rulemaker" ? "谁犯规了？" : cousin === "question" ? "谁答了？" : "谁接话了？") : cousin === "rulemaker" ? "Who broke it?" : "Who answered?";
@@ -166,13 +174,13 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     acts = ghost(zh ? "没人" : "Nobody did", () => setAsk(null));
   } else if (ask === "wc") {
     const first = custom ? (zh ? "先受罚再去？" : "Penalty first, then go?") : zh ? "先喝一口再去？" : "Drink first, then go?";
-    say = first;
+    say = mayTake ? zh ? <>先{pay}，还是抢 {name(v.holders.wc)} 的票？</> : <>{custom ? "Pay" : "Drink"} first, or fight {name(v.holders.wc)} for it?</> : first;
     acts = (
       <>
         {ghost(zh ? "不去了" : "Never mind", () => setAsk(null))}
         <button
           type="button"
-          className="btn btn-lg btn-penalty"
+          className={`btn btn-lg btn-penalty ${mayTake ? "rg-fault" : ""}`}
           onClick={() => {
             g("wc");
             setAsk(null);
@@ -180,6 +188,20 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
         >
           {custom ? (zh ? "我受罚" : "I'll take it") : zh ? "我喝" : "I'll drink"}
         </button>
+        {mayTake && (
+          <button
+            type="button"
+            className="btn btn-lg btn-gold rg-fault"
+            disabled={wait}
+            onClick={() => {
+              g("snatch");
+              haptic(20);
+              setAsk(null);
+            }}
+          >
+            {zh ? "抢票" : "Fight"}
+          </button>
+        )}
       </>
     );
   } else if (nose) {
@@ -340,10 +362,8 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const armed = useCallback(() => setArming(null), []);
   const action = (p: Power, who: string, used: boolean): { words?: string; onTap?: () => void; off?: boolean } => {
     if (watching) return {};
-    if (p === "wc") return { words: zh ? "上厕所" : "WC", onTap: () => (who === me && !used ? g("wc") : setAsk((a) => (a === "wc" ? null : "wc"))) };
+    if (p === "wc") return { words: mayTake ? (zh ? "抢票" : "Grab it") : zh ? "上厕所" : "WC", onTap: () => (who === me && !used ? g("wc") : setAsk((a) => (a === "wc" ? null : "wc"))) };
     if (who !== me) return {};
-    // (a timed round's buttons would be covered while its clock ran on)
-    const wait = busy || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
     if (p === "camera") return used ? {} : { words: zh ? "拍照" : "Shoot", onTap: () => setArming("open"), off: wait || !!arming };
     if (p === "nose") return used ? {} : { words: zh ? "喊摸鼻子" : "Call it", onTap: () => g("nose"), off: wait };
     if (p === "trouble") return { words: tr(ruleFor(POWER_RANK.trouble, house).action ?? t("谁接话了", "Got one")), onTap: () => setAsk((a) => (a === "trouble" ? null : "trouble")) };
@@ -351,7 +371,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   };
   const cards: Held[] = held.map((h) => {
     const a = action(h.power, h.who, h.used);
-    return { power: h.power, rank: h.rank, who: h.who === me ? (zh ? "你" : "You") : nameOf(h.who), color: colors[h.who] ?? 0, mine: h.who === me, used: h.used, action: a.words, onTap: a.onTap, disabled: a.off };
+    return { power: h.power, rank: h.rank, who: h.who === me ? (zh ? "你" : "You") : nameOf(h.who), color: colors[h.who] ?? 0, mine: h.who === me, used: h.used, risky: h.power === "wc" && risky, action: a.words, onTap: a.onTap, disabled: a.off };
   });
 
   /* ---------------- the log; the end of a deck ---------------- */
@@ -464,6 +484,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
           />
         </div>
         <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={v.stock ?? []} per={per} log={v.log ?? []} people={people} recap={out} onShuffle={canDeal ? deal : undefined} recapExtra={canDeal ? <ShakeHint shake={shake} /> : undefined} deck={v.deck ?? 1} />
+        <NetSnatch v={v} colors={colors} sound={sound} offset={offset} />
         <Interrupts v={v} colors={colors} sound={sound} offset={offset} arming={arming} onSkip={skipCamera} onArmed={armed} />
       </NetFrame>
     </HouseContext.Provider>

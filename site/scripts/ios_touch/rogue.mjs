@@ -3,11 +3,14 @@
  * 「我听不到这些声音，线上也没有。小姐不需要一直出现。只有抽到牌的玩家可以当小姐」. What to look for: does Apple's own
  * decoder read every tape; is she heard the first time she is asked over, and each time after that; does she come under
  * the name of whoever holds the 2, and not at all while nobody does.
+ *
+ * And 抢票 (Steve, 12-31: 厕所牌可以被别的玩家抢), the screen in two halves: does it cover the whole glass, is a slap heard
+ * by the half it lands on, and does the page stay the size it was under all that slapping.
  */
 const NAMES = ["阿强", "小美", "老王", "Kelly"];
 const HER = `document.querySelector(".xj-says")?.textContent ?? ""`;
-/** four at the table, the cards to come (the last is drawn first), and who holds the 2 */
-const kept = (next, two) => ({
+/** four at the table, the cards to come (the last is drawn first), and who holds the 2 and the 8 */
+const kept = (next, two, eight = null) => ({
   v: 2,
   at: Date.now(),
   table: NAMES.map((n, i) => `p${i}:${n}`).join("|"),
@@ -15,9 +18,9 @@ const kept = (next, two) => ({
     cards: [...Array.from({ length: 52 }, (_, i) => i).filter((i) => !next.includes(i) && i % 13 !== 1).slice(0, 26 - next.length), ...[...next].reverse()],
     card: null,
     phase: "idle",
-    holders: two === null ? {} : { 2: { id: `p${two}`, name: NAMES[two] } },
+    holders: { ...(two === null ? {} : { 2: { id: `p${two}`, name: NAMES[two] } }), ...(eight === null ? {} : { 8: { id: `p${eight}`, name: NAMES[eight] } }) },
     turn: 0,
-    log: [],
+    log: eight === null ? [] : [{ rank: "8", suit: "spade", by: NAMES[eight], hit: [] }],
     tally: {},
     decks: 1,
   },
@@ -75,8 +78,8 @@ export default async (h) => {
     h.say("   sound:", (await h.js("rogueLog.sound")).join("; "));
   };
   /** the game half way, and a jack: whoever is up drinks (the card gives its answer by itself, on a slow Mac before a finger could) */
-  const play = async (lang, two) => {
-    await h.open("/g/rogue-thirteen/play", { players: 4, lang, store: { "changle.game.rogue": kept([10, 23, 36], two) } });
+  const play = async (lang, two, eight) => {
+    await h.open("/g/rogue-thirteen/play", { players: 4, lang, store: { "changle.game.rogue": kept([10, 23, 36], two, eight) } });
     h.check(await h.seen(".game-resume .ui-button-primary", 20000), "a game half way");
   };
   const drinks = async () => {
@@ -96,7 +99,7 @@ export default async (h) => {
   // Apple's own decoder on every tape of hers and the host's: is it all there?
   const tapes = await h.js(`(async () => {
     const c = new OfflineAudioContext(1, 1, 48000), out = [];
-    for (const f of ["lady2-zh", "lady2-zh-more", "lady2-en", "lady2-en-more", "host-zh", "host-en", "hi"]) {
+    for (const f of ["lady2-zh", "lady2-zh-more", "lady2-en", "lady2-en-more", "host-zh", "host-en", "host-zh-wc", "host-en-wc", "hi"]) {
       const t = performance.now();
       try {
         const r = await fetch("/sounds/rogue/" + f + ".mp3");
@@ -136,5 +139,43 @@ export default async (h) => {
   await drinks();
   h.check(!(await h.js(`!!document.querySelector(".xj-ask")`)), "nobody holds the 2: no 小姐");
   await h.shot("3-nobody");
+  await quiet();
+
+  // ---- 小美 has the bathroom pass, and 阿强 comes for it
+  await play("zh", null, 1);
+  await h.calm();
+  await h.wait(1500);
+  await h.tap(".game-resume .ui-button-primary");
+  await h.calm();
+  await h.wait(800);
+  await h.tap('[data-power="wc"] button');
+  h.check(await h.seen(".rgt-body.is-can .rgt-touch", 8000), "who needs the bathroom?");
+  await h.wait(600);
+  await h.tap(`.rgt-touch[aria-label^="${NAMES[0]}"]`);
+  h.check(await h.seen(".game-actions .btn-gold", 8000), "no pass: 阿强 may drink first, or fight for it");
+  await h.wait(600);
+  await h.shot("4-drink-or-fight");
+  await h.tap(".game-actions .btn-gold");
+  h.check(await h.seen(".rgf.is-ready .rgf-hand", 8000), "the fight is on");
+  await h.calm();
+  await h.wait(900);
+  const size = await h.js(`(() => { const r = document.querySelector(".rgf").getBoundingClientRect(), hs = [...document.querySelectorAll(".rgf-half")].map((x) => x.getBoundingClientRect()); return { all: [r.width, r.height], page: [innerWidth, innerHeight], far: Math.round(hs[0].height), near: Math.round(hs[1].height), word: Math.round(parseFloat(getComputedStyle(document.querySelector(".rgf-half.is-near strong")).fontSize)), pass: document.querySelector(".rgf-pass").naturalWidth }; })()`);
+  h.check(size.all.join() === size.page.join() && Math.abs(size.far - size.near) < 40 && size.word > 30 && size.pass > 0, `two halves over the whole glass, the pass between them ${JSON.stringify(size)}`);
+  await h.shot("5-fight");
+  // (the word waits four seconds for a hand: more of them on a Mac whose finger takes its time)
+  await h.slow(5);
+  await h.tap(".rgf-half.is-near .rgf-hand");
+  h.check(await h.until(`!!document.querySelector(".rgf-half.is-near.is-in")`, 8000), "阿强 is ready");
+  await h.tap(".rgf-half.is-far .rgf-hand");
+  h.check(await h.seen(".rgf.is-wait, .rgf.is-go", 8000), "小美 too, at the far end: they wait for the word");
+  h.check(await h.seen(".rgf.is-go", 60000), "抢！");
+  await h.tap(".rgf-half.is-near .rgf-hand");
+  h.check(await h.seen(".rgf.is-done", 30000), "a hand came down");
+  h.say("   ", await h.js(`[...document.querySelectorAll(".rgf-say")].map((x) => x.innerText.replace(/\\n/g, " ")).join(" / ")`));
+  h.check((await h.js(`document.querySelector(".rgf").dataset.to`)) === "near", "on 阿强's half: the pass is his");
+  await h.shot("6-got-it");
+  h.check(await h.seen(".stamp-layer .stamp-done", 60000), "and 小美 drinks");
+  h.check((await h.js("visualViewport.scale")) === 1, "nothing has been zoomed");
+  h.check((await h.js(`JSON.parse(localStorage.getItem("changle.game.rogue")).data.holders["8"].name`)) === NAMES[0], "the phone keeps whose it is");
   await quiet();
 };
