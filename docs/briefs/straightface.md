@@ -118,12 +118,8 @@
 
 ## 交给别的对话
 
-- 你画我猜（12-24）：`tests/visual/guess-opening.spec.ts` 在 1280×720 那一条，CI 忙的时候等不到程序接手（`#shell` 只等 5 秒，那时候还在用软件画霓虹墙），一天里 main 失败过一次、我的 PR 失败过两次，重跑就过。给那一句 `toHaveCount` 加 `{ timeout: 15000 }` 就稳了。
 - 平台 · 首页与上线：`site/local-shots` 有 1380 张检查截图进了仓库（147 MB），拖慢下载和 CI，建议整个文件夹忽略掉（一本正经的已经忽略）。
-- 平台 · 首页与上线：`lib/confetti.ts` 清画布用的是第一次撒纸屑时的宽高，画布变大以后边上会留下几片，循环里换成 `canvas.width/height` 就好。
 - 平台 · 设计（12-22）：重名的样式可以这样一次查全：先加载这个页面，再把 `src` 里别的样式表全 `import` 进来，同一刻量「有」和「没有」两遍，变了的就是撞名（`scripts/straightface_styles_check.py`，一局两分钟）。比只看名字准，别的游戏也用得上。
-- 平台 · 设计（12-22）：英文下「横过来玩」提示的 Got it 折成两行（`ui/ScreenHints.css`，`.ui-hint-row` 的按钮加 `flex: none; white-space: nowrap`）；而且它整张盖在屏幕底边，正好压住「开始」，等第一次点了什么再出来，或者放到顶上会好些。
-- 平台 · 首页与上线（12-22）：`components/PlayerPicker.tsx` 的脸可以放一个 `<Tick />`，选人时 iPhone 也有手感。
 - 真心话大冒险（或平台）：`tests/ai.test.ts --screenshots` 偶尔失败：`show()` 看到「加题」还在就去点，其实设置抽屉正在关，等 30 秒超时（2026-12-22 #1977 遇到一次）。先等抽屉关完再看就稳了。
 - 平台 · 首页与上线：`games/Resume.tsx` 的「这局还在，回来继续？」是一整页空白，可以把那个游戏的玩具（`GameToy`）放上去。
 
