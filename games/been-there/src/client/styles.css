@@ -3290,7 +3290,8 @@ button.trivia-opt:active {
   position: fixed;
   left: 50%;
   top: max(var(--under, 70px), calc(env(safe-area-inset-top, 0px) + 8px));
-  z-index: 54;
+  /* (over the samba's own screen too) */
+  z-index: 57;
   display: grid;
   justify-items: center;
   gap: 2px;
