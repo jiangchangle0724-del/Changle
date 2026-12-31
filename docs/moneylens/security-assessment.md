@@ -130,6 +130,11 @@ Version 0.53 adds the flowers (1.37): the person's months and year drawn on a ca
 month's or the year's they can keep or send. No policy, no request and nothing kept that was not before.
 版本 0.53 加入花（1.37）：每个月和一整年用 WebGL 画在画布上，一个月或者一年的那朵花可以存成图或者发出去。安全策略、请求、留下的东西都没有变。
 
+Version 0.55 lets the inbox take the other kinds of statement the app reads (1.33, "What is taken"): Excel, CSV and OFX
+files, and zips as the payment apps mail them. The server goes by a file's first bytes, and by its name too where it came
+by email and the bytes alone do not settle it. It unpacks nothing, and a zip's password never reaches it.
+版本 0.55（1.33）：收账单的邮箱也收 Excel、CSV、OFX，和支付宝、微信发来的压缩包。服务器看文件开头几个字节，邮件里认不准的再看文件名；什么都不解开，压缩包的密码也不经过它。
+
 ## 1. The vault
 
 ### 1.1 What is used

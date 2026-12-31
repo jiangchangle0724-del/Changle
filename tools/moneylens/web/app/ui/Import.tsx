@@ -354,7 +354,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (!one) return setStep({ at: "file" });
     if (all.length > 1 || !one.file) return takeAll(all);
     fromDrop.current = one.drop;
-    setStep({ at: "reading", pdf: true });
+    setStep({ at: "reading", pdf: false });
     void choose(one.file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
   };
 
