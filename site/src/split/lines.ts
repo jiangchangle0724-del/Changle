@@ -29,10 +29,14 @@ const nameOf = (l: Ledger, id: string) => l.members.find((m) => m.id === id)?.na
  */
 export const mine = (l: Ledger, me: string | undefined) => (me && l.members.some((m) => m.id === me) ? me : undefined);
 
-/** The people in the order they sit in on every page that shows their faces: you first, then as they came in. */
+/** The people as a list has them: as they came in, and those left out from here on (ops.ts, setAway) after the rest. */
+export const rollOf = (l: Ledger): Member[] => (l.members.some((m) => m.away) ? [...l.members.filter((m) => !m.away), ...l.members.filter((m) => m.away)] : l.members);
+
+/** The people in the order they sit in on every page that shows their faces: you first, then as a list has them. */
 export function seated(l: Ledger, me: string | undefined): Member[] {
   const you = mine(l, me);
-  return you ? [...l.members.filter((m) => m.id === you), ...l.members.filter((m) => m.id !== you)] : l.members;
+  const all = rollOf(l);
+  return you ? [...all.filter((m) => m.id === you), ...all.filter((m) => m.id !== you)] : all;
 }
 
 /** Each kind of spending's name (categories.ts). */

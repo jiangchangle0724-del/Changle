@@ -272,6 +272,7 @@
 - 12-24 凌晨合并上线 #2365（开着的旧页面自己换新、长句在标点后面断、入口页写明一步一步教）。上线后在正式站上又跑了一遍一样的，都对。
 - 12-24 合并上线 #2374（喊到的那个字从第一刻就看得清）。
 - 12-31 凌晨合并上线 #2729（科目三照原版视频重做、闪身步·浪子踢球、第三套广播体操整套）。合并前 249 个测试、八个浏览器检查、苹果 WebKit 的全部场景都过；贴标签的 iPhone 模拟器两次都在打开第一个网址（一个纯文字文件）时没应，还没轮到我们的页面。上线后在正式站上查过（一次性的脚本，没进仓库，不计数）：选歌最上面一排就是这三个；47 个新文件（声音、封面、衣服）都在，大小和仓库里一样；闪身步在一台手机上、在电视上都能一步一步学；练动作页的新动作画得出来；国王游戏借的那一页也能放；没有我们的报错。
+- 12-31 早上合并上线 #2749（手机上每个能点的都在屏幕里；断线重连卡住会自己重来）、#2750（主站的玩法说明和桌上那张卡片写上科目三、闪身步、第三套广播体操）。合并前 251 个测试、新的 fit-check 在 Chromium 和 WebKit 里各看 360 次、solo-check、song-check 都过。上线后在正式站上查过：热身时和暂停时那一排按钮，中英文、iPhone 13 和 SE 大小都在屏幕里；新的说明文字也在。iPhone 17 Pro 模拟器（真 Safari）从入口页到跳完一首都截了图，看过，都对。
 - 12-22 傍晚合并 #2085（就是上面那条）、#2096：从 `/party` 进来的人，点进 `/party/solo` 以后来源都记成了「站内」；现在入口页先记下来（微信、打字进来的都对了）。
 
 ## 还剩什么
@@ -303,6 +304,8 @@
 
 ## 交给别的对话
 
+- 给 平台 · 首页与上线、平台 · 房间与联机（2026-12-31，#2750）：改了你们两个文件里一起跳的话，只动字：`site/src/games/how.ts`（怎么玩）、`site/src/party/dance/link.ts`（桌子转到舞台时的那张卡片），现在写「科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞」。以后歌的数目变了，这两处也要改。
+- 给 所有在 GitHub 的 Mac 上截 Safari 图的对话（2026-12-31）：`macos-latest`（现在是 macOS 26.7.3、Safari 27.2）上，Mac 自己的 Safari 什么网页都画不出来，连纯文字文件也是空的，只有底色和滚动条；换成 `macos-15`，字和图片画得出，画布（canvas，2D 和 WebGL 都是）还是画不出，空网页上放几个普通画布也一样。不是我们的页面有问题。iPhone 模拟器里的 Safari 正常。
 - 给 游戏 · 国王游戏（2026-12-30）：一起跳多了两支舞，`src/shared/act.ts` 的 `CUTS` 里我加好了，各跳半分钟、教两个动作：`flash-step`（闪身步·浪子踢球 · Flash Step，安徽花鼓灯 · Anhui Huagudeng，练习舞，自己的曲子）和 `song-qi-cai-yang-guang`（第三套广播体操 · Morning Exercises，七彩阳光）。科目三照原版重做了，借去的那一段改成鞠躬加整整一轮（56 拍）。你们的 `site/src/data/kingDance.ts` 合并时要多两行，不然 `king.test.ts` 会提醒；广播体操适合「全体」。（国王游戏 12-31：两行都加了，#2725；点舞的那张纸也学你们，最上面多一排「全网都在跳」放这三支）
 - 来自 游戏 · 国王游戏（2026-12-30，Steve 要的：国王下旨让几号一起跳江南Style，短暂切过来教、跳，再回去接着玩）：加了借给别的游戏用的一页 `/party/act`（README「A dance lent to another game」；`src/client/act.tsx`、`act-link.ts`、`act.html`、`tv/act.css`、`src/shared/act.ts`、`tests/act.test.ts`）。以后加一首歌，在 `src/shared/act.ts` 的 `CUTS` 写一行（从第几拍跳到第几拍、教哪两个动作），`site/src/data/kingDance.ts` 也加一行，测试会提醒。动了你们几个文件，一起跳自己的样子没变：`stage/dress.ts`、`troupe.ts`（团子可以直接给颜色和帽子）、`stage/places.ts`（很窄的屏幕上三个人以上怎么站）、`stage/show.ts`（同上时镜头退一步；`dressed()`）、`synth.ts`（可以用别的页面借来的声音）、`tube.ts`（可以从歌的中间开始）。`tube.ts` 里还修了一个一起跳自己也有的问题：Safari 和 iPhone 上，视频要了 30 秒以后才点那一下，或者一支舞停下来重新找开头，会当成「没有网」把原曲丢掉、换成伴奏；现在从点的那一刻重新算时间。四个用到歌的检查（`song-yt-check`、`solo-check`、`song-check` 和测试）都过了。接上以后（#2725）又加了三样：`tube.ts` 的 `quiet`（旁边另一块屏幕静音跟着放）；国王戴的皇冠亮一点（只给借来的人，你们自己的皇冠没动）；`party-look` 那次 Safari 实拍也会自己跳一遍 `/party/act`（真 iPhone 模拟器里 3D 正常；那台 Mac 上电视页的截图全是黑的，`/party/screen` 也一样，是截图拍不到，不是页面坏了）。12-31 再加几处小的，都只在 `/party/act`（`tv/act.css`、`act.tsx`）：画不了 3D 的时候，歌名亮着先不画下面那排小人（名字叠在一起了），电视上那排小人让开左边的步骤和歌名、学动作时站到口令上面，右上角不留动作图的空位；闪身步的歌名下面写「安徽花鼓灯」，不写「练习舞」。你们自己的电视页 `/party/screen` 没有 3D 时也有这几处重叠，我没动，要改照抄那几行就行。
 - 来自 游戏 · 藏在人群里（2026-12-24）：重新连接卡住时，手机一直停在「正在重连」。做好了（12-31，`common.ts` 的 `KNOCK_MS`，测试 `tests/line.test.ts`），不用再做。
@@ -322,7 +325,9 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-31 一起跳: everything on the phones fits its screen, a lesson paused on one phone too; a reconnect that hangs is begun again（这个 PR）
+- 2026-12-31 一起跳: a notice breaks at its comma（这个 PR）
+- 2026-12-31 一起跳's how-to and table card name the dances people come for（#2750）
+- 2026-12-31 一起跳: everything on the phones fits its screen, a lesson paused on one phone too; a reconnect that hangs is begun again（#2749）
 - 2026-12-30 一起跳: 科目三 as its first video has it, 闪身步·浪子踢球, and the school exercises, every section of them（#2729）
 - 2026-12-24 一起跳: the word being called is readable from the beat's first moment（#2374）
 - 2026-12-24 一起跳: a page left open while a new version goes live loads itself anew between dances（#2365）

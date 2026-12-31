@@ -540,7 +540,8 @@ filmed too). It needs a Mac: put the label `party-look` on a pull request and Gi
 from a script, so pages built with `LOOK=1` play themselves (`scripts/ios-look-page.js`: a scene a
 visit). On anything but a Mac the same scenes play in Playwright's WebKit (`npx playwright install
 webkit`), Safari's engine without the iPhone around it: two minutes, where the queue for GitHub's Macs can
-be an hour.
+be an hour. The TV's pictures are that run's: on GitHub's Mac its page only plays along, because Safari there
+puts no canvas on the screen, not even a plain one on an empty page (12-31).
 
 Everybody's models are made by code, in Python 3.11 (`pip install bpy numpy pillow scikit-image numba`).
 

@@ -8,7 +8,8 @@
 // server for /party/mark/<name>, and this reads the server's log.
 //   LOOK=1 npx wrangler dev --var ALLOW_TEST_SETTINGS:1 --port 8787 > wrangler.log 2>&1 &
 //   node scripts/ios-look.mjs       pictures land in ios-look/
-// On anything but a Mac, Playwright's WebKit stands in for both (`npx playwright install webkit`): the
+// The TV's own pictures come from Linux:
+// on anything but a Mac, Playwright's WebKit stands in for both (`npx playwright install webkit`): the
 // same engine as Safari's without the iPhone around it, in two minutes rather than an hour's wait.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -93,7 +94,9 @@ async function macSafari() {
       const el = Object.values(await wd("POST", `${s}/element`, { using: "css selector", value: "body" }))[0];
       await wd("POST", `${s}/element/${el}/click`, {});
     },
-    shot: async (name) => writeFileSync(`${OUT}/${name}.png`, Buffer.from(await wd("GET", `${s}/screenshot`), "base64")),
+    // (no pictures of the TV on GitHub's Mac: its page runs there, but Safari puts no canvas on that Mac's screen, a
+    // plain one on an empty page neither, and on macOS 26 no page at all, 12-31. PHOTOS=1 on a Mac of one's own)
+    shot: async (name) => void (process.env.PHOTOS && writeFileSync(`${OUT}/${name}.png`, Buffer.from(await wd("GET", `${s}/screenshot`), "base64"))),
     quit: () => wd("DELETE", s).finally(() => driver.kill()),
   };
 }

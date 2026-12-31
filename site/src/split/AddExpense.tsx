@@ -30,8 +30,8 @@ import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem
 import { currencyName, currencyShort, dayBefore, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
 import { doneLeaves, enterGoesTo } from "./keys";
-import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "./lines";
-import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, type Detail } from "./ops";
+import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, rollOf, spentOn } from "./lines";
+import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, staying, type Detail } from "./ops";
 import { CATEGORIES, CATEGORY_GEL, type Category } from "./categories";
 import { guessed } from "./kinds";
 import { Bar, Face, KIND_ICONS, Keypad, TodaysRates, useRealKeys, useSwipeDelete } from "./parts";
@@ -1118,7 +1118,7 @@ function PayerSheet({ open, onClose, ledger, me, next, lang, title, draft, onCha
       />
       {several ? (
         <ul className="split-people split-amounts">
-          {ledger.members.map((m) => (
+          {rollOf(ledger).map((m) => (
             <li key={m.id} className={`split-person${toMinor(draft.payers?.[m.id] ?? "", decimals) ? "" : " is-out"}`}>
               <Face name={m.name} ledger={ledger} id={m.id} />
               {label(m)}
@@ -1145,7 +1145,7 @@ function PayerSheet({ open, onClose, ledger, me, next, lang, title, draft, onCha
         </ul>
       ) : (
         <div className="split-people" role="radiogroup" aria-label={title}>
-          {ledger.members.map((m) => (
+          {rollOf(ledger).map((m) => (
             <button
               key={m.id}
               type="button"
@@ -1208,6 +1208,8 @@ function ShareSheet({
   live?: Expense;
 }) {
   const everyone = ledger.members.map((m) => m.id);
+  /** 全选: everybody who is still counted */
+  const counted = staying(ledger);
   const amount = amountOf(draft, ledger);
   // 按小票: whose taps they are (you, to start with), and how asking for the lines went
   const [who, setWho] = useState(me ?? draft.payer);
@@ -1220,13 +1222,13 @@ function ShareSheet({
     setAdding(false);
     // (each time it opens: for you again)
   }, [open]);
-  // back from it: whoever came in is at the foot of the list, and the list goes there
+  // back from it: whoever came in comes last of those who are counted, and the list goes there
   const list = useRef<HTMLUListElement>(null);
-  const came = useRef(false);
+  const came = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (adding || !came.current) return;
-    came.current = false;
-    const last = list.current?.lastElementChild;
+    const last = list.current?.children[rollOf(ledger).findIndex((m) => m.id === came.current)];
+    came.current = null;
     last?.scrollIntoView({ block: "nearest" });
     last?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
   }, [adding]);
@@ -1291,7 +1293,7 @@ function ShareSheet({
           onAdded={(ids) => {
             haptic(10);
             onChange(ids.reduce(withOneMore, draft));
-            came.current = true;
+            came.current = ids.at(-1)!;
             setAdding(false);
           }}
         />
@@ -1344,7 +1346,7 @@ function ShareSheet({
       {draft.how === "equal" && (
         <>
           <ul className="split-people" ref={list}>
-            {ledger.members.map((m) => {
+            {rollOf(ledger).map((m) => {
               const inIt = draft.among.includes(m.id);
               return (
                 <li key={m.id}>
@@ -1360,8 +1362,8 @@ function ShareSheet({
               );
             })}
           </ul>
-          {draft.among.length < everyone.length && (
-            <Button tone="quiet" size="sm" onClick={() => onChange({ ...draft, among: everyone })}>
+          {counted.some((id) => !draft.among.includes(id)) && (
+            <Button tone="quiet" size="sm" onClick={() => onChange({ ...draft, among: everyone.filter((id) => counted.includes(id) || draft.among.includes(id)) })}>
               {say(lang, "everyone")}
             </Button>
           )}
@@ -1370,7 +1372,7 @@ function ShareSheet({
       {draft.how === "shares" && (
         <>
           <ul className="split-people" ref={list}>
-            {ledger.members.map((m) => {
+            {rollOf(ledger).map((m) => {
               const n = draft.shares[m.id] ?? 0;
               const set = (to: number) => onChange({ ...draft, shares: { ...draft.shares, [m.id]: Math.max(0, Math.min(MAX_SHARES, to)) } });
               return (
@@ -1395,7 +1397,7 @@ function ShareSheet({
       )}
       {draft.how === "exact" && (
         <ul className="split-people split-amounts" ref={list}>
-          {ledger.members.map((m) => (
+          {rollOf(ledger).map((m) => (
             <li key={m.id} className={`split-person${taking.includes(m.id) ? "" : " is-out"}`}>
               <Face name={m.name} ledger={ledger} id={m.id} />
               {label(m)}

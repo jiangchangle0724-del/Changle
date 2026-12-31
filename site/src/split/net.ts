@@ -11,6 +11,7 @@
  * and the syncer tries again later. So a phone is never told its key is wrong by something that
  * isn't the server.
  */
+import { isOwners } from "./changes";
 import { KINDS } from "./photos";
 import type { Address } from "./remind";
 import { asAuto, asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asOwnMail, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
@@ -19,7 +20,7 @@ import type { Net, Reply } from "./syncer";
 const API = "/split/api";
 const KEY_HEADER = "x-split-key";
 const VIEW_HEADER = "x-split-view";
-/** the owner's key: sent when the ledger is made, and on the owner's two requests (which carry it instead of the key) */
+/** the owner's key: sent when the ledger is made, on the owner's two requests (which carry it instead of the key), and along with changes only the owner makes */
 const OWNER_HEADER = "x-split-owner";
 /** the key the owner is changing to */
 const NEXT_HEADER = "x-split-next";
@@ -175,7 +176,7 @@ export const net: Net = {
   // (signed in, the ledger goes into the account's list as it is made: the server does that)
   make: (key, body, owner) => ask("/ledgers", { ...signedIn(), [KEY_HEADER]: key, ...(owner ? { [OWNER_HEADER]: owner } : {}) }, asSnapshot, body),
   read: (id, key) => ask(`/ledgers/${id}`, { [KEY_HEADER]: key }, asSnapshot),
-  push: (id, key, changes) => ask(`/ledgers/${id}/changes`, { [KEY_HEADER]: key }, (x) => asPushed(x, changes.length), { changes }),
+  push: (id, key, changes, owner) => ask(`/ledgers/${id}/changes`, { [KEY_HEADER]: key, ...(owner && changes.some((s) => isOwners(s.change)) ? { [OWNER_HEADER]: owner } : {}) }, (x) => asPushed(x, changes.length), { changes }),
   rekey: (id, owner, next) => ask(`/ledgers/${id}/key`, { [OWNER_HEADER]: owner, [NEXT_HEADER]: next }, asSnapshot, undefined, "POST"),
   lock: (id, owner, locked) => ask(`/ledgers/${id}/lock`, { [OWNER_HEADER]: owner }, asSnapshot, { locked }),
   listen,

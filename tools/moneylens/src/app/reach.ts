@@ -78,6 +78,15 @@ export function stoppedAt(reach: ReadonlyMap<string, Reach>, today: Day, currenc
 /** The day that every account in use is known to (chequing accounts and cards; in one currency, or in all); with none in use, where they all stopped; today, when there is none. */
 export const allKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day =>
   spent(reach, currency).filter((r) => inUse(r, today)).map((r) => r.seen).sort()[0] ?? stoppedAt(reach, today, currency) ?? today;
+/**
+ * How far the records go, for the sentence that says so: the last day the accounts in use are known to (or where they
+ * all stopped); `some`, when the question is about days that others of them do reach: then the first day one of them ends.
+ */
+export type KnownTo = { day: Day; some?: true };
+export function knownTo(reach: ReadonlyMap<string, Reach>, today: Day, from: Day): KnownTo | null {
+  const first = allKnown(reach, today), last = spent(reach).filter((r) => inUse(r, today)).map((r) => r.seen).sort().at(-1) ?? first;
+  return from > last ? { day: last } : from > first ? { day: first, some: true } : null;
+}
 /** Whether a month that is over is in the records to its end, when they go as far as `known`. */
 export const wholeBy = (month: string, known: Day): boolean => addDays(addMonths(`${month}-01`, 1), -1 - FRESH_DAYS) <= known;
 
