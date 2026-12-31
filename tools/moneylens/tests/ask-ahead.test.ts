@@ -157,6 +157,18 @@ test("when a card is to be paid, and what is owed on it now", async () => {
   assert.deepEqual(told(none, "月底我有多少钱", "then").thens, []);
 });
 
+test("no bill in the next thirty days: the next one there is, unless an end was said", async () => {
+  const store = await openLedger(await testVault(), new MemoryCache()), bank = newId();
+  assert.ok(store.add("account", "profile", { id: bank, kind: "chequing", name: "Maple daily", institution: "maple", currency: "CAD", balance: { on: "2027-01-02", amount: 300_000 } }).ok);
+  for (const day of ["2026-09-02", "2026-10-02", "2026-11-02", "2026-12-02", "2027-01-02"]) assert.ok(store.add("txn", groupOf(bank), { id: newId(), account: bank, posted: day, description: "ALDER COURT RENT", amount: -180000, category: "housing" }).ok);
+  for (const q of ["接下来要付哪些账单", "what bills are coming up"]) {
+    const r = told(store, q, "bills", "2027-01-02");
+    assert.deepEqual([r.to, r.ahead.flatMap((a) => a.items.map((d) => d.day))], ["2027-02-02", ["2027-02-02"]], q);
+  }
+  const month = told(store, "未来30天要付什么", "bills", "2027-01-02");
+  assert.deepEqual([month.to, month.ahead], ["2027-02-01", []]);
+});
+
 test("the end that is offered to be asked about still has something to land by it", async () => {
   assert.ok(ideasOf(await demo(), today).some((i) => i.idea === "endNext"), "nothing regular is left of the demo's December");
   assert.ok(ideasOf(await demo("2026-12-07"), "2026-12-07").some((i) => i.idea === "end"));

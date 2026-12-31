@@ -7,9 +7,10 @@ from party_test import view  # noqa: E402
 
 # YouTube's IFrame API, standing in: a player that loads, buffers a video's start the first time,
 # plays an ad first (__ytConf.ads), errors on a video it won't play (__ytConf.bad), and with
-# __ytConf.sound false wants a tap on the video before it plays with sound (muted is fine)
+# __ytConf.sound false wants a tap on the video before it plays with sound (muted is fine);
+# __ytConf.wordMs: how late its words come (the real one's are messages from another page)
 FAKE_YT = r"""(() => {
-const C = (window.__ytConf = Object.assign({ readyMs: 500, bufferMs: 900, againMs: 180, lateMs: 250, ads: {}, bad: {}, sound: true }, window.__ytConf || {}));
+const C = (window.__ytConf = Object.assign({ readyMs: 500, bufferMs: 900, againMs: 180, lateMs: 250, wordMs: 0, ads: {}, bad: {}, sound: true }, window.__ytConf || {}));
 window.YT = { Player: function (el, o) {
   const f = document.createElement('iframe'); f.className = 'fake-yt'; f.title = 'YouTube';
   f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#14223a';
@@ -18,7 +19,13 @@ window.YT = { Player: function (el, o) {
   const S = (window.__yt = { video: o.videoId, state: -1, t: 0, muted: false, activated: false, loaded: {}, adLeft: Object.assign({}, C.ads), heard: [], log: [] });
   let tick = 0, pend = 0, last = 0;
   const note = (k, x) => S.log.push([Math.round(performance.now()), k, x]);
-  const set = (st) => { if (S.state === st) return; S.state = st; note('state', st); if (ev.onStateChange) ev.onStateChange({ data: st }); };
+  let told = -1;
+  const set = (st) => {
+    if (S.state === st) return;
+    S.state = st; note('state', st);
+    const tell = () => { told = st; if (ev.onStateChange) ev.onStateChange({ data: st }); };
+    if (C.wordMs) setTimeout(tell, C.wordMs); else tell();
+  };
   const halt = () => { clearInterval(tick); tick = 0; clearTimeout(pend); pend = 0; };
   const inAd = () => S.adLeft[S.video] > 0;
   const heard = () => { const sp = window.__fakeDj && window.__fakeDj.speaker; S.heard.push({ video: S.video, at: performance.now(), ctx: sp ? sp.heardTime() : null }); note('heard', S.video); };
@@ -56,10 +63,10 @@ window.YT = { Player: function (el, o) {
   };
   this.isMuted = () => S.muted;
   this.setVolume = () => {};
-  this.cueVideoById = (id) => { halt(); S.video = id; S.t = 0; set(-1); setTimeout(() => set(5), 80); };
+  this.cueVideoById = (id, start) => { halt(); note('cue', id); S.video = id; S.t = start || 0; set(-1); setTimeout(() => set(5), 80); };
   // (what it says comes late, as the real one's messages do: for a moment it's still the video before's)
   let late = null;
-  const said = () => (late && performance.now() < late.till ? late : { state: S.state, t: inAd() ? 0 : S.t });
+  const said = () => (late && performance.now() < late.till ? late : { state: told, t: inAd() ? 0 : S.t });
   this.loadVideoById = (id) => { late = { ...said(), till: performance.now() + C.lateMs }; note('load', id); this.cueVideoById(id); setTimeout(() => play(false), 100); };
   this.getPlayerState = () => said().state;
   this.getCurrentTime = () => said().t;
@@ -69,6 +76,8 @@ window.YT = { Player: function (el, o) {
   S.userTap = () => play(true);
   // a click on a video that plays: paused, by nobody here
   S.userPause = () => { note('paused by hand', S.video); halt(); set(2); };
+  // the browser itself plays one on that it had stopped (an iPhone or iPad, a call that ended)
+  S.osPlay = () => { note('played on by the browser', S.video); play(true); };
   const me = this;
   setTimeout(() => ev.onReady && ev.onReady({ target: me }), C.readyMs);
 } };

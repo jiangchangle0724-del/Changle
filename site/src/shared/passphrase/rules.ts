@@ -35,8 +35,9 @@ export type Problem = { what: Trouble; word?: string; sure: boolean };
 /**
  * One clue and what came of it. `foul`: against the rules, so the turn went over. `given`: the agent of their own
  * the other side's captain covered for it. `sham`: with one team only, the enemy agent the captain covered after it.
+ * `aim`: the cards the captain had in mind, for the end of the game and nobody's eyes before it.
  */
-export type Turn = { team: Team; word: string; n: number; hits: number[]; miss?: number; foul?: true; given?: number; sham?: number; quiet?: true; doubt?: Problem };
+export type Turn = { team: Team; word: string; n: number; hits: number[]; miss?: number; foul?: true; given?: number; sham?: number; quiet?: true; doubt?: Problem; aim?: number[] };
 
 export type Table = {
   lang: WordLang;
@@ -203,10 +204,14 @@ function play(t: Table) {
   t.phase = "pick";
 }
 
-/** The captain's word and number. `word` may be "" when it was said out loud. With a `doubt` the other captain rules on it first. */
-export function call(t: Table, word: string, n: number, doubt?: Problem | null): boolean {
+/**
+ * The captain's word and number. `word` may be "" when it was said out loud. With a `doubt` the other captain rules on it
+ * first. `aim`: which of their own cards they mean by it.
+ */
+export function call(t: Table, word: string, n: number, doubt?: Problem | null, aim: readonly number[] = []): boolean {
   if (t.phase !== "call" || !NUMBERS.includes(n)) return false;
-  t.turns.push({ team: t.team, word: word.trim().slice(0, 24), n, hits: [], ...(doubt && !t.coop && { doubt }) });
+  const meant = [...new Set(aim)].filter((i) => open(t, i) && t.key[i] === t.team);
+  t.turns.push({ team: t.team, word: word.trim().slice(0, 24), n, hits: [], ...(doubt && !t.coop && { doubt }), ...(meant.length > 0 && { aim: meant }) });
   t.gift = false;
   if (doubt && !t.coop) t.phase = "rule";
   else play(t);
@@ -288,6 +293,9 @@ export function timeUp(t: Table, rand: () => number): boolean {
   pass(t);
   return true;
 }
+
+/** What a captain had in mind and nobody turned over for that clue: said once the game is over. */
+export const unheard = (c: Pick<Turn, "aim" | "hits">): number[] => (c.aim ?? []).filter((i) => !c.hits.includes(i));
 
 /** 最神暗号: the clue that brought out the most, the first of them when it's a tie. */
 export function bestCall(turns: readonly Turn[]): Turn | null {

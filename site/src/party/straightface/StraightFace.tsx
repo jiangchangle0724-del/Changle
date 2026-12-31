@@ -32,7 +32,7 @@ import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
 import { NextGame } from "./NextGame";
 import { Night, nightOf } from "./Night";
 import { OwnForm } from "./own";
-import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds } from "./parts";
+import { aboutMinutes, InSeason, levelName, LevelChoice, Options, useConfetti, usualRounds } from "./parts";
 import { PartPage } from "./PartPage";
 import { Decide, Moment, Result, ShutBook, Talk, WordUp, type Word } from "./Round";
 import { Said, useSay } from "./say";
@@ -355,6 +355,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
           <>
             <strong className="sf-start">{say(S.startLine)}</strong>
             <span className="sf-start-more">{say(S.startLine2)}</span>
+            <InSeason packs={packs} />
           </>
         )}
       </GameToy>

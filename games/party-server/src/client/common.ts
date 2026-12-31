@@ -52,10 +52,19 @@ export function wsUrl(code: string, params: Record<string, string>): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/party/api/rooms/${code}/ws?${new URLSearchParams(params)}`;
 }
 
+/**
+ * Nobody says when an attempt to connect has come to nothing (a phone at the edge of its Wi-Fi, or between that and
+ * mobile data): the browser itself takes a minute or two. Not through in this long, it's given up and begun again.
+ * The next ones in a row have longer: a network that slow still gets in. (As the site's own tables: site/src/online/socket.ts.)
+ */
+export const KNOCK_MS = [6_000, 9_000, 14_000];
+
 /** The room's WebSocket. It comes back by itself after a drop, until the room says it's over. */
 export class RoomSocket {
   private ws: WebSocket | null = null;
   private tries = 0;
+  /** attempts in a row that came to nothing without a word */
+  private hung = 0;
   private stopped = false;
 
   constructor(
@@ -69,7 +78,16 @@ export class RoomSocket {
   private open() {
     const ws = new WebSocket(this.url());
     this.ws = ws;
+    const knock = setTimeout(() => {
+      if (this.ws !== ws || this.stopped) return;
+      this.hung++;
+      this.ws = null;
+      ws.close();
+      this.open();
+    }, KNOCK_MS[Math.min(this.hung, KNOCK_MS.length - 1)]);
     ws.onopen = () => {
+      clearTimeout(knock);
+      this.hung = 0;
       this.tries = 0;
       this.onStatus(true);
     };
@@ -84,6 +102,7 @@ export class RoomSocket {
       this.onMsg(m);
     };
     ws.onclose = () => {
+      clearTimeout(knock);
       if (this.ws !== ws) return;
       this.onStatus(false);
       if (!this.stopped) setTimeout(() => this.open(), Math.min(5000, 400 * 2 ** this.tries++));

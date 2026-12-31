@@ -1,4 +1,4 @@
-import { wordsOf } from "../punchline/show/words";
+import { piecesOf } from "./cut";
 
 /**
  * Text broken into lines for a picture, where no browser does it: between words, the Chinese ones too. A comma or a
@@ -11,7 +11,7 @@ const HANGING = new RegExp(`[${CLOSING}]+$`);
 const NO_END = /[（「『“‘《〈([]+$/;
 
 export function wrap(width: (text: string) => number, text: string, max: number): string[] {
-  const tokens = wordsOf(text).flatMap((w) => w.match(/\S+|\s+/g) ?? []);
+  const tokens = piecesOf(text).flatMap((w) => w.match(/\S+|\s+/g) ?? []);
   const lines: string[] = [];
   let line = "";
   for (const tk of tokens) {

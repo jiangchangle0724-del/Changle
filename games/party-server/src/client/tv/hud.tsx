@@ -9,6 +9,7 @@ import type { Results, Team } from "../../shared/protocol";
 import { starsOf } from "../../shared/stars";
 import { tr } from "../common";
 import { Hall } from "../hall";
+import { whole } from "../whole";
 import { awardName, partName, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 
 export interface HudPlayer {
@@ -418,7 +419,7 @@ function Notice({ title, text, children }: { title: string; text?: string; child
   return (
     <div class="veil" role="status">
       <h1 class="veil-title phase">{title}</h1>
-      {text && <p class="veil-text lead">{text}</p>}
+      {text && <p class="veil-text lead">{whole(text)}</p>}
       {children}
     </div>
   );

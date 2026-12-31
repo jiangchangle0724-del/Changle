@@ -32,8 +32,8 @@ export type YearStage = {
   stop: (keep?: boolean) => void;
 };
 
-/** The room the ways on and back take at the foot of a phone, in pixels (Year.css). */
-const WAYS = 108;
+/** The room the ways on and back take at the foot of a phone, that a month's name takes under its flower, and the words over it all, in pixels (Year.css). */
+const WAYS = 108, NAME = 32, WORDS = 236;
 const rough = (i: number): number => { const x = Math.sin(i * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
 
 /** `moved`: the places the words stand by have changed. `failed`: it cannot be drawn after all. */
@@ -53,8 +53,10 @@ export function yearStage(canvas: HTMLCanvasElement, cast: YearCast, { moved, fa
   /** Where month `m`'s flower is: in a row, or two when there are many. */
   const spot = (m: number, low = 0): { x: number; y: number; foot: number; across: number } => {
     const { w, h } = it.size, n = cast.months.length, rows = n > 6 && w < 860 ? 2 : 1, each = Math.ceil(n / rows), row = Math.floor(m / each), wide = w > 860;
-    const left = wide ? w * 0.42 : w * 0.05, room = wide ? w * 0.54 : w * 0.9, slot = room / each, foot = rows === 1 ? h * 0.8 : h * (row ? 0.86 : 0.62);
-    const across = Math.min(slot * (rows === 1 ? 1.02 : 1.06), h * 0.15), tall = (rows === 1 ? h * 0.3 : h * 0.13) * (0.25 + 0.75 * cast.months[m]!.tall);
+    const left = wide ? w * 0.42 : w * 0.05, room = wide ? w * 0.54 : w * 0.9, slot = room / each;
+    // (on a phone every row stands between the words and the ways on, its names too: the shorter the screen, the lower the flowers)
+    const last = wide ? h * 0.8 : Math.min(h * (rows === 1 ? 0.8 : 0.86), h - WAYS - NAME), deep = wide ? h : rows === 1 ? last - WORDS : Math.min(h * 0.24, (last - WORDS) / 2), foot = last - (rows - 1 - row) * deep;
+    const across = Math.min(slot * (rows === 1 ? 1.02 : 1.06), h * 0.15, deep * 0.62), most = Math.min(h * (rows === 1 ? 0.3 : 0.13), deep - (rows - 1) * NAME - across / 2), tall = Math.max(0, most) * (0.25 + 0.75 * cast.months[m]!.tall);
     // (`low`, 0 to 1: one month is the large one, and the rest make room for it in one row under it)
     const small = room / n, under = Math.min(small * 1.04, h * 0.07), floor = wide ? h * 0.93 : h - WAYS;
     return { x: mix(left + slot * (m % each + 0.5), left + small * (m + 0.5), low), y: mix(foot - tall, floor - h * 0.075 * cast.months[m]!.tall, low), foot: mix(foot, floor, low), across: mix(across, under, low) };

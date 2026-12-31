@@ -6,7 +6,7 @@ import { songById } from "../../shared/songs";
 import { ROUTINES } from "../../shared/catalog";
 import { themeOf } from "../../shared/themes";
 import { tr } from "../common";
-import { danceName, routineFrom, songArtist } from "../words";
+import { cardName, routineFrom, songArtist } from "../words";
 import { bestStars } from "./best";
 import { cover, face } from "./pictures";
 import type { Mate } from "./view";
@@ -146,7 +146,7 @@ export const themeVars = (id: string | null): JSX.CSSProperties => {
 };
 
 /** A song's cover: the coach in its costume, under its lights, and the stars it has had on this phone. */
-export function SongCard({ id, mine, who, onTap, wide }: { id: string; mine?: boolean; who?: Mate[]; onTap: () => void; wide?: boolean }) {
+export function SongCard({ id, mine, who, onTap, wide, small }: { id: string; mine?: boolean; who?: Mate[]; onTap: () => void; wide?: boolean; small?: boolean }) {
   const s = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const stars = bestStars(id);
@@ -155,7 +155,7 @@ export function SongCard({ id, mine, who, onTap, wide }: { id: string; mine?: bo
       <img class="pick-art" src={cover(id)} alt="" width="480" height="600" loading="lazy" decoding="async" />
       <span class="pick-text">
         {stars > 0 && <span class="pick-best" role="img" aria-label={tr(`最好 ${stars} 颗星`, `Best: ${stars} of 5 stars`)}>{Array.from({ length: 5 }, (_, k) => <Star key={k} on={k < stars} />)}</span>}
-        <span class="pick-name">{danceName(id)}</span>
+        <span class="pick-name">{cardName(id, small ? 16 : 40)}</span>
         <span class="pick-meta">{s ? songArtist(s) : r ? routineFrom(r) ?? (r.difficulty === "easy" ? tr("简单", "Easy") : r.difficulty === "medium" ? tr("普通", "Medium") : tr("难", "Hard")) : ""}</span>
       </span>
       {(who?.length ?? 0) > 0 && (

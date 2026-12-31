@@ -14444,7 +14444,8 @@ test("dj: the TV gone in the middle of a night (Dec 23): its song and the 歌单
   e.setScreens(1);
   ok(e.screenAct("tv-laptop1", { x: "play" }) && !deck().still && !deck().paused, "接着放 there");
   ok(e.screenAct("tv-laptop1", grid()) && !e.screenAct(tv, { x: "still" }) && !deck().still, "it's the one that plays now; the old one can't stop it");
-  // 暂停 pressed on a phone, then the TV's page opened again: held from the 暂停, and 接着放 carries it on
+  // 暂停 pressed on a phone, then the TV's page opened again: held from the 暂停, and still on 暂停 once the page plays again
+  // by itself (Steve on Dec 26: "视频点了暂停过一会却会自动播放"); 播放, or 接着放 pressed there, carries it on
   advance(10_000);
   g("p2", "pause");
   const into = deck().paused - deck().song!.at;
@@ -14453,7 +14454,23 @@ test("dj: the TV gone in the middle of a night (Dec 23): its song and the 歌单
   e.screenHello("tv-laptop1", false);
   e.setScreens(1);
   ok(e.screenAct("tv-laptop1", { x: "still" }) && deck().paused - deck().song!.at === into, "held already: from then, not from when the page went");
-  ok(e.screenAct("tv-laptop1", { x: "play" }) && !deck().paused && clock - deck().song!.at === into, "接着放: on from there");
+  const from = deck().paused;
+  ok(e.screenAct("tv-laptop1", { x: "play" }) && !deck().still && deck().paused === from && !("keep" in deck()), "its page is back, and nobody pressed anything: still on 暂停, the phones' player with it");
+  ok(!e.screenAct("tv-laptop1", grid()) || deck().paused === from, "nor do its bars carry it on");
+  advance(5000);
+  g("p1", "play");
+  ok(!deck().paused && clock - deck().song!.at === into, "播放 on a phone: on from there");
+  g("p1", "pause");
+  e.setScreens(0, "tv-laptop1");
+  e.screenHello("tv-laptop1", false);
+  e.setScreens(1);
+  e.screenAct("tv-laptop1", { x: "still" });
+  ok(e.screenAct("tv-laptop1", { x: "play", press: true }) && !deck().still && !deck().paused && clock - deck().song!.at === into, "接着放 pressed there: on from there");
+  // (paused by nobody: it goes on by itself, as since Dec 25)
+  e.setScreens(0, "tv-laptop1");
+  e.screenHello("tv-laptop1", false);
+  e.setScreens(1);
+  ok(e.screenAct("tv-laptop1", { x: "still" }) && e.screenAct("tv-laptop1", { x: "play" }) && !deck().paused, "a song nobody paused goes on by itself");
 });
 
 test("dj: a second screen opened while the TV plays (Dec 23) doesn't stop the music; an older page that plays ends the wait by its bars", () => {

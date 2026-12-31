@@ -1,9 +1,10 @@
 /* 接头暗号: the words, the rules, and what each phone is told. Run with `npx tsx tests/passphrase.test.ts` */
 import assert from "node:assert/strict";
 import { PASS_WORDS } from "../src/data/passphrase";
+import { keyCode, keyLink, readKey } from "../src/party/passphrase/keycode";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { FLIP_MS } from "../src/shared/engine/games/passphrase";
-import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, flip, foul, isZh, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, waiting, type Owner, type Table } from "../src/shared/passphrase/rules";
+import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, flip, foul, isZh, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table } from "../src/shared/passphrase/rules";
 import type { Action, PassphraseView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { publicView } from "../src/tv/views";
 
@@ -185,6 +186,42 @@ test("one team: after every turn the captain covers one of the enemy's, and eigh
     timeUp(t, dice(k));
   }
   assert.deepEqual([t.phase, t.winner, t.why], ["end", "blue", "found"]);
+});
+
+test("what the captain had in mind: their own cards that are still open, once each, and what of it nobody found", () => {
+  const t = laid();
+  t.up[2] = true;
+  // (0 to 8 are red, 9 to 16 blue: laid)
+  assert.ok(call(t, "a", 3, null, [0, 1, 1, 2, 9, 24, 99, -1, NaN]));
+  assert.deepEqual(t.turns[0].aim, [0, 1]);
+  flip(t, 1);
+  flip(t, 5);
+  assert.deepEqual(unheard(t.turns[0]), [0], "5 was found by luck, 0 never");
+  const u = laid();
+  call(u, "b", 1);
+  assert.ok(!("aim" in u.turns[0]), "said out loud: nobody knows");
+  assert.deepEqual(unheard(u.turns[0]), []);
+});
+
+test("the captains' code: the whole key, on any phone, and nothing wrong on one with other words", () => {
+  for (let k = 0; k < 60; k++) {
+    const lang = (["zh", "en", "mix"] as const)[k % 3];
+    const words = dealWords({ lang, van: k % 2 === 0, recent: [], rand: dice(k + 1) });
+    const t = newTable({ words, lang, coop: k % 5 === 0, rand: dice(k + 9) });
+    assert.deepEqual(readKey(keyCode(t)), { owners: t.key, words, first: t.first, coop: t.coop });
+    const link = new URL(keyLink(t));
+    assert.equal(link.origin + link.pathname, "https://changle.ca/g/passphrase/play");
+    assert.equal(link.searchParams.get("c"), keyCode(t));
+    // (the router lets this through: router.ts)
+    assert.match(link.searchParams.get("c")!, /^[A-Za-z0-9_-]{1,2400}$/);
+    assert.ok(link.href.length <= 110, "short enough to scan off a phone");
+    // the other phone has another version of the lists: the colours, and no words rather than wrong ones
+    const other = keyCode({ ...t, words: [...words.slice(1), words[0]] });
+    const mixed = keyCode(t).slice(0, 2) + other.slice(2, 3) + keyCode(t).slice(3);
+    if (mixed !== keyCode(t)) assert.deepEqual(readKey(mixed)?.words ?? null, null);
+  }
+  const code = keyCode(newTable({ words: dealWords({ lang: "zh", van: false, recent: [], rand: dice(3) }), lang: "zh", coop: false, rand: dice(4) }));
+  for (const bad of ["", "A", code.slice(0, 40), `${code.slice(0, 20)}*${code.slice(21)}`, "Aa9".repeat(20), "A".repeat(61)]) assert.equal(readKey(bad), null, bad);
 });
 
 /* ------------------------------------------------------------------ a table of phones */
@@ -402,6 +439,27 @@ test("two people: after the turn the captain covers one of the enemy's", () => {
   assert.equal(t.view("p0").phase, "cover");
   t.g(cap, "cover", { i: key.indexOf("blue") });
   assert.deepEqual([t.view("p0").phase, t.view("p0").waiting.blue], ["call", 7]);
+});
+
+test("what a captain has in mind stays on the server until the game is over", () => {
+  const t = table(6);
+  t.g("p0", "deal");
+  const team = t.view("p0").team;
+  const cap = t.cap();
+  const key = t.view(cap).key!;
+  const mine = key.flatMap((o, i) => (o === team ? [i] : []));
+  t.g(cap, "call", { word: CLUE, n: 2, aim: [mine[0], mine[1], key.indexOf("killer"), "x", null] });
+  const told = () => [...t.ids, "tv-1"].filter((id) => JSON.stringify(t.eng.view(id)).includes('"aim"'));
+  assert.deepEqual(told(), [], "not even to the captains");
+  t.all(mine[0]);
+  assert.deepEqual(told(), []);
+  t.all(key.indexOf("killer"));
+  assert.deepEqual(told().length, t.ids.length + 1);
+  assert.deepEqual(unheard(t.view("tv-1").turns[0]), [mine[1]]);
+  // a page from before this one says nothing of it, and an odd one can't break the table
+  t.g("p0", "again");
+  t.g(t.cap(), "call", { word: CLUE, n: 1, aim: "0" });
+  assert.equal(t.view("p0").phase, "pick");
 });
 
 test("the end: the losers pay, twice for the assassin; again has other captains", () => {

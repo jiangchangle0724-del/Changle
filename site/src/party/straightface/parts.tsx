@@ -14,6 +14,7 @@ import { PACK_ART } from "./art";
 import { REASONS, sendReport, type Reason } from "./feedback";
 import { useSay, type Say } from "./say";
 import { S } from "./text";
+import { tonight } from "./tonight";
 
 /** A layer over the whole screen for a burst of confetti; nothing with reduced motion. */
 export function useConfetti() {
@@ -122,6 +123,19 @@ function PackPicker({ picked, onChange }: { picked: Pack[]; onChange: (next: Pac
 const REASON_TEXT: Record<Reason, T> = { wrong: S.reasonWrong, easy: S.reasonEasy, unfit: S.reasonUnfit, other: S.reasonOther };
 
 /** "Something off with this card?": a reason, a note if they like, sent to the owner's desk; then thanks. */
+/** Before the first round, on New Year's nights: the pack of those nights is in (unless the host took it out). */
+export function InSeason({ packs }: { packs: readonly string[] | null }) {
+  const say = useSay();
+  const night = tonight();
+  if ((night !== "nye" && night !== "cny") || !packs?.includes("newyear")) return null;
+  return (
+    <span className="sf-season">
+      <img src={PACK_ART.newyear} alt="" width={28} height={28} />
+      {say(night === "nye" ? S.nyeIn : S.cnyIn)}
+    </span>
+  );
+}
+
 export function ReportCard({ card, term }: { card: string; term: T }) {
   const say = useSay();
   const { lang } = useStore();

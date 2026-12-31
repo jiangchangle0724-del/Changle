@@ -76,7 +76,7 @@ export function Coming({ store, open }: { store: Store; open?: (merchant: string
   };
   return <>
     {lefts.filter((l) => !isLeft(l)).map((l) => <p class="hint coming-missing" key={l.currency}>
-      {t(!isLeft(l) && l.missing === "history" ? "comingMissingHistory" : "comingMissingPay")}{lefts.length > 1 ? ` (${l.currency})` : ""}
+      {isLeft(l) ? "" : l.missing === "recent" ? t("askLeftOld", { day: dayText(l.through, today) }) : t(l.missing === "history" ? "comingMissingHistory" : "comingMissingPay")}{lefts.length > 1 ? ` (${l.currency})` : ""}
     </p>)}
     <PeriodPick id="coming-month" label="overviewMonth" value={month} periods={months} text={monthText} choose={go} before="overviewMonthBefore" after="overviewMonthAfter" />
     {plans.length === 0 && <p class="hint">{t("comingNothing")}</p>}

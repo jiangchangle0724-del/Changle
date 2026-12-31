@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { MerchantName } from "./MerchantName";
+import { homeOf } from "../../../src/app/home";
 import { lineTitle, overviewOf, type CurrencyView, type Share } from "../../../src/app/overview";
 import { listed, type LinePick } from "../../../src/app/transactions";
 import { receivedFrom, spentOn } from "../../../src/core/analytics";
@@ -10,7 +11,7 @@ import { nextOf } from "../../../src/app/series";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { Bars, monthName, monthText, Spend } from "./charts";
@@ -20,7 +21,8 @@ import { byThen, differenceText, MonthLine, Rhythm } from "./pace";
 import { Figure } from "./figure";
 import { Chevron } from "./glyphs";
 import { Info } from "./Info";
-import { Light, Story } from "./MonthCard";
+import { CameIn, Light, spentWords, Story } from "./MonthCard";
+import { Moved } from "./Moved";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
 /** The month before `month` (YYYY-MM). */
@@ -85,7 +87,8 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
     return () => { alive.current = false; held?.release(); };
   }, [vault]);
   const today = todayHere();
-  const view = useMemo(() => room && typeof room === "object" ? overviewOf(room.store, { month, today }) : null, [room, version, month, today]);
+  // (until one is picked, on the month the home opens on)
+  const view = useMemo(() => room && typeof room === "object" ? overviewOf(room.store, { month: month ?? homeOf(room.store, today, 6).months[0]?.first, today }) : null, [room, version, month, today]);
   if (room === "taken" || room === "broken") return <Shell back={back} heading="overviewTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
   if (room === null || view === null) return <Shell back={back} heading="overviewTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
   const book = bookOf(room.store);
@@ -134,10 +137,10 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           })}</ul>
           {spent && <span class="sr-only" id={`merchants-open-${c.currency}`}>{t("merchantsOpenHint")}</span>}
         </section>}
-        <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
-          open={(pick) => { pin(); spent?.(pick); }} />
-        <Shares heading="overviewIncome" rows={c.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />
-        {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
+        {c.known !== false && <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
+          open={(pick) => { pin(); spent?.(pick); }} />}
+        {(c.known !== false || c.income.length > 0) && <Shares heading="overviewIncome" rows={c.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />}
+        <Moved out={c.totals.movedOut} into={c.totals.movedIn} currency={c.currency} />
         <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>
           <h2 class="sub" id={`flow-${c.currency}`}>{t("overviewFlow")}</h2>
           <Bars rows={c.flow} currency={c.currency} folded />
@@ -184,8 +187,8 @@ function MonthHero({ c, month, categoryText }: { c: CurrencyView; month: string;
   const day = (i: number): string => dayText(`${month}-${String(i + 1).padStart(2, "0")}`, todayHere());
   return <section class={`wallet-front overview-hero${at === null ? "" : " is-running"}`} aria-label={monthText(month)}>
     <Light shares={c.spending} />
-    <p class="month-name">{at === null ? t("monthSpent", { month: monthName(month) }) : t("walletThrough", { day: day(at) })}</p>
-    <p class="wallet-amount"><Figure text={amountText(spent, c.currency)} value={spent} read="overview-hero-amount" minor /></p>
+    <p class="month-name">{at === null ? spentWords(month, spent) : t("walletThrough", { day: day(at) })}</p>
+    <p class="wallet-amount"><Figure text={amountText(at === null ? Math.abs(spent) : spent, c.currency)} value={spent} read="overview-hero-amount" minor /></p>
     {at === null ? c.standing && <Story standing={c.standing} month={month} currency={c.currency} categoryText={categoryText} />
       : <p class="month-story">{diff !== null && differenceText(diff, c.currency)}</p>}
     {last > 0 && <MonthLine current={c.current} previous={before ? c.previous : []} month={month} currency={c.currency} at={at} onAt={setAt} />}
@@ -194,10 +197,7 @@ function MonthHero({ c, month, categoryText }: { c: CurrencyView; month: string;
       <span class="month-line-key-now">{monthName(month)}</span>
       <span class="month-line-key-then">{monthName(monthBefore(month))} {amountText(then, c.currency)}</span>
     </p>}
-    <dl class="overview-totals wallet-totals">
-      <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
-      <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>
-    </dl>
+    <CameIn sum={{ ...c.totals, known: c.known }} currency={c.currency} />
   </section>;
 }
 
@@ -211,12 +211,14 @@ function FlowPanel({ month, view, store, categoryText, open }: FlowProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const sides = useMemo(() => moneyFlow(view, month, bookOf(store).categories), [view, month, store]);
   const selected = group && sides?.[group.side].find((b) => b.type === group.type);
+  // (nothing to draw between, where one side has nothing)
+  if (!sides) return null;
   return <section class="panel overview-money-flow" aria-labelledby={`money-flow-${view.currency}`}>
     <h2 class="sub" id={`money-flow-${view.currency}`} ref={heading} tabIndex={-1}>{t("moneyFlow")}</h2>
-    {sides ? <MoneyFlow sides={sides} month={month} currency={view.currency} categoryText={categoryText} open={(band, side) => {
+    <MoneyFlow sides={sides} month={month} currency={view.currency} categoryText={categoryText} open={(band, side) => {
       if (band.picks.length === 1) open(band.picks[0]!);
       else setGroup({ type: band.type, side });
-    }} /> : <p class="hint">{t("flowEmpty")}</p>}
+    }} />
     {selected && <FlowLines band={selected} store={store} categoryText={categoryText} open={open}
       close={() => { setGroup(undefined); heading.current?.focus(); }} />}
   </section>;

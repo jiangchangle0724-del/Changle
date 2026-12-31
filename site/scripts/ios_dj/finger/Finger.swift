@@ -90,6 +90,13 @@ final class Finger: XCTestCase {
     serve("in Safari", minutes: 16)
   }
 
+  /// The big screen on an iPad (../ipad/run.sh): the walk opens its own pages.
+  func test3BigScreen() {
+    guard ProcessInfo.processInfo.environment["BIG"] != nil else { return }
+    _ = ask("/__open")
+    serve("the big screen", minutes: 32)
+  }
+
   /// The same as an app: run.sh put it on the home screen before the phone came up.
   func test2HomeScreen() {
     _ = ask("/__quit")

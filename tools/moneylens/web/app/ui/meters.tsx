@@ -6,7 +6,7 @@ import type { Progress } from "../../../src/app/budgets";
 import type { GoalProgress } from "../../../src/app/goals";
 import { daysBetween, type Day } from "../../../src/core/dates";
 import { getLang, t } from "../first-words";
-import { amountText } from "./common";
+import { amountText, spaced } from "./common";
 import { categoryClass } from "./category";
 
 export { goalShare, percent } from "./shares";
@@ -95,8 +95,8 @@ const NEAR_DAYS = 120;
 export function dayText(day: Day, today: Day): string {
   const [y, m, d] = [Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10))];
   const year = day.slice(0, 4) !== today.slice(0, 4) && Math.abs(daysBetween(today, day)) > NEAR_DAYS;
-  if (getLang() === "zh") return `${year ? `${y} 年 ` : ""}${m} 月 ${d} 日`;
-  return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+  if (getLang() === "zh") return spaced(`${year ? `${y}年` : ""}${m}月${d}日`);
+  return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d))).replace(" ", "\u00a0");
 }
 
 /** Where a budget stands, at its row's end: what is left, or how far over, in the person's own numbers. */

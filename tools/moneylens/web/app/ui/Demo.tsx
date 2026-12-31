@@ -7,6 +7,7 @@ import { type CalendarAt, Shell, Title, TopBar, todayHere, useLang, WaysTo } fro
 import { homeDay, homeHeading } from "./greeting";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
+import { parted } from "./sentence";
 import { Sort } from "./Sort";
 import { Review } from "./Review";
 import { Overview } from "./Overview";
@@ -97,14 +98,14 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     <main class="main">
       <aside class="demo-notice" aria-label={t("demoTag")}>
         <span class="demo-tag" aria-hidden="true">{t("demoTag")}</span>
-        <p>{t("demoNotice")}</p>
+        <p>{parted(t("demoNotice"))}</p>
         <a href="https://changle.ca/tools/finance"><span class="wide-only">{t("demoAbout")}</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg></a>
       </aside>
       {laid === "import" ? <Import {...props} ask={noServer} sort={() => { history.replaceState({ ...history.state, moneylensDemo: "sort", depth: depthOf() }, ""); setLaid("sort"); }} />
         : laid === "ledger" ? <Ledger key={JSON.stringify(share)} at={ledgerPosition} remember={keepLedger} spent={spent} {...props} account={account} card={card} share={share} all={(position) => { setLedgerPosition(position); history.replaceState({ ...history.state, share: undefined }, ""); setShare(null); }} sort={() => lay("sort")} />
         : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} at={budgetPosition} remember={setBudgetPosition} spent={spent} />
-        : laid === "goals" ? <Goals {...props} />
+        : laid === "goals" ? <Goals {...props} importing={() => lay("import")} />
         : laid === "coming" ? <Shell back={back} heading="comingTitle"><Coming store={store} open={(merchant, currency) => spent({ merchant, currency })} /></Shell>
         : laid === "worth" && balances ? <Shell back={back} heading="worthTitle" aside={<WorthInfo data={balances} />}>
           <Worth data={balances} store={store} importing={() => lay("import")} changed={() => { redraw((n) => n + 1); void store.flush(); }}

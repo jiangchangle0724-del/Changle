@@ -78,6 +78,18 @@ export const GUIDE: Part[] = [
         shots: ["invite", "who"],
       },
       {
+        id: "people",
+        name: { zh: "加一个人，去掉一个人", en: "Add someone, remove someone" },
+        why: { zh: "有人漏了，有人提前走了，随时能改，前面的账也能一起改。", en: "Someone was left out, or left early. Change it at any time, in earlier expenses too." },
+        how: [
+          { zh: "在账目那一页，点头像上面的人数，大家都在里面。", en: "On the ledger's page, tap the number of people over the faces. Everyone is in there." },
+          { zh: "加人：写上名字，点「加上」。前面的账算不算 TA 会问你：点「都算上」，或者「只算以后的」。", en: "To add someone, type a name and tap “Add”. It asks about earlier expenses: tap “Yes, all of them” or “Only from now on”." },
+          { zh: "去掉人：点名字后面的垃圾桶。TA 已经在账里的话，点「前面的账也去掉」，或者「前面的留着，以后不算」。", en: "To remove someone, tap the bin beside their name. If they're in on expenses already, tap “Take them out of everything” or “Keep what's there, leave them out from now on”." },
+        ],
+        note: { zh: "点错了，点下面的「撤销」。付过钱的人，前面的账得留着，只能以后不算。", en: "Wrong one? Tap “Undo” at the bottom. Whoever paid for something stays in what's there, and can only be left out from now on." },
+        shots: ["people"],
+      },
+      {
         id: "again",
         name: { zh: "还是这帮人，再开一本", en: "The same people again" },
         why: { zh: "下次再聚，不用一个一个打名字。", en: "Next time you get together, nobody's name has to be typed again." },
@@ -261,6 +273,7 @@ export const GUIDE: Part[] = [
         how: [
           { zh: "在结清的图下面，选「都转给一个人」。", en: "Under the picture, choose “All to one”." },
           { zh: "想让别人来收，点「换人」。", en: "To have somebody else collect, tap “Change”." },
+          { zh: "想定下来，开账本的人打开「锁定这种转法」，别人就只能看，换不了。", en: "To settle on it, whoever started the ledger turns on “Lock this in”. Then the others can see it and can't change it." },
         ],
         shots: ["hub"],
       },

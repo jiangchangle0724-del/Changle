@@ -6,7 +6,7 @@ import type { When } from "../../../src/app/when";
 import { monthOf, type Day } from "../../../src/core/dates";
 import { getLang, t, type Key } from "../i18n";
 import { inSentence } from "./category";
-import { monthName, monthText } from "./charts";
+import { monthSaid } from "./charts";
 import { dayText } from "./meters";
 
 export type Answered = Extract<AskResult, { status: "answer" }>;
@@ -15,12 +15,12 @@ const zh = (): boolean => getLang() === "zh";
 /** Whether words that were typed can stand in a sentence of this page: those of the other language, or in traditional characters, are said again in its own. */
 const ours = (text: string): boolean => /\p{Script=Han}/u.test(text) === zh() && (!zh() || plainly(text) === text.toLowerCase());
 /** One space where there were several and between Chinese and figures or letters, none at the ends, and a capital to begin with. */
-export const tidied = (text: string): string => text.replace(/([a-z0-9])(?=\p{Script=Han})|(\p{Script=Han})(?=[a-z0-9$])/giu, "$& ").replace(/\s+/g, " ").replace(/ ([,.])/g, "$1").trim().replace(/^[a-z]/, (c) => c.toUpperCase());
+export const tidied = (text: string): string => text.replace(/([a-z0-9])(?=\p{Script=Han})|(\p{Script=Han})(?=[a-z0-9$])/giu, "$& ").replace(/ +/g, " ").replace(/ ([,.])/g, "$1").trim().replace(/^[a-z]/, (c) => c.toUpperCase());
 
 /** A stretch of time by its name: the month, the day, the year, "last week", or its two ends. */
 export function whenName(when: When, today: Day): string {
   if (when.days && when.from < "1901") return t(when.days === "weekend" ? "askWeekend" : "askWeekday");
-  if (when.unit === "month") return when.from.slice(0, 4) === today.slice(0, 4) ? monthName(monthOf(when.from)) : monthText(monthOf(when.from));
+  if (when.unit === "month") return monthSaid(monthOf(when.from), today);
   if (when.unit === "day") return dayText(when.from, today);
   if (when.unit === "year") return t("askYearOf", { year: when.from.slice(0, 4) });
   if (when.unit === "week" && when.back! < 2) return t(when.back === 0 ? "askWeekNow" : "askWeekLast");
@@ -85,6 +85,7 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else if (told.about === "then") out.push(...(told.why === "enough" ? [ask("askQEndNext")] : [ask("askQEnough")]), ...(told.thens.some((x) => x.items.some((d) => d.kind === "card")) ? [ask("askQCard")] : []), ask("askQBills"), ask("askQLeft"));
     else if (told.about === "card") out.push(ask("askQOwe"), ask("askQEnough"), ask("askQBills"));
     else if (told.about === "budget") out.push(ask("askQWhere"), ask("askQLeft"));
+    else if (told.about === "blind") out.push(ask("askQWhere"), ask("askQLargest"), ask("askQSubscriptions"));
     else out.push(ask("askQKept"), ask("askQLeft"));
   } else {
     const { intent, when, results: [first] } = result, p = piecesOf(result.chips.filter((c) => c.kind !== "text" && c.kind !== "amount" && c.kind !== "account"), categoryText, today);

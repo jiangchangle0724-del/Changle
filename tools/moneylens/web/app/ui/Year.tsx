@@ -47,6 +47,9 @@ function Counted({ to, currency }: { to: number; currency: string }) {
   return <><span class="sr-only">{amountText(to, currency)}</span><span ref={shown} aria-hidden="true">{amountText(to, currency)}</span></>;
 }
 
+/** How large a figure can be told: one in the millions still stands on one line of a phone. */
+const large = (text: string): string => `year-big${text.length > 14 ? " is-longest" : text.length > 11 ? " is-long" : ""}`;
+
 /** A sentence under a figure: its lines end between its parts. */
 const Said = ({ children }: { children: string }) => <p class="year-body">{parted(children)}</p>;
 
@@ -166,8 +169,8 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
         <Said>{t("yearStart", { n: story.lines, petals: bloom.petals, worth: roundText(worth, currency) })}</Said>
       </>}
       {step === "months" && <>
-        <p class="year-small">{t("yearMonths", { n: months.length })}</p>
-        <h2 class="year-big"><Counted to={whole.spending} currency={currency} /></h2>
+        <p class="year-small">{t("yearMonths", { n: months.filter((m) => m.lines > 0).length })}</p>
+        <h2 class={large(amount(whole.spending))}><Counted to={whole.spending} currency={currency} /></h2>
         <Said>{t("yearMonthsWhy")}</Said>
       </>}
       {step === "month" && most && <>
@@ -188,7 +191,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
       </>}
       {step === "kept" && <>
         <p class="year-small">{t("yearKept")}</p>
-        <h2 class="year-big"><Counted to={whole.net} currency={currency} /></h2>
+        <h2 class={large(amount(whole.net))}><Counted to={whole.net} currency={currency} /></h2>
         <Said>{t("yearKeptWhy", { n: bloom.seeds, worth: roundText(worth, currency) })}</Said>
       </>}
       {step === "back" && <>
@@ -198,7 +201,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
       </>}
       {step === "poster" && <div class="year-keep">
         <h2 class="year-title">{t("yearPoster")}</h2>
-        <Keep stage={stage.current} whose={t("yearMine")} large={story.year} meaning={meaning} spending={whole.spending} net={whole.net} currency={currency} file={`moneylens-${story.year}`} said={t("yearPosterSaid", { year: story.year, meaning })} />
+        <Keep stage={stage.current} whose={t("yearMine")} large={story.year} meaning={meaning} spending={whole.spending} net={whole.known === false ? 0 : whole.net} currency={currency} file={`moneylens-${story.year}`} said={t("yearPosterSaid", { year: story.year, meaning })} />
         <button type="button" class="link-btn" onClick={() => setAt(0)}>{t("yearAgain")}</button>
       </div>}
     </div>
@@ -223,7 +226,7 @@ function Parts({ story, name, point }: { story: YearStory; name: (id: string | n
   useEffect(() => { point(on === null ? undefined : parts[on]!.category); return () => point(undefined); }, [on]);
   return <>
     <p class="year-small">{t("yearWhole")}</p>
-    <h2 class="year-big">{amountText(story.whole.spending, story.currency)}</h2>
+    <h2 class={large(amountText(story.whole.spending, story.currency))}>{amountText(story.whole.spending, story.currency)}</h2>
     <ul class="year-parts">{parts.map((p, i) => <li key={p.category ?? ""}>
       <button type="button" class={categoryClass(p.category)} aria-pressed={on === i} onClick={() => { touch(true); setOn(on === i ? null : i); }}>
         <i aria-hidden="true" /><span>{name(p.category)}</span><strong>{shareText(p.amount, total)}</strong>

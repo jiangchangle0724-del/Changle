@@ -7,6 +7,7 @@ import type { AccountKind, Wallet } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../first-words";
 import type { Trouble } from "../../../src/vault/sync";
+import { parted } from "./sentence";
 
 /** Re-render when the language changes. */
 export function useLang() {
@@ -142,8 +143,11 @@ const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: 
 /** The kind of an account, in words. */
 export const kindText = (kind: AccountKind, wallet?: Wallet): string => t(wallet ?? KIND_KEY[kind]);
 
-/** A date as this app writes it in Chinese, with a space on each side of its numbers ("2026 年 12 月 1 日"): the browser's own have none. */
-export const spaced = (date: string): string => date.replace(/\d(?=[年月日])|[年月日](?=\d)/g, "$& ");
+/**
+ * A date as this app writes it in Chinese, with a space on each side of its numbers ("2026 年 12 月 1 日"), where the
+ * browser's own have none. It is one that no line ends at: a date is read whole.
+ */
+export const spaced = (date: string): string => date.replace(/\d(?=[年月日])|[年月日](?=\d)/g, "$&\u00a0");
 /** A sentence with names of either language put into it: the space beside a name goes where Chinese stands on both sides. */
 export const joined = (text: string): string => text.replace(/(\p{Script=Han}) (?=\p{Script=Han})/gu, "$1");
 
@@ -186,7 +190,7 @@ export function Note({ tone = "plain", quiet = false, children }: { tone?: "plai
   return (
     <p class={`note note-${tone}${quiet ? " sr-only" : ""}`} role={tone === "error" ? "alert" : "status"}>
       {tone === "done" ? <IconCheck /> : tone !== "plain" && <IconWarn />}
-      <span>{children}</span>
+      <span>{[children].flat().map((part) => (typeof part === "string" ? parted(part) : part))}</span>
     </p>
   );
 }
