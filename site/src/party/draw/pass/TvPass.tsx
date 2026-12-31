@@ -18,6 +18,7 @@ import { glows, Wall } from "../Wall";
 import { Clink, useClink } from "./Clink";
 import { DangoFace } from "./Dango";
 import { Laughs, useLaughs, useOthersLaugh } from "./Ha";
+import { loadLaughter, roar } from "./laughter";
 import { SaidText } from "./said";
 import { stand, useTelling } from "./Tell";
 import { useBooks } from "./useBooks";
@@ -37,9 +38,8 @@ function sits(i: number, n: number): [number, number] {
 }
 
 /** While everyone is busy: the table from above, a pane of glass before everybody, and with every step each pane goes on to the next. */
-function RingOf({ v, seat, name }: { v: PassView; seat: (pid: string) => SeatView | undefined; name: (pid: string) => string }) {
+function RingOf({ v, seat, name, sound }: { v: PassView; seat: (pid: string) => SeatView | undefined; name: (pid: string) => string; sound: boolean }) {
   const { tx } = useLang();
-  const { sound } = useStage();
   const n = v.order.length;
   const small = n > 9;
   const face = small ? 70 : 92;
@@ -108,10 +108,6 @@ function RingOf({ v, seat, name }: { v: PassView; seat: (pid: string) => SeatVie
   );
 }
 
-/** whether this screen plays the show's sounds (one big screen of a table does) */
-let stageSound = false;
-const useStage = () => ({ sound: stageSound });
-
 /** A book as it is told, on the right of the board: every page as it goes up. A drawing only once the board has finished with it (`lighting`): nothing here gives it away. */
 function Pages({ pages, off, lighting, seat, by }: { pages: PassPage[]; off: number; lighting: boolean; seat: (pid: string) => SeatView | undefined; by: (p: PassPage) => string }) {
   const { tx } = useLang();
@@ -158,7 +154,6 @@ function Pages({ pages, off, lighting, seat, by }: { pages: PassPage[]; off: num
  * drawing, large, lighting up line by line, what it was taken for, and beside it the whole way it has come.
  */
 export function TvPass({ v, sound }: { v: PassView; sound: boolean }) {
-  stageSound = sound;
   const { zh, tx } = useLang();
   const { seats, players, seat: at } = useSeats();
   const { code } = useRoom();
@@ -176,7 +171,11 @@ export function TvPass({ v, sound }: { v: PassView; sound: boolean }) {
   const [neon, setNeon] = useState<Neon | null>(null);
   const [flat, setFlat] = useState(() => !glows());
   const { laughs, add } = useLaughs();
-  useOthersLaugh(add);
+  // (the phones are silent beside a big screen: it laughs for all of them)
+  useOthersLaugh((n) => (add(n), sound && roar(n)));
+  useEffect(() => {
+    if (sound && v.phase === "guess") loadLaughter();
+  }, [sound, v.phase]);
   const burst = useConfetti();
 
   const ends = v.phase === "end";
@@ -226,7 +225,7 @@ export function TvPass({ v, sound }: { v: PassView; sound: boolean }) {
     );
   return (
     <TvShow game="draw" name={NAME} className="tvdr is-pass" phase={v.phase} set={wall} round={<RoundTag>{tx(`第 ${v.round} 轮`, `Round ${v.round}`)}</RoundTag>}>
-      <RingOf v={v} seat={seat} name={nameOf} />
+      <RingOf v={v} seat={seat} name={nameOf} sound={sound} />
     </TvShow>
   );
 }
@@ -237,7 +236,7 @@ function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon 
   const custom = !!room?.penalty.trim();
   const s = v.show!;
   const light = useRef<LightHandle>(null);
-  useTelling(v, neon, light, sound);
+  useTelling(v, neon, light, sound, sound);
   const { drawing, was, took, off, k } = stand(s);
   const last = s.pages[s.pages.length - 1];
   const owner = seat(s.owner);

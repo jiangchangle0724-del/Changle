@@ -35,10 +35,10 @@ export function stand(s: PassShow) {
 
 /**
  * What the light board does while a book is told, on a phone and on the big screen: a drawing lights up line by line; what it
- * was taken for brings its light on, or makes it stumble. `loud`: this screen has the notes (the phones of a whole table
- * playing the same tune a moment apart would only be noise).
+ * was taken for brings its light on, or makes it stumble. `notes`: this screen has the notes (the phones of a whole table
+ * playing the same tune a moment apart would only be noise); `heard`: the rest of it is heard here (of two big screens, one).
  */
-export function useTelling(v: PassView, neon: Neon | null, light: RefObject<LightHandle | null>, loud: boolean) {
+export function useTelling(v: PassView, neon: Neon | null, light: RefObject<LightHandle | null>, notes: boolean, heard = true) {
   const s = v.show!;
   const book = `${v.round}.${s.book}`;
   const up = s.pages.length;
@@ -67,8 +67,7 @@ export function useTelling(v: PassView, neon: Neon | null, light: RefObject<Ligh
       look({ ...CALM, gel: well ? GO : OFF, frameColor: well ? GO : OFF, frame: 0.7, fuse: 1 });
       setLight(well ? GO : OFF, 0.5);
       if (now && was?.over !== true) {
-        if (well) drawSound.cinema();
-        else sfx.sadTrombone(0.7);
+        if (heard) well ? drawSound.cinema() : sfx.sadTrombone(0.7);
         haptic(well ? [14, 40, 14] : [30, 60, 40]);
       }
       return;
@@ -78,14 +77,14 @@ export function useTelling(v: PassView, neon: Neon | null, light: RefObject<Ligh
       look({ ...CALM, gel: GEL, frameColor: GEL });
       setLight(GEL);
       if (now && page) {
-        drawSound.ready();
+        if (heard) drawSound.ready();
         haptic(12);
       }
       return;
     }
     if (page === drawing) {
       look({ ...CALM, gel: GEL, frameColor: GEL });
-      if (now) light.current?.play(lines, () => {}, () => {}, { ms: LIGHT_MS, hush: !loud });
+      if (now) light.current?.play(lines, () => {}, () => {}, { ms: LIGHT_MS, hush: !notes });
       else light.current?.show(lines);
       return;
     }
@@ -96,12 +95,11 @@ export function useTelling(v: PassView, neon: Neon | null, light: RefObject<Ligh
     if (!now) return;
     if (well) {
       if (neon && !reduced()) sparks(neon, lines, 34);
-      drawSound.yes();
+      if (heard) drawSound.yes();
       haptic([12, 30, 12]);
       return;
     }
-    if (off === k + 1) sfx.rimshot(0.9);
-    else sfx.boop(0.9);
+    if (heard) off === k + 1 ? sfx.rimshot(0.9) : sfx.boop(0.9);
     haptic([20, 40, 30]);
     if (neon && !reduced()) {
       // (one dip and back: it lost its footing)
@@ -176,7 +174,7 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
   const guilty = useMemo(() => (off > 0 ? [s.pages[off - 1], s.pages[off]] : []), [s.pages, off]);
   // (团子 has nothing to drink, and whoever has gone neither)
   const two = guilty.filter((p) => !p.dango && room?.seats.some((x) => x.id === p.by && !x.watch)).map((p) => p.by);
-  const hit = useClink(false);
+  const hit = useClink(true);
   const cheers = () => {
     if (!two.length) return zh ? "从这儿歪了" : "This is where it went off";
     const other = two.find((id) => id !== me);

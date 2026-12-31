@@ -3,7 +3,7 @@ import { Glass } from "../../../components/Glass";
 import { haptic, sfx } from "../../../lib/sfx";
 import { useRoom, useRoomEvent } from "../../../online/RoomContext";
 
-/** How often two people have clinked since this screen began to tell: the table says when they drink, so every screen does it at once. `loud`: it is heard here too. */
+/** How often two people have clinked since this screen began to tell: the table says when they drink, so every screen does it at once. `loud`: it is heard here (a phone beside a big screen keeps quiet by itself: lib/audio). */
 export function useClink(loud: boolean) {
   const { me } = useRoom();
   const [hit, setHit] = useState(0);
