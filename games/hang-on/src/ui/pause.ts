@@ -6,14 +6,17 @@ import { sfx } from '../audio/sfx';
 import { tr } from '../i18n';
 import { h } from './dom';
 import { icon } from './icons';
-import { actionRow, settingRows } from './settings';
+import { actionRow, settingRows, type FarSound } from './settings';
 import { openSheet, type Sheet } from './sheet';
+import { tableKey, type TableWay } from './table-key';
 
 export interface PauseOptions {
   /** 真停下来了（一个人玩）。 */
   stopped: () => boolean;
   /** 有摇杆的设备才有左手模式。 */
   touch: boolean;
+  /** 声音不归这台放（电视局的手柄）：管大屏的。 */
+  sound?: () => FarSound | null;
   onClose: () => void;
   /** 重来这一关；没有这个权力的（加入的手机）不给。 */
   restart?: () => void;
@@ -22,8 +25,8 @@ export interface PauseOptions {
   /** 看陪练把这一段做一遍（12-24）：一个人玩、这一关有示范才给。 */
   watch?: () => void;
   lobby: () => void;
-  /** 联机桌：回到桌上。 */
-  table?: () => void;
+  /** 联机桌：回到桌上（大家一起回，还是只有自己）。 */
+  table?: TableWay;
   /** 再教我一遍怎么玩（马上教）。 */
   teach?: () => void;
   /** 房间码（有别人能进来的时候）。 */
@@ -74,11 +77,11 @@ export function openPause(o: PauseOptions): Sheet {
                 h('span', {}, o.back.start ? tr('卡住了？回起点', 'Stuck? Back to the start') : tr('卡住了？回检查点', 'Stuck? Back to the checkpoint'), h('small', { text: tr('算摔一次', 'Counts as a fall') })),
               )
             : null,
-          o.table ? h('button', { class: 'key small', id: 'tableBtn', click: act(o.table) }, icon('exit'), tr('结束，回到桌上', 'End, back to the table')) : null,
+          o.table ? tableKey(o.table, 'key small pause-back', act) : null,
           o.stopped() ? null : h('p', { class: 'pause-note', text: tr('菜单开着的时候，大家还在玩。「回房间」是所有人一起回去。', 'The others keep playing while this is open. Room takes everyone back.') }),
           code ? h('p', { class: 'pause-code' }, tr('房间码', 'Room code'), h('b', { text: code })) : null,
         ),
-        h('div', { class: 'pause-side' }, ...settingRows({ touch: o.touch }), o.teach ? actionRow('hand', tr('再教我一遍怎么玩', 'Teach me again'), '', act(o.teach)) : null, ...(o.more?.() ?? [])),
+        h('div', { class: 'pause-side' }, ...settingRows({ touch: o.touch, ...(o.sound ? { sound: o.sound() } : {}) }), o.teach ? actionRow('hand', tr('再教我一遍怎么玩', 'Teach me again'), '', act(o.teach)) : null, ...(o.more?.() ?? [])),
       );
     },
   });

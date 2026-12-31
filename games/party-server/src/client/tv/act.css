@@ -1,0 +1,223 @@
+/* A dance borrowed by another of the site's games (act.tsx): on a TV the TV's own page, on a phone the
+   one-phone page, with a bar of its own along the bottom: the way out, and the way to the music. */
+.act-bar {
+  position: fixed;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, rgba(14, 12, 34, 0.82) 34%);
+}
+.act-bar.is-away {
+  display: none;
+}
+.act-btn {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 26px;
+  background: rgba(44, 41, 85, 0.92);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 110ms var(--ease-out);
+}
+.act-btn.is-main {
+  background: var(--n);
+  color: var(--night);
+  font-size: 19px;
+  font-weight: 800;
+}
+.act-btn:active {
+  transform: scale(0.97);
+}
+.act-btn:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+/* an iPhone's one tap, asked for right under the video it's wanted on */
+.act-ask {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  top: calc(var(--sat) + var(--video) + 8px);
+  width: -moz-max-content;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  margin: 0;
+  padding: 10px 18px 11px;
+  border-radius: 22px;
+  background: var(--gel-lemon);
+  color: var(--night);
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  transform: translateX(-50%);
+  animation: act-ask 0.9s ease-in-out infinite alternate;
+}
+.act-ask::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+@keyframes act-ask {
+  to {
+    transform: translate(-50%, 5px);
+  }
+}
+/* (the move's card makes room for it) */
+.act.solo body.is-tap .card,
+.act.solo body.is-tap .now {
+  margin-top: 54px;
+}
+.act .tube-caption,
+.act .rotate,
+.act .room-pill,
+.act .tag-stars,
+.act .solo-line {
+  display: none;
+}
+/* the song's screen: up out of the way while they learn, down again with the music */
+.act.solo .tube-box {
+  transition: transform 460ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.act.solo .card,
+.act.solo .now,
+.act.solo .cheer {
+  transition: top 460ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.act.solo body.is-parked .tube-box {
+  transform: translateY(-125%);
+}
+/* the names, small, over each one's head */
+.act-tags {
+  position: fixed;
+  overflow: hidden;
+}
+.act-tags .tag-name {
+  padding: 2px 9px 3px;
+  font-size: 14px;
+}
+.act.solo .countdown {
+  top: 60%;
+  margin-top: -70px;
+  font-size: 140px;
+}
+.act.solo .cheer {
+  top: 12%;
+  font-size: 54px;
+  -webkit-text-stroke-width: 9px;
+}
+/* (its name is up while it waits for the song: no higher than the coach's knees) */
+.act.solo .title-name {
+  font-size: clamp(34px, 12vw, 48px);
+  text-wrap: balance;
+}
+@media (orientation: portrait) {
+  .act.solo body.is-parked {
+    --under: calc(var(--sat) + 10px);
+  }
+}
+@media (orientation: landscape) {
+  /* (on its side, while they learn: what to do on this count where the song's screen was) */
+  .act.solo body.is-parked .lesson.is-called {
+    left: var(--edge);
+    right: auto;
+    top: 72px;
+    bottom: auto;
+    width: 34%;
+  }
+  .act.solo body.is-parked .now.is-part {
+    left: var(--edge);
+    right: auto;
+    top: 12px;
+    max-width: 34%;
+    margin: 0;
+  }
+  .act.solo body.is-parked .now.is-part .now-hint {
+    display: none;
+  }
+  .act.solo .countdown {
+    left: 56%;
+    top: 40%;
+    font-size: 110px;
+  }
+  .act.solo .act-bar {
+    right: auto;
+    left: var(--edge);
+    bottom: 8px;
+    width: max(calc(470 * var(--u)), 356px);
+    padding: 0;
+    background: none;
+  }
+  .act.solo .act-btn {
+    min-height: 48px;
+  }
+  .act.solo .act-ask {
+    left: var(--edge);
+    top: calc(var(--edge) + max(calc(264 * var(--u)), 200px) + 12px);
+    max-width: max(calc(470 * var(--u)), 356px);
+    transform: none;
+    animation: none;
+  }
+  .act.solo body.is-tap .card,
+  .act.solo body.is-tap .now {
+    margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .act.solo .tube-box,
+  .act.solo .card,
+  .act.solo .now,
+  .act.solo .cheer {
+    transition: none;
+  }
+  .act-ask {
+    animation: none;
+  }
+  .act-btn {
+    transition: none;
+  }
+}
+
+/* where it can't be 3D, the ones called are drawn in a row at the coach's feet (one phone by itself has nobody else on) */
+.act.solo .flat-crowd {
+  display: block;
+  inset: auto 3% calc(var(--bottom, 14%) + 0.5%);
+  height: 17%;
+}
+.act.solo .flat-coach {
+  bottom: calc(var(--bottom, 14%) + 14%);
+}
+
+/* the next move's name has the room on a very small phone, and where there are no pictures of the moves */
+.act.solo .is-flat .next .pic {
+  display: none;
+}
+@media (max-width: 350px) {
+  .act.solo .card > .next:not(:first-child) {
+    padding: 0 8px 0 10px;
+  }
+  .act.solo .card > .next:not(:first-child) .pic {
+    display: none;
+  }
+  .act.solo .next-name {
+    font-size: 14px;
+  }
+}

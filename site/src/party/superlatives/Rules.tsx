@@ -20,7 +20,7 @@ export function modeNote(m: Mode, zh: boolean, custom: boolean, net = false): st
 }
 
 /** The rules sheet: only the ways this table can play. */
-export function Rules({ zh, custom, net = false, real = false }: { /** 特辣 is on: its winners can prove it */ real?: boolean; zh: boolean; custom: ReturnType<typeof usePenaltyText>["isCustom"]; net?: boolean }) {
+export function Rules({ zh, custom, net = false, real = false, ours = false }: { /** 特辣 is on: its winners can prove it */ real?: boolean; /** AI 写你们的奖: some of tonight's titles were written about the people here */ ours?: boolean; zh: boolean; custom: ReturnType<typeof usePenaltyText>["isCustom"]; net?: boolean }) {
   const pays = zh ? (custom ? "受罚" : "喝一口") : custom ? "takes the penalty" : "drinks";
   return (
     <>
@@ -46,6 +46,12 @@ export function Rules({ zh, custom, net = false, real = false }: { /** 特辣 is
           {zh
             ? `特辣的奖，得奖的人可以当场证明：做到了，别人${custom ? "受罚" : "都喝一口"}；不敢，自己${custom ? "受罚两次" : "喝两口"}。碰到别人的，人家随时可以说不。`
             : `Whoever wins an Extreme title can prove it on the spot. Done, and everybody else ${custom ? "takes the penalty" : "drinks"}. Too shy, and it's ${custom ? "the penalty, twice" : "two sips"} for them. Anyone they'd have to touch can say no.`}
+        </p>
+      )}
+      {ours && (
+        <p>
+          <strong>{zh ? "AI 写你们的奖" : "Awards about you"}</strong>{" "}
+          {zh ? `每个奖写的都是你们当中一个人。颁完才揭晓是谁：颁给了别人，写的那个人也${custom ? "受罚" : "跟着喝一口"}。` : `Each of these was written about one of you. Once it's given, you find out who: if it went to somebody else, that person ${custom ? "takes the penalty" : "drinks"} too.`}
         </p>
       )}
       <p>

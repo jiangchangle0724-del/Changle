@@ -30,14 +30,14 @@ export type WinnerStar = Star & { seat?: SeatView };
  * slams in under them. Whoever has a figure of their own (account) stands there as that; everyone else
  * is their 团子. `under`: what else is said below the name.
  */
-export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: string; title: string; said?: ReactNode; quiet?: boolean; onLand?: () => void }>(function Winner({ stars, names, title, said, quiet, onLand }, handle) {
+export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: string; title: string; said?: ReactNode; /** what is said has changed: it may need more room */ again?: string; quiet?: boolean; onLand?: () => void }>(function Winner({ stars, names, title, said, again = "", quiet, onLand }, handle) {
   const root = useRef<HTMLDivElement>(null);
   const landed = useRef(onLand);
   landed.current = onLand;
   const few = stars.slice(0, 5);
   const key = stars.map((s) => s.id).join();
   // (before anything moves: how high they fall from is measured on it)
-  useRoom(root, { least: 0.55, keep: [".aw-win-scene", 240], again: `${key} ${names} ${title}` });
+  useRoom(root, { least: 0.55, keep: [".aw-win-scene", 240], again: `${key} ${names} ${title} ${again}` });
 
   useLayoutEffect(() => {
     const el = root.current;
