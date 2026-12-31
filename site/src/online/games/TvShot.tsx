@@ -5,6 +5,7 @@ import { useSecondsLeft } from "../../party/common";
 import { AwardList, awardLines, Lineup } from "../../party/shot/Parts";
 import { Filming, Who } from "../../party/shot/Poser";
 import { nextTurnSay, othersGel, othersSay, othersTag, squadGel, squadName } from "../../party/shot/say";
+import { hush, loadVoice, READY, saySoon, WIN } from "../../party/shot/voice";
 import { Demo, Jobs, Roles } from "../../party/shot/Who";
 import { seated } from "../../party/stand/LobbyFoot";
 import { Stand } from "../../party/stand/Stand";
@@ -39,6 +40,16 @@ function Floor({ v, sound }: { v: ShotView; sound: boolean }) {
   const left = useSecondsLeft(v.until || null, now);
   const { phase } = v;
   const over = phase === "end";
+  // (the phone that films says the rest itself: Parts.tsx)
+  const lang = zh ? "zh" : "en";
+  useEffect(() => void (sound && loadVoice(lang)), [sound, lang]);
+  useEffect(() => hush, []);
+  useEffect(() => {
+    if (!sound) return;
+    if (phase === "learn") return saySoon({ each: [READY[v.up], "copy"] }, lang, 0.2);
+    if (phase === "end") return saySoon(losers(v.table).length ? WIN[v.table[0].squad] : "level", lang, 1.6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
   const [flash, setFlash] = useState(0);
   useEffect(() => {
     if (phase !== "shoot" || !v.snaps) return;

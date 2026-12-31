@@ -1,5 +1,7 @@
 import type { Lang } from "../../i18n";
 import { SHOT_POSES } from "../../shared/shot/poses";
+import { all, type Pic } from "../../shared/shot/rules";
+import type { Spoken } from "./voice";
 
 /** 追着镜头跑's words (docs/briefs/shot.md): each language its own. */
 export const SQUADS = [
@@ -65,22 +67,26 @@ export const HOW_TO_PICK = {
   zh: "点小人换动作，点箭头换左右",
   en: "Tap a figure to change the pose. The arrows swap places",
 };
-/** Whoever holds the phone, before they turn it round. */
-export function holdSteps(team: string, still: boolean, sound: boolean, zh: boolean): string[] {
+/** What there is to hear when it starts: the voice (voice.ts), only the music, or nothing. */
+export type Cue = "voice" | "music" | null;
+/** Whoever holds the phone, before they turn it round. (The voice calls the squad round itself, so it had better be heard.) */
+export function holdSteps(team: string, still: boolean, cue: Cue, zh: boolean): string[] {
   return zh
     ? [
-        `屏幕朝着${team}，喊他们转过来`,
+        cue === "voice" ? `声音开大，屏幕朝着${team}` : `屏幕朝着${team}，喊他们转过来`,
         `先别动，让${team}记 10 秒`,
-        `${sound ? "音乐一响" : "他们记完"}${still ? "，人别走，手机慢慢左右转" : "就走：慢慢横着走，也能举高、放低"}`,
+        `${cue === "voice" ? "听到「开拍」" : cue ? "音乐一响" : "他们记完"}${still ? "，人别走，手机慢慢左右转" : "就走：慢慢横着走，也能举高、放低"}`,
       ]
     : [
-        `Point the screen at ${team} and tell them to turn round`,
+        cue === "voice" ? `Volume up, screen facing ${team}` : `Point the screen at ${team} and tell them to turn round`,
         `Stand still. ${team} gets 10 seconds to learn it`,
-        `${sound ? "When the music starts" : "When they've got it"}, ${still ? "stay put and slowly turn the phone from side to side" : "move: slowly sideways, up and down too"}`,
+        `${cue === "voice" ? "When you hear “Action!”" : cue ? "When the music starts" : "When they've got it"}, ${still ? "stay put and slowly turn the phone from side to side" : "move: slowly sideways, up and down too"}`,
       ];
 }
-export const holdNote = (sound: boolean, zh: boolean) =>
-  zh ? `想办法让他们出画。走太快它不拍${sound ? "，站着不动它会嘀嘀催你" : ""}` : `Try to lose them. Too fast and it won't shoot${sound ? ", stand still and it beeps at you" : ""}`;
+export const holdNote = (still: boolean, cue: Cue, zh: boolean) =>
+  zh
+    ? `想办法让他们出画。${still ? "转" : "走"}太快它不拍${cue ? `，${still ? "停着不转" : "站着不动"}它会${cue === "voice" ? "喊你" : "嘀嘀催你"}` : ""}`
+    : `Try to lose them. Too fast and it won't shoot${cue ? `, ${still ? "stop turning" : "stand still"} and it ${cue === "voice" ? "tells you off" : "beeps at you"}` : ""}`;
 /** The squad that is up, with the poses in front of them: what comes next. */
 export const nextSay = (still: boolean, zh: boolean) =>
   still
@@ -101,6 +107,17 @@ export function placeSay(i: number, n: number, zh: boolean): string {
   if (k === 0) return zh ? (n < 4 ? (left ? "左边" : "右边") : left ? "最左边" : "最右边") : n < 4 ? (left ? "on the left" : "on the right") : left ? "on the far left" : "on the far right";
   return zh ? `${left ? "左" : "右"}边第 ${k + 1} 个` : `second from the ${left ? "left" : "right"}`;
 }
+/** What it says of the three pictures once it has looked at them, only what is certain; null: people have to look. */
+export function remark(pics: readonly Pic[]): Spoken | null {
+  const every = pics.flat();
+  if (every.every((m) => !m.sure)) return null;
+  if (every.every((m) => !m.seen)) return "none";
+  if (every.every((m) => m.seen && m.ok && m.sure)) return "all";
+  // (a picture nothing is known of counts as right until people have looked: it is no reason to cheer)
+  if (pics.some((p) => all(p) && p.some((m) => m.sure))) return "full";
+  if (every.some((m) => !m.seen)) return "some";
+  return every.some((m) => !m.ok) ? "poses" : null;
+}
 /** Between two turns: who does what in the one that comes. */
 export const nextTurnSay = (up: number, squads: number, zh: boolean) =>
   zh ? `下一轮：${squadName(up, true)}追，${othersSay(up, squads, true)}拿手机` : `Next: ${squadName(up, false)} runs, ${squads === 2 ? `${squadName(1 - up, false)} films` : "the others film"}`;
@@ -115,7 +132,7 @@ export function rulesText(lang: Lang, custom: boolean): string[] {
     ? [
         "分 2 到 4 队，每队 2 到 5 人。一队摆动作追镜头，别的队挑动作、拿手机，拍完就换。",
         "轮到你们追：先背过身去。动作亮出来只给 10 秒记，提前看就太容易了。然后摆着动作跟着镜头跑 20 秒，人别出画，动作别散。",
-        "轮到你们拿手机：给对面每人挑一个动作，排好左右。派一个人拿手机，屏幕一直朝着他们，先站 10 秒让他们记，再慢慢横着走，也能举高、放低，想办法让他们出画。走太快它不拍，站着不动它会催。",
+        "轮到你们拿手机：给对面每人挑一个动作，排好左右。派一个人拿手机，屏幕一直朝着他们，先站 10 秒让他们记，再慢慢横着走，也能举高、放低，想办法让他们出画。走太快它不拍，站着不动它会喊，声音开大一点。",
         "手机自己挑时候拍，不倒数，一共三张。",
         "每张照片：入镜 1 分，动作也对再加 1 分，全队都入镜又都对，再加 3 分。拿不准的，大家看照片定。",
         `每队拍完比总分，人数不一样就比得分率。最低的队${custom ? "全队受罚" : "一人一口"}。`,
@@ -125,7 +142,7 @@ export function rulesText(lang: Lang, custom: boolean): string[] {
     : [
         "Two to four squads of two to five. One squad holds poses and chases the camera. The others pick the poses and carry the phone. Then you swap.",
         "When it's your turn to run: turn round first. You get 10 seconds to learn your poses, and peeking makes it too easy. Then hold them and chase the camera for 20 seconds. Stay in the picture and keep your pose.",
-        "When it's your turn to film: pick a pose for each of them and put them in order. One of you holds the phone, screen towards them the whole time. Stand still for 10 seconds while they learn it, then walk sideways, slowly, up and down too, and try to lose them. Too fast and it won't shoot. Stand still and it complains.",
+        "When it's your turn to film: pick a pose for each of them and put them in order. One of you holds the phone, screen towards them the whole time. Stand still for 10 seconds while they learn it, then walk sideways, slowly, up and down too, and try to lose them. Too fast and it won't shoot. Stand still and it complains, out loud: turn the volume up.",
         "The phone takes three photos whenever it likes, with no countdown.",
         "In each photo you get a point for being in it and one more for the right pose. Everybody in and everybody right is worth three extra. If the phone can't tell, look at the photo and decide.",
         `Highest total wins; squads of different sizes are compared by the share of points they got. The lowest squad ${custom ? "takes the penalty" : "takes a sip each"}.`,
