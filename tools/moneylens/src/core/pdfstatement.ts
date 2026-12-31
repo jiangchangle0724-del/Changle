@@ -120,7 +120,7 @@ function moneyOf(cells: readonly Cell[], columns: Columns, currency: string, dec
   while (rest.length && Object.keys(money).length < columns.numbers.length) {
     const cell = rest[rest.length - 1]!;
     const words = cell.text.split(" ");
-    const got = endAmount(words, currency, decimal);
+    const whole = amountOf(cell, currency, decimal), got = whole ? { money: whole, used: words.length } : endAmount(words, currency, decimal);
     if (!got) break;
     const column = columns.numbers.filter((n) => !(n.role in money) && Math.abs(n.right - cell.right) <= reach).sort((a, b) => Math.abs(a.right - cell.right) - Math.abs(b.right - cell.right))[0];
     if (!column) break;
@@ -740,6 +740,12 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   }
   if (!tables) return { ok: false, error: "layout-unclear" };
   if (found.length > MAX_LINES) return { ok: false, error: "too-long" };
+
+  // --- a column of its own for each way, in which most amounts have a minus: it says what the column does, and turns nothing round
+  for (const way of ["out", "in"] as const) {
+    const all = found.flatMap(({ row }) => row.money[way] ?? []);
+    if (all.filter(({ minus }) => minus).length * 2 > all.length) for (const { row } of found) if (row.money[way]) row.money[way] = { ...row.money[way], minus: !row.money[way].minus };
+  }
 
   // --- the order of month and day, where dates are written in numbers only (the page's own, where the lines' are not)
   const dated = found.flatMap((one) => one.row.dates), numeric = dated.filter((written) => written.numbers && !/^\d{4}/.test(written.raw));

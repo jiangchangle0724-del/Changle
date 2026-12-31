@@ -91,6 +91,9 @@ const MONTHS: Readonly<Record<string, number>> = {
 /** A two-digit year as statements mean it: 00 to 79 is 20xx, 80 to 99 is 19xx. */
 const fullYear = (text: string): number => (text.length <= 2 ? (Number(text) < 80 ? 2000 : 1900) + Number(text) : Number(text));
 
+/** The day of the week, which some write before the day ("Sat, Dec 5"). */
+export const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?[.,]{0,2} /i;
+
 /**
  * A date as a statement writes it; null for anything that isn't one real day. With numbers only,
  * `style` says which comes first: "2026-10-31", "2026/10/31", "20261031" (YMD), "10/31/2026",
