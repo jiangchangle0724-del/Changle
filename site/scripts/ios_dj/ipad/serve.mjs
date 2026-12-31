@@ -260,7 +260,7 @@ const walk = (process.env.STEPS || "glass,lab-cue-hand,lab-stop,new-asked,old-as
 const note = (what) => appendFileSync(log, `${new Date().toISOString().slice(11, 21)} ${typeof what === "string" ? what : JSON.stringify(what)}\n`);
 const host = process.env.HOST_NAME ?? "127.0.0.1";
 const mac = (how, ...rest) => ipad && execFile("xcrun", ["simctl", how, ipad, ...rest], (e) => e && note({ mac: String(e).slice(0, 300) }));
-const picture = (name, then) => ipad && execFile("xcrun", ["simctl", "io", ipad, "screenshot", "--type=jpeg", join(pictures, `${String(++ids).padStart(3, "0")} ${name}.jpg`)], (e) => { if (e) note({ nopicture: String(e).slice(0, 200) }); then?.(); });
+const picture = (name, then) => ipad && execFile("xcrun", ["simctl", "io", ipad, "screenshot", "--type=jpeg", join(pictures, `${String(++ids).padStart(3, "0")} ${name.replace(/[^\w ,.-]/g, "")}.jpg`)], (e) => { if (e) note({ nopicture: String(e).slice(0, 200) }); then?.(); });
 /** the next page of the walk (none left: the finger's told) */
 function onward() {
   const s = walk.shift();

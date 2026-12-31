@@ -95,11 +95,10 @@ function ios(): boolean {
   return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
-/** Whether this iPhone or iPad stopped a night's first song not long ago, for want of a tap (`now`: it just did; false: it doesn't any more). */
-function stopsToday(now?: boolean): boolean {
+/** Whether this iPhone or iPad stopped a night's first song not long ago, for want of a tap (`now`: it just did). */
+function stopsToday(now = false): boolean {
   try {
     if (now) localStorage.setItem(STOPS_KEY, String(Date.now()));
-    else if (now === false) localStorage.removeItem(STOPS_KEY);
     return Date.now() - Number(localStorage.getItem(STOPS_KEY) ?? 0) < STOPS_FOR_MS;
   } catch {
     return false;

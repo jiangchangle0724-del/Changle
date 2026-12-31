@@ -11,7 +11,8 @@ mkdir -p "$1"; OUT=$(cd "$1" && pwd); OLD=$(cd "$2" && pwd); NEW=$(cd "$3" && pw
 WORK=$(mktemp -d)
 trap 'pkill -P $$ 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
 stamp() { echo "$(date +%T)  $*"; }
-XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+# (XCODE=16: an older one, for an older iPad: the simulated iPads of iOS 26 and 27 take three gigabytes of their Mac)
+XCODE=$(ls -d /Applications/Xcode_${XCODE:-}*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
 [ -z "$XCODE" ] || export DEVELOPER_DIR="$XCODE/Contents/Developer"
 xcodebuild -version | tr '\n' ' '; echo
 ID=$(xcrun simctl list devices available -j | python3 -c '

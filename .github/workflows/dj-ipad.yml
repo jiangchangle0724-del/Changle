@@ -75,7 +75,7 @@ jobs:
       matrix:
         # (two kinds of Mac, each with its own queue)
         include:
-          - { mac: xcode-27, device: ipad }
+          - { mac: macos-15, device: ipad, xcode: 16 }
           - { mac: macos-latest, device: iphone }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 58
@@ -106,6 +106,7 @@ jobs:
           echo $! > walk.pid
         env:
           DEVICE: ${{ matrix.device }}
+          XCODE: ${{ matrix.xcode }}
           STEPS: "${{ contains(github.ref, 'hand') && 'glass,lab-cue-hand,new-hand' || 'glass,lab-stop,new-asked,old-asked,lab-cue-hand' }}"
       - run: bash scripts/ios_dj/ipad/wait.sh 480
       - uses: actions/upload-artifact@v4

@@ -222,14 +222,22 @@ export function TubePlayer({
   // a click on the video goes to YouTube's page inside it, and the keys would too from then on (F, M, a
   // remote's OK): this page has them back, and hears of the hand on the mouse (its buttons come up)
   useEffect(() => {
-    const look = () => {
+    const video = () => {
       const at = document.activeElement;
-      if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
-      // (a click on it: a stop right now is theirs, tube.ts)
-      tube.current?.touched();
-      at.blur();
-      window.focus();
-      window.dispatchEvent(new PointerEvent("pointermove"));
+      return at instanceof HTMLIFrameElement && slot.current?.contains(at) ? at : null;
+    };
+    // (it stayed in there though asked back: one finger, not a new one at every look)
+    let kept = false;
+    const look = () => {
+      const at = video();
+      if (at && !kept) {
+        // (a click on it: a stop right now is theirs, tube.ts)
+        tube.current?.touched();
+        at.blur();
+        window.focus();
+        window.dispatchEvent(new PointerEvent("pointermove"));
+      }
+      kept = !!at && !!video();
     };
     const out = () => window.setTimeout(look, 0);
     window.addEventListener("blur", out);
