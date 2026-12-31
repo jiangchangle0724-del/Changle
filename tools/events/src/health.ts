@@ -56,6 +56,24 @@ const FEW_USUAL = 8;
  */
 const PATIENCE = 3;
 
+/**
+ * And how many when it's the site that is down or shut to everyone outside (its host's "Site Unavailable",
+ * a 503, a 403), for any but the big ones: nothing to mend here, and most are back in a day or two.
+ * Lonsdale Quay's was three days, 27 to 29 December 2026, and each change of who was out was an email
+ * to Steve. A big one (Ticketmaster, a library that's handed over) is news the same day.
+ */
+const PATIENCE_DOWN = 7;
+const DOWN = /^HTTP (403|429|5\d\d)\b|\btimed? ?out\b|network|connection/i;
+/** A source that usually finds this many is a big one. */
+const MANY_USUAL = 40;
+
+/**
+ * Sites that said themselves when they're back: no word about them for the days before (the run of
+ * the day itself is judged again). UBC shut some of its sites to visitors from outside Canada over the
+ * holidays, "until 0500 Pacific Time on Monday, January 4, 2027".
+ */
+const BACK_ON: Readonly<Record<string, string>> = { "chan-centre": "2027-01-04" };
+
 /** An error as it may go into an issue: a key or token in a URL never does. */
 const scrub = (text: string) => text.replace(/((?:api[_-]?)?key|token|secret|sig(?:nature)?|password)=[^&\s"']+/gi, "$1=…");
 
@@ -71,14 +89,22 @@ export function checkHealth(status: StatusForHealth, now = Date.now()): Health {
   const problems: Problem[] = [];
   const run = status.history.find((h) => h.run === day);
   if (!run) problems.push({ key: "publish", text: `${md(day)}那一轮没有发布新清单，页面上还是之前的活动。` });
-  const isSmall = (id: string) => {
+  /** What it usually finds, by the last seven runs that counted it; null when none did. */
+  const usually = (id: string) => {
     const found = (status.counts ?? []).filter((c) => c.source === id && c.run < day).sort((a, b) => (a.run < b.run ? 1 : -1)).slice(0, 7).map((c) => c.found);
-    return found.length > 0 && median(found) < FEW_USUAL;
+    return found.length ? median(found) : null;
+  };
+  /** Days it may go unread before it's news. */
+  const patience = (id: string, error: string | null) => {
+    const usual = usually(id);
+    if (usual === null || usual >= MANY_USUAL) return 0;
+    return DOWN.test(error ?? "") ? PATIENCE_DOWN : usual < FEW_USUAL ? PATIENCE : 0;
   };
   for (const s of status.sources) {
     // (one waiting for its key, "skipped: EVENTBRITE_TOKEN is not set", is waiting for Steve: not broken)
     if (!s.enabled || (s.lastOkRun !== null && s.lastOkRun >= day) || /^skipped:/.test(s.lastError ?? "")) continue;
-    if (s.lastOkRun !== null && addDays(s.lastOkRun, PATIENCE) > day && isSmall(s.id)) continue;
+    if (BACK_ON[s.id] > day) continue;
+    if (s.lastOkRun !== null && addDays(s.lastOkRun, patience(s.id, s.lastError)) > day) continue;
     const since = s.lastOkRun ? `上次读完是${md(s.lastOkRun)}` : "还从来没读完过";
     const error = s.lastError ? `，最后的错误是 ${scrub(s.lastError)}` : "";
     problems.push({ key: `source:${s.id}`, text: `${SOURCE_ZH[s.name] ?? s.name}（${s.id}）${md(day)}没读完，${since}${error}。` });

@@ -9,6 +9,7 @@
 import { Check, Copy, Eye, FileQuestion, RotateCw, Share2, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
+import { withLink } from "../lib/passOn";
 import { track } from "../lib/track";
 import { go } from "../router";
 import { useStore } from "../store";
@@ -94,7 +95,7 @@ export function ViewLinkSheet({ open, onClose, ledger, ledgerKey, made, changing
   const share = async () => {
     if (!link) return;
     try {
-      await navigator.share({ title: ledger.name, text: say(lang, "viewLine", { name: ledger.name }), url: link });
+      await navigator.share(withLink(say(lang, "viewLine", { name: ledger.name }), link));
       track("share", "split");
     } catch {
       // the share sheet was closed
