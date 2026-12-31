@@ -156,6 +156,8 @@ test('a dare that is 木头人: the big screen plays it, or their own phone if t
   await page.goto('/t/EARS');
   await expect(page.locator('.lobby-actions .btn-primary')).toBeVisible();
   await touch(page);
+  // (from here on: in a browser that sounds without a tap, as this one does, the music's first beats can come before the table's page has it wait)
+  await heard(page);
   does(ME, { a: 'start', game: 'truth' });
   await expect(page.locator('.lobby')).toHaveCount(0, { timeout: 10_000 });
   lay({ phase: 'card', chosen: ME, kind: 'dare', prompt: 3000 + GUEST_DARES.findIndex(c => c.guest.game === 'freeze') });

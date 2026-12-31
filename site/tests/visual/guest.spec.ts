@@ -13,7 +13,7 @@ const PAGE = `<!doctype html><title>stand-in</title><script>
   let step = '';
   window.to = (s) => { step = s; parent.partyAct.at(s); };
   window.partyActPage = {
-    go: () => { if (step !== 'wait') return; asked.push({ what: 'go', inTap: navigator.userActivation.isActive, ...parent.partyAct.ask() }); to('title'); },
+    go: () => { if (step !== 'wait') return; asked.push({ what: 'go', inTap: navigator.userActivation.isActive, through: parent.partyAct.audio()?.ctx.state, ...parent.partyAct.ask() }); to('title'); },
     skip: () => { asked.push({ what: 'skip' }); to('cue'); },
     stop: () => { if (step && step !== 'wait' && step !== 'over' && step !== 'gone') to('gone'); },
     speak: () => {},
@@ -21,7 +21,7 @@ const PAGE = `<!doctype html><title>stand-in</title><script>
   to('wait');
   if (parent.partyAct.on()) partyActPage.go();
 </script>`;
-type Asked = { what: string; inTap?: boolean; dance?: string; by?: string; who?: { name: string; color: string }[] };
+type Asked = { what: string; inTap?: boolean; /** the state of the sound it is lent */ through?: string; dance?: string; by?: string; who?: { name: string; color: string }[] };
 const ACT = /\/party\/act(\?|$)/;
 
 /** The game as this phone kept it, with this dare on the table: Ann is up. Null: the bottle is there to be spun. */
@@ -109,11 +109,21 @@ test('a page that never comes says so, and there is a way on', async ({ page }) 
   await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
 });
 
-test('on an iPhone, a page that comes after the tap asks for another: sound starts in a tap', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1' }));
+/** An iPhone, and a page for the frame that comes when `send` says so. */
+async function late(page: Page, sound: boolean) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1' });
+    const w = window as unknown as { stops: number };
+    w.stops = 0;
+    const suspend = AudioContext.prototype.suspend;
+    AudioContext.prototype.suspend = function () {
+      w.stops++;
+      return suspend.call(this);
+    };
+  });
   let send = () => {};
   const coming = new Promise<void>(ok => (send = ok));
-  await table(page, { game: 'dance', song: 'song-ymca' }, { sound: true });
+  await table(page, { game: 'dance', song: 'song-ymca' }, { sound });
   await page.route(ACT, async route => {
     await coming;
     await route.fulfill({ contentType: 'text/html', body: PAGE });
@@ -122,6 +132,31 @@ test('on an iPhone, a page that comes after the tap asks for another: sound star
   await page.getByRole('button', { name: '继续这局' }).click();
   await page.getByRole('button', { name: '开始跳' }).click();
   await expect(stage(page)).toContainText('马上上场');
+  return send;
+}
+
+test("on an iPhone a dance plays through this page's sound, so a page that comes after the tap needs no other; and nothing here touches it then", async ({ page }) => {
+  const send = await late(page, true);
+  send();
+  await expect(page.locator('.tg-frame')).toHaveAttribute('data-up', 'true');
+  expect((await asked(page))[0]).toMatchObject({ what: 'go', through: 'running' });
+  // (stopped and started while the song plays, it would take the sound from it)
+  const stops = () => page.evaluate(() => (window as unknown as { stops: number }).stops);
+  await page.waitForTimeout(700);
+  const had = await stops();
+  // (the site does it at most once in a while, by the clock, which stands still here)
+  await page.clock.setFixedTime(NOW + 5000);
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(500);
+  expect(await stops()).toBe(had);
+  await page.clock.setFixedTime(NOW + 10_000);
+  await says(page, 'cue', 'dance', 'over', 'gone');
+  await expect(stage(page)).toBeHidden();
+  await expect.poll(stops, { message: 'its own again' }).toBeGreaterThan(had);
+});
+
+test("on an iPhone with this page's sound off, a page that comes after the tap asks for another: sound starts in a tap", async ({ page }) => {
+  const send = await late(page, false);
   send();
   await expect(stage(page)).toContainText('准备好了');
   await stage(page).getByRole('button', { name: '开始' }).click();

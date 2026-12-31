@@ -104,8 +104,6 @@ let lent = false;
 /** the table's big screen has the sound (`hush`): this device keeps quiet; and what it says to its owner alone all the same (`ownEar`) */
 let hushed = false;
 let ears = 0;
-/** ...and how many of those let everything through (`ownEar(true)`) */
-let aloud = 0;
 /** nothing here may sound at all */
 const shut = () => hushed && !ears;
 
@@ -351,19 +349,17 @@ export function renewAudio() {
  * stopped till it's given back. Steve on Dec 24, his iPhone on the TV: "为什么放一会会自动停下来": a tap on the
  * page, the window's focus coming back, or the little sound of someone sitting down started ours again, the
  * phone took the sound from the song, and the song stopped. Elsewhere both play, and nothing changes.
+ * `goesOn`: ours is running, and the page in here plays through it (一起跳's dances): it does, and nobody else touches it.
  */
-export function lendSound(on: boolean) {
+export function lendSound(on: boolean, goesOn = false) {
   if (lent === on || (on && !isIOS())) return;
   lent = on;
   if (on) {
     disarm();
-    park();
+    if (!goesOn) park();
   } else if (document.visibilityState === "visible") wake();
   tell();
 }
-
-/** ...and it is, just now: a page in here that wants to sound needs a tap of its own. */
-export const soundLent = () => lent;
 
 /** The sound may be heard again after all: at once where the page is allowed to, else with the next tap. */
 function resound() {
@@ -394,24 +390,19 @@ export function hush(on: boolean) {
  * What a phone says to its owner and nobody else while the big screen has the sound, where they can't see it: 林波舞's
  * coach from their chest, 顶住了's glass from their forehead. The sound may be awake for as long as it's wanted (from
  * before the tap it is to start in: an iPhone wants one), and only what asks for it by name (`bus(true)`) is heard.
- * `everything`: all it plays is, for a game somebody has put on this phone because nobody can see the big screen, and
- * that is nothing without its music (真心话大冒险's 木头人). Gives back the way to end it.
+ * Gives back the way to end it.
  */
-export function ownEar(everything = false): () => void {
-  if (everything) aloud++;
+export function ownEar(): () => void {
   if (!ears++ && hushed) resound();
-  if (everything) tell();
   let over = false;
   return () => {
     if (over) return;
     over = true;
-    if (everything) aloud--;
     if (!--ears && hushed) silence();
-    if (everything) tell();
   };
 }
 /** The sound is the big screen's: not for this device to make. (`onAudioState` tells when that changes.) */
-export const isHushed = () => hushed && !aloud;
+export const isHushed = () => hushed;
 
 export function audioRunning() {
   return !!A && A.c.state === "running";
@@ -477,7 +468,7 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number) {
 
 /** The way in for every sound the site makes; null: none now. `own`: for this phone's owner alone, whatever the big screen plays (`ownEar`). */
 export function bus(own = false): Bus | null {
-  if (!enabled || lent || (isHushed() && !(own && ears)) || typeof window === "undefined") return null;
+  if (!enabled || lent || (hushed && !(own && ears)) || typeof window === "undefined") return null;
   try {
     if (!A) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
