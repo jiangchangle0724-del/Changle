@@ -3,23 +3,23 @@
 // written, and the positions they share: drill.ts. The secondary schools' two sets: exercise-wd.ts and
 // exercise-ff.ts.
 import {
-  AHEAD, ATTENTION, BACK, BAR, CROSS_FACE, CROSS_LOW, CROSS_UP, HIGH_AHEAD, HIPS, HOME_L, HOME_R, LOW_AHEAD, LOW_VEE, STAY_L, STAY_R, STILL, TALL, THERE, UPRIGHT, VEE, WIDE,
-  barArm, bounces, during, exercises, hipArm, own, shimmer, sideArm, stillArm, twist, upArm, wrap, type Down,
+  AHEAD, BACK, BAR, CROSS_FACE, CROSS_LOW, CROSS_UP, HIGH_AHEAD, HIPS, HOME_L, HOME_R, LOW_AHEAD, LOW_VEE, STAY_L, STAY_R, STILL, TALL, THERE, UPRIGHT, VEE, WIDE,
+  barArm, bounces, drilled, during, exercises, hipArm, own, shimmer, sideArm, stillArm, swingUp, twist, upArm, wrap, type Down,
 } from "./drill";
 import { DREAMS_FLY_ANIMS } from "./exercise-ff";
 import { DANCING_YOUTH_ANIMS } from "./exercise-wd";
 import { L, R } from "./footwork";
 import { P, TAU, both, clapAt, elbows, fingers, palms, type MoveAnim } from "./kit";
-import { flipped, keys, type Part, type Pose } from "./pose";
+import { flipped, type Part, type Pose } from "./pose";
 
 const { E, gym, jumping } = exercises();
 
 // ---------- 预备节: four eights, each its own
 
 // the arms from the sides up into a V, all the way in four; then up on the toes four times, the hands turning
-gym("gb-ready-1", [STAY_R, STAY_L], keys(ATTENTION, 8, [[0, STILL], [1.1, LOW_VEE], [2.1, P(WIDE, palms(0, -0.2, 1))], [3.2, P(VEE, { hPitch: -0.14 })], [7.2, VEE], [7.99, P(both(0.36, 0.5, 0.05), palms(-0.75, 0, 0.6), elbows(1, -0.4, -0.3))]]), { heels: bounces(5, 6, 7, 8), extra: (q, o) => shimmer(q, o, during(q, 5, 9.4)) }, false);
+gym("gb-ready-1", [STAY_R, STAY_L], drilled([[0, STILL], [1.1, LOW_VEE], [2.1, P(WIDE, palms(0, -0.2, 1))], [3.2, P(VEE, { hPitch: -0.14 })], [7.2, VEE], [7.99, P(both(0.36, 0.5, 0.05), palms(-0.75, 0, 0.6), elbows(1, -0.4, -0.3))]]), { heels: bounces(5, 6, 7, 8), extra: (q, o) => shimmer(q, o, during(q, 5, 9.4)) }, false);
 // crossed over the head, down past the face and out low; the same four
-gym("gb-ready-2", [STAY_R, STAY_L], keys(ATTENTION, 8, [[0, VEE], [0.8, CROSS_UP], [1.7, CROSS_FACE], [2.5, CROSS_LOW], [3.3, LOW_VEE], [7.4, LOW_VEE], [7.99, P(both(0.36, -0.49, 0.06), palms(-0.4, 0, 1), elbows(0.7, -0.2, -0.7))]]), { heels: bounces(5, 6, 7, 8), extra: (q, o) => shimmer(q, o, during(q, 5, 9)) }, false);
+gym("gb-ready-2", [STAY_R, STAY_L], drilled([[0, VEE], [0.8, CROSS_UP], [1.7, CROSS_FACE], [2.5, CROSS_LOW], [3.3, LOW_VEE], [7.4, LOW_VEE], [7.99, P(both(0.36, -0.49, 0.06), palms(-0.4, 0, 1), elbows(0.7, -0.2, -0.7))]]), { heels: bounces(5, 6, 7, 8), extra: (q, o) => shimmer(q, o, during(q, 5, 9)) }, false);
 // a step to the side, that arm out, the other in front of the chest, looking along it; the other side
 const OUT_TO = (side: 1 | -1): Part => P(sideArm(side), barArm(-side as 1 | -1), { hYaw: 0.85 * side });
 gym("gb-ready-3", [L(0.1, "step", -0.42, 0, -0.3), HOME_L(2.1), R(4.1, "step", 0.42, 0, 0.3), HOME_R(6.1)], [[1, OUT_TO(-1)], [3, STILL], [5, OUT_TO(1)], [7, STILL]], { manner: { over: 0.2 } }, false);
@@ -35,10 +35,10 @@ gym("gb-stretch-1", [STAY_R, L(0.1, "touch", -0.075, 0.25, -0.1), HOME_L(2.1)], 
   [7, STILL, P(both(0.6, -0.26, 0.05), palms(0, -0.6, 0.6), elbows(0.4, -0.4, -1))],
 ]);
 gym("gb-stretch-2", [STAY_R, L(4.1, "step", -0.36, 0, -0.3), HOME_L(6.1)], [
-  [1, P(TALL, { hPitch: -0.24 }), WIDE, 0.95],
-  [3, P(CROSS_LOW, { py: -0.14, pitch: 0.12, cPitch: 0.24, hPitch: 0.34 }), P(WIDE, { py: -0.02 }), 1.15],
-  [5, P(VEE, { hPitch: -0.26 }), WIDE, 1.0],
-  [7, STILL, WIDE, 0.9],
+  [1, P(TALL, { hPitch: -0.24 }), WIDE, 1.1],
+  [3, P(CROSS_LOW, { py: -0.14, pitch: 0.12, cPitch: 0.24, hPitch: 0.34 }), P(WIDE, { py: -0.02 }), 1.32],
+  [5, P(VEE, { hPitch: -0.26 }), WIDE, 1.1],
+  [7, STILL, WIDE, 1.05],
 ], { heels: (q) => during(q, 1, 2.7), manner: { over: 0.1 } });
 
 // ---------- 扩胸运动
@@ -52,18 +52,18 @@ gym("gb-chest-1", [STAY_R, L(4.1, "step", -0.085, 0.27, -0.06), HOME_L(6.1)], [
   [7, STILL, P(both(0.6, -0.26, -0.02), palms(-0.4, 0, 1), elbows(0.4, -0.4, -1))],
 ], { manner: { over: 0.35 } });
 // turned to the side; the last two in a lunge
-gym("gb-chest-2", [L(0.1, "step", -0.42, 0.02, -1.5), R(0.25, "swivel", 0.068, 0, -0.95), L(4.1, "lean", -0.42, 0.02, -1.5), HOME_L(6.1), R(6.2, "swivel", 0.068, 0, 0.16)], [
+gym("gb-chest-2", [L(0.1, "step", -0.54, 0.02, -1.5), R(0.1, "swivel", 0.10, 0, -0.85), L(4.1, "lean", -0.54, 0.02, -1.5), HOME_L(6.1), R(6.2, "swivel", 0.068, 0, 0.16)], [
   [1, P(both(0.105, 0.07, 0.40), palms(-1, 0, 0.1), elbows(0.5, -1, 0))],
   [3, P(BACK, { cPitch: -0.06 })],
   [4, AHEAD],
-  [5, P(both(0.66, 0.03, -0.24), palms(0, 1, 0.35), elbows(0.1, -1, -0.5), { cPitch: -0.14, hPitch: -0.08, py: -0.13 })],
+  [5, P(both(0.66, 0.03, -0.24), palms(0, 1, 0.35), elbows(0.1, -1, -0.5), { cPitch: -0.14, hPitch: -0.08, py: -0.12 })],
   [7, STILL, P(both(0.6, -0.26, -0.02), palms(-0.4, 0, 1), elbows(0.4, -0.4, -1))],
-], { face: (q) => -1.3 * during(q, 1, 7), manner: { over: 0.45 } });
+], { face: (q) => -1.3 * during(q, 1, 7), manner: { over: 0.6 } });
 
 // ---------- 踢腿运动
 
 const BEHIND: Part = P(both(0.31, -0.45, -0.15), palms(-0.8, 0, 0.3), elbows(0.4, 0, -1));
-gym("gb-kick-1", [R(0, "lean", 0.068, 0, 0.12), L(0.1, "step", -0.07, 0.2, -0.1), R(1.2, "kick", 0.09, 0.82, 0.06, 0.74), R(2.1, "step", 0.068, -0.02, 0.12), HOME_L(3.1), R(4.1, "touch", 0.52, 0.02, 0.45), HOME_R(5.1), L(6.1, "touch", -0.52, 0.02, -0.45), HOME_L(7.1)], [
+gym("gb-kick-1", [STAY_R, L(0.1, "step", -0.07, 0.2, -0.1), R(1.2, "kick", 0.09, 0.34, 0.06, 0.60), R(2.1, "step", 0.068, -0.02, 0.12), HOME_L(3.1), R(4.1, "touch", 0.52, 0.02, 0.45), HOME_R(5.1), L(6.1, "touch", -0.52, 0.02, -0.45), HOME_L(7.1)], [
   [1, AHEAD, LOW_AHEAD, 0.7],
   [2, P(BEHIND, { cPitch: 0.05 })],
   [3, AHEAD],
@@ -72,7 +72,7 @@ gym("gb-kick-1", [R(0, "lean", 0.068, 0, 0.12), L(0.1, "step", -0.07, 0.2, -0.1)
   [6, STILL],
   [7, P(BAR, { py: -0.09 })],
   [8, STILL],
-]);
+], { legs: swingUp(1, 0.66, 1.24, 2.08, 90) });
 gym("gb-kick-2", [L(0, "knee", -0.07, 0.10, -0.06, 0.25), HOME_L(0.6), R(1, "knee", 0.07, 0.10, 0.06, 0.25), HOME_R(1.6), L(2.1, "kick", -0.66, 0.06, -0.4, 0.46), HOME_L(3.1), R(4.1, "knee", 0.075, 0.17, 0.06, 0.42), HOME_R(5.1), L(6.1, "knee", -0.075, 0.17, -0.06, 0.42), HOME_L(7.1)], [
   [1, HIPS],
   [4, STILL],
@@ -87,7 +87,7 @@ gym("gb-kick-2", [L(0, "knee", -0.07, 0.10, -0.06, 0.25), HOME_L(0.6), R(1, "kne
 const TIPS: Part = P(both(0.205, 0.055, 0.075), palms(0, -1, 0), fingers(-0.55, -0.75, -0.3), elbows(1, 0.1, 0.15));
 const CHIN = clapAt(0, 0.055, 0.30, 0.9);
 const CHIN_OPEN: Part = P(both(0.21, 0.13, 0.25), palms(-1, 0, 0.1), fingers(0, 1, 0.2), elbows(0.8, -0.8, 0));
-gym("gb-side-1", [STAY_R, L(4.1, "heel", -0.5, 0.03, -0.35), HOME_L(6.1)], keys(ATTENTION, 8, [
+gym("gb-side-1", [STAY_R, L(4.1, "heel", -0.5, 0.03, -0.35), HOME_L(6.1)], drilled([
   [THERE, TIPS],
   [1.55, TIPS],
   [1.95, CHIN_OPEN],
@@ -101,7 +101,7 @@ gym("gb-side-1", [STAY_R, L(4.1, "heel", -0.5, 0.03, -0.35), HOME_L(6.1)], keys(
   [6 + THERE, STILL],
   [7.55, STILL],
 ]), { heels: bounces(1, 2, 3, 4) });
-gym("gb-side-2", [STAY_R, L(0.1, "step", -0.32, 0, -0.28), HOME_L(6.1)], keys(ATTENTION, 8, [
+gym("gb-side-2", [STAY_R, L(0.1, "step", -0.32, 0, -0.28), HOME_L(6.1)], drilled([
   [THERE - 0.3, LOW_AHEAD, "hit"],
   [THERE, AHEAD, "snap"],
   [1.5, AHEAD],
@@ -119,7 +119,7 @@ gym("gb-side-2", [STAY_R, L(0.1, "step", -0.32, 0, -0.28), HOME_L(6.1)], keys(AT
 // ---------- 体转运动
 
 const BEHIND_HEAD = own(1, [0.13, 0.15, -0.06], [-0.3, 0.1, 1], [1, 0.35, 0.3]);
-gym("gb-twist-1", [STAY_R, L(0.1, "step", -0.32, 0, -0.28), HOME_L(6.1)], keys(ATTENTION, 8, [
+gym("gb-twist-1", [STAY_R, L(0.1, "step", -0.32, 0, -0.28), HOME_L(6.1)], drilled([
   [THERE - 0.35, WIDE, "hit"],
   [THERE, P(VEE, { hPitch: -0.2 }), "snap"],
   [0.55, P(CROSS_UP, { hPitch: -0.22 })],
@@ -153,9 +153,9 @@ gym("gb-bend-1", [STAY_R, L(2.1, "step", -0.36, 0, -0.25), HOME_L(6.1)], [
 ], { manner: { over: 0.1 } });
 const TO_FLOOR: Part = P({ hR: [0.12, 0.02, 0.55], hL: [-0.12, 0.02, 0.55], pR: [-0.3, -1, 0.2], pL: [0.3, -1, 0.2], eR: [1, 0.2, 0], eL: [-1, 0.2, 0] }, { pitch: 1.22, cPitch: 0.5, cYaw: -0.22, hPitch: 0.2, pz: -0.16, py: -0.04 });
 const SQUAT: Part = P(both(0.185, -0.40, 0.30), palms(-0.3, -1, 0), fingers(-0.8, -0.3, 0.6), elbows(1, 0.1, 0.1), { py: -0.40, pitch: 0.42, cPitch: 0.06, hPitch: -0.34, pz: -0.08 });
-gym("gb-bend-2", [STAY_R, L(0.1, "step", -0.36, 0, -0.28), HOME_L(4.1)], keys(ATTENTION, 8, [
+gym("gb-bend-2", [STAY_R, L(0.1, "step", -0.36, 0, -0.28), HOME_L(4.1)], drilled([
   [THERE - 0.48, CROSS_LOW, "hit"],
-  [THERE + 0.08, P(CROSS_UP, { hPitch: -0.16 }), "snap"],
+  [THERE + 0.14, P(CROSS_UP, { hPitch: -0.16 }), "snap"],
   [0.5, P(CROSS_UP, { hPitch: -0.16 })],
   [1.15, P(VEE, { hPitch: -0.1 })],
   [1.4, P(VEE, { hPitch: -0.1 })],
@@ -175,7 +175,7 @@ const WIDEN: Down = { R: [0.27], L: [-0.27] };
 const byShoulder = (side: 1 | -1): Part => P(clapAt(0.15 * side, 0.01, 0.27, 0.95), { hYaw: 0.45 * side, hRoll: -0.08 * side, cYaw: 0.12 * side });
 const byOpen = (side: 1 | -1): Part => P({ hR: [0.15 * side + 0.15, 0.02, 0.25], hL: [0.15 * side - 0.15, 0.02, 0.25] }, palms(-1, 0, 0.1), fingers(0, 1, 0.3), elbows(0.8, -0.8, -0.1), { hYaw: 0.45 * side, hRoll: -0.08 * side, cYaw: 0.12 * side });
 const WINGS: Part = P(both(0.50, 0.0, 0.14), palms(0, -0.5, 1), fingers(0.6, 0.75, 0.2), elbows(0.7, -1, -0.3));
-jumping("gb-jump-1", [TOG, TOG, TOG, TOG, { R: [0.07], L: [-0.05], up: 1 }, { R: [0.05], L: [-0.07], up: -1 }, { R: [0.07], L: [-0.05], up: 1 }, TOG], keys(ATTENTION, 8, [
+jumping("gb-jump-1", [TOG, TOG, TOG, TOG, { R: [0.07], L: [-0.05], up: 1 }, { R: [0.05], L: [-0.07], up: -1 }, { R: [0.07], L: [-0.05], up: 1 }, TOG], drilled([
   [0.06, byShoulder(-1), "hit"],
   [0.55, byOpen(-1)],
   [1.06, byShoulder(-1), "hit"],
@@ -202,7 +202,7 @@ jumping("gb-jump-1", [TOG, TOG, TOG, TOG, { R: [0.07], L: [-0.05], up: 1 }, { R:
   E["gb-jump-1"] = { ...E["gb-jump-1"]!, pose: round };
   E["gb-jump-1-r"] = { ...E["gb-jump-1-r"]!, pose: (p) => flipped(round(p)) };
 }
-jumping("gb-jump-2", [WIDEN, WIDEN, TOG, TOG, WIDEN, TOG, WIDEN, TOG], keys(ATTENTION, 8, [
+jumping("gb-jump-2", [WIDEN, WIDEN, TOG, TOG, WIDEN, TOG, WIDEN, TOG], drilled([
   [0.06, AHEAD],
   [1.35, AHEAD],
   [1.75, HIGH_AHEAD],
@@ -225,7 +225,7 @@ const CLAP_LOW = clapAt(0, -0.06, 0.29, 0.75);
 const CLAP_OPEN: Part = P(both(0.17, -0.06, 0.27), palms(-1, 0, 0.1), fingers(0.05, 0.8, 0.6), elbows(0.8, -0.7, -0.2));
 const SLAP: Part = P(both(0.215, -0.50, 0.075), palms(-1, 0, -0.1), elbows(0.7, 0, -0.9));
 const SLAP_OPEN: Part = P(both(0.40, -0.44, 0.09), palms(-1, 0, 0), elbows(0.7, 0, -0.9));
-gym("gb-calm-1", [L(0.1, "step", -0.068, 0.25, -0.14), R(1.1, "step", 0.068, 0.25, 0.14), HOME_L(2.1), HOME_R(3.1)], keys(ATTENTION, 8, [
+gym("gb-calm-1", [L(0.1, "step", -0.068, 0.25, -0.14), R(1.1, "step", 0.068, 0.25, 0.14), HOME_L(2.1), HOME_R(3.1)], drilled([
   [THERE - 0.32, CLAP_OPEN],
   [THERE, CLAP_LOW, "hit"],
   [0.6, CLAP_OPEN],

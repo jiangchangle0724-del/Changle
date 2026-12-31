@@ -382,7 +382,10 @@ export const EXERCISE_MOVES: readonly Move[] = ALL.map(({ id, f, right, bpm }) =
   };
 });
 export const EXERCISE_STEPS = by((f, right): Steps => (right ? otherWay : real)(f.cue, [...f.ready], f.lines, f.tip && [...f.tip], f.slip && [...f.slip]));
-export const EXERCISE_HALVES = by((f, right) => ({ feet: cues(right ? swapCue(f.feet) : f.feet), hands: cues(right ? swapCue(f.hands) : f.hands) }));
+/** (not the one that's all arms) */
+export const EXERCISE_HALVES = Object.fromEntries(
+  Object.entries(by((f, right) => (f.lines.some((l) => l[2]) ? { feet: cues(right ? swapCue(f.feet) : f.feet), hands: cues(right ? swapCue(f.hands) : f.hands) } : null))).flatMap(([id, h]) => (h ? [[id, h] as const] : [])),
+);
 export const EXERCISE_HOW = by((f, right): [string, string] => (right ? swapped(f.how) : [...f.how]));
 /** The same figure started to the other side: the one that's alike both ways is its own. */
 export const otherSide = (id: string): string => (EXERCISE_HELD[`${id}-r`] ? `${id}-r` : id);

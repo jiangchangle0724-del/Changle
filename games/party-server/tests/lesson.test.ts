@@ -113,7 +113,8 @@ describe("the words called on the counts", () => {
         const lands = (foot: 1 | -1) => any((f) => f.foot === foot && ["step", "lean", "stomp", "touch"].includes(f.does));
         const was = (foot: 1 | -1) => F.placeAt(foot, q - 0.2);
         const ok =
-          !word ? now.every((f) => f.does === "lean")
+          // (a knee may be on its way up already for the next count's step)
+          !word ? now.every((f) => f.does === "lean" || (f.does === "knee" && f.at >= q + 0.5))
           : word === "right" ? lands(1)
           : word === "left" ? lands(-1)
           : word === "tap" ? any((f) => f.does === "touch" || f.does === "toe")

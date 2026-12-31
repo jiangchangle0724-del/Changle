@@ -3,7 +3,7 @@
 import { BACK, DOWN, FRONT, STAND, WIDE, type ExerciseSet } from "./figure";
 
 export const DREAMS_FLY: ExerciseSet = {
-  tempo: { ready: 130, stretch: 130, chest: 130, kick: 130, side: 130, twist: 130, bend: 130, jump: 140, calm: 120 },
+  tempo: { ready: 134, stretch: 138, chest: 134, kick: 130, side: 127, twist: 127, bend: 127, jump: 144, calm: 122 },
   figures: {
     "ff-ready-1": {
       name: ["预备节（左）", "Get ready, left"],
@@ -11,7 +11,7 @@ export const DREAMS_FLY: ExerciseSet = {
       ready: STAND,
       lines: [
         [1, 4, null, ["双臂从两边慢慢举到头顶，抬头", "arms float up overhead through the sides, chin up"]],
-        [5, 8, ["左脚往左迈一步", "left foot steps out to the left"], ["双臂落下来，叠在胸前，右臂在上", "arms come down and fold at your chest, right one on top"]],
+        [5, 8, ["左脚往左迈一步", "left foot steps out to the left"], ["双手在头上交叉落下来，双臂叠在胸前，右臂在上", "wrists cross overhead and come down, arms folded level at your chest, right one on top"]],
       ],
       cue: "raise _ _ _ over _ _ _",
       feet: "_ _ _ _ left _ _ _",
@@ -25,28 +25,29 @@ export const DREAMS_FLY: ExerciseSet = {
       ready: ["两脚分开，双臂还叠在胸前", "Feet apart, arms still folded at your chest"],
       lines: [
         [1, 2, ["膝盖弯，半蹲", "bend your knees, halfway down"], ["右手叠在左手上往下按，眼睛看着手", "right hand on the left, press down, eyes on your hands"]],
-        [3, 4, ["站直", "straighten up"], ["双臂从前面举到头顶", "arms up overhead through the front"]],
-        [5, 8, ["左脚收回来", "left foot in"], ["双臂从两边慢慢放下", "arms float down through the sides"]],
+        [3, 4, ["站直", "straighten up"], ["双手从前面举到头顶，手心朝上", "hands up overhead through the front, palms to the sky"]],
+        [5, 5, null, ["双臂往两边打开", "arms open out to the sides"]],
+        [6, 8, ["左脚收回来", "left foot in"], ["双臂慢慢放下", "arms float down"]],
       ],
-      cue: "push _ raise _ home _ _ _",
-      feet: "squat _ up _ home _ _ _",
-      hands: "push _ raise _ down _ _ _",
-      held: [2, 4, 6, 7, 8],
+      cue: "push _ raise _ open home _ _",
+      feet: "squat _ up _ _ home _ _",
+      hands: "push _ raise _ open down _ _",
+      held: [2, 4, 7, 8],
     },
 
     "ff-stretch-1": {
       name: ["伸展运动（左）", "Stretch, left"],
-      how: ["左脚往前，双臂举成 V，绕一圈再举直，然后蹲下，拳头拉到肩膀旁边", "Left foot forward, arms in a V, circle them round and up, then squat and pull your fists to your shoulders"],
+      how: ["左脚往前，双臂举成 V，绕一圈再举直，然后半蹲，拳头竖起来像大力士", "Left foot forward, arms in a V, circle them round and up, then half squat with your fists up like a strongman"],
       ready: STAND,
       lines: [
-        [1, 2, ["左脚往前迈一步，右脚尖点地", "left foot steps forward, right toe behind"], ["双臂从前面举成 V，抬头", "arms up through the front into a V, chin up"]],
-        [3, 4, null, ["双臂往里绕一圈，再从前面举直", "arms circle in and round, and straight up again"]],
-        [5, 6, ["左脚收回来，蹲下去", "left foot in, and squat"], ["双手握拳，拉到肩膀旁边", "make fists and pull them down to your shoulders"]],
+        [1, 2, ["左脚往前迈一步，右脚尖点地", "left foot steps forward, right toe behind"], ["双臂从两边举成 V，抬头", "arms up through the sides into a V, chin up"]],
+        [3, 4, null, ["双臂往里交叉绕一圈，再从两边举直", "arms cross in front, circle down and out, and straight up again"]],
+        [5, 6, ["左脚收回来，半蹲", "left foot in, halfway down"], ["手肘抬平，拳头竖起来，像大力士", "elbows level, fists up, like a strongman"]],
         [7, 8, ["站起来", "stand up"], DOWN],
       ],
-      cue: "raise _ roll _ pull _ up _",
+      cue: "raise _ roll _ squat _ up _",
       feet: "forward _ _ _ squat _ up _",
-      hands: "raise _ roll _ pull _ home _",
+      hands: "raise _ roll _ fist _ home _",
       held: [2, 4, 6, 8],
     },
     "ff-stretch-2": {
@@ -145,7 +146,7 @@ export const DREAMS_FLY: ExerciseSet = {
         [1, 1, ["左脚往左迈一步", "left foot steps out to the left"], WIDE],
         [2, 2, ["右脚跟往后勾起来", "right heel comes up behind"], ["右臂举直，左手去碰右脚跟", "right arm straight up, left hand meets your right heel"]],
         [3, 4, ["右脚放回去", "right foot back down"], WIDE],
-        [5, 6, null, ["左臂举过头，右手放在腰后，身体往右边弯", "left arm over your head, right hand behind your waist, bend to the right"]],
+        [5, 6, null, ["左臂举过头，右臂弯在肚子前面，身体往右边弯", "left arm over your head, right arm bent in front of your tummy, bend to the right"]],
         [7, 8, BACK, DOWN],
       ],
       cue: "open curl open _ bend _ home _",
@@ -177,7 +178,7 @@ export const DREAMS_FLY: ExerciseSet = {
       ready: STAND,
       lines: [
         [1, 2, ["左脚往左迈一步", "left foot steps out to the left"], ["左手往前推掌，右手握拳举高", "left palm pushes out in front, right fist straight up"]],
-        [3, 4, null, ["左手放到腰后，右手搭在左肩上，上身转向左边", "left hand behind your waist, right hand on your left shoulder, twist to the left"]],
+        [3, 4, null, ["左手放到腰后，右臂平弯在胸前，上身转向左边", "left hand behind your waist, right arm bent level at your chest, twist to the left"]],
         [5, 6, null, ["上身转到右边，右臂往右打开，左臂弯在胸前，眼睛看右手", "twist all the way to the right, right arm out, left arm bent at your chest, eyes on your right hand"]],
         [7, 8, BACK, DOWN],
       ],
@@ -189,31 +190,31 @@ export const DREAMS_FLY: ExerciseSet = {
     },
     "ff-twist-2": {
       name: ["体转二（左）", "Twist 2, left"],
-      how: ["上一步小臂竖起来，并拢前伸，蹲一下转向右边，再往左迈，双臂举成 V", "Step up with your forearms upright, feet together and reach, dip and twist right, then step left with your arms in a V"],
+      how: ["上一步双手收到肩前，并拢前伸，蹲一下转向右边，再往左迈，双臂举直", "Step up with your hands at your shoulders, feet together and reach, dip and twist right, then step left with your arms straight up"],
       ready: STAND,
       lines: [
-        [1, 1, ["左脚往前一步", "left foot steps forward"], ["小臂竖在胸前，握拳", "forearms upright at your chest, fists closed"]],
-        [2, 2, ["右脚跟上来", "right foot joins it"], ["小臂往里绕，往前伸平", "forearms roll in and out to the front"]],
-        [3, 3, ["膝盖弯一下", "bend your knees"], ["上身转向右边，左臂往前伸，右臂弯在胸前", "twist to the right, left arm out in front, right arm bent at your chest"]],
+        [1, 1, ["左脚往前一步", "left foot steps forward"], ["双手收到肩膀前面，手肘往外", "hands in front of your shoulders, elbows out"]],
+        [2, 2, ["右脚跟上来", "right foot joins it"], FRONT],
+        [3, 3, ["膝盖弯一下", "bend your knees"], ["上身转向右边，双臂往两边打开", "twist to the right, arms opening wide"]],
         [4, 4, ["站直", "straighten up"], DOWN],
-        [5, 6, ["左脚往左迈一步", "left foot steps out to the left"], ["上身转向左边，双臂从两边举成 V", "twist to the left, arms up through the sides into a V"]],
+        [5, 6, ["左脚往左迈一步", "left foot steps out to the left"], ["上身转向左边，双臂从两边举直，挺胸抬头", "twist to the left, arms straight up through the sides, chest out, chin up"]],
         [7, 8, BACK, DOWN],
       ],
       cue: "in front turn home turn _ home _",
       feet: "forward together squat up left _ home _",
-      hands: "in front turn home raise _ home _",
+      hands: "in front open home raise _ home _",
       held: [6, 8],
     },
 
     "ff-bend-1": {
       name: ["腹背运动（左）", "Bend over, left"],
-      how: ["往前推掌，弯腰双臂伸平，起来双手举高交叉，再收回胸前", "Push your palms forward, bend with your arms wide, up with your hands crossed overhead, then in to your chest"],
+      how: ["往前推掌，弯腰双臂伸平，起来双手举高交叉，再把小臂竖在脸前面", "Push your palms forward, bend with your arms wide, up with your hands crossed overhead, then forearms upright in front of your face"],
       ready: STAND,
       lines: [
         [1, 2, ["左脚往左迈一步", "left foot steps out to the left"], ["双手往前推掌，指尖朝上", "push both palms forward, fingers up"]],
         [3, 4, null, ["上身往前弯，双臂往两边伸平，抬头看前面", "bend forward, arms out to the sides, look ahead"]],
         [5, 6, null, ["站直，双手举高交叉，五指张开，看着手", "stand tall, hands crossed high overhead, fingers spread, eyes on them"]],
-        [7, 8, ["左脚收回来", "left foot in"], ["小臂竖在胸前，握拳", "forearms upright at your chest, fists closed"]],
+        [7, 8, ["左脚收回来", "left foot in"], ["手肘抬平，小臂竖在脸前面，握拳", "elbows level, forearms upright in front of your face, fists closed"]],
       ],
       cue: "push _ bend _ cross _ in _",
       feet: "left _ _ _ _ _ home _",
@@ -224,7 +225,7 @@ export const DREAMS_FLY: ExerciseSet = {
     "ff-bend-2": {
       name: ["腹背二", "Bend over 2"],
       how: ["双臂绕一大圈举高，弯腰够地板两次，站起来", "One big circle with your arms and up, reach for the floor twice, and stand"],
-      ready: ["双脚并拢，小臂还竖在胸前", "Feet together, forearms still upright at your chest"],
+      ready: ["双脚并拢，小臂还竖在脸前面", "Feet together, forearms still upright in front of your face"],
       lines: [
         [1, 2, ["膝盖弯一下，再站直", "bend your knees, and straight again"], ["双臂往下、往后，绕一大圈举到头顶", "arms down, back, and round in a big circle to overhead"]],
         [3, 4, null, ["弯下腰，手指去够地板", "bend down and reach your fingers for the floor"]],
@@ -241,19 +242,19 @@ export const DREAMS_FLY: ExerciseSet = {
 
     "ff-jump-1": {
       name: ["跳跃运动", "Jumps"],
-      how: ["跳开半蹲，跳回来双臂伸平，再开合跳两下，头上拍手", "Jump apart, halfway down, jump back with your arms wide, then two jumping jacks with a clap overhead"],
+      how: ["跳开半蹲，跳回来双臂伸平，再开合跳两下，双臂举直", "Jump apart, halfway down, jump back with your arms wide, then two jumping jacks with your arms straight up"],
       ready: STAND,
       lines: [
         [1, 2, ["跳开，半蹲", "jump apart, halfway down"], ["手肘弯着抬平，握拳", "elbows bent, level, fists closed"]],
         [3, 4, ["跳回来并拢", "jump back together"], ["双臂往两边伸平，握拳", "arms straight out to the sides, fists closed"]],
-        [5, 5, ["跳开", "apart"], ["双手举过头拍一下", "clap once overhead"]],
+        [5, 5, ["跳开", "apart"], ["双臂举直", "arms straight up"]],
         [6, 6, ["跳回来", "together"], WIDE],
-        [7, 7, ["跳开", "apart"], ["再拍一下", "clap again"]],
+        [7, 7, ["跳开", "apart"], ["双臂再举直", "arms straight up again"]],
         [8, 8, ["跳回来", "together"], WIDE],
       ],
-      cue: "out _ in _ clap in clap in",
+      cue: "out _ in _ raise in raise in",
       feet: "out _ in _ out in out in",
-      hands: "pull _ open _ clap open clap open",
+      hands: "pull _ open _ raise open raise open",
       held: [2, 4],
       tip: ["脚落地要轻，膝盖弯一点接住", "Land softly and let your knees give"],
       slip: ["跳不动了？左右脚轮流往旁边点，手照做", "Out of breath? Tap one foot out and then the other, and keep the arms"],
@@ -261,11 +262,11 @@ export const DREAMS_FLY: ExerciseSet = {
     },
     "ff-jump-2": {
       name: ["跳跃二（左）", "Jumps 2, left"],
-      how: ["跳成弓步，双手往前握住，跳回来；再叉腰，左转弓步、右转弓步", "Jump into a lunge, hands clasped in front, and back; then hands on hips, lunge left, lunge right"],
+      how: ["跳成弓步，双手握住往前伸，跳回来收到下巴下面；再叉腰，左转弓步、右转弓步", "Jump into a lunge, hands clasped in front, and back with them under your chin; then hands on hips, lunge left, lunge right"],
       ready: STAND,
       lines: [
-        [1, 2, ["跳成左弓步", "jump into a left lunge"], ["双臂往前伸，双手握住", "arms out in front, hands clasped"]],
-        [3, 4, ["跳回来并拢", "jump back together"], ["手肘抬起来，双手垂在胸前", "elbows up, hands hanging at your chest"]],
+        [1, 2, ["左脚在前，跳成弓步", "jump into a lunge, left foot in front"], ["双臂往前伸，双手握住", "arms out in front, hands clasped"]],
+        [3, 4, ["跳回来并拢", "jump back together"], ["双手握着，收到下巴下面", "still clasped, pulled in under your chin"]],
         [5, 5, ["往左跳转成弓步", "jump and turn into a lunge to the left"], ["双手叉腰", "hands on your hips"]],
         [6, 6, ["跳回来", "jump back"], null],
         [7, 7, ["往右跳转成弓步", "jump and turn into a lunge to the right"], null],
@@ -284,7 +285,7 @@ export const DREAMS_FLY: ExerciseSet = {
       lines: [
         [1, 1, ["左脚往左迈一步", "left foot steps out to the left"], ["左臂弯在胸前", "left arm bent at your chest"]],
         [2, 2, ["右脚尖点到左脚前面", "right toe taps across in front"], ["左臂往左上方打开", "left arm opens up and out to the left"]],
-        [3, 3, ["右脚往右迈一步", "right foot steps out to the right"], ["右臂弯在胸前", "right arm bent at your chest"]],
+        [3, 3, ["右脚往右迈一步", "right foot steps out to the right"], ["右臂弯在胸前，左臂留在上面", "right arm bent at your chest, left one stays up"]],
         [4, 4, ["左脚尖点到右脚前面", "left toe taps across in front"], ["右臂往右上方打开", "right arm opens up and out to the right"]],
         [5, 8, ["原地踏步：左、右、左、右", "march on the spot: left, right, left, right"], ["双臂从两边慢慢放下", "arms float down through the sides"]],
       ],
@@ -309,10 +310,10 @@ export const DREAMS_FLY: ExerciseSet = {
     },
     "ff-calm-3": {
       name: ["整理三（左）", "Cool-down 3, left"],
-      how: ["重心移到左腿，转向左前方，双臂举成 V，再收回来站好", "Over onto your left leg, facing the front left, arms up into a V, then back to standing"],
+      how: ["重心移到左腿，转向左边，双臂举成 V，再收回来站好", "Over onto your left leg, facing left, arms up into a V, then back to standing"],
       ready: ["两脚还分得很开，双手叉腰", "Feet still wide apart, hands on your hips"],
       lines: [
-        [1, 4, ["重心移到左腿上，转向左前方，右脚尖点地", "over onto your left leg, facing the front left, right toe behind"], ["双臂从下面慢慢举成 V", "arms float up from below into a V"]],
+        [1, 4, ["重心移到左腿上，转向左边，右脚尖点地", "over onto your left leg, facing left, right toe behind"], ["双臂从两边慢慢举成 V，挺胸抬头", "arms float up into a V, chest out, chin up"]],
         [5, 8, BACK, ["双臂慢慢放下", "arms float down"]],
       ],
       cue: "raise _ _ _ home _ _ _",

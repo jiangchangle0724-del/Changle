@@ -41,10 +41,10 @@ const STYLES: Record<string, Style> = {
   },
   "song-macarena": { outfit: { dye: { top: "#ff5fa2", topLight: "#ffd84a", pants: "#2f9bff", headband: "#ffd84a", flower: "#ffd84a" }, wear: ["flower"] }, big: 1.3, face: "grin" },
   "song-yi-xiao-jiang-hu": { outfit: { dye: { top: "#1c1a26", topLight: "#e8333c", pants: "#1c1a26", waist: "#e8333c", headband: "#e8333c" }, wear: ["shades"] }, big: 1.35, face: "smug" },
-  // the school exercises are drill: as the figures are written, hardly bigger
-  "song-qi-cai-yang-guang": { outfit: { dye: { top: "#2f6fe0", topLight: "#ffffff", pants: "#22418f", waist: "#f0182f", headband: "#e5203a" }, wear: [] }, big: 1.04, face: "smile" },
-  "song-wu-dong-qing-chun": { outfit: { dye: { top: "#19a06b", topLight: "#ffffff", pants: "#16324a", waist: "#ffffff", headband: "#ffffff" }, wear: [], short: true }, big: 1.04, face: "smile" },
-  "song-fang-fei-li-xiang": { outfit: { dye: { top: "#f4f6ff", topLight: "#23347d", pants: "#23347d", waist: "#23347d", headband: "#23347d" }, wear: [] }, big: 1.04, face: "smile" },
+  // the school exercises are drill: exactly as the figures are written, the arms straight
+  "song-qi-cai-yang-guang": { outfit: { dye: { top: "#2f6fe0", topLight: "#ffffff", pants: "#22418f", waist: "#f0182f", headband: "#e5203a" }, wear: [] }, big: 1, face: "smile" },
+  "song-wu-dong-qing-chun": { outfit: { dye: { top: "#19a06b", topLight: "#ffffff", pants: "#16324a", waist: "#ffffff", headband: "#ffffff" }, wear: [], short: true }, big: 1, face: "smile" },
+  "song-fang-fei-li-xiang": { outfit: { dye: { top: "#f4f6ff", topLight: "#23347d", pants: "#23347d", waist: "#23347d", headband: "#23347d" }, wear: [] }, big: 1, face: "smile" },
   "song-zui-xuan-min-zu-feng": { outfit: { dye: { top: "#e8323c", topLight: "#ffd84a", pants: "#1c1a26", headband: "#ffd84a", flower: "#e8323c" }, wear: ["flower"] }, big: 1.3, face: "grin" },
   "song-ai-ni": { outfit: { dye: { top: "#ff9ec9", topLight: "#ffffff", pants: "#efbe9c", skirt: "#ffffff", headband: "#ff5fa2", flower: "#ff5fa2" }, wear: ["skirt", "bow"] }, big: 1.2, face: "smile" },
   "song-apt": { outfit: { dye: { top: "#ff4f9a", topLight: "#16141f", pants: "#16141f", hair: "#f3d37a", headband: "#16141f" }, wear: ["headphones"] }, big: 1.3, face: "grin" },

@@ -3,9 +3,9 @@
 // sites show it).
 //
 // Every one has a dance of its own, laid along the song (`dance`), its parts placed from the song's timed
-// lyrics. Fifteen are famous: 第三套全国中小学生广播体操《七彩阳光》, which everybody who went to school in China
-// knows by heart (section by section, as its film does it: shared/exercise.ts); 江南Style's horse dance, Macarena, 科目三, 最炫民族风's square
-// dance, 爱你's sweet steps, APT.'s hand stack, the Cupid Shuffle's line dance, the Cha-Cha Slide's calls,
+// lyrics. Seventeen are famous: 第三套全国中小学生广播体操, which everybody who went to school in China knows by
+// heart, all three sets of it (七彩阳光, 舞动青春 and 放飞理想, section by section, as their films do them:
+// shared/exercise.ts); 江南Style's horse dance, Macarena, 科目三, 最炫民族风's square dance, 爱你's sweet steps, APT.'s hand stack, the Cupid Shuffle's line dance, the Cha-Cha Slide's calls,
 // Y.M.C.A.'s letters, Watch Me's whip and nae nae, the Ketchup Song's hands, Gee's crab step, 海草舞's
 // seaweed arms and 極楽浄土's kimono sleeves (the moves: shared/songmoves.ts). Six party anthems (Dynamite,
 // Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling: `anthem`) do what their own
@@ -111,9 +111,9 @@ const SIXTEENS = (a: string, b: string): Step[] => {
   return [...once, ...once];
 };
 const WDQC: Step[] = [
-  ["wd-ready-1", 8], ["wd-ready-1-r", 8], ["wd-ready-2", 8], ["wd-ready-2-r", 8],
+  ["wd-ready-1", 8], ["wd-ready-2", 8], ["wd-ready-1-r", 8], ["wd-ready-2-r", 8],
   ...["stretch", "chest", "kick", "side", "twist", "bend", "jump"].flatMap((id) => SIXTEENS(`wd-${id}-1`, `wd-${id}-2`)),
-  ["wd-calm-1", 8], ["wd-calm-1-r", 8], ["wd-calm-2", 8], ["wd-calm-2-r", 8], ["wd-calm-3", 8], ["wd-calm-4", 8], ["wd-calm-3-r", 8], ["wd-calm-4-r", 8],
+  ["wd-calm-1", 8], ["wd-calm-2", 8], ["wd-calm-1-r", 8], ["wd-calm-2-r", 8], ["wd-calm-3", 8], ["wd-calm-4", 8], ["wd-calm-3-r", 8], ["wd-calm-4-r", 8],
 ];
 const FFLX: Step[] = [
   ["ff-ready-1", 8], ["ff-ready-2", 8], ["ff-ready-1-r", 8], ["ff-ready-2-r", 8],
@@ -710,15 +710,15 @@ export const SONGS: readonly Song[] = [
     artist_zh: "小学 · 第三套广播体操",
     artist_en: "Morning exercises, primary school",
     videoId: "d45yMlMZFkc",
-    // (the teaching film, music and counting as every school played it; "预备节" ends at 19.8 s. Each
-    // section goes at a speed of its own: measured in the video three ways, 2026-12-30: the music's
-    // onsets, the picture on every count, and the voice counting, whose 三 and 七 fall on 3 and 7)
+    // (the teaching film, music and counting as every school played it. Each section goes at a speed of its own,
+    // measured in the video, 2026-12-30: the music's onsets, and the voice counting. Count 1 is where it says 一:
+    // measured again a day later on all three films, this one had been a beat early in every section)
     bpm: 130.03,
-    firstBeatMs: 19810,
+    firstBeatMs: 20271,
     beats: 544,
     tempos: [
-      [0, 130.03, 19810], [32, 130.01, 34594], [96, 130.02, 64135], [160, 123.96, 93683],
-      [224, 133.96, 124598], [288, 129.99, 153246], [352, 129.99, 182786], [416, 145.98, 212376], [480, 117, 238473],
+      [0, 130.03, 20271], [32, 130.01, 35056], [96, 130.02, 64597], [160, 123.96, 94167],
+      [224, 133.96, 125046], [288, 129.99, 153708], [352, 129.99, 183248], [416, 145.98, 212787], [480, 117, 238986],
     ],
     dance: QCYG,
     // (one from each half of it: enough to have the hang of the whole)
@@ -732,10 +732,14 @@ export const SONGS: readonly Song[] = [
     artist_zh: "中学 · 第三套广播体操",
     artist_en: "Morning exercises, secondary school",
     videoId: "T92MNRZHV1Y",
-    bpm: 130,
-    firstBeatMs: 19800,
+    // (its film, measured the same way, 2026-12-31; the cool-down slows down twice as it goes)
+    bpm: 132,
+    firstBeatMs: 26856,
     beats: 544,
-    tempos: [[0, 130, 19800]],
+    tempos: [
+      [0, 132, 26856], [32, 134, 41412], [96, 134, 70072], [160, 132, 98742], [224, 132, 127836], [288, 134, 156899],
+      [352, 132, 185583], [416, 140, 214671], [480, 128, 242099], [512, 123, 257101], [528, 120, 264906],
+    ],
     dance: WDQC,
     teach: ["wd-stretch-1", "wd-chest-2", "wd-kick-1", "wd-side-1", "wd-twist-1", "wd-jump-1"],
     difficulty: "medium",
@@ -747,10 +751,15 @@ export const SONGS: readonly Song[] = [
     artist_zh: "中学 · 第三套广播体操",
     artist_en: "Morning exercises, secondary school",
     videoId: "9Zow4nWG0kE",
-    bpm: 130,
-    firstBeatMs: 19800,
+    // (its film, measured the same way, 2026-12-31. The music is cut in the middle of 伸展运动, at beat 72: the
+    // part after it is a few hundredths of a second off the part before)
+    bpm: 134.5,
+    firstBeatMs: 25010,
     beats: 552,
-    tempos: [[0, 130, 19800]],
+    tempos: [
+      [0, 134.5, 25010], [32, 137.5, 39291], [72, 138, 56620], [96, 134, 67087], [160, 130, 95770], [224, 127, 125342],
+      [288, 127, 155597], [352, 127, 185865], [416, 144, 216097], [480, 122, 242800], [496, 122, 250718],
+    ],
     dance: FFLX,
     teach: ["ff-stretch-1", "ff-chest-2", "ff-kick-1", "ff-side-1", "ff-twist-2", "ff-jump-1"],
     difficulty: "medium",
