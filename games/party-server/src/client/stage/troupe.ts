@@ -9,6 +9,7 @@ import { Dancer, type FaceName } from "./dancer";
 import { playerDress } from "./dress";
 import { handsOf } from "./hands";
 import { WRONG_BONES, livePose } from "./live";
+import type { Look } from "../../shared/looks";
 import type { Pack } from "./pack";
 import { bow, rows, wings, type Line, type Spot } from "./places";
 import type { World } from "./world";
@@ -17,6 +18,8 @@ export interface PlayerNow {
   id: string;
   name: string;
   look: number;
+  /** a colour and a hat of their own instead: somebody from another of the site's games (act.ts) */
+  own?: Pick<Look, "color" | "hat">;
   team?: 0 | 1;
   /** how hard they're moving, 0 to 1, already calmed down between beats */
   e: number;
@@ -99,11 +102,11 @@ export class Troupe {
         if (this.reduced) m.born = local - 10_000;
       }
       m.gone = 0;
-      const key = `${p.look}|${p.team ?? ""}`;
+      const key = `${p.own ? `${p.own.color} ${p.own.hat}` : p.look}|${p.team ?? ""}`;
       if (key !== m.key) {
         if (m.key) m.hopV = Math.max(m.hopV, 1.8);
         m.key = key;
-        m.dancer.wear(playerDress(p.look, p.team));
+        m.dancer.wear(playerDress(p.own ?? p.look, p.team));
       }
       const far = Math.hypot(m.at.x - to.x, m.at.z - to.z);
       const k = this.reduced ? 1 : 1 - Math.exp(-dt * 6);
