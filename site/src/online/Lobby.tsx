@@ -1,4 +1,4 @@
-import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus } from "lucide-react";
+import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus, VolumeX } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID, isNewGame, type GameId } from "../games/registry";
 import { mod } from "../home/round";
@@ -31,6 +31,7 @@ import { useLastLook } from "./table/Serve";
 import { TableSign } from "./table/TableSign";
 import { useCrowd } from "./table/useCrowd";
 import { useTurning } from "./table/useTurning";
+import { useUnheard } from "./Unheard";
 import "./table/lobby.css";
 
 const NOBODY: SeatView[] = [];
@@ -175,6 +176,7 @@ function LobbyTable() {
     );
   const hostName = nameOf(host);
   const casting = !!mine?.watch;
+  const unheard = useUnheard();
   const wish = mine?.want === game.id;
   const fans = seats.filter((s) => s.want === game.id);
   // nobody else yet: the QR code is the table's centre until someone sits down (or the host would rather look round first)
@@ -329,6 +331,16 @@ function LobbyTable() {
         )}
         {mine && !calling && <Emotes seat={mine} onFire={frame.openFire} onLoud={frame.openLoud} />}
       </div>
+
+      {unheard && !casting && (
+        <div className="lobby-cast is-on" role="status">
+          <VolumeX size={18} aria-hidden="true" />
+          <span className="lobby-cast-text">
+            <strong>{zh ? "大屏还没有声音" : "The big screen is silent"}</strong>
+            <small>{zh ? "去点一下大屏，声音就都从那里出来" : "Go and tap it once: all the sound comes from there"}</small>
+          </span>
+        </div>
+      )}
 
       {casting && (
         <div className="lobby-cast is-on" role="status">

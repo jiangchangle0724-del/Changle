@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { sfx } from "../../lib/sfx";
 import { useCue } from "../../online/RoomContext";
 import type { FreezeView } from "../../shared/protocol";
-import { joinNames, RoundTag, TvClock, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
+import { joinNames, RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { colorOf } from "../dj/crowd/who";
 import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
@@ -28,6 +28,8 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
   const { tempo, cutAt, part, fooled } = useRound(v, lang, sound);
   const view = useRef<HTMLDivElement>(null);
   const club = useRef<ClubHandle | null>(null);
+  // (caught, one after another, while the room holds its breath: their own phones say it when there is no big screen)
+  useArrivals(v.phase === "freeze" || v.phase === "check" ? v.moved : [], sound, () => sfx.wrong());
   useCue(v.phase === "result" && v.moved.length > 0, () => {
     if (sound) sfx.sadTrombone(0.7);
   });

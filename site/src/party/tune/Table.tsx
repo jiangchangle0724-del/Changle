@@ -19,6 +19,7 @@ import { needleDrop, scratchVoice } from "./deckSound";
 import { FLIGHT, useFlight, type From } from "./flight";
 import { Four } from "./Four";
 import { HANDS_OFF, useLifting } from "./lifting";
+import { under, useSaid } from "./letters";
 import type { Dressed } from "./looks";
 import { clipSeconds, hookOf, playClip, tuneChoice, useSongAudio } from "./parts";
 import { SongPlayer } from "./player";
@@ -89,6 +90,7 @@ type Props = {
 export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, setScores, saved, eager = false, keepWith, from, onRound, onWrong, onDead, onEnd }: Props) {
   const { lang, setSound } = useStore();
   const zh = lang === "zh";
+  const say = useSaid();
   const solo = people.length < 2;
   const looks = useLooks(people);
 
@@ -599,7 +601,8 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
     step === "answer" ? "held" : step === "wrong" || flash ? "wrong" : step === "right" || step === "reveal" ? (got?.pts ? "right" : "over") : step === "paused" || (step === "play" && !on) ? "idle" : "play";
   const hand = who ? looks.get(who)?.color : undefined;
   const shown = step === "reveal" && track;
-  const title = track ? (tune ? tuneChoice(track.id, zh) : { t: track.t, a: track.by, ae: track.byEn }) : null;
+  const said = track && !tune ? say(track.id, track.t) : null;
+  const title = track ? (said ? { t: said.t, a: track.by, ae: under(said, track.byEn) } : tuneChoice(track.id, zh)) : null;
   const by = title ? (zh ? title.a : title.ae) : "";
   const inside = step === "play" || step === "answer" || step === "wrong" || step === "paused";
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? "";

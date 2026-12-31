@@ -83,6 +83,9 @@ export async function openRoom(base = location.origin, opts: { hostPlays?: boole
   return code;
 }
 
+/** 主机自己往下走的那几句，说之前房间在哪一步。 */
+const FROM: Partial<Record<HostAction['type'], RoomView['phase']>> = { PLAY: 'countdown', FINISH: 'playing' };
+
 export class HostLink {
   readonly peers = new Map<string, PadPeer>();
   room: RoomView | null = null;
@@ -92,6 +95,12 @@ export class HostLink {
   /** 每条直连在 answer 装好之前收到的 ICE 候选；换了新连接旧的自然作废。 */
   private readonly earlyIce = new WeakMap<RTCPeerConnection, RTCIceCandidateInit[]>();
   private pingTimer: ReturnType<typeof setInterval>;
+  /**
+   * 倒数完了、这一局完了，是主机自己往下走的，没有人会再按一遍：记着，断过线、连回来一看房间还在原地，就再说一遍。
+   * （12-31：说的那一下线正好断着，倒数停在「1」就再也不动了。）
+   */
+  private owed: HostAction | null = null;
+  private fresh = false;
   /** 测试用：true 时不发 offer，所有手柄都走中转。 */
   forceRelay = false;
 
@@ -105,7 +114,10 @@ export class HostLink {
     this.sock = new RoomSocket(
       () => wsUrl(code, key ? { role: 'host', key } : { role: 'host' }, base),
       (m) => this.onMsg(m),
-      (open) => this.ev.onSocket?.(open),
+      (open) => {
+        this.fresh = open;
+        this.ev.onSocket?.(open);
+      },
     );
     this.pingTimer = setInterval(() => this.pingAll(), PING_MS);
   }
@@ -115,6 +127,7 @@ export class HostLink {
   }
 
   act(action: HostAction): void {
+    this.owed = FROM[action.type] ? action : null;
     this.sock.send({ t: 'act', action });
   }
 
@@ -171,6 +184,9 @@ export class HostLink {
       case 'room':
         this.room = m.room;
         this.syncPeers(m.room);
+        if (this.owed && m.room.phase !== FROM[this.owed.type]) this.owed = null;
+        else if (this.owed && this.fresh) this.sock.send({ t: 'act', action: this.owed });
+        this.fresh = false;
         this.ev.onRoom?.(m.room);
         return;
       case 'relay': {

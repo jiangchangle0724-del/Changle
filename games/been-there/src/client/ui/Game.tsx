@@ -24,6 +24,7 @@ import { ChevronIcon } from "./icons";
 import { CardFace, MoneyFx, RollMoment, cardThisTurn, useFresh } from "./Moments";
 import { Police, doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
+import { MidnightCall } from "./Midnight";
 import { DealCall } from "./Deal";
 import { Turn, useTurn } from "./Turn";
 import { NewsBanner } from "./News";
@@ -172,6 +173,7 @@ export function Game({ v }: { v: RoomView }) {
           <Board v={v} finale={s.winner ?? 0} />
         </main>
         <PhoneFinale v={v} />
+        <MidnightCall v={v} />
         {side && <FullscreenButton onGuide={() => setFsGuide(true)} />}
         {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
         <SpeedMeter />
@@ -313,6 +315,7 @@ export function Game({ v }: { v: RoomView }) {
       {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
       {!ride && <RollMoment v={v} />}
       <SetCall v={v} />
+      <MidnightCall v={v} />
       <DealCall v={v} />
       {dancingHere && <SambaLesson v={v} size="full" />}
       {/* (with the money: this team's ride's stamp, another team's token landing here; the later of

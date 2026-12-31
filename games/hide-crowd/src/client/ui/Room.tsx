@@ -31,7 +31,7 @@ import { TurnHint, useTurned } from "./Sideways";
 import { TodayPage, TodayResult } from "./Today";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
-import { audible, hushMusic, installAudioUnlock, loadVoices, watchAudible } from "../sound";
+import { audible, hushMusic, installAudioUnlock, loadVoices, setElsewhere, watchAudible } from "../sound";
 import { RoomClock, type Placed } from "../clock";
 import { LineKeeper, NO_LINE, picturesASecond, type NetStats } from "../line";
 import { Rules } from "./Rules";
@@ -293,7 +293,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   const picked = view && view.phase === "lobby" ? ARENAS.filter((arena) => view.arenaVotes[arena] > 0).sort((a, b) => view.arenaVotes[b] - view.arenaVotes[a]) : [];
   usePlacesAhead(!!view && view.phase !== "playing", next ? [next] : picked);
   // a big screen tells the room whether its sound can be heard (it has been clicked, and is on), now
-  // and after every reconnection: the phones say the announcer's calls for one that can't
+  // and after every reconnection: the phones are silent for it, and the host's says so for one that can't
   const online = session.status === "online";
   useEffect(() => {
     if (props.role !== "screen" || !online) return;
@@ -320,8 +320,22 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   return <PhoneInRoom {...props} session={session} table={table} fatalText={fatalText} />;
 }
 
+/** The big screen has been gone this long before the phones sound again: one opened again, or off its Wi-Fi for a moment, is back by then. */
+const TV_GONE_MS = 8_000;
+/** With a big screen in the room the sound is there, and this phone is silent (sound.ts). */
+function useQuiet(screens: number): void {
+  const there = screens > 0;
+  useEffect(() => {
+    if (there) return setElsewhere(true);
+    const timer = window.setTimeout(() => setElsewhere(false), TV_GONE_MS);
+    return () => window.clearTimeout(timer);
+  }, [there]);
+  useEffect(() => () => setElsewhere(false), []);
+}
+
 function PhoneInRoom(props: Omit<Parameters<typeof PhoneRoom>[0], "wardrobe">) {
   useLineTold(props.session);
+  useQuiet(props.session.view?.screens ?? 0);
   return <PhoneRoom {...props} wardrobe={useWardrobe(props.session)} />;
 }
 
@@ -577,6 +591,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         fullscreen={fullscreen.available ? fullscreen : undefined}
         homeScreen={home.wanted}
         screenHref={view && !solo ? screenUrl(view.code, table) : null}
+        tvSound={!solo && (view?.screens ?? 0) > 0}
         line={solo || session.status !== "online" ? 0 : session.net.ms}
         uneven={session.net.uneven}
         pictures={playing ? picturesASecond() : 0}

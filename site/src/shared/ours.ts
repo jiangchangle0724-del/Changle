@@ -49,7 +49,7 @@ export function deckOf(put: { pid: string; song: Song }[], rand: () => number): 
 }
 
 /** records whose songs stand out among any others: a carol beside three love songs answers itself */
-export const APART = ["xmas", "cny", "kids"];
+export const APART = ["xmas", "cny", "kids", "xmas-en", "kids-en"];
 type Lists = Record<string, readonly number[]>;
 const sets = new WeakMap<Lists, { rest: Set<number>; apart: Set<number>[] }>();
 /** The songs people know that could be mistaken for this one: on our records, a carol's among the carols. */

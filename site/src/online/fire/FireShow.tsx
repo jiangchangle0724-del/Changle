@@ -7,6 +7,7 @@ import { holdBackground } from "../../lib/music";
 import { audioRunning, haptic } from "../../lib/sfx";
 import { Tick } from "../../lib/tick";
 import { midnightOf } from "../../shared/dj/midnight";
+import { isNye } from "../../shared/eve";
 import { SEAT_COLORS } from "../../shared/looks";
 import { THROWS, type SeatView, type Throw } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -17,7 +18,7 @@ import { CITY, type Fire } from "./Fireworks";
 import { playSong } from "./music";
 import { crowdDoes, PLACES, placePic, SAYS, THINGS } from "./says";
 import { openSky, type Shape, type Sky } from "./sky";
-import { beat, boom, brim, chord, hear, whistle } from "./sound";
+import { beat, boom, brim, chord, hear, lastTick, whistle, yearBells } from "./sound";
 import { openThings, picOf, type Things } from "./things";
 import "./fire.css";
 import "./places.css";
@@ -29,6 +30,20 @@ const LEAST = 16_000;
 const EVE_LEAST = 24_000;
 const QUIET = 7_000;
 const MOST = 180_000;
+/** as one part of 零点节目 (../eve), with more to come after it: the new year's sky, and the toast (which is over once the screen is full of beer) */
+const BIG_LEAST = 30_000;
+const BIG_MOST = 95_000;
+const OVER_MOST = 70_000;
+const BRIM_MS = 6000;
+/** a rocket is this long on its way: the year's own leaves before the year does, and opens with it */
+const CLIMB_MS = 620;
+/** 跨年's last minute: what to do meanwhile, from how many seconds before */
+const LAST: readonly { from: number; zh: string; en: string }[] = [
+  { from: 61, zh: "最后一分钟，都到这边来", en: "One minute to go. Everyone over here" },
+  { from: 45, zh: "手里的杯子倒满", en: "Fill your glass" },
+  { from: 30, zh: "第一句新年快乐，想好对谁说了吗", en: "Who gets your first Happy New Year?" },
+  { from: 17, zh: "准备，一起倒数", en: "Get ready to count" },
+];
 /** a finger can send this many a second */
 const APART = 115;
 /** 干杯: how many mugs fill the screen, and how many more for each person who can throw one */
@@ -60,18 +75,23 @@ function lineUp(seats: SeatView[], middle: string, wide: boolean) {
  * With a TV at the table it all happens there, and only there (Steve, 2026-12-25: 「有连接电视的情况下，这些音效弹幕都只会出现在电视大屏幕」):
  * a phone has the same place, quiet, and what its finger throws leaves by the top of it.
  */
-export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen: boolean; onDone: () => void }) {
+export default function FireShow({ fire, screen, past = false, onDone }: { fire: Fire; screen: boolean; /** 零点节目 has gone on to what comes next */ past?: boolean; onDone: () => void }) {
   const { room, me, now, act } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
   // the year turning: ten to one, and then its number over the words
   const [year] = useState(() => (fire.eve ? midnightOf(fire.eve) : null));
   const from = year ? 10 : 3;
-  const least = year ? EVE_LEAST : LEAST;
+  /** New Year's Eve, with more to come after it (../eve): its last minute, and a bigger sky */
+  const big = !!fire.eve && isNye(fire.eve);
+  const least = big ? BIG_LEAST : year ? EVE_LEAST : LEAST;
+  const most = big ? BIG_MOST : fire.over ? OVER_MOST : MOST;
   const say = year?.hello ?? SAYS[fire.say].say;
   const toy = year?.kind ?? SAYS[fire.say].art;
   const where = fire.eve ? "newyear" : fire.say;
   const place = PLACES[where];
+  /** the host's phone during 零点节目 has a row of its own up there (../eve/EvePhone.tsx): next, and stop */
+  const runs = !screen && room?.host === me && !!room.eve?.show;
   /** the TV has it: this phone only throws */
   const [far] = useState(() => !screen && onTv(room));
   /** what the next tap throws */
@@ -99,8 +119,8 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const sky = useRef<Sky | null>(null);
   const things = useRef<Things | null>(null);
   const calm = useMemo(reduced, []);
-  // a table with a TV hears it there; without one, or one that nothing can be heard from, from the phones
-  const loud = sound && (!far || !!room?.mute);
+  // a table with a TV hears it there; without one, from the phones
+  const loud = sound && !far;
   const heard = useRef(loud);
   heard.current = loud;
   const last = useRef({ spark: 0, mine: 0, flash: 0 });
@@ -142,6 +162,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
             if (heard.current && audioRunning()) brim();
           }, 900);
           window.setTimeout(() => setLevel(0), 2500);
+          if (fire.over) window.setTimeout(() => setStep("out"), BRIM_MS);
           window.setTimeout(() => {
             setOver(false);
             mugs.current = 0;
@@ -149,7 +170,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
         }
       }
     },
-    [all, where],
+    [all, where, fire.over],
   );
 
   // the clock: everyone's is the table's
@@ -166,10 +187,15 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (step !== "count" || left > from || left < 1) return;
-    haptic(left === 1 ? 24 : 14);
-    if (heard.current && audioRunning()) beat(Math.min(left, 3));
+    if (step !== "count" || left > (big ? 60 : from) || left < 1) return;
+    if (left <= from) haptic(left === 1 ? 24 : 14);
+    if (!heard.current || !audioRunning()) return;
+    if (big) lastTick(left);
+    else beat(Math.min(left, 3));
   }, [left, step]);
+  useEffect(() => {
+    if (past) setStep("out");
+  }, [past]);
 
   useEffect(() => {
     if (calm || !canvas.current || !air.current) return;
@@ -239,13 +265,13 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     const late = Math.max(0, now() - fire.at);
     const began = performance.now() - late;
     haptic([40, 60, 90]);
-    if (heard.current && audioRunning() && (screen || me === fire.pid || me === room?.host)) chord();
+    if (heard.current && audioRunning() && (screen || me === fire.pid || me === room?.host)) (big ? yearBells : chord)();
     const ids: number[] = [window.setTimeout(() => setRead(true), 3600)];
     if (far) {
       // (the TV says when it's over; here, a while after this finger has stopped)
       const end = window.setInterval(() => {
         const t = performance.now();
-        if ((t - began > least && t - last.current.spark > QUIET + 1500) || t - began > MOST) setStep("out");
+        if ((t - began > least && t - last.current.spark > QUIET + 1500) || t - began > most) setStep("out");
       }, 400);
       return () => {
         ids.forEach((id) => window.clearTimeout(id));
@@ -259,13 +285,22 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     order.forEach(({ s, i }, n) => {
       const x = wide.length < 2 ? 0.5 : 0.12 + (0.76 * i) / (wide.length - 1);
       // (everybody's own is what this place is for; the first of all a star in the sky, or a heart)
+      if (big && !n) return; // (the year itself has the middle of the sky)
       ids.push(window.setTimeout(() => send(s.id, n ? x : 0.5, n ? 0.25 + ((i * 7) % 5) * 0.036 : 0.21, n && place.drawn ? { w: place.first[n % 3] } : n ? {} : { shape: fire.say === "thanks" ? "heart" : "star", size: 1.45 }), Math.max(0, n * 170 - late)));
     });
     if (place.drawn && order[0]) ids.push(window.setTimeout(() => send(order[0].s.id, 0.5, 0.3, { w: place.first[0] }), Math.max(0, 700 - late)));
     // and again, until the sky is full: a table of two has a birthday too, and a year begins once (the same ones on every screen)
-    for (let n = order.length; order.length && n < (year ? 30 : 9); n++) {
+    for (let n = order.length; order.length && n < (big ? 78 : year ? 30 : 9); n++) {
       const { s } = order[n % order.length];
       ids.push(window.setTimeout(() => send(s.id, 0.1 + ((n * 37) % 80) / 100, 0.15 + ((n * 23) % 27) / 100, place.drawn ? { w: place.first[n % 4] } : n % 6 === 5 ? { size: 1.3 } : {}), Math.max(n * 40, order.length * 170 + (n - order.length) * 230 - late)));
+    }
+    // the new year's own: a curtain of gold over the whole town, hearts, and all of it at once to end with
+    if (big && order.length) {
+      const shot = (ms: number, x: number, y: number, more: { shape?: Shape; size?: number }) => ids.push(window.setTimeout(() => send(order[Math.floor(x * order.length)].s.id, x, y, more), Math.max(0, ms - late)));
+      for (let i = 0; i < 9; i++) shot(6200 + i * 130, 0.1 + i * 0.1, 0.16 + (i % 2) * 0.05, { shape: "willow", size: 1.25 });
+      for (let i = 0; i < 5; i++) shot(12_400 + i * 240, 0.18 + i * 0.16, 0.24 - (i % 2) * 0.06, { shape: "heart", size: 1.2 });
+      for (let i = 0; i < 9; i++) shot(17_800 + i * 110, 0.9 - i * 0.1, 0.15 + (i % 3) * 0.04, { shape: "willow", size: 1.35 });
+      for (let i = 0; i < 22; i++) shot(22_600 + i * 120, 0.08 + ((i * 37) % 85) / 100, 0.12 + ((i * 23) % 26) / 100, { size: 1.1 + (i % 4) * 0.12, ...(i % 5 === 4 ? { shape: "star" as const } : {}) });
     }
     // while nobody taps, one now and then
     const idle = window.setInterval(() => {
@@ -277,7 +312,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     const over = window.setInterval(() => {
       const t = performance.now();
       if (busy.current) return;
-      if ((t - began > least && t - last.current.spark > QUIET) || t - began > MOST) setStep("out");
+      if ((t - began > least && t - last.current.spark > QUIET) || t - began > most) setStep("out");
     }, 400);
     return () => {
       ids.forEach((id) => window.clearTimeout(id));
@@ -286,6 +321,30 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
+  // the year is written in the sky the moment it begins
+  useEffect(() => {
+    if (!big || !year || far || calm) return;
+    const ms = fire.at - now() - CLIMB_MS;
+    if (ms < -1500) return;
+    const id = window.setTimeout(() => {
+      const box = root.current;
+      if (!box) return;
+      const [w, h] = [box.offsetWidth, box.offsetHeight];
+      sky.current?.launch({ from: [w / 2, h * 0.7], to: [w / 2, h * (screen ? 0.3 : 0.27)], color: "#ffd36b", shape: "text", text: year.word.en, size: 1 });
+    }, Math.max(0, ms));
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // 新年快乐, to each of them by name
+  const [whom, setWhom] = useState(-1);
+  useEffect(() => {
+    if (!big || far || step !== "on" || !all.length) return;
+    const look = () => setWhom(Math.floor(((now() - fire.at) / 1000 - 7) / 1.7));
+    const id = window.setInterval(look, 200);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const named = whom >= 0 && whom < all.length ? all[whom] : null;
   useEffect(() => {
     if (step !== "out") return;
     const id = window.setTimeout(onDone, GONE_MS);
@@ -300,10 +359,10 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     if (screen) setTapped(true);
     send(e.pid, e.x, e.y, { w: e.w });
   });
-  // its music, from the moment it begins (a year turning has the night's own)
+  // its music, from the moment it begins; Auld Lang Syne comes in as the first bells ring out (除夕 has the night's own)
   useEffect(() => {
-    if (!loud || fire.eve || step === "out") return;
-    return playSong(fire.say, () => (now() - fire.at) / 1000);
+    if (!loud || (fire.eve && !big) || step === "out") return;
+    return playSong(fire.say, () => (now() - fire.at) / 1000 - (big ? 3.2 : 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loud, step === "out"]);
 
@@ -374,7 +433,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const here = (el: HTMLImageElement | null) => void (el?.complete && el.naturalWidth && setCome(true));
   const tray = [...place.first, ...THROWS.filter((t) => !place.first.includes(t))];
   return (
-    <div className={`fire ${screen ? "is-screen" : ""}`} ref={root} data-step={step} data-read={read || undefined} data-place={where} data-far={far || undefined} style={{ ["--level" as string]: level } as CSSProperties}>
+    <div className={`fire ${screen ? "is-screen" : ""}`} ref={root} data-step={step} data-read={read || undefined} data-place={where} data-big={big || undefined} data-runs={runs || undefined} data-far={far || undefined} style={{ ["--level" as string]: level } as CSSProperties}>
       <div className="fire-night" aria-hidden="true" />
       {place.drawn ? (
         <picture className="fire-place" data-late={!come || undefined}>
@@ -389,17 +448,32 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
       <div className="fire-light" ref={light} aria-hidden="true" />
       <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : year ? `${year.word[lang]}, ` : ""}${words}`}>
         {step === "count" ? (
-          left <= from && left > 0 && (
+          left <= from && left > 0 ? (
             <b key={left} className="fire-count tabular">
               {left}
             </b>
+          ) : (
+            big && left > from && left <= LAST[0].from && (
+              <span className="fire-last" style={{ ["--go" as string]: Math.min(1, left / 60) } as CSSProperties}>
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle cx="60" cy="60" r="54" />
+                  <circle cx="60" cy="60" r="54" pathLength={1} />
+                </svg>
+                <b className="tabular">{left}</b>
+                <span>{LAST.filter((l) => left <= l.from).at(-1)![lang]}</span>
+              </span>
+            )
           )
         ) : (
           <>
             {(one || year) && <span className={year ? "fire-year" : "fire-name"}>{year ? year.word[lang] : one!.name}</span>}
             <strong style={{ ["--em" as string]: zh ? words.length : words.length * 0.78 } as CSSProperties}>{words}</strong>
             {mine && <small>{zh ? "全桌给你放的" : "All of this is for you"}</small>}
-            {screen && !calm && <small data-gone={tapped || undefined}>{zh ? "大家点手机，一起扔" : "Tap your phones, everyone"}</small>}
+            {big && named ? (
+              <em key={named.id} style={{ color: SEAT_COLORS[seatColor(named)] }}>{zh ? `新年快乐，${named.name}` : `Happy New Year, ${named.name}`}</em>
+            ) : (
+              screen && !calm && <small data-gone={tapped || undefined}>{big ? (zh ? "大家点手机，一起放" : "Tap your phones, everyone") : zh ? "大家点手机，一起扔" : "Tap your phones, everyone"}</small>
+            )}
           </>
         )}
       </div>
@@ -446,14 +520,14 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
             </div>
           )}
           {step === "on" && read && (
-            <button type="button" className="fire-keep" aria-busy={keeping === "busy" || undefined} onClick={() => void keep()}>
+            <button type="button" className="fire-keep" aria-busy={keeping === "busy" || undefined} aria-label={zh ? "存下这一刻" : "Keep this"} onClick={() => void keep()}>
               <Camera size={19} aria-hidden="true" />
-              {keeping === "failed" ? (zh ? "没做出来，再试" : "Try again") : keeping ? (zh ? "正在做图" : "One moment") : zh ? "存下这一刻" : "Keep this"}
+              {!runs && (keeping === "failed" ? (zh ? "没做出来，再试" : "Try again") : keeping ? (zh ? "正在做图" : "One moment") : zh ? "存下这一刻" : "Keep this")}
             </button>
           )}
-          <button type="button" className="fire-out" aria-label={zh ? "不看了，回到桌上" : "Back to the table"} onClick={() => setStep("out")}>
+          {!runs && <button type="button" className="fire-out" aria-label={zh ? "不看了，回到桌上" : "Back to the table"} onClick={() => setStep("out")}>
             <X size={22} aria-hidden="true" />
-          </button>
+          </button>}
         </>
       )}
     </div>

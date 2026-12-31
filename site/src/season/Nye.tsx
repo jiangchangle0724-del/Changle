@@ -1,19 +1,24 @@
-import { Tv } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { PartyPopper, Tv } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { isNewGame, type GameMeta } from "../games/registry";
-import { ART } from "../lib/art";
+import { ART, art } from "../lib/art";
 import { setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
 import { back, go } from "../router";
 import { usePenaltyText, useStore } from "../store";
+import { Button } from "../ui/Button";
 import { GameHeader } from "../ui/GameHeader";
 import { Tabs } from "../ui/Tabs";
 import { Tile } from "../ui/Tile";
 import { Countdown, newYear } from "./NyeClock";
 import { ANYONE, NyeSky } from "./NyeSky";
-import { nye, tonight, withKids } from "./nyeText";
+import { NyeSign } from "./NyeSign";
+import { nye, PLAN, tonight, withKids } from "./nyeText";
 import { Share, useClock } from "./shared";
 import "./nye.css";
+
+const loadStart = () => import("../online/StartSheet");
+const StartSheet = lazy(() => loadStart().then((m) => ({ default: m.StartSheet })));
 
 const link = "https://changle.ca/nye?from=";
 /** as many as stand on a phone's shore */
@@ -32,6 +37,35 @@ function Scene() {
   );
 }
 
+/** What midnight is at a table, part by part (online/eve), and the way to one. */
+function Plan() {
+  const { lang, tr } = useStore();
+  const [start, setStart] = useState<{ open: boolean } | null>(null);
+  return (
+    <section className="nye-plan">
+      <h2>{tr(nye.plan)}</h2>
+      <p>{tr(nye.planHow)}</p>
+      <ol>
+        {PLAN.map((p) => (
+          <li key={p.name.en}>
+            {p.art ? <img src={art("thumb", p.art)} alt="" width={288} height={288} loading="lazy" draggable={false} /> : <i aria-hidden="true" />}
+            <span>{p.name[lang]}</span>
+          </li>
+        ))}
+      </ol>
+      <Button block size="lg" icon={PartyPopper} onClick={() => setStart({ open: true })}>
+        {tr(nye.planGo)}
+      </Button>
+      <small>{tr(nye.planNote)}</small>
+      {start && (
+        <Suspense fallback={null}>
+          <StartSheet open={start.open} onClose={() => setStart({ open: false })} at="own" onPlay={(id) => go({ kind: "game", id })} />
+        </Suspense>
+      )}
+    </section>
+  );
+}
+
 export default function Nye() {
   const { lang, tr, players, setFamily } = useStore();
   const { isCustom } = usePenaltyText();
@@ -47,6 +81,8 @@ export default function Nye() {
   return (
     <div className="nye">
       <Scene />
+      <Plan />
+      <NyeSign />
       <section className="nye-games">
         <h2>{tr(nye.games)}</h2>
         <Tabs

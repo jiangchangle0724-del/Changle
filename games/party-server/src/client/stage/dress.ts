@@ -136,6 +136,7 @@ export function playerDress(look: number | Pick<Look, "color" | "hat">, team?: 0
     waist: team === undefined ? c : WHITE,
     shoe: team === undefined ? c : TEAM_TOPS[team],
     sole: "#f7f5ff",
-  }, { stripe: team === undefined ? c : WHITE, ...(["leaf", "frog", "cap", "headband", "beanie", "cowboy"].includes(l.hat) ? { without: ["pip"] } : {}) });
+    // (a king lent by another game: the crown has to shine from across the room)
+  }, { ...(typeof look !== "number" && l.hat === "crown" ? { finish: { gold: [0.34, 0.3, 0.34] } } : {}), stripe: team === undefined ? c : WHITE, ...(["leaf", "frog", "cap", "headband", "beanie", "cowboy"].includes(l.hat) ? { without: ["pip"] } : {}) });
 }
 export const everyLook = () => LOOKS.map((_, k) => playerDress(k));

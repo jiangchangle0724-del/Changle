@@ -16,6 +16,3 @@ export function isTv(room: RoomView | null | undefined, me: string | null): bool
 
 /** Does what people throw at the table (a shout, a line, a sound) come up on this phone? With a big screen it is there, and nowhere else (Steve, 2026-12-25). */
 export const hasNoise = (room: RoomView | null | undefined, me: string | null) => !!room && (!onTv(room) || watches(room, me));
-
-/** ...and is it heard on this phone? Where it comes up, and on every phone while no big screen here can be heard (tv/mute.ts). */
-export const hears = (room: RoomView | null | undefined, me: string | null) => hasNoise(room, me) || !!room?.mute;

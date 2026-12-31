@@ -1,8 +1,9 @@
-import { ArrowRight, Drum, Eye, Flag, GlassWater, Minus, Plus, RefreshCw, ThumbsDown } from "lucide-react";
+import { ArrowRight, Drum, Eye, Flag, GlassWater, Minus, Music, Plus, RefreshCw, ThumbsDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { COMMANDS, commandText, fateText, offerThree, ownText, seasonOf, type Heat } from "../../data/king";
+import { danceById, danceText } from "../../data/kingDance";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GAME_BY_ID } from "../../games/registry";
 import { seatArt, warm } from "../../games/rogueArt";
@@ -16,6 +17,8 @@ import { Tick } from "../../lib/tick";
 import { PlayersAs, usePenaltyText, useStore } from "../../store";
 import { Choose, type Given } from "./Choose";
 import { Court, type CourtRef, type Show } from "./Court";
+import { castOf, DanceAct, NO_STAGE } from "./DanceAct";
+import { DanceAgain, DanceMark } from "./DanceSheet";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
@@ -45,8 +48,10 @@ type Kept = {
   offer: string[];
   used: string[];
   seen: string[];
-  /** `fate`: where the reels stop, for an order left to them */
-  order: { id?: string; own?: string; nums: number[]; fate?: number[] } | null;
+  /** `fate`: where the reels stop, for an order left to them; `dance`: they dance it (`all`: everyone) */
+  order: { id?: string; own?: string; dance?: string; all?: true; nums: number[]; fate?: number[] } | null;
+  /** they've danced this one */
+  danced?: boolean;
   /** who's done with this order without doing it */
   settled: string[];
   revolt: { id: string; wins: boolean } | null;
@@ -199,23 +204,28 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
 
   /* ——— the order ——— */
   const give = (o: Given) => {
-    if ("id" in o) meet(o.id);
+    const id = "id" in o ? o.id : "dance" in o ? `dn-${o.dance}` : undefined;
+    if (id) meet(id);
+    const everyone = "dance" in o && o.all;
+    const nums = everyone ? ids.map((_, i) => i + 1) : o.nums;
     const reels = "id" in o ? byId.get(o.id)?.fate?.reels : undefined;
     const fate = reels?.map((reel) => Math.floor(Math.random() * reel.length));
     patch((g) => {
       const calls = { ...g.calls };
-      for (const x of o.nums) {
+      for (const x of everyone ? [] : nums) {
         const id = holderOf(g.hand, x);
         if (id) calls[id] = (calls[id] ?? 0) + 1;
       }
-      return { phase: "call", order: { ...o, ...(fate ? { fate } : {}) }, calls, settled: [], revolt: null, used: "id" in o ? [...g.used, o.id].slice(-120) : g.used };
+      return { phase: "call", order: { ...o, nums, ...(fate ? { fate } : {}) }, danced: false, calls, settled: [], revolt: null, used: id ? [...g.used, id].slice(-120) : g.used };
     });
   };
   const cmd = g.order?.id ? byId.get(g.order.id) : undefined;
-  const words: T | null = g.order ? (cmd ? (cmd.fate ? fateText(cmd.fate, g.order.fate ?? []) : commandText(cmd, pen.isCustom)) : ownText(g.order.own ?? "", g.order.nums.length)) : null;
+  const dance = danceById(g.order?.dance);
+  const all = !!g.order?.all;
+  const words: T | null = g.order ? (dance ? danceText(dance, all ? "all" : g.order.nums.length) : cmd ? (cmd.fate ? fateText(cmd.fate, g.order.fate ?? []) : commandText(cmd, pen.isCustom)) : ownText(g.order.own ?? "", g.order.nums.length)) : null;
   const seconds = words ? durationOf(words) : null;
   const called = (g.order?.nums ?? []).map((x) => ({ n: x, id: holderOf(g.hand, x)! })).filter((c) => c.id);
-  const people: Named[] = called.map((c) => ({ n: c.n, name: nameOf(c.id), color: colors[c.id] }));
+  const people: Named[] = all ? [] : called.map((c) => ({ n: c.n, name: nameOf(c.id), color: colors[c.id] }));
   const [found, setFound] = useState(false);
   const [camera, keepsake] = useKeep(court);
   const fate = useMemo(() => (cmd?.fate ? { tease: { zh: cmd.zh, en: cmd.en }, reels: cmd.fate.reels, at: cmd.fate.reels.map((_, i) => g.order?.fate?.[i] ?? 0) } : undefined), [cmd, g.order]);
@@ -224,6 +234,19 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
     if (g.phase === "order" || g.phase === "draw") setFound(false);
   }, [g.phase]);
   const left = called.filter((c, i) => !g.settled.includes(c.id) && called.findIndex((x) => x.id === c.id) === i);
+  // 一起跳: its stage is over the court (`up`), or getting ready behind it
+  const [showing, setShowing] = useState(false);
+  const [take, setTake] = useState(0);
+  // (the moves have been taught: once more is straight to the music)
+  const [taught, setTaught] = useState("");
+  const dancing = showing && g.phase === "call" && !!dance;
+  const [lost, setLost] = useState(false);
+  const danceOff = (how: "done" | "lost") => {
+    setLost(how === "lost");
+    setShowing(false);
+    setTake((n) => n + 1);
+    patch({ danced: true });
+  };
 
   const nextRound = () => {
     setOut(null);
@@ -278,7 +301,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
               ? { at: "toss", king: king!, rebel: g.revolt.id, wins: g.revolt.wins }
               : g.phase === "cheer"
                 ? { at: "cheer", king: king! }
-                : { at: "call", king: king!, called };
+                : { at: "call", king: king!, called, ...(all ? { all } : {}), ...(dance && g.danced ? { danced: true } : {}) };
   const onDone = (at: Show["at"]) => {
     const next = { crown: crowned, call: () => setFound(true), toss: tossed, cheer: nextRound }[at as "crown"];
     // (with motion reduced the stage jumps to the end: still time to read who it is)
@@ -316,10 +339,15 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
     say = zh ? <><Name id={king} />，下旨吧</> : <>Your order, <Name id={king} />?</>;
     hint = zh ? "手机给国王，挑一道，点号，盖章" : "Hand the king the phone: pick, call numbers, seal";
   } else if (g.phase === "call") {
-    sayKey = found ? "found" : "hunt";
-    if (!found) say = zh ? `谁是 ${called.map((c) => c.n).join("、")} 号？` : called.length > 1 ? `Who are ${called.map((c) => c.n).join(" and ")}?` : `Who's No. ${called[0]?.n}?`;
+    sayKey = found ? (dance && g.danced ? "danced" : "found") : "hunt";
+    if (dance && g.danced && found) {
+      say = lost ? NO_STAGE.say[lang] : zh ? "跳得怎么样？" : "How was that?";
+      hint = lost ? NO_STAGE.hint[lang] : zh ? "算不算数，国王说了算" : "The king says if it counts";
+    } else if (all) say = found ? (zh ? "跟着国王跳！" : "Follow the king!") : zh ? "全体起立！" : "Everyone up!";
+    else if (!found) say = zh ? `谁是 ${called.map((c) => c.n).join("、")} 号？` : called.length > 1 ? `Who are ${called.map((c) => c.n).join(" and ")}?` : `Who's No. ${called[0]?.n}?`;
     else if (self) say = zh ? "国王点到了自己！" : "The king's own number!";
     else say = <>{[...new Set(called.map((c) => c.id))].map((id, i) => <span key={id}>{i > 0 && (zh ? "、" : " & ")}<Name id={id} /></span>)}{zh ? "，接旨！" : ", you're up!"}</>;
+    if (dance && found && !g.danced && left.length) hint = zh ? "手机立起来，让大家都看得见" : "Prop me up where everyone can see";
   } else if (g.phase === "judge") {
     say = zh ? "谁不做？" : "Who won't?";
   } else if (g.phase === "toss" && landed) {
@@ -369,7 +397,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: sayKey === "king" ? 0.42 : 0.12 }}>
               <Say className={`kg-say${sayKey === "king" || sayKey === "won" ? " is-big" : ""}`}>{say}</Say>
-              {hint && <p className="kg-hint">{hint}</p>}
+              {hint && <p className={dance ? "kg-hint is-dance" : "kg-hint"}>{hint}</p>}
             </motion.div>
           </AnimatePresence>
           {g.phase === "draw" && out === null && (
@@ -379,7 +407,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
               ))}
             </p>
           )}
-          {camera(g.phase === "call" && told && words && king ? { words, from: cmd?.from, people, king: { id: king, name: nameOf(king) }, guests, called } : null)}
+          {camera(g.phase === "call" && told && words && king ? { words, from: cmd?.from, people, king: { id: king, name: nameOf(king) }, guests, called, all } : null)}
         </div>
 
         <Court
@@ -390,6 +418,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
           mark={g.phase === "draw" ? (g.hand.holds[current] ?? null) : null}
           drums={g.phase === "drum"}
           sound={sound}
+          asleep={dancing}
           onOut={(slot) => {
             setPlayed(true);
             setSeen(false);
@@ -404,7 +433,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
 
         {g.phase === "order" && (
           <Choose
-            offer={g.offer.map((id) => byId.get(id)!).filter(Boolean).map((c) => ({ id: c.id, text: commandText(c, pen.isCustom), people: c.people, heat: c.heat, toy: c.toy, from: c.from, fate: !!c.fate }))}
+            offer={g.offer.map((id) => byId.get(id)!).filter(Boolean).map((c) => ({ id: c.id, text: commandText(c, pen.isCustom), people: c.people, heat: c.heat, toy: c.toy, from: c.from, fate: !!c.fate, dance: c.dance, all: c.all }))}
             count={n}
             heat={heat}
             lang={lang}
@@ -416,7 +445,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
           />
         )}
         {(g.phase === "call" || g.phase === "cheer") && words && (
-          <Edict lang={lang} sealed slam={!found} still={!found} say={plainWords(fate && !told ? fate.tease : words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && told ? <OrderClock seconds={seconds} lang={lang} /> : undefined} from={cmd?.from} over={fate && <FateMark lang={lang} />} size={fate && plainWords(words, lang, g.order!.nums)}>
+          <Edict lang={lang} sealed slam={!found} still={!found} say={plainWords(fate && !told ? fate.tease : words, lang, g.order!.nums, found ? people : [])} foot={dance ? g.danced && g.phase === "call" && left.length > 0 && <DanceAgain lang={lang} onClick={() => setShowing(true)} /> : seconds !== null && told ? <OrderClock seconds={seconds} lang={lang} /> : undefined} from={cmd?.from} over={fate ? <FateMark lang={lang} /> : dance && <DanceMark lang={lang} />} size={fate && plainWords(words, lang, g.order!.nums)}>
             {fate ? <FateWords fate={fate} words={words} lang={lang} nums={g.order!.nums} who={found ? people : []} found={found} told={told} quiet={!sound} onTold={tell} /> : <OrderWords text={words} lang={lang} nums={g.order!.nums} who={found ? people : []} />}
           </Edict>
         )}
@@ -486,9 +515,17 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
                 {zh ? "有人不做" : "Refused"}
               </button>
             )}
-            <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => (left.length ? patch({ phase: "cheer" }) : nextRound())} disabled={!told || g.phase === "cheer"}>
-              {left.length ? (zh ? "做到了，下一轮" : "Done. Next round") : zh ? "下一轮" : "Next round"}
-            </button>
+            {dance && !g.danced && left.length > 0 ? (
+              <button key="go" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => setShowing(true)} disabled={!told}>
+                <Music size={21} aria-hidden="true" />
+                {zh ? "开跳！" : "Dance!"}
+                <Tick />
+              </button>
+            ) : (
+              <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => (left.length ? patch({ phase: "cheer" }) : nextRound())} disabled={!told || g.phase === "cheer"}>
+                {left.length ? (zh ? "做到了，下一轮" : "Done. Next round") : zh ? "下一轮" : "Next round"}
+              </button>
+            )}
           </>,
         )}
       {g.phase === "judge" &&
@@ -498,6 +535,9 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
           </button>,
         )}
       {keepsake}
+      {dance && g.phase === "call" && (dancing || (found && !g.danced && left.length > 0)) && (
+        <DanceAct key={`${g.deal}:${take}`} dance={dance.id} who={castOf(left, { all, king, guests, name: nameOf })} lang={lang} sound by={zh ? `国王 ${nameOf(king)} 有旨` : `By order of King ${nameOf(king)}`} open={dancing} quick={taught === `${g.deal}`} onStep={(step) => step === "dance" && setTaught(`${g.deal}`)} onClose={danceOff} />
+      )}
     </GameShell>
   );
 }

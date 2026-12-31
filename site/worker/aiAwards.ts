@@ -5,20 +5,20 @@
  * nowhere else.
  */
 import { TITLES } from "../src/data/superlatives";
-import { AWARDS_AI, awardsFor } from "../src/shared/awardsAi";
+import { AWARDS_AI, awardsFor, BREAK } from "../src/shared/awardsAi";
 import { ask, bad, BLOCK, FAMILY_BLOCK, gate, ok, text, type AiEnv, type Answer } from "./ai";
 import { standingOf } from "./membership";
 import type { Reply } from "./hub";
 
 /** Titles in the manner of the game's own, for people nobody here is likely to be: the model sees them, and none is ever dealt. */
 const MANNER: Record<string, [zh: string, en: string][]> = {
-  "养了三只鹦鹉": [["鸟语八级", "Fluent in Parrot"], ["在家插不上话", "Can't Get a Word In at Home"]],
-  "什么都要先看完说明书": [["宜家编外质检员", "IKEA's Unpaid Inspector"], ["洗发水瓶都读完了", "Has Read the Shampoo Bottle"]],
-  "打麻将从来没赢过": [["麻将桌上的慈善家", "Mahjong Table Philanthropist"], ["三家抢着约", "Everyone's Favorite Opponent"]],
-  "每天五点起来跑步": [["替全城叫太阳起床", "Wakes Up the Sun"], ["早安群发员", "Good Morning, It's 5 a.m."]],
+  "养了三只鹦鹉": [["鸟语八级", "Fluent in Parrot"], ["在家|插不上话", "Can't Get a Word In at Home"]],
+  "什么都要先看完说明书": [["宜家编外|质检员", "IKEA's Unpaid Inspector"], ["洗发水瓶|都读完了", "Has Read the Shampoo Bottle"]],
+  "打麻将从来没赢过": [["麻将桌上的|慈善家", "Mahjong Table Philanthropist"], ["三家抢着约", "Everyone's Favorite Opponent"]],
+  "每天五点起来跑步": [["替全城叫|太阳起床", "Wakes Up the Sun"], ["早安群发员", "Good Morning, It's 5 a.m."]],
 };
 /** those, and the game's own: a title the host has a recording of is not one of theirs */
-const SHOWN = new Set([...Object.values(MANNER).flat().map(([zh]) => zh), ...TITLES.map((t) => t.zh)]);
+const SHOWN = new Set([...Object.values(MANNER).flat().map(([zh]) => zh.replace("|", "")), ...TITLES.map((t) => t.zh)]);
 
 const SYSTEM = `You write the titles for an awards night that friends in Vancouver play around one phone. A title comes down on a
 theatre sign, everyone points at whoever it fits, and that person goes up for a trophy. Tonight's titles are about the
@@ -40,7 +40,8 @@ What makes one good:
 - It is one picture, not a label. No two are built alike, and at most two of them end in 王, 冠军, 大师, 达人, 专家, 奖 or 代言人.
 
 Write zh first, in Simplified Chinese the way a friend in Vancouver blurts it out: 3 to 12 characters, one breath, no full
-stop. If it sounds translated, or anyone at the table would ask what it means, write another one.
+stop. If it sounds translated, or anyone at the table would ask what it means, write another one. In one of six characters
+or more put a single | where the sign may break it over two lines: between two words, near the middle (麻将桌上的|慈善家).
 en is the same joke in natural English, not word for word: at most 40 characters, Title Case, no full stop.
 
 In this manner (never these very ones):
@@ -66,7 +67,7 @@ const FIELDS = {
       type: "object", required: ["who", "zh", "en"], additionalProperties: false,
       properties: {
         who: { type: "string", description: 'The letter it is about, or "all"' },
-        zh: { type: "string", description: "3 to 12 Chinese characters" },
+        zh: { type: "string", description: "3 to 12 Chinese characters; from six on, one | between two words near the middle" },
         en: { type: "string", description: "At most 40 characters" },
       },
     },
@@ -83,6 +84,13 @@ const tidy = (v: unknown) =>
   typeof v === "string"
     ? v.replace(/\s+/g, " ").trim().replace(/^[“”"'‘’「『《【]+|[“”"'‘’」』》】]+$/g, "").replace(/[。.]+$/, "").trim()
     : v;
+/** Without the | where the sign may break it, and what stands before that. Put any other way than between two Chinese words, it is as if there were none. */
+function halved(v: unknown): [whole: unknown, first: string] {
+  if (typeof v !== "string") return [v, ""];
+  const halves = v.split(/\s*[|｜]\s*/);
+  const fine = halves.length === 2 && halves.every((h) => Array.from(h).length > 1) && /[㐀-鿿，、]$/.test(halves[0]) && /^[㐀-鿿]/.test(halves[1]);
+  return [halves.join(""), fine ? halves[0] : ""];
+}
 /** Chinese with a space around a Latin word or a number, as the packs have it (KTV 麦霸). */
 const spaced = (zh: string) => zh.replace(/([㐀-鿿])([A-Za-z0-9])/g, "$1 $2").replace(/([A-Za-z0-9])([㐀-鿿])/g, "$1 $2");
 
@@ -94,15 +102,17 @@ export function checkedAwards(answer: Answer, letters: readonly string[], family
   if (!said || !Array.isArray(said.awards)) return null;
   const out: Written[] = [];
   for (const a of said.awards.slice(0, AWARDS_AI.most) as Record<string, unknown>[]) {
-    const zh = text(tidy(a?.zh), 2, AWARDS_AI.zh), en = text(tidy(a?.en), 3, AWARDS_AI.en);
-    if (!zh || !en || !HAN.test(zh) || HAN.test(en) || SHOWN.has(zh) || had.includes(spaced(zh))) continue;
+    const [whole, first] = halved(tidy(a?.zh));
+    const line = text(whole, 2, AWARDS_AI.zh), en = text(tidy(a?.en), 3, AWARDS_AI.en);
+    if (!line || !en || !HAN.test(line) || HAN.test(en)) continue;
+    const zh = spaced(line);
+    if (SHOWN.has(zh) || had.includes(zh) || out.some((x) => x.zh.replace(BREAK, "") === zh || x.en.toLowerCase() === en.toLowerCase())) continue;
     // (a letter standing alone says who; a word longer than this can't be set on the sign without cutting it in two)
     if (/[{}]/.test(zh + en) || letters.some((l) => new RegExp(`(^|[^A-Za-z])${l}([^A-Za-z]|$)`).test(zh)) || /[A-Za-z]{15}/.test(en)) continue;
     const words = (zh + " " + en).normalize("NFKC");
     if (BLOCK.some((re) => re.test(words)) || (family && FAMILY_BLOCK.some((re) => re.test(words)))) continue;
-    if (out.some((x) => x.zh === spaced(zh) || x.en.toLowerCase() === en.toLowerCase())) continue;
     const who = typeof a.who === "string" ? a.who.trim().toUpperCase() : "";
-    out.push({ who: letters.includes(who) ? who : "", zh: spaced(zh), en: en[0].toUpperCase() + en.slice(1) });
+    out.push({ who: letters.includes(who) ? who : "", zh: first ? spaced(first) + BREAK + spaced(line.slice(first.length)) : zh, en: en[0].toUpperCase() + en.slice(1) });
   }
   return out.length >= AWARDS_AI.least ? out : null;
 }

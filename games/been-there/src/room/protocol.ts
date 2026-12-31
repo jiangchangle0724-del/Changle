@@ -185,6 +185,8 @@ export interface Carry {
 }
 
 export type ClientMsg =
+  /** a big screen: whether it can be heard. Off while its browser still wants a tap; one muted on purpose says nothing */
+  | { t: "ears"; on: boolean }
   | { t: "name"; name: string }
   | { t: "lang"; lang: Lang }
   /** `color`: the traveler it would like (a computer team that has it takes another). */
@@ -229,6 +231,11 @@ export type ClientMsg =
   | { t: "again" }
   | { t: "ping" };
 
+/** What a page on screen sends every few seconds to find out whether its line is still up, and what comes
+ * back: the server's own doing (server/worker.ts), so the room sleeps through it. */
+export const LINE_ASK = "?";
+export const LINE_OK = "!";
+
 export type ServerMsg =
   | { t: "view"; view: RoomView }
   | { t: "toast"; key: string; vars?: Record<string, string | number> }
@@ -264,6 +271,8 @@ export interface MemberView {
   role: Role;
   online: boolean;
   score: number;
+  /** a big screen its browser won't let be heard yet (the phones are silent for it: the host's says to go and tap it) */
+  deaf?: boolean;
 }
 
 export interface TeamView {

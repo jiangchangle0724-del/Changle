@@ -336,6 +336,9 @@ try {
   await title(page, "Your spending, in bloom").waitFor();
   await page.getByRole("button", { name: "中文" }).click();
   await title(page, "花掉的钱，开成一朵花").waitFor();
+  // (the merchants the app knows are not asked for before there is a vault to open: src/app/shops.ts)
+  const shopsAsked = (on: Page): Promise<string[]> => on.evaluate(() => performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((path) => path.startsWith("/assets/shops")));
+  assert.deepEqual(await shopsAsked(page), []);
 
   // ---- the server cannot be reached: said so, with a way to try again
   await page.route("**/api/vault", (route) => route.abort());
@@ -470,6 +473,20 @@ try {
   await noSecrets(page);
   await unreadable("reloaded");
   await screen(page, "reopened");
+
+  // ---- the merchants the app knows come beside the opening: without them no vault is shown, its lines would be filed
+  // wrong. Trying again asks for them once more, without the page being loaded again.
+  assert.equal((await shopsAsked(page)).length, 1);
+  await page.route("**/assets/shops-*.txt", (route) => route.abort());
+  await page.reload();
+  await title(page, "没连上").waitFor();
+  assert.equal(await homeTitle(page).count(), 0);
+  const loaded = await page.evaluate("performance.timeOrigin");
+  await page.unroute("**/assets/shops-*.txt");
+  await page.getByRole("button", { name: "再试一次" }).click();
+  await homeTitle(page).waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  assert.equal(await page.evaluate("performance.timeOrigin"), loaded);
 
   // No 15-minute lock. Advancing the browser's timer does not advance the server's session clock.
   await page.clock.install();
@@ -3548,7 +3565,8 @@ try {
       assert.equal(await demo.locator(".dashboard-amount").innerText(), "$3,225.93");
       assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$1,676.42"]);
       assert.equal(await demo.locator(".month-story").innerText(), english ? "$289.15 more than this time last month." : "比上个月这时多花 $289.15。");
-      // (six months of bars, each a button that says its month and what it came to)
+      // (six months of bars, each a button that says its month and what it came to; they come with the flower's own script)
+      await demo.locator(".months-row button").nth(5).waitFor();
       assert.equal(await demo.locator(".months-row button").count(), 6);
       assert.equal(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label"), english ? "Nov 2026, $3,225.93 spent" : "2026 年 11 月，花了 $3,225.93");
       const noticed = demo.locator(".dashboard-insights");

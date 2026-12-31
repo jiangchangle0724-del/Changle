@@ -10,7 +10,7 @@ const ABOUT = "兰里的小农场，散养鸡、自己种的菜和蜂蜜。\nA s
 const HOURS = "周六 9am–12pm 农场门口\nSaturday 9am–12pm at the farm gate";
 
 /** A shop with goods and all it tells of itself: about, three photos, hours, how to reach and pay it (shopOnly). */
-async function farm(request: APIRequestContext, more: { parts?: string[]; about?: string; hours?: string } = {}) {
+async function farm(request: APIRequestContext, more: { parts?: string[]; about?: string; hours?: string; tagline?: string } = {}) {
   const { slug, name } = await shopOnly(request);
   await storeOf(request, slug);
   const gallery: string[] = [];
@@ -24,7 +24,7 @@ async function farm(request: APIRequestContext, more: { parts?: string[]; about?
   const look: Record<string, unknown> = { gallery, hours: more.hours ?? HOURS, ...(more.parts ? { parts: more.parts } : {}) };
   const saved = await request.post(`/tuan/api/my/shops/${slug}`, {
     headers,
-    data: { changed: ["about", ...Object.keys(look).map((key) => `look.${key}`)], about: more.about ?? ABOUT, look },
+    data: { changed: ["about", ...(more.tagline ? ["tagline"] : []), ...Object.keys(look).map((key) => `look.${key}`)], about: more.about ?? ABOUT, ...(more.tagline && { tagline: more.tagline }), look },
   });
   expect(saved.ok(), await saved.text()).toBe(true);
   return { slug, name, gallery };
@@ -91,6 +91,16 @@ test.describe("店铺介绍 on the first screen", () => {
     await page.goto(`/tuan/s/${slug}`);
     await expect(page.locator(".shop-part-title").first()).toHaveText("关于我们");
     await expect(chips(page)).toHaveCount(0);
+  });
+
+  test("its line and 关于我们 in the same words are said once", async ({ browser, request }) => {
+    const words = "兰里的小农场，散养鸡和蜂蜜";
+    const { slug } = await farm(request, { about: words, tagline: words });
+    const page = await phone(browser);
+    await page.goto(`/tuan/s/${slug}`);
+    await expect(page.locator(".shop-tagline")).toHaveText(words);
+    await expect(chips(page)).toHaveText(["相册", "营业时间", "联系和付款"]);
+    await expect(page.getByText("关于我们")).toHaveCount(0);
   });
 
   test("in English it reads the English lines; at 320 px long words and lines stay inside", async ({ browser, request }) => {

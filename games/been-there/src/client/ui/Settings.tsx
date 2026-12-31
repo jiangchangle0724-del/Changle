@@ -105,6 +105,7 @@ export function setReduced(on: boolean) {
 
 export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () => void }) {
   const g = v?.game;
+  const tvSound = !!v && v.you.role === "player" && v.members.some((m) => m.role === "screen" && m.online);
   const mySeat = v?.you.seats[0];
   const myTeam = v && mySeat !== undefined ? v.teams.find((x) => x.seat === mySeat) : undefined;
   const [credits, setCredits] = useState(false);
@@ -196,16 +197,26 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
         </div>
         {watch && v && <WatchTv v={v} open onOpen={() => {}} />}
         <section class="set-group">
-          <Switch on={!prefs.muted} onChange={toggleMute} label={t("sound")} hint={matchMedia("(pointer: fine)").matches ? t("muteHint") : undefined} />
-          <Switch
-            on={prefs.music && !prefs.muted}
-            disabled={prefs.muted}
-            onChange={(on) => {
-              prefs.music = on;
-              refresh();
-            }}
-            label={t("musicSetting")}
-          />
+          {tvSound ? (
+            // (this phone's own switches do nothing meanwhile: sound.ts, setElsewhere)
+            <p class="set-tvsound">
+              <TvIcon />
+              {t("soundOnTv")}
+            </p>
+          ) : (
+            <>
+              <Switch on={!prefs.muted} onChange={toggleMute} label={t("sound")} hint={matchMedia("(pointer: fine)").matches ? t("muteHint") : undefined} />
+              <Switch
+                on={prefs.music && !prefs.muted}
+                disabled={prefs.muted}
+                onChange={(on) => {
+                  prefs.music = on;
+                  refresh();
+                }}
+                label={t("musicSetting")}
+              />
+            </>
+          )}
           {canBuzz && (
             <Switch
               on={prefs.haptics}

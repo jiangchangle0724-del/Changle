@@ -26,9 +26,12 @@ export function hereOffset(ms = Date.now(), tz = zone(), raw = told(ms)): number
   return permanentOffset(tz, ms, raw) ?? (canada ? permanentOffset("America/Vancouver", ms, raw) : null) ?? raw;
 }
 
-/** Now (`nyeNow`: a local run's ?now= too), for this device's own date functions to read the right time of day there. */
+/**
+ * Now (`nyeNow`: a local run's ?now= too), for this device's own date functions to read the right time of day there.
+ * `drawnAt`: set only while the site is built, for the picture a countdown has before the app is there (scripts/draw/page.ts).
+ */
 export function hereNow(): Date {
-  const ms = nyeNow().getTime();
+  const ms = (globalThis as { drawnAt?: number }).drawnAt ?? nyeNow().getTime();
   return new Date(ms + (hereOffset(ms) - told(ms)) * 60_000);
 }
 
