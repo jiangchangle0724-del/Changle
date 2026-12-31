@@ -69,6 +69,8 @@ window.YT = { Player: function (el, o) {
   S.userTap = () => play(true);
   // a click on a video that plays: paused, by nobody here
   S.userPause = () => { note('paused by hand', S.video); halt(); set(2); };
+  // the browser itself plays one on that it had stopped (an iPhone or iPad, a call that ended)
+  S.osPlay = () => { note('played on by the browser', S.video); play(true); };
   const me = this;
   setTimeout(() => ev.onReady && ev.onReady({ target: me }), C.readyMs);
 } };
