@@ -36,7 +36,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
-| `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
+| `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
