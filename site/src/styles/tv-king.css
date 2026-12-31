@@ -114,7 +114,7 @@
   width: 38px;
   height: 38px;
 }
-.tvk2-edict .kg-from.is-fate svg {
+.tvk2-edict .kg-from:is(.is-fate, .is-dance) svg {
   width: 34px;
   height: 34px;
 }

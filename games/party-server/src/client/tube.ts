@@ -122,6 +122,15 @@ export class Tube {
   status: TubeStatus = "idle";
   /** a video has played with sound in this player (or this browser lets it without a tap on it) */
   armed = !tapFirst();
+  /** a second screen beside the one that sounds: it plays along muted (which no browser wants a tap for) */
+  private mute = false;
+  get quiet(): boolean {
+    return this.mute;
+  }
+  set quiet(on: boolean) {
+    this.mute = on;
+    if (on) this.armed = true;
+  }
   readonly box: HTMLElement;
   private p: YtPlayer | null = null;
   private making = false;
@@ -353,7 +362,7 @@ export class Tube {
       case "ready":
         // someone tapped the held video (Safari's one tap): it may start by itself from now on;
         // back to its start
-        if (st === PLAYING && !p.isMuted() && this.goAt === null) {
+        if (st === PLAYING && !this.mute && !p.isMuted() && this.goAt === null) {
           this.armed = true;
           // (someone may take their time over the tap: that isn't the network's)
           this.askedAt = local;
@@ -364,7 +373,7 @@ export class Tube {
         break;
       case "hold":
         if ((st === PAUSED || st === CUED) && Math.abs(t - this.fromMs / 1000) < 0.3) {
-          p.unMute();
+          if (!this.mute) p.unMute();
           this.go("ready", "ready");
           this.arm();
         } else if (local - this.stepAt > 2000) {
@@ -379,7 +388,7 @@ export class Tube {
           this.stop();
           break;
         }
-        if (st === PLAYING && !p.isMuted()) {
+        if (st === PLAYING && (this.mute || !p.isMuted())) {
           this.clock.reset();
           this.armed = true;
           this.go("on", "playing");
@@ -432,7 +441,7 @@ export class Tube {
         // (a moment gone by: from as far into the song as it should be)
         if (late > 300) this.p.seekTo((this.fromMs + late) / 1000, true);
         this.p.setVolume(100);
-        this.p.unMute();
+        if (!this.mute) this.p.unMute();
         this.p.playVideo();
         this.go("start", "starting");
       }, Math.max(0, wait));

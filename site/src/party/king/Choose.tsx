@@ -1,6 +1,7 @@
-import { ChevronLeft, Dices, PenLine, RefreshCw, Stamp } from "lucide-react";
+import { ChevronLeft, Crown, Dices, Music, PenLine, RefreshCw, Stamp } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { danceById, DANCERS, danceText, type Dance } from "../../data/kingDance";
 import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/kingKit";
 import type { Lang } from "../../i18n";
 import type { KingOffer } from "../../shared/protocol";
@@ -8,12 +9,13 @@ import { Art } from "../../ui/Art";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
+import { coverOf, DanceMark, DanceSheet } from "./DanceSheet";
 import { Edict, Numbers, OrderWords, Origin, plainWords } from "./Edict";
 import { FateMark } from "./Fate";
 import { playCoin } from "./sound";
 
 export type Offer = KingOffer;
-export type Given = { id: string; nums: number[] } | { own: string; nums: number[] };
+export type Given = { id: string; nums: number[] } | { own: string; nums: number[] } | { dance: string; nums: number[]; all?: true };
 
 /** One, two or three little chilis. */
 function Chilis({ n }: { n: Heat }) {
@@ -31,8 +33,8 @@ function Chilis({ n }: { n: Heat }) {
 }
 
 /**
- * What a king does with a crown: picks one of three orders (or gives his own), calls the numbers, and
- * brings the seal down. The panel is the page's; its buttons go in the dock through `dock`.
+ * What a king does with a crown: picks one of three orders (or gives his own, or a dance: DanceSheet.tsx), calls
+ * the numbers, and brings the seal down. The panel is the page's; its buttons go in the dock through `dock`.
  */
 export function Choose({
   offer,
@@ -58,14 +60,17 @@ export function Choose({
   dock: (buttons: ReactNode) => ReactNode;
 }) {
   const zh = lang === "zh";
-  const [pick, setPick] = useState<Offer | "own" | null>(null);
+  const [pick, setPick] = useState<Offer | "own" | Dance | null>(null);
+  const [dances, setDances] = useState(false);
+  /** a dance for the whole table */
+  const [all, setAll] = useState(false);
   const [own, setOwn] = useState("");
   const [nums, setNums] = useState<number[]>([]);
   const offered = offer.map((o) => o.id).join();
   // three new ones: whatever was half chosen goes
   useEffect(() => {
-    setPick((p) => (p && p !== "own" ? null : p));
-    setNums((n) => (pick === "own" ? n : []));
+    setPick((p) => (p && p !== "own" && "text" in p ? null : p));
+    setNums((n) => (pick && (pick === "own" || !("text" in pick)) ? n : []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offered]);
 
@@ -74,9 +79,17 @@ export function Choose({
   const early = () => performance.now() - came.current < 500;
 
   const isOwn = pick === "own";
-  const want = isOwn ? Math.min(3, count) : pick ? pick.people : 0;
-  const full = isOwn ? nums.length >= 1 : !!pick && nums.length === want;
+  const dance = pick && pick !== "own" && !("text" in pick) ? pick : null;
+  const order = pick && pick !== "own" && "text" in pick ? pick : null;
+  const want = isOwn ? Math.min(3, count) : dance ? Math.min(DANCERS, count) : order ? order.people : 0;
+  const full = isOwn || dance ? all || nums.length >= 1 : !!pick && nums.length === want;
+  const start = (d: Dance, everyone = false) => {
+    setPick(d);
+    setNums([]);
+    setAll(everyone);
+  };
   const tap = (n: number) => {
+    setAll(false);
     setNums((now) => {
       const i = now.indexOf(n);
       if (i >= 0) {
@@ -90,27 +103,30 @@ export function Choose({
     });
   };
   const any = () => {
-    const all = Array.from({ length: count }, (_, i) => i + 1);
-    for (let i = all.length - 1; i > 0; i--) {
+    const everyone = Array.from({ length: count }, (_, i) => i + 1);
+    for (let i = everyone.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [all[i], all[j]] = [all[j], all[i]];
+      [everyone[i], everyone[j]] = [everyone[j], everyone[i]];
     }
-    const k = isOwn ? Math.max(1, nums.length || 1) : want;
-    setNums(all.slice(0, k));
+    const k = isOwn || dance ? nums.length || (dance && dance.for !== "all" ? Math.min(dance.for, want) : dance ? Math.min(3, want) : 1) : want;
+    setAll(false);
+    setNums(everyone.slice(0, k));
     playCoin(2);
   };
   const back = () => {
     setPick(null);
     setNums([]);
+    setAll(false);
   };
   const give = () => {
     if (!full) return;
-    afterTap(() => onGive(isOwn ? { own: own.trim(), nums } : { id: (pick as Offer).id, nums }));
+    afterTap(() => onGive(isOwn ? { own: own.trim(), nums } : dance ? { dance: dance.id, nums: all ? [] : nums, ...(all ? { all: true as const } : {}) } : { id: order!.id, nums }));
   };
 
   const calm = reduced();
   const come = calm ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } } : { initial: { opacity: 0, y: 28 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 } };
-  const words = pick ? (isOwn ? ownText(own.trim(), nums.length) : (pick as Offer).text) : null;
+  const words = pick ? (isOwn ? ownText(own.trim(), nums.length) : dance ? danceText(dance, all ? "all" : Math.max(1, nums.length)) : order!.text) : null;
+  const theirs = zh ? "其中一个是你自己的，没人知道是哪个。" : " One of them is yours, and nobody knows which.";
 
   return (
     <>
@@ -139,14 +155,17 @@ export function Choose({
                     onClick={() => {
                       if (early()) return;
                       haptic(6);
+                      const d = danceById(o.dance);
+                      if (d) return start(d, o.all);
                       setPick(o);
                       setNums([]);
                     }}
                   >
-                    <Art name={o.toy} eager />
+                    {o.dance ? <img className="kg-cover" src={coverOf(o.dance)} alt="" width="56" height="56" decoding="async" draggable={false} /> : <Art name={o.toy} eager />}
                     <span>
                       {o.from && <Origin from={o.from} lang={lang} />}
                       {o.fate && <FateMark lang={lang} />}
+                      {o.dance && <DanceMark lang={lang} />}
                       <OrderWords text={o.text} lang={lang} />
                     </span>
                     <Tick />
@@ -161,7 +180,7 @@ export function Choose({
               <ChevronLeft size={18} aria-hidden="true" />
               {zh ? "换一道" : "Pick another"}
             </button>
-            <Edict lang={lang} say={words ? plainWords(words, lang, nums) : undefined} from={isOwn ? undefined : (pick as Offer).from} over={!isOwn && (pick as Offer).fate ? <FateMark lang={lang} /> : undefined}>
+            <Edict lang={lang} say={words ? plainWords(words, lang, nums) : undefined} from={order?.from} over={order?.fate ? <FateMark lang={lang} /> : dance ? <DanceMark lang={lang} /> : undefined}>
               <OrderWords text={words!} lang={lang} nums={nums} at={nums.length < want ? nums.length : undefined} />
             </Edict>
             {isOwn && (
@@ -177,23 +196,76 @@ export function Choose({
               />
             )}
             <p className="kg-tip">
-              {isOwn ? (zh ? "点一到三个号。" : "Call one to three numbers.") : want === 1 ? (zh ? "点一个号。" : "Call one number.") : want === 2 ? (zh ? "点两个号。" : "Call two numbers.") : zh ? "点三个号。" : "Call three numbers."}
-              {zh ? "其中一个是你自己的，没人知道是哪个。" : " One of them is yours, and nobody knows which."}
+              {dance
+                ? all
+                  ? zh
+                    ? `一个都不落下，你站最前面带着${dance.drill ? "做" : "跳"}。`
+                    : "Nobody sits this one out, and you're up front."
+                  : zh
+                    ? `点一到${"一二三四五六"[want - 1]}个号，或者点全体，你来${dance.drill ? "领操" : "领舞"}。`
+                    : `Call one to ${["one", "two", "three", "four", "five", "six"][want - 1]} numbers, or everyone, with you up front.`
+                : isOwn
+                  ? zh
+                    ? "点一到三个号。"
+                    : "Call one to three numbers."
+                  : want === 1
+                    ? zh
+                      ? "点一个号。"
+                      : "Call one number."
+                    : want === 2
+                      ? zh
+                        ? "点两个号。"
+                        : "Call two numbers."
+                      : zh
+                        ? "点三个号。"
+                        : "Call three numbers."}
+              {!dance && theirs}
             </p>
-            <Numbers count={count} picked={nums} lang={lang} onPick={tap} />
+            <Numbers count={count} picked={all ? [] : nums} lang={lang} onPick={tap}>
+              {dance && (
+                <button
+                  type="button"
+                  className={`kg-everyone${all ? " is-on" : ""}`}
+                  aria-pressed={all}
+                  onClick={() => {
+                    haptic(8);
+                    playCoin(2, all);
+                    setNums([]);
+                    setAll(!all);
+                  }}
+                >
+                  <Crown size={20} aria-hidden="true" />
+                  {zh ? "全体" : "Everyone"}
+                  <Tick />
+                </button>
+              )}
+            </Numbers>
           </motion.div>
         )}
       </AnimatePresence>
+      <DanceSheet
+        open={dances}
+        lang={lang}
+        onClose={() => setDances(false)}
+        onPick={(d) => {
+          setDances(false);
+          start(d);
+        }}
+      />
       {dock(
         !pick ? (
           <>
-            <button key="own" type="button" className="btn btn-quiet btn-lg" onClick={() => setPick("own")}>
+            <button key="own" type="button" className="btn btn-quiet btn-lg kg-stack" onClick={() => setPick("own")}>
               <PenLine size={19} aria-hidden="true" />
               {zh ? "我自己说" : "My own"}
             </button>
-            <button key="more" type="button" className="btn btn-quiet btn-lg" onClick={onMore}>
+            <button key="dance" type="button" className="btn btn-quiet btn-lg kg-stack" onClick={() => early() || setDances(true)}>
+              <Music size={19} aria-hidden="true" />
+              {zh ? "点支舞" : "A dance"}
+            </button>
+            <button key="more" type="button" className="btn btn-quiet btn-lg kg-stack" onClick={onMore}>
               <RefreshCw size={19} aria-hidden="true" />
-              {zh ? "换三道" : "Three more"}
+              {zh ? "换三道" : "3 more"}
             </button>
           </>
         ) : (
