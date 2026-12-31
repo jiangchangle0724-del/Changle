@@ -688,8 +688,8 @@ export const SONGS: readonly Song[] = [
     id: "song-qi-cai-yang-guang",
     title_zh: "第三套广播体操",
     title_en: "Morning Exercises",
-    artist_zh: "七彩阳光 · 全国小学生",
-    artist_en: "From China's schools",
+    artist_zh: "七彩阳光 · 小学版",
+    artist_en: "China's schools",
     videoId: "d45yMlMZFkc",
     // (the teaching film, music and counting as every school played it; "预备节" ends at 19.8 s. Each
     // section goes at a speed of its own: measured in the video three ways, 2026-12-30: the music's

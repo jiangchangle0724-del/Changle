@@ -1508,6 +1508,7 @@ body.has-tube .veil {
 }
 .veil-text {
   max-width: 26em;
+  text-wrap: balance;
   font-size: calc(36 * var(--u));
   line-height: 1.5;
 }

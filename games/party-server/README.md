@@ -106,6 +106,10 @@ instead, `site/src/party/dj/`.)
   left open while a new version goes live would teach another lesson than the phones. A new version drops
   every socket; when one comes back the page asks for its own address again, and if `src/shared` has
   changed (the `show` meta, `scripts/build.mjs`) it loads itself anew, between dances only.
+- **A reconnect that hangs** (`KNOCK_MS`, `src/client/common.ts`, 12-31): at the edge of the Wi-Fi, or between
+  that and mobile data, the browser takes a minute or two to say an attempt came to nothing, and the page sat
+  at 正在重连 for as long. Not through in 6 seconds it's given up and begun again (then 9, then 14: a network
+  that slow still gets in), as the site's own tables do.
 - **The camera mode** (as Just Dance 2026's Camera Controller, which is solo; here every player can
   have their own): 开摄像头 on a phone, which then stands 2 to 3 m away facing its player, and its
   camera watches the whole body. The pose model is MediaPipe's Pose Landmarker (its lite model,
@@ -440,7 +444,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs, the stage, the video's clock, the sign to start, the lesson and its voice: 237 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs, the stage, the video's clock, the sign to start, the lesson and its voice, the line to the room: 251 tests
 npm run dev                            # http://127.0.0.1:8787/party (the TV: /party/screen, a phone: /party/join, one phone by itself: /party/solo)
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
@@ -496,10 +500,19 @@ a pretend camera. Checked: one player, the host; it waits for the sign, and both
 song; the video in sight, 200 px high or more, with nothing of ours over it; a word and the stars for the
 beats; a player like the coach scores; after the results both hands up dance it again, and one hand
 starts the next song, the one offered; the kept stars on the covers; a lesson gone on with by a tap, whose
-slow part comes once more by itself when nobody danced it; a slow network (the sign given early
+slow part comes once more by itself when nobody danced it; every button of the strip under the stage within
+reach in a lesson, once the camera has said something and paused, in both languages; a slow network (the sign given early
 counts), a next song that won't play here (another one), a room that takes its time (the songs are up
 all the same), no YouTube at all (it says so); Safari's one tap on the video asked for before the first
 song, with its player still by the phone; no page errors. About five minutes.
+
+`scripts/fit-check.cjs` (the same Worker) looks at everything there is to touch on the phones' pages: a host's
+and a guest's beside a TV and one phone by itself, in every state from the songs to the results, on six
+screens (320×568 to 430×740, and two on their side), in Chinese and in English. Checked: nothing off the
+screen or out of reach, nothing smaller than 44 px, no button over more than two lines or with one
+character alone on the second, no song's or move's name cut. Run it after any change to these pages'
+words or styles: until 12-31 a lesson paused on one phone had its last button off the screen's side. Six
+minutes; pictures of what's wrong go in the folder given; `ENGINE=webkit` for Safari's engine.
 
 `scripts/fresh-check.cjs` (the same Worker) plays a new version going live in the middle of a dance: the
 TV, the phone and one phone by itself each load themselves anew once nothing plays, back in the same
