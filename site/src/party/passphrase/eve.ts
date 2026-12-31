@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { nyeNow } from "../../router";
 import { slowSays } from "./say";
+import type { Radio } from "./who";
 
 /** Today in B.C. (UTC-7 all year: AGENTS.md), as 1231. */
 const today = (ms: number) => {
@@ -15,8 +16,8 @@ export const lastDay = (ms = nyeNow().getTime()) => today(ms) === 1231;
 /** The year that is coming, or has just come. */
 export const newYear = (ms = nyeNow().getTime()) => new Date(ms - 7 * 3600e3 + 20 * 864e5).getUTCFullYear();
 
-/** What there is to say about somebody who takes their time. `key`: what they are at (null: nobody is). */
-export function useSlow(phase: "call" | "pick", key: string | null, zh: boolean): string | null {
+/** What headquarters says just now about somebody who takes their time. `key`: what they are at (null: nobody is). */
+export function useSlow(phase: "call" | "pick", key: string | null): Radio | null {
   const [s, setS] = useState(0);
   const from = useRef(0);
   useEffect(() => {
@@ -26,5 +27,5 @@ export function useSlow(phase: "call" | "pick", key: string | null, zh: boolean)
     const t = window.setInterval(() => setS(Math.floor((performance.now() - from.current) / 5000) * 5), 1000);
     return () => window.clearInterval(t);
   }, [key]);
-  return key ? slowSays(phase, s, zh, lastDay()) : null;
+  return key ? slowSays(phase, s, lastDay()) : null;
 }

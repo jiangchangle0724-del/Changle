@@ -221,7 +221,7 @@ for (const [name, width, height, phone] of [['an iPad', 1024, 768], ['a TV', 128
     at.later(FLIP_MS + 5);
     await expect(page.locator('.psp-killer')).toBeVisible();
     const dark = await box('.psp-killer');
-    expect([dark.x, dark.y, dark.x + dark.width, dark.y + dark.height].map(Math.round)).toEqual([0, 0, width, height]);
+    expect([dark.x, dark.y, dark.x + dark.width, dark.y + dark.height].map(x => Math.round(x) + 0)).toEqual([0, 0, width, height]);
     await expect(page.locator('.psp-talk[data-over] h2')).toBeVisible({ timeout: 9000 });
     await page.close();
   });

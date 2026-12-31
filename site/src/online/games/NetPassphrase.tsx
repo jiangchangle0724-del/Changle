@@ -12,7 +12,7 @@ import { useSlow } from "../../party/passphrase/eve";
 import { packsSay, Words, wordsSay } from "../../party/passphrase/Passphrase";
 import { Clue, Clues, Count, Medals, Op, Past, Score, ShareTable, SureButton } from "../../party/passphrase/Parts";
 import { Night } from "../../party/passphrase/Scene";
-import { doubtSays, rulesText, teamName, teamShort, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
+import { doubtSays, radioSays, rulesText, teamName, teamShort, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
 import { sceneOf, useSeen, useShow } from "../../party/passphrase/useShow";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stands } from "../../party/stand/Stand";
@@ -45,7 +45,9 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
   useArt(v.night);
   useEffect(() => holdBackground(), []);
   // (no big screen: every phone makes the short sounds, and the host's has the music and the voices)
-  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: !room?.screens, lead: isHost && !room?.screens, zh });
+  // (a captain takes their time: headquarters has something to say about it, to everybody else)
+  const slow = useSlow("call", v.phase === "call" && !looking ? `${v.words[0]}${v.turns.length}` : null);
+  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: !room?.screens, lead: isHost && !room?.screens, zh, slow });
   const packs = v.packs ?? (v.van ? ["van" as const] : []);
   // (before the game the start is over the reactions, on a phone on its side too, and again when the line about a big screen
   // that can't be heard comes over the page and pushes all of it down)
@@ -106,8 +108,6 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
   }, [won]);
 
   const trouble = useMemo(() => (calling && word.trim() ? troubleWith(word, v) : null), [calling, word, v]);
-  // (whoever waits hears something about a captain who takes their time)
-  const slow = useSlow("call", v.phase === "call" && !looking && !calling ? `${v.words[0]}${v.turns.length}` : null, zh);
   const hostName = nameOf(room?.host);
   const seats = room?.seats ?? [];
   const away = (id: string | null) => !!id && !seats.find((s) => s.id === id)?.on;
@@ -323,7 +323,7 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
       </p>
     )
   ) : v.phase === "call" ? (
-    <Waiting>{slow ?? (zh ? `${teamName(v.team, true)}的 ${cap} 在想暗号` : `${cap} (${teamShort(v.team, false)}) is thinking of a clue`)}</Waiting>
+    <Waiting>{slow ? radioSays(slow, zh) : (zh ? `${teamName(v.team, true)}的 ${cap} 在想暗号` : `${cap} (${teamShort(v.team, false)}) is thinking of a clue`)}</Waiting>
   ) : v.phase === "rule" && rules1 ? (
     <p>
       <b>{zh ? `「${turn.word}」行吗？` : `Is "${turn.word}" allowed?`}</b> {turn.doubt && troubleSays(turn.doubt, zh)}

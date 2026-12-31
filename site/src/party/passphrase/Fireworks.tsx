@@ -23,11 +23,30 @@ export default function Fireworks({ busy, home, won, sound: on }: { /** somebody
   const now = useRef({ busy, on });
   now.current = { busy, on };
   const timers = useRef(new Set<number>());
+  const quiet = useRef(0);
+  const dark = useRef(0);
 
+  /* (it draws only while there is something in it: a television has enough to do) */
+  const close = () => {
+    window.clearTimeout(dark.current);
+    sky.current?.stop();
+    sky.current = null;
+  };
   const send = (more: Partial<Launch> & { high?: number } = {}) => {
     const el = canvas.current;
-    if (!sky.current || !el || document.hidden) return;
+    if (!el || document.hidden || reduced()) return;
     const [w, h] = [el.offsetWidth, el.offsetHeight];
+    sky.current ??= openSky(el, {
+      water: 1 - SHORE / Math.max(1, h),
+      // (the stage is 1600 wide on a phone that is cast to the television too: enough of it for any screen, and it costs little)
+      light: true,
+      onOpen: ({ size }) => {
+        if (now.current.on && performance.now() > quiet.current) sound.pop(size > 1.2 ? 0.8 : 0);
+        quiet.current = performance.now() + 90;
+      },
+    });
+    window.clearTimeout(dark.current);
+    dark.current = window.setTimeout(close, 5200);
     const x = (0.12 + Math.random() * 0.76) * w;
     sky.current.launch({ from: [x + (Math.random() - 0.5) * 60, h - SHORE - 8], to: [x, h * (more.high ?? 0.1 + Math.random() * 0.4)], color: some(ANY), size: 0.75 + Math.random() * 0.35, ...more });
   };
@@ -40,19 +59,7 @@ export default function Fireworks({ busy, home, won, sound: on }: { /** somebody
   };
 
   useEffect(() => {
-    const el = canvas.current;
-    if (!el || reduced()) return;
     const all = timers.current;
-    let quiet = 0;
-    sky.current = openSky(el, {
-      water: 1 - SHORE / Math.max(1, el.offsetHeight),
-      // (the stage is 1600 wide on a phone that is cast to the television too: enough of it for any screen, and it costs little)
-      light: true,
-      onOpen: ({ size }) => {
-        if (now.current.on && performance.now() > quiet) sound.pop(size > 1.2 ? 0.8 : 0);
-        quiet = performance.now() + 90;
-      },
-    });
     let t = 0;
     const next = () => {
       t = window.setTimeout(
@@ -68,14 +75,13 @@ export default function Fireworks({ busy, home, won, sound: on }: { /** somebody
     later(700, () => send({ shape: "text", text: String(newYear()), color: "#ffd36b", size: 0.86, high: 0.3 }));
     next();
     const size = new ResizeObserver(() => sky.current?.resize());
-    size.observe(el);
+    size.observe(canvas.current!);
     return () => {
       window.clearTimeout(t);
       all.forEach((x) => window.clearTimeout(x));
       all.clear();
       size.disconnect();
-      sky.current?.stop();
-      sky.current = null;
+      close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

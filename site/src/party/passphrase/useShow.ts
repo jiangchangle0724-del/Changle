@@ -3,6 +3,7 @@ import { reduced } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { other, type Owner, type Team, type Turn } from "../../shared/passphrase/rules";
 import type { PassphraseView } from "../../shared/protocol";
+import { lastDay } from "./eve";
 import * as sound from "./sound";
 import { lineOf, neighbours, type Line } from "./who";
 
@@ -117,7 +118,7 @@ export const useSeen = (v: PassphraseView) =>
  * and what they say, the parachute, the searchlight as the turn goes over, the blackout. `sounds`: this device makes them.
  * `lead`: it has the music and the voices too (the big screen, or without one the host's phone).
  */
-export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean; lead: boolean; zh: boolean }): Show {
+export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { sounds: boolean; lead: boolean; zh: boolean; /** what headquarters says about somebody who takes their time (eve.ts) */ slow?: sound.Radio | null }): Show {
   const [deal, setDeal] = useState(0);
   const [title, setTitle] = useState<Show["title"]>(null);
   const [fresh, setFresh] = useState<number | null>(null);
@@ -178,6 +179,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
     });
     if (ears.current.sounds) sound.lights();
     later(900, () => say(v.coop ? "go-coop" : v.team === "red" ? "go-red" : "go-blue"));
+    if (lastDay()) later(4600, () => say("new-year"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, v?.phase === "call"]);
 
@@ -243,6 +245,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
           setStreak({ key: last.at, n, i, team });
           haptic(Array.from({ length: Math.min(n, 5) * 2 - 1 }, (_, k) => (k % 2 ? 40 : 22)));
           if (ears.current.sounds) sound.streak(n);
+          if (n > 2) later(500, () => say(n > 3 ? "streak-4" : "streak-3"));
         });
         later(JUMP_MS + 2060, () => setStreak((s) => (s?.key === last.at ? null : s)));
       }
@@ -300,6 +303,12 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
     later(wait + 1500, () => setBeam(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up]);
+
+  /* ---- headquarters gets impatient */
+  useEffect(() => {
+    if (slow) say(slow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slow]);
 
   /* ---- the end */
   const over = v?.phase === "end";

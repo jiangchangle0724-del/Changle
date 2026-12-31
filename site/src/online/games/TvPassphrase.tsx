@@ -5,7 +5,7 @@ import { Board, Killer, useArt } from "../../party/passphrase/Board";
 import { isEve, newYear, useSlow } from "../../party/passphrase/eve";
 import { Clue, Clues, Medals, Op, Score } from "../../party/passphrase/Parts";
 import { Night } from "../../party/passphrase/Scene";
-import { teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
+import { radioSays, teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
 import { sceneOf, useSeen, useShow } from "../../party/passphrase/useShow";
 import { art } from "../../party/passphrase/who";
 import { seated } from "../../party/stand/LobbyFoot";
@@ -57,7 +57,9 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
   useArt(v.night);
   // (the building has a band of its own)
   useEffect(() => (sound ? holdBackground() : undefined), [sound]);
-  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: sound, lead: sound, zh });
+  // (somebody takes their time: headquarters has something to say about it)
+  const slow = useSlow(v.phase === "pick" ? "pick" : "call", !looking && (v.phase === "call" || v.phase === "pick") ? `${v.words[0]}${v.phase}${v.turns.length}.${v.last?.at ?? 0}` : null);
+  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: sound, lead: sound, zh, slow });
   const over = v.phase === "end";
   useEffect(() => {
     if (!over || (v.coop && v.winner !== "red")) return;
@@ -76,8 +78,6 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
     for (const side of [-1, 1]) burst({ x: 0.33 + side * 0.17, y: streak.i < 10 ? 0.9 : 0.16, angle: -90 + side * 42, spread: 70, count: 20 + 12 * Math.min(streak.n, 5), power: 24 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streak?.key]);
-  // (somebody takes their time: there is something to say about it)
-  const slow = useSlow(v.phase === "pick" ? "pick" : "call", !looking && (v.phase === "call" || v.phase === "pick") ? `${v.words[0]}${v.phase}${v.turns.length}.${v.last?.at ?? 0}` : null, zh);
   const eve = isEve() && (
     <Suspense fallback={null}>
       <Fireworks key={v.phase === "setup" ? "lobby" : "street"} busy={v.phase === "pick"} home={show.home} won={over && !(v.coop && v.winner !== "red") ? v.winner : null} sound={sound} />
@@ -164,7 +164,7 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
           ) : v.phase === "call" ? (
             <>
               <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
-              {slow && <p key={slow} className="psp-hq">{slow}</p>}
+              {slow && <p key={slow} className="psp-hq">{radioSays(slow, zh)}</p>}
             </>
           ) : v.phase === "cover" ? (
             <h2>{zh ? `${name(v.callers[v.team])} 在替对方\u200b放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
@@ -177,7 +177,7 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
             <>
               <Clue turn={turn} left={looking ? undefined : v.left} zh={zh} />
               {/* (each team is told once; then the room is for what was said before) */}
-              {slow ? <p key={slow} className="psp-hq">{slow}</p> : v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
+              {slow ? <p key={slow} className="psp-hq">{radioSays(slow, zh)}</p> : v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
             </>
           )}
           {/* (somebody always asks what the one before was) */}
