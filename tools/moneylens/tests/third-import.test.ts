@@ -401,7 +401,7 @@ test("finding 3 (fixed: the readers run in a worker of the page's own, with a cl
   assert.ok(file.length <= 10 * 1024 * 1024);
   const screen = code("web/app/ui/Import.tsx") + code("web/app/ui/reading.ts");
   assert.doesNotMatch(screen, /\b(?:readFile|readPages|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
-  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 5);
+  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 6);
   assert.match(code("src/web/readerload.ts"), /export const READ_MS = 30_000;/);
 });
 

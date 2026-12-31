@@ -706,12 +706,19 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
   unless it says "CR". With no such labels, a balance after every line says both; where only the
   opening one has a label, the last balance printed is the closing one.
-- Which of two numbers is the month ("05/12"), where every line leaves it open, is what another day of the
-  first page can only be ("31/12/2026"), or the way that puts them all in the statement's period
-  (`orderOf`). Where it says none, the month is taken to stand first.
+- A day is read as it is printed ("Dec 5", "DEC05", "05-Dec-26", "2026 Dec 05", "20261205", "12/05", "12 05"…:
+  `DATE_FORMS`). Two bare numbers ("7-11", "24 07") are a line's second day only where its first is written so too.
+- Which of two numbers is the month ("05/12"), where every line leaves it open, is what the page calls it
+  ("MM/DD", "J M"), what another day of the first page can only be ("31/12/2026"), the way that puts them all in the
+  statement's period, or, where it has none, the way that makes one statement of them and not half a year
+  (`orderOf`). Where both do, the month is taken to stand first and the person is asked, as they are for a CSV;
+  the pages are then read again with the answer (`PdfHints.days`; `turned` for amounts with no sign and no balance).
 - A date without a year takes the statement's: the latest year that does not put the line more
-  than a week past the statement's date or the end of its period. A statement that gives neither
-  has those lines counted as not read.
+  than a week past the statement's date or the end of its period. Where that would leave some of them a year back
+  (a page that gives the period's first day on a line of its own), or the page says no period, the day that makes one
+  statement of the lines is looked for among the others of the first page (`yearOf`): the latest not to come, one
+  that a month begins with, a month it names, and last the day it is to be paid. A statement that gives none has
+  those lines counted as not read.
 - A line that starts like a transaction and could not be read is counted (`unread`,
   `lines-left-out`), never dropped silently, and the first few are kept as words (`unreadWords`,
   numbers masked): the preview shows them, for the person to look up on the statement itself. Of
