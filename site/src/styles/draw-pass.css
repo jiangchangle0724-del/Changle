@@ -132,6 +132,15 @@
 .dgp-round button {
   cursor: pointer;
 }
+.dgp-round[data-crowd] .dg-brush {
+  right: -4px;
+  width: 15px;
+  height: 15px;
+}
+.dgp-round[data-crowd] .dg-brush svg {
+  width: 9px;
+  height: 9px;
+}
 .dg.is-pass .dg-rack .net-wait {
   flex: 1 1 0;
   min-width: 0;

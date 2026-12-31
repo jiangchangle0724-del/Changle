@@ -117,14 +117,16 @@ function Round({ v, me, nameOf }: { v: PassView; me: string; nameOf: (pid: strin
   const { room, act } = useRoom();
   const zh = useStore().lang === "zh";
   const many = v.order.length > 7;
+  /** (a table of twenty: ten in a row) */
+  const crowd = v.order.length > 14;
   const [hit, setHit] = useState<{ pid: string; n: number } | null>(null);
   return (
-    <section className="dg-people dgp-round" data-many={many ? "" : undefined} style={{ "--across": many ? Math.ceil(v.order.length / 2) : v.order.length } as CSSProperties} aria-label={zh ? "大家" : "Everyone"}>
+    <section className="dg-people dgp-round" data-many={many ? "" : undefined} data-crowd={crowd ? "" : undefined} style={{ "--across": many ? Math.ceil(v.order.length / 2) : v.order.length } as CSSProperties} aria-label={zh ? "大家" : "Everyone"}>
       <ul>
         {v.order.map((pid) => {
           const seat = room?.seats.find((s) => s.id === pid && !s.watch);
           const done = v.done.includes(pid);
-          const size = many ? 36 : 44;
+          const size = crowd ? 29 : many ? 36 : 44;
           const name = nameOf(pid);
           const body = (
             <>
@@ -497,8 +499,11 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
                 void ask()
                   .then(
                     (said) => {
-                      helped.current = true;
-                      setText(said);
+                      // (what they have written themselves stays: then 团子 only says what it thinks)
+                      if (!text.trim() || helped.current) {
+                        helped.current = true;
+                        setText(said);
+                      }
                       setSays({ key: tried.current.length, text: said });
                       drawSound.babble(said.length);
                     },
@@ -632,8 +637,8 @@ export function NetPass({ v: live, onLeave }: { v: PassView; onLeave: () => void
   const rules: ReactNode = (
     <p>
       {zh
-        ? `每人挑一个词，也可以自己写，然后所有人一起画，画板四周烧着的灯管就是时间。画好了，画传给下一个人；他只看得到画，看着像什么就写什么。他写的再传给下一个人，照着字画。就这样一幅画、一句话地传下去，谁都不用等。想不出来就点团子，它帮你看一眼。最后每个词从头到尾放一遍，看它是在哪一步变了样：画那一幅的人和猜它的人${custom ? "一起受罚" : "碰一杯"}。好笑就使劲点「哈哈」，被笑得最多的人是这一轮的冠军。${PASS_MIN} 到 15 个人都能玩，人多更好笑。`
-        : `Everyone picks a word, or writes one, and everyone draws at once; the tube round the board burning down is the clock. Your drawing goes to the next person, who sees only the drawing and writes what it looks like. What they wrote goes on to be drawn, and so on round the table, with nobody waiting for a turn. No idea? Tap Dumpling and it will have a look. At the end every word is told from start to finish, to see where it went wrong: whoever drew that picture and whoever read it ${custom ? "take the penalty together" : "drink together"}. Laughing? Tap "Ha": whoever gets the most laughs wins the round. For ${PASS_MIN} to 15; the more, the funnier.`}
+        ? `每人挑一个词，也可以自己写，然后所有人一起画，画板四周烧着的灯管就是时间。画好了，画传给下一个人；他只看得到画，看着像什么就写什么。他写的再传给下一个人，照着字画。就这样一幅画、一句话地传下去，谁都不用等。想不出来就点团子，它帮你看一眼。最后每个词从头到尾放一遍，看它是在哪一步变了样：画那一幅的人和猜它的人${custom ? "一起受罚" : "碰一杯"}。好笑就使劲点「哈哈」，被笑得最多的人是这一轮的冠军。${PASS_MIN} 个人起，人多更好笑。`
+        : `Everyone picks a word, or writes one, and everyone draws at once; the tube round the board burning down is the clock. Your drawing goes to the next person, who sees only the drawing and writes what it looks like. What they wrote goes on to be drawn, and so on round the table, with nobody waiting for a turn. No idea? Tap Dumpling and it will have a look. At the end every word is told from start to finish, to see where it went wrong: whoever drew that picture and whoever read it ${custom ? "take the penalty together" : "drink together"}. Laughing? Tap "Ha": whoever gets the most laughs wins the round. For ${PASS_MIN} or more; the more, the funnier.`}
     </p>
   );
   if (v.phase === "end")

@@ -5,7 +5,7 @@ import { reduced, setLight } from "../../../lib/motion";
 import { haptic, sfx } from "../../../lib/sfx";
 import { SeatFace } from "../../../online/People";
 import { useRoom } from "../../../online/RoomContext";
-import { LIGHT_MS, type PassPage, type PassShow, type PassView } from "../../../shared/drawPass";
+import { LIGHT_MS, pace, type PassPage, type PassShow, type PassView } from "../../../shared/drawPass";
 import { usePenaltyText, useStore } from "../../../store";
 import { Light, type LightHandle } from "../friend/Light";
 import { linesOf } from "../lines";
@@ -85,7 +85,7 @@ export function useTelling(v: PassView, neon: Neon | null, light: RefObject<Ligh
     }
     if (page === drawing) {
       look({ ...CALM, gel: GEL, frameColor: GEL });
-      if (now) light.current?.play(lines, () => {}, () => {}, { ms: LIGHT_MS, hush: !notes });
+      if (now) light.current?.play(lines, () => {}, () => {}, { ms: LIGHT_MS * pace(s.of), hush: !notes });
       else light.current?.show(lines);
       return;
     }
