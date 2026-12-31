@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { BOOK } from "../src/app/ledger";
 import { addDays, addMonths, daysBetween, type Day } from "../src/core/dates";
 import { dayOfSlot } from "../src/core/rhythm";
+import { rowOf } from "../src/app/statementrow";
 import { statementsDue, type StatementDue } from "../src/app/statements";
 import { MemoryCache } from "../src/vault/memory";
 import type { Value } from "../src/vault/records";
@@ -119,4 +120,15 @@ test("statements dated in every way banks date them: the next is told within thr
     assert.deepEqual(due.holes?.map((h) => h.to), skip < 0 ? undefined : [here[skip + 1]], `${k}: ${here.join(" ")}`);
     assert.ok(due.missing.length <= 1, `${k}: ${due.missing.join(" ")} by ${today}`);
   }
+});
+
+test("an account's last statements in a row, with the one that is missing in its place, and the next", async () => {
+  const { store, account, imported } = await fixture(), id = account("Invented card");
+  ENDS.slice(1).forEach((to, i) => i === 3 || imported(id, "pdf", addDays(ENDS[i]!, 1), to, i * 100, i * 100 + 100));
+  const [due] = statementsDue(store, "2027-01-25");
+  assert.deepEqual(rowOf(store, due!, 5).map((c) => `${c.end} ${c.is}`), ["2026-09-18 here", "2026-10-18 missing", "2026-11-18 here", "2026-12-18 here", "2027-01-18 missing", "2027-02-18 next"]);
+  const odd = account("Invented line of credit");
+  imported(odd, "csv", "2026-09-01", "2026-10-03");
+  imported(odd, "csv", "2026-10-04", "2026-11-19");
+  assert.deepEqual(rowOf(store, statementsDue(store, "2027-01-25").find((s) => s.account === odd)!, 5), [], "none where no day can be told");
 });

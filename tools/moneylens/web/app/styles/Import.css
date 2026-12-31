@@ -213,8 +213,8 @@ label.btn {
 
 /* each account's statements: its card's colour and its name, its last months in a row with the one that is not here
    standing out, and what there is to say of it */
-.statement-list { display: grid; list-style: none; }
-.statement-list > li { display: grid; gap: var(--space-2); padding-block: var(--space-4); }
+.statement-list { display: grid; container-type: inline-size; list-style: none; }
+.statement-list > li { display: grid; gap: var(--space-2) var(--space-4); padding-block: var(--space-4); }
 .statement-list > li:first-child { padding-top: 0; }
 .statement-list > li:last-child { padding-bottom: 0; }
 .statement-list > li + li { border-top: 1px solid var(--color-line-soft); }
@@ -231,6 +231,13 @@ label.btn {
 .statement-row > .is-here { background: color-mix(in oklab, var(--card) 12%, var(--color-paper)); }
 .statement-row > .is-missing { border-color: var(--gel-amber); background: color-mix(in oklab, var(--gel-amber) 28%, var(--color-paper)); font-weight: 700; }
 .statement-row > .is-next { border-color: var(--color-line); border-style: dashed; color: var(--color-text-2); }
+/* where there is room, the months stand beside the name */
+@container (min-width: 38rem) {
+  .statement-list > li { grid-template-columns: minmax(0, 1fr) 24rem; }
+  .statement-list > li > * { grid-column: 1; }
+  .statement-list > li > .statement-row { grid-column: 2; grid-row: 1 / span 2; }
+  .statement-name > strong { flex: 0 1 auto; }
+}
 @keyframes statement-in { from { opacity: 0; transform: translateY(var(--space-1)); } }
 @media (prefers-reduced-motion: reduce) { .statement-row > li { animation: none; } }
 
