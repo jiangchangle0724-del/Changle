@@ -156,6 +156,7 @@ const wordFiles = {
   refer: ["../src/client/i18n-refer.ts", "REFER_STRINGS"],
   file: ["../src/client/i18n-file.ts", "FILE_STRINGS"],
   moments: ["../src/client/i18n-moments.ts", "MOMENT_STRINGS"],
+  short: ["../src/client/i18n-short.ts", "SHORT_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -196,6 +197,8 @@ const referFiles = ["ui/SellShare.tsx"];
 const tableTextFiles = ["ui/table-text.ts"];
 /** 发朋友圈 (T181): a sheet of the merchant's, fetched when it's asked for. */
 const momentFiles = ["ui/Moments.tsx", "ui/squares.ts"];
+/** 有一样没货了 (T198): the same way. */
+const shortFiles = ["ui/ShortSheet.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
 const buyerFiles = ["ui/InstallSheet.tsx", "ui/ShareSheet.tsx", "ui/ToFriends.tsx", "ui/ShareDoor.tsx", "ui/flyer.ts", "ui/flyers.ts", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Checkout.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/AllGoods.tsx", "ui/Quick.tsx", "ui/Guard.tsx", "ui/choose.tsx", "ui/ChooseSheet.tsx", "ui/Options.tsx", "ui/NextCart.tsx", "ui/Cards.tsx", "ui/Shops.tsx", "ui/Top.tsx", "ui/seen.ts", "ui/Near.tsx", "ui/LastTime.tsx", "ui/pace.ts", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Days.tsx", "ui/SlotPicker.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/ShopCart.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/TalkStrip.tsx", "ui/soon.ts", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
