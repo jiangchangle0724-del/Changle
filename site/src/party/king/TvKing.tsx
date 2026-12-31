@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { danceById } from "../../data/kingDance";
 import { reduced } from "../../lib/anim";
 import { useRoom } from "../../online/RoomContext";
 import type { KingView } from "../../shared/protocol";
@@ -7,10 +8,13 @@ import { usePenaltyText } from "../../store";
 import { RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Court } from "./Court";
+import { castOf, DanceAct, NO_STAGE } from "./DanceAct";
+import { DanceMark } from "./DanceSheet";
 import { Edict, OrderWords, plainWords, type Named } from "./Edict";
 import { FateMark, FateWords, useTold } from "./Fate";
 import { Say } from "./Say";
 import { useKingShow } from "./useKingShow";
+import { useTheirDance } from "./useTheirDance";
 import "./king.css";
 import "../../styles/tv-king.css";
 
@@ -22,7 +26,7 @@ import "../../styles/tv-king.css";
 export default function TvKing({ v, sound }: TvViewProps<KingView>) {
   const { tx, lang, zh } = useLang();
   const { name } = useSeats();
-  const { now } = useRoom();
+  const { now, room } = useRoom();
   const pen = usePenaltyText();
   const s = useKingShow(v, null);
   const calm = reduced();
@@ -35,6 +39,17 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
 
   const fate = v.cmd?.fate;
   const [told, tell] = useTold(`${v.at}`, fate, s.found, now() - (v.at ?? 0) > 20_000);
+
+  // an order that's a dance: 一起跳's stage comes up over all of this when the king says go
+  const dance = danceById(v.cmd?.dance);
+  const all = !!v.cmd?.all;
+  // (a phone that lies on its side as the big screen: the stage lies down with it. Beside a real one it dances along, silent)
+  const [turn, setTurn] = useState<Element | null>(null);
+  const says = useRef<HTMLDivElement>(null);
+  useEffect(() => setTurn(says.current?.closest(".watch-turn") ?? null), []);
+  const second = !!turn && (room?.screens ?? 0) > 0;
+  const theirs = useTheirDance(v, (d) => !!d.tv, !second);
+  const left = s.called.filter((c) => !v.refused.includes(c.id)).length;
 
   // how tall the edict turns out: the court shows above it
   const edict = useRef<HTMLDivElement>(null);
@@ -80,6 +95,14 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
       say = zh ? <><Name id={r.who} /> 造反！</> : <><Name id={r.who} /> revolts!</>;
       hint = tx("皇冠落在谁头上，谁就赢", "Whoever the crown lands on wins");
     }
+  } else if (s.found && theirs.done && left) {
+    key = "danced";
+    say = theirs.lost ? NO_STAGE.say[lang] : tx("跳得怎么样？", "How was that?");
+    hint = theirs.lost ? NO_STAGE.hint[lang] : tx("算不算数，国王说了算", "The king says if it counts");
+  } else if (all) {
+    key = s.found ? "found" : "hunt";
+    big = true;
+    say = s.found ? tx("跟着国王跳！", "Follow the king!") : tx("全体起立！", "Everyone up!");
   } else if (!s.found) {
     key = "hunt";
     const nums = v.cmd?.nums ?? [];
@@ -88,11 +111,12 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
     key = "found";
     say = ids.length === 1 && ids[0] === v.king ? tx("国王点到了自己！", "The king's own number!") : <>{names(ids)}{tx("，接旨！", ", you're up!")}</>;
   }
+  if (s.beat === "call" && s.found && dance && !v.dance && left) hint = tx("国王一喊开跳，老师就上台", "The coach comes on when the king says go");
 
   return (
     <TvShow game="king" className={`tvk2 is-${s.beat}`} phase={v.phase} round={<RoundTag>{tx(`第 ${v.round} 轮`, `Round ${v.round}`)}</RoundTag>}>
-      <Court tv guests={s.guests} show={s.show} sound={sound} onDone={s.onDone} onCue={s.onCue} label={tx("国王的大殿", "The king's court")} />
-      <div className="tvk2-says" aria-live="polite">
+      <Court tv guests={s.guests} show={s.show} sound={sound} asleep={theirs.open} onDone={s.onDone} onCue={s.onCue} label={tx("国王的大殿", "The king's court")} />
+      <div className="tvk2-says" aria-live="polite" ref={says}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={key} initial={calm ? { opacity: 0 } : { opacity: 0, y: 26, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -20 }} transition={{ type: "spring", duration: 0.5, bounce: big ? 0.42 : 0.14 }}>
             <Say className={`tvk2-say${big ? " is-big" : ""}`}>{say}</Say>
@@ -102,10 +126,28 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
       </div>
       {s.beat === "call" && words && (
         <div className="tvk2-edict" ref={edict}>
-          <Edict lang={lang} sealed slam={!s.found} say={plainWords(fate && !told ? fate.tease : words, lang, v.cmd!.nums, s.found ? inBlanks : [])} from={v.cmd!.from} over={fate && <FateMark lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
+          <Edict lang={lang} sealed slam={!s.found} say={plainWords(fate && !told ? fate.tease : words, lang, v.cmd!.nums, s.found ? inBlanks : [])} from={v.cmd!.from} over={fate ? <FateMark lang={lang} /> : dance && <DanceMark lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
             {fate ? <FateWords fate={fate} words={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks : []} found={s.found} told={told} quiet={!sound} onTold={tell} /> : <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks : []} />}
           </Edict>
         </div>
+      )}
+      {dance && s.beat === "call" && (theirs.up || (s.found && !v.dance && left > 0)) && (
+        <DanceAct
+          key={`${v.at}:${theirs.take}`}
+          dance={dance.id}
+          who={castOf(s.called, { all, king: v.king, guests: s.guests, name, out: v.refused })}
+          lang={lang}
+          // (a dance is nothing without its music, even on a TV kept quiet for the rest)
+          sound={!second}
+          by={tx(`国王 ${name(v.king)} 有旨`, `By order of King ${name(v.king)}`)}
+          tv={!turn}
+          box={turn}
+          open={theirs.open}
+          quick={theirs.quick}
+          skip={!!v.dance?.skip}
+          onStep={theirs.onStep}
+          onClose={theirs.onClose}
+        />
       )}
     </TvShow>
   );

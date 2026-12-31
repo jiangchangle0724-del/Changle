@@ -1,8 +1,9 @@
-import { ArrowRight, Drum, Flag, GlassWater, ScanEye, ThumbsDown } from "lucide-react";
+import { ArrowRight, Drum, Flag, GlassWater, Music, ScanEye, ThumbsDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Heat } from "../../data/king";
+import { danceById } from "../../data/kingDance";
 import { seatArt, warm } from "../../games/rogueArt";
 import { UI } from "../../i18n";
 import { reduced } from "../../lib/anim";
@@ -17,6 +18,8 @@ import { usePenaltyText, useStore } from "../../store";
 import { Choose } from "./Choose";
 import { useBehind, useHeld } from "./behind";
 import { Court, type CourtRef, type Cue, type Mark } from "./Court";
+import { castOf, DanceAct, NO_STAGE } from "./DanceAct";
+import { DanceAgain, DanceMark } from "./DanceSheet";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
@@ -28,6 +31,7 @@ import { bodyOf } from "./colors";
 import { meet, metBefore } from "./met";
 import { OWN } from "./sound";
 import { useKingShow } from "./useKingShow";
+import { useTheirDance } from "./useTheirDance";
 import { useWakeLock } from "../sensors";
 import "./king.css";
 
@@ -110,6 +114,15 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.found]);
 
+  /* ——— an order that's a dance: on the big screen, or (none here) on this phone if it's the king's ——— */
+  const dance = danceById(v.cmd?.dance);
+  const all = !!v.cmd?.all;
+  const theirs = useTheirDance(v, (d) => !d.tv && d.by === me);
+  const d = v.dance ?? null;
+  /** the stage's phone, when it's somebody else's */
+  const stageOf = theirs.on && !d!.tv && d!.by !== me ? d!.by : null;
+  const goDance = () => g("dance", { go: true, tv: behind > 0, quick: theirs.taught });
+
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: c.id === me ? ui("you") : nameOf(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;
   /** who goes in which blank (someone called who has left since leaves theirs to the number) */
@@ -121,6 +134,8 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
   const spoken = fate && !told ? fate.tease : words;
   const left = [...new Set(s.called.map((c) => c.id))].filter((id) => !v.refused.includes(id));
   const Name = ({ id }: { id: string | null | undefined }) => <b style={{ color: s.colorOf(id) }}>{id === me ? ui("you") : nameOf(id)}</b>;
+
+  const onWhich = behind ? (zh ? "在大屏幕上跳" : "It plays on the big screen") : zh ? "手机立起来，让大家都看得见" : "Prop your phone up where everyone can see";
 
   /* ——— what's said at the top ——— */
   let say: ReactNode;
@@ -177,6 +192,22 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
       say = zh ? <><Name id={r.who} /> 造反！</> : r.who === me ? "You revolt!" : <><Name id={r.who} /> revolts!</>;
       hint = zh ? "皇冠落在谁头上，谁就赢" : "Whoever the crown lands on wins";
     }
+  } else if (s.found && theirs.on) {
+    sayKey = "dancing";
+    const me = mineCalled && !settled;
+    if (!stageOf && !d!.tv) say = zh ? "开跳！" : "Dance!";
+    else if (stageOf) say = zh ? <>看 <Name id={stageOf} /> 的手机{me ? "，跟着跳！" : "！"}</> : me ? <>Watch <Name id={stageOf} />'s phone and dance!</> : <>Look at <Name id={stageOf} />'s phone!</>;
+    else say = me ? (zh ? "看大屏幕，跟着跳！" : "Follow the big screen!") : zh ? "快看大屏幕！" : "Eyes on the big screen!";
+    hint = d!.say === "dance" ? null : zh ? "老师先教两个动作" : "First, two moves from the coach";
+  } else if (s.found && theirs.done && left.length) {
+    sayKey = "danced";
+    say = theirs.lost ? NO_STAGE.say[lang] : zh ? "跳得怎么样？" : "How was that?";
+    hint = theirs.lost ? NO_STAGE.hint[lang] : amKing ? (zh ? "算不算数，你说了算" : "You say if it counts") : zh ? "算不算数，国王说了算" : "The king says if it counts";
+  } else if (all) {
+    sayKey = s.found ? "found" : "hunt";
+    big = true;
+    say = !s.found ? (zh ? "全体起立！" : "Everyone up!") : amKing ? (zh ? "陛下，带大家跳！" : "Lead them, Your Majesty!") : zh ? "跟着国王跳！" : "Follow the king!";
+    if (s.found && amKing && !d && left.length) hint = onWhich;
   } else if (!s.found) {
     sayKey = "hunt";
     const nums = v.cmd?.nums ?? [];
@@ -188,10 +219,12 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
     sayKey = "me";
     big = true;
     say = amKing ? (zh ? "点到了你自己！" : "You called yourself!") : zh ? "是你！" : "It's you!";
+    if (dance && amKing && !d) hint = onWhich;
   } else {
     sayKey = "found";
     const ids = [...new Set(s.called.map((c) => c.id))];
     say = ids.length === 1 && ids[0] === v.king ? (zh ? "国王点到了自己！" : "The king's own number!") : <>{ids.map((id, i) => <span key={id}>{i > 0 && (zh ? "、" : " & ")}<Name id={id} /></span>)}{zh ? "，接旨！" : ", you're up!"}</>;
+    if (dance && amKing && !d && left.length) hint = onWhich;
   }
 
   const look = typeof v.myToken === "number" || v.myToken === "K";
@@ -209,7 +242,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: big ? 0.42 : 0.12 }}>
               <Say className={`kg-say${big ? " is-big" : ""}`}>{say}</Say>
-              {hint && <p className="kg-hint">{hint}</p>}
+              {hint && <p className={dance ? "kg-hint is-dance" : "kg-hint"}>{hint}</p>}
             </motion.div>
           </AnimatePresence>
           {s.beat === "deal" && (
@@ -220,7 +253,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
             </p>
           )}
           {/* (in the picture everyone goes by their name, whoever's phone it is) */}
-          {camera(s.beat === "call" && told && words && v.king ? { words, from: v.cmd!.from, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
+          {camera(s.beat === "call" && told && words && v.king ? { words, from: v.cmd!.from, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called, all } : null)}
         </div>
 
         <Court
@@ -231,6 +264,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
           mark={mark}
           drums={s.beat === "drum" || s.beat === "crown"}
           sound={sound}
+          asleep={theirs.open}
           hush={behind ? (c: Cue) => !OWN.has(c) && !(c === "seal" && amKing) : undefined}
           onOut={(slot) => {
             setOut(true);
@@ -256,7 +290,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
           />
         )}
         {s.beat === "call" && words && !judging && (
-          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(spoken!, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={seconds !== null && told ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined} from={v.cmd!.from} over={fate && <FateMark lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
+          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(spoken!, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={dance ? amKing && told && !!d && !theirs.on && left.length > 0 && <DanceAgain lang={lang} onClick={goDance} /> : seconds !== null && told ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined} from={v.cmd!.from} over={fate ? <FateMark lang={lang} /> : dance && <DanceMark lang={lang} />} size={fate && plainWords(words, lang, v.cmd!.nums)}>
             {fate ? <FateWords fate={fate} words={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} found={s.found} told={told} quiet={!sound || behind > 0} onTold={tell} /> : <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} />}
           </Edict>
         )}
@@ -318,6 +352,22 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
                   {zh ? "返回" : "Back"}
                 </button>,
               )
+            : theirs.on
+              ? amKing &&
+                inDock(
+                  // (the big screen has it, and this is its remote)
+                  <>
+                    <button key="stop" type="button" className="btn btn-quiet btn-lg" onClick={() => g("dance", { off: true })}>
+                      {zh ? "不跳了" : "Stop"}
+                    </button>
+                    {d!.say === "learn" && !d!.skip && (
+                      <button key="skip" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => g("dance", { skip: true })}>
+                        {zh ? "会了，直接跳" : "Got it. Music!"}
+                        <Tick />
+                      </button>
+                    )}
+                  </>,
+                )
             : amKing
               ? inDock(
                   <>
@@ -327,12 +377,20 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
                         {zh ? "有人不做" : "Refused"}
                       </button>
                     )}
-                    <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => g("next")}>
-                      {left.length ? (zh ? "做到了，下一轮" : "Done. Next round") : zh ? "下一轮" : "Next round"}
-                    </button>
+                    {dance && !d && left.length > 0 ? (
+                      <button key="go" type="button" className="btn btn-primary btn-lg kg-wide" onClick={goDance}>
+                        <Music size={21} aria-hidden="true" />
+                        {zh ? "开跳！" : "Dance!"}
+                        <Tick />
+                      </button>
+                    ) : (
+                      <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => g("next")}>
+                        {left.length ? (zh ? "做到了，下一轮" : "Done. Next round") : zh ? "下一轮" : "Next round"}
+                      </button>
+                    )}
                   </>,
                 )
-              : mineCalled && !settled
+              : mineCalled && !settled && !theirs.done
                 ? inDock(
                     <>
                       <button key="pay" type="button" className="btn btn-quiet btn-lg" onClick={() => g("refuse")}>
@@ -349,6 +407,21 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
       </div>
       <Peek mark={mark} open={peek} lang={lang} />
       {keepsake}
+      {dance && s.beat === "call" && (theirs.up || (amKing && !behind && s.found && !d && left.length > 0)) && (
+        <DanceAct
+          key={`${v.at}:${theirs.take}`}
+          dance={dance.id}
+          who={castOf(s.called, { all, king: v.king, guests: s.guests, name: nameOf, out: v.refused })}
+          lang={lang}
+          // (a phone kept quiet for the game still plays what they dance to: the king has just asked for it)
+          sound
+          by={zh ? `国王 ${nameOf(v.king)} 有旨` : `By order of King ${nameOf(v.king)}`}
+          open={theirs.open}
+          quick={theirs.quick}
+          onStep={theirs.onStep}
+          onClose={theirs.onClose}
+        />
+      )}
 
       {/* (a king with the order in hand has enough to press) */}
       {!(s.beat === "order" && amKing) && (

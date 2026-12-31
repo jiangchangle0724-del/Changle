@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { sfx } from "../../lib/sfx";
 import { Agents } from "../../party/passphrase/Agents";
 import { Board, Killer, useArt } from "../../party/passphrase/Board";
 import { Clue, Clues, Score } from "../../party/passphrase/Parts";
@@ -39,6 +40,12 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
   const burst = useConfetti();
   useArt();
   const { fresh, killer, setKiller } = useTable(v, sound);
+  const fouls = v.turns.filter((t) => t.foul).length;
+  const were = useRef(fouls);
+  useEffect(() => {
+    if (sound && fouls > were.current) sfx.buzz();
+    were.current = fouls;
+  }, [fouls, sound]);
   const over = v.phase === "end";
   useEffect(() => {
     if (!over || (v.coop && v.winner !== "red")) return;

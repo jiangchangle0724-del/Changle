@@ -160,9 +160,9 @@
   text-wrap: balance;
   text-shadow: 0 1px 10px rgba(6, 5, 18, 0.9);
 }
-/* (while the king calls numbers, the panel says how) */
+/* (while the king calls numbers, the panel says how; an order's words say it all, but for a dance: where to look, what's next) */
 .kg.is-order:has(.kg-numbers) .kg-hint,
-.kg.is-call .kg-hint {
+.kg.is-call .kg-hint:not(.is-dance) {
   display: none;
 }
 /* who has pulled: a bead each */
@@ -284,6 +284,16 @@
 .kg-dock .btn-quiet {
   background: rgba(59, 53, 104, 0.92);
 }
+/* (three side by side on a phone: each one's sign over its words) */
+.kg-dock .kg-stack {
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px var(--space-1) 8px;
+  border-radius: var(--r-tile);
+  font-size: var(--text-md);
+  line-height: 1.2;
+  white-space: nowrap;
+}
 .kg-drumbtn:active {
   transform: scale(0.94);
 }
@@ -403,10 +413,10 @@
 .kg-silk .kg-from img {
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
 }
-.kg-from.is-fate svg {
+.kg-from:is(.is-fate, .is-dance) svg {
   flex: none;
 }
-.kg-silk .kg-from.is-fate {
+.kg-silk .kg-from:is(.is-fate, .is-dance) {
   color: color-mix(in oklab, var(--kg-seal) 82%, var(--kg-ink));
 }
 .kg-adults {
@@ -456,6 +466,15 @@
   width: 56px;
   height: 56px;
   object-fit: contain;
+}
+/* (a dance is known by its cover: the head and shoulders of whoever's on it) */
+.kg-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--r-field);
+  object-fit: cover;
+  object-position: 50% 12%;
 }
 @media (hover: hover) and (pointer: fine) {
   .kg-offer:hover {
@@ -1001,6 +1020,185 @@
   background: var(--kg-seal);
 }
 
+/* ---------- 一起跳: a dance for an order ---------- */
+/* everyone, instead of numbers */
+.kg-everyone {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 18px 0 15px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(38, 31, 78, 0.94);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--kg-gold) 55%, transparent);
+  color: var(--kg-gold);
+  font-size: var(--text-md);
+  font-weight: 800;
+  transition:
+    background-color var(--dur-enter) var(--ease-out),
+    transform var(--dur-exit) var(--ease-out);
+}
+.kg-everyone.is-on {
+  background: var(--kg-gold);
+  color: var(--kg-ink);
+}
+.kg-everyone:active {
+  transform: scale(0.97);
+}
+.kg-numbers.is-many .kg-everyone {
+  height: 46px;
+}
+/* every dance, by its cover */
+.kg-dances {
+  display: grid;
+  gap: var(--space-4);
+}
+.kg-dances-lead {
+  margin: 0;
+  color: var(--color-text-2);
+  text-wrap: pretty;
+}
+.kg-dances-any {
+  justify-self: start;
+}
+.kg-dances h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.kg-dances ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kg-dances li button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  text-align: start;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.kg-dances li button:active {
+  transform: scale(0.96);
+}
+.kg-dances img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  object-fit: cover;
+}
+.kg-dances li b {
+  display: -webkit-box;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.3;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.kg-dances li b:lang(zh) {
+  word-break: keep-all;
+}
+.kg-dances li button > span:not([class]) {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the stage itself (DanceAct.tsx): it gets ready out of sight, and opens from where the seal is */
+.kg-act {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  overflow: hidden;
+  background: var(--night);
+  visibility: hidden;
+  pointer-events: none;
+}
+/* (in the picture of a phone that is the big screen) */
+.kg-act.is-in {
+  position: absolute;
+}
+.kg-act iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.kg-act-wait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border: 5px solid color-mix(in oklab, var(--gel-honey) 24%, transparent);
+  border-top-color: var(--gel-honey);
+  border-radius: 50%;
+}
+.kg-act.is-open .kg-act-wait {
+  animation: kg-act-turn 900ms linear infinite;
+}
+@keyframes kg-act-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.kg-act iframe {
+  position: relative;
+}
+.kg-act:not(.is-here) iframe {
+  visibility: hidden;
+}
+.kg-act.is-open {
+  visibility: visible;
+  pointer-events: auto;
+  animation: kg-act-in 560ms var(--ease-out) backwards;
+}
+.kg-act.is-leaving {
+  pointer-events: none;
+  animation: kg-act-out 560ms cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+@keyframes kg-act-in {
+  from {
+    clip-path: circle(0 at 50% 62%);
+  }
+  to {
+    clip-path: circle(120vmax at 50% 62%);
+  }
+}
+@keyframes kg-act-out {
+  from {
+    clip-path: circle(80vmax at 50% 62%);
+  }
+  to {
+    clip-path: circle(0 at 50% 62%);
+  }
+}
+@keyframes kg-act-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---------- who won't ---------- */
 .kg-judge {
   display: grid;
@@ -1290,6 +1488,15 @@
   .kf-slip,
   .kf-tossed {
     animation: none;
+  }
+  .kg-act.is-open .kg-act-wait {
+    animation: none;
+  }
+  .kg-act.is-open {
+    animation: kg-act-fade 180ms linear backwards;
+  }
+  .kg-act.is-leaving {
+    animation: kg-act-fade 180ms linear reverse forwards;
   }
   .kg-canvas,
   .kf-bg,

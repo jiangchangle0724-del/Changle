@@ -1,5 +1,5 @@
 /**
- * 房间逻辑，用手拨的时钟直接驱动：进出房、座位、阶段、转发、主机 30 秒不回来房间作废、座位宽限。
+ * 房间逻辑，用手拨的时钟直接驱动：进出房、座位、阶段、转发、主机太久不回来房间作废、座位宽限。
  */
 import { describe, expect, test } from 'vitest';
 import { CROWD_BURST, CROWD_RATE, HOST_GRACE_MS, IDLE_MS, MAX_AUDIENCE, PAD_GRACE_MS, type ServerMsg } from '../net/protocol';
@@ -156,13 +156,14 @@ describe('阶段', () => {
 });
 
 describe('主机掉线', () => {
-  test('30 秒内回来没事，30 秒不回来房间作废', () => {
+  test('十分钟内回来没事（切去微信回句话、接个电话），十分钟不回来房间作废', () => {
     const { r, clock } = room();
     r.connect(HOST);
     r.connect(ANN);
     r.flush();
     r.disconnect(HOST);
     expect(lastRoom(r.flush().out)!.hostConnected).toBe(false);
+    expect(HOST_GRACE_MS).toBe(600_000);
     clock.advance(HOST_GRACE_MS - 1000);
     r.tick();
     expect(r.d.phase).toBe('lobby');
@@ -174,6 +175,26 @@ describe('主机掉线', () => {
     r.tick();
     expect(r.d.phase).toBe('ended');
     expect(closes(r.flush().out).length).toBe(2);
+  });
+
+  test('一个别人都没有的房间不催主人：一直等到闲太久；人都走光了的也是', () => {
+    const { r, clock } = room();
+    r.connect(HOST);
+    r.connect(ANN);
+    r.disconnect(HOST);
+    r.disconnect(ANN);
+    expect(r.nextWake()).toBe(clock.now + PAD_GRACE_MS);
+    clock.advance(PAD_GRACE_MS);
+    r.tick();
+    expect(r.d.seats).toEqual([]);
+    clock.advance(HOST_GRACE_MS * 3);
+    r.tick();
+    expect(r.status()).toEqual({ exists: true, phase: 'lobby', waiting: true });
+    expect(r.connect(HOST)).toBeNull();
+    expect(r.status()).toEqual({ exists: true, phase: 'lobby' });
+    r.disconnect(HOST);
+    clock.advance(IDLE_MS);
+    expect(r.status().phase).toBe('over');
   });
 });
 
@@ -284,7 +305,7 @@ describe('手机局', () => {
 describe('联机桌问这局怎么样了（A15）', () => {
   test('桌子开的房先没有主机，主机后来带房间码进来就接上', () => {
     const { r } = room();
-    expect(r.status()).toEqual({ exists: true, phase: 'lobby' });
+    expect(r.status()).toEqual({ exists: true, phase: 'lobby', waiting: true });
     r.flush();
     expect(r.connect(HOST)).toBeNull();
     expect(lastRoom(r.flush().out)?.hostConnected).toBe(true);
@@ -314,10 +335,12 @@ describe('联机桌问这局怎么样了（A15）', () => {
     go('END');
     expect(r.status()).toEqual({ exists: true, phase: 'over' });
   });
-  test('主机 30 秒不回来、闲太久都算结束；没开过的房是 NO_ROOM', () => {
+  test('有人等着、主机太久不回来，闲太久，都算结束；没开过的房是 NO_ROOM', () => {
     const a = room();
     a.r.connect(HOST);
+    a.r.connect(ANN);
     a.r.disconnect(HOST);
+    expect(a.r.status()).toEqual({ exists: true, phase: 'lobby', waiting: true });
     a.clock.advance(HOST_GRACE_MS);
     a.r.tick();
     expect(a.r.status().phase).toBe('over');

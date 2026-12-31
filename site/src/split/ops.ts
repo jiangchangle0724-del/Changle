@@ -265,11 +265,14 @@ export function paidId(l: Ledger, step: { from: string; to: string; amount: numb
   return `paid-${fingerprint(`${l.id}|${expenses}|${step.from}|${step.to}|${step.amount}|${before}`)}`;
 }
 
-/** One more person, at the end of the roster. Refused when the ledger is full or the name is empty or taken. */
-export function addMember(l: Ledger, m: Member): Ledger {
+/** One more person, at the end of the roster, or right before somebody on it (`before`: put back where they were). Refused when the ledger is full or the name is empty or taken. */
+export function addMember(l: Ledger, m: Member, before?: string): Ledger {
   const name = tidy(m.name, NAME_MAX);
   if (!name || l.members.length >= MAX_MEMBERS || nameTaken(l, name) || l.members.some((x) => x.id === m.id)) return l;
-  return { ...l, members: [...l.members, { id: m.id, name }] };
+  const at = before === undefined ? -1 : l.members.findIndex((x) => x.id === before);
+  const members = [...l.members];
+  members.splice(at < 0 ? members.length : at, 0, { id: m.id, name });
+  return { ...l, members };
 }
 
 /** Someone renamed. Refused when the name is empty or someone else's. */
@@ -296,19 +299,31 @@ export function setCode(l: Ledger, id: string, to: string): Ledger {
   return { ...l, members: l.members.map((m) => (m.id !== id ? m : code ? { ...m, code } : without(m, "code"))) };
 }
 
-/** A member without one of their own ways to be paid. */
-const without = (m: Member, what: "pay" | "code"): Member => Object.fromEntries(Object.entries(m).filter(([k]) => k !== what)) as Member;
+/** A member without one of the things said of them. */
+const without = (m: Member, what: "pay" | "code" | "away"): Member => Object.fromEntries(Object.entries(m).filter(([k]) => k !== what)) as Member;
 
-/** Does any entry, even one taken out, name this person? */
-export function inAnyEntry(l: Ledger, id: string): boolean {
-  return l.entries.some((e) => {
-    if (e.kind === "transfer") return e.from === id || e.to === id;
-    if (e.payer === id || (e.payers && id in e.payers)) return true;
-    if (e.items?.some((it) => it.by && id in it.by)) return true;
-    const s = e.split;
-    return s.how === "equal" ? s.among.includes(id) : s.how === "shares" ? id in s.shares : id in s.amounts;
-  });
+/** 以后不算 TA: left out of what is recorded from here on, or counted again. Someone not on the roster changes nothing. */
+export function setAway(l: Ledger, id: string, away: boolean): Ledger {
+  const was = l.members.find((m) => m.id === id);
+  if (!was || away === !!was.away) return l;
+  return { ...l, members: l.members.map((m) => (m.id !== id ? m : away ? { ...m, away } : without(m, "away"))) };
 }
+
+/** Everyone a new expense is shared by to start with: all but those left out from here on (all of them, should that be everybody). */
+export function staying(l: Ledger): string[] {
+  const here = l.members.filter((m) => !m.away);
+  return (here.length ? here : l.members).map((m) => m.id);
+}
+
+/** Everyone an entry names: whoever paid it, shares it or had a line of it, or the two a transfer is between. */
+export function whoIsIn(e: Entry): string[] {
+  if (e.kind === "transfer") return [e.from, e.to];
+  const s = e.split;
+  return [...new Set([e.payer, ...Object.keys(e.payers ?? {}), ...(e.items ?? []).flatMap((it) => Object.keys(it.by ?? {})), ...(s.how === "equal" ? s.among : Object.keys(s.how === "shares" ? s.shares : s.amounts))])];
+}
+
+/** Does any entry name this person? One taken out doesn't count: it can't come back without them (changes.ts, back). */
+export const inAnyEntry = (l: Ledger, id: string): boolean => l.entries.some((e) => e.gone === undefined && whoIsIn(e).includes(id));
 
 /** Someone taken off the roster: only someone no entry names, and never the last one. */
 export function removeMember(l: Ledger, id: string): Ledger {
@@ -326,6 +341,15 @@ export function settleThroughMember(l: Ledger, id: string | null): Ledger {
     return rest;
   }
   return l.members.some((m) => m.id === id) && l.hub !== id ? { ...l, hub: id } : l;
+}
+
+/** 锁定怎么转: through this member, or (null) in the fewest transfers, and whether only whoever started the ledger changes that from now on. Someone not on the roster changes nothing. */
+export function keepWay(l: Ledger, id: string | null, kept: boolean): Ledger {
+  if (id !== null && !l.members.some((m) => m.id === id)) return l;
+  const next = settleThroughMember(l, id);
+  if (kept === !!l.kept) return next;
+  const { kept: _was, ...rest } = next;
+  return kept ? { ...rest, kept } : rest;
 }
 
 /** 过几天没转加利息: these days and this rate, from this moment; or (null) none. The same days and rate again change nothing (the days go on being counted from when they were set). */

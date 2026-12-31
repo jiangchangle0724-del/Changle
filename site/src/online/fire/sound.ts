@@ -106,3 +106,65 @@ export function brim() {
   [55, 59, 62, 67, 71, 74].forEach((m, i) => note(b, "brass", { f: midiHz(m), at: 0.12 + i * 0.02, dur: 0.9, peak: 0.07, wet: 0.4 }));
   for (let i = 0; i < 16; i++) tone(b, { at: 1.3 + i * 0.1, f: 180 + 14 * i + Math.random() * 60, f2: 420 + 20 * i, glide: 0.06, decay: 0.08, peak: 0.11, wet: 0.2 });
 }
+
+/** The year's last minute: a clock in the room, louder as it comes nearer; from ten on, a drum under it. `left`: seconds to go. */
+export function lastTick(left: number) {
+  const b = bus();
+  if (!b) return;
+  const near = 1 - Math.min(1, Math.max(0, left - 10) / 50);
+  // (tick, tock)
+  strike(b, left % 2 ? 1760 : 1320, [1, 2.7, 4.3], [1, 0.4, 0.2], [0.07, 0.05, 0.03], { peak: 0.05 + 0.09 * near, wet: 0.35 });
+  if (left % 5 === 0 && left > 10) note(b, "bell", { f: midiHz(60 + (60 - left) / 5), dur: 1.8, peak: 0.05 + 0.03 * near, wet: 0.5 });
+  if (left <= 10) {
+    const hard = 1 - left / 14;
+    tone(b, { f: 118, f2: 44, glide: 0.18, decay: 0.42, peak: 0.34 + 0.2 * hard, wet: 0.25 });
+    burst(b, { type: "lowpass", f: 700, f2: 140, dur: 0.16, decay: 0.22, peak: 0.16 + 0.14 * hard, wet: 0.35 });
+    if (left <= 5) tone(b, { at: 0.5, f: 104, f2: 42, glide: 0.14, decay: 0.3, peak: 0.24, wet: 0.25 });
+  }
+}
+
+/** The year has turned: the big bells of the town, one over another, and a crash under them. */
+export function yearBells() {
+  const b = bus();
+  if (!b) return;
+  burst(b, { type: "highpass", f: 3200, f2: 1800, dur: 1.9, decay: 2.2, peak: 0.24, wet: 0.5 });
+  tone(b, { f: 98, f2: 30, glide: 0.5, decay: 1.4, peak: 0.6, wet: 0.35 });
+  [60, 67, 64, 72, 67, 76, 72, 79].forEach((m, i) => strike(b, midiHz(m - 12), [0.5, 1, 1.19, 1.5, 2, 2.6], [0.5, 1, 0.5, 0.4, 0.3, 0.2], [2.8, 2.4, 1.8, 1.4, 1, 0.7], { at: 0.15 + i * 0.42, peak: 0.13, wet: 0.55 }));
+}
+
+/** A wish let go: warm air, and three small bells further and further up. `n`: how many have gone before it. */
+export function lampGoes(n = 0) {
+  const b = bus();
+  if (!b) return;
+  burst(b, { type: "lowpass", f: 420, f2: 1500, dur: 1.1, attack: 0.35, decay: 0.9, peak: 0.1, wet: 0.4 });
+  const up = [0, 2, 4, 7, 9][n % 5];
+  [67, 71, 74].forEach((m, i) => note(b, "bell", { f: midiHz(m + up), at: 0.12 + i * 0.16, dur: 1.9, peak: 0.055, wet: 0.55 }));
+}
+
+let sizzled = 0;
+/** A sparkler, for as long as the finger moves: dry crackling, never twice the same. */
+export function sizzle() {
+  const b = bus();
+  const now = performance.now();
+  if (!b || now - sizzled < 70) return;
+  sizzled = now;
+  burst(b, { type: "highpass", f: 5200 + Math.random() * 1600, dur: 0.09, decay: 0.09, peak: 0.035, wet: 0.2 });
+  for (let i = 0; i < 2; i++) burst(b, { at: Math.random() * 0.08, dur: 0.012, decay: 0.02, f: 3800 + Math.random() * 4200, q: 3, peak: 0.05, wet: 0.25 });
+}
+
+/** A paper party horn, unrolled in somebody's face. `n`: another pitch each time. */
+export function toot(n = 0) {
+  const b = bus();
+  if (!b) return;
+  const f = midiHz([62, 65, 60, 67, 64][n % 5]);
+  tone(b, { type: "sawtooth", f: f * 0.92, f2: f * 1.04, glide: 0.09, attack: 0.02, decay: 0.34, peak: 0.075, wet: 0.2 });
+  tone(b, { type: "square", f: f * 1.84, f2: f * 2.1, glide: 0.09, attack: 0.02, decay: 0.3, peak: 0.03, wet: 0.2 });
+  burst(b, { type: "bandpass", f: 1300, f2: 2400, q: 0.8, dur: 0.3, decay: 0.26, peak: 0.05, wet: 0.2 });
+}
+
+/** A jar of bamboo sticks, shaken once. */
+export function rattle() {
+  const b = bus();
+  if (!b) return;
+  for (let i = 0; i < 7; i++) strike(b, 900 + Math.random() * 900, [1, 2.4, 4.1], [1, 0.5, 0.3], [0.05, 0.035, 0.02], { at: Math.random() * 0.13, peak: 0.075, wet: 0.2 });
+}

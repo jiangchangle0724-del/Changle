@@ -38,6 +38,8 @@ export interface FrontInput {
   turn?(): void;
   /** 来追我（12-24）：看谁追过、不追了、看有人来追过的那一条。 */
   chase?: { board(): void; leave(): void; news(): void };
+  /** 去首页（主机页要先把房间关了）。 */
+  away?(): void;
   table?: TableWay;
   wardrobe: Omit<WardrobeOptions, 'onClose' | 'item' | 'setItem'> & { item: () => ItemId; setItem(id: ItemId): void };
   /** 扭蛋机：这台设备自己能扭（主机），还是让主机扭（手柄按了，电视上扭给大家看）。 */
@@ -183,6 +185,7 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
     ...(o.here ? { here: o.here } : {}),
     ...(o.turn ? { turn: o.turn } : {}),
     ...(o.chase ? { chase: o.chase } : {}),
+    ...(o.away ? { away: o.away } : {}),
     ...(o.table ? { table: o.table } : {}),
   });
   if (o.chat) emotePicker(home.chat, { host: home.el, ...o.chat });
