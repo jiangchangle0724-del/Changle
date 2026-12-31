@@ -5,11 +5,17 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { preview, save } from "../src/app/incoming";
+import { imports } from "../src/app/ledger";
+import { toldTo } from "../src/app/reach";
 import { dayOn } from "../src/core/applist";
 import type { ParsedStatement } from "../src/core/model";
 import { readScans } from "../src/core/scans";
-import type { Piece, Shot, Where } from "../src/core/shots";
+import { putRight, type Piece, type Shot, type Where } from "../src/core/shots";
+import { MemoryCache } from "../src/vault/memory";
+import { Store } from "../src/vault/sync";
 import { tenth, width } from "./pdfsamples";
+import { testVault } from "./vaulthelp";
 
 /** A phone's screen is so wide, in points. */
 const WIDE = 390, TODAY = "2026-12-31", HINTS = { currency: "CAD", today: TODAY };
@@ -57,7 +63,7 @@ test("days over their lines, under each name, or at the left edge; what is left 
     assert.deepEqual(said(read), WANT, name);
     assert.deepEqual([read.statement.account.last4, read.statement.account.kind, read.statement.parser], ["4431", "chequing", "scan"], name);
     // (a balance under every line, and the first and the last are known by them)
-    assert.deepEqual([read.statement.opening, read.statement.closing], balances ? [-50_535, 125_490] : [undefined, undefined], name);
+    assert.deepEqual([read.statement.opening, read.statement.closing, read.statement.closingAsOf], balances ? [-50_535, 125_490, "2026-12-29"] : [undefined, undefined, undefined], name);
     // each line's place is its row's, whichever way round the list was
     read.where.forEach((place, i) => {
       const y = list.find((piece) => piece.text === read.statement.lines[i]!.description)!;
@@ -69,6 +75,30 @@ test("days over their lines, under each name, or at the left edge; what is left 
   // a long name on two lines is one name
   const long = one(shot([...OVER, ...kinds.map((piece) => (piece.text === "PAYROLL CLOUDPEBBLE LTD" ? { ...text("PAYROLL CLOUDPEBBLE", 70, 238 + 2 * 74 - 10), x1: 270 / WIDE } : piece.text === "Income" ? text("LTD AND SONS", 70, 238 + 2 * 74 + 12) : piece))]));
   assert.ok(long.statement.lines.some((line) => line.description === "PAYROLL CLOUDPEBBLE LTD AND SONS"), JSON.stringify(long.statement.lines));
+});
+
+test("a list with no period of its own is kept with the days it covers, and what is left as of its last line", async () => {
+  const kinds = (left: boolean): Piece[] => LINES.flatMap(([on, name, , amount, after], i) => [text(`${on.slice(5) === "12-29" ? "Dec 29" : on.slice(5) === "12-28" ? "Dec 28" : "Dec 26"}, 2026`, 20, 262 + i * 70, 13), text(name, 20, 240 + i * 70), right(money(amount), 240 + i * 70), ...(left ? [right(money(after), 262 + i * 70, 13)] : [])]);
+  for (const left of [true, false]) {
+    const { statement } = one(shot([...OVER, ...kinds(left)])), store = await Store.open(await testVault(), new MemoryCache());
+    assert.deepEqual([statement.from, statement.to], [undefined, undefined]);
+    assert.ok(save(store, preview(store, statement, ""), { account: { name: "Invented chequing", kind: "chequing" } }).ok);
+    const [record] = imports(store), first = [...LINES].map(([day]) => day).sort()[0]!;
+    assert.deepEqual([record!.from, record!.to, record!.closing], [first, "2026-12-29", left ? 125_490 : undefined]);
+    // (it can be any part of the list: the account is known to its last line, not to the day it was imported as with a download)
+    assert.deepEqual([toldTo({ ...record!, at: "2026-12-31T12:00:00.000Z" }), toldTo({ ...record!, parser: "csv", at: "2026-12-31T12:00:00.000Z" })], ["2026-12-29", "2026-12-31"]);
+  }
+  // (a day put right moves with the line it is of)
+  const { statement } = one(shot([...OVER, ...kinds(true)])), last = statement.lines.length - 1, line = statement.lines[last]!;
+  assert.equal(putRight({ statement, where: new Map() }, last, { ...line, posted: "2026-12-30" }).statement.closingAsOf, "2026-12-30");
+});
+
+test("what is left after each line says which amount was misread, and never makes up for a line that is not there", () => {
+  const rows = (skip = -1, as: Record<string, string> = {}): Piece[] => LINES.flatMap(([on, name, , amount, left], i) => (i === skip ? [] : [text(`Dec ${Number(on.slice(8))}`, 20, 262 + i * 70, 13), text(name, 20, 240 + i * 70), right(as[money(amount)] ?? money(amount), 240 + i * 70), right(money(left), 262 + i * 70, 13)]));
+  const read = one(shot([...OVER, ...rows(-1, { "$1,900.00": "$190.00" })]));
+  assert.deepEqual([said(read), read.statement.warnings], [WANT, []]);
+  const gone = one(shot([...OVER, ...rows(1)])), had = WANT.filter(([, name]) => name !== LINES[1]![1]);
+  assert.deepEqual([said(gone), gone.where.map((place) => !!place?.unsure)], [had, had.map(([, name]) => name === LINES[0]![1])]);
 });
 
 test("what is not posted yet is left out, under a heading of its own or said by the line itself", () => {

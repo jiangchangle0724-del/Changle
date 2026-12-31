@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readPages, readPictured } from "../src/app/importing";
 import type { ParsedStatement } from "../src/core/model";
-import { mended, PAGE, readScan, readScans } from "../src/core/scans";
+import { leafOf, mended, PAGE, readScan, readScans } from "../src/core/scans";
 import { keyOf, putRight, type Piece, type Shot, type Where } from "../src/core/shots";
 import { tenth, width } from "./pdfsamples";
 
@@ -58,7 +58,7 @@ const amounts = ({ statement }: { statement: ParsedStatement }): number[] => sta
 
 test("what a reading leaves out or takes for another letter is as it was printed again", () => {
   const cases: [string, string][] = [
-    ["Statement period:May1,2026 toMay31,2026", "Statement period: May 1, 2026 to May 31, 2026"], ["fromJune1toJune30,2026", "from June 1 to June 30, 2026"], ["Transdate", "Trans date"], ["Cheguing", "Chequing"], ["CHEGUE 118", "CHEQUE 118"], ["Openingbalance", "Opening balance"], ["Accountnumber000-1234567", "Account number 000-1234567"],
+    ["Statement period:May1,2026 toMay31,2026", "Statement period: May 1, 2026 to May 31, 2026"], ["fromJune1toJune30,2026", "from June 1 to June 30, 2026"], ["Transdate", "Trans date"], ["Cheguing", "Chequing"], ["CHEGUE 118", "CHEQUE 118"], ["22026-03-01 PAYBYSTONE PARKING", "2026-03-01 PAYBYSTONE PARKING"], ["Openingbalance", "Opening balance"], ["Accountnumber000-1234567", "Account number 000-1234567"],
     ["JUL01", "JUL 01"], ["3Feb", "3 Feb"], ["15JAN15JAN", "15 JAN 15 JAN"], ["2026-07-282026-07-28OAKLEDGE", "2026-07-28 2026-07-28 OAKLEDGE"], ["Dec31,2026", "Dec 31, 2026"], ["l2 Jul", "12 Jul"], ["Jul 3O", "Jul 30"], ["lOJan", "10 Jan"], ["31 Decernber 2026", "31 December 2026"], ["Januar 1, 2026", "January 1, 2026"],
     ["S45.10", "$45.10"], ["S1,234.5O", "$1,234.50"], ["1.234.56", "1,234.56"], ["$1,234,56", "$1,234.56"], ["1.234,56", "1.234,56"], ["12,345,678.90", "12,345,678.90"], ["64. 66", "64.66"], ["1, 234. 56", "1,234.56"], ["O.99", "0.99"],
     // what is none of it stays as it is
@@ -191,4 +191,55 @@ test("days that nowhere say their year are the last such days there have been", 
   // a PDF that says no year is still not guessed at
   assert.equal(readPages([{ width: PAGE, height: 792, runs: list.map(({ text, x, y, w }) => ({ text, x, y, w, h: 9 })) }], HINTS).is, "refused");
   assert.equal(readScan({ pages: [], parts: [], falls: [], low: [] }, HINTS).read.ok, false);
+});
+
+test("on a page that names no balance but those beside its lines, they say which number was read wrong: an amount, or one of them", () => {
+  const page = (change: (set: Set) => Set | null = (set) => set): Set[] => account(LINES, { over: [at("Everyday Chequing", 40, 40), at("•••• 4431", 160, 40)], balances: false }).flatMap((set) => change(set) ?? []), as = (was: string, is: string) => page((set) => (set.text === was ? { ...set, text: is } : set));
+  const right = one(shot(page()));
+  assert.deepEqual([amounts(right), right.statement.opening, right.statement.closing, right.statement.closingAsOf, right.statement.account.last4, right.statement.account.kind, right.statement.warnings], [want, first, first + total, "2026-12-30", "4431", "chequing", []]);
+  for (const [name, was, is] of [
+    ["an amount, one of its two like digits passed over", "114.83", "14.83"], ["an amount in the middle, two digits off: nothing else can be it", "71.34", "11.84"], ["the last one", "4.95", "1.95"],
+    ["a balance in the middle", "2,981.55", "2,961.55"], ["the first balance", "1,154.90", "7,154.90"], ["the last balance", "2,597.03", "7,597.03"],
+  ] as const) {
+    assert.ok(page().some((set) => set.text === was), `${name}: ${was}`);
+    const read = one(shot(as(was, is)));
+    assert.deepEqual([amounts(read), read.statement.opening, read.statement.closing, read.statement.warnings], [want, first, first + total, []], `${name}: ${was} read as ${is}`);
+  }
+  // (of the last line either can be it: 4.95 and 2,597.03, or 4.35 and 2,597.63. It is marked, and stays)
+  const either = one(shot(as("4.95", "4.35")));
+  assert.deepEqual([either.statement.lines.at(-1)!.amount, either.where.map((place) => !!place?.unsure)], [-435, want.map((_, i) => i === want.length - 1)]);
+  // a row that is not there is not made up for by the next one's amount: that one is marked
+  for (const some of [["FOGLANTERN BOOKS"], [], ["Dec 15", "FOGLANTERN BOOKS"]]) {
+    const gone = one(shot(page((set) => (Math.abs(set.y - (126 + 5 * 15)) < 1 && !some.includes(set.text) ? null : set)))), had = want.filter((_, i) => i !== 5);
+    assert.deepEqual([amounts(gone), gone.where.map((place) => !!place?.unsure)], [had, had.map((_, i) => i === 5)], some.join());
+    assert.ok(gone.statement.warnings.includes("read-with-doubt"));
+  }
+});
+
+test("a sheet that lies turned, or was taken from below, has its columns upright again: no line loses its day, and its strip is still where it is", () => {
+  // (days once each, so that one that is not found beside its line would be the line before's)
+  const page = account(), turned = (by: number, more: number, lean = 0): Shot => {
+    const flat = shot(page), about = flat.height / 2, x = (at: number, y: number): number => at - (by + more * (at - 0.5)) * (y - about);
+    return { ...flat, pieces: flat.pieces.map((p) => { const y = (p.y + p.y1) / 2, down = lean * ((p.x + p.x1) / 2 - 0.5); return { ...p, x: x(p.x, y), x1: x(p.x1, y), y: p.y + down, y1: p.y1 + down }; }), ...(lean ? { fall: { by: lean, more: 0 } } : {}) };
+  };
+  for (const [by, more, lean] of [[0.032, 0, 0.032], [-0.045, 0, -0.045], [0, 0.12, 0], [0.02, -0.09, 0.02]] as const) {
+    const picture = turned(by, more, lean), read = one(picture), name = `${by}, ${more}`;
+    assert.deepEqual(read.statement.lines.map((line) => [line.posted, line.amount]), LINES.map((line, i) => [days[i]!, line[2]]), name);
+    // each line's strip has its words and its amount on it, where they are on the picture
+    for (const [i, place] of read.where.entries()) for (const text of [LINES[i]![1], en(LINES[i]![2])]) {
+      const piece = picture.pieces.filter((p) => p.text === text).sort((a, b) => Math.abs((a.y + a.y1) / 2 - (place!.y + place!.y1) / 2) - Math.abs((b.y + b.y1) / 2 - (place!.y + place!.y1) / 2))[0]!;
+      assert.ok(place!.cuts!.some(([x, x1]) => x <= piece.x + 0.012 && x1 >= piece.x1 - 0.012), `${name}, line ${i}: ${text} ${piece.x} ${piece.x1} ${JSON.stringify(place!.cuts)}`);
+    }
+  }
+  assert.equal(leafOf(shot(page)).parts[0]!.slant, undefined);
+});
+
+test("a line with no day, on a sheet that gives each its own, and one whose day is out of turn, are to be looked at whatever the sums say", () => {
+  const unsure = (change: (set: Set) => Set[]): string[] => { const read = one(shot(account().flatMap(change))); assert.deepEqual(amounts(read), want); return read.where.flatMap((place, i) => (place?.unsure ? [`${read.statement.lines[i]!.posted} ${read.statement.lines[i]!.description}`] : [])); };
+  assert.deepEqual(unsure((set) => [set]), []);
+  assert.deepEqual(unsure((set) => (set.text === "Dec 20" ? [] : [set])), ["2026-12-18 NUTHATCH SUSHI"]);
+  assert.deepEqual(unsure((set) => (set.text === "Dec 20" ? [{ ...set, text: "Dec 29" }] : [set])), ["2026-12-29 NUTHATCH SUSHI"]);
+  // (where a day is only said once, a line without one is no surprise)
+  let was = "";
+  assert.deepEqual(unsure((set) => { if (!/^Dec \d+$/.test(set.text)) return [set]; const again = set.text === was; was = set.text; return again ? [] : [set]; }), []);
 });

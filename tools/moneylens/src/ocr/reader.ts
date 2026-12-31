@@ -13,8 +13,12 @@ type Box = { x: number; y: number; x1: number; y1: number; lean?: number };
 /** Runs one of the two networks on what is given (dims: 1, 3, height, width). */
 export type Run = (network: "find" | "read", input: Float32Array, dims: readonly [number, number, number, number]) => Promise<{ data: Float32Array; dims: readonly number[] }>;
 
-/** The picture is looked over this wide (in dots): text of a phone's smallest size is still ten dots high. */
-const LOOK = 640;
+/**
+ * The picture is looked over this wide (in dots): text of a phone's smallest size is still ten dots high. One that is less
+ * high for its width (a sheet of paper, a computer's screen) has smaller text for its width: it is looked over as much
+ * wider as comes to no more dots in all than a phone's screen does, `SCREEN` times 640 by 640.
+ */
+const LOOK = 640, SCREEN = 2.2;
 /** A line is read this high, and no wider than this. */
 const HIGH = 48, WIDEST = 1600;
 /** How sure the first network has to be of a dot, and of a whole line; and how far a line reaches past its middle, which is what it finds. */
@@ -140,14 +144,15 @@ function straight({ data, width, height }: Picture, box: Box): Picture {
 
 /**
  * Lines that begin at one place, as a list's do: one that seems to begin a little after the others is taken from there,
- * since what is missing is a thin first character ("一碗…") the first network passed over.
+ * where something stands in between (`marked`): what is missing is a thin first character ("一碗…") the first network
+ * passed over. (In a table of columns nothing does: the others are the column before's.)
  */
-export function squared(boxes: Box[], width: number): void {
+export function squared(boxes: Box[], width: number, marked: (box: Box, from: number) => boolean): void {
   const near = width * 0.006;
   for (const b of boxes) {
     const before = boxes.filter((o) => o !== b && b.x - o.x > width * 0.01 && b.x - o.x < width * 0.07);
     const left = before.find((o) => before.filter((p) => Math.abs(p.x - o.x) <= near).length >= 3);
-    if (left) b.x = left.x;
+    if (left && !boxes.some((o) => o !== b && o.x1 > left.x && o.x < b.x && Math.min(o.y1, b.y1) - Math.max(o.y, b.y) > (b.y1 - b.y) * 0.3) && marked(b, left.x)) b.x = left.x;
   }
 }
 
@@ -166,7 +171,7 @@ function roomOf(rooms: number[]): number {
   return least;
 }
 
-const LATIN = /[\p{Script=Latin}\d&'’.,)]/u, OPENS = /[\p{Script=Latin}\d&(]/u;
+const LATIN = /[\p{Script=Latin}\d&'’.,)]/u, OPENS = /[\p{Script=Latin}\d&(]/u, DASH = /^[-–—]$/;
 /**
  * The characters the second network saw along a line (each column says which, or none; one that goes on is said once), with
  * the spaces it leaves out between English words put back where the line has room for one: a good deal more than between
@@ -182,7 +187,7 @@ export function wordsOf(map: Float32Array, steps: number, kinds: number, charact
     if (best !== 0 && best !== last) {
       const said = characters[best] ?? "", here = ((step + 0.5) * wide) / steps, before = seen.at(-1)?.said.at(-1);
       let run = 0, most = -1;
-      if (before && LATIN.test(before) && OPENS.test(said)) for (let x = Math.floor(at), end = Math.min(here, ink.length); x < end; x++) (run = ink[x] ? 0 : run + 1), (most = Math.max(most, run));
+      if (before && ((LATIN.test(before) && (OPENS.test(said) || said === "#" || DASH.test(said))) || (DASH.test(before) && OPENS.test(said)))) for (let x = Math.floor(at), end = Math.min(here, ink.length); x < end; x++) (run = ink[x] ? 0 : run + 1), (most = Math.max(most, run));
       seen.push({ said, room: most });
       sum += by;
       if (/\d/.test(said)) low = Math.min(low, by);
@@ -190,20 +195,49 @@ export function wordsOf(map: Float32Array, steps: number, kinds: number, charact
     }
     last = best;
   }
-  // (within a number there is never a word's: a 1, or a point, has as much room about it in some types)
-  const within = (i: number): boolean => /\d/.test(seen[i]!.said) && /[\d.,]$/.test(seen[i - 1]!.said), least = roomOf(seen.flatMap(({ room }, i) => (room < 0 || within(i) ? [] : [room])));
-  const text = seen.map(({ said, room }, i) => (room >= 0 && room >= (within(i) ? 14 : least) ? ` ${said}` : said)).join("");
+  // (within a number there is never a word's: a 1, or a point, has as much room about it in some types; nor about the strokes
+  // of a day. A stroke or a "#" has a room of its own, which says nothing of the letters')
+  const digit = (i: number): boolean => /\d/.test(seen[i]?.said ?? ""), within = (i: number): boolean => digit(i) && /[\d.,]$/.test(seen[i - 1]!.said), dash = (i: number): boolean => DASH.test(seen[i]?.said ?? "");
+  const inDay = (i: number): boolean => (dash(i) && digit(i - 1) && digit(i + 1)) || (dash(i - 1) && digit(i - 2) && digit(i)), marked = (i: number): boolean => dash(i) || dash(i - 1) || seen[i]!.said === "#";
+  const least = Math.max(roomOf(seen.flatMap(({ room }, i) => (room < 0 || within(i) || marked(i) ? [] : [room]))), seen.filter(({ said }) => said === " ").length > 1 ? 10 : 0);
+  let text = "";
+  for (const [i, { said, room }] of seen.entries()) {
+    // (after a stroke only where there is one before it: "-45.10", "E-transfer")
+    const apart = room >= 0 && !inDay(i) && room >= (within(i) ? 14 : least) && !(dash(i - 1) && !/ .$/u.test(text));
+    text += apart ? ` ${said}` : said;
+  }
   return { text: text.trim(), sure: seen.length ? sum / seen.length : 0, low };
 }
 
-/** Which columns of a line as `taken` have anything on them: what differs from the colour most of it is. */
+/** Which columns of a line as `taken` have anything on them: what differs from the colour most of it is. The line a table is ruled with, which goes on under all of it, is nothing. */
 function inkOf(line: Float32Array, w: number, h: number, wide: number): Uint8Array {
   const count = new Int32Array(33), green = h * wide, bucket = (v: number): number => Math.min(32, Math.max(0, Math.round((v + 1) * 16)));
   for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) count[bucket(line[green + y * wide + x]!)]!++;
-  const ground = count.indexOf(Math.max(...count)) / 16 - 1, ink = new Uint8Array(w);
-  for (let x = 0; x < w; x++) for (let y = 5; y < h - 5 && !ink[x]; y++) if (Math.abs(line[green + y * wide + x]! - ground) > 0.3) ink[x] = 1;
+  const ground = count.indexOf(Math.max(...count)) / 16 - 1, ink = new Uint8Array(w), on = (x: number, y: number): boolean => Math.abs(line[green + y * wide + x]! - ground) > 0.3;
+  const ruled = new Uint8Array(w * h);
+  for (const [from, to] of [[5, h / 2], [h / 2, h - 5]] as const) {
+    let at = -1, least = Infinity;
+    for (let top = from; top + RULE <= to; top++) {
+      let [across, dots] = [0, 0];
+      for (let x = 0; x < w; x++) { let n = 0; for (let y = top; y < top + RULE; y++) if (on(x, y)) n++; if (n) across++; dots += n; }
+      // (no line of text is without a gap all along; where the ruled line is near the tops of its letters, it is what has the least on it)
+      if (across > w * 0.97 && dots < least) (at = top), (least = dots);
+    }
+    // (what goes on up or down from it is a letter's)
+    if (at >= 0) for (let x = 0; x < w; x++) for (let y = at; y < at + RULE; y++) {
+      if (!on(x, y)) continue;
+      let [first, last] = [y, y];
+      while (first > 0 && on(x, first - 1)) first--;
+      while (last < h - 1 && on(x, last + 1)) last++;
+      if (last - first <= RULE) for (let k = first; k <= last; k++) ruled[k * w + x] = 1;
+      y = last;
+    }
+  }
+  for (let x = 0; x < w; x++) for (let y = 5; y < h - 5 && !ink[x]; y++) if (!ruled[y * w + x] && on(x, y)) ink[x] = 1;
   return ink;
 }
+/** So many rows a ruled line can take, falling a little as it goes. */
+const RULE = 4;
 
 /** A line with a gap in it as wide as this (of its height) is two: a name that runs up to its amount is found as one with it. */
 const GAP = Math.round(HIGH * 0.42);
@@ -244,7 +278,7 @@ export function slicesOf(width: number, height: number): { from: number; to: num
  * leans, before any of it is read: each piece then stands where its middle is, as high as it is itself.
  */
 export async function readPicture(picture: Picture, run: Run, characters: readonly string[], { keep = [0, picture.height], went = () => undefined, leans = () => undefined }: { keep?: readonly [number, number]; went?: (part: number, piece?: Piece) => void; leans?: (fall: Fall) => void } = {}): Promise<Piece[]> {
-  const { width, height } = picture, w = Math.max(32, Math.round(Math.min(LOOK, width) / 32) * 32), h = Math.max(32, Math.round((height * w) / width / 32) * 32);
+  const { width, height } = picture, across = Math.min(width, 2 * LOOK, LOOK * Math.max(1, Math.sqrt((SCREEN * width) / height))), w = Math.max(32, Math.round(across / 32) * 32), h = Math.max(32, Math.round((height * w) / width / 32) * 32);
   const { data: map } = await run("find", taken(picture, { x: 0, y: 0, x1: width, y1: height }, w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), [1, 3, h, w]);
   const sx = width / w, sy = height / h;
   const boxes = linesOn(map, w, h).map((b): Box => ({ x: Math.max(0, b.x * sx), y: Math.max(0, b.y * sy), x1: Math.min(width, b.x1 * sx), y1: Math.min(height, b.y1 * sy), ...(b.lean === undefined ? {} : { lean: (b.lean * sy) / sx }) }))
@@ -257,7 +291,6 @@ export async function readPicture(picture: Picture, run: Run, characters: readon
     if (!fall.by && !fall.more) delete b.lean;
     else if (b.lean === undefined || Math.abs(b.lean - at) > 0.01) b.lean = at;
   }
-  squared(boxes, width);
   went(0.35);
   const pieces: Piece[] = [];
   /** One line as the second network takes it: dots of its height, and which of its columns have anything on them. */
@@ -266,6 +299,10 @@ export async function readPicture(picture: Picture, run: Run, characters: readon
     const from = box.lean ? straight(picture, box) : picture, dots = taken(from, from === picture ? box : { x: 0, y: 0, x1: from.width, y1: from.height }, w, HIGH, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], wide);
     return { box, w, wide, dots, ink: inkOf(dots, w, HIGH, wide) };
   };
+  squared(boxes, width, (box, from) => {
+    const { ink } = lineOf({ ...box, x: from }), upTo = Math.floor((ink.length * (box.x - from)) / (box.x1 - from)) - 2;
+    return ink.subarray(2, Math.max(2, upTo)).some((one) => one);
+  });
   const said = async (one: ReturnType<typeof lineOf>) => {
     const { data, dims } = await run("read", one.dots, [1, 3, HIGH, one.wide]);
     return wordsOf(data, dims[1]!, dims[2]!, characters, one.wide, one.ink);

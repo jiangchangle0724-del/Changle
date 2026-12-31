@@ -851,7 +851,10 @@ reader. There is no second set of rules for what a statement is.
 1. **A page that leans** is not turned: `fallOf` (`src/ocr/reader.ts`) measures how much its lines fall for every dot
    across, by its long lines first and then by what stands on one row (a day at one edge, an amount at the other), and how
    that changes down the page; each line is cut out along its own lean (`straight`). `leafOf` then puts each piece where it
-   would stand were the page level.
+   would stand were the page level, and its columns upright: on a sheet that lies a little turned, or was taken from above or
+   below its middle, they go across as they go down, which `slantOf` tells by the lean that brings most of what begins or
+   ends at one place into line. A sheet or a computer's screen has smaller text for its width than a phone's screen has, and
+   is looked over wider, for the same number of dots (`SCREEN`).
 2. **What the reading leaves out** is put back where the way a statement writes tells (`mended`): the spaces between words
    and in days, a digit taken for a letter, the marks of an amount. What was found twice is there once (`onceEach`), and an
    amount without its point has it again where its column's others have theirs.
@@ -860,9 +863,12 @@ reader. There is no second set of rules for what a statement is.
 4. **What the balances say** (`reckonedOn`): where the lines do not come to what lies between the two balances, and one
    amount explains it, because a balance beside it says so, because it can be a misreading of what is missing, or because a
    row has a day and words and no amount, it is put there and marked. Where several could be it they are marked and stay.
+   A bank's own page names no first and last balance, but has one beside every line: those say which amount was misread, or
+   which of them. A row that is missing is never made up for by the amount of the next one.
 5. **Where each line stands** (`where`): the PDF reader says it to whoever asks (`PdfHints.places`). On a sheet as wide as
    paper only the parts of the row with something on them are shown, side by side (`cuts`).
-6. **What is of no line and has an amount** is counted and said, never passed over.
+6. **What is of no line and has an amount** is counted and said, never passed over. A day is in no sum: a line without one
+   where the others have theirs, or with one out of turn, is marked for a look (`daysDoubted`).
 7. **A bank's own app** shows a list, not a table (`src/core/applist.ts`): a name with its amount across from it, the day
    over all the lines of that day, under each name or at the left edge, what was left under the amount, what is not posted
    yet under a heading of its own. `tabled` sets it out as the table it could be, one line for each, and everything after

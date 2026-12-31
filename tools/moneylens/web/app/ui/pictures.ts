@@ -43,8 +43,8 @@ export async function pagesRead(pages: readonly PdfPage[], hints: Hints): Promis
 /** How far the reading is: which picture, how much of what reads them has come (the first time), what is on it so far. */
 export type Went = { n: number; of: number; part: number; fetching: number | null; picture: ImageBitmap | null; pieces: readonly Piece[]; /** how far the page on it leans */ fall?: Fall | undefined; found: number };
 
-/** Wider than any phone's own screen: a larger picture is made smaller first. */
-const WIDEST = 1440;
+/** Wider than any phone's own screen: a larger picture is made smaller first. One wider than it is high can be a computer's screen, with small text all over it. */
+const WIDEST = 1440, WIDE_SCREEN = 2560;
 /** The day a moment falls on here. */
 const dayAt = (time: number): Day => {
   const at = new Date(time);
@@ -93,7 +93,7 @@ async function readAll(files: readonly File[], hints: Hints, here: () => boolean
         return here() ? refused("no-picture") : null;
       }
       if (!here()) return null;
-      const width = Math.min(WIDEST, picture.width), scale = width / picture.width, slices = slicesOf(width, Math.round(picture.height * scale)), pieces: Piece[] = [];
+      const width = Math.min(picture.width > picture.height ? WIDE_SCREEN : WIDEST, picture.width), scale = width / picture.width, slices = slicesOf(width, Math.round(picture.height * scale)), pieces: Piece[] = [];
       // (nothing is fetched for a picture that cannot be opened)
       if (!ocr) started((ocr = startOcr((part) => { if (fetching !== null) say({ fetching: (fetching = part) }); })));
       const day = dayTaken({ name: file.name, lastModified: file.lastModified, bytes: new Uint8Array(await file.slice(0, 65_536).arrayBuffer()) }, today, dayAt);

@@ -378,9 +378,9 @@ export function putRight(read: { statement: ParsedStatement; where: ReadonlyMap<
     where.delete(keyOf(line, index));
     where.set(ref ?? keyOf(line, index), stands);
   }
-  // (a bank's statement has a period of its own, whatever its lines are)
-  const { from: _from, to: _to, ...rest } = statement, span = statement.account.wallet || !statement.from || !statement.to ? spanned(lines) : { from: statement.from, to: statement.to };
-  return { where, statement: { ...rest, ...span, lines, warnings: statement.warnings.filter((w) => w !== "read-with-doubt" || [...where.values()].some((one) => one.unsure)) } };
+  // (a bank's statement has a period of its own, or none, whatever its lines are; what an app's list ends with is as of its last line)
+  const span = spanned(lines), days = statement.account.wallet ? span : statement.parser === "scan" && statement.closingAsOf && span.to ? { closingAsOf: span.to } : {};
+  return { where, statement: { ...statement, ...days, lines, warnings: statement.warnings.filter((w) => w !== "read-with-doubt" || [...where.values()].some((one) => one.unsure)) } };
 }
 
 /**
