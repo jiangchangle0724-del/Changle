@@ -1,23 +1,22 @@
 /**
  * 一桌人 (2026-12-21): everyone in the ledger as their face, you first, and under each one where they
- * stand: owed (+) or owing (−). A face opens that person's statement. Whoever should pay next has a
- * mark on theirs, and the last seat is empty: 邀请. It takes the place of a pile of faces that only
- * said how many there are.
+ * stand: owed (+) or owing (−). A face opens that person's statement, and the last seat is empty: 邀请. It takes
+ * the place of a pile of faces that only said how many there are. Those who are one (代付, cover.ts) have one seat:
+ * one face of two colours, with what the two come to (Steve, 2026-12-30: 在主界面会把他们两个人合成同一个).
  *
  * An expense just recorded is seen being shared here: from whoever paid, a light goes to each one who
  * shares it, and what they stand at takes it in.
  */
-import { UserPlus, Wallet } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
-import { balances, expensesOf, paidBy, portionsOf, transfersOf, type Ledger } from "./core";
+import { balances, expensesOf, headOf, oneWith, paidBy, portionsOf, transfersOf, type Ledger } from "./core";
 import { land } from "./fly";
 import { brief, money } from "./format";
-import { nameFor, personStands, seated } from "./lines";
-import { nextPayer } from "./next";
+import { oneName, personStands, seated } from "./lines";
 import { PersonSheet, toneOf } from "./People";
-import { Face, useLong } from "./parts";
+import { OneFace, useLong } from "./parts";
 import { change, timings } from "./reveal";
 import { say } from "./words";
 
@@ -26,8 +25,8 @@ export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit }:
   const row = useRef<HTMLUListElement>(null);
   const nets = balances(ledger);
   const started = ledger.members.length > 1 && (expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0);
-  const next = nextPayer(ledger)?.id;
-  const seats = seated(ledger, me);
+  // (those who are one sit where the first of them would)
+  const seats = [...new Set(seated(ledger, me).map((m) => headOf(ledger, m.id)))];
   const latest = useRef(ledger);
   latest.current = ledger;
   useEffect(() => {
@@ -48,23 +47,17 @@ export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit }:
   return (
     <>
       <ul className={`split-seats${long ? " is-long" : ""}`} ref={row}>
-        {seats.map((m) => {
-          const net = nets[m.id] ?? 0;
+        {seats.map((id) => {
+          const net = nets[id] ?? 0;
           const stands = personStands({ net });
-          const name = nameFor(ledger, m.id, me, lang);
           const amount = money(Math.abs(net), ledger.currency, lang);
           return (
-            <li key={m.id}>
-              <button type="button" className={`split-seat${started ? ` ${toneOf(net)}` : ""}`} data-seat={m.id} onClick={() => setOpen(m.id)}>
-                <span className="split-seat-face" data-face={m.id}>
-                  <Face name={m.name} ledger={ledger} id={m.id} />
-                  {m.id === next && (
-                    <span className="split-seat-next" aria-hidden="true">
-                      <Wallet />
-                    </span>
-                  )}
+            <li key={id} className={oneWith(ledger, id).length > 1 ? "is-one" : undefined}>
+              <button type="button" className={`split-seat${started ? ` ${toneOf(net)}` : ""}`} data-seat={id} onClick={() => setOpen(id)}>
+                <span className="split-seat-face" data-face={id}>
+                  <OneFace ledger={ledger} id={id} />
                 </span>
-                <span className="split-seat-name">{name}</span>
+                <span className="split-seat-name">{oneName(ledger, id, me, lang)}</span>
                 {started && (
                   <>
                     <span className="split-seat-stands" aria-hidden="true">
@@ -100,6 +93,7 @@ function share(row: HTMLElement, ledger: Ledger, id: string) {
   const e = ledger.entries.find((x) => x.id === id);
   if (!e || e.kind !== "expense" || reduced()) return;
   const face = (who: string) => row.querySelector<HTMLElement>(`[data-seat="${CSS.escape(who)}"] .split-seat-face`);
+  const seats = (of: object) => [...new Set(Object.keys(of).map((id) => headOf(ledger, id)))];
   const box = row.getBoundingClientRect();
   const middle = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -111,8 +105,8 @@ function share(row: HTMLElement, ledger: Ledger, id: string) {
   };
   const { enter, emphasis, out, pop } = timings();
   // (a refund comes back the same way it went)
-  const payers = Object.keys(paidBy(e));
-  const sharers = Object.keys(portionsOf(e, ledger));
+  const payers = seats(paidBy(e));
+  const sharers = seats(portionsOf(e, ledger));
   payers.forEach((payer) => {
     const from = face(payer);
     if (!from || !seen(from)) return;
@@ -123,7 +117,7 @@ function share(row: HTMLElement, ledger: Ledger, id: string) {
         if (!to || !seen(to)) return;
         const [a, b] = e.refund ? [middle(to), middle(from)] : [middle(from), middle(to)];
         const dot = document.createElement("li");
-        dot.className = `split-spark ${from.firstElementChild?.className.match(/is-tone-\d+/)?.[0] ?? ""}`;
+        dot.className = `split-spark ${from.innerHTML.match(/is-tone-\d+/)?.[0] ?? ""}`;
         dot.setAttribute("aria-hidden", "true");
         row.append(dot);
         const lift = Math.min(28, 10 + Math.abs(b.x - a.x) / 8);

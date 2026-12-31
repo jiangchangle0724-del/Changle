@@ -28,9 +28,11 @@ export function Night() {
 
 /** A paper lantern with somebody's wish on it. */
 export function Lantern({ text, name, color }: { text: string; name?: string; color?: string }) {
-  const long = [...text].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.55), 0);
+  const long = [...text].reduce((n, c) => n + (c > "\u2e7f" ? 1 : 0.55), 0);
+  // (a long word isn't broken: the letters get smaller first)
+  const word = Math.max(...text.split(/\s+/).map((w) => (/[^\x00-\x7f]/.test(w) ? 0 : w.length)));
   return (
-    <span className="lantern" data-long={long > 14 ? "2" : long > 7 ? "1" : undefined}>
+    <span className="lantern" data-long={long > 14 || word > 8 ? "2" : long > 7 || word > 5 ? "1" : undefined}>
       <i aria-hidden="true" />
       <b>{text}</b>
       {name && <small style={{ color }}>{name}</small>}
@@ -45,7 +47,7 @@ const colorOf = (room: RoomView | null, id: string) => {
 };
 
 /** one goes up this long after the one before it, ms; and stays where it can be read, then gets small among the stars */
-const APART_MS = 1700;
+const APART_MS = 2000;
 const FLIGHT_MS = 15_000;
 const READ_MS = 8_000;
 /** everybody has this long to let theirs go by hand, s; then the last ones go together */
@@ -110,9 +112,11 @@ function Flight({ n, at, small, children }: { n: number; at: number; small: bool
     if (!node || !box) return;
     const w = box.offsetWidth;
     const h = box.offsetHeight;
-    const lanes = small ? [0.5, 0.28, 0.72] : [0.5, 0.24, 0.76, 0.37, 0.63];
-    const x = lanes[n % lanes.length] * w;
-    const y = (small ? 0.36 : 0.4 + (n % 2) * 0.05) * h;
+    // (four places side by side, on a phone two over two: each is free again before its turn comes round, so none is read through another)
+    const places = small ? [[0.29, 0.25], [0.71, 0.31], [0.29, 0.52], [0.71, 0.58]] : [[0.38, 0.38], [0.62, 0.43], [0.13, 0.42], [0.87, 0.38]];
+    const [px, py] = places[n % places.length];
+    const x = px * w;
+    const y = py * h;
     // (a place of its own up there, none on top of another)
     const ex = (0.08 + ((n * 0.618) % 1) * 0.84) * w;
     const ey = (0.05 + ((n * 0.371) % 1) * 0.2) * h;
@@ -120,7 +124,7 @@ function Flight({ n, at, small, children }: { n: number; at: number; small: bool
     const to = (px: number, py: number, k: number, r = 0) => `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -50%) scale(${k}) rotate(${r}deg)`;
     const sound = window.setTimeout(() => !small && audioRunning() && lampGoes(n), wait);
     if (reduced()) {
-      node.style.transform = to(lanes[n % lanes.length] * w, (0.3 + 0.12 * (n % 3)) * h, small ? 0.5 : 0.62);
+      node.style.transform = to(x, (0.16 + 0.2 * (Math.floor(n / places.length) % 3)) * h, small ? 0.5 : 0.56);
       return () => window.clearTimeout(sound);
     }
     const flight = node.animate(
@@ -140,7 +144,7 @@ function Flight({ n, at, small, children }: { n: number; at: number; small: bool
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div className="eve-lamp" ref={el} style={{ zIndex: 40 - n }}>
+    <div className="eve-lamp" ref={el} style={{ zIndex: n + 1 }}>
       {children}
     </div>
   );
@@ -185,21 +189,30 @@ export function Bye({ show, small = false }: { show: EveShow; small?: boolean })
   }, [since, runs, show]);
   const here = (room?.seats ?? []).filter((s) => !s.watch).slice(0, 15);
   const y = show.key.slice(3);
+  // (as for a photograph: many of them stand in rows, the host in the middle of the first)
+  const rows = here.length > (small ? 12 : 13) ? 3 : here.length > (small ? 5 : 6) ? 2 : 1;
+  const per = Math.max(1, Math.ceil(here.length / rows));
+  const rest = here.filter((s) => s.id !== room?.host);
+  const front = rest.splice(0, Math.max(0, per - (rest.length < here.length ? 1 : 0)));
+  front.splice(Math.floor((front.length + 1) / 2), 0, ...here.filter((s) => s.id === room?.host));
+  const stand = [...Array.from({ length: rows - 1 }, (_, r) => rest.slice(r * per, (r + 1) * per)).reverse(), front];
   return (
-    <div className="eve-bye" data-small={small || undefined} style={{ ["--n" as string]: Math.max(1, here.length) } as CSSProperties}>
+    <div className="eve-bye" data-small={small || undefined} data-rows={rows} style={{ ["--n" as string]: per, ["--rows" as string]: rows } as CSSProperties}>
       <strong className="eve-year">{y}</strong>
       <p>
         <b>{zh ? "同一张桌子，同一群人" : "Same table, same people"}</b>
         <span className="tabular">{`${y}.01.01 · ${zh ? "温哥华" : "Vancouver"}`}</span>
       </p>
-      <div className="eve-crowd">
-        {here.map((s, i) => (
-          <span key={s.id} style={{ ["--i" as string]: i } as CSSProperties}>
-            <Sitter seat={s} crown={s.id === room?.host} mood={i % 3 === 1 ? "wave" : "cheer"} />
-            <small>{s.name}</small>
-          </span>
-        ))}
-      </div>
+      {stand.map((row, k) => (
+        <div key={k} className={k < rows - 1 ? "eve-crowd is-back" : "eve-crowd"} data-between={(k < rows - 1 && (front.length - row.length) % 2 === 0) || undefined} style={{ ["--r" as string]: rows - 1 - k } as CSSProperties}>
+          {row.map((s, i) => (
+            <span key={s.id} style={{ ["--i" as string]: i + k * 3 } as CSSProperties}>
+              <Sitter seat={s} crown={s.id === room?.host} mood={(i + k) % 3 === 1 ? "wave" : "cheer"} />
+              <small>{s.name}</small>
+            </span>
+          ))}
+        </div>
+      ))}
       {!small && <small className="eve-pose">{zh ? "都到屏幕前面来，合个影" : "Everyone in front of the screen for a photo"}</small>}
     </div>
   );

@@ -27,13 +27,15 @@ import { DictionaryPicture, warmPicture } from "./share";
 import { BookShow } from "./Show";
 import { fiveMore, printOf, soloCards, todays } from "./soloDeal";
 import { SoloHello, THREE } from "./SoloHello";
-import { addressFor, askedFor, dayOf, LOCAL, SELVES, WORDS, type Dare, type Hearing } from "./soloRules";
+import { addressFor, askedFor, dayOf, runAfter, runDue, SELVES, WORDS, type Dare, type DayPack, type Hearing, type Run } from "./soloRules";
 import { cue } from "./sounds";
 import { GavelDown, OverAll } from "./Stage";
 import { S } from "./text";
 import { CAST, THING, warmSolo, warmVerdict } from "./things";
+import { tonight } from "./tonight";
 import { useFromTheTop } from "./fromTheTop";
 import { Worn, type Who } from "./who";
+import { Words } from "./Words";
 import "../../styles/party.css";
 import "./straightface.css";
 import "./night.css";
@@ -56,33 +58,54 @@ const person = (id: string, name: string, c: number, hat?: Hat): Who => ({
   ),
 });
 
-/** where a phone keeps how the day's five went: those, and Vancouver's */
-const keptAs = (local: boolean) => `changle.sf.day${local ? `.${LOCAL}` : ""}`;
+/** where a phone keeps how the day's five went: those, and a pack's */
+const keptAs = (pack?: DayPack) => `changle.sf.day${pack ? `.${pack}` : ""}`;
 type Kept = { day: number; lang: string; right: number };
 /** How today's five went on this phone, if they have been played. */
-function playedToday(lang: string, local: boolean): number | null {
+function playedToday(lang: string, pack?: DayPack): number | null {
   try {
-    const k = JSON.parse(localStorage.getItem(keptAs(local)) ?? "null") as Kept | null;
+    const k = JSON.parse(localStorage.getItem(keptAs(pack)) ?? "null") as Kept | null;
     return k?.day === dayOf(new Date()) && k.lang === lang && typeof k.right === "number" ? k.right : null;
   } catch {
     return null;
   }
 }
-function keepToday(day: number, lang: string, right: number, local: boolean) {
+function keepToday(day: number, lang: string, right: number, pack?: DayPack) {
   try {
     // (a friend's five may be older than the last ones played here)
-    if (((JSON.parse(localStorage.getItem(keptAs(local)) ?? "null") as Kept | null)?.day ?? 0) > day) return;
-    localStorage.setItem(keptAs(local), JSON.stringify({ day, lang, right } satisfies Kept));
+    if (((JSON.parse(localStorage.getItem(keptAs(pack)) ?? "null") as Kept | null)?.day ?? 0) > day) return;
+    localStorage.setItem(keptAs(pack), JSON.stringify({ day, lang, right } satisfies Kept));
   } catch {
     /* private mode: tomorrow's are new anyway */
   }
 }
 
+/** where it keeps the days in a row */
+const RUN = "changle.sf.run";
+function theRun(): Run | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(RUN) ?? "null") as Run | null;
+    return r && Number.isInteger(r.day) && r.days > 0 ? r : null;
+  } catch {
+    return null;
+  }
+}
+/** Five have been judged today: which day in a row that makes. */
+function keepRun(): number {
+  const run = runAfter(theRun(), dayOf(new Date()));
+  try {
+    localStorage.setItem(RUN, JSON.stringify(run));
+  } catch {
+    /* private mode */
+  }
+  return run.days;
+}
+
 /** Which five it begins with: `daily`, the same for whoever comes by the same link (the day's, or a friend's: `dare`), or five others, when those have been played here (`had`: how many were right) or the link names words of its own. */
 type Plan = { had: number | null; dare: Dare | null; daily: boolean };
 function plan(first: string, lang: Lang): Plan {
-  const { local, ids, dare: sent } = askedFor(first);
-  const had = playedToday(lang, local);
+  const { pack, ids, dare: sent } = askedFor(first);
+  const had = playedToday(lang, pack);
   // (in the other language they are other words: then it is the day's, and nobody to beat)
   const dare = sent?.lang === lang ? sent : null;
   const played = had !== null && (!dare || dare.day === dayOf(new Date()));
@@ -94,7 +117,7 @@ const PACE = { zh: 58, en: 21 };
 
 type Phase = "hello" | "hear" | "show" | "meaning" | "end";
 
-export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a link asks for, after its ?c=solo_ (soloRules.ts askedFor): words to start with, Vancouver's, or a friend's five */ first?: string; onBack: () => void; /** friends have come: the game's own card */ onMore: () => void }) {
+export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a link asks for, after its ?c=solo_ (soloRules.ts askedFor): words to start with, a pack's (Vancouver's, the New Year's), or a friend's five */ first?: string; onBack: () => void; /** friends have come: the game's own card */ onMore: () => void }) {
   const { lang } = useStore();
   const say = useSay();
   const game = GAME_BY_ID.straightface;
@@ -103,8 +126,10 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
   const you = useMemo(() => person("you", say(S.soloMe), YOU), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [phase, setPhase] = useState<Phase>("hello");
-  const { local, ids } = useMemo(() => askedFor(first), [first]);
+  const { pack, ids } = useMemo(() => askedFor(first), [first]);
   const [{ had, dare, daily }, setPlan] = useState(() => plan(first, lang));
+  /** which day in a row it is: the first page asks for it, the last one counts it */
+  const [days, setDays] = useState(() => runDue(theRun(), dayOf(new Date())));
   // (the words come while somebody is reading the first page; whoever is quicker begins as soon as they are here)
   const [five, setFive] = useState<Hearing[]>([]);
   const [eager, setEager] = useState(false);
@@ -118,7 +143,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
     try {
       const cards = await soloCards(lang);
       if (dealing.current !== mine) return null;
-      const of = (day: number) => todays(cards, lang, day, local ? LOCAL : undefined);
+      const of = (day: number) => todays(cards, lang, day, pack);
       if (daily && dare) {
         const five = of(dare.day);
         day.current = dare.day;
@@ -128,7 +153,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
         setPlan({ had, dare: null, daily });
       }
       day.current = dayOf(new Date());
-      return daily ? of(day.current) : fiveMore(cards, seenCards(), mulberry32((Math.random() * 2 ** 32) >>> 0), ids);
+      return daily ? of(day.current) : fiveMore(cards, seenCards(), mulberry32((Math.random() * 2 ** 32) >>> 0), ids, tonight());
     } catch {
       if (dealing.current === mine) setLost(true);
       return null;
@@ -277,7 +302,8 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
       cue.deal();
       return;
     }
-    if (daily) keepToday(day.current, lang, right, local);
+    if (daily) keepToday(day.current, lang, right, pack);
+    setDays(keepRun());
     setPhase("end");
     if (right >= 3 || (beat && right > beat.right)) {
       cue.finale();
@@ -324,7 +350,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
     const theirs = beat && say(!beat.right ? S.soloDareNone : beat.right === WORDS ? S.soloDareAll : S.soloDare, { k: beat.right });
     const mine = had === null ? "" : dare ? say(S.soloBoth, { k: had, m: dare.right }) : say(S.soloHad, { k: had });
     return shell(
-      <SoloHello lang={lang} note={theirs ?? (daily ? say(local ? S.soloLocal : S.soloToday) : mine)} dare={!!theirs} />,
+      <SoloHello lang={lang} note={theirs ?? (!daily ? mine : days > 1 ? say(S.soloRunDue, { n: days }) : say(pack ? { vancouver: S.soloLocal, newyear: S.soloNewYear }[pack] : S.soloToday))} dare={!!theirs} />,
       main(say(lost ? S.soloLost : eager ? S.soloWait : S.soloStart), begin, eager && !lost),
     );
   }
@@ -351,6 +377,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
     const self = SELVES[right];
     const words = five.map((h) => ({ ...headword(h.card.term, lang), says: h.card.honest, means: h.card.means }));
     const score = say(S.soloScore, { n: WORDS, k: right });
+    const run = days > 1 ? say(S.soloRun, { n: days }) : "";
     // (whoever is sent them gets these five, whenever they come, and how many were right here)
     const mine: Dare = { day: day.current, lang, right, print: printOf(five) };
     return shell(
@@ -358,7 +385,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
         <div className="sf-side side-picture">
           <article className="entry sf-slip" style={{ backgroundImage: `url(${THING.page})` }}>
             <span className="entry-head">
-              <span className={beat ? "entry-pack is-dare" : "entry-pack"}>{beat ? say(right > beat.right ? S.soloWon : right < beat.right ? S.soloBeaten : S.soloDrew, { m: beat.right }) : say(S.soloEnd)}</span>
+              <span className={beat || (daily && run) ? "entry-pack is-dare" : "entry-pack"}>{beat ? say(right > beat.right ? S.soloWon : right < beat.right ? S.soloBeaten : S.soloDrew, { m: beat.right }) : daily ? run || say(S.soloTomorrow) : say(S.soloEnd)}</span>
               <b className="sf-slip-score tabular">{score}</b>
             </span>
             <span className="sf-slip-who">
@@ -368,10 +395,12 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
                 <i>{self.kind[lang]}</i>
               </span>
             </span>
-            <p className="entry-def">{self.means[lang]}</p>
+            <p className="entry-def">
+              <Words>{self.means[lang]}</Words>
+            </p>
             <p className="sf-slip-use">
               <b>{say(S.nightUse)}</b>
-              {self.use[lang]}
+              <Words>{self.use[lang]}</Words>
             </p>
           </article>
         </div>
@@ -391,18 +420,19 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
       </div>,
       <>
         <DictionaryPicture
-          of={`${five.map((h) => h.card.id).join()} ${right}`}
+          of={`${five.map((h) => h.card.id).join()} ${right} ${run}`}
           label={say(daily ? S.soloQuiz : S.nightShare)}
           title={say(S.soloEnd)}
-          link={daily ? { url: addressFor("link", local, mine), called: say(S.soloCalled, { k: right }), words: say(S.soloMessage, { k: right, squares: verdicts.map((v) => (v ? "🟩" : "⬛")).join("") }) } : undefined}
+          link={daily ? { url: addressFor("link", pack, mine), called: say(S.soloCalled, { k: right }), words: say(S.soloMessage, { k: right, squares: verdicts.map((v) => (v ? "🟩" : "⬛")).join(""), run: run && ` · ${run}` }) } : undefined}
           page={() => ({
+            run: daily ? run : "",
             people: [{ name: say(S.soloMine), kind: self.kind[lang], means: self.means[lang], use: `${say(S.nightUse)} ${self.use[lang]}`, score, color: you.color, first: right === WORDS }],
             // (they are the same for whoever is sent this: nothing is given away)
             words: words.map(({ main: w, sub, means }, i) => ({ main: w, sub, means, quiz: daily, right: verdicts[i] })),
-            wordsHeading: say(!daily ? S.soloWordsMore : local ? S.soloQuizLocal : S.soloQuizWords, { n: WORDS }),
+            wordsHeading: say(!daily ? S.soloWordsMore : pack ? { vancouver: S.soloQuizLocal, newyear: S.soloQuizNewYear }[pack] : S.soloQuizWords, { n: WORDS }),
             scan: say(S.soloScan),
             about: say(S.soloAbout),
-            url: daily ? addressFor("picture", local, mine) : `https://changle.ca/g/${game.slug}/play?c=solo&from=poster`,
+            url: daily ? addressFor("picture", pack, mine) : `https://changle.ca/g/${game.slug}/play?c=solo&from=poster`,
           })}
         />
         {main(say(S.soloAgain), () => void again())}
@@ -424,7 +454,11 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
       )}
       <div className="sf-side side-picture">
         <Entry term={card.term} pack={card.pack} level={card.level} definition={out ? { zh: card.means, en: card.means } : null} wiping={out} shown={out} className="is-dealt">
-          {out && card.fact && <p className="entry-fact">{card.fact}</p>}
+          {out && card.fact && (
+            <p className="entry-fact">
+              <Words>{card.fact}</Words>
+            </p>
+          )}
         </Entry>
       </div>
       {out ? (

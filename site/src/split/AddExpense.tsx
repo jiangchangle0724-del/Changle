@@ -56,8 +56,6 @@ type Props = {
   me: string | undefined;
   /** the expense being changed; a new one when there is none */
   editing?: Expense;
-  /** for a new one, who paid to start with (谁该付下一笔: whoever owes the most); you when there is none */
-  payer?: string;
   /** for a new one, the expense it starts as a copy of (再记一笔), spent today */
   like?: Expense;
   /** for a new one, what 一句话 already said of it (改一改, SayIt.tsx): it starts filled in */
@@ -84,14 +82,14 @@ type Props = {
 /** Where this phone remembers it has said an account's photos are filling up (said once, until they go back under). */
 const WARNED = "changle.split.photoWarned";
 
-export function AddExpense({ ledger, me, editing, payer, like, told, title, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
+export function AddExpense({ ledger, me, editing, like, told, title, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
   // What 记一笔 starts as without a kept draft: a blank one, one like another, or the expense as
   // saved; and what that was, to tell a kept draft whose expense has changed since (draft.ts, Kept).
   const [start] = useState(() => ({
-    draft: editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : told ?? blankDraft(ledger, me, Date.now(), payer),
+    draft: editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : told ?? blankDraft(ledger, me, Date.now()),
     files: editing?.files ?? [],
     from: startedFrom(editing ?? like),
   }));

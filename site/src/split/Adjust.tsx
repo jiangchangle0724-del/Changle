@@ -5,7 +5,7 @@
  * it. Under an amount, what has been changed on it so far, each with a way to take it off (Changed); and its line under
  * 账目, opened (OffsetSheet).
  */
-import { Check, Diff, Trash2, X } from "lucide-react";
+import { Check, Diff, Split, Trash2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
@@ -14,14 +14,14 @@ import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
-import { balances, offsetEnds, lateOn, settlement, toMinor, type Expense, type Ledger, type Step } from "./core";
+import { balances, coveredBy, headOf, offsetEnds, lateOn, settlement, toMinor, type Expense, type Ledger, type Step } from "./core";
 import { decimalsOf, money, typed as asTyped } from "./format";
 import { press, totalOf, type Key } from "./input";
 import { dueNow } from "./interest";
-import { calledOf, coverSaid, lessOrMore, nameFor, offsetLine, paysLine } from "./lines";
+import { calledOf, coverSaid, inList, lessOrMore, nameFor, offsetLine, oneName, stepLine } from "./lines";
 import { after, offsetOf, WAYS, type Sides, type Told, type Way } from "./offset";
 import { NOTE_MAX } from "./ops";
-import { FromTo, Keypad, keepInSight, useRealKeys } from "./parts";
+import { FromTo, OneFace, Keypad, keepInSight, useRealKeys } from "./parts";
 import { newId } from "./store";
 import { record } from "./syncing";
 import { say, type Word } from "./words";
@@ -43,13 +43,13 @@ const NOTHING: Typed = { way: "less", text: "", note: "" };
 
 /** Transfers as they are said, with their interest: 老王 给 你 $50.00. */
 export const said = (steps: Step[], l: Ledger, me: string | undefined, lang: Lang, now: number) =>
-  steps.map((s) => `${paysLine(l, s.from, s.to, me, lang)} ${money(dueNow(l, s, now), l.currency, lang)}`).join(say(lang, "nameAnd"));
+  steps.map((s) => `${stepLine(l, s, me, lang)} ${money(dueNow(l, s, now), l.currency, lang)}`).join(say(lang, "nameAnd"));
 
 /** What becomes of what was changed: the transfer, or all of theirs; nothing left of it; or, of many, what they come to. */
 export function comesTo(sides: Pick<Sides, "who" | "on">, comes: { ledger: Ledger; own: Step[] }, me: string | undefined, lang: Lang, now: number): string {
   const { ledger: l, own } = comes;
   if (own.length && own.length <= LINES_MOST) return said(own, l, me, lang, now);
-  const who = nameFor(l, sides.who, me, lang);
+  const who = oneName(l, sides.who, me, lang);
   if (!own.length) return sides.on ? say(lang, "adjustNoneHere") : say(lang, "adjustNone", { who });
   const pays = (balances(l)[sides.who] ?? 0) < 0;
   return say(lang, pays ? "adjustAllPays" : "adjustAllGets", { who, amount: money(own.reduce((sum, s) => sum + dueNow(l, s, now), 0), l.currency, lang) });
@@ -195,9 +195,9 @@ export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }
       {told.length > 0 && (
         <ul className="split-changed">
           {told.map(({ e, by }) => {
-            const two = Object.values(offsetEnds(e));
+            const two = Object.values(offsetEnds(e)).map((id) => headOf(ledger, id));
             const whose = offsetLine(e, ledger, me, lang);
-            const line = e.covers && on ? coverSaid(ledger, e, { from: on[0], to: on[1] }, by, me, lang) : !plain || e.covers ? `${whose} ${money(e.amount, ledger.currency, lang)}` : on && two.every((id) => on.includes(id)) ? lessOrMore(by, ledger.currency, lang) : `${lessOrMore(by, ledger.currency, lang)} · ${whose}`;
+            const line = e.covers ? coverSaid(ledger, [{ who: e.payer, by }], me, lang, headOf(ledger, e.payer) === on?.[1]) : !plain ? `${whose} ${money(e.amount, ledger.currency, lang)}` : on && two.every((id) => on.includes(id)) ? lessOrMore(by, ledger.currency, lang) : `${lessOrMore(by, ledger.currency, lang)} · ${whose}`;
             return (
               <li key={e.id}>
                 <span>
@@ -207,7 +207,7 @@ export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }
                 {mayChange && (
                   <button
                     type="button"
-                    aria-label={say(lang, "adjustOff", { what: e.note ? `${line} ${e.note}` : line })}
+                    aria-label={e.covers ? say(lang, "coverApartWho", { who: inList(ledger, e.payer, me, lang) }) : say(lang, "adjustOff", { what: e.note ? `${line} ${e.note}` : line })}
                     onClick={() => {
                       if (!record(ledger.id, { do: "out", entry: e.id, at: Date.now() })) return toast(say(lang, "notSaved"), { tone: "warning" });
                       haptic(6);
@@ -215,7 +215,7 @@ export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }
                       onOff?.(e);
                     }}
                   >
-                    <X aria-hidden="true" />
+                    {e.covers ? <Split aria-hidden="true" /> : <X aria-hidden="true" />}
                   </button>
                 )}
               </li>
@@ -234,6 +234,9 @@ export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose
   if (found) last.current = found;
   const e = last.current;
   const ends = e && offsetEnds(e);
+  // (代付: what it comes to so far)
+  const comes = e?.covers ? coveredBy(ledger, e) : null;
+  const sum = money(Math.abs(comes ?? e?.amount ?? 0), ledger.currency, lang);
   return (
     <Sheet
       open={!!found}
@@ -244,7 +247,7 @@ export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose
       footer={
         e &&
         mayChange && (
-          <Button tone="quiet" size="lg" block icon={Trash2} onClick={() => (onClose(), onRemove(e.id))}>
+          <Button tone="quiet" size="lg" block icon={e.covers ? Split : Trash2} onClick={() => (onClose(), onRemove(e.id))}>
             {say(lang, e.covers ? "coverRemove" : "offsetRemove")}
           </Button>
         )
@@ -252,10 +255,16 @@ export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose
     >
       {e && ends && (
         <div className="split-step">
-          <FromTo ledger={ledger} from={ends.from} to={ends.to} />
-          <p className={`split-figure ${sizeClass(money(e.amount, ledger.currency, lang))}`}>{money(e.amount, ledger.currency, lang)}</p>
-          <p className="split-note">{offsetLine(e, ledger, me, lang)}</p>
-          <p className="split-note">{say(lang, e.covers ? "coverBody" : "offsetBody")}</p>
+          {comes === null ? (
+            <FromTo ledger={ledger} from={ends.from} to={ends.to} />
+          ) : (
+            <span className="split-one-big">
+              <OneFace ledger={ledger} id={ends.to} />
+            </span>
+          )}
+          <p className={`split-figure ${sizeClass(sum)}`}>{sum}</p>
+          <p className="split-note">{offsetLine(e, ledger, me, lang, comes ?? 0)}</p>
+          <p className="split-note">{comes === null ? say(lang, "offsetBody") : say(lang, "coverBody", { who: inList(ledger, headOf(ledger, ends.to), me, lang) })}</p>
         </div>
       )}
     </Sheet>

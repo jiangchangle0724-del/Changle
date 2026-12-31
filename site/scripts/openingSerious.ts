@@ -7,7 +7,7 @@ import { type Built, filesOf, type Opening } from "./openings";
 export const SERIOUS = GAMES.find((g) => g.id === "straightface")!;
 
 /**
- * 一个人当裁判's first page (/g/in-all-seriousness/play?c=solo, where changle.ca/cidian leads), in the page itself
+ * 一个人当裁判's first page (/g/in-all-seriousness/play?c=solo, where changle.ca/cidian and /guonian lead), in the page itself
  * as the wish jar's is (openingWish.ts): whoever comes has typed the address off a post, on a phone's data, and the
  * app takes five seconds there. The judge and the three are there at once, somebody in their own colour until their
  * pictures have come (online/table/guest.css), over the button. A tap on it isn't lost: it is done once the app is there.
@@ -55,9 +55,9 @@ export async function openingSerious(html: string, built: Built): Promise<Openin
           var button = shell.querySelector(".btn"), note = shell.querySelector(".sf-note");
           button.textContent = pick(${both(S.soloStart)});
           // (whoever has had the day's five, or comes by a friend's link, reads something else there, which the app knows)
-          var local = /[?&]c=solo_vancouver(&|$)/.test(location.search);
-          if (local) note.textContent = pick(${both(S.soloLocal)});
-          try { if (localStorage.getItem("changle.sf.day" + (local ? ".vancouver" : "")) || !/[?&]c=solo(_vancouver)?(&|$)/.test(location.search)) note.textContent = "\\u00a0"; } catch (e) {}
+          var asked = /[?&]c=solo(?:_(vancouver|newyear))?(?:&|$)/.exec(location.search), pack = asked && asked[1];
+          if (pack) note.textContent = pick(pack === "newyear" ? ${both(S.soloNewYear)} : ${both(S.soloLocal)});
+          try { if (!asked || localStorage.getItem("changle.sf.run") || localStorage.getItem("changle.sf.day" + (pack ? "." + pack : ""))) note.textContent = "\\u00a0"; } catch (e) {}
           shell.style.visibility = "";
           // somebody is whole once their pictures are here (online/table/Guest.tsx)
           Array.prototype.forEach.call(shell.querySelectorAll(".guest"), function (guest) {

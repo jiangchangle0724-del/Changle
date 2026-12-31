@@ -17,6 +17,7 @@ import { points, useSay, type Say } from "./say";
 import { S } from "./text";
 import { THING } from "./things";
 import { Worn, type Who } from "./who";
+import { Words } from "./Words";
 import "./night.css";
 
 export type NightWord = { term: T; definition: T; pack: string; level: Level };
@@ -48,12 +49,12 @@ export function named(line: string, name: string): string {
 /** …and never broken in two at the end of a line (小/雨’d). */
 export function inOnePiece(use: string, name: string): ReactNode {
   const at = use.indexOf(name);
-  if (at < 0) return use;
+  if (at < 0) return <Words>{use}</Words>;
   return (
     <>
-      {use.slice(0, at)}
+      <Words>{use.slice(0, at)}</Words>
       <span className="sf-slip-name">{name}</span>
-      {use.slice(at + name.length)}
+      <Words>{use.slice(at + name.length)}</Words>
     </>
   );
 }
@@ -137,7 +138,9 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
                   <i>{p.kind}</i>
                 </span>
               </span>
-              <p className="entry-def">{p.means}</p>
+              <p className="entry-def">
+                <Words>{p.means}</Words>
+              </p>
               <p className="sf-slip-use">
                 <b>{say(S.nightUse)}</b>
                 {inOnePiece(p.use, p.name)}

@@ -19,7 +19,7 @@
  * The sums and the choosing only: recording it in both is carrying.ts (tests/split-carry.test.ts).
  */
 import { applyChange, type Change } from "./changes";
-import { boughtOf, collectors, expensesOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, soundMoves, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
+import { boughtOf, collectors, expensesOf, hubOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, soundMoves, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
 import { addMember, fingerprint, nameTaken, paidId } from "./ops";
 
 /** Who this phone's owner is in each of the two, as far as they have said. */
@@ -228,7 +228,7 @@ export const isNew = (l: Ledger, now = Date.now()): boolean => {
  */
 export function carryChanges(c: Carry, into: Ledger, say: { at: number; note: string; across?: (n: number) => number }): { members: Extract<Change, { do: "member" }>[]; expense: Extract<Change, { do: "expense" }>; ticks: Extract<Change, { do: "transfer" }>[] } | null {
   const { at, note, across = (n) => n } = say;
-  const there = c.join.reduce(addMember, into);
+  const there = c.join.reduce((l, m) => addMember(l, m), into);
   const own = c.steps.map((s) => ({ s, tick: paidId(c.from, s), from: c.who.get(s.from)!, to: c.who.get(s.to)!, amount: across(s.amount + (s.late ?? 0)) }));
   const id = `carry-${fingerprint([c.from.id, into.id, ...own.map((x) => x.tick).sort()].join("|"))}`;
   // (what each is owed or owes comes of the transfers as they are here: across a rate too, the cents of the two sides come out the same)
@@ -271,8 +271,8 @@ export function carryChanges(c: Carry, into: Ledger, say: { at: number; note: st
  * makes sense to pay here too, with this in it (core/ledger.ts, collectors).
  */
 export function hubAfter(c: Carry, into: Ledger, across?: (n: number) => number): string | null {
-  const hub = c.from.hub === undefined ? undefined : c.who.get(c.from.hub);
-  if (hub === undefined || into.hub !== undefined || transfersOf(into).some((t) => !t.moved)) return null;
+  const hub = c.who.get(hubOf(c.from) ?? "");
+  if (hub === undefined || into.hub !== undefined || into.kept || transfersOf(into).some((t) => !t.moved)) return null;
   const made = carryChanges(c, into, { at: 0, note: "", across });
   if (!made) return null;
   const after = [...made.members, made.expense].reduce((l, change) => applyChange(l, change) ?? l, into);
