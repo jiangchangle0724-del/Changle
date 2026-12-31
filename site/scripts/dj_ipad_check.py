@@ -10,19 +10,20 @@ simulator, the label `ios-ipad` on a pull request, scripts/ios_dj/ipad/.)
 Needs the two local servers (site/README.md). YouTube's player stands in (dj_night.py).
 usage: python3 scripts/dj_ipad_check.py [zh|en]
 """
-import os, sys
+import os, random, sys
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
 from dj_night import L, ask, deck, fails, new_tv, ok, open_tv, place, right_place, said, shot, sit, tell, until, vid, yt  # noqa: E402
 
 IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15"
-# (its window says nothing of a finger on the video; the stand-in player wants that finger before it plays with sound)
+# (its window says nothing of a finger on the video; the stand-in player wants that finger before it plays with sound, and its
+# words come a moment late, as the real one's do)
 SAFARI = """(() => {
   Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
   Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
   addEventListener('blur', (e) => e.target === window && e.stopImmediatePropagation(), true);
-  window.__ytConf = { length: 240, sound: false };
+  window.__ytConf = { length: 240, sound: false, wordMs: 140 };
 })();"""
 
 
@@ -31,6 +32,25 @@ def finger(tv, does):
     b = tv.locator(".dj-tube-slot").bounding_box()
     tv.touchscreen.tap(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
     tv.evaluate("(does) => { document.querySelector('.fake-yt').focus(); if (does === 'buttons') window.__yt.activated = true; else window.__yt[does](); }", does)
+
+
+def fingers(tv, waits):
+    """quick fingers on the video, each `waits[i]` ms after the last: it stops, or plays; where the last one left it"""
+    b = tv.locator(".dj-tube-slot").bounding_box()
+    tv.touchscreen.tap(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    return tv.evaluate(
+        """async (waits) => {
+          let on = false;
+          for (const w of waits) {
+            await new Promise((r) => setTimeout(r, w));
+            on = ![1, 3].includes(window.__yt.state);
+            document.querySelector('.fake-yt').focus();
+            if (on) window.__yt.userTap(); else window.__yt.userPause();
+          }
+          return on;
+        }""",
+        waits,
+    )
 
 
 with sync_playwright() as p:
@@ -105,6 +125,24 @@ with sync_playwright() as p:
     tv.wait_for_timeout(2500)
     ok(yt(tv)["t"] > held, f"from where it was ({held:.1f} s, now {yt(tv)['t']:.1f} s)")
     right_place(tv, "after the page came back")
+
+    print("== quick fingers on the video (Dec 31, a simulated iPad: two, and the song played on with the room on 暂停)")
+    rnd = random.Random(1231)
+    apart = []
+    for k in range(14):
+        # (now and then the next one comes right behind the room's answer to the last, 0.7 s and a bit after it)
+        waits = [0] + [rnd.choice([rnd.randint(90, 600), rnd.randint(780, 1000)]) for _ in range(rnd.randint(1, 4))]
+        on = fingers(tv, waits)
+        tv.wait_for_timeout(3200)
+        plays, paused = playing(), bool(deck(ben).get("paused"))
+        if plays != on or paused == on:
+            apart.append((waits, "on" if on else "off", state(), "paused" if paused else "plays"))
+    ok(not apart, f"after each of fourteen times the video does what the last finger did, and the room with it ({apart[:3]})")
+    if not playing():
+        fingers(tv, [0])
+    ok(until(lambda: playing() and not deck(ben).get("paused"), 5000), "on")
+    ok(not [x for x in tv.evaluate("() => window.__yt.log") if x[1] == "load"], "and it was never loaded again for it")
+    right_place(tv, "after the fingers")
 
     print("== the iPad stops the video by itself, twice in a row")
     tv.wait_for_timeout(7000)

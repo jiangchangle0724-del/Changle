@@ -1396,7 +1396,8 @@ await test("the dancer on the TV: her routine on the beat count, all standing (S
  *  owner keeps on YouTube, and (sound off) wants a tap before it plays with sound. */
 type YtEv = { onReady?: (e: { target: unknown }) => void; onStateChange?: (e: { data: number }) => void; onError?: (e: { data: number }) => void; onAutoplayBlocked?: () => void };
 class FakeYt {
-  static conf = { readyMs: 20, bufferMs: 60, againMs: 25, ads: {} as Record<string, number>, bad: {} as Record<string, number>, sound: true };
+  /** `wordMs`: how late its words come (the real one's are messages from another page) */
+  static conf = { readyMs: 20, bufferMs: 60, againMs: 25, wordMs: 0, ads: {} as Record<string, number>, bad: {} as Record<string, number>, sound: true };
   static last: FakeYt | null = null;
   video: string;
   state = -1;
@@ -1418,10 +1419,16 @@ class FakeYt {
     FakeYt.last = this;
     setTimeout(() => o.events.onReady?.({ target: this }), FakeYt.conf.readyMs);
   }
+  private told = -1;
   private set(st: number) {
     if (this.state === st) return;
     this.state = st;
-    this.o.events.onStateChange?.({ data: st });
+    const tell = () => {
+      this.told = st;
+      this.o.events.onStateChange?.({ data: st });
+    };
+    if (FakeYt.conf.wordMs) setTimeout(tell, FakeYt.conf.wordMs);
+    else tell();
   }
   private halt() {
     if (this.tick) clearInterval(this.tick);
@@ -1480,7 +1487,8 @@ class FakeYt {
   }
   pauseVideo() {
     this.halt();
-    if (this.state === 1 || this.state === 3) this.set(2);
+    // (YouTube's words: paused after this, whatever it was doing, unless it has ended; a cover too)
+    if (this.state === 1 || this.state === 3 || this.state === 5) this.set(2);
   }
   seekTo(s: number) {
     this.t = s;
@@ -1515,7 +1523,7 @@ class FakeYt {
     setTimeout(() => this.go(false), 15);
   }
   getPlayerState() {
-    return this.state;
+    return this.told;
   }
   getCurrentTime() {
     return this.inAd() ? 0 : this.t;
@@ -1839,6 +1847,7 @@ await test("tube: on an iPad (Steve on Dec 26: 会这样黑屏幕，点了电视
   (p as unknown as { halt(): void }).halt();
   (p as unknown as { set(n: number): void }).set(2);
   ok(await until(() => said.includes("hand:false:ffffffffff2"), 1500), "paused with a finger: the room's told");
+  t.touched();
   p.tap();
   ok(await until(() => p.state === 1, 500), "(and pressed on again at once)");
   await sleep(150);
@@ -1860,6 +1869,140 @@ await test("tube: on an iPad (Steve on Dec 26: 会这样黑屏幕，点了电视
   t.pause();
   ok(p.state === 2 && t.status === "paused", "a phone's 暂停 right after: paused");
   t.dispose();
+  delete gw.__tubeTapFirst;
+  delete gw.__tubeIos;
+  FakeYt.conf.sound = true;
+});
+
+await test("tube: fast presses on an iPad's video (a simulated one, Dec 31: two quick presses, and the song played on with the room on 暂停): what the last one did is what the room does", async () => {
+  gw.__tubeTapFirst = gw.__tubeIos = true;
+  FakeYt.conf.sound = false;
+  const yt = "ffffffffff3";
+  const { t, said, at } = tvTube();
+  t.play(yt, Date.now(), performance.now());
+  ok(await until(() => t.status === "tap", 4000), "a tap's wanted");
+  const p = FakeYt.last!;
+  const q = p as unknown as { halt(): void; set(n: number): void };
+  const inside = t as unknown as { touchedAt: number; heldAt: number };
+  /** a finger on the video: it stops, or plays */
+  const press = () => {
+    if (p.state === 1) {
+      q.halt();
+      q.set(2);
+    } else p.tap();
+    t.touched();
+  };
+  const says = (x: string, ms = 1500) => until(() => said.includes(`hand:${x}:${yt}`), ms);
+  const hands = () => said.filter((x) => x.startsWith("hand")).join(" ");
+  const on = async () => {
+    t.play(yt, Date.now(), performance.now());
+    return until(() => t.status === "playing", 1500);
+  };
+  // 暂停 on a phone while it waits for its tap: the cover stays one
+  ok(await until(() => p.state === 5, 500), "its cover's up");
+  t.pause();
+  await sleep(300);
+  ok(p.state === 5 && t.status === "paused", `a phone's 暂停 on a cover: still the cover, not a paused black picture (${p.state})`);
+  press();
+  ok(await says("true"), "tapped all the same: it plays, so the room goes on");
+  ok((await on()) && p.state === 1 && p.video === yt && t.armed, "and it's heard, with no second tap; the next ones may start by themselves");
+  // two presses, the second right after the room's answer to the first
+  said.length = 0;
+  press();
+  ok(await says("false"), "a press stops it: the room's told");
+  t.pause();
+  await sleep(90);
+  press();
+  ok(await says("true", 900), `pressed on 90 ms after the room's 暂停: the room goes on with it (${hands()})`);
+  ok((await on()) && p.state === 1, "on");
+  // the room's answer, and it plays on with nobody's finger on it, right away: held
+  said.length = 0;
+  press();
+  ok(await says("false"), "a press stops it");
+  t.pause();
+  await sleep(60);
+  p.activated = true;
+  p.playVideo();
+  ok(await until(() => p.state === 1, 300), "(it plays on by itself, at once)");
+  ok((await until(() => p.state === 2, 2500)) && hands() === `hand:false:${yt}`, `held again, though a finger had just been on it (${hands()})`);
+  await sleep(700);
+  ok(p.state === 2, "and it stays so");
+  // pressed on, and off again while the room's answer comes
+  said.length = 0;
+  inside.heldAt = -Infinity;
+  press();
+  ok(await says("true", 900), "pressed on: the room's told");
+  press();
+  ok(p.state === 2, "(and off again)");
+  said.length = 0;
+  t.play(yt, Date.now(), performance.now());
+  ok((await says("false")) && p.state === 2, `the room's answer doesn't start it again: the room's told it stands (${hands()})`);
+  t.pause();
+  ok(await on(), "on");
+  // 播放 and 暂停 on the phones, one right after the other: it carries on from where it was, not loaded again
+  t.pause();
+  p.t = 40;
+  t.play(yt, Date.now(), performance.now());
+  await sleep(10);
+  t.pause();
+  ok((await until(() => p.state === 2, 500)) && t.status === "paused", "播放 and 暂停 at once: paused");
+  ok((await on()) && p.t > 39.9 && p.t < 42, `播放: on from there, not from its start (${p.t.toFixed(1)} s)`);
+  // straight on with the next, and a finger stops that one while it's getting going
+  at.next = "ffffffffff4";
+  said.length = 0;
+  p.end();
+  ok(await until(() => p.video === "ffffffffff4" && p.state === 3, 1000), "(the next one, getting going)");
+  await sleep(20);
+  q.halt();
+  q.set(2);
+  t.touched();
+  ok((await until(() => said.includes("hand:false:ffffffffff4"), 2500)) && p.state === 2, `stopped by a finger before it's heard: the room's told, it isn't started over (${said.slice(-3).join(" ")})`);
+  t.dispose();
+  delete gw.__tubeTapFirst;
+  delete gw.__tubeIos;
+  FakeYt.conf.sound = true;
+});
+
+await test("tube: a slow iPad, whose player's words come late (Dec 31): stopped as its sound came on, it isn't taken for a song that's heard; a finger that plays it isn't one that stops it, nor is it counted twice", async () => {
+  gw.__tubeTapFirst = gw.__tubeIos = true;
+  FakeYt.conf.sound = false;
+  FakeYt.conf.wordMs = 160;
+  const yt = "ffffffffff5";
+  const { t, said } = tvTube();
+  const hands = () => said.filter((x) => x.startsWith("hand")).join(" ");
+  // (the room's song is seven seconds in by the time the TV's page is there)
+  t.play(yt, Date.now() - 7000, performance.now() - 7000);
+  ok(await until(() => said.includes(`playing:${yt}`), 4000), "(it seems to play: the word that it's stopped isn't here yet)");
+  const p = FakeYt.last!;
+  const q = p as unknown as { halt(): void; set(n: number): void };
+  const stop = () => {
+    q.halt();
+    q.set(2);
+  };
+  ok(await until(() => t.status === "tap" && p.state === 5, 1500), `under its cover, asking for the tap, a second later (${t.status}, ${p.state})`);
+  p.tap();
+  await sleep(100);
+  t.touched();
+  ok(await until(() => t.status === "playing", 1500), "tapped: it plays");
+  // the iPad stops it by itself a moment after: that tap has done its one thing
+  await sleep(500);
+  stop();
+  ok((await until(() => p.state === 1, 2500)) && !hands(), `stopped by itself a moment after the tap: it plays on, the room isn't paused (${hands()})`);
+  // stopped by itself, it won't play on, and somebody taps it
+  await sleep(300);
+  (t as unknown as { carriedAt: number }).carriedAt = -Infinity;
+  const go = p.playVideo;
+  p.playVideo = () => {};
+  stop();
+  await sleep(1500);
+  p.tap();
+  t.touched();
+  p.playVideo = go;
+  ok(await until(() => p.state === 1, 500), "(a finger plays it)");
+  await sleep(1500);
+  ok(p.state === 1 && t.status === "playing" && !hands(), `a finger on a video that stood still plays it, and doesn't pause the room (${hands()})`);
+  t.dispose();
+  FakeYt.conf.wordMs = 0;
   delete gw.__tubeTapFirst;
   delete gw.__tubeIos;
   FakeYt.conf.sound = true;

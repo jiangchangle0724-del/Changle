@@ -197,8 +197,14 @@ const STARTS_MS = 2500;
 /** Stopped this long in the middle of a song by someone at the screen (a jump stops it for a moment): the room's paused too. Said again as often as this till the room has it. */
 const HAND_MS = 700;
 const HAND_AGAIN_MS = 2000;
-/** A click on the video reaches this page as its focus gone into YouTube's (`touched`), about when it stops. */
+/** A click on the video reaches this page as its focus gone into YouTube's (`touched`), about when it stops. Later than this after it stopped, it's a click on a video that stands still: to play it. */
 const TOUCH_MS = 1500;
+const TOUCH_LATE_MS = 150;
+/**
+ * Heard for the first time, and stopped this soon after with nobody's hand on it: it only seemed to play. The browser stopped it
+ * as its sound came on, and the player's word of that came late (a slow iPad: a black picture, and then the room on 暂停).
+ */
+const FIRST_MS = 2500;
 /**
  * Stopped with nobody's hand on it (Steve on Dec 24: "为什么放一会会自动停下来": a phone's call or its screen
  * locked, another app's sound, a browser saving power): it's asked to play on, as often as this.
@@ -215,6 +221,9 @@ const MEANT_AFTER_IOS = 2;
 const PRESS_MS = 2500;
 /** The room's 暂停 this soon after it was told of a stop here is its answer to that. */
 const ANSWER_MS = 3000;
+/** It plays though the room has it paused: a finger did it, and this long is enough to be sure of it; nobody did, and it's held again after this long (its words come late). */
+const GOES_ON_MS = 300;
+const STILL_ON_MS = 1000;
 /** A tap on a video that waits for one, and it still doesn't play after this long: asked to, which the tap has allowed. */
 const NUDGE_MS = 700;
 /** An iPhone or iPad that stopped a night's first song today would stop the next one too: it isn't tried again for this long (the cover to tap comes at once). */
@@ -244,6 +253,8 @@ export class Tube {
   armed: boolean;
   /** a song's been heard from this very player: the next may start with its sound on by itself */
   private proved = false;
+  /** when it was first heard, till that has held for a moment (FIRST_MS), 0 after */
+  private firstAt = 0;
   /** this start was asked for with its sound up (`load`); and how often one of those didn't come (LOUD_MS) */
   private loudStart = false;
   private loudNo = 0;
@@ -288,6 +299,18 @@ export class Tube {
   private starts: { at: number; start: number }[] = [];
   /** where the player last said it was */
   private lastT = -1;
+  /**
+   * The player's last word that it moves, or stands still, when it came, and whether a finger did it (its own words: two looks a
+   * tenth of a second apart miss a quick press on and off). A finger counts for one change: played on with it, and stopped a moment
+   * later by the iPad itself, isn't stopped by that finger. `fingers`: the ones seen that no word has answered yet.
+   */
+  private moves = false;
+  private turnAt = -Infinity;
+  private byFinger = false;
+  private fingers: number[] = [];
+  /** what this page asked it to do itself, and when: that change is nobody's finger's */
+  private asked: { moves: boolean; at: number } | null = null;
+  private ours = false;
   /** since when it's paused though its song plays, and when the room was last told */
   private handAt = 0;
   private handSaid = 0;
@@ -295,6 +318,11 @@ export class Tube {
   private toldAt = -Infinity;
   /** when a song the room had paused went on here with nobody's hand on it, and was held again */
   private heldAt = -Infinity;
+  /** since when it plays though the room has it paused (0: it doesn't), and when the room was told to go on with it (0: it wasn't) */
+  private onSince = 0;
+  private onSaid = 0;
+  /** 播放 after 暂停, and it isn't heard yet */
+  private resuming = false;
   /** when someone here last clicked the video; when it was last asked to play on, and last did */
   private touchedAt = -Infinity;
   private onAgainAt = 0;
@@ -321,7 +349,11 @@ export class Tube {
 
   /** Someone clicked the video here, or put a finger on it (a stop right then is theirs). */
   touched() {
-    this.touchedAt = performance.now();
+    const now = performance.now();
+    this.touchedAt = now;
+    // (seen a moment after it lands: what it did may be told already)
+    if (!this.byFinger && !this.ours && now - this.turnAt < TOUCH_LATE_MS) this.byFinger = true;
+    else this.fingers.push(now);
     // (it waits for this very tap. YouTube's player may only bring up its buttons for it: asked to play as well, which the tap
     // has allowed it from now on)
     if (this.step !== "tap") return;
@@ -446,12 +478,30 @@ export class Tube {
       // 播放 after the room's 暂停: heard before, it carries on from where it stopped (the DJ stays
       // quiet: it gave way already); not heard yet, it starts over from where the room says it is
       if (this.wasOn) {
-        this.p.unMute();
-        this.p.setVolume(this.loud);
-        this.p.playVideo();
         // (nothing to learn about how fast a start is from this one)
         this.askedAt = 0;
+        const said = this.onSaid;
+        if (said && Math.max(this.touchedAt, this.turnAt) > said && performance.now() - said < ANSWER_MS && this.stopped()) {
+          // (the room's answer to a press here, and the next press has stopped it again meanwhile: the room hears of that one, `look`)
+          this.note("carried on by the room for a press that's over: stopped");
+          this.to("on", "playing");
+          this.handAt = this.turnAt;
+          return;
+        }
+        this.p.unMute();
+        this.p.setVolume(this.loud);
+        if (!this.stopped()) {
+          // (pressed on here: it plays already, and isn't asked to; that would undo a press that stops it right now)
+          this.armed = this.proved = true;
+          this.refused = false;
+          this.firstAt = 0;
+          this.to("on", "playing");
+          this.h.playing(video);
+          return;
+        }
+        this.ask(true);
         this.to("start", "starting");
+        this.resuming = true;
         return;
       }
       this.going = false;
@@ -553,16 +603,35 @@ export class Tube {
   pause() {
     if (this.gone || !this.going || this.step === "paused") return;
     // (the room's answer to a stop here, and somebody has pressed it on again meanwhile: the room goes on with it)
-    const answer = performance.now() - this.toldAt < ANSWER_MS;
+    const told = this.toldAt;
+    const answer = performance.now() - told < ANSWER_MS;
     this.toldAt = -Infinity;
-    if (answer && this.step === "on" && !this.handAt) {
+    const pressed = this.touchedAt > Math.max(told, this.moves ? -Infinity : this.turnAt + TOUCH_LATE_MS);
+    if (answer && this.step === "on" && (!this.handAt || (!this.onAgainAt && !this.stopped()) || pressed)) {
       this.note("paused by the room for a stop that's over: on");
-      return this.h.hand(true, this.video);
+      if (!ios() || pressed) return this.h.hand(true, this.video);
+      // (an iPhone or iPad, and no finger seen since: one gets a moment to be seen, else it's held, `look`)
+      window.clearTimeout(this.timer);
+      this.wasOn = true;
+      return this.to("paused", "paused");
     }
     window.clearTimeout(this.timer);
-    this.wasOn = this.step === "on";
-    this.p?.pauseVideo();
+    this.wasOn = this.step === "on" || this.resuming;
+    // (a cover that waits for its tap stays one: paused, YouTube's player may be a black picture with nothing to press. And one
+    // stopped here isn't stopped again: a finger may be pressing it on right now)
+    const stands = (this.step === "tap" || (this.step === "on" && !this.onAgainAt)) && this.stopped();
+    if (!stands) this.ask(false);
     this.to("paused", "paused");
+  }
+
+  /** The player says it stands still. */
+  private stopped(): boolean {
+    try {
+      const st = this.p?.getPlayerState();
+      return st !== PLAYING && st !== BUFFERING;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -635,6 +704,8 @@ export class Tube {
     this.handAt = 0;
     this.handSaid = 0;
     this.onAgainAt = 0;
+    this.onSince = this.onSaid = 0;
+    this.resuming = false;
     this.movedAt = this.stepAt;
     if (step !== "paused") this.lost = false;
     if (status && status !== this.status) {
@@ -642,7 +713,7 @@ export class Tube {
       this.h.status(status, this.armed);
     }
     // watch the player while there's something to watch for
-    const watch = step !== "none" && step !== "wait" && step !== "paused";
+    const watch = step !== "none" && step !== "wait";
     if (watch && !this.tick) this.tick = window.setInterval(() => this.look(), 100);
     else if (!watch && this.tick) {
       window.clearInterval(this.tick);
@@ -675,7 +746,9 @@ export class Tube {
           events: {
             onReady: () => this.ready(),
             onStateChange: (e) => {
+              this.turned(e.data);
               if (e.data === ENDED) this.look();
+              if (e.data === PLAYING && this.step === "on") this.plays();
               if (e.data === PLAYING && this.step === "paused" && this.wasOn && performance.now() - this.stepAt > 300) this.wentOn();
             },
             onError: (e) => this.failed(e.data),
@@ -705,13 +778,55 @@ export class Tube {
     const at = performance.now();
     // (a finger is seen a moment after it lands)
     window.setTimeout(() => {
-      if (this.gone || !this.p || this.step !== "paused") return;
+      // (stopped again by the next press already: as the room has it. And on again after that: that one's own turn comes)
+      if (this.gone || !this.p || this.step !== "paused" || this.stopped() || this.turnAt > at) return;
       // (or it was a stop nobody meant that paused the room: over now)
-      if (!ios() || this.lost || this.touchedAt > at - PRESS_MS || at - this.heldAt < MEANT_MS) return this.h.hand(true, this.video);
+      if (!ios() || this.lost || this.byFinger || at - this.heldAt < MEANT_MS) return this.goOn();
       this.heldAt = at;
       this.note("played on by itself while paused: held again");
-      this.p.pauseVideo();
-    }, 300);
+      this.ask(false);
+    }, GOES_ON_MS);
+  }
+
+  /** The player's word of what it does: whether it moves or stands is another thing than before, and by whom. */
+  private turned(st: number) {
+    const moves = st === PLAYING || st === BUFFERING;
+    if (moves === this.moves) return;
+    const now = performance.now();
+    this.moves = moves;
+    this.turnAt = now;
+    this.ours = this.asked?.moves === moves && now - this.asked.at < TOUCH_MS;
+    this.asked = null;
+    // (the first finger not answered yet: on and off again, each has its own)
+    this.fingers = this.fingers.filter((at) => now - at < TOUCH_MS);
+    this.byFinger = !this.ours && this.fingers.shift() !== undefined;
+  }
+
+  /** Played on, or stopped, by this page and not a finger. */
+  private ask(moves: boolean) {
+    if (moves !== this.moves) this.asked = { moves, at: performance.now() };
+    if (moves) this.p?.playVideo();
+    else this.p?.pauseVideo();
+  }
+
+  /** It plays on: its last stop is over. */
+  private plays() {
+    const now = performance.now();
+    // (played on by itself: stopped again at once, it's someone's doing)
+    if (this.handAt && this.onAgainAt) {
+      this.carried = this.handAt - this.carriedAt < MEANT_MS ? this.carried + 1 : 1;
+      this.carriedAt = now;
+    }
+    this.handAt = this.onAgainAt = this.handSaid = 0;
+    if (this.firstAt && now - this.firstAt > FIRST_MS) this.firstAt = 0;
+  }
+
+  /** The room goes on with the video that plays here (said once; again only if it hasn't by then: `look`). */
+  private goOn() {
+    const now = performance.now();
+    if (this.onSaid && now - this.onSaid < HAND_AGAIN_MS) return;
+    this.onSaid = now;
+    this.h.hand(true, this.video);
   }
 
   private ready() {
@@ -879,6 +994,8 @@ export class Tube {
   private heard(t: number, now: number) {
     this.learn(t, now);
     this.note(`heard ${Math.round(now - t * 1000 - this.goAt)} ms off its moment`);
+    // (started with a finger, it's surely heard, however long it took to load)
+    this.firstAt = this.proved || this.touchedAt > Math.min(this.stepAt, now - PRESS_MS) ? 0 : now;
     this.armed = this.proved = true;
     this.refused = false;
     this.from = 0;
@@ -1044,25 +1161,58 @@ export class Tube {
         }
         // asked, and nothing: the browser won't start it by itself (a slow network gets longer)
         if (this.step !== "start") return;
+        // (a finger stopped it while it was getting going: theirs, `on` tells the room)
+        if (st === PAUSED && this.proved && !this.quiet && this.byFinger && this.turnAt > this.stepAt) return this.to("on", "playing");
         if (this.loudStart && age > LOUD_MS && st !== BUFFERING) return this.quieter();
         // (its sound came on, and the browser stopped it there: the night's first, nobody having touched the page)
         if (!this.proved && !this.loudStart && st === PAUSED && age > STOPPED_MS) return this.blocked();
         if ((age > BLOCKED_MS && st !== BUFFERING && !this.loudStart) || age > 20_000) this.blocked();
         return;
       }
+      case "paused": {
+        // It plays all the same: a second press on the video right behind the one that stopped it, while the room's answer
+        // to that came in (on a simulated iPad, Dec 31: the room stood on 暂停 and the song played on, and no 暂停 on a
+        // phone could stop it); or this page's own 暂停 never got to the player.
+        if (st !== PLAYING) {
+          this.onSince = 0;
+          return;
+        }
+        if (!this.onSince) this.onSince = now;
+        const on = now - this.onSince;
+        if (this.onSaid || this.lost || this.byFinger) {
+          if (on < GOES_ON_MS) return;
+          // (pressed under its cover, before it was ever heard: it's heard now)
+          if (!muted) this.wasOn = true;
+          return this.goOn();
+        }
+        if (on < STILL_ON_MS) return;
+        this.onSince = 0;
+        this.note("still plays while paused: held again");
+        this.ask(false);
+        return;
+      }
       case "on": {
         if (st === ENDED) return this.over();
         if (st === PAUSED) {
           if (!this.handAt) this.handAt = now;
-          const stopped = now - this.handAt;
+          if (this.firstAt && this.handAt - this.firstAt < FIRST_MS && this.touchedAt < this.firstAt) {
+            // (it never was heard: the browser wants its tap. Any but Safari may let it play on, asked to: tried first)
+            if (tapFirst() ? now - this.handAt > GOES_ON_MS : this.onAgainAt && now - this.handAt > BLOCKED_MS) return this.blocked();
+            if (tapFirst()) return;
+          }
+          // a finger on it while it stood still: it's to play, and gets as long again to do so; stopped by one: theirs, from then
+          const wanted = !this.moves && this.touchedAt > this.turnAt + TOUCH_LATE_MS;
+          const theirs = !wanted && !this.moves && this.byFinger;
+          const stopped = now - (wanted ? this.touchedAt : theirs ? this.turnAt : this.handAt);
           const again = this.handAt - this.carriedAt < MEANT_MS && this.carried >= (ios() ? MEANT_AFTER_IOS : MEANT_AFTER);
-          const meant = this.touchedAt > this.handAt - TOUCH_MS || again;
+          const meant = theirs || (!wanted && ((!!this.handSaid && !this.lost) || again));
           const given = stopped > (tapFirst() ? GIVE_UP_MS : GIVE_UP_AD_MS);
           if (!meant && !given) {
-            if (stopped < HAND_MS || now - this.onAgainAt < ON_AGAIN_MS) return;
+            // (a finger is seen a moment after it lands)
+            if (Math.min(stopped, now - this.turnAt) < HAND_MS || now - this.onAgainAt < ON_AGAIN_MS) return;
             this.onAgainAt = now;
             this.note("stopped by itself: asked to play on");
-            p.playVideo();
+            this.ask(true);
             return;
           }
           if (stopped > HAND_MS && now - this.handSaid > HAND_AGAIN_MS) {
@@ -1072,12 +1222,7 @@ export class Tube {
           }
           return;
         }
-        // (played on by itself: stopped again at once, it's someone's doing)
-        if (st === PLAYING && this.handAt && this.onAgainAt) {
-          this.carried = this.handAt - this.carriedAt < MEANT_MS ? this.carried + 1 : 1;
-          this.carriedAt = now;
-        }
-        if (st === PLAYING) this.handAt = this.onAgainAt = this.handSaid = 0;
+        if (st === PLAYING) this.plays();
         // (nothing moves and nothing's said: from where it was, muted till its picture moves)
         if (st !== PLAYING && now - this.movedAt > STUCK_MS && this.reloads < STUCK_TIMES && document.visibilityState === "visible") {
           this.reloads++;

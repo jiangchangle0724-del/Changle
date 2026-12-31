@@ -314,6 +314,18 @@ PCM chunks → player (AudioWorklet) → master gain → glue compressor → lim
   a video that plays on by itself while the room's on 暂停 (its sound handed back after a call) is held again, unless a
   finger was on it, or it was a stop nobody meant that paused the room. The room's answer to a stop here that comes when
   somebody has pressed the video on again doesn't stop it once more: the room goes on with it (`toldAt`).
+- **Quick fingers** (Dec 31; a simulated iPad, pressed twice: the room stood on 暂停, the song played on, and no phone could
+  stop it): whatever comes after what, the video ends up where the last finger put it, and the room with it. `tube.ts` goes by
+  the player's own words for that (`onStateChange`, `turned`), since a press on and off again is over between two looks a
+  tenth of a second apart. One finger does one thing: the first one seen that no word has answered yet is the one that did it
+  (`fingers`, `byFinger`; seen up to 130 ms after it lands, so sometimes after its word), and what this page asks the player
+  for itself is nobody's (`ask`). So a video played on with a finger, and stopped by the iPad a moment later, plays on; and a
+  finger on a video that already stood still plays it, and doesn't pause the room (it did, on the live page: "点了电视那一端
+  也不行"). On 暂停 the player is still watched: it plays by a finger's doing, the room goes on; by nobody's, it's held again.
+  A video that stands isn't stopped once more, nor one that plays asked to, for the room's sake: that could undo a press
+  made right then. `npx tsx scripts/dj_fingers.ts` presses hundreds of screens at once, their words and the room's late, and
+  must say none wrong (`phones`, `own`, `desk`; the page before this: 110 of 400). After any change to how `tube.ts` pauses
+  and plays, run it.
 - **One per page** (`useBooth.ts`): the speaker and the stand-in DJ (with what it has recorded)
   live as long as the page, not the screen showing them. When the host closes the booth and opens
   it again, the music comes back without another tap on the TV; a double tap on start makes one
@@ -763,7 +775,10 @@ soon as one is asked for.
   itself (untapped, or the browser said no) asks for a tap on the video, big, and the DJ plays on
   meanwhile, never silence; when it's heard, the DJ gives way. It waits under YouTube's own cover of the song, its play
   button in the middle (`wait`: cued, from where the room is), not held paused where the browser stopped it: on an iPad
-  that was a black picture a tap didn't start (Dec 26). A tap that only brings up the player's buttons has still let it
+  that was a black picture a tap didn't start (Dec 26). The word that Safari stopped it may come only after the player has
+  said that it plays, with its sound on (the simulators show those few milliseconds; on a slow iPad they're longer): heard for
+  the first time and stopped within 2.5 s with no finger on it is that too, not a song somebody paused (`firstAt`; till Dec 31
+  it stood black for six seconds then, and the room went on 暂停). A tap that only brings up the player's buttons has still let it
   play: 0.7 s later it's asked to. Another song put on meanwhile shows its own cover at once, without a try that would only
   stop too (`refused`), and an iPhone or iPad that stopped one today isn't tried again for 12 hours (`changle.dj.tap`).
   Till the tap the song's clock stands (`usePlace`).
