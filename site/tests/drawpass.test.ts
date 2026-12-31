@@ -372,6 +372,12 @@ test("what somebody said, however they put it", () => {
     ["The cats", { zh: "猫", en: "Cat" }],
     [{ zh: "披萨", en: "Pizza" }, "pizza!"],
     ["奶奶在骑摩托", { zh: "奶奶骑摩托车", en: "Grandma on a motorcycle" }],
+    ["一只大猫", { zh: "猫", en: "Cat" }],
+    ["小猫", { zh: "猫", en: "Cat" }],
+    ["生气的猫", { zh: "猫", en: "Cat" }],
+    ["猫", "两只小猫"],
+    ["一头在跳舞的长颈鹿", { zh: "长颈鹿", en: "Giraffe" }],
+    ["a big fat cat", { zh: "猫", en: "Cat" }],
   ];
   const no: [Said, Said][] = [
     ["果汁", { zh: "苹果", en: "Apple" }],
@@ -379,6 +385,15 @@ test("what somebody said, however they put it", () => {
     ["恐龙", { zh: "恐龙打麻将", en: "A dinosaur playing mahjong" }],
     ["熊猫打麻将", { zh: "恐龙打麻将", en: "A dinosaur playing mahjong" }],
     ["a dog playing mahjong", { zh: "恐龙打麻将", en: "A dinosaur playing mahjong" }],
+    ["我妈打麻将", "我爸打麻将"],
+    ["火锅", { zh: "在火锅里游泳", en: "Swimming in a hot pot" }],
+    ["刷牙", { zh: "鲨鱼刷牙", en: "A shark brushing its teeth" }],
+    ["热狗", { zh: "狗", en: "Dog" }],
+    ["hot dog", { zh: "狗", en: "Dog" }],
+    ["海马", { zh: "马", en: "Horse" }],
+    ["猫头鹰", { zh: "猫", en: "Cat" }],
+    ["把手", { zh: "手", en: "Hand" }],
+    ["妈妈的车", "爸爸的车"],
     ["", { zh: "猫", en: "Cat" }],
     ["！！", { zh: "猫", en: "Cat" }],
   ];

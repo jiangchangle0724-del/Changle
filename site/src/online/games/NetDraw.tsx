@@ -344,6 +344,17 @@ function OneDraws({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
     </p>
   );
 
+  // before a lap's first word, whoever runs the table may have everyone draw at once instead (传画: party/draw/pass)
+  const fresh = isHost && !watching && v.phase === "pick" && !v.drew?.length;
+  const enough = players.length >= PASS_MIN;
+  // (picked on the game's card already: it goes there by itself)
+  const [asked] = useState(wantsPass);
+  useEffect(() => {
+    if (!fresh || !asked || !enough || !wantsPass()) return;
+    wantPass(false);
+    g("way", { w: "pass" });
+  }, [fresh, asked, enough, g]);
+
   if (v.phase === "final")
     return (
       <NetFrame title={UI.gameDraw} rules={rules} onLeave={onLeave} follow={false}>
@@ -377,16 +388,6 @@ function OneDraws({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const drawing = v.phase === "draw";
   // the phone that draws, or has just drawn (when a drawer leaves, `drawer` is already the next one)
   const hand = drawer && !v.left;
-  // before a lap's first word, whoever runs the table may have everyone draw at once instead (传画: party/draw/pass)
-  const fresh = isHost && !watching && v.phase === "pick" && !v.drew?.length;
-  const enough = players.length >= PASS_MIN;
-  // (picked on the game's card already: it goes there by itself)
-  const [asked] = useState(wantsPass);
-  useEffect(() => {
-    if (!fresh || !asked || !enough || !wantsPass()) return;
-    wantPass(false);
-    g("way", { w: "pass" });
-  }, [fresh, asked, enough, g]);
   const other = fresh && !enough && asked ? (
     <p className="dgp-few">{zh ? `传画要 ${PASS_MIN} 个人，还差 ${PASS_MIN - players.length} 个` : `Pass It On takes ${PASS_MIN}: ${PASS_MIN - players.length} more to come`}</p>
   ) : fresh && enough && (
