@@ -2373,6 +2373,9 @@ html.is-solo {
   text-align: center;
   text-wrap: balance;
 }
+.start-ways .clause {
+  display: inline-block;
+}
 .start-ways h1 {
   font-family: var(--font-display);
   font-size: clamp(30px, 10.4vw, 46px);

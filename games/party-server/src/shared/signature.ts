@@ -26,7 +26,8 @@ const OF: Record<string, Signature> = {
   "song-gentleman": { moves: ["gm-arrogant", "gm-snap"], pose: ["gm-arrogant", 0] },
   "song-levitating": { moves: ["lev-moon", "lev-need"], pose: ["lev-moon", 7] },
   "song-zui-xuan-min-zu-feng": { moves: ["zx-swing", "zx-wave-high"], pose: ["zx-wave-high", 2] },
-  "song-yi-xiao-jiang-hu": { moves: ["kms-guai", "kemusan-hand-twirl"], pose: ["kms-roll-throw", 4] },
+  "song-yi-xiao-jiang-hu": { moves: ["kms-swing", "kms-open-up"], pose: ["kms-roll-throw", 0.3] },
+  "song-qi-cai-yang-guang": { moves: ["gb-stretch-1", "gb-chest-1"], pose: ["gb-stretch-1", 4.5] },
   "song-macarena": { moves: ["macarena-arms", "macarena-hips"], pose: ["macarena-arms", 2] },
   "song-waka-waka": { moves: ["waka-eh", "waka-hips"], pose: ["waka-eh", 4] },
   "song-uptown-funk": { moves: ["uf-hot", "uf-watch"], pose: ["uf-watch", 6] },
@@ -42,6 +43,7 @@ const OF: Record<string, Signature> = {
   "pop-medium": { moves: ["disco-fever", "grapevine"], pose: ["disco-fever", 0] },
   "square-hard": { moves: ["eight-step-sway", "jianzi"], pose: ["jianzi", 0] },
   "pop-hard": { moves: ["twist", "running-man"], pose: ["charleston", 1] },
+  "flash-step": { moves: ["hg-flash", "hg-kick"], pose: ["hg-kick", 4.4] },
 };
 
 export const signatureOf = (id: string): Signature | null => OF[id] ?? null;

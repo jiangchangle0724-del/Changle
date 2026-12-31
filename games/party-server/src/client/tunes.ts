@@ -1,4 +1,4 @@
-// The practice dances' own tunes: each of the library's six dances has a song of its own, written
+// The practice dances' own tunes: each of the seven has a song of its own, written
 // here as notes and played by synth.ts's instruments on the dance's beats (no audio files, nothing
 // copied: the tunes are this site's). A tune is a key, a melody in 简谱 (1 = do; ' an octave up, ,
 // down; - holds the note an eighth longer, . is an eighth's rest, a/b two sixteenths in one eighth),
@@ -12,6 +12,7 @@
 //   流行踏步派对 A minor, 120: disco house: a synth hook, piano chords, an octave bass, open hats
 //   广场摇摆串烧 E minor, 132: big 广场舞 dance-pop, a wide synth lead, driving drums
 //   派对舞步时光机 F minor, 128: EDM: a sixteenth-note arpeggio, a pumping sub bass, risers
+//   闪身步·浪子踢球 E major, 126: a 唢呐 over 花鼓's own pattern, 隆咚哐 隆咚哐 隆咚隆咚隆咚哐, on a dance floor's kick
 import type { RunBeat } from "../shared/show";
 
 /**
@@ -279,6 +280,33 @@ export const TUNES: readonly Tune[] = [
       { chords: ["1", "5"], melody: "1' . 2' 3' . 5' 3' 2' 1' . . . 6 . . ." },
     ],
   },
+  {
+    // the drum says 隆咚, the gong 哐: on 2, on 4, and on 8 (where the flash step stops dead); the tune talks along with it
+    id: "flash-step",
+    key: 64,
+    lead: SUONA,
+    leadLevel: 0.25,
+    leadOct: 0,
+    bass: PUNCH_BASS,
+    bassLevel: 0.15,
+    bassLine: "R..R..R.R..R..R.",
+    comp: PLUCK,
+    compLevel: 0.15,
+    compStyle: { kind: "stab", steps: [2, 6, 10, 14], seconds: 0.12 },
+    kits: {
+      gentle: { drum: "x.......x.......", smallGong: "....o.......o...", block: "..o...o...o...o." },
+      teach: { kick: each("o..."), drum: "x.x. .... x.x. .... x.x. x.x. x.x. ....", smallGong: ".... o... .... o... .... .... .... o..." },
+      // (the kick steps back where the big drum speaks)
+      full: { kick: "o... x... o... x... o... o... o... x...", drum: "x.o. .... x.o. .... x.o. x.o. x.o. ....", cymbal: ".... x... .... x... .... .... .... x...", gong: ".... x... .... x... .... .... .... x...", hat: each("..o.") },
+      fill: { drum: ".... .... .... .... .... .... xxxx x...", cymbal: ".... .... .... .... .... .... .... x..." },
+    },
+    phrases: [
+      { chords: ["1", "6m"], melody: "1' 1' 6 . 5 5 3 . 5 6 5 3 2 3 5 ." },
+      { chords: ["4", "5"], melody: "6 6 5 . 3 3 2 . 1 2 3 5 2 1 6, ." },
+      { chords: ["6m", "1"], melody: "3 5 6 . 3 5 6 . 1' 6 5 6 1' 2' 1' ." },
+      { chords: ["5", "1"], melody: "2' 2' 1' . 6 6 5 . 3 5 2 3 1 - 1 ." },
+    ],
+  },
 ];
 
 const byId = new Map(TUNES.map((t) => [t.id, t]));
@@ -290,6 +318,8 @@ const BAND: Record<string, string> = {
   "square-medium": "song-gong-xi-fa-cai song-hao-yun-lai song-bai-xin-nian song-huan-le-zhong-guo-nian",
   "square-hard": "song-zui-xuan-min-zu-feng song-yi-xiao-jiang-hu song-hai-cao-wu song-gokuraku-jodo",
   "pop-hard": "song-gangnam-style song-gentleman song-watch-me song-gee",
+  // (a morning tune for the school playground)
+  "square-easy": "song-qi-cai-yang-guang",
 };
 export function bandFor(songId: string): Tune {
   const id = Object.keys(BAND).find((k) => BAND[k]!.split(" ").includes(songId)) ?? "pop-medium";
