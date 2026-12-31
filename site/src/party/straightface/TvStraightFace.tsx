@@ -20,6 +20,7 @@ import { DictBook, useOpening } from "./Dictionary";
 import { Entry } from "./Entry";
 import { displayEms, serifEms } from "./fit";
 import { inOnePiece, pagesOf, type NightRow } from "./Night";
+import { InSeason } from "./parts";
 import { points, Said, useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
 import { BookShow, Standings, type Standing } from "./Show";
@@ -166,6 +167,7 @@ function Lobby({ v, who }: Scene) {
                 ? "主人在手机上点开始"
                 : "The host starts it on their phone"}
         </p>
+        <InSeason packs={v.setup.packs} />
       </div>
       <Shelf people={players.slice(0, 9).map((s) => who(s.id))} room={short} />
     </div>

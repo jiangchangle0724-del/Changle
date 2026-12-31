@@ -181,12 +181,12 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   hide: {
     how: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；超过 8 个人就先一起走一关木头人，前 8 名过关，出局的人变捣蛋鬼，还能复活。也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. More than eight of you? Everyone walks Statues first and eight go on; whoever's out turns trickster and can come back. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
     ),
     custom: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；超过 8 个人就先一起走一关木头人，前 8 名过关，出局的人变捣蛋鬼，还能复活。也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. More than eight of you? Everyone walks Statues first and eight go on; whoever's out turns trickster and can come back. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
     ),
   },
   lastcard: {
@@ -195,8 +195,8 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   dance: {
     how: t(
-      "电视或电脑打开 changle.ca/party/screen 当舞台，大家扫码进来。电视上的 3D 老师先一段一段教，再跟着音乐一起跳，手里的手机知道你有没有踩在拍子上。6 支练习舞，还有一串热歌（江南Style、APT.、爱你……），零基础也能跳完一首。",
-      "Open changle.ca/party/screen on a TV or computer: that's the stage. Everyone scans in. A 3D coach on the TV teaches a few easy moves, then everyone dances to the music, and the phone in your hand knows if you're on the beat. Six practice dances and a set of hit songs (Gangnam Style, APT. and more). Anyone can finish a song.",
+      "电视或电脑打开 changle.ca/party/screen 当舞台，大家扫码进来。电视上的 3D 老师先一段一段教，再跟着音乐一起跳，手里的手机知道你有没有踩在拍子上。科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞，零基础也能跳完一首。",
+      "Open changle.ca/party/screen on a TV or computer: that's the stage. Everyone scans in. A 3D coach on the TV teaches a few easy moves, then everyone dances to the music, and the phone in your hand knows if you're on the beat. Kemusan, the flash step, China's school exercises, Gangnam Style: 26 songs and seven practice dances. Anyone can finish one.",
     ),
   },
   hangon: {

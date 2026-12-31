@@ -4,9 +4,9 @@
 // out on a 1920 x 1080 stage that scales to the screen; the arena itself is drawn at the screen's own
 // size underneath. Its lobby is an invitation: the code to scan, the eight places, and the game being
 // played behind it.
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { ARENAS, MATCH_MS, READY_MS, SCORE_TO_WIN, type ArenaId, type MatchState, type Mode } from "../../engine";
+import { ARENAS, FIELD, fieldFor, MATCH_MS, READY_MS, SCORE_TO_WIN, type ArenaId, type MatchState, type Mode } from "../../engine";
 import type { EventView, GameView, Play, RoomView } from "../../room/protocol";
 import { BASE, joinUrl, onChangle, playHere } from "../base";
 import { currentLang, other, t } from "../i18n";
@@ -17,7 +17,7 @@ import { Icon } from "./chrome";
 import { Dango, seatStyle } from "./Dango";
 import { Frames } from "./Frames";
 import { Heads, lineUp } from "./Heads";
-import { cardUp, ModeCard, ModeFilm, PlayPick } from "./ModeCard";
+import { cardUp, ModeCard, ModeFilm, peopleHere, PlayPick } from "./ModeCard";
 import { BeatCall, CaughtList, Flame, ModeCallBanner, modeShow, PLAY_LINE, PLAY_NAME, staring, useModeCalls, useModeSounds } from "./modes";
 import { QUESTS } from "./quest";
 import { PenaltyStamp } from "./Penalty";
@@ -25,7 +25,7 @@ import { clockText, roundLine, useClock } from "./Play";
 import { intoRound } from "./Coach";
 import { Qr } from "./Qr";
 import { Ready, useReady } from "./Ready";
-import { inRound, MoreTitles, NextLine, ResultTable, resultLabel, resultTitle, TricksterResult, Victory } from "./Result";
+import { inRound, MoreTitles, NextLine, NextTurns, ResultTable, resultLabel, resultTitle, TricksterResult, Victory } from "./Result";
 import { Seats } from "./Seats";
 import { TvWays } from "./TvWays";
 import {
@@ -47,8 +47,8 @@ import {
   useRoundSounds
 } from "./roundFx";
 import { freshEvents } from "../fresh";
-import { useLanded } from "./useLanded";
-import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
+import { BRIEF_STAMP_MS, STAMP_MS, useLanded } from "./useLanded";
+import { brief, REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
 import type { ScreenPart } from "../camera";
 import { wallNow } from "../now";
 import { openPlayground, type Guest, type Playground } from "../playground";
@@ -110,17 +110,19 @@ function TvSoundHint() {
 const TITLE_FROM = 0.32;
 /** the part of the 1920 x 1080 stage the warm-up is played in: under the title, left of the code to scan, over the players along the foot */
 const WARM_STAGE = { left: 36, right: 1384, top: 178, bottom: 790 };
+/** (more than eight players stand there in two rows) */
+const WARM_BOTTOM_TABLE = 658;
 /** a place voted ahead takes the screen after this long: a few taps in a row don't flick through them */
 const VOTE_SETTLES_MS = 1_200;
 /** a newcomer's 团子 lands this long after they come in (Arena3D's GUEST_DIVE_MS and marker.ts's dive) */
 const LANDS_AFTER_MS = 1_650;
 
-function warmPart(): ScreenPart {
+function warmPart(table: boolean): ScreenPart {
   const { innerWidth: width, innerHeight: height } = window;
   const k = Math.min(width / STAGE_W, height / STAGE_H);
   const x = (width - STAGE_W * k) / 2;
   const y = (height - STAGE_H * k) / 2;
-  return { left: (x + WARM_STAGE.left * k) / width, right: (x + WARM_STAGE.right * k) / width, top: (y + WARM_STAGE.top * k) / height, bottom: (y + WARM_STAGE.bottom * k) / height };
+  return { left: (x + WARM_STAGE.left * k) / width, right: (x + WARM_STAGE.right * k) / width, top: (y + WARM_STAGE.top * k) / height, bottom: (y + (table ? WARM_BOTTOM_TABLE : WARM_STAGE.bottom) * k) / height };
 }
 
 /** The place most of the table wants (a tie leaves the one that's up), or null: nobody has voted. */
@@ -142,7 +144,8 @@ type ArenaView = Omit<Parameters<typeof Arena>[0], "label" | "youLabel" | "fallb
 function LobbyCrowd(props: { view: RoomView; online: boolean; send: Session["send"]; listen: Listen; onPlaying: (playing: boolean) => void }) {
   const { view, online, send, listen } = props;
   const [shown, setShown] = useState<ArenaView | null>(null);
-  const [part, setPart] = useState(warmPart);
+  const table = view.players.length > FIELD;
+  const [part, setPart] = useState(() => warmPart(table));
   const [playing, setPlaying] = useState(false);
   const playground = useRef<Playground | null>(null);
   /** the demo's round as it stood when the first player came in: the warm-up walks on from it */
@@ -153,10 +156,11 @@ function LobbyCrowd(props: { view: RoomView; online: boolean; send: Session["sen
   up.current = shown?.arena ?? null;
 
   useEffect(() => {
-    const fit = () => setPart(warmPart());
+    const fit = () => setPart(warmPart(table));
+    fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, []);
+  }, [table]);
 
   useEffect(() => {
     if (reducedNow()) return;
@@ -260,9 +264,12 @@ function LobbyCrowd(props: { view: RoomView; online: boolean; send: Session["sen
   );
 }
 
-/** What's to be played, and what the round is played to and what whoever's spotted most takes. */
+/** What's to be played, and what the round is played to and what whoever's spotted most takes; with more people here than a round takes, how they all get to play. */
 function goalLine(view: RoomView): string {
   const { settings } = view;
+  const n = peopleHere(view);
+  if (settings.play === "gauntlet") return t(n > FIELD ? "playGauntletTable" : "playGauntletLine", { n });
+  if (n > fieldFor(settings.play)) return t(settings.play === "classic" && settings.match ? "tvGoalTable" : "tvGoalTurns", { n: ARENAS.length });
   if (settings.play !== "classic") return t(PLAY_LINE[settings.play]);
   const knockout = settings.match && view.players.filter((player) => player.online).length >= 4;
   return t(knockout ? "tvGoalKnockout" : !settings.penalties ? "tvGoalOff" : settings.custom ? "tvGoalCustom" : "tvGoal", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 });
@@ -403,14 +410,16 @@ function replayNames({ clip, hit }: Playing) {
 
 /**
  * Along the top: the clock in the middle, what the round's played to under it, and the players either
- * side of it with their points. In a knockout they stand in their order, left to right, the cut a line.
+ * side of it with their points. In a knockout they stand in their order, left to right, the cut a line (a whole
+ * table, walking across: the eight who'd go on on the left, the others on the right).
  */
 function TvBar(props: { view: RoomView; game: GameView; seconds: number }) {
   const { view, game, seconds } = props;
   const players = lineUp(view);
-  const half = Math.ceil(players.length / 2);
+  const table = players.length > FIELD;
+  const half = table ? FIELD : Math.ceil(players.length / 2);
   return (
-    <header class="tv-bar">
+    <header class={`tv-bar${table ? " is-table" : ""}`}>
       <div class="tv-bar-side is-left">
         <Heads view={view} game={game} names players={players.slice(0, half)} />
       </div>
@@ -443,23 +452,33 @@ function Fuse(props: { game: GameView }) {
   );
 }
 
-/** While a knockout's stage is on: its tricksters (捣蛋鬼), out of it and playing tricks, and the punches each has drawn. */
+/**
+ * While a round is on: its tricksters (捣蛋鬼) and the punches each has drawn; in 淘汰挑战赛, the one who'd come
+ * back for it as it stands, in the light. (A whole table's: the best with their names, the others their faces.)
+ */
 function TricksterRow(props: { view: RoomView; game: GameView }) {
-  const list = props.view.players.filter((player) => player.trickster !== undefined);
+  const list = props.view.players.filter((player) => player.trickster !== undefined).sort((a, b) => Number(!!b.wild) - Number(!!a.wild) || b.trickster! - a.trickster!);
   if (!list.length || props.game.phase !== "playing") return null;
+  const label = t(props.view.knockout?.wild ? "trickRowWild" : "trickRow");
+  const many = list.length > TRICKSTERS_NAMED;
   return (
-    <p class="trick-row" aria-label={t("trickRow")}>
-      <span class="trick-row-label">{t("trickRow")}</span>
-      {list.map((player) => (
-        <span key={player.seat} class="trick-row-who">
-          <Dango seat={player.seat} mood="sly" />
-          {player.name}
-          <b class="tabular">{player.trickster}</b>
-        </span>
-      ))}
+    <p class={`trick-row${many || props.view.knockout?.wild ? " is-tall" : ""}`} aria-label={label}>
+      <span class="trick-row-label">{label}</span>
+      <span class="trick-row-all">
+        {list.map((player, index) => (
+          <span key={player.seat} class={`trick-row-who${player.wild ? " is-back" : ""}`} aria-label={`${player.name} ${player.trickster}`}>
+            <Dango seat={player.seat} mood="sly" />
+            {(!many || (index < TRICKSTERS_NAMED && player.trickster! > 0)) && <span class="trick-row-name">{player.name}</span>}
+            {(!many || player.trickster! > 0) && <b class="tabular">{player.trickster}</b>}
+          </span>
+        ))}
+      </span>
     </p>
   );
 }
+
+/** with more tricksters than this, only the best of them have their names there */
+const TRICKSTERS_NAMED = 4;
 
 /** a round's first few seconds, once it has begun */
 const intoFirst = (game: GameView) => {
@@ -486,7 +505,10 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
   // (the last blow lands, in slow motion, then the round's best moment plays again, before the penalty
   // and the results take the screen)
   const landed = useLanded(game.phase === "over", view.result?.round ?? 0, !!view.result?.winner);
-  const clip = useHighlight(game, receivedAt, view.round);
+  // (淘汰挑战赛's next stage starts by itself, room/gauntlet.ts NEXT_STAGE_TV_MS: all of this shorter, or its results never showed)
+  const goesOn = view.result?.knockout?.nextInMs !== undefined;
+  const best = useHighlight(game, receivedAt, view.round);
+  const clip = useMemo(() => best && (goesOn ? brief(best) : best), [best, goesOn]);
   const replay = useReplay(clip, game.phase === "over" && landed, view.round, replayHit);
   const playing = replay.playing;
   const callout = useCallout(game.events, { screen: true, screens: view.screens }, view.round, generation, !!playing || (game.phase === "over" && landed));
@@ -498,7 +520,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
   useEffect(() => {
     setStampDone(false);
     if (!view.result?.penalty || !over) return;
-    const timer = window.setTimeout(() => setStampDone(true), 7_000);
+    const timer = window.setTimeout(() => setStampDone(true), goesOn ? BRIEF_STAMP_MS : STAMP_MS);
     return () => window.clearTimeout(timer);
   }, [round, !!view.result?.penalty, !!over]);
   const arenaProps = {
@@ -559,11 +581,12 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
                   <p class="result-round">{resultLabel(view)}</p>
                   <h2 class="tv-result-title">{resultTitle(view)}</h2>
                 </header>
-                <section class="tv-result">
+                <section class={`tv-result${view.turns ? " has-turns" : ""}`}>
                   <ResultTable view={view} />
                   <TricksterResult view={view} />
                   <MoreTitles view={view} />
-                  <NextLine view={view} />
+                  <NextLine view={view} receivedAt={receivedAt} />
+                  <NextTurns view={view} />
                   <LotCall view={view} />
                   {view.result?.knockout?.nextInMs === undefined && <p class="tv-wait">{t("nextWhenReady")}</p>}
                 </section>

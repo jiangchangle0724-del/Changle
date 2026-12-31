@@ -222,7 +222,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `plan` `{ songs, name?, say? }` | anyone, and the shared phone | DJ 配歌 (below): the DJ's list for tonight, `[video id, title, singer]` each (12 at most, checked and word-filtered as a song found on YouTube is; none twice, none heard tonight or waiting), `name` in both languages, and `say`, the DJ's line for it. In place of the one before, whose songs waiting go. One a second a phone; an `fx` `plan`. |
 | `unplan` `{ yt? }` | whoever had it picked, the host | One song off the list, or all of it (its songs waiting go too). |
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
-| `still` | a big screen | Since Dec 23: the night's on and this screen plays nothing: its page was opened again (a browser plays no sound till it's pressed), or it takes the place of a TV that went. Taken from the screen that played (the same browser's id) at once, from another only once that one's line has been closed `DECK.goneMs` (8 s); never while one plays. `deck.still`: the music holds where it stopped (`paused`, from the moment the TV's line closed), nothing comes up, the phones' player rests and says to press 接着放. Over with `play` from that screen, or its `grid` (an older page). Since Dec 25 a page opened again says both by itself, a moment apart ("The night opens by itself", below); only one that can't start waits. |
+| `still` | a big screen | Since Dec 23: the night's on and this screen plays nothing: its page was opened again (a browser plays no sound till it's pressed), or it takes the place of a TV that went. Taken from the screen that played (the same browser's id) at once, from another only once that one's line has been closed `DECK.goneMs` (8 s); never while one plays. `deck.still`: the music holds where it stopped (`paused`, from the moment the TV's line closed), nothing comes up, the phones' player rests and says to press 接着放. Over with `play` from that screen, or its `grid` (an older page). Since Dec 25 a page opened again says both by itself, a moment apart ("The night opens by itself", below); only one that can't start waits. Since Dec 26 a song somebody had paused before the screen went (`keep`, the room's own) stays paused when one is back; `play` with `press` (a finger on 接着放 there) carries it on. |
 | `voice` `{ on }` | anyone (since Dec 24) | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
 | `dancer` `{ on }` | anyone (Dec 24: beside 视频铺满电视 in everybody's player; till then the host) | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
 | `shuffle` `{ on }` | anyone (Dec 24, Steve: "为什么只有我能看到shuffle 和设置，应该所有人都能看到"; till then the host), or the speaker | The 歌单 in a random order (随机) or first come, first played (按顺序, the default): `shuffle` in the view. Another set keeps it. |
@@ -302,10 +302,30 @@ PCM chunks → player (AudioWorklet) → master gain → glue compressor → lim
   `scripts/dj_iphone_sound_check.py` walks it.
 - **A song that stops by itself plays on** (`tube.ts`, `on`): paused with no click on the video and nothing
   from the room (a call, another app, a browser saving power), it's asked to play on every second, the room
-  none the wiser. A click on the video (`touched`), or a stop within 6 s of playing on, is meant: the room
-  pauses. It won't play on (6 s on an iPhone, 45 s elsewhere: it may be an ad): the room pauses, and plays on
-  by itself once the page is seen again (a phone unlocked). Nothing moving for 45 s with nothing said:
-  loaded again from where it was, twice a song at most.
+  none the wiser. A click on the video (`touched`), or a stop within 6 s of playing on (a remote's or a headset's
+  key, which no page is told of), is meant: the room pauses. It won't play on (6 s on an iPhone, 45 s elsewhere:
+  it may be an ad): the room pauses, and plays on by itself once the page is seen again (a phone unlocked).
+  Nothing moving for 45 s with nothing said: loaded again from where it was, twice a song at most.
+- **A finger on an iPad's video** (Dec 26, Steve: "视频点了暂停过一会却会自动播放，正常播放的情况下过一会又会暂停"): a page
+  nobody has touched yet hasn't the focus on an iPhone or iPad, so a finger on YouTube's page inside it blurs nothing,
+  and nor does any after it (seen on Apple's simulators, Dec 31: no `blur`, `document.activeElement` the frame, till the
+  page takes the focus back). A pause there was taken for a stop by itself and undone a second later. `TubePlayer` looks
+  instead whether the focus has gone in there, every 120 ms, and takes it back. With that known, a stop with no finger is played on twice there before it counts as a headset's key; and
+  a video that plays on by itself while the room's on 暂停 (its sound handed back after a call) is held again, unless a
+  finger was on it, or it was a stop nobody meant that paused the room. The room's answer to a stop here that comes when
+  somebody has pressed the video on again doesn't stop it once more: the room goes on with it (`toldAt`).
+- **Quick fingers** (Dec 31; a simulated iPad, pressed twice: the room stood on 暂停, the song played on, and no phone could
+  stop it): whatever comes after what, the video ends up where the last finger put it, and the room with it. `tube.ts` goes by
+  the player's own words for that (`onStateChange`, `turned`), since a press on and off again is over between two looks a
+  tenth of a second apart. One finger does one thing: the first one seen that no word has answered yet is the one that did it
+  (`fingers`, `byFinger`; seen up to 130 ms after it lands, so sometimes after its word), and what this page asks the player
+  for itself is nobody's (`ask`). So a video played on with a finger, and stopped by the iPad a moment later, plays on; and a
+  finger on a video that already stood still plays it, and doesn't pause the room (it did, on the live page: "点了电视那一端
+  也不行"). On 暂停 the player is still watched: it plays by a finger's doing, the room goes on; by nobody's, it's held again.
+  A video that stands isn't stopped once more, nor one that plays asked to, for the room's sake: that could undo a press
+  made right then. `npx tsx scripts/dj_fingers.ts` presses hundreds of screens at once, their words and the room's late, and
+  must say none wrong (`phones`, `own`, `desk`; the page before this: 110 of 400). After any change to how `tube.ts` pauses
+  and plays, run it.
 - **One per page** (`useBooth.ts`): the speaker and the stand-in DJ (with what it has recorded)
   live as long as the page, not the screen showing them. When the host closes the booth and opens
   it again, the music comes back without another tap on the TV; a double tap on start makes one
@@ -753,7 +773,15 @@ soon as one is asked for.
   ready in its corner, the note asks for it (it plays a moment, then is held at its start again);
   after one tap the same player starts every song by itself all night. A song that won't start by
   itself (untapped, or the browser said no) asks for a tap on the video, big, and the DJ plays on
-  meanwhile, never silence; when it's heard, the DJ gives way.
+  meanwhile, never silence; when it's heard, the DJ gives way. It waits under YouTube's own cover of the song, its play
+  button in the middle (`wait`: cued, from where the room is), not held paused where the browser stopped it: on an iPad
+  that was a black picture a tap didn't start (Dec 26). The word that Safari stopped it may come only after the player has
+  said that it plays, with its sound on (the simulators show those few milliseconds; on a slow iPad they're longer): heard for
+  the first time and stopped within 2.5 s with no finger on it is that too, not a song somebody paused (`firstAt`; till Dec 31
+  it stood black for six seconds then, and the room went on 暂停). A tap that only brings up the player's buttons has still let it
+  play: 0.7 s later it's asked to. Another song put on meanwhile shows its own cover at once, without a try that would only
+  stop too (`refused`), and an iPhone or iPad that stopped one today isn't tried again for 12 hours (`changle.dj.tap`).
+  Till the tap the song's clock stands (`usePlace`).
 - **Can't be played here** (YouTube's error: removed, private, kept from this country, or its owner
   keeps it on YouTube), getting it ready or as it comes on: the speaker says `nosong`, the room takes
   the video off the song and has the speaker find another by its name (Dec 22; `lost`, `find`), once a
@@ -1233,7 +1261,7 @@ Steve at his party, of the page a TV opened on (the record, its code, 开始派�
   heard any of the DJ's, it isn't on the night's list. From then on the DJ's picks wait their turn as before, and a list
   someone had the DJ pick is somebody's. 自动续歌 off: no opening song, the record with the code instead.
 * **One tap where a browser insists**, and one thing asked for at a time. An iPhone, an iPad and Safari play a video with
-  sound only once it's been tapped: the video waits with 点一下视频，开始放歌 on it. Any other browser: a tap or a key
+  sound only once it's been tapped: the video waits under its cover with 点一下视频，开始放歌 on it. Any other browser: a tap or a key
   anywhere. With no video on its way, 点一下屏幕，打开声音. While it waits the song's time doesn't run out (`tap`, no
   `len`), and the phones say so. The site's own word about full screen comes after, for 14 seconds: an iPad's tap is on the
   video, and with no start button to press it would lie over the players' names all night.

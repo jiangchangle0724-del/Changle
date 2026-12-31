@@ -805,10 +805,18 @@ if (SOLO)
       render();
     }
   }, 100);
+/** (the bar grows between redraws too: the camera has something to say, the letters arrive) */
+const barGrows = SOLO && "ResizeObserver" in window ? new ResizeObserver(() => coverStage()) : null;
+let barSeen: HTMLElement | null = null;
 /** How much of the screen this page takes from the stage under it. */
 function coverStage() {
   if (!SOLO) return;
   const bar = document.querySelector<HTMLElement>(".solo-bar");
+  if (bar !== barSeen) {
+    barGrows?.disconnect();
+    if (bar) barGrows?.observe(bar);
+    barSeen = bar;
+  }
   const how: Cover = ready && !sheet ? "under" : bar && !sheet ? "bar" : "full";
   stage()?.cover(how, bar ? bar.offsetHeight : 0);
 }

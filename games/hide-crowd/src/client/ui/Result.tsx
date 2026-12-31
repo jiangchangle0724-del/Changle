@@ -8,7 +8,7 @@
 // come in best first and fill their points one by one, the titles stamp on, all in about a second
 // and a half. A tap on it shows everything at once; with reduced motion it's all there from the start.
 import { useEffect, useState } from "preact/hooks";
-import { SCORE_TO_WIN, type Mode } from "../../engine";
+import { FIELD, SCORE_TO_WIN, type Mode } from "../../engine";
 import type { ClientMsg, PlaceView, PlayerView, RoomView, TallyView } from "../../room/protocol";
 import { wallNow } from "../now";
 import { reducedNow } from "../prefs";
@@ -79,7 +79,7 @@ export function ranked(players: readonly PlayerView[], match = false, knockout =
   if (knockout) return players.filter((player) => player.rank !== undefined).sort((a, b) => a.rank! - b.rank!);
   return players
     .map((player, order) => ({ player, order }))
-    .filter(({ player }) => player.inRound || (match && (player.total ?? 0) > 0))
+    .filter(({ player }) => player.inRound || (match && (player.trickster !== undefined || (player.total ?? 0) > 0)))
     .sort((a, b) => (match ? (b.player.total ?? 0) - (a.player.total ?? 0) : 0) || b.player.score - a.player.score || a.player.tagged - b.player.tagged || a.order - b.order)
     .map(({ player }) => player);
 }
@@ -145,18 +145,21 @@ export function resultAwards(view: RoomView): AwardView[] {
 /** The number that decided a place, as it's said: seconds with the crown, or how many. */
 export const boardValue = (place: PlaceView, mode: Mode): string => (mode === "crown" ? t("crownSeconds", { n: Math.floor(place.n / 10) }) : String(place.n));
 
+/** More than five rows stand closer; a whole table's closer still on the big screen. */
+const sizeClass = (rows: number) => `${rows > 5 ? " is-many" : ""}${rows > FIELD ? " is-table" : ""}`;
+
 const BOARD_COLUMN: Record<Mode, Key> = { classic: "colClassic", hot: "colHot", crown: "colCrown", statues: "colStatues" };
 
 /**
  * The results of one of the other ways to play, or of a stage of 淘汰挑战赛: everyone in it, best first, with
- * the number that decided it, through or out stamped on; and once a gauntlet's all over, all eight, with
- * the stage each went out in.
+ * the number that decided it, through or out stamped on; and once a gauntlet's all over, everyone in that, with
+ * the stage each went out in. `back`: the trickster who has the last place that goes on (they weren't in it).
  */
-function BoardTable(props: { board: readonly PlaceView[]; mode: Mode; final: boolean; stage: boolean }) {
-  const { board, mode, final, stage } = props;
+function BoardTable(props: { board: readonly PlaceView[]; mode: Mode; final: boolean; stage: boolean; back?: { name: string; seat: number; n: number; you: boolean } }) {
+  const { board, mode, final, stage, back } = props;
   const cut = board.filter((place) => place.through).length;
   return (
-    <table class={`result-table is-board${board.length > 5 ? " is-many" : ""}`}>
+    <table class={`result-table is-board${sizeClass(board.length)}`}>
       <thead>
         <tr>
           <th scope="col">
@@ -166,12 +169,14 @@ function BoardTable(props: { board: readonly PlaceView[]; mode: Mode; final: boo
         </tr>
       </thead>
       <tbody>
-        {board.map((place, index) => {
-          const first = index === 0 && (final || !stage || cut === 1);
-          // (someone who came back stands below the line, in the place of the computer above it)
-          const stamp = final ? (first ? "koStampChampion" : null) : !stage ? null : cut === 1 && first ? "koStampChampion" : place.through ? (place.swap ? "gauntletBack" : "gauntletThrough") : place.swap ? "gauntletBumped" : "koStampOut";
-          return (
-            <tr key={index} class={`${place.you ? "is-you" : ""}${first ? " is-winner" : ""}${stage && !final && cut > 1 && index === cut - 1 ? " is-cut" : ""}`} style={{ "--i": index, ...seatStyle(place.seat) }}>
+        {board.flatMap((place, index) => {
+          const first = index === 0 && (final || !stage || (cut === 1 && !back));
+          // (someone who came back stands below the line, in the place of whoever's bumped above it)
+          const swapped = place.swap !== undefined;
+          const line = stage && !final && index === cut - 1 && (cut > 1 || !!back);
+          const stamp = final ? (first ? "koStampChampion" : null) : !stage ? null : cut === 1 && first ? "koStampChampion" : place.through ? (swapped ? "gauntletBack" : "gauntletThrough") : swapped ? "gauntletBumped" : "koStampOut";
+          const row = (
+            <tr key={index} class={`${place.you ? "is-you" : ""}${first ? " is-winner" : ""}${line && !back ? " is-cut" : ""}`} style={{ "--i": index, ...seatStyle(place.seat) }}>
               <th scope="row">
                 <span class="result-player">
                   <span class="result-place" aria-hidden="true">
@@ -188,6 +193,23 @@ function BoardTable(props: { board: readonly PlaceView[]; mode: Mode; final: boo
               <td class="tabular">{final ? (place.out ? t("gauntletOutAt", { n: place.out }) : "") : boardValue(place, mode)}</td>
             </tr>
           );
+          if (!line || !back) return [row];
+          return [
+            row,
+            <tr key="back" class={`is-back is-cut${back.you ? " is-you" : ""}`} style={{ "--i": index + 1, ...seatStyle(back.seat) }}>
+              <th scope="row">
+                <span class="result-player">
+                  <span class="result-place" aria-hidden="true" />
+                  <span class="result-face">
+                    <Dango seat={back.seat} mood="happy" />
+                  </span>
+                  <span class="result-name">{back.name}</span>
+                  <span class="result-stamp is-back">{t("gauntletBack")}</span>
+                </span>
+              </th>
+              <td class="tabular">{t("fooledN", { n: back.n })}</td>
+            </tr>
+          ];
         })}
       </tbody>
     </table>
@@ -198,7 +220,10 @@ export function ResultTable(props: { view: RoomView; now?: boolean }) {
   const result = props.view.result;
   const table = result?.knockout?.table;
   if (table) return <BoardTable board={table} mode={result!.mode} final stage={false} />;
-  if (result?.board) return <BoardTable board={result.board} mode={result.mode} final={false} stage={!!result.knockout} />;
+  if (result?.board) {
+    const back = result.tricksters?.find((item) => item.back && !result.board!.some((place) => place.seat === item.seat));
+    return <BoardTable board={result.board} mode={result.mode} final={false} stage={!!result.knockout} back={back} />;
+  }
   return <TagTable {...props} />;
 }
 
@@ -214,7 +239,7 @@ function TagTable(props: { view: RoomView; now?: boolean }) {
   // (a crown for the round's winner, or once a match is over, the match's, or a knockout's champion; none in a draw)
   const crowned = knockout?.done ? knockout.champion : match?.done ? match.winner : props.view.result?.winner ?? null;
   return (
-    <table class={`result-table${players.length > 5 ? " is-many" : ""}`}>
+    <table class={`result-table${sizeClass(players.length)}`}>
       <thead>
         <tr>
           <th scope="col">
@@ -228,6 +253,8 @@ function TagTable(props: { view: RoomView; now?: boolean }) {
       <tbody>
         {players.map((player, index) => {
           const first = !!crowned && player.name === crowned;
+          // (a match with more people here than a round takes: the ones who tricked this round are in it too, a point for every punch they drew)
+          const tricked = match && !player.inRound ? player.trickster : undefined;
           // (equal scores share a place; a knockout's places are all decided)
           const place = knockout ? player.rank ?? index + 1 : players.findIndex((other) => (match ? other.total === player.total : other.score === player.score)) + 1;
           // a knockout: through or out, stamped on; the champion's stamp once it's won; a line under the last through
@@ -242,9 +269,10 @@ function TagTable(props: { view: RoomView; now?: boolean }) {
                     {place}
                   </span>
                   <span class="result-face">
-                    <Dango seat={player.seat} mood={first ? "happy" : stamp === "koStampOut" ? "dizzy" : "calm"} crown={first} />
+                    <Dango seat={player.seat} mood={first ? "happy" : stamp === "koStampOut" ? "dizzy" : tricked !== undefined ? "sly" : "calm"} crown={first} />
                   </span>
                   <span class="result-name">{player.name}</span>
+                  {tricked !== undefined && <small class="result-bot">{t("trickster")}</small>}
                   {stamp && <span class={`result-stamp ${stamp === "koStampOut" ? "is-out" : "is-through"}`}>{t(stamp)}</span>}
                   {award && (
                     <b class="result-award" title={t(awardName(award.award, quest).why)}>
@@ -254,9 +282,9 @@ function TagTable(props: { view: RoomView; now?: boolean }) {
                 </span>
               </th>
               <td>
-                <Count to={player.score} delay={ROWS_FROM_MS + index * ROW_STEP_MS + COUNT_AFTER_MS} now={!!props.now} target={target} />
+                <Count to={tricked ?? player.score} delay={ROWS_FROM_MS + index * ROW_STEP_MS + COUNT_AFTER_MS} now={!!props.now} target={target} />
               </td>
-              <td class="tabular">{player.tagged}</td>
+              <td class="tabular">{tricked !== undefined ? "" : player.tagged}</td>
               {match && <td class="tabular result-total">{player.total ?? 0}</td>}
             </tr>
           );
@@ -307,8 +335,8 @@ function nextName(view: RoomView): string {
   return t(match ? (match.done ? "matchAgain" : "matchNextGo") : "again");
 }
 
-/** The big screen's line on it (a phone has it on the button that starts it). */
-export function NextLine(props: { view: RoomView }) {
+/** The big screen's line on it (a phone has it on the button that starts it). `receivedAt`: when this view was made, by this screen's clock. */
+export function NextLine(props: { view: RoomView; receivedAt: number }) {
   const place = nextUp(props.view);
   if (place && props.view.result?.knockout?.nextMode)
     return (
@@ -318,19 +346,38 @@ export function NextLine(props: { view: RoomView }) {
           <strong>{nextName(props.view)}</strong>
           <small>{place}</small>
         </p>
-        <Countdown view={props.view} />
+        <Countdown {...props} />
       </div>
     );
   return place ? <p class="result-next">{t("nextIs", { next: props.view.result?.knockout && props.view.result.knockout.nextPlayers <= 3 ? t("koFinalName") : nextName(props.view), place })}</p> : null;
 }
 
+/** More people here than a round takes: on the big screen, whoever plays the next one (the others trick them). */
+export function NextTurns(props: { view: RoomView }) {
+  const { turns, players } = props.view;
+  if (!turns) return null;
+  return (
+    <p class="result-turns">
+      <span class="result-turns-label">{t("turnsRow")}</span>
+      {players
+        .filter((player) => turns.includes(player.seat) && player.online)
+        .map((player) => (
+          <span key={player.seat} class="result-turn">
+            <Dango seat={player.seat} mood="happy" />
+            {player.name}
+          </span>
+        ))}
+    </p>
+  );
+}
+
 /** 淘汰挑战赛: how long until the next stage starts by itself. */
-function Countdown(props: { view: RoomView }) {
+function Countdown(props: { view: RoomView; receivedAt: number }) {
   const left = props.view.result?.knockout?.nextInMs;
-  const [ends, setEnds] = useState(() => wallNow() + (left ?? 0));
   const [, tick] = useState(0);
-  // (no frames come between two stages: this screen counts on by itself from what it was last told)
-  useEffect(() => setEnds(wallNow() + (left ?? 0)), [left]);
+  // (no frames come between two stages: this screen counts on by itself, from when it was told, not from when the
+  // results came up: the big screen, whose replay and penalty come first, said sixteen seconds with two to go)
+  const ends = props.receivedAt + (left ?? 0);
   useEffect(() => {
     if (left === undefined) return;
     const timer = window.setInterval(() => tick((n) => n + 1), 250);
@@ -341,20 +388,22 @@ function Countdown(props: { view: RoomView }) {
 }
 
 /**
- * A knockout's stage just played: the punches its tricksters (捣蛋鬼) drew, most first (theirs in the
- * light on their own phone).
+ * The punches a round's tricksters (捣蛋鬼) drew, most first (theirs in the light on their own phone), and
+ * whoever comes back into the gauntlet for it. (In a match they're in the table itself: TagTable.)
  */
 export function TricksterResult(props: { view: RoomView }) {
-  const list = props.view.result?.tricksters ?? [];
+  const { result } = props.view;
+  const list = result?.match ? [] : result?.tricksters ?? [];
   if (!list.length) return null;
   return (
     <p class="result-tricksters">
       <span class="result-tricksters-label">{t("trickResult")}</span>
       {list.map((item) => (
-        <span key={item.name} class={`result-trickster${item.you ? " is-you" : ""}`}>
-          <Dango seat={item.seat} mood="sly" />
+        <span key={item.seat} class={`result-trickster${item.you ? " is-you" : ""}${item.back ? " is-back" : ""}`}>
+          <Dango seat={item.seat} mood={item.back ? "happy" : "sly"} />
           {item.name}
           <b class="tabular">{item.n}</b>
+          {item.back && <i>{t("gauntletBack")}</i>}
         </span>
       ))}
     </p>
@@ -405,16 +454,21 @@ export function Victory(props: { view: RoomView; tv?: boolean }) {
   );
 }
 
-/** 淘汰挑战赛: whose place this phone's player came back in; and all over, where they came. */
+/** 淘汰挑战赛: how this phone's player came back (in a computer's place, or for the punches they drew); and all over, where they came. */
 function YourPlace(props: { view: RoomView }) {
-  const swap = props.view.result?.knockout?.you === "back" ? props.view.result.board?.find((place) => place.you)?.swap : undefined;
-  if (swap) return <p class="result-yours">{t("gauntletBackWhy", { name: swap })}</p>;
-  const mine = props.view.result?.knockout?.table?.find((place) => place.you);
+  const { result } = props.view;
+  if (result?.knockout?.you === "back") {
+    const place = result.board?.find((item) => item.you);
+    const drew = result.tricksters?.find((item) => item.you && item.back)?.n;
+    if (drew !== undefined) return <p class="result-yours">{t("gauntletWildWhy", { n: drew })}</p>;
+    if (place?.swap) return <p class="result-yours">{t("gauntletBackWhy", { name: place.swap })}</p>;
+  }
+  const mine = result?.knockout?.table?.find((place) => place.you);
   if (!mine || mine.n === 1) return null;
   return <p class="result-yours">{t("gauntletPlaceYou", { n: mine.n })}</p>;
 }
 
-export function Result(props: { view: RoomView; send: (message: ClientMsg) => void; onTable?: () => void; practice?: boolean }) {
+export function Result(props: { view: RoomView; receivedAt: number; send: (message: ClientMsg) => void; onTable?: () => void; practice?: boolean }) {
   const { view, send } = props;
   const result = view.result;
   // a tap on the results (not on a button) shows it all at once
@@ -428,6 +482,7 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
   useLotCall(view, false);
   if (!result) return null;
   const online = view.players.filter((player) => player.online).length;
+  const you = view.players.find((player) => player.you);
   const knockout = result.knockout ?? null;
   const title = resultTitle(view);
   const next = nextName(view);
@@ -435,7 +490,7 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
   // (a gauntlet goes on by itself: under what's next, how long until then, and where)
   const under = place && knockout?.nextMode ? (
     <small>
-      <Countdown view={view} /> · {place}
+      <Countdown view={view} receivedAt={props.receivedAt} /> · {place}
     </small>
   ) : null;
   const gauntlet = !!knockout?.nextMode || !!knockout?.table;
@@ -458,7 +513,9 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
         <YourPlace view={view} />
         {result.mine && <Mine mine={result.mine} />}
         {/* (out of a knockout, there's still a part to play: this phone is told whose) */}
-        {!!knockout?.next && (knockout.nextTricksters ?? 0) > 0 && view.knockout?.out != null && <p class="result-trick-next">{t("koYouTrickNext")}</p>}
+        {!!knockout?.next && (knockout.nextTricksters ?? 0) > 0 && view.knockout?.out != null && <p class="result-trick-next">{t(knockout.nextWild ? "koYouTrickWild" : "koYouTrickNext")}</p>}
+        {/* (more people here than a round takes: whether this phone plays the next one) */}
+        {view.turns && you && !props.practice && <p class={`result-trick-next${view.turns.includes(you.seat) ? " is-up" : ""}`}>{t(view.turns.includes(you.seat) ? "turnYou" : "turnTrick")}</p>}
         {props.onTable && (
           <button type="button" class="btn btn-ghost result-table-back" onClick={props.onTable}>
             <Icon name="back" size={18} />

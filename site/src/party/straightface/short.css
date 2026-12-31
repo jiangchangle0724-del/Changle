@@ -85,12 +85,19 @@
 .sf-one[data-room~="small"] .game-toy-art {
   width: clamp(120px, 100svh - 404px, 300px);
 }
+.sf-one[data-room~="small"] .game-toy:has(.sf-season) .game-toy-art {
+  width: clamp(88px, 100svh - 456px, 300px);
+}
 /* (one's own word has the books' place) */
 .sf[data-room~="small"] .sf-lobby:has(.sf-handed) .sf-fan {
   display: none;
 }
 .sf[data-room~="small"] .sf-lobby:has(.sf-handed) .game-toy-art {
   width: clamp(80px, 100svh - 500px, 220px);
+}
+/* (more than nine at the table and a line at the top of the page: the toy is on the big screen as well) */
+.net-screen:has(.net-banner) .sf[data-room~="small"] .sf-lobby:has(> .sf-aside) .game-toy-art {
+  display: none;
 }
 /* the word goes up: fewer bars and smaller books, so that the judge is in sight too */
 .sf[data-room~="small"] .sf-word {
@@ -217,6 +224,9 @@
 }
 .sf[data-room~="least"] .sf-lobby .game-toy-art {
   width: 84px;
+}
+.sf[data-room~="least"] .sf-lobby .sf-season {
+  display: none;
 }
 .sf[data-room~="least"] .sf-lobby .sf-fan {
   height: 80px;

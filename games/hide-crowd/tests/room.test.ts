@@ -701,15 +701,15 @@ test("the host takes everyone back to the table: the room says so to every page"
   assert.equal(room.info(7).phase, "over");
 });
 
-test("room rejects invalid identities and limits the game to eight players; a seat left behind frees up", () => {
+test("room rejects invalid identities and takes a whole table of fifteen; a seat left behind frees up", () => {
   const room = Room.create("6789", 0, 3, {}, {});
   assert.equal(room.join("bad", "Guest", "en", "player", 1), "identity");
-  for (let i = 0; i < 8; i++) assert.equal(room.join("player-" + String(i).padStart(2, "0"), "P" + i, "en", "player", i + 2), "ok");
-  assert.equal(room.join("player-08", "Extra", "en", "player", 20), "full");
+  for (let i = 0; i < 15; i++) assert.equal(room.join("player-" + String(i).padStart(2, "0"), "P" + i, "en", "player", i + 2), "ok");
+  assert.equal(room.join("player-15", "Extra", "en", "player", 20), "full");
   assert.equal(room.info(20).full, true);
   room.presence("player-03", false, 30);
   assert.equal(room.info(35).full, false, "a phone waiting at the door is told so");
-  assert.equal(room.join("player-08", "Extra", "en", "player", 40), "ok", "someone who left gives up their seat");
+  assert.equal(room.join("player-15", "Extra", "en", "player", 40), "ok", "someone who left gives up their seat");
   assert.equal(room.info(45).full, true);
 });
 
@@ -826,7 +826,7 @@ test("everyone in a room is a colour of their own, theirs until they're gone; a 
   const ids = Array.from({ length: MAX_PLAYERS }, (_, index) => `player-${index}`);
   for (const [index, id] of ids.entries()) assert.equal(room.join(id, `P${index}`, "en", "player", index), "ok");
   const seats = () => room.view(ids[0], "player", 20).players.map((player) => player.seat);
-  assert.deepEqual(seats(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(seats(), ids.map((_, index) => index));
   // away and back: the same one
   room.presence(ids[3], false, 21);
   room.join(ids[3], "P3", "en", "player", 22);
@@ -838,7 +838,7 @@ test("everyone in a room is a colour of their own, theirs until they're gone; a 
   room.handle(ids[2], { t: "leave" }, 24);
   room.handle(ids[5], { t: "leave" }, 24);
   room.handle(ids[0], { t: "seat" }, 25);
-  assert.deepEqual(seats(), [2, 1, 3, 4, 6, 7]);
+  assert.deepEqual(seats(), [2, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   room.join("player-new", "New", "en", "player", 26);
   assert.equal(room.view(ids[0], "player", 27).players.at(-1)!.seat, 0);
   // the votes say whose they are; not during a round
@@ -881,4 +881,134 @@ test("a round opens with time to get ready: everyone can walk to find themselves
   assert.equal(game().remainingMs, MATCH_MS - 50);
   room.handle(first, { t: "punch" }, now);
   assert.notEqual(characterForOwner(room.st.game!, first)!.attackResolveAt, null, "now a punch goes out");
+});
+
+/** Who hunts in the round on now, and who tricks them, by number. */
+const roles = (room: Room) => {
+  const of = (kind: string) => room.st.game!.characters.filter((body) => body.kind === kind).map((body) => Number(body.ownerId!.slice(7))).sort((a, b) => a - b);
+  return { hunting: of("player"), tricking: of("trickster") };
+};
+
+test("more people than a round takes: eight hunt, everyone else is in the crowd to trick them, and they take turns", () => {
+  const room = bigRoom(11);
+  room.handle("player-0", { t: "match", on: false }, 25);
+  // the lobby says whose turn it is first: whoever came first (colours, as they sit)
+  assert.deepEqual(room.view("player-9", "player", 26).turns, [0, 1, 2, 3, 4, 5, 6, 7]);
+  const times = new Map<number, number>();
+  let now = 30;
+  let waited: number[] = [];
+  for (let round = 1; round <= 11; round++) {
+    const said = room.view(screen, "screen", now).turns!;
+    room.handle("player-0", { t: "start" }, now);
+    const { hunting, tricking } = roles(room);
+    assert.equal(hunting.length, 8);
+    assert.equal(hunting.length + tricking.length, 11, "nobody just watches");
+    assert.deepEqual([...said].sort((a, b) => a - b), hunting, "as it was said");
+    assert.ok(waited.every((player) => hunting.includes(player)), "whoever waited plays");
+    waited = tricking;
+    for (const player of hunting) times.set(player, (times.get(player) ?? 0) + 1);
+    const view = room.view(`player-${tricking[0]}`, "player", now + 10);
+    assert.equal(view.game!.me!.trickster, true);
+    assert.equal(view.turns, undefined, "nothing to say of it while a round is on");
+    assert.equal(view.knockout, null);
+    now = room.st.game!.endsAt;
+    room.advance(now);
+    assert.equal(room.st.game!.phase, "over");
+    now += 100;
+  }
+  assert.deepEqual(new Set(times.values()), new Set([8]), "the same number of rounds each: 88 places, 11 people");
+  // someone new is next, and with three gone everyone plays
+  room.join("player-11", "P11", "en", "player", now);
+  assert.ok(room.view(screen, "screen", now).turns!.includes(11));
+  for (const gone of [1, 2, 3, 4]) room.presence(`player-${gone}`, false, now);
+  assert.equal(room.view(screen, "screen", now).turns, undefined);
+  room.handle("player-0", { t: "start" }, now);
+  assert.deepEqual(roles(room), { hunting: [0, 5, 6, 7, 8, 9, 10, 11], tricking: [] });
+});
+
+test("木头人 takes everyone at once; so nobody waits their turn, and nobody is a trickster", () => {
+  const room = bigRoom(15);
+  room.handle("player-0", { t: "play", play: "statues" }, 25);
+  assert.equal(room.view(screen, "screen", 26).turns, undefined);
+  room.handle("player-0", { t: "start" }, 30);
+  assert.deepEqual(roles(room), { hunting: Array.from({ length: 15 }, (_, index) => index), tricking: [] });
+});
+
+test("a whole match with more than eight: all four places, in turns, and a punch a trickster draws is a point too", () => {
+  const room = bigRoom(12);
+  let now = 30;
+  const totals = new Map<number, number>();
+  for (let place = 1; place <= 4; place++) {
+    room.handle("player-0", { t: "start" }, now);
+    assert.equal(room.st.knockout, null, "a match, not a knockout");
+    assert.equal(room.st.match!.places.length, 4);
+    assert.equal(new Set(room.st.match!.places).size, 4);
+    const { hunting, tricking } = roles(room);
+    const start = room.st.game!.startedAt;
+    tag(room, `player-${hunting[0]}`, `player-${hunting[1]}`, start + 1_000);
+    tag(room, `player-${hunting[2]}`, `player-${tricking[0]}`, start + 4_000);
+    for (const player of [hunting[0], tricking[0]]) totals.set(player, (totals.get(player) ?? 0) + 1);
+    now = room.st.game!.endsAt;
+    room.advance(now);
+    const view = room.view(screen, "screen", now + 10);
+    assert.equal(view.result!.match!.index, place);
+    assert.equal(view.result!.match!.done, place === 4);
+    for (const [index, player] of view.players.entries()) assert.equal(player.total, totals.get(index) ?? 0, `P${index} after ${place}`);
+    assert.equal(view.result!.tricksters![0].n, 1);
+    now += 100;
+  }
+  assert.ok([...totals.values()].reduce((sum, points) => sum + points, 0) === 8);
+});
+
+test("淘汰挑战赛 with fifteen: all of them walk first, and the trickster who drew the most punches is back for the next stage", () => {
+  const room = bigRoom(15);
+  room.handle("player-0", { t: "play", play: "gauntlet" }, 25);
+  assert.equal(room.view(screen, "screen", 26).turns, undefined);
+  room.handle("player-0", { t: "start" }, 30);
+  const walk = room.st.game!;
+  assert.equal(walk.mode, "statues");
+  assert.equal(walk.keep, 8);
+  assert.equal(room.st.members.some((member) => member.bot !== undefined), false, "no computers");
+  assert.deepEqual(room.view(screen, "screen", 40).knockout!.path, [15, 8, 6, 4, 2, 1]);
+  // the first eight are home
+  walk.home = Array.from({ length: 8 }, (_, index) => `player-${index}`);
+  room.advance(walk.startedAt + 100);
+  let view = room.view("player-12", "player", walk.startedAt + 120);
+  assert.equal(view.phase, "over");
+  assert.equal(view.result!.board!.length, 15);
+  assert.equal(view.result!.board!.filter((place) => place.through).length, 8);
+  assert.equal(view.result!.knockout!.you, "out");
+  assert.equal(view.result!.knockout!.nextTricksters, 7);
+  assert.deepEqual(view.result!.penalty!.seats.sort((a, b) => a - b), [8, 9, 10, 11, 12, 13, 14], "whoever went out drinks");
+  // the second stage: eight play, seven trick them, and there's a way back
+  room.st.knockout!.modes![1] = "classic";
+  room.goOn(room.st.knockout!.nextAt!);
+  const stage = room.st.game!;
+  assert.deepEqual(roles(room), { hunting: [0, 1, 2, 3, 4, 5, 6, 7], tricking: [8, 9, 10, 11, 12, 13, 14] });
+  assert.equal(stage.characters.length, 26);
+  assert.equal(room.view(screen, "screen", stage.startedAt).knockout!.wild, true);
+  const start = stage.startedAt;
+  tag(room, "player-0", "player-12", start + 1_000);
+  tag(room, "player-1", "player-9", start + 6_000);
+  tag(room, "player-2", "player-12", start + 11_000);
+  view = room.view("player-12", "player", start + 11_300);
+  assert.equal(view.players.find((player) => player.you)!.wild, true, "the last place is theirs as it stands");
+  assert.equal(view.players.filter((player) => player.wild).length, 1);
+  assert.equal(view.players.filter((player) => player.through).length, 5, "so five of the eight are through as it stands");
+  Object.assign(room.st.game!, { endsAt: start + 11_400, overtimeMs: 1 });
+  while (room.playing) room.advance(room.st.game!.lastTickAt + 50);
+  view = room.view("player-12", "player", room.st.game!.lastTickAt + 10);
+  assert.equal(view.result!.knockout!.you, "back");
+  assert.deepEqual(view.result!.tricksters!.map((item) => [item.seat, item.n, !!item.back]), [[12, 2, true], [9, 1, false]]);
+  const bumped = view.result!.board!.filter((place) => place.wild);
+  assert.equal(bumped.length, 1);
+  assert.deepEqual([bumped[0].through, bumped[0].swap], [false, "P12"]);
+  assert.equal(view.result!.board!.filter((place) => place.through).length, 5);
+  assert.equal(view.result!.knockout!.nextPlayers, 6);
+  assert.equal(view.result!.penalty!.who.length, 3, "three of the eight haven't made it");
+  assert.equal(view.knockout!.out, null, "in again");
+  room.goOn(room.st.knockout!.nextAt!);
+  assert.ok(roles(room).hunting.includes(12));
+  assert.equal(roles(room).hunting.length, 6);
+  assert.equal(roles(room).tricking.length, 9);
 });

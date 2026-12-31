@@ -12,6 +12,7 @@ import { HOT, SONGS, festiveSeason, songById, type Song } from "../../shared/son
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { Hall } from "../hall";
+import { whole } from "../whole";
 import { awardName, danceBy, danceName, difficultyName, remindWords, routineFrom, routineName, showMinutes, songTitle, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 import { starsInAll } from "./best";
 import { Face, Hold, Sheet, Slot, SongCard, Star, Stars, cover, face, themeVars } from "./bits";
@@ -257,7 +258,7 @@ function Lobby({ v, d }: P) {
       {!v.speaker && <p class="alert">{tr("大屏没连上：投屏的那台设备要亮着，开着这个房间。", "The big screen isn't connected: keep its device awake with this room open.")}</p>}
       <div class="lobby-head">
         <h1>{host ? tr("你来选歌", "You pick the song") : tr("想跳哪首？", "What do you want to dance?")}</h1>
-        <p>{host ? tr("点一首就能开始", "Tap one to start") : tr("点一下，主人和电视都看得到", "Tap it: the host and the TV will see")}</p>
+        <p>{whole(host ? tr("点一首就能开始", "Tap one to start") : tr("点一下，主人和电视都看得到", "Tap it: the host and the TV will see"))}</p>
         {host && <button type="button" class="btn dice" onClick={d.surprise}>{tr("随便来一首", "Surprise us")}</button>}
       </div>
       <Shelves v={v} d={d} />
@@ -521,7 +522,7 @@ function After({ v, d }: P) {
       <section class="again">
         <h2 class="shelf-title">{host ? tr("下一首", "Next") : tr("下一首想跳？点一下", "What next? Tap one")}</h2>
         <div class="again-row">
-          {v.after.map((id) => <SongCard key={id} id={id} mine={!host && v.me?.want === id} who={v.mates.filter((m) => m.want === id)} onTap={() => (host ? d.pick(id) : d.want(id))} />)}
+          {v.after.map((id) => <SongCard key={id} id={id} small mine={!host && v.me?.want === id} who={v.mates.filter((m) => m.want === id)} onTap={() => (host ? d.pick(id) : d.want(id))} />)}
         </div>
         {host && (
           <div class="row">
