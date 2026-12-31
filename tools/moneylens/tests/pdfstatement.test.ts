@@ -104,7 +104,7 @@ test("a date without a year takes the statement's: the latest year that is not p
   // December's lines on January's statement are last year's
   assert.deepEqual(read("Jan. 5, 2027", "Dec. 8", "Dec. 31", "Jan. 2"), ["2026-12-08", "2026-12-31", "2027-01-02"]);
   // a line posted a few days after the statement's date is still this year's; one far past it is last year's
-  assert.deepEqual(read("Oct. 14, 2026", "Oct. 14", "Oct. 20", "Oct. 30"), ["2025-10-30", "2026-10-14", "2026-10-20"]);
+  assert.deepEqual(read("Oct. 14, 2026", "Oct. 14", "Oct. 20", "Nov. 30"), ["2025-11-30", "2026-10-14", "2026-10-20"]);
   // the day before the month, and French months
   assert.deepEqual(read("14 oct. 2026", "17 sept.", "2 oct"), ["2026-09-17", "2026-10-02"]);
   assert.deepEqual(read("2026-10-14", "Sep 17", "Oct2"), ["2026-09-17", "2026-10-02"]);
@@ -294,7 +294,7 @@ test("which of two numbers is the month is seen from the period, where the lines
     // (a period that leaves it open too is read the way that makes it one, and has the lines in it)
     ["Statement period: 10/11/2026 to 09/12/2026", "05/12/2026", "09/12/2026"],
   ] as const) assert.deepEqual(days(over, first, second), december, `${over} // ${first}`);
-  assert.deepEqual(days("Statement period: December 1, 2026 to December 31, 2026", "12/12/2026"), [["2026-12-12"], true], "it makes no difference there");
+  assert.deepEqual(days("Statement period: December 1, 2026 to December 31, 2026", "12/12/2026"), [["2026-12-12"], false], "it makes no difference there, and nothing is asked");
   assert.deepEqual(days("Your savings", "05/12/2026", "09/12/2026"), [["2026-05-12", "2026-09-12"], true], "where nothing says, the month first, and it is said to be a guess");
 });
 

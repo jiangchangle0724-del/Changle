@@ -205,7 +205,7 @@ export async function ready(store: Store, read: Read, suggest: Suggest, again: A
   statement = { ...statement, account: { ...statement.account, currency: currencyOf(target) } };
   // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
   const shown = preview(store, statement, "held" in target ? target.held.id : "");
-  const questions = layout && read.text !== undefined ? questionsOf(statement) : [];
+  const questions = read.pages || (layout && read.text !== undefined) ? questionsOf(statement) : [];
   const stray = "held" in target && read.from === "csv" && !statement.account.wallet && isStray(store, target.held.id, statement, shown);
   return { read, statement, target, shown, questions, ...(layout ? { layout } : {}), ...(odd ? { odd } : {}), ...(stray ? { stray } : {}) };
 }

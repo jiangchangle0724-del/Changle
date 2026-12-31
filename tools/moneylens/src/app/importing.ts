@@ -20,7 +20,7 @@
 import { csvPreview, readCsvAs } from "../core/anycsv";
 import type { Day } from "../core/dates";
 import type { AccountKind, CsvLayout, ImportError, ParsedStatement, ReadResult } from "../core/model";
-import { readPdfStatement } from "../core/pdfstatement";
+import { type PdfHints, readPdfStatement } from "../core/pdfstatement";
 import type { PdfPage } from "../core/pdftext";
 import { readStatementFile, textOf } from "../core/read";
 import { sniff } from "../core/sniff";
@@ -28,7 +28,9 @@ import type { PdfError } from "../web/pdf";
 import { kindOfCsv } from "./whose";
 
 /** A known kind when available (otherwise inferred from CSV evidence or PDF text), currency, today, and a kept layout. */
-export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?: CsvLayout };
+export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?: CsvLayout } & Answers;
+/** What the person says of what a PDF leaves open (a CSV's answers are in its layout): the order of its days' numbers, and that its amounts without a sign went out. */
+export type Answers = Pick<PdfHints, "days" | "turned">;
 
 /** The table of a CSV file whose layout the reader could not settle, as the person is shown it: cut down, with numbers masked (anycsv.ts). */
 export type Table = { delimiter: CsvLayout["delimiter"]; width: number; names: string[] | null; rows: string[][] };
@@ -80,7 +82,7 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
 
 /** Reads a PDF's pages, as PDF.js gave them (web/pdf.ts). */
 export function readPages(pages: readonly PdfPage[], hints: Hints): Reading {
-  const read = readPdfStatement(pages, { kind: hints.kind, currency: hints.currency });
+  const read = readPdfStatement(pages, { kind: hints.kind, currency: hints.currency, today: hints.today, days: hints.days, turned: hints.turned });
   return read.ok ? { is: "read", from: "pdf", statements: read.statements } : { is: "refused", why: read.error };
 }
 

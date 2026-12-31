@@ -125,16 +125,26 @@ export function balanceOf(money: Money, credit: boolean): number {
 export type Written = { raw: string; full: boolean; numbers: boolean };
 
 export const WORD = "[A-Za-z\\u00C0-\\u017F]{3,9}";
-export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean }[] = [
+const YEAR = "(?:19|20)\\d\\d", NTH = "(?:1er|\\d{1,2})", NO_LETTER = "(?![A-Za-z\\u00C0-\\u017F])";
+/** `apart`: two numbers with little between them, which can be anything's ("24 07", "7-11"): a line's second day only where its first is written so too. */
+export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean; apart?: true }[] = [
   // (two days in columns so narrow that they touch are two: "2026-11-032026-11-04")
   { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:(?!\d)|(?=\d{4}[-/.]\d\d[-/.]\d\d(?!\d)))/, full: true, numbers: true },
   { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?:(?!\d)|(?=\d\d[-/.]\d\d[-/.]\d{4}(?!\d)))/, full: true, numbers: true },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2},? \\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
-  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
+  // ("20261205", "2026 12 05", "05 12 2026")
+  { form: new RegExp(`^${YEAR}(?:[01]\\d[0-3]\\d| [01]\\d [0-3]\\d)(?!\\d)`), full: true, numbers: true },
+  { form: new RegExp(`^\\d\\d \\d\\d ${YEAR}(?!\\d)`), full: true, numbers: true },
+  // ("Dec 5, 2026", "Dec-05-2026", "DEC 05/26"; "5 Dec 2026", "05DEC2026", "05-DEC-26", "05DEC26"; "2026 Dec 05")
+  { form: new RegExp(`^${WORD}\\.?[ -]?\\d{1,2}(?:(?:,? |-)\\d{4}|/\\d\\d)(?![\\d/])`), full: true, numbers: false },
+  { form: new RegExp(`^${NTH}[ -]?${WORD}\\.?(?:,?[ -]?\\d{4}|-?\\d\\d)(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^${YEAR}[ -]${WORD}\\.?[ -]\\d{1,2}(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^${WORD}\\.?[ -]?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
+  { form: new RegExp(`^${NTH}[ -]?${WORD}\\.?${NO_LETTER}`), full: false, numbers: false },
   { form: /^\d{1,2}\/\d{1,2}(?![\d/]|[.,]\d)/, full: false, numbers: true },
+  { form: /^(?:\d\d \d\d|\d{1,2}-\d{1,2})(?![\d/-]|[.,]\d)/, full: false, numbers: true, apart: true },
 ];
+/** The day of the week, which some print before the day. */
+const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?[.,]{0,2} /i;
 
 /** Is this one real day, in some year and some order? (2000 has a 29th of February.) */
 export const isDate = (written: Written): boolean => {
@@ -144,15 +154,16 @@ export const isDate = (written: Written): boolean => {
   return parseDay(whole, "MDY") !== null || parseDay(whole, "DMY") !== null;
 };
 
-/** The dates a text starts with, at most `most` of them, and what follows them. */
-export function leadingDates(text: string, most: number): { dates: Written[]; rest: string } {
+/** The dates a text starts with, at most `most` of them, and what follows them. `after`: the date that stands before the text. */
+export function leadingDates(text: string, most: number, after?: Written): { dates: Written[]; rest: string } {
   const dates: Written[] = [];
   let rest = text;
   while (dates.length < most) {
     let found: Written | null = null;
-    for (const { form, full, numbers } of DATE_FORMS) {
-      const m = form.exec(rest);
-      if (!m) continue;
+    const said = rest.replace(WEEKDAY, ""), before = dates[dates.length - 1] ?? after;
+    for (const { form, full, numbers, apart } of DATE_FORMS) {
+      const m = form.exec(said);
+      if (!m || (apart && before && !(form.exec(before.raw)?.[0] === before.raw && before.raw.includes("-") === m[0].includes("-")))) continue;
       const written = { raw: m[0], full, numbers };
       if (!isDate(written)) continue;
       found = written;
@@ -161,7 +172,7 @@ export function leadingDates(text: string, most: number): { dates: Written[]; re
     if (!found) break;
     dates.push(found);
     // (a comma after the day is the day's: its year may stand on the next line)
-    rest = rest.slice(found.raw.length).replace(/^,(?=\s|$)/, "").trimStart();
+    rest = said.slice(found.raw.length).replace(/^,(?=\s|$)/, "").trimStart();
   }
   return { dates, rest };
 }
@@ -193,11 +204,14 @@ export function dayOf(written: Written, style: DateStyle, end: Day | undefined):
   if (!end) return null;
   const year = Number(end.slice(0, 4));
   for (const y of [year, year - 1]) {
-    const day = written.numbers ? parseDay(`${written.raw}/${y}`, style) : parseDay(`${written.raw} ${y}`, "MDY");
+    const day = dayIn(written, style, y);
     if (day && dayNumber(day) <= dayNumber(end) + AFTER_END) return day;
   }
   return null;
 }
+
+/** The day a date without its year is in this one. */
+export const dayIn = ({ raw, numbers }: Written, style: DateStyle, year: number): Day | null => (numbers ? parseDay(`${raw}/${year}`, style) : parseDay(`${raw} ${year}`, "MDY"));
 
 // ---------------------------------------------------------------------------------------------
 // The row of column names
