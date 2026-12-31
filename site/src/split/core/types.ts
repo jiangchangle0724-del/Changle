@@ -126,9 +126,10 @@ export type Expense = {
    */
   offset?: true;
   /**
-   * 替别人付 (Steve, 2026-12-25: 他愿意把别人的一起付了; cover.ts): an `offset` that is somebody paying for somebody else, on top of
-   * their own: whoever makes it up makes `payer`'s transfers in their place, to whoever they were to (settle.ts, takeOver).
-   * Only on an offset.
+   * 替别人付 (Steve, 2026-12-25: 他愿意把别人的一起付了; cover.ts): an `offset` that is somebody paying for somebody else. While it
+   * is there the two are one (2026-12-30: 把他们两个人合成同一个; ledger.ts, joined): whatever is `payer`'s to pay or to get, of what is
+   * bought later too, is that of whoever makes it up. `amount` is what it came to as it was made: shown nowhere but in
+   * the record, and nothing is worked out from it. Only on an offset.
    */
   covers?: true;
   /** when it was taken out, if it was: any number here means taken out (0 too), and it counts for nothing */

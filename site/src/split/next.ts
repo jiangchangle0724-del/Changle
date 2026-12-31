@@ -2,9 +2,9 @@
  * 谁该付下一笔 (2026-12-02, Steve's sixth of eight): whoever owes the most pays for the next thing,
  * and what is left to transfer at the end shrinks with it (a group that takes turns paying hardly
  * transfers at all). Worked out from where everyone stands now (`balances`: expenses, refunds and
- * transfers made), so it moves as soon as anything is recorded. The list says it over the expenses
- * (LedgerPage.tsx, NextPayer), where a tap starts 记一笔 with them as the one who paid, and 谁付的
- * tags them (AddExpense.tsx, PayerSheet).
+ * transfers made), so it moves as soon as anything is recorded. 谁付的 tags them (AddExpense.tsx,
+ * PayerSheet). The list said it over the expenses too until 2026-12-31, when Steve had what the
+ * one looking at it has paid put there instead (people.ts, `outlayOf`).
  */
 import { balances, type Ledger } from "./core";
 

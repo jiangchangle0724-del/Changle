@@ -19,7 +19,7 @@
  * The sums and the choosing only: recording it in both is carrying.ts (tests/split-carry.test.ts).
  */
 import { applyChange, type Change } from "./changes";
-import { boughtOf, collectors, expensesOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, soundMoves, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
+import { boughtOf, collectors, expensesOf, hubOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, soundMoves, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
 import { addMember, fingerprint, nameTaken, paidId } from "./ops";
 
 /** Who this phone's owner is in each of the two, as far as they have said. */
@@ -271,8 +271,8 @@ export function carryChanges(c: Carry, into: Ledger, say: { at: number; note: st
  * makes sense to pay here too, with this in it (core/ledger.ts, collectors).
  */
 export function hubAfter(c: Carry, into: Ledger, across?: (n: number) => number): string | null {
-  const hub = c.from.hub === undefined ? undefined : c.who.get(c.from.hub);
-  if (hub === undefined || into.hub !== undefined || transfersOf(into).some((t) => !t.moved)) return null;
+  const hub = c.who.get(hubOf(c.from) ?? "");
+  if (hub === undefined || into.hub !== undefined || into.kept || transfersOf(into).some((t) => !t.moved)) return null;
   const made = carryChanges(c, into, { at: 0, note: "", across });
   if (!made) return null;
   const after = [...made.members, made.expense].reduce((l, change) => applyChange(l, change) ?? l, into);

@@ -12,7 +12,7 @@
  */
 import { applyChange } from "./changes";
 import type { ExpenseEdit } from "./ops";
-import { balances, offsetEnds, isAmount, nextRot, openOffsets, settlement, type Expense, type Ledger, type Step } from "./core";
+import { balances, headOf, offsetEnds, isAmount, nextRot, openOffsets, settlement, type Expense, type Ledger, type Step } from "./core";
 
 /** Less by so much, more by so much, or so much in all. */
 export type Way = "less" | "more" | "to";
@@ -120,13 +120,14 @@ export const changedOn = (l: Ledger, s: Pick<Step, "changed">): Told[] =>
     return e ? [{ e, by }] : [];
   }).reverse();
 
-/** And in all that somebody pays, or gets, now. */
+/** And in all that somebody pays, or gets, now (with those they pay for: what two who are one changed between them is nothing to it). */
 export function changedFor(l: Ledger, who: string): Told[] {
   const pays = (balances(l)[who] ?? 0) < 0;
   return openOffsets(l)
     .flatMap((e) => {
       const { from, to } = offsetEnds(e);
-      return who === from || who === to ? [{ e, by: (who === from) === pays ? e.amount : -e.amount }] : [];
+      const [up, it] = [headOf(l, from), headOf(l, to)];
+      return up !== it && (who === up || who === it) ? [{ e, by: (who === up) === pays ? e.amount : -e.amount }] : [];
     })
     .reverse();
 }

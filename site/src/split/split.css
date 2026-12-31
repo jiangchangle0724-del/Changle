@@ -1392,6 +1392,13 @@ button.split-hero-world:active > .split-turning {
   flex: 1 0 auto;
   max-width: calc(var(--space-12) * 2);
 }
+/* (代付: two who are one have one seat, with room for both their names) */
+.split-seats > li.is-one {
+  max-width: calc(var(--space-12) * 2.5);
+}
+.is-one > .split-seat > .split-seat-name {
+  max-width: calc(var(--space-12) * 2.25);
+}
 .split-seat {
   display: grid;
   justify-items: center;
@@ -1452,7 +1459,7 @@ button.split-hero-world:active > .split-turning {
 .split-seat.is-owing .split-seat-stands {
   color: var(--gel-coral);
 }
-/* whoever should pay for the next thing has the purse */
+/* (a mark at a face's corner: who could pay for the next thing, in 谁付的 (Sharing.tsx); which of them is you (MoveIn.tsx)) */
 .split-seat-next {
   position: absolute;
   inset-block-start: calc(var(--space-1) * -1);
@@ -1850,18 +1857,20 @@ button.split-hero-world:active > .split-turning {
     height: var(--space-8);
   }
 }
-/* ---------- 谁该付下一笔 (LedgerPage.tsx, NextPayer; next.ts): whoever owes the most, under where you stand ---------- */
-.split-next {
-  display: flex;
+/* ---------- 你一共付了多少 (LedgerPage.tsx, MyTotal; people.ts): what you pay in all, and of what, under where you stand ---------- */
+.split-outlay {
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: var(--space-2);
+  column-gap: var(--space-1);
   max-width: 100%;
   min-height: var(--tap);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  margin-block-end: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-panel);
   color: var(--color-text);
-  /* (over the world's edge when a name is long: a surface of its own, a little of what is behind it) */
+  /* (over the world's edge when it is long: a surface of its own, a little of what is behind it) */
   background: color-mix(in oklab, var(--color-surface) 88%, transparent);
   box-shadow: var(--shadow-flat);
   font: inherit;
@@ -1871,37 +1880,34 @@ button.split-hero-world:active > .split-turning {
     background var(--dur-exit) var(--ease-out),
     transform var(--dur-exit) var(--ease-out);
 }
-.split-next:active:not(.is-still) {
+.split-outlay:active {
   background: var(--color-raised);
   transform: scale(0.97);
 }
-.split-next.is-still {
-  padding-inline-end: var(--space-4);
-  cursor: default;
-}
-.split-next .split-shift > span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.split-next .split-face {
-  width: var(--space-6);
-  height: var(--space-6);
-  font-size: var(--text-xs);
-}
-.split-next-text {
-  flex: 1;
-  min-width: 0;
+.split-outlay > strong {
   font-size: var(--text-sm);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-en);
-  overflow-wrap: anywhere;
 }
-.split-next > svg {
-  flex: none;
+.split-outlay > svg {
   width: var(--text-md);
   height: var(--text-md);
-  color: var(--type-tool);
+  color: var(--color-text-2);
+}
+/* (it breaks between its parts, never inside one) */
+.split-outlay .split-part {
+  white-space: nowrap;
+}
+.split-outlay > span {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+  grid-column: 1 / -1;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-en);
 }
 /* the faces overlap, each ringed in the page's own colour so the one behind reads as behind */
 .split-crew-pile > .split-face {
@@ -3672,7 +3678,7 @@ button.split-book {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   margin-top: var(--space-2);
 }
 
@@ -5546,9 +5552,73 @@ button.split-person {
   color: var(--color-on-accent);
   background: var(--tone);
 }
-.split-face[class*="is-tone-"] {
+.split-face[class*="is-tone-"],
+.split-face.is-one > [class*="is-tone-"] {
   color: var(--color-on-accent);
   background: var(--tone);
+}
+/* (代付: those who are one, a coin with a half for each, whoever pays on the left; its letters a size or two down, as a half has room for) */
+.split-face.is-one {
+  font-size: var(--text-xs);
+  grid-template-columns: 1fr 1fr;
+  place-items: stretch;
+  gap: 1px;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+.split-face.is-one > span {
+  display: grid;
+  place-items: center;
+}
+.split-seat-face > .split-face.is-one {
+  font-size: var(--text-sm);
+}
+.split-from-to > .split-face.is-one {
+  font-size: var(--text-lg);
+}
+.split-face.is-one > .is-more {
+  background: var(--color-raised);
+}
+/* 代付, on the sheet of those who are one: whose is what, and splitting one off (Cover.tsx, Together) */
+.split-one {
+  display: grid;
+  gap: var(--space-2);
+}
+.split-one > ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  list-style: none;
+}
+.split-one > ul > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+.split-one-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.split-one-who > strong {
+  overflow-wrap: anywhere;
+}
+.split-one-who > small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.split-one-big {
+  justify-self: center;
+}
+.split-one-big > .split-face {
+  width: calc(var(--space-12) + var(--space-4));
+  height: calc(var(--space-12) + var(--space-4));
+  font-size: var(--text-xl);
 }
 .split-graph-dot[class*="is-tone-"] {
   fill: var(--tone);
@@ -6030,7 +6100,7 @@ a.split-send-link {
   }
   .split-key:active:not(:disabled),
   .split-ledger:active .split-ledger-card,
-  .split-next:active,
+  .split-outlay:active,
   .split-claim-tap:active:not(:disabled) {
     transform: none;
   }
@@ -6326,21 +6396,26 @@ a.split-send-link {
 .split-graph-mark.is-small {
   font-size: var(--text-xs);
 }
-/* (替别人付: whoever a payer pays for, small at their face's edge) */
-.split-graph-with {
+/* (代付: those who are one, a coin with a half for each: OneFace has it on the page) */
+.split-graph-dot.is-one > path {
   fill: var(--color-raised);
   background: var(--color-raised);
-  stroke: var(--color-bg);
-  stroke-width: 2;
 }
-.split-graph-with[class*="is-tone-"] {
+.split-graph-dot.is-one > path[class*="is-tone-"] {
   fill: var(--tone);
   background: var(--tone);
 }
-.split-graph-mark.is-with {
+.split-graph-dot.is-one > .is-seam {
+  stroke: var(--color-bg);
+  stroke-width: 1.5;
+}
+.split-graph-mark.is-half {
+  font-size: var(--text-xs);
+}
+.split-graph-mark.is-half.is-small {
   font-size: calc(var(--text-xs) * 0.8);
 }
-.split-graph-mark.is-with.is-more {
+.split-graph-mark.is-half.is-more {
   fill: var(--color-text);
   color: var(--color-text);
 }

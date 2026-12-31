@@ -15,10 +15,10 @@
  * transfer marked as paid since doesn't make it out of date: what it says to pay is still right.
  */
 import type { Lang } from "../i18n";
-import { alongside, lateOn, type Late, type Ledger, type Settlement } from "./core";
+import { alongside, headOf, lateOn, oneWith, type Late, type Ledger, type Settlement } from "./core";
 import { money } from "./format";
 import { lateTerms } from "./interest";
-import { changedText, movedOf, nameFor, planText, summaryLines } from "./lines";
+import { changedText, movedOf, nameFor, oneName, planText, summaryLines } from "./lines";
 import { markOf, tonesOf } from "./people";
 import { say, W } from "./words";
 import { worldOf } from "./worldname";
@@ -28,7 +28,7 @@ import type { World } from "./worlds";
 export const SITE = "changle.ca/split";
 export const POSTER_URL = `https://${SITE}?from=poster`;
 
-export type PictureFace = { name: string; mark: string; tone: number };
+export type PictureFace = { name: string; mark: string; tone: number; /** those who are one (代付): the other half of the coin, their letter on their colour; of more than two, how many more */ with?: { mark: string; tone?: number } };
 
 /** Everyone in a ledger as its pictures show them, in the roster's order. */
 export function facesOf(l: Ledger, lang: Lang): (PictureFace & { id: string })[] {
@@ -127,10 +127,17 @@ export function gathered<S extends { from: string; to: string }>(steps: S[]): { 
 /** The picture of a ledger's plan, made at `at`. */
 export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): Picture {
   const faces = new Map(facesOf(l, lang).map(({ id, ...face }) => [id, face]));
-  const face = (id: string): PictureFace => faces.get(id) ?? { name: say(lang, "someone"), mark: markOf(say(lang, "someone")), tone: 0 };
+  const own = (id: string): PictureFace => faces.get(id) ?? { name: say(lang, "someone"), mark: markOf(say(lang, "someone")), tone: 0 };
+  // (those who are one, as one; money goes to whoever of them pays, by their own name: `gets`)
+  const face = (id: string, gets = false): PictureFace => {
+    const [first, ...rest] = oneWith(l, id);
+    if (!rest.length) return own(id);
+    const other = own(rest[0]);
+    return { ...own(first), name: gets ? own(first).name : oneName(l, first, undefined, lang), with: rest.length === 1 ? { mark: other.mark, tone: other.tone } : { mark: `+${rest.length}` } };
+  };
   const summary = summaryLines(l, undefined, lang);
   // (whoever has paid stays on it, whether or not what they paid was one of the plan's own: Steve, 2026-12-22)
-  const steps = [...plan.steps, ...alongside(l, plan).map((t) => ({ from: t.from, to: t.to, amount: t.amount, paid: t.id, late: t.late }))];
+  const steps = [...plan.steps, ...alongside(l, plan).map((t) => ({ from: t.from, to: t.to, amount: t.amount, paid: t.id, late: t.late }))].map((s) => ({ ...s, from: headOf(l, s.from), to: headOf(l, s.to) })).filter((s) => s.from !== s.to);
   const late = plan.clear ? "" : lateTerms(l, at, lang);
   const asOf = say(lang, "pictureAsOf", { when: dayText(at, lang) });
   const scan = say(lang, "posterScan");
@@ -142,7 +149,7 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
     const changed = s.paid ? "" : changedText(l, s, undefined, lang);
     return {
       from: face(s.from),
-      to: face(s.to),
+      to: face(s.to, true),
       amount: money(owed(s), l.currency, lang),
       status: interest ? say(lang, "lateIn", { amount: money(interest, l.currency, lang) }) : changed || say(lang, s.paid ? (moved ? "movedStatus" : "paid") : "notPaid"),
       paid: !!s.paid,
@@ -160,7 +167,7 @@ export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): 
     rows: steps.map(rowOf),
     groups: together.groups.map((g) => {
       const [before, after] = say(lang, g.pays ? "groupFrom" : "groupTo").split("{who}");
-      return { who: face(g.id), pays: g.pays, before: before.trim(), after: after.trim(), total: money(g.steps.reduce((sum, x) => sum + owed(x), 0), l.currency, lang), rows: g.steps.map(rowOf) };
+      return { who: face(g.id, !g.pays), pays: g.pays, before: before.trim(), after: after.trim(), total: money(g.steps.reduce((sum, x) => sum + owed(x), 0), l.currency, lang), rows: g.steps.map(rowOf) };
     }),
     alone: together.alone.map(rowOf),
     summaryHead: say(lang, "summary"),
