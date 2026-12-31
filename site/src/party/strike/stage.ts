@@ -1060,13 +1060,13 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       void main(){ if(uMirror>.5&&vP.y<.0) discard; vec3 n=normalize(vN), v=normalize(uEye-vP); float nv=max(dot(n,v),0.);
         if(uLamp>.5){ float a=atan(n.z,n.x), rib=.72+.28*abs(sin(a*7.)); float cap=smoothstep(.86,.93,abs(n.y)); float low=smoothstep(1.,-.6,n.y); vec3 c=mix(vec3(.62,.045,.012),vec3(1.,.23,.045)*1.35,pow(nv,1.5)*(.45+.55*low))*rib*vH.x*uDim; o=vec4(mix(c,vec3(.05,.03,.02),cap),1.); return; }
         vec3 dir,l=lit(vP,n,dir); vec3 r=reflect(-v,n), h=normalize(v+dir); vec3 cold=vec3(.10,.11,.14)*(l*.5+.05)+l*pow(max(dot(n,h),0.),60.)*1.6+(night(r)*3.+forges(r))*mix(.42,1.,pow(max(1.-nv,0.),5.));
-        vec3 hot=ember(vH.x,vH.y)*mix(.42,1.,pow(nv,.8))*mix(.8,1.,vH.z); hot+=vec3(1.,.97,.9)*vH.z*smoothstep(.05,.5,vH.x)*(.35+.9*pow(1.-nv,2.)); o=vec4(cold*(1.-smoothstep(.1,.7,vH.x))+hot,1.); }`,
+        vec3 hot=ember(vH.x,vH.y)*mix(.42,1.,pow(nv,.8))*mix(.8,1.,vH.z); hot+=vec3(1.,.97,.9)*vH.z*smoothstep(.05,.5,vH.x)*(.35+.9*pow(max(1.-nv,0.),2.)); o=vec4(cold*(1.-smoothstep(.1,.7,vH.x))+hot,1.); }`,
     ),
     orb: make(
       `layout(location=0) in vec3 aP; layout(location=1) in vec4 aI; layout(location=2) in vec4 aC; layout(location=3) in vec4 aS; layout(location=4) in float aY; uniform mat4 uVP; out vec3 vP,vN,vL; out vec4 vC; out float vK; void main(){ float c=cos(aY), s=sin(aY); vec3 n=normalize(aP/aS.xyz), p=aP*aS.xyz*aI.w; vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)+aI.xyz; vL=aP; vC=aC; vK=aS.w; gl_Position=uVP*vec4(vP,1.); }`,
       `in vec3 vP,vN,vL; in vec4 vC; in float vK; out vec4 o; ${COMMON} ${LIT} void main(){ if(uMirror>.5&&vP.y<.0) discard; vec3 n=normalize(vN), v=normalize(uEye-vP); float nv=max(dot(n,v),0.); vec3 dir,l=lit(vP,n,dir), amb=vec3(.42,.48,.74)*.06*(.5+.5*n.y);
         if(vK>.5&&vK<1.5){ float a=atan(vL.z,vL.x), rib=.74+.26*abs(sin(a*6.)), cap=smoothstep(.86,.93,abs(vL.y)); o=vec4(mix(vC.rgb*vC.a*(.35+.9*pow(nv,1.4))*rib+vC.rgb*l*.25,vec3(.05,.035,.02)+l*.12,cap),1.); return; } // paper over a flame
-        float shine=pow(max(dot(n,normalize(v+dir)),0.),vK>1.5?70.:9.)*(vK>1.5?1.6:.18); o=vec4(vC.rgb*(l*.62+amb*2.2)+l*shine+vC.rgb*vC.a+vC.rgb*pow(1.-nv,2.5)*(vK>1.5?.1:.35)*(lum(l)+.25),1.); }`,
+        float shine=pow(max(dot(n,normalize(v+dir)),0.),vK>1.5?70.:9.)*(vK>1.5?1.6:.18); o=vec4(vC.rgb*(l*.62+amb*2.2)+l*shine+vC.rgb*vC.a+vC.rgb*pow(max(1.-nv,0.),2.5)*(vK>1.5?.1:.35)*(lum(l)+.25),1.); }`,
     ),
     decal: make(
       `layout(location=0) in vec2 q; uniform mat4 uVP; uniform vec4 uAt; out vec2 vQ; void main(){ float c=cos(uAt.w), s=sin(uAt.w); vQ=q*.5+.5; vec2 d=q*uAt.z; gl_Position=uVP*vec4(uAt.x+d.x*c-d.y*s,.016,uAt.y+d.x*s+d.y*c,1.); }`,
@@ -1102,7 +1102,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       VERT,
       `in vec2 uv; out vec4 o; uniform sampler2D uPic,uBloom; ${NOISE} uniform float uTime,uGlow,uHurt,uHaze; uniform vec2 uRes; uniform vec4 uHeatA; uniform vec3 uWash;
       vec3 film(vec3 x){ x=max(x-.0035,0.);  return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-      void main(){ vec2 u=uv; float near=exp(-pow((uv.y-uHeatA.x)/uHeatA.y,2.))+exp(-pow((uv.y-uHeatA.z)/uHeatA.w,2.)); vec2 w=vec2(fbm(uv*vec2(1.6,1.)+vec2(0.,-uTime*.32))-.5,fbm(uv*vec2(1.3,.8)+vec2(.4,-uTime*.27))-.5); u+=w*near*uHaze; vec2 k=(uv-.5)*uHurt; vec3 c=vec3(texture(uPic,u+k).r,texture(uPic,u).g,texture(uPic,u-k).b)+texture(uBloom,u).rgb*uGlow; c+=uWash; vec2 q=(uv-.5)*vec2(min(uRes.x/uRes.y,1.),1.); c*=1.-dot(q,q)*.95; c=film(c); c=pow(c,vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5)-.5)*.022; o=vec4(c,1.); }`,
+      void main(){ vec2 u=uv; vec2 far=(uv.yy-uHeatA.xz)/uHeatA.yw; float near=exp(-far.x*far.x)+exp(-far.y*far.y); vec2 w=vec2(fbm(uv*vec2(1.6,1.)+vec2(0.,-uTime*.32))-.5,fbm(uv*vec2(1.3,.8)+vec2(.4,-uTime*.27))-.5); u+=w*near*uHaze; vec2 k=(uv-.5)*uHurt; vec3 c=vec3(texture(uPic,u+k).r,texture(uPic,u).g,texture(uPic,u-k).b)+texture(uBloom,u).rgb*uGlow; c+=uWash; vec2 q=(uv-.5)*vec2(min(uRes.x/uRes.y,1.),1.); c*=1.-dot(q,q)*.95; c=film(c); c=pow(c,vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5)-.5)*.022; o=vec4(c,1.); }`,
     ),
   };
 
