@@ -241,7 +241,7 @@ test("(reads the source) the screen reads only through the worker, and every one
   assert.match(whole, /const first = await readIn\([^\n]*\n\s*if \(!here\(\)\) return null;/);
   assert.match(whole, /await readIn\(\{ op: "pages"[^\n]*\n\s*return here\(\) \?/);
   assert.match(screen, /const reading = await readIn\(\{ op: "pages"[^\n]*\n\s*if \(!alive\.current\) return;/);
-  for (const call of screen.match(/await readWhole\([\s\S]*?;/g) ?? []) assert.match(call, /alive\.current|here\)/, call);
+  for (const call of screen.match(/await readWhole\([\s\S]*?;/g) ?? []) assert.match(call, /alive\.current|, here[,)]/, call);
   assert.match(screen, /void readIn\(\{ op: "again"[\s\S]*?\.then\(\(again\) => \{\s*\n\s*if \(!alive\.current\) return;/g);
   // (what is asked of a file is answered by reading it again, a CSV's text or a PDF's pages)
   assert.match(screen, /void \(layout \? readIn\(\{ op: "again"[^\n]*: readIn\(\{ op: "pages"[^\n]*\)\.then\(\(again\) => \{\s*\n\s*if \(!alive\.current\) return;/);

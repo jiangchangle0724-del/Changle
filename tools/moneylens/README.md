@@ -779,6 +779,9 @@ reader before it got one in five right.) Known limits, left for when a real stat
   and reads as one.
 - Interest and fees that a statement states only in its summary, and not as lines of the table,
   are not made into lines: the sums will differ by them, and the page says by how much.
+- One with a password is asked for it on the page a zip's is (`Locked` in `web/app/ui/Unzip.tsx`), and PDF.js opens it,
+  in its worker, on this device. What opened one is tried on the next of the same import before the person is asked
+  again (`Keys` in `web/app/ui/reading.ts`), and goes with the screen. One that only its maker may change opens as it is.
 - A scan has no text at all and is refused (IN-1). Text set in a font the PDF does not map to
   Unicode, and does not spell out either, comes out as other characters: such a statement is not
   recognised, or does not reconcile.

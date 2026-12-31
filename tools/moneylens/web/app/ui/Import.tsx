@@ -45,7 +45,7 @@ import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, readPictures, type Went } from "./pictures";
-import { readWhole, type Whole } from "./reading";
+import { type Keys, readWhole, type Whole } from "./reading";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
 import { Statements } from "./Statements";
 import { isZip, Locked, unzipped } from "./Unzip";
@@ -60,8 +60,8 @@ type Step =
   | { at: "reading"; pdf: boolean }
   /** Pictures of a payment app's bill being read: how far along that is, once there is something to show. */
   | { at: "shots"; now: Went | null }
-  /** A zip that asks for its password (Unzip.tsx). */
-  | { at: "locked"; name: string; wrong: boolean; tries: number; give: (password: string | null) => void }
+  /** A zip, or a PDF, that asks for its password (Unzip.tsx). */
+  | { at: "locked"; pdf?: boolean; name: string; wrong: boolean; tries: number; give: (password: string | null) => void }
   | { at: "unclear"; text: string; table: Table }
   | { at: "which"; target?: Target; read: Reading & { is: "read" } }
   /** Several at once. `reading`: which of them is being read, while they are. `done`: what of them is in so far. */
@@ -123,6 +123,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const alive = useRef(true);
   const pdfSource = useRef<readonly PdfPage[] | null>(null);
   const pdfSaid = useRef<Answers>({});
+  /** What opened a PDF with a password, for the next one: in this screen's memory, and gone with it. */
+  const opened = useRef<string[]>([]);
   // (the inbox's statement being imported, if it came from there: deleted on the server once saved; Inbox.tsx)
   const fromDrop = useRef<string | null>(null);
   // (several at once: the list as it stands, what of it is in so far, and which of them is open to be looked at)
@@ -343,9 +345,15 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     went(target, reading);
   };
 
+  /** How the person is asked for a PDF's password; `then`: what is shown once they have answered. */
+  const keysFor = (then: () => void): Keys => {
+    let tries = 0;
+    return { had: opened.current, ask: (name, wrong) => new Promise((give) => setStep({ at: "locked", pdf: true, name, wrong, tries: ++tries, give: (password) => (then(), give(password)) })) };
+  };
+
   const choose = async (file: File, target?: Target, layout?: CsvLayout, selected?: ParsedStatement): Promise<void> => {
     pdfSource.current = null, pdfSaid.current = {};
-    const whole = await readWhole(file, { ...hintsFor(target), ...(layout ? { layout } : {}) }, () => alive.current, () => setStep({ at: "reading", pdf: true }));
+    const whole = await readWhole(file, { ...hintsFor(target), ...(layout ? { layout } : {}) }, () => alive.current, () => setStep({ at: "reading", pdf: true }), keysFor(() => setStep({ at: "reading", pdf: true })));
     if (!whole) return;
     pdfSource.current = whole.pages ?? null;
     const { reading } = whole;
@@ -401,8 +409,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     looking.current = null;
     fromDrop.current = null;
     for (const [n, one] of chosen.entries()) {
-      list(items, { n: n + 1, of: chosen.length });
-      const whole: Whole | null = one.whole ?? (one.pictures ? { reading: await takePictures(one.pictures, here, () => undefined) } : one.file ? await readWhole(one.file, hintsFor(), here) : { reading: { is: "refused", why: "malformed" } });
+      const show = (): void => list(items, { n: n + 1, of: chosen.length });
+      show();
+      const whole: Whole | null = one.whole ?? (one.pictures ? { reading: await takePictures(one.pictures, here, () => undefined) } : one.file ? await readWhole(one.file, hintsFor(), here, undefined, keysFor(show)) : { reading: { is: "refused", why: "malformed" } });
       const made = whole && here() ? await itemsOf(whole, places[n]!, here) : null;
       if (!made) return;
       items = items.flatMap((item) => (item.key === places[n]!.key ? made : [item]));
@@ -607,7 +616,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     case "locked":
       return (
         <Shell back={back} at={0}>
-          <Locked name={step.name} wrong={step.wrong} tries={step.tries} give={step.give} />
+          <Locked name={step.name} {...(step.pdf ? { pdf: true } : {})} wrong={step.wrong} tries={step.tries} give={step.give} />
         </Shell>
       );
     case "shots":
