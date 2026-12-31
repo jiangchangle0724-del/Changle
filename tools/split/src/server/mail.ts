@@ -5,7 +5,7 @@
 // account asked (`by`), and a reply goes to that account's email.
 
 export interface Notice {
-  /** which app is asking: the rooms server keeps a day's allowance for each (20 a day for this one, by the UTC day) */
+  /** which app is asking: the rooms server keeps a day's allowance for each (20 a day for this one, by the UTC day; past that, what 跟一单 has over: Steve, 2026-12-31) */
   app: "split";
   /** whoever it is for: any address; or "self", the account that asks, at the address it signs in with (which only the rooms server knows) */
   to: string;
@@ -21,8 +21,8 @@ export interface Notice {
   lang: "zh" | "en";
 }
 
-/** It went out; today's allowance is used up (don't try again today); it didn't go out, and why. */
-export type Sent = { status: "sent" } | { status: "full" } | { status: "failed"; why: string };
+/** It went out; there are none for this app now (`again`: when it's worth asking again, later today or tomorrow; ms); it didn't go out, and why. */
+export type Sent = { status: "sent" } | { status: "full"; again?: number } | { status: "failed"; why: string };
 
 export interface MailDoor {
   send(notice: Notice): Promise<Sent>;
