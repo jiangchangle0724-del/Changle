@@ -86,7 +86,19 @@ async function macSafari() {
   const { sessionId } = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "Safari" } } });
   const s = `/session/${sessionId}`;
   await wd("POST", `${s}/window/rect`, { x: 0, y: 0, width: 1600, height: 1000 }).catch((e) => say(String(e)));
+  // (a window behind another isn't drawn: Safari stops its frames, and the picture is the page's bare background)
+  const forward = () => {
+    try {
+      execFileSync("open", ["-a", "Safari"], { stdio: "inherit" });
+    } catch (e) {
+      say(String(e).split("\n")[0]);
+    }
+  };
+  forward();
   return {
+    forward,
+    /** is it being drawn: how many frames in two seconds, and does Safari think anyone sees it */
+    drawn: () => wd("POST", `${s}/execute/async`, { script: "const done = arguments[arguments.length - 1]; let n = 0; const f = () => (n++, requestAnimationFrame(f)); requestAnimationFrame(f); setTimeout(() => done(`${n} frames in 2 s, ${document.visibilityState}, ${document.hasFocus() ? '' : 'not '}in front, ${innerWidth}x${innerHeight}`), 2000);", args: [] }),
     open: (url) => wd("POST", `${s}/url`, { url }),
     js: (code) => wd("POST", `${s}/execute/sync`, { script: `return (${code})`, args: [] }),
     click: async () => {
@@ -106,7 +118,7 @@ async function standIns() {
   const big = await (await b.newContext({ viewport: { width: 1600, height: 900 }, locale: "zh-CN" })).newPage();
   return [
     { open: (url) => void mine.goto(url).catch(() => {}), shot: (name) => mine.screenshot({ path: `${OUT}/${name}.png` }), film: () => async () => {} },
-    { open: (url) => big.goto(url), js: (code) => big.evaluate(code), click: () => big.mouse.click(800, 450), shot: (name) => big.screenshot({ path: `${OUT}/${name}.png` }), quit: () => b.close() },
+    { forward: () => {}, drawn: async () => "", open: (url) => big.goto(url), js: (code) => big.evaluate(code), click: () => big.mouse.click(800, 450), shot: (name) => big.screenshot({ path: `${OUT}/${name}.png` }), quit: () => b.close() },
   ];
 }
 
@@ -158,6 +170,8 @@ try {
   const code = (await tv.js("location.hash")).slice(1);
   await onTv("window.partyDebug.stage() !== undefined", 90000);
   say("the TV's stage:", JSON.stringify(await tv.js("window.partyDebug.stage()")));
+  say("the TV's page:", await tv.drawn().catch(String));
+  if (process.platform === "darwin") execFileSync("screencapture", ["-x", `${OUT}/mac.png`], { stdio: "inherit" });
   await wait(3000);
   await tv.shot("tv-1-asks");
   await tv.click();
