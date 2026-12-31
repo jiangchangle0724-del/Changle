@@ -192,9 +192,16 @@
 }
 
 /* ---------- the score ---------- */
+/* (a line under the bar, "no sound yet" or "connection lost": the score and what the smith says make room for it) */
+:is(.game-screen, .net-screen):has(.net-banner) .sk {
+  --down: 58px;
+}
+:is(.game-screen, .net-screen):has(.net-banner-btn) .sk {
+  --down: 78px;
+}
 .sk > .sk-plate {
   position: fixed;
-  top: calc(var(--safe-top) + var(--bar-h) + var(--space-1));
+  top: calc(var(--safe-top) + var(--bar-h) + var(--space-1) + var(--down, 0px));
   left: 50%;
   z-index: 2;
   translate: -50% 0;
@@ -316,7 +323,7 @@
   pointer-events: none;
 }
 .sk > .sk-line {
-  top: calc(var(--safe-top) + var(--bar-h) + var(--space-12) + var(--space-1));
+  top: calc(var(--safe-top) + var(--bar-h) + var(--space-12) + var(--space-1) + var(--down, 0px));
   left: 50%;
   width: max-content;
   max-width: calc(100vw - 2 * var(--gutter));
@@ -350,7 +357,7 @@
   opacity: 1;
 }
 .sk > .sk-tip.is-far {
-  top: calc(var(--safe-top) + var(--bar-h) + var(--space-12) + var(--space-1));
+  top: calc(var(--safe-top) + var(--bar-h) + var(--space-12) + var(--space-1) + var(--down, 0px));
   bottom: auto;
   rotate: 180deg;
 }
@@ -553,7 +560,7 @@
     top: calc(var(--safe-top) + var(--space-1));
   }
   .sk > .sk-line {
-    top: calc(var(--safe-top) + var(--space-12));
+    top: calc(var(--safe-top) + var(--space-12) + var(--down, 0px));
   }
 }
 /* a computer's screen: the menu isn't a mile wide, the score is read from a chair */

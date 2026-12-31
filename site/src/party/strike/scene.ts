@@ -167,6 +167,8 @@ export class Scene {
   private tipFor = 0;
   private lineFor = 0;
   private sinceStart = 0;
+  /** the tick the score was last looked at */
+  private plated = 0;
 
   /* the loop */
   private running = false;
@@ -449,6 +451,7 @@ export class Scene {
   /** What stands at the top: goals, lanterns and the clock, the Nian's strength, the five stones. */
   private score() {
     const { g } = this;
+    this.plated = g.k;
     const m = g.mode;
     const s: [number, number] = m === LAMP ? [g.count[0], g.count[1]] : [g.score[0], g.score[1]];
     const five = m === FIVE ? g.pucks.map((p) => !!p.lock) : [];
@@ -917,7 +920,7 @@ export class Scene {
     if (this.lineFor > 0 && (this.lineFor -= dt) <= 0) this.set({ line: "" });
     if (this.hud.mine && g.t - g.lead > 5) this.set({ mine: null });
     if (play || this.phase === "ready") this.beads();
-    if (play && (g.mode >= LAMP || g.k % 8 === 0)) this.score();
+    if (play && (g.mode >= LAMP || Math.abs(g.k - this.plated) >= 8)) this.score();
     this.linger = this.goal ? 1 : Math.max(0, this.linger - dt * 1.2);
   }
 

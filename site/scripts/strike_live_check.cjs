@@ -28,14 +28,27 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
     p.on("pageerror", (e) => p.errs.push(String(e).slice(0, 200)));
     p.on("response", (r) => r.status() >= 400 && !/api\/(ev|oops|me)|cdn-cgi/.test(r.url()) && p.gone.push(`${r.status()} ${r.url()}`));
     await p.addInitScript((s) => localStorage.getItem("lazysusan.settings.v1") ?? localStorage.setItem("lazysusan.settings.v1", s), JSON.stringify({ lang, sound: false, music: false, customPenalty: "", players: [] }));
-    // (a machine without a graphics chip can't draw several of these at once: this one works everything out and draws nothing)
+    // (a machine without a graphics chip can't draw several of these at once, and then they all fall behind: this one works
+    // everything out and draws nothing, but for a moment when a picture of it is wanted)
     if (still)
       await p.addInitScript(() => {
-        for (const f of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) WebGL2RenderingContext.prototype[f] = () => {};
+        window.__draws = false;
+        const gl = WebGL2RenderingContext.prototype;
+        for (const f of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+          const real = gl[f];
+          gl[f] = function (...a) {
+            if (window.__draws) real.apply(this, a);
+          };
+        }
       });
     return p;
   };
-  const shot = (p, name) => p.screenshot({ path: `${S}${name}.png` });
+  const shot = async (p, name) => {
+    const quiet = await p.evaluate(() => window.__draws === false && (window.__draws = true));
+    if (quiet) await p.waitForTimeout(2500);
+    await p.screenshot({ path: `${S}${name}.png` });
+    if (quiet) await p.evaluate(() => (window.__draws = false));
+  };
   const text = async (p, s) => ((await p.locator(s).count()) ? (await p.locator(s).first().innerText()).replace(/\s+/g, " ").trim() : "");
   const phase = (p, want, most = 60000) =>
     p.waitForFunction((w) => document.querySelector(".sk")?.dataset.phase === w, want, { timeout: most }).then(
@@ -94,7 +107,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
 
   // ---------- a table of three and the big screen
   const names = ["测一", "Test B", "测三"];
-  const ps = [await open(), await open({ lang: "en", still: true }), await open({ still: true })];
+  const ps = [await open({ still: true }), await open({ lang: "en", still: true }), await open({ still: true })];
   const h = ps[0];
   await h.goto(BASE);
   await h.evaluate((n) => localStorage.setItem("lazysusan.name", n), names[0]);
@@ -108,7 +121,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
     await p.locator(".join-card input").fill(names[i + 1]);
     await p.locator(".join-card button[type=submit]").click();
   }
-  const tv = await open({ w: 1280, h: 720, touch: false });
+  const tv = await open({ w: 1280, h: 720, touch: false, still: true });
   await tv.goto(`${BASE}/tv/${code}`);
   await h.waitForTimeout(2500);
   await h.locator(`.lobby [data-tile="${TILE}"]`).click();
@@ -126,28 +139,34 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await shot(tv, "4-lobby-tv");
   await h.locator(".sk .btn-primary").last().click();
   for (const p of ps) ok(await phase(p, "play"), "the table: a phone is in the match");
-  // everybody keeps a finger on it, from side to side
+  // everybody keeps a finger on it, from side to side. Now and then: what does the plate at the top say on each? (The score
+  // on it is the settled one: the same everywhere, but for the moment it takes to get there)
   const at = Date.now();
-  let k = 0;
-  while (Date.now() - at < 26000) {
+  const plate = () => (document.querySelector(".sk-plate") ? [...document.querySelectorAll(".sk-plate .sk-dots, .sk-plate b:not(.sk-mid)")].map((x) => x.getAttribute("aria-label") ?? x.textContent).join(":") : "");
+  let same = 0;
+  let looks = 0;
+  let last = "";
+  for (let k = 0; Date.now() - at < 24000; k++) {
     for (const [i, p] of ps.entries()) {
       if (k % 6 === 0) await p.mouse.down().catch(() => {});
       if (k % 6 === 4) await p.mouse.up().catch(() => {});
       await p.mouse.move(195 + 110 * Math.sin(k / 3 + i), 560).catch(() => {});
     }
-    k++;
+    if (k % 3 === 2) {
+      const says = await Promise.all([...ps, tv].map((p) => p.evaluate(plate)));
+      if (says.every(Boolean)) {
+        looks++;
+        if (new Set(says).size === 1) same++;
+        last = says.join(" | ");
+      }
+    }
+    if (k === 16) {
+      await shot(h, "5-play");
+      await shot(tv, "5-play-tv");
+    }
     await h.waitForTimeout(250);
   }
-  // (the plate says the settled score, on every screen the same but for a moment)
-  let plates = [];
-  for (let t = 0; t < 12; t++) {
-    plates = await Promise.all([...ps, tv].map((p) => p.evaluate(() => [...document.querySelectorAll(".sk-plate .sk-dots, .sk-plate b:not(.sk-mid)")].map((x) => x.getAttribute("aria-label") ?? x.textContent).join(":"))));
-    if (plates[0] && new Set(plates).size === 1) break;
-    await h.waitForTimeout(400);
-  }
-  ok(plates[0] && new Set(plates).size === 1, `the table: the same score on three phones and the big screen (${plates.join(" | ")})`);
-  await shot(h, "5-play");
-  await shot(tv, "5-play-tv");
+  ok(looks > 4 && same >= looks * 0.6, `the table: the same score on three phones and the big screen (${same} of ${looks} looks; the last: ${last})`);
   ok(await phase(h, "end", 200000), "the table: the match comes to its end");
   await h.waitForTimeout(8000);
   await shot(h, "6-end");
