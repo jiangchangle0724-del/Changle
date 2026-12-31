@@ -229,11 +229,11 @@ test("finding 1 (fixed: readings take turns, each with its own clock and fate): 
   }
 });
 
-test("(reads the source) the screen reads only through the worker, and every one of its five readings is checked against the screen's being alive before it is used", () => {
+test("(reads the source) the screen reads only through the worker, and every one of its six readings is checked against the screen's being alive before it is used", () => {
   const screen = src("web/app/ui/Import.tsx"), whole = src("web/app/ui/reading.ts");
   for (const text of [screen, whole, src("web/app/ui/Many.tsx"), src("src/app/batch.ts")])
     assert.doesNotMatch(text, /\b(?:readFile|readPages|reread|readCsvAs|readAnyCsv|readOfx|readPdfStatement|sniff)\s*\(/);
-  assert.equal((screen.match(/readIn\(/g) ?? []).length, 3);
+  assert.equal((screen.match(/readIn\(/g) ?? []).length, 4);
   assert.equal((whole.match(/readIn\(/g) ?? []).length, 2);
   assert.match(screen, /endReader\(\);\s*\n\s*endPdfReader\(\);/);
   // a file read whole (reading.ts, since C80) asks whether the screen still waits after every step it waits for itself,
@@ -243,6 +243,8 @@ test("(reads the source) the screen reads only through the worker, and every one
   assert.match(screen, /const reading = await readIn\(\{ op: "pages"[^\n]*\n\s*if \(!alive\.current\) return;/);
   for (const call of screen.match(/await readWhole\([\s\S]*?;/g) ?? []) assert.match(call, /alive\.current|here\)/, call);
   assert.match(screen, /void readIn\(\{ op: "again"[\s\S]*?\.then\(\(again\) => \{\s*\n\s*if \(!alive\.current\) return;/g);
+  // (what is asked of a file is answered by reading it again, a CSV's text or a PDF's pages)
+  assert.match(screen, /void \(layout \? readIn\(\{ op: "again"[^\n]*: readIn\(\{ op: "pages"[^\n]*\)\.then\(\(again\) => \{\s*\n\s*if \(!alive\.current\) return;/);
 });
 
 // ---------------------------------------------------------------------------------------------
