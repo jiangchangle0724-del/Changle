@@ -348,7 +348,7 @@ function ShotGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           <Demo up={gel} by={squadGel((up + 1) % squads.length)} zh={zh} cast={squads[up]} />
           <CamNote cam={cam} zh={zh} />
           <Steps lines={holdSteps(team, set.still, cue, zh)} gel={squadGel((up + 1) % squads.length)} />
-          <p className="sp-note"><Clauses>{holdNote(cue, zh)}</Clauses></p>
+          <p className="sp-note"><Clauses>{holdNote(set.still, cue, zh)}</Clauses></p>
           <div className="sh-row">
             <button type="button" className="sp-quiet" onClick={() => setPhase("arrange")}>
               <ChevronLeft size={16} aria-hidden="true" /> {zh ? "再改改动作" : "Change the poses"}

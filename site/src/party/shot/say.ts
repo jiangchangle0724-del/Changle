@@ -83,10 +83,10 @@ export function holdSteps(team: string, still: boolean, cue: Cue, zh: boolean): 
         `${cue === "voice" ? "When you hear “Action!”" : cue ? "When the music starts" : "When they've got it"}, ${still ? "stay put and slowly turn the phone from side to side" : "move: slowly sideways, up and down too"}`,
       ];
 }
-export const holdNote = (cue: Cue, zh: boolean) =>
+export const holdNote = (still: boolean, cue: Cue, zh: boolean) =>
   zh
-    ? `想办法让他们出画。走太快它不拍${cue === "voice" ? "，站着不动它会喊你" : cue ? "，站着不动它会嘀嘀催你" : ""}`
-    : `Try to lose them. Too fast and it won't shoot${cue === "voice" ? ", stand still and it tells you off" : cue ? ", stand still and it beeps at you" : ""}`;
+    ? `想办法让他们出画。${still ? "转" : "走"}太快它不拍${cue ? `，${still ? "停着不转" : "站着不动"}它会${cue === "voice" ? "喊你" : "嘀嘀催你"}` : ""}`
+    : `Try to lose them. Too fast and it won't shoot${cue ? `, ${still ? "stop turning" : "stand still"} and it ${cue === "voice" ? "tells you off" : "beeps at you"}` : ""}`;
 /** The squad that is up, with the poses in front of them: what comes next. */
 export const nextSay = (still: boolean, zh: boolean) =>
   still

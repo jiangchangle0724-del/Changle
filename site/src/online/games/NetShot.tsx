@@ -341,7 +341,7 @@ function Table({ v, onLeave }: { v: ShotView; onLeave: () => void }) {
           </h2>
           <p className="sh-clock tabular">{Math.max(0, inLeft)}</p>
           <Lineup line={line} name={call} zh={zh} gel={gel} big />
-          {holding && <p className="sp-note">{holdNote(sound ? (speaks(lang) ? "voice" : "music") : null, zh)}</p>}
+          {holding && <p className="sp-note">{holdNote(v.still, sound ? (speaks(lang) ? "voice" : "music") : null, zh)}</p>}
           {stop}
         </div>
       </NetFrame>

@@ -162,7 +162,9 @@ test("everybody is told what to do, in both languages: whose turn it is, who pic
         assert.equal(/开拍|Action/.test(steps[2]), cue === "voice", "the word it says when it starts, if it can say it");
         assert.equal(/音乐|music/.test(steps[2]), cue === "music", "no music to wait for with the sound off");
         assert.equal(/横着走|sideways/.test(steps[2]), !still, "on the spot nobody is told to walk");
-        assert.equal(/站着不动|stand still/.test(holdNote(cue, zh)), !!cue, "nothing hurries them with the sound off");
+        const note = holdNote(still, cue, zh);
+        assert.equal(/喊你|嘀嘀|tells you off|beeps/.test(note), !!cue, "nothing hurries them with the sound off");
+        assert.ok(!cue || /停着不转|stop turning/.test(note) === still, "on the spot it is the turning that mustn't stop");
       }
       assert.equal(waitSteps(still, zh).length, 3);
       assert.ok(nextSay(still, zh));
