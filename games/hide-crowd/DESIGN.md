@@ -1108,11 +1108,11 @@ Legendary for the count, and Final Round, Qualified, Eliminated, Champion and Ov
 knockout), fetched once the sound is unlocked, which the first touch in the lobby does (`useSoundReady`
 in `Room.tsx`: before 2026-12-10 only a touch during a round did, so its opening whistle was often
 missed and the first calls came before their lines; `loadVoices`, `say`; a line whose fetch failed is
-asked for again with the next call). The big screen says every call; a phone says the calls about
-it (its tags, or a tag on it), or every call when the room has no big screen that can be heard: a
-big screen tells the room once its sound is unlocked and on (`ears`, the view's `speakers`), so
-beside one nobody has clicked, or a muted one, the phones are the announcer. Until the files have
-loaded, the synthesised stab plays instead. An iPhone leaves the sound "interrupted" after a call,
+asked for again with the next call). The big screen says every call, and with one in the room the
+phones make no sound at all, they buzz (Steve, 2026-12-26: one room, one loudspeaker; `setElsewhere`);
+with none, every phone says every call. A big screen tells the room once its sound is unlocked and on
+(`ears`, the view's `speakers`): until then the host's phone says 大屏还没有声音：去点一下大屏. Until the files
+have loaded, the synthesised stab plays instead. An iPhone leaves the sound "interrupted" after a call,
 the lock screen or a moment in another app: the next touch brings it back (`unlockAudio` resumes
 whatever isn't running, not only what is suspended).
 

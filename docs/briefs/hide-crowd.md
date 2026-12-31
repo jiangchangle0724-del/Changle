@@ -25,7 +25,7 @@
 
 ## 测试
 
-- 在 `games/hide-crowd` 里：`npm run typecheck`、`npm test`、`npm run test:e2e`（本地 Chromium；GitHub 上 Chromium 和 WebKit）；CI `.github/workflows/hide-crowd.yml`
+- 在 `games/hide-crowd` 里：`npm run typecheck`、`npm test`、`npm run test:e2e`（本地 Chromium；GitHub 上 Chromium 和 WebKit）；CI `.github/workflows/hide-crowd.yml`（12-31 起浏览器测试两种内核各用一台机器，以前全在一台上要 26 分钟，机器忙的晚上会超过半小时被掐断）
 - `site/tests/hide.test.ts`（桌上的替身规则，在 site 的 CI 里）
 - `site/scripts/hide_test.py`：从一张桌子把交接、一局、大屏和回到这桌走一遍（要在本地跑起这个游戏，见 `HANDOFF.md`）
 
