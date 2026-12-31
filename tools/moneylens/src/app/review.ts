@@ -12,7 +12,7 @@ import { accounts, txns } from "./ledger";
 import { standingOf, type Standing } from "./month";
 import { inOne } from "./onemoney";
 import { overviewData, paceOf, type Share } from "./overview";
-import { paidOver, reachOf } from "./reach";
+import { coverOf, paidOver, reachOf, type Cover } from "./reach";
 import { seriesOf } from "./series";
 
 export type Change = Extract<Insight, { kind: "rise" | "fall" }>;
@@ -26,7 +26,7 @@ export type MonthReview = {
   /** The month before's spending, when it had any (otherwise there is nothing to set this month against). */
   before: number | null;
   /** How the month stands against the one before it, as the home says it. */
-  standing: Standing | null;
+  standing: Standing | Cover | null;
   /** Where the money went, the most first; what nothing filed is under null. */
   shares: Share[];
   /** Spending day by day, added up as the days go (the home's month line), and the month before's the same way. */
@@ -102,7 +102,7 @@ export function reviewOf(book: Store, month: string, today: Day = daysOf(month).
       net: totals.net,
       ...(knows(currency, first, last) ? {} : { known: false as const }),
       before: (then[currency]?.spending ?? 0) > 0 ? then[currency]!.spending : null,
-      standing: standingOf({ entries, kindOf }, currency, month, today, reach),
+      standing: standingOf({ entries, kindOf }, currency, month, today, reach) ?? coverOf(store, reach, today, first, last, currency),
       shares,
       pace,
       previous: paceOf(entries, kindOf, currency, before, addDays(first, -1)),

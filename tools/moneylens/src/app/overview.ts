@@ -13,7 +13,7 @@ import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { standingOf, type Standing } from "./month";
-import { paidOver, reachOf } from "./reach";
+import { coverOf, lastKnown, paidOver, reachOf, type Cover } from "./reach";
 import { seriesOf, type Series } from "./series";
 
 export type Share = { category: string | null; amount: number };
@@ -31,11 +31,11 @@ export type CurrencyView = {
   recurringYearly: number;
   /** C55: the month's top merchants by money out less money back, at most 5; none whose lines net to zero or less. */
   merchants: MerchantMonth[];
-  /** What had gone out by the end of each day of the month (so far, when it is this one), and of the month before. */
+  /** What had gone out by the end of each day of the month (as far as it is known, and so far when it is this one), and of the month before. */
   current: number[];
   previous: number[];
   /** How the month stands against the one before it, as the home says it. */
-  standing: Standing | null;
+  standing: Standing | Cover | null;
   /** False where the month's records do not say what came in. */
   known?: false;
 };
@@ -100,9 +100,11 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
       flow.push({ month: m, income: t.income, spending: t.spending, net: t.net, ...blind(currency, m) });
     }
     const found = recurring.filter((r) => r.currency === currency);
+    // (day by day as far as anything tells of it: a level end would say that nothing was spent since)
+    const known = lastKnown(reach, o.today, currency), through = known >= first && known < asOf ? known : asOf;
     return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)), merchants: merchants(currency),
-      current: paceOf(entries, kindOf, currency, first, asOf), previous: paceOf(entries, kindOf, currency, addMonths(first, -1), addDays(first, -1)),
-      standing: standingOf({ entries, kindOf }, currency, month, o.today, reach), ...blind(currency, month) };
+      current: paceOf(entries, kindOf, currency, first, through), previous: paceOf(entries, kindOf, currency, addMonths(first, -1), addDays(first, -1)),
+      standing: standingOf({ entries, kindOf }, currency, month, o.today, reach) ?? coverOf(store, reach, o.today, first, addDays(addMonths(first, 1), -1), currency), ...blind(currency, month) };
   });
   return { months, month, asOf, currencies };
 }

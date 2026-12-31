@@ -4,12 +4,14 @@
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { monthBefore, type MonthSum, type Standing } from "../../../src/app/month";
+import type { Cover } from "../../../src/app/reach";
 import { getLang, t, type Key } from "../first-words";
 import { categoryClass, inSentence } from "./category";
 import { monthName, monthSaid } from "./charts";
-import { amountText, moneyText } from "./common";
+import { amountText, moneyText, todayHere } from "./common";
 import { Figure } from "./figure";
 import { Chevron } from "./glyphs";
+import { dayText } from "./meters";
 import { screen } from "./screen";
 import { parted } from "./sentence";
 
@@ -22,12 +24,20 @@ function set(key: Key, values: Record<string, string>, part: string, as: Compone
   return <>{parted(before!)}{as}{parted(after!)}</>;
 }
 
+/** How much of a time the statements tell of, where that is not all of it. */
+export function coverText({ since = "", to = "", some }: Cover): string {
+  const today = todayHere();
+  return t(since && to ? (some ? "coverSinceSome" : "coverSpan") : some ? "coverSome" : to ? "coverTo" : "coverSince", { since: since && dayText(since, today), to: to && dayText(to, today) });
+}
+
 /**
  * How the month stands against the one before, in a sentence: more or less, by how much, and the category that did most
- * of it. While some account's statements are still to come, it says that it goes by those already in. The overview and
- * the review say it too, so that a month reads the same wherever it is told.
+ * of it. While some account's statements are still to come, it says that it goes by those already in. With nothing to
+ * set it against, it says how much of the month they tell of, when that is not all. The overview and the review say it
+ * too, so that a month reads the same wherever it is told.
  */
-export function Story({ standing, month, currency, categoryText }: { standing: Standing; month: string; currency: string; categoryText: (id: string | null) => string }) {
+export function Story({ standing, month, currency, categoryText }: { standing: Standing | Cover; month: string; currency: string; categoryText: (id: string | null) => string }) {
+  if (!("by" in standing)) return <p class="month-story">{parted(coverText(standing))}</p>;
   const { by, near, span, why } = standing;
   const before = monthName(monthBefore(month));
   const said = span === "today" ? t("storyThen") : span === "reach" ? t("storyThenSame", { month: before }) : t("storyThenWhole", { month: before });
@@ -62,7 +72,7 @@ export function Light({ shares }: { shares: MonthSum["shares"] }) {
 }
 
 export function MonthCard({ of, months, month, choose, currency, standing, categoryText, overview, open, asked, pick, note }: {
-  of: string; months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; standing: Standing | null;
+  of: string; months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; standing: Standing | Cover | null;
   categoryText: (id: string | null) => string; overview: (month: string) => void;
   /** The lines of one category of the month shown. */
   open?: (category: string | null) => void;

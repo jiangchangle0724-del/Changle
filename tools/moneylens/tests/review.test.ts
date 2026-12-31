@@ -1,7 +1,7 @@
 // A month gone by, as its review tells it (src/app/review.ts). Every statement here is invented (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setBudget } from "../src/app/budgets";
+import { setBudget } from "../src/app/budgetset";
 import { readFile } from "../src/app/importing";
 import { preview, save } from "../src/app/ledger";
 import { reviewDue, reviewOf, reviewable } from "../src/app/review";

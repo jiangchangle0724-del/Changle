@@ -4,7 +4,7 @@ import { base64url } from "../core/ids";
 import type { Txn } from "../core/model";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
-import { usualOf } from "./budgets";
+import { usualOf } from "./average";
 import { BOOK, groupOf } from "./ledger";
 
 /** Where the demo's person spends, every name invented. (The grocer has no category of its own: its name's does.) */
