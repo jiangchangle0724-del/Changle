@@ -5,9 +5,9 @@ does for both languages.
 
   python3 scripts/strike_shots.py [address] [fire scoop goal link]     the site must be running (npm run dev); Playwright and Pillow here
 
-Writes public/art/v1/how/strike-{fire,scoop,goal}.webp, 1080 x 454, and public/og/strike-while-hot.jpg, 1200 x 630 (WeChat
-shows the square in its middle). A picture that is live is never changed in place (docs/ART.md): give the new one a new
-name. DRAFT=<folder> puts them there instead, to look at.
+Writes public/art/v1/how/strike-{fire,scoop,goal}-2.webp, 1080 x 454, and public/og/strike-while-hot.jpg, 1200 x 630
+(WeChat shows the square in its middle). A picture that is live is never changed in place (docs/ART.md): give the new one a
+new name (TAKE, and src/games/rules/frames.ts). DRAFT=<folder> puts them there instead, to look at.
 """
 import base64, io, os, sys
 
@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("DRAFT") or os.path.join(HERE, "../public/art/v1/how")
 HAND = os.path.join(HERE, "../public/art/v1/prop")
 W, H = 1080, 454
+TAKE = "-2"  # (2: the spout points where it fires, 2026-12-31)
 GPU = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"]
 
 # `lay`: the table (party/strike/sim.ts). `play`: on the page, brings it to its moment, one tick at a time. `cam`: where from.
@@ -166,7 +167,7 @@ if __name__ == "__main__":
             im = Image.open(io.BytesIO(base64.b64decode(data.split(",")[1]))).convert("RGBA").resize((W, H), Image.LANCZOS)
             if shot["hand"]:
                 im = glove(im, *shot["hand"])
-            to = os.path.join(OUT, f"strike-{name}.webp")
+            to = os.path.join(OUT, f"strike-{name}{TAKE}.webp")
             for q in (88, 82, 76, 70, 62, 54, 46):
                 im.convert("RGB").save(to, quality=q, method=6)
                 if os.path.getsize(to) < 78_000:
