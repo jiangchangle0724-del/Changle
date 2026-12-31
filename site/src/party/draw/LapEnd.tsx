@@ -130,8 +130,8 @@ function Page({ zh, lap, top, awards, pieces, actions, alone, passed }: LapProps
         </ul>
       )}
       {pieces.length > 0 && (
-        <section className="lap-gallery" aria-label={zh ? "这一圈的画" : "This lap's drawings"}>
-          <h3 className="hint">{zh ? "这一圈的画（点一下再画一遍）" : "This lap's drawings (tap one to watch it again)"}</h3>
+        <section className="lap-gallery" aria-label={passed ? (zh ? "这一轮的画" : "This round's drawings") : zh ? "这一圈的画" : "This lap's drawings"}>
+          <h3 className="hint">{passed ? (zh ? "这一轮的画（点一下再画一遍）" : "This round's drawings (tap one to watch it again)") : zh ? "这一圈的画（点一下再画一遍）" : "This lap's drawings (tap one to watch it again)"}</h3>
           <ul className="lap-pieces">
             {pieces.map((p, i) => (
               <PieceCard key={p.key} p={p} zh={zh} onKeep={() => keep(i)} />
@@ -142,7 +142,7 @@ function Page({ zh, lap, top, awards, pieces, actions, alone, passed }: LapProps
       <div className="lap-actions stack">
         <button type="button" className="btn btn-ghost btn-block" onClick={() => keep("street")}>
           <ImageDown size={20} aria-hidden="true" />
-          {zh ? "整圈存成一张图" : "The whole lap as a picture"}
+          {passed ? (zh ? "这一轮存成一张图" : "The whole round as a picture") : zh ? "整圈存成一张图" : "The whole lap as a picture"}
         </button>
         {actions}
       </div>
