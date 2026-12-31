@@ -211,7 +211,8 @@ export class StageEngine {
       this.vars.style.setProperty("--uc-cx", `${this.room.cx.toFixed(1)}px`);
       this.vars.style.setProperty("--uc-cy", `${this.room.cy.toFixed(1)}px`);
       this.vars.style.setProperty("--uc-name", `${name.toFixed(0)}px`);
-      this.vars.toggleAttribute("data-tight", name < 60);
+      // (a TV's words are bigger, and so is what they need)
+      this.vars.toggleAttribute("data-tight", name < (this.room.wide ? 92 : 60));
       // the room behind is drawn 3.1 rings wide (tall screens) or 5.2 (wide ones): bigger when that isn't enough
       const { R, cx, cy, wide } = this.room;
       const half = Math.max(cx, this.frame.w - cx);

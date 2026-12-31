@@ -3,7 +3,7 @@ everyone's 团子 with the trophy, and what the house throws.
 
     python awards.py sign envelope podium      these pieces
     python awards.py stage                     the theatre: tall (a phone), wide (a TV)
-    python awards.py who                       everyone's 团子, 15 colours: with the trophy, and from behind
+    python awards.py who                       everyone's 团子, 20 colours: with the trophy, and from behind (who:15 for one of them)
     python awards.py who:4                     one colour
     python awards.py all
     python awards.py --draft sign              small and quick, into scripts/art/out only
@@ -19,7 +19,7 @@ from models import *
 
 OUT, ART = os.path.join(HERE, "out", "awards"), os.path.join(HERE, "../../public/art/v1/awards")
 R = math.radians
-COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"]
+COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5", "#f6f2ff", "#c07a3a", "#2fb53c", "#b9c6f6", "#2a9797"]
 draft = "--draft" in sys.argv
 
 
