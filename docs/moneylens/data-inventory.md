@@ -53,7 +53,7 @@ identifiers for advertising. No third-party analytics (OBS-2).
 ```mermaid
 flowchart LR
   subgraph Device["User's browser"]
-    File["Statement file\n(CSV, OFX, PDF)\nor screenshots of a bill"]
+    File["Statement file\n(CSV, OFX, PDF)\nor pictures of a bill or a statement"]
     Parse["Parse, reconcile,\nclassify (in memory)"]
     Vault["Vault unlocked in memory\n(key never stored unwrapped)"]
     Cache["Local cache:\nciphertext only"]
@@ -77,7 +77,7 @@ flowchart LR
   Vault -- "description text, debit/credit,\ncategory names (opt-in)" --> Proxy --> AI
 ```
 
-Statement files, screenshots and decrypted records do not leave the browser. The only financial text that can
+Statement files, pictures and decrypted records do not leave the browser. The only financial text that can
 leave it is the AI request, and only after opt-in.
 
 ## Processors (first draft of the vendor list, PRIV-4)

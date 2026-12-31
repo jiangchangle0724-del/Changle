@@ -25,12 +25,13 @@ export type Reach = { currency: string; to: Day; since: Day; seen: Day; spending
 
 /**
  * The last day a file tells of. A PDF statement says its own period. The rows of a download only say when money last
- * moved: it is taken to go on to the day it was imported, or, for a month that was over by then, to its end.
+ * moved: it is taken to go on to the day it was imported, or, for a month that was over by then, to its end. What a
+ * picture shows of an app's list can be any part of it: that is known to its last line, and no further.
  */
 export function toldTo(i: ImportRecord): Day | null {
   if (!isDay(i.to)) return null;
   const end = addDays(addMonths(`${monthOf(i.to)}-01`, 1), -1), at = String(i.at).slice(0, 10);
-  const day = i.parser === "pdf" || !isDay(at) ? i.to : at < end ? at : end;
+  const day = i.parser === "pdf" || i.parser === "scan" || !isDay(at) ? i.to : at < end ? at : end;
   return day > i.to ? day : i.to;
 }
 

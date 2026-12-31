@@ -282,6 +282,8 @@ label.btn {
 /* a line read from a picture: the whole of it opens that part of the picture, and what it was read as */
 .shot-open { position: absolute; inset: 0; border-radius: var(--r-field); }
 .shot-open:focus-visible { outline-offset: -2px; }
+/* (a picture that is there already, of a line read with doubt: a tap on it opens the line, as one beside it does) */
+.shot-open[aria-expanded="false"] ~ .shot-look { pointer-events: none; }
 .preview-line > .shot-look { position: relative; grid-column: 1 / -1; display: grid; gap: var(--space-3); padding-top: var(--space-3); }
 .shot-strip { display: block; width: min(100%, 26rem); height: auto; border: 1px solid var(--color-line-soft); border-radius: var(--r-field); }
 .shot-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }

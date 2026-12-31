@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { drawPart } from "../src/web/part";
 import { linesOn, partsOf, readPicture, slicesOf, squared, wordsOf, type Picture, type Run } from "../src/ocr/reader";
 
 const blank = (width: number, height: number): Picture => ({ data: new Uint8ClampedArray(width * height * 4).fill(255), width, height });
@@ -16,7 +17,7 @@ const mapOf = (w: number, h: number, lines: readonly (readonly [number, number, 
   for (const [x, y, x1, y1] of lines) for (let j = y; j < y1; j++) for (let i = x; i < x1; i++) map[j * w + i] = 0.9;
   return map;
 };
-const KNOWN = ["", ..."0123456789.-+:云朵咖啡 ab"];
+const KNOWN = ["", ..."0123456789.-+:云朵咖啡 ab#"];
 /** The second network's answer for a text: each character on three columns, with nothing between them. `by`: how sure of each. */
 const saying = (text: string, by: number | readonly number[] = 0.99): { data: Float32Array; dims: readonly number[] } => {
   const chars = [...text], steps = chars.length * 4, data = new Float32Array(steps * KNOWN.length);
@@ -34,9 +35,17 @@ test("lines are found where the first network sees them, a little larger than it
 });
 
 test("in a list, a line that seems to begin later than all the others begins where they do: its first character was passed over", () => {
-  const boxes = [100, 100, 101, 130, 100, 400].map((x, i) => ({ x, y: i * 50, x1: 500, y1: i * 50 + 40 }));
-  squared(boxes, 1000);
-  assert.deepEqual(boxes.map((b) => b.x), [100, 100, 101, 100, 100, 400]);
+  const begun = [100, 100, 101, 130, 100, 400], boxes = () => begun.map((x, i) => ({ x, y: i * 50, x1: 500, y1: i * 50 + 40 })), at = (some: { x: number }[]) => some.map((b) => b.x);
+  const list = boxes(), asked: [number, number][] = [];
+  squared(list, 1000, (box, from) => { asked.push([box.x, from]); return true; });
+  assert.deepEqual([at(list), asked], [[100, 100, 101, 100, 100, 400], [[130, 100]]]);
+  // (nothing stands there, or a line of its own does: these are the amounts of a table, and the column before them)
+  const table = boxes();
+  squared(table, 1000, () => false);
+  assert.deepEqual(at(table), begun);
+  const row = [...boxes(), { x: 96, y: 152, x1: 124, y1: 188 }];
+  squared(row, 1000, () => true);
+  assert.deepEqual(at(row), [...begun, 96]);
 });
 
 test("what a line says: each character once, a space where there is room for one between letters, and how sure of its digits", () => {
@@ -50,7 +59,28 @@ test("what a line says: each character once, a space where there is room for one
   const apart = new Uint8Array(400).fill(1);
   apart.fill(0, 170, 200);
   assert.deepEqual([read("ab", 0.99, apart).text, read("ab").text, read("云a", 0.99, apart).text], ["a b", "ab", "云a"]);
+  // a stroke or a "#" between words has room about it, one within a word, a day or before an amount has none that counts
+  const gaps = (text: string, ...at: number[]): string => {
+    const columns = new Uint8Array(400).fill(1), one = 400 / text.length;
+    for (const n of at) columns.fill(0, Math.round((n - 0.6) * one), Math.round(n * one));
+    return read(text, 0.99, columns).text;
+  };
+  assert.deepEqual([gaps("ab-ab", 2, 3), gaps("ab#12", 2), gaps("ab-ab"), gaps("a-ba", 2), gaps("-25.50", 1), gaps("2026-03-01", 4, 5, 7, 8)], ["ab - ab", "ab #12", "ab-ab", "a-ba", "-25.50", "2026-03-01"]);
   assert.deepEqual(partsOf(Uint8Array.from({ length: 240 }, (_, x) => Number((x >= 10 && x < 90) || (x >= 100 && x < 120) || (x >= 160 && x < 190) || x === 230))), [[10, 119], [160, 189]]);
+});
+
+test("the line a table is ruled with is no ink: its words still have room between them, and letters near it lose nothing", async () => {
+  const said = async (ruled: readonly (readonly [number, number])[], falls = 0): Promise<string> => {
+    const picture = blank(1300, 640);
+    // two words of two letters, with a stem and an arm each, in a line 48 dots high
+    for (const [x, x1] of [[84, 198], [202, 270], [306, 412], [416, 530]] as const) ink(picture, x, 112, x1, 118), ink(picture, x + 36, 112, x + 48, 136);
+    for (const [y, tall] of ruled) for (let x = 60; x < 560; x++) ink(picture, x, y + Math.round((x - 60) * falls), x + 1, y + Math.round((x - 60) * falls) + tall);
+    const run: Run = async (which, _input, [, , h, w]) => (which === "find" ? { data: mapOf(w, h, [[100, 112, 515, 136]].map((box) => box.map((n) => Math.round((n * w) / 1300)) as [number, number, number, number])), dims: [1, 1, h, w] } : saying("abab"));
+    const [piece] = await readPicture(picture, run, KNOWN);
+    return piece!.text;
+  };
+  assert.equal(await said([]), "ab ab");
+  assert.deepEqual([await said([[142, 2]]), await said([[107, 1]]), await said([[106, 1], [142, 2]]), await said([[141, 1]], 0.004)], ["ab ab", "ab ab", "ab ab", "ab ab"]);
 });
 
 test("a picture: its lines read from the top down, each told as it is read, and only those asked for", async () => {
@@ -82,6 +112,21 @@ test("a line with a digit it is not sure of is looked at twice more: two that ag
   assert.deepEqual(await of([["-16.27", 0.85], ["-16.21", 0.9], ["-16.21", 0.9]]), ["-16.21", false, 3]);
   assert.deepEqual(await of([["-16.27", 0.85], ["-16.21", 0.9], ["-16.27", 0.9]]), ["-16.27", false, 3]);
   assert.deepEqual(await of([["-16.27", 0.6], ["-16.21", 0.9], ["-16.24", 0.9]]), ["-16.27", true, 3]);
+});
+
+test("a part of a picture is never asked for past the picture's edge: Safari would draw nothing of it", () => {
+  const picture = { width: 1978, height: 2560 } as ImageBitmap, asked = (part: readonly [number, number, number, number], onto: readonly [number, number, number, number]): number[][] => {
+    const drawn: number[][] = [];
+    drawPart({ drawImage: (_, ...how) => drawn.push(how) }, picture, part, onto);
+    return drawn.map((how) => how.map((n) => Math.round(n * 1000) / 1000));
+  };
+  // a photograph made smaller, whose height does not come out even: 2560.42 of its 2560 rows
+  assert.deepEqual(asked([0, 0, 1978, 1864 / (1440 / 1978)], [0, 0, 1440, 1864]), [[0, 0, 1978, 2560, 0, 0, 1440, 1863.701]]);
+  assert.deepEqual(asked([100, 200, 300, 50], [10, 0, 150, 25]), [[100, 200, 300, 50, 10, 0, 150, 25]]);
+  // a line at the very top, or the foot, and the end of one at the right
+  assert.deepEqual(asked([1900, -20, 100, 60], [0, 0, 200, 120]), [[1900, 0, 78, 40, 0, 40, 156, 80]]);
+  assert.deepEqual(asked([0, 2540, 100, 40], [0, 0, 100, 40]), [[0, 2540, 100, 20, 0, 0, 100, 20]]);
+  assert.deepEqual(asked([0, 2600, 100, 40], [0, 0, 100, 40]), []);
 });
 
 test("a long picture goes in parts that cover it, each row's line read in one of them", () => {

@@ -24,7 +24,7 @@ import { afterSaving, cameIn, type Came } from "../../../src/app/saving";
 import { parted } from "./sentence";
 import type { Account, AccountKind, CsvLayout, ParsedStatement, Txn } from "../../../src/core/model";
 import type { PdfPage } from "../../../src/core/pdftext";
-import { putRight } from "../../../src/core/shots";
+import { keyOf, putRight } from "../../../src/core/shots";
 import { repeatsName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
@@ -44,7 +44,7 @@ import { MaybeHeld } from "./MaybeHeld";
 import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
-import { isPicture, notesOf, readPictures, type Went } from "./pictures";
+import { isPicture, notesOf, pagesRead, readPictures, type Went } from "./pictures";
 import { type Keys, readWhole, type Whole } from "./reading";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
 import { Statements } from "./Statements";
@@ -302,12 +302,12 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     setStep({ ...now, why: undefined, statement, shown, alsoNew: now.alsoNew.filter((i) => shown.rows[i]?.status === "likely") });
   };
 
-  /** Pictures of a payment app's bill, read on this device; what is on them is then a statement like any other. */
-  const takePictures = async (files: readonly File[], here: () => boolean, went: (now: Went) => void): Promise<Reading> => {
+  /** Pictures of a payment app's bill or of a bank's statement, read on this device; what is on them is then a statement like any other. */
+  const takePictures = async (files: readonly File[], here: () => boolean, went: (now: Went) => void): Promise<Whole[]> => {
     stop.current?.();
-    const job = readPictures(files, here, went);
+    const job = readPictures(files, hintsFor(), here, went);
     stop.current = job.stop;
-    return (await job.done) ?? { is: "refused", why: "no-picture-reader" };
+    return (await job.done) ?? [{ reading: { is: "refused", why: "no-picture-reader" } }];
   };
 
   /** The zips among them opened first, each with the password the person gives for it. */
@@ -330,7 +330,12 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
       pdfSource.current = null;
       setStep({ at: "shots", now: null });
-      return void takePictures(pictures, here, (now) => setStep({ at: "shots", now })).then((reading) => { if (here()) went(undefined, reading); });
+      return void takePictures(pictures, here, (now) => setStep({ at: "shots", now })).then((wholes) => {
+        if (!here()) return;
+        if (wholes.length > 1) return void takeAll(wholes.map((whole) => ({ whole })));
+        pdfSource.current = wholes[0]!.pages ?? null, pdfSaid.current = {};
+        went(undefined, wholes[0]!.reading);
+      });
     }
     if (files.length > 1) return void takeAll([...rest.map((file) => ({ file })), ...(pictures.length ? [{ pictures }] : [])]);
     setStep({ at: "reading", pdf: false });
@@ -339,7 +344,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
 
   /** A PDF's text read again as another kind of account or currency: the same statement of it. */
   const parsePdf = async (pages: readonly PdfPage[], hints: Hints, target: Target, selected: ParsedStatement): Promise<void> => {
-    const reading = await readIn({ op: "pages", pages, hints: { ...hints, ...pdfSaid.current } });
+    const reading = await pagesRead(pages, { ...hints, ...pdfSaid.current });
     if (!alive.current) return;
     const same = reading.is === "read" ? reading.statements.filter((item) => item.account.last4 === selected.account.last4) : [];
     if (reading.is === "read" && same.length === 1) return void took(reading, same[0]!, target);
@@ -412,9 +417,16 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     for (const [n, one] of chosen.entries()) {
       const show = (): void => list(items, { n: n + 1, of: chosen.length });
       show();
-      const whole: Whole | null = one.whole ?? (one.pictures ? { reading: await takePictures(one.pictures, here, () => undefined) } : one.file ? await readWhole(one.file, hintsFor(), here, undefined, keysFor(show)) : { reading: { is: "refused", why: "malformed" } });
+      // (pictures can be of several statements)
+      const wholes = one.pictures ? await takePictures(one.pictures, here, () => undefined) : [];
+      const whole: Whole | null = one.whole ?? wholes[0] ?? (one.file ? await readWhole(one.file, hintsFor(), here, undefined, keysFor(show)) : { reading: { is: "refused", why: "malformed" } });
       const made = whole && here() ? await itemsOf(whole, places[n]!, here) : null;
       if (!made) return;
+      for (const more of wholes.slice(1)) {
+        const also = await itemsOf(more, { ...places[n]!, key: ++keys.current }, here);
+        if (!also) return;
+        made.push(...also);
+      }
       items = items.flatMap((item) => (item.key === places[n]!.key ? made : [item]));
     }
     // (all of them read: what they say of each other, too)
@@ -687,7 +699,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               if (right) return rest.length ? setStep({ ...step, questions: rest }) : show(step.target, step.statement, step.layout, step.text);
               const layout = now.layout && (date ? withDateOrder(now.layout, now.layout.dateStyle === "DMY" ? "MDY" : "DMY") : (flipped(now.layout) ?? now.layout)), hints = hintsFor(now.target);
               setStep({ at: "reading", pdf: !layout });
-              void (layout ? readIn({ op: "again", text: now.text ?? "", layout, hints }) : readIn({ op: "pages", pages: pages ?? [], hints: { ...hints, ...pdfSaid.current } })).then((again) => {
+              void (layout ? readIn({ op: "again", text: now.text ?? "", layout, hints }) : pagesRead(pages ?? [], { ...hints, ...pdfSaid.current })).then((again) => {
                 if (!alive.current) return;
                 // (of a PDF with several accounts in it, the one that was asked about)
                 const all = again.is === "read" ? again.statements : [], one = all.length === 1 ? all[0] : all.find(({ account, lines }) => account.last4 === now.statement.account.last4 && lines.length === now.statement.lines.length);
@@ -973,6 +985,12 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         </ol>
       </details>
       <details class="chart-details drop-help">
+        <summary>{t("importPaperTitle")}</summary>
+        <ol class="drop-help-steps">
+          {(["importPaper1", "importPaper2", "importPaper3"] as const).map((step) => <li key={step}>{t(step)}</li>)}
+        </ol>
+      </details>
+      <details class="chart-details drop-help">
         <summary>{t("importAppsTitle")}</summary>
         <ol class="drop-help-steps">
           {(["importApps1", "importApps2", "importApps3", "importApps4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
@@ -1178,7 +1196,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
   const currency = statement.account.currency;
   const taken = shown.rows.filter((_, i) => takes(shown, i, step)), taking = taken.length;
   // (read from pictures: said beside each line, and checked against what the app itself says)
-  const shots = notesOf.get(statement.lines), moves = new Set<string | null>(book.categories.filter((c) => c.kind === "transfer").map((c) => c.id));
+  const shots = notesOf.get(statement.lines), bill = shots?.bill, unsure = shots && !bill ? [...shots.where.values()].filter((one) => one.unsure).length : 0, moves = new Set<string | null>(book.categories.filter((c) => c.kind === "transfer").map((c) => c.id));
   const r = shown.reconciliation;
   const own = new Set(book.aliases.map((alias) => alias.name));
   const fills = new Map(shown.fills.map((fill) => [fill.id, fill.category]));
@@ -1200,18 +1218,19 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       {"held" in step.target && step.target.because !== "number" && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
         <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: heldName(step.target.held.name), held: step.target.held.last4 })}</Note>
       )}
-      {shots ? (
-        <ShotsFacts statement={statement} notes={shots} lines={[...held, ...taken.map((row) => row.line)]} />
+      {bill ? (
+        <ShotsFacts statement={statement} notes={shots!} bill={bill} lines={[...held, ...taken.map((row) => row.line)]} />
       ) : statement.off !== undefined ? (
         <Note tone={statement.off ? "warn" : "done"}>{t(statement.off ? "previewSumsOff" : "previewSums", { amount: amountText(statement.off, currency) })}</Note>
       ) : r.status === "reconciled" ? (
         <Note tone="done">{t("previewReconciled")}</Note>
       ) : r.status === "mismatch" ? (
-        <Note tone="warn">{t("previewMismatch", { amount: moneyText(Math.abs(r.difference), currency) })}</Note>
+        <Note tone="warn">{t(shots ? "shotsMismatch" : "previewMismatch", { amount: amountText(Math.abs(r.difference), currency) })}</Note>
       ) : (
-        <Note>{t("previewUnchecked")}</Note>
+        <Note>{t(shots ? "shotsUnchecked" : "previewUnchecked")}</Note>
       )}
-      {statement.unread > 0 && !shots && <Unread statement={statement} adds={r.status === "reconciled"} />}
+      {unsure > 0 && <Note tone="warn">{t("shotsDoubt", { n: unsure })}</Note>}
+      {statement.unread > 0 && !bill && <Unread statement={statement} adds={r.status === "reconciled"} />}
       {statement.warnings.includes("pending-left-out") && <p class="hint">{t("previewPending")}</p>}
       {statement.warnings.includes("investment-left-out") && <p class="hint">{t("previewInvestment")}</p>}
       <p class="hint">{sentences(countsText(shown.counts), ...(taking > 0 && shown.fills.length > 0 ? [t("previewFillsToo", { n: shown.fills.length })] : []))}</p>
@@ -1240,7 +1259,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
                 <span>{t("rowAlsoNew")}</span>
               </label>
             )}
-            {shots && row.status !== "exact" && <ShotLine line={row.line} name={merchantText(said, own)} notes={shots} left={left} leave={() => toggle(i, "without")} put={(to) => {
+            {shots && row.status !== "exact" && <ShotLine line={row.line} at={keyOf(row.line, i)} currency={currency} name={merchantText(said, own)} notes={shots} left={left} leave={() => toggle(i, "without")} put={(to) => {
               const right = putRight({ statement, where: shots.where }, i, to);
               notesOf.set(right.statement.lines, { ...shots, where: right.where });
               amend(right.statement);
