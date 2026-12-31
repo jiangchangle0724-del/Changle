@@ -19,7 +19,7 @@
 
 腰硬的、老人小孩可以让自己的横杆高两格：开局前点一下小人打开，每一杆都是大家两杆以前的角度（盲仰和真杆子没有）。
 
-2 到 15 人。单机：手机传着玩，一个一个测；联机：每人一部手机，主人选玩法。手机就是裁判：除了真杆子，开始前必须允许动作感应，测不了角度的手机玩不了（联机这局当观众）。
+2 到 20 人。单机：手机传着玩，一个一个测；联机：每人一部手机，主人选玩法。手机就是裁判：除了真杆子，开始前必须允许动作感应，测不了角度的手机玩不了（联机这局当观众）。
 
 ## 文件
 
@@ -49,7 +49,7 @@
 - `site/tests/limbo-film.test.ts`：回放视频的剧本：换镜头、「过了 / 摔了」、从杆下出来都在拍子上，换画面时条纹正好盖住，仰的角度不跳，总长不到 19 秒。CI 的 `site.yml` 里有它一行。
 - 苹果模拟器：PR 正文写一行 `ios-look: limbo`，贴标签 `ios-look`：Safari 自己玩一局（`site/scripts/ios_look/limbo.js` 装了假传感器）、做一段视频，最后停在一页只有字的纸上：做了多久、每一成几秒、视频多大、什么编码、有没有声音、三张截图；没做成就写为什么，再单独试 Safari 的编码器。（一直在画的页面会让那台机器连照片都拍不下来。）
 - 视频在模拟器里做不出来（那种虚拟机的 H.264 编码器是坏的，见 12-22 深夜那条），要看视频就用这个：`PLAYWRIGHT_BROWSERS_PATH=某个空文件夹 python3 -m playwright install webkit` 在云端装得上 iPhone 那个内核（26.6，WebGL 走软件，能写 H.264 和 AAC），舞台、弹层、整段视频都在里面做过、看过。它和真机不一样的：竖着的时候 `screen.orientation.angle` 说 90；`blob:` 视频有时候放不出来（同一个文件走网址就能放）；没有分享。
-- `site/tests/limbo-figure.test.ts`：3D 小人不穿杆、不穿立柱。用舞台上同一个身体（同样的零件、同样的摆法），每个零件的角和棱上每 4 厘米一个点，照舞台的走法一帧一帧过杆（60 帧和 30 帧，从正好到位、差 2° 的迟滞、躺平三种姿势出发），量每个点离横杆和立柱多远：17 根杆、歪着的杆、前后排、1 到 15 人的站位；还有横杆高度、过杆计划 `planPass`、绕立柱回去的路线、站位 `placesFor` 的数；第 9 段是节日的帽子（圣诞帽、纸帽子）过每一根杆都不碰杆，站在杆后面等的人帽子是立着的；第 10 段是合影里挥手不碰旁边的人和帽子。CI 的 `site.yml` 里有它一行，跑的是每排两头加抽样（CI 上 9 秒）；`FULL=1 npx tsx tests/limbo-figure.test.ts` 跑每个位置每种过法（十分钟），改 `figure.ts` 的姿势、站位、过杆以后跑一遍。
+- `site/tests/limbo-figure.test.ts`：3D 小人不穿杆、不穿立柱。用舞台上同一个身体（同样的零件、同样的摆法），每个零件的角和棱上每 4 厘米一个点，照舞台的走法一帧一帧过杆（60 帧和 30 帧，从正好到位、差 2° 的迟滞、躺平三种姿势出发），量每个点离横杆和立柱多远：17 根杆、歪着的杆、前后排、1 到 20 人的站位；还有横杆高度、过杆计划 `planPass`、绕立柱回去的路线、站位 `placesFor` 的数；第 9 段是节日的帽子（圣诞帽、纸帽子）过每一根杆都不碰杆，站在杆后面等的人帽子是立着的；第 10 段是合影里挥手不碰旁边的人和帽子。CI 的 `site.yml` 里有它一行，跑的是每排两头加抽样（CI 上 9 秒）；`FULL=1 npx tsx tests/limbo-figure.test.ts` 跑每个位置每种过法（十分钟），改 `figure.ts` 的姿势、站位、过杆以后跑一遍。
 - `site/scripts/limbo3d_check.py`：3D 舞台。无头浏览器只会软件画 WebGL，脚本用 `window.__limboGl` 强行要 3D（不要的话就是平面画的那版），单机、联机三部手机、跟着动的杆和歪着过、电视、矮屏都走一遍，读 `window.__limbo3d`（draw calls、三角形、镜头、每个人在哪干什么）并截图到 `$SHOTS` 下 `lb3d-*.png`，自己看。只在 dev 里有的钩子：`window.__limboSlow = 0.1` 放慢，`window.__limboManual = true` 之后用 `__limboRun(秒, 帧率)` 手动走。
 - `site/scripts/watch_test.py limbo`（大屏对话的脚本，林波舞那段归这里）：三部手机加电视，经典两杆再盲仰；手机都开着假传感器，靠仰和超时定过没过；电视上看的是巨字（`P.said`）和舞台上每个人的姿势（`P.poses`）。
 - `site/scripts/party_test.py`（单机和联机）：`limbo` 跑经典、`t_limbo_ease` 和 `t_limbo_ease_online`（横杆高两格：开关、轮到谁横杆在哪、都没过时谁赢、刷新还在、电视上的样子）、`t_limbo_handsfree`（假传感器带朝向：读完翻过来贴胸口自己倒数，翻回去取消，过完自己换人，还贴着上一个人的胸口不算）、`t_limbo_upright`（手机横过来页面自己转回去）、`t_limbo_any_way_up`（手机倒着、横着贴胸口）、`t_limbo_dark`（仰到一半黑屏）、`t_limbo_last_second`（压着点撑完）、`t_limbo_line_online`（过杆时断线、假通）、`t_limbo_tv_comes`（电视中途来了又走，谁出声）、联机三部手机（一部当观众）、盲仰、仰过头和站直校准、最后一个人摔倒；`limbo-variants` 跑稳住、跟着动的杆、歪着过、派对和真杆子，单机联机都有；`limbo-coach` 听提示音；`limbo-band` 听乐队每杆换挡。
@@ -68,6 +68,8 @@
   - 手机把 3D 画面收走两秒还没还回来，换成平面画的舞台（`Scene3D.tsx` 的 `LOST_MS`），以前就一直黑着。
   - 回放视频：声音一包一包地喂给编码器（`src/film/pieces.ts`，木头人的视频也用它）。Linux 上的 Safari 内核把 117 包声音记在同一个时刻，最后一秒多是哑的；真 iPhone 是不是这样不知道，现在怎样都对。写不了声音的浏览器会说明视频是静音的，编码器下载失败再要一次。
   - 十个人以上：合影最后几排站上台阶、错开站，每张脸都看得见；电视上站成长长两排（`places.ts` 的 `abreastFor` 按舞台的形状选一排站几个），名字不再盖住脸。九个人是坐四个站五个。名次比屏幕长时最下面那条淡出（`Standings.tsx`，单机联机共用）。单机罚酒卡写「除了某某，所有人」。电视左下角「还欠一口」那张卡不再盖住这一杆的说明。
+  - 规则也用几百个乱来的晚上跑过（`engine.test.ts`：迟到、说两遍、不说、有人走）：旧规则里有给一个人、甚至给零个人开的杆，新的没有自相矛盾也没有卡住的。
+  - 上线后（#2784）在 changle.ca 上中英文各走一遍：倒着、横着贴，黑屏，十二个人的合影，联机断线三秒。都对。
 - **走过去：仰下去再往前走，真的钻过杆子（2026-12-24，Steve：「不知道 motion 能不能识别到人在走路，我想弄个高难度的 lean back 之后再往前走，像是真的过了那个杆子」）**
   - 能认出来。拿 MHEALTH 数据集九个人胸口传感器的记录试的（走路、站着、坐着、弯腰、抬手、下蹲各一分钟，脚踝的传感器当标准答案）：走路数对 98% 到 100%；同一段走路放慢一半（力气只剩四分之一）还是 99% 到 105%；站着五分钟误数一步；弯腰起来一百次误数一次。量不出走了多远：原地踏步也算，规则页里写明了。
   - 怎么数：把加速度投到重力方向上（手机怎么拿都一样），去掉太慢的晃和太快的抖，往上冲一下超过 0.55 m/s² 就是一步；两步至少隔 0.28 秒；0.4 秒里仰的角度变了 12° 以上是在仰，不是在走（左右晃可以到 24°：仰着走路本来就左右摇）。
@@ -206,6 +208,8 @@
 
 ## 还剩什么
 
+- 可以接着做的一件小事（2026-12-31 想到的，没做）：手机倒着贴在胸口时，朋友看到的字是倒的。`wayUp` 已经知道哪条边朝上，把画面也转 180° 就行（`portrait.ts` 的 `data-turned` 多一种）；要留意手机拿回手里时马上转回来（准备页没有开着传感器的钩子，只有 `useChest`）。
+- 在这台云端机器上跑 WebKit 的联机测试，四个页面都画真 3D 会慢到假传感器数不出步子；把 `getContext("webgl2")` 换成返回空，让它走平面画的舞台，就跑得过来。
 - 解说和教练的声音要 Steve 听（这边听不了，只量了音高、亮度、响度，再让语音识别听写）：线上直接点 `changle.ca/sounds/limbo/hype/zh/godlike.mp3`（中文）、`hype/godlike.mp3`（英文）。中文解说试过六个人声，挑四个做成一段试音发给 Steve 了（12-24，每个声音前面响几下就是几号）：1 现在用的 `English_PassionateWarrior`，2 播报男声 `Chinese (Mandarin)_Male_Announcer`，3 霸道青年 `male-qn-badao`，4 嘴硬朋友 `Chinese (Mandarin)_Stubborn_Friend`；他回一个数字就换。要换：改脚本里的 `VOICES`，再 `gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=<自己的分支> -f 'inputs[what]=hype' -f 'inputs[only]=zh' -F 'inputs[again]=true'`，把推上来的 `claude/limbo-voices-<run_id>` 合进来（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
 - 林波舞的旧分支删完了（2026-12-19）：Steve 先同意删，又点头让 Codex 删，Codex 用一条 `git push origin --delete` 删了 27 个（12-12 那 26 个加记分支状态的 `claude/limbo-branches-note`），`git ls-remote` 核对过，别的对话的 `claude/tv-limbo-modes`、`codex/ui-c2-limbo`、`codex/ui-c10-limbo` 没动。云端会话自己删不了分支（`git push --delete` 被代理 403，GitHub 接口回 not permitted through this proxy），先问 Steve 再交给 Codex 删，没问之前转给 Codex 会被自动审核拦。这个记录本身的分支 `claude/limbo-branches-gone` 合并后还会留着，下次清理时一起删。以后不想攒分支：仓库 Settings → General 勾 Automatically delete head branches（改 GitHub 设置，要 Steve 自己点）。
 - 过杆和跑回去的动作要 Steve 真机看（这边只在无头浏览器里一帧一帧拍过）：过杆时身体贴着杆的下沿过（留 1.5 厘米），挨着立柱的人收一只手臂，过完绕左边立柱小跑回去；看着怪就调 `figure.ts` 的 `CLEAR`（离杆多远）、`PASS_S`（过杆多快）、`BACK_SPEED`（跑多快）。改完跑 `FULL=1 npx tsx tests/limbo-figure.test.ts`。

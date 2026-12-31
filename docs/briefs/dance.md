@@ -4,16 +4,16 @@
 
 ## 它是什么
 
-电视上是一个 3D 舞台：老师在中间的转台上按拍子跳，每个人自己的 3D 团子站在两边，手里的手机（体感）或者手机的摄像头带着它动，每一拍头上蹦出评价，跳完大家站成一排亮星星。一首歌分学、跳、结算三段，学的时候一个动作拆成先看、只练脚（地上有脚印）、只练手、慢慢合、原速，老师开口喊拍；35 个真的舞步拼成 6 套练习舞，每套配一首我们自己写的曲子（电视现场合成）；另外有 25 首热歌（电视上用 YouTube 官方播放器放原版；14 首跳原版舞，5 首新年舞照歌词编，6 首派对金曲跳 MV 里的招牌动作；每首的拍子都在视频里量好了，手机上选了就跳）。投屏到电视的那台设备不用碰：开头点一下出声（iPhone 再点一下视频），之后选歌、开始、暂停都在主人的手机上。大厅里老师轮流穿每首歌的衣服跳两下招牌动作，客人在手机上点想跳的歌，电视和主人都看得到。每跳 3 首提醒喝水，跳了半小时提醒歇一会儿。打碟原计划也用这个底座，后来做在主站里（`site/src/party/dj/`）。
+电视上是一个 3D 舞台：老师在中间的转台上按拍子跳，每个人自己的 3D 团子站在两边，手里的手机（体感）或者手机的摄像头带着它动，每一拍头上蹦出评价，跳完大家站成一排亮星星。一首歌分学、跳、结算三段，学的时候一个动作拆成先看、只练脚（地上有脚印）、只练手、慢慢合、原速，老师开口喊拍；35 个真的舞步拼成 6 套练习舞，加上闪身步一共 7 套，每套配一首我们自己写的曲子（电视现场合成）；另外有 28 首热歌（电视上用 YouTube 官方播放器放原版；17 首跳原版舞，其中三首是第三套广播体操的三套；5 首新年舞照歌词编，6 首派对金曲跳 MV 里的招牌动作；每首的拍子都在视频里量好了，手机上选了就跳）。投屏到电视的那台设备不用碰：开头点一下出声（iPhone 再点一下视频），之后选歌、开始、暂停都在主人的手机上。大厅里老师轮流穿每首歌的衣服跳两下招牌动作，客人在手机上点想跳的歌，电视和主人都看得到。每跳 3 首提醒喝水，跳了半小时提醒歇一会儿。打碟原计划也用这个底座，后来做在主站里（`site/src/party/dj/`）。
 
 ## 文件
 
 - 房间和页面（Worker `party`）：`games/party-server/`
-  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`；哪几拍站着不动 `held.ts`（不扣分）
+  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`（七彩阳光）、`exercise-wd.ts`（舞动青春）、`exercise-ff.ts`（放飞理想），怎么写见 `figure.ts`；哪几拍站着不动 `held.ts`（不扣分）
   - 老师的声音：`src/client/speech.ts`（什么时候说什么）、`voice.ts`（放）、`assets/voice/`（录好的，10 MB）、`voice-times.ts`（每个字在哪）；改了动作的字要重录：`scripts/voice-lines.ts`、`scripts/voice.py`（开头写着怎么跑；漏了测试会说）
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；七支练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
-  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`songfeet.ts` 老歌的动作踩在真的步子上；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
+  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`songfeet.ts` 老歌的动作踩在真的步子上；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`；三套广播体操的动作在 `exercise.ts`、`exercise-wd.ts`、`exercise-ff.ts`，都用 `drill.ts` 写：手臂伸直就一直是直的、绕着肩膀走，踢腿是直腿，弓步重心在前腿，`joins` 是「接着上一个动作的姿势开始」）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
   - 电视画面：`src/client/screen.ts`（算什么时候显示什么）、`src/client/tv/`（字和卡片）；手机画面：`src/client/join.ts`（时钟、体感、判拍）、`src/client/phone/`（样子）；歌的封面和 16 个团子的头像：`scripts/covers.cjs` 用舞台自己画
   - 手机体感：`src/client/motion.ts`、`src/shared/peaks.ts`
   - 电视延迟：主人在大厅点「校准电视延迟」量（party-base 的 `calibrateFromTaps`）；没量过的房间每跳完一首从大家的动作学（`src/server/tally.ts` 的 `learnedShift`，`session.ts` 的 `learnDelay`，party-base 的 `DELAY_LEARNED`）
@@ -229,9 +229,18 @@
   - 停住的那几拍不再算错过：广播体操隔一拍停一拍，闪身步停两拍，以前手不动就丢分。现在停的那拍跟着前一拍算（摄像头照旧看姿势）；金色动作也不会落在停的那拍上。恰恰滑步里「停」的那几拍跟着受益。
   - 手机选歌最上面多一排「全网都在跳」放这三个（`songs.ts` 的 `HOT`，以后换热的改这里）；大厅里老师先秀它们；入口页的海报换成鼓手、财神、校服。
   - 点了名教哪几个动作的歌（`teach`），一个都不会漏了：时间不够就少拆几个，不再整个不教。
+- 12-31 Steve 要「加七彩阳光，舞动青春，和放飞理想」，当天做的：
+  - 第三套广播体操三套齐了，各有各的歌、封面、校服和老师，九节整套，放的都是各自的教学示范片：《七彩阳光》（小学，前一天做的，原来歌名写成「第三套广播体操」，不容易认出来；现在写自己的名字）、《舞动青春》（544 拍，男老师，绿白校服）、《放飞理想》（552 拍，女老师，蓝白校服）。
+  - 手机选歌多一排「第三套广播体操」，三张一屏看全（`songs.ts` 的 `EXERCISES`），在「全网都在跳」下面；`HOT` 只剩科目三和闪身步。
+  - 两套中学操先照文字说明写了一遍，再对着片子半拍一张图全部重写：文字说明有好几处和片子不一样（哪只脚先、哪一拍落脚、手握拳还是伸掌），以片子为准。
+  - 《七彩阳光》从头到尾早了一拍：量的时候认的是最响的那一下，片子里喊「一」在后面一拍。三套都按喊「一」的那一下算（见 `scripts/beats` 和 README）。
+  - 三套一起改好的：手臂往上举时会弯（被「伸不到那么远」和夸张系数挤的），现在笔直；踢腿是直腿；第一拍胯会晃一下、八拍循环的接缝处脚跟会跳一下，都没有了。
+  - 云端的浏览器放不了 YouTube，但放得了 B 站：同一部片子在 B 站有（BV1qE411s7yr），画面和时间都对得上，所以这次没用 Steve 的电脑。
+  - 第三套一共四个版本，还差小学的《希望风帆》，他没要，要了再加。
 
 ## 现在
 
+- 2026-12-31 最多 20 个人（房间与联机的对话改的，Steve 要所有能改的游戏都到 20 个人）：多了 5 种团子（牛油果、海苔、红豆、蜜瓜、海盐，`shared/looks.ts`，头像 `node scripts/covers.cjs people 16` 只画新的）；舞台两边多了站的地方，上课超过 15 个人一排站四个，结算的名单超过 15 行矮一点。用一台大屏、两部手机加 18 个假玩家从大厅跳到结算看过。
 - 已合并：A1 对时、C1 动作库（#95）、C5 学跳流程（#107），动作库有自己的 CI（#106）；11-05 一支舞从学到跳到结算，手机按钮代替传感器（#202）；这份档案和三张 Codex 卡：C2 重写，新写 C3 电视画面、C4 手机画面（#203）。
 - 线上 changle.ca/party 能用按钮跳完整的一支舞。#202 部署后在正式站上用脚本跑过：对时（`timing-check.cjs`：三台手机的时钟误差都不到 1 毫秒，校准量出 179 毫秒，设的是 180，每拍闪光离拍子最多 11 毫秒）；一支真舞（一次性的脚本，没进仓库：音箱端加三台手机，主人选「直接跳」开始「广场初体验」，热身一分钟后房间自己进到跳，两分钟跳完看结果，最后结束房间）。一台每拍点、一台每拍晚 90 毫秒点、一台不点：结算、三个奖、6 次烟花、每台手机自己的那一行都对，页面没有报错。
 - 电视和手机的画面还是「能用」的样子，好看、3 米外看得清是 C3、C4。
@@ -304,9 +313,11 @@
 
 ## 交给别的对话
 
-- 给 平台 · 首页与上线、平台 · 房间与联机（2026-12-31，#2750）：改了你们两个文件里一起跳的话，只动字：`site/src/games/how.ts`（怎么玩）、`site/src/party/dance/link.ts`（桌子转到舞台时的那张卡片），现在写「科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞」。以后歌的数目变了，这两处也要改。
+- 给 平台 · 首页与上线、平台 · 房间与联机（2026-12-31，#2750）：改了你们两个文件里一起跳的话，只动字：`site/src/games/how.ts`（怎么玩）、`site/src/party/dance/link.ts`（桌子转到舞台时的那张卡片），现在写「科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞」。以后歌的数目变了，这两处也要改。（同一天又改了一次，只动数字：26 改成 28。）
 - 给 所有在 GitHub 的 Mac 上截 Safari 图的对话（2026-12-31）：`macos-latest`（现在是 macOS 26.7.3、Safari 27.2）上，Mac 自己的 Safari 什么网页都画不出来，连纯文字文件也是空的，只有底色和滚动条；换成 `macos-15`，字和图片画得出，画布（canvas，2D 和 WebGL 都是）还是画不出，空网页上放几个普通画布也一样。不是我们的页面有问题。iPhone 模拟器里的 Safari 正常。
 - 来自 游戏 · 真心话大冒险（2026-12-31，Steve 要的：抽到「来一个江南style」，短暂切过来教、跳，再回去接着玩）：也用 `/party/act`。你们的文件只动了一处，只在 `/party/act` 当电视、又要人点视频的时候（iPad、Mac 的 Safari）：提示改成一行「点一下左上角的视频，放原曲」，放歌名的时候靠右，不压住歌名；借来的舞每支都是新开的一页，每支都要点，所以不说「只要这一次」（`tv/hud.tsx` 的 `tapSays`、`act.tsx`、`tv/act.css`；`/party/screen` 没变）。歌、卡片和颜色在 `site/src/data/truthGuests.ts`；以后改了一首歌在舞台上的颜色或者拍速，或者不借了，`site/tests/guests.test.ts` 会红，那里跟着改一行就好。加了新歌想让真心话也有，在同一个文件里加歌和题，接在最后。
+- 给 游戏 · 国王游戏（2026-12-31）：第三套广播体操现在是三支，`src/shared/act.ts` 的 `CUTS` 和你们的 `site/src/data/kingDance.ts`、`site/tests/king.test.ts` 我都加好了：`song-qi-cai-yang-guang` 改叫「七彩阳光 · 小学广播体操」，新的 `song-wu-dong-qing-chun`「舞动青春 · 中学广播体操」、`song-fang-fei-li-xiang`「放飞理想 · 中学广播体操」，各跳半分钟、教两个动作。七彩阳光的封面重画了（文件名没变），借去的那一段晚了一拍，正好对上片子里喊的「一」。多了两支舞，`site/tests/engine.test.ts` 里「别的晚上听过的排最后」那条就红了：别的游戏那几道（`play`）一个热度只有九道，原来按「每五道留一道没听过」，刚好只剩一道，第二次就抽到听过的。我把那几道改成每两道留一道（只动测试，国王游戏自己没变），换五种排法都过；以后加舞、加令不会再碰上。
+- 给 游戏 · 真心话大冒险（2026-12-31）：你们的「广播体操」（七彩阳光）照旧能用，`site/tests/guests.test.ts` 过。多了两套中学的，`song-wu-dong-qing-chun`（舞动青春，132 拍）和 `song-fang-fei-li-xiang`（放飞理想，134.5 拍），`/party/act` 也借得出来，想要就在 `site/src/data/truthGuests.ts` 里各加一行。
 - 给 游戏 · 国王游戏（2026-12-30）：一起跳多了两支舞，`src/shared/act.ts` 的 `CUTS` 里我加好了，各跳半分钟、教两个动作：`flash-step`（闪身步·浪子踢球 · Flash Step，安徽花鼓灯 · Anhui Huagudeng，练习舞，自己的曲子）和 `song-qi-cai-yang-guang`（第三套广播体操 · Morning Exercises，七彩阳光）。科目三照原版重做了，借去的那一段改成鞠躬加整整一轮（56 拍）。你们的 `site/src/data/kingDance.ts` 合并时要多两行，不然 `king.test.ts` 会提醒；广播体操适合「全体」。（国王游戏 12-31：两行都加了，#2725；点舞的那张纸也学你们，最上面多一排「全网都在跳」放这三支）
 - 来自 游戏 · 国王游戏（2026-12-30，Steve 要的：国王下旨让几号一起跳江南Style，短暂切过来教、跳，再回去接着玩）：加了借给别的游戏用的一页 `/party/act`（README「A dance lent to another game」；`src/client/act.tsx`、`act-link.ts`、`act.html`、`tv/act.css`、`src/shared/act.ts`、`tests/act.test.ts`）。以后加一首歌，在 `src/shared/act.ts` 的 `CUTS` 写一行（从第几拍跳到第几拍、教哪两个动作），`site/src/data/kingDance.ts` 也加一行，测试会提醒。动了你们几个文件，一起跳自己的样子没变：`stage/dress.ts`、`troupe.ts`（团子可以直接给颜色和帽子）、`stage/places.ts`（很窄的屏幕上三个人以上怎么站）、`stage/show.ts`（同上时镜头退一步；`dressed()`）、`synth.ts`（可以用别的页面借来的声音）、`tube.ts`（可以从歌的中间开始）。`tube.ts` 里还修了一个一起跳自己也有的问题：Safari 和 iPhone 上，视频要了 30 秒以后才点那一下，或者一支舞停下来重新找开头，会当成「没有网」把原曲丢掉、换成伴奏；现在从点的那一刻重新算时间。四个用到歌的检查（`song-yt-check`、`solo-check`、`song-check` 和测试）都过了。接上以后（#2725）又加了三样：`tube.ts` 的 `quiet`（旁边另一块屏幕静音跟着放）；国王戴的皇冠亮一点（只给借来的人，你们自己的皇冠没动）；`party-look` 那次 Safari 实拍也会自己跳一遍 `/party/act`（真 iPhone 模拟器里 3D 正常；那台 Mac 上电视页的截图全是黑的，`/party/screen` 也一样，是截图拍不到，不是页面坏了）。12-31 再加几处小的，都只在 `/party/act`（`tv/act.css`、`act.tsx`）：画不了 3D 的时候，歌名亮着先不画下面那排小人（名字叠在一起了），电视上那排小人让开左边的步骤和歌名、学动作时站到口令上面，右上角不留动作图的空位；闪身步的歌名下面写「安徽花鼓灯」，不写「练习舞」。你们自己的电视页 `/party/screen` 没有 3D 时也有这几处重叠，我没动，要改照抄那几行就行。
 - 来自 游戏 · 藏在人群里（2026-12-24）：重新连接卡住时，手机一直停在「正在重连」。做好了（12-31，`common.ts` 的 `KNOCK_MS`，测试 `tests/line.test.ts`），不用再做。
@@ -326,7 +337,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-31 一起跳: a notice breaks at its comma（这个 PR）
+- 2026-12-31 一起跳: 舞动青春 and 放飞理想, whole, beside 七彩阳光; straight arms and kicks in all three; 七彩阳光's beat put right（这个 PR）
+- 2026-12-31 一起跳: a notice breaks at its comma（#2755）
 - 2026-12-31 一起跳's how-to and table card name the dances people come for（#2750）
 - 2026-12-31 一起跳: everything on the phones fits its screen, a lesson paused on one phone too; a reconnect that hangs is begun again（#2749）
 - 2026-12-30 一起跳: 科目三 as its first video has it, 闪身步·浪子踢球, and the school exercises, every section of them（#2729）
@@ -430,3 +442,4 @@
 - 2026-12-24 把一个动作的课一格一格拍成 49 秒的视频（声音是另外算好的同一段：老师、乐队）发给 Steve。拍的时候看出来：喊到的那个字亮起来时，底色 90 毫秒才变白，字已经变黑，前一两格看不清，改成一起变。页面自己的钟换成假的钟就能这样拍：`performance.now`、`requestAnimationFrame`、定时器和 CSS 动画都按格走（脚本没进仓库）。
 - 2026-12-26 Steve 说「我还要最近很火的科目三， 闪身步浪子踢球。 还有童年回忆的第三套全国中小学生广播体操」；12-30 说「继续……先检查代码、PR 和线上现在是什么状态，再接着把我上一条要求做完……做完测试通过后上线」。查的时候这一条还没开始做，之前的都已经合并、在线上。做了什么见「定过的事」12-26 那条。第三套有好几个版本（小学《七彩阳光》《希望风帆》，中学《放飞理想》《舞动青春》），做的是最多人记得的《七彩阳光》；他要是中学那套再加。
 - 2026-12-31 #2729 上线后在正式站上看截图，发现两处老毛病，都是 12-24 教学拆细以后就在的：一台手机自己学的时候按暂停，四个按钮挤一排，中文断成一个一个的字，英文的最后一个（停下，回去选歌）在屏幕外面；热身时摄像头一说话，下面那排按钮被推出屏幕一截。写了一个把手机页每个画面在 6 种屏幕上量一遍的检查（`fit-check.cjs`），又找出：小 iPhone（SE、mini）准备页上，字被挤成一竖条（那条规矩本来给横放的手机，视频下面那一块在小手机上也一样矮）；跳完以后的小卡片上长歌名被截断；拿过星星的人用英文时，顶上的名字折成两行。都改了：暂停两个两个排，那一排的高度跟着内容走，准备页竖着放时字在画面下面；中文长句在逗号后面断（`src/client/whole.tsx`）；小卡片上长歌名去掉括号里的（`words.ts` 的 `cardName`）。
+- 2026-12-31 早上 Steve 说「加七彩阳光，舞动青春，和放飞理想」。查了：七彩阳光前一天已经上线，只是歌名写的是「第三套广播体操」；两套中学的没有。做了什么见「定过的事」12-31 那条，每个动作照哪部片子学的见 `docs/dance-along.md`。声音只能让识别软件听、画面只能看截图，跳起来像不像要 Steve 说。

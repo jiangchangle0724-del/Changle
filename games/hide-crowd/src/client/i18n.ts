@@ -93,6 +93,11 @@ const S = {
   flavour12: ["黄豆粉", "Kinako"],
   flavour13: ["薰衣草", "Lavender"],
   flavour14: ["芝麻", "Sesame"],
+  flavour15: ["牛油果", "Avocado"],
+  flavour16: ["红豆", "Red bean"],
+  flavour17: ["海盐", "Sea salt"],
+  flavour18: ["桃子", "Peach"],
+  flavour19: ["紫薯", "Purple yam"],
   // the theatre's drill, counted big in the middle of the screen
   drill3: ["三", "3"],
   drill2: ["二", "2"],

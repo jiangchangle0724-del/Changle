@@ -303,6 +303,20 @@ ok(season("2026-12-16", "23:59") === "none" && season("2026-12-17", "00:00") ===
 ok(season("2026-12-27", "00:00") === "nye" && season("2026-12-31", "23:59") === "nye" && season("2027-01-01", "00:01") === "nye" && season("2027-01-03", "23:59") === "nye" && season("2027-01-04") === "none", "New Year's: over midnight, to January 3");
 ok(season("2027-01-26") === "none" && season("2027-01-27") === "cny" && season("2027-02-06") === "cny" && season("2027-02-20") === "cny" && season("2027-02-21") === "none", "Lunar New Year 2027: ten days before it to the lanterns");
 ok(season("2027-07-01") === "none" && season("2027-12-24") === "xmas" && season("2028-01-26") === "cny" && seasonOf(1_000_000) === undefined, "the rest of the year, the years after, and a clock nobody has set");
+/**
+ * Pieces of other games (data/truthGuests.ts) come in between the rest: the third card of a pile, then every fourth, a song, a drawing, a scene
+ * and a small one in turn (so no evening is all songs), never two of a kind running while there's another.
+ */
+const lentWell = (pile: number[], everyday: (i: number) => boolean) => {
+  const at = pile.flatMap((i, n) => (cardAt("dare", i)!.guest ? [n] : []));
+  const last = pile.length - [...pile].reverse().findIndex(everyday);
+  const kind = (n: number) => {
+    const game = cardAt("dare", pile[n])!.guest!.game;
+    return game === "dance" || game === "draw" || game === "act" ? game : "small";
+  };
+  const kinds = at.map(kind);
+  return at.every((n, k) => n === k * 4 + 2 || n >= last) && new Set(kinds.slice(0, 4)).size === 4 && kinds.every((k, i) => !i || k !== kinds[i - 1] || kinds.slice(i).every((x) => x === k));
+};
 for (const kind of ["truth", "dare", "secret"] as const)
   for (const heat of [1, 2, 3] as const) {
     const plain = placesOf(kind, heat, undefined);
@@ -310,26 +324,26 @@ for (const kind of ["truth", "dare", "secret"] as const)
     const world = plain.filter((i) => cardAt(kind, i)!.from);
     ok(world.length >= (kind === "secret" ? 3 : 10) && world.length === WORLD[kind].filter((c) => c.heat === heat).length, `${kind} ${heat}: ${world.length} from around the world`);
     // any other night, dealt from the end: one from around the world, two everyday ones, while they last
-    const usual = woven(plain, (i) => cardAt(kind, i)).reverse();
+    const all = woven(plain, (i) => cardAt(kind, i)).reverse();
+    const usual = all.filter((i) => !cardAt(kind, i)!.guest);
     const abroad = usual.flatMap((i, n) => (cardAt(kind, i)!.from ? [n] : []));
     const everyday = (i: number) => !cardAt(kind, i)!.from && !cardAt(kind, i)!.guest && !cardAt(kind, i)!.season;
     /** (for as long as there are everyday ones to go between) */
     const until = usual.length - [...usual].reverse().findIndex(everyday);
-    // ...and a piece of another game (data/truthGuests.ts) every sixth
-    const lent = usual.flatMap((i, n) => (cardAt(kind, i)!.guest ? [n] : []));
-    ok(kind === "dare" ? lent.length >= 8 && lent.every((n, k) => n === k * 6 + 2 || n >= until) : !lent.length, `${kind} ${heat}: ${lent.length} played with a piece of another game${kind === "dare" ? ", one card in six" : ""}`);
-    ok(new Set(usual).size === plain.length && usual.length === plain.length && abroad.every((n, k) => n === k * 3 || n >= until), `${kind} ${heat}: one card in three comes from elsewhere, the first one too`);
+    const lent = all.length - usual.length;
+    ok(kind === "dare" ? lent >= 20 && lentWell(all, everyday) : !lent, `${kind} ${heat}: ${lent} played with a piece of another game${kind === "dare" ? ", one card in four, of every kind in turn" : ""}`);
+    ok(new Set(all).size === plain.length && all.length === plain.length && abroad.every((n, k) => n === k * 3 || n >= until), `${kind} ${heat}: one card in three comes from elsewhere, the first one too`);
     for (const s of ["xmas", "nye", "cny"] as const) {
       const places = placesOf(kind, heat, s);
       const own = places.filter((i) => cardAt(kind, i)!.season);
       const least = kind === "secret" ? [5, 3, 1][heat - 1] : [10, 6, 3][heat - 1];
       ok(places.length === plain.length + own.length && own.length >= least && own.every((i) => cardAt(kind, i)!.season === s && cardAt(kind, i)!.heat === heat), `${kind} ${heat}: ${own.length} for ${s}`);
       // dealt from the end: the first is the feast's, then one in three while they last, and every card once
-      const pile = woven(places, (i) => cardAt(kind, i)).reverse();
-      const at = pile.flatMap((i, n) => (cardAt(kind, i)!.season && !cardAt(kind, i)!.guest ? [n] : []));
-      const treats = pile.flatMap((i, n) => (cardAt(kind, i)!.guest ? [n] : []));
-      ok(treats.every((n, k) => n === k * 6 + 2 || n >= pile.length - [...pile].reverse().findIndex(everyday)), `${kind} ${heat} ${s}: a piece of another game one in six (${treats.length})`);
-      ok(new Set(pile).size === places.length && pile.length === places.length && at.every((n, k) => n === k * 3), `${kind} ${heat} ${s}: one card in three, the first one too`);
+      const whole = woven(places, (i) => cardAt(kind, i)).reverse();
+      const pile = whole.filter((i) => !cardAt(kind, i)!.guest);
+      const at = pile.flatMap((i, n) => (cardAt(kind, i)!.season ? [n] : []));
+      if (kind === "dare") ok(lentWell(whole, everyday), `${kind} ${heat} ${s}: a piece of another game one in four, of every kind in turn (${whole.length - pile.length})`);
+      ok(new Set(whole).size === places.length && whole.length === places.length && at.every((n, k) => n === k * 3), `${kind} ${heat} ${s}: one card in three, the first one too`);
       const far = pile.flatMap((i, n) => (cardAt(kind, i)!.from ? [n] : []));
       const last = pile.length - [...pile].reverse().findIndex(everyday);
       ok(far.every((n, k) => n >= last || (k < at.length ? n === k * 3 + 1 : k === 0 || n - far[k - 1] >= 2)), `${kind} ${heat} ${s}: and one from around the world right after it, never two running`);

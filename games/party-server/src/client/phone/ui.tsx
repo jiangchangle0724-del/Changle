@@ -8,7 +8,7 @@ import { ROUTINES, METRONOME_ID } from "../../shared/catalog";
 import { lookAt, lookName } from "../../shared/looks";
 import type { Results, Team } from "../../shared/protocol";
 import { buildShow, type Mode } from "../../shared/show";
-import { HOT, SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
+import { EXERCISES, HOT, SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { Hall } from "../hall";
@@ -182,22 +182,24 @@ export function Shelves({ v, d }: P) {
   const mine = v.me?.want;
   const tap = (id: string) => (host ? d.pick(id) : d.want(id));
   const wanted = [...new Set(v.mates.map((m) => m.want).filter((x): x is string => !!x))].sort((a, b) => who(b).length - who(a).length);
-  const row = (title: string, note: string, ids: readonly string[]) =>
+  const row = (title: string, note: string, ids: readonly string[], about?: (id: string) => string) =>
     ids.length > 0 && (
       <section class="shelf" key={title}>
         <h2 class="shelf-title">{title}{note && <span>{note}</span>}</h2>
-        <div class="shelf-row">
-          {ids.map((id) => <SongCard key={id} id={id} mine={!host && mine === id} who={who(id)} onTap={() => tap(id)} />)}
+        <div class={`shelf-row${ids.length === 2 ? " is-two" : about ? " is-three" : ""}`}>
+          {ids.map((id) => <SongCard key={id} id={id} mine={!host && mine === id} who={who(id)} onTap={() => tap(id)} about={about?.(id)} />)}
         </div>
       </section>
     );
-  // (what everybody's dancing has a row of its own: nowhere else)
-  const ids = (f: (s: Song) => boolean) => SONGS.filter((s) => f(s) && !HOT.includes(s.id)).map((s) => s.id);
+  // (what everybody's dancing has a row of its own, and so have the school exercises: nowhere else)
+  const ids = (f: (s: Song) => boolean) => SONGS.filter((s) => f(s) && !HOT.includes(s.id) && !EXERCISES.includes(s.id)).map((s) => s.id);
   const newYear = row(tr("过年就跳这些", "For the New Year"), "", ids((s) => !!s.festive));
   return (
     <div class="shelves picker">
       {host && row(tr("大家想跳", "Asked for"), "", wanted)}
-      {row(tr("全网都在跳", "Viral right now"), tr("还有小时候天天做的那套", "and a schoolyard classic"), HOT)}
+      {row(tr("全网都在跳", "Viral right now"), "", HOT)}
+      {/* (all three in sight at once: the row's name says the rest, so the cards only say whose) */}
+      {row(tr("第三套广播体操", "China's morning exercises"), tr("小时候天天做的那几套", ""), EXERCISES, (id) => (id === EXERCISES[0] ? tr("小学", "Primary") : tr("中学", "Secondary")))}
       {festive && newYear}
       {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive))}
       {row(tr("派对金曲", "Party anthems"), tr("MV 里的招牌动作", "the moves from the videos"), ids((s) => !!s.anthem))}
@@ -273,7 +275,7 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
   const song = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const title = song ? songTitle(song) : r ? routineName(r) : (danceName(id) ?? "");
-  const hot = id === "song-qi-cai-yang-guang" ? tr("童年回忆", "Schoolyard classic") : HOT.includes(id) ? tr("全网都在跳", "Viral") : null;
+  const hot = EXERCISES.includes(id) ? tr("童年回忆", "Schoolyard classic") : HOT.includes(id) ? tr("全网都在跳", "Viral") : null;
   const tags = song ? [hot ?? (song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("MV 招牌动作", "Moves from the video") : tr("原版舞", "Its own dance")), difficultyName(song.difficulty)] : r ? [...(hot ? [hot] : []), difficultyName(r.difficulty)] : [];
   const n = ([0, 1] as const).map((t) => v.mates.filter((m) => m.team === t).length);
   const go = (m: Mode, label: string, note: string, cls: string) => {
@@ -558,7 +560,7 @@ function Calibrating({ v, d }: P) {
 }
 
 function Over({ v, d }: P) {
-  const text = v.over === "noRoom" ? tr("找不到这个房间，看看房间码对不对", "No room with that code: check it on the big screen") : v.over === "full" ? tr("房间满了（最多 15 人）", "The room is full (15 at most)") : v.over === "ended" ? tr("这一场结束了，跳得开心！", "That's a wrap: good dancing!") : tr("加入不了", "Couldn't join");
+  const text = v.over === "noRoom" ? tr("找不到这个房间，看看房间码对不对", "No room with that code: check it on the big screen") : v.over === "full" ? tr("房间满了（最多 20 人）", "The room is full (20 at most)") : v.over === "ended" ? tr("这一场结束了，跳得开心！", "That's a wrap: good dancing!") : tr("加入不了", "Couldn't join");
   return (
     <main class="over">
       <img src={face(v.look, v.over === "ended" ? "-b" : "-a")} alt="" width="400" height="480" />

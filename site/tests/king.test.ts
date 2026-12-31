@@ -225,7 +225,7 @@ ok(danceText(gangnam, 2).en === "Nos. {a} and {b} dance “Gangnam Style” toge
 ok(plainWords(danceText(gangnam, 4), "zh", [2, 3, 4, 7]) === "2、3、4、7号一起跳《江南Style》" && plainWords(danceText(gangnam, 4), "zh", [2, 3], [{ n: 2, name: "小明", color: "" }, { n: 3, name: "Ann", color: "" }, undefined, undefined]).startsWith("小明、Ann、几、几一起跳"), "with their numbers in, and with their names");
 ok(!/[{}]/.test(danceText(gangnam, "all").zh + danceText(gangnam, "all").en), "everyone: no numbers at all");
 const drill = danceById("song-qi-cai-yang-guang")!;
-ok(danceText(drill, "all").zh === "全体起立，国王领操，一起做《第三套广播体操》。" && danceText(drill, 2).zh === "{a}号和{b}号一起做《第三套广播体操》。" && danceText(drill, 1).en === "No. {a} takes the stage and does the “Morning Exercises”.", "exercises are done, not danced");
+ok(danceText(drill, "all").zh === "全体起立，国王领操，一起做广播体操《七彩阳光》。" && danceText(drill, 2).zh === "{a}号和{b}号一起做广播体操《七彩阳光》。" && danceText(drill, 1).en === "No. {a} takes the stage and does the “Colorful Sunshine” exercises.", "exercises are done, not danced");
 const small = offerThree(3, 1, [], rand);
 ok(small.length === 3 && small.every((c) => c.people === 1), "a table with one number to call gets orders for one");
 
@@ -263,16 +263,16 @@ for (const lang of ["zh", "en"] as const) {
 const even = linesOf(["a", "b", "c", "d", "e"].map((s) => ({ s, glue: false, gap: false })), [3, 3, 3, 3, 3], 0, 12);
 ok(even.length === 2 && even[0].length === 3, `two lines, as even as they go: ${JSON.stringify(even)}`);
 const titled = (x: string) => pieces(x).filter((w) => /[《》]/.test(w)).join("|");
-ok(titled("国王领操，一起做《第三套广播体操》") === "《第三套广播体操》" && titled("一起跳《闪身步·浪子踢球》，跳完再说") === "《闪身步·浪子踢球》" && titled("一起跳《The Ketchup Song》") === "《The|》", `a title isn't cut in two, unless it has spaces: ${titled("一起跳《The Ketchup Song》")}`);
+ok(titled("国王领操，一起做广播体操《七彩阳光》") === "《七彩阳光》" && titled("一起跳《闪身步·浪子踢球》，跳完再说") === "《闪身步·浪子踢球》" && titled("一起跳《The Ketchup Song》") === "《The|》", `a title isn't cut in two, unless it has spaces: ${titled("一起跳《The Ketchup Song》")}`);
 
 // 6. colours and hats
-const crowd = people(15).map((id) => ({ id }));
-ok(new Set(PEOPLE).size === 15 && new Set(Object.values(spread(crowd, () => PEOPLE[3]))).size === 15, "fifteen people who'd all be one colour: fifteen colours");
+const crowd = people(20).map((id) => ({ id }));
+ok(new Set(PEOPLE).size === 20 && new Set(Object.values(spread(crowd, () => PEOPLE[3]))).size === 20, "twenty people who'd all be one colour: twenty colours");
 const two = spread([{ id: "x", c: PEOPLE[4] }, { id: "y", c: PEOPLE[7] }, { id: "z", c: PEOPLE[4] }], (p) => p.c);
 ok(two.x === PEOPLE[4] && two.y === PEOPLE[7] && two.z !== PEOPLE[4] && two.z !== PEOPLE[7], "someone keeps the colour their face has on the site; whoever would look like them gets another");
 
 ok(HATS.every((h) => (WEARS as readonly string[]).includes(h)), "every hat a guest can choose for a table is there at court");
-ok(new Set(Object.values(dress(crowd))).size === 15, "fifteen who chose nothing: fifteen hats");
+ok(new Set(Object.values(dress(crowd))).size === 20, "twenty who chose nothing: twenty hats");
 const hats = dress([{ id: "x" }, { id: "y", h: "bow" }, { id: "z", h: "santa" }, { id: "w", h: "no-such-hat" }]);
 ok(hats.y === "bow" && hats.z === "santa" && new Set(Object.values(hats)).size === 4, `whoever chose one wears it, and nobody else does ${JSON.stringify(hats)}`);
 
@@ -284,10 +284,10 @@ ok(marks("小明", "小雨", "小雨儿", "老王", "Amy", "amy") === "明小儿
 const seated = byHat(["Steve", "2号", "3号", "Seat 4", "5号楼的老王"].map((name, i) => ({ id: `p${i}`, name })), "zh").map((p) => p.name);
 ok(seated.join() === "Steve,小猫,兔兔,豆苗,5号楼的老王", `seats without names go by their hats: ${seated.join()}`);
 const seats = (n: number) => byHat(Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), "zh").map((p) => p.name).join();
-ok(Array.from({ length: 12 }, (_, i) => i + 3).every((n) => seats(n + 1).startsWith(`${seats(n)},`)), "one more sits down, and nobody else is called anything new");
+ok(Array.from({ length: 17 }, (_, i) => i + 3).every((n) => seats(n + 1).startsWith(`${seats(n)},`)), "one more sits down, and nobody else is called anything new");
 for (const lang of ["zh", "en"] as const) {
-  const all = byHat(Array.from({ length: 15 }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), lang).map((p) => p.name);
-  ok(new Set(all).size === 15 && all.every((x) => !/\d/.test(x) && x.length <= 9), `${lang}: fifteen of them, all different: ${all.join()}`);
+  const all = byHat(Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), lang).map((p) => p.name);
+  ok(new Set(all).size === 20 && all.every((x) => !/\d/.test(x) && x.length <= 9), `${lang}: twenty of them, all different: ${all.join()}`);
 }
 
 // 7. a slow screen

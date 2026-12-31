@@ -311,8 +311,8 @@ function OneDraws({ v, sound }: TvViewProps<DrawView>) {
           <TvBoard rows={rows} unit={tx("分", "pts")} max={6} className="tvdr-scores" />
         ) : (
           <ol className="tvdr-guesses">
-            {/* (one fewer once the hint's kind is up, so the list still fits) */}
-            {v.guesses.slice(v.hint?.kind ? -5 : -6).map((g, i, list) => (
+            {/* (one fewer once the hint's kind is up, and once somebody has it, so the list still fits) */}
+            {v.guesses.slice((v.hint?.kind ? 1 : 0) + (v.solved.length ? 1 : 0) - 6).map((g, i, list) => (
               <li key={g.n ?? `i${v.guesses.length - list.length + i}`} className={g.ok ? "is-ok" : ""}>
                 <SeatFace seat={seat(g.pid)} size={44} />
                 {g.ok ? (

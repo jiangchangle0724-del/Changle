@@ -9,12 +9,17 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const site = fileURLToPath(new URL("../../", import.meta.url));
-const CODE = "PASS";
+// (a new table each time: a server that is already up keeps the last one, at its end)
+const CODE = `P${Array.from({ length: 3 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 23)]).join("")}`;
 const ROOMS = "127.0.0.1:8787";
 const ring = (x, y, r, n = 24) => Array.from({ length: n + 1 }, (_, i) => [Math.round(x + r * Math.cos((i / n) * 6.283)), Math.round(y + r * Math.sin((i / n) * 6.283))]);
 const on = (page) => `.dg.is-pass[data-page="${page}"]`;
-/** what sticks out of what can be seen of the page (less, with the keyboard up), or is too small for a finger */
-const misfits = `(() => { const v = visualViewport, w = document.documentElement.clientWidth; return [...document.querySelectorAll(".is-pass button, .is-pass input, .is-pass .dg-board")].filter((e) => e.getClientRects().length && !e.matches(".dg-skip, .dg-clock, .dgp-round button")).map((e) => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.left < -1 || r.right > w + 1 || r.top < v.offsetTop - 1 || r.bottom > v.offsetTop + v.height + 1 || (e.tagName !== "DIV" && r.height < 40)).map(([e, r]) => e.className + " " + [r.left, r.top, r.right, r.bottom].map(Math.round)); })()`;
+/**
+ * what sticks out of what can be seen of the page (less, with the keyboard up), or is too small for a finger. (With the
+ * keyboard up an iPhone says the page is pushed up by 310 and gives every place as if it weren't: 2026-12-31, iOS 26.5.
+ * The stage is laid over exactly the part that shows then, so it is measured against the stage, and the pictures show the rest)
+ */
+const misfits = `(() => { const v = visualViewport, w = document.documentElement.clientWidth, up = document.querySelector(".is-typing")?.getBoundingClientRect().top ?? v.offsetTop; return [...document.querySelectorAll(".is-pass button, .is-pass input, .is-pass .dg-board")].filter((e) => e.getClientRects().length && !e.matches(".dg-skip, .dg-clock, .dgp-round button")).map((e) => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.left < -1 || r.right > w + 1 || r.top < up - 1 || r.bottom > up + v.height + 1 || (e.tagName !== "DIV" && r.height < 40)).map(([e, r]) => e.className + " " + [r.left, r.top, r.right, r.bottom].map(Math.round)); })()`;
 
 export default async (h) => {
   // this copy of the site sits down at the server here, not at the real one
@@ -22,6 +27,13 @@ export default async (h) => {
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".js"))) {
     const js = readFileSync(dir + f, "utf8");
     if (js.includes("wss://rooms.changle.ca")) writeFileSync(dir + f, js.replaceAll("wss://rooms.changle.ca", `ws://${ROOMS}`));
+  }
+  // (GitHub's Macs can take a minute over what a phone does in a second: there the table gives everybody four times as long.
+  // Only in that machine's own copy)
+  if (process.env.CI) {
+    const rules = `${site}src/shared/drawPass.ts`;
+    const longer = readFileSync(rules, "utf8").replace(/(export const (?:WORD|DRAW|GUESS)_MS = )([\d_]+);/g, (_, a, n) => `${a}${Number(n.replaceAll("_", "")) * 4};`);
+    writeFileSync(rules, longer);
   }
   const kids = [];
   const run = (...a) => kids.push(spawn("npx", a, { cwd: site, stdio: ["ignore", "inherit", "inherit"], detached: true }));
@@ -63,7 +75,10 @@ async function round(h) {
   await h.open(`/t/${CODE}`, { store: { "lazysusan.name": "苹果" } });
   if (await h.seen(".join-card .btn-primary", 15000)) await h.tap(".join-card .btn-primary");
   h.check(await h.seen(".lobby, .dg", 20000), "sits at the table");
-  if (!h.check(await h.seen(`${on("word")} .draw-choice`, 40000), "传画 begins: three words")) return;
+  if (!h.check(await h.seen(`${on("word")} .draw-choice`, 90000), "传画 begins: three words")) {
+    h.say("     instead:", await h.js(`(document.querySelector(".dg, .lobby, #root")?.className ?? "nothing") + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 300)`));
+    return void (await h.shot("1-no-words"));
+  }
   await h.calm();
   await fits("choosing");
   await h.shot("1-words");
@@ -113,10 +128,15 @@ async function round(h) {
   await h.wait(1600);
   await h.shot("9-lighting-up");
   h.check(await h.seen(".dgp-took", 12000), "and what it was taken for");
+  // the page has gone quiet, and then somebody laughs. (A laugh is over before a picture of the glass is taken, so the
+  // loudest since the first tap is kept)
+  const quiet = await h.until(`(window.touchHeard?.lately() ?? 0) < 0.01`, 4000);
+  await h.js(`(() => { window.passLoud = 0; const f = () => { passLoud = Math.max(passLoud, window.touchHeard?.lately() ?? 0); requestAnimationFrame(f); }; f(); })()`);
   for (let i = 0; i < 4; i++) await h.tap(".dgp-ha");
+  await h.wait(300);
+  const loud = await h.js("passLoud");
+  h.check(loud > 0.002, `the laugh can be heard (${loud.toFixed(3)}${quiet ? "" : ", but it wasn't quiet before"}; ${await h.js(`window.touchHeard?.states().join() ?? ""`)})`);
   await h.shot("10-laughing");
-  const loud = await h.loud(1200);
-  h.check(loud > 0.002, `the laugh can be heard (${loud})`);
   h.check(await h.seen(".dgp-whole", 40000), "the whole of it");
   await h.wait(3200);
   await fits("the whole of it");
@@ -126,9 +146,12 @@ async function round(h) {
   if (!h.check(await h.seen(".st, .lap-end", 120000), "the round's end")) return;
   await h.wait(6000);
   await h.shot("12-the-street");
-  await h.drag(".st", [[-60, 0], [-190, 0]], 260);
-  await h.wait(2500);
-  await h.shot("13-one-of-them");
+  // (a phone without a graphics chip has a gallery there, and no street)
+  if (await h.seen(".st", 1000)) {
+    await h.drag(".st", [[-60, 0], [-190, 0]], 260);
+    await h.wait(2500);
+    await h.shot("13-one-of-them");
+  }
   h.say("errors on the page:", JSON.stringify(await h.errors()));
   h.check(!(await h.errors()).length, "and nothing went wrong on the page");
 }

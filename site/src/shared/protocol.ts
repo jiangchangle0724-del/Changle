@@ -37,9 +37,8 @@ import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
-export const MAX_SEATS = 15;
-/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
-export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
+/** Chairs at a table, whatever is on it (Steve, 2026-12-31: twenty; it was fifteen). A game may take fewer at a time: `maxPlayers` in games/registry.ts. */
+export const MAX_SEATS = 20;
 
 export type GameId =
   | "truth"
@@ -289,7 +288,24 @@ export type TruthTally = { t?: number; d?: number; s?: number; p?: number; n?: n
  * 串场: a piece of another game, played in the middle of this one (data/truthGuests.ts): which, where it plays (the big screens, or the
  * phone of `by`), since when, and whether somebody has asked it to get on with it (the lesson skipped).
  */
-export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean };
+export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean; /** whatever is left to chance in it, the same on every screen */ seed?: number; live?: TruthLive };
+/**
+ * ...and one that their phone plays while every other screen follows (你画我猜, 戏精大赏): how far along it is, as that phone says.
+ * `draw`: they are drawing, until `ends`; `won`, `lost`: somebody has got it, or nobody did. `play`: the play is on; `bow`: it's over, and they take their bow.
+ */
+export type TruthLive = {
+  step: "draw" | "won" | "lost" | "play" | "bow";
+  /** since when, on the table's clock */
+  at: number;
+  ends?: number;
+  /** how long the word is, while they guess: its characters (and letters among them), and the English as blanks */
+  hint?: { zh: number; latin: number; en: string };
+  /** ...and the word, once it's out */
+  word?: T;
+  /** the line the play is on, and who has the other part */
+  line?: number;
+  with?: string;
+};
 /** How it went: over, or (憋住别笑, 顶住了) held out or not. */
 export type TruthShown = "done" | "won" | "lost";
 export type TruthView = {
@@ -654,6 +670,8 @@ export type DrawView = {
 export const DRAW_GUESS_MAX = 40;
 /** 你画我猜: one round's clock, online as on one phone (the game's card says a minute). */
 export const DRAW_ROUND_MS = 60_000;
+/** ...and in 真心话大冒险, where it is borrowed for a dare: 3, 2, 1 before the clock runs, which starts with the count. */
+export const TRUTH_DRAW_COUNT_MS = 2100;
 
 /** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
@@ -1912,8 +1930,11 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
+  /**
+   * `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint.
+   * `many`: this page takes several messages at once, a list of them in one (a page from before 2026-12-31 gets each by itself).
+   */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string; many?: boolean }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   /** from a big screen: nothing can be heard from it (nobody has tapped it yet, or its sound is off), or now it can */

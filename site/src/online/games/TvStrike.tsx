@@ -4,7 +4,7 @@ import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { Stand } from "../../party/stand/Stand";
 import { Alone } from "../../party/strike/play";
-import { BEST, endTitle, HOUSE, modeLine, MODE_NAME, SIDE_COLOR, sideName, sizeName } from "../../party/strike/say";
+import { BEST, endTitle, HOUSE, lookOn, modeLine, MODE_NAME, SIDE_COLOR, sideName, sizeName } from "../../party/strike/say";
 import type { Ears } from "../../party/strike/scene";
 import { Blind, Plate, useTable } from "../../party/strike/Table";
 import type { Match } from "../../party/strike/together";
@@ -70,6 +70,7 @@ function Forges({ v, sound }: { v: StrikeView; sound: boolean }) {
   }, [top, scene, sound, v.match]);
 
   const together = TOGETHER[v.mode];
+  const out = players.filter((p) => !v.sides[p.id]).map((p) => p.name);
   const house = HOUSE[v.who][lang];
   const names: [string, string] = [sideName("gold", zh), sideName("jade", zh)];
   const who = (i: number) => {
@@ -93,6 +94,7 @@ function Forges({ v, sound }: { v: StrikeView; sound: boolean }) {
             {sizeName(v.n, together, zh)}
             {2 * v.n > players.length && (zh ? `，空炉口由${house}来打` : `, the ${house.toLowerCase()} fills in`)}
           </p>
+          {out.length > 0 && <p className="sk-tv-out">{lookOn(out, false, zh)}</p>}
         </div>
       )}
       {v.phase !== "ready" && !done && hud && (

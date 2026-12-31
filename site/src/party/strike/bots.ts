@@ -59,7 +59,10 @@ export function think(g: Table, i: number, mind: Mind, skill: number, dt: number
   const mz = me * (L + 0.75);
   if (g.mode === LAMP) {
     if (mind.look <= 0 || !mind.lamp) {
-      mind.look = 0.55 - 0.3 * skill + r() * 0.35;
+      // (one bead lights one lantern: the better it is, the sooner it turns to the next, and to one its bead is hot enough for)
+      mind.look = 0.55 - 0.42 * skill + r() * (0.35 - 0.25 * skill);
+      const was = mind.lamp;
+      const T = S.load.length ? g.beads[S.load[S.load.length - 1]].T : 1;
       let best = -1e9;
       for (const l of g.lamps) {
         const far = Math.abs(l.z - mz);
@@ -75,8 +78,9 @@ export function think(g: Table, i: number, mind: Mind, skill: number, dt: number
           (l.own === side ? -2.5 : l.own < 0 ? 0.6 : 1) -
           far * 0.05 -
           Math.abs(l.x - S.x) * (g.n > 1 ? 0.2 : 0.03) -
-          l.h * (l.own === side ? 0 : 0.9) +
-          r() * (1.6 - 0.8 * skill);
+          (l.own === side ? 0 : l.h * 0.3 + (l.h * 0.85 > T ? 1.6 * skill : 0)) -
+          (l === was ? 1.4 * skill : 0) +
+          r() * (1.6 - 1.2 * skill);
         if (v > best) {
           best = v;
           mind.lamp = l;

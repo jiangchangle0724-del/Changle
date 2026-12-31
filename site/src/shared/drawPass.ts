@@ -113,15 +113,17 @@ export const LIGHT_MS = 3200;
 export const DRAWN_MS = LIGHT_MS + 900;
 export const GUESSED_MS = 2500;
 /** a book that's told stays up so long, and longer while people laugh */
-export const toldMs = (books: number) => (books > 6 ? 7500 : 11_000);
+export const toldMs = (books: number) => (books <= 6 ? 11_000 : books <= 10 ? 7500 : 5500);
+/** With many books to tell, every page has less time: twenty of them take six minutes, not eleven. */
+export const pace = (books: number) => (books <= 6 ? 1 : books <= 10 ? 0.85 : 0.7);
 export const LAUGH_MS = 3500;
 export const TOLD_MOST_MS = 40_000;
 
 /** How long a page is up before the next. */
-export const pageMs = (p: PassPage | undefined) => (!p ? COVER_MS : p.ink !== undefined ? DRAWN_MS : p.ok === undefined ? SAID_MS : GUESSED_MS);
+export const pageMs = (p: PassPage | undefined, books = 1) => Math.round(pace(books) * (!p ? COVER_MS : p.ink !== undefined ? DRAWN_MS : p.ok === undefined ? SAID_MS : GUESSED_MS));
 
-/** Even, so a book ends with what the last one took it for: everybody has it once, up to six; three have it four times between them. */
-export const stepsFor = (n: number) => (n <= 5 ? 4 : 6);
+/** Even, so a book ends with what the last one took it for: up to six people have it once each. Four again when there are many books to tell. */
+export const stepsFor = (n: number) => (n <= 5 || n > 12 ? 4 : 6);
 
 /** the longest somebody's own words may be */
 export const SAID_MOST = 24;

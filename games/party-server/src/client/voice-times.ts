@@ -199,7 +199,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "gb-kick-1": [1.193, 6.294],
    "gb-side-2": [1.164, 5.801],
    "gb-bend-1": [1.197, 6.384],
-   "gb-jump-2": [1.065, 5.39]
+   "gb-jump-2": [1.065, 5.39],
+   "ff-stretch-1": [1.214, 6.048],
+   "ff-chest-2": [1.253, 5.892],
+   "ff-kick-1": [1.193, 5.947],
+   "ff-side-1": [1.166, 5.853],
+   "ff-twist-2": [1.158, 5.814],
+   "ff-jump-1": [1.17, 5.925]
   }
  },
  "zh-m": {
@@ -418,7 +424,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hg-kick-l": [1.361, 6.615],
    "hg-bear": [1.508, 6.603],
    "hg-sway": [1.351, 6.225],
-   "hg-tiger": [1.017, 6.502]
+   "hg-tiger": [1.017, 6.502],
+   "wd-stretch-1": [1.29, 5.723],
+   "wd-chest-2": [1.267, 6.099],
+   "wd-kick-1": [1.262, 6.171],
+   "wd-side-1": [1.255, 6.052],
+   "wd-twist-1": [1.225, 5.908],
+   "wd-jump-1": [1.258, 6.157]
   }
  },
  "en-f": {
@@ -620,7 +632,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "gb-kick-1": [0.598, 5.623],
    "gb-side-2": [0.858, 6.111],
    "gb-bend-1": [0.896, 6.18],
-   "gb-jump-2": [0.91, 4.735]
+   "gb-jump-2": [0.91, 4.735],
+   "ff-stretch-1": [0.684, 5.894],
+   "ff-chest-2": [0.945, 6.066],
+   "ff-kick-1": [0.598, 5.923],
+   "ff-side-1": [0.858, 5.989],
+   "ff-twist-2": [0.657, 5.89],
+   "ff-jump-1": [0.647, 5.414]
   }
  },
  "en-m": {
@@ -839,7 +857,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hg-kick-l": [1.102, 6.224],
    "hg-bear": [0.904, 6.602],
    "hg-sway": [1.495, 5.976],
-   "hg-tiger": [0.993, 6.536]
+   "hg-tiger": [0.993, 6.536],
+   "wd-stretch-1": [0.803, 6.132],
+   "wd-chest-2": [1.147, 6.056],
+   "wd-kick-1": [0.74, 5.424],
+   "wd-side-1": [0.97, 5.514],
+   "wd-twist-1": [0.766, 6.28],
+   "wd-jump-1": [0.811, 5.803]
   }
  }
 };

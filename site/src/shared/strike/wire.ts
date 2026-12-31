@@ -13,7 +13,7 @@
  * table out for itself, so a page opened before the change and one opened after it can't play together. The older one hears
  * the newer number and is loaded afresh (link.ts).
  */
-export const WIRE_VERSION = 1;
+export const WIRE_VERSION = 2;
 export const WIRE_MARK = 0x54;
 /** What a message is: words to find each other (JSON), or the game's own (net.ts). */
 export const TALK = 1;

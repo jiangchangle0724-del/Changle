@@ -15,6 +15,8 @@ const WING: readonly (readonly [number, number])[] = [
   [2.10, -1.86],
   [3.02, -1.98],
   [3.80, -1.50],
+  [2.52, -2.92],
+  [3.56, -2.76],
 ];
 
 /** The same on a screen too narrow for that (a phone held upright, act.ts): two side by side close by the coach, and those behind them between their shoulders. Shares of half the width in view. */
@@ -26,6 +28,9 @@ const NARROW: readonly (readonly [number, number])[] = [
   [1.04, -2.70],
   [0.80, -4.20],
   [1.16, -4.60],
+  [0.52, -5.40],
+  [0.92, -6.00],
+  [1.24, -6.60],
 ];
 
 export interface Spot {
@@ -60,25 +65,26 @@ export function wings(sides: readonly (1 | -1)[], wide: number): Spot[] {
   });
 }
 
-/** A lesson: everybody on the coach's right, in rows of three (of two, where three would run off the side), each row between the shoulders of the one before it. */
+/** A lesson: everybody on the coach's right, in rows of three (of two, where three would run off the side; of four, for more than fifteen), each row between the shoulders of the one before it. */
 export function rows(n: number, wide: number): Spot[] {
   if (n > 2 && wide < 1.75) return Array.from({ length: n }, (_, i) => ({ x: Math.max(0.74, wide - 0.76) + (i % 2) * 0.42 - (Math.floor(i / 2) % 2) * 0.2, z: 0.34 - Math.floor(i / 2) * 0.95, s: 0.44 }));
   const from = 1.32;
-  const each = Math.max(0.36, (wide * 0.97 - 0.26 - from) / 2);
+  const across = n > 15 ? 4 : 3;
+  const each = Math.max(0.36, (wide * 0.97 - 0.26 - from) / (across - 1));
   const s = Math.min(n <= 3 ? 0.64 : 0.56, each * 1.1);
   // (a squarer screen: a step nearer the coach, so nobody's cut off at the edge)
-  const last = n >= 3 ? 2 : n === 2 ? 1.5 : 1;
+  const last = n >= 3 ? across - 1 : n === 2 ? 1.5 : 1;
   const near = Math.min(0.34, Math.max(0, from + last * each + s * 0.5 - wide));
   return Array.from({ length: n }, (_, i) => {
-    const row = Math.floor(i / 3);
-    const inRow = Math.min(3, n - row * 3);
-    return { x: from - near + (i % 3) * each + (row % 2 ? each * 0.5 : inRow === 1 ? each : inRow === 2 ? each * 0.5 : 0), z: 0.30 - row * 0.80, s };
+    const row = Math.floor(i / across);
+    const inRow = Math.min(across, n - row * across);
+    return { x: from - near + (i % across) * each + (row % 2 ? each * 0.5 : inRow === 1 ? each : inRow === 2 ? each * 0.5 : 0), z: 0.30 - row * 0.80, s };
   });
 }
 
-/** The results: in a row across the front, a second behind it past eight; the middle kept for the star. */
+/** The results: in a row across the front, a second behind it past eight (as many in each past sixteen); the middle kept for the star. */
 export function bow(n: number, wide: number, star: boolean): Spot[] {
-  const front = Math.min(n, 8);
+  const front = n > 16 ? Math.ceil(n / 2) : Math.min(n, 8);
   const row = (m: number, z: number, gap0: number): Spot[] => {
     const inner = star ? 1.02 : 0.34;
     const each = Math.min(0.78, (wide * (1 - z * 0.06) - inner - 0.28) / Math.max(1, Math.ceil(m / 2) - 0.4));

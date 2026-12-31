@@ -47,7 +47,9 @@ import { gzipSync } from "node:zlib";
 // are made of, was 5 KB of this and grew each time a game was split up better: it is a file of its own now
 // (screens.tsx). In the same change 谁来了 put tonight's people on the front door (2.3 KB: the guests of the
 // online table, their colours and hats).
-const BUDGET = { js: 112, css: 22 };
+// 112 → 112.5 (2026-12-31): main stood at 112.0, so nothing fitted any more. Twenty at a table: those guests have
+// five more colours to come in, and the first fifteen are given first (shared/looks.ts); it adds 0.2.
+const BUDGET = { js: 112.5, css: 22 };
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");

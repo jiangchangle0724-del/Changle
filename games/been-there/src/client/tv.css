@@ -511,6 +511,7 @@ html.on-tv {
 .teams.tv li {
   position: relative;
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: 0.5rem;
   width: 7rem;
@@ -536,13 +537,17 @@ html.on-tv {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (three more on a team at a full table: two lines of names) */
 .teams.tv small {
+  display: -webkit-box;
   overflow: hidden;
   max-width: 100%;
   color: var(--haze);
   font: 600 1.05rem/1.3 var(--font);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .teams.tv .rival-bot {
   position: absolute;

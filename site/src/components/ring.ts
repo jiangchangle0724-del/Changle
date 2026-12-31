@@ -51,8 +51,8 @@ export function spot(u: number) {
   return { x: -RX * Math.sin(a), y: RY * Math.cos(a), k: 0.86 + 0.2 * front, z: Math.round(10 + 80 * front) };
 }
 
-/** How big everyone is, by how many there are: a table for four has room, one for fifteen is a crowd. */
-export const sizeFor = (n: number) => (n <= 4 ? 1.04 : n <= 6 ? 1 : n <= 8 ? 0.94 : n <= 10 ? 0.84 : n <= 12 ? 0.76 : 0.7);
+/** How big everyone is, by how many there are: a table for four has room, one for twenty is a crowd. */
+export const sizeFor = (n: number) => (n <= 4 ? 1.04 : n <= 6 ? 1 : n <= 8 ? 0.94 : n <= 10 ? 0.84 : n <= 12 ? 0.76 : n <= 15 ? 0.7 : 0.6);
 
 /** How wide a name may be: as far as it is to the next one, at the front of the table. */
 export const nameRoom = (n: number) => Math.min(76, Math.floor(whole / n) - 3);

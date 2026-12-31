@@ -16,7 +16,7 @@
  * What a page's end does to a row differs by the program that printed it: it is cut in two (a browser), its cells are set
  * a little up or down from each other, it is pushed apart, or the line that is cut through is printed on both pages.
  */
-import { amountOf, type Cell, cellsOf, type Columns, columnsOf, endAmount, leadingDates, namesApart, plain, runAt, wordsApart } from "./pdfcells";
+import { amountOf, type Cell, cellsOf, type Columns, columnsOf, endAmount, leadingDates, namesApart, plain, runAt, wordsApart, type Written } from "./pdfcells";
 import type { PdfRun } from "./pdftext";
 
 /** A line of a page. `more`: words that go on with the line above, whatever a reader would make of them. */
@@ -121,11 +121,12 @@ function runsOf(line: Line, currency: string, decimal: "." | ","): Run[] {
     const parts: Run[] = [], ends: Run[] = [];
     let [from, to] = [run.text.length - run.text.trimStart().length, run.text.trimEnd().length];
     if (from >= to) return [];
-    for (;;) {
-      const day = leadingDates(run.text.slice(from, to), 1), left = to - day.rest.length;
+    for (let before: Written | undefined; ;) {
+      const day = leadingDates(run.text.slice(from, to), 1, before), left = to - day.rest.length;
       if (!day.dates.length || day.rest === "" || !(/^\s/.test(run.text.slice(left - 1)) || (day.dates[0]!.full && /^\p{L}/u.test(day.rest)))) break;
       parts.push(cut(run, from, left));
       from = left;
+      before = day.dates[0];
     }
     for (;;) {
       const said = run.text.slice(from, to).split(" "), got = said.length > 1 ? endAmount(said, currency, decimal) : null;

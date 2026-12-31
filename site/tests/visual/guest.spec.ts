@@ -224,3 +224,105 @@ test('木头人: the club with everybody in it, and out of it again', async ({ p
   await expect(page.locator('.tg-club')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
 });
+
+/** the wall without its light, as on a phone that can't draw it: CI's machines have no graphics card, and take half a minute over a minute's drawing */
+const flat = (page: Page) =>
+  page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind === 'webgl2' ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof get;
+  });
+
+test('你画我猜: a word only they may see, a minute to draw it, and the card says whether anybody got it', async ({ page }) => {
+  await flat(page);
+  await table(page, { game: 'draw', what: 'word' });
+  await expect(page.locator('.td-guest-foot')).toContainText('你画，大家大声猜');
+  await page.getByRole('button', { name: '开始画' }).click();
+  const draw = page.locator('.tg-draw');
+  await expect(draw).toContainText('只有 Ann 能看');
+  await expect(page.locator('.draw-choice').first(), 'under the lid until they lift it').toBeHidden();
+  await page.getByRole('button', { name: '掀开看看' }).click();
+  const word = (await page.locator('.draw-choice').nth(1).locator('.draw-choice-word').innerText()).replace(/\s/g, '');
+  await page.locator('.draw-choice').nth(1).click();
+  await expect(draw).toHaveAttribute('data-phase', 'draw', { timeout: 15_000 });
+  await expect(draw, 'everybody is looking at this phone now').not.toContainText(word);
+  // the way to look again, for as long as it's held
+  const peek = page.getByRole('button', { name: '按住看画什么' });
+  const eye = (await peek.boundingBox())!;
+  await page.mouse.move(eye.x + 10, eye.y + 10);
+  await page.mouse.down();
+  await expect(peek).toContainText(word);
+  await page.mouse.up();
+  await expect(peek).toContainText('看一眼');
+  const board = (await page.locator('.dg-board').boundingBox())!;
+  await page.mouse.move(board.x + 60, board.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(board.x + 200, board.y + 180, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: '撤销' })).toBeEnabled();
+  await settled(page);
+  await page.getByRole('button', { name: '猜中了', exact: true }).click();
+  await expect(draw).toHaveAttribute('data-phase', 'end', { timeout: 15_000 });
+  await expect(page.locator('.dg-answer')).toContainText(word);
+  await settled(page);
+  await page.getByRole('button', { name: '回到牌上' }).click();
+  await expect(draw).toHaveCount(0);
+  await expect(page.locator('.td-guest-foot')).toContainText('猜中了！');
+  await settled(page);
+  await page.getByRole('button', { name: '做到了' }).click();
+  await expect(page.locator('.td[data-phase="spin"]')).toBeVisible();
+});
+
+test('戏精大赏: the curtain goes up, the lines go back and forth, and they bow', async ({ page }) => {
+  await table(page, { game: 'act', play: 'dumpling' });
+  await expect(page.locator('.td-guest-name')).toHaveText(/最后一个.?饺子/);
+  await page.getByRole('button', { name: '开演' }).click();
+  const act = page.locator('.tg-act');
+  await expect(act).toHaveAttribute('data-step', 'title');
+  await expect(act, 'who plays whom').toContainText('要走的人');
+  await page.getByRole('button', { name: '拉开幕布' }).click();
+  await expect(act).toHaveAttribute('data-step', 'play');
+  const now = page.locator('.tg-act-now');
+  await expect(now).toContainText('你别走！');
+  await expect(now).toHaveAttribute('data-mine', 'true');
+  // (a line is said once: the copy for a screen reader isn't on the screen)
+  await expect(now.locator('.dm-sr')).toHaveCSS('position', 'absolute');
+  const go = page.locator('.tg-act-go .ui-button');
+  await expect(go).toHaveText('轮到对面的人');
+  await go.click({ force: true });
+  await expect(now).toContainText('你都看见了');
+  await expect(now).not.toHaveAttribute('data-mine', '');
+  await page.getByRole('button', { name: '回到上一句' }).click();
+  await expect(now).toContainText('你别走！');
+  for (let i = 0; i < 7; i++) {
+    await settled(page);
+    await go.click({ force: true });
+  }
+  await expect(go).toHaveText('演完了');
+  // nothing runs off the side of its box
+  for (const words of await page.locator('.tg-act-say').all()) expect(await words.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  await settled(page);
+  await go.click({ force: true });
+  await expect(act).toContainText('谁笑了？认罚！');
+  await settled(page);
+  await page.getByRole('button', { name: '回到牌上' }).click();
+  await expect(act).toHaveCount(0);
+  await expect(page.locator('.td-guest-foot')).toContainText('演完了！谁笑了？');
+  await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
+});
+
+test("a drawing for one person's eyes: on the board there is a clock and nothing else", async ({ page }) => {
+  await flat(page);
+  await table(page, { game: 'draw', what: 'skin' }, { heat: 3 });
+  await page.getByRole('button', { name: '开始画' }).click();
+  await page.getByRole('button', { name: '掀开看看' }).click();
+  await page.locator('.draw-choice').first().click();
+  await expect(page.locator('.tg-draw')).toHaveAttribute('data-phase', 'ready');
+  await page.getByRole('button', { name: '准备好了' }).click();
+  await expect(page.locator('.tg-draw')).toHaveAttribute('data-phase', 'draw', { timeout: 15_000 });
+  await expect(page.locator('.dg-pad')).toHaveCount(0);
+  await page.getByRole('button', { name: '不玩了' }).click();
+  await expect(page.locator('.tg-draw')).toHaveCount(0);
+  await expect(page.locator('.td-guest-foot')).toContainText('没画完');
+});

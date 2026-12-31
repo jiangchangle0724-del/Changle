@@ -81,7 +81,7 @@ function Floor({ v, sound }: { v: CrackView; sound: boolean }) {
   return (
     <div className="ck-tv-floor">
       {head ? <h2>{head}</h2> : <p className="ck-tv-line" key={at}>{JOKES[zh ? "zh" : "en"][v.lines[at] ?? 0]}</p>}
-      <ul className="ck-tv-row" data-many={shown.length > 6 || undefined}>
+      <ul className="ck-tv-row" data-many={shown.length > 6 || undefined} data-full={shown.length > 16 || undefined}>
         {shown.map((p) => {
           const seat = players.find((s) => s.id === p);
           if (!seat) return null;

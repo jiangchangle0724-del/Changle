@@ -950,6 +950,10 @@ time (`MAX_PLAYERS` 15), without the round itself getting any bigger.
   hunting and seven tricking a brawl lasts about 134 s, the hot dumpling 204, the crown 160, and one who hits whoever
   is nearest comes first in 15% of rounds (13 by luck).
 * **The floor holds 26 bodies at the most** (`FLOOR_FULL`): eight hunters, seven tricksters and eleven passers-by.
+* **Up to twenty since 2026-12-31** (Steve: every game that can take twenty does; `MAX_PLAYERS` 20). Fifteen or fewer play
+  exactly as before. Past that nobody hunts more than eight at a time either: the others are more tricksters, and there
+  are still eleven passers-by beside them all (`floorFor`: 31 bodies for twenty people). 木头人 takes all twenty and the
+  first eight home go on (20 → 8 → 6 → 4 → 2 → 1). Five more 团子: avocado, red bean, sea salt, peach, purple yam.
 * **木头人 takes them all** (`fieldFor`): nobody has to be told from anybody there. About 90 s.
 * **淘汰挑战赛 starts with it** when they're more than eight: everyone walks across twice, the first eight home go on
   (15 → 8 → 6 → 4 → 2 → 1), then four more stages. 8 to 11 minutes, as before.

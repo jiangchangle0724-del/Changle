@@ -4,7 +4,7 @@
 import type { Then } from "../coach/flow";
 import type { Doing } from "../coach/moves";
 import { signatureOf } from "../../shared/signature";
-import { HOT } from "../../shared/songs";
+import { EXERCISES, HOT } from "../../shared/songs";
 
 /** The lobby's tempo. */
 export const LOBBY_BEAT_MS = 60_000 / 116;
@@ -16,7 +16,7 @@ const EACH = 20;
 
 /** The songs' order: the New Year's ones in their season, what everybody's dancing and the famous dances, everything else after. */
 const NEW_YEAR = ["song-gong-xi-fa-cai", "song-hao-yun-lai", "song-huan-le-zhong-guo-nian", "song-bai-xin-nian", "song-celebration"];
-const FAMOUS = [...HOT, "song-gangnam-style", "song-ymca", "song-hai-cao-wu", "song-macarena", "song-gokuraku-jodo", "song-apt", "song-ketchup", "song-gee", "song-zui-xuan-min-zu-feng", "song-watch-me", "song-ai-ni", "song-cha-cha-slide", "song-cupid-shuffle"];
+const FAMOUS = [...HOT, EXERCISES[0]!, "song-gangnam-style", "song-ymca", EXERCISES[1]!, "song-hai-cao-wu", "song-macarena", EXERCISES[2]!, "song-gokuraku-jodo", "song-apt", "song-ketchup", "song-gee", "song-zui-xuan-min-zu-feng", "song-watch-me", "song-ai-ni", "song-cha-cha-slide", "song-cupid-shuffle"];
 
 export function demoOrder(festive: boolean, wanted: readonly string[]): string[] {
   const rest: string[] = [];

@@ -18,7 +18,7 @@ cd site
 node scripts/autopilot/solo.mjs                    # every one-phone game, a minute each
 node scripts/autopilot/ways.mjs                    # every way out of a one-phone game: back, 大厅, and is the front page alive
 node scripts/autopilot/tables.mjs                  # every game of a table: a big screen and four phones
-SIT=11 node scripts/autopilot/tables.mjs 40 谁是卧底  # with eleven more people who only sit: a full table of fifteen
+SIT=16 node scripts/autopilot/tables.mjs 40 谁是卧底  # with sixteen more people who only sit: a full table of twenty
 node scripts/autopilot/evening.mjs                 # one table all evening, game after game, its memory weighed
 SAY=1 node scripts/autopilot/ears.mjs              # who makes a sound with a big screen at the table: only the big screen may; what each played
 node scripts/autopilot/accidents.mjs               # no signal, reloads, somebody late, the host gone
@@ -29,7 +29,7 @@ node scripts/autopilot/film.mjs first 国王游戏       # the first screen of a
 
 The first argument is the seconds for each game, the second the games (`accidents.mjs` takes only the
 games, or `all`). `SIT=6` makes a table of ten in the evening and the accidents too, `SAY=1` prints what each phone
-pressed, `PHONES=6` seats more of them, `ENGINE=chromium` plays in
+pressed, `PHONES=6` seats more of them, `COPY=1` has the ones who only sit do what the second phone does, each a moment later (a vote for somebody else, words of their own), so a full table gets to every page of a round; `ENGINE=chromium` plays in
 Chrome's engine instead of Safari's. `TV=852x342` is an iPhone on its side mirrored to the television, `PHONE=320x568`
 the smallest phone there is, `IN=en` a table that reads English.
 
@@ -42,5 +42,5 @@ a game's screens? Film it before and after. A sheet holds eighteen screens; `FRO
 next ones.
 
 `tables.mjs` leaves a picture of the big screen and of the host's phone
-for each game in `local-shots/autopilot/`: look at them, the script can't. Seven pages with 3D in them on a machine
+for each game in `local-shots/autopilot/`, and one of what was wrong as it saw it (`wrong-…`): look at them, the script can't. Seven pages with 3D in them on a machine
 without a graphics card are slow (`still for 15 s`): that is the machine, not the game.

@@ -104,7 +104,7 @@ test("a date without a year takes the statement's: the latest year that is not p
   // December's lines on January's statement are last year's
   assert.deepEqual(read("Jan. 5, 2027", "Dec. 8", "Dec. 31", "Jan. 2"), ["2026-12-08", "2026-12-31", "2027-01-02"]);
   // a line posted a few days after the statement's date is still this year's; one far past it is last year's
-  assert.deepEqual(read("Oct. 14, 2026", "Oct. 14", "Oct. 20", "Oct. 30"), ["2025-10-30", "2026-10-14", "2026-10-20"]);
+  assert.deepEqual(read("Oct. 14, 2026", "Oct. 14", "Oct. 20", "Nov. 30"), ["2025-11-30", "2026-10-14", "2026-10-20"]);
   // the day before the month, and French months
   assert.deepEqual(read("14 oct. 2026", "17 sept.", "2 oct"), ["2026-09-17", "2026-10-02"]);
   assert.deepEqual(read("2026-10-14", "Sep 17", "Oct2"), ["2026-09-17", "2026-10-02"]);
@@ -281,6 +281,21 @@ test("a bank account's statement says whether it is chequing or savings by the n
     [["Chequing", "3,495.50"], "chequing", undefined],
     [["Chequing 1000000.00"], "chequing", undefined],
   ] as const) assert.deepEqual(accountIn(words), { currency: "CAD", ...(kind ? { kind } : {}), ...(last4 ? { last4 } : {}) }, words.join(" | "));
+});
+
+test("which of two numbers is the month is seen from the period, where the lines leave it open", () => {
+  // two lines of a savings account, both before the 12th: December 5 was May 12
+  const days = (over: string, ...of: string[]) => { const { lines, warnings } = one(readPdfStatement([page(run("Sample Bank", 54, 30, 14), run("Savings account", 54, 48), run(over, 54, 66), run("Date", 54, 100), run("Description", 130, 100), endingRun("Withdrawals", 380, 100), endingRun("Deposits", 470, 100), endingRun("Balance", 560, 100),
+    ...of.flatMap((day, i) => [run(day, 54, 120 + i * 13), run("Transfer from chequing", 130, 120 + i * 13), endingRun("50.00", 470, 120 + i * 13), endingRun(`1,${i + 1}50.00`, 560, 120 + i * 13)]))])); return [lines.map((line) => line.posted), warnings.includes("date-order-guessed")]; };
+  const december = [["2026-12-05", "2026-12-09"], false];
+  for (const [over, first, second] of [
+    ["Statement period: December 1, 2026 to December 31, 2026", "05/12/2026", "09/12/2026"], ["Statement period: December 1, 2026 to December 31, 2026", "12/05/2026", "12/09/2026"], ["Statement period: December 1, 2026 to December 31, 2026", "05/12", "09/12"],
+    ["Statement period: 01/12/2026 to 31/12/2026", "05/12/2026", "09/12/2026"], ["Statement date: December 31, 2026", "05-12-2026", "09-12-2026"], ["Du 1er décembre 2026 au 31 décembre 2026", "05/12/2026", "09/12/2026"],
+    // (a period that leaves it open too is read the way that makes it one, and has the lines in it)
+    ["Statement period: 10/11/2026 to 09/12/2026", "05/12/2026", "09/12/2026"],
+  ] as const) assert.deepEqual(days(over, first, second), december, `${over} // ${first}`);
+  assert.deepEqual(days("Statement period: December 1, 2026 to December 31, 2026", "12/12/2026"), [["2026-12-12"], false], "it makes no difference there, and nothing is asked");
+  assert.deepEqual(days("Your savings", "05/12/2026", "09/12/2026"), [["2026-05-12", "2026-09-12"], true], "where nothing says, the month first, and it is said to be a guess");
 });
 
 test("an account called savings over its table is one where its lines are such an account's; with nothing said, the lines give it its name", () => {

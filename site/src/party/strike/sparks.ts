@@ -34,9 +34,10 @@ export function sparks(max: number) {
     hot[i] = T;
     s.T[i] = T;
   }
-  const step = (dt: number) => {
+  /** `tired`: so many seconds of their lives are taken from them besides. */
+  const step = (dt: number, tired = 0) => {
     for (let i = 0; i < s.n; i++) {
-      life[i] -= dt;
+      life[i] -= dt + tired;
       if (fork[i] < 0 && life[i] > 0) {
         s.x[i] += (s.vx[i] + Math.sin(life[i] * 2 + i) * 0.5) * dt;
         s.z[i] += s.vz[i] * dt;
