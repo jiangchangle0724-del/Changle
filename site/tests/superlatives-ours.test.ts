@@ -1,6 +1,6 @@
 /** 最佳称号 · AI 写你们的奖: what leaves the phone, and the order the titles come in. npx tsx tests/superlatives-ours.test.ts */
 import assert from "node:assert/strict";
-import { dealOut, HABITS, lettered, LIKE } from "../src/party/superlatives/oursLines";
+import { asWords, dealOut, HABITS, inside, lettered, LIKE } from "../src/party/superlatives/oursLines";
 import { twoLines } from "../src/party/superlatives/poster";
 import { partsOf } from "../src/party/superlatives/words";
 import { AWARDS_AI, BREAK } from "../src/shared/awardsAi";
@@ -35,6 +35,23 @@ for (let i = 0; i < 200; i++) {
 }
 assert.equal(starts.size, 3, "and nobody can tell whose turn it is");
 console.log("ok   One about each person first, in no order anybody could guess.");
+
+{
+  // the owner opens the envelope: what the night won't have is struck out, and what he copies has nobody's name in it
+  const { sent, ids } = lettered([p("1", "Mia", "老迟到，还怪 Jay"), p("3", "Jay", "麦霸")]);
+  const awards = [
+    { who: "A", seen: "说在路上，还没出门", zh: "“五分钟|后到”", en: "Five Minutes Away" },
+    { who: "B", seen: "话筒不撒手", zh: "麦霸大王。", en: "King of the Mic" },
+    { who: "any", seen: "", zh: "五分钟后到", en: "Again" },
+    null,
+  ];
+  const lines = inside({ awards }, [{ who: "A", zh: `五分钟${BREAK}后到`, en: "Five Minutes Away" }]);
+  assert.deepEqual(lines.map((l) => l.out), [false, true, true, true]);
+  assert.deepEqual([inside(null, []), inside({ awards: "none" }, [])], [[], []]);
+  const words = asWords({ sent, ids, spicy: true, family: false, ms: 4210, lines: lines.slice(0, 2) });
+  assert.equal(words, "最佳称号：AI 写的奖（2 个人，4.2 秒，辣）\nA：老迟到，还怪 B\nB：麦霸\n\n1. A｜说在路上，还没出门 → “五分钟|后到” = Five Minutes Away\n2. B｜话筒不撒手 → 麦霸大王。 = King of the Mic（没用上）");
+}
+console.log("ok   The owner's look inside: what came of each, and letters for names in what he copies.");
 
 for (const h of [...HABITS, ...LIKE]) for (const l of [h.zh, h.en]) assert.ok(Array.from(l).length <= AWARDS_AI.line, l);
 assert.ok(HABITS.filter((h) => !h.grown).every((h) => !/酒|喝|恋|sip|love|drink/.test(h.zh + h.en)), "what a family table is offered");

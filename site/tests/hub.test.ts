@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Handoff } from "../worker/handoff";
 import Stripe from "stripe";
+import { mailToday } from "../src/account/adminMails";
 import { CARDS } from "../src/data/straightface";
 import { callTo } from "../src/shared/calls";
 import { Hub, type Call } from "../worker/hub";
@@ -1365,8 +1366,8 @@ function fakeStripe(live: boolean) {
   ok("back office: a waiting email change shows and can be cancelled from there");
 
   s.db.prepare("INSERT INTO mails (k, day, n) VALUES ('tuan', ?, 3)").run(new Date().toISOString().slice(0, 10));
-  assert.deepEqual((await overview()).mails, [{ app: "tuan", n: 3 }]);
-  ok("back office: today's mail for the tools, by tool");
+  assert.deepEqual((await overview()).mails, [{ app: "tuan", n: 3, own: 60 }]);
+  ok("back office: today's mail for the tools, by tool, and how many are each one's own");
   await s.settled();
   globalThis.fetch = realFetch;
 }
@@ -1412,10 +1413,10 @@ function fakeStripe(live: boolean) {
     return new Response("{}");
   }) as typeof fetch;
   try {
-    const reminder = { app: "split", to: "Koto@Nowhere.example", by: steve.id, subject: "生日的账", text: "Hi Koto，生日的账还有 $41.44 没转给我。", link: "https://changle.ca/split/abc#v=xyz", lang: "zh" };
+    const reminder = { app: "split", to: "Nora@Nowhere.example", by: steve.id, subject: "生日的账", text: "Hi Nora，生日的账还有 $36.50 没转给我。", link: "https://changle.ca/split/abc#v=xyz", lang: "zh" };
     assert.deepEqual(await hub.notice(reminder), { status: "sent" });
     assert.equal(mails.length, 1);
-    assert.deepEqual(mails[0].to, ["koto@nowhere.example"]);
+    assert.deepEqual(mails[0].to, ["nora@nowhere.example"]);
     assert.equal(mails[0].reply_to, "steve@example.test");
     assert.ok(String(mails[0].text).includes("代「两清」发出"));
     ok("两清's reminder: to an address with no account here, the reply going to the account that asked");
@@ -1424,7 +1425,7 @@ function fakeStripe(live: boolean) {
     s.db.prepare("UPDATE users SET banned = 1 WHERE id = ?").run(steve.id);
     assert.deepEqual(await hub.notice(reminder), { status: "failed", why: "by" });
     s.db.prepare("UPDATE users SET banned = 0 WHERE id = ?").run(steve.id);
-    s.db.prepare("INSERT INTO bans (k, at) VALUES (?, ?)").run("e:koto@nowhere.example", Date.now());
+    s.db.prepare("INSERT INTO bans (k, at) VALUES (?, ?)").run("e:nora@nowhere.example", Date.now());
     assert.deepEqual(await hub.notice(reminder), { status: "failed", why: "to" });
     s.db.prepare("DELETE FROM bans").run();
     assert.equal(mails.length, 1);
@@ -1442,13 +1443,90 @@ function fakeStripe(live: boolean) {
     assert.deepEqual(await hub.notice({ ...told, app: "tuan" }), { status: "failed", why: "to" });
     assert.equal(mails.length, 2);
     ok("两清 tells the account itself: at its own address, with nobody to reply to, and nobody else's");
-    for (let i = 2; i < 20; i++) assert.deepEqual(await hub.notice(reminder), { status: "sent" });
-    assert.deepEqual([await hub.notice(reminder), await hub.notice(told)], [{ status: "full" }, { status: "full" }]);
-    assert.equal(mails.length, 20);
     assert.equal(mails.filter((m) => m.reply_to === undefined).length, 1);
-    ok("两清's mails: 20 a day, all of them together, then full");
   } finally {
     globalThis.fetch = was;
+  }
+}
+
+// ---- the Mail door's day: each app's own, what 两清 borrows of 跟一单's, and every mail of the site's counted (worker/notice.ts, nextTurn) ----
+{
+  const { hub, s } = await hubOn({ DEV_MAIL_URL: "https://mail.example.test/send" });
+  const steve = await join(hub, "steve@example.test", "steve-phone-0001");
+  const boss = await join(hub, "boss@example.test", "boss-phone-0001");
+  const [was, clock] = [globalThis.fetch, Date.now];
+  let mails = 0;
+  let says: () => Response = () => new Response("{}");
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url) !== "https://mail.example.test/send") return was(url, init);
+    const said = says();
+    if (said.ok) mails++;
+    return said;
+  }) as typeof fetch;
+  // (tomorrow, so that nothing of today's is in it; five in the afternoon in B.C. is when its mails begin)
+  const begins = (Math.floor(clock() / 86_400_000) + 1) * 86_400_000;
+  const at = (h: number, day = 0) => (Date.now = () => begins + (day * 24 + h) * 3600_000);
+  const reminder = { app: "split", to: "nora@nowhere.example", by: steve.id, subject: "生日的账", text: "Hi Nora，生日的账还有 $36.50 没转给我。", lang: "zh" };
+  const order = { app: "tuan", to: "steve@example.test", subject: "新订单", text: "小明下了一单", lang: "zh" };
+  /** so many of them, one after the other: how many went, and what was said to the first that didn't */
+  const send = async (notice: unknown, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const said = await hub.notice(notice);
+      if (said.status !== "sent") return [i, said];
+    }
+    return [n];
+  };
+  const counted = () => Object.fromEntries((s.db.prepare("SELECT k, n FROM mails").all() as Row[]).map((r) => [r.k, r.n]));
+  try {
+    at(5);
+    assert.deepEqual(await send(order, 8), [8]);
+    assert.deepEqual(await send(reminder, 20), [20], "its own twenty");
+    const [n, full] = (await send(reminder, 40)) as [number, { status: string; again: number }];
+    assert.deepEqual([n, full.status], [20, "full"], "at ten in the evening, twenty more of what 跟一单 has over");
+    assert.ok(full.again > Date.now() && full.again < begins + 6 * 3600_000, "and when there are more: within the hour");
+    assert.deepEqual(counted(), { all: 48, split: 40, tuan: 8 });
+    Date.now = () => full.again;
+    assert.deepEqual(await hub.notice(reminder), { status: "sent" });
+    at(18);
+    assert.deepEqual(await send(reminder, 40), [11, { status: "full", again: begins + 86_400_000 + 60_000 }], "at eleven in the morning, all but the twenty 跟一单 keeps; then tomorrow");
+    assert.deepEqual(await send(order, 40), [20, { status: "full", again: begins + 86_400_000 + 60_000 }], "which it has");
+    assert.deepEqual(counted(), { all: 80, split: 52, tuan: 28 });
+    assert.equal(mails, 80);
+    ok("the Mail door: 两清's own twenty a day, then what 跟一单 has over, and never more than the two had");
+
+    const told = (await req(hub, "GET", "/admin/overview", undefined, boss.token, "boss-phone-0001")).json;
+    assert.deepEqual([told.mails, told.mailed], [[{ app: "split", n: 52, own: 20 }, { app: "tuan", n: 28, own: 60 }], { sent: 80, most: 100 }]);
+    assert.equal(mailToday(told.mails as never, told.mailed as never, true), "今天发了 80 封邮件，一天最多 100 封（下午 5 点重新算）：两清 52（借了 32），跟一单 28。");
+    assert.equal(mailToday([{ app: "split", n: 4, own: 20 }], { sent: 9, most: 100 }, true), "今天发了 9 封邮件，一天最多 100 封（下午 5 点重新算）：两清 4，验证码和别的 5。");
+    assert.equal(mailToday([{ app: "split", n: 21, own: 20 }], { sent: 23, most: 100 }, false), "23 of the day's 100 emails sent (the count starts over at 5 pm): All Square 21 (1 borrowed), sign-in codes and the rest 2.");
+    ok("back office: what went out today, by app, and of how many");
+
+    // the codes are counted with the rest, and one that didn't go isn't
+    at(0, 1);
+    const none = await hubOn({ DEV_MAIL_URL: "https://mail.example.test/send", DEV_SHOW_CODES: "0" });
+    const code = (email: string) => req(none.hub, "POST", "/auth/code", { email, lang: "zh" }, undefined, `phone-${email.slice(0, 6)}-01`);
+    assert.equal((await code("ann@example.test")).status, 200);
+    says = () => new Response("no", { status: 500 });
+    assert.equal((await code("ben@example.test")).status, 503);
+    assert.deepEqual((none.s.db.prepare("SELECT k, n FROM mails").all() as Row[]).map((r) => [r.k, r.n]), [["all", 1]]);
+    ok("the site's mails: the sign-in codes count too, and one that didn't go out doesn't");
+
+    // the mail service's own count says no more: nothing is asked for again till tomorrow, and nobody borrows
+    says = () => new Response(JSON.stringify({ statusCode: 429, name: "daily_quota_exceeded", message: "You have exceeded your daily email sending quota." }), { status: 429 });
+    assert.deepEqual(await hub.notice(reminder), { status: "full", again: begins + 2 * 86_400_000 + 60_000 });
+    assert.deepEqual(counted(), { all: 100, split: 0, tuan: 28 });
+    says = () => new Response("{}");
+    at(20, 1);
+    assert.deepEqual(await send(reminder, 40), [20, { status: "full", again: begins + 2 * 86_400_000 + 60_000 }], "its own may go again once the service takes them; borrowed, none");
+    // and any other no isn't that
+    at(0, 2);
+    says = () => new Response(JSON.stringify({ statusCode: 429, name: "rate_limit_exceeded" }), { status: 429 });
+    assert.deepEqual(await hub.notice(reminder), { status: "failed", why: "mail" });
+    assert.deepEqual(counted(), { all: 0, split: 0, tuan: 28 });
+    ok("the mail service has no more for the day: full till tomorrow, not one that failed");
+  } finally {
+    globalThis.fetch = was;
+    Date.now = clock;
   }
 }
 

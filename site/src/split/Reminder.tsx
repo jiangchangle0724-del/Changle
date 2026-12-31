@@ -13,22 +13,21 @@ import { Button } from "../ui/Button";
 import type { Ledger, Member } from "./core";
 import type { Line } from "./Flow";
 import { money } from "./format";
-import { whenText } from "./history";
+import { whenInLine } from "./history";
 import { dueNow, lateAsk } from "./interest";
 import { doneLeaves } from "./keys";
 import { MailField, useMail } from "./Mails";
 import { remindNet } from "./net";
 import { copyText, SendLink, Sentences } from "./parts";
 import { withThem } from "./owing";
-import { contactOf, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref } from "./remind";
+import { contactOf, isPhone, keepContact, mailHref, mailsAgain, markReminded, remindedAt, reminderText, smsHref } from "./remind";
 import { say, type Word } from "./words";
 
 /** "今天 18:38 提醒过": when this phone last reminded someone of the ledger, or nothing. */
 export function remindedWhen(ledger: string, member: string, lang: Lang): string {
   const at = remindedAt(ledger, member);
   if (at === null) return "";
-  // (in the middle of a line "today" is small, and a month isn't)
-  const said = say(lang, "remindedOn", { when: whenText(at, Date.now(), lang).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase()) });
+  const said = say(lang, "remindedOn", { when: whenInLine(at, Date.now(), lang) });
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
 
@@ -80,9 +79,9 @@ function Reminding({ ledger, line, me, lang, now, link, mailKey, onSent, keepMai
     const timer = window.setTimeout(() => setCopied(null), 2000);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  // the site's email to the address in the field: on its way, gone, or what the server said no with ("" for no answer).
-  // (another address typed since: what came of the last one is said no more)
-  const [sending, setSending] = useState<{ to: string; is: "busy" | "gone" } | { to: string; no: string } | null>(null);
+  // the site's email to the address in the field: on its way, gone, or what the server said no with ("" for no answer),
+  // and from when it can go, with no mails left. (another address typed since: what came of the last one is said no more)
+  const [sending, setSending] = useState<{ to: string; is: "busy" | "gone" } | { to: string; no: string; when: string } | null>(null);
   const pay = ledger.members.find((m) => m.id === me)?.pay;
   const text = reminderText({ who: name, ledger: ledger.name, amount: money(dueNow(ledger, line, now), ledger.currency, lang), with: withThem(ledger, [line], lang), late: lateAsk(ledger, line, now, lang), pay, link }, lang);
   const sent = () => {
@@ -101,10 +100,10 @@ function Reminding({ ledger, line, me, lang, now, link, mailKey, onSent, keepMai
     if (got.status === 200) {
       sent();
       setSending({ to: email, is: "gone" });
-    } else setSending({ to: email, no: got.status ? (got.error ?? "") : "" });
+    } else setSending({ to: email, no: got.status ? (got.error ?? "") : "", when: whenInLine(mailsAgain(got.more, Date.now()), Date.now(), lang) });
   };
   const failed = !!mailed && "no" in mailed;
-  const said = !mailed || busy ? null : failed ? say(lang, MAIL_NO[mailed.no] ?? "remindFailed", { who: name }) : say(lang, "remindSentTo", { to: mailed.to });
+  const said = !mailed || busy ? null : failed ? say(lang, MAIL_NO[mailed.no] ?? "remindFailed", { who: name, when: mailed.when }) : say(lang, "remindSentTo", { to: mailed.to });
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const share = async () => {
     try {

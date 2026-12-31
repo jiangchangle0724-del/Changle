@@ -6,7 +6,8 @@
  *  2. Which film when: every look has two dances or more at every tempo, eight bars each, the same on every screen, near how
  *     they were danced but for very slow songs; and a song's outfit stays on all song.
  *  3. The reel: the frame for a beat, round and round the loop; the next few kept ready and no more; a frame that isn't
- *     ready yet stands in the last one that is; every other one when it's told to; and between two, how far she is.
+ *     ready yet stands in the last one that is; every other one when it's told to; and between two, how far she is, and how
+ *     far to the side (the camera went with her hips: put back, her feet stand still, Dec 31).
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -53,6 +54,11 @@ for (const f of FILMS) {
   const sizes = h.sizes.map((s, i) => webp(film.bytes.subarray(film.at[i], film.at[i] + s)));
   const right = sizes.every((s) => s && s[0] === h.w && s[1] === (h.h / 4) * 7);
   ok(h.id === f.id && h.dance === f.dance && h.outfit === f.wears && !!d && Math.abs(d.bpm - h.bpm) < 0.5 && h.beats % 4 === 0 && fps > 19 && fps < 31 && h.foot > 0.8 && h.foot < 0.95 && h.far > 40 && right, `${f.id}: ${h.dance} in ${h.outfit}, ${h.beats} beats at ${h.bpm}, ${h.frames} frames (${fps.toFixed(1)} a second) of ${h.w} by ${h.h}, ${(u.length / 1e6).toFixed(1)} MB`);
+  // (how far to the side she is, frame by frame: about the middle, inside her part of the stage, and no leap from one to the next)
+  const t = h.travel ?? [];
+  const far = Math.max(...t.map(Math.abs));
+  const leap = Math.max(...t.map((x, i) => Math.abs(t[(i + 1) % t.length] - x))) * fps;
+  ok(t.length === h.frames && far > 0.02 && far < 0.4 && Math.abs(Math.max(...t) + Math.min(...t)) < 0.002 && leap < 2.4, `${f.id}: where she is on the stage, frame by frame: ${(far * 100).toFixed(0)} cm to either side at most, ${leap.toFixed(1)} m a second at the fastest`);
 }
 ok(heaviest < 9e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
@@ -143,6 +149,9 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
   const p = r.place(1.25);
   const last = r.place(7.95);
   ok(p.frame === 7 && Math.abs(p.on - 0.5) < 1e-9 && p.then === 8 && last.frame === 47 && last.then === 0 && r.get(8) && !r.get(40), "between two frames: how far, and which comes next, over the join too");
+  ok(r.aside(1.25) === 0, "a film that doesn't say where she was: she stays in the middle");
+  film.head.travel = Array.from({ length: 48 }, (_, i) => i / 100);
+  ok(Math.abs(r.aside(1.25) - 0.075) < 1e-9 && Math.abs(r.aside(7.9) - 0.282) < 1e-9 && Math.abs(r.aside(-1) - 0.42) < 1e-9, "how far to the side she is, between two frames, over the join and before the start");
   r.step = 2;
   const q = r.place(1.25);
   ok(r.frameAt(1.2) === 6 && r.frameAt(1.4) === 8 && q.frame === 6 && Math.abs(q.on - 0.75) < 1e-9 && q.then === 8, "every other one, when the TV can't read them all");

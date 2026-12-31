@@ -29,6 +29,12 @@ export type FilmHead = {
   far: number;
   /** each picture's bytes, in order */
   sizes: number[];
+  /**
+   * How far to the side her hips are in each frame, metres from the middle of the dance. The camera goes with them, so in the
+   * pictures her hips stay in the middle; put back where they were, it's her feet that stand still (Dec 31: without it they
+   * slid under her as her weight went from one to the other, 57 cm a second in the salsa).
+   */
+  travel?: number[];
 };
 export type FilmFile = { head: FilmHead; bytes: Uint8Array; at: number[] };
 
@@ -91,6 +97,13 @@ export class Reel {
     const f = Math.floor(x);
     const frame = f - (f % this.step);
     return { frame, on: (x - frame) / this.step, then: (frame + this.step) % frames };
+  }
+  /** How far to the side she is at `beat`, metres. */
+  aside(beat: number): number {
+    const t = this.film.head.travel;
+    if (!t) return 0;
+    const x = this.place(beat);
+    return (t[x.frame] ?? 0) + ((t[x.then] ?? 0) - (t[x.frame] ?? 0)) * x.on;
   }
   /** The picture of frame `i`, if it's ready. */
   get(i: number): Picture | null {
