@@ -12,19 +12,30 @@ export type Tape = { file: string; lines: Record<string, [number, number]> };
 const kept = new Map<string, AudioBuffer | Promise<AudioBuffer | null>>();
 const keyOf = (b: Bus, tape: Tape) => `${tape.file}@${b.c.sampleRate}`;
 
-/** How long a tape may take to come, and to be read (an iPhone may never settle a promise: WebKit bug 281566). After that it is asked for once more. */
-const COMES_MS = 20_000;
-const READ_MS = 10_000;
-const AGAIN_MS = 1200;
 const pause = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
-const within = <V>(p: Promise<V>, ms: number, what: string) => Promise.race([p, pause(ms).then<never>(() => Promise.reject(new Error(what)))]);
+/** A tape that was lost is asked for once more after `AGAIN_MS`; so is one with nothing to show for itself after `SLOW_MS` (an iPhone may never settle a promise: WebKit bug 281566). */
+const AGAIN_MS = 1200;
+const SLOW_MS = 12_000;
+/** With neither here by then, it is given up. */
+const OVER_MS = 60_000;
 
 async function get(b: Bus, file: string): Promise<AudioBuffer> {
-  const res = await within(fetch(file), COMES_MS, "it never came");
+  const res = await fetch(file);
   const type = res.headers.get("content-type") ?? "";
   if (!res.ok || !/audio|octet/.test(type)) throw new Error(`answered ${res.status} ${type}`);
-  const bytes = await within(res.arrayBuffer(), COMES_MS, "it stopped half way");
-  return within(b.c.decodeAudioData(bytes), READ_MS, "it was never read");
+  return b.c.decodeAudioData(await res.arrayBuffer());
+}
+
+/** Whichever comes first, however late: a slow phone's first one isn't thrown away. */
+async function twice(ask: () => Promise<AudioBuffer>): Promise<AudioBuffer> {
+  const first = ask();
+  const well = await Promise.race([first.then(() => true, () => pause(AGAIN_MS)), pause(SLOW_MS)]);
+  if (well) return first;
+  return new Promise((ok, no) => {
+    first.then(ok, () => {});
+    ask().then(ok, (e: unknown) => first.then(ok, () => no(e)));
+    void pause(OVER_MS).then(() => no(new Error("it was never read")));
+  });
 }
 
 /** Fetch a tape before it is needed. One that can't be had is told of (lib/oops.ts), and asked for again next time. */
@@ -32,19 +43,17 @@ export function fetchTape(b: Bus, tape: Tape): Promise<AudioBuffer | null> {
   const key = keyOf(b, tape);
   const had = kept.get(key);
   if (had) return Promise.resolve(had);
-  const p = get(b, tape.file)
-    .catch(() => pause(AGAIN_MS).then(() => get(b, tape.file)))
-    .then(
-      (buf) => {
-        kept.set(key, buf);
-        return buf;
-      },
-      (e: unknown) => {
-        kept.delete(key);
-        oops("error", new Error(`${tape.file} can't be played: ${e instanceof Error ? e.message : String(e)}`));
-        return null;
-      },
-    );
+  const p = twice(() => get(b, tape.file)).then(
+    (buf) => {
+      kept.set(key, buf);
+      return buf;
+    },
+    (e: unknown) => {
+      kept.delete(key);
+      oops("error", new Error(`${tape.file} can't be played: ${e instanceof Error ? e.message : String(e)}`));
+      return null;
+    },
+  );
   kept.set(key, p);
   return p;
 }

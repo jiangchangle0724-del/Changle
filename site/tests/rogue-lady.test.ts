@@ -59,8 +59,8 @@ const pass = async (s: number) => {
 };
 const told: Wrong[] = [];
 hear((w) => told.push(w));
-type Way = "comes" | "lost" | "page" | "unreadable" | "hangs";
-/** A phone, and what becomes of each time it asks for a tape. */
+type Way = "comes" | "lost" | "page" | "unreadable" | "slow" | "hangs";
+/** A phone, and what becomes of each time it asks for a tape. (`slow`: it takes fifteen seconds to read it) */
 const phone = (...ways: Way[]) => {
   let asked = 0;
   let way: Way = "comes";
@@ -69,7 +69,12 @@ const phone = (...ways: Way[]) => {
     if (way === "lost") throw new TypeError("Load failed");
     return new Response("abc", { headers: { "content-type": way === "page" ? "text/html" : "audio/mpeg" } });
   }) as typeof fetch;
-  const decodeAudioData = () => (way === "unreadable" ? Promise.reject(new Error("Decoding failed")) : way === "hangs" ? new Promise(() => {}) : Promise.resolve({ duration: 1 }));
+  const decodeAudioData = () => {
+    const which = asked;
+    if (way === "unreadable") return Promise.reject(new Error("Decoding failed"));
+    if (way === "hangs") return new Promise(() => {});
+    return new Promise((ok) => setTimeout(() => ok({ duration: 1, which }), way === "slow" ? 15_000 : 0));
+  };
   return { b: { c: { sampleRate: 48000, decodeAudioData } } as unknown as Bus, asked: () => asked };
 };
 let n = 0;
@@ -88,15 +93,25 @@ const within = async (s: number, p: Promise<unknown>) => {
 }
 for (const way of ["lost", "page", "unreadable", "hangs"] as const) {
   const [{ b, asked }, t] = [phone(way, "comes"), tape()];
-  const got = await within(12, fetchTape(b, t));
+  const got = await within(13, fetchTape(b, t));
   ok(got && got !== "still waiting" && asked() === 2, `${way} the first time: asked for again, and there it is`);
+}
+{
+  const [{ b }, t] = [phone("slow"), tape()];
+  const p = fetchTape(b, t);
+  ok((await within(4.1, tapeWithin(b, t, 4000))) === null, "whoever is about to speak doesn't wait for ever");
+  ok(((await within(12, p)) as { which: number }).which === 1, "a phone that takes its time over it keeps the first one, however late");
 }
 {
   told.length = 0;
   const [{ b, asked }, t] = [phone("hangs", "hangs", "comes"), tape()];
-  ok((await within(4.1, tapeWithin(b, t, 4000))) === null, "whoever is about to speak doesn't wait for ever");
-  ok((await within(20, fetchTape(b, t))) === null && told.length === 1, `never read, twice: told of once (${told.map(([, e]) => (e as Error).message)})`);
+  ok((await within(75, fetchTape(b, t))) === null && told.length === 1, `never read, twice: told of once (${told.map(([, e]) => (e as Error).message)})`);
   ok((await within(1, fetchTape(b, t))) && asked() === 3, "and whoever wants it next asks again");
+}
+{
+  told.length = 0;
+  const [{ b, asked }, t] = [phone("unreadable"), tape()];
+  ok((await within(2, fetchTape(b, t))) === null && asked() === 2 && told.length === 1, `can't be read, twice: known at once (${told.map(([, e]) => (e as Error).message)})`);
 }
 mock.timers.reset();
 

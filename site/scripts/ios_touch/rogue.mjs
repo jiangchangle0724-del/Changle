@@ -25,10 +25,31 @@ const kept = (next, two) => ({
 
 export default async (h) => {
   const quiet = async () => h.check((await h.errors()).length === 0, `no errors (${JSON.stringify(await h.errors())})`);
-  /** the page keeps every stretch of tape it plays, and how loud the loudspeaker is ten times a second */
+  /** the page keeps every stretch of tape it plays, how loud the loudspeaker is ten times a second, and what became of each tape and of its sound as a whole */
   const listen = () =>
     h.js(`(() => {
-      const log = (window.rogueLog = { said: [], loud: [] });
+      const log = (window.rogueLog = { said: [], loud: [], tapes: [], sound: [] });
+      const now = () => Math.round(performance.now());
+      const fetched = window.fetch;
+      window.fetch = function (what, ...more) {
+        const p = fetched.call(this, what, ...more), f = /sounds[/]rogue[/]([a-z0-9-]+)/.exec(String(what?.url ?? what))?.[1], at = now();
+        if (f) p.then((r) => log.tapes.push(f + " answered after " + (now() - at) + " ms, at " + now()), (e) => log.tapes.push(f + " " + e));
+        return p;
+      };
+      const read = BaseAudioContext.prototype.decodeAudioData;
+      BaseAudioContext.prototype.decodeAudioData = function (bytes, ...more) {
+        const at = now(), n = bytes.byteLength, was = this.state, p = read.call(this, bytes, ...more);
+        p?.then?.((b) => log.tapes.push(n + " bytes (" + Math.round(b.duration) + " s) read in " + (now() - at) + " ms, asked at " + at + " while " + was), (e) => log.tapes.push(n + " bytes: " + e));
+        return p;
+      };
+      for (const what of ["suspend", "resume", "close"]) {
+        const real = AudioContext.prototype[what];
+        AudioContext.prototype[what] = function () {
+          const at = now(), p = real.call(this);
+          p.then(() => log.sound.push(what + " at " + at + " took " + (now() - at)), (e) => log.sound.push(what + " at " + at + ": " + e));
+          return p;
+        };
+      }
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (t, from, long) {
         if (long) log.said.push({ at: performance.now(), tape: Math.round(this.buffer.duration), from, long, state: this.context.state });
@@ -47,6 +68,11 @@ export default async (h) => {
       const l = rogueLog.loud.filter(([t]) => t > s.at && t < s.at + s.long * 1000 + 400).map(([, x]) => x);
       return { tape: s.tape, from: s.from, long: s.long, state: s.state, after: Math.round(s.at - rogueTap), most: Math.round(Math.max(0, ...l) * 1000) / 1000, sounds: l.filter((x) => x > 0.02).length + "/" + l.length }; })()`);
     h.check(it && last?.most > 0.05, `${what}: 「${await h.js(HER)}」 ${JSON.stringify(last)} ${JSON.stringify(await h.js("touchHeard.states()"))}`);
+    if (!last) h.say("tapped at", await h.js("Math.round(rogueTap)"), "now", await h.js("Math.round(performance.now())"), "mute:", await h.js(`!!document.querySelector(".xj-mute")`));
+  };
+  const story = async () => {
+    for (const l of await h.js("rogueLog.tapes")) h.say("   tape:", l);
+    h.say("   sound:", (await h.js("rogueLog.sound")).join("; "));
   };
   /** the game half way, and a jack: whoever is up drinks (the card gives its answer by itself, on a slow Mac before a finger could) */
   const play = async (lang, two) => {
@@ -96,6 +122,7 @@ export default async (h) => {
   await h.tap(".xj-ask");
   await heard("asked for the first time", had);
   h.check((await h.js(HER)).startsWith("小姐 · 小美"), "under 小美's name");
+  await story();
   await h.shot("2-she-is-here");
   for (let k = 2; k < 5; k++) {
     had = await count();
