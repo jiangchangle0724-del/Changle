@@ -67,20 +67,10 @@ export const UI = {
   toWishlist: { zh: "去许愿罐", en: "Open the wish jar" },
   noGames: { zh: "没有合适的游戏，换个筛选试试。", en: "No games match. Try another filter." },
 
-  /* ---------- tip ---------- */
-  tip: { zh: "打赏", en: "Tip" },
-  tipTitle: { zh: "请 Steve 喝一杯", en: "Buy Steve a drink" },
-  tipTo: { zh: "转到这个邮箱", en: "Send to" },
-  tipCopy: { zh: "复制邮箱", en: "Copy email" },
-  tipCopied: { zh: "复制好了", en: "Copied" },
-  tipPending: { zh: "收款邮箱还在设置，过几天再来。", en: "The e-Transfer address is being set up. Check back soon." },
-
   /* ---------- online tables ---------- */
   online: { zh: "联机", en: "Online" },
-  onlineTitle: { zh: "联机开一桌", en: "Play online" },
   yourName: { zh: "你的名字", en: "Your name" },
   openTable: { zh: "开一桌", en: "Open a table" },
-  haveCode: { zh: "朋友已经开桌了？输入桌号", en: "A friend opened one? Enter the code" },
   reconnecting: { zh: "网断了，正在重连", en: "Connection lost. Reconnecting" },
   retryNow: { zh: "马上重试", en: "Retry now" },
   invite: { zh: "叫人", en: "Invite" },
