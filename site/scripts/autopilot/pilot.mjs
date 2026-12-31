@@ -75,6 +75,7 @@ export async function bigScreen(browser, width = WIDE, height = HIGH) {
 /** Somebody scans the code and sits down. `before`: done to the page first. */
 export async function sit(browser, code, name, before) {
   const p = await phone(browser, name);
+  p.on("websocket", (ws) => ws.on("framesent", ({ payload }) => p.heard?.(payload)));
   await before?.(p);
   await p.goto(`${BASE}/t/${code}`);
   await p.locator("input:visible").first().fill(name, { timeout: 30_000 });
@@ -83,8 +84,12 @@ export async function sit(browser, code, name, before) {
   return p;
 }
 
-/** People who sit down and do nothing (no browser: a table of twenty is no more work than one of three). */
-export async function sitters(code, count) {
+/**
+ * People who sit down and do nothing (no browser: a table of twenty is no more work than one of three). `like`: a phone
+ * whose every move they make too, each in their own time (their own words, somebody else to vote for), so that a round
+ * goes on as it does with twenty who play.
+ */
+export async function sitters(code, count, like) {
   const all = [];
   for (const [i, name] of SITTERS.slice(0, count).entries()) {
     const ws = new WebSocket(`${ROOMS}/room/${code}/ws`);
@@ -93,8 +98,29 @@ export async function sitters(code, count) {
       ws.onerror = () => no(new Error(`no rooms server at ${ROOMS}`));
     });
     ws.send(JSON.stringify({ t: "hello", pid: `sits${String(i).padStart(2, "0")}${Date.now().toString(36)}aaaa`, name, look: { c: (i + 3) % 20 } }));
+    ws.who = [];
+    ws.onmessage = ({ data }) => {
+      const room = typeof data === "string" && data.startsWith('{"t":"room"') ? JSON.parse(data).room : null;
+      if (room) [ws.me, ws.who] = [room.you, room.seats.map((s) => s.id)];
+    };
     all.push(ws);
   }
+  if (like)
+    like.heard = (words) => {
+      const m = typeof words === "string" && words.startsWith('{"t":"act"') ? JSON.parse(words) : null;
+      if (!m || !["g", "drank", "spark"].includes(m.a.a)) return;
+      for (const [i, ws] of all.entries()) {
+        const others = ws.who.filter((x) => x !== ws.me);
+        const own = (x, k) => {
+          if (Array.isArray(x)) return x.map((y) => own(y, k));
+          if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, own(v, k)]));
+          if (typeof x !== "string") return x;
+          if (ws.who.includes(x)) return x === ws.me || Math.random() < 0.6 ? others[Math.floor(Math.random() * others.length)] : x;
+          return k === "text" ? `${x}${i + 1}` : x;
+        };
+        setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify(own(m))), 150 + Math.random() * 2200);
+      }
+    };
   return () => all.forEach((ws) => ws.close());
 }
 

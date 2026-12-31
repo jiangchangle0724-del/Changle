@@ -517,7 +517,8 @@ button.dm-who-one {
   font-weight: 800;
 }
 /* the lots, in front of the closed curtain */
-.tvd-casting {
+/* (.tvd before each: built, a phone's own sizes in cards.css come after these) */
+.tvd .tvd-casting {
   position: absolute;
   z-index: 5;
   top: 132px;
@@ -527,27 +528,35 @@ button.dm-who-one {
   width: 1500px;
   height: 640px;
 }
-.tvd-casting .dm-casting {
+.tvd .tvd-casting .dm-casting {
   gap: 44px;
 }
-.tvd-casting h2 {
+.tvd .tvd-casting h2 {
   font-size: 92px;
   text-shadow: 0 6px 30px rgba(0, 0, 0, 0.8);
 }
-.tvd-casting ul {
+.tvd .tvd-casting ul {
   gap: 34px 20px;
 }
-.tvd-casting li,
-.tvd-casting ul.is-many li {
+.tvd .tvd-casting li,
+.tvd .tvd-casting ul.is-many li {
   width: 152px;
   min-height: 190px;
+}
+.tvd .tvd-casting li:not(.is-lit, .is-in, .is-out) {
   opacity: 0.75;
 }
-.tvd-casting li strong {
+.tvd .tvd-casting ul.is-crowd {
+  gap: 34px 12px;
+}
+.tvd .tvd-casting ul.is-crowd li {
+  width: 136px;
+}
+.tvd .tvd-casting li strong {
   font-size: 32px;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
 }
-.tvd-casting li small {
+.tvd .tvd-casting li small {
   font-size: 26px;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
 }

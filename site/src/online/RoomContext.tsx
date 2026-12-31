@@ -3,7 +3,7 @@ import type { Action, GameView, PenaltyEvent, RoomEvent, RoomView, ServerMsg, St
 import { clearIntent, isCode, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { track } from "../lib/track";
-import { keep } from "./keep";
+import { keep } from "./same";
 import { TableClock } from "./now";
 import { RoomSocket, type Status, type Stop } from "./socket";
 import { savedLook, saveLook } from "./table/look";

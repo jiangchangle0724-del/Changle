@@ -98,15 +98,18 @@ export function Casting({ v, ids, actors, nameOf, face, startedAt, now, sound, o
     ticked.current = hop;
   });
   const palace = stageOf(v).kind === "palace";
+  // (a crowd stands smaller: twenty of them in four rows on a phone, in two on the TV)
+  const crowd = ids.length > (staged ? 12 : 16);
+  const big = crowd && staged ? 42 : size;
   return (
     <section className={`dm-casting ${staged ? "is-staged" : ""}`} aria-live="polite" onClick={onSkip}>
       {!staged && <LotsTitle n={n} done={landed >= n} />}
-      <ul className={ids.length > 8 ? "is-many" : ""}>
+      <ul className={crowd ? "is-many is-crowd" : ids.length > 8 ? "is-many" : ""}>
         {ids.map((pid) => {
           const a = on.includes(pid) ? actors.find((x) => x.pid === pid) : undefined;
           return (
             <li key={pid} className={a ? "is-in" : lit === pid ? "is-lit" : landed >= n ? "is-out" : ""}>
-              <span className="dm-casting-face">{a ? <PuppetFace actor={a} palace={palace} dress={dressOf(v)} size={size} mood="scared" /> : face(pid, size)}</span>
+              <span className="dm-casting-face">{a ? <PuppetFace actor={a} palace={palace} dress={dressOf(v)} size={big} mood="scared" /> : face(pid, big)}</span>
               <strong>{nameOf(pid)}</strong>
               <small>{a ? (zh ? a.role.zh : a.role.en) : ""}</small>
             </li>

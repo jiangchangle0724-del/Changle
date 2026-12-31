@@ -98,6 +98,7 @@ jobs:
       - run: npx tsx tests/cutout.test.ts
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/table-line.test.ts
+      - run: npx tsx tests/twenty.test.ts
       - run: npx tsx tests/loud.test.ts
       - run: npx tsx tests/eve.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/one-sound.test.ts

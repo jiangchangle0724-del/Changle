@@ -184,10 +184,13 @@ class Line {
 }
 function table() {
   const kept = new Map<string, unknown>();
+  /** what the storage was asked to keep, and whether the table waits till that is safe on several machines */
+  const puts: { k: string; o?: { allowUnconfirmed?: boolean } }[] = [];
+  let slow: Promise<void> | null = null;
   let lines: Line[] = [];
   const state = {
     setWebSocketAutoResponse: () => {},
-    storage: { get: async (k: string) => structuredClone(kept.get(k)), put: async (k: string, v: unknown) => void kept.set(k, structuredClone(v)), setAlarm: async () => {}, deleteAll: async () => kept.clear() },
+    storage: { get: async (k: string) => structuredClone(kept.get(k)), put: async (k: string, v: unknown, o?: { allowUnconfirmed?: boolean }) => { puts.push({ k, o }); const now = structuredClone(v); await slow; kept.set(k, now); }, setAlarm: async (_: number, o?: { allowUnconfirmed?: boolean }) => void puts.push({ k: "alarm", o }), deleteAll: async () => kept.clear() },
     getWebSockets: () => lines.filter((l) => !l.closed),
     acceptWebSocket: (l: Line) => void lines.push(l),
   };
@@ -197,6 +200,9 @@ function table() {
   const load = () => (room as unknown as { load(c: string): Promise<{ d: { code: string } }> }).load("ABCD");
   return {
     kept,
+    puts,
+    /** the storage takes its time from here on, until what this gives is called */
+    drag() { let done = () => {}; slow = new Promise((r) => { done = r; }); return () => { slow = null; done(); }; },
     async wake() { room = new Room(state as never, env as never); await load(); },
     async hello(pid: string, name: string, key?: string, more: Record<string, unknown> = {}) {
       await load();
@@ -323,6 +329,33 @@ const K = (x: string) => x.repeat(24);
   assert.ok(idle.every((l) => l.closed === 4008));
   assert.equal(ann.closed, 0);
   ok("lines that never say who they are don't keep anyone out of a table");
+}
+
+/* ---------------- twenty people tap, and nobody waits for the storage ---------------- */
+
+{
+  const t = table();
+  const ann = await t.hello("ann-id", "Ann", K("a"), { create: true });
+  const all = [ann];
+  for (let i = 1; i < 20; i++) all.push(await t.hello(`id-${i}`, `N${i}`, K(String.fromCharCode(97 + i))));
+  assert.equal(all.at(-1)!.sent.filter((m) => m.t === "room").at(-1)!.room!.seats.length, 20);
+  const extra = await t.hello("id-20", "Late", K("z"));
+  assert.ok(extra.sent.some((m) => m.t === "error") && !extra.sent.some((m) => m.t === "room"));
+  ok("twenty sit down, and the twenty-first is told the table is full");
+
+  const tv = await t.hello("tv-1", "", undefined, { screen: true });
+  for (const l of [...all, tv]) l.sent.length = 0;
+  t.puts.length = 0;
+  const done = t.drag();
+  const saying = all.slice(1).map((l, i) => t.says(l, { t: "act", a: { a: "want", game: i % 2 ? "king" : "wheel" } }));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.ok(t.puts.some((p) => p.k === "room") && !JSON.stringify(t.kept.get("room")).includes('"king"'), "the storage hasn't answered yet");
+  assert.ok([...all, tv].every((l) => JSON.stringify(l.sent.filter((m) => m.t === "room").at(-1)).includes('"king"')), "and everybody has heard");
+  done();
+  await Promise.all(saying);
+  assert.ok(JSON.stringify(t.kept.get("room")).includes('"king"'));
+  assert.ok(t.puts.length > 0 && t.puts.every((p) => p.o?.allowUnconfirmed), "nothing the table keeps holds its words back");
+  ok("nineteen taps at once: every phone and the TV hear of them before the storage has answered, and then it is kept");
 }
 
 /* ---------------- a big screen that can't be heard ---------------- */

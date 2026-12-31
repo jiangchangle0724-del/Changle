@@ -147,19 +147,22 @@ export function maxSide(n: number) {
   return Math.max(1, Math.floor((n - 1) / 3));
 }
 
+/** The most undercovers there are where this many may sit on their side: three, and four from sixteen at the table. */
+export const mostUc = (side: number) => Math.min(side >= 5 ? 4 : 3, side);
+
 /** The most undercovers a table of n takes: the top of the + button, one phone or online. */
 export function maxUc(n: number) {
-  return Math.min(3, maxSide(n));
+  return mostUc(maxSide(n));
 }
 
-/** Undercovers dealt unless the host says otherwise: one up to six at the table, two up to nine, three from ten. */
+/** Undercovers dealt unless the host says otherwise: one up to six at the table, two up to nine, three from ten, four from sixteen. */
 export function defaultUc(n: number) {
-  return Math.min(n >= 10 ? 3 : n >= 7 ? 2 : 1, maxUc(n));
+  return Math.min(n >= 16 ? 4 : n >= 10 ? 3 : n >= 7 ? 2 : 1, maxUc(n));
 }
 
-/** The same for a quick game: two from eight players on (half of them caught is enough), and a blank takes the place of one. */
+/** The same for a quick game: two from eight players on and three from sixteen (half of them caught is enough), and a blank takes the place of one. */
 export function quickUc(n: number, blank = false) {
-  return Math.min(Math.max(1, (n >= QUICK_FROM ? 2 : 1) - (blank ? 1 : 0)), maxUc(n));
+  return Math.min(Math.max(1, (n >= 16 ? 3 : n >= QUICK_FROM ? 2 : 1) - (blank ? 1 : 0)), maxUc(n));
 }
 
 /** How many undercovers a table has while nobody has set it by hand. */
@@ -167,7 +170,7 @@ export const usualUc = (n: number, pace: Pace, blank = false) => (pace === "quic
 
 function fit(s: S, n: number) {
   const side = maxSide(n);
-  s.uc = Math.max(1, Math.min(3, s.uc, side));
+  s.uc = Math.max(1, Math.min(s.uc, mostUc(side)));
   if (s.blank && s.uc + 1 > side) s.blank = false;
 }
 
@@ -499,7 +502,7 @@ export const undercover: GameDef<S> = {
     switch (g.x) {
       case "config": {
         if (!host || s.phase !== "setup") return;
-        const uc = intIn(g.uc, 1, 3);
+        const uc = intIn(g.uc, 1, 4);
         if (uc !== null) {
           s.uc = uc;
           s.touched = true;

@@ -28,7 +28,7 @@ const mixed = written(four, "小明、阿美", "zh");
 assert.deepEqual(names(mixed), ["小明", "阿美", "3号", "4号"]);
 assert.deepEqual(names(toCount(mixed, 2, "zh")), ["小明", "阿美"], "seats without a name go first");
 assert.deepEqual(names(toCount(moved(mixed, mixed[1].id, 3, "zh"), 2, "zh")), ["小明", "阿美"], "wherever they sit");
-console.log("ok  Counting: 1 to 15, everyone a color and a hat of their own, names stay longest");
+console.log("ok  Counting: 1 to 20, everyone a color and a hat of their own, names stay longest");
 
 // ---------- numbers are places, in the language on now ----------
 assert.deepEqual(["Seat 1", "3号", "Kelly 2", "7", "Seat", "号", "小明"].map(seatNumber), ["1", "3", undefined, undefined, undefined, undefined, undefined]);
@@ -73,7 +73,7 @@ keepHues(seated.map((p) => p.c!));
 assert.equal(personColor(2), SEAT_COLORS[a.c!], "a color goes with its person");
 assert.equal(personHue(2), a.c);
 keepHues([]);
-assert.equal(personHue(16), 1, "nobody kept: by place, round and round");
+assert.equal(personHue(21), 1, "nobody kept: by place, round and round");
 let hat = a.h!;
 const tried = new Set([hat]);
 for (let i = 0; i < 5; i++) {
@@ -89,7 +89,7 @@ const again = welcomed(four, { name: "老王", c: 9, h: "crown" as never }, "zh"
 assert.deepEqual([again[0].name, again[0].c], ["老王", 9], "the first seat without a name, in the color they had");
 assert.deepEqual(names(welcomed(four, { name: "老王" }, "zh", four[2].id)), ["1号", "2号", "老王", "4号"], "or the seat that was chosen");
 assert.equal(welcomed([a, b], { name: "E", c: a.c }, "zh")[2].c === a.c, false, "a color someone has isn't taken from them");
-const full = written([], Array.from({ length: 15 }, (_, i) => `n${i}`).join(" "), "zh");
+const full = written([], Array.from({ length: 20 }, (_, i) => `n${i}`).join(" "), "zh");
 assert.equal(welcomed(full, { name: "E" }, "zh"), full, "no room");
 console.log("ok  Someone who has been here before");
 
@@ -106,7 +106,7 @@ assert.deepEqual(names(renamed(later, later[0].id, "Eve")), ["Eve 2", "3号", "4
 console.log("ok  In the middle of a game: someone comes, someone is called something else");
 
 // ---------- the little table ----------
-for (const n of [1, 2, 3, 4, 7, 11, 15]) {
+for (const n of [1, 2, 3, 4, 7, 11, 15, 20]) {
   const at = Array.from({ length: n }, (_, i) => spot(i / n));
   assert(Math.abs(at[0].x) < 0.01 && Math.abs(at[0].y - RY) < 0.01, "the first is nearest to us");
   if (n > 2) assert(at[1].x < 0, "the next to their left");
@@ -119,5 +119,5 @@ for (const n of [1, 2, 3, 4, 7, 11, 15]) {
 }
 assert(Math.abs(round(0.95, 0.05) - 0.1) < 1e-9 && Math.abs(round(0.05, 0.95) + 0.1) < 1e-9, "the short way round");
 assert(Math.abs(angleAt(0.5) - Math.PI) < 1e-6);
-for (let n = 2; n <= 15; n++) assert(sizeFor(n) <= sizeFor(n - 1));
+for (let n = 2; n <= 20; n++) assert(sizeFor(n) <= sizeFor(n - 1));
 console.log("ok  Round the table: even places, the first at the front, the short way to the next");

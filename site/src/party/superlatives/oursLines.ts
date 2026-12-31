@@ -14,7 +14,7 @@ export type Written = { who: string; zh: string; en: string };
 /** why there are none */
 export type Off = "key" | "cap" | "limit" | "timeout" | "error";
 
-const LETTERS = "ABCDEFGHIJKLMNO";
+const LETTERS = "ABCDEFGHIJKLMNOPQRST";
 const HAN = /[\u3400-\u9fff]/;
 /** (a letter of a word, as far as the edge of a name goes: 和Jay吃饭 has Jay in it, and Jaywalking hasn't) */
 const LATIN = "A-Za-z0-9\u00c0-\u024f";

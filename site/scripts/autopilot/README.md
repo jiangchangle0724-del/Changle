@@ -29,7 +29,7 @@ node scripts/autopilot/film.mjs first 国王游戏       # the first screen of a
 
 The first argument is the seconds for each game, the second the games (`accidents.mjs` takes only the
 games, or `all`). `SIT=6` makes a table of ten in the evening and the accidents too, `SAY=1` prints what each phone
-pressed, `PHONES=6` seats more of them, `ENGINE=chromium` plays in
+pressed, `PHONES=6` seats more of them, `COPY=1` has the ones who only sit do what the second phone does, each a moment later (a vote for somebody else, words of their own), so a full table gets to every page of a round; `ENGINE=chromium` plays in
 Chrome's engine instead of Safari's. `TV=852x342` is an iPhone on its side mirrored to the television, `PHONE=320x568`
 the smallest phone there is, `IN=en` a table that reads English.
 

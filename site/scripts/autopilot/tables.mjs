@@ -1,5 +1,5 @@
 // Every game of a table, each at a table of its own with a big screen: node scripts/autopilot/tables.mjs [seconds=60] [谁是卧底,尤克牌]
-// PHONES=4 of them play, SIT=0 more only sit (16 makes a full table of twenty).   (README.md)
+// PHONES=4 of them play, SIT=0 more only sit (16 makes a full table of twenty); COPY=1: they do as the second phone does.   (README.md)
 import { NAMES, TABLE_GAMES, asked, bigScreen, finish, open, play, sit, sitters, start } from "./pilot.mjs";
 
 const { ms, games } = asked(60, TABLE_GAMES);
@@ -11,7 +11,7 @@ for (const game of games) {
     const { tv, code } = await bigScreen(browser);
     const phones = [];
     for (const name of NAMES.slice(0, Number(process.env.PHONES ?? 4))) phones.push(await sit(browser, code, name));
-    leave = await sitters(code, Number(process.env.SIT ?? 0));
+    leave = await sitters(code, Number(process.env.SIT ?? 0), process.env.COPY ? phones[1] : undefined);
     await start(phones[0], game);
     const half = await play(phones, ms / 2, { watch: [tv], say: !!process.env.SAY });
     // (pictures for a look: the big screen and the host's phone, in the middle of it)

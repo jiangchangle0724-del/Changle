@@ -2051,6 +2051,17 @@ ucTest("undercover: 快局 from eight at the table: everyone writes at once, one
   const small = setup(7);
   small.act("p0", { a: "start", game: "undercover" });
   ok(small.view<V>("p0").pace === "full", "seven play a full game unless they say otherwise");
+  const big = setup(20);
+  big.act("p0", { a: "start", game: "undercover" });
+  ok(big.view<V>("p0").uc === 3 && big.view<V>("p0").quick, "twenty at the table: a quick game with three");
+  big.g("p0", "config", { pace: "full" });
+  ok(big.view<V>("p0").uc === 4, "and four in a full one");
+  big.g("p0", "config", { uc: 9 });
+  ok(big.view<V>("p0").uc === 4, "no more than that");
+  const fifteen = setup(15);
+  fifteen.act("p0", { a: "start", game: "undercover" });
+  fifteen.g("p0", "config", { pace: "full", uc: 4 });
+  ok(fifteen.view<V>("p0").uc === 3, "fifteen have three at most, as before");
 
   // everyone at once, and nobody sees a line before they're all in
   const t = begin(12);
