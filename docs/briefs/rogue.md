@@ -38,7 +38,7 @@
 
 - `site/tests/engine.test.ts` 里名字以 `rogue` 开头的和「小姐」那条；`site/tests/rogue-lady.test.ts`（每句台词都有录音和动作，不喝酒的桌子听不到酒字；录音没到、读不出来、卡住时会再要一次）；`site/tests/rogue-eye.test.ts`（照相机看不看得出谁动了）
 - `python3 site/scripts/rogue_eye_sim.py 130 <种子>`：几百段假的定格（假人、聚会房间、手抖、噪点），数一数圈对多少。要改 `rogueEye.ts` 开头的门槛，先跑它
-- `site/scripts/ios_touch/rogue.mjs`：苹果的 iPhone 模拟器里真手指点小姐，听她出没出声；再抢一次票，看两个半边铺没铺满、拍哪边算哪边、页面有没有被放大（GitHub 上 `gh workflow run ios-touch.yml --ref <分支> -f only=rogue`，仓库公开时免费；Mac 有时排不到，过一会儿再要）
+- `site/scripts/ios_touch/rogue.mjs`：苹果的 iPhone 模拟器里真手指点小姐，听她出没出声；`rogue-fight.mjs`：抢一次票，看两个半边铺没铺满、拍哪边算哪边、页面有没有被放大（GitHub 上 `gh workflow run ios-touch.yml --ref <分支> -f only=rogue-fight`，仓库公开时免费；Mac 有时排不到，或者慢到手指按不动，过一会儿再要）
 - `site/scripts/local_check.py`（单机）、`net_test.py http://127.0.0.1:5173/ rogue`（联机）、`watch_test.py http://127.0.0.1:5173/ zh rogue`（大屏）。后两个要开发服务器（`npm run dev`，它们读 `window.__room`），网址末尾要有斜杠；2026-12-22 两个都全过
 
 ## 定过的事
