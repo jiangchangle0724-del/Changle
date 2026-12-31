@@ -857,6 +857,16 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   eq(renamed.members[1].away, true, "renamed: still left out");
 }
 
+// taken off, and put back where they were: everything is as it was, the odd cents too
+{
+  const l = startLedger("L", "x", "CAD", [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }]);
+  const off = applyChange(l, { do: "remove", member: "b", name: "B" })!;
+  const put = (before?: string) => applyChange(off, { do: "member", member: { id: "b", name: "B" }, ...(before ? { before } : {}) })!.members.map((m) => m.id);
+  eq([put("c"), put("a"), put(), put("zz")], [["a", "b", "c"], ["b", "a", "c"], ["a", "c", "b"], ["a", "c", "b"]], "right before somebody, or at the end; before somebody who isn't there, at the end too");
+  const parsed = (before: unknown) => parseSent({ id: "h", at: 1, change: { do: "member", member: { id: "b", name: "B", away: true }, before } })?.change;
+  eq([parsed("c"), parsed(undefined), parsed(7)], [{ do: "member", member: { id: "b", name: "B" }, before: "c" }, { do: "member", member: { id: "b", name: "B" } }, { do: "member", member: { id: "b", name: "B" } }], "over the network: whom before, when it is somebody's id; and nothing else said of them comes along");
+}
+
 // ---------- 小世界 (2026-12-21) ----------
 {
   const l = startLedger("L", "惠斯勒周末", "CAD", [{ id: "a", name: "A" }]);
