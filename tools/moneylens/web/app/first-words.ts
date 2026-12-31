@@ -209,6 +209,7 @@ export const FIRST = {
   coverSome: { zh: "有的账单只到 {to}。", en: "One of your statements only goes up to {to}." },
   coverSince: { zh: "账单从 {since}开始。", en: "Your statements start on {since}." },
   coverSpan: { zh: "账单只有 {since}到 {to}的。", en: "Your statements cover {since} to {to}." },
+  coverSinceSome: { zh: "账单从 {since}开始，有的只到 {to}。", en: "Your statements start on {since}, and one of them only goes up to {to}." },
   storyThen: { zh: "上个月这时", en: "this time last month" },
   storyThenSame: { zh: " {month}同期", en: "the same days of {month}" },
   storyThenWhole: { zh: " {month}", en: "{month}" },
