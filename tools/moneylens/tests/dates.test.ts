@@ -68,6 +68,10 @@ test("a month's name reads the same whatever the style", () => {
     assert.equal(parseDay("31 déc. 2026", style), "2026-12-31");
     assert.equal(parseDay("1 août 2026", style), "2026-08-01");
     assert.equal(parseDay("15 févr 2026", style), "2026-02-15");
+    // (the first of a month has its own word in French, and July and August are cut in more ways than one)
+    assert.equal(parseDay("1er août 2026", style), "2026-08-01");
+    assert.equal(parseDay("31 juill. 2026", style), "2026-07-31");
+    assert.equal(parseDay("03-AOU-26", style), "2026-08-03");
   }
 });
 

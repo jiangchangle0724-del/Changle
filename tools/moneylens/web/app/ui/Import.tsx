@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
 import { spentPetals } from "../../../src/app/bloom";
-import { currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
+import { alike, currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
 import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
 import { sameLayout } from "../../../src/app/layouts";
 import { whose } from "../../../src/app/whose";
@@ -38,6 +38,7 @@ import { isDemo, openRoom, roomRemote, sampleStatement, sendOn, type Room } from
 import { InboxPanel } from "./Inbox";
 import { dayText } from "./meters";
 import { Many } from "./Many";
+import { MaybeHeld } from "./MaybeHeld";
 import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
@@ -230,7 +231,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     let n = account.institution || account.last4 || account.wallet ? 0 : 1;
     let name = `${base}${n ? ` ${n}` : ""}`;
     while (accounts(store).some((held) => held.name.toLocaleLowerCase() === name.toLocaleLowerCase())) name = `${base} ${++n}`;
-    return { fresh: { ...account, name }, because: found.because };
+    return { fresh: { ...account, name }, because: found.because, ...(found.maybe ? { maybe: found.maybe } : {}) };
   };
 
   /** A file read: what comes next. */
@@ -261,16 +262,16 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   /** Reuse a uniquely matched account's confirmed layout before asking any questions. */
   const took = async (reading: Reading & { is: "read" }, statement: ParsedStatement, chosen?: Target): Promise<void> => {
     const target = chosen ?? suggest(statement, reading.layout);
-    // (an account found by its number may have been read from another layout, a bank's new export say: its kept layout
+    // (an account found by its number or its balance may have been read from another layout, a bank's new export say: its kept layout
     // is used only for a file laid out the same way; otherwise the file is read as itself, and still goes to that account)
     if (!chosen && reading.from === "csv" && reading.text !== undefined && "held" in target && target.held.layout
-      && (target.because !== "number" || (reading.layout !== undefined && sameLayout(target.held.layout, reading.layout)))) {
+      && (target.because === "layout" || (reading.layout !== undefined && sameLayout(target.held.layout, reading.layout)))) {
       setStep({ at: "reading", pdf: false });
       return choose(new File([reading.text], "statement.csv"), target, target.held.layout as CsvLayout, statement);
     }
-    // (found by its number, and the file does not say what kind of account it is: read again as that account's kind,
+    // (found so, and the file does not say what kind of account it is: read again as that account's kind,
     // since a card's export and a bank account's give money out opposite signs)
-    if (!chosen && reading.from === "csv" && reading.text !== undefined && "held" in target && target.because === "number" && statement.account.kind !== target.held.kind) {
+    if (!chosen && reading.from === "csv" && reading.text !== undefined && "held" in target && statement.account.kind !== target.held.kind) {
       setStep({ at: "reading", pdf: false });
       return choose(new File([reading.text], "statement.csv"), target, undefined, statement);
     }
@@ -402,7 +403,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       if (!made) return;
       items = items.flatMap((item) => (item.key === places[n]!.key ? made : [item]));
     }
-    list(items);
+    list(alike(items));
   };
 
   /** One of the list, opened to be looked at: its question, its columns, or its lines; saved from there, or gone back from. */
@@ -448,8 +449,17 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (!was) return toList();
     const made = await itemsOf(whole, { key: was.key, ...(was.drop ? { drop: was.drop } : {}), ...(was.name ? { name: was.name } : {}) }, () => alive.current);
     if (!made) return;
-    many.current = { ...many.current!, items: items.flatMap((item) => (item === was ? made : [item])) };
+    many.current = { ...many.current!, items: alike(items.flatMap((item) => (item === was ? made : [item]))) };
     toList();
+  };
+
+  /** The person said which account some of them are of, or that it is a new one: they are made ready for that. */
+  const settle = async (of: readonly Item[], into: string): Promise<void> => {
+    const keys = new Set(of.map((item) => item.key));
+    const items = await readyAgain(store, (many.current?.items ?? []).map((item) => (item.at === "found" && keys.has(item.key) ? { ...item, read: { ...item.read, into } } : item)), suggest, again);
+    if (!alive.current) return;
+    list(items);
+    readOn(`[data-statement="${of[0]!.key}"]`);
   };
 
   /** All that have nothing to ask, saved together. */
@@ -601,7 +611,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       return (
         <Shell back={back} at={1}>
           <Many items={step.items} {...(step.reading ? { reading: step.reading } : {})} done={step.done ?? NOTHING_YET} store={store} refused={REFUSED}
-            look={look} keep={() => void keepAll()} finish={finish} other={() => setStep({ at: "file" })} />
+            look={look} settle={(of, into) => void settle(of, into)} keep={() => void keepAll()} finish={finish} other={() => setStep({ at: "file" })} />
         </Shell>
       );
     case "unclear":
@@ -676,6 +686,12 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             store={store}
             step={step}
             change={() => setStep({ ...step, editing: true })}
+            into={(said) => {
+              const held = accounts(store).find((account) => account.id === said), { target } = step;
+              if (held) void changeTarget(step, { held });
+              else if ("fresh" in target) setStep({ ...step, target: { fresh: target.fresh, because: "file" } });
+              readOn(".import-destination > p");
+            }}
             book={bookOf(store)}
             toggle={(i, list = "alsoNew") => setStep({ ...step, [list]: step[list].includes(i) ? step[list].filter((n) => n !== i) : [...step[list], i] })}
             amend={(statement) => amend(step, statement)}
@@ -1108,7 +1124,17 @@ function Asking({ question, statement, layout, answer }: { question: Question; s
 }
 
 /** Where the statement goes. The account's name is whole on a line if it fits one, with the quotation marks a new one has. */
-function Into({ said, name }: { said: "importInto" | "importIntoNew" | "importIntoNumber" | "importIntoLayout"; name: string }) {
+/** The answer pressed goes away with its question: reading goes on from what came of it. */
+const readOn = (where: string): number => requestAnimationFrame(() => {
+  const next = document.querySelector<HTMLElement>(where);
+  if (next && next.tabIndex < 0) next.tabIndex = -1;
+  next?.focus({ preventScroll: true });
+});
+
+/** How each way of finding the account is said beside its name. */
+const INTO = { number: "importIntoNumber", layout: "importIntoLayout", balance: "importIntoBalance" } as const;
+
+function Into({ said, name }: { said: "importInto" | "importIntoNew" | (typeof INTO)[keyof typeof INTO]; name: string }) {
   const [, before, open, close, after] = /^(.*?)([「“]?)\n([」”]?)(.*)$/.exec(t(said, { name: "\n" }))!;
   return <p>{before}<span class="import-name">{open}{name}{close}</span>{after}</p>;
 }
@@ -1121,9 +1147,9 @@ function Unread({ statement: { unread, unreadWords = [] }, adds }: { statement: 
   </div>;
 }
 
-function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, change, listed }: {
+function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, change, into, listed }: {
   store: Store;
-  change: () => void; /** one of several: the way out is back to the list */ listed: boolean; step: Step & { at: "preview" }; book: ReturnType<typeof bookOf>;
+  /** which account it is, by its id, or that it is a new one (MaybeHeld.tsx) */ into: (said: string) => void; change: () => void; /** one of several: the way out is back to the list */ listed: boolean; step: Step & { at: "preview" }; book: ReturnType<typeof bookOf>;
   toggle: (i: number, list?: "alsoNew" | "without") => void; amend: (statement: ParsedStatement) => void; /** the account's lines so far */ held: readonly Txn[]; keep: () => void; cancel: () => void;
 }) {
   const { shown, statement } = step;
@@ -1141,14 +1167,15 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
   return (
     <div class="panel">
       <div class="import-destination">
-        <Into said={"fresh" in step.target ? "importIntoNew" : statement.account.wallet ? "importInto" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto"} name={nameOf(step.target)} />
+        <Into said={"fresh" in step.target ? "importIntoNew" : statement.account.wallet ? "importInto" : INTO[step.target.because as keyof typeof INTO] ?? "importInto"} name={nameOf(step.target)} />
         <button type="button" class="btn btn-quiet btn-small" onClick={change}>{t("importOtherAccount")}</button>
+        <MaybeHeld target={step.target} say={into} />
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       {statement.from && statement.to && <p class="facts"><span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span>
         {statement.account.wallet && <ShotsSum store={store} spent={taken.filter(({ line, classified }) => !(line.amount >= 0 || moves.has(classified.category))).map((row) => row.line)} />}</p>}
-      {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
-        <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: step.target.held.name, held: step.target.held.last4 })}</Note>
+      {"held" in step.target && step.target.because !== "number" && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
+        <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: heldName(step.target.held.name), held: step.target.held.last4 })}</Note>
       )}
       {shots ? (
         <ShotsFacts statement={statement} notes={shots} lines={[...held, ...taken.map((row) => row.line)]} />

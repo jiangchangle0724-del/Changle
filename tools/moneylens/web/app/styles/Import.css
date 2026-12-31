@@ -73,6 +73,21 @@
 .import-destination .btn {
   min-height: var(--tap-crowded);
 }
+/* the accounts it may be of, each one press away */
+.import-maybe {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.import-maybe > p {
+  /* (an account's name in it is not broken in the middle of a word) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  flex: 1 1 100%;
+  margin: 0;
+}
 .import-account-editor,
 .import-account-editor .check span {
   min-width: 0;
@@ -211,6 +226,7 @@ label.btn {
 .many-name { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-md); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .many-name > span:last-child { min-width: 0; }
 .many-new { display: inline-block; padding-inline: var(--space-2); border-radius: var(--r-pill); background: var(--color-raised); color: var(--color-text-2); font-size: var(--text-xs); }
+.many-account > .import-maybe { padding-block: var(--space-2) var(--space-3); }
 .many-list { display: grid; list-style: none; }
 .many-list > li + li { border-top: 1px solid var(--color-line-soft); }
 .many-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding-block: var(--space-2); text-align: start; font-variant-numeric: tabular-nums; }
