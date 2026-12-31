@@ -255,6 +255,7 @@ export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: n
           ) : (
             <span class={card.arrived || card.run ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
           )}
+          {card.short && !card.told && <span class="chip chip-new">{t("shortChip")}</span>}
           {/* (on its way: how many doors are before theirs takes the room, and nobody asks for the code) */}
           {!card.run && <span class="code">{card.code}</span>}
         </span>
