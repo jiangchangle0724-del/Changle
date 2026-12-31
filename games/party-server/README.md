@@ -96,6 +96,12 @@ instead, `site/src/party/dj/`.)
   the TV cheers beside the floor's combo, 「金色动作！N 人跳中」, with fireworks when half or more
   got it. The results count each dancer's (`PlayerResult.gold` of `Results.golds`); none in the
   metronome.
+- **Beats to stand still on** (`src/shared/held.ts`, 12-30): the counts a teacher calls 停 and the silent
+  ones after them (闪身步's two after it stops dead, the Cha-Cha Slide's after each stomp), and the second
+  half of every position in the school exercises. A phone in a still hand used to be marked down for
+  them. Now such a beat (`ShowBeat.held`) counts as the beat before it did (`src/shared/taps.ts`; the
+  camera sees the pose and judges it as ever), and a gold move that would fall on one goes to the last
+  thing done before it (`goldBeats` in `src/shared/show.ts`).
 - **A page older than its room** (`src/client/fresh.ts`): every page works a dance out for itself, so a TV
   left open while a new version goes live would teach another lesson than the phones. A new version drops
   every socket; when one comes back the page asks for its own address again, and if `src/shared` has
@@ -262,7 +268,8 @@ instead, `site/src/party/dj/`.)
   and `footwork.ts` makes the rest follow: the weight goes over the standing foot, the hips and
   the bounce with it, a foot swings round the other leg and never through it. What the arms do is key
   frames over that (`pose.ts`). `hits.ts` has six songs' own moves and the arms-only ones,
-  `moves.ts` a few more; the older songs' are key frames all through (`songmoves.ts`,
+  `moves.ts` a few more; `huagu.ts` 花鼓灯's (闪身步, 浪子踢球), and `exercise.ts` the school exercises: each
+  figure written once, started to the left, and mirrored for the one started to the right; the older songs' are key frames all through (`songmoves.ts`,
   `partymoves.ts`, `newyearmoves.ts`), but the feet of those that really step are on the same
   footwork since 12-23 (`songfeet.ts`: no more sliding on the spot). Every move starts with the right foot free and gives it back
   free, so any runs into any other: `flow.ts` sets off for the next one a little before the change, and
@@ -274,13 +281,14 @@ instead, `site/src/party/dj/`.)
   what it does on the screen's left, the players do on their left. (`crowd.ts` draws the
   flat fallback's small dancers and the move card's figures there; `rig.ts`, `stage.ts`, `lights.ts`
   and `replay.ts` are the coach of before 2026-12-22, no longer built into any page.)
-- **The practice dances' tunes** (`src/client/tunes.ts`): each of the library's six dances has a
+- **The practice dances' tunes** (`src/client/tunes.ts`): each of the seven has a
   song of its own, written there as notes (简谱: a melody, two chords an 8-count, a bass line, how
   the chords are played, drum patterns) and played on the beat by `src/client/synth.ts`'s Web Audio
   instruments (no audio files): 广场初体验 a 笛子 over a plucked 古筝-like arpeggio, 坐着也能嗨 a
   whistled hook with electric piano and hand claps, 秧歌扭起来 a 唢呐 over a 笙 drone with the 锣鼓
   (大鼓, 镲, 大锣, 小锣), 流行踏步派对 disco house, 广场摇摆串烧 big 广场舞 dance-pop, 派对舞步时光机
-  EDM. Gentle in the warm-up and cool-down, lighter in the teaching, everything in the dance (a
+  EDM, 闪身步·浪子踢球 a 唢呐 over 花鼓's own 隆咚哐 with a dance floor's kick. (That one isn't in
+  `games/dance`: `FLASH_STEP` in `src/shared/catalog.ts`.) Gentle in the warm-up and cool-down, lighter in the teaching, everything in the dance (a
   fill, a crash, a riser every 4th 8-count; a harmony on the second time round); bells where a
   move starts, in the tune's key. A dance without a tune (the checks' test dance) gets a plain
   four-on-the-floor groove. A song's lesson, where its own video can't play, has one of these
@@ -289,8 +297,8 @@ instead, `site/src/party/dj/`.)
   part is: the parts are balanced to about the same loudness in every tune).
 - **Songs** (`src/shared/songs.ts`): famous songs played on the TV from YouTube's own player
   (`src/client/tube.ts`: in sight in the top left corner, never covered, never downloaded; the
-  same rules as 打碟's player). Each has its dance laid along the song (`Song.dance`). Fourteen are
-  danced to their own famous dance: 江南Style's horse dance, Macarena, 科目三, 最炫民族风, 爱你, APT., the
+  same rules as 打碟's player). Each has its dance laid along the song (`Song.dance`). Fifteen are
+  danced to their own famous dance: 第三套广播体操 (below), 江南Style's horse dance, Macarena, 科目三, 最炫民族风, 爱你, APT., the
   Cupid Shuffle, the Cha-Cha Slide, Y.M.C.A., Watch Me, the Ketchup Song, Gee, 海草舞; their moves are
   `src/shared/songmoves.ts` (the coach's key frames: `src/client/coach/songmoves.ts` and, for the
   eight added 11-12, `partymoves.ts`), each taught count by count (`src/shared/steps.ts`). A caller's
@@ -299,6 +307,14 @@ instead, `site/src/party/dj/`.)
   江南Style's was worked out from its official video frame by frame (sheets of frames on the beat,
   drawn from the video in a browser): the horse ride and the lasso, "Eh~ Sexy Lady"'s hands-on-hips
   hip shake, the tour bus's disco point, little PSY's groove, the strut across the disco.
+  科目三 was watched again half a beat at a time on 12-30, in the video that started it: the ankles tip on
+  every beat under all of it, and the hands go round a phrase of 48 (`src/shared/kemusan.ts` has it in
+  words). 第三套全国中小学生广播体操《七彩阳光》 is its own teaching film, every section of it
+  (`src/shared/exercise.ts`: the figures' names, steps and calls; the ones started to the right are the
+  same words with left and right changed over). Its sections each go at a tempo of their own, 117 to
+  146: `Song.tempos` says where each starts and how fast, `songTimes` gives every beat its time, and the
+  room and the pages turn beats into times and back with `msAt` and `beatAt` (`show.ts`), never by one
+  tempo.
   Their parts were placed from the songs' timed lyrics. Six party anthems without a famous dance
   (`Song.anthem`: Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling) do
   what their own videos do, looked at beat by beat and made simple (`coach/hits.ts`), with real steps
@@ -315,7 +331,7 @@ instead, `site/src/party/dj/`.)
   measured in its video (the video played silently in a browser, its onsets fitted to a grid: the
   tempo, and beat 0 to within ~10 ms; the six on 12 Nov), so a song starts the moment it's picked:
   nobody taps along to find its beat. Fast songs at half their tempo. The host picks one
-  like a dance (the ones with their own dance first). The room waits for the speaker to have the video held at its start (`songReady`; on
+  like a dance (first a row of what everybody's dancing just now, `HOT` in `songs.ts`; then the ones with their own dance). The room waits for the speaker to have the video held at its start (`songReady`; on
   Safari not before someone has tapped the video once, so it can play with sound), then the video
   plays from its start: its intro, a count-in on its last 4 beats (every song's first beat is at least
   4 beats into its video), the dance. While it plays, the

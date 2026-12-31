@@ -6,7 +6,7 @@
 // own clock. Pure, so the tests can walk through every dance.
 import { moveById, ROUTINES, routineById, type Move } from "./catalog";
 import { partBpm, quick, type Part } from "./lesson";
-import { buildShow, type RunBeat, type ShowBeat } from "./show";
+import { buildShow, msAt, type RunBeat, type ShowBeat } from "./show";
 import { songById, songDrift, SONGS } from "./songs";
 
 export interface Cut {
@@ -44,8 +44,10 @@ const CUTS: Record<string, Cut> = {
   "song-levitating": { from: 32, beats: 48, teach: ["lev-moon", "lev-float"] },
   // 你是我天边最美的云彩
   "song-zui-xuan-min-zu-feng": { from: 104, beats: 64, teach: ["zx-flower", "zx-wave-high"] },
-  // from the bow it always starts with
-  "song-yi-xiao-jiang-hu": { from: 0, beats: 64, teach: ["kms-guai", "kms-roll-throw"] },
+  // from the bow it always starts with, and once through all of it
+  "song-yi-xiao-jiang-hu": { from: 0, beats: 56, teach: ["kms-swing", "kms-open-up"] },
+  // 伸展运动, then 扩胸运动: what every pair of hands from a Chinese school does by itself
+  "song-qi-cai-yang-guang": { from: 64, beats: 64, teach: ["gb-stretch-1", "gb-chest-1"] },
   "song-macarena": { from: 32, beats: 48, teach: ["macarena-arms", "macarena-hips"] },
   "song-waka-waka": { from: 184, beats: 64, teach: ["waka-eh", "waka-stomp"] },
   // don't believe me, just watch
@@ -57,6 +59,8 @@ const CUTS: Record<string, Cut> = {
   "song-bai-xin-nian": { from: 96, beats: 56, teach: ["ny-gongxi", "ny-circle"] },
   "song-huan-le-zhong-guo-nian": { from: 64, beats: 64, teach: ["ny-drum", "zx-wave-high"] },
   "song-celebration": { from: 16, beats: 56, teach: ["ny-firework", "disco-point"] },
+  // (a practice dance, but the clip everybody knows: off, stopped dead, and the ball kicked)
+  "flash-step": { from: 16, beats: 64, teach: ["hg-flash", "hg-kick"] },
 };
 
 /** Every dance there is to borrow: the songs, then the practice dances, which bring their own tune. */
@@ -131,8 +135,9 @@ export function actOf(id: string): Act | null {
   const cut = cutOf(id);
   const show = cut && buildShow(id, "dance");
   if (!cut || !show) return null;
-  const { bpm, beatMs } = show;
   const song = songById(id);
+  // (a song whose parts go at tempos of their own: its own there)
+  const from = msAt(show, cut.from), beatMs = show.dance[cut.from]!.ms, bpm = 60000 / beatMs;
   const lesson = teach(cut.teach, bpm);
   const last = cut.beats - 1;
   const runUp = Array.from({ length: RUN_UP }, (_, k): ShowBeat => {
@@ -142,9 +147,9 @@ export function actOf(id: string): Act | null {
   const dance = show.dance.slice(cut.from, cut.from + cut.beats).map((b, k): ShowBeat => {
     // (one gold move, the very last: everybody ends on it)
     const { gold: _, ...rest } = b;
-    return { ...rest, at: k * beatMs, danceBeat: k, ...(k === last ? { gold: true as const } : {}) };
+    return { ...rest, at: b.at - from, danceBeat: k, ...(k === last ? { gold: true as const } : {}) };
   });
-  const zero = song ? song.firstBeatMs + cut.from * beatMs + songDrift(song, cut.from) : 0;
+  const zero = song ? song.firstBeatMs + from + songDrift(song, cut.from) : 0;
   return {
     id,
     bpm,
@@ -152,7 +157,7 @@ export function actOf(id: string): Act | null {
     lesson,
     lessonMs: endOf(lesson),
     dance: [...runUp, ...dance],
-    danceMs: cut.beats * beatMs,
+    danceMs: msAt(show, cut.from + cut.beats) - from,
     // (a song that starts sooner than that is played from its top)
     video: song ? { id: song.videoId, from: Math.max(0, zero - RUN_UP * beatMs), dance: zero } : null,
   };
