@@ -13,6 +13,7 @@ import type { CategoryKind } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import { add, exponentOf, total } from "../core/money";
 import type { Charge, Recurring } from "../core/recurring";
+import { following, offWeekend, rhythmOf, SHAPES, spared, type Kept } from "../core/rhythm";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { goalsOf, progressOf } from "./goals";
@@ -21,17 +22,20 @@ import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { overviewData } from "./overview";
 import { FRESH_DAYS, inUse, reachOf, stoppedAt } from "./reach";
-import { comingRound, costNext, eachKnown, following, type Known } from "./series";
+import { comingRound, costOf, eachKnown, LOOKBACK_MONTHS, SELDOM_MONTHS, type Known } from "./series";
 
 /** A line of money in or out, with its account (overviewData). */
 export type Line = Charge & { account: string };
 export type Data = { entries: (Entry & { account: string })[]; charges: Line[]; incomes: Line[]; kindOf: (id: string) => CategoryKind | undefined };
 
-export type PayRhythm = "weekly" | "fortnightly" | "twice" | "monthly";
-/** Pay that keeps coming from one payer: `slots` are its days of the month (31: the month's last day). */
-export type Pay = { payer: string; currency: string; account: string; rhythm: PayRhythm; slots: number[]; typical: number; last: Day; ids: string[] };
-/** Something that lands on a day: pay (in) or a bill (out), as a positive amount; `landed`: already in the lines. */
-export type Due = { day: Day; name: string; amount: number; account: string; kind: "pay" | "bill"; landed: boolean };
+/** Pay, or a benefit, that keeps coming from one payer. */
+export type Pay = Kept & { payer: string; currency: string; account: string; typical: number; last: Day; ids: string[] };
+/**
+ * Something that lands on a day: pay (in) or a bill (out), as a positive amount; `landed`: already in the lines. Of one
+ * still to come: `about`: it is never quite the same; `like`: it is told at what it was on that day, a year before;
+ * `early`: it is the next month's, which begins on a weekend or a holiday.
+ */
+export type Due = { day: Day; name: string; amount: number; account: string; kind: "pay" | "bill"; landed: boolean; about?: true; like?: Day; early?: true };
 export type Left = {
   currency: string;
   /** The lines are known up to this day. */
@@ -51,102 +55,70 @@ export type Left = {
 /** Not enough to go on: under two months of lines, no pay that keeps coming, or no line in the last two months (`through`: the last day known). */
 export type NoLeft = { currency: string } & ({ missing: "history" | "pay" } | { missing: "recent"; through: Day });
 
-/** As the home: 14 months, so a yearly bill can be found. */
-const LOOKBACK_MONTHS = 14;
 /** About two months of lines before anything is worked out. */
 const HISTORY_DAYS = 56;
 /** Still expected this many days after its day (pay is seldom late; a bill's day drifts more). */
 const LATE_PAY = 5, LATE_BILL = 10;
-/** Pay found this many days before its day, or after it, is that day's pay (weekends, holidays). */
-const EARLY = 6, AFTER = 3;
+/** So many days before its day is early, and not a holiday's doing. */
+const EARLY = 5;
+/** What comes from the same payer at more than this many times the usual, or less than this small a part of it, is a bonus, or money back. */
+const OTHER = 2;
+const middle = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)]!;
 
-const lastDay = (day: Day): number => Number(addDays(addMonths(`${day.slice(0, 7)}-01`, 1), -1).slice(8));
-/** A day of the month, the last three days of a month counting as its end (31). */
-const slotOf = (day: Day): number => (Number(day.slice(8)) > lastDay(day) - 3 ? 31 : Number(day.slice(8)));
-/** Days apart on the month's circle: the 31st (a month's end) and the 1st are a day apart. */
-const apart = (a: number, b: number): number => Math.min(Math.abs(a - b), 31 - Math.abs(a - b));
-/** The slot's day in a month: 31 is the month's last day, and a day past a short month's end is its last day. */
-export const dayOfSlot = (month: string, slot: number): Day => `${month}-${String(Math.min(slot, lastDay(`${month}-01`))).padStart(2, "0")}`;
-const middle = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)]!;
-
-/** The days of the month that every one of `days` is within 3 days of (on the month's circle): one or two of them. */
-function slotsOf(days: Day[], count: 1 | 2): number[] | null {
-  const slots = days.map(slotOf);
-  let best: { at: number[]; cost: number } | null = null;
-  for (let a = 1; a <= 31; a++) for (let b = count === 1 ? a : a + 10; b <= (count === 1 ? a : 31); b++) {
-    if (count === 2 && apart(a, b) < 10) continue;
-    const at = count === 1 ? [a] : [a, b];
-    const near = slots.map((s) => Math.min(...at.map((c) => apart(s, c))));
-    if (near.some((d) => d > 3)) continue;
-    // each of two days has pay of its own, at least twice
-    if (count === 2 && at.some((c) => slots.filter((s) => apart(s, c) <= 3).length < 2)) continue;
-    const cost = total(near);
-    if (!best || cost < best.cost) best = { at, cost };
-  }
-  return best?.at ?? null;
+/** What came on each day (pay put in as two parts is one), oldest first. */
+function perDay(lines: readonly Line[]): { day: Day; amount: number }[] {
+  const by = new Map<Day, number>();
+  for (const l of lines) by.set(l.posted, (by.get(l.posted) ?? 0) + l.amount);
+  return [...by].map(([day, amount]) => ({ day, amount })).sort((a, b) => (a.day < b.day ? -1 : 1));
 }
-
-function rhythmOf(days: Day[]): { rhythm: PayRhythm; slots: number[] } | null {
-  const gaps = days.slice(1).map((d, i) => daysBetween(days[i]!, d));
-  const share = (lo: number, hi: number): number => gaps.filter((g) => g >= lo && g <= hi).length / gaps.length;
-  if (share(6, 8) >= 0.75) return { rhythm: "weekly", slots: [] };
-  // twice a month before every two weeks: their gaps overlap, but twice a month keeps to its two days
-  const twice = days.length >= 4 && share(10, 20) >= 0.75 ? slotsOf(days, 2) : null;
-  if (twice) return { rhythm: "twice", slots: twice };
-  if (share(13, 15) >= 0.75) return { rhythm: "fortnightly", slots: [] };
-  const monthly = share(26, 35) >= 0.75 ? slotsOf(days, 1) : null;
-  return monthly ? { rhythm: "monthly", slots: monthly } : null;
-}
-
-const PERIOD: Record<PayRhythm, number> = { weekly: 7, fortnightly: 14, twice: 16, monthly: 31 };
 
 /** The pay that keeps coming, as of `through`: at least three times from one payer, in a rhythm, still going. */
 export function paysOf(incomes: readonly Line[], through: Day): Pay[] {
   const groups = new Map<string, Line[]>();
   for (const line of incomes) {
     if (line.posted > through || line.amount <= 0 || fold(line.merchant) === "") continue;
-    const key = `${line.currency}|${fold(line.merchant)}`;
-    groups.set(key, [...(groups.get(key) ?? []), line]);
+    const key = `${line.currency}|${fold(line.merchant)}`, group = groups.get(key);
+    if (group) group.push(line);
+    else groups.set(key, [line]);
   }
   const found: Pay[] = [];
   for (const group of groups.values()) {
-    const lines = group.sort((a, b) => (a.posted < b.posted ? -1 : a.posted > b.posted ? 1 : a.id < b.id ? -1 : 1));
-    if (lines.length < 3) continue;
-    const shape = rhythmOf(lines.map((l) => l.posted));
-    if (!shape) continue;
-    const last = lines.at(-1)!;
-    // still going: the last one no older than a period and a half
-    if (daysBetween(last.posted, through) > PERIOD[shape.rhythm] * 1.5) continue;
-    const typical = middle(lines.slice(-6).map((l) => l.amount));
+    if (group.length < 3) continue;
+    const lines = group.sort((a, b) => (a.posted < b.posted ? -1 : a.posted > b.posted ? 1 : a.id < b.id ? -1 : 1)), usual = middle(perDay(lines).map((d) => d.amount));
     // a few cents of interest every month is not pay
-    if (typical < 20 * 10 ** exponentOf(last.currency)) continue;
-    found.push({ payer: last.merchant, currency: last.currency, account: last.account, ...shape, typical, last: last.posted, ids: lines.map((l) => l.id) });
+    if (usual < 20 * 10 ** exponentOf(lines[0]!.currency)) continue;
+    // what is near the usual, or all but one of it: a bonus can be about as much as the pay. (What is left out is taken
+    // from what may come on any day: the more that doesn't fit, the less it is a rhythm.)
+    const near = lines.filter((l) => l.amount <= usual * OTHER && l.amount * OTHER >= usual), spare = spared(lines.length) - (lines.length - near.length);
+    for (const [regular, may] of [[near, spare] as const, ...(near.length > 4 ? near.map((l) => [near.filter((x) => x !== l), spare - 1] as const) : [])]) {
+      const days = perDay(regular), kept = may >= 0 && days.length > 2 && rhythmOf(days.map((d) => d.day), { steady: true, loose: false, spare: may, way: -1 }), last = regular.at(-1);
+      if (!kept || !last || (regular !== near && kept.rhythm === "twice" && days.length < 6)) continue;
+      // still going: the last one no older than a period and a half
+      if (daysBetween(last.posted, through) <= SHAPES[kept.rhythm].days * 1.5)
+        found.push({ payer: last.merchant, currency: last.currency, account: last.account, ...kept, typical: middle(days.slice(-6).map((d) => d.amount)), last: last.posted, ids: regular.map((l) => l.id) });
+      break;
+    }
   }
   return found.sort((a, b) => b.typical - a.typical || a.payer.localeCompare(b.payer));
 }
 
 /** The pay a series brings from `from` to `to` (both included), each already in the lines or still to come after `through`. */
 export function payDays(pay: Pay, lines: readonly Line[], from: Day, to: Day, through: Day): Due[] {
-  const mine = lines.filter((l) => pay.ids.includes(l.id));
-  const out: Due[] = [];
-  const put = (day: Day, landed: boolean, amount = pay.typical) => out.push({ day, name: pay.payer, amount, account: pay.account, kind: "pay", landed });
+  const ids = new Set(pay.ids), out: Due[] = [];
+  const first = pay.slots?.at.some((slot) => slot < 4) && !pay.slots.at.some((slot) => slot > 28);
+  const put = (day: Day, landed: boolean, amount = pay.typical) => out.push({ day, name: pay.payer, amount, account: pay.account, kind: "pay", landed, ...(!landed && first && day.slice(8) > "25" && { early: true as const }) });
   // what has landed is what the lines say
+  const mine = lines.filter((l) => ids.has(l.id));
   for (const l of mine) if (l.posted >= from && l.posted <= to) put(l.posted, true, l.amount);
-  if (pay.rhythm === "weekly" || pay.rhythm === "fortnightly") {
-    const step = PERIOD[pay.rhythm];
-    for (let day = addDays(pay.last, step); day <= to; day = addDays(day, step)) {
-      if (day <= through && daysBetween(day, through) > LATE_PAY) continue;
-      if (day >= from) put(day, false);
-    }
-  } else {
-    for (let month = monthOf(from); month <= monthOf(to); month = monthOf(addMonths(`${month}-01`, 1))) for (const slot of pay.slots) {
-      const day = dayOfSlot(month, slot);
-      if (day < from || day > to) continue;
-      // paid a few days early (a weekend, a holiday) or a little late: that day's pay has come
-      if (mine.some((l) => l.posted >= addDays(day, -EARLY) && l.posted <= addDays(day, AFTER))) continue;
-      if (day <= through && daysBetween(day, through) > LATE_PAY) continue;
-      if (day > pay.last) put(day, false);
-    }
+  // (a benefit that came well before its day a year ago, as they do before Christmas, does again)
+  const early = (day: Day): Day => {
+    const then = addMonths(day, -12), by = pay.slots?.at.length === 1 ? mine.map((l) => daysBetween(then, l.posted)).sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0 : 0;
+    return by <= -EARLY && by > -15 ? offWeekend(addDays(day, by), -1) : day;
+  };
+  for (let next = following(pay.last, pay); next <= to; next = following(next, pay)) {
+    const day = early(next);
+    if (day <= through && daysBetween(day, through) > LATE_PAY) continue;
+    if (day >= from) put(day, false);
   }
   return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
@@ -157,12 +129,12 @@ export function billDays(r: Recurring, charges: readonly Line[], from: Day, to: 
   const mine = r.ids.map((id) => byId.get(id)!).filter(Boolean);
   const last = mine.at(-1);
   if (!last) return [];
-  const amount = costNext(r, mine.map((c) => -c.amount));
+  const cost = costOf(r, mine);
   const out: Due[] = [];
   for (const c of mine) if (c.posted >= from && c.posted <= to) out.push({ day: c.posted, name: r.merchant, amount: -c.amount, account: c.account, kind: "bill", landed: true });
-  if (r.active) for (let day = r.next; day <= to; day = following(day, r.rhythm)) {
+  if (r.active) for (let day = r.next; day <= to; day = following(day, r)) {
     if (day <= through && daysBetween(day, through) > LATE_BILL) continue;
-    if (day >= from) out.push({ day, name: r.merchant, amount, account: last.account, kind: "bill", landed: false });
+    if (day >= from) out.push({ day, name: r.merchant, ...cost(day), account: last.account, kind: "bill", landed: false, ...(r.varies && { about: true as const }) });
   }
   return out;
 }
@@ -171,7 +143,7 @@ export function billDays(r: Recurring, charges: readonly Line[], from: Day, to: 
 export function leftData(book: Store, today: Day): Data {
   const store = inOne(book);
   const first = `${monthOf(today)}-01`;
-  return onceFor(store, `left ${today}`, () => overviewData(store, { from: addMonths(first, -LOOKBACK_MONTHS), to: today, asOf: today }));
+  return onceFor(store, `left ${today}`, () => overviewData(store, { from: addMonths(first, -LOOKBACK_MONTHS), to: today, asOf: today, back: addMonths(first, -SELDOM_MONTHS) }));
 }
 
 /**
@@ -247,12 +219,13 @@ export function leftToSpend(book: Store, today: Day, data: Data = leftData(book,
     }
     // (a sum of what came in and went out: every account only as far as all of them go)
     const series = seriesOf(data, currency, held, () => through);
-    if (!series.pays.length) {
+    // (a credit that comes four times a year is not what somebody lives on)
+    if (!series.pays.some((p) => SHAPES[p.rhythm].days <= 31)) {
       out.push({ currency, missing: "pay" });
       continue;
     }
-    // (still to come after `through`, or a few days late: payDays decides)
-    const expected = series.payDays(first, end).filter((d) => !d.landed);
+    // (still to come after `through`, or a few days late: payDays decides; and what comes for the 1st is for next month)
+    const expected = series.payDays(first, end).filter((d) => !d.landed && !d.early);
     const bills = series.billDays(first, end).filter((d) => !d.landed).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : b.amount - a.amount));
     const now = summarize(data.entries.filter((e) => e.currency === currency && held.has(e.account)), data.kindOf, { from: first, to: through })[currency];
     const earned = now?.income ?? 0, spent = now?.spending ?? 0;

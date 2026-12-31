@@ -13,7 +13,7 @@ import { standingOf, type Standing } from "./month";
 import { inOne } from "./onemoney";
 import { overviewData, paceOf, type Share } from "./overview";
 import { coverOf, paidOver, reachOf, type Cover } from "./reach";
-import { seriesOf } from "./series";
+import { LOOKBACK_MONTHS, SELDOM_MONTHS, seriesOf } from "./series";
 
 export type Change = Extract<Insight, { kind: "rise" | "fall" }>;
 export type MonthReview = {
@@ -60,7 +60,7 @@ export function reviewOf(book: Store, month: string, today: Day = daysOf(month).
   const { first, last } = daysOf(month);
   const reach = reachOf(store, today);
   const before = addMonths(first, -1);
-  const { entries, charges, kindOf } = overviewData(store, { from: addMonths(first, -14), to: last, asOf: last });
+  const { entries, charges, kindOf } = overviewData(store, { from: addMonths(first, -LOOKBACK_MONTHS), to: last, asOf: last, back: addMonths(first, -SELDOM_MONTHS) });
   const knows = paidOver(store, reach, { entries, kindOf });
   const now = summarize(entries, kindOf, { from: first, to: last });
   const then = summarize(entries, kindOf, { from: before, to: addDays(first, -1) });

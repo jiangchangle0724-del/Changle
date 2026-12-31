@@ -5,7 +5,7 @@ import { useId } from "preact/hooks";
 import type { Due, Left } from "../../../src/app/left";
 import type { Day } from "../../../src/core/dates";
 import { getLang, t } from "../first-words";
-import { amountText } from "./common";
+import { amountText, roundText } from "./common";
 import { Chevron } from "./glyphs";
 import { Info } from "./Info";
 import { heldName, MerchantName } from "./MerchantName";
@@ -64,6 +64,11 @@ export function DayTile({ day, today }: { day: Day; today: Day }) {
   return <span class={far ? "ahead-day is-far" : "ahead-day"} aria-hidden="true"><strong>{far ? `${Number(day.slice(5, 7))}/${date}` : date}</strong>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>;
 }
 
+/** What lands or leaves; of a bill that is never quite the same, about how much. */
+export function DueAmount({ due: { kind, amount, about }, currency }: { due: { kind: string; amount: number; about?: true }; currency: string }) {
+  return <span class={`ahead-amount is-${kind}`}>{about && <small>{t("aheadAbout")} </small>}{kind === "pay" ? "+" : "−"}{(about ? roundText : amountText)(amount, currency)}</span>;
+}
+
 /** Pay and bills by their days, soonest first. `open`: a bill's transactions, by its merchant. */
 export function Dues({ items, currency, today, own, open }: { items: Due[]; currency: string; today: Day; own: ReadonlySet<string>; open?: (merchant: string) => void }) {
   const hint = useId();
@@ -74,7 +79,7 @@ export function Dues({ items, currency, today, own, open }: { items: Due[]; curr
         {i > 0 && items[i - 1]!.day === d.day ? <span /> : <DayTile day={d.day} today={today} />}
         <span class="sr-only">{dayText(d.day, today)}</span>
         <span class="ahead-name"><MerchantName name={d.name} own={own} /></span>
-        <span class={`ahead-amount is-${d.kind}`}>{d.kind === "pay" ? "+" : "−"}{amountText(d.amount, currency)}</span>
+        <DueAmount due={d} currency={currency} />
       </>;
       return <li key={`${d.kind}-${d.name}-${d.day}`}>{open && d.kind === "bill" ? <button type="button" class="ahead-row income-pick" aria-describedby={hint} onClick={() => open(d.name)}>{words}</button> : <span class="ahead-row">{words}</span>}</li>;
     })}</ul>

@@ -1761,6 +1761,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .ahead-name { min-width: 0; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .ahead-amount { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ahead-amount.is-pay { color: var(--success-ink); }
+.ahead-amount small { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; }
 @media (max-width: 360px) {
   .ahead-row { column-gap: var(--space-2); font-size: var(--text-sm); }
 }

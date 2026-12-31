@@ -171,17 +171,19 @@ export const moneyText = (minor: number, currency: string): string => written(mi
 
 /** An amount with no plus sign: how much came in or went out, rather than which way it went ("$4.50"; "-$4.50" below zero). */
 export const amountText = (minor: number, currency: string): string => written(minor, currency, "auto");
+/** About how much, of what nobody can know to the cent yet: "$145". */
+export const roundText = (minor: number, currency: string): string => written(minor, currency, "auto", 0);
 
 // (a browser takes far longer to make one of these than to use it, and a page of transactions uses hundreds)
 const formats = new Map<string, Intl.NumberFormat>();
-function written(minor: number, currency: string, signDisplay: "auto" | "exceptZero"): string {
+function written(minor: number, currency: string, signDisplay: "auto" | "exceptZero", digits = exponentOf(currency)): string {
   // as many decimals as the readers count in this currency (core/money.ts), whatever the browser's own table says:
   // the amount shown before saving is the amount saved
-  const digits = exponentOf(currency), key = currency + signDisplay;
+  const key = currency + signDisplay + digits;
   let format = formats.get(key);
   // (the yuan as its readers write it, "¥12.50"; the yen is "JP¥")
   if (!format) formats.set(key, (format = new Intl.NumberFormat("en-CA", { style: "currency", currency, currencyDisplay: currency === "CNY" ? "narrowSymbol" : "symbol", signDisplay, minimumFractionDigits: digits, maximumFractionDigits: digits })));
-  return format.format(minor / 10 ** digits);
+  return format.format(minor / 10 ** exponentOf(currency));
 }
 
 /** What went wrong, what was done, or what to know, in a line with a sign. Read out when it appears. */

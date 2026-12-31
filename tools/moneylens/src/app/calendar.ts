@@ -76,8 +76,8 @@ function movesOf(store: Store, main: string, through: Day, data: Data): (from: D
     return { said, charges, found, stated };
   });
   return (from, to) => found.flatMap((r) => billDays(r, charges, from, to, through).map((d) => {
-    const next = d.landed ? undefined : stated.get(r.merchant);
-    return { ...d, ...said.get(r.merchant)!, ...(next?.day === d.day ? { amount: next.amount, stated: true as const } : {}) };
+    const next = d.landed ? undefined : stated.get(r.merchant), { about, like, ...own } = d;
+    return { ...own, ...said.get(r.merchant)!, ...(next?.day === d.day ? { amount: next.amount, stated: true as const } : { ...(about && { about }), ...(like && { like }) }) };
   }));
 }
 
