@@ -3,11 +3,13 @@
  *  1. The songs are the ones 一起跳 has a short turn of (games/party-server/src/shared/bits.ts), under its own names and colours.
  *  2. The cards: whole sentences in both languages, short enough for a card with a stage on it, and what each heat may ask.
  *  3. What another phone names is one of them, or nothing.
+ *  4. The site's pages may have 一起跳's page in a frame, and only there.
  */
 import { existsSync } from "node:fs";
 import { BIT_SONGS } from "../../games/party-server/src/shared/bits";
 import { songById } from "../../games/party-server/src/shared/songs";
 import { themeOf } from "../../games/party-server/src/shared/themes";
+import { csp } from "../scripts/csp";
 import { DARES, limitsOf } from "../src/data/truthDare";
 import { FESTIVE, GUEST, WORLD } from "../src/data/truthFestive";
 import { DANCE_SONGS, forAll, GUEST_DARES, guestOf, GUESTS } from "../src/data/truthGuests";
@@ -64,6 +66,10 @@ ok(Object.values(GUESTS).every((g) => [g.name, g.brings, g.go, g.done].every((x)
 ok(JSON.stringify(guestOf({ game: "dance", song: "song-gee", more: 1 })) === '{"game":"dance","song":"song-gee"}' && JSON.stringify(guestOf({ game: "crack", song: "x" })) === '{"game":"crack"}', "one of them, and nothing else that came with it");
 ok([null, 7, "dance", {}, { game: "dance" }, { game: "dance", song: "toString" }, { game: "dance", song: 5 }, { game: "nope" }].every((x) => guestOf(x) === null), "anything else is none");
 ok(forAll({ game: "dance", song: "song-gee" }) && forAll({ game: "freeze" }) && !forAll({ game: "crack" }) && !forAll({ game: "topoff" }), "dances and 木头人 are for everybody, the other two for one phone");
+
+// 4. the frame it comes in
+const frames = csp([]).match(/frame-src ([^;]+)/)?.[1].split(" ") ?? [];
+ok(frames.includes("'self'"), `our own page may be framed in ours (${frames})`);
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

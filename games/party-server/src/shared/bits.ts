@@ -3,6 +3,8 @@
 // Two moves are taught, each watched once and then danced slowly with the teacher, and the song plays from
 // just before the part everybody knows: a minute to a minute and a half in all. The page is /party/bit
 // (client/tv/bit.ts); show.ts lays it out (mode "bit").
+// Another song here needs its card there: site/src/data/truthGuests.ts has the same list, with each song's
+// colours and speed (tests/bit.test.ts here and tests/guests.test.ts there hold the two together).
 
 export interface Bit {
   /** the beat of its dance (songs.ts) its part starts on, where a move starts, and how many beats it lasts */

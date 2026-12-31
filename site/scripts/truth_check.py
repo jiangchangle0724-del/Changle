@@ -248,7 +248,10 @@ def single(browser):
         else:
             pick(pg, "truth" if rnd % 2 else "dare")
             b = dock(pg).last.bounding_box()
-            pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+            if TD.is_guest(pg):
+                TD.done(pg)
+            else:
+                pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
             if rnd == 3:
                 pg.wait_for_timeout(120)
                 pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
@@ -780,7 +783,7 @@ def online(browser):
         elif rnd == 4:
             throw(pg, 170)
         else:
-            dock(pg).last.click()
+            TD.done(pg)
         ok(T.until(lambda: (T.view(host) or {}).get("phase") == "spin"), f"round {rnd + 1}: back to the bottle")
         host.wait_for_timeout(500)
     ok(all(a != b for a, b in zip(picks, picks[1:])), f"never the same person twice running: {picks}")
@@ -859,7 +862,7 @@ def ending(browser):
         picks.append(TD.up(pg, 20000))
         ok(pg.evaluate(COUNTS) == {n: picks.count(n) for n in NAMES}, f"round {rnd + 1}: every seat says how often it was picked {pg.evaluate(COUNTS)}")
         pick(pg, "truth" if rnd % 2 else "dare")
-        dock(pg).first.click() if rnd == 2 else dock(pg).last.click()
+        dock(pg).first.click() if rnd == 2 else TD.done(pg)
         if rnd == 2:
             T.clear_stamps([pg])
         T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000)
@@ -925,7 +928,7 @@ def ending(browser):
         pg.wait_for_timeout(600)
         pg.locator("button.td-pick[data-kind=truth]").click()
         landed(pg)
-        dock(pg).last.click()
+        TD.done(pg)
         T.until(lambda: (T.view(host) or {}).get("phase") == "spin")
         names = {s["id"]: s["name"] for s in T.room(host)["seats"]}
         want = {names[i]: T.view(host)["picked"].get(i, 0) for i in by}
@@ -1000,7 +1003,7 @@ def stuck(browser):
             ok(T.until(lambda: (T.view(host) or {}).get("phase") == "card", wait), f"{what}: and her tap counts")
             landed(mia)
             mia.wait_for_timeout(500)
-            dock(mia).last.click()
+            TD.done(mia)
         return go
 
     mia.touchscreen.tap(195, 90)  # (a phone makes its first sound in a tap)
@@ -1026,7 +1029,7 @@ def stuck(browser):
         ok(T.until(lambda: (T.view(host) or {}).get("kind") == "dare", 9000), "...and once it's back, what she tapped does")
         landed(mia)
         mia.wait_for_timeout(500)
-        dock(mia).last.click()
+        TD.done(mia)
 
     round_("no network", lambda: None, lost)
 
@@ -1103,7 +1106,7 @@ def chairs(browser):
 
     def over(up):
         up.wait_for_timeout(450)
-        dock(up).last.click()
+        TD.done(up)
         T.until(lambda: all((T.view(g) or {}).get("phase") == "spin" for g in everyone), 9000)
         host.wait_for_timeout(500)
 
@@ -1334,7 +1337,7 @@ def toys(browser):
 
     def over(up):
         up.wait_for_timeout(450)
-        dock(up).last.click()
+        TD.done(up)
         T.until(lambda: all((T.view(g) or {}).get("phase") == "spin" for g in everyone), 9000)
         host.wait_for_timeout(500)
 
@@ -1522,7 +1525,7 @@ def world(browser):
                 pg.wait_for_selector(".td-cardbox", timeout=20000)
                 pg.wait_for_timeout(500)
                 ok((card_text(pg), (pg.evaluate(FROM) or {}).get("place")) == before, f"{lang}: picked up again, the same card from the same place")
-            dock(pg).last.click()
+            TD.done(pg)
             pg.wait_for_timeout(700)
         ok([x for k, x in got if k == "truth"] == [True, False, False, True] and [x for k, x in got if k == "dare"] == [True, False, False, True], f"{lang}: the first truth and the first dare, then one in three ({got})")
         # and where they've been, on the scoreboard
@@ -1602,7 +1605,7 @@ def world(browser):
             t = tv.evaluate(FROM)
             ok(bool(t) and t["flag"] and not t["folded"] and tv.locator(".tvtd-word .td-from-name small").count() == 1, f"and the big screen, the country in both languages ({t})")
             shot(tv, "world-tv")
-        dock(up).last.click()
+        TD.done(up)
         T.until(lambda: T.view(host)["phase"] == "spin", 9000)
         host.wait_for_timeout(500)
         if seen:
@@ -1662,7 +1665,7 @@ def feasts(browser):
                 fits(pg, f"{at}, card {i + 1}")
                 if i == 0:
                     shot(pg, f"feast-{night}-{lang}-truth")
-                dock(pg).last.click()
+                TD.done(pg)
                 pg.wait_for_timeout(700)
             ok(got == [True, False, False, True, False], f"{at}: the first one, then one in three ({got})")
             TD.heat(pg, 3)

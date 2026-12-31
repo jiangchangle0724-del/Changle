@@ -127,8 +127,25 @@ def words(pg):
     return pg.locator(".td-face .prompt-text").inner_text().replace("\u200b", "").replace("\u2060", "").strip()
 
 
+def is_guest(pg):
+    """串场: the card is played with a piece of another game, and it hasn't been yet (the main button brings it over)."""
+    return pg.locator(".td-cardbox .td-guest, .td-cardbox .td-guest-line").count() > 0 and pg.locator(".td-guest-foot[data-how]").count() == 0
+
+
 def done(pg):
-    dock(pg).last.click()
+    """做到了. On a 串场 card that isn't on the button until the piece has been played (tests/visual/guest.spec.ts does
+    that): here they did it by themselves, and the card is thrown right."""
+    if not is_guest(pg):
+        dock(pg).last.click()
+        return
+    b = pg.locator(".td-drag").bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] * 0.3
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    for i in range(1, 9):
+        pg.mouse.move(x + 170 * i / 8, y + i)
+        pg.wait_for_timeout(12)
+    pg.mouse.up()
 
 
 def refuse(pg):

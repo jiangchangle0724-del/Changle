@@ -12,6 +12,7 @@ import { LOOKS } from "../src/shared/looks";
 import type { ServerMsg } from "../src/shared/protocol";
 import { buildShow } from "../src/shared/show";
 import { SONGS, songById } from "../src/shared/songs";
+import { themeOf } from "../src/shared/themes";
 
 describe("the short turns", () => {
   for (const id of BIT_SONGS)
@@ -36,7 +37,9 @@ describe("the short turns", () => {
       const all = (show.leadMs + show.introMs + show.danceMs) / 1000;
       assert.ok(all > 45 && all < 92, `${all.toFixed(0)}s in all`);
       assert.ok(show.danceMs > 18_000, "enough of the song to dance to");
-      assert.ok(show.videoFrom! >= 0 && (song.video?.length === undefined || show.videoFrom! / 1000 + show.danceMs / 1000 < 600), "from somewhere in its video");
+      // its video starts the count before that part, and the part is over before the whole dance (and so the video) is
+      assert.ok(show.videoFrom >= 0, "from somewhere in its video");
+      assert.ok(show.videoFrom + show.introMs + show.danceMs <= song.firstBeatMs + full.danceMs + 1, "and over before the song is");
     });
   it("a song without one, or no song, has none", () => {
     const without = SONGS.find((s) => !bitOf(s.id))!;
@@ -116,5 +119,18 @@ describe("the table's people on its stage", () => {
     LOOKS.forEach((l, i) => assert.equal(LOOKS[lookFor(l.color)]!.color, l.color, `${i}`));
     assert.equal(lookFor("not a colour"), lookFor(LOOKS[0]!.color));
     assert.equal(lookFor(""), lookFor(LOOKS[0]!.color));
+  });
+});
+
+describe("真心话大冒险's cards for them (site/src/data/truthGuests.ts)", () => {
+  it("are for these very songs, in their stage's colours and at their own speed", async () => {
+    // (the site's file, read as it is: its types lean on packages that aren't installed here)
+    const { DANCE_SONGS } = (await import(new URL("../../../site/src/data/truthGuests.ts", import.meta.url).href)) as { DANCE_SONGS: Record<string, { a: string; b: string; neon: string; bpm: number }> };
+    assert.deepEqual(Object.keys(DANCE_SONGS).sort(), [...BIT_SONGS].sort());
+    for (const [id, card] of Object.entries(DANCE_SONGS)) {
+      const { a, b, neon } = themeOf(id);
+      assert.deepEqual([card.a, card.b, card.neon], [a, b, neon], `${id}: its colours`);
+      assert.ok(Math.abs(card.bpm - songById(id)!.bpm) < 0.6, `${id}: its speed`);
+    }
   });
 });
