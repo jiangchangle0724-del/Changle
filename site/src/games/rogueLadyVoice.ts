@@ -67,8 +67,8 @@ function greet(id: string, lang: Lang): number {
   return b && mouth.say(b, tape, id) ? tape.lines[id][1] : 0;
 }
 
-/** How long after it was asked for a line may still come, in milliseconds; sooner than `PROMPT_MS` nobody notices. */
-const LATE_MS = 4000;
+/** How long after it was asked for a line may still come, in milliseconds (its words are up all that while); sooner than `PROMPT_MS` nobody notices. */
+const LATE_MS = 8000;
 const PROMPT_MS = 350;
 
 /**
