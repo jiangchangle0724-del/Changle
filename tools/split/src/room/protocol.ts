@@ -185,8 +185,8 @@ export type ToRemind = { member: string; to: string };
 export type RemindAllBody = { people: ToRemind[]; lang: "zh" | "en" };
 /** What came of one: it went out; or why not (ApiError has what each means). */
 export type ReminderCame = "sent" | "again" | "limit" | "today" | "settled" | "to" | "mail";
-/** What came of each, by person. */
-export type RemindedAll = { reminded: Record<string, ReminderCame> };
+/** What came of each, by person; and, with a "today" among them, in how long the site has more mails (ms). */
+export type RemindedAll = { reminded: Record<string, ReminderCame>; in?: number };
 /** 朋友自己留的邮箱: whom it would be left with, by name (null: nobody), and which people of the ledger's are wanted there, and which are left already. */
 export type OwnMail = { from: string | null; want: string[]; left: string[] };
 /**
@@ -226,12 +226,12 @@ export type { Address, Count, FileInfo, Invite, Invited, Items, ItemsReply, Mine
  * ledgers too: an account keeps at most MAX_MINE.) A reminder by mail: "me" (409), the account
  * hasn't said who it is in the ledger; "settled" (409), that person owes it nothing now; "again"
  * (429), they were reminded today already; "limit" (429), the account's reminders today, or that
- * address's, are used up; "today" (429), the site's are; "to" (400), the address is one the site
+ * address's, are used up; "today" (429), the site's are (`in`: until it has more, ms); "to" (400), the address is one the site
  * doesn't mail; "mail" (503), it didn't go out. A thank-you: "me" too; "settled" (409), there is no
  * such payment to the account; "to" (400), it has no email for whoever made it, or has them switched
  * off.
  */
-export type ApiError = { error: ErrorCode | "limit" | "notfound" | "signin" | "down" | "quota" | "big" | "friends" | "off" | "member" | "budget" | "failed" | "me" | "settled" | "again" | "today" | "to" | "mail" };
+export type ApiError = { error: ErrorCode | "limit" | "notfound" | "signin" | "down" | "quota" | "big" | "friends" | "off" | "member" | "budget" | "failed" | "me" | "settled" | "again" | "today" | "to" | "mail"; in?: number };
 
 /** What the live connection sends: the whole ledger, and the number of its last change. */
 export type Push = { t: "ledger"; seq: number; ledger: Ledger };

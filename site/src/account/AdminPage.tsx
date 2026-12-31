@@ -22,6 +22,7 @@ import { AdminOops } from "./AdminOops";
 import { AdminPeople, useRun, type Overview } from "./AdminPeople";
 import { AdminScenes } from "./AdminScenes";
 import { AdminLocked, AdminSecurity } from "./AdminSecurity";
+import { mailToday } from "./adminMails";
 import "../styles/admin.css";
 
 const CONTROL = "#31b9ff";
@@ -223,12 +224,7 @@ function BackOffice({ next, desk: first = "now", onBack }: { next?: string; desk
               <>
                 <AdminEvents />
                 <AdminOops />
-                {!!o?.mails?.length && (
-                  <p className="adm-none">
-                    {zh ? "今天替各个工具发的信：" : "Mail sent for the tools today: "}
-                    {o.mails.map((x) => (zh ? `${x.app} ${x.n} 封` : `${x.app} ${x.n}`)).join(zh ? "，" : ", ")}
-                  </p>
-                )}
+                {!!o?.mailed?.sent && <p className="adm-none">{mailToday(o.mails ?? [], o.mailed, zh)}</p>}
               </>
             )}
             {desk === "content" && (

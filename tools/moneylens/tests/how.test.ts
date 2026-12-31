@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "../src/app/importing";
-import { accounts, BOOK, bookOf, groupOf, preview, save, txns } from "../src/app/ledger";
+import { accounts, BOOK, bookOf, groupOf, txns } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { lineMerchant, lineTitle, overviewOf } from "../src/app/overview";
 import { queryLines } from "../src/app/query";
 import { chooseAndLearn, learnable, listed, nearTwice, ruleWords } from "../src/app/transactions";

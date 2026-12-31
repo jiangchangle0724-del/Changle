@@ -13,6 +13,56 @@
  */
 export const NOTICES_A_DAY: Record<string, number> = { tuan: 60, split: 20 };
 
+/**
+ * An app that has used up its own may go on with what another has over that day: 两清 with 跟一单's
+ * (Steve, 2026-12-31: 两清发完自己的以后，借用跟一单当天没发完的，登录验证码的那份不动). The apps together still
+ * send no more than they did, so the codes keep theirs. And nobody is to come short for it in the
+ * rest of the day, so one is lent only while (nextTurn, below)
+ *   - 跟一单 has KEPT of its own left after it, and
+ *   - the site has HELD left after it, for a new order or an evening when many sign in: the first of
+ *     the two numbers as the day begins (five in the afternoon in B.C.), fewer by the hour, the
+ *     second as it ends.
+ */
+export const BORROWS: Readonly<Record<string, string>> = { split: "tuan" };
+export const KEPT = 20;
+export const HELD = [60, 20] as const;
+
+/** What went out today, by the UTC day as Resend counts: each app's notices by its name, and under ALL every mail of the site's, the codes too. */
+export type Went = Readonly<Record<string, number>>;
+export const ALL = "all";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** The day mails are counted by. */
+export const mailDay = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+/** When the day's mails begin afresh, and a minute into it. */
+export const tomorrow = (now: number) => (Math.floor(now / DAY) + 1) * DAY + MINUTE;
+/** How many mails the site may send in a day, all together (hub.ts, MAILS_A_DAY): Resend's free plan's, unless the settings say. */
+export const mailsADay = (set: unknown) => (Number(set) > 0 ? Number(set) : 100);
+/** Resend turned a mail away because the day's, or the month's, are used up by its own count (its errors daily_quota_exceeded and monthly_quota_exceeded). */
+export const usedUp = (e: unknown) => /_quota_exceeded/.test(String((e as Error | undefined)?.message));
+
+/**
+ * When one more of this app's notices may go: `now`, when it may; or else when it's worth asking
+ * again, later today, as the site needs to hold back less, or tomorrow. `mails`: how many the site
+ * may send in a day, all together.
+ */
+export function nextTurn(app: string, went: Went, now: number, mails = 100): number {
+  const sent = (a: string) => went[a] ?? 0;
+  // (what others took of an app's share isn't there for it any more)
+  const lent = (a: string) => Object.keys(BORROWS).reduce((n, b) => n + (BORROWS[b] === a ? Math.max(0, sent(b) - NOTICES_A_DAY[b]) : 0), 0);
+  const left = (a: string) => NOTICES_A_DAY[a] - sent(a) - lent(a);
+  if (left(app) > 0) return now;
+  const other = BORROWS[app];
+  if (!other || left(other) <= KEPT) return tomorrow(now);
+  // (counted since the middle of a day, what the apps sent is known at least)
+  const all = Math.max(sent(ALL), Object.keys(NOTICES_A_DAY).reduce((n, a) => n + sent(a), 0));
+  const [begins, ends] = HELD;
+  // the most of the day that may still be to come, for what's left after this one to be enough
+  const part = (mails - all - 1 - ends) / (begins - ends);
+  return part > 0 ? Math.max(now, Math.ceil((Math.floor(now / DAY) + 1 - part) * DAY)) : tomorrow(now);
+}
+
 /** How the footer names the app the notice is for. */
 const APP_NAMES: Record<string, { zh: string; en: string }> = { tuan: { zh: "跟一单", en: "Count Me In" }, split: { zh: "两清", en: "All Square" } };
 
@@ -50,10 +100,11 @@ export type Notice = {
 export type Why = "app" | "to" | "by" | "subject" | "text" | "link" | "lang" | "no-mail" | "mail" | "down";
 
 /**
- * The door's three answers: it went out; this app's allowance for today is used up (don't try
- * again today); it didn't go out (`why` says what was wrong, for the caller's logs).
+ * The door's three answers: it went out; there are no mails for this app now (`again`: when it's
+ * worth asking again, ms; one whose own are all it has needn't ask before the day turns); it didn't
+ * go out (`why` says what was wrong, for the caller's logs).
  */
-export type Sent = { status: "sent" } | { status: "full" } | { status: "failed"; why: Why };
+export type Sent = { status: "sent" } | { status: "full"; again: number } | { status: "failed"; why: Why };
 
 export const SUBJECT_MAX = 120;
 export const TEXT_MAX = 2000;

@@ -6,6 +6,7 @@ import { ZH_NAMES } from "../src/app/dictionary-zh";
 import { BOOK, groupOf } from "../src/app/ledger";
 import { offerName, saveName } from "../src/app/merchants";
 import { nameParts, ownNames, shownName } from "../src/app/names";
+import { lineTitle } from "../src/app/overview";
 import { listed } from "../src/app/transactions";
 import type { Txn } from "../src/core/model";
 import { MemoryCache } from "../src/vault/memory";
@@ -13,8 +14,10 @@ import type { Value } from "../src/vault/records";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
-test("every Chinese name is for a merchant the dictionary has, short, and in Chinese", () => {
-  const names = new Set(DICTIONARY.map((e) => e.name));
+test("every Chinese name is for a merchant the dictionary has, or a bank's words for a move, short, and in Chinese", () => {
+  const moves = ["TFR-TO 1234567", "Transfer In", "Transfer Out", "TRANSFER TO SAVINGS", "TRANSFER FROM SAVINGS", "TRANSFER TO CHEQUING", "TRANSFER FROM CHEQUING", "ACCOUNT TRANSFER", "FUNDS TRANSFER TO 7321",
+    "INTERNET TRANSFER 000000123456", "WITHDRAWAL ONLINE TRANSFER", "ONLINE BANKING TRANSFER - 0042", "SCHEDULED TRANSFER"].map((description) => lineTitle({ description }));
+  const names = new Set([...DICTIONARY.map((e) => e.name), ...moves]);
   for (const [en, zh] of Object.entries(ZH_NAMES)) {
     assert.ok(names.has(en), en);
     assert.ok(zh.length > 0 && [...zh].length <= 12, `${en}: ${zh}`);

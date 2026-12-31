@@ -54,6 +54,30 @@ export function dealOut(titles: readonly Written[], ids: Record<string, string>)
   return [...first, ...rest];
 }
 
+/** What was asked and what came back, as it came: the server tells the site's owner alone (worker/aiAwards.ts). `out`: one the night won't have. */
+export type Inside = { sent: { who: string; line: string }[]; ids: Record<string, string>; spicy: boolean; family: boolean; ms: number; lines: (Written & { seen: string; out: boolean })[] };
+
+export function inside(said: unknown, titles: readonly Written[]): Inside["lines"] {
+  const awards = (said as { awards?: unknown } | null)?.awards;
+  // (without the marks it may have put round it or in it: the sign's own are other ones)
+  const bare = (zh: string) => zh.replace(/[\s\u200b|｜“”"'‘’「」『』《》【】。.]/g, "");
+  const kept = new Set(titles.map((t) => bare(t.zh)));
+  const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  return (Array.isArray(awards) ? (awards as (Record<string, unknown> | null)[]) : []).map((a) => {
+    const zh = s(a?.zh);
+    // (the same one twice: the second is out)
+    return { who: s(a?.who), seen: s(a?.seen), zh, en: s(a?.en), out: !kept.delete(bare(zh)) };
+  });
+}
+/** The same as words to be passed on: letters, as they were sent, and nobody's name. */
+export const asWords = (x: Inside): string =>
+  [
+    `最佳称号：AI 写的奖（${x.sent.length} 个人，${(x.ms / 1000).toFixed(1)} 秒${x.family ? "，全家" : x.spicy ? "，辣" : ""}）`,
+    ...x.sent.map((p) => `${p.who}：${p.line}`),
+    "",
+    ...x.lines.map((l, i) => `${i + 1}. ${l.who}｜${l.seen} → ${l.zh} = ${l.en}${l.out ? "（没用上）" : ""}`),
+  ].join("\n");
+
 export const WHY: Record<Exclude<Off, "limit">, T> = {
   key: { zh: "AI 暂时没开，先用题库", en: "The AI is off for now. The packs carry on" },
   cap: { zh: "这个月的 AI 额度用完了，先用题库", en: "No AI left this month. The packs carry on" },
