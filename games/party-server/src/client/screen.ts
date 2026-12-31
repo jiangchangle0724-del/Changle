@@ -18,7 +18,7 @@ import { METRONOME_ID, routineById } from "../shared/catalog";
 import { lookAt } from "../shared/looks";
 import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
 import { partStart, partsRound } from "../shared/lesson";
-import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
+import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, msAt, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
 import { SONGS, festiveSeason, songById, songDrift, songMoves, type Song } from "../shared/songs";
 import { starsOf } from "../shared/stars";
 import { goldOk } from "../shared/taps";
@@ -41,7 +41,7 @@ import { Hud, type HudView, type LessonView, type Mood } from "./tv/hud";
 import { manTeaches } from "./speech";
 import { TeacherVoice } from "./voice";
 import { SOLO, bootOff, columnShare, coverWith, heightTaken, meetPhone, over, phoneInto, phoneUp, roomCode, underShare, type SoloStage } from "./tv/solo";
-import { allPerfectText, awardName, calls, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
+import { allPerfectText, awardName, calls, danceBy, danceName, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, partHint, partTitle, praise, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
 const CAL_CLICKS = 8;
@@ -621,7 +621,7 @@ function plan() {
   let next = 0;
   const now = pageClock();
   while (next < run.length && run[next]!.t < now - 5) next++;
-  playing = { key, show, run, zero: show && a && start !== null ? start - a.fromBeat * show.beatMs : null, next, phrase: 0, steps: run.some((b) => (b.stage === "watch" || b.stage === "follow") && !!b.move && !!moveSteps(b.move)) };
+  playing = { key, show, run, zero: show && a && start !== null ? start - msAt(show, a.fromBeat) : null, next, phrase: 0, steps: run.some((b) => (b.stage === "watch" || b.stage === "follow") && !!b.move && !!moveSteps(b.move)) };
   if (run.length) plans++;
 }
 
@@ -774,7 +774,7 @@ function dance(): HudView["song"] {
   const sh = buildShow(routine.routineId, routine.mode);
   if (!sh) return null;
   if (sh.song) return { id: sh.song.id, title: songTitle(sh.song), artist: songArtist(sh.song), about: whole(sh) };
-  if (sh.routine) return { id: sh.routine.id, title: routineName(sh.routine), artist: tr("练习舞", "Practice dance"), about: whole(sh) };
+  if (sh.routine) return { id: sh.routine.id, title: routineName(sh.routine), artist: danceBy(sh.routine.id), about: whole(sh) };
   return { id: sh.id, title: tr("120 拍节拍器", "120 BPM metronome"), artist: "", about: "" };
 }
 
@@ -788,7 +788,7 @@ function hudView(now: number): HudView {
   const into = b?.stage === "dance" && p.zero !== null && p.show ? Math.min(p.show.danceMs, Math.max(0, now - p.zero)) : null;
   const g = spot && b?.stage === "dance" ? goldIn(p.run, spot.i, 3) : null;
   const demo = demoNow(now);
-  const shows = demo?.song ? songById(demo.song) : null;
+  const shows = demo?.song ?? null;
   const move = b?.move ?? null;
   const of = move ? `${move.id}|${b?.part ?? ""}|${getLang()}` : "";
   if (mood === "learn" && steps.of !== of) steps = { of, el: move ? stepsList(move, false, b?.part) : null };
@@ -807,7 +807,7 @@ function hudView(now: number): HudView {
     setup: mood === "lobby" || mood === "title" || mood === "connecting" ? setupStep() : synth.running ? "done" : "sound",
     players: lineUp().map(({ p: pl, team }) => ({ id: pl.id, name: pl.name, color: colorOf(pl.id), isHost: pl.isHost, adrift: adrift(pl.id), ...(people[pl.id]?.want ? { want: people[pl.id]!.want! } : {}), ...(team !== undefined ? { team } : {}) })),
     teams: teams ? teamWins : null,
-    demo: shows ? { id: shows.id, title: songTitle(shows), artist: songArtist(shows) } : null,
+    demo: shows ? { id: shows, title: danceName(shows), artist: danceBy(shows) } : null,
     note: noteNow(mood),
     song: dance(),
     through: into === null || !p.show ? null : into / p.show.danceMs,

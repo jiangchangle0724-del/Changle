@@ -5,15 +5,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BASIC_ANIMS } from "../src/client/coach/basics";
+import { EXERCISE_ANIMS } from "../src/client/coach/exercise";
 import { Flow, type Then } from "../src/client/coach/flow";
 import { HIT_ANIMS } from "../src/client/coach/hits";
 import { HOLDS } from "../src/client/coach/holds";
+import { HUAGU_ANIMS } from "../src/client/coach/huagu";
 import { animatedMoves, moveAnim, poseOf, type Doing } from "../src/client/coach/moves";
 import { NY_ANIMS } from "../src/client/coach/newyearmoves";
 import { PARTY_ANIMS } from "../src/client/coach/partymoves";
 import type { Pose } from "../src/client/coach/pose";
 import { SONG_ANIMS } from "../src/client/coach/songmoves";
-import { MOVES, ROUTINES, inLibrary, moveById } from "../src/shared/catalog";
+import { ROUTINES, ROUTINE_MOVES, inLibrary, moveById } from "../src/shared/catalog";
 import { CUES, REAL_STEPS } from "../src/shared/realsteps";
 import { MORE_MOVES, STEP_SHELVES } from "../src/shared/songmoves";
 import { SONGS } from "../src/shared/songs";
@@ -51,11 +53,13 @@ describe("the real steps", () => {
 
   it("hands never jump, and the end of a move runs into its start", () => {
     const bad: string[] = [];
-    const ids = [...new Set([...animatedMoves(), ...Object.keys(SONG_ANIMS), ...Object.keys(PARTY_ANIMS), ...Object.keys(NY_ANIMS)])];
+    const ids = [...new Set([...animatedMoves(), ...Object.keys(SONG_ANIMS), ...Object.keys(PARTY_ANIMS), ...Object.keys(NY_ANIMS), ...Object.keys(EXERCISE_ANIMS), ...Object.keys(HUAGU_ANIMS)])];
+    // (the exercise's first eights lead into one another, from the arms down to the arms up: never danced twice over)
+    const once = new Set(["gb-ready-1", "gb-ready-2"]);
     for (const id of ids) {
       let was = poseOf(move(id), 0, 0);
       let worst = 0;
-      for (let i = 1; i <= 8 * 64; i++) {
+      for (let i = 1; i < 8 * 64 + (once.has(id) ? 0 : 1); i++) {
         const o = poseOf(move(id), i / 64, 0);
         for (const k of ["hR", "hL"] as const) worst = Math.max(worst, Math.hypot(...o[k].map((v, j) => v - was[k][j]!)));
         was = o;
@@ -102,7 +106,9 @@ describe("the real steps", () => {
     for (const [id, s] of Object.entries(REAL_STEPS)) {
       assert.ok(moveById(id) && moveAnim(id), `${id}: a move there is`);
       assert.ok([1, 2, 4, 8].includes(s.cue!.length), `${id}: ${s.cue!.length} calls`);
-      for (const c of s.cue!) assert.ok(c && CUES[c], `${id}: ${c}`);
+      // (null: nothing new on that count; never on the first)
+      assert.ok(s.cue![0], id);
+      for (const c of s.cue!) assert.ok(c === null || CUES[c], `${id}: ${c}`);
       // (its feet, unless it's for the arms alone)
       assert.equal(s.feet!.length > 0, moveById(id)!.body !== "arms", `${id}: its feet`);
       assert.ok(s.hands!.length > 0 || id === "gm-turn", `${id}: its hands`);
@@ -116,14 +122,14 @@ describe("the real steps", () => {
       for (const [zh, en] of [s.ready, s.tip ?? ["-", "-"], s.slip ?? ["-", "-"]]) assert.ok(zh && en, id);
       assert.equal(STEPS[id], s, `${id}: said once`);
     }
-    for (const m of [...MOVES, ...MORE_MOVES]) assert.ok(REAL_STEPS[m.id], m.id);
+    for (const m of [...ROUTINE_MOVES, ...MORE_MOVES]) assert.ok(REAL_STEPS[m.id], m.id);
   });
 
   it("are all up on /party/moves, once each", () => {
     const up = STEP_SHELVES.flatMap((s) => s.moves);
     assert.equal(new Set(up).size, up.length);
     for (const id of up) assert.ok(REAL_STEPS[id], id);
-    for (const m of [...MOVES, ...MORE_MOVES]) assert.ok(up.includes(m.id), m.id);
+    for (const m of [...ROUTINE_MOVES, ...MORE_MOVES]) assert.ok(up.includes(m.id), m.id);
     // and what isn't there belongs to a song
     for (const id of Object.keys(REAL_STEPS)) if (!up.includes(id)) assert.ok(!inLibrary(id) && SONGS.some((s) => s.anthem && s.dance.some(([m]) => m === id)), id);
   });

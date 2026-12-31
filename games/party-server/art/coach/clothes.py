@@ -1014,6 +1014,47 @@ def scarf(body, big=False):
     return ("scarf", "scarf", f, (-0.13, 1.24, -0.12), (0.13, 1.45, 0.16), 0.0022, 2000, "chest", None)
 
 
+def seg2(q, a, b):
+    """how far a point (x, y) is from a line between two others"""
+    v = b - a
+    t = np.clip(((q - a) @ v) / (v @ v), 0, 1)
+    return np.linalg.norm(q - a - t[:, None] * v, axis=1)
+
+
+def red_scarf(body, collar):
+    """a schoolchild's red scarf: folded round under the collar, knotted at the chest, its two points hanging down"""
+    dressed = lambda P: np.minimum(body(P), collar(P) + 0.004)
+    knot = V(0, 1.322)
+    tails = [(knot + V(s * 0.003, 0), knot + V(s * x, -y), k) for s, x, y, k in ((1, 0.052, 0.196, 1.0), (-1, 0.040, 0.166, 1.08))]
+    wide = lambda t: np.interp(t, [0, 0.10, 0.45, 0.72, 0.90, 1.0], [0.0075, 0.0125, 0.0250, 0.0265, 0.0130, 0.0])
+
+    def f(P):
+        s = dressed(P)
+        front = P[:, 2] < 0.02
+        # round the neck, low on the collar, and down each side of the front to the knot
+        q = turned(P, (0, 1.392, -0.006), rx(0.42))
+        a = np.arctan2(q[:, 0], q[:, 2])
+        r = np.hypot(q[:, 0] / 1.03, q[:, 2])
+        band = np.hypot(r - 0.0815 - 0.004 * np.cos(a), (q[:, 1] - 0.002) / 2.1) - 0.0085 - 0.0014 * np.sin(q[:, 1] * 420 + a)
+        X = mirror(P)
+        lap = smax(np.maximum(s - 0.0085 - 0.0012 * np.sin(P[:, 1] * 380 + X[:, 0] * 260), -s - 0.004), seg2(X[:, :2], V(0.066, 1.383), knot + V(0.002, 0.006)) - 0.0165, 0.003)
+        lap = np.where(front, 1.0, lap)
+        d = smin(band, lap, 0.008)
+        z = front_of(dressed, 0, knot[1])
+        d = smin(d, ell(P, (0, knot[1], z + 0.0080), (0.0165, 0.0185, 0.0125)), 0.005)
+        for i, (A, B, k) in enumerate(tails):
+            v = B - A
+            t = ((P[:, :2] - A) @ v) / (v @ v)
+            n = ((P[:, 0] - A[0]) * v[1] - (P[:, 1] - A[1]) * v[0]) / np.hypot(*v)
+            flat = np.maximum(np.abs(n) - wide(np.clip(t, 0, 1)) * k, np.maximum(-t, t - 1) * np.hypot(*v)) * 0.86
+            up = 0.0060 + 0.0034 * i + 0.0016 * np.sin(n * 330 + 1.3 * i) + 0.006 * np.clip(t, 0, 1) ** 2
+            tail = smax(np.maximum(s - up, -(s - up + 0.0056)), flat, 0.0022)
+            d = smin(d, np.where(front, 1.0, tail), 0.003)
+        return d
+
+    return ("scarf", "scarf", f, (-0.14, 1.09, -0.14), (0.14, 1.48, 0.24), 0.0021, 2600, "top", None)
+
+
 def lei():
     """a garland of flowers"""
     rng = np.random.default_rng(3)
