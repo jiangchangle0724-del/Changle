@@ -315,6 +315,8 @@ const S = {
   sambaDone: ["跳完了，打分！", "That's the dance: score it!"],
   sambaWho: ["{team} 在跳桑巴", "{team} is dancing the samba"],
   soundTap: ["点一下屏幕打开声音", "Tap the screen to turn the sound on"],
+  soundOnTv: ["声音都从大屏出来", "All the sound is on the big screen"],
+  tvSilent: ["大屏还没有声音：去点一下大屏", "The big screen is silent: go and tap it once"],
   sambaWatch: ["先看 {team} 跳，跳完才能打分", "Watch {team} dance: scores open after"],
   sambaFollow: ["跟着老师跳：屏幕右边那只脚亮，就动右脚", "Follow the teacher: when the foot on the right lights up, move your right foot"],
   fullscreen: ["全屏", "Full screen"],
@@ -547,6 +549,15 @@ const S = {
   log_idle: ["{team} 太久没动，电脑替他们走了这一步", "{team} took too long, so the computer made that move for them"],
   touchdownFirst: ["第一次来到这里", "First time here"],
   localTime: ["当地时间 {time}", "Local time {time}"],
+  // (around December 31: ui/Midnight.tsx)
+  yearCount: ["{cities}跨年倒数", "New Year in {cities}"],
+  yearNow: ["{cities} {year} 了！", "It's {year} in {cities}!"],
+  yearNext: ["棋盘也跨年：{cities}还有 {left}", "New Year on the board: {cities} in {left}"],
+  yearLeft: ["离跨年还有 {left}", "{left} to New Year"],
+  yearHere: ["已经是 {year} 年了", "It's already {year} there"],
+  spanHM: ["{h} 小时 {m} 分", "{h} h {m} min"],
+  spanH: ["{h} 小时", "{h} h"],
+  spanM: ["{m} 分钟", "{m} min"],
   wx_clear: ["晴", "Clear"],
   wx_cloudy: ["多云", "Partly cloudy"],
   wx_overcast: ["阴", "Overcast"],
@@ -912,6 +923,9 @@ export const tx = (text: Text) => text[lang];
 
 /** "：" in Chinese, ": " in English. */
 export const colon = () => (lang === "zh" ? "：" : ": ");
+
+/** Several names in a row: "里约、纽约", "Rio, New York and Paris". */
+export const spell = (names: string[]) => (lang === "zh" || names.length < 2 ? names.join("、") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 export const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 

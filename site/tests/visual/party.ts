@@ -9,7 +9,7 @@ export const ME = 'visual-phone';
  * A table of four that goes by the real rules (src/shared/engine), for a phone or a TV of the tests: `does` is somebody at it
  * doing something on their own phone, `asked` what this one has asked for (that part isn't played: a test does it if it wants),
  * `says` what a big screen opened by the test tells the room, `heard` whether anything can be heard from it (and `mutes` what it has
- * said of that itself). `tv`: there is one at the table already.
+ * said of that itself). `tv`: there is one at the table already; `big`: one comes or goes, or can't be heard yet.
  */
 export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
@@ -23,7 +23,9 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
   const lines = new Map<WebSocketRoute, string>();
   const asked: Action[] = [];
   const mutes: boolean[] = [];
-  let big = '';
+  let screen = '';
+  room.setScreens(tv ? 1 : 0);
+  room.flush();
   const tell = (out = room.flush()) => {
     for (const [ws, pid] of lines) {
       for (const e of out.events) ws.send(JSON.stringify({ t: 'event', e, now: clock() }));
@@ -41,7 +43,7 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
       if (m.t !== 'hello') return;
       if (m.screen) {
         room.screenHello(m.pid, false);
-        big = m.pid;
+        screen = m.pid;
       }
       lines.set(ws, m.pid);
       tell();
@@ -61,7 +63,13 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
   /** the big screen tells the room something */
   const says = (g: { x: string; [k: string]: unknown }) => {
     more += 200;
-    room.screenAct(big, g);
+    room.screenAct(screen, g);
+    tell();
+  };
+  const big = (on: boolean, deaf = false) => {
+    tv = on;
+    room.setScreens(on ? 1 : 0);
+    room.setMute(on && deaf);
     tell();
   };
   /** the big screen can be heard, or not (yet) */
@@ -69,5 +77,5 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
     room.setMute(!is);
     tell();
   };
-  return { does, asked, says, heard, mutes };
+  return { does, asked, says, big, heard, mutes };
 }

@@ -115,7 +115,7 @@ def give(pg, tag=None):
     if tag:
         shot(pg, tag + "-offers")
         reads(pg, "the three orders")
-    plain = [i for i in range(3) if not offers.nth(i).locator(".is-fate").count()]
+    plain = [i for i in range(3) if not offers.nth(i).locator(".is-fate, .is-dance").count()]
     offers.nth(next((i for i in plain if offers.nth(i).locator(".kg-coin").count() == 2), plain[0])).click()
     pg.wait_for_selector(".kg-numbers")
     seal = btn(pg, "盖章下旨", "Seal it")
@@ -146,7 +146,7 @@ def reels(pg, tag):
         for _ in range(60):
             if pg.locator(sel).count():
                 return pg.locator(sel).first
-            btn(pg, "换三道", "Three more").click()
+            btn(pg, "换三道", "3 more").click()
             pg.wait_for_timeout(300)
 
     ok(deal(".kg-offer .kg-from img"), "one of the three comes from another country")

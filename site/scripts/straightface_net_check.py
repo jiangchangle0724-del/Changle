@@ -81,7 +81,8 @@ def phase(pg):
 
 
 def text(pg):
-    return pg.evaluate("() => document.body.innerText")
+    # (without the marks that say where a line of Chinese may end: Words.tsx)
+    return pg.evaluate("() => document.body.innerText.replace(/[\\u200b\\u2060]/g, '')")
 
 
 # a few words in each phone's language

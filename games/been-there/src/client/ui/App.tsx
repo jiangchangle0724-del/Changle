@@ -1,9 +1,11 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { installTextures } from "../art/texture";
 import { BASE, backToTable, tableFrom } from "../base";
 import { bootDone } from "../boot";
 import { has, t } from "../i18n";
 import { forgetRoom, inRoom } from "../lastRoom";
+import type { RoomView } from "../../room/protocol";
+import { setElsewhere } from "../sound";
 import { toast, useApp } from "../store";
 import { TABLE_LEAVE, followTable, followsTable } from "../table";
 import { Bgm } from "./Bgm";
@@ -14,9 +16,34 @@ import { Screen } from "./Screen";
 
 installTextures();
 
+/** The big screen has been gone this long before the phones sound again: one opened again, or off its Wi-Fi for a moment, is back by then. */
+const TV_GONE_MS = 8_000;
+
+/** With a big screen in the room the sound is there, and this phone is silent (sound.ts). While nobody can hear that one either, the host is told. */
+function useQuiet(v: RoomView | null) {
+  const tvs = v && v.you.role === "player" ? v.members.filter((m) => m.role === "screen" && m.online) : [];
+  const there = tvs.length > 0;
+  const [, again] = useState(false);
+  useEffect(() => {
+    // (what is on the screen looks again: a city's song starts here once this phone is the one to play it)
+    const set = (on: boolean) => {
+      setElsewhere(on);
+      again(on);
+    };
+    if (there) return set(true);
+    const late = setTimeout(() => set(false), TV_GONE_MS);
+    return () => clearTimeout(late);
+  }, [there]);
+  const silent = there && v!.you.id === v!.hostId && tvs.every((m) => m.deaf);
+  useEffect(() => {
+    if (silent) toast(t("tvSilent"), 9_000);
+  }, [silent]);
+}
+
 export function App({ home, demo }: { home: () => void; demo?: boolean }) {
   const st = useApp();
   const v = st.view;
+  useQuiet(v);
   const screen = v ? `${v.you.role}:${v.phase}` : "";
   useEffect(() => window.scrollTo(0, 0), [screen]);
   // The page's first picture gives way to the first screen (or to what's wrong, or, after a while, to

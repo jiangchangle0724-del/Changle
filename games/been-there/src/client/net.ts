@@ -6,7 +6,13 @@
 // sent on it went nowhere, and the buttons seemed stuck until the ping gave up on it 40 s later. Now an
 // answer the room hasn't answered within a moment, or one tapped while the socket is down, brings a
 // new socket at once, and goes again on it if the room is still waiting for it (11-28).
-import type { ClientMsg, Lang, Role, ServerMsg } from "../room/protocol";
+//
+// Nor does a phone sit on a dead one while the others play: a page on screen asks every few seconds
+// whether the line's still up, and one that doesn't answer is let go. And an attempt to connect that
+// comes to nothing (Wi-Fi at its edge, or the change from it to mobile data), which a browser takes a
+// minute or two to say, is given up after six seconds and begun again (12-31: friends far apart, each
+// on a network of their own).
+import { LINE_ASK, LINE_OK, type ClientMsg, type Lang, type Role, type ServerMsg } from "../room/protocol";
 import { BASE } from "./base";
 
 export type Status = "idle" | "connecting" | "open" | "reconnecting" | "fatal";
@@ -32,6 +38,13 @@ export interface JoinInfo {
 /** How long the room has to answer a tap (or a ping after the phone was away) before the socket is
  * taken for dead. It answers in well under a second. */
 const ANSWER_MS = 3000;
+/** How often a page on screen asks whether its line is up; and how long the line may say nothing, two
+ * of those asked, before it's taken for down. (A room's server from before this never answers one: its
+ * line has the pings, and 40 s.) */
+const ASK_MS = 4000;
+const LOST_MS = 9500;
+/** How long an attempt to connect has. The next ones in a row have longer: a slow network still gets in. */
+const KNOCK_MS = [6000, 9000, 14_000];
 
 export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
   let ws: WebSocket | null = null;
@@ -46,6 +59,12 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
   let owed: { msg: Extract<ClientMsg, { t: "act" }>; on: WebSocket | null } | null = null;
   let watch: ReturnType<typeof setTimeout> | undefined;
   let hiddenAt: number | null = null;
+  // (attempts in a row that came to nothing without a word)
+  let hung = 0;
+  let knock: ReturnType<typeof setTimeout> | undefined;
+  // (this line has answered an ask; how many have gone out since it last said anything)
+  let answers = false;
+  let asked = 0;
 
   const open = () => {
     if (closed) return;
@@ -55,7 +74,17 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
     url.search = new URLSearchParams({ cid: info.cid, key: info.key, name: info.name, lang: info.lang, role: info.role }).toString();
     const sock = new WebSocket(url.toString());
     ws = sock;
+    answers = false;
+    asked = 0;
+    clearTimeout(knock);
+    knock = setTimeout(() => {
+      if (closed || ws !== sock || sock.readyState !== 0) return;
+      hung++;
+      renew();
+    }, KNOCK_MS[Math.min(hung, KNOCK_MS.length - 1)]);
     sock.onopen = () => {
+      clearTimeout(knock);
+      hung = 0;
       tries = 0;
       lastMsg = Date.now();
       h.onStatus("open");
@@ -63,6 +92,13 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
     sock.onmessage = (e) => {
       lastMsg = Date.now();
       heard++;
+      asked = 0;
+      if (e.data === LINE_OK) {
+        answers = true;
+        // (what was tapped went before what this answers)
+        if (owed?.on === sock) owed = null;
+        return;
+      }
       let msg: ServerMsg;
       try {
         msg = JSON.parse(String(e.data));
@@ -161,9 +197,21 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
       expect();
     } else wake();
   };
+  // (a network again: an attempt from before it isn't waited for)
+  const online = () => {
+    if (!closed && ws?.readyState !== 1) renew();
+  };
   document.addEventListener("visibilitychange", onVisible);
-  window.addEventListener("online", wake);
+  window.addEventListener("online", online);
   window.addEventListener("pageshow", wake);
+  const asker = setInterval(() => {
+    if (!ws || ws.readyState !== 1 || document.visibilityState === "hidden") return;
+    // (two asked and nothing heard, not just a long silence: a page that was busy, or asleep, for ten
+    // seconds has the answers waiting for it)
+    if (answers && asked >= 2 && Date.now() - lastMsg > LOST_MS) return renew();
+    asked++;
+    ws.send(LINE_ASK);
+  }, ASK_MS);
   const pinger = setInterval(() => {
     if (!ws || ws.readyState !== 1) return;
     // A socket that went quiet after the phone slept is often dead without saying so (and may not say
@@ -184,10 +232,12 @@ export function connectWs(code: string, info: JoinInfo, h: Handlers): Conn {
     close() {
       closed = true;
       clearInterval(pinger);
+      clearInterval(asker);
       clearTimeout(retry);
       clearTimeout(watch);
+      clearTimeout(knock);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", wake);
+      window.removeEventListener("online", online);
       window.removeEventListener("pageshow", wake);
       ws?.close();
     },

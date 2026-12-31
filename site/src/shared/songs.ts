@@ -99,9 +99,9 @@ export const OLD_BEFORE: Record<number, number> = { 0: 2003, 1: 2000, 2: 2003, 3
  * Or a record of songs picked by hand (src/data/records.ts): "#hits", "#ktv". Which songs it has comes
  * from knowRecord: the rooms server knows them all, a phone the one it loaded.
  */
-export type SourceKey = Exclude<LangKey, "other"> | "global";
+export type SourceKey = Exclude<LangKey, "other"> | "global" | "top";
 export type SongPool = string;
-export const SOURCES: { key: SourceKey; zh: string; en: string; cats: boolean }[] = [
+export const SOURCES: { key: SourceKey; zh: string; en: string; cats: boolean; /** not one of the mixer's: a record of its own plays it */ aside?: true }[] = [
   { key: "zh", zh: "华语", en: "Chinese", cats: true },
   { key: "en", zh: "英文", en: "English", cats: true },
   { key: "yue", zh: "粤语", en: "Cantonese", cats: true },
@@ -110,8 +110,12 @@ export const SOURCES: { key: SourceKey; zh: string; en: string; cats: boolean }[
   { key: "vi", zh: "越南语", en: "Vietnamese", cats: true },
   { key: "world", zh: "世界名曲", en: "World classics", cats: false },
   { key: "global", zh: "全球热曲", en: "Global hits", cats: false },
+  /** the English songs of today's charts: an English phone's Today's Charts */
+  { key: "top", zh: "今日英文榜", en: "Today's charts", cats: false, aside: true },
 ];
 export const DEFAULT_POOL: SongPool = "zh+en:any";
+/** what the mixer starts from: Chinese and English, or English alone on a phone that reads no Chinese */
+export const firstMix = (zh: boolean): SongPool => (zh ? DEFAULT_POOL : "en:any");
 /** a singer special has no sources, categories or decades, only its `singer`, a record only its `rec` ("" otherwise) */
 export type ParsedPool = { srcs: SourceKey[]; cats: CatKey[]; eras: EraKey[]; singer: string; rec: ListId | "" };
 
@@ -145,7 +149,7 @@ function parseOnce(p: string): ParsedPool | null {
   const want = new Set<string>();
   for (const w of parts[0].split("+")) {
     if (w === "mix") ["zh", "en"].forEach((x) => want.add(x));
-    else if (w === "all") SOURCES.forEach((x) => want.add(x.key));
+    else if (w === "all") SOURCES.forEach((x) => x.aside || want.add(x.key));
     else if (SOURCES.some((x) => x.key === w)) want.add(w);
     else return null;
   }
@@ -218,7 +222,7 @@ export function inPool(s: Song, pool: SongPool): boolean {
   if (!p) return false;
   if (p.rec) return recordSongs.get(p.rec)?.has(s.id) ?? false;
   if (p.singer) return singersIn(s.a).includes(p.singer);
-  if (s.c === 1 && p.srcs.includes("global")) return true;
+  if (s.c === 1 && (p.srcs.includes("global") || (s.l === 1 && p.srcs.includes("top")))) return true;
   const key = LANGS[s.l]?.key;
   if (!key || key === "other" || !p.srcs.includes(key)) return false;
   if (s.l === 6) return true;
@@ -326,8 +330,9 @@ export function cleanTitle(name: string, lang: number): string {
 /**
  * Pick the next song: never a title this game has played (`game`), preferably none played at the table
  * before (`played`) or heard lately on its phones (`avoid`). A pool with several languages lets them
- * take turns at random, so a small language is heard as often as a big one. Chart songs and newer ones
- * come up a little more often. Null when the pool has no title left for this game.
+ * take turns at random, so a small language is heard as often as a big one; not on a hand-picked record,
+ * where every song is there for its own sake (the one Korean song on it came up in nine games of ten).
+ * Chart songs and newer ones come up a little more often. Null when the pool has no title left for this game.
  */
 export function pickSong(all: Song[], pool: SongPool, avoid: Set<number>, played: Set<number>, rand: () => number, lang?: number, game: Set<number> = played): Song | null {
   const fit = all.filter((s) => inPool(s, pool));
@@ -336,7 +341,8 @@ export function pickSong(all: Song[], pool: SongPool, avoid: Set<number>, played
   const left = fit.filter((s) => !game.has(s.id) && !gone.has(titleKey(s.t)));
   if (!left.length) return null;
   const present = [...new Set(left.map((s) => s.l))];
-  const wantLang = lang !== undefined && present.includes(lang) ? lang : present[Math.floor(rand() * present.length)];
+  const dice = rand();
+  const wantLang = lang !== undefined && present.includes(lang) ? lang : recordOf(pool) ? undefined : present[Math.floor(dice * present.length)];
   const tiers = [
     left.filter((s) => s.l === wantLang && !avoid.has(s.id) && !played.has(s.id)),
     left.filter((s) => !avoid.has(s.id) && !played.has(s.id)),
@@ -454,7 +460,9 @@ export function decoysFor(song: Song, all: Song[], rand: () => number, hard = fa
     take(all.filter((s) => s.l === song.l && s.id !== song.id && sharesSinger(s.a, song.a)), null);
     if (out.length >= 3) return out;
   }
-  const same = all.filter((s) => s.l === song.l && s.id !== song.id && s.a !== song.a && norm(s.t) !== norm(song.t));
+  // (a record has few songs in its smaller languages: Cantonese goes with Mandarin, and everything written in our letters together)
+  const kin = (l: number) => (!recordOf(pool) ? l : l === 0 || l === 2 ? 0 : l === 4 ? 4 : 1);
+  const same = all.filter((s) => kin(s.l) === kin(song.l) && s.id !== song.id && s.a !== song.a && norm(s.t) !== norm(song.t));
   const voice = song.g === 1 || song.g === 2 ? same.filter((s) => s.g === song.g) : [];
   const close = same.filter((s) => Math.abs(s.y - song.y) <= 8);
   const voiceClose = voice.filter((s) => Math.abs(s.y - song.y) <= 8);

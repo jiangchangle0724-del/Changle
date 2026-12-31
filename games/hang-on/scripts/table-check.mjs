@@ -33,6 +33,19 @@ const quietTillTapped = () => {
   };
 };
 
+/** 数一数这一页放过几声（window.notes）。 */
+const countNotes = () => {
+  window.notes = 0;
+  for (const C of [AudioScheduledSourceNode, AudioBufferSourceNode]) {
+    const real = C.prototype.start;
+    C.prototype.start = function (...a) {
+      // 开声音时塞进去的那一格空的不算
+      if (!(this.buffer && this.buffer.length <= 1)) window.notes++;
+      return real.apply(this, a);
+    };
+  }
+};
+
 async function open(who, url, { w = 393, h = 852, mobile = true, quiet = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'zh-CN', ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
   contexts.push(ctx);
@@ -40,6 +53,7 @@ async function open(who, url, { w = 393, h = 852, mobile = true, quiet = false }
     localStorage.setItem('hang-on:taught', '1');
     localStorage.setItem('hang-on:name', n);
   }, who);
+  await ctx.addInitScript(countNotes);
   if (quiet) await ctx.addInitScript(quietTillTapped);
   await ctx.route('https://rooms.changle.ca/room/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(table) }));
   for (const at of ['t', 'tv']) await ctx.route(`${BASE}/${at}/${T}`, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><title>桌子</title><p>${at}</p>` }));
@@ -79,15 +93,15 @@ const apart = (page) =>
     for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) if (Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 0.9) bad.push(`${a.s} 压着 ${b.s}`);
     return bad;
   });
-/** 开着的那张纸，在各种大小的屏幕上键都点得到。 */
-async function sheetFits(page, what) {
+/** 开着的那张纸（或者整个大厅），在各种大小的屏幕上键都点得到。 */
+async function sheetFits(page, what, root = '.sheet') {
   await unfull(page);
   const was = page.viewportSize();
   const bad = [];
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await sleep(220);
-    for (const b of await fits(page, '.sheet')) bad.push(`${width}×${height} ${b}`);
+    for (const b of await fits(page, root)) bad.push(`${width}×${height} ${b}`);
     if (process.env.SHOTS) await shot(page, `${what}-${width}`);
   }
   await page.setViewportSize(was);
@@ -107,6 +121,9 @@ await run('联机桌', async () => {
   for (const p of [steve, mia]) await padPhase(p, 'lobby');
   await tv.waitForFunction(() => hangOn.home()?.menu.players === 2, null, { timeout: 15000 });
 
+  check('桌子主人的手机上写着：去点一下大屏', await comes(steve, () => /大屏还没有声音/.test(document.querySelector('.home .why').textContent)));
+  check('……别人的手机上不写', !/大屏还没有声音/.test(await mia.locator('.home .why').innerText()), await mia.locator('.home .why').innerText());
+  await sheetFits(steve, '主人手机的大厅', '#home');
   await steve.locator('#settingsBtn').click();
   await steve.locator('.sheet').waitFor();
   check('手柄的设置里也写着：去点一下大屏', /大屏的声音[\s\S]*点一下大屏/.test(await steve.locator('.sheet').innerText()));
@@ -117,6 +134,7 @@ await run('联机桌', async () => {
   // 点在哪儿都行：点场景中间
   await tv.mouse.click(640, 250);
   check('点一下屏幕：声音开了，那一条收了', (await comes(tv, () => hangOn.sfx.ready)) && (await comes(tv, () => document.getElementById('soundAsk').hidden)));
+  check('……主人手机上那一句也收了', await comes(steve, () => !/大屏还没有声音/.test(document.querySelector('.home .why').textContent)));
   check('……真的有声音出来（大厅的音乐）', await tv.evaluate(async () => {
     const a = hangOn.sfx.audio();
     const ear = a.ctx.createAnalyser();
@@ -132,6 +150,22 @@ await run('联机桌', async () => {
     return false;
   }));
   if (await tv.evaluate(() => !!document.fullscreenEnabled)) check('……从桌子换过来丢了的全屏也回来了', await comes(tv, () => !!document.fullscreenElement));
+
+  // 有大屏的时候手机一声不响（Steve 12-26「联机大屏模式下，只应该大屏有声音」），只有自己点的试听响
+  await mia.locator('#meBtn').click();
+  await mia.locator('.ward [data-tab="voice"]').click();
+  await sleep(300);
+  check('大屏在：手机上按键不出声', (await mia.evaluate(() => window.notes)) === 0, String(await mia.evaluate(() => window.notes)));
+  await mia.locator('.ward .opt').nth(2).click();
+  check('……换嗓子试听一下是响的', await comes(mia, () => window.notes > 0));
+  await sleep(700);
+  const heard = await mia.evaluate(() => window.notes);
+  await mia.locator('.ward [data-tab="hat"]').click();
+  await mia.locator('.ward .opt').nth(1).click();
+  await sleep(300);
+  check('……听完了还是不出声', (await mia.evaluate(() => window.notes)) === heard, `${heard} → ${await mia.evaluate(() => window.notes)}`);
+  await mia.keyboard.press('Escape');
+  await mia.locator('.sheet').waitFor({ state: 'detached' });
 
   // 手机上关、开大屏的声音
   await mia.locator('#settingsBtn').click();
@@ -256,9 +290,22 @@ await run('联机桌', async () => {
   const ann = await open('Ann', `/hang-on/?${DRAW}fest=none&level=table-01&phone=1&room=${code4}&table=${T}`);
   await ann.waitForFunction(() => window.hangOn?.home()?.menu.canStart, null, { timeout: 30000 });
   check('手机局：声音不用另外说', !(await ann.locator('#soundAsk').count()));
+  // （一个人玩的重新打开是回大厅，scripts/away-check.mjs；这里有朋友在，接着玩）
+  const bo = await open('Bo', padUrl(code4, false));
+  await ann.waitForFunction(() => hangOn.home()?.menu.players === 2 && hangOn.home().menu.canStart, null, { timeout: 20000 });
   await ann.locator('#startBtn').click();
   await phase(ann, 'playing');
   await ann.reload();
   await phase(ann, 'playing', 30000);
   check('手机局：房主玩到一半这一页重开，画面照样转过来、键不叠', (await comes(ann, () => document.body.classList.contains('rot'))) && (await apart(ann)).length === 0, (await apart(ann)).join('；'));
+  for (const p of [ann, bo]) await p.context().close();
+
+  // ---------------------------------------------------------------- 五个人的大厅：最窄的手机上「邀请」也点得到（以前压在派对夜底下、出了屏幕）
+  const full = await openRoom();
+  const wall = await screenAt(full);
+  const five = [];
+  for (const n of ['Steve', 'Mia', '长长的名字啊', 'Kev', 'Alexandra']) five.push(await open(n, padUrl(full, n === 'Steve')));
+  await wall.waitForFunction(() => hangOn.home()?.menu.players === 5, null, { timeout: 20000 });
+  await comes(five[0], () => hangOnPad.menu?.players === 5);
+  await sheetFits(five[0], '五个人的大厅', '#home');
 });

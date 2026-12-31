@@ -19,6 +19,7 @@ import { doneLeaves } from "./keys";
 import { MailField, useMail } from "./Mails";
 import { remindNet } from "./net";
 import { copyText, SendLink, Sentences } from "./parts";
+import { withThem } from "./owing";
 import { contactOf, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref } from "./remind";
 import { say, type Word } from "./words";
 
@@ -83,7 +84,7 @@ function Reminding({ ledger, line, me, lang, now, link, mailKey, onSent, keepMai
   // (another address typed since: what came of the last one is said no more)
   const [sending, setSending] = useState<{ to: string; is: "busy" | "gone" } | { to: string; no: string } | null>(null);
   const pay = ledger.members.find((m) => m.id === me)?.pay;
-  const text = reminderText({ who: name, ledger: ledger.name, amount: money(dueNow(ledger, line, now), ledger.currency, lang), late: lateAsk(ledger, line, now, lang), pay, link }, lang);
+  const text = reminderText({ who: name, ledger: ledger.name, amount: money(dueNow(ledger, line, now), ledger.currency, lang), with: withThem(ledger, [line], lang), late: lateAsk(ledger, line, now, lang), pay, link }, lang);
   const sent = () => {
     markReminded(ledger.id, debtor.id, Date.now());
     onSent();

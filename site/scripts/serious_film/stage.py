@@ -1,5 +1,6 @@
 """一本正经 on the local site, opened wherever we like in a round, with a word, people and parts of our choosing (README.md)."""
 import json, os, sys, time
+from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("OUT", os.path.normpath(os.path.join(HERE, "..", "..", "local-shots", "serious-film")))
@@ -12,9 +13,14 @@ W, H = 432, 768
 camera.W3, camera.H3, camera.S3 = W, H, 1080 / W
 HEAD = 138
 PEOPLE = [{"id": "a", "name": "阿强"}, {"id": "b", "name": "小美"}, {"id": "c", "name": "老王"}, {"id": "d", "name": "Kelly"}]
-CARD = "pineapple-express"
+# the word of the post: its lines are in pictures.py (POSTS) and takes.py
+CARD = os.environ.get("CARD", "pineapple-express")
+# the day it is on the phone (what everybody wears goes by it), when that isn't today
+WHEN = {"gn-touqing": "2027-02-05T20:00:00-07:00"}.get(CARD)
+# four rounds for the last page: the post's word and three of its pack
+EVENING = {"gn-touqing": ["gn-lohei", "gn-weiya", "gn-laoshu"]}.get(CARD, ["garburator", "keener", "gong-show"])
 # every character a caption, a title or the end card is set in
-WORDS = "菠萝快车是什么这是什么你信谁三二一翻开词典看看被骗了没瞎编的是老王原来不是火车每人一本词典别的都漏印了一本正经三个人都说知道信错人了玩完有一本今晚词典答案是住温哥华的请答题一个人你当裁判人多上台瞎编，！？："
+WORDS = "菠萝快车是什么这是什么你信谁三二一翻开词典看看被骗了没瞎编的是老王原来不是火车每人一本词典别的都漏印了一本正经三个人都说知道信错人了玩完有一本今晚词典答案是住温哥华的请答题一个人你当裁判人多上台瞎编，！？：过年偷青先家里骂得越凶走运鼠嫁女尾牙捞起"
 
 LISTEN = """async () => {
   window.__log = [];
@@ -30,14 +36,14 @@ LISTEN = """async () => {
 }"""
 
 # a round of the real engine, brought to where a take begins: 老王 has the meaning, Kelly is the judge
-ROUND = """async ([people, card, until, order]) => {
+ROUND = """async ([people, card, until, order, evening]) => {
   const e = await import('/src/shared/straightface/engine.ts');
   const { CARDS } = await import('/src/data/straightface.ts');
   const deps = { cards: CARDS.filter((c) => c.id === card) };
   const players = people.map((p, i) => ({ id: p.id, name: p.name, seat: i }));
   if (until.evening) {
-    // four rounds of local words, everybody the judge once: 小美 fools them all
-    const words = { cards: CARDS.filter((c) => [card, 'garburator', 'keener', 'gong-show'].includes(c.id)) };
+    // four rounds, everybody the judge once: 小美 fools them all
+    const words = { cards: CARDS.filter((c) => [card, ...evening].includes(c.id)) };
     for (let seed = 1; seed < 60000; seed++) {
       let g = e.createGame(players, { ...e.DEFAULT_OPTIONS, sideBets: false, maxRounds: 4 }, seed);
       const go = (ev) => { g = e.reduce(g, ev, words); };
@@ -109,11 +115,13 @@ def page(k, state=None, clock=True, css="", w=W, h=H, scale=1080 / W, head=HEAD,
     g.on("pageerror", lambda e: print("ERR", str(e)[:200]))
     if clock:
         g.clock.install()
+    elif WHEN:
+        g.clock.install(time=datetime.fromisoformat(WHEN))
     g.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);sessionStorage.setItem('lazysusan.entered','1');" % json.dumps(json.dumps({"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": people})))
     if state:
         g.goto(BASE + "/robots.txt")
         g.goto(BASE + "/scripts/undercover_film/sound.html")
-        kept = g.evaluate(ROUND, [people, CARD, state, state.get("order", "abc")])
+        kept = g.evaluate(ROUND, [people, CARD, state, state.get("order", "abc"), EVENING])
         table = "|".join(f"{q['id']}:{q['name']}" for q in people)
         g.evaluate("([t, d]) => localStorage.setItem('changle.game.straightface', JSON.stringify({ v: 1, at: Date.now(), table: t, data: d }))", [table, kept])
     if solo:

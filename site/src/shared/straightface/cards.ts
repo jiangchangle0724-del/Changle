@@ -1,4 +1,5 @@
 import type { Rng } from "./rng";
+import type { Season } from "../season";
 import type { Card, Level } from "./types";
 
 export const ZH_DEFINITION_MAX = 60;
@@ -29,6 +30,8 @@ export function validateCard(c: Card): string[] {
   if (c.source && c.source !== "editorial" && !/^https?:\/\//.test(c.source)) errs.push(`${c.id}: source must be a URL or 'editorial'`);
   if (/\(|（/.test(c.term?.en ?? "") || /\(|（/.test(c.term?.zh ?? "")) errs.push(`${c.id}: term must not carry a gloss in brackets`);
   if (!c.pack) errs.push(`${c.id}: pack required`);
+  // it is printed like a dictionary: ‘ ’ and “ ”, never the typewriter's
+  for (const s of [c.term, c.definition, c.funFact, ...(c.bluffSeeds?.en ?? []), ...(c.bluffSeeds?.zh ?? [])].flatMap((x) => (typeof x === "string" ? [x] : [x?.zh ?? "", x?.en ?? ""]))) if (/['"]/.test(s)) errs.push(`${c.id}: ‘ ’ and “ ” instead of ' and ": ${s}`);
   return errs;
 }
 
@@ -83,6 +86,10 @@ export interface PickOptions {
   /** dealt this game: never again while any other card in scope is left */
   tonight?: string[];
   allowAdult: boolean;
+  /** what the nights are (../season.ts) */
+  season?: Season;
+  /** a word about them, while there is one nobody has seen */
+  festive?: boolean;
 }
 
 /**
@@ -90,13 +97,20 @@ export interface PickOptions {
  * Fallback order: other levels (nearest first) → then cards seen in earlier games → then, only when
  * the packs hold fewer cards than the game has rounds, tonight's again. Returns null only on an empty
  * deck. The round records the level actually dealt (card.level); the UI shows that, not the level asked for.
+ * On New Year's nights (`season`) the words of the other New Year stay in the box.
  */
 export function pickCard(cards: Card[], opts: PickOptions, rng: Rng): Card | null {
-  const inScope = cards.filter((c) => (opts.packs.length === 0 || opts.packs.includes(c.pack)) && (opts.allowAdult || !c.adult));
+  let inScope = cards.filter((c) => (opts.packs.length === 0 || opts.packs.includes(c.pack)) && (opts.allowAdult || !c.adult));
   if (inScope.length === 0) return null;
   const used = new Set(opts.used);
   const tonight = new Set(opts.tonight ?? []);
   const levelsByDistance: Level[] = ([1, 2, 3] as Level[]).sort((a, b) => Math.abs(a - opts.level) - Math.abs(b - opts.level));
+  const tonights = opts.season ? inScope.filter((c) => c.when === opts.season) : [];
+  if (tonights.length) {
+    inScope = inScope.filter((c) => !c.when || c.when === opts.season);
+    const fresh = tonights.filter((c) => !used.has(c.id) && !tonight.has(c.id));
+    if (opts.festive && fresh.length) inScope = fresh;
+  }
   const passes: ((c: Card) => boolean)[] = [(c) => !used.has(c.id) && !tonight.has(c.id), (c) => !tonight.has(c.id), () => true];
   for (const allowed of passes) {
     for (const lvl of levelsByDistance) {

@@ -52,6 +52,10 @@ export const TUNES: Tune[] = [
   tune("勃拉姆斯摇篮曲", "Brahms' Lullaby", 100, "E4/ E4/ G4-. E4/ E4/ G4-. E4/ G4/ C5 B4. A4/ A4 G4 D4/ E4/ F4 D4 D4/ E4/ F4-. D4/ F4/ B4/ A4/ G4 B4 C5-.", 12),
 ];
 
+/** The tunes people know: all of them, or (for a phone or a table that reads no Chinese) all but the two that only Chinese schools sing. */
+const OURS_ONLY = ["茉莉花", "送别"];
+export const tunesFor = (zh: boolean): number[] => TUNES.flatMap((x, i) => (zh || !OURS_ONLY.includes(x.title.zh) ? [i] : []));
+
 const SEMI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** [midi note (0 = rest), beats] for each token. */

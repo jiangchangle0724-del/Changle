@@ -20,6 +20,7 @@ node scripts/autopilot/ways.mjs                    # every way out of a one-phon
 node scripts/autopilot/tables.mjs                  # every game of a table: a big screen and four phones
 SIT=11 node scripts/autopilot/tables.mjs 40 谁是卧底  # with eleven more people who only sit: a full table of fifteen
 node scripts/autopilot/evening.mjs                 # one table all evening, game after game, its memory weighed
+SAY=1 node scripts/autopilot/ears.mjs              # who makes a sound with a big screen at the table: only the big screen may; what each played
 node scripts/autopilot/accidents.mjs               # no signal, reloads, somebody late, the host gone
 node scripts/autopilot/bare.mjs                    # styles a screen asks for and never loads (it lists, you decide)
 node scripts/autopilot/film.mjs 60 kings-game      # a picture of every new screen of a one-phone game, on one sheet

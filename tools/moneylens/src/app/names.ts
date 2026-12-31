@@ -4,9 +4,8 @@
  * 2026-12-20: 「所有翻译成中文的都要保留原始英文」, 「双语」); a name the person gave (an alias) as they wrote it, always.
  */
 import { tidyName } from "../core/tidyname";
-import { DICTIONARY } from "./dictionary";
-import { ZH_NAMES } from "./dictionary-zh";
 import { bookOf } from "./ledger";
+import { DICTIONARY, ZH_NAMES } from "./shops";
 import type { Store } from "../vault/sync";
 
 /** The names the person gave: shown as written, whatever the page's language. */

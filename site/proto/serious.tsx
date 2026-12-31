@@ -23,6 +23,7 @@ import { PartPage } from "../src/party/straightface/PartPage";
 import { AskCard, CountIn, GavelDown, Lectern, Speakers } from "../src/party/straightface/Stage";
 import { BookShow, Standings } from "../src/party/straightface/Show";
 import { usePhonePeople, Worn } from "../src/party/straightface/who";
+import { Words } from "../src/party/straightface/Words";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { CAST, THING } from "../src/party/straightface/things";
 import "./serious-how.css";
@@ -150,7 +151,7 @@ function Lab() {
         {CARDS.map((c) => (
           <div key={c.id} data-card={c.id} className={`tvsf-scene tvsf-${q.get("w") ?? "result"}`} style={{ position: "relative", inset: "auto", width: 1480, height: 860 }}>
             {q.get("w") === "side" ? <div className="tvsf-side"><Entry term={c.term} pack={c.pack} level={c.level} /></div> : q.get("w") === "word" ? <Entry term={c.term} pack={c.pack} level={c.level} /> : <Entry term={c.term} pack={c.pack} level={c.level} definition={c.definition} shown className={isWordy(c.definition[q.get("lang") === "en" ? "en" : "zh"] + c.funFact[q.get("lang") === "en" ? "en" : "zh"]) ? "is-wordy" : ""}>
-              <p className="entry-fact">{c.funFact[q.get("lang") === "en" ? "en" : "zh"]}</p>
+              <p className="entry-fact"><Words>{c.funFact[q.get("lang") === "en" ? "en" : "zh"]}</Words></p>
             </Entry>}
           </div>
         ))}

@@ -3,6 +3,7 @@
  * saying the same things, so two friends can compare.
  */
 import type { Lang } from "../../i18n";
+import { seasonOf, type Season } from "../../shared/season";
 import { mulberry32, type Rng } from "../../shared/straightface/rng";
 import { WORDS, type Claim, type Hearing, type SoloCard } from "./soloRules";
 
@@ -46,21 +47,32 @@ function inOrder(cards: SoloCard[], seed: number): SoloCard[] {
   return out;
 }
 
+/** Which nights that day is one of: the day at noon in B.C., whatever this phone's own time is. */
+const seasonOn = (day: number) => seasonOf(day * 864e5 + 19 * 36e5);
+/** The words that are for any day, and those for these: one New Year's wait while it is the other's, or no New Year at all. */
+const forTonight = (cards: SoloCard[], season: Season | undefined) => cards.filter((c) => !c.when || c.when === season);
+
 /**
- * The day's five: the same for everyone, and none comes back until all of its level have been. `pack`: the day's five
- * out of one pack, for a link that promises those (changle.ca/cidian, the post about Vancouver's words): a pack has
- * two dozen words at most, so they come round sooner, whatever their level, the easiest first.
+ * The day's five: the same for everyone, and none comes back until all of its level have been. On a New Year's days
+ * the first of them is about that. `pack`: the day's five out of one pack, for a link that promises those
+ * (changle.ca/cidian, the post about Vancouver's words): a pack has two dozen words at most, so they come round
+ * sooner, whatever their level, the easiest first.
  */
 export function todays(cards: SoloCard[], lang: Lang, day: number, pack?: string): Hearing[] {
+  const season = seasonOn(day);
+  const about = season ? cards.filter((c) => c.when === season) : [];
   if (pack) {
-    const line = mulberry32(lang === "zh" ? 11 : 12).shuffle(cards.filter((c) => c.pack === pack));
+    const own = cards.filter((c) => c.pack === pack);
+    const line = mulberry32(lang === "zh" ? 11 : 12).shuffle(about.length && own.some((c) => c.when) ? forTonight(own, season) : own);
     const five = Array.from({ length: WORDS }, (_, i) => line[(day * WORDS + i) % line.length]).sort((a, b) => a.level - b.level);
     return five.map((c, i) => hearing(c, mulberry32(day * 37 + i)));
   }
   const taken = new Map<number, number>();
   return LEVELS.map((level, i) => {
+    if (!i && about.length) return hearing(mulberry32(lang === "zh" ? 13 : 14).shuffle(about)[day % about.length], mulberry32(day * 31));
+    // (never one of those here: with them in it, every other day of the year would have other words)
     const line = inOrder(
-      cards.filter((c) => c.level === level),
+      cards.filter((c) => c.level === level && !c.when),
       level * 7919 + (lang === "zh" ? 1 : 2),
     );
     const a_day = LEVELS.filter((l) => l === level).length;
@@ -78,11 +90,11 @@ export function printOf(five: readonly Hearing[]): string {
 }
 
 /** Five others: ones this phone hasn't had, from five packs if it can be. `first`: cards to begin with. */
-export function fiveMore(cards: SoloCard[], had: readonly string[], rng: Rng, first: readonly string[] = []): Hearing[] {
+export function fiveMore(cards: SoloCard[], had: readonly string[], rng: Rng, first: readonly string[] = [], season?: Season): Hearing[] {
   const seen = new Set(had);
   const out: SoloCard[] = first.flatMap((id) => cards.find((c) => c.id === id) ?? []).slice(0, WORDS);
   for (const level of LEVELS.slice(out.length)) {
-    const all = rng.shuffle(cards.filter((c) => c.level === level && !out.includes(c)));
+    const all = rng.shuffle(forTonight(cards, season).filter((c) => c.level === level && !out.includes(c)));
     const fresh = all.filter((c) => !seen.has(c.id));
     const from = fresh.length ? fresh : all;
     out.push(from.find((c) => !out.some((o) => o.pack === c.pack)) ?? from[0]);

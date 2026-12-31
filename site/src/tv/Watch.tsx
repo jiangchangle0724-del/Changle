@@ -1,11 +1,12 @@
 import { Camera, Eye, Luggage, MonitorSpeaker, UsersRound, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { GAME_BY_ID } from "../games/registry";
 import { audioRunning } from "../lib/audio/engine";
 import { onAudioState, soundBlocked, unlockAudio } from "../lib/sfx";
 import { setSoundEnabled } from "../lib/sound";
 import { howToMirror } from "../online/mirror";
+import { pickSound, soundsHere, usePicked } from "../online/oneSound";
 import { useRoom } from "../online/RoomContext";
 import { DANCE } from "../party/dance/link";
 import { HANGON } from "../party/hangon/link";
@@ -20,6 +21,7 @@ import { useStore } from "../store";
 import { useStage } from "./Frame";
 import { stageOf } from "./stageOf";
 import { Fireworks } from "../online/fire/Fireworks";
+import { nyeNear } from "../online/eve/useNye";
 import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
 import { TvCorner } from "./corner";
@@ -36,17 +38,21 @@ import "../styles/tv-show.css";
 import { Skeleton } from "../ui/Skeleton";
 import "./states.css";
 
+// New Year's Eve only
+const EveTv = lazy(() => import("../online/eve/EveTv").catch(() => ({ default: () => null })));
+
 /**
  * A phone that only watches: what the big screen shows, full screen, to mirror to a TV: the game, or
  * between games the lobby (no `v`), with the code for everyone who is still to sit down. Held sideways it fills the screen; held upright it lies on its side, so turning the
- * phone reads it, rotation lock or not. The screen stays awake. The show's sounds play here when
- * no big screen is showing this table (this phone is likely the one on the TV), or when asked to.
+ * phone reads it, rotation lock or not. The screen stays awake. It is the table's one loudspeaker when
+ * no big screen is showing this table (this phone is likely the one on the TV), or when asked to be; else it is as
+ * silent as every other phone (online/oneSound.ts).
  * A few buttons fade in at a tap: language, sound, and the ways off it (ways.tsx): 变回玩家, and 退出, which
  * leaves the table (this phone has a seat at it, unlike a TV).
  */
 export default function Watch({ v }: { v?: GameView }) {
-  const { room, act, status, me, leave } = useRoom();
-  const { lang, setLang, sound, setSound } = useStore();
+  const { room, act, status, me, leave, now } = useRoom();
+  const { lang, setLang, sound, ownSound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
   useStage();
@@ -55,9 +61,8 @@ export default function Watch({ v }: { v?: GameView }) {
     return () => document.documentElement.classList.remove("watch-mode");
   }, []);
 
-  // whether this phone plays the show: by itself, when there is no big screen; a tap decides otherwise
-  const [pick, setPick] = useState<boolean | null>(null);
-  const want = pick ?? (room?.screens ?? 0) === 0;
+  // whether this phone sounds the table: by itself, when there is no big screen; a tap decides otherwise
+  const want = soundsHere(room, usePicked());
   const armed = useArmed();
   const showSound = want && sound && armed;
   const blocked = useSyncExternalStore(onAudioState, soundBlocked, () => false);
@@ -65,9 +70,9 @@ export default function Watch({ v }: { v?: GameView }) {
   // (it is the TV then: the music that a TV plays)
   useRoomMusic(showSound, v?.id ?? room?.playing ?? null);
   const toggleSound = () => {
-    if (want && sound) return setPick(false);
-    setPick(true);
-    if (!sound) {
+    if (want && sound) return pickSound(false);
+    pickSound(true);
+    if (!ownSound) {
       setSound(true);
       setSoundEnabled(true);
     }
@@ -93,7 +98,8 @@ export default function Watch({ v }: { v?: GameView }) {
   else if (v.id === "dance") body = <StageAway v={v} link={DANCE} />;
   else if (v.id === "hangon") body = <StageAway v={v} link={HANGON} />;
   else if (v.id === "dj") body = <DjAway />;
-  else body = <TvView v={v} sound={showSound} fallback={<Loading />} />;
+  // (零点节目 is on: nothing of the game under it is heard, as on the big screen's own page)
+  else body = <TvView v={v} sound={showSound && !room?.eve?.show} fallback={<Loading />} />;
 
   return createPortal(
     <BigScreen.Provider value>
@@ -108,6 +114,11 @@ export default function Watch({ v }: { v?: GameView }) {
             <Shouts screen />
             <Loud screen />
             <Fireworks screen />
+            {room && (nyeNear(now()) || room.eve?.show) && (
+              <Suspense fallback={null}>
+                <EveTv audio={showSound} lobby={!v && !room.playing} lead={want} />
+              </Suspense>
+            )}
             {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}
             {room && <TvPenalties room={room} sound={false} />}
           </div>

@@ -8,10 +8,9 @@ import { daysBetween, type Day } from "../core/dates";
 import type { AccountKind } from "../core/model";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
-import { DICTIONARY } from "./dictionary";
-import { ZH_NAMES } from "./dictionary-zh";
 import { onceFor } from "./once";
 import { amountAt, queryIndex, within, type Index } from "./query";
+import { DICTIONARY, ZH_NAMES } from "./shops";
 import { plainly } from "./simplified";
 import type { Shown } from "./transactions";
 import { before, covers, endAt, NUMBER, whenAt, type When } from "./when";
@@ -143,13 +142,13 @@ const EVERYDAY: readonly [string[], RegExp][] = [
 
 // ---- things that are no category of their own: found in the wording of the lines
 const THINGS: readonly [RegExp, RegExp][] = [
-  [/^(?:咖啡|coffees?)/, /\b(?:coffee|espresso|starbucks|tim hortons?|blenz|jj bean|second cup|nespresso|matchstick|49th parallel|bean around)\b|咖啡|星巴克/],
-  [/^(?:奶茶|珍珠奶茶|bubble tea|boba|milk tea)/, /bubble ?tea|\bboba\b|milk ?tea|chatime|coco fresh|gong ?cha|presotea|sharetea|tiger sugar|yi ?fang|xing ?fu ?tang|truedan|heytea|奶茶|喜茶|贡茶/],
+  [/^(?:咖啡|coffees?)/, /\b(?:coffee|espresso|starbucks|tim hortons?|blenz|jj bean|second cup|nespresso|matchstick|49th parallel|bean around|artigiano|timbertrain|bridgehead)\b|咖啡|星巴克/],
+  [/^(?:奶茶|珍珠奶茶|bubble tea|boba|milk tea)/, /bubble ?tea|\bboba\b|milk ?tea|chatime|coco fresh|gong ?cha|presotea|sharetea|tiger sugar|yi ?fang|xing ?fu ?tang|truedan|heytea|chagee|molly tea|mixue|nayuki|chapanda|bengong|happy lemon|milksha|wushiland|sunright|koi th|奶茶|喜茶|贡茶|茶姬|奶白|茶百道|蜜雪|奈雪|五十岚|迷客夏|快乐柠檬|本宫/],
   [/^(?:打车|打的|叫车|出租车|taxis?|ubers?|cabs?|ride ?shares?)/, /\b(?:uber(?! ?eats)|lyft|taxi|cabs?|kabu)\b|出租车|打车|滴滴/],
   [/^(?:加油|油费|油钱|汽油|gas(?: station)?|petrol|fuel)/, /\b(?:esso|shell|chevron|petro ?-?canada|husky|mobil|canco|super ?save|gas|fuel|petrol)\b|加油/],
   [/^(?:停车费?|泊车|parking)/, /\bpark(?:ing|plus)\b|easypark|impark|diamond parking|paybyphone|honk ?mobile|停车/],
   [/^(?:送餐|外送|(?:food )?delivery|take ?-?out)/, /uber ?eats|doordash|skip ?the ?dishes|fantuan|hungry ?panda|chowbus|饭团|熊猫/],
-  [/^(?:健身房?|gym|fitness|yoga)/, /\b(?:gym|fitness|yoga|pilates|ymca|goodlife|orangetheory|club ?16)\b|健身|瑜伽/],
+  [/^(?:健身房?|gym|fitness|yoga)/, /\b(?:gym|fitness|yoga|pilates|ymca|goodlife|orangetheory|club ?16|fit ?4 ?less|classpass|equinox|crossfit|climbing|bouldering)\b|健身|瑜伽/],
   [/^(?:理发|剪头发|美发|hair ?cuts?|barbers?|hairdressers?)/, /\b(?:hair|salon|barber)|理发|美发/],
   [/^(?:手机费|话费|电话费|(?:cell |mobile )?phone(?: bills?| plans?)?|mobile)/, /\b(?:telus|rogers|bell|fido|koodo|freedom|virgin plus|public mobile|chatr|lucky mobile|phonebox|phone|mobile|wireless)\b|电话|手机/],
   [/^(?:网费|上网|宽带|internet(?: bills?)?|wi-?fi)/, /\b(?:internet|broadband|shaw|novus|oxio|teksavvy|lightspeed)\b|宽带/],
@@ -176,9 +175,11 @@ const wordy = (c: string | undefined): boolean => c !== undefined && /[a-z0-9]/i
 /** Whether a word is cut in two at `n`. */
 const cuts = (s: string, n: number): boolean => wordy(s[n - 1]) && wordy(s[n]);
 
-/** The names of the shops the app knows (dictionary.ts), in both languages: one that is asked about and was never paid is said so. */
+/** Shops' names that a question has as words ("how far am I from my target"): only where the person has paid there are they the shop. */
+const ORDINARY = /^(?:target|slack|medium|calm|article|converse|ritual|hinge|turf|pilot|bird|lime|roots|gap|metro|brilliant|canteen|cursor|local|meet)$/;
+/** The names of the shops the app knows (shops.ts), in both languages: one that is asked about and was never paid is said so. */
 let brands: ReadonlySet<string> | undefined;
-const brandKeys = (): ReadonlySet<string> => brands ??= new Set(DICTIONARY.flatMap((e) => [e.name, ZH_NAMES[e.name] ?? ""]).filter((s) => s.length > 1).map((s) => key(fold(s))));
+const brandKeys = (): ReadonlySet<string> => brands ??= new Set(DICTIONARY.flatMap((e) => [e.name, ZH_NAMES[e.name] ?? ""]).filter((s) => s.length > 1).map((s) => key(fold(s))).filter((s) => !ORDINARY.test(s)));
 
 /** The longest name `s` begins with that `is` one. */
 function longest(s: string, is: (name: string) => boolean): number {

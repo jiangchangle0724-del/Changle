@@ -87,7 +87,8 @@ test("words say what it is filed under: at once when any line with them is, or a
   const store = await book();
   assert.deepEqual(guessedFor(store, "Tim Hortons", -1, TODAY), { category: "dining", sure: true });
   assert.deepEqual(guessedFor(store, "海底捞火锅", -1, TODAY), { category: "dining", sure: true });
-  assert.deepEqual(guessedFor(store, "invented sushi", -1, TODAY), { category: "dining", sure: false });
+  assert.deepEqual(guessedFor(store, "invented sushi", -1, TODAY), { category: "dining", sure: true });
+  assert.deepEqual(guessedFor(store, "invented bakery", -1, TODAY), { category: "dining", sure: false });
   assert.equal(guessedFor(store, "理发", -1, TODAY), null);
   assert.equal(guessedFor(store, "  ", -1, TODAY), null);
   // (told once, offered the next time)

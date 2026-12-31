@@ -19,25 +19,16 @@ const load = () =>
   })());
 
 /**
- * Whose phone it is drawn on: the page's address, the language, and what the phone keeps (nothing: somebody who comes for the first time). `dock`: one of
- * the site's four places, with the bar at the bottom. `when`: what time it is on it, for a page that looks otherwise on some days; the hour it is built, if it says none.
+ * Whose phone it is drawn on: the page's address, the language, and what the phone keeps (nothing: somebody who comes for the first time).
+ * `dock`: one of the site's four places, with the bar at the bottom. `at`: what a countdown's clock says (lib/here.ts), whatever day the site is built.
  */
-export type Phone = { path: string; lang: Lang; keeps?: Record<string, string>; dock?: Place; when?: () => number };
-
-/** A clock that has stopped at one moment. */
-const stopped = (ms: number) =>
-  class extends Date {
-    constructor(...at: []) {
-      super(...((at.length ? at : [ms]) as []));
-    }
-    static now = () => ms;
-  };
+export type Phone = { path: string; lang: Lang; keeps?: Record<string, string>; dock?: Place; at?: string };
 
 /**
  * What a page of the site looks like before anything has happened on it: its HTML, drawn by the app's own components
  * while the site is built. (What a page does once it is up, its effects, never runs here; a sheet has no place on it.)
  */
-export async function drawn({ path, lang, keeps = {}, dock, when }: Phone): Promise<string> {
+export async function drawn({ path, lang, keeps = {}, dock, at: when }: Phone): Promise<string> {
   const { StoreProvider, AccountProvider, Screen, Dock, Home, parse } = await load();
   const nothing = () => {};
   const kept: Record<string, string> = { "lazysusan.settings.v1": JSON.stringify({ lang }), ...keeps };
@@ -56,8 +47,8 @@ export async function drawn({ path, lang, keeps = {}, dock, when }: Phone): Prom
     innerHeight: 793,
     addEventListener: nothing,
     removeEventListener: nothing,
+    drawnAt: when && Date.parse(when),
     window: globalThis,
-    ...(when ? { Date: stopped(when()) } : {}),
   };
   const draw = () => {
     const route = parse(at.pathname, at.search);

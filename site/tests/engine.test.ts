@@ -405,16 +405,18 @@ test("midnight: the host's phone says when, everyone counts, over a game too", (
   const t = setup(3);
   const fires = (o: Output) => o.events.filter((e) => e.k === "fire");
   ok(!fires(t.act("p1", { a: "eve", key: "nye2027", at })).length, "a guest's phone may be on another country's time: the host's says");
-  ok(!fires(t.act("p0", { a: "eve", key: "nye2027", at: clock + 60_000 })).length && !fires(t.act("p0", { a: "eve", key: "nye2027", at: clock - 1 })).length && !fires(t.act("p0", { a: "eve", key: "nye2027", at: "soon" as never })).length, "only in the last seconds before it");
+  ok(!fires(t.act("p0", { a: "eve", key: "nye2027", at: clock + 80_000 })).length && !fires(t.act("p0", { a: "eve", key: "nye2027", at: clock - 1 })).length && !fires(t.act("p0", { a: "eve", key: "nye2027", at: "soon" as never })).length, "only in the last minute before it");
   ok(!fires(t.act("p0", { a: "eve", key: "nye2028", at })).length && !fires(t.act("p0", { a: "eve", key: "xmas", at })).length, "only a midnight there is");
   t.act("p0", { a: "start", game: "wheel" });
   const o = t.act("p0", { a: "eve", key: "nye2027", at });
   const e = fires(o)[0];
-  ok(e?.k === "fire" && e.eve === "nye2027" && e.at === at && !("pid" in e) && o.soon && !o.changed && !o.persist, "in the middle of a game: every screen hears of the same moment, and nothing is kept");
+  ok(e?.k === "fire" && e.eve === "nye2027" && e.at === at && !("pid" in e) && t.eng.d.eve?.show?.at === at, "in the middle of a game: every screen hears of the same moment, and the table keeps what comes after it (eve.test.ts)");
   ok(!fires(t.act("p0", { a: "eve", key: "nye2027", at })).length, "once");
   t.act("p0", { a: "end" });
   ok(!fires(t.act("p1", { a: "fire", say: "toast" })).length, "nobody sets off others over it");
   clock = at + FIRE_AGAIN_MS;
+  ok(!fires(t.act("p1", { a: "fire", say: "toast" })).length, "nor over what comes after it");
+  t.act("p0", { a: "show", go: "stop" });
   ok(fires(t.act("p1", { a: "fire", say: "toast" })).length === 1, "and a while later they can");
   clock = real;
 });
@@ -2917,6 +2919,78 @@ test("king: what the phones here have heard on other nights comes last", () => {
   ok(!!v("p1").cmd?.id && pool.includes(v("p1").cmd!.id!), "the order says which one it is, so every phone can remember it");
 });
 
+test("king: a dance for an order, on the big screen or on the king's phone", () => {
+  type V = Extract<GameView, { id: "king" }>;
+  const t = setup(8);
+  t.act("p0", { a: "start", game: "king" });
+  const v = (id = "p0") => t.view<V>(id);
+  const round = () => {
+    for (const id of t.ids) t.g(id, "pull");
+    for (const id of t.ids) t.g(id, "ready");
+    return v().king!;
+  };
+  let king = round();
+  const [other, third] = t.ids.filter((id) => id !== king && id !== "p0");
+  for (const bad of [{ dance: "song-nobody-knows", nums: [2] }, { dance: "song-gee", nums: [] }, { dance: "song-gee", nums: [2, 2] }, { dance: "song-gee", nums: [2, 99] }, { dance: 7, nums: [2] }]) t.g(king, "issue", bad);
+  t.g(other, "issue", { dance: "song-gee", nums: [2] });
+  ok(v().phase === "crown", "a dance there isn't, nobody called, a number twice or one that isn't there, or not the king: no order");
+  t.g(king, "issue", { dance: "song-gangnam-style", nums: [2, 3, 4, 5, 6, 7, 8] });
+  const c = v().cmd!;
+  ok(v().phase === "command" && c.dance === "song-gangnam-style" && c.nums.join() === "2,3,4,5,6,7" && c.id === "dn-song-gangnam-style" && c.text.zh === "2、3、4、5、6、7号一起跳《江南Style》。", `one to six may be called to a dance (${c.text.zh})`);
+  ok(v().called!.length === 6 && v().dance === null, "all six found, and nobody dances till the king says so");
+  t.g(other, "dance", { go: true });
+  ok(v().dance === null, "not for anyone else to start");
+  clock += 9000;
+  t.g(king, "dance", { go: true, tv: true });
+  const on = v(other).dance!;
+  ok(on.at === clock && on.by === king && on.tv === true && !on.quick && on.say === undefined, "开跳: every screen hears it's on, and where");
+  // the big screen says how it goes: about this dance, forward only
+  const tells = (say: unknown, at = on.at, x = "dance") => t.eng.screenAct("tvscreen01", { x, at, say });
+  ok(tells("learn") && !tells("learn") && !tells("dance", on.at - 1) && !tells("party") && !tells("dance", on.at, "next") && v().dance!.say === "learn", "the TV says they're learning, once");
+  t.g(third, "dance", { off: true });
+  t.g(third, "dance", { skip: true });
+  ok(!v().dance!.off && !v().dance!.skip, "nobody but the king (or the host) stops it or hurries it");
+  t.g(king, "dance", { skip: true });
+  ok(v().dance!.skip === true && tells("dance") && v().dance!.say === "dance", "on with the music");
+  t.g(king, "dance", { go: true });
+  ok(v().dance!.at === on.at, "it's on already: no second one over it");
+  ok(tells("over") && !tells("learn") && v().dance!.say === "over", "danced, and that's that");
+  clock += 5000;
+  t.g(king, "dance", { go: true, tv: true, quick: true });
+  ok(v().dance!.at === clock && v().dance!.quick === true && v().dance!.say === undefined, "once more, straight to the music");
+  t.g(king, "dance", { off: true });
+  ok(v().dance!.off === true && !tells("dance", clock), "enough: it's off");
+  t.g(king, "next");
+  ok(v().phase === "deal" && v().dance === null && v().cmd === null, "the next round has none of it");
+
+  // no big screen: the king's phone is the stage, and everyone's called
+  king = round();
+  t.g(king, "issue", { dance: "song-hai-cao-wu", all: true });
+  ok(v().cmd!.all === true && v().cmd!.nums.length === 8 && v().called!.length === 8 && v().called!.some((x) => x.id === king) && !/[0-9{]/.test(v().cmd!.text.zh), `everyone, the king too (${v().cmd!.text.zh})`);
+  t.g(king, "dance", { go: true });
+  const at = v().dance!.at;
+  const sub = t.ids.find((id) => id !== king && id !== "p0")!;
+  t.g(sub, "dance", { at, say: "over" });
+  ok(v().dance!.say === undefined, "only the phone it's on says how it goes");
+  t.g(king, "dance", { at, say: "learn" });
+  ok(v().dance!.say === "learn", "and it does");
+  t.g(sub, "refuse");
+  ok(v().refused.join() === sub && t.pens().slice(-1)[0]?.who.includes(sub), "anyone may sit it out, at the usual price");
+  // the ones it was picked from: an offered dance is an order like any other
+  let got = false;
+  for (let k = 0; k < 60 && !got; k++) {
+    t.g("p0", "redeal");
+    const boss = round();
+    const o = v(boss).offer!.find((x) => x.dance);
+    if (!o) continue;
+    got = true;
+    ok(o.id === `dn-${o.dance}` && o.toy === "dance", `offered among the three: ${o.text.zh}`);
+    t.g(boss, "issue", { id: o.id, nums: [1, 2, 3].slice(0, o.people) });
+    ok(v().cmd!.dance === o.dance && v().cmd!.nums.length === (o.all ? 8 : o.people), "and given as it stands, it's danced too");
+  }
+  ok(got, "a dance turns up among the three soon enough");
+});
+
 test("king: whoever's called may refuse, or toss the crown for it", () => {
   type V = Extract<GameView, { id: "king" }>;
   let won = 0;
@@ -3002,7 +3076,9 @@ test("king: dealt again, started without someone, and the crown goes round", () 
     if (k < 20 && !c.fate && seen.has(c.id)) ok(false, `not again so soon: ${c.id}`);
     seen.add(c.id);
     t.g(kg, "issue", { id: c.id, nums: [1, 2, 3].slice(0, c.people) });
-    ok(v().called!.length === c.people && v().cmd!.nums.length === c.people, "everyone called is found");
+    // (a dance may be for the whole table)
+    const called = c.all ? v().count : c.people;
+    ok(v().called!.length === called && v().cmd!.nums.length === called, "everyone called is found");
     t.g(kg, "next");
     for (const id of t.ids) {
       t.g(id, "pull");
@@ -7012,6 +7088,47 @@ tuneTest("tune: real songs play in sync, never twice, and the reveal names the s
   v = t.view<V<"tune">>("p1");
   ok(v.phase === "end", "after five songs: the end");
   ok(v.cards?.length === v.log?.length && !!v.cards?.length && v.cards.every((c, i) => c?.id === v.log![i].id && !!c?.t && !!c?.url), "at the end every phone gets the songs' names, to look back at");
+});
+
+tuneTest("tune: a table opens at songs everybody at it knows, by what their phones read, until the host picks", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "tune" });
+  const at = (p = "p0") => t.view<V<"tune">>(p);
+  ok(at().pool === "#hits" && at().reads === "", "nobody has said yet: 人人会唱");
+  t.g("p0", "reads", { zh: true });
+  t.g("p1", "reads", { zh: true });
+  ok(at().pool === "#hits" && at().reads === "zh", "all in Chinese: 人人会唱");
+  t.g("p2", "reads", { zh: false });
+  ok(at("p2").pool === "#both" && at().reads === "both", "one of them isn't: what both grew up with");
+  t.g("p0", "reads", { zh: false });
+  t.g("p1", "reads", { zh: false });
+  ok(at().pool === "#hits-en" && at().reads === "en", "none of them: the English one");
+  t.g("p1", "pool", { pool: "#ktv" });
+  t.g("p1", "reads", { zh: true });
+  ok(at().pool === "#both", "a phone turned to Chinese counts, a guest's pick doesn't");
+  t.g("p0", "pool", { pool: "#ktv" });
+  t.g("p1", "reads", { zh: false });
+  ok(at().pool === "#ktv" && at().reads === "en", "the host has picked: it stays, whoever sits down");
+  for (const pool of ["#hits-en", "#ktv-en", "#classic-en", "top:any"]) {
+    t.g("p0", "pool", { pool });
+    ok(at().pool === pool, `${pool} is a record`);
+  }
+  // (every song on a record has the same chance: the one Korean song on it used to come up in nine games of ten)
+  const n = new Map<number, number>();
+  for (let i = 0; i < 60; i++) {
+    const g = setup(2);
+    g.act("p0", { a: "start", game: "tune" });
+    g.g("p0", "pool", { pool: "#hits" });
+    g.g("p0", "total", { n: 8 });
+    for (let k = 0; k < 8; k++) {
+      g.g("p0", "go");
+      g.advance(40_000);
+      const id = g.view<V<"tune">>("p0").song?.id;
+      if (id) n.set(id, (n.get(id) ?? 0) + 1);
+      if (g.view<V<"tune">>("p0").phase !== "reveal") break;
+    }
+  }
+  ok(n.size > 60 && Math.max(...n.values()) < 20, `sixty first games: ${n.size} different songs, none in more than ${Math.max(...n.values())}`);
 });
 
 tuneTest("tune: the host's phone brings today's charts, and only good rows get in", () => {

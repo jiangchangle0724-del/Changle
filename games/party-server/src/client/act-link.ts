@@ -21,6 +21,7 @@ export interface ActAsk {
   dance: string;
   who: ActWho[];
   lang: "zh" | "en";
+  /** false: a second screen beside the one that's heard: it dances along, song and all, without a sound */
   sound: boolean;
   /** straight to the music */
   quick?: boolean;

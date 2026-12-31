@@ -112,6 +112,7 @@ const asMember = (m: Member): Member => ({
   name: m.name,
   ...(typeof m.pay === "string" && m.pay ? { pay: m.pay } : {}),
   ...(typeof m.code === "string" && codeKind(m.code) ? { code: m.code } : {}),
+  ...(m.away === true ? { away: true as const } : {}),
 });
 
 /** A ledger, with anything that isn't the shape of a member or an entry left out; null when it isn't a ledger, or has nobody in it. */
@@ -123,6 +124,8 @@ export function asLedger(x: unknown): Ledger | null {
   if (isCount(x.locked)) ledger.locked = x.locked;
   // (都转给一个人: only someone on its roster)
   if (isText(x.hub) && members.some((m) => m.id === x.hub)) ledger.hub = x.hub;
+  // (锁定怎么转)
+  if (x.kept === true) ledger.kept = true;
   // (小世界: only one this side has a picture of)
   if (isWorld(x.world)) ledger.world = x.world;
   // (过几天没转加利息: only days and a rate that can be chosen)
