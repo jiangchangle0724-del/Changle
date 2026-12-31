@@ -100,6 +100,8 @@ function takeApart(wording: string): Said {
   const first = /^[^\p{L}\p{N}]*([\p{L}\p{N}]+)/u.exec(whole.who);
   if (!first) return whole;
   const begins = unaccented(first[1]!), teller = /^[A-Z]{1,3}\d{2,4}$/.test(begins);
+  // (one bank's word for a move between two of its accounts: "TF 0004#1234-567")
+  if (begins === "TF" && /^[^\p{L}\p{N}]*TF\s+\d/iu.test(whole.who)) return { how: whole.who.trim(), who: "", itself: false };
   if (!teller && !MEANS.has(begins) && !DONE.has(begins) && begins !== "POINT" && begins !== "C" && begins !== "PAIE") return whole;
   const tokens = tokensOf(wording, start), at = (i: number): string => tokens[i]?.word ?? "";
   // a machine's or a teller's code before a transfer: "CN123 TFR-TO C/C"
@@ -142,6 +144,8 @@ function takeApart(wording: string): Said {
   if (ITSELF.has(at(next)) || ITSELF.has(at(next + 1))) return whole;
 
   const how = (upTo: number): string => wording.slice(tokens[from]!.from, tokens[upTo - 1]!.to);
+  // an account of the person's own, by its kind or its number: "TRSF FROM/DE ACCT/CPT 1234-XXXX-567"
+  if (MOVED.has(done) && next < tokens.length && tokens.slice(next).every((t) => isOwn(t.word))) return { how: wording.slice(tokens[from]!.from).trim(), who: "", itself: false };
   // ("C/C": a card of the person's own)
   if (next < tokens.length && tokens.slice(next).every((t) => t.word.length < 2)) return { how: wording.slice(tokens[from]!.from).trim(), who: "", itself: true };
   // cash from a machine is at a place, not from anybody; a payment's thanks name nobody
@@ -167,7 +171,11 @@ export const isKind = (wording: string): boolean => {
 export function howName(how: string): string {
   const tokens = tokensOf(how, 0).filter((t) => !t.number), at = (i: number): string => tokens.at(i)?.word ?? "";
   const point = tokens.findIndex((t, i) => t.word === "POINT" && tokens[i + 1]?.word === "OF" && tokens[i + 2]?.word === "SALE");
-  const some = point >= 0 ? tokens.slice(point, point + 3)
+  const moved = tokens.findIndex((t) => MOVED.has(t.word) || t.word === "TF"), own = moved >= 0 && tokens.every((t) => OWN.has(t.word));
+  // (to an account of the person's own: by what means, and all it says of that account; a bank's code by itself says nothing)
+  if (own && tokens.every((t) => CODES.has(t.word))) return "Transfer";
+  const some = own ? tokens.slice(Math.max(0, moved - (at(Math.max(0, moved - 1)) === "BANKING" ? 2 : moved && MEANS.has(at(moved - 1)) ? 1 : 0)), moved + 5)
+    : point >= 0 ? tokens.slice(point, point + 3)
     : MOVED.has(at(at(0) === "E" ? 1 : 0)) ? tokens.slice(0, 4)
     : tokens.slice(tokens.length > 3 && (at(-3) === "BANKING" || at(-3) === "MACHINE") ? -2 : -3);
   // ("TRANSFER TO ****4321": with the number left out, "to" says nothing)
@@ -198,6 +206,9 @@ const OWN = set(
   "SAVINGS SAVING SAV CHEQUING CHECKING CHQ CHEQ CHK EPARGNE CHEQUES ACCOUNT ACCOUNTS ACCT ACCTS ACC COMPTE COMPTES CPT FOLIO FOLIOS INVESTMENT INVESTMENTS INVESTING TFSA CELI RRSP REER RESP REEE " +
   "FHSA CELIAPP GIC CPG LOC LINE OF MARGE HIGH INTEREST JOINT US USD DOLLAR SELF",
 );
+/** Is this one of those words, or a number of an account's, masked or not? */
+const isOwn = (word: string): boolean => OWN.has(word) || /\d/.test(word) || /^X+$/.test(word) || OWN.has(unaccented(word));
+const CODES = set("TF TFR TRF TRSF XFER XFR TO FROM FR");
 /** ("funds transfer pay", "funds transfer credit": what was done stands after it) */
 const BY_FUNDS = / FUNDS TRANSFER (?:PAY|PAYROLL|PAYMENT|PRE|PREAUTHORIZED|DEBIT|CREDIT|DEPOSIT) /;
 /**
@@ -210,7 +221,7 @@ export function betweenOwn(hay: string): boolean {
   if (!A_MOVE.test(hay) || BY_FUNDS.test(hay)) return false;
   const self = hay.includes(" SELF ");
   if (!self && isETransfer(hay)) return false;
-  return hay.trim().split(" ").every((word) => OWN.has(word) || /\d/.test(word) || /^X+$/.test(word) || OWN.has(unaccented(word)) || (self && (word === "E" || word === "INTERAC")));
+  return hay.trim().split(" ").every((word) => isOwn(word) || (self && (word === "E" || word === "INTERAC")));
 }
 
 /** A credit card named; and that it is paid, or money moved to it. A debit card's purchases name a card too, and are not that. */
