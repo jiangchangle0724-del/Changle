@@ -115,6 +115,9 @@ describe("reading a tourism board's posts with the AI (src/aiRead.ts)", () => {
     expect(splitTitle("Holiday Lights")).toEqual({ name: "Holiday Lights", place: null });
     const zoo = "Zoo Lights 2026: The Magic Returns to Greater Vancouver Zoo!";
     expect(splitTitle(zoo)).toEqual({ name: zoo, place: null });
+    const dance = "NWSS Dance: “Descendance” & “Into the Runway”";
+    expect(splitTitle(dance)).toEqual({ name: dance, place: null });
+    expect(splitTitle("Holiday Market: St. Paul's Hall")).toEqual({ name: "Holiday Market", place: "St. Paul's Hall" });
   });
 
   it("reads the AI's answer: a list, each post by its id; anything else is an error", () => {
