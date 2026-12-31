@@ -3,7 +3,7 @@ import { Armchair, Dices, Ear, Music2, PenLine, Play, Plus, RefreshCw, ShieldChe
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
 import { sayNo, saysNo, type Limit } from "../../data/truthDare";
-import { forAll, GUESTS, type Guest } from "../../data/truthGuests";
+import { followed, forAll, GUESTS, type Guest } from "../../data/truthGuests";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { refreshAudio } from "../../lib/audio/core";
@@ -16,6 +16,7 @@ import type { TruthShown, TruthTally, TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
+import { fetchFollow, GuestFollow } from "../../games/guest/GuestFollow";
 import { GuestList } from "../../games/guest/GuestList";
 import { GuestStage, startsHere, type GuestHandle } from "../../games/guest/GuestStage";
 import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
@@ -36,7 +37,7 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "../../games/TruthTab
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../shared/truthFair";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
-import { markMet, meant, meantSays, readMet } from "../../games/truthRules";
+import { asideOf, markMet, meant, meantSays, readMet } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { NetFrame } from "../NetFrame";
 import { onTv } from "../onTv";
@@ -360,24 +361,32 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const [listing, setListing] = useState(false);
   const [want, setWant] = useState<Guest | null>(null);
   const lend = (guest: Guest, on = showsOn(guest)) => {
+    const at = Date.now();
     haptic(12);
     if (on === "phone") {
       // (off the TV and onto this phone: its stage isn't here yet)
       if (guestStage.current) guestStage.current.tap();
       else startsHere(guest, tvSound);
       begunHere.current = true;
-      setLent({ guest, at: Date.now() });
+      setLent({ guest, at });
     } else setWant(null);
-    g("show", { on, guest });
+    g("show", { on, guest, seed: at });
   };
+  /** 你画我猜, 戏精大赏: this phone (or the one with the other part) says how far along it is, and the other screens follow */
+  const tell = (to: Record<string, unknown>) => g("showAt", { ...to, at: show?.at });
   const lentOver = (how: TruthShown) => {
     setLent(null);
     setWant(null);
     g("showOver", { how });
   };
+  // (their files, while the card is read: whoever draws or acts, the others' screens go along)
+  useEffect(() => {
+    if (cardGuest && !chosenMe && (cardGuest.game === "act" || !onTv(room))) fetchFollow(cardGuest, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardGuest, chosenMe]);
   /** may stop it, or have it get on with the dance */
   const runsIt = !!show && (chosenMe || isHost || show.by === me);
-  const showSays = show && (show.on === "tv" && room?.mute ? (zh ? "电视还没有声音，去点一下它" : "The TV is silent. Go and tap it once") : watchSays(show, show.by === me ? (zh ? "你" : "you") : nameOf(show.by), zh));
+  const showSays = show && (show.on === "tv" && room?.mute ? (zh ? "电视还没有声音，去点一下它" : "The TV is silent. Go and tap it once") : watchSays(show, show.by === me ? (zh ? "你" : "you") : nameOf(show.by), zh, onTv(room)));
   /** what waits behind the card, or plays, on this phone (a big screen has its own) */
   const waits = cardGuest && chosenMe ? cardGuest : want;
   const stageGuest = lent?.guest ?? (waits && showsOn(waits) === "phone" ? waits : undefined);
@@ -469,6 +478,9 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     [seats, v.tally, v.picked, v.phase, up, me, host, rises.join()],
   );
   const people = seats.map((s) => ({ id: s.id, name: s.name, face: <Sits seat={s} host={host} /> }));
+  const personOf = (s: (typeof seats)[number]) => ({ id: s.id, name: s.name, color: hueOf(s), hat: s.h });
+  /** everybody, whoever it is about first */
+  const onStage = (first: string | null) => [...seats].sort((a, b) => Number(b.id === first) - Number(a.id === first)).map(personOf);
   const namedAt = v.named ? seats.findIndex((s) => s.id === v.named) : -1;
   /** 左边的人, 对面的人…: who that is, once the table knows how they really sit (with two there's only the other one) */
   const whom = open && !secret && v.prompt && (placed || seats.length === 2) ? meant(v.prompt.zh, seats, v.chosen) : null;
@@ -862,10 +874,34 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
           lang={lang}
           heat={v.heat}
           who={nameOf(v.chosen)}
-          people={[...seats].sort((a, b) => Number(b.id === v.chosen) - Number(a.id === v.chosen)).map((s) => ({ id: s.id, name: s.name, color: hueOf(s), hat: s.h }))}
+          people={onStage(v.chosen)}
+          partner={whom?.who.length === 1 ? personOf(whom.who[0]) : undefined}
+          aside={v.prompt ? asideOf(v.prompt.zh) : undefined}
+          tell={tell}
+          live={onMine ? show?.live : undefined}
           sound={sound}
           seed={lent?.at ?? 0}
           onOver={lentOver}
+        />
+      )}
+      {show && !lent && followed(show.guest) && (
+        <GuestFollow
+          key={show.at}
+          me={me ?? ""}
+          show={show}
+          lang={lang}
+          heat={v.heat}
+          by={nameOf(show.by)}
+          face={<Sits seat={seats.find((s) => s.id === show.by)} host={room?.host} size={36} />}
+          people={onStage(show.by)}
+          aside={v.prompt ? asideOf(v.prompt.zh) : undefined}
+          tell={tell}
+          // (with a big screen the drawing is there, for everybody to look at together)
+          here={!onTv(room)}
+          tv={false}
+          sound={sound}
+          second={false}
+          onQuit={isHost ? () => g("showOver", { at: show.at }) : undefined}
         />
       )}
       <GuestList
