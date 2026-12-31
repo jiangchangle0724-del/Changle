@@ -28,7 +28,7 @@ const out = (x: number) => 1 - (1 - x) ** 3;
  * cinema, every sign coming on as it passes; then from sign to sign, each playing its tune again, and
  * back to the winners, for as long as the table looks. `inside`: the stage's back, where the picture goes.
  */
-export function TvStreet({ zh, top, awards, pieces, inside, sound, onArrive, onFlat }: Omit<LapProps, "lap" | "actions"> & { inside: RefObject<HTMLElement | null>; sound: boolean; onArrive: () => void; onFlat: () => void }) {
+export function TvStreet({ zh, top, awards, pieces, passed, inside, sound, onArrive, onFlat }: Omit<LapProps, "lap" | "actions"> & { inside: RefObject<HTMLElement | null>; sound: boolean; onArrive: () => void; onFlat: () => void }) {
   const cinema = useRef<HTMLDivElement>(null);
   const signs = useMemo(() => signsOf(pieces, zh), [pieces, zh]);
   const plan = useMemo(() => streetPlan(pieces.length, { w: W, h: H, top: 104, foot: H - 26, rows: awards.length }), [pieces.length, awards.length]);
@@ -174,11 +174,11 @@ export function TvStreet({ zh, top, awards, pieces, inside, sound, onArrive, onF
   const seen = at > 0 ? pieces[at - 1] : null;
   return (
     <>
-      <Cinema ref={cinema} zh={zh} top={top} awards={awards} plan={plan} />
+      <Cinema ref={cinema} zh={zh} top={top} awards={awards} passed={passed} plan={plan} />
       {seen && (
         <p className="tvdr-by" key={at} style={{ "--ink": signs[at - 1]?.color } as CSSProperties}>
           <b>{zh ? `${seen.by} 画` : `by ${seen.by}`}</b>
-          <span>{seen.got.length ? (zh ? `${seen.got.join("、")} 猜中` : `got it: ${seen.got.join(", ")}`) : zh ? "没人看出来" : "nobody saw it"}</span>
+          <span>{seen.note ? seen.note : seen.got.length ? (zh ? `${seen.got.join("、")} 猜中` : `got it: ${seen.got.join(", ")}`) : zh ? "没人看出来" : "nobody saw it"}</span>
         </p>
       )}
     </>
