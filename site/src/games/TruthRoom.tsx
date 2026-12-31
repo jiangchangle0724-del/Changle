@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { MotionValue } from "motion/react";
 import type { Heat } from "../data/truthDare";
+import { onAudioReset } from "../lib/audio/core";
 import { safely } from "../lib/safely";
 import { haptic } from "../lib/sfx";
 import { FeastAir, useFeast } from "./TruthFest";
@@ -112,6 +113,9 @@ export function useSpinMood(rotation: MotionValue<number>, onBeat?: () => void):
  */
 export function useTruthBed(on: boolean, heat: Heat, hushed: boolean) {
   const bed = useRef<Bed | null>(null);
+  // (an iPhone's sound made anew, lib/audio/core.ts: the old one is closed, and its music with it)
+  const [made, setMade] = useState(0);
+  useEffect(() => onAudioReset(() => setMade((n) => n + 1)), []);
   const latest = useRef({ heat, hushed });
   latest.current = { heat, hushed };
   useEffect(() => {
@@ -127,7 +131,7 @@ export function useTruthBed(on: boolean, heat: Heat, hushed: boolean) {
       bed.current?.stop();
       bed.current = null;
     };
-  }, [on]);
+  }, [on, made]);
   useEffect(() => bed.current?.heat(heat), [heat]);
   useEffect(() => bed.current?.hush(hushed), [hushed]);
 }

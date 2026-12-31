@@ -2,9 +2,8 @@
 // together (the combo bar on the TV) and the results. Pure. The phones do the scoring
 // (party-base's scoreBeats, against the beat as the room hears it); the room only counts.
 import { WINDOW_MS, summarize, type BeatScore, type Difficulty } from "../../../party-base/src/index";
-import { METRONOME_ID } from "../shared/catalog";
 import { COMBO_FULL, COMBO_QUORUM, type Floor, type PlayerResult, type Results } from "../shared/protocol";
-import { isGoldBeat } from "../shared/show";
+import { goldBeats } from "../shared/show";
 import { goldHit } from "../shared/taps";
 import { teamScore, type Danced, type Teams } from "./teams";
 
@@ -191,7 +190,7 @@ export function resultsOf(s: Scores, order: readonly string[], routineId: string
   const moved: number[] = [];
   const hits: number[] = [];
   // the gold moves (none in the metronome, the timing test)
-  const golds = routineId === METRONOME_ID ? [] : Array.from({ length: total }, (_, b) => b).filter((b) => isGoldBeat(b, total));
+  const golds = goldBeats(routineId, total);
   for (const id of ids) {
     const row = s.offs[id]!;
     if (!row.some((o) => o !== UNSEEN)) continue;

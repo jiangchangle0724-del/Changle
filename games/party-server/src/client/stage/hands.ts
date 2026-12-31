@@ -2,6 +2,7 @@
 // fingers, holding a hip. The poses (coach/*moves.ts) say where a hand is and which way its palm faces;
 // this says its shape, for both hands or each, and by the count when it changes in the middle of a move.
 // Unlisted: open. The teachers have fingers for all of them (fingers.ts); a player's 团子, five mittens.
+import { EXERCISE_HELD } from "../../shared/exercise";
 import type { Doing } from "../coach/moves";
 import type { Grip } from "./fingers";
 
@@ -10,6 +11,14 @@ export const HAND_SHAPES: readonly HandShape[] = ["open", "fist", "point", "thum
 const MITTEN: Record<Grip, HandShape> = { heart: "open", open: "open", flat: "open", easy: "open", hold: "fist", fist: "fist", point: "point", thumb: "thumb", vee: "vee" };
 
 type Pair = Grip | [R: Grip, L: Grip];
+/** the school exercises' hands: each figure's, and for the one started to the right (`…-r`) the two changed over */
+const bothWays = (list: Record<string, Pair | [count: number, Pair][]>): typeof list => {
+  const other = (p: Pair): Pair => (typeof p === "string" ? p : [p[1], p[0]]);
+  return {
+    ...list,
+    ...Object.fromEntries(Object.entries(list).flatMap(([id, h]) => (EXERCISE_HELD[`${id}-r`] ? [[`${id}-r`, typeof h === "string" ? h : (h as [number, Pair][]).map(([c, p]): [number, Pair] => [c, other(p)])]] : []))),
+  };
+};
 const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   // the real steps (coach/basics.ts)
   march: "easy",
@@ -83,6 +92,42 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "zx-travel-clap": "flat",
   "apt-headphones": [[1, "open"], [4, "flat"], [6, "hold"]],
   "kms-bow": ["fist", "open"],
+  // 科目三: loose, the hands flat where they wipe and cross, spread where they flower
+  "kms-guai": "easy",
+  "kms-swing": [[1, "easy"], [5, "fist"]],
+  "kms-roll-throw": [[1, ["open", "fist"]], [5, "easy"]],
+  "kms-cross": [[1, "flat"], [3, "open"], [4, "flat"], [5, "open"]],
+  "kms-open-guai": "flat",
+  "kms-xiao": [[1, "flat"], [5, "open"]],
+  // 花鼓灯
+  "hg-cart": "easy",
+  "hg-flash": [[1, ["open", "flat"]], [5, ["flat", "open"]]],
+  "hg-kick": [[1, "flat"], [5, "open"], [8, "easy"]],
+  "hg-kick-l": [[1, "flat"], [5, "open"], [8, "easy"]],
+  "hg-tiger": "fist",
+  // the school exercises: hands flat, fists where they're made, spread where they shimmer
+  ...bothWays({
+    "gb-ready-1": [[1, "flat"], [5, "open"]],
+    "gb-ready-2": [[1, "flat"], [5, "open"]],
+    "gb-ready-3": "flat",
+    "gb-ready-4": [[1, "flat"], [5, "hold"], [8, "flat"]],
+    "gb-stretch-1": "flat",
+    "gb-stretch-2": "flat",
+    "gb-chest-1": [[1, "fist"], [2, "fist"], [5, "flat"]],
+    "gb-chest-2": [[1, "fist"], [5, "flat"]],
+    "gb-kick-1": "flat",
+    "gb-kick-2": [[1, "hold"], [4, "flat"]],
+    "gb-side-1": [[1, "flat"], [5, "hold"], [7, "flat"]],
+    "gb-side-2": [[1, "flat"], [5, ["flat", "hold"]], [7, "flat"]],
+    "gb-twist-1": [[1, "flat"], [3, ["flat", "hold"]], [5, ["hold", "flat"]], [7, "flat"]],
+    "gb-twist-2": [[1, "flat"], [5, ["hold", "flat"]], [7, "flat"]],
+    "gb-bend-1": "flat",
+    "gb-bend-2": "flat",
+    "gb-jump-1": [[1, "flat"], [5, "open"], [8, "flat"]],
+    "gb-jump-2": "flat",
+    "gb-calm-1": "flat",
+    "gb-calm-2": [[1, "hold"], [4, "flat"]],
+  }),
   "zx-swing": "fist",
   "zx-oath": "fist",
   "zx-reach-pull": [[1, "open"], [3, "fist"], [5, "open"], [7, "fist"]],

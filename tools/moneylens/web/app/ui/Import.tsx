@@ -1129,6 +1129,12 @@ function Asking({ question, statement, layout, answer }: { question: Question; s
   );
 }
 
+/** Where the statement goes. The account's name is whole on a line if it fits one, with the quotation marks a new one has. */
+function Into({ said, name }: { said: "importInto" | "importIntoNew" | "importIntoNumber" | "importIntoLayout"; name: string }) {
+  const [, before, open, close, after] = /^(.*?)([「“]?)\n([」”]?)(.*)$/.exec(t(said, { name: "\n" }))!;
+  return <p>{before}<span class="import-name">{open}{name}{close}</span>{after}</p>;
+}
+
 /** Lines of the file nobody could read: how many, and what the first few say, to look them up by. `adds`: the sums agree without them. */
 function Unread({ statement: { unread, unreadWords = [] }, adds }: { statement: ParsedStatement; adds: boolean }) {
   return <div class="unread">
@@ -1157,7 +1163,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
   return (
     <div class="panel">
       <div class="import-destination">
-        <p>{t("fresh" in step.target ? "importIntoNew" : statement.account.wallet ? "importInto" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto", { name: nameOf(step.target) })}</p>
+        <Into said={"fresh" in step.target ? "importIntoNew" : statement.account.wallet ? "importInto" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto"} name={nameOf(step.target)} />
         <button type="button" class="btn btn-quiet btn-small" onClick={change}>{t("importOtherAccount")}</button>
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>

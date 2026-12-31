@@ -4,8 +4,10 @@ With a TV: the host's phone opens a room at /hang-on, every phone goes in as a c
 (no form, with its name), the TV opens the big screen and takes over the table's room (no new one); a
 phone that only watches can't start a second big screen and is sent back; a phone that comes back to
 the table finds the game still on and goes back in; the big screen ends it ("回到桌上" twice) and
-everyone is back in the table's lobby by themselves; the host goes back alone and ends it at the table, and
-the big screen and the others follow; somebody who only keeps the table meanwhile ends nothing for them. Phones only: the host's phone is the big screen
+everyone is back in the table's lobby by themselves; the host takes them all back from his own phone, in the
+game's lobby and in the middle of a round (Steve, Dec 26: "主人选择了回到大厅，其他的手机和大屏都没回去"), and somebody else's
+phone only takes itself; the host goes back alone and ends it at the table, and the big screen and the others follow;
+somebody who only keeps the table meanwhile ends nothing for them. Phones only: the host's phone is the big screen
 and plays; it ends the game the same way.
 
 usage: python3 scripts/hangon_table_check.py [base_url]
@@ -21,7 +23,7 @@ import party_test as T
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "stage"))
 os.makedirs(OUT, exist_ok=True)
 ok, until, room = T.ok, T.until, T.room
-PAD = re.compile(r"/hang-on/pad/\?code=([A-HJ-NP-Z2-9]{4})&auto=1&table=([A-Z0-9]+)")
+PAD = re.compile(r"/hang-on/pad/\?code=([A-HJ-NP-Z2-9]{4})&auto=1&table=([A-Z0-9]+)(&host=1)?$")
 HOST = re.compile(r"/hang-on/\?phone=([01])&room=([A-HJ-NP-Z2-9]{4})&table=([A-Z0-9]+)")
 NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -76,11 +78,15 @@ def tap(pg, sel):
 
 def start_hangon(host):
     idx = T.GAME_INDEX["hangon"]
-    host.locator(f'.lobby [data-tile="{idx}"]').click()
-    host.locator(".dish-do .btn-primary").click()
-    ok(until(lambda: room(host)["front"] == idx), "抓紧了 is on the table")
+    # (plain clicks, as `tap` says: on a machine without a graphics card the table and the TV are drawn too slowly for Playwright's own)
+    for sel in (f'.lobby .board-cell[data-tile="{idx}"] button', ".dish-do .btn-primary"):
+        host.locator(sel).first.wait_for()
+        tap(host, sel)
+        host.wait_for_timeout(400)
+    ok(until(lambda: room(host)["front"] == idx, 15000), "抓紧了 is on the table")
     host.wait_for_timeout(300)
-    host.locator(".lobby-actions .btn-primary").click()
+    host.locator(".lobby-actions .btn-primary:not([disabled])").wait_for()
+    tap(host, ".lobby-actions .btn-primary:not([disabled])")
 
 
 with sync_playwright() as p:
@@ -89,7 +95,7 @@ with sync_playwright() as p:
     # ---------------------------------------------------------------- with a TV
     host, guests, code = T.seat_table(browser, ["Steve", "Mia", "Kev"])
     mia, kev = guests
-    tv = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+    tv = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce").new_page()
     tv._errs, tv._name = [], "tv"
     # (between two pages the browser gives up its own turn, and says so: nothing of ours, as in split_check.ts)
     tv.on("pageerror", lambda e: "ViewTransition" in str(e) or tv._errs.append(str(e)))
@@ -115,6 +121,7 @@ with sync_playwright() as p:
     ok(PAD.search(host.url).group(2) == code, f"the host's phone is a controller in {room_code}, the table's number along")
     mia.wait_for_url(PAD, timeout=10000)
     ok(PAD.search(mia.url).group(1) == room_code, "Mia went to the same room")
+    ok(PAD.search(host.url).group(3) and not PAD.search(mia.url).group(3), "the game knows whose table it is")
     for g in (host, mia):
         ok(until(lambda g=g: pad_in(g), 10000), f"{g._name} is in, no form")
     # the TV went to the big screen and took over the table's room
@@ -177,6 +184,42 @@ with sync_playwright() as p:
         ok(until(lambda: hang_code(tv) == now, 10000), "the big screen has the new room")
         return now
 
+    # the host takes everybody back from his own phone: in the game's lobby, then in the middle of a round
+    def all_back(what, slow=12000):
+        ok(back_at(tv, f"/tv/{code}", slow), f"{what}: the big screen is back at the table")
+        for g in (host, mia, kev):
+            ok(back_at(g, f"/t/{code}", slow), f"...{g._name}'s phone too")
+        ok(until(lambda: room(host) and room(host)["game"] is None, 10000), "...and the table is back in its lobby, nobody pressed anything there")
+        ok(until(lambda: hosts(host) == "Steve", 5000), "...Steve's table as before")
+
+    lobby = again()
+    kev.locator("#home #tableBtn").click()
+    ok(back_at(kev, f"/t/{code}"), "Kev's own 回桌上 takes only him")
+    ok(HOST.search(tv.url) and PAD.search(host.url) and PAD.search(mia.url) and status(lobby)["phase"] == "lobby", "...the others stay")
+    kev.get_by_role("button", name="回到这局").click()
+    kev.wait_for_url(PAD, timeout=10000)
+    ok(until(lambda: pad_in(kev), 10000), "...and he can go back in")
+    tap(host, "#home #tableBtn")
+    ok(says(host, "#home #tableBtn", "再按一下", "Tap again"), "the host's 回桌上 asks again first")
+    tap(host, "#home #tableBtn")
+    all_back("the host's phone, in the game's lobby")
+
+    midway = again()
+    ok(until(lambda: tv.evaluate("() => window.hangOn.home()?.menu.players") == 3, 15000), "three of them on the big screen")
+    # (the big screen draws in software here and gets round to things late: straight to the start)
+    tv.evaluate("() => hangOn.link.act({ type: 'START' })")
+    ok(until(lambda: status(midway)["phase"] == "playing", 15000), "a round is on")
+    ok(until(lambda: host.evaluate("() => document.body.dataset.phase") == "playing", 20000), "...on the host's phone too")
+    host.reload(wait_until="networkidle")
+    ok(until(lambda: host.evaluate("() => document.body.dataset.phase === 'playing' && document.body.classList.contains('rot')"), 15000), "he leaves and comes back in the middle of it: the picture still lies on its side for him")
+    shot(host, "back-in")
+    tap(host, "#pauseBtn")
+    host.locator(".sheet #tableBtn").wait_for()
+    ok(says(host, ".sheet #tableBtn", "大家一起回桌上", "Everyone back"), "his menu says everybody goes")
+    tap(host, ".sheet #tableBtn")
+    tap(host, ".sheet #tableBtn")
+    all_back("the host's phone, in the middle of a round")
+
     # the host ends it from his own phone, back at the table alone: the big screen and the others follow
     second = again()
     tv.wait_for_timeout(11000)
@@ -216,7 +259,8 @@ with sync_playwright() as p:
     bo.wait_for_url(PAD, timeout=10000)
     ok(PAD.search(bo.url).group(1) == room2, "Bo is a controller in the same room")
     ok(until(lambda: hang_code(ann) == room2, 10000), "the host's phone took over the table's room")
-    ok(until(lambda: "Bo" in hang_names(ann), 15000), "Bo is there by name")
+    # (as below: two phones drawing the whole game in software, up to a minute here)
+    ok(until(lambda: "Bo" in hang_names(ann), 90000), "Bo is there by name")
     ok(ann.locator("#tableBtn").is_visible(), "the host's phone has 回到桌上")
     shot(ann, "phones")
     tap(ann, "#tableBtn")

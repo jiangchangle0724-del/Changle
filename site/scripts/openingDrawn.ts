@@ -45,9 +45,14 @@ const BRAIN = "#b072ff";
 const DUSK = "#8c86ff";
 const SPLIT = "split(?:/([\\w-]{6,64})(?:/[a-z]{2,12})?)?";
 const A_LEDGER = { path: "/split/somebodys/table#k=0123456789abcdefghijkl" };
+/**
+ * Noon on the first of December: weeks to go to either New Year. Drawn the hour it is built, a page built on the last day of the year had no
+ * days on it to fill in, and one built on the day itself no clock: the script stopped at that, and nobody saw a first picture.
+ */
+const BEFORE = () => new Date(new Date().getFullYear(), 11, 1, 12).getTime();
 const SPOTS: Record<string, Spot> = {
-  nye: { at: "nye", parts: ["screens", "Nye"], faces: { page: { path: "/nye" } }, app: ".nye-city", waits: ".nye-city", light: "#ffcf6b" },
-  cny: { at: "cny", parts: ["screens", "Cny"], faces: { page: { path: "/cny" } }, app: ".cny-street", waits: ".cny-street", light: "#b52f24" },
+  nye: { at: "nye", parts: ["screens", "Nye"], faces: { page: { path: "/nye", when: BEFORE } }, app: ".nye-city", waits: ".nye-city", light: "#ffcf6b" },
+  cny: { at: "cny", parts: ["screens", "Cny"], faces: { page: { path: "/cny", when: BEFORE } }, app: ".cny-street", waits: ".cny-street", light: "#b52f24" },
   // (/split/<id> is this page as well, and with its world's name after it, as links that are sent have it, one of split-in/: public/_redirects)
   split: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { page: { path: "/split" }, finding: { path: "/split", keeps: SOMEBODY }, ledger: A_LEDGER }, app: ".split-page", waits: ".split-show-one.is-on img", light: AMBER },
   ledger: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { ledger: A_LEDGER }, app: ".split-page", light: AMBER },

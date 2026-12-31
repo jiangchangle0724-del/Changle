@@ -304,7 +304,8 @@ function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; wor
       const go = goTo("coming", "comingTitle"), l = told.lefts[0];
       if (!l) return <Card said={t("comingMissingPay")} {...go} />;
       const cost = told.cost?.amount ?? 0, left = l.left - cost, over = left < 0, money = (n: number): string => amountText(n, l.currency), perDay = Math.max(0, Math.floor(left / l.daysLeft));
-      const day = !over && l.perDay !== null ? t("askPerDay", { amount: money(perDay), n: l.daysLeft }) : l.perDay === null ? `${t("leftThrough", { day: dayText(l.through, today) })}${getLang() === "zh" ? "。" : "."}` : "";
+      const end = getLang() === "zh" ? "。" : ".";
+      const day = l.perDay === null ? t("leftThrough", { day: dayText(l.through, today) }) + end : over ? "" : l.daysLeft === 1 ? t("leftLast") + end : t("askPerDay", { amount: money(perDay), n: l.daysLeft });
       return <Card said={told.cost ? t(over ? "askAfterOver" : "askAfter", { cost: money(cost) }) : t(over ? "askOverCap" : "askLeftCap")} figure={money(Math.abs(left))} value={left} tone={over ? "up" : "down"} {...go}
         story={amounts(together(day, told.cost && l.left >= 0 && t("askNowIs", { amount: money(l.left) })))}>
         <Track left={l} cost={told.cost && { name: t("askKeyCost"), amount: cost }} />

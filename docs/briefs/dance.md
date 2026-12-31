@@ -9,10 +9,10 @@
 ## 文件
 
 - 房间和页面（Worker `party`）：`games/party-server/`
-  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`
+  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`；哪几拍站着不动 `held.ts`（不扣分）
   - 老师的声音：`src/client/speech.ts`（什么时候说什么）、`voice.ts`（放）、`assets/voice/`（录好的，10 MB）、`voice-times.ts`（每个字在哪）；改了动作的字要重录：`scripts/voice-lines.ts`、`scripts/voice.py`（开头写着怎么跑；漏了测试会说）
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
-  - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；六套练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
+  - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；七支练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
   - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`songfeet.ts` 老歌的动作踩在真的步子上；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
   - 电视画面：`src/client/screen.ts`（算什么时候显示什么）、`src/client/tv/`（字和卡片）；手机画面：`src/client/join.ts`（时钟、体感、判拍）、`src/client/phone/`（样子）；歌的封面和 16 个团子的头像：`scripts/covers.cjs` 用舞台自己画
   - 手机体感：`src/client/motion.ts`、`src/shared/peaks.ts`
@@ -32,7 +32,7 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（237 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（249 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
 - 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone 的 Safari：PR 上贴标签 `party-look`
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
 - 对时：`games/party-server/scripts/timing-check.cjs`（本地，或 `BASE=https://changle.ca` 测线上）
@@ -221,6 +221,13 @@
   - 学歌的时候底下是我们自己的乐队（不带旋律，速度跟着慢放），到原速才全上；原来只有鼓点。
   - 老歌的动作也踩在真的步子上（六十来个动作，`songfeet.ts`）：原来站着的脚会滑、Cupid Shuffle 晚一拍，都改了。
   - 新测试 `tests/lesson.test.ts`：每支舞的课排得对、喊的字和脚对得上、老师不会自己抢自己的话、每一句都录了。
+- 12-26 Steve 要「最近很火的科目三，闪身步浪子踢球，还有童年回忆的第三套全国中小学生广播体操」，12-30 做的（每个动作照哪个视频学的，见 `docs/dance-along.md`）：
+  - 科目三重做。原来是照杂志上的步骤编的，两拍才拐一次脚，像慢动作。现在照 2023 年 11 月最早火起来的那段原版：脚踝从头到尾一拍一拐（模型加了「脚外侧着地」），手 48 拍一轮：甩和绕、甩上去、交叉打开、摇花手、擦桌子、左擦右擦再摊手。先单独学脚，后面每个动作只学手。
+  - 闪身步·浪子踢球：第 7 支练习舞（`flash-step`，中等，126 拍，28 个八拍）。网上的短视频是从一节花鼓灯课剪的，没有官方的歌，所以配我们自己写的曲子（唢呐、大鼓、大锣，隆咚哐）。七个动作，老师穿红白鼓手服。它不在 `games/dance` 里，在 `catalog.ts`。
+  - 第三套广播体操《七彩阳光》：整套九节都在，544 拍，照教学示范片一拍一拍做，电视左上角放的就是那部片子（音乐和口令都是原版）。老师穿校服、系红领巾。每个动作先左后右，和台上领操的一样是镜子。九节的速度不一样，歌可以分段定速度了（`Song.tempos`），以后有变速的歌也能用。
+  - 停住的那几拍不再算错过：广播体操隔一拍停一拍，闪身步停两拍，以前手不动就丢分。现在停的那拍跟着前一拍算（摄像头照旧看姿势）；金色动作也不会落在停的那拍上。恰恰滑步里「停」的那几拍跟着受益。
+  - 手机选歌最上面多一排「全网都在跳」放这三个（`songs.ts` 的 `HOT`，以后换热的改这里）；大厅里老师先秀它们；入口页的海报换成鼓手、财神、校服。
+  - 点了名教哪几个动作的歌（`teach`），一个都不会漏了：时间不够就少拆几个，不再整个不教。
 
 ## 现在
 
@@ -262,6 +269,7 @@
 - 12-23 早上合并上线 #2262（真舞步、六首派对金曲照 MV 重编、站着不动不得分）。上线后查过：动作页的新分组、六支练习舞的新衣服、选歌页的新封面都在，没有报错；发了一张新舞步的图给 Steve。
 - 12-24 凌晨合并上线 #2357（教学拆细、老师开口喊拍）。合并前七个浏览器检查、苹果 WebKit 的截图都过。上线后在正式站上跑过（一次性的脚本，没进仓库，不计数）：声音文件都在；练习舞「先学再跳」，电视依次是只练脚（镜头在脚上，地上有脚印）、只练手、慢慢合，老师喊「右、点、左、点」，手机上有「再来一遍」「会了，下一个」；`/party/solo` 先学再跳、动作页的「只练脚」「老师喊拍」都能用；结束房间。日志里两条「inline script」是 Cloudflare 自己的防机器人脚本被我们的 CSP 挡下的，不是我们的。
 - 12-24 凌晨合并上线 #2365（开着的旧页面自己换新、长句在标点后面断、入口页写明一步一步教）。上线后在正式站上又跑了一遍一样的，都对。
+- 12-24 合并上线 #2374（喊到的那个字从第一刻就看得清）。
 - 12-22 傍晚合并 #2085（就是上面那条）、#2096：从 `/party` 进来的人，点进 `/party/solo` 以后来源都记成了「站内」；现在入口页先记下来（微信、打字进来的都对了）。
 
 ## 还剩什么
@@ -293,6 +301,8 @@
 
 ## 交给别的对话
 
+- 给 游戏 · 国王游戏（2026-12-30）：一起跳多了两支舞，`src/shared/act.ts` 的 `CUTS` 里我加好了，各跳半分钟、教两个动作：`flash-step`（闪身步·浪子踢球 · Flash Step，安徽花鼓灯 · Anhui Huagudeng，练习舞，自己的曲子）和 `song-qi-cai-yang-guang`（第三套广播体操 · Morning Exercises，七彩阳光）。科目三照原版重做了，借去的那一段改成鞠躬加整整一轮（56 拍）。你们的 `site/src/data/kingDance.ts` 合并时要多两行，不然 `king.test.ts` 会提醒；广播体操适合「全体」。
+- 来自 游戏 · 国王游戏（2026-12-30，Steve 要的：国王下旨让几号一起跳江南Style，短暂切过来教、跳，再回去接着玩）：加了借给别的游戏用的一页 `/party/act`（README「A dance lent to another game」；`src/client/act.tsx`、`act-link.ts`、`act.html`、`tv/act.css`、`src/shared/act.ts`、`tests/act.test.ts`）。以后加一首歌，在 `src/shared/act.ts` 的 `CUTS` 写一行（从第几拍跳到第几拍、教哪两个动作），`site/src/data/kingDance.ts` 也加一行，测试会提醒。动了你们几个文件，一起跳自己的样子没变：`stage/dress.ts`、`troupe.ts`（团子可以直接给颜色和帽子）、`stage/places.ts`（很窄的屏幕上三个人以上怎么站）、`stage/show.ts`（同上时镜头退一步；`dressed()`）、`synth.ts`（可以用别的页面借来的声音）、`tube.ts`（可以从歌的中间开始）。`tube.ts` 里还修了一个一起跳自己也有的问题：Safari 和 iPhone 上，视频要了 30 秒以后才点那一下，或者一支舞停下来重新找开头，会当成「没有网」把原曲丢掉、换成伴奏；现在从点的那一刻重新算时间。四个用到歌的检查（`song-yt-check`、`solo-check`、`song-check` 和测试）都过了。
 - 来自 游戏 · 藏在人群里（2026-12-24，请你们看一眼）：断线以后，重新连接的那一下要是卡住了（有网但不通：走到 Wi-Fi 边上、Wi-Fi 换流量），浏览器自己要一两分钟才说，手机就一直停在「正在重连」。`games/party-server/src/client/common.ts` 没有管这个。做法：6 秒没接通就放弃、重来，接连几次的话等 9 秒、14 秒（网真的很慢的也接得进来）。照 `site/src/online/socket.ts` 的 `KNOCK_MS` 抄，十来行，测试在 `site/tests/table-line.test.ts`。
 - 给 平台 · 首页与上线（2026-12-22）：带问号的短地址（`/eat?from=wx`、`/go?fbclid=…`、`/party?from=xhs`，八个独立应用都一样）原来开到网站首页，应用打不开：Cloudflare 只把不带问号的 `/eat` 交给应用。到此一游的对话下午交给你们的就是这件，一起跳要发帖，等不及先改了：`site/public/_redirects` 里八行（`/eat /eat/ 302`，问号后面的跟着走），`tests/routes.test.ts` 会查，新开的独立应用也要加一行（HANDOFF.md 写了）。你们不用再做。
 - 给 平台 · 首页与上线（2026-12-22）：Cloudflare 一次只发布一个 Worker，每次合并十来个 Worker 全排一遍，后来的合并又把前面没轮到的顶掉；一起跳排在最后，12-22 下午合并完等了 50 分钟才上线。每个 Worker 设「只在自己的文件夹和共用文件（`site/worker/guard.ts`、`site/scripts/headers.mjs`、`package-lock.json`）变了才发布」（Settings → Build → Build watch paths）就不用排了。这是 Cloudflare 设置，要先问 Steve。
@@ -310,7 +320,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-24 一起跳: the word being called is readable from the beat's first moment（这个 PR）
+- 2026-12-30 一起跳: 科目三 as its first video has it, 闪身步·浪子踢球, and the school exercises, every section of them（这个 PR）
+- 2026-12-24 一起跳: the word being called is readable from the beat's first moment（#2374）
 - 2026-12-24 一起跳: a page left open while a new version goes live loads itself anew between dances（#2365）
 - 2026-12-24 一起跳: a lesson takes each move apart (watch, feet, hands, slowly, full speed), with footprints on the floor and a teacher who calls it（#2357）
 - 2026-12-23 一起跳: real dance steps, learned from how they're taught; six more songs danced as their videos dance them; standing still scores nothing（#2262）
@@ -408,3 +419,4 @@
 - 2026-12-24 录老师的声音时发现：几个字一口气说再切开，切错了位（「六」里装的是「七」），整句识别看不出来。改成按停顿切，每个字切下来夹在两句别的话中间让识别软件听，听成它自己、不多不少才要，不行就换几个邻居再说一遍；最后把每个动作的八个字按拍子排好再听一遍（从 0.4 到 0.9 以上）。以后重录看 `voice.py` 印出来的「at best」「TOO LONG」「heard」；只想换一两句：`+p1` 这样写。
 - 2026-12-24 上线后想到：每个页面自己算一支舞怎么走（`show.ts`），电视页要是上线前就开着，新手机、旧电视会各教各的课。加了 `src/client/fresh.ts`：上线会断开所有连接，连回来时页面重新问一次自己的地址，`src/shared` 变了就记下，等没在跳的时候（大厅，或者结算站了 20 秒，手指离开 5 秒）自己重新打开；十分钟里最多一次。从下一次上线开始管用。新检查 `scripts/fresh-check.cjs`。同一个 PR：步骤、口诀和学新动作时上面那行字太长要换行时，在标点后面断，不再把「点一下地」「第 2 个」断成两截；动作页的准备、口诀、容易错之间留出空；入口页写明一步一步教、没跳过舞也学得会。
 - 2026-12-24 把一个动作的课一格一格拍成 49 秒的视频（声音是另外算好的同一段：老师、乐队）发给 Steve。拍的时候看出来：喊到的那个字亮起来时，底色 90 毫秒才变白，字已经变黑，前一两格看不清，改成一起变。页面自己的钟换成假的钟就能这样拍：`performance.now`、`requestAnimationFrame`、定时器和 CSS 动画都按格走（脚本没进仓库）。
+- 2026-12-26 Steve 说「我还要最近很火的科目三， 闪身步浪子踢球。 还有童年回忆的第三套全国中小学生广播体操」；12-30 说「继续……先检查代码、PR 和线上现在是什么状态，再接着把我上一条要求做完……做完测试通过后上线」。查的时候这一条还没开始做，之前的都已经合并、在线上。做了什么见「定过的事」12-26 那条。第三套有好几个版本（小学《七彩阳光》《希望风帆》，中学《放飞理想》《舞动青春》），做的是最多人记得的《七彩阳光》；他要是中学那套再加。
