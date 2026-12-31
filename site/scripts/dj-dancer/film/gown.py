@@ -1,6 +1,6 @@
 """A silk gown cut, sewn and danced: python3 gown.py name [json dials]: WORK/name.take.npz -> WORK/name.gown.npz. Cut on her as she stands, its
 edges the page's own gown's (her skin is cut to them: nothing it covers is anywhere in the take), then Blender's cloth over her as she
-dances: every frame's points, the loop closed. Her body under it (fit.npz, ../README.md) only holds the cloth up: it's never drawn."""
+dances: every frame's points, the loop closed (a real dancer's dance, `own-…`, is no loop: once through it). Her body under it (fit.npz, ../README.md) only holds the cloth up: it's never drawn."""
 import json, struct, sys, time, numpy as np
 from where import *; TAKES = WORK; argv = sys.argv; sys.argv = argv[:1]
 from tube import *; from wear import Wear, BONES, round_curve, ss
@@ -79,8 +79,8 @@ def goal(M):
     q = skin(M, pts, cw); D = worn(M); N_ = normals(D, df); t_ = df[dti]; on = (D[t_]*dba[..., None]).sum(1)+(N_[t_]*dba[..., None]).sum(1)/np.maximum(np.linalg.norm((N_[t_]*dba[..., None]).sum(1), axis=1, keepdims=True), 1e-9)*dd_[:, None]; return q*(1-byd[:, None])+on*byd[:, None]
 # how firmly it's held to her: sewn along its top, less and less to her waist
 y_ = pts[:, 1]; pin = np.where(depth < .012, 1., np.clip(np.interp(y_, [1.03, 1.10, 1.17, 1.26, 1.36], O.get('hold', [0., .05, .25, .75, .95])), 0, 1)); print('cloth', len(pts), 'points', len(Q), 'quads', round(time.time()-t0), 's')
-# ---- the frames: a second from standing into the dance, then its loop again and again
-lead = O.get('lead', 20); loops = O.get('loops', 2); sub = O.get('sub', 4); Ms = [between(ss(np.array(k/lead), 0., 1.)) for k in range(lead)]+[B[i] for _ in range(loops) for i in range(n)]+[B[0]]; Ms = [Ms[i]*(1-j/sub)+Ms[i+1]*(j/sub) for i in range(len(Ms)-1) for j in range(sub)]     # (four looks at her for every picture: a foot that goes two metres a second went through the cloth between two of them)
+# ---- the frames: a second from standing into the dance, then its loop again and again (one that's no loop: once)
+own = bool(meta.get('own')); lead = O.get('lead', 20); loops = 1 if own else O.get('loops', 2); sub = O.get('sub', 4); Ms = [between(ss(np.array(k/lead), 0., 1.)) for k in range(lead)]+[B[i] for _ in range(loops) for i in range(n)]+[B[-1 if own else 0]]; Ms = [Ms[i]*(1-j/sub)+Ms[i+1]*(j/sub) for i in range(len(Ms)-1) for j in range(sub)]     # (four looks at her for every picture: a foot that goes two metres a second went through the cloth between two of them)
 up = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1).astype(np.float32); inner = body_v-h.n[use][u]*O.get('in', .0008)
 def pc2(f, X): open(f, 'wb').write(b'POINTCACHE2\0'+struct.pack('<iiffi', 1, X.shape[1], 0., 1., X.shape[0])+X.astype('<f4').tobytes())
 T0 = str(TAKES/f'{argv[1]}.'); pc2(T0+'body.pc2', np.stack([up(skin(M, inner, body_w)) for M in Ms])); pc2(T0+'cloth.pc2', np.stack([up(goal(M)) for M in Ms])); pc2(T0+'dress.pc2', np.stack([up(worn(M)) for M in Ms])); print('frames', len(Ms), round(time.time()-t0), 's')
@@ -101,5 +101,5 @@ for f in range(len(Ms)):
     e = go.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = e.to_mesh(); x = np.empty(len(me.vertices)*3, np.float32); me.vertices.foreach_get('co', x); out.append(back(x.reshape(-1, 3))); e.to_mesh_clear()
     if f % (O.get('say', 40)*sub) == 0: d = np.linalg.norm(out[-1]-back(np.stack([up(skin(Ms[f], pts, cw))])[0]), axis=1); print(f//sub, round(time.time()-t0), 's', 'furthest from where it was cut', d.max().round(2), flush=True)
 X = np.stack(out[::sub]).astype(np.float32); a0 = len(X)-n; Y = X[a0:].copy(); k = min(14, n//4)
-for i in range(k): f = (i+1)/(k+1); f = f*f*(3-2*f); Y[n-k+i] = X[a0+n-k+i]*(1-f)+X[a0-k+i]*f
-np.savez(TAKES/f'{argv[1]}.gown.npz', P=Y, Q=Q, uv=uvQ.astype(np.float32)); print('loop closes to', np.linalg.norm(X[a0-1]-X[-1], axis=1).max().round(3), 'm; done', round(time.time()-t0), 's')
+for i in range(0 if own else k): f = (i+1)/(k+1); f = f*f*(3-2*f); Y[n-k+i] = X[a0+n-k+i]*(1-f)+X[a0-k+i]*f
+np.savez(TAKES/f'{argv[1]}.gown.npz', P=Y, Q=Q, uv=uvQ.astype(np.float32)); print('no loop' if own else 'loop closes to', np.linalg.norm(X[a0-1]-X[-1], axis=1).max().round(3), 'm; done', round(time.time()-t0), 's')

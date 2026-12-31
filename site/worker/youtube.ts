@@ -22,7 +22,8 @@
  *                              about every song on the phones' 点歌 page)
  *   GET /api/yt/bpm?id=VIDEO       the video's song's tempo, for the big screen's dancers (Steve on Nov 12:
  *                              "机器人没有跟着音乐一起跳"): its title (oEmbed) looked up in Deezer's
- *                              catalogue (no key, free), { bpm } or { bpm: null, why }
+ *                              catalogue (no key, free), { bpm } or { bpm: null, why }; one of our own songs' (shared/dj/tempos.ts,
+ *                              Dec 31) with what it is to dance to, { bpm, look }
  *
  * A link's answer is cached at the edge for a day, a search's for four weeks (a song's videos hardly
  * change, and a search costs a hundredth of the key's daily allowance: the same song asked for again
@@ -34,6 +35,7 @@
  * the rest say how long they are (可惜没如果's first hit was a twelve-minute film).
  */
 import { otherList } from "./playlists";
+import { tempoOf } from "../src/shared/dj/tempos";
 import { hitsOf, KARAOKE, lessOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, wholeFirst, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
@@ -191,6 +193,9 @@ async function bpmOf(url: URL, ctx: ExecutionContext): Promise<Response> {
   const id = url.searchParams.get("id") ?? "";
   const answer = (body: unknown, keep: number, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": keep ? `public, max-age=${keep}` : "no-store" } });
   if (!YT_ID.test(id)) return answer({ error: "id" }, 0, 400);
+  // one on our own list: heard, once and for all
+  const ours = tempoOf(id);
+  if (ours) return answer(ours, 86400);
   const cache = (caches as unknown as { default: Cache }).default;
   // (bpm2: the answers from before more ways to look a song up aren't kept)
   const key = new Request(`https://rooms.changle.ca/__yt/bpm2?id=${id}`);
