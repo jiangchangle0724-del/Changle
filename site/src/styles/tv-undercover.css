@@ -86,10 +86,13 @@
   font-size: 26px;
   line-height: 1.25;
 }
-/* (a full table: smaller, and all of it for the name) */
-.tvu .uc-stage[data-tight] .uc-p-name {
+/* (a full table: smaller, and all of it for the name; whoever stands in the middle has the room as ever) */
+.tvu .uc-stage[data-tight] .uc-p-name:not([data-mid]) {
   padding: 1px 3px 3px;
   font-size: 22px;
+}
+.tvu .uc-stage .uc-p-name[data-mid] {
+  max-width: 300px;
 }
 .tvu .uc-p-name small {
   position: static;

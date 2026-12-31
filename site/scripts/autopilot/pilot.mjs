@@ -326,8 +326,9 @@ export const reads = (page) => page.evaluate(() => document.body.innerText.repla
 /**
  * Everybody presses on for a while. `watch`: the pages looked at besides (the big screen).
  * How many presses, how many different moments there were, the longest nothing changed on any phone, and what was wrong.
+ * `shot`: how the pictures begin that are taken of the first few things that are wrong, as they are seen.
  */
-export async function play(phones, ms, { watch = [], tried = new Map(), say = false } = {}) {
+export async function play(phones, ms, { watch = [], tried = new Map(), say = false, shot = "" } = {}) {
   const all = [...watch, ...phones];
   const bad = new Set();
   const moments = new Set();
@@ -345,7 +346,11 @@ export async function play(phones, ms, { watch = [], tried = new Map(), say = fa
       }),
     );
     await phones[0].waitForTimeout(750);
-    for (const p of all) for (const x of await wrong(p)) bad.add(x);
+    for (const p of all) {
+      const news = (await wrong(p)).filter((x) => !bad.has(x));
+      for (const x of news) bad.add(x);
+      if (shot && news.length && (p.shots = (p.shots ?? 0) + 1) < 4) await p.screenshot({ path: `${shot}-${p.who}-${p.shots}.png`, timeout: 8000 }).catch(() => {});
+    }
     const now = (await Promise.all(phones.map(reads))).join("¦");
     moments.add(now);
     if (now !== last) [last, since] = [now, Date.now()];

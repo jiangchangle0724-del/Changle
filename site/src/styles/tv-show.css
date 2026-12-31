@@ -281,6 +281,15 @@
 .tvx-line.is-crowded {
   gap: 8px;
 }
+/* a full table: two rows, one straight under the other, and as much room for a name as there is */
+.tvx-line.is-two {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: 8px 6px;
+}
+.tvx-line.is-two .tvx-person {
+  gap: 4px;
+}
 /* somebody alone stands right under a title: room over their head for a tall hat */
 .tvx-line.is-solo {
   padding-top: calc(var(--fig-h) * 0.17);
@@ -357,6 +366,10 @@
 .tvx-line.is-crowded .tvx-plate {
   padding: 4px 10px 5px;
   font-size: 22px;
+}
+.tvx-line.is-two .tvx-plate {
+  max-width: 100%;
+  padding: 2px 9px 3px;
 }
 .tvx-person.is-away {
   --grey: grayscale(0.7);

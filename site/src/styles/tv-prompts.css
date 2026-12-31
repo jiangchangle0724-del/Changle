@@ -63,6 +63,7 @@
   gap: 28px;
   min-height: 70px;
   margin: 0;
+  white-space: nowrap;
   color: var(--haze);
   font-size: 36px;
   font-weight: 800;

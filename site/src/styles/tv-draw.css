@@ -136,12 +136,20 @@
 }
 .tvdr-guesses {
   display: flex;
+  /* (a long word takes two rows: then the oldest guess goes, not the row of whoever has it) */
+  flex: 0 1 auto;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-end;
   gap: 12px;
-  margin: 0;
-  padding: 0;
+  min-height: 0;
+  margin: -12px 0 0;
+  padding: 12px 0 0;
+  overflow: hidden;
   list-style: none;
+}
+.tvdr-guesses li {
+  flex: none;
 }
 .tvdr-guesses li {
   display: flex;

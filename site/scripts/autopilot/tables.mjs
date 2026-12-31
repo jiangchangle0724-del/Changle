@@ -13,11 +13,12 @@ for (const game of games) {
     for (const name of NAMES.slice(0, Number(process.env.PHONES ?? 4))) phones.push(await sit(browser, code, name));
     leave = await sitters(code, Number(process.env.SIT ?? 0), process.env.COPY ? phones[1] : undefined);
     await start(phones[0], game);
-    const half = await play(phones, ms / 2, { watch: [tv], say: !!process.env.SAY });
+    const shot = `local-shots/autopilot/wrong-${game}`;
+    const half = await play(phones, ms / 2, { watch: [tv], say: !!process.env.SAY, shot });
     // (pictures for a look: the big screen and the host's phone, in the middle of it)
     await tv.screenshot({ path: `local-shots/autopilot/table-${game}-tv.png` });
     await phones[0].screenshot({ path: `local-shots/autopilot/table-${game}-host.png` });
-    const rest = await play(phones, ms / 2, { watch: [tv] });
+    const rest = await play(phones, ms / 2, { watch: [tv], shot });
     console.log(`${game} ${code}\n    ${half.says}\n    ${rest.says}`);
     if (half.bad.length + rest.bad.length) bad.push(game);
   } catch (e) {

@@ -42,5 +42,5 @@ a game's screens? Film it before and after. A sheet holds eighteen screens; `FRO
 next ones.
 
 `tables.mjs` leaves a picture of the big screen and of the host's phone
-for each game in `local-shots/autopilot/`: look at them, the script can't. Seven pages with 3D in them on a machine
+for each game in `local-shots/autopilot/`, and one of what was wrong as it saw it (`wrong-…`): look at them, the script can't. Seven pages with 3D in them on a machine
 without a graphics card are slow (`still for 15 s`): that is the machine, not the game.

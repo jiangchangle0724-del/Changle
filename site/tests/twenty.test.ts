@@ -3,12 +3,16 @@
  *  1. What a screen keeps between two changes (src/online/same.ts): every part that says the same is the same object.
  *  2. The table in words (RoomEngine.views): what all of them see alike is put into words once, and each gets just what
  *     view() gives, in every game there is, with twenty at the table.
+ *  3. Everyone's body is drawn in every colour there is, wherever a game has pictures of its own (docs/ART.md): a colour
+ *     without one is a hat and two eyes in the air.
  */
 import assert from "node:assert/strict";
+import { existsSync, readdirSync } from "node:fs";
 import { keep } from "../src/online/same";
 import { GAME_BY_ID } from "../src/games/registry";
 import { MAX_SEATS, ONLINE_GAMES, ONLINE_MIN } from "../src/shared/protocol";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
+import { SEAT_COLORS } from "../src/shared/looks";
 
 const ok = (s: string) => console.log(`ok   ${s}`);
 
@@ -68,4 +72,20 @@ const ok = (s: string) => console.log(`ok   ${s}`);
     t += 60_000;
   }
   ok(`in every game (${ONLINE_GAMES.length}), at a full table, each of them hears just what is theirs`);
+}
+
+/* ---------------- 3. a body for every colour ---------------- */
+
+{
+  assert.equal(SEAT_COLORS.length, MAX_SEATS);
+  assert.equal(new Set(SEAT_COLORS).size, MAX_SEATS);
+  const art = new URL("../public/art/", import.meta.url);
+  let n = 0;
+  for (const dir of ["v1/guest", "v1/rogue/seat", "v1/postit", "v1/truth", "v1/awards/who", "undercover/v1/skin", "undercover/v1/arm"]) {
+    // what the first colour has, every colour has: "body-0.webp", "0-rest.webp"
+    const first = readdirSync(new URL(`${dir}/`, art)).filter((f) => /(^|-)0(-|\.)/.test(f));
+    assert.ok(first.length > 0, dir);
+    for (const f of first) for (let c = 0; c < SEAT_COLORS.length; c++, n++) assert.ok(existsSync(new URL(`${dir}/${f.replace(/(^|-)0(?=-|\.)/, `$1${c}`)}`, art)), `${dir}/${f}: none for colour ${c}`);
+  }
+  ok(`${n} pictures of people: every colour is there in every set`);
 }

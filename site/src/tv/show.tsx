@@ -252,9 +252,11 @@ export function FacesIn({ seats, size = 52, max = 20 }: { seats: (SeatView | und
 export type PersonState = "idle" | "voted" | "ready" | "dim" | "out" | "spot" | "win" | "lose" | "speaking" | "done";
 export type Person = { seat: SeatView; state?: PersonState; badge?: ReactNode; tag?: ReactNode; under?: ReactNode };
 
+/** More than this many stand in two rows. */
+const TWO_ROWS = 14;
 /** How tall the people stand for how many there are (a crowd stands smaller). */
 export function figureHeight(n: number, big = 250) {
-  return n <= 4 ? big : n <= 6 ? Math.round(big * 0.86) : n <= 8 ? Math.round(big * 0.74) : n <= 11 ? Math.round(big * 0.6) : Math.round(big * 0.5);
+  return n <= 4 ? big : n <= 6 ? Math.round(big * 0.86) : n <= 8 ? Math.round(big * 0.74) : n <= 11 ? Math.round(big * 0.6) : n <= TWO_ROWS ? Math.round(big * 0.5) : Math.round(big * 0.42);
 }
 
 /** What someone's face and arms say about where they are in the game. */
@@ -279,12 +281,12 @@ function useGlance(n: number) {
   return look;
 }
 
-/** Everyone in a row on the floor, their names on plates under their feet. */
+/** Everyone in a row on the floor (a full table in two), their names on plates under their feet. */
 export function TvLineup({ people, big = 250, className = "" }: { people: Person[]; big?: number; className?: string }) {
   const h = figureHeight(people.length, big);
   const look = useGlance(people.length);
   return (
-    <div className={`tvx-line ${people.length > 8 ? "is-crowded" : people.length === 1 ? "is-solo" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px` } as CSSProperties}>
+    <div className={`tvx-line ${people.length > TWO_ROWS ? "is-crowded is-two" : people.length > 8 ? "is-crowded" : people.length === 1 ? "is-solo" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px`, ["--across" as string]: Math.ceil(people.length / 2) } as CSSProperties}>
       {people.map((p, i) => (
         <TvPerson key={p.seat.id} p={p} i={i} look={look?.i === i ? look.mood : undefined} />
       ))}

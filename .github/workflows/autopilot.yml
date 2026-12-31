@@ -38,11 +38,11 @@ jobs:
           - SHARD=2/4 SIT=16 COPY=1 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/tables.mjs 75
           - SHARD=3/4 SIT=16 COPY=1 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/tables.mjs 75
           - SHARD=4/4 SIT=16 COPY=1 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/tables.mjs 75
-          - SHARD=1/5 SIT=16 node scripts/autopilot/accidents.mjs all
-          - SHARD=2/5 SIT=16 node scripts/autopilot/accidents.mjs all
-          - SHARD=3/5 SIT=16 node scripts/autopilot/accidents.mjs all
-          - SHARD=4/5 SIT=16 node scripts/autopilot/accidents.mjs all
-          - SHARD=5/5 SIT=16 node scripts/autopilot/accidents.mjs all
+          - SHARD=1/5 SIT=15 node scripts/autopilot/accidents.mjs all
+          - SHARD=2/5 SIT=15 node scripts/autopilot/accidents.mjs all
+          - SHARD=3/5 SIT=15 node scripts/autopilot/accidents.mjs all
+          - SHARD=4/5 SIT=15 node scripts/autopilot/accidents.mjs all
+          - SHARD=5/5 SIT=15 node scripts/autopilot/accidents.mjs all
           - SHARD=1/2 node scripts/autopilot/solo.mjs 60
           - SHARD=2/2 node scripts/autopilot/solo.mjs 60
           - SHARD=1/2 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/solo.mjs 60

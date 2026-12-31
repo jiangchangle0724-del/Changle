@@ -209,7 +209,7 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
             {card}
             <p className="tvpr-answered">
               <span>{ask}</span>
-              <FacesIn seats={v.answered.map((pid) => seat(pid))} size={64} />
+              <FacesIn seats={v.answered.map((pid) => seat(pid))} size={players.length > 12 ? 46 : 64} />
               <span className="tabular">{count}</span>
             </p>
           </div>
