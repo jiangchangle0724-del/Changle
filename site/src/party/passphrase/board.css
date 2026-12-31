@@ -1438,6 +1438,9 @@ button.psp-card:active {
 }
 .psp-tv .psp-talk > h2 {
   text-align: start;
+  /* (a line ends between words) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 /* down in the street: a van each, its captain beside it, and how many are still in the building (clear of the table's code in the corner) */
 .psp-tv .psp-score {

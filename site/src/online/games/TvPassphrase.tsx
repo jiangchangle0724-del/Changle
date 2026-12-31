@@ -138,7 +138,7 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
         ) : v.phase === "call" ? (
           <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
         ) : v.phase === "cover" ? (
-          <h2>{zh ? `${name(v.callers[v.team])} 在替对方放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
+          <h2>{zh ? `${name(v.callers[v.team])} 在替对方\u200b放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
         ) : v.phase === "rule" ? (
           <>
             <Clue turn={turn} zh={zh} />
