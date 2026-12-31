@@ -1838,7 +1838,9 @@ try {
   assert.equal(await page.evaluate("history.state?.moneylens"), "overview");
   await page.getByText("已同步", { exact: true }).waitFor();
   const overviewMonth = page.getByLabel("月份", { exact: true });
-  assert.equal(await overviewMonth.inputValue(), "2026-11");
+  // (it opens on the month the home does: of November's days too few are known yet)
+  assert.equal(await overviewMonth.inputValue(), "2026-10");
+  await overviewMonth.selectOption("2026-11");
   assert.equal(said(await overviewMonth.locator("option:checked").innerText()), "2026 年 11 月");
   await overviewMonth.selectOption("2026-10");
   assert.equal(said(await overviewMonth.locator("option:checked").innerText()), "2026 年 10 月");
