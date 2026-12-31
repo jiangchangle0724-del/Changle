@@ -140,3 +140,31 @@ export function lampGoes(n = 0) {
   const up = [0, 2, 4, 7, 9][n % 5];
   [67, 71, 74].forEach((m, i) => note(b, "bell", { f: midiHz(m + up), at: 0.12 + i * 0.16, dur: 1.9, peak: 0.055, wet: 0.55 }));
 }
+
+let sizzled = 0;
+/** A sparkler, for as long as the finger moves: dry crackling, never twice the same. */
+export function sizzle() {
+  const b = bus();
+  const now = performance.now();
+  if (!b || now - sizzled < 70) return;
+  sizzled = now;
+  burst(b, { type: "highpass", f: 5200 + Math.random() * 1600, dur: 0.09, decay: 0.09, peak: 0.035, wet: 0.2 });
+  for (let i = 0; i < 2; i++) burst(b, { at: Math.random() * 0.08, dur: 0.012, decay: 0.02, f: 3800 + Math.random() * 4200, q: 3, peak: 0.05, wet: 0.25 });
+}
+
+/** A paper party horn, unrolled in somebody's face. `n`: another pitch each time. */
+export function toot(n = 0) {
+  const b = bus();
+  if (!b) return;
+  const f = midiHz([62, 65, 60, 67, 64][n % 5]);
+  tone(b, { type: "sawtooth", f: f * 0.92, f2: f * 1.04, glide: 0.09, attack: 0.02, decay: 0.34, peak: 0.075, wet: 0.2 });
+  tone(b, { type: "square", f: f * 1.84, f2: f * 2.1, glide: 0.09, attack: 0.02, decay: 0.3, peak: 0.03, wet: 0.2 });
+  burst(b, { type: "bandpass", f: 1300, f2: 2400, q: 0.8, dur: 0.3, decay: 0.26, peak: 0.05, wet: 0.2 });
+}
+
+/** A jar of bamboo sticks, shaken once. */
+export function rattle() {
+  const b = bus();
+  if (!b) return;
+  for (let i = 0; i < 7; i++) strike(b, 900 + Math.random() * 900, [1, 2.4, 4.1], [1, 0.5, 0.3], [0.05, 0.035, 0.02], { at: Math.random() * 0.13, peak: 0.075, wet: 0.2 });
+}

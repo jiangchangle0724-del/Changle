@@ -10,6 +10,11 @@ export type Sky = {
   launch: (l: Launch) => void;
   /** a finger drawing with a sparkler */
   glitter: (x: number, y: number) => void;
+  /** the same, and what it writes stays, alight, till it goes off (`burn`); `anew`: the finger has come down again */
+  trace: (x: number, y: number, anew: boolean) => void;
+  burn: () => boolean;
+  /** a rocket held back under the finger, more in it the longer; null: let go. Gives how full it was, 0 to 1. */
+  hold: (at: [number, number] | null) => number;
   resize: () => void;
   stop: () => void;
   /** how many are open just now */
@@ -21,6 +26,10 @@ const GOLD = "#ffd36b";
 const PALE = "#fff3dc";
 /** seconds a rocket takes to climb */
 const CLIMB = 0.62;
+/** a rocket held back is as full as it gets after this long, s */
+const FULL = 1.15;
+/** as much as a sparkler can write before it goes off, points */
+const INK = 620;
 const FALL = 118;
 
 type Rocket = Required<Omit<Launch, "shape" | "text">> & { shape: Shape; text?: string; at: number; bend: number };
@@ -51,7 +60,7 @@ function dotsOf(text: string): [number, number][] {
   dots.set(text, list);
   return list;
 }
-type Burst = { x: number; y: number; at: number; life: number; size: number; color: string; other: string; shape: Shape; drag: number; fall: number; width: number; vx: Float32Array; vy: Float32Array; seed: Float32Array };
+type Burst = { x: number; y: number; at: number; life: number; size: number; color: string; other: string; shape: Shape; drag: number; fall: number; width: number; vx: Float32Array; vy: Float32Array; seed: Float32Array; /** where each starts, from the middle (what a sparkler wrote) */ sx?: Float32Array; sy?: Float32Array };
 type Glitter = { x: number; y: number; vx: number; vy: number; at: number; life: number };
 
 const outline = (shape: Shape, t: number): [number, number] => {
@@ -97,6 +106,9 @@ export function openSky(canvas: HTMLCanvasElement, { water, light = false, onOpe
   let rockets: Rocket[] = [];
   let bursts: Burst[] = [];
   let glitters: Glitter[] = [];
+  /** what is written, and the rocket under a finger */
+  let trail: { x: number; y: number; anew: boolean }[] = [];
+  let held: { x: number; y: number; at: number } | null = null;
   const glows = new Map<string, HTMLCanvasElement>();
   /** a soft round light; `hot`: white in the middle */
   const glow = (color: string, hot = true) => {
@@ -245,8 +257,10 @@ export function openSky(canvas: HTMLCanvasElement, { water, light = false, onOpe
         c.beginPath();
         for (let i = 0; i < b.vx.length; i++) {
           if (!of(i) || !alight(i)) continue;
-          c.moveTo(b.x + b.vx[i] * o1, b.y + b.vy[i] * o1 + d1);
-          c.lineTo(b.x + b.vx[i] * o0, b.y + b.vy[i] * o0 + d0 + 0.01);
+          const x = b.x + (b.sx?.[i] ?? 0);
+          const y = b.y + (b.sy?.[i] ?? 0);
+          c.moveTo(x + b.vx[i] * o1, y + b.vy[i] * o1 + d1);
+          c.lineTo(x + b.vx[i] * o0, y + b.vy[i] * o0 + d0 + 0.01);
         }
         c.stroke();
       };
@@ -276,6 +290,39 @@ export function openSky(canvas: HTMLCanvasElement, { water, light = false, onOpe
       return true;
     });
 
+    if (trail.length) {
+      // (one line, three times: its light, its gold, and what is white-hot in it, never quite still)
+      const line = () => {
+        c.beginPath();
+        for (const p of trail) p.anew ? (c.moveTo(p.x, p.y), c.lineTo(p.x + 0.01, p.y)) : c.lineTo(p.x, p.y);
+        c.stroke();
+      };
+      c.lineJoin = "round";
+      c.strokeStyle = GOLD;
+      c.globalAlpha = 0.2 + 0.05 * Math.sin(t * 23);
+      c.lineWidth = 17 * k;
+      line();
+      c.globalAlpha = 0.75;
+      c.lineWidth = 5.5 * k;
+      line();
+      c.strokeStyle = PALE;
+      c.globalAlpha = 0.95;
+      c.lineWidth = 2 * k;
+      line();
+      for (let i = 0; i < 9; i++) {
+        const p = trail[Math.floor(Math.random() * trail.length)];
+        const s = (9 + Math.random() * 16) * k;
+        c.globalAlpha = 0.5 + Math.random() * 0.5;
+        c.drawImage(glow(GOLD), p.x - s / 2, p.y - s / 2, s, s);
+      }
+    }
+    if (held) {
+      const full = Math.min(1, (t - held.at) / FULL);
+      const s = (34 + 150 * full) * k * (1 + 0.06 * Math.sin(t * 31));
+      c.globalAlpha = 0.5 + 0.45 * full;
+      c.drawImage(glow(full < 1 ? GOLD : PALE), held.x - s / 2, held.y - s / 2, s, s);
+      if (Math.random() < 0.3 + 0.6 * full) glitters.push({ x: held.x, y: held.y, at: t, vx: (Math.random() - 0.5) * 420 * k * (0.4 + full), vy: (Math.random() - 0.7) * 420 * k * (0.4 + full), life: 0.3 + Math.random() * 0.3 });
+    }
     if (glitters.length) {
       c.strokeStyle = GOLD;
       c.lineWidth = 1.6 * k;
@@ -304,6 +351,45 @@ export function openSky(canvas: HTMLCanvasElement, { water, light = false, onOpe
     glitter(x, y) {
       const at = performance.now() / 1000;
       for (let i = 0; i < 3 && glitters.length < 160; i++) glitters.push({ x, y, at, vx: (Math.random() - 0.5) * 190 * k, vy: (Math.random() - 0.75) * 190 * k, life: 0.35 + Math.random() * 0.4 });
+    },
+    trace(x, y, anew) {
+      const was = trail[trail.length - 1];
+      if (trail.length >= INK || (!anew && was && Math.hypot(x - was.x, y - was.y) < 3)) return;
+      trail.push({ x, y, anew: anew || !was });
+      this.glitter(x, y);
+    },
+    burn() {
+      if (trail.length < 2) {
+        trail = [];
+        return false;
+      }
+      // every few steps along what is written, a spark, thrown out from where it stood
+      const xs: number[] = [];
+      const ys: number[] = [];
+      trail.forEach((p, i) => {
+        const q = trail[i - 1];
+        const n = p.anew || !q ? 1 : Math.max(1, Math.round(Math.hypot(p.x - q.x, p.y - q.y) / (7 * k)));
+        for (let j = 1; j <= n; j++) {
+          const f = j / n;
+          xs.push(q && !p.anew ? q.x + (p.x - q.x) * f : p.x);
+          ys.push(q && !p.anew ? q.y + (p.y - q.y) * f : p.y);
+        }
+      });
+      trail = [];
+      const x = xs.reduce((a, b) => a + b, 0) / xs.length;
+      const y = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const n = Math.min(420, xs.length * 2);
+      const of = (i: number) => Math.floor((i / n) * xs.length);
+      const throwOut = (own: number[], mid: number, way: (a: number) => number) =>
+        Float32Array.from({ length: n }, (_, i) => (own[of(i)] - mid) * 0.9 + way(((i * 2.399) % 6.283) + Math.random()) * (50 + 130 * Math.random()) * k);
+      bursts.push({ x, y, at: performance.now() / 1000, size: 1.2, sx: Float32Array.from({ length: n }, (_, i) => xs[of(i)] - x), sy: Float32Array.from({ length: n }, (_, i) => ys[of(i)] - y), vx: throwOut(xs, x, Math.cos), vy: throwOut(ys, y, Math.sin), seed: Float32Array.from({ length: n }, () => Math.random()), shape: "ball", color: GOLD, other: PALE, life: 1.9, drag: 1.7, fall: FALL * k, width: 2.2 * k });
+      onOpen?.({ x, y, color: GOLD, size: 1.4 });
+      return true;
+    },
+    hold(at) {
+      const was = held ? Math.min(1, (performance.now() / 1000 - held.at) / FULL) : 0;
+      held = at ? { x: at[0], y: at[1], at: held?.at ?? performance.now() / 1000 } : null;
+      return was;
     },
     resize,
     full: () => bursts.length,
