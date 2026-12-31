@@ -6994,6 +6994,65 @@ test("limbo: nobody plays on alone when the others have gone home, or with nobod
   ok(u.view<V<"limbo">>("p0").phase === "end" && u.view<V<"limbo">>("p0").winner === "p2", "the same between two bars");
 });
 
+test("limbo: hundreds of made-up evenings: whatever the phones say, late, twice or not at all, and whoever comes and goes, nothing contradicts itself and nobody is stuck", () => {
+  // (the tests after this one go on from the dice and the clock as they were)
+  const was = [seed, clock];
+  const pick = <T,>(all: readonly T[]) => all[Math.floor(host.rand() * all.length)];
+  const wrong = new Map<string, number>();
+  let ends = 0;
+  for (let evening = 0; evening < 400; evening++) {
+    const t = setup(2 + Math.floor(host.rand() * 7));
+    const here = [...t.ids];
+    t.act("p0", { a: "start", game: "limbo" });
+    const mode = pick(LIMBO_MODES);
+    t.g("p0", "mode", { mode });
+    for (const id of t.ids) {
+      if (host.rand() < 0.9) t.g(id, "sensor", { on: true });
+      if (host.rand() < 0.2) t.g(id, "ease", { on: true });
+    }
+    t.g("p0", "go");
+    let since = clock;
+    let bar = "";
+    for (let n = 0; n < 900; n++) {
+      const v = t.view<V<"limbo"> | null>(here[0]);
+      if (v?.id !== "limbo" || v.phase === "ready") break;
+      const no = (what: string) => wrong.set(`${what} (${mode})`, (wrong.get(`${what} (${mode})`) ?? 0) + 1);
+      if (v.alive.some((id) => v.out.includes(id))) no("in and out at once");
+      if (v.passed.some((id) => v.failed.includes(id))) no("under it and not under it");
+      if (v.phase !== "end" && v.alive.length < 2) no(`${v.phase} for ${v.alive.length}`);
+      if (Object.values(v.best).some((deg) => !Number.isInteger(deg))) no("a phone is told a decimal");
+      if (v.phase === "end") {
+        ends++;
+        if (v.winner && !v.alive.includes(v.winner)) no("a winner who is out");
+        if (v.alive.length === 1 && v.winner !== v.alive[0]) no("one left who didn't win");
+        break;
+      }
+      const now = `${v.phase}${v.level}${v.startAt}`;
+      if (now !== bar) [bar, since] = [now, clock];
+      else if (clock - since > 60_000) {
+        no(`stuck in ${v.phase}`);
+        break;
+      }
+      const who = pick(here);
+      const r = host.rand();
+      if (r < 0.25) t.g(who, "best", { deg: host.rand() * 95 });
+      else if (r < 0.4) t.g(who, "lean", { deg: host.rand() * 95 });
+      else if (r < 0.5) t.g(who, "step", { n: pick([1, 2, 3, 4, 9, -1]) });
+      else if (r < 0.62) t.g(who, "pass", { deg: v.angle + host.rand() * 5, gap: host.rand() * 6 });
+      else if (r < 0.68) t.g(who, "fail", { deg: host.rand() * v.angle, fell: host.rand() < 0.3 });
+      else if (r < 0.74) t.g(who, "lock", { deg: host.rand() * 90 });
+      else if (r < 0.75 && here.length > 1) {
+        t.act(who, { a: "leave" });
+        here.splice(here.indexOf(who), 1);
+      } else if (r < 0.76) t.g(who, pick(["again", "mode", "go", "judge", "nonsense"]), { mode: "classic", pid: pick(here), ok: true, deg: "x", n: null });
+      else t.advance(200 + host.rand() * 2500);
+    }
+  }
+  ok(!wrong.size, `something is wrong in those evenings: ${[...wrong].map(([what, n]) => `${what} ×${n}`).join(", ")}`);
+  ok(ends > 300, `most of them come to an end (${ends})`);
+  [seed, clock] = was;
+});
+
 test("limbo: the phone is the judge: two measuring phones to start, the others watch that game", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });
