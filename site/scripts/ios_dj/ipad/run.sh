@@ -30,11 +30,10 @@ found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 stamp "starting"
 ( while sleep 20; do date +%T; sysctl -n vm.swapusage; top -l 1 -o mem -n 7 -stats pid,command,cpu,mem 2>/dev/null | tail -7; done ) > "$OUT/load.log" 2>&1 &
 xcrun simctl boot "$ID"
-# (a name of its own for the page: YouTube is choosy about who shows its videos, and a bare number is nobody)
-NAME=tv.changle.ca; echo "127.0.0.1 $NAME" | sudo tee -a /etc/hosts > /dev/null || NAME=127.0.0.1
 (cd "$SITE" && npx esbuild scripts/ios_dj/ipad/table.mjs --bundle --platform=node --alias:cloudflare:workers=./tests/support/cloudflare-workers.mjs --outfile="$WORK/table.cjs" --log-level=warning) || exit 1
 node "$WORK/table.cjs" 8787 > "$OUT/table.log" 2>&1 &
-HOST_NAME=$NAME node "$HERE/serve.mjs" 4173 "old=$OLD,new=$NEW" "$OUT/said.log" "$OUT/pictures" "$ID" > "$OUT/site.log" 2>&1 &
+# (by the computer's own number: under a name of its own, without https, Safari gives a page no AudioWorklet, and the booth doesn't start)
+node "$HERE/serve.mjs" 4173 "old=$OLD,new=$NEW" "$OUT/said.log" "$OUT/pictures" "$ID" > "$OUT/site.log" 2>&1 &
 FINGER=(-project "$HERE/../finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
 xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" > "$OUT/build.log" 2>&1 & BUILD=$!
 xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the iPad is up"
