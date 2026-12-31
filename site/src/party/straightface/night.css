@@ -21,6 +21,9 @@
   font-weight: 800;
   line-height: var(--leading-tight);
   text-wrap: balance;
+  /* (Chinese too breaks where it pauses: 并列第一， and then 一起喝一口) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .sf-night-tabs {
   justify-self: center;

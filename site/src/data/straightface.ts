@@ -5446,7 +5446,7 @@ export const CARDS: Card[] = [
       zh: "厄瓜多尔人用旧衣服和报纸扎一个假人，当成过去的一年，跨年零点抬到街上，一把火烧掉。",
       en: "In Ecuador, a dummy of old clothes and newspaper that stands for the year gone by. At midnight on December 31 it is carried into the street and burned.",
     },
-    bluffSeeds: { zh: ["安第斯山里最老的火山", "放了十年的一种朗姆酒", "养老院一年一次的舞会", "家家都有的一本旧账"], en: ["the oldest volcano in the Andes", "a rum aged for ten years", "the yearly ball at a retirement home", "a family’s old account book"] },
+    bluffSeeds: { zh: ["安第斯山里最老的火山", "放了十年的一种朗姆酒", "老爷车一年一次的巡游", "家家都有的一本旧账"], en: ["the oldest volcano in the Andes", "a rum aged for ten years", "the yearly parade of vintage cars", "a family’s old account book"] },
     funFact: { zh: "白天还有男人扮成它的「寡妇」，一身黑裙，哭着拦车要钱办丧事。", en: "By day, men dressed in black as its ‘widows’ stop cars, weeping, to collect money for the funeral." },
     source: "https://en.wikipedia.org/wiki/Viudas_de_a%C3%B1o_viejo",
   },
