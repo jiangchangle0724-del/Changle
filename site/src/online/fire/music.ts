@@ -8,7 +8,9 @@ import { bus } from "../../lib/audio/engine";
 import { CLICK_S, clickIn } from "../../party/freeze/tape";
 import type { FireSay } from "../../shared/protocol";
 
-const SONGS: Record<FireSay, string> = {
+/** `slow`: 零点节目's, under the wishes and the words (online/eve) */
+type Named = FireSay | "slow";
+const SONGS: Record<Named, string> = {
   birthday: "/sounds/party/birthday-9696431e.mp3",
   toast: "/sounds/newyear/brindisi-1e245323.mp3",
   congrats: "/sounds/newyear/radetzky-a07ed57c.mp3",
@@ -16,9 +18,10 @@ const SONGS: Record<FireSay, string> = {
   thanks: "/sounds/newyear/canon-543c0fac.mp3",
   xmas: "/sounds/xmas/wewish-19cc22fa.mp3",
   newyear: "/sounds/newyear/auld-5550289f.mp3",
+  slow: "/sounds/newyear/auldslow-59c39206.mp3",
 };
 /** 生日快乐 is over in half a minute: the party goes on with this one. */
-const THEN: Partial<Record<FireSay, string>> = { birthday: "/sounds/newyear/saints-80cc1d67.mp3" };
+const THEN: Partial<Record<Named, string>> = { birthday: "/sounds/newyear/saints-80cc1d67.mp3" };
 /** Under the corks and the splashes, over everything else. */
 const LOUD = 0.55;
 const FADE_S = 0.9;
@@ -42,10 +45,10 @@ function song(file: string): Promise<Song | null> {
   return p;
 }
 /** Somebody has asked for one: its song is on its way while everyone counts down. */
-export const warmSong = (say: FireSay) => void song(SONGS[say]);
+export const warmSong = (say: Named) => void song(SONGS[say]);
 
 /** Its music, till what this gives back is called. `since`: how long it has been going on (s; under 0: it is still to begin). */
-export function playSong(say: FireSay, since: () => number): () => void {
+export function playSong(say: Named, since: () => number): () => void {
   const b = bus();
   if (!b) return () => {};
   let over = false;

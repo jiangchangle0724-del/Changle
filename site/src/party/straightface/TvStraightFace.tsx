@@ -20,7 +20,7 @@ import { DictBook, useOpening } from "./Dictionary";
 import { Entry } from "./Entry";
 import { displayEms, serifEms } from "./fit";
 import { inOnePiece, pagesOf, type NightRow } from "./Night";
-import { points, useSay } from "./say";
+import { points, Said, useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
 import { BookShow, Standings, type Standing } from "./Show";
 import { moreSong } from "./song";
@@ -29,6 +29,7 @@ import { GavelDown, Lectern } from "./Stage";
 import { S } from "./text";
 import { CAST, COSTUME, THING, warmThings, warmVerdict } from "./things";
 import { Worn, type Who } from "./who";
+import { Words } from "./Words";
 import "./straightface.css";
 import "./night.css";
 import "./tv-straightface.css";
@@ -187,7 +188,7 @@ function Reading({ v, t, who, sound }: Round) {
     <div className="tvsf-scene tvsf-word">
       <Entry term={t.term!} pack={t.pack} level={t.level} className="is-dealt" />
       <Bench judge={judge}>
-        <p>{say(S.judgeSits, { name: judge.name })}</p>
+        <p><Said t={S.judgeSits} name={judge.name} /></p>
         <p className="tvsf-pill tabular" key={t.peekedCount}>
           {say(S.readyN, { n: t.peekedCount, m: t.peekTotal })}
         </p>
@@ -234,7 +235,7 @@ function Explain({ v, t, who, sound }: Round) {
       <div className="tvsf-scene tvsf-word">
         <Entry term={t.term!} pack={t.pack} level={t.level} />
         <Bench judge={judge}>
-          <p>{say(S.waitJudgeStart, { name: judge.name })}</p>
+          <p><Said t={S.waitJudgeStart} name={judge.name} /></p>
         </Bench>
         <Shelf people={order} nth />
       </div>
@@ -254,7 +255,7 @@ function Explain({ v, t, who, sound }: Round) {
         </ol>
         <p className="tvsf-listens">
           <Worn who={judge} as="judge" size={50} />
-          <span>{say(S.judgeListens, { name: judge.name })}</span>
+          <span><Said t={S.judgeListens} name={judge.name} /></span>
         </p>
       </div>
     </div>
@@ -289,7 +290,6 @@ function Bets({ v, t, who, sound }: Round) {
 /* ---------- the judge decides ---------- */
 
 function Judging({ t, who }: Round) {
-  const say = useSay();
   const judge = who(t.judgeId);
   return (
     <div className="tvsf-scene tvsf-judging">
@@ -297,7 +297,7 @@ function Judging({ t, who }: Round) {
         <Worn who={judge} as="judge" size={250} />
         <img className="tvsf-gavel" src={THING.gavel} alt="" width={600} height={600} />
       </div>
-      <h1>{say(S.judgeDeciding, { name: judge.name })}</h1>
+      <h1><Said t={S.judgeDeciding} name={judge.name} /></h1>
       <Shelf people={t.speakOrder.map(who)} small />
     </div>
   );
@@ -353,8 +353,8 @@ function Reveal({ v, t, who, sound }: Round) {
           <Entry term={t.term!} pack={t.pack} level={t.level} definition={rv.definition} wiping={!late.current} shown className={isWordy(rv.definition[lang] + fact) ? "is-wordy" : ""}>
             {(fact || t.own) && (
               <p className="entry-fact">
-                {t.own && <b>{say(S.ownBy, { name: who(t.authorId).name })}</b>}
-                {fact}
+                {t.own && <b><Said t={S.ownBy} name={who(t.authorId).name} /></b>}
+                <Words>{fact}</Words>
               </p>
             )}
           </Entry>
@@ -363,8 +363,8 @@ function Reveal({ v, t, who, sound }: Round) {
             <h1 className={right ? "is-right" : ""} style={vars({ "--ems": displayEms(outcome) })}>
               {outcome}
             </h1>
-            {v.master && <p className="tvsf-pill">{say(S.masterPicking, { name: who(v.master).name })}</p>}
-            {v.picked && <p className="tvsf-pill">{say(S.masterPicked, { name: verdict.accused.name, target: who(v.picked).name })}</p>}
+            {v.master && <p className="tvsf-pill"><Said t={S.masterPicking} name={who(v.master).name} /></p>}
+            {v.picked && <p className="tvsf-pill"><Said t={S.masterPicked} name={verdict.accused.name} target={who(v.picked).name} /></p>}
             {backed.length > 0 && !v.master && !v.picked && <p className="tvsf-pill tabular">{say(S.crowdResult, { n: backed.filter((x) => x === f.honestId).length, m: backed.length })}</p>}
           </aside>
           <Standings rows={rows} />
@@ -385,14 +385,13 @@ function useLangOf(): { lang: "zh" | "en" } {
 
 /** Seldom seen (the next round is dealt as this one is done, unless somebody left just then). */
 function Next({ v, who }: Scene) {
-  const say = useSay();
   const next = who(v.nextJudge);
   return (
     <div className="tvsf-scene tvsf-judging">
       <div className="tvsf-thinks">
         <Worn who={next} as="judge" size={250} />
       </div>
-      <h1>{say(S.nextRoundJudge, { name: next.name })}</h1>
+      <h1><Said t={S.nextRoundJudge} name={next.name} /></h1>
       <Shelf people={v.players.filter((id) => id !== v.nextJudge).map(who)} small />
     </div>
   );
@@ -482,7 +481,9 @@ function Finale({ v, t, who, sound }: Round) {
                 <i>{page.kind}</i>
               </span>
             </span>
-            <p className="entry-def">{page.means}</p>
+            <p className="entry-def">
+              <Words>{page.means}</Words>
+            </p>
             <p className="sf-slip-use">
               <b>{say(S.nightUse)}</b>
               {inOnePiece(page.use, page.name)}

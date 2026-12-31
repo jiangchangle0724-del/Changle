@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
@@ -8,14 +8,15 @@ import { Stand } from "../../party/stand/Stand";
 import { farGlasses, useFar } from "../../party/topoff/FarGlass";
 import { Runner } from "../../party/topoff/Runner";
 import { END, mlSay, SIDE_COLOR, sideName } from "../../party/topoff/say";
+import { countSound, endSound, goSound, lateTick } from "../../party/topoff/sound";
 import { Tubs, useTubs } from "../../party/topoff/Tubs";
 import type { TopoffView } from "../../shared/protocol";
 import { GLASSES, SIDES, type Side } from "../../shared/topoff/rules";
 import { RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { useRoom } from "../RoomContext";
+import { useCue, useRoom } from "../RoomContext";
 
-/** 顶住了 on the big screen: two tubs, and what is left in the glasses on their way to them. */
+/** 顶住了 on the big screen: two tubs, what is left in the glasses on their way to them, and the count, the call and the clock for everybody. */
 export default function TvTopOff({ v, sound }: TvViewProps<TopoffView>) {
   const { zh } = useLang();
   return (
@@ -36,6 +37,22 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
   const { ml, pouring } = useTubs(v.tubs, sound, most);
   const left = useSecondsLeft(v.phase === "run" ? v.goAt + v.limit * 1000 : null, now);
   const count = useSecondsLeft(v.phase === "place" && v.goAt ? v.goAt : null, now);
+  // 3, 2, 1, 起！, the last ten seconds, and how each trip ends (whoever carries hears only their own glass: Carry.tsx)
+  const counted = useRef(0);
+  useEffect(() => {
+    if (sound && v.phase === "place" && v.goAt && count > 0 && count <= 3 && count !== counted.current) countSound(count);
+    counted.current = count;
+  }, [sound, v.phase, v.goAt, count]);
+  useCue(v.phase === "run", () => sound && goSound(zh));
+  useEffect(() => {
+    if (sound && v.phase === "run" && left > 0 && left <= 10) lateTick(left);
+  }, [sound, v.phase, left]);
+  const trips = useRef(v.log.length);
+  useEffect(() => {
+    for (const t of v.log.slice(trips.current)) if (sound) endSound(t.end);
+    trips.current = v.log.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.log.length]);
   const over = v.phase === "end";
   const [shown, setShown] = useState(false);
   useEffect(() => {

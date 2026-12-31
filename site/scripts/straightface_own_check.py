@@ -24,7 +24,7 @@ WORDS = {
     "Ben": ("Gobbledygook", "Pompous, unintelligible jargon.", "Coined by a Texas congressman in 1944."),
     "小林": ("斯文", "形容人文雅、有礼貌。", ""),
 }
-PACK = {"zh": "玩家出的题", "en": "A player's word"}
+PACK = {"zh": "玩家出的题", "en": "A player’s word"}
 YOURS = {"zh": "这是你出的词", "en": "This is your word"}
 
 

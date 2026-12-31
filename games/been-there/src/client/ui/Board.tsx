@@ -4,7 +4,7 @@ import { CITY_AT, GROUPS, JOURNEY_CARDS, POSTCARDS, ROUTE_SPACES, type GameEvent
 import type { DanceView, FeedItem, RoomView } from "../../room/protocol";
 import { Seen, type Mood } from "../art/characters";
 import { Dice } from "../art/dice";
-import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, TOY_SCALE, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
+import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, TOY_SCALE, YEAR_DARK, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
 import type { Flight } from "../art/RouteMap";
 import { file, served } from "../base";
 import { getLang, money, t, tx, type Key } from "../i18n";
@@ -14,6 +14,7 @@ import { CitySheet } from "./CitySheet";
 import { useHud, useSide, type Covered } from "./floats";
 import { TURN_PUSH, ZOOM, useMapView } from "./mapView";
 import { LATE_MS, litSets, useNewSets } from "./Sets";
+import { useMidnight } from "./Midnight";
 import { currentNews, newsTag } from "./News";
 import { reducedMotion } from "../motion";
 import { serverNow, update } from "../store";
@@ -82,6 +83,11 @@ const WORLD_FX_MS = 3_600;
 const FALL_MS = 2_400;
 /** When the auctioneer's gavel strikes a sale's stamp (art.css fx-gavel: 16% of FX_MS), and the sound with it. */
 const GAVEL_MS = 290;
+/** A city's New Year (ui/Midnight.tsx): its light on the board; how long before midnight a phone's map turns
+ * to its island (`r`: how far out it looks, board units), and its landmark comes up there; how long the
+ * camera takes down to the table for it, and back (ms). */
+const YEAR = { gold: "#ffc95c", look: 5000, r: 235, up: 4000, down: 2600, back: 2200, tv: { z: 1.14, ty: 90 } };
+const smooth = (k: number) => k * k * (3 - 2 * k);
 /** A rent this big makes a moment of it (the party forfeit's huge rent: room.ts). */
 export const BIG_RENT = 500;
 
@@ -285,7 +291,7 @@ export function flightToFly(v: RoomView): Flight | null {
  * it shows: ui/mapView.ts), and the big screen's, whose drawn board leans as far as a phone's 3D one
  * (a wide screen has the room beside it, not above). `finale`: at the end, down by the winner.
  */
-export const LEAN = { tv: 38, table: 26, table3d: 38, finale: 50 };
+export const LEAN = { tv: 38, table: 26, table3d: 38, finale: 50, year: 50 };
 /**
  * How much bigger a phone's or a laptop's board is drawn than it shows, shrunk back by its own
  * transform (ui/Ride.tsx viewBoard): leaning back in perspective, a browser paints the board at one
@@ -533,9 +539,22 @@ export function Board({
   // (with the 3D board up, a phone looks at the table from lower down, `LEAN.table3d`: people stand
   // on it, and the room shows beyond its far edge. It eases there as the 3D picture comes up.)
   const ending = finale !== null;
+  // (a city's New Year, from a few seconds before it till its fireworks are over: ui/Midnight.tsx)
+  const eve = useMidnight();
+  const under = !!eve && eve.t >= -YEAR.look && eve.t < eve.show;
   const lean = ending && w3d ? LEAN.finale : (tilt ?? (w3d ? LEAN.table3d : boardLean(!!big)));
-  // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
-  const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
+  // (while two fingers turn the table or lean the board: what they've done so far, drawn at once; and how
+  // far the camera has come down for a New Year's fireworks, 0 to 1)
+  const live = useRef<{ yaw: number; lean: number | null; low: number }>({ yaw: 0, lean: null, low: 0 });
+  /** The board at rest, the table turned to `rot`, as the camera stands this moment. */
+  const resting = (rot: number) => {
+    const c = rest(rot, live.current.lean ?? lean);
+    if (!live.current.low) return c;
+    const low = rest(rot, Math.max(LEAN.year, lean));
+    // (the big screen has no map to go to the island: its camera comes a little nearer, the board moving
+    // down to leave the top of the screen to the fireworks)
+    return mix(c, big ? { ...low, z: YEAR.tv.z, ty: low.ty + YEAR.tv.ty } : low, smooth(live.current.low));
+  };
   /** Ends a game's opening shot, while one plays (below). */
   const endOpening = useRef<(() => void) | null>(null);
   // Real dice for every throw (world3d/dice.ts): the ones no ride here plays; and this phone's own,
@@ -573,6 +592,9 @@ export function Board({
   const cheer = made
     ? { key: made.key, colors: [TEAM_COLORS[teamOf(v, made.seat)?.color ?? 0], GROUPS.find((x) => x.id === made.group)?.color ?? TEAM_COLORS[0]], at: Number(made.key.split("@")[1]) + 500 + (made.late ? LATE_MS : 0) }
     : null;
+  // (a city's own New Year: its space lights up as its clocks strike, a phone's map looks at its island
+  // from a few seconds before, and the flat board has fireworks of its own: ui/Midnight.tsx)
+  const feast = eve ? eve.m.cities.map((id) => CITY_AT.findIndex((c) => c?.id === id)) : [];
   // (the spaces the question in play is about, lit: where a jump would land; or, for a moment, a city
   // this phone tapped in Mine or a trade: ui/spot.ts)
   const spotted = useSpot();
@@ -610,7 +632,8 @@ export function Board({
       worldMark={worldMark}
       lean={lean}
       lang={getLang()}
-      lit={litSets(v, sets)}
+      lit={eve && eve.t >= 0 ? [...litSets(v, sets), { key: `year${eve.m.at}`, color: YEAR.gold, spaces: feast }] : litSets(v, sets)}
+      year={eve && eve.t < eve.show ? { key: eve.m.at, cities: eve.m.cities, shells: eve.shells, start: performance.now() - eve.t, on: eve.t >= -YEAR.up, show: eve.show, by: big ? 2.1 : 1.3 } : null}
       fallen={fallen}
       visited={visited}
       aim={aim}
@@ -644,10 +667,10 @@ export function Board({
     look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
-    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : null,
+    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : zoomable && under ? { at: feast[0], key: `year${eve.m.at}`, push: w3d ? ZOOM.l : ZOOM.m, mine: false, r: YEAR.r } : null,
     // (where a point of the board shows in its square, the board leaning back as it rests)
     place: (x, y, rot) => {
-      const p = project(x, y, rest(rot + (ending ? live.current.yaw : 0), lean), 1000);
+      const p = project(x, y, resting(rot + (ending ? live.current.yaw : 0)), 1000);
       return [p.x - 500, p.y - 500];
     },
     // Two fingers: a pinch picks the size it left the map nearest; a twist turns the table (till the turn
@@ -684,10 +707,34 @@ export function Board({
     const r = rig.current;
     if (ride || !el || !r) return;
     el.classList.remove("easing");
-    const c = rest(r.rotation() + live.current.yaw, live.current.lean ?? lean);
+    const c = resting(r.rotation() + live.current.yaw);
     const w = (el.parentElement ?? el).clientWidth || 1;
     viewBoard(el, c, r.rotation(), w);
+    if (big) placeCamLayers(Array.from(wrap.current?.querySelectorAll<HTMLElement>(".board-cam") ?? []), c, w);
   };
+  // A New Year's fireworks are looked up at: the camera comes down to the table for them, and up again
+  // after. (Not while a move has it, and with reduced motion it stays where it is.)
+  const down = under && w3d && !ending && !reducedMotion();
+  useEffect(() => {
+    if (ride) {
+      live.current.low = 0;
+      return;
+    }
+    if (live.current.low === (down ? 1 : 0)) return;
+    let raf = 0;
+    let was = performance.now();
+    const frame = (now: number) => {
+      // (a frame that's late doesn't make it jump)
+      const by = Math.min(200, Math.max(0, now - was)) / (down ? YEAR.down : YEAR.back);
+      was = now;
+      const low = (live.current.low = Math.min(1, Math.max(0, live.current.low + (down ? by : -by))));
+      restView();
+      map.watch();
+      if (low !== (down ? 1 : 0)) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [down, !!ride, lean]);
   // A game's opening shot, with the 3D board in its room (not the big screen): the camera comes in low
   // from round the table, the whole board small on it and the room beyond, and rises to where the
   // board rests. Once a game, while it's new; a move or two fingers end it.
@@ -763,7 +810,7 @@ export function Board({
     const easing = leanShown.current !== null && leanShown.current !== lean && prefs.tilt !== lean;
     leanShown.current = lean;
     el.classList.toggle("easing", easing);
-    const c = rest(r.rotation(), lean);
+    const c = resting(r.rotation());
     // (the board's width as it shows: its frame's; the drawing may be drawn bigger, DRAW)
     const w = (el.parentElement ?? el).clientWidth || 1;
     viewBoard(el, c, r.rotation(), w);
@@ -783,6 +830,8 @@ export function Board({
   };
   const all = (
     <div class={`boardwrap${ride ? " on-ride" : ""}${zoomable ? " zoomable" : ""}${zoomable && size !== "s" && !moving ? " zoomed" : ""}${w3d ? " w3d" : ""}${w3d && isles3d ? " isles3d" : ""}${pictures && served ? " on-table" : ""}`} ref={wrap} data-map={size} style={pictures && served ? TABLE : undefined}>
+      {/* (the photograph of the table goes dark for a city's New Year: the 3D room has a lamp to put out) */}
+      {eve && !w3d && eve.t < eve.show && !reducedMotion() && <EveDark key={eve.m.at} t={eve.t} show={eve.show} />}
       {/* (behind the board: the sky the board leans back into on a ride) */}
       {ride && <div class="ride-sky" key={`sky-${ride.key}`} />}
       {/* (the map's size and where it's dragged to: ui/mapView.ts) */}
@@ -837,6 +886,12 @@ export function Board({
     </div>
   );
   return <Seen.Provider value={pictures}>{all}</Seen.Provider>;
+}
+
+/** The table round a flat board, dark while a city's fireworks go up (`t`: ms from its midnight). */
+function EveDark({ t, show }: { t: number; show: number }) {
+  const [from] = useState(Math.round(-t - YEAR_DARK));
+  return <div class="year-dark" style={{ "--dark": `${show + YEAR_DARK}ms`, "--from": `${from}ms` }} />;
 }
 
 /** The end of the game: how close the view comes to the winner (on the big screen, seen from further off, less), how far round it goes each way (degrees)

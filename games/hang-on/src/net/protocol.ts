@@ -434,8 +434,13 @@ export const MAX_SEATS = 6;
 export const MAX_AUDIENCE = 30;
 export const CROWD_RATE = 4;
 export const CROWD_BURST = 8;
-/** 主机断开多久房间作废（契约：30 秒）。 */
-export const HOST_GRACE_MS = 30_000;
+/**
+ * 主机断开多久房间作废，有人在等的时候（12-31 起十分钟，以前 30 秒：主人的手机就是主机，他切去微信回一句话，大家就散了）。
+ * 一个别人都没有的房间等得更久（src/server/room.ts 的 grace）。
+ */
+export const HOST_GRACE_MS = 600_000;
+/** 主机这么久没说一句话（平常一秒四声 ping）：手柄上写「出去了一下」。它的连接断没断，房间不一定马上知道。 */
+export const HOST_QUIET_MS = 5_000;
 /** 手柄断开多久座位让出来（锁屏、换 Wi-Fi 都要能回来）。 */
 export const PAD_GRACE_MS = 120_000;
 /** 没人用的房间多久清掉。 */

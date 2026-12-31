@@ -180,6 +180,11 @@ export function holds(l: Ledger, c: Change): boolean {
       return (l.members.find((m) => m.id === c.member)?.code ?? "") === c.code.trim();
     case "remove":
       return !l.members.some((m) => m.id === c.member);
+    // (gone from the ledger since: nothing is counted for them either)
+    case "away": {
+      const m = l.members.find((x) => x.id === c.member);
+      return m ? !!m.away === c.away : c.away;
+    }
     case "title":
       return l.name === tidy(c.name, LEDGER_NAME_MAX);
     case "claim": {
@@ -189,6 +194,8 @@ export function holds(l: Ledger, c: Change): boolean {
     }
     case "hub":
       return (l.hub ?? null) === c.member;
+    case "way":
+      return (l.hub ?? null) === c.member && !!l.kept === c.kept;
     case "world":
       return (l.world ?? null) === c.world;
     case "late":

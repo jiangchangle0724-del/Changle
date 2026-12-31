@@ -363,6 +363,15 @@
     background-size: 100% 100%;
   }
 }
+/* a card's Chinese ends its lines between words (Words.tsx has marked where) */
+.sf-words {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* (with a quote in it, it says where a line may not end as well: Safari's keep-all ends one after a 「) */
+.sf-words:is(.is-glued, .is-plain) {
+  word-break: normal;
+}
 .entry-fact {
   padding-top: var(--space-2);
   border-top: 1px solid var(--entry-rule);
@@ -424,6 +433,9 @@
 }
 .wordline span {
   color: var(--color-text-2);
+  font-size: var(--text-md);
+}
+.wordline span[lang] {
   font-size: var(--text-sm);
 }
 
@@ -482,6 +494,17 @@
 .part-tip {
   color: var(--dict-ink-2);
   font-size: max(12px, calc(var(--dw) * 0.048));
+}
+/* how it is read leans, on every page and in every line, as on the slips (Entry.tsx, beside); a serif looks smaller */
+:is(.part-word, .wordline) span:not([lang]) {
+  font-family: var(--sf-serif);
+  font-style: italic;
+}
+.part-word span:not([lang]) {
+  font-size: max(13px, calc(var(--dw) * 0.053));
+}
+.part-tip {
+  text-wrap: balance;
 }
 .part-role {
   display: flex;
