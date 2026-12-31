@@ -20,7 +20,7 @@ const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
   penalty: "kind who seats times", tricksters: "name seat n you back", awards: "name seat award you",
   mine: "by got", by: "name seat n", got: "name seat n",
   resultMatch: "index of next done winner winnerSeat youWon awards",
-  resultKnockout: "stage final through you next nextPlayers nextTricksters nextMode nextInMs table done champion championSeat awards",
+  resultKnockout: "stage final through you next nextPlayers nextTricksters nextWild nextMode nextInMs table done champion championSeat awards",
   board: "name seat you bot n through swap wild out", table: "name seat you bot n through out"
 }).map(([key, names]) => [key, new Set(names.split(" "))]));
 

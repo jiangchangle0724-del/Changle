@@ -73,7 +73,7 @@ test("its card: an online game at changle.ca/g/hide-in-the-crowd, last on the bo
   // it went in after every game before it, so theirs kept their places; games added since go after it, so its own stays put
   ok(GAMES.findIndex((x) => x.id === "hide") === 19, "its card comes after every game before it, so the others keep their places");
   ok(ONLINE_GAMES.indexOf("hide") === 18 && ONLINE_MIN.hide === 2, "its place in the table's list stays where it went in (old tables keep their index)");
-  ok(g.minPlayers === 2 && g.maxPlayers === 8, "2 to 8 players");
+  ok(g.minPlayers === 2 && g.maxPlayers === 15, "2 to 15 players (a whole table: games/hide-crowd's MAX_PLAYERS)");
   const route = parse("/g/hide-in-the-crowd/play");
   ok(route.kind === "game" && route.id === "hide", "its one-phone address opens the practice page");
   const { how, custom } = HOW.hide;
