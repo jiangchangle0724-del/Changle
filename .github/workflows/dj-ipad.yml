@@ -1,0 +1,160 @@
+# 打碟's big screen in a real iPad's and iPhone's Safari, with the real YouTube: put the label `ios-ipad` on a pull request, and
+# on Apple's simulators YouTube's player is stopped, covered and pressed on a page of its own, then a night opens by itself, a
+# song is asked for from a phone, and a finger taps the video, pauses it and plays it on, and a phone does too
+# (site/scripts/ios_dj/ipad/: serve.mjs is the walk). It plays the branch's page ("new") and main's ("old"). The run's summary
+# says what YouTube's player did at each step; its artifacts have a picture of each (`gh run download`). Only a Mac can show
+# this: what a muted video, un-muting it and a touch do to the sound is Safari's own (Dec 26: the night's first song stayed a
+# black picture). Free on a public repository. Nothing here blocks a merge.
+name: dj ipad
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: dj-ipad-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  # built on Linux, as Cloudflare does
+  build:
+    if: ${{ !github.event.repository.private && github.event.label.name == 'ios-ipad' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-ipad" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - name: The branch's page, and main's
+        run: |
+          npm run build && mv dist ../dist-new
+          git checkout "$(git merge-base HEAD origin/main)" -- src index.html public
+          npm run build && mv dist ../dist-old
+          # (nothing here is in the walk, and it's two thirds of it)
+          rm -rf ../dist-*/{sounds,models,drama,og}
+          # (what the stand-in player plays: five minutes of moving picture with a tone)
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null
+          ffmpeg -v error -f lavfi -i testsrc2=size=640x360:rate=10:duration=300 -f lavfi -i sine=frequency=330:duration=300 -c:v libx264 -preset veryfast -crf 40 -g 20 -pix_fmt yuv420p -c:a aac -b:a 48k -movflags +faststart ../dist-new/zz-video.mp4
+          cp ../dist-new/zz-video.mp4 ../dist-old/
+        env:
+          VITE_ROOMS_URL: ws://127.0.0.1:4173/__rooms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-dist-${{ github.run_id }}
+          path: |
+            dist-old/
+            dist-new/
+          retention-days: 1
+
+  finger:
+    if: ${{ !github.event.repository.private }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # (two kinds of Mac, each with its own queue)
+        include:
+          - { mac: macos-15, device: ipad, xcode: 16 }
+          - { mac: macos-latest, device: iphone }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 58
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dj-ipad-dist-${{ github.run_id }}
+          path: site/ipad-dist/
+      # (in the background, and what it saw sent on every few minutes: on Dec 26 both Macs went quiet in the middle of it, and
+      # took everything with them)
+      - name: The walk starts
+        run: |
+          mkdir -p dj-ipad
+          nohup bash scripts/ios_dj/ipad/run.sh dj-ipad ipad-dist/dist-old ipad-dist/dist-new > dj-ipad/run.log 2>&1 &
+          echo $! > walk.pid
+        env:
+          DEVICE: ${{ matrix.device }}
+          XCODE: ${{ matrix.xcode }}
+          STEPS: glass,lab-cue-hand,new-mock-hand,old-mock-hand,new-mock-asked,old-mock-asked
+      - run: bash scripts/ios_dj/ipad/wait.sh 480
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-1
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 180
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-2
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 180
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-3
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 180
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-4
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 240
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-5
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 300
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-6
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 360
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-7
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 600
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.device }}-${{ github.run_id }}-8
+          path: site/dj-ipad/
+          retention-days: 14
