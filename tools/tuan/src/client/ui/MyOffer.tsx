@@ -217,6 +217,21 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   // 有一样没货了 (T198): the order something ran out of, and the sheet that says what
   const [ranOut, setRanOut] = useState<{ part: typeof import("./ShortSheet"); code: string } | null>(null);
   const { coming: shortComing, get: getShort } = useSoon(() => import("./ShortSheet"), false);
+  // 有一样不够 (T200): all the orders there isn't enough of a good for
+  const [scarce, setScarce] = useState<{ part: typeof import("./NotEnough"); first?: string } | null>(null);
+  const { coming: scarceComing, get: getScarce } = useSoon(() => import("./NotEnough"), false);
+  // (opened on the way to telling everybody it's arrived, it goes back there)
+  const thenArrive = useRef(false);
+  const openScarce = (from: "arrive" | "goods" | "order", first?: string) =>
+    getScarce(
+      (part) => {
+        thenArrive.current = from === "arrive";
+        setArriving(false);
+        setRanOut(null);
+        setScarce({ part, first });
+      },
+      () => setToast(t("netDown")),
+    );
   const { get: getBill } = useSoon(() => import("./BillSheet"), false);
   const openBill = (code: string) => getBill((part) => setBill({ part, code }), () => setToast(t("netDown")));
   const toBill = useRef(new URLSearchParams(location.search).get("bill") === "1");
@@ -544,6 +559,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const numbers = can(page.rights, "numbers");
   const bulk = handle && choosing;
   const working = page.orders.length > 0 && tab === "orders";
+  /** Somebody's still waiting for what they ordered. */
+  const waiting = page.orders.some((order) => order.status !== "cancelled" && order.pickedAt === null);
   const showTools = !working || tools;
   const reviewing = handle && preview !== null;
   // (its own goods are on the shop's page, which is what it sends people, T143)
@@ -718,6 +735,22 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {talk.sheet}
 
+      {cancel && scarce && (
+        <scarce.part.NotEnough
+          page={page}
+          first={scarce.first}
+          now={now}
+          label={orderLabel}
+          onMoved={put}
+          onMissed={() => void load()}
+          onClose={() => {
+            setScarce(null);
+            setArriving(thenArrive.current);
+            void load();
+          }}
+        />
+      )}
+
       {cancel && ranOut && missing && (
         <ranOut.part.ShortSheet
           order={missing}
@@ -725,6 +758,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           shop={page.shop}
           now={now}
           busy={busy !== null}
+          others={(itemId) => page.orders.filter((one) => one.code !== missing.code && one.status !== "cancelled" && one.pickedAt === null && one.lines.some((line) => line.itemId === itemId)).length}
+          onAll={(itemId) => openScarce("order", itemId)}
           onClose={() => setRanOut(null)}
           onSave={(ask) => shorten(missing, ask)}
           onCancel={() => {
@@ -1196,6 +1231,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               </div>
             </dl>
             <CopyButton text={goodsText(sheet)} label={t("copySheet")} />
+            {cancel && waiting && (
+              <button type="button" class="btn btn-quiet btn-block" aria-busy={scarceComing ? "true" : undefined} onClick={() => openScarce("goods")}>
+                {t("neOpen")}
+              </button>
+            )}
           </section>
         ))}
       {/* 赚了多少 (T151): a group buy is over, so it adds up; a shop's own goods do in 销售报表 */}
@@ -1319,7 +1359,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       {moments.sheet}
       {owed.sheet}
       {costs.sheet}
-      {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
+      {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} short={cancel && waiting ? { coming: scarceComing, go: () => openScarce("arrive") } : undefined} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {numbers && elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>
           <p>{t("csvWeChat")}</p>
@@ -1569,7 +1609,7 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
 }
 
 /** Telling buyers the goods are in, with a line on when and where if there's one to say. */
-function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: boolean; onSend: (note: string) => void; onClose: () => void }) {
+function ArriveSheet({ first, busy, short, onSend, onClose }: { first: string; busy: boolean; /** 有一样不够 (T200): some of it didn't come, and those orders are changed before anybody's told */ short?: { coming: boolean; go: () => void }; onSend: (note: string) => void; onClose: () => void }) {
   const [note, setNote] = useState(first);
   return (
     <Sheet
@@ -1586,6 +1626,11 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
         <textarea name="arrived-note" rows={3} maxLength={ARRIVED_NOTE_MAX} value={note} placeholder={t("arrivedNotePlaceholder")} onInput={(event) => setNote(event.currentTarget.value)} />
         <span class="hint">{t("arrivedNoteHint")}</span>
       </label>
+      {short && (
+        <button type="button" class="btn btn-quiet btn-block" aria-busy={short.coming ? "true" : undefined} onClick={short.go}>
+          {t("neOpenFirst")}
+        </button>
+      )}
     </Sheet>
   );
 }

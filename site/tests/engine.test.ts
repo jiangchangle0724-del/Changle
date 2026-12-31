@@ -3458,7 +3458,7 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   t.g("p0", "packs", { packs: [] });
   t.g("p0", "fingers", { n: 5 });
   ok(v().packs?.join() === "spicy" && v().fingers === 5, "the host picks 辣 alone (an unknown one is dropped, an empty pick changes nothing) and five fingers");
-  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy" && !hasWho(c)).length;
+  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy" && !c.season && !hasWho(c)).length;
   t.g("p0", "draw");
   ok(v().card?.cat === "spicy" && v().left === spicyCards - 1, "辣 deals a spicy card");
   t.g("p0", "fingers", { n: 10 });
@@ -3577,6 +3577,72 @@ ucTest("prompts online: another night at the same table starts with cards nobody
   old.act("p0", { a: "start", game: "prompts" });
   for (const id of old.ids) tell(old, id, PROMPT_CARDS.never.map((_, i) => i));
   ok(new Set(play(old, 30)).size === 30, "people who have met everything play on");
+});
+
+ucTest("prompts online: 限定, New Year's own cards, come at New Year's only, one in three, unless the host turns them off", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  const was = clock;
+  clock = Date.parse("2026-12-31T22:30:00-07:00");
+  const t = setup(3);
+  const v = (pid = "p1") => t.view<PV>(pid);
+  t.act("p0", { a: "start", game: "prompts" });
+  ok(v().fest === "nye" && v().festive === true && v().packs?.join() === PROMPT_MILD.join(), "every phone hears that it's New Year's; the 分类 are as ever");
+  /** `n` cards, answered by everybody: whose each one was */
+  const play = (n: number) =>
+    Array.from({ length: n }, () => {
+      t.g(v().phase === "reveal" ? v().next! : v().reader, "draw");
+      const { card, mode, who } = v();
+      for (const id of t.ids) if (id !== who || mode === "likely") t.g(id, mode === "never" ? "ans" : "vote", mode === "never" ? { yes: true } : { target: t.ids.find((x) => x !== id && x !== who) });
+      // (the stamp comes once every answer has turned over)
+      t.advance(6000);
+      return card!;
+    });
+  const row = (cards: { season?: string }[]) => cards.map((c) => (c.season === "nye" ? "N" : c.season ? "?" : ".")).join("");
+  const first = play(12);
+  ok(row(first) === "N..N..N..N..", `one in three, from the first (${row(first)})`);
+  ok(first.every((c) => c.cat !== "spicy" && c.cat !== "extreme") && first.filter((c) => c.season).every((c) => c.cat === "party"), "nothing hot at a table that hasn't asked (and to a phone on the page from before, a 派对 card)");
+  const stamp = t.pens().find((p) => p.note?.zh.startsWith("过去这一年，我"));
+  ok(!!stamp?.note?.en.startsWith("This past year, I have "), "the stamp says it with New Year's own words");
+  t.g("p0", "mode", { mode: "likely" });
+  const next = play(6);
+  ok(row(next) === "N..N..", `the other game too (${row(next)})`);
+  ok(t.pens().some((p) => p.note?.zh.startsWith("新的一年，在座谁最有可能")), "which looks ahead");
+  // the host's to turn off, and on again
+  t.g("p1", "festive", { on: false });
+  t.g("p0", "festive", { on: "no" });
+  ok(v().festive === true, "only the host's");
+  t.g("p0", "festive", { on: false });
+  ok(v().festive === false && v().fest === "nye" && row(play(9)) === ".........", "off: everyday cards only, and the switch is still there");
+  t.g("p0", "festive", { on: true });
+  t.g("p0", "packs", { packs: ["extreme"] });
+  const hot = play(30);
+  ok(row(hot).startsWith("N..N..N"), `on again (${row(hot)})`);
+  ok(hot.some((c) => c.season && c.cat === "extreme") && !hot.some((c) => c.season && c.cat === "spicy"), "特辣 has some of its own, 辣's stay away with 辣 off");
+  // the night's over in the middle of a game that goes on for days
+  clock = Date.parse("2027-01-04T00:10:00-07:00");
+  ok(v().fest === null && row(play(9)) === ".........", "from January 4 there are none, and no switch");
+  clock = Date.parse("2027-02-06T20:00:00-07:00");
+  const spring = play(6);
+  ok(v().fest === "cny" && spring.map((c) => c.season ?? "-").join() === "cny,-,-,cny,-,-", `and at Lunar New Year that one's (${spring.map((c) => c.season ?? "-").join()})`);
+  // 全家版: the ones for a family, among 过节's
+  t.g("p0", "packs", { packs: PROMPT_FAMILY_ALL });
+  const kin = play(15);
+  ok(kin.filter((c) => c.season === "cny").length === 5 && kin.every((c) => PROMPT_FAMILY_ALL.includes(c.cat!)) && kin.filter((c) => c.season).every((c) => c.cat === "feast"), `at a family table too (${kin.map((c) => c.cat).join()})`);
+  // 谁干的 reads out what people have really done, whenever: none of them there
+  const deed = PROMPT_CARDS.never.findIndex((c) => c.season === "cny" && c.fam && !hasWho(c));
+  t.g("p0", "mode", { mode: "who" });
+  t.g("p1", "hand", { at: deed });
+  ok(v().hunt?.gave.length === 0, "and none to hand in at 谁干的");
+  // a room that was open before there were any, with nothing written about them
+  const old = setup(3);
+  old.act("p0", { a: "start", game: "prompts" });
+  const s = old.eng.d.game!.s as Record<string, unknown>;
+  const long = { never: PROMPT_CARDS.never.findIndex((c) => c.season), likely: PROMPT_CARDS.likely.findIndex((c) => c.season) };
+  Object.assign(s, { listed: long, piles: { never: Array.from({ length: long.never }, (_, i) => i), likely: [] } });
+  delete s.festive;
+  old.g("p0", "draw");
+  ok(old.view<PV>("p1").card?.season === "cny" && old.view<PV>("p1").festive === true, "a room from before gets them as well");
+  clock = was;
 });
 
 ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {

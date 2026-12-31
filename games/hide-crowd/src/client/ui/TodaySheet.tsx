@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { seconds } from "../../room/challenge";
 import { copyText } from "../copy";
-import { inWeChat } from "../device";
+import { appleTouch, inWeChat } from "../device";
 import { t } from "../i18n";
 import { dayDate, starCount } from "../levels";
 import { part } from "../parts";
@@ -34,7 +34,8 @@ export function TodaySheet(props: { open: boolean; onClose: () => void; day: num
     const text = t("todayText", { date: dayDate(day), stars: "⭐".repeat(starCount({ stars: record.stars, lost: 0 })), s: seconds(record.ms) }).replace(/\u00a0/g, " ");
     if (sheet) {
       try {
-        await navigator.share({ text, url });
+        // (an iPhone gets the link alone: InviteSheet.tsx)
+        await navigator.share(appleTouch() ? { title: text, url } : { text, url });
         kept();
       } catch {
         // (closed the share sheet)

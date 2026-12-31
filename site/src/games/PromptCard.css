@@ -49,6 +49,13 @@
 :is(.pd-card, .pd-pick).is-school {
   --c: var(--gel-tangerine);
 }
+/* 限定: New Year's is the night sky with gold in it, Lunar New Year red with gold on it */
+.pd-card.is-nye {
+  --c: var(--gel-honey);
+}
+.pd-card.is-cny {
+  --c: var(--stop);
+}
 .pd-card.is-own {
   --c: var(--gel-aqua);
 }
@@ -128,6 +135,25 @@
     inset 0 0 0 1.5px color-mix(in oklab, var(--stop) 88%, transparent),
     inset 0 -4px 0 color-mix(in srgb, var(--night) 30%, transparent);
 }
+/* 跨年: the sky at midnight, lit gold from behind the glasses */
+.pd-card.is-nye {
+  --ink: var(--moon);
+  --mark: var(--gel-honey);
+  background:
+    radial-gradient(80% 68% at 80% 10%, color-mix(in oklab, var(--gel-honey) 46%, var(--gel-blue)), transparent 74%),
+    linear-gradient(165deg, color-mix(in oklab, var(--gel-blue) 58%, var(--night)), color-mix(in oklab, var(--gel-blue) 38%, var(--night)) 55%, color-mix(in oklab, var(--gel-blue) 22%, var(--night)));
+  box-shadow:
+    0 26px 50px -20px color-mix(in oklab, var(--gel-blue) 70%, transparent),
+    inset 0 0 0 1.5px color-mix(in oklab, var(--gel-honey) 62%, transparent),
+    inset 0 -4px 0 color-mix(in srgb, var(--gel-honey) 30%, transparent);
+}
+/* 过年: a red envelope, with the light of the lantern on it */
+.pd-card.is-cny {
+  --mark: color-mix(in oklab, var(--stop) 26%, var(--night));
+  background:
+    radial-gradient(86% 72% at 82% 6%, color-mix(in oklab, var(--gel-honey) 88%, var(--stop)), transparent 72%),
+    linear-gradient(165deg, color-mix(in oklab, var(--gel-tangerine) 22%, var(--stop)), var(--stop) 56%, color-mix(in oklab, var(--night) 10%, var(--stop)));
+}
 /* 小节目: the lights are down, but for the one on the star */
 .pd-card.is-show {
   --c: var(--gel-honey);
@@ -161,9 +187,13 @@
   background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--gel-honey) 80%, transparent) 0 7deg, transparent 7deg 18deg);
   opacity: 0.34;
 }
-.pd-card.is-extreme .pd-rays::before {
+:is(.pd-card.is-extreme, .pd-card.is-nye) .pd-rays::before {
   background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--gel-honey) 70%, transparent) 0 7deg, transparent 7deg 18deg);
   opacity: 0.26;
+}
+.pd-card.is-cny .pd-rays::before {
+  background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--gel-honey) 90%, transparent) 0 7deg, transparent 7deg 18deg);
+  opacity: 0.5;
 }
 .pd-card.is-spicy .pd-rays::before {
   background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--stop) 70%, transparent) 0 7deg, transparent 7deg 18deg);
@@ -218,15 +248,19 @@
   background: var(--night);
   color: var(--gel-honey);
 }
-.pd-card.is-show .pd-cat {
+:is(.pd-card.is-show, .pd-card.is-nye) .pd-cat {
   background: var(--gel-honey);
   color: var(--night);
+}
+.pd-card.is-cny .pd-cat {
+  color: var(--gel-honey);
 }
 .pd-lead {
   color: var(--mark);
   font-size: clamp(0.9375rem, 4.4cqmin, 2rem);
   font-weight: 800;
   line-height: 1.3;
+  text-wrap: balance;
 }
 .pd-text {
   font-family: var(--font-text);
@@ -323,6 +357,9 @@
 .pd-card.is-extreme .pd-other {
   color: color-mix(in oklab, var(--moon) 86%, var(--stop));
 }
+.pd-card.is-cny .pd-other {
+  color: color-mix(in oklab, var(--ink) 90%, var(--c));
+}
 /* 点名卡: the player it names, under a highlighter */
 .pd-who {
   padding: 0 0.12em;
@@ -334,7 +371,7 @@
   background: var(--stop);
   color: var(--night);
 }
-.pd-card.is-extreme .pd-who {
+:is(.pd-card.is-extreme, .pd-card.is-nye) .pd-who {
   background: var(--gel-honey);
   color: var(--night);
 }

@@ -23,6 +23,7 @@ import { brandStyle, CopyButton, Ghosts, IconCheck, IconCopy, IconNext, IconShar
 import { confetti } from "./confetti";
 import { GiftBox } from "./GiftBox";
 import { tick as felt } from "./haptic";
+import { onIPhone } from "./install";
 import { Nowhere } from "./NotFound";
 import { PushChip, usePush } from "./push";
 import { SlotPicker, StepTitle } from "./SlotPicker";
@@ -508,7 +509,7 @@ function Giver({ page, onPage, onAgain }: { page: PresentPage; onPage: (page: Pr
           )}
           <div class="gift-send">
             {shares && (
-              <button type="button" class="btn btn-primary btn-block" onClick={() => void navigator.share({ title: words, text: words, url: link }).catch(() => undefined)}>
+              <button type="button" class="btn btn-primary btn-block" onClick={() => void navigator.share({ title: words, ...(!onIPhone() && { text: words }), url: link }).catch(() => undefined)}>
                 <IconShare />
                 {t("gfSend")}
               </button>
