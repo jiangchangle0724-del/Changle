@@ -399,9 +399,10 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
 
 * 顶住了 · Top It Off (brief `docs/briefs/topoff.md`): the phone is a glass of water on a forehead. It judges itself
   (`site/src/party/topoff/judge.ts`: leaning, splashing, falling, fingers; driven by made-up readings in
-  `tests/topoff.test.ts`); at an online table it only says how much is left and how the trip ended
+  `tests/topoff.test.ts`); at an online table it says how it is held, how much is left and how the trip ended
   (`site/src/shared/engine/games/topoff.ts`). A phone without the sensor still plays: everybody says how much is left.
   The water on its screen is a small fluid (`flow.ts`) in the phone's own axes: it runs to whichever side is lowest.
+  The big screen and everybody else's phone draw the same glass from what it says (`far.ts`, `FarGlass.tsx`).
   `scripts/topoff_check.cjs` plays a whole relay with four phones, made-up sensors and a big screen.
 
 * 憋住别笑 · Don't Crack (brief `docs/briefs/crack.md`): the front camera is the judge of a try-not-to-laugh game. A

@@ -235,11 +235,98 @@
   min-width: 0;
   text-align: center;
 }
-.tio-tub > svg {
+.tio-pair {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+}
+.tio-pair > svg {
   display: block;
-  width: min(100%, 34vh);
+  flex: 0 1 min(100%, 34vh);
+  min-width: 0;
   height: auto;
   overflow: visible;
+}
+/* the glass on its way there: the phone on somebody's head, small, with what is in it (FarGlass.tsx) */
+.tio-far {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: var(--glass);
+  aspect-ratio: 0.462;
+  rotate: var(--turn, 0rad);
+  transition:
+    translate var(--dur-emphasis) var(--ease-out),
+    scale var(--dur-emphasis) var(--ease-out),
+    opacity var(--dur-emphasis) var(--ease-out),
+    width var(--dur-emphasis) var(--ease-out);
+}
+.tio-far > span {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: max(3px, calc(var(--glass) * 0.026)) solid var(--color-text);
+  border-radius: calc(var(--glass) * 0.17);
+  background: var(--color-bg);
+  /* (about to run over: seen from the sofa) */
+  box-shadow: 0 0 calc(var(--near, 0) * var(--glass) * 0.36) calc(var(--near, 0) * var(--glass) * 0.05) var(--color-danger);
+}
+/* what goes over the edge: room for it all round (ROUND) */
+.tio-spray {
+  position: absolute;
+  inset: calc(var(--glass) * -1.1);
+  width: calc(100% + var(--glass) * 2.2);
+  height: calc(100% + var(--glass) * 2.2);
+  color: var(--tio);
+  pointer-events: none;
+}
+@keyframes tio-far {
+  from {
+    width: 0;
+    opacity: 0;
+  }
+}
+@keyframes tio-far-tv {
+  from {
+    opacity: 0;
+  }
+}
+[data-side="mint"] > .tio-pair {
+  flex-direction: row-reverse;
+}
+.tio-far:is([data-stage="gone"], [data-stage="lost"], [data-stage="leaving"]) {
+  opacity: 0;
+}
+.tio-far[data-stage="lost"] {
+  transition-delay: 0.45s;
+}
+.tio-far[data-stage="leaving"] {
+  width: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tio-far[data-stage="on"] {
+    animation: tio-far var(--dur-emphasis) var(--ease-out);
+  }
+  .tio-far:is([data-stage="there"], [data-stage="pour"], [data-stage="gone"], [data-stage="leaving"][data-end="home"]) {
+    translate: var(--over-x) var(--over-y);
+    scale: var(--over);
+  }
+  .tio-far[data-stage="lost"][data-end="drop"] {
+    translate: 0 34%;
+    transition:
+      translate 0.75s cubic-bezier(0.5, 0, 0.9, 0.6),
+      opacity 0.35s 0.4s linear;
+  }
+}
+.tio-tub {
+  --glass: clamp(56px, 12vh, 96px);
+  --over: 0.56;
+}
+/* (nothing under it moves when the glass has gone and the tub has the place to itself) */
+.tio-watch .tio-pair {
+  height: calc(var(--glass) / 0.462);
 }
 .tio-tub > b {
   font: 900 var(--text-2xl) / 1.2 var(--font-display);
@@ -260,14 +347,12 @@
 .tio-water-deep {
   stop-color: color-mix(in oklab, var(--tio) 74%, var(--color-bg));
 }
-.tio-level {
+/* (what falls in ends at the surface, all the way up) */
+.tio-level,
+.tio-column {
   transition: transform 1.1s var(--ease-out);
 }
-/* (its middle is at the middle of the tub: the numbers in Tubs.tsx) */
 .tio-face {
-  transform-box: view-box;
-  transform-origin: 0 0;
-  translate: 280px 0;
   transition: transform 1.1s var(--ease-out);
 }
 .tio-top {
@@ -303,7 +388,19 @@
   stop-color: color-mix(in oklab, var(--tio) 82%, var(--color-text));
 }
 .tio-stream {
+  fill: color-mix(in oklab, var(--tio) 82%, var(--color-text));
   animation: tio-stream 0.18s steps(2, jump-none) infinite alternate;
+}
+/* (out of a glass that has to be tipped first) */
+.tio-stream[data-out] {
+  animation:
+    tio-stream 0.18s steps(2, jump-none) infinite alternate,
+    tio-comes 0.12s 0.24s backwards;
+}
+@keyframes tio-comes {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes tio-stream {
   to {
@@ -326,7 +423,7 @@
     opacity: 0;
   }
 }
-.tio-tub[data-win] > svg {
+.tio-tub[data-win] svg {
   filter: drop-shadow(0 0 18px var(--tio));
   animation: tio-pop var(--dur-emphasis) var(--ease-pop);
 }
@@ -335,7 +432,7 @@
   .tio-ring,
   .tio-stream,
   .tio-count,
-  .tio-tub[data-win] > svg {
+  .tio-tub[data-win] svg {
     animation: none;
   }
 }
@@ -345,6 +442,9 @@
   margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-2));
 }
 @media (prefers-reduced-motion: no-preference) {
+  .tio-runner {
+    rotate: var(--sway, 0deg);
+  }
   .tio-runner[data-going] {
     animation: tio-tread 0.62s ease-in-out infinite alternate;
   }
@@ -375,14 +475,6 @@
   color: var(--color-text-2);
   font-style: normal;
   font-weight: 700;
-}
-.tio-cup {
-  width: 26px;
-  height: 38px;
-  border: 3px solid var(--color-text);
-  border-top: 0;
-  border-radius: 2px 2px 8px 8px;
-  background: linear-gradient(to top, var(--tio) calc(var(--left) * 100%), transparent 0);
 }
 .tio-foul {
   display: inline-flex;
@@ -415,27 +507,46 @@
   .tio-home {
     min-height: 72px;
   }
-  .tio-tub > svg {
-    width: min(100%, 34vh);
-  }
-  /* the runner beside the tub, so that both fit under the bar */
+  /* the glass and its tub, and who it is beside them: all of it under the bar, one team the mirror of the other */
   .tio-watch {
-    max-width: 720px;
+    max-width: 780px;
     gap: var(--space-2);
   }
   .tio-watch .tio-tub {
+    --glass: 19vh;
+    --beside: calc(var(--glass) + 26vh);
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
+    grid-template: auto auto 1fr / var(--beside) minmax(0, 1fr);
     column-gap: var(--space-3);
+    justify-items: center;
   }
-  .tio-watch .tio-tub > svg {
-    width: 26vh;
-    grid-row: 1 / 4;
+  .tio-watch .tio-tub[data-side="mint"] {
+    grid-template-columns: minmax(0, 1fr) var(--beside);
+  }
+  .tio-watch .tio-pair {
+    grid-area: 1 / 1 / 4 / 2;
+  }
+  .tio-watch [data-side="mint"] > .tio-pair {
+    grid-column: 2;
+  }
+  .tio-watch .tio-tub > :not(.tio-pair) {
+    grid-column: 2;
+  }
+  .tio-watch .tio-tub[data-side="mint"] > :not(.tio-pair) {
+    grid-column: 1;
+  }
+  .tio-watch .tio-pair > svg {
+    flex-basis: 100%;
   }
   .tio-watch .tio-lane {
     flex-flow: row wrap;
-    justify-content: center;
+    place-content: flex-start center;
+    align-self: start;
+    gap: 0 var(--space-2);
+    margin: 0;
+  }
+  .tio-watch .tio-runner {
+    width: 72px;
     margin: 0;
   }
   .tio-carry > :is(header, footer) {
@@ -446,6 +557,12 @@
   }
 }
 @media (max-height: 640px) and (orientation: portrait) {
+  .tio-watch h2 {
+    font-size: var(--text-lg);
+  }
+  .tio-watch .tio-runner {
+    width: 78px;
+  }
   .tio-call > img {
     width: 38%;
   }
@@ -484,8 +601,24 @@
   gap: 160px;
   width: auto;
 }
-.tio-tv-floor .tio-tub > svg {
-  width: 400px;
+.tio-tv-floor .tio-tub {
+  --glass: 190px;
+  --over: 0.5;
+}
+.tio-tv-floor .tio-pair > svg {
+  flex-basis: 400px;
+}
+.tio-tv-floor .tio-far {
+  position: absolute;
+  top: 70px;
+  inset-inline-end: calc(100% + 30px);
+}
+/* (it takes nobody's place there) */
+.tio-tv-floor .tio-far[data-stage="on"] {
+  animation-name: tio-far-tv;
+}
+.tio-tv-floor [data-side="mint"] .tio-far {
+  inset-inline: calc(100% + 30px) auto;
 }
 .tio-tv-floor .tio-tub > b {
   font-size: 64px;
@@ -505,11 +638,7 @@
 }
 .tio-tv-floor .tio-runner {
   width: 150px;
-  margin: -40px 0 -10px -30px;
-}
-.tio-tv-floor .tio-cup {
-  width: 40px;
-  height: 58px;
+  margin: -12px 0 -10px -30px;
 }
 .tio-tv-stands {
   display: flex;

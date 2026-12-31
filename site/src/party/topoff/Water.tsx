@@ -8,18 +8,26 @@ import { Flow, Shore, WET } from "./flow";
 /** how finely the water is cut up, and on a phone that a picture takes longer than SLOW_MS */
 const CELLS = [1300, 600];
 const SLOW_MS = 7;
+/** a small picture of a glass, two of them at once: a cell is this big on it (px²), and there are so many at most and at least */
+const FAR_CELL = 90;
+const FAR_CELLS = [850, 420, 240];
+const FAR_SLOW_MS = 3.5;
 /** the emptier a glass, the further it leans before it runs over: so full it stands (rules.ts says how far) */
 const fullOf = (glass: Glass) => 1 - Math.tan(GLASSES[glass].dry * (Math.PI / 180));
+
+/** What the picture asks of a glass: this phone's own (cup.ts), or one on somebody else's head (far.ts). */
+export type Held = Pick<Cup, "listening" | "felt" | "left" | "danger" | "pull">;
 
 /**
  * The whole screen is the glass. The water in it runs to whichever side of the phone is lowest, by its sensors (cup.ts,
  * flow.ts), and over that side when it is too low; lying level it stands even. How much is left is said in figures too,
- * for anybody across the room: night-colored in the water, light outside it.
+ * for anybody across the room: night-colored in the water, light outside it. `far`: a small picture of such a phone.
+ * `onSpill` is told where each drop goes over (shares of the glass) and which way.
  */
-export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: Side; glass: Glass; label: string }) {
+export function Water({ cup, side, glass, label, far = false, onSpill }: { cup: RefObject<Held>; side: Side; glass: Glass; label: string; far?: boolean; onSpill?: (x: number, y: number, way: { x: number; y: number }) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const now = useRef({ side, glass });
-  now.current = { side, glass };
+  const now = useRef({ side, glass, onSpill });
+  now.current = { side, glass, onSpill };
   useEffect(() => {
     const el = canvas.current!;
     const g = el.getContext("2d")!;
@@ -28,6 +36,7 @@ export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: 
     const [night, moon, pink, mint, stop] = ["color-bg", "color-text", "gel-pink", "gel-mint", "stop"].map((k) => rgb(g, token(k)));
     const display = token("font-display");
     const calm = reduced();
+    const [cells, slow] = far ? [FAR_CELLS.map((n) => Math.min(n, Math.max(FAR_CELLS[1], (el.clientWidth * el.clientHeight) / FAR_CELL))), FAR_SLOW_MS] : [CELLS, SLOW_MS];
     let w = 0;
     let h = 0;
     const size = () => {
@@ -45,7 +54,7 @@ export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: 
     let fine = 0;
     let cost = 0;
     let askew = 0;
-    let shown = 1;
+    let shown = cup.current.left;
     let deep = 0;
     const fizz = Array.from({ length: 24 }, (_, i) => ({ x: 0, y: 0, r: 2 + ((i * 7) % 5) * 0.9, age: 1, life: 0 }));
     let froth: { x: number; y: number; r: number; age: number }[] = [];
@@ -61,18 +70,18 @@ export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: 
       const start = performance.now();
       const dt = Math.min(0.033, Math.max(0.001, (t - last) / 1000));
       last = t;
-      const { side: s, glass: size } = now.current;
+      const { side: s, glass: size, onSpill: tell } = now.current;
       const pull = c.pull(dt, calm);
       shown += (c.left - shown) * Math.min(1, dt * 9);
       const share = fullOf(size) * shown;
 
       // the glass is the phone itself: when the page turns round in it, the water stays where it is
-      const turn = screenTurn() * (Math.PI / 180);
+      const turn = far ? 0 : screenTurn() * (Math.PI / 180);
       const [cos, sin] = [Math.round(Math.cos(turn)), Math.round(Math.sin(turn))];
       const [wide, high] = sin ? [h, w] : [w, h];
       askew = flow && Math.abs(Math.log((wide * flow.ny) / (high * flow.nx))) > 0.2 ? askew + 1 : 0;
       if (!flow || askew > 20) {
-        flow = new Flow(wide, high, CELLS[fine]);
+        flow = new Flow(wide, high, cells[fine]);
         flow.fill(share, pull);
         shore = new Shore(flow);
         shore.look();
@@ -90,7 +99,11 @@ export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: 
       const over = flow.n - Math.round(share * flow.room);
       if (over < 0) flow.more(-over);
       // (it froths where it goes over)
-      else flow.spill(over, way.x, way.y, (x, y) => froth.length < 160 && froth.push({ x, y, r: 2.5 + Math.random() ** 2 * 9, age: 0 }));
+      else
+        flow.spill(over, way.x, way.y, (x, y) => {
+          if (froth.length < 160) froth.push({ x, y, r: 2.5 + Math.random() ** 2 * 9, age: 0 });
+          tell?.(x / nx, y / ny, way);
+        });
       shore.look(calm ? 0.3 : 0.6);
 
       // from cells, in the phone's own axes, to the page
@@ -111,13 +124,13 @@ export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: 
 
       // the water: darker where it is deep, light at its surface
       inGlass();
-      let [near, far] = [Infinity, -Infinity];
+      let [top, foot] = [Infinity, -Infinity];
       for (let i = 0; i < flow.n; i += 3) {
         const at = flow.x[i] * way.x + flow.y[i] * way.y;
-        if (at < near) near = at;
-        if (at > far) far = at;
+        if (at < top) top = at;
+        if (at > foot) foot = at;
       }
-      if (flow.n) deep += (far - near - deep) * (deep ? Math.min(1, dt * 6) : 1);
+      if (flow.n) deep += (foot - top - deep) * (deep ? Math.min(1, dt * 6) : 1);
       /** from the middle to the wall on the low side */
       const edge = Math.min(nx / 2 / Math.max(1e-3, Math.abs(way.x)), ny / 2 / Math.max(1e-3, Math.abs(way.y)));
       const out = lean * 2 * ny;
@@ -199,7 +212,7 @@ export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: 
       figures(ink(moon));
 
       cost += (performance.now() - start - cost) * 0.03;
-      if (cost > SLOW_MS && fine < CELLS.length - 1) {
+      if (cost > slow && fine < cells.length - 1) {
         fine++;
         cost = 0;
         flow = null;
@@ -210,7 +223,7 @@ export function Water({ cup, side, glass, label }: { cup: RefObject<Cup>; side: 
       cancelAnimationFrame(frame);
       watch.disconnect();
     };
-  }, [cup]);
+  }, [cup, far]);
   return <canvas ref={canvas} className="tio-water" role="img" aria-label={label} />;
 }
 
