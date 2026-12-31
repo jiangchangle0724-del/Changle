@@ -162,7 +162,9 @@ export type Fx =
   /** 打碟's 照片墙: a player's photo is on the big screen's wall */
   | "photo"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
-  | "toss";
+  | "toss"
+  /** 顶住了: how somebody's glass is held, several times a second (data: how far it leans to its right edge and to its bottom one, 1 standing on it; what is left in it; how near it is to running over; 1 once they are there) */
+  | "lean";
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
