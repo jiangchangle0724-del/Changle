@@ -13,15 +13,17 @@ import { dayNumber } from "../core/dates";
 import type { Account, CsvLayout, ParsedStatement } from "../core/model";
 import type { Store } from "../vault/sync";
 import { sameLayout } from "./layouts";
-import { anyones, carriesOn, laidOut, readAs, signOf, wordsOf } from "./whose";
+import { anyones, carriesOn, kindOfCsv, laidOut, readAs, savings, signOf, wordsOf } from "./whose";
 
 /** A file of those chosen, by its key in the list. */
 export type Loose = { key: number; statement: ParsedStatement; layout: CsvLayout };
 /**
  * `group`: the same number for the files that are one account's. `account`: that account, where the vault has it.
  * `crowd`: these files, and the accounts laid out so, are of two accounts at least, so that the layout by itself says nothing.
+ * `layout`: the same layout as another of them settles it, for a file that by itself leaves open which way its money went
+ * or which number is the day.
  */
-export type Kin = { group: number; account?: string; crowd: boolean };
+export type Kin = { group: number; account?: string; crowd: boolean; layout?: CsvLayout };
 
 /** How alike two files need to be, and how many times as much as with another account's; of savings accounts, which say so little, more. */
 const LIKE = 0.3, CLEARLY = 1.8, SAVINGS = { like: 0.6, clearly: 3 };
@@ -89,13 +91,16 @@ function between(a: ParsedStatement, b: ParsedStatement): Is {
     }
     const most = Math.max(mine.length, its.length);
     if (shared * 4 >= most * 3) return shared >= 3 || shared === a.lines.length || shared === b.lines.length ? "same" : "doubt";
-    return most > 1 && shared * 4 < most ? "other" : "doubt";
+    // (one line each that the other does not have is enough: both would have it)
+    return (most > 1 && shared * 4 < most) || (!shared && mine.length > 0 && its.length > 0) ? "other" : "doubt";
   }
   const [first, then] = days[0]!.at(-1)! < days[1]![0]! ? [a, b] : [b, a], end = first.lines.map((line) => line.posted).sort().at(-1)!, start = then.lines.map((line) => line.posted).sort()[0]!;
   if (first.closing === undefined || then.opening === undefined) return null;
   if (carriesOn(then, { id: "", closing: first.closing, to: end })) return "same";
   return dayNumber(start) - dayNumber(end) <= NEXT && first.closing !== then.opening ? "doubt" : null;
 }
+
+const laidOutBy = (account: Account | undefined, layout: CsvLayout): CsvLayout | undefined => (account ? laidOut(account, layout) : undefined);
 
 /** An account's lines, by the file that brought them; the last year's, which are enough. */
 function filesOf(store: Store, account: Account): { description: string; memo?: string; amount: number }[][] {
@@ -113,8 +118,11 @@ export function kinOf(store: Store, files: readonly Loose[]): Map<number, Kin> {
     for (const file of of) left.splice(left.indexOf(file), 1);
     const held = open.filter((account) => account.currency === currency && laidOut(account, layout));
     if (of.length + held.length < 2) continue;
-    // (each read as the account's own layout reads it, or as the first that leaves nothing open: what one file leaves open another says)
-    const kept = held.map((account) => laidOut(account, layout)!)[0] ?? (of.find((file) => !file.statement.warnings.some((warning) => warning.endsWith("-guessed"))) ?? of[0]!).layout;
+    // What one file leaves open another says: each is read as an account's own layout reads it, or as the first of them that
+    // leaves nothing open. (A card's file can count the other way from a bank account's.)
+    const opened = (file: Loose): boolean => file.statement.warnings.some((warning) => warning.endsWith("-guessed")), card = (file: Loose): boolean => !savings(file.statement) && kindOfCsv(file.statement) === "credit";
+    const settled = (as: boolean): CsvLayout | undefined => laidOutBy(held.find((account) => (account.kind === "credit") === as), layout) ?? of.find((file) => card(file) === as && !opened(file))?.layout;
+    const kept = settled(false) ?? settled(true) ?? of[0]!.layout;
     const read = new Map(of.map((file) => [file.key, readAs(file.statement, file.layout, kept)]));
     const nodes: Node[] = [...held.map((account): Node => ({ account, bags: filesOf(store, account).map(bagOf) })), ...of.map((file): Node => ({ file, bags: [bagOf(read.get(file.key)!.lines)] }))];
     const is = nodes.map((a, i) => nodes.map((b, j): Is => {
@@ -152,7 +160,10 @@ export function kinOf(store: Store, files: readonly Loose[]): Map<number, Kin> {
     const crowd = is.some((row) => row.includes("other"));
     for (const group of groups) {
       const keys = group.of.flatMap((i) => (nodes[i]!.file ? [nodes[i]!.file!.key] : [])), account = group.of.map((i) => nodes[i]!.account).find((one) => one);
-      for (const key of keys) kin.set(key, { group: Math.min(...keys), crowd, ...(account ? { account: account.id } : {}) });
+      for (const key of keys) {
+        const file = of.find((one) => one.key === key)!, sure = opened(file) ? settled(card(file)) : undefined;
+        kin.set(key, { group: Math.min(...keys), crowd, ...(account ? { account: account.id } : {}), ...(sure ? { layout: sure } : {}) });
+      }
     }
   }
   return kin;

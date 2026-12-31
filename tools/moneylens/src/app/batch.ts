@@ -193,6 +193,11 @@ export async function ready(store: Store, read: Read, suggest: Suggest, again: A
       else odd = true;
     }
   }
+  // (what it leaves open, another of its bank's files that came with it says: read again as that one is)
+  if ("fresh" in target && kin?.layout && read.text !== undefined && questionsOf(statement).length) {
+    const reading = await again(read.text, { kind: target.fresh.kind, currency: target.fresh.currency, layout: kin.layout });
+    if (reading.is === "read" && reading.statements.length === 1) statement = reading.statements[0]!, layout = reading.layout;
+  }
   if ("fresh" in target) statement = { ...statement, account: { ...statement.account, currency: target.fresh.currency } };
   // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
   const shown = preview(store, statement, "held" in target ? target.held.id : "");

@@ -265,7 +265,7 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     if (own.length === 1) return { to: "existing", account: own[0]!.account, because: own[0]!.by! };
     not = [...not, ...signs.filter((one) => one.is === "other").map((one) => one.account)];
   }
-  const guess = statement.account.kind ?? kindOfCsv(statement), kind = guess === "chequing" && statement.parser === "csv" && savings(statement) ? "savings" : guess;
+  const kind = statement.account.kind ?? (savings(statement) ? "savings" : kindOfCsv(statement));
   // (cards are many, and each statement of one has its number: a new number is a new card. Of bank accounts most people
   // have one or two, and one kept from files that named no number may well be this one)
   const maybe = renewed ? carried : wallet ? [] : otherKind.length ? [...otherKind] : several.length ? several.filter((account) => (account.kind === "credit") === (kind === "credit"))
