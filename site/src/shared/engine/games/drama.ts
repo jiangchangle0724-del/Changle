@@ -15,7 +15,7 @@ import { isDress } from "../../../data/dramaSets";
 import { both, cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
-import { CLIPS, clipsBriefly, type Clip } from "../../../data/dramaClips";
+import { CLIPS, clipRuns, clipsBriefly, type Clip } from "../../../data/dramaClips";
 import { NG_WHYS } from "../../../data/dramaNg";
 import { TWIST_S } from "../../../data/dramaTwistTimes";
 import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, NG_CAP, NG_REHEARSE, SAY_GAP, STAMP_AFTER, TOSS_GAP } from "../../dramaTimes";
@@ -103,12 +103,14 @@ type Written = {
 };
 /**
  * A famous scene's original on the big screen, worked from the phones. `n`: the clip, or its spare; `from`, `at`: how
- * far in it was, and since when it has been going from there; `say`: what the big screen says about it (it wants a tap
+ * far into the scene it was (the clip's own start is the player's to know: a spare starts elsewhere), and since when it
+ * has been going from there; `say`: what the big screen says about it (it wants a tap
  * first, or it won't play); `left`: what was left of the time to read the cards.
  */
 type Film = { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; left: number; /** times it has been moved on or back */ hops?: number };
-/** 不 NG 挑战: a scene whose original is under this long (seconds) comes before a longer one; and the least of it that makes a scene */
+/** 不 NG 挑战: a scene whose original is under this long (seconds) comes before a longer one, or one so short that it's a single person's line; and the least of it that makes a scene */
 const NG_CLIP_S = 180;
+const NG_LINE_S = 15;
 const NG_LEAST_S = 4;
 /** when the teams can be changed */
 const BETWEEN = new Set<DramaView["phase"]>(["setup", "reveal", "end"]);
@@ -482,7 +484,10 @@ function pickClassic(s: S, lo: number, hi: number, api: Api): { i: number; k: nu
 function pickNg(s: S, size: number, api: Api): { i: number; k: number } {
   const parts = (c: ClassicScene) => Math.min(c.roles.length, size);
   const pool = classicPool(s).filter((c) => parts(c) >= Math.max(2, c.min ?? c.roles.length));
-  const brief = (c: ClassicScene) => (clipsBriefly(c.id)[0]?.[1] ?? 999) <= NG_CLIP_S;
+  const brief = (c: ClassicScene) => {
+    const runs = clipRuns(clipsBriefly(c.id, NG_CLIP_S)[0]) ?? 999;
+    return runs >= NG_LINE_S && runs <= NG_CLIP_S;
+  };
   const fresh = (list: ClassicScene[]) => list.filter((c) => !s.used.includes(c.id));
   let list = fresh(pool.filter(brief));
   if (!list.length) list = fresh(pool);
@@ -500,8 +505,8 @@ function pickNg(s: S, size: number, api: Api): { i: number; k: number } {
   return { i: CLASSICS.indexOf(pick), k: most };
 }
 
-/** The famous scene's original: in 不 NG 挑战 the shortest there is first. */
-const clipsOf = (s: S): Clip[] => (s.classic === null ? [] : ((s.ng ? clipsBriefly(CLASSICS[s.classic].id) : CLIPS[CLASSICS[s.classic].id]) ?? []));
+/** The famous scene's original: in 不 NG 挑战 one short enough to learn first, if there is one. */
+const clipsOf = (s: S): Clip[] => (s.classic === null ? [] : ((s.ng ? clipsBriefly(CLASSICS[s.classic].id, NG_CLIP_S) : CLIPS[CLASSICS[s.classic].id]) ?? []));
 
 /** 不 NG 挑战: the team whose go it is, on stage. */
 function takeStage(s: S) {
@@ -681,7 +686,7 @@ function openFilm(s: S, api: Api) {
   if (s.phase === "brief") api.clear("brief");
   api.timer("film", api.now + FILM_MS);
 }
-/** How far in it is, seconds. */
+/** How far into the scene it is, seconds. */
 const filmAt = (f: Film, now: number) => f.from + (f.paused ? 0 : Math.max(0, now - f.at) / 1000);
 
 /** 看原片 is over: whoever was reading a card has a while more, and if they've all read theirs, up goes the curtain. */
@@ -1423,7 +1428,7 @@ export const drama: GameDef<S> = {
           f.paused = false;
         } else if ((g.do === "back" || g.do === "on") && f.say !== "bad") {
           const was = filmAt(f, api.now);
-          const end = (s.ng?.to ?? clipsOf(s)[f.n]?.[1] ?? FILM_MS / 1000) - FILM_TAIL_S;
+          const end = (s.ng?.to ?? clipRuns(clipsOf(s)[f.n]) ?? FILM_MS / 1000) - FILM_TAIL_S;
           Object.assign(f, { from: g.do === "back" ? Math.max(0, was - FILM_HOP_S) : Math.max(was, Math.min(end, was + FILM_HOP_S)), at: api.now, hops: (f.hops ?? 0) + 1 } satisfies Partial<Film>);
         } else if (g.do === "vol") f.vol = intIn(g.vol, 0, 100) ?? f.vol;
         return;
@@ -1702,7 +1707,11 @@ export const drama: GameDef<S> = {
   screen(s, _sid, g, api) {
     const f = s.film;
     if (g.x !== "film" || !f || s.classic === null || g.n !== f.n) return false;
-    if (g.is === "over") closeFilm(s, api);
+    if (g.is === "over") {
+      // 不 NG 挑战: they watched all of it and nobody said stop: all of it is the scene
+      if (s.ng && s.phase === "brief") s.ng.to ??= Math.round(clipRuns(clipsOf(s)[f.n]) ?? filmAt(f, api.now));
+      closeFilm(s, api);
+    }
     else if (g.is === "at") {
       // (an advert first, or a slow line: how far in it really is)
       const secs = typeof g.secs === "number" && Number.isFinite(g.secs) ? Math.max(0, Math.min(FILM_MS / 1000, g.secs)) : null;

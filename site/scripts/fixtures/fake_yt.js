@@ -19,7 +19,7 @@
     pauseVideo() { log.push(['pause']); setTimeout(() => this._s(2), 30); }
     setVolume(v) { log.push(['vol', v]); this.vol = v; }
     mute() { log.push(['mute']); } unMute() { log.push(['unmute']); } isMuted() { return false; }
-    seekTo(t) { log.push(['seek', t]); this.t = t; this.since = performance.now(); } loadVideoById(id) { log.push(['load', id]); } cueVideoById() {}
+    seekTo(t) { log.push(['seek', t]); this.t = t; this.since = performance.now(); } loadVideoById(v) { const o = typeof v === 'string' ? { videoId: v } : v; log.push(['load', o.videoId, o.startSeconds || 0]); this.t = o.startSeconds || 0; } cueVideoById() {}
     getPlayerState() { return this.state; } getCurrentTime() { return this.t + (this.state === 1 ? (performance.now() - this.since) / 1000 : 0); } getDuration() { return 120; }
     destroy() { log.push(['destroy']); this.box.remove(); }
   }

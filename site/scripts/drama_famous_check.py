@@ -1,11 +1,12 @@
 """名场面: its own set, the steps read out (and switched off, before and during), and 看原片.
 
 YouTube's player is a pretend one that does as it's told and writes it down (scripts/fixtures/fake_yt.js), so
-the check doesn't lean on YouTube: that the clips themselves play was looked at by hand (data/dramaClips.ts).
+the check doesn't lean on YouTube: that the clips themselves play, and where the scene is in them, was looked at by
+hand (data/dramaClips.ts). Here: that the player starts where the scene does, and stops where it's over.
 
     python3 scripts/drama_famous_check.py [http://127.0.0.1:5173/] [zh|en] [out folder] [--1 to --3: one part]
 """
-import json, os, sys
+import json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from drama_table import LANG, cut, fails, me, ok, one_phone, past_lots, phase, pick_show, press, sides, table, turn_card, until, view  # noqa: E402
@@ -43,6 +44,24 @@ def told(pg):
     return pg.evaluate("() => (window.__yt || []).map((x) => x.join(' '))")
 
 
+DATA = open(os.path.join(os.path.dirname(__file__), "../src/data/dramaClips.ts"), encoding="utf-8").read()
+CLIPS = {m[0]: [m[0], *(int(x) for x in m[1:] if x)] for m in re.findall(r'\["([\w-]{11,12})"(?:, (\d+))?(?:, (\d+))?(?:, (\d+))?\]', DATA)}
+
+
+def on_now(pg):
+    """The clip this page has on (one phone has no room to ask)."""
+    return CLIPS[pg.evaluate("() => window.__player ? window.__player.id : new URL(document.querySelector('.dm-film-slot iframe').src).searchParams.get('bvid')")]
+
+
+def began(pg, clip):
+    """The player came up where the scene starts in this clip (a clip: its id, how long it is, where the scene starts, where it's over)."""
+    at = clip[2] if len(clip) > 2 else 0
+    if clip[0].startswith("BV"):
+        return pg.evaluate("() => Number(new URL(document.querySelector('.dm-film-slot iframe').src).searchParams.get('t'))") == at
+    new = next(json.loads(x[2]) for x in pg.evaluate("() => window.__yt") if x[0] == "new" and x[1] == clip[0])
+    return new.get("start", 0) == (at if at > 2 else 0)
+
+
 def loud(pg):
     pg.add_init_script("(() => { const k = 'lazysusan.settings.v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.sound = true; localStorage.setItem(k, JSON.stringify(s)); })();")
 
@@ -71,8 +90,21 @@ with sync_playwright() as p:
         ok(w <= 0, "nothing off the side")
         pg.locator(".dm-story .dm-film-open").click()
         ok(until(lambda: pg.locator(".fake-yt, .dm-film-slot iframe").count() == 1, 5000), "先看原片: it opens on this phone")
+        clip = on_now(pg)
+        ok(began(pg, clip), f"from where the scene starts ({clip})")
         pg.wait_for_timeout(500)
         shoot(pg, "2film")
+        if len(clip) > 3 and not clip[0].startswith("BV"):
+            # dragged past the end on YouTube's own bar: they can see the rest; played as far as the end: it closes
+            until(lambda: pg.evaluate("() => window.__player.getPlayerState()") == 1, 3000)
+            pg.evaluate("(t) => window.__player.seekTo(t)", clip[3] + 6)
+            pg.wait_for_timeout(900)
+            ok(pg.locator(".fake-yt").count() == 1, "moved on past the end by hand: it plays on")
+            pg.evaluate("(t) => window.__player.seekTo(t)", clip[3] - 1)
+            ok(until(lambda: pg.locator(".fake-yt").count() == 0, 5000), "played to the end of the scene: it closes, the upload's not over")
+            pg.wait_for_timeout(700)
+            pg.locator(".dm-story .dm-film-open").click()
+            until(lambda: pg.locator(".fake-yt").count() == 1, 5000)
         ok(pg.evaluate("document.querySelector('.dm-film-box').getBoundingClientRect().height > 150"), "a picture's size")
         pg.locator("dialog[open] .ui-sheet-close, dialog[open] button[aria-label*='关'], dialog[open] button[aria-label*='lose']").first.click()
         ok(until(lambda: pg.locator(".fake-yt, .dm-film-slot iframe").count() == 0, 4000), "closed, and gone")
@@ -130,7 +162,9 @@ with sync_playwright() as p:
         ok(until(lambda: tv.locator(".tvd-film .fake-yt, .tvd-film iframe").count() == 1, 7000), "it's on the TV")
         ok(all(x.locator(".fake-yt, .dm-film-slot").count() == 0 for x in ph), "and on no phone")
         ok(until(lambda: all(x.locator(".dm-film-remote").count() == 1 for x in ph), 4000), "every phone is its remote")
-        clip = (view(host)["classic"]["clips"] or [[""]])[0][0]
+        whole = (view(host)["classic"]["clips"] or [[""]])[0]
+        clip = whole[0]
+        ok(began(tv, whole), f"from where the scene starts ({whole})")
         until(lambda: "original" in said(tv), 5000)
         ok("original" in said(tv), "「先看一眼原片！」")
         tv.wait_for_timeout(900)
@@ -177,7 +211,8 @@ with sync_playwright() as p:
         if clip.startswith("BV"):
             h.locator(".dm-film-x").click()
         else:
-            tv.evaluate("window.__player._s(0)")
+            # (at the end of the scene, or with the upload)
+            tv.evaluate("(t) => t ? window.__player.seekTo(t - 0.5) : window.__player._s(0)", whole[3] if len(whole) > 3 else 0)
         ok(until(lambda: phase(host) == "act" and tv.locator(".tvd-film").count() == 0, 5000), "it's over: up it goes")
         ok(until(lambda: "step 0" in said(tv), 9000) and not any(said(x) for x in ph), "the TV reads the steps, and no phone does")
         shoot(tv, "10tvact")

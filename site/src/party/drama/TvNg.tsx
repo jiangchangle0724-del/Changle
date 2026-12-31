@@ -7,7 +7,7 @@ import { useRoom } from "../../online/RoomContext";
 import { NG_CHECK, NG_MOST } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { Bi, useArrivals, useLang, useSeats } from "../../tv/show";
-import { mmss } from "./film";
+import { lasting, wholeOf } from "./film";
 import { Spill } from "./living";
 import { Count, teamUp, toBeat, useCalling, useNgMs, type NgNow } from "./Ng";
 import { RecLight } from "./TvReplay";
@@ -71,7 +71,7 @@ export function TvNgBrief({ v, a, sound }: { v: DramaView; a: NgNow; sound: bool
         <p className="tvd-ng-tip">
           {a.to === null
             ? zh ? "手机上点「先看原片」，看够了就停。看到哪儿，就演到哪儿。" : "Watch the original on your phones, and stop when you've seen enough. That's the scene."
-            : zh ? `演到原片的 ${mmss(a.to)}。抓紧对词，哪队准备好了，在手机上点一下。` : `Up to ${mmss(a.to)} of the original. Run your lines, and tap your phone when your team's ready.`}
+            : zh ? `${wholeOf(v.classic?.clips, a.to) ? "整段原片都要演" : `演原片开头的 ${lasting(a.to, zh)}`}。抓紧对词，哪队准备好了，在手机上点一下。` : `${wholeOf(v.classic?.clips, a.to) ? "All" : `The first ${lasting(a.to, zh)}`} of the original. Run your lines, and tap your phone when your team's ready.`}
         </p>
       </header>
       <ul className={`tvd-ng-teams n${v.ng!.teams.length}`}>
