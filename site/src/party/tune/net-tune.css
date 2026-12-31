@@ -273,7 +273,8 @@
 }
 .nt-acts.is-one,
 .nt-pick:has(> :only-child) {
-  grid-template-columns: 1fr;
+  /* (a long line gives way, or on a phone 320 wide it pushes the button off the edge) */
+  grid-template-columns: minmax(0, 1fr);
 }
 .nt-acts.is-host {
   grid-template-columns: auto minmax(0, 1fr);

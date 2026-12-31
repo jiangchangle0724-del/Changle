@@ -732,7 +732,7 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
       people={people}
       theme={theme}
       onTheme={() => g("theme", { id: themes[(themes.indexOf(theme) + 1) % themes.length].id })}
-      other={isHost && v.reads === "both" && oneSided(REC[at], zh) ? { say: zh ? "有人用英文：放《中外都会》" : "Some here read Chinese", go: zh ? "换" : "Common Ground", onGo: () => flip("both") } : undefined}
+      other={isHost && v.reads === "both" && oneSided(REC[at], zh) ? { say: zh ? "有人用英文：放《中外都会》" : "For everyone here", go: zh ? "换" : "Common Ground", onGo: () => flip("both") } : undefined}
       disabled={!isHost}
     >
       <div className="nt-acts is-one">
