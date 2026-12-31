@@ -188,6 +188,8 @@ const S = {
   music: ["音乐", "Music"],
   musicHint: ["大屏和练习里每个场地的背景音乐", "Each place's background music, on the big screen and in practice"],
   tvSound: ["点一下开声音", "Click for sound"],
+  soundOnTv: ["声音都从大屏出来", "All the sound is on the big screen"],
+  tvSilent: ["大屏还没有声音：去点一下大屏", "The big screen is silent: go and tap it once"],
   // lobby
   pickArena: ["去哪儿藏？", "Where to hide?"],
   seatSwap: ["你是{flavour}团子，点一下换口味", "You're the {flavour} dumpling: tap for another flavour"],

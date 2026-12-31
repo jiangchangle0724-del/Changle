@@ -2,12 +2,13 @@
 import { themeBy } from "../../data/ourThemes";
 import type { Rec } from "../../data/records";
 import type { SeatView, TuneView } from "../../shared/protocol";
+import { under, type Said } from "./letters";
 import type { Look } from "./looks";
 import { challengeFrom } from "./challenge";
 import type { Result } from "./result";
 import { specialBy, specialName } from "./specials";
 
-export function netResult(v: TuneView, rec: Rec, playing: SeatView[], looks: Map<string, Look>, zh: boolean): Result {
+export function netResult(v: TuneView, rec: Rec, playing: SeatView[], looks: Map<string, Look>, zh: boolean, say: (id: number, t: string) => Said): Result {
   const special = v.pool.startsWith("@") ? specialBy(v.pool.slice(1)) : null;
   const people = playing.map((s) => ({ id: s.id, name: s.name, look: looks.get(s.id)!, score: v.scores[s.id] ?? 0 })).sort((a, b) => b.score - a.score);
   const got = (pts: Record<string, number>) =>
@@ -23,7 +24,9 @@ export function netResult(v: TuneView, rec: Rec, playing: SeatView[], looks: Map
     solo: false,
     songs: log.flatMap((r, i) => {
       const c = v.cards?.[i];
-      return c ? [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: c.art, link: c.url, got: got(r.pts), from: r.by, saw: r.saw }] : [];
+      if (!c) return [];
+      const said = say(c.id, c.t);
+      return [{ key: `${r.id}-${i}`, t: said.t, by: under(said, zh ? c.a : c.ae), art: c.art, link: c.url, got: got(r.pts), from: r.by, saw: r.saw }];
     }),
     worth: log.map((r) => ({ got: got(r.pts) })),
     day: "",

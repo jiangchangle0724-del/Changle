@@ -1055,6 +1055,18 @@ a {
   gap: var(--space-3);
   margin-bottom: var(--space-6);
 }
+/* (in the place of the two switches, with a big screen in the room) */
+.menu-tvsound {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+.menu-tvsound .icon {
+  flex-shrink: 0;
+}
 /* how this phone's line to the room is, and how it keeps up with its pictures (line.ts) */
 .menu-measure {
   display: flex;
@@ -1278,6 +1290,10 @@ a {
 }
 .lobby-tv .link {
   padding: var(--space-3) 0;
+}
+.lobby-tv.is-silent {
+  color: var(--color-warning);
+  font-weight: 700;
 }
 .lobby-settings {
   display: grid;

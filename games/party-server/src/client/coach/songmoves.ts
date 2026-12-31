@@ -4,8 +4,8 @@
 // frames on the beat, `p` the beat position in the move's 8-count (0 is count 1).
 //
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
-import { AKIMBO, APART, CLAP, P, TAU, UP, both, clapAt, countAt as at, ease, elbows, feet, footOf, hand, palms, type MoveAnim } from "./kit";
-import { BASE, keys, type Foot, type Part, type Pose, type V3 } from "./pose";
+import { AKIMBO, APART, CLAP, P, TAU, UP, both, clapAt, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
+import { BASE, keys, over, type Foot, type Part, type Pose, type V3 } from "./pose";
 import { onFeet } from "./songfeet";
 
 const S: Record<string, MoveAnim> = {};
@@ -224,22 +224,38 @@ S["macarena-hips"] = {
   },
 };
 
-// ---------- 科目三 (一笑江湖): ankle rolls (拐) and twirling hands (花手)
+// ---------- 科目三 (一笑江湖), as the video everybody learned it from dances it (watched half a beat at a time,
+// 2026-12-30). 拐, the ankle rolled out, goes on under all of it: on every beat the weight drops onto one
+// foot and the other tips over onto its outer edge, the knee swinging out with it, nothing on it. Over that
+// the hands: swung out low to one side and the other, rolled, thrown up and held; crossed at the neck and
+// opened; the flower hands (花手) by the chin; wiping a table. (Two of the ids are the first version's:
+// kms-open-up is the flower hands now, kms-open-guai the wiping.)
 
-/** 拐: a foot tips onto its outer edge and the knee follows it out (no weight on it) */
-const guai = (side: 1 | -1): Part => (side > 0 ? { fR: { x: 0.22, yaw: 1.3, lift: 0.045, pitch: -0.2 }, px: -0.045, roll: 0.045, py: -0.03 } : { fL: { x: -0.22, yaw: -1.3, lift: 0.045, pitch: -0.2 }, px: 0.045, roll: -0.045, py: -0.03 });
-/** the free foot crosses in front of the other, tipped out */
-const crossGuai = (side: 1 | -1): Part => (side > 0 ? { fR: { x: -0.04, z: 0.15, yaw: 0.9, lift: 0.035 }, px: -0.02 } : { fL: { x: 0.04, z: 0.15, yaw: -0.9, lift: 0.035 }, px: 0.02 });
-const LOOSE: Part = P(both(0.28, -0.38, 0.12), palms(-0.6, 0, 0.6), elbows(0.6, -0.3, -0.8));
-const OPEN: Part = P(both(0.62, -0.02, 0.06), palms(0, -1, 0.2), elbows(0.2, -1, -0.3));
-const X_ARMS: Part = { hR: [-0.07, -0.1, 0.28], hL: [0.07, -0.08, 0.26], pR: [0, 0, 1], pL: [0, 0, 1], eR: [0.8, -0.6, -0.2], eL: [-0.8, -0.6, -0.2] };
-const X_OPEN: Part = P(both(0.43, -0.08, 0.16), palms(0, 0, 1), elbows(1, -0.4, -0.3));
-/** 花手: the hands flip palm down, palm up, twice a beat */
-function twirl(p: number, o: Pose, k = 1) {
-  const c = Math.cos(2 * TAU * p);
-  o.pR = [o.pR[0], -k * c, Math.abs(o.pR[2]) + 0.3];
-  o.pL = [o.pL[0], -k * c, Math.abs(o.pL[2]) + 0.3];
+const own = (side: 1 | -1, h: V3, pa: V3, el: V3, fi?: V3): Part => hand(side, h, pa, el, fi);
+/** 拐, a foot a beat, the right one first: how it lies on the floor, and the hips over the other leg */
+function rolling(p: number, o: Pose, k = 1) {
+  const q = ((p % 2) + 2) % 2;
+  for (const side of [1, -1] as const) {
+    // this foot's beat: off a little before it, out on it, home again before the next
+    let t = q - (side > 0 ? 0 : 1);
+    if (t > 1.2) t -= 2;
+    if (t < -0.8) t += 2;
+    const out = k * ease((t + 0.36) / 0.40) * (1 - ease((t - 0.36) / 0.42));
+    const up = k * Math.sin(Math.PI * Math.min(1, Math.max(0, (t + 0.36) / 1.14)));
+    const f = footOf(o, side);
+    f.x = side * (0.115 + 0.155 * out);
+    f.z = 0.03 * out;
+    f.yaw = side * (0.14 + 0.52 * out);
+    f.lift = 0.035 * up * (1 - out);
+    f.pitch = -0.10 * out - 0.2 * up * (1 - out);
+    f.edge = 0.85 * out;
+    o.px -= 0.058 * side * out;
+    o.roll += 0.075 * side * out;
+    o.cRoll -= 0.06 * side * out;
+    o.py -= 0.035 * out;
+  }
 }
+const LOOSE: Part = P(both(0.41, -0.40, 0.07), palms(0, -1, 0.15), fingers(0.9, 0.12, 0.35), elbows(0.4, 0, -1));
 
 const FIST_PALM: Part = { hR: [0.01, -0.12, 0.27], hL: [-0.012, -0.13, 0.29], pR: [-1, 0, 0.3], pL: [1, 0, 0.3], eR: [0.8, -0.6, -0.2], eL: [-0.8, -0.6, -0.2], fR: { x: 0.09 }, fL: { x: -0.09 } };
 const BOWED: Part = P(FIST_PALM, { pitch: 0.36, cPitch: 0.2, hPitch: 0.26, pz: -0.04 });
@@ -255,125 +271,182 @@ S["kms-bow"] = {
   ]),
 };
 
-const swing = (side: 1 | -1): Part => P(hand(side, [0.36, -0.1, 0.2], [0.3, -1, 0.3], [1, -0.5, -0.4]), hand(-side as 1 | -1, [-0.1, -0.12, 0.3], [-0.3, -1, 0.3], [0.4, -0.8, -0.4]), { cYaw: 0.15 * side, hYaw: 0.1 * side });
-S["kms-swing"] = {
-  len: 4,
-  groove: 0.8,
-  pose: keys(BASE, 4, [
-    [0, P(swing(1), guai(1)), "hit"],
-    [1, swing(1)],
-    [2, P(swing(-1), guai(-1)), "hit"],
-    [3, swing(-1)],
-  ]),
-  extra: (p, o) => twirl(p, o, 0.8),
+/** the arms hanging loose like a penguin's, the hands flapping at the hips */
+const flap = (p: number, o: Pose, k = 1) => {
+  const w = Math.cos(TAU * p) * k;
+  for (const h of ["hR", "hL"] as const) o[h] = [o[h][0], o[h][1] - 0.028 * w, o[h][2]];
+  const s = Math.cos(Math.PI * p) * k;
+  o.hRoll += 0.10 * s;
+  o.cRoll -= 0.05 * s;
+};
+S["kms-guai"] = {
+  len: 8,
+  groove: 0.9,
+  pose: keys(BASE, 8, [[0, LOOSE]]),
+  extra: (p, o) => {
+    rolling(p, o);
+    flap(p, o);
+  },
 };
 
-const THROW: Part = P({ hR: [0.58, 0.02, 0.22], hL: [0.3, -0.03, 0.36], pR: [1, 0, 0.3], pL: [1, 0, 0.3], eR: [1, -0.4, -0.3], eL: [0.2, -0.8, -0.3], cYaw: 0.2, hYaw: 0.18 }, guai(1));
+/** one arm out low to its side, the other's elbow up: both flung that way from the middle */
+const FLUNG = (side: 1 | -1): Part => P(own(side, [0.59, -0.26, 0.12], [0, -1, 0.2], [0.3, -0.2, -1]), own(-side as 1 | -1, [0.38, 0.07, 0.16], [0, -1, 0.2], [1, 0.4, -0.2]), { cRoll: -0.13 * side, hRoll: 0.07 * side, cYaw: 0.10 * side });
+const MIDDLE: Part = P({ hR: [0.05, -0.24, 0.29], hL: [-0.04, -0.29, 0.25] }, palms(0, -1, 0.2), elbows(0.9, -0.3, -0.3));
+/** the forearms one over the other in front of the chest, going round each other once a beat */
+function roll(p: number, o: Pose, k: number) {
+  if (k <= 0) return;
+  const a = TAU * p, r = 0.082;
+  const to = (v: V3, w: V3): V3 => [v[0] + (w[0] - v[0]) * k, v[1] + (w[1] - v[1]) * k, v[2] + (w[2] - v[2]) * k];
+  o.hR = to(o.hR, [-0.02, -0.13 + r * Math.sin(a), 0.285 + 0.8 * r * Math.cos(a)]);
+  o.hL = to(o.hL, [0.02, -0.13 - r * Math.sin(a), 0.285 - 0.8 * r * Math.cos(a)]);
+  o.pR = to(o.pR, [0, -1, 0.3]);
+  o.pL = to(o.pL, [0, -1, 0.3]);
+  o.eR = to(o.eR, [1, 0, -0.1]);
+  o.eL = to(o.eL, [-1, 0, -0.1]);
+}
+S["kms-swing"] = {
+  len: 8,
+  groove: 0.9,
+  pose: keys(BASE, 8, [
+    [0, FLUNG(1), "hit"],
+    [0.5, MIDDLE],
+    [1, FLUNG(-1), "hit"],
+    [1.5, MIDDLE],
+    [2, FLUNG(1), "hit"],
+    [2.5, MIDDLE],
+    [3, FLUNG(-1), "hit"],
+    [3.5, MIDDLE],
+    [7.4, MIDDLE],
+  ]),
+  extra: (p, o) => {
+    const { q } = at(p);
+    roll(p, o, ease((q - 3.45) / 0.45) * (1 - ease((q - 7.2) / 0.5)));
+    rolling(p, o);
+  },
+};
+
+/** both arms thrown up to the right: that one straight, the other fist by its shoulder; the body leaning away */
+const UP_THERE: Part = P(own(1, [0.51, 0.42, 0.11], [0.1, -0.5, 0.8], [0.6, -0.4, -0.6]), own(-1, [-0.13, 0.0, 0.225], [0, -0.7, -0.6], [0.9, -0.5, 0]), { cRoll: 0.16, hRoll: -0.10, hYaw: 0.22, cYaw: 0.12 });
+const WIND_UP: Part = P(own(-1, [0.38, -0.38, 0.10], [-0.5, -0.6, 0.3], [0.5, -0.1, -1]), own(1, [-0.14, -0.30, 0.25], [0, -0.6, -0.6], [1, -0.4, -0.2]), { cYaw: -0.22, cRoll: 0.05 });
 S["kms-roll-throw"] = {
   len: 8,
-  groove: 0.7,
+  groove: 0.9,
   pose: keys(BASE, 8, [
-    [0, P(feet(0.14), APART)],
-    [3.8, P(feet(0.14), APART)],
-    [4, THROW, "hit"],
-    [6, THROW],
-    [7.4, P(feet(0.14), APART)],
+    [-0.42 + 8, WIND_UP],
+    [0, UP_THERE, "hit"],
+    [3.4, UP_THERE],
+    [4, LOOSE],
+    [7.05, LOOSE],
   ]),
   extra: (p, o) => {
-    // 1-4: the hands roll round each other in front of the chest, twice
     const { q } = at(p);
-    // (out of it into the throw, and back into it for the next one, without a jump)
-    const k = q < 4 ? 1 - ease((q - 3.35) / 0.65) : ease((q - 7.4) / 0.6);
-    if (k <= 0) return;
-    const a = (TAU * q) / 2;
-    const r = 0.075;
-    const to = (v: V3, w: V3): V3 => [v[0] + (w[0] - v[0]) * k, v[1] + (w[1] - v[1]) * k, v[2] + (w[2] - v[2]) * k];
-    o.hR = to(o.hR, [0.05, -0.15 + r * Math.sin(a), 0.28 + r * Math.cos(a)]);
-    o.hL = to(o.hL, [-0.05, -0.15 + r * Math.sin(a + Math.PI), 0.28 + r * Math.cos(a + Math.PI)]);
-    o.pR = to(o.pR, [-0.6, -0.6, 0.6]);
-    o.pL = to(o.pL, [0.6, -0.6, 0.6]);
+    rolling(p, o);
+    if (q > 3.6 && q < 7.5) flap(p, o, ease((q - 3.6) / 0.4) * (1 - ease((q - 7.1) / 0.4)));
+    // (held up there, the arms bob with the knees)
+    else if (q < 3.6) o.hR = [o.hR[0], o.hR[1] - 0.03 * Math.cos(TAU * p) * ease(q / 0.3), o.hR[2]];
   },
 };
 
-S["kms-guai"] = {
-  len: 4,
+/** the wrists crossed at the neck, the elbows out; then the hands bloom out of it; flat; and the arms wide open */
+const AT_NECK: Part = P({ hR: [-0.125, 0.015, 0.205], hL: [0.125, -0.01, 0.165], pR: [0, -0.9, 0.4], pL: [0, -0.9, 0.4], eR: [1, 0.12, 0.25], eL: [-1, 0.12, 0.25] });
+const BLOOM: Part = P({ hR: [-0.075, 0.075, 0.33], hL: [0.075, 0.045, 0.285], pR: [0.15, 0.1, 1], pL: [-0.15, 0.1, 1], qR: [-0.72, 0.66, 0.15], qL: [0.72, 0.66, 0.15], eR: [1, -0.4, 0.1], eL: [-1, -0.4, 0.1] });
+const LEVEL: Part = P({ hR: [-0.10, -0.045, 0.255], hL: [0.10, 0.02, 0.31], pR: [0, -1, 0], pL: [0, -1, 0], eR: [1, 0.05, 0.1], eL: [-1, 0.05, 0.1] });
+const OPENED: Part = P(both(0.725, 0.0, 0.06), palms(0.7, -0.7, 0), fingers(0.5, 0.85, 0), elbows(0.1, -0.6, -1));
+S["kms-cross"] = {
+  len: 8,
   groove: 0.9,
-  pose: keys(BASE, 4, [
-    [0, P(LOOSE, guai(1), { cYaw: -0.08 }), "hit"],
-    [1, LOOSE],
-    [2, P(LOOSE, guai(-1), { cYaw: 0.08 }), "hit"],
-    [3, LOOSE],
+  pose: keys(BASE, 8, [
+    [0, P(AT_NECK, { hYaw: 0.42 }), "snap"],
+    [0.7, P(AT_NECK, { hYaw: 0.42 })],
+    [1, P(AT_NECK, { hYaw: -0.42 }), "snap"],
+    [1.6, P(AT_NECK, { hYaw: -0.36 })],
+    [2, BLOOM, "hit"],
+    [2.6, BLOOM],
+    [3, LEVEL, "hit"],
+    [3.4, LEVEL],
+    [4, OPENED, "hit"],
+    [7.4, OPENED],
   ]),
+  extra: (p, o) => {
+    const { q } = at(p);
+    rolling(p, o);
+    if (q > 4) {
+      const w = Math.cos(TAU * p) * ease((q - 4) / 0.3) * (1 - ease((q - 7.2) / 0.3));
+      for (const h of ["hR", "hL"] as const) o[h] = [o[h][0], o[h][1] - 0.035 * w, o[h][2]];
+    }
+  },
 };
 
-const UP_HIGH: Part = P(UP, { hR: [0.2, 0.52, 0.12], hL: [-0.2, 0.52, 0.12] });
+/** 花手: by the chin, wrist round wrist, the palms turning over; four on the right, four on the left */
 S["kms-open-up"] = {
   len: 8,
-  groove: 0.8,
+  groove: 0.9,
+  pose: (p) => {
+    const { q } = at(p);
+    const s = 1 - 2 * ease((q - 3.45) / 0.6) + 2 * ease((q - 7.45) / 0.55);
+    const a = TAU * p, r = 0.066;
+    const o = over(BASE, P(elbows(1, -0.45, -0.1), { cYaw: 0.20 * s, hYaw: -0.12 * s, hRoll: 0.10 * s }));
+    o.hR = [0.15 * s + 0.055, -0.02 + r * Math.sin(a), 0.30 + 0.6 * r * Math.cos(a)];
+    o.hL = [0.15 * s - 0.055, -0.02 - r * Math.sin(a), 0.30 - 0.6 * r * Math.cos(a)];
+    o.pR = [-0.4 * Math.sin(a), -Math.cos(a), 0.7];
+    o.pL = [0.4 * Math.sin(a), Math.cos(a), 0.7];
+    o.qR = [0.45, 0.75, 0.3];
+    o.qL = [-0.45, 0.75, 0.3];
+    return o;
+  },
+  extra: (p, o) => rolling(p, o),
+};
+
+/** 擦桌子: both hands flat, one a little over the other, pressing on a table off to one side */
+const WIPE = (side: 1 | -1): Part => P(own(side, [0.44, -0.10, 0.29], [0, -1, 0.05], [1, 0.05, -0.3], [0.75, 0.05, 0.6]), own(-side as 1 | -1, [-0.21, -0.02, 0.37], [0, -1, 0.05], [1, -0.05, 0.2], [-0.75, 0.05, 0.6]), { cYaw: 0.30 * side, cPitch: 0.07, py: -0.045, cRoll: -0.09 * side, hYaw: 0.05 * side });
+/** from one side to the other: down past the middle */
+const PAST: Part = P({ hR: [0.05, -0.36, 0.27], hL: [-0.04, -0.33, 0.24] }, palms(0, -1, 0.2), elbows(0.9, -0.2, -0.4), { cPitch: 0.10, py: -0.05 });
+const press = (p: number, o: Pose) => {
+  const w = 0.5 + 0.5 * Math.cos(TAU * p);
+  for (const h of ["hR", "hL"] as const) o[h] = [o[h][0], o[h][1] - 0.05 * w, o[h][2]];
+};
+S["kms-open-guai"] = {
+  len: 8,
+  groove: 0.9,
   pose: keys(BASE, 8, [
-    [0, P(OPEN, guai(1)), "hit"],
-    [1, OPEN],
-    [2, P(OPEN, guai(-1)), "hit"],
-    [3, OPEN],
-    [4, P(UP_HIGH, crossGuai(1)), "hit"],
-    [5, UP_HIGH],
-    [6, P(UP_HIGH, crossGuai(-1)), "hit"],
-    [7, UP_HIGH],
+    [0, WIPE(1), "hit"],
+    [3.3, WIPE(1)],
+    [3.6, PAST],
+    [4, WIPE(-1), "hit"],
+    [7.3, WIPE(-1)],
+    [7.6, PAST],
   ]),
   extra: (p, o) => {
-    if (at(p).q >= 4) twirl(p, o);
+    rolling(p, o);
+    press(p, o);
   },
 };
 
-S["kms-open-guai"] = {
-  len: 4,
-  groove: 0.9,
-  pose: keys(BASE, 4, [
-    [0, P(OPEN, guai(1)), "hit"],
-    [1, OPEN],
-    [2, P(OPEN, guai(-1)), "hit"],
-    [3, OPEN],
-  ]),
-};
-
-S["kms-cross"] = {
-  len: 4,
-  groove: 0.8,
-  pose: keys(BASE, 4, [
-    [0, P(X_ARMS, guai(1)), "hit"],
-    [1, X_OPEN, "snap"],
-    [2, P(X_ARMS, guai(-1)), "hit"],
-    [3, X_OPEN, "snap"],
-  ]),
-};
-
-/** 销手: a hand sweeps down from high on its side across the body */
-const sweepFrom = (side: 1 | -1): Part => P(hand(side, [0.45, 0.36, 0.15], [0.3, -1, 0.3], [1, 0.2, -0.3]), hand(-side as 1 | -1, [0.28, -0.38, 0.12], [-0.6, 0, 0.6], [0.6, -0.3, -0.8]));
-const sweepTo = (side: 1 | -1): Part => P(hand(side, [-0.1, -0.4, 0.22], [-0.3, -1, 0.3], [0.8, -0.3, -0.3]), hand(-side as 1 | -1, [0.28, -0.38, 0.12], [-0.6, 0, 0.6], [0.6, -0.3, -0.8]), { cYaw: -0.12 * side });
+/** wiped right, left, right, left; then ta-da: the arms flung open, the hands up, twice */
+const TADA: Part = P(both(0.68, 0.10, 0.12), palms(0, 0.7, 0.8), elbows(0.3, -0.9, -0.5), { hPitch: -0.08, cPitch: -0.05 });
+const HANDS_UP: Part = P(both(0.40, 0.17, 0.17), palms(0, 0, 1), fingers(0.2, 1, 0.1), elbows(0.8, -0.9, -0.2));
 S["kms-xiao"] = {
   len: 8,
-  groove: 0.7,
+  groove: 0.9,
   pose: keys(BASE, 8, [
-    [0, X_ARMS, "hit"],
-    [1, X_OPEN, "snap"],
-    [2, X_ARMS, "hit"],
-    [3, X_OPEN, "snap"],
-    [4, P(sweepFrom(1), guai(1)), "snap"],
-    [5, sweepTo(1), "hit"],
-    [6, P(sweepFrom(-1), guai(-1)), "snap"],
-    [7, sweepTo(-1), "hit"],
+    [0, WIPE(1), "hit"],
+    [0.5, PAST],
+    [1, WIPE(-1), "hit"],
+    [1.5, PAST],
+    [2, WIPE(1), "hit"],
+    [2.5, PAST],
+    [3, WIPE(-1), "hit"],
+    [3.5, P(HANDS_UP, both(0.22, 0.02, 0.27))],
+    [4, TADA, "hit"],
+    [5, HANDS_UP],
+    [6, TADA, "hit"],
+    [7, HANDS_UP],
+    [7.5, PAST],
   ]),
-};
-
-S["kms-slow-xiao"] = {
-  len: 8,
-  groove: 0.6,
-  pose: keys(BASE, 8, [
-    [0, P(sweepFrom(1), guai(-1)), "snap"],
-    [3.6, P(sweepTo(1), guai(-1)), "smooth"],
-    [4, P(sweepFrom(-1), guai(1)), "snap"],
-    [7.6, P(sweepTo(-1), guai(1)), "smooth"],
-  ]),
+  extra: (p, o) => {
+    rolling(p, o);
+    if (at(p).q > 4.2) o.hRoll += 0.10 * Math.cos(Math.PI * p);
+  },
 };
 
 // ---------- 最炫民族风: the square dance

@@ -6,7 +6,7 @@ import { songById } from "../../shared/songs";
 import { ROUTINES } from "../../shared/catalog";
 import { themeOf } from "../../shared/themes";
 import { tr } from "../common";
-import { danceName, songArtist } from "../words";
+import { danceName, routineFrom, songArtist } from "../words";
 import { bestStars } from "./best";
 import { cover, face } from "./pictures";
 import type { Mate } from "./view";
@@ -156,7 +156,7 @@ export function SongCard({ id, mine, who, onTap, wide }: { id: string; mine?: bo
       <span class="pick-text">
         {stars > 0 && <span class="pick-best" role="img" aria-label={tr(`最好 ${stars} 颗星`, `Best: ${stars} of 5 stars`)}>{Array.from({ length: 5 }, (_, k) => <Star key={k} on={k < stars} />)}</span>}
         <span class="pick-name">{danceName(id)}</span>
-        <span class="pick-meta">{s ? songArtist(s) : r ? (r.difficulty === "easy" ? tr("简单", "Easy") : r.difficulty === "medium" ? tr("普通", "Medium") : tr("难", "Hard")) : ""}</span>
+        <span class="pick-meta">{s ? songArtist(s) : r ? routineFrom(r) ?? (r.difficulty === "easy" ? tr("简单", "Easy") : r.difficulty === "medium" ? tr("普通", "Medium") : tr("难", "Hard")) : ""}</span>
       </span>
       {(who?.length ?? 0) > 0 && (
         <span class="pick-who" aria-label={tr(`${who!.length} 人想跳`, `${who!.length} want this`)}>
