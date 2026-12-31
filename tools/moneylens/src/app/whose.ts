@@ -80,8 +80,8 @@ export function savings(statement: ParsedStatement): boolean {
 
 /** The days two statements one after the other can lie apart; and those the first line can come after them, where a file names no period. */
 const NEAR = 4, LOOSE = 31;
-/** A balance that is a whole number of these (cents) is a round one. */
-const ROUND = 1_000;
+/** A balance that is a whole number of these (cents) is a round one; and an amount, of these: many an account puts by 50.00. */
+const ROUND = 1_000, ROUND_SUM = 5_000;
 
 /**
  * Is it a statement of the account this one is of? It carries on from it, opening with exactly what it closed with, the
@@ -126,13 +126,13 @@ function signOf(store: Store, statement: ParsedStatement, account: Account): Sig
   // (a card's file read without its kind can have its signs the other way round)
   const card = account.kind === "credit", size = (amount: number): number => (card ? Math.abs(amount) : amount), days = new Map<number, number[]>();
   for (const t of held) days.set(size(t.amount), [...(days.get(size(t.amount)) ?? []), dayNumber(t.posted)]);
-  const count = { both: 0, shared: 0, late: 0 };
+  const count = { both: 0, shared: 0, late: 0, odd: 0 };
   for (const line of lines) {
     if (!files.some((one) => line.posted >= one.from && line.posted <= one.to)) continue;
     const day = dayNumber(line.posted), of = days.get(size(line.amount)) ?? [], at = of.findIndex((other) => Math.abs(other - day) <= SHIFTS);
     if (at >= 0) of.splice(at, 1);
     count.both++;
-    if (at >= 0) count.shared++;
+    if (at >= 0) { count.shared++; if (line.amount % ROUND_SUM !== 0) count.odd++; }
     else if (!files.some((one) => line.posted >= one.from && day <= dayNumber(one.to) - SETTLES)) count.late++;
   }
   // the balance at the end of a day both cover: what the account's file closed with, less what came after that day
@@ -154,9 +154,9 @@ function signOf(store: Store, statement: ParsedStatement, account: Account): Sig
     puts: [...known].every(anyones), files: files.length, empty: held.length === 0 });
   // (and the account's lines of days inside the file's own, which the file would have)
   const inside = held.filter((t) => t.posted > on[0]! && t.posted < on.at(-1)!).length;
-  const { both, shared, late } = count, sure = both - late;
+  const { both, shared, late, odd } = count, sure = both - late;
   if (has.agree > has.differ || store.list("import").some((one) => one.account === account.id && carriesOn(statement, one))) return say("same", "balance");
-  if (shared >= 3 && shared * 4 >= sure * 3) return say("same", "lines");
+  if ((shared >= 3 && shared * 4 >= sure * 3) || (odd > 0 && shared === both)) return say("same", "lines");
   if ((sure >= 2 && shared * 4 < sure) || (!shared && (inside >= 3 || (has.differ >= 2 && !has.agree)))) return say("other");
   const further = !files.length || on.some((day) => files.every((one) => dayNumber(day) - dayNumber(one.to) >= BEYOND || dayNumber(one.from) - dayNumber(day) >= BEYOND));
   return say(has.differ > has.agree || (both + inside > 0 && !shared) || !further ? "unlike" : null);
