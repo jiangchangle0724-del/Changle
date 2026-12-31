@@ -70,8 +70,8 @@ SETTLE = """async ([shot, play]) => {
   const { Alone } = await import("/src/party/strike/play.ts");
   const sim = await import("/src/party/strike/sim.ts");
   s.stop();
-  s.pacer.off = true;
-  s.quality = 1;
+  s.pace.off = true;
+  s.pace.quality = 1;
   s.begin({ play: new Alone(shot.lay), here: [0], who: shot.lay.level });
   s.resize();
   const go = (n) => { for (let i = 0; i < n; i++) s.tick(1 / 60); };
@@ -117,8 +117,8 @@ LINK = """async () => {
   const { Alone } = await import("/src/party/strike/play.ts");
   const { LANE } = await import("/src/party/strike/sim.ts");
   s.stop();
-  s.pacer.off = true;
-  s.quality = 1;
+  s.pace.off = true;
+  s.pace.quality = 1;
   const lay = { seed: 21, n: 3, mode: 0, lead: 0.2, level: 2 };
   s.attract(new Alone(lay, () => lay));
   s.resize();

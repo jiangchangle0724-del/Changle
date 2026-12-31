@@ -16,8 +16,17 @@ export default async (h) => {
   await h.shot("1-menu");
   h.say(`behind the menu: ${await h.fps(3000)} pictures a second`);
 
-  await h.tap(".game-actions > .btn-primary");
-  h.check(await h.until(phase("play")), "it begins");
+  // (the first press on a page also wakes the sound, which takes a slow Mac long enough for the line about it to come up
+  // before the click does: then an iPhone sends none. So the first one goes where nothing changes)
+  await h.tap('.sk-who > [aria-pressed="true"]');
+  await h.wait(6000);
+  let begun = false;
+  for (let k = 0; k < 3 && !begun; k++) {
+    if (k) h.say("the press didn't begin it: once more");
+    await h.tap(".game-actions > .btn-primary");
+    begun = await h.until(phase("play"), 15000);
+  }
+  if (!h.check(begun, "it begins")) return h.shot("2-nothing");
   await h.wait(1500);
   await h.shot("2-count");
   // (past the count: the spout is loaded, and the caller has spoken)

@@ -28,7 +28,7 @@ changle.ca/g/strike-while-hot，2026-12-31 上线。一条石道两头各一座�
 ## 文件
 
 - 规则和物理 `site/src/party/strike/sim.ts`，电脑怎么打 `bots.ts`，网络 `net.ts`、`link.ts`、`together.ts`，一部手机的桌子 `play.ts`。
-- 画面 `stage.ts`（自己写的 WebGL2，没有用 three.js）、`sparks.ts`，导演 `scene.ts`，声音 `sound.ts`，播报 `call.ts` `lines.ts` `voice.ts`，字 `say.ts`，战报 `poster.ts`。
+- 画面 `stage.ts`（自己写的 WebGL2，没有用 three.js）、`sparks.ts`，导演 `scene.ts`，声音 `sound.ts`，手机画多快、画多细 `pace.ts`，播报 `call.ts` `lines.ts` `voice.ts`，字 `say.ts`，战报 `poster.ts`。
 - 页面：一部手机 `Strike.tsx`；一桌 `site/src/online/games/NetStrike.tsx`；大屏 `TvStrike.tsx`。样式都在 `strike.css`。
 - 桌子的规则 `site/src/shared/engine/games/strike.ts`、`shared/strike/rules.ts`；手机之间的信封 `shared/strike/wire.ts`；服务器转发 `site/worker/index.ts` 的 `strikeWire`。
 - 毛笔字是马善政体（OFL），只装了用到的那些字：加一个字要跑 `site/scripts/strike_font.py`。
@@ -46,7 +46,7 @@ changle.ca/g/strike-while-hot，2026-12-31 上线。一条石道两头各一座�
 
 ## 检查
 
-- `npx tsx tests/strike.test.ts`：规则、16 部手机在各种网络上（虚拟时间）、桌子、信封。`… net 40` 打印每种网络的数字。
+- `npx tsx tests/strike.test.ts`：规则、16 部手机在各种网络上（虚拟时间）、桌子、信封、快慢不同的手机画多快。`… net 40` 打印每种网络的数字。
 - `node scripts/strike_check.cjs 5 duel 11`：真页面走一整晚，5 部手机、大屏，再加 11 部没有页面的凑满 16；掉线、回来、主人的手机走了、打完记分。
 - `npx tsx scripts/strike_relay.ts 16`：16 部全走服务器。
 - `node scripts/strike_live_check.cjs`：线上的 changle.ca 走一遍（卡片、一部手机、三部手机加大屏），不算进统计。

@@ -10,6 +10,7 @@ import { screenTurn, upOf } from "../sensors";
 import { newMind, think, type Mind } from "./bots";
 import { caller } from "./call";
 import type { Shown } from "./net";
+import { Pace } from "./pace";
 import type { Play } from "./play";
 import { BIG } from "./say";
 import {
@@ -99,13 +100,14 @@ type Party = { q: number; by: number; x: number; end: number; hits: number; last
 type Said = Omit<Word, "x" | "w" | "fade"> & { wide: number; tall: number; stay: number; key: string };
 
 const HAND_LIMIT = TURN;
+/** A menu or a result that has stood there this long (s) gets thirty pictures a second: nobody looks that closely any more, and the phone stays cool. */
+const IDLE = 12;
 const WAIT_MANY = 2.3;
 const WAIT_FEW = 1.7;
 
 export class Scene {
   hud: Hud = { phase: "attract", mode: 0, n: 1, score: [0, 0], win: 3, clock: null, hp: 100, lives: 3, five: [], load: "", line: "", tip: "", mine: null };
-  /** the smallest and largest share of the screen's points it paints: kept while the phone is quick enough */
-  quality = 1;
+  readonly pace = new Pace(() => this.resize());
 
   private readonly canvas: HTMLCanvasElement;
   private readonly o: SceneOptions;
@@ -171,7 +173,7 @@ export class Scene {
   private next = 0;
   private last = 0;
   private lost = 0;
-  private readonly pacer = { avg: 16, n: 0, base: 0, miss: 0, off: false };
+  private idle = 0;
   private readonly undo: (() => void)[] = [];
 
   constructor(canvas: HTMLCanvasElement, o: SceneOptions) {
@@ -209,6 +211,7 @@ export class Scene {
   attract(play: Play) {
     this.lay({ play, here: [], who: 1 });
     this.phase = "attract";
+    this.idle = 0;
     this.words = [];
     this.fx.clear();
     this.smith.stop();
@@ -1073,7 +1076,7 @@ export class Scene {
     });
   }
 
-  /* ---------------- the loop, and the pace: a slow phone gets fewer points, never fewer pictures ---------------- */
+  /* ---------------- the loop ---------------- */
 
   resize() {
     const { canvas, art } = this;
@@ -1087,26 +1090,7 @@ export class Scene {
       if (this.g) this.aspect();
       if (this.hud.mine) this.where();
     }
-    art?.size(w, h, Math.max(0.5, most * this.quality));
-  }
-  private guard(ms: number) {
-    const p = this.pacer;
-    if (p.off) return;
-    p.avg += (ms - p.avg) * 0.06;
-    if (++p.n < 45 || p.avg < 21) return;
-    if (p.base && p.avg > p.base * 0.9 && ++p.miss > 1) {
-      // fewer points did not help: the phone itself is holding 30 pictures a second (low-power mode), so give them back
-      this.quality = 1;
-      p.off = true;
-      this.resize();
-      return;
-    }
-    p.base = p.avg;
-    p.n = 0;
-    if (this.quality > 0.45) {
-      this.quality *= 0.84;
-      this.resize();
-    }
+    art?.size(w, h, Math.max(0.5, most * this.pace.quality));
   }
   start() {
     this.running = true;
@@ -1123,10 +1107,13 @@ export class Scene {
     if (!this.running) return;
     this.next = requestAnimationFrame(this.frame);
     const ms = now - this.last;
-    if (ms <= 0) return;
+    const rest = this.idle > IDLE;
+    if (!this.pace.due(ms, rest)) return;
     this.last = now;
-    if (ms < 200) this.guard(ms);
+    this.idle = this.phase === "attract" || this.phase === "done" ? this.idle + ms / 1000 : 0;
+    const t = performance.now();
     this.step(clamp(ms / 1000, 0.001, 0.05));
+    this.pace.drew(ms, performance.now() - t, rest);
   };
   /** One picture's worth. */
   step(dt: number) {

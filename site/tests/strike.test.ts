@@ -1,9 +1,10 @@
 /* 趁热打铁 · Strike While Hot: the rules (the same table on every phone, nothing lost, every way to play comes to an
-   end), sixteen phones on every kind of network, in virtual time with the real code, and a table of them (who stands
-   where, whose phone hands the hands round, how it ended).
+   end), sixteen phones on every kind of network, in virtual time with the real code, a table of them (who stands
+   where, whose phone hands the hands round, how it ended), and the pace of quick and slow phones.
    Run with `npx tsx tests/strike.test.ts`; with `npx tsx tests/strike.test.ts net 40` the figures of each network. */
 import { newMind, think } from "../src/party/strike/bots";
 import { HubSide, Rewind, Seat, type Shown } from "../src/party/strike/net";
+import { Pace } from "../src/party/strike/pace";
 import * as S from "../src/party/strike/sim";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { ONLINE_GAMES, type Action, type PenaltyEvent, type StrikeView } from "../src/shared/protocol";
@@ -571,6 +572,74 @@ if (!process.argv[2] || process.argv[2] === "wire") {
   ok(isWire(sealWire(TALK, 1, [1], body)) && !isWire(new Uint8Array([0x53, 1, 2, 3, 4, 5, 6, 7, 8]).buffer), "ours are told from the DJ's songs");
   ok(openWire(sealWire(3, 1, [1], body)) === null && openWire(new ArrayBuffer(0)) === null && openWire(new Uint8Array([0x54, 1]).buffer) === null, "anything else is none");
   ok(openWire(sealWire(GAME, 1, [1], new Uint8Array(16_384))) !== null && openWire(sealWire(GAME, 1, [1], new Uint8Array(16_385))) === null && openWire(sealWire(TALK, 1, [1], new Uint8Array(6_001))) === null, "nor one that is too long");
+}
+
+/* ---------------- the pace (party/strike/pace.ts): made-up phones ---------------- */
+if (!process.argv[2] || process.argv[2] === "pace") {
+  type Phone = {
+    /** ms a picture needs at all its points, and whatever its points */
+    points: number;
+    fixed: number;
+    /** how often the glass can show one, a second */
+    hz?: number;
+    /** ms of it that the page itself is busy with (as long as the picture takes, if not said) */
+    took?: number;
+    /** something else keeps it busy for so many seconds at first */
+    busy?: number;
+  };
+  const phone = ({ points, fixed, hz = 60, took, busy = 0 }: Phone) => {
+    const gap = 1000 / hz;
+    let now = 0;
+    let last = 0;
+    let free = 0;
+    const p = new Pace(() => {});
+    /** pictures a second, and how unevenly they come (ms) */
+    return Object.assign(p, {
+      run(secs: number, rest = false) {
+        const at: number[] = [];
+        for (const end = now + secs * 1000; now < end; ) {
+          now = Math.max(now + gap, Math.ceil(free / gap - 1e-6) * gap);
+          const ms = now - last;
+          if (!p.due(ms, rest)) continue;
+          last = now;
+          const cost = points * p.quality ** 2 + fixed + (now < busy * 1000 ? 25 : 0);
+          free = now + cost;
+          at.push(now);
+          p.drew(ms, took ?? cost, rest);
+        }
+        const gaps = at.slice(1).map((x, i) => x - at[i]);
+        const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+        return { fps: at.length / secs, uneven: Math.sqrt(gaps.reduce((a, b) => a + (b - mean) ** 2, 0) / gaps.length) };
+      },
+    });
+  };
+  const near = (x: number, to: number) => Math.abs(x - to) < 2;
+  const quick = phone({ points: 6, fixed: 3 });
+  ok(near(quick.run(10).fps, 60) && quick.quality === 1, "a quick phone draws sixty, with all its points");
+  ok(near(quick.run(5, true).fps, 30) && near(quick.run(5).fps, 60) && quick.quality === 1, "thirty where nobody looks, and sixty again when they play");
+  ok(near(phone({ points: 4, fixed: 2, hz: 120 }).run(10).fps, 120), "a glass that can show more gets more");
+  const mid = phone({ points: 20, fixed: 5, took: 5 });
+  mid.run(6);
+  ok(near(mid.run(5).fps, 60) && mid.quality > 0.65, `a middling one draws sixty with fewer points (${mid.quality.toFixed(2)})`);
+  const weak = phone({ points: 40, fixed: 6 });
+  weak.run(10);
+  ok(near(weak.run(5).fps, 60) && weak.quality >= 0.42, `a weak one with fewer still (${weak.quality.toFixed(2)})`);
+  const poor = phone({ points: 80, fixed: 12 });
+  poor.run(12);
+  const even = poor.run(6);
+  ok(near(even.fps, 30) && even.uneven < 1, `one that can't: thirty, evenly (${even.fps.toFixed(0)}, ${even.uneven.toFixed(1)} ms)`);
+  const saver = phone({ points: 4, fixed: 3, hz: 30 });
+  saver.run(16);
+  ok(near(saver.run(5).fps, 30) && saver.quality === 1, "low-power mode: thirty, and it has its points back");
+  const late = phone({ points: 6, fixed: 3, busy: 9 });
+  late.run(9);
+  ok(late.half, "one that was busy when it began draws thirty meanwhile");
+  late.run(13);
+  ok(near(late.run(5).fps, 60) && !late.half, "and sixty soon after");
+  const full = phone({ points: 2, fixed: 12, took: 15.5 });
+  full.run(12);
+  const calm = full.run(8);
+  ok(full.half && calm.fps < 33, `one that does nothing but draw leaves time for the finger (${calm.fps.toFixed(0)})`);
 }
 
 if (failures) {
