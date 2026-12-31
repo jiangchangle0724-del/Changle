@@ -74,7 +74,7 @@ test("from a shop's page and a good's to the site's owner, who stops the shop, p
 
 test("a problem with an order nobody at the shop has answered in two days may be told to the site", async ({ browser, request }) => {
   const { id } = await start(request);
-  const { order: mine } = await order(request, id, { name: "王小美", phone: "604 555 0186" });
+  const { order: mine } = await order(request, id, { name: "王小美", phone: "604 555 0186" }, [["五常大米", 1000], ["土鸡蛋", 1000]]);
   for (const move of [{ do: "confirm" }, { do: "picked", on: true }]) expect((await request.post(`/tuan/api/my/orders/${mine.code}`, { headers: as(SESSION.leader), data: move })).ok()).toBe(true);
   const page = await phone(browser, { extraHTTPHeaders: NET });
   // (two days on, as the page is told it: the problem was sent three days ago)
@@ -83,7 +83,7 @@ test("a problem with an order nobody at the shop has answered in two days may be
     if (route.request().method() !== "GET") return route.continue();
     const res = await route.fetch();
     const body = await res.json();
-    if (body.order?.issue) body.order.issue.at -= days * 86_400_000;
+    if (body.issue) body.issue.at -= days * 86_400_000;
     await route.fulfill({ response: res, json: body });
   });
   await page.goto(`/tuan/o/${mine.code}`);

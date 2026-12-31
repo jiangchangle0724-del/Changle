@@ -1834,6 +1834,24 @@ days are asked about a day at a time.
   that didn't go through stays on it, to be tried again, and those done want nothing more (told again of the same amount, nobody's
   left without). After it there's a text for the group chat, with their places in the list and no names.
 
+## 告诉温村好物
+
+A buyer tells the site itself that something's wrong with a shop, as on any marketplace (T201; `src/engine/reports.ts`,
+`src/server/reports.ts`, `migrations/0108_reports.sql`). What's wrong with an order is the shop's to put right (订单有问题); this is for
+what the shop won't, or can't: it isn't who it says it is, it took money and sent nothing, its photos are somebody else's, what it
+sells isn't safe, it's abusive, or it doesn't answer.
+
+* **The ways in** (`ui/ReportDoor.tsx`): a quiet line at the foot of a shop's page and of a good's, not on an example's; and under a
+  problem with an order that its shop hasn't answered in two days. One reason, a few words (needed for 别的), and how to be answered,
+  if they'd like to be.
+* **Who sees it**: the site's owner alone, under 站长 (有人反映), and an email says that there is one, about which shop and why, without
+  the words or who sent them. The shop isn't told. They're deleted after half a year.
+* **What's done about it**: 处理好了 takes it off the list. 先停掉这家店, asked twice, stops the shop there and then: its page stays and
+  nobody can order; its own people see that it's been stopped and where to write; 让它重新开张 puts it back.
+
+`POST /tuan/api/shops/<slug>/report` and `POST /tuan/api/orders/<code>/report` (`{ why, words, reach, good? }`); the owner's are
+`GET /tuan/api/owner/reports` and `POST …/<id>` with `{ do: "close" | "stop" | "open" }`.
+
 ## 订单留言
 
 As a delivery app's order has a way to write to the other side (Steve's "继续", 2026-12-24, T144; `src/engine/talk.ts`,
