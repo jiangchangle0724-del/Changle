@@ -8,7 +8,7 @@ import { ROUTINES, METRONOME_ID } from "../../shared/catalog";
 import { lookAt, lookName } from "../../shared/looks";
 import type { Results, Team } from "../../shared/protocol";
 import { buildShow, type Mode } from "../../shared/show";
-import { HOT, SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
+import { EXERCISES, HOT, SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { Hall } from "../hall";
@@ -186,18 +186,19 @@ export function Shelves({ v, d }: P) {
     ids.length > 0 && (
       <section class="shelf" key={title}>
         <h2 class="shelf-title">{title}{note && <span>{note}</span>}</h2>
-        <div class="shelf-row">
+        <div class={`shelf-row${ids.length === 2 ? " is-two" : ""}`}>
           {ids.map((id) => <SongCard key={id} id={id} mine={!host && mine === id} who={who(id)} onTap={() => tap(id)} />)}
         </div>
       </section>
     );
-  // (what everybody's dancing has a row of its own: nowhere else)
-  const ids = (f: (s: Song) => boolean) => SONGS.filter((s) => f(s) && !HOT.includes(s.id)).map((s) => s.id);
+  // (what everybody's dancing has a row of its own, and so have the school exercises: nowhere else)
+  const ids = (f: (s: Song) => boolean) => SONGS.filter((s) => f(s) && !HOT.includes(s.id) && !EXERCISES.includes(s.id)).map((s) => s.id);
   const newYear = row(tr("过年就跳这些", "For the New Year"), "", ids((s) => !!s.festive));
   return (
     <div class="shelves picker">
       {host && row(tr("大家想跳", "Asked for"), "", wanted)}
-      {row(tr("全网都在跳", "Viral right now"), tr("还有小时候天天做的那套", "and a schoolyard classic"), HOT)}
+      {row(tr("全网都在跳", "Viral right now"), "", HOT)}
+      {row(tr("第三套广播体操", "China's morning exercises"), tr("小时候天天做的那几套", ""), EXERCISES)}
       {festive && newYear}
       {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive))}
       {row(tr("派对金曲", "Party anthems"), tr("MV 里的招牌动作", "the moves from the videos"), ids((s) => !!s.anthem))}
@@ -273,7 +274,7 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
   const song = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const title = song ? songTitle(song) : r ? routineName(r) : (danceName(id) ?? "");
-  const hot = id === "song-qi-cai-yang-guang" ? tr("童年回忆", "Schoolyard classic") : HOT.includes(id) ? tr("全网都在跳", "Viral") : null;
+  const hot = EXERCISES.includes(id) ? tr("童年回忆", "Schoolyard classic") : HOT.includes(id) ? tr("全网都在跳", "Viral") : null;
   const tags = song ? [hot ?? (song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("MV 招牌动作", "Moves from the video") : tr("原版舞", "Its own dance")), difficultyName(song.difficulty)] : r ? [...(hot ? [hot] : []), difficultyName(r.difficulty)] : [];
   const n = ([0, 1] as const).map((t) => v.mates.filter((m) => m.team === t).length);
   const go = (m: Mode, label: string, note: string, cls: string) => {

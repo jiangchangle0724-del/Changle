@@ -28,6 +28,7 @@
 // Happy, Dance Monkey, Despacito and 24K Magic made way for songs with a dance of their own
 // (2026-11-12). 極楽浄土's album video is a still picture: its band's dance video is used instead.
 import type { Difficulty } from "../../../party-base/src/index";
+import { otherSide } from "./exercise";
 
 export interface Song {
   id: string;
@@ -101,6 +102,24 @@ const QCYG_SECTION = (id: string, second: Step[] = [[`gb-${id}-2`, 8], [`gb-${id
   const once: Step[] = [[`gb-${id}-1`, 8], [`gb-${id}-1-r`, 8], ...second];
   return [...once, ...once];
 };
+/**
+ * 舞动青春 and 放飞理想, for the secondary schools: a section is sixteen counts to the left (two figures, one after
+ * the other), the same sixteen to the right, and all of it again.
+ */
+const SIXTEENS = (a: string, b: string): Step[] => {
+  const once: Step[] = [[a, 8], [b, 8], [otherSide(a), 8], [otherSide(b), 8]];
+  return [...once, ...once];
+};
+const WDQC: Step[] = [
+  ["wd-ready-1", 8], ["wd-ready-1-r", 8], ["wd-ready-2", 8], ["wd-ready-2-r", 8],
+  ...["stretch", "chest", "kick", "side", "twist", "bend", "jump"].flatMap((id) => SIXTEENS(`wd-${id}-1`, `wd-${id}-2`)),
+  ["wd-calm-1", 8], ["wd-calm-1-r", 8], ["wd-calm-2", 8], ["wd-calm-2-r", 8], ["wd-calm-3", 8], ["wd-calm-4", 8], ["wd-calm-3-r", 8], ["wd-calm-4-r", 8],
+];
+const FFLX: Step[] = [
+  ["ff-ready-1", 8], ["ff-ready-2", 8], ["ff-ready-1-r", 8], ["ff-ready-2-r", 8],
+  ...["stretch", "chest", "kick", "side", "twist", "bend", "jump"].flatMap((id) => SIXTEENS(`ff-${id}-1`, `ff-${id}-2`)),
+  ["ff-calm-1", 8], ["ff-calm-1", 8], ["ff-calm-2", 8], ["ff-calm-3", 8], ["ff-calm-1-r", 8], ["ff-calm-1-r", 8], ["ff-calm-2-r", 8], ["ff-calm-3-r", 8], ["ff-calm-4", 8],
+];
 const QCYG: Step[] = [
   ["gb-ready-1", 8], ["gb-ready-2", 8], ["gb-ready-3", 8], ["gb-ready-4", 8],
   ...["stretch", "chest", "kick", "side", "twist", "bend"].flatMap((id) => QCYG_SECTION(id)),
@@ -686,10 +705,10 @@ export const SONGS: readonly Song[] = [
   },
   {
     id: "song-qi-cai-yang-guang",
-    title_zh: "第三套广播体操",
-    title_en: "Morning Exercises",
-    artist_zh: "七彩阳光 · 小学版",
-    artist_en: "China's schools",
+    title_zh: "七彩阳光",
+    title_en: "Colorful Sunshine",
+    artist_zh: "小学 · 第三套广播体操",
+    artist_en: "Morning exercises, primary school",
     videoId: "d45yMlMZFkc",
     // (the teaching film, music and counting as every school played it; "预备节" ends at 19.8 s. Each
     // section goes at a speed of its own: measured in the video three ways, 2026-12-30: the music's
@@ -704,6 +723,36 @@ export const SONGS: readonly Song[] = [
     dance: QCYG,
     // (one from each half of it: enough to have the hang of the whole)
     teach: ["gb-stretch-1", "gb-chest-1", "gb-kick-1", "gb-side-2", "gb-bend-1", "gb-jump-2"],
+    difficulty: "medium",
+  },
+  {
+    id: "song-wu-dong-qing-chun",
+    title_zh: "舞动青春",
+    title_en: "Dancing Youth",
+    artist_zh: "中学 · 第三套广播体操",
+    artist_en: "Morning exercises, secondary school",
+    videoId: "T92MNRZHV1Y",
+    bpm: 130,
+    firstBeatMs: 19800,
+    beats: 544,
+    tempos: [[0, 130, 19800]],
+    dance: WDQC,
+    teach: ["wd-stretch-1", "wd-chest-2", "wd-kick-1", "wd-side-1", "wd-twist-1", "wd-jump-1"],
+    difficulty: "medium",
+  },
+  {
+    id: "song-fang-fei-li-xiang",
+    title_zh: "放飞理想",
+    title_en: "Let Dreams Fly",
+    artist_zh: "中学 · 第三套广播体操",
+    artist_en: "Morning exercises, secondary school",
+    videoId: "9Zow4nWG0kE",
+    bpm: 130,
+    firstBeatMs: 19800,
+    beats: 552,
+    tempos: [[0, 130, 19800]],
+    dance: FFLX,
+    teach: ["ff-stretch-1", "ff-chest-2", "ff-kick-1", "ff-side-1", "ff-twist-2", "ff-jump-1"],
     difficulty: "medium",
   },
   {
@@ -1109,10 +1158,12 @@ export function songDrift(song: Song, beat: number): number {
 }
 
 /**
- * What everybody's dancing (Steve, 2026-12-26): 科目三, 闪身步·浪子踢球 (a practice dance: catalog.ts) and the
- * school exercises. A row of their own on the phones, over the rest, and the first things the coach shows in the lobby.
+ * What everybody's dancing (Steve, 2026-12-26): 科目三 and 闪身步·浪子踢球 (a practice dance: catalog.ts). A row of
+ * their own on the phones, over the rest, and the first things the coach shows in the lobby.
  */
-export const HOT: readonly string[] = [`${SONG_PREFIX}yi-xiao-jiang-hu`, "flash-step", `${SONG_PREFIX}qi-cai-yang-guang`];
+export const HOT: readonly string[] = [`${SONG_PREFIX}yi-xiao-jiang-hu`, "flash-step"];
+/** 第三套全国中小学生广播体操, the three of it side by side (Steve, 2026-12-31): the next row. */
+export const EXERCISES: readonly string[] = [`${SONG_PREFIX}qi-cai-yang-guang`, `${SONG_PREFIX}wu-dong-qing-chun`, `${SONG_PREFIX}fang-fei-li-xiang`];
 
 /** In December, January and February the New Year songs come first. */
 export const festiveSeason = (month: number) => month === 11 || month === 0 || month === 1;

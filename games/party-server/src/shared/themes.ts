@@ -43,6 +43,9 @@ const THEMES: Record<string, Theme> = {
   "song-celebration": { a: "#ff8fb8", b: "#5a2fd0", neon: "#ffd24a", weather: "confetti" },
   // the school playground on a clear morning
   "song-qi-cai-yang-guang": { a: "#7cc4ff", b: "#2a7a4f", neon: "#ffd84a", weather: "bubbles" },
+  // the running track in the afternoon sun; the first light, before the first lesson
+  "song-wu-dong-qing-chun": { a: "#ffc65c", b: "#c9472f", neon: "#8dffb0", weather: "confetti" },
+  "song-fang-fei-li-xiang": { a: "#ffb1a3", b: "#4650bd", neon: "#fff0a8", weather: "stars" },
   // the practice dances: a morning in the square, a sunny chair, a yangge fair, a pop class, the square at
   // night, a trip through the years, and 花鼓灯
   "square-easy": { a: "#54d8c4", b: "#1c5fa8", neon: "#ffe14a", weather: "petals" },
