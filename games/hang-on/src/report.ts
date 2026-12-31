@@ -157,6 +157,8 @@ export function installReports(ctx: () => ReportContext): void {
     // 别人代码里的错（栈里没有游戏自己的一行）由他们自己报
     if (err && !stack && !(typeof DOMException !== 'undefined' && r instanceof DOMException)) return;
     const msg = err ? `${err.name}: ${err.message}` : typeof r === 'string' ? r : 'unhandled rejection';
+    // （从桌子那页换过来、换回去，浏览器自己那个换页的动画没做成：没事）
+    if (/ViewTransition|Transition was (aborted|skipped)/.test(msg)) return;
     send('rejection', msg, stack);
   });
 
