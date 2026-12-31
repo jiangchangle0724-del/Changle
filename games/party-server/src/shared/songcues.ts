@@ -43,36 +43,8 @@ const PUNCHES: Line[] = [
   [4, 4, "收回来", "Back"],
   AGAIN,
 ];
-const GALLOP: Line[] = [
-  [1, 1, "右脚踩", "Right"],
-  [2, 2, "左脚踩", "Left"],
-  [3, 3, "右脚踩", "Right"],
-  [4, 4, "右脚再小跳一下，左脚离地", "Hop on the right again, left foot up"],
-  [5, 5, "左脚踩", "Left"],
-  [6, 6, "右脚踩", "Right"],
-  [7, 7, "左脚踩", "Left"],
-  [8, 8, "左脚再小跳一下，右脚离地", "Hop on the left again, right foot up"],
-];
 
 export const SONG_PARTS: Readonly<Record<string, Parts>> = {
-  // ---------- 江南Style
-  "horse-ride": {
-    cue: "right left right hop left right left hop",
-    feet: GALLOP,
-    hands: [[1, 8, "两只手腕交叉在胸前，一拍往下压一次，像拉缰绳", "Wrists crossed at your chest, both fists pressing down once a beat, like tugging the reins"]],
-    slip: ["脚乱了？记住：右左右右、左右左左。同一只脚连踩两下，就换边", "Feet in a tangle? Right-left-right-right, left-right-left-left: the same foot twice, then it's the other side's turn"],
-  },
-  "horse-lasso": {
-    cue: "right left right hop left right left hop",
-    feet: GALLOP,
-    hands: [[1, 8, "右手举过头顶转圈，一拍一圈；左小臂横在胸前", "Circle your right hand over your head, once a beat; left forearm flat across your chest"]],
-  },
-  "sexy-lady": { cue: "right left right left", slip: ["顶不出去？先把膝盖弯一点，胯就松开了", "Hips won't go? Bend your knees a little and they loosen up"] },
-  "disco-point": { cue: "sky sky sky sky wave wave wave wave" },
-  "gangnam-strut": { cue: "right tap left tap" },
-  "gangnam-bounce": { cue: "bounce pop bounce pop" },
-  "hey-point": { cue: "right left right hey left right left hey" },
-  "gangnam-pose": { cue: "kick hold _ _ _ _ _ _" },
   // ---------- Macarena
   "macarena-arms": { cue: "right left flip flip shoulder shoulder head head", slip: ["总是慢一拍？别等手放好了才想下一个，先记顺序：伸、伸、翻、翻、肩、肩、头、头", "Always a beat behind? Learn the order first: out, out, flip, flip, shoulder, shoulder, head, head"] },
   "macarena-hips": { cue: "hip hip pocket pocket roll roll roll hop" },
@@ -188,29 +160,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "aini-jianzi": { cue: "kick kick", slip: ["踢不起来？不用踢高，脚心往上翻一下，像把毽子轻轻一垫", "Can't get it up? Low is fine: just turn the sole up, as if tapping the shuttlecock"] },
   "aini-skip-turn": { cue: "turn turn turn turn right left right left" },
   "aini-heart": { cue: "right _ left _" },
-  // ---------- APT.
-  "apt-stack": { cue: "right left right left right left hold down", slip: ["叠乱了？每次都是最下面那只拳头挪到最上面", "Lost the order? It's always the bottom fist that goes to the top"] },
-  "apt-drum": { cue: "right left right left right left clap up" },
-  "apt-rlr-clap": { cue: "right left right clap left right left clap" },
-  "apt-climb": { cue: "right left right left open _ _ _" },
-  "apt-headphones": {
-    cue: "right home left home clap left right left",
-    feet: [
-      [1, 1, "右脚往右迈一步", "Step out to the right"],
-      [2, 2, "收回来", "Bring it home"],
-      [3, 3, "左脚往左迈一步", "Step out to the left"],
-      [4, 4, "收回来", "Bring it home"],
-      [5, 8, "站住，胯跟着拍子左右晃", "Stay there, hips swaying with the beat"],
-    ],
-    hands: [
-      [1, 1, "右手往右伸出去", "Right hand out to the right"],
-      [2, 2, "收回来", "Back"],
-      [3, 3, "左手往左伸出去", "Left hand out to the left"],
-      [4, 4, "收回来", "Back"],
-      [5, 5, "在右边拍一下手", "One clap over to the right"],
-      [6, 8, "双手捂住耳朵，像戴着耳机", "Hands over your ears, like headphones"],
-    ],
-  },
   // ---------- Cupid Shuffle
   "cupid-right": { cue: "right together right together right together right tap", slip: ["最后一下别踩实：左脚只点一下地，下一拍它要往左走", "Don't stand on the last one: the left foot only taps, because it goes next"] },
   "cupid-left": { cue: "left together left together left together left tap", slip: ["最后一下右脚只点一下地，下一拍它要踢", "The last one is only a tap with the right foot: it kicks next"] },

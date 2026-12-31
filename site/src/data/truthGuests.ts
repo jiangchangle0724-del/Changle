@@ -41,7 +41,7 @@ export const DANCE_SONGS: Record<string, DanceSong> = {
   "song-qi-cai-yang-guang": song("广播体操", "Morning Exercises", "七彩阳光", 130, "#7cc4ff", "#2a7a4f", "#ffd84a"),
   "flash-step": song("闪身步", "Flash Step", "安徽花鼓灯", 126, "#ff5a45", "#6e0f2a", "#ffc23d"),
   "song-macarena": song("Macarena", "Macarena", "Los del Río", 103, "#22c9c0", "#6a2fb8", "#ffd23d"),
-  "song-apt": song("APT.", "APT.", "ROSÉ & Bruno Mars", 74.5, "#ff7ab0", "#b3123f", "#ffe14a"),
+  "song-apt": song("APT.", "APT.", "ROSÉ & Bruno Mars", 149, "#ff7ab0", "#b3123f", "#ffe14a"),
   "song-zui-xuan-min-zu-feng": song("最炫民族风", "Zui Xuan Min Zu Feng", "凤凰传奇", 127, "#2fd08f", "#0f5c7a", "#ffc83d"),
   "song-ymca": song("Y.M.C.A.", "Y.M.C.A.", "Village People", 127, "#ffb347", "#d8401f", "#7ff0ff"),
   "song-hai-cao-wu": song("海草舞", "Seaweed Dance", "萧全", 128, "#2ed3d9", "#0f4fb8", "#b6e83a"),

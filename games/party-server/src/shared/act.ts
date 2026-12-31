@@ -25,7 +25,7 @@ const CUTS: Record<string, Cut> = {
   // 骑马、甩绳、骑马、甩绳、Sexy Lady……: the whole chorus
   "song-gangnam-style": { from: 148, beats: 64, teach: ["horse-ride", "horse-lasso"] },
   // from its very first words: 아파트, 아파트
-  "song-apt": { from: 0, beats: 40, teach: ["apt-stack", "apt-drum"] },
+  "song-apt": { from: 96, beats: 64, teach: ["apt-monkey", "apt-stack"] },
   "song-ai-ni": { from: 104, beats: 64, teach: ["aini-jianzi", "aini-wings"] },
   // twice round, from where it's sung: to the right, to the right
   "song-cupid-shuffle": { from: 128, beats: 64, teach: ["cupid-right", "cupid-kick"] },

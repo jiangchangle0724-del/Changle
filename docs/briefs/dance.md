@@ -9,7 +9,7 @@
 ## 文件
 
 - 房间和页面（Worker `party`）：`games/party-server/`
-  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`（七彩阳光）、`exercise-wd.ts`（舞动青春）、`exercise-ff.ts`（放飞理想），怎么写见 `figure.ts`；哪几拍站着不动 `held.ts`（不扣分）
+  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；照视频整首编的舞（江南Style、APT.）：动画 `src/client/coach/dances/`（怎么写见 `routine.ts`），字 `src/shared/dances/`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`（七彩阳光）、`exercise-wd.ts`（舞动青春）、`exercise-ff.ts`（放飞理想），怎么写见 `figure.ts`；哪几拍站着不动 `held.ts`（不扣分）
   - 老师的声音：`src/client/speech.ts`（什么时候说什么）、`voice.ts`（放）、`assets/voice/`（录好的，10 MB）、`voice-times.ts`（每个字在哪）；改了动作的字要重录：`scripts/voice-lines.ts`、`scripts/voice.py`（开头写着怎么跑；漏了测试会说）
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；七支练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
@@ -32,7 +32,7 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（251 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（252 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
 - 手机上每个能点的东西都在屏幕里、字不断成一个一个的：`games/party-server/scripts/fit-check.cjs`（主人、别人、一台手机自己跳，每个画面 × 6 种屏幕 × 中英文，6 分钟）。改了手机页的字或样式就跑一遍
 - 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone 的 Safari：PR 上贴标签 `party-look`
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
@@ -237,6 +237,12 @@
   - 三套一起改好的：手臂往上举时会弯（被「伸不到那么远」和夸张系数挤的），现在笔直；踢腿是直腿；第一拍胯会晃一下、八拍循环的接缝处脚跟会跳一下，都没有了。
   - 云端的浏览器放不了 YouTube，但放得了 B 站：同一部片子在 B 站有（BV1qE411s7yr），画面和时间都对得上，所以这次没用 Steve 的电脑。
   - 第三套一共四个版本，还差小学的《希望风帆》，他没要，要了再加。
+- 12-31 下午 Steve 说：APT.、江南Style「不是特别的贴近原版，动作有一点偏慢」，「来回就那几个动作，跟原版差距很大」；要舞步「深度全方位的升级」，人物细节也要深度优化。先做这两首：
+  - 两首都从头照官方 MV 重编，半拍一张图，整首歌一段一段对着片子排：每首 25 个动作（原来 8 个和 5 个轮着跳），同一个动作不连着跳三遍。江南Style 按场景走（沙滩、小孩挺胸、马厩、桑拿、大巴、电梯、地铁、大合照），APT. 按歌词走（叠拳头、猴子舞、星星眼镜、扩音喇叭、抖肩、扫弦、扭扭舞）。
+  - APT. 按原速跳了：149 拍，以前是一半（74.5），所以看着慢。骑马是一拍抬一次膝盖（以前三步一跳）。
+  - 每一拍都有动作：手在前半拍里赶到，然后停住（`routine.ts`），不是慢慢飘过去。以后照视频编的舞都用这个写：动画在 `src/client/coach/dances/`，字在 `src/shared/dances/`。
+  - 教的动作：江南Style 骑马、甩绳、扭胯、一指、小孩挺胸；APT. 猴子舞、叠拳头、拍手、扭扭舞、抖肩。脚一样的只练一遍（甩绳的脚就是骑马的脚）。
+  - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`，还有 `apt-drum` 的旧录音；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头。
 
 ## 现在
 
@@ -314,6 +320,8 @@
 
 ## 交给别的对话
 
+- 给 游戏 · 真心话大冒险（2026-12-31 下午）：江南Style 和 APT. 照 MV 重编了，你们的「来一个江南style」自动用新的。你们的文件只动了一个数：`site/src/data/truthGuests.ts` 里 APT. 的拍子 74.5 改成 149（现在按原速跳）。借去的那段：APT. 从第一段副歌起，教猴子舞和叠拳头。
+- 给 游戏 · 国王游戏（2026-12-31 下午）：同上，`src/shared/act.ts` 的 `CUTS` 我改好了，你们不用动。
 - 给 平台 · 首页与上线（2026-12-31）：`site / visual` 里 `tests/visual/pinned.spec.ts` 的 `/me/toy` 在 GitHub 的机器上超时了一次（15 秒内 `<html>` 还没有 `is-boxed`），同一份代码重跑就过。我没动，只告诉你们一声。（真心话大冒险那边也连着碰上两次，三页 3D 一起开的时候最慢，12-31 下午把那一等放宽到 45 秒了，#2813。）
 - 给 平台 · 首页与上线、平台 · 房间与联机（2026-12-31，#2750）：改了你们两个文件里一起跳的话，只动字：`site/src/games/how.ts`（怎么玩）、`site/src/party/dance/link.ts`（桌子转到舞台时的那张卡片），现在写「科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞」。以后歌的数目变了，这两处也要改。（同一天又改了一次，只动数字：26 改成 28。）
 - 给 所有在 GitHub 的 Mac 上截 Safari 图的对话（2026-12-31）：`macos-latest`（现在是 macOS 26.7.3、Safari 27.2）上，Mac 自己的 Safari 什么网页都画不出来，连纯文字文件也是空的，只有底色和滚动条；换成 `macos-15`，字和图片画得出，画布（canvas，2D 和 WebGL 都是）还是画不出，空网页上放几个普通画布也一样。不是我们的页面有问题。iPhone 模拟器里的 Safari 正常。

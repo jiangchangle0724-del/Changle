@@ -131,11 +131,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "raise": [86.965, 0.385]
   },
   "moves": {
-   "apt-stack": [0.649, 4.778],
-   "apt-drum": [1.293, 6.159],
-   "apt-rlr-clap": [1.188, 6.823],
-   "apt-climb": [1.068, 6.366],
-   "apt-headphones": [0.872, 6.98],
+   "apt-stack": [0.654, 5.064],
    "aini-wings": [1.272, 6.106],
    "heel-tap": [1.145, 6.021],
    "aini-skip-turn": [1.298, 7.682],
@@ -205,7 +201,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ff-kick-1": [1.193, 5.947],
    "ff-side-1": [1.166, 5.853],
    "ff-twist-2": [1.158, 5.814],
-   "ff-jump-1": [1.17, 5.925]
+   "ff-jump-1": [1.17, 5.925],
+   "apt-monkey": [1.015, 4.558],
+   "apt-claps": [1.329, 5.264],
+   "apt-twist": [1.032, 4.906],
+   "apt-shimmy": [1.273, 5.032],
+   "apt-guitar": [1.004, 4.891]
   }
  },
  "zh-m": {
@@ -339,14 +340,14 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "raise": [89.87, 0.368]
   },
   "moves": {
-   "horse-ride": [1.122, 6.062],
+   "horse-ride": [1.134, 5.725],
    "wm-whip": [1.707, 5.893],
    "charleston": [1.288, 6.503],
-   "gangnam-bounce": [1.343, 5.877],
-   "hey-point": [1.325, 5.832],
-   "disco-point": [1.322, 6.872],
-   "horse-lasso": [0.986, 5.929],
-   "sexy-lady": [1.329, 6.22],
+   "gangnam-bounce": [1.362, 5.931],
+   "hey-point": [1.327, 5.52],
+   "disco-point": [1.33, 5.897],
+   "horse-lasso": [0.99, 6.176],
+   "sexy-lady": [1.349, 6.186],
    "cupid-right": [1.205, 4.815],
    "cupid-left": [1.181, 4.697],
    "cupid-kick": [0.831, 4.338],
@@ -564,11 +565,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "wipe": [86.252, 0.51]
   },
   "moves": {
-   "apt-stack": [0.769, 4.546],
-   "apt-drum": [0.776, 4.172],
-   "apt-rlr-clap": [1.421, 5.972],
-   "apt-climb": [0.621, 6.562],
-   "apt-headphones": [0.696, 5.965],
+   "apt-stack": [0.77, 3.791],
    "aini-wings": [0.947, 5.325],
    "heel-tap": [0.806, 4.981],
    "aini-skip-turn": [0.873, 8.413],
@@ -638,7 +635,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ff-kick-1": [0.598, 5.923],
    "ff-side-1": [0.858, 5.989],
    "ff-twist-2": [0.657, 5.89],
-   "ff-jump-1": [0.647, 5.414]
+   "ff-jump-1": [0.647, 5.414],
+   "apt-monkey": [0.636, 3.869],
+   "apt-claps": [0.858, 3.844],
+   "apt-twist": [0.657, 3.158],
+   "apt-shimmy": [0.489, 3.633],
+   "apt-guitar": [0.961, 4.363]
   }
  },
  "en-m": {
@@ -772,14 +774,14 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "wipe": [94.013, 0.545]
   },
   "moves": {
-   "horse-ride": [0.926, 5.765],
+   "horse-ride": [0.926, 5.817],
    "wm-whip": [0.889, 5.25],
    "charleston": [0.836, 5.053],
-   "gangnam-bounce": [1.468, 5.516],
-   "hey-point": [0.947, 4.647],
-   "disco-point": [0.992, 6.511],
-   "horse-lasso": [0.699, 6.091],
-   "sexy-lady": [1.337, 5.557],
+   "gangnam-bounce": [0.838, 4.672],
+   "hey-point": [0.952, 4.228],
+   "disco-point": [0.994, 5.585],
+   "horse-lasso": [0.702, 5.218],
+   "sexy-lady": [0.933, 5.633],
    "cupid-right": [0.814, 3.41],
    "cupid-left": [0.809, 3.405],
    "cupid-kick": [0.524, 3.126],

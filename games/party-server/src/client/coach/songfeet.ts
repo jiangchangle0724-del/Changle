@@ -50,10 +50,6 @@ const NOD: Manner = { bounce: 0.032, hip: 0.8 };
 const LOW: Manner = { bounce: 0.03, hip: 0.4, sink: 0.02 };
 
 export const SONG_FEET: Readonly<Record<string, Footed>> = {
-  // ---------- 江南Style: R L R-hop, L R L-hop
-  "horse-ride": { len: 8, shown: true, falls: [R(0, "step", 0.26, 0, 0.42), L(1, "step", -0.26, 0, -0.42), R(2, "step", 0.26, 0, 0.42), R(3, "step", 0.26, 0, 0.42), L(4, "step", -0.26, 0, -0.42), R(5, "step", 0.26, 0, 0.42), L(6, "step", -0.26, 0, -0.42), L(7, "step", -0.26, 0, -0.42)] },
-  "sexy-lady": { len: 2, falls: [R(0, "step", 0.23, 0, 0.14), L(0, "touch", -0.19, 0, 0.4), L(1, "step", -0.23, 0, -0.14), R(1, "touch", 0.19, 0, -0.4)], manner: { bounce: 0.01, hip: 1.9 }, lean: 0.7 },
-  "gangnam-strut": { len: 4, falls: [R(0, "step", 0.26, 0, 0.2), L(1, "touch", 0.09, 0.02), L(2, "step", -0.26, 0, -0.2), R(3, "touch", -0.09, 0.02)], manner: { bounce: 0.024, hip: 0.9 } },
   // ---------- 科目三: on every beat one ankle tips out while the other foot has the weight
   ...Object.fromEntries(["kms-guai", "kms-swing", "kms-roll-throw", "kms-cross", "kms-open-up", "kms-open-guai", "kms-xiao"].map((id): [string, Footed] => [id, { len: 2, shown: true, falls: [R(0, "touch", 0.26, 0.02, 0.95), L(1, "touch", -0.26, 0.02, -0.95)] }])),
   // ---------- 最炫民族风
@@ -80,9 +76,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
     falls: [round(0, 1, 0.5), round(1, -1, 2.2), round(2, 1, 4.2), round(3, -1, TAU - 0.2), R(4, "step", 0.14), L(5, "lean", -0.12), R(6, "lean", 0.14), L(7, "lean", -0.12)],
     manner: { bounce: 0.026, hip: 0.8 },
   },
-  // ---------- APT.
-  "apt-climb": { len: 8, falls: [R(0, "step", 0.24, 0, 0.2), L(1, "step", -0.24, 0, -0.2), R(2, "step", 0.24, 0, 0.2), L(3, "step", -0.24, 0, -0.2), R(4, "step", 0.17), L(5, "lean", -0.24, 0, -0.2), R(6, "lean", 0.17), L(7, "lean", -0.24, 0, -0.2)], manner: { bounce: 0.024, hip: 0.9 } },
-  "apt-headphones": { len: 8, falls: [R(0, "step", 0.34, 0, 0.2), R(1, "step", 0.13), L(2, "step", -0.34, 0, -0.2), L(3, "step", -0.13), R(4, "lean", 0.13), L(5, "lean", -0.13), R(6, "lean", 0.13), L(7, "lean", -0.13)], manner: { bounce: 0.026, hip: 0.8 } },
   // ---------- Cupid Shuffle: four to the right, four to the left, kick, walk it round
   "cupid-right": {
     len: 8,

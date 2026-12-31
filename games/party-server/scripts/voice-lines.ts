@@ -45,9 +45,20 @@ const COUNTS: [string, string][] = [["一", "one"], ["二", "two"], ["三", "thr
 
 /** What a name or a line is out loud, where the screen's own trips a voice up (letters, another language's names). */
 const SPOKEN: Record<string, { zh?: [name?: string, how?: string]; en?: [name?: string, how?: string] }> = {
-  "gangnam-bounce": { zh: ["骑马前奏"] },
+  // (江南Style and APT. since they're danced as their videos do: 132 and 149 beats a minute leave no time for more)
+  "horse-ride": { zh: [undefined, "一拍抬一次膝盖。右，左，右，右。左，右，左，左"], en: [undefined, "A knee up on every beat. Right, left, right, right. Left, right, left, left"] },
+  "horse-lasso": { zh: [undefined, "左手横在胸前，右手在头顶甩圈，脚继续骑马"], en: [undefined, "Left arm across your chest, swing the rope over your head, and keep riding"] },
+  "sexy-lady": { zh: [undefined, "双手叉腰，左右扭胯，再往右沉下去，滚回来"], en: [undefined, "Hands on hips, side to side, then sink low to the right and roll back up"] },
+  "hey-point": { zh: [undefined, "挥拳三下，第四下跨一步，伸手一指"], en: [undefined, "Pump your fists three times, then lunge and point"] },
+  "gangnam-bounce": { zh: ["小孩挺胸", "手肘架平，一拍往后掀一下，把胸挺出来"], en: ["Little Psy", "Elbows out, fling them back and pop your chest on every beat"] },
+  "disco-point": { zh: [undefined, "左手往天上戳四下，再双手举高左右晃"], en: [undefined, "Jab your left hand at the sky four times, then both arms up and sway"] },
+  "apt-monkey": { zh: [undefined, "两只拳头一上一下，一拍换一次"], en: [undefined, "One fist up, one fist down, swap on every beat"] },
+  "apt-claps": { zh: [undefined, "右肩旁边拍两下，左肩旁边拍两下"], en: [undefined, "Clap twice by your right shoulder, twice by your left"] },
+  "apt-twist": { zh: [undefined, "踮着前脚掌，一拍拧一次，手反着甩"], en: [undefined, "On the balls of your feet, one twist a beat"] },
+  "apt-shimmy": { zh: [undefined, "往前弯，抖肩两拍，往后仰，再抖两拍"], en: [undefined, "Lean in and shake for two, lean back and shake for two"] },
+  "apt-guitar": { zh: [undefined, "左手握着琴颈，右手抡一大圈，扫弦"], en: [undefined, "Left hand on the neck, swing your right arm round and strum"] },
   "ymca-letters": { zh: ["四个字母", "用双臂摆出四个字母，一拍一个，再踏步拍手"], en: ["The letters", "Spell the four letters with your arms, one a beat, then step and clap"] },
-  "apt-stack": { zh: [undefined, "拳头一上一下，往上叠到下巴，再点头"] },
+  "apt-stack": { zh: [undefined, "拳头一层一层往上叠，叠到下巴，再甩下去"], en: [undefined, "Stack your fists up to your chin, then throw them down"] },
   "wm-whip": { zh: ["甩手加挥手", "弹两下，右手往前一甩，身体往后靠，再举右手左右挥"] },
   "wm-whip2": { zh: ["甩两下，加挥手", "右手往前甩两下，再举起来左右挥"] },
   "wm-stanky": { zh: ["转膝盖"] },

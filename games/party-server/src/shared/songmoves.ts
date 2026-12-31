@@ -2,6 +2,7 @@
 // what tempo it's shown on /party/moves. The coach dances them (client/coach) and words.ts and steps.ts
 // say how to do each. Drawn by the coach, not from asset files: no icon or clip.
 import type { Move } from "./catalog";
+import { DANCE_MOVES } from "./dances";
 import { EXERCISE_MOVES } from "./exercise";
 
 const m = (id: string, name_zh: string, name_en: string, body: Move["body"], native_bpm: number, seated_ok = body === "arms"): Move => ({
@@ -19,15 +20,8 @@ const m = (id: string, name_zh: string, name_en: string, body: Move["body"], nat
 });
 
 export const SONG_MOVES: readonly Move[] = [
-  // 江南Style
-  m("gangnam-bounce", "小PSY律动", "Little PSY groove", "full", 132),
-  m("horse-ride", "骑马舞", "Horse ride", "full", 132),
-  m("hey-point", "嘿！指一下", "Point on hey", "arms+steps", 132),
-  m("disco-point", "蹦迪指天", "Disco point", "full", 132),
-  m("horse-lasso", "甩绳", "Lasso", "full", 132),
-  m("sexy-lady", "叉腰抖臀", "Sexy lady hip shake", "full", 132),
-  m("gangnam-strut", "嘚瑟走", "Strut", "full", 132),
-  m("gangnam-pose", "收尾造型", "Final pose", "full", 132),
+  // (江南Style and the others written move by move from their videos: dances.ts)
+  ...DANCE_MOVES,
   // Macarena
   m("macarena-arms", "玛卡蕾娜手", "Macarena arms", "arms", 103),
   m("macarena-hips", "玛卡蕾娜扭胯", "Macarena hips", "full", 103),
@@ -55,12 +49,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("aini-jianzi", "踢毽子", "Shuttlecock kicks", "full", 100),
   m("aini-skip-turn", "转身小跳", "Skip and turn", "full", 100),
   m("aini-heart", "比心", "Finger heart", "arms", 100),
-  // APT.
-  m("apt-stack", "叠手", "Hand stack", "arms", 74.5),
-  m("apt-drum", "拍腿打鼓", "Thigh drums", "arms+steps", 74.5),
-  m("apt-rlr-clap", "右左右拍", "Right, left, right, clap", "arms+steps", 74.5),
-  m("apt-climb", "往上爬", "Climb up", "arms+steps", 74.5),
-  m("apt-headphones", "戴耳机", "Headphones", "arms+steps", 74.5),
   // Cupid Shuffle
   m("cupid-right", "向右走", "To the right", "full", 143.6),
   m("cupid-left", "向左走", "To the left", "full", 143.6),
