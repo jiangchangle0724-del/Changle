@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type HomePage, type Made, type MyCustomsPage, type MyHome, type PushState, type ReportPage, type ShopCustomPage, type ShopPage, type WordsPage } from "../src/api";
-import { customDays, customFrom, customOver, customOwed, customPlanIn, customRef, CUSTOMS_PER_PHONE, daysTo, deskPart, exampleMove, moveCustom, quoteOver, readCustom, readCustomMove, readCustomNote, readCustomPlan, sampleCustoms, type CustomMove, type CustomPlan, type CustomRequest } from "../src/engine/custom";
+import { customDays, customFrom, customOver, customBack, customGot, customOwed, customPlanIn, customRef, CUSTOMS_PER_PHONE, daysTo, deskPart, exampleMove, moveCustom, quoteOver, readCustom, readCustomMove, readCustomNote, readCustomPlan, sampleCustoms, type CustomMove, type CustomPlan, type CustomRequest } from "../src/engine/custom";
 import { makeCode } from "../src/engine/ids";
 import { customNotice } from "../src/engine/notice";
 import { customMessage, shopCustomMessage } from "../src/engine/push";
@@ -190,6 +190,40 @@ describe("back and forth", () => {
     expect(moveCustom({ ...agreed, quote: { ...agreed.quote!, deposit: 0 } }, { do: "deposit", on: true }, "shop", NOW)).toBe("state");
   });
 
+  it("what they had paid stays what they had paid, whatever it's priced at after (T205)", () => {
+    const money = (one: CustomRequest) => [customGot(one), customOwed(one), customBack(one)];
+    const paid = after(agreed, { do: "deposit", on: true });
+    expect(money(paid)).toEqual([4400, 4400, 0]);
+    // bigger, with more of a deposit: $44 is in, and the deposit isn't all there yet
+    const dearer = after(paid, { ...PRICE, price: 12_000, deposit: 6000 } as CustomMove);
+    expect([dearer.depositAt, ...money(dearer)]).toEqual([null, 4400, 7600, 0]);
+    const yes = after(dearer, { do: "agree", price: 12_000 }, "buyer");
+    expect(money(after(yes, { do: "deposit", on: true }))).toEqual([6000, 6000, 0]);
+    expect(money(after(yes, { do: "paid", on: true }))).toEqual([12_000, 0, 0]);
+    // cheaper than what's in already: all of it is, and the rest is to go back
+    const cheaper = after(paid, { ...PRICE, price: 4000, deposit: 1000 } as CustomMove);
+    expect([cheaper.paidAt !== null, cheaper.depositAt !== null, ...money(after(cheaper, { do: "agree", price: 4000 }, "buyer"))]).toEqual([true, true, 4400, 0, 400]);
+    expect(money(after(after(cheaper, { do: "agree", price: 4000 }, "buyer"), { do: "gaveback" }))).toEqual([4000, 0, 0]);
+    // paid whole, then a higher price: the difference is still to come
+    const whole = after(after(agreed, { do: "paid", on: true }), { ...PRICE, price: 10_000, deposit: 0 } as CustomMove);
+    expect([whole.paidAt, ...money(whole)]).toEqual([null, 8800, 1200, 0]);
+  });
+
+  it("called off with their money still here, it's to go back, unless the two of them said not (T205)", () => {
+    const paid = after(agreed, { do: "deposit", on: true });
+    for (const gone of [after(paid, { do: "cancel", words: "" }), after(paid, { do: "cancel", words: "" }, "buyer"), after(after(paid, PRICE), { do: "decline", words: "" })]) {
+      expect(customBack(gone)).toBe(4400);
+      const back = after(gone, { do: "gaveback" });
+      expect([customGot(back), customBack(back), back.backAt]).toEqual([4400, 0, NOW]);
+      expect(moveCustom(back, { do: "gaveback" }, "shop", NOW)).toBe("state");
+      expect([customGot(after(gone, { do: "keep" })), customBack(after(gone, { do: "keep" }))]).toEqual([0, 0]);
+      expect(moveCustom(gone, { do: "gaveback" }, "buyer", NOW)).toBe("bad");
+    }
+    expect(moveCustom(after(agreed, { do: "cancel", words: "" }), { do: "gaveback" }, "shop", NOW)).toBe("state");
+    expect(moveCustom(paid, { do: "keep" }, "shop", NOW)).toBe("state");
+    expect(readCustomMove({ do: "gaveback", more: 1 })).toEqual({ do: "gaveback" });
+  });
+
   it("reads a move and a note as they're sent", () => {
     expect(readCustomMove(PRICE)).toEqual(PRICE);
     expect(readCustomMove({ ...PRICE, deposit: 9000 })).toBeNull();
@@ -320,6 +354,23 @@ describe("asking for a cake", () => {
     // the shop's page and home say it makes things to order
     expect((await call<ShopPage>("GET", `/shops/${slug}`)).data.custom?.kinds).toHaveLength(2);
     expect((await call<HomePage>("GET", "/home")).data.shops.find((one) => one.slug === slug)?.makes).toEqual(["定制蛋糕", "定制饼干"]);
+  });
+
+  it("priced again and called off after its deposit was in: both of them see what was paid, till it's given back (T205)", async () => {
+    const slug = await bakery();
+    const { code } = (await ask(slug)).data.custom;
+    const theirs = async () => (await call<CustomPage>("GET", `/customs/${code}`, undefined, { tail: "0101" })).data.custom;
+    await shopDoes(code, price);
+    await call("POST", `/customs/${code}`, { do: "agree", price: 8800 }, { tail: "0101" });
+    await shopDoes(code, { do: "deposit", on: true });
+    expect((await shopDoes(code, { ...price, price: 12_000, deposit: 6000 })).data.custom).toMatchObject({ status: "quoted", got: 4400, depositAt: null });
+    expect(await theirs()).toMatchObject({ status: "quoted", got: 4400, depositAt: null, quote: { price: 12_000 } });
+    await shopDoes(code, { do: "agree", price: 12_000 });
+    expect((await shopDoes(code, { do: "cancel", words: "烤箱坏了" })).data.custom).toMatchObject({ status: "cancelled", got: 4400, backAt: null });
+    const back = (await shopDoes(code, { do: "gaveback" })).data.custom;
+    expect(back.backAt).toBeTypeOf("number");
+    expect(await theirs()).toMatchObject({ status: "cancelled", got: 4400, backAt: back.backAt });
+    expect(said(await shopDoes(code, { do: "gaveback" }))).toBe("409 state");
   });
 
   it("gives the last cake of a day to one of them, however many say yes at once", async () => {

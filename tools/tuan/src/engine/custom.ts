@@ -240,6 +240,10 @@ export interface CustomRequest {
   /** the shop has the deposit, and all of it (ms), or null */
   depositAt: number | null;
   paidAt: number | null;
+  /** 收过的钱 (T205): cents the shop had had when it priced it again, till its ticks say otherwise; none for most */
+  got?: number | null;
+  /** …and when it said that what was to go back to them has (ms), one that's called off */
+  backAt?: number | null;
   /** a cancelled one: the shop called it off */
   byShop: boolean;
   /** why it was declined or called off, as the shop put it, or "" */
@@ -363,9 +367,11 @@ export type CustomMove =
   | { do: "agree"; price: number }
   | { do: "making" | "ready" | "done" | "back" }
   | { do: "deposit" | "paid"; on: boolean }
+  | { do: "gaveback" } // what was to go back to them has: all of one that's called off, or what was too much
+  | { do: "keep" } // …or nothing does, as the two of them said: a deposit for one they called off
   | { do: "cancel"; words: string };
 export type CustomMoveError = "bad" | "state" | "price" | "day" | "gone";
-export type CustomChange = Partial<Pick<CustomRequest, "status" | "quote" | "day" | "depositAt" | "paidAt" | "byShop" | "why">>;
+export type CustomChange = Partial<Pick<CustomRequest, "status" | "quote" | "day" | "depositAt" | "paidAt" | "got" | "backAt" | "byShop" | "why">>;
 
 /** The days a price may hold. */
 export const QUOTE_DAYS = [1, 3, 7] as const;
@@ -389,6 +395,8 @@ export function readCustomMove(input: unknown): CustomMove | null {
     case "ready":
     case "done":
     case "back":
+    case "gaveback":
+    case "keep":
       return { do: raw.do };
     case "deposit":
     case "paid":
@@ -424,7 +432,11 @@ export function moveCustom(one: CustomRequest, move: CustomMove, by: "shop" | "b
       const ahead = daysTo(day, now);
       if (!(ahead >= 0 && ahead <= CUSTOM_AHEAD_MAX)) return "day";
       const last = dayAfter(vancouverDay(now), move.days);
-      return { status: "quoted", day, quote: { price: move.price, deposit: move.deposit, words: move.words, at: now, until: last < day ? last : day } };
+      // (something was paid for it already: that's what they've paid, whatever its deposit is now)
+      const got = customGot(one);
+      const since = one.paidAt ?? one.depositAt ?? now;
+      const paid = got ? { got, paidAt: got >= move.price ? since : null, depositAt: move.deposit && got >= move.deposit ? (one.depositAt ?? since) : null } : {};
+      return { status: "quoted", day, quote: { price: move.price, deposit: move.deposit, words: move.words, at: now, until: last < day ? last : day }, ...paid };
     }
     case "decline":
       return status === "new" || status === "quoted" ? { status: "declined", why: move.words } : "state";
@@ -441,9 +453,13 @@ export function moveCustom(one: CustomRequest, move: CustomMove, by: "shop" | "b
       return before ? { status: before } : "state";
     }
     case "deposit":
-      return CUSTOM_TAKEN.includes(status) && one.quote?.deposit ? { depositAt: move.on ? now : null } : "state";
+      return CUSTOM_TAKEN.includes(status) && one.quote?.deposit ? { depositAt: move.on ? now : null, got: null } : "state";
     case "paid":
-      return CUSTOM_TAKEN.includes(status) ? { paidAt: move.on ? now : null } : "state";
+      return CUSTOM_TAKEN.includes(status) ? { paidAt: move.on ? now : null, got: null } : "state";
+    case "gaveback":
+      return !customBack(one) ? "state" : GONE.includes(status) ? { backAt: now } : { got: null };
+    case "keep":
+      return GONE.includes(status) && customBack(one) ? { got: 0 } : "state";
     default:
       return "bad";
   }
@@ -451,8 +467,15 @@ export function moveCustom(one: CustomRequest, move: CustomMove, by: "shop" | "b
 
 /** A price still to be said yes to that doesn't hold any more. */
 export const quoteOver = (one: Pick<CustomRequest, "status" | "quote">, now: number): boolean => one.status === "quoted" && !!one.quote && vancouverDay(now) > one.quote.until;
+const GONE: readonly CustomStatus[] = ["declined", "cancelled"];
+type Money = Pick<CustomRequest, "quote" | "depositAt" | "paidAt" | "got">;
+/** What the shop has had of it, in cents: as its ticks say, or what was paid before it was priced again (T205). */
+export const customGot = (one: Money): number => one.got ?? (!one.quote ? 0 : one.paidAt !== null ? one.quote.price : one.depositAt !== null ? one.quote.deposit : 0);
 /** What's still to be paid. */
-export const customOwed = (one: Pick<CustomRequest, "quote" | "depositAt" | "paidAt">): number => (!one.quote || one.paidAt !== null ? 0 : one.quote.price - (one.depositAt !== null ? one.quote.deposit : 0));
+export const customOwed = (one: Money): number => (!one.quote || one.paidAt !== null ? 0 : Math.max(0, one.quote.price - customGot(one)));
+/** What's to go back to them: all they paid for one that's called off, or what's too much where it's cheaper now; 0 once it has. */
+export const customBack = (one: Money & Pick<CustomRequest, "status" | "backAt">): number =>
+  one.backAt ? 0 : GONE.includes(one.status) ? customGot(one) : CUSTOM_TAKEN.includes(one.status) && one.quote ? Math.max(0, customGot(one) - one.quote.price) : 0;
 
 /** Where one stands among the others at its shop: the ones waiting for its word first, then what's to be made, by the day it's for. */
 export type CustomDesk = "answer" | "wait" | "make" | "over";

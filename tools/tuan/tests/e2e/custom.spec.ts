@@ -228,6 +228,44 @@ test("a shop can't make one, or offers another day with its price", async ({ bro
   await expect(second.locator(".made-newday")).toContainText("你要的那天不行，店家可以");
 });
 
+test("priced again after its deposit is in, what they paid counts; called off, it's to go back, and both of them see that (T205)", async ({ browser, request }) => {
+  const slug = await bakery(request);
+  const { page: buyer, code } = await askFor(browser, slug);
+  const does = async (body: object) => expect((await request.post(`/tuan/api/my/customs/${code}`, { headers: as(SESSION.leader), data: body })).ok(), JSON.stringify(body)).toBe(true);
+  await does({ do: "quote", price: 8800, deposit: 4400, words: "", days: 3 });
+  await does({ do: "agree", price: 8800 });
+  await does({ do: "deposit", on: true });
+  await does({ do: "quote", price: 12_000, deposit: 6000, words: "加大到 10 寸", days: 3 });
+  await buyer.reload();
+  await expect(buyer.locator(".made-quote-facts")).toContainText("先付订金 $16.00");
+  await expect(buyer.locator(".made-quote-facts")).toContainText("你付过的 $44.00 算在里面");
+  await does({ do: "agree", price: 12_000 });
+  await buyer.reload();
+  await expect(buyer.locator(".made-pay li")).toHaveText(["订金 $16.00，现在付给店家", "剩下 $60.00，拿的时候付"]);
+
+  // the shop: what's in, and what's to go; then it calls it off
+  const shop = await phone(browser, { session: SESSION.leader });
+  await shop.goto(`/tuan/my/s/${slug}/customs/${code}`);
+  await expect(shop.locator("section", { has: shop.getByRole("heading", { name: "钱" }) })).toContainText("收过 $44.00 · 还差 $76.00");
+  await shop.getByRole("button", { name: "取消这单" }).click();
+  await shop.getByRole("dialog").getByRole("button", { name: "取消这单" }).click();
+  await expect(shop.locator(".wb-owes")).toContainText("收过 $44.00，要退给对方");
+  await fits(shop, "a custom order called off with its deposit in");
+  await buyer.reload();
+  await expect(buyer.locator(".stage")).toContainText("你付过的 $44.00，店家会退给你。");
+  // …on its list till it's given back: asked twice, since they're told
+  await shop.goto(`/tuan/my/s/${slug}/customs`);
+  await expect(shop.locator(".wb-group", { hasText: "有钱要退" }).locator(".wb-order")).toContainText("要退 $44");
+  await shop.locator(".wb-group .wb-order-main").first().click();
+  await shop.getByRole("button", { name: "退好了" }).click();
+  await shop.getByRole("button", { name: "真的退了？" }).click();
+  await expect(shop.getByText("退给对方 $44.00 了")).toBeVisible();
+  await buyer.reload();
+  await expect(buyer.locator(".stage")).toContainText("店家说已经退给你了");
+  await shop.goto(`/tuan/my/s/${slug}/customs`);
+  await expect(shop.locator(".wb-group", { hasText: "有钱要退" })).toHaveCount(0);
+});
+
 test("a shop sets it up from one tap: what a cake shop asks is written already, it adds its prices and opens; its page offers it at once", async ({ browser, request }) => {
   const { slug } = await start(request);
   const shop = await phone(browser, { session: SESSION.leader });

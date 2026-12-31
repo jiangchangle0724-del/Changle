@@ -161,6 +161,8 @@ export const owesBack = ({ short }: Pick<Order, "short">): number => (short?.bac
 
 /** Set by the store when weighing invalidated the merchant's paid mark. */
 export const amountChanged = (order: Order & { amountChanged?: boolean }): boolean => order.amountChanged === true;
+/** …and by how much (T204): cents still to come from its buyer, or (less than nothing) to go back to them; null where it isn't known what they paid. */
+export const stillToCome = (order: OrderAmount & Partial<Pick<Order, "had">> & { refunded?: number }): number | null => (order.had ? dueOf(order) - order.had.cents : null);
 
 /** A short packing total per unit. Individual goods and options stay separate in place.items. */
 export function stopQuantities(place: PlaceTotal): [Unit, number][] {
