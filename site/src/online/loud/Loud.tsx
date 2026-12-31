@@ -7,7 +7,7 @@ import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { SFX_TOY } from "../../party/dj/sfx/look";
 import { Toy } from "../../party/dj/toys";
-import { hasNoise, hears } from "../onTv";
+import { hasNoise } from "../onTv";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { Sitter } from "../table/Sitter";
 import { feels } from "./feels";
@@ -49,7 +49,7 @@ function Flying({ line: { seat, style, small, what, n }, place }: { line: Line; 
  * 弹幕 at every table (shared/loud.ts; Steve, 2026-12-25): lines with somebody's face on them fly across the top in their style, or slam down in
  * the middle; what has a voice is said, and 打碟's sounds are played. `screen`: a big screen. With one at the table all of it is there and
  * nowhere else (「在玩游戏有连接电视的情况下，这些音效弹幕都只会出现在电视大屏幕」); without one it is on everybody's phone. A big screen nobody
- * has tapped yet makes no sound: what there is to hear is on the phones then (`hears`), and what there is to see still up there.
+ * has tapped yet makes no sound, and the phones don't either (oneSound.ts): 闹一闹 says to go and tap it (Heard.tsx).
  */
 export function Loud({ screen = false }: { screen?: boolean }) {
   const { room, me, now } = useRoom();
@@ -63,7 +63,6 @@ export function Loud({ screen = false }: { screen?: boolean }) {
   const up = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const here = screen || hasNoise(room, me);
-  const heard = screen || hears(room, me);
   const playing = !!room?.playing;
 
   const fly = (seat: SeatView, style: Style, what: ReactNode, small = false) => {
@@ -119,7 +118,7 @@ export function Loud({ screen = false }: { screen?: boolean }) {
   }, [room?.playing, here]);
 
   useRoomEvent((e) => {
-    if (!heard || !room) return;
+    if (!here || !room) return;
     const mine = "pid" in e && e.pid === me;
     if (e.k === "feel") return feels(e.f, mine || screen ? 1 : 0.6);
     const seat = "pid" in e ? room.seats.find((s) => s.id === e.pid) : undefined;
@@ -128,7 +127,6 @@ export function Loud({ screen = false }: { screen?: boolean }) {
       const x = e.fx === "sfx" && room.playing !== "dj" ? SFX[e.data?.[0] ?? -1] : undefined;
       if (!x) return;
       sound(e.data![0], Math.max(0, (e.data![1] ?? 0) - now()));
-      if (!here) return;
       const name = lang === "zh" ? x.zh : x.en;
       return fly(seat, "plain", <><Toy name={SFX_TOY[x.cat]} />{name}</>, true);
     }
@@ -137,12 +135,10 @@ export function Loud({ screen = false }: { screen?: boolean }) {
       const v = VOICED.find((x) => x.id === e.v);
       if (!v) return;
       void say(v.id, lang, Math.max(0, (e.at ?? 0) - now()), mine || screen ? 1 : 0.7);
-      if (!here) return;
       // (over the TV's game they come up from its edge, table/Shouts.tsx; a phone has its buttons there)
       if (!screen || !playing) drop(seat, <Words text={v[lang]} style={v.style} />, Math.max(SLAM_MS, (LASTS[v.id]?.[lang] ?? 2) * 1000 + 900), v.toy);
       return;
     }
-    if (!here) return;
     const text = e.t ?? READY.find((g) => g.id === e.r?.[0])?.lines[e.r?.[1] ?? -1]?.[lang];
     if (!text) return;
     if (e.s === "big") drop(seat, <Words text={text} style="big" />);

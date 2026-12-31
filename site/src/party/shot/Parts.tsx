@@ -197,6 +197,7 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
       if (how === "still") {
         m.nudged(now);
         if (sound && !talking() && !say(still ? "turn1" : ["move1", "move2"], lang)) nudgeSound();
+        haptic([40, 60, 40]);
       }
       if (how === "fast" && sound && now - slower > 4000 && !talking()) {
         slower = now;

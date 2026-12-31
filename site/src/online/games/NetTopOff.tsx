@@ -2,7 +2,7 @@ import { Hand, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Toggle } from "../../games/Setup";
-import { refreshAudio, unlockAudio } from "../../lib/audio/engine";
+import { ownEar, refreshAudio, unlockAudio } from "../../lib/audio/engine";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
@@ -35,7 +35,7 @@ const AGAIN_MS = 1500;
 /** 顶住了 at a table (rules: shared/engine/games/topoff.ts): your own phone is your glass, and the rest watch two tubs. */
 export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, now, status } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, sound, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const players = usePlayers();
@@ -92,6 +92,9 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
     if (stale) g("settle", { on: false });
   }, [stale, g]);
 
+  // (from before 躺好了: the tap that wakes this phone's sound is that one)
+  useEffect(() => (tvSound && carrying ? ownEar() : undefined), [tvSound, carrying]);
+
   // a line can go down just as they lie still, or just as they get there: said again until the table has it
   const lies = useRef(false);
   const ended = useRef<Record<string, unknown> | null>(null);
@@ -110,7 +113,7 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, on, g]);
 
-  const { ml, pouring } = useTubs(v.tubs, sound && !on && !room?.screens, most);
+  const { ml, pouring } = useTubs(v.tubs, sound && !on, most);
   const far = useFar(v);
   // (the last ones are still to be poured: who has won is said when they are in)
   const paper = useRef<HTMLCanvasElement>(null);
@@ -205,6 +208,7 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
       limit={v.limit}
       goAt={start}
       sound={sound}
+      ear={sound || tvSound}
       onSettle={(x) => ((lies.current = x), g("settle", { on: x }))}
       onNews={(x) => status === "open" && g("w", x)}
       onEnd={(x) => ((ended.current = { ...x, heat: v.heat }), g("end", ended.current))}

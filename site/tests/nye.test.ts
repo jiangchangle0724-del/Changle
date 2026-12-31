@@ -78,6 +78,21 @@ async function phone(lang: "zh" | "en") {
   await page.locator(".nye-sky").tap({ position: { x: 60, y: 160 } });
   await expect(page.locator(".nye-tap")).toHaveCount(0);
   await expect(page.locator('.nye-shore .guest[data-mood="cheer"]')).toHaveCount(6);
+  // paper lanterns, one a tap
+  await page.locator(".nye-tools button").nth(2).tap();
+  for (const x of [90, 220]) await page.locator(".nye-sky").tap({ position: { x, y: 200 } });
+  await expect(page.locator(".nye-lamp")).toHaveCount(2);
+  // somebody on the shore, tapped, says something; it is no tap in the sky
+  await page.locator(".nye-shore > span").nth(1).tap({ force: true });
+  await expect(page.locator(".nye-shore b")).toHaveText(lang === "zh" ? "新年快乐！" : "Happy New Year!");
+  await expect(page.locator(".nye-lamp")).toHaveCount(2);
+  // a stick from the jar: shaken, one of them has something to say; again, another one does
+  await page.locator(".nye-jar-key").tap();
+  await expect(page.locator(".nye-slip strong")).not.toBeEmpty();
+  const said = await page.locator(".nye-slip strong").textContent();
+  await page.locator(".nye-sign-keys button").first().tap();
+  await expect(page.locator(".nye-slip")).toHaveCount(0);
+  await expect(page.locator(".nye-slip strong")).not.toHaveText(said!);
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   // Every shown button is a 48px target. Poll past layout that is still settling, and name any that is short.
@@ -124,7 +139,7 @@ async function phone(lang: "zh" | "en") {
 async function dates() {
   const page = await open("zh-CN");
   await page.clock.setFixedTime(new Date("2026-11-01T12:00:00Z"));
-  for (const [date, show] of [["2026-12-19", false], ["2026-12-20", true], ["2027-01-01", true], ["2027-01-02", false]] as const) {
+  for (const [date, show] of [["2026-12-19", false], ["2026-12-28", true], ["2027-01-01", true], ["2027-01-02", false]] as const) {
     await page.goto("/?now=" + date + "T00:00:00");
     await expect(page.locator(".party")).toBeVisible();
     await expect(page.locator('a[href="/nye"]')).toHaveCount(Number(show));

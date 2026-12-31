@@ -3,6 +3,7 @@ import type { T } from "../../i18n";
 import { Carry } from "../../party/topoff/Carry";
 import { END, homeTitle, mlSay } from "../../party/topoff/say";
 import { COUNT_MS, GLASSES, type End } from "../../shared/topoff/rules";
+import { useStore } from "../../store";
 import { BitTop, type BitProps } from "./GuestStage";
 import { Verdict } from "./Verdict";
 import "../../party/topoff/topoff.css";
@@ -18,6 +19,7 @@ const RUN: Record<1 | 2, T> = {
 /** 顶住了 for a dare: this phone is a glass of water on their forehead, once. */
 export default function TopoffBit({ lang, heat, who, sound, onOver }: BitProps) {
   const zh = lang === "zh";
+  const { tvSound } = useStore();
   const [goAt, setGoAt] = useState(0);
   const [away, setAway] = useState(false);
   const [trip, setTrip] = useState<{ end: End; ml: number } | null>(null);
@@ -54,6 +56,8 @@ export default function TopoffBit({ lang, heat, who, sound, onOver }: BitProps) 
         onAway={setAway}
         onQuit={() => onOver("done")}
         sound={sound}
+        // (what tells whoever can't see the screen how full it still is, with a big screen at the table too: GuestStage's `ownEar`)
+        ear={sound || tvSound}
       />
     </>
   );

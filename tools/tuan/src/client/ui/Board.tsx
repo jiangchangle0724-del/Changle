@@ -14,7 +14,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardPage } from "../../api";
 import { BASE } from "../../base";
-import { billOf, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, labelOf, markOf, momentOf, moveBooking as moveRule, openAt, priceAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, withExtras, type Booking, type BookingKind, type BookingMove, type BookingPlan, type Extra, type Held, type Past } from "../../engine/booking";
+import { billOf, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, labelOf, markOf, mindedOf, momentOf, moveBooking as moveRule, openAt, priceAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, withExtras, type Booking, type BookingKind, type BookingMove, type BookingPlan, type Extra, type Held, type Past } from "../../engine/booking";
 import type { CustomerNote } from "../../engine/customers";
 import { due, floorNow, spotsOf, stateOf, type Spot, type SpotState } from "../../engine/floor";
 import { can } from "../../engine/helpers";
@@ -406,7 +406,7 @@ function Floor({ slug, page, plan, stale, wanted, opened, onOpen, onDay, onPage,
   // (open round the clock: one that began the day before runs on into this one, and its table's row says so)
   const opens = momentOf(page.day, hoursOn(plan, page.day)?.from ?? 24 * 60);
   const asks = bookings.filter((one) => one.status === "new" && one.end > now);
-  const minding = isToday ? mine.filter((one) => one.status === "confirmed" && one.end > now && markOf(one, plan, now) !== null) : [];
+  const minding = isToday ? mindedOf(bookings, plan, now) : [];
 
   /** They came: theirs where it's free, else asked which of the free ones. */
   const came = async (one: Booking) => {

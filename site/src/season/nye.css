@@ -122,7 +122,7 @@
 .nye-tap {
   position: absolute;
   left: 50%;
-  bottom: 37%;
+  bottom: 41%;
   min-height: var(--tap);
   padding: 0 var(--space-4);
   border: 0;
@@ -135,6 +135,52 @@
   white-space: nowrap;
 }
 
+/* what somebody on the shore has to say */
+.nye-shore b {
+  position: absolute;
+  z-index: 2;
+  bottom: 96%;
+  left: 50%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font: 800 var(--text-md) / 1.4 var(--font-text);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+/* (at either end it leans back in over the screen) */
+.nye-shore > span:first-child b {
+  translate: -34% 0;
+}
+.nye-shore > span:last-child b {
+  translate: -66% 0;
+}
+/* a paper lantern, small: what is let go here (the big ones: online/eve/scenes.css) */
+.nye-lamp,
+.nye-tools i[data-tool="lantern"],
+.nye-plan li > i {
+  display: grid;
+  place-items: center;
+  border-radius: 47% 47% 24% 24% / 36% 36% 13% 13%;
+  background: radial-gradient(62% 54% at 50% 92%, color-mix(in oklab, var(--color-paper) 88%, var(--gel-lemon)), var(--gel-honey) 36%, var(--gel-tangerine) 78%, var(--gel-coral));
+}
+.nye-lamp {
+  --lit: 0 0 34px color-mix(in oklab, var(--gel-tangerine) 66%, transparent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 66px;
+  height: 76px;
+  box-shadow: var(--lit);
+  color: var(--color-on-accent);
+  font: 900 var(--text-lg) / 1 var(--font-display);
+  pointer-events: none;
+}
+.nye-lamp[data-long] {
+  font-size: var(--text-xs);
+}
+
 /* ---------- the phone ---------- */
 .nye {
   --tap: var(--tap-crowded);
@@ -145,7 +191,7 @@
 }
 .nye .nye-sky {
   width: 100vw;
-  height: clamp(420px, max(69svh, 44vw), 680px);
+  height: clamp(470px, max(76svh, 46vw), 740px);
   margin: calc(-8px - var(--safe-top)) 0 0 calc(50% - 50vw);
   padding-top: calc(8px + var(--safe-top));
 }
@@ -155,6 +201,73 @@
     margin-top: -24px;
     padding-top: 24px;
   }
+}
+/* (a finger draws any way it likes; with the others an up or a down is the page's) */
+.nye-sky[data-tool] {
+  touch-action: pan-y;
+}
+.nye-sky[data-tool="sparkler"],
+.nye-sky[data-tool="sparkler"] * {
+  touch-action: none;
+}
+.nye .nye-shore {
+  bottom: 74px;
+}
+/* (over the houses, under the time however large it is) */
+.nye .nye-tap {
+  bottom: 156px;
+}
+.nye-tools {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 70%, transparent);
+  box-shadow: var(--shadow-flat);
+  transform: translateX(-50%);
+}
+.nye-tools button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 104px;
+  min-height: 52px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--color-text);
+  font: 800 var(--text-md) / 1 var(--font-text);
+  white-space: nowrap;
+}
+.nye-tools button[aria-checked="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.nye-tools i {
+  flex: none;
+  width: 30px;
+  height: 34px;
+}
+.nye-tools i img {
+  width: 34px;
+  height: 34px;
+  max-width: none;
+}
+.nye-tools i[data-tool="lantern"] {
+  width: 24px;
+  height: 28px;
+}
+/* (a wire, and its end alight) */
+.nye-tools i[data-tool="sparkler"] {
+  background:
+    radial-gradient(circle at 74% 24%, var(--color-paper) 0 9%, var(--gel-lemon) 10% 17%, color-mix(in oklab, var(--gel-honey) 60%, transparent) 18%, transparent 40%),
+    linear-gradient(to top right, transparent 47%, var(--gel-tangerine) 47.5% 53%, transparent 53.5%) 0 100% / 74% 76% no-repeat;
 }
 .nye .nye-city {
   animation: nye-pan 80s ease-in-out infinite alternate;
@@ -199,6 +312,171 @@
   background: none;
   backdrop-filter: none;
 }
+/* ---------- the program at a table ---------- */
+.nye-plan,
+.nye-sign {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.nye-plan > p,
+.nye-plan > small,
+.nye-sign-how {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+}
+.nye-plan > small {
+  text-align: center;
+  font-size: var(--text-sm);
+}
+.nye-plan ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-1);
+  margin: var(--space-1) 0;
+  padding: 0;
+  list-style: none;
+}
+.nye-plan li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.nye-plan li img {
+  width: 62px;
+  height: 62px;
+}
+.nye-plan li > i {
+  width: 40px;
+  height: 46px;
+  margin: 8px 0;
+}
+/* (one after another) */
+.nye-plan li:not(:nth-child(4), :last-child)::after {
+  content: "";
+  position: absolute;
+  top: 30px;
+  right: -7%;
+  width: 14%;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel) 60%, transparent);
+}
+
+/* ---------- a stick from the jar ---------- */
+.nye-sign {
+  justify-items: center;
+  text-align: center;
+}
+.nye-jar-key {
+  width: 210px;
+  height: 196px;
+  margin-top: var(--space-6);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: none;
+}
+.nye-jar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 88%;
+}
+.nye-jar img {
+  position: absolute;
+  max-width: none;
+}
+.nye-cup {
+  left: 19px;
+  bottom: -28px;
+  width: 172px;
+  height: 172px;
+}
+.nye-stick {
+  left: 32px;
+  bottom: 14px;
+  width: 146px;
+  height: 146px;
+  rotate: calc((var(--i) - 2) * 5.5deg);
+  translate: calc((var(--i) - 2) * 15px) calc(max(var(--i) - 2, 2 - var(--i)) * 5px);
+  transform-origin: 50% 90%;
+}
+.nye-stick.is-out {
+  --i: 2;
+  rotate: 14deg;
+  translate: 30px -58px;
+}
+.nye-slip {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-paper) 88%, var(--gel-honey));
+  color: var(--color-on-accent);
+}
+.nye-slip small {
+  color: color-mix(in oklab, var(--color-danger) 74%, var(--color-bg));
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.nye-slip strong {
+  color: color-mix(in oklab, var(--color-danger) 74%, var(--color-bg));
+  font: 900 var(--text-3xl) / 1.15 var(--font-display);
+}
+.nye-slip p {
+  margin: 0;
+  white-space: pre-line;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: var(--leading);
+}
+.nye-slip dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+.nye-slip dl > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.nye-slip dt {
+  min-width: 34px;
+  padding: 3px var(--space-2);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--color-danger) 74%, var(--color-bg));
+  color: var(--color-paper);
+  text-align: center;
+}
+.nye-slip dl > div:last-child dt {
+  background: var(--color-bg);
+}
+.nye-slip dd {
+  margin: 0;
+  text-align: start;
+}
+.nye-sign-keys {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 .nye-games {
   display: grid;
   gap: var(--space-3);
@@ -408,6 +686,44 @@
   }
   .nye-tap {
     animation: nye-come var(--dur-emphasis) 1.4s var(--ease-out) backwards;
+  }
+  .nye-shore b {
+    animation: nye-says var(--dur-emphasis) var(--ease-pop);
+  }
+  .nye-shore > span:has(b) .guest {
+    animation: nye-hop calc(1.4 * var(--dur-emphasis)) var(--ease-out);
+  }
+  .nye-stick.is-out {
+    animation: nye-out var(--out) var(--ease-pop) backwards;
+  }
+  .nye-slip {
+    animation: nye-slip var(--dur-emphasis) calc(0.8 * var(--dur-emphasis)) var(--ease-pop) backwards;
+  }
+}
+@keyframes nye-says {
+  from {
+    opacity: 0;
+    transform: translateY(40%) scale(0.6);
+  }
+}
+@keyframes nye-hop {
+  35% {
+    transform: translateY(-46%) scale(0.94, 1.08);
+  }
+  72% {
+    transform: scale(1.08, 0.9);
+  }
+}
+@keyframes nye-out {
+  from {
+    rotate: 2deg;
+    translate: 6px 10px;
+  }
+}
+@keyframes nye-slip {
+  from {
+    opacity: 0;
+    transform: scaleY(0.3);
   }
 }
 @media (prefers-reduced-motion: reduce) {

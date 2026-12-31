@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { audioRunning } from "../../lib/audio/core";
+import { audioRunning, kickAudio } from "../../lib/audio/core";
 import { haptic, sfx } from "../../lib/sfx";
 import { ClubStage, type ClubGuest, type Show } from "../../party/freeze/club/ClubStage";
 import { atEase, gotcha, woodWave } from "../../party/freeze/club/noise";
 import { startFreezeGroove, type FreezeGroove } from "../../party/freeze/groove";
 import { cutSign, HoldBar, litSign, Splash } from "../../party/freeze/parts";
 import { poseName } from "../../party/freeze/poses";
-import { kickAudio } from "../../party/freeze/sound";
 import { usePart, type Tempo } from "../../party/freeze/usePart";
 import { loadVoice, roundLead, say, sayRound } from "../../party/freeze/voice";
 import { useWakeLock } from "../../party/sensors";

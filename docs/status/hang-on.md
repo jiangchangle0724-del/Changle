@@ -6,6 +6,7 @@
 - 追今天的第一名（12-24）：一个人在每日一关上，和今天最快的那个人的影子一起跑，超过他，皇冠和影子就换成你；第一名还空着由「陪练」带路（上线前半个月，单人榜一天都没有人）：每一关都停下来等人，要坐台子的等台子来了才上。`src/today.ts`、`src/host/today.ts`、`src/host/guide.ts`，CONTRACTS「追今天的第一名契约」，`npm run daily-check`。改了每日一关里的关要跑 `npm run guide`。
 - 叫陪练（12-24）：一个人闯关，在一个地方摔了三次或者十八秒没往前，陪练从屏幕底下探头问；点了这一局停着，他把过不去的那一下做一遍，拇指画在你自己的键上，留下手印。放的是录好的回放整个局面（`src/lessons/`，改了关卡、换了回放要跑 `npm run lessons`）。`src/lessons.ts`、`src/host/lesson.ts`、`src/host/teacher.ts`，CONTRACTS「叫陪练契约」，`npm run lesson-check`。
 - 联机桌和大屏（12-30，Steve 12-26 说的三样）：声音用主站的 `site/src/lib/audio/core.ts`，没响就在大屏上说一声（`src/ui/sound-ask.ts`），手柄上开关得了；桌子主人的手柄（`&host=1`）「大家一起回桌上」，别人的「我先回桌上」（`src/ui/table-key.ts`、`src/host/table.ts`）；玩到一半回来画面照样转过来（`rotate.ts`）；手机竖着当大屏缩小放正（`upright.ts`）。CONTRACTS「联机桌契约」，`npm run table-check`。
+- 主人出去再回来（12-31）：房间等他十分钟（没有别人的一直等），别人的手机说一声；网页重新打开回原来的房间、原来那一关、派对夜的比分（`src/host/carry.ts`）；他按大厅就把房间关了。CONTRACTS「主人出去再回来」，`npm run away-check`。
 - 有人来有人走（12-24）：玩到一半进来的加到最后、走了的只收他自己的身体，谁都不换身体；6 秒没消息算走开了，过关不等他。CONTRACTS「玩到一半有人来、有人走」。
 - 断线（12-24）：没有人说断了的线（Wi-Fi 边上、Wi-Fi 换流量）十来秒自己看得出来、自己重连，`src/net/socket.ts`，数和主站的 `site/src/online/socket.ts` 一样；`link-check` 里有一道会哑的门。
 - 不迷路（12-22）：升降台有路线和到站的牌子（`src/render/rails.ts`）、6 秒没往前走边上指路（`wayfind.ts`）、掉到下面几层底下冒「回检查点」（`#fellBtn`）、升降台压下来人站到上面（`hopOn`）、按「回检查点」会记一份在哪儿卡的（`npm run reports` 里 `stuck` 开头的）。
