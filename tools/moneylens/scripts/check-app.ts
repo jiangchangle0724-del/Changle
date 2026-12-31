@@ -1030,7 +1030,17 @@ try {
   await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
   const inList = (name: string | RegExp) => page.getByRole("region", { name });
   await inList(/·9012$/).getByText("5 笔新的", { exact: true }).waitFor();
+  // its chequing account may be the one kept from a file that named no number: asked once, over its statements, with that
+  // account one press away; until it is said, only the other one goes in
+  await page.getByRole("button", { name: "一起存进保险库（5 笔）", exact: true }).waitFor();
+  const mayBe = inList(/·4567$/).getByRole("group", { name: "可能是你已经有的账户。是的话，点一下：", exact: true });
+  await mayBe.getByRole("button", { name: "Maple 支票", exact: true }).waitFor();
+  await page.getByText("点好上面的账户，账单就能一起存。", { exact: true }).waitFor();
+  await screen(page, "import-asked");
+  await mayBe.getByRole("button", { name: "不是，是新的", exact: true }).click();
   await page.getByRole("button", { name: "一起存进保险库（16 笔）", exact: true }).waitFor();
+  await mayBe.waitFor({ state: "detached" });
+  await page.waitForFunction(() => document.activeElement?.hasAttribute("data-statement") === true); // (reading goes on from the statement the answer was for)
   await screen(page, "import-many");
   await inList(/·4567$/).getByRole("button", { name: /11 笔新的/ }).click();
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
@@ -1055,7 +1065,7 @@ try {
   await page.getByRole("button", { name: "换一个账户", exact: true }).click();
   await page.getByRole("radio", { name: /^Cedar 支票/ }).check();
   await page.getByRole("button", { name: "用这个账户", exact: true }).click();
-  await page.getByText("文件里账号的末四位是 9012，「Cedar 支票」记的是 4567。是同一个账户再存。").waitFor();
+  await page.getByText("文件里账号的末四位是 9012，「Cedar 支票」记的是 4567。是同一个账户再存，以后这个号码也认得。").waitFor();
   await page.getByRole("button", { name: "回到清单", exact: true }).click();
   await inList("Cedar 支票").getByText("都已经有了", { exact: true }).waitFor();
   await page.getByRole("button", { name: "首页", exact: true }).click();
