@@ -146,9 +146,11 @@ test('no sound: this phone\'s is off and one tap turns it on; 没声音？ makes
   await expect.poll(() => played(page), { timeout: 15_000 }).toBe(2);
   // it stays at the foot of the sheet, whole, while the list goes by under it
   const at = () => line.evaluate(el => { const r = el.getBoundingClientRect(); return [Math.round(innerHeight - r.bottom), Math.round(r.right - innerWidth)]; });
-  expect(await at()).toEqual([0, 0]);
-  await page.locator('.sheet-body').evaluate(el => el.scrollTo(0, 200));
-  expect(await at()).toEqual([0, 0]);
+  // (from the top of the list: to press the line's button above, the test may have scrolled it to its own place at the list's end)
+  for (const down of [0, 200]) {
+    await page.locator('.sheet-body').evaluate((el, y) => el.scrollTo(0, y), down);
+    await expect.poll(at).toEqual([0, 0]);
+  }
   expect(errors).toEqual([]);
   await page.close();
 });
