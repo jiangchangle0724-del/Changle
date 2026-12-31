@@ -68,6 +68,8 @@
   - 手机把 3D 画面收走两秒还没还回来，换成平面画的舞台（`Scene3D.tsx` 的 `LOST_MS`），以前就一直黑着。
   - 回放视频：声音一包一包地喂给编码器（`src/film/pieces.ts`，木头人的视频也用它）。Linux 上的 Safari 内核把 117 包声音记在同一个时刻，最后一秒多是哑的；真 iPhone 是不是这样不知道，现在怎样都对。写不了声音的浏览器会说明视频是静音的，编码器下载失败再要一次。
   - 十个人以上：合影最后几排站上台阶、错开站，每张脸都看得见；电视上站成长长两排（`places.ts` 的 `abreastFor` 按舞台的形状选一排站几个），名字不再盖住脸。九个人是坐四个站五个。名次比屏幕长时最下面那条淡出（`Standings.tsx`，单机联机共用）。单机罚酒卡写「除了某某，所有人」。电视左下角「还欠一口」那张卡不再盖住这一杆的说明。
+  - 规则也用几百个乱来的晚上跑过（`engine.test.ts`：迟到、说两遍、不说、有人走）：旧规则里有给一个人、甚至给零个人开的杆，新的没有自相矛盾也没有卡住的。
+  - 上线后（#2784）在 changle.ca 上中英文各走一遍：倒着、横着贴，黑屏，十二个人的合影，联机断线三秒。都对。
 - **走过去：仰下去再往前走，真的钻过杆子（2026-12-24，Steve：「不知道 motion 能不能识别到人在走路，我想弄个高难度的 lean back 之后再往前走，像是真的过了那个杆子」）**
   - 能认出来。拿 MHEALTH 数据集九个人胸口传感器的记录试的（走路、站着、坐着、弯腰、抬手、下蹲各一分钟，脚踝的传感器当标准答案）：走路数对 98% 到 100%；同一段走路放慢一半（力气只剩四分之一）还是 99% 到 105%；站着五分钟误数一步；弯腰起来一百次误数一次。量不出走了多远：原地踏步也算，规则页里写明了。
   - 怎么数：把加速度投到重力方向上（手机怎么拿都一样），去掉太慢的晃和太快的抖，往上冲一下超过 0.55 m/s² 就是一步；两步至少隔 0.28 秒；0.4 秒里仰的角度变了 12° 以上是在仰，不是在走（左右晃可以到 24°：仰着走路本来就左右摇）。
@@ -206,6 +208,8 @@
 
 ## 还剩什么
 
+- 可以接着做的一件小事（2026-12-31 想到的，没做）：手机倒着贴在胸口时，朋友看到的字是倒的。`wayUp` 已经知道哪条边朝上，把画面也转 180° 就行（`portrait.ts` 的 `data-turned` 多一种）；要留意手机拿回手里时马上转回来（准备页没有开着传感器的钩子，只有 `useChest`）。
+- 在这台云端机器上跑 WebKit 的联机测试，四个页面都画真 3D 会慢到假传感器数不出步子；把 `getContext("webgl2")` 换成返回空，让它走平面画的舞台，就跑得过来。
 - 解说和教练的声音要 Steve 听（这边听不了，只量了音高、亮度、响度，再让语音识别听写）：线上直接点 `changle.ca/sounds/limbo/hype/zh/godlike.mp3`（中文）、`hype/godlike.mp3`（英文）。中文解说试过六个人声，挑四个做成一段试音发给 Steve 了（12-24，每个声音前面响几下就是几号）：1 现在用的 `English_PassionateWarrior`，2 播报男声 `Chinese (Mandarin)_Male_Announcer`，3 霸道青年 `male-qn-badao`，4 嘴硬朋友 `Chinese (Mandarin)_Stubborn_Friend`；他回一个数字就换。要换：改脚本里的 `VOICES`，再 `gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=<自己的分支> -f 'inputs[what]=hype' -f 'inputs[only]=zh' -F 'inputs[again]=true'`，把推上来的 `claude/limbo-voices-<run_id>` 合进来（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
 - 林波舞的旧分支删完了（2026-12-19）：Steve 先同意删，又点头让 Codex 删，Codex 用一条 `git push origin --delete` 删了 27 个（12-12 那 26 个加记分支状态的 `claude/limbo-branches-note`），`git ls-remote` 核对过，别的对话的 `claude/tv-limbo-modes`、`codex/ui-c2-limbo`、`codex/ui-c10-limbo` 没动。云端会话自己删不了分支（`git push --delete` 被代理 403，GitHub 接口回 not permitted through this proxy），先问 Steve 再交给 Codex 删，没问之前转给 Codex 会被自动审核拦。这个记录本身的分支 `claude/limbo-branches-gone` 合并后还会留着，下次清理时一起删。以后不想攒分支：仓库 Settings → General 勾 Automatically delete head branches（改 GitHub 设置，要 Steve 自己点）。
 - 过杆和跑回去的动作要 Steve 真机看（这边只在无头浏览器里一帧一帧拍过）：过杆时身体贴着杆的下沿过（留 1.5 厘米），挨着立柱的人收一只手臂，过完绕左边立柱小跑回去；看着怪就调 `figure.ts` 的 `CLEAR`（离杆多远）、`PASS_S`（过杆多快）、`BACK_SPEED`（跑多快）。改完跑 `FULL=1 npx tsx tests/limbo-figure.test.ts`。

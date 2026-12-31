@@ -23,6 +23,13 @@ export default async (h) => {
     const js = readFileSync(dir + f, "utf8");
     if (js.includes("wss://rooms.changle.ca")) writeFileSync(dir + f, js.replaceAll("wss://rooms.changle.ca", `ws://${ROOMS}`));
   }
+  // (GitHub's Macs can take a minute over what a phone does in a second: there the table gives everybody four times as long.
+  // Only in that machine's own copy)
+  if (process.env.CI) {
+    const rules = `${site}src/shared/drawPass.ts`;
+    const longer = readFileSync(rules, "utf8").replace(/(export const (?:WORD|DRAW|GUESS)_MS = )([\d_]+);/g, (_, a, n) => `${a}${Number(n.replaceAll("_", "")) * 4};`);
+    writeFileSync(rules, longer);
+  }
   const kids = [];
   const run = (...a) => kids.push(spawn("npx", a, { cwd: site, stdio: ["ignore", "inherit", "inherit"], detached: true }));
   const up = () => fetch(`http://${ROOMS}/room/${CODE}/info`).then((r) => r.ok, () => false);
@@ -63,7 +70,10 @@ async function round(h) {
   await h.open(`/t/${CODE}`, { store: { "lazysusan.name": "苹果" } });
   if (await h.seen(".join-card .btn-primary", 15000)) await h.tap(".join-card .btn-primary");
   h.check(await h.seen(".lobby, .dg", 20000), "sits at the table");
-  if (!h.check(await h.seen(`${on("word")} .draw-choice`, 40000), "传画 begins: three words")) return;
+  if (!h.check(await h.seen(`${on("word")} .draw-choice`, 90000), "传画 begins: three words")) {
+    h.say("     instead:", await h.js(`(document.querySelector(".dg, .lobby, #root")?.className ?? "nothing") + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 300)`));
+    return void (await h.shot("1-no-words"));
+  }
   await h.calm();
   await fits("choosing");
   await h.shot("1-words");

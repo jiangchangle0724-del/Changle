@@ -37,7 +37,7 @@
  * statement of its own.
  */
 import { currencyNamed, currencySaid } from "./currency";
-import { dayNumber, parseDay, type DateStyle, type Day } from "./dates";
+import { addDays, dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import type { AccountKind, ParsedLine, ParsedStatement, ReadResult, Warning } from "./model";
 import { MAX_LINES } from "./ofx";
 import { said as takenApart } from "./how";
@@ -45,7 +45,7 @@ import {
   amountOf, balanceOf, type Cell, cellsOf, type Columns, columnsOf, columnsOver, dayOf, endAmount, fullDates, leadingDates, lettered,
   type Money, type NumberRole, partedAt, plain, signed, WORD, type Written,
 } from "./pdfcells";
-import { anyones, COMES_IN, linesOfEach, PAID, wordsOf as saidIn } from "./kinds";
+import { anyones, COMES_IN, linesOfEach, PAID, whoPays, wordsOf as saidIn } from "./kinds";
 import { inRows, type Line } from "./pdfrows";
 import { linesOf, type PdfPage } from "./pdftext";
 import { reconcile, runningBalances } from "./reconcile";
@@ -304,11 +304,41 @@ function opensNext(page: readonly Line[], next: readonly Line[] | undefined, n: 
   return !!line && isLabel(plain(leadingDates(line.cells.filter((cell) => !amountOf(cell, currency, decimal)).map((cell) => cell.text).join(" "), 2).rest), OPENING);
 }
 
+/** How many days outside its period a statement's line can be from: a purchase before it that was posted in it. */
+const AROUND = 10;
+/**
+ * Which stands first in the lines' days where they are numbers and leave it open ("05/12/2026", on every line up to the
+ * 12th of a month): what another such day of the first page can only be ("31/12/2026"), or else the way that puts them all
+ * in the period, or before the day, which the page says in words. Null where it says neither, or both ways fit.
+ */
+function orderOf(laid: readonly (readonly Line[])[], days: readonly Written[]): DateStyle | null {
+  const texts = (laid[0] ?? []).map((line) => line.cells.map((cell) => cell.text).join(" ")), first = new Set<DateStyle>();
+  for (const text of texts) for (const [, a, , b] of text.matchAll(/(?:^|[^\d/.-])(\d{1,2})([/.-])(\d{1,2})\2(?:\d{4}|\d{2})(?![\d/.-])/g)) if (Number(a) > 12 !== Number(b) > 12) first.add(Number(a) > 12 ? "DMY" : "MDY");
+  if (first.size === 1) return [...first][0]!;
+  const day = texts.flatMap((text) => (/due|expir|effective|valid|before|after|until/i.test(text) || /\d[/.-]\d{1,2}[/.-]\d/.test(text) ? [] : fullDates(text, "MDY")))[0];
+  /** The days the statement is of, a period in numbers read the same way as the lines. */
+  const span = (style: DateStyle): readonly [Day, Day] | null => {
+    const range = texts.map((text) => rangeOf(text) ?? fullDates(text, style)).find((days) => days.length === 2);
+    return range ? [range[0]!, range[1]!] : day ? [addDays(day, -62), day] : null;
+  };
+  for (const slack of [0, AROUND]) {
+    const fits = (["MDY", "DMY"] as const).filter((style) => {
+      const [from, to] = span(style) ?? [];
+      return from && to && from < to && days.every((written) => { const at = dayOf(written, style, to); return at !== null && dayNumber(at) >= dayNumber(from) - slack && dayNumber(at) <= dayNumber(to) + slack; });
+    });
+    if (fits.length === 1) return fits[0]!;
+  }
+  return null;
+}
+
 /** `called`: its kind is only what an account is called over the table, not beside the number. `turned`: a card's, that prints what was bought with a minus. */
 type Said = { opening?: Money; closing?: Money; period?: Day[]; dated?: Day; last4?: string; card: boolean; kind?: AccountKind; called?: boolean; turned?: boolean };
 
 /** Which way a line went by its words: in, out as nearly all do, or not to be told: a card is paid, and a bill is. */
 const wayOf = (words: string): number => (PAID.test(words) || /\b(?:thank you|merci|refund|return|rembours\w*|credits?)\b/.test(words) ? 0 : COMES_IN.test(words) ? 1 : -1);
+
+/** Which way a line is printed to have gone, beside the others: under money out or in, or as a plain number (or "DR") against one with a minus or "CR". */
+const wayPrinted = ({ amount, out, in: into }: Row["money"]): number => (out ? 1 : into ? -1 : !amount ? 0 : amount.minus || amount.way === "CR" ? -1 : 1);
 
 /**
  * Whose the balances can only be: what an account has goes down by what is bought, and what is owed on a card goes up.
@@ -665,9 +695,10 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   const numeric = found.flatMap((one) => one.row.dates).filter((written) => written.numbers && !/^\d{4}/.test(written.raw));
   const reads = (style: DateStyle): boolean => numeric.every((written) => parseDay(written.full ? written.raw : `${written.raw}/2000`, style) !== null);
   const [monthFirst, dayFirst] = [reads("MDY"), reads("DMY")];
-  const style: DateStyle = monthFirst || !dayFirst ? "MDY" : "DMY";
+  const told = numeric.length && monthFirst && dayFirst ? orderOf(laid, numeric) : null;
+  const style: DateStyle = told ?? (monthFirst || !dayFirst ? "MDY" : "DMY");
   const dateWarnings = new Set<Warning>();
-  if (numeric.length && monthFirst && dayFirst) dateWarnings.add("date-order-guessed");
+  if (numeric.length && monthFirst && dayFirst && !told) dateWarnings.add("date-order-guessed");
 
   // --- what the statement says of itself: its balances, its period, its number, and whether it is a card's
   const said: Said = { card: false };
@@ -759,9 +790,10 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   /** Lines printed to have gone the way their words say, as an account's do; and the other way, as a card's do. */
   const [as, against] = [1, -1].map((way) => found.filter(({ row: { money: { amount } } }, i) => amount && !amount.way && ways[i]! * (amount.minus ? -1 : 1) === way).length) as [number, number];
   if (found.length && sections.length < 2) {
+    const pays = whoPays(found.map((one, i) => ({ words: words[i]!, amount: wayPrinted(one.row.money) })));
     const { banked: ofBank, carded } = linesOfEach(words), share = ofBank > carded ? ofBank / words.length : 0;
-    const account = (own && !/\b(?:debited|drawn|paid|payments?)\b/.test(beside4) ? 3 : 0) + (tableOf.has("account") ? 6 : 0) + (share > 1 / 3 ? 3 : share > 1 / 6 ? 2 : 0) + (as > 1 && as > against ? 2 : 0) + (everyTableBanked && !tableOf.size ? 1 : 0);
-    const card = (cardOnly ? 3 : 0) + (said.card ? 2 : 0) + (tableOf.has("card") ? 3 : 0) + (carded && carded >= ofBank ? 4 : 0) + (masked ? 1 : 0) + (against > 1 && against > as ? 2 : 0);
+    const account = (own && !/\b(?:debited|drawn|paid|payments?)\b/.test(beside4) ? 3 : 0) + (tableOf.has("account") ? 6 : 0) + (share > 1 / 3 ? 3 : share > 1 / 6 ? 2 : 0) + (pays === "account" ? 3 : 0) + (as > 1 && as > against ? 2 : 0) + (everyTableBanked && !tableOf.size ? 1 : 0);
+    const card = (cardOnly ? 3 : 0) + (said.card ? 2 : 0) + (tableOf.has("card") ? 3 : 0) + (carded && carded >= ofBank ? 4 : 0) + (pays === "card" ? 3 : 0) + (masked ? 1 : 0) + (against > 1 && against > as ? 2 : 0);
     // (what is overdrawn can be printed with no sign of it, and goes up like what is owed: of a table of withdrawals and deposits only a credit limit is proof)
     said.card = balances && !(balances === "card" && tableOf.has("account") && !cardOnly) ? balances !== "account" : card > account;
   } else if (everyTableBanked) said.card = false;

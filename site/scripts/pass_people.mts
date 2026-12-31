@@ -29,7 +29,9 @@ for (let i = 0; i < Math.min(Number(count), NAMES.length); i++) {
   let at = "";
   let begun = false;
   ws.onmessage = ({ data }) => {
-    const m = typeof data === "string" && data.startsWith("{") ? JSON.parse(data) : null;
+    // (one thing at a time, or a list of what came at once)
+    const all: { t: string; room?: any }[] = typeof data === "string" && /^[[{]/.test(data) ? [JSON.parse(data)].flat() : [];
+    const m = all.find((x) => x.t === "room") ?? all[0];
     if (m?.t === "error") console.log(NAMES[i], m);
     if (m?.t !== "room") return;
     const game = m.room.game as { id: string; phase: string; pass?: PassView | null } | null;

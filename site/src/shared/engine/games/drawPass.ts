@@ -163,7 +163,7 @@ function drawn(b: Book, pid: string, p: Pass, api: Api): PassPage {
 function open(p: Pass, book: number, api: Api) {
   p.show = { book, up: 0, at: api.now, over: false, next: 0, from: 0 };
   p.laughed = {};
-  api.timer("pass", api.now + pageMs(undefined));
+  api.timer("pass", api.now + pageMs(undefined, p.books.length));
   api.fx("card");
 }
 
@@ -177,7 +177,7 @@ function turn(p: Pass, api: Api) {
     s.up += 1;
     s.at = api.now;
     p.laughed = {};
-    api.timer("pass", api.now + pageMs(pages[s.up - 1]));
+    api.timer("pass", api.now + pageMs(pages[s.up - 1], p.books.length));
     return;
   }
   s.over = true;
@@ -190,7 +190,7 @@ function turn(p: Pass, api: Api) {
   if (k < 0) return api.fx("correct", p.books[s.book].owner);
   const two = [pages[k - 1], pages[k]].filter((x) => !x.dango && api.has(x.by)).map((x) => x.by);
   const [was, now] = [wanted({ owner: "", pages: pages.slice(0, k - 1) }), pages[k].said!];
-  api.penalty(two, "sip", t(`传画：「${saidIn(was, true)}」成了「${saidIn(now, true)}」，画的和猜的一起`, `Pass It On: "${saidIn(was, false)}" became "${saidIn(now, false)}". Artist and guesser together`), { delay: 2400, quiet: true });
+  api.penalty(two, "sip", t(`传画：「${saidIn(was, true)}」成了「${saidIn(now, true)}」，画的和猜的一起`, `Pass It On: "${saidIn(was, false)}" became "${saidIn(now, false)}". Artist and guesser together`), { delay: p.books.length > 10 ? 1500 : 2400, quiet: true });
 }
 
 function finish(p: Pass, api: Api) {
